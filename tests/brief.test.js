@@ -409,7 +409,8 @@ test('a brain\'s stage rules are rendered with the profile: a land brain carries
   assert.match(bare, /Integration — no land answer in the profile: open the menu/);
   assert.match(bare, /archived, after asking/);
   // A controlled design brain has no agent that can Write or Edit a mockup
-  // page (agentsFor('design') is reader, reviewer and researcher), so the rule is
+  // page (the researcher's only write is its own research file; the reader and
+  // reviewer in agentsFor('design') read only), so the rule is
   // filtered out of its brief even with a model named — this `brief` helper
   // always controls the stage it asks for.
   const mockup = /Mockup first: one page at `design\.mockup`'s model/;
