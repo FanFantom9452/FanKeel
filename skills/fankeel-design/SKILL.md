@@ -106,7 +106,7 @@ taken from the project's seed, then its fixtures, then its tests; where none
 has it, make the extreme up. The mockup draws only the screens on those
 flows, each with one main task.
 
-The artefact is one HTML page covering every screen the approach changes, at
+The artefact is one HTML page covering every screen the approach changes (where the survey left a user map, the screens on those flows come first and each has one main task), at
 `.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file, the
 plan and the plan's ledger all take that stem, so where a ledger appears later
 the page is already beside it. A `bounded` task gets no plan and no ledger, and
