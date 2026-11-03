@@ -30,7 +30,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 - survey 報告加一行 `users: <path>`，或 `users: none — <why>`。
 - survey gate 選項一的說明列出地圖每一列（角色：問題／三件事／最常做的事），選它就是確認；要改就選 Stay in Survey。任一角色的「要解決的問題」是「不知道」時，gate 多一題問使用者。
 - 每個角色用 `context.js add` 記一條是可選，不是必做。
-- `lib/stages.js` 的 survey 注入規則加一句：有前端的專案要寫使用者地圖、出 `users:` 行，並在 gate 選項一列出地圖。
+- `lib/stages.js` 的 survey 讀 skill 那句改成 `Read the fankeel-survey skill on entry: ratchet the class with task.js route; user map.`：注入內容離 2400 字元上限只剩 19 字元（`tests/render.test.js:569`），第 5 條規則的每一段都被測試或文件鎖住，加一整句或一個模板欄位都放不下；`users:` 行的格式寫在 skill 的 Output。
 
 ## 3. design 先排流程，再畫畫面
 
@@ -39,7 +39,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 - design.md 每個畫面加一張資料範例表：欄位｜常見範例｜極端範例（最長、最大位數）｜0／1／很多筆；來源依序是 seed、fixture、tests，都沒有就自己造極端值。
 - mockup 只畫流程上會經過的畫面，每個畫面標一個主要任務。
 - 給 mockup agent 的 prompt 帶 users.md 路徑、角色名、每個角色的「要解決的問題」原句、畫面骨架，以及資料範例表（profile 的值不會自己傳到 subagent，必須寫進 prompt）。
-- `lib/stages.js` 的 design 注入規則加一句：讀 survey 報告 `users:` 指的頁，先排每角色流程與入口畫面的最大區塊。
+- `lib/stages.js` 的 design 讀 skill 那句改成 `Read the fankeel-design skill on entry: user map, spec file, self-review.`（只剩 49 字元，加一整句放不下）。
 
 ## 4. 設計指南加 Operate 小節
 
@@ -61,7 +61,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 - `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊沿用 render.html 既有的元件 class 與 shell。
 - 每個 `data-block` 加 `data-roles="a b"`，省略代表所有角色都看得到；最常做的事的控制項加 `data-action`。
 - 每個資料區塊只有一份 DOM：極端值放在 `data-long`、`data-rows` 屬性，頁面一個切換（常見／極端），用 script 換字；URL 帶 `?state=extreme` 時預設切到極端。空態照 guide 既有的三態規則畫。
-- 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 或缺 `data-roles` 時，自己改到合格再回。
+- 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 時，自己改到合格再回（`data-roles` 省略本來就代表所有角色都看得到，所以不算缺）。
 
 ## 6. render-reviewer 對齊
 
@@ -72,7 +72,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 
 ## 7. render.js 量溢出
 
-- `scripts/render.js` 每張截圖後用 `Runtime.evaluate` 量三層，結果寫進 index.json 的 cell（`render.js:228-232`），stdout 照舊只印 index.json 路徑：
+- `scripts/render.js` 每張截圖後用 `Runtime.evaluate` 量三層，結果寫進 `<stem>.layout.json`，`--config` 時 guest 的 cell 帶 `layout` 欄（`render.js:228-232`；要登入的角色沒有 DevTools 用的登入 profile，記 `layout: null`），另記面積最大的頂層區塊 `largest` 與首屏內的 `data-action`（`firstScreen`）；stdout 照舊只印檔案路徑：
   - 整頁：`documentElement.scrollWidth > clientWidth` → `overflow: page`。
   - 每個頂層 `[data-block]`（不量子孫）：`scrollWidth > clientWidth` 或 `scrollHeight > clientHeight`，computed `overflow-x`／`overflow-y` 是 `visible` → `overflow`；是 `hidden`／`clip`，又沒有 `text-overflow: ellipsis` 或 `line-clamp` → `clipped`；是 `auto`／`scroll` → 不記。
   - 頂層 `[data-block]` 的 rect 兩兩相交 → `overlap`。
