@@ -26,7 +26,7 @@
 .ss-st.down{background:var(--pass-tint);color:var(--pass-ink)}
 .ss-st.live{background:var(--keel-tint);color:var(--keel-deep)}
 .ss-st.stale{background:var(--signal-tint);color:var(--signal-ink)}
-.sh-viz{grid-area:viz;display:flex;align-items:stretch}
+.sh-viz{grid-area:viz;display:flex;flex-wrap:wrap;align-items:stretch;row-gap:12px;min-width:0;max-width:100%}
 .sv{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 0 0 18px;margin:0 0 0 18px;border-left:1px solid var(--rule)}
 .sv:first-child{margin-left:0;padding-left:0;border-left:0}
 .sv-l{font-size:12px;color:var(--muted);white-space:nowrap;text-decoration:none}
@@ -40,13 +40,12 @@ a.sv-l:hover{color:var(--ink)}
 .sv-cost{width:150px}
 .sv-cost .m,.rd-cost i.m,.rd-key .ksw.m{background:var(--keel)}
 .sv-cost .a,.rd-cost i.a,.rd-key .ksw.a{background:color-mix(in srgb,var(--keel) 42%,var(--panel))}
-.sv-pips{display:flex;align-items:center;gap:5px;height:16px;min-width:40px}
-.sv-pips .g{display:flex;gap:2px;border-radius:2px}
-.sv-pips i{display:block;width:4px;height:14px;border-radius:1px;background:var(--c)}
-.sv-pips i.none{width:5px;box-sizing:border-box;background:transparent;box-shadow:inset 0 0 0 1px var(--signal-ink)}
-.sv-bar i:hover,.sv-pips .g:hover i{filter:brightness(1.2)}
-.sv-bar i:focus-visible,.sv-pips .g:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.sv-disp{width:150px}
+.sv-l .sv-n{font:600 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink2)}
+.sv-bar i:hover{filter:brightness(1.2)}
+.sv-bar i:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 @media (max-width:1100px){.dcard.gt-head,:root[data-style=keel] .dcard.gt-head{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"g id" "viz viz";row-gap:12px}}
+@media (max-width:720px){.sh-viz{display:grid;grid-template-columns:minmax(0,1fr);row-gap:10px}.sv{margin:0;padding:0;border:0;display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px}.sv-time,.sv-cost,.sv-disp{width:auto}}
 
 /* ---- tabs: home's sub-tabs; 關卡 leaves for the gate page ---- */
 .ss-tabs{display:flex;align-items:center}
@@ -134,3 +133,43 @@ a.sv-l:hover{color:var(--ink)}
 
 /* the session hero cost sub-line: the estimate and the dispatch share each stay on one line (mockup session-cost) */
 .kshead .ro .d .ro-q{white-space:nowrap}
+
+/* ---- 每輪成本 (token-composition design §2): each turn's USD under the context curve ---- */
+.tc{container-type:inline-size}
+.tc .dcard-h .gt-hr{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--ink2)}
+.tc .gt-hr>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tc .gt-hr i{display:inline-block;width:14px;height:2px;border-radius:1px;background:var(--c)}
+.tc .gt-hr i.mk{width:2px;height:12px;background:var(--muted)}
+.tc-lead{margin:10px 0 0;max-width:72ch;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.tc-lead b{color:var(--ink);font-weight:600}
+.tc-chart{position:relative;margin-top:10px;min-width:0}
+.tc-chart svg{display:block;width:100%;overflow:visible}
+.tc-chart .grid{stroke:var(--grid);stroke-width:1}
+.tc-chart .base{stroke:var(--rule2);stroke-width:1}
+.tc-chart .axis{fill:var(--muted);font:12px var(--f-mono);font-variant-numeric:tabular-nums}
+.tc-chart .ctx{fill:none;stroke:var(--ctx);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tc-chart .ctxw{fill:var(--ctx-wash)}
+.tc-chart .raw{fill:none;stroke:var(--faint);stroke-width:1.5;stroke-linejoin:round}
+.tc-chart .med{fill:none;stroke:var(--keel);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tc-chart .over{fill:var(--faint)}
+.tc-chart .cmk{stroke:var(--muted);stroke-width:1}
+.tc-chart .clab{fill:var(--ink2);font:600 12px var(--f-mono);font-variant-numeric:tabular-nums}
+.tc-chart .cdot{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+.tc-chart .cross{stroke:var(--ink2);stroke-width:1}
+.tc-chart .hdot{stroke:var(--panel);stroke-width:2}
+.tc-chart .one{fill:var(--ctx);stroke:var(--panel);stroke-width:2}
+.tc-chart .one.u{fill:var(--keel)}
+.tc-chart .hitzone{fill:transparent;cursor:crosshair}
+.tc-chart .hitzone:focus-visible{outline:none;stroke:var(--keel);stroke-width:2}
+.tc .tally{font-size:12px;margin-top:10px}
+.tc .tally .sep{color:var(--faint);margin:0 4px}
+.tc .csmore{margin-top:16px}
+.tc .csmore small{font-size:12px}
+.tc table.t td,.tc table.t th{font-size:12.5px;white-space:nowrap}
+.tc table.t td.r,.tc table.t th.r{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+@container (max-width:560px){
+  :root[data-style=keel] .tc .dcard-h{flex-wrap:wrap;height:auto;min-height:46px;padding-top:10px;padding-bottom:10px;row-gap:6px}
+  .tc .dcard-h .gt-hr{margin-left:0;width:100%}
+  .tc .wide{display:none}
+}
+@media (prefers-reduced-motion:reduce){.tc-chart *{transition:none}}

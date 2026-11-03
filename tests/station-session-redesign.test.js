@@ -47,7 +47,7 @@ function section(html, name) {
 }
 const sum = (html, attr) => [...html.matchAll(new RegExp(attr + '="([0-9.e-]+)"', 'g'))].reduce((n, m) => n + Number(m[1]), 0);
 
-test('the head draws time as 做事 and 等你回答, cost as main and agent, and one pip an agent', () => {
+test('the head draws time as 做事 and 等你回答, cost as main and agent, and dispatch as one bar split by model', () => {
     const { M } = boot();
     const head = section(M.page(session(), DETAIL, { tab: 'timeline', names: {} }), 'session-head');
     assert.match(head, /class="wk" style="flex:4080000"/);
@@ -60,13 +60,13 @@ test('the head draws time as 做事 and 等你回答, cost as main and agent, an
     assert.ok(head.includes('href="#/p/' + encodeURIComponent('F:\\ws/fankeel') + '"'));
 });
 
-test('every tooltip is one label and at most two values; a pip group spells its models as letters', () => {
+test('every tooltip is one label and at most two values; a dispatch segment names its model, its count and its share', () => {
     const { M, tips } = boot();
     M.page(session(), DETAIL, { tab: 'timeline', names: {} });
     assert.ok(tips.length > 8, tips.length + ' tooltips');
     for (const [label, v] of tips) assert.ok(v.length <= 2, label + ': ' + v.join('|'));
-    assert.deepEqual(tips.find((t) => t[0] === 'build task 1')[1], ['1 個 agent', 'S']);
-    assert.deepEqual(tips.find((t) => t[0] === 'survey reader')[1], ['1 個 agent', 'O']);
+    assert.deepEqual(tips.find((t) => t[0] === 'sonnet')[1], ['1 個 agent', '佔 50%']);
+    assert.deepEqual(tips.find((t) => t[0] === 'opus')[1], ['1 個 agent', '佔 50%']);
 });
 
 test('the tabs are 經過, 派工 and 對話, and 關卡 shows only while a gate waits', () => {
@@ -203,7 +203,7 @@ test('every string has English, and the classes the page draws have rules in ses
     const { M } = boot();
     assert.deepEqual(stringsLeft('session-page.js', M.EN), []);
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'session-page.css'), 'utf8');
-    for (const name of ['.gt-head', '.sh-viz', '.sv-time', '.sv-cost', '.sv-pips', '.ss-tabs', '.rd-stop', '.rd-seg', '.rd-cost', '.rd-ch',
+    for (const name of ['.gt-head', '.sh-viz', '.sv-time', '.sv-cost', '.sv-disp', '.ss-tabs', '.rd-stop', '.rd-seg', '.rd-cost', '.rd-ch',
         '.sl-t', '.sl-dlg', '--dx-fable:#7a4fd0', '--dx-opus:#d9601f', '--dx-sonnet:#7d8798', '--dx-fable:#8a70e6']) {
         assert.ok(css.includes(name), name);
     }

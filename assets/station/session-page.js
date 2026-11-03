@@ -18,7 +18,6 @@
         'spage.main': 'Main session',
         'spage.agents': 'Agents',
         'spage.nAgents': '{n} agents',
-        'spage.noAgent': 'No agent came back',
         'spage.unnamed': '(unnamed)',
         'spage.live': 'Running',
         'spage.stale': 'May have stopped',
@@ -48,6 +47,46 @@
         'spage.done': 'Done',
         'spage.notDone': 'Not done',
         'spage.close': 'Close',
+        'spage.tc': 'Cost per turn',
+        'spage.tcUsd': 'USD per turn',
+        'spage.tcMed': 'median of 15 turns',
+        'spage.tcMark': 'compaction: tokens before → after',
+        'spage.tcAria': 'Context and USD per turn on one time axis',
+        'spage.tcLead': 'The longer the context, the more each turn costs; it drops the moment a compaction lands.',
+        'spage.tcLeadAB': 'Median turn before a compaction {b}, after it {a}.',
+        'spage.tcOne': 'One turn: context {ctx}, this turn {usd}. Too few turns to show how cost follows context.',
+        'spage.tcNoAfter': 'No turn came after the compaction to compare.',
+        'spage.tcNone': 'This session never compacted.',
+        'spage.tcGrow': 'Context grew from {a} to {b}; the median turn went from {f} over the first 10 turns to {l} over the last 10.',
+        'spage.tcN': '{n} compactions',
+        'spage.tcLastOnly': ' (no turn after the last one)',
+        'spage.tcNoCompact': 'No compaction',
+        'spage.tcDrop': 'Turn cost after a compaction down {p} on average',
+        'spage.tcTop': 'Costliest turn {usd} (turn {n})',
+        'spage.tcTopRebuild': 'Costliest turn {usd} (turn {n}, rebuilding the cache after a compaction)',
+        'spage.tcThis': 'This turn {usd}',
+        'spage.tcTurns': '{n} turns',
+        'spage.tcDown': ', over 240 points, downsampled keeping the peaks',
+        'spage.tcGaps': '; {n} stretches over 30 minutes with no turn, where the line breaks',
+        'spage.tcTable': 'Each compaction',
+        'spage.tcHow': 'Drop = the median turn cost of the 10 turns before against turns 2-11 after; the first turn after rebuilds the cache and is left out',
+        'spage.tcWhen': 'Time',
+        'spage.tcBefore': '10 before',
+        'spage.tcAfter': '10 after',
+        'spage.tcDropCol': 'Drop',
+        'spage.tcTrigger': 'Trigger',
+        'spage.tcManual': 'manual',
+        'spage.tcAuto': 'auto',
+        'spage.tcMarkTip': 'Compaction {j} · {at}',
+        'spage.tcMarkLast': 'Compaction {j} · last line · {at}',
+        'spage.tcNoTurnAfter': 'no turn after it',
+        'spage.tcCmp': 'Turn {b} → {a}, down {p}',
+        'spage.tcNoCmp': 'No turn after it to compare',
+        'spage.tcOver': 'Turn {n} is off the scale',
+        'spage.tcTurnAt': 'Turn {n} · {at}',
+        'spage.tcThisTurn': 'This turn {usd}, median of 15 {med}',
+        'spage.tcHit': 'Pointer or left/right keys walk the turns',
+        'spage.tcSpan': '{span} in all',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function fill(s, vars) {
@@ -139,19 +178,18 @@
         return '<span class="sv-bar sv-cost">' + seg('m', 'usd', main, all, loc('spage.main', '主 session'))
             + seg('a', 'usd', ag, all, loc('spage.agents', '派工')) + '</span>';
     }
-    // One pip an agent, grouped by the dispatch that sent it and coloured by
-    // model; the group's tooltip spells the models out as letters, so the
-    // colour is never alone.
-    function pips(x) {
-        if (!x || !(x.dispatches || []).length) return '<span class="sv-pips none"></span>';
-        var byId = {};
-        (x.rows || []).forEach(function (r) { byId[r.id] = r; });
-        return '<span class="sv-pips">' + x.dispatches.map(function (d) {
-            var rows = (d.ids || []).map(function (id) { return byId[id]; }).filter(Boolean);
-            var letters = rows.map(function (r) { return LETTER[fam(r.model)]; }).join('');
-            return '<span class="g"' + tip(d.text || d.agentType || d.surface, [rows.length ? loc('spage.nAgents', '{n} 個 agent', { n: rows.length }) : loc('spage.noAgent', '沒有 agent 回來'), letters]) + '>'
-                + (rows.length ? rows.map(function (r) { return '<i style="--c:var(--dx-' + fam(r.model) + ')"></i>'; }).join('') : '<i class="none"></i>') + '</span>';
-        }).join('') + '</span>';
+    // Every agent the session brought back, one segment a model family sized by
+    // how many (tune r-0076: 67 pips in one row ran past the card); each agent is
+    // still one click away on 派工.
+    var FAMS = ['fable', 'opus', 'sonnet', 'haiku', 'other'];
+    function dispBar(x) {
+        var n = {}, total = 0;
+        ((x && x.rows) || []).forEach(function (r) { var f = fam(r.model); n[f] = (n[f] || 0) + 1; total++; });
+        if (!total) return { n: 0, html: '<span class="sv-bar sv-disp none"></span>' };
+        return { n: total, html: '<span class="sv-bar sv-disp">' + FAMS.filter(function (f) { return n[f]; }).map(function (f) {
+            return '<i class="d-' + f + '" style="flex:' + n[f] + ';background:var(--dx-' + f + ')"'
+                + tip(f, [loc('spage.nAgents', '{n} 個 agent', { n: n[f] }), loc('spage.share', '佔 {p}', { p: pct(n[f], total) })]) + '></i>';
+        }).join('') + '</span>' };
     }
     function stateChip(s) {
         var t = s.state === 'live' ? loc('spage.live', '執行中') : s.state === 'stale' ? loc('spage.stale', '可能停了') : loc('spage.down', '收工');
@@ -165,7 +203,10 @@
             + '<div class="sh-viz">'
             + '<div class="sv" data-block="session-head-time"><span class="sv-l">' + loc('spage.time', '時間') + '</span>' + timeBar(stagesOf(s)) + '</div>'
             + '<div class="sv" data-block="session-head-cost"><span class="sv-l">' + loc('spage.cost', '花費') + '</span>' + costBar(s) + '</div>'
-            + '<div class="sv" data-block="session-head-dispatch"><a class="sv-l" href="' + k.sessionHash(s.id, 'dispatch') + '">' + loc('spage.disp', '派工') + '</a>' + pips(x) + '</div>'
+            + (function (d) {
+                return '<div class="sv" data-block="session-head-dispatch"><a class="sv-l" href="' + k.sessionHash(s.id, 'dispatch') + '">' + loc('spage.disp', '派工')
+                    + (d.n ? ' <b class="sv-n">' + d.n + '</b>' : '') + '</a>' + d.html + '</div>';
+            }(dispBar(x)))
             + '</div></section>';
     }
     function tabs(s, tab, serve) {
@@ -239,6 +280,234 @@
             + '<ol class="rd">' + st.map(row).join('') + other + '</ol></section>';
     }
 
+    // ---- 每輪成本 (token-composition design §2) ----
+    // Each request's context and USD (lib/detail.js points[].usd) on one time axis,
+    // a mark at every compaction (compacts[]). The drop is the median turn of the 10
+    // before against turns 2-11 after: the first turn after rebuilds the cache.
+    var GAP_MS = 30 * 60e3;
+    function median(a) {
+        if (!a.length) return NaN;
+        var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+        return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+    function niceTop(v) {
+        if (!(v > 0)) return 1;
+        var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+        return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    }
+    // Buckets of the series, each keeping its highest point, as the context curve
+    // does past 240 points (assets/station/detail-html.js ctxSection).
+    function downsample(pts, max, key) {
+        if (pts.length <= max) return pts;
+        var out = [], size = pts.length / max;
+        for (var b = 0; b < max; b++) {
+            var lo = Math.floor(b * size), hi = Math.min(Math.floor((b + 1) * size), pts.length), best = pts[lo];
+            for (var i = lo + 1; i < hi; i++) if (pts[i][key] > best[key]) best = pts[i];
+            out.push(best);
+        }
+        return out;
+    }
+    function money(v) { return '$' + (v >= 0.1 ? v.toFixed(2) : v.toFixed(3)); }
+    function tok(v) { return v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v)); }
+    function md(ms) { var d = new Date(ms); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function usdOf(p) { return p.usd; }
+    function turnCost(x) {
+        var T = ((x && x.points) || []).filter(function (p) { return num(p.t) && num(p.usd); })
+            .map(function (p) { return { n: p.n, t: p.t, ctx: p.y, usd: p.usd }; });
+        if (!T.length) return null;
+        T.forEach(function (p, i) { p.med = median(T.slice(Math.max(0, i - 7), Math.min(T.length, i + 8)).map(usdOf)); });
+        var C = ((x && x.compacts) || []).map(function (c, j) {
+            var i = 0;
+            if (num(c.n)) { while (i < T.length && T[i].n < c.n) i++; } else i = T.length;
+            var last = i >= T.length;
+            var b = median(T.slice(Math.max(0, i - 10), i).map(usdOf)), after = T.slice(i + 1, i + 11).map(usdOf);
+            var a = after.length >= 3 ? median(after) : NaN;
+            return { j: j + 1, t: last ? T[T.length - 1].t : num(c.t) ? c.t : T[i].t, at: num(c.t) ? c.t : null,
+                pre: num(c.pre) ? c.pre : null, post: num(c.post) ? c.post : last ? null : T[i].ctx, trigger: c.trigger || null,
+                idx: i, b: b, a: a, drop: num(a) && b > 0 ? 1 - a / b : NaN, last: last };
+        });
+        var gaps = 0;
+        for (var g = 1; g < T.length; g++) if (T[g].t - T[g - 1].t > GAP_MS) gaps++;
+        var top = T.reduce(function (m, p) { return p.usd > m.usd ? p : m; }, T[0]);
+        return { T: T, C: C, top: top, rebuild: C.some(function (c) { return !c.last && T[c.idx] === top; }), gaps: gaps };
+    }
+    function tcLead(M) {
+        var T = M.T, ok = M.C.filter(function (c) { return num(c.drop); });
+        if (T.length === 1) return loc('spage.tcOne', '只有一輪：context {ctx}，這一輪 {usd}。輪數不夠，看不出每輪成本怎麼隨 context 走。', { ctx: tok(T[0].ctx), usd: money(T[0].usd) });
+        if (!ok.length) {
+            return (M.C.length ? loc('spage.tcNoAfter', '壓縮之後沒有回合可比。') : loc('spage.tcNone', '這個 session 沒有壓縮。'))
+                + loc('spage.tcGrow', 'context 從 {a} 長到 {b}，單輪成本中位數從頭 10 輪的 {f} 到末 10 輪的 {l}。', { a: tok(T[0].ctx),
+                    b: tok(Math.max.apply(null, T.map(function (p) { return p.ctx; }))),
+                    f: '<b>' + money(median(T.slice(0, 10).map(usdOf))) + '</b>', l: '<b>' + money(median(T.slice(-10).map(usdOf))) + '</b>' });
+        }
+        return '<b>' + loc('spage.tcLead', 'context 越長，每一輪越貴；壓縮那一刻單輪成本掉下來。') + '</b>'
+            + loc('spage.tcLeadAB', '壓縮前 10 輪的單輪中位數 {b}，壓縮後 {a}。', { b: money(median(ok.map(function (c) { return c.b; }))), a: money(median(ok.map(function (c) { return c.a; }))) });
+    }
+    function tcTally(M) {
+        var ok = M.C.filter(function (c) { return num(c.drop); }), s = '<span class="sep">·</span>';
+        var avg = ok.length ? ok.reduce(function (n, c) { return n + c.drop; }, 0) / ok.length : NaN;
+        var lastOnly = M.C.length && M.C[M.C.length - 1].last, top = '<b>' + money(M.top.usd) + '</b>';
+        return (M.C.length ? loc('spage.tcN', '壓縮 {n} 次', { n: '<b>' + M.C.length + '</b>' }) + (lastOnly ? loc('spage.tcLastOnly', '（最後一次之後沒有回合）') : '')
+                : '<b>' + loc('spage.tcNoCompact', '沒有壓縮') + '</b>')
+            + (ok.length ? s + loc('spage.tcDrop', '壓縮後單輪成本平均降 {p}', { p: '<b>' + Math.round(avg * 100) + '%</b>' }) : '')
+            + s + (M.T.length === 1 ? loc('spage.tcThis', '這一輪 {usd}', { usd: top })
+                : M.rebuild ? loc('spage.tcTopRebuild', '最貴一輪 {usd}（回合 {n}，壓縮後重建 cache）', { usd: top, n: M.top.n })
+                : loc('spage.tcTop', '最貴一輪 {usd}（回合 {n}）', { usd: top, n: M.top.n }))
+            + s + loc('spage.tcTurns', '{n} 輪', { n: M.T.length }) + (M.T.length > 240 ? loc('spage.tcDown', '，超過 240 點，降取樣並保留峰值') : '')
+            + (M.gaps ? loc('spage.tcGaps', '；{n} 段超過 30 分鐘沒有回合，線在那裡斷開', { n: M.gaps }) : '');
+    }
+    function tcTable(M) {
+        if (!M.C.length) return '';
+        return '<details class="csmore" data-block="turn-cost-table"><summary>' + loc('spage.tcTable', '每次壓縮') + ' <small>'
+            + loc('spage.tcHow', '降幅＝壓縮前 10 輪與壓縮後第 2–11 輪的單輪成本中位數相比；壓縮後第一輪要重建 cache，不算') + '</small></summary>'
+            + '<div class="tbl-wrap"><table class="t"><thead><tr><th>#</th><th class="wide">' + loc('spage.tcWhen', '時間') + '</th><th class="r">context</th><th class="r">'
+            + loc('spage.tcBefore', '前 10 輪') + '</th><th class="r">' + loc('spage.tcAfter', '後 10 輪') + '</th><th class="r">' + loc('spage.tcDropCol', '降幅') + '</th><th class="wide">'
+            + loc('spage.tcTrigger', '觸發') + '</th></tr></thead><tbody>'
+            + M.C.map(function (c) {
+                var at = c.at === null ? c.t : c.at;
+                return '<tr><td>' + c.j + '</td><td class="wide">' + md(at) + ' ' + hm(at) + '</td><td class="r">' + (c.pre === null ? '—' : tok(c.pre)) + '→' + (c.post === null ? '—' : tok(c.post)) + '</td>'
+                    + '<td class="r">' + (num(c.b) ? money(c.b) : '—') + '</td><td class="r">' + (num(c.a) ? money(c.a) : '—') + '</td><td class="r">' + (num(c.drop) ? Math.round(c.drop * 100) + '%' : '—') + '</td>'
+                    + '<td class="wide">' + (c.trigger === 'manual' ? loc('spage.tcManual', '手動') : loc('spage.tcAuto', '自動')) + '</td></tr>';
+            }).join('') + '</tbody></table></div></details>';
+    }
+    // The latest model, the turn under the pointer, whether the pointer is in, and
+    // the one tooltip box: a redraw draws the chart again from TC and puts the
+    // hover back where the pointer still is.
+    var TC = null, tcCur = -1, tcHot = false, tcBox = null;
+    function turnCard(x) {
+        var M = turnCost(x), k = kit();
+        TC = M;
+        if (!M) return '';
+        return '<section class="dcard tc" data-block="turn-cost"><div class="dcard-h">' + k.icon('days') + '<b>' + loc('spage.tc', '每輪成本') + '</b>'
+            + '<span class="gt-hr tc-key"><span><i style="--c:var(--ctx)"></i>context</span><span><i style="--c:var(--faint)"></i>' + loc('spage.tcUsd', '每輪 USD') + '</span>'
+            + '<span><i style="--c:var(--keel)"></i>' + loc('spage.tcMed', '近 15 輪中位數') + '</span><span><i class="mk"></i>' + loc('spage.tcMark', '壓縮：前→後 token') + '</span></span></div>'
+            + '<p class="tc-lead">' + tcLead(M) + '</p>'
+            + '<div class="tc-chart" data-block="turn-cost-chart"><svg role="img" aria-label="' + loc('spage.tcAria', '每輪 context 與每輪 USD，共用時間軸') + '"></svg></div>'
+            + '<p class="tally" data-block="turn-cost-tally">' + tcTally(M) + '</p>' + tcTable(M) + '</section>';
+    }
+    function tcDrawAll() {
+        if (!TC || !doc || !doc.querySelectorAll) return;
+        [].forEach.call(doc.querySelectorAll('[data-block="turn-cost"]'), function (el) { tcDraw(el, TC); });
+    }
+    function tcDraw(el, M) {
+        var svg = el.querySelector('.tc-chart svg');
+        if (!svg) return;
+        var W = Math.max(svg.getBoundingClientRect().width, 200), narrow = W < 520;
+        var L = narrow ? 46 : 56, R = 12, TOP = 38, CH = narrow ? 110 : 140, GAP = 22, UH = narrow ? 96 : 120;
+        var c0 = TOP, c1 = TOP + CH, u0 = c1 + GAP, u1 = u0 + UH, H = u1 + 26;
+        var T = M.T, t0 = T[0].t, t1 = Math.max(T[T.length - 1].t, t0 + 1), single = T.length === 1;
+        var X = function (t) { return single ? (L + W - R) / 2 : L + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * (W - L - R); };
+        var cTop = niceTop(Math.max.apply(null, T.map(function (p) { return p.ctx; })) * 1.05);
+        var sorted = T.map(usdOf).sort(function (a, b) { return a - b; });
+        var p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
+        var uTop = niceTop(Math.max(p99, Math.max.apply(null, T.map(function (p) { return p.med; }))) * 1.05);
+        var Yc = function (v) { return c1 - Math.min(v, cTop) / cTop * CH; };
+        var Yu = function (v) { return u1 - Math.min(v, uTop) / uTop * UH; };
+        var f = function (n) { return n.toFixed(1); };
+        var out = '';
+        var ticks = function (top, y, fmt) {
+            var s = '';
+            for (var i = 0; i <= 2; i++) {
+                var v = top * i / 2;
+                s += '<line class="' + (i ? 'grid' : 'base') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y(v)) + '" y2="' + f(y(v)) + '"/>'
+                    + '<text class="axis" x="' + (L - 6) + '" y="' + f(y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>';
+            }
+            return s;
+        };
+        out += ticks(cTop, Yc, tok) + ticks(uTop, Yu, function (v) { return v ? money(v) : '$0'; });
+        // compaction marks; a label takes one of two rows, else leaves its figure to the tooltip and the table
+        var rows = [[], []];
+        M.C.forEach(function (c) {
+            var x = X(c.t), text = (c.pre === null ? '—' : tok(c.pre)) + '→' + (c.post === null ? '—' : tok(c.post));
+            out += '<line class="cmk" x1="' + f(x) + '" x2="' + f(x) + '" y1="' + (c0 - 4) + '" y2="' + u1 + '"/>';
+            var wd = text.length * 7.4, a = x - wd / 2, anchor = 'middle', tx = x;
+            if (a < L) { a = x - 2; anchor = 'start'; tx = x - 2; }
+            if (a + wd > W - R) { a = x - wd + 2; anchor = 'end'; tx = x + 2; }
+            for (var r = 0; r < 2; r++) {
+                if (rows[r].every(function (b) { return a + wd + 8 < b[0] || a > b[1] + 8; })) {
+                    rows[r].push([a, a + wd]);
+                    out += '<text class="clab" x="' + f(tx) + '" y="' + (r ? 30 : 14) + '" text-anchor="' + anchor + '">' + text + '</text>';
+                    break;
+                }
+            }
+            var at = c.at === null ? c.t : c.at, when = md(at) + ' ' + hm(at);
+            out += '<circle class="cdot" r="4" cx="' + f(x) + '" cy="' + (c0 - 4) + '"'
+                + tip(c.last ? loc('spage.tcMarkLast', '壓縮 {j} · 最後一行 · {at}', { j: c.j, at: when }) : loc('spage.tcMarkTip', '壓縮 {j} · {at}', { j: c.j, at: when }),
+                    ['context ' + (c.pre === null ? '—' : tok(c.pre)) + ' → ' + (c.post === null ? loc('spage.tcNoTurnAfter', '之後沒有回合') : tok(c.post)),
+                        num(c.drop) ? loc('spage.tcCmp', '單輪 {b} → {a}，降 {p}', { b: money(c.b), a: money(c.a), p: Math.round(c.drop * 100) + '%' }) : loc('spage.tcNoCmp', '沒有壓縮後的回合可比')]) + '/>';
+        });
+        if (single) {
+            out += '<circle class="one" r="5" cx="' + f(X(t0)) + '" cy="' + f(Yc(T[0].ctx)) + '"/><circle class="one u" r="5" cx="' + f(X(t0)) + '" cy="' + f(Yu(T[0].usd)) + '"/>';
+        } else {
+            var dc = downsample(T, 240, 'ctx'), du = downsample(T, 240, 'usd');
+            // a stretch with no request for over 30 minutes is a break in the line, not a slope across it
+            var line = function (pts, y, key) { return pts.map(function (p, j) { return (j && p.t - pts[j - 1].t <= GAP_MS ? 'L' : 'M') + f(X(p.t)) + ' ' + f(y(p[key])); }).join(''); };
+            var runs = [[]];
+            dc.forEach(function (p, j) { if (j && p.t - dc[j - 1].t > GAP_MS) runs.push([]); runs[runs.length - 1].push(p); });
+            runs.forEach(function (r) { out += '<path class="ctxw" d="' + line(r, Yc, 'ctx') + 'L' + f(X(r[r.length - 1].t)) + ' ' + c1 + 'L' + f(X(r[0].t)) + ' ' + c1 + 'Z"/>'; });
+            out += '<path class="ctx" d="' + line(dc, Yc, 'ctx') + '"/><path class="raw" d="' + line(du, Yu, 'usd') + '"/>';
+            var step = Math.max(1, Math.round(T.length / 240));
+            out += '<path class="med" d="' + line(T.filter(function (p, j) { return j % step === 0 || j === T.length - 1; }), Yu, 'med') + '"/>';
+            du.forEach(function (p) {
+                if (p.usd <= uTop) return;
+                var x = X(p.t);
+                out += '<path class="over" d="M' + f(x - 4) + ' ' + (u0 + 1) + 'L' + f(x + 4) + ' ' + (u0 + 1) + 'L' + f(x) + ' ' + (u0 - 5) + 'Z"'
+                    + tip(loc('spage.tcOver', '回合 {n} 超出刻度', { n: p.n }), [money(p.usd), 'context ' + tok(p.ctx)]) + '/>';
+            });
+        }
+        var days = md(t0) !== md(t1), stamp = function (t) { return (days ? md(t) + ' ' : '') + hm(t); };
+        if (single) out += '<text class="axis" x="' + f(X(t0)) + '" y="' + (H - 6) + '" text-anchor="middle">' + md(t0) + ' ' + hm(t0) + '</text>';
+        else {
+            var mins = Math.round((t1 - t0) / 60000), span = mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60) + 'm' : mins + 'm';
+            out += '<text class="axis" x="' + L + '" y="' + (H - 6) + '">' + stamp(t0) + '</text>'
+                + '<text class="axis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + stamp(t1) + '</text>'
+                + (W > 360 ? '<text class="axis" x="' + f((L + W - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + loc('spage.tcSpan', '共 {span}', { span: span }) + '</text>' : '');
+        }
+        out += '<g class="hov" hidden><line class="cross" y1="' + c0 + '" y2="' + u1 + '"/><circle class="hdot" r="4" style="fill:var(--ctx)"/><circle class="hdot" r="4" style="fill:var(--keel)"/></g>'
+            + '<rect class="hitzone" x="' + L + '" y="' + c0 + '" width="' + (W - L - R) + '" height="' + (u1 - c0) + '" tabindex="0" aria-label="' + loc('spage.tcHit', '游標或左右鍵逐輪看 context 與 USD') + '"/>';
+        svg.setAttribute('viewBox', '0 0 ' + f(W) + ' ' + H);
+        svg.style.height = H + 'px';
+        svg.innerHTML = out;
+        tcHover(svg, M, X, Yc, Yu);
+    }
+    function tcHover(svg, M, X, Yc, Yu) {
+        var zone = svg.querySelector('.hitzone'), g = svg.querySelector('.hov'), T = M.T, k = kit();
+        if (!tcBox || !tcBox.isConnected) {
+            tcBox = doc.createElement('div');
+            tcBox.className = 'fk-tip';
+            tcBox.setAttribute('role', 'tooltip');
+            tcBox.hidden = true;
+            doc.body.appendChild(tcBox);
+        }
+        var show = function (i) {
+            tcCur = Math.max(0, Math.min(T.length - 1, i));
+            var p = T[tcCur], x = X(p.t), d = g.querySelectorAll('circle'), ln = g.querySelector('line');
+            g.hidden = false;
+            ln.setAttribute('x1', x); ln.setAttribute('x2', x);
+            d[0].setAttribute('cx', x); d[0].setAttribute('cy', Yc(p.ctx));
+            d[1].setAttribute('cx', x); d[1].setAttribute('cy', Yu(p.usd));
+            var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+            tcBox.innerHTML = '<b>' + esc(loc('spage.tcTurnAt', '回合 {n} · {at}', { n: p.n, at: md(p.t) + ' ' + hm(p.t) })) + '</b><span>context ' + k.comma(p.ctx) + '</span><span>'
+                + esc(loc('spage.tcThisTurn', '這一輪 {usd}，近 15 輪中位數 {med}', { usd: money(p.usd), med: money(p.med) })) + '</span>';
+            tcBox.style.left = Math.round(r.left + x / vb.width * r.width + w.scrollX) + 'px';
+            tcBox.style.top = Math.round(r.top + Yc(p.ctx) / vb.height * r.height + w.scrollY) + 'px';
+            tcBox.hidden = false;
+        };
+        var hide = function () { tcHot = false; tcCur = -1; g.hidden = true; tcBox.hidden = true; };
+        var nearest = function (clientX) {
+            var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (clientX - r.left) / r.width * vb.width, lo = 0, hi = T.length - 1;
+            while (hi - lo > 1) { var m = (lo + hi) >> 1; if (X(T[m].t) < x) lo = m; else hi = m; }
+            return Math.abs(X(T[lo].t) - x) <= Math.abs(X(T[hi].t) - x) ? lo : hi;
+        };
+        zone.onmousemove = function (e) { tcHot = true; show(nearest(e.clientX)); };
+        zone.onmouseleave = hide;
+        zone.onblur = function () { if (zone.isConnected) hide(); };
+        zone.onkeydown = function (e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tcHot = true; show((tcCur < 0 ? 0 : tcCur) + (e.key === 'ArrowRight' ? 1 : -1)); }
+            if (e.key === 'Escape') hide();
+        };
+        if (tcHot && tcCur >= 0) show(tcCur); else tcBox.hidden = true;
+    }
     // ---- what landed ----
     // The newest plan the session claimed that has tasks (`detail.tasksOf`).
     function planOf(x) {
@@ -274,6 +543,7 @@
     function listen() {
         if (heard || !doc || !doc.addEventListener) return;
         heard = true;
+        if (w && w.addEventListener) w.addEventListener('resize', function () { if (w.requestAnimationFrame) w.requestAnimationFrame(tcDrawAll); });
         doc.addEventListener('click', function (e) {
             var t = e && e.target && e.target.closest ? e.target : null;
             if (!t) return;
@@ -292,12 +562,14 @@
         var body;
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : '<p class="tally">' + detailNote(s) + '</p>';
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
-        else body = '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>';
+        else body = '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);
+        // the chart needs its width, which it has once station.js has put the page in
+        if (tab === 'timeline' && TC && w && w.requestAnimationFrame) w.requestAnimationFrame(tcDrawAll);
         return '<div class="ssp" data-block="session-page">' + head(s, x, o) + tabs(s, tab, o.serve) + body + '</div>';
     }
 
-    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, EN: EN };
+    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_SESSION = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));
