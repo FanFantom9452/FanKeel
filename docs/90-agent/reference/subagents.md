@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-28
+last_verified: 2026-11-04
 source_of_truth: hooks/brief.js, lib/render.js, lib/stages.js, hooks/carry.js, lib/plantasks.js, lib/requires.js, lib/usage.js, lib/prices.js, scripts/judge.js, scripts/await.js, scripts/commit.js
 ---
 
@@ -25,11 +25,12 @@ reproduce whatever had been put in front of them, with no needle in the prompt t
 find — a third never launched, and a cell that did not run is not a result
 ([reports/2026-09-04-subagent-brief-probe.md](../reports/2026-09-04-subagent-brief-probe.md)).
 
-## The fifteen agents this plugin defines
+## The sixteen agents this plugin defines
 
-Fifteen subagent types are not just described in prose — they are declared as
+Sixteen subagent types are not just described in prose — they are declared as
 `agents` in `.claude-plugin/plugin.json` and shipped as files under `agents/`:
-`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover` and `fankeel-retro`.
+`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover`, `fankeel-retro` and `fankeel-researcher`.
+`fankeel-researcher` is the one that reaches the web: `tools: [WebSearch, WebFetch, Read, Write]`, and its one write is the research file it returns the path of.
 Four of them — `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` and `fankeel-retro` — carry `tools: [Read, Grep, Glob, Bash]`; `fankeel-reader` and `fankeel-reviewer` list those four plus `LSP`, the read-only language-server lookup that finds definitions, references and callers across files where a language-server plugin is installed; `fankeel-judge` lists those four plus `Agent`. Edit, Write and
 NotebookEdit are simply absent from every one of those lists, so calling any of them to change
 a file is refused by the harness rather than left to a rule somebody has to
@@ -62,9 +63,9 @@ sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
 [collisions.md](collisions.md)
 carries what that denylist actually matches, not restated here. Fourteen of
-the fifteen agents hold `Bash`; `fankeel-fixer` is the one that does not,
-because it edits the file itself rather than returning something for the
-parent to run a test against. `tests/agents.test.js` names every writer as an
+the sixteen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
+the fixer because it edits the file itself rather than returning something for the
+parent to run a test against, the researcher because the web and its one file are all it needs. `tests/agents.test.js` names every writer as an
 exemption, each with its argument beside it, rather than dropping the assertion.
 `fankeel-mockup` carries `Edit` and `Write` for the mockup page it draws under
 `.fankeel/build/` and the one block a tuning request names, and `Skill`, to
@@ -126,7 +127,7 @@ that day, with the script that wrote them. A transcript written before then
 still names them, and `baseAgent` in `lib/agentfile.js` still reads such a
 name as its base.
 
-Three of the fifteen are dispatched only by a stage agent: `fankeel-mover`,
+Three of the sixteen are dispatched only by a stage agent: `fankeel-mover`,
 `fankeel-mutator` and `fankeel-writer`. They exist because a stage agent
 cannot `Edit`. A stage run in the session does that work itself: audit and
 land move their own files, verify there has no mutation step, and build and
@@ -141,6 +142,12 @@ fan-outs to use (verify's go out on `opus` at least for an architectural task; s
 model) — a `subagent_type`
 that is structurally read-only standing in for what those dispatches used to
 send as `general-purpose`.
+
+`fankeel-researcher` runs at `model: sonnet` and is sent for a question only
+the web answers: by survey and design (`STAGE_AGENTS` in `lib/stages.js`, the
+stage agent's `## Tools`, and each stage's skill) and by the judge, for one
+checklist line. It writes its sources and analysis to one file and returns the
+conclusion and that path — the length stays out of the parent's context.
 
 `fankeel-judge` runs at `model: fable` by default — the profile's
 `judge.model` — and answers a different kind of
