@@ -9,11 +9,11 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const GUIDE = path.join(ROOT, 'skills', 'fankeel-design', 'design-guide.md');
 
-test('the guide is one page, with its six sections, and names the four skills it is distilled from', () => {
+test('the guide is one page, with its seven sections, and names the four skills it is distilled from', () => {
     const text = fs.readFileSync(GUIDE, 'utf8');
     const lines = text.split('\n').length;
     assert.ok(lines <= 150, 'the guide is ' + lines + ' lines; one page is 150');
-    for (const h of ['## Direction', '## Type', '## Colour', '## Space and layout', '## Motion', '## Never']) {
+    for (const h of ['## Direction', '## Operate', '## Type', '## Colour', '## Space and layout', '## Motion', '## Never']) {
         assert.ok(text.includes('\n' + h + '\n'), 'no ' + h + ' section');
     }
     for (const s of ['taste-skill', 'frontend-design', 'ui-ux-pro-max', 'impeccable']) assert.ok(text.includes(s), 'the guide does not name ' + s);
