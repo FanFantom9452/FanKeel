@@ -54,7 +54,8 @@ PNG — `overflow`, `clipped` and `overlap`, each a list of block names.
    that records a `viewport` or `theme` is shot with the same `--viewport` and
    `--theme` (a width under 500 is a true layout only that way). Where the
    mockup has the typical / extreme switch, shoot it once more at
-   `?state=extreme` with `--layout`.
+   `?state=extreme` with `--layout` and `--out
+   .fankeel/build/render/mockup-extreme`, so the typical shot is not overwritten.
 3. Open the mockup's PNG first, and list its `data-block` elements in your own
    words from the mockup's `.html` — before reading any shot of the change. A
    review anchored on the change inherits whatever the change dropped.
@@ -88,7 +89,9 @@ of `match`, `adaptation`, `missing`, `contradicted` or `added`.
 The first line is `disposition: recapture`, `disposition: fix` or
 `disposition: ship` — derived, not felt: `recapture` when Evidence failed,
 `fix` when any cell is `missing`, `contradicted` or `added`, or any `layout`
-lists an `overflow` or an `overlap`, `ship` only when none is. `clipped` is
+lists an `overflow` or an `overlap` — the change's layout only (`index.json`
+rows and its `render.layout.json`); a mockup's own overflow or overlap is
+listed as a note, never a reason for `fix` — `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Then the matrix as
 a markdown table, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
