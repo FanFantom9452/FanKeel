@@ -75,6 +75,12 @@ test('a compaction on the last line has no request after it, and no post when th
     assert.deepEqual(d.compacts, [{ n: null, t: Date.parse(T(5)), pre: 125810, post: null, trigger: 'auto' }]);
 });
 
+test('a sidechain compaction is an agent\'s, not the main session\'s, and is not listed', () => {
+    const side = Object.assign(boundary(9, 90000, 9000), { isSidechain: true });
+    const d = read(LINES.slice(0, 7).concat([side], LINES.slice(7)));
+    assert.deepEqual(d.compacts, [{ n: 3, t: Date.parse(T(5)), pre: 125810, post: 18000, trigger: 'auto' }]);
+});
+
 test('spendOf\'s compaction mark carries pre and post; an expiry mark does not', () => {
     const { file } = write(LINES);
     const sp = conversation.spendOf(usage.entriesOf(file), usage.summarise(file, { series: true }));
