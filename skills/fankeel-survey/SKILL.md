@@ -136,6 +136,10 @@ round and acted on in the next has spent a round on nothing, which is the waste
 one `fankeel-reader`, the model the profile's `dispatch.floor` — as they go
 out: that is a report, not a request, and nothing waits on it.
 
+A question only the web answers — an upstream's documentation, prior art
+outside this repository — goes to one `fankeel:fankeel-researcher` instead of
+a reader; quote the conclusion it returns and its file's path.
+
 **A reader greps before it reads.** Each `fankeel-reader` brief says so: grep
 the term first, read only the matched range — `Read` with an `offset` and a
 `limit` — and open a whole file only when grep cannot place the answer in it.

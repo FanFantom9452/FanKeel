@@ -78,6 +78,10 @@ Before anything is added, stop at the first rung that holds:
 5. A dependency does it — one the project already has before a new one.
 6. Then the fewest lines that work.
 
+Where rung 4 or 5 turns on what a platform or library does today, send one
+`fankeel:fankeel-researcher` with that question and quote the conclusion it
+returns, with its file's path.
+
 ### 3. The mockup — frontend work only
 
 Decide per task whether this is frontend work — whether the change puts
