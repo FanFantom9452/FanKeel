@@ -9,6 +9,7 @@ last_verified: 2026-11-03
 **Architecture:** One markdown page per project is the shared interface: survey writes it (`skills/fankeel-survey/SKILL.md`), design and the mockup agent read it, the render reviewer checks shots against the mockup's `data-roles`. `lib/layout.js` holds the one piece of new code — an in-page collector sent over DevTools and a pure `classify` — which `scripts/render.js` calls behind a new `--layout` flag. The stage pointers in `lib/stages.js` name the map; everything else lives in the skills and agent files they point to.
 **Tech Stack:** Node >= 22.13, CommonJS, `node --test`, zero dependencies; Chrome DevTools Protocol through the existing `connect()` in `scripts/render.js`.
 **Spec:** [2026-11-03-saas-user-map-design.md](2026-11-03-saas-user-map-design.md)
+**Later change:** the restructure-scale rule landed afterwards in `ededf6f6` (design states refine / restructure screens / replace the shell or navigation, the user picks it at the design gate; the flow table gains a `screens on the flow (new / merged / removed)` column). The sections below were updated to it and mirror what `tests/design-guide-operate.test.js`, `tests/mockup-roles.test.js` and `tests/design-user-map.test.js` pin now.
 
 ## Global Constraints
 
@@ -198,7 +199,7 @@ Read the `survey` diagnostic line of `tests/render.test.js`: it must say under 2
 
 **Interfaces:**
 - Consumes: Task 1's `users.md` sections and the report line `users: <path>`.
-- Produces: design.md's two tables — `| role | most frequent task | steps | entry screen | largest block |` and `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`; the attribute `data-action` on the control for a role's most frequent task.
+- Produces: design.md's two tables — `| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |` and `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`; the attribute `data-action` on the control for a role's most frequent task.
 
 **Dispatch:** implementer, opus
 
@@ -227,7 +228,7 @@ test('flow before screens sits in step 3, before the mockup is built', () => {
     const at = DESIGN.indexOf('**Flow before screens.**');
     assert.ok(at > DESIGN.indexOf('### 3. The mockup'), 'not in step 3');
     assert.ok(at < DESIGN.indexOf('**The mockup is built from the project'), 'after the mockup is built');
-    for (const s of ['| role | most frequent task | steps | entry screen | largest block |', '| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |', '`data-action`', '`users:` line', 'one click']) {
+    for (const s of ['| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |', '| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |', '`data-action`', '`users:` line', 'one click']) {
         assert.ok(DESIGN.includes(s), 'step 3 does not carry ' + s);
     }
 });
@@ -260,8 +261,10 @@ frequent task as its steps, entry screen to done, and count them: the
 target is one click from the role's entry screen. design.md carries the
 result as one table:
 
-| role | most frequent task | steps | entry screen | largest block |
-|---|---|---|---|---|
+| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |
+|---|---|---|---|---|---|
+
+The design states its scale, and the user picks it at the gate: refine (blocks inside existing screens), restructure screens (new, merged or removed screens and entries), or replace the shell or navigation.
 
 The largest block of a role's entry screen is the answer to the problem
 that role comes to solve, and it holds the control for the role's most
@@ -425,7 +428,7 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 - Tables: bulk actions appear once rows are selected, five global actions at most, fewer than three row actions as icons and more in a menu. [ops]
 - An identity column, a name or an id, is never truncated; other cells take one line and an ellipsis, the full text reachable; numbers use tabular figures and fit the largest value. [taste]
 - Draw every data block with its longest and shortest value and with 0, 1 and many rows. [ops]
-- A new block uses the project's own components inside its app shell; the mockup draws no navigation of its own. [ops]
+- A new block uses the project's own components inside its app shell; the mockup draws its own navigation or shell only where the design states a redesign of them, as [Direction](#direction) asks of every redesign. [ops]
 - The three-click rule is not a rule: what is judged is whether the next step is visible at a glance. [ops]
 
 ```
@@ -502,7 +505,7 @@ Where the prompt names a user map, read it and `.fankeel/map.md` before
 drawing: the roles, the problem each comes to solve, the `## Frame`
 section — the component library and the app shell — and the data tables
 the prompt carries. A new block uses the class names `render.html` already
-uses for the same kind of element, inside the project's own shell.
+uses for the same kind of element, inside the project's own shell; where the prompt names the shell or navigation as being redesigned, it goes inside the shell the design draws, still built from the project's own components.
 
 ```
 
@@ -1114,14 +1117,14 @@ node --test tests/users-doc.test.js tests/pipeline-doc.test.js
 | 每個角色用 `context.js add` 記一條是可選，不是必做。 | Task 1 |
 | `lib/stages.js` 的 survey 讀 skill 那句改成 `Read the fankeel-survey skill on entry: ratchet the class with task.js route; user map.`：注入內容離 2400 字元上限只剩 19 字元（`tests/render.test.js:569`），第 5 條規則的每一段都被測試或文件鎖住，加一整句或一個模板欄位都放不下；`users:` 行的格式寫在 skill 的 Output。 | Task 1 |
 | `skills/fankeel-design/SKILL.md` 在 mockup 步驟前加 3a「流程先於畫面」：讀 survey 報告 `users:` 指的頁；把每個角色最常做的事寫成步驟並數步數，目標是從該角色的入口畫面一次點擊就到。 | Task 2 |
-| design.md 加一張「角色 × 流程 × 步數 × 入口畫面最大區塊」表：最大區塊是該角色「要解決的問題」的答案，裡面放最常做的事的控制項（標 `data-action`）。 | Task 2 |
+| design.md 加一張「角色 × 流程 × 步數 × 入口畫面 × 流程上的畫面（新增／合併／刪除）× 最大區塊」表（ededf6f6 加畫面欄；設計寫明規模 refine／restructure screens／換 shell 或導覽，使用者在 design gate 選）：最大區塊是該角色「要解決的問題」的答案，裡面放最常做的事的控制項（標 `data-action`）。 | Task 2 |
 | design.md 每個畫面加一張資料範例表：欄位｜常見範例｜極端範例（最長、最大位數）｜0／1／很多筆；來源依序是 seed、fixture、tests，都沒有就自己造極端值。 | Task 2 |
 | mockup 只畫流程上會經過的畫面，每個畫面標一個主要任務。 | Task 2 |
 | 給 mockup agent 的 prompt 帶 users.md 路徑、角色名、每個角色的「要解決的問題」原句、畫面骨架，以及資料範例表（profile 的值不會自己傳到 subagent，必須寫進 prompt）。 | Task 2 |
 | `lib/stages.js` 的 design 讀 skill 那句改成 `Read the fankeel-design skill on entry: user map, spec file, self-review.`（只剩 49 字元，加一整句放不下）。 | Task 2 |
 | `skills/fankeel-design/design-guide.md` 在 Direction 後加「Operate」小節： | Task 3 |
 | 不另起一份 SaaS 指南：現有 guide 只有 5–7 條是 landing 限定，另起一份會複製其餘規則，兩份會漂移。 | Task 3 |
-| `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊沿用 render.html 既有的元件 class 與 shell。 | Task 4 |
+| `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊沿用 render.html 既有的元件 class 與 shell；提示詞點名要重設計 shell 或導覽時（ededf6f6），畫在設計書畫的 shell 裡，元件仍取自專案元件庫。 | Task 4 |
 | 每個 `data-block` 加 `data-roles="a b"`，省略代表所有角色都看得到；最常做的事的控制項加 `data-action`。 | Task 4 |
 | 每個資料區塊只有一份 DOM：極端值放在 `data-long`、`data-rows` 屬性，頁面一個切換（常見／極端），用 script 換字；URL 帶 `?state=extreme` 時預設切到極端。空態照 guide 既有的三態規則畫。 | Task 4 |
 | 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 時，自己改到合格再回（`data-roles` 省略本來就代表所有角色都看得到，所以不算缺）。 | Task 4 |
