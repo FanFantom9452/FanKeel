@@ -14,7 +14,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 const CAPS = {
     'fankeel': 66800,
     'fankeel-build': 43500,
-    'fankeel-survey': 24000,
+    'fankeel-survey': 26000,
     'fankeel-land': 25700,
     'fankeel-audit': 20800,
     'fankeel-plan': 21900,

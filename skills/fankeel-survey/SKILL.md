@@ -296,7 +296,7 @@ checks, `render.json`'s pages and the navigation as it renders. Then write:
 A role is spelled as `render.json`'s `roles[].name`. A cell the code cannot
 answer says `unknown`: the problem a role comes to solve and the three
 things it looks at first are usually only in the user's head, and a guessed
-map is worse than none — the render reviewer enforces it. A cell under
+map is worse than none. A cell under
 "cannot see or do" says `disabled — <why>` or `hidden`.
 
 **The user confirms the map at this stage's gate.** Option one's
@@ -453,8 +453,8 @@ entries.
 - path:line — what is there
 - path:line — what is there
 
-planned, not built: <the pages, or "none">
-not found: <terms that matched nothing>
+planned, not built: <pages, or "none">
+not found: <unmatched terms>
 unknown: <needs confirming, or "none">
 skipped: <what, and why — not N>
 users: <path, or "none — <why>">
