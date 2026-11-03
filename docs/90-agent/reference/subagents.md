@@ -612,7 +612,7 @@ empty list is refused with, in the shape every other bad profile value takes
 (`lib/profile.js:219`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:772`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:773`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -756,13 +756,14 @@ controlled tasks of 2026-10-03/04 (see the last section).
 A brain's `Write` is only ever its handoff, `build`'s/`design`'s/`plan`'s commit
 file, and `design`'s/`plan`'s one plan bucket file (`docs/90-agent/reference/subagents.md:48`
 above) — never the `mockup.html` a frontend `design` task's `design.mockup` rule
-asks for, and `agentsFor('design')` gives a controlled design station only a
-reader and a reviewer, no agent that can write a page. So a controlled design
+asks for, and `agentsFor('design')` gives a controlled design station a
+reader, a reviewer and a researcher (the researcher writes only its own research
+file), still no agent that can write a page. So a controlled design
 station has that rule filtered out rather than handed to a brain that cannot
 follow it; an implementer path for it waits on an actual frontend task landing
 under a controlled design station (the `下一個前端任務` entry in `docs/90-agent/todo/design-2.md`).
 
-The agents a stage agent dispatches — readers and reviewers, and on `build` also a render reviewer, a fixer and implementers, on `verify` a render reviewer, a verifier, a fixer and an implementer, on `audit` a fixer and an implementer, on `land` an implementer — are a second layer down, but their transcripts land
+The agents a stage agent dispatches — readers and reviewers, on `survey` and `design` also a researcher, and on `build` also a render reviewer, a fixer and implementers, on `verify` a render reviewer, a verifier, a fixer and an implementer, on `audit` a fixer and an implementer, on `land` an implementer — are a second layer down, but their transcripts land
 in the same `subagents/` directory as the stage agent's, each `.meta.json`
 naming its `parentAgentId` at `spawnDepth` 2 — so `agentFiles()` in
 `lib/usage.js` counts them, flat, beside the agent that sent them (a run on
