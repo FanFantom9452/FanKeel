@@ -12,11 +12,14 @@ const tmp = require('./tmp.js');
 test('station.accounts takes <weekday> HH:MM=name pairs and keeps them as one normalized string', () => {
     assert.deepEqual(profile.parseValue('station.accounts', ' 4 12:00 = 工作帳號 ; 5 03:00=個人 '), { value: '4 12:00=工作帳號;5 03:00=個人' });
     assert.deepEqual(profile.parseValue('station.accounts', '4 12:00=a;4 12:00=b'), { value: '4 12:00=b' }, 'the later name for one key wins');
+    assert.deepEqual(profile.parseValue('station.accounts', '4 12:00=' + 'a'.repeat(24)), { value: '4 12:00=' + 'a'.repeat(24) }, 'a 24-character name is the longest kept');
+    assert.deepEqual(profile.parseValue('station.accounts', '4 12:00=' + '帳'.repeat(24)), { value: '4 12:00=' + '帳'.repeat(24) }, 'a name is counted in characters, not UTF-16 units');
+    assert.deepEqual(profile.parseValue('station.accounts', '4 12:00=' + '😀'.repeat(24)), { value: '4 12:00=' + '😀'.repeat(24) }, 'an astral character counts once');
 });
 
 test('station.accounts refuses a bad key, an empty or long name and more than twenty pairs', () => {
     const many = Array.from({ length: 21 }, (_, i) => '1 ' + String(i).padStart(2, '0') + ':00=n').join(';');
-    for (const raw of ['', 'x=1', '7 12:00=a', '4 1200=a', '4 12:00=', '4 12:00=' + 'a'.repeat(25), '=a', many]) {
+    for (const raw of ['', 'x=1', '7 12:00=a', '4 1200=a', '4 12:00=', '4 12:00=' + 'a'.repeat(25), '4 12:00=a=b', '4 12:00=a\nb', '4 12:00=a\rb', '=a', many]) {
         const got = profile.parseValue('station.accounts', raw);
         assert.ok(got.error && got.error.startsWith('station.accounts is up to 20'), JSON.stringify(raw));
     }
