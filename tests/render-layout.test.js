@@ -25,6 +25,13 @@ test('classify: visible overflow is overflow, hidden with no ellipsis is clipped
     ] }), { overflow: ['wide x', 'tall y'], clipped: ['cut x'], overlap: [], largest: 'wide', firstScreen: [] });
 });
 
+test('classify: an ellipsis marks only a cut across, so a block cut downward with one is clipped; line-clamp marks a cut downward', () => {
+    assert.deepEqual(classify({ page: fit, blocks: [
+        box({ block: 'dots', sh: 90, oy: 'hidden', cut: true }),
+        box({ block: 'clamp', sh: 90, oy: 'hidden', cut: true, clamp: true, rect: [0, 60, 100, 50] }),
+    ] }).clipped, ['dots y']);
+});
+
 test('classify: a page wider than its viewport and two crossing boxes say so; a 1px seam and an empty box do not', () => {
     assert.deepEqual(classify({ page: { sw: 1700, cw: 1600, vh: 1000 }, blocks: [
         box({ block: 'a', rect: [0, 0, 100, 100], act: ['answer'] }),
@@ -50,6 +57,8 @@ test('--layout shoots the page and writes what does not fit @slow', { skip: find
         + '<div data-block="cut" style="width:200px;white-space:nowrap;overflow:hidden">' + long + '</div>'
         + '<div data-block="dots" style="width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + long + '</div>'
         + '<div data-block="tall" style="width:200px;height:20px">' + words + '</div>'
+        + '<div data-block="dotsy" style="width:200px;height:20px;overflow:hidden;text-overflow:ellipsis">' + words + '</div>'
+        + '<div data-block="clamp" style="width:200px;height:20px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1">' + words + '</div>'
         + '<div data-block="a" style="position:absolute;left:600px;top:0;width:100px;height:100px"></div>'
         + '<div data-block="b" style="position:absolute;left:650px;top:50px;width:100px;height:100px"><button data-action="go">go</button></div>'
         + '<div data-block="low" style="position:absolute;left:0;top:2000px;width:50px;height:30px"><button data-action="later">later</button></div>'
@@ -59,7 +68,7 @@ test('--layout shoots the page and writes what does not fit @slow', { skip: find
     assert.equal(r.status, 0, r.stderr);
     const file = path.join(out, 'render.layout.json');
     assert.ok(r.stdout.split(/\r?\n/).includes(file), r.stdout);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { overflow: ['wide x', 'tall y'], clipped: ['cut x'], overlap: ['a|b'], largest: 'a', firstScreen: ['go'] });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { overflow: ['wide x', 'tall y'], clipped: ['cut x', 'dotsy y'], overlap: ['a|b'], largest: 'a', firstScreen: ['go'] });
 });
 
 test('--config --layout gives the guest row its layout and a login role layout: null @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {

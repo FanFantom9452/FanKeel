@@ -27,11 +27,11 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | always.1 | Background belongs in the option | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | A stage agent's filed gate only: proseProblem in `lib/plain.js` refuses a sentence over 160 columns in any question, label, description or pause line. Whether the stem is one line is not checked, and nothing is checked in session. |
 | always.2 | Say what you actually did | none — prose only | none | `hooks/title.js` writes the model, version and effort into every fankeel or bare-named dispatch's description, and `hooks/dispatch-gate.js` asks the user past `dispatch.inflight`; neither checks that the count and the model were said. |
 | always.3 | Write CJK characters directly in | `hooks/gate.js`, `lib/cjk.js` | none | On every AskUserQuestion, gate.js calls `askSlip` in `lib/cjk.js` and refuses the question once, naming the character, when a rare CJK character slipped in; the same text asked again goes out. It catches the slipped character, not a `\uXXXX` escape as such, and reads no other tool input. |
-| survey.0 | Before creating anything, run node | none — prose only | none | `scripts/survey.js` is the scanner the rule names; nothing records that it ran. |
-| survey.1 | Run node {{MAP}} and read | none — prose only | none | `scripts/map.js` writes the map; nothing checks it was read. |
+| survey.0 | Before creating anything, run and | none — prose only | none | `scripts/survey.js` is the scanner the rule names; nothing records that it ran. |
+| survey.1 | Run node {{MAP}}; read what | none — prose only | none | `scripts/map.js` writes the map; nothing checks it was read. |
 | survey.2 | fankeel itself: run its scripts, | none — prose only | none | — |
-| survey.3 | Read whatever documents this area. | none — prose only | none | — |
-| survey.4 | State the ask in one | none — prose only | none | The confirmation is a gate answer like any other. |
+| survey.3 | Read whatever documents this area; | none — prose only | none | — |
+| survey.4 | Get the one-line ask confirmed. | none — prose only | none | The confirmation is a gate answer like any other. |
 | survey.5 | Scope from the tree before | none — prose only | none | `hooks/dispatch-gate.js` asks the user before Agent calls past `dispatch.inflight`; one reader per lens and the path:line check are not checked. |
 | survey.6 | Read the fankeel-survey skill on | `scripts/task.js`, `hooks/gate.js`, `hooks/gate-write.js` | none | The route verb refuses a route that drops a stage the class said at start holds, and ruleProblem in `lib/handoff.js` refuses a stage agent's gate option naming a lighter class. Raising the class is not checked. |
 | survey.7 | Output: one line per finding, | `hooks/gate.js`, `hooks/gate-write.js` | `scripts/gate-check.js` | A patrol survey only: the patrol checks in `lib/handoff.js` hold the gate until every open TODO entry has its line with a disposition, in session (reportProblem) and on a stage agent's gate alike. The line shape and the 120 words are not checked. |

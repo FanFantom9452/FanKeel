@@ -85,28 +85,15 @@ something on a screen a person looks at. Say which way you decided, because it
 is a judgement someone can overturn, like `class`. `design.mockup` answers a
 different question: whether the project has a front end at all.
 
-**Flow before screens.** Where the survey report has a `users:` line naming
-a page, read that page before anything is drawn. Write each role's most
-frequent task as its steps, entry screen to done, and count them: the
-target is one click from the role's entry screen. design.md carries the
-result as one table:
+**Flow before screens.** Where the survey report has a `users:` line, read
+that page and the guide's Operate rules before anything is drawn. design.md
+gets `| role | most frequent task | steps | entry screen | largest block |`
+(target: one click; the task's control marked `data-action`) and, per screen,
+`| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
+from the seed, fixtures or tests, else made up. The mockup draws only the
+screens on those flows.
 
-| role | most frequent task | steps | entry screen | largest block |
-|---|---|---|---|---|
-
-The largest block of a role's entry screen is the answer to the problem
-that role comes to solve, and it holds the control for the role's most
-frequent task, marked `data-action`. Then one table per screen for the data
-it shows:
-
-| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |
-|---|---|---|---|
-
-taken from the project's seed, then its fixtures, then its tests; where none
-has it, make the extreme up. The mockup draws only the screens on those
-flows, each with one main task.
-
-The artefact is one HTML page covering every screen the approach changes (where the survey left a user map, the screens on those flows come first and each has one main task), at
+The artefact is one HTML page covering every screen the approach changes, at
 `.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file, the
 plan and the plan's ledger all take that stem, so where a ledger appears later
 the page is already beside it. A `bounded` task gets no plan and no ledger, and
@@ -115,34 +102,28 @@ changes carries `data-block="<name>"`, written in the page's own markup — the
 name is how the user, the tuning step below and the render reviewer point at
 it.
 
-**The mockup is built from the project's own parts.** It links the project's
-real stylesheets with `<link>` rather than copying them — a copy drifts the
-day the original changes — and starts from the DOM of the real page as it
-renders, captured with `node <plugin>/scripts/render.js <the page's url>`, with
-only the part being redesigned rewritten. New styles are written only for
-what is new. Put the page where a relative path reaches the project's CSS, or
+**The mockup is built from the project's own parts** — its stylesheets
+linked, never copied, and the real page's rendered DOM; the agent file says
+how. Put the page where a relative path reaches the project's CSS, or
 serve it through `tune.js serve --proxy` from the project's own server.
 
 Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
 `design.mockup` names something other than `opus`. Visual design does not take
 `dispatch.floor`, which is why the key carries a model at all. Every mockup
-reads [design-guide.md](design-guide.md) — fankeel's own page of
-design rules — before it draws; the agent file says so, and the prompt
-need not. On top of it, name the installed design skills the agent should
+reads [design-guide.md](design-guide.md) first; the agent file says so. On top of it, name the installed design skills the agent should
 load: every entry of `design.skill` when the profile sets it — the injected
 mockup rule names them all; copy each one — and otherwise the ones you judge
 fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `taste-skill:minimalist-skill`, `frontend-design:frontend-design`,
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide
 alone is a complete brief. **No profile value reaches a subagent**, so the
-skills and the output path have to be written into the prompt by the session
-dispatching it — and, where the survey left a user map, its path, every
+dispatching session writes the skills and the output path into the prompt —
+and, where the survey left a user map, its path, every
 role's name and the problem it comes to solve in the map's own words, its
-`## Frame` section, and step 3's data tables. The agent returns a served url
-it has already checked — every
-stylesheet answering `200` and its shot styled — and that is the url the user
-gets: the url the agent returned, never a serve of your own on the mockup's
+`## Frame` section, and step 3's data tables. The user gets the served url
+the agent checked, every stylesheet `200` and its shot styled: the url the
+agent returned, never a serve of your own on the mockup's
 directory, which cannot reach a stylesheet linked from above it.
 
 `design.skill` is a list, and a single name reads as a list of one.
@@ -155,7 +136,7 @@ whatever the value.
 **Widths follow the project.** Not every project has a phone screen, so the
 mockup is drawn at the desktop width alone unless the project declared a
 phone: `.fankeel/render.json` holds a page whose `viewport` is 480 pixels
-wide or less (fankeel's own file lists `412,900`). The session dispatching
+wide or less. The session dispatching
 the mockup asks once, before it writes the prompt:
 `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
 and writes the answer into the prompt, because no profile value or file
@@ -175,9 +156,8 @@ the bottom, asks for one. Select (V), 新增一則 in its 修改項 panel, or F2
 opens an item, and while it is open a click on any element adds it or takes
 it back out — the request takes the element's nearest `data-block`
 ancestor, and the hover label names both — the wheel or 往外一層 walks out
-to its parents, and Esc drops the item. The pen (P), the shape menu (S:
-line, arrow, rectangle, ellipse, numbered step) and text (T) draw on the
-page for the open item, and X folds the toolbar into the logo. Each item is
+to its parents, and Esc drops the item. Its pen, shapes and text draw on
+the page for the open item. Each item is
 one or more elements under one note, and 全部送出 in the panel sends every
 item as one request. An item may carry `marks` — what the user drew, each a
 `type` with `points` in page coordinates — beside the `scroll` and
@@ -194,8 +174,7 @@ elements carrying those `data-block` names in the file it names; then
 `node <plugin>/scripts/tune.js done <id>`, which holds the edit to every
 item's blocks at once. Either way the page reloads — a
 kept edit flashes its blocks, a stray one is put back and the page marks the
-blocks it touched. In this form the page is static HTML: a block has to be
-written literally in the served file.
+blocks it touched.
 
 **One way through the gate.** A frontend design always draws the mockup, and
 the mockup always carries the tune overlay; the user's OK at the gate approves

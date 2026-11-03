@@ -433,11 +433,11 @@ then asks this stage's gate.
 
    **A task that changes a page gets a second reviewer** in the same response:
    `subagent_type: fankeel:fankeel-render-reviewer`, whose file pins `sonnet`.
-   Give it the brief path, the mockup path from the design's `spec:` line, and
-   `.fankeel/render.json` where the project has one — a page path otherwise.
-   Its first line is `disposition: recapture`, `fix` or `ship`; anything but
-   `ship` goes back to the implementer like the first reviewer's findings.
-   The exception is a task that is
+   Give it the brief path, the mockup path from the design's `spec:` line, the
+   user map (`users.md`) where the task has one, and `.fankeel/render.json` where
+   the project has one — a page path otherwise. Its first line is
+   `disposition: recapture`, `fix` or `ship`; anything but `ship` goes back to the
+   implementer like the first reviewer's findings. The exception is a task that is
    one request of the tuning loop below: the render reviewer is skipped for
    that request, and a `fankeel-reviewer` alone reviews it. The user may also
    say, this session, to skip it (or to run it) for any page task; that is a

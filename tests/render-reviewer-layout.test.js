@@ -7,11 +7,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const AGENT = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-render-reviewer.md'), 'utf8').replace(/\s+/g, ' ');
+const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8').replace(/\s+/g, ' ');
+const AGENT = read('agents', 'fankeel-render-reviewer.md');
 
 test('both shots take --layout, and the mockup is shot at its extreme state', () => {
-    assert.match(AGENT, /`--layout`/);
-    assert.match(AGENT, /`\?state=extreme`/);
+    assert.match(AGENT, /Add `--layout` to every shot below\./);
+    assert.match(AGENT, /Where the mockup has the typical \/ extreme switch, shoot it once more at `\?state=extreme` with `--layout` and `--out \.fankeel\/build\/render\/mockup-extreme`, so the typical shot is not overwritten\./);
+});
+
+// The agent checks roles only where the brief names the user map, so the
+// skills that dispatch it have to put the map in the brief.
+test('build and verify give the render reviewer the user map', () => {
+    assert.match(read('skills', 'fankeel-build', 'SKILL.md'), /Give it the brief path, the mockup path from the design's `spec:` line, the user map \(`users\.md`\) where the task has one,/);
+    assert.match(read('skills', 'fankeel-verify', 'SKILL.md'), /with the ask, the approved mockup's path, the user map \(`users\.md`\) where the task has one/);
 });
 
 test('must-not-see comes from data-roles first, and a name mismatch is a recapture', () => {

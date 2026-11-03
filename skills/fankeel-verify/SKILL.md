@@ -279,8 +279,8 @@ Where the project's profile says `sensitive.review` is `true`
 
 When the claim under evidence is about what a page shows,
 dispatch `subagent_type: fankeel:fankeel-render-reviewer` beside it — its
-file pins `sonnet` — with the ask, the approved mockup's path and
-`.fankeel/render.json`; it shoots every role and page itself, and its first
+file pins `sonnet` — with the ask, the approved mockup's path, the user map
+(`users.md`) where the task has one, and `.fankeel/render.json`; it shoots every role and page itself, and its first
 line is `disposition: recapture`, `fix` or `ship`. Anything but `ship` is a
 defeated row. Leave it off a change with no screen behind it.
 No `.fankeel/render.json` is not a reason to skip the render reviewer: give it a page path. Skipping needs a prior `Ruling: render skipped — <why>`, never a gate option such as "look manually" or "back to build".
