@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash, Write, Edit, Skill]
 model: opus
 effort: high
 status: current
-last_verified: 2026-10-27
+last_verified: 2026-11-03
 source_of_truth: skills/fankeel-design/SKILL.md
 ---
 
@@ -34,6 +34,12 @@ each pick's `id` in the return. The entries of `exclude.json` whose
 `check` is `review` are your self-review list: none of them is on the page
 you return.
 
+Where the prompt names a user map, read it and `.fankeel/map.md` before
+drawing: the roles, the problem each comes to solve, the `## Frame`
+section — the component library and the app shell — and the data tables
+the prompt carries. A new block uses the class names `render.html` already
+uses for the same kind of element, inside the project's own shell.
+
 The prompt also names the output path, under `.fankeel/build/`. Nothing you
 write goes anywhere else.
 
@@ -49,6 +55,16 @@ write goes anywhere else.
 - Every block the approach changes carries `data-block="<name>"`, spelled
   literally in the markup. The user, the tuning step and the render reviewer
   all point at a block by that name.
+- Where there is a user map, every `data-block` names who sees it in
+  `data-roles="<role> <role>"`, spelled as the map spells them; leave it
+  off for a block every role sees. The control for a role's most frequent
+  task carries `data-action="<task>"`.
+- A block that shows data holds one copy of its markup. The extreme values
+  from the prompt's data tables go on it in `data-long` (the longest text)
+  and `data-rows` (the most rows, as JSON), and one switch on the page —
+  typical, extreme — swaps them in with the page's own script;
+  `?state=extreme` in the url starts the page on extreme. Empty states
+  follow the guide's loading, empty and error rule.
 - A frame that wraps several blocks, and a row that sits between two blocks,
   each carry a `data-block` of their own. The tuning overlay refuses a click
   on an element with no `data-block` in or around it, and `tune.js done`
@@ -117,6 +133,11 @@ unstyled.
    line it prints above the last is a failure; fix it, or name it in the
    return with the brief line that pinned it. It reads only the page's own
    `<style>` and `style=""`, so the project's linked stylesheets never fail it.
+5. Where there is a user map, shoot the extreme state:
+   `node <plugin>/scripts/render.js <the served url>?state=extreme --layout`,
+   and read the `render.layout.json` it writes beside `render.png`: any
+   `overflow` or `overlap` in it is a failure; `clipped` is a block cut
+   short with no ellipsis, named in the return.
 
 Fix a failure and check again before you return. A page that still fails is
 not returned as done: say which stylesheet answered what, or what the shot
@@ -126,6 +147,9 @@ opens.
 ## Return
 
 The served url you checked, the directory `tune.js serve` is serving, and the
-page's path; then one line per `data-block` on it. Nothing else: the
+page's path; then one line per `data-block` on it, with its `data-roles`.
+Where there is a user map, one line per screen: its main task, its largest
+block, the actions one click away, and its count of top-level blocks — a
+screen with more than seven is fixed before you return. Nothing else: the
 dispatching session gives the user that url rather than serving the page
 again.
