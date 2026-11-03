@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---/;
-const NAMES = ['fankeel-reader', 'fankeel-judge', 'fankeel-reviewer', 'fankeel-verifier', 'fankeel-fixer', 'fankeel-brain', 'fankeel-render-reviewer', 'fankeel-mockup', 'fankeel-slimmer', 'fankeel-init-scout', 'fankeel-writer', 'fankeel-implementer', 'fankeel-mutator', 'fankeel-mover', 'fankeel-retro'];
+const NAMES = ['fankeel-reader', 'fankeel-judge', 'fankeel-reviewer', 'fankeel-verifier', 'fankeel-fixer', 'fankeel-brain', 'fankeel-render-reviewer', 'fankeel-mockup', 'fankeel-slimmer', 'fankeel-init-scout', 'fankeel-writer', 'fankeel-implementer', 'fankeel-mutator', 'fankeel-mover', 'fankeel-retro', 'fankeel-researcher'];
 
 // `fankeel-verifier` is the one named exception: it writes evidence rows to a
 // file for the Workflow join, and `Write` is what that takes. It is not less
@@ -29,7 +29,10 @@ const NAMES = ['fankeel-reader', 'fankeel-judge', 'fankeel-reviewer', 'fankeel-v
 // `fankeel-mockup` is the fourth: it draws the design stage's mockup page and,
 // in a tuning loop, rewrites the one block it is sent — `Edit` and `Write` on
 // that page, which is the whole of its job.
-const MAY_WRITE = { 'fankeel-verifier': ['Write'], 'fankeel-fixer': ['Edit', 'Write'], 'fankeel-brain': ['Write'], 'fankeel-mockup': ['Edit', 'Write'], 'fankeel-writer': ['Edit', 'Write'], 'fankeel-implementer': ['Edit', 'Write'], 'fankeel-mutator': ['Edit'] };
+// `fankeel-researcher` is the fifth: it writes its long scoring table to one
+// file and returns only the conclusion and that path — `Write`, never `Edit`,
+// and no `Bash`, so the web is the only thing it reaches beyond that file.
+const MAY_WRITE = { 'fankeel-verifier': ['Write'], 'fankeel-fixer': ['Edit', 'Write'], 'fankeel-brain': ['Write'], 'fankeel-mockup': ['Edit', 'Write'], 'fankeel-writer': ['Edit', 'Write'], 'fankeel-implementer': ['Edit', 'Write'], 'fankeel-mutator': ['Edit'], 'fankeel-researcher': ['Write'] };
 
 function front(file) {
     const m = FRONT.exec(fs.readFileSync(file, 'utf8'));
@@ -273,7 +276,7 @@ const EFFORT = {
     'fankeel-render-reviewer': 'medium', 'fankeel-fixer': 'low', 'fankeel-judge': 'xhigh',
     'fankeel-brain': 'medium', 'fankeel-mockup': 'high', 'fankeel-slimmer': 'low', 'fankeel-init-scout': 'medium',
     'fankeel-writer': 'medium', 'fankeel-implementer': 'medium',
-    'fankeel-mutator': 'low', 'fankeel-mover': 'low', 'fankeel-retro': 'medium',
+    'fankeel-mutator': 'low', 'fankeel-mover': 'low', 'fankeel-retro': 'medium', 'fankeel-researcher': 'medium',
 };
 test('every agent names its effort, and none of them is max', () => {
     for (const name of NAMES) {
@@ -632,4 +635,16 @@ test('the ask skill says the judge already runs at xhigh, so no effort: and no u
     const ask = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
     assert.match(ask, /effort: xhigh/);
     assert.match(ask, /ultrathink/);
+});
+
+// docs/90-agent/plans/2026-11-04-researcher-agent.md Task 1 — the five points
+// TODO agent-1 asked for, each pinned by the sentence that carries it.
+test('the researcher carries its five-point contract', () => {
+    const body = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-researcher.md'), 'utf8').replace(/\s+/g, ' ');
+    assert.match(body, /Before the first search, write the question and the scoring table/);
+    assert.match(body, /Only a page you opened with `WebFetch` counts/);
+    assert.match(body, /`未開`/);
+    assert.match(body, /`official`.*`primary`.*`secondary`/);
+    assert.match(body, /### Patterns.*### Conflicts.*### Borrow.*### Gaps/);
+    assert.match(body, /return only the conclusion and the file's path/i);
 });
