@@ -126,7 +126,7 @@ test('tally: a haiku role that ran on another model makes its run invalid, and t
     // verifier's 120,010-token prompt on Haiku 5.5's over-100K row.
     const controller = (1000 * 2 + 100 * 10) / 1e6;
     near(t.runs[0].usd, controller + (10 * 0.5 + 20 * 2.5 + 120000 * 0.05) / 1e6 + (10 * 2 + 20 * 10) / 1e6);
-    near(t.runs[1].usd, controller + (10 * 2 + 20 * 10 + 50 * 0.2) / 1e6);
+    near(t.runs[1].usd, controller + (10 * 2 + 20 * 10 + 50 * 0.1) / 1e6);
     const arm = t.arms.find((a) => a.arm === 'sub');
     near(arm.usd, t.runs[0].usd + t.runs[1].usd);
     assert.deepEqual([arm.runs, arm.valid, arm.passed], [2, 1, 1]);

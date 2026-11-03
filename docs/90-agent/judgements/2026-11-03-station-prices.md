@@ -169,3 +169,7 @@ Nothing else: station page, `scripts/spend.js`, `lib/usage.js`, the other eight 
 ### Could not check
 
 No reader or I can open the pricing page; the published figures are the controller's paste of 2026-11-04, cross-checked only by its second source. If footnote 2 was misquoted, the answer is A. I recorded the mismatched cell in `.fankeel/build/task-20261103T162024/context.md` (`lib/prices.js:48`). No file was changed.
+
+## Note 2026-11-04 — correction
+
+The answer's lines "Nothing else hardcodes the figure" and "unread: nothing" were wrong. `tests/bench.test.js:129` hardcoded Sonnet 5.5 cache read at 0.2, fixed to 0.1 in this build. `docs/90-agent/reference/sources.md` row SEVENTEEN-ITEMS-260918, which quotes the ~$0.20/M cache-read figure, now cites this record.
