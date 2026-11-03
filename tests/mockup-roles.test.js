@@ -19,7 +19,7 @@ test('a data block is one copy of markup with a typical and an extreme state', (
 });
 
 test('the served check measures the extreme state, and the return names each screen\'s largest block', () => {
-    assert.match(AGENT, /render\.js <the served url>\?state=extreme --layout/);
+    assert.match(AGENT, /render\.js "<the served url>\?state=extreme" --layout/);
     assert.match(AGENT, /any `overflow` or `overlap` in it is a failure/);
     assert.match(AGENT, /its main task, its largest block, the actions one click away, and its count of top-level blocks/);
     assert.match(AGENT, /more than seven is fixed before you return/);

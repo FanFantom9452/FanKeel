@@ -134,7 +134,7 @@ unstyled.
    return with the brief line that pinned it. It reads only the page's own
    `<style>` and `style=""`, so the project's linked stylesheets never fail it.
 5. Where there is a user map, shoot the extreme state:
-   `node <plugin>/scripts/render.js <the served url>?state=extreme --layout`,
+   `node <plugin>/scripts/render.js "<the served url>?state=extreme" --layout`,
    and read the `render.layout.json` it writes beside `render.png`: any
    `overflow` or `overlap` in it is a failure; `clipped` is a block cut
    short with no ellipsis, named in the return.
