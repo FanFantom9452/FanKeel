@@ -832,6 +832,7 @@ is corrected by the next one, not by rewriting this.
 | Brief 53 — 審查「使用者地圖」設計：這樣設計好不好，哪裡會壞、哪裡多做、哪裡漏了 | [90-agent/judgements/2026-11-03-saas-design-review.md](90-agent/judgements/2026-11-03-saas-design-review.md) — *judged 2026-11-03, fable* |
 | 判官 brief 54：mockup 規則會不會被「框架」綁住，擋住大規模流程重構 | [90-agent/judgements/2026-11-03-mockup-framework-lockin.md](90-agent/judgements/2026-11-03-mockup-framework-lockin.md) — *judged 2026-11-03, fable* |
 | Does the station's price table match Claude's current published prices? | [90-agent/judgements/2026-11-03-station-prices.md](90-agent/judgements/2026-11-03-station-prices.md) — *judged 2026-11-03, fable* |
+| Can the suite run faster by parallelising to the user's CPU count — and what TODO entry should record it? | [90-agent/judgements/2026-11-03-suite-parallel.md](90-agent/judgements/2026-11-03-suite-parallel.md) — *judged 2026-11-03, fable* |
 
 ## The five scanners
 
