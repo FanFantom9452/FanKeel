@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-18
+last_verified: 2026-11-04
 source_of_truth: agents/*.md, lib/profile.js
 ---
 
@@ -66,16 +66,14 @@ override file above stays the per-role route.
 
 ## Fast mode
 
-Fast mode cannot be given to some subagents and not to others (checked on
-2026-10-05 against Claude Code's fast mode documentation). It is one switch
+Fast mode is not used here. On 2026-11-04 the user ruled it out — Claude no
+longer lets this account use it — so the TODO entry that waited on Sonnet
+supporting fast, or on fast being settable per agent, was closed as abandoned
+rather than kept waiting. What was checked before that ruling (2026-10-05 to
+2026-10-16, against Claude Code's fast mode documentation): it was one switch
 for the whole session, turned with `/fast`; neither the Agent tool's
-parameters, an agent file's frontmatter, nor a Workflow `agent()` call has a
-field for it. It runs only on Opus models — Opus 5.5, Opus 5 and Opus 4.8 — so
-a `sonnet` implementer, reader or reviewer has no fast version to be given.
-Whether a subagent with no `model` of its own inherits fast from a session
-that has it on is not documented and was not measured. Giving fast to the
-sonnet subagents alone waits upstream, in a blocked TODO entry, on Sonnet
-supporting fast or on fast being settable per agent.
+parameters, an agent file's frontmatter, nor a Workflow `agent()` call had a
+field for it; and it ran only on Opus models.
 
 ## Haiku 5.5, ruled onto four roles
 
