@@ -85,6 +85,27 @@ something on a screen a person looks at. Say which way you decided, because it
 is a judgement someone can overturn, like `class`. `design.mockup` answers a
 different question: whether the project has a front end at all.
 
+**Flow before screens.** Where the survey report has a `users:` line naming
+a page, read that page before anything is drawn. Write each role's most
+frequent task as its steps, entry screen to done, and count them: the
+target is one click from the role's entry screen. design.md carries the
+result as one table:
+
+| role | most frequent task | steps | entry screen | largest block |
+|---|---|---|---|---|
+
+The largest block of a role's entry screen is the answer to the problem
+that role comes to solve, and it holds the control for the role's most
+frequent task, marked `data-action`. Then one table per screen for the data
+it shows:
+
+| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |
+|---|---|---|---|
+
+taken from the project's seed, then its fixtures, then its tests; where none
+has it, make the extreme up. The mockup draws only the screens on those
+flows, each with one main task.
+
 The artefact is one HTML page covering every screen the approach changes, at
 `.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file, the
 plan and the plan's ledger all take that stem, so where a ledger appears later
@@ -116,7 +137,10 @@ fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide
 alone is a complete brief. **No profile value reaches a subagent**, so the
 skills and the output path have to be written into the prompt by the session
-dispatching it. The agent returns a served url it has already checked — every
+dispatching it — and, where the survey left a user map, its path, every
+role's name and the problem it comes to solve in the map's own words, its
+`## Frame` section, and step 3's data tables. The agent returns a served url
+it has already checked — every
 stylesheet answering `200` and its shot styled — and that is the url the user
 gets: the url the agent returned, never a serve of your own on the mockup's
 directory, which cannot reach a stylesheet linked from above it.
