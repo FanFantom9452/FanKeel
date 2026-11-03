@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-04
 source_of_truth: agents/fankeel-researcher.md, lib/stages.js, docs/90-agent/reference/model-choice.md
 ---

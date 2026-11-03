@@ -637,7 +637,7 @@ test('the ask skill says the judge already runs at xhigh, so no effort: and no u
     assert.match(ask, /ultrathink/);
 });
 
-// docs/90-agent/plans/2026-11-04-researcher-agent.md Task 1 — the five points
+// docs/99-archive/2026-11-04-researcher-agent.md Task 1 — the five points
 // TODO agent-1 asked for, each pinned by the sentence that carries it.
 test('the researcher carries its five-point contract', () => {
     const body = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-researcher.md'), 'utf8').replace(/\s+/g, ' ');

@@ -39,7 +39,7 @@ test('subagents.md names every agent the plugin ships', () => {
     assert.doesNotMatch(text, /scripts\/variants\.js|renderVariant/);
 });
 
-// docs/90-agent/plans/2026-11-04-researcher-agent.md Task 2.
+// docs/99-archive/2026-11-04-researcher-agent.md Task 2.
 test('subagents.md and what-runs.md describe the researcher', () => {
     const text = flat('subagents.md');
     assert.match(text, /`fankeel-researcher` is the one that reaches the web: `tools: \[WebSearch, WebFetch, Read, Write\]`/);

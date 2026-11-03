@@ -9,7 +9,7 @@ const { agentsFor } = require('../lib/stages.js');
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-// docs/90-agent/plans/2026-11-04-researcher-agent.md Task 3.
+// docs/99-archive/2026-11-04-researcher-agent.md Task 3.
 test('survey and design may dispatch the researcher; build, verify, audit and land may not', () => {
     for (const stage of ['survey', 'design']) assert.ok(agentsFor(stage).includes('fankeel:fankeel-researcher'), stage);
     for (const stage of ['build', 'verify', 'audit', 'land']) assert.ok(!agentsFor(stage).includes('fankeel:fankeel-researcher'), stage);
