@@ -62,7 +62,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 ## 5. mockup agent 標角色、用極端資料畫
 
 - `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊預設沿用 render.html 既有的元件 class 與 shell；只有設計書明說重設計導覽或 shell（規模＝換 shell 或導覽）時，才畫在設計書畫的 shell 裡，元件仍取自專案元件庫。
-- tuning loop 重寫的 part 可以是整頁，只要設計書的方法句這麼說（`agents/fankeel-mockup.md:53`）。
+- tuning loop 重寫的 part 可以是整頁，只要設計書的方法句這麼說（`agents/fankeel-mockup.md:55-56`）。
 - 每個 `data-block` 加 `data-roles="a b"`，省略代表所有角色都看得到；最常做的事的控制項加 `data-action`。
 - 每個資料區塊只有一份 DOM：極端值放在 `data-long`、`data-rows` 屬性，頁面一個切換（常見／極端），用 script 換字；URL 帶 `?state=extreme` 時預設切到極端。空態照 guide 既有的三態規則畫。
 - 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 時，自己改到合格再回（`data-roles` 省略本來就代表所有角色都看得到，所以不算缺）。
@@ -71,14 +71,14 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 
 - `agents/fankeel-render-reviewer.md` 判「某角色不該見」時，優先讀 mockup 的 `data-roles`，其次才是 ask 和 render.json。
 - users.md 的角色名和 render.json 對不上時，disposition 是 `recapture`。
-- 讀 index.json 每個 cell 的 `overflow`、`overlap`：有任何一項就判 `fix`；`clipped` 只列出，不擋。
+- 讀 index.json 每個 cell 的 `layout.overflow`、`layout.overlap`：有任何一項就判 `fix`；`clipped` 只列出，不擋。
 - Input 加 users.md 路徑；矩陣的欄仍然來自 render.json roles。
 
 ## 7. render.js 量溢出
 
 - `scripts/render.js` 每張截圖後用 `Runtime.evaluate` 量三層，結果寫進 `<stem>.layout.json`，`--config` 時 guest 的 cell 帶 `layout` 欄（`render.js:228-232`；要登入的角色沒有 DevTools 用的登入 profile，記 `layout: null`），另記面積最大的頂層區塊 `largest` 與首屏內的 `data-action`（`firstScreen`）；stdout 照舊只印檔案路徑：
   - 整頁：`documentElement.scrollWidth > clientWidth` → `overflow: page`。
-  - 每個頂層 `[data-block]`（不量子孫）：`scrollWidth > clientWidth` 或 `scrollHeight > clientHeight`，computed `overflow-x`／`overflow-y` 是 `visible` → `overflow`；是 `hidden`／`clip`，又沒有 `text-overflow: ellipsis` 或 `line-clamp` → `clipped`；是 `auto`／`scroll` → 不記。
+  - 每個頂層 `[data-block]`（不量子孫）：`scrollWidth > clientWidth` 或 `scrollHeight > clientHeight`，computed `overflow-x`／`overflow-y` 是 `visible` → `overflow`；是 `hidden`／`clip`，又沒有被排除 → `clipped`（x 軸只有 `text-overflow: ellipsis` 排除；y 軸只有 `line-clamp` 排除，省略號不排除 y）；是 `auto`／`scroll` → 不記。
   - 頂層 `[data-block]` 的 rect 兩兩相交 → `overlap`。
 - 對 mockup 的 `?state=extreme` 頁也能跑（`render.js:142-148` 保留 query）。
 
@@ -103,7 +103,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 - design.md 沒有每角色一列的流程、步數與入口畫面最大區塊。
 - 每個角色的入口畫面 mockup 裡，面積最大的頂層 `data-block`（以 `getBoundingClientRect` 面積計）不是 users.md 該角色「要解決的問題」指到的區塊；或該區塊裡沒有 `data-action` 控制項；或該控制項的 `rect.top` 超出首屏高度。
 - mockup 任一畫面頂層 `data-block` 超過 7 個；或沒有至少兩個角色的入口畫面最大區塊不同。
-- 對 mockup 的 `?state=extreme` 跑 `render.js`，index.json 有任何 `overflow` 或 `overlap`。
+- 對 mockup 的 `?state=extreme` 跑 `render.js`，單頁寫出的 `<stem>.layout.json`（`render.layout.json`）有任何 `overflow` 或 `overlap`。
 - render-reviewer 矩陣少任何一個角色的欄，或出現 `contradicted`。
 
 真的一擊到位留給 verify：用 `render.js --act` 對入口畫面做一步 click，再截圖確認目標區塊出現在 DOM。

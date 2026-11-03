@@ -448,7 +448,7 @@ node --test tests/design-guide-operate.test.js tests/design-guide.test.js
 - Test: `tests/mockup-roles.test.js`
 
 **Interfaces:**
-- Consumes: Task 2's `data-action` and data tables; Task 5's flag `--layout` and its file `render.layout.json` holding `{ "overflow": [], "clipped": [], "overlap": [] }`.
+- Consumes: Task 2's `data-action` and data tables; Task 5's flag `--layout` and its file `render.layout.json` holding `{ "overflow": [], "clipped": [], "overlap": [], "largest": …, "firstScreen": [] }`.
 - Produces: the attributes `data-roles="<role> <role>"`, `data-action="<task>"`, `data-long`, `data-rows`, and the url query `?state=extreme`.
 
 **Dispatch:** implementer, opus
@@ -566,7 +566,7 @@ node --test tests/mockup-roles.test.js tests/design-guide.test.js tests/agents.t
 
 **Interfaces:**
 - Consumes: `connect()` and `runAct()` already in `scripts/render.js`.
-- Produces: `lib/layout.js` exports `{ collect, classify, EXPRESSION, SLACK }`; `classify({ page: { sw, cw, vh }, blocks: [{ block, sw, cw, sh, ch, ox, oy, cut, act: string[], rect: [x, y, w, h] }] }) → { overflow: string[], clipped: string[], overlap: string[], largest: string | null, firstScreen: string[] }`, entries `'page'`, `'<block> x'`, `'<block> y'` and `'<a>|<b>'`; `render.js <page> --layout` writes and prints `<out>/render.layout.json`; `render.js --config --layout` gives each index row a `layout` field, that object or `null`.
+- Produces: `lib/layout.js` exports `{ classify, EXPRESSION }` (`collect` and `SLACK` stay internal to the file); `classify({ page: { sw, cw, vh }, blocks: [{ block, sw, cw, sh, ch, ox, oy, cut, act: string[], rect: [x, y, w, h] }] }) → { overflow: string[], clipped: string[], overlap: string[], largest: string | null, firstScreen: string[] }`, entries `'page'`, `'<block> x'`, `'<block> y'` and `'<a>|<b>'`; `render.js <page> --layout` writes and prints `<out>/render.layout.json`; `render.js --config --layout` gives each index row a `layout` field, that object or `null`.
 
 **Dispatch:** implementer, opus
 
@@ -721,6 +721,7 @@ function classify(raw) {
 }
 
 module.exports = { collect, classify, EXPRESSION, SLACK };
+// Note: collect and SLACK were later made internal; the shipped file exports only { classify, EXPRESSION }.
 ```
 
 In `scripts/render.js`, add beside the other requires at the top of the file:
@@ -843,7 +844,7 @@ FANKEEL_BROWSER="C:\Program Files\Google\Chrome\Application\chrome.exe" node --t
 - Test: `tests/render-reviewer-layout.test.js`
 
 **Interfaces:**
-- Consumes: Task 4's `data-roles` and `?state=extreme`; Task 5's `--layout` flag, the index row field `layout` and the file `render.layout.json`, each `{ overflow, clipped, overlap }`.
+- Consumes: Task 4's `data-roles` and `?state=extreme`; Task 5's `--layout` flag, the index row field `layout` and the file `render.layout.json`, each `{ overflow, clipped, overlap, largest, firstScreen }`.
 - Produces: none
 
 **Dispatch:** implementer, opus

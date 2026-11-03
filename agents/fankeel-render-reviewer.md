@@ -32,7 +32,8 @@ naming both spellings.
 
 Add `--layout` to every shot below. Each guest row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
-PNG — `overflow`, `clipped` and `overlap`, each a list of block names.
+PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
+(a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them.
 
 1. Shoot the change: `node scripts/render.js --config [<render.json>]`. It
    prints the path of `index.json`, which lists every role × page with its
