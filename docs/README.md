@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Twenty-seven pages, one question each. The front page has install, update and
+Twenty-eight pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -30,6 +30,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | Why my task is only three stages and not seven | [pipeline.md](02-architecture/pipeline.md) — *a route per task* |
 | What spike, bounded and architectural mean | [pipeline.md](02-architecture/pipeline.md) — *three classes, three routes* |
 | What `.fankeel/map.md` holds and why it is generated | [pipeline.md](02-architecture/pipeline.md) — *the project map* |
+| Who uses fankeel's front end, and the frame its design follows | [users.md](02-architecture/users.md) |
 | Where each file of the plugin lives, and what each hook, lib and script file is for | [layout.md](02-architecture/layout.md) |
 | What gets written to disk, and what is committed | [registry.md](90-agent/reference/registry.md) |
 | What `notes` and `next` are for, and why they are capped | [registry.md](90-agent/reference/registry.md) |
@@ -824,6 +825,9 @@ is corrected by the next one, not by rewriting this.
 | 49 — Claude Code 2.1.300～2.1.316 更新日誌：fankeel 還能參考哪些 | [90-agent/judgements/2026-11-02-cc-2-1-300-316.md](90-agent/judgements/2026-11-02-cc-2-1-300-316.md) — *judged 2026-11-02, fable* |
 | Brief: a video's account of pstack — what it adds beyond the 10-18 judgement, and what fankeel should take now | [90-agent/judgements/2026-11-02-pstack-video-summary.md](90-agent/judgements/2026-11-02-pstack-video-summary.md) — *judged 2026-11-02, fable* |
 | 問題 | [90-agent/judgements/2026-11-02-closed-task-zip.md](90-agent/judgements/2026-11-02-closed-task-zip.md) — *judged 2026-11-02, fable* |
+| Brief 52 — 把 fankeel 的前端設計做成「SaaS 平台用」的工作流，從 survey 就理解使用者 | [90-agent/judgements/2026-11-03-saas-design-workflow.md](90-agent/judgements/2026-11-03-saas-design-workflow.md) — *judged 2026-11-03, fable* |
+| Brief 53 — 審查「使用者地圖」設計：這樣設計好不好，哪裡會壞、哪裡多做、哪裡漏了 | [90-agent/judgements/2026-11-03-saas-design-review.md](90-agent/judgements/2026-11-03-saas-design-review.md) — *judged 2026-11-03, fable* |
+| 判官 brief 54：mockup 規則會不會被「框架」綁住，擋住大規模流程重構 | [90-agent/judgements/2026-11-03-mockup-framework-lockin.md](90-agent/judgements/2026-11-03-mockup-framework-lockin.md) — *judged 2026-11-03, fable* |
 
 ## The five scanners
 
