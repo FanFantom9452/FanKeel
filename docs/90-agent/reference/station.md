@@ -192,7 +192,7 @@ of the quota line, and carry the title 估算：API 價格 ÷ 這個帳號每 1%
 a session with no account shows none, and a part whose line has not climbed
 `MIN_POINTS` (10) inside one window is left out (both left out, nothing shows). A sum over sessions has no
 single account, so no other figure carries a share.
-`kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:305-307`, `q.perPoint`).
+`kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
 
 Every row also carries the registry it belongs to, as `root` on its session
 object (`lib/station.js:985`, `root: s.root`) — the raw path, not the
@@ -1393,7 +1393,7 @@ the whole conversation — the tab asks it every 3 s while a row is `running`
 answers one sub-agent's own transcript (`agentView`): `{ id, agentType, description,
 model, state, turns, report }`, its tool calls with their `brief`, each result cut at
 2000 characters (`cut: true`), and `report`, the last thing it said, once finished;
-no such file under the session's `subagents/` is a 404. The answer also carries `spend` (`spendOf` in `lib/conversation.js`): `{ head, total, sessionUsd, marks }`, one mark per compaction and per request that wrote the cache again after an hour away, each `{ kind, trigger, at, n, context, writeUsd, usd }` — `usd` is every request from it to the next mark, so `head` plus every `usd` is `total`, which is `sessionUsd`, the main transcript's own total; the tab prints both. A session with no transcript here is a 404. One whose
+no such file under the session's `subagents/` is a 404. The answer also carries `spend` (`spendOf` in `lib/conversation.js`): `{ head, total, sessionUsd, marks }`, one mark per compaction and per request that wrote the cache again after an hour away, each `{ kind, trigger, at, n, context, writeUsd, usd }`, a `compact` mark adding `pre` and `post` (`compactMetadata.preTokens` and `postTokens`, null when absent, `lib/conversation.js:193-195`) — `usd` is every request from it to the next mark, so `head` plus every `usd` is `total`, which is `sessionUsd`, the main transcript's own total; the tab prints both. A session with no transcript here is a 404. One whose
 transcript is there and cannot be read is a 500, which the tab draws as
 `讀不到對話` with a retry rather than as a transcript this machine no longer has.
 The conversation last read is held in memory and parsed again only when
