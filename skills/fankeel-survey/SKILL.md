@@ -265,6 +265,46 @@ Only what survives reaches the session. The check is not optional politeness:
 a reader that cites a `path:line` has not necessarily opened it, and a finding
 nobody opened is a confident wrong answer with a line number next to it.
 
+### 4c. The user map — a project with a front end
+
+Only where the project has a front end: `design.mockup` is not `false`
+(`task.js profile show`), or `.fankeel/render.json` exists. Anywhere else
+the report says `users: none — no front end` and this step is done.
+
+The map is one page, `users.md`, in the project's own docs tree: the
+bucket `.fankeel/docs.json` gives `role: reference` with
+`audience: human`, else `docs/`. It outlives the task, so it is never under
+`.fankeel/build/`, and it is never in `render.json`, whose reader keeps only
+`name` and `pages` (`lib/shots.js`). The first survey writes it; every
+later survey checks it against the code and updates it.
+
+Read the README, `package.json`, the route files, the login and permission
+checks, `render.json`'s pages and the navigation as it renders. Then write:
+
+- one line: what the project does;
+- `## Frame`: the front-end framework and component library, from
+  `package.json`'s dependencies, and the app shell and main navigation as
+  they render;
+- `## Roles`: one row per role —
+
+  | role | the problem it comes to solve | the three things it sees first | most frequent task: entry → steps → done (steps) | cannot see or do |
+  |---|---|---|---|---|
+
+- under the table, one line: `roles ↔ render.json: match`, or
+  `roles ↔ render.json: missing <names>`.
+
+A role is spelled as `render.json`'s `roles[].name`. A cell the code cannot
+answer says `unknown`: the problem a role comes to solve and the three
+things it looks at first are usually only in the user's head, and a guessed
+map is worse than none — the render reviewer enforces it. A cell under
+"cannot see or do" says `disabled — <why>` or `hidden`.
+
+**The user confirms the map at this stage's gate.** Option one's
+description lists every row as `role: problem / three things / most
+frequent task`, so choosing it is the confirmation; a change is
+Stay in Survey. Where any role's problem is `unknown`, the gate call carries
+one more question asking it. A `context.js add` per role is optional.
+
 ### 5. Classify, out loud
 
 | Class | Route | What it means |
@@ -417,6 +457,7 @@ planned, not built: <the pages, or "none">
 not found: <terms that matched nothing>
 unknown: <needs confirming, or "none">
 skipped: <what, and why — not N>
+users: <path, or "none — <why>">
 class: <class> — <why>
 route: <unchanged, or the task.js route line>
 then AskUserQuestion

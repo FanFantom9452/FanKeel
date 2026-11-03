@@ -705,7 +705,7 @@ test('bounded\'s class description and design\'s spec slot both allow for the bu
 // each one paid with a rationale clause that the stage's skill already carried.
 test('survey, plan, audit and build carry the anchors the second design paid for', () => {
   const rules = (n) => rulesFor(n).join(' ');
-  assert.match(rules('survey'), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route\./);
+  assert.match(rules('survey'), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route; user map\./);
   assert.doesNotMatch(rules('survey'), /Those pages are intent, not drift/);
   assert.match(templateFor('survey'), /^route: <unchanged, or the task\.js route line>$/m);
   // `, no-dispatch on every task` was cut for the render cap (round 2 of the
