@@ -20,3 +20,11 @@ test('the guide has an Operate section between Direction and Type, and stays one
     assert.ok(text.split('\n').length <= 150, 'the guide is over one page');
     assert.doesNotMatch(fs.readdirSync(path.dirname(GUIDE)).join(' '), /saas/i);
 });
+
+// docs/90-agent/judgements/2026-11-03-mockup-framework-lockin.md, pick D: this
+// was the one rule that kept a stated redesign of the shell or navigation out
+// of the mockup.
+test('the mockup keeps the app shell unless the design states a redesign of the shell or navigation', () => {
+    const text = fs.readFileSync(GUIDE, 'utf8');
+    assert.ok(text.includes("\n- A new block uses the project's own components inside its app shell; the mockup draws its own navigation or shell only where the design states a redesign of them, as [Direction](#direction) asks of every redesign. [ops]\n"));
+});

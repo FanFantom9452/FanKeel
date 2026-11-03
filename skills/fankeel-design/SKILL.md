@@ -87,17 +87,20 @@ different question: whether the project has a front end at all.
 
 **Flow before screens.** Where the survey report has a `users:` line, read
 that page and the guide's Operate rules before anything is drawn. design.md
-gets `| role | most frequent task | steps | entry screen | largest block |`
+gets `| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |`
 (target: one click; the task's control marked `data-action`) and, per screen,
 `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
 from the seed, fixtures or tests, else made up. The mockup draws only the
 screens on those flows.
 
+The design states its scale, and the user picks it at the gate: refine
+(blocks inside existing screens), restructure screens (new, merged or
+removed screens and entries), or replace the shell or navigation.
+
 The artefact is one HTML page covering every screen the approach changes, at
-`.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file, the
-plan and the plan's ledger all take that stem, so where a ledger appears later
-the page is already beside it. A `bounded` task gets no plan and no ledger, and
-still takes the stem from the date and the topic. Every block the approach
+`.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file,
+plan and ledger take that stem, so the page sits beside them; a `bounded`
+task, with neither, still takes it. Every block the approach
 changes carries `data-block="<name>"`, written in the page's own markup — the
 name is how the user, the tuning step below and the render reviewer point at
 it.
@@ -106,6 +109,8 @@ it.
 linked, never copied, and the real page's rendered DOM; the agent file says
 how. Put the page where a relative path reaches the project's CSS, or
 serve it through `tune.js serve --proxy` from the project's own server.
+The approach sentence names the part being redesigned; a shell restructure
+names the shell.
 
 Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
@@ -133,21 +138,19 @@ the agent returned in the browser (`start` on Windows, `open` on macOS,
 `xdg-open` elsewhere). Work that puts nothing on a screen draws nothing,
 whatever the value.
 
-**Widths follow the project.** Not every project has a phone screen, so the
-mockup is drawn at the desktop width alone unless the project declared a
+**Widths follow the project.** The mockup is drawn at the desktop width alone unless the project declared a
 phone: `.fankeel/render.json` holds a page whose `viewport` is 480 pixels
 wide or less. The session dispatching
 the mockup asks once, before it writes the prompt:
 `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
-and writes the answer into the prompt, because no profile value or file
-reaches a subagent: `true` becomes "also draw a phone frame at the declared
+and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
 viewport width", `false` becomes "desktop only; draw no phone frame". A
 project with no `render.json` answers `false`. A task that is itself about
 the phone screen is the exception only when the user says so at the gate;
 say which way you decided, as for `class`.
 
 Then the path goes on the `spec:` line, and option one's description points at
-the page. The gate approves the page, not the paragraph.
+the page.
 
 **Before the gate, the page can be tuned block by block.** The url the
 agent returned is already a `tune.js serve`, overlay and all; give the user
@@ -222,9 +225,8 @@ Read `.fankeel/map.md`. Two questions:
 - Is anything here really `design-intent` — something the design describes as
   though it exists?
 
-This is the step with no counterpart anywhere else. A spec self-review checks the
-spec against itself; a design that quietly contradicts a page marked current is a
-contradiction that ships.
+No other step does this: a spec self-review checks the spec against itself,
+and a quiet contradiction of a current page ships.
 
 ### 6. Present in sections
 
@@ -309,6 +311,6 @@ the same two exceptions decide it: a pipe already removes the leftovers, or it
 is one tool call. Everything else is an implementer, and
 a row without one is a design failure, in the same list as a `change` cell that
 could not brief a stranger. `build` reads the cell and says how many go out and
-on which model, so the count is decided here and announced there. Rows that
+on which model. Rows that
 share no file and feed nothing to each other are `plan`'s work, not a wider
 table.

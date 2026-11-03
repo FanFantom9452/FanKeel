@@ -38,7 +38,9 @@ Where the prompt names a user map, read it and `.fankeel/map.md` before
 drawing: the roles, the problem each comes to solve, the `## Frame`
 section — the component library and the app shell — and the data tables
 the prompt carries. A new block uses the class names `render.html` already
-uses for the same kind of element, inside the project's own shell.
+uses for the same kind of element, inside the project's own shell; where the
+prompt names the shell or navigation as being redesigned, it goes inside the
+shell the design draws, still built from the project's own components.
 
 The prompt also names the output path, under `.fankeel/build/`. Nothing you
 write goes anywhere else.
@@ -50,7 +52,8 @@ write goes anywhere else.
 - Start from the DOM of the real page as it renders: run
   `node <plugin>/scripts/render.js <the page's url>` (`scripts/render.js` in
   this plugin) and take the part being redesigned out of the `render.html` it
-  writes. Rewrite only that part.
+  writes. Rewrite only that part. The part may be the whole page when the
+  approach says so.
 - Write new styles only for what is new, in the page's own `<style>`.
 - Every block the approach changes carries `data-block="<name>"`, spelled
   literally in the markup. The user, the tuning step and the render reviewer

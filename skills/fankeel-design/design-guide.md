@@ -48,7 +48,7 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 - Tables: bulk actions appear once rows are selected, five global actions at most, fewer than three row actions as icons and more in a menu. [ops]
 - An identity column, a name or an id, is never truncated; other cells take one line and an ellipsis, the full text reachable; numbers use tabular figures and fit the largest value. [taste]
 - Draw every data block with its longest and shortest value and with 0, 1 and many rows. [ops]
-- A new block uses the project's own components inside its app shell; the mockup draws no navigation of its own. [ops]
+- A new block uses the project's own components inside its app shell; the mockup draws its own navigation or shell only where the design states a redesign of them, as [Direction](#direction) asks of every redesign. [ops]
 - The three-click rule is not a rule: what is judged is whether the next step is visible at a glance. [ops]
 
 ## Type
