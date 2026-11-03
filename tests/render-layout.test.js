@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { classify, EXPRESSION } = require('../lib/layout.js');
@@ -85,4 +86,44 @@ test('--config --layout gives the guest row its layout and a login role layout: 
     assert.deepEqual(by.guest.layout, { overflow: ['wide x'], clipped: [], overlap: [], largest: 'wide', firstScreen: ['go'] });
     assert.equal(by.admin.ok, true);
     assert.equal(by.admin.layout, null);
+});
+
+function layoutConfig(pages) {
+    const dir = tmp('fankeel-render-layout-load-');
+    fs.writeFileSync(path.join(dir, 'p.html'), '<!doctype html><div data-block="a">a</div>');
+    const conf = path.join(dir, 'render.json');
+    fs.writeFileSync(conf, JSON.stringify({ pages, roles: [{ name: 'guest' }] }));
+    const r = spawnSync(process.execPath, [RENDER, '--config', conf, '--layout', '--out', path.join(dir, 'out'), '--size', '800,600'], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
+    const index = path.join(dir, 'out', 'index.json');
+    return { r, by: fs.existsSync(index) ? Object.fromEntries(JSON.parse(fs.readFileSync(index, 'utf8')).cells.map((c) => [c.page, c])) : null };
+}
+
+// A port just released, so nothing listens on it; a fixed low port such as 1
+// is on Chrome's unsafe list and fails with ERR_UNSAFE_PORT instead.
+const closedPort = () => new Promise((resolve) => {
+    const s = net.createServer().listen(0, '127.0.0.1', () => {
+        const { port } = s.address();
+        s.close(() => resolve(port));
+    });
+});
+
+test('--config --layout fails a cell whose page did not load instead of measuring the error page @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, async () => {
+    const { r, by } = layoutConfig([{ name: 'down', url: 'http://127.0.0.1:' + await closedPort() + '/' }, { name: 'up', url: 'p.html' }]);
+    assert.ok(by, 'no index.json: ' + r.stderr);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(by.down.ok, false);
+    assert.match(by.down.error, /^screenshot: page did not load: net::ERR_CONNECTION_REFUSED/);
+    assert.equal(by.down.layout, null);
+    assert.equal(by.up.ok, true);
+    assert.equal(by.up.layout.largest, 'a');
+});
+
+test('--config --layout survives a navigate the browser refuses and still writes index.json @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+    const { r, by } = layoutConfig([{ name: 'bad', url: 'http://[/' }, { name: 'up', url: 'p.html' }]);
+    assert.doesNotMatch(r.stderr, /closed the DevTools connection|did not come within/);
+    assert.ok(by, 'no index.json: ' + r.stderr);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(by.bad.ok, false);
+    assert.match(by.bad.error, /^screenshot: /);
+    assert.equal(by.up.ok, true);
 });

@@ -390,7 +390,12 @@ async function runAct(browser, url, steps, outDir, size, look) {
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
         if (theme) await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
         const loaded = cdp.once('Page.loadEventFired', 30000);
-        await cdp.send('Page.navigate', { url });
+        // A navigate that throws leaves `loaded` to reject when the socket closes,
+        // with nothing awaiting it: unhandled, it killed --config before index.json.
+        loaded.catch(() => {});
+        const nav = await cdp.send('Page.navigate', { url });
+        // Chrome's own error page fires load too, and would be measured as the page.
+        if (nav.errorText) throw new Error('page did not load: ' + nav.errorText);
         await loaded;
         for (const [n, step] of steps.entries()) {
             const label = 'step ' + (n + 1) + ' (' + step.kind + (step.sel ? ' ' + step.sel : '') + ')';
