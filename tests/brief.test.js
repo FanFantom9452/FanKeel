@@ -409,7 +409,7 @@ test('a brain\'s stage rules are rendered with the profile: a land brain carries
   assert.match(bare, /Integration — no land answer in the profile: open the menu/);
   assert.match(bare, /archived, after asking/);
   // A controlled design brain has no agent that can Write or Edit a mockup
-  // page (agentsFor('design') is reader and reviewer only), so the rule is
+  // page (agentsFor('design') is reader, reviewer and researcher), so the rule is
   // filtered out of its brief even with a model named — this `brief` helper
   // always controls the stage it asks for.
   const mockup = /Mockup first: one page at `design\.mockup`'s model/;
@@ -502,7 +502,7 @@ test('a build brain may dispatch a fixer and an implementer, a verify brain a ve
   assert.match(dispatchLine('verify'), /`fankeel:fankeel-render-reviewer`, `fankeel:fankeel-verifier`, `fankeel:fankeel-fixer` or a mutator \(`fankeel:fankeel-mutator`, on the floor model your brief names/);
   const survey = dispatchLine('survey');
   assert.match(survey, /fankeel:fankeel-reader/);
-  assert.match(survey, /Dispatch `fankeel:fankeel-reader` or `fankeel:fankeel-reviewer` with the Agent tool/);
+  assert.match(survey, /Dispatch `fankeel:fankeel-reader`, `fankeel:fankeel-reviewer` or `fankeel:fankeel-researcher` with the Agent tool/);
   assert.doesNotMatch(survey, /fankeel-fixer|fankeel-verifier|fankeel-render-reviewer|implementer/);
 });
 

@@ -35,6 +35,10 @@ most expensive in this plugin. So aim for three rounds.
    (you have Bash) and read it; `unlimited` means no cap. You decide which
    checklist lines share a reader (reads that depend on each other or touch
    the same files) and which get readers of their own — not a fixed eight.
+   A checklist line only the web answers — an upstream's documentation, how
+   other projects did it — goes to one `fankeel:fankeel-researcher` instead,
+   in that same response, with `model:` set; open the file it returns and
+   check one row the way step 2 checks a reader.
    When the checklist has more lines than the cap, merge related lines — one
    reader may take several lines — and hold none back for a later round. Each goes with
    `run_in_background: false`, so its result returns to you as a tool result
@@ -121,7 +125,9 @@ spot-checks showed, and how those led to `pick:`.
 
 - Do not change a file, by any tool.
 - Dispatch only `fankeel:fankeel-reader`, always with `model:` set, never
-  `fork`. Never another judge, a reviewer, or an agent that writes.
+  `fork` — or, for a checklist line only the web answers, one
+  `fankeel:fankeel-researcher`, whose one write is its research file. Never
+  another judge, a reviewer, or any other agent that writes.
 - Questions go only in `ask human:`, never in prose. If the brief cannot be
   answered, `pick:` says so and `why:` says what is missing; `pick:` is always
   filled.
