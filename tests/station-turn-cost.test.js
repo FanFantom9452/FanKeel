@@ -152,7 +152,7 @@ function drawn() {
     doc.activeElement = doc.body;
     const S = p.M['session-page.js'];
     // station.js puts the page in, then the frame draws the chart
-    const paint = (det) => { S.page(session(), det, { tab: 'timeline' }); frames.splice(0).forEach((fn) => fn()); };
+    const paint = (det, s, tab) => { S.page(s || session(), det, { tab: tab || 'timeline' }); frames.splice(0).forEach((fn) => fn()); };
     return { svg, paint, doc, box: () => boxes[boxes.length - 1] };
 }
 
@@ -178,7 +178,6 @@ test('the hover is put back after the redraw while the pointer is in', () => {
 test('a redraw gives the keyboard its zone back, and a reader who left it gets no stuck tooltip', () => {
     const D = drawn();
     D.paint(detail());
-    assert.match(D.svg.html, /<rect class="hitzone"[^>]* data-key="tc-zone"/);
     D.svg.zone.focus();
     D.svg.zone.onkeydown({ key: 'ArrowRight', preventDefault() {} });
     assert.equal(D.box().hidden, false);
@@ -191,6 +190,22 @@ test('a redraw gives the keyboard its zone back, and a reader who left it gets n
     D.paint(detail());
     assert.equal(D.doc.activeElement, D.doc.body);
     assert.equal(D.box().hidden, true);
+});
+
+test('a rewrite to another session or tab clears what the dropped zone held', () => {
+    for (const [s, tab] of [[Object.assign(session(), { id: 'ffffffff-2222-4222-8222-222222222204' }), 'timeline'], [session(), 'talk']]) {
+        const D = drawn();
+        D.paint(detail());
+        D.svg.zone.focus();
+        D.svg.zone.onkeydown({ key: 'ArrowRight', preventDefault() {} });
+        assert.equal(D.box().hidden, false);
+        D.doc.activeElement = D.doc.body; // dropped with the page, no blur
+        D.paint(detail(), s, tab);
+        assert.equal(D.box().hidden, true, tab);
+        D.paint(detail(), s);
+        assert.equal(D.doc.activeElement, D.doc.body, tab);
+        assert.equal(D.box().hidden, true, tab);
+    }
 });
 
 test('an off-scale turn\'s triangle sits over the hit zone, where the pointer reaches its tooltip', () => {

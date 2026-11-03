@@ -373,7 +373,7 @@
     // The latest model, the turn under the pointer, whether the pointer is in, whether
     // the zone holds focus, and the one tooltip box: a redraw draws the chart again from TC and puts the
     // hover back where the pointer still is.
-    var TC = null, tcCur = -1, tcHot = false, tcFocus = false, tcBox = null;
+    var TC = null, tcCur = -1, tcHot = false, tcFocus = false, tcBox = null, tcKey = null;
     function turnCard(x) {
         var M = turnCost(x), k = kit();
         TC = M;
@@ -464,7 +464,7 @@
                 + (W > 360 ? '<text class="axis" x="' + f((L + W - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + loc('spage.tcSpan', '共 {span}', { span: span }) + '</text>' : '');
         }
         out += '<g class="hov" hidden><line class="cross" y1="' + c0 + '" y2="' + u1 + '"/><circle class="hdot" r="4" style="fill:var(--ctx)"/><circle class="hdot" r="4" style="fill:var(--keel)"/></g>'
-            + '<rect class="hitzone" x="' + L + '" y="' + c0 + '" width="' + (W - L - R) + '" height="' + (u1 - c0) + '" tabindex="0" data-key="tc-zone" aria-label="' + loc('spage.tcHit', '游標或左右鍵逐輪看 context 與 USD') + '"/>'
+            + '<rect class="hitzone" x="' + L + '" y="' + c0 + '" width="' + (W - L - R) + '" height="' + (u1 - c0) + '" tabindex="0" aria-label="' + loc('spage.tcHit', '游標或左右鍵逐輪看 context 與 USD') + '"/>'
             // over the hit zone, so the pointer reaches an off-scale turn's own tooltip
             + overs;
         svg.setAttribute('viewBox', '0 0 ' + f(W) + ' ' + H);
@@ -565,6 +565,14 @@
         listen();
         var tab = o.tab === 'dispatch' || o.tab === 'talk' ? o.tab : 'timeline';
         var body;
+        // A rewrite to another session or tab drops the zone with no blur: what it held
+        // would steal the focus on the next chart and leave the tooltip up on the body.
+        if (tcKey !== s.id + ' ' + tab) {
+            tcKey = s.id + ' ' + tab;
+            tcFocus = tcHot = false;
+            tcCur = -1;
+            if (tcBox) tcBox.hidden = true;
+        }
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : '<p class="tally">' + detailNote(s) + '</p>';
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
         else body = '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
