@@ -117,7 +117,7 @@ test('the sheet\'s code box posts dnsName and code to /station/peers/pair, redra
         assert.equal(sent.get('dnsName'), 'ws1.t.ts.net');
         assert.equal(sent.get('code'), 'ABCD2345');
         assert.equal(reads, 1, 'the list is read again');
-        assert.match(b.app.innerHTML, /data-block="m-remote-sheet"/);
+        assert.match(b.app.innerHTML, /data-block="m-machine-sheet"/);
         assert.match(/<p class="note" role="status">([^<]*)<\/p>/.exec(b.app.innerHTML)[1], says);
     }
 });

@@ -199,7 +199,7 @@ test('the phone home draws one 等你答 chip for each gate /station/mobile.json
     assert.deepEqual(json.gates.map((g) => g.id), [ONE, TWO]);
     const P = require('../assets/station/mobile.js');
     const html = P.screen(json, P.parseRoute('#/'), json.at, { mode: 'app' });
-    assert.equal((html.match(/<div class="sc ask"[ >]/g) || []).length, json.gates.length);
+    assert.equal((html.match(/data-action="open-gate"/g) || []).length, json.gates.length);
 }));
 
 test('a session that stopped while its gate holds is drawn in its own group on the phone home', () => served(true, async (s) => {
@@ -214,5 +214,5 @@ test('a session that stopped while its gate holds is drawn in its own group on t
     const P = require('../assets/station/mobile.js');
     const html = P.screen(json, P.parseRoute('#/'), json.at, { mode: 'app' });
     assert.match(html, /data-block="m-home-gone"/);
-    assert.ok(html.includes('href="#/s/' + GONE + '"'));
+    assert.ok(html.includes('data-action="open-gate" data-id="' + GONE + '"'));
 }));

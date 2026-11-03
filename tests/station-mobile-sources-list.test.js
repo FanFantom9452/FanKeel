@@ -25,7 +25,7 @@ const M = {
     ],
 };
 const home = (hash, m) => P.screen(m || M, P.parseRoute(hash), NOW, APP);
-const cards = (h) => (h.match(/<div class="sc(?: [^"]*)?"/g) || []).length;
+const cards = (h) => (h.match(/ data-row="/g) || []).length;
 const blockOf = (h, name, end) => { const m = new RegExp('data-block="' + name + '"[\\s\\S]*?' + end).exec(h); return m ? m[0] : null; };
 
 test('全部: this computer\'s and lab\'s rows, each card tagged with its computer, laptop\'s left out with a note', () => {
@@ -71,9 +71,9 @@ test('a picked computer that is off: when it was last seen, then its rows as las
 
 test('the RC tab: 連著 and 已結束, each tagged, the footer naming its limit and linking claude.ai/code', () => {
     const h = home('#/rc');
-    const rc = blockOf(h, 'account-rc', '<nav');
-    assert.match(rc, /連著 <span>1<\/span>/);
-    assert.match(rc, /已結束 <span>1<\/span>/);
+    const rc = blockOf(h, 'm-rc-list', '<nav');
+    assert.match(rc, /連著 <span class="n">1<\/span>/);
+    assert.match(rc, /已結束 <span class="n">1<\/span>/);
     assert.match(rc, /含已結束的/);
     assert.match(rc, /只含有開 station 的電腦/);
     assert.match(rc, /href="https:\/\/claude\.ai\/code" target="_blank" rel="noopener"/);
@@ -97,11 +97,14 @@ test('an offline computer\'s gate row shows no gate or approve control', () => {
     const h = home('#/?m=laptop', held);
     assert.match(h, /task g2/);
     assert.doesNotMatch(h, /data-act="(?:gate|approve|ok|answer)/);
-    assert.doesNotMatch(h, /class="sc ask"/);
+    assert.doesNotMatch(h, /data-action="open-gate"|class="opt"/);
 });
 
 test('the tab bar has four tabs, RC 對話 third, current on its own route', () => {
-    const tabs = (h) => blockOf(h, 'tabbar-rc', '</nav>');
+    const tabs = (h) => /<nav class="tabbar"[\s\S]*?<\/nav>/.exec(h)[0];
+    const waiting = Object.assign({}, M, { tasks: [task('g1', 'office', { state: 'gate' })] });
+    assert.match(tabs(home('#/', waiting)), /<b class="tab-n" data-block="m-tab-badge"[^>]*>1<\/b>/);
+    assert.doesNotMatch(tabs(home('#/')), /m-tab-badge/);
     assert.deepEqual(tabs(home('#/')).match(/href="#\/[^"]*"/g), ['href="#/"', 'href="#/ask"', 'href="#/rc"', 'href="#/done"']);
     assert.match(tabs(home('#/rc')), /href="#\/rc" aria-current="page"/);
     assert.match(tabs(home('#/rc')), /RC 對話/);

@@ -44,7 +44,7 @@ test('the three list screens share a tab bar, last on screen, the current tab ma
         const html = P.screen(HOME, P.parseRoute(hash), NOW, APP());
         assert.equal(count(html, /<nav class="tabbar"/g), 1, hash);
         assert.match(html, new RegExp('<a href="' + hash + '" aria-current="page"><span class="tab-ico">'), hash);
-        assert.match(html, /<b class="tab-n" aria-label="1 個等你">1<\/b>/, hash);
+        assert.match(html, /<b class="tab-n" data-block="m-tab-badge" aria-label="1 個等你">1<\/b>/, hash);
         assert.match(html, /<\/nav>$/, hash);
     }
     assert.doesNotMatch(P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5'), NOW, APP(), sess('holding')), /class="tabbar"/);
@@ -53,47 +53,48 @@ test('the three list screens share a tab bar, last on screen, the current tab ma
 
 test('home: 等你 cards first, then the running ones, then idle; a card shows one status line until its chevron opens', () => {
     const shut = P.screen(HOME, P.parseRoute('#/'), NOW, APP());
-    const at = ['m-home-ask', 'm-home-run', 'm-home-idle'].map((b) => shut.indexOf('data-block="' + b + '"'));
+    const at = ['m-home-ask', 'm-row-compact', 'm-home-idle'].map((b) => shut.indexOf('data-block="' + b + '"'));
     assert.ok(at.every((i, k) => i > 0 && (k === 0 || i > at[k - 1])), String(at));
-    assert.equal(count(shut, /<div class="sc ask"[ >]/g), 1);
-    assert.match(shut, /<span class="sc-q">.*版面照原樣排？/);
-    assert.doesNotMatch(shut, /class="sc-more"/);
-    assert.match(shut, /<button type="button" class="sc-tog" data-act="fold" data-key="sc:aaaaaaaa-2" aria-expanded="false"/);
-    assert.match(shut, /手機接著 · 剩 28:10/);
+    assert.equal(count(shut, /<div class="qkw" data-row=/g), 1);
+    assert.match(shut, /<span class="qk-q">.*版面照原樣排？/);
+    assert.doesNotMatch(shut, /class="cr-more"/);
+    assert.match(shut, /<button type="button" class="cr-x" data-act="fold" data-key="sc:aaaaaaaa-2" aria-expanded="false"/);
+    assert.match(shut, /<time class="left">.*剩 28:10<\/time>/);
     const open = P.screen(HOME, P.parseRoute('#/'), NOW, APP({ open: { 'sc:aaaaaaaa-2': true, 'sc:aaaaaaaa-3': true } }));
     assert.match(open, /<p class="sm-last">.*<b>電腦<\/b>跑測試/);
     assert.match(open, /<ul class="bgl"/);
     assert.match(open, /data-key="sc:aaaaaaaa-2" aria-expanded="true"/);
 });
 
-test('等你: each held gate with its time left, its options behind a tap, and 去答', () => {
+test('等你: each held gate is one open-gate card with its time left and how much it asks', () => {
     const shut = P.screen(HOME, P.parseRoute('#/ask'), NOW, APP());
     assert.match(shut, /data-block="m-ask-a"/);
-    assert.match(shut, /<p class="sc-left">.*剩 12:40 · 之後轉回電腦<\/p>/);
-    assert.match(shut, /2 個選項/);
+    assert.match(shut, /<time class="left">.*剩 12:40<\/time>/);
+    assert.match(shut, /2 個選項 ›/);
+    assert.match(shut, /data-action="open-gate" data-id="aaaaaaaa-1"/);
     assert.doesNotMatch(shut, /class="gopt"/);
-    const open = P.screen(HOME, P.parseRoute('#/ask'), NOW, APP({ open: { 'gp:aaaaaaaa-1': true } }));
-    assert.match(open, /<ul class="gopt"><li>.*收成三種版型<\/span><span class="gq-rec">建議<\/span><\/li><li>/);
-    assert.match(open, /<a class="sc-btn" href="#\/s\/aaaaaaaa-1">去答/);
+    assert.doesNotMatch(shut, /sc-btn/);
+    const open = P.screen(HOME, P.parseRoute('#/ask'), NOW, APP({ gate: 'aaaaaaaa-1' }));
+    assert.match(open, /data-block="m-ask-sheet"/);
+    assert.match(open, /收成三種版型/);
     assert.match(P.screen(Object.assign({}, HOME, { gates: [], tasks: [] }), P.parseRoute('#/ask'), NOW, APP()), /沒有在等你答的/);
 });
 
-test('the host pill opens the 測站 sheet: one status line, then rows that open; never on a session', () => {
+test('the host pill opens the machine sheet: this phone on one line, then rows that open; never on a session', () => {
     const home = P.screen(HOME, P.parseRoute('#/'), NOW, APP());
     assert.match(home, /<button type="button" class="host" data-act="sheet" aria-haspopup="dialog" aria-expanded="false"/);
-    assert.doesNotMatch(home, /m-remote-sheet/);
+    assert.doesNotMatch(home, /m-machine-sheet/);
     const sheet = P.screen(HOME, P.parseRoute('#/'), NOW, APP({ sheet: true }));
-    assert.match(sheet, /data-block="m-remote-sheet"/);
-    assert.match(sheet, /已連上 sh-pro6000/);
-    assert.match(sheet, /<span class="rs-v">iPhone<\/span><\/span><span class="rs-side">10\/22 配對<\/span>/);
+    assert.match(sheet, /data-block="m-machine-sheet"/);
+    assert.match(sheet, /<p class="mms-me">.*iPhone · 10\/22 配對 · 經由 sh-pro6000<\/p>/);
     assert.match(sheet, /<span class="rs-v">task aaaaaaaa-5<\/span><\/span><span class="rs-side">剩 28:10<\/span>/);
-    assert.match(sheet, /<a class="ghost" href="\/\?full=1#\/settings">.*到完整測站的設定頁<\/a>/);
-    assert.match(home, /<a class="ghost ab-full" href="\/\?full=1#\/settings">.*到完整測站的設定頁<\/a>/);
+    assert.match(sheet, /<a class="rs-row" href="\/\?full=1#\/settings">.*到完整測站的設定頁/);
+    assert.doesNotMatch(home, /ab-full/);
     assert.doesNotMatch(P.screen(Object.assign({}, HOME, { device: null }), P.parseRoute('#/'), NOW, APP()), /full=1/);
     assert.doesNotMatch(sheet, /class="rs-x"/);
     assert.match(P.screen(HOME, P.parseRoute('#/'), NOW, APP({ sheet: true, open: { 'rs:held': true } })), /<div class="rs-x">.*data-act="detach" data-id="aaaaaaaa-5"/);
-    assert.match(P.screen(Object.assign({}, HOME, { device: null }), P.parseRoute('#/'), NOW, APP({ sheet: true })), /<span class="rs-v">這台電腦<\/span>/);
-    assert.doesNotMatch(P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5'), NOW, APP({ sheet: true }), sess('holding')), /m-remote-sheet/);
+    assert.match(P.screen(Object.assign({}, HOME, { device: null }), P.parseRoute('#/'), NOW, APP({ sheet: true })), /<p class="mms-me">.*這台電腦<\/p>/);
+    assert.doesNotMatch(P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5'), NOW, APP({ sheet: true }), sess('holding')), /m-machine-sheet/);
 });
 
 test('a session screen: header, a TokenBar of three meters that opens to labelled rows, and six pane tabs', () => {
@@ -166,7 +167,8 @@ test('every class the new screens draw has a rule', () => {
     const chat = [{ role: 'tool', id: 't1', tool: 'Bash', label: 'x', at: NOW - 8e3 }, { role: 'tool-end', id: 't1', ok: true, at: NOW - 5e3 }];
     const open = { tk: true, ['ov:design:' + HOME.done[1].at]: true, 'pl:build': true, 'dp:b1': true, 'ev:t1': true, 'gt:0': true };
     const all = [P.screen(HOME, P.parseRoute('#/'), NOW, APP({ sheet: true, open: { 'sc:aaaaaaaa-2': true, 'rs:me': true, 'rs:held': true, 'rs:pair': true } })),
-        P.screen(HOME, P.parseRoute('#/ask'), NOW, APP({ open: { 'gp:aaaaaaaa-1': true } })), P.screen(HOME, P.parseRoute('#/done'), NOW, APP())]
+        P.screen(HOME, P.parseRoute('#/ask'), NOW, APP({ gate: 'aaaaaaaa-1' })), P.screen(HOME, P.parseRoute('#/'), NOW, APP({ undo: { label: 'x', task: 'y', s: 5 } })),
+        P.screen(HOME, P.parseRoute('#/done'), NOW, APP())]
         .concat(['talk', 'timeline', 'plan', 'dispatch', 'events', 'gate'].map((pane) => P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5/' + pane), NOW, APP({ open }),
             sess('gate', { chat, background: BG, gate: { questions: Q, since: NOW, until: NOW + 60e3 } }))));
     for (const html of all) for (const m of html.matchAll(/class="([^"]+)"/g)) for (const c of m[1].split(/\s+/)) if (!STATION.has(c)) assert.ok(new RegExp('\\.' + c + '(?![\\w-])').test(css), c);
@@ -215,13 +217,13 @@ test('boot: the host pill opens and closes the sheet; Escape and a new hash clos
     const page = boot('#/', sess('holding'));
     await settle();
     page.fire('click', tap({ 'data-act': 'sheet' }));
-    assert.match(page.app.innerHTML, /data-block="m-remote-sheet"/);
+    assert.match(page.app.innerHTML, /data-block="m-machine-sheet"/);
     page.fire('keydown', { key: 'Escape', target: { closest: () => null }, preventDefault() {} });
-    assert.doesNotMatch(page.app.innerHTML, /m-remote-sheet/);
+    assert.doesNotMatch(page.app.innerHTML, /m-machine-sheet/);
     page.fire('click', tap({ 'data-act': 'sheet' }));
     page.win.location.hash = '#/done';
     page.fireWin('hashchange');
-    assert.doesNotMatch(page.app.innerHTML, /m-remote-sheet/);
+    assert.doesNotMatch(page.app.innerHTML, /m-machine-sheet/);
 });
 
 test('boot: 交還電腦 in the sheet detaches the session it names and reads the list again', async () => {

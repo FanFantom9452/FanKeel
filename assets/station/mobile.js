@@ -18,6 +18,15 @@
     var STR = {
         zh: {
             'home.title': 'Session', 'home.empty': '沒有在跑的 session',
+            'sum.a': '<b>{n}</b>等你', 'sum.r': '<b>{n}</b>在跑', 'sum.i': '<b>{n}</b>停', 'sum.u': '<b>{n}</b>未登記', 'sum.aria': '{a} 個等你，{r} 個在跑，{i} 個停下來',
+            'ask.qs': '{n} 題', 'ask.open': '打開關卡：{task}，{what}', 'ask.emptyWhy': '有 gate 等你時會列在這裡，分頁上也會掛數字', 'ask.toRun': '看 {n} 個在跑的',
+            'sh.one': '回答', 'sh.many': '回答 {n} 題', 'sh.send': '送出 {n} 個答案', 'sh.close': '關閉',
+            'undo.sent': '已送出<b>「{a}」</b>給 {task}', 'undo.s': '{n} 秒', 'undo.go': '復原', 'undo.many': '{n} 個答案',
+            'mm.cur': '正在看', 'mm.allWhy': '已連上的合起來 · {n} 個 session', 'mm.aria.all': '全部電腦合起來，{n} 個 session', 'mm.switch': '切到 {name}',
+            'mm.add': '新增電腦', 'mm.addWhy': '掃桌機測站上的 QR，或輸入配對碼', 'mm.found': '測站看得到它，還沒配對',
+            'tk.use': '用量', 'tk.aria2': '用量：context {c}；點開看 context、5 小時、7 天', 'gk.open': '打開關卡作答：{q}', 'shot.open': '看大圖：傳來的圖片',
+            'pair.cancel': '取消', 'pair.cancelAria': '取消配對，回到上一頁', 'pair.focus': '點畫面重新對焦', 'pair.focusing': '對焦中', 'pair.focused': '已對焦',
+            'pair.scan': '掃 QR', 'pair.whereType': '在桌機的 <b>設定</b> › <b>手機遠端</b> 看 8 位配對碼',
             'sum.ask': '<b>{n}</b> 個等你', 'sum.run': '<b>{n}</b> 個在跑', 'sum.idle': '<b>{n}</b> 個閒置',
             'grp.ask': '等你答', 'grp.run': '在跑', 'grp.idle': '停下來', 'grp.gone': '停了但還在等你答',
             'st.ask': '等你答', 'st.held': '手機接著', 'st.run': '跑中', 'st.bg': '背景跑中 · {n}', 'st.idle': '閒置',
@@ -90,6 +99,15 @@
         },
         en: {
             'home.title': 'Session', 'home.empty': 'No session is running',
+            'sum.a': '<b>{n}</b> need you', 'sum.r': '<b>{n}</b> running', 'sum.i': '<b>{n}</b> stopped', 'sum.u': '<b>{n}</b> unregistered', 'sum.aria': '{a} need you, {r} running, {i} stopped',
+            'ask.qs': '{n} questions', 'ask.open': 'Open the gate: {task}, {what}', 'ask.emptyWhy': 'A gate waiting for you is listed here, and the tab shows a count', 'ask.toRun': 'See the {n} running',
+            'sh.one': 'Answer', 'sh.many': 'Answer {n} questions', 'sh.send': 'Send {n} answers', 'sh.close': 'Close',
+            'undo.sent': 'Sent <b>"{a}"</b> to {task}', 'undo.s': '{n} s', 'undo.go': 'Undo', 'undo.many': '{n} answers',
+            'mm.cur': 'Viewing', 'mm.allWhy': 'Every connected one together · {n} sessions', 'mm.aria.all': 'All computers together, {n} sessions', 'mm.switch': 'Switch to {name}',
+            'mm.add': 'Add a computer', 'mm.addWhy': 'Scan the QR on the desktop station, or type the pairing code', 'mm.found': 'The station sees it; not paired yet',
+            'tk.use': 'usage', 'tk.aria2': 'Usage: context {c}; tap for context, 5 hours and 7 days', 'gk.open': 'Open the gate to answer: {q}', 'shot.open': 'Open the picture full size',
+            'pair.cancel': 'Cancel', 'pair.cancelAria': 'Cancel pairing and go back', 'pair.focus': 'Tap to focus', 'pair.focusing': 'Focusing', 'pair.focused': 'Focused',
+            'pair.scan': 'Scan QR', 'pair.whereType': 'The 8-character code is under <b>Settings</b> › <b>Phone remote</b> on the desktop',
             'sum.ask': '<b>{n}</b> need you', 'sum.run': '<b>{n}</b> running', 'sum.idle': '<b>{n}</b> idle',
             'grp.ask': 'Needs you', 'grp.run': 'Running', 'grp.idle': 'Stopped', 'grp.gone': 'Stopped, still asking',
             'st.ask': 'Needs you', 'st.held': 'On phone', 'st.run': 'Running', 'st.bg': 'Background · {n}', 'st.idle': 'Idle',
@@ -189,6 +207,7 @@
     var SPRITE = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
         + '<symbol id="i-gate" viewBox="0 0 16 16"><path d="M8 1.8 13.5 4v4c0 3-2.4 5.3-5.5 6.2C4.9 13.3 2.5 11 2.5 8V4z"/><path d="M8 5.2v3.3M8 10.8v.01"/></symbol>'
         + '<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></symbol>'
+        + '<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>'
         + '<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>'
         + '<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>'
         + '<symbol id="i-cc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>'
@@ -448,24 +467,31 @@
     function rowKey(m, x) { return esc(x.machine || (m && m.host) || '') + '/' + esc(x.id); }
     function wasName(x) { return x.state === 'gate' ? t('st.ask') : x.state === 'idle' ? t('st.idle') : x.state === 'holding' ? t('st.held') : t('st.run'); }
 
-    // An unregistered session's card (list-unregistered), and an RC one's (account-rc, o.rc; o.ended
-    // for the 已結束 half). A registry session in the RC list opens its own screen.
+    // 等你's one list (mobile-compact design §1): the badge, the 等你 tab and the home header all count it.
+    function waitingOf(m) {
+        return (m.tasks || []).filter(function (x) { return x.state === 'gate' && !x.was; })
+            .concat((m.stopped || []).filter(function (x) { return !x.was; }));
+    }
+    function gateFor(m, x) { return ((m.gates || []).filter(function (y) { return y.id === x.id; })[0]) || {}; }
+
+    // An unregistered session's row (list-unregistered), and an RC one's (m-rc-list, o.rc; o.ended
+    // for the 已結束 half): the compact row. A registry session in the RC list opens its own screen.
     function urCard(m, x, at, u, o) {
         var busy = x.status === 'busy';
         var label = x.name || x.task || lastDir(x.cwd) || x.id;
         var via = VIA[x.entrypoint] || x.entrypoint || '';
         var stat = o.ended
-            ? (x.was ? ic('wifioff') + '<span>' + t('rc.was') + '</span>' : ic('check') + '<span>' + t('rc.ended') + '</span>')
-            : x.was ? ic('clock') + '<span class="seen">' + t('ur.seen', { s: t(busy ? 'ur.busy' : 'ur.idle') }) + '</span>'
-                : ic(busy ? 'activity' : 'pause') + '<span' + (busy ? ' class="busy"' : '') + '>' + (o.rc ? t('rc.on') + ' · ' : '') + t(busy ? 'ur.busy' : 'ur.idle') + '</span>';
+            ? '<span class="end-s">' + (x.was ? ic('wifioff') + t('rc.was') : ic('check') + t('rc.ended')) + '</span>'
+            : x.was ? '<span class="end-s">' + ic('clock') + t('ur.seen', { s: t(busy ? 'ur.busy' : 'ur.idle') }) + '</span>'
+                : '<span class="end-s' + (busy ? ' live' : '') + '">' + ic(busy ? 'activity' : 'pause') + (o.rc ? t('rc.on') + ' · ' : '') + t(busy ? 'ur.busy' : 'ur.idle') + '</span>';
         var when = o.ended ? x.at : x.started;
         var href = x.kind === 'reg' ? shash(m, x) + esc(x.id) : '#/u/' + esc(x.machine || m.host || '') + '/' + esc(x.id);
-        return '<div class="sc ur' + (o.ended ? ' ended' : '') + (x.was ? ' was' : '') + '" data-row="' + rowKey(m, x) + (o.ended ? '/e' : '') + '"><a class="sc-main" href="' + href + '"><span class="sc-top"><span class="sc-t' + (x.name || x.task ? '' : ' un') + '">' + esc(label) + '</span>'
-            + (num(when) ? '<time>' + ic('clock') + esc(ago(at - when)) + '</time>' : '') + '</span>'
-            + '<span class="ur-meta">' + (via ? '<span class="ent">' + esc(via) + '</span>' : '')
+        return '<div class="cr go' + (o.ended ? ' ended' : '') + '" data-row="' + rowKey(m, x) + (o.ended ? '/e' : '') + '"><a class="cr-a" href="' + href + '"><span class="cr-b">'
+            + '<span class="cr-1"><span class="cr-t' + (x.name || x.task ? '' : ' un') + '">' + esc(label) + '</span>' + (num(when) ? '<time>' + ic('clock') + esc(ago(at - when)) + '</time>' : '') + '</span>'
+            + '<span class="cr-2">' + (via ? '<span class="ent">' + esc(via) + '</span>' : '')
             + (!o.rc && x.bridge ? '<span class="rc' + (x.was ? ' gone' : '') + '">' + (x.was ? '' : '<i class="dot live" aria-hidden="true"></i>') + 'RC<span class="vh">' + t('ur.rcSr') + '</span></span>' : '')
-            + '<span class="cwd">' + esc(x.cwd || '') + '</span></span>'
-            + '<span class="sc-stat">' + stat + mtag(m, x, u) + '</span></a><span class="ur-go" aria-hidden="true">' + ic('chev') + '</span></div>';
+            + '<span class="cwd">' + esc(x.cwd || '') + '</span>' + stat + mtag(m, x, u) + '</span></span>'
+            + '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span></a></div>';
     }
 
     // The filter chips under the title (machine-filter; -picked once one is chosen; -rc on the RC tab):
@@ -497,7 +523,7 @@
         var n = rows.length + unreg.length;
         return '<div data-block="list-machine-offline"><div class="mo"><h2>' + ic('wifioff') + t('mo.title', { name: esc(mc.name) }) + '</h2><p>' + t(when ? 'mo.seen' : 'mo.never', { t: when }) + '</p>'
             + '<button type="button" class="ghost" data-act="retry">' + ic('refresh') + t('mo.retry') + '</button></div>'
-            + (n ? '<p class="ha-gh">' + ic('hist') + t('mo.list', { t: when }) + ' <span>' + n + '</span></p><div class="sc-list">'
+            + (n ? '<p class="gh">' + ic('hist') + t('mo.list', { t: when }) + ' <span class="n">' + n + '</span></p><div class="cl">'
                 + rows.map(function (x) { return card(x, at, u, 'was', m); }).join('') + unreg.map(function (x) { return urCard(m, x, at, u, {}); }).join('') + '</div>' : '')
             + '</div>';
     }
@@ -525,20 +551,8 @@
             + (items.length > 2 ? '<li class="more">' + t('home.more', { n: items.length - 2 }) + '</li>' : '') + '</ul>';
     }
 
-    // A card's one status line.
-    function stLine(x, at) {
-        if (x.was) return ic('clock') + '<span class="seen">' + (x.last && num(x.last.at) ? t('was.last', { t: md(x.last.at) + ' ' + hm(x.last.at) }) : t('was.st', { s: wasName(x) })) + '</span>';
-        var bg = x.background || [];
-        if (x.state === 'idle') return ic('pause') + '<span>' + t('home.stopped') + '</span>';
-        if (x.state === 'holding' || x.attached) {
-            return ic('phone') + '<span>' + (num(x.holdUntil) && x.holdUntil > at ? t('sc.held', { t: clock(x.holdUntil - at) }) : t('sc.attached')) + '</span>';
-        }
-        if (x.state === 'background' && bg.length) return ic(bg.some(function (b) { return b.type === 'shell'; }) ? 'term' : 'bot') + '<span>' + t('sc.bg', { n: bg.length }) + '</span>';
-        return ic('activity') + '<span>' + t('chat.work') + '</span>';
-    }
-
-    // A session card: title, project, stage chip and one status line; the latest line and the
-    // background list behind the chevron (round 3: progressive disclosure).
+    // A session row (m-row-compact): the title on one line with its time, then project · stage · state;
+    // the latest line and the background list behind the 48px expander, else the row is one link.
     function card(x, at, u, kind, m) {
         var key = 'sc:' + x.id;
         var open = Boolean(u.open && u.open[key]);
@@ -547,46 +561,86 @@
             more.push('<p class="sm-last">' + ic('msg') + '<span><b>' + t(x.last.role === 'assistant' ? 'who.ai' : x.last.role === 'phone' ? 'who.ph' : 'who.pc') + '</b>' + esc(x.last.text) + '</span></p>');
         }
         if ((x.background || []).length) more.push(bgList(x.background, at));
-        return '<div class="sc' + (kind ? ' ' + kind : '') + '" data-row="' + rowKey(m, x) + '"><a class="sc-main" href="' + shash(m, x) + esc(x.id) + '"><span class="sc-top"><span class="sc-t">' + esc(x.task) + '</span>'
-            + (num(x.updated) ? '<time>' + ic('clock') + esc(ago(at - x.updated)) + '</time>' : '') + '</span>'
-            + '<span class="sc-meta">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span>' + stwI(x.stage) + '<span class="sp"></span>' + chip(x) + '</span>'
-            + '<span class="sc-stat">' + stLine(x, at) + mtag(m, x, u) + '</span></a>'
-            + (more.length ? '<button type="button" class="sc-tog" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + t(open ? 'sc.less' : 'sc.more') + '">' + ic('down') + '</button>'
-                + (open ? '<div class="sc-more">' + more.join('') + '</div>' : '') : '')
+        var held = !x.was && (x.state === 'holding' || x.attached) && num(x.holdUntil) && x.holdUntil > at;
+        var when = held ? '<time class="left">' + ic('phone') + t('home.left', { t: clock(x.holdUntil - at) }) + '</time>'
+            : x.was && x.last && num(x.last.at) ? '<time>' + ic('clock') + md(x.last.at) + ' ' + hm(x.last.at) + '</time>'
+                : num(x.updated) ? '<time>' + ic('clock') + esc(ago(at - x.updated)) + '</time>' : '';
+        return '<div class="cr' + (kind ? ' ' + kind : '') + (more.length ? '' : ' go') + '" data-row="' + rowKey(m, x) + '"><a class="cr-a" href="' + shash(m, x) + esc(x.id) + '"><span class="cr-b">'
+            + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + when + '</span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + chip(x) + mtag(m, x, u) + '</span></span>'
+            + (more.length ? '' : '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>') + '</a>'
+            + (more.length ? '<button type="button" class="cr-x" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + t(open ? 'sc.less' : 'sc.more') + '">' + ic('down') + '</button>'
+                + (open ? '<div class="cr-more">' + more.join('') + '</div>' : '') : '')
             + '</div>';
     }
 
-    // A held gate's card: the question in ink; on the 等你 tab (`wide`) its time left on its own
-    // line and its options behind a tap.
-    function askCard(x, m, at, u, wide) {
-        var g = ((m.gates || []).filter(function (y) { return y.id === x.id; })[0]) || {};
-        var q = (g.questions || [])[0];
+    // A held gate on a list (m-home-ask, m-home-gone, m-ask-inline): the whole card is one button that
+    // opens the answer sheet (design §2) — title and time left, project · stage, how much it asks, the
+    // question in two lines. Nothing is answered on the list.
+    function askCard(x, m, at, u) {
+        var g = gateFor(m, x);
+        var qs = g.questions || [];
+        var q = qs[0];
         var opts = q && Array.isArray(q.options) ? q.options : [];
-        var key = 'gp:' + x.id;
-        var open = Boolean(u.open && u.open[key]);
-        var left = num(g.until) ? ic('timer') + t(wide ? 'gc.left' : 'home.left', { t: clock(g.until - at) }) : '';
-        var go = '<a class="sc-btn" href="' + shash(m, x) + esc(x.id) + '">' + t('home.go') + ic('chev') + '</a>';
-        return '<div class="sc ask" data-row="' + rowKey(m, x) + '"><a class="sc-main" href="' + shash(m, x) + esc(x.id) + '"><span class="sc-top"><span class="sc-t">' + esc(x.task) + '</span></span>'
-            + '<span class="sc-meta">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span>' + stwI(x.stage) + mtag(m, x, u) + '</span>'
-            + '<span class="sc-q">' + ic('ask') + '<span>' + esc((q && q.question) || '') + '</span></span></a>'
-            + (wide
-                ? (left ? '<p class="sc-left">' + left + '</p>' : '') + '<div class="sc-go">'
-                    + (opts.length ? '<button type="button" class="sc-pv" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '">' + ic('checks') + t('ask.opts', { n: opts.length }) + ic('down', 'tgl') + '</button>' : '')
-                    + go + '</div>' + (open && opts.length ? '<ul class="gopt">' + optList(opts) + '</ul>' : '')
-                : '<div class="sc-go"><span class="left">' + left + '</span>' + go + '</div>')
-            + '</div>';
+        var what = qs.length > 1 ? t('ask.qs', { n: qs.length }) : t('ask.opts', { n: opts.length });
+        var left = num(g.until) ? '<time class="left">' + ic('timer') + t('home.left', { t: clock(g.until - at) }) + '</time>' : '';
+        return '<div class="qkw" data-row="' + rowKey(m, x) + '"><button type="button" class="qk qb" data-action="open-gate" data-id="' + esc(x.id) + '" aria-haspopup="dialog" aria-label="' + esc(t('ask.open', { task: x.task || '', what: what })) + '">'
+            + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + left + '</span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + mtag(m, x, u) + '<span class="qk-n">' + what + ' ›</span></span>'
+            + '<span class="qk-q">' + ic('ask') + '<span>' + esc((q && q.question) || '') + '</span></span></button></div>';
     }
 
-    // The bottom tab bar (VoiceLedger's nav#tabs): Session, 等你 with its count, 完成, RC.
+    // The bottom tab bar: Session, 等你 with the one badge (m-tab-badge, waitingOf), RC, 完成.
     function tabbar(view, m) {
-        var n = (m.tasks || []).filter(function (x) { return x.state === 'gate' && !x.was; }).length + (m.stopped || []).filter(function (x) { return !x.was; }).length;
+        var n = waitingOf(m).length;
         var tab = function (href, v, icon, label, badge) {
             return '<a href="' + href + '"' + (view === v ? ' aria-current="page"' : '') + '><span class="tab-ico">' + ic(icon) + (badge || '') + '</span><span>' + label + '</span></a>';
         };
-        return '<nav class="tabbar" aria-label="' + t('tab.nav') + '" data-block="tabbar-rc">' + tab('#/', 'home', 'list', t('home.title'))
-            + tab('#/ask', 'ask', 'gate', t('tab.ask'), n ? '<b class="tab-n" aria-label="' + esc(t('tab.n', { n: n })) + '">' + n + '</b>' : '')
+        return '<nav class="tabbar" aria-label="' + t('tab.nav') + '">' + tab('#/', 'home', 'list', t('home.title'))
+            + tab('#/ask', 'ask', 'gate', t('tab.ask'), n ? '<b class="tab-n" data-block="m-tab-badge" aria-label="' + esc(t('tab.n', { n: n })) + '">' + n + '</b>' : '')
             + tab('#/rc', 'rc', 'link', t('tab.rc'))
             + tab('#/done', 'done', 'hist', t('done.title')) + '</nav>';
+    }
+
+    // The answer sheet's form (m-ask-sheet): every question, every option with its whole description,
+    // 自己寫答案 with its 48px mic and photo, one send stuck to the bottom. The ids and data- hooks are the
+    // ones answer(), collect(), the mic and the diagram marks read.
+    function gateForm(id, qs, u) {
+        var body = qs.map(function (q, qi) {
+            var opts = Array.isArray(q.options) ? q.options : [];
+            var type = q.multiSelect ? 'checkbox' : 'radio';
+            return (qs.length > 1 ? '<p class="gc-q" id="gc-q' + qi + '">' + esc(q.question || '') + '</p>' : '')
+                + '<fieldset class="opts" data-voice><legend class="vh">' + t(q.multiSelect ? 'gate.pickMany' : 'gate.pick') + '</legend>'
+                + opts.map(function (o) { return optionHtml(q, qi, o, REC.test(String((o && o.label) || ''))); }).join('')
+                + '<label class="opt other"><input type="' + type + '" name="q' + qi + '" value="__other"><span class="rd" aria-hidden="true"></span>'
+                + '<textarea class="own" id="gc-own' + qi + '" data-own="' + qi + '" rows="1" placeholder="' + t('gate.own') + '" aria-label="' + t('gate.own') + '"></textarea>'
+                + (u.mic ? '<button type="button" class="gmic" data-mic="gc-own' + qi + '" aria-label="' + t('mic.answer') + '">' + ic('mic') + '</button>' : '')
+                + '</label><label class="gmic" aria-label="' + t('pic.label') + '"><input type="file" accept="image/*" hidden data-pic>' + ic('image') + '</label><p class="gc-say" data-say>' + (u.mic ? t('mic.hint') : '') + '</p></fieldset>';
+        }).join('');
+        return '<form class="qsh-f gopts" id="gate-card" data-id="' + esc(id) + '" aria-labelledby="qsh-t">' + body
+            + '<p class="gc-st" role="status"></p><button type="submit" class="cta" data-action="answer">' + (qs.length > 1 ? t('sh.send', { n: qs.length }) : t('gate.send')) + '</button></form>';
+    }
+    // x: the row (id, task); g: its gate (questions). One .rs sheet, a close, at most 76% high.
+    function askSheet(x, g, u) {
+        var qs = g.questions || [];
+        return '<div class="rs-scrim" data-act="gate-x" aria-hidden="true"></div><section class="rs qsh" role="dialog" aria-modal="true" aria-labelledby="qsh-t" data-block="m-ask-sheet"><span class="rs-grab" aria-hidden="true"></span>'
+            + '<div class="rs-h"><h2 id="qsh-t">' + (qs.length > 1 ? t('sh.many', { n: qs.length }) : t('sh.one')) + '</h2><span class="sp"></span>'
+            + '<button type="button" class="qsh-x" data-act="gate-x">' + ic('x') + t('sh.close') + '</button></div>'
+            + '<p class="qsh-s"><span class="cr-t">' + esc(x.task) + '</span></p>' + gateForm(x.id, qs, u) + '</section>';
+    }
+    // The sheet over a list screen, for the gate u.gate names while it still waits.
+    function listSheet(m, at, u) {
+        if (!u.gate) return '';
+        var x = waitingOf(m).filter(function (y) { return y.id === u.gate; })[0];
+        var g = x ? gateFor(m, x) : null;
+        return x && g && (g.questions || []).length ? askSheet(x, g, u) : '';
+    }
+    // What was just sent, for the 5 s it can still be taken back (m-undo; boot counts u.undo.s down).
+    function undoHtml(u) {
+        var x = u.undo;
+        if (!x) return '';
+        return '<div class="ut" role="status" data-block="m-undo">' + ic('check') + '<span class="ut-t">' + t('undo.sent', { a: esc(x.label), task: esc(x.task) }) + '</span>'
+            + '<span class="ut-s">' + t('undo.s', { n: x.s }) + '</span><button type="button" data-act="undo">' + t('undo.go') + '</button></div>';
     }
 
     function homeHtml(m, at, u) {
@@ -605,33 +659,35 @@
                 var ob = ORDER[b.x.state] === undefined ? 3 : ORDER[b.x.state];
                 return oa - ob || a.i - b.i;
             }).map(function (o) { return o.x; });
-        var ask = function (x) { return askCard(x, m, at, u, false); };
+        var waits = asks.concat(gone);
+        var ask = function (x) { return askCard(x, m, at, u); };
         var one = function (x) { return card(x, at, u, x.state === 'idle' ? 'idle' : '', m); };
-        function group(block, icon, key, list, draw) {
-            return list.length ? '<div data-block="' + block + '"><p class="ha-gh">' + ic(icon) + t(key) + ' <span>' + list.length + '</span></p><div class="sc-list">' + list.map(draw).join('') + '</div></div>' : '';
+        // A group: its sticky head with the count, then a .cl of rows (gate cards stand on their own).
+        function group(block, icon, key, list, draw, gates) {
+            return list.length ? '<div class="grp-b" data-block="' + block + '"><p class="gh">' + ic(icon) + t(key) + ' <span class="n">' + list.length + '</span></p>'
+                + (gates ? list.map(draw).join('') : '<div class="cl">' + list.map(draw).join('') + '</div>') + '</div>' : '';
         }
         var any = tasks.length || gone.length || unreg.length;
         var body;
         if (mc && mc.state === 'off') body = offView(m, mc, tasks.concat(gone), unreg, at, u);
         else if (!any) body = '<div class="empty"><h2>' + t('home.empty') + '</h2></div>';
         else {
-            body = '<div data-block="list-merged">' + group('m-home-ask', 'ask', 'grp.ask', asks, ask) + group('m-home-run', 'activity', 'grp.run', live, one)
-                + group('m-home-idle', 'pause', 'grp.idle', idle, one) + group('m-home-gone', 'gate', 'grp.gone', gone, ask) + '</div>'
-                + (unreg.length ? '<div data-block="list-unregistered"><p class="ha-gh">' + ic('term') + t('grp.unreg') + ' <span>' + unreg.length + '</span></p><p class="ur-why">' + t('ur.why') + '</p>'
-                    + '<div class="sc-list">' + unreg.map(function (x) { return urCard(m, x, at, u, {}); }).join('') + '</div></div>' : '');
+            body = '<div data-block="list-merged">' + group('m-home-ask', 'ask', 'grp.ask', asks, ask, true) + group('m-row-compact', 'activity', 'grp.run', live, one)
+                + group('m-home-idle', 'pause', 'grp.idle', idle, one) + group('m-home-gone', 'gate', 'grp.gone', gone, ask, true) + '</div>'
+                + (unreg.length ? '<div class="grp-b" data-block="list-unregistered"><p class="gh">' + ic('term') + t('grp.unreg') + ' <span class="n">' + unreg.length + '</span></p><p class="ur-why">' + t('ur.why') + '</p>'
+                    + '<div class="cl">' + unreg.map(function (x) { return urCard(m, x, at, u, {}); }).join('') + '</div></div>' : '');
         }
         body += offNote(m, u);
-        var sum = any && !(mc && mc.state === 'off') ? '<div class="ab-2"><p class="ha-sum"><span class="a">' + ic('ask') + t('sum.ask', { n: asks.length }) + '</span><span class="r">' + ic('activity') + t('sum.run', { n: live.length })
-            + '</span><span class="i">' + ic('pause') + t('sum.idle', { n: idle.length }) + '</span>'
-            + (unreg.length ? '<span class="u">' + ic('term') + t('sum.unreg', { n: unreg.length }) + '</span>' : '') + '</p></div>' : '';
-        var full = m.device ? '<a class="ghost ab-full" href="/?full=1#/settings">' + ic('laptop') + t('rs.full') + '</a>' : '';
-        var n = tasks.length + unreg.length;
-        return '<div class="pg" data-block="m-home-a"><header class="ab ab2"><div class="ab-1"><h1>' + t('home.title') + '</h1>' + (n ? '<span class="n">' + n + '</span>' : '')
-            + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + sum + full + filterHtml(m, u, 'home') + '</header>'
-            + '<div class="ha-body">' + body + '</div></div>' + tabbar('home', m);
+        // One line of counts (m-group-head), each the length of the group it names.
+        var sum = any && !(mc && mc.state === 'off') ? '<p class="sum" aria-label="' + esc(t('sum.aria', { a: waits.length, r: live.length, i: idle.length })) + '">'
+            + '<span class="a">' + t('sum.a', { n: waits.length }) + '</span><span class="r">' + t('sum.r', { n: live.length }) + '</span><span class="i">' + t('sum.i', { n: idle.length }) + '</span>'
+            + (unreg.length ? '<span class="u">' + t('sum.u', { n: unreg.length }) + '</span>' : '') + '</p>' : '';
+        return '<div class="pg" data-block="m-home-a"><header class="ab hd"><div class="hd-r" data-block="m-group-head"><h1>' + t('home.title') + '</h1>' + sum
+            + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + filterHtml(m, u, 'home') + '</header>'
+            + '<div class="ha-body" data-block="m-home-list">' + body + '</div>' + undoHtml(u) + '</div>' + tabbar('home', m) + listSheet(m, at, u);
     }
 
-    // The RC 對話 tab (account-rc, design §3): every computer's sessions with Remote Control on,
+    // The RC 對話 tab (m-rc-list, design §3): every computer's sessions with Remote Control on,
     // attached now and ended, with what the list cannot hold said at its foot.
     function rcHtml(m, at, u) {
         var rc = m.rc || {};
@@ -640,85 +696,83 @@
         var ended = (rc.ended || []).filter(mine);
         var n = live.length + ended.length;
         var row = function (o) { return function (x) { return urCard(m, x, at, u, o); }; };
-        return '<div class="pg" data-block="m-rc-a"><header class="ab ab2"><div class="ab-1"><h1>' + t('rc.title') + '</h1>' + (n ? '<span class="n">' + n + '</span>' : '')
+        return '<div class="pg" data-block="m-rc-a"><header class="ab hd"><div class="hd-r" data-block="m-rc-head"><h1>' + t('rc.title') + '</h1>' + (n ? '<span class="n">' + n + '</span>' : '')
             + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + filterHtml(m, u, 'rc') + '</header>'
-            + '<div class="ha-body" data-block="account-rc"><p class="rcx">' + ic('info') + '<span>' + t('rc.why') + '</span></p>'
-            + (live.length ? '<p class="ha-gh"><i class="dot live" aria-hidden="true"></i>' + t('rc.live') + ' <span>' + live.length + '</span></p><div class="sc-list">' + live.map(row({ rc: true })).join('') + '</div>' : '')
-            + (ended.length ? '<p class="ha-gh">' + ic('hist') + t('rc.endedH') + ' <span>' + ended.length + '</span></p><div class="sc-list">' + ended.map(row({ rc: true, ended: true })).join('') + '</div>' : '')
+            + '<div class="ha-body" data-block="m-rc-list"><p class="rcx">' + ic('info') + '<span>' + t('rc.why') + '</span></p>'
+            + (live.length ? '<div class="grp-b" data-block="m-rc-live"><p class="gh"><i class="dot live" aria-hidden="true"></i>' + t('rc.live') + ' <span class="n">' + live.length + '</span></p><div class="cl">' + live.map(row({ rc: true })).join('') + '</div></div>' : '')
+            + (ended.length ? '<div class="grp-b" data-block="m-rc-ended"><p class="gh">' + ic('hist') + t('rc.endedH') + ' <span class="n">' + ended.length + '</span></p><div class="cl">' + ended.map(row({ rc: true, ended: true })).join('') + '</div></div>' : '')
             + (n ? '' : '<div class="empty"><h2>' + t('rc.empty') + '</h2></div>')
-            + '<div class="rcfoot"><p>' + ic('info') + '<span>' + t('rc.foot') + '</span></p><a class="ghost" href="https://claude.ai/code" target="_blank" rel="noopener">' + ic('out') + t('rc.more') + '</a></div>'
+            + '<div class="rcfoot" data-block="m-rc-foot"><p>' + ic('info') + '<span>' + t('rc.foot') + '</span></p><a class="ghost" href="https://claude.ai/code" target="_blank" rel="noopener">' + ic('out') + t('rc.more') + '</a></div>'
             + '</div></div>' + tabbar('rc', m);
     }
 
+    // 等你 (m-ask-a): waitingOf's cards, the same count as the badge; empty, why and a way to what runs.
     function askHtml(m, at, u) {
-        var list = (m.tasks || []).filter(function (x) { return x.state === 'gate' && !x.was; }).concat((m.stopped || []).filter(function (x) { return !x.was; }));
-        return '<div class="pg" data-block="m-ask-a"><header class="ab tab-ab"><div class="ab-1"><h1>' + t('grp.ask') + '</h1>' + (list.length ? '<span class="n">' + list.length + '</span>' : '')
+        var list = waitingOf(m);
+        var run = (m.tasks || []).filter(function (x) { return !x.was && x.state !== 'gate' && x.state !== 'idle'; }).length;
+        return '<div class="pg" data-block="m-ask-a"><header class="ab hd"><div class="hd-r" data-block="m-ask-head"><h1>' + t('grp.ask') + '</h1>' + (list.length ? '<span class="n">' + list.length + '</span>' : '')
             + '<span class="sp"></span>' + hostHtml(m, u) + '</div></header><div class="ha-body">'
-            + (list.length ? '<div class="sc-list" data-block="m-ask-list">' + list.map(function (x) { return askCard(x, m, at, u, true); }).join('') + '</div>'
-                : '<div class="empty"><h2>' + t('ask.empty') + '</h2></div>')
-            + '</div></div>' + tabbar('ask', m);
+            + (list.length ? '<div class="grp-b" data-block="m-ask-inline">' + list.map(function (x) { return askCard(x, m, at, u); }).join('') + '</div>'
+                : '<div class="empty" data-block="m-ask-empty"><h2>' + t('ask.empty') + '</h2><p>' + t('ask.emptyWhy') + '</p>' + (run ? '<a class="ghost" href="#/">' + t('ask.toRun', { n: run }) + '</a>' : '') + '</div>')
+            + '</div>' + undoHtml(u) + '</div>' + tabbar('ask', m) + listSheet(m, at, u);
     }
 
     function hostOf(url) { try { return new URL(url).hostname; } catch (e) { return ''; } }
-    // machines-sheet (Task 5): one row a computer. Connected and offline rows open that computer's own
-    // station; an unpaired (or refused) one opens a box for the code on its 手機遠端 card, which this
-    // station redeems there (decision (a)); this computer's row opens re-pairing this phone.
-    function machinesHtml(m, u) {
-        var list = Array.isArray(m.machines) && m.machines.length ? m.machines
-            : (Array.isArray(m.others) ? m.others : []).map(function (o) { return { name: o.name, url: o.url, state: 'unpaired', me: false }; });
-        var https = function (x) { return typeof x.url === 'string' && /^https:\/\//.test(x.url); };
-        var on = list.filter(function (x) { return x.state === 'on'; }).length;
-        var rows = list.map(function (x) {
-            var n = num(x.n) ? t('mm.n', { n: x.n }) : '';
-            var d = x.me ? '<b>' + t('mm.me') + '</b>' + (n ? ' · ' + n : '')
-                : x.state === 'on' ? (num(x.paired) ? t('rs.paired', { d: md(x.paired) }) + (n ? ' · ' + n : '') : n)
-                : x.state === 'off' ? (x.refused ? t('mm.refused') : num(x.seen) ? t('mm.seen', { t: md(x.seen) + ' ' + hm(x.seen) }) : t('mm.never'))
-                : x.state === 'wait' ? t('mm.wait') : t('mm.unpaired');
-            var st = x.state === 'on' ? '<span class="st run">' + ic('wifi') + t('mm.on') + '</span>'
-                : x.state === 'off' ? '<span class="st lost">' + ic('wifioff') + t('mm.off') + '</span>'
-                : x.state === 'wait' ? '<span class="st">' + ic('clock') + t('mm.waitS') + '</span>'
-                : '<span class="st ask">' + ic('qr') + t('mm.pair') + '</span>';
-            var inner = ic(x.state === 'off' ? 'laptop' : 'server') + '<span class="mm-m"><span class="mm-n">' + esc(x.name || '') + '</span><span class="mm-d">' + d + '</span></span>' + st;
-            var label = esc(t('mm.aria.' + (x.me ? 'me' : x.state), { name: x.name || '' }));
-            var key = x.me ? 'mm:me' : 'mm:' + (x.name || '');
-            var open = Boolean(u.open && u.open[key]);
-            var fold = function (cls, body) {
-                return '<li><button type="button" class="mm-row' + cls + '" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + label + '">' + inner + ic('down', 'go') + '</button>' + (open ? body : '') + '</li>';
-            };
-            if (x.me) return fold(' me', '<div class="rs-x"><p>' + ic('qr') + '<span>' + t('rs.pairWhy') + '</span></p><button type="button" class="ghost" data-act="repair">' + ic('qr') + t('off.repair') + '</button></div>');
-            if ((x.state === 'unpaired' || x.refused) && https(x)) {
-                var id = 'mm-c-' + esc(x.name || '');
-                return fold('', '<form class="mm-pair" data-peer-form="' + esc(hostOf(x.url)) + '"><label for="' + id + '">' + t('mm.code', { name: esc(x.name || '') }) + '</label>'
-                    + '<input id="' + id + '" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" inputmode="text"><button type="submit" class="cta">' + t('pair.go') + '</button></form>');
-            }
-            return '<li>' + (https(x) ? '<a class="mm-row" href="' + esc(x.url) + '" aria-label="' + label + '">' + inner + ic('out', 'go') + '</a>' : '<span class="mm-row" aria-label="' + label + '">' + inner + '<span></span></span>') + '</li>';
-        }).join('');
-        return '<section class="mm" data-block="machines-sheet" aria-labelledby="mm-t"><h3 class="mm-h" id="mm-t">' + t('mm.title') + (list.length ? '<span>' + list.length + '</span>' : '') + (on ? '<span class="ok">' + t('mm.onN', { n: on }) + '</span>' : '') + '</h3>'
-            + (list.length ? '<ul class="mm-list">' + rows + '</ul>' : '<p class="mm-empty">' + ic('info') + '<span>' + t('rs.noOthers') + '</span></p>') + '</section>';
-    }
-
-    // The 測站 sheet from the host pill: the connection on one line, then this phone and the session
-    // it holds, each opening on a tap, and last the 電腦 list (machinesHtml), where re-pairing this
-    // phone sits inside this computer's own row. Unpairing has no phone route
-    // (/station/remote/revoke is LOCAL in lib/remote.js), so the row says where on the desktop.
-    // Only an https url is a link; the server already vets it, this is the second lock.
+    // The machine sheet from the host pill (m-machine-sheet, design §5): this phone on one line, 全部 and
+    // one row a paired computer — a tap switches the list to it (switch-machine), the one looked at says
+    // 正在看 — then 新增電腦 and any station found but not paired (its code box behind 去配對), and at the
+    // foot the session this phone holds and the desktop settings. Only an https url is offered for pairing.
     function sheetHtml(m, at, u) {
         var me = m.device || null;
         var held = (m.tasks || []).filter(function (x) { return here(m, x) && num(x.holdUntil) && x.holdUntil > at; })[0] || null;
-        var paired = me && num(me.paired) ? md(me.paired) : '';
+        var list = Array.isArray(m.machines) && m.machines.length ? m.machines
+            : (Array.isArray(m.others) ? m.others : []).map(function (o) { return { name: o.name, url: o.url, state: 'unpaired', me: false }; });
+        var https = function (x) { return typeof x.url === 'string' && /^https:\/\//.test(x.url); };
+        var paired = list.filter(function (x) { return x.state !== 'unpaired' && !x.refused; });
+        var pick = u.pick || null;
+        var total = paired.reduce(function (s, x) { return s + (x.state === 'on' && num(x.n) ? x.n : 0); }, 0);
+        var curMark = '<span class="mms-cur">' + ic('check') + t('mm.cur') + '</span>';
+        var all = paired.length > 1 ? '<div class="cr all' + (pick ? '' : ' cur') + '"><a class="cr-a" href="#/" data-action="switch-machine"' + (pick ? '' : ' aria-current="true"') + ' aria-label="' + esc(t('mm.aria.all', { n: total })) + '">'
+            + '<span class="cr-b"><span class="cr-1"><span class="mms-allt">' + t('mf.all') + '</span><span class="mms-alld">' + t('mm.allWhy', { n: total }) + '</span>' + (pick ? '' : curMark) + '</span></span></a></div>' : '';
+        var rows = paired.map(function (x) {
+            var cur = paired.length > 1 ? pick === x.name : true;
+            var n = num(x.n) ? t('mm.n', { n: x.n }) : '';
+            var d = x.me ? '<b>' + t('mm.me') + '</b>' + (n ? ' · ' + n : '')
+                : x.state === 'on' ? (num(x.paired) ? t('rs.paired', { d: md(x.paired) }) + (n ? ' · ' + n : '') : n)
+                    : x.state === 'off' ? (num(x.seen) ? t('mm.seen', { t: md(x.seen) + ' ' + hm(x.seen) }) : t('mm.never')) : t('mm.wait');
+            var st = x.state === 'on' ? '<span class="st run">' + ic('wifi') + t('mm.on') + '</span>'
+                : x.state === 'off' ? '<span class="st lost">' + ic('wifioff') + t('mm.off') + '</span>' : '<span class="st">' + ic('clock') + t('mm.waitS') + '</span>';
+            return '<div class="cr' + (cur ? ' cur' : '') + (x.state === 'off' ? ' mms-off' : '') + '"><a class="cr-a" href="#/?m=' + esc(x.name || '') + '" data-action="switch-machine"' + (cur ? ' aria-current="true"' : '') + ' aria-label="' + esc(t('mm.switch', { name: x.name || '' })) + '">'
+                + '<span class="cr-b"><span class="cr-1"><span class="cr-t">' + esc(x.name || '') + '</span>' + (cur ? curMark : '') + '</span><span class="cr-2"><span class="mms-d">' + d + '</span>' + st + '</span></span></a></div>';
+        }).join('');
+        var found = list.filter(function (x) { return (x.state === 'unpaired' || x.refused) && https(x); }).map(function (x) {
+            var key = 'mm:' + (x.name || '');
+            var open = Boolean(u.open && u.open[key]);
+            var id = 'mm-c-' + esc(x.name || '');
+            return '<div class="cr up"><span class="cr-a"><span class="mms-ico">' + ic('laptop') + '</span><span class="cr-b"><span class="cr-t">' + esc(x.name || '') + '</span><span class="mms-new-d">' + t(x.refused ? 'mm.refused' : 'mm.found') + '</span></span></span>'
+                + '<button type="button" class="mms-pair" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '">' + ic('qr') + t('mm.pair') + '</button>'
+                + (open ? '<form class="mm-pair" data-peer-form="' + esc(hostOf(x.url)) + '"><label for="' + id + '">' + t('mm.code', { name: esc(x.name || '') }) + '</label>'
+                    + '<input id="' + id + '" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" inputmode="text"><button type="submit" class="cta">' + t('pair.go') + '</button></form>' : '') + '</div>';
+        }).join('');
         function row(key, icon, k, v, side, body) {
             var open = Boolean(u.open && u.open[key]);
             return '<li class="rs-i' + (open ? ' open' : '') + '"><button type="button" class="rs-row" data-act="fold" data-key="' + key + '" aria-expanded="' + open + '">' + ic(icon)
                 + '<span class="rs-m"><span class="rs-k">' + k + '</span><span class="rs-v">' + v + '</span></span><span class="rs-side">' + side + '</span>' + ic('down', 'tgl') + '</button>'
                 + (open ? '<div class="rs-x">' + body + '</div>' : '') + '</li>';
         }
-        return '<div class="rs-scrim" data-act="sheet" aria-hidden="true"></div><div class="rs" role="dialog" aria-modal="true" aria-labelledby="rs-t" data-block="m-remote-sheet"><span class="rs-grab" aria-hidden="true"></span>'
-            + '<div class="rs-h"><h2 id="rs-t">' + ic('server') + t('host.station') + '</h2><span class="sp"></span><span class="on">' + ic('wifi') + esc(t(many(m) ? 'mm.via' : 'host.on', { host: m.host || '' })) + '</span>'
-            + (num(m.at) ? '<time>' + ic('clock') + hm(m.at) + '</time>' : '') + '</div><ul class="rs-list">'
-            + row('rs:me', 'phone', t('rs.me'), esc(me ? me.name : t('rs.local')), paired ? t('rs.paired', { d: paired }) : '', '<p>' + ic('info') + '<span>' + t(me ? 'rs.unpair' : 'rs.localWhy') + '</span></p>')
-            + (held ? row('rs:held', 'link', t('st.held'), esc(held.task), t('home.left', { t: clock(held.holdUntil - at) }),
+        var meLine = me ? ic('phone') + esc(me.name) + (num(me.paired) ? ' · ' + t('rs.paired', { d: md(me.paired) }) : '') + ' · ' + esc(t('mm.via', { host: m.host || '' }))
+            : ic('laptop') + t('rs.local');
+        return '<div class="rs-scrim" data-act="sheet" aria-hidden="true"></div><section class="rs mms" role="dialog" aria-modal="true" aria-labelledby="mms-t" data-block="m-machine-sheet"><span class="rs-grab" aria-hidden="true"></span>'
+            + '<div class="rs-h"><h2 id="mms-t">' + t('mm.title') + (paired.length ? '<span class="n">' + paired.length + '</span>' : '') + '</h2><span class="sp"></span>'
+            + '<button type="button" class="qsh-x" data-act="sheet">' + ic('x') + t('sh.close') + '</button></div>'
+            + '<p class="mms-me">' + meLine + '</p><div class="mms-f">'
+            + (all || rows ? '<div class="cl">' + all + rows + '</div>' : '<p class="mm-empty">' + ic('info') + '<span>' + t('rs.noOthers') + '</span></p>')
+            + '<div class="cl mms-add"><div class="cr"><button type="button" class="cr-a mms-new" data-act="repair"><span class="mms-ico">' + ic('plus') + '</span>'
+            + '<span class="cr-b"><span class="mms-new-t">' + t('mm.add') + '</span><span class="mms-new-d">' + t('mm.addWhy') + '</span></span>' + ic('chev', 'go') + '</button></div>' + found + '</div></div>'
+            + '<ul class="rs-list mms-foot">' + (held ? row('rs:held', 'link', t('st.held'), esc(held.task), t('home.left', { t: clock(held.holdUntil - at) }),
                 '<p>' + ic('hourglass') + '<span>' + t('rs.hold') + '</span></p><button type="button" class="give" data-act="detach" data-id="' + esc(held.id) + '">' + ic('laptop') + t('give') + '</button>') : '')
-            + '</ul>' + machinesHtml(m, u) + '<a class="ghost" href="/?full=1#/settings">' + ic('laptop') + t('rs.full') + '</a>' + (u.note ? '<p class="note" role="status">' + esc(u.note) + '</p>' : '') + '</div>';
+            + '<li class="rs-i"><a class="rs-row" href="/?full=1#/settings">' + ic('laptop') + '<span class="rs-m"><span class="rs-v">' + t('rs.full') + '</span></span>' + ic('chev', 'go') + '</a></li></ul>'
+            + (u.note ? '<p class="note" role="status">' + esc(u.note) + '</p>' : '') + '</section>';
     }
 
     // Claude's words: paragraphs on blank lines, `code`, line breaks; cut long.

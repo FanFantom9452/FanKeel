@@ -17,11 +17,11 @@ const sess = (state, extra) => Object.assign({ id: 'aaaaaaaa-2', root: '/w', tas
 const gate = (chat) => sess('gate', { chat, gate: { questions: Q, since: NOW - 60e3, until: NOW + 240e3 } });
 const APP = { mode: 'app' };
 
-test('home header: the title and the host pill on the first line, the counts on the second', () => {
+test('home header: the title, the counts and the host pill share one line', () => {
     const html = P.screen(HOME, P.parseRoute('#/'), NOW, APP);
-    assert.match(html, /<header class="ab ab2"><div class="ab-1"><h1>/);
-    assert.ok(html.indexOf('class="host"') < html.indexOf('class="ab-2"'), 'the host is on the first line');
-    assert.ok(html.indexOf('class="ab-2"') < html.indexOf('class="ha-sum"'), 'the counts are on the second');
+    assert.match(html, /<header class="ab hd"><div class="hd-r" data-block="m-group-head"><h1>/);
+    assert.ok(html.indexOf('<h1>') < html.indexOf('<p class="sum"') && html.indexOf('<p class="sum"') < html.indexOf('class="host"'), 'title, then the counts, then the host');
+    assert.ok(html.indexOf('class="host"') < html.indexOf('</header>'), 'the host is inside the one-line head');
 });
 
 test('a gate conversation pins the question between the header and the log, with a 看選項 button', () => {

@@ -132,7 +132,7 @@ test('others whole path: mobile.json others, fed to the 測站 sheet, list paire
     }
     const NOW = Date.UTC(2026, 9, 28, 6, 0);
     const html = M.screen({ host: 'office-pc', at: NOW, device: null, gates: [], tasks: [], done: [], others }, M.parseRoute('#/'), NOW, { mode: 'app', open: {}, sheet: true });
-    const blk = /data-block="machines-sheet"[\s\S]*?<\/section>/.exec(html)[0];
+    const blk = /<section class="rs mms"[^>]*data-block="m-machine-sheet">[\s\S]*?<\/section>/.exec(html)[0];
     assert.match(blk, /paired-not[\s\S]*?去配對/);
     assert.doesNotMatch(blk, /me\.t\.ts\.net/);
 }));

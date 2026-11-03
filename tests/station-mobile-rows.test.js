@@ -1,5 +1,5 @@
 'use strict';
-// The 測站 sheet's grid rows: a grid-template-columns track for every direct child, or the
+// The machine sheet's grid rows: a grid-template-columns track for every direct child, or the
 // last child wraps onto a new line / lands in the wrong track (cc66657b dropped a track).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,10 +43,13 @@ test('rows: .rs-row has 4 grid tracks and 4 direct children (icon, text, side, t
     assert.equal(children(html, 'button', 'rs-row'), 4);
 });
 
-test('rows: .mm-row has as many direct children as grid tracks', () => {
-    assert.equal(children(html, 'a', 'mm-row'), tracks('.mm-row'));
+test('rows: a machine row (.mms .cr) has as many direct children as grid tracks', () => {
+    assert.match(html, /<div class="cr[^"]*"><a class="cr-a" href="#\/\?m=/);
+    assert.equal(children(html, 'div', 'cr all cur'), tracks('.mms .cr'));
+    assert.equal(children(html.slice(html.indexOf('data-block="m-machine-sheet"')), 'a', 'cr-a'), tracks('.cr-a'));
 });
 
-test('rows: an unpaired computer fold button.mm-row has as many direct children as grid tracks', () => {
-    assert.equal(children(html, 'button', 'mm-row'), tracks('.mm-row'));
+test('rows: an unpaired computer row (.cr.up) and 新增電腦 have as many direct children as grid tracks', () => {
+    assert.equal(children(html, 'div', 'cr up'), tracks('.mms .cr.up'));
+    assert.equal(children(html, 'button', 'cr-a mms-new'), tracks('.mms-add button.cr-a'));
 });
