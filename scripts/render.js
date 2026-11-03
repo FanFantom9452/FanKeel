@@ -37,9 +37,10 @@
 // `--dump-dom` prints after the page's own script has run — the second is
 // what `fankeel-render-reviewer` reads for what the page's own script
 // wrote. Both paths print on stdout, one per line, nothing else. Under
-// `--act`, each `shot` step adds `<name>.png` in the same directory, and every
-// file written prints one per line — the shots in step order, then
-// `render.png` and `render.html`.
+// `--act`, each `shot` step adds `<name>.png` in the same directory, and
+// `--layout` adds `render.layout.json`; every file written prints one per
+// line, nothing else — the shots in step order, then `render.png`,
+// `render.html` and, under `--layout`, `render.layout.json`.
 //
 // `FANKEEL_BROWSER` names a browser directly and is tried first, ahead of
 // every other lookup. `FANKEEL_NO_FALLBACK=1` turns off every lookup but
@@ -360,13 +361,15 @@ async function shotTo(cdp, file) {
     return file;
 }
 
-// Every file it wrote, in order: each `shot`, then render.png and render.html.
+// Every file it wrote, in order: each `shot`, then `<stem>.png`, `<stem>.html`
+// and, when `look.layout` is set, `<stem>.layout.json`.
 // A step whose selector matches nothing, or is not a selector, throws naming
 // the step; so does the browser closing mid-run (see `connect`).
-// `look` is the optional `{ viewport, theme, stem }`: a `viewport` is laid out
+// `look` is the optional `{ viewport, theme, stem, layout }`: a `viewport` is laid out
 // by device-metrics emulation, so it can be narrower than the browser's 500px
 // window minimum; a `theme` sets prefers-color-scheme; `stem` names the final
-// shot and DOM (default `render`).
+// shot, DOM and layout file (default `render`); `layout` measures the page
+// after the last step (lib/layout.js).
 async function runAct(browser, url, steps, outDir, size, look) {
     const { viewport, theme, stem = 'render', layout: measure } = look || {};
     if (viewport) size = viewport;

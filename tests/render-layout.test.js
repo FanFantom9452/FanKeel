@@ -61,3 +61,19 @@ test('--layout shoots the page and writes what does not fit @slow', { skip: find
     assert.ok(r.stdout.split(/\r?\n/).includes(file), r.stdout);
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { overflow: ['wide x', 'tall y'], clipped: ['cut x'], overlap: ['a|b'], largest: 'a', firstScreen: ['go'] });
 });
+
+test('--config --layout gives the guest row its layout and a login role layout: null @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+    const dir = tmp('fankeel-render-layout-config-');
+    fs.writeFileSync(path.join(dir, 'p.html'), '<!doctype html><html><body style="margin:0;font:16px monospace">'
+        + '<div data-block="wide" style="width:200px;white-space:nowrap">' + 'x'.repeat(80) + '<button data-action="go">go</button></div>'
+        + '</body></html>');
+    const conf = path.join(dir, 'render.json');
+    fs.writeFileSync(conf, JSON.stringify({ pages: [{ name: 'a', url: 'p.html' }], roles: [{ name: 'guest' }, { name: 'admin' }] }));
+    const r = spawnSync(process.execPath, [RENDER, '--config', conf, '--layout', '--out', path.join(dir, 'out'), '--size', '800,600'], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, path.join(dir, 'out', 'index.json') + '\n');
+    const by = Object.fromEntries(JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8')).cells.map((c) => [c.role, c]));
+    assert.deepEqual(by.guest.layout, { overflow: ['wide x'], clipped: [], overlap: [], largest: 'wide', firstScreen: ['go'] });
+    assert.equal(by.admin.ok, true);
+    assert.equal(by.admin.layout, null);
+});
