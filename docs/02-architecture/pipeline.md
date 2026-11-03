@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-02
+last_verified: 2026-11-03
 source_of_truth: lib/stages.js, lib/render.js, lib/profile.js, skills/fankeel-survey/SKILL.md, skills/fankeel-design/SKILL.md, skills/fankeel-plan/SKILL.md, skills/fankeel-build/SKILL.md, skills/fankeel-verify/SKILL.md, skills/fankeel-audit/SKILL.md, skills/fankeel-land/SKILL.md, scripts/residue.js, hooks/carry.js, scripts/orient.js
 ---
 
@@ -537,6 +537,16 @@ is one nobody can disagree with — and the class is what four stages of work ha
 off. The ratchet runs one way: hidden complexity found mid-task upgrades the
 route, and nothing downgrades it.
 
+Step 4c runs only where the project has a front end — `design.mockup` is not
+`false`, or `.fankeel/render.json` exists. It writes the user map, `users.md`,
+in the project's own docs tree: what the project does, its `## Frame` (the
+component library and the app shell), and one row per role — the problem it
+comes to solve, the three things it sees first, its most frequent task in
+steps, and what it cannot see or do. A cell the code cannot answer says
+`unknown`. The user confirms the map at survey's gate: option one lists every
+row, so choosing it is the confirmation. The report's `users:` line names the
+page; [users.md](users.md) is fankeel's own.
+
 ### design
 
 The gate never scales down. What scales is the artefact — a short design in chat
@@ -585,6 +595,14 @@ at the model the key names, saved under `.fankeel/build/`, its path on the
 same `spec:` line the rest of this stage's output already carries. The gate
 then approves the page, not the paragraph. Left `false`, the rule holds no
 text at all, so a project with no frontend pays nothing for it.
+
+Before the mockup, a project with a user map gets its flows first —
+flow before screens: each role's most frequent task in steps from its entry
+screen, aiming at one click, and the largest block of that screen holding the
+answer to the role's problem. The mockup marks who sees each block with `data-roles` and the
+main control with `data-action`, draws each data block with typical and extreme
+values, and `scripts/render.js --layout` reports any block that overflows,
+is clipped without an ellipsis, or crosses another.
 
 ### plan
 
