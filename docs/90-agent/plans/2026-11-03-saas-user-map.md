@@ -9,7 +9,7 @@ last_verified: 2026-11-03
 **Architecture:** One markdown page per project is the shared interface: survey writes it (`skills/fankeel-survey/SKILL.md`), design and the mockup agent read it, the render reviewer checks shots against the mockup's `data-roles`. `lib/layout.js` holds the one piece of new code — an in-page collector sent over DevTools and a pure `classify` — which `scripts/render.js` calls behind a new `--layout` flag. The stage pointers in `lib/stages.js` name the map; everything else lives in the skills and agent files they point to.
 **Tech Stack:** Node >= 22.13, CommonJS, `node --test`, zero dependencies; Chrome DevTools Protocol through the existing `connect()` in `scripts/render.js`.
 **Spec:** [2026-11-03-saas-user-map-design.md](2026-11-03-saas-user-map-design.md)
-**Later change:** the restructure-scale rule landed afterwards in `ededf6f6` (design states refine / restructure screens / replace the shell or navigation, the user picks it at the design gate; the flow table gains a `screens on the flow (new / merged / removed)` column). The sections below were updated to it and mirror what `tests/design-guide-operate.test.js`, `tests/mockup-roles.test.js` and `tests/design-user-map.test.js` pin now.
+**Later change:** the restructure-scale rule landed afterwards in `ededf6f6` (design states refine / restructure screens / replace the shell or navigation, the user picks it at the design gate; the flow table gains a `screens on the flow (new / merged / removed)` column). It landed after this plan was built. The prose, the flow-table header, the Operate bullet and the mockup shell sentence below were updated to it; the whole-file test blocks and the SKILL.md / mockup insert snippets in Tasks 2-4 are as first built. The later additions (two tests in `tests/design-user-map.test.js`, one each in `tests/design-guide-operate.test.js` and `tests/mockup-roles.test.js`, the "approach sentence names the part being redesigned" sentence and the "The part may be the whole page" sentence) live in the repo's current files, not here.
 
 ## Global Constraints
 
@@ -1124,7 +1124,7 @@ node --test tests/users-doc.test.js tests/pipeline-doc.test.js
 | `lib/stages.js` 的 design 讀 skill 那句改成 `Read the fankeel-design skill on entry: user map, spec file, self-review.`（只剩 49 字元，加一整句放不下）。 | Task 2 |
 | `skills/fankeel-design/design-guide.md` 在 Direction 後加「Operate」小節： | Task 3 |
 | 不另起一份 SaaS 指南：現有 guide 只有 5–7 條是 landing 限定，另起一份會複製其餘規則，兩份會漂移。 | Task 3 |
-| `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊沿用 render.html 既有的元件 class 與 shell；提示詞點名要重設計 shell 或導覽時（ededf6f6），畫在設計書畫的 shell 裡，元件仍取自專案元件庫。 | Task 4 |
+| `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，預設沿用 render.html 既有的元件 class 與 shell；提示詞點名 shell 或導覽在重設計時，才畫在設計書畫的 shell 裡，元件仍取自專案元件庫；整頁可為 tuning 的一個 part。 | Task 4 |
 | 每個 `data-block` 加 `data-roles="a b"`，省略代表所有角色都看得到；最常做的事的控制項加 `data-action`。 | Task 4 |
 | 每個資料區塊只有一份 DOM：極端值放在 `data-long`、`data-rows` 屬性，頁面一個切換（常見／極端），用 script 換字；URL 帶 `?state=extreme` 時預設切到極端。空態照 guide 既有的三態規則畫。 | Task 4 |
 | 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 時，自己改到合格再回（`data-roles` 省略本來就代表所有角色都看得到，所以不算缺）。 | Task 4 |

@@ -39,6 +39,7 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
 - design.md 加一張「角色 × 流程 × 步數 × 入口畫面 × 流程上的畫面（新增／合併／刪除）× 最大區塊」表：最大區塊是該角色「要解決的問題」的答案，裡面放最常做的事的控制項（標 `data-action`）。
 - design 寫明重構規模：refine（既有畫面內的區塊）、restructure screens（新增、合併、刪除畫面與入口）、replace the shell or navigation（換 shell 或導覽）；使用者在 design gate 選規模。
 - design.md 每個畫面加一張資料範例表：欄位｜常見範例｜極端範例（最長、最大位數）｜0／1／很多筆；來源依序是 seed、fixture、tests，都沒有就自己造極端值。
+- 方法句寫明被重設計的是哪一部分；重構 shell 就寫 shell（`skills/fankeel-design/SKILL.md:112-113`）。
 - mockup 只畫流程上會經過的畫面，每個畫面標一個主要任務。
 - 給 mockup agent 的 prompt 帶 users.md 路徑、角色名、每個角色的「要解決的問題」原句、畫面骨架，以及資料範例表（profile 的值不會自己傳到 subagent，必須寫進 prompt）。
 - `lib/stages.js` 的 design 讀 skill 那句改成 `Read the fankeel-design skill on entry: user map, spec file, self-review.`（只剩 49 字元，加一整句放不下）。
@@ -54,13 +55,14 @@ fankeel 的前端設計現在只拿專案的 stylesheet 和渲染後的 DOM 來�
   - 單屏頂層區塊 ≤7；資料點密度依畫面類型落在 6–25、25–50 或約 120 的帶內（`app-screens.md:1012`）。
   - 表格：批次操作選列後才出現、全域操作 ≤5、列操作少於 3 個用 icon 否則收進選單。
   - 身分欄（名稱、編號）不截斷，其他欄一行加省略號；數字用等寬數字並容得下最大位數；每個資料區塊用最長、最短、0／1／很多筆都畫過（`app-screens.md:721-733`）。
-  - 新區塊預設沿用專案元件庫的元件與既有 app shell；只有設計書明說要重設計（規模是換 shell 或導覽）時才畫導覽或 shell，畫在設計書畫的 shell 裡，元件仍取自專案元件庫。
+  - 新區塊用專案自己的元件放在既有 app shell 裡；mockup 只在設計書明說要重設計導覽或 shell 時才畫自己的導覽或 shell（Direction 對每個重設計都要求如此）。
   - 三擊不是硬規則，判的是使用者能不能一眼看出下一步在哪。
 - 不另起一份 SaaS 指南：現有 guide 只有 5–7 條是 landing 限定，另起一份會複製其餘規則，兩份會漂移。
 
 ## 5. mockup agent 標角色、用極端資料畫
 
 - `agents/fankeel-mockup.md` 的 Before drawing 加：讀 prompt 指的 users.md 與 `.fankeel/map.md`；照畫面骨架，新區塊預設沿用 render.html 既有的元件 class 與 shell；只有設計書明說重設計導覽或 shell（規模＝換 shell 或導覽）時，才畫在設計書畫的 shell 裡，元件仍取自專案元件庫。
+- tuning loop 重寫的 part 可以是整頁，只要設計書的方法句這麼說（`agents/fankeel-mockup.md:53`）。
 - 每個 `data-block` 加 `data-roles="a b"`，省略代表所有角色都看得到；最常做的事的控制項加 `data-action`。
 - 每個資料區塊只有一份 DOM：極端值放在 `data-long`、`data-rows` 屬性，頁面一個切換（常見／極端），用 script 換字；URL 帶 `?state=extreme` 時預設切到極端。空態照 guide 既有的三態規則畫。
 - 每個畫面回報：主要任務、最大區塊名、一擊可達的操作、頂層區塊數；頂層區塊 >7 時，自己改到合格再回（`data-roles` 省略本來就代表所有角色都看得到，所以不算缺）。

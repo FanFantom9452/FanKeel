@@ -364,7 +364,8 @@ async function shotTo(cdp, file) {
 // Every file it wrote, in order: each `shot`, then `<stem>.png`, `<stem>.html`
 // and, when `look.layout` is set, `<stem>.layout.json`.
 // A step whose selector matches nothing, or is not a selector, throws naming
-// the step; so does the browser closing mid-run (see `connect`).
+// the step; so does the browser closing mid-run (see `connect`); so does a page
+// that does not load (Page.navigate returns an errorText), message prefix 'page did not load'.
 // `look` is the optional `{ viewport, theme, stem, layout }`: a `viewport` is laid out
 // by device-metrics emulation, so it can be narrower than the browser's 500px
 // window minimum; a `theme` sets prefers-color-scheme; `stem` names the final
