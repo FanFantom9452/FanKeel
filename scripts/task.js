@@ -1768,26 +1768,33 @@ function cmdLand(root, opts) {
     return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds;
 }
 
-// docs/03-decisions/2026-11-03-preanswered-gate.md: the answers this task's
-// later gates take while the user is away, one `<stage>=<label>` per stage —
-// the next stage's word (`verify=Land`), or `land=收工`. Written on this
-// record only; hooks/gate.js reads it, lib/guard.js stops PREANSWER_STOPS
-// while it is set, and `task` and `down` clear it.
+// docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
+// this task answers itself while the user is away. A bare stage word takes
+// that gate's `(Recommended)` option (hooks/gate.js reads it off the
+// stage's `json gate` block; none marked, and the user is asked);
+// `<stage>=暫停` takes the pause option instead. Written on this record
+// only; lib/guard.js stops PREANSWER_STOPS while it is set, and `task` and
+// `down` clear it.
 function cmdPreanswer(root, opts) {
     const id = requireSession(opts);
     const current = registry.readSession(root, id);
     if (!current || current.active !== true) fail('No active entry for this session under ' + root);
     const route = normaliseRoute(current.route) || FULL_ROUTE;
+    const { PREANSWER_RECOMMENDED } = require('../lib/stages.js');
+    const { PAUSE } = require('../lib/handoff.js');
     const answers = {};
     for (const word of opts.positional) {
         const at = word.indexOf('=');
-        const stage = at > 0 ? word.slice(0, at).trim().toLowerCase() : '';
-        const label = at > 0 ? word.slice(at + 1).trim() : '';
-        if (!stage || !label) fail('preanswer takes <stage>=<label>, one per stage: ' + word);
+        const stage = (at > 0 ? word.slice(0, at) : word).trim().toLowerCase();
+        const label = at > 0 ? word.slice(at + 1).trim() : PREANSWER_RECOMMENDED;
+        if (!stage || !label) fail('preanswer takes <stage> or <stage>=暫停, one per stage: ' + word);
         if (!route.includes(stage)) fail('`' + stage + '` is not on this task\'s route (' + route.join(',') + ').');
+        if (label !== PREANSWER_RECOMMENDED && !PAUSE.test(label)) {
+            fail('`' + word + '`: a pre-answered gate takes its (Recommended) option — give the bare stage (' + stage + ') — or a pause option (' + stage + '=暫停).');
+        }
         answers[stage] = label;
     }
-    if (!Object.keys(answers).length) fail('Give one <stage>=<label> per pre-answered gate, e.g. verify=Land land=收工');
+    if (!Object.keys(answers).length) fail('Give one stage per pre-answered gate, e.g. verify audit land');
     if (!registry.setPreanswer(root, id, answers)) fail('Could not write the entry.');
     return 'fankeel — preanswer: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
@@ -1877,8 +1884,9 @@ const USAGE = [
     '                                    machine file, --project <dir> picks a project under the root; --confirm lets station.remote true through',
     '  land <merge|pr|keep|direct> [--push|--no-push]',
     '                                    record the integration this task actually took',
-    '  preanswer <stage>=<label>...      this task\'s answers for its later gates; push, deletions,',
-    '                                    land\'s merge and launching programs still ask',
+    '  preanswer <stage>[=暫停]...       these later gates take their (Recommended) option, or pause;',
+    '                                    none marked is asked; push, deletions, land\'s merge and',
+    '                                    launching programs still ask',
     '  intends <plan-or-design>          the files it names become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
     '  down                              stand the task down; never deletes',

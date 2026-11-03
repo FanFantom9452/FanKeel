@@ -1,9 +1,10 @@
 'use strict';
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: a gate this task
-// pre-answered goes out carrying its answer and is marked `preanswered`;
-// without a pre-answer, or when the stage's own option one disagrees with
-// it, the gate is asked as before. The guard half is
+// pre-answered goes out carrying the option its report marks
+// `(Recommended)` — wherever that option sits — and is marked
+// `preanswered`; without a pre-answer, with no option or two marked, or
+// when the gate asked is not the report's, it is asked as before. The guard half is
 // tests/guard-preanswer.test.js.
 
 const test = require('node:test');
@@ -18,8 +19,8 @@ const GATE = path.join(ROOT, 'hooks', 'gate.js');
 const MINE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const TICKS = '`'.repeat(3);
 
-const gateQ = (first, two) => [{ question: 'Verify -> Land | fankeel : t　驗過了，進 land？', header: 'Verify→Land', multiSelect: false, options: [
-    { label: first, description: 'a' }, { label: two, description: 'b' }, { label: '暫停', description: 'c' }] }];
+const gateQ = (first, two, three = '暫停') => [{ question: 'Verify -> Land | fankeel : t　驗過了，進 land？', header: 'Verify→Land', multiSelect: false, options: [
+    { label: first, description: 'a' }, { label: two, description: 'b' }, { label: three, description: 'c' }] }];
 const LAND = gateQ('Go to Land (Recommended)', 'Stay in Verify');
 
 function seed(over) {
@@ -49,7 +50,7 @@ function ask(root, questions) {
     return out ? JSON.parse(out) : {};
 }
 const entry = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
-const PRE = { preanswer: { answers: { verify: 'Land' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
+const PRE = { preanswer: { answers: { verify: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
 
 test('a pre-answered verify gate goes out answered and is marked preanswered', () => {
     const root = seed(PRE);
@@ -70,12 +71,44 @@ test('with no pre-answer the verify gate is asked as before', () => {
     assert.equal(entry(root).preanswered, undefined);
 });
 
-test('a gate whose option one is not the pre-answer is asked: the stage disagrees with it', () => {
+test('the (Recommended) option is taken even when it is not option one', () => {
     const root = seed(PRE);
-    const back = gateQ('Back to Build (Recommended)', 'Stay in Verify');
+    const back = gateQ('Go to Land', 'Back to Build (Recommended)');
     report(root, back);
-    assert.equal(ask(root, back).hookSpecificOutput, undefined);
+    const out = ask(root, back).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'allow');
+    assert.deepEqual(out.updatedInput.answers, { [back[0].question]: 'Back to Build (Recommended)' });
+    assert.equal(entry(root).preanswered.verify.label, 'Back to Build (Recommended)');
+});
+
+test('a gate with no option marked (Recommended) is asked, never option one by default', () => {
+    const root = seed(PRE);
+    const none = gateQ('Go to Land', 'Stay in Verify');
+    report(root, none);
+    assert.equal(ask(root, none).hookSpecificOutput, undefined);
     assert.equal(entry(root).preanswered, undefined);
+});
+
+test('a gate with two options marked (Recommended) is asked', () => {
+    const root = seed(PRE);
+    const two = gateQ('Go to Land (Recommended)', 'Stay in Verify (Recommended)');
+    report(root, two);
+    assert.equal(ask(root, two).hookSpecificOutput, undefined);
+    assert.equal(entry(root).preanswered, undefined);
+});
+
+test('the mark is read off the report: a gate asked with other labels is asked', () => {
+    const root = seed(PRE);
+    report(root, gateQ('Go to Land', 'Stay in Verify'));
+    assert.equal(ask(root, LAND).hookSpecificOutput, undefined, 'the asked gate added a mark the report does not have');
+    assert.equal(entry(root).preanswered, undefined);
+});
+
+test('a record written before 2026-11-04 (verify=Land) takes the (Recommended) option too', () => {
+    const root = seed({ preanswer: { answers: { verify: 'Land' }, stops: [], at: 1 } });
+    const back = gateQ('Go to Land', 'Back to Build (Recommended)');
+    report(root, back);
+    assert.deepEqual(ask(root, back).hookSpecificOutput.updatedInput.answers, { [back[0].question]: 'Back to Build (Recommended)' });
 });
 
 test('a pre-answer naming the pause option passes: stopping is always safe', () => {

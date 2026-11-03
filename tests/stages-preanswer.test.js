@@ -21,8 +21,10 @@ test('plan asks, naming the later gates, the command and the session', () => {
     const rule = preanswerRule({ stage: 'plan', route: FULL }, '/p/scripts/task.js', MINE);
     assert.match(rule, /^After the user approves this gate/);
     assert.ok(rule.includes('build、verify、audit、land'));
-    assert.ok(rule.includes('node /p/scripts/task.js preanswer <stage>=<label>... --session ' + MINE));
+    assert.ok(rule.includes('node /p/scripts/task.js preanswer <stage>... --session ' + MINE));
     assert.ok(rule.includes('(Recommended)'));
+    assert.ok(rule.includes('每站走標 Recommended 的那一項'));
+    assert.doesNotMatch(rule, /option one/);
 });
 
 test('design asks only on a route with no plan', () => {
@@ -32,9 +34,10 @@ test('design asks only on a route with no plan', () => {
 });
 
 test('a pre-answered stage is told its label and the stops; others say nothing', () => {
-    const data = (stage) => ({ stage, route: FULL, preanswer: { answers: { verify: 'Land' }, stops: [], at: 1 } });
+    const data = (stage, verify = 'Recommended') => ({ stage, route: FULL, preanswer: { answers: { verify }, stops: [], at: 1 } });
     const hold = preanswerRule(data('verify'), 't', MINE);
-    assert.match(hold, /^Pre-answered: this gate takes `Land`/);
+    assert.match(hold, /^Pre-answered: this gate takes the option whose label ends in `\(Recommended\)`/);
+    assert.match(preanswerRule(data('verify', '暫停'), 't', MINE), /^Pre-answered: this gate takes `暫停`/);
     assert.match(hold, /git push/);
     assert.match(hold, /AskUserQuestion/);
     assert.equal(preanswerRule(data('build'), 't', MINE), null);
@@ -51,7 +54,7 @@ test('task.js stage prints the preanswer line on entering plan and a pre-answere
     const dir = tmp('fankeel-stages-preanswer-');
     task(dir, ['start', '--session', MINE, '--task', 'x']);
     assert.match(task(dir, ['stage', 'plan', '--session', MINE]), /^preanswer: After the user approves this gate/m);
-    task(dir, ['preanswer', 'verify=Land', '--session', MINE]);
+    task(dir, ['preanswer', 'verify', '--session', MINE]);
     assert.doesNotMatch(task(dir, ['stage', 'build', '--session', MINE]), /^preanswer:/m);
-    assert.match(task(dir, ['stage', 'verify', '--session', MINE]), /^preanswer: Pre-answered: this gate takes `Land`/m);
+    assert.match(task(dir, ['stage', 'verify', '--session', MINE]), /^preanswer: Pre-answered: this gate takes the option whose label ends in `\(Recommended\)`/m);
 });

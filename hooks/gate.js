@@ -49,6 +49,7 @@
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const registry = require('../lib/registry.js');
 const profileLib = require('../lib/profile.js');
 const askhuman = require('../lib/askhuman.js');
@@ -174,24 +175,33 @@ function holdsForAway(mine, values) {
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: this task's own answer to
 // the gate in hand (`task.js preanswer`), as the `answers` AskUserQuestion
-// takes, or null. Only this stage's gate (`isGate`), only a one-question
-// gate, and only when the stored label is option one's — the approval the
-// stage itself recommends — or a pause option's. A pre-answer landing on any
-// other option means the stage's report disagrees with what was answered in
-// advance, and that is the gate a person has to see. Null is asked as usual.
+// takes, or null. Only this stage's gate (`isGate`) and only a one-question
+// gate. A stored pause label takes the pause option — stopping is always
+// safe. Anything else takes the one option the stage's report marks
+// `(Recommended)`: the gate asked must carry the same labels as the last
+// `json gate` block in `file`, and exactly one of them must end in
+// `(Recommended)` (2026-11-04: option one is not always the recommended one).
+// No mark, two marks, or a gate that is not the report's is asked as usual:
+// what the stage recommends is unclear, and that is the gate a person sees.
 const RECOMMENDED = /\s*\(Recommended\)\s*$/i;
-function preanswerFor(mine, questions) {
+function preanswerFor(mine, questions, file) {
     const pre = registry.preanswerOf(mine);
     const raw = pre ? pre.answers[mine.stage] : null;
     const want = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
     if (!want || !Array.isArray(questions) || questions.length !== 1) return null;
     const options = isGate(mine, questions);
     if (!options) return null;
-    const hit = options.findIndex((o) => String((o && o.label) || '').replace(RECOMMENDED, '').toLowerCase().includes(want));
-    if (hit < 0) return null;
-    const label = options[hit].label;
-    if (hit !== 0 && !PAUSE.test(label)) return null;
-    return { label, answers: { [questions[0].question]: label } };
+    const answer = (label) => ({ label, answers: { [questions[0].question]: label } });
+    if (PAUSE.test(want)) {
+        const hit = options.find((o) => PAUSE.test(String((o && o.label) || '')) && String(o.label).toLowerCase().includes(want));
+        return hit ? answer(hit.label) : null;
+    }
+    const filed = file ? readGate(file) : null;
+    const filedOptions = filed && Array.isArray(filed.questions) && filed.questions.length === 1 && filed.questions[0] && Array.isArray(filed.questions[0].options) ? filed.questions[0].options : null;
+    const labels = (list) => list.map((o) => String((o && o.label) || ''));
+    if (!filedOptions || !isDeepStrictEqual(labels(filedOptions), labels(options))) return null;
+    const marked = labels(filedOptions).filter((l) => RECOMMENDED.test(l));
+    return marked.length === 1 ? answer(marked[0]) : null;
 }
 
 // What this hook has to say, once the station has had its chance: an answer
@@ -207,7 +217,7 @@ function emit(out, payload, root, mine, values) {
     // A pre-answer is read first, so a gate this task already answered is
     // neither held for an away user nor left waiting on the station.
     let pre = null;
-    try { pre = preanswerFor(mine, asked); } catch (e) { /* housekeeping: asked as usual */ }
+    try { pre = preanswerFor(mine, asked, handoffPath(root, mine, mine.stage)); } catch (e) { /* housekeeping: asked as usual */ }
     try {
         if (!pre && holdsForAway(mine, values) && registry.setAway(root, payload.session_id)) {
             refuse(HOLD);
