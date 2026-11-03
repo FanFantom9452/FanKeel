@@ -2,11 +2,16 @@
 label: model
 title: fast 只給 sonnet 子 agent
 description: fast mode 能不能只套在 sonnet 子 agent：官方說只支援 Opus、只能整個 session 開關，等上游
-state: blocked
+state: done
 link: docs/90-agent/reference/model-choice.md
 group: fast 可依 agent 設定
 timing: upstream: Sonnet 支援 fast，或 fast 可依 agent 個別設定
 stamp: 2026-11-03
+done:
+  at: 2026-11-04
+  sha: 0a32b923
+  disposition: abandoned
+  session: 57c8d90b-d851-471a-a16a-8f7f0eecfa58
 ---
 
 來源：2026-10-05 使用者在「修 /fankeel hook 逾時」任務的 build 階段提出（session 2f5b7e13）：fast mode 能不能只套用給子 agent，而且只限 sonnet；opus 不要 fast。
