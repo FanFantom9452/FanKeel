@@ -17,6 +17,6 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
 
 | role | the problem it comes to solve | the three things it sees first | most frequent task: entry → steps → done (steps) | cannot see or do |
 |---|---|---|---|---|
-| guest | which of my sessions needs me now, and what it is asking | the sessions waiting at a gate; each one's task and stage; the gate's question | answer a gate: home → the waiting session's gate page `/f/<id>/gate` → read the report and pick an option, sent as `POST /answer` only while the hook holds the gate on the station (2) | nothing hidden on this machine — the station serves its one user; through the tailnet a paired phone is refused the loopback-only routes (`remote.policy`) |
+| guest | which of my sessions needs me now, and what it is asking | the sessions waiting at a gate; each one's task and stage; the gate countdown float, which carries the question and its options | answer a gate: any station page → pick an option on the floating gate countdown, sent as `POST /answer` only while the hook holds the gate on the station (1); without the float, home → the session → 關卡 → option (3) | nothing hidden on this machine — the station serves its one user; through the tailnet a paired phone is refused the loopback-only routes (`remote.policy`) |
 
 roles ↔ render.json: match
