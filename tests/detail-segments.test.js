@@ -48,7 +48,7 @@ test('a rename mid-transcript cuts two task segments, each with its own stages, 
         said('m6', L(12, 30)),
     ]);
     const d = detail.detailOf(cfg, SID, { route: ['build', 'verify'], stage: 'verify', task: 'beta' }).detail;
-    assert.equal(d.v, 11);
+    assert.equal(d.v, 12);
     assert.deepEqual(d.segments, [
         { task: 'alpha', start: at(10, 0), end: at(11, 0), stages: [{ stage: 'build', start: at(10, 0), end: at(11, 0) }], gates: [] },
         { task: 'beta', start: at(11, 0), end: at(12, 30),
