@@ -68,7 +68,37 @@
         'q.note5': 'The axis is one 5h window, the newest with readings by default; ‹ › moves between them, and only this window counts.',
         'q.note7': 'Range {from} to {to}; this account\'s first reading in it is at {at}, where the axis starts — nothing is drawn before it.',
         'q.noteClick': 'Click a task bar for its share of that stretch; click it again or the blank to clear.',
-        'q.unknown': 'Sessions with no account are not drawn: {n} bars.'
+        'q.unknown': 'Sessions with no account are not drawn: {n} bars.',
+        'q.renameAcc': 'Rename {name}',
+        'q.renameIn': 'Account name ({reset}); Enter saves, Esc cancels, empty goes back to {name}',
+        'q.renamed': 'Saved: {name} is the account that resets {reset}; the page uses it from now on.',
+        'q.renamedBack': 'Back to the default name {name}.',
+        'q.renameFailed': 'The name was not saved; the page still shows the old one.',
+        'q.undo': 'Undo',
+        'q.tipDay': '{md} ({wd})',
+        'q.noSpendDay': 'Nothing spent this day',
+        'q.total': 'Total',
+        'q.tvuTitle': 'By tokens vs by USD',
+        'q.tvuSub': 'one usage, measured two ways · {from} — {to}',
+        'q.tvuMain': 'Main session',
+        'q.tvuAgent': 'Agents',
+        'q.tvuAll': 'Total',
+        'q.tvuNoAgent': 'No agent usage',
+        'q.tvuEmpty': 'No usage in this range',
+        'q.tvuEmptyHint': 'Pick a range a session ran in, with the range control above.',
+        'q.tvuLead': 'By cost the largest part is {kind}: {share} ({usd}).',
+        'q.tvuLead2': 'Cache read is {crT} of the tokens and only {crU} of the cost; output goes from {outT} to {outU}. The difference is the unit price: an output token costs {x} times a cache-read one.',
+        'q.tvuRowAria': '{row}: its kinds by tokens and by USD',
+        'q.tvuKeyAria': 'Kinds, the total\'s token share → USD share',
+        'q.tvuNote': 'The upper bar counts tokens, the lower one USD, each kind joined by a band; the key is the total\'s token share → USD share. Unit prices are the newest Opus row\'s, cache read 1×.',
+        'q.tvuRest': '{usd} more has no split by kind (a session kept from an older cache).',
+        'q.tvuTable': 'Figures',
+        'q.tvuTableSub': 'each kind\'s tokens and USD',
+        'q.tvuKind': 'Kind',
+        'q.tvuPrice': 'Unit price',
+        'q.tvuByTok': 'by tokens',
+        'q.tvuByUsd': 'by USD',
+        'q.tvuShare': '{share}, unit price {x}×'
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     // `vars` fill `{name}` in either language, as i18n.js's loc does.
@@ -194,12 +224,29 @@
         return { a: at(rng.from, 0), b: Math.min(C.NOW, at(rng.to, 1)) };
     }
     // An account is named by its 7d reset (design §0), never by its uuid: the key is
-    // lib/quota.js resetKey's '<weekday> HH:MM'.
-    function accName(a) {
+    // lib/quota.js resetKey's '<weekday> HH:MM'. A name the reader gave it
+    // (token-composition design §7) is `station.accounts` in the machine profile.
+    function accNames(S) {
+        var mp = S && S.profiles && S.profiles.machine && S.profiles.machine.values;
+        var out = {};
+        String((mp && mp['station.accounts']) || '').split(';').forEach(function (p) {
+            var i = p.indexOf('=');
+            if (i > 0) out[p.slice(0, i).trim()] = p.slice(i + 1).trim();
+        });
+        return out;
+    }
+    function customName(key) { var m = accNames(C && C.S); return has(m, key) ? m[key] : ''; }
+    function resetName(a) {
         var wd = loc('q.weekdays', '日,一,二,三,四,五,六').split(',');
         return loc('q.accReset', '週{wd} {hm} 重置', { wd: wd[a.wd] || a.wd, hm: a.hm });
     }
-    function accShort(key) { return loc('q.accShort', '{hm} 帳號', { hm: String(key).split(' ')[1] || key }); }
+    function accName(a) { return customName(a.key) || resetName(a); }
+    function defaultShort(key) { return loc('q.accShort', '{hm} 帳號', { hm: String(key).split(' ')[1] || key }); }
+    function accShort(key) { return customName(key) || defaultShort(key); }
+    function resetOf(key) {
+        var a = ((C.S.quota && C.S.quota.accounts) || []).filter(function (x) { return x.key === key; })[0];
+        return a ? resetName(a) : key;
+    }
     // Every task segment the page carries, as a quota bar: the id is the session's and
     // the segment's index, the bins its session's. `key` left out is every account;
     // null is the sessions no account was found for.
@@ -401,6 +448,303 @@
             + panel('quota7', quotaPanel('7d', rng)) + panel('quota5h', quotaPanel('5h', rng))
             + '<div class="dpanel" data-block="tab-detail" data-panel="detail"' + shown('detail') + '>' + detailHtml(R, rng, held, r) + '</div></div>';
     }
+    function kit() { return (w && w.FK_KIT) || {}; }
+    // ---- 按 token 數 vs 按 USD (token-composition design §1) ----
+    // Every `days` row of the sessions the header counts, inside the range, as the
+    // main session or its agents (a workflow's agents are agents). USD is the row's
+    // own `cost`, so the total is the header's `r.usd` sum; a kept row with `usd`
+    // and no `cost` (lib/station.js keptDays) cannot be split and is `rest`.
+    function tokenUsd(sessions, days, only) {
+        var KK = kit().KIND_KEYS || [], inRange = {}, rest = 0;
+        (days || []).forEach(function (d) { inRange[d] = true; });
+        var zero = function () { var o = {}; KK.forEach(function (k) { o[k] = 0; }); return o; };
+        var part = function (k, name) { return { k: k, name: name, tokens: zero(), usd: zero(), T: 0, U: 0 }; };
+        var main = part('main', loc('q.tvuMain', '主 session')), agent = part('agent', loc('q.tvuAgent', '子 agent')), all = part('all', loc('q.tvuAll', '合計'));
+        (sessions || []).forEach(function (s) {
+            if (only && (s.account || null) !== only) return;
+            (s.days || []).forEach(function (r) {
+                if (!inRange[r.day]) return;
+                if (!r.cost && r.usd) rest += r.usd;
+                var to = r.who === 'main' ? main : agent;
+                KK.forEach(function (k) {
+                    var t = (r.tokens && r.tokens[k]) || 0, u = (r.cost && r.cost[k]) || 0;
+                    to.tokens[k] += t; to.usd[k] += u; all.tokens[k] += t; all.usd[k] += u;
+                });
+            });
+        });
+        [main, agent, all].forEach(function (p) { KK.forEach(function (k) { p.T += p.tokens[k]; p.U += p.usd[k]; }); });
+        return { rows: [main, agent, all], all: all, rest: rest, total: all.U + rest };
+    }
+    function pctOf(v) { return !(v > 0) ? '0%' : v < 0.0001 ? '<0.01%' : (v * 100).toFixed(v < 0.01 ? 2 : 1) + '%'; }
+    // A kind's unit price over cache read's, from the newest Opus row of the price
+    // table the data file carries (FK_KINDS.rates); '—' with no table.
+    function mult(k) {
+        var o = w.FK_KINDS && C.S.prices ? w.FK_KINDS.rates(C.S.prices).opus : null;
+        return o && o.cacheRead ? String(Math.round(o[k] / o.cacheRead)) : '—';
+    }
+    var GROUP = { input: 'input', output: 'output', cacheRead: 'cache read', cacheWrite1h: 'cache write', cacheWrite5m: 'cache write' };
+    function tvuLead(all) {
+        var g = {}, gt = {};
+        kit().KIND_KEYS.forEach(function (k) { g[GROUP[k]] = (g[GROUP[k]] || 0) + all.usd[k]; gt[GROUP[k]] = (gt[GROUP[k]] || 0) + all.tokens[k]; });
+        var top = Object.keys(g).sort(function (a, b) { return g[b] - g[a]; })[0];
+        var su = function (n) { return pctOf(all.U ? g[n] / all.U : 0); }, st = function (n) { return pctOf(all.T ? gt[n] / all.T : 0); };
+        return '<b>' + loc('q.tvuLead', '按錢算，最大的一塊是 {kind}：{share}（{usd}）。', { kind: top, share: su(top), usd: C.H.usd(g[top]) }) + '</b>'
+            + loc('q.tvuLead2', 'cache read 佔 token 的 {crT}，只佔錢的 {crU}；output 從 {outT} 變 {outU}。差的是單價倍數：output 一個 token 是 cache read 的 {x} 倍。',
+                { crT: st('cache read'), crU: su('cache read'), outT: st('output'), outU: su('output'), x: mult('output') });
+    }
+    function tvuRowHtml(r) {
+        var H = C.H, K = kit();
+        var head = '<div class="tvu-row' + (r.k === 'all' ? ' all' : '') + '" data-row="' + r.k + '" data-usd="' + r.U + '"><div class="tvu-name">' + H.esc(r.name) + '</div>';
+        if (!r.T) return head + '<p class="tvu-none">' + loc('q.tvuNoAgent', '沒有子 agent 用量') + '</p></div>';
+        return head + '<span class="tvu-u t">token</span><span class="tvu-v t">' + K.comma(r.T) + '</span>'
+            + '<span class="tvu-u d">USD</span><span class="tvu-v d">' + H.usd(r.U) + '</span>'
+            + '<div class="tvu-plot"><svg role="img" aria-label="' + H.esc(loc('q.tvuRowAria', '{row}：按 token 數與按 USD 的成分', { row: r.name })) + '"></svg></div></div>';
+    }
+    function tvuTableHtml(M) {
+        var H = C.H, K = kit(), m = M.rows[0], a = M.rows[1], all = M.all;
+        return '<details class="csmore" data-block="tvu-table"><summary>' + loc('q.tvuTable', '數字表') + ' <small>' + loc('q.tvuTableSub', '每種成分的 token 與 USD') + '</small></summary>'
+            + '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + loc('q.tvuKind', '成分') + '</th><th class="r">' + loc('q.tvuPrice', '單價') + '</th>'
+            + '<th class="r wide">' + H.esc(m.name) + ' token</th><th class="r wide">' + H.esc(m.name) + ' USD</th><th class="r wide">' + H.esc(a.name) + ' token</th><th class="r wide">' + H.esc(a.name) + ' USD</th>'
+            + '<th class="r">' + H.esc(all.name) + ' token</th><th class="r">' + H.esc(all.name) + ' USD</th></tr></thead><tbody>'
+            + K.KIND_KEYS.map(function (k) {
+                return '<tr><td>' + H.esc(K.KIND_LABEL[k]) + '</td><td class="r">' + mult(k) + '×</td>'
+                    + '<td class="r wide">' + K.comma(m.tokens[k]) + '</td><td class="r wide">' + H.usd(m.usd[k]) + '</td>'
+                    + '<td class="r wide">' + K.comma(a.tokens[k]) + '</td><td class="r wide">' + H.usd(a.usd[k]) + '</td>'
+                    + '<td class="r">' + pctOf(all.T ? all.tokens[k] / all.T : 0) + '</td><td class="r">' + pctOf(all.U ? all.usd[k] / all.U : 0) + '</td></tr>';
+            }).join('') + '</tbody></table></div></details>';
+    }
+    var tvuModel = null;
+    function tvuHtml(R, rng, only) {
+        var H = C.H, K = kit(), M = tokenUsd(R, rng.days, only), all = M.all;
+        tvuModel = M;
+        var head = '<section class="tvu" data-block="token-vs-usd" data-usd="' + M.total + '"><div class="h2">' + loc('q.tvuTitle', '按 token 數 vs 按 USD')
+            + ' <small>' + loc('q.tvuSub', '同一份用量，兩種量法 · {from} — {to}', { from: rng.from.slice(5), to: rng.to.slice(5) }) + '</small></div>';
+        var rest = M.rest > 0.005 ? '<p class="xc-note">' + loc('q.tvuRest', '另有 {usd} 沒有成分明細（舊快取留下的 session）。', { usd: H.usd(M.rest) }) + '</p>' : '';
+        if (!all.T) {
+            return head + '<p class="tvu-empty"><b>' + loc('q.tvuEmpty', '這段期間沒有用量') + '</b>' + loc('q.tvuEmptyHint', '換一段有 session 跑過的區間，上面的「區間」可以選。') + '</p>' + rest + '</section>';
+        }
+        return head + (all.U ? '<p class="tvu-lead" data-block="tvu-headline">' + tvuLead(all) + '</p>' : '')
+            + '<div class="tvu-rows" data-block="tvu-rows">' + M.rows.map(tvuRowHtml).join('') + '</div>'
+            + '<ul class="xc-key" data-block="tvu-key" aria-label="' + H.esc(loc('q.tvuKeyAria', '成分，合計的 token 佔比 → USD 佔比')) + '">' + K.KIND_KEYS.map(function (k) {
+                return '<li style="--c:var(' + K.KIND_COLOR[k] + ')">' + H.esc(K.KIND_LABEL[k]) + ' <span class="m">' + mult(k) + '×</span> <b>'
+                    + pctOf(all.tokens[k] / all.T) + ' → ' + pctOf(all.U ? all.usd[k] / all.U : 0) + '</b></li>';
+            }).join('') + '</ul>'
+            + '<p class="xc-note">' + loc('q.tvuNote', '上條按 token 數、下條按 USD，同一種成分用色帶連起來；圖例是合計的 token 佔比 → USD 佔比。單價倍數以最新的 Opus 計，cache read 為 1×。') + '</p>'
+            + rest + tvuTableHtml(M) + '</section>';
+    }
+    // A label inside a coloured fill is near-white or near-black by the fill's luminance.
+    function onFill(name) {
+        var h = w.getComputedStyle ? w.getComputedStyle(doc.documentElement).getPropertyValue(name).trim().replace('#', '') : '';
+        if (h.length !== 6) return 'var(--ink)';
+        var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.3 ? '#18202c' : '#f3f5f8';
+    }
+    function tipAttr(label, vals) {
+        return w.FK_TIP ? w.FK_TIP.attr(label, vals) : ' tabindex="0" title="' + C.H.esc([label].concat(vals).join(' · ')) + '"';
+    }
+    // The two bars a row draws once the block is in the page and has a width: tokens
+    // above, USD below, each kind's two segments joined by a faint band.
+    function drawTvu() {
+        var M = tvuModel, K = kit();
+        if (!M || !C || !doc || !doc.querySelectorAll) return;
+        [].forEach.call(doc.querySelectorAll('[data-block="token-vs-usd"] .tvu-row'), function (rowEl) {
+            var r = M.rows.filter(function (x) { return x.k === rowEl.getAttribute('data-row'); })[0], svg = rowEl.querySelector('svg');
+            if (!r || !svg || !r.T) return;
+            var W = Math.max(svg.getBoundingClientRect().width, 60), BH = 18, Y2 = 44, G = 2, f = function (v) { return v.toFixed(1); };
+            var segs = function (part, total) {
+                var live = K.KIND_KEYS.filter(function (k) { return total > 0 && part[k] / total * W >= 0.5; });
+                var room = W - G * Math.max(live.length - 1, 0), x = 0, out = {};
+                live.forEach(function (k) { var wd = part[k] / total * room; out[k] = { x: x, w: wd }; x += wd + G; });
+                return out;
+            };
+            var st = segs(r.tokens, r.T), su = segs(r.usd, r.U), id = 'tvu-' + r.k;
+            var out = '<defs><clipPath id="' + id + 'a"><rect x="0" y="0" width="' + f(W) + '" height="' + BH + '" rx="3"/></clipPath>'
+                + '<clipPath id="' + id + 'b"><rect x="0" y="' + Y2 + '" width="' + f(W) + '" height="' + BH + '" rx="3"/></clipPath></defs>';
+            K.KIND_KEYS.forEach(function (k) {
+                var a = st[k], b = su[k];
+                if (!a || !b) return;
+                out += '<path d="M' + f(a.x) + ' ' + BH + 'L' + f(a.x + a.w) + ' ' + BH + 'L' + f(b.x + b.w) + ' ' + Y2 + 'L' + f(b.x) + ' ' + Y2
+                    + 'Z" style="fill:var(' + K.KIND_COLOR[k] + ');opacity:.2"/>';
+            });
+            var bar = function (s, y, clip, part, total, unit) {
+                var g = '<g clip-path="url(#' + clip + ')">';
+                K.KIND_KEYS.forEach(function (k) {
+                    var p = s[k];
+                    if (!p) return;
+                    var v = unit === 'usd' ? C.H.usd(part[k]) : K.comma(part[k]) + ' token';
+                    var by = unit === 'usd' ? loc('q.tvuByUsd', '按 USD') : loc('q.tvuByTok', '按 token 數');
+                    g += '<rect x="' + f(p.x) + '" y="' + y + '" width="' + f(Math.max(p.w, 0.5)) + '" height="' + BH + '" style="fill:var(' + K.KIND_COLOR[k] + ')"'
+                        + tipAttr(K.KIND_LABEL[k] + ' · ' + r.name + ' · ' + by, [v, loc('q.tvuShare', '{share}，單價 {x}×', { share: pctOf(part[k] / total), x: mult(k) })]) + '/>';
+                });
+                g += '</g>';
+                K.KIND_KEYS.forEach(function (k) {
+                    var p = s[k];
+                    if (!p) return;
+                    // the kind's short name rides with its share where both fit
+                    var share = pctOf(part[k] / total), full = SHORT[k] + ' ' + share;
+                    var text = full.length * 7.4 + 14 <= p.w ? full : share.length * 7.4 + 12 <= p.w ? share : '';
+                    if (text) g += '<text class="lab" x="' + f(p.x + p.w / 2) + '" y="' + (y + 13) + '" text-anchor="middle" style="fill:' + onFill(K.KIND_COLOR[k]) + '">' + text + '</text>';
+                });
+                return g;
+            };
+            out += bar(st, 0, id + 'a', r.tokens, r.T, 'token') + bar(su, Y2, id + 'b', r.usd, r.U, 'usd');
+            svg.setAttribute('viewBox', '0 0 ' + f(W) + ' 62');
+            svg.innerHTML = out;
+        });
+    }
+    var SHORT = { input: 'input', output: 'output', cacheRead: 'read', cacheWrite1h: 'write 1h', cacheWrite5m: 'write 5m' };
+
+    // ---- a day column's tooltip (tune r-0076): every account's figure that day ----
+    var ovBars = null, ovNames = null, tipEl = null, dayAt = null;
+    function dayTipHtml(i) {
+        var H = C.H, b = ovBars && ovBars.days ? ovBars.days[i] : null;
+        if (!b) return '';
+        var wd = loc('q.weekdays', '日,一,二,三,四,五,六').split(','), dt = new Date(Number(b.day.slice(0, 4)), Number(b.day.slice(5, 7)) - 1, Number(b.day.slice(8, 10)));
+        var rows = (ovBars.keys || []).filter(function (k) { return b.parts[k]; }).map(function (k) {
+            return '<div class="ot-r"><i style="background:' + H.colorOf('account', k, ovBars.keys) + '"></i><span class="nm">' + H.esc(ovNames[k] || k) + '</span><em>'
+                + H.usd(b.parts[k]) + '</em><em>' + Math.round(b.parts[k] / b.total * 100) + '%</em></div>';
+        }).join('');
+        return '<b>' + loc('q.tipDay', '{md}（週{wd}）', { md: b.day.slice(5), wd: wd[dt.getDay()] }) + '</b>'
+            + (rows ? rows + '<div class="ot-r ot-t"><i></i><span class="nm">' + loc('q.total', '合計') + '</span><em>' + H.usd(b.total) + '</em><em></em></div>'
+                : '<div class="ot-0">' + loc('q.noSpendDay', '這天沒有花費') + '</div>');
+    }
+    function dayTip(hit, cls, i) {
+        if (!tipEl || !tipEl.isConnected) {
+            tipEl = doc.createElement('div');
+            tipEl.className = 'fk-tip ovtip';
+            tipEl.setAttribute('role', 'tooltip');
+            doc.body.appendChild(tipEl);
+        }
+        [].forEach.call(doc.querySelectorAll('.ovsvg .hit.on'), function (x) { x.classList.remove('on'); });
+        hit.classList.add('on');
+        dayAt = { cls: cls, i: i };
+        tipEl.innerHTML = dayTipHtml(i);
+        tipEl.hidden = false;
+        var r = hit.getBoundingClientRect(), tw = tipEl.offsetWidth, cx = r.left + r.width / 2;
+        cx = Math.max(tw / 2 + 8, Math.min(doc.documentElement.clientWidth - tw / 2 - 8, cx));
+        tipEl.style.left = Math.round(cx + w.scrollX) + 'px';
+        tipEl.style.top = Math.round(Math.max(r.top + 8, tipEl.offsetHeight + 16) + w.scrollY) + 'px';
+    }
+    function dayTipHide() {
+        dayAt = null;
+        if (tipEl) tipEl.hidden = true;
+        [].forEach.call(doc.querySelectorAll('.ovsvg .hit.on'), function (x) { x.classList.remove('on'); });
+    }
+
+    // ---- account names (tune r-0076, design §7): saved to the machine profile ----
+    // `renaming` is the key whose name is being typed, `renameVal` what is typed:
+    // both outlive the 3 s redraw, which draws the input again from them.
+    var renaming = null, renameVal = '', said = null;
+    // A Lucide (ISC) pencil, the one mobile.js ships as #i-pencil.
+    var PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+    function renameBtn(k) {
+        if (!C.S.serve || k === 'unknown') return '';
+        var label = C.H.esc(loc('q.renameAcc', '重新命名 {name}', { name: accShort(k) }));
+        return '<button type="button" class="ova-ren" data-ren="' + C.H.esc(k) + '" aria-label="' + label + '" title="' + label + '">' + PENCIL + '</button>';
+    }
+    function renameHtml(k, color) {
+        var H = C.H;
+        return '<span class="ova-edit"><i class="sw" style="background:' + color + '"></i><input class="ova-in" data-ren-in="' + H.esc(k) + '" maxlength="24" value="' + H.esc(renameVal)
+            + '" aria-label="' + H.esc(loc('q.renameIn', '帳號名稱（{reset}）；Enter 存，Esc 取消，清空改回 {name}', { reset: resetOf(k), name: defaultShort(k) })) + '"></span>';
+    }
+    function saidHtml() {
+        if (!said) return '';
+        var H = C.H;
+        var text = said.ok === false ? loc('q.renameFailed', '名稱沒有存成功，頁面仍是舊的名字。')
+            : said.name ? loc('q.renamed', '已記住：{name} 是{reset}的帳號，之後都用這個名字。', { name: '<b>' + H.esc(said.name) + '</b>', reset: H.esc(resetOf(said.key)) })
+            : loc('q.renamedBack', '已改回預設名稱 {name}。', { name: '<b>' + H.esc(defaultShort(said.key)) + '</b>' });
+        var undo = said.ok === false ? '' : '<button type="button" data-ren-undo>' + loc('q.undo', '復原') + '</button>';
+        return '<p class="ova-said" role="status">' + text + undo + '</p>';
+    }
+    // Writes the whole map back as one `station.accounts` value with scope=machine;
+    // an empty map clears the key (POST /profile unsets on ''). The page shows the
+    // name at once and puts the old value back if the write is refused.
+    function saveName(k, raw) {
+        var S = C.S, m = accNames(S), before = has(m, k) ? m[k] : '';
+        var name = String(raw || '').replace(/[=;\r\n]/g, ' ').trim().slice(0, 24);
+        if (name === defaultShort(k)) name = '';
+        if (name === before) { C.draw(); return null; }
+        if (name) m[k] = name; else delete m[k];
+        var value = Object.keys(m).map(function (x) { return x + '=' + m[x]; }).join(';');
+        var mv = S.profiles && S.profiles.machine ? (S.profiles.machine.values || (S.profiles.machine.values = {})) : null;
+        var prev = mv ? mv['station.accounts'] : undefined;
+        if (mv) mv['station.accounts'] = value;
+        said = { key: k, name: name, before: before, ok: null };
+        C.draw();
+        var form = new URLSearchParams();
+        form.set('nonce', S.nonce || '');
+        form.set('scope', 'machine');
+        form.set('key', 'station.accounts');
+        form.set('value', value);
+        var failed = function () {
+            if (mv) { if (prev === undefined) delete mv['station.accounts']; else mv['station.accounts'] = prev; }
+            said.ok = false;
+            C.draw();
+        };
+        return fetch('profile', { method: 'POST', body: form }).then(function (res) {
+            if (!res || !res.ok) return failed();
+            said.ok = true;
+            C.draw();
+        }, failed);
+    }
+    function renameEnd(keep) {
+        var k = renaming;
+        if (k === null) return;
+        renaming = null;
+        if (keep) saveName(k, renameVal); else C.draw();
+        var b = doc.querySelector('[data-ren="' + k + '"]');
+        if (b) b.focus();
+    }
+    // After every draw on 花費 (station.js draw → FK_DAYS.arm): the rename controls,
+    // the day columns' tooltip and the token-vs-usd bars, all on this draw's elements.
+    var resized = false;
+    function ovArm() {
+        if (!doc || !doc.querySelector) return;
+        var root = doc.querySelector('[data-block="tab-overview"]');
+        if (!root || !root.querySelectorAll) return;
+        [].forEach.call(root.querySelectorAll('[data-ren]'), function (b) {
+            b.onclick = function () { renaming = b.getAttribute('data-ren'); renameVal = accShort(renaming); C.draw(); };
+        });
+        var inp = root.querySelector('[data-ren-in]');
+        if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+            inp.oninput = function () { renameVal = inp.value; };
+            inp.onkeydown = function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); renameEnd(true); }
+                if (e.key === 'Escape') { e.preventDefault(); renameEnd(false); }
+            };
+            // a blur from an input the redraw already took away is not the reader leaving it
+            inp.onblur = function () { if (inp.isConnected) renameEnd(true); };
+        }
+        var undo = root.querySelector('[data-ren-undo]');
+        if (undo) undo.onclick = function () { if (said) saveName(said.key, said.before); };
+        [].forEach.call(root.querySelectorAll('.ovsvg'), function (svg) {
+            var cls = svg.classList.contains('qnar') ? 'qnar' : 'qwid';
+            var hits = [].slice.call(svg.querySelectorAll('.hit'));
+            hits.forEach(function (h, i) {
+                // the tooltip says what <title> said, and more; the native one would sit on top of it
+                var t = h.querySelector('title');
+                if (t) { h.setAttribute('aria-label', t.textContent); t.remove(); }
+                h.setAttribute('tabindex', '0');
+                h.onmouseenter = function () { dayTip(h, cls, i); };
+                h.onfocus = function () { dayTip(h, cls, i); };
+                h.onblur = dayTipHide;
+                h.onkeydown = function (e) {
+                    var n = e.key === 'ArrowRight' ? hits[i + 1] : e.key === 'ArrowLeft' ? hits[i - 1] : null;
+                    if (n) { e.preventDefault(); n.focus(); }
+                    if (e.key === 'Escape') dayTipHide();
+                };
+            });
+            svg.onmouseleave = dayTipHide;
+            if (dayAt && dayAt.cls === cls && hits[dayAt.i]) dayTip(hits[dayAt.i], cls, dayAt.i);
+        });
+        drawTvu();
+        if (!resized && w.addEventListener) {
+            resized = true;
+            w.addEventListener('resize', function () { if (C && C.route.view === 'days') drawTvu(); });
+        }
+    }
     // 總覽 (design §2): how much the range cost and where — the total with no (x%), its
     // sub-line each account's part and the sessions with none, the daily spend stacked
     // by account, and the five task segments that spent most in the range, each a link
@@ -422,8 +766,16 @@
         var mark = function (k) { return H.estMark({ estimated: Boolean(est[k]) }); };
         var names = { unknown: loc('q.unknownAcc', '未知') };
         keys.forEach(function (k) { if (k !== 'unknown') names[k] = accShort(k); });
+        ovBars = bars;
+        ovNames = names;
+        // The pencil sits after the account's span, so the span still reads
+        // `name $amount` to the end, as the split always has.
         var split = keys.filter(function (k) { return sums[k]; })
-            .map(function (k) { return '<span><i class="sw" style="background:' + H.colorOf('account', k, keys) + '"></i>' + H.esc(names[k]) + ' ' + H.usd(sums[k], true) + mark(k) + '</span>'; })
+            .map(function (k) {
+                var color = H.colorOf('account', k, keys);
+                if (renaming === k) return renameHtml(k, color);
+                return '<span><i class="sw" style="background:' + color + '"></i>' + H.esc(names[k]) + ' ' + H.usd(sums[k], true) + mark(k) + '</span>' + renameBtn(k);
+            })
             .join('<span class="dot" aria-hidden="true">·</span>');
         var label = (picked === '30d' || !RG ? loc('q.cost30', '30 天花費') : RG.costLabel()) + ' · ' + (only ? accShort(only) : loc('q.allAcc', '全部帳號'));
         var oo = { dim: 'account', names: names, today: rng.to, only: only, L: { aria: loc('q.ovAria', '每日花費，依帳號分色'), today: loc('q.today', '今天') } };
@@ -439,14 +791,14 @@
             return '<tr><td class="task">' + cell + '</td><td>' + H.esc(x.g.project) + '</td><td class="r">' + H.usd(x.usd, true) + '</td></tr>';
         }).join('');
         return '<div class="ov"><div class="ovhead"><div class="ovtotal"><div class="l">' + label + '</div>'
-            + '<div class="ovnum">' + H.usd(only ? sums[only] || 0 : total, true) + (only ? mark(only) : H.estMark({ estimated: estAll })) + '</div><p class="ovsplit">' + split + '</p></div>'
+            + '<div class="ovnum">' + H.usd(only ? sums[only] || 0 : total, true) + (only ? mark(only) : H.estMark({ estimated: estAll })) + '</div><p class="ovsplit">' + split + '</p>' + saidHtml() + '</div>'
             + '<div class="qtools controls"><div class="ctlgrp"><label>' + loc('q.account', '帳號') + '</label>'
             + H.segHtml('ovacc', [['all', loc('q.all', '全部')]].concat(accounts.map(function (a) { return [a.key, accName(a)]; })), only || 'all') + '</div></div></div>'
             + '<div class="ovgrid"><div class="ovchart">' + H.ovBarsSvg(bars, oo) + H.ovBarsSvg(bars, Object.assign({ narrow: true }, oo)) + '</div>'
             + '<div class="ovtop"><div class="h2">' + loc('q.top5', '最貴的 5 個 task') + ' <small>' + loc('q.top5Hint', '點一列，切到 7d 額度並選中它') + '</small></div>'
             + (rows ? '<div class="tbl-wrap"><table class="t ovt"><thead><tr><th>task</th><th>' + loc('q.colProject', '專案') + '</th><th class="r">' + loc('q.colCost', '花費') + '</th></tr></thead>'
                 + '<tbody>' + rows + '</tbody></table></div>' : '<p class="note">' + loc('q.top5None', '這個區間沒有花到錢的 task。') + '</p>')
-            + '</div></div></div>';
+            + '</div></div>' + tvuHtml(R, rng, only) + '</div>';
     }
     // 明細 (design §2a): the page as it was, under the frame — 長條高度 and every split,
     // plus 依 task, which time disables (a span records no task); the legend strip, the
@@ -532,7 +884,7 @@
         restore: function () { chartRestore(); },
         hide: function () { chartHide(); },
         focusPin: function () { chartFocus(chartPin); },
-        arm: function () { legendArm(); },
+        arm: function () { legendArm(); ovArm(); },
         toggle: function (el) { legendToggle(el); },
         panelShut: function (focusBtn) { panelShut(focusBtn); },
         set: function (keys, on, sel) { chartSet(keys, on, sel); },
@@ -545,6 +897,9 @@
         // and `.qnav` (true when it was this page's).
         quota: function (mode, r, ctx) { C = ctx; applyHash(r || {}); return quotaPanel(mode, rangeNow()); },
         pick: function (target, ctx) { C = ctx; return pick(target); },
+        tokenUsd: tokenUsd,
+        dayTipHtml: function (i) { return dayTipHtml(i); },
+        rename: function (key, name, ctx) { C = ctx; return saveName(key, name); },
         EN: EN
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
