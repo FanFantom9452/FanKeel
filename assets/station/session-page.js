@@ -187,7 +187,7 @@
         ((x && x.rows) || []).forEach(function (r) { var f = fam(r.model); n[f] = (n[f] || 0) + 1; total++; });
         if (!total) return { n: 0, html: '<span class="sv-bar sv-disp none"></span>' };
         return { n: total, html: '<span class="sv-bar sv-disp">' + FAMS.filter(function (f) { return n[f]; }).map(function (f) {
-            return '<i class="d-' + f + '" style="flex:' + n[f] + ';background:var(--dx-' + f + ')"'
+            return '<i style="flex:' + n[f] + ';background:var(--dx-' + f + ')"'
                 + tip(f, [loc('spage.nAgents', '{n} 個 agent', { n: n[f] }), loc('spage.share', '佔 {p}', { p: pct(n[f], total) })]) + '></i>';
         }).join('') + '</span>' };
     }
@@ -370,10 +370,10 @@
                     + '<td class="wide">' + (c.trigger === 'manual' ? loc('spage.tcManual', '手動') : loc('spage.tcAuto', '自動')) + '</td></tr>';
             }).join('') + '</tbody></table></div></details>';
     }
-    // The latest model, the turn under the pointer, whether the pointer is in, and
-    // the one tooltip box: a redraw draws the chart again from TC and puts the
+    // The latest model, the turn under the pointer, whether the pointer is in, whether
+    // the zone holds focus, and the one tooltip box: a redraw draws the chart again from TC and puts the
     // hover back where the pointer still is.
-    var TC = null, tcCur = -1, tcHot = false, tcBox = null;
+    var TC = null, tcCur = -1, tcHot = false, tcFocus = false, tcBox = null;
     function turnCard(x) {
         var M = turnCost(x), k = kit();
         TC = M;
@@ -404,7 +404,7 @@
         var Yc = function (v) { return c1 - Math.min(v, cTop) / cTop * CH; };
         var Yu = function (v) { return u1 - Math.min(v, uTop) / uTop * UH; };
         var f = function (n) { return n.toFixed(1); };
-        var out = '';
+        var out = '', overs = '';
         var ticks = function (top, y, fmt) {
             var s = '';
             for (var i = 0; i <= 2; i++) {
@@ -451,7 +451,7 @@
             du.forEach(function (p) {
                 if (p.usd <= uTop) return;
                 var x = X(p.t);
-                out += '<path class="over" d="M' + f(x - 4) + ' ' + (u0 + 1) + 'L' + f(x + 4) + ' ' + (u0 + 1) + 'L' + f(x) + ' ' + (u0 - 5) + 'Z"'
+                overs += '<path class="over" d="M' + f(x - 4) + ' ' + (u0 + 1) + 'L' + f(x + 4) + ' ' + (u0 + 1) + 'L' + f(x) + ' ' + (u0 - 5) + 'Z"'
                     + tip(loc('spage.tcOver', '回合 {n} 超出刻度', { n: p.n }), [money(p.usd), 'context ' + tok(p.ctx)]) + '/>';
             });
         }
@@ -464,11 +464,15 @@
                 + (W > 360 ? '<text class="axis" x="' + f((L + W - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + loc('spage.tcSpan', '共 {span}', { span: span }) + '</text>' : '');
         }
         out += '<g class="hov" hidden><line class="cross" y1="' + c0 + '" y2="' + u1 + '"/><circle class="hdot" r="4" style="fill:var(--ctx)"/><circle class="hdot" r="4" style="fill:var(--keel)"/></g>'
-            + '<rect class="hitzone" x="' + L + '" y="' + c0 + '" width="' + (W - L - R) + '" height="' + (u1 - c0) + '" tabindex="0" aria-label="' + loc('spage.tcHit', '游標或左右鍵逐輪看 context 與 USD') + '"/>';
+            + '<rect class="hitzone" x="' + L + '" y="' + c0 + '" width="' + (W - L - R) + '" height="' + (u1 - c0) + '" tabindex="0" data-key="tc-zone" aria-label="' + loc('spage.tcHit', '游標或左右鍵逐輪看 context 與 USD') + '"/>'
+            // over the hit zone, so the pointer reaches an off-scale turn's own tooltip
+            + overs;
         svg.setAttribute('viewBox', '0 0 ' + f(W) + ' ' + H);
         svg.style.height = H + 'px';
         svg.innerHTML = out;
         tcHover(svg, M, X, Yc, Yu);
+        // the 3 s redraw removes the focused zone without a blur; the keyboard reader keeps the new one
+        if (tcFocus && (!doc.activeElement || doc.activeElement === doc.body)) svg.querySelector('.hitzone').focus({ preventScroll: true });
     }
     function tcHover(svg, M, X, Yc, Yu) {
         var zone = svg.querySelector('.hitzone'), g = svg.querySelector('.hov'), T = M.T, k = kit();
@@ -501,7 +505,8 @@
         };
         zone.onmousemove = function (e) { tcHot = true; show(nearest(e.clientX)); };
         zone.onmouseleave = hide;
-        zone.onblur = function () { if (zone.isConnected) hide(); };
+        zone.onfocus = function () { tcFocus = true; };
+        zone.onblur = function () { if (zone.isConnected) { tcFocus = false; hide(); } };
         zone.onkeydown = function (e) {
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tcHot = true; show((tcCur < 0 ? 0 : tcCur) + (e.key === 'ArrowRight' ? 1 : -1)); }
             if (e.key === 'Escape') hide();
