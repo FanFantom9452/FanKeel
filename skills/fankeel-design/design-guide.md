@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-10-27
-source_of_truth: distilled on 2026-09-26 from taste-skill 1.0.0 (taste-skill, soft-skill, minimalist-skill), frontend-design 1.1.0, ui-ux-pro-max 2.13.0 and impeccable 4.4.0; revised on 2026-10-27 from taste-skill 2.1.5, impeccable 4.7.1 and designer-skills with the user's picks on the rows where they disagree (docs/90-agent/plans/2026-10-27-design-catalog-design.md); no file in this repository is its upstream
+last_verified: 2026-11-03
+source_of_truth: distilled on 2026-09-26 from taste-skill 1.0.0 (taste-skill, soft-skill, minimalist-skill), frontend-design 1.1.0, ui-ux-pro-max 2.13.0 and impeccable 4.4.0; revised on 2026-10-27 from taste-skill 2.1.5, impeccable 4.7.1 and designer-skills with the user's picks on the rows where they disagree (docs/90-agent/plans/2026-10-27-design-catalog-design.md); Operate added on 2026-11-03 from taste-skill 2.1.5 references/app-screens.md and the SaaS skill survey (docs/90-agent/judgements/2026-11-03-saas-design-workflow.md); no file in this repository is its upstream
 ---
 
 # fankeel design guide
@@ -10,7 +10,8 @@ Read by every mockup `fankeel-mockup` draws, before any design skill the
 prompt names; a named skill is more specific and wins where it disagrees,
 and the mockup says so in one line. Each rule ends with where it came from:
 [taste], [frontend-design], [ui-ux-pro-max], [impeccable], [designer] for
-designer-skills, or [all] where every one of them says it.
+designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, or
+[all] where every one of them says it.
 
 The values to draw with — palettes, type pairings, app styles, directions —
 are in `catalog/include.json`, and every excluded style is in
@@ -33,6 +34,22 @@ that survive into plain HTML and CSS.
 - Structure encodes something true: numbering, eyebrows, dividers and labels appear only where the content is a sequence or a category. [frontend-design] [taste]
 - Match execution to the direction: a minimal page needs precision in spacing, type and detail, not fewer decisions. [frontend-design] [taste]
 - Verify in bounded passes: render wide and narrow once, fix everything it shows in one batch, confirm once more, stop. [impeccable]
+
+## Operate
+
+For operate screens of a project whose survey wrote a user map, `users.md`; the prompt carries its roles.
+
+- List the roles first, and the three things each one looks at first. [ops]
+- The largest block on a screen holds the answer to the question the screen is for; a block that answers no question is cut. [taste]
+- One task per screen and one primary action; a role's most frequent task is one click from its entry screen. [taste] [ops]
+- Progressive disclosure goes two levels deep at most. [ops]
+- An action a role may not take on its main flow shows disabled, with the reason; only a secondary feature is hidden. [ops]
+- Seven top-level blocks a screen at most, and data points within the band for the screen's kind: 6 to 25, 25 to 50, or about 120. [taste] [ops]
+- Tables: bulk actions appear once rows are selected, five global actions at most, fewer than three row actions as icons and more in a menu. [ops]
+- An identity column, a name or an id, is never truncated; other cells take one line and an ellipsis, the full text reachable; numbers use tabular figures and fit the largest value. [taste]
+- Draw every data block with its longest and shortest value and with 0, 1 and many rows. [ops]
+- A new block uses the project's own components inside its app shell; the mockup draws no navigation of its own. [ops]
+- The three-click rule is not a rule: what is judged is whether the next step is visible at a glance. [ops]
 
 ## Type
 
