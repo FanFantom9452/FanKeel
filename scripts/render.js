@@ -9,6 +9,12 @@
 //   node scripts/render.js login <role> <url-or-file> [--out <dir>]
 //   node scripts/render.js <url-or-file> --act <steps.json> [--out <dir>] [--size W,H]
 //   node scripts/render.js <url-or-file> [--viewport W,H] [--theme light|dark] [--out <dir>]
+//   node scripts/render.js <url-or-file> --layout [--out <dir>]
+//
+// `--layout` shoots through DevTools and writes `<stem>.layout.json` beside the
+// PNG: `overflow`, `clipped` and `overlap` for the page's top-level data-blocks,
+// the `largest` of them by area and the `firstScreen` data-action controls (lib/layout.js). With `--config`, each guest row gets that object as `layout`;
+// a role with a login profile keeps the `--screenshot` path and gets `layout: null`.
 //
 // `--config` shoots every role × page `.fankeel/render.json` declares
 // (`lib/shots.js` reads it) into `<out>/<role>/<page>.png|.html`, each role
@@ -50,6 +56,7 @@ const { pathToFileURL } = require('node:url');
 const { parseArgsOrExit } = require('../lib/cli.js');
 const { parseSteps } = require('../lib/act.js');
 const { parseTargets, cells, NAME } = require('../lib/shots.js');
+const layout = require('../lib/layout.js');
 
 // `ms-playwright` names each install `chromium-<build number>`; the highest
 // number is the newest download, not necessarily the one `readdirSync`
@@ -110,6 +117,7 @@ const OPTIONS = {
     act: { type: 'string' },
     viewport: { type: 'string' },
     theme: { type: 'string' },
+    layout: { type: 'boolean' },
 };
 
 function parseArgs(argv) {
@@ -129,6 +137,7 @@ function parseArgs(argv) {
         act: values.act !== undefined ? values.act : null,
         viewport: values.viewport,
         theme: values.theme,
+        layout: values.layout === true,
         positionals,
     };
 }
@@ -220,14 +229,15 @@ async function runConfig(args) {
         let err;
         if ((look.viewport || look.theme) && c.role !== 'guest') {
             err = { label: 'screenshot', status: 1, message: 'viewport/theme is not supported for role ' + c.role + ' (runAct has no login profile)' };
-        } else if (look.viewport || look.theme) {
-            err = await runAct(browser, toUrl(c.url), [], dir, args.size, Object.assign({ stem: c.page }, look)).then(() => null, (e) => ({ label: 'screenshot', status: 1, message: e.message }));
+        } else if (look.viewport || look.theme || (args.layout && c.role === 'guest')) {
+            err = await runAct(browser, toUrl(c.url), [], dir, args.size, Object.assign({ stem: c.page, layout: args.layout }, look)).then(() => null, (e) => ({ label: 'screenshot', status: 1, message: e.message }));
         } else {
             err = shoot(browser, toUrl(c.url), png, html, args.size, ['--user-data-dir=' + path.join(outDir, 'profiles', c.role)]);
         }
         const row = { role: c.role, page: c.page, url: c.url, png, html, ok: !err };
         if (look.viewport) row.viewport = look.viewport;
         if (look.theme) row.theme = look.theme;
+        if (args.layout) row.layout = (!err && c.role === 'guest') ? JSON.parse(fs.readFileSync(path.join(dir, c.page + '.layout.json'), 'utf8')) : null;
         if (err) row.error = err.label + ': ' + String(err.message).trim();
         else Object.assign(row, pngSize(png));
         rows.push(row);
@@ -358,7 +368,7 @@ async function shotTo(cdp, file) {
 // window minimum; a `theme` sets prefers-color-scheme; `stem` names the final
 // shot and DOM (default `render`).
 async function runAct(browser, url, steps, outDir, size, look) {
-    const { viewport, theme, stem = 'render' } = look || {};
+    const { viewport, theme, stem = 'render', layout: measure } = look || {};
     if (viewport) size = viewport;
     const [w, h] = size.split(',').map(Number);
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-render-'));
@@ -402,6 +412,13 @@ async function runAct(browser, url, steps, outDir, size, look) {
         const html = path.join(outDir, stem + '.html');
         fs.writeFileSync(html, '<!doctype html>\n' + dom.result.value);
         wrote.push(html);
+        if (measure) {
+            const got = await cdp.send('Runtime.evaluate', { expression: layout.EXPRESSION, returnByValue: true });
+            if (got.exceptionDetails) throw new Error('layout: ' + ((got.result && got.result.description) || got.exceptionDetails.text));
+            const file = path.join(outDir, stem + '.layout.json');
+            fs.writeFileSync(file, JSON.stringify(layout.classify(got.result.value), null, 2) + '\n');
+            wrote.push(file);
+        }
     } finally {
         if (ws) { try { ws.close(); } catch (e) { /* closing anyway */ } }
         child.kill();
@@ -444,8 +461,8 @@ function main() {
     const browser = needBrowser();
     const outDir = outDirOf(args);
     fs.mkdirSync(outDir, { recursive: true });
-    if (steps || args.viewport || args.theme) {
-        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme }).then((files) => {
+    if (steps || args.viewport || args.theme || args.layout) {
+        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout }).then((files) => {
             for (const f of files) process.stdout.write(f + '\n');
         }, (e) => {
             process.stderr.write('render: ' + e.message + '\n');
