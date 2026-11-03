@@ -137,7 +137,6 @@
   .qnav{width:44px;height:44px}
 }
 
-```css
 /* 按 token 數 vs 按 USD (token-composition design §1): the same usage measured twice */
 .tvu{container-type:inline-size;border-top:1px solid var(--rule);margin-top:18px;padding-top:18px;min-width:0}
 .tvu .h2{flex-wrap:wrap;row-gap:2px}

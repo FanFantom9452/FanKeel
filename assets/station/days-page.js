@@ -456,7 +456,7 @@
     // and no `cost` (lib/station.js keptDays) cannot be split and is `rest`.
     function tokenUsd(sessions, days, only) {
         var KK = kit().KIND_KEYS || [], inRange = {}, rest = 0;
-        (days || []).forEach(function (d) { inRange[d] = true; });
+        days.forEach(function (d) { inRange[d] = true; });
         var zero = function () { var o = {}; KK.forEach(function (k) { o[k] = 0; }); return o; };
         var part = function (k, name) { return { k: k, name: name, tokens: zero(), usd: zero(), T: 0, U: 0 }; };
         var main = part('main', loc('q.tvuMain', '主 session')), agent = part('agent', loc('q.tvuAgent', '子 agent')), all = part('all', loc('q.tvuAll', '合計'));
@@ -588,6 +588,10 @@
                 return g;
             };
             out += bar(st, 0, id + 'a', r.tokens, r.T, 'token') + bar(su, Y2, id + 'b', r.usd, r.U, 'usd');
+            // the 3 s redraw keeps a block whose markup did not change, and rewriting
+            // its bars would take the focus off a focused segment
+            if (svg.fkTvu === out) return;
+            svg.fkTvu = out;
             svg.setAttribute('viewBox', '0 0 ' + f(W) + ' 62');
             svg.innerHTML = out;
         });
@@ -777,7 +781,7 @@
                 return '<span><i class="sw" style="background:' + color + '"></i>' + H.esc(names[k]) + ' ' + H.usd(sums[k], true) + mark(k) + '</span>' + renameBtn(k);
             })
             .join('<span class="dot" aria-hidden="true">·</span>');
-        var label = (picked === '30d' || !RG ? loc('q.cost30', '30 天花費') : RG.costLabel()) + ' · ' + (only ? accShort(only) : loc('q.allAcc', '全部帳號'));
+        var label = (picked === '30d' || !RG ? loc('q.cost30', '30 天花費') : RG.costLabel()) + ' · ' + (only ? H.esc(accShort(only)) : loc('q.allAcc', '全部帳號'));
         var oo = { dim: 'account', names: names, today: rng.to, only: only, L: { aria: loc('q.ovAria', '每日花費，依帳號分色'), today: loc('q.today', '今天') } };
         var Rm = rangeMs(rng);
         var top = !Q ? [] : allSegs(S).filter(function (g) { return !only || g.account === only; })
@@ -898,7 +902,7 @@
         quota: function (mode, r, ctx) { C = ctx; applyHash(r || {}); return quotaPanel(mode, rangeNow()); },
         pick: function (target, ctx) { C = ctx; return pick(target); },
         tokenUsd: tokenUsd,
-        dayTipHtml: function (i) { return dayTipHtml(i); },
+        dayTipHtml: dayTipHtml,
         rename: function (key, name, ctx) { C = ctx; return saveName(key, name); },
         EN: EN
     };
