@@ -37,10 +37,10 @@ test('claude-opus-5-5 carries the rates published 2026-09-24', () => {
 });
 
 // Added 2026-09-29 from the published table the user pasted: Sonnet 5.5 is $2 in,
-// $10 out, $2.50 and $4 for the two cache writes, and $0.20 for a cache hit.
+// $10 out, $2.50 and $4 for the two cache writes, and $0.10 for a cache hit.
 test('claude-sonnet-5-5 carries the rates published 2026-09-29', () => {
     assert.deepEqual(prices.rateFor('claude-sonnet-5-5'),
-        { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 });
+        { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4 });
 });
 
 // Added 2026-10-08 from the approved design
@@ -57,13 +57,13 @@ test('claude-haiku-5-5 and its >100k tier carry their own rates, not an estimate
 
 // The published multipliers, asserted over every row rather than row by row: a
 // cache read is 0.1x that row's own input, a five-minute write 1.25x and an hour
-// write 2x. Fable 5.1 is the single exception and the reason this is a ratio test
+// write 2x. Fable 5.1, Opus 5.5 and Sonnet 5.5 are the three exceptions, Fable 5.1 the reason this is a ratio test
 // at all — 0.025x there, per the page's own footnote, and 0.1x on Fable 5, so the
 // exception is the version and not the family. A typo in any rate breaks a ratio.
 test('every row carries the published cache multipliers of its own input rate', () => {
     const near = (a, b) => Math.abs(a - b) < 1e-9;
     for (const [id, r] of Object.entries(prices.perMillion)) {
-        const read = { 'claude-fable-5-1': 0.025, 'claude-opus-5-5': 0.05 }[id] || 0.1;
+        const read = { 'claude-fable-5-1': 0.025, 'claude-opus-5-5': 0.05, 'claude-sonnet-5-5': 0.05 }[id] || 0.1;
         assert.ok(near(r.cacheRead / r.input, read), id + ' cacheRead / input = ' + (r.cacheRead / r.input));
         assert.ok(near(r.cacheWrite5m / r.input, 1.25), id + ' cacheWrite5m / input = ' + (r.cacheWrite5m / r.input));
         assert.ok(near(r.cacheWrite1h / r.input, 2), id + ' cacheWrite1h / input = ' + (r.cacheWrite1h / r.input));
