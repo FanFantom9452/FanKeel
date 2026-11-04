@@ -114,6 +114,18 @@ const RULES = {
         const bases = new Set(users.flatMap((sel) => splitTop(sel).map((x) => x.replace(/::?[\w-]+(\([^)]*\))?/g, '').trim())));
         return bases.size > 1 ? [...bases] : [];
     },
+    'cjk-heading-leading': (rs, html) => {
+        if (!/\p{Script=Han}/u.test(text(html))) return [];
+        return rs.filter((r) => splitTop(r.sel).some((s) => /(^|\s)h[1-6]$/i.test(s.trim())) && r.decls.some(([p, v]) => {
+            if (p !== 'line-height') return false;
+            const n = Number(v);
+            if (/^[\d.]+$/.test(v)) return n < 1.3;
+            const lh = /^([\d.]+)px$/.exec(v);
+            const fs = r.decls.find(([q]) => q === 'font-size');
+            const f = fs && /^([\d.]+)px$/.exec(fs[1]);
+            return !!(lh && f && Number(lh[1]) / Number(f[1]) < 1.3);
+        })).map((r) => r.sel);
+    },
     emoji: (_rs, html) => text(html).match(/\p{Extended_Pictographic}/gu) || [],
     filler: (_rs, html) => text(html).match(/\blorem ipsum\b|\bacme\b|\bjohn doe\b/gi) || [],
 };

@@ -3,7 +3,8 @@
     "sources": {
       "T": "taste-skill 2.1.5 (skills/taste-skill), MIT, Copyright (c) 2026 Leonxlnx",
       "I": "impeccable 4.7.1 (skills/impeccable), licence stated inconsistently (Apache-2.0 in SKILL.md, MIT in plugin.json); concepts only, rewritten",
-      "D": "designer-skills (Owl-Listener/designer-skills), MIT, Copyright (c) 2026 MC Dean"
+      "D": "designer-skills (Owl-Listener/designer-skills), MIT, Copyright (c) 2026 MC Dean",
+      "O": "Open Design (nexu-io/open-design) Agent Kit, Apache-2.0, version not recorded"
     },
     "mit": "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND.",
     "picks": "Kept by the user on 2026-10-27, all 162 blocks; where sources disagree, skills/fankeel-design/design-guide.md carries the user's pick."
@@ -2748,6 +2749,51 @@
         "note": "guide 不收方法"
       },
       "desc": "ux-strategy 12 個：information-architecture、design-brief、design-principles、content-strategy、competitive-analysis、experience-map、service-blueprint、metrics-definition、north-star-vision、opportunity-framework、business-design、stakeholder-alignment。design-research 14 個（只看了名稱）：user-persona、journey-map、empathy-map、jobs-to-be-done、interview-script、usability-test-plan、survey-design、card-sort-analysis、affinity-diagram、diary-study-plan、behavioural-analytics、qual-quant-triangulation、research-repository、summarize-interview。另有 ui-design 的 illustration-style（插畫風格指南）。"
+    },
+    {
+      "id": "in-rule-cjk-heading-leading",
+      "kind": "rule",
+      "name": "中文標題行高 1.3 到 1.4",
+      "why": "中文標題行高取 1.3 到 1.4，比拉丁字緊會黏。",
+      "src": [
+        "O/craft/typography.md:1"
+      ],
+      "from": "open-design",
+      "guide": {
+        "status": "有",
+        "at": "guide:59",
+        "note": ""
+      }
+    },
+    {
+      "id": "in-rule-cjk-body-leading",
+      "kind": "rule",
+      "name": "中文內文行高 1.7 到 1.8",
+      "why": "中文字形密，內文行高要 1.7 到 1.8。",
+      "src": [
+        "O/craft/typography.md:1"
+      ],
+      "from": "open-design",
+      "guide": {
+        "status": "有",
+        "at": "guide:60",
+        "note": ""
+      }
+    },
+    {
+      "id": "in-rule-cjk-no-negative-tracking",
+      "kind": "rule",
+      "name": "中文不用負字距",
+      "why": "中文不設負的 letter-spacing；字距調整只屬於拉丁顯示字。",
+      "src": [
+        "O/craft/typography.md:1"
+      ],
+      "from": "open-design",
+      "guide": {
+        "status": "有",
+        "at": "guide:61",
+        "note": ""
+      }
     }
   ]
 }

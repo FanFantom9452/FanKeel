@@ -10,7 +10,7 @@ Read by every mockup `fankeel-mockup` draws, before any design skill the
 prompt names; a named skill is more specific and wins where it disagrees,
 and the mockup says so in one line. Each rule ends with where it came from:
 [taste], [frontend-design], [ui-ux-pro-max], [impeccable], [designer] for
-designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, or
+designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, [open-design] for the Open Design craft/typography.md, or
 [all] where every one of them says it.
 
 The values to draw with — palettes, type pairings, app styles, directions —
@@ -56,6 +56,10 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 - Use the project's own font stack; fetch no font from a CDN, and a new face is self-hosted or not used. [taste]
 - Set a clear scale with deliberate weights; carry hierarchy with weight and colour before raw size. [frontend-design] [taste]
 - Body text 16px on ordinary pages and 13px on dense operate screens, line-height near 1.5; no text under 12px. [impeccable] [taste] [designer]
+- CJK headings take line-height 1.3 to 1.4; tighter than that reads cramped in Han glyphs. [open-design]
+- CJK body takes line-height 1.7 to 1.8, because dense glyphs need more air than Latin text. [open-design]
+- CJK text takes no negative letter-spacing; tracking is for Latin display type only. [open-design]
+- The monitor station (assets/station/) is a dense operate screen: its floor is 11px, not 12px, for its dense labels, session names and cost figures; pseudo-element glyphs (::after), carets and unit suffixes are exempt. Every other page keeps the 12px floor above. [ops]
 - At most two families, a text face and an optional display face, plus one mono. [taste] [designer]
 - Mono is for code, ids, paths and numbers that line up in columns; never a costume for "technical". [taste] [designer]
 - Prose runs 45 to 75ch, 65ch by default; interface help text 45 to 65ch. [taste] [impeccable] [designer]

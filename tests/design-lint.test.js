@@ -28,7 +28,7 @@ td{border-bottom:1px solid #dcdcd6}
 
 test('every exclusion with a rule fails on its own sample, with that rule', () => {
     const ruled = EXCLUDE.items.filter((e) => e.check !== 'review');
-    assert.equal(ruled.length, 12);
+    assert.equal(ruled.length, 13);
     for (const e of ruled) {
         const hits = lint(page(e), EXCLUDE).map((h) => h.rule);
         assert.ok(hits.includes(e.check), e.id + ' expected ' + e.check + ', got ' + hits.join(' '));
@@ -48,6 +48,14 @@ const rulesOf = (css, body) => lint('<style>' + css + '</style>' + (body || ''),
 test('small-text fails under 12px and passes at 12px', () => {
     assert.ok(rulesOf('p{font-size:11px}').includes('small-text'));
     assert.ok(!rulesOf('p{font-size:12px}').includes('small-text'));
+});
+
+test('cjk-heading-leading fails a Chinese h1 under 1.3, and passes English-only or 1.35', () => {
+    const zh = '<h1>自動化你的日常工作</h1>';
+    const hits = (css, body) => rulesOf(css, body).filter((r) => r === 'cjk-heading-leading');
+    assert.equal(hits('h1{line-height:1.1}', zh).length, 1);
+    assert.equal(hits('h1{line-height:1.1}', '<h1>Release notes</h1>').length, 0);
+    assert.equal(hits('h1{line-height:1.35}', zh).length, 0);
 });
 
 test('pure-bw fails on #fff and #000 and passes on #fafafa', () => {
