@@ -1052,15 +1052,7 @@ states each rule in one line; this is the break behind it.
 
 ## Dispatching from the main session — measured
 
-**Where the result lands depends on the host, not on `run_in_background`.**
-The desktop app and VS Code run every subagent the main conversation
-dispatches in the background — Claude Code 2.1.302 (observed 2026-11-02) — so there a dispatch
-returns at once and its result arrives as a notification whatever the call
-said; a subagent's own `Agent` calls run in the foreground by default in
-`claude -p`, the Agent SDK, the desktop app and VS Code, so a stage agent or
-a judge hears its readers back as tool results. Write no plan or rule that
-needs the main conversation's `run_in_background` to take effect. The runs are
-under `### How the controller waits` above.
+Where a dispatch's result lands, and why the main conversation's `run_in_background` decides nothing, is under `### How the controller waits` above.
 
 **What stacks up a context is raw output arriving in it, not work being done** —
 and the fix for that is at the source, which is what every stage's `Output:` rule
@@ -1071,12 +1063,10 @@ But that measures **filtering output you have already produced**; work not yet
 done is where dispatch pays, in residue rather than money or wall-clock. The runs
 are under `## When to dispatch one` above.
 
-**Profile `dispatch.inflight` sets how many go in one response, eight by
-default.** Past that you are guessing at the split rather than deciding it, and every reader costs a system prompt whether or
-not it had a distinct question. The test is what comes back: **if two readers
-would return the same shape of answer about different files, they are one reader
-with a list** — give it the list. Fan out on distinct questions, not on file
-count. Its range is 1 to 20.
+Every reader costs a system prompt whether or not it had a distinct question.
+The test is what comes back: **if two readers would return the same shape of
+answer about different files, they are one reader with a list** — give it the
+list. Fan out on distinct questions, not on file count.
 
 # Telling a subagent apart, when a hook has to
 

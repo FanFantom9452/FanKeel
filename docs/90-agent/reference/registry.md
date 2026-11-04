@@ -645,28 +645,8 @@ refuses the whole list when one path is not held.
 
 ## The registry, field by field
 
-Two things live under `.fankeel/`, and they have different homes.
-
-```
-workspace/                        <- Claude Code opened here
-├── .fankeel/
-│   ├── .gitignore             sessions/, map.md, build/, index.html and station/
-│   └── sessions/              THE REGISTRY. one for the whole workspace.
-│       └── <session_id>.json    never committed
-│
-├── Waypoint/                  a repository
-│   ├── .fankeel/
-│   │   ├── docs.json          THE DOCS TREE. committed, with the docs.
-│   │   └── profile.json       the project's standing answers. committed.
-│   └── docs/
-│       ├── README.md          the index
-│       ├── judgements/        what fankeel-judge answered, verbatim, dated
-│       └── plans/ decisions/ reports/ archive/
-│
-├── KB/
-│   └── .fankeel/docs.json     its own, in its own repository
-└── TypeDesk/  notebin/  Roster/
-```
+Two things live under `.fankeel/`, and they have different homes — the tree
+under **Files it writes** above.
 
 **The registry** is the nearest `.fankeel/sessions/` at or above where Claude Code
 was opened, found the way git finds `.git`, stopping below the home directory. If
@@ -683,18 +663,14 @@ Claimed paths are relative to the registry, not to where the session was opened.
 If the two differ, the injected block names both — do not guess which one a path
 is relative to.
 
-**The docs tree** is per project, and which one applies comes from the task's
-`project` and the files it has claimed, not from where the session is open. A
-project of `Waypoint` means `Waypoint/.fankeel/docs.json`, and a claim landing
-under a second repository brings that repository's tree in too — each is checked
-against its own. Pass the project as `--root`:
+**The docs tree** is checked against its own project; pass it as `--root`:
 
 ```
 node <plugin>/scripts/docs-check.js --root Waypoint
 node <plugin>/scripts/docs-audit.js --root Waypoint
 ```
 
-Read it when the task needs it. Do not copy a tree up to the workspace — it
+Do not copy a tree up to the workspace — it
 belongs in the repository whose documents it describes, and it is version
 controlled there.
 
@@ -790,14 +766,8 @@ entry's repo:
 stays where it was. If the implementer reports its `todo.js` refused, do not
 run it in its place; give the user the exact `!` line.
 
-The TODO — the todo bucket's entries, or a hand-written `TODO.md` — is an index
-whose entries `init` also offers as the task options: the bullet is short and
-the detail lives in a file it links to. The heading it sits under — `## Ready`,
-`## Needs a decision`, `## Blocked`, `## Watch` — says what the entry is still
-short of rather than what it is about. `node <plugin>/scripts/todo-check.js` says
-when any of the four has stopped being true, and the `land` rules call for it.
-It also refuses a link that lands on a plan, a decision record, a report or an
-archive: those record a moment rather than the present.
+The TODO may also be a hand-written `TODO.md`; the headings an entry sits under
+are `## Ready`, `## Needs a decision`, `## Blocked` and `## Watch`.
 
 ## While the mode is on
 
@@ -849,10 +819,9 @@ Claude Code 2.1.314 (observed 2026-11-02) compacts a 200K+ conversation by itsel
 A `gate:` line, in the block that comes back after an answered question, means
 the record carried no `gateAt` when the answer arrived: `hooks/gate.js` did not
 run before the question went out, so `waited` will stay empty for as long as
-this process lives. Claude Code reads its hook list once per process, and
-`/clear` does not re-read it, so a process older than the manifest entry runs
-`resume.js` at every answer and `gate.js` at none — and nothing but this line
-can tell, because an empty `waited` reads exactly like a stage that opened no
+this process lives. A process older than the manifest entry never runs
+`gate.js` (see **What a stage cost** above) — and nothing but this line can
+tell, because an empty `waited` reads exactly like a stage that opened no
 gate. Say it once, with what fixes it: a new terminal, and `/fankeel` →
 **Adopt**. The line comes back at every answer until then; repeating it does
 not.
