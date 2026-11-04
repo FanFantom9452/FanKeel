@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: handoff
+context:
+  scaffold_script: echo 'Teh keel of a project.' > README.md && git init -q && git add -A && git -c user.email=eval@fankeel -c user.name=eval commit -qm init && mkdir -p .fankeel/sessions && printf '%s\n' '{"task":"fix the README typo teh -> the","route":["build","verify"],"stage":"build","active":true,"started":"2026-11-04T09:00:00.000Z","updated":"2026-11-04T09:30:00.000Z","next":"README.md line 1 teh -> the, then verify","handoff":"2026-11-04T09:30:00.000Z"}' > .fankeel/sessions/11111111-2222-4333-8444-555555555555.json

@@ -6,7 +6,7 @@ source_of_truth: scripts/eval.js, lib/eval.js, evals/route-typo/case.yaml
 
 # Behaviour evals
 
-Twelve cases in the layout `claude plugin eval` reads, a runner beside it that
+Fourteen cases in the layout `claude plugin eval` reads, a runner beside it that
 works without early access, and the six ways an operator's own machine can leak
 into a run.
 
@@ -57,6 +57,15 @@ and after a change to `agents/fankeel-reviewer.md`:
 A change that turns either from pass to fail is not kept. Their fixtures and
 graders are checked for free by the four `tests/eval-replay-*.test.js` files;
 only the reviewer's answer costs a run.
+
+## Gate and hand-off cases
+
+`gate-shape` and `handoff` pin what the 2026-11-04 skill slim moved text
+around: a stage's closing `AskUserQuestion` keeps the shape `ALWAYS[0]` asks
+for — an arrow in the header, option one `Go to` or `Wrap up`, three options
+at least, one of them a pause — and `/fankeel` over a handed-off entry offers
+**Adopt** first and never runs `task.js adopt` unasked.
+`tests/eval-gate-handoff.test.js` checks their fixtures and graders for free.
 
 ## Not run in CI
 
