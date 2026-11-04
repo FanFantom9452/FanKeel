@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261104T110354
 source_of_truth: docs/90-agent/judgements/2026-11-04-design-skills-survey.md
 ---
