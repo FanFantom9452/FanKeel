@@ -24,6 +24,14 @@ test('home header: the title, the counts and the host pill share one line', () =
     assert.ok(html.indexOf('class="host"') < html.indexOf('</header>'), 'the host is inside the one-line head');
 });
 
+test('home header: the sum holds only 等你, 在跑, 停; the unregistered count stays in its list', () => {
+    const html = P.screen(Object.assign({}, HOME, { unregistered: [{ id: 'u2', cwd: '/w', entrypoint: 'cli', name: 'x', status: 'busy', bridge: false, started: NOW - 6e5 }] }), P.parseRoute('#/'), NOW, APP);
+    const at = html.indexOf('<p class="sum"');
+    const sum = html.slice(at, html.indexOf('</p>', at));
+    assert.ok(at > 0 && !/class="u"/.test(sum) && !sum.includes('未登記'));
+    assert.match(html, /data-block="list-unregistered"/);
+});
+
 test('a gate conversation pins the question between the header and the log, with a 看選項 button', () => {
     const html = P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-2'), NOW, APP, gate([]));
     const pin = html.indexOf('class="gpin"');

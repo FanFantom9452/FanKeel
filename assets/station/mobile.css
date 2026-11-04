@@ -634,7 +634,7 @@ body.m .hd button.host .hoff{font:500 12.5px var(--f-ui);color:var(--stale-ink)}
 
 /* ---- mobile-compact (.fankeel/build/2026-11-04-mobile-compact/mockup.html): rows, gate cards, undo, answer sheet, machine sheet ---- */
 /* ---- m-group-head: title, the three counts and the host on one line ---- */
-body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;padding:4px 4px 4px 20px}
+body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;padding:calc(4px + var(--safe-top,env(safe-area-inset-top))) 4px 4px 20px}
 .hd h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
 .hd .sum{display:flex;align-items:baseline;gap:10px;min-width:0;margin:0 0 0 6px;font:600 13px var(--f-ui);white-space:nowrap}
 .hd .sum span{display:inline-flex;align-items:baseline;gap:3px}
@@ -806,7 +806,7 @@ body.m .dt .cv.cv-c{padding-top:12px}
 .mms .cr-2 b{font-weight:600;color:var(--ink2)}
 .mms .cr-2 .mms-d{min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .mms .cr.mms-off .cr-t{color:var(--ink2)}
-.mms .cr.all .cr-a{min-height:48px;padding-top:8px;padding-bottom:8px}
+.mms .cr.all .cr-a{min-height:48px;padding-top:8px;padding-bottom:8px;padding-right:14px}
 .mms .cr.all .cr-1{align-items:center}
 .mms-allt{flex:none;font:600 15px var(--f-ui);color:var(--ink)}
 .mms-alld{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12.5px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}

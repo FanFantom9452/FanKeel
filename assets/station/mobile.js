@@ -631,7 +631,7 @@
         var g = x ? gateFor(m, x) : null;
         return x && g && (g.questions || []).length ? askSheet(x, g, u) : '';
     }
-    // What was just sent, for the 5 s it can still be taken back (m-undo; the boot step adds the countdown).
+    // What was just sent, for the 5 s it can still be taken back (m-undo; Task 2 wires u.undo and its countdown; nothing sets u.undo yet).
     function undoHtml(u) {
         var x = u.undo;
         if (!x) return '';
@@ -677,7 +677,7 @@
         // One line of counts (m-group-head), each the length of the group it names.
         var sum = any && !(mc && mc.state === 'off') ? '<p class="sum" aria-label="' + esc(t('sum.aria', { a: waits.length, r: live.length, i: idle.length })) + '">'
             + '<span class="a">' + t('sum.a', { n: waits.length }) + '</span><span class="r">' + t('sum.r', { n: live.length }) + '</span><span class="i">' + t('sum.i', { n: idle.length }) + '</span>'
-            + (unreg.length ? '<span class="u">' + t('sum.u', { n: unreg.length }) + '</span>' : '') + '</p>' : '';
+            + '</p>' : '';
         return '<div class="pg" data-block="m-home-a"><header class="ab hd"><div class="hd-r" data-block="m-group-head"><h1>' + t('home.title') + '</h1>' + sum
             + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + filterHtml(m, u, 'home') + '</header>'
             + '<div class="ha-body" data-block="m-home-list">' + body + '</div>' + undoHtml(u) + '</div>' + tabbar('home', m) + listSheet(m, at, u);
@@ -758,7 +758,7 @@
         }
         var meLine = me ? ic('phone') + esc(me.name) + (num(me.paired) ? ' · ' + t('rs.paired', { d: md(me.paired) }) : '') + ' · ' + esc(t('mm.via', { host: m.host || '' }))
             : ic('laptop') + t('rs.local');
-        return '<div class="rs-scrim" data-act="sheet" aria-hidden="true"></div><section class="rs mms" role="dialog" aria-modal="true" aria-labelledby="mms-t" data-block="m-machine-sheet"><span class="rs-grab" aria-hidden="true"></span>'
+        return '<div class="rs-scrim" data-act="sheet" data-block="m-machine-scrim" aria-hidden="true"></div><section class="rs mms" role="dialog" aria-modal="true" aria-labelledby="mms-t" data-block="m-machine-sheet"><span class="rs-grab" aria-hidden="true"></span>'
             + '<div class="rs-h"><h2 id="mms-t">' + t('mm.title') + (paired.length ? '<span class="n">' + paired.length + '</span>' : '') + '</h2><span class="sp"></span>'
             + '<button type="button" class="qsh-x" data-act="sheet">' + ic('x') + t('sh.close') + '</button></div>'
             + '<p class="mms-me">' + meLine + '</p><div class="mms-f">'
