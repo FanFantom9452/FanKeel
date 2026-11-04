@@ -838,7 +838,6 @@ body.m .dt .cv.cv-c{padding-top:12px}
 body.m .ab.hd{flex-wrap:wrap}
 .hd-r{flex:1 1 100%;display:flex;align-items:center;gap:6px;min-width:0}
 .hd .mf{flex:1 1 100%}
-.hd .sum .u{color:var(--muted)}
 .qkw+.qkw{margin-top:8px}
 .qk .cr-1,.qk .cr-2{min-width:0}
 .cr-1 .left{color:var(--signal-ink);font-weight:600}

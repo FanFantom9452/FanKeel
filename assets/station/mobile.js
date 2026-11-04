@@ -18,7 +18,7 @@
     var STR = {
         zh: {
             'home.title': 'Session', 'home.empty': '沒有在跑的 session',
-            'sum.a': '<b>{n}</b>等你', 'sum.r': '<b>{n}</b>在跑', 'sum.i': '<b>{n}</b>停', 'sum.u': '<b>{n}</b>未登記', 'sum.aria': '{a} 個等你，{r} 個在跑，{i} 個停下來',
+            'sum.a': '<b>{n}</b>等你', 'sum.r': '<b>{n}</b>在跑', 'sum.i': '<b>{n}</b>停', 'sum.aria': '{a} 個等你，{r} 個在跑，{i} 個停下來',
             'ask.qs': '{n} 題', 'ask.open': '打開關卡：{task}，{what}', 'ask.emptyWhy': '有 gate 等你時會列在這裡，分頁上也會掛數字', 'ask.toRun': '看 {n} 個在跑的',
             'sh.one': '回答', 'sh.many': '回答 {n} 題', 'sh.send': '送出 {n} 個答案', 'sh.close': '關閉',
             'undo.sent': '已送出<b>「{a}」</b>給 {task}', 'undo.s': '{n} 秒', 'undo.go': '復原', 'undo.many': '{n} 個答案',
@@ -97,7 +97,7 @@
         },
         en: {
             'home.title': 'Session', 'home.empty': 'No session is running',
-            'sum.a': '<b>{n}</b> need you', 'sum.r': '<b>{n}</b> running', 'sum.i': '<b>{n}</b> stopped', 'sum.u': '<b>{n}</b> unregistered', 'sum.aria': '{a} need you, {r} running, {i} stopped',
+            'sum.a': '<b>{n}</b> need you', 'sum.r': '<b>{n}</b> running', 'sum.i': '<b>{n}</b> stopped', 'sum.aria': '{a} need you, {r} running, {i} stopped',
             'ask.qs': '{n} questions', 'ask.open': 'Open the gate: {task}, {what}', 'ask.emptyWhy': 'A gate waiting for you is listed here, and the tab shows a count', 'ask.toRun': 'See the {n} running',
             'sh.one': 'Answer', 'sh.many': 'Answer {n} questions', 'sh.send': 'Send {n} answers', 'sh.close': 'Close',
             'undo.sent': 'Sent <b>"{a}"</b> to {task}', 'undo.s': '{n} s', 'undo.go': 'Undo', 'undo.many': '{n} answers',
