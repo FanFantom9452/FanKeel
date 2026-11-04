@@ -204,3 +204,25 @@ test('cjk-negative-tracking reads an inline style', () => {
     assert.equal(trackHits('', '<h1 style="letter-spacing:-0.02em">自動化你的日常工作</h1>'), 1);
     assert.equal(trackHits('', '<h1 style="letter-spacing:0.02em">自動化你的日常工作</h1>'), 0);
 });
+
+test('cjk leading rules read !important values', () => {
+    assert.equal(bodyHits('p{line-height:1.5 !important}', ZP), 1);
+    assert.equal(cjkHits('h1{line-height:1.2 !important}', ZH), 1);
+    assert.equal(bodyHits('p{line-height:1.8 !important}', ZP), 0);
+});
+
+test('cjk leading takes the last declaration, including the font shorthand', () => {
+    assert.equal(bodyHits('p{line-height:1.8;font:14px/1.4 x}', ZP), 1);
+    assert.equal(bodyHits('p{font:14px/1.4 x;line-height:1.8}', ZP), 0);
+    assert.equal(bodyHits('p{line-height:1.5;font:14px x}', ZP), 0);
+    assert.equal(bodyHits('p{font-size:10px;font:20px/30px x}', ZP), 1);
+    assert.equal(bodyHits('p{font:20px/30px x;font-size:10px}', ZP), 0);
+});
+
+test('cjk leading reads rem lengths and skips calc()', () => {
+    assert.equal(bodyHits('p{font-size:1rem;line-height:1.5rem}', ZP), 1);
+    assert.equal(bodyHits('p{font-size:1rem;line-height:1.8rem}', ZP), 0);
+    assert.equal(bodyHits('p{font:1rem/1.4 x}', ZP), 1);
+    assert.equal(bodyHits('p{font-size:16px;line-height:calc(1rem + 2px)}', ZP), 0);
+    assert.equal(bodyHits('p{line-height:calc(1.2)}', ZP), 0);
+});

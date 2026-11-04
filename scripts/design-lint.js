@@ -86,17 +86,32 @@ function text(html) {
     return html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ');
 }
 
-// ratio of line-height to font size from a line-height declaration or the font shorthand; null when unknown
+// a length in px, with rem as 16px; null when not plainly readable (calc, var, keywords)
+function len(t) {
+    const m = /^([\d.]+)(px|rem)$/.exec(t);
+    return m ? Number(m[1]) * (m[2] === 'rem' ? 16 : 1) : null;
+}
+
+// ratio of line-height to font size; the last declaration that sets each wins, and a font
+// shorthand without /line-height resets it to normal. null when unknown
 function ratio(ds) {
-    const get = (name) => (ds.find(([q]) => q === name) || [])[1];
-    const sh = /([\d.]+)px\s*\/\s*([\d.]+(?:px|%|em)?)/.exec(get('font') || '');
-    const lh = get('line-height') || (sh && sh[2]);
-    const size = px(get('font-size') || '') || (sh && Number(sh[1]));
-    const m = lh && /^([\d.]+)(px|%|em)?$/.exec(lh.trim());
+    let size = null;
+    let lh = null;
+    for (const [p, raw] of ds) {
+        const v = raw.replace(/\s*!important\s*$/i, '').trim();
+        if (p === 'font-size') size = len(v);
+        else if (p === 'line-height') lh = v;
+        else if (p === 'font') {
+            const sh = /(?:^|\s)([\d.]+(?:px|rem))(?:\s*\/\s*(\S+))?(?=\s|$)/.exec(v);
+            size = sh ? len(sh[1]) : null;
+            lh = sh && sh[2] || null;
+        }
+    }
+    const m = lh && /^([\d.]+)(px|rem|%|em)?$/.exec(lh);
     if (!m) return null;
     const n = Number(m[1]);
     if (m[2] === '%') return n / 100;
-    if (m[2] === 'px') return size ? n / size : null;
+    if (m[2] === 'px' || m[2] === 'rem') return size ? len(lh) / size : null;
     return n;
 }
 

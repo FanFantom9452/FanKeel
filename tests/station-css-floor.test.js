@@ -9,8 +9,8 @@ const DIR = path.join(__dirname, '..', 'assets', 'station');
 const lastCompound = (s) => s.trim().split(/\s*[\s>+~]\s*/).pop();
 // A ::before/::after rule is a glyph only while its content string holds no letter or digit.
 const pseudoText = (body) => {
-    const c = /(?:^|[;\s])content:\s*("[^"]*"|'[^']*')/.exec(body);
-    return !!c && /[\p{L}\p{N}]/u.test(c[1]);
+    const c = /(?:^|[;\s])content:\s*("[^"]*"|'[^']*'|(?:attr|counters?)\()/.exec(body);
+    return !!c && (/^(?:attr|counters?)\(/.test(c[1]) || /[\p{L}\p{N}]/u.test(c[1]));
 };
 const ALLOW = [
     { test: (s, body) => /::(after|before)\s*$/.test(s) && !pseudoText(body), reason: 'pseudo-element glyph (e.g. the ▶ marker)' },
@@ -45,4 +45,11 @@ test('floor exemption holds only for glyph and unit rules', () => {
     assert.equal(underFloor('a::before{content:"▶";font-size:9px}', 'x').length, 0);
     assert.equal(underFloor('a::after{font-size:9px}', 'x').length, 0);
     assert.equal(underFloor('.u{font-size:9px}', 'x').length, 0);
+});
+
+test('floor exemption does not cover content:attr() or counter() text', () => {
+    assert.equal(underFloor('.x::before{content:attr(data-x);font-size:10px}', 'x').length, 1);
+    assert.equal(underFloor('.x::after{content:counter(n);font-size:10px}', 'x').length, 1);
+    assert.equal(underFloor('.x::after{content:counters(n, ".");font-size:10px}', 'x').length, 1);
+    assert.equal(underFloor('.x::before{content:"▶";font-size:10px}', 'x').length, 0);
 });
