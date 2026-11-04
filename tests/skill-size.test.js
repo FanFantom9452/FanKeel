@@ -9,7 +9,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // the skill slim (`node scripts/input-check.js --skills`), rounded up to a
 // multiple of 100, and `fankeel` is capped at its measured size 44100 too:
 // the slim's own 30000 bar was deferred to a detailed design, tracked as the
-// TODO entry 主 SKILL.md 壓到 30000 的詳細設計; so a skill can shrink freely and cannot
+// TODO entry 主 skill 壓到 30000 詳細設計; so a skill can shrink freely and cannot
 // grow unnoticed. Slimming lowers the number in the same change; growing past
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.

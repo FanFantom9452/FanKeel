@@ -12,7 +12,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('the fankeel skill files data and sends an onboard: line to fankeel-init before survey', () => {
   const skill = read('skills/fankeel/SKILL.md');
-  const where = read('docs/90-agent/reference/documents.md').split('\n## Where documents live\n')[1].split('\n## ')[0];
+  const where = read('docs/90-agent/reference/documents.md').split('\n# Where documents live\n')[1].split('\n## ')[0];
   assert.match(where, /^\| `data` \| raw data/m);
   const start = skill.split('**Start does not stop there.**')[1].split('\n## ')[0].replace(/\s+/g, ' ');
   assert.match(start, /prints an `onboard:` line, run the fankeel-init skill on the project it names first, then survey/);

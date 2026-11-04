@@ -8,21 +8,36 @@ source_of_truth: lib/docs.js, lib/map.js, lib/profile.js, lib/requires.js, scrip
 
 The docs tree, the role each bucket carries, and why a role decides what is allowed to be out of date.
 
-`.fankeel/docs.json`, version-controlled. Each bucket is a path and a **role**,
+`<project>/.fankeel/docs.json`, version-controlled — `.fankeel/.gitignore`
+excludes what is per-machine or regenerated, `sessions/` and `map.md` and
+`build/`, the shell as `index.html` and the rest of the page under
+`station/`, and this is the one it deliberately leaves in. One
+per repository, found from the task's `project` and the files it has claimed; see
+[registry.md](registry.md#the-registry-field-by-field).
+Each bucket is a path and a **role**,
 and the role says how long a document is meant to stay true:
 
 | Role | | Allowed to be out of date |
 |---|---|---|
 | `reference` | describes the system as it is now | no |
-| `decision` | why something is the way it is, written once | yes — it is dated by definition |
+| `decision` | why something is the way it is, written once; may name code that has since gone. In a human bucket it opens with one sentence and carries 決定, 為什麼 and 放棄了什麼 headings — docs-check's decision-shape | yes — it is dated by definition |
 | `plan` | what is about to be done | until it lands, then it is archived |
 | `report` | a dated snapshot: audit, benchmark, meeting, a judge's ruling (`docs/judgements/` by default; a judgements bucket in docs.json moves it, here `docs/90-agent/judgements/`) | yes |
 | `archive` | retired; checked only that nothing current points at it | yes |
 | `fixture` | a test's own input — describes nothing about the system, checked for links and line numbers only | n/a |
-| `data` | raw data — exports, recordings, source files — not a document. `docs-check` and `docs-audit` never check it, the index and the reading batches leave it out, and it is not counted as unfiled | n/a |
+| `data` | raw data — exports, recordings, source files — not a document. `docs-check` and `docs-audit` never check it, the index and the reading batches leave it out, and it is not counted as unfiled; the map marks it as data | n/a |
 | `todo` | one TODO entry, a file under the project's entry folder. Current, but checked like a fixture: links and line numbers, never symbols or `last_verified` — its date is its own `stamp`. Left out of the index and the audit's reading batches. | no — dated by its own stamp |
 
 A `data` bucket reserves one more key, `access` — how the directory is reached when it is not on this disk, a NAS mounted on Windows being the case that raised it (TODO data-1). Its values will be a fixed list, settled when something reads it; today nothing reads it: `normalise()` in `lib/docs.js` keeps `path`, `role`, `depth` and `audience`, so `access` never reaches a reader. Owner and retention for a data location are decided but not built either: a `data` bucket will declare its path, an owner and a retention date, survey will read them, and audit will check that the path exists. The TODO entry that carried this, data-1, was closed on 2026-10-01 with nothing built; a project that needs it opens a new entry.
+
+A decision may carry `binding: true`: an ADR is a decision, not another role. At most seven stand at once — docs-check counts them, and `superseded_by` retires one.
+
+A markdown file in no bucket is reported, as unfiled rather than as an error.
+
+A bucket may carry `audience: human` or `audience: agent`: a person's page is
+short, in the user's language, and read by the user at land; an agent's is dense,
+cites `path:line`. Audience decides who a page is written for; docs-check grades
+every page by its role.
 
 A root `.ignore` holding `docs/99-archive/` keeps ripgrep — the `Grep` tool here —
 from searching it by default; naming `docs/99-archive` explicitly still searches
@@ -37,8 +52,8 @@ The three shapes that ship are `flat` (one `docs/` with a numbered series) and
 and `audience` — the folders a person reads numbered to the front (`01-guide`,
 `02-architecture`, `03-decisions`), everything written for an agent under
 `90-agent/`, and `99-archive` last. The roles are what fankeel needs, not the
-paths. What happens to a markdown file in no bucket is stated under
-*Where documents live* below; it
+paths. What happens to a markdown file in no bucket is stated
+above; it
 is reported because it is the thing nobody decided the lifetime of, and so the
 one most likely to rot unnoticed. What belongs here is why the question is put that
 way: it is asked in two places — `fankeel-init`, on a project's first
@@ -540,41 +555,5 @@ rules name knip and deptry, and the rules are injected while you are in that sta
 plans, merges two pages into one source of truth and deletes orphans is a large
 change to something people navigate by memory. Report first, then ask, and let
 the first option name the files rather than the intent.
-
-## Where documents live
-
-`<project>/.fankeel/docs.json`, version-controlled — `.fankeel/.gitignore`
-excludes what is per-machine or regenerated, `sessions/` and `map.md` and
-`build/`, the shell as `index.html` and the rest of the page under
-`station/`, and this is the one it deliberately leaves in. One
-per repository, found from the task's `project` and the files it has claimed; see
-[registry.md](registry.md#the-registry-field-by-field).
-
-Each bucket is a path and a **role**, and the role is the point: it says how long
-a document is meant to stay true, and therefore what is worth checking.
-
-| Role | |
-|---|---|
-| `reference` | describes the system as it is now. Must match the code. |
-| `decision` | why something is the way it is. Written once, not maintained. May name code that has since gone — that is the record being honest about its date. In a human bucket it opens with one sentence and carries 決定, 為什麼 and 放棄了什麼 headings — docs-check's decision-shape. |
-| `plan` | what is about to be done. Stops being true the moment it lands. |
-| `report` | a dated snapshot: an audit, a benchmark, a meeting. Never edited after. |
-| `archive` | retired. Checked for one thing only — that nothing current still points at it. |
-| `fixture` | a test's own input. Describes nothing about the system, so it cannot drift from it; checked for links and line numbers only, never for symbols or paths its scaffold creates. |
-| `todo` | one TODO entry file. Current, but checked like a fixture: links and line numbers, never symbols or `last_verified` — its date is its own `stamp`. |
-| `data` | raw data, not a document — exports, recordings, source files. docs-check and docs-audit skip it, it is never counted unfiled, and the map marks it as data. |
-
-A decision may carry `binding: true`: an ADR is a decision, not another role. At most seven stand at once — docs-check counts them, and `superseded_by` retires one.
-
-Three shapes ship — `flat`, `phased` and `audience` — and
-the top of this page lays each out. A bucket may carry `audience: human` or
-`audience: agent`: a person's page is short, in the user's language, and read
-by the user at land; an agent's is dense, cites `path:line`. Audience decides
-who a page is written for; docs-check grades every page by its role. Only a
-project with no `docs.json` is asked, once, at survey — step 2
-of the fankeel-survey skill — with `audience` first and the shape `detect()`
-names second. A project that already has one is not asked again.
-
-A markdown file in no bucket is reported, as unfiled rather than as an error.
 
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

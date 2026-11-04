@@ -1,7 +1,7 @@
 ---
 label: brain
 title: brain build 段改依站渲染
-description: 把 agents/fankeel-brain.md 只屬於 build 的 commit 檔與 worktree 規則移到 renderBrainBrief，依 stage 只渲染給 build
+description: 把 brain agent 檔只屬於 build 的 commit 檔與 worktree 規則移到 renderBrainBrief，依 stage 只渲染給 build
 state: ready
 link: lib/render.js
 ---
@@ -16,7 +16,7 @@ link: lib/render.js
 
 ## 前提
 
-動手前先量 build brief 現在離 9500 還有多少字元（`BRIEF_MAX`，`lib/render.js:784`）。餘裕不夠放那幾段時，先決定 brief 裡哪些可以縮，不要靠 `BRIEF_MAX` 的裁切把舊 context 擠掉。
+動手前先量 build brief 現在離 9500 還有多少字元（`BRIEF_MAX`，`lib/render.js:796`）。餘裕不夠放那幾段時，先決定 brief 裡哪些可以縮，不要靠 `BRIEF_MAX` 的裁切把舊 context 擠掉。
 
 ## 怎樣算完成
 
