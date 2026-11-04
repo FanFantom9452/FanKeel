@@ -19,18 +19,7 @@ counts against is the question it was asked: its gate gives the answer, never
 an offer to do the work; lasting code first upgrades the route to `bounded` —
 say so, then ask.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -40,7 +29,7 @@ say so, then ask.
 | A new ask from mid-build routed to a TODO entry instead of built | That is the routing rule working, not the ask dropped — `lib/stages.js:311` (`is one TODO entry at the detail`), not silence. |
 | A ruling recorded instead of a fifth stopper firing | `lib/stages.js:313` names deciding as the normal outcome (`Decide`) — only irreversible, security-sensitive, out-of-workspace or every-path-a-guess stop the loop. |
 
-Why each rule is what it is, under the same headings: [rationale.md](rationale.md).
+Why each rule is what it is, under the same headings: [rationale-build.md](../../docs/90-agent/reference/rationale-build.md).
 
 **This stage does not stop at a question until it is done.** Its gate is the end
 of the stage, not the end of a task: the loop runs everything the denominator
@@ -716,11 +705,6 @@ that meets the event an `if:` names moves the entry to `## Ready` or
 | "I will poll until it returns" | 2026-09-23: a build agent spent 261 of 295 Bash calls on `sleep`/`echo` loops, each re-sending its whole context (`agents/fankeel-brain.md`, `## Return`). |
 | "A stash will set the neighbours aside" | 2026-09-25: a `git stash push -u` then drop cleared an uncommitted `stage.agents` override, and the verify station dispatched a brain it should not have (`docs/90-agent/reports/patrols/2026-09-25-todo-line-and-multiplier.md`). |
 | "I will find the definition on disk" | 2026-09-06: a reviewer not told where `tokens` lived ran `find /` and sat 38 minutes (`skills/fankeel-plan/SKILL.md`, `Read:`). |
-
-Record what this stage verified that a later stage will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-Do not reopen a `path:line` that context.md already lists; its content is
-inlined in your prompt.
 
 ## Output
 
