@@ -15,18 +15,7 @@ Produces an approach someone agreed to — and for `architectural`, a spec file.
 passes after, the check against the map and the one unverified thing are all on
 screen. A second approach is a catalogue, not more design.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -204,15 +193,8 @@ clarification.
 
 **And one row on the artefact, wherever the change produces one.** A rendered
 page, a written file, a printed report — checked against itself, not against a
-unit: two figures the artefact derives from one source have to agree. Unit
-tests each passed on 2026-09-06 while a station row's cost cell and the curve
-under it disagreed by a factor of three, because no criterion had named the
-artefact.
-
-Name the check rather than the widget it lands on. That curve was deleted on
-2026-09-08 and the criterion outlived it: the same row was met by reading a
-total out of the rendered page and summing the field it came from, which is a
-sentence the redesign could not falsify.
+unit: two figures the artefact derives from one source have to agree. Name the
+check rather than the widget it lands on.
 
 If a simpler approach exists, or the ask itself looks wrong, say so before
 building it.
@@ -279,9 +261,6 @@ is still written as design's gate report, but build reads the newer plan.md.
 3. **Scope** — focused enough for one plan, or does it need decomposing?
 4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
 5. **Against the project** — step 5 again, now against the written text.
-
-Record what this stage read that plan and build will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
 
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.

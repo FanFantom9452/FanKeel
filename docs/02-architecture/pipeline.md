@@ -604,6 +604,12 @@ main control with `data-action`, draws each data block with typical and extreme
 values, and `scripts/render.js --layout` reports any block that overflows,
 is clipped without an ellipsis, or crosses another.
 
+Why the design criteria carry a row on the artefact: unit tests each passed on
+2026-09-06 while a station row's cost cell and the curve under it disagreed by
+a factor of three, because no criterion had named the artefact. That curve was
+deleted on 2026-09-08 and the criterion outlived it — the same row was met by
+reading a total out of the rendered page and summing the field it came from.
+
 ### plan
 
 The stage exists on its own for one reason, and it is the third box.
