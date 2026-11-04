@@ -374,7 +374,7 @@ the pause is how a gate stops being one, so nothing goes below three.
 `AskUserQuestion` caps `options` at four, and the fourth is free for a decision
 that genuinely has one. A busy or compacted stage gets one: hand off, offered
 whenever the `context:` line has appeared this stage — picking it runs
-`task.js next --handoff --from-gate`, which sets `next` and marks the entry handed off, then a new terminal and `/fankeel` → **Adopt**. Nothing else ships a
+`task.js next --handoff --from-gate`, which sets `next` and marks the entry handed off, then a new terminal and `/fankeel` → **Adopt**. Land's gate also carries 匯出並回顧 and 暫停 (fankeel-land). Nothing else ships a
 fourth; `survey` used to for a different reason, asking whether to read
 further, and that is dispatched now rather than asked.
 
@@ -406,10 +406,10 @@ doubt it.
 Option one is the one part of this that varies, and it varies with the route
 rather than with the stage. `lib/stages.js` substitutes it: the injected rule
 carries `{{NEXT}}` and `lib/render.js` fills it from `nextStage`. At the **last
-stage on the route** there is no next stage, so what arrives is **standing the
-task down**, and option 2 becomes starting a new one. What follows a finished
+stage on the route** there is no next stage, so option one is **`Wrap up — 收工`**
+alone (`endOfRoute`, `lib/render.js`), and option 2 becomes starting a new one. What follows a finished
 route is a new task, which is a decision rather than a transition — so option
-two names a decision there exactly as it does everywhere else.
+two names a decision there too.
 
 One question per call. A second belongs in the same call only when it is
 genuinely independent — a decision the answer to the first would not change.

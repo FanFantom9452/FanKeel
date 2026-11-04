@@ -199,7 +199,7 @@ docs index changes from *design-intent* to *built* by hand.
 ## 2a. The release number, when the work is one
 
 ```
-node <plugin>/scripts/version.js              what the eighteen places say
+node <plugin>/scripts/version.js              what every place it finds says
 node <plugin>/scripts/version.js 0.35.0       set them
 node <plugin>/scripts/version.js --changes    what has landed since the last one
 ```
