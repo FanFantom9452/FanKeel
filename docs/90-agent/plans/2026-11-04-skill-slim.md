@@ -553,7 +553,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    In `skills/fankeel-ask/SKILL.md`, `skills/fankeel-init/SKILL.md` and `skills/fankeel-retro-all/SKILL.md`:
 
    ```md
-   - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。
+   - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
    ```
 
 4. Version numbers in `skills/fankeel-init/SKILL.md` describe host behaviour seen on a day, so they stay with that day. Find it:
@@ -578,7 +578,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 - Test: `tests/contract.test.js`
 
 **Interfaces:**
-- Consumes: `PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）
+- Consumes: `PLUGIN_PATH`（Task 3）、`entry-context`（Task 16）、`2026-11-04-skill-slim-eval-before.json`（Task 2）
 - Produces: `rationale-audit.md`；`rationaleOf(n) → { skill, file, rel }`（`tests/rationale.test.js` 內，順著 SKILL.md 的連結找 rationale）；`slim:audit`
 
 **Dispatch:** implementer, opus, high — the architectural floor.
@@ -650,7 +650,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    });
    ```
 
-2. In `tests/skills.test.js`, Read the block first and delete it by its anchors, not by number: from the comment line `// A stage skill is read once on entering its stage, so what it costs to re-read` (line 242 at `55ebc1ac`) through the `}` that closes `for (const n of SPLIT) {` — the line right after `assert.equal(fm.version, undefined, n + ' rationale.md carries a version line');` and its `});` (line 300) — and the one blank line after it, so the next line is `// The stopping condition above named one denominator: the ledger.`. Nothing else in the file uses `SPLIT`; `frontmatter` (line 47) stays, other tests use it. `tests/rationale.test.js` holds the check now. Then on line 182 replace the row with:
+2. In `tests/skills.test.js`, first repoint lines 157-160 (Task 16 made `task.js` print the command, and Tasks 9 and 13 delete the paragraph from survey and design): the test `survey and design record what they read in context.md before the report` is renamed `stage entry prints the whole context.js add command` and asserts `assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'task.js'), 'utf8'), /context.js add "<fact>" --at <path:line> --session/)` instead of reading the two skills. Then Read the block first and delete it by its anchors, not by number: from the comment line `// A stage skill is read once on entering its stage, so what it costs to re-read` (line 242 at `55ebc1ac`) through the `}` that closes `for (const n of SPLIT) {` — the line right after `assert.equal(fm.version, undefined, n + ' rationale.md carries a version line');` and its `});` (line 300) — and the one blank line after it, so the next line is `// The stopping condition above named one denominator: the ledger.`. Nothing else in the file uses `SPLIT`; `frontmatter` (line 47) stays, other tests use it. `tests/rationale.test.js` holds the check now. Then on line 182 replace the row with:
 
    ```js
        ['docs/90-agent/reference/rationale-audit.md', path.join(ROOT, 'docs', '90-agent', 'reference', 'rationale-audit.md'), 'One routed to `## Blocked`'],
@@ -677,7 +677,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    ```
 
 6. Run the step-2 command of Task 4 with `fankeel-audit` and run those tests green first. Then, in `skills/fankeel-audit/SKILL.md`:
-   - lines 23-34 (`- **One path, never a search.**` through `never a workaround.`) become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``;
+   - lines 23-34 (`- **One path, never a search.**` through `never a workaround.`) become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``;
    - lines 305-308 (`Record what this stage verified …` through `inlined in your brief.`) are deleted with the blank line after them;
    - line 236, `` `dispatch.floor`, `sonnet` by default — and compare `` becomes `` `dispatch.floor` — and compare ``;
    - line 248, `319 pages are eight readers, not one reader holding the first forty.` becomes `Each batch is one reader; never one reader holding the first forty.`
@@ -723,7 +723,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    Why each rule is what it is, under the same headings: [rationale-build.md](../../docs/90-agent/reference/rationale-build.md).
    ```
 
-5. In `skills/fankeel-build/SKILL.md`: lines 22-33 become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``; lines 720-723 (`Record what this stage verified …` through `inlined in your prompt.`) are deleted. The `## Common rationalizations` table (lines 714-718) stays exactly as it is: tests/skills.test.js:1422-1431 requires each row to cite a date or a `.md`/`.js`/`.json` path, and the dates are the reason each row is there — the one place in this skill a dated anecdote is the rule's own evidence, not narrative.
+5. In `skills/fankeel-build/SKILL.md`: lines 22-33 become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``; lines 720-723 (`Record what this stage verified …` through `inlined in your prompt.`) are deleted. The `## Common rationalizations` table (lines 714-718) stays exactly as it is: tests/skills.test.js:1422-1431 requires each row to cite a date or a `.md`/`.js`/`.json` path, and the dates are the reason each row is there — the one place in this skill a dated anecdote is the rule's own evidence, not narrative.
 6. In `docs/README.md`, `Twenty-nine pages` → `Thirty pages`; below the `rationale-audit.md` row add:
 
    ```md
@@ -763,7 +763,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    ```
 
 4. In `skills/fankeel-plan/SKILL.md`:
-   - lines 21-32 become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``;
+   - lines 21-32 become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``;
    - lines 427-430 (`Record what this stage verified …` through `inlined in your brief.`) are deleted;
    - line 39's cell `` naming the floor — `sonnet` unless a profile moved it, `opus` at least on an architectural task — with no reason given `` becomes `` naming the floor — the profile's `dispatch.floor` — with no reason given ``;
    - lines 288-289, `**The profile's `dispatch.floor` is the floor, `sonnet` unless a profile says otherwise**, and the floor needs no argument. An `architectural` task raises it to at least `opus` at `high` effort (`dispatchFor`, `lib/profile.js`), and that needs no argument either.` becomes `**The profile's `dispatch.floor` is the floor** — as `dispatchFor` (`lib/profile.js`) resolves it for the task's class — and the floor needs no argument.`;
@@ -845,21 +845,21 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 - Modify: `docs/90-agent/reference/subagents.md:1030-1073` — 新段收下七則
 
 **Interfaces:**
-- Consumes: `PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）、`rationale-build.md`（Task 6）
+- Consumes: `entry-context`（Task 16）、`PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）、`rationale-build.md`（Task 6）
 - Produces: `slim:survey`、`slim:verify`
 
 **Dispatch:** implementer, opus, high — the architectural floor.
 
 1. Run the Task 4 step-2 command with `fankeel-survey` and `fankeel-verify`; run them green first. `tests/inflight-text.test.js` anchors `` `dispatch.inflight`, eight by default ``, `(eight by default)` and `a plan of ten goes eight then two` in verify, and `` `dispatch.inflight`, eight by default `` in survey: those stay. Run the check `grep -c "20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]" skills/fankeel-survey/SKILL.md skills/fankeel-verify/SKILL.md` and note the counts (survey 4, verify 5 today, `last_verified` included).
 2. In `skills/fankeel-survey/SKILL.md`:
-   - lines 19-30 become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``;
+   - lines 19-30 become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``;
    - lines 146-147, `On 2026-09-23, 74 surveys spent 33% of their reads on whole files and read one file again 104 times.` is deleted;
    - lines 392-394, `2026-10-01: a patrol that re-checked only … was sent back by the user.` is deleted;
    - line 406, `2026-10-17: a report that counted 29 and checked 7 was the reason.` is deleted;
    - lines 248-249, `Pass it explicitly; an omitted one inherits this session's, and `sonnet` is the default when the profile says nothing.` becomes `Pass it explicitly; an omitted one inherits this session's.`;
    - lines 362-366, the `Before the report, record what this stage read …` paragraph is deleted.
 3. In `skills/fankeel-verify/SKILL.md`:
-   - lines 20-31 become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``;
+   - lines 20-31 become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``;
    - lines 142-145, `Its output is machine-shaped: about fifty thousand characters — measured 2026-08-26, rounded because an exact figure is false again by the next commit that adds a test — where two lines decide it,` becomes `Its output is machine-shaped: two lines decide it,`;
    - lines 152-155, `The nearest measurement — … (`docs/90-agent/reports/2026-09-07-join-pair.md`).` is deleted;
    - lines 165-166, `` the floor model the brief names (`dispatch.floor`, `opus` at least if architectural), `sonnet` by default. `` becomes `` the floor model the brief names (`dispatch.floor`). ``;
@@ -1032,7 +1032,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    [documents.md](../../docs/90-agent/reference/documents.md).
    ```
 
-   In `skills/fankeel/SKILL.md`, `## One skill per stage` keeps its first paragraph and drops its table, and `## Where documents live` becomes:
+   In `skills/fankeel/SKILL.md`, `## One skill per stage` drops its table only. It keeps, word for word, its first paragraph, the paragraph that gives the tier order (`Which of the four holds a rule is decided by tier, tried in order: a script … and the registry`) and the sentence `Nothing load-bearing lives only in a skill, this one included.` with its `pipeline.md` pointer (about :547-553): docs/02-architecture/pipeline.md:422-427 rests on that division of labour, so the implementer must not delete them along with the table. And `## Where documents live` becomes:
 
    ```md
    ## Where documents live
@@ -1064,7 +1064,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 ## Task 12: land 瘦身（被 task-20261104T110310 卡住）
 
 **Files:**
-- Modify: `skills/fankeel-land/SKILL.md` — 樣板換一句、刪 `context.js add` 段、`:202` eighteen places、`:96` 的日期
+- Modify: `skills/fankeel-land/SKILL.md` — 樣板換一句、刪 `context.js add` 段、`:96` 的日期
 
 **Interfaces:**
 - Consumes: `PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）
@@ -1073,21 +1073,14 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 **Dispatch:** implementer, opus, high — the architectural floor.
 
 1. The same block check as Task 10 step 1 (task-20261104T110310), the same stop; line numbers as of `55ebc1ac`.
-2. Run the Task 4 step-2 command with `fankeel-land` (it finds `tests/gate-capitals-text.test.js`, `tests/land-ci.test.js`, `tests/skills.test.js` and others) and run them green first. Run the check `grep -c "eighteen places" skills/fankeel-land/SKILL.md` → `1`.
+2. Run the Task 4 step-2 command with `fankeel-land` (it finds `tests/gate-capitals-text.test.js`, `tests/land-ci.test.js`, `tests/skills.test.js` and others) and run them green first.
 3. In `skills/fankeel-land/SKILL.md`:
-   - lines 18-29 (`- **One path, never a search.**` through `never a workaround.`) become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``;
-   - line 202, the version block's first line, becomes the line in the block below;
+   - lines 18-29 (`- **One path, never a search.**` through `never a workaround.`) become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``;
    - lines 95-96, `**Red stops everything**, and since 2026-10-09 that is a refusal rather than a sentence:` becomes `**Red stops everything**, and that is a refusal rather than a sentence:`;
    - lines 437-441, the `Record what this stage verified …` paragraph is deleted.
 
-   In `skills/fankeel-land/SKILL.md`, line 202:
-
-   ```md
-   node <plugin>/scripts/version.js              what every place version.js finds says
-   ```
-
-4. Run them and watch them pass: the step-2 list and `node --test tests/skill-size.test.js tests/version.test.js tests/version-prose.test.js`; the check prints `0`.
-5. Commit: message `docs: land skill names what version.js finds, not a count`.
+4. Run them and watch them pass: the step-2 list and `node --test tests/skill-size.test.js`. The `eighteen places` line (`skills/fankeel-land/SKILL.md:202`) is not this task's: 51f9c2ea already changed it on main, and the merge into this worktree brought it in. Run `grep -c "eighteen places" skills/fankeel-land/SKILL.md` → `0` and leave the line alone.
+5. Commit: message `docs: land skill drops its dated anecdote and the context.js paragraph`.
 
 ## Task 13: design 瘦身（被 task-20261104T110354 卡住）
 
@@ -1096,7 +1089,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 - Modify: `docs/02-architecture/pipeline.md:550-606` — `### design` 收下兩則軼事
 
 **Interfaces:**
-- Consumes: `PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）
+- Consumes: `entry-context`（Task 16）、`PLUGIN_PATH`（Task 3）、`2026-11-04-skill-slim-eval-before.json`（Task 2）
 - Produces: `slim:design`
 
 **Dispatch:** implementer, opus, high — the architectural floor.
@@ -1111,7 +1104,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 
    `BLOCKED`: return it, change nothing; the build session rebases and resends. Line numbers as of `55ebc1ac`.
 2. Run the Task 4 step-2 command with `fankeel-design` (it finds tests/design-skill.test.js, tests/design-widths.test.js and others) and run them green first.
-3. In `skills/fankeel-design/SKILL.md`: lines 18-29 become `` - `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。 ``; lines 297-301 (`Record what this stage verified …`) are deleted; lines 219-229 become the block below. The mockup agent pinned to `opus` (lines 120-122) is untouched.
+3. In `skills/fankeel-design/SKILL.md`: lines 18-29 become `` - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。 ``; lines 297-301 (`Record what this stage verified …`) are deleted; lines 219-229 become the block below. The mockup agent pinned to `opus` (lines 120-122) is untouched.
 
    In `skills/fankeel-design/SKILL.md`:
 
@@ -1154,7 +1147,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 
    ```js
    // The `<plugin>` rules live once, as PLUGIN_PATH in lib/stages.js, printed
-   // into the init block and every stage agent's brief (2026-11-04). A SKILL.md
+   // into every stage agent's brief and skills/fankeel/SKILL.md `## Script paths` (2026-11-04). A SKILL.md
    // that carries its own copy again is the drift that replaced: ten copies in
    // four wordings. So the bullet is not compared any more; it is refused.
    function writeSkill(dir, name, lines) {
@@ -1165,7 +1158,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    test('a SKILL.md carrying a One path bullet is named and the run fails; the pointer line is not', () => {
      const dir = tmp('fankeel-skillscli-');
      nameEveryCoreScript(dir);
-     writeSkill(dir, 'a', ['- `<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。']);
+     writeSkill(dir, 'a', ['- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。']);
      assert.deepEqual(run(dir).findings.filter((f) => f.tag === 'one-path'), []);
      writeSkill(dir, 'b', [
        '- **One path, never a search.** `<plugin>` is two directories up from this',
@@ -1198,7 +1191,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 
    ```js
    // The `<plugin>` rules live once, as PLUGIN_PATH in lib/stages.js, which
-   // lib/render.js prints into the init block and every stage agent's brief.
+   // lib/render.js prints into every stage agent's brief, and skills/fankeel/SKILL.md says word for word in `## Script paths`.
    // Ten SKILL.md files carried them in four wordings before (2026-11-04), so a
    // copy is refused rather than compared.
    const ONE_PATH = 'One path, never a search';
@@ -1332,6 +1325,39 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    That row goes in `docs/README.md`; when `regressed` is non-empty the row's last clause says which instead.
 7. Commit the three files: message `docs: skill-slim eval after, compared with before`.
 
+## Task 16: 每站入口印完整的 context.js add 指令
+
+**Files:**
+- Modify: `scripts/task.js:806-829` — `openingLines` 在結尾句前印完整 `context.js add` 指令
+- Test: `tests/stage-entry-context.test.js`
+- Read: `tests/task-control.test.js` — 在暫存專案跑 `task.js stage` 的樣式
+
+**Interfaces:**
+- Consumes: `PLUGIN_PATH`（Task 3）
+- Produces: `entry-context` — `task.js start|task|stage` 的輸出含一行 `context.js add "<fact>" --at <path:line> --session <id>`，無論上一站有沒有記下事實
+
+**Dispatch:** implementer, opus, high — the architectural floor.
+
+The seven stage skills lose their `context.js add` paragraph (Tasks 5, 6, 7, 9, 12, 13), and the brief header (Task 3) prints it only when `context.md` is non-empty; `scripts/task.js`'s own reminder (lines 1034-1036) prints only when the previous stage recorded nothing. So an in-session first stage has nobody saying how to record. A command's output is not under `BLOCK_CAP`, so the whole command is said at every stage entry.
+
+1. Write the failing test. In `tests/stage-entry-context.test.js`, read how `tests/task-control.test.js` runs `task.js stage` in a temporary project and follow it for the setup; the assertion is the whole point:
+
+   ```js
+   assert.match(out, /context.js add "<fact>" --at <path:line> --session [0-9a-f-]{36}/);
+   ```
+
+   for `task.js stage survey` and `task.js stage build`, run against a session whose `context.md` is empty and again against one whose `context.md` lists a fact — both print the line.
+2. Run it and watch it fail: `node --test tests/stage-entry-context.test.js`.
+3. In `scripts/task.js`, `openingLines`, just before `lines.push('', '進到這一站後在同一回合開工，不要先收回合。');`, add:
+
+   ```js
+       lines.push('', 'context: record each fact you read that a later stage needs again: `node ' + posix(path.join(__dirname, 'context.js')) + ' add "<fact>" --at <path:line> --session ' + id + '`');
+   ```
+
+   If the file names its own `scripts/` directory differently in the lines it already prints, follow that; the line must contain the literal `context.js add "<fact>" --at <path:line> --session`.
+4. Run it and watch it pass: `node --test tests/stage-entry-context.test.js tests/task-control.test.js tests/task-stage.test.js`, then every test that greps `task.js` output for an exact line count: `grep -ln "openingLines|task.js.*stage" tests/*.js`.
+5. Commit: message `feat: task.js prints the whole context.js add command at every stage entry`.
+
 ## Coverage
 
 | promise | task |
@@ -1341,18 +1367,18 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 | 基準：全部 14 個案例各用 `node scripts/eval.js <case> --model sonnet --runs 1 --max-budget-usd 1 --json …` 跑一次，結果存成 `docs/90-agent/reports/2026-11-04-skill-slim-eval-before.json`，旁邊附一份 `.md` 摘要（每案通過與否、花費）。 | Task 2 |
 | 瘦身後用同樣的指令再跑一次，存成 `…-eval-after.json` 與 `.md`。原本通過、之後變成失敗的案例，不能 land。 | Task 15 |
 | 「One path／No fallback／A missing script」三段合成 `lib/stages.js` 的 `PLUGIN_PATH` 一個常數，這是唯一的定義。`lib/render.js` 把它渲染進 `renderBrainBrief`；`skills/fankeel/SKILL.md` 有一段 `## Script paths`，內容由測試斷言和 `PLUGIN_PATH` 逐字相同（摺疊空白後比對）。不放進每站注入區塊，也不放進 INIT 區塊：前者 land 已用到 2396/2400（`BLOCK_CAP`）；後者只在 `/fankeel` 且沒有 active entry 時注入，而且要提高 `tests/render.test.js:583` 明文不准事後提高的上限。這是 plan 站 reviewer 指出後，使用者做的選擇。 | Task 3（常數、brief 一行、`## Script paths` 與逐字比對；`tests/plugin-path.test.js` 另斷言 INIT 與每站區塊都不含它） |
-| 十個 SKILL.md（ask、audit、build、design、init、land、plan、retro-all、survey、verify）刪除這三段，只留一句：「`<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。」 | Tasks 4, 5, 6, 7, 9, 12, 13 |
+| 十個 SKILL.md（ask、audit、build、design、init、land、plan、retro-all、survey、verify）刪除這三段，只留一句：「`<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。」 | Tasks 4, 5, 6, 7, 9, 12, 13 |
 | `scripts/skills-check.js` 原本檢查「十份內文一致」，改成「任何 SKILL.md 都不得含 `One path, never a search`」。`tests/skills-cli.test.js:115-175` 一併改寫。 | Task 14 |
-| `context.js add` 段落從七個 stage skill 刪除。`lib/render.js:761` 那一行改帶完整的指令形 `"<fact>" --at <path:line> --session <id>`。in-session 的 stage 則已由 `task.js stage` 印出提示。`agents/*.md` 不在範圍內。 | Task 3（`:761` 與 `tests/context-facts-required.test.js`）；Tasks 5, 6, 7, 9, 12, 13（刪段） |
+| `context.js add` 段落從七個 stage skill 刪除。`lib/render.js:761` 那一行改帶完整的指令形 `"<fact>" --at <path:line> --session <id>`。in-session 的 stage 則已由 `task.js stage` 印出提示。`agents/*.md` 不在範圍內。 | Task 3（`:761` 與 `tests/context-facts-required.test.js`）；Tasks 5, 6, 7, 9, 12, 13（刪段）；Task 16（站入口印完整指令）；Task 5（`tests/skills.test.js:157-160` 改指 `task.js`） |
 | build brief 最接近 `BRIEF_MAX`（9500，`lib/render.js:784`），所以 `PLUGIN_PATH` 在 brief 裡必須 ≤ 300 字元；`tests/brief.test.js` 要照樣綠燈。 | Task 3 |
 | 保留：`:251-448` 的路線與 gate 程序、`:654-785` 的入口與提問、不變量、安全邊界、`:1074` 以後的 scope guard。 | Task 11（step 3 逐項列出保留的段落） |
 | 搬走：registry 欄位逐條說明 → `reference/registry.md`；文件角色表與三種 shape → `reference/documents.md`；Calibration 四條 ALWAYS 的成因表、Subagents 的量測與宿主行為 → `reference/subagents.md`；帶日期的軼事（如 Seventeen questions）跟著它說明的段落一起搬。 | Task 10（先抄進三頁，含 Calibration 成因表、`ALWAYS[3]` 兩半與 Seventeen questions、35／8 的軼事）；Task 11（再刪、換指標） |
-| 寫死的版本號（2.1.302／2.1.314、TokenBar v1.4.1）如果是在描述觀察日，就留下並註明日期；如果是在描述 repo 狀態，就改成指令。 | Task 10（2.1.302／2.1.314 隨段落搬並註日期）、Task 11（TokenBar v1.4.1 留在主 skill 並註日期）；Task 4（init）；Task 12（land 的 eighteen places 改成指令） |
+| 寫死的版本號（2.1.302／2.1.314、TokenBar v1.4.1）如果是在描述觀察日，就留下並註明日期；如果是在描述 repo 狀態，就改成指令。 | Task 10（2.1.302／2.1.314 隨段落搬並註日期）、Task 11（TokenBar v1.4.1 留在主 skill 並註日期）；Task 4（init）；（land 的 eighteen places 已由 main 的 51f9c2ea 改好，Task 12 不動） |
 | dispatch 模型規則只在主 skill 寫一句（`dispatch.floor`，預設 sonnet，architectural 至少 opus）。stage skill 一律只引用 `dispatch.floor`。verify 的 confirmer 用 opus 是刻意的，保留。 | Task 11（主 skill 一句）；Tasks 5, 7, 9（stage skill 只引鍵名，verify confirmer 不動） |
 | `tests/skill-size.test.js` 中 `fankeel` 的上限從 66800 降到 30000。 | Task 14 |
 | 三份 `skills/{fankeel-audit,fankeel-build,fankeel-plan}/rationale.md` 整份搬到 `docs/90-agent/reference/rationale-{audit,build,plan}.md`。`tests/skills.test.js:182,244-255` 的同資料夾耦合要一起改，改成檢查 reference 裡的檔案存在、標題一致；`docs/02-architecture/pipeline.md:1123` 的連結也要改。 | Tasks 5, 6, 7（搬檔與 `tests/rationale.test.js`）；Task 8（`pipeline.md:1123` 等連結與收緊） |
-| 七個 stage SKILL.md 裡的量測與日期軼事搬到對應的 reference 頁。`land:202` 的「eighteen places」改成「version.js 找到的每一處」。 | Tasks 5, 6, 7, 9, 12, 13 |
+| 七個 stage SKILL.md 裡的量測與日期軼事搬到對應的 reference 頁。`land:202` 的「eighteen places」已由 main 的 51f9c2ea 改成「every place it finds」，本計畫不再動。 | Tasks 5, 6, 7, 9, 12, 13 |
 | 每個 stage skill 的 CAPS 降到瘦身後實測值往上取整到 100。 | Task 14 |
-| `skills/fankeel-design/SKILL.md` 要等 task-20261104T110354 land 才能動。`skills/fankeel/SKILL.md:374-411` 與 `skills/fankeel-land/SKILL.md:202` 要等 task-20261104T110310 land，之後 rebase 再動。這三處排在 build 最後一組。 | Tasks 10, 11, 12, 13（每個的第一步檢查 land record，沒有就 BLOCKED） |
+| `skills/fankeel-design/SKILL.md` 要等 task-20261104T110354 land 才能動。`skills/fankeel/SKILL.md:374-411` 與 `skills/fankeel/SKILL.md:374-411`（land 的 `:202` 已隨 main 合進）要等 task-20261104T110310 land，之後 rebase 再動。這三處排在 build 最後一組。 | Tasks 10, 11, 12, 13（每個的第一步檢查 land record，沒有就 BLOCKED） |
 | 發版：feature，升 minor。 | struck — land 階段用 `scripts/version.js` 升 minor，不是 build 任務 |
 | 不納入：判決 D 列的 `agents/fankeel-brain.md` build 專段（:29、:36、:128-130、:138-140）改由 `lib/render.js` 渲染——build brief 離 `BRIEF_MAX` 最近，使用者在 design 選擇記成 TODO。 | struck — 範圍外，TODO 已由 `b825040e` 記下 |
