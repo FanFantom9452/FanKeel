@@ -19,7 +19,7 @@ test('no station css rule sets real text under 11px', () => {
         const css = fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
             const size = /(?:^|[;\s])font-size:\s*(\d+(?:\.\d+)?)px/.exec(m[2])
-                || /(?:^|[;\s])font:[^;]*?(?:^|\s)(\d+(?:\.\d+)?)px(?=[\s/;]|$)/.exec(m[2]);
+                || /(?:^|[;\s])font:\s*(?:[^;]*?\s)?(\d+(?:\.\d+)?)px(?=[\s/;]|$)/.exec(m[2]);
             if (!size || parseFloat(size[1]) >= 11) continue;
             const sels = m[1].split(',').map((s) => s.trim());
             if (sels.every((s) => ALLOW.some((a) => a.test(s)))) continue;
