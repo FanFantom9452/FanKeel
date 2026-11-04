@@ -66,7 +66,8 @@ function emitCommit(root, mine, payload, stop) {
     // A warn-mode verdict carries no decision and must not swallow the pre-answer ask: one output holds both.
     if (stop && !verdict.permissionDecision) verdict = Object.assign({}, verdict, { permissionDecision: 'ask', permissionDecisionReason: stop });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: verdict }));
-    return true;
+    // 'ask' when the pre-answer ask is the output; true when the scan's own verdict is.
+    return stop && verdict.permissionDecisionReason === stop ? 'ask' : true;
 }
 
 function main(raw) {
@@ -152,12 +153,14 @@ function main(raw) {
         }
         // docs/03-decisions/2026-11-05-away-entrance.md: what this task waits
         // for, read by the band, the Pane and the phone. Written before the ask
-        // goes out; a write that fails costs the summary, never the ask.
-        if (hit) {
-            try { registry.setStopped(root, payload.session_id, hit, command); } catch (e) { /* housekeeping */ }
-        }
-        if (!emitCommit(root, mine, payload, stop) && stop) {
+        // is out; a write that fails costs the summary, never the ask.
+        // A denying scan verdict replaces the ask, so nothing is waiting then.
+        const emitted = emitCommit(root, mine, payload, stop);
+        if (!emitted && stop) {
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: stop } }));
+        }
+        if (hit && (!emitted || emitted === 'ask')) {
+            try { registry.setStopped(root, payload.session_id, hit, command); } catch (e) { /* housekeeping */ }
         }
         return;
     }

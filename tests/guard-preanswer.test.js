@@ -105,6 +105,7 @@ test('a sensitive-scan verdict on a commit beats the pre-answer ask, chained wit
     assert.equal(out.permissionDecision, 'deny');
     assert.doesNotMatch(out.permissionDecisionReason, /pre-answered/);
     assert.match(out.permissionDecisionReason, /plan\.md:1/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8')).stopped, undefined);
     assert.equal(shell(root, 'git push origin main').hookSpecificOutput.permissionDecision, 'ask');
 });
 
@@ -121,6 +122,7 @@ test('a warn-mode sensitive verdict keeps its warning and does not swallow the p
     assert.equal(out.permissionDecision, 'ask');
     assert.match(out.permissionDecisionReason, /pre-answered/);
     assert.match(out.additionalContext, /plan\.md:1/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8')).stopped.kind, 'push');
 });
 
 test('a hard stop records what the task waits for on the entry', () => {
