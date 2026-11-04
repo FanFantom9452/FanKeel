@@ -174,3 +174,55 @@ test('the composer controls are 48px: mic, send, the field\'s gmic, the textarea
     assert.match(css, /\[data-block="m-detail-att"\] \.cmp-field \.gmic\{width:48px;height:48px/);
     assert.match(css, /\[data-block="m-detail-att"\] textarea\{min-height:48px/);
 });
+
+// red when: a poll that fails inside the 5 s hold throws in the timer chain, so the answer is never sent
+test('boot: the station going offline during the 5 s hold still sends the answer', async () => {
+    let down = false;
+    const page = boot({ hash: '#/ask', fetch: (url) => (down && url === '/station/mobile.json' ? Promise.reject(new Error('lost')) : routed(url)) });
+    await settle();
+    page.fire('click', tap({ 'data-action': 'open-gate', 'data-id': 'g1' }));
+    page.fire('submit', submit(sheetForm('g1')));
+    down = true;
+    page.fire('click', tap({ 'data-act': 'retry' }));
+    await settle();
+    assert.match(page.app.innerHTML, /data-block="m-offline"/);
+    for (let i = 0; i < 5; i++) page.second();
+    assert.equal(page.posts(), 1, 'the answer goes out although the page is offline');
+});
+
+// red when: answering a second gate inside the hold drops the first answer
+test('boot: a second answer inside the hold does not lose the first', async () => {
+    const two = mobile.mobileModel({ registries: [{ root: '/ws/fankeel', profiles: {}, sessions: ['g1', 'g2'].map((id) =>
+        row({ sessionId: id, task: '等你 ' + id, pending: { questions: Q, at: Date.now() - 60e3, until: Date.now() + 600e3 } })) }] }, Date.now(), 'h');
+    const page = boot({ hash: '#/ask', fetch: (url) => (url === '/station/mobile.json' ? reply(200, two) : reply(201, '')) });
+    await settle();
+    page.fire('click', tap({ 'data-action': 'open-gate', 'data-id': 'g1' }));
+    page.fire('submit', submit(sheetForm('g1')));
+    page.second();
+    page.fire('click', tap({ 'data-action': 'open-gate', 'data-id': 'g2' }));
+    page.fire('submit', submit(sheetForm('g2')));
+    for (let i = 0; i < 6; i++) page.second();
+    await settle();
+    const ids = page.calls.filter((c) => c.url === '/answer').map((c) => String(c.init.body).match(/id=(g\d)/)[1]).sort();
+    assert.deepEqual(ids, ['g1', 'g2']);
+});
+
+// red when: a refused or lost POST /answer leaves the sheet closed with no reason on its line
+for (const [name, fetch, want] of [
+    ['refused', (url) => (url === '/answer' ? reply(409, 'gate closed') : routed(url)), /測站沒收下（409）：gate closed/],
+    ['lost', (url) => (url === '/answer' ? Promise.reject(new Error('lost')) : routed(url)), /沒送到：可以再按一次/],
+]) {
+    test('boot: a ' + name + ' answer opens the sheet again with the reason on its line', async () => {
+        const line = { textContent: '' };
+        const page = boot({ hash: '#/ask', fetch: (url) => fetch(url), query: (s) => (s === '#gate-card .gc-st' ? line : null) });
+        await settle();
+        page.fire('click', tap({ 'data-action': 'open-gate', 'data-id': 'g1' }));
+        page.fire('submit', submit(sheetForm('g1')));
+        for (let i = 0; i < 5; i++) page.second();
+        await settle();
+        assert.equal(page.posts(), 1);
+        assert.match(page.app.innerHTML, /data-block="m-ask-sheet"/);
+        assert.doesNotMatch(page.app.innerHTML, /m-undo/);
+        assert.match(line.textContent, want);
+    });
+}

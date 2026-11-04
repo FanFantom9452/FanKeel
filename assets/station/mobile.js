@@ -1852,6 +1852,9 @@
             if (!answers) { say.textContent = t('gate.needAll'); return; }
             var keys = Object.keys(answers);
             var h = { g: g, answers: answers, left: UNDO_S, timer: null };
+            // Only one answer is held: an earlier one still inside its five seconds goes out now.
+            var prev = st.held;
+            if (prev) { if (win.clearTimeout) win.clearTimeout(prev.timer); send(prev); }
             st.held = h;
             st.ui.gate = null;
             st.ui.undo = { label: keys.length === 1 ? String(answers[keys[0]]) : t('undo.many', { n: keys.length }), task: g.task || '', s: UNDO_S };
@@ -1861,7 +1864,7 @@
                     if (st.held !== h) return;
                     h.left -= 1;
                     if (h.left > 0) {
-                        st.ui.undo.s = h.left;
+                        if (st.ui.undo) st.ui.undo.s = h.left;
                         var s = d.querySelector ? d.querySelector('.ut .ut-s') : null;
                         if (s) s.textContent = t('undo.s', { n: h.left });
                         tick();
