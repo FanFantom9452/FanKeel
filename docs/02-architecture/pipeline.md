@@ -114,7 +114,7 @@ so far:
   - decided 12h for stale, not 24h - survives a night, not a forgotten window
 
 also in progress:
-  - retune the 5h ramp @ design  (touched: statusline.ps1)  << overlaps: statusline.ps1
+  - retune the 5h ramp @ design  (touched: statusline.ps1)  << overlaps: statusline.ps1 — tell the user before editing these again, name this task, let them decide
   - triage the colour issues @ survey  (touched: README.md)  (last seen 16d ago)
 
 <plugin> = C:/Users/you/.claude/plugins/cache/fankeel/fankeel/0.31.0
@@ -250,7 +250,7 @@ reference root: `tests/resume.test.js:331`, `assert.ok(worst < 2600`. The 43
 characters of headroom are about two more profile keys.
 
 `tests/render.test.js` caps a narrower thing, the seven stage preambles alone,
-under 2,400 — `tests/render.test.js:569`, `assert.ok(size < 2400` — and a wider
+under 2,400 — `tests/render.test.js:578`, `assert.ok(size < 2400` — and a wider
 one, the whole worst-case block those preambles sit inside, five notes, a
 second session, a compacted transcript, none of which a resume answer ever
 carries, is capped separately under 3,100 in the same file:
