@@ -6,7 +6,7 @@ source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, scripts/ledger
 
 # fankeel-plan — why
 
-The reasons behind the rules in [SKILL.md](SKILL.md), under the same headings.
+The reasons behind the rules in [SKILL.md](../../../skills/fankeel-plan/SKILL.md), under the same headings.
 Read the skill for what to do; read this when a rule looks wrong and you want
 to know what it cost to learn it.
 
@@ -26,9 +26,9 @@ spec sections.
 The interface column is the only channel between groups so that what one
 writer had to conclude is written where the next can read it, rather than
 assumed by a writer that never saw it. 8 tasks is the design's own number
-(`docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md` §5), and the
+(`docs/99-archive/2026-11-01-professor-ci-tiers-design.md` §5), and the
 first index written to this shape is
-`docs/90-agent/plans/2026-11-02-professor-index.md`.
+`docs/99-archive/2026-11-02-professor-index.md`.
 
 ## Global Constraints is generated, not remembered
 
@@ -65,6 +65,10 @@ last place before the work goes out that anyone sees them.
 An `in-session` task announces nothing: nothing goes out, so there is no spend
 to disclose.
 
+2026-09-06: a reviewer that needed `tokens` and was not told it lived in
+`lib/context.js` ran `find /` and sat 38 minutes. That is what a `Read:` line
+keeps an implementer from.
+
 ## Every code fence names its file
 
 The fence rule is mechanical on purpose. A person reading the plan knows that
@@ -72,6 +76,11 @@ The fence rule is mechanical on purpose. A person reading the plan knows that
 not, and the Files block was the contract it held to. Naming the file beside
 the code costs the author one backticked path and gives `lint` something it
 can check, which is the tier this belongs at.
+
+2026-09-06: a fence introduced with a function name alone — "In `gather()`,
+add:" — is how Task 7 of the 2026-09-06 station plan carried a `render()`
+snippet for a file its Files block never listed, and how the implementer,
+correctly, built around it.
 
 ## Coverage, then lint, then a reviewer — before the gate
 
@@ -85,3 +94,6 @@ every design in `docs/90-agent/plans`. The reviewer is the judgement the other t
 cannot make, and it is the one superpowers already runs at this point — a
 plan-document reviewer for completeness and spec alignment. It costs a sonnet
 dispatch of a few minutes; the return trips it replaces cost hours.
+
+2026-09-06: area-level coverage — "Curve → Task 4" — is what let three bullets
+of one area drop on 2026-09-06 while the area read as covered.

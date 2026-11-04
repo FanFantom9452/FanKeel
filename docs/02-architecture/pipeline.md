@@ -114,7 +114,7 @@ so far:
   - decided 12h for stale, not 24h - survives a night, not a forgotten window
 
 also in progress:
-  - retune the 5h ramp @ design  (touched: statusline.ps1)  << overlaps: statusline.ps1
+  - retune the 5h ramp @ design  (touched: statusline.ps1)  << overlaps: statusline.ps1 — tell the user before editing these again, name this task, let them decide
   - triage the colour issues @ survey  (touched: README.md)  (last seen 16d ago)
 
 <plugin> = C:/Users/you/.claude/plugins/cache/fankeel/fankeel/0.31.0
@@ -250,11 +250,11 @@ reference root: `tests/resume.test.js:331`, `assert.ok(worst < 2600`. The 43
 characters of headroom are about two more profile keys.
 
 `tests/render.test.js` caps a narrower thing, the seven stage preambles alone,
-under 2,400 — `tests/render.test.js:569`, `assert.ok(size < 2400` — and a wider
+under 2,400 — `tests/render.test.js:578`, `assert.ok(size < 2400` — and a wider
 one, the whole worst-case block those preambles sit inside, five notes, a
 second session, a compacted transcript, none of which a resume answer ever
-carries, is capped separately under 3,000 in the same file:
-`tests/render.test.js:519`, `assert.ok(got.worst < 3000`. The
+carries, is capped separately under 3,100 in the same file:
+`tests/render.test.js:528`, `assert.ok(got.worst < 3100`. The
 range is `renderResume` measured against the same reference plugin root
 `tests/reference-size.js` now defines for both files, and **each class over its
 own route** — a `bounded` task never reaches `audit`, so pairing every class
@@ -603,6 +603,12 @@ answer to the role's problem. The mockup marks who sees each block with `data-ro
 main control with `data-action`, draws each data block with typical and extreme
 values, and `scripts/render.js --layout` reports any block that overflows,
 is clipped without an ellipsis, or crosses another.
+
+Why the design criteria carry a row on the artefact: unit tests each passed on
+2026-09-06 while a station row's cost cell and the curve under it disagreed by
+a factor of three, because no criterion had named the artefact. That curve was
+deleted on 2026-09-08 and the criterion outlived it — the same row was met by
+reading a total out of the rendered page and summing the field it came from.
 
 ### plan
 
@@ -1120,7 +1126,7 @@ reading session. A landed plan is a different question: everything it named
 exists or git has seen it deleted, and nobody has come back to it. That is a
 settle period, and it is three days. A plan that declares itself `design-intent`
 is not judged at all — why, and what a reader does with its named files
-instead, is in [`skills/fankeel-audit/rationale.md`](../../skills/fankeel-audit/rationale.md).
+instead, is in [`docs/90-agent/reference/rationale-audit.md`](../90-agent/reference/rationale-audit.md).
 Sharing one number made the landed check unable to fire on a repository younger
 than a fortnight, which is every repository for its first two weeks. An explicit
 `--since` still sets both, so `--since 0` shows everything either one is holding

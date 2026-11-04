@@ -154,10 +154,8 @@ test('the design skill carries the ladder, first rung first', () => {
 });
 
 // docs/90-agent/plans/2026-10-02-docs-writer-design.md §2.
-test('survey and design record what they read in context.md before the report', () => {
-  for (const name of ['fankeel-survey', 'fankeel-design']) {
-    assert.match(read(name), /`node <plugin>\/scripts\/context\.js add "<fact>" --at <path:line> --session <id>`/, name);
-  }
+test('stage entry prints the whole context.js add command', () => {
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'task.js'), 'utf8'), /context.js add "<fact>" --at <path:line> --session/);
 });
 
 test('the entry skill points at the audit skill rather than repeating it', () => {
@@ -179,7 +177,7 @@ test('every place that teaches the Blocked/Watch convention names all four condi
   }
   const prose = [
     ['docs/development.md', path.join(ROOT, 'docs', '01-guide', 'development.md'), '### <timing>` heading'],
-    ['skills/fankeel-audit/rationale.md', path.join(DIR, 'fankeel-audit', 'rationale.md'), 'One routed to `## Blocked`'],
+    ['docs/90-agent/reference/rationale-audit.md', path.join(ROOT, 'docs', '90-agent', 'reference', 'rationale-audit.md'), 'One routed to `## Blocked`'],
   ];
   for (const [label, file, anchor] of prose) {
     const flat = fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
@@ -238,66 +236,6 @@ test('every stage skill states when it is done', () => {
     assert.match(read(want), /\*\*Done when\*\*/, want + ' states no stopping condition');
   }
 });
-
-// A stage skill is read once on entering its stage, so what it costs to re-read
-// is what the injected pointer line is worth. Three skills keep the procedure in
-// SKILL.md and the reasons in a rationale.md beside it, under the same headings,
-// so a reader looking for the why of a section finds it under the section's own
-// name — a human reader, opening files. A model handed the skill by invoking it
-// does not: 0 of 4 followed the link, measured 2026-09-15. So what is asserted
-// below is that the pointer is well formed, never that anything follows it, and
-// these tests stay green while the thing they exist for does not happen — an
-// open decision in TODO.md. The other four stage skills have no rationale to move — measured
-// 2026-09-05, design, verify and land carry none and survey carries 25 lines of
-// 266 — so they are not in this list, and adding one is a design decision.
-const SPLIT = ['fankeel-build', 'fankeel-plan', 'fankeel-audit'];
-for (const n of SPLIT) {
-  test(n + ': the rationale sits beside the skill under the same headings', () => {
-    const file = path.join(DIR, n, 'rationale.md');
-    assert.ok(fs.existsSync(file), n + ' has no rationale.md');
-    const skill = read(n);
-    const why = fs.readFileSync(file, 'utf8');
-    // One link, in the preamble, as the one sentence the plan gives — after the
-    // `**Done when**` paragraph, because that is where a reader entering the
-    // stage is still reading. The mirrored headings are the index, so a second
-    // link is a second place for the path to go stale.
-    const links = skill.match(/\[rationale\.md\]\(rationale\.md\)/g) || [];
-    assert.equal(links.length, 1, n + ' links rationale.md ' + links.length + ' times; one, in the preamble');
-    const SENTENCE = 'Why each rule is what it is, under the same headings: [rationale.md](rationale.md).';
-    const at = skill.indexOf(SENTENCE);
-    assert.ok(at >= 0, n + ' lacks the link sentence the plan gives verbatim');
-    assert.ok(at > skill.indexOf('**Done when**'), n + ' links rationale.md before its Done when paragraph');
-    // Every `## ` and `### ` in the rationale is a heading the skill has, same
-    // text, and they run in the skill's order: a reader who found a section in
-    // one file finds it in the same place in the other.
-    const isHead = (l) => /^#{2,3} /.test(l);
-    const own = skill.split(/\r?\n/).filter(isHead);
-    const heads = why.split(/\r?\n/).filter(isHead);
-    assert.ok(heads.length >= 1, n + ' rationale.md has no headings');
-    let last = -1;
-    for (const h of heads) {
-      const i = own.indexOf(h);
-      assert.ok(i >= 0, n + ' rationale.md heading is not in SKILL.md: ' + h);
-      assert.ok(i > last, n + ' rationale.md heading is out of SKILL.md order: ' + h);
-      last = i;
-    }
-    // It names the code the skill names and defers to the skill, so docs-audit
-    // grades it against the same code and never pairs the two. Both halves are
-    // asserted: a rationale naming only the skill would be graded against
-    // nothing, and one naming only the code would pair with the skill.
-    const fm = frontmatter(why);
-    assert.ok(fm && fm.source_of_truth, n + ' rationale.md declares no source_of_truth');
-    const csv = (s) => s.split(',').map((x) => x.trim());
-    const declared = csv(fm.source_of_truth);
-    assert.ok(declared.includes('skills/' + n + '/SKILL.md'), n + ' rationale.md does not defer to its SKILL.md');
-    for (const p of csv(frontmatter(skill).source_of_truth)) {
-      assert.ok(declared.includes(p), n + ' rationale.md does not name ' + p + ', which its SKILL.md does');
-    }
-    // scripts/version.js reads only SKILL.md and tests/version.test.js counts
-    // eleven; a twelfth version line would fail it.
-    assert.equal(fm.version, undefined, n + ' rationale.md carries a version line');
-  });
-}
 
 // The stopping condition above named one denominator: the ledger. A ledger is
 // named for a plan file, so `bounded` and `spike` — two of the three classes —
@@ -556,8 +494,10 @@ test('the delegation rule is a principle, not a list of barred stages', () => {
   // The measurement it cites is one this repository actually produced, and the
   // block says when. Two figures have already gone stale here undetected — a
   // number with no date reads as current however old it is, so the date is the
-  // part a test can hold.
-  assert.match(text, /measured 20\d\d-\d\d-\d\d/, 'the measurement block carries no date');
+  // part a test can hold. The measurement moved to subagents.md with the skill
+  // slim; the skill's dispatch section is still held to no figure.
+  const measured = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8');
+  assert.match(measured, /measured 20\d\d-\d\d-\d\d/, 'the measurement block carries no date');
 
   // Four exact figures have rotted here — 34,150, then 49,074, 49,742, 51,457 —
   // every one of them falsified by the next commit that added a test, and every
@@ -571,10 +511,11 @@ test('the delegation rule is a principle, not a list of barred stages', () => {
   // invisible to the guard that exists to bar it. It is the whole measurement
   // now: the section heading down to the sentence that pivots to the other
   // measurement, whose figures are a one-off fan-out that cannot go stale.
-  const start = text.indexOf('### Dispatch by default, never the filtering');
-  const end = text.indexOf('But that measures', start);
+  const start = measured.indexOf('## Dispatching from the main session — measured');
+  const end = measured.indexOf('But that measures', start);
   assert.ok(start !== -1 && end > start, 'the measurement section is not where the guard looks');
-  const block = text.slice(start, end);
+  const dispatchAt = text.indexOf('### Dispatch by default, never the filtering');
+  const block = measured.slice(start, end) + text.slice(dispatchAt, text.indexOf('\n## ', dispatchAt));
   assert.equal(/\d[\d,]*\s+characters/.test(block), false, 'an exact character count is back in the block');
   assert.equal(/\b\d{2},\d{3}\b/.test(block), false, 'an exact figure is back in the block');
 });
@@ -1155,8 +1096,8 @@ test('fankeel: invariant 6 names the profile\'s guard as the user\'s own instruc
 // and nothing profile.json or judge wrote — both are new committed files a
 // reader of this section needs to know exist.
 test('fankeel: the file tree names profile.json and the judgements bucket', () => {
-  const text = read('fankeel');
-  assert.match(text, /profile\.json\s+the project's standing answers\. committed\./,
+  const text = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'registry.md'), 'utf8');
+  assert.match(text, /profile\.json\s+its profile/,
     'the tree does not name profile.json');
   assert.match(text, /judgements\/\s+what fankeel-judge answered, verbatim, dated/,
     'the tree does not name the judgements bucket');
@@ -1215,6 +1156,19 @@ test('fankeel-ask: the skill carries the whole procedure, and the main skill no 
   assert.match(body, /never opens the gate/i, 'the skill does not say the gate stays with the user');
   assert.doesNotMatch(read('fankeel'), /### The judge/,
     'the main skill still carries the judge subsection this skill now owns');
+});
+
+// /fankeel-ask, /fankeel-init and /fankeel-retro-all invoked directly get no
+// injection (hooks/inject.js startsFankeel matches /fankeel only), so neither the
+// fankeel skill's `## Script paths` nor PLUGIN_PATH reaches them; their own line
+// is all of the rule they get (verify 2026-11-04).
+test('the skills run without injection each say a missing script stops, with no fallback path', () => {
+  for (const name of ['fankeel-ask', 'fankeel-init', 'fankeel-retro-all']) {
+    const line = read(name).split(/\r?\n/).find((l) => l.includes('往上兩層')) || '';
+    assert.match(line, /缺 script 即停/, name + ' does not say a missing script stops the stage');
+    assert.match(line, /報出解析的路徑/, name + ' does not say to name the path it resolved');
+    assert.match(line, /不找替代路徑/, name + ' does not forbid a fallback path');
+  }
 });
 
 // The land skill used to open the menu unconditionally. A profile that has

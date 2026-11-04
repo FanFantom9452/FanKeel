@@ -123,7 +123,16 @@ test('a disjoint other session is listed without an overlap marker', () => {
 test('an overlapping other session is marked and names the shared paths', () => {
   const others = [entry(THEIRS, { task: 'retune the 5h ramp', claims: ['statusline.ps1'] })];
   const out = render({ mine: entry(MINE), others, now: NOW });
-  assert.match(out, /<< overlaps: statusline\.ps1$/m);
+  assert.match(out, /<< overlaps: statusline\.ps1 — /m);
+});
+
+// The CLASH instruction rides on the overlaps marker, the one text read every
+// turn, so it costs nothing without an overlap (verify 2026-11-04: it had lived
+// only in docs/90-agent/reference/registry.md).
+test('an overlapping session line tells the model to ask the user before editing again', () => {
+  const others = [entry(THEIRS, { task: 'retune the 5h ramp', claims: ['statusline.ps1'] })];
+  const line = render({ mine: entry(MINE), others, now: NOW }).split('\n').find((l) => l.includes('retune'));
+  assert.match(line, /<< overlaps: statusline\.ps1 — tell the user before editing these again, name this task, let them decide$/);
 });
 
 test('a stale disjoint session carries its age and no marker', () => {
@@ -516,7 +525,7 @@ test('the whole injection stays a readable size with everything populated', (t) 
   assert.match(drawn(heavy) || '', /^FANKEEL/, 'the fixture transcript is gone, and a missing one still renders');
   t.diagnostic('compacted: ' + compacted.name + ' at ' + compacted.worst + '; busy with no window: ' + uncompacted.name + ' at ' + uncompacted.worst);
   for (const [what, got] of [['compacted', compacted], ['busy with no window set', uncompacted]]) {
-    assert.ok(got.worst < 3000, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+    assert.ok(got.worst < 3100, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
   }
 });
 
@@ -657,7 +666,7 @@ test('a long-quiet neighbour is listed like any other, with no verdict on whethe
     others: [entry(THEIRS, { task: 'the ramp', claims: ['web'], updated: ago(3 * 24 * 3600e3) })],
     now: NOW,
   });
-  assert.match(out, /^ {2}- the ramp @ implement {2}\(touched: web\) {2}\(last seen 3d ago\) {2}<< overlaps: web$/m);
+  assert.match(out, /^ {2}- the ramp @ implement {2}\(touched: web\) {2}\(last seen 3d ago\) {2}<< overlaps: web — /m);
   assert.equal(/cold/.test(out), false);
   assert.equal(/ clear /.test(out), false);
 });

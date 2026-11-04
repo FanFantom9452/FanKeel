@@ -24,9 +24,9 @@ test('what-runs.md compact line names the host compaction', () => {
     assert.match(page, /\*\*compact\*\*：[^-]*Idle compaction/);
 });
 
-test('the fankeel skill says compact.at 350000 and above waits its turn', () => {
-    const skill = flat('skills/fankeel/SKILL.md');
-    assert.match(skill, /Claude Code 2\.1\.314 compacts a 200K\+ conversation by itself/);
+test('the registry page says compact.at 350000 and above waits its turn', () => {
+    const skill = flat('docs/90-agent/reference/registry.md');
+    assert.match(skill, /Claude Code 2\.1\.314 \(observed \d{4}-\d{2}-\d{2}\) compacts a 200K\+ conversation by itself/);
     assert.match(skill, /`\/config` → Idle compaction/);
     assert.match(skill, /never reaches it before the host does/);
 });

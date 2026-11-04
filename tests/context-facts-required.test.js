@@ -101,13 +101,29 @@ test('task.js stage warns leaving design with no facts, as it does leaving surve
 });
 
 const NO_REOPEN = 'a `path:line` that context.md already lists';
-const CARRIERS = ['plan', 'build', 'verify', 'audit', 'land'].map(s => path.join('skills', 'fankeel-' + s, 'SKILL.md'))
-    .concat(['reader', 'reviewer', 'verifier', 'judge', 'brain'].map(a => path.join('agents', 'fankeel-' + a + '.md')));
+const CARRIERS = ['reader', 'reviewer', 'verifier', 'judge', 'brain'].map(a => path.join('agents', 'fankeel-' + a + '.md'));
 
-test('every stage skill and checking agent records facts with context.js add and does not reopen listed ones', () => {
+test('every checking agent records facts with context.js add and does not reopen listed ones', () => {
     for (const rel of CARRIERS) {
         const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
         assert.match(text, /scripts\/context\.js add/, rel + ' lacks context.js add');
         assert.ok(text.includes(NO_REOPEN), rel + ' lacks the no-reopen sentence');
     }
+});
+
+// The stage skills no longer carry the paragraph (the 2026-11-04 skill slim):
+// a brief that inlines context.md says how to add to it, whole, and not to
+// reopen what it lists.
+test('a brief with facts carries the whole context.js add command and the no-reopen sentence', () => {
+    const { renderBrief } = require('../lib/render.js');
+    const root = tmp('fankeel-ctx-brief-');
+    const dir = path.join(root, '.fankeel', 'build', 'task-20260919T093012');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'context.md'), '- lib/x.js exports frob() — lib/x.js:12 @ abc1234\n');
+    const text = renderBrief({
+        mine: { sessionId: A, data: { task: 'a fixture task', stage: 'plan', active: true, started: '2026-09-19T09:30:12.345Z' } },
+        agentType: 'general-purpose', root, profile: { values: {} },
+    });
+    assert.match(text, /scripts\/context\.js add "<fact>" --at <path:line> --session <id>/);
+    assert.ok(text.includes(NO_REOPEN), text);
 });

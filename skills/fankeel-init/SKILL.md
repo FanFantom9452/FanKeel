@@ -1,7 +1,7 @@
 ---
 name: fankeel-init
 description: First-use onboarding for a project fankeel has not organised — its docs tree, raw data, TODO, directory tree, CLAUDE.md, memory and a sensitive-word list — one question at a time until the onboarding checks pass. Use when `task.js start` prints an `onboard:` line, or for /fankeel-init.
-version: 0.162.0
+version: 0.163.0
 status: current
 last_verified: 2026-10-15
 source_of_truth: scripts/onboard.js, lib/onboard.js, agents/fankeel-init-scout.md, scripts/compact-window.js, hooks/compact.ts
@@ -17,12 +17,7 @@ as the present and repeats as fact.
 先不要 or 下次再說, or `node <plugin>/scripts/onboard.js --full --root <project>`
 exits 0. Short of that, name the failed checks.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 - **`<project>` is the task's project**, the path the `onboard:` line names —
   never the workspace root above it unless that is the project.
   `docs.json`, the TODO, the tree and the profile belong to `<project>`;

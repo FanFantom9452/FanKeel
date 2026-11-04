@@ -8,21 +8,36 @@ source_of_truth: lib/docs.js, lib/map.js, lib/profile.js, lib/requires.js, scrip
 
 The docs tree, the role each bucket carries, and why a role decides what is allowed to be out of date.
 
-`.fankeel/docs.json`, version-controlled. Each bucket is a path and a **role**,
+`<project>/.fankeel/docs.json`, version-controlled — `.fankeel/.gitignore`
+excludes what is per-machine or regenerated, `sessions/` and `map.md` and
+`build/`, the shell as `index.html` and the rest of the page under
+`station/`, and this is the one it deliberately leaves in. One
+per repository, found from the task's `project` and the files it has claimed; see
+[registry.md](registry.md#the-registry-field-by-field).
+Each bucket is a path and a **role**,
 and the role says how long a document is meant to stay true:
 
 | Role | | Allowed to be out of date |
 |---|---|---|
 | `reference` | describes the system as it is now | no |
-| `decision` | why something is the way it is, written once | yes — it is dated by definition |
+| `decision` | why something is the way it is, written once; may name code that has since gone. In a human bucket it opens with one sentence and carries 決定, 為什麼 and 放棄了什麼 headings — docs-check's decision-shape | yes — it is dated by definition |
 | `plan` | what is about to be done | until it lands, then it is archived |
 | `report` | a dated snapshot: audit, benchmark, meeting, a judge's ruling (`docs/judgements/` by default; a judgements bucket in docs.json moves it, here `docs/90-agent/judgements/`) | yes |
 | `archive` | retired; checked only that nothing current points at it | yes |
 | `fixture` | a test's own input — describes nothing about the system, checked for links and line numbers only | n/a |
-| `data` | raw data — exports, recordings, source files — not a document. `docs-check` and `docs-audit` never check it, the index and the reading batches leave it out, and it is not counted as unfiled | n/a |
+| `data` | raw data — exports, recordings, source files — not a document. `docs-check` and `docs-audit` never check it, the index and the reading batches leave it out, and it is not counted as unfiled; the map marks it as data | n/a |
 | `todo` | one TODO entry, a file under the project's entry folder. Current, but checked like a fixture: links and line numbers, never symbols or `last_verified` — its date is its own `stamp`. Left out of the index and the audit's reading batches. | no — dated by its own stamp |
 
 A `data` bucket reserves one more key, `access` — how the directory is reached when it is not on this disk, a NAS mounted on Windows being the case that raised it (TODO data-1). Its values will be a fixed list, settled when something reads it; today nothing reads it: `normalise()` in `lib/docs.js` keeps `path`, `role`, `depth` and `audience`, so `access` never reaches a reader. Owner and retention for a data location are decided but not built either: a `data` bucket will declare its path, an owner and a retention date, survey will read them, and audit will check that the path exists. The TODO entry that carried this, data-1, was closed on 2026-10-01 with nothing built; a project that needs it opens a new entry.
+
+A decision may carry `binding: true`: an ADR is a decision, not another role. At most seven stand at once — docs-check counts them, and `superseded_by` retires one.
+
+A markdown file in no bucket is reported, as unfiled rather than as an error.
+
+A bucket may carry `audience: human` or `audience: agent`: a person's page is
+short, in the user's language, and read by the user at land; an agent's is dense,
+cites `path:line`. Audience decides who a page is written for; docs-check grades
+every page by its role.
 
 A root `.ignore` holding `docs/99-archive/` keeps ripgrep — the `Grep` tool here —
 from searching it by default; naming `docs/99-archive` explicitly still searches
@@ -37,8 +52,8 @@ The three shapes that ship are `flat` (one `docs/` with a numbered series) and
 and `audience` — the folders a person reads numbered to the front (`01-guide`,
 `02-architecture`, `03-decisions`), everything written for an agent under
 `90-agent/`, and `99-archive` last. The roles are what fankeel needs, not the
-paths. What happens to a markdown file in no bucket is stated in
-[the skill](../../../skills/fankeel/SKILL.md), under *Where documents live*; it
+paths. What happens to a markdown file in no bucket is stated
+above; it
 is reported because it is the thing nobody decided the lifetime of, and so the
 one most likely to rot unnoticed. What belongs here is why the question is put that
 way: it is asked in two places — `fankeel-init`, on a project's first
@@ -467,5 +482,78 @@ Neither `docs-check` nor `docs-audit` decides that two documents contradict each
 other, because nothing mechanical can. What the sweep does is turn "read all
 forty documents looking for disagreements" into "read these two — they describe
 the same source file, and one has not been touched since before it changed".
+
+## The audit stage, in short
+
+`audit` asks one question: what is no longer true? Documents outlive the code they
+describe, and a document read as current when it is not produces a confident wrong
+answer — the failure this whole plugin exists to prevent.
+
+There are two of these, and the difference between them is how often they are
+worth running.
+
+### Every time — the check
+
+```
+node <plugin>/scripts/docs-check.js [--root <dir>] [--role reference,plan]
+```
+
+A second to run, and it reports only what can be decided mechanically: a link
+that no longer resolves, a `path:line` past the end of a file, a symbol nothing
+declares, a `path:line` whose page quoted what it meant to point at and no
+longer finds it there. Cheap enough to sit in front of every land.
+
+**What is checked depends on the document's role**, which is why the tree below is
+declared. An archive naming deleted code is an archive doing its job. A reference
+page doing the same is the bug.
+
+### Every fortnight or so — the sweep
+
+**`/fankeel-audit` is the whole pass**: it runs all five scanners, reads the
+shortlist they produce, and ends by offering the cleanup. Use it here, and use it
+on its own — it does not need a task, so it is also the way to audit a repository
+nobody is in the middle of.
+
+```
+node <plugin>/scripts/docs-audit.js [--root <dir>] [--since <days>]
+```
+
+The documentation half of the pass whose code half is three `fankeel-reviewer`
+lenses asking for cuts, and the
+same cadence: not on a typo fix, not skipped for a quarter. It asks the question
+the check cannot — a page where every reference resolves and every symbol exists
+can still describe a system that was replaced last month.
+
+| | |
+|---|---|
+| **drift** | a reference document whose subject changed after it did, by more than the window. The finding worth the fortnight. |
+| **landed plans** | a plan where everything named now exists or git has seen it deleted, and nobody has touched it for three days. A plan that declares itself `design-intent` is not judged at all — it is a statement of work not yet done, and the files it names are the ones it tells the reader to go read, not ones its being done would explain. That settle period is its own, not the drift window. Offer to archive; never move one unasked. |
+| **the index** | entries pointing at nothing, and documents the index never learned about. Both directions, because the index is maintained by hand. |
+| **diagrams** | a mermaid graph naming most of a directory is claiming to list it, so the files it leaves out read as files that do not exist. |
+| **pairs** | two reference documents describing the same source file. Not a contradiction — the shortlist of places one could live. |
+| **unresolved** | a `source_of_truth` entry naming a file that resolves to nothing. A typo and a legitimate sentence look identical while both are silent; this is what makes the typo visible. Context, not a defect. |
+| **orphans, uncovered** | documents nothing links to, and directories no document names. Context, not defects. |
+| **unfiled** | markdown sitting outside every bucket, so nothing above checked it. The fix is a bucket in `docs.json`, not an edit to the file — the file did nothing wrong. |
+| **undeclared** | a reference page with no frontmatter contract at all, so its date is whatever git recorded rather than anyone saying they read it. One line, not a list: a project that has not adopted the convention wants to hear that it exists, not to have every page named at it. |
+
+Only the first four fail the run. A command that always exits non-zero has an
+exit code that means nothing.
+
+Where no `docs.json` exists it infers the tree from the directories, so it is
+worth running on a project that never opted in.
+
+For the *code* half:
+
+| | |
+|---|---|
+| always | three `fankeel-reviewer` lenses over the whole tree, cuts only — the fankeel-audit skill names them. Its scope is over-engineering only — it says nothing about documents. |
+
+`node <plugin>/scripts/task.js show` is not the place to look for this; the audit
+rules name knip and deptry, and the rules are injected while you are in that stage.
+
+**Offer the cleanup at the gate, not before it.** A deep pass that archives
+plans, merges two pages into one source of truth and deletes orphans is a large
+change to something people navigate by memory. Report first, then ask, and let
+the first option name the files rather than the intent.
 
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

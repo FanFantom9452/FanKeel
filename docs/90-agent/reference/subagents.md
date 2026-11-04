@@ -192,7 +192,7 @@ the shape of the question: a reader is asked what a file says, a reviewer
 is asked what a diff, a table or the tree gets wrong — or, when the brief asks
 for cuts, what it could lose — and it returns only what it defeats and those
 cuts. It is one of several dispatches where nobody types a model at all —
-`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:191`, `not typed by hand`,
+`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:175`, `not typed by hand`,
 and it was added on the same branch as this sentence; the stage agent `fankeel-brain` and `fankeel-fixer` type none either —
 so the file's pin is the only floor — the literal `sonnet`, not `dispatch.floor`,
 which no reader or reviewer agent file and no hook reads to pin a model — only the
@@ -237,7 +237,7 @@ removes the residue, and the work stays in the parent — for that session, and
 written down as that session's. The plan's `**Dispatch:**` lines read
 `in-session — the user said so this session` on Task 1 and `same reason as
 Task 1` after it, the build reviewer runs in the session as a ruling recorded
-once, and the fankeel-build skill's rationale.md, under its task loop, says
+once, and the fankeel-build skill's [rationale-build.md](rationale-build.md), under its task loop, says
 what that costs and how half of it is bought back. Nothing else settles it that
 way. The host opens one tool,
 **Workflow**, on five things: `ultracode` in the prompt, ultracode on for the
@@ -821,7 +821,7 @@ newest 40, dropping an exact duplicate and replacing a fact read again at a
 new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`. The
 ordinary brief inlines the file's content — `renderBrief` and `renderBrainBrief`
 in `lib/render.js` paste it in whole under `BRIEF_MAX`; over it `fit()` keeps the
-newest facts and names the file for the rest (`lib/render.js:817`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
+newest facts and names the file for the rest (`lib/render.js:818`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
 subagent no longer has to `Read` the file itself before using what it holds.
 Every stage and every dispatched agent writes its verified facts there.
 
@@ -911,10 +911,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1304`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1305`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1297`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1298`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
@@ -1036,6 +1036,64 @@ section records them.
   edit in `isolation: "worktree"` collides with a neighbour exactly as the same
   edit in the main tree would.
   Seen: all five commits of one task landed on main; four implementer worktrees of another were left behind, merged and empty of new work, and why `commit.js` did not remove them is not in the record; a task whose `project` differs from the cwd did not occur ([report](../reports/2026-10-04-controlled-stages.md#在哪提交)). Ruled 2026-10-15: `commit.js` commits in the repository of its cwd, by design, and a task whose `project` is not the cwd is a known limit rather than an open seam — run its commit from that project's directory.
+
+## Calibration — why each always-on rule exists
+
+The four always-on rules in `lib/stages.js` (`ALWAYS`) exist because
+something specific broke without them, not for balance. The fankeel skill
+states each rule in one line; this is the break behind it.
+
+| rule | cause | Bad → Good | exemptions |
+|---|---|---|---|
+| `ALWAYS[0]` — ask with `AskUserQuestion`; option one is the approval; `(Recommended)` is a label, never a position | a real design stage ended with three numbered options in a paragraph — asking, and also the failure: the options were on screen and the user still had to type one out (`lib/stages.js`, the comment above `ALWAYS`) | Bad: "Here are three options: 1)… 2)… 3)… which would you like?" typed in prose. Good: an `AskUserQuestion` call, option one wired to advance, `(Recommended)` on whichever finding backs it | none |
+| `ALWAYS[1]` — background sits in the option descriptions, never in the stem | `background inside the question` was read as *inside the question stem*, and a design stage asked a 491-character question (`tests/stages.test.js`, the comment above this rule's test) | Bad: a one-line stem carrying the whole rationale ahead of the options. Good: a short stem, the rationale moved into the description of the option it is about | none |
+| `ALWAYS[2]` — say what you actually did, and a dispatch before it goes: how many, which model | only `survey` said what it was sending; a fan-out nobody announced is spend the user is paying for and could not see coming (`lib/stages.js`, the comment above `ALWAYS`) | Bad: naming one model in the wrap-up, after four subagents already ran. Good: "dispatching 4 readers, sonnet" stated before they go | none — covers every stage that dispatches |
+| `ALWAYS[3]` — CJK characters written directly; a code concept named in code, not translated | one real session, two failures: of seventeen `AskUserQuestion` calls, the two whose Chinese was serialised as escapes corrupted mid-word and did not parse, and the fifteen written as characters all went through; and one identifier, `overdue`, once translated, drifted to a homophone the second time it was typed — 35 times one way, 8 the other — so the two spellings read as two concepts (`lib/stages.js`, the comment above `ALWAYS`) | Bad: Chinese typed as escape sequences in a tool call, or `overdue` translated in prose. Good: the characters themselves, and the identifier as the code spells it | none |
+
+## Dispatching from the main session — measured
+
+Where a dispatch's result lands, and why the main conversation's `run_in_background` decides nothing, is under `### How the controller waits` above.
+
+**What stacks up a context is raw output arriving in it, not work being done** —
+and the fix for that is at the source, which is what every stage's `Output:` rule
+is for: measured 2026-08-26, a `| grep` kept the two lines of a full `npm test`
+run that decide it, some two thousand times better than a subagent reading it.
+
+But that measures **filtering output you have already produced**; work not yet
+done is where dispatch pays, in residue rather than money or wall-clock. The runs
+are under `## When to dispatch one` above.
+
+Delegating a wide search saves this context and nothing else; delegating something that has to report at length does not even buy that.
+
+Every reader costs a system prompt whether or not it had a distinct question.
+The test is what comes back: **if two readers would return the same shape of
+answer about different files, they are one reader with a list** — give it the
+list. Fan out on distinct questions, not on file count.
+
+## Measured in the stage skills, kept here
+
+Each line is the reason a stage skill gives for a rule. The rule stays in the
+skill; the measurement and its date live here.
+
+- survey, *A reader greps before it reads*: on 2026-09-23, 74 surveys spent
+  33% of their reads on whole files and read one file again 104 times.
+- survey, the patrol report: on 2026-10-01 a patrol that re-checked only
+  `## Ready` and part of `## Blocked`, and was relayed as a path alone, was
+  sent back by the user.
+- survey, `readGate`: on 2026-10-17 a report that counted 29 and checked 7
+  was the reason the script refuses a patrol gate with an entry unnamed.
+- verify, the suite: about fifty thousand characters, measured 2026-08-26
+  and rounded, because an exact figure is false again by the next commit that
+  adds a test — where two lines decide it.
+- verify, one reader per page: the nearest measurement — one reader per page
+  plus the diff, the inline arm asked the same joint question — put the
+  residue at about 11.46× rather than 9.2×, the money at 0.95× and the
+  wall-clock at 0.56× ([2026-09-07-join-pair.md](../reports/2026-09-07-join-pair.md)).
+- verify, the adversary's transcripts: on 2026-09-23, without the
+  `subagents:` path, the adversary ruled two re-reviews that did run as
+  self-report.
+- verify, fixes routed to build: on 2026-09-06 five unreviewed fixes landed
+  in verify.
 
 # Telling a subagent apart, when a hook has to
 

@@ -2,7 +2,7 @@
 name: fankeel-ask
 description: Interrupt the stage you are in and put one question to a stronger model — a one-shot judge whose answer is filed verbatim and then acted on. Use for /fankeel-ask, "問判官", "叫 fable", "這題我們解不開", or when a mid-stage question is worth a model above the one running the session.
 argument-hint: "[the question, in one line]"
-version: 0.162.0
+version: 0.163.0
 status: current
 last_verified: 2026-10-28
 source_of_truth: scripts/judge.js
@@ -18,18 +18,7 @@ to the user and filed with `judge.js answered`, and one line has said what the
 stage accepted. That list runs out. A second question to the judge in the same
 stage is not more diligence — it is what the one-shot shape exists to stop.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops this, named.** Say which path you resolved and
-  that it is not in this plugin install — never a guess at where it moved,
-  never a workaround.
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
 ## Nothing advertises this
 

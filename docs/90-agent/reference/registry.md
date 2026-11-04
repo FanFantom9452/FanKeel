@@ -20,7 +20,8 @@ workspace/                     <- Claude Code opened here
 ├── Waypoint/               a repository
 │   ├── .fankeel/
 │   │   ├── docs.json       its docs tree, committed with the documents
-│   │   └── profile.json    its profile — project answers, committed the same way
+│   │   ├── profile.json    its profile — project answers, committed the same way
+│   │   └── judgements/     what fankeel-judge answered, verbatim, dated
 │   └── docs/
 └── KB/
     └── .fankeel/docs.json  its own
@@ -179,8 +180,6 @@ written one — the one record carrying it, session `cb8cee7b`'s
 `{"verify":28660}`, was a stamp run by hand while the field was being built —
 for the reason under **The pair that measures it** below; since then every
 session of a process started after the install carries one.
-`skills/fankeel/SKILL.md` shows the same record without it, because that example
-is a record rather than a set of shapes.
 
 `burn` is tokens and `clock` is milliseconds, and they are the same shape for the
 same reason: the first sighting is gone the moment it is not written down, and
@@ -640,5 +639,190 @@ refuses the whole list when one path is not held.
 `run` 印一行 `shelf: moved <n> session(s), <n> build dir(s), <n> file(s) → <架子目錄>`；加 `--dry-run` 時是 `shelf: would move <n> session(s), <n> build dir(s) → <架子目錄>`，什麼都不搬。`--days N` 換掉 14 天的門檻。留在原處的（複本比對不合、目的地已經存在，或複製失敗），每筆一行 `  kept, the copy did not match: <路徑>`，結束碼是 1；索引寫不進去時印 `  index not written: <原因>`，搬移照算。`find <詞>` 每筆印 `<id>  <stage>  <task>  <檔案>`，查無時印 `shelf: nothing on the shelf matches <詞>`。`restore <id>` 把條目搬回並印 `shelf: restored <id>`，架上沒有時結束碼 2。
 
 要看整段歷史的讀者呼叫 `readAll(root, { shelf: true })`：station 歷史頁、profile、settingsuggest、`task.js show --all`、`spend`（lib/spend.js 第 120 行）。週報的 `sessionFiles` 也讀架子。`adopt` 在本地找不到條目時，先把它從架上搬回再接手。搬到架上不是刪除，skills/fankeel/SKILL.md 的不變式 4 照舊成立。
+
+# From the fankeel skill, at length
+
+## The registry, field by field
+
+Two things live under `.fankeel/`, and they have different homes — the tree
+under **Files it writes** above.
+
+**The registry** is the nearest `.fankeel/sessions/` at or above where Claude Code
+was opened, found the way git finds `.git`, stopping below the home directory. If
+there is none, it is the directory Claude Code was opened in, and that is where a
+new one gets created. One of it, at the level the projects share, so that two
+sessions in two projects can see each other.
+
+| `.fankeel/sessions/` sits at | Effect |
+|---|---|
+| the workspace holding several projects | every session opened in any of them joins one registry, and collisions between them are visible |
+| one project | that project only |
+
+Claimed paths are relative to the registry, not to where the session was opened.
+If the two differ, the injected block names both — do not guess which one a path
+is relative to.
+
+**The docs tree** is checked against its own project; pass it as `--root`:
+
+```
+node <plugin>/scripts/docs-check.js --root Waypoint
+node <plugin>/scripts/docs-audit.js --root Waypoint
+```
+
+Do not copy a tree up to the workspace — it
+belongs in the repository whose documents it describes, and it is version
+controlled there.
+
+A `claims` entry is **one file path**, recorded whole and relative to the
+registry. Nobody types one: `hooks/touch.js` adds a path the first time an edit
+lands on it, and `hooks/inject.js` adds, once a prompt, whatever git reports
+dirty since the task started — so a `sed`, a `node -e` or a build script is on
+the list too. Either way it is what happened rather than what anyone intended. An
+edit to `lib/badge.js` claims `lib/badge.js` and not `lib`. Sixty at most.
+
+`project` is the only field anyone declares: which repository, so the docs lookup
+knows whose tree applies. Ask for it only when the root holds more than one, and never
+ask for a file list — there is nothing to declare and nothing to get wrong.
+
+Fourteen more are written without anyone typing them. Five of those —
+`ended`, `model`, `usage`, `spend` and `gates` — arrive once, from
+`hooks/leave.js` when the session ends, and
+**What ending records** above has their shape; the nine below
+are the ones every session carries. `route` and `class` come from
+the class picked at `start`, `configDir` records which config directory this
+session runs under, `version` is the plugin's own `package.json` version, fixed at `start`
+or `adopt` and left alone when `task` renames the task, and `burn` is what
+each stage cost — two token counts per stage, written by the same prompt hook
+that refreshes `updated`.
+
+`land` is `{integration, push, at}`, written once by `task.js land` when the
+integration is chosen — `push` is absent unless `--push` or `--no-push` said
+so.
+
+`floor` is the class said on `start`'s own command line, and only that — a
+profile default or a `--route` sets none. `task.js route` refuses a route that
+drops any stage of that class's route; adding stages is still free. `adopt`
+copies it and `task` leaves it.
+
+`clock` is those same two slots with a wall-clock reading in place of the token
+count — epoch milliseconds, which `task.js` renders as minutes — and `waited` is
+how much of that the user spent at a gate. It is written only in a process that
+started after the manifest carried `hooks/gate.js`;
+**What a stage cost** above has why, and the run.
+
+`moves` is the order those stages came in: one `[stage, at, used]` for each
+change of stage, so a verify that went back to build and returned reads as two
+visits. Sixty at most, oldest dropped. When each part is stamped, why `burn`
+records nothing for a stage that ends in a gate while `clock` does, and what
+measures the wait, are under **What a stage cost** above.
+
+A fifteenth and sixteenth, `gateAt` and `inflight`, are transient and
+deliberately not below: `gateAt` exists only between a question going out and
+its answer arriving — a record that lacks it when the answer arrives is what the
+`gate:` line under **While the mode is on** reports — and `inflight` only while a
+stage agent runs.
+
+```json
+{
+  "task": "rework the 7d deviation colour ramp",
+  "project": "Waypoint",
+  "claims": ["Waypoint/statusline.ps1", "Waypoint/statusline.sh"],
+  "route": ["survey", "design", "build", "verify", "land"],
+  "class": "bounded",
+  "configDir": "C:\\Users\\you\\.claude",
+  "stage": "build",
+  "active": true,
+  "burn": { "survey": [120000, 342000] },
+  "clock": { "survey": [1756659679797, 1756660399797] },
+  "notes": ["ANSI 256 has no true mid green; the 46→83→120 run is the only clean path"],
+  "next": "wire the badge word into TokenBar",
+  "guard": "ask",
+  "started": "2026-08-21T15:00:00.000Z",
+  "updated": "2026-08-21T16:30:00.000Z"
+}
+```
+
+## Task memory, at length
+
+Write a note with `task.js note "..."` when a dead end is reached or a decision is
+made that would otherwise have to be rediscovered. One line, no preamble. Set
+`task.js next "..."` before pausing, and whenever what comes next stops being
+obvious.
+
+A TODO the user asks for in a controlled stage is handled that turn. Dispatch
+one `fankeel:fankeel-reader` with the user's words, to run
+`node <plugin>/scripts/todo.js list` and grep the repository for what they
+describe, returning `duplicate <id>`, `exists <path:line>` or `new`. A
+duplicate or an existing feature goes back to the user as that one line. On
+`new`, dispatch one `fankeel:fankeel-implementer`, without a worktree, with
+the user's words and `session <id>`: it runs `node <plugin>/scripts/todo.js
+new` with a body of at least 200 characters saying where it came from, what
+it should become and what counts as done, runs `todo-check.js`, writes a
+commit file — the entry's path, a blank line, the message — and returns
+`commit <file>`. Run `node <plugin>/scripts/commit.js <file>` yourself, in the
+entry's repo:
+`commit -o` takes only that path, so whatever the stage agent has staged
+stays where it was. If the implementer reports its `todo.js` refused, do not
+run it in its place; give the user the exact `!` line.
+
+The TODO may also be a hand-written `TODO.md`; the headings an entry sits under
+are `## Ready`, `## Needs a decision`, `## Blocked` and `## Watch`.
+
+## While the mode is on
+
+The hook injects the task, its notes, the other live sessions, the current
+stage's rules and the shape its report takes, before every prompt. A second hook
+sends the stage and its rules back after every answered question, because that is
+the other half of how this pipeline moves and no prompt is typed there. Follow
+them; they are not advisory.
+
+That block is long on purpose and will get longer. Input is cheap and output is
+not — every word of instruction that buys a shorter, better-shaped answer is a
+word the user does not have to read. The only limit worth keeping is whether it
+still gets read to the end.
+
+`[FANKEEL:CLASH]` means another live session has edited a file this task has also
+edited. Say so before editing that file again, name the other task, and let the
+user decide. Do not silently proceed.
+
+Nothing has to be declared when the work reaches a new file. `hooks/touch.js`
+claims it as the edit lands; a write that no hook matches — a shell `sed`, a
+`node -e`, a build script — is picked up from git on the next prompt instead. The
+injected block lists what this task has touched under `touched:` — there is no
+command to run and nothing to keep up to date.
+
+A session whose terminal is gone stops appearing under `also in progress:`,
+because liveness is read from Claude Code's own session directory and checked
+against the process behind the pid. Nothing announces the disappearance and
+nothing needs to. When that directory cannot be read every entry is shown
+instead, so a line carrying `(last seen 16d ago)` is an age note and not a
+verdict — `/fankeel` → **Clear out** is how a record gets put down, and only on
+the user's say-so.
+
+A `context:` line means this session is busy or has already lost work to
+compaction, and says which. It rides both blocks now, the one before a prompt
+and the one after an answered question — because the gate itself is an
+`AskUserQuestion`, and a session doing nothing but answer it would otherwise
+never see the line at all. Pass it on rather than ignoring it: the statusline
+shows a percentage, but only this knows there is a task in flight, and that
+this stage's gate should offer a fourth option — hand off — that runs `task.js next --handoff --from-gate`,
+then a new terminal and `/fankeel` → **Adopt** carries it — task, project,
+claims, stage, route, notes, `next` and what the stages have cost in
+wall-clock — into a fresh session in one step. Not `burn`: that measures a
+session's own context, and the session is the thing changing. Say it once when
+the line first appears, and again when its wording hardens. Repeating it every
+turn is nagging, and nagging gets ignored exactly when it stops being nagging.
+
+Claude Code 2.1.314 (observed 2026-11-02) compacts a 200K+ conversation by itself once idle past the cache expiry (`/config` → Idle compaction), so a `compact.at` of 350000 or more waits its turn, and an account without 1M never reaches it before the host does.
+
+A `gate:` line, in the block that comes back after an answered question, means
+the record carried no `gateAt` when the answer arrived: `hooks/gate.js` did not
+run before the question went out, so `waited` will stay empty for as long as
+this process lives. A process older than the manifest entry never runs
+`gate.js` (see **What a stage cost** above) — and nothing but this line can
+tell, because an empty `waited` reads exactly like a stage that opened no
+gate. Say it once, with what fixes it: a new terminal, and `/fankeel` →
+**Adopt**. The line comes back at every answer until then; repeating it does
+not.
 
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

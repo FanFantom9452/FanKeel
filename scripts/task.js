@@ -825,6 +825,7 @@ function openingLines(root, id, data, values) {
         const closing = todoLines(root, id, data);
         if (closing) lines.push(...closing);
     }
+    lines.push('', 'context: record each fact you read that a later stage needs again: `node ' + PLUGIN_ROOT + '/scripts/context.js add "<fact>" --at <path:line> --session ' + id + '`');
     lines.push('', '進到這一站後在同一回合開工，不要先收回合。');
     return lines;
 }

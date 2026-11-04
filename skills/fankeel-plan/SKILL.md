@@ -1,7 +1,7 @@
 ---
 name: fankeel-plan
 description: The plan stage — decompose an approved design into tasks someone with no context could execute, with constraints generated from the project rather than remembered. Use for the plan stage of a fankeel task, writing an implementation plan, or breaking a spec into tasks before any code is written.
-version: 0.162.0
+version: 0.163.0
 status: current
 last_verified: 2026-10-09
 source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, scripts/ledger.js
@@ -18,28 +18,17 @@ remembered, and the plan file is written. The decomposition is the denominator,
 the same way the ledger is `build`'s wherever this stage ran: when no task is
 missing one of those, the stage is finished.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
 | Looks like a finding | Why it is not |
 |---|---|
 | Setup, config or docs with no task of their own | `lib/stages.js:287` folds them in on purpose (`Fold setup and docs into the task needing them`) — a task with no matching bullet was never meant to have one. |
-| A `**Dispatch:**` line naming the floor — `sonnet` unless a profile moved it, `opus` at least on an architectural task — with no reason given | Only the tiers above the floor owe one — `lib/stages.js:290` (`and anything above it names why on that line`); the floor needing no argument is the rule working. |
+| A `**Dispatch:**` line naming the floor — the profile's `dispatch.floor` — with no reason given | Only the tiers above the floor owe one — `lib/stages.js:290` (`and anything above it names why on that line`); the floor needing no argument is the rule working. |
 | A plan reviewer's return holding only two kinds of line | `lib/stages.js:289` names its whole charter (`returning only promises with no task and Files blocks that disagree with their task.`) — nothing else is in its scope, so nothing else missing is a gap. |
 
-Why each rule is what it is, under the same headings: [rationale.md](rationale.md).
+Why each rule is what it is, under the same headings: [rationale-plan.md](../../docs/90-agent/reference/rationale-plan.md).
 
 Write it assuming the engineer is skilled, has never seen this codebase, and will
 read the tasks out of order.
@@ -181,9 +170,7 @@ work that could have run at once.
 
 `Read:` lists the files the task must open and will not change — the module a
 helper it calls lives in, the fixture it copies. It is what keeps an
-implementer from walking the disk for a definition: on 2026-09-06 a reviewer
-that needed `tokens` and was not told it lived in `lib/context.js` ran
-`find /` and sat 38 minutes. A `Read:` of a file a neighbour lists under
+implementer from walking the disk for a definition. A `Read:` of a file a neighbour lists under
 `Modify:` or `Test:` **serialises the pair** — a file mid-edit is not a file to
 read — and two tasks reading one file do not conflict. Only the first
 backticked token on the line is the path, as for the other two kinds.
@@ -285,8 +272,9 @@ Four rules about that line:
 
 1. **Every task carries one.** A task without it is a plan failure, in the same
    list as `TBD` and "similar to Task N".
-2. **The profile's `dispatch.floor` is the floor, `sonnet` unless a profile
-   says otherwise**, and the floor needs no argument. An `architectural` task raises it to at least `opus` at `high` effort (`dispatchFor`, `lib/profile.js`), and that needs no argument either. The unit
+2. **The profile's `dispatch.floor` is the floor** — as `dispatchFor`
+   (`lib/profile.js`) resolves it for the task's class — and the floor needs no
+   argument. The unit
    that matters is not token price but whether the task finishes on the first
    dispatch: a model that needs two attempts re-reads everything the first one
    read, and costs more in wall-clock and attention than the tier above it.
@@ -342,10 +330,7 @@ path from the task's own Files block:
 In `lib/station.js`, in `gather()` beside `burn:`, add:
 ```
 
-A fence introduced with a function name alone — "In `gather()`, add:" — is
-how Task 7 of the 2026-09-06 station plan carried a `render()` snippet for a
-file its Files block never listed, and how the implementer, correctly, built
-around it. `ledger.js lint` names every such fence, and every path named above
+`ledger.js lint` names every such fence, and every path named above
 a fence that the task does not own. A fence with no info string, or one of the
 five exempt ones, holds a command or its output and names nothing.
 
@@ -383,9 +368,7 @@ These are **plan failures**, not shorthand:
    ```
 
    A struck promise is quoted too, with `struck — <why>` in the task cell: the
-   design's own `Struck:` convention, kept where `lint` can read it. Area-level
-   coverage — "Curve → Task 4" — is what let three bullets of one area drop on
-   2026-09-06 while the area read as covered.
+   design's own `Struck:` convention, kept where `lint` can read it.
 2. **Placeholder scan** — the list above.
 3. **Type consistency** — a helper named `clearLayers` in Task 3 and
    `clearFullLayers` in Task 7 is a bug, and only the implementer of Task 7
@@ -423,11 +406,6 @@ line in the report above the question, naming the neighbour's task; a `note`
 needs no word.
 
 Fix inline. If a requirement has no task, add the task.
-
-Record what this stage verified that a later stage will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-Do not reopen a `path:line` that context.md already lists; its content is
-inlined in your brief.
 
 ## Output
 

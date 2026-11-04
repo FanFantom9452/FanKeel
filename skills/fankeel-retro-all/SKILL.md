@@ -1,7 +1,7 @@
 ---
 name: fankeel-retro-all
 description: Review every exported session bundle for problems that recur across tasks — this machine's and other users' — and propose skill, agent or stage-rule edits only for what recurs. Use for /fankeel-retro-all, "跑全部 retro", "回顧所有 session", or after importing a retro ZIP another user sent back.
-version: 0.162.0
+version: 0.163.0
 status: current
 last_verified: 2026-11-03
 source_of_truth: scripts/record.js, agents/fankeel-retro.md
@@ -13,13 +13,7 @@ source_of_truth: scripts/record.js, agents/fankeel-retro.md
 recurring problems are ranked with their evidence, the report is filed with
 `record.js retro --cross`, and the gate has asked about the edits.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **A missing script stops this, named.**
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
 ## 1. List
 

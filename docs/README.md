@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Twenty-eight pages, one question each. The front page has install, update and
+Thirty-one pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -65,6 +65,9 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | Why fankeel ships no output style, and where its voice lives instead | [decisions/2026-09-13-no-output-styles.md](03-decisions/2026-09-13-no-output-styles.md) |
 | What caveman and SEPIA do that this plugin does not — gates, evals, an evidence ledger, thin wrappers — plus the user's own directions, three from 09-08 and five from 09-11 — the ones still open are `TODO.md` entries | [improvement-brief.md](90-agent/reference/improvement-brief.md) — *a backlog, 繁體中文* |
 | Every dated report's headline figure with a stable ID, what its scope does not cover, and which pages cite it | [sources.md](90-agent/reference/sources.md) — *the evidence ledger* |
+| Why each audit rule is what it is, under the audit skill's own headings | [rationale-audit.md](90-agent/reference/rationale-audit.md) |
+| Why each build rule is what it is, under the build skill's own headings | [rationale-build.md](90-agent/reference/rationale-build.md) |
+| Why each plan rule is what it is, under the plan skill's own headings | [rationale-plan.md](90-agent/reference/rationale-plan.md) |
 | How two implementers running at once was built, task by task — its design is in `docs/99-archive/` | `docs/99-archive/2026-08-30-parallel-build.md` — *built* |
 | Every fankeel session on this machine on one page, what each cost, and how an abandoned one is put down | [decisions/2026-09-04-session-station-design.md](03-decisions/2026-09-04-session-station-design.md) |
 | The ten tasks that build the station, with every test and every file written out | `docs/99-archive/2026-09-04-session-station.md` — *built* |
@@ -314,6 +317,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 前端設計先畫使用者地圖（11-03）定了什麼：survey 寫地圖並在 gate 確認，design 依角色排流程並聲明重構規模，mockup 標 data-roles 畫極端資料，render.js --layout 量溢出；放棄了什麼 | [decisions/2026-11-03-saas-user-map.md](03-decisions/2026-11-03-saas-user-map.md) — *繁體中文* |
 | 先問完、剩下自己跑（11-03）定了什麼：plan 結束時一次預答後面幾站，只存在這個 task；預答的 gate 帶答案過、標 preanswered，push、刪除、merge、啟動外部程式照停；放棄了什麼 | [decisions/2026-11-03-preanswered-gate.md](03-decisions/2026-11-03-preanswered-gate.md) — *繁體中文* |
 | Station 顯示 token 組成與每輪成本（11-04）定了什麼：花費頁 token-vs-usd 兩條 100% 堆疊條取自 days[]，session 頁 turn-cost 畫 context、每輪 USD 與壓縮標記，五種成分改色；放棄了什麼 | [decisions/2026-11-04-token-composition.md](03-decisions/2026-11-04-token-composition.md) — *繁體中文* |
+| Skill 文字瘦身（11-05）定了什麼：主 skill 只留程序、gate、invariant 與安全邊界，敘事搬 reference，PLUGIN_PATH 與 context.js add 單一來源；放棄了什麼 | [decisions/2026-11-05-skill-slim.md](03-decisions/2026-11-05-skill-slim.md) — *繁體中文* |
 | 手機頁緊湊化（11-04）定了什麼：緊湊列、gate 只能點進作答面板答、送出前保留 5 秒可復原且離線或連答不丟、機器面板新增電腦、掃 QR 可取消與點擊對焦；放棄了什麼 | [decisions/2026-11-04-mobile-compact.md](03-decisions/2026-11-04-mobile-compact.md) — *繁體中文* |
 | 設計規則模組（11-04）定了什麼：71 個設計 skill 提煉成五個模組，依專案特徵載入 mockup prompt，每個模組派一個 reviewer 審查，中文字型規則優先；放棄了什麼 | [decisions/2026-11-04-design-rule-modules.md](03-decisions/2026-11-04-design-rule-modules.md) — *繁體中文* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
@@ -535,6 +539,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 11-01 圖重畫的計畫：seven-stages.html 步驟卡、layout.md 架構 mermaid | `docs/99-archive/2026-11-01-project-diagrams.md` — *built* |
 | 11-02 TODO 全表盤點的計畫：commit.js 清 scratch、sweep 刪孤兒目錄、hand-off 記 HEAD 轉正、test-audit 跳過 bench/ | `docs/99-archive/2026-11-02-todo-patrol.md` — *built, 繁體中文* |
 | 11-02 第二次 TODO 全表盤點的計畫：Pane 與 station 的 shell 標示、逾時轉背景不算 lost、dispatch gate 經 mod 交給人、blast-radius lens | `docs/99-archive/2026-11-02-todo-patrol-2.md` — *built, 繁體中文* |
+| Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
+| Skill 瘦身後的 eval 基準（11-04）：14 個案例各跑一次，與 before 逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](90-agent/reports/2026-11-04-skill-slim-eval-after.md) — *繁體中文* |
 | 第三輪的 gate／talk 計畫：摺疊、自由輸入、跳回 talk、工具與子 agent 列、頁尾版本 | `docs/99-archive/2026-10-24-station-gate-talk.md` — *built, English* |
 | 第三輪的文件頁與設定頁計畫：FK_DOCS、FK_SETTINGS、FK_SETDETAIL，刪舊精靈 | `docs/99-archive/2026-10-24-station-docs-settings.md` — *built* |
 | 盤點三件（10-21）：做了什麼、沒做什麼 | [reports/2026-10-21-patrol-three.md](90-agent/reports/2026-10-21-patrol-three.md) — *繁體中文* |
@@ -605,6 +611,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 移除 station 導覽、畫七階段總覽（11-02）的 12 個 task：刪 tour、pipeline.md 加兩張 mermaid、gate 圖框放寬 | `docs/99-archive/2026-11-02-remove-tour-pipeline-overview.md` — *built, 繁體中文* |
 | station token 組成與每輪成本（11-04）的設計：token-vs-usd、turn-cost、改色、派工條、日柱 tooltip、帳號改名 | `docs/99-archive/2026-11-04-token-composition-design.md` — *built, 繁體中文* |
 | 那份設計的 6 個 task | `docs/99-archive/2026-11-04-token-composition.md` — *built, 繁體中文* |
+| Skill 文字瘦身（11-04）的設計：主 skill 只留程序與 gate、PLUGIN_PATH 單一來源、context.js add 單一來源 | `docs/99-archive/2026-11-04-skill-slim-design.md` — *built, 繁體中文* |
+| 那份設計的 16 個 task | `docs/99-archive/2026-11-04-skill-slim.md` — *built, 繁體中文* |
 | 手機頁緊湊化（11-04）的 2 個 task：緊湊列、gate 點進去作答、5 秒復原、詳情頁、機器面板與配對對焦 | `docs/99-archive/2026-11-04-mobile-compact.md` — *built, 繁體中文* |
 | 設計規則模組（11-04）的設計：五個模組、design-traits 選模組、mockup 先讀 guide 再讀模組、每個模組一個 reviewer | `docs/99-archive/2026-11-04-design-rule-modules-design.md` — *built* |
 | 那份設計的 7 個 task | `docs/99-archive/2026-11-04-design-rule-modules.md` — *built* |
@@ -724,6 +732,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [前端設計先畫使用者地圖（11-03）：survey 寫地圖、design 依角色排流程並由使用者選重構規模、render.js 量溢出](03-decisions/2026-11-03-saas-user-map.md)
 - [先問完、剩下自己跑（11-03）：plan 結束時一次預答後面幾站，只存在這個 task，四類動作仍停下等人](03-decisions/2026-11-03-preanswered-gate.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
+- [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
 - [手機頁緊湊化（11-04）：gate 點進去作答、送出前保留 5 秒可復原、新增電腦與點擊對焦](03-decisions/2026-11-04-mobile-compact.md)
 - [設計規則模組（11-04）：71 個設計 skill 提煉成五個模組、依專案特徵載入、每個模組一個 reviewer](03-decisions/2026-11-04-design-rule-modules.md)
 - [外部審查的處理與 pstack 式入口（11-04）：入口不改，只借薄文字；六項小修，瘦身另開任務](03-decisions/2026-11-04-review-findings.md)
@@ -853,6 +862,7 @@ is corrected by the next one, not by rewriting this.
 | 判官 brief 1：unverified／unextractable 門檻與 VLM 補頁條件放哪裡 | [90-agent/judgements/2026-11-04-ocr-threshold-home.md](90-agent/judgements/2026-11-04-ocr-threshold-home.md) — *judged 2026-11-04, fable* |
 | Brief 55 — 71 個前端設計 skill 大統整：每個實際在做什麼、相似的放一起比差異 | [90-agent/judgements/2026-11-04-design-skills-survey.md](90-agent/judgements/2026-11-04-design-skills-survey.md) — *judged 2026-11-04, fable* |
 | Brief: verify an outside review of fankeel, draw its injection path, and judge a pstack-style "mode + free compositio… | [90-agent/judgements/2026-11-04-review-findings-pstack-compose.md](90-agent/judgements/2026-11-04-review-findings-pstack-compose.md) — *judged 2026-11-04, fable* |
+| Brief: 三個任務的 skill 瘦身，有沒有刪到 fankeel 的核心概念？刪了什麼、會不會出問題？ | [90-agent/judgements/2026-11-04-slim-core-concepts.md](90-agent/judgements/2026-11-04-slim-core-concepts.md) — *judged 2026-11-04, fable* |
 
 ## The five scanners
 

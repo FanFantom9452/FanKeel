@@ -1,7 +1,7 @@
 ---
 name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
-version: 0.162.0
+version: 0.163.0
 status: current
 last_verified: 2026-10-18
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
@@ -15,18 +15,7 @@ Produces a repository no dirtier than you found it.
 and `todo-check` passes. The integration decision itself is the user's, so it is
 what the gate asks — never something to settle first and report afterwards.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -92,8 +81,8 @@ for as long as the directory exists.
 
 The full run executes `--command "<cmd>"`, else `.fankeel/suite.json`'s `daily` tier (each entry in order, its dir as cwd, stopping at the first red), else `package.json`'s `test` —
 prints `suite: <pass> pass, <fail> fail @ <sha>` (or `suite: ok|red @ <sha>`, plus ` — red at <dir>: <run>`), and
-records that beside the task's handoffs. **Red stops everything**, and since
-2026-10-09 that is a refusal rather than a sentence: `task.js land` in step
+records that beside the task's handoffs. **Red stops everything**, and that is a
+refusal rather than a sentence: `task.js land` in step
 6 will not record an integration without a green record at a sha no code
 has changed since (`lib/suite.js`, `blocker`). Report the failures and
 stop; the menu comes after a green run. A green run earlier in the session
@@ -433,11 +422,6 @@ delete them.
 
 Clean up only worktrees the project created under `.worktrees/`, `worktrees/` or `.fankeel/worktrees/`.
 Anything else belongs to the host environment.
-
-Record what this stage verified that a later stage will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-Do not reopen a `path:line` that context.md already lists; its content is
-inlined in your brief.
 
 ## Output
 

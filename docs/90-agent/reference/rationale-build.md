@@ -6,7 +6,7 @@ source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.
 
 # fankeel-build — why
 
-The reasons behind the rules in [SKILL.md](SKILL.md), under the same headings.
+The reasons behind the rules in [SKILL.md](../../../skills/fankeel-build/SKILL.md), under the same headings.
 Read the skill for what to do; read this when a rule looks wrong and you want
 to know what it cost to learn it.
 
@@ -34,7 +34,7 @@ What is lost is the recovery: nothing is on disk, so a compaction takes the
 place with it, and `git log` is all that is left — except where a controlled
 build received design's handoff file, which a compacted or restarted build
 agent reads first (`DESIGN_TO_BUILD` in
-[docs/subagents.md](../../docs/90-agent/reference/subagents.md)). A task that cannot afford
+[docs/subagents.md](subagents.md)). A task that cannot afford
 that wants a plan, which is what upgrading the route is for.
 
 A bounded task whose rows really are independent — several `TODO.md` entries

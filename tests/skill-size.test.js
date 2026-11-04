@@ -5,28 +5,30 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { skillFiles, main } = require('../scripts/input-check.js');
 
-// A ratchet, not a target: each cap is the smallest multiple of 100 above the
-// size measured on 2026-10-20 (`node scripts/input-check.js --skills`;
-// skills-4: measure first, then cap), so a skill can shrink freely and cannot
+// A ratchet, not a target: each cap is the size measured on 2026-11-04 after
+// the skill slim (`node scripts/input-check.js --skills`), rounded up to a
+// multiple of 100, and `fankeel` is capped at its measured size 44100 too:
+// the slim's own 30000 bar was deferred to a detailed design, tracked as the
+// TODO entry 主 skill 壓到 30000 詳細設計; so a skill can shrink freely and cannot
 // grow unnoticed. Slimming lowers the number in the same change; growing past
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
-    'fankeel': 66800,
-    'fankeel-build': 43500,
-    'fankeel-survey': 26200,
-    'fankeel-land': 25700,
-    'fankeel-audit': 20800,
-    'fankeel-plan': 21900,
-    'fankeel-verify': 20100,
-    'fankeel-design': 17600,
-    'fankeel-init': 14000,
-    'fankeel-ask': 9000,
+    'fankeel': 44100,
+    'fankeel-build': 42700,
+    'fankeel-survey': 24800,
+    'fankeel-land': 24800,
+    'fankeel-audit': 20000,
+    'fankeel-plan': 20400,
+    'fankeel-verify': 18500,
+    'fankeel-design': 16400,
+    'fankeel-init': 13700,
+    'fankeel-ask': 8300,
     'fankeel-explain': 4700,
     'fankeel-weekly': 10900,
-    'fankeel-retro-all': 5100,
+    'fankeel-retro-all': 4700,
     'fankeel-upgrade': 2100,
-    'fankeel-phone': 1600,
+    'fankeel-phone': 1000,
     'fankeel-station': 1600,
 };
 
