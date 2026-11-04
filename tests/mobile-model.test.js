@@ -40,7 +40,17 @@ test('tasks: the running ones, newest first, each saying whether a gate waits', 
     ]), NOW, 'ymlab-pc');
     assert.deepEqual(m.tasks.map((x) => [x.id, x.gate, x.project]), [['new', false, 'sub'], ['old', true, 'fankeel']]);
     assert.equal(m.tasks[0].updated, NOW - 5e3);
-    assert.deepEqual(Object.keys(m.tasks[0]).sort(), ['attached', 'background', 'gate', 'holdUntil', 'id', 'last', 'machine', 'project', 'root', 'route', 'stage', 'state', 'task', 'updated']);
+    assert.deepEqual(Object.keys(m.tasks[0]).sort(), ['attached', 'away', 'background', 'gate', 'holdUntil', 'id', 'last', 'machine', 'project', 'root', 'route', 'stage', 'state', 'task', 'updated']);
+});
+
+test('tasks: a leaving session carries away — minutes, the gates passed, the stop that waits', () => {
+    const m = mobile.mobileModel(model([
+        row({ sessionId: 'gone', leavingAt: NOW - 90 * 60e3, preanswered: ['build', 'verify'], stopped: { kind: 'push', command: 'git push origin main' } }),
+        row({ sessionId: 'here' }),
+    ]), NOW, 'ymlab-pc');
+    const by = Object.fromEntries(m.tasks.map((x) => [x.id, x.away]));
+    assert.deepEqual(by.gone, { since: NOW - 90 * 60e3, minutes: 90, preanswered: ['build', 'verify'], stopped: { kind: 'push', command: 'git push origin main' } });
+    assert.equal(by.here, null);
 });
 
 test('a row takes its state from the look it is given, and phoneModel answers one session', () => {
