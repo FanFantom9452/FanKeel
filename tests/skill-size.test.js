@@ -12,7 +12,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
-    'fankeel': 66800,
+    'fankeel': 67100, // 2026-11-04: + `## Script paths` (PLUGIN_PATH); Task 14 of the skill slim sets 30000
     'fankeel-build': 43500,
     'fankeel-survey': 26200,
     'fankeel-land': 25700,

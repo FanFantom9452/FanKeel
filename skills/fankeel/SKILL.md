@@ -211,6 +211,13 @@ hook keeps it current from then on.
 cleared and never touches this one, so a `clash` it resolves stays on this
 statusline until the next prompt. Say so rather than promising it has gone.
 
+## Script paths
+
+Resolve every script a skill names against `<plugin>` alone — never the
+working directory, a home directory or a copy found by name. Where the
+registry root's `package.json` names `fankeel`, run the working tree's
+scripts. A missing script stops the stage: name the path you resolved.
+
 ## Invariants
 
 Breaking any one of these makes the registry lie, and a registry that lies is
