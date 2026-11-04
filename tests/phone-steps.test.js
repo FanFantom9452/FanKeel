@@ -15,6 +15,7 @@ function project(withEntry) {
     const root = tmp('fankeel-phone-steps-');
     registry.ensureLayout(root);
     if (withEntry) registry.writeSession(root, SID, { task: 't', stage: 'build', active: true, claims: [], started: '2026-10-22T00:00:00.000Z', updated: new Date().toISOString() });
+    if (withEntry) phone.attach(root, SID, 'test', new Date().toISOString());
     return root;
 }
 const fire = (root, payload) => execFileSync(process.execPath, [HOOK], {

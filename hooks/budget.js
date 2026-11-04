@@ -40,12 +40,15 @@ const RELAY_TOOLS = new Set(['Write', 'Edit']);
 
 // The phone's steps (docs/99-archive/2026-10-22-mobile-session-design.md §3b):
 // one chat.jsonl line before each main-thread tool call and one after it, for
-// a session with a registry entry. AskUserQuestion is the gate card, no step.
+// a session with a registry entry and a phone attached. AskUserQuestion is the gate card, no step.
 function steps(payload) {
     const tool = String(payload.tool_name || '');
     if (!tool || tool === 'AskUserQuestion') return;
     const root = registry.rootFor(payload);
     if (!registry.readSession(root, payload.session_id)) return;
+    // Only while a phone is attached: an unattached session paid two locked
+    // writes per tool call for a log nobody reads (2026-11-04 judgement, H1).
+    if (!phone.isAttached(root, payload.session_id)) return;
     const id = String(payload.tool_use_id || '');
     const at = Date.now();
     if (payload.hook_event_name === 'PostToolUse') {
