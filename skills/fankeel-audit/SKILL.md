@@ -20,18 +20,7 @@ its TODO state — the entry's `state`, or its `TODO.md` heading. Nothing found 
 The condition is the same whichever way this page is read; only the gate under it
 differs.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -48,7 +37,7 @@ same logic in the shape the other six skills carry.
 | A reference page dated by git, not by a stated `last_verified` | `undeclared` pages carry no frontmatter contract at all — their date is whatever git recorded, and that is a gap in the contract, not evidence the page is stale. |
 | A `source_of_truth` entry that resolves to no file | Several are legitimate on any given day — a page saying it is the index, or that it is the prompt with no upstream. The line exists for the one with a typo in it, which is indistinguishable from those while both are silent. |
 
-Why each rule is what it is, under the same headings: [rationale.md](rationale.md).
+Why each rule is what it is, under the same headings: [rationale-audit.md](../../docs/90-agent/reference/rationale-audit.md).
 
 ## Run all five
 
@@ -233,7 +222,7 @@ once, each told the file they share and asked which page the code supports. Eigh
 in one response is the default (`dispatch.inflight`) — the fankeel skill's *Dispatch by default, never
 the filtering* says why, and pairs past that are one reader with a list. Pass
 `subagent_type: fankeel:fankeel-reader` and the model explicitly — the profile's
-`dispatch.floor`, `sonnet` by default — and compare what comes back
+`dispatch.floor` — and compare what comes back
 against itself before acting, because readers dispatched from one prompt make
 correlated mistakes. Say how many are going and on which model as they go out:
 a pair count nobody announced is spend the user is paying for and could not see
@@ -245,7 +234,7 @@ at most 40 pages each, archive and fixture pages left out. Send one
 `fankeel:fankeel-reader` per batch, `dispatch.inflight` in one response (eight by default), each told
 its batch number and to run `node <plugin>/scripts/docs-audit.js --batch <n>`
 for its pages, and asked which page describes something that no longer
-exists. 319 pages are eight readers, not one reader holding the first forty.
+exists. Each batch is one reader; never one reader holding the first forty.
 
 What you do **not** dispatch is this stage. A subagent receives the brief and
 nothing else, so an `audit` run inside one has no gate, no output shape and none
@@ -301,11 +290,6 @@ on what was picked.
 
 TODO entries point at plans — an entry's `link`, or a `TODO.md` line's. Moving a plan changes an address, so run
 `node <plugin>/scripts/todo-check.js` after anything moves.
-
-Record what this stage verified that a later stage will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-Do not reopen a `path:line` that context.md already lists; its content is
-inlined in your brief.
 
 ## Output
 
