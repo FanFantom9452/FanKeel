@@ -25,7 +25,7 @@ const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/s
 const { handoffPath, answerPath, writeAnswer, readGate, answersGate, withCheckout, dirFor } = require('../lib/handoff.js');
 const boardEdit = require('../lib/board-edit.js');
 const { run, parse } = require('../lib/hook.js');
-const { AWAY_QUESTION } = require('../lib/context.js');
+const { AWAY_QUESTION, AWAY_AUTO } = require('../lib/context.js');
 
 function main(raw) {
     const payload = parse(raw);
@@ -59,7 +59,11 @@ function main(raw) {
                 delete rest[extra.question];
                 response = Object.assign({}, response, { answers: rest });
             }
-            if (leaving) leaving = registry.setLeaving(root, sessionId);
+            // docs/03-decisions/2026-11-05-away-entrance.md: the third answer
+            // pre-answers this stage's gate and every later one, so the work
+            // runs on to a hard stop.
+            if (leaving && said === AWAY_AUTO) leaving = registry.leave(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage));
+            else if (leaving) leaving = registry.setLeaving(root, sessionId);
         }
     } catch (e) { /* housekeeping */ }
 

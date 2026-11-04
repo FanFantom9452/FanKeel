@@ -10,19 +10,38 @@ const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'mod.ts')).href);
 
-async function checkHook() {
+async function checkHooks() {
     const { register } = await load();
-    let found = null;
-    register((name, matcher, fn) => { if (name === 'tool.check') found = { matcher, fn }; });
+    const found = [];
+    register((name, matcher, fn) => { if (name === 'tool.check') found.push({ matcher, fn }); });
     return found;
 }
+const checkHook = async () => (await checkHooks())[0];
+
+const STOP = "fankeel: this task's gates are pre-answered (task.js preanswer), so `push` waits for a person — git push. Approve it if you are here; if not, it waits until you are.";
 
 const REASON = 'fankeel: this is Agent call 9 in one response, past dispatch.inflight (8). No figure: no stage has recorded spend and no bench ran reader.';
 
-test('mod registers one tool.check, matched on the Agent tool', async () => {
-    const found = await checkHook();
-    assert.ok(found, 'no tool.check registered');
-    assert.deepEqual(found.matcher, { tool: 'Agent' });
+test('mod registers one tool.check, matched one-of PERSON_TOOLS: Agent, Bash, PowerShell', async () => {
+    const { PERSON_TOOLS } = await load();
+    assert.deepEqual(PERSON_TOOLS, ['Agent', 'Bash', 'PowerShell']);
+    const found = await checkHooks();
+    assert.equal(found.length, 1);
+    assert.deepEqual(found[0].matcher, { tool: PERSON_TOOLS });
+});
+
+test('a pre-answered hard stop\'s ask on Bash leaves with decider person', async () => {
+    const { fn } = await checkHook();
+    const core = { decision: 'ask', reason: STOP, hook: 'PreToolUse' };
+    const out = await fn({}, { tool: 'Bash', input: { command: 'git push' } }, async () => core);
+    assert.deepEqual(out, { decision: 'ask', reason: STOP, hook: 'PreToolUse', decider: 'person' });
+});
+
+test('STOP_PREFIX is the one lib/guard.js opens a hard stop with', async () => {
+    const { STOP_PREFIX } = await load();
+    assert.equal(STOP_PREFIX, "fankeel: this task's gates are pre-answered");
+    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'guard.js'), 'utf8');
+    assert.ok(src.includes("const STOP_PREFIX = 'fankeel: this task\\'s gates are pre-answered';"), 'lib/guard.js no longer defines ' + JSON.stringify(STOP_PREFIX));
 });
 
 test('a dispatch-gate ask leaves with decider person, its decision and reason kept', async () => {

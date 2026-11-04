@@ -47,6 +47,7 @@
 .st .ic{width:13px;height:13px;stroke-width:2}
 .st.ask{background:var(--signal-tint);color:var(--signal-ink)}
 .st.held{background:var(--keel);color:var(--on-keel)}
+.st.away{background:var(--keel);color:var(--on-keel)}
 .st.run{background:var(--live-bg);color:var(--pass-ink)}
 .st.idle{background:var(--inset);color:var(--muted)}
 .st.bg{background:var(--teal-soft);color:var(--teal-ink)}
@@ -394,6 +395,7 @@ body.m .ch-m .av{width:24px;height:24px;border-radius:var(--r-sm);font-size:12px
 .sm-last{display:flex;gap:7px;margin:0;font-size:14px;line-height:1.6;color:var(--ink2)}
 .sm-last .ic{width:16px;height:16px;margin-top:3px;color:var(--muted)}
 .sm-last b{margin-right:6px;font-weight:600;color:var(--ink)}
+.sm-away{display:flex;gap:7px;margin:0;font-size:14px;line-height:1.6;color:var(--ink2)}.sm-away .ic{width:16px;height:16px;margin-top:3px;color:var(--muted)}
 ```
 .sc-btn{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 10px 0 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--panel);font-weight:600;text-decoration:none}
 .sc-btn .ic{width:18px;height:18px}

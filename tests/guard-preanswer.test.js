@@ -122,3 +122,25 @@ test('a warn-mode sensitive verdict keeps its warning and does not swallow the p
     assert.match(out.permissionDecisionReason, /pre-answered/);
     assert.match(out.additionalContext, /plan\.md:1/);
 });
+
+test('a hard stop records what the task waits for on the entry', () => {
+    const root = seed(PRE);
+    const out = shell(root, 'git push origin main').hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'ask');
+    const data = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
+    assert.equal(data.stopped.kind, 'push');
+    assert.equal(data.stopped.command, 'git push origin main');
+    assert.ok(Number.isFinite(data.stopped.at));
+});
+
+test('the ask opens with STOP_PREFIX, and nothing is recorded without a pre-answer', () => {
+    const { STOP_PREFIX, preanswerHit } = require('../lib/guard.js');
+    assert.equal(STOP_PREFIX, "fankeel: this task's gates are pre-answered");
+    assert.ok(preanswerStop(PRE, 'git push').startsWith(STOP_PREFIX));
+    assert.equal(preanswerHit(PRE, 'git push'), 'push');
+    assert.equal(preanswerHit(PRE, 'git status'), null);
+    const root = seed({});
+    shell(root, 'git push origin main');
+    const data = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
+    assert.equal(data.stopped, undefined);
+});

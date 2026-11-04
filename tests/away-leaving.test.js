@@ -6,9 +6,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const registry = require('../lib/registry.js');
-const { AWAY_QUESTION } = require('../lib/context.js');
+const { AWAY_QUESTION, AWAY_AUTO } = require('../lib/context.js');
 
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000a1';
 
@@ -53,4 +54,40 @@ test('clearAway takes leavingAt and awayAt away together', () => {
   const only = project({ leavingAt: 1 });
   assert.equal(registry.clearAway(only, SID), true);
   assert.equal(registry.readSession(only, SID).leavingAt, undefined);
+});
+
+const RESUME = path.join(__dirname, '..', 'hooks', 'resume.js');
+const GATEQ = { question: 'Build -> Verify | p : t', header: 'Build→Verify', multiSelect: false,
+  options: [{ label: 'Go to Verify (Recommended)', description: 'a' }, { label: 'Stay in Build', description: 'b' }, { label: '暫停', description: 'c' }] };
+
+function answered(root, label) {
+  const answers = { [GATEQ.question]: 'Go to Verify (Recommended)', [AWAY_QUESTION.question]: label };
+  return execFileSync(process.execPath, [RESUME], {
+    input: JSON.stringify({ session_id: SID, cwd: root, tool_name: 'AskUserQuestion',
+      tool_input: { questions: [GATEQ, AWAY_QUESTION] }, tool_response: { answers } }),
+    encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-') }),
+  });
+}
+
+test('the third answer pre-answers this stage and the later ones, and marks leaving', () => {
+  const auto = AWAY_QUESTION.options[2];
+  assert.equal(auto.label, AWAY_AUTO);
+  assert.equal(AWAY_AUTO, '要離開，後面的站自己過');
+  assert.match(auto.description, /Recommended/);
+  assert.match(auto.description, /push/);
+  const root = project({ stage: 'build', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'] });
+  answered(root, AWAY_AUTO);
+  const data = registry.readSession(root, SID);
+  assert.ok(Number.isFinite(data.leavingAt));
+  assert.deepEqual(data.preanswer.answers, { build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
+});
+
+// Passes today (setLeaving): a regression guard that the new branch leaves the old answer alone.
+test('the second answer still marks leaving and pre-answers nothing', () => {
+  const root = project({ stage: 'build', route: ['survey', 'build', 'verify'] });
+  answered(root, '要離開，繼續做');
+  const data = registry.readSession(root, SID);
+  assert.ok(Number.isFinite(data.leavingAt));
+  assert.equal(data.preanswer, undefined);
 });

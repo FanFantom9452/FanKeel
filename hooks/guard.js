@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, brainWriteReason, brainGitReason } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, brainWriteReason, brainGitReason } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -128,8 +128,10 @@ function main(raw) {
         // The ask is written last: a controlled-stage deny and the sensitive
         // scan's verdict both beat it.
         let stop = null;
+        let hit = null;
         try {
-            stop = preanswerStop(mine, command);
+            hit = preanswerHit(mine, command);
+            stop = hit ? preanswerStop(mine, command) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
         // docs/90-agent/plans/2026-10-10-workflow-gaps-design.md §12: the shell
         // half of the controlled-stage rule below. The controller's Edit and
@@ -147,6 +149,12 @@ function main(raw) {
                     + 'Dispatch it, relay a path, ask.');
                 return;
             }
+        }
+        // docs/03-decisions/2026-11-05-away-entrance.md: what this task waits
+        // for, read by the band, the Pane and the phone. Written before the ask
+        // goes out; a write that fails costs the summary, never the ask.
+        if (hit) {
+            try { registry.setStopped(root, payload.session_id, hit, command); } catch (e) { /* housekeeping */ }
         }
         if (!emitCommit(root, mine, payload, stop) && stop) {
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: stop } }));
