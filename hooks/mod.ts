@@ -8,17 +8,26 @@ import { register as pane } from './pane.ts'
 const SPAWN_ID = /^[\w.-]+$/
 const PROMPT_MAX = 200
 
-// hooks/dispatch-gate.js opens every ask with these words (its `head`, :121);
-// tests/mod-decider.test.js reads the hook's source for them.
+// hooks/dispatch-gate.js opens every ask with these words (its `head`, :121),
+// and lib/guard.js opens a pre-answered task's hard-stop ask with STOP_PREFIX;
+// tests/mod-decider.test.js reads both sources for them.
 export const GATE_PREFIX = 'fankeel: this is Agent call '
+export const STOP_PREFIX = "fankeel: this task's gates are pre-answered"
+// The tools whose ask a person answers: the Agent gate, and the two shells
+// hooks/guard.js stops (its SHELL_TOOLS less Monitor, which only blocks or
+// asks). A matcher array is one-of (index.d.ts MatcherValue), so one
+// registration covers the three.
+export const PERSON_TOOLS = ['Agent', 'Bash', 'PowerShell']
 
 type Verdict = { decision: string; reason?: string; decider?: string; [k: string]: unknown }
 
-// A dispatch-gate ask is the person's to answer, never the auto-mode
-// classifier's (CC 2.1.304 decider "person"): with nobody to ask, the engine
-// refuses it with the hook's reason. Every other verdict passes as it came.
+// A dispatch-gate ask and a pre-answered hard stop's ask are the person's to
+// answer, never the auto-mode classifier's (CC 2.1.304 decider "person"):
+// with nobody to ask, the engine refuses it with the hook's reason. Every
+// other verdict passes as it came.
 export function personDecides(out: Verdict): Verdict {
-  if (!out || out.decision !== 'ask' || typeof out.reason !== 'string' || !out.reason.startsWith(GATE_PREFIX)) return out
+  if (!out || out.decision !== 'ask' || typeof out.reason !== 'string') return out
+  if (!out.reason.startsWith(GATE_PREFIX) && !out.reason.startsWith(STOP_PREFIX)) return out
   return { ...out, decider: 'person' }
 }
 
@@ -40,9 +49,9 @@ export const register: Register = (on, options) => {
   compact(on, options)
   pane(on, options)
 
-  // The classic PreToolUse hook (hooks/dispatch-gate.js) has already asked inside next(e);
-  // this only names who may answer that ask.
-  on('tool.check', { tool: 'Agent' }, async ($, e, next) => {
+  // The classic PreToolUse hooks (hooks/dispatch-gate.js, hooks/guard.js) have
+  // already asked inside next(e); this only names who may answer that ask.
+  on('tool.check', { tool: PERSON_TOOLS }, async ($, e, next) => {
     const out = await next(e)
     return personDecides(out as unknown as Verdict) as unknown as typeof out
   })
