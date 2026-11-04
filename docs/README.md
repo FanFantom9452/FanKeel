@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Thirty pages, one question each. The front page has install, update and
+Thirty-one pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -67,6 +67,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | Every dated report's headline figure with a stable ID, what its scope does not cover, and which pages cite it | [sources.md](90-agent/reference/sources.md) — *the evidence ledger* |
 | Why each audit rule is what it is, under the audit skill's own headings | [rationale-audit.md](90-agent/reference/rationale-audit.md) |
 | Why each build rule is what it is, under the build skill's own headings | [rationale-build.md](90-agent/reference/rationale-build.md) |
+| Why each plan rule is what it is, under the plan skill's own headings | [rationale-plan.md](90-agent/reference/rationale-plan.md) |
 | How two implementers running at once was built, task by task — its design is in `docs/99-archive/` | `docs/99-archive/2026-08-30-parallel-build.md` — *built* |
 | Every fankeel session on this machine on one page, what each cost, and how an abandoned one is put down | [decisions/2026-09-04-session-station-design.md](03-decisions/2026-09-04-session-station-design.md) |
 | The ten tasks that build the station, with every test and every file written out | `docs/99-archive/2026-09-04-session-station.md` — *built* |
