@@ -25,6 +25,9 @@ claude plugin update fankeel@fankeel
 
     git clone F:/ymlab/fankeel F:/ymlab/fankeel-dist
     git -C F:/ymlab/fankeel-dist pull --ff-only
+    git -C F:/ymlab/fankeel-dist sparse-checkout set --no-cone "/*" "!/docs/99-archive/" "!/docs/90-agent/reports/"
+
+發版 clone 不簽出 `docs/99-archive` 與 `docs/90-agent/reports`：插件執行時不讀它們，安裝卻會整份複製，每版約 42 MB。
 
 **移除**——先跑 `uninstall.js` 清掉專案外的檔（加 `--dry-run` 只列不刪），再移除插件。
 `<plugin>` 在 `~/.claude/plugins/cache/fankeel/fankeel/<版本>/`；專案裡的 `.fankeel/` 會留著。
