@@ -29,7 +29,7 @@
             'pair.scan': '掃 QR', 'pair.whereType': '在桌機的 <b>設定</b> › <b>手機遠端</b> 看 8 位配對碼',
             'grp.ask': '等你答', 'grp.run': '在跑', 'grp.idle': '停下來', 'grp.gone': '停了但還在等你答',
             'st.ask': '等你答', 'st.held': '手機接著', 'st.run': '跑中', 'st.bg': '背景跑中 · {n}', 'st.idle': '閒置',
-            'home.go': '去答', 'home.left': '剩 {t}', 'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
+            'home.go': '去答', 'home.left': '剩 {t}', 'st.away': '離開中', 'sc.away': '離開 {n} 分 · 代答 {s}', 'sc.stop': '停在 {k}：{c}', 'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
             'chat.back': '回 Session 清單', 'chat.log': '對話', 'chat.gone': '這個 session 不在了',
             'who.pc': '電腦', 'who.ph': '手機', 'who.ai': 'Claude',
             'chat.sent': '已送進 session', 'chat.shot': '傳來的圖片', 'chat.queued': '等這回合跑完就送進去', 'chat.work': 'Claude 正在做…',
@@ -108,7 +108,7 @@
             'pair.scan': 'Scan QR', 'pair.whereType': 'The 8-character code is under <b>Settings</b> › <b>Phone remote</b> on the desktop',
             'grp.ask': 'Needs you', 'grp.run': 'Running', 'grp.idle': 'Stopped', 'grp.gone': 'Stopped, still asking',
             'st.ask': 'Needs you', 'st.held': 'On phone', 'st.run': 'Running', 'st.bg': 'Background · {n}', 'st.idle': 'Idle',
-            'home.go': 'Answer', 'home.left': '{t} left', 'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
+            'home.go': 'Answer', 'home.left': '{t} left', 'st.away': 'away', 'sc.away': 'away {n} min · passed {s}', 'sc.stop': 'stopped at {k}: {c}', 'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
             'chat.back': 'Back to sessions', 'chat.log': 'Conversation', 'chat.gone': 'This session is gone',
             'who.pc': 'Desktop', 'who.ph': 'Phone', 'who.ai': 'Claude',
             'chat.sent': 'Sent to the session', 'chat.shot': 'Photo sent', 'chat.queued': 'Goes in when this turn ends', 'chat.work': 'Claude is working…',
@@ -436,6 +436,8 @@
     }
 
     // One state chip; a session the phone holds or is attached to reads 手機接著.
+    // docs/03-decisions/2026-11-05-away-entrance.md: beside the state chip while the user is away.
+    function awayChip(x) { return x.away ? '<span class="st away">' + ic('clock') + t('st.away') + '</span>' : ''; }
     function chip(x) {
         if (x.was) return '<span class="st">' + t('was.st', { s: wasName(x) }) + '</span>';
         var bg = (x.background || []).length;
@@ -556,6 +558,10 @@
         if (x.last && x.last.text) {
             more.push('<p class="sm-last">' + ic('msg') + '<span><b>' + t(x.last.role === 'assistant' ? 'who.ai' : x.last.role === 'phone' ? 'who.ph' : 'who.pc') + '</b>' + esc(x.last.text) + '</span></p>');
         }
+        if (x.away) {
+            more.push('<p class="sm-away">' + ic('clock') + '<span>' + esc(t('sc.away', { n: x.away.minutes, s: x.away.preanswered.length ? x.away.preanswered.join(' ') : '—' }))
+                + (x.away.stopped ? ' · ' + esc(t('sc.stop', { k: x.away.stopped.kind, c: x.away.stopped.command })) : '') + '</span></p>');
+        }
         if ((x.background || []).length) more.push(bgList(x.background, at));
         var held = !x.was && (x.state === 'holding' || x.attached) && num(x.holdUntil) && x.holdUntil > at;
         var when = held ? '<time class="left">' + ic('phone') + t('home.left', { t: clock(x.holdUntil - at) }) + '</time>'
@@ -563,7 +569,7 @@
                 : num(x.updated) ? '<time>' + ic('clock') + esc(ago(at - x.updated)) + '</time>' : '';
         return '<div class="cr' + (kind ? ' ' + kind : '') + (more.length ? '' : ' go') + '" data-row="' + rowKey(m, x) + '"><a class="cr-a" href="' + shash(m, x) + esc(x.id) + '"><span class="cr-b">'
             + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + when + '</span>'
-            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + chip(x) + mtag(m, x, u) + '</span></span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + chip(x) + awayChip(x) + mtag(m, x, u) + '</span></span>'
             + (more.length ? '' : '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>') + '</a>'
             + (more.length ? '<button type="button" class="cr-x" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + t(open ? 'sc.less' : 'sc.more') + '">' + ic('down') + '</button>'
                 + (open ? '<div class="cr-more">' + more.join('') + '</div>' : '') : '')
