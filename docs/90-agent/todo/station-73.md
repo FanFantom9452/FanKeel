@@ -2,8 +2,12 @@
 label: station
 title: 監控站 96 處小於 12px
 description: 站 CSS 有 96 處 font-size 小於 12px，guide 禁止；讓 lint 跑站 CSS 逐步修，或把監控站列為例外並寫理由
-state: decision
+state: done
 link: assets/station/station.css
+done:
+  at: 2026-11-04
+  sha: 14c5227d405a362b90ab1fc2ab1ac3581007b9e7
+  disposition: done
 ---
 
 來源：2026-11-04 Open Design 比對（docs/90-agent/reports/2026-11-04-open-design-compare.md 第五節），主 session 以文字搜尋 px 單位重數：station.css 82、settings-detail.css 6、settings-page.css 3、project-page.css 2、projects-page、board-edit、sessions-page 各 1，共 96。design-guide.md:58 與 :124 都寫不得小於 12px，但 design-lint.js 只檢查 mockup，監控站的 CSS 從沒被量過。

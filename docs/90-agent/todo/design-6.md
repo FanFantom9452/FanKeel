@@ -2,8 +2,12 @@
 label: design
 title: 中文排版規則進 guide
 description: design-guide Type 段補 CJK 三條（標題 line-height 1.3–1.4、內文 1.7–1.8、中文不加負字距），catalog notice.sources 補 open-design 授權；可加一條 lint
-state: decision
+state: done
 link: skills/fankeel-design/design-guide.md
+done:
+  at: 2026-11-04
+  sha: fd35099b0f7f0c1bd512d5c8eedf3fc12e7cecf7
+  disposition: done
 ---
 
 來源：2026-11-04 使用者提供的 Open Design Agent Kit 比對（docs/90-agent/reports/2026-11-04-open-design-compare.md 建議 3）。本機核對 skills/fankeel-design/design-guide.md:58 只寫 line-height near 1.5，全檔沒有 CJK 規則，而 FanKeel 主要畫繁中畫面。
