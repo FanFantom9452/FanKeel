@@ -314,6 +314,7 @@ function serve(dir, port, live, upstream) {
         const actual = server.address().port;
         fs.mkdirSync(STATE, { recursive: true });
         fs.writeFileSync(SERVE, JSON.stringify(Object.assign({ port: actual, dir: root, proxy: upstream ? upstream.href : null, pid: process.pid }, live || {})) + '\n');
+        if (upstream) process.stderr.write('tune: cookie 只看主機名稱、不看 port；請用與 --proxy 相同的主機名稱 (' + upstream.hostname + ') 開頁面，不要用 127.0.0.1。存在 localStorage 的登入不會跟過來，要重新登入\n');
         process.stdout.write('http://127.0.0.1:' + actual + '/\n');
     });
 }
