@@ -111,6 +111,8 @@ name is how the user, the tuning step and the render reviewer point at it.
 linked, never copied, and the real page's rendered DOM; the agent file says
 how. Put the page where a relative path reaches the project's CSS, or
 serve it through `tune.js serve --proxy` from the project's own server.
+The approach sentence names the part being redesigned; a shell restructure
+names the shell.
 
 Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
@@ -124,7 +126,7 @@ returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
 response, each briefed with the mockup path, the served url and that module's
 `## Review` list, returning only the failing checks and the `data-block` each
 fails on; list them in design.md above the gate, and let the user say whether
-they go to the tune loop as one request. Also name the installed design skills to load: every entry of `design.skill` when the profile sets it (the injected
+they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list, and a single name reads as a list of one; every entry when the profile sets it (the injected
 mockup rule names them all) and otherwise the ones you judge fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `taste-skill:minimalist-skill`, `frontend-design:frontend-design`,
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide alone
@@ -138,7 +140,7 @@ of your own on the mockup's directory.
 
 **`design.mockup: auto`**: when you judge the task to be frontend work,
 dispatch the mockup without asking, then open the url
-the agent returned in the browser (`start`, `open` or `xdg-open`). Work that puts nothing on a screen draws nothing.
+the agent returned in the browser (`start` on Windows, `open` on macOS, `xdg-open` elsewhere). Work that puts nothing on a screen draws nothing, whatever the value.
 
 **Widths follow the project.** The mockup is drawn at desktop width alone unless the project declared a
 phone: `.fankeel/render.json` holds a page whose `viewport` is 480 pixels
@@ -147,7 +149,7 @@ wide or less. The dispatching session asks once, before it writes the prompt:
 and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
 viewport width", `false` becomes "desktop only; draw no phone frame". A
 project with no `render.json` answers `false`. A task about the phone
-screen itself is the exception only when the user says so at the gate.
+screen itself is the exception only when the user says so at the gate; say which way you decided, as for `class`.
 
 The path goes on the `spec:` line; option one's description points at the page.
 
