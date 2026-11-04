@@ -52,3 +52,21 @@ test('a read-only agent may run context.js add, even with > in the quoted fact',
   assert.equal(writesFiles('node F:/p/scripts/context.js add "x" --at a.js:1 --session ' + MINE + ' > out.txt'), true);
   assert.equal(writesFiles('node scripts/context.js clear'), true);
 });
+
+test('context.js add chained with another context.js verb still writes', () => {
+  const add = 'node scripts/context.js add "x" --at a.js:1';
+  assert.equal(writesFiles('node scripts/context.js clear && ' + add), true);
+  assert.equal(writesFiles('node scripts/context.js clear; ' + add), true);
+  assert.equal(writesFiles('node scripts/context.js clear # context.js add'), true);
+  assert.equal(writesFiles(add), false);
+});
+
+test('a brain is denied git with options before the verb, not near-misses', () => {
+  for (const c of ['git -c a=b commit -m x', 'git --no-pager add .', 'git.exe commit -m x',
+    'git -C sub -c a=b --no-pager commit -m x', 'git -c a=b -C sub add f']) {
+    assert.ok(brainGitReason('fankeel-brain', c), c);
+  }
+  for (const c of ['git status', 'git commit-graph write', 'git diff --stat', 'git --no-pager log', 'echo "git commit"']) {
+    assert.equal(brainGitReason('fankeel-brain', c), null, c);
+  }
+});

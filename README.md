@@ -25,7 +25,9 @@ claude plugin update fankeel@fankeel
 
     git clone F:/ymlab/fankeel F:/ymlab/fankeel-dist
     git -C F:/ymlab/fankeel-dist pull --ff-only
-    git -C F:/ymlab/fankeel-dist sparse-checkout set --no-cone "/*" "!/docs/99-archive/" "!/docs/90-agent/reports/"
+    MSYS_NO_PATHCONV=1 git -C F:/ymlab/fankeel-dist sparse-checkout set --no-cone "/*" "!/docs/99-archive/" "!/docs/90-agent/reports/"
+
+在 Git Bash 執行須加 `MSYS_NO_PATHCONV=1`，否則 `"/*"` 會被改寫成 Windows 路徑。
 
 發版 clone 不簽出 `docs/99-archive` 與 `docs/90-agent/reports`：插件執行時不讀它們，安裝卻會整份複製，每版約 42 MB。
 
