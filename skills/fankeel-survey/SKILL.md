@@ -16,18 +16,7 @@ Produces a statement of what already exists, a classification, and the map.
 said out loud. That list runs out. Reading wider once it has is unfinished work,
 which is the one thing option two may never be — so the gate is asked once.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -143,8 +132,6 @@ a reader; quote the conclusion it returns and its file's path.
 **A reader greps before it reads.** Each `fankeel-reader` brief says so: grep
 the term first, read only the matched range — `Read` with an `offset` and a
 `limit` — and open a whole file only when grep cannot place the answer in it.
-On 2026-09-23, 74 surveys spent 33% of their reads on whole files and read one
-file again 104 times.
 
 ```
 node <plugin>/scripts/survey.js [--root <dir>] <term>...
@@ -245,8 +232,7 @@ answers — so the round buys nothing and costs a turn of their attention.
   term-cluster apiece. Not a fixed list.
 - **Tell each one what is already known**, so it returns only what is new.
 - **`subagent_type: fankeel:fankeel-reader`, model the profile's `dispatch.floor`.**
-  Pass it explicitly; an omitted one inherits this session's, and `sonnet` is
-  the default when the profile says nothing.
+  Pass it explicitly; an omitted one inherits this session's.
 - **Compare the returns against each other**, not just one by one. Agents
   dispatched from one prompt style make correlated mistakes.
 - **Once that workflow returns, run `git status --porcelain` once** before
@@ -359,12 +345,6 @@ allowed only from the seven-stage default nobody said — a class someone said a
 Nothing declares a file list: the files this task touches are recorded as the
 edits land.
 
-Before the report, record what this stage read for the stages after it — one
-line per fact a later stage will need again, with the place you read it:
-`node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-`context.md` is what every later brief carries; a fact left out of it is read
-again by design, by plan and by every implementer.
-
 ## The ratchet
 
 One-way. Hidden complexity found mid-task upgrades the route — stop, say so, and
@@ -389,9 +369,7 @@ last line of `node <plugin>/scripts/todo.js list` in folder mode, and what
 `grep -c '^- ' TODO.md` prints in a hand-written one; the two are equal, or the missing entries are
 named under it. A controlled survey's controller prints the report above its
 gate block as written (`controlRules` in `lib/stages.js`), so this list is
-what the user reads before the gate. 2026-10-01: a patrol that re-checked only
-`## Ready` and part of `## Blocked`, and was relayed as a path alone, was sent
-back by the user.
+what the user reads before the gate.
 
 A script holds this now. `readGate` (`lib/handoff.js`) refuses a patrol's
 survey gate while any open entry has no line, above the gate block, naming it
@@ -403,7 +381,6 @@ would cut it. A patrol survey run in this session writes its report to the
 same handoff path (`.fankeel/build/task-<started>/survey.md`) before its
 gate: `hooks/gate.js` reads it when the question's option one names `plan`,
 and refuses the gate while the file is missing or skips an entry.
-2026-10-17: a report that counted 29 and checked 7 was the reason.
 
 **Ready and Needs a decision.** Each entry is re-checked in the code it links
 to: still true, already done, a bug rather than a decision, or a duplicate of

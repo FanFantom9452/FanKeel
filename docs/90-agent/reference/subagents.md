@@ -1068,6 +1068,31 @@ The test is what comes back: **if two readers would return the same shape of
 answer about different files, they are one reader with a list** — give it the
 list. Fan out on distinct questions, not on file count.
 
+## Measured in the stage skills, kept here
+
+Each line is the reason a stage skill gives for a rule. The rule stays in the
+skill; the measurement and its date live here.
+
+- survey, *A reader greps before it reads*: on 2026-09-23, 74 surveys spent
+  33% of their reads on whole files and read one file again 104 times.
+- survey, the patrol report: on 2026-10-01 a patrol that re-checked only
+  `## Ready` and part of `## Blocked`, and was relayed as a path alone, was
+  sent back by the user.
+- survey, `readGate`: on 2026-10-17 a report that counted 29 and checked 7
+  was the reason the script refuses a patrol gate with an entry unnamed.
+- verify, the suite: about fifty thousand characters, measured 2026-08-26
+  and rounded, because an exact figure is false again by the next commit that
+  adds a test — where two lines decide it.
+- verify, one reader per page: the nearest measurement — one reader per page
+  plus the diff, the inline arm asked the same joint question — put the
+  residue at about 11.46× rather than 9.2×, the money at 0.95× and the
+  wall-clock at 0.56× ([2026-09-07-join-pair.md](../reports/2026-09-07-join-pair.md)).
+- verify, the adversary's transcripts: on 2026-09-23, without the
+  `subagents:` path, the adversary ruled two re-reviews that did run as
+  self-report.
+- verify, fixes routed to build: on 2026-09-06 five unreviewed fixes landed
+  in verify.
+
 # Telling a subagent apart, when a hook has to
 
 `hooks/carry.js` has to, because a subagent owns no task and must never be

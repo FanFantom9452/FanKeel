@@ -17,18 +17,7 @@ not reopen the stage: it is a finding whose destination is `build` — the
 report's slot says `→ build` — and the gate is where it is sent, not another lap
 around this one.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops the stage, named.** Say which path you resolved
-  and that it is not in this plugin install — never a guess at where it
-  moved, never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Not a defect
 
@@ -139,9 +128,7 @@ nine of them reported as though it had read them all.
 
 **This stage is where both halves of the delegation rule are visible at once.**
 
-The suite is the case *against* dispatching. Its output is machine-shaped: about
-fifty thousand characters — measured 2026-08-26, rounded because an exact figure
-is false again by the next commit that adds a test — where two lines decide it,
+The suite is the case *against* dispatching. Its output is machine-shaped: two lines decide it,
 and `| grep -E '^ℹ (pass|fail)'` removes the rest for nothing. A subagent there
 would read all of it in a context that gets thrown away and charge a system
 prompt for the privilege.
@@ -149,10 +136,7 @@ prompt for the privilege.
 The question above it is the case *for*. "Which page does this change make false"
 is judgement over pages nothing can grep — wide reading, narrow answer. What it
 buys is a smaller context rather than a cheaper or a quicker one, and less of
-that than it looks: the pages here have already been named. The nearest
-measurement — one reader per page plus the diff, the inline arm asked the
-same joint question — put the residue at about 11.46× rather than 9.2×, the
-money at 0.95×, and the wall-clock at 0.56× (`docs/90-agent/reports/2026-09-07-join-pair.md`).
+that than it looks: the pages here have already been named.
 Dispatch it anyway, as `fankeel-reader`: one reader per page the change
 plausibly touched, several in one response so they run at once — the count is profile `dispatch.inflight`, eight by
 default, and the fankeel skill's *Dispatch by default, never the filtering*
@@ -163,7 +147,7 @@ expect it to find: a brief saying a page was less likely to have drifted got
 them. Never a pasted diff: it lands the whole change in this context, which
 is the cost dispatching exists to avoid.
 Pass `subagent_type: fankeel:fankeel-reader` and the model explicitly — the floor model
-the brief names (`dispatch.floor`, `opus` at least if architectural), `sonnet` by default. Say how many are going and on which
+the brief names (`dispatch.floor`). Say how many are going and on which
 model as they go out — a fan-out the user did not see coming is spend they
 were never given the chance to question.
 
@@ -302,8 +286,7 @@ runs in full, as it would with the key unset.
 **Give it the transcripts.** A brain's verify brief carries a `subagents:` line —
 `<session>/subagents/`, one `agent-<id>.jsonl` per subagent this session
 dispatched. Pass that path with the others, so *was it run?* is checked against
-the transcript rather than against a report saying so. 2026-09-23: without it,
-the adversary ruled two re-reviews that did run as self-report.
+the transcript rather than against a report saying so.
 
 It **reads the method rather than probing it.** Red-green belongs to this session
 and is already in the table above, and an adversary that mutates the tree cannot
@@ -333,12 +316,7 @@ the one docs-only `Fix:`** (docs/ or README, two files at most, no test), by the
 controller from the commit file. A defeated row, a test that should have
 reddened and did not, any other page found false: each is routed to `build` at
 the gate, where the fix gets BASE, one reviewer over its range and a `Fix:`
-line. On 2026-09-06 five unreviewed fixes landed here.
-
-Record what this stage verified that a later stage will need again, one fact a
-line: `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`.
-Do not reopen a `path:line` that context.md already lists; its content is
-inlined in your brief.
+line.
 
 ## Output
 
@@ -355,8 +333,6 @@ $ <command>
 then AskUserQuestion
 ```
 
-Filter the run. Never paste some fifty thousand characters to report twenty-four
-— measured 2026-08-26, and stated rounded because a suite that grows falsifies an
-exact figure with the next test anyone adds. Before asking, write this report
+Filter the run. Never paste the suite's output to report two lines. Before asking, write this report
 to `.fankeel/build/task-<started>/verify.md` ending in a ```` ```json gate ````
 block holding the exact questions; `hooks/gate.js` refuses the gate otherwise.
