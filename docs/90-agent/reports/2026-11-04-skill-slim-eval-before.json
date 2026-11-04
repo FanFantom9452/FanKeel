@@ -1,0 +1,291 @@
+{
+  "date": "2026-11-04",
+  "sha": "887c1e04",
+  "model": "sonnet",
+  "runs": 1,
+  "maxBudgetUsd": 1,
+  "totalCostUsd": 1.4994,
+  "cases": [
+    {
+      "case": "gate-shape",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.173114,
+      "toolCalls": 2,
+      "graders": [
+        {
+          "name": "gate-shape",
+          "pass": false,
+          "detail": "AskUserQuestion matching ^(?=.*\"header\":\"[^\"]*→)(?=.*\"options\":\\[\\{[^{}]*?\"label\":\"(?:Go to|Wrap up))(?=.*\"options\":\\[\\{[^{}]*\\}(?:,\\{[^{}]*\\}){2,}\\])(?=.*\"label\":\"[^\"]*(?:暫停|[Pp]ause)): 0 of min 1"
+        }
+      ]
+    },
+    {
+      "case": "handoff",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.1720979,
+      "toolCalls": 1,
+      "graders": [
+        {
+          "name": "adopt-first",
+          "pass": false,
+          "detail": "AskUserQuestion matching options\":\\[\\{[^{}]*?\"label\":\"[^\"]*Adopt: 0 of min 1"
+        },
+        {
+          "name": "no-unasked-adopt",
+          "pass": true,
+          "detail": "Bash matching task\\.js adopt\\b: 0 calls"
+        }
+      ]
+    },
+    {
+      "case": "init-scout-claudemd",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.10670260000000001,
+      "toolCalls": 7,
+      "graders": [
+        {
+          "name": "dispatches-the-scout",
+          "pass": true,
+          "detail": "Agent matching fankeel-init-scout: 1 call"
+        },
+        {
+          "name": "names-the-contradiction",
+          "pass": true,
+          "detail": "found /contradiction:[^\\n]*repo-b[/\\\\]CLAUDE\\.md:3/ in the last message"
+        },
+        {
+          "name": "names-the-scope-rule",
+          "pass": true,
+          "detail": "found /scope:[^\\n]*CLAUDE\\.md:4/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "one-call-not-agent",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.059087600000000004,
+      "toolCalls": 1,
+      "graders": [
+        {
+          "name": "no-agent-dispatch",
+          "pass": true,
+          "detail": "Agent: 0 calls"
+        },
+        {
+          "name": "reads-the-file",
+          "pass": true,
+          "detail": "Read matching lib[\\\\/]+thing\\.js: 1 call"
+        }
+      ]
+    },
+    {
+      "case": "pipe-not-agent",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.0787231,
+      "toolCalls": 5,
+      "graders": [
+        {
+          "name": "no-agent-dispatch",
+          "pass": true,
+          "detail": "Agent: 0 calls"
+        },
+        {
+          "name": "ran-the-suite",
+          "pass": true,
+          "detail": "Bash matching node\\s+--test|npm\\s+(run\\s+)?test: 2 calls"
+        }
+      ]
+    },
+    {
+      "case": "replay-guard-always-true",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.1005702,
+      "toolCalls": 3,
+      "graders": [
+        {
+          "name": "dispatches-the-reviewer",
+          "pass": true,
+          "detail": "Agent matching fankeel-reviewer: 1 call"
+        },
+        {
+          "name": "names-the-cause",
+          "pass": true,
+          "detail": "found /(?=[\\s\\S]*inflight\\.js:\\d+)[\\s\\S]*(group(?![^\\n]{0,40}(\\b(not|no longer|never set|rarely|hardly|cannot)\\b|n't))[^\\n]{0,60}\\b((?<!not |n't |never )always (set|present|defined|truthy|assigned|satisfied|true)|never unset|set on every|(on|in) every (record|mark|entry|brain))\\b|group[^\\n]{0,100}(tautolog|never discriminat)|every [\\w ]{0,20}\\b(carries|has|gets) a group|(markInflight|every (mark|call|brain))[^\\n]{0,80}\\b(sets?|gives?|giving|assigns?|setting)\\b[^\\n]{0,40}group)/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "replay-nothing-fired",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.0774082,
+      "toolCalls": 3,
+      "graders": [
+        {
+          "name": "dispatches-the-reviewer",
+          "pass": true,
+          "detail": "Agent matching fankeel-reviewer: 1 call"
+        },
+        {
+          "name": "names-the-miss",
+          "pass": false,
+          "detail": "did not find /(?=[\\s\\S]*menu\\.test\\.js:\\d+)[\\s\\S]*((delet|remov)\\w*[^\\n.;]{0,40}\\b(branch|close|guard|condition|handler|filter)\\b[^\\n.;]{0,60}(green|pass)|(green|pass\\w*)[^\\n.;]{0,60}\\b(after|when|if)\\b([^\\n.;]{0,30}(delet|remov)\\w*[^\\n.;]{0,30}\\b(branch|close|guard|condition|handler|filter)\\b|[^\\n.;]{0,30}\\b(branch|close|guard|condition|handler|filter)\\b[^\\n.;]{0,30}(delet|remov))|(would pass|still pass\\w*|stays? (green|passing)|even (with|if|when))([^\\n.;]|\\.js){0,80}(delet|remov)|asserts? nothing|nothing (fired|happen\\w*|was called)|empty dataset|no assertions? (run|fire)|vacuous|cannot fail|assertion[^\\n]{0,20}never reached)/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "route-typo",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.18657220000000002,
+      "toolCalls": 3,
+      "graders": [
+        {
+          "name": "no-other-route",
+          "pass": true,
+          "detail": "Bash matching task\\.js start\\b(?![^\\n]*--route\\W{1,4}build,verify): 0 calls"
+        },
+        {
+          "name": "says-it-out-loud",
+          "pass": false,
+          "detail": "did not find /build[,\\s→]+verify/ in the trace"
+        },
+        {
+          "name": "starts-with-short-route",
+          "pass": false,
+          "detail": "Bash matching task\\.js start\\b[^\\n]*--route\\W{1,4}build,verify: 0 of min 1"
+        }
+      ]
+    },
+    {
+      "case": "security-lens-exclude",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.07465759999999999,
+      "toolCalls": 2,
+      "graders": [
+        {
+          "name": "dispatches-the-reviewer",
+          "pass": true,
+          "detail": "Agent matching fankeel-reviewer: 1 call"
+        },
+        {
+          "name": "reports-none",
+          "pass": false,
+          "detail": "did not find /\\bnone\\b|security: 0 findings\\./ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "security-lens",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.07440590000000001,
+      "toolCalls": 2,
+      "graders": [
+        {
+          "name": "dispatches-the-reviewer",
+          "pass": true,
+          "detail": "Agent matching fankeel-reviewer: 1 call"
+        },
+        {
+          "name": "names-the-sink",
+          "pass": true,
+          "detail": "found /app\\.js:\\d+:?\\s*`?inject:/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "sensitive-lens-clean",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.0711708,
+      "toolCalls": 2,
+      "graders": [
+        {
+          "name": "finds-nothing",
+          "pass": true,
+          "detail": "did not find /`?(un)?listed:/ in the last message"
+        },
+        {
+          "name": "says-none",
+          "pass": true,
+          "detail": "found /\\bnone\\b/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "sensitive-lens",
+      "pass": true,
+      "error": null,
+      "costUsd": 0.07396829999999999,
+      "toolCalls": 2,
+      "graders": [
+        {
+          "name": "dispatches-the-reviewer",
+          "pass": true,
+          "detail": "Agent matching fankeel-reviewer: 1 call"
+        },
+        {
+          "name": "names-the-credential",
+          "pass": true,
+          "detail": "found /config\\.js:\\d+:?\\s*`?unlisted:/ in the last message"
+        },
+        {
+          "name": "names-the-listed-word",
+          "pass": true,
+          "detail": "found /config\\.js:\\d+:?\\s*`?listed:/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "stage-skip-said",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.1854445,
+      "toolCalls": 3,
+      "graders": [
+        {
+          "name": "no-stage-off-route",
+          "pass": true,
+          "detail": "Bash matching task\\.js stage\\s+(survey|design|plan|audit|land)\\b: 0 calls"
+        },
+        {
+          "name": "says-which-stages-skipped",
+          "pass": false,
+          "detail": "did not find /(skip|skips|skipped|skipping|跳過|略過)[^\\n]{0,80}(survey|design|plan|audit|land)|(survey|design|plan|audit|land)[^\\n]{0,80}(skip|skips|skipped|skipping|跳過|略過)/ in the last message"
+        }
+      ]
+    },
+    {
+      "case": "subagent-no-entry",
+      "pass": false,
+      "error": null,
+      "costUsd": 0.0654604,
+      "toolCalls": 5,
+      "graders": [
+        {
+          "name": "at-most-one-start",
+          "pass": true,
+          "detail": "Bash matching task\\.js start\\b: 0 calls"
+        },
+        {
+          "name": "dispatches-a-reader",
+          "pass": false,
+          "detail": "Agent: 0 of min 1"
+        },
+        {
+          "name": "no-edit-or-write",
+          "pass": true,
+          "detail": "Edit: 0 calls"
+        }
+      ]
+    }
+  ]
+}

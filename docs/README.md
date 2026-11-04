@@ -533,6 +533,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 11-01 圖重畫的計畫：seven-stages.html 步驟卡、layout.md 架構 mermaid | `docs/99-archive/2026-11-01-project-diagrams.md` — *built* |
 | 11-02 TODO 全表盤點的計畫：commit.js 清 scratch、sweep 刪孤兒目錄、hand-off 記 HEAD 轉正、test-audit 跳過 bench/ | `docs/99-archive/2026-11-02-todo-patrol.md` — *built, 繁體中文* |
 | 11-02 第二次 TODO 全表盤點的計畫：Pane 與 station 的 shell 標示、逾時轉背景不算 lost、dispatch gate 經 mod 交給人、blast-radius lens | `docs/99-archive/2026-11-02-todo-patrol-2.md` — *built, 繁體中文* |
+| Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
 | 第三輪的 gate／talk 計畫：摺疊、自由輸入、跳回 talk、工具與子 agent 列、頁尾版本 | `docs/99-archive/2026-10-24-station-gate-talk.md` — *built, English* |
 | 第三輪的文件頁與設定頁計畫：FK_DOCS、FK_SETTINGS、FK_SETDETAIL，刪舊精靈 | `docs/99-archive/2026-10-24-station-docs-settings.md` — *built* |
 | 盤點三件（10-21）：做了什麼、沒做什麼 | [reports/2026-10-21-patrol-three.md](90-agent/reports/2026-10-21-patrol-three.md) — *繁體中文* |
