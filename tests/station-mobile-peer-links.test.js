@@ -14,7 +14,7 @@ const links = (h) => (h.match(/<a [^>]*href="\/f\/[^"]*"/g) || []).map((x) => /h
 test('完成: a row from another computer is drawn without a link, this computer\'s keeps its /f link', () => {
     const h = P.screen(M({ done: [row('a1', 'office'), row('b2', 'lab')] }), P.parseRoute('#/done'), NOW, APP);
     assert.deepEqual(links(h), ['/f/a1/build']);
-    assert.match(h, /<div class="row"[^>]*>[\s\S]*?job b2/);
+    assert.match(h, /<div class="cr go"><span class="cr-a">[\s\S]*?job b2/);
 });
 
 test('the panes of a session on another computer carry no desktop-page link; this computer\'s do', () => {

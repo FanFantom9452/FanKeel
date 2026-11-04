@@ -70,11 +70,12 @@ test('mobile.css has the phone reading sizes, the two-line header and the pinned
     assert.match(CSS, /body\.m \.gopts \.opt\{min-height:64px/);
 });
 
-test('the question and the header are drawn once: in the pin, not again in the gate card', () => {
-    const html = P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-2'), NOW, APP, gate([]));
-    assert.equal(html.split('核准這份 design？').length - 1, 1);
-    assert.equal(html.split('design gate').length - 1, 1);
-    assert.match(html, /<form class="gc gopts" id="gate-card"[^>]*aria-labelledby="gpin-q">/);
+test('the answer sheet\'s form is named by the sheet\'s title and does not repeat the question or the header', () => {
+    const html = P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-2'), NOW, Object.assign({ gate: 'aaaaaaaa-2' }, APP), gate([]));
+    const form = html.slice(html.indexOf('<form class="qsh-f'), html.indexOf('</form>', html.indexOf('<form class="qsh-f')));
+    assert.ok(form.length > 0);
+    assert.ok(!form.includes('核准這份 design？') && !form.includes('design gate'));
+    assert.match(html, /<form class="qsh-f gopts" id="gate-card"[^>]*aria-labelledby="qsh-t">/);
 });
 
 test('the pinned question is clamped to two lines and opens from ui.pin', () => {

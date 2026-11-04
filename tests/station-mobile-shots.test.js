@@ -18,6 +18,7 @@ test('a phone message with [圖片] lines draws its text, then one thumbnail per
     const html = draw({ chat: [{ role: 'phone', text: '看這兩張\n[圖片] ' + WIN + '\n[圖片] ' + POSIX, at: NOW }] });
     assert.match(html, /<p class="bub">看這兩張<\/p>/);
     assert.equal((html.match(/<img class="shot"/g) || []).length, 2);
+    assert.ok(html.includes('<a class="shot-b" href="/phone/img?root=%2Fw&amp;id=aaaaaaaa-5&amp;name=1730000000000-abc123.png" target="_blank" rel="noopener" aria-label="看大圖：傳來的圖片"><img class="shot"'));
     assert.ok(html.includes('src="/phone/img?root=%2Fw&amp;id=aaaaaaaa-5&amp;name=1730000000000-abc123.png"'));
     assert.ok(html.includes('src="/phone/img?root=%2Fw&amp;id=aaaaaaaa-5&amp;name=1730000000001-def456.jpeg"'));
     assert.match(html, /<span class="shots">/);

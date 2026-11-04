@@ -22,7 +22,7 @@ const screen = (p) => P.screen(HOME, P.parseRoute('#/s/' + ID), NOW, APP, p);
 test('a held gate draws its report\'s diagrams in .gc-dg, in order, before the gate card; the source is escaped', () => {
     const html = screen(gate());
     const at = html.indexOf('<section class="gc-dg"');
-    assert.ok(at > 0 && at < html.indexOf('<form class="gc gopts"'));
+    assert.ok(at > 0 && at < html.indexOf('class="gk"'));
     assert.equal((html.match(/<figure class="dg" data-mermaid data-l="/g) || []).length, 2);
     assert.ok(html.indexOf('data-l="3"') < html.indexOf('data-l="12"'));
     assert.ok(html.includes('&lt;b&gt;Done&lt;/b&gt;') && !html.includes('<b>Done</b>'));

@@ -100,14 +100,15 @@ test('the host pill opens the machine sheet: this phone on one line, then rows t
 test('a session screen: header, a TokenBar of three meters that opens to labelled rows, and six pane tabs', () => {
     const R = P.parseRoute('#/s/aaaaaaaa-5');
     const shut = P.screen(HOME, R, NOW, APP(), sess('holding'));
-    const top = shut.slice(shut.indexOf('<div class="dt-top">'), shut.indexOf('</nav>'));
-    assert.ok(top.indexOf('<header class="ch-h">') < top.indexOf('class="tkb"') && top.indexOf('class="tkb"') < top.indexOf('<nav class="panes"'));
-    assert.equal(count(shut, /<span class="tkm-i">/g), 3);
-    assert.match(shut, /<b>38%<\/b>.*<b>4%<\/b>.*<b>46%<\/b>/);
+    const top = shut.slice(shut.indexOf('<div class="dt-top" data-block="m-detail-head">'), shut.indexOf('</nav>'));
+    assert.ok(top.indexOf('<header class="ch-h dh') >= 0 && top.indexOf('<header class="ch-h dh') < top.indexOf('class="tkb tkb-c"') && top.indexOf('class="tkb tkb-c"') < top.indexOf('<nav class="mf pc"'));
+    assert.equal(count(shut, /<button type="button" class="tku"/g), 1);
+    assert.match(shut, /<b>.*38%<\/b><span>用量<\/span>/);
+    assert.equal(count((shut.match(/<span class="tkl"[^>]*>(.*?)<\/span>/) || [])[1] || '', /<i style="--v:/g), 3);
     assert.match(shut, /data-key="tk" aria-expanded="false"/);
     assert.doesNotMatch(shut, /class="tkx"/);
-    assert.equal(count(shut, /<nav class="panes"[^>]*>(?:<a [^>]*>[\s\S]*?<\/a>){6}<\/nav>/g), 1);
-    assert.match(shut, /<a href="#\/s\/aaaaaaaa-5\/talk" aria-current="page">/);
+    assert.equal(count(shut, /<nav class="mf pc"[^>]*>(?:<a [^>]*>[\s\S]*?<\/a>){6}<\/nav>/g), 1);
+    assert.match(shut, /<a href="#\/s\/aaaaaaaa-5\/talk" aria-current="true">/);
     assert.match(shut, /id="cmp-box"/, '對話 keeps the composer');
     const open = P.screen(HOME, R, NOW, APP({ open: { tk: true } }), sess('holding'));
     assert.equal(count(open, /<div class="tkx-r">/g), 3);
@@ -115,7 +116,7 @@ test('a session screen: header, a TokenBar of three meters that opens to labelle
     assert.match(open, /<b style="--p:20%"><\/b>/, 'the 5h line: where the time says it should be');
     assert.match(open, /<b style="--p:68%"><\/b>/);
     const bare = P.screen(HOME, R, NOW, APP({ open: { tk: true } }), sess('holding', { context: null, limits: null }));
-    assert.equal(count(bare, /<b>—<\/b>/g), 3);
+    assert.equal(count(bare, /<b class="tk-v">—<\/b>/g), 3);
     assert.match(bare, /還沒有讀數/);
 });
 
@@ -171,7 +172,9 @@ test('every class the new screens draw has a rule', () => {
         P.screen(HOME, P.parseRoute('#/ask'), NOW, APP({ gate: 'aaaaaaaa-1' })), P.screen(HOME, P.parseRoute('#/'), NOW, APP({ undo: { label: 'x', task: 'y', s: 5 } })),
         P.screen(HOME, P.parseRoute('#/done'), NOW, APP())]
         .concat(['talk', 'timeline', 'plan', 'dispatch', 'events', 'gate'].map((pane) => P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5/' + pane), NOW, APP({ open }),
-            sess('gate', { chat, background: BG, gate: { questions: Q, since: NOW, until: NOW + 60e3 } }))));
+            sess('gate', { chat, background: BG, gate: { questions: Q, since: NOW, until: NOW + 60e3 } }))))
+        .concat([P.screen(HOME, P.parseRoute('#/s/aaaaaaaa-5/talk'), NOW, APP({ open, gate: 'aaaaaaaa-5' }),
+            sess('gate', { chat, background: BG, gate: { questions: Q, since: NOW, until: NOW + 60e3 } }))]);
     for (const html of all) for (const m of html.matchAll(/class="([^"]+)"/g)) for (const c of m[1].split(/\s+/)) if (!STATION.has(c)) assert.ok(new RegExp('\\.' + c + '(?![\\w-])').test(css), c);
 });
 

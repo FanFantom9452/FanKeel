@@ -40,7 +40,7 @@ test('a computer that cannot be read keeps the session head and names it with th
     ];
     for (const [hash, peer, why] of cases) {
         const h = await page(hash, peer, () => res(500, ''));
-        assert.doesNotMatch(h, /data-block="pair-error"/, hash + ' ' + why);
+        assert.doesNotMatch(h, /data-block="m-offline"/, hash + ' ' + why);
         assert.doesNotMatch(h, /這個 session 不在了/, hash + ' ' + why);
         assert.match(h, hash.startsWith('#/u/') ? /data-block="session-head-unregistered"/ : /<p class="ch-t">train<\/p>/);
         const note = /<p class="note" role="status">([^<]*)<\/p>/.exec(h);
@@ -89,9 +89,9 @@ test('the same 502 read twice draws once, so a poll does not take the composer\'
     assert.equal(draws, 1, 'a new reason is drawn');
 });
 
-test('this station\'s own failures keep their screens: 404 is gone, no answer is pair-error, 401 is unpaired', async () => {
+test('this station\'s own failures keep their screens: 404 is gone, no answer is m-offline, 401 is unpaired', async () => {
     assert.match(await page('#/u/office/u1', () => res(200, ''), () => res(404, 'gone')), /這個 session 不在了/);
-    assert.match(await page('#/u/office/u1', () => res(200, ''), () => Promise.reject(new Error('net'))), /data-block="pair-error"/);
+    assert.match(await page('#/u/office/u1', () => res(200, ''), () => Promise.reject(new Error('net'))), /data-block="m-offline"/);
     assert.doesNotMatch(await page('#/u/lab/u2', () => res(401, ''), () => res(200, '')), /data-block="session-head-unregistered"/);
 });
 

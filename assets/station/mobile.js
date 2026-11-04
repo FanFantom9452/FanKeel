@@ -816,9 +816,11 @@
         }).join('\n').trim();
         return names.length ? { text: rest, names: names } : { text: String(text), names: names };
     }
+    // A photo the phone sent: its thumbnail, a link to the picture itself.
     function shotsHtml(names, img) {
         return '<span class="shots">' + names.map(function (n) {
-            return '<img class="shot" loading="lazy" alt="' + t('chat.shot') + '" src="' + (img.via || '') + '/phone/img?root=' + encodeURIComponent(img.root) + '&amp;id=' + encodeURIComponent(img.id) + '&amp;name=' + encodeURIComponent(n) + '">';
+            var src = (img.via || '') + '/phone/img?root=' + encodeURIComponent(img.root) + '&amp;id=' + encodeURIComponent(img.id) + '&amp;name=' + encodeURIComponent(n);
+            return '<a class="shot-b" href="' + src + '" target="_blank" rel="noopener" aria-label="' + t('shot.open') + '"><img class="shot" loading="lazy" alt="' + t('chat.shot') + '" src="' + src + '"></a>';
         }).join('') + '</span>';
     }
 
@@ -831,7 +833,7 @@
                 + '<div class="rpt-b">' + prose(hx.body) + '</div></details></div>';
         }
         if (role === 'assistant') {
-            var more = fold ? '<button type="button" class="rep-more" data-act="more" aria-expanded="' + (fold.open ? 'true' : 'false') + '">' + t(fold.open ? 'rep.less' : 'rep.more') + '</button>' : '';
+            var more = fold ? '<button type="button" class="rep-more" data-act="more"' + (fold.key ? ' data-key="' + esc(fold.key) + '"' : '') + ' aria-expanded="' + (fold.open ? 'true' : 'false') + '">' + t(fold.open ? 'rep.less' : 'rep.more') + '</button>' : '';
             return '<div class="msg ai' + (fold ? ' rep' + (fold.open ? ' open' : '') : '') + '"><span class="who">' + t('who.ai') + when + '</span><div class="bub">' + prose(text) + '</div>' + more + '</div>';
         }
         var pc = role === 'desktop';
@@ -901,21 +903,17 @@
             + list.map(function (x) { return dg.fence(x.code, x.line); }).join('') + '</section>';
     }
 
-    function gateCard(p, at, u) {
+    // A gate at the end of the conversation (design §2, §3): one button opening the answer sheet.
+    function gkCard(p, at) {
         var g = p.gate || {};
-        var body = (g.questions || []).map(function (q, qi) {
-            var opts = Array.isArray(q.options) ? q.options : [];
-            var type = q.multiSelect ? 'checkbox' : 'radio';
-            return (qi ? '<p class="gc-q" id="gc-q' + qi + '">' + esc(q.question || '') + '</p>' : '')
-                + '<fieldset class="opts" data-voice><legend class="vh">' + t(q.multiSelect ? 'gate.pickMany' : 'gate.pick') + '</legend>'
-                + opts.map(function (o) { return optionHtml(q, qi, o, REC.test(String((o && o.label) || ''))); }).join('')
-                + '<label class="opt other"><input type="' + type + '" name="q' + qi + '" value="__other"><span class="rd" aria-hidden="true"></span>'
-                + '<textarea class="own" id="gc-own' + qi + '" data-own="' + qi + '" rows="1" placeholder="' + t('gate.own') + '" aria-label="' + t('gate.own') + '"></textarea>'
-                + (u.mic ? '<button type="button" class="gmic" data-mic="gc-own' + qi + '" aria-label="' + t('mic.answer') + '">' + ic('mic') + '</button>' : '')
-                + '</label><label class="gmic" aria-label="' + t('pic.label') + '"><input type="file" accept="image/*" hidden data-pic>' + ic('image') + '</label><p class="gc-say" data-say>' + (u.mic ? t('mic.hint') : '') + '</p></fieldset>';
-        }).join('');
-        return '<form class="gc gopts" id="gate-card" data-id="' + esc(p.id) + '" aria-labelledby="gpin-q">'
-            + '<div class="gc-b">' + body + '<p class="gc-st" role="status"></p><button type="submit" class="cta">' + t('gate.send') + '</button></div></form>';
+        var qs = g.questions || [];
+        var q = qs[0] || {};
+        var opts = Array.isArray(q.options) ? q.options : [];
+        var what = qs.length > 1 ? t('ask.qs', { n: qs.length }) : t('ask.opts', { n: opts.length });
+        return '<button type="button" class="gk" data-action="open-gate" data-id="' + esc(p.id) + '" aria-haspopup="dialog" aria-label="' + esc(t('gk.open', { q: q.question || '' })) + '">'
+            + '<span class="gk-h">' + ic('gate') + '<b>' + t('gc.head', { stage: esc(p.stage) }) + '</b>'
+            + (num(g.until) ? '<span class="gk-t">' + ic('timer') + t('home.left', { t: clock(g.until - at) }) + '</span>' : '')
+            + '<span class="gk-n">' + what + ' ›</span></span><span class="gk-q"><span>' + esc(q.question || '') + '</span></span></button>';
     }
 
     // What .cv holds: the conversation, the steps, and the state's own last
@@ -927,12 +925,19 @@
         turns.forEach(function (g, i) { if (g.kind === 'msg' && g.role === 'phone') lastPhone = i; });
         var lastAi = -1;
         turns.forEach(function (g, i) { if (g.kind === 'msg' && g.role === 'assistant') lastAi = i; });
-        var fold = function (i) { return p.state === 'gate' && i === lastAi ? { open: Boolean(u.rep) } : null; };
+        // The gate's last reply folds on u.rep as before; any other long reply folds to three lines on its own key.
+        var fold = function (i, g) {
+            if (p.state === 'gate' && i === lastAi) return { open: Boolean(u.rep) };
+            var text = String(g.text || '');
+            if (g.role !== 'assistant' || (text.length <= 120 && !/\n\s*\n/.test(text))) return null;
+            var key = 'rep:' + g.at;
+            return { open: Boolean(u.open && u.open[key]), key: key };
+        };
         var openLast = live && turns.length && turns[turns.length - 1].kind === 'steps';
         var out = turns.map(function (g, i) {
             if (g.kind === 'steps') return stepsHtml(g, openLast && i === turns.length - 1, at, u.open);
             if (g.role !== 'desktop' && g.role !== 'phone' && g.role !== 'assistant') return '';
-            return bubble(g.role, g.text, g.at, i === lastPhone ? ic('check') + t('chat.sent') : '', fold(i), { root: p.root, id: p.id, via: pre });
+            return bubble(g.role, g.text, g.at, i === lastPhone ? ic('check') + t('chat.sent') : '', fold(i, g), { root: p.root, id: p.id, via: pre });
         }).join('');
         if (p.state === 'running' && !openLast) {
             var start = null;
@@ -943,7 +948,7 @@
         if (p.waiting) out += bubble('phone', p.waiting.text, p.waiting.at, t('chat.queued'), null, { root: p.root, id: p.id, via: pre });
         if (p.state === 'background') out += bgPanel(p.background || [], at);
         if (p.state === 'idle') out += '<p class="ev"><span>' + ic('pause') + t('home.stopped') + '</span></p>';
-        if (p.state === 'gate') out += diagramsHtml(p) + gateCard(p, at, u);
+        if (p.state === 'gate') out += diagramsHtml(p) + gkCard(p, at);
         return out;
     }
 
@@ -1004,7 +1009,7 @@
 
     function composer(p, u) {
         var waiting = Boolean(p.waiting);
-        return '<form class="cmp" id="composer" data-block="m-composer-a"><div class="ph-box" id="ph-box">' + photosHtml(u) + '</div>'
+        return '<form class="cmp" id="composer" data-block="m-detail-att"><div class="ph-box" id="ph-box">' + photosHtml(u) + '</div>'
             + '<div class="cmp-row v2' + (u.mic ? '' : ' no-mic') + '">'
             + (u.mic ? '<button type="button" class="mic" data-mic="cmp-box" aria-label="' + t('mic.label') + '">' + ic('mic') + '</button>' : '')
             + '<div class="cmp-field"><label class="vh" for="cmp-box">' + t('cmp.label') + '</label>'
@@ -1043,13 +1048,15 @@
         ];
     }
 
+    // The TokenBar, folded (design §3): NN% 用量 in the head's corner over a 3px bar of the three meters;
+    // a tap opens the three labelled rows under the head.
     function tokenInner(p, at, u) {
         var ms = meters(p, at);
         var open = Boolean(u.open && u.open.tk);
         var val = function (v) { return v === null ? '—' : v + '%'; };
-        return '<button type="button" class="tkm" data-act="fold" data-key="tk" aria-expanded="' + open + '" aria-controls="tkx" aria-label="' + esc(t('tk.aria', { c: val(ms[0].v), f: val(ms[1].v), s: val(ms[2].v) })) + '">'
-            + ms.map(function (x) { return '<span class="tkm-i">' + ic(x.icon) + '<span class="mb"><i style="--v:' + (x.v || 0) + '%"></i></span><b>' + val(x.v) + '</b></span>'; }).join('')
-            + ic('down', 'tgl') + '</button>'
+        return '<button type="button" class="tku" data-act="fold" data-key="tk" aria-expanded="' + open + '" aria-controls="tkx" aria-label="' + esc(t('tk.aria2', { c: val(ms[0].v) })) + '">'
+            + '<b>' + ic('brain') + val(ms[0].v) + '</b><span>' + t('tk.use') + '</span></button>'
+            + '<span class="tkl" aria-hidden="true">' + ms.map(function (x) { return '<i style="--v:' + (x.v || 0) + '%"></i>'; }).join('') + '</span>'
             + (open ? '<div class="tkx" id="tkx">' + ms.map(function (x) {
                 return '<div class="tkx-r">' + ic(x.icon) + '<span class="tkx-l">' + x.label + '</span><b class="tk-v">' + val(x.v) + '</b>'
                     + '<span class="tk-bar"><i style="--v:' + (x.v || 0) + '%"></i>' + (x.mark === null ? '' : '<b style="--p:' + x.mark + '%"></b>') + '</span>'
@@ -1057,11 +1064,12 @@
             }).join('') + '</div>' : '');
     }
 
+    // The six panes as a chip row that scrolls sideways and sticks under the head (m-pane-tabs).
     function panesNav(p, pane, m) {
         var bg = (p.background || []).length;
-        return '<nav class="panes" aria-label="' + t('pn.nav') + '" data-block="m-pane-tabs">' + PANES.map(function (x) {
-            return '<a href="' + shash(m, p) + esc(p.id) + '/' + x[0] + '"' + (x[0] === pane ? ' aria-current="page"' : '') + '>' + ic(x[1]) + '<span>' + t('pn.' + x[0]) + '</span>'
-                + (x[0] === 'dispatch' && bg ? '<i class="dot live" aria-label="' + esc(t('pn.bg', { n: bg })) + '"></i>' : '') + '</a>';
+        return '<nav class="mf pc" aria-label="' + t('pn.nav') + '" data-block="m-pane-tabs">' + PANES.map(function (x) {
+            return '<a href="' + shash(m, p) + esc(p.id) + '/' + x[0] + '"' + (x[0] === pane ? ' aria-current="true"' : '') + '><span class="chip">' + ic(x[1]) + t('pn.' + x[0])
+                + (x[0] === 'dispatch' && bg ? '<i class="dot live" aria-label="' + esc(t('pn.bg', { n: bg })) + '"></i>' : '') + '</span></a>';
         }).join('') + '</nav>';
     }
 
@@ -1181,7 +1189,7 @@
         if (p.state === 'gate' && !p.gate) p = Object.assign({}, p, { gate: (m.gates || []).filter(function (g) { return g.id === id; })[0] || null });
         var attached = p.attached && p.state !== 'gate' && p.state !== 'idle';
         var side = attached ? '<button type="button" class="give" data-act="detach">' + ic('laptop') + t('give') + '</button>'
-            : p.state === 'idle' ? '<span class="ro">' + ic('eye') + t('ro') + '</span>' : '<span></span>';
+            : p.state === 'idle' ? '<span class="ro">' + ic('eye') + t('ro') + '</span>' : '';
         var body;
         if (pane === 'talk') {
             var bottom = '';
@@ -1195,14 +1203,15 @@
                     + t(p.state === 'background' ? 'att.bg' : 'att.run') + '</p></div>';
             }
             body = (p.state === 'gate' && p.gate ? gpinHtml(p, at, u) : '')
-                + '<div class="cv" role="log" aria-label="' + t('chat.log') + '">' + cvInner(p, at, u, peerPre(m, machine)) + '</div>'
+                + '<div class="cv" data-block="m-detail-cv" role="log" aria-label="' + t('chat.log') + '">' + cvInner(p, at, u, peerPre(m, machine)) + '</div>'
                 + (u.note ? '<p class="note" role="status">' + esc(u.note) + '</p>' : '') + bottom;
         } else {
             body = '<div class="ov" data-block="m-pane-' + pane + '" role="region" aria-label="' + t('pn.' + pane) + '">' + paneInner(p, pane, at, u, m) + '</div>';
         }
-        return '<div class="pg dt" ' + SCREEN[attached ? 'attached' : p.state] + '><div class="dt-top"><header class="ch-h">' + back
-            + '<div><p class="ch-t">' + esc(p.task) + '</p><p class="ch-m">' + avatar(p.project) + esc(p.project) + stwI(p.stage) + chip(p) + '</p></div>' + side + '</header>'
-            + '<div class="tkb" data-block="m-tokenbar">' + tokenInner(p, at, u) + '</div>' + panesNav(p, pane, m) + '</div>' + peerNote(u) + body + '</div>';
+        return '<div class="pg dt" ' + SCREEN[attached ? 'attached' : p.state] + '><div class="dt-top" data-block="m-detail-head"><header class="ch-h dh' + (side ? ' sd' : '') + '">' + back
+            + '<div class="dh-m"><p class="ch-t">' + esc(p.task) + '</p><p class="ch-m">' + avatar(p.project) + esc(p.project) + stwI(p.stage) + chip(p) + '</p></div>' + side
+            + '<div class="tkb tkb-c" data-block="m-tokenbar">' + tokenInner(p, at, u) + '</div></header>' + panesNav(p, pane, m) + '</div>'
+            + peerNote(u) + body + undoHtml(u) + (u.gate === p.id && p.gate ? askSheet(p, p.gate, u) : '') + '</div>';
     }
 
     // An unregistered session (design §1; Task 5): its own head — how it was started, RC, the computer,
@@ -1250,25 +1259,26 @@
             + (o && o.description ? '<span class="opt-d">' + esc(o.description) + '</span>' : '') + '</label>';
     }
 
+    // A finished stage (m-done-rows): the compact row — task and its USD, then stage · 完成 · project · time.
     function doneRow(x, m) {
-        var meta = x.kind === 'end'
-            ? '<span class="end">' + ic('flag') + t('done.end') + '</span>'
-            : stw(x.stage) + '<span class="dn">' + ic('cc') + t('done.dn') + '</span>';
-        var tag = here(m, x) ? 'a' : 'div';
-        return '<' + tag + ' class="row' + (x.kind === 'end' ? ' fin' : '') + '"' + (tag === 'a' ? ' href="/f/' + esc(x.id) + '/' + esc(x.stage || 'gate') + '"' : '') + '>'
-            + '<div class="r-l"><div class="r-meta">' + meta + '<span class="pj">' + esc(x.project) + '</span></div><p class="r-t">' + esc(x.task) + '</p></div>'
-            + '<div class="r-side"><span class="usd">' + usd(x.usd) + '</span><span class="ago">' + ic('clock') + hm(x.at) + '</span></div></' + tag + '>';
+        var st = x.kind === 'end' ? '<span class="end-s dn fin">' + ic('flag') + t('done.end') + '</span>'
+            : stw(x.stage) + '<span class="end-s dn">' + ic('cc') + t('done.dn') + '</span>';
+        var tag = here(m, x) ? 'a' : 'span';
+        return '<div class="cr go' + (x.kind === 'end' ? ' fin' : '') + '"><' + tag + ' class="cr-a"' + (tag === 'a' ? ' href="/f/' + esc(x.id) + '/' + esc(x.stage || 'gate') + '"' : '') + '>'
+            + '<span class="cr-b"><span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span><span class="usd">' + usd(x.usd) + '</span></span>'
+            + '<span class="cr-2">' + st + '<span class="pj">' + esc(x.project) + '</span><time class="t-r">' + hm(x.at) + '</time></span></span>'
+            + (tag === 'a' ? '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>' : '') + '</' + tag + '></div>';
     }
 
     function doneScreen(m, at, u) {
-        return '<div class="pg" data-block="m-done-a"><header class="ab tab-ab"><div class="ab-1"><h1>' + t('done.title') + '</h1><span class="sp"></span>' + hostHtml(m, u) + '</div></header>'
+        return '<div class="pg" data-block="m-done-a"><header class="ab hd"><div class="hd-r" data-block="m-done-head"><h1>' + t('done.title') + '</h1><span class="sp"></span>' + hostHtml(m, u) + '</div></header>'
             + doneHtml(m, at) + '</div>' + tabbar('done', m);
     }
 
-    // Newest first as mobile.json sends it, under one heading per day.
+    // Newest first as mobile.json sends it, under one sticky head per day.
     function doneHtml(M, now) {
         var done = M.done || [];
-        if (!done.length) return '<div class="body" data-block="tab-done"><div class="empty"><h2>' + t('done.empty') + '</h2></div></div>';
+        if (!done.length) return '<div class="ha-body" data-block="m-done-rows"><div class="empty"><h2>' + t('done.empty') + '</h2></div></div>';
         var today = dayOf(now);
         var yday = dayOf(now - 864e5);
         var out = '';
@@ -1277,40 +1287,64 @@
             var day = dayOf(x.at);
             if (day !== open) {
                 var d = new Date(x.at);
-                var head = day === today ? t('done.today') + '<span>' + t('done.upTo', { t: hm(now) }) + '</span>'
+                var head = day === today ? t('done.today') + '<span class="n">' + t('done.upTo', { t: hm(now) }) + '</span>'
                     : day === yday ? t('done.yesterday') : (d.getMonth() + 1) + '/' + d.getDate();
-                out += (open === null ? '' : '</div>') + '<div class="grp-h">' + ic('calclock') + head + '</div><div class="grp">';
+                out += (open === null ? '' : '</div>') + '<p class="gh">' + ic('calclock') + head + '</p><div class="cl">';
                 open = day;
             }
             out += doneRow(x, M);
         });
-        return '<div class="body" data-block="tab-done">' + out + '</div></div>';
+        return '<div class="ha-body" data-block="m-done-rows">' + out + '</div></div>';
     }
 
+    // Pairing (design §5): the camera with 取消 and tap-to-focus (m-pair-camera), or, with no camera or
+    // after 輸入配對碼, the 8-cell code page (m-pair-code). The video goes into .pcam-tap (scan()).
     function pairHtml(ui) {
         var u = ui || {};
-        var typed = u.manual || !u.camera;
-        return '<div class="solo" data-block="pair-scan"><span class="lock">' + GLYPH + 'fankeel</span>'
-            + (typed ? '' : '<div class="vf" role="img" aria-label="' + t('pair.frame') + '"><i></i><i></i><i></i><i></i><span class="scan"></span></div>')
-            + '<h2>' + t('pair.title') + '</h2><p class="one path">' + t('pair.where') + '</p>'
-            + (u.say ? '<p class="say" role="status">' + esc(u.say) + '</p>' : '')
-            + '<span class="sp"></span>'
-            + (typed
-                ? '<form class="acts" data-pair-form="1"><input class="code" name="code" autocapitalize="characters" autocomplete="one-time-code" maxlength="8" placeholder="'
-                    + t('pair.code') + '" aria-label="' + t('pair.code') + '"><button type="submit" class="cta">' + t('pair.go') + '</button></form>'
-                : '<div class="acts"><button type="button" class="ghost" data-act="manual">' + ic('kbd', 'g24') + t('pair.type') + '</button></div>')
-            + '</div>';
+        if (u.manual || !u.camera) return codeHtml(u);
+        return '<div class="pcam" data-block="m-pair-camera"><button type="button" class="pcam-tap" data-action="focus" aria-label="' + t('pair.focus') + '"></button>'
+            + '<div class="vf" role="img" aria-label="' + t('pair.frame') + '"><i></i><i></i><i></i><i></i><span class="scan"></span></div>'
+            + '<span class="pcam-ret" hidden><span></span></span>'
+            + '<div class="pcam-top"><h2>' + t('pair.title') + '</h2><p>' + t('pair.where') + '</p></div>'
+            + '<button type="button" class="pcam-bk" data-action="cancel-pair" aria-label="' + t('pair.cancelAria') + '">' + ic('x') + t('pair.cancel') + '</button>'
+            + '<div class="pcam-bot"><p class="pcam-cap"></p><div class="pcam-acts"><button type="button" class="ghost" data-act="manual">' + ic('kbd', 'g24') + t('pair.type') + '</button></div></div></div>';
+    }
+    function codeHtml(u) {
+        var back = u.camera ? '<button type="button" class="pcode-bk" data-act="scan">' + ic('back') + t('pair.scan') + '</button>'
+            : '<button type="button" class="pcode-bk" data-action="cancel-pair" aria-label="' + t('pair.cancelAria') + '">' + ic('back') + t('pair.cancel') + '</button>';
+        var cells = '';
+        for (var i = 0; i < 8; i++) cells += '<i></i>';
+        var bad = u.say && u.say !== t('pair.busy');
+        return '<div class="pg pcode" data-block="m-pair-code"><header class="pcode-h">' + back + '</header><div class="pcode-b"><h2>' + t('pair.type') + '</h2><p>' + t('pair.whereType') + '</p>'
+            + '<form class="pcode-f" data-pair-form="1"><label for="pcode-in">' + t('pair.code') + '</label><div class="pcode-box' + (bad ? ' bad' : '') + '">'
+            + '<input id="pcode-in" class="pcode-in" name="code" autocapitalize="characters" autocomplete="one-time-code" maxlength="8" aria-describedby="pcode-err">'
+            + '<span class="pcode-cells" aria-hidden="true">' + cells + '</span></div>'
+            + '<p class="pcode-err" id="pcode-err" role="alert">' + (u.say ? esc(u.say) : '') + '</p><button type="submit" class="cta" data-action="pair">' + t('pair.go') + '</button></form></div></div>';
     }
 
+    // The station cannot be reached (m-offline): the Tailscale badge, then 重試 and 重新配對.
     function offHtml(host) {
-        return '<div class="solo" data-block="pair-error"><span class="off">' + ic('wifioff', 'g24') + '</span>'
-            + '<h2>' + t('off.title', { host: esc(host || t('host.station')) }) + '</h2><p class="one">' + t('off.hint') + '</p>'
-            + '<span class="tsx"><i class="dot"></i>' + t('off.badge') + '</span><span class="sp"></span>'
-            + '<div class="acts"><button type="button" class="cta" data-act="retry">' + ic('refresh', 'g24') + t('off.retry') + '</button>'
+        return '<div class="pg ofl" data-block="m-offline"><header class="ab hd"><div class="hd-r"><h1>' + t('home.title') + '</h1><span class="sp"></span>'
+            + '<span class="tsx" role="status"><i class="dot"></i>' + t('off.badge') + '</span></div></header>'
+            + '<div class="ofl-b"><div class="mo"><h2>' + ic('wifioff') + '<span>' + t('off.title', { host: esc(host || t('host.station')) }) + '</span></h2><p>' + t('off.hint') + '</p></div></div><span class="sp"></span>'
+            + '<div class="ofl-acts"><button type="button" class="cta" data-act="retry">' + ic('refresh', 'g24') + t('off.retry') + '</button>'
             + '<button type="button" class="ghost" data-act="repair">' + t('off.repair') + '</button></div></div>';
     }
 
-    // What #app holds: pair-scan, pair-error, a tab view (Session, 等你, 完成, RC) with the tab bar under it
+    // A tap on the camera (design §5): one single-shot focus at the tapped point (0..1), then back to
+    // continuous. A camera that cannot single-shot is left alone: null, and nothing is called.
+    function focusAt(track, x, y) {
+        var caps = track && track.getCapabilities ? track.getCapabilities() : null;
+        var modes = (caps && caps.focusMode) || [];
+        if (modes.indexOf('single-shot') < 0 || !track.applyConstraints) return null;
+        var one = { focusMode: 'single-shot' };
+        if (caps.pointsOfInterest) one.pointsOfInterest = [{ x: x, y: y }];
+        return Promise.resolve(track.applyConstraints({ advanced: [one] })).then(function () {
+            if (modes.indexOf('continuous') >= 0) return track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        });
+    }
+
+    // What #app holds: m-pair-camera / m-pair-code, m-offline, a tab view (Session, 等你, 完成, RC) with the tab bar under it
     // (and the 測站 sheet over it), or one session's screen drawn from its phone.json `P`.
     function screen(M, R, now, ui, P) {
         var u = ui || {};
@@ -1539,19 +1573,23 @@
             st.stream.getTracks().forEach(function (k) { k.stop(); });
             st.stream = null;
         }
-        // The camera in .vf, read by BarcodeDetector every 300 ms until a
-        // pairing url turns up; refused or absent, the typed code instead.
+        // The camera in .pcam-tap, read by BarcodeDetector every 300 ms until a pairing url turns up;
+        // refused or absent, the typed code instead. 點畫面重新對焦 shows only on a camera that can.
         function scan() {
-            var vf = d.querySelector ? d.querySelector('.vf') : null;
-            if (!vf || st.stream || !st.ui.camera || st.ui.manual) return;
+            var box = d.querySelector ? d.querySelector('.pcam-tap') : null;
+            if (!box || st.stream || !st.ui.camera || st.ui.manual) return;
             win.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
                 st.stream = stream;
                 var v = d.createElement('video');
                 v.setAttribute('playsinline', '');
                 v.muted = true;
                 v.srcObject = stream;
-                vf.insertBefore(v, vf.firstChild);
+                box.insertBefore(v, box.firstChild);
                 v.play();
+                var tr = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+                var caps = tr && tr.getCapabilities ? tr.getCapabilities() : null;
+                var cap = d.querySelector('.pcam-cap');
+                if (cap && caps && (caps.focusMode || []).indexOf('single-shot') >= 0) cap.textContent = t('pair.focus');
                 var det = new win.BarcodeDetector({ formats: ['qr_code'] });
                 (function tick() {
                     if (!st.stream) return;
@@ -1650,6 +1688,8 @@
         // the scroll): only what changed is written — the header and its counts, the tab bar and its
         // badge, a row — and a row that did not change keeps its node. Anything else draws whole.
         function patchList() {
+            // The answer sheet or the undo toast is up: what is picked, and the count, stay as they are.
+            if (st.ui.gate || st.ui.undo) return;
             var R = route();
             var body = d.querySelector ? d.querySelector('.ha-body') : null;
             if (!body || !st.cut || st.listed !== listKey(R) || st.ui.mode !== 'app') return draw();
@@ -1691,6 +1731,7 @@
             st.P = P;
             if (!before || before.id !== P.id) return draw();
             if (sameKey(before) === sameKey(P)) return;
+            if (st.ui.gate === P.id && P.state === 'gate' && P.gate) return;
             if (route().view === 'unreg') return draw();
             if (gateKey(before) !== gateKey(P)) return draw();
             if (before.state === 'gate' && P.state === 'gate' && before.gate && P.gate && before.gate.until === P.gate.until) return;
@@ -1795,11 +1836,13 @@
         // its gates still hold the gate before this one for the same session.
         function gateOf(id) {
             var p = st.P && st.P.id === id && st.P.gate ? st.P : null;
-            if (p) return { id: p.id, root: p.root, questions: p.gate.questions };
+            if (p) return { id: p.id, root: p.root, task: p.task, questions: p.gate.questions };
             return ((st.M && st.M.gates) || []).filter(function (x) { return x.id === id; })[0] || null;
         }
-        // 送出答案: a refusal or a network error changes the card's one line
-        // and nothing else, so what was picked stays picked.
+        // 送出答案 (design §2, m-undo): checked as before, then held for UNDO_S seconds under the toast;
+        // 復原 inside them opens the sheet again and nothing is sent. A refusal or a lost station opens
+        // the sheet again with the reason on its one line.
+        var UNDO_S = 5;
         function answer(f) {
             var say = f.querySelector('.gc-st');
             var g = gateOf(f.getAttribute('data-id'));
@@ -1807,13 +1850,41 @@
             var got = collect(f.querySelectorAll('input,textarea'), (g.questions || []).length);
             var answers = answersOf(g.questions, got.picks, got.others);
             if (!answers) { say.textContent = t('gate.needAll'); return; }
-            var btn = f.querySelector('.cta');
-            btn.disabled = true;
-            say.textContent = t('gate.sending');
-            post('/answer', { root: g.root, id: g.id, answers: JSON.stringify(answers) }).then(function (r) {
-                if (r.status === 201) { say.textContent = t('gate.sent'); return loadChat(); }
-                return r.text().then(function (text) { btn.disabled = false; say.textContent = t('gate.refused', { code: r.status, why: String(text || '').trim() }); });
-            }, function () { btn.disabled = false; say.textContent = t('gate.failed'); });
+            var keys = Object.keys(answers);
+            var h = { g: g, answers: answers, left: UNDO_S, timer: null };
+            st.held = h;
+            st.ui.gate = null;
+            st.ui.undo = { label: keys.length === 1 ? String(answers[keys[0]]) : t('undo.many', { n: keys.length }), task: g.task || '', s: UNDO_S };
+            draw();
+            (function tick() {
+                h.timer = win.setTimeout(function () {
+                    if (st.held !== h) return;
+                    h.left -= 1;
+                    if (h.left > 0) {
+                        st.ui.undo.s = h.left;
+                        var s = d.querySelector ? d.querySelector('.ut .ut-s') : null;
+                        if (s) s.textContent = t('undo.s', { n: h.left });
+                        tick();
+                        return;
+                    }
+                    st.held = null;
+                    st.ui.undo = null;
+                    send(h);
+                }, 1000);
+            }());
+        }
+        function reopen(g, why) {
+            st.ui.gate = g.id;
+            draw();
+            var line = d.querySelector ? d.querySelector('#gate-card .gc-st') : null;
+            if (line) line.textContent = why;
+        }
+        function send(h) {
+            var g = h.g;
+            post('/answer', { root: g.root, id: g.id, answers: JSON.stringify(h.answers) }).then(function (r) {
+                if (r.status === 201) { draw(); return talking(route()) ? loadChat() : load(); }
+                return r.text().then(function (text) { reopen(g, t('gate.refused', { code: r.status, why: String(text || '').trim() })); });
+            }, function () { reopen(g, t('gate.failed')); });
         }
         // The text, then one [圖片] line per photo; nothing goes while a photo is still uploading.
         function say(f) {
@@ -1868,14 +1939,14 @@
             el.setAttribute('aria-expanded', st.ui.pin ? 'true' : 'false');
         }
         d.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && st.ui.sheet) { st.ui.sheet = false; draw(); return; }
+            if (e.key === 'Escape' && (st.ui.sheet || st.ui.gate)) { st.ui.sheet = false; st.ui.gate = null; draw(); return; }
             var el = e.target && e.target.closest ? e.target.closest('[data-act=gpin]') : null;
             if (!el || (e.key !== 'Enter' && e.key !== ' ')) return;
             e.preventDefault();
             pinToggle(el);
         });
         d.addEventListener('click', function (e) {
-            var el = e.target && e.target.closest ? e.target.closest('[data-act],[data-mic]') : null;
+            var el = e.target && e.target.closest ? e.target.closest('[data-act],[data-mic],[data-action]') : null;
             if (!el) return;
             var mic = el.getAttribute('data-mic');
             if (mic) {
@@ -1885,8 +1956,44 @@
                 st.rec = listen(win, el, mic, function (text) { if (line) line.textContent = text; }, function () { st.rec = null; });
                 return;
             }
+            var action = el.getAttribute('data-action');
+            if (action === 'open-gate') { st.ui.gate = el.getAttribute('data-id'); st.ui.sheet = false; draw(); return; }
+            if (action === 'cancel-pair') { stopScan(); st.ui = APP; draw(); load(); return; }
+            if (action === 'switch-machine') {
+                if (e.preventDefault) e.preventDefault();
+                st.ui.sheet = false;
+                var to = el.getAttribute('href') || '#/';
+                if (win.location.hash === to) draw(); else win.location.hash = to;
+                return;
+            }
+            if (action === 'focus') {
+                var tr = st.stream && st.stream.getVideoTracks ? st.stream.getVideoTracks()[0] : null;
+                var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                var fx = r && r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0.5;
+                var fy = r && r.height ? Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) : 0.5;
+                var asked = tr ? focusAt(tr, fx, fy) : null;
+                var ret = asked && d.querySelector ? d.querySelector('.pcam-ret') : null;
+                if (ret) {
+                    ret.hidden = false;
+                    if (ret.style && ret.style.setProperty) { ret.style.setProperty('--x', (e.clientX || 0) + 'px'); ret.style.setProperty('--y', (e.clientY || 0) + 'px'); }
+                    if (ret.firstChild) ret.firstChild.textContent = t('pair.focusing');
+                }
+                if (asked) asked.then(function () { if (ret && ret.firstChild) ret.firstChild.textContent = t('pair.focused'); }, function () { if (ret) ret.hidden = true; });
+                return;
+            }
             var what = el.getAttribute('data-act');
             var p = current();
+            if (what === 'scan') { st.ui = pairUi({ manual: false }); draw(); return; }
+            if (what === 'gate-x') { st.ui.gate = null; draw(); return; }
+            if (what === 'undo' && st.held) {
+                var hold = st.held;
+                st.held = null;
+                if (win.clearTimeout) win.clearTimeout(hold.timer);
+                st.ui.undo = null;
+                st.ui.gate = hold.g.id;
+                draw();
+                return;
+            }
             if (what === 'manual') { st.ui = pairUi({ manual: true }); draw(); }
             else if (what === 'retry') load();
             else if (what === 'repair') { st.ui = pairUi({}); draw(); }
@@ -1922,13 +2029,14 @@
                 st.ui.open[key] = !st.ui.open[key];
                 if (st.P) patch(); else draw();
             } else if (what === 'more') {
-                st.ui.rep = !st.ui.rep;
+                var rk = el.getAttribute('data-key');
+                if (rk) st.ui.open[rk] = !st.ui.open[rk]; else st.ui.rep = !st.ui.rep;
                 if (st.P) patch(); else draw();
             } else if (what === 'gpin') {
                 pinToggle(el);
             } else if (what === 'gate') {
-                var gcard = d.getElementById('gate-card');
-                if (gcard && gcard.scrollIntoView) gcard.scrollIntoView({ block: 'start' });
+                st.ui.gate = p ? p.id : null;
+                draw();
             }
         });
         function grow(el) {
@@ -1947,6 +2055,12 @@
                 var cp = current();
                 if (send) send.disabled = !cp || !canSend(cp, st.ui);
                 grow(el);
+                return;
+            }
+            if (el.id === 'pcode-in') {
+                var v = String(el.value || '').toUpperCase();
+                var cs = d.querySelectorAll ? d.querySelectorAll('.pcode-cells i') : [];
+                Array.prototype.forEach.call(cs, function (c, i) { c.textContent = v.charAt(i); c.className = i === Math.min(v.length, 7) ? 'at' : ''; });
                 return;
             }
             if (el.getAttribute('data-own') === null) return;
@@ -1990,6 +2104,7 @@
             st.ui.rep = false;
             st.ui.pin = false;
             st.ui.sheet = false;
+            st.ui.gate = null;
             draw();
             if (st.ui.mode !== 'app') return;
             // The list drawn before a conversation is stale by now: read it again.
@@ -2018,7 +2133,7 @@
     var api = {
         parseRoute: parseRoute, screen: screen, answersOf: answersOf, collect: collect, codeIn: codeIn, setLang: setLang, STR: STR,
         turnsOf: turnsOf, stepsLine: stepsLine, dur: dur, SCREEN: SCREEN, swipeTo: swipeTo, PANES: PANES,
-        shrink: shrink, fitEdge: fitEdge,
+        shrink: shrink, fitEdge: fitEdge, focusAt: focusAt,
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_M = api;

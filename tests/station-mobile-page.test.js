@@ -59,8 +59,12 @@ test('each state draws its own screen block', () => {
     }
     const gate = P.screen(HOME, R, NOW, APP, sess('gate', { gate: { questions: Q1, since: NOW - 60e3, until: NOW + 240e3 } }));
     assert.match(gate, /data-block="m-gate-inline"/);
-    assert.match(gate, /id="gate-card"/);
-    assert.doesNotMatch(gate, /data-block="m-composer-a"/);
+    const cv = gate.slice(gate.indexOf('<div class="cv"'));
+    assert.match(cv, /class="gk"/);
+    assert.doesNotMatch(gate, /id="gate-card"/);
+    assert.doesNotMatch(gate, /data-block="m-detail-att"/);
+    const sheet = P.screen(HOME, R, NOW, Object.assign({}, APP, { gate: 'aaaaaaaa-2' }), sess('gate', { gate: { questions: Q1, since: NOW - 60e3, until: NOW + 240e3 } }));
+    assert.match(sheet, /data-block="m-ask-sheet".*id="gate-card"/);
 });
 
 test('idle has no composer and names /fankeel-phone; background lists every item and needs no reply', () => {
@@ -123,24 +127,25 @@ test('collect reads the sheet\'s inputs: the picks per question, and the typed t
     assert.deepEqual(got, { picks: { 0: ['__other'], 1: ['gate'] }, others: { 0: '換個做法' } });
 });
 
-test('pair-scan: the viewfinder where a camera can scan, the typed code otherwise; pair-error names the machine', () => {
+test('m-pair-camera: the viewfinder where a camera can scan, m-pair-code otherwise; m-offline names the machine', () => {
     const cam = P.screen(null, P.parseRoute(''), NOW, { mode: 'pair', camera: true });
-    assert.match(cam, /data-block="pair-scan"/);
+    assert.match(cam, /data-block="m-pair-camera"/);
     assert.match(cam, /<div class="vf" role="img"/);
     assert.match(cam, /data-act="manual"/);
     assert.doesNotMatch(cam, /data-pair-form/);
     assert.doesNotMatch(cam, /data-block="tabbar"/);
     const typed = P.screen(null, P.parseRoute(''), NOW, { mode: 'pair', camera: false, say: 'wrong pairing code <b>' });
+    assert.match(typed, /data-block="m-pair-code"/);
     assert.match(typed, /data-pair-form="1"/);
-    assert.match(typed, /<input class="code" name="code"/);
+    assert.match(typed, /<input id="pcode-in" class="pcode-in" name="code"/);
     assert.doesNotMatch(typed, /class="vf"/);
-    assert.match(typed, /<p class="say" role="status">wrong pairing code &lt;b&gt;<\/p>/);
+    assert.match(typed, /<p class="pcode-err" id="pcode-err" role="alert">wrong pairing code &lt;b&gt;<\/p>/);
     const off = P.screen(null, P.parseRoute(''), NOW, { mode: 'off', host: 'ymlab-pc' });
-    assert.match(off, /data-block="pair-error"/);
-    assert.match(off, /<h2>連不到 ymlab-pc<\/h2>/);
+    assert.match(off, /data-block="m-offline"/);
+    assert.match(off, /<span>連不到 ymlab-pc<\/span>/);
     assert.match(off, /data-act="retry"/);
     assert.match(off, /data-act="repair"/);
-    assert.match(P.screen(null, null, NOW, { mode: 'off' }), /<h2>連不到 測站<\/h2>/);
+    assert.match(P.screen(null, null, NOW, { mode: 'off' }), /<span>連不到 測站<\/span>/);
 });
 
 const GATE = { questions: Q1, since: NOW - 60e3, until: NOW + 240e3 };
@@ -180,13 +185,13 @@ test('English: the same keys in both tables, and no CJK left on home, a chat in 
             P.screen(home, P.parseRoute('#/'), NOW, APP),
             P.screen(home, P.parseRoute('#/done'), NOW, APP),
             ...['idle', 'running', 'background', 'holding'].map((s) => P.screen(home, R, NOW, Object.assign({ mic: true }, APP), ascii(sess(s, { attached: s === 'holding', background: BG })))),
-            P.screen(home, R, NOW, APP, ascii(sess('gate', { gate: Object.assign({}, GATE, { questions: Q2 }) }))),
+            P.screen(home, R, NOW, Object.assign({}, APP, { gate: 'aaaaaaaa-2' }), ascii(sess('gate', { gate: Object.assign({}, GATE, { questions: Q2 }) }))),
             P.screen(null, null, NOW, { mode: 'pair', camera: true }),
             P.screen(null, null, NOW, { mode: 'pair', camera: false, say: 'x' }),
             P.screen(null, null, NOW, { mode: 'off', host: 'ymlab-pc' }),
         ];
         for (const html of screens) assert.equal(CJK.exec(html), null, html.slice(0, 160));
-        assert.match(screens[6], /Send answer/);
+        assert.match(screens[6], /Send 2 answers/);
     } finally {
         P.setLang('zh');
     }
@@ -266,17 +271,23 @@ const reply = (status, body) => Promise.resolve({
     json: () => Promise.resolve(body), text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
 });
 const settle = () => new Promise((r) => setTimeout(r, 30));
+// answer() sends after five one-second ticks (mobile-compact design §2, m-undo): a test holds the page's
+// timers and runs them.
+function ticker() {
+    const timers = [];
+    return { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, run: () => timers.splice(0).forEach((x) => x.fn()) };
+}
 
 const PHONE = '/station/phone.json?id=';
 // mobile.json is HOME, phone.json is `one`, and every POST is a 201.
 const routed = (one) => (url) => (url === '/station/mobile.json' ? reply(200, HOME) : url.startsWith(PHONE) ? reply(200, one) : reply(201, ''));
 const callsTo = (page, url) => page.calls.filter((c) => c.url === url);
 
-test('boot: an unpaired phone sees pair-scan, a paired one the session list, an unreachable station pair-error', async () => {
+test('boot: an unpaired phone sees m-pair-code, a paired one the session list, an unreachable station m-offline', async () => {
     const unpaired = boot({ fetch: () => reply(401, 'pair this phone first') });
     await settle();
     assert.equal(unpaired.calls[0].url, '/station/mobile.json');
-    assert.match(unpaired.app.innerHTML, /data-block="pair-scan"/);
+    assert.match(unpaired.app.innerHTML, /data-block="m-pair-code"/);
     assert.match(unpaired.app.innerHTML, /data-pair-form="1"/, 'no BarcodeDetector here: the typed code');
     const paired = boot({ fetch: () => reply(200, HOME) });
     await settle();
@@ -285,7 +296,7 @@ test('boot: an unpaired phone sees pair-scan, a paired one the session list, an 
     assert.equal(paired.win.FK_M.parseRoute('#/done').view, 'done');
     const away = boot({ store: { 'station.m.host': 'ymlab-pc' }, fetch: () => Promise.reject(new Error('offline')) });
     await settle();
-    assert.match(away.app.innerHTML, /data-block="pair-error"/);
+    assert.match(away.app.innerHTML, /data-block="m-offline"/);
     assert.match(away.app.innerHTML, /連不到 ymlab-pc/);
 });
 
@@ -435,29 +446,31 @@ test('boot: 接上這個 session posts /phone/attach with the session\'s root an
 });
 
 test('boot: the gate card\'s 送出答案 posts answersOf\'s JSON to /answer', async () => {
-    const page = boot({ hash: '#/s/aaaaaaaa-1', fetch: routed(sess('gate', { id: 'aaaaaaaa-1', gate: GATE })) });
+    const tick = ticker();
+    const page = boot({ hash: '#/s/aaaaaaaa-1', fetch: routed(sess('gate', { id: 'aaaaaaaa-1', gate: GATE })), win: { setTimeout: tick.setTimeout } });
     await settle();
     const f = cardForm('aaaaaaaa-1', [pick('q0', '改 mockup', true), pick('q0', '__other', false), ownBox(0, 'ignored')]);
     const e = page.fire('submit', submit(f));
     assert.equal(e.prevented, true);
+    for (let i = 0; i < 5; i++) tick.run();
     await settle();
     const sent = callsTo(page, '/answer');
     assert.equal(sent.length, 1);
     assert.equal(sent[0].init.body, new URLSearchParams({ root: '/w', id: 'aaaaaaaa-1', answers: JSON.stringify({ [Q1[0].question]: '改 mockup' }) }).toString());
 });
 
-test('boot: retry reads again, repair and manual show pair-scan', async () => {
+test('boot: retry reads again, repair and manual show m-pair-code', async () => {
     let up = false;
     const page = boot({ store: { 'station.m.host': 'ymlab-pc' }, fetch: () => (up ? reply(200, HOME) : Promise.reject(new Error('offline'))) });
     await settle();
-    assert.match(page.app.innerHTML, /data-block="pair-error"/);
+    assert.match(page.app.innerHTML, /data-block="m-offline"/);
     up = true;
     page.fire('click', tap({ 'data-act': 'retry' }));
     await settle();
     assert.equal(page.reads(), 2);
     assert.match(page.app.innerHTML, /data-block="m-home-a"/);
     page.fire('click', tap({ 'data-act': 'repair' }));
-    assert.match(page.app.innerHTML, /data-block="pair-scan"/);
+    assert.match(page.app.innerHTML, /data-block="m-pair-code"/);
     page.app.innerHTML = '';
     page.fire('click', tap({ 'data-act': 'manual' }));
     assert.match(page.app.innerHTML, /data-pair-form="1"/);
@@ -479,7 +492,7 @@ test('boot: a screen that fails to draw is thrown, not shown as a station out of
     const thrown = [];
     const page = boot({ fetch: () => reply(200, { host: 'ymlab-pc', gates: [], tasks: { length: 1 } }), win: { setTimeout: (fn) => { thrown.push(fn); } } });
     await settle();
-    assert.doesNotMatch(page.app.innerHTML, /pair-error/);
+    assert.doesNotMatch(page.app.innerHTML, /m-offline/);
     assert.equal(thrown.length, 1);
     assert.throws(thrown[0], { name: 'TypeError' }, 'the page runs in its own realm, so its TypeError is not this one');
 });
@@ -489,7 +502,7 @@ test('boot: the typed code pairs, a bad one says what a code is, a refusal and a
     const page = boot({ fetch: (url) => (url === '/station/remote/pair' ? answer() : reply(401, 'pair this phone first')) });
     await settle();
     page.fire('submit', submit(pairForm('nope')));
-    assert.match(page.app.innerHTML, /<p class="say" role="status">配對碼是 8 個英文字母或數字<\/p>/);
+    assert.match(page.app.innerHTML, /<p class="pcode-err" id="pcode-err" role="alert">配對碼是 8 個英文字母或數字<\/p>/);
     let release;
     answer = () => new Promise((r) => { release = r; });
     const e = page.fire('submit', submit(pairForm(' abcd2345 ')));
@@ -530,9 +543,11 @@ const CHAT_MS = 2000;
 
 test('boot: a second gate for the same session is answered with phone.json\'s questions, not the session list\'s', async () => {
     const Q3 = [{ question: '第二道 gate：要合併嗎？', header: 'build', multiSelect: false, options: [{ label: '合併', description: '' }] }];
-    const page = boot({ hash: '#/s/aaaaaaaa-1', fetch: routed(sess('gate', { id: 'aaaaaaaa-1', gate: Object.assign({}, GATE, { questions: Q3, until: NOW + 600e3 }) })) });
+    const tick = ticker();
+    const page = boot({ hash: '#/s/aaaaaaaa-1', fetch: routed(sess('gate', { id: 'aaaaaaaa-1', gate: Object.assign({}, GATE, { questions: Q3, until: NOW + 600e3 }) })), win: { setTimeout: tick.setTimeout } });
     await settle();
     page.fire('submit', submit(cardForm('aaaaaaaa-1', [pick('q0', '合併', true)])));
+    for (let i = 0; i < 5; i++) tick.run();
     await settle();
     const sent = callsTo(page, '/answer');
     assert.equal(sent.length, 1);
@@ -620,7 +635,7 @@ test('boot: the mic fills the composer as it hears, wakes the send button, and s
     };
     page.doc.getElementById = (id) => (id === 'cmp-box' ? box : id === 'app' ? page.app : null);
     page.doc.querySelector = (s) => (s === '#composer .send' ? send : null);
-    const btn = { classList: classes(), getAttribute: (a) => (a === 'data-mic' ? 'cmp-box' : null), closest: (s) => (s === 'form' ? form : s === '[data-act],[data-mic]' ? btn : null) };
+    const btn = { classList: classes(), getAttribute: (a) => (a === 'data-mic' ? 'cmp-box' : null), closest: (s) => (s === 'form' ? form : s === '[data-act],[data-mic],[data-action]' ? btn : null) };
     page.fire('click', { target: btn });
     const rec = sp.made[0];
     assert.equal(rec.started, true);
