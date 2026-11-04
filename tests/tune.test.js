@@ -414,6 +414,49 @@ test('--proxy: HTML gets the overlay, everything else passes byte for byte, a PO
     assert.equal(JSON.parse((await request(base + '__live/queue', 'GET')).text).pending, 0);
 });
 
+test('rankSources reads a Vite CSS Modules class back to the name the source writes', () => {
+    const src = [{ file: 'a.jsx', text: "x\nconst c = styles.tlcaList;\nconst d = styles['tlcaList'];\nconst e = styles.tlcaListX;" }];
+    assert.deepEqual(rankSources(src, { block: '', classes: ['_tlcaList_1x2y3'] }), ['a.jsx:2', 'a.jsx:3']);
+});
+
+test('rankSources reads a webpack CSS Modules class back to the name the source writes', () => {
+    const src = [{ file: 'a.jsx', text: 'x\nconst c = styles.tlcaList;' }];
+    assert.deepEqual(rankSources(src, { block: '', classes: ['Page__tlcaList___1x2y3'] }), ['a.jsx:2']);
+});
+
+test('rankSources reads a styled-components class back to the component declaration', () => {
+    const src = [{ file: 'a.js', text: 'x\nconst Button = styled.button``;\nconst Buttons = styled.a``;' }];
+    assert.deepEqual(rankSources(src, { block: '', classes: ['Button-sc-ab12'] }), ['a.js:2']);
+});
+
+test('rankSources finds a data-block built from a prefix and an id once the id is stripped', () => {
+    const src = [{ file: 'a.jsx', text: 'x\n<tr data-block={`row-${id}`}>\n<td data-block="row-\' + id + \'">\n<td data-block={`col-${id}`}>' }];
+    assert.deepEqual(rankSources(src, { block: 'row-42', classes: [] }), ['a.jsx:2', 'a.jsx:3']);
+    assert.deepEqual(rankSources(src, { block: 'row-0f3a9c1e-1111-2222-3333-444455556666', classes: [] }), ['a.jsx:2', 'a.jsx:3']);
+    assert.deepEqual(rankSources(src, { block: 'row-deadbeef', classes: [] }), ['a.jsx:2', 'a.jsx:3']);
+});
+
+test('rankSources still finds nothing for a pure Emotion hash', () => {
+    const src = [{ file: 'a.js', text: 'const c = css;\nconst d = styles.css;\nconst e = styled.div' }];
+    assert.deepEqual(rankSources(src, { block: '', classes: ['css-1x2y3'] }), []);
+});
+
+test('--proxy warns on stderr that the cookie follows the host name, and stdout stays the url', async (t) => {
+    const up = await upstreamServer(t);
+    const child = spawn(process.execPath, [CLI, 'serve', '--port', '0', '--proxy', up.url, '--src', 'src/view.js'], { cwd: liveRepo() });
+    t.after(() => child.kill());
+    let out = '';
+    let err = '';
+    child.stderr.on('data', (d) => (err += d));
+    await new Promise((resolve) => child.stdout.on('data', (d) => {
+        out += d;
+        if (out.includes('\n')) resolve();
+    }));
+    assert.match(out, /^http:\/\/127\.0\.0\.1:\d+\/\n$/);
+    assert.match(err, /主機名稱/);
+    assert.match(err, /localStorage/);
+});
+
 test('--proxy: a request with classes and no block gets the class lines as sources, and done needs no --rebuild', async (t) => {
     const cwd = liveRepo();
     fs.writeFileSync(path.join(cwd, 'src', 'view.js'), VIEW.replace('<b>', '<b class="rs">'));
