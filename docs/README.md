@@ -841,6 +841,9 @@ is corrected by the next one, not by rewriting this.
 | Does the station's price table match Claude's current published prices? | [90-agent/judgements/2026-11-03-station-prices.md](90-agent/judgements/2026-11-03-station-prices.md) — *judged 2026-11-03, fable* |
 | Brief 1 — cache read 是否吃 Claude 訂閱額度？兩邊 token 比例為何差 15–30 倍？ | [90-agent/judgements/2026-11-03-cache-read-quota.md](90-agent/judgements/2026-11-03-cache-read-quota.md) — *judged 2026-11-03, fable* |
 | Can the suite run faster by parallelising to the user's CPU count — and what TODO entry should record it? | [90-agent/judgements/2026-11-03-suite-parallel.md](90-agent/judgements/2026-11-03-suite-parallel.md) — *judged 2026-11-03, fable* |
+| 判官 brief：Open Design 比對的六條，怎麼設計進 FanKeel | [90-agent/judgements/2026-11-04-od-design-checks.md](90-agent/judgements/2026-11-04-od-design-checks.md) — *judged 2026-11-04, fable* |
+| 判官 brief 1：大量技術文件掃描／比對時，FanKeel 怎麼省額度又不掉品質 | [90-agent/judgements/2026-11-04-tech-doc-compare.md](90-agent/judgements/2026-11-04-tech-doc-compare.md) — *judged 2026-11-04, fable* |
+| 判官 brief 1：unverified／unextractable 門檻與 VLM 補頁條件放哪裡 | [90-agent/judgements/2026-11-04-ocr-threshold-home.md](90-agent/judgements/2026-11-04-ocr-threshold-home.md) — *judged 2026-11-04, fable* |
 
 ## The five scanners
 

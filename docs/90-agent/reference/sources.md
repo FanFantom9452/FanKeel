@@ -12,7 +12,7 @@ reverse-index column so that changing a figure says which pages have to
 change with it. This page is that mechanism for fankeel's own dated reports.
 
 Every row below is one of the dated reports at the top level of
-`docs/90-agent/reports/`. Sixty-three sit there and sixty-three have a row; the heading
+`docs/90-agent/reports/`. Sixty-four sit there and sixty-four have a row; the heading
 counts rows across both tables, not files. A row is still added by hand, and
 `tests/sources-doc.test.js` fails while a report there has none — the heading
 is the one number left to keep in step by hand.
@@ -36,7 +36,7 @@ dispatch-vs-inline residue (9.2× / 2.55× / 1.5×), which is one gradient, not
 three disagreeing numbers, once each row's Scope says which variable it held
 fixed.
 
-## The sixty-three reports
+## The sixty-four reports
 
 | ID | What it measured | Link | Checked | Evidence level | Scope | Cited by |
 |---|---|---|---|---|---|---|
@@ -87,6 +87,7 @@ fixed.
 | `INJECT-TIMING-261005` | 注入 hook 的五秒逾時有沒有重現，`/fankeel` 路徑的時間花在哪 | [reports/2026-10-05-inject-timing.md](../reports/2026-10-05-inject-timing.md) | 2026-10-05 | measured (每個情境 n=5，同一台機器) | 五秒逾時沒有重現；`station.write` 中位數約 1.76 秒，佔 `/fankeel` 路徑 94%。沒量冷啟動與慢磁碟。 | `docs/99-archive/2026-10-05-todo-sweep-five.md`, `docs/README.md`, `docs/90-agent/reports/patrols/2026-10-05-todo-sweep-five.md`, `docs/03-decisions/2026-10-05-inject-gate-mod.md`, `docs/90-agent/todo/hooks-1.md` |
 | `COMPACT-PROBE-261005` | mod 的 `turn.complete` 能不能在 headless `claude -p` 下用 `$.session.compact` 壓縮主 session | [reports/2026-10-05-compact-probe.md](../reports/2026-10-05-compact-probe.md) | 2026-10-05 | measured (拋棄式探針，兩臂對照，每臂 n=1，Claude Code 2.1.289) | headless `claude -p` 拒絕 `$.session.compact`，所以 mod 在那裡壓縮不了；互動式沒量。 | `docs/01-guide/profile.md`, `docs/README.md`, `docs/99-archive/2026-10-05-compact-mod.md`, `docs/90-agent/todo/compact-2.md` |
 | `INJECT-COLD-261005` | `/fankeel` 注入在冷啟動（先停 station）與模擬慢磁碟下表現如何，改動前後 station 綁好的時間差多少 | [reports/2026-10-05-inject-cold-start.md](../reports/2026-10-05-inject-cold-start.md) | 2026-10-05 | measured (每臂五輪，前後交替，同一台機器，慢磁碟為模擬) | 冷啟動 station 綁好的中位數 2955ms 降到 278ms；牆鐘中位數 3054ms 變 3630ms，不能讀成退步或進步。slow-2、slow-5 十輪全被 20 秒終止，沒量到。 | `docs/README.md`, `docs/99-archive/2026-10-05-inject-plain-brain.md`, `docs/90-agent/reference/station.md`, `docs/90-agent/todo/docs-2.md`, `docs/90-agent/todo/hooks-1.md` |
+| `OPEN-DESIGN-COMPARE-261104` | FanKeel 的網頁設計流程跟 Open Design Agent Kit 比，缺哪幾塊檢查與規則、哪些不該導入 | [reports/2026-11-04-open-design-compare.md](../reports/2026-11-04-open-design-compare.md) | 2026-11-04 | review — 使用者提供的比對，主 session 對本機檔案逐條核對（`design-lint.js`、`design-guide.md`、catalog 計數、`assets/station/*.css` 的 `px` 文字搜尋），沒有跑任何量測 | 七條說法裡六條屬實，一條部分不準（`render.js` 的 `--layout` 已有 DevTools 檢查）。監控站 96 處小於 12px 是文字搜尋 `px` 的計數，不是渲染後量到的。Open Design 那一側（craft 文件、`tools.md`）沒有在本機重讀，是引述使用者提供的比對。六條建議是提案，成本欄是估計，不是量測 | `docs/90-agent/todo/design-6.md`, `docs/90-agent/todo/design-7.md`, `docs/90-agent/todo/station-73.md`, `docs/90-agent/judgements/2026-11-04-od-design-checks.md` |
 
 ## Consulted with no usable numbers
 
