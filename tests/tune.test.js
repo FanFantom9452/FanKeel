@@ -441,6 +441,11 @@ test('rankSources still finds nothing for a pure Emotion hash', () => {
     assert.deepEqual(rankSources(src, { block: '', classes: ['css-1x2y3'] }), []);
 });
 
+test('rankSources still finds a hand-written class that looks hashed', () => {
+    const src = [{ file: 'a.html', text: '<p>x</p>\n<div class="_btn_primary">' }];
+    assert.deepEqual(rankSources(src, { block: '', classes: ['_btn_primary'] }), ['a.html:2']);
+});
+
 test('--proxy warns on stderr that the cookie follows the host name, and stdout stays the url', async (t) => {
     const up = await upstreamServer(t);
     const child = spawn(process.execPath, [CLI, 'serve', '--port', '0', '--proxy', up.url, '--src', 'src/view.js'], { cwd: liveRepo() });
