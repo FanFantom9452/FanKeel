@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { INPUT_WARN_TOKENS, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
+const { INPUT_WARN_TOKENS, endOfRoute, render, renderInit, SCRIPTS, PLUGIN_ROOT, PLUGIN_MARK, planDir } = require('../lib/render.js');
 const tmp = require('./tmp.js');
 const { ALWAYS, NAMES, byName, rulesFor, TOKENS, SCRIPT_TOKENS, nextStage, templateFor } = require('../lib/stages.js');
 
@@ -247,9 +247,9 @@ test('option one names the stage the route actually goes to next', () => {
   assert.match(out, /Option one is the approval: verify —/);
 });
 
-test('where the route ends, option one is standing the task down', () => {
+test('where the route ends, option one is the wrap-up', () => {
   const out = render({ mine: entry(MINE, { stage: 'land' }), others: [], now: NOW });
-  assert.match(out, /Option one is the approval: standing the task down —/);
+  assert.match(out, /Option one is the approval: `Wrap up — 收工`; mark it/);
 });
 
 // Option two had no legal content the moment a stage was actually finished. The
@@ -383,7 +383,7 @@ test('an unknown stage still gets the always-on rules', () => {
   // Not the raw ALWAYS strings: an unknown stage still has its render-time
   // token substituted, the same as any other, so the comparison has to go
   // through the same substitution `sub` applies everywhere else.
-  for (const rule of sub('nonsense')) assert.ok(out.includes(rule), rule);
+  for (const rule of endOfRoute(sub('nonsense'))) assert.ok(out.includes(rule), rule);
 });
 
 test('next is rendered as one line when set', () => {
