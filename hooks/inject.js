@@ -141,7 +141,7 @@ function main(raw) {
         // carries no task, no route and no claims, and `task.js start` replaces it.
         if (speaks && !mine) {
             const stamp = new Date().toISOString();
-            registry.writeSession(root, sessionId, {
+            registry.replace(root, sessionId, {
                 stage: 'init', active: true, configDir: live.liveConfigDir() || undefined, started: stamp, updated: stamp,
             });
         }
