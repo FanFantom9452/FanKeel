@@ -38,7 +38,7 @@ export function cut(s: string, cols: number): string {
 // xterm 240: labels, the bar's track and the separators.
 export const DIM = '#585858'
 
-// TokenBar's ramp (F:/ymlab/TokenBar/statusline.sh), each xterm number as its hex.
+// TokenBar's ramp (its statusline.sh), each xterm number as its hex.
 const XTERM: Record<number, string> = {
   46: '#00ff00', 83: '#5fff5f', 120: '#87ff87', 157: '#afffaf', 194: '#d7ffd7',
   193: '#d7ffaf', 192: '#d7ff87', 191: '#d7ff5f', 190: '#d7ff00', 226: '#ffff00',
