@@ -17,12 +17,15 @@ or — in a tuning loop — change one block of a page that already exists.
 
 Read `<plugin>/skills/fankeel-design/design-guide.md` first — fankeel's own
 design rules, one page, the floor every mockup stands on; `<plugin>` is the
-root the `scripts/render.js` below sits under. Then load, with the `Skill`
-tool, each design skill the prompt names, in the order named, and follow them
-where they are more specific than the guide. Where one contradicts the guide,
-the named skill wins for this page — say so in one line of the return. A
-prompt that names no skill is the guide alone: draw from it, and do not pick
-a skill yourself.
+root the `scripts/render.js` below sits under. Then read each rule module the
+prompt names, under `<plugin>/skills/fankeel-design/rules/`, and follow its
+`## Draw` section; its `## Review` section is for the reviewers sent after
+you, not yours to answer. Then load, with the `Skill` tool, each design skill
+the prompt names, in the order named. A module or a skill is more specific
+than the guide and wins where they disagree — say so in one line of the
+return — except that the guide's Type rules for CJK text win over every
+module and every skill. A prompt that names no skill is the guide and its
+modules alone: do not pick a skill yourself.
 
 Then open the catalogue under `<plugin>/skills/fankeel-design/catalog/` by
 `kind`, never whole: `catalog/include.json` is over 100k characters, so print

@@ -120,7 +120,17 @@ Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
 `design.mockup` names something other than `opus`. Visual design does not take
 `dispatch.floor`, which is why the key carries a model at all. Every mockup
-reads [design-guide.md](design-guide.md) first; the agent file says so. On top of it, name the installed design skills the agent should
+reads [design-guide.md](design-guide.md) first; the agent file says so.
+Before writing the prompt, run `node <plugin>/scripts/design-traits.js
+--project <dir> [--surface operate|persuade|read|experience] [--motion]` —
+`--surface` from the mode the approach states, `--motion` when the approach
+changes motion — and copy each line's module path into the prompt, after the
+guide. When the mockup returns, dispatch one `fankeel:fankeel-reviewer` per module
+it loaded, all in one response, each briefed with the mockup path, the
+served url and that module's `## Review` list, returning only the checks
+that fail and the `data-block` each fails on; list the failures in design.md
+above the gate, and let the user say whether they go to the tune loop as one
+request. On top of it, name the installed design skills the agent should
 load: every entry of `design.skill` when the profile sets it — the injected
 mockup rule names them all; copy each one — and otherwise the ones you judge
 fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,

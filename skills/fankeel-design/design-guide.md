@@ -6,9 +6,9 @@ source_of_truth: distilled on 2026-09-26 from taste-skill 1.0.0 (taste-skill, so
 
 # fankeel design guide
 
-Read by every mockup `fankeel-mockup` draws, before any design skill the
-prompt names; a named skill is more specific and wins where it disagrees,
-and the mockup says so in one line. Each rule ends with where it came from:
+Read by every mockup `fankeel-mockup` draws, before the rule modules in rules/ and any skill the prompt names; those are more specific and win where they disagree, said in one line —
+except that this guide's Type rules for CJK text win over every rule module and every named skill.
+Each rule ends with where it came from:
 [taste], [frontend-design], [ui-ux-pro-max], [impeccable], [designer] for
 designer-skills, [ops] for the 2026-11-03 survey of SaaS design skills, [open-design] for the Open Design craft/typography.md, or
 [all] where every one of them says it.

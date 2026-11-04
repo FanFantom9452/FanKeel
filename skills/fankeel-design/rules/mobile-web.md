@@ -6,7 +6,9 @@ source_of_truth: distilled on 2026-11-04 from mobile-native, ios-hig-design, imp
 
 # mobile-web — rules for a page a phone opens
 
-Loaded by a mockup when `scripts/design-traits.js` returns `mobile-web`, after the guide. The guide's Type rules for CJK text win over every line here; this module sets no line-height or letter-spacing, and its one size, 16px on inputs, is there to stop iOS zooming.
+Loaded by a mockup when `scripts/design-traits.js` returns `mobile-web`, after the guide.
+The guide's Type rules for CJK text win over every line here.
+This module sets no line-height or letter-spacing, and its one size, 16px on inputs, is there to stop iOS zooming.
 
 ## Draw
 
