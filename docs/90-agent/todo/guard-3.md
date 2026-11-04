@@ -1,7 +1,7 @@
 ---
 label: guard
 title: context.js 讀檔被當寫入
-description: lib/guard.js 的 context.js 子句太寬，唯讀 agent cat、grep 或 node --check scripts/context.js 都會被擋
+description: guard 的 context.js 子句太寬，唯讀 agent 只是讀這個檔（cat、grep、node --check）也會被當成寫入擋下
 state: ready
 link: lib/guard.js
 ---
