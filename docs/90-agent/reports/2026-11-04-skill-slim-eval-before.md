@@ -30,4 +30,4 @@ last_verified: 2026-11-04
 
 `handoff`：這案在 before 就失敗，after 的比對對它沒有意義。
 
-第一次嘗試時另外 13 案已付費跑完，但 scripts/eval.js 清暫存目錄丟出 EPERM、結果與花費都沒留下，其花費不在上表總額內；上表其餘 13 案為第二次重跑（--keep-temp）。
+第一次嘗試時另外 13 案已付費跑完，但 scripts/eval.js 清暫存目錄丟出 EPERM、結果與花費都沒留下，其花費不在上表總額內；上表除 `one-call-not-agent`（沿用第一次嘗試的結果）外，其餘 13 案為第二次重跑（--keep-temp）。
