@@ -314,6 +314,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 前端設計先畫使用者地圖（11-03）定了什麼：survey 寫地圖並在 gate 確認，design 依角色排流程並聲明重構規模，mockup 標 data-roles 畫極端資料，render.js --layout 量溢出；放棄了什麼 | [decisions/2026-11-03-saas-user-map.md](03-decisions/2026-11-03-saas-user-map.md) — *繁體中文* |
 | 先問完、剩下自己跑（11-03）定了什麼：plan 結束時一次預答後面幾站，只存在這個 task；預答的 gate 帶答案過、標 preanswered，push、刪除、merge、啟動外部程式照停；放棄了什麼 | [decisions/2026-11-03-preanswered-gate.md](03-decisions/2026-11-03-preanswered-gate.md) — *繁體中文* |
 | Station 顯示 token 組成與每輪成本（11-04）定了什麼：花費頁 token-vs-usd 兩條 100% 堆疊條取自 days[]，session 頁 turn-cost 畫 context、每輪 USD 與壓縮標記，五種成分改色；放棄了什麼 | [decisions/2026-11-04-token-composition.md](03-decisions/2026-11-04-token-composition.md) — *繁體中文* |
+| 手機頁緊湊化（11-04）定了什麼：緊湊列、gate 只能點進作答面板答、送出前保留 5 秒可復原且離線或連答不丟、機器面板新增電腦、掃 QR 可取消與點擊對焦；放棄了什麼 | [decisions/2026-11-04-mobile-compact.md](03-decisions/2026-11-04-mobile-compact.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
 | retro 讀整份遮蔽過的 session 包（10-20）定了什麼：land 每次問匯出、遮蔽敏感字、retro 在 opus 讀包、retro-all 只改重複出現的問題；放棄了什麼 | [decisions/2026-10-20-retro-bundle.md](03-decisions/2026-10-20-retro-bundle.md) — *繁體中文* |
@@ -602,6 +603,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 移除 station 導覽、畫七階段總覽（11-02）的 12 個 task：刪 tour、pipeline.md 加兩張 mermaid、gate 圖框放寬 | `docs/99-archive/2026-11-02-remove-tour-pipeline-overview.md` — *built, 繁體中文* |
 | station token 組成與每輪成本（11-04）的設計：token-vs-usd、turn-cost、改色、派工條、日柱 tooltip、帳號改名 | `docs/99-archive/2026-11-04-token-composition-design.md` — *built, 繁體中文* |
 | 那份設計的 6 個 task | `docs/99-archive/2026-11-04-token-composition.md` — *built, 繁體中文* |
+| 手機頁緊湊化（11-04）的 2 個 task：緊湊列、gate 點進去作答、5 秒復原、詳情頁、機器面板與配對對焦 | `docs/99-archive/2026-11-04-mobile-compact.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |
 | 真的 `claude -p` 派 `isolation: "worktree"` 的 subagent 量出來：回傳文字裡沒有路徑也沒有分支（`pathInResult`／`branchInResult` 皆 `false`），readable: no——brain 拿不到路徑可以直接寫進 commit file，`task.js` 的 `openWorktree` 退路還要 design 定義；留下的 worktree 開在 repo 根目錄之內，`lib/guard.js` 的 `relPath` 對不回主樹路徑 | [reports/2026-09-28-worktree-probe.md](90-agent/reports/2026-09-28-worktree-probe.md) — *a dated snapshot, 繁體中文* |
 | 本地 `moondream` 判斷十張 fankeel 測站截圖（五正常五破壞）：正常圖 5/5 判對、壞圖只抓到 1/5（全透明文字那張），平均 0.24 秒；`UI-TARS-1.5-7B-GGUF` 卡在下載時被擋跨主機 redirect，座標題沒問成 | [reports/2026-09-28-local-judge-trial.md](90-agent/reports/2026-09-28-local-judge-trial.md) — *a dated snapshot, 繁體中文* |
@@ -717,6 +719,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [前端設計先畫使用者地圖（11-03）：survey 寫地圖、design 依角色排流程並由使用者選重構規模、render.js 量溢出](03-decisions/2026-11-03-saas-user-map.md)
 - [先問完、剩下自己跑（11-03）：plan 結束時一次預答後面幾站，只存在這個 task，四類動作仍停下等人](03-decisions/2026-11-03-preanswered-gate.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
+- [手機頁緊湊化（11-04）：gate 點進去作答、送出前保留 5 秒可復原、新增電腦與點擊對焦](03-decisions/2026-11-04-mobile-compact.md)
 - [任務的圖由 station 畫成 SVG（10-20）](03-decisions/2026-10-20-task-boards-as-svg.md)
 - [retro 讀整份遮蔽過的 session 包（10-20）](03-decisions/2026-10-20-retro-bundle.md)
 - [沒派過的 agent 怎麼處理（10-15）：effort 改在派工時傳，六個複本刪掉](03-decisions/2026-10-15-unused-agents.md)
