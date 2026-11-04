@@ -37,8 +37,8 @@ The three shapes that ship are `flat` (one `docs/` with a numbered series) and
 and `audience` — the folders a person reads numbered to the front (`01-guide`,
 `02-architecture`, `03-decisions`), everything written for an agent under
 `90-agent/`, and `99-archive` last. The roles are what fankeel needs, not the
-paths. What happens to a markdown file in no bucket is stated in
-[the skill](../../../skills/fankeel/SKILL.md), under *Where documents live*; it
+paths. What happens to a markdown file in no bucket is stated under
+*Where documents live* below; it
 is reported because it is the thing nobody decided the lifetime of, and so the
 one most likely to rot unnoticed. What belongs here is why the question is put that
 way: it is asked in two places — `fankeel-init`, on a project's first
@@ -467,5 +467,114 @@ Neither `docs-check` nor `docs-audit` decides that two documents contradict each
 other, because nothing mechanical can. What the sweep does is turn "read all
 forty documents looking for disagreements" into "read these two — they describe
 the same source file, and one has not been touched since before it changed".
+
+## The audit stage, in short
+
+`audit` asks one question: what is no longer true? Documents outlive the code they
+describe, and a document read as current when it is not produces a confident wrong
+answer — the failure this whole plugin exists to prevent.
+
+There are two of these, and the difference between them is how often they are
+worth running.
+
+### Every time — the check
+
+```
+node <plugin>/scripts/docs-check.js [--root <dir>] [--role reference,plan]
+```
+
+A second to run, and it reports only what can be decided mechanically: a link
+that no longer resolves, a `path:line` past the end of a file, a symbol nothing
+declares, a `path:line` whose page quoted what it meant to point at and no
+longer finds it there. Cheap enough to sit in front of every land.
+
+**What is checked depends on the document's role**, which is why the tree below is
+declared. An archive naming deleted code is an archive doing its job. A reference
+page doing the same is the bug.
+
+### Every fortnight or so — the sweep
+
+**`/fankeel-audit` is the whole pass**: it runs all five scanners, reads the
+shortlist they produce, and ends by offering the cleanup. Use it here, and use it
+on its own — it does not need a task, so it is also the way to audit a repository
+nobody is in the middle of.
+
+```
+node <plugin>/scripts/docs-audit.js [--root <dir>] [--since <days>]
+```
+
+The documentation half of the pass whose code half is three `fankeel-reviewer`
+lenses asking for cuts, and the
+same cadence: not on a typo fix, not skipped for a quarter. It asks the question
+the check cannot — a page where every reference resolves and every symbol exists
+can still describe a system that was replaced last month.
+
+| | |
+|---|---|
+| **drift** | a reference document whose subject changed after it did, by more than the window. The finding worth the fortnight. |
+| **landed plans** | a plan where everything named now exists or git has seen it deleted, and nobody has touched it for three days. A plan that declares itself `design-intent` is not judged at all — it is a statement of work not yet done, and the files it names are the ones it tells the reader to go read, not ones its being done would explain. That settle period is its own, not the drift window. Offer to archive; never move one unasked. |
+| **the index** | entries pointing at nothing, and documents the index never learned about. Both directions, because the index is maintained by hand. |
+| **diagrams** | a mermaid graph naming most of a directory is claiming to list it, so the files it leaves out read as files that do not exist. |
+| **pairs** | two reference documents describing the same source file. Not a contradiction — the shortlist of places one could live. |
+| **unresolved** | a `source_of_truth` entry naming a file that resolves to nothing. A typo and a legitimate sentence look identical while both are silent; this is what makes the typo visible. Context, not a defect. |
+| **orphans, uncovered** | documents nothing links to, and directories no document names. Context, not defects. |
+| **unfiled** | markdown sitting outside every bucket, so nothing above checked it. The fix is a bucket in `docs.json`, not an edit to the file — the file did nothing wrong. |
+| **undeclared** | a reference page with no frontmatter contract at all, so its date is whatever git recorded rather than anyone saying they read it. One line, not a list: a project that has not adopted the convention wants to hear that it exists, not to have every page named at it. |
+
+Only the first four fail the run. A command that always exits non-zero has an
+exit code that means nothing.
+
+Where no `docs.json` exists it infers the tree from the directories, so it is
+worth running on a project that never opted in.
+
+For the *code* half:
+
+| | |
+|---|---|
+| always | three `fankeel-reviewer` lenses over the whole tree, cuts only — the fankeel-audit skill names them. Its scope is over-engineering only — it says nothing about documents. |
+
+`node <plugin>/scripts/task.js show` is not the place to look for this; the audit
+rules name knip and deptry, and the rules are injected while you are in that stage.
+
+**Offer the cleanup at the gate, not before it.** A deep pass that archives
+plans, merges two pages into one source of truth and deletes orphans is a large
+change to something people navigate by memory. Report first, then ask, and let
+the first option name the files rather than the intent.
+
+## Where documents live
+
+`<project>/.fankeel/docs.json`, version-controlled — `.fankeel/.gitignore`
+excludes what is per-machine or regenerated, `sessions/` and `map.md` and
+`build/`, the shell as `index.html` and the rest of the page under
+`station/`, and this is the one it deliberately leaves in. One
+per repository, found from the task's `project` and the files it has claimed; see
+[registry.md](registry.md#the-registry-field-by-field).
+
+Each bucket is a path and a **role**, and the role is the point: it says how long
+a document is meant to stay true, and therefore what is worth checking.
+
+| Role | |
+|---|---|
+| `reference` | describes the system as it is now. Must match the code. |
+| `decision` | why something is the way it is. Written once, not maintained. May name code that has since gone — that is the record being honest about its date. In a human bucket it opens with one sentence and carries 決定, 為什麼 and 放棄了什麼 headings — docs-check's decision-shape. |
+| `plan` | what is about to be done. Stops being true the moment it lands. |
+| `report` | a dated snapshot: an audit, a benchmark, a meeting. Never edited after. |
+| `archive` | retired. Checked for one thing only — that nothing current still points at it. |
+| `fixture` | a test's own input. Describes nothing about the system, so it cannot drift from it; checked for links and line numbers only, never for symbols or paths its scaffold creates. |
+| `todo` | one TODO entry file. Current, but checked like a fixture: links and line numbers, never symbols or `last_verified` — its date is its own `stamp`. |
+| `data` | raw data, not a document — exports, recordings, source files. docs-check and docs-audit skip it, it is never counted unfiled, and the map marks it as data. |
+
+A decision may carry `binding: true`: an ADR is a decision, not another role. At most seven stand at once — docs-check counts them, and `superseded_by` retires one.
+
+Three shapes ship — `flat`, `phased` and `audience` — and
+the top of this page lays each out. A bucket may carry `audience: human` or
+`audience: agent`: a person's page is short, in the user's language, and read
+by the user at land; an agent's is dense, cites `path:line`. Audience decides
+who a page is written for; docs-check grades every page by its role. Only a
+project with no `docs.json` is asked, once, at survey — step 2
+of the fankeel-survey skill — with `audience` first and the shape `detect()`
+names second. A project that already has one is not asked again.
+
+A markdown file in no bucket is reported, as unfiled rather than as an error.
 
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

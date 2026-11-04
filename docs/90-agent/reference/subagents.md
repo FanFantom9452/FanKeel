@@ -237,7 +237,7 @@ removes the residue, and the work stays in the parent — for that session, and
 written down as that session's. The plan's `**Dispatch:**` lines read
 `in-session — the user said so this session` on Task 1 and `same reason as
 Task 1` after it, the build reviewer runs in the session as a ruling recorded
-once, and the fankeel-build skill's rationale.md, under its task loop, says
+once, and the fankeel-build skill's [rationale-build.md](rationale-build.md), under its task loop, says
 what that costs and how half of it is bought back. Nothing else settles it that
 way. The host opens one tool,
 **Workflow**, on five things: `ultracode` in the prompt, ultracode on for the
@@ -1036,6 +1036,47 @@ section records them.
   edit in `isolation: "worktree"` collides with a neighbour exactly as the same
   edit in the main tree would.
   Seen: all five commits of one task landed on main; four implementer worktrees of another were left behind, merged and empty of new work, and why `commit.js` did not remove them is not in the record; a task whose `project` differs from the cwd did not occur ([report](../reports/2026-10-04-controlled-stages.md#在哪提交)). Ruled 2026-10-15: `commit.js` commits in the repository of its cwd, by design, and a task whose `project` is not the cwd is a known limit rather than an open seam — run its commit from that project's directory.
+
+## Calibration — why each always-on rule exists
+
+The four always-on rules in `lib/stages.js` (`ALWAYS`) exist because
+something specific broke without them, not for balance. The fankeel skill
+states each rule in one line; this is the break behind it.
+
+| rule | cause | Bad → Good | exemptions |
+|---|---|---|---|
+| `ALWAYS[0]` — ask with `AskUserQuestion`; option one is the approval; `(Recommended)` is a label, never a position | a real design stage ended with three numbered options in a paragraph — asking, and also the failure: the options were on screen and the user still had to type one out (`lib/stages.js`, the comment above `ALWAYS`) | Bad: "Here are three options: 1)… 2)… 3)… which would you like?" typed in prose. Good: an `AskUserQuestion` call, option one wired to advance, `(Recommended)` on whichever finding backs it | none |
+| `ALWAYS[1]` — background sits in the option descriptions, never in the stem | `background inside the question` was read as *inside the question stem*, and a design stage asked a 491-character question (`tests/stages.test.js`, the comment above this rule's test) | Bad: a one-line stem carrying the whole rationale ahead of the options. Good: a short stem, the rationale moved into the description of the option it is about | none |
+| `ALWAYS[2]` — say what you actually did, and a dispatch before it goes: how many, which model | only `survey` said what it was sending; a fan-out nobody announced is spend the user is paying for and could not see coming (`lib/stages.js`, the comment above `ALWAYS`) | Bad: naming one model in the wrap-up, after four subagents already ran. Good: "dispatching 4 readers, sonnet" stated before they go | none — covers every stage that dispatches |
+| `ALWAYS[3]` — CJK characters written directly; a code concept named in code, not translated | one real session, two failures: of seventeen `AskUserQuestion` calls, the two whose Chinese was serialised as escapes corrupted mid-word and did not parse, and the fifteen written as characters all went through; and one identifier, `overdue`, once translated, drifted to a homophone the second time it was typed — 35 times one way, 8 the other — so the two spellings read as two concepts (`lib/stages.js`, the comment above `ALWAYS`) | Bad: Chinese typed as escape sequences in a tool call, or `overdue` translated in prose. Good: the characters themselves, and the identifier as the code spells it | none |
+
+## Dispatching from the main session — measured
+
+**Where the result lands depends on the host, not on `run_in_background`.**
+The desktop app and VS Code run every subagent the main conversation
+dispatches in the background — Claude Code 2.1.302 (observed 2026-11-02) — so there a dispatch
+returns at once and its result arrives as a notification whatever the call
+said; a subagent's own `Agent` calls run in the foreground by default in
+`claude -p`, the Agent SDK, the desktop app and VS Code, so a stage agent or
+a judge hears its readers back as tool results. Write no plan or rule that
+needs the main conversation's `run_in_background` to take effect. The runs are
+under `### How the controller waits` above.
+
+**What stacks up a context is raw output arriving in it, not work being done** —
+and the fix for that is at the source, which is what every stage's `Output:` rule
+is for: measured 2026-08-26, a `| grep` kept the two lines of a full `npm test`
+run that decide it, some two thousand times better than a subagent reading it.
+
+But that measures **filtering output you have already produced**; work not yet
+done is where dispatch pays, in residue rather than money or wall-clock. The runs
+are under `## When to dispatch one` above.
+
+**Profile `dispatch.inflight` sets how many go in one response, eight by
+default.** Past that you are guessing at the split rather than deciding it, and every reader costs a system prompt whether or
+not it had a distinct question. The test is what comes back: **if two readers
+would return the same shape of answer about different files, they are one reader
+with a list** — give it the list. Fan out on distinct questions, not on file
+count. Its range is 1 to 20.
 
 # Telling a subagent apart, when a hook has to
 
