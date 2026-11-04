@@ -99,6 +99,25 @@ function shapes(): Shape[] {
   return out
 }
 
+// docs/03-decisions/2026-11-05-away-entrance.md: the user said they are leaving
+// (leavingAt). What ran without them (preanswered) and what waits for them
+// (stopped, hooks/guard.js). After the gate group, and the first group dropped
+// when the row does not fit: the Pane and the phone say the same three things.
+const STOPPED_COLS = 40
+export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
+  const since = entry.leavingAt
+  if (typeof since !== 'number' || !Number.isFinite(since)) return []
+  const marks = entry.preanswered && typeof entry.preanswered === 'object' ? Object.keys(entry.preanswered as Record<string, unknown>) : []
+  const stopped = entry.stopped && typeof entry.stopped === 'object' ? (entry.stopped as { kind?: unknown; command?: unknown }) : null
+  const segs: Seg[] = [{ text: say(lang, 'band.away', { n: minutes(now - since) }), backgroundColor: GUARD, color: INK, bold: true, gap: 2 }]
+  if (marks.length) segs.push({ text: say(lang, 'band.passed', { s: marks.join(' ') }), color: GUARD, gap: 1 })
+  if (stopped && typeof stopped.kind === 'string') {
+    const c = [...String(stopped.command ?? '')].slice(0, STOPPED_COLS).join('')
+    segs.push({ text: say(lang, 'band.stopped', { k: stopped.kind, c }), color: FLAG, bold: true, gap: 1 })
+  }
+  return segs
+}
+
 export function bandRows(input: BandInput): Seg[][] | null {
   const { entry, others, gateUntil, context, limits, tasks, cols, now } = input
   if (!entry) return null
@@ -140,17 +159,21 @@ export function bandRows(input: BandInput): Seg[][] | null {
   // Follows the stage groups on row one and is the second group dropped, after the model: ✓ in green while Remote Control is connected, ✗ in the grey text colour when not (off is normal, not an alarm).
   const remote: Seg[] = [{ text: say(lang, 'band.remote'), color: WHERE, gap: 2 }, input.remote ? { text: '✓', color: CONNECTED, gap: 1 } : { text: '✗', color: WHERE, gap: 1 }]
   const model: Seg[] = input.model ? [{ text: input.effort ? `${input.model} · ${input.effort}` : input.model, color: WHERE, gap: 2 }] : []
+  const away = awaySegs(entry, now, lang)
   // `drop` is how many of the five droppable groups are gone: the model, then 遠端, then the stage minutes, then the wait, then tasks.
-  const firstAt = (drop: number): Seg[] => {
+  // The away group goes before any of them: it is the one group a person who is here does not need.
+  const firstAt = (drop: number, withAway: boolean): Seg[] => {
     const a = drop < 5 ? count : []
     const b = drop < 4 ? yours : []
     const c = drop < 3 ? here : []
     const r = drop < 2 ? remote : []
     const m = drop < 1 ? model : []
-    return gateUntil === null ? [...head, ...a, ...c, ...b, ...r, ...m] : [...head, ...a, ...gate, ...b, ...c, ...r, ...m]
+    const w = withAway ? away : []
+    return gateUntil === null ? [...head, ...a, ...c, ...b, ...w, ...r, ...m] : [...head, ...a, ...gate, ...w, ...b, ...c, ...r, ...m]
   }
-  let first = firstAt(0)
-  for (let drop = 1; drop <= 5 && used(first) > cols; drop++) first = firstAt(drop)
+  let first = firstAt(0, true)
+  if (used(first) > cols) first = firstAt(0, false)
+  for (let drop = 1; drop <= 5 && used(first) > cols; drop++) first = firstAt(drop, false)
 
   const five = limitOf(limits, 'five_hour')
   const week = limitOf(limits, 'seven_day')

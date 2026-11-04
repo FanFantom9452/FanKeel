@@ -27,7 +27,7 @@ const entry = {
 const other = { id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: { task: '站頁看得到對話全文', stage: 'build', active: true, claims: ['hooks/mod.ts'], updated: '2026-10-10T22:00:00.000Z' } };
 const apart = { id: 'bbbbbbbb-0000-4000-8000-000000000002', entry: { task: 'x', stage: 'plan', active: true, claims: ['lib/x.js'] } };
 const SECOND = '#8a8a8a';
-const RAIL = { clash: '#ff5f5f', tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
+const RAIL = { clash: '#ff5f5f', away: '#ff5f5f', tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
 // A row as the Pane shows it: its segments touch.
 const line = (row) => row.segs.map((seg) => seg.text).join('');
 const drawn = (rows, block) => rows.filter((r) => r.block === block && r.segs.length);
@@ -684,4 +684,17 @@ test('with no room the shells block goes down to its head row before agents lose
     assert.equal(drawn(rows(full), 'shells').length, 4);
     assert.deepEqual(text(rows(full - 1), 'shells'), ['▌▾ shells  2 在跑 · 2 結束 · 列數不夠']);
     assert.equal(drawn(rows(full - 1), 'agents').length, 2);
+});
+
+test('a leaving entry draws an away block: minutes, the gates passed, the stop that waits', async () => {
+    const m = await load();
+    const left = Object.assign({}, entry, { leavingAt: NOW - 7 * 60000, preanswered: { verify: { label: 'x', at: NOW } }, stopped: { kind: 'merge', command: 'git merge main', at: NOW } });
+    const rows = m.statusRows({ id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: left, others: [], cols: 60, room: 40, now: NOW });
+    const texts = rows.map((r) => r.segs.map((s) => s.text).join(''));
+    assert.ok(texts.some((t) => /離開中 7 分/.test(t)), texts.join('\n'));
+    assert.ok(texts.some((t) => /代答過：verify/.test(t)));
+    assert.ok(texts.some((t) => /停在 merge：git merge main/.test(t)));
+    assert.equal(rows.find((r) => /離開中/.test(r.segs.map((s) => s.text).join(''))).block, 'away');
+    const plain = m.statusRows({ id: 'aaaaaaaa-0000-4000-8000-000000000001', entry, others: [], cols: 60, room: 40, now: NOW });
+    assert.ok(!plain.some((r) => r.block === 'away'));
 });

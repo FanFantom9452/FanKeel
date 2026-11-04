@@ -419,3 +419,26 @@ test('no effort draws the alias alone, no model draws nothing', async () => {
     assert.ok(text({ effort: 'medium' }).endsWith('遠端 ✗'));
     assert.ok(!text({ model: null, effort: 'medium' }).includes('medium'));
 });
+
+test('a leaving entry opens with the away group: minutes away, the gates passed, the stop that waits', async () => {
+    const m = await load();
+    const left = Object.assign({}, entry, {
+        leavingAt: NOW - 125 * 60000,
+        preanswered: { build: { label: 'Go to Verify (Recommended)', at: NOW - 60000 }, verify: { label: 'Go to Land (Recommended)', at: NOW - 30000 } },
+        stopped: { kind: 'push', command: 'git push origin main', at: NOW - 1000 },
+    });
+    const [first] = band(m, { entry: left, cols: 200 });
+    const text = line(first);
+    assert.match(text, / 離開中 125 分 /);
+    assert.match(text, /代答 build verify/);
+    assert.match(text, /停在 push：git push origin main/);
+    assert.ok(text.indexOf('tasks') < text.indexOf('離開中'), 'the away group follows the stage groups');
+    const [withGate] = band(m, { entry: left, cols: 200, gateUntil: NOW + 60000 });
+    assert.ok(line(withGate).indexOf('gate') < line(withGate).indexOf('離開中'), 'and the gate group when there is one');
+    const [narrow] = band(m, { entry: left, cols: 80 });
+    assert.doesNotMatch(line(narrow), /離開中/, 'the first group dropped');
+    const [plain] = band(m);
+    assert.doesNotMatch(line(plain), /離開中/);
+    const [en] = band(m, { entry: left, cols: 200, lang: 'en' });
+    assert.match(line(en), / away 125 min .*passed build verify.*stopped at push: git push origin main/);
+});

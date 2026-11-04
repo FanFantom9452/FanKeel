@@ -65,6 +65,7 @@ export type StatusInput = {
 // no colour: its rail is the terminal's own.
 export const RAILS: Record<string, string> = {
   clash: FLAG,
+  away: FLAG,
   tasks: WHERE,
   agents: WHERE,
   shells: WHERE,
@@ -444,7 +445,21 @@ export function shellsBlock(shells: Shell[], inner: number, now: number, folded:
 // The task, the clash and the foot never go.
 const DROP = ['todo', 'notes', 'shells', 'agents', 'tasks']
 // The blocks that are alarms, not sections: every row of one keeps its rail.
-const ALARMS = ['clash']
+const ALARMS = ['clash', 'away']
+
+// docs/03-decisions/2026-11-05-away-entrance.md: three rows for someone who just
+// came back — how long they were away, which gates passed on their pre-answers,
+// and the hard stop that waits. An alarm: its rail on every row, never dropped.
+export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang): Row[] {
+  const since = entry.leavingAt
+  if (typeof since !== 'number' || !Number.isFinite(since)) return []
+  const marks = Object.keys(record(entry.preanswered))
+  const stopped = record(entry.stopped)
+  const rows: Row[] = [row('away', title('away', say(lang, 'status.away', { n: mins(now - since) })))]
+  rows.push(row('away', { text: cut(`· ${say(lang, 'status.passed', { s: marks.length ? marks.join(' ') : '—' })}`, inner) }))
+  if (typeof stopped.kind === 'string') rows.push(row('away', { text: cut(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') })}`, inner), color: FLAG, bold: true }))
+  return rows
+}
 
 export function statusRows(input: StatusInput): Row[] {
   const { id, entry, others, cols, room, now, lang } = input
@@ -468,6 +483,8 @@ export function statusRows(input: StatusInput): Row[] {
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
   if (shells.length) blocks.push(shells)
+  const away = awayBlock(entry, inner, now, lang)
+  if (away.length) blocks.push(away)
 
   // The registry keeps the newest note last.
   const notes = list(entry.notes).slice(-3)
