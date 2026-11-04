@@ -1,7 +1,7 @@
 ---
-status: design-intent
+status: current
 task: task-20261104T110354
-source: docs/90-agent/judgements/2026-11-04-design-skills-survey.md
+source_of_truth: docs/90-agent/judgements/2026-11-04-design-skills-survey.md
 ---
 
 # Design rule modules — the 71 skills distilled into fankeel-design, loaded by project trait, reviewed by module

@@ -1,7 +1,7 @@
 ---
 name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
-version: 0.160.0
+version: 0.161.1
 status: current
 last_verified: 2026-10-18
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
@@ -199,7 +199,7 @@ docs index changes from *design-intent* to *built* by hand.
 ## 2a. The release number, when the work is one
 
 ```
-node <plugin>/scripts/version.js              what the eighteen places say
+node <plugin>/scripts/version.js              what every place it finds says
 node <plugin>/scripts/version.js 0.35.0       set them
 node <plugin>/scripts/version.js --changes    what has landed since the last one
 ```

@@ -21,7 +21,7 @@ Loaded by a mockup when `scripts/design-traits.js` returns `motion`, after the g
 - Something a person can fire again before it settles, such as a toggle or a stacking toast, uses a CSS transition, which retargets mid-flight; a keyframe animation restarts from zero and stutters. [emil]
 - Press and release are not mirror images: slow where the person is still deciding, as in a hold-to-confirm, and quick where the system is answering. [emil]
 - Leave the way you came: a sheet that rose from the bottom drops back down, which makes swipe-to-dismiss obvious. [emil]
-- Pick the cheap property: grow with `scale()` rather than width or padding, move with `translate()` rather than top, left or margin, hide with opacity rather than a display swap, and animate `filter: drop-shadow()` rather than `box-shadow`. [animation-performance]
+- Pick the cheap property: grow with `scale` rather than width or padding, move with `translate` rather than top, left or margin, hide with opacity rather than a display swap, and animate `filter: drop-shadow()` rather than `box-shadow`. [animation-performance]
 - List the properties a transition covers; `transition: all` will someday animate a layout property no one meant to move. [animation-performance]
 - Never animate height to `auto`: an accordion measures its content first, and keeps the height change short because it costs layout every frame. [emil]
 - A value that changes each frame, such as a drag offset, is written straight onto the moving element's `transform`, not through a CSS variable its children inherit and not through framework state that re-renders every frame. [animation-performance]

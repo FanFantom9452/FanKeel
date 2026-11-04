@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, brainWriteReason } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, brainWriteReason, brainGitReason } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -94,6 +94,11 @@ function main(raw) {
                 + 'read-only agent_type ' + payload.agent_type + ', and this command writes to disk. '
                 + 'Redirect to /dev/null (or $null), or ask for a fankeel-verifier if the result needs '
                 + 'to be written.');
+            return;
+        }
+        const gitReason = payload.agent_id ? brainGitReason(payload.agent_type, command) : null;
+        if (gitReason) {
+            refuse(gitReason);
             return;
         }
     }

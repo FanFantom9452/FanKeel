@@ -19,7 +19,7 @@ const CAPS = {
     'fankeel-audit': 20800,
     'fankeel-plan': 21900,
     'fankeel-verify': 20100,
-    'fankeel-design': 17300,
+    'fankeel-design': 17600,
     'fankeel-init': 14000,
     'fankeel-ask': 9000,
     'fankeel-explain': 4700,

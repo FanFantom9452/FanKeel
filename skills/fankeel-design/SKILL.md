@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.160.0
+version: 0.161.1
 status: current
 last_verified: 2026-10-09
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -67,7 +67,7 @@ With trade-offs. Lead with it and say why.
 
 Cut ruthlessly: no features beyond the ask, no abstraction for single-use code,
 no configurability nobody requested, no error handling for impossible states. If
-two hundred lines could be fifty, it should be fifty.
+two hundred lines could be fifty, make it fifty.
 
 Before anything is added, stop at the first rung that holds:
 
@@ -85,9 +85,9 @@ returns, with its file's path.
 ### 3. The mockup — frontend work only
 
 Decide per task whether this is frontend work — whether the change puts
-something on a screen a person looks at. Say which way you decided, because it
-is a judgement someone can overturn, like `class`. `design.mockup` answers a
-different question: whether the project has a front end at all.
+something on a screen a person looks at. Say which way you decided; someone can
+overturn it, like `class`. `design.mockup` asks whether the project has a front
+end at all.
 
 **Flow before screens.** Where the survey report has a `users:` line, read
 that page and the guide's Operate rules before anything is drawn. design.md
@@ -103,11 +103,9 @@ removed screens and entries), or replace the shell or navigation.
 
 The artefact is one HTML page covering every screen the approach changes, at
 `.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file,
-plan and ledger take that stem, so the page sits beside them; a `bounded`
-task, with neither, still takes it. Every block the approach
-changes carries `data-block="<name>"`, written in the page's own markup — the
-name is how the user, the tuning step below and the render reviewer point at
-it.
+plan and ledger take that stem; a `bounded` task, with neither, still takes
+it. Every block the approach changes carries `data-block="<name>"`, written in the page's own markup — the
+name is how the user, the tuning step and the render reviewer point at it.
 
 **The mockup is built from the project's own parts** — its stylesheets
 linked, never copied, and the real page's rendered DOM; the agent file says
@@ -119,52 +117,41 @@ names the shell.
 Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
 `design.mockup` names something other than `opus`. Visual design does not take
-`dispatch.floor`, which is why the key carries a model at all. Every mockup
-reads [design-guide.md](design-guide.md) first; the agent file says so.
+`dispatch.floor`. Every mockup reads [design-guide.md](design-guide.md) first; the agent file says so.
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
---project <dir> [--surface operate|persuade|read|experience] [--motion]` —
-`--surface` from the mode the approach states, `--motion` when the approach
-changes motion — and copy each line's module path into the prompt, after the
-guide. When the mockup returns, dispatch one `fankeel:fankeel-reviewer` per module
-it loaded, all in one response, each briefed with the mockup path, the
-served url and that module's `## Review` list, returning only the checks
-that fail and the `data-block` each fails on; list the failures in design.md
-above the gate, and let the user say whether they go to the tune loop as one
-request. On top of the guide and the modules, name the installed design skills the agent should
-load: every entry of `design.skill` when the profile sets it — the injected
-mockup rule names them all; copy each one — and otherwise the ones you judge
-fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
+--project <dir> [--surface operate|persuade|read|experience] [--motion]`
+(`--surface` from the approach's mode, `--motion` when it changes motion) and
+copy each line's module path into the prompt, after the guide. When the mockup
+returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
+response, each briefed with the mockup path, the served url and that module's
+`## Review` list, returning only the failing checks and the `data-block` each
+fails on; list them in design.md above the gate, and let the user say whether
+they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list, and a single name reads as a list of one; every entry when the profile sets it (the injected
+mockup rule names them all) and otherwise the ones you judge fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `taste-skill:minimalist-skill`, `frontend-design:frontend-design`,
-`ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide
-alone is a complete brief. **No profile value reaches a subagent**, so the
+`ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide alone
+is a complete brief. **No profile value reaches a subagent**, so the
 dispatching session writes the skills and the output path into the prompt —
 and, where the survey left a user map, its path, every
 role's name and the problem it comes to solve in the map's own words, its
-`## Frame` section, and step 3's data tables. The user gets the served url
-the agent checked, every stylesheet `200` and its shot styled: the url the
-agent returned, never a serve of your own on the mockup's
-directory, which cannot reach a stylesheet linked from above it.
+`## Frame` section, and step 3's data tables. The user gets the url the agent
+returned and checked (every stylesheet `200`, its shot styled), never a serve
+of your own on the mockup's directory.
 
-`design.skill` is a list, and a single name reads as a list of one.
-**`design.mockup: auto`** takes the question out: when you judge the task to
-be frontend work, dispatch the mockup without asking first, then open the url
-the agent returned in the browser (`start` on Windows, `open` on macOS,
-`xdg-open` elsewhere). Work that puts nothing on a screen draws nothing,
-whatever the value.
+**`design.mockup: auto`**: when you judge the task to be frontend work,
+dispatch the mockup without asking, then open the url
+the agent returned in the browser (`start` on Windows, `open` on macOS, `xdg-open` elsewhere). Work that puts nothing on a screen draws nothing, whatever the value.
 
-**Widths follow the project.** The mockup is drawn at the desktop width alone unless the project declared a
+**Widths follow the project.** The mockup is drawn at desktop width alone unless the project declared a
 phone: `.fankeel/render.json` holds a page whose `viewport` is 480 pixels
-wide or less. The session dispatching
-the mockup asks once, before it writes the prompt:
+wide or less. The dispatching session asks once, before it writes the prompt:
 `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
 and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
 viewport width", `false` becomes "desktop only; draw no phone frame". A
-project with no `render.json` answers `false`. A task that is itself about
-the phone screen is the exception only when the user says so at the gate;
-say which way you decided, as for `class`.
+project with no `render.json` answers `false`. A task about the phone
+screen itself is the exception only when the user says so at the gate; say which way you decided, as for `class`.
 
-Then the path goes on the `spec:` line, and option one's description points at
-the page.
+The path goes on the `spec:` line; option one's description points at the page.
 
 **Before the gate, the page can be tuned block by block.** The url the
 agent returned is already a `tune.js serve`, overlay and all; give the user
@@ -180,8 +167,7 @@ item as one request. An item may carry `marks` — what the user drew, each a
 `type` with `points` in page coordinates — beside the `scroll` and
 `viewport` the page had when it was sent; read them as where the note
 points on the screen the user saw. List what you see, block by
-block, before asking which one
-to change — a list is easier to answer than an empty question. Then loop:
+block, before asking which one to change. Then loop:
 `node <plugin>/scripts/tune.js wait` prints the next request as JSON, with
 `items`, one entry per item carrying its own `note`, `block` and, for several
 elements, `blocks`;

@@ -3,13 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
 const { traits } = require('../lib/designtraits.js');
 
 function project(files) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'traits-'));
+    const dir = tmp('traits-');
     for (const [rel, body] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
         fs.writeFileSync(path.join(dir, rel), body);
