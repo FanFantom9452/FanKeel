@@ -436,8 +436,6 @@
     }
 
     // One state chip; a session the phone holds or is attached to reads 手機接著.
-    // docs/03-decisions/2026-11-05-away-entrance.md: beside the state chip while the user is away.
-    function awayChip(x) { return x.away ? '<span class="st away">' + ic('clock') + t('st.away') + '</span>' : ''; }
     function chip(x) {
         if (x.was) return '<span class="st">' + t('was.st', { s: wasName(x) }) + '</span>';
         var bg = (x.background || []).length;
@@ -447,6 +445,8 @@
         if (x.state === 'background') return '<span class="st bg">' + ic('bot') + t('st.bg', { n: bg }) + '</span>';
         return '<span class="st run">' + ic('activity') + t('st.run') + '</span>';
     }
+    // docs/03-decisions/2026-11-05-away-entrance.md: beside the state chip while the user is away.
+    function awayChip(x) { return x.away ? '<span class="st away">' + ic('clock') + t('st.away') + '</span>' : ''; }
 
     // design §2 (docs/99-archive/2026-10-29-mobile-sources.md, Task 4): every row carries the
     // computer it is on; this station's own rows carry m.host. A row from another computer links
