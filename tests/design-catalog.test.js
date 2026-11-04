@@ -9,10 +9,10 @@ const path = require('node:path');
 const DIR = path.join(__dirname, '..', 'skills', 'fankeel-design', 'catalog');
 const load = (n) => JSON.parse(fs.readFileSync(path.join(DIR, n), 'utf8'));
 
-test('the catalogue holds 70 exclusions and 96 inclusions, each with a source', () => {
+test('the catalogue holds 72 exclusions and 96 inclusions, each with a source', () => {
     const ex = load('exclude.json');
     const inc = load('include.json');
-    assert.equal(ex.items.length, 70);
+    assert.equal(ex.items.length, 72);
     assert.equal(inc.items.length, 96);
     const all = ex.items.concat(inc.items);
     const ids = all.map((e) => e.id);

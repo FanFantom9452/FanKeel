@@ -1356,6 +1356,42 @@
       "check": "cjk-heading-leading",
       "html": "<h1>自動化你的日常工作</h1><p>一句話說明。</p>",
       "css": "%%{background:#fff;padding:14px 16px}%% h1{font-size:20px;line-height:1.1;margin:0 0 8px;color:#111}%% p{margin:0;font-size:14px;color:#6b7280}"
+    },
+    {
+      "id": "ex-type-cjk-tight-body",
+      "group": "字與標籤",
+      "name": "中文內文行高太緊",
+      "why": "中文內文行高低於 1.7，密集的字形讀起來擠；內文用 1.7 到 1.8。",
+      "src": [
+        "O/craft/typography.md:1"
+      ],
+      "from": "open-design",
+      "guide": {
+        "status": "有",
+        "at": "guide:60",
+        "note": ""
+      },
+      "check": "cjk-body-leading",
+      "html": "<h1>自動化你的日常工作</h1><p>一句話說明這個流程怎麼運作。</p>",
+      "css": "%%{background:#fff;padding:14px 16px}%% h1{font-size:20px;line-height:1.35;margin:0 0 8px;color:#111}%% p{margin:0;font-size:14px;line-height:1.4;color:#6b7280}"
+    },
+    {
+      "id": "ex-type-cjk-negative-tracking",
+      "group": "字與標籤",
+      "name": "中文字距收負值",
+      "why": "中文字距設成負值，字會互相擠在一起；字距只用在拉丁大標，中文保持 0。",
+      "src": [
+        "O/craft/typography.md:1"
+      ],
+      "from": "open-design",
+      "guide": {
+        "status": "有",
+        "at": "guide:61",
+        "note": ""
+      },
+      "check": "cjk-negative-tracking",
+      "html": "<h1>自動化你的日常工作</h1><p>一句話說明這個流程怎麼運作。</p>",
+      "css": "%%{background:#fff;padding:14px 16px}%% h1{font-size:20px;line-height:1.35;letter-spacing:-0.02em;margin:0 0 8px;color:#111}%% p{margin:0;font-size:14px;color:#6b7280}"
     }
   ]
 }

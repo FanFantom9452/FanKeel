@@ -28,7 +28,7 @@ td{border-bottom:1px solid #dcdcd6}
 
 test('every exclusion with a rule fails on its own sample, with that rule', () => {
     const ruled = EXCLUDE.items.filter((e) => e.check !== 'review');
-    assert.equal(ruled.length, 13);
+    assert.equal(ruled.length, 15);
     for (const e of ruled) {
         const hits = lint(page(e), EXCLUDE).map((h) => h.rule);
         assert.ok(hits.includes(e.check), e.id + ' expected ' + e.check + ', got ' + hits.join(' '));
@@ -154,4 +154,53 @@ test('the command exits 1 naming the rule and catalogue id, 0 on a clean page', 
     const g = spawnSync(process.execPath, [SCRIPT, good], { encoding: 'utf8' });
     assert.equal(g.status, 0, g.stdout);
     assert.match(g.stdout, /design-lint: clean/);
+});
+
+const hitsOf = (rule) => (css, body) => rulesOf(css, body).filter((r) => r === rule).length;
+const bodyHits = hitsOf('cjk-body-leading');
+const trackHits = hitsOf('cjk-negative-tracking');
+const ZP = '<p>一句話說明這個流程怎麼運作。</p>';
+
+test('cjk-body-leading fails body, p and li under 1.7 on a Chinese page, and passes 1.7 and 1.8', () => {
+    assert.equal(bodyHits('p{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('body{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('li{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('p{line-height:1.7}', ZP), 0);
+    assert.equal(bodyHits('p{line-height:1.8}', ZP), 0);
+    assert.equal(bodyHits('p{font:14px/1.4 sans-serif}', ZP), 1);
+    assert.equal(bodyHits('p{margin:0}', ZP), 0);
+});
+
+test('cjk-body-leading skips an English-only page', () => {
+    assert.equal(bodyHits('p{line-height:1.5}', '<p>Three fixes landed.</p>'), 0);
+});
+
+test('cjk-body-leading follows the last compound: p.lead, .card p and p:hover count, p .x does not', () => {
+    assert.equal(bodyHits('p.lead{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('.card p{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('p:hover{line-height:1.5}', ZP), 1);
+    assert.equal(bodyHits('p .x{line-height:1.5}', ZP), 0);
+    assert.equal(bodyHits('h1{line-height:1.5}', ZP), 0);
+});
+
+test('cjk-body-leading reads an inline style on p, li and body only', () => {
+    assert.equal(bodyHits('', '<p style="line-height:1.4">一句話說明。</p>'), 1);
+    assert.equal(bodyHits('', '<li style="line-height:1.4">一句話說明。</li>'), 1);
+    assert.equal(bodyHits('', '<body style="line-height:1.4">一句話說明。</body>'), 1);
+    assert.equal(bodyHits('', '<p style="line-height:1.8">一句話說明。</p>'), 0);
+    assert.equal(bodyHits('', '<h1 style="line-height:1.4">一句話說明。</h1>'), 0);
+});
+
+test('cjk-negative-tracking fails a negative letter-spacing on a Chinese page, not 0 or positive', () => {
+    assert.equal(trackHits('h1{letter-spacing:-0.02em}', ZH), 1);
+    assert.equal(trackHits('p{letter-spacing:-1px}', ZP), 1);
+    assert.equal(trackHits('h1{letter-spacing:0}', ZH), 0);
+    assert.equal(trackHits('h1{letter-spacing:0.02em}', ZH), 0);
+    assert.equal(trackHits('h1{letter-spacing:normal}', ZH), 0);
+    assert.equal(trackHits('h1{letter-spacing:-0.02em}', '<h1>Release notes</h1>'), 0);
+});
+
+test('cjk-negative-tracking reads an inline style', () => {
+    assert.equal(trackHits('', '<h1 style="letter-spacing:-0.02em">自動化你的日常工作</h1>'), 1);
+    assert.equal(trackHits('', '<h1 style="letter-spacing:0.02em">自動化你的日常工作</h1>'), 0);
 });
