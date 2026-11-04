@@ -11,7 +11,7 @@ Loaded by a mockup when `scripts/design-traits.js` returns `motion`, after the g
 ## Draw
 
 - Ask how often a person will see the motion before adding it; something seen many times a day is not animated. [emil]
-- A change started from the keyboard — a shortcut, a palette opening, arrow-key movement through a list — happens with no animation at all. [emil]
+- A change started from the keyboard — a shortcut, a palette opening, arrow-key movement through a list — happens with no animation at all; this is the one exception to the guide's no-0ms line. [emil]
 - Delight motion belongs only to rare or first-run moments such as onboarding or a finished task; an occasional surface such as a modal or toast gets plain, standard motion. [emil]
 - Name the job before drawing the motion: feedback, where something came from or went, a state change, or bridging a jump that would otherwise teleport. With no job to name, leave it still; figures a person is reading never move for style. [emil]
 - Durations: a tooltip, dropdown, hover or toggle stays inside the guide's 150 to 250ms; only a modal, drawer or sheet may run longer, from 200 to 500ms. [emil]
@@ -28,14 +28,14 @@ Loaded by a mockup when `scripts/design-traits.js` returns `motion`, after the g
 - Motion that plays while the page is busy loading or navigating runs as CSS or the Web Animations API, off the main thread, not in a `requestAnimationFrame` loop. [animation-performance]
 - Animated blur stays under 20px; a few pixels is enough to blend a crossfade. [animation-performance]
 - `will-change` is added only after a one-pixel jump or a recorded dropped frame, and only to the element that animates — never to `*` or a large container. [animation-performance]
-- Under `prefers-reduced-motion: reduce` the guide's rule holds: loops stop and movement and position change go; a state change that must still read may keep a brief opacity or colour change, so feedback is gentler rather than erased. [impeccable]
+- Under `prefers-reduced-motion: reduce` this module narrows the guide's instant-transition rule: loops stop and movement and position change go; a state change that must still read may keep a brief opacity or colour change, so feedback is gentler rather than erased. [impeccable]
 - Hover motion sits inside `@media (hover: hover) and (pointer: fine)`, because a tap on a touch screen fires a stray hover. [emil]
 - Content is visible in its resting state, so a script that fails to run never leaves the page blank, and a decorative loop stops once it is off screen or the tab is hidden. [impeccable]
 
 ## Review
 
 - Does any element scale in from scale(0)? It should start near 0.95 instead. [emil]
-- Does anything seen dozens of times a day, or opened from a keyboard shortcut, animate? It should change instantly. [emil]
+- Does anything seen dozens of times a day, or opened from a keyboard shortcut, animate? It should change instantly, the one exception to the guide's no-0ms line. [emil]
 - Does a UI transition fall outside 150 to 250ms, other than a modal, drawer or sheet within 200 to 500ms? Flag only what sits outside those bands. [emil]
 - Is ease-in used on any interface element, or does one built-in curve serve every kind of change? [emil]
 - Does a popover, menu or tooltip grow from its centre rather than its trigger? A modal growing from the centre is correct. [emil]
