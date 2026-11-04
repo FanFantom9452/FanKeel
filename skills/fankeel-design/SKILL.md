@@ -130,7 +130,7 @@ it loaded, all in one response, each briefed with the mockup path, the
 served url and that module's `## Review` list, returning only the checks
 that fail and the `data-block` each fails on; list the failures in design.md
 above the gate, and let the user say whether they go to the tune loop as one
-request. On top of it, name the installed design skills the agent should
+request. On top of the guide and the modules, name the installed design skills the agent should
 load: every entry of `design.skill` when the profile sets it — the injected
 mockup rule names them all; copy each one — and otherwise the ones you judge
 fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
