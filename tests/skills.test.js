@@ -494,8 +494,10 @@ test('the delegation rule is a principle, not a list of barred stages', () => {
   // The measurement it cites is one this repository actually produced, and the
   // block says when. Two figures have already gone stale here undetected — a
   // number with no date reads as current however old it is, so the date is the
-  // part a test can hold.
-  assert.match(text, /measured 20\d\d-\d\d-\d\d/, 'the measurement block carries no date');
+  // part a test can hold. The measurement moved to subagents.md with the skill
+  // slim; the skill's dispatch section is still held to no figure.
+  const measured = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8');
+  assert.match(measured, /measured 20\d\d-\d\d-\d\d/, 'the measurement block carries no date');
 
   // Four exact figures have rotted here — 34,150, then 49,074, 49,742, 51,457 —
   // every one of them falsified by the next commit that added a test, and every
@@ -509,10 +511,11 @@ test('the delegation rule is a principle, not a list of barred stages', () => {
   // invisible to the guard that exists to bar it. It is the whole measurement
   // now: the section heading down to the sentence that pivots to the other
   // measurement, whose figures are a one-off fan-out that cannot go stale.
-  const start = text.indexOf('### Dispatch by default, never the filtering');
-  const end = text.indexOf('But that measures', start);
+  const start = measured.indexOf('## Dispatching from the main session — measured');
+  const end = measured.indexOf('But that measures', start);
   assert.ok(start !== -1 && end > start, 'the measurement section is not where the guard looks');
-  const block = text.slice(start, end);
+  const dispatchAt = text.indexOf('### Dispatch by default, never the filtering');
+  const block = measured.slice(start, end) + text.slice(dispatchAt, text.indexOf('\n## ', dispatchAt));
   assert.equal(/\d[\d,]*\s+characters/.test(block), false, 'an exact character count is back in the block');
   assert.equal(/\b\d{2},\d{3}\b/.test(block), false, 'an exact figure is back in the block');
 });

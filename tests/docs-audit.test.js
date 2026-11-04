@@ -647,10 +647,10 @@ test('the prose names as many sections as defects() actually sums', () => {
   const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   const word = WORDS[count];
 
-  const skillText = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel', 'SKILL.md'), 'utf8');
+  const skillText = fs.readFileSync(path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'documents.md'), 'utf8');
   const pipelineText = fs.readFileSync(path.join(__dirname, '..', 'docs', '02-architecture', 'pipeline.md'), 'utf8');
 
-  // The skill counts the rows of the table directly above its sentence, and
+  // documents.md counts the rows of the table directly above its sentence, and
   // those four rows are the four defects, so counting is right there.
   assert.match(skillText, new RegExp('first ' + word + ' fail the run'));
 
@@ -748,13 +748,13 @@ test('the sweep table names every category sweep() returns', () => {
     undeclared: '**undeclared**',
   };
 
-  // The same table lives on two pages — the core skill's and the audit skill's —
+  // The same table lives on two pages — documents.md and the audit skill —
   // and a guard over one let the other fall behind with nothing to say so. Each
   // page words its rows its own way, so each carries its own row map and its own
   // anchors; the keys and the bookkeeping above are shared.
   const PAGES = [
     {
-      file: 'skills/fankeel/SKILL.md',
+      file: 'docs/90-agent/reference/documents.md',
       start: '| | |',
       end: 'Only the first four fail the run.',
       row: ROW,
