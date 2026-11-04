@@ -55,7 +55,7 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 
 - Use the project's own font stack; fetch no font from a CDN, and a new face is self-hosted or not used. [taste]
 - Set a clear scale with deliberate weights; carry hierarchy with weight and colour before raw size. [frontend-design] [taste]
-- Body text 16px on ordinary pages and 13px on dense operate screens, line-height near 1.5; no text under 12px. [impeccable] [taste] [designer]
+- Body text 16px on ordinary pages and 13px on dense operate screens, line-height near 1.5; no text under 12px; the monitor station's floor is 11px, see the station line in Type. [impeccable] [taste] [designer]
 - CJK headings take line-height 1.3 to 1.4; tighter than that reads cramped in Han glyphs. [open-design]
 - CJK body takes line-height 1.7 to 1.8, because dense glyphs need more air than Latin text. [open-design]
 - CJK text takes no negative letter-spacing; tracking is for Latin display type only. [open-design]
@@ -125,7 +125,7 @@ For operate screens of a project whose survey wrote a user map, `users.md`; the 
 - A product preview built from styled divs pretending to be a screenshot. [taste]
 - Placeholder names and filler (Acme, John Doe, lorem ipsum) or filler verbs (elevate, seamless, unleash). [taste]
 - Precise-looking numbers that no data supplied. [taste]
-- Grey text on grey ground, or any text under 12px. [ui-ux-pro-max]
+- Grey text on grey ground, or any text under 12px; the monitor station's floor is 11px, see the station line in Type. [ui-ux-pro-max]
 - A removed focus ring, or an affordance that only hover reveals. [ui-ux-pro-max]
 - Flat and skeuomorphic styles mixed at random, or two design systems on one page. [ui-ux-pro-max] [taste]
 - Gradient text on large headings, or a custom cursor. [taste]
