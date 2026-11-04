@@ -19,8 +19,8 @@ source_of_truth: docs/90-agent/judgements/2026-11-04-review-findings-pstack-comp
 
 ## 2. 樣板單一來源（S3）
 
-- 「One path／No fallback／A missing script」三段合成 `lib/stages.js` 的 `PLUGIN_PATH` 一個常數。`lib/render.js` 在注入區塊的 `<plugin> = …` 行正下方，以及 `renderBrainBrief` 的 skill 讀取行旁邊，各渲染一次。
-- 十個 SKILL.md（ask、audit、build、design、init、land、plan、retro-all、survey、verify）刪除這三段，只留一句：「`<plugin>` 的解析規則在注入區塊裡。」
+- 「One path／No fallback／A missing script」三段合成 `lib/stages.js` 的 `PLUGIN_PATH` 一個常數，這是唯一的定義。`lib/render.js` 把它渲染進 `renderBrainBrief`；`skills/fankeel/SKILL.md` 有一段 `## Script paths`，內容由測試斷言和 `PLUGIN_PATH` 逐字相同（摺疊空白後比對）。不放進每站注入區塊，也不放進 INIT 區塊：前者 land 已用到 2396/2400（`BLOCK_CAP`）；後者只在 `/fankeel` 且沒有 active entry 時注入，而且要提高 `tests/render.test.js:583` 明文不准事後提高的上限。這是 plan 站 reviewer 指出後，使用者做的選擇。
+- 十個 SKILL.md（ask、audit、build、design、init、land、plan、retro-all、survey、verify）刪除這三段，只留一句：「`<plugin>` 的解析規則見 fankeel skill 的 `## Script paths`。」
 - `scripts/skills-check.js` 原本檢查「十份內文一致」，改成「任何 SKILL.md 都不得含 `One path, never a search`」。`tests/skills-cli.test.js:115-175` 一併改寫。
 - `context.js add` 段落從七個 stage skill 刪除。`lib/render.js:761` 那一行改帶完整的指令形 `"<fact>" --at <path:line> --session <id>`。in-session 的 stage 則已由 `task.js stage` 印出提示。`agents/*.md` 不在範圍內。
 - build brief 最接近 `BRIEF_MAX`（9500，`lib/render.js:784`），所以 `PLUGIN_PATH` 在 brief 裡必須 ≤ 300 字元；`tests/brief.test.js` 要照樣綠燈。
