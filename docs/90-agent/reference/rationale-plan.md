@@ -26,9 +26,9 @@ spec sections.
 The interface column is the only channel between groups so that what one
 writer had to conclude is written where the next can read it, rather than
 assumed by a writer that never saw it. 8 tasks is the design's own number
-(`docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md` §5), and the
+(`docs/99-archive/2026-11-01-professor-ci-tiers-design.md` §5), and the
 first index written to this shape is
-`docs/90-agent/plans/2026-11-02-professor-index.md`.
+`docs/99-archive/2026-11-02-professor-index.md`.
 
 ## Global Constraints is generated, not remembered
 

@@ -650,7 +650,9 @@ Six rules that make it work, each of which fails silently when missed:
 
 **Profile `dispatch.inflight` sets how many go in one response, eight by
 default.** Past that you are guessing at the split rather than deciding it.
-Fan out on distinct questions, not on file count. Its range is 1 to 20.
+Fan out on distinct questions, not on file count: if two readers would return
+the same shape of answer about different files, they are one reader with a
+list. Its range is 1 to 20.
 
 **Where a plan exists, none of that is guesswork and none of it is yours.**
 `lib/plantasks.js` groups a plan's tasks and gives each group its dispatch

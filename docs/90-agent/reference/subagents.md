@@ -1063,6 +1063,8 @@ But that measures **filtering output you have already produced**; work not yet
 done is where dispatch pays, in residue rather than money or wall-clock. The runs
 are under `## When to dispatch one` above.
 
+Delegating a wide search saves this context and nothing else; delegating something that has to report at length does not even buy that.
+
 Every reader costs a system prompt whether or not it had a distinct question.
 The test is what comes back: **if two readers would return the same shape of
 answer about different files, they are one reader with a list** — give it the

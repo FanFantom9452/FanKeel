@@ -20,7 +20,8 @@ workspace/                     <- Claude Code opened here
 ├── Waypoint/               a repository
 │   ├── .fankeel/
 │   │   ├── docs.json       its docs tree, committed with the documents
-│   │   └── profile.json    its profile — project answers, committed the same way
+│   │   ├── profile.json    its profile — project answers, committed the same way
+│   │   └── judgements/     what fankeel-judge answered, verbatim, dated
 │   └── docs/
 └── KB/
     └── .fankeel/docs.json  its own
@@ -179,8 +180,6 @@ written one — the one record carrying it, session `cb8cee7b`'s
 `{"verify":28660}`, was a stamp run by hand while the field was being built —
 for the reason under **The pair that measures it** below; since then every
 session of a process started after the install carries one.
-`skills/fankeel/SKILL.md` shows the same record without it, because that example
-is a record rather than a set of shapes.
 
 `burn` is tokens and `clock` is milliseconds, and they are the same shape for the
 same reason: the first sighting is gone the moment it is not written down, and

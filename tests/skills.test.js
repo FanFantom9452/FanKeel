@@ -1096,8 +1096,8 @@ test('fankeel: invariant 6 names the profile\'s guard as the user\'s own instruc
 // and nothing profile.json or judge wrote — both are new committed files a
 // reader of this section needs to know exist.
 test('fankeel: the file tree names profile.json and the judgements bucket', () => {
-  const text = read('fankeel');
-  assert.match(text, /profile\.json\s+the project's standing answers\. committed\./,
+  const text = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'registry.md'), 'utf8');
+  assert.match(text, /profile\.json\s+its profile/,
     'the tree does not name profile.json');
   assert.match(text, /judgements\/\s+what fankeel-judge answered, verbatim, dated/,
     'the tree does not name the judgements bucket');
