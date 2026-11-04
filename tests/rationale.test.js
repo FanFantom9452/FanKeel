@@ -22,6 +22,8 @@ function rationaleOf(n) {
   const links = [...skill.matchAll(LINK)];
   assert.equal(links.length, 1, n + ' links its rationale ' + links.length + ' times; one, in the preamble');
   const [, text, href] = links[0];
+  const all = skill.split('](' + href + ')').length - 1;
+  assert.equal(all, 1, n + ' links its rationale ' + all + ' times in all; once, in the preamble');
   assert.equal(text, path.posix.basename(href), n + ': the link text is not the file it names');
   assert.ok(links[0].index > skill.indexOf('**Done when**'), n + ' links its rationale before its Done when paragraph');
   const file = path.resolve(ROOT, 'skills', n, href);
@@ -52,7 +54,7 @@ for (const n of SPLIT) {
     for (const p of csv(frontmatter(skill).source_of_truth)) {
       assert.ok(declared.includes(p), n + ' rationale does not name ' + p + ', which its SKILL.md does');
     }
-    // scripts/version.js reads only SKILL.md; a version line here would be a twelfth.
+    // A version line here is one version.js never bumps.
     assert.equal(fm.version, undefined, n + ' rationale carries a version line');
   });
 }
