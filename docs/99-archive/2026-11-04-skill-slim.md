@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261104T121931
 source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 ---

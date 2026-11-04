@@ -8,7 +8,7 @@ link: lib/render.js
 
 ## 來源
 
-判決 docs/90-agent/judgements/2026-11-04-review-findings-pstack-compose.md 的 Summary「D 具體會改哪些檔」列出：`agents/fankeel-brain.md` 的 build 專段（:29、:36、:128-130、:138-140，commit 檔與 worktree 規則）只有 build 站用得到，卻每站都讀。skill 瘦身任務 task-20261104T121931 的 design 決定這次不納入，使用者選擇記成 TODO，見 `docs/90-agent/plans/2026-11-04-skill-slim-design.md` 第 5 節「排序與外部依賴」。不納入的理由：build brief 離 `BRIEF_MAX` 最近，把段落搬進 brief 會吃掉餘裕，要先量過。
+判決 docs/90-agent/judgements/2026-11-04-review-findings-pstack-compose.md 的 Summary「D 具體會改哪些檔」列出：`agents/fankeel-brain.md` 的 build 專段（:29、:36、:128-130、:138-140，commit 檔與 worktree 規則）只有 build 站用得到，卻每站都讀。skill 瘦身任務 task-20261104T121931 的 design 決定這次不納入，使用者選擇記成 TODO，見 `docs/99-archive/2026-11-04-skill-slim-design.md` 第 5 節「排序與外部依賴」。不納入的理由：build brief 離 `BRIEF_MAX` 最近，把段落搬進 brief 會吃掉餘裕，要先量過。
 
 ## 要變成什麼
 
