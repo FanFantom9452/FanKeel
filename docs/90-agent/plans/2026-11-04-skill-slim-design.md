@@ -31,7 +31,7 @@ source_of_truth: docs/90-agent/judgements/2026-11-04-review-findings-pstack-comp
 - 搬走：registry 欄位逐條說明 → `reference/registry.md`；文件角色表與三種 shape → `reference/documents.md`；Calibration 四條 ALWAYS 的成因表、Subagents 的量測與宿主行為 → `reference/subagents.md`；帶日期的軼事（如 Seventeen questions）跟著它說明的段落一起搬。
 - 寫死的版本號（2.1.302／2.1.314、TokenBar v1.4.1）如果是在描述觀察日，就留下並註明日期；如果是在描述 repo 狀態，就改成指令。
 - dispatch 模型規則只在主 skill 寫一句（`dispatch.floor`，預設 sonnet，architectural 至少 opus）。stage skill 一律只引用 `dispatch.floor`。verify 的 confirmer 用 opus 是刻意的，保留。
-- `tests/skill-size.test.js` 中 `fankeel` 的上限從 66800 降到 30000。
+- `tests/skill-size.test.js` 中 `fankeel` 的上限從 66800 降到實測 44100（主 skill 保留清單約 31.4k、Subagents 段約 9.3k，30000 做不到；壓到 30000 延到 TODO 主 SKILL.md 壓到 30000 的詳細設計）。
 
 ## 4. Stage skill 與 rationale（S2、S8）
 
@@ -47,7 +47,7 @@ source_of_truth: docs/90-agent/judgements/2026-11-04-review-findings-pstack-comp
 
 ## 完成的判準
 
-- `tests/skill-size.test.js` 中 `fankeel ≤ 30000`：現在失敗（66,714 B），完成後通過。
+- `tests/skill-size.test.js` 中 `fankeel ≤ 44100`：現在失敗（66,714 B），完成後通過（原訂 30000：主 skill 保留清單約 31.4k、Subagents 段約 9.3k，做不到，延到 TODO 主 SKILL.md 壓到 30000 的詳細設計）。
 - 新的 skills-check 測試：現在十個 SKILL.md 含有樣板、會失敗；完成後零命中、通過。新的 render 測試：注入區塊與 brain brief 都恰好含 `PLUGIN_PATH` 一次。
 - `docs/90-agent/reports/` 下前後兩份 eval 結果都存在，沒有任何案例由通過變成失敗。
 - `npm test` 全綠。

@@ -275,8 +275,9 @@ before. These are the eight 0.70.0 went through, in order.
 skill files: every `skills/**/SKILL.md` and `lib/stages.js` is scanned for a
 script or flag it names, checked against what `scripts/` actually has. It
 exits 1 on a script no skill can find, a flag its script does not accept, a
-required-core script named by no skill, a SKILL.md whose `One path, never a
-search` bullet differs from the majority (reported as `one-path`), or the scan
+required-core script named by no skill, a SKILL.md that carries its own `One
+path, never a search` rules instead of leaving them to `PLUGIN_PATH` in
+`lib/stages.js` (reported as `one-path`), or the scan
 itself finding no script reference anywhere — the last of those is `classify()`'s own `empty-scan`,
 because a scan that names nothing is the extractor having broken, not a quiet
 tree, and nothing here judges that a second time. `skills/fankeel-land/SKILL.md`

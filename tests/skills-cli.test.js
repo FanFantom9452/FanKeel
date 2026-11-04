@@ -112,61 +112,41 @@ test('a script named only in frontmatter counts for discovery and is not bare-re
   assert.equal(findings.filter((f) => f.tag === 'core-dropped').length, 0);
 });
 
-// The nine skills each carry the same `One path, never a search` bullet, and
-// four wordings of it had drifted apart with nothing to say so. Whitespace is
-// folded before the comparison, so a re-wrapped line is not a difference.
+// The `<plugin>` rules live once, as PLUGIN_PATH in lib/stages.js, printed
+// into every stage agent's brief and skills/fankeel/SKILL.md `## Script paths` (2026-11-04). A SKILL.md
+// that carries its own copy again is the drift that replaced: ten copies in
+// four wordings. So the bullet is not compared any more; it is refused.
 function writeSkill(dir, name, lines) {
   fs.mkdirSync(path.join(dir, 'skills', name), { recursive: true });
   fs.writeFileSync(path.join(dir, 'skills', name, 'SKILL.md'), ['# ' + name, ''].concat(lines, ['']).join('\n'));
 }
 
-const NEXT_BULLET = '- **No fallback path.** Never the working directory.';
-
-function writeOnePath(dir, name, closing, next = NEXT_BULLET) {
-  writeSkill(dir, name, [
-    '- **One path, never a search.** `<plugin>` is two directories up from this',
-    '  file; resolve every script this skill names against that root and nowhere',
-    '  else. ' + closing,
-    next,
-  ]);
-}
-
-test('a SKILL.md whose One path bullet differs by a word is named and the run fails; three alike are not', () => {
+test('a SKILL.md carrying a One path bullet is named and the run fails; the pointer line is not', () => {
   const dir = tmp('fankeel-skillscli-');
   nameEveryCoreScript(dir);
-  for (const name of ['a', 'b', 'c']) writeOnePath(dir, name, 'One exception, and it is a different root.');
+  writeSkill(dir, 'a', ['- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。']);
   assert.deepEqual(run(dir).findings.filter((f) => f.tag === 'one-path'), []);
-  writeOnePath(dir, 'c', 'One exception, and it is a different folder.');
+  writeSkill(dir, 'b', [
+    '- **One path, never a search.** `<plugin>` is two directories up from this',
+    '  file; resolve every script this skill names against that root.',
+  ]);
   const found = run(dir).findings.filter((f) => f.tag === 'one-path');
   assert.equal(found.length, 1);
-  assert.equal(found[0].file, 'skills/c/SKILL.md');
+  assert.equal(found[0].file, 'skills/b/SKILL.md');
   assert.equal(found[0].line, 3);
   assert.equal(found[0].fail, true);
-  assert.equal(found[0].what, 'differs from the 2 that agree');
   const { out, code } = runCli(dir);
   assert.equal(code, 1);
-  assert.match(out, /^one-path: skills\/c\/SKILL\.md:3  differs from the 2 that agree$/m);
+  assert.match(out, /^one-path: skills\/b\/SKILL\.md:3  carries its own <plugin> rules; PLUGIN_PATH in lib\/stages\.js is the one copy$/m);
 });
 
-test('a re-wrapped One path bullet, same words and different line breaks, is not a difference', () => {
+test('the phrase without its bold is still named', () => {
   const dir = tmp('fankeel-skillscli-');
   nameEveryCoreScript(dir);
-  const closing = 'One exception, and it is a different root.';
-  for (const name of ['a', 'b']) writeOnePath(dir, name, closing);
-  writeSkill(dir, 'c', [
-    '- **One path, never a search.** `<plugin>` is two directories up from this file;',
-    '    resolve every script this skill names against that root and nowhere else.',
-    '        ' + closing,
-    NEXT_BULLET,
-  ]);
-  assert.deepEqual(run(dir).findings.filter((f) => f.tag === 'one-path'), []);
+  writeSkill(dir, 'c', ['One path, never a search: resolve against the root.']);
+  assert.equal(run(dir).findings.filter((f) => f.tag === 'one-path').length, 1);
 });
 
-test('a One path bullet is cut at the next bullet, so a difference after it is not counted', () => {
-  const dir = tmp('fankeel-skillscli-');
-  nameEveryCoreScript(dir);
-  const closing = 'One exception, and it is a different root.';
-  for (const name of ['a', 'b']) writeOnePath(dir, name, closing);
-  writeOnePath(dir, 'c', closing, '- **No fallback path.** Never the working folder.');
-  assert.deepEqual(run(dir).findings.filter((f) => f.tag === 'one-path'), []);
+test('no SKILL.md in this repository carries its own <plugin> rules', () => {
+  assert.deepEqual(run(ROOT).findings.filter((f) => f.tag === 'one-path'), []);
 });

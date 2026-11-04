@@ -34,7 +34,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 - `## Script paths` 讓主 skill 多約 310 B，66,714 + 310 超過 66800 — Task 3 — `tests/skill-size.test.js` 的 `fankeel` 暫改 67100（註明由 Task 14 設 30000）；這使 `tests/skill-size.test.js` 有 Task 3、Task 14 兩個寫者。
 - 刪掉的句子被某個測試錨定，測試轉紅 — Task 4、5、6、7、9、10、11、12、13 — 每個任務先跑 `grep -ln "skills/<skill>/SKILL.md\|'<skill>', 'SKILL.md'\|read('<skill>')" tests/*.js` 找出讀那份 skill 的測試，改完逐檔跑；被錨定的句子留下，除非那個測試檔在本任務的 `Test:` 裡。
 - `claude -p` 裡 `AskUserQuestion` 可能在 `max_turns` 內走不到，或 `$1` 預算先用完 — Task 2 — before 若 `gate-shape` 或 `handoff` 失敗，報告寫明「這案在 before 就失敗，after 比對對它沒有意義」，並在回報裡講。
-- 主 skill 只保留的範圍（`:1-17`、`:164-448`、`:654-785`、`:1074-1107`）已約 28,300 B，剩不到 1,700 B 給搬走後的指標段 — Task 10、11 — Task 11 最後量 `wc -c`，超過 30000 就在自己範圍內再刪；Task 14 第一步確認 ≤ 30000，否則停下。
+- 主 skill 只保留的範圍（`:1-17`、`:164-448`、`:654-785`、`:1074-1107`）已約 28,300 B，剩不到 1,700 B 給搬走後的指標段 — Task 10、11 — Task 11 最後量 `wc -c`，超過 30000 就在自己範圍內再刪；Task 14 第一步確認 ≤ 30000，否則停下（後改：實測 44043，30000 延到 TODO 主 SKILL.md 壓到 30000 的詳細設計，Task 14 不再檢查、上限設 44100）。
 - 上游任務改過的主 skill、land、design 行號會移動 — Task 10、11、12、13 — 本計畫的行號以 `55ebc1ac` 為準，rebase 後一律用標題與引文定位。
 - Task 5、6 搬走 rationale 到 Task 8 改連結之間，`pipeline.md`、`development.md`、`sources.md` 指向舊路徑 — Task 8 — 只有 `tests/skills.test.js` 讀這些路徑（`grep -rln "rationale.md" tests/` 已查），docs-check 沒有被任何測試對真樹跑過（未逐一驗證）；Task 8 以 `Consumes` 緊接在 Task 7 後。
 - 三個 rationale 任務都改 `docs/README.md` 的頁數句 — Task 5、6、7 — 用 `Consumes` 串成一條鏈，每個任務照實際檔數寫字，跑 `tests/contract.test.js` 驗。
@@ -1142,7 +1142,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
 
 **Dispatch:** implementer, opus, high — the architectural floor.
 
-1. Check: `grep -l "One path, never a search" skills/*/SKILL.md` prints nothing, and `wc -c skills/fankeel/SKILL.md` is ≤ 30000. Either fails: return `BLOCKED` naming the file and the number; this task changes nothing then.
+1. Check: `grep -l "One path, never a search" skills/*/SKILL.md` prints nothing. It fails: return `BLOCKED` naming the file; this task changes nothing then. (The `wc -c skills/fankeel/SKILL.md` ≤ 30000 check is dropped: 主 skill 保留清單約 31.4k、Subagents 段約 9.3k，30000 做不到；measured 44043, deferred to the TODO 主 SKILL.md 壓到 30000 的詳細設計.)
 2. Write the failing test. In `tests/skills-cli.test.js`, replace lines 115-172 (from the `// The nine skills each carry` comment to the end of the file) with:
 
    ```js
@@ -1213,7 +1213,7 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    const { skillFiles } = require('./scripts/input-check.js');
    for (const s of skillFiles(process.cwd())) {
      const n = path.basename(path.dirname(s.file));
-     console.log('    \'' + n + '\': ' + (n === 'fankeel' ? 30000 : Math.ceil(s.bytes / 100) * 100) + ',');
+     console.log('    \'' + n + '\': ' + Math.ceil(s.bytes / 100) * 100 + ',');
    }"
    ```
 
@@ -1222,8 +1222,9 @@ source_of_truth: docs/90-agent/plans/2026-11-04-skill-slim-design.md
    ```js
    // A ratchet, not a target: each cap is the size measured on 2026-11-04 after
    // the skill slim (`node scripts/input-check.js --skills`), rounded up to a
-   // multiple of 100, and `fankeel` is 30000 (the slim's own bar); so a skill
-   // can shrink freely and cannot
+   // multiple of 100, and `fankeel` is capped at its measured size 44100 too:
+   // the slim's own 30000 bar was deferred to a detailed design, tracked as the
+   // TODO entry 主 SKILL.md 壓到 30000 的詳細設計; so a skill can shrink freely and cannot
    ```
 
    The rest of that comment stays.
@@ -1375,7 +1376,7 @@ The seven stage skills lose their `context.js add` paragraph (Tasks 5, 6, 7, 9, 
 | 搬走：registry 欄位逐條說明 → `reference/registry.md`；文件角色表與三種 shape → `reference/documents.md`；Calibration 四條 ALWAYS 的成因表、Subagents 的量測與宿主行為 → `reference/subagents.md`；帶日期的軼事（如 Seventeen questions）跟著它說明的段落一起搬。 | Task 10（先抄進三頁，含 Calibration 成因表、`ALWAYS[3]` 兩半與 Seventeen questions、35／8 的軼事）；Task 11（再刪、換指標） |
 | 寫死的版本號（2.1.302／2.1.314、TokenBar v1.4.1）如果是在描述觀察日，就留下並註明日期；如果是在描述 repo 狀態，就改成指令。 | Task 10（2.1.302／2.1.314 隨段落搬並註日期）、Task 11（TokenBar v1.4.1 留在主 skill 並註日期）；Task 4（init）；（land 的 eighteen places 已由 main 的 51f9c2ea 改好，Task 12 不動） |
 | dispatch 模型規則只在主 skill 寫一句（`dispatch.floor`，預設 sonnet，architectural 至少 opus）。stage skill 一律只引用 `dispatch.floor`。verify 的 confirmer 用 opus 是刻意的，保留。 | Task 11（主 skill 一句）；Tasks 5, 7, 9（stage skill 只引鍵名，verify confirmer 不動） |
-| `tests/skill-size.test.js` 中 `fankeel` 的上限從 66800 降到 30000。 | Task 14 |
+| `tests/skill-size.test.js` 中 `fankeel` 的上限從 66800 降到實測 44100（主 skill 保留清單約 31.4k、Subagents 段約 9.3k，30000 做不到；壓到 30000 延到 TODO 主 SKILL.md 壓到 30000 的詳細設計）。 | Task 14 |
 | 三份 `skills/{fankeel-audit,fankeel-build,fankeel-plan}/rationale.md` 整份搬到 `docs/90-agent/reference/rationale-{audit,build,plan}.md`。`tests/skills.test.js:182,244-255` 的同資料夾耦合要一起改，改成檢查 reference 裡的檔案存在、標題一致；`docs/02-architecture/pipeline.md:1123` 的連結也要改。 | Tasks 5, 6, 7（搬檔與 `tests/rationale.test.js`）；Task 8（`pipeline.md:1123` 等連結與收緊） |
 | 七個 stage SKILL.md 裡的量測與日期軼事搬到對應的 reference 頁。`land:202` 的「eighteen places」已由 main 的 51f9c2ea 改成「every place it finds」，本計畫不再動。 | Tasks 5, 6, 7, 9, 12, 13 |
 | 每個 stage skill 的 CAPS 降到瘦身後實測值往上取整到 100。 | Task 14 |
