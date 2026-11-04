@@ -844,6 +844,7 @@ is corrected by the next one, not by rewriting this.
 | 判官 brief：Open Design 比對的六條，怎麼設計進 FanKeel | [90-agent/judgements/2026-11-04-od-design-checks.md](90-agent/judgements/2026-11-04-od-design-checks.md) — *judged 2026-11-04, fable* |
 | 判官 brief 1：大量技術文件掃描／比對時，FanKeel 怎麼省額度又不掉品質 | [90-agent/judgements/2026-11-04-tech-doc-compare.md](90-agent/judgements/2026-11-04-tech-doc-compare.md) — *judged 2026-11-04, fable* |
 | 判官 brief 1：unverified／unextractable 門檻與 VLM 補頁條件放哪裡 | [90-agent/judgements/2026-11-04-ocr-threshold-home.md](90-agent/judgements/2026-11-04-ocr-threshold-home.md) — *judged 2026-11-04, fable* |
+| Brief 55 — 71 個前端設計 skill 大統整：每個實際在做什麼、相似的放一起比差異 | [90-agent/judgements/2026-11-04-design-skills-survey.md](90-agent/judgements/2026-11-04-design-skills-survey.md) — *judged 2026-11-04, fable* |
 
 ## The five scanners
 
