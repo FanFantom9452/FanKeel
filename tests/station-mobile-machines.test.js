@@ -45,7 +45,9 @@ test('m-machine-sheet: with no machines yet, the probed others are listed unpair
 });
 
 test('m-machine-sheet: names are escaped and English is English', () => {
-    assert.match(block(sheet({ machines: [machines[0], Object.assign({}, machines[1], { name: '<i>c</i>' })] })), /&lt;i&gt;c&lt;\/i&gt;/);
+    const named = block(sheet({ machines: [machines[0], Object.assign({}, machines[1], { name: '<i>c</i>' })] }));
+    assert.match(named, /&lt;i&gt;c&lt;\/i&gt;/);
+    assert.doesNotMatch(named, /<i>c<\/i>/, 'the aria-label is escaped too; the visible name has to be');
     P.setLang('en');
     try {
         const h = block(sheet({ machines }));

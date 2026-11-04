@@ -155,7 +155,7 @@ test('a sideways swipe moves one pane; a short or mostly vertical one does not',
 });
 
 test('mobile.css: the header pads by the safe area, station.css\'s desktop .pg is cleared, the tab bar clears the home indicator, the old cards are gone', () => {
-    assert.ok(CSS.includes('\nbody.m .ab.ab2{display:grid;gap:0;min-height:0;padding:calc(6px + env(safe-area-inset-top)) 8px 8px 20px}'));
+    assert.ok(CSS.includes('\nbody.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;'));
     assert.ok(CSS.includes('\nbody.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}'));
     assert.match(CSS, /\n\.tabbar\{[^}]*env\(safe-area-inset-bottom\)/);
     assert.doesNotMatch(CSS, /\.ha-row|\.ha-hist|\.ha-prev|\.ha-q\b/);

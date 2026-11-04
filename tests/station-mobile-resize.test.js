@@ -56,7 +56,7 @@ test('both languages carry the new strings', () => {
 });
 
 test('mobile.css has the phone reading sizes, the two-line header and the pinned question', () => {
-    for (const r of ['body.m .ab.ab2{', 'body.m .ab2 .host{', 'body.m .gpin{', 'body.m .gpin-q{', 'body.m .rep .bub{', 'body.m .rep.open .bub{', 'body.m .gopts .opt{']) {
+    for (const r of ['body.m .ab.hd{', 'body.m .hd button.host{', 'body.m .gpin{', 'body.m .gpin-q{', 'body.m .rep .bub{', 'body.m .rep.open .bub{', 'body.m .gopts .opt{']) {
         assert.ok(CSS.includes('\n' + r), r);
     }
     assert.match(CSS, /body\.m \.gopts \.opt\{min-height:64px/);
