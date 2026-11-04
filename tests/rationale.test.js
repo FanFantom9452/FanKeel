@@ -59,6 +59,20 @@ for (const n of SPLIT) {
   });
 }
 
-test('the audit rationale lives in docs/90-agent/reference', () => {
-  assert.equal(rationaleOf('fankeel-audit').rel, 'docs/90-agent/reference/rationale-audit.md');
+// Every page docs-check holds to the current tree: the reference buckets of
+// .fankeel/docs.json, skills and agents. docs/03-decisions is a decision
+// bucket, which docs-check does not hold to it (scripts/docs-check.js:356),
+// so fankeel-shell.md keeps naming the path of its day.
+const CURRENT = ['docs/01-guide', 'docs/02-architecture', 'docs/90-agent/reference', 'skills', 'agents'];
+const pages = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? pages(dir + '/' + e.name) : e.name.endsWith('.md') ? [dir + '/' + e.name] : []);
+
+test('every split skill links a rationale in docs/90-agent/reference, and no current page names the old path', () => {
+  for (const n of SPLIT) {
+    assert.equal(rationaleOf(n).rel, 'docs/90-agent/reference/rationale-' + n.replace('fankeel-', '') + '.md', n);
+  }
+  for (const page of CURRENT.flatMap(pages)) {
+    const text = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    assert.doesNotMatch(text, /skills\/fankeel-(audit|build|plan)\/rationale\.md/, page);
+  }
 });

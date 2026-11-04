@@ -298,7 +298,7 @@ actually measures, fails there rather than drifting silently.
 ## `knip.json` — which files nothing reaches, and which exports go unchecked
 
 `knip` is the third command above and the only one this repository does not own.
-[skills/fankeel-audit/rationale.md](../../skills/fankeel-audit/rationale.md) says why
+[rationale-audit.md](../90-agent/reference/rationale-audit.md) says why
 that question goes to an outside tool rather than to the obvious forty lines.
 
 Without a config it answered badly. On 2026-09-13 a bare `knip` reported 228

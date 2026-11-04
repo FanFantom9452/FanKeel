@@ -1126,7 +1126,7 @@ reading session. A landed plan is a different question: everything it named
 exists or git has seen it deleted, and nobody has come back to it. That is a
 settle period, and it is three days. A plan that declares itself `design-intent`
 is not judged at all — why, and what a reader does with its named files
-instead, is in [`skills/fankeel-audit/rationale.md`](../../skills/fankeel-audit/rationale.md).
+instead, is in [`docs/90-agent/reference/rationale-audit.md`](../90-agent/reference/rationale-audit.md).
 Sharing one number made the landed check unable to fire on a repository younger
 than a fortnight, which is every repository for its first two weeks. An explicit
 `--since` still sets both, so `--since 0` shows everything either one is holding
