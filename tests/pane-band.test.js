@@ -437,6 +437,11 @@ test('a leaving entry opens with the away group: minutes away, the gates passed,
     assert.ok(line(withGate).indexOf('gate') < line(withGate).indexOf('離開中'), 'and the gate group when there is one');
     const [narrow] = band(m, { entry: left, cols: 80 });
     assert.doesNotMatch(line(narrow), /離開中/, 'the first group dropped');
+    const { width } = await at('pane-bar.ts');
+    const noAway = line(band(m, { cols: 200, model: 'opus 5.5' })[0]);
+    const [keep] = band(m, { entry: left, cols: width(noAway), model: 'opus 5.5' });
+    assert.match(line(keep), /opus 5\.5/, 'the away group goes before the model');
+    assert.doesNotMatch(line(keep), /離開中/);
     const [plain] = band(m);
     assert.doesNotMatch(line(plain), /離開中/);
     const [en] = band(m, { entry: left, cols: 200, lang: 'en' });
