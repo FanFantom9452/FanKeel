@@ -58,6 +58,39 @@ test('cjk-heading-leading fails a Chinese h1 under 1.3, and passes English-only 
     assert.equal(hits('h1{line-height:1.35}', zh).length, 0);
 });
 
+const cjkHits = (css, body) => rulesOf(css, body).filter((r) => r === 'cjk-heading-leading').length;
+const ZH = '<h1>自動化你的日常工作</h1>';
+
+test('cjk-heading-leading reads the font shorthand ratio, and px after the slash against its size', () => {
+    assert.equal(cjkHits('h1{font:700 24px/1.1 sans-serif}', ZH), 1);
+    assert.equal(cjkHits('h1{font:700 24px/26px sans-serif}', ZH), 1);
+    assert.equal(cjkHits('h1{font:700 24px/1.5 sans-serif}', ZH), 0);
+    assert.equal(cjkHits('h1{font:700 24px/36px sans-serif}', ZH), 0);
+});
+
+test('cjk-heading-leading catches h1.hero and h1:hover, not a class under a heading or a paragraph', () => {
+    assert.equal(cjkHits('h1.hero{line-height:1.1}', ZH), 1);
+    assert.equal(cjkHits('h1:hover{line-height:1.1}', ZH), 1);
+    assert.equal(cjkHits('.card h2{line-height:1.1}', ZH), 1);
+    assert.equal(cjkHits('h2 .x{line-height:1.1}', ZH), 0);
+    assert.equal(cjkHits('p{line-height:1.1}', ZH), 0);
+    assert.equal(cjkHits('h1-x{line-height:1.1}', ZH), 0);
+});
+
+test('cjk-heading-leading reads percent and em line-heights', () => {
+    assert.equal(cjkHits('h1{line-height:110%}', ZH), 1);
+    assert.equal(cjkHits('h1{line-height:1.1em}', ZH), 1);
+    assert.equal(cjkHits('h1{line-height:150%}', ZH), 0);
+    assert.equal(cjkHits('h1{line-height:1.5em}', ZH), 0);
+});
+
+test('cjk-heading-leading reads an inline style on a heading element only', () => {
+    assert.equal(cjkHits('', '<h1 style="line-height:1.1">自動化你的日常工作</h1>'), 1);
+    assert.equal(cjkHits('', '<h1 style="line-height:1.5">自動化你的日常工作</h1>'), 0);
+    assert.equal(cjkHits('', '<p style="line-height:1.1">自動化你的日常工作</p>'), 0);
+    assert.equal(cjkHits('', '<h1 style="line-height:1.1">Release notes</h1>'), 0);
+});
+
 test('pure-bw fails on #fff and #000 and passes on #fafafa', () => {
     assert.ok(rulesOf('p{color:#000}').includes('pure-bw'));
     assert.ok(rulesOf('p{background:#fff}').includes('pure-bw'));

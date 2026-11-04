@@ -116,15 +116,23 @@ const RULES = {
     },
     'cjk-heading-leading': (rs, html) => {
         if (!/\p{Script=Han}/u.test(text(html))) return [];
-        return rs.filter((r) => splitTop(r.sel).some((s) => /(^|\s)h[1-6]$/i.test(s.trim())) && r.decls.some(([p, v]) => {
-            if (p !== 'line-height') return false;
-            const n = Number(v);
-            if (/^[\d.]+$/.test(v)) return n < 1.3;
-            const lh = /^([\d.]+)px$/.exec(v);
-            const fs = r.decls.find(([q]) => q === 'font-size');
-            const f = fs && /^([\d.]+)px$/.exec(fs[1]);
-            return !!(lh && f && Number(lh[1]) / Number(f[1]) < 1.3);
-        })).map((r) => r.sel);
+        // ratio of line-height to font size from a line-height declaration or the font shorthand; null when unknown
+        const ratio = (ds) => {
+            const get = (name) => (ds.find(([q]) => q === name) || [])[1];
+            const sh = /([\d.]+)px\s*\/\s*([\d.]+(?:px|%|em)?)/.exec(get('font') || '');
+            const lh = get('line-height') || (sh && sh[2]);
+            const size = px(get('font-size') || '') || (sh && Number(sh[1]));
+            const m = lh && /^([\d.]+)(px|%|em)?$/.exec(lh.trim());
+            if (!m) return null;
+            const n = Number(m[1]);
+            if (m[2] === '%') return n / 100;
+            if (m[2] === 'px') return size ? n / size : null;
+            return n;
+        };
+        const tight = (ds) => { const x = ratio(ds); return x !== null && x < 1.3; };
+        const lastIsHeading = (sel) => /^h[1-6](?![\w-])/i.test(sel.trim().split(/\s*[>+~]\s*|\s+/).pop());
+        const inline = [...html.matchAll(/<h[1-6]\b[^>]*?\sstyle\s*=\s*"([^"]*)"/gi)].filter((m) => tight(decls(m[1]))).map(() => '[style]');
+        return rs.filter((r) => r.sel !== '[style]' && splitTop(r.sel).some(lastIsHeading) && tight(r.decls)).map((r) => r.sel).concat(inline);
     },
     emoji: (_rs, html) => text(html).match(/\p{Extended_Pictographic}/gu) || [],
     filler: (_rs, html) => text(html).match(/\blorem ipsum\b|\bacme\b|\bjohn doe\b/gi) || [],
