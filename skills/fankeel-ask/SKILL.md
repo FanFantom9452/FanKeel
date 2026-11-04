@@ -18,7 +18,7 @@ to the user and filed with `judge.js answered`, and one line has said what the
 stage accepted. That list runs out. A second question to the judge in the same
 stage is not more diligence — it is what the one-shot shape exists to stop.
 
-- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
 ## Nothing advertises this
 

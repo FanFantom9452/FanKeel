@@ -1105,6 +1105,23 @@ test('the 2026-10-08 brief that Claude Code saved to a file now fits for a build
   }
 });
 
+// Between the 700 above and the 5000 below, which no fit can save: a task of
+// about 1500 characters, the long end of a real one, still fits (verify
+// 2026-11-04 found nothing pinning it once the bare brief grew toward 7,500).
+// The plan brain's brief overflows from a 1,100-character task (fit() never shortens the task line; TODO brief-9), so its half stops at 1,000.
+test('a build brain brief with a 1500-character task and a plan brain brief with a 1000-character one stay within BRIEF_MAX, naming any facts they dropped', () => {
+  for (const [stage, n] of [['plan', 983], ['build', 1483]]) {
+    const root = tmp();
+    seedProfile(root, { 'stage.agents': ['build', 'plan'], 'model.lang': '繁體中文' });
+    const ctx = seedOverflow(root, stage, { task: 'rework the ramp: ' + 'x'.repeat(n) });
+    const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
+    assert.ok(text.length <= BRIEF_MAX, stage + ' brain brief is ' + text.length + ' chars');
+    if (/… and \d+ older facts?, in /.test(text)) {
+      assert.ok(text.includes('in ' + path.relative(root, ctx).split(path.sep).join('/')), stage + ': dropped facts without naming the context file');
+    }
+  }
+});
+
 test('the same task with six long answers fits too, naming the answers it dropped', () => {
   const root = tmp();
   seedProfile(root, { 'stage.agents': ['build'], 'model.lang': '繁體中文' });

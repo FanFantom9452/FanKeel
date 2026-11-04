@@ -17,7 +17,7 @@ as the present and repeats as fact.
 先不要 or 下次再說, or `node <plugin>/scripts/onboard.js --full --root <project>`
 exits 0. Short of that, name the failed checks.
 
-- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 - **`<project>` is the task's project**, the path the `onboard:` line names —
   never the workspace root above it unless that is the project.
   `docs.json`, the TODO, the tree and the profile belong to `<project>`;

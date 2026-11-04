@@ -1158,6 +1158,19 @@ test('fankeel-ask: the skill carries the whole procedure, and the main skill no 
     'the main skill still carries the judge subsection this skill now owns');
 });
 
+// /fankeel-ask, /fankeel-init and /fankeel-retro-all invoked directly get no
+// injection (hooks/inject.js startsFankeel matches /fankeel only), so neither the
+// fankeel skill's `## Script paths` nor PLUGIN_PATH reaches them; their own line
+// is all of the rule they get (verify 2026-11-04).
+test('the skills run without injection each say a missing script stops, with no fallback path', () => {
+  for (const name of ['fankeel-ask', 'fankeel-init', 'fankeel-retro-all']) {
+    const line = read(name).split(/\r?\n/).find((l) => l.includes('往上兩層')) || '';
+    assert.match(line, /缺 script 即停/, name + ' does not say a missing script stops the stage');
+    assert.match(line, /報出解析的路徑/, name + ' does not say to name the path it resolved');
+    assert.match(line, /不找替代路徑/, name + ' does not forbid a fallback path');
+  }
+});
+
 // The land skill used to open the menu unconditionally. A profile that has
 // already answered land.integration/land.push means the injected rule already
 // acted on it, so the menu is for the project that has not answered.

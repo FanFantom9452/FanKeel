@@ -13,7 +13,7 @@ source_of_truth: scripts/record.js, agents/fankeel-retro.md
 recurring problems are ranked with their evidence, the report is filed with
 `record.js retro --cross`, and the gate has asked about the edits.
 
-- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
+- `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
 ## 1. List
 
