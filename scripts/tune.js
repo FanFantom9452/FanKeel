@@ -16,10 +16,13 @@
 // there only to put a rejected edit back. In live mode `wait` snapshots every
 // file that differs from git HEAD instead of the page, and `done` puts them
 // all back and refuses when anything outside --src changed, then runs --rebuild.
+// Proxy mode forwards WebSocket upgrades too, so a dev server's HMR keeps
+// working through the proxy; only `/__live/*` stays tune's own.
 const fs = require('node:fs');
 const path = require('node:path');
 const { readObject } = require('../lib/json.js');
 const http = require('node:http');
+const net = require('node:net');
 const crypto = require('node:crypto');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
@@ -94,6 +97,34 @@ function forward(req, res, upstream) {
     });
     out.on('error', (e) => send(res, 502, TYPES['.txt'], 'tune: the proxied server did not answer: ' + e.message));
     req.pipe(out);
+}
+
+// Proxy mode's upgrade: a dev server's HMR client opens its WebSocket on the
+// page's own host:port, which is tune's. The request line and headers go to
+// the upstream as they came, Host rewritten as forward() does, then the two
+// sockets are piped together. Either side failing or closing destroys both.
+function forwardUpgrade(req, socket, head, upstream) {
+    const port = Number(upstream.port) || 80;
+    const up = net.connect(port, upstream.hostname.replace(/^\[|\]$/g, ''));
+    const close = () => {
+        socket.destroy();
+        up.destroy();
+    };
+    socket.on('error', close);
+    socket.on('close', close);
+    up.on('error', close);
+    up.on('close', close);
+    up.on('connect', () => {
+        const lines = [req.method + ' ' + req.url + ' HTTP/' + req.httpVersion];
+        for (let i = 0; i < req.rawHeaders.length; i += 2) {
+            const name = req.rawHeaders[i];
+            lines.push(name + ': ' + (name.toLowerCase() === 'host' ? upstream.host : req.rawHeaders[i + 1]));
+        }
+        up.write(lines.join('\r\n') + '\r\n\r\n');
+        if (head && head.length) up.write(head);
+        socket.pipe(up);
+        up.pipe(socket);
+    });
 }
 
 function send(res, status, type, body) {
@@ -264,10 +295,26 @@ function serve(dir, port, live, upstream) {
         const bytes = fs.readFileSync(file);
         return send(res, 200, TYPES[ext] || 'application/octet-stream', ext === '.html' || ext === '.htm' ? inject(bytes.toString('utf8')) : bytes);
     });
+    if (upstream) {
+        server.on('upgrade', (req, socket, head) => {
+            let pathname = '/__live/';
+            try {
+                pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+            } catch (e) {
+                // An unparseable url is refused like tune's own paths.
+            }
+            if (pathname.startsWith('/__live/')) {
+                socket.on('error', () => {});
+                return socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+            }
+            return forwardUpgrade(req, socket, head, upstream);
+        });
+    }
     server.listen(port, '127.0.0.1', () => {
         const actual = server.address().port;
         fs.mkdirSync(STATE, { recursive: true });
         fs.writeFileSync(SERVE, JSON.stringify(Object.assign({ port: actual, dir: root, proxy: upstream ? upstream.href : null, pid: process.pid }, live || {})) + '\n');
+        if (upstream) process.stderr.write('tune: cookie 只看主機名稱、不看 port；請用與 --proxy 相同的主機名稱 (' + upstream.hostname + ') 開頁面，不要用 127.0.0.1。存在 localStorage 的登入不會跟過來，要重新登入\n');
         process.stdout.write('http://127.0.0.1:' + actual + '/\n');
     });
 }
