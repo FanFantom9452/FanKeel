@@ -13,13 +13,7 @@ source_of_truth: scripts/record.js, agents/fankeel-retro.md
 recurring problems are ranked with their evidence, the report is filed with
 `record.js retro --cross`, and the gate has asked about the edits.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **A missing script stops this, named.**
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## 1. List
 

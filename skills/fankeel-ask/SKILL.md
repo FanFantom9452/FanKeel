@@ -18,18 +18,7 @@ to the user and filed with `judge.js answered`, and one line has said what the
 stage accepted. That list runs out. A second question to the judge in the same
 stage is not more diligence — it is what the one-shot shape exists to stop.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
-- **No fallback path.** Never the working directory, a home directory, a
-  global skill root, or another copy found by name — that one path resolves,
-  or none does.
-- **A missing script stops this, named.** Say which path you resolved and
-  that it is not in this plugin install — never a guess at where it moved,
-  never a workaround.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
 ## Nothing advertises this
 

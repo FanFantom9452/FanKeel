@@ -17,12 +17,7 @@ as the present and repeats as fact.
 先不要 or 下次再說, or `node <plugin>/scripts/onboard.js --full --root <project>`
 exits 0. Short of that, name the failed checks.
 
-- **One path, never a search.** `<plugin>` is two directories up from this
-  file; resolve every script this skill names against that root and nowhere
-  else. One exception, and it is a different root rather than a search for
-  one: where the registry root's own `package.json` names `fankeel`, the
-  scripts to run are the working tree's, because the installed copy lags it
-  by a release.
+- `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 - **`<project>` is the task's project**, the path the `onboard:` line names —
   never the workspace root above it unless that is the project.
   `docs.json`, the TODO, the tree and the profile belong to `<project>`;
