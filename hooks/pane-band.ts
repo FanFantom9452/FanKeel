@@ -99,10 +99,6 @@ function shapes(): Shape[] {
   return out
 }
 
-// docs/03-decisions/2026-11-05-away-entrance.md: the user said they are leaving
-// (leavingAt). What ran without them (preanswered) and what waits for them
-// (stopped, hooks/guard.js). After the gate group, and the first group dropped
-// when the row does not fit: the Pane and the phone say the same three things.
 // docs/03-decisions/2026-11-06-away-queue.md: `stopped` is a list now, an older
 // record one object; the newest is drawn, with how many more wait behind it.
 // lib/registry.js stoppedOf is the same shape — the mod cannot require it.
@@ -111,6 +107,11 @@ export function lastStopped(v: unknown): { kind?: unknown; command?: unknown; mo
   const last = list[list.length - 1]
   return last && typeof last === 'object' ? { ...(last as { kind?: unknown; command?: unknown }), more: list.length - 1 } : null
 }
+
+// docs/03-decisions/2026-11-05-away-entrance.md: the user said they are leaving
+// (leavingAt). What ran without them (preanswered) and what waits for them
+// (stopped, hooks/guard.js). After the gate group, and the first group dropped
+// when the row does not fit: the Pane and the phone say the same three things.
 const STOPPED_COLS = 40
 export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
   const since = entry.leavingAt
