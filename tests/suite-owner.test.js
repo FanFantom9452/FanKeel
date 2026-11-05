@@ -26,7 +26,7 @@ function world(at, running, others) {
   fs.mkdirSync(path.join(dir, '.fankeel'));
   fs.writeFileSync(path.join(dir, '.fankeel', '.gitignore'), 'build/\n');
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
-  fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => { throw new Error('bad at " + at + "'); });\n");
+  fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => { throw new Error(" + JSON.stringify('bad at ' + at) + "); });\n");
   git(dir, ['add', '.']);
   git(dir, ['commit', '-qm', 'a']);
   const cfg = tmp('fankeel-cfg-');
@@ -75,6 +75,28 @@ test('a stale neighbour is not named', () => {
 
 test('the session itself is not named even when its own claims hold the path', () => {
   const dir = world('a.test.js:1', [SELF, OTHER], { [OTHER]: {} });
+  assert.equal(run(dir).filter((l) => l.includes('owned by')).length, 0);
+});
+
+test('a Windows absolute path under the tree resolves to its relative claim', () => {
+  for (const fmt of [(p) => p, (p) => 'file:///' + p.split(path.sep).join('/')]) {
+    const dir = world('x', [SELF, OTHER], { [OTHER]: {} });
+    fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => { throw new Error(" + JSON.stringify('bad at ' + fmt(path.join(fs.realpathSync(dir), 'lib', 'm.js')) + ':12') + "); });\n");
+    const lines = run(dir);
+    assert.equal(lines.filter((l) => l.includes('red at lib/m.js:12 — owned by abcdef12')).length, 1, lines.join('\n'));
+  }
+});
+
+test('a path on another drive is not read as drive-less and matched inside the tree', { skip: process.platform !== 'win32' }, () => {
+  const dir = world('x', [SELF, OTHER], { [OTHER]: {} });
+  const tap = "not ok 1 - a\n  ---\n  error: 'bad at C:\\\\proj\\\\lib\\\\m.js:12'\n  ...\n";
+  const hit = (tree) => require('../lib/suite.js').redOwners(dir, tree, tap, SELF).length;
+  assert.equal(hit('C:\\proj'), 1);
+  assert.equal(hit('D:\\proj'), 0);
+});
+
+test('a node: internal frame never yields an owner even when a neighbour claims its tail', () => {
+  const dir = world('node:internal/fs/x.js:3', [SELF, OTHER], { [OTHER]: { claims: ['nternal/fs/x.js', 'internal/fs/x.js'] } });
   assert.equal(run(dir).filter((l) => l.includes('owned by')).length, 0);
 });
 

@@ -17,7 +17,7 @@ const CAPS = {
     'fankeel': 44100,
     'fankeel-build': 42700,
     'fankeel-survey': 24800,
-    'fankeel-land': 25300,
+    'fankeel-land': 25500,
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,

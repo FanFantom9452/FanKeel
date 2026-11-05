@@ -78,7 +78,7 @@ three says so in one line: `none declared`.
 
 The test row is `node <plugin>/scripts/suite.js --session <id> --fast`, and
 the last line it prints is what gets quoted. On red, `owned by` lines before it
-add the `通知鄰座` option to the red gate, as in fankeel-land's red-stops rule. `--fast` runs `package.json`'s
+make the red gate Back to Build / Stay in Verify / 暫停 plus `通知鄰座`, as in fankeel-land's red-stops rule. `--fast` runs `package.json`'s
 `test:fast` — the suite without the tests named `@slow` — where there is one,
 and the whole `test` script where there is not, saying so. A fast record is
 not land's: land's `suite.js --check` refuses it by name, and land runs the
