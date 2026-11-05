@@ -13,7 +13,7 @@
 //
 // `--layout` shoots through DevTools and writes `<stem>.layout.json` beside the
 // PNG: `overflow`, `clipped` and `overlap` for the page's top-level data-blocks,
-// the `largest` of them by area and the `firstScreen` data-action controls (lib/layout.js). With `--config`, each guest row gets that object as `layout`;
+// the `largest` of them by area and the `firstScreen` data-action controls (lib/layout.js). A page holding a drawn board also gets `svgText` (ids of nodes whose label box leaves their shape) and `svgOverlap` (`<a>|<b>` node pairs whose shapes cross). With `--config`, each guest row gets that object as `layout`;
 // a role with a login profile keeps the `--screenshot` path and gets `layout: null`.
 //
 // `--config` shoots every role × page `.fankeel/render.json` declares
