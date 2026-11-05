@@ -723,6 +723,8 @@ failure to draw (the vendored ESM failing to load, say) answers 500
 `cannot draw that board: …`. The SVG goes out with
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, so one
 opened in its own tab runs no script.
+Labels are wrapped and measured by `lib/diagram/` (`wrap.js`, `measure.js`) before the vendored `scene`,
+and `fitBounds` grows the bounds after it (`lib/board.js:85-86`).
 
 `GET /station/board/<sessionId>/<name>.json` is what the gate page draws
 inline: `{ svg, check, changes, editable, root, categories }` — the SVG (on a GET, `null`
@@ -732,6 +734,8 @@ refused only for problems it adds), `checkBoard`'s result, the board's `<name>.c
 whether the session waits at a gate (`gateAt`, or a pending question), and the
 board's root view id, which new nodes and edges go in, and `lib/board-look.js`
 `CATEGORIES` as `[{ id, name }]`, the add-node tool's choice of category.
+`check` also lists six geometry codes (`node-overlap`, `outside-frame`, `edge-through-node`, `label-overlap`,
+`text-overflow`, `outside-bounds`) at `level: 'warn'`, and `ok` stays true with them (`lib/board.js:149-158`).
 `POST /station/board/<sessionId>/<name>` carries the nonce and `op`: `edit`
 (`batch`, a Chartroom op batch, and `text`, the line shown for it), `mark`
 (`target`, `note`) or `drop` (`at`, the change's index; an edit is undone with

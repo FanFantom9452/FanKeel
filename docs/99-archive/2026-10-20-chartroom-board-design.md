@@ -4,7 +4,7 @@ status: superseded
 
 # Chartroom 第一步：station 把任務的 .board 畫成 SVG — design
 
-> 已被取代（2026-11-06）：「step 1 never edits a board」與「no coordinates」已不成立——`assets/station/board-edit.js` 可拖動並寫回 x/y/w/h，座標即 pin；板的幾何檢查見 [../03-decisions/2026-11-06-diagram-guarantees.md](../03-decisions/2026-11-06-diagram-guarantees.md)。
+> 已被取代（2026-11-06）：「step 1 never edits a board」與「no coordinates」已不成立——`assets/station/board-edit.js` 可拖動並寫回 x/y/w/h，座標即 pin；第 29 行的 `parse(text)` → `scene(doc, rootOf(doc), approxMeasure)` → `toSVG` 也不再是現行程式：`lib/board.js:85-86` 先跑 `wrapDoc(doc)`（`lib/diagram/wrap.js`），再以 `lib/diagram/measure.js` 跑 `m.scene(wrapped, m.rootOf(wrapped), measure)`，接著 `fitBounds`，最後才 `toSVG`；板的幾何檢查見 [../03-decisions/2026-11-06-diagram-guarantees.md](../03-decisions/2026-11-06-diagram-guarantees.md)。
 
 A task can leave Chartroom `.board` files in its build directory, and the
 station draws each one as an SVG on that session's card, server-side, with

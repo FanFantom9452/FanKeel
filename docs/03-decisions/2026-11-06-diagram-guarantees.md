@@ -24,7 +24,8 @@ last_verified: 2026-11-06
 
 ## 放棄了什麼
 
-- 幾何違反不擋寫入：`scripts/station.js` 用 `checkBoard` 的 `ok` 決定收不收編輯，Phase 1 只回報；紅框與擋寫在 Phase 3。
+- 幾何違反只是 `warn`：`scripts/station.js:881` 只在 `checkBoard` 的 `ok` 為真時才畫圖，升成 `error` 會讓 gate 頁沒有圖。
+  編輯收不收由 `lib/board-edit.js` 的 `BatchError` 決定，與此無關。紅框與擋寫在 Phase 3。
 - 瀏覽器字型校準表不做：server 沒有 canvas，保守字表加真 Chrome 測試先頂著。
 - 連線標籤不自動換行：由 I4 回報。
 - I2 只查子節點在 frame 內、且在 24 的標題列之下，不再內縮 16：手擺的子節點貼著 frame 邊放是常見的，內距是自動排版的習慣，不是不重疊的條件。
