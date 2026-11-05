@@ -447,3 +447,28 @@ test('the orientation section lists the largest files by line count right after 
   assert.doesNotMatch(text, /blob\.txt — /);
   assert.equal(map.largest(dir, ['docs/long.md', 'lib/a.js', 'lib/b.js'], 1).length, 1);
 });
+
+test('buildMap names the commit it was generated at @slow', () => {
+  const dir = tmp('fankeel-map-head-');
+  const git = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git(['init', '-q']);
+  git(['config', 'user.email', 't@example.com']);
+  git(['config', 'user.name', 'T']);
+  fs.writeFileSync(path.join(dir, 'a.md'), '# a');
+  git(['add', '-A']);
+  git(['commit', '-qm', 'first']);
+  const hash = git(['rev-parse', '--short', 'HEAD']).trim();
+  assert.match(map.buildMap(dir), new RegExp('^generated at HEAD ' + hash + '$', 'm'));
+});
+
+test('buildMap outside a git repository says HEAD unknown and does not throw', () => {
+  const dir = tmp('fankeel-map-nogit-');
+  assert.match(map.buildMap(dir), /^generated at HEAD unknown$/m);
+});
+
+test('scripts/map.js output no longer claims the map cannot be stale', () => {
+  const dir = tmp('fankeel-map-cli-');
+  const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'map.js'), '--root', dir], { encoding: 'utf8' });
+  assert.ok(!out.includes('cannot be stale'));
+  assert.match(out, /snapshot of HEAD unknown/);
+});

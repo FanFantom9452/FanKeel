@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs: parseArgv } = require('node:util');
 
-const { buildMap, pagesByStatus } = require('../lib/map.js');
+const { buildMap, pagesByStatus, headHash } = require('../lib/map.js');
 const registry = require('../lib/registry.js');
 
 const MAP_REL = '.fankeel/map.md';
@@ -51,8 +51,8 @@ function main(argv) {
         + ', ' + by.retired.length + ' retired'
         + ', ' + by.undeclared.length + ' undeclared');
     lines.push('');
-    lines.push('Read it before designing anything. It is regenerated, so it cannot be stale;');
-    lines.push('if it is wrong, the project\'s own documents are what is wrong.');
+    lines.push('Read it before designing anything. It is a snapshot of HEAD ' + headHash(root) + '; re-run map.js if HEAD has moved since,');
+    lines.push('and if it is wrong, the project\'s own documents are what is wrong.');
     return lines.join('\n');
 }
 
