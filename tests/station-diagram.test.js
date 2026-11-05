@@ -244,10 +244,18 @@ test('the gate page frame follows the drawing: --dg-w is its natural width, --dg
     assert.equal(parseFloat(squeezed['--dg-ph']), Math.ceil(200 * 0.8) + 16);
 });
 
-test('diagram.css sizes the gate frame from those properties, no longer fixes it at 460px, and leaves the phone box alone', () => {
+test('diagram.css sizes the gate frame from those properties with no 85vh cap, folds to 70svh, and leaves the phone box alone', () => {
     const css = fs.readFileSync(path.join(ASSETS, 'diagram.css'), 'utf8');
     assert.doesNotMatch(css, /\.gt-frame \.dg-pan\{height:460px\}/);
-    assert.match(css, /\.gt-frame \.dg-pan\{height:min\(max\(var\(--dg-ph,460px\),180px\),85vh\)\}/);
+    assert.doesNotMatch(css, /85vh/);
+    assert.match(css, /\.gt-frame \.dg-pan\{height:max\(var\(--dg-ph,460px\),180px\)\}/);
+    assert.match(css, /\.gt-frame \.dg\[data-fold\] \.dg-pan\{height:min\(max\(var\(--dg-ph,460px\),180px\),70svh\)\}/);
+    assert.match(css, /\.gt-frame \.dg\[data-fold\] \.dg-pan::after\{[^}]*linear-gradient/);
+    assert.match(css, /\.dg-room\{display:none/);
+    assert.match(css, /\.gt-frame \.dg-room\{display:inline-flex\}/);
+    assert.match(css, /\.dg-room \.btn\[aria-pressed="true"\]\{/);
+    assert.match(css, /\.dg-bar \.btn:active/);
+    assert.match(css, /@media \(pointer:coarse\),\(max-width:480px\)\{[^@]*min-height:44px/);
     assert.match(css, /\.gt-frame \.dg\{[^}]*width:max\(100%,var\(--dg-want\)\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(ASSETS, 'mobile.css'), 'utf8'), /--dg-/);
 });
