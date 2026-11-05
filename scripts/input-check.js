@@ -188,7 +188,7 @@ function blocks(root, configDir, withOrient) {
     try { out.sizes = blockSizes(require('../lib/profile.js').read(root, configDir), root); } catch (e) { /* reported as not measured */ }
     if (withOrient) {
         try {
-            const text = execFileSync(process.execPath, [path.join(__dirname, 'orient.js')], { cwd: root, encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] });
+            const text = execFileSync(process.execPath, [path.join(__dirname, 'orient.js')], { cwd: root, encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
             out.orient = { chars: text.length, tokens: estimateTokens(text) };
         } catch (e) { out.orient = null; }
     }
