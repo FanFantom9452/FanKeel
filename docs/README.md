@@ -324,6 +324,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
+| 板的幾何由 lib/diagram 把關（11-06）定了什麼：.board 畫圖前先把標籤換行到 240px 內、用偏寬字表量字，畫完逐條檢查六條不重疊不變式，違反就在 checkBoard 回報警告；vendored 的 Chartroom 檔不改 | [decisions/2026-11-06-diagram-guarantees.md](03-decisions/2026-11-06-diagram-guarantees.md) — *繁體中文* |
 | retro 讀整份遮蔽過的 session 包（10-20）定了什麼：land 每次問匯出、遮蔽敏感字、retro 在 opus 讀包、retro-all 只改重複出現的問題；放棄了什麼 | [decisions/2026-10-20-retro-bundle.md](03-decisions/2026-10-20-retro-bundle.md) — *繁體中文* |
 | README 改成 quick start（10-21）定了什麼：雙語 README 只留入門、目錄樹搬到 layout.md、補 what-runs／scanners／troubleshooting、audit 修正指南與 pipeline；放棄了什麼 | [decisions/2026-10-21-readme-quickstart.md](03-decisions/2026-10-21-readme-quickstart.md) — *繁體中文* |
 | 監控站首頁改成「進行中」（10-22）定了什麼：#/ 與 #/live 開三組的進行中頁，取代 10-21 四塊首頁；放棄了什麼 | [decisions/2026-10-22-station-live-home.md](03-decisions/2026-10-22-station-live-home.md) — *繁體中文* |
@@ -740,6 +741,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [設計規則模組（11-04）：71 個設計 skill 提煉成五個模組、依專案特徵載入、每個模組一個 reviewer](03-decisions/2026-11-04-design-rule-modules.md)
 - [外部審查的處理與 pstack 式入口（11-04）：入口不改，只借薄文字；六項小修，瘦身另開任務](03-decisions/2026-11-04-review-findings.md)
 - [任務的圖由 station 畫成 SVG（10-20）](03-decisions/2026-10-20-task-boards-as-svg.md)
+- [板的幾何由 lib/diagram 把關（11-06）](03-decisions/2026-11-06-diagram-guarantees.md)
 - [retro 讀整份遮蔽過的 session 包（10-20）](03-decisions/2026-10-20-retro-bundle.md)
 - [沒派過的 agent 怎麼處理（10-15）：effort 改在派工時傳，六個複本刪掉](03-decisions/2026-10-15-unused-agents.md)
 - [開任務時同步壓縮視窗（10-14）：task.js start 把主機視窗寫成 compact.at](03-decisions/2026-10-14-start-syncs-window.md)
@@ -870,6 +872,8 @@ is corrected by the next one, not by rewriting this.
 | 判官 brief：六個 FanKeel 優化 session 重判（帶使用者對上一份判決的回答） | [90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md](90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md) — *judged 2026-11-05, fable* |
 | Brief 57 — Recent changes, then: is the "graphify vs FanKeel input" analysis right? | [90-agent/judgements/2026-11-05-recent-changes-and-input-shape.md](90-agent/judgements/2026-11-05-recent-changes-and-input-shape.md) — *judged 2026-11-05, fable* |
 | Brief 58 — Should a script write the `json gate` block instead of the stage agent? | [90-agent/judgements/2026-11-05-gate-json-by-script.md](90-agent/judgements/2026-11-05-gate-json-by-script.md) — *judged 2026-11-05, fable* |
+| 59 — 自己做一個「人與 AI 溝通用」的圖渲染引擎，可行嗎、怎麼避免重疊 | [90-agent/judgements/2026-11-05-own-diagram-engine.md](90-agent/judgements/2026-11-05-own-diagram-engine.md) — *judged 2026-11-05, fable* |
+| 60 — fankeel 自有圖語法＋Mermaid 轉換器＋自家渲染／編輯：怎麼設計 | [90-agent/judgements/2026-11-05-own-diagram-syntax.md](90-agent/judgements/2026-11-05-own-diagram-syntax.md) — *judged 2026-11-05, fable* |
 
 ## The five scanners
 
