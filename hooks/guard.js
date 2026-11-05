@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, brainWriteReason, brainGitReason } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, headAt, brainWriteReason, brainGitReason } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -49,7 +49,7 @@ function asksBrief(root, file) {
 // docs/90-agent/plans/2026-09-30-init-design.md §2c: every `git commit` that
 // passes through Claude Code, in a task or not. A regex on the command is all
 // any other shell call pays; git runs only for a commit.
-function emitCommit(root, mine, payload, stop) {
+function emitCommit(root, mine, payload, stop, decision = 'ask') {
     if (payload.tool_name === 'Monitor') return;
     const command = (payload.tool_input && payload.tool_input.command) || '';
     if (!isCommit(command)) return;
@@ -64,7 +64,7 @@ function emitCommit(root, mine, payload, stop) {
     } catch (e) { /* housekeeping: the commit goes ahead unscanned */ }
     if (!verdict) return false;
     // A warn-mode verdict carries no decision and must not swallow the pre-answer ask: one output holds both.
-    if (stop && !verdict.permissionDecision) verdict = Object.assign({}, verdict, { permissionDecision: 'ask', permissionDecisionReason: stop });
+    if (stop && !verdict.permissionDecision) verdict = Object.assign({}, verdict, { permissionDecision: decision, permissionDecisionReason: stop });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: verdict }));
     // 'ask' when the pre-answer ask is the output; true when the scan's own verdict is.
     return stop && verdict.permissionDecisionReason === stop ? 'ask' : true;
@@ -131,8 +131,8 @@ function main(raw) {
         let stop = null;
         let hit = null;
         try {
-            hit = preanswerHit(mine, command);
-            stop = hit ? preanswerStop(mine, command) : null;
+            hit = preanswerHit(mine, command, payload.cwd);
+            stop = hit ? preanswerStop(mine, command, payload.cwd) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
         // docs/90-agent/plans/2026-10-10-workflow-gaps-design.md §12: the shell
         // half of the controlled-stage rule below. The controller's Edit and
@@ -155,12 +155,21 @@ function main(raw) {
         // for, read by the band, the Pane and the phone. Written after the ask
         // is out; a write that fails costs the summary, never the ask.
         // A denying scan verdict replaces the ask, so nothing is waiting then.
-        const emitted = emitCommit(root, mine, payload, stop);
+        // docs/03-decisions/2026-11-06-away-queue.md: while the user is away the
+        // stop is a deny, and the entry is queued for the list they are shown
+        // when back (hooks/inject.js); the scan's own deny still wins.
+        const input = payload.tool_input || {};
+        const away = Boolean(stop) && Number.isFinite(mine.leavingAt);
+        const decision = away ? 'deny' : 'ask';
+        const emitted = emitCommit(root, mine, payload, stop, decision);
         if (!emitted && stop) {
-            process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: stop } }));
+            process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: stop } }));
         }
         if (hit && (!emitted || emitted === 'ask')) {
-            try { registry.setStopped(root, payload.session_id, hit, command); } catch (e) { /* housekeeping */ }
+            const extra = away
+                ? { why: input.description, cwd: payload.cwd, head: payload.cwd ? headAt(payload.cwd) : null, queued: true }
+                : { why: input.description, cwd: payload.cwd };
+            try { registry.setStopped(root, payload.session_id, hit, command, extra); } catch (e) { /* housekeeping */ }
         }
         return;
     }

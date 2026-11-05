@@ -23,8 +23,10 @@ type Verdict = { decision: string; reason?: string; decider?: string; [k: string
 
 // A dispatch-gate ask and a pre-answered hard stop's ask are the person's to
 // answer, never the auto-mode classifier's (CC 2.1.304 decider "person"):
-// with nobody to ask, the engine refuses it with the hook's reason. Every
-// other verdict passes as it came.
+// engine waits for that person — on 2026-11-04 a verify agent sat 40 minutes on
+// a git push. While the user is away hooks/guard.js denies a hard stop instead
+// and queues it (docs/03-decisions/2026-11-06-away-queue.md), so no such ask
+// reaches here then. Every other verdict passes as it came.
 export function personDecides(out: Verdict): Verdict {
   if (!out || out.decision !== 'ask' || typeof out.reason !== 'string') return out
   if (!out.reason.startsWith(GATE_PREFIX) && !out.reason.startsWith(STOP_PREFIX)) return out
