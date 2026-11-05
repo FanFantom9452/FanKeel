@@ -17,11 +17,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { parseArgs: parseArgv } = require('node:util');
 const { liveConfigDir } = require('../lib/live.js');
 const { resolveRoot } = require('../lib/registry.js');
 const { LINK, external } = require('./docs-check.js');
 const { memoryDir } = require('./memory-check.js');
+const { blockSizes, BLOCK_CAP } = require('../lib/render.js');
 
 const SECTION_BYTES = 4000;
 const MAX_PER_FILE = 20;
@@ -176,7 +178,21 @@ function scan(root, configDir, opts) {
         findings: [...duplicates(s.text), ...deadLinks(s.file, s.text), ...bigSections(s.text, limit)],
     }));
     list.sort((a, b) => b.bytes - a.bytes);
-    return { root: path.resolve(root), configDir, sources: list };
+    return { root: path.resolve(root), configDir, sources: list, blocks: blocks(root, configDir, opts && opts.orient) };
+}
+
+// What the hook injects on every prompt, per stage, on render.js's sample
+// entry; and, when asked, orient.js's real output. In memory: nothing written.
+function blocks(root, configDir, withOrient) {
+    const out = { cap: BLOCK_CAP, sizes: null, orient: undefined };
+    try { out.sizes = blockSizes(require('../lib/profile.js').read(root, configDir), root); } catch (e) { /* reported as not measured */ }
+    if (withOrient) {
+        try {
+            const text = execFileSync(process.execPath, [path.join(__dirname, 'orient.js')], { cwd: root, encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] });
+            out.orient = { chars: text.length, tokens: estimateTokens(text) };
+        } catch (e) { out.orient = null; }
+    }
+    return out;
 }
 
 // The stage skills are read once, on entering a stage, rather than in every
@@ -227,6 +243,17 @@ function report(result) {
         for (const f of s.findings.slice(0, MAX_PER_FILE)) lines.push('      ' + f.tag + ': ' + f.what);
         if (s.findings.length > MAX_PER_FILE) lines.push('      ... and ' + (s.findings.length - MAX_PER_FILE) + ' more, not listed');
     }
+    const b = result.blocks;
+    if (b) {
+        lines.push('');
+        lines.push('  injected on every prompt (hook block, sample entry; cap ' + n(b.cap) + ' chars):');
+        if (b.sizes) {
+            for (const [stage, c] of Object.entries(b.sizes)) lines.push('    ' + stage.padEnd(8) + n(c).padStart(6) + ' chars  ~' + n(Math.ceil(c / 4)) + ' tok');
+        } else lines.push('    block: not measured');
+        if (b.orient !== undefined) {
+            lines.push(b.orient ? '  orient.js output, once per session: ' + n(b.orient.chars) + ' chars  ~' + n(b.orient.tokens) + ' tok' : '  orient: not measured');
+        }
+    }
     lines.push('');
     lines.push('Tokens are an estimate: one per CJK character, one per four of anything else.');
     lines.push('Nothing was edited. A trim is offered at a gate; a file in another repository is changed only by a task on it.');
@@ -254,7 +281,7 @@ function parseArgs(argv) {
 function main(argv) {
     const { root, configDir, sectionBytes, skills } = parseArgs(argv);
     if (skills) return { text: skillReport(root, skillFiles(root)), code: 0 };
-    return { text: report(scan(root, configDir, { sectionBytes })), code: 0 };
+    return { text: report(scan(root, configDir, { sectionBytes, orient: true })), code: 0 };
 }
 
 if (require.main === module) {
