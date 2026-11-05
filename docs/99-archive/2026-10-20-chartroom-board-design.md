@@ -1,8 +1,10 @@
 ---
-status: current
+status: superseded
 ---
 
 # Chartroom 第一步：station 把任務的 .board 畫成 SVG — design
+
+> 已被取代（2026-11-06）：「step 1 never edits a board」與「no coordinates」已不成立——`assets/station/board-edit.js` 可拖動並寫回 x/y/w/h，座標即 pin；板的幾何檢查見 [../03-decisions/2026-11-06-diagram-guarantees.md](../03-decisions/2026-11-06-diagram-guarantees.md)。
 
 A task can leave Chartroom `.board` files in its build directory, and the
 station draws each one as an SVG on that session's card, server-side, with

@@ -1,0 +1,6 @@
+{"chartroom":1,"title":"pinned overlap","root":"v"}
+{"view":"v","title":"v"}
+{"node":"box","in":"v","label":"Box","shape":"frame","x":0,"y":0,"w":300,"h":200}
+{"node":"a","in":"v","label":"A","x":40,"y":60,"w":120,"h":60,"frame":"box"}
+{"node":"b","in":"v","label":"B","x":100,"y":80,"w":120,"h":60,"frame":"box"}
+{"node":"c","in":"v","label":"C","x":240,"y":120,"w":120,"h":60,"frame":"box"}

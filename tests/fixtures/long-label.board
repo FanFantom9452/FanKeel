@@ -1,0 +1,5 @@
+{"chartroom":1,"title":"long label","root":"v"}
+{"view":"v","title":"v"}
+{"node":"long","in":"v","label":"Station renders the gate page and every diagram fence through one engine so that long labels wrap instead of being cut 長標籤要換行而不是被裁掉，節點會跟著長高，連線繞開節點，標籤不壓到別人。Station renders the gate page and every diagram fence through one engine so that long labels wrap instead of being cut 長標籤要換行而不是被裁掉，節點會跟著長高，連線繞開節點，標籤不壓到別人。"}
+{"node":"short","in":"v","label":"short"}
+{"edge":"e1","in":"v","from":"long","to":"short","label":"calls","arrow":"end"}
