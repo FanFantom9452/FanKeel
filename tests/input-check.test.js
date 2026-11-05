@@ -8,7 +8,7 @@ const tmp = require('./tmp.js');
 const { memoryDir } = require('../scripts/memory-check.js');
 const {
   scan, report, main, parseArgs, sources, projectsUnder, estimateTokens, duplicates, deadLinks, bigSections,
-  MEMORY_CAP, entryCount,
+  MEMORY_CAP, entryCount, blocks,
 } = require('../scripts/input-check.js');
 
 function fixture() {
@@ -144,4 +144,25 @@ test('report prints the orient line only when measured: none, not measured, or i
   assert.doesNotMatch(withOrient(undefined), /orient/);
   assert.match(withOrient(null), /^ {2}orient: not measured$/m);
   assert.match(withOrient({ chars: 3903, tokens: 976 }), /orient\.js output, once per session: 3,903 chars {2}~976 tok/);
+});
+
+test('report prints the task.js start line only when measured: none, not measured, or its size', () => {
+  const { configDir, root } = fixture();
+  const base = scan(root, configDir);
+  const withStart = (start) => report({ ...base, blocks: { ...base.blocks, start } });
+  assert.doesNotMatch(withStart(undefined), /task\.js start/);
+  assert.match(withStart(null), /^ {2}task\.js start: not measured$/m);
+  assert.match(withStart({ chars: 2295, tokens: 574 }), /task\.js start output, once per task: 2,295 chars {2}~574 tok/);
+});
+
+test('blocks with orient runs task.js start for real and writes nothing in the root', () => {
+  const { configDir, root } = fixture();
+  const before = fs.readdirSync(root).sort();
+  const tmpBefore = fs.readdirSync(require('node:os').tmpdir()).filter((f) => f.startsWith('fankeel-input-start-'));
+  const b = blocks(root, configDir, true);
+  assert.ok(b.start && b.start.chars > 0 && b.start.tokens > 0, JSON.stringify(b.start));
+  assert.deepEqual(fs.readdirSync(root).sort(), before);
+  const tmpAfter = fs.readdirSync(require('node:os').tmpdir()).filter((f) => f.startsWith('fankeel-input-start-'));
+  assert.deepEqual(tmpAfter, tmpBefore);
+  assert.equal(blocks(root, configDir, false).start, undefined);
 });

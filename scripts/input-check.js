@@ -17,6 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { parseArgs: parseArgv } = require('node:util');
 const { liveConfigDir } = require('../lib/live.js');
@@ -184,13 +185,25 @@ function scan(root, configDir, opts) {
 // What the hook injects on every prompt, per stage, on render.js's sample
 // entry; and, when asked, orient.js's real output. In memory: nothing written.
 function blocks(root, configDir, withOrient) {
-    const out = { cap: BLOCK_CAP, sizes: null, orient: undefined };
+    const out = { cap: BLOCK_CAP, sizes: null, orient: undefined, start: undefined };
     try { out.sizes = blockSizes(require('../lib/profile.js').read(root, configDir), root); } catch (e) { /* reported as not measured */ }
     if (withOrient) {
         try {
             const text = execFileSync(process.execPath, [path.join(__dirname, 'orient.js')], { cwd: root, encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
             out.orient = { chars: text.length, tokens: estimateTokens(text) };
         } catch (e) { out.orient = null; }
+        // Registry and config dir are both the throwaway directory: the child writes nowhere else, and with no
+        // sessions listed there the running-session check lets the sample id through.
+        let dir = null;
+        try {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-input-start-'));
+            const text = execFileSync(process.execPath, [path.join(__dirname, 'task.js'), 'start', '--task', 'input-check sample',
+                '--session', 'aaaaaaaa-0000-4000-8000-000000000002', '--root', dir],
+            { cwd: dir, env: { ...process.env, CLAUDE_CONFIG_DIR: dir, CLAUDE_CODE_SESSION_ID: '' }, encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+            out.start = { chars: text.length, tokens: estimateTokens(text) };
+        } catch (e) { out.start = null; } finally {
+            if (dir) fs.rmSync(dir, { recursive: true, force: true });
+        }
     }
     return out;
 }
@@ -253,6 +266,9 @@ function report(result) {
         if (b.orient !== undefined) {
             lines.push(b.orient ? '  orient.js output, once per session: ' + n(b.orient.chars) + ' chars  ~' + n(b.orient.tokens) + ' tok' : '  orient: not measured');
         }
+        if (b.start !== undefined) {
+            lines.push(b.start ? '  task.js start output, once per task: ' + n(b.start.chars) + ' chars  ~' + n(b.start.tokens) + ' tok' : '  task.js start: not measured');
+        }
     }
     lines.push('');
     lines.push('Tokens are an estimate: one per CJK character, one per four of anything else.');
@@ -290,4 +306,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { scan, report, main, parseArgs, sources, projectsUnder, estimateTokens, skillFiles, duplicates, deadLinks, bigSections, MEMORY_CAP, entryCount };
+module.exports = { scan, report, main, parseArgs, sources, projectsUnder, estimateTokens, skillFiles, duplicates, deadLinks, bigSections, MEMORY_CAP, entryCount, blocks };
