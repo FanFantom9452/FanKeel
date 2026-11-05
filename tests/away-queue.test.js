@@ -75,3 +75,33 @@ test('away: ordinary work and a free delete pass untouched and queue nothing', (
     assert.deepEqual(shell(root, 'rm -rf .fankeel/tmp/x', 'drop scratch'), {});
     assert.deepEqual(registry.stoppedOf(registry.readSession(root, MINE)), []);
 });
+
+function stagedSensitive(root, mode) {
+    const run = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' });
+    run('init', '-q');
+    fs.writeFileSync(path.join(root, '.fankeel', '.gitignore'), 'sessions/\nsensitive.txt\nprofile.json\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'sensitive.txt'), 'ACME\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'sensitive.mode': mode }));
+    fs.writeFileSync(path.join(root, 'plan.md'), 'ship it to acme\n');
+    run('add', 'plan.md');
+}
+
+test('away: a warn-mode scan verdict merges into the queued deny, keeping its warning', () => {
+    const root = seed({ leavingAt: Date.now() });
+    stagedSensitive(root, 'warn');
+    const out = shell(root, 'git commit -m x && git push origin main', 'commit and push');
+    assert.equal(out.permissionDecision, 'deny');
+    assert.ok(out.permissionDecisionReason.startsWith(QUEUE_PREFIX));
+    assert.match(out.additionalContext, /plan\.md:1/);
+    assert.equal(registry.stoppedOf(registry.readSession(root, MINE))[0].queued, true);
+});
+
+test('away: a blocking scan verdict keeps its own deny and queues nothing', () => {
+    const root = seed({ leavingAt: Date.now() });
+    stagedSensitive(root, 'block');
+    const out = shell(root, 'git commit -m x && git push origin main', 'commit and push');
+    assert.equal(out.permissionDecision, 'deny');
+    assert.ok(!out.permissionDecisionReason.startsWith(QUEUE_PREFIX));
+    assert.match(out.permissionDecisionReason, /sensitive\.mode is block/);
+    assert.deepEqual(registry.stoppedOf(registry.readSession(root, MINE)), []);
+});

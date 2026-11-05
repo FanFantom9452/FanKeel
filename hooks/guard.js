@@ -66,7 +66,7 @@ function emitCommit(root, mine, payload, stop, decision = 'ask') {
     // A warn-mode verdict carries no decision and must not swallow the pre-answer ask: one output holds both.
     if (stop && !verdict.permissionDecision) verdict = Object.assign({}, verdict, { permissionDecision: decision, permissionDecisionReason: stop });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: verdict }));
-    // 'ask' when the pre-answer ask is the output; true when the scan's own verdict is.
+    // 'ask' when the pre-answer stop is the output, ask or queued deny; true when the scan's own verdict is.
     return stop && verdict.permissionDecisionReason === stop ? 'ask' : true;
 }
 
