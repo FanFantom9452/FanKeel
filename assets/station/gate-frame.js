@@ -15,6 +15,8 @@
         'gf.talk': 'Talk',
         'gf.talkTitle': 'Back to this session\'s talk page',
         'gf.unnamed': '(unnamed)',
+        'gf.titleMore': 'Show full title',
+        'gf.titleLess': 'Collapse title',
         'gf.ask': 'Your call',
         'gf.noQ': 'No gate question could be read from the report',
         'gf.rec': 'Recommended',
@@ -77,8 +79,9 @@
         var route = s.route || [], at = route.indexOf(stage);
         var sep = '<span class="sep" aria-hidden="true">·</span>';
         return '<section class="dcard gt-head" data-block="gate-head">' + glyph(s) + '<div class="gt-id">'
-            + '<h1 class="gt-task"><a class="gh-link" href="/#/s/' + encodeURIComponent(s.id) + '" title="' + loc('gf.open', '在完整 station 開這個 session') + '">'
-            + esc(s.task || loc('gf.unnamed', '（未命名）')) + '</a></h1>'
+            + '<h1 class="gt-task" data-block="gate-task"><a class="gh-link" href="/#/s/' + encodeURIComponent(s.id) + '" title="' + esc(s.task || '') + '&#10;' + loc('gf.open', '在完整 station 開這個 session') + '">'
+            + esc(s.task || loc('gf.unnamed', '（未命名）')) + '</a>'
+            + '<button type="button" class="gt-task-more" data-gt-more aria-expanded="false" hidden>' + loc('gf.titleMore', '看完整標題') + '</button></h1>'
             + '<p class="gt-meta"><span class="gt-st" style="--c:var(--st-' + esc(stage) + ')">' + esc(stage) + '</span>'
             + (at >= 0 ? '<span class="of">' + (at + 1) + '/' + route.length + '</span>' : '')
             + sep + '<span>' + esc(s.project || s.pkey || '') + '</span>' + sep + '<span title="session ' + esc(s.id) + '">' + esc(String(s.id).slice(0, 8)) + '</span></p>'
@@ -248,9 +251,27 @@
         st.free = markLine(box ? String(box.value || '') : st.free, list);
         if (box) box.value = st.free;
     }
+    // The button shows only where the three-line clamp cut the title; an opened title keeps its button.
+    function titles(root) {
+        if (!root || !root.querySelectorAll) return;
+        [].forEach.call(root.querySelectorAll('.gt-task'), function (h) {
+            if (h.classList.contains('is-full')) return;
+            var a = h.querySelector('.gh-link'), b = h.querySelector('[data-gt-more]');
+            if (a && b) b.hidden = a.scrollHeight <= a.clientHeight + 1;
+        });
+    }
+    function titleToggle(btn) {
+        var h = btn.closest('.gt-task');
+        if (!h) return;
+        var on = !h.classList.contains('is-full');
+        h.classList.toggle('is-full', on);
+        btn.setAttribute('aria-expanded', String(on));
+        btn.textContent = on ? loc('gf.titleLess', '收回標題') : loc('gf.titleMore', '看完整標題');
+    }
     // After the focus page wrote the report into `root`: draw its diagrams so a
     // node click marks, with the nodes this gate had marked put back.
     function diagrams(root) {
+        titles(root);
         if (CUR.key === null || !w || !w.FK_DIAGRAM) return;
         var key = CUR.key;
         w.FK_DIAGRAM.draw(root, { mark: true, marked: state(key).marks.map(function (m) { return { fig: m.fig, id: m.id }; }), onMark: function (l) { mark(l, key); } });
@@ -285,11 +306,12 @@
         doc.addEventListener('click', function (e) {
             var t = e && e.target && e.target.closest ? e.target : null;
             if (!t) return;
-            var m = t.closest('[data-gq-more]'), p = t.closest('[data-gq-pick]'), s = t.closest('[data-gq-send]'), mc = t.closest('[data-gq-mic]');
+            var m = t.closest('[data-gq-more]'), p = t.closest('[data-gq-pick]'), s = t.closest('[data-gq-send]'), mc = t.closest('[data-gq-mic]'), tm = t.closest('[data-gt-more]');
             if (m) more(Number(m.getAttribute('data-gq-more')));
             else if (p) pick(Number(p.getAttribute('data-gq-pick')));
             else if (s) send();
             else if (mc) micToggle();
+            else if (tm) titleToggle(tm);
         });
         doc.addEventListener('input', function (e) {
             var f = e && e.target && e.target.closest ? e.target.closest('[data-gq-free]') : null;
@@ -303,6 +325,7 @@
             }
         });
         doc.addEventListener('keydown', function (e) { onKey(e, doc); });
+        if (w && w.addEventListener) w.addEventListener('resize', function () { titles(doc); });
     }
 
     function frame(o) {

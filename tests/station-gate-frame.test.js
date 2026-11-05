@@ -177,3 +177,42 @@ test('the options render no further than the nine a number key can pick', () => 
     assert.ok(html.includes('data-gq="9"'));
     assert.ok(!html.includes('data-gq="10"'));
 });
+
+test('the task title is three lines at most, with a button for the whole of it and touch-ready link rules', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
+    assert.doesNotMatch(css, /\.gt-task\{[^}]*white-space:nowrap/);
+    assert.match(css, /\.gt-frame \.gt-task \.gh-link\{[^}]*-webkit-line-clamp:3/);
+    assert.match(css, /\.gt-frame \.gt-task\.is-full \.gh-link\{[^}]*-webkit-line-clamp:unset/);
+    assert.match(css, /\.gh-link\{[^}]*touch-action:manipulation/);
+    assert.match(css, /\.gh-link:active\{/);
+    assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)\{[^@]*\.gh-link:hover\{/);
+    assert.doesNotMatch(css, /(^|\n)\.gh-link:hover/);
+    assert.match(css, /\.gt-task-more:active\{/);
+    const html = boot().frame(args());
+    assert.match(html, /<h1 class="gt-task" data-block="gate-task"><a class="gh-link" href="[^"]*" title="Gate frame&#10;/);
+    assert.match(html, /<button type="button" class="gt-task-more" data-gt-more aria-expanded="false" hidden>看完整標題<\/button><\/h1>/);
+});
+
+test('the title button shows only where the clamp cut the title, and a click toggles the whole title', () => {
+    const { G, D } = listening();
+    const mk = (scroll, client) => {
+        const cls = new Set();
+        const btn = { hidden: true, attrs: {}, textContent: '看完整標題', setAttribute(k, v) { this.attrs[k] = v; } };
+        const h = { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) },
+            querySelector: (s) => (s === '.gh-link' ? { scrollHeight: scroll, clientHeight: client } : s === '[data-gt-more]' ? btn : null) };
+        btn.closest = (s) => (s === '.gt-task' ? h : null);
+        return { h, btn, cls };
+    };
+    const cut = mk(120, 60), whole = mk(60, 60);
+    G.diagrams({ querySelectorAll: (s) => (s === '.gt-task' ? [cut.h, whole.h] : []) });
+    assert.equal(cut.btn.hidden, false);
+    assert.equal(whole.btn.hidden, true);
+    D.on.click({ target: { closest: (s) => (s === '[data-gt-more]' ? cut.btn : null) } });
+    assert.ok(cut.cls.has('is-full'));
+    assert.equal(cut.btn.attrs['aria-expanded'], 'true');
+    assert.equal(cut.btn.textContent, '收回標題');
+    D.on.click({ target: { closest: (s) => (s === '[data-gt-more]' ? cut.btn : null) } });
+    assert.ok(!cut.cls.has('is-full'));
+    assert.equal(cut.btn.attrs['aria-expanded'], 'false');
+    assert.equal(cut.btn.textContent, '看完整標題');
+});
