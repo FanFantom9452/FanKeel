@@ -102,6 +102,20 @@ test('I3: an edge may cross its own endpoints; any segment, vertical or diagonal
     assert.deepEqual(through([[100, -19], [300, -19]]), ['edge-through-node:e'], '1px inside the top border');
 });
 
+test('I3: a segment below a node is clean; each border is clean on it and reported 1px inside', () => {
+    const a = node('a', 0, 0, 40, 40);
+    const b = node('b', 400, 0, 40, 40);
+    const mid = node('mid', 200, -20, 40, 80);
+    const through = (points) => codes(verifyScene(sc([a, b, mid, edge('e', 'a', 'b', points)]), doc(), m)).filter((c) => c.startsWith('edge-'));
+    assert.deepEqual(through([[210, 70], [230, 130]]), [], 'diagonal wholly below, x-overlapping');
+    assert.deepEqual(through([[200, -100], [200, 100]]), [], 'on the left border');
+    assert.deepEqual(through([[201, -100], [201, 100]]), ['edge-through-node:e'], '1px inside the left border');
+    assert.deepEqual(through([[240, -100], [240, 100]]), [], 'on the right border');
+    assert.deepEqual(through([[239, -100], [239, 100]]), ['edge-through-node:e'], '1px inside the right border');
+    assert.deepEqual(through([[100, 60], [300, 60]]), [], 'on the bottom border');
+    assert.deepEqual(through([[100, 59], [300, 59]]), ['edge-through-node:e'], '1px inside the bottom border');
+});
+
 test('I4: a pill touching a node or clear of everything is clean; one over a third node is reported', () => {
     const items = [node('a', 0, 0, 100, 40), node('b', 400, 0, 100, 40), node('c', 150, 100, 100, 40),
         edge('touch', 'a', 'b', [[100, 20], [400, 20]], { label: 'x', labelAt: [127.5, 20], labelSize: { w: 40, h: 16 } }),
