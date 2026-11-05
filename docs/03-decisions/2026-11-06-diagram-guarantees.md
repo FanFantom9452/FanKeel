@@ -11,7 +11,8 @@ last_verified: 2026-11-06
 
 ## 決定
 
-- `lib/diagram/measure.js`：依字元種類給寬度（中日韓與全形 1em、M／W 1em、m／w 0.9、其他大寫 0.74、數字 0.62、小寫 0.58、空白與標點 0.36、其他 0.66）。這取代 vendored 的 0.6em／1em 估算，並注入 `scene()`。
+- `lib/diagram/measure.js`：依字元種類給寬度（中日韓與全形 1em、M／W／@／% 1em、m／w 0.9、其他大寫 0.74、數字 0.62、小寫 0.58、其他 0.66）。
+  空白與 ``. , : ; ' " ` ! | ( ) [ ] { } -`` 是 0.36；其餘標點（如 `? / _ + * & # = < >`）歸「其他」0.66。這取代 vendored 的 0.6em／1em 估算，並注入 `scene()`。
 - `lib/diagram/wrap.js`：非 frame、非圖片的節點，標籤某行量起來超過 240px（有固定 w 時是 w 減內距）就換行；英文在空白處斷、中日韓逐字可斷、太長的單字硬切。
 - `lib/diagram/verify.js`：I1 節點互距不足 8、I2 子節點不在 frame 內或壓到標題列、I3 連線穿過別的節點、I4 連線標籤壓到節點或別的標籤、I5 標籤超出節點、I6 東西超出圖的邊界；`fitBounds` 把連線標籤納入邊界。
 - `lib/board.js`：`renderBoard` 走換行 → 量字 → `scene()` → `fitBounds`；`checkBoard` 在 schema 沒有錯誤時對每個 view 跑一次 `verifyScene`，結果是 `level: 'warn'`。
