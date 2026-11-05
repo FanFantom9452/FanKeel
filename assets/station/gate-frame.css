@@ -75,3 +75,9 @@
 .gt-free .gfrow .gmic{width:40px;height:40px}
 .gt-free .gfrow .gt-free-t{min-height:64px}
 @media (prefers-reduced-motion:reduce){.gt-more .ico{transition:none}}
+/* ---- gate-rest: the report rest starts open; long lines wrap, CJK lines get the air they need; the summary is a touch target ---- */
+.gt-frame .gv-more[data-gv=rest] .gv-rest{line-height:1.75;max-width:88ch}
+.gt-frame .gv-more>summary{padding-block:6px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.gt-frame .gv-more>summary:active{transform:scale(.98);transition:transform .12s ease-out}
+@media (pointer:coarse){.gt-frame .gv-more>summary{box-sizing:border-box;min-height:44px;padding-block:12px}}
+@media (prefers-reduced-motion:reduce){.gt-frame .gv-more>summary{transition:none}}

@@ -216,8 +216,7 @@ test('the focus page listens for clicks on #focus, and a click on a fold keeps i
     d.win.STATION_DETAIL[SID].gate = { stage: 'survey', path: 'x/survey.md', parts: { rest: ['left over'] } };
     const repaint = () => { d.ticks[0](); d.heads[d.heads.length - 1].onload(); };
     repaint();
-    assert.match(d.focus.innerHTML, /data-gv="rest"><summary/);
-    assert.doesNotMatch(d.focus.innerHTML, /data-gv="rest" open/);
+    assert.match(d.focus.innerHTML, /data-gv="rest" open data-block="gate-rest"><summary/);
     const asked = [];
     const details = { open: false, getAttribute: (k) => (k === 'data-gv' ? 'rest' : null) };
     d.clicks[0]({ target: { closest: (sel) => { asked.push(sel); return { parentNode: details }; } } });
@@ -228,7 +227,7 @@ test('the focus page listens for clicks on #focus, and a click on a fold keeps i
 
 test('gateRest and gatePatrol carry a data-gv key', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-tab.js'), 'utf8');
-    assert.match(src, /<details class="gv-more" data-gv="rest"' \+ \(dg \? ' open' : ''\)/);
+    assert.match(src, /<details class="gv-more" data-gv="rest" open data-block="gate-rest">/);
     assert.match(src, /<details class="gv-more" data-gv="patrol" data-block="gate-patrol">/);
 });
 

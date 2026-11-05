@@ -75,7 +75,7 @@ test('the survey banner counts as many findings as it draws rows, and as the rep
     assert.match(html, />survey<\/span> gate：三件事盤點完了，要怎麼往下走？<\/h2>/);
     assert.match(html, /<li>class <code class="gv-sum">architectural<\/code><\/li>/);
     assert.match(html, /回答在 Claude Desktop 那邊給；這頁只讓你看清楚要核准什麼，不收答案。/);
-    assert.match(html, /<details class="gv-more" data-gv="rest"><summary>報告其餘<small>\d+ 行<\/small><\/summary><pre class="gv-rest">[\s\S]*## 盤點（patrol）/);
+    assert.match(html, /<details class="gv-more" data-gv="rest" open data-block="gate-rest"><summary>報告其餘<small>\d+ 行<\/small><\/summary><pre class="gv-rest">[\s\S]*## 盤點（patrol）/);
 });
 
 test('away from that stage\'s gate the report keeps a quiet head and no banner', () => {
@@ -272,16 +272,24 @@ test('a land gate whose suite.json cannot be read says so, with the path escaped
     assert.doesNotMatch(V.gateTabHtml({ stage: 'land' }, report('land', LAND, {}), []), /讀不到/);
 });
 
-test('a mermaid fence in the report rest is a data-mermaid figure and opens the fold; a rest without one is the old pre', () => {
+test('the report rest is open whether or not it holds a mermaid fence, and a fence in it is a data-mermaid figure', () => {
     const rest = ['before', '```mermaid', 'flowchart TD', 'A-->B', '```', 'after'];
     global.window.FK_DIAGRAM = require('../assets/station/diagram.js');
     try {
         const html = V.gateTabHtml({ stage: 'build' }, report('build', BUILD, { rest }), PLAN);
-        assert.match(html, /<details class="gv-more" data-gv="rest" open>/);
+        assert.match(html, /<details class="gv-more" data-gv="rest" open data-block="gate-rest">/);
         assert.match(html, /<pre class="gv-rest">before<\/pre><figure class="dg" data-mermaid data-l="2"/);
         assert.ok(html.includes('<code>flowchart TD\nA--&gt;B</code>'));
         assert.match(html, /<\/figure><pre class="gv-rest">after<\/pre><\/details>/);
         const plain = V.gateTabHtml({ stage: 'build' }, report('build', BUILD, { rest: ['a', 'b'] }), PLAN);
-        assert.match(plain, /<details class="gv-more" data-gv="rest"><summary>[^]*<pre class="gv-rest">a\nb<\/pre><\/details>/);
+        assert.match(plain, /<details class="gv-more" data-gv="rest" open data-block="gate-rest"><summary>[^]*<pre class="gv-rest">a\nb<\/pre><\/details>/);
     } finally { delete global.window.FK_DIAGRAM; }
+});
+
+test('gate-frame.css gives the report-rest summary a pressed state, touch-action and a 44px target on coarse pointers', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
+    assert.match(css, /\.gt-frame \.gv-more\[data-gv=rest\] \.gv-rest\{[^}]*line-height:1\.75/);
+    assert.match(css, /\.gt-frame \.gv-more>summary\{[^}]*touch-action:manipulation/);
+    assert.match(css, /\.gt-frame \.gv-more>summary:active\{/);
+    assert.match(css, /@media \(pointer:coarse\)\{\.gt-frame \.gv-more>summary\{[^}]*min-height:44px/);
 });

@@ -37,7 +37,7 @@
         // The lines no rule recognised, as written, never dropped.
         function gateRest(rest) {
             if (!rest || !rest.length) return '';
-            var parts = [], plain = [], dg = false, i = 0, e, fence = /^\s*```\s*mermaid\b/i;
+            var parts = [], plain = [], i = 0, e, fence = /^\s*```\s*mermaid\b/i;
             var flush = function () { if (plain.length) parts.push('<pre class="gv-rest">' + esc(plain.join('\n')) + '</pre>'); plain = []; };
             while (i < rest.length) {
                 if (w.FK_DIAGRAM && fence.test(rest[i])) {
@@ -46,12 +46,11 @@
                     flush();
                     // data-l here is the position in the rest block, not a report line
                     parts.push(w.FK_DIAGRAM.fence(rest.slice(i + 1, e).join('\n'), i + 1));
-                    dg = true;
                     i = e + 1;
                 } else plain.push(rest[i++]);
             }
             flush();
-            return '<details class="gv-more" data-gv="rest"' + (dg ? ' open' : '') + '><summary>' + loc('det.gateRest', '報告其餘') + '<small>' + loc('det.gateRestN', '{n} 行', { n: rest.length }) + '</small></summary>'
+            return '<details class="gv-more" data-gv="rest" open data-block="gate-rest"><summary>' + loc('det.gateRest', '報告其餘') + '<small>' + loc('det.gateRestN', '{n} 行', { n: rest.length }) + '</small></summary>'
                 + parts.join('') + '</details>';
         }
         // A report value `derive` (lib/gatereport.js) split into items: a list when it holds two or more, else the value as written.
