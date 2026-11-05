@@ -14,6 +14,9 @@ test('gate.away says the work goes on to the next decision and compacts there', 
   const desc = KEYS['gate.away'].desc;
   assert.match(desc, /答要離開就繼續做到下一個要你決定的地方/);
   assert.doesNotMatch(desc, /在這輪結束時自動壓縮/);
+  // docs/03-decisions/2026-11-05-away-entrance.md: the third answer, named where the key is described.
+  assert.match(desc, /答「要離開，後面的站自己過」/);
+  assert.match(desc, /task\.js away/);
 });
 
 test('layout.md rows describe the hold, the compaction point and both caps', () => {
