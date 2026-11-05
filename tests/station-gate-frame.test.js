@@ -217,6 +217,28 @@ test('the title button shows only where the clamp cut the title, and a click tog
     assert.equal(cut.btn.textContent, '看完整標題');
 });
 
+test('a window resize re-measures the title, so the button follows a rotation', () => {
+    const p = page(['gate-frame.js'], { sessions: [S] }), handlers = {};
+    p.win.addEventListener = (type, fn) => { handlers[type] = fn; };
+    const G = p.M['gate-frame.js'], D = fakeDoc(3);
+    const link = { scrollHeight: 120, clientHeight: 120 };
+    const btn = { hidden: true, attrs: {}, textContent: '看完整標題', setAttribute(k, v) { this.attrs[k] = v; } };
+    const h = { classList: { toggle() {}, contains: () => false }, querySelector: (s) => (s === '.gh-link' ? link : s === '[data-gt-more]' ? btn : null) };
+    btn.closest = (s) => (s === '.gt-task' ? h : null);
+    D.querySelectorAll = (s) => (s === '.gt-task' ? [h] : []);
+    G.listen(D);
+    G.frame(args());
+    assert.equal(typeof handlers.resize, 'function');
+    handlers.resize();
+    assert.equal(btn.hidden, true);
+    link.scrollHeight = 200; link.clientHeight = 60;
+    handlers.resize();
+    assert.equal(btn.hidden, false);
+    link.scrollHeight = 60;
+    handlers.resize();
+    assert.equal(btn.hidden, true);
+});
+
 test('station.css applies .btn:hover only where a pointer can hover, and gives a pressed state to the rest', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'station.css'), 'utf8');
     assert.doesNotMatch(css, /(^|\n)\.btn:hover\{/);
