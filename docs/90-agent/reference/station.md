@@ -634,7 +634,7 @@ otherwise point outside the repository it sits in.
 
 Before `station-data.js` arrives the shell has nothing to draw, so
 `station.css` alone fills that wait
-(`assets/station/station.css:1009`, `first load`): CSS-only placeholders
+(`assets/station/station.css:1010`, `first load`): CSS-only placeholders
 stand in for the nav and the page, with a `計算中…` spinner beside where the
 side panel would sit, and the placeholders hold still rather than animate
 under `prefers-reduced-motion`.
@@ -767,14 +767,14 @@ when the browser can listen, a mic button beside it
 the status line `gsay`, and nothing is sent until the send button is pressed
 (`assets/station/station.js:1025`, `Voice fills the box and never sends`). The
 gate page draws the same pair in `freeHtml`
-(`assets/station/gate-frame.js:105`, `function freeHtml(st) {`), toggled by
+(`assets/station/gate-frame.js:108`, `function freeHtml(st) {`), toggled by
 `micToggle` (`assets/station/gate-frame.js:132`), which fills the box on
 `input` and likewise never sends.
 
 On a phone (under 600px) the bell panel is a bottom sheet: fixed to the bottom
 edge, 85dvh at most, with a grip, `.fkg`, and a 44px close button, `.fkx`
-(`assets/station/station.css:1216`, `@media (max-width:599px){`;
-`assets/station/station.css:1214`, `.fkg,.fkx{display:none}` hides both above
+(`assets/station/station.css:1217`, `@media (max-width:599px){`;
+`assets/station/station.css:1215`, `.fkg,.fkx{display:none}` hides both above
 that width). `fkClose` closes it, and when a gate is still held it sets
 `fk:shut` so the panel stays shut until the gate is gone
 (`assets/station/float.js:287`, `function fkClose() {`;
@@ -784,8 +784,8 @@ The sheet hides the resize grip (`assets/station/station.css:1217`,
 
 On a desktop the panel opens wider than before, `min(560px, 100vw - 32px)`,
 with the 24px resize grip `.fkr` at its bottom left
-(`assets/station/station.css:1124`, `width:min(560px,calc(100vw - 32px))`;
-`assets/station/station.css:1128`, `.fkr{position:sticky;bottom:0;display:block;width:24px;height:24px`).
+(`assets/station/station.css:1125`, `width:min(560px,calc(100vw - 32px))`;
+`assets/station/station.css:1129`, `.fkr{position:sticky;bottom:0;display:block;width:24px;height:24px`).
 A size the person dragged to is still kept as `station.fkBox`
 (`assets/station/station.js:990`, `var FK_BOX_KEY = 'station.fkBox';`).
 
@@ -850,9 +850,9 @@ session is on screen.
 The gate page draws one column when no gate is held: `held` is true only when
 the session has `gateAt` or a `pending` file, and without it the grid gets
 `gt-one` and the question column is left out
-(`assets/station/gate-frame.js:317`, `var held = Boolean(s.gateAt || s.pending);`;
-`assets/station/gate-frame.js:319`, `(held ? '' : ' gt-one')`;
-`assets/station/gate-frame.css:31`, `.gt-grid.gt-one{grid-template-columns:minmax(0,1fr)}`).
+(`assets/station/gate-frame.js:340`, `var held = Boolean(s.gateAt || s.pending);`;
+`assets/station/gate-frame.js:342`, `(held ? '' : ' gt-one')`;
+`assets/station/gate-frame.css:39`, `.gt-grid.gt-one{grid-template-columns:minmax(0,1fr)}`).
 
 ### Filtering, and the two views
 
