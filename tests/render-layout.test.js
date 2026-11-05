@@ -9,6 +9,7 @@ const net = require('node:net');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { classify, EXPRESSION } = require('../lib/layout.js');
+const board = require('../lib/board.js');
 const { findBrowser } = require('../scripts/render.js');
 const tmp = require('./tmp.js');
 
@@ -126,4 +127,33 @@ test('--config --layout survives a navigate the browser refuses and still writes
     assert.equal(by.bad.ok, false);
     assert.match(by.bad.error, /^screenshot: /);
     assert.equal(by.up.ok, true);
+});
+
+test('classify: a drawn board adds svgText for a label past its shape and svgOverlap for two shapes that cross, per svg', () => {
+    const got = classify({ page: fit, blocks: [], svg: [
+        { sv: 0, id: 'a', shape: [0, 0, 100, 40], texts: [[10, 10, 80, 16]] },
+        { sv: 0, id: 'b', shape: [50, 20, 100, 40], texts: [[40, 30, 200, 16]] },
+        { sv: 1, id: 'c', shape: [0, 0, 100, 40], texts: [] },
+        { sv: 0, id: 'img', shape: null, texts: [] },
+    ] });
+    assert.deepEqual([got.svgText, got.svgOverlap], [['b'], ['a|b']]);
+});
+
+test('classify: a page with no drawn board keeps the old five keys', () => {
+    assert.deepEqual(Object.keys(classify({ page: fit, blocks: [], svg: [] })).sort(), ['clipped', 'firstScreen', 'largest', 'overflow', 'overlap']);
+});
+
+test('--layout on drawn boards: no label spills its node, and only the pinned pair crosses @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, async () => {
+    const dir = tmp('fankeel-render-board-');
+    const want = { 'levelmark.board': [], 'long-label.board': [], 'pinned-overlap.board': ['a|b'] };
+    for (const [name, overlap] of Object.entries(want)) {
+        const page = path.join(dir, name + '.html');
+        const svg = await board.renderBoard(fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8'));
+        fs.writeFileSync(page, '<!doctype html><html><body style="margin:0">' + svg + '</body></html>');
+        const out = path.join(dir, name + '-out');
+        const r = spawnSync(process.execPath, [RENDER, page, '--layout', '--out', out], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
+        assert.equal(r.status, 0, r.stderr);
+        const got = JSON.parse(fs.readFileSync(path.join(out, 'render.layout.json'), 'utf8'));
+        assert.deepEqual([got.svgText, got.svgOverlap], [[], overlap], name);
+    }
 });
