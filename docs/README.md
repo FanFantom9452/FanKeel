@@ -866,6 +866,8 @@ is corrected by the next one, not by rewriting this.
 | Brief 55 — 71 個前端設計 skill 大統整：每個實際在做什麼、相似的放一起比差異 | [90-agent/judgements/2026-11-04-design-skills-survey.md](90-agent/judgements/2026-11-04-design-skills-survey.md) — *judged 2026-11-04, fable* |
 | Brief: verify an outside review of fankeel, draw its injection path, and judge a pstack-style "mode + free compositio… | [90-agent/judgements/2026-11-04-review-findings-pstack-compose.md](90-agent/judgements/2026-11-04-review-findings-pstack-compose.md) — *judged 2026-11-04, fable* |
 | Brief: 三個任務的 skill 瘦身，有沒有刪到 fankeel 的核心概念？刪了什麼、會不會出問題？ | [90-agent/judgements/2026-11-04-slim-core-concepts.md](90-agent/judgements/2026-11-04-slim-core-concepts.md) — *judged 2026-11-04, fable* |
+| 判官 brief：評價最近幾個 FanKeel 優化 session（半成品） | [90-agent/judgements/2026-11-05-recent-optimizations-review.md](90-agent/judgements/2026-11-05-recent-optimizations-review.md) — *judged 2026-11-05, fable* |
+| 判官 brief：六個 FanKeel 優化 session 重判（帶使用者對上一份判決的回答） | [90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md](90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md) — *judged 2026-11-05, fable* |
 
 ## The five scanners
 

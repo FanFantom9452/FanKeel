@@ -788,8 +788,11 @@ user decide. Do not silently proceed.
 Nothing has to be declared when the work reaches a new file. `hooks/touch.js`
 claims it as the edit lands; a write that no hook matches — a shell `sed`, a
 `node -e`, a build script — is picked up from git on the next prompt instead. The
-injected block lists what this task has touched under `touched:` — there is no
-command to run and nothing to keep up to date.
+injected block shows the newest 5 claims on the `touched:` line plus `… N total`,
+and the first 5 plus the total on the `seen:` line; paths under `.fankeel/` are not
+shown (display only, the registry keeps them; `lib/render.js:52`, `capPaths`). The
+stage-agent and subagent brief still lists every touched path. There is no command
+to run and nothing to keep up to date.
 
 A session whose terminal is gone stops appearing under `also in progress:`,
 because liveness is read from Claude Code's own session directory and checked
