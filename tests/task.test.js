@@ -1014,6 +1014,27 @@ test('start with compact.at unset leaves an existing window alone', () => {
   assert.equal(windowOf(dir), '1000000');
 });
 
+test('start with compact.at unset writes 350000 where there is no window, once', () => {
+  const dir = root();
+  const first = run(dir, ['start', '--session', A, '--task', 'x']);
+  assert.equal(first.code, 0);
+  assert.match(first.out, /compact window: 350000 written to .*settings\.json — ask the user to restart Claude Desktop/);
+  assert.equal(windowOf(dir), '350000');
+  const second = run(dir, ['start', '--session', B, '--task', 'y']);
+  assert.equal(second.code, 0);
+  assert.doesNotMatch(second.out, /compact window:/);
+});
+
+test('start with compact.at unset keeps a smaller existing window too', () => {
+  const dir = root();
+  fs.mkdirSync(path.join(dir, 'cfg'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'cfg', 'settings.json'), JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '120000' } }));
+  const { out, code } = run(dir, ['start', '--session', A, '--task', 'x']);
+  assert.equal(code, 0);
+  assert.doesNotMatch(out, /compact window:/);
+  assert.equal(windowOf(dir), '120000');
+});
+
 test('start with compact.at set syncs over an existing window', () => {
   const dir = root();
   fs.mkdirSync(path.join(dir, 'cfg'), { recursive: true });

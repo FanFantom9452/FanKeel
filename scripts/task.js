@@ -767,9 +767,10 @@ function cmdStart(root, opts) {
     if (onboard) lines.push(onboard);
     // Not before the profile is read, and never a reason to refuse a start.
     const cfgForWindow = claudeDir(opts);
-    // Only an explicit project or machine choice syncs; the built-in tier must not overwrite a window the user set.
-    const win = cfgForWindow && prof.sources['compact.at'] && prof.sources['compact.at'] !== 'builtin'
-        ? compactWindow.sync(cfgForWindow, prof.values['compact.at'])
+    // An explicit project or machine choice overwrites the window; the built-in tier only fills one in where the key is absent.
+    const builtinAt = !prof.sources['compact.at'] || prof.sources['compact.at'] === 'builtin';
+    const win = cfgForWindow && prof.values['compact.at']
+        ? compactWindow.sync(cfgForWindow, prof.values['compact.at'], { keep: builtinAt })
         : { state: 'off' };
     if (win.state === 'changed') {
         lines.push('compact window: ' + win.to + ' written to ' + win.file
