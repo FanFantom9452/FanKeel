@@ -105,6 +105,14 @@ function nightly(values) {
     return { text: lineOf(result) + ' (nightly: not recorded)', ok: result.ok };
 }
 
+// On a red run, one line per live neighbour whose claims hold a path:line the
+// failing tests point at, ahead of the result line.
+function ownerLines(root, tree, file, result, selfId) {
+    if (result.ok || !file || !fs.existsSync(suite.tapPath(file))) return '';
+    const owners = suite.redOwners(root, tree, fs.readFileSync(suite.tapPath(file), 'utf8'), selfId);
+    return owners.map((o) => 'suite: red at ' + o.path + ':' + o.line + ' — owned by ' + o.sessionId.slice(0, 8) + ' (' + o.task + ') @ ' + o.stage + (o.host ? ' — host ' + o.host : '') + '\n').join('');
+}
+
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
@@ -156,7 +164,7 @@ function main(argv) {
     const noFast = values.fast && !values.command && !fast && !tiered ? ' (no test:fast script — ran the whole suite)' : '';
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
-    return { text: lineOf(result) + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
+    return { text: ownerLines(root, tree, file, result, values.session) + lineOf(result) + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
 }
 
 if (require.main === module) {

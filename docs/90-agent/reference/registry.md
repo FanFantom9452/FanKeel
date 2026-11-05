@@ -684,13 +684,15 @@ edit to `lib/badge.js` claims `lib/badge.js` and not `lib`. Sixty at most.
 knows whose tree applies. Ask for it only when the root holds more than one, and never
 ask for a file list — there is nothing to declare and nothing to get wrong.
 
-Fourteen more are written without anyone typing them. Five of those —
+Fifteen more are written without anyone typing them. Five of those —
 `ended`, `model`, `usage`, `spend` and `gates` — arrive once, from
 `hooks/leave.js` when the session ends, and
-**What ending records** above has their shape; the nine below
+**What ending records** above has their shape; the ten below
 are the ones every session carries. `route` and `class` come from
 the class picked at `start`, `configDir` records which config directory this
-session runs under, `version` is the plugin's own `package.json` version, fixed at `start`
+session runs under, `host` is `CLAUDE_CODE_HOST_SESSION_ID` when it begins
+`local_` (written next to `configDir` by `hooks/inject.js` and `task.js`
+`start`/`adopt`) and is what a `SendMessage` to this session is addressed to, `version` is the plugin's own `package.json` version, fixed at `start`
 or `adopt` and left alone when `task` renames the task, and `burn` is what
 each stage cost — two token counts per stage, written by the same prompt hook
 that refreshes `updated`.
@@ -716,7 +718,7 @@ visits. Sixty at most, oldest dropped. When each part is stamped, why `burn`
 records nothing for a stage that ends in a gate while `clock` does, and what
 measures the wait, are under **What a stage cost** above.
 
-A fifteenth and sixteenth, `gateAt` and `inflight`, are transient and
+A sixteenth and seventeenth, `gateAt` and `inflight`, are transient and
 deliberately not below: `gateAt` exists only between a question going out and
 its answer arriving — a record that lacks it when the answer arrives is what the
 `gate:` line under **While the mode is on** reports — and `inflight` only while a
