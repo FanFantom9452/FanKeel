@@ -67,14 +67,19 @@ test('wrapDoc: long node labels wrap; frames, short labels and edges are the sam
 });
 
 test('wrapDoc: a node with a fixed w wraps to w - 24, a drill-down node to w - 68, a diamond to half', () => {
-    const label = 'abcdefghij '.repeat(10).trim();
+    // One word is ~81px, two with a space ~167px: each w puts its limit below 167
+    // and the wrong padding's limit above it, so a wrong pad joins two words a line.
+    const word = 'abcdefghij';
+    const label = Array(10).fill(word).join(' ');
     const out = wrapDoc(doc([
-        { kind: 'node', id: 'w', in: 'v', label, w: 120, h: 40 },
-        { kind: 'node', id: 'd', in: 'v', label, w: 168, h: 40, detail: 'sub' },
+        { kind: 'node', id: 'w', in: 'v', label, w: 180, h: 40 },
+        { kind: 'node', id: 'd', in: 'v', label, w: 200, h: 40, detail: 'sub' },
         { kind: 'node', id: 'k', in: 'v', label, shape: 'diamond', w: 224, h: 80 },
     ]));
-    for (const l of out.recs.w.label.split('\n')) assert.ok(lineWidth(l) <= 96, l);
-    for (const l of out.recs.d.label.split('\n')) assert.ok(lineWidth(l) <= 100, l);
+    for (const l of out.recs.w.label.split('\n')) assert.ok(lineWidth(l) <= 156, l);
+    assert.deepEqual(out.recs.w.label.split('\n'), Array(10).fill(word));
+    for (const l of out.recs.d.label.split('\n')) assert.ok(lineWidth(l) <= 132, l);
+    assert.deepEqual(out.recs.d.label.split('\n'), Array(10).fill(word));
     for (const l of out.recs.k.label.split('\n')) assert.ok(lineWidth(l) <= 100, l);
 });
 
