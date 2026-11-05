@@ -14,6 +14,8 @@
 // was; `decline` leaves a marker so fankeel-init does not ask again. `sync`
 // runs `set` only when the variable differs from <at> (350000, 450000, 600000 or 1000000),
 // and does nothing for `off` or a decline marker.
+// With `{ keep: true }` it also does nothing where a window already exists:
+// the built-in default fills a gap and never overwrites a value someone set.
 // docs/90-agent/plans/2026-10-12-init-compact-window-design.md §1 and §2.
 // The name and the positive-number rule are lib/context.js's, typed again
 // here the way tests/render.test.js does: that module exports neither.
@@ -87,12 +89,13 @@ const AT = ['350000', '450000', '600000', '1000000'];
 
 // Makes the window in settings.json (not process.env) equal `at`, writing only
 // when it differs. `off` and a decline marker leave the machine as it is.
-function sync(configDir, at) {
+function sync(configDir, at, opts) {
     if (at === 'off') return { state: 'off', to: at };
     if (!AT.includes(at)) return { state: 'failed', to: at, reason: 'sync <at>: 350000, 450000, 600000, 1000000 or off' };
     if (fs.existsSync(declinedFile(configDir))) return { state: 'declined', to: at };
     const file = settingsFile(configDir);
     const had = windowOf(((readSettings(file).values || {}).env));
+    if (opts && opts.keep && had) return { state: 'same', from: String(had), to: String(had), file };
     if (had === Number(at)) return { state: 'same', from: String(had), to: at, file };
     let out;
     try { out = set(configDir, at); } catch (e) { out = { ok: false, reason: e.message }; }

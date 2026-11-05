@@ -244,3 +244,19 @@ test('sync exits 1 with the reason when the write throws, and leaves settings.js
   assert.deepEqual([f.state, f.from, f.to], ['failed', 'unset', '450000']);
   assert.ok(f.reason.length > 0);
 });
+
+test('sync with keep writes the window where there is none and never over an existing one', () => {
+  const cfg = tmp('fankeel-cw-');
+  const { sync } = require('../scripts/compact-window.js');
+  const first = sync(cfg, '350000', { keep: true });
+  assert.deepEqual([first.state, first.from, first.to], ['changed', 'unset', '350000']);
+  assert.equal(JSON.parse(fs.readFileSync(settings(cfg), 'utf8')).env[WINDOW], '350000');
+  fs.writeFileSync(settings(cfg), JSON.stringify({ model: 'x', env: { [WINDOW]: '1000000', OTHER: '1' } }));
+  const kept = sync(cfg, '350000', { keep: true });
+  assert.deepEqual([kept.state, kept.from, kept.to], ['same', '1000000', '1000000']);
+  const after = JSON.parse(fs.readFileSync(settings(cfg), 'utf8'));
+  assert.equal(after.env[WINDOW], '1000000');
+  assert.equal(after.env.OTHER, '1');
+  assert.equal(after.model, 'x');
+  assert.equal(sync(cfg, '350000').state, 'changed', 'without keep the old rule still overwrites');
+});
