@@ -1,7 +1,7 @@
 ---
 label: away
 title: 第二次說離開覆寫計時
-description: task.js away 與 hooks/resume.js 的離開答案都無條件重寫 leavingAt 與 preanswer，第二次說要離開時離開計時歸零，決定頁與測試都沒說這是否有意
+description: away 指令與離開題的第三個答案都無條件重寫 leavingAt 與 preanswer，第二次說要離開時離開計時歸零，決定頁與測試都沒說這是否有意
 state: decision
 link: lib/registry.js
 ---

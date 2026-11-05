@@ -1,7 +1,7 @@
 ---
 label: away
 title: 硬停核准後 stopped 仍顯示
-description: 預答模式的硬停 ask 發出時 hooks/guard.js 寫 stopped，只有使用者下一句話才清；在權限視窗按核准後工作已繼續，band、Pane 與手機仍寫「停在…」直到使用者打字
+description: 預答模式的硬停 ask 發出時 guard hook 寫 stopped，只有使用者下一句話才清；在權限視窗按核准後工作已繼續，band、Pane 與手機仍寫「停在…」直到使用者打字
 state: ready
 link: hooks/guard.js
 ---
