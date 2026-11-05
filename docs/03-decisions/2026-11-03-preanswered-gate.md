@@ -7,6 +7,8 @@ last_verified: 2026-11-04
 
 一句話：plan 站結束（沒有 plan 的路線是 design 站結束）時一次問完後面幾站的 gate 要不要代答，答案只存在這個 task 的紀錄上；之後那幾站照寫報告，由 `hooks/gate.js` 帶上報告裡標 `(Recommended)` 的那一項放行並標 `preanswered`，push、刪除、land 的 merge、啟動外部程式四類動作照樣停下等人。
 
+人離開時硬停不再「停下等人」：已由 [2026-11-06 人不在時硬停改排隊](2026-11-06-away-queue.md) 修訂為拒絕並排隊。
+
 依 [2026-10-19 不讓常備答案代答 gate](2026-10-19-no-unattended-gate.md) 第 29 行「有具體案例再開新條目重議」重議，案例與經過在 [gate-22](../90-agent/todo/gate-22.md)。
 
 ## 決定
