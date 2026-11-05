@@ -76,3 +76,23 @@ test('a task notification is not the user: nothing is written or said', () => {
     assert.doesNotMatch(JSON.parse(out).hookSpecificOutput.additionalContext, /while the user was away/);
     assert.equal(registry.stoppedOf(registry.readSession(root, MINE)).length, 1);
 });
+
+test('queued.sh cannot be written: the line carries the commands and says so', () => {
+    const root = tmp('fankeel-queued-');
+    const dir = path.join(root, '.fankeel', 'sessions');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, MINE + '.json'), JSON.stringify({
+        task: 't', stage: 'build', active: true, started: '2026-11-06T03:00:00.000Z', updated: new Date().toISOString(),
+        leavingAt: Date.now() - 60e3, stopped: [Object.assign({}, ENTRY, { cwd: root, head: null })],
+    }) + '\n');
+    fs.mkdirSync(path.join(root, '.fankeel', 'build', 'task-20261106T030000', 'queued.sh'), { recursive: true });
+    const out = execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify({ session_id: MINE, cwd: root, prompt: 'I am back' }),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-'), FANKEEL_SERVE: 'off' }),
+    });
+    const extra = JSON.parse(out).hookSpecificOutput.additionalContext;
+    assert.match(extra, /queued\.sh could not be written/);
+    assert.match(extra, /^# .*git clean -fd$/m);
+    assert.match(extra, /drop build output/);
+});

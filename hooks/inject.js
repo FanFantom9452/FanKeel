@@ -278,8 +278,9 @@ function main(raw) {
     // it. A failed write costs the script and the line, never the injection.
     let queued = '';
     if (!notice) {
+        let list = [];
         try {
-            const list = queuedOf(mine);
+            list = queuedOf(mine);
             const dir = list.length ? dirFor(root, mine) : null;
             if (dir) {
                 const file = path.join(dir, 'queued.sh').replace(/\\/g, '/');
@@ -287,7 +288,15 @@ function main(raw) {
                 fs.writeFileSync(file, queuedScript(list, headAt) + '\n');
                 queued = '\n' + queuedLine(list.length, file);
             }
-        } catch (e) { /* housekeeping */ }
+        } catch (e) {
+            // clearAway below forgets the list, so a failed write puts it in the line.
+            if (list.length) {
+                queued = '\nfankeel: while the user was away, ' + list.length + ' hard-stop command(s) were queued and not run, '
+                    + 'but queued.sh could not be written (' + e.message + '). They are listed here, commented out. '
+                    + 'Show the user each one\'s why and command, ask with AskUserQuestion (multiSelect) which to run, '
+                    + 'and run only those, each from its cwd.\n' + queuedScript(list, headAt);
+            }
+        }
     }
 
     // §6: the station's serve.json, for the gate page and phone lines. A file
