@@ -19,6 +19,8 @@
         'dg.foldT': 'Hold the frame to one window height; drag inside it to pan',
         'dg.unfoldT': 'Let the frame follow the whole drawing',
         'dg.full': 'Full screen',
+        'dg.fullT': 'Mermaid diagram · full screen',
+        'dg.close': 'Close',
         'dg.diagram': 'Diagram',
         'dg.source': 'Source',
         'dg.pan': 'Mermaid diagram: drag to pan, Ctrl+wheel to zoom; the source is under "Source"',
@@ -93,6 +95,32 @@
         err.textContent = e && e.line ? loc('dg.err', '畫不出來（第 {l} 行）：{m}', { l: e.line, m: e.message }) : loc('dg.errNoLine', '畫不出來：{m}', { m: e && e.message });
         err.hidden = false;
         fig.setAttribute('data-view', 'source');
+    }
+
+    // 全螢幕: the same drawing again in a modal dialog on <body>. Esc closes it (the dialog does that itself),
+    // and focus goes back to the button that opened it.
+    var FULL = 0;
+    function openFull(from, code, line, pele) {
+        if (!doc || !doc.body || !doc.createElement) return;
+        var dlg = doc.createElement('dialog'), id = 'dg-full-t' + (++FULL), x;
+        dlg.className = 'dg-full';
+        dlg.setAttribute('aria-labelledby', id);
+        dlg.innerHTML = '<div class="dg-full-h"><h2 id="' + id + '">' + loc('dg.fullT', 'mermaid 流程圖 · 全螢幕') + '</h2>'
+            + '<button type="button" class="btn dg-full-x" data-dg-close>' + loc('dg.close', '關閉') + '</button></div>'
+            + '<div class="dg-full-b">' + fence(code, line) + '</div>';
+        dlg.addEventListener('click', function (e) {
+            var t = e && e.target;
+            if (t && t.closest && t.closest('[data-dg-close]')) dlg.close();
+        });
+        dlg.addEventListener('close', function () {
+            dlg.remove();
+            if (from && from.focus) from.focus();
+        });
+        doc.body.appendChild(dlg);
+        dlg.showModal();
+        x = dlg.querySelector('[data-dg-close]');
+        if (x && x.focus) x.focus();
+        draw(dlg, { pele: pele });
     }
 
     // draws one figure; returns a reader of its marks. Throws when the drawing fails (draw() puts the source back).
@@ -192,7 +220,7 @@
             [].forEach.call(pan.querySelectorAll('.pele-node.is-marked'), function (n) { toggle(n, true); });
         };
         fig.addEventListener('click', function (e) {
-            var t = e && e.target, g, z, v, c, fo;
+            var t = e && e.target, g, z, v, c, fo, fu;
             if (!t || !t.closest) return;
             g = t.closest('.pele-node[data-id]');
             if (g) { if (o.mark) toggle(g); return; }
@@ -206,6 +234,8 @@
                 fo.title = folded ? loc('dg.unfoldT', '圖框回到圖的高度，整張攤開') : loc('dg.foldT', '收合成一個視窗高，在框裡拖曳平移');
                 return;
             }
+            fu = t.closest('[data-dg-full]');
+            if (fu) { openFull(fu, code, fig.getAttribute('data-l'), pele); return; }
             z = t.closest('[data-dg-zoom]'); v = t.closest('[data-dg-view]'); c = t.closest('[data-dg-clear]');
             if (z && ctl) {
                 var k = z.getAttribute('data-dg-zoom');
