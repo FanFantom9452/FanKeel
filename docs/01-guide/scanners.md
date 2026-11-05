@@ -53,7 +53,7 @@ node <plugin>/scripts/input-check.js
 
 列出每個 session 都會讀進的檔——全域與專案的 `CLAUDE.md`、各專案的 `MEMORY.md`——由大到小，附位元組與估計 token，再列可以修剪的地方。只列，不失敗，不改檔。
 
-也會印出 hook 每輪注入的區塊大小（各階段的字元數與估計 token，對照 2,400 字元的上限），以及 `orient.js` 實際輸出的大小；量不到時印「not measured」。
+也會印出 hook 每輪注入的區塊大小（各階段的字元數，對照 2,400 字元的上限），以及 `orient.js` 實際輸出的大小；量不到時印「not measured」。
 
 ## 其他 `*-check`
 

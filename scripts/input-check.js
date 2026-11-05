@@ -248,7 +248,7 @@ function report(result) {
         lines.push('');
         lines.push('  injected on every prompt (hook block, sample entry; cap ' + n(b.cap) + ' chars):');
         if (b.sizes) {
-            for (const [stage, c] of Object.entries(b.sizes)) lines.push('    ' + stage.padEnd(8) + n(c).padStart(6) + ' chars  ~' + n(Math.ceil(c / 4)) + ' tok');
+            for (const [stage, c] of Object.entries(b.sizes)) lines.push('    ' + stage.padEnd(8) + n(c).padStart(6) + ' chars');
         } else lines.push('    block: not measured');
         if (b.orient !== undefined) {
             lines.push(b.orient ? '  orient.js output, once per session: ' + n(b.orient.chars) + ' chars  ~' + n(b.orient.tokens) + ' tok' : '  orient: not measured');

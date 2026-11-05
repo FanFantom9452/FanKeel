@@ -123,3 +123,24 @@ test('entryCount counts bullet lines and nothing else', () => {
   assert.equal(entryCount('# Memory\n\n- [A](a.md) — one\n* [B](b.md) — two\ntext\n  - [C](c.md) — three\n-\n'), 3);
   assert.equal(entryCount(''), 0);
 });
+
+test('report lists the per-stage injected block sizes against the cap', () => {
+  const { configDir, root } = fixture();
+  const result = scan(root, configDir);
+  const sizes = result.blocks.sizes;
+  assert.ok(sizes && Object.keys(sizes).length > 0, JSON.stringify(result.blocks));
+  const text = report(result);
+  assert.match(text, /injected on every prompt \(hook block, sample entry; cap 2,400 chars\):/);
+  for (const [stage, c] of Object.entries(sizes)) {
+    assert.ok(text.includes(stage.padEnd(8) + c.toLocaleString('en-US').padStart(6) + ' chars'), 'no line for ' + stage);
+  }
+});
+
+test('report prints the orient line only when measured: none, not measured, or its size', () => {
+  const { configDir, root } = fixture();
+  const base = scan(root, configDir);
+  const withOrient = (orient) => report({ ...base, blocks: { ...base.blocks, orient } });
+  assert.doesNotMatch(withOrient(undefined), /orient/);
+  assert.match(withOrient(null), /^ {2}orient: not measured$/m);
+  assert.match(withOrient({ chars: 3903, tokens: 976 }), /orient\.js output, once per session: 3,903 chars {2}~976 tok/);
+});
