@@ -13,6 +13,12 @@
         'dg.scaleT': 'Current scale; opens at 80% or more',
         'dg.group': 'Zoom this diagram',
         'dg.view': 'How to show this diagram',
+        'dg.room': 'Frame size',
+        'dg.fold': 'Fold',
+        'dg.unfold': 'Show all',
+        'dg.foldT': 'Hold the frame to one window height; drag inside it to pan',
+        'dg.unfoldT': 'Let the frame follow the whole drawing',
+        'dg.full': 'Full screen',
         'dg.diagram': 'Diagram',
         'dg.source': 'Source',
         'dg.pan': 'Mermaid diagram: drag to pan, Ctrl+wheel to zoom; the source is under "Source"',
@@ -38,13 +44,16 @@
     }
 
     function fence(code, line) {
-        return '<figure class="dg" data-mermaid data-l="' + Number(line) + '" data-view="source">'
+        return '<figure class="dg" data-mermaid data-l="' + Number(line) + '" data-view="source" data-block="gate-diagram">'
             + '<figcaption class="dg-bar"><span class="dg-k">mermaid</span>'
             + '<div class="dg-zoom" role="group" aria-label="' + loc('dg.group', '縮放這張圖') + '">'
             + '<button type="button" class="btn" data-dg-zoom="out">' + loc('dg.out', '縮小') + '</button>'
             + '<output data-dg-scale aria-live="polite" title="' + loc('dg.scaleT', '目前倍率；開啟時不小於 80%') + '">80%</output>'
             + '<button type="button" class="btn" data-dg-zoom="in">' + loc('dg.in', '放大') + '</button>'
             + '<button type="button" class="btn" data-dg-zoom="fit">' + loc('dg.fit', '看整張') + '</button></div>'
+            + '<div class="dg-room" role="group" aria-label="' + loc('dg.room', '圖框大小') + '">'
+            + '<button type="button" class="btn" data-dg-fold aria-pressed="false" title="' + loc('dg.foldT', '收合成一個視窗高，在框裡拖曳平移') + '">' + loc('dg.fold', '收合') + '</button>'
+            + '<button type="button" class="btn" data-dg-full aria-haspopup="dialog">' + loc('dg.full', '全螢幕') + '</button></div>'
             + '<div class="perseg dg-sw" role="group" aria-label="' + loc('dg.view', '這張圖怎麼顯示') + '"><span class="perseg-b">'
             + '<button type="button" data-dg-view="diagram" aria-pressed="false">' + loc('dg.diagram', '圖') + '</button>'
             + '<button type="button" data-dg-view="source" aria-pressed="true">' + loc('dg.source', '原始碼') + '</button></span></div></figcaption>'
@@ -183,10 +192,20 @@
             [].forEach.call(pan.querySelectorAll('.pele-node.is-marked'), function (n) { toggle(n, true); });
         };
         fig.addEventListener('click', function (e) {
-            var t = e && e.target, g, z, v, c;
+            var t = e && e.target, g, z, v, c, fo;
             if (!t || !t.closest) return;
             g = t.closest('.pele-node[data-id]');
             if (g) { if (o.mark) toggle(g); return; }
+            fo = t.closest('[data-dg-fold]');
+            if (fo) {
+                var folded = !fig.getAttribute('data-fold');
+                if (folded) fig.setAttribute('data-fold', '1'); else fig.removeAttribute('data-fold');
+                if (pan.style) pan.style.height = '';
+                fo.setAttribute('aria-pressed', String(folded));
+                fo.textContent = folded ? loc('dg.unfold', '展開全部') : loc('dg.fold', '收合');
+                fo.title = folded ? loc('dg.unfoldT', '圖框回到圖的高度，整張攤開') : loc('dg.foldT', '收合成一個視窗高，在框裡拖曳平移');
+                return;
+            }
             z = t.closest('[data-dg-zoom]'); v = t.closest('[data-dg-view]'); c = t.closest('[data-dg-clear]');
             if (z && ctl) {
                 var k = z.getAttribute('data-dg-zoom');
