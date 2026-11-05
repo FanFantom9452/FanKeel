@@ -259,3 +259,17 @@ test('diagram.css sizes the gate frame from those properties with no 85vh cap, f
     assert.match(css, /\.gt-frame \.dg\{[^}]*width:max\(100%,var\(--dg-want\)\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(ASSETS, 'mobile.css'), 'utf8'), /--dg-/);
 });
+
+test('diagram.css styles the full-screen dialog: safe-area insets, a pressed close, a 44px close on touch', () => {
+    const css = fs.readFileSync(path.join(ASSETS, 'diagram.css'), 'utf8');
+    assert.match(css, /\.dg-full\{[^}]*height:calc\(100dvh - 32px\)/);
+    assert.match(css, /\.dg-full\{[^}]*padding-bottom:env\(safe-area-inset-bottom\)/);
+    assert.match(css, /\.dg-full\{[^}]*padding-left:env\(safe-area-inset-left\)/);
+    assert.match(css, /\.dg-full\{[^}]*padding-right:env\(safe-area-inset-right\)/);
+    assert.match(css, /\.dg-full-h\{[^}]*env\(safe-area-inset-top\)/);
+    assert.match(css, /\.dg-full::backdrop\{/);
+    assert.match(css, /\.dg-full-x:active\{/);
+    assert.match(css, /\.dg-full-x\{[^}]*touch-action:manipulation/);
+    assert.match(css, /@media \(pointer:coarse\)\{\.dg-full-x\{[^}]*min-height:44px/);
+    assert.match(css, /\.dg-full \.dg-pan\{[^}]*flex:1/);
+});

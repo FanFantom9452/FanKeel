@@ -48,4 +48,18 @@
 /* before it is drawn (or when it cannot be) a fence is its source */
 .dg:not([data-drawn]) .dg-bar,.dg:not([data-drawn]) .dg-pan,.dg:not([data-drawn]) .dg-foot{display:none}
 .dg[data-view=diagram] .dg-src,.dg[data-view=source] .dg-pan,.dg[data-view=source] .dg-zoom,.dg[data-view=source] .dg-foot{display:none}
+/* 全螢幕: a modal dialog on <body> on a solid scrim; the drawing fills it and is drawn again there */
+.dg-full{box-sizing:border-box;width:calc(100vw - 32px);max-width:none;height:calc(100dvh - 32px);max-height:none;padding:0;padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);border:1px solid var(--rule2);border-radius:var(--r);background:var(--panel);color:var(--ink);box-shadow:var(--lift);overflow:hidden}
+.dg-full[open]{display:flex;flex-direction:column}
+.dg-full::backdrop{background:color-mix(in srgb,var(--term) 72%,transparent)}
+.dg-full-h{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--rule)}
+.dg-full-h h2{margin:0;flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4}
+.dg-full-x{min-height:32px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.dg-full-x:active{transform:scale(.97);transition:transform .12s ease-out}
+.dg-full-x:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.dg-full-b{flex:1;min-height:0;display:flex}
+.dg-full .dg{flex:1;display:flex;flex-direction:column;width:auto;margin:0;border:0;border-radius:0}
+.dg-full .dg-pan{flex:1;height:auto;min-height:0;resize:none}
+.dg-full .dg-room,.dg-full .dg-foot{display:none}
+@media (pointer:coarse){.dg-full-x{min-height:44px;height:44px;padding:0 12px}}
 @media (prefers-reduced-motion:reduce){.dg *{transition:none!important}}
