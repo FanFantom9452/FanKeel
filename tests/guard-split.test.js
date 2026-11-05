@@ -1,0 +1,80 @@
+'use strict';
+
+// docs/03-decisions/2026-11-06-away-queue.md: deletions are split by what git
+// can give back, an agent's own worktree and fankeel's scratch delete freely,
+// a heredoc's body is not a command, and a user who has left gets a queue.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { preanswerHit, preanswerStop, QUEUE_PREFIX, STOP_PREFIX } = require('../lib/guard.js');
+
+const PRE = { preanswer: { answers: { build: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
+const TREE = 'F:\\ymlab\\fankeel\\.claude\\worktrees\\agent-a3f9f741033cbc1c0';
+const MAIN = 'F:\\ymlab\\fankeel';
+const kind = (command, cwd) => preanswerHit(PRE, command, cwd);
+
+test('newly caught: clean, checkout --, restore, stash drop, worktree remove --force, reset with flags before --hard', () => {
+    assert.equal(kind('git clean -fd', MAIN), 'delete');
+    assert.equal(kind('git checkout -- lib/a.js', MAIN), 'delete');
+    assert.equal(kind('git checkout .', MAIN), 'delete');
+    assert.equal(kind('git restore lib/a.js', MAIN), 'delete');
+    assert.equal(kind('git stash drop', MAIN), 'delete');
+    assert.equal(kind('git stash clear', MAIN), 'delete');
+    assert.equal(kind('git worktree remove --force .claude/worktrees/agent-1', MAIN), 'delete');
+    assert.equal(kind('git reset -q --hard HEAD~1', MAIN), 'delete');
+    assert.equal(kind('git rm lib/a.js', MAIN), 'delete');
+    assert.equal(kind('git branch -d fk/abc12345', MAIN), 'delete');
+});
+
+test('still not caught: unstaging, switching branches, a soft reset, stash push', () => {
+    assert.equal(kind('git restore --staged lib/a.js', MAIN), null);
+    assert.equal(kind('git checkout -b fk/new', MAIN), null);
+    assert.equal(kind('git reset --soft HEAD~1', MAIN), null);
+    assert.equal(kind('git stash', MAIN), null);
+    assert.equal(kind('git worktree remove .claude/worktrees/agent-1', MAIN), null);
+});
+
+test('inside an agent worktree, a deletion that stays inside it runs', () => {
+    assert.equal(kind('git reset --hard 5eb09857de54d669d3b6aa2a2e0cb69e66056b24', TREE), null);
+    assert.equal(kind('git checkout -- lib/a.js && rm tests/old.test.js', TREE), null);
+    assert.equal(kind('git reset --hard 5eb0985 && cat F:/ymlab/fankeel/.fankeel/build/2026-11-03-x/task-7-brief.md', TREE), null);
+    assert.equal(kind('cd F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0 && git reset --hard 5eb0985', MAIN), null);
+    assert.equal(kind('cd /f/ymlab/fankeel/.claude/worktrees/agent-a45fb390c92df4c72 && git reset --hard 0fcbdb2', MAIN), null);
+});
+
+test('inside an agent worktree, a deletion that reaches outside it still stops', () => {
+    assert.equal(kind('cd F:/ymlab/fankeel && rm lib/a.js', TREE), 'delete');
+    assert.equal(kind('rm -rf "F:/ymlab/fankeel/lib"', TREE), 'delete');
+    assert.equal(kind('rm -rf ../../lib', TREE), 'delete');
+    assert.equal(kind('rm -rf $HOME/x', TREE), 'delete');
+    assert.equal(kind('git -C F:/ymlab/fankeel reset --hard HEAD~1', TREE), 'delete');
+    assert.equal(kind('git push origin HEAD', TREE), 'push');
+    assert.equal(kind('git merge main', TREE), 'merge');
+});
+
+test('anywhere, removing only fankeel scratch or temp runs', () => {
+    assert.equal(kind('rm -rf .fankeel/tmp/plancheck', MAIN), null);
+    assert.equal(kind('rm -rf F:/ymlab/fankeel/.fankeel/build/2026-10-30-spend-quota/task-2', MAIN), null);
+    assert.equal(kind('rm -rf /tmp/rz /tmp/rz2', MAIN), null);
+    assert.equal(kind('Remove-Item -Recurse -Force $env:TEMP\\fk-x', MAIN), 'delete');
+    assert.equal(kind('rm -rf "$TMP/x"', MAIN), null);
+    assert.equal(kind('rm -rf .fankeel/tmp/x docs/a.md', MAIN), 'delete');
+    assert.equal(kind('rm -rf .fankeel/tmp/x && rm docs/a.md', MAIN), 'delete');
+});
+
+test('a heredoc body is not a command, unless a shell reads it', () => {
+    assert.equal(kind("cat > x.js <<'EOF'\nconst rm = 1; // rm -rf everything\nEOF\nnode x.js", MAIN), null);
+    assert.equal(kind("cat > x.js <<'EOF' && rm docs/a.md\nhello\nEOF", MAIN), 'delete');
+    assert.equal(kind("bash <<'EOF'\nrm -rf x\nEOF", MAIN), 'delete');
+});
+
+test('the reason: a queue while leavingAt is set, the ask otherwise; the kind is the first backticked word', () => {
+    const away = Object.assign({ leavingAt: Date.now() }, PRE);
+    const queued = preanswerStop(away, 'git push origin main', MAIN);
+    assert.ok(queued.startsWith(QUEUE_PREFIX));
+    assert.equal(/`(\w+)`/.exec(queued)[1], 'push');
+    assert.match(queued, /還剩什麼/);
+    const asked = preanswerStop(PRE, 'git push origin main', MAIN);
+    assert.ok(asked.startsWith(STOP_PREFIX));
+    assert.equal(preanswerStop(away, 'git status', MAIN), null);
+});
