@@ -134,6 +134,7 @@ test('report lists the per-stage injected block sizes against the cap', () => {
   for (const [stage, c] of Object.entries(sizes)) {
     assert.ok(text.includes(stage.padEnd(8) + c.toLocaleString('en-US').padStart(6) + ' chars'), 'no line for ' + stage);
   }
+  assert.doesNotMatch(text, /chars\s+~\d[\d,]* tok/);
 });
 
 test('report prints the orient line only when measured: none, not measured, or its size', () => {
