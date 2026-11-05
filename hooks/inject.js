@@ -142,7 +142,7 @@ function main(raw) {
         if (speaks && !mine) {
             const stamp = new Date().toISOString();
             registry.replace(root, sessionId, {
-                stage: 'init', active: true, configDir: live.liveConfigDir() || undefined, started: stamp, updated: stamp,
+                stage: 'init', active: true, configDir: live.liveConfigDir() || undefined, host: live.liveHostId() || undefined, started: stamp, updated: stamp,
             });
         }
         // What CLAUDE.md and MEMORY.md cost every turn, for the init block's

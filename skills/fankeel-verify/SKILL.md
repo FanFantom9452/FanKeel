@@ -1,7 +1,7 @@
 ---
 name: fankeel-verify
 description: The verify stage — evidence before claims, requirements checked line by line, and the documents this change just made false. Use for the verify stage of a fankeel task, before claiming work is complete or passing, before a commit or PR, or when checking whether a change broke the documentation describing it.
-version: 0.168.0
+version: 0.169.0
 status: current
 last_verified: 2026-10-09
 source_of_truth: lib/stages.js, scripts/docs-check.js
@@ -77,7 +77,8 @@ the same rule as the table above. Find them with
 three says so in one line: `none declared`.
 
 The test row is `node <plugin>/scripts/suite.js --session <id> --fast`, and
-the last line it prints is what gets quoted. `--fast` runs `package.json`'s
+the last line it prints is what gets quoted. On red, `owned by` lines before it
+make the red gate Back to Build / Stay in Verify / 暫停 plus `通知鄰座`, as in fankeel-land's red-stops rule. `--fast` runs `package.json`'s
 `test:fast` — the suite without the tests named `@slow` — where there is one,
 and the whole `test` script where there is not, saying so. A fast record is
 not land's: land's `suite.js --check` refuses it by name, and land runs the

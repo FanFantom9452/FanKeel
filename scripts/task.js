@@ -651,7 +651,7 @@ function cmdStart(root, opts) {
         // `liveConfigDir`, not `claudeDir`: this names where the liveness file
         // is, and liveness is read from CLAUDE_CONFIG_DIR. `--claude-dir` moves
         // the badge and nothing else.
-        configDir: live.liveConfigDir() || undefined,
+        configDir: live.liveConfigDir() || undefined, host: live.liveHostId() || undefined,
         // The Claude Desktop worktree this session runs in, relative to the
         // root: its stage agents write their handoffs there (lib/handoff.js).
         checkout: checkoutFor(root, registry.launchRoot()) || undefined,
@@ -1459,7 +1459,7 @@ function cmdAdopt(root, opts) {
         // This session's, not the source's. The task moves between sessions and
         // the directory belongs to the session — the one giving it up may
         // already have exited.
-        configDir: live.liveConfigDir() || undefined,
+        configDir: live.liveConfigDir() || undefined, host: live.liveHostId() || undefined,
         // This session's own, matching `configDir` above — not copied from
         // `source`, because the version records which process wrote the
         // record and a fresh session may be running a different one.
