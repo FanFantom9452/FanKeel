@@ -33,7 +33,7 @@ naming both spellings.
 Add `--layout` to every shot below. Each guest row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
-(a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them.
+(a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition.
 
 1. Shoot the change: `node scripts/render.js --config [<render.json>]`. It
    prints the path of `index.json`, which lists every role × page with its
