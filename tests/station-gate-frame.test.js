@@ -216,3 +216,10 @@ test('the title button shows only where the clamp cut the title, and a click tog
     assert.equal(cut.btn.attrs['aria-expanded'], 'false');
     assert.equal(cut.btn.textContent, '看完整標題');
 });
+
+test('station.css applies .btn:hover only where a pointer can hover, and gives a pressed state to the rest', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'station.css'), 'utf8');
+    assert.doesNotMatch(css, /(^|\n)\.btn:hover\{/);
+    assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)\{\.btn:hover\{color:var\(--ink\);background:var\(--wash\)\}\}/);
+    assert.match(css, /\n\.btn:active\{[^}]*background:var\(--wash\)/);
+});

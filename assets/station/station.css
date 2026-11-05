@@ -239,7 +239,8 @@ table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 
 /* day panel */
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule2);background:transparent;border-radius:7px;padding:4px 10px;text-decoration:none;font-size:12.5px;cursor:pointer;color:var(--ink2)}
-.btn:hover{color:var(--ink);background:var(--wash)}
+@media (hover:hover) and (pointer:fine){.btn:hover{color:var(--ink);background:var(--wash)}}
+.btn:active{color:var(--ink);background:var(--wash)}
 .split{margin-bottom:18px}
 .split-h{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:6px}
 .split-bar{display:flex;height:14px;gap:2px}
