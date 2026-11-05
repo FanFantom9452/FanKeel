@@ -152,7 +152,7 @@ function main(raw) {
             }
         }
         // docs/03-decisions/2026-11-05-away-entrance.md: what this task waits
-        // for, read by the band, the Pane and the phone. Written before the ask
+        // for, read by the band, the Pane and the phone. Written after the ask
         // is out; a write that fails costs the summary, never the ask.
         // A denying scan verdict replaces the ask, so nothing is waiting then.
         const emitted = emitCommit(root, mine, payload, stop);

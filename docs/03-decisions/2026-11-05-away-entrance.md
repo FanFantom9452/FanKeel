@@ -14,8 +14,8 @@ last_verified: 2026-11-05
 - `node scripts/task.js away [<stage>[=暫停]...] --session <id>`：沒有站名就是現在這站到路線尾每一站都走 `(Recommended)`，`land=暫停` 之類沿用 `preanswer` 的語法。邏輯在 `lib/registry.js` 的 `leave` 與 `awayAnswers`，`task.js` 只做路線檢查。
 - 現在這站也預答：`hooks/gate.js` 的 `preanswerFor` 讀 `answers[stage]`，build 做到一半說要走，build 自己的 gate 也放行。11-03 寫的「只在 plan gate 問一次」仍是 plan gate 那題的規則；`away` 是另一個入口，不改那題。
 - `lib/context.js` 的離開題多第三個選項；`hooks/resume.js` 答到它時呼叫同一個 `leave`。第二個選項「要離開，繼續做」不變：擱題、壓縮、回來再問。
-- `hooks/mod.ts` 的 `tool.check` 對 Agent、Bash、PowerShell 各註冊一次，reason 以 `GATE_PREFIX` 或 `STOP_PREFIX`（`lib/guard.js`）開頭的 ask 標 `decider: 'person'`。
-- `hooks/guard.js` 發出硬停 ask 前寫 `stopped = { kind, command, at }`（`lib/registry.js` 的 `setStopped`，指令切 120 字）；`clearAway` 在使用者下一句話連 `leavingAt`、`awayAt` 一起清。
+- `hooks/mod.ts` 的 `tool.check` 註冊一次，matcher 是 Agent、Bash、PowerShell 三個工具的陣列，reason 以 `GATE_PREFIX` 或 `STOP_PREFIX`（`lib/guard.js`）開頭的 ask 標 `decider: 'person'`。
+- `hooks/guard.js` 發出硬停 ask 後寫（掃描擋下時不寫） `stopped = { kind, command, at }`（`lib/registry.js` 的 `setStopped`，指令切 120 字）；`clearAway` 在使用者下一句話連 `leavingAt`、`awayAt` 一起清。
 - 回來摘要讀 `leavingAt`、`preanswered`、`stopped` 三個欄位：band 第一列 head 之後一段、Pane 一塊 `away`、/m 卡片一個晶片與展開一列。兩邊各一份 renderer，因為 mod 與 lib 不能互相 require。
 - 鎖屏通知不做，留在 TODO「通知做回來，不走第三方」。
 
