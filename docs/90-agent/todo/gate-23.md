@@ -1,0 +1,8 @@
+---
+label: gate
+title: gate 檢查一次列出全部錯
+description: formatProblem 只回第一個錯，改成收集全部格式問題一次回報
+state: ready
+---
+
+來源：判決 docs/90-agent/judgements/2026-11-05-gate-json-by-script.md（使用者問 gate 的 question JSON 能不能改由腳本產生）。判官量了近 14 天 2,828 份站 agent 紀錄，每個 gate 平均被退 0.44–0.58 次；SBIR 那次改兩輪，是因為 lib/handoff.js 的 formatProblem 碰到第一個錯就回傳，第二個錯要等改完再退一次。要變成：formatProblem 與 ruleProblem 收集全部機械性問題，scripts/gate-check.js 與 hooks/gate-write.js 一次印出全部。注意 tests/gate-header-move.test.js 第 4 案斷言回報的是問題句欄位，改成全列後要讓它改成斷言清單的順序或內容。完成標準：一個 option one 與 option two 標籤大小寫都錯的 gate，gate-check 一次回報兩個問題。

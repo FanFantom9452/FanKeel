@@ -868,6 +868,8 @@ is corrected by the next one, not by rewriting this.
 | Brief: 三個任務的 skill 瘦身，有沒有刪到 fankeel 的核心概念？刪了什麼、會不會出問題？ | [90-agent/judgements/2026-11-04-slim-core-concepts.md](90-agent/judgements/2026-11-04-slim-core-concepts.md) — *judged 2026-11-04, fable* |
 | 判官 brief：評價最近幾個 FanKeel 優化 session（半成品） | [90-agent/judgements/2026-11-05-recent-optimizations-review.md](90-agent/judgements/2026-11-05-recent-optimizations-review.md) — *judged 2026-11-05, fable* |
 | 判官 brief：六個 FanKeel 優化 session 重判（帶使用者對上一份判決的回答） | [90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md](90-agent/judgements/2026-11-05-recent-optimizations-rejudge.md) — *judged 2026-11-05, fable* |
+| Brief 57 — Recent changes, then: is the "graphify vs FanKeel input" analysis right? | [90-agent/judgements/2026-11-05-recent-changes-and-input-shape.md](90-agent/judgements/2026-11-05-recent-changes-and-input-shape.md) — *judged 2026-11-05, fable* |
+| Brief 58 — Should a script write the `json gate` block instead of the stage agent? | [90-agent/judgements/2026-11-05-gate-json-by-script.md](90-agent/judgements/2026-11-05-gate-json-by-script.md) — *judged 2026-11-05, fable* |
 
 ## The five scanners
 
