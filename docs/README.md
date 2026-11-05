@@ -317,6 +317,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 前端設計先畫使用者地圖（11-03）定了什麼：survey 寫地圖並在 gate 確認，design 依角色排流程並聲明重構規模，mockup 標 data-roles 畫極端資料，render.js --layout 量溢出；放棄了什麼 | [decisions/2026-11-03-saas-user-map.md](03-decisions/2026-11-03-saas-user-map.md) — *繁體中文* |
 | 先問完、剩下自己跑（11-03）定了什麼：plan 結束時一次預答後面幾站，只存在這個 task；預答的 gate 帶答案過、標 preanswered，push、刪除、merge、啟動外部程式照停；放棄了什麼 | [decisions/2026-11-03-preanswered-gate.md](03-decisions/2026-11-03-preanswered-gate.md) — *繁體中文* |
 | 人離開的流程：一個入口（11-05）定了什麼：task.js away 一次寫 leavingAt 與現站起每站的預答，硬停的 ask 只有人能答並記 stopped，band、Pane 與手機各畫一行回來摘要；放棄了什麼 | [decisions/2026-11-05-away-entrance.md](03-decisions/2026-11-05-away-entrance.md) — *繁體中文* |
+| 人不在時硬停改排隊（11-06）定了什麼：leavingAt 有值時硬停 deny 並記進 stopped 清單附 description，回來寫 queued.sh 讓使用者多選；agent 自己 worktree 內與刪暫存不再硬停；放棄了什麼 | [decisions/2026-11-06-away-queue.md](03-decisions/2026-11-06-away-queue.md) — *繁體中文* |
 | Station 顯示 token 組成與每輪成本（11-04）定了什麼：花費頁 token-vs-usd 兩條 100% 堆疊條取自 days[]，session 頁 turn-cost 畫 context、每輪 USD 與壓縮標記，五種成分改色；放棄了什麼 | [decisions/2026-11-04-token-composition.md](03-decisions/2026-11-04-token-composition.md) — *繁體中文* |
 | Skill 文字瘦身（11-05）定了什麼：主 skill 只留程序、gate、invariant 與安全邊界，敘事搬 reference，PLUGIN_PATH 與 context.js add 單一來源；放棄了什麼 | [decisions/2026-11-05-skill-slim.md](03-decisions/2026-11-05-skill-slim.md) — *繁體中文* |
 | 手機頁緊湊化（11-04）定了什麼：緊湊列、gate 只能點進作答面板答、送出前保留 5 秒可復原且離線或連答不丟、機器面板新增電腦、掃 QR 可取消與點擊對焦；放棄了什麼 | [decisions/2026-11-04-mobile-compact.md](03-decisions/2026-11-04-mobile-compact.md) — *繁體中文* |
@@ -736,6 +737,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [前端設計先畫使用者地圖（11-03）：survey 寫地圖、design 依角色排流程並由使用者選重構規模、render.js 量溢出](03-decisions/2026-11-03-saas-user-map.md)
 - [先問完、剩下自己跑（11-03）：plan 結束時一次預答後面幾站，只存在這個 task，四類動作仍停下等人](03-decisions/2026-11-03-preanswered-gate.md)
 - [人離開的流程：一個入口（11-05）：task.js away 一次預答現站起每站，硬停交給人，回來摘要三行](03-decisions/2026-11-05-away-entrance.md)
+- [人不在時硬停改排隊（11-06）：硬停 deny 並排隊附 description，回來 queued.sh 多選，worktree 內與暫存刪除不再硬停](03-decisions/2026-11-06-away-queue.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
 - [手機頁緊湊化（11-04）：gate 點進去作答、送出前保留 5 秒可復原、新增電腦與點擊對焦](03-decisions/2026-11-04-mobile-compact.md)
