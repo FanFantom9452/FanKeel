@@ -272,4 +272,5 @@ test('diagram.css styles the full-screen dialog: safe-area insets, a pressed clo
     assert.match(css, /\.dg-full-x\{[^}]*touch-action:manipulation/);
     assert.match(css, /@media \(pointer:coarse\)\{\.dg-full-x\{[^}]*min-height:44px/);
     assert.match(css, /\.dg-full \.dg-pan\{[^}]*flex:1/);
+    assert.match(css, /prefers-reduced-motion:reduce\)\{[^}]*\.dg-full-x/);
 });

@@ -62,4 +62,4 @@
 .dg-full .dg-pan{flex:1;height:auto;min-height:0;resize:none}
 .dg-full .dg-room,.dg-full .dg-foot{display:none}
 @media (pointer:coarse){.dg-full-x{min-height:44px;height:44px;padding:0 12px}}
-@media (prefers-reduced-motion:reduce){.dg *{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.dg *,.dg-full-x{transition:none!important}}
