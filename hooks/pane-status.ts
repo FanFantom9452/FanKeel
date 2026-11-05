@@ -3,7 +3,7 @@
 // it under plain node. What each block holds is
 // docs/90-agent/plans/2026-10-12-pane-band-design.md section 3.
 
-import { WHERE, FLAG, GUARD, TODO, claimsOf } from './pane-band.ts'
+import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped } from './pane-band.ts'
 import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
 import { tokenLabel } from './pane-agents.ts'
 import type { AgentNode } from './pane-agents.ts'
@@ -454,10 +454,10 @@ export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang)
   const since = entry.leavingAt
   if (typeof since !== 'number' || !Number.isFinite(since)) return []
   const marks = Object.keys(record(entry.preanswered))
-  const stopped = record(entry.stopped)
+  const stopped = lastStopped(entry.stopped)
   const rows: Row[] = [row('away', title('away', say(lang, 'status.away', { n: mins(now - since) })))]
   rows.push(row('away', { text: cut(`· ${say(lang, 'status.passed', { s: marks.length ? marks.join(' ') : '—' })}`, inner) }))
-  if (typeof stopped.kind === 'string') rows.push(row('away', { text: cut(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') })}`, inner), color: FLAG, bold: true }))
+  if (stopped && typeof stopped.kind === 'string') rows.push(row('away', { text: cut(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') + (stopped.more > 0 ? ` +${stopped.more}` : '') })}`, inner), color: FLAG, bold: true }))
   return rows
 }
 

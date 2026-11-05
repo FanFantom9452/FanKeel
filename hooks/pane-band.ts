@@ -103,16 +103,24 @@ function shapes(): Shape[] {
 // (leavingAt). What ran without them (preanswered) and what waits for them
 // (stopped, hooks/guard.js). After the gate group, and the first group dropped
 // when the row does not fit: the Pane and the phone say the same three things.
+// docs/03-decisions/2026-11-06-away-queue.md: `stopped` is a list now, an older
+// record one object; the newest is drawn, with how many more wait behind it.
+// lib/registry.js stoppedOf is the same shape — the mod cannot require it.
+export function lastStopped(v: unknown): { kind?: unknown; command?: unknown; more: number } | null {
+  const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []
+  const last = list[list.length - 1]
+  return last && typeof last === 'object' ? { ...(last as { kind?: unknown; command?: unknown }), more: list.length - 1 } : null
+}
 const STOPPED_COLS = 40
 export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
   const since = entry.leavingAt
   if (typeof since !== 'number' || !Number.isFinite(since)) return []
   const marks = entry.preanswered && typeof entry.preanswered === 'object' ? Object.keys(entry.preanswered as Record<string, unknown>) : []
-  const stopped = entry.stopped && typeof entry.stopped === 'object' ? (entry.stopped as { kind?: unknown; command?: unknown }) : null
+  const stopped = lastStopped(entry.stopped)
   const segs: Seg[] = [{ text: say(lang, 'band.away', { n: minutes(now - since) }), backgroundColor: GUARD, color: INK, bold: true, gap: 2 }]
   if (marks.length) segs.push({ text: say(lang, 'band.passed', { s: marks.join(' ') }), color: GUARD, gap: 1 })
   if (stopped && typeof stopped.kind === 'string') {
-    const c = [...String(stopped.command ?? '')].slice(0, STOPPED_COLS).join('')
+    const c = [...String(stopped.command ?? '')].slice(0, STOPPED_COLS).join('') + (stopped.more > 0 ? ` +${stopped.more}` : '')
     segs.push({ text: say(lang, 'band.stopped', { k: stopped.kind, c }), color: FLAG, bold: true, gap: 1 })
   }
   return segs
