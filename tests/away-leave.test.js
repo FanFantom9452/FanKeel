@@ -51,15 +51,39 @@ test('leave on a stood-down entry writes nothing', () => {
   assert.equal(read(root).preanswer, undefined);
 });
 
-test('setStopped records the kind, the command cut to STOPPED_MAX, and when', () => {
+test('setStopped appends kind, the whole command, why, cwd, head and when', () => {
   const root = project();
   const long = 'git push origin ' + 'x'.repeat(200);
-  assert.equal(registry.setStopped(root, SID, 'push', long), true);
-  const s = read(root).stopped;
+  assert.equal(registry.setStopped(root, SID, 'push', long, { why: 'push the branch', cwd: 'F:/p', head: 'abc1234', queued: true }), true);
+  const [s] = registry.stoppedOf(read(root));
   assert.equal(s.kind, 'push');
-  assert.equal(s.command.length, registry.STOPPED_MAX);
-  assert.ok(long.startsWith(s.command));
+  assert.equal(s.command, long);
+  assert.equal(s.why, 'push the branch');
+  assert.equal(s.cwd, 'F:/p');
+  assert.equal(s.head, 'abc1234');
+  assert.equal(s.queued, true);
   assert.ok(Number.isFinite(s.at));
+});
+
+test('the same command from the same place is one entry, the newest; the list keeps the last STOPPED_LIST_MAX', () => {
+  const root = project();
+  registry.setStopped(root, SID, 'push', 'git push', { cwd: 'F:/p' });
+  registry.setStopped(root, SID, 'delete', 'rm a', { cwd: 'F:/p' });
+  registry.setStopped(root, SID, 'push', 'git push', { cwd: 'F:/p' });
+  assert.deepEqual(registry.stoppedOf(read(root)).map((e) => e.command), ['rm a', 'git push']);
+  for (let i = 0; i < registry.STOPPED_LIST_MAX + 5; i++) registry.setStopped(root, SID, 'delete', 'rm f' + i);
+  const list = registry.stoppedOf(read(root));
+  assert.equal(list.length, registry.STOPPED_LIST_MAX);
+  assert.equal(list[list.length - 1].command, 'rm f' + (registry.STOPPED_LIST_MAX + 4));
+});
+
+test('an older record holding one object reads as one entry; stoppedLine cuts and counts', () => {
+  assert.deepEqual(registry.stoppedOf({ stopped: { kind: 'merge', command: 'git merge', at: 3 } }).map((e) => e.kind), ['merge']);
+  assert.deepEqual(registry.stoppedOf({}), []);
+  assert.deepEqual(registry.stoppedOf({ stopped: [{ kind: 1 }] }), []);
+  assert.equal(registry.stoppedLine('git push', 1), 'git push');
+  assert.equal(registry.stoppedLine('git push', 3), 'git push (+2)');
+  assert.equal(registry.stoppedLine('x'.repeat(300), 1).length, registry.STOPPED_MAX);
 });
 
 test('clearAway takes stopped away with leavingAt and awayAt, and leaves preanswer', () => {
