@@ -817,6 +817,7 @@ function openingLines(root, id, data, values) {
     // passes — once here, for the same reason as the report rule above.
     const pre = require('../lib/stages.js').preanswerRule(data, __filename, id);
     if (pre) lines.push('', 'preanswer: ' + pre);
+    lines.push('', 'away: ' + require('../lib/stages.js').awayRule(__filename, id));
     if (data.stage === 'build') {
         const hands = handsLines(root, data);
         if (hands) lines.push(...hands);
@@ -1134,6 +1135,7 @@ function cmdTask(root, opts) {
         // (docs/03-decisions/2026-11-03-preanswered-gate.md).
         delete d.preanswer;
         delete d.preanswered;
+        delete d.stopped; delete d.leavingAt; delete d.awayAt;
         const route = normaliseRoute(d.route) || FULL_ROUTE.slice();
         d.route = route;
         d.stage = route[0];
@@ -1401,6 +1403,7 @@ function cmdDown(root, opts) {
         if (d.active !== true) { already = true; return false; }
         d.active = false;
         delete d.preanswer;
+        delete d.stopped; delete d.leavingAt; delete d.awayAt;
         return true;
     });
     if (!data) fail('No entry for this session under ' + root);
@@ -1776,28 +1779,50 @@ function cmdLand(root, opts) {
 // `<stage>=暫停` takes the pause option instead. Written on this record
 // only; lib/guard.js stops PREANSWER_STOPS while it is set, and `task` and
 // `down` clear it.
-function cmdPreanswer(root, opts) {
-    const id = requireSession(opts);
-    const current = registry.readSession(root, id);
-    if (!current || current.active !== true) fail('No active entry for this session under ' + root);
-    const route = normaliseRoute(current.route) || FULL_ROUTE;
+function stageAnswers(words, route, verb) {
     const { PREANSWER_RECOMMENDED } = require('../lib/stages.js');
     const { PAUSE } = require('../lib/handoff.js');
     const answers = {};
-    for (const word of opts.positional) {
+    for (const word of words) {
         const at = word.indexOf('=');
         const stage = (at > 0 ? word.slice(0, at) : word).trim().toLowerCase();
         const label = at > 0 ? word.slice(at + 1).trim() : PREANSWER_RECOMMENDED;
-        if (!stage || !label) fail('preanswer takes <stage> or <stage>=暫停, one per stage: ' + word);
+        if (!stage || !label) fail(verb + ' takes <stage> or <stage>=暫停, one per stage: ' + word);
         if (!route.includes(stage)) fail('`' + stage + '` is not on this task\'s route (' + route.join(',') + ').');
         if (label !== PREANSWER_RECOMMENDED && !PAUSE.test(label)) {
             fail('`' + word + '`: a pre-answered gate takes its (Recommended) option — give the bare stage (' + stage + ') — or a pause option (' + stage + '=暫停).');
         }
         answers[stage] = label;
     }
+    return answers;
+}
+
+function cmdPreanswer(root, opts) {
+    const id = requireSession(opts);
+    const current = registry.readSession(root, id);
+    if (!current || current.active !== true) fail('No active entry for this session under ' + root);
+    const route = normaliseRoute(current.route) || FULL_ROUTE;
+    const answers = stageAnswers(opts.positional, route, 'preanswer');
     if (!Object.keys(answers).length) fail('Give one stage per pre-answered gate, e.g. verify audit land');
     if (!registry.setPreanswer(root, id, answers)) fail('Could not write the entry.');
     return 'fankeel — preanswer: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
+        + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
+}
+
+// docs/03-decisions/2026-11-05-away-entrance.md: the one entrance for a user
+// who is leaving. No stage word: this stage and every later one take their
+// (Recommended) option; stage words take `preanswer`'s syntax. One write
+// (lib/registry.js leave): leavingAt and the pre-answers together.
+function cmdAway(root, opts) {
+    const id = requireSession(opts);
+    const current = registry.readSession(root, id);
+    if (!current || current.active !== true) fail('No active entry for this session under ' + root);
+    const route = normaliseRoute(current.route) || FULL_ROUTE;
+    const answers = opts.positional.length
+        ? stageAnswers(opts.positional, route, 'away')
+        : registry.awayAnswers(route, current.stage);
+    if (!registry.leave(root, id, answers)) fail('Could not write the entry.');
+    return 'fankeel — away: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
 }
 
@@ -1862,6 +1887,7 @@ const COMMANDS = {
     release: cmdRelease,
     land: cmdLand,
     preanswer: cmdPreanswer,
+    away: cmdAway,
     intends: cmdIntends,
 };
 
@@ -1888,6 +1914,8 @@ const USAGE = [
     '  preanswer <stage>[=暫停]...       these later gates take their (Recommended) option, or pause;',
     '                                    none marked is asked; push, deletions, land\'s merge and',
     '                                    launching programs still ask',
+    '  away [<stage>[=暫停]...]          leaving: this stage and every later gate take their',
+    '                                    (Recommended) option, or the stages given; hard stops still ask',
     '  intends <plan-or-design>          the files it names become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
     '  down                              stand the task down; never deletes',
