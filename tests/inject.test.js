@@ -689,3 +689,52 @@ test('a page write error longer than 65 characters is cut to 65 on the station l
   assert.ok(line, 'no unwritten-page station line in: ' + text);
   assert.equal(line[1].length, 65, 'the error shown was: ' + line[1]);
 });
+
+// The per-turn block is paid for on every prompt, so its three path lists are
+// capped; the registry keeps every path, only the display is shortened.
+const names = (n, dir) => Array.from({ length: n }, (_, i) => (dir || 'src') + '/f' + (i + 1) + '.js');
+
+test('seen with more than five paths shows the first five and the total', () => {
+  const root = tmp('fankeel-hook-');
+  seed(root, MINE, { seen: names(8) });
+  const text = context(run({ session_id: MINE, cwd: root, prompt: 'carry on' }));
+  assert.match(text, /^seen: src\/f1\.js, src\/f2\.js, src\/f3\.js, src\/f4\.js, src\/f5\.js … 8 total  \(weak: from git, no writer\)$/m);
+  assert.equal(text.includes('src/f6.js'), false);
+});
+
+test('paths under .fankeel/ are not displayed but the registry still holds them', () => {
+  const root = tmp('fankeel-hook-');
+  seed(root, MINE, { seen: ['.fankeel/tmp/a', 'real.js'], claims: ['.fankeel/build/x.md', 'mine.js'] });
+  const text = context(run({ session_id: MINE, cwd: root, prompt: 'carry on' }));
+  assert.match(text, /^seen: real\.js  \(weak/m);
+  assert.match(text, /^touched: mine\.js$/m);
+  assert.equal(text.includes('.fankeel/tmp/a'), false);
+  assert.equal(text.includes('.fankeel/build/x.md'), false);
+  const e = readEntry(root, MINE);
+  assert.ok(e.seen.includes('.fankeel/tmp/a'));
+  assert.ok(e.claims.includes('.fankeel/build/x.md'));
+});
+
+test('a list holding only .fankeel/ paths emits no line', () => {
+  const root = tmp('fankeel-hook-');
+  seed(root, MINE, { seen: ['.fankeel/tmp/a'], claims: ['.fankeel/build/x.md'] });
+  const text = context(run({ session_id: MINE, cwd: root, prompt: 'carry on' }));
+  assert.doesNotMatch(text, /^seen:/m);
+  assert.doesNotMatch(text, /^touched:/m);
+});
+
+test('touched with more than five claims shows the newest five and the total', () => {
+  const root = tmp('fankeel-hook-');
+  seed(root, MINE, { claims: names(8) });
+  const text = context(run({ session_id: MINE, cwd: root, prompt: 'carry on' }));
+  assert.match(text, /^touched: src\/f4\.js, src\/f5\.js, src\/f6\.js, src\/f7\.js, src\/f8\.js … 8 total$/m);
+});
+
+test('a neighbour touched list in also in progress is capped to the newest five', () => {
+  const root = tmp('fankeel-hook-');
+  seed(root, MINE);
+  seed(root, THEIRS, { task: 'rewrite the installer', scope: ['install.ps1'], claims: names(8, 'lib') });
+  const text = context(run({ session_id: MINE, cwd: root }));
+  assert.match(text, /\(touched: lib\/f4\.js, lib\/f5\.js, lib\/f6\.js, lib\/f7\.js, lib\/f8\.js … 8 total\)/);
+  assert.equal(text.includes('lib/f3.js'), false);
+});
