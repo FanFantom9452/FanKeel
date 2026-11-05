@@ -16,13 +16,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const registry = require('../lib/registry.js');
-const { checkoutFor } = require('../lib/handoff.js');
+const { checkoutFor, dirFor } = require('../lib/handoff.js');
 const live = require('../lib/live.js');
 const badge = require('../lib/badge.js');
 const station = require('../lib/station.js');
 const context = require('../lib/context.js');
 const { render, renderInit, PLUGIN_ROOT } = require('../lib/render.js');
-const { guardMode, sharedWith } = require('../lib/guard.js');
+const { guardMode, sharedWith, headAt } = require('../lib/guard.js');
+const { queuedOf, queuedScript, queuedLine } = require('../lib/queued.js');
 const { positionIn } = require('../lib/stages.js');
 const { claimWrites } = require('../lib/dirty.js');
 const profileLib = require('../lib/profile.js');
@@ -272,6 +273,23 @@ function main(raw) {
     const back = !notice && typeof mine.awayAt === 'number';
     const BACK = 'fankeel: the user is back. Before anything else, ask again with AskUserQuestion the question held while they were away.';
 
+    // docs/03-decisions/2026-11-06-away-queue.md: the user is back, and what was
+    // queued while they were away goes to them before clearAway below forgets
+    // it. A failed write costs the script and the line, never the injection.
+    let queued = '';
+    if (!notice) {
+        try {
+            const list = queuedOf(mine);
+            const dir = list.length ? dirFor(root, mine) : null;
+            if (dir) {
+                const file = path.join(dir, 'queued.sh').replace(/\\/g, '/');
+                fs.mkdirSync(dir, { recursive: true });
+                fs.writeFileSync(file, queuedScript(list, headAt) + '\n');
+                queued = '\n' + queuedLine(list.length, file);
+            }
+        } catch (e) { /* housekeeping */ }
+    }
+
     // §6: the station's serve.json, for the gate page and phone lines. A file
     // read, never a probe; `FANKEEL_SERVE=off` (the tests) reads none.
     let serve = null;
@@ -287,7 +305,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: render({ mine: { sessionId, data: mine }, others: alive, now, root, launch, transcript: payload.transcript_path, unclaimed, profile, serve }) + (back ? '\n' + BACK : ''),
+            additionalContext: render({ mine: { sessionId, data: mine }, others: alive, now, root, launch, transcript: payload.transcript_path, unclaimed, profile, serve }) + (back ? '\n' + BACK : '') + queued,
         },
     }));
 
