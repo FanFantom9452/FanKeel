@@ -7,7 +7,7 @@ last_verified: 2026-11-06
 
 一句話：`leavingAt` 有值時，預答 task 的硬停不再 `ask` 一個不在的人，而是 `deny` 並記進 `stopped` 清單（附 agent 自己的 `description`、`cwd` 與 HEAD），工作繼續；使用者回來的第一句話寫出 `queued.sh`（每條都註解掉），controller 列給使用者多選要跑哪幾條。agent 自己的 worktree 內的刪除與刪 fankeel 暫存不再是硬停。
 
-修訂 [2026-11-03 先問完、剩下自己跑](2026-11-03-preanswered-gate.md) 的「硬停等人」（:8、:17）與 [2026-11-05 人離開的一個入口](2026-11-05-away-entrance.md) 的「`stopped = { kind, command, at }`」（:18）。來由在 docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md 與 task-20261105T221424 的 design 紀錄。
+修訂 [2026-11-03 先問完、剩下自己跑](2026-11-03-preanswered-gate.md) 的「硬停等人」（:8、:19）與 [2026-11-05 人離開的一個入口](2026-11-05-away-entrance.md) 的「`stopped = { kind, command, at }`」（:20）。來由在 docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md 與 task-20261105T221424 的 design 紀錄。
 
 ## 決定
 
@@ -20,7 +20,7 @@ last_verified: 2026-11-06
 ## 為什麼
 
 - 2026-11-04 夜 verify agent 因 git push 停了 40 分鐘：`ask` 交給 `decider: 'person'` 是等人，不是拒絕；人不在時整條線停住。
-- 30 個 session（10-29～11-05，22,307 次 shell 呼叫）若全程預答，delete 會攔 632 次：464 次是 implementer 在自己的 worktree `git reset --hard` 歸零，48 次刪暫存，28 次是 heredoc 內文誤判；真正在主 checkout 刪東西的約 92 次。不細分，人一離開 build 幾乎每個 task 都會卡。
+- 30 個 session（10-29～11-05，22,307 次 shell 呼叫）若全程預答，delete 會攔 632 次。其中 464 次是 implementer 在自己的 worktree `git reset --hard` 歸零，48 次刪暫存，28 次是 heredoc 內文誤判；真正在主 checkout 刪東西的約 92 次。不細分，人一離開 build 幾乎每個 task 都會卡。
 - `description` 是 agent 每次呼叫 shell 本來就寫的，拿它當「這條在做什麼」不必多一個步驟。
 
 ## 放棄了什麼
