@@ -1079,7 +1079,9 @@ async function serve(opts) {
             // The TokenBar: this session's last usage against its profile's compact.at, and the
             // newest 5h / 7d row hooks/pane.ts wrote for it. quota.js's limitsText reads every
             // session's file in the root, so only this one's tail is read here.
-            got.context = mobile.contextOf(contextLib.inspect(detail.transcriptOf(configDir, got.id)), profile.read(got.root, configDir).values['compact.at']);
+            // station-accounts: read the transcript from the session's recorded config dir, as the talk route does.
+            const phoneRow = sharedModel().registries.flatMap((r) => r.sessions).find((s) => s.sessionId === got.id);
+            got.context = mobile.contextOf(contextLib.inspect(detail.transcriptOf(phoneRow && phoneRow.configDir ? phoneRow.configDir : configDir, got.id)), profile.read(got.root, configDir).values['compact.at']);
             got.limits = mobile.limitsOf(contextLib.readTail(path.join(got.root, '.fankeel', 'build', 'limits', got.id + '.jsonl'), 16 * 1024));
             return send(200, 'application/json', JSON.stringify(got), noStore);
         }
