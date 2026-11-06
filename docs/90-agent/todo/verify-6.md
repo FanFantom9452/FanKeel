@@ -1,0 +1,12 @@
+---
+label: verify
+title: verify 每輪都要派 adversary
+description: verify 沒派 adversary 就送出 gate，自己的探針被當成對手
+state: decision
+---
+
+來源：跨 session 回顧 docs/90-agent/records/2026-11.md#x-2026-11-06。使用者 2026-11-06 裁定全部先記成 TODO，之後交給判官分析並一起討論，不直接套用。
+
+出現在 739fa960 turn 51（「adversary: 沒有派。理由是本輪的證據全是套件與 docs-check」）與 7ca77e38 turn 9（「我自己用探測腳本讀方法與邊界，沒有另派 reviewer」），共 2 個 bundle。739fa960 當時已提過一段修改但沒有處置紀錄，verify skill 目前仍無此句。回顧給的修改是在 skills/fankeel-verify/SKILL.md 的 adversary 段加：每輪都派，只有套件與 docs-check 的表也派，自己的探針是證據不是對手，「沒派」是擋 gate 的缺口。
+
+要做成：判官確認這條規則該寫在 skill 還是由 gate-check.js 擋；完成條件是 verify 報告不再出現沒派 adversary 卻推薦前進。
