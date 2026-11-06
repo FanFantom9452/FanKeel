@@ -571,6 +571,8 @@ above.
 
 The `docs-check:` line of the output says what came of it.
 
+The report's own records copy (`docs/90-agent/records/<task>/`) is a docs page too: before closing, rerun `node --test tests/sources-doc.test.js`, or do not cite a judgement or report id in the build report that would need a new `Cited by` row entry (2026-11-07: the second build report cited a judgement page and verify found the test red).
+
 ## Rulings, not stalls
 
 A running plan does not wait on a person. Conflicts, ambiguities, plan defects —
