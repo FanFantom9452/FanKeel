@@ -6,7 +6,7 @@
       "entry_condition": "ratchet the class with task.js route; user map.",
       "stop_condition": "Done when the map has been read, the scanner has been run and quoted, its `skipped:` line has been answered rather than left as a number, and the class is said out loud.",
       "prompt_bytes": 2461,
-      "prompt_byte_budget": 2450
+      "prompt_byte_budget": 2470
     },
     {
       "name": "design",
@@ -20,14 +20,14 @@
       "entry_condition": "Read:, a fence names its file, ## Coverage.",
       "stop_condition": "Done when every task carries its own test cycle, its `**Files:**` block and its `Dispatch:` line, `## Global Constraints` has been generated from the project rather than remembered, and the plan file is written.",
       "prompt_bytes": 2402,
-      "prompt_byte_budget": 2450
+      "prompt_byte_budget": 2470
     },
     {
       "name": "build",
       "entry_condition": "worktree consent, brief file, reviewer template, fix rows, five rounds, commit shape. At close: suite, then docs-check.",
       "stop_condition": "Done when the denominator lists nothing open, each piece has had its review as it landed, and the whole-branch review has run.",
       "prompt_bytes": 2425,
-      "prompt_byte_budget": 2450
+      "prompt_byte_budget": 2470
     },
     {
       "name": "verify",

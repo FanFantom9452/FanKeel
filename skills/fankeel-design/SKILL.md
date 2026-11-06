@@ -168,14 +168,12 @@ item's blocks at once. Either way the page reloads — a
 kept edit flashes its blocks, a stray one is put back and the page marks the
 blocks it touched.
 
-**A review before the gate.** When the mockup comes back and its lint is clean, dispatch
-`subagent_type: fankeel:fankeel-render-reviewer` (its file pins `sonnet`) with the mockup's path as the
-page, the ask, and the lint output; save its return under `.fankeel/build/task-<started>/mockup-review.md`.
-`polish` goes back to the mockup agent once with its fixes and is reviewed once more; `rework` is
-asked of the user before anything is redrawn. The design's gate block carries one line,
-`quality: <ship|polish|rework> — <file>`, and a gate with no such line is not ready to ask.
+**A review before the gate.** Once the mockup's lint is clean, dispatch
+`subagent_type: fankeel:fankeel-render-reviewer` on it; save its return as
+`.fankeel/build/task-<started>/mockup-review.md`. `polish` goes back to the mockup agent once;
+`rework` is asked of the user. The gate carries `quality: <ship|polish|rework> — <file>`.
 
-Random and live data are the project's to seed. Where `render.json` declares no seed, suggest one once in the design (a seed or test flag that fixes the data); it never blocks build.
+Where `render.json` declares no seed, suggest one once; it never blocks build.
 
 **One way through the gate.** A frontend design always draws the mockup, and
 the mockup always carries the tune overlay; the user's OK at the gate approves
