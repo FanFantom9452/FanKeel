@@ -19,6 +19,8 @@
 
 ## 2. skill 按需（D）
 
+Struck: 2026-11-06 plan 站使用者選「只做 A，D 撤掉」——`## Calibration` 的成因表與 `What delegation costs` 的理由已在 2026-11-04 skill 瘦身搬進 `subagents.md`、`rationale-build.md`；剩下的五條規則由 `tests/render.test.js` 守，rationalizations 表在 11-04 plan 明定不動；`### Dispatch by default` 與 registry 段是主 session 非受控段要照做的程序。以下保留原文作紀錄。
+
 - `skills/fankeel/SKILL.md` 的 `### Dispatch by default, never the filtering` → `docs/90-agent/reference/subagents.md`；`## The stages, and the route through them` 的逐站說明 → 各站 skill 與 `station.md`，只留 route 表與 gate 形狀；`## Calibration` → `subagents.md:1040`；`## The registry` → `registry.md`。每處留三行 stub，寫明「需要時讀 <path>#<heading>」。
 - `skills/fankeel-build/SKILL.md` 的 `## Common rationalizations` 加上 `## What delegation costs` 的理由段 → `docs/90-agent/reference/rationale-build.md`。
 - `tests/skills.test.js:493,517,531,1372-1379` 的斷言改成指向新位置。
@@ -31,11 +33,8 @@
 | lib/registry.js | `touch` 接受並寫入 `machine` 欄 | implementer, sonnet |
 | tests/inject-machine.test.js（新） | 下列五種情況 | implementer, sonnet |
 | docs/90-agent/reference/registry.md | `:775-784`「before every prompt」改寫成機器輪的規則 | implementer, sonnet |
-| skills/fankeel/SKILL.md、docs/90-agent/reference/subagents.md、station.md、registry.md | 搬四段、留 stub | implementer, sonnet |
-| skills/fankeel-build/SKILL.md、docs/90-agent/reference/rationale-build.md | 搬一段 | implementer, sonnet |
-| tests/skills.test.js | 斷言跟著搬 | implementer, sonnet |
 
-proves it done: 新的 `tests/inject-machine.test.js`。受控 build 的 entry 配上一份假 transcript：最後一筆 user 是 `peer` → 輸出少於 900 字元，含「Print a returned path」，不含「TODO wanted」；`human` → 全文；同一個 uuid 第二次 → 全文；第 10 次機器事件 → 全文；`dropped` 變了 → 全文。這五個現在都會失敗。另外 `tests/skills.test.js` 搬完後全綠、`docs-check` 沒有新增斷參照。
+proves it done: 新的 `tests/inject-machine.test.js`。受控 build 的 entry 配上一份假 transcript：最後一筆 user 是 `peer` → 輸出少於 900 字元，含「Print a returned path」，不含「TODO wanted」；`human` → 全文；同一個 uuid 第二次 → 全文；第 10 次機器事件 → 全文；`dropped` 變了 → 全文。這五個現在都會失敗。（plan 站修正：實測機器輪要用的規則在 build 為 1,279 字元，門檻改為參考 root 1,400、暫存 root 1,600，見 plan Coverage 末列。）另外 `tests/skills.test.js` 搬完後全綠、`docs-check` 沒有新增斷參照。
 against the map: `.fankeel/map.md:52` 寫 inject.js 是「the block on every prompt」，land 重寫地圖時要跟著改；`docs/90-agent/reference/registry.md:775-784` 在本設計的檔案表裡；其他沒有衝突。
 unverified: transcript 裡最後那筆 user 在 UserPromptSubmit 觸發時是否已經寫進去——survey 量到多數是先寫入，但有反例，所以設計成判斷不出來就給全文。
 spec: in chat，build handoff 就是本檔；路線已加回 `plan`，因為 A 與 D 不共用檔案，是兩塊獨立工作。
