@@ -167,11 +167,29 @@
             return '<section class="rec" data-block="record" aria-labelledby="rec-h"><h3 class="rec-h" id="rec-h">' + recTitle() + '</h3>'
                 + '<dl class="rec-f">' + recordRows(r.fields, 'rec') + '</dl>' + recordSrc(r, 'rec') + '</section>';
         }
+        // station-74: the small card under the record (lib/taskcard.js): route and the stages walked, the
+        // last gate and its answer, what stopped, the record, the merge, the suite, the judgements, what is left behind.
+        function cardRows(c, cls) {
+            var none = loc('rec.cardNone', '無');
+            var row = function (label, v) { return '<div class="' + cls + '-r"><dt>' + label + '</dt><dd>' + v + '</dd></div>'; };
+            var s = c.suite;
+            return row(loc('rec.cardRoute', '路線'), esc(c.walked.length ? c.walked.join(' → ') : c.route.join(' → ')) || none)
+                + row(loc('rec.cardGate', '最後一道 gate'), c.gate ? esc(c.gate.stage + ' ' + c.gate.header + ' → ' + (c.gate.picked == null ? loc('rec.cardUnanswered', '未回') : c.gate.picked)) : none)
+                + row(loc('rec.cardStopped', '停住／排隊'), c.stopped.length ? c.stopped.map(function (e) { return esc((e.queued ? '[' + loc('rec.cardQueued', '排隊') + '] ' : '') + e.kind + ': ' + e.command); }).join('<br>') : none)
+                + row(loc('rec.cardMerge', '合併'), c.merge ? '<span class="mono">' + esc(c.merge.sha) + '</span> ' + esc(c.merge.stat) : none)
+                + row(loc('rec.cardSuite', 'suite'), s ? esc((s.ok ? loc('rec.cardPass', '過') : loc('rec.cardRed', '紅')) + ' ' + s.pass + ' pass / ' + s.fail + ' fail (' + s.command + ')') : none)
+                + row(loc('rec.cardJudgements', 'judgements'), c.judgements.length ? c.judgements.map(function (n) { return '<span class="mono">' + esc(n) + '</span>'; }).join('<br>') : none)
+                + row(loc('rec.cardLeft', '殘留'), c.leftover.branch || c.leftover.worktree ? esc((c.leftover.branch ? c.leftover.name : '') + (c.leftover.branch && c.leftover.worktree ? ' · ' : '') + (c.leftover.worktree ? 'worktree' : '')) : none);
+        }
+        function cardHtml(c, cls) {
+            return c ? '<section class="panel ' + cls + '" data-block="task-card" aria-label="' + esc(loc('rec.cardTitle', '任務卡')) + '"><div class="h2">' + esc(loc('rec.cardTitle', '任務卡')) + '</div>'
+                + '<dl class="' + cls + '-f">' + cardRows(c, cls) + '</dl></section>' : '';
+        }
         function recordPageHtml(s) {
             var r = s && s.record;
             if (!r || !r.fields) return '<p class="recp-none" data-block="record-page-none">' + recordNone(s) + '</p>';
             return '<section class="panel recp" data-block="record-page" aria-labelledby="recp-h"><div class="h2" id="recp-h">' + recTitle() + '</div>'
-                + '<dl class="recp-f">' + recordRows(r.fields, 'recp') + '</dl>' + recordSrc(r, 'recp') + '</section>';
+                + '<dl class="recp-f">' + recordRows(r.fields, 'recp') + '</dl>' + recordSrc(r, 'recp') + '</section>' + cardHtml(s.card, 'recp');
         }
         // A task's Chartroom boards (lib/board.js), drawn by the served station at
         // GET /station/board/<id>/<name>.svg — the mockup's data-block="boards".
@@ -206,7 +224,7 @@
             focusHref: focusHref, tdShow: tdShow, dashTodoName: dashTodoName, dashParts: dashParts, dashByProj: dashByProj,
             dashTokens7: dashTokens7, dashModels: dashModels, stageCost: stageCost, recLabel: recLabel, recTitle: recTitle,
             recordRows: recordRows, recordNone: recordNone, recordSrc: recordSrc, recordHtml: recordHtml,
-            recordPageHtml: recordPageHtml, boardsHtml: boardsHtml, listAskRow: listAskRow, dispatchUi: dispatchUi };
+            recordPageHtml: recordPageHtml, cardHtml: cardHtml, boardsHtml: boardsHtml, listAskRow: listAskRow, dispatchUi: dispatchUi };
     }
     var api = { make: make };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
