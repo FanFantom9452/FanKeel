@@ -66,7 +66,6 @@ nothing can run. **Read the file, not only the
 summary.** What it holds that nothing else does: the signpost file's navigation
 table, the filing declared in `docs.json`, what each directory is for, and every
 page's declared status.
-`orient.js` and `survey.js` both print `map: generated at HEAD <hash>, N commits behind HEAD` with the newest five. Past `MAP_BEHIND_MAX` (10) `survey.js` rebuilds the map itself and says so; at or under it, read the commits listed before trusting the map on anything they touch.
 
 The directory tree is the one to read first. It is lifted from the project's own
 README — the file among `CLAUDE.md`, `AGENTS.md` and `README.md` that draws one,
@@ -437,10 +436,10 @@ entries.
 
 planned, not built: <pages or "none">
 not found: <unmatched terms>
-unknown: <to confirm or "none">
+unknown: <needs confirming, or "none">
 skipped: <what, why — not N>
-users: <path or "none — <why>">
-considerations: stops=<hard-stop classes or none>; away=<yes|no>; neighbours=<paths or none>
+users: <path, or "none — <why>">
+considerations: stops=<class|none>; away=<y|n>; neighbours=<path|none>
 class: <class> — <why>
 route: <unchanged, or the task.js route line>
 then AskUserQuestion
@@ -449,4 +448,4 @@ then AskUserQuestion
 Under 120 words of your own; a patrol's entry list is findings and does not count toward them. Option one on the question is the approval: say what
 accepting the classification accepts, not just which stage comes next. Before asking, write this report to
 `.fankeel/build/task-<started>/survey.md` ending in a ```` ```json gate ```` block
-holding the exact questions; `hooks/gate.js` refuses the gate otherwise. Before the gate, run `node <plugin>/scripts/survey.js --check-report .fankeel/build/task-<started>/survey.md`; it exits 1 while the considerations row is missing or has an empty field.
+holding the exact questions; `hooks/gate.js` refuses the gate otherwise.
