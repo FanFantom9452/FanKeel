@@ -152,10 +152,36 @@ function buildArgs(meta, opts) {
     return args;
 }
 
+// The case's `claude` may leave a grandchild holding the temp directory for a
+// moment after the run returns, and Windows answers a delete of an open
+// directory with EPERM. The delete is retried with a growing wait, and when it
+// still fails the answer is a line for the report: a cleanup problem must not
+// replace the case's own result by throwing out of `finally`.
+const CLEAN_TRIES = 5;
+const CLEAN_WAIT_MS = 200;
+
+function sleepSync(ms) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function removeDir(dir, rm = fs.rmSync, sleep = sleepSync) {
+    let last = null;
+    for (let i = 0; i < CLEAN_TRIES; i += 1) {
+        try {
+            rm(dir, { recursive: true, force: true });
+            return null;
+        } catch (e) {
+            last = e;
+            if (i < CLEAN_TRIES - 1) sleep(CLEAN_WAIT_MS * (i + 1));
+        }
+    }
+    return 'could not remove ' + dir + ' after ' + CLEAN_TRIES + ' tries: ' + (last.code || last.message);
+}
+
 function runOnce(c, opts) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-eval-'));
     const meta = c.prompt.meta;
-    const out = { graders: [], toolCalls: 0, lastMessage: '', exit: null, error: null, cost: null, dir };
+    const out = { graders: [], toolCalls: 0, lastMessage: '', exit: null, error: null, cost: null, dir, cleanupError: null };
     try {
         out.error = scaffold(dir, c.scaffold);
         if (out.error) return out;
@@ -179,7 +205,7 @@ function runOnce(c, opts) {
         out.graders = c.graders.map((g) => ev.grade(g, run));
         return out;
     } finally {
-        if (!opts.keepTemp) fs.rmSync(dir, { recursive: true, force: true });
+        if (!opts.keepTemp) out.cleanupError = removeDir(dir);
     }
 }
 
@@ -190,6 +216,7 @@ function render(c, runs) {
     runs.forEach((r, i) => {
         if (r.error) lines.push(c.name + ' run ' + (i + 1) + ' error — ' + r.error);
         if (r.cost) lines.push(c.name + ' run ' + (i + 1) + ' cost $' + r.cost.costUsd.toFixed(4));
+        if (r.cleanupError) lines.push(c.name + ' run ' + (i + 1) + ' cleanup — ' + r.cleanupError);
         for (const g of r.graders) {
             const word = g.pass === null ? 'skipped' : g.pass ? 'pass' : 'fail';
             lines.push(c.name + ' run ' + (i + 1) + ' ' + g.name + ' ' + word + ' — ' + g.detail);
@@ -237,4 +264,4 @@ if (require.main === module) {
     process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = { usage, parseArgs, runOnce, render, verdict, main, cmdQuote, buildArgs, spawnClaude, spawnClaudeAsync };
+module.exports = { usage, parseArgs, runOnce, render, verdict, main, cmdQuote, buildArgs, spawnClaude, spawnClaudeAsync, removeDir };
