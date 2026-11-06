@@ -1027,8 +1027,8 @@ section records them.
   `origin/main`, and this repository is never pushed, a worktree's HEAD can
   be stale against what the brain read at dispatch time; before dispatching,
   the brain runs `git rev-parse HEAD` itself and tells every worktree-isolated
-  implementer, before its first edit, to run `git reset --hard <that sha>` in
-  its own worktree.
+  implementer, before its first edit, to run `git checkout --detach <that sha>` in
+  its own worktree. The pre-answered delete stop refuses reset --hard, and git refuses a checkout over uncommitted work.
   A claim made from inside a worktree is keyed on the main tree's path, not the
   worktree's: `logicalFile` in `lib/guard.js` strips a `.fankeel/worktrees/<id8>/`
   or `.claude/worktrees/agent-<hex>/` segment, and asks git only for a linked

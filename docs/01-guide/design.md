@@ -176,7 +176,7 @@ flowchart TD
 | 依深度分組 | 由階段代理跑時用 `levels()`：每個任務的深度＝它依賴的最深任務＋1，同一層彼此不衝突、可一起跑。實測 23 個任務的盤點：依序要 15 組，依深度只要 6 組 |
 | 依組大小選派送方式 | 1 個→agent；2 個→同一則回應兩個 agent；3 個以上且確定不相干→Workflow。宣告不全、看不出是否相干的組，最多派成 agents |
 | `dispatch.inflight` 動態配額 | profile 鍵，預設 8（1–20 或 `unlimited`）。可開工的有 10 個就先派 8 個，每回來一個補一個（滑動視窗）；一則回應超過上限，`hooks/dispatch-gate.js` 先問。管的是 API 用量、主對話 context、共用 checkout 的檔案衝突，不是 CPU |
-| 每人一個 worktree | 派出前記下 `HEAD`，每個實作者 `reset --hard` 到那點才動手，做完 cherry-pick 回主線；衝突就在新 HEAD 自動重派一次，同一任務第二次衝突才停下來問 |
+| 每人一個 worktree | 派出前記下 `HEAD`，每個實作者 `git checkout --detach` 到那點才動手（不用 `reset --hard`，預答期間會被 delete 硬停攔下），做完 cherry-pick 回主線；衝突就在新 HEAD 自動重派一次，同一任務第二次衝突才停下來問 |
 | 模型下限 | 每次派送都指定模型；`dispatch.floor` 預設 sonnet，architectural 至少 opus |
 
 ### 多個 Agent 與 Workflow 的差別
