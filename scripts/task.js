@@ -199,6 +199,7 @@ const STRING_FLAGS = {
     route: 'route',
     'claude-dir': 'claudeDir',
     todo: 'todo',
+    drop: 'drop',
     render: 'render',
 };
 
@@ -1798,6 +1799,30 @@ function stageAnswers(words, route, verb) {
     return answers;
 }
 
+// task-2: the survey gate can split a patrol entry into a task of its own; this
+// task then no longer closes it, and `record.js write` stops listing its
+// `todo.js done` line. An explicit command, because nothing records the split.
+function cmdTodo(root, opts) {
+    const id = requireSession(opts);
+    if (!opts.drop) fail('todo needs --drop <entry id>: the entry this task no longer closes.');
+    const drop = String(opts.drop).trim();
+    let held = false;
+    const wrote = registry.update(root, id, (d) => {
+        if (d.active !== true) return false;
+        const list = registry.todosOf(d);
+        if (!list.includes(drop)) return false;
+        held = true;
+        const rest = list.filter((t) => t !== drop);
+        if (rest.length) d.todo = rest;
+        else delete d.todo;
+        return true;
+    });
+    if (!wrote) fail('Could not write the entry.');
+    if (!held) fail('This task does not close ' + drop + '.');
+    const left = registry.todosOf(registry.readSession(root, id));
+    return 'fankeel — todo: dropped ' + drop + (left.length ? NL + '  still closes: ' + left.join(', ') : '');
+}
+
 function cmdPreanswer(root, opts) {
     const id = requireSession(opts);
     const current = registry.readSession(root, id);
@@ -1890,6 +1915,7 @@ const COMMANDS = {
     preanswer: cmdPreanswer,
     away: cmdAway,
     intends: cmdIntends,
+    todo: cmdTodo,
 };
 
 const USAGE = [
@@ -1919,6 +1945,7 @@ const USAGE = [
     '                                    (Recommended) option, or the stages given; hard stops still ask',
     '  intends <plan-or-design>          the files it names become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
+    '  todo --drop <entry-id>            this task no longer closes that TODO entry',
     '  down                              stand the task down; never deletes',
     '  adopt <session-id>                take another entry over, standing it down',
     '  take <session-id> "<part>"        record that this session took that part of its work;',
