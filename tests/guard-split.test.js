@@ -79,7 +79,7 @@ test('the reason: a queue while leavingAt is set, the ask otherwise; the kind is
     assert.equal(preanswerStop(away, 'git status', MAIN), null);
 });
 
-test('free deletes refuse .. segments, shared-repo deletes in a worktree, and unknown variables', () => {
+test('free deletes refuse .. segments, shared-repo deletes in a worktree, and any variable (a mktemp-made one too, see the TODO)', () => {
     assert.equal(kind('rm -rf .fankeel/build/../../src', MAIN), 'delete');
     assert.equal(kind('rm -rf /tmp/../etc/x', MAIN), 'delete');
     assert.equal(kind('rm -rf .fankeel\tmp\..\..\src', MAIN), 'delete');
@@ -88,8 +88,8 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
     assert.equal(kind('git worktree remove -f sibling', TREE), 'delete');
     assert.equal(kind('git reset --hard HEAD && git branch -D x', TREE), 'delete');
     assert.equal(kind('git reset --hard HEAD && rm -rf /tmp/x', TREE), null);
-    assert.equal(kind('S=$(mktemp -d) && cp a "$S" && rm -rf "$S"', MAIN), null);
-    assert.equal(kind('S=$(mktemp -d /tmp/x.XXXX); rm -rf ${S}/sub', MAIN), null);
+    assert.equal(kind('S=$(mktemp -d) && cp a "$S" && rm -rf "$S"', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d /tmp/x.XXXX); rm -rf ${S}/sub', MAIN), 'delete');
     assert.equal(kind("echo 'S=$(mktemp -d)'; rm -rf $S/sub", MAIN), 'delete');
     assert.equal(kind('rm -rf $S/sub; S=$(mktemp -d)', MAIN), 'delete');
     assert.equal(kind('false && S=$(mktemp -d); rm -rf $S/sub', MAIN), 'delete');
@@ -99,7 +99,7 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
     for (const c of ['S=$(mktemp -d); rm -rf $s/', 'S=$(mktemp -d); rm -rf $s/sub', '(S=$(mktemp -d)); rm -rf $S/',
         'S=$(mktemp -d) | cat; rm -rf $S/', 'echo x | S=$(mktemp -d); rm -rf $S/',
         'if false; then S=$(mktemp -d); fi; rm -rf $S/']) assert.equal(kind(c, MAIN), 'delete', c);
-    assert.equal(kind('A=$(mktemp -d); B=$(mktemp -d) && rm -rf $A $B/x', MAIN), null);
+    assert.equal(kind('A=$(mktemp -d); B=$(mktemp -d) && rm -rf $A $B/x', MAIN), 'delete');
     for (const c of ['S=$(mktemp -d; echo /); rm -rf $S', 'S=$(mktemp -d && echo /); rm -rf $S',
         'S=$(mktemp -d | cat); rm -rf $S']) assert.equal(kind(c, MAIN), 'delete', c);
     assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
