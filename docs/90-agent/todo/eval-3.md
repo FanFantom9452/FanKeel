@@ -1,7 +1,7 @@
 ---
 label: eval
 title: eval 重跑三次當回歸閘門
-description: scripts/eval.js 以 --runs 3 跑能無頭執行的 11 案、釘基準 json、比對各案通過率差；允許每案最多掉一次
+description: eval 腳本以 --runs 3 跑能無頭執行的 11 案、釘基準 json、比對各案通過率差；允許每案最多掉一次
 state: ready
 link: scripts/eval.js
 stamp: 2026-11-06
