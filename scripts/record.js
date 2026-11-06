@@ -21,6 +21,7 @@ const live = require('../lib/live.js');
 const bundle = require('../lib/bundle.js');
 const sensitive = require('../lib/sensitive.js');
 const zip = require('../lib/zip.js');
+const taskcard = require('../lib/taskcard.js');
 
 // The literal table `lib/skills.js` reads a script's flags from.
 const OPTIONS = {
@@ -38,6 +39,7 @@ const OPTIONS = {
     'keep-home': { type: 'boolean' },
     'project-card': { type: 'boolean' },
     closed: { type: 'boolean' },
+    json: { type: 'boolean' },
 };
 
 // Field name as the user reads it, and as the registry stores it.
@@ -647,6 +649,16 @@ function fileStageReport({ projectRoot, report, slug, stage }) {
     }
 }
 
+// station-74: the same card the station draws for a finished task, by task or session id.
+function show(opts, id) {
+    if (!id) fail('record.js show <task|session id> [--root <dir>] [--json]');
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const hit = taskcard.find(root, id);
+    if (!hit) fail('No task or session matches ' + id + ' under ' + root);
+    const card = taskcard.cardOf(root, hit.sessionId, hit.data);
+    process.stdout.write(opts.json ? JSON.stringify(card, null, 2) + '\n' : taskcard.linesOf(card).join('\n') + '\n');
+}
+
 function main(argv) {
     const { values, positionals } = parseArgv({ args: argv, options: OPTIONS, allowPositionals: true });
     const verb = positionals[0];
@@ -656,7 +668,8 @@ function main(argv) {
     if (verb === 'retro') return values.cross ? fileCross(values) : values.bundle ? fileBundleRetro(values) : fileRetro(values);
     if (verb === 'export') return exportZip(values, positionals[1]);
     if (verb === 'import') return importZip(values, positionals[1]);
-    fail('record.js write|session [--closed]|retro|sessions --list|export [--cross <anchor>] --bundles <id8,...>|import <zip> --session <id> [--commit] [--transcript <jsonl>] [--cross] [--bundle <id8>] [--global-packages] [--keep-home] [--project-card] [--root <dir>] [--project <dir>] [--config-dir <dir>]');
+    if (verb === 'show') return show(values, positionals[1]);
+    fail('record.js write|show <task|session id> [--json]|session [--closed]|retro|sessions --list|export [--cross <anchor>] --bundles <id8,...>|import <zip> --session <id> [--commit] [--transcript <jsonl>] [--cross] [--bundle <id8>] [--global-packages] [--keep-home] [--project-card] [--root <dir>] [--project <dir>] [--config-dir <dir>]');
 }
 
 if (require.main === module) main(process.argv.slice(2));
