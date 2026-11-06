@@ -93,3 +93,20 @@ test('a Desktop tab Desktop does not list is on its config dir account; an unrea
     assert.equal(model.unregistered.find((u) => u.sessionId === SC).account, ACC_A);
     assert.equal(model.unregistered.find((u) => u.sessionId === SB).account, null);
 });
+
+test('a registered running session Desktop files under another account is on the Desktop account', () => {
+    const m = machine();
+    const root = path.join(m.base, 'ws');
+    registry.ensureLayout(root);
+    const now = new Date().toISOString();
+    registry.writeSession(root, REG, { task: 't', stage: 'build', route: ['build'], active: true, started: now, updated: now, configDir: m.b });
+    fs.writeFileSync(path.join(m.b, 'sessions', 'reg.json'), JSON.stringify({ pid: process.pid, sessionId: REG, cwd: root, startedAt: Date.now(),
+        entrypoint: 'claude-desktop', hostSessionId: 'local_r' }));
+    fs.writeFileSync(path.join(m.desk, ACC_C, ORG, 'local_r.json'), JSON.stringify({ sessionId: 'local_r', cliSessionId: REG, cwd: root,
+        title: 'registered tab on C', model: 'claude-opus-5-5', lastActivityAt: Date.now(), isArchived: false, bridgeSessionIds: [] }));
+    const model = station.gather({ configDir: m.a, roots: [root], details: false, desktopRoots: [m.desk] });
+    const row = model.registries.find((r) => r.root === root).sessions.find((s) => s.sessionId === REG);
+    assert.equal(row.state, 'live');
+    assert.equal(row.account, ACC_C);
+    assert.equal(S(model).sessions.find((s) => s.id === REG).accountId, ACC_C);
+});
