@@ -78,3 +78,19 @@ test('the reason: a queue while leavingAt is set, the ask otherwise; the kind is
     assert.ok(asked.startsWith(STOP_PREFIX));
     assert.equal(preanswerStop(away, 'git status', MAIN), null);
 });
+
+test('free deletes refuse .. segments, shared-repo deletes in a worktree, and unknown variables', () => {
+    assert.equal(kind('rm -rf .fankeel/build/../../src', MAIN), 'delete');
+    assert.equal(kind('rm -rf /tmp/../etc/x', MAIN), 'delete');
+    assert.equal(kind('rm -rf .fankeel\tmp\..\..\src', MAIN), 'delete');
+    assert.equal(kind('git branch -D main', TREE), 'delete');
+    assert.equal(kind('git stash clear', TREE), 'delete');
+    assert.equal(kind('git worktree remove -f sibling', TREE), 'delete');
+    assert.equal(kind('git reset --hard HEAD && git branch -D x', TREE), 'delete');
+    assert.equal(kind('git reset --hard HEAD && rm -rf /tmp/x', TREE), null);
+    assert.equal(kind('S=$(mktemp -d) && cp a "$S" && rm -rf "$S"', MAIN), null);
+    assert.equal(kind('S=$(mktemp -d /tmp/x.XXXX); rm -rf ${S}/sub', MAIN), null);
+    assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d) && rm -rf $OTHER', MAIN), 'delete');
+    assert.equal(kind('rm -rf $S', MAIN), 'delete');
+});
