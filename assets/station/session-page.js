@@ -53,11 +53,12 @@
         'spage.tcMark': 'compaction: tokens before → after',
         'spage.tcAria': 'Context and USD per turn on one time axis',
         'spage.tcLead': 'The longer the context, the more each turn costs; it drops the moment a compaction lands.',
-        'spage.tcLeadAB': 'Median turn before a compaction {b}, after it {a}.',
+        'spage.tcLeadAB': ' Median turn before a compaction {b}, after it {a}.',
         'spage.tcOne': 'One turn: context {ctx}, this turn {usd}. Too few turns to show how cost follows context.',
         'spage.tcNoAfter': 'No turn came after the compaction to compare.',
         'spage.tcNone': 'This session never compacted.',
-        'spage.tcGrow': 'Context grew from {a} to {b}; the median turn went from {f} over the first 10 turns to {l} over the last 10.',
+        'spage.tcGrow': ' Context grew from {a} to {b}; the median turn went from {f} over the first 10 turns to {l} over the last 10.',
+        'spage.tcN1': '{n} compaction',
         'spage.tcN': '{n} compactions',
         'spage.tcLastOnly': ' (no turn after the last one)',
         'spage.tcNoCompact': 'No compaction',
@@ -347,7 +348,7 @@
         var ok = M.C.filter(function (c) { return num(c.drop); }), s = '<span class="sep">·</span>';
         var avg = ok.length ? ok.reduce(function (n, c) { return n + c.drop; }, 0) / ok.length : NaN;
         var lastOnly = M.C.length && M.C[M.C.length - 1].last, top = '<b>' + money(M.top.usd) + '</b>';
-        return (M.C.length ? loc('spage.tcN', '壓縮 {n} 次', { n: '<b>' + M.C.length + '</b>' }) + (lastOnly ? loc('spage.tcLastOnly', '（最後一次之後沒有回合）') : '')
+        return (M.C.length ? (M.C.length === 1 ? loc('spage.tcN1', '壓縮 {n} 次', { n: '<b>' + M.C.length + '</b>' }) : loc('spage.tcN', '壓縮 {n} 次', { n: '<b>' + M.C.length + '</b>' })) + (lastOnly ? loc('spage.tcLastOnly', '（最後一次之後沒有回合）') : '')
                 : '<b>' + loc('spage.tcNoCompact', '沒有壓縮') + '</b>')
             + (ok.length ? s + loc('spage.tcDrop', '壓縮後單輪成本平均降 {p}', { p: '<b>' + Math.round(avg * 100) + '%</b>' }) : '')
             + s + (M.T.length === 1 ? loc('spage.tcThis', '這一輪 {usd}', { usd: top })
@@ -474,6 +475,12 @@
         // the 3 s redraw removes the focused zone without a blur; the keyboard reader keeps the new one
         if (tcFocus && (!doc.activeElement || doc.activeElement === doc.body)) svg.querySelector('.hitzone').focus({ preventScroll: true });
     }
+    // The tooltip is centred on `left` (tip.css translate -50%); keep its box inside the view, 8 from either edge.
+    function tcClamp(left, width, view, scroll) {
+        var half = width / 2, pad = 8;
+        if (!(width > 0) || !(view > 0)) return left;
+        return Math.min(Math.max(left, scroll + half + pad), scroll + view - half - pad);
+    }
     function tcHover(svg, M, X, Yc, Yu) {
         var zone = svg.querySelector('.hitzone'), g = svg.querySelector('.hov'), T = M.T, k = kit();
         if (!tcBox || !tcBox.isConnected) {
@@ -496,6 +503,7 @@
             tcBox.style.left = Math.round(r.left + x / vb.width * r.width + w.scrollX) + 'px';
             tcBox.style.top = Math.round(r.top + Yc(p.ctx) / vb.height * r.height + w.scrollY) + 'px';
             tcBox.hidden = false;
+            tcBox.style.left = Math.round(tcClamp(parseFloat(tcBox.style.left), tcBox.offsetWidth, doc.documentElement ? doc.documentElement.clientWidth : 0, w.scrollX || 0)) + 'px';
         };
         var hide = function () { tcHot = false; tcCur = -1; g.hidden = true; tcBox.hidden = true; };
         var nearest = function (clientX) {
@@ -582,7 +590,7 @@
         return '<div class="ssp" data-block="session-page">' + head(s, x, o) + tabs(s, tab, o.serve) + body + '</div>';
     }
 
-    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, EN: EN };
+    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_SESSION = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));

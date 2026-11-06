@@ -87,7 +87,7 @@
         'q.tvuEmpty': 'No usage in this range',
         'q.tvuEmptyHint': 'Pick a range a session ran in, with the range control above.',
         'q.tvuLead': 'By cost the largest part is {kind}: {share} ({usd}).',
-        'q.tvuLead2': 'Cache read is {crT} of the tokens and only {crU} of the cost; output goes from {outT} to {outU}. The difference is the unit price: an output token costs {x} times a cache-read one.',
+        'q.tvuLead2': ' Cache read is {crT} of the tokens and only {crU} of the cost; output goes from {outT} to {outU}. The difference is the unit price: an output token costs {x} times a cache-read one.',
         'q.tvuRowAria': '{row}: its kinds by tokens and by USD',
         'q.tvuKeyAria': 'Kinds, the total\'s token share → USD share',
         'q.tvuNote': 'The upper bar counts tokens, the lower one USD, each kind joined by a band; the key is the total\'s token share → USD share. Unit prices are the newest Opus row\'s, cache read 1×.',
