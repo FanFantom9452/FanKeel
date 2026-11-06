@@ -28,6 +28,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { inject, outside, diffLines, queueState, changedPaths, rankSources, statusOf, pageKey } = require('../lib/tune.js');
 const { readBody } = require('../lib/body.js');
+const { ownRows } = require('../lib/tunenote.js');
 const { relPath } = require('../lib/guard.js');
 
 // How long `wait` blocks when --timeout is not given: one hour, so a user who
@@ -324,7 +325,7 @@ function serve(dir, port, live, upstream) {
 function wait(timeoutSec) {
     const until = Date.now() + timeoutSec * 1000;
     const tick = () => {
-        const next = requests().find((r) => r.status === 'queued');
+        const next = ownRows(requests(), readObject(SERVE), process.cwd()).find((r) => r.status === 'queued');
         if (next) {
             const live = liveOf();
             if (live) takeSnapshot(next.id, live.src);
