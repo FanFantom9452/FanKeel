@@ -429,10 +429,8 @@ then asks this stage's gate.
    `disposition: recapture`, `fix` or `ship`; anything but `ship` goes back to the
    implementer like the first reviewer's findings. The exception is a task that is
    one request of the tuning loop below: the render reviewer is skipped for
-   that request, and a `fankeel-reviewer` alone reviews it. The user may also
-   say, this session, to skip it (or to run it) for any page task; that is a
-   ruling, not a stopper, and a skip is written for each page task it covers.
-   No `.fankeel/render.json` is not a reason to skip the render reviewer: give it a page path. Skipping needs a prior `Ruling: render skipped — <why>`, never a gate option such as "look manually" or "back to build".
+   that request, and a `fankeel-reviewer` alone reviews it.
+   No `.fankeel/render.json` is not a reason to skip the render reviewer: give it a page path. It has no way past: not a ruling, and never a gate option such as "look manually" or "back to build".
 
    **The render verdict is what lets a page task complete.** Where
    `.fankeel/render.json` gives a page `src` globs, a range that changed a
@@ -440,15 +438,11 @@ then asks this stage's gate.
    `ledger.js --plan <file> --range <BASE>..<sha> --render <file> complete <n> "<what landed>"`
    — and by `fix` the same way — unless `--render` names the render
    reviewer's return, saved under `.fankeel/build/task-<started>/`, whose
-   first line is `disposition: ship`, or the ledger holds a
-   `Ruling: render skipped — <why>` written since the last task's line:
-   `ledger.js --plan <file> ruling "render skipped" "<why>" "<cost if wrong>"`.
+   first line is `disposition: ship`.
    In such a project a `complete` with no `--range` is refused outright — the
-   range is what lets the check run — and `--render` alone does not clear it;
-   only that skip ruling does.
+   range is what lets the check run — and `--render` alone does not clear it.
    With no plan there is no ledger, so the same check runs when the task
-   leaves build: `task.js stage <next> --session <id> --render <file>`, or
-   `task.js note "Ruling: render skipped — <why>" --session <id>` first.
+   leaves build: `task.js stage <next> --session <id> --render <file>`.
 
    **Where the task changed a page**, a tuning
    loop on the real page follows once it lands, served by the
@@ -521,7 +515,7 @@ then asks this stage's gate.
    completed with no `--range` is recorded and reported as such by `ranges`,
    and gets no verifier.
    Where `.fankeel/render.json` gives a page `src`, it is not recorded at all:
-   it is refused unless a `Ruling: render skipped — <why>` covers the task.
+   it is refused without `--render <file>`.
 
 **A fix that came back from `verify` is a row of this loop.** `verify` fixes only
 doc-only pages (<=2 files); any other defeated row is routed here at its gate, where it gets what a

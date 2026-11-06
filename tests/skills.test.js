@@ -1453,16 +1453,15 @@ test('no skill page calls four dispatches a ceiling', () => {
 });
 
 // docs/90-agent/plans/2026-10-15-render-gate-design.md §1.
-test('build and verify name --render and the per-task skip ruling, and build names task.js stage --render for no plan', () => {
+test('build and verify name --render, and neither names a skip ruling', () => {
   const build = read('fankeel-build').replace(/\s+/g, ' ');
   assert.match(build, /--render <file> complete <n>/);
-  assert.match(build, /`Ruling: render skipped — <why>`/);
-  assert.match(build, /ruling "render skipped" "<why>" "<cost if wrong>"/);
   assert.match(build, /`task\.js stage <next> --session <id> --render <file>`/);
+  assert.doesNotMatch(build, /render skipped/);
   assert.doesNotMatch(build, /recorded once at the top of the ledger/);
   const verify = read('fankeel-verify').replace(/\s+/g, ' ');
   assert.match(verify, /--render <file> fix/);
-  assert.match(verify, /`Ruling: render skipped — <why>`/);
+  assert.doesNotMatch(verify, /render skipped/);
 });
 
 // 2026-10-20: a patrol marked 工具參數中文寫成轉義 `do now` while its body
