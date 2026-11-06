@@ -545,6 +545,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 11-01 圖重畫的計畫：seven-stages.html 步驟卡、layout.md 架構 mermaid | `docs/99-archive/2026-11-01-project-diagrams.md` — *built* |
 | 11-02 TODO 全表盤點的計畫：commit.js 清 scratch、sweep 刪孤兒目錄、hand-off 記 HEAD 轉正、test-audit 跳過 bench/ | `docs/99-archive/2026-11-02-todo-patrol.md` — *built, 繁體中文* |
 | 11-02 第二次 TODO 全表盤點的計畫：Pane 與 station 的 shell 標示、逾時轉背景不算 lost、dispatch gate 經 mod 交給人、blast-radius lens | `docs/99-archive/2026-11-02-todo-patrol-2.md` — *built, 繁體中文* |
+| 11-06 TODO 全表盤點的計畫：索引與九組（guard、渲染審查、brief、eval、監控站、TODO 工具、腳本、gate、雜項） | `docs/99-archive/2026-11-06-patrol-index.md` — *built, 繁體中文* |
 | Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
 | Skill 瘦身後的 eval 基準（11-04）：14 個案例各跑一次，與 before 逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](90-agent/reports/2026-11-04-skill-slim-eval-after.md) — *繁體中文* |
 | 第三輪的 gate／talk 計畫：摺疊、自由輸入、跳回 talk、工具與子 agent 列、頁尾版本 | `docs/99-archive/2026-10-24-station-gate-talk.md` — *built, English* |
@@ -583,6 +584,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（10-22 第三次）定了什麼、沒做什麼：十個修補落地、九條結案，gate 摺疊等瀏覽器確認，文件頁與設定頁 mockup 定稿只剩移植 | [reports/patrols/2026-10-23-todo-patrol.md](90-agent/reports/patrols/2026-10-23-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-02）：worktree 殘留修好、hand-off 記 HEAD 轉正、test-audit 跳過 bench/，station 圖移 Watch，集中歸檔另開 | [reports/patrols/2026-11-02-todo-patrol.md](90-agent/reports/patrols/2026-11-02-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-02 第二次）：shell 列顯示 Bash 說明、背景 Bash 會喚醒故不換 Monitor、派工 gate 在 auto mode 會問人，十一條結案 | [reports/patrols/2026-11-02-todo-patrol-2.md](90-agent/reports/patrols/2026-11-02-todo-patrol-2.md) — *繁體中文* |
+| TODO 全表盤點（11-06）：九組 55 個任務做完 54 個、41 條結案，verify 退回一次修任務卡同步跑 git，iPhone 實測另開 | [reports/patrols/2026-11-07-todo-patrol.md](90-agent/reports/patrols/2026-11-07-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（10-21 第二次）的 plan：land 結案順序、brain gate 自查、gate-write 帶 id 清單、await 印 questions | `docs/99-archive/2026-10-21-patrol-four.md` — *built, 繁體中文* |
 | Haiku 角色題庫、平行執行器與長任務飄移 2×2 的 design：每角色十二題分三層、`check.sh` 標出失敗類別、`bench.js role` 用 `--jobs` 平行跑、`drift` 量 haiku／sonnet × PostToolUse 重注入 | `docs/99-archive/2026-10-09-haiku-bank-drift-design.md` — *built, 繁體中文* |
 | 那份設計的十二個 task：失敗類別與共用判分、四組題庫、平行執行器、逐步檢查與重注入、報告產生器，以及使用者親手跑的付費批次 | `docs/99-archive/2026-10-09-haiku-bank-drift.md` — *built, 繁體中文* |
