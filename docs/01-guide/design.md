@@ -92,7 +92,7 @@ flowchart TD
 |---|---|---|
 | 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項 | 需求釐清 |
 | 2. 一個做法 | 只提一個、附取捨；依序問：不需要？專案已有？標準庫？平台？現有依賴？都沒有才寫最少的程式 | 一句話的做法 |
-| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁 | mockup.html |
+| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡 | mockup.html |
 | 4. 檔案表 | 每個檔案改什麼、交給誰（implementer＋模型，或在 session 裡做並說理由） | file 表 |
 | 5. 對照地圖 | 查 `.fankeel/map.md`：碰到哪頁、有無矛盾 | against the map |
 | 6. spec | architectural 寫進計畫目錄；bounded 只在對話裡 | spec 檔 |

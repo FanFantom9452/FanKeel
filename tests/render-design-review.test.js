@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8').replace(/\s+/g, ' ');
 
-test('design runs the reviewer on the mockup before tune.js serve and carries the line into the gate', () => {
+test('design dispatches the render reviewer on the mockup before the gate', () => {
     const skill = read('skills', 'fankeel-design', 'SKILL.md');
     const at = skill.indexOf('subagent_type: fankeel:fankeel-render-reviewer');
     assert.ok(at > 0, 'design names the render reviewer');
