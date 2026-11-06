@@ -359,7 +359,7 @@ function main(raw) {
     // than threading the figure back out of a function that returns a string.
     try {
         const info = context.inspect(payload.transcript_path);
-        registry.touch(root, sessionId, info && info.used, machine);
+        registry.touch(root, sessionId, info && info.used, machine, live.sightOf());
         if (!notice) registry.clearAway(root, sessionId);
     } catch (e) { /* housekeeping */ }
 

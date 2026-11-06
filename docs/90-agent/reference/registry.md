@@ -699,6 +699,12 @@ that refreshes `updated`. `machine` is that hook's count of machine turns in a
 controlled stage — `{n, uuid, dropped, stage}`, the last prompt row it answered
 and what it saw then — and nothing else writes it.
 
+`pid` and `account` are written by that same hook's `touch`, and by nothing
+else. `pid` is the session's process id, replaced at every touch. `account` is
+the account uuid the session first ran under, written once and never replaced:
+the station labels a stopped session with it. The station reads both and never
+writes either.
+
 `land` is `{integration, push, at}`, written once by `task.js land` when the
 integration is chosen — `push` is absent unless `--push` or `--no-push` said
 so.

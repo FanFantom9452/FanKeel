@@ -274,3 +274,13 @@ test('runningSessions carries when each process started, from a number or an ISO
   seedRaw(none, process.pid + '.json', JSON.stringify({ pid: process.pid, sessionId: SID }));
   assert.equal(live.runningSessions(none)[0].startedAt, null);
 });
+
+test('keyAlive: a live pid with <pid>.<hash>.key is alive; without the key, or dead with it, is not', () => {
+  const dir = tmpConfig();
+  assert.equal(live.keyAlive(dir, process.pid), false);
+  fs.writeFileSync(path.join(dir, 'sessions', process.pid + '.abc.key'), '');
+  assert.equal(live.keyAlive(dir, process.pid), true);
+  fs.writeFileSync(path.join(dir, 'sessions', GONE_PID + '.abc.key'), '');
+  assert.equal(live.keyAlive(dir, GONE_PID), false);
+  assert.equal(live.keyAlive(path.join(dir, 'nope'), process.pid), false);
+});

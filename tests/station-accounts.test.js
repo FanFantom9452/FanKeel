@@ -110,3 +110,52 @@ test('a registered running session Desktop files under another account is on the
     assert.equal(row.account, ACC_C);
     assert.equal(S(model).sessions.find((s) => s.id === REG).accountId, ACC_C);
 });
+
+// A registry entry in config dir B, written the way a session's hook leaves it.
+function entry(m, extra) {
+    const root = path.join(m.base, 'ws');
+    registry.ensureLayout(root);
+    const now = new Date().toISOString();
+    registry.writeSession(root, REG, Object.assign({ task: 't', stage: 'build', route: ['build'], active: true, started: now, updated: now, configDir: m.b }, extra));
+    const row = () => station.gather({ configDir: m.a, roots: [root], details: false, desktopRoots: [m.desk] })
+        .registries.find((r) => r.root === root).sessions.find((s) => s.sessionId === REG);
+    return { root, row };
+}
+
+test('a stopped row keeps the account its registry entry recorded, not the one its config dir is signed in to now', () => {
+    const m = machine();
+    const { row } = entry(m, { account: ACC_A });
+    assert.equal(row().account, ACC_A);
+});
+
+test('a stopped row with no recorded account carries none', () => {
+    const m = machine();
+    const { row, root } = entry(m, {});
+    const r = row();
+    assert.equal(r.account, null);
+    const model = station.gather({ configDir: m.a, roots: [root], details: false, desktopRoots: [m.desk] });
+    assert.equal(S(model).sessions.find((s) => s.id === REG).accountId, null);
+});
+
+test('a running row with no recorded account is still put on its config dir account', () => {
+    const m = machine();
+    const { row } = entry(m, {});
+    fs.writeFileSync(path.join(m.b, 'sessions', 'reg.json'), JSON.stringify({ pid: process.pid, sessionId: REG, cwd: m.work, startedAt: Date.now(), entrypoint: 'cli' }));
+    assert.equal(row().account, ACC_B);
+});
+
+test('a session with only <pid>.<hash>.key and a registered live pid is live, not stale', () => {
+    const m = machine();
+    const { row } = entry(m, { pid: process.pid });
+    assert.equal(row().state, 'stale');
+    fs.writeFileSync(path.join(m.b, 'sessions', process.pid + '.abc.key'), '');
+    assert.equal(row().state, 'live');
+});
+
+test('accountOfHost finds the account folder filing a host id, and null for an unknown or malformed id', () => {
+    const m = machine();
+    const desktop = require('../lib/desktop.js');
+    assert.equal(desktop.accountOfHost('local_x', [m.desk]), ACC_C);
+    assert.equal(desktop.accountOfHost('local_nope', [m.desk]), null);
+    assert.equal(desktop.accountOfHost('../local_x', [m.desk]), null);
+});

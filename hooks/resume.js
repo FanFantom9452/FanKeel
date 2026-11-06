@@ -19,6 +19,7 @@
 
 const fs = require('node:fs');
 const registry = require('../lib/registry.js');
+const live = require('../lib/live.js');
 const { renderResume } = require('../lib/render.js');
 const profileLib = require('../lib/profile.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
@@ -122,7 +123,7 @@ function main(raw) {
         // is about to move has to be counted against the stage before the wait
         // is taken out of it.
         registry.gateClose(root, sessionId);
-        registry.touch(root, sessionId);
+        registry.touch(root, sessionId, undefined, undefined, live.sightOf());
     } catch (e) { /* housekeeping */ }
 
     // `stage.agents`: the answer left where the stage agent is told to look, so
