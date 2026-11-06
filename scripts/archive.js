@@ -49,7 +49,10 @@ function check(root, rel, dir) {
     try {
         git(root, ['ls-files', '--error-unmatch', '--', from]);
     } catch (e) {
-        return { error: from + ' is not tracked by git — git add or commit this plan first' };
+        // Only exit 1 means "not in the index"; not-a-repo (128) or git missing says nothing about tracking.
+        if (e.status === 1) return { error: from + ' is not tracked by git — git add or commit this plan first' };
+        const why = String((e.stderr && e.stderr.toString().trim()) || e.message).split('\n')[0];
+        return { error: from + ': git could not tell whether it is tracked — ' + why };
     }
     if (from.startsWith(dir + '/')) return { error: from + ' is already under ' + dir };
     const to = dir + '/' + path.posix.basename(from);

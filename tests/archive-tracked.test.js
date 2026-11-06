@@ -46,3 +46,15 @@ test('a plan that was only git added counts as tracked @slow', () => {
     assert.equal(r.code, 0, r.text);
     assert.ok(fs.existsSync(path.join(root, 'docs/archive/2026-11-06-new.md')));
 });
+
+test('a root that is not a git repo is not told "git add" @slow', () => {
+    const root = tmp('fankeel-archive-norepo-');
+    for (const [rel, body] of [['.fankeel/docs.json', DOCS_JSON], ['docs/plans/2026-11-06-new.md', PAGE], ['docs/archive/.keep', '']]) {
+        fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+        fs.writeFileSync(path.join(root, rel), body);
+    }
+    const r = main(['--root', root, 'docs/plans/2026-11-06-new.md']);
+    assert.equal(r.code, 1);
+    assert.doesNotMatch(r.text, /git add/);
+    assert.match(r.text, /could not tell whether it is tracked/);
+});
