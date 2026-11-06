@@ -100,6 +100,8 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
         'S=$(mktemp -d) | cat; rm -rf $S/', 'echo x | S=$(mktemp -d); rm -rf $S/',
         'if false; then S=$(mktemp -d); fi; rm -rf $S/']) assert.equal(kind(c, MAIN), 'delete', c);
     assert.equal(kind('A=$(mktemp -d); B=$(mktemp -d) && rm -rf $A $B/x', MAIN), null);
+    for (const c of ['S=$(mktemp -d; echo /); rm -rf $S', 'S=$(mktemp -d && echo /); rm -rf $S',
+        'S=$(mktemp -d | cat); rm -rf $S']) assert.equal(kind(c, MAIN), 'delete', c);
     assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && rm -rf $OTHER', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && S=/ && rm -rf "$S"', MAIN), 'delete');
