@@ -2,7 +2,12 @@
 label: land
 title: land 發版先 bump 再跑全套
 description: land 發版順序錯（先跑 suite 再升版號、用 --fast 回應拒絕），完整 suite 跑兩到三次
-state: decision
+state: done
+done:
+  at: 2026-11-07
+  sha: fdd982136
+  disposition: done
+  session: 00d40354-f7b3-434a-bc0c-f9983af9ce01
 ---
 
 來源：跨 session 回顧 docs/90-agent/records/2026-11.md#x-2026-11-06。使用者 2026-11-06 裁定全部先記成 TODO，之後交給判官分析並一起討論，不直接套用。
@@ -14,3 +19,9 @@ state: decision
 判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。
 
 使用者 2026-11-06 加：suite.js 的版號檢查要留明確繞過旗標（例如 --no-release），給本來就不發版的 land 用。
+
+## 完成紀錄
+
+land 擋沒升版號的全套. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)
+
+- commit fdd982136

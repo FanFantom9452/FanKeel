@@ -2,8 +2,13 @@
 label: brain
 title: build brief 帶第二位審查
 description: 把 fankeel-build SKILL.md「第一個 finding 後再派一位 reviewer 確認」抬進 build 的派出 brief
-state: ready
+state: done
 link: lib/render.js
+done:
+  at: 2026-11-07
+  sha: 8dd95f89e
+  disposition: done
+  session: 00d40354-f7b3-434a-bc0c-f9983af9ce01
 ---
 
 ## 來源
@@ -17,3 +22,9 @@ lib/render.js 的 renderBrainBrief 在 build 站的 brief 加這條規則，或�
 ## 完成條件
 
 一個測試斷言 build 站的 brain brief 含這句；下一次受控 build 的 brain transcript 看得到第二位 reviewer 被派出。
+
+## 完成紀錄
+
+build brief 帶第二位審查. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)
+
+- commit 8dd95f89e

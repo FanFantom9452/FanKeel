@@ -3,9 +3,9 @@ status: decision
 last_verified: 2026-11-07
 ---
 
-# TODO 全表盤點（11-06）：九組 55 個任務，41 條結案，verify 退回一次
+# TODO 全表盤點（11-06）：九組 55 個任務，39 條結案，verify 退回一次
 
-一句話：這輪盤點把能做的 Ready 條目排成九組計畫（guard、渲染審查、brief、eval、監控站、TODO 工具、腳本、gate、雜項），55 個任務做完 54 個，41 條 TODO 結案；沒做的一個是用真的 iPhone 掃配對 QR，只有使用者能做。verify 退回一次：新加的任務卡在 station 裡同步跑 git，讓 23 條 station 測試卡住約 99 秒才斷線，build 第二輪改成非同步後全綠。
+一句話：這輪盤點把能做的 Ready 條目排成九組計畫（guard、渲染審查、brief、eval、監控站、TODO 工具、腳本、gate、雜項），55 個任務做完 54 個，39 條 TODO 結案；沒做的一個是用真的 iPhone 掃配對 QR，只有使用者能做。verify 退回一次：新加的任務卡在 station 裡同步跑 git，讓 23 條 station 測試卡住約 99 秒才斷線，build 第二輪改成非同步後全綠。
 
 任務紀錄在 [2026-11 月紀錄](../../records/2026-11.md)。計畫封存在 `docs/99-archive/2026-11-06-patrol-*.md`。
 

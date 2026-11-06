@@ -2,8 +2,13 @@
 label: render
 title: 渲染審查升級規格
 description: 任務「渲染審查升級」的總規格：拿掉 render skipped 逃生口、三態前端偵測、瀏覽器探索、載入失敗流程、動態內容穩定、截圖品質審查
-state: ready
+state: done
 link: scripts/render.js
+done:
+  at: 2026-11-07
+  sha: 4f067bbea
+  disposition: done
+  session: 00d40354-f7b3-434a-bc0c-f9983af9ce01
 ---
 
 任務 2「渲染審查升級」（architectural，route design,plan,build,verify,land，另起），總規格取自 .fankeel/build/task-20261104T042157/design.md 第四版與使用者 11-04 改判。子規格：[design-7](design-7.md)（mockup 品質審查）、[design-8](design-8.md)（狀態覆蓋）、[render-3](render-3.md)（無障礙五項）、[render-4](render-4.md)（--stress）。
@@ -49,3 +54,16 @@ unverified：證據規則是研究者的推論，沒有來源記載；要在 Fan
 完成條件：前端任務缺審查結論時 stage 被拒；mockup gate 前有審查一行。
 
 相關：[判決](../judgements/2026-11-04-od-design-checks.md)、[瀏覽器研究](../../../.fankeel/build/task-20261104T042157/research-browser.md)、[動態內容研究](../../../.fankeel/build/task-20261104T042157/research-dynamic.md)、規格總條目 [render-gate](render-gate.md)。
+
+## 完成紀錄
+
+渲染判定沒有 skip 出口，每格走 CDP，審查要 quality: ship 才算通過. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)
+
+- commit d20b43713
+- commit f16662c50
+- commit 21d5f0957
+- commit cea914b18
+- commit f081ac1b1
+- commit 00c142125
+- commit 571ae73ee
+- commit 4f067bbea

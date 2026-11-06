@@ -2,7 +2,12 @@
 label: verify
 title: verify 每輪都要派 adversary
 description: verify 沒派 adversary 就送出 gate，自己的探針被當成對手
-state: decision
+state: done
+done:
+  at: 2026-11-07
+  sha: 06dc5db49
+  disposition: done
+  session: 00d40354-f7b3-434a-bc0c-f9983af9ce01
 ---
 
 來源：跨 session 回顧 docs/90-agent/records/2026-11.md#x-2026-11-06。使用者 2026-11-06 裁定全部先記成 TODO，之後交給判官分析並一起討論，不直接套用。
@@ -14,3 +19,9 @@ state: decision
 判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。
 
 使用者 2026-11-06 改判：不用 regex 抓「沒派」字樣，改成報告必須有一行寫出派了哪個 adversary、它回了什麼，缺了就擋。
+
+## 完成紀錄
+
+verify 報告必須有一行 adversary:. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-06-00d40354)
+
+- commit 06dc5db49
