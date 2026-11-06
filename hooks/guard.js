@@ -18,7 +18,7 @@ const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerSt
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -33,6 +33,18 @@ const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 // (await-18); it can only block or ask there, which is all the two refusals
 // below do.
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
+
+// TODO 已有 await 時別再開一個: the controller's await.js, the only command
+// whose second copy is refused. `--agent <id>` names the agent; without it
+// the await waits on the newest mark at this stage, as scripts/await.js picks.
+const AWAIT_CMD = /\bawait\.js\b[^\n]*--session\b/;
+function awaitAgent(data, command) {
+    const named = /--agent[=\s]+([0-9a-z]+)/.exec(command);
+    if (named) return named[1];
+    const marks = registry.inflights(data).filter((m) => m.stage === data.stage);
+    const newest = marks.reduce((best, m) => (!best || (m.at || 0) >= (best.at || 0) ? m : best), null);
+    return newest && newest.agentId ? newest.agentId : null;
+}
 
 // /fankeel-ask's first step is the controller writing its brief, and a judge
 // is asked from whatever stage the user is in — controlled ones included. So
@@ -139,6 +151,18 @@ function main(raw) {
         // Write are refused there; a `sed -i` or a redirect is the same write
         // by another tool. `agent_id` absent is the main thread. A profile
         // that cannot be read lets the command through.
+        if (!payload.agent_id && AWAIT_CMD.test(command)) {
+            let live = null;
+            try {
+                const data = withCheckout(root, mine, registry.launchRoot(payload));
+                live = liveAwait(root, data, awaitAgent(data, command));
+            } catch (e) { /* housekeeping: the await runs and checks for itself */ }
+            if (live) {
+                refuse('fankeel: already awaiting ' + (live.agentId || '?') + ' — another await is '
+                    + 'waiting on this agent and its line will come: end your turn, start no second one.');
+                return;
+            }
+        }
         if (!payload.agent_id && writesFiles(command)) {
             let controlled = false;
             try {

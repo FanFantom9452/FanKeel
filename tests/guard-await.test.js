@@ -1,0 +1,64 @@
+'use strict';
+
+// TODO 已有 await 時別再開一個: a second await.js for an agent that already
+// has a live waiter is refused before it starts, so no background shell ends
+// and wakes the controller for nothing.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+
+const HOOK = path.join(__dirname, '..', 'hooks', 'guard.js');
+const SID = 'aaaaaaaa-0000-4000-8000-000000000020';
+const STARTED = '2026-11-06T04:36:43.000Z';
+const AGENT = 'a1b2c3d4e5f6a7b8c';
+
+function project(marker) {
+    const root = tmp('fankeel-guard-await-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({
+        task: 'x', claims: [], stage: 'survey', active: true, started: STARTED, updated: STARTED,
+        inflight: { stage: 'survey', agentId: AGENT, at: Date.now() },
+    }));
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'survey,build,verify' }));
+    const dir = path.join(root, '.fankeel', 'build', 'task-20261106T043643');
+    fs.mkdirSync(dir, { recursive: true });
+    if (marker) fs.writeFileSync(path.join(dir, 'survey.md.await'), JSON.stringify(marker));
+    return root;
+}
+
+function run(root, command, extra) {
+    return execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify(Object.assign({ session_id: SID, cwd: root, tool_name: 'Bash', tool_input: { command, run_in_background: true } }, extra)),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-guard-await-config-') }),
+    });
+}
+
+const AWAIT = 'node F:/ymlab/fankeel-dist/scripts/await.js --session ' + SID;
+const decisionOf = (out) => (out ? JSON.parse(out).hookSpecificOutput.permissionDecision : null);
+
+test('a second await for an agent with a live waiter is denied', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    const out = run(root, AWAIT);
+    assert.equal(decisionOf(out), 'deny');
+    assert.match(JSON.parse(out).hookSpecificOutput.permissionDecisionReason, /already awaiting a1b2c3d4e5f6a7b8c/);
+});
+
+test('an await is let through when the waiter is gone, for another agent, or absent', () => {
+    assert.equal(decisionOf(run(project({ pid: 999999999, agentId: AGENT }), AWAIT)), null);
+    assert.equal(decisionOf(run(project({ pid: process.pid, agentId: 'zzzzzzzzzzzzzzzzz' }), AWAIT)), null);
+    assert.equal(decisionOf(run(project(null), AWAIT)), null);
+});
+
+test('--agent names the agent the waiter is checked for', () => {
+    const root = project({ pid: process.pid, agentId: 'zzzzzzzzzzzzzzzzz' });
+    assert.equal(decisionOf(run(root, AWAIT + ' --agent zzzzzzzzzzzzzzzzz')), 'deny');
+});
+
+test('a subagent running await.js is not the controller and is left alone', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    assert.equal(decisionOf(run(root, AWAIT, { agent_id: 'b'.repeat(17), agent_type: 'fankeel:fankeel-brain' })), null);
+});
