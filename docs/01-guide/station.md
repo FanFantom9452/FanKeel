@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-10-22
-source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, lib/station.js
+source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, lib/station.js, lib/desktop.js
 ---
 
 # 監控站
@@ -97,13 +97,13 @@ fankeel 不會替你寫這一行。
 node <plugin>/scripts/task.js profile set station.configDirs D:/claude-b --default
 ```
 
-每列 session 都標出它的帳號。帳號沒取名時顯示 uuid 的前 8 碼；要取名，在 `station.accounts` 加上 `<前 8 碼>=名稱`，和花費頁用的 7d 重置時間鍵寫在同一個值裡，例如：
+進行中頁的卡片與手機頁（完成列除外）都標出 session 的帳號。帳號沒取名時顯示 uuid 的前 8 碼；要取名，在 `station.accounts` 加上 `<前 8 碼>=名稱`，和花費頁用的 7d 重置時間鍵寫在同一個值裡，例如：
 
 ```
 node <plugin>/scripts/task.js profile set station.accounts "4 12:00=工作;1e4feb89=研究室" --default
 ```
 
-開著的 session 分屬兩個帳號以上時，進行中頁頁首與手機首頁會出現帳號篩選；讀不到帳號的 session 標成「帳號不明」。
+開著的 session 分屬兩個帳號以上時，進行中頁頁首與手機首頁會出現帳號篩選；讀不到帳號的 session 標成「帳號不明」。花費只算監控站自己的設定目錄；另一個帳號放在 `station.configDirs` 的 CLI 花費不會算進去。
 
 ## 數字怎麼讀
 

@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-10-30
-source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js
+source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js
 ---
 
 # The station
@@ -109,8 +109,8 @@ the set:
 
 | source | what it finds |
 |---|---|
-| `~/.claude/fankeel/roots.json` | every registry any write of the page has seen with a `sessions/` directory, kept until somebody forgets it on purpose. Rewritten by every write, which is what remembers a registry after its last lead is cleared |
-| `~/.claude/modes/<id>/fankeel.lead`, its `root=` line | every registry a session is running a task in right now — the lead is cleared with the badge at `down`, `clear`, `adopt` and the prompt after a stand-down, and pruned after thirty days |
+| `<config dir>/fankeel/roots.json` (read under every config dir the station reads) | every registry any write of the page has seen with a `sessions/` directory, kept until somebody forgets it on purpose. Rewritten by every write, which is what remembers a registry after its last lead is cleared |
+| `<config dir>/modes/<id>/fankeel.lead`, its `root=` line | every registry a session is running a task in right now — the lead is cleared with the badge at `down`, `clear`, `adopt` and the prompt after a stand-down, and pruned after thirty days |
 | `<config dir>/sessions/<pid>.json`, its `cwd`, walked up, for every config dir the station reads (below) | every registry a running session is in, whether or not it has started a task |
 | the directory the command runs in, walked up — at `SessionEnd`, the ending session's own launch directory | the registry in front of you, including the one whose session is leaving the running set at that moment |
 | the registry the caller is writing into — a `task.js` verb's own | the one registry a verb can be sure of, whether or not anything else still points at it: `hideBadge` clears the lead before the page is written |
@@ -670,8 +670,8 @@ The focus page is one session's 計畫 or 關卡 tab alone, at `GET /f/<id>/plan
 and `GET /f/<id>/gate` — the URL `scripts/await.js` prints on its `page:`
 line. It answers a small shell (`focusShell` in `lib/station.js`) that loads
 `station.css`, `tip.css`, `diagram.css`, `gate-frame.css`, `board-edit.css`, `GET /station/focus/<id>.js`,
-`i18n.js`, `tip.js`, `fmt.js`, `chart.js`, `detail-html.js`, `gate-tab.js`, `dash.js`, `nav.js`, `float.js`, `diagram.js`, `board-edit.js`, `gate-frame.js`, `focus-page.js` and `station.js` (`FOCUS_NEEDS`, `lib/station.js:1138`)
-and never the full station data file (`lib/station.js:1145-1167`).
+`i18n.js`, `tip.js`, `fmt.js`, `chart.js`, `detail-html.js`, `gate-tab.js`, `dash.js`, `nav.js`, `float.js`, `diagram.js`, `board-edit.js`, `gate-frame.js`, `focus-page.js` and `station.js` (`FOCUS_NEEDS`, `lib/station.js:1248`)
+and never the full station data file (`lib/station.js:1253-1277`).
 Any other tab name is redirected to `#/s/<id>/<tab>`
 on the full station. The focus script carries `window.STATION` with that one
 session's row and `window.STATION_DETAIL[<id>]` with its tasks (`tasksOf`),
@@ -1466,7 +1466,7 @@ The station has no 導覽 page. `#/tour`, the films it played (`reel`, `promo30`
 `diagram.js` and `diagram.css`, the vendored `vendor/pele.js` (pele 1.10.0, MIT, pinned by sha256 in
 `tests/station-diagram.test.js`; `vendor/PELE-LICENSE` beside it is not served), and the phone page's `mobile.js` and `mobile.css`.
 `SERVED` takes `diagram.js`, `diagram.css` and `vendor/pele.js` from `station.MODULES`
-(`const MODULES = modulesOf(SHELL)`, `lib/station.js:1264`). Any other name under the station path is a 404, so nothing else in the plugin directory is
+(`const MODULES = modulesOf(SHELL)`, `lib/station.js:1323`). Any other name under the station path is a 404, so nothing else in the plugin directory is
 reachable by url.
 
 The phone station has twelve routes of its own: five for the page, below, four for one session, in the next paragraph, and three for the other computers and the unregistered sessions, in the paragraph after that. `/m` is its page, the shell
