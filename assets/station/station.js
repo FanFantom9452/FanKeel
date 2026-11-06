@@ -967,7 +967,7 @@
             if (S.serve && !TALK[s.id]) talkLoad(s.id, true);
             talk = S.serve ? TALK[s.id] : { turns: [], total: null, state: 'static' };
         }
-        return w.FK_SESSION.page(s, DETAIL[s.id] || null, modOpts({ tab: tab, talk: talk }));
+        return w.FK_SESSION.page(s, DETAIL[s.id] || null, modOpts({ tab: tab, talk: talk, card: DASH().cardHtml(s.card, 'recp') }));
     };
     var drawnHash = null;
     var drawnParts = null;

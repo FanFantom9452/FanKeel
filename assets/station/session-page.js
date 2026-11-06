@@ -583,7 +583,7 @@
         }
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : '<p class="tally">' + detailNote(s) + '</p>';
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
-        else body = '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
+        else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);
         // the chart needs its width, which it has once station.js has put the page in
         if (tab === 'timeline' && TC && w && w.requestAnimationFrame) w.requestAnimationFrame(tcDrawAll);

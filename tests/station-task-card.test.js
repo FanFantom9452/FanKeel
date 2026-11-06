@@ -7,6 +7,7 @@ const path = require('node:path');
 const registry = require('../lib/registry.js');
 const station = require('../lib/station.js');
 const V = require('../assets/station/station.js');
+const taskcard = require('../lib/taskcard.js');
 const tmp = require('./tmp.js');
 
 const SID = 'aaaaaaaa-2222-4222-8222-222222222222';
@@ -16,30 +17,33 @@ const CARD = { id: SID, task: '任務卡', route: ['build', 'land'], walked: ['b
     merge: { sha: 'abcdef123', stat: '1 file changed, 2 insertions(+)' }, suite: { ok: true, pass: 10, fail: 0, command: 'npm test' },
     judgements: ['2026-11-06-x.md'], leftover: { branch: true, worktree: false, name: 'fk/aaaaaaaa' } };
 
-function rows(extra) {
+// A finished task is not active; the card's git calls run off the gather, so the first gather starts them and a later one has the card.
+async function rows(extra) {
     const base = tmp('fankeel-task-card-');
     const cfg = path.join(base, 'cfg');
     const r = path.join(base, 'ws');
     fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
     registry.ensureLayout(r);
     const now = Date.now();
-    registry.writeSession(r, SID, Object.assign({ task: 't', project: 'ws', stage: 'land', route: ['build', 'land'], active: true, claims: [],
+    registry.writeSession(r, SID, Object.assign({ task: 't', project: 'ws', stage: 'land', route: ['build', 'land'], active: false, claims: [],
         started: new Date(now - 3600e3).toISOString(), updated: new Date(now - 60e3).toISOString(), configDir: cfg }, extra));
     fs.writeFileSync(path.join(cfg, 'sessions', process.pid + '.json'), JSON.stringify({
         pid: process.pid, sessionId: SID, cwd: r, startedAt: new Date(now - 3600e3).toISOString(),
         procStart: 0, version: '2.0.0', kind: 'interactive', entrypoint: 'cli', status: 'idle' }));
-    const m = station.gather({ configDir: cfg });
-    return JSON.parse(station.serialize(m, {}).replace(/^window\.STATION = /, '').replace(/;\n$/, '')).sessions;
+    const out = () => JSON.parse(station.serialize(station.gather({ configDir: cfg }), {}).replace(/^window\.STATION = /, '').replace(/;\n$/, '')).sessions;
+    out();
+    await taskcard.settled();
+    return out();
 }
 
-test('a finished task with a recent record carries a card; one without carries null', () => {
+test('a finished task with a recent record carries a card; one without carries null', async () => {
     const rec = { at: new Date().toISOString(), file: 'docs/90-agent/records/2026-11.md', anchor: 'r-x', fields: FIELDS };
-    const got = rows({ record: rec }).find((s) => s.id === SID);
+    const got = (await rows({ record: rec })).find((s) => s.id === SID);
     assert.equal(got.card.task, 't');
     assert.equal(got.card.record.anchor, 'r-x');
-    assert.equal(rows({}).find((s) => s.id === SID).card, null);
+    assert.equal((await rows({})).find((s) => s.id === SID).card, null);
     const old = Object.assign({}, rec, { at: '2020-01-01T00:00:00.000Z' });
-    assert.equal(rows({ record: old }).find((s) => s.id === SID).card, null);
+    assert.equal((await rows({ record: old })).find((s) => s.id === SID).card, null);
 });
 
 test('the record page draws the card in its own section, below the six fields', () => {
@@ -55,4 +59,25 @@ test('with no card the record page is what it was, and card text is escaped', ()
     assert.doesNotMatch(plain, /task-card/);
     const bad = V.recordPageHtml({ id: 'a', record: { file: 'f', fields: FIELDS }, card: Object.assign({}, CARD, { judgements: ['<script>x</script>'] }) });
     assert.doesNotMatch(bad, /<script>/);
+});
+
+test('cardFor never runs git while the gather waits: the first ask answers null, a later one has the card', async () => {
+    const cp = require('node:child_process');
+    const spawnSync = cp.spawnSync;
+    delete require.cache[require.resolve('../lib/taskcard.js')];
+    let calls = 0;
+    cp.spawnSync = (...a) => { calls++; return spawnSync(...a); };
+    try {
+        const fresh = require('../lib/taskcard.js');
+        const root = tmp('fankeel-task-card-async-');
+        const data = { task: 't', route: [], record: { at: new Date().toISOString(), file: 'f', anchor: 'a' } };
+        assert.equal(fresh.cardFor(root, SID, data), null);
+        assert.equal(calls, 0);
+        await fresh.settled();
+        assert.equal(calls, 0);
+        assert.equal(fresh.cardFor(root, SID, data).task, 't');
+    } finally {
+        cp.spawnSync = spawnSync;
+        delete require.cache[require.resolve('../lib/taskcard.js')];
+    }
 });

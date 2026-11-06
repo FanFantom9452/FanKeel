@@ -208,3 +208,11 @@ test('every string has English, and the classes the page draws have rules in ses
         assert.ok(css.includes(name), name);
     }
 });
+
+test('the default 經過 tab draws the task card the station hands it, and the other tabs do not', () => {
+    const { M } = boot();
+    const card = '<section class="panel recp" data-block="task-card"></section>';
+    assert.match(M.page(session(), DETAIL, { tab: 'timeline', names: {}, card }), /data-block="task-card"/);
+    assert.doesNotMatch(M.page(session(), DETAIL, { tab: 'timeline', names: {} }), /task-card/);
+    assert.doesNotMatch(M.page(session(), DETAIL, { tab: 'dispatch', names: {}, card }), /task-card/);
+});
