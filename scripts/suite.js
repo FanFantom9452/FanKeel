@@ -4,7 +4,7 @@
 // without the tests named @slow — and record it for `task.js land`.
 //
 //   node scripts/suite.js --session <id> --wait <sha> [--max <s>] [--root <dir>] [--tree <dir>]
-//   node scripts/suite.js --session <id> [--command "<test command>"] [--root <dir>] [--tree <dir>] [--check] [--fast] [--coverage]
+//   node scripts/suite.js --session <id> [--command "<test command>"] [--root <dir>] [--tree <dir>] [--check] [--fast] [--coverage] [--no-release]
 //   node scripts/suite.js --nightly [--tree <dir>] [--command "<test command>"]
 //
 // Prints one line — `suite: <pass> pass, <fail> fail @ <sha8>`, or `suite: ok @ <sha8>`
@@ -22,6 +22,10 @@
 // --check runs no test and writes nothing: it asks lib/suite.js's blocker whether
 // the record already made still stands, and prints `suite: record stands @ <sha8>`
 // or `suite: no suite to run` with exit 0, `suite: <why not>` with exit 1.
+// At the land stage (the entry's stage) a run is refused when code changed since the last
+// `chore: <x.y.z>` release commit and package.json still carries that number (lib/release.js
+// unbumped) — land bumps first. --no-release skips the check for a land that does not release;
+// --fast at land prints a warning to stderr, since land refuses a fast record.
 // --fast runs package.json's test:fast — the suite without the tests named
 // @slow — and records fast: true, which land refuses; with no test:fast it
 // runs test and says so. The run waits on lib/suitelock.js's machine-wide
@@ -55,6 +59,7 @@ const lock = require('../lib/suitelock.js');
 const { execFileSync } = require('node:child_process');
 const { readObject } = require('../lib/json.js');
 const { worktreeOf } = require('../lib/guard.js');
+const release = require('../lib/release.js');
 
 // The one line a waiting run prints: who holds the lock, where, since when and
 // how long ago its suite last printed — or, stuck, that the lock is dead and
@@ -170,10 +175,23 @@ function ownerLines(root, tree, file, result, selfId) {
     return owners.map((o) => 'suite: red at ' + o.path + ':' + o.line + ' — owned by ' + o.sessionId.slice(0, 8) + ' (' + o.task + ') @ ' + o.stage + (o.host ? ' — host ' + o.host : '') + '\n').join('');
 }
 
+// Checks made before a run starts, in this order. Returns the refusal as a result, else null.
+// A note that does not stop the run goes to stderr, so main()'s text keeps its shape.
+function preflight(values, data, tree) {
+    if (data.stage === 'land' && !values['no-release']) {
+        const why = release.unbumped(tree);
+        if (why) return { text: 'suite: ' + why, ok: false };
+    }
+    if (data.stage === 'land' && values.fast) {
+        process.stderr.write('suite: --fast at the land stage — land refuses a fast record; run it without --fast\n');
+    }
+    return null;
+}
+
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' } },
     });
     if (values.nightly) return nightly(values);
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
@@ -196,6 +214,8 @@ function main(argv) {
     const tree = given || suite.treeFor(root, data, projectRoot);
     if (!given && wt && !fs.existsSync(tree)) return { text: 'suite: ' + wt.path + ' is not a worktree any more', ok: false };
     if (values.wait !== undefined) return waitForRun(values, root, data, tree);
+    const stop = preflight(values, data, tree);
+    if (stop) return stop;
     // --command wins, so the file is not even read under it.
     const decl = values.command ? null : suite.declared(tree);
     if (decl && decl.error) return { text: 'suite: ' + decl.error + ' — fix it or pass --command "<cmd>".', ok: false };
