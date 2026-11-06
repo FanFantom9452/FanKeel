@@ -6,3 +6,5 @@ state: ready
 ---
 
 來源:修改 mobile 手機頁畫面設計這個任務的 design gate,使用者選擇「分開做」。調查見 .fankeel/build/task-20261103T191422/research-focus.md:iOS Safari 到 27.2 為止預設停用 BarcodeDetector,Firefox Android 也沒有,所以 assets/station/mobile.js:1392 把 camera 設為 false,iPhone 只剩 pairHtml(:1240)的手動輸入 8 碼。目標:當 BarcodeDetector 不存在時,改用 JS/WASM 的 QR 解碼器當後備,從同一個 getUserMedia 的 .vf 取景框讀取影格,並保留手動輸入。完成標準:有測試,在 BarcodeDetector 不存在但後備解碼器存在時,畫面仍顯示相機取景框,且能從解出的 #/pair/<code> 網址完成配對;並在真實 iPhone 上驗證過。
+
+2026-11-06:程式碼已落地(158e47ef6、57f1da3cd，BarcodeDetector 不存在時改用 jsQR 後備解碼器)，單元測試過；真的 iPhone 驗證改由 phone-qr-2 追，phone-qr-2 做完前這條不關。
