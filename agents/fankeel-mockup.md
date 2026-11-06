@@ -69,8 +69,11 @@ write goes anywhere else.
   from the prompt's data tables go on it in `data-long` (the longest text)
   and `data-rows` (the most rows, as JSON), and one switch on the page —
   typical, extreme — swaps them in with the page's own script;
-  `?state=extreme` in the url starts the page on extreme. Empty states
-  follow the guide's loading, empty and error rule.
+  `?state=extreme` in the url starts the page on extreme.
+  A block that carries `data-rows` or `data-long` is also drawn three more
+  times, as visible siblings on the same page with the same `data-block` and
+  `data-state="empty"`, `"loading"` and `"error"`: the render reviewer shoots
+  each one and lists the ones that are missing.
 - A frame that wraps several blocks, and a row that sits between two blocks,
   each carry a `data-block` of their own. The tuning overlay refuses a click
   on an element with no `data-block` in or around it, and `tune.js done`
