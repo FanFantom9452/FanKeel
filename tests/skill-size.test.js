@@ -17,7 +17,7 @@ const CAPS = {
     'fankeel': 44100,
     'fankeel-build': 43300,
     'fankeel-survey': 24900, // raised by the considerations row (11-06 patrol)
-    'fankeel-land': 25500,
+    'fankeel-land': 25600, // raised by the worktree bump order (git-workflow pick B)
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,

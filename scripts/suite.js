@@ -24,7 +24,8 @@
 // or `suite: no suite to run` with exit 0, `suite: <why not>` with exit 1.
 // At the land stage (the entry's stage) a run is refused when code changed since the last
 // `chore: <x.y.z>` release commit and package.json still carries that number (lib/release.js
-// unbumped) — land bumps first. --no-release skips the check for a land that does not release;
+// unbumped) — land bumps first, except on a fk/ branch (a task's own worktree), which bumps after
+// `land.js merge`, on main. --no-release skips the check for a land that does not release;
 // --fast at land prints a warning to stderr, since land refuses a fast record.
 // A run also checks FANKEEL_BROWSER: unset prints a warning on stderr (render tests then fall
 // back to Edge), set to something that is not a file is refused. --check, --wait and --nightly

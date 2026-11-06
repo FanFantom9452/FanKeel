@@ -274,7 +274,8 @@ When the task ran in its own worktree, on branch `fk/<id8>` opened by
 `land.js merge` and run on `main`. The suite inside the worktree needs no bump,
 because `lib/release.js` `unbumped` returns null on an `fk/` branch. Then merge, then
 `node scripts/version.js <x.y.z>` and the `chore:` commit on `main`, then
-`npm test` from the main checkout, then `land.js clean`. Two parallel branches
+`npm test` from the main checkout, then `land.js clean`. Run `task.js land` before `land.js clean`: once the
+worktree is gone it stops with "is not a worktree any more". Two parallel branches
 that each bumped would both rewrite the same eighteen version files and conflict
 on every one of them.
 
