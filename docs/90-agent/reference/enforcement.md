@@ -51,7 +51,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | plan.5 | Read the fankeel-plan skill on | none — prose only | none | — |
 | plan.6 | Output: one line per task | none — prose only | none | — |
 | build.0 | Do not stop where the | none — prose only | none | — |
-| build.1 | From a plan: node {{LEDGER}} | `scripts/ledger.js` | `scripts/review-check.js` | complete refuses a call with no note, a `--range` that would not read back, and — where `.fankeel/render.json` names the files a range touched — a page range without a render review whose first line is `disposition: ship`. Outside render.json, a completion with no range is accepted, and that a reviewer ran first is not checked; review-check prints the mechanical half of the review when the reviewer runs it. |
+| build.1 | From a plan: node {{LEDGER}} | `scripts/ledger.js` | `scripts/review-check.js` | complete refuses a call with no note, a `--range` that would not read back, and — where `.fankeel/render.json` names, or `kindOf` detects as UI (any .css/.html/.tsx, or a .js with DOM evidence), the files a range touched — a page range without a render review whose first line is `disposition: ship`. Outside render.json, a completion with no range is accepted, and that a reviewer ran first is not checked; review-check prints the mechanical half of the review when the reviewer runs it. |
 | build.2 | Decide, record Ruling:. Stop where | none — prose only | none | `scripts/ledger.js` ruling records one; nothing requires it, and nothing stops an irreversible step. |
 | build.3 | Every changed line traces to | none — prose only | none | — |
 | build.4 | A new document is the | none — prose only | none | — |

@@ -67,6 +67,15 @@ test('--render passes only a file whose first non-blank line is disposition: shi
     assert.equal(registry.readSession(dir, A).stage, 'verify');
 });
 
+test('a claimed detected-UI file that no src names is refused naming (detected UI)', () => {
+    const dir = atBuild('build,verify', ['style/a.css']);
+    const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
+    assert.equal(code, 1, out);
+    assert.match(out, /\(detected UI\)/);
+    assert.match(out, /style\/a\.css/);
+    assert.equal(registry.readSession(dir, A).stage, 'build');
+});
+
 test('a note reading Ruling: render skipped — <why> no longer lets a page change through', () => {
     const dir = atBuild('build,verify', ['site/index.html']);
     run(dir, ['note', 'Ruling: render skipped — tuned live with the user', '--session', A]);

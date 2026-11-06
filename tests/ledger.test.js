@@ -1107,7 +1107,7 @@ test('ledger.js run from a worktree under the registry root writes the ledger be
 
 // docs/90-agent/plans/2026-10-15-render-gate-design.md §1: a range that
 // changed a file a render.json page names in `src` completes only with a
-// render verdict, and one task's skip ruling never covers the next.
+// render verdict, and no ruling stands in for it.
 const RENDER_JSON = JSON.stringify({
   pages: [{ name: 'home', url: 'site/index.html', src: ['site/**'] }, { name: 'admin', url: 'http://127.0.0.1:9/admin' }],
   roles: [{ name: 'guest' }],
@@ -1173,6 +1173,30 @@ test('complete records a page range with a disposition: ship file and its path, 
   const shipped = inRepo(dir, '--range', base + '..' + head, '--render', 'ship.md', 'complete', '1', 'the page');
   assert.equal(shipped.code, 0, shipped.out);
   assert.match(progress(dir), /^Task 1: complete \[[0-9a-f]+\.\.[0-9a-f]+\] — the page — render: ship\.md$/m);
+});
+
+test('a detected-UI file under a render.json, hit by no src glob, is refused naming (detected UI)', () => {
+  const { dir, base } = pageRepo();
+  const head = commitAt(dir, 'style/a.css');
+  const { out, code } = inRepo(dir, '--range', base + '..' + head, 'complete', '1', 'the style');
+  assert.equal(code, 1, out);
+  assert.match(out, /\(detected UI\)/);
+  assert.match(out, /style\/a\.css/);
+  fs.writeFileSync(path.join(dir, 'ship.md'), 'disposition: ship\nquality: ship\n');
+  assert.equal(inRepo(dir, '--range', base + '..' + head, '--render', 'ship.md', 'complete', '1', 'the style').code, 0);
+});
+
+test('detected UI under two render.json files is qualified by each directory', () => {
+  const { dir, base } = pageRepo();
+  fs.mkdirSync(path.join(dir, 'app', '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'app', '.fankeel', 'render.json'), RENDER_JSON);
+  commitAt(dir, 'style/a.css');
+  const head = commitAt(dir, 'app/style/b.css');
+  const { out, code } = inRepo(dir, '--range', base + '..' + head, 'complete', '1', 'both');
+  assert.equal(code, 1, out);
+  assert.match(out, /\(detected UI\) \(\.\)/);
+  assert.match(out, /\(detected UI\) \(app\)/);
+  assert.match(out, /app\/style\/b\.css/);
 });
 
 test('a skip ruling no longer lets a page task through', () => {

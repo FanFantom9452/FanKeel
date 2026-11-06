@@ -49,3 +49,10 @@ test('pagesReached: no render.json above means nothing is reached', () => {
     fs.writeFileSync(path.join(dir, 'x.js'), 'document.title');
     assert.deepEqual(reach(dir, ['x.js']), { pages: [], hits: [] });
 });
+
+test('an act given as a steps file path is read against the render.json directory; a missing one is a render.json error naming the page', () => {
+    const dir = tmp('fankeel-act-file-');
+    fs.writeFileSync(path.join(dir, 'steps.json'), JSON.stringify([{ click: '#b' }]));
+    assert.deepEqual(cells(parseTargets(conf({ act: 'steps.json' })), dir)[0].act, [{ kind: 'click', sel: '#b' }]);
+    assert.throws(() => cells(parseTargets(conf({ act: 'gone.json' })), dir), /^Error: render.json: .*"home".*gone.json/);
+});

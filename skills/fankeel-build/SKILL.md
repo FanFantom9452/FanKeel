@@ -434,7 +434,7 @@ then asks this stage's gate.
 
    **The render verdict is what lets a page task complete.** Where
    `.fankeel/render.json` gives a page `src` globs, a range that changed a
-   file under one is refused by
+   file under one, or a file detected as UI (any .css/.html/.tsx, or a .js with DOM code) under a render.json, is refused by
    `ledger.js --plan <file> --range <BASE>..<sha> --render <file> complete <n> "<what landed>"`
    — and by `fix` the same way — unless `--render` names the render
    reviewer's return, saved under `.fankeel/build/task-<started>/`, whose

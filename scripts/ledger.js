@@ -532,13 +532,14 @@ function renderNote(root, render) {
     return ' — render: ' + posix(path.relative(root, path.resolve(render)));
 }
 
-// A range that changed a file a `.fankeel/render.json` page names in `src`,
+// A range that changed a file a `.fankeel/render.json` page names in `src`, or
+// one `uidetect.kindOf` detects as UI under a render.json (even with no `src`),
 // with no `--render`, is refused whatever ruling stands: the refusal, else null. Each changed file is read
 // against the nearest render.json above it (`pagesReached`). No range at
 // all, where the plan's nearest render.json or the registry root's has a
 // page with `src`, is refused the same way: the range is what the check
-// reads. No render.json, or no page with `src`, is never refused
-// (docs/90-agent/plans/2026-10-15-render-gate-design.md §1).
+// reads. No render.json is never refused; a range reaching no page or
+// detected UI is not either (docs/90-agent/plans/2026-10-15-render-gate-design.md §1).
 function renderRefusal(root, range, opts) {
     const planDir = path.dirname(path.resolve(realPath(root), opts.plan));
     // git runs where the plan sits, inside its repository: a registry root
