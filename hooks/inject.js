@@ -21,10 +21,10 @@ const live = require('../lib/live.js');
 const badge = require('../lib/badge.js');
 const station = require('../lib/station.js');
 const context = require('../lib/context.js');
-const { render, renderInit, PLUGIN_ROOT } = require('../lib/render.js');
+const { render, renderInit, renderMachine, PLUGIN_ROOT } = require('../lib/render.js');
 const { guardMode, sharedWith, headAt } = require('../lib/guard.js');
 const { queuedOf, queuedScript, queuedLine } = require('../lib/queued.js');
-const { positionIn } = require('../lib/stages.js');
+const { positionIn, controlling } = require('../lib/stages.js');
 const { claimWrites } = require('../lib/dirty.js');
 const profileLib = require('../lib/profile.js');
 const phone = require('../lib/phone.js');
@@ -307,6 +307,23 @@ function main(raw) {
         if (cfgDir) serve = require('../lib/serve.js').readServeRecord(cfgDir);
     } catch (e) { /* housekeeping: no links */ }
 
+    // docs/90-agent/plans/2026-11-06-controller-machine-turns.md: in a stage a
+    // stage agent runs, a hand-back or a task notification this hook has not
+    // answered before gets the machine-turn rules only. Any doubt — a read that
+    // fails, a row already answered, a new stage, a compaction — is the full block.
+    let machine = null;
+    let short = false;
+    try {
+        if (controlling(mine.stage, profile && profile.values)) {
+            const seen = context.inspect(payload.transcript_path);
+            const turn = context.machineState(mine.machine, context.lastPrompt(payload.transcript_path, payload.prompt), mine.stage, seen && seen.dropped);
+            machine = turn.state;
+            short = turn.short;
+        }
+    } catch (e) { /* housekeeping: the full block */ }
+    const block = (short && renderMachine({ mine: { sessionId, data: mine }, profile, transcript: payload.transcript_path, root }))
+        || render({ mine: { sessionId, data: mine }, others: alive, now, root, launch, transcript: payload.transcript_path, unclaimed, profile, serve });
+
     // Output first, side effects after. A failure while refreshing a timestamp or
     // writing a statusline flag must not cost the injection, which is the only
     // reason this process was started. The scan above is not a side effect: it
@@ -314,7 +331,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: render({ mine: { sessionId, data: mine }, others: alive, now, root, launch, transcript: payload.transcript_path, unclaimed, profile, serve }) + (back ? '\n' + BACK : '') + queued,
+            additionalContext: block + (back ? '\n' + BACK : '') + queued,
         },
     }));
 
@@ -342,7 +359,7 @@ function main(raw) {
     // than threading the figure back out of a function that returns a string.
     try {
         const info = context.inspect(payload.transcript_path);
-        registry.touch(root, sessionId, info && info.used);
+        registry.touch(root, sessionId, info && info.used, machine);
         if (!notice) registry.clearAway(root, sessionId);
     } catch (e) { /* housekeeping */ }
 

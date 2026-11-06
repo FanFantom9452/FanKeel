@@ -695,7 +695,9 @@ session runs under, `host` is `CLAUDE_CODE_HOST_SESSION_ID` when it begins
 `start`/`adopt`) and is what a `SendMessage` to this session is addressed to, `version` is the plugin's own `package.json` version, fixed at `start`
 or `adopt` and left alone when `task` renames the task, and `burn` is what
 each stage cost — two token counts per stage, written by the same prompt hook
-that refreshes `updated`.
+that refreshes `updated`. `machine` is that hook's count of machine turns in a
+controlled stage — `{n, uuid, dropped, stage}`, the last prompt row it answered
+and what it saw then — and nothing else writes it.
 
 `land` is `{integration, push, at}`, written once by `task.js land` when the
 integration is chosen — `push` is absent unless `--push` or `--no-push` said
@@ -777,6 +779,14 @@ stage's rules and the shape its report takes, before every prompt. A second hook
 sends the stage and its rules back after every answered question, because that is
 the other half of how this pipeline moves and no prompt is typed there. Follow
 them; they are not advisory.
+
+In a stage `stage.agents` hands to a stage agent, a prompt that is a subagent
+hand-back or a background task notification gets a shorter block: the
+controller rules that turn can act on, without `TODO wanted`, the dispatch
+rule, the stage move, the answer relay or the neighbour lines (`renderMachine`,
+`lib/render.js`). The full block comes back on the next typed prompt, on a
+hand-back already answered once, at a change of stage, after a compaction and
+on every tenth machine turn in a row (`machineState`, `lib/context.js`).
 
 That block is long on purpose and will get longer. Input is cheap and output is
 not — every word of instruction that buys a shorter, better-shaped answer is a
