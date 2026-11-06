@@ -2,7 +2,11 @@
 'use strict';
 // A real station (scripts/station.js serve) on fake data, for shooting the phone page /m:
 //
-//   node tests/fixtures/mobile-station.js [--port 28889]    then  node scripts/render.js --config
+//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask]    then  node scripts/render.js --config
+//
+// --empty-ask: lab holds no gate, so 等你 is empty. render.json's m-ask-empty is served by a second
+// copy of this fixture on its own port: node tests/fixtures/mobile-station.js --port 28891 --empty-ask
+//
 //
 // Ctrl+C stops it and removes its scratch config dir. The default port is not 28888 so it never
 // collides with the station already running on this machine. What /m draws, at the time of the
@@ -21,6 +25,7 @@ const profile = require('../../lib/profile.js');
 const { serve } = require('../../scripts/station.js');
 
 const argPort = process.argv.indexOf('--port');
+const EMPTY_ASK = process.argv.includes('--empty-ask');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
 const SELF = 'office.fake.ts.net';
 const LAB = 'lab.fake.ts.net';
@@ -36,9 +41,9 @@ function labBody() {
     const gate = { id: 'lab-gate-1', root: 'D:\\lab\\Jussay-ASR', task: '仿 Breeze ASR 25 的 Whisper 繁中聽寫模型微調', project: 'Jussay-ASR', stage: 'design', route: ['survey', 'design', 'plan', 'build'], accountId: ACCT_B };
     return {
         host: 'lab', at: Date.now(), device: null, others: [],
-        gates: [Object.assign({}, gate, { questions: [{ question: '評估集要用 Common Voice 19 的 zh-TW 還是自己錄的 200 句？', options: [{ label: 'Common Voice 19' }, { label: '自己錄的 200 句' }] }], since: min(4), until: Date.now() + 22 * 60e3 })],
+        gates: EMPTY_ASK ? [] : [Object.assign({}, gate, { questions: [{ question: '評估集要用 Common Voice 19 的 zh-TW 還是自己錄的 200 句？', options: [{ label: 'Common Voice 19' }, { label: '自己錄的 200 句' }] }], since: min(4), until: Date.now() + 22 * 60e3 })],
         tasks: [
-            task('lab-gate-1', Object.assign({}, gate, { gate: true, state: 'gate', updated: min(4) })),
+            task('lab-gate-1', Object.assign({}, gate, { gate: !EMPTY_ASK, state: EMPTY_ASK ? 'running' : 'gate', updated: min(4) })),
             task('lab-run-1', { root: 'F:\\ymlab\\SBIR\\ProjectWorkspace', task: '期中報告的實驗數據表重跑', project: 'Trovara', updated: min(2), accountId: null }),
         ],
         stopped: [], done: [],

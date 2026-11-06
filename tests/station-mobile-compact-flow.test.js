@@ -190,6 +190,21 @@ test('boot: the station going offline during the 5 s hold still sends the answer
     assert.equal(page.posts(), 1, 'the answer goes out although the page is offline');
 });
 
+// red when: a 401 during the 5 s hold (the poll finds the phone unpaired) drops the held answer
+test('boot: a 401 from the station during the 5 s hold still sends the answer', async () => {
+    let unpaired = false;
+    const page = boot({ hash: '#/ask', fetch: (url) => (unpaired && url === '/station/mobile.json' ? reply(401, 'pair this phone first') : routed(url)) });
+    await settle();
+    page.fire('click', tap({ 'data-action': 'open-gate', 'data-id': 'g1' }));
+    page.fire('submit', submit(sheetForm('g1')));
+    unpaired = true;
+    page.fire('click', tap({ 'data-act': 'retry' }));
+    await settle();
+    assert.match(page.app.innerHTML, /data-block="m-pair/);
+    for (let i = 0; i < 5; i++) page.second();
+    assert.equal(page.posts(), 1, 'the answer goes out although the phone is sent to re-pair');
+});
+
 // red when: answering a second gate inside the hold drops the first answer
 test('boot: a second answer inside the hold does not lose the first', async () => {
     const two = mobile.mobileModel({ registries: [{ root: '/ws/fankeel', profiles: {}, sessions: ['g1', 'g2'].map((id) =>
