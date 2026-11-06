@@ -12,7 +12,7 @@ link: lib/render.js
 
 ## 要變成什麼
 
-`agents/fankeel-brain.md` 的那幾段（commit 檔怎麼寫、worktree 裡怎麼動作）改由 `lib/render.js` 的 `renderBrainBrief` 依 stage 渲染，只在 build 站的 brief 出現；`agents/fankeel-brain.md` 只留各站通用的規則。
+只剩 `agents/fankeel-brain.md` 的 `## On a build stage` 那一條 commit 檔 bullet（約 1488 字元，commit 檔怎麼寫）還要改由 `lib/render.js` 的 `renderBrainBrief` 依 stage 渲染，只在 build 站的 brief 出現；搬完後 agent 檔只留各站通用的規則。
 
 ## 前提
 
@@ -20,6 +20,8 @@ link: lib/render.js
 
 ## 怎樣算完成
 
-- `agents/fankeel-brain.md` 不再含 build 專段（commit 檔與 worktree 規則）。
+- `agents/fankeel-brain.md` 不再含 build 專段（commit 檔那一條 bullet；worktree 規則已搬走）。
 - `tests/brief.test.js` 的 build brief 仍 ≤ `BRIEF_MAX` 9500。
 - 新測試證明 build 站的 brief 含那幾條規則，其他站（survey、design、plan、land 等）的 brief 不含。
+
+2026-11-06：worktree 那一半已在 task 搬進 renderBrainBrief（tests/brief-build-rules.test.js）。commit 檔那一半沒搬：裸 build brief 實測 8151（含已搬三行），再加 1488 就超過 BRIEF_MAX 9500；要先縮短 brief 其他固定文字再搬。

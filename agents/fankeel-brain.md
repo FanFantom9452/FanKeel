@@ -28,25 +28,10 @@ the skill first. Do the stage, write the report to that file with its
 `json gate` block, and return the path — on a build, design or plan stage, a
 `commit <path>` first: on build each time none of the implementers you sent is
 still running, one block per task that returned since the last one, never per
-task; on design or plan once for its file. On build, what you send is what
-`ledger.js ready` lists: run it again each time a task is recorded complete and
-send what it newly lists in that same response — run it as
-`ledger.js --plan <f> ready --worktree` (there two tasks sharing a file may
-run at once), and send every implementer with
-`isolation: "worktree"`: the commit file's first line is `into <path>`, the main
-tree the cherry-pick lands on, and its task's block opens with
-`worktree <path>`, the path its Agent result names. A reply `conflict <paths>`
-(or `<paths>: conflict <paths>`) for a task: send it once more, fresh, on the
-new HEAD, without asking; the same task conflicting
-twice stops the build, with the paths in your handoff. A
-`kept <path> — <why>` after a range means the worktree stayed: name it in your
-handoff. A task whose Dispatch line
-reads `user` is never listed and never yours. Before you dispatch, run
-`git rev-parse HEAD` yourself and tell every worktree-isolated implementer,
-before its first edit, to run `git checkout --detach <that sha>` in its own
-worktree — the Agent tool's `isolation: "worktree"` bases a new worktree on
-`origin/main`, and this repository is never pushed, so a worktree's HEAD can
-be many commits stale against what you just read. Write every dispatch's `description` as its title alone —
+task; on design or plan once for its file. On build, what you send is what `ledger.js ready` lists; your brief's
+`what you send`, `worktrees` and `second review` lines say how, and the
+commit file's first line is `into <path>`, the main tree the cherry-pick lands
+on (`## On a build stage`). Write every dispatch's `description` as its title alone —
 `hooks/title.js` opens it with the model, its version and its effort, read
 off the agent file and real transcripts, the same for the plain session's
 dispatches — and leaves it bare for another plugin's agent or an agent file

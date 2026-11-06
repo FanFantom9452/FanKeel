@@ -606,12 +606,9 @@ test('a controlled build\'s brain brief names the workflow script command, and i
   assert.match(ret, /without\s+the\s+line,\s+after\s+you\s+have\s+handled\s+`Workflow\s+returned:`/);
 });
 
-// brief-4: with the build rules in agents/fankeel-brain.md, the bare build
-// brain brief is its paths and sits well under the cap.
-test('a bare build brain brief is under 7,500 characters at the reference root', () => {
-  const text = briefFor('build');
-  assert.ok(sizeAtReference(text) < 7500, 'build brain brief is ' + sizeAtReference(text) + ' chars at the reference root');
-});
+// brain-2: the worktree and second-review rules moved from the agent file into
+// the build brief, so the bare brief outgrew 7,500; the 9,000 bound is pinned
+// in tests/brief-build-rules.test.js.
 
 test('the brain\'s own ## Tools names every plugin agent its stage table lets it dispatch', () => {
   const { agentsFor } = require('../lib/stages.js');
@@ -906,17 +903,15 @@ test('a build brain asks for a commit only when none of its implementers is runn
 // the head of the task's block, and re-dispatches a conflict once on its own.
 test('a build brain sends implementers into worktrees, names the worktree in the commit file, and re-dispatches a conflict once', () => {
   const build = briefFor('build');
-  assert.match(brainRules(), /its task's block opens with `worktree <path>`/);
-  assert.match(brainRules(), /ready --worktree` \(there two tasks sharing a file may run at once\)/);
-  assert.match(brainRules(), /`conflict <paths>` \(or `<paths>: conflict <paths>`\) for a task: send it once more, fresh, on the new HEAD, without asking; the same task conflicting twice stops the build/);
-  assert.match(brainRules(), /`kept <path> — <why>` after a range means the worktree stayed/);
+  assert.match(build, /a task's commit-file block opens with `worktree <path>`/);
+  assert.match(build, /ready --worktree` lists \(two tasks sharing a file may run at once\)/);
+  assert.match(build, /`conflict <paths>` \(or `<paths>: conflict <paths>`\): send that task once more, fresh, on the new HEAD, without asking; conflicting twice stops the build/);
+  assert.match(build, /`kept <path> — <why>` after a range means the worktree stayed/);
   assert.match(build, /an implementer \(`fankeel:fankeel-implementer`, with `effort:` set where the task Dispatch line names an effort, on the model named there, with `isolation: "worktree"`\)/);
   assert.doesNotMatch(briefFor('verify'), /isolation: "worktree"/);
   const file = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-brain.md'), 'utf8');
-  assert.match(file, /`ledger\.js --plan <f> ready --worktree`/);
   assert.match(file, /`isolation: "worktree"`/);
   assert.match(file, /Do not run `git worktree`/);
-  assert.match(file, /run\s+`git rev-parse HEAD` yourself and tell every worktree-isolated implementer,\s+before its first edit, to run `git checkout --detach <that sha>` in its own\s+worktree.*origin\/main/s);
 });
 
 test('a build brain is told a user task is not its to send', () => {
