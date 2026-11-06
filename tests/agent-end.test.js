@@ -57,6 +57,43 @@ test('the manifest runs agent-end.js on SubagentStart and on SubagentStop', () =
   }
 });
 
+const { handoffPath } = require('../lib/handoff.js');
+const registry = require('../lib/registry.js');
+
+function brainProject(mark) {
+  const root = project(true);
+  const file = path.join(root, '.fankeel', 'sessions', SESSION + '.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.inflight = mark;
+  fs.writeFileSync(file, JSON.stringify(data));
+  return { root, data };
+}
+
+test('a stage agent stopping with no hand-off leaves one line; its restart takes it away', () => {
+  const { root } = brainProject({ stage: 'build', at: Date.now() - 1000, agentId: 'b1' });
+  fire(root, 'SubagentStop', 'b1');
+  const got = registry.readSession(root, SESSION).brainEnded;
+  assert.equal(got.agent, 'b1');
+  assert.equal(got.line, 'brain returned with no hand-off — stage build; last gate: none; stopped: 0');
+  fire(root, 'SubagentStart', 'b1');
+  assert.equal('brainEnded' in registry.readSession(root, SESSION), false);
+});
+
+test('a hand-off written after the dispatch leaves no line', () => {
+  const { root, data } = brainProject({ stage: 'build', at: Date.now() - 60000, agentId: 'b1' });
+  const file = handoffPath(root, data, 'build');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '# build\n');
+  fire(root, 'SubagentStop', 'b1');
+  assert.equal('brainEnded' in registry.readSession(root, SESSION), false);
+});
+
+test('an agent with no in-flight mark (a reader) leaves no line', () => {
+  const { root } = brainProject({ stage: 'build', at: Date.now() - 1000, agentId: 'b1' });
+  fire(root, 'SubagentStop', 'r9');
+  assert.equal('brainEnded' in registry.readSession(root, SESSION), false);
+});
+
 test('stops landing at the same moment are all kept', async () => {
   const root = project(true);
   const lib = path.join(__dirname, '..', 'lib', 'agentends.js');

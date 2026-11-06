@@ -11,7 +11,9 @@
 // a session that owns no active task. One thing goes to stdout: the SubagentStop
 // refusal below, for a final message past RETURN_CAP.
 
+const fs = require('node:fs');
 const registry = require('../lib/registry.js');
+const { handoffPath, withCheckout } = require('../lib/handoff.js');
 const { markEnded, clearEnded } = require('../lib/agentends.js');
 const { RETURN_CAP } = require('../lib/render.js');
 const { run, parse } = require('../lib/hook.js');
@@ -31,6 +33,26 @@ function overCap(payload) {
         + RETURN_CAP + ': conclusions and their path:line evidence, no narration. If you can write files, put the detail in one and name its path.';
 }
 
+// leave-1 (docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md):
+// a stage agent that stops without writing its hand-off ended the task with no
+// trace. The line is only for an agent the session marked in flight at its
+// current stage, whose hand-off file is not newer than that mark.
+function strandedLine(root, mine, agentId) {
+    const mark = registry.inflights(mine).find((m) => m && m.stage === mine.stage && m.agentId === agentId);
+    if (!mark) return null;
+    const lap = Number.isInteger(mark.lap) && mark.lap > 0 ? mark.lap : undefined;
+    const group = mine.stage === 'build' && Number.isInteger(mark.group) ? mark.group : undefined;
+    const file = handoffPath(root, mine, mine.stage, lap, group);
+    if (!file) return null;
+    try {
+        if (fs.statSync(file).mtimeMs > (Number.isFinite(mark.at) ? mark.at : 0)) return null;
+    } catch (e) { /* no hand-off written yet */ }
+    const gates = Array.isArray(mine.gates) ? mine.gates : [];
+    const last = gates[gates.length - 1];
+    const gate = last ? (last.header || last.question || '?') + ' → ' + (last.picked == null ? 'unanswered' : last.picked) : 'none';
+    return 'brain returned with no hand-off — stage ' + mine.stage + '; last gate: ' + gate + '; stopped: ' + registry.stoppedOf(mine).length;
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload || typeof payload.agent_id !== 'string' || !payload.agent_id) return;
@@ -43,8 +65,18 @@ function main(raw) {
         return;
     }
     try {
-        if (payload.hook_event_name === 'SubagentStop') markEnded(root, payload.session_id, payload.agent_id, Date.now());
-        else if (payload.hook_event_name === 'SubagentStart') clearEnded(root, payload.session_id, payload.agent_id);
+        if (payload.hook_event_name === 'SubagentStop') {
+            markEnded(root, payload.session_id, payload.agent_id, Date.now());
+            const line = strandedLine(root, withCheckout(root, mine, registry.launchRoot(payload)) || mine, payload.agent_id);
+            if (line) registry.update(root, payload.session_id, (d) => { d.brainEnded = { at: Date.now(), agent: payload.agent_id, line }; return true; });
+        } else if (payload.hook_event_name === 'SubagentStart') {
+            clearEnded(root, payload.session_id, payload.agent_id);
+            registry.update(root, payload.session_id, (d) => {
+                if (!d.brainEnded || d.brainEnded.agent !== payload.agent_id) return false;
+                delete d.brainEnded;
+                return true;
+            });
+        }
     } catch (e) {
         process.stderr.write('fankeel agent-end: ' + e.message + '\n');
     }
