@@ -92,5 +92,10 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
     assert.equal(kind('S=$(mktemp -d /tmp/x.XXXX); rm -rf ${S}/sub', MAIN), null);
     assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && rm -rf $OTHER', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d) && S=/ && rm -rf "$S"', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d) && rm -rf "$S" && S=/', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d) && rm -rf "$S/$X"', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d) && rm -rf "$S/`pwd`"', MAIN), 'delete');
+    assert.equal(kind('S=$(mktemp -d); cd $S/.. ; rm -rf "$S"', MAIN), 'delete');
     assert.equal(kind('rm -rf $S', MAIN), 'delete');
 });
