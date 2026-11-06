@@ -20,6 +20,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
+const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
 const { handoffPath, commitPath, ledgerCommitPath, answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, caseOfPrompt, promptOf, workflowOf, readGate, withCheckout } = require('../lib/handoff.js');
@@ -220,18 +221,25 @@ function pageLine(o) {
 // gate that is missing or fails readGate is read once more after
 // GATE_SETTLE_MS; still not, and the line says so instead of saying nothing.
 // It never opens with `questions: `, so nobody parses it as the gate.
-const QUESTIONS_SAID = ' Its `questions:` line below is that gate\'s questions, as AskUserQuestion takes them.';
+const QUESTIONS_SAID = ' Its `questions:` line below is the gate in that file now, as AskUserQuestion takes them.';
 const GATE_SETTLE_MS = 300;
 function questionsSaid(gate) {
     if (gate && !gate.invalid) return '\nquestions: ' + JSON.stringify(gate.questions);
     const why = gate ? 'its gate fails `' + gate.invalid + '`: ' + gate.detail : 'it holds no `json gate` block that parses yet';
     return '\nno questions: ' + why + ' — read the last `json gate` block in that file yourself and ask its questions exactly as written.';
 }
+// await-22 / TODO 照檔案最後的 gate 問而非副本: with a session to read, the
+// gate is read by the rules hooks/gate.js applies, so `questions:` is never a
+// gate the hook then refuses. No session (an older caller): the plain read.
+function gateOf(o) {
+    const mine = o.root && o.session ? registry.readSession(o.root, o.session) : null;
+    return mine && mine.stage ? stageGate(o.root, mine, o.handoff).gate : readGate(o.handoff);
+}
 function questionsLine(o, settleMs = GATE_SETTLE_MS) {
     if (Number.isInteger(o.group) || workflowOf(o.handoff)) return Promise.resolve('');
-    const first = readGate(o.handoff);
+    const first = gateOf(o);
     if (first && !first.invalid) return Promise.resolve(questionsSaid(first));
-    return new Promise((resolve) => setTimeout(() => resolve(questionsSaid(readGate(o.handoff))), settleMs));
+    return new Promise((resolve) => setTimeout(() => resolve(questionsSaid(gateOf(o))), settleMs));
 }
 
 // A handoff whose gate went out after the file last changed has been asked

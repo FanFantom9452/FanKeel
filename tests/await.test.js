@@ -656,7 +656,7 @@ test('plan page: a plan report handing over a workflow gets no page: line from a
 // back on one line that parses as they are, multiSelect filled the way
 // hooks/gate.js reads it; a gate that fails readGate's own checks says why on a `no questions:` line.
 const GATE_TICKS = '`'.repeat(3);
-const CRLF_GATE = { questions: [{ header: '下一站', question: 'plan?', options: [{ label: 'plan', description: 'a' }, { label: 'stay', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'plan' };
+const CRLF_GATE = { questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t', options: [{ label: 'Go to Design (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'design' };
 
 test('a CRLF handoff prints its gate questions on one line that parses', async () => {
     const f = fixture({ stage: 'survey', moves: [['survey', 1]] });
@@ -665,7 +665,7 @@ test('a CRLF handoff prints its gate questions on one line that parses', async (
     const out = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
     assert.doesNotMatch(out.text, /\r/);
     const lines = out.text.split('\n');
-    assert.ok(lines[0].includes(' Its `questions:` line below is that gate\'s questions'), lines[0]);
+    assert.ok(lines[0].includes(' Its `questions:` line below is the gate in that file now'), lines[0]);
     const q = lines.find((l) => l.startsWith('questions: '));
     assert.ok(q, out.text);
     assert.deepEqual(JSON.parse(q.slice('questions: '.length)), CRLF_GATE.questions.map((x) => Object.assign({}, x, { multiSelect: false })));
