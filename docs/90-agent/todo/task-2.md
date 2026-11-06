@@ -10,3 +10,5 @@ state: decision
 20dc4607 turn 29：巡查以 --todo design-5 開始，survey gate 上使用者把它分成另一個任務，但 stage land 仍印出 todo.js done design-5；主控者自己發現才沒執行，規則沒有說要略過。若 scripts/task.js 提供 todo --drop <id>，或在記下分出決定時自動拿掉，land 就不會印出那行。
 
 要做成：判官選擇顯式指令或自動拿掉；完成條件是分出去的條目不會出現在 land 的結案指令裡，有測試。
+
+判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。

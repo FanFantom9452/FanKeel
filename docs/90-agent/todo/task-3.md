@@ -10,3 +10,5 @@ state: decision
 7ca77e38 turn 5：task.js route --session <id> "<route>" 回 --session <id> is required，而 task.js stage verify --session <id> 可以。同一支腳本兩個子命令對旗標位置的處理不一致，主控者得試錯。修正在 scripts/task.js 的參數解析，讓 route 與其他子命令一樣接受任何位置的 --session。
 
 要做成：判官確認沒有其他子命令有同樣問題；完成條件是 route 接受後置 --session，有測試。
+
+判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。

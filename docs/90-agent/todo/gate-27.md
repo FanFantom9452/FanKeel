@@ -10,3 +10,5 @@ state: decision
 a8ffa107 turn 8：researcher 把它的來源表寫進 survey.md，蓋掉了 survey 報告與 gate，來源表本身也永久遺失。hooks/gate-write.js 目前只檢查 gate 格式，不看是誰寫的。若能認出寫入者不是 stage brain（reader、researcher、fixer 等）就拒絕寫 <stage>.md，這類覆寫就不會發生。
 
 要做成：判官確認 hook 能否可靠分辨寫入的 agent 類型；完成條件是非 brain 寫交接檔被拒並有測試。
+
+判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。

@@ -10,3 +10,7 @@ state: decision
 出現在 739fa960 turn 51（「adversary: 沒有派。理由是本輪的證據全是套件與 docs-check」）與 7ca77e38 turn 9（「我自己用探測腳本讀方法與邊界，沒有另派 reviewer」），共 2 個 bundle。739fa960 當時已提過一段修改但沒有處置紀錄，verify skill 目前仍無此句。回顧給的修改是在 skills/fankeel-verify/SKILL.md 的 adversary 段加：每輪都派，只有套件與 docs-check 的表也派，自己的探針是證據不是對手，「沒派」是擋 gate 的缺口。
 
 要做成：判官確認這條規則該寫在 skill 還是由 gate-check.js 擋；完成條件是 verify 報告不再出現沒派 adversary 卻推薦前進。
+
+判決（2026-11-06）：docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md，處置照該紀錄的比較表。
+
+使用者 2026-11-06 改判：不用 regex 抓「沒派」字樣，改成報告必須有一行寫出派了哪個 adversary、它回了什麼，缺了就擋。
