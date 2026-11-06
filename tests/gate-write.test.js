@@ -170,3 +170,15 @@ test('a gate naming a class below the task\'s floor is flagged when it is writte
   assert.match(out.hookSpecificOutput.additionalContext, /questions\[0\]\.options\[2\]\.label/);
   assert.match(out.hookSpecificOutput.additionalContext, /below this task's floor/);
 });
+
+test('an Edit that leaves option one in lower case is refused the same way a Write is', () => {
+  const root = tmp('fankeel-gate-write-');
+  const data = seed(root, MINE, { inflight: MARK });
+  const file = handoffPath(root, data, 'survey');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, gateBlock('go to design'));
+
+  const out = JSON.parse(run(root, { agent_id: AGENT, tool_name: 'Edit', tool_input: { file_path: file, old_string: 'Go to Design', new_string: 'go to design' } }));
+  assert.equal(out.hookSpecificOutput.hookEventName, 'PostToolUse');
+  assert.match(out.hookSpecificOutput.additionalContext, /questions\[0\]\.options\[0\]\.label/);
+});

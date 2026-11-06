@@ -254,7 +254,7 @@ test('the drift hook runs on writes and on nothing else', () => {
 
   const gateWrite = post.filter((e) => e.hooks.some((h) => /hooks\/gate-write\.js/.test(h.command)));
   assert.equal(gateWrite.length, 1);
-  assert.equal(gateWrite[0].matcher, 'Write');
+  assert.equal(gateWrite[0].matcher, 'Write|Edit');
   assert.equal(gateWrite[0].hooks.length, 1);
   assert.equal(gateWrite[0].hooks[0].timeout, 5);
 });
