@@ -69,7 +69,7 @@ test('anywhere, removing only fankeel scratch or temp runs', () => {
     assert.equal(kind('rm -rf F:/ymlab/fankeel/.fankeel/build/2026-10-30-spend-quota/task-2', MAIN), null);
     assert.equal(kind('rm -rf /tmp/rz /tmp/rz2', MAIN), null);
     assert.equal(kind('Remove-Item -Recurse -Force $env:TEMP\\fk-x', MAIN), 'delete');
-    assert.equal(kind('rm -rf "$TMP/x"', MAIN), null);
+    assert.equal(kind('rm -rf $TMP/x', MAIN), null);
     assert.equal(kind('rm -rf .fankeel/tmp/x docs/a.md', MAIN), 'delete');
     assert.equal(kind('rm -rf .fankeel/tmp/x && rm docs/a.md', MAIN), 'delete');
 });
@@ -95,8 +95,8 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and an
     assert.equal(kind('rm -rf .fankeel/build/../../src', MAIN), 'delete');
     assert.equal(kind('rm -rf /tmp/../etc/x', MAIN), 'delete');
     assert.equal(kind('rm -rf .fankeel\\tmp\\..\\..\\src', MAIN), 'delete');
-    for (const c of ['rm -rf /tmp/$X', 'rm -rf $TMP/$X', 'rm -rf /tmp/`pwd`', 'rm -rf /tmp/..)', 'rm -rf /tmp/.. ', 'rm -rf /tmp/x -Path:/etc', 'Remove-Item -Path:C:/Windows']) assert.equal(kind(c, MAIN), 'delete', c);
-    for (const c of ['rm -rf ..;', 'rm -rf ../x', 'rm -rf ..|cat', 'rm -rf ..)', 'rm -rf ..', 'rm -rf ..&', 'Remove-Item -Path:C:/Windows', 'rm -rf \\Users\\x', 'rm -rf \\\\host\\share\\x']) assert.equal(kind(c, TREE), 'delete', c);
+    for (const c of ['rm -rf /tmp/$X', 'rm -rf $TMP/$X', 'rm -rf /tmp/`pwd`', 'rm -rf /tmp/..)', 'rm -rf /tmp/x/..)', 'rm -rf /tmp/x/..&', 'rm -rf /tmp/x -Path:/etc', 'Remove-Item -Path:C:/Windows']) assert.equal(kind(c, MAIN), 'delete', c);
+    for (const c of ['rm -rf ..;', 'rm -rf ..|cat', 'rm -rf ..)', 'rm -rf ..&', 'rm -rf ./..)', 'rm -rf ./..&', 'Remove-Item -Path:C:/Windows', 'rm -rf \\Users\\x', 'rm -rf \\\\host\\share\\x']) assert.equal(kind(c, TREE), 'delete', c);
     for (const c of ['rm -rf /tmp/.""./etc', "rm -rf /tmp/.''./etc", "rm -rf .fankeel/tmp/x/.''.", 'rm -rf /tmp/{x,..}/etc', 'rm -rf /tmp/x/.{.,}/etc', 'rm -rf /tmp/x/.[.]/etc', 'rm -rf /tmp/x/.?/etc', 'rm -rf /tmp/\\.\\./etc', 'rm -rf /tmp/.*/etc']) {
         assert.equal(kind(c, MAIN), 'delete', c);
         assert.equal(kind(c, TREE), 'delete', c);
@@ -129,4 +129,27 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and an
     assert.equal(kind('S=$(mktemp -d) && rm -rf "$S/`pwd`"', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d); cd $S/.. ; rm -rf "$S"', MAIN), 'delete');
     assert.equal(kind('rm -rf $S', MAIN), 'delete');
+});
+
+test('free deletes are an allowlist: a path free only as written, anchored, with known flags', () => {
+    const bs = String.fromCharCode(92);
+    const both = ['Remove-Item /tmp/x,/etc/y', 'Remove-Item -Path:/tmp/x,/etc/y', 'rm ' + bs + 'tmp' + bs + 'x', 'rm /tmp/%X%', 'rm /tmp/x%CD%',
+        'rm /TMP/x', 'rm -rf /etc/.fankeel/tmp/x', 'rm -rf /tmp/x -Include', 'rm -rf /tmp/x -x', 'Remove-Item -Path:C:/Windows -Recurse',
+        'rm -rf /tmp/~', 'rm -rf /tmp/x*', 'rm -rf "/tmp/a b"', 'rm -rf /tmp/x?', 'rm -rf "/tmp/x"', 'rm -rf /tmp/x 2>/dev/null',
+        'rm -rf /tmpx/y', 'rm -rf /tmp', 'rm -rf ~/.fankeel/tmp/x', 'rm -rf /etc/appdata/local/temp/x', 'rm -rf $TMP/x,/etc/y'];
+    for (const c of both) {
+        assert.equal(kind(c, MAIN), 'delete', 'MAIN ' + c);
+        assert.equal(kind(c, TREE), 'delete', 'TREE ' + c);
+    }
+    assert.equal(kind('rm -rf x/.fankeel/tmp/y', MAIN), 'delete');
+    for (const c of ['rm -rf %USERPROFILE%/x', 'rm -rf C:Windows', 'rm -rf C:Windows/x', 'rm -rf ' + bs + 'tmp' + bs + 'x', 'rm -rf /tmp/x,/etc/y'])
+        assert.equal(kind(c, TREE), 'delete', 'TREE ' + c);
+});
+
+test('free deletes keep the plain scratch forms', () => {
+    for (const c of ['rm -rf /tmp/x', 'rm -rf $TMP/x', 'rm -rf ${TMP}/x', 'rm -rf $TMPDIR/x', 'rm -rf .fankeel/tmp/x', 'rm -rf .fankeel/build/t-1/x.js',
+        'Remove-Item -Path:/tmp/x -Recurse', 'Remove-Item -Path /tmp/x -Recurse -Force', 'rm -r -f -- /tmp/x', 'rm --recursive --force /tmp/x'])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), null, c);
+    assert.equal(kind('rm -rf lib/x tests/y.js', TREE), null);
+    assert.equal(kind('rm -rf F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0/lib', TREE), null);
 });

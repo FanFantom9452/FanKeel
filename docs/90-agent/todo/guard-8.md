@@ -28,5 +28,5 @@ stamp: 2026-11-06
 
 ## 免刪判斷仍未修的缺口
 
-- SCRATCH 沒有錨定開頭，所以 `rm -rf /etc/.fankeel/tmp/x`、`~/.fankeel/tmp/x`、`//host/share/.fankeel/tmp/x`、`/etc/appdata/local/temp/x` 都被當成暫存目錄放行。影響低；修法是把 SCRATCH 錨定到已知的根目錄。
 - 在 worktree 裡 `rm -rf x &` 不會被 SEGMENT 切開，單獨的 `&` 不是分隔符。
+- 免刪判斷改成白名單後，帶重導的 rm（`rm -rf /tmp/x 2>/dev/null`）、帶引號的路徑（`rm -rf "$TMP/x"`、`"/tmp/x"`）、worktree 內含 `\`、`*` 的路徑一律算 delete；要放行得另外決定怎麼解析。
