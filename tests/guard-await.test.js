@@ -62,3 +62,11 @@ test('a subagent running await.js is not the controller and is left alone', () =
     const root = project({ pid: process.pid, agentId: AGENT });
     assert.equal(decisionOf(run(root, AWAIT, { agent_id: 'b'.repeat(17), agent_type: 'fankeel:fankeel-brain' })), null);
 });
+
+test('only a node invocation of await.js with --session is an await: grep and commit messages are not, a continued line and a quoted path are', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    assert.equal(decisionOf(run(root, 'grep await.js --session ' + SID)), null);
+    assert.doesNotMatch(run(root, 'git commit -m "fix await.js --session"'), /already awaiting/, "git commit is refused on its own rules, not as a second await");
+    assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js \\\n  --session ' + SID)), 'deny');
+    assert.equal(decisionOf(run(root, 'node "F:/ymlab/fankeel-dist/scripts/await.js" --session ' + SID)), 'deny');
+});

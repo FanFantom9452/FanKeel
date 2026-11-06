@@ -365,8 +365,8 @@ test('await.js reads the case off a build brain\'s own transcript when its mark 
     at(path.join(dir, 'subagents', 'agent-g7.jsonl'), Date.now(), JSON.stringify({ message: { role: 'user', content: 'build group 2: tasks 3, 4.' } }) + '\n' + handBack());
     const plain = path.join(f.task, 'build.md').split(path.sep).join('/');
     const g7 = path.join(f.task, 'build-g7.md').split(path.sep).join('/');
-    at(plain, Date.now());
-    at(g7, Date.now());
+    at(plain, Date.now() - 5000);
+    at(g7, Date.now() - 5000);
     const close = await awaitCli.main(['--session', SID, '--root', f.root, '--agent', 'c6', '--timeout', '0.1'], f.env);
     assert.ok(close.text.startsWith('handoff ' + plain), close.text);
     const group = await awaitCli.main(['--session', SID, '--root', f.root, '--agent', 'g7', '--timeout', '0.1'], f.env);
@@ -695,4 +695,15 @@ test('questionsLine reads once more when the gate lands after the report, and sa
     const none = await awaitCli.questionsLine({ handoff: never }, 50);
     assert.equal(none, '\nno questions: it holds no `json gate` block that parses yet — read the last `json gate` block in that file yourself and ask its questions exactly as written.');
     assert.equal(await awaitCli.questionsLine({ handoff: never, group: 2 }, 50), '');
+});
+
+test('await.js does not read an earlier turn\'s hand-back as this report\'s: the hand-back must follow the report', async () => {
+    const f = fixture({ inflight: { stage: 'build', at: T - 20000, agentId: 'a1' } });
+    const use = JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'SubagentHandback', input: { message: 'x' } }] } });
+    const res = JSON.stringify({ type: 'user', timestamp: new Date(T - 10000).toISOString(), message: { role: 'user', content: [{ tool_use_id: 't1', type: 'tool_result', content: [{ type: 'text', text: '{"success":true}' }] }] } });
+    at(path.join(f.config, 'projects', 'F--x', SID, 'subagents', 'agent-a1.jsonl'), T - 4000, use + '\n' + res + '\n');
+    at(path.join(f.config, 'projects', 'F--x', SID + '.jsonl'), T - 4000);
+    at(path.join(f.task, 'build.md'), T - 5000);
+    const out = await awaitCli.main(['--session', SID, '--root', f.root, '--timeout', '0.5'], f.env);
+    assert.match(out.text, /^timeout — /, out.text);
 });

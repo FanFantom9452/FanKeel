@@ -134,7 +134,12 @@ function waitFor(opts, env) {
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000,
         stage: data.stage, session: opts.session, configDir: data.configDir || configDirOf(env),
         waiting: () => (own ? launched(own) : []),
-        handedBack: own ? () => handedBack(own, since) : null,
+        // A hand-back counts only after the report was last written: an earlier turn's is not this one.
+        handedBack: own ? () => {
+            let wrote = 0;
+            try { wrote = fs.statSync(handoff).mtimeMs; } catch (e) { /* no report yet */ }
+            return handedBack(own, Math.max(since, wrote));
+        } : null,
         workflow: () => Boolean(workflowOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
     };
