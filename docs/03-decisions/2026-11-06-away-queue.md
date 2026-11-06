@@ -14,7 +14,7 @@ last_verified: 2026-11-06
 - `lib/guard.js` `preanswerStop(data, command, cwd)`：`leavingAt` 是數字時回 `QUEUE_PREFIX` 開頭的 reason；人在場（只有預答）照舊回 `STOP_PREFIX` 的 ask。`hooks/guard.js` 對前者發 `deny`。
 - `stopped` 是清單，最新的在最後，最多 20 條；同一條指令同一個 `cwd` 只留最新一條；每條 `{kind, command, why, cwd, head, at, queued}`，`why` 取 Bash／PowerShell 工具輸入的 `description`。舊的單一物件讀成一條（`stoppedOf`）。
 - 使用者下一句真話（`hooks/inject.js`，`clearAway` 之前）：有 `queued` 的條目就寫 `.fankeel/build/task-<started>/queued.sh`，每條都註解掉，附時間、kind、why、cwd，HEAD 已移動的那條標「check before running」；並注入一行要 controller 列出每條、用 AskUserQuestion 多選、只跑選到的。這時人在場，硬停照常 ask。
-- delete 類細分：新增 `git clean`、`git checkout -- <path>`／`git checkout .`、`git restore`（`--staged` 除外）、`git stash drop|clear`、`git worktree remove -f|--force`、`git reset <旗標> --hard`。放行：`cwd`（或指令開頭 `cd` 的目錄）是 `.claude/worktrees/agent-*` 或 `.fankeel/worktrees/<id8>`，且指令沒有 `..`、變數、或 worktree 外的絕對路徑（fankeel 暫存與 `.fankeel/build/` 的讀取除外）；任何地方的 `rm` 只刪暫存（`.fankeel/build`、`.fankeel/tmp`、`$TMP`、`/tmp`、Windows temp）。heredoc 內文先遮掉再比對，餵給 shell 的 heredoc 不遮。
+- delete 類細分：新增 `git clean`、`git checkout -- <path>`／`git checkout .`、`git restore`（`--staged` 除外）、`git stash drop|clear`、`git worktree remove -f|--force`、`git reset <旗標> --hard`。放行：`cwd`（或指令開頭 `cd` 的目錄）是 `.claude/worktrees/agent-*` 或 `.fankeel/worktrees/<id8>`，指令開頭 `cd` 的目標得是 worktree 本身或其下，且指令沒有 `..`、變數、或 worktree 外的絕對路徑（fankeel 暫存與 `.fankeel/build/` 的讀取除外）；`--` 之後每個字都當路徑。任何地方的 `rm` 只刪白名單路徑：全由一般字元組成，且以大小寫完全相符的 `.fankeel/build/`、`.fankeel/tmp/`、`/tmp/` 或 `$TMP/` 開頭；其他一律算 delete。heredoc 內文先遮掉再比對，餵給 shell 的 heredoc 不遮。
 - `git rm`、`git branch -d/-D`、所有 `git push`、merge、launch 照樣是硬停：使用者在 design 決定不放行。
 
 ## 為什麼

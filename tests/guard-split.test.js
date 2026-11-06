@@ -64,6 +64,25 @@ test('inside an agent worktree, a deletion that reaches outside it still stops',
     assert.equal(kind('git merge main', TREE), 'merge');
 });
 
+test('a leading cd that climbs out of the worktree does not make what follows free', () => {
+    const W = 'F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0';
+    for (const c of [
+        'cd ' + W + '/../../.. && rm -rf lib',
+        'cd ' + W + '/../../../ && rm -rf src ; git reset --hard',
+        'cd ' + W + '/.. && git clean -fd',
+        'pushd ' + W + '/../../.. && rm -rf lib',
+    ]) assert.equal(kind(c, MAIN), 'delete', c);
+    assert.equal(kind('cd ' + W + ' && rm -rf lib', MAIN), null);
+});
+
+test('after -- every token is a path, so -rf is a file name that must be scratch', () => {
+    for (const cwd of [MAIN, TREE]) {
+        assert.equal(kind('rm -f -- -rf /tmp/x', cwd), 'delete', cwd);
+        assert.equal(kind('rm -rf -- /tmp/x -rf', cwd), 'delete', cwd);
+    }
+    assert.equal(kind('rm -rf -- /tmp/x', MAIN), null);
+});
+
 test('anywhere, removing only fankeel scratch or temp runs', () => {
     assert.equal(kind('rm -rf .fankeel/tmp/plancheck', MAIN), null);
     assert.equal(kind('rm -rf F:/ymlab/fankeel/.fankeel/build/2026-10-30-spend-quota/task-2', MAIN), null);

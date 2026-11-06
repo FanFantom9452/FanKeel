@@ -24,7 +24,7 @@ stamp: 2026-11-06
 
 ## 為什麼還開著
 
-這段放行拿掉了，不是沒做完：lib/guard.js 的 freeDelete 目前只認 SCRATCH 規則，tests/guard-split.test.js 的 mktemp 案例都釘成 delete。要重做得先決定怎麼解析 shell 才不會再出第六個繞法（完整解析或維持攔下），未決。
+這段放行拿掉了，不是沒做完：lib/guard.js 的 freeDelete 目前只認白名單（一般字元、`.fankeel/build|tmp/`、`/tmp/`、`$TMP/` 開頭，其餘算 delete），tests/guard-split.test.js 的 mktemp 案例都釘成 delete。要重做得先決定怎麼解析 shell 才不會再出第六個繞法（完整解析或維持攔下），未決。
 
 ## 免刪判斷仍未修的缺口
 
