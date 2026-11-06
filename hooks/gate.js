@@ -55,6 +55,7 @@ const profileLib = require('../lib/profile.js');
 const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
+const { stageGate } = require('../lib/stagegate.js');
 const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
 const { askSlip } = require('../lib/cjk.js');
@@ -344,7 +345,7 @@ function main(raw) {
         controlled = controlling(mine.stage, values);
         agents = agentsText(values);
         file = handoffPath(root, mine, mine.stage);
-        if (controlled) { const todo = require('../lib/plain.js').todoIds(root); idsWarning = todo.warning; gate = readGate(file, nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE, { pause: true, floor: mine.floor, ids: todo.ids, patrol: patrolEntries(root, mine) }); }
+        if (controlled) { const read = stageGate(root, mine, file); idsWarning = read.warning; gate = read.gate; }
         if (!gate) skip = skipReason({ stage: mine.stage, controlled, agents, inflight: runningMark(mine, mine.stage), handoff: file });
     } catch (e) { /* housekeeping */ }
 
