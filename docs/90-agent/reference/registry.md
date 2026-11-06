@@ -700,7 +700,9 @@ controlled stage — `{n, uuid, dropped, stage}`, the last prompt row it answere
 and what it saw then — and nothing else writes it.
 
 `pid` and `account` are written by that same hook's `touch`, and by nothing
-else. `pid` is the session's process id, replaced at every touch, and `key` is the `<pid>.<hash>.key` file name the hook saw beside it (absent when there was none), replaced with it. `account` is
+else. `pid` is the session's process id, replaced at every touch, and `key` is the
+`<pid>.<hash>.key` file name the hook saw beside it (absent when there was none),
+replaced with it. `account` is
 the account uuid the session first ran under, written once and never replaced:
 the station labels a stopped session with it. The station reads both and never
 writes either.
