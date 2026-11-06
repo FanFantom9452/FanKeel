@@ -208,10 +208,7 @@ there is no `HEAD` form left, and that is deliberate — an open upper end is no
 a range, since the next task's commits walk into the review the moment they
 land.
 
-A tuning-loop request skips the render reviewer because the user is looking at
-the real page and judging it. A render skip is written per page task because
-the completion reads only the rulings written since the last task's line. With
-no plan, the render check at the stage change reads the task's claims and what
+With no plan, the render check at the stage change reads the task's claims and what
 git says it changed since it started — commits, uncommitted and untracked files
 — so a page a claim no longer names is still caught.
 
