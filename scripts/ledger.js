@@ -532,11 +532,8 @@ function renderNote(root, render) {
     return ' — render: ' + posix(path.relative(root, path.resolve(render)));
 }
 
-const SKIP_HOW = 'record `ruling "render skipped" "<why>" "<cost if wrong>"`';
-
 // A range that changed a file a `.fankeel/render.json` page names in `src`,
-// with neither `--render` nor a `Ruling: render skipped — <why>` since the
-// last complete or fix: the refusal, else null. Each changed file is read
+// with no `--render`, is refused whatever ruling stands: the refusal, else null. Each changed file is read
 // against the nearest render.json above it (`pagesReached`). No range at
 // all, where the plan's nearest render.json or the registry root's has a
 // page with `src`, is refused the same way: the range is what the check
@@ -571,16 +568,11 @@ function renderRefusal(root, range, opts) {
         if (reached.refusal) return reached.refusal;
         if (!reached.pages.length || opts.render !== undefined) return null;
     }
-    let contents = '';
-    try {
-        contents = fs.readFileSync(ledger.ledgerPath(root, opts.plan), 'utf8');
-    } catch (e) { /* no ledger yet, so no ruling either */ }
-    if (ledger.owns(contents, opts.plan) && ledger.renderSkipped(contents) !== null) return null;
     if (range === undefined) {
         return 'fankeel ledger — .fankeel/render.json names the files that draw its pages, and --range <base>..<head> is what lets the render check run.'
-            + '\nComplete with --range, or ' + SKIP_HOW + ' first: one `Ruling: render skipped — <why>` covers this task alone.';
+            + '\nComplete with --range <base>..<head> and --render <file>.';
     }
-    return verdictRefusal(reached, '--render <file>', SKIP_HOW);
+    return verdictRefusal(reached, '--render <file>');
 }
 
 // One task's brief file, written beside the ledger, and its path. `brief <n>`

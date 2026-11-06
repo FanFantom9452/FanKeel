@@ -85,20 +85,19 @@ test('loadTargets: null with no file, a refusal for one it cannot read or parse,
 
 test('renderFileRefusal passes only a file whose first non-blank line is disposition: ship', () => {
     const dir = tmp('fankeel-shots-');
-    fs.writeFileSync(path.join(dir, 'ship.md'), '\n  \ndisposition: ship\n');
+    fs.writeFileSync(path.join(dir, 'ship.md'), '\n  \ndisposition: ship\nquality: ship\n');
     fs.writeFileSync(path.join(dir, 'fix.md'), 'disposition: fix\ndisposition: ship\n');
     assert.equal(renderFileRefusal(path.join(dir, 'ship.md')), null);
     assert.match(renderFileRefusal(path.join(dir, 'fix.md')), /fix\.md: its first line is not `disposition: ship`/);
     assert.match(renderFileRefusal(path.join(dir, 'gone.md')), /--render: no file at .*gone\.md/);
 });
 
-test('verdictRefusal names the pages and only the paths that reach them, with the caller\'s two ways through', () => {
-    assert.equal(verdictRefusal({ pages: [], hits: [] }, 'PASS', 'SKIP'), null);
-    const said = verdictRefusal({ pages: ['home'], hits: ['site/index.html'] }, 'PASS', 'SKIP');
+test('verdictRefusal names the pages and only the paths that reach them, and offers no ruling', () => {
+    assert.equal(verdictRefusal({ pages: [], hits: [] }, 'PASS'), null);
+    const said = verdictRefusal({ pages: ['home'], hits: ['site/index.html'] }, 'PASS');
     assert.match(said, /home \(site\/index\.html\) and carries no render verdict/);
     assert.match(said, /PASS/);
-    assert.match(said, /SKIP/);
-    assert.match(said, /Ruling: render skipped — <why>/);
+    assert.doesNotMatch(said, /skipped/);
 });
 
 // Fix round (verify): each changed file is read against the nearest

@@ -49,14 +49,14 @@ test('leaving build with no plan, a claimed page with no render verdict is refus
     assert.match(out, /site\/index\.html/);
     assert.doesNotMatch(out, /lib\/x\.js/);
     assert.match(out, /--render <file>/);
-    assert.match(out, /Ruling: render skipped — <why>/);
+    assert.doesNotMatch(out, /render skipped/);
     assert.equal(registry.readSession(dir, A).stage, 'build');
 });
 
 test('--render passes only a file whose first non-blank line is disposition: ship', () => {
     const dir = atBuild('build,verify', ['site/index.html']);
     fs.writeFileSync(path.join(dir, 'fix.md'), 'disposition: fix\n- site/index.html:3 — overlap\n');
-    fs.writeFileSync(path.join(dir, 'ship.md'), '\n\ndisposition: ship\n');
+    fs.writeFileSync(path.join(dir, 'ship.md'), '\n\ndisposition: ship\nquality: ship\n');
     assert.equal(run(dir, ['stage', 'verify', '--render', 'missing.md', '--session', A]).code, 1);
     const fixed = run(dir, ['stage', 'verify', '--render', 'fix.md', '--session', A]);
     assert.equal(fixed.code, 1);
@@ -66,12 +66,12 @@ test('--render passes only a file whose first non-blank line is disposition: shi
     assert.equal(registry.readSession(dir, A).stage, 'verify');
 });
 
-test('a note reading Ruling: render skipped — <why> lets it through; one with no why does not', () => {
+test('a note reading Ruling: render skipped — <why> no longer lets a page change through', () => {
     const dir = atBuild('build,verify', ['site/index.html']);
-    run(dir, ['note', 'Ruling: render skipped —', '--session', A]);
-    assert.equal(run(dir, ['stage', 'verify', '--session', A]).code, 1);
     run(dir, ['note', 'Ruling: render skipped — tuned live with the user', '--session', A]);
-    assert.equal(run(dir, ['stage', 'verify', '--session', A]).code, 0);
+    const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
+    assert.equal(code, 1, out);
+    assert.doesNotMatch(out, /render skipped/);
 });
 
 test('a route with plan, a claim outside every src, and a project with no render.json are not checked @slow', () => {

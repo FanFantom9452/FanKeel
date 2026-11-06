@@ -45,7 +45,6 @@ const { controlRulesFor, rulesLines, SCRIPTS, PLUGIN_MARK, PLUGIN_ROOT, newestPl
 const { estimateTokens } = require('./input-check.js');
 const plantasks = require('../lib/plantasks.js');
 const { nearestTargets, pagesReached, renderScope, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');
-const { renderSkipped } = require('../lib/ledger.js');
 const { rateFor } = require('../lib/prices.js');
 
 const PLUGIN = path.resolve(__dirname, '..');
@@ -897,8 +896,8 @@ function renderRefusal(root, data, opts, next) {
     }
     const reached = pagesReached([...files].map((f) => mainTreeFile(base, f)), stop);
     if (reached.refusal) return reached.refusal;
-    if (opts.render !== undefined || renderSkipped(registry.notesOf(data).join(NL)) !== null) return null;
-    return verdictRefusal(reached, '`stage ' + next + ' --render <file>`', '`note "Ruling: render skipped — <why>"`');
+    if (opts.render !== undefined) return null;
+    return verdictRefusal(reached, '`stage ' + next + ' --render <file>`');
 }
 
 // A file in a `.fankeel/worktrees/<id8>/` or `.claude/worktrees/agent-<hex>/`
