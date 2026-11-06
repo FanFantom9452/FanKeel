@@ -39,3 +39,13 @@ test('touch without sight leaves pid and account alone', () => {
   assert.equal(read(root).pid, undefined);
   assert.equal(read(root).account, undefined);
 });
+
+test('touch sight: an account lookup that throws loses neither the touch nor the used figure', () => {
+  const root = seeded();
+  registry.touch(root, SID, 1234, undefined, { pid: 5, account: () => { throw new Error('boom'); } });
+  const d = read(root);
+  assert.equal(d.account, undefined);
+  assert.equal(d.pid, 5);
+  assert.ok(d.updated);
+  assert.ok(JSON.stringify(d).includes('1234'), 'used was written');
+});

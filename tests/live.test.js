@@ -287,3 +287,21 @@ test('keyAlive: a live pid with <pid>.<hash>.key is alive; without the key, or d
   fs.writeFileSync(path.join(other, 'sessions', GONE_PID + '.abc.key'), '');
   assert.equal(live.keyAlive(other, process.pid), false);
 });
+
+test('sightOf: pid from CLAUDE_PID, NaN when unset; account reads the config dir sign-in', () => {
+  const keys = ['CLAUDE_PID', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_HOST_SESSION_ID'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const dir = tmp('fankeel-sight-acct-');
+  fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'acct-1' } }));
+  try {
+    process.env.CLAUDE_PID = '4242';
+    assert.equal(live.sightOf().pid, 4242);
+    delete process.env.CLAUDE_PID;
+    assert.ok(Number.isNaN(live.sightOf().pid));
+    delete process.env.CLAUDE_CODE_HOST_SESSION_ID;
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    assert.equal(live.sightOf().account(), 'acct-1');
+  } finally {
+    for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+  }
+});
