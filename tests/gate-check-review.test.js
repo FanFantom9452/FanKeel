@@ -61,6 +61,21 @@ test('an adversary line with a result, even one quoting "pending", passes', () =
     }
 });
 
+test('a verify report with no adversary line is refused, with the format to add', () => {
+    const root = project('verify');
+    for (const line of ['', '- adversary:', '- claim two — held']) {
+        const out = check(root, handoff(root, line));
+        assert.equal(out.code, 1, JSON.stringify(line));
+        assert.match(out.text, /^gate-check\.js: the verify report has no `- adversary: \.\.\.` line/);
+        assert.match(out.text, /what it returned/);
+    }
+});
+
+test('one line saying none was dispatched, and why, is an answer', () => {
+    const root = project('verify');
+    assert.deepEqual(check(root, handoff(root, '- adversary: none dispatched — the evidence is the suite and docs-check only')), { text: 'gate ok', code: 0 });
+});
+
 test('only a verify gate is held to it', () => {
     const root = project('plan');
     const file = handoff(root, '- adversary: 寫報告時未回傳');

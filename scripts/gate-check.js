@@ -23,7 +23,7 @@ const USAGE = 'gate-check.js: usage: gate-check.js --session <id> [--root <dir>]
 // verify handoffs under .fankeel/build/ that carry one, these words hit the
 // two genuinely unreturned ones and nothing else; a bare `pending` or `waiting`
 // counts only as the whole answer, since a result can quote "nothing pending".
-const ADVERSARY = /^\s*[-*]?\s*adversary\s*[:：]\s*(.+)$/im;
+const ADVERSARY = /^\s*[-*]?\s*adversary\s*[:：][ \t]*(.+)$/im;
 const UNRETURNED = /未回|尚未回|還沒回|沒有回來|結果未知|not (?:yet )?returned|has not returned|still running|^\s*(?:pending|waiting)\b/i;
 
 function unreturned(file) {
@@ -31,6 +31,16 @@ function unreturned(file) {
     try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
     const m = ADVERSARY.exec(text);
     return m && UNRETURNED.test(m[1]) ? m[1].trim() : null;
+}
+
+// verify-6 (user ruling 2026-11-06): no regex over "not dispatched". The
+// report owes one `- adversary: ...` line saying which adversary went out and
+// what it returned (or that none did, and why); a missing line blocks.
+function adversaryLine(file) {
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return ''; }
+    const m = ADVERSARY.exec(text);
+    return m ? m[1].trim() : '';
 }
 
 function main(argv) {
@@ -52,6 +62,10 @@ function main(argv) {
     if (gate.invalid) {
         const rest = (gate.problems || []).slice(1).map((p) => '\nalso at ' + p.at + ': ' + p.detail).join('');
         return { text: 'gate-check.js: invalid at ' + gate.invalid + ': ' + gate.detail + rest + warn, code: 1 };
+    }
+    if (mine.stage === 'verify' && !adversaryLine(files[0])) {
+        return { text: 'gate-check.js: the verify report has no `- adversary: ...` line. Add one line naming the adversary you dispatched and what it returned'
+            + ' (the claim it defeated → build, or "nothing"); if you dispatched none, say so and why on that line. Then run this again.' + warn, code: 1 };
     }
     const pending = mine.stage === 'verify' ? unreturned(files[0]) : null;
     if (pending) {
