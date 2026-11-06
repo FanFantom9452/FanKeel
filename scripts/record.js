@@ -20,6 +20,7 @@ const { sessionCost } = require('../lib/session-cost.js');
 const live = require('../lib/live.js');
 const bundle = require('../lib/bundle.js');
 const sensitive = require('../lib/sensitive.js');
+const todoFiles = require('../lib/todo.js');
 const zip = require('../lib/zip.js');
 const taskcard = require('../lib/taskcard.js');
 
@@ -168,6 +169,34 @@ function appendUnder(file, anchor, text, replace) {
     return true;
 }
 
+// land-12: the `todo.js done` lines for the entries this task named, printed
+// once `filed:` is out so the record exists before any entry closes and its
+// path can ride in `--record`. `filed` is { file, anchor }, `file` relative to
+// `projectRoot`. An entry already closed with a record is left out; one closed
+// too early, without, still gets its line (`todo.close` accepts it, todo-7).
+function closeLines(projectRoot, ids, session, filed, todoScript) {
+    const folder = todoFiles.folderOf(projectRoot);
+    if (!folder || !ids.length) return [];
+    let held = [];
+    try {
+        held = todoFiles.readFolder(projectRoot, folder);
+    } catch (e) {
+        held = [];
+    }
+    const byId = new Map(held.map((e) => [e.id, e]));
+    const link = path.posix.relative(folder, filed.file) + '#' + filed.anchor;
+    const out = [];
+    for (const id of ids) {
+        const e = byId.get(id);
+        if (e && e.state === 'done' && todoFiles.recordOf(e.body)) continue;
+        out.push('  ' + (e && e.title ? id + '：' + e.title : id));
+        out.push('  node ' + todoScript + ' done ' + id + ' --sha <sha> --session ' + session + ' --root ' + projectRoot
+            + ' --record "<一兩句>. 詳見 [任務紀錄](' + link + ')" --commits <sha,sha>');
+    }
+    if (!out.length) return [];
+    return ['close now, each with the sha that landed it and the --record link below:'].concat(out);
+}
+
 function write(opts) {
     const { root, mine, projectRoot } = activeEntry(opts);
     const fields = parse(fs.readFileSync(0, 'utf8'));
@@ -197,6 +226,8 @@ function write(opts) {
         if (key === 'did') out.push(name + ':', ...fields.did.map((d) => '  - ' + d));
         else out.push(name + ': ' + fields[key]);
     }
+    out.push(...closeLines(projectRoot, registry.todosOf(mine), opts.session, { file: rel, anchor },
+        path.join(__dirname, 'todo.js')));
     process.stdout.write(out.join('\n') + '\n');
 }
 
@@ -674,4 +705,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parse, problems, appendUnder, fileStageReport, homePattern };
+module.exports = { parse, problems, appendUnder, fileStageReport, homePattern, closeLines };

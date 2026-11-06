@@ -42,42 +42,31 @@ test('start --todo, repeated, records every id and the start output says them', 
   assert.deepEqual(registry.todosOf(registry.readSession(dir, A)), [], 'a new task names no entry');
 });
 
-test('stage land prints the todo.js done line for each id where the project keeps entry files', () => {
+test('stage land no longer prints todo.js done lines; record.js write does, after filed:', () => {
   const dir = root(true);
   lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready' });
   task(dir, ['start', '--task', 'close one', '--route', 'build,land', '--todo', 'a-1']);
   const out = task(dir, ['stage', 'land']);
-  assert.match(out, new RegExp('todo\\.js done a-1 --sha <sha> --session ' + A));
-  // 2026-10-21 land-close-order judgement: close only after the record is filed, and carry it.
-  assert.match(out, /close at land once `record\.js write` has printed `filed:`/);
-  assert.match(out, new RegExp('todo\\.js done a-1 --sha <sha> --session ' + A + ' --root .+ --record "[^"]+" --commits <sha,sha>'));
-  // The closing block sits under land's rules, and the same-turn line ends the output.
+  assert.doesNotMatch(out, /todo\.js done \S+ --sha/);
+  assert.doesNotMatch(out, /close at land/);
   assert.ok(out.includes('stage rules:'), out);
-  assert.ok(out.indexOf('stage rules:') < out.indexOf('close at land'), out);
   assert.ok(out.trimEnd().endsWith('進到這一站後在同一回合開工，不要先收回合。'), out);
 });
 
-test('a titled entry prints id：title, above its done line at land and under todo: in the description', () => {
+test('a titled entry prints id：title under todo: in the description', () => {
   const dir = root(true);
   lib.add(dir, { label: 'demo', title: '示範標題', description: 'first', state: 'ready' });
   const started = task(dir, ['start', '--task', 'close demo', '--route', 'build,land', '--todo', 'demo-1']);
   assert.match(started, /^ {2}todo:\n {4}demo-1：示範標題$/m);
-  const lines = task(dir, ['stage', 'land']).split('\n');
-  const at = lines.findIndex((l) => l.includes('todo.js done demo-1'));
-  assert.ok(at > 0, 'the done line is printed');
-  assert.equal(lines[at - 1], '  demo-1：示範標題');
 });
 
-test('an entry folder that cannot be read prints bare ids at start and at land instead of throwing', () => {
+test('an entry folder that cannot be read prints bare ids at start instead of throwing', () => {
   const dir = root(true);
   // A directory where an entry file belongs: readdir lists it and reading it throws EISDIR.
   fs.mkdirSync(path.join(dir, 'docs', 'todo', 'broken-1.md'));
   const started = task(dir, ['start', '--task', 'close demo', '--route', 'build,land', '--todo', 'demo-1']);
   assert.match(started, /^ {2}todo:\n {4}demo-1$/m);
-  const lines = task(dir, ['stage', 'land']).split('\n');
-  const at = lines.findIndex((l) => l.includes('todo.js done demo-1'));
-  assert.ok(at > 0, 'the done line is printed');
-  assert.equal(lines[at - 1], '  demo-1');
+  assert.doesNotMatch(task(dir, ['stage', 'land']), /todo\.js done \S+ --sha/);
 });
 
 test('with no entry folder stage land prints no todo.js line', () => {

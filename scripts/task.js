@@ -824,10 +824,6 @@ function openingLines(root, id, data, values) {
         const hands = handsLines(root, data);
         if (hands) lines.push(...hands);
     }
-    if (data.stage === 'land') {
-        const closing = todoLines(root, id, data);
-        if (closing) lines.push(...closing);
-    }
     lines.push('', 'context: record each fact you read that a later stage needs again: `node ' + PLUGIN_ROOT + '/scripts/context.js add "<fact>" --at <path:line> --session ' + id + '`');
     lines.push('', '進到這一站後在同一回合開工，不要先收回合。');
     return lines;
@@ -851,25 +847,6 @@ function handsLines(root, data) {
     return ['hands — ' + posix(path.relative(projectRoot, plan)) + ':']
         .concat(mine.map((t) => '  Task ' + t.n + ' — ' + (t.dispatchNote || t.name)))
         .concat(['Ask the user now, before the first dispatch: after the other tasks and before build\'s gate, in this session with them (Recommended); they do it first and say when; or skip, each becoming a TODO entry. Then `task.js note "hands: <the answer>"`.']);
-}
-
-// The entries `start --todo` named, as the lines `land` closes them with. Only
-// where the project keeps entry files: in TODO.md mode there is no file to
-// close, and the land rule's hand edit is the whole step.
-function todoLines(root, id, data) {
-    const ids = registry.todosOf(data);
-    if (!ids.length) return null;
-    const dir = projectRootFor(root, { project: data.project });
-    if (!todoFiles.folderOf(dir)) return null;
-    const script = path.join(__dirname, 'todo.js');
-    const named = titledIds(dir, ids);
-    // 2026-10-21 land-close-order judgement: the record is filed first, and
-    // each done line carries it — `--record` is text (lib/todo.js), its link
-    // the `filed:` path, so it is a placeholder here like `--sha <sha>`.
-    return ['close at land once `record.js write` has printed `filed:`, each with the sha that landed it and a --record linking that file:']
-        .concat(...ids.map((t, i) => ['  ' + named[i],
-            '  node ' + script + ' done ' + t + ' --sha <sha> --session ' + id + ' --root ' + dir
-            + ' --record "<一兩句>. 詳見 [任務紀錄](<filed: 的路徑，相對 TODO 檔>)" --commits <sha,sha>']));
 }
 
 // Leaving build on a route with no plan there is no ledger, so the render
