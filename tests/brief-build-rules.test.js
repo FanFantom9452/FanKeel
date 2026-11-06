@@ -53,7 +53,9 @@ test('no other stage brief carries them', () => {
 });
 
 test('the agent file no longer holds the build-only worktree paragraph, and keeps the refusal', () => {
-  assert.doesNotMatch(AGENT, /git checkout --detach <that sha>/);
+  // The old paragraph opened "Before you dispatch, run `git rev-parse HEAD` yourself" and told each
+  // implementer to start with `isolation: "worktree"`; the one-line checkout --detach sentence is allowed.
+  assert.doesNotMatch(AGENT, /Before you dispatch, run\s+`git rev-parse HEAD` yourself|send every implementer with\s+`isolation: "worktree"`|git reset --hard <that sha>/);
   assert.doesNotMatch(AGENT, /`kept <path> — <why>` after a range/);
   assert.doesNotMatch(AGENT, /ready --worktree/);
   assert.match(AGENT, /Do not run `git worktree` or open a worktree yourself/);

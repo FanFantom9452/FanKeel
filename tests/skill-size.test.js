@@ -16,7 +16,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 const CAPS = {
     'fankeel': 44100,
     'fankeel-build': 43300,
-    'fankeel-survey': 24800,
+    'fankeel-survey': 24900, // raised by the considerations row (11-06 patrol)
     'fankeel-land': 25500,
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
