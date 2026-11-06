@@ -1108,9 +1108,9 @@ test('the 2026-10-08 brief that Claude Code saved to a file now fits for a build
 // Between the 700 above and the 5000 below, which no fit can save: a task of
 // about 1500 characters, the long end of a real one, still fits (verify
 // 2026-11-04 found nothing pinning it once the bare brief grew toward 7,500).
-// The plan brain's brief overflows from a 1,100-character task (fit() never shortens the task line; TODO brief-9), so its half stops at 1,000.
-test('a build brain brief with a 1500-character task and a plan brain brief with a 1000-character one stay within BRIEF_MAX, naming any facts they dropped', () => {
-  for (const [stage, n] of [['plan', 983], ['build', 1483]]) {
+// A task line past what fits is cut by fit()'s last step (tests/brief-task-cut.test.js).
+test('a build brain brief and a plan brain brief with a 1500-character task stay within BRIEF_MAX, naming any facts they dropped', () => {
+  for (const [stage, n] of [['plan', 1483], ['build', 1483]]) {
     const root = tmp();
     seedProfile(root, { 'stage.agents': ['build', 'plan'], 'model.lang': '繁體中文' });
     const ctx = seedOverflow(root, stage, { task: 'rework the ramp: ' + 'x'.repeat(n) });
@@ -1137,8 +1137,7 @@ test('the same task with six long answers fits too, naming the answers it droppe
 
 // A brief that is still over the cap once every step has reached its floor:
 // every fact and answer is gone and named by count, and touched keeps exactly
-// the most recent path. Claude Code will save this one to a file; what the
-// test pins is that fit() went as far as it can, and no further.
+// the most recent path, and the task line's tail is the last thing to go.
 test('a brief over the cap at the floor keeps one touched path and names every dropped fact and answer', () => {
   const root = tmp();
   seedProfile(root, { 'stage.agents': ['build'], 'model.lang': '繁體中文' });
@@ -1147,7 +1146,8 @@ test('a brief over the cap at the floor keeps one touched path and names every d
   for (let i = 1; i <= 6; i++) answers['Question ' + i + ': ' + 'q'.repeat(110)] = 'a'.repeat(150);
   answerFile(root, 'design', answers);
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.ok(text.length > BRIEF_MAX, 'the fixture must still be over the cap at the floor: ' + text.length);
+  assert.ok(text.length <= BRIEF_MAX, 'the task line is the last thing cut: ' + text.length);
+  assert.match(text, /full task: node /);
   assert.match(text, /… and 18 older facts, in /);
   assert.match(text, /… and 6 earlier answers, in /);
   const touched = text.split('\n').find((l) => l.startsWith('touched:'));
