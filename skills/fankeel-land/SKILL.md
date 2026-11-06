@@ -41,6 +41,7 @@ it — and only then run this step: `package.json` is code to the record, so a
 suite run before the bump is stale after it, `--check` below refuses on it,
 and so does `task.js land`. A standing rule that every land
 releases counts as the user saying so.
+With its own worktree, the bump comes after `land.js merge`, on main; see "A task with its own worktree".
 
 Verify ran the fast suite, so this check usually refuses; ask anyway, because
 a whole run recorded earlier — an earlier land attempt, or verify's in a
@@ -383,7 +384,7 @@ into the branch the main checkout is on with `--no-ff`, the message
 `merge: <task>` and two trailers, `Fankeel-Task` and `Fankeel-Class`, and no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
-both left in place. Re-run the suite on the merged result with the same suite land recorded (`node <plugin>/scripts/suite.js`) from the main checkout, because `suite.js --session` runs in the worktree while it stands — or in the tree `--tree` named, for an entry with no worktree of its own — and its record is the gate before the merge, not after. That run takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is
+both left in place. Run the suite in the worktree first (no bump needed: on an `fk/<id8>` branch `unbumped` returns null), then `land.js merge`. When this land is a release, do step 2a on main now (`version.js <next>` from the repo, commit `chore: x.y.z`) before the re-run below. Run `node <plugin>/scripts/task.js land --session <id>` before `land.js clean`. Re-run the suite on the merged result with the same suite land recorded (`node <plugin>/scripts/suite.js`) from the main checkout, because `suite.js --session` runs in the worktree while it stands — or in the tree `--tree` named, for an entry with no worktree of its own — and its record is the gate before the merge, not after. That run takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is
 green run `node <plugin>/scripts/land.js clean --session <id>`: it removes the
 worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as
