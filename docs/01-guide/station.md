@@ -21,7 +21,7 @@ source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, 
 
 | view | 網址 | 看什麼 |
 |---|---|---|
-| 進行中 | `#/`、`#/live` | 首頁就是這一頁。三組卡片：「等你回答」（gate 開著、session 還沒結束）、「正在跑」與「可能停了」（`stale`）。每個 session 一列，整列點了開它的頁面。列的開頭是一個六角形圖示（顏色是狀態，亮起的段是走過的站，只有正在跑的那站會閃），專案標籤疊在任務上。後面依序是 route（寫成 n/len 加各站）、花費（主 session 加 agent），以及最後一次動作離現在多久 |
+| 進行中 | `#/`、`#/live` | 首頁就是這一頁。三組卡片：「等你回答」（gate 開著、session 還沒結束）、「正在跑」與「可能停了」（`stale`）。每個 session 一列，整列點了開它的頁面。列的開頭是一個六角形圖示（顏色是狀態，亮起的段是走過的站，只有正在跑的那站會閃），專案標籤疊在任務上。後面依序是 route（寫成 n/len 加各站）、花費（主 session 加 agent），以及最後一次動作離現在多久。每列還標出它用哪個 Claude 帳號；開著的 session 分屬兩個帳號以上時，頁首多一排帳號篩選。 |
 | focus 頁 | `/f/<session-id>/<tab>` | 一個 session 的精簡頁，打開就停在這一站要你看的東西；任何頁按 Ctrl+K 可以跳到某個 session |
 | 全部 | `#/sessions` | 每一個 session，一頁十列。上方四塊期間卡（今天、近 7 天、近 30 天、全部）同時是摘要與日期篩選；清單上方可依專案、走到哪一站、花費下限篩選，可依最後動作、花費或經過時間排序。勾兩到三列再按「比較」，就地打開並排比較的對話框 |
 | 全部清單 | `#/list` | 可排序的表，點一列在旁邊看細節 |
@@ -88,6 +88,22 @@ session 交還電腦。手機上按「交還電腦」，或在電腦上直接打
 Claude Code 預設最多連續接受 8 次 Stop hook 擋下，所以手機最多連講 8 句就會停。要講
 更多，在自己的 `settings.json` 的 `env` 加 `"CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "50"`；
 fankeel 不會替你寫這一行。
+
+## 多個帳號
+
+一台電腦可以登入不只一個 Claude 帳號：Desktop 自己記得每個帳號的 session，CLI 則是一個設定目錄（`CLAUDE_CONFIG_DIR`）登入一個帳號。監控站會讀 Desktop 的帳號清單，也會讀你在機器層 profile `station.configDirs` 列出的其他設定目錄，所以另一個帳號開的 session 也列得出來。例如另一個帳號的 CLI 用 `D:/claude-b` 當設定目錄：
+
+```
+node <plugin>/scripts/task.js profile set station.configDirs D:/claude-b --default
+```
+
+每列 session 都標出它的帳號。帳號沒取名時顯示 uuid 的前 8 碼；要取名，在 `station.accounts` 加上 `<前 8 碼>=名稱`，和花費頁用的 7d 重置時間鍵寫在同一個值裡，例如：
+
+```
+node <plugin>/scripts/task.js profile set station.accounts "4 12:00=工作;1e4feb89=研究室" --default
+```
+
+開著的 session 分屬兩個帳號以上時，進行中頁頁首與手機首頁會出現帳號篩選；讀不到帳號的 session 標成「帳號不明」。
 
 ## 數字怎麼讀
 
