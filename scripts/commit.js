@@ -219,6 +219,24 @@ function formatMiss(values, subject) {
     return 'the subject "' + subject + '" does not match commit.format ' + format;
 }
 
+// commit-5: a 0-byte .git/index.lock left behind (no git running, nothing to finish) stops every
+// add and commit, and the controller's guard will not let it delete the file. When git's own
+// message names index.lock and the lock is empty and older than STALE_LOCK_MS, say the PowerShell
+// line that removes it — the user runs it. Never deleted here: a live git on another worktree or
+// an editor's git integration can hold a young lock, and Windows cannot tell cheaply.
+const STALE_LOCK_MS = 5 * 60 * 1000;
+function staleLockHint(git, dir, text, now = Date.now()) {
+    if (!/index\.lock/.test(text || '')) return null;
+    const where = git(['rev-parse', '--git-path', 'index.lock']);
+    if (where.status !== 0) return null;
+    const lock = path.resolve(dir, where.stdout.trim());
+    let stat;
+    try { stat = fs.statSync(lock); } catch (e) { return null; }
+    if (stat.size !== 0 || now - stat.mtimeMs < STALE_LOCK_MS) return null;
+    const minutes = Math.floor((now - stat.mtimeMs) / 60000);
+    return 'commit.js: ' + lock + ' is 0 bytes and ' + minutes + ' min old; if no git is running, remove it yourself (PowerShell): Remove-Item -Force \'' + lock.replace(/'/g, "''") + '\' — commit.js never deletes it';
+}
+
 function main(argv, cwd) {
     if (argv.length !== 1) return { text: 'commit.js: usage: commit.js <commit file>', code: 2 };
     let raw;
@@ -294,6 +312,10 @@ function main(argv, cwd) {
     for (let i = 0; i < parsed.blocks.length; i++) {
         const { paths, message } = parsed.blocks[i];
         const fail = (why) => ({ text: out.concat('commit.js: ' + (many ? 'block ' + (i + 1) + ': ' : '') + why, notice).join('\n'), code: 1 });
+        const lockNote = (r) => {
+            const hint = staleLockHint(git, topDir, (r.stderr || '') + (r.stdout || ''));
+            return hint ? '\n' + hint : '';
+        };
         const base = git(['rev-parse', 'HEAD']).stdout.trim();
         if (parsed.blocks[i].worktree) {
             const label = many ? paths.join(', ') + ': ' : '';
@@ -322,12 +344,12 @@ function main(argv, cwd) {
         // A path recreated on disk needs no add either: commitPaths takes it from the working tree.
         const toAdd = paths.filter((p) => !gone.has(p));
         const add = toAdd.length ? git(['add', '--'].concat(toAdd)) : { status: 0 };
-        if (add.status !== 0) return fail('git add failed: ' + oneLine(add.stderr));
+        if (add.status !== 0) return fail('git add failed: ' + oneLine(add.stderr) + lockNote(add));
         const withOld = foldRenames(paths, staged);
         // Said here rather than left to `git commit`, whose text for this case depends on the rest of the tree.
         if (git(['diff', '--cached', '--quiet', '--'].concat(paths)).status === 0) return fail('nothing to commit in ' + paths.join(', '));
         const made = commitPaths(git, topDir, withOld, message);
-        if (made.status !== 0) return fail('git commit failed: ' + oneLine(made.stderr || made.stdout));
+        if (made.status !== 0) return fail('git commit failed: ' + oneLine(made.stderr || made.stdout) + lockNote(made));
         out.push((many ? paths.join(', ') + ': ' : '') + base + '..' + git(['rev-parse', 'HEAD']).stdout.trim());
         if (hits.length) out.push('sensitive: ' + sensitive.listed(hits));
     }
@@ -348,4 +370,4 @@ if (require.main === module) {
     if (code) process.exitCode = code;
 }
 
-module.exports = { main, foldRenames, formatMiss, stagedGone, stagedModes };
+module.exports = { main, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
