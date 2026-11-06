@@ -14,11 +14,11 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, headAt, brainWriteReason, brainGitReason } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, dirFor } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -33,6 +33,24 @@ const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 // (await-18); it can only block or ask there, which is all the two refusals
 // below do.
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
+
+// gate-27: a stage's handoff file (`<stage>[-<lap>][-g<N>].md` in this session's
+// task directory) belongs to the stage brain. A researcher once wrote its source
+// table into survey.md and erased the report and gate there. `agentId` is set only
+// inside a subagent; the main thread (no agent_id) writes it freely.
+function handoffWriteReason({ agentType, agentId, root, file, mine }) {
+    if (!agentId || baseAgent(agentType) === 'fankeel-brain') return null;
+    const stage = mine && typeof mine.stage === 'string' ? mine.stage : '';
+    if (!/^[a-z]+$/.test(stage)) return null;
+    const rel = relPath(root, file);
+    const own = dirFor(root, mine);
+    const ownRel = own ? relPath(root, own) : null;
+    if (!rel || !ownRel || !rel.startsWith(ownRel + '/')) return null;
+    const name = rel.slice(ownRel.length + 1);
+    if (!new RegExp('^' + stage + '(?:-\\d+)?(?:-g\\d+)?\\.md$').test(name)) return null;
+    return 'fankeel: ' + name + ' is the ' + stage + ' stage\'s handoff file, and only the stage\'s fankeel-brain writes it. '
+        + 'A ' + baseAgent(agentType) + ' returns its findings to whoever dispatched it, or writes them to a file of its own name.';
+}
 
 // TODO 已有 await 時別再開一個: the controller's await.js, the only command
 // whose second copy is refused. `--agent <id>` names the agent; without it
@@ -200,10 +218,13 @@ function main(raw) {
 
     // Independent of `guard` mode like the two rules around it: a
     // fankeel-brain's Write lands only in its own session's
-    // `.fankeel/build/task-*/`. Only `Write` is checked; `Edit` and
-    // `NotebookEdit` are not. Anything outside that tree is untouched.
-    if (payload.tool_name === 'Write') {
-        const reason = brainWriteReason({ agentType: payload.agent_type, root, file: targetOf(payload), mine: withCheckout(root, mine, registry.launchRoot(payload)) });
+    // `.fankeel/build/task-*/`; that rule checks `Write` only. gate-27: a
+    // Write or Edit by any other subagent onto the stage's handoff file is
+    // refused too. `NotebookEdit` is not checked. Anything else is untouched.
+    if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {
+        const scope = { agentType: payload.agent_type, root, file: targetOf(payload), mine: withCheckout(root, mine, registry.launchRoot(payload)) };
+        const reason = (payload.tool_name === 'Write' ? brainWriteReason(scope) : null)
+            || handoffWriteReason(Object.assign({ agentId: payload.agent_id }, scope));
         if (reason) {
             refuse(reason);
             return;
