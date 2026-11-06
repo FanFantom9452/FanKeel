@@ -28,6 +28,8 @@ function seed() {
     });
     const cfg = tmp('fankeel-sight-hook-cfg-');
     fs.writeFileSync(path.join(cfg, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: ACCOUNT } }));
+    fs.mkdirSync(path.join(cfg, 'sessions'));
+    fs.writeFileSync(path.join(cfg, 'sessions', PID + '.abc.key'), '');
     const jsonl = path.join(tmp('fankeel-sight-hook-tx-'), 's.jsonl');
     fs.writeFileSync(jsonl, '');
     return { root, cfg, jsonl };
@@ -49,6 +51,7 @@ test('the prompt hook leaves the CLAUDE_PID pid and the config dir account in th
     const data = run('inject.js', t, { prompt: 'build it' });
     assert.equal(data.pid, Number(PID));
     assert.equal(data.account, ACCOUNT);
+    assert.equal(data.key, PID + '.abc.key');
 });
 
 test('the gate-answer hook leaves the CLAUDE_PID pid and the config dir account in the registry entry', () => {

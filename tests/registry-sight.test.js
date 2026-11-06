@@ -49,3 +49,11 @@ test('touch sight: an account lookup that throws loses neither the touch nor the
   assert.ok(d.updated);
   assert.ok(JSON.stringify(d).includes('1234'), 'used was written');
 });
+
+test('touch sight: the key name follows the latest pid, and is dropped when the new pid has none', () => {
+  const root = seeded();
+  registry.touch(root, SID, undefined, undefined, { pid: 1, key: '1.aa.key' });
+  assert.equal(read(root).key, '1.aa.key');
+  registry.touch(root, SID, undefined, undefined, { pid: 2, key: '' });
+  assert.equal(read(root).key, undefined);
+});

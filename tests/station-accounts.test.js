@@ -152,6 +152,15 @@ test('a session with only <pid>.<hash>.key and a registered live pid is live, no
     assert.equal(row().state, 'live');
 });
 
+test('a recorded <pid>.<hash>.key that is gone while another key holds the pid reads stale, not running', () => {
+    const m = machine();
+    const { row } = entry(m, { pid: process.pid, key: process.pid + '.old.key' });
+    fs.writeFileSync(path.join(m.b, 'sessions', process.pid + '.new.key'), '');
+    assert.equal(row().state, 'stale');
+    fs.writeFileSync(path.join(m.b, 'sessions', process.pid + '.old.key'), '');
+    assert.equal(row().state, 'live');
+});
+
 test('accountOfHost finds the account folder filing a host id, and null for an unknown or malformed id', () => {
     const m = machine();
     const desktop = require('../lib/desktop.js');

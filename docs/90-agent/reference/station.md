@@ -171,10 +171,12 @@ the loud side, as it does everywhere in this plugin.
 A process is also found by the entry's `pid` (the registry page has it): a
 CLI that writes only `sessions/<pid>.<hash>.key` and no `<pid>.json` counts as
 running while that pid is alive and the key file is there (`keyAlive`).
-It is only as good as the pid: if a stopped session's pid was reused by another
-process and its `.key` file was not deleted, the row reads as running until the
-file goes. No process start time is compared, the same ceiling `lib/live.js`
-names for the `<pid>.json` check.
+The entry's `key` is the file name its hook saw beside that pid, and `keyAlive` then
+accepts only that exact file, so a later Claude Code process that reused the pid (its
+own `.key` carries another hash) does not keep the row running. What remains: a
+crash that left the old `.key` behind, and a reuse of the pid by another Claude Code
+process while that file is still there. No process start time is compared (Node cannot
+read one), the same ceiling `lib/live.js` names for the `<pid>.json` check.
 
 A row's account is the entry's recorded `account`, running or not: the row
 names the account the session was started on, so a config dir that signs in to

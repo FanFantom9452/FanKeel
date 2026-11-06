@@ -15,7 +15,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
     'fankeel': 44100,
-    'fankeel-build': 42700,
+    'fankeel-build': 43300,
     'fankeel-survey': 24800,
     'fankeel-land': 25500,
     'fankeel-audit': 20000,

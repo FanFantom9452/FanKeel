@@ -305,3 +305,49 @@ test('sightOf: pid from CLAUDE_PID, NaN when unset; account reads the config dir
     for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
   }
 });
+
+test('keyAlive: with the recorded key name only that file counts, so a reused pid with another hash is not alive', () => {
+  const dir = tmpConfig();
+  fs.writeFileSync(path.join(dir, 'sessions', process.pid + '.newhash.key'), '');
+  assert.equal(live.keyAlive(dir, process.pid, process.pid + '.oldhash.key'), false);
+  assert.equal(live.keyAlive(dir, process.pid, process.pid + '.newhash.key'), true);
+  assert.equal(live.keyAlive(dir, process.pid), true, 'no recorded name keeps the any-key answer');
+});
+
+test('sightOf: key is the <pid>.<hash>.key file beside CLAUDE_PID, empty when there is none', () => {
+  const keys = ['CLAUDE_PID', 'CLAUDE_CONFIG_DIR'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const dir = tmpConfig();
+  try {
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    process.env.CLAUDE_PID = String(process.pid);
+    assert.equal(live.sightOf().key, '');
+    fs.writeFileSync(path.join(dir, 'sessions', process.pid + '.abc.key'), '');
+    fs.writeFileSync(path.join(dir, 'sessions', '99999.zzz.key'), '');
+    assert.equal(live.sightOf().key, process.pid + '.abc.key');
+    delete process.env.CLAUDE_PID;
+    assert.equal(live.sightOf().key, '');
+  } finally {
+    for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+  }
+});
+
+test('sightOf: a Desktop tab (host id in the environment) takes its account from the Desktop store folder', () => {
+  const keys = ['CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CONFIG_DIR', 'LOCALAPPDATA'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const cfg = tmp('fankeel-sight-desk-cfg-');
+  fs.writeFileSync(path.join(cfg, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'cfg-acct' } }));
+  const local = tmp('fankeel-sight-desk-local-');
+  fs.mkdirSync(path.join(local, 'Claude-Data', 'claude_x', 'claude-code-sessions', 'desk-acct', 'org'), { recursive: true });
+  fs.writeFileSync(path.join(local, 'Claude-Data', 'claude_x', 'claude-code-sessions', 'desk-acct', 'org', 'local_t1.json'), '{}');
+  try {
+    process.env.CLAUDE_CONFIG_DIR = cfg;
+    process.env.LOCALAPPDATA = local;
+    process.env.CLAUDE_CODE_HOST_SESSION_ID = 'local_t1';
+    assert.equal(live.sightOf().account(), 'desk-acct');
+    delete process.env.CLAUDE_CODE_HOST_SESSION_ID;
+    assert.equal(live.sightOf().account(), 'cfg-acct');
+  } finally {
+    for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+  }
+});
