@@ -171,9 +171,15 @@ the loud side, as it does everywhere in this plugin.
 A process is also found by the entry's `pid` (the registry page has it): a
 CLI that writes only `sessions/<pid>.<hash>.key` and no `<pid>.json` counts as
 running while that pid is alive and the key file is there (`keyAlive`).
+It is only as good as the pid: if a stopped session's pid was reused by another
+process and its `.key` file was not deleted, the row reads as running until the
+file goes. No process start time is compared, the same ceiling `lib/live.js`
+names for the `<pid>.json` check.
 
-A row's account is the entry's recorded `account`. An entry with none gets its
-config directory's sign-in while it runs, and no label once it has stopped.
+A row's account is the entry's recorded `account`, running or not: the row
+names the account the session was started on, so a config dir that signs in to
+another account later does not relabel it. An entry with none gets its config
+directory's sign-in while it runs, and no label once it has stopped.
 
 ## What each row holds
 
