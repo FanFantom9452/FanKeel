@@ -74,7 +74,7 @@ const ASSETS = path.join(PLUGIN, 'assets', 'station');
 // language table, the phone page's two and every module lib/station.js reads
 // off index.html (`station.MODULES`). A list, so nothing else under the plugin
 // directory is reachable by url.
-const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', ...station.MODULES];
+const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', ...station.MODULES];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 const CHARTROOM = /^\/chartroom\/([^/?#]+)(.*)$/;
