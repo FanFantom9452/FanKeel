@@ -149,6 +149,9 @@ test('every exported name is imported by something', () => {
 
     for (const rel of files) {
         if (rel.startsWith('tests/')) continue;
+        // lib/probes/*.js are loaded by a directory scan in scripts/render.js
+        // loadProbes, so no require edge names them and the scan cannot see the importer.
+        if (rel.startsWith('lib/probes/')) continue;
         const names = exportedNames(body.get(rel));
         if (!names.length) continue;
         const used = index.get(path.resolve(ROOT, rel)) || new Set();
