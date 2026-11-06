@@ -68,6 +68,17 @@ function stageSpend(usage) {
     return spend;
 }
 
+// leave-1 (docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md):
+// a session released while its task is still active used to leave `ended` and
+// nothing else, so nobody could tell where the work stopped. One line, on the
+// entry the station already reads.
+function leftLine(d) {
+    const gates = Array.isArray(d.gates) ? d.gates : [];
+    const last = gates[gates.length - 1];
+    const gate = last ? (last.header || last.question || '?') + ' → ' + (last.picked == null ? 'unanswered' : last.picked) : 'none';
+    return 'released while active — stage ' + (d.stage || '?') + '; last gate: ' + gate + '; stopped: ' + registry.stoppedOf(d).length;
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload || typeof payload.session_id !== 'string') return;
@@ -112,6 +123,7 @@ function main(raw) {
                     const found = gates.gatesFrom(entries, d.moves, replay.answerOf);
                     if (found.length) d.gates = found;
                 }
+                if (d.active === true) d.ended.line = leftLine(d);
             });
         } catch (e) { /* housekeeping */ }
     }

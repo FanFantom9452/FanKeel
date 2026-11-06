@@ -148,6 +148,22 @@ test('records ended, model and usage on its own entry; active stays true; the pa
     assert.ok(!data.includes('<plugin>'), 'the plugin path did not resolve');
 });
 
+test('released while still active: ended carries one line with the stage, the last gate and the stopped count', () => {
+  const f = fixture();
+  registry.update(f.root, SID, (d) => { d.stopped = [{ kind: 'delete', command: 'rm x', at: 1 }]; return true; });
+  run({ session_id: SID, transcript_path: f.transcript, cwd: f.root, reason: 'other', hook_event_name: 'SessionEnd' }, f.cfg);
+  const d = registry.readSession(f.root, SID);
+  assert.equal(d.active, true, 'leave never writes active');
+  assert.equal(d.ended.line, 'released while active — stage build; last gate: none; stopped: 1');
+});
+
+test('an entry already stood down gets no line', () => {
+  const f = fixture();
+  registry.update(f.root, SID, (d) => { d.active = false; return true; });
+  run({ session_id: SID, transcript_path: f.transcript, cwd: f.root, reason: 'other', hook_event_name: 'SessionEnd' }, f.cfg);
+  assert.equal('line' in registry.readSession(f.root, SID).ended, false);
+});
+
 test('a session with no entry still regenerates the page, and an unreadable transcript leaves usage absent', () => {
     const f = fixture();
     const other = 'bbbbbbbb-2222-4222-8222-222222222222';
