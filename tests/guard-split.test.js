@@ -96,6 +96,10 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
     assert.equal(kind('false || S=$(mktemp -d); rm -rf $S/sub', MAIN), 'delete');
     for (const re of ['read S', 'read -r S', 'printf -v S /', 'mapfile S', 'getopts x S'])
         assert.equal(kind(`S=$(mktemp -d); ${re}; rm -rf $S`, MAIN), 'delete', re);
+    for (const c of ['S=$(mktemp -d); rm -rf $s/', 'S=$(mktemp -d); rm -rf $s/sub', '(S=$(mktemp -d)); rm -rf $S/',
+        'S=$(mktemp -d) | cat; rm -rf $S/', 'echo x | S=$(mktemp -d); rm -rf $S/',
+        'if false; then S=$(mktemp -d); fi; rm -rf $S/']) assert.equal(kind(c, MAIN), 'delete', c);
+    assert.equal(kind('A=$(mktemp -d); B=$(mktemp -d) && rm -rf $A $B/x', MAIN), null);
     assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && rm -rf $OTHER', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && S=/ && rm -rf "$S"', MAIN), 'delete');
