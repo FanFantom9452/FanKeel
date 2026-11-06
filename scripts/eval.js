@@ -15,6 +15,11 @@
 // 2026-09-08: without it haiku took another plugin's skill), --plugin-dir
 // loads the tree rather than the installed cache. The prompt goes in on stdin,
 // which is what keeps a prompt with quotes and CJK out of a Windows shell line.
+//
+// A case's prompt.md may name `allowed_tools: [Bash, Edit, ...]`, passed as
+// --allowedTools; with none named the runner pre-authorises
+// DEFAULT_ALLOWED_TOOLS, because a headless run denies whatever it was not
+// told it may use. `disallowed_tools` is the key that forbids.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -140,6 +145,15 @@ function spawnClaudeAsync(args, opts, spawn = spawnChild, platform = process.pla
     return once(args, false).then((r) => (r.error && r.error.code === 'EINVAL' && platform === 'win32' ? once(args.map(cmdQuote), true) : r));
 }
 
+// What a headless run is allowed to use without asking when the case's
+// prompt.md names no `allowed_tools`. `claude -p` has no one to answer a
+// permission prompt, so a tool left off is denied and the case then measures
+// the denial (permission_denials in the transcript) rather than the skill.
+// `--allowedTools` only pre-authorises — it restricts nothing (waiting-probes
+// §2) — so listing `Agent`, the tool the dispatch cases watch, makes none of
+// them dispatch, and `--disallowedTools` stays the only way to forbid one.
+const DEFAULT_ALLOWED_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'Skill', 'AskUserQuestion', 'Agent'];
+
 // The argument list `runOnce` hands `claude -p`, pulled out on its own so a
 // test can check what it builds without spending money on a real run: this is
 // the exported name tests/eval.test.js calls instead of runOnce.
@@ -147,6 +161,8 @@ function buildArgs(meta, opts) {
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project',
         '--plugin-dir', opts.pluginDir, '--max-turns', String(meta.max_turns || 10), '--model', opts.model];
     if (opts.maxBudgetUsd) args.push('--max-budget-usd', opts.maxBudgetUsd);
+    const allowed = meta.allowed_tools === undefined ? DEFAULT_ALLOWED_TOOLS : ev.listValue(meta.allowed_tools);
+    if (allowed.length) args.push('--allowedTools', allowed.join(','));
     const tools = ev.listValue(meta.disallowed_tools);
     if (tools.length) args.push('--disallowedTools', tools.join(','));
     return args;

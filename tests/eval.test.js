@@ -174,17 +174,35 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'eval.js');
 // one name nothing here can call without spending money.
 const { usage, parseArgs, runOnce, render, verdict, main, cmdQuote, buildArgs, spawnClaudeAsync } = require('../scripts/eval.js');
 
-// N15: `--allowedTools` never gated anything
-// (docs/reports/2026-09-15-waiting-probes.md §2); `--disallowedTools` does.
+// `--allowedTools` does not restrict anything
+// (docs/90-agent/reports/2026-09-15-waiting-probes.md §2), so passing it never
+// changes what a case measures; it pre-authorises, and a headless `claude -p`
+// has nobody to answer a prompt, so a tool that is not pre-authorised is
+// denied and the case measures the denial instead of the skill (2026-11-06
+// survey, eval-2). `--disallowedTools` is still the one that restricts.
 // `buildArgs` is `runOnce`'s argument list, pulled out on its own so this can
 // be checked without spending money on a real `claude -p` run — the comment
 // on the destructure above explains why `runOnce` itself is never called here.
-test('buildArgs reads disallowed_tools and passes --disallowedTools, never --allowedTools', () => {
+test('buildArgs passes --disallowedTools from disallowed_tools and --allowedTools from allowed_tools', () => {
     const args = buildArgs({ disallowed_tools: '[Agent]', allowed_tools: '[Read]' }, { pluginDir: 'PLUGIN_DIR', model: 'sonnet' });
-    const i = args.indexOf('--disallowedTools');
-    assert.notEqual(i, -1, '--disallowedTools is not in the args at all');
-    assert.equal(args[i + 1], 'Agent');
-    assert.equal(args.includes('--allowedTools'), false);
+    const d = args.indexOf('--disallowedTools');
+    assert.notEqual(d, -1, '--disallowedTools is not in the args at all');
+    assert.equal(args[d + 1], 'Agent');
+    const a = args.indexOf('--allowedTools');
+    assert.notEqual(a, -1, '--allowedTools is not in the args at all');
+    assert.equal(args[a + 1], 'Read');
+});
+
+test('buildArgs pre-authorises the default tools when the case declares none', () => {
+    const args = buildArgs({}, { pluginDir: 'PLUGIN_DIR', model: 'sonnet' });
+    const a = args.indexOf('--allowedTools');
+    assert.notEqual(a, -1);
+    const tools = args[a + 1].split(',');
+    for (const t of ['Bash', 'Edit', 'Write', 'Read', 'Skill', 'AskUserQuestion', 'Agent']) assert.ok(tools.includes(t), t + ' is not pre-authorised by default');
+});
+
+test('buildArgs passes no --allowedTools when the case declares an empty list', () => {
+    assert.equal(buildArgs({ allowed_tools: '[]' }, { pluginDir: 'PLUGIN_DIR', model: 'sonnet' }).includes('--allowedTools'), false);
 });
 
 test('cmdQuote wraps an argument so a space or an & survives cmd.exe', () => {
