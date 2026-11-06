@@ -257,3 +257,13 @@ test('near misses stay allowed: quoted text, a body fed to git commit, cat or a 
         "cat <<'EOF'\nrm -rf x\nEOF", "cat > x.js <<'EOF'\nrm -rf x\nEOF", "git commit -F - <<'EOF'\nrm -rf x\nEOF",
         "node scripts/task.js note x <<'EOF'\nrm -rf x\nEOF"]) both(c, null);
 });
+
+test('a shell or interpreter named by path, prefix or a rarer name still reads a piped, here-string or heredoc rm', () => {
+    const rm = 'rm -rf /etc/y';
+    for (const sh of ['/bin/sh', 'sudo sh', 'env sh', '/usr/bin/env bash', 'command sh', 'exec sh', 'nohup sh', 'dash', 'ksh', 'fish',
+        'lua', 'tclsh', 'csh', 'tcsh', 'busybox sh', 'Rscript']) both(`echo "${rm}" | ${sh}`, 'delete');
+    for (const sh of ['dash', 'fish', 'lua']) both(`${sh} <<< "${rm}"`, 'delete');
+    for (const sh of ['dash', 'ksh', 'fish', 'lua', 'tclsh', 'csh', 'tcsh', 'deno run -', 'bun run -']) both(`${sh} <<EOF\n${rm}\nEOF`, 'delete');
+    for (const c of ['git commit -F - <<EOF\nrm\nEOF', 'node x.js <<EOF\nrm\nEOF', 'echo "a" | grep -c x', 'echo "rm -rf x" | grep sha'])
+        both(c, null);
+});
