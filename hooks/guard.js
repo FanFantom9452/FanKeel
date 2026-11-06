@@ -37,7 +37,7 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 // TODO 已有 await 時別再開一個: the controller's await.js, the only command
 // whose second copy is refused. `--agent <id>` names the agent; without it
 // the await waits on the newest mark at this stage, as scripts/await.js picks.
-const AWAIT_CMD = /\bnode(?:\.exe)?["']?[ \t]+["']?[^\s"']*await\.js["']?(?:[^\n\\]|\\\r?\n|\\(?!\r?\n))*--session\b/;
+const AWAIT_CMD = /\bnode(?:\.exe)?["']?(?:[ \t]+-[^\s"']*)*[ \t]+(?:"[^"\n]*|'[^'\n]*|[^\s"']*)await\.js["']?(?:[^\n\\]|\\\r?\n|\\(?!\r?\n))*--session\b/;
 function awaitAgent(data, command) {
     const named = /--agent[=\s]+([0-9a-z]+)/.exec(command);
     if (named) return named[1];

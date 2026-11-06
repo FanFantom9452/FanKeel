@@ -70,3 +70,10 @@ test('only a node invocation of await.js with --session is an await: grep and co
     assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js \\\n  --session ' + SID)), 'deny');
     assert.equal(decisionOf(run(root, 'node "F:/ymlab/fankeel-dist/scripts/await.js" --session ' + SID)), 'deny');
 });
+
+test('an await whose quoted path has spaces, or with a node flag before the script, is still an await', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    assert.equal(decisionOf(run(root, 'node "C:\\Users\\John Smith\\x\\await.js" --session ' + SID)), 'deny');
+    assert.equal(decisionOf(run(root, 'node --no-warnings F:/x/await.js --session ' + SID)), 'deny');
+    assert.equal(decisionOf(run(root, '& node.exe "C:/a b/await.js" --session ' + SID)), 'deny');
+});
