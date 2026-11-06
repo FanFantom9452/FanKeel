@@ -30,3 +30,27 @@ test('console tools and a name that merely contains .exe stay allowed', () => {
         'cat a.exe.txt',
     ]) assert.equal(kind(c), null, c);
 });
+
+test('common Windows console tools named .exe stay allowed', () => {
+    for (const c of [
+        'where.exe node',
+        'taskkill.exe /F /PID 123',
+        'tasklist.exe /FI "IMAGENAME eq node.exe"',
+        'findstr.exe /s foo *.js',
+        'robocopy.exe src dst /E',
+        'xcopy.exe a b /s',
+        'ipconfig.exe /all',
+        'ping.exe -n 1 localhost',
+        'whoami.exe',
+        'hostname.exe',
+        'tar.exe -xf a.tar',
+        '"C:\\Windows\\System32\\where.exe" node',
+        'cd x && robocopy.exe a b',
+        'echo hi | findstr.exe hi',
+    ]) assert.equal(kind(c), null, c);
+});
+
+test('allowing console tools does not let a GUI exe through', () => {
+    for (const c of ['notepad.exe', 'cd x && WINWORD.EXE a.docx', 'whereis.exe', 'mytar.exe'])
+        assert.equal(kind(c), 'launch', c);
+});
