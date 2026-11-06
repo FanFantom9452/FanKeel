@@ -177,7 +177,7 @@ export function countdown(ms: number, days: boolean): string {
   return `${hours}h ${two(total % 60)}m`
 }
 
-// Whole minutes in `ms`, never under zero: the band's stage minutes and the Pane's agent minutes are both this.
+// Whole minutes in `ms`, never under zero: the band's stage minutes, the band's and the Pane's away minutes and the Pane's agent minutes are all this. lib/mobile.js awayOf floors the phone's the same way (the mod cannot require it; tests/away-minutes.test.js holds the two).
 export const minutes = (ms: number): number => Math.max(0, Math.floor(ms / 60000))
 // Whole seconds until `until`, a part second counted whole, never under zero: the band's badge counts down with it.
 export const secondsLeft = (until: number, now: number): number => Math.max(0, Math.ceil((until - now) / 1000))
