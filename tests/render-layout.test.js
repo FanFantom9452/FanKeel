@@ -5,7 +5,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const net = require('node:net');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { classify, EXPRESSION } = require('../lib/layout.js');
@@ -73,7 +72,7 @@ test('--layout shoots the page and writes what does not fit @slow', { skip: find
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { overflow: ['wide x', 'tall y'], clipped: ['cut x', 'dotsy y'], overlap: ['a|b'], largest: 'a', firstScreen: ['go'] });
 });
 
-test('--config --layout gives the guest row its layout and a login role layout: null @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+test('--config --layout gives the guest row and a login role their layout @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
     const dir = tmp('fankeel-render-layout-config-');
     fs.writeFileSync(path.join(dir, 'p.html'), '<!doctype html><html><body style="margin:0;font:16px monospace">'
         + '<div data-block="wide" style="width:200px;white-space:nowrap">' + 'x'.repeat(80) + '<button data-action="go">go</button></div>'
@@ -86,7 +85,7 @@ test('--config --layout gives the guest row its layout and a login role layout: 
     const by = Object.fromEntries(JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8')).cells.map((c) => [c.role, c]));
     assert.deepEqual(by.guest.layout, { overflow: ['wide x'], clipped: [], overlap: [], largest: 'wide', firstScreen: ['go'] });
     assert.equal(by.admin.ok, true);
-    assert.equal(by.admin.layout, null);
+    assert.deepEqual(by.admin.layout, by.guest.layout);
 });
 
 function layoutConfig(pages) {
@@ -99,21 +98,14 @@ function layoutConfig(pages) {
     return { r, by: fs.existsSync(index) ? Object.fromEntries(JSON.parse(fs.readFileSync(index, 'utf8')).cells.map((c) => [c.page, c])) : null };
 }
 
-// A port just released, so nothing listens on it; a fixed low port such as 1
-// is on Chrome's unsafe list and fails with ERR_UNSAFE_PORT instead.
-const closedPort = () => new Promise((resolve) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-        const { port } = s.address();
-        s.close(() => resolve(port));
-    });
-});
-
-test('--config --layout fails a cell whose page did not load instead of measuring the error page @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, async () => {
-    const { r, by } = layoutConfig([{ name: 'down', url: 'http://127.0.0.1:' + await closedPort() + '/' }, { name: 'up', url: 'p.html' }]);
+test('--config --layout fails a cell whose page did not load instead of measuring the error page @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+    // A missing file, not a closed port: an http page is polled for 60 s before
+    // the browser is ever asked (lib/pageload.js), a file is navigated at once.
+    const { r, by } = layoutConfig([{ name: 'down', url: 'missing.html' }, { name: 'up', url: 'p.html' }]);
     assert.ok(by, 'no index.json: ' + r.stderr);
     assert.equal(r.status, 1, r.stderr);
     assert.equal(by.down.ok, false);
-    assert.match(by.down.error, /^screenshot: page did not load: net::ERR_CONNECTION_REFUSED/);
+    assert.match(by.down.error, /^screenshot: page did not load: net::ERR_FILE_NOT_FOUND/);
     assert.equal(by.down.layout, null);
     assert.equal(by.up.ok, true);
     assert.equal(by.up.layout.largest, 'a');

@@ -167,7 +167,8 @@ test('a render.json of two roles and two pages writes four cells and an index th
         assert.ok(c.width > 0 && c.height > 0, c.png + ' has no recorded size');
     }
     assert.equal(pngsUnder(out), index.cells.length, 'index.json and the PNGs on disk disagree');
-    for (const role of ['guest', 'admin']) assert.ok(fs.existsSync(path.join(out, 'profiles', role)), 'no profile dir for ' + role);
+    assert.ok(fs.existsSync(path.join(out, 'profiles', 'admin')), 'no profile dir for admin');
+    assert.ok(!fs.existsSync(path.join(out, 'profiles', 'guest')), 'guest has no saved profile');
 });
 
 test('render --config exits 1 and every cell says ok: false, when every shot fails', () => {

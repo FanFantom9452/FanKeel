@@ -96,7 +96,7 @@ test('--config shoots a page with a viewport at that width and the others as bef
     assert.match(fs.readFileSync(by.narrow.html, 'utf8'), /W412-DARK/);
 });
 
-test('--config fails a viewport cell for a non-guest role instead of shooting the login page @slow', { skip: NO_BROWSER }, () => {
+test('--config shoots a viewport cell for a non-guest role from its own profile @slow', { skip: NO_BROWSER }, () => {
     const { dir } = fixture();
     const conf = path.join(dir, 'render.json');
     fs.writeFileSync(conf, JSON.stringify({
@@ -104,10 +104,10 @@ test('--config fails a viewport cell for a non-guest role instead of shooting th
         roles: [{ name: 'guest' }, { name: 'admin' }],
     }));
     const r = run(['--config', conf, '--out', path.join(dir, 'out')]);
-    assert.equal(r.status, 1);
+    assert.equal(r.status, 0, r.stderr);
     const rows = JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8')).cells;
     const by = Object.fromEntries(rows.map((c) => [c.role, c]));
     assert.equal(by.guest.ok, true);
-    assert.equal(by.admin.ok, false);
-    assert.match(by.admin.error, /not supported for role admin/);
+    assert.equal(by.admin.ok, true);
+    assert.equal(by.admin.viewport, '412,700');
 });

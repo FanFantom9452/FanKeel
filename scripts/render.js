@@ -13,13 +13,20 @@
 //
 // `--layout` shoots through DevTools and writes `<stem>.layout.json` beside the
 // PNG: `overflow`, `clipped` and `overlap` for the page's top-level data-blocks,
-// the `largest` of them by area and the `firstScreen` data-action controls (lib/layout.js). A page holding a drawn board also gets `svgText` (ids of nodes whose label box leaves their shape) and `svgOverlap` (`<a>|<b>` node pairs whose shapes cross). With `--config`, each guest row gets that object as `layout`;
-// a role with a login profile keeps the `--screenshot` path and gets `layout: null`.
+// the `largest` of them by area and the `firstScreen` data-action controls (lib/layout.js). A page holding a drawn board also gets `svgText` (ids of nodes whose label box leaves their shape) and `svgOverlap` (`<a>|<b>` node pairs whose shapes cross). With `--config`, each row gets that object as `layout`.
 //
 // `--config` shoots every role × page `.fankeel/render.json` declares
-// (`lib/shots.js` reads it) into `<out>/<role>/<page>.png|.html`, each role
-// with its own browser profile at `<out>/profiles/<role>`, and writes
-// `<out>/index.json` listing every cell with `ok` and, when it failed, `error`.
+// (`lib/shots.js` reads it) into `<out>/<role>/<page>.png|.html`, every cell
+// through DevTools (runAct): an http(s) page is polled until it is up, the page
+// is frozen (lib/stable.js), waited on until two shots match or its `ready`
+// selector shows, and a blank page or a bounce to a login page fails the cell
+// (lib/pageload.js). A failed cell is retried once. A login role runs on its own
+// profile at `<out>/profiles/<role>`; guest on a throwaway one. It writes
+// `<out>/index.json` listing every cell with `ok`, `attempts`, `evidence`
+// (console errors, page errors, HTTP >= 400, crash), `settled: false` when the
+// page never stopped moving and, when it failed, `error`.
+// Each probe in lib/probes/ (`--a11y`, `--stress`, `--states`) adds
+// `<stem>.<key>.json` and the row's `<key>`.
 // It prints the index path, and exits 1 when any cell failed. `login` opens
 // that role's profile in a window for a person to sign in once; the cookies
 // stay in the profile, under `.fankeel/build/`, which git ignores.
@@ -28,9 +35,7 @@
 // it can be narrower than headless Chrome's 500px window minimum (`--size` cannot:
 // it is cropped from a 500px layout); `--theme light|dark` sets prefers-color-scheme.
 // A page in render.json may carry the same two keys, `viewport` and `theme`; the
-// index row then records them. Either one shoots through DevTools (runAct), which has
-// no login profile (unlike the `--screenshot` path), so a cell with either one fails
-// for any role but guest.
+// index row then records them.
 //
 // Two files land in `--out` (default `.fankeel/build/render/`): `render.png`,
 // a `--headless=new` screenshot at `--size`, and `render.html`, the DOM
@@ -60,6 +65,20 @@ const { parseArgsOrExit } = require('../lib/cli.js');
 const { parseSteps } = require('../lib/act.js');
 const { parseTargets, cells, NAME } = require('../lib/shots.js');
 const layout = require('../lib/layout.js');
+const pageload = require('../lib/pageload.js');
+const stable = require('../lib/stable.js');
+
+// Each file in lib/probes/ exports { key, flag, order?, run(cdp, ctx) }; every one is a
+// flag (--a11y, --stress, --states) whose result lands in <stem>.<key>.json
+// and in that cell's index.json row; its `findings` are what the reviewer turns into fixes. They run after the last step, the shot and the
+// DOM dump, in `order` (default 0; --stress is last because it rewrites the page).
+function loadProbes() {
+    const dir = path.join(__dirname, '..', 'lib', 'probes');
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')); } catch (e) { /* none yet */ }
+    return names.map((n) => require(path.join(dir, n))).sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+const PROBES = loadProbes();
 
 const browserLookup = require('../lib/browser.js');
 const findBrowser = () => browserLookup.findBrowser();
@@ -77,6 +96,7 @@ const OPTIONS = {
     theme: { type: 'string' },
     layout: { type: 'boolean' },
 };
+for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };
 
 function parseArgs(argv) {
     const { values, positionals } = parseArgsOrExit('render', argv, OPTIONS);
@@ -96,6 +116,7 @@ function parseArgs(argv) {
         viewport: values.viewport,
         theme: values.theme,
         layout: values.layout === true,
+        probes: PROBES.filter((p) => values[p.flag] === true),
         positionals,
     };
 }
@@ -177,25 +198,47 @@ async function runConfig(args) {
     }
     const browser = needBrowser();
     const outDir = outDirOf(args);
+    let all;
+    try {
+        all = cells(targets, path.dirname(file));
+    } catch (e) {
+        process.stderr.write('render: ' + e.message + '\n');
+        process.exit(2);
+    }
     const rows = [];
-    for (const c of cells(targets, path.dirname(file))) {
+    for (const c of all) {
         const dir = path.join(outDir, c.role);
         fs.mkdirSync(dir, { recursive: true });
         const png = path.join(dir, c.page + '.png');
         const html = path.join(dir, c.page + '.html');
         const look = { viewport: c.viewport || args.viewport, theme: c.theme || args.theme };
-        let err;
-        if ((look.viewport || look.theme) && c.role !== 'guest') {
-            err = { label: 'screenshot', status: 1, message: 'viewport/theme is not supported for role ' + c.role + ' (runAct has no login profile)' };
-        } else if (look.viewport || look.theme || (args.layout && c.role === 'guest')) {
-            err = await runAct(browser, toUrl(c.url), [], dir, args.size, Object.assign({ stem: c.page, layout: args.layout }, look)).then(() => null, (e) => ({ label: 'screenshot', status: 1, message: e.message }));
-        } else {
-            err = shoot(browser, toUrl(c.url), png, html, args.size, ['--user-data-dir=' + path.join(outDir, 'profiles', c.role)]);
+        const opts = Object.assign({ stem: c.page, layout: args.layout, ready: c.ready, probes: args.probes,
+            profile: c.role === 'guest' ? null : path.join(outDir, 'profiles', c.role) }, look);
+        let err = null;
+        let got = null;
+        let attempts = 0;
+        let evidence = null;
+        for (attempts = 1; attempts <= 2; attempts++) {
+            try {
+                got = await runAct(browser, toUrl(c.url), c.act || [], dir, args.size, opts);
+                err = null;
+                evidence = got.evidence;
+                break;
+            } catch (e) {
+                const lock = c.role !== 'guest' && /DevTools port|closed the DevTools|exited before opening/.test(e.message);
+                err = { label: 'screenshot', status: 1, message: (lock ? 'unmeasured: ' : '') + e.message };
+                evidence = e.evidence || evidence;
+            }
         }
-        const row = { role: c.role, page: c.page, url: c.url, png, html, ok: !err };
+        const row = { role: c.role, page: c.page, url: c.url, png, html, ok: !err, attempts: Math.min(attempts, 2) };
+        if (c.state) row.state = c.state;
         if (look.viewport) row.viewport = look.viewport;
         if (look.theme) row.theme = look.theme;
-        if (args.layout) row.layout = (!err && c.role === 'guest') ? JSON.parse(fs.readFileSync(path.join(dir, c.page + '.layout.json'), 'utf8')) : null;
+        if (evidence) row.evidence = evidence;
+        if (got && got.settled === false) row.settled = false;
+        const read = (key) => JSON.parse(fs.readFileSync(path.join(dir, c.page + '.' + key + '.json'), 'utf8'));
+        if (args.layout) row.layout = err ? null : read('layout');
+        for (const p of args.probes) row[p.key] = err ? null : read(p.key);
         if (err) row.error = err.label + ': ' + String(err.message).trim();
         else Object.assign(row, pngSize(png));
         rows.push(row);
@@ -232,10 +275,11 @@ function runLogin(args) {
 // Protocol to the page. No dependency, like everything else here.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function devtoolsPort(profileDir, ms) {
+async function devtoolsPort(profileDir, ms, exited) {
     const file = path.join(profileDir, 'DevToolsActivePort');
     const until = Date.now() + ms;
     for (;;) {
+        if (exited && exited()) throw new Error('the browser exited before opening a DevTools port');
         try {
             const port = Number(fs.readFileSync(file, 'utf8').split('\n')[0]);
             if (port) return port;
@@ -263,6 +307,7 @@ function connect(ws) {
         waiting.clear();
         for (const l of listeners.splice(0)) { clearTimeout(l.timer); l.reject(gone()); }
     });
+    const subs = [];
     ws.addEventListener('message', (m) => {
         const msg = JSON.parse(m.data);
         if (msg.id !== undefined && waiting.has(msg.id)) {
@@ -272,6 +317,7 @@ function connect(ws) {
             else w.resolve(msg.result);
             return;
         }
+        for (const s of subs) if (s.method === msg.method) s.fn(msg.params);
         for (const l of listeners.slice()) if (l.method === msg.method) l.fire();
     });
     const send = (method, params) => new Promise((resolve, reject) => {
@@ -287,7 +333,7 @@ function connect(ws) {
         listeners.push(l);
     });
     return new Promise((resolve, reject) => {
-        ws.addEventListener('open', () => resolve({ send, once }));
+        ws.addEventListener('open', () => resolve({ send, once, on: (method, fn) => { subs.push({ method, fn }); } }));
         ws.addEventListener('error', () => reject(new Error('cannot reach the page over DevTools')));
     });
 }
@@ -327,26 +373,43 @@ async function shotTo(cdp, file) {
 // by device-metrics emulation, so it can be narrower than the browser's 500px
 // window minimum; a `theme` sets prefers-color-scheme; `stem` names the final
 // shot, DOM and layout file (default `render`); `layout` measures the page
-// after the last step (lib/layout.js).
+// after the last step (lib/layout.js); `ready` is a selector to wait for,
+// `profile` a kept profile directory (else a throwaway one), `probes` the
+// lib/probes/ modules to run. The array returned, and an error thrown, carry
+// `.evidence`; the array also `.settled`.
 async function runAct(browser, url, steps, outDir, size, look) {
-    const { viewport, theme, stem = 'render', layout: measure } = look || {};
+    const { viewport, theme, stem = 'render', layout: measure, ready, profile, probes = [] } = look || {};
     if (viewport) size = viewport;
     const [w, h] = size.split(',').map(Number);
-    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-render-'));
-    const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
-        '--user-data-dir=' + profileDir, '--window-size=' + size, 'about:blank'], { stdio: 'ignore', windowsHide: true });
-    let ws = null;
+    if (profile) fs.mkdirSync(profile, { recursive: true });
+    const profileDir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-render-'));
+    const watch = pageload.collector();
     const wrote = [];
+    let ws = null;
+    let child = null;
     try {
-        const port = await devtoolsPort(profileDir, 15000);
+        if (/^https?:\/\//.test(url)) {
+            const up = await pageload.pollUp(url, { sleep });
+            if (!up.ok) throw new Error('page did not load: ' + up.reason);
+        }
+        // A kept profile still holds the port file of the browser that used it
+        // last; read before the new one writes its own, it names a dead port.
+        fs.rmSync(path.join(profileDir, 'DevToolsActivePort'), { force: true });
+        child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
+            '--user-data-dir=' + profileDir, '--window-size=' + size, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+        const port = await devtoolsPort(profileDir, 15000, () => child.exitCode !== null);
         const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
         const target = targets.find((t) => t.type === 'page');
         if (!target) throw new Error('the browser opened no page');
         ws = new WebSocket(target.webSocketDebuggerUrl);
         const cdp = await connect(ws);
-        await cdp.send('Page.enable');
+        watch.attach(cdp);
+        for (const domain of ['Page', 'Runtime', 'Network', 'Inspector']) await cdp.send(domain + '.enable');
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-        if (theme) await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
+        const features = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
+        if (theme) features.push({ name: 'prefers-color-scheme', value: theme });
+        await cdp.send('Emulation.setEmulatedMedia', { features });
+        await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stable.INIT });
         const loaded = cdp.once('Page.loadEventFired', 30000);
         // A navigate that throws leaves `loaded` to reject when the socket closes,
         // with nothing awaiting it: unhandled, it killed --config before index.json.
@@ -355,6 +418,7 @@ async function runAct(browser, url, steps, outDir, size, look) {
         // Chrome's own error page fires load too, and would be measured as the page.
         if (nav.errorText) throw new Error('page did not load: ' + nav.errorText);
         await loaded;
+        const settled = await pageload.waitReady(cdp, ready, { sleep });
         for (const [n, step] of steps.entries()) {
             const label = 'step ' + (n + 1) + ' (' + step.kind + (step.sel ? ' ' + step.sel : '') + ')';
             if (step.kind === 'wait') { await sleep(step.ms); continue; }
@@ -373,6 +437,9 @@ async function runAct(browser, url, steps, outDir, size, look) {
             }
             await sleep(150);
         }
+        const seen = (await cdp.send('Runtime.evaluate', { expression: pageload.PAGE_EXPRESSION, returnByValue: true })).result.value;
+        const bad = pageload.failure(url, seen);
+        if (bad) throw new Error(bad);
         wrote.push(await shotTo(cdp, path.join(outDir, stem + '.png')));
         const dom = await cdp.send('Runtime.evaluate', { expression: 'document.documentElement.outerHTML', returnByValue: true });
         const html = path.join(outDir, stem + '.html');
@@ -385,16 +452,29 @@ async function runAct(browser, url, steps, outDir, size, look) {
             fs.writeFileSync(file, JSON.stringify(layout.classify(got.result.value), null, 2) + '\n');
             wrote.push(file);
         }
+        for (const p of probes) {
+            const value = await p.run(cdp, { stem, outDir, size: [w, h], layout });
+            const file = path.join(outDir, stem + '.' + p.key + '.json');
+            fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+            wrote.push(file);
+        }
+        wrote.evidence = watch.ev;
+        wrote.settled = settled.settled;
+    } catch (e) {
+        e.evidence = watch.ev;
+        throw e;
     } finally {
         if (ws) { try { ws.close(); } catch (e) { /* closing anyway */ } }
-        child.kill();
-        // The browser holds its profile's files until it has exited.
-        await new Promise((r) => {
-            if (child.exitCode !== null) return r();
-            child.once('exit', r);
-            setTimeout(r, 5000).unref();
-        });
-        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        if (child) {
+            child.kill();
+            // The browser holds its profile's files until it has exited.
+            await new Promise((r) => {
+                if (child.exitCode !== null) return r();
+                child.once('exit', r);
+                setTimeout(r, 5000).unref();
+            });
+        }
+        if (!profile) fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
     return wrote;
 }
@@ -427,8 +507,8 @@ function main() {
     const browser = needBrowser();
     const outDir = outDirOf(args);
     fs.mkdirSync(outDir, { recursive: true });
-    if (steps || args.viewport || args.theme || args.layout) {
-        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout }).then((files) => {
+    if (steps || args.viewport || args.theme || args.layout || args.probes.length) {
+        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout, probes: args.probes }).then((files) => {
             for (const f of files) process.stdout.write(f + '\n');
         }, (e) => {
             process.stderr.write('render: ' + e.message + '\n');
