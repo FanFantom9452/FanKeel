@@ -145,7 +145,7 @@ test('classify: a page with no drawn board keeps the old five keys', () => {
 
 test('--layout on drawn boards: no label spills its node, and only the pinned pair crosses @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, async () => {
     const dir = tmp('fankeel-render-board-');
-    const want = { 'levelmark.board': [], 'long-label.board': [], 'pinned-overlap.board': ['a|b'] };
+    const want = { 'levelmark.board': [], 'long-label.board': [], 'emoji-width.board': [], 'pinned-overlap.board': ['a|b'] };
     for (const [name, overlap] of Object.entries(want)) {
         const page = path.join(dir, name + '.html');
         const svg = await board.renderBoard(fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8'));

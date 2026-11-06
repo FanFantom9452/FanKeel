@@ -19,6 +19,14 @@ test('measure: wide Latin letters count wider than narrow ones, and at least the
     assert.ok(lineWidth('ABC') >= 3 * 14 * 0.6);
 });
 
+test('measure: @ and % are as wide as M and W, and an emoji falls on the 0.66 default column', () => {
+    assert.equal(lineWidth('@'), lineWidth('M'));
+    assert.equal(lineWidth('%'), lineWidth('W'));
+    assert.equal(lineWidth('@%'), 2 * 14);
+    assert.equal(lineWidth('😀'), 0.66 * 14);
+    assert.ok(lineWidth('100%') > lineWidth('1000'), '% is wider than a digit');
+});
+
 test('wrapLine: an English sentence breaks at spaces, every line within max, no word lost', () => {
     const line = Array(40).fill('station draws boards').join(' ');
     const out = wrapLine(line, MAX);

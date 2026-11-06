@@ -1,0 +1,7 @@
+{"chartroom":1,"title":"emoji width","root":"v"}
+{"view":"v","title":"v"}
+{"view":"inner","title":"inner"}
+{"node":"gem","in":"v","label":"🚀 deploy 100% @ staging 🔥 ok ✅","shape":"diamond","w":180,"h":120,"detail":"inner"}
+{"node":"at","in":"v","label":"@%@%@% 100% @ 50%","w":120,"h":48}
+{"node":"inside","in":"inner","label":"inner"}
+{"edge":"e1","in":"v","from":"gem","to":"at","label":"calls","arrow":"end"}
