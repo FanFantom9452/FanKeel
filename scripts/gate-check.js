@@ -10,38 +10,11 @@
 //
 //   node gate-check.js --session <id> [--root <dir>] <handoff file>
 
-const fs = require('node:fs');
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
-const { stageGate } = require('../lib/stagegate.js');
+const { stageGate, adversaryLine, unreturned } = require('../lib/stagegate.js');
 
 const USAGE = 'gate-check.js: usage: gate-check.js --session <id> [--root <dir>] <handoff file>';
-
-// brain-1: on 2026-10-19 a verify gate went out with its adversary line saying
-// the adversary had not come back yet. The line is the verify template's
-// `- adversary: ...` (lib/stages.js), colon half- or full-width. Over the 160
-// verify handoffs under .fankeel/build/ that carry one, these words hit the
-// two genuinely unreturned ones and nothing else; a bare `pending` or `waiting`
-// counts only as the whole answer, since a result can quote "nothing pending".
-const ADVERSARY = /^\s*[-*]?\s*adversary\s*[:：][ \t]*(.+)$/im;
-const UNRETURNED = /未回|尚未回|還沒回|沒有回來|結果未知|not (?:yet )?returned|has not returned|still running|^\s*(?:pending|waiting)\b/i;
-
-function unreturned(file) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
-    const m = ADVERSARY.exec(text);
-    return m && UNRETURNED.test(m[1]) ? m[1].trim() : null;
-}
-
-// verify-6 (user ruling 2026-11-06): no regex over "not dispatched". The
-// report owes one `- adversary: ...` line saying which adversary went out and
-// what it returned (or that none did, and why); a missing line blocks.
-function adversaryLine(file) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return ''; }
-    const m = ADVERSARY.exec(text);
-    return m ? m[1].trim() : '';
-}
 
 function main(argv) {
     let parsed;
