@@ -429,18 +429,18 @@ entries.
 ## Output
 
 ```
-<the map summary, quoted>
-<the scanner block, quoted>
+<map summary, quoted>
+<scanner block, quoted>
 
 - path:line — what is there
 - path:line — what is there
 
-planned, not built: <pages, or "none">
+planned, not built: <pages or "none">
 not found: <unmatched terms>
-unknown: <needs confirming, or "none">
-skipped: <what, and why — not N>
-users: <path, or "none — <why>">
-considerations: stops=<hard-stop classes this task will meet, or none>; away=<yes|no — runs while the user is away>; neighbours=<live neighbour sessions' paths, or none>
+unknown: <to confirm or "none">
+skipped: <what, why — not N>
+users: <path or "none — <why>">
+considerations: stops=<hard-stop classes or none>; away=<yes|no>; neighbours=<paths or none>
 class: <class> — <why>
 route: <unchanged, or the task.js route line>
 then AskUserQuestion

@@ -448,9 +448,9 @@ the same question are one task and one option, not two. A repository with no TOD
 phrased as a task and not as a commit subject. **Other** is always there for the
 real answer.
 Where `orient`'s `todo:` line names a folder, it prints the id of each entry
-it offers: start the task with `task.js start --todo <id>` for the one entry
+it offers: start with `task.js start --todo <id>` for the one entry
 an option covers, or once per Ready id when the patrol is picked, and `record.js write`
-then prints the `todo.js done` line that closes each, after `filed:`. When naming an entry to
+prints the `todo.js done` line closing each, after `filed:`. When naming an entry to
 the user, write its title with the id in parentheses, never a bare id.
 
 A guessed *task* offered as an option is not a guess written behind anyone's

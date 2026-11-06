@@ -31,7 +31,7 @@ still running, one block per task that returned since the last one, never per
 task; on design or plan once for its file. On build, what you send is what `ledger.js ready` lists; your brief's
 `what you send`, `worktrees` and `second review` lines say how, and the
 commit file's first line is `into <path>`, the main tree the cherry-pick lands
-on (`## On a build stage`). Write every dispatch's `description` as its title alone —
+on (`## On a build stage`). Tell each worktree-isolated implementer, before its first edit, to run `git checkout --detach <that sha>` (your `git rev-parse HEAD`). Write every dispatch's `description` as its title alone —
 `hooks/title.js` opens it with the model, its version and its effort, read
 off the agent file and real transcripts, the same for the plain session's
 dispatches — and leaves it bare for another plugin's agent or an agent file

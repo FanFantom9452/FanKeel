@@ -23,9 +23,9 @@ around this one.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| A defeated row sent to `build` instead of fixed here | `lib/stages.js:335` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
-| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:338` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
-| A coverage line reading `9 of 21`, not every page | `lib/stages.js:337` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
+| A defeated row sent to `build` instead of fixed here | `lib/stages.js:336` requires it (`Half-built or needing a test`) — only a page false in docs/ or README is fixed here. |
+| An adversary returning only the rows it defeated | Its charter is that scope alone — `lib/stages.js:339` (`keep only what it defeats`) — a clean pass elsewhere is not it skipping anything. |
+| A coverage line reading `9 of 21`, not every page | `lib/stages.js:338` requires the denominator stated, not every page read (`nine of twenty-one pages`) — that is the complete claim, not a shortfall. |
 
 ## The iron law
 
@@ -190,7 +190,7 @@ node <plugin>/scripts/verify-map.js --range <range>
 ```
 
 It matches the range's changed paths against each feature file's `src`, using
-`pagesTouched()` (`lib/shots.js:111` `function pagesTouched(targets, paths)`). For a `kind: page` file with `render:`, the `src` is that of the
+`pagesTouched()` (`lib/shots.js:149` `function pagesTouched(targets, paths)`). For a `kind: page` file with `render:`, the `src` is that of the
 render.json pages it names. It prints one feature file per line, or `none`.
 Give that row's verifier every file printed, beside the map. The verifier
 runs the file's `## Doctor` first: a check that fails becomes a `blocked` row,
