@@ -283,4 +283,7 @@ test('keyAlive: a live pid with <pid>.<hash>.key is alive; without the key, or d
   fs.writeFileSync(path.join(dir, 'sessions', GONE_PID + '.abc.key'), '');
   assert.equal(live.keyAlive(dir, GONE_PID), false);
   assert.equal(live.keyAlive(path.join(dir, 'nope'), process.pid), false);
+  const other = tmpConfig();
+  fs.writeFileSync(path.join(other, 'sessions', GONE_PID + '.abc.key'), '');
+  assert.equal(live.keyAlive(other, process.pid), false);
 });
