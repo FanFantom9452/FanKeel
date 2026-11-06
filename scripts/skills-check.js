@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs: parseArgv } = require('node:util');
 
-const { REQUIRED_CORE, references, acceptedFlags, classify } = require('../lib/skills.js');
+const { REQUIRED_CORE, references, acceptedFlags, classify, referencePages, missingPages } = require('../lib/skills.js');
 const { resolveRoot } = require('../lib/registry.js');
 const { posix } = require('../lib/tracked.js');
 
@@ -112,6 +112,7 @@ function run(root) {
     const files = scanTargets(root);
     const refs = { scripts: [], flags: [] };
     const onePath = [];
+    const pages = [];
     for (const file of files) {
         const rel = posix(path.relative(root, file));
         const text = fs.readFileSync(file, 'utf8');
@@ -123,6 +124,7 @@ function run(root) {
         }
         const { body, frontmatter } = splitFrontmatter(text);
         onePath.push(...onePathFindings(rel, text));
+        pages.push(...referencePages(text, rel));
         const found = references(body, rel);
         refs.scripts.push(...found.scripts);
         refs.flags.push(...found.flags);
@@ -147,7 +149,8 @@ function run(root) {
         accepted.set(name, acceptedFlags(fs.readFileSync(path.join(scriptsDir, name), 'utf8')));
     }
 
-    const findings = classify({ refs, present, accepted, core: REQUIRED_CORE }).concat(onePath);
+    const findings = classify({ refs, present, accepted, core: REQUIRED_CORE })
+        .concat(onePath, missingPages(pages, (p) => fs.existsSync(path.join(root, p))));
     return { findings, scanned: { skills: files.length, scripts: present.size } };
 }
 
