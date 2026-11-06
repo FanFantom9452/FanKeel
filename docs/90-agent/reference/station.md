@@ -823,7 +823,7 @@ and picking it shows when it was last reached and its rows as last seen
 Unregistered sessions are their own group, `未登記`, each row with Desktop or CLI, an RC dot while Remote Control is attached,
 its cwd and busy or idle
 (`assets/station/mobile.js:570`, `function urCard(m, x, at, u, o) {`).
-Every row, in the lists and on the RC tab, carries its account, `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
+Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
 The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
 and says at its foot that only computers running a station are there, with a link to claude.ai/code
 (`assets/station/mobile.js:795`, `function rcHtml(m, at, u) {`).

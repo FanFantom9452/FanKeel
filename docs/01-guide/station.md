@@ -91,7 +91,7 @@ fankeel 不會替你寫這一行。
 
 ## 多個帳號
 
-一台電腦可以登入不只一個 Claude 帳號：Desktop 自己記得每個帳號的 session，CLI 則是一個設定目錄（`CLAUDE_CONFIG_DIR`）登入一個帳號。監控站會讀 Desktop 的帳號清單，也會讀你在機器層 profile `station.configDirs` 列出的其他設定目錄，所以另一個帳號開的 session 也列得出來。例如另一個帳號的 CLI 用 `D:/claude-b` 當設定目錄：
+一台電腦可以登入不只一個 Claude 帳號：Desktop 自己記得每個帳號的 session，CLI 則是一個設定目錄（`CLAUDE_CONFIG_DIR`）登入一個帳號。監控站會用 Desktop 的帳號清單，標出它找到的 Desktop session 屬於哪個帳號；另一個帳號的 CLI 要列出來，得把它的設定目錄放進機器層 profile `station.configDirs`，監控站才會去讀。例如另一個帳號的 CLI 用 `D:/claude-b` 當設定目錄：
 
 ```
 node <plugin>/scripts/task.js profile set station.configDirs D:/claude-b --default
