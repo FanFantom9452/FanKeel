@@ -1035,7 +1035,9 @@ async function serve(opts) {
             const live = mobile.unregOf(model, station.hiddenPkeys(model), host).find((u) => u.id === id) || null;
             const u = live || rcseen.find(configDir, id);
             if (!u) return fail(404, 'no such session on this station');
-            const file = detail.transcriptOf(configDir, id);
+            // station-accounts: a session from another config dir (station.configDirs) keeps its transcript there.
+            const file = (Array.isArray(model.configDirs) && model.configDirs.length ? model.configDirs : [configDir])
+                .map((d) => detail.transcriptOf(d, id)).find(Boolean) || null;
             const got = mobile.unregModel(u, file ? (entriesOf(file) || []) : [], Date.now(), host, Boolean(live));
             if (file) got.context = mobile.contextOf(contextLib.inspect(file), null);
             return send(200, 'application/json', JSON.stringify(got), noStore);
