@@ -26,7 +26,7 @@ const { trackedFiles, isRepo } = require('../lib/tracked.js');
 const { isSubtree } = require('./survey.js');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { firstTable } = require('../lib/map.js');
+const { firstTable, mapBehindLines } = require('../lib/map.js');
 const { git, orderByEdit } = require('../lib/blame.js');
 const { human } = require('../lib/report.js');
 // `require.main === module` guards its CLI body, so requiring it here does not
@@ -720,6 +720,14 @@ function report(result) {
 
         // What the project is in the middle of. A task started without this gets
         // designed against the branch as it was described rather than as it is.
+        // The map names the commit it was written at. orient never rewrites it
+        // (this file writes nothing); it says how stale the map is and survey,
+        // which does write it, rebuilds past MAP_BEHIND_MAX.
+        const behind = mapBehindLines(path.resolve(result.root, one.base));
+        if (behind.length) {
+            lines.push('');
+            lines.push(...behind);
+        }
         if (one.recent.length) {
             lines.push('');
             lines.push('last ' + one.recent.length + ' commits:');
