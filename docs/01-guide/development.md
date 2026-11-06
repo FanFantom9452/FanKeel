@@ -269,6 +269,15 @@ before. These are the eight 0.70.0 went through, in order.
    with `/fankeel` → Adopt. That is why a release is the last thing a session
    does rather than the first.
 
+When the task ran in its own worktree, on branch `fk/<id8>` opened by
+`task.js start` with the profile's `worktree` set, steps 3 to 5 move to after
+`land.js merge` and run on `main`. The suite inside the worktree needs no bump,
+because `lib/release.js` `unbumped` returns null on an `fk/` branch. Then merge, then
+`node scripts/version.js <x.y.z>` and the `chore:` commit on `main`, then
+`npm test` from the main checkout, then `land.js clean`. Two parallel branches
+that each bumped would both rewrite the same eighteen version files and conflict
+on every one of them.
+
 ## `skills-check.js` — a fail-closed gate over the skill files
 
 `node scripts/skills-check.js` is a fail-closed gate over this plugin's own
