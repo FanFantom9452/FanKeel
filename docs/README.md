@@ -326,6 +326,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
 | 板的幾何由 lib/diagram 把關（11-06）定了什麼：.board 畫圖前先把標籤換行到 240px 內、用偏寬字表量字，畫完逐條檢查六條不重疊不變式，違反就在 checkBoard 回報警告；vendored 的 Chartroom 檔不改 | [decisions/2026-11-06-diagram-guarantees.md](03-decisions/2026-11-06-diagram-guarantees.md) — *繁體中文* |
+| await 等交回才交接（11-06）定了什麼：guard 擋同一 agent 的第二個 await、await 等 SubagentHandback 成功才報 handoff、gate 用 stageGate 同一套規則讀；放棄了什麼 | [decisions/2026-11-06-await-handback.md](03-decisions/2026-11-06-await-handback.md) — *繁體中文* |
 | gate 頁長內容（11-06）定了什麼：保留 pele 只改外框——報告其餘預設展開、標題三行可展開、流程圖摺疊與全螢幕、觸控不卡 hover、壓縮視窗缺少時才補寫 350000；放棄了什麼 | [decisions/2026-11-06-gate-longtext.md](03-decisions/2026-11-06-gate-longtext.md) — *繁體中文* |
 | retro 讀整份遮蔽過的 session 包（10-20）定了什麼：land 每次問匯出、遮蔽敏感字、retro 在 opus 讀包、retro-all 只改重複出現的問題；放棄了什麼 | [decisions/2026-10-20-retro-bundle.md](03-decisions/2026-10-20-retro-bundle.md) — *繁體中文* |
 | README 改成 quick start（10-21）定了什麼：雙語 README 只留入門、目錄樹搬到 layout.md、補 what-runs／scanners／troubleshooting、audit 修正指南與 pipeline；放棄了什麼 | [decisions/2026-10-21-readme-quickstart.md](03-decisions/2026-10-21-readme-quickstart.md) — *繁體中文* |
@@ -745,6 +746,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [外部審查的處理與 pstack 式入口（11-04）：入口不改，只借薄文字；六項小修，瘦身另開任務](03-decisions/2026-11-04-review-findings.md)
 - [任務的圖由 station 畫成 SVG（10-20）](03-decisions/2026-10-20-task-boards-as-svg.md)
 - [板的幾何由 lib/diagram 把關（11-06）](03-decisions/2026-11-06-diagram-guarantees.md)
+- [await 等 brain 交回才交接，不開第二個 await（11-06）](03-decisions/2026-11-06-await-handback.md)
 - [gate 頁長內容：保留 pele，只改外框（11-06）](03-decisions/2026-11-06-gate-longtext.md)
 - [retro 讀整份遮蔽過的 session 包（10-20）](03-decisions/2026-10-20-retro-bundle.md)
 - [沒派過的 agent 怎麼處理（10-15）：effort 改在派工時傳，六個複本刪掉](03-decisions/2026-10-15-unused-agents.md)
