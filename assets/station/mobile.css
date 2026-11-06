@@ -609,6 +609,36 @@ body.m .hd button.host .hoff{font:500 12.5px var(--f-ui);color:var(--stale-ink)}
 .rcfoot p .ic{width:16px;height:16px;margin-top:2px;color:var(--muted)}
 .rcfoot .ghost{min-height:48px;background:var(--panel);text-decoration:none}
 @media (prefers-reduced-motion:reduce){.mf .chip{transition:none}}
+/* station-accounts (mockup .fankeel/build/2026-11-06-station-accounts/mockup.html): a row's account (m-account-badge) */
+.acct{display:inline-flex;align-items:center;gap:4px;flex:none;max-width:9em;min-width:0;margin-inline-end:4px;font:500 12px var(--f-ui);color:var(--ink2)}
+.acct .ic{flex:none;width:13px;height:13px;stroke-width:2;color:var(--muted)}
+.acct-n{min-width:0;overflow:hidden;white-space:nowrap}
+.acct.un .acct-n{font:12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.acct.err,.acct.err .ic{color:var(--stale-ink)}
+/* the account chips under the title (m-account-filter): the machine chips, every state */
+.m-acf{flex:1 1 100%;min-width:0}
+.m-acf .mf a,.m-acf .mf .dis{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;touch-action:manipulation;user-select:none}
+.m-acf .mf .chip{gap:8px;height:auto;min-height:32px;padding:0 16px;white-space:normal;text-align:start;transition:transform 120ms ease-out,background-color 160ms ease-out}
+.m-acf .acf-n{min-width:0;overflow-wrap:anywhere}
+.m-acf .mf .chip .n{font:600 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.m-acf .mf a[aria-current="true"] .chip .n{color:inherit}
+@media (hover:hover) and (pointer:fine){.m-acf .mf a:hover .chip{background:var(--wash);color:var(--ink)}}
+.m-acf .mf a:active .chip{transform:scale(.97)}
+.m-acf .mf .dis .chip{color:var(--faint);box-shadow:inset 0 0 0 1px var(--rule);cursor:not-allowed}
+.m-acf .mf a.err .chip,.m-acf .mf a.err .chip .ic{color:var(--stale-ink)}
+.m-acf .mf a.err[aria-current="true"] .chip{background:var(--stale-bg);box-shadow:inset 0 0 0 1px var(--stale-ink)}
+.m-acf .mf[aria-busy="true"] .chip{color:var(--muted)}
+.m-acf .ic.ld{width:12px;height:12px;animation:acf-spin 900ms linear infinite}
+@keyframes acf-spin{to{transform:rotate(360deg)}}
+.m-acf-wait,.m-acf-one{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;line-height:1.7;color:var(--ink2)}
+.m-acf-one b{font-weight:600;color:var(--ink)}
+.m-acf-none{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:0;margin-inline-end:16px;font-size:13px;line-height:1.7;color:var(--ink2)}
+.m-acf-none b{font-weight:600;color:var(--ink)}
+.m-acf-none a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--keel-deep);touch-action:manipulation}
+.m-acf-none a:focus-visible{outline:2px solid var(--keel);outline-offset:2px;border-radius:4px}
+.m-acf-none a:active{color:var(--ink);transform:translateY(1px)}
+.ur-none{margin:0;padding:8px 4px;font-size:13px;line-height:1.7;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.m-acf .mf .chip{transition:none}.m-acf .mf a:active .chip,.m-acf-none a:active{transform:none}.m-acf .ic.ld{animation:none}}
 /* The unregistered session screen and the 測站 sheet's computers (docs/99-archive/2026-10-29-mobile-sources.md, Task 5). */
 .ch-m .mtag{margin-left:0}
 .ch-m .cwd{flex-basis:100%}

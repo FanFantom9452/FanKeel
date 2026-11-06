@@ -84,6 +84,9 @@
             'ur.footRc': '這裡只能看。它開著 Remote Control，要回話就到 Claude app 接著說。', 'ur.app': '在 Claude app 接著說',
             'host.many': '{n} 台電腦', 'host.off': '{n} 離線', 'host.manyAria': '{n} 台電腦，{k} 台離線，看測站與配對',
             'mf.label': '依電腦篩選', 'mf.all': '全部', 'mf.down': '{name}，離線', 'mf.offNote': '{name} 離線，它的 session 沒列在這裡', 'mf.only': '只看 {name}',
+            'acf.label': '依帳號篩選', 'acf.all': '全部', 'acf.unknown': '帳號不明', 'acf.unknownWhy': '讀不到這個 session 的帳號', 'acf.idle': '{name}，現在沒有開著的 session',
+            'acf.none': '「{name}」現在沒有開著的 session。', 'acf.noneUnknown': '現在沒有帳號不明的 session。', 'acf.back': '看全部帳號', 'acf.wait': '還在等其他電腦的資料，數字可能不完整', 'acf.one': '帳號：',
+            'acct.sr': '，帳號', 'acct.title': '帳號：{name}（{id}）', 'acct.unnamed': '帳號：未命名（{id}）', 'ur.noneAcct': '這個帳號沒有未登記的 session',
             'mo.title': '{name} 連不上', 'mo.seen': '最後連上是 {t}。可能關機、睡眠，或 tailnet 斷了；開機後它的測站會自己回來。',
             'mo.never': '還沒連上過。可能關機、睡眠，或 tailnet 斷了；開機後它的測站會自己回來。', 'mo.retry': '再試一次', 'mo.list': '{t} 看到的',
             'was.st': '最後看到：{s}',
@@ -163,6 +166,9 @@
             'ur.footRc': 'Read only. Remote Control is on, so carry on in the Claude app.', 'ur.app': 'Carry on in the Claude app',
             'host.many': '{n} computers', 'host.off': '{n} offline', 'host.manyAria': '{n} computers, {k} offline; open the station and pairing',
             'mf.label': 'Filter by computer', 'mf.all': 'All', 'mf.down': '{name}, offline', 'mf.offNote': '{name} is offline; its sessions are not listed here', 'mf.only': 'Only {name}',
+            'acf.label': 'Filter by account', 'acf.all': 'All', 'acf.unknown': 'Unknown', 'acf.unknownWhy': 'This session\'s account could not be read', 'acf.idle': '{name}, no open session now',
+            'acf.none': '“{name}” has no open session now.', 'acf.noneUnknown': 'No open session has an unreadable account now.', 'acf.back': 'Show every account', 'acf.wait': 'Still waiting for another computer; the counts may be short', 'acf.one': 'Account: ',
+            'acct.sr': ', account', 'acct.title': 'Account: {name} ({id})', 'acct.unnamed': 'Account: unnamed ({id})', 'ur.noneAcct': 'No unregistered session on this account',
             'mo.title': 'Cannot reach {name}', 'mo.seen': 'Last reached {t}. It may be off, asleep, or off the tailnet; its station comes back when it does.',
             'mo.never': 'Never reached yet. It may be off, asleep, or off the tailnet; its station comes back when it does.', 'mo.retry': 'Try again', 'mo.list': 'Seen at {t}',
             'was.st': 'Last seen: {s}',
@@ -248,6 +254,7 @@
         + '<symbol id="i-imgplus" viewBox="0 0 24 24"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></symbol>'
         + '<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>'
         + '<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>'
+        + '<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>'
         + '</svg>';
     // The masthead's glyph, as pair-scan's lock-up draws it.
     var GLYPH = '<svg class="glyph" viewBox="0 0 120 120" aria-hidden="true">'
@@ -309,7 +316,10 @@
     function parseRoute(hash) {
         var h = String(hash || '').replace(/^#/, '');
         var q = h.indexOf('?');
-        var pick = q >= 0 ? ((/(?:^|&)m=([a-z0-9-]+)(?:&|$)/.exec(h.slice(q + 1)) || [])[1] || null) : null;
+        var query = q >= 0 ? h.slice(q + 1) : '';
+        var pick = q >= 0 ? ((/(?:^|&)m=([a-z0-9-]+)(?:&|$)/.exec(query) || [])[1] || null) : null;
+        // station-accounts: one account's rows, by its uuid's first eight characters or 'unknown'.
+        var acct = q >= 0 ? ((/(?:^|&)a=([0-9a-f]{8}|unknown)(?:&|$)/.exec(query) || [])[1] || null) : null;
         if (q >= 0) h = h.slice(0, q);
         var m = /^\/pair\/([A-Za-z0-9]{8})$/.exec(h);
         if (m) return { view: 'home', id: null, pair: m[1].toUpperCase() };
@@ -321,8 +331,10 @@
         if (m) return { view: 'unreg', id: m[2], pair: null, pane: m[3] || 'talk', machine: m[1] };
         if (h === '/done') return { view: 'done', id: null, pair: null };
         if (h === '/ask') return { view: 'ask', id: null, pair: null };
-        var at = h === '/rc' ? 'rc' : 'home';
-        return pick ? { view: at, id: null, pair: null, pick: pick } : { view: at, id: null, pair: null };
+        var r = { view: h === '/rc' ? 'rc' : 'home', id: null, pair: null };
+        if (pick) r.pick = pick;
+        if (acct) r.acct = acct;
+        return r;
     }
 
     // The pane a sideways swipe lands on: one over, only for a long and mostly sideways one.
@@ -464,6 +476,86 @@
     // A list row's key, `<computer>/<id>`: the refresh (patchList) finds a row by it.
     function rowKey(m, x) { return esc(x.machine || (m && m.host) || '') + '/' + esc(x.id); }
     function wasName(x) { return x.state === 'gate' ? t('st.ask') : x.state === 'idle' ? t('st.idle') : x.state === 'holding' ? t('st.held') : t('st.run'); }
+    // station-accounts (mockup .fankeel/build/2026-11-06-station-accounts/mockup.html, blocks m-account-badge
+    // and m-account-filter): a row's account is its uuid's first eight characters (`accountId`), named by
+    // mobile.json's `accounts` (station.accounts' <id8>=名稱 pairs), else the id in mono; 'unknown' when it
+    // could not be read, the error state. A phone whose rows carry no account draws neither.
+    function acctId(x) { return x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
+    function acctName(m, id) { return id !== 'unknown' && m && m.accounts && Object.prototype.hasOwnProperty.call(m.accounts, id) ? String(m.accounts[id]) : ''; }
+    function known(m) {
+        return [m.tasks, m.stopped, m.unregistered, m.rc && m.rc.live, m.rc && m.rc.ended]
+            .some(function (l) { return (l || []).some(function (x) { return x && x.accountId; }); });
+    }
+    // Cut in the middle, so two names that differ only at the end still read apart on a narrow row;
+    // the whole name is on its chip, or under the title when only one account is open.
+    function midCut(s, n) {
+        var c = Array.from(String(s || ''));
+        return c.length <= n ? c.join('') : c.slice(0, n - 4).join('') + '…' + c.slice(-3).join('');
+    }
+    function acctBadge(m, x) {
+        if (!known(m)) return '';
+        var id = acctId(x);
+        if (id === 'unknown') {
+            return '<span class="acct err" data-block="m-account-badge" title="' + esc(t('acf.unknownWhy')) + '">' + ic('alert') + '<span class="acct-n">' + t('acf.unknown') + '</span><span class="vh">' + t('acct.sr') + '</span></span>';
+        }
+        var name = acctName(m, id);
+        var tip = name ? t('acct.title', { name: esc(name), id: id }) : t('acct.unnamed', { id: id });
+        return '<span class="acct' + (name ? '' : ' un') + '" data-block="m-account-badge" title="' + tip + '">' + ic('user')
+            + '<span class="acct-n"' + (name ? ' dir="auto"' : '') + '>' + esc(name ? midCut(name, 10) : id) + '</span><span class="vh">' + t('acct.sr') + '</span></span>';
+    }
+    // The accounts the rows carry, most rows first and 'unknown' last, then each named account with
+    // nothing open, at 0.
+    function acctList(m, rows) {
+        var n = {}, order = [];
+        rows.forEach(function (x) {
+            var id = acctId(x);
+            if (!Object.prototype.hasOwnProperty.call(n, id)) { n[id] = 0; order.push(id); }
+            n[id] += 1;
+        });
+        var list = order.map(function (id) { return { id: id, n: n[id] }; })
+            .sort(function (a, b) { return (a.id === 'unknown') - (b.id === 'unknown') || b.n - a.n || (a.id < b.id ? -1 : 1); });
+        Object.keys((m && m.accounts) || {}).sort().forEach(function (id) { if (!Object.prototype.hasOwnProperty.call(n, id)) list.push({ id: id, n: 0 }); });
+        return list;
+    }
+    function acctOn(m, rows) { return known(m) && acctList(m, rows).filter(function (a) { return a.n > 0; }).length >= 2; }
+    function acctHash(pick, id) {
+        var q = [];
+        if (pick) q.push('m=' + esc(pick));
+        if (id) q.push('a=' + esc(id));
+        return '#/' + (q.length ? '?' + q.join('&amp;') : '');
+    }
+    // The account chips under the title (m-account-filter), only while two accounts or more are open:
+    // 全部, then each account, its whole name on the chip; a named one with nothing open disabled; the
+    // unreadable one in the error colour. While a paired computer is still in state 'wait' its rows
+    // have not arrived, so the counts are marked loading.
+    function acctFilter(m, u, rows) {
+        if (!known(m)) return '';
+        var list = acctList(m, rows);
+        var open = list.filter(function (a) { return a.n > 0; });
+        if (open.length < 2) {
+            var one = open.length === 1 ? acctName(m, open[0].id) : '';
+            return Array.from(one).length > 10 ? '<p class="m-acf-one" data-block="m-account-filter">' + ic('user') + '<span>' + t('acf.one') + '<b dir="auto">' + esc(one) + '</b></span></p>' : '';
+        }
+        var pick = u.acct || '';
+        var wait = shown(m).some(function (x) { return x.state === 'wait'; });
+        var count = function (k) { return wait ? ic('spin', 'ld') : '<b class="n">' + k + '</b>'; };
+        var total = 0;
+        open.forEach(function (a) { total += a.n; });
+        var chip = function (a) {
+            var unknown = a.id === 'unknown', name = acctName(m, a.id);
+            var label = unknown ? ic('alert') + '<span class="acf-n">' + t('acf.unknown') + '</span>'
+                : ic('user') + '<span class="acf-n' + (name ? '' : ' mono') + '"' + (name ? ' dir="auto"' : '') + '>' + esc(name || a.id) + '</span>';
+            if (!a.n) return '<span class="dis" aria-disabled="true" title="' + esc(t('acf.idle', { name: name || a.id })) + '"><span class="chip">' + label + '<b class="n">0</b></span></span>';
+            return '<a href="' + acctHash(u.pick, a.id) + '" data-acct="' + esc(a.id) + '"' + (pick === a.id ? ' aria-current="true"' : '')
+                + (unknown ? ' class="err" title="' + esc(t('acf.unknownWhy')) + '"' : '') + '><span class="chip">' + label + count(a.n) + '</span></a>';
+        };
+        var picked = list.filter(function (a) { return a.id === pick; })[0];
+        var none = pick && !(picked && picked.n) ? '<p class="m-acf-none" role="status"><span>'
+            + (pick === 'unknown' ? t('acf.noneUnknown') : t('acf.none', { name: esc(acctName(m, pick) || pick) })) + '</span><a href="' + acctHash(u.pick, '') + '" data-acct="">' + t('acf.back') + '</a></p>' : '';
+        return '<div class="m-acf" data-block="m-account-filter"><nav class="mf" aria-label="' + t('acf.label') + '"' + (wait ? ' aria-busy="true"' : '') + '>'
+            + '<a href="' + acctHash(u.pick, '') + '" data-acct=""' + (pick ? '' : ' aria-current="true"') + '><span class="chip"><span class="acf-n">' + t('acf.all') + '</span>' + count(total) + '</span></a>'
+            + list.map(chip).join('') + '</nav>' + (wait ? '<p class="m-acf-wait" role="status">' + ic('spin', 'ld') + '<span>' + t('acf.wait') + '</span></p>' : '') + none + '</div>';
+    }
 
     // 等你's one list (mobile-compact design §1): the badge, the 等你 tab and the home header all count it.
     function waitingOf(m) {
@@ -486,7 +578,7 @@
         var href = x.kind === 'reg' ? shash(m, x) + esc(x.id) : '#/u/' + esc(x.machine || m.host || '') + '/' + esc(x.id);
         return '<div class="cr go' + (o.ended ? ' ended' : '') + '" data-row="' + rowKey(m, x) + (o.ended ? '/e' : '') + '"><a class="cr-a" href="' + href + '"><span class="cr-b">'
             + '<span class="cr-1"><span class="cr-t' + (x.name || x.task ? '' : ' un') + '">' + esc(label) + '</span>' + (num(when) ? '<time>' + ic('clock') + esc(ago(at - when)) + '</time>' : '') + '</span>'
-            + '<span class="cr-2">' + (via ? '<span class="ent">' + esc(via) + '</span>' : '')
+            + '<span class="cr-2">' + (via ? '<span class="ent">' + esc(via) + '</span>' : '') + acctBadge(m, x)
             + (!o.rc && x.bridge ? '<span class="rc' + (x.was ? ' gone' : '') + '">' + (x.was ? '' : '<i class="dot live" aria-hidden="true"></i>') + 'RC<span class="vh">' + t('ur.rcSr') + '</span></span>' : '')
             + '<span class="cwd">' + esc(x.cwd || '') + '</span>' + stat + mtag(m, x, u) + '</span></span>'
             + '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span></a></div>';
@@ -569,7 +661,7 @@
                 : num(x.updated) ? '<time>' + ic('clock') + esc(ago(at - x.updated)) + '</time>' : '';
         return '<div class="cr' + (kind ? ' ' + kind : '') + (more.length ? '' : ' go') + '" data-row="' + rowKey(m, x) + '"><a class="cr-a" href="' + shash(m, x) + esc(x.id) + '"><span class="cr-b">'
             + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + when + '</span>'
-            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + chip(x) + awayChip(x) + mtag(m, x, u) + '</span></span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + acctBadge(m, x) + chip(x) + awayChip(x) + mtag(m, x, u) + '</span></span>'
             + (more.length ? '' : '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>') + '</a>'
             + (more.length ? '<button type="button" class="cr-x" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + t(open ? 'sc.less' : 'sc.more') + '">' + ic('down') + '</button>'
                 + (open ? '<div class="cr-more">' + more.join('') + '</div>' : '') : '')
@@ -588,7 +680,7 @@
         var left = num(g.until) ? '<time class="left">' + ic('timer') + t('home.left', { t: clock(g.until - at) }) + '</time>' : '';
         return '<div class="qkw" data-row="' + rowKey(m, x) + '"><button type="button" class="qk qb" data-action="open-gate" data-id="' + esc(x.id) + '" aria-haspopup="dialog" aria-label="' + esc(t('ask.open', { task: x.task || '', what: what })) + '">'
             + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + left + '</span>'
-            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + mtag(m, x, u) + '<span class="qk-n">' + what + ' ›</span></span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + acctBadge(m, x) + mtag(m, x, u) + '<span class="qk-n">' + what + ' ›</span></span>'
             + '<span class="qk-q">' + ic('ask') + '<span>' + esc((q && q.question) || '') + '</span></span></button></div>';
     }
 
@@ -652,6 +744,14 @@
         var tasks = (m.tasks || []).filter(mine);
         var gone = (m.stopped || []).filter(mine);
         var unreg = (m.unregistered || []).filter(mine);
+        // station-accounts: the chips count what the computer pick shows, then narrow it to one account.
+        var pool = tasks.concat(gone, unreg);
+        var acct = u.acct && acctOn(m, pool) ? u.acct : '';
+        var ofAcct = function (x) { return !acct || acctId(x) === acct; };
+        var unregAll = unreg.length;
+        tasks = tasks.filter(ofAcct);
+        gone = gone.filter(ofAcct);
+        unreg = unreg.filter(ofAcct);
         var asks = tasks.filter(function (x) { return x.state === 'gate'; });
         var idle = tasks.filter(function (x) { return x.state === 'idle'; });
         var live = tasks.filter(function (x) { return x.state !== 'gate' && x.state !== 'idle'; })
@@ -669,15 +769,15 @@
             return list.length ? '<div class="grp-b" data-block="' + block + '"><p class="gh">' + ic(icon) + t(key) + ' <span class="n">' + list.length + '</span></p>'
                 + (gates ? list.map(draw).join('') : '<div class="cl">' + list.map(draw).join('') + '</div>') + '</div>' : '';
         }
-        var any = tasks.length || gone.length || unreg.length;
+        var any = tasks.length || gone.length || unreg.length || (acct && unregAll);
         var body;
         if (mc && mc.state === 'off') body = offView(m, mc, tasks.concat(gone), unreg, at, u);
         else if (!any) body = '<div class="empty"><h2>' + t('home.empty') + '</h2></div>';
         else {
             body = '<div data-block="list-merged">' + group('m-home-ask', 'ask', 'grp.ask', asks, ask, true) + group('m-row-compact', 'activity', 'grp.run', live, one)
                 + group('m-home-idle', 'pause', 'grp.idle', idle, one) + group('m-home-gone', 'gate', 'grp.gone', gone, ask, true) + '</div>'
-                + (unreg.length ? '<div class="grp-b" data-block="list-unregistered"><p class="gh">' + ic('term') + t('grp.unreg') + ' <span class="n">' + unreg.length + '</span></p><p class="ur-why">' + t('ur.why') + '</p>'
-                    + '<div class="cl">' + unreg.map(function (x) { return urCard(m, x, at, u, {}); }).join('') + '</div></div>' : '');
+                + (unregAll ? '<div class="grp-b" data-block="list-unregistered"><p class="gh">' + ic('term') + t('grp.unreg') + ' <span class="n">' + unreg.length + '</span></p><p class="ur-why">' + t('ur.why') + '</p>'
+                    + (unreg.length ? '<div class="cl">' + unreg.map(function (x) { return urCard(m, x, at, u, {}); }).join('') + '</div>' : '<p class="ur-none" role="status">' + t('ur.noneAcct') + '</p>') + '</div>' : '');
         }
         body += offNote(m, u);
         // One line of counts (m-group-head), each the length of the group it names.
@@ -685,7 +785,7 @@
             + '<span class="a">' + t('sum.a', { n: waits.length }) + '</span><span class="r">' + t('sum.r', { n: live.length }) + '</span><span class="i">' + t('sum.i', { n: idle.length }) + '</span>'
             + '</p>' : '';
         return '<div class="pg" data-block="m-home-a"><header class="ab hd"><div class="hd-r" data-block="m-group-head"><h1>' + t('home.title') + '</h1>' + sum
-            + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + filterHtml(m, u, 'home') + '</header>'
+            + '<span class="sp"></span>' + hostHtml(m, u) + '</div>' + filterHtml(m, u, 'home') + acctFilter(m, u, pool) + '</header>'
             + '<div class="ha-body" data-block="m-home-list">' + body + '</div>' + undoHtml(u) + '</div>' + tabbar('home', m) + listSheet(m, at, u);
     }
 
@@ -1361,7 +1461,7 @@
         var at = num(now) ? now : Date.now();
         if (r.view === 'chat') return chatHtml(m, r.id, at, u, P, r.pane || 'talk', r.machine);
         if (r.view === 'unreg') return unregHtml(m, r, at, u, P);
-        var v = Object.assign({}, u, { pick: r.pick || null });
+        var v = Object.assign({}, u, { pick: r.pick || null, acct: r.acct || null });
         var sheet = u.sheet ? sheetHtml(m, at, v) : '';
         if (r.view === 'done') return doneScreen(m, at, v) + sheet;
         if (r.view === 'ask') return askHtml(m, at, v) + sheet;
