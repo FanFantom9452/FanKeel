@@ -49,7 +49,10 @@ function main(argv) {
     const { gate, warning } = stageGate(at, mine, files[0]);
     const warn = warning ? '\nwarning: ' + warning : '';
     if (!gate) return { text: 'gate-check.js: no readable `json gate` block in ' + files[0] + warn, code: 1 };
-    if (gate.invalid) return { text: 'gate-check.js: invalid at ' + gate.invalid + ': ' + gate.detail + warn, code: 1 };
+    if (gate.invalid) {
+        const rest = (gate.problems || []).slice(1).map((p) => '\nalso at ' + p.at + ': ' + p.detail).join('');
+        return { text: 'gate-check.js: invalid at ' + gate.invalid + ': ' + gate.detail + rest + warn, code: 1 };
+    }
     const pending = mine.stage === 'verify' ? unreturned(files[0]) : null;
     if (pending) {
         return { text: 'gate-check.js: the adversary line says it has not returned — "' + pending.slice(0, 120)

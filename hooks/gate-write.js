@@ -76,7 +76,9 @@ function main(raw) {
         hookSpecificOutput: {
             hookEventName: 'PostToolUse',
             additionalContext: 'fankeel: the json gate block just written to ' + file + ' is invalid at '
-                + result.invalid + ': ' + result.detail + ' — rewrite the block before returning this path.',
+                + result.invalid + ': ' + result.detail
+                + (result.problems || []).slice(1).map((p) => '; also invalid at ' + p.at + ': ' + p.detail).join('')
+                + ' — rewrite the block before returning this path.',
         },
     }));
 }

@@ -91,6 +91,21 @@ test('an invalid gate written to that same path hands the agent additionalContex
   assert.match(out.hookSpecificOutput.additionalContext, new RegExp(file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
+test('a gate wrong in two places lists both in one additionalContext', () => {
+  const root = tmp('fankeel-gate-write-');
+  const data = seed(root, MINE, { inflight: MARK });
+  const file = handoffPath(root, data, 'survey');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const questions = JSON.parse(JSON.stringify(QUESTIONS));
+  questions[0].options[0].label = 'Go to DESIGN';
+  questions[0].options[1].label = 'Stay in SURVEY';
+  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'design' }) + '\n' + TICKS + '\n');
+
+  const out = JSON.parse(run(root, { agent_id: AGENT, tool_input: { file_path: file } }));
+  assert.match(out.hookSpecificOutput.additionalContext, /questions\[0\]\.options\[0\]\.label/);
+  assert.match(out.hookSpecificOutput.additionalContext, /also invalid at questions\[0\]\.options\[1\]\.label/);
+});
+
 test('the same invalid content written to an unrelated file produces nothing', () => {
   const root = tmp('fankeel-gate-write-');
   const data = seed(root, MINE, { inflight: MARK });
