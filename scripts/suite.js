@@ -3,6 +3,7 @@
 // scripts/suite.js: run the suite once — the whole of it, or with --fast the set
 // without the tests named @slow — and record it for `task.js land`.
 //
+//   node scripts/suite.js --session <id> --wait <sha> [--max <s>] [--root <dir>] [--tree <dir>]
 //   node scripts/suite.js --session <id> [--command "<test command>"] [--root <dir>] [--tree <dir>] [--check] [--fast] [--coverage]
 //   node scripts/suite.js --nightly [--tree <dir>] [--command "<test command>"]
 //
@@ -34,6 +35,16 @@
 // fast: true; --command still wins; a file that does not parse is refused.
 // --nightly runs the `nightly` tier for a CI schedule: no session, no record,
 // in --tree or else the working directory.
+// --wait <sha> runs nothing: it blocks until this entry's record is at <sha>
+// (a hex prefix, or anything git rev-parse reads in the tree) and no suite.js
+// for this session holds the lock, then prints that record's line and exits 0
+// green, 1 red. A whole fast suite takes 9-13 minutes, over the 10-minute cap
+// on a foreground Bash call, so one call blocks for at most 8.5 minutes
+// (--max <s> lowers it) and then prints `suite: still running @ <sha8>` with
+// exit 3: call it again. With no lock held and no record at <sha> after a
+// minute, it prints `suite: no run at <sha8>` with exit 1. A stage agent that
+// starts the suite in the background blocks on this before it ends its turn,
+// because a background shell does not reliably wake it (2026-11-04).
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
@@ -41,6 +52,8 @@ const registry = require('../lib/registry.js');
 const docs = require('../lib/docs.js');
 const suite = require('../lib/suite.js');
 const lock = require('../lib/suitelock.js');
+const { execFileSync } = require('node:child_process');
+const { readObject } = require('../lib/json.js');
 const { worktreeOf } = require('../lib/guard.js');
 
 // The one line a waiting run prints: who holds the lock, where, since when and
@@ -84,6 +97,50 @@ function lineOf(result) {
     return head + (result.redAt ? ' — red at ' + result.redAt.dir + ': ' + result.redAt.run : '');
 }
 
+const WAIT_MS = 8.5 * 60 * 1000;
+const WAIT_GRACE_MS = 60 * 1000;
+const WAIT_POLL_MS = 1000;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function shaIn(tree, given) {
+    if (/^[0-9a-f]{7,40}$/i.test(given)) return given.toLowerCase();
+    try {
+        return execFileSync('git', ['rev-parse', '--verify', '--quiet', given + '^{commit}'], { cwd: tree, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim() || null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// --wait: see the header. The lock counts only while its pid lives; a record
+// that is being rewritten (unreadable) is read again on the next poll.
+function waitForRun(values, root, data, tree) {
+    if (typeof values.wait !== 'string' || !values.wait) return { text: 'suite: --wait needs a commit — the sha the suite runs at.', ok: false };
+    const max = values.max === undefined ? WAIT_MS : Number(values.max) * 1000;
+    if (!(max > 0)) return { text: 'suite: --max needs a number of seconds above 0.', ok: false };
+    const sha = shaIn(tree, values.wait);
+    if (!sha) return { text: 'suite: --wait ' + values.wait + ' is not a commit in ' + tree, ok: false };
+    const lockAt = lock.lockFile();
+    const start = Date.now();
+    for (;;) {
+        const h = readObject(lockAt);
+        const held = Boolean(h) && lock.alive(h.pid);
+        const rec = suite.readRecord(root, data);
+        const atSha = Boolean(rec) && typeof rec.sha === 'string' && rec.sha.startsWith(sha);
+        if (atSha && !(held && h.session === values.session)) {
+            const failed = rec.ok !== true && Array.isArray(rec.failed) && rec.failed.length ? ' — failed: ' + rec.failed.slice(0, 5).join('; ') : '';
+            return { text: lineOf(rec) + failed, ok: rec.ok === true };
+        }
+        const spent = Date.now() - start;
+        if (!held && spent >= Math.min(WAIT_GRACE_MS, max)) {
+            return { text: 'suite: no run at ' + sha.slice(0, 8) + ' is going or recorded — start `suite.js --session ' + values.session + '` again, then --wait.', ok: false };
+        }
+        if (spent >= max) {
+            return { text: 'suite: still running @ ' + sha.slice(0, 8) + ' after ' + Math.round(spent / 1000) + ' s — run the same --wait again, in the foreground.', ok: false, code: 3 };
+        }
+        sleep(Math.min(WAIT_POLL_MS, max - spent));
+    }
+}
+
 // --nightly: the nightly tier of .fankeel/suite.json, for a CI schedule
 // (the nightly CI template under assets/ci/). It needs no session and writes no record —
 // land judges the daily tier — and runs in --tree, else the working directory.
@@ -116,7 +173,7 @@ function ownerLines(root, tree, file, result, selfId) {
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' } },
     });
     if (values.nightly) return nightly(values);
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
@@ -138,6 +195,7 @@ function main(argv) {
     if (given && !suite.sameRepo(given, projectRoot)) return { text: 'suite: --tree ' + values.tree + ' is not a checkout of ' + projectRoot, ok: false };
     const tree = given || suite.treeFor(root, data, projectRoot);
     if (!given && wt && !fs.existsSync(tree)) return { text: 'suite: ' + wt.path + ' is not a worktree any more', ok: false };
+    if (values.wait !== undefined) return waitForRun(values, root, data, tree);
     // --command wins, so the file is not even read under it.
     const decl = values.command ? null : suite.declared(tree);
     if (decl && decl.error) return { text: 'suite: ' + decl.error + ' — fix it or pass --command "<cmd>".', ok: false };
@@ -170,7 +228,7 @@ function main(argv) {
 if (require.main === module) {
     const r = main(process.argv.slice(2));
     process.stdout.write(r.text + '\n');
-    process.exit(r.ok ? 0 : 1);
+    process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
 module.exports = { main, waitLine };
