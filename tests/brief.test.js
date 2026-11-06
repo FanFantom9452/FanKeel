@@ -916,7 +916,7 @@ test('a build brain sends implementers into worktrees, names the worktree in the
   assert.match(file, /`ledger\.js --plan <f> ready --worktree`/);
   assert.match(file, /`isolation: "worktree"`/);
   assert.match(file, /Do not run `git worktree`/);
-  assert.match(file, /run\s+`git rev-parse HEAD` yourself and tell every worktree-isolated implementer,\s+before its first edit, to run `git reset --hard <that sha>` in its own\s+worktree.*origin\/main/s);
+  assert.match(file, /run\s+`git rev-parse HEAD` yourself and tell every worktree-isolated implementer,\s+before its first edit, to run `git checkout --detach <that sha>` in its own\s+worktree.*origin\/main/s);
 });
 
 test('a build brain is told a user task is not its to send', () => {

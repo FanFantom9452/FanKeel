@@ -43,7 +43,7 @@ twice stops the build, with the paths in your handoff. A
 handoff. A task whose Dispatch line
 reads `user` is never listed and never yours. Before you dispatch, run
 `git rev-parse HEAD` yourself and tell every worktree-isolated implementer,
-before its first edit, to run `git reset --hard <that sha>` in its own
+before its first edit, to run `git checkout --detach <that sha>` in its own
 worktree — the Agent tool's `isolation: "worktree"` bases a new worktree on
 `origin/main`, and this repository is never pushed, so a worktree's HEAD can
 be many commits stale against what you just read. Write every dispatch's `description` as its title alone —

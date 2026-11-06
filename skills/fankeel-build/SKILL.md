@@ -264,7 +264,7 @@ then asks this stage's gate.
    and the handoff names the paths for the controller to ask about. Before
    dispatching, the brain runs `git rev-parse HEAD` itself and tells every
    worktree-isolated implementer, before its first edit, to run
-   `git reset --hard <that sha>` in its own worktree.
+   `git checkout --detach <that sha>` in its own worktree.
 
    **Profile `dispatch.inflight` sets how many go out in one response, eight by
    default**, and with a plan `ready` listing ten sends eight, then one more as each returns; with no plan one row is out at a time. Under a stage agent `groups` is cut by dependency depth, so one group can hold more than eight: its brain sends eight, then one more as each returns. With a plan, three or more listed at once
