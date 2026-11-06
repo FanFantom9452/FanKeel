@@ -44,6 +44,13 @@ const git = (root, args) => execFileSync('git', args, { windowsHide: true, cwd: 
 function check(root, rel, dir) {
     const from = String(rel).replace(/\\/g, '/').replace(/^\.\//, '');
     if (!fs.existsSync(path.join(root, from))) return { error: from + ' is not there' };
+    // archive-1: `git mv` on a file git does not know prints a stack; say what to do instead.
+    // Staged counts as known, so the answer is `git add`, not necessarily a commit.
+    try {
+        git(root, ['ls-files', '--error-unmatch', '--', from]);
+    } catch (e) {
+        return { error: from + ' is not tracked by git — git add or commit this plan first' };
+    }
     if (from.startsWith(dir + '/')) return { error: from + ' is already under ' + dir };
     const to = dir + '/' + path.posix.basename(from);
     if (fs.existsSync(path.join(root, to))) return { error: to + ' already exists' };
