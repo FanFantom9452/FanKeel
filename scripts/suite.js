@@ -26,6 +26,9 @@
 // `chore: <x.y.z>` release commit and package.json still carries that number (lib/release.js
 // unbumped) — land bumps first. --no-release skips the check for a land that does not release;
 // --fast at land prints a warning to stderr, since land refuses a fast record.
+// A run also checks FANKEEL_BROWSER: unset prints a warning on stderr (render tests then fall
+// back to Edge), set to something that is not a file is refused. --check, --wait and --nightly
+// run no test of this tree's and skip it.
 // --fast runs package.json's test:fast — the suite without the tests named
 // @slow — and records fast: true, which land refuses; with no test:fast it
 // runs test and says so. The run waits on lib/suitelock.js's machine-wide
@@ -175,6 +178,18 @@ function ownerLines(root, tree, file, result, selfId) {
     return owners.map((o) => 'suite: red at ' + o.path + ':' + o.line + ' — owned by ' + o.sessionId.slice(0, 8) + ' (' + o.task + ') @ ' + o.stage + (o.host ? ' — host ' + o.host : '') + '\n').join('');
 }
 
+// suite-4: the suite's render tests start whatever scripts/render.js finds, and without
+// FANKEEL_BROWSER that is Edge, where they fail and read as "the environment". Unset is a
+// warning; set to something that is not a file is a refusal. Checked on every run, because the
+// scripts the suite runs are not listed here to say which of them render.
+function browserProblem(env) {
+    const given = env.FANKEEL_BROWSER;
+    if (!given) return { warn: 'FANKEEL_BROWSER is not set — render tests fall back to Edge or Chrome and may fail on a machine where they differ; set it to the full path of chrome.exe' };
+    let isFile = false;
+    try { isFile = fs.statSync(given).isFile(); } catch (e) { /* not there */ }
+    return isFile ? null : { error: 'FANKEEL_BROWSER is set to ' + given + ', which is not a file — set it to the full path of chrome.exe' };
+}
+
 // Checks made before a run starts, in this order. Returns the refusal as a result, else null.
 // A note that does not stop the run goes to stderr, so main()'s text keeps its shape.
 function preflight(values, data, tree) {
@@ -182,6 +197,9 @@ function preflight(values, data, tree) {
         const why = release.unbumped(tree);
         if (why) return { text: 'suite: ' + why, ok: false };
     }
+    const browser = browserProblem(process.env);
+    if (browser && browser.error) return { text: 'suite: ' + browser.error, ok: false };
+    if (browser) process.stderr.write('suite: ' + browser.warn + '\n');
     if (data.stage === 'land' && values.fast) {
         process.stderr.write('suite: --fast at the land stage — land refuses a fast record; run it without --fast\n');
     }
@@ -251,4 +269,4 @@ if (require.main === module) {
     process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
-module.exports = { main, waitLine };
+module.exports = { main, waitLine, browserProblem };
