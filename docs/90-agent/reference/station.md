@@ -173,7 +173,10 @@ CLI that writes only `sessions/<pid>.<hash>.key` and no `<pid>.json` counts as
 running while that pid is alive and the key file is there (`keyAlive`).
 The entry's `key` is the file name its hook saw beside that pid, and `keyAlive` then
 accepts only that exact file, so a later Claude Code process that reused the pid (its
-own `.key` carries another hash) does not keep the row running. What remains: a
+own `.key` carries another hash) does not keep the row running. An entry with no `key` (its hook found no `.key`
+beside the pid, as when the hook ran before the CLI wrote one, and `touch` then
+drops any earlier `key`) falls back to accepting any `<pid>.*.key`, so that row
+has no pid-reuse guard until its next hook run records one. What remains: a
 crash that left the old `.key` behind, and a reuse of the pid by another Claude Code
 process while that file is still there. No process start time is compared (Node cannot
 read one), the same ceiling `lib/live.js` names for the `<pid>.json` check.
