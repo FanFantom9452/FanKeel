@@ -127,3 +127,35 @@ a.sxr:focus-visible>.sx-pk{visibility:visible;opacity:1;transition:none}
 
 .sx-subs .sa{grid-template-columns:minmax(0,196px) minmax(0,170px) minmax(0,1fr) 52px}
 @media (max-width:560px){.sx-subs .sa{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"ty ch fo" "de de de"}.sx-subs .sa>:nth-child(1){grid-area:ty}.sx-subs .sa>:nth-child(2){grid-area:ch}.sx-subs .sa>:nth-child(3){grid-area:de}.sx-subs .sa>:nth-child(4){grid-area:fo}}
+/* station-accounts (mockup .fankeel/build/2026-11-06-station-accounts/mockup.html): a row's account (live-account-badge) */
+.lv-acct{display:inline-flex;align-items:center;gap:4px;flex:none;max-width:16em;min-width:0;margin-inline-end:8px;font:500 12px var(--f-ui);line-height:18px;color:var(--ink2)}
+.lv-acct .acct-i{flex:none;width:12px;height:12px;color:var(--muted)}
+.lv-acct-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-acct.un .lv-acct-n{font:12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.lv-acct.err,.lv-acct.err .acct-i{color:var(--stale-ink)}
+/* the 帳號 seg in the head (live-account-filter), the spend page's seg */
+.lv-acf{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-inline-start:auto;min-width:0}
+.lv-acf-l{flex:none;font-size:12px;color:var(--ink2)}
+.lv-acf .seg{padding:4px}
+.lv-acf .seg button{display:inline-flex;align-items:center;gap:8px;min-height:32px;max-width:16em;padding:0 8px;touch-action:manipulation;user-select:none;transition:transform 120ms ease-out,background-color 160ms ease-out}
+.lv-acf .seg button .acct-i{flex:none;width:12px;height:12px}
+.lv-acf-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-acf-n.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.lv-acf .seg .n{font:600 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.lv-acf .seg button[aria-pressed="true"] .n{color:inherit}
+.lv-acf .seg button:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.lv-acf .seg button:active{transform:scale(.97)}
+.lv-acf .seg button:disabled{cursor:not-allowed;color:var(--faint)}
+.lv-acf .seg button:disabled:hover{color:var(--faint)}
+.lv-acf .seg button.err{color:var(--stale-ink)}
+.lv-acf .seg button.err[aria-pressed="true"]{background:var(--stale-ink);color:var(--panel)}
+.lv-acf-none{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:0;font-size:12px;line-height:1.7;color:var(--ink2)}
+.lv-acf-none b{font-weight:600;color:var(--ink)}
+.lv-acf .lnk{min-height:28px;padding:0 4px;border:0;background:none;font:600 12px var(--f-ui);color:var(--keel-deep);text-decoration:underline;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
+.lv-acf .lnk:focus-visible{outline:2px solid var(--keel);outline-offset:2px;border-radius:4px}
+.lv-acf .lnk:active{color:var(--ink);transform:translateY(1px)}
+.lv-acf .lnk:disabled{color:var(--faint);text-decoration:none;cursor:not-allowed}
+@media (hover:hover) and (pointer:fine){.lv-acf .lnk:hover{color:var(--ink)}}
+@media (pointer:coarse){.lv-acf .seg button,.lv-acf .lnk{min-height:44px}}
+.lv-unreg-none{margin:0;padding:8px 16px;font-size:12px;line-height:1.7;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.lv-acf .seg button{transition:none}.lv-acf .seg button:active,.lv-acf .lnk:active{transform:none}}

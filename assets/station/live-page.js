@@ -47,6 +47,18 @@
         'lv.nSubs': '{n} subagent(s)',
         'lv.sentAt': 'sent {t}, not back yet',
         'lv.notBack': 'not back yet',
+        'lv.acct': 'Account',
+        'lv.acctAll': 'All',
+        'lv.acctSr': ', account',
+        'lv.acctTitle': 'Account: {name} ({id})',
+        'lv.acctUnnamed': 'Account: unnamed ({id}); name it with station.accounts in the profile',
+        'lv.acctUnknown': 'Unknown',
+        'lv.acctUnknownWhy': 'This session\'s account could not be read: its config dir has no .claude.json, or no oauthAccount in it',
+        'lv.acctIdle': 'No open session now',
+        'lv.acctNone': '“{name}” has no open session now; open one with this account in Desktop or the CLI and it is listed here.',
+        'lv.acctNoneUnknown': 'No open session has an unreadable account now.',
+        'lv.acctBack': 'Show every account',
+        'lv.unregNone': 'No unregistered session on this account',
     };
     function loc(key, zh, vars) {
         var I = w && w.FK_I18N;
@@ -76,6 +88,83 @@
     }
     var CHEV = '<svg class="ico chev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"'
         + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.2 8 9.8l3.5-3.6"/></svg>';
+    // station-accounts (mockup .fankeel/build/2026-11-06-station-accounts/mockup.html, blocks
+    // live-account-badge and live-account-filter): a session's account is its uuid's first eight
+    // characters (`accountId`, lib/station.js serialize), named by the machine profile's
+    // `station.accounts` `<id8>=名稱` pairs, else the id itself in mono. One whose account could
+    // not be read is 'unknown', the filter's error state. A page whose rows carry no account at
+    // all (a file written before this) draws neither the badge nor the filter.
+    var USER = '<svg class="ico acct-i" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"'
+        + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>';
+    var ALERT = '<svg class="ico acct-i" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"'
+        + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
+    var acct = '', redraw = null;
+    function idOf(x) { return x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
+    function acctNames(S) {
+        var mp = S && S.profiles && S.profiles.machine && S.profiles.machine.values;
+        var out = {};
+        String((mp && mp['station.accounts']) || '').split(';').forEach(function (p) {
+            var i = p.indexOf('='), k = i > 0 ? p.slice(0, i).trim().toLowerCase() : '';
+            if (/^[0-9a-f]{8}$/.test(k)) out[k] = p.slice(i + 1).trim();
+        });
+        return out;
+    }
+    // A long name is cut in the middle, so two names that differ only at the end still read apart.
+    function midCut(s, n) {
+        var c = Array.from(String(s || ''));
+        return c.length <= n ? c.join('') : c.slice(0, n - 4).join('') + '…' + c.slice(-3).join('');
+    }
+    function unknownWhy() { return loc('lv.acctUnknownWhy', '讀不到這個 session 的帳號：它的設定目錄沒有 .claude.json，或裡面沒有 oauthAccount'); }
+    function badge(x, o) {
+        var id = idOf(x), sr = '<span class="hm-sr">' + esc(loc('lv.acctSr', '，帳號')) + '</span>';
+        if (id === 'unknown') {
+            return '<span class="lv-acct err" data-block="live-account-badge" title="' + esc(unknownWhy()) + '">' + ALERT
+                + '<span class="lv-acct-n">' + esc(loc('lv.acctUnknown', '帳號不明')) + '</span>' + sr + '</span>';
+        }
+        var name = o.acctNames[id] || '';
+        var tip = name ? loc('lv.acctTitle', '帳號：{name}（{id}）', { name: name, id: id }) : loc('lv.acctUnnamed', '帳號：未命名（{id}），可用 profile 的 station.accounts 取名', { id: id });
+        return '<span class="lv-acct' + (name ? '' : ' un') + '" data-block="live-account-badge" title="' + esc(tip) + '">' + USER
+            + '<span class="lv-acct-n"' + (name ? ' dir="auto"' : '') + '>' + esc(name ? midCut(name, 14) : id) + '</span>' + sr + '</span>';
+    }
+    // The accounts the open rows carry, most rows first and 'unknown' last, then each account
+    // station.accounts names that has no open session, at 0 (drawn disabled).
+    function accounts(rows, names) {
+        var n = {}, order = [];
+        rows.forEach(function (x) {
+            var id = idOf(x);
+            if (!Object.prototype.hasOwnProperty.call(n, id)) { n[id] = 0; order.push(id); }
+            n[id] += 1;
+        });
+        var list = order.map(function (id) { return { id: id, n: n[id] }; }).sort(function (a, b) {
+            return (a.id === 'unknown') - (b.id === 'unknown') || b.n - a.n || (a.id < b.id ? -1 : 1);
+        });
+        Object.keys(names).sort().forEach(function (id) { if (!Object.prototype.hasOwnProperty.call(n, id)) list.push({ id: id, n: 0 }); });
+        return list;
+    }
+    // The 帳號 seg in the head (live-account-filter), drawn only with two accounts or more open:
+    // 全部, then one button an account with its count. The pressed one's focus ring sits outside
+    // its fill (live-page.css). A picked account whose sessions have all gone says so, with a way back.
+    function filterHtml(list, pick, o) {
+        var total = 0;
+        list.forEach(function (a) { total += a.n; });
+        var btn = function (a) {
+            var unknown = a.id === 'unknown', name = unknown ? '' : o.acctNames[a.id] || '';
+            var tip = !a.n ? loc('lv.acctIdle', '現在沒有開著的 session') : unknown ? unknownWhy() : name;
+            var label = unknown ? ALERT + '<span class="lv-acf-n">' + esc(loc('lv.acctUnknown', '帳號不明')) + '</span>'
+                : USER + '<span class="lv-acf-n' + (name ? '' : ' mono') + '"' + (name ? ' dir="auto"' : '') + '>' + esc(name || a.id) + '</span>';
+            return '<button type="button" data-lv-acct="' + esc(a.id) + '" data-key="lv-acct-' + esc(a.id) + '" aria-pressed="' + (pick === a.id) + '"'
+                + (unknown ? ' class="err"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + (a.n ? '' : ' disabled') + '>' + label + '<b class="n">' + a.n + '</b></button>';
+        };
+        var gone = pick && !list.some(function (a) { return a.id === pick && a.n; });
+        var named = '<b dir="auto">' + esc(o.acctNames[pick] || pick) + '</b>';
+        var none = !gone ? '' : '<p class="lv-acf-none" role="status"><span class="t">'
+            + (pick === 'unknown' ? esc(loc('lv.acctNoneUnknown', '現在沒有帳號不明的 session。'))
+                : loc('lv.acctNone', '「{name}」現在沒有開著的 session；用這個帳號在 Desktop 或 CLI 開一個，就會列在這裡。', { name: named }))
+            + '</span><button type="button" class="lnk" data-lv-acct="" data-key="lv-acct-back">' + esc(loc('lv.acctBack', '看全部帳號')) + '</button></p>';
+        return '<div class="lv-acf" data-block="live-account-filter"><span class="lv-acf-l" id="lv-acf-l">' + esc(loc('lv.acct', '帳號')) + '</span>'
+            + '<div class="seg" role="group" aria-labelledby="lv-acf-l"><button type="button" data-lv-acct="" data-key="lv-acct-all" aria-pressed="' + !pick + '"><span class="lv-acf-n">'
+            + esc(loc('lv.acctAll', '全部')) + '</span><b class="n">' + total + '</b></button>' + list.map(btn).join('') + '</div>' + none + '</div>';
+    }
 
     // A session is in one group: an open gate first, then live, then stale.
     function groups(sessions) {
@@ -178,7 +267,7 @@
         var k = kit(), id8 = esc(String(s.id).slice(0, 8)), c = k.cost(s);
         var a = '<a class="hm-lv sxr' + (kind === 'stop' ? ' gone' : '') + '" href="' + esc(k.sessionHash(s.id)) + '" aria-describedby="pk-' + id8 + '">'
             + glyph(s, kind)
-            + '<span class="hm-lv-p">' + chip(s, o) + rc(s.bridge) + '</span>'
+            + '<span class="hm-lv-p">' + chip(s, o) + (o.badges ? badge(s, o) : '') + rc(s.bridge) + '</span>'
             + '<span class="hm-lv-t' + (s.task ? '' : ' un') + '">' + taskText(s, o.now) + '</span>'
             + roadmap(s)
             + '<span class="sx-usd' + (c ? '' : ' z') + '">' + k.usd(c, true) + '</span>'
@@ -197,6 +286,14 @@
         doc.addEventListener('click', function (e) {
             var t = e.target, sm = t && typeof t.closest === 'function' ? t.closest('summary[data-lv-sum]') : null;
             if (sm && sm.parentNode) openUn[sm.getAttribute('data-lv-sum')] = !sm.parentNode.open;
+            // The 帳號 seg and 看全部帳號: pick, redraw, and keep the focus on what is picked.
+            var b = t && typeof t.closest === 'function' ? t.closest('[data-lv-acct]') : null;
+            if (!b || b.disabled) return;
+            acct = b.getAttribute('data-lv-acct') || '';
+            if (!redraw) return;
+            redraw();
+            var again = typeof doc.querySelector === 'function' ? doc.querySelector('[data-key="lv-acct-' + (acct || 'all') + '"]') : null;
+            if (again && typeof again.focus === 'function') again.focus();
         });
         // Keyboard focus shows the peek (live-page.css); Esc hides it by giving the focus up.
         doc.addEventListener('keydown', function (e) {
@@ -242,7 +339,7 @@
         var VIA = { 'claude-desktop': 'Desktop', cli: 'CLI' };
         return ((S && S.unregistered) || []).slice().sort(function (a, b) { return (b.started || 0) - (a.started || 0); }).map(function (u) {
             var tail = lastFolder(u.cwd) || u.id;
-            return { id: u.id, name: u.name || '', label: u.name || tail, via: VIA[u.entrypoint] || u.entrypoint || '', cwd: u.cwd, status: u.status, bridge: Boolean(u.bridge), started: u.started };
+            return { id: u.id, name: u.name || '', label: u.name || tail, via: VIA[u.entrypoint] || u.entrypoint || '', cwd: u.cwd, status: u.status, bridge: Boolean(u.bridge), started: u.started, accountId: u.accountId || null };
         });
     }
     // RC: Remote Control attached to the session; nothing when it is not.
@@ -253,35 +350,47 @@
             + '<span class="hm-sr">, ' + esc(t) + '</span></span>';
     }
     // An unregistered row is not a link: no registry, so no session page to open.
-    function unregRow(u, now) {
+    function unregRow(u, o) {
         var busy = u.status === 'busy';
         return '<div class="hm-lv sxu">'
             + '<span class="lv-mk ' + (busy ? 'busy' : 'idle') + '" aria-hidden="true"></span>'
-            + '<span class="hm-lv-p"><span class="lv-ent">' + esc(u.via) + '</span>' + rc(u.bridge) + '</span>'
+            + '<span class="hm-lv-p"><span class="lv-ent">' + esc(u.via) + '</span>' + (o.badges ? badge(u, o) : '') + rc(u.bridge) + '</span>'
             + '<span class="hm-lv-t' + (u.name ? '' : ' un') + '">' + esc(u.label) + '</span>'
             + '<span class="lv-cwd" title="' + esc(u.cwd || '') + '">' + esc(u.cwd || '') + '</span>'
             + '<span class="lv-st' + (busy ? ' busy' : '') + '">' + (busy ? loc('lv.busy', '忙碌') : loc('lv.idle', '閒置')) + '</span>'
-            + '<span class="hm-lv-r">' + loc('lv.since', '開始 {t}', { t: since(u.started, now) }) + '</span>'
+            + '<span class="hm-lv-r">' + loc('lv.since', '開始 {t}', { t: since(u.started, o.now) }) + '</span>'
             + '</div>';
     }
-    function unregCard(list, now) {
-        if (!list.length) return '';
+    // Not drawn when no unregistered session is open; kept with its header, a 0 and one line
+    // when the account filter leaves it empty, so the group does not vanish under a pick.
+    function unregCard(list, o, total) {
+        if (!total) return '';
         var t = loc('lv.unreg', '未登記');
         return '<section class="dcard sx-unreg" data-block="live-unreg" aria-label="' + esc(t) + '">'
-            + '<div class="dcard-h">' + kit().icon('sessions') + '<b>' + t + '</b><span class="kn">' + list.length + '</span>'
+            + '<div class="dcard-h">' + kit().icon('sessions') + '<b>' + t + '</b><span class="kn' + (list.length ? '' : ' z') + '">' + list.length + '</span>'
             + '<span class="sp"></span><span class="sx-hnote" title="' + esc(loc('lv.unregWhy', '沒跑過 /fankeel 的，或 fankeel 裡已結束、仍掛著 Remote Control 的')) + '">' + loc('lv.unregNote', '還開著、fankeel 沒在追的 session') + '</span></div>'
-            + '<div class="dlist">' + list.map(function (u) { return unregRow(u, now); }).join('') + '</div></section>';
+            + (list.length ? '<div class="dlist">' + list.map(function (u) { return unregRow(u, o); }).join('') + '</div>'
+                : '<p class="lv-unreg-none" role="status">' + esc(loc('lv.unregNone', '這個帳號沒有未登記的 session')) + '</p>') + '</section>';
     }
     function page(S, o) {
         o = o || {};
         bind();
-        var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear };
+        redraw = typeof o.redraw === 'function' ? o.redraw : null;
+        var names = acctNames(S);
         var all = (S && S.sessions) || [], g = groups(all), n = g.wait.length + g.run.length + g.stop.length;
+        var un = unreg(S), open = g.wait.concat(g.run, g.stop, un);
+        var known = open.some(function (x) { return x.accountId; });
+        var list = known ? accounts(open, names) : [];
+        var shown = list.filter(function (a) { return a.n > 0; }).length >= 2;
+        var pick = shown && list.some(function (a) { return a.id === acct; }) ? acct : '';
+        var keep = function (x) { return !pick || idOf(x) === pick; };
+        var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear, acctNames: names, badges: known };
         return '<div class="sxp" data-block="live-page">'
             + '<div class="phead khead sxh" data-block="live-head"><nav class="subtabs" aria-label="Sessions">'
             + '<a href="#/live" aria-current="page">' + loc('lv.live', '進行中') + '<b class="kn">' + n + '</b></a>'
-            + '<a href="#/sessions">' + loc('lv.all', '全部') + '<b class="kn">' + all.length + '</b></a></nav></div>'
-            + card('wait', g.wait, opt) + card('run', g.run, opt) + card('stop', g.stop, opt) + unregCard(unreg(S), opt.now) + '</div>';
+            + '<a href="#/sessions">' + loc('lv.all', '全部') + '<b class="kn">' + all.length + '</b></a></nav>' + (shown ? filterHtml(list, pick, opt) : '') + '</div>'
+            + card('wait', g.wait.filter(keep), opt) + card('run', g.run.filter(keep), opt) + card('stop', g.stop.filter(keep), opt)
+            + unregCard(un.filter(keep), opt, un.length) + '</div>';
     }
 
     var api = { page: page, groups: groups, unreg: unreg, EN: EN };
