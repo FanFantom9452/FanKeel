@@ -51,6 +51,18 @@ test('readSession takes the fields the station reads, and null from a file that 
     assert.equal(desktop.readSession(bad), null);
 });
 
+test('readSession reads isArchived only as a strict true and lastActivityAt only as a finite number', () => {
+    const dir = tmp('fankeel-desktop-');
+    const a = path.join(dir, 'a.json');
+    fs.writeFileSync(a, JSON.stringify({ isArchived: true, lastActivityAt: 'yesterday' }));
+    const got = desktop.readSession(a);
+    assert.equal(got.isArchived, true);
+    assert.equal(got.lastActivityAt, null);
+    const b = path.join(dir, 'b.json');
+    fs.writeFileSync(b, JSON.stringify({ isArchived: 'true' }));
+    assert.equal(desktop.readSession(b).isArchived, false);
+});
+
 test('defaultRoots finds both Windows layouts under LOCALAPPDATA, and nothing without it', () => {
     const local = tmp('fankeel-localappdata-');
     const a = path.join(local, 'Claude-Data', 'claude_pzs8sxrjxfjjc', 'claude-code-sessions');
