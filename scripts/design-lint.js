@@ -58,6 +58,20 @@ function px(t) {
     return m ? Number(m[1]) : null;
 }
 
+// The leading number of a length, looking through calc( and one var(--x) hop.
+// parseFloat gives NaN for both spellings, and NaN < 0 is false: a negative
+// tracking written that way passed the rule unseen.
+function leadingNumber(v, rs, depth = 0) {
+    const t = String(v).trim();
+    const ref = /^var\(\s*(--[\w-]+)\s*(?:,([^)]*))?\)$/.exec(t);
+    if (ref && depth < 3) {
+        const defs = rs.flatMap((r) => r.decls).filter(([p]) => p === ref[1]);
+        return leadingNumber(defs.length ? defs[defs.length - 1][1] : (ref[2] || ''), rs, depth + 1);
+    }
+    const calc = /^calc\(\s*(-?[\d.]+)/.exec(t);
+    return parseFloat(calc ? calc[1] : t);
+}
+
 // Each shadow as offsets and blur; colour words and functions dropped.
 function shadows(value) {
     return splitTop(value).map((one) => {
@@ -115,6 +129,15 @@ function ratio(ds) {
     return n;
 }
 
+// Known approximations, kept rather than fixed (docs/90-agent/todo/entry-5.md):
+// - a selector like `p-card` is read as `p` when only the leading name is tested;
+// - `ratio()` honours a later override inside one rule only, so `h1{line-height:1.1}`
+//   followed by another `h1{line-height:1.6}` rule or an @media override can still flag;
+// - `pseudoText` looks at the first token of `content`, so `"(" attr(x) ")"`,
+//   `"" counter(x)` and `var(--t)` stay exempt and an icon-font escape like `"101"`
+//   is read as text;
+// - the station CSS font-size floor is exempt when `content` and the size sit in two rules.
+// Only the letter-spacing spellings (calc, var) are resolved.
 const RULES = {
     'gradient-text': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /background-clip$/.test(p) && /\btext\b/.test(v)).map(() => r.sel)),
     'purple-gradient': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /^background/.test(p) && /gradient\(/.test(v)
@@ -159,7 +182,7 @@ const RULES = {
     },
     'cjk-negative-tracking': (rs, html) => {
         if (!/\p{Script=Han}/u.test(text(html))) return [];
-        return rs.filter((r) => r.decls.some(([p, v]) => p === 'letter-spacing' && parseFloat(v) < 0)).map((r) => r.sel);
+        return rs.filter((r) => r.decls.some(([p, v]) => p === 'letter-spacing' && leadingNumber(v, rs) < 0)).map((r) => r.sel);
     },
     emoji: (_rs, html) => text(html).match(/\p{Extended_Pictographic}/gu) || [],
     filler: (_rs, html) => text(html).match(/\blorem ipsum\b|\bacme\b|\bjohn doe\b/gi) || [],
