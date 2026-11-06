@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-06-controller-machine-turns.md: the real hook,
+// docs/03-decisions/2026-11-06-controller-machine-turns.md: the real hook,
 // a controlled build, and a transcript growing one prompt row at a time.
 const test = require('node:test');
 const assert = require('node:assert/strict');

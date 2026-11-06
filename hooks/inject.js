@@ -307,7 +307,7 @@ function main(raw) {
         if (cfgDir) serve = require('../lib/serve.js').readServeRecord(cfgDir);
     } catch (e) { /* housekeeping: no links */ }
 
-    // docs/90-agent/plans/2026-11-06-controller-machine-turns.md: in a stage a
+    // docs/03-decisions/2026-11-06-controller-machine-turns.md: in a stage a
     // stage agent runs, a hand-back or a task notification this hook has not
     // answered before gets the machine-turn rules only. Any doubt — a read that
     // fails, a row already answered, a new stage, a compaction — is the full block.
