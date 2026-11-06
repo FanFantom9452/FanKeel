@@ -91,3 +91,20 @@ test('the entry records the machine count the hook keeps', () => {
     const data = JSON.parse(fs.readFileSync(path.join(t.root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
     assert.deepEqual(data.machine, { n: 1, uuid: 'p1', dropped: 0, stage: 'build' });
 });
+
+// hooks/inject.js: a machine turn the hook judges short, whose short block
+// renderMachine cannot compute (null), falls back to render()'s full text.
+// Only the render layer was tested (tests/render-machine.test.js). Dropping
+// `started` makes handoffPath, and so the controller's rules, uncomputable.
+test('a machine turn whose short block cannot be computed gets the full block, not nothing', () => {
+    const t = seed('build');
+    say(t, 'h0', 'human', 'build it');
+    assert.ok(isShort(say(t, 'p1', 'peer', PEER)), 'precondition: the turn is short while the entry is whole');
+    const file = path.join(t.root, '.fankeel', 'sessions', MINE + '.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    delete data.started;
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+    const ctx = say(t, 'p2', 'peer', PEER);
+    assert.ok(ctx.includes('Never end a stage silently'), ctx);
+    assert.ok(!ctx.includes('You are the controller for build'), 'not the short block');
+});
