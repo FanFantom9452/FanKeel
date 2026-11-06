@@ -59,9 +59,25 @@ function steps(payload) {
     phone.append(root, payload.session_id, Object.assign({ role: 'tool', id, tool, label: step.label, at }, step.background ? { background: true } : {}));
 }
 
+// docs/03-decisions/2026-11-05-away-entrance.md: a hard stop that asked and was approved has run by
+// the time its PostToolUse arrives, from the main thread or from a subagent (whose payload carries its
+// parent's session_id). Read first, so a call with nothing waiting costs one read and no write.
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+function approved(payload) {
+    const command = payload.tool_input && payload.tool_input.command;
+    if (!SHELL_TOOLS.has(payload.tool_name) || typeof command !== 'string') return;
+    const root = registry.rootFor(payload);
+    const mine = registry.readSession(root, payload.session_id);
+    if (!mine || !registry.stoppedOf(mine).some((e) => e.queued !== true)) return;
+    registry.clearStopped(root, payload.session_id, command, payload.cwd);
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
+    if (payload.hook_event_name === 'PostToolUse') {
+        try { approved(payload); } catch (e) { /* housekeeping */ }
+    }
     if (!payload.agent_id) {
         try { steps(payload); } catch (e) { /* housekeeping */ }
         return;
