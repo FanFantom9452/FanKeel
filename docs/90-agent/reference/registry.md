@@ -774,8 +774,10 @@ are `## Ready`, `## Needs a decision`, `## Blocked` and `## Watch`.
 
 ## While the mode is on
 
-The hook injects the task, its notes, the other live sessions, the current
-stage's rules and the shape its report takes, before every prompt. A second hook
+On a typed prompt the hook injects the task, its notes, the other live sessions,
+the current stage's rules and the shape its report takes. On a machine turn (a
+subagent hand-back or a background notification not answered before) it injects
+only the stage's rules and the shape, short. A second hook
 sends the stage and its rules back after every answered question, because that is
 the other half of how this pipeline moves and no prompt is typed there. Follow
 them; they are not advisory.
