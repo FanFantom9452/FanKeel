@@ -55,7 +55,7 @@ const profileLib = require('../lib/profile.js');
 const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
-const { stageGate } = require('../lib/stagegate.js');
+const { stageGate, gateErrors } = require('../lib/stagegate.js');
 const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
 const { askSlip } = require('../lib/cjk.js');
@@ -429,10 +429,12 @@ function main(raw) {
     // A gate AskUserQuestion would reject: the file's own gate must be
     // well-formed even though the controller is the one typing it now. Deny
     // instead, naming the field, so the controller can send it back.
-    if (gate.invalid) {
+    const errors = gateErrors(gate, mine, handoffPath(root, mine, mine.stage));
+    if (errors.length) {
+        const rest = errors.slice(1).map((p) => ' Also `' + p.at + '`: ' + p.detail + '.').join('');
         refuse('fankeel: the gate in ' + handoffPath(root, mine, mine.stage)
-            + ' cannot be asked — `' + gate.invalid + '`: ' + gate.detail + '. SendMessage the stage agent to'
-            + ' rewrite the gate block at the end of that file so `' + gate.invalid + '` holds (option one names'
+            + ' cannot be asked — `' + errors[0].at + '`: ' + errors[0].detail + '.' + rest + ' SendMessage the stage agent to'
+            + ' rewrite the gate block at the end of that file (and the report above it) so each of these holds (option one names'
             + ' the next stage, or a stage on this route to send the work back to), then ask again when it returns the path. Do not write the question yourself.');
         return;
     }

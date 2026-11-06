@@ -317,7 +317,7 @@ function verifyGate(root, label) {
   const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'verify.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const questions = [{ question: 'Verify -> Audit | fankeel : t　verify 抓到兩條，怎麼辦？', header: 'Verify→Audit', multiSelect: false, options: [{ label, description: 'a' }, { label: 'Stay in Verify', description: 'b' }, { label: '暫停', description: 'c' }] }];
-  fs.writeFileSync(file, '# report\n\n' + '`'.repeat(3) + 'json gate\n' + JSON.stringify({ questions, next: 'n' }) + '\n' + '`'.repeat(3) + '\n');
+  fs.writeFileSync(file, '# report\n\n- adversary: nothing — fixture\n' + '`'.repeat(3) + 'json gate\n' + JSON.stringify({ questions, next: 'n' }) + '\n' + '`'.repeat(3) + '\n');
   return questions;
 }
 
@@ -646,7 +646,7 @@ function lapRoot(earlier, answered = LAP_ONE, questions = []) {
   const dir = path.join(root, '.fankeel', 'build', 'task-20260919T093012');
   fs.mkdirSync(dir, { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(path.join(dir, 'verify-2.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: VERIFY_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(path.join(dir, 'verify-2.md'), '# report\n\n- adversary: nothing — fixture\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: VERIFY_GATE, next: 'n' }) + '\n' + TICKS + '\n');
   fs.writeFileSync(path.join(dir, earlier + '-answer.md'), JSON.stringify({ questions, answers: { [answered]: '回 build' } }));
   return root;
 }

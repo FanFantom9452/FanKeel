@@ -24,6 +24,7 @@ const registry = require('../lib/registry.js');
 const { targetOf } = require('../lib/guard.js');
 const { nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { handoffPath, readGate, patrolEntries, withCheckout } = require('../lib/handoff.js');
+const { gateErrors } = require('../lib/stagegate.js');
 const { run, parse } = require('../lib/hook.js');
 const { todoIds } = require('../lib/plain.js');
 const path = require('node:path');
@@ -70,14 +71,16 @@ function main(raw) {
     try {
         result = readGate(file, nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE, { pause: true, floor: mine.floor, ids: todoIds(root).ids, patrol: patrolEntries(root, mine) });
     } catch (e) { /* housekeeping */ }
-    if (!result || !result.invalid) return;
+    if (!result) return;
+    const errors = gateErrors(result, mine, file);
+    if (!errors.length) return;
 
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'PostToolUse',
             additionalContext: 'fankeel: the json gate block just written to ' + file + ' is invalid at '
-                + result.invalid + ': ' + result.detail
-                + (result.problems || []).slice(1).map((p) => '; also invalid at ' + p.at + ': ' + p.detail).join('')
+                + errors[0].at + ': ' + errors[0].detail
+                + errors.slice(1).map((p) => '; also invalid at ' + p.at + ': ' + p.detail).join('')
                 + ' — rewrite the block before returning this path.',
         },
     }));
