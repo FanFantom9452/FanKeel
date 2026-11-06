@@ -4,7 +4,7 @@ description: The survey stage — read the project's own map before reading its 
 version: 0.174.1
 status: current
 last_verified: 2026-10-18
-source_of_truth: lib/stages.js, lib/map.js, scripts/map.js, scripts/survey.js, scripts/layout.js
+source_of_truth: lib/stages.js, lib/map.js, lib/considerations.js, scripts/map.js, scripts/survey.js, scripts/layout.js
 ---
 
 # fankeel-survey
@@ -66,6 +66,7 @@ nothing can run. **Read the file, not only the
 summary.** What it holds that nothing else does: the signpost file's navigation
 table, the filing declared in `docs.json`, what each directory is for, and every
 page's declared status.
+`orient.js` and `survey.js` both print `map: generated at HEAD <hash>, N commits behind HEAD` with the newest five. Past `MAP_BEHIND_MAX` (10) `survey.js` rebuilds the map itself and says so; at or under it, read the commits listed before trusting the map on anything they touch.
 
 The directory tree is the one to read first. It is lifted from the project's own
 README — the file among `CLAUDE.md`, `AGENTS.md` and `README.md` that draws one,
@@ -439,6 +440,7 @@ not found: <unmatched terms>
 unknown: <needs confirming, or "none">
 skipped: <what, and why — not N>
 users: <path, or "none — <why>">
+considerations: stops=<hard-stop classes this task will meet, or none>; away=<yes|no — runs while the user is away>; neighbours=<live neighbour sessions' paths, or none>
 class: <class> — <why>
 route: <unchanged, or the task.js route line>
 then AskUserQuestion
@@ -447,4 +449,4 @@ then AskUserQuestion
 Under 120 words of your own; a patrol's entry list is findings and does not count toward them. Option one on the question is the approval: say what
 accepting the classification accepts, not just which stage comes next. Before asking, write this report to
 `.fankeel/build/task-<started>/survey.md` ending in a ```` ```json gate ```` block
-holding the exact questions; `hooks/gate.js` refuses the gate otherwise.
+holding the exact questions; `hooks/gate.js` refuses the gate otherwise. Before the gate, run `node <plugin>/scripts/survey.js --check-report .fankeel/build/task-<started>/survey.md`; it exits 1 while the considerations row is missing or has an empty field.

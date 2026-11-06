@@ -28,6 +28,9 @@ const { trackedFiles, MAX_WALK_FILES, SKIP_EXT } = require('../lib/tracked.js');
 const { human, plural, section } = require('../lib/report.js');
 const { resolveRoot } = require('../lib/registry.js');
 const docsTree = require('../lib/docs.js');
+const { execFileSync } = require('node:child_process');
+const { mapBehind, mapBehindLines, MAP_BEHIND_MAX } = require('../lib/map.js');
+const { considerationsProblem } = require('../lib/considerations.js');
 const { requireGraph, affected: affectedBy } = require('../lib/requires.js');
 
 // The default, not the law. `--max N` and `--all` move it, because a report that
@@ -508,6 +511,7 @@ function parseArgs(argv) {
     let tree = false;
     let archive = false;
     let affected = null;
+    let checkReport = null;
     const include = [];
     const terms = [];
     for (let i = 0; i < argv.length; i++) {
@@ -547,11 +551,15 @@ function parseArgs(argv) {
             affected = argv[i + 1] !== undefined ? String(argv[++i]) : '';
             continue;
         }
+        if (argv[i] === '--check-report') {
+            checkReport = argv[i + 1] !== undefined ? String(argv[++i]) : '';
+            continue;
+        }
         if (argv[i].startsWith('--')) continue;
         const term = String(argv[i]).toLowerCase().trim();
         if (term && !terms.includes(term)) terms.push(term);
     }
-    return { root, terms, max, tree, archive, include, affected };
+    return { root, terms, max, tree, archive, include, affected, checkReport };
 }
 
 // Who requires one file, straight away: the non-test files and the tests, each
@@ -588,12 +596,36 @@ function affectedReport(root, target, max) {
     return out.join('\n');
 }
 
+// The stage reads the map before the code, so a map far behind HEAD is
+// rebuilt here rather than read: scripts/map.js is the only writer.
+function mapNote(root) {
+    const b = mapBehind(root);
+    if (!b || b.count === 0) return [];
+    if (b.count > MAP_BEHIND_MAX) {
+        execFileSync(process.execPath, [path.join(__dirname, 'map.js'), '--root', root], { windowsHide: true, stdio: 'ignore' });
+        return ['map: was ' + b.count + ' commits behind HEAD (past ' + MAP_BEHIND_MAX + ') — rebuilt .fankeel/map.md', ''];
+    }
+    return [...mapBehindLines(root), ''];
+}
+
+// The survey gate's last check: the report owes its considerations row.
+function checkReportText(file) {
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch { process.exitCode = 1; return 'fankeel survey: no report at ' + file; }
+    const problem = considerationsProblem(text);
+    if (problem) { process.exitCode = 1; return 'fankeel survey: ' + problem; }
+    return 'fankeel survey: report has its considerations row';
+}
+
 function main(argv) {
-    const { root, terms, max, tree, archive, include, affected } = parseArgs(argv);
+    const { root, terms, max, tree, archive, include, affected, checkReport } = parseArgs(argv);
+    if (checkReport !== null) return checkReportText(checkReport);
+    const note = affected !== null ? '' : mapNote(root).join('\n');
     const text = affected !== null
         ? affectedReport(root, affected, max)
         : report(scan(root, terms, { archive, include }), terms, { max, tree, root });
-    return max === Infinity ? text : capOutput(text, MAX_OUTPUT_CHARS);
+    const full = note ? note + '\n' + text : text;
+    return max === Infinity ? full : capOutput(full, MAX_OUTPUT_CHARS);
 }
 
 if (require.main === module) {
