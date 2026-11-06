@@ -111,3 +111,30 @@ test('the css: a scale padding, the error, active and disabled states, logical m
     assert.doesNotMatch(rules, /outline-offset:-2px/);
     for (const re of [/\.lv-acf \.seg button\.err\{/, /\.lv-acf \.lnk:active\{/, /\.lv-acf \.lnk:disabled\{/, /\.lv-acf \.seg button:disabled\{/, /\.lv-acct\{[^}]*margin-inline-end:8px/]) assert.match(rules, re);
 });
+
+test('the seg lists most rows first, then 帳號不明, then the named accounts with nothing open', () => {
+    const html = bound({ sessions: [s('aaaa0001', A), s('cccc0003', null), s('bbbb0002', B), s('bbbb0005', B)], unregistered: [], profiles: prof('aaaaaaaa=舊帳號') }).draw();
+    const head = /data-block="live-account-filter"[\s\S]*?<\/div>/.exec(html)[0];
+    assert.deepEqual([...head.matchAll(/data-lv-acct="([^"]+)"/g)].map((m) => m[1]), ['1e4feb89', '904971ae', 'unknown', 'aaaaaaaa']);
+});
+
+test('a pick hidden while one account is open is gone, not back when a second opens', () => {
+    const S = { sessions: [s('aaaa0001', A), s('bbbb0002', B)], unregistered: [] };
+    const b = bound(S);
+    b.draw();
+    b.pick('1e4feb89');
+    S.sessions = [s('aaaa0001', A)];
+    assert.doesNotMatch(b.draw(), /live-account-filter/);
+    S.sessions = [s('aaaa0001', A), s('bbbb0006', B)];
+    const html = b.draw();
+    assert.match(html, /data-key="lv-acct-all" aria-pressed="true"/);
+    assert.ok(html.includes('href="#/s/aaaa0001"'));
+});
+
+test('the css: the badge shrinks, so a long name ellipsises beside the entrypoint and RC', () => {
+    const rule = /^\.lv-acct\{[^}]*\}/m.exec(CSS)[0];
+    assert.match(rule, /flex:0 1 auto/);
+    assert.match(rule, /min-width:0/);
+    assert.doesNotMatch(rule, /flex:none/);
+    assert.match(CSS, /^\.lv-acct-n\{[^}]*min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap/m);
+});

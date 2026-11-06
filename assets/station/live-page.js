@@ -383,6 +383,8 @@
         var list = known ? accounts(open, names) : [];
         var shown = list.filter(function (a) { return a.n > 0; }).length >= 2;
         var pick = shown && list.some(function (a) { return a.id === acct; }) ? acct : '';
+        // A pick the page cannot show is dropped, or it comes back unasked when its account reopens.
+        acct = pick;
         var keep = function (x) { return !pick || idOf(x) === pick; };
         var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear, acctNames: names, badges: known };
         return '<div class="sxp" data-block="live-page">'
