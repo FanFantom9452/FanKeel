@@ -21,7 +21,7 @@ const CAPS = {
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,
-    'fankeel-design': 16400,
+    'fankeel-design': 16750, // raised by the Task 12 reviewer paragraph (11-06 patrol)
     'fankeel-init': 13700,
     'fankeel-ask': 8300,
     'fankeel-explain': 4700,

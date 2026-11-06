@@ -1,7 +1,7 @@
 ---
 label: gate-batch
 title: 控制端 gate 一次報全部錯
-description: gate-check 與 gate-write 已一次列出全部問題，但 hooks/gate.js 控制端否決仍只讀第一個
+description: gate-check 與 gate-write 已一次列出全部問題，但控制端的 gate 否決仍只讀第一個
 state: ready
 ---
 

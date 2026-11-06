@@ -215,7 +215,7 @@ single account, so no other figure carries a share.
 `kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1045`, `root: s.root`) — the raw path, not the
+object (`lib/station.js:1047`, `root: s.root`) — the raw path, not the
 shortened label shown on the row — and `match()` filters on that same field
 (`assets/station/station.js:186`, `s.root !== f.project`) rather than a DOM
 attribute, because every row here is rebuilt from `window.STATION` in the
@@ -224,22 +224,22 @@ below.
 
 A project whose profile sets `station.hide: 'true'` produces no row at
 all — not a greyed-out one, an absent one. The check is one function,
-`hiddenPkeys()` (`lib/station.js:808`, `function hiddenPkeys(model) {`),
+`hiddenPkeys()` (`lib/station.js:810`, `function hiddenPkeys(model) {`),
 and every session under a hidden project is dropped before anything else on
 the page is built from it: `flatten()` is where that happens
-(`lib/station.js:851`, `if (hidden.has(pkeyOf(row))) continue;`), and
+(`lib/station.js:853`, `if (hidden.has(pkeyOf(row))) continue;`), and
 everything the page renders — the facets, the charts, three of the home
 page's four groups — reads `flatten()`'s output rather than the model
 itself, so no view filters a second time. Every aggregation that walks
 `model.registries` instead carries its own check, and a new one has to:
 the live/stale/down counts `write()` returns for the terminal summary
-(`lib/station.js:1297`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
+(`lib/station.js:1299`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
 the sixth card's gate tally
-(`lib/station.js:888`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`),
+(`lib/station.js:890`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1023`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1025`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1032`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1034`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
@@ -294,7 +294,7 @@ before this shipped ever will — and even once it exists, a stage whose models
 the price table does not know has no dollar figure, not a figure of zero:
 `costOf` returns `usd: 0` there, and `gather` reads `priced.length` before
 believing it, so an unpriced stage's own `usd` is `null` rather than a silent
-zero (`lib/station.js:663`, `usd: priced ? mine + agents : null`) — the same
+zero (`lib/station.js:664`, `usd: priced ? mine + agents : null`) — the same
 line that folds the session and its agents together rather than pricing the
 parent alone, which is why the ledger's total already matches `cost(s)`'s own
 combined figure, agents included.
@@ -816,50 +816,50 @@ A size the person dragged to is still kept as `station.fkBox`
 On `/m` the four list screens — Session (`#/`), 等你 (`#/ask`), RC 對話 (`#/rc`) and 完成 (`#/done`) —
 share a bottom tab bar of 64px tabs padded by the home indicator,
 the 等你 tab carrying the number of held gates
-(`assets/station/mobile.js:689`, `function tabbar(view, m) {`;
+(`assets/station/mobile.js:691`, `function tabbar(view, m) {`;
 `assets/station/mobile.css:372`, `.tabbar{flex:none;display:grid;`);
 a session's own screen hides it.
 Each session is a compact `.cr` row: `cr-1` holds its title and time, `cr-2` its project, stage and status chip,
 and a row with more to show (the latest line, the background list) has a `cr-x` expander beside it
-(`assets/station/mobile.js:647`, `function card(x, at, u, kind, m) {`;
+(`assets/station/mobile.js:649`, `function card(x, at, u, kind, m) {`;
 `assets/station/mobile.css:716`, `.cr-x{display:grid;place-items:center;width:48px;`).
 A held gate is a one-button card, `open-gate`, with the question in two lines and nothing answered on the list;
 it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
 a close button and 送出答案
-(`assets/station/mobile.js:675`, `function askCard(x, m, at, u) {`;
-`assets/station/mobile.js:719`, `function askSheet(x, g, u) {`).
+(`assets/station/mobile.js:677`, `function askCard(x, m, at, u) {`;
+`assets/station/mobile.js:721`, `function askSheet(x, g, u) {`).
 送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`assets/station/mobile.js:1952`, `var UNDO_S = 5;`).
+(`assets/station/mobile.js:1985`, `var UNDO_S = 5;`).
 Every row carries the computer it is on (`machine`);
 while more than one computer is listed, Session and RC 對話 have filter chips under the title,
 全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
 and each row a tag with its computer;
 under 全部 an offline computer's sessions are left out with one line saying so,
 and picking it shows when it was last reached and its rows as last seen
-(`assets/station/mobile.js:590`, `function filterHtml(m, u, view) {`;
-`assets/station/mobile.js:612`, `function offView(m, mc, rows, unreg, at, u) {`).
+(`assets/station/mobile.js:592`, `function filterHtml(m, u, view) {`;
+`assets/station/mobile.js:614`, `function offView(m, mc, rows, unreg, at, u) {`).
 Unregistered sessions are their own group, `未登記`, each row with Desktop or CLI, an RC dot while Remote Control is attached,
 its cwd and busy or idle
-(`assets/station/mobile.js:570`, `function urCard(m, x, at, u, o) {`).
+(`assets/station/mobile.js:572`, `function urCard(m, x, at, u, o) {`).
 Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
 The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
 and says at its foot that only computers running a station are there, with a link to claude.ai/code
-(`assets/station/mobile.js:795`, `function rcHtml(m, at, u) {`).
+(`assets/station/mobile.js:797`, `function rcHtml(m, at, u) {`).
 The host pill in each list screen's header — the machine's name, or `N 台電腦` with how many are offline —
 opens the machine sheet `m-machine-sheet`: 全部, then one `switch-machine` row a computer
 (a tap switches the list to it, and the one being looked at is marked 正在看),
 and a 新增電腦 `repair` button
-(`assets/station/mobile.js:624`, `function hostHtml(m, u) {`;
-`assets/station/mobile.js:828`, `function sheetHtml(m, at, u) {`).
+(`assets/station/mobile.js:626`, `function hostHtml(m, u) {`;
+`assets/station/mobile.js:830`, `function sheetHtml(m, at, u) {`).
 Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 The list header is `.ab.hd`
 (`assets/station/mobile.css:669`, `body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;`),
 and station.css's desktop `.pg` frame is cleared on the phone
 (`assets/station/mobile.css:359`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1290`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:341`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1328`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1596`, `function via(R) {`). A chat
+A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1292`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:341`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1330`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1598`, `function via(R) {`). A chat
 whose session is at a gate pins the gate's question under the header, with a
-button to the options (`assets/station/mobile.js:1130`, `function gpinHtml(p, at, u) {`;
-`assets/station/mobile.js:1312`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
+button to the options (`assets/station/mobile.js:1132`, `function gpinHtml(p, at, u) {`;
+`assets/station/mobile.js:1314`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
 and the last report message is folded to about six lines until
 `展開完整報告` is pressed (`assets/station/mobile.js:930`,
 `var fold = function (i) { return p.state === 'gate' && i === lastAi …`;
@@ -890,7 +890,7 @@ them on this page. Every filter from here down narrows what the browser
 draws from data that already arrived: clearing a facet or the search box
 brings a row straight back, because it was in `window.STATION` all along.
 `station.hide` instead runs once, before that, in `flatten()`
-(`lib/station.js:845`, `function flatten(model) {`), which `serialize()`
+(`lib/station.js:847`, `function flatten(model) {`), which `serialize()`
 calls to build `sessions` before any of it reaches the browser (see What
 each row holds, above). There is no view state that could bring a hidden
 project's rows back, because the browser never received them; the only way
@@ -939,7 +939,7 @@ hidden only on 清單 once a registry there is selected: one that is not gone
 carries the same count on its own card
 (`assets/station/list-page.js:372`, `a corrupt-entry count must`), and a gone
 one has no session files left to count
-(`lib/station.js:741`, `gone: true, unreadable: 0`); everywhere
+(`lib/station.js:743`, `gone: true, unreadable: 0`); everywhere
 else — a project page included, whose own card shows only its registry's
 count — the footer keeps the total, so a corrupt entry is never a click away
 from being found.
@@ -977,7 +977,7 @@ all inside `data-block="live-page"`: a `data-block="live-head"` carrying the
 進行中 | 全部 switch with a count on each, then three cards plus a fourth, 未登記, each its own
 `data-block` — `live-wait`, 等你回答, every session with `gateAt` set that is
 not `down`; `live-run`, 正在跑, the `live` ones; `live-stop`, 可能停了, the
-`stale` ones (`assets/station/live-page.js:173`, `if (s.gateAt && s.state !== 'down') g.wait.push(s);`).
+`stale` ones (`assets/station/live-page.js:175`, `if (s.gateAt && s.state !== 'down') g.wait.push(s);`).
 The fourth, `live-unreg`, 未登記, lists each running session no registry
 lists, plus an ended registered session whose process still has Remote Control
 open; it is not drawn when that list is empty, its rows are not links, each
@@ -1092,7 +1092,7 @@ Tokens, active time and waiting ratio follow, also compared with the
 previous range. The sixth does not compare windows at all: it
 names the option-one gate wording most often swapped for another answer,
 `最常被換掉`, with how many times out of how many it was asked beneath it
-(`lib/station.js:879`, `function gateSummary(model, hidden) {`;
+(`lib/station.js:881`, `function gateSummary(model, hidden) {`;
 `assets/station/chart.js:111`, `loc('shared.mostSwapped', '最常被換掉')`).
 An option offered as `verify (Recommended)` or `land（建議）` is counted as
 the bare `verify` or `land`: `bareLabel` strips that suffix from option one
@@ -1100,11 +1100,11 @@ and from the answer before either is compared, so one option is one entry
 however it was dressed. Unlike the other
 five, which all follow the range, it does not move with the range or the search box: it is
 counted once, across every shown session's gate answers
-(`lib/station.js:1041`, `gates: gateSummary(model, hidden),`), not from the
+(`lib/station.js:1043`, `gates: gateSummary(model, hidden),`), not from the
 filtered set that tokens, active time and waiting ratio sum. It walks the model rather than
 `flatten()`'s output, so it takes the hidden set as an argument and skips
 those sessions itself
-(`lib/station.js:888`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`).
+(`lib/station.js:890`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`).
 While a session's transcript is still there, its source is `lib/detail.js`'s
 own replay; once the transcript is gone, `gateSummary()` falls back to the
 entry's own `gates` (see [registry.md](registry.md)), so this denominator no
@@ -1265,7 +1265,7 @@ registry; the footer on both says when it was generated.
 A session under a hidden project produces no `station/detail/<id>.js`
 either, on every one of those four writes. `write()` walks
 `model.registries` directly for this loop rather than through `flatten()`,
-so it carries its own check (`lib/station.js:1373`, `hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))`):
+so it carries its own check (`lib/station.js:1375`, `hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))`):
 hiding a project after its sessions already had a detail file does not
 delete that file, it just stops being rewritten — nothing in `write()`
 removes a file it once wrote.

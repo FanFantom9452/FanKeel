@@ -36,11 +36,11 @@ into a run, contaminating the comparison. This runner's landing for each:
 
 | # | channel | landed |
 |---|---|---|
-| 1 | working directory | each run gets an empty temp directory (`scripts/eval.js:172`, `fs.mkdtempSync`) |
+| 1 | working directory | each run gets an empty temp directory (`scripts/eval.js:198`, `fs.mkdtempSync`) |
 | 2 | operator's settings | `--setting-sources project` (`scripts/eval.js:161`, `--setting-sources`) |
 | 3 | its own always-on flag | fankeel has no persistent always-on flag, so there is nothing here to point to |
-| 4 | model version | `--model` has no default (`scripts/eval.js:66`, `: null`); missing it exits 1 before anything spawns (`scripts/eval.js:238`, `!a.model`) |
-| 5 | cost | `costOf()` (`lib/eval.js:91`, `costOf`) reads `total_cost_usd`/`usage` off the result message, printed per run (`scripts/eval.js:208`, `cost $`) and in `--json`; `--max-budget-usd` passes through to `claude` (`scripts/eval.js:163`, `--max-budget-usd`) |
+| 4 | model version | `--model` has no default (`scripts/eval.js:66`, `: null`); missing it exits 1 before anything spawns (`scripts/eval.js:265`, `!a.model`) |
+| 5 | cost | `costOf()` (`lib/eval.js:91`, `costOf`) reads `total_cost_usd`/`usage` off the result message, printed per run (`scripts/eval.js:234`, `cost $`) and in `--json`; `--max-budget-usd` passes through to `claude` (`scripts/eval.js:163`, `--max-budget-usd`) |
 | 6 | tools | `--allowedTools` pre-authorises `allowed_tools`, else `DEFAULT_ALLOWED_TOOLS` (`scripts/eval.js:165`, `--allowedTools`); `--disallowedTools` is what forbids (`scripts/eval.js:167`, `--disallowedTools`) |
 
 ## Replay cases
