@@ -426,7 +426,8 @@ then asks this stage's gate.
    Give it the brief path, the mockup path from the design's `spec:` line, the
    user map (`users.md`) where the task has one, and `.fankeel/render.json` where
    the project has one — a page path otherwise. Its first line is
-   `disposition: recapture`, `fix` or `ship`; anything but `ship` goes back to the
+   `disposition: recapture`, `fix` or `ship`; passes only with `quality: ship` too;
+   anything else, `polish` included, goes back to the
    implementer like the first reviewer's findings. The exception is a task that is
    one request of the tuning loop below: the render reviewer is skipped for
    that request, and a `fankeel-reviewer` alone reviews it.

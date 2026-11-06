@@ -38,3 +38,9 @@ test('the reviewer names the three conclusions, the five-fix cap and what it jud
     assert.match(AGENT, /`check: "review"`/);
     assert.match(AGENT, /Every role's row of `index\.json` then carries `layout`/);
 });
+
+test('build and verify say the render return passes only with `quality: ship`; the verdict refusal names it', () => {
+    for (const s of ['fankeel-build', 'fankeel-verify']) assert.match(read('skills', s, 'SKILL.md'), /`quality: ship`/, s);
+    assert.match(read('skills', 'fankeel-build', 'SKILL.md'), /`polish` included, goes back to the implementer/);
+    assert.match(require('../lib/shots.js').verdictRefusal({ pages: ['p'], hits: ['h'] }, '--render <file>'), /`quality: ship`/);
+});
