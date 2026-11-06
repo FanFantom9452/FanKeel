@@ -99,7 +99,7 @@
     var ALERT = '<svg class="ico acct-i" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"'
         + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
     var acct = '', redraw = null;
-    function idOf(x) { return x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
+    function idOf(x) { return x && x.accountId === undefined ? 'none' : x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
     function acctNames(S) {
         var mp = S && S.profiles && S.profiles.machine && S.profiles.machine.values;
         var out = {};
@@ -117,6 +117,7 @@
     function unknownWhy() { return loc('lv.acctUnknownWhy', '讀不到這個 session 的帳號：它的設定目錄沒有 .claude.json，或裡面沒有 oauthAccount'); }
     function badge(x, o) {
         var id = idOf(x), sr = '<span class="hm-sr">' + esc(loc('lv.acctSr', '，帳號')) + '</span>';
+        if (id === 'none') return '';
         if (id === 'unknown') {
             return '<span class="lv-acct err" data-block="live-account-badge" title="' + esc(unknownWhy()) + '">' + ALERT
                 + '<span class="lv-acct-n">' + esc(loc('lv.acctUnknown', '帳號不明')) + '</span>' + sr + '</span>';
@@ -132,6 +133,7 @@
         var n = {}, order = [];
         rows.forEach(function (x) {
             var id = idOf(x);
+            if (id === 'none') return;
             if (!Object.prototype.hasOwnProperty.call(n, id)) { n[id] = 0; order.push(id); }
             n[id] += 1;
         });
@@ -395,7 +397,7 @@
             + unregCard(un.filter(keep), opt, un.length) + '</div>';
     }
 
-    var api = { page: page, groups: groups, unreg: unreg, EN: EN };
+    var api = { idOf: idOf, page: page, groups: groups, unreg: unreg, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_LIVE = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));

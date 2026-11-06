@@ -480,7 +480,7 @@
     // and m-account-filter): a row's account is its uuid's first eight characters (`accountId`), named by
     // mobile.json's `accounts` (station.accounts' <id8>=名稱 pairs), else the id in mono; 'unknown' when it
     // could not be read, the error state. A phone whose rows carry no account draws neither.
-    function acctId(x) { return x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
+    function acctId(x) { return x && x.accountId === undefined ? 'none' : x && x.accountId ? String(x.accountId).slice(0, 8).toLowerCase() : 'unknown'; }
     function acctName(m, id) { return id !== 'unknown' && m && m.accounts && Object.prototype.hasOwnProperty.call(m.accounts, id) ? String(m.accounts[id]) : ''; }
     function known(m) {
         return [m.tasks, m.stopped, m.unregistered, m.rc && m.rc.live, m.rc && m.rc.ended]
@@ -495,6 +495,7 @@
     function acctBadge(m, x) {
         if (!known(m)) return '';
         var id = acctId(x);
+        if (id === 'none') return '';
         if (id === 'unknown') {
             return '<span class="acct err" data-block="m-account-badge" title="' + esc(t('acf.unknownWhy')) + '">' + ic('alert') + '<span class="acct-n">' + t('acf.unknown') + '</span><span class="vh">' + t('acct.sr') + '</span></span>';
         }
@@ -509,6 +510,7 @@
         var n = {}, order = [];
         rows.forEach(function (x) {
             var id = acctId(x);
+            if (id === 'none') return;
             if (!Object.prototype.hasOwnProperty.call(n, id)) { n[id] = 0; order.push(id); }
             n[id] += 1;
         });
