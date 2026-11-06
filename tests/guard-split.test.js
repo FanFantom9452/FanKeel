@@ -13,6 +13,18 @@ const TREE = 'F:\\ymlab\\fankeel\\.claude\\worktrees\\agent-a3f9f741033cbc1c0';
 const MAIN = 'F:\\ymlab\\fankeel';
 const kind = (command, cwd) => preanswerHit(PRE, command, cwd);
 
+test('a backslash-newline after a scratch path joins the next line as another argument', () => {
+    const bs = String.fromCharCode(92);
+    for (const nl of ['\n', '\r\n']) {
+        for (const next of ['lib', '/etc', '..']) {
+            const cmd = 'rm -rf /tmp/x ' + bs + nl + next;
+            assert.equal(kind(cmd, MAIN), 'delete', JSON.stringify(cmd));
+            if (next !== 'lib') assert.equal(kind(cmd, TREE), 'delete', JSON.stringify(cmd));
+        }
+    }
+    assert.equal(kind('rm -rf /tmp/x ' + bs + '\n/tmp/y', MAIN), null);
+});
+
 test('newly caught: clean, checkout --, restore, stash drop, worktree remove --force, reset with flags before --hard', () => {
     assert.equal(kind('git clean -fd', MAIN), 'delete');
     assert.equal(kind('git checkout -- lib/a.js', MAIN), 'delete');
@@ -82,7 +94,14 @@ test('the reason: a queue while leavingAt is set, the ask otherwise; the kind is
 test('free deletes refuse .. segments, shared-repo deletes in a worktree, and any variable (a mktemp-made one too, see the TODO)', () => {
     assert.equal(kind('rm -rf .fankeel/build/../../src', MAIN), 'delete');
     assert.equal(kind('rm -rf /tmp/../etc/x', MAIN), 'delete');
-    assert.equal(kind('rm -rf .fankeel\tmp\..\..\src', MAIN), 'delete');
+    assert.equal(kind('rm -rf .fankeel\\tmp\\..\\..\\src', MAIN), 'delete');
+    for (const c of ['rm -rf /tmp/$X', 'rm -rf $TMP/$X', 'rm -rf /tmp/`pwd`', 'rm -rf /tmp/..)', 'rm -rf /tmp/.. ', 'rm -rf /tmp/x -Path:/etc', 'Remove-Item -Path:C:/Windows']) assert.equal(kind(c, MAIN), 'delete', c);
+    for (const c of ['rm -rf ..;', 'rm -rf ../x', 'rm -rf ..|cat', 'rm -rf ..)', 'rm -rf ..', 'rm -rf ..&', 'Remove-Item -Path:C:/Windows', 'rm -rf \\Users\\x', 'rm -rf \\\\host\\share\\x']) assert.equal(kind(c, TREE), 'delete', c);
+    for (const c of ['rm -rf /tmp/.""./etc', "rm -rf /tmp/.''./etc", "rm -rf .fankeel/tmp/x/.''.", 'rm -rf /tmp/{x,..}/etc', 'rm -rf /tmp/x/.{.,}/etc', 'rm -rf /tmp/x/.[.]/etc', 'rm -rf /tmp/x/.?/etc', 'rm -rf /tmp/\\.\\./etc', 'rm -rf /tmp/.*/etc']) {
+        assert.equal(kind(c, MAIN), 'delete', c);
+        assert.equal(kind(c, TREE), 'delete', c);
+    }
+    for (const c of ["rm -rf ./.''./x", "rm -rf x/.''./y"]) assert.equal(kind(c, TREE), 'delete', c);
     assert.equal(kind('git branch -D main', TREE), 'delete');
     assert.equal(kind('git stash clear', TREE), 'delete');
     assert.equal(kind('git worktree remove -f sibling', TREE), 'delete');

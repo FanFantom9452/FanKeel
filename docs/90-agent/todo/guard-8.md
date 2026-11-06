@@ -25,3 +25,8 @@ stamp: 2026-11-06
 ## 為什麼還開著
 
 這段放行拿掉了，不是沒做完：lib/guard.js 的 freeDelete 目前只認 SCRATCH 規則，tests/guard-split.test.js 的 mktemp 案例都釘成 delete。要重做得先決定怎麼解析 shell 才不會再出第六個繞法（完整解析或維持攔下），未決。
+
+## 免刪判斷仍未修的缺口
+
+- SCRATCH 沒有錨定開頭，所以 `rm -rf /etc/.fankeel/tmp/x`、`~/.fankeel/tmp/x`、`//host/share/.fankeel/tmp/x`、`/etc/appdata/local/temp/x` 都被當成暫存目錄放行。影響低；修法是把 SCRATCH 錨定到已知的根目錄。
+- 在 worktree 裡 `rm -rf x &` 不會被 SEGMENT 切開，單獨的 `&` 不是分隔符。
