@@ -37,6 +37,7 @@ test('probe findings are fixes: a11y, stress and states', () => {
     assert.match(AGENT, /Add `--a11y` to every shot of the change\./);
     assert.match(AGENT, /run the same `--config` once more with `--stress`/);
     assert.match(AGENT, /shoot the mockup with `--states`/);
-    assert.match(AGENT, /any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix/);
-    assert.match(AGENT, /or any probe finding/);
+    assert.match(AGENT, /Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix/);
+    assert.match(AGENT, /`render\.layout\.json`\), or any probe finding; a mockup's own overflow/);
+    assert.doesNotMatch(AGENT, /Read this:/);
 });

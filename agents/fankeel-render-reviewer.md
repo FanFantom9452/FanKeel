@@ -35,7 +35,7 @@ carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
 (a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition.
 
-Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Read this: any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`. A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
+Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`. A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
 
 1. Shoot the change: `node scripts/render.js --config [<render.json>]`. It
    prints the path of `index.json`, which lists every role × page with its
@@ -93,8 +93,8 @@ of `match`, `adaptation`, `missing`, `contradicted` or `added`.
 The first line is `disposition: recapture`, `disposition: fix` or
 `disposition: ship` — derived, not felt: `recapture` when Evidence failed,
 `fix` when any cell is `missing`, `contradicted` or `added`, or any `layout`
-lists an `overflow` or an `overlap`, or any probe finding — the change's layout only (`index.json`
-rows and its `render.layout.json`); a mockup's own overflow or overlap is
+lists an `overflow` or an `overlap` — the change's layout only (`index.json`
+rows and its `render.layout.json`), or any probe finding; a mockup's own overflow or overlap is
 listed as a note, never a reason for `fix` — `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Then the matrix as
 a markdown table, then at most eight fixes, most
