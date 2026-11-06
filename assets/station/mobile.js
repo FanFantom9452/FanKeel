@@ -1582,7 +1582,7 @@
         setLang(pickLang(win));
         if (d.documentElement) d.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
         if (d.body && d.body.insertAdjacentHTML) d.body.insertAdjacentHTML('afterbegin', SPRITE);
-        var camera = Boolean(win.BarcodeDetector && win.navigator && win.navigator.mediaDevices && win.navigator.mediaDevices.getUserMedia);
+        var camera = Boolean(win.navigator && win.navigator.mediaDevices && win.navigator.mediaDevices.getUserMedia);
         // The app's own ui lives across pair-error and back, so a draft survives a lost station.
         var APP = { mode: 'app', mic: Boolean(win.SpeechRecognition || win.webkitSpeechRecognition), draft: '', open: {}, note: '', sheet: false, photos: [], over: false, lim: false };
         var st = { M: null, P: null, ui: APP, loading: false, chatLoading: false, tried: null, stream: null, rec: null, gone: null };
@@ -1682,6 +1682,36 @@
             st.stream.getTracks().forEach(function (k) { k.stop(); });
             st.stream = null;
         }
+        // BarcodeDetector where the browser has it; else the vendored jsQR (iOS Safari), loaded once from the
+        // station before the phone is paired. Resolves a function (video) -> Promise of the raw strings found,
+        // rejects when the decoder cannot be had, and the typed code is what is left.
+        function reader(v) {
+            if (win.BarcodeDetector) {
+                var det = new win.BarcodeDetector({ formats: ['qr_code'] });
+                return Promise.resolve(function () { return det.detect(v).then(function (codes) { return (codes || []).map(function (c) { return c.rawValue; }); }); });
+            }
+            return new Promise(function (ok, no) {
+                if (win.jsQR) return ok();
+                var s = d.createElement('script');
+                s.src = '/station/vendor/jsqr.js';
+                s.onload = function () { return win.jsQR ? ok() : no(new Error('jsQR missing')); };
+                s.onerror = function () { no(new Error('jsQR did not load')); };
+                (d.head || d.body).appendChild(s);
+            }).then(function () {
+                var cv = d.createElement('canvas');
+                return function () {
+                    var w = v.videoWidth || 0, h = v.videoHeight || 0;
+                    if (!w || !h) return Promise.resolve([]);
+                    cv.width = Math.min(w, 480);
+                    cv.height = Math.round(h * cv.width / w);
+                    var cx = cv.getContext('2d');
+                    cx.drawImage(v, 0, 0, cv.width, cv.height);
+                    var img = cx.getImageData(0, 0, cv.width, cv.height);
+                    var hit = win.jsQR(img.data, img.width, img.height);
+                    return Promise.resolve(hit && hit.data ? [hit.data] : []);
+                };
+            });
+        }
         // The camera in .pcam-tap, read by BarcodeDetector every 300 ms until a pairing url turns up;
         // refused or absent, the typed code instead. 點畫面重新對焦 shows only on a camera that can.
         function scan() {
@@ -1699,15 +1729,16 @@
                 var caps = tr && tr.getCapabilities ? tr.getCapabilities() : null;
                 var cap = d.querySelector('.pcam-cap');
                 if (cap && caps && (caps.focusMode || []).indexOf('single-shot') >= 0) cap.textContent = t('pair.focus');
-                var det = new win.BarcodeDetector({ formats: ['qr_code'] });
-                (function tick() {
-                    if (!st.stream) return;
-                    det.detect(v).then(function (codes) {
-                        var hit = null;
-                        (codes || []).forEach(function (c) { hit = hit || codeIn(c.rawValue); });
-                        if (hit) { stopScan(); pairWith(hit); } else win.setTimeout(tick, 300);
-                    }, function () { win.setTimeout(tick, 300); });
-                }());
+                reader(v).then(function (read) {
+                    (function tick() {
+                        if (!st.stream) return;
+                        read().then(function (raws) {
+                            var hit = null;
+                            (raws || []).forEach(function (raw) { hit = hit || codeIn(raw); });
+                            if (hit) { stopScan(); pairWith(hit); } else win.setTimeout(tick, 300);
+                        }, function () { win.setTimeout(tick, 300); });
+                    }());
+                }, function () { stopScan(); st.ui = pairUi({ camera: false, manual: true }); draw(); });
             }, function () { st.ui = pairUi({ camera: false, manual: true }); draw(); });
         }
         // The session the chat route names: its phone.json, else its mobile.json row.
