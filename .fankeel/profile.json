@@ -17,5 +17,6 @@
   "agent.fankeel-implementer.model": "haiku",
   "agent.fankeel-reader.model": "sonnet",
   "compact.at": "350000",
-  "dispatch.inflight": "unlimited"
+  "dispatch.inflight": "unlimited",
+  "worktree": "bounded"
 }
