@@ -70,7 +70,14 @@ test('cardFor never runs git while the gather waits: the first ask answers null,
     try {
         const fresh = require('../lib/taskcard.js');
         const root = tmp('fankeel-task-card-async-');
-        const data = { task: 't', route: [], record: { at: new Date().toISOString(), file: 'f', anchor: 'a' } };
+        const gitIn = (...a) => require('node:child_process').execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+        gitIn('init', '-q', '-b', 'main');
+        gitIn('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
+        registry.ensureLayout(root);
+        const data = { task: 't', route: [], active: false, claims: [], started: new Date().toISOString(), updated: new Date().toISOString(),
+            record: { at: new Date().toISOString(), file: 'f', anchor: 'a' } };
+        registry.writeSession(root, SID, data);
+        calls = 0;
         assert.equal(fresh.cardFor(root, SID, data), null);
         assert.equal(calls, 0);
         await fresh.settled();
