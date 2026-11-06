@@ -226,3 +226,34 @@ test('an escaped quote does not open a quoted span that hides a command', () => 
         assert.equal(kind("git commit -m 'rm -rf x'", cwd), null);
     }
 });
+
+const both = (c, want) => { for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), want, cwd + ' ' + JSON.stringify(c)); };
+
+test('ANSI-C $\'…\' with an escaped quote does not mask the rm after it', () => {
+    both("echo $'a\\'b' ; rm -rf /etc/y ; echo $'c'", 'delete');
+});
+
+test('locale $"…" and $(…) / backticks / ${…} inside double quotes run their rm', () => {
+    for (const c of ['echo "$(rm -rf /etc/y)"', 'echo "a `rm -rf /etc/y` b"', 'echo "${x:-$(rm -rf /etc/y)}"',
+        'echo "$(echo "x" ; rm -rf /etc/y)"', 'echo $"$(rm -rf /etc/y)"']) both(c, 'delete');
+});
+
+test('a heredoc body fed to sh, bash, pwsh, node -, python3, ssh, xargs, eval or source is read whole', () => {
+    for (const c of ['cat <<EOF | sh', 'cat <<EOF | bash', 'cat <<EOF | pwsh', 'cat <<EOF | node -', 'cat <<EOF | python3 -',
+        'node - <<EOF', 'python3 <<EOF', 'sh <<EOF', 'ssh host <<EOF', 'xargs <<EOF', 'eval <<EOF', 'source <<EOF',
+        'cat <<EOF | xargs', 'node -e <<EOF'])
+        both(c + '\nrm -rf /etc/y\nEOF', 'delete');
+});
+
+test('a here-string into a shell, and a quoted string piped to one, run their rm', () => {
+    both("bash <<< 'rm -rf /etc/y'", 'delete');
+    both("echo 'rm -rf /etc/y' | sh", 'delete');
+    both('cat <<<x | sh\nrm -rf /etc/y', 'delete');
+});
+
+test('near misses stay allowed: quoted text, a body fed to git commit, cat or a script path', () => {
+    for (const c of ['git commit -m "fix rm handling"', "git commit -m 'rm -rf x'", 'echo "a \\" b"', 'git commit -m "rm -rf x"',
+        "git commit -m \"$(cat <<'EOF'\nfix rm handling\nEOF\n)\"", 'node scripts/task.js note "removed rm"',
+        "cat <<'EOF'\nrm -rf x\nEOF", "cat > x.js <<'EOF'\nrm -rf x\nEOF", "git commit -F - <<'EOF'\nrm -rf x\nEOF",
+        "node scripts/task.js note x <<'EOF'\nrm -rf x\nEOF"]) both(c, null);
+});
