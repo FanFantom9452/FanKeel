@@ -888,6 +888,7 @@ is corrected by the next one, not by rewriting this.
 | 判官 brief：retro-all 產生的 15 則 decision TODO | [90-agent/judgements/2026-11-06-retro-all-decision-todos.md](90-agent/judgements/2026-11-06-retro-all-decision-todos.md) — *judged 2026-11-06, fable* |
 | Brief — 主控 session 的 hook 注入量與 skill 內容，哪些該砍 | [90-agent/judgements/2026-11-06-hook-volume.md](90-agent/judgements/2026-11-06-hook-volume.md) — *judged 2026-11-06, fable* |
 | Brief — 規則該注入給誰：主 session（controller）還是 brain | [90-agent/judgements/2026-11-06-controller-vs-brain.md](90-agent/judgements/2026-11-06-controller-vs-brain.md) — *judged 2026-11-06, fable* |
+| Ask 1 — 這個 repo 的 git workflow 該怎麼設計得更好（含讓 Claude agent 自己開分支／PR） | [90-agent/judgements/2026-11-06-git-workflow.md](90-agent/judgements/2026-11-06-git-workflow.md) — *judged 2026-11-06, fable* |
 
 ## The five scanners
 

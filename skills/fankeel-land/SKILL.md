@@ -38,8 +38,8 @@ first (seconds), then the suite. A land with no report skips this paragraph.
 
 When this land is a release, do step 2a first — set the number and commit
 it — and only then run this step: `package.json` is code to the record, so a
-suite run before the bump is stale after it, `--check` below refuses on it,
-and so does `task.js land` (without a worktree). A standing rule that every land
+suite run before the bump is stale after it, and `--check` below (and the
+suite's own preflight) refuses on it. A standing rule that every land
 releases counts as the user saying so.
 
 Verify ran the fast suite, so this check usually refuses; ask anyway, because
@@ -377,13 +377,13 @@ not, as step 6 settled it.
 
 **A task with its own worktree.** `node <plugin>/scripts/task.js show --session <id>`
 prints a `worktree:` line when `task.js start` opened one under
-`.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. Run the suite in the worktree first (`unbumped` is null on `fk/<id8>`, so no bump), then run
-`node <plugin>/scripts/land.js merge --session <id>`: it merges `fk/<id8>`
+`.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
+`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. `land.js merge` merges `fk/<id8>`
 into the branch the main checkout is on with `--no-ff`, the message
 `merge: <task>` and two trailers, `Fankeel-Task` and `Fankeel-Class`, and no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
-both left in place. When this land is a release, do step 2a on main now (`version.js <next>`, commit `chore: x.y.z`) before the re-run below. Run `task.js land` before `land.js clean`. Re-run the suite on the merged result with the same suite land recorded (`node <plugin>/scripts/suite.js`) from the main checkout, because `suite.js --session` runs in the worktree while it stands — or in the tree `--tree` named, for an entry with no worktree of its own — and its record is the gate before the merge, not after. That run takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is
+both left in place. Step 2a on main (`version.js <next>`, commit `chore: x.y.z`) is where `task.js land` follows, before `land.js clean`: it reads the worktree's suite record, so it stops once the worktree is gone, and it does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record, nothing enforces it, and `suite.js --session` would still run in the worktree. It takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is
 green run `node <plugin>/scripts/land.js clean --session <id>`: it removes the
 worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as
