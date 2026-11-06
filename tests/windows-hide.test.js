@@ -12,7 +12,7 @@ const NAMES = ['spawnSync', 'execFileSync', 'execFile', 'spawn', 'execSync', 'ex
 const ALLOW = [
     { file: 'scripts/render.js', match: "'--user-data-dir='", why: 'interactive login: the browser window must show' },
     { file: 'scripts/bench.js', match: '(ctx.spawn || spawnClaudeAsync)', why: 'test seam; spawnClaudeAsync is the real spawn and is scanned itself' },
-    { file: 'scripts/render.js', match: "'which'", why: 'non-Windows `which` lookup; Windows takes the other branch' },
+    { file: 'lib/browser.js', match: "'which'", why: 'non-Windows `which` lookup; Windows takes the other branch' },
 ];
 
 function files() {

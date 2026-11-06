@@ -217,8 +217,8 @@ report where a real parser would cost a dependency this plugin does not have.
 
 - `lib/tracked.js:31` 是 `const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];`
 - `lib/docs.js:254` 是 `const listed = require('./tracked.js').trackedFiles(root);`
-- `lib/map.js:230` 是 `const found = trackedFiles(root);`
-- `lib/map.js:333` 是 `const found = trackedFiles(root);`
+- `lib/map.js:231` 是 `const found = trackedFiles(root);`
+- `lib/map.js:334` 是 `const found = trackedFiles(root);`
 - `lib/plantasks.js:335` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:101` 是 `const listed = trackedFiles(projectDir);`
 - `scripts/docs-audit.js:428` 是 `const listed = trackedFiles(root);`
@@ -234,8 +234,8 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/memory-check.js:188` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:267` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:257` 是 `const t = list ? list(base) : trackedFiles(base);`
-- `scripts/survey.js:199` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十一個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
-- `scripts/survey.js:563` 是 `const found = trackedFiles(root);`
+- `scripts/survey.js:202` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十一個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
+- `scripts/survey.js:571` 是 `const found = trackedFiles(root);`
 - `scripts/verify-map.js:118` 是 `const result = trackedFiles(root);`
 
 `--exclude-standard` 套用 `.gitignore`，所以宣告出來的 bucket 會
