@@ -71,7 +71,9 @@ test('--affected takes its value with it rather than leaving it as a term', () =
 test('lib/stages.js in this repository: lib/profile.js with its lazy require, and every direct test', () => {
   const root = path.join(__dirname, '..');
   const out = run(root, '--affected', 'lib/stages.js');
-  assert.match(out, /\n {2}lib\/profile\.js:[\d,]*218\b/);
+  const lazy = fs.readFileSync(path.join(root, 'lib', 'profile.js'), 'utf8').split('\n').findIndex((l) => l.includes("require('./stages.js')")) + 1;
+  assert.ok(lazy > 0, 'lib/profile.js has no lazy require of ./stages.js');
+  assert.match(out, new RegExp('\\n {2}lib/profile\\.js:[\\d,]*\\b' + lazy + '\\b'));
   const tests = out.split('\ntests:\n')[1].split('\n').filter((l) => /^ {2}tests\//.test(l));
   assert.ok(tests.length >= 17, 'listed ' + tests.length + ' test files');
   assert.doesNotMatch(out, /more, not listed/);
