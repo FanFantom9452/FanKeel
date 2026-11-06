@@ -714,8 +714,21 @@
                 + (u.mic ? '<button type="button" class="gmic" data-mic="gc-own' + qi + '" aria-label="' + t('mic.answer') + '">' + ic('mic') + '</button>' : '')
                 + '</label><label class="gmic" aria-label="' + t('pic.label') + '"><input type="file" accept="image/*" hidden data-pic>' + ic('image') + '</label><p class="gc-say" data-say>' + (u.mic ? t('mic.hint') : '') + '</p></fieldset>';
         }).join('');
+        var picks = {};
+        qs.forEach(function (q, qi) {
+            picks[qi] = (Array.isArray(q.options) ? q.options : []).map(function (o) { return String((o && o.label) || ''); }).filter(function (l) { return REC.test(l); });
+        });
+        var ready = !!answersOf(qs, picks, {});
         return '<form class="qsh-f gopts" id="gate-card" data-id="' + esc(id) + '" aria-labelledby="qsh-t">' + body
-            + '<p class="gc-st" role="status"></p><button type="submit" class="cta" data-action="answer">' + (qs.length > 1 ? t('sh.send', { n: qs.length }) : t('gate.send')) + '</button></form>';
+            + '<p class="gc-st" role="status"></p><button type="submit" class="cta" data-action="answer"' + (ready ? '' : ' disabled') + '>' + (qs.length > 1 ? t('sh.send', { n: qs.length }) : t('gate.send')) + '</button></form>';
+    }
+    // The send button follows the form: enabled once every question has an answer (a ticked option, or
+    // __other with text), the same rule answer() checks, so nothing picked is a dimmed button rather than a refusal line.
+    function gateSync(f, qs) {
+        var send = f.querySelector('button[data-action="answer"]');
+        if (!send) return;
+        var got = collect(f.querySelectorAll('input,textarea'), qs.length);
+        send.disabled = !answersOf(qs, got.picks, got.others);
     }
     // x: the row (id, task); g: its gate (questions). One .rs sheet, a close, at most 76% high.
     function askSheet(x, g, u) {
@@ -2227,6 +2240,13 @@
             }).catch(function (err) { st.ui.note = err && err.refused ? err.message : t('gate.failed'); draw(); });
         });
         d.addEventListener('input', typed);
+        function gateChanged(e) {
+            var f = e.target && e.target.closest ? e.target.closest('#gate-card') : null;
+            var g = f ? gateOf(f.getAttribute('data-id')) : null;
+            if (g) gateSync(f, g.questions || []);
+        }
+        d.addEventListener('change', gateChanged);
+        d.addEventListener('input', gateChanged);
         d.addEventListener('focusin', typed);
         function poll(view) {
             if (d.visibilityState !== 'visible' || st.ui.mode !== 'app') return;
@@ -2276,7 +2296,7 @@
     var api = {
         parseRoute: parseRoute, screen: screen, answersOf: answersOf, collect: collect, codeIn: codeIn, setLang: setLang, STR: STR,
         turnsOf: turnsOf, stepsLine: stepsLine, dur: dur, SCREEN: SCREEN, swipeTo: swipeTo, PANES: PANES,
-        shrink: shrink, fitEdge: fitEdge, focusAt: focusAt,
+        shrink: shrink, fitEdge: fitEdge, focusAt: focusAt, gateForm: gateForm, gateSync: gateSync,
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_M = api;
