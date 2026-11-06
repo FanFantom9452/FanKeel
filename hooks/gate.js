@@ -427,8 +427,9 @@ function main(raw) {
     }
 
     // A gate AskUserQuestion would reject: the file's own gate must be
-    // well-formed even though the controller is the one typing it now. Deny
-    // instead, naming the field, so the controller can send it back.
+    // well-formed and, on a verify report, carry its adversary line, even
+    // though the controller is the one typing it now. Deny instead, naming
+    // the field, so the controller can send it back.
     const errors = gateErrors(gate, mine, handoffPath(root, mine, mine.stage));
     if (errors.length) {
         const rest = errors.slice(1).map((p) => ' Also `' + p.at + '`: ' + p.detail + '.').join('');
