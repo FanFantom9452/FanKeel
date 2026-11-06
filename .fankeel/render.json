@@ -25,5 +25,6 @@
     { "name": "f-plan", "url": "http://127.0.0.1:28890/f/f0c05000-0000-4000-8000-000000000001/plan", "src": ["lib/station.js", "scripts/station.js", "assets/station/focus-page.js", "assets/station/gate-frame.css", "assets/station/gate-frame.js", "assets/station/gate-tab.js", "assets/station/diagram.js", "assets/station/diagram.css", "tests/fixtures/focus-station.js"] },
     { "name": "f-plan-shell", "url": "http://127.0.0.1:28890/f/f0c05000-0000-4000-8000-000000000002/plan", "src": ["lib/station.js", "scripts/station.js", "assets/station/focus-page.js", "assets/station/gate-frame.css", "assets/station/gate-frame.js", "assets/station/gate-tab.js", "assets/station/diagram.js", "assets/station/diagram.css", "tests/fixtures/focus-station.js"] }
   ],
+  "untraced": ["scripts/**", "lib/**", "hooks/**"],
   "roles": [{ "name": "guest" }]
 }

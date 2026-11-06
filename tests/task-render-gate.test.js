@@ -17,6 +17,7 @@ const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const CONF = JSON.stringify({
     pages: [{ name: 'home', url: 'site/index.html', src: ['site/**'] }],
     roles: [{ name: 'guest' }],
+    untraced: ['lib/**', 'cfg/**'],
 });
 
 function run(dir, args) {

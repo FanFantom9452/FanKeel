@@ -46,6 +46,7 @@ test('text that is not JSON says so', () => {
 const SRC = JSON.stringify({
     pages: [{ name: 'home', url: 'site/index.html', src: ['site/**', 'assets/home.css'] }, { name: 'admin', url: 'http://127.0.0.1:9/admin' }],
     roles: [{ name: 'guest' }],
+    untraced: ['lib/**'],
 });
 
 test('a page\'s `src` globs are kept by page name; a page with none has no entry, and cells are unchanged', () => {

@@ -1111,6 +1111,7 @@ test('ledger.js run from a worktree under the registry root writes the ledger be
 const RENDER_JSON = JSON.stringify({
   pages: [{ name: 'home', url: 'site/index.html', src: ['site/**'] }, { name: 'admin', url: 'http://127.0.0.1:9/admin' }],
   roles: [{ name: 'guest' }],
+  untraced: ['lib/**'],
 });
 
 function pageRepo(withConf) {
