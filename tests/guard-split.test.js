@@ -50,8 +50,10 @@ test('inside an agent worktree, a deletion that stays inside it runs', () => {
     assert.equal(kind('git reset --hard 5eb09857de54d669d3b6aa2a2e0cb69e66056b24', TREE), null);
     assert.equal(kind('git checkout -- lib/a.js && rm tests/old.test.js', TREE), null);
     assert.equal(kind('git reset --hard 5eb0985 && cat F:/ymlab/fankeel/.fankeel/build/2026-11-03-x/task-7-brief.md', TREE), null);
-    assert.equal(kind('cd F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0 && git reset --hard 5eb0985', MAIN), null);
-    assert.equal(kind('cd /f/ymlab/fankeel/.claude/worktrees/agent-a45fb390c92df4c72 && git reset --hard 0fcbdb2', MAIN), null);
+    assert.equal(kind('cd F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0 && git reset --hard 5eb0985', TREE), null);
+    assert.equal(kind('cd /f/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0 && git reset --hard 0fcbdb2', TREE), null);
+    // a main-tree cwd that changes directory at all is not free, even into a worktree
+    assert.equal(kind('cd F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0 && git reset --hard 5eb0985', MAIN), 'delete');
 });
 
 test('inside an agent worktree, a deletion that reaches outside it still stops', () => {
@@ -72,7 +74,8 @@ test('a leading cd that climbs out of the worktree does not make what follows fr
         'cd ' + W + '/.. && git clean -fd',
         'pushd ' + W + '/../../.. && rm -rf lib',
     ]) assert.equal(kind(c, MAIN), 'delete', c);
-    assert.equal(kind('cd ' + W + ' && rm -rf lib', MAIN), null);
+    assert.equal(kind('cd ' + W + ' && rm -rf lib', TREE), null);
+    assert.equal(kind('cd ' + W + ' && rm -rf lib', MAIN), 'delete');
 });
 
 test('after -- every token is a path, so -rf is a file name that must be scratch', () => {
@@ -171,4 +174,55 @@ test('free deletes keep the plain scratch forms', () => {
         for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), null, c);
     assert.equal(kind('rm -rf lib/x tests/y.js', TREE), null);
     assert.equal(kind('rm -rf F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0/lib', TREE), null);
+});
+
+test('a directory change makes a delete not free: bare cd, cd -, popd, pushd, Set-Location, sl, chdir, anywhere', () => {
+    const W = 'F:/ymlab/fankeel/.claude/worktrees/agent-a3f9f741033cbc1c0';
+    for (const c of ['cd && rm -rf .ssh', 'cd - && rm -rf x', 'cd; rm -rf foo', 'cd -; rm -rf lib/x', 'popd && rm -rf x', 'pushd lib && rm -rf x',
+        'Set-Location lib; Remove-Item x', 'sl lib; Remove-Item x', 'chdir lib && rm -rf x', 'CD lib && rm -rf x', 'cd lib && cd - && rm -rf x',
+        'rm -rf lib/x; cd', 'rm -rf lib/x && (cd /etc && rm -rf .fankeel/tmp/y)', 'true | cd lib && rm -rf x',
+        'cd ' + W + ' && cd && rm -rf lib/x', 'cd ' + W + ' ; rm -rf lib/x', 'cd ' + W + '/lib && cd .. && rm -rf x'])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), 'delete', cwd + ' ' + c);
+    assert.equal(kind('cd /etc && rm -rf .fankeel/tmp/x', MAIN), 'delete');
+    assert.equal(kind('cd /home/u/proj && rm -rf .fankeel/tmp/x', TREE), 'delete');
+    assert.equal(kind('cd ' + W + ' && rm -rf lib/x', TREE), null);
+    assert.equal(kind('cd ' + W + '/lib && rm -rf x', TREE), null);
+    assert.equal(kind('rm -rf /tmp/cd /tmp/sl', MAIN), null);
+});
+
+test('a scratch root alone is not a scratch path: it needs a named segment under it', () => {
+    for (const c of ['rm -rf /tmp/', 'rm -rf /tmp/.', 'rm -rf /tmp/./', 'rm -rf /tmp//', 'rm -rf /tmp/./.', 'rm -rf $TMP/', 'rm -rf $TMP/.', 'rm -rf F:/ymlab/fankeel/.fankeel/tmp/'])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), 'delete', cwd + ' ' + c);
+    // in a worktree the relative form is the worktree's own directory
+    for (const c of ['rm -rf .fankeel/tmp/', 'rm -rf .fankeel/build/', 'rm -rf .fankeel/tmp/.']) assert.equal(kind(c, MAIN), 'delete', c);
+    for (const c of ['rm -rf /tmp/x', 'rm -rf /tmp//x', 'rm -rf .fankeel/tmp/x', 'rm -rf /tmp/./x', 'rm -rf $TMP/x'])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), null, cwd + ' ' + c);
+});
+
+test('git options between git and the subcommand do not hide a hard stop', () => {
+    // a clean inside the agent's own worktree is free, as `git clean -fd` is
+    for (const c of ['git --no-pager clean -fdx', 'git --git-dir=.git --work-tree=src clean -fdx', 'git --git-dir .git clean -fd', 'git -C x --no-pager clean -fd', 'git -c core.x=1 reset --hard HEAD'])
+        assert.equal(kind(c, MAIN), 'delete', c);
+    assert.equal(kind('git clean -fd', TREE), null);
+    assert.equal(kind('git --no-pager clean -fdx', TREE), null);
+    for (const c of ['git --no-pager branch -D x','git --namespace n stash drop', 'git --no-pager worktree remove -f x'])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), 'delete', cwd + ' ' + c);
+    for (const cwd of [MAIN, TREE]) {
+        assert.equal(kind('git --no-pager merge x', cwd), 'merge');
+        assert.equal(kind('git -C x --no-pager merge x', cwd), 'merge');
+        assert.equal(kind('git --no-pager push', cwd), 'push');
+        assert.equal(kind('git --no-pager status', cwd), null);
+        assert.equal(kind('git --no-pager log --oneline', cwd), null);
+    }
+});
+
+test('an escaped quote does not open a quoted span that hides a command', () => {
+    for (const c of ['echo \\"; rm -rf /home/u; echo \\"', "echo \\'; rm -rf /home/u; echo \\'",
+        'echo `"; rm -rf /home/u; echo `"', "echo `'; rm -rf /home/u; echo `'"])
+        for (const cwd of [MAIN, TREE]) assert.equal(kind(c, cwd), 'delete', cwd + ' ' + c);
+    for (const cwd of [MAIN, TREE]) {
+        assert.equal(kind('echo "a \\" b"', cwd), null);
+        assert.equal(kind('git commit -m "rm -rf x"', cwd), null);
+        assert.equal(kind("git commit -m 'rm -rf x'", cwd), null);
+    }
 });
