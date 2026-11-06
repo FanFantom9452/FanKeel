@@ -102,6 +102,24 @@ test('a paired phone attaches, says, is refused a second message, and detaches',
     }
 });
 
+test('phone.json reads the TokenBar from the session\'s recorded config dir, not the station\'s', async () => {
+    const f = fixture();
+    const other = path.join(path.dirname(f.cfg), 'cfg-b');
+    registry.writeSession(f.r1, SID, { task: 't', stage: 'build', route: ['survey', 'build'], active: true, claims: [],
+        started: '2026-10-22T08:00:00.000Z', updated: new Date().toISOString(), configDir: other });
+    const proj = path.join(other, 'projects', 'ws');
+    fs.mkdirSync(proj, { recursive: true });
+    fs.writeFileSync(path.join(proj, SID + '.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', usage: { input_tokens: 1000, cache_read_input_tokens: 41000 } } }) + '\n');
+    const s = await start(f, fakeTailscale());
+    try {
+        const r = await request(s.url + 'station/phone.json?id=' + SID, { headers: Object.assign({ cookie: f.cookie }, TAILNET) });
+        assert.equal(r.status, 200, r.text);
+        assert.equal(JSON.parse(r.text).context && JSON.parse(r.text).context.tokens, 42000);
+    } finally {
+        s.close();
+    }
+});
+
 test('attach refuses a session that is not running', async () => {
     const f = fixture();
     // A registry row with no Claude Code process behind it: on the station, not live.

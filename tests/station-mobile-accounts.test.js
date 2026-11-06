@@ -51,6 +51,15 @@ test('rc-seen keeps a session\'s account, so an ended one still shows it', () =>
     assert.deepEqual(rcseen.note(cfg, [], NOW + 1000).map((r) => [r.id, r.accountId]), [['x', B]]);
 });
 
+test('rc-seen keeps a known account when a later sighting could not read one', () => {
+    const cfg = tmp('fankeel-rcseen-acct-');
+    const x = { id: 'x', kind: 'unreg', name: 'X', cwd: '/x', entrypoint: 'cli', task: '' };
+    rcseen.note(cfg, [Object.assign({ accountId: B }, x)], NOW);
+    rcseen.note(cfg, [Object.assign({ accountId: null }, x)], NOW + 60e3);
+    assert.equal(rcseen.find(cfg, 'x').accountId, B);
+    assert.equal(rcseen.find(cfg, 'x').last, NOW + 60e3);
+});
+
 test('unregModel carries the account', () => {
     const u = { id: 'u', cwd: '/w', entrypoint: 'cli', name: 'u', status: 'busy', bridge: false, started: NOW, accountId: B };
     assert.equal(mobile.unregModel(u, [], NOW, 'office', true).accountId, B);
