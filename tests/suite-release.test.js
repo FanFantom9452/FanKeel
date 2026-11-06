@@ -60,6 +60,13 @@ test('unbumped names the changed file and the old number when code changed since
   assert.match(release.unbumped(dir), /a\.js changed since .*chore: 0\.1\.0.*still says 0\.1\.0.*--no-release/s);
 });
 
+test('unbumped is null on a fk/ branch even when code changed since the release @slow', () => {
+  const dir = repo('0.1.0');
+  git(dir, ['checkout', '-q', '-b', 'fk/abcdef01']);
+  codeChange(dir, 'a.js');
+  assert.equal(release.unbumped(dir), null);
+});
+
 test('a .md-only change since the release is not a code change @slow', () => {
   const dir = repo('0.1.0');
   fs.writeFileSync(path.join(dir, 'notes.md'), 'x\n');
