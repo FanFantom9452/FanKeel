@@ -25,4 +25,7 @@ test('the three rule files say no render.json is not a reason to skip, and name 
         assert.ok(t.includes('is not a reason to skip the render reviewer'), f);
         assert.ok(!t.includes('render skipped'), f);
     }
+    for (const f of ['skills/fankeel-build/SKILL.md', 'skills/fankeel-verify/SKILL.md']) {
+        assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes('no way past'), f);
+    }
 });

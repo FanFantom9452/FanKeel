@@ -1455,11 +1455,13 @@ test('no skill page calls four dispatches a ceiling', () => {
 // docs/90-agent/plans/2026-10-15-render-gate-design.md §1.
 test('build and verify name --render, and neither names a skip ruling', () => {
   const build = read('fankeel-build').replace(/\s+/g, ' ');
+  assert.ok(build.includes('no way past'), 'build must say the render reviewer has no way past');
   assert.match(build, /--render <file> complete <n>/);
   assert.match(build, /`task\.js stage <next> --session <id> --render <file>`/);
   assert.doesNotMatch(build, /render skipped/);
   assert.doesNotMatch(build, /recorded once at the top of the ledger/);
   const verify = read('fankeel-verify').replace(/\s+/g, ' ');
+  assert.ok(verify.includes('no way past'), 'verify must say the render reviewer has no way past');
   assert.match(verify, /--render <file> fix/);
   assert.doesNotMatch(verify, /render skipped/);
 });

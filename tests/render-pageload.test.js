@@ -6,7 +6,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { findBrowser } = require('../lib/browser.js');
-const { pollUp, collector, failure, okStatus } = require('../lib/pageload.js');
+const { pollUp, collector, failure, okStatus, waitReady } = require('../lib/pageload.js');
 const tmp = require('./tmp.js');
 
 const RENDER = path.join(__dirname, '..', 'scripts', 'render.js');
@@ -33,6 +33,14 @@ test('pollUp gives up at once on a URL that cannot parse, since waiting never fi
     assert.equal(r.ok, false);
     assert.match(r.reason, /not a URL/);
     assert.equal(asked, 0);
+});
+
+test('waitReady with a ready selector settles once it appears and throws naming it when it never does', async () => {
+    let calls = 0;
+    const appears = { send: async () => ({ result: { value: ++calls >= 3 } }) };
+    assert.deepEqual(await waitReady(appears, '#app', { sleep: async () => {} }), { settled: true });
+    const never = { send: async () => ({ result: { value: false } }) };
+    await assert.rejects(waitReady(never, '#gone', { sleep: async () => {}, timeoutMs: 0 }), /ready selector #gone did not appear/);
 });
 
 test('a blank page and a redirect to a login page are failures; a page with text is not', () => {

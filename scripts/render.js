@@ -72,10 +72,9 @@ const stable = require('../lib/stable.js');
 // flag (--a11y, --stress, --states) whose result lands in <stem>.<key>.json
 // and in that cell's index.json row; its `findings` are what the reviewer turns into fixes. They run after the last step, the shot and the
 // DOM dump, in `order` (default 0; --stress is last because it rewrites the page).
-function loadProbes() {
-    const dir = path.join(__dirname, '..', 'lib', 'probes');
+function loadProbes(dir = path.join(__dirname, '..', 'lib', 'probes')) {
     let names = [];
-    try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')); } catch (e) { /* none yet */ }
+    try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     return names.map((n) => require(path.join(dir, n))).sort((a, b) => (a.order || 0) - (b.order || 0));
 }
 const PROBES = loadProbes();
@@ -537,4 +536,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { findBrowser, toUrl, connect, centre };
+module.exports = { findBrowser, toUrl, connect, centre, loadProbes };

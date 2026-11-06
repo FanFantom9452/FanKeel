@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { findBrowser, toUrl } = require('../scripts/render.js');
+const { findBrowser, toUrl, loadProbes } = require('../scripts/render.js');
 const tmp = require('./tmp.js');
 
 const CLI = path.join(__dirname, '..', 'scripts', 'render.js');
@@ -205,4 +205,9 @@ test('login without a role says what it needs, and opens nothing', () => {
     const result = spawnSync(process.execPath, [CLI, 'login'], { encoding: 'utf8', env });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /login needs <role> <url-or-file>/);
+});
+
+test("loadProbes reads a missing directory as none and surfaces any other read error", () => {
+    assert.deepEqual(loadProbes(path.join(__dirname, "no-such-probes-dir")), []);
+    assert.throws(() => loadProbes(__filename), (e) => e.code === "ENOTDIR");
 });
