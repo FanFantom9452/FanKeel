@@ -1,0 +1,27 @@
+---
+label: guard
+title: mktemp 變數 rm 放行
+description: 讓 S=$(mktemp -d) 後 rm 該變數在 freeDelete 重新放行，五輪審查的繞法仍攔 — [lib/guard.js](lib/guard.js).
+state: ready
+link: lib/guard.js
+stamp: 2026-11-06
+---
+
+來源：away-queue 實作（2026-11-06）。freeDelete 曾有一道 `NAME=$(mktemp)` 變數放行，五輪審查每輪都找到新的繞法，最後整段拿掉；現在任何 `$VAR` 路徑的 rm（`$TMP/` 除外）都算 delete。
+
+要做成：在 lib/guard.js 的 freeDelete 讓 `S=$(mktemp -d) && … rm -rf "$S"` 這類只刪自己 mktemp 出來的目錄的指令重新放行。
+
+完成條件：這種指令放行，且下列每一種都仍判 delete，各有測試：
+- 變數被改寫：`S=/`、`read S`、`printf -v S`、`mapfile S`、`getopts`。
+- 賦值在引號內。
+- `false && S=$(mktemp -d)`、`false || …`。
+- 賦值在 rm 之後。
+- 賦值在子 shell、管線或 `if` 裡。
+- 括號內夾帶指令：`$(mktemp -d; echo /)`。
+- 變數名大小寫不符：`$s`。
+- `$S/$X` 與 `$S/..`。
+- 用 `;` 串接時 mktemp 失敗讓 $S 為空，`$S/etc` 變成 `/etc`；所以只有 `&&` 串接或不帶後綴的寫法才安全。
+
+## 為什麼還開著
+
+這段放行拿掉了，不是沒做完：lib/guard.js 的 freeDelete 目前只認 SCRATCH 規則，tests/guard-split.test.js 的 mktemp 案例都釘成 delete。要重做得先決定怎麼解析 shell 才不會再出第六個繞法（完整解析或維持攔下），未決。
