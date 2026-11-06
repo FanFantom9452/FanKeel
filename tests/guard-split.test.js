@@ -90,6 +90,8 @@ test('free deletes refuse .. segments, shared-repo deletes in a worktree, and un
     assert.equal(kind('git reset --hard HEAD && rm -rf /tmp/x', TREE), null);
     assert.equal(kind('S=$(mktemp -d) && cp a "$S" && rm -rf "$S"', MAIN), null);
     assert.equal(kind('S=$(mktemp -d /tmp/x.XXXX); rm -rf ${S}/sub', MAIN), null);
+    for (const re of ['read S', 'read -r S', 'printf -v S /', 'mapfile S', 'getopts x S'])
+        assert.equal(kind(`S=$(mktemp -d); ${re}; rm -rf $S`, MAIN), 'delete', re);
     assert.equal(kind('S=$(mktemp -d) && rm -rf $S/../x', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && rm -rf $OTHER', MAIN), 'delete');
     assert.equal(kind('S=$(mktemp -d) && S=/ && rm -rf "$S"', MAIN), 'delete');
