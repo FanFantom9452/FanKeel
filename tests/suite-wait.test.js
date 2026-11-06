@@ -70,6 +70,30 @@ test('--wait with no lock held and no record at the sha says no run is going', (
   assert.match(main(['--session', 'abcdef9a04', '--root', dir, '--wait', 'nope-not-a-ref']).text, /is not a commit in/);
 });
 
+const cli = (session, dir, sha) => {
+  const r = require('node:child_process').spawnSync(process.execPath, [SUITE, '--session', session, '--root', dir, '--wait', sha, '--max', '1'], { env: process.env, encoding: 'utf8' });
+  return r;
+};
+
+test('the CLI exits 3 for a still-running --wait, not the ok-derived 1', () => {
+  const { dir, sha } = repo('abcdef9a06');
+  holdLock('abcdef9a06');
+  try {
+    const r = cli('abcdef9a06', dir, sha);
+    assert.match(r.stdout, /^suite: still running/);
+    assert.equal(r.status, 3);
+  } finally {
+    fs.rmSync(process.env.FANKEEL_SUITE_LOCK, { force: true });
+  }
+});
+
+test('the CLI exits 1 for a --wait with no lock and no record at the sha', () => {
+  const { dir, sha } = repo('abcdef9a07');
+  const r = cli('abcdef9a07', dir, sha);
+  assert.match(r.stdout, /^suite: no run at/);
+  assert.equal(r.status, 1);
+});
+
 test('--wait blocks while the run holds the lock and returns its record once the run ends', { timeout: 60000 }, async () => {
   const { dir, sha } = repo('abcdef9a05');
   holdLock('abcdef9a05');

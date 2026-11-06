@@ -543,8 +543,8 @@ in one response: the fast suite in the background —
 which skips the tests named `@slow`; land runs them — and the one whole-branch
 review. Run docs-check below yourself meanwhile, then block in the foreground on
 `node <plugin>/scripts/suite.js --session <id> --wait <sha>`; on `still running`
-run it again. Take the three returns together before changing anything. docs-check only reads, but its tier 1 rewrite and tier 2 round start once the suite has returned, so no page
-changes under a running suite. A red suite is this stage's own — the failing
+run it again. Take the three returns together before changing anything: tier 1's rewrite and tier 2's round wait for the suite, so no page
+changes under a running suite. `suite.json` carries each run's `ms`. A red suite is this stage's own — the failing
 test names are in `suite.json`'s `failed` — and so are the review's findings:
 both go into one `fankeel:fankeel-fixer` round with tier 2's. When that round
 changes anything but `.md`, run `suite.js --fast` once more; a round that touched only `.md` needs none.
