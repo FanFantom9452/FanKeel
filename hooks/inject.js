@@ -22,6 +22,7 @@ const badge = require('../lib/badge.js');
 const station = require('../lib/station.js');
 const context = require('../lib/context.js');
 const { render, renderInit, renderMachine, PLUGIN_ROOT } = require('../lib/render.js');
+const { pendingNote } = require('../lib/tunenote.js');
 const { guardMode, sharedWith, headAt } = require('../lib/guard.js');
 const { queuedOf, queuedScript, queuedLine } = require('../lib/queued.js');
 const { positionIn, controlling } = require('../lib/stages.js');
@@ -324,6 +325,14 @@ function main(raw) {
     const block = (short && renderMachine({ mine: { sessionId, data: mine }, profile, transcript: payload.transcript_path, root }))
         || render({ mine: { sessionId, data: mine }, others: alive, now, root, launch, transcript: payload.transcript_path, unclaimed, profile, serve });
 
+    // docs/90-agent/todo/mockup-tune-1.md: tune requests the mockup toolbar
+    // queued while this session waited on a question.
+    let tune = '';
+    try {
+        const note = pendingNote(root, PLUGIN_ROOT, now);
+        if (note) tune = '\n' + note;
+    } catch (e) { /* housekeeping */ }
+
     // Output first, side effects after. A failure while refreshing a timestamp or
     // writing a statusline flag must not cost the injection, which is the only
     // reason this process was started. The scan above is not a side effect: it
@@ -331,7 +340,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: block + (back ? '\n' + BACK : '') + queued,
+            additionalContext: block + (back ? '\n' + BACK : '') + queued + tune,
         },
     }));
 

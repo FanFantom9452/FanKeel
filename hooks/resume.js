@@ -20,7 +20,8 @@
 const fs = require('node:fs');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { renderResume } = require('../lib/render.js');
+const { renderResume, PLUGIN_ROOT } = require('../lib/render.js');
+const { pendingNote } = require('../lib/tunenote.js');
 const profileLib = require('../lib/profile.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { handoffPath, answerPath, writeAnswer, readGate, answersGate, withCheckout, dirFor } = require('../lib/handoff.js');
@@ -102,6 +103,10 @@ function main(raw) {
     if (boardNote) {
         try { boardEdit.markSent(dir); } catch (e) { boardFail(e, 'marked sent'); }
     }
+    try {
+        const tune = pendingNote(root, PLUGIN_ROOT, Date.now());
+        if (tune) context = context ? context + '\n' + tune : tune;
+    } catch (e) { /* housekeeping */ }
     if (leaving) {
         const go = 'fankeel: the user is leaving and wants the work to go on. Do not stop or wait here: carry on to the next question that needs them. hooks/gate.js holds that question back, and the session compacts when that turn ends.';
         context = context ? context + '\n' + go : go;
