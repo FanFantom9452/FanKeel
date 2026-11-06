@@ -22,13 +22,12 @@ const path = require('node:path');
 const util = require('node:util');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { handoffPath, commitPath, ledgerCommitPath, answerPath, awaitHandoff, newestCommit, launched, caseOfPrompt, promptOf, workflowOf, readGate, withCheckout } = require('../lib/handoff.js');
+const { handoffPath, commitPath, ledgerCommitPath, answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, caseOfPrompt, promptOf, workflowOf, readGate, withCheckout } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { configDirOf } = require('../lib/profile.js');
 const { readServeRecord, probe } = require('../lib/serve.js');
-const { alive } = require('../lib/suitelock.js');
 
 const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--agent <id>]';
 const COMMIT_SCRIPT = path.join(__dirname, 'commit.js').replace(/\\/g, '/');
@@ -134,6 +133,8 @@ function waitFor(opts, env) {
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000,
         stage: data.stage, session: opts.session, configDir: data.configDir || configDirOf(env),
         waiting: () => (own ? launched(own) : []),
+        handedBack: own ? () => handedBack(own, since) : null,
+        workflow: () => Boolean(workflowOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
     };
 }
@@ -246,21 +247,7 @@ function already(root, sessionId, handoff) {
     }
 }
 
-// controller-1: one waiter per in-flight mark. A controller that ran await
-// again before the last one returned stacked two, and the old ones kept
-// printing after the stage was over. The first waiter writes
-// `<handoff>.await` with its pid; a second one that finds a live pid there
-// prints one line and exits 0. A marker whose pid is gone counts as none.
-//
-// await-5: a marker held by a live waiter for another agent is no waiter for
-// this one. On 2026-10-01 a stopped brain's waiter outlived its brain, and every
-// await for the brain sent after it read `already awaiting <the old agent>`.
-// Either side with no agentId reads as it always did.
-function holder(file, agentId) {
-    const m = readObject(file);
-    if (!m || !alive(m.pid)) return null;
-    return m.agentId && agentId && m.agentId !== agentId ? null : m;
-}
+// controller-1 / await-5: one waiter per in-flight mark — holder() lives in lib/handoff.js.
 
 // await-11: whether the agent this waiter watched has come back. Its mark goes
 // when the await that read its handoff clears it (main, below) or when

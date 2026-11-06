@@ -346,6 +346,10 @@ test('await.js clears a group brain whose caseOf failed on handoff, and still le
     assert.deepEqual(registry.inflights(registry.readSession(f.root, SID)).map((m) => m.agentId), ['c1'], 'the close mark stays; both group marks clear');
 });
 
+// The brain's own successful SubagentHandback: a written handoff alone waits for it.
+const handBack = () => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'hb', name: 'SubagentHandback', input: { message: 'x' } }] } }) + '\n'
+    + JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'hb', content: [{ type: 'text', text: '{"success":true}' }] }] } }) + '\n';
+
 // TODO 〔await〕: on 09-30 a live `build close` brain's mark carried `group: 6`
 // and no `kind`, so await watched build-g6.md. By the time await runs the
 // brain's own transcript exists, so await reads the case off its line 1; a
@@ -357,8 +361,8 @@ test('await.js reads the case off a build brain\'s own transcript when its mark 
     ] });
     const dir = path.join(f.config, 'projects', 'F--x', SID);
     at(path.join(f.config, 'projects', 'F--x', SID + '.jsonl'), Date.now());
-    at(path.join(dir, 'subagents', 'agent-c6.jsonl'), Date.now(), JSON.stringify({ message: { role: 'user', content: 'build close for this plan.' } }) + '\n');
-    at(path.join(dir, 'subagents', 'agent-g7.jsonl'), Date.now(), JSON.stringify({ message: { role: 'user', content: 'build group 2: tasks 3, 4.' } }) + '\n');
+    at(path.join(dir, 'subagents', 'agent-c6.jsonl'), Date.now(), JSON.stringify({ message: { role: 'user', content: 'build close for this plan.' } }) + '\n' + handBack());
+    at(path.join(dir, 'subagents', 'agent-g7.jsonl'), Date.now(), JSON.stringify({ message: { role: 'user', content: 'build group 2: tasks 3, 4.' } }) + '\n' + handBack());
     const plain = path.join(f.task, 'build.md').split(path.sep).join('/');
     const g7 = path.join(f.task, 'build-g7.md').split(path.sep).join('/');
     at(plain, Date.now());
