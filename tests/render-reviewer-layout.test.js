@@ -32,3 +32,11 @@ test('overflow and overlap make a fix; clipped is listed, not counted', () => {
     assert.match(AGENT, /`fix` when any cell is `missing`, `contradicted` or `added`, or any `layout` lists an `overflow` or an `overlap`/);
     assert.match(AGENT, /`clipped` is listed among the fixes and never decides the disposition/);
 });
+
+test('probe findings are fixes: a11y, stress and states', () => {
+    assert.match(AGENT, /Add `--a11y` to every shot of the change\./);
+    assert.match(AGENT, /run the same `--config` once more with `--stress`/);
+    assert.match(AGENT, /shoot the mockup with `--states`/);
+    assert.match(AGENT, /any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix/);
+    assert.match(AGENT, /or any probe finding/);
+});
