@@ -526,7 +526,8 @@
     }
     // The account chips under the title (m-account-filter), only while two accounts or more are open:
     // 全部, then each account, its whole name on the chip; a named one with nothing open disabled; the
-    // unreadable one in the error colour. While a paired computer is still in state 'wait' its rows
+    // unreadable one in the error colour. With one account open there are no chips, only its whole
+    // name in one line (m-acf-one) when the row badge has to cut it (over 10 characters). While a paired computer is still in state 'wait' its rows
     // have not arrived, so the counts are marked loading.
     function acctFilter(m, u, rows) {
         if (!known(m)) return '';

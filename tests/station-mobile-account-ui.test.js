@@ -85,9 +85,55 @@ test('an unreadable account is the error state; a computer still loading marks t
     assert.match(h, /<p class="m-acf-wait"/);
 });
 
-test('RC rows carry the badge too', () => {
-    const m = M({ tasks: [task('t1', A)], rc: { live: [Object.assign(ur('u9', B), { kind: 'unreg' })], ended: [] } });
+test('RC rows carry the badge too, on a phone where only rc.live carries an account', () => {
+    const m = M({ tasks: [task('t1', null)], rc: { live: [Object.assign(ur('u9', B), { kind: 'unreg' })], ended: [] } });
     assert.match(P.screen(m, P.parseRoute('#/rc'), NOW, APP), /data-block="m-rc-live"[\s\S]*?data-block="m-account-badge"/);
+});
+
+test('a gate row (等你答) carries the badge', () => {
+    const h = home(M({ tasks: [task('g1', A, { gate: true, state: 'gate' }), task('t1', A)] }));
+    const ask = h.slice(h.indexOf('data-block="m-home-ask"'), h.indexOf('data-block="m-row-compact"'));
+    assert.match(ask, /T g1[\s\S]*?data-block="m-account-badge"/);
+});
+
+const STOP = (o) => M(Object.assign({ tasks: [task('t1', A)], stopped: [task('s1', B, { gate: true, state: 'stopped' })] }, o));
+
+test('a stopped row is counted on its account\'s chip', () => {
+    assert.match(home(STOP()), /<a href="#\/\?a=1e4feb89" data-acct="1e4feb89">[\s\S]*?<b class="n">1<\/b>/);
+});
+
+test('a pick hides another account\'s stopped row and keeps its own', () => {
+    const m = STOP({ tasks: [task('t1', A), task('t2', B)] });
+    assert.doesNotMatch(home(m, '#/?a=904971ae'), /T s1/);
+    assert.match(home(m, '#/?a=1e4feb89'), /T s1/);
+});
+
+test('with a computer picked, every account chip keeps m= in its link', () => {
+    const h = home(TWO(), '#/?m=office');
+    assert.match(h, /<a href="#\/\?m=office&amp;a=1e4feb89" data-acct="1e4feb89">/);
+    assert.match(h, /<a href="#\/\?m=office" data-acct="" aria-current="true">/);
+});
+
+test('帳號不明 sorts last even with the most rows', () => {
+    const h = home(M({ tasks: [task('t1', null), task('t2', null), task('t3', A)] }));
+    assert.ok(h.indexOf('data-acct="904971ae"') > 0);
+    assert.ok(h.indexOf('data-acct="904971ae"') < h.indexOf('data-acct="unknown"'));
+});
+
+test('帳號不明 picked with no such row says so in its own words', () => {
+    const h = home(TWO(), '#/?a=unknown');
+    assert.match(h, /<p class="m-acf-none" role="status"><span>現在沒有帳號不明的 session。<\/span>/);
+});
+
+test('a pick that empties every list still shows 未登記 with its header, not the empty page', () => {
+    const h = home(M({ tasks: [task('t1', A)], unregistered: [ur('u1', B)], accounts: { aaaaaaaa: '舊帳號' } }), '#/?a=aaaaaaaa');
+    assert.match(h, /data-block="list-unregistered"[\s\S]*?<p class="ur-none" role="status">/);
+    assert.doesNotMatch(h, /class="empty"/);
+});
+
+test('a pick while one account is open is ignored', () => {
+    const h = home(M({ tasks: [task('t1', B)] }), '#/?a=904971ae');
+    assert.match(h, /T t1/);
 });
 
 test('the css: a scale padding, hover, active, disabled, loading and error states, logical margins', () => {

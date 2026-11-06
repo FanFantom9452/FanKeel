@@ -10,6 +10,9 @@
 // and answering (a running task, a held gate for 等你, a CLI row, RC connected and ended), and
 // `laptop` paired but offline, seen two hours ago (its rows as `was`, 最後看到). Tailscale and
 // the other computers are fakes, as in tests/station-peers.test.js; nothing leaves the machine.
+// Accounts (the phone's badge and chips): office signs in as ACCT_A, named in station.accounts with
+// a name over 10 characters; lab and laptop run under ACCT_B, left unnamed; lab-run-1's account
+// could not be read (accountId null, the 帳號不明 state).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -23,24 +26,26 @@ const SELF = 'office.fake.ts.net';
 const LAB = 'lab.fake.ts.net';
 const LAPTOP = 'laptop.fake.ts.net';
 const min = (m) => Date.now() - m * 60e3;
+const ACCT_A = '904971ae-67f6-40eb-839b-7a71c3008edd';
+const ACCT_B = '1e4feb89-d534-453c-933a-d6fdfabaec86';
 
 const task = (id, o) => Object.assign({ id, root: 'D:\\lab\\proj', task: 'task ' + id, project: 'proj', stage: 'build', route: ['survey', 'build', 'verify'], gate: false, updated: min(3), state: 'running', attached: false, background: [], last: null, holdUntil: null }, o);
 const unreg = (id, o) => Object.assign({ id, cwd: 'D:\\work\\' + id, entrypoint: 'cli', name: '', status: 'idle', bridge: false, started: min(40) }, o);
 
 function labBody() {
-    const gate = { id: 'lab-gate-1', root: 'D:\\lab\\Jussay-ASR', task: '仿 Breeze ASR 25 的 Whisper 繁中聽寫模型微調', project: 'Jussay-ASR', stage: 'design', route: ['survey', 'design', 'plan', 'build'] };
+    const gate = { id: 'lab-gate-1', root: 'D:\\lab\\Jussay-ASR', task: '仿 Breeze ASR 25 的 Whisper 繁中聽寫模型微調', project: 'Jussay-ASR', stage: 'design', route: ['survey', 'design', 'plan', 'build'], accountId: ACCT_B };
     return {
         host: 'lab', at: Date.now(), device: null, others: [],
         gates: [Object.assign({}, gate, { questions: [{ question: '評估集要用 Common Voice 19 的 zh-TW 還是自己錄的 200 句？', options: [{ label: 'Common Voice 19' }, { label: '自己錄的 200 句' }] }], since: min(4), until: Date.now() + 22 * 60e3 })],
         tasks: [
             task('lab-gate-1', Object.assign({}, gate, { gate: true, state: 'gate', updated: min(4) })),
-            task('lab-run-1', { root: 'F:\\ymlab\\SBIR\\ProjectWorkspace', task: '期中報告的實驗數據表重跑', project: 'Trovara', updated: min(2) }),
+            task('lab-run-1', { root: 'F:\\ymlab\\SBIR\\ProjectWorkspace', task: '期中報告的實驗數據表重跑', project: 'Trovara', updated: min(2), accountId: null }),
         ],
         stopped: [], done: [],
-        unregistered: [unreg('lab-cli-1', { cwd: 'D:\\lab\\notebooks', name: '整理 WER 圖表', status: 'busy', bridge: true, started: min(25) })],
+        unregistered: [unreg('lab-cli-1', { cwd: 'D:\\lab\\notebooks', name: '整理 WER 圖表', status: 'busy', bridge: true, started: min(25), accountId: ACCT_B })],
         rc: {
-            live: [{ id: 'lab-cli-1', kind: 'unreg', task: '', name: '整理 WER 圖表', cwd: 'D:\\lab\\notebooks', entrypoint: 'cli', status: 'busy', started: min(25) }],
-            ended: [{ id: 'lab-rc-old', kind: 'unreg', task: '', name: '下載資料集', cwd: 'D:\\lab\\data', entrypoint: 'claude-desktop', at: min(300) }],
+            live: [{ id: 'lab-cli-1', kind: 'unreg', task: '', name: '整理 WER 圖表', cwd: 'D:\\lab\\notebooks', entrypoint: 'cli', status: 'busy', started: min(25), accountId: ACCT_B }],
+            ended: [{ id: 'lab-rc-old', kind: 'unreg', task: '', name: '下載資料集', cwd: 'D:\\lab\\data', entrypoint: 'claude-desktop', at: min(300), accountId: ACCT_B }],
         },
     };
 }
@@ -48,8 +53,8 @@ function labBody() {
 const LAPTOP_SEEN = min(120);
 const laptopLast = {
     host: 'laptop', at: LAPTOP_SEEN, device: null, others: [], gates: [], stopped: [], done: [],
-    tasks: [task('laptop-run-1', { root: 'C:\\Users\\me\\thesis', task: '論文第三章圖表改版', project: 'thesis', stage: 'verify', updated: LAPTOP_SEEN - 5 * 60e3 })],
-    unregistered: [unreg('laptop-desk-1', { entrypoint: 'claude-desktop', cwd: 'C:\\Users\\me\\notes', name: '讀書會筆記', started: LAPTOP_SEEN - 30 * 60e3 })],
+    tasks: [task('laptop-run-1', { root: 'C:\\Users\\me\\thesis', task: '論文第三章圖表改版', project: 'thesis', stage: 'verify', updated: LAPTOP_SEEN - 5 * 60e3, accountId: ACCT_B })],
+    unregistered: [unreg('laptop-desk-1', { entrypoint: 'claude-desktop', cwd: 'C:\\Users\\me\\notes', name: '讀書會筆記', started: LAPTOP_SEEN - 30 * 60e3, accountId: ACCT_B })],
     rc: { live: [], ended: [] },
 };
 
@@ -79,6 +84,9 @@ function seed(cfg) {
     // An empty roots.json: no first-run drive scan, and no real registry on the page.
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), '{}\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
+    if (!profile.write(profile.machineFile(cfg), 'station.accounts', ACCT_A.slice(0, 8) + '=研究室共用帳號-第一組').ok) throw new Error('station.accounts not written');
+    // This config dir's signed-in account, the one every office row runs under.
+    fs.writeFileSync(path.join(cfg, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: ACCT_A } }));
     // lib/live.js reads Claude Code's sessions/<pid>.json and keeps only running pids: this one.
     // Each cwd is walked up for a registry (lib/station.js discover), so none sits on a real drive's tree.
     const live = [
@@ -87,7 +95,7 @@ function seed(cfg) {
         { sessionId: 'office-cli-2', cwd: 'Z:\\fake\\site', entrypoint: 'cli', name: '部落格 RSS 修正', status: 'busy', startedAt: min(8) },
     ];
     live.forEach((s, i) => fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify(Object.assign({ pid: process.pid }, s))));
-    fs.writeFileSync(path.join(cfg, 'fankeel', 'rc-seen.json'), JSON.stringify({ sessions: [{ id: 'office-rc-old', kind: 'unreg', name: '整理照片', cwd: 'Z:\\fake\\photos', entrypoint: 'claude-desktop', task: '', last: min(180) }] }));
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'rc-seen.json'), JSON.stringify({ sessions: [{ id: 'office-rc-old', kind: 'unreg', name: '整理照片', cwd: 'Z:\\fake\\photos', entrypoint: 'claude-desktop', task: '', last: min(180), accountId: ACCT_A }] }));
     fs.writeFileSync(path.join(cfg, 'fankeel', 'peers.json'), JSON.stringify({ peers: [
         { dnsName: LAB, name: 'lab', token: 'L'.repeat(43), paired: min(7 * 1440), seen: null, last: null },
         { dnsName: LAPTOP, name: 'laptop', token: 'P'.repeat(43), paired: min(7 * 1440), seen: LAPTOP_SEEN, last: laptopLast },
