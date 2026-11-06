@@ -247,8 +247,6 @@ function already(root, sessionId, handoff) {
     }
 }
 
-// controller-1 / await-5: one waiter per in-flight mark — holder() lives in lib/handoff.js.
-
 // await-11: whether the agent this waiter watched has come back. Its mark goes
 // when the await that read its handoff clears it (main, below) or when
 // hooks/gate.js confirms the gate. A waiter with no agent cannot tell.
