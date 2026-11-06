@@ -30,7 +30,7 @@ return which of these was missing. Where the brief also names the user map
 `render.json` does not spell the same is `disposition: recapture`, one line
 naming both spellings.
 
-Add `--layout` to every shot below. Each guest row of `index.json` then
+Add `--layout` to every shot below. Every role's row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
 (a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition.
@@ -101,6 +101,15 @@ a markdown table, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
 `keep:` naming what a fix must not dilute. No praise, no summary: every line
 you return stays in the parent's context for the rest of its session.
+
+The second non-blank line is `quality: ship`, `quality: polish` or `quality: rework`,
+judged from the shots alone against `skills/fankeel-design/design-guide.md`, the
+items of `skills/fankeel-design/catalog/exclude.json` whose `check: "review"` is set,
+and the lint output the brief carries (the lines `design-lint.js` printed). `polish` lists at most 5 fixes, one
+line each beginning `polish:`, applied once and checked once more; `rework` is put to the
+user before anything is changed. A look the ask names is never an objection: quote the
+ask when you leave a rule unraised for that reason. A review that cannot be made
+(no shot) is `quality: rework` with the reason, never `ship`.
 
 ## Refusals
 
