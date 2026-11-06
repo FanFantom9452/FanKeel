@@ -79,6 +79,7 @@ function bootGate() {
     const send = { disabled: true };
     const radio = { name: 'q0', value: '__other', checked: false };
     const own = { name: '', value: '', id: 'gc-own0', style: {}, getAttribute: (a) => (a === 'data-own' ? '0' : null) };
+    radio.closest = (s) => (s === '#gate-card' ? form : null);
     const label = { querySelector: (s) => (s === 'input[value="__other"]' ? radio : null) };
     const form = { getAttribute: (a) => (a === 'data-id' ? ID : null), querySelectorAll: () => [radio, own], querySelector: () => send };
     own.closest = (s) => (s === 'label' ? label : s === '#gate-card' ? form : null);
@@ -93,11 +94,12 @@ function bootGate() {
     const win = {
         document: doc, location: { hash: '#/s/' + ID }, navigator: { language: 'zh-TW', userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/141.0 Mobile Safari/537.36' },
         localStorage: { getItem: () => null, setItem() {} }, addEventListener: listen('win'), setInterval() {}, setTimeout, URLSearchParams,
-        fetch: (url) => reply(url === '/station/mobile.json' ? { host: 'h', at: NOW, device: null, gates: [], tasks: [], stopped: [], done: [] } : one),
+        fetch: (url, o) => (o && o.method === 'POST' ? Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve('u/1.png') })
+            : reply(url === '/station/mobile.json' ? { host: 'h', at: NOW, device: null, gates: [], tasks: [], stopped: [], done: [] } : one)),
         FK_DIAGRAM: { fence: () => '<figure class="dg"></figure>', draw: (r, o) => draws.push(o) },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.js'), 'utf8'), { window: win });
-    return { send, own, draws, fire: (type, e) => (on.doc[type] || []).forEach((fn) => fn(e)) };
+    return { send, own, radio, draws, fire: (type, e) => (on.doc[type] || []).forEach((fn) => fn(e)) };
 }
 
 test('typing in the own-answer box enables the send button through the document input listener', async () => {
@@ -112,5 +114,24 @@ test('a diagram mark written into the own-answer box enables the send button', a
     const page = bootGate();
     await settle();
     page.draws[page.draws.length - 1].onMark([{ fig: 0, id: 'A', label: 'Start' }]);
+    assert.equal(page.send.disabled, false);
+});
+
+test('ticking the own-answer radio enables the send button through the document change listener', async () => {
+    const page = bootGate();
+    await settle();
+    page.own.value = '自己的答案';
+    page.radio.checked = true;
+    page.fire('change', { target: page.radio, type: 'change' });
+    assert.equal(page.send.disabled, false);
+});
+
+test('a photo uploaded into the own-answer box enables the send button', async () => {
+    const page = bootGate();
+    await settle();
+    const pic = { files: [{ type: 'image/png' }], id: 'x', getAttribute: (a) => (a === 'data-pic' ? '' : null), closest: (s) => (s === 'fieldset' ? { querySelector: () => page.own } : null) };
+    page.fire('change', { target: pic, type: 'change' });
+    await settle();
+    assert.equal(page.own.value, '[圖片] u/1.png');
     assert.equal(page.send.disabled, false);
 });
