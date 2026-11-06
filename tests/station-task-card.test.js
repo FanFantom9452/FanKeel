@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const cp = require('node:child_process');
 const registry = require('../lib/registry.js');
 const station = require('../lib/station.js');
 const V = require('../assets/station/station.js');
@@ -24,6 +25,8 @@ async function rows(extra) {
     const r = path.join(base, 'ws');
     fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
     registry.ensureLayout(r);
+    cp.execFileSync('git', ['-C', r, 'init', '-q', '-b', 'main']);
+    cp.execFileSync('git', ['-C', r, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base']);
     const now = Date.now();
     registry.writeSession(r, SID, Object.assign({ task: 't', project: 'ws', stage: 'land', route: ['build', 'land'], active: false, claims: [],
         started: new Date(now - 3600e3).toISOString(), updated: new Date(now - 60e3).toISOString(), configDir: cfg }, extra));
