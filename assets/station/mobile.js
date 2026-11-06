@@ -1792,6 +1792,7 @@
             if (!own) return;
             own.value = markText(own.value, list);
             typed({ target: own, type: 'input' });
+            gateChanged({ target: own });
         }
         // After .cv is written: the figures over the gate card drawn, with the nodes this gate had marked put back.
         function drawDiagrams() {
@@ -2237,6 +2238,7 @@
             shrink(win, el.files[0]).then(function (b) { return upload(b, p); }).then(function (where) {
                 box.value += (box.value ? '\n' : '') + '[圖片] ' + where;
                 typed({ target: box, type: 'input' });
+                gateChanged({ target: box });
             }).catch(function (err) { st.ui.note = err && err.refused ? err.message : t('gate.failed'); draw(); });
         });
         d.addEventListener('input', typed);

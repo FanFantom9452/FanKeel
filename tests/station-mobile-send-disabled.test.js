@@ -65,3 +65,52 @@ test('the browser lays the disabled send button out differently from the enabled
     assert.notEqual(offBg, onBg, 'disabled background differs from enabled');
     assert.notEqual(offInk, onInk, 'disabled text colour differs from enabled');
 });
+
+// The page booted on a gate screen: #gate-card holds a 自己寫 box, its radio and the send button, so the
+// real document listeners (typed, gateChanged) and writeMarks run against the same fake form.
+const vm = require('node:vm');
+const NOW = Date.now();
+const ID = 'aaaaaaaa-5';
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const reply = (body) => Promise.resolve({ status: 200, ok: true, json: () => Promise.resolve(body), text: () => Promise.resolve('') });
+function bootGate() {
+    const on = { doc: {}, win: {} };
+    const listen = (where) => (type, fn) => { (on[where][type] = on[where][type] || []).push(fn); };
+    const send = { disabled: true };
+    const radio = { name: 'q0', value: '__other', checked: false };
+    const own = { name: '', value: '', id: 'gc-own0', style: {}, getAttribute: (a) => (a === 'data-own' ? '0' : null) };
+    const label = { querySelector: (s) => (s === 'input[value="__other"]' ? radio : null) };
+    const form = { getAttribute: (a) => (a === 'data-id' ? ID : null), querySelectorAll: () => [radio, own], querySelector: () => send };
+    own.closest = (s) => (s === 'label' ? label : s === '#gate-card' ? form : null);
+    const app = { innerHTML: '' };
+    const doc = {
+        getElementById: (id) => (id === 'app' ? app : null), documentElement: {}, body: { insertAdjacentHTML() {} }, addEventListener: listen('doc'),
+        querySelector: (s) => (s === '#gc-own0' ? own : s === '.gc-dg' && app.innerHTML.includes('class="gc-dg"') ? {} : null), visibilityState: 'visible',
+    };
+    const one = { id: ID, root: '/w', task: 't5', project: 'proj', stage: 'survey', route: ['survey', 'design'], state: 'gate', attached: false,
+        waiting: null, chat: [], gate: { questions: PLAIN, until: NOW + 760e3 }, diagrams: [{ line: 3, code: 'flowchart TD\n  A["Start"] --> B["Done"]' }], background: [], at: NOW, holdUntil: null, context: null, limits: null };
+    const draws = [];
+    const win = {
+        document: doc, location: { hash: '#/s/' + ID }, navigator: { language: 'zh-TW', userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/141.0 Mobile Safari/537.36' },
+        localStorage: { getItem: () => null, setItem() {} }, addEventListener: listen('win'), setInterval() {}, setTimeout, URLSearchParams,
+        fetch: (url) => reply(url === '/station/mobile.json' ? { host: 'h', at: NOW, device: null, gates: [], tasks: [], stopped: [], done: [] } : one),
+        FK_DIAGRAM: { fence: () => '<figure class="dg"></figure>', draw: (r, o) => draws.push(o) },
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.js'), 'utf8'), { window: win });
+    return { send, own, draws, fire: (type, e) => (on.doc[type] || []).forEach((fn) => fn(e)) };
+}
+
+test('typing in the own-answer box enables the send button through the document input listener', async () => {
+    const page = bootGate();
+    await settle();
+    page.own.value = '自己的答案';
+    page.fire('input', { target: page.own, type: 'input' });
+    assert.equal(page.send.disabled, false);
+});
+
+test('a diagram mark written into the own-answer box enables the send button', async () => {
+    const page = bootGate();
+    await settle();
+    page.draws[page.draws.length - 1].onMark([{ fig: 0, id: 'A', label: 'Start' }]);
+    assert.equal(page.send.disabled, false);
+});
