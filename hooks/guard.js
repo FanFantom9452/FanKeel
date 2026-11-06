@@ -146,11 +146,6 @@ function main(raw) {
             hit = preanswerHit(mine, command, payload.cwd);
             stop = hit ? preanswerStop(mine, command, payload.cwd) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
-        // docs/90-agent/plans/2026-10-10-workflow-gaps-design.md §12: the shell
-        // half of the controlled-stage rule below. The controller's Edit and
-        // Write are refused there; a `sed -i` or a redirect is the same write
-        // by another tool. `agent_id` absent is the main thread. A profile
-        // that cannot be read lets the command through.
         if (!payload.agent_id && AWAIT_CMD.test(command)) {
             let live = null;
             try {
@@ -163,6 +158,11 @@ function main(raw) {
                 return;
             }
         }
+        // docs/90-agent/plans/2026-10-10-workflow-gaps-design.md §12: the shell
+        // half of the controlled-stage rule below. The controller's Edit and
+        // Write are refused there; a `sed -i` or a redirect is the same write
+        // by another tool. `agent_id` absent is the main thread. A profile
+        // that cannot be read lets the command through.
         if (!payload.agent_id && writesFiles(command)) {
             let controlled = false;
             try {
