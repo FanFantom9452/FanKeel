@@ -501,9 +501,8 @@ moment nothing has been surveyed.
 ## While the mode is on
 
 On a typed prompt and after every answered question the hook injects the task,
-its notes, the other live sessions and the current stage's rules and shape; on a
-machine turn (a hand-back or a notification) only the stage's rules and shape,
-short. Follow them, they are not advisory. What `[FANKEEL:CLASH]`, `touched:`,
+its notes, the other live sessions and the stage's rules and shape; a
+hand-back or notification gets the rules and shape alone. Follow them, they are not advisory. What `[FANKEEL:CLASH]`, `touched:`,
 `also in progress:`, `context:` and `gate:` mean, and what to say about each, is
 in [registry.md](../../docs/90-agent/reference/registry.md), `## While the mode is on`.
 

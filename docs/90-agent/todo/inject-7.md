@@ -1,7 +1,7 @@
 ---
 label: inject
 title: 短版回 null 的 hook 測試
-description: 補 tests/inject-machine.test.js：renderMachine 回 null 時 inject.js 要退回全文
+description: 補 hook 層測試：renderMachine 回 null 時 inject 要退回全文
 state: ready
 link: hooks/inject.js
 ---
