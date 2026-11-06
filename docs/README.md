@@ -882,6 +882,7 @@ is corrected by the next one, not by rewriting this.
 | 60 — fankeel 自有圖語法＋Mermaid 轉換器＋自家渲染／編輯：怎麼設計 | [90-agent/judgements/2026-11-05-own-diagram-syntax.md](90-agent/judgements/2026-11-05-own-diagram-syntax.md) — *judged 2026-11-05, fable* |
 | Brief 61 — How do we know the skill slim kept quality; what stops an unattended run; how to review a task that ended … | [90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md](90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md) — *judged 2026-11-05, fable* |
 | 判官 brief：retro-all 產生的 15 則 decision TODO | [90-agent/judgements/2026-11-06-retro-all-decision-todos.md](90-agent/judgements/2026-11-06-retro-all-decision-todos.md) — *judged 2026-11-06, fable* |
+| Brief — 主控 session 的 hook 注入量與 skill 內容，哪些該砍 | [90-agent/judgements/2026-11-06-hook-volume.md](90-agent/judgements/2026-11-06-hook-volume.md) — *judged 2026-11-06, fable* |
 
 ## The five scanners
 
