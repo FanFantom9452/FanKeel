@@ -31,3 +31,11 @@ test('mobile.css: the gate page link, the link row and the mockup button on a pa
     assert.match(CSS, /\n\.gt-links\{display:grid;gap:8px;margin:12px 0 0/);
     assert.match(CSS, /\n\.ov>\.ghost\{[^}]*margin:12px 0 0/);
 });
+
+test('mobile.css: a gate page link is a 44px tap target with 8px between links', () => {
+    const rule = (CSS.match(/\n\.pg-link\{([^}]*)\}/) || [])[1] || '';
+    assert.match(rule, /min-height:44px/);
+    assert.match(rule, /display:(?:inline-flex|flex|block)/);
+    assert.match(rule, /align-items:center/);
+    assert.match(CSS, /\n\.gt-links\{[^}]*gap:8px/);
+});
