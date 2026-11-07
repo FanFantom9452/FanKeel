@@ -36,7 +36,7 @@ function fixture() {
 }
 
 const request = (url, opts, body) => new Promise((resolve, reject) => {
-    const req = http.request(url, opts, (res) => {
+    const req = http.request(url, Object.assign({ agent: false }, opts), (res) => {
         let text = '';
         res.setEncoding('utf8');
         res.on('data', (c) => { text += c; });
