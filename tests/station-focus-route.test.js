@@ -42,6 +42,8 @@ const get = (url) => new Promise((resolve, reject) => {
 
 test('/f/<id>/plan and its focus script answer inside 200 ms, with no station-data.js', async () => {
     const f = fixture();
+    const prev = process.cwd();
+    process.chdir(f.root);
     const s = await serve({ configDir: f.cfg, roots: [f.root], port: 0, idleMs: 60e3, open: false });
     try {
         const idle = await control(s.url);
@@ -62,11 +64,14 @@ test('/f/<id>/plan and its focus script answer inside 200 ms, with no station-da
         assert.equal(box.window.STATION_DETAIL[SID].tasks[0].tasks.length, plantasks.parseTasks(fs.readFileSync(REAL, 'utf8')).length);
     } finally {
         s.close();
+        process.chdir(prev);
     }
 });
 
 test('a session with no entry is 404; a tab the focus page does not draw opens the full station on it', async () => {
     const f = fixture();
+    const prev = process.cwd();
+    process.chdir(f.root);
     const s = await serve({ configDir: f.cfg, roots: [f.root], port: 0, idleMs: 60e3, open: false });
     try {
         assert.equal((await get(s.url + 'station/focus/cdcdcdcd-8888-4888-8888-888888888888.js')).status, 404);
@@ -76,5 +81,6 @@ test('a session with no entry is 404; a tab the focus page does not draw opens t
         assert.equal((await get(s.url + 'f/' + SID + '/gate')).status, 200);
     } finally {
         s.close();
+        process.chdir(prev);
     }
 });
