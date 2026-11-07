@@ -21,6 +21,7 @@
             'sum.a': '<b>{n}</b>等你', 'sum.r': '<b>{n}</b>在跑', 'sum.i': '<b>{n}</b>停', 'sum.aria': '{a} 個等你，{r} 個在跑，{i} 個停下來',
             'ask.qs': '{n} 題', 'ask.open': '打開關卡：{task}，{what}', 'ask.emptyWhy': '有 gate 等你時會列在這裡，分頁上也會掛數字', 'ask.toRun': '看 {n} 個在跑的',
             'sh.one': '回答', 'sh.many': '回答 {n} 題', 'sh.send': '送出 {n} 個答案', 'sh.close': '關閉',
+            'sk.load': '讀取中…',
             'undo.sent': '已送出<b>「{a}」</b>給 {task}', 'undo.s': '{n} 秒', 'undo.go': '復原', 'undo.many': '{n} 個答案',
             'mm.cur': '正在看', 'mm.allWhy': '已連上的合起來 · {n} 個 session', 'mm.aria.all': '全部電腦合起來，{n} 個 session', 'mm.switch': '切到 {name}',
             'mm.add': '新增電腦', 'mm.addWhy': '掃桌機測站上的 QR，或輸入配對碼', 'mm.found': '測站看得到它，還沒配對',
@@ -103,6 +104,7 @@
             'sum.a': '<b>{n}</b> need you', 'sum.r': '<b>{n}</b> running', 'sum.i': '<b>{n}</b> stopped', 'sum.aria': '{a} need you, {r} running, {i} stopped',
             'ask.qs': '{n} questions', 'ask.open': 'Open the gate: {task}, {what}', 'ask.emptyWhy': 'A gate waiting for you is listed here, and the tab shows a count', 'ask.toRun': 'See the {n} running',
             'sh.one': 'Answer', 'sh.many': 'Answer {n} questions', 'sh.send': 'Send {n} answers', 'sh.close': 'Close',
+            'sk.load': 'Loading…',
             'undo.sent': 'Sent <b>"{a}"</b> to {task}', 'undo.s': '{n} s', 'undo.go': 'Undo', 'undo.many': '{n} answers',
             'mm.cur': 'Viewing', 'mm.allWhy': 'Every connected one together · {n} sessions', 'mm.aria.all': 'All computers together, {n} sessions', 'mm.switch': 'Switch to {name}',
             'mm.add': 'Add a computer', 'mm.addWhy': 'Scan the QR on the desktop station, or type the pairing code', 'mm.found': 'The station sees it; not paired yet',
@@ -753,6 +755,12 @@
             + '<span class="ut-s">' + t('undo.s', { n: x.s }) + '</span><button type="button" data-act="undo">' + t('undo.go') + '</button></div>';
     }
 
+    // Guide rule 5: until the first mobile.json arrives, draw the list's shape rather than an empty page.
+    function skelHtml() {
+        var row = '<div class="sk-row"><span class="sk-b sk-t"></span><span class="sk-b sk-m"></span></div>';
+        return '<div class="scr"><div class="pg"><div class="body" role="status" aria-busy="true"><span class="vh">'
+            + t('sk.load') + '</span>' + row + row + row + '</div></div></div>';
+    }
     function homeHtml(m, at, u) {
         var pick = u.pick || null;
         var mc = pick ? (m.machines || []).filter(function (x) { return x.name === pick; })[0] || null : null;
@@ -1474,6 +1482,7 @@
         if (u.mode === 'off') return offHtml(u.host);
         var m = M || {};
         var r = R || parseRoute('');
+        if (M === null && u.mode === 'app' && r.view !== 'chat' && r.view !== 'unreg') return skelHtml();
         var at = num(now) ? now : Date.now();
         if (r.view === 'chat') return chatHtml(m, r.id, at, u, P, r.pane || 'talk', r.machine);
         if (r.view === 'unreg') return unregHtml(m, r, at, u, P);

@@ -63,6 +63,12 @@
 .lv{position:relative;display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--live);flex:none}
 .lv::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:lv 1.8s cubic-bezier(.16,1,.3,1) infinite}
 @keyframes lv{from{transform:scale(1);opacity:.55}to{transform:scale(2.8);opacity:0}}
+.sk-row{display:grid;gap:8px;margin-bottom:8px;padding:16px;min-height:76px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule)}
+.sk-b{display:block;height:16px;border-radius:var(--r-sm);background:var(--inset);animation:sk 1.4s ease-in-out infinite}
+.sk-t{width:62%}
+.sk-m{width:38%;height:12px}
+@keyframes sk{0%,100%{opacity:1}50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sk-b{animation:none}}
 
 /* ---- m-home-a: one list in three groups, 等你答 on top, then what still works, then what has stopped ---- */
 [data-block="m-home-a"] .ab{min-height:56px;padding-top:8px;padding-bottom:2px}
