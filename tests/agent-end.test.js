@@ -106,3 +106,80 @@ test('stops landing at the same moment are all kept', async () => {
   })));
   assert.deepEqual(Object.keys(readEnds(root, SESSION)).sort(), ids);
 });
+
+// 2026-11-04 (task-20261104T042157): a build close brain started the fast
+// suite with run_in_background, ended its turn on it, and was not always woken
+// when it finished. The stop is refused while the shell runs and no handoff
+// or commit file has been written since the brain's dispatch mark.
+const BRAIN = 'b0a1n';
+
+function brainFixture({ ended = false } = {}) {
+  const root = mkTmp('fankeel-agent-end-brain-');
+  const data = { task: 't', claims: [], stage: 'build', active: true, started: '2026-11-04T04:21:57.000Z', updated: new Date().toISOString(),
+    inflight: { stage: 'build', at: Date.now() - 60000, group: 1, kind: 'close', agentId: BRAIN } };
+  fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SESSION + '.json'), JSON.stringify(data));
+  const config = mkTmp('fankeel-cfg-');
+  const transcript = path.join(config, 'projects', 'F--proj', SESSION + '.jsonl');
+  const own = path.join(config, 'projects', 'F--proj', SESSION, 'subagents', 'agent-' + BRAIN + '.jsonl');
+  fs.mkdirSync(path.dirname(own), { recursive: true });
+  fs.writeFileSync(transcript, '');
+  const at = new Date().toISOString();
+  fs.writeFileSync(own, [
+    { type: 'user', timestamp: at, message: { role: 'user', content: 'build close' } },
+    { type: 'assistant', timestamp: at, message: { id: 'm1', role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_s', name: 'Bash', input: { command: 'node scripts/suite.js --session ' + SESSION + ' --fast', description: 'fast suite', run_in_background: true } }] } },
+    { type: 'user', timestamp: at, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_s', content: 'Command running in background with ID: bsh1' }] }, toolUseResult: { backgroundTaskId: 'bsh1' } },
+    { type: 'assistant', timestamp: at, message: { id: 'm2', role: 'assistant', content: [{ type: 'text', text: 'waiting' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const tmpdir = mkTmp('fankeel-agent-end-tmp-');
+  const tasks = path.join(tmpdir, 'claude', 'F--proj', SESSION, 'tasks');
+  fs.mkdirSync(tasks, { recursive: true });
+  fs.writeFileSync(path.join(tasks, 'bsh1.output'), '# pass 120\n' + (ended ? '[exited with code 0]\n' : ''));
+  return { root, data, config, transcript, own, tmpdir };
+}
+
+function stopBrain(f, extra = {}) {
+  return execFileSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ session_id: SESSION, cwd: f.root, hook_event_name: 'SubagentStop', agent_id: BRAIN, agent_type: 'fankeel:fankeel-brain',
+      transcript_path: f.transcript, agent_transcript_path: f.own, last_assistant_message: 'waiting', ...extra }),
+    encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: f.root, CLAUDE_CONFIG_DIR: f.config, TEMP: f.tmpdir, TMP: f.tmpdir, TMPDIR: f.tmpdir }),
+  });
+}
+
+test('a brain that stops with its own background suite still running and no handoff is refused, told which shell and to --wait', () => {
+  const f = brainFixture();
+  const out = JSON.parse(stopBrain(f));
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /`fast suite` \(bsh1, output [^)]*bsh1\.output\)/);
+  assert.match(out.reason, /suite\.js --session \S+ --wait <sha>/);
+  assert.equal(readEnds(f.root, SESSION)[BRAIN], undefined, 'a refused stop is no stop');
+  // The derived transcript path serves where the payload carries none.
+  assert.equal(JSON.parse(stopBrain(f, { agent_transcript_path: undefined })).decision, 'block');
+});
+
+test('the same brain stops freely once the shell ended, once its handoff is written, on the stop after a refusal, and when it is not a brain', () => {
+  assert.equal(stopBrain(brainFixture({ ended: true })), '');
+  const f = brainFixture();
+  assert.equal(stopBrain(f, { stop_hook_active: true }), '');
+  assert.equal(stopBrain(f, { agent_type: 'fankeel:fankeel-reader' }), '');
+  const handoff = handoffPath(f.root, f.data, 'build');
+  fs.mkdirSync(path.dirname(handoff), { recursive: true });
+  fs.writeFileSync(handoff, '# build\n');
+  assert.equal(stopBrain(f), '');
+  assert.ok(readEnds(f.root, SESSION)[BRAIN] > 0);
+});
+
+test('the refusal follows the output path the shell result names, where the harness keeps it under a hashed directory', () => {
+  const f = brainFixture();
+  const hashed = path.join(f.tmpdir, 'claude', '1364a758df1573a4', SESSION, 'tasks', 'bsh1.output');
+  fs.mkdirSync(path.dirname(hashed), { recursive: true });
+  fs.writeFileSync(hashed, '# pass 3\n');
+  fs.rmSync(path.join(f.tmpdir, 'claude', 'F--proj'), { recursive: true });
+  const body = fs.readFileSync(f.own, 'utf8').replace('Command running in background with ID: bsh1',
+    'Command running in background with ID: bsh1. Output is being written to: ' + JSON.stringify(hashed).slice(1, -1) + '. You will be notified');
+  fs.writeFileSync(f.own, body);
+  assert.equal(JSON.parse(stopBrain(f)).decision, 'block');
+  fs.appendFileSync(hashed, '[exited with code 0]\n');
+  assert.equal(stopBrain(f), '');
+});
