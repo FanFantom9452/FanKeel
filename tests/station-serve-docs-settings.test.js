@@ -50,12 +50,19 @@ const request = (url, opts, body) => new Promise((resolve, reject) => {
 async function served(fn) {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
-    const s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false });
+    // serve() gathers from process.cwd(); left at the repo root every request
+    // walks the whole checkout (60 s for this file alone), which stalls the
+    // event loop long enough to reset connections once the suite runs in parallel.
+    const prev = process.cwd();
+    let s = null;
     try {
+        process.chdir(f.r1);
+        s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false });
         await fn(f, (p) => request(s.url + p, { method: 'GET' }), (body) => request(s.url + 'profile', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' } }, body),
             (where, body) => request(s.url + where, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' } }, body));
     } finally {
-        s.close();
+        if (s) s.close();
+        process.chdir(prev);
     }
 }
 const mine = (f, projects) => projects.find((x) => path.resolve(x.dir) === path.resolve(f.r1));
