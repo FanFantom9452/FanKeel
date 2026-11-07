@@ -91,6 +91,7 @@
 .skl-claude{flex-direction:column;gap:8px}
 .skl-claude .skl-b{height:12px}
 .skl-card{display:grid;gap:8px;min-height:76px;margin-bottom:8px;padding:16px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule)}
+.rd-b>.skl{grid-column:3/5}
 .skl-w34{width:34%}
 .skl-w46{width:46%}
 .skl-w62{width:62%}

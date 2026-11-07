@@ -54,3 +54,9 @@ test('a page already held keeps its inline 讀取中… tail, not a skeleton', (
     const h = M.html('abc', { total: 9, state: 'loading', counts: {}, turns: [{ kind: 'user', at: '2026-10-01T10:00:00.000Z', text: 'q' }] }, {});
     assert.ok(h.includes('<span>讀取中…</span>'));
 });
+
+test('a skeleton inside an open stage row spans the bar columns, not the dot column', () => {
+    // .rd-b is a five-column grid; a bare .skl lands in column 1 (14px) and its
+    // cards collapse to narrow boxes. It takes the span .rd-ch takes.
+    assert.match(CSS, /\.rd-b>\.skl\{grid-column:3\/5\}/);
+});
