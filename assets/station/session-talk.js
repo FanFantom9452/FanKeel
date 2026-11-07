@@ -185,6 +185,24 @@
             + '<div class="txf-sc" tabindex="-1"><div class="tx txf-tx">' + rows(h.turns, o.stages, 'fk', false, cur, id) + '</div></div></div></dialog>';
     }
 
+    // Guide rule 5: a wait draws the shape of what is coming, not a sentence.
+    // `label` is the old sentence, kept for screen readers; the bars are
+    // aria-hidden. Always a <div> or <span>, never inside a <p>.
+    function skBar(cls) { return '<span class="skl-b ' + cls + '" aria-hidden="true"></span>'; }
+    function skel(label, kind) {
+        var vh = '<span class="skl-vh">' + label + '</span>';
+        if (kind === 'inline') return '<span class="skl skl-in" role="status" aria-busy="true">' + vh + skBar('skl-s') + '</span>';
+        var rows = kind === 'talk'
+            ? '<div class="skl-turn skl-user">' + skBar('skl-w46') + '</div>'
+                + '<div class="skl-turn skl-claude">' + skBar('skl-w92') + skBar('skl-w84') + skBar('skl-w62') + '</div>'
+                + '<div class="skl-turn skl-user">' + skBar('skl-w34') + '</div>'
+                + '<div class="skl-turn skl-claude">' + skBar('skl-w84') + skBar('skl-w71') + '</div>'
+            : '<div class="skl-card">' + skBar('skl-w62') + skBar('skl-w34') + '</div>'
+                + '<div class="skl-card">' + skBar('skl-w71') + skBar('skl-w46') + '</div>'
+                + '<div class="skl-card">' + skBar('skl-w84') + skBar('skl-w34') + '</div>';
+        return '<div class="skl" role="status" aria-busy="true">' + vh + rows + '</div>';
+    }
+
     function html(id, held, o) {
         o = o || {};
         listen();
@@ -203,7 +221,7 @@
         if (h.total === null || h.total === undefined) {
             return h.state === 'failed'
                 ? '<div class="tkmore" data-block="talk-more"><span>' + loc('stalk.failed', '讀不到對話') + '</span>' + btn(loc('stalk.retry', '重試')) + '</div>'
-                : '<p class="tally">' + loc('stalk.loading', '讀取中…') + '</p>';
+                : skel(loc('stalk.loading', '讀取中…'), 'talk');
         }
         if (h.total === 0) return '<p class="tally">' + loc('stalk.empty', 'transcript 裡沒有可列的對話') + '</p>';
         var all = ALL[id] === true, n = h.turns.length;
@@ -226,7 +244,7 @@
             + dialog(id, h, o) + '</section>';
     }
 
-    var api = { html: html, step: step, EN: EN };
+    var api = { html: html, step: step, skel: skel, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_STALK = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));
