@@ -871,14 +871,17 @@
             return '<div class="cr' + (cur ? ' cur' : '') + (x.state === 'off' ? ' mms-off' : '') + '"><a class="cr-a" href="#/?m=' + esc(x.name || '') + '" data-action="switch-machine"' + (cur ? ' aria-current="true"' : '') + ' aria-label="' + esc(t('mm.switch', { name: x.name || '' })) + '">'
                 + '<span class="cr-b"><span class="cr-1"><span class="cr-t">' + esc(x.name || '') + '</span>' + (cur ? curMark : '') + '</span><span class="cr-2"><span class="mms-d">' + d + '</span>' + st + '</span></span></a></div>';
         }).join('');
+        var solid = true;
         var found = list.filter(function (x) { return (x.state === 'unpaired' || x.refused) && https(x); }).map(function (x) {
             var key = 'mm:' + (x.name || '');
             var open = Boolean(u.open && u.open[key]);
             var id = 'mm-c-' + esc(x.name || '');
+            var cls = open && solid ? 'cta' : 'ghost';
+            if (open) solid = false;
             return '<div class="cr up"><span class="cr-a"><span class="mms-ico">' + ic('laptop') + '</span><span class="cr-b"><span class="cr-t">' + esc(x.name || '') + '</span><span class="mms-new-d">' + t(x.refused ? 'mm.refused' : 'mm.found') + '</span></span></span>'
                 + '<button type="button" class="mms-pair" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '">' + ic('qr') + t('mm.pair') + '</button>'
                 + (open ? '<form class="mm-pair" data-peer-form="' + esc(hostOf(x.url)) + '"><label for="' + id + '">' + t('mm.code', { name: esc(x.name || '') }) + '</label>'
-                    + '<input id="' + id + '" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" inputmode="text"><button type="submit" class="cta">' + t('pair.go') + '</button></form>' : '') + '</div>';
+                    + '<input id="' + id + '" name="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" inputmode="text"><button type="submit" class="' + cls + '">' + t('pair.go') + '</button></form>' : '') + '</div>';
         }).join('');
         function row(key, icon, k, v, side, body) {
             var open = Boolean(u.open && u.open[key]);
@@ -1242,16 +1245,22 @@
             + (end ? '<p class="ov-end"><span class="end">' + ic('flag') + t('done.end') + '</span><span>' + hm(end.at) + '</span></p>' : '') + full(p, 'timeline', m);
     }
 
+    // A cost with its context: its share of the group it sits in, so a bare dollar figure never stands alone.
+    function usdIn(v, total) {
+        return usd(v) + (num(v) && total > 0 ? ' · ' + Math.round(v / total * 100) + '%' : '');
+    }
+
     // 計畫: phone.json carries no plan tasks, so the route — done, in progress, not yet — and the desktop plan page.
     function planInner(p, m, at, u) {
         var route = (p.route || []).filter(function (s) { return typeof s === 'string'; });
         if (!route.length) return empty('pl.empty') + full(p, 'plan', m);
         var cur = route.indexOf(p.stage);
         var done = (m.done || []).filter(function (x) { return x.id === p.id && x.kind === 'stage'; });
+        var total = done.reduce(function (s, x) { return s + (num(x.usd) ? x.usd : 0); }, 0);
         return '<ol class="ov-list">' + route.map(function (s, i) {
             var hit = done.filter(function (x) { return x.stage === s; }).pop();
             var state = hit || (cur >= 0 && i < cur) ? 'done' : i === cur ? 'now' : 'todo';
-            return evRow('pl:' + s, u, ic(state === 'done' ? 'cc' : state === 'now' ? 'activity' : 'clock'), stwI(s), t('pl.' + state), hit ? usd(hit.usd) : '',
+            return evRow('pl:' + s, u, ic(state === 'done' ? 'cc' : state === 'now' ? 'activity' : 'clock'), stwI(s), t('pl.' + state), hit ? usdIn(hit.usd, total) : '',
                 dl([['cc', t('ov.at'), hit ? hm(hit.at) : t('pl.notyet')]]));
         }).join('') + '</ol>' + full(p, 'plan', m);
     }
@@ -1390,12 +1399,12 @@
     }
 
     // A finished stage (m-done-rows): the compact row — task and its USD, then stage · 完成 · project · time.
-    function doneRow(x, m) {
+    function doneRow(x, m, dayTotal) {
         var st = x.kind === 'end' ? '<span class="end-s dn fin">' + ic('flag') + t('done.end') + '</span>'
             : stw(x.stage) + '<span class="end-s dn">' + ic('cc') + t('done.dn') + '</span>';
         var tag = here(m, x) ? 'a' : 'span';
         return '<div class="cr go' + (x.kind === 'end' ? ' fin' : '') + '"><' + tag + ' class="cr-a"' + (tag === 'a' ? ' href="/f/' + esc(x.id) + '/' + esc(x.stage || 'gate') + '"' : '') + '>'
-            + '<span class="cr-b"><span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span><span class="usd">' + usd(x.usd) + '</span></span>'
+            + '<span class="cr-b"><span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span><span class="usd">' + (x.kind === 'end' ? usd(x.usd) : usdIn(x.usd, dayTotal)) + '</span></span>'
             + '<span class="cr-2">' + st + '<span class="pj">' + esc(x.project) + '</span><time class="t-r">' + hm(x.at) + '</time></span></span>'
             + (tag === 'a' ? '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>' : '') + '</' + tag + '></div>';
     }
@@ -1411,6 +1420,8 @@
         if (!done.length) return '<div class="ha-body" data-block="m-done-rows"><div class="empty"><h2>' + t('done.empty') + '</h2></div></div>';
         var today = dayOf(now);
         var yday = dayOf(now - 864e5);
+        var perDay = {};
+        done.forEach(function (x) { if (x.kind !== 'end' && num(x.usd)) perDay[dayOf(x.at)] = (perDay[dayOf(x.at)] || 0) + x.usd; });
         var out = '';
         var open = null;
         done.forEach(function (x) {
@@ -1422,7 +1433,7 @@
                 out += (open === null ? '' : '</div>') + '<p class="gh">' + ic('calclock') + head + '</p><div class="cl">';
                 open = day;
             }
-            out += doneRow(x, M);
+            out += doneRow(x, M, perDay[day]);
         });
         return '<div class="ha-body" data-block="m-done-rows">' + out + '</div></div>';
     }
