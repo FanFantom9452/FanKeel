@@ -524,7 +524,7 @@ test('boot: typing in a 自己寫 box ticks its own __other', async () => {
     for (const type of ['input', 'focusin']) {
         const other = { checked: false };
         const label = { querySelector: (s) => (s === 'input[value="__other"]' ? other : null) };
-        page.fire(type, { target: { getAttribute: (a) => (a === 'data-own' ? '0' : null), closest: () => label } });
+        page.fire(type, { target: { getAttribute: (a) => (a === 'data-own' ? '0' : null), closest: (s) => (s === 'label' ? label : null) } });
         assert.equal(other.checked, true, type);
     }
 });
