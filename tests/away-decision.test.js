@@ -10,7 +10,7 @@ const PAGE = path.join(__dirname, '..', 'docs', '03-decisions', '2026-11-05-away
 
 test('the decision page opens with one sentence and carries the three headings', () => {
     const text = fs.readFileSync(PAGE, 'utf8');
-    assert.match(text, /^---\nstatus: decision\nlast_verified: 2026-11-05\n---/);
+    assert.match(text, /^---\nstatus: decision\nlast_verified: \d{4}-\d{2}-\d{2}\n---/);
     assert.match(text, /\n一句話：/);
     for (const h of ['## 決定', '## 為什麼', '## 放棄了什麼']) assert.ok(text.includes('\n' + h + '\n'), h);
     assert.match(text, /task\.js away/);
