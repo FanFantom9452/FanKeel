@@ -909,7 +909,9 @@
         var s = String(text || '');
         if (s.length > MSG_CAP) s = s.slice(0, MSG_CAP) + '…';
         return s.split(/\n\s*\n/).map(function (p) {
-            return '<p>' + esc(p.trim()).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>') + '</p>';
+            return '<p>' + esc(p.trim()).replace(/`([^`\n]+)`/g, '<code>$1</code>')
+                .replace(/(^|[\s(])(\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+)/g, '$1<a class="pg-link" href="$2" target="_blank" rel="noopener">$2</a>')
+                .replace(/\n/g, '<br>') + '</p>';
         }).join('');
     }
 
@@ -1294,11 +1296,16 @@
     function gateInner(p, at, u, m) {
         var qs = (p.gate && p.gate.questions) || [];
         if (!qs.length) return empty('gt.empty');
+        var links = [];
+        qs.forEach(function (q) {
+            var text = String(q.question || '') + ' ' + (Array.isArray(q.options) ? q.options : []).map(function (o) { return String((o && o.description) || ''); }).join(' ');
+            (text.match(/\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+/g) || []).forEach(function (h) { if (links.indexOf(h) < 0) links.push(h); });
+        });
         return (num(p.gate.until) ? '<p class="sc-left">' + ic('timer') + t('gc.left', { t: clock(p.gate.until - at) }) + '</p>' : '')
             + '<ol class="ov-list">' + qs.map(function (q, qi) {
                 var opts = Array.isArray(q.options) ? q.options : [];
                 return evRow('gt:' + qi, u, ic('ask'), esc(q.question || ''), t('ask.opts', { n: opts.length }), '', '<ul class="gopt">' + optList(opts) + '</ul>');
-            }).join('') + '</ol><p class="ov-end"><a class="sc-btn" href="' + shash(m, p) + esc(p.id) + '/talk">' + t('home.go') + ic('chev') + '</a></p>';
+            }).join('') + '</ol>' + (links.length ? '<p class="gt-links">' + links.map(function (h) { return '<a class="pg-link" href="' + esc(h) + '" target="_blank" rel="noopener">' + esc(h.split('/').pop()) + '</a>'; }).join('') + '</p>' : '') + (p.gate.page ? '<a class="ghost" href="' + esc(p.gate.page) + '" target="_blank" rel="noopener">' + ic('out') + esc(p.gate.page.split('/').pop()) + '</a>' : '') + '<p class="ov-end"><a class="sc-btn" href="' + shash(m, p) + esc(p.id) + '/talk">' + t('home.go') + ic('chev') + '</a></p>';
     }
 
     function paneInner(p, pane, at, u, m) {
