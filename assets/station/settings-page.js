@@ -143,7 +143,7 @@
         'sq.gHoldT': 'With a phone on a session, how long to wait for your next message each turn?',
         'sq.gHoldY': 'After each turn the Stop hook waits this long for the phone\'s next message; past it, the session goes back to the computer.',
         'sq.gHoldDef': '30 minutes', 'sq.gHoldDefE': 'Unset, it is 1800 seconds', 'sq.gHold10': '10 minutes', 'sq.gHold10E': 'Step away longer and the computer takes over',
-        'sq.gHoldCustom': 'Your own seconds', 'sq.gHoldCustomE': '1 to 1800 seconds', 'sq.gHoldSecs': 'Seconds, 1 to 1800',
+        'sq.gHoldCustom': 'Your own seconds', 'sq.gHoldCustomE': '1 to 1800 seconds', 'sq.gHoldSecs': 'Seconds, 1 to 1800', 'sq.gHoldBad': 'Enter whole seconds from 1 to 1800. This value will not be written',
         'sq.gLangT': 'What language should the station and panels use?',
         'sq.gLangY': 'The same setting as the globe at the top right; either one changes both. Panels and the band switch on their next update.',
         'sq.gLangZh': 'Chinese', 'sq.gLangZhE': 'Whatever the browser says, Chinese', 'sq.gLangEnE': 'Station, panels and band all in English',
@@ -672,6 +672,7 @@
         ];
     }
     function gval(S, k) { return has(view.g, k) ? view.g[k] : cur(S, null, k); }
+    function holdBad(v) { return v !== '' && !gOk('phone.hold', v); }
     function gOk(k, v) {
         if (k === 'phone.hold') { var secs = /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 1800; return view.hc ? secs : v === '' || secs; }
         if (k === 'station.remote') return v === 'true' || v === 'false';
@@ -698,7 +699,8 @@
         var sel = gSel(S, q);
         var body = optHtml(q, sel, null, null, 'sqg') + (sel === 'custom' && q.k === 'phone.hold'
             ? '<div class="sq-money"><span class="v9-in"><input id="sqgi-hold" data-gin="phone.hold" inputmode="numeric" value="' + esc(gval(S, q.k)) + '" aria-label="' + esc(loc('sq.gHoldSecs', '秒數，1 到 1800'))
-                + '" autocomplete="off"></span><span class="sq-fn">' + loc('sq.gHoldSecs', '秒數，1 到 1800') + '</span></div>' : '');
+                + '" autocomplete="off"' + (holdBad(gval(S, q.k)) ? ' aria-invalid="true"' : '') + ' aria-describedby="sqgi-err"></span><span class="sq-fn">' + loc('sq.gHoldSecs', '秒數，1 到 1800') + '</span>'
+                + '<p class="sq-ferr" id="sqgi-err" role="alert"' + (holdBad(gval(S, q.k)) ? '' : ' hidden') + '>' + loc('sq.gHoldBad', '請填 1 到 1800 的整數秒數，這個值不會寫入。') + '</p></div>' : '');
         return '<div class="qk-q sq-q" data-block="global-q-' + q.id + '" id="sqg-' + q.id + '" data-gq="' + q.k + '"><div class="qk-qh"><h3 class="qk-qt" id="sqgq-' + q.id + '">' + esc(q.title) + '</h3>'
             + (q.only ? '<span class="sq-only">' + loc('sq.gOnly', '只讀這台機器') + '</span>' : '') + helpHtml('sqgh-' + q.id, esc(q.why), loc('sq.whyAsk', '為什麼問這題')) + '</div>'
             + body + (q.note ? '<p class="sq-note">' + esc(q.note) + '</p>' : '') + '</div>';
@@ -772,6 +774,10 @@
         var b = doc && typeof doc.querySelector === 'function' ? doc.querySelector('[data-gwrite]') : null, p = doc && typeof doc.querySelector === 'function' ? doc.querySelector('[data-gpos]') : null;
         var n = lastS ? gRows(lastS).length : 0;
         if (b) { b.disabled = !n || !(lastS && lastS.serve); b.textContent = gFootText(lastS, n); }
+        var inp = doc && typeof doc.querySelector === 'function' ? doc.querySelector('#sqgi-hold') : null, er = doc && typeof doc.querySelector === 'function' ? doc.querySelector('#sqgi-err') : null;
+        var bad = holdBad(has(view.g, 'phone.hold') ? view.g['phone.hold'] : '');
+        if (inp && inp.setAttribute) { if (bad) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); }
+        if (er) er.hidden = !bad;
         if (p) p.textContent = n ? loc('sq.gFootN', '有 {n} 項要改', { n: n }) : loc('sq.gFootSame', '跟現在一樣，沒有要改的');
     }
     function filterRows() {

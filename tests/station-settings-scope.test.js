@@ -178,3 +178,19 @@ test('GLOBAL will not write a phone.hold outside 1 to 1800', () => {
     b.Q.onInput({ target: el([{ 'data-gin': 'phone.hold' }], { value: '900' }) });
     assert.match(b.html(), /data-gwrite>寫入 1 項/);
 });
+
+// design-9 rule 3: the reason a typed value is refused sits under its own field, not only as a dead write button.
+test('GLOBAL phone.hold field shows its error under the input when the seconds are out of range', () => {
+    const b = boot();
+    click(b.Q, [{ 'data-sq-scope': 'global' }]);
+    b.html();
+    click(b.Q, [{ 'data-o': 'custom' }, { 'data-gq': 'phone.hold' }]);
+    b.Q.onInput({ target: el([{ 'data-gin': 'phone.hold' }], { value: '9999' }) });
+    const bad = b.html();
+    assert.match(bad, /id="sqgi-hold"[^>]*aria-invalid="true"/);
+    assert.match(bad, /id="sqgi-err" role="alert">請填 1 到 1800/);
+    b.Q.onInput({ target: el([{ 'data-gin': 'phone.hold' }], { value: '900' }) });
+    const ok = b.html();
+    assert.doesNotMatch(ok, /aria-invalid/);
+    assert.match(ok, /id="sqgi-err" role="alert" hidden>/);
+});

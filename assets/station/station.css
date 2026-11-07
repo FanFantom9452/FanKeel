@@ -1895,6 +1895,9 @@ a.spendline:hover .sl-go{color:var(--keel-deep);text-decoration-color:var(--keel
 .pv>*{margin-left:26px;margin-right:26px}
 .pv-empty{margin-top:22px;font-size:13px;line-height:1.6;color:var(--ink2);max-width:70ch}
 .pv-empty.err{color:var(--bad)}
+.sq-ferr{margin:4px 0 0;font-size:12.5px;color:var(--bad)}
+.sq-ferr[hidden]{display:none}
+.v9-in input[aria-invalid=true]{border-color:var(--bad)}
 .pv-empty code{font:12px var(--f-mono);overflow-wrap:anywhere}
 
 /* gate-banner: the hatch band is the station's 等你回答 mark */

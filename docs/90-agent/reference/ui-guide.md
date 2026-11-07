@@ -446,15 +446,15 @@ source_of_truth: assets/station/mobile.css, assets/station/mobile.js
 
 | # | 原則 | 手機頁 | 桌面站 |
 |---|---|---|---|
-| 1 | 單一主按鈕 | 未修正，轉 design-9 | 未修正，轉 design-9 |
-| 2 | 動詞加結果 | 已修正 | 未修正，轉 design-9 |
-| 3 | 錯誤貼在欄位下 | 不適用（配對碼錯誤 pcode-err 已緊接輸入欄下方，無違反） | 未修正，轉 design-9 |
-| 4 | 數字附脈絡 | 未修正，轉 design-9 | 未修正，轉 design-9 |
-| 5 | 骨架屏 | 已修正 | 未修正，轉 design-9 |
-| 6 | 操作後立即回饋 | 不適用（配對中、上傳百分比、按鈕 disabled 已有，無違反） | 未修正，轉 design-9 |
+| 1 | 單一主按鈕 | 未修正，轉 design-9 | 量到：設定頁快速設定在「這台機器」卡出現時有兩顆實心 v9-btn pri（確認，寫進這台機器；與頁腳的下一組／寫入），其餘頁各一顆 btn.go 或 pri；是否算違反要在畫面上看；未修正，轉 design-9 |
+| 2 | 動詞加結果 | 已修正 | 不適用（符合：約 22 個按鈕字都是動詞加對象，如「全部套用推薦」「檢查並寫入」「寫入 n 項」「再載入 n 輪」；只有「關閉」「取消」「重試」「解除」「換一個」較泛，都緊貼其對象，未見需要改的） |
+| 3 | 錯誤貼在欄位下 | 不適用（配對碼錯誤 pcode-err 已緊接輸入欄下方，無違反） | 設定頁全域的 phone.hold 自訂秒數原本只讓寫入鈕變灰，現在欄位下出現 sq-ferr 說明並標 aria-invalid，有測試；已修正 |
+| 4 | 數字附脈絡 | 未修正，轉 design-9 | 不適用（符合：查 session-body.js、session-talk.js、settings-page.js、session-page.js，數字都帶單位或分母，如「已顯示 n / m 輪」「第 i 組，共 n 組」「n 次 gate」；station.js 其餘儀表數字未逐一審） |
+| 5 | 骨架屏 | 已修正 | 量到：session-body.js:414,566-583、session-talk.js:25、station.js:794 的載入態只有「讀取中…」純文字，沒有骨架；要動四個檔，未修正，轉 design-10 |
+| 6 | 操作後立即回饋 | 不適用（配對中、上傳百分比、按鈕 disabled 已有，無違反） | 不適用（符合：寫入鈕按下後變「寫入中⋯」並 disabled，寫完出現 v9-fin-ok 狀態列；遠端卡有 rm-say 回報；週報複製鈕有 done 態；talk 載入有「讀取中…」文字） |
 | 7 | 觸控目標 44pt | 已修正 | 不適用（滑鼠指標，44pt 的自動檢查屬 render-3） |
-| 8 | 8pt 間距 | 未修正，轉 design-9 | 未修正，轉 design-9 |
-| 9 | 約四色 | 未修正，轉 design-9 | 未修正，轉 design-9 |
-| 10 | 深色獨立設計 | 未修正，轉 design-9 | 未修正，轉 design-9 |
+| 8 | 8pt 間距 | 未修正，轉 design-9 | 量 station.css 的 margin／padding／gap：1261 個非零 px 值，1021 個不是 8 的倍數（最多的是 6px 157 個、10px 141 個、4px 107 個、12px 89 個）；未修正，轉 design-9 |
+| 9 | 約四色 | 未修正，轉 design-9 | 量 station.css：117 個不同的十六進位色，:root 內另有狀態、模型、供應者、token 各一組色盤，遠多於約四色；未修正，轉 design-9 |
+| 10 | 深色獨立設計 | 未修正，轉 design-9 | 量 station.css：有 6 處深色區塊（prefers-color-scheme: dark 加 data-theme），:root 深色區塊為另寫的一整組 token（--ground #0e1311 等），不是把淺色反相；是否算「獨立設計」要看畫面；未修正，轉 design-9 |
 
 [Back to the front page](../../README.md)
