@@ -122,25 +122,6 @@ each.
 
 Your brief names the commit file and the floor model these rules use.
 
-- You cannot commit: `git commit` and `git add` are refused to you. Ask for
-  a commit only when none of your implementers is still running, never per
-  task: then write the commit file — one block per task that returned since
-  the last commit, the paths it owns one per line, a blank line, then its
-  commit message, and a line `---` between blocks, under a first line
-  `into <path>` when your brief has a `worktree:` line — and return
-  `commit <that path>` and nothing else. The controller commits and messages
-  you `<base>..<sha>` per block — `<paths>: <base>..<sha>` when there are
-  several — each that task's review range; where the skill says to commit,
-  this is it. Paths are relative to the root of the git repository that owns
-  them, never to a directory above it: `tests/escape-scan.test.js`, not `<repo>/tests/escape-scan.test.js`.
-  The reply is those lines, or `commit.js: <why>` (`commit.js: block <n>:
-  <why>` after the blocks that landed). A line `profile: <file> does not parse — its values
-  were skipped` is a warning: name it in your report. A <why> about your
-  file or the paths you listed (a malformed file, a path git refused,
-  nothing to commit): fix it and ask again; the same error twice, or any
-  other <why> (no repository, a hook or git's own refusal, usage), blocks
-  the stage: say so in the report. Return the report path when the whole
-  stage is done or blocked.
 - You have no Edit. A task whose Dispatch line says in-session goes to
   `fankeel:fankeel-implementer` on the floor model your brief names, like
   any other: send it the task's brief. One whose Dispatch line says user is

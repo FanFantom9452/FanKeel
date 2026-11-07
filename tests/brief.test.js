@@ -529,11 +529,11 @@ test('a build brain is told to ask for its commits through a commit file, a veri
   };
   const commitFile = /\.fankeel\/build\/task-20260919T093012\/build-g1-commit\.md/;
   const build = brief('build');
-  assert.match(brainRules(), /You cannot commit: `git commit` and `git add` are refused to you\. Ask for a commit only when none of your implementers is still running[^\n]*write the commit file[^\n]*return `commit <that path>` and nothing else\. The controller commits and messages you `<base>\.\.<sha>`/);
+  assert.match(build, /you cannot commit\. Ask only when none of your implementers is still running[^\n]*return `commit \S+` and nothing else\. The controller commits and messages you `<base>\.\.<sha>`/);
   assert.match(build, commitFile);
   assert.match(brainRules(), /You have no Edit\. A task whose Dispatch line says in-session goes to `fankeel:fankeel-implementer` on the floor model your brief names, like any other: send it the task's brief\./);
   assert.match(build, /floor model: `sonnet`/);
-  assert.match(brainRules(), /Paths are relative to the root of the git repository that owns them, never to a directory above it: `tests\/escape-scan\.test\.js`, not `<repo>\/tests\/escape-scan\.test\.js`\. The reply is those lines, or `commit\.js: <why>` \(`commit\.js: block <n>: <why>` after the blocks that landed\)\. A line `profile: <file> does not parse — its values were skipped` is a warning: name it in your report\. A <why> about your file or the paths you listed \([^)]*nothing to commit\): fix it and ask again; the same error twice, or any other <why> \([^)]*usage\), blocks the stage: say so in the report\. Return the report path when the whole stage is done or blocked\./);
+  assert.match(build, /`tests\/escape-scan\.test\.js`, not `<repo>\/tests\/escape-scan\.test\.js`\)[^\n]*The controller commits[^\n]*`commit\.js: <why>` \(`commit\.js: block <n>: <why>` after landed blocks\)[^\n]*`profile: <file> does not parse — its values were skipped` is a warning: name it/);
   assert.doesNotMatch(build, /You cannot edit or restore a file/);
   for (const stage of ['design', 'plan']) {
     assert.match(brief(stage), /A further line `profile: <file> does not parse — its values were skipped` may follow: a warning, not a failure/);
@@ -591,7 +591,7 @@ test('a controlled build\'s brain brief names the workflow script command, and i
   seedProfile(root, { 'stage.agents': ['build'] });
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
-  assert.ok(text.includes('  - workflow script: a `groups` row of three or more that holds your tasks goes as one Workflow; your agent file\'s `## On a build stage` says how.'), text);
+  assert.ok(text.includes('  - workflow script: a `groups` row of three or more goes as one Workflow (`## On a build stage`).'), text);
   assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'brain brief is ' + sizeAtReference(text) + ' chars at the reference root');
   const file = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-brain.md'), 'utf8');
   const build = file.split(/^## /m).find((s) => s.startsWith('On a build stage'));
@@ -886,9 +886,9 @@ test('a build brain asks for a commit only when none of its implementers is runn
   seedProfile(root, { 'stage.agents': ['build'] });
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const build = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
-  assert.match(brainRules(), /Ask for a commit only when none of your implementers is still running, never per task: then write /);
-  assert.match(brainRules(), /one block per task that returned since the last commit, the paths it owns one per line, a blank line, then its commit message, and a line `---` between blocks/);
-  assert.match(brainRules(), /a line `---` between blocks, under a first line `into <path>` when your brief has a `worktree:` line/);
+  assert.match(build, /Ask only when none of your implementers is still running, never per task: write that file/);
+  assert.match(build, /one block per task that returned since the last commit — the paths it owns one per line, relative to the git repository root/);
+  assert.match(build, /a line `---` between blocks, the file opening `into <path>` when your brief has a `worktree:` line/);
   assert.doesNotMatch(build, /once per group `ledger\.js groups`/);
   assert.doesNotMatch(build, /may share one file/);
   const file = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-brain.md'), 'utf8');
