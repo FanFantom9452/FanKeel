@@ -2301,6 +2301,7 @@
         win.setInterval(function () { poll('home'); }, POLL_MS);
         win.setInterval(function () { poll('chat'); }, CHAT_MS);
         if (win.navigator && win.navigator.serviceWorker) win.navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* the page works without it */ });
+        if (!talking(route())) draw();
         load();
     }
 

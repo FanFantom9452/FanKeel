@@ -31,3 +31,10 @@ test('skeleton: the pulse stops under reduced motion', () => {
     assert.match(css, /\.sk-b\{[^}]*animation:sk /);
     assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.sk-b\{animation:none\}\}/);
 });
+
+test('skeleton: booting the page paints it at once, before mobile.json has answered', () => {
+    const { boot } = require('./mobile-dom');
+    // The harness answers fetch on a later tick, so #app read synchronously is the first paint.
+    const page = boot('', { home: { host: 'pc', at: NOW, gates: [], tasks: [], stopped: [], done: [] } });
+    assert.match(page.app.innerHTML, /sk-row/);
+});
