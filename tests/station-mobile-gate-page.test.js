@@ -72,3 +72,11 @@ test('the 關卡 mockup button escapes & and a quote in the page name: href and 
     const html = P.screen(HOME, P.parseRoute('#/s/' + ID + '/gate'), NOW, APP, gate('/station/page/aaaaaaaa-2/m/a&b"c.html'));
     assert.match(html, /<a class="ghost" href="\/station\/page\/aaaaaaaa-2\/m\/a&amp;b&quot;c\.html"[^>]*>[\s\S]*?a&amp;b&quot;c\.html<\/a>/);
 });
+
+test('the 關卡 mockup button is skipped when the question text already links the same page', () => {
+    const g = gate(PAGE);
+    g.gate.questions = [{ question: '看 ' + PAGE + ' 再答', header: 'design', multiSelect: false, options: [{ label: '核准', description: 'a' }, { label: '改', description: 'b' }] }];
+    const html = P.screen(HOME, P.parseRoute('#/s/' + ID + '/gate'), NOW, APP, g);
+    assert.equal((html.match(/class="pg-link"/g) || []).length, 1);
+    assert.doesNotMatch(html, /class="ghost"/);
+});
