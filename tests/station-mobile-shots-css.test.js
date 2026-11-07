@@ -9,7 +9,7 @@ const path = require('node:path');
 const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.css'), 'utf8');
 
 test('mobile.css: .shots wraps its photos to the right, .shot is a fixed square that crops', () => {
-    assert.ok(css.includes('\n.shots{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}'));
+    assert.ok(css.includes('\n.shots{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}'));
     assert.ok(css.includes('\n.shot{width:112px;height:112px;object-fit:cover;border-radius:var(--r-sm);background:var(--inset)}'));
 });
 
