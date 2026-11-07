@@ -44,6 +44,32 @@ test('leave writes leavingAt and the pre-answers in one update, stamped alike', 
   assert.equal(data.awayAt, undefined);
 });
 
+test('a second leave keeps the first leavingAt and only replaces the pre-answers', () => {
+  const first = Date.now() - 20 * 60e3;
+  const root = project({ leavingAt: first, preanswer: { answers: { build: 'Recommended' }, stops: ['push'], at: first } });
+  const some = { land: '暫停' };
+  assert.equal(registry.leave(root, SID, some), true);
+  const data = read(root);
+  assert.equal(data.leavingAt, first, 'the band and the phone keep counting from the first leaving');
+  assert.deepEqual(data.preanswer.answers, some);
+  assert.deepEqual(data.preanswer.stops, ['push', 'delete', 'merge', 'launch']);
+  assert.ok(data.preanswer.at > first, 'the pre-answers are stamped now');
+});
+
+test('a leavingAt that is not a finite number is replaced', () => {
+  const root = project({ leavingAt: 'soon' });
+  assert.equal(registry.leave(root, SID, ALL), true);
+  assert.ok(Number.isFinite(read(root).leavingAt));
+});
+
+test('after clearAway the next leave is a new leaving with a new leavingAt', () => {
+  const old = Date.now() - 60 * 60e3;
+  const root = project({ leavingAt: old });
+  assert.equal(registry.clearAway(root, SID), true);
+  assert.equal(registry.leave(root, SID, ALL), true);
+  assert.ok(read(root).leavingAt > old);
+});
+
 test('leave on a stood-down entry writes nothing', () => {
   const root = project({ active: false });
   registry.leave(root, SID, ALL);

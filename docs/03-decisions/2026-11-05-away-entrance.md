@@ -1,6 +1,6 @@
 ---
 status: decision
-last_verified: 2026-11-05
+last_verified: 2026-11-07
 ---
 
 # 人離開的流程：一個入口（11-05）
@@ -14,6 +14,7 @@ last_verified: 2026-11-05
 ## 決定
 
 - `node scripts/task.js away [<stage>[=暫停]...] --session <id>`：沒有站名就是現在這站到路線尾每一站都走 `(Recommended)`，`land=暫停` 之類沿用 `preanswer` 的語法。邏輯在 `lib/registry.js` 的 `leave` 與 `awayAnswers`，`task.js` 只做路線檢查。
+- 第二次說要離開：`leave` 看到 `leavingAt` 已存在就保留原時間，只換預答，所以使用者沒回來、在 station 或手機上又按一次離開時，band 與手機的「離開中 N 分」從第一次起連續累計；使用者回來打一句話（`clearAway` 清掉 `leavingAt`）之後再說離開，才是新的一次、從頭算（11-07 裁定，`tests/away-leave.test.js` 鎖住）。
 - 現在這站也預答：`hooks/gate.js` 的 `preanswerFor` 讀 `answers[stage]`，build 做到一半說要走，build 自己的 gate 也放行。11-03 寫的「只在 plan gate 問一次」仍是 plan gate 那題的規則；`away` 是另一個入口，不改那題。
 - `lib/context.js` 的離開題多第三個選項；`hooks/resume.js` 答到它時呼叫同一個 `leave`。第二個選項「要離開，繼續做」不變：擱題、壓縮、回來再問。
 - `hooks/mod.ts` 的 `tool.check` 註冊一次，matcher 是 Agent、Bash、PowerShell 三個工具的陣列，reason 以 `GATE_PREFIX` 或 `STOP_PREFIX`（`lib/guard.js`）開頭的 ask 標 `decider: 'person'`。
