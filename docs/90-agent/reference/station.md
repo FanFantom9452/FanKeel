@@ -474,7 +474,7 @@ session's detail, read out of its transcript by `lib/detail.js` and loaded
 the first time the session is opened; a session with no transcript under
 this machine's config directory and no detail cached here has none, and the
 panel says so rather than drawing an empty chart. Where one was cached here
-once, `lib/detail.js:995` (`if (!transcript) return kept ?`) keeps it and the panel draws that instead — a
+once, `lib/detail.js:1000` (`if (!transcript) return kept ?`) keeps it and the panel draws that instead — a
 transcript Claude Code has since deleted leaves the cache as all there is.
 
 **context** is one line. x is time and y the context each request carried —
@@ -816,54 +816,54 @@ A size the person dragged to is still kept as `station.fkBox`
 On `/m` the four list screens — Session (`#/`), 等你 (`#/ask`), RC 對話 (`#/rc`) and 完成 (`#/done`) —
 share a bottom tab bar of 64px tabs padded by the home indicator,
 the 等你 tab carrying the number of held gates
-(`assets/station/mobile.js:691`, `function tabbar(view, m) {`;
-`assets/station/mobile.css:372`, `.tabbar{flex:none;display:grid;`);
+(`assets/station/mobile.js:693`, `function tabbar(view, m) {`;
+`assets/station/mobile.css:379`, `.tabbar{flex:none;display:grid;`);
 a session's own screen hides it.
 Each session is a compact `.cr` row: `cr-1` holds its title and time, `cr-2` its project, stage and status chip,
 and a row with more to show (the latest line, the background list) has a `cr-x` expander beside it
-(`assets/station/mobile.js:649`, `function card(x, at, u, kind, m) {`;
-`assets/station/mobile.css:716`, `.cr-x{display:grid;place-items:center;width:48px;`).
+(`assets/station/mobile.js:651`, `function card(x, at, u, kind, m) {`;
+`assets/station/mobile.css:723`, `.cr-x{display:grid;place-items:center;width:48px;`).
 A held gate is a one-button card, `open-gate`, with the question in two lines and nothing answered on the list;
 it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
 a close button and 送出答案
-(`assets/station/mobile.js:677`, `function askCard(x, m, at, u) {`;
-`assets/station/mobile.js:734`, `function askSheet(x, g, u) {`).
+(`assets/station/mobile.js:679`, `function askCard(x, m, at, u) {`;
+`assets/station/mobile.js:736`, `function askSheet(x, g, u) {`).
 送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`assets/station/mobile.js:1999`, `var UNDO_S = 5;`).
+(`assets/station/mobile.js:2008`, `var UNDO_S = 5;`).
 Every row carries the computer it is on (`machine`);
 while more than one computer is listed, Session and RC 對話 have filter chips under the title,
 全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
 and each row a tag with its computer;
 under 全部 an offline computer's sessions are left out with one line saying so,
 and picking it shows when it was last reached and its rows as last seen
-(`assets/station/mobile.js:592`, `function filterHtml(m, u, view) {`;
-`assets/station/mobile.js:614`, `function offView(m, mc, rows, unreg, at, u) {`).
+(`assets/station/mobile.js:594`, `function filterHtml(m, u, view) {`;
+`assets/station/mobile.js:616`, `function offView(m, mc, rows, unreg, at, u) {`).
 Unregistered sessions are their own group, `未登記`, each row with Desktop or CLI, an RC dot while Remote Control is attached,
 its cwd and busy or idle
-(`assets/station/mobile.js:572`, `function urCard(m, x, at, u, o) {`).
+(`assets/station/mobile.js:574`, `function urCard(m, x, at, u, o) {`).
 Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
 The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
 and says at its foot that only computers running a station are there, with a link to claude.ai/code
-(`assets/station/mobile.js:810`, `function rcHtml(m, at, u) {`).
+(`assets/station/mobile.js:818`, `function rcHtml(m, at, u) {`).
 The host pill in each list screen's header — the machine's name, or `N 台電腦` with how many are offline —
 opens the machine sheet `m-machine-sheet`: 全部, then one `switch-machine` row a computer
 (a tap switches the list to it, and the one being looked at is marked 正在看),
 and a 新增電腦 `repair` button
-(`assets/station/mobile.js:626`, `function hostHtml(m, u) {`;
-`assets/station/mobile.js:843`, `function sheetHtml(m, at, u) {`).
+(`assets/station/mobile.js:628`, `function hostHtml(m, u) {`;
+`assets/station/mobile.js:851`, `function sheetHtml(m, at, u) {`).
 Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 The list header is `.ab.hd`
-(`assets/station/mobile.css:669`, `body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;`),
+(`assets/station/mobile.css:676`, `body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;`),
 and station.css's desktop `.pg` frame is cleared on the phone
-(`assets/station/mobile.css:359`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1305`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:341`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1343`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1611`, `function via(R) {`). A chat
+(`assets/station/mobile.css:366`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
+A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1313`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:343`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1351`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1620`, `function via(R) {`). A chat
 whose session is at a gate pins the gate's question under the header, with a
-button to the options (`assets/station/mobile.js:1145`, `function gpinHtml(p, at, u) {`;
-`assets/station/mobile.js:1327`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
+button to the options (`assets/station/mobile.js:1153`, `function gpinHtml(p, at, u) {`;
+`assets/station/mobile.js:1335`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
 and the last report message is folded to about six lines until
 `展開完整報告` is pressed (`assets/station/mobile.js:930`,
 `var fold = function (i) { return p.state === 'gate' && i === lastAi …`;
-`assets/station/mobile.css:330`, `body.m .rep .bub{position:relative;max-height:calc(15px * 1.75 * 6 + 24px);overflow:hidden;`).
+`assets/station/mobile.css:337`, `body.m .rep .bub{position:relative;max-height:calc(15px * 1.75 * 6 + 24px);overflow:hidden;`).
 The pinned question is clamped to two lines and opens on a tap, or on Enter or
 Space (`tabindex="0"`, `role="button"`, `aria-expanded`); a new gate, or the
 gate being answered, closes it again. A turn the harness injected, which the
