@@ -87,6 +87,16 @@ refusal rather than a sentence: `task.js land` in step
 has changed since (`lib/suite.js`, `blocker`). Report the failures and
 stop; the menu comes after a green run. A green run earlier in the session
 only proves the tree it ran on, and the record says which.
+
+**Red that was red before this task** is not this task's to fix. Take the commit
+it started from — `git merge-base HEAD main` on a `fk/` branch, else
+`git rev-list -1 --before=<entry started> HEAD` — run
+`suite.js --session <id> --baseline <sha>`, then `--check` again. Where every red
+test was red there too, `--check` prints `suite: record stands @ <sha> — red as
+at base <base>: <names>`, `task.js land` records the integration under
+`suite: red at <sha> as at base <base> — <names>`, and that line goes on the
+report's `suite:` line. A test red here and not there is still refused, by name.
+
 On `owned by <id8> (<task>) @ <stage> — host local_…` lines before the last, the red stop's gate is Back to Build / Stay in Land / 暫停 plus a fourth option `通知鄰座` (land-8's closing gate is untouched): SendMessage `to` that host; with none, find the session by cwd or title with `mcp__ccd_session_mgmt__list_sessions`; if none, ask the user to relay. The message: test name, `path:line`, the error; ask the owner to report back once fixed. `next`: `等 <id8> 回覆後重跑 suite`. Never edit the neighbour's files (invariant 1).
 `suite.json` keeps the failing tests' names, not why they failed: before
 changing code for one, run the same command with `--test-reporter=tap` into a

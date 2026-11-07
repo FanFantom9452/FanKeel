@@ -1728,6 +1728,10 @@ function cmdLand(root, opts) {
     const last = rec && Array.isArray(rec.runs) ? rec.runs.length : 0;
     const reds = suite.redBefore(rec).map((r) => NL + 'suite: green on run ' + last + '; red on run ' + r.run + ' — '
         + (r.failed && r.failed.length ? r.failed.join(', ') : 'no names recorded')).join('');
+    // land-14: a red record blocker let through, because every test it failed
+    // was red at the base suite.js --baseline ran, is said here by name.
+    const cmp = rec && rec.ok !== true ? suite.againstBase(rec, projectRoot) : null;
+    const asBase = cmp ? NL + 'suite: red at ' + String(rec.sha).slice(0, 8) + ' as at base ' + cmp.base.slice(0, 8) + ' — ' + cmp.inherited.join('; ') : '';
     // A `merge` typed where nothing was merged: no worktree on the entry, none
     // named by the suite record, and the project root already on its base
     // branch. Recorded as what happened.
@@ -1747,7 +1751,7 @@ function cmdLand(root, opts) {
     if (!data) fail('No active entry for this session under ' + root);
     if (!wrote) fail('Could not write the entry.');
 
-    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds;
+    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
