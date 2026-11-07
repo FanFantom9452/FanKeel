@@ -15,6 +15,10 @@ test('touch: the app bar back button is 44 x 44 and keeps its arrow where it was
     assert.match(r, /margin-left:-12px/);
 });
 
+test('touch: the 44px back button shows a focus outline', () => {
+    assert.match(rule('.bk:focus-visible'), /outline:2px solid/);
+});
+
 test('touch: the photo count and the limit summary are at least 44 high', () => {
     assert.match(rule('.ph-n'), /min-height:44px/);
     assert.match(rule('.ph-lim summary'), /min-height:44px/);
