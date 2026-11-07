@@ -21,7 +21,8 @@
 .bd-cat{height:30px;padding:0 6px;border:0;border-radius:6px;background:var(--panel);font:12.5px var(--f-ui);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule2)}
 .bd-cat:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
 .bd-cat:disabled{opacity:.5}
-.bd-loop{height:30px;padding:0 10px;border:0;border-radius:6px;background:var(--panel);font:12.5px var(--f-ui);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--rule2);cursor:pointer}
+.bd-loop{height:30px;padding:0 10px;border:0;border-radius:6px;background:var(--panel);font:600 12.5px var(--f-ui);white-space:nowrap;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--rule2);cursor:pointer}
+.bd-loop:hover:not(:disabled):not([aria-pressed="true"]){background:var(--inset)}
 .bd-loop[aria-pressed="true"]{background:var(--keel);color:var(--on-keel);box-shadow:none}
 .bd-loop:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
 .bd-loop:disabled{opacity:.5;cursor:default}
@@ -128,7 +129,7 @@
   .bd-hint{padding:8px 12px}
   .bd-grp{gap:8px}
   .bd-grp .bd-tool,.bd-zb{min-width:44px;width:auto;height:44px}
-  .bd-grp .bd-cat,.bd-pct{height:44px}
+  .bd-grp .bd-cat,.bd-grp .bd-loop,.bd-pct{height:44px}
   .bd-zoom{right:8px;bottom:8px;gap:4px}
   .bd-svg.bd-view{height:clamp(280px,46vh,380px)}
 }
