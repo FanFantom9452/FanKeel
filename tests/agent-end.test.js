@@ -170,6 +170,18 @@ test('the same brain stops freely once the shell ended, once its handoff is writ
   assert.ok(readEnds(f.root, SESSION)[BRAIN] > 0);
 });
 
+test('a commit file written after the dispatch mark lets the brain stop with its shell still running and no handoff', () => {
+  const f = brainFixture();
+  assert.equal(JSON.parse(stopBrain(f)).decision, 'block');
+  const { markFiles } = require('../lib/handoff.js');
+  const commit = markFiles(f.root, f.data, f.data.inflight, f.own).commit[0];
+  fs.mkdirSync(path.dirname(commit), { recursive: true });
+  fs.writeFileSync(commit, 'feat: x\n');
+  const later = new Date(f.data.inflight.at + 30000);
+  fs.utimesSync(commit, later, later);
+  assert.equal(stopBrain(f), '');
+});
+
 test('the refusal follows the output path the shell result names, where the harness keeps it under a hashed directory', () => {
   const f = brainFixture();
   const hashed = path.join(f.tmpdir, 'claude', '1364a758df1573a4', SESSION, 'tasks', 'bsh1.output');
