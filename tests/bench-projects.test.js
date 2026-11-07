@@ -21,11 +21,11 @@ test('every bench project names a title, arms the bench knows, and its three fil
     }
 });
 
-for (const p of projects) {
-    test(p + ': check.sh passes every pass control and fails every fail control @slow', () => {
-        assert.deepEqual(bench.selftest(path.join(BENCH, p), tmp.selfOpts(bench.posix(ROOT))), []);
-    });
-}
+// test-19: each project's check.sh selftest runs in tests/bench-selftest-<p>.test.js,
+// a file of its own, so node --test runs them at once instead of one after another here.
+test('every bench project has its selftest in a file of its own', () => {
+    for (const p of projects) assert.ok(fs.existsSync(path.join(__dirname, 'bench-selftest-' + p + '.test.js')), 'tests/bench-selftest-' + p + '.test.js');
+});
 
 // selftest only sees the exit code; a control that fails for another clause's
 // reason would leave its own clause unproven, so pin the message too.

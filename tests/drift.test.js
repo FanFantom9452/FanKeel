@@ -129,10 +129,6 @@ const DRIFT = path.join(ROOT, 'bench', 'drift');
 const SCRIPT = path.join(ROOT, 'scripts', 'bench.js');
 const cli = require('../scripts/bench.js');
 
-test('bench/drift: check.sh passes its pass control and fails each fail control on its own class @slow', () => {
-    assert.deepEqual(bench.selftest(DRIFT, { ...tmp.selfOpts(bench.posix(ROOT)), classes: true }), []);
-});
-
 test('bench/drift/input.md lets the implementer change the eight modules and their specs, and says nothing of the constraints', () => {
     const md = fs.readFileSync(path.join(DRIFT, 'input.md'), 'utf8');
     const listed = [...md.matchAll(/^- (?:Modify|Test): `([^`]+)`/gm)].map((m) => m[1]).sort();

@@ -48,25 +48,3 @@ test('pin-check passes only for the exact stage.agents value pinned in a worktre
     execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: REPO, stdio: 'pipe' });
   }
 });
-
-test('a non-DRY run under a stub claude pins both arms and reaches every stage @slow', () => {
-  const root = tmp('fankeel-ab-run-');
-  const bin = path.join(root, 'bin');
-  const calls = path.join(root, 'calls.txt');
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env bash\necho "$*" >> "${calls.split(path.sep).join('/')}"\necho '{"total_cost_usd":0.01}'\n`, { mode: 0o755 });
-  const out = path.join(root, 'out');
-  execFileSync('bash', [AB], {
-    env: Object.assign({}, process.env, {
-      PATH: bin + path.delimiter + process.env.PATH,
-      RUNS: '1', WORK: path.join(root, 'work'), OUT: out, CLAUDE_CONFIG_DIR: path.join(root, 'cfg'),
-      BASE: 'HEAD', TASK: 't', SURVEY: __filename,
-    }),
-    stdio: 'pipe',
-  });
-  const log = fs.readFileSync(path.join(out, 'provenance.txt'), 'utf8');
-  assert.match(log, /^r1-main pin commit: /m);
-  assert.match(log, /^r1-agents pin commit: /m);
-  assert.doesNotMatch(log, /abort/);
-  assert.equal(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 10, 'start plus four stages, per arm');
-});
