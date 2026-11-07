@@ -70,7 +70,7 @@ test('a later run keeps the baseline out of runs, and a baseline with no run yet
     suite.recordBaseline(dir, DATA, { ...run(base, ['A']), stdout: 'tap' });
     assert.equal(suite.blocker(dir, DATA, dir), 'no suite record — run `node scripts/suite.js --session <id>` first');
     suite.record(dir, DATA, run(head, ['A']));
-    suite.record(dir, DATA, run(head, ['A']));
+    suite.record(dir, DATA, { ...run(head, ['A']), baseline: { sha: 'leak' } });
     const rec = suite.readRecord(dir, DATA);
     assert.deepEqual(rec.baseline, { sha: base, at: 'now', command: 'node --test', pass: 10, fail: 1, failed: ['A'], ok: false, ms: 1 });
     assert.equal(rec.runs.length, 2);
