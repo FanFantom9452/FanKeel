@@ -244,11 +244,11 @@ an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
 outside this file
-(`scripts/station.js:1553`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
+(`scripts/station.js:1554`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:1661`, `hidden by station.hide`), but names none of
+(`scripts/station.js:1662`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
@@ -745,18 +745,27 @@ failure to draw (the vendored ESM failing to load, say) answers 500
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, so one
 opened in its own tab runs no script.
 Labels are wrapped and measured by `lib/diagram/` (`wrap.js`, `measure.js`) before the vendored `scene`,
-and `fitBounds` grows the bounds after it (`lib/board.js:85-86`).
+and `fitBounds` grows the bounds after it (`lib/board.js:65-67`).
+A view reads in one of four directions. Chartroom lays it out `LR` or `TB` and
+refuses any other `dir`, so `RL` and `BT` are `dir` plus `"flip": true` — or
+`"dir":"RL"`/`"BT"` written by hand, which `normalize` (`lib/diagram/flip.js`)
+turns into that form before the check — laid out as `LR` or `TB` and mirrored
+on one axis by `flipScene`; `toLayout` mirrors the coordinates stored in the
+board first, since the editor writes the drawing's own. `checkBoard` takes
+`flip` on a view as a known key.
 
 `GET /station/board/<sessionId>/<name>.json` is what the gate page draws
-inline: `{ svg, check, changes, editable, root, categories }` — the SVG (on a GET, `null`
+inline: `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
 when the check has an error; an `edit` answer always carries the freshly rendered
 SVG of the edited board, even when its check still fails, since an edit is
 refused only for problems it adds), `checkBoard`'s result, the board's `<name>.changes.jsonl`,
 whether the session waits at a gate (`gateAt`, or a pending question), and the
-board's root view id, which new nodes and edges go in, and `lib/board-look.js`
+board's root view id, which new nodes and edges go in, its direction (`LR`, `RL`,
+`TB` or `BT`, `board.viewDir`), which the toolbar's 排版方向 select shows and sets
+as one `set` op on that view, and `lib/board-look.js`
 `CATEGORIES` as `[{ id, name }]`, the add-node tool's choice of category.
 `check` also lists six geometry codes (`node-overlap`, `outside-frame`, `edge-through-node`, `label-overlap`,
-`text-overflow`, `outside-bounds`) at `level: 'warn'`, and `ok` stays true with them (`lib/board.js:149-158`).
+`text-overflow`, `outside-bounds`) at `level: 'warn'`, and `ok` stays true with them (`lib/board.js:167-177`).
 `POST /station/board/<sessionId>/<name>` carries the nonce and `op`: `edit`
 (`batch`, a Chartroom op batch, and `text`, the line shown for it), `mark`
 (`target`, `note`) or `drop` (`at`, the change's index; an edit is undone with

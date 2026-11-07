@@ -899,9 +899,10 @@ async function serve(opts) {
                 let drawn = svg || null;
                 if (!drawn && check.ok) drawn = await board.renderBoard(text);
                 let root = null;
-                try { const m = await board.load(); root = m.rootOf(m.parse(text)); } catch (e) { /* the check reports it */ }
+                let dir = 'LR';
+                try { const m = await board.load(); const d = m.parse(text); root = m.rootOf(d); dir = board.viewDir(d, root); } catch (e) { /* the check reports it */ }
                 const categories = Object.entries(CATEGORIES).map(([id, c]) => ({ id, name: c.name }));
-                return { svg: drawn, check, changes: boardEdit.readChanges(file), editable, root, categories };
+                return { svg: drawn, check, changes: boardEdit.readChanges(file), editable, root, dir, categories };
             };
             const json = (code, body) => send(code, 'application/json; charset=utf-8', JSON.stringify(body), noStore);
             if (req.method === 'GET') return json(200, await state());

@@ -15,7 +15,7 @@
         'bd.sent': 'Written to {f} and appended to the answer when it is sent.', 'bd.drop': 'Undo: {t}', 'bd.kMark': 'Mark', 'bd.kEdit': 'Edit',
         'bd.newNode': 'New node', 'bd.label': 'Node name', 'bd.id': 'Node id', 'bd.edgeText': 'Edge text', 'bd.edgeId': 'Edge id', 'bd.keys': 'Enter saves · Esc cancels',
         'bd.cat': 'Category of a new node',
-        'bd.loop': 'Loop (dashed)', 'bd.loopT': 'New edges are drawn as a dashed loop back to an earlier step', 'bd.tAddLoop': 'Add loop {a} → {b}',
+        'bd.loop': 'Loop (dashed)', 'bd.dir': 'Layout direction', 'bd.dLR': '→ Left to right', 'bd.dRL': '← Right to left', 'bd.dTB': '↓ Top to bottom', 'bd.dBT': '↑ Bottom to top', 'bd.tDir': 'Lay out {d}', 'bd.loopT': 'New edges are drawn as a dashed loop back to an earlier step', 'bd.tAddLoop': 'Add loop {a} → {b}',
         'bd.gEdit': 'Edit tools', 'bd.gHistory': 'Changes', 'bd.undoN': 'Undo, {n} changes left', 'bd.gZoom': 'Zoom', 'bd.fitted': 'Fit',
         'bd.hSelect': 'Drag a node to move it, double-click to rename; drag empty space to pan, Ctrl+wheel or two fingers to zoom',
         'bd.hNode': 'Click empty space to place a node; dragging empty space still pans', 'bd.hEdge': 'Click the start node, then the end node',
@@ -154,6 +154,21 @@
             + (st.editable ? '' : ' disabled') + '>' + esc(loc('bd.loop', '回圈（虛線）')) + '</button>';
     }
 
+    // The way the board reads (lib/diagram/flip.js): Chartroom lays out LR and TB, the other two are those mirrored.
+    var DIRS = ['LR', 'RL', 'TB', 'BT'];
+    function dirName(d) {
+        if (d === 'RL') return loc('bd.dRL', '← 由右往左');
+        if (d === 'TB') return loc('bd.dTB', '↓ 由上往下');
+        if (d === 'BT') return loc('bd.dBT', '↑ 由下往上');
+        return loc('bd.dLR', '→ 由左往右');
+    }
+    function dirHtml(st) {
+        var now = DIRS.indexOf(st.dir) >= 0 ? st.dir : 'LR';
+        return '<select data-bd-dir="" class="bd-cat bd-dir" aria-label="' + esc(loc('bd.dir', '排版方向')) + '" title="' + esc(loc('bd.dir', '排版方向')) + '"' + (st.editable ? '' : ' disabled') + '>' + DIRS.map(function (d) {
+            return '<option value="' + d + '"' + (d === now ? ' selected' : '') + '>' + esc(dirName(d)) + '</option>';
+        }).join('') + '</select>';
+    }
+
     function paneHtml(s) {
         var n = boardOf(s);
         if (!n) return '';
@@ -170,6 +185,7 @@
         var bar = '<div class="bd-bar" data-block="board-toolbar" role="toolbar" aria-label="' + esc(loc('bd.bar', '白板編輯')) + '">'
             + '<div class="bd-grp" data-block="board-tools-edit" role="group" aria-label="' + esc(loc('bd.gEdit', '編輯工具')) + '">' + TOOLS.map(btn).join('') + '</div>'
             + '<div class="bd-grp" data-block="board-tools-history" role="group" aria-label="' + esc(loc('bd.gHistory', '改動')) + '">' + HISTORY.map(btn).join('') + '</div>'
+            + '<div class="bd-grp" data-block="board-tools-layout" role="group" aria-label="' + esc(loc('bd.dir', '排版方向')) + '">' + dirHtml(st) + '</div>'
             + '<span class="bd-state' + (st.editable ? ' on' : '') + '" role="status"><i aria-hidden="true"></i>'
             + esc(st.editable ? loc('bd.on', 'session 停在 gate，可以編輯') : loc('bd.off', '唯讀：session 不在 gate')) + '</span></div>'
             + '<p class="bd-hint" data-block="board-hint" role="status">' + icon(tool) + '<b>' + esc(toolName(tool)) + '</b><span>' + esc(hintOf(tool)) + '</span></p>';
@@ -204,6 +220,7 @@
         if (t === 'rename') return { ops: [{ op: 'set', id: c.id, f: { label: c.label } }] };
         if (t === 'move') return { ops: [{ op: 'set', id: c.id, f: { x: c.x, y: c.y, w: c.w, h: c.h } }] };
         if (t === 'delete') return { ops: [{ op: 'del', id: c.id }] };
+        if (t === 'dir') return DIRS.indexOf(c.dir) < 0 ? null : { ops: [{ op: 'set', id: c.id, f: { dir: c.dir === 'TB' || c.dir === 'BT' ? 'TB' : 'LR', flip: c.dir === 'RL' || c.dir === 'BT' } }] };
         if (t === 'add-node') return { ops: [{ op: 'add', rec: { node: c.id, in: c.view, label: loc('bd.newNode', '新節點'), icon: 'fk:' + c.cat, x: c.x, y: c.y, w: 160, h: 64 } }] };
         if (t === 'add-edge') {
             var rec = { edge: c.id, in: c.view, from: c.from, to: c.to, arrow: 'end' };
@@ -499,6 +516,12 @@
             open('rename', k, id, { x: Math.round(b.x + b.w / 2 - bw / 2), y: Math.round(b.y + b.h / 2 - bh / 2), w: bw, h: bh }, ls.length ? ls[0] : '', ls.slice(1), true);
         });
         root.addEventListener('change', function (e) {
+            var dsel = e.target && e.target.closest ? e.target.closest('[data-bd-dir]') : null, dp = dsel ? paneOf(dsel) : null;
+            if (dsel && dp) {
+                var dst = CACHE[key(dp[0], dp[1])] || {}, d = String(dsel.value || '');
+                if (dst.editable && dst.root && d !== dst.dir) edit(dp, nonce, 'dir', { id: dst.root, dir: d }, loc('bd.tDir', '排版改成{d}', { d: dirName(d) }));
+                return;
+            }
             var c = e.target && e.target.closest ? e.target.closest('[data-bd-cat]') : null;
             if (c) cat = String(c.value || cat);
         });

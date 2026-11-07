@@ -26,3 +26,22 @@ test('the pane has a loop toggle, off, and disabled outside a gate', () => {
 test('the loop strings are in the English table', () => {
     for (const k of ['bd.loop', 'bd.loopT', 'bd.tAddLoop']) assert.ok(B.EN[k], k);
 });
+
+test('the pane has a direction select showing the board\'s own, disabled outside a gate', () => {
+    B._seed(S.id, 'flow', { svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', check: { ok: true, problems: [] }, changes: [], editable: true, root: 'v', dir: 'BT' });
+    const html = B.paneHtml(S);
+    for (const d of ['LR', 'RL', 'TB', 'BT']) assert.match(html, new RegExp('<option value="' + d + '"'));
+    assert.match(html, /<option value="BT" selected/);
+    SEEDED(false);
+    assert.match(B.paneHtml(S), /data-bd-dir=""[^>]*disabled/);
+});
+
+test('a direction is one set on the view: dir as Chartroom takes it, flip for the reverse', () => {
+    assert.deepEqual(B.opFor('dir', { id: 'v', dir: 'RL' }), { ops: [{ op: 'set', id: 'v', f: { dir: 'LR', flip: true } }] });
+    assert.deepEqual(B.opFor('dir', { id: 'v', dir: 'TB' }), { ops: [{ op: 'set', id: 'v', f: { dir: 'TB', flip: false } }] });
+    assert.equal(B.opFor('dir', { id: 'v', dir: 'up' }), null);
+});
+
+test('the direction strings are in the English table', () => {
+    for (const k of ['bd.dir', 'bd.dLR', 'bd.dRL', 'bd.dTB', 'bd.dBT', 'bd.tDir']) assert.ok(B.EN[k], k);
+});
