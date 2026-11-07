@@ -33,7 +33,9 @@ test('mobile.css: the gate page link, the link row and the mockup button on a pa
 });
 
 test('mobile.css: a gate page link is a 44px tap target with 8px between links', () => {
-    const rule = (CSS.match(/\n\.pg-link\{([^}]*)\}/) || [])[1] || '';
+    const rule = (CSS.match(/\n\.gt-links \.pg-link\{([^}]*)\}/) || [])[1] || '';
+    const bare = (CSS.match(/\n\.pg-link\{([^}]*)\}/) || [])[1] || '';
+    assert.doesNotMatch(bare, /display|min-height/);
     assert.match(rule, /min-height:44px/);
     assert.match(rule, /display:(?:inline-flex|flex|block)/);
     assert.match(rule, /align-items:center/);
