@@ -618,9 +618,9 @@ so it prints the line to copy into `## Needs a decision` instead.
 `usage` is a whole-session total with no stage in it. `lib/usage.js` reads the
 transcript whole, once, at the end, deliberately; the one exception is a session
 with no transcript on disk (CLI 2.1.319), where `hooks/stop.js` adds each turn's
-usage as it goes (`lib/hookusage.js`) and the row prices that. So the stages are derived rather than recorded: `clock` already
-holds when each stage was entered, `registry.windowsFrom` turns that into
-windows, and `hooks/leave.js` passes them into the same single pass that was
+usage as it goes (`lib/hookusage.js`) and the row prices that. The stages are still derived rather than recorded, since hook
+usage carries no stage either: `clock` already holds when each stage was
+entered, `registry.windowsFrom` turns that into windows, and `hooks/leave.js` passes them into the same single pass that was
 already happening — the parent's pass and each agent's alike, since
 `summariseTree` hands the windows to both halves. Which window a request lands
 in is the same tie-break [registry.md](registry.md) states for `spend`, so a

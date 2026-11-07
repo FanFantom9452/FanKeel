@@ -12,6 +12,8 @@
 // background_tasks; while the phone has attached the session, the hook holds
 // up to phone.hold seconds for its next message and returns it as a block —
 // whether or not stop_hook_active is set, since every phone message is one.
+// For a session whose transcript is not on disk, the hook also folds the turn's
+// usage into the entry's `usage` (lib/hookusage.js, station-77).
 //
 // Same rules as every hook here: exit 0 on every path, and nothing at all for
 // a session the registry does not know; a registry session with no active task
