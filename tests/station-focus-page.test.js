@@ -174,6 +174,8 @@ test('done line: /f/<id>/plan answers under 200 ms with no station-data.js, and 
     claimed(root);
     registry.writeSession(root, SID, { active: false, task: 'focus page', stage: 'plan', route: ROW.route,
         started: '2026-10-21T10:00:00.000Z', claims: ['docs/plans/x.md'], configDir: cfg });
+    const prev = process.cwd();
+    process.chdir(root);
     const s = await serve({ configDir: cfg, roots: [root], port: 0, idleMs: 60e3, open: false });
     try {
         const idle = await control(s.url);
@@ -189,6 +191,7 @@ test('done line: /f/<id>/plan answers under 200 ms with no station-data.js, and 
         assert.equal(count(html, /<li class="fp-row/g), TASKS);
     } finally {
         s.close();
+        process.chdir(prev);
     }
 });
 
