@@ -104,3 +104,29 @@ test('suite.js --concurrency 1 says the workers on its line, and a value that is
     assert.equal(bad.ok, false);
     assert.equal(bad.text, 'suite: concurrency takes a whole number of workers or a share between 0 and 1, not lots');
 });
+
+test('runSuite lists the slowest file first even when the faster one ran first @slow', () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => {});\n");
+    const r = suite.runSuite(dir, suite.testCommand(dir), {}, { concurrency: 1 });
+    assert.deepEqual(r.slowest.map((s) => s.file), ['b.test.js', 'a.test.js']);
+    assert.ok(r.slowest[0].ms > r.slowest[1].ms, JSON.stringify(r.slowest));
+});
+
+test('suite.js reads concurrency from .fankeel/suite.json, refuses a bad value there, and --command ignores the file @slow', () => {
+    const dir = repo();
+    registry.writeSession(dir, 'abcdef0143', DATA);
+    const args = ['--session', 'abcdef0143', '--root', dir];
+    const at = path.join(dir, '.fankeel', 'suite.json');
+    fs.writeFileSync(at, JSON.stringify({ concurrency: 1 }));
+    const ok = main(args);
+    assert.equal(ok.ok, true, ok.text);
+    assert.match(ok.text, /^suite: 2 pass, 0 fail @ [0-9a-f]{8} — workers: 1$/);
+    fs.writeFileSync(at, JSON.stringify({ concurrency: 'lots' }));
+    const bad = main(args);
+    assert.equal(bad.ok, false);
+    assert.equal(bad.text, 'suite: .fankeel/suite.json: concurrency takes a whole number of workers or a share between 0 and 1, not lots');
+    const cmd = main([...args, '--command', 'node --test']);
+    assert.equal(cmd.ok, true, cmd.text);
+    assert.doesNotMatch(cmd.text, /workers:/);
+});
