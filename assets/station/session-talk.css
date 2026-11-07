@@ -83,7 +83,8 @@
 .skl-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skl-b{display:block;height:14px;border-radius:var(--r-sm);background:var(--inset);animation:skl 1.4s ease-in-out infinite}
 .skl-s{height:11px;width:84px}
-.skl-in{display:inline-block;vertical-align:middle}
+.skl-in{display:inline-block;vertical-align:middle;width:84px;max-width:100%}
+.skl-in>.skl-s{width:100%}
 .skl-turn{display:flex;max-width:760px;margin:14px auto}
 .skl-user{justify-content:flex-end}
 .skl-user .skl-b{height:38px;border-radius:16px 16px 4px 16px}
@@ -96,5 +97,8 @@
 .skl-w71{width:71%}
 .skl-w84{width:84%}
 .skl-w92{width:92%}
+/* --inset is ~#ececec on the light panel, too faint to read as a shape: light only. */
+:root[data-theme=light] .skl-b{background:color-mix(in srgb,var(--ink) 14%,var(--panel))}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .skl-b{background:color-mix(in srgb,var(--ink) 14%,var(--panel))}}
 @keyframes skl{0%,100%{opacity:1}50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.skl-b{animation:none}}
