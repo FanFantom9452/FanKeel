@@ -22,7 +22,7 @@ function repo(root) {
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
 }
 const fileOf = (root) => path.join(root, '.fankeel', 'cards', SID + '.json');
-const fresh = () => { delete require.cache[require.resolve('../lib/taskcard.js')]; return require('../lib/taskcard.js'); };
+const fresh = () => { delete require.cache[require.resolve('../lib/taskcard.js')]; const { persist, cardFor, settled } = require('../lib/taskcard.js'); return { persist, cardFor, settled }; };
 
 test('persist: a failed git leaves no card and one log line; the next try with git working leaves the right card', () => {
     const root = tmp('fankeel-retry-persist-');

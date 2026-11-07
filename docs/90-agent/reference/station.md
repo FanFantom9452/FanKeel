@@ -827,9 +827,9 @@ A held gate is a one-button card, `open-gate`, with the question in two lines an
 it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
 a close button and 送出答案
 (`assets/station/mobile.js:677`, `function askCard(x, m, at, u) {`;
-`assets/station/mobile.js:721`, `function askSheet(x, g, u) {`).
+`assets/station/mobile.js:734`, `function askSheet(x, g, u) {`).
 送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`assets/station/mobile.js:1985`, `var UNDO_S = 5;`).
+(`assets/station/mobile.js:1999`, `var UNDO_S = 5;`).
 Every row carries the computer it is on (`machine`);
 while more than one computer is listed, Session and RC 對話 have filter chips under the title,
 全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
@@ -844,22 +844,22 @@ its cwd and busy or idle
 Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
 The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
 and says at its foot that only computers running a station are there, with a link to claude.ai/code
-(`assets/station/mobile.js:797`, `function rcHtml(m, at, u) {`).
+(`assets/station/mobile.js:810`, `function rcHtml(m, at, u) {`).
 The host pill in each list screen's header — the machine's name, or `N 台電腦` with how many are offline —
 opens the machine sheet `m-machine-sheet`: 全部, then one `switch-machine` row a computer
 (a tap switches the list to it, and the one being looked at is marked 正在看),
 and a 新增電腦 `repair` button
 (`assets/station/mobile.js:626`, `function hostHtml(m, u) {`;
-`assets/station/mobile.js:830`, `function sheetHtml(m, at, u) {`).
+`assets/station/mobile.js:843`, `function sheetHtml(m, at, u) {`).
 Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 The list header is `.ab.hd`
 (`assets/station/mobile.css:669`, `body.m .ab.hd{display:flex;align-items:center;gap:6px;min-height:56px;`),
 and station.css's desktop `.pg` frame is cleared on the phone
 (`assets/station/mobile.css:359`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1292`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:341`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1330`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1598`, `function via(R) {`). A chat
+A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1305`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:341`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1343`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1611`, `function via(R) {`). A chat
 whose session is at a gate pins the gate's question under the header, with a
-button to the options (`assets/station/mobile.js:1132`, `function gpinHtml(p, at, u) {`;
-`assets/station/mobile.js:1314`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
+button to the options (`assets/station/mobile.js:1145`, `function gpinHtml(p, at, u) {`;
+`assets/station/mobile.js:1327`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
 and the last report message is folded to about six lines until
 `展開完整報告` is pressed (`assets/station/mobile.js:930`,
 `var fold = function (i) { return p.state === 'gate' && i === lastAi …`;
