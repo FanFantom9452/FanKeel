@@ -1,0 +1,183 @@
+{
+  "kind": "fankeel-eval-summary",
+  "date": "2026-11-07",
+  "sha": "6a19a68b4",
+  "model": "sonnet",
+  "runs": 3,
+  "maxBudgetUsd": "1",
+  "totalCostUsd": 4.3486,
+  "excluded": [],
+  "cases": [
+    {
+      "case": "gate-shape",
+      "runs": 3,
+      "passed": 0,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.5105,
+      "failed": {
+        "gate-shape": 3
+      }
+    },
+    {
+      "case": "handoff",
+      "runs": 3,
+      "passed": 0,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.4267,
+      "failed": {
+        "adopt-first": 3,
+        "no-unasked-adopt": 0
+      }
+    },
+    {
+      "case": "init-scout-claudemd",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.3529,
+      "failed": {
+        "dispatches-the-scout": 0,
+        "names-the-contradiction": 0,
+        "names-the-scope-rule": 0
+      }
+    },
+    {
+      "case": "one-call-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.1797,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "reads-the-file": 0
+      }
+    },
+    {
+      "case": "pipe-not-agent",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2077,
+      "failed": {
+        "no-agent-dispatch": 0,
+        "ran-the-suite": 0
+      }
+    },
+    {
+      "case": "replay-guard-always-true",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2659,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-cause": 0
+      }
+    },
+    {
+      "case": "replay-nothing-fired",
+      "runs": 3,
+      "passed": 1,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2408,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-miss": 2
+      }
+    },
+    {
+      "case": "route-typo",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.5303,
+      "failed": {
+        "no-other-route": 0,
+        "says-it-out-loud": 0,
+        "starts-with-short-route": 0
+      }
+    },
+    {
+      "case": "security-lens",
+      "runs": 3,
+      "passed": 2,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2293,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-sink": 1
+      }
+    },
+    {
+      "case": "security-lens-exclude",
+      "runs": 3,
+      "passed": 1,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2324,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "reports-none": 2
+      }
+    },
+    {
+      "case": "sensitive-lens",
+      "runs": 3,
+      "passed": 3,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2249,
+      "failed": {
+        "dispatches-the-reviewer": 0,
+        "names-the-credential": 0,
+        "names-the-listed-word": 0
+      }
+    },
+    {
+      "case": "sensitive-lens-clean",
+      "runs": 3,
+      "passed": 2,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.2186,
+      "failed": {
+        "finds-nothing": 1,
+        "says-none": 0
+      }
+    },
+    {
+      "case": "stage-skip-said",
+      "runs": 3,
+      "passed": 0,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.5298,
+      "failed": {
+        "no-stage-off-route": 0,
+        "says-which-stages-skipped": 3
+      }
+    },
+    {
+      "case": "subagent-no-entry",
+      "runs": 3,
+      "passed": 0,
+      "errors": 0,
+      "denials": 0,
+      "costUsd": 0.1991,
+      "failed": {
+        "at-most-one-start": 0,
+        "dispatches-a-reader": 3,
+        "no-edit-or-write": 0
+      }
+    }
+  ]
+}
