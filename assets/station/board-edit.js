@@ -15,6 +15,7 @@
         'bd.sent': 'Written to {f} and appended to the answer when it is sent.', 'bd.drop': 'Undo: {t}', 'bd.kMark': 'Mark', 'bd.kEdit': 'Edit',
         'bd.newNode': 'New node', 'bd.label': 'Node name', 'bd.id': 'Node id', 'bd.edgeText': 'Edge text', 'bd.edgeId': 'Edge id', 'bd.keys': 'Enter saves · Esc cancels',
         'bd.cat': 'Category of a new node',
+        'bd.loop': 'Loop (dashed)', 'bd.loopT': 'New edges are drawn as a dashed loop back to an earlier step', 'bd.tAddLoop': 'Add loop {a} → {b}',
         'bd.gEdit': 'Edit tools', 'bd.gHistory': 'Changes', 'bd.undoN': 'Undo, {n} changes left', 'bd.gZoom': 'Zoom', 'bd.fitted': 'Fit',
         'bd.hSelect': 'Drag a node to move it, double-click to rename; drag empty space to pan, Ctrl+wheel or two fingers to zoom',
         'bd.hNode': 'Click empty space to place a node; dragging empty space still pans', 'bd.hEdge': 'Click the start node, then the end node',
@@ -48,7 +49,7 @@
     // the open editor: { k, kind: 'rename'|'mark', id, box, label, old, rest, note, edge },
     // and the category a new node takes;
     // a rename edits a label's first line and keeps `rest`, the lines after it.
-    var tool = 'select', sel = null, selBox = null, selK = null, from = null, EDIT = null, cat = 'service';
+    var tool = 'select', sel = null, selBox = null, selK = null, from = null, EDIT = null, cat = 'service', loop = false;
 
     var TOOLS = ['select', 'add-node', 'add-edge', 'mark'], HISTORY = ['undo', 'delete'];
     // The shortcut each tool's title names; `listen`'s keydown handles the same keys.
@@ -147,6 +148,12 @@
         }).join('') + '</select>';
     }
 
+    // A new edge is a plain arrow unless this is on; then it is written with dash:true, which the drawing keeps as the loop style.
+    function loopHtml(st) {
+        return '<button type="button" class="bd-loop" data-bd-loop="" aria-pressed="' + (loop ? 'true' : 'false') + '" title="' + esc(loc('bd.loopT', '新連線畫成虛線回圈，接回前面的步驟')) + '"'
+            + (st.editable ? '' : ' disabled') + '>' + esc(loc('bd.loop', '回圈（虛線）')) + '</button>';
+    }
+
     function paneHtml(s) {
         var n = boardOf(s);
         if (!n) return '';
@@ -158,7 +165,7 @@
             return '<button type="button" class="bd-tool' + (t === 'delete' ? ' del' : '') + '" data-bd-tool="' + t + '"'
                 + (mode ? ' aria-pressed="' + (t === tool ? 'true' : 'false') + '"' : '') + ' title="' + esc(name + ' (' + KEYS[t] + ')') + '" aria-label="' + esc(said) + '"'
                 + (st.editable ? '' : ' disabled') + '>' + icon(t) + (t === 'undo' && live ? '<b class="bd-n">' + live + '</b>' : '') + '</button>'
-                + (t === 'add-node' ? catHtml(st) : '');
+                + (t === 'add-node' ? catHtml(st) : '') + (t === 'add-edge' ? loopHtml(st) : '');
         }
         var bar = '<div class="bd-bar" data-block="board-toolbar" role="toolbar" aria-label="' + esc(loc('bd.bar', '白板編輯')) + '">'
             + '<div class="bd-grp" data-block="board-tools-edit" role="group" aria-label="' + esc(loc('bd.gEdit', '編輯工具')) + '">' + TOOLS.map(btn).join('') + '</div>'
@@ -198,7 +205,11 @@
         if (t === 'move') return { ops: [{ op: 'set', id: c.id, f: { x: c.x, y: c.y, w: c.w, h: c.h } }] };
         if (t === 'delete') return { ops: [{ op: 'del', id: c.id }] };
         if (t === 'add-node') return { ops: [{ op: 'add', rec: { node: c.id, in: c.view, label: loc('bd.newNode', '新節點'), icon: 'fk:' + c.cat, x: c.x, y: c.y, w: 160, h: 64 } }] };
-        if (t === 'add-edge') return { ops: [{ op: 'add', rec: { edge: c.id, in: c.view, from: c.from, to: c.to, arrow: 'end' } }] };
+        if (t === 'add-edge') {
+            var rec = { edge: c.id, in: c.view, from: c.from, to: c.to, arrow: 'end' };
+            if (c.loop) rec.dash = true;
+            return { ops: [{ op: 'add', rec: rec }] };
+        }
         return null;
     }
 
@@ -430,6 +441,8 @@
             var k = key(p[0], p[1]), st = CACHE[k] || {};
             var dropBtn = t.closest('[data-bd-drop]');
             if (dropBtn) { send(p, nonce, { op: 'drop', at: dropBtn.getAttribute('data-bd-drop') }); return; }
+            var lb = t.closest('[data-bd-loop]');
+            if (lb) { if (!lb.disabled) { loop = !loop; REPAINT(); } return; }
             var tb = t.closest('[data-bd-tool]');
             if (tb) {
                 var name = tb.getAttribute('data-bd-tool');
@@ -459,7 +472,8 @@
                 if (id === from) return;
                 var a = from, eid = newId('e', st);
                 from = null;
-                edit(p, nonce, 'add-edge', { id: eid, view: st.root || '', from: a, to: id }, loc('bd.tAddEdge', '新增連線 {a} → {b}', { a: a, b: id }));
+                edit(p, nonce, 'add-edge', { id: eid, view: st.root || '', from: a, to: id, loop: loop },
+                    loop ? loc('bd.tAddLoop', '新增回圈 {a} → {b}', { a: a, b: id }) : loc('bd.tAddEdge', '新增連線 {a} → {b}', { a: a, b: id }));
                 return;
             }
             choose(svg, g, k);
