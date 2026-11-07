@@ -278,3 +278,11 @@ test('boot: a swipe that starts off a pane, or on a screen that is not a session
     swipe(home, [300, 200], [200, 205]);
     assert.equal(home.win.location.hash, '#/');
 });
+
+test('the divider rule reaches only the <p class="ev"> line, never the overview rows', () => {
+    // .ov-r.ev and .ov-b.ev share the class; a bare .ev rule gave the plan
+    // tab's rows a three-column grid and two 1px lines through each one.
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets', 'station', 'mobile.css'), 'utf8');
+    assert.doesNotMatch(css, /(^|[}\s,])\.ev(::before|::after)?[{,]/m);
+    assert.match(css, /p\.ev::before,p\.ev::after\{/);
+});
