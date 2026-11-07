@@ -57,6 +57,7 @@ const { entriesOf, summarise } = require('../lib/usage.js');
 const todoCheck = require('./todo-check.js');
 const todoFiles = require('../lib/todo.js');
 const remote = require('../lib/remote.js');
+const gatepage = require('../lib/gatepage.js');
 const peers = require('../lib/peers.js');
 const rcseen = require('../lib/rcseen.js');
 const tailscale = require('../lib/tailscale.js');
@@ -837,7 +838,25 @@ async function serve(opts) {
             }
             return send(200, 'image/png', body, noStore);
         }
-        const boardOf = /^\/station\/board\/([0-9A-Za-z-]+)\/([^/]+)\.svg$/.exec(url.pathname);
+        // The gate's mockup page and the stylesheets it links, for a paired phone
+        // (docs/90-agent/todo/phone-html-2.md). `remote.policy` has no row for
+        // this route, so through the tailnet it is `device`, answered above. The
+        // file is picked by lib/gatepage.js from the session's own project root,
+        // never from the request alone; no script runs in it (gatepage.CSP).
+        const pageOf = gatepage.parseRoute(url.pathname);
+        if (req.method === 'GET' && pageOf) {
+            const reg = sharedModel().registries.find((r) => r.sessions.some((x) => x.sessionId === pageOf.id));
+            const hit = reg ? gatepage.pageFile(reg.root, pageOf.rel) : null;
+            if (!hit) return fail(404, 'no such page for that session');
+            let body;
+            try {
+                body = fs.readFileSync(hit.file);
+            } catch (e) {
+                return fail(404, 'no such page for that session');
+            }
+            return send(200, hit.type, body, Object.assign({ 'content-security-policy': gatepage.CSP, 'x-content-type-options': 'nosniff' }, noStore));
+        }
+        const boardOf =/^\/station\/board\/([0-9A-Za-z-]+)\/([^/]+)\.svg$/.exec(url.pathname);
         if (req.method === 'GET' && boardOf) {
             // A task's .board drawn to SVG for its session card (lib/board.js).
             // No nonce, like the shot above: a GET that writes nothing. The
