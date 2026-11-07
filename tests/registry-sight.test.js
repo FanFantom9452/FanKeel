@@ -57,3 +57,15 @@ test('touch sight: the key name follows the latest pid, and is dropped when the 
   registry.touch(root, SID, undefined, undefined, { pid: 2, key: '' });
   assert.equal(read(root).key, undefined);
 });
+
+test('touch sight: the transcript path follows the latest touch, and an empty one writes nothing', () => {
+  const root = seeded();
+  registry.touch(root, SID, undefined, undefined, { pid: 1, transcript: '/a/one.jsonl' });
+  assert.equal(read(root).transcript, '/a/one.jsonl');
+  registry.touch(root, SID, undefined, undefined, { pid: 1, transcript: '/b/two.jsonl' });
+  assert.equal(read(root).transcript, '/b/two.jsonl');
+  registry.touch(root, SID, undefined, undefined, { pid: 1, transcript: '' });
+  assert.equal(read(root).transcript, '/b/two.jsonl');
+  registry.touch(root, SID, undefined, undefined, { pid: 1 });
+  assert.equal(read(root).transcript, '/b/two.jsonl');
+});

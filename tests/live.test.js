@@ -332,6 +332,12 @@ test('sightOf: key is the <pid>.<hash>.key file beside CLAUDE_PID, empty when th
   }
 });
 
+test('sightOf: transcript is the path handed in, empty for anything that is not a string', () => {
+  assert.equal(live.sightOf('/x/y.jsonl').transcript, '/x/y.jsonl');
+  assert.equal(live.sightOf().transcript, '');
+  assert.equal(live.sightOf(42).transcript, '');
+});
+
 test('sightOf: a Desktop tab (host id in the environment) takes its account from the Desktop store folder', () => {
   const keys = ['CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CONFIG_DIR', 'LOCALAPPDATA'];
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
