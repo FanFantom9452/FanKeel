@@ -588,6 +588,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-02）：worktree 殘留修好、hand-off 記 HEAD 轉正、test-audit 跳過 bench/，station 圖移 Watch，集中歸檔另開 | [reports/patrols/2026-11-02-todo-patrol.md](90-agent/reports/patrols/2026-11-02-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-02 第二次）：shell 列顯示 Bash 說明、背景 Bash 會喚醒故不換 Monitor、派工 gate 在 auto mode 會問人，十一條結案 | [reports/patrols/2026-11-02-todo-patrol-2.md](90-agent/reports/patrols/2026-11-02-todo-patrol-2.md) — *繁體中文* |
 | TODO 全表盤點（11-06）：九組 55 個任務做完 54 個、39 條結案，verify 退回一次修任務卡同步跑 git，iPhone 實測另開 | [reports/patrols/2026-11-07-todo-patrol.md](90-agent/reports/patrols/2026-11-07-todo-patrol.md) — *繁體中文* |
+| TODO 全表盤點（11-07 第二次）：九組 41 個任務做完 39 個、12 條結案，eval 基準釘住、整套認得 base 紅燈，拆檔量並行數沒收穫 | [reports/patrols/2026-11-07-todo-patrol-3.md](90-agent/reports/patrols/2026-11-07-todo-patrol-3.md) — *繁體中文* |
 | TODO 全表盤點（10-21 第二次）的 plan：land 結案順序、brain gate 自查、gate-write 帶 id 清單、await 印 questions | `docs/99-archive/2026-10-21-patrol-four.md` — *built, 繁體中文* |
 | Haiku 角色題庫、平行執行器與長任務飄移 2×2 的 design：每角色十二題分三層、`check.sh` 標出失敗類別、`bench.js role` 用 `--jobs` 平行跑、`drift` 量 haiku／sonnet × PostToolUse 重注入 | `docs/99-archive/2026-10-09-haiku-bank-drift-design.md` — *built, 繁體中文* |
 | 那份設計的十二個 task：失敗類別與共用判分、四組題庫、平行執行器、逐步檢查與重注入、報告產生器，以及使用者親手跑的付費批次 | `docs/99-archive/2026-10-09-haiku-bank-drift.md` — *built, 繁體中文* |
