@@ -2,8 +2,12 @@
 label: brain
 title: brain build 段改依站渲染
 description: 把 brain agent 檔只屬於 build 的 commit 檔與 worktree 規則移到 renderBrainBrief，依 stage 只渲染給 build
-state: ready
+state: done
 link: lib/render.js
+done:
+  at: 2026-11-07
+  sha: 8c1927d255ddbd9e5094723bcfeac7795ac07321
+  disposition: done
 ---
 
 ## 來源
