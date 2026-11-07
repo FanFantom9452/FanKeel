@@ -22,6 +22,8 @@ const registry = require('../lib/registry.js');
 const phone = require('../lib/phone.js');
 const { profileFor } = require('../lib/profile.js');
 const { refusal } = require('../lib/stop.js');
+const fs = require('node:fs');
+const hookusage = require('../lib/hookusage.js');
 const { run, parse } = require('../lib/hook.js');
 
 const HOLD_DEFAULT = 1800;
@@ -43,6 +45,23 @@ function main(raw) {
     const sid = payload.session_id;
     const mine = registry.readSession(root, sid);
     if (!mine) return;
+
+    // station-77: a session whose transcript is not on disk (CLI 2.1.319)
+    // has nothing for `hooks/leave.js` to read at the end, so the turn's own
+    // usage is kept as it goes. A session that has a transcript is left to
+    // leave.js, which reads it whole and would only be doubled by this.
+    try {
+        const tp = payload.transcript_path;
+        const hasTranscript = typeof tp === 'string' && tp !== '' && fs.existsSync(tp);
+        const got = hasTranscript ? null : hookusage.fromPayload(payload);
+        if (got) {
+            registry.update(root, sid, (d) => {
+                const next = hookusage.addTo(d.usage, got);
+                if (!next) return false;
+                d.usage = next;
+            });
+        }
+    } catch (e) { /* housekeeping */ }
     const now = Date.now();
     try {
         const reply = String(payload.last_assistant_message || '');

@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-10-30
-source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js
+source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js
 ---
 
 # The station
@@ -615,9 +615,10 @@ so it prints the line to copy into `## Needs a decision` instead.
 
 ### Where per-stage spend comes from
 
-`usage` is a whole-session total with no stage in it, and nothing writes cost
-per prompt — `lib/usage.js` reads the transcript whole, once, at the end,
-deliberately. So the stages are derived rather than recorded: `clock` already
+`usage` is a whole-session total with no stage in it. `lib/usage.js` reads the
+transcript whole, once, at the end, deliberately; the one exception is a session
+with no transcript on disk (CLI 2.1.319), where `hooks/stop.js` adds each turn's
+usage as it goes (`lib/hookusage.js`) and the row prices that. So the stages are derived rather than recorded: `clock` already
 holds when each stage was entered, `registry.windowsFrom` turns that into
 windows, and `hooks/leave.js` passes them into the same single pass that was
 already happening — the parent's pass and each agent's alike, since
