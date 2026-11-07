@@ -2,7 +2,9 @@
 'use strict';
 // Run one eval case with `claude -p`, today, on this tree.
 //
-//   node scripts/eval.js <case dir> --model <m> [--runs <n>] [--plugin-dir <dir>] [--json <path>] [--keep-temp] [--max-budget-usd <n>]
+//   node scripts/eval.js <case dir> --model <m> [--runs <n>] [--plugin-dir <dir>] [--json <path>] [--summary <path>] [--keep-temp] [--max-budget-usd <n>]
+//   node scripts/eval.js --all --model <m> --runs <n> [--summary <path>] [--plugin-dir <dir>] [--keep-temp] [--max-budget-usd <n>]
+//   node scripts/eval.js compare <baseline.json> <candidate.json>
 //
 // `claude plugin eval` is the runner these case files are written for, and it
 // is early access — on a machine where it answers "currently in early access"
@@ -32,7 +34,9 @@ const ROOT = path.join(__dirname, '..');
 
 function usage() {
     return [
-        'usage: node scripts/eval.js <case dir> --model <m> [--runs <n>] [--plugin-dir <dir>] [--json <path>] [--keep-temp] [--max-budget-usd <n>]',
+        'usage: node scripts/eval.js <case dir> --model <m> [--runs <n>] [--plugin-dir <dir>] [--json <path>] [--summary <path>] [--keep-temp] [--max-budget-usd <n>]',
+        '       node scripts/eval.js --all --model <m> --runs <n> [--summary <path>] [--plugin-dir <dir>] [--keep-temp] [--max-budget-usd <n>]',
+        '       node scripts/eval.js compare <baseline.json> <candidate.json>',
         '',
         '  runs claude -p once per run in a scaffolded temp directory, with only',
         '  --plugin-dir loaded (--setting-sources project), and grades the',
@@ -40,6 +44,10 @@ function usage() {
         '  --model is required, no default; --runs to the case\'s `runs`, else 1;',
         '  --plugin-dir to this repository; --max-budget-usd passes through to',
         '  claude as-is. Any failed grader exits 1.',
+        '  --all runs every case under evals/ whose prompt.md has no exclude:, and',
+        '  needs --runs. --summary writes the pass counts compare reads.',
+        '  compare exits 0 when no case passes more than ' + ev.MAX_DROP + ' run fewer than the',
+        '  baseline, 1 when one does, 2 when the two cannot be compared.',
     ].join('\n');
 }
 
@@ -55,6 +63,8 @@ function parseArgs(argv) {
             json: { type: 'string' },
             'keep-temp': { type: 'boolean' },
             'max-budget-usd': { type: 'string' },
+            all: { type: 'boolean' },
+            summary: { type: 'string' },
             help: { type: 'boolean' },
         },
     });
@@ -69,6 +79,9 @@ function parseArgs(argv) {
         json: typeof values.json === 'string' ? values.json : null,
         keepTemp: Boolean(values['keep-temp']),
         maxBudgetUsd: typeof values['max-budget-usd'] === 'string' ? values['max-budget-usd'] : null,
+        all: Boolean(values.all),
+        summary: typeof values.summary === 'string' ? values.summary : null,
+        rest: positionals,
         help: Boolean(values.help),
     };
 }
@@ -197,7 +210,7 @@ function removeDir(dir, rm = fs.rmSync, sleep = sleepSync) {
 function runOnce(c, opts) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-eval-'));
     const meta = c.prompt.meta;
-    const out = { graders: [], toolCalls: 0, lastMessage: '', exit: null, error: null, cost: null, dir, cleanupError: null };
+    const out = { graders: [], toolCalls: 0, lastMessage: '', exit: null, error: null, cost: null, denials: 0, dir, cleanupError: null };
     try {
         out.error = scaffold(dir, c.scaffold);
         if (out.error) return out;
@@ -215,6 +228,7 @@ function runOnce(c, opts) {
         const lines = String(r.stdout || '').split(/\r?\n/).filter(Boolean);
         out.raw = lines;
         out.cost = ev.costOf(lines);
+        out.denials = ev.denialsOf(lines);
         const run = { calls: ev.toolCalls(lines), last: ev.lastMessage(lines), texts: ev.assistantText(lines) };
         out.toolCalls = run.calls.length;
         out.lastMessage = run.last;
@@ -232,6 +246,7 @@ function render(c, runs) {
     runs.forEach((r, i) => {
         if (r.error) lines.push(c.name + ' run ' + (i + 1) + ' error — ' + r.error);
         if (r.cost) lines.push(c.name + ' run ' + (i + 1) + ' cost $' + r.cost.costUsd.toFixed(4));
+        if (r.denials) lines.push(c.name + ' run ' + (i + 1) + ' denied ' + r.denials + ' tool call' + (r.denials === 1 ? '' : 's'));
         if (r.cleanupError) lines.push(c.name + ' run ' + (i + 1) + ' cleanup — ' + r.cleanupError);
         for (const g of r.graders) {
             const word = g.pass === null ? 'skipped' : g.pass ? 'pass' : 'fail';
@@ -247,30 +262,89 @@ function render(c, runs) {
 function verdict(runs) {
     // No run is no evidence: a `score 0/0` must not read as a pass.
     if (!runs.length) return 1;
-    for (const r of runs) {
-        if (r.error) return 1;
-        if (r.graders.some((g) => g.pass === false)) return 1;
+    return runs.every(ev.runPassed) ? 0 : 1;
+}
+
+const NO_MODEL = 'eval.js: --model is required — an unpinned model would fall back silently, and a model rollout would then read as a plugin regression instead of the model change it is';
+
+function headSha() {
+    const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', windowsHide: true });
+    return r.status === 0 ? r.stdout.trim() : null;
+}
+
+function writeSummary(a, n, cases, excluded) {
+    if (!a.summary) return;
+    const head = { date: new Date().toISOString().slice(0, 10), sha: headSha(), model: a.model, runs: n, maxBudgetUsd: a.maxBudgetUsd };
+    fs.writeFileSync(a.summary, JSON.stringify(ev.summaryDoc(head, cases, excluded), null, 2) + '\n');
+}
+
+function readSummary(file) {
+    try {
+        return { doc: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    } catch (e) {
+        return { error: 'cannot read ' + file + ': ' + e.message };
     }
-    return 0;
+}
+
+// Spawns nothing: two summaries in, the per-case lines and the verdict out.
+function compareMain(files) {
+    if (files.length !== 2) {
+        console.log('compare: refused — usage: node scripts/eval.js compare <baseline.json> <candidate.json>');
+        return 2;
+    }
+    const [b, c] = files.map(readSummary);
+    if (b.error || c.error) {
+        console.log('compare: refused — ' + (b.error || c.error));
+        return 2;
+    }
+    const r = ev.compareSummaries(b.doc, c.doc);
+    console.log(r.lines.join('\n'));
+    return r.code;
+}
+
+// Every refusal comes before ev.listCases: tests/eval-cli-baseline.test.js
+// spawns this script with each one, and a refusal moved below the loop
+// would run the real claude there.
+function allMain(a) {
+    if (a.json) { console.error('eval.js: --json holds one case\'s transcripts; with --all write --summary instead'); return 1; }
+    if (a.runs === null) { console.error('eval.js: --all needs --runs, so every case runs as often as the baseline it is compared with'); return 1; }
+    if (!(a.runs >= 1)) { console.error('eval.js: runs must be at least 1, got ' + a.runs); return 1; }
+    if (!a.model) { console.error(NO_MODEL + '\n' + usage()); return 1; }
+    const { run, excluded } = ev.listCases(path.join(ROOT, 'evals'));
+    for (const x of excluded) console.log(x.case + ' excluded — ' + x.why);
+    const rows = [];
+    const every = [];
+    for (const c of run) {
+        const runs = [];
+        for (let i = 0; i < a.runs; i += 1) runs.push(runOnce(c, a));
+        console.log(render(c, runs));
+        rows.push(ev.summarise(c, runs));
+        every.push(...runs);
+    }
+    writeSummary(a, a.runs, rows, excluded);
+    return verdict(every);
 }
 
 function main(argv) {
     const a = parseArgs(argv);
     if (a.help) { console.log(usage()); return 0; }
+    if (a.dir === 'compare') return compareMain(a.rest.slice(1));
+    if (a.all) return allMain(a);
     if (!a.dir) { console.error('eval.js: a case dir is required\n' + usage()); return 1; }
     let c;
     try { c = ev.parseCase(path.resolve(a.dir)); } catch (e) { console.error('eval.js: ' + e.message); return 1; }
     const n = a.runs === null ? Number(c.prompt.meta.runs || 1) : a.runs;
     if (!(n >= 1)) { console.error('eval.js: runs must be at least 1, got ' + n); return 1; }
     if (!a.model) {
-        console.error('eval.js: --model is required — an unpinned model would fall back silently, and a model rollout would then read as a plugin regression instead of the model change it is\n' + usage());
+        console.error(NO_MODEL + '\n' + usage());
         return 1;
     }
     const runs = [];
     for (let i = 0; i < n; i += 1) runs.push(runOnce(c, a));
     console.log(render(c, runs));
+    writeSummary(a, n, [ev.summarise(c, runs)], []);
     if (a.json) {
-        const doc = { case: c.name, model: a.model, pluginDir: a.pluginDir, runs: runs.map((r) => ({ graders: r.graders, toolCalls: r.toolCalls, lastMessage: r.lastMessage, exit: r.exit, error: r.error, cost: r.cost, raw: r.raw || [] })) };
+        const doc = { case: c.name, model: a.model, pluginDir: a.pluginDir, runs: runs.map((r) => ({ graders: r.graders, toolCalls: r.toolCalls, lastMessage: r.lastMessage, exit: r.exit, error: r.error, cost: r.cost, denials: r.denials, raw: r.raw || [] })) };
         fs.writeFileSync(a.json, JSON.stringify(doc, null, 2) + '\n');
     }
     return verdict(runs);

@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-09
+last_verified: 2026-11-07
 source_of_truth: scripts/eval.js, lib/eval.js, evals/route-typo/case.yaml
 ---
 
@@ -36,12 +36,12 @@ into a run, contaminating the comparison. This runner's landing for each:
 
 | # | channel | landed |
 |---|---|---|
-| 1 | working directory | each run gets an empty temp directory (`scripts/eval.js:198`, `fs.mkdtempSync`) |
-| 2 | operator's settings | `--setting-sources project` (`scripts/eval.js:161`, `--setting-sources`) |
+| 1 | working directory | each run gets an empty temp directory (`scripts/eval.js:211`, `fs.mkdtempSync`) |
+| 2 | operator's settings | `--setting-sources project` (`scripts/eval.js:174`, `--setting-sources`) |
 | 3 | its own always-on flag | fankeel has no persistent always-on flag, so there is nothing here to point to |
-| 4 | model version | `--model` has no default (`scripts/eval.js:66`, `: null`); missing it exits 1 before anything spawns (`scripts/eval.js:265`, `!a.model`) |
-| 5 | cost | `costOf()` (`lib/eval.js:91`, `costOf`) reads `total_cost_usd`/`usage` off the result message, printed per run (`scripts/eval.js:234`, `cost $`) and in `--json`; `--max-budget-usd` passes through to `claude` (`scripts/eval.js:163`, `--max-budget-usd`) |
-| 6 | tools | `--allowedTools` pre-authorises `allowed_tools`, else `DEFAULT_ALLOWED_TOOLS` (`scripts/eval.js:165`, `--allowedTools`); `--disallowedTools` is what forbids (`scripts/eval.js:167`, `--disallowedTools`) |
+| 4 | model version | `--model` has no default (`scripts/eval.js:76`, `: null`); missing it exits 1 before anything spawns (`scripts/eval.js:338`, `!a.model`) |
+| 5 | cost | `costOf()` (`lib/eval.js:91`, `costOf`) reads `total_cost_usd`/`usage` off the result message, printed per run (`scripts/eval.js:248`, `cost $`) and in `--json`; `--max-budget-usd` passes through to `claude` (`scripts/eval.js:176`, `--max-budget-usd`) |
+| 6 | tools | `--allowedTools` pre-authorises `allowed_tools`, else `DEFAULT_ALLOWED_TOOLS` (`scripts/eval.js:178`, `--allowedTools`); `--disallowedTools` is what forbids (`scripts/eval.js:180`, `--disallowedTools`) |
 
 ## Replay cases
 
@@ -66,6 +66,32 @@ for — an arrow in the header, option one `Go to` or `Wrap up`, three options
 at least, one of them a pause — and `/fankeel` over a handed-off entry offers
 **Adopt** first and never runs `task.js adopt` unasked.
 `tests/eval-gate-handoff.test.js` checks their fixtures and graders for free.
+
+## Baseline and compare
+
+One run of a case is noisy — `init-scout-claudemd` passed two of four on
+2026-11-05 with nothing it reads changed — so "as good or better" is read off
+three runs of every case against a pinned baseline,
+[eval-baseline.json](../reports/eval-baseline.json):
+
+    node scripts/eval.js --all --model sonnet --runs 3 --max-budget-usd 1 --summary candidate.json
+    node scripts/eval.js compare docs/90-agent/reports/eval-baseline.json candidate.json
+
+`--all` runs every directory under `evals/` whose prompt.md carries no
+`exclude:`; that key's value is the reason, printed and kept in the summary's
+`excluded`. `--summary` writes `kind: fankeel-eval-summary` with `date`,
+`sha`, `model`, `runs`, `maxBudgetUsd`, `totalCostUsd`, `excluded`, and one
+row per case: `case`, `runs`, `passed`, `errors`, `denials`, `costUsd`,
+`failed`. A run with refused tool calls also prints `denied <n> tool calls`,
+which is the sign a case is measuring permissions rather than the skill.
+
+`compare` prints `<case> <passed>/<runs> → <passed>/<runs> (<delta>)` for
+every baseline case and the verdict last. The rule is `MAX_DROP` in
+`lib/eval.js`, 1: no case may pass more than one run fewer than the baseline.
+Exit 0 prints `compare: same-or-better`, 1 `compare: regression`, 2
+`compare: refused` — a different model or run count, or a file it cannot
+read. A case gone from the candidate is a regression: a case leaves the gate
+only when the baseline is pinned again.
 
 ## Not run in CI
 
