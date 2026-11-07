@@ -128,7 +128,7 @@ function main(raw) {
         // is about to move has to be counted against the stage before the wait
         // is taken out of it.
         registry.gateClose(root, sessionId);
-        registry.touch(root, sessionId, undefined, undefined, live.sightOf());
+        registry.touch(root, sessionId, undefined, undefined, live.sightOf(payload.transcript_path));
     } catch (e) { /* housekeeping */ }
 
     // `stage.agents`: the answer left where the stage agent is told to look, so

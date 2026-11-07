@@ -60,3 +60,10 @@ test('the gate-answer hook leaves the CLAUDE_PID pid and the config dir account 
     assert.equal(data.pid, Number(PID));
     assert.equal(data.account, ACCOUNT);
 });
+
+test('the prompt and gate-answer hooks leave the payload transcript_path on the entry', () => {
+    const t = seed();
+    assert.equal(run('inject.js', t, { prompt: 'build it' }).transcript, t.jsonl);
+    const elsewhere = path.join(path.dirname(t.jsonl), 'moved.jsonl');
+    assert.equal(run('resume.js', t, { tool_name: 'AskUserQuestion', transcript_path: elsewhere }).transcript, elsewhere);
+});
