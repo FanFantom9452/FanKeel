@@ -139,3 +139,18 @@ test('a dangling <id>.jsonl link is not indexed and does not shadow a later real
     fs.writeFileSync(path.join(f.cfg, 'projects', 'b', 'dang.jsonl'), '');
     assert.equal(detail.transcriptIndex(f.cfg).get('dang'), path.join(f.cfg, 'projects', 'b', 'dang.jsonl'));
 });
+
+test('detailOf: a transcript the registry entry names is read when projects/ has none', () => {
+    const cfg = tmp('fankeel-detail-elsewhere-');
+    fs.mkdirSync(path.join(cfg, 'projects'), { recursive: true });
+    const elsewhere = path.join(tmp('fankeel-detail-tx-'), 'moved.jsonl');
+    fs.writeFileSync(elsewhere, said('r1', 1, 1000) + said('r2', 3, 5000));
+    const bare = detail.detailOf(cfg, SID, DATA, { transcripts: new Map() });
+    assert.equal(bare, null, 'no index entry and no registry path: no detail');
+    const named = detail.detailOf(cfg, SID, Object.assign({ transcript: elsewhere }, DATA), { transcripts: new Map() });
+    assert.ok(named && named.detail, 'the entry\'s own path is read');
+    assert.ok(named.detail.key, 'and keyed, so it is cached like any other');
+    // a fresh config dir: `named` left its cache in `cfg`, which would answer instead
+    const gone = detail.detailOf(tmp('fankeel-detail-none-'), SID, Object.assign({ transcript: elsewhere + '.none' }, DATA), { transcripts: new Map() });
+    assert.equal(gone, null, 'a path that is not a file is no transcript');
+});
