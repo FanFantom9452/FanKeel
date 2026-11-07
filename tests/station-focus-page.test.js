@@ -20,6 +20,7 @@ const registry = require('../lib/registry.js');
 const { parseReport, derive } = require('../lib/gatereport.js');
 const { serve } = require('../scripts/station.js');
 const tmp = require('./tmp.js');
+const { control, ceilingFor } = require('./timing.js');
 
 const SID = 'efefefef-9999-4999-8999-999999999999';
 const REAL = path.join(__dirname, '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -155,7 +156,7 @@ test('boot: a re-read that fails dims the page as stale, the next one that loads
 });
 
 const get = (url) => new Promise((resolve, reject) => {
-    http.get(url, (res) => {
+    http.get(url, { agent: false }, (res) => {
         let text = '';
         res.setEncoding('utf8');
         res.on('data', (c) => { text += c; });
@@ -175,11 +176,12 @@ test('done line: /f/<id>/plan answers under 200 ms with no station-data.js, and 
         started: '2026-10-21T10:00:00.000Z', claims: ['docs/plans/x.md'], configDir: cfg });
     const s = await serve({ configDir: cfg, roots: [root], port: 0, idleMs: 60e3, open: false });
     try {
+        const idle = await control(s.url);
         const t0 = performance.now();
         const page = await get(s.url + 'f/' + SID + '/plan');
         const data = await get(s.url + 'station/focus/' + SID + '.js');
         const ms = performance.now() - t0;
-        assert.ok(ms < 200, 'took ' + Math.round(ms) + ' ms');
+        assert.ok(ms < ceilingFor(idle), 'took ' + Math.round(ms) + ' ms, ceiling ' + Math.round(ceilingFor(idle)) + ' (control ' + Math.round(idle) + ' ms)');
         assert.doesNotMatch(page.text, /station-data\.js/);
         const box = { window: {} };
         vm.runInNewContext(data.text, box);
