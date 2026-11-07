@@ -299,8 +299,8 @@ test('tool input is written in characters, not escapes', () => {
 test('the background sits in the descriptions, not in the stem', () => {
   const text = ALWAYS.join(' ');
   assert.match(text, /in the option descriptions/);
-  assert.match(text, /never in the stem/);
-  assert.match(text, /which is one line/);
+  assert.match(text, /consequence first/);
+  assert.match(text, /stem is one line/);
 });
 
 // Two instructions that agreed until they did not. `AskUserQuestion`'s own
