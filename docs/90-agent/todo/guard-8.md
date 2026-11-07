@@ -2,9 +2,14 @@
 label: guard
 title: mktemp 變數 rm 放行
 description: 讓 S=$(mktemp -d) 後 rm 該變數在 freeDelete 重新放行，五輪審查的繞法仍攔 — [lib/guard.js](lib/guard.js).
-state: ready
+state: done
 link: lib/guard.js
 stamp: 2026-11-06
+done:
+  at: 2026-11-07
+  sha: 612dd3254
+  disposition: done
+  session: 06b0ac9b-60f0-486b-8ecf-6024976a58bf
 ---
 
 來源：away-queue 實作（2026-11-06）。freeDelete 曾有一道 `NAME=$(mktemp)` 變數放行，五輪審查每輪都找到新的繞法，最後整段拿掉；現在任何 `$VAR` 路徑的 rm（`$TMP/` 除外）都算 delete。
@@ -30,3 +35,9 @@ stamp: 2026-11-06
 
 - 在 worktree 裡 `rm -rf x &` 不會被 SEGMENT 切開，單獨的 `&` 不是分隔符。
 - 免刪判斷改成白名單後，帶重導的 rm（`rm -rf /tmp/x 2>/dev/null`）、帶引號的路徑（`rm -rf "$TMP/x"`、`"/tmp/x"`）、worktree 內含 `\`、`*` 的路徑一律算 delete；要放行得另外決定怎麼解析。
+
+## 完成紀錄
+
+用 mktemp 建的暫存目錄、在同一行以 && 串接後 rm 掉的固定寫法重新放行，其他寫法照舊判成刪除。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-07-06b0ac9b)
+
+- commit 612dd3254
