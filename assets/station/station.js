@@ -788,10 +788,16 @@
         });
     }
     function detailNote(s) {
-        return '<p class="tally">' + (!s.hasDetail
+        var text = !s.hasDetail
             ? loc('det.noTranscriptOnMachine', '這台機器的 config dir 裡沒有這個 session 的 transcript，所以沒有 context、階段順序、派工與過程還原')
             : LS.status(s.id) === 'failed' ? loc('det.detailFileUnreadable', '細節檔讀不到：station/detail/{id}.js', { id: esc(s.id) })
-                : loc('det.loadingDetail', '讀取細節…')) + '</p>';
+                : null;
+        // design-10: still loading is a shape; the two sentences above are answers, so they stay text.
+        if (text === null) {
+            var wait = loc('det.loadingDetail', '讀取細節…');
+            return w.FK_STALK && w.FK_STALK.skel ? w.FK_STALK.skel(wait, 'detail') : '<p class="tally">' + wait + '</p>';
+        }
+        return '<p class="tally">' + text + '</p>';
     }
     function detailSections(s, x, open) {
         return sec('s-ctx', 'context', loc('det.peakNRequests', '{peak} 峰值 · {n} requests', { peak: tokens(x.peak), n: x.requests }), ctxSection(s, x), open)

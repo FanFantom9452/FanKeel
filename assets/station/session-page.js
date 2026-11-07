@@ -154,6 +154,11 @@
         var d = x && x.dispatches && num(r.disp) ? x.dispatches[r.disp] : null;
         return d && num(d.out) ? d.out : NaN;
     }
+    // A skeleton is block markup, so it replaces the <p> rather than sitting inside it.
+    function detailBlock(s, cls) {
+        if (s.hasDetail && window.FK_STALK && window.FK_STALK.skel) return window.FK_STALK.skel(loc('spage.loading', '讀取細節…'), 'detail');
+        return '<p class="' + cls + '">' + detailNote(s) + '</p>';
+    }
     function detailNote(s) {
         return s.hasDetail ? loc('spage.loading', '讀取細節…') : loc('spage.noDetail', '這台機器上沒有這個 session 的 transcript');
     }
@@ -268,7 +273,7 @@
                 + seg('a', 'usd', ag, g.usd, g.stage + ' · ' + loc('spage.agents', '派工')) + '</span></span>' : '<span class="rd-cost none"></span>';
             return '<li><details class="rd-stop" data-key="rd-' + name + '" style="--c:var(--st-' + name + ')"><summary class="rd-h"><span class="rd-dot" aria-hidden="true"></span>'
                 + '<b class="rd-nm">' + name + '</b>' + time + cost + k.icon('chev') + '</summary>'
-                + '<div class="rd-b">' + (x ? chain(g, x) : '<p class="rd-none">' + detailNote(s) + '</p>') + '</div></details></li>';
+                + '<div class="rd-b">' + (x ? chain(g, x) : detailBlock(s, 'rd-none')) + '</div></details></li>';
         };
         var other = rest > 0.005 ? '<li class="rd-mark"><span class="rd-dot" aria-hidden="true"></span><span class="rd-nm">' + loc('spage.rest', '其他') + '</span><span class="rd-bar"></span>'
             + '<span class="rd-cost"><span style="--w:' + (rest / maxU * 100).toFixed(3) + '%"><i class="o" style="flex:1" data-usd="' + rest + '"'
@@ -581,7 +586,7 @@
             tcCur = -1;
             if (tcBox) tcBox.hidden = true;
         }
-        if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : '<p class="tally">' + detailNote(s) + '</p>';
+        if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : detailBlock(s, 'tally');
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
         else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);

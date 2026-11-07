@@ -405,13 +405,18 @@
                 + '<tr><td>' + loc('ses.total', '合計') + '</td><td></td>' + cells(m.total, 'total') + '</tr>'
                 + (loops ? loopRow(sumLoops(loops), m.total.usd, true) : '') + '</tfoot></table></div>';
         }
+        // design-10: a wait is a shape (session-talk.js skel()), the old sentence
+        // only where that module is not loaded.
+        function waitNote(text, kind) {
+            return w.FK_STALK && w.FK_STALK.skel ? w.FK_STALK.skel(text, kind) : text;
+        }
         function sessionHeadHtml(s, x) {
             var t = sessionTotals(s), m = x ? timelineModel(x) : null, agentUsd = costModel(s.days).agent.usd;
             var waited = m ? m.waits.reduce(function (n, w) { return n + w.ms; }, 0) : t.wait;
             var wakes = x && typeof x.wakes === 'number' ? x.wakes : null;
             return '<div class="readouts">'
                 + roHtml(loc('ses.elapsed', '歷時'), m && m.t1 > m.t0 ? mins(m.t1 - m.t0) : '—', 'active ' + hours(t.active))
-                + roHtml('<i class="hatchsw"></i>' + loc('ses.waitingForYou', '等你回答'), mins(waited), m ? loc('ses.nGates', '{n} 次 gate', { n: m.waits.length }) : loc('ses.loadingDetail', '讀取細節…'))
+                + roHtml('<i class="hatchsw"></i>' + loc('ses.waitingForYou', '等你回答'), mins(waited), m ? loc('ses.nGates', '{n} 次 gate', { n: m.waits.length }) : waitNote(loc('ses.loadingDetail', '讀取細節…'), 'inline'))
                 + roHtml(loc('ses.cost', '花費'), usd(t.usd, true) + estMark(t), t.usd ? (quotaPct(t.usd, s.account) ? '<span class="ro-q" title="' + esc(quotaTitle()) + '">' + quotaPct(t.usd, s.account) + '</span> · ' : '')
                     + '<span class="ro-q">' + loc('ses.dispatchShare', '派工佔 {p}%', { p: Math.round(agentUsd / t.usd * 100) }) + '</span>' : loc('ses.noDailyCost', '這個 session 沒有按日的花費'))
                 + roHtml('token', tokens(t.tokens), x ? loc('ses.nMainSessionRequests', '{n} 次主 session 請求', { n: x.requests }) : '')
@@ -578,7 +583,7 @@
             if (h.total === null) {
                 return h.state === 'failed'
                     ? '<div class="tkmore" data-block="talk-more"><span>' + failed + '</span>' + btn(retry) + '</div>'
-                    : '<p class="tally">' + loading + '</p>';
+                    : (w.FK_STALK && w.FK_STALK.skel ? w.FK_STALK.skel(loading, 'talk') : '<p class="tally">' + loading + '</p>');
             }
             var n = h.turns.length;
             var tail = h.state === 'loading' ? '<span>' + loading + '</span>'
