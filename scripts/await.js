@@ -9,7 +9,7 @@
 // turn back, so a hand-back that never arrives — twice on 2026-09-23 — no
 // longer strands the stage. docs/plans/2026-09-23-controller-await-design.md §1.
 //
-//   node await.js --session <id> [--root <dir>] [--since <file>] [--idle <s>] [--timeout <s>]
+//   node await.js --session <id> [--root <dir>] [--since <file>] [--idle <s>] [--timeout <s>] [--park <s>]
 //
 // Everything else is read off the session's record: the stage, its handoff and
 // commit files, and the stage agent's id (`inflight`, written by
@@ -23,14 +23,16 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { handoffPath, commitPath, ledgerCommitPath, answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, caseOfPrompt, promptOf, workflowOf, readGate, withCheckout } = require('../lib/handoff.js');
+const { answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { configDirOf } = require('../lib/profile.js');
 const { readServeRecord, probe } = require('../lib/serve.js');
+const { readEnds } = require('../lib/agentends.js');
+const { allShellsOf, tasksDirOf } = require('../lib/shells.js');
 
-const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--agent <id>]';
+const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--park <seconds>] [--agent <id>]';
 const COMMIT_SCRIPT = path.join(__dirname, 'commit.js').replace(/\\/g, '/');
 
 // The flags in USAGE only. Null for anything else, which prints the usage line.
@@ -49,35 +51,19 @@ function parseArgs(argv) {
         ({ values } = util.parseArgs({
             args: argv,
             strict: true,
-            options: { session: { type: 'string' }, root: { type: 'string' }, since: { type: 'string' }, agent: { type: 'string' }, idle: { type: 'string' }, timeout: { type: 'string' } },
+            options: { session: { type: 'string' }, root: { type: 'string' }, since: { type: 'string' }, agent: { type: 'string' }, idle: { type: 'string' }, timeout: { type: 'string' }, park: { type: 'string' } },
         }));
     } catch {
         return null;
     }
-    const opts = { idle: 180, timeout: 1800, ...values };
-    for (const key of ['idle', 'timeout']) {
+    const opts = { idle: 180, timeout: 1800, park: 300, ...values };
+    for (const key of ['idle', 'timeout', 'park']) {
         if (values[key] === undefined) continue;
         const n = Number(values[key]);
         if (!(n > 0)) return null;
         opts[key] = n;
     }
     return opts.session ? opts : null;
-}
-
-// The commit file candidates: `commitPath()`, the exact path a stage agent's
-// brief names, and — on `build` only — the plan-stem ledger directory
-// `lib/ledger.js` already uses for `progress.md` and every task brief, which is
-// where a stage agent writes out of habit when it does not follow the exact
-// path. Both are watched; whichever lands first is the commit found.
-// docs/reports/2026-09-23-brain-wakeup.md.
-function commitCandidates(root, data, lap, group) {
-    const candidates = [commitPath(root, data, data.stage, lap, group)];
-    if (data.stage === 'build') {
-        const plan = newestPlan(root, data.started);
-        const ledger = ledgerCommitPath(root, plan, data.stage);
-        if (ledger) candidates.push(ledger);
-    }
-    return candidates.filter(Boolean);
 }
 
 // What `awaitHandoff` is given, from the record. The agent counts as lost
@@ -95,25 +81,10 @@ function waitFor(opts, env) {
     if (opts.agent && !running.some((m) => m.agentId === opts.agent)) return { error: 'no in-flight mark for agent ' + opts.agent + ' at stage ' + data.stage };
     const newest = running.reduce((best, m) => (!best || (Number.isFinite(m.at) ? m.at : 0) >= (Number.isFinite(best.at) ? best.at : 0) ? m : best), null);
     const mark = opts.agent ? running.find((m) => m.agentId === opts.agent) : newest;
-    const lap = mark && Number.isInteger(mark.lap) && mark.lap > 0 ? mark.lap : undefined;
     const agentId = mark && typeof mark.agentId === 'string' && mark.agentId ? mark.agentId : null;
     const dir = agentId ? sessionDirOf(transcriptOf(data.configDir || configDirOf(env), opts.session)) : null;
     const own = dir ? path.join(dir, 'subagents', 'agent-' + agentId + '.jsonl') : null;
-    // Only build's brief names a `-g<n>` handoff (lib/render.js, renderBrainBrief),
-    // and only for a group brain: a `close` mark watches the plain one whatever
-    // number `markInflight` gave it, so the mark's `kind` decides, not its `group`.
-    let kind = mark && (mark.kind === 'group' || mark.kind === 'close') ? mark.kind : undefined;
-    // A build mark with no `kind` is one hooks/brief.js could not read the case
-    // for: on 09-30 a live `build close` brain's mark carried `group: 6` and no
-    // `kind` (TODO 〔await〕). By the time anyone awaits it, its transcript is
-    // there, so the case is read off line 1 here. A group brain keeps the mark's
-    // number: that is the one its brief named, whatever its prompt says.
-    if (data.stage === 'build' && mark && !kind && own) {
-        const sent = caseOfPrompt(promptOf(own));
-        if (sent) kind = sent.kind;
-    }
-    const group = data.stage === 'build' && mark && kind !== 'close' && Number.isInteger(mark.group) ? mark.group : undefined;
-    const handoff = handoffPath(root, data, data.stage, lap, group);
+    const { lap, kind, group, handoff, commit } = markFiles(root, data, mark, own, newestPlan(root, data.started));
     if (!handoff) return { error: 'session ' + opts.session + ' has no stage or no started time, so no handoff path' };
     let since = 0;
     try {
@@ -129,9 +100,22 @@ function waitFor(opts, env) {
     // than the mark is the one already handed over.
     if (group !== undefined && mark && Number.isFinite(mark.at)) since = Math.max(since, mark.at);
     const activity = own ? () => (fs.existsSync(own) ? agentFiles(dir) : []) : () => [];
+    // `parked`: the agent's own stop (hooks/agent-end.js) came after its mark,
+    // it launched background shells and every one has ended. Its last sign of
+    // life is the later of that stop and the shells' output files; a shell
+    // still running is a wake still to come, so it is never parked.
+    const tasksDir = dir ? tasksDirOf(dir + '.jsonl', opts.session) : null;
+    const parked = () => {
+        if (!own || !fs.existsSync(own)) return null;
+        const endedAt = readEnds(root, opts.session)[agentId];
+        if (!Number.isFinite(endedAt) || !(mark && Number.isFinite(mark.at) && endedAt >= mark.at)) return null;
+        const shells = allShellsOf(own, tasksDir);
+        if (!shells.length || shells.some((s) => s.state === 'running')) return null;
+        return { last: Math.max(endedAt, ...shells.map((s) => s.mtimeMs || 0)), shells: shells.map((s) => s.label) };
+    };
     return {
-        root, handoff, commit: commitCandidates(root, data, lap, group), since, agentId, group, lap, kind, activity,
-        idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000,
+        root, handoff, commit, since, agentId, group, lap, kind, activity,
+        idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000, parkMs: opts.park * 1000, parked,
         stage: data.stage, session: opts.session, configDir: data.configDir || configDirOf(env),
         waiting: () => (own ? launched(own) : []),
         // A hand-back counts only after the report was last written: an earlier turn's is not this one.
@@ -167,6 +151,7 @@ function writeFailure(state, o) {
             : 'SendMessage the agent once; stalled again, stop it and dispatch a fresh one')
         : count >= 2 ? 'stop retrying and ask the user — two failures in a row'
         : state === 'lost' ? 'dispatch a fresh stage agent with the same line'
+        : state === 'parked' ? 'dispatch a fresh stage agent with the same line and the last handoff path'
         : 'run await again';
     try {
         fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -191,6 +176,13 @@ function lineFor(state, o, commitFile) {
         return tag + 'handoff ' + o.handoff + ' — print this path and ask its gate as your rules say, unless you already asked it and the file has not changed since.';
     }
     if (state === 'commit') return tag + 'commit ' + commitFile + ' — run `node ' + COMMIT_SCRIPT + ' "' + commitFile + '"` from inside the repository its paths belong to and SendMessage the agent what it printed, exactly. After a `commit.js:` line, run await again with `--since "' + commitFile + '"` added.';
+    if (state === 'parked') {
+        const p = o.parked ? o.parked() : null;
+        const last = fs.existsSync(o.handoff) ? o.handoff.replace(/\\/g, '/') : 'none written yet';
+        return tag + 'parked ' + (o.agentId || '?') + ' — it ended its turn on its background shell ' + ((p && p.shells.map((l) => '`' + l + '`').join(', ')) || '?')
+            + ', which has ended, and nothing has moved for ' + Math.round(o.parkMs / 60000) + ' minutes: the wake it was owed never came.'
+            + ' Dispatch a fresh stage agent with the same line, naming the last handoff path: ' + last + '. Do not wait out the timeout.';
+    }
     if (state === 'lost') return tag + 'lost ' + o.agentId + ' — the stage agent stopped with neither file written: dispatch a fresh one with the same line.';
     if (state === 'stalled') return tag + 'stalled ' + (o.agentId || '?') + ' — it launched ' + (o.waiting || []).join(', ')
         + ' and says it waits, but nothing was written for ' + Math.round(o.idleMs / 60000) + ' minutes. SendMessage it once to resume and run await again;'
@@ -299,13 +291,14 @@ function main(argv, env) {
         // handing the same script over twice. A SendMessage writes no answer file.
         const handedOver = state === 'handoff' && Number.isInteger(o.group) && Boolean(workflowOf(o.handoff));
         if (handedOver) registry.markInflight(o.root, opts.session, 'build', o.agentId, o.lap, o.group, o.kind);
-        else if (state === 'lost' || (state === 'handoff' && o.kind !== 'close' && Number.isInteger(o.group))) registry.clearInflight(o.root, opts.session, o.agentId);
+        else if (state === 'lost' || state === 'parked' || (state === 'handoff' && o.kind !== 'close' && Number.isInteger(o.group))) registry.clearInflight(o.root, opts.session, o.agentId);
         // An old waiter outliving an agent that already reported: nothing is
         // stuck, so no failure handoff is written and none is pointed at.
         if (state === 'timeout' && reported(o.root, opts.session, o.agentId)) {
             return { text: 'stale ' + o.agentId + ' — that agent already reported: nothing to do, end the turn without a reply.' };
         }
-        const failed = state === 'lost' || state === 'timeout' || state === 'stalled' ? writeFailure(state, o) : null;
+        const failing = state === 'lost' || state === 'timeout' || state === 'stalled' || state === 'parked';
+        const failed = failing ? writeFailure(state, o) : null;
         // Only a handoff state on this stage and group deletes the file; a commit
         // between two failures does not reset the count.
         let stale = '';
@@ -313,7 +306,7 @@ function main(argv, env) {
             try { fs.unlinkSync(failedPath(o.handoff)); } catch (e) { if (e.code !== 'ENOENT') stale = ' (stale failure handoff not removed)'; }
         }
         const line = lineFor(state, o, state === 'commit' ? newestCommit(o.commit, o.since) : null)
-            + (failed ? ' Failure handoff: ' + failed.replace(/\\/g, '/') + '.' : state === 'lost' || state === 'timeout' || state === 'stalled' ? ' (failure handoff not written)' : '')
+            + (failed ? ' Failure handoff: ' + failed.replace(/\\/g, '/') + '.' : failing ? ' (failure handoff not written)' : '')
             + stale;
         if (state === 'handoff' && already(o.root, opts.session, o.handoff)) return { text: 'stale ' + o.handoff + ' — already asked; nothing to do, end the turn without a reply.' };
         if (state !== 'handoff') return { text: line };
