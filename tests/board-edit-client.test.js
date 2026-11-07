@@ -133,11 +133,13 @@ function rig(o = {}) {
         b.closest = (s) => (s === '[data-bd]' ? pane : s === '[data-bd-tool]' ? b : null); return b; };
     const dropBtn = (at) => { const b = { getAttribute: (k) => (k === 'data-bd-drop' ? at : null) };
         b.closest = (s) => (s === '[data-bd]' ? pane : s === '[data-bd-drop]' ? b : null); return b; };
+    const loopBtn = (disabled) => { const b = { disabled: !!disabled };
+        b.closest = (s) => (s === '[data-bd]' ? pane : s === '[data-bd-loop]' ? b : null); return b; };
     const key = (target, k, extra) => on.keydown(Object.assign({ target, key: k, preventDefault() {} }, extra));
     const batch = (i = 0) => JSON.parse(sent[i].form.get('batch'));
     const catSel = (value) => { const c = { value, getAttribute: (k) => (k === 'data-bd-cat' ? '' : null) };
         c.closest = (s) => (s === '[data-bd]' ? pane : s === '[data-bd-cat]' ? c : null); return c; };
-    return { P, win, doc, pane, on, sent, inNode: inNode[nodes[0].id], nodeOf: inNode, inLabel, inEdge, onSvg, field, toolBtn, dropBtn, catSel, key, attrs, batch };
+    return { P, win, doc, pane, on, sent, inNode: inNode[nodes[0].id], nodeOf: inNode, inLabel, inEdge, onSvg, field, toolBtn, dropBtn, catSel, loopBtn, key, attrs, batch };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -329,6 +331,29 @@ test('add edge joins the two nodes clicked in turn', () => {
     const rec = r.batch().ops[0].rec;
     assert.deepEqual([rec.from, rec.to, rec.in], ['a', 'b', 'v']);
     assert.match(rec.edge, /^e\d+$/);
+});
+
+const TWO = { nodes: [{ id: 'a', box: { x: 10, y: 20, w: 160, h: 64 }, lines: ['A'] }, { id: 'b', box: { x: 210, y: 20, w: 160, h: 64 }, lines: ['B'] }] };
+
+test('the loop toggle makes the next added edge a dashed loop', () => {
+    const r = rig(TWO);
+    r.on.click({ target: r.toolBtn('add-edge') });
+    r.on.click({ target: r.loopBtn() });
+    assert.match(r.P.paneHtml(S), /data-bd-loop=""[^>]*aria-pressed="true"/);
+    r.on.click({ target: r.nodeOf.a });
+    r.on.click({ target: r.nodeOf.b });
+    assert.equal(r.batch().ops[0].rec.dash, true);
+    assert.match(r.sent[0].form.get('text'), /回圈|loop/i);
+});
+
+test('a disabled loop button does not toggle', () => {
+    const r = rig(TWO);
+    r.on.click({ target: r.toolBtn('add-edge') });
+    r.on.click({ target: r.loopBtn(true) });
+    assert.match(r.P.paneHtml(S), /aria-pressed="false"/);
+    r.on.click({ target: r.nodeOf.a });
+    r.on.click({ target: r.nodeOf.b });
+    assert.equal(r.batch().ops[0].rec.dash, undefined);
 });
 
 test("a node id with ' keeps its selection highlight after a repaint", () => {
