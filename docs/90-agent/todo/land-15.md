@@ -16,7 +16,7 @@ done:
 
 ## 完成紀錄
 
-e7ad5a323 只部分被 ec0cbc783 取代；suite --wait 已在 main，await parked 與 agent-end 攔截未進，已另立 TODO await-23；分支與 worktree 已刪
+舊分支的改動只有一部分被後來的提交取代；suite --wait 已在 main，await parked 與 agent-end 攔截沒進，已另立 TODO await-23；分支與 worktree 已刪除。
 
 - commit ec0cbc783
 - commit e7ad5a323
