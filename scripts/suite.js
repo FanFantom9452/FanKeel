@@ -22,6 +22,10 @@
 // --check runs no test and writes nothing: it asks lib/suite.js's blocker whether
 // the record already made still stands, and prints `suite: record stands @ <sha8>`
 // or `suite: no suite to run` with exit 0, `suite: <why not>` with exit 1.
+//   node scripts/suite.js --session <id> --baseline <sha> [--command "<cmd>"] [--root <dir>] [--tree <dir>]
+// --baseline runs this tree's command in a clean detached worktree at <sha> and keeps
+// it under `baseline` in suite.json (land-14); --check then stands on a red record
+// whose every red test was red there too, saying ` — red as at base <sha8>: <names>`.
 // At the land stage (the entry's stage) a run is refused when code changed since the last
 // `chore: <x.y.z>` release commit and package.json still carries that number (lib/release.js
 // unbumped) — land bumps first, except on a fk/ branch (a task's own worktree), which bumps after
@@ -54,6 +58,7 @@
 // starts the suite in the background blocks on this before it ends its turn,
 // because a background shell does not reliably wake it (2026-11-04).
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
@@ -207,10 +212,68 @@ function preflight(values, data, tree) {
     return null;
 }
 
+// land-14: the commit --baseline names, read in tree — the full sha, or null.
+function commitIn(tree, given) {
+    try {
+        return execFileSync('git', ['rev-parse', '--verify', '--quiet', given + '^{commit}'], { cwd: tree, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim() || null;
+    } catch (e) {
+        return null;
+    }
+}
+
+const BASE_NAMES = 10;
+
+// --baseline <sha>: this tree's own command — --command, else its package.json
+// test, so the base run and the run here are one command and lib/suite.js
+// againstBase can compare them — run in a clean detached worktree at <sha>
+// under the machine lock, the worktree removed, the result kept under
+// `baseline` in suite.json. Exit 0 once recorded, red or green: a red base is
+// what it is for.
+function baselineRun(values, root, data, tree) {
+    if (typeof values.baseline !== 'string' || !values.baseline) return { text: 'suite: --baseline needs a commit — the sha this task started from.', ok: false };
+    if (values.fast) return { text: 'suite: --baseline runs the whole suite, as land does — drop --fast.', ok: false };
+    const sha = commitIn(tree, values.baseline);
+    if (!sha) return { text: 'suite: --baseline ' + values.baseline + ' is not a commit in ' + tree, ok: false };
+    const command = values.command || suite.testCommand(tree);
+    if (command && command.error) return { text: 'suite: ' + command.error + ' — fix it or pass --command "<cmd>".', ok: false };
+    if (!command) return { text: 'suite: --baseline needs a test command — package.json has no scripts.test; pass --command "<cmd>".', ok: false };
+    const browser = browserProblem(process.env);
+    if (browser && browser.error) return { text: 'suite: ' + browser.error, ok: false };
+    if (browser) process.stderr.write('suite: ' + browser.warn + '\n');
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-base-'));
+    const base = path.join(parent, 'tree');
+    try {
+        execFileSync('git', ['worktree', 'add', '--detach', '--quiet', base, sha], { cwd: tree, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    } catch (e) {
+        fs.rmSync(parent, { recursive: true, force: true });
+        return { text: 'suite: git worktree add at ' + sha.slice(0, 8) + ' failed — ' + String(e.stderr || e.message).trim().split(/\r?\n/)[0], ok: false };
+    }
+    let result;
+    try {
+        result = withLock({ session: values.session, tree: base, command }, (env, held) => {
+            const opts = { lock: held };
+            return suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
+        });
+    } finally {
+        try {
+            execFileSync('git', ['worktree', 'remove', '--force', base], { cwd: tree, stdio: 'ignore', windowsHide: true });
+        } catch (e) {
+            process.stderr.write('suite: could not remove the base worktree ' + base + ' — run git worktree remove --force ' + base + ', then git worktree prune\n');
+        }
+        try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* the line above names it */ }
+    }
+    const file = suite.recordBaseline(root, data, result);
+    if (!file) return { text: 'suite: baseline not recorded: the entry has no started stamp', ok: false };
+    const names = Array.isArray(result.failed) && !result.retried ? result.failed : [];
+    const more = names.length > BASE_NAMES ? ' and ' + (names.length - BASE_NAMES) + ' more' : '';
+    const red = names.length ? ' — red at base: ' + names.slice(0, BASE_NAMES).join('; ') + more : '';
+    return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + red + ' — in ' + file, ok: true };
+}
+
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' } },
     });
     if (values.nightly) return nightly(values);
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
@@ -223,7 +286,10 @@ function main(argv) {
         const why = suite.blocker(root, data, projectRoot);
         if (why) return { text: 'suite: ' + why, ok: false };
         const rec = suite.readRecord(root, data);
-        return { text: rec ? 'suite: record stands @ ' + (rec.sha ? rec.sha.slice(0, 8) : 'no repo') : 'suite: no suite to run', ok: true };
+        const ran = rec && 'ok' in rec;
+        const cmp = ran && rec.ok !== true ? suite.againstBase(rec, projectRoot) : null;
+        const asBase = cmp ? ' — red as at base ' + cmp.base.slice(0, 8) + ': ' + cmp.inherited.join('; ') : '';
+        return { text: ran ? 'suite: record stands @ ' + (rec.sha ? rec.sha.slice(0, 8) : 'no repo') + asBase : 'suite: no suite to run', ok: true };
     }
     const wt = worktreeOf(data);
     const given = values.tree ? path.resolve(values.tree) : null;
@@ -233,6 +299,7 @@ function main(argv) {
     const tree = given || suite.treeFor(root, data, projectRoot);
     if (!given && wt && !fs.existsSync(tree)) return { text: 'suite: ' + wt.path + ' is not a worktree any more', ok: false };
     if (values.wait !== undefined) return waitForRun(values, root, data, tree);
+    if (values.baseline !== undefined) return baselineRun(values, root, data, tree);
     const stop = preflight(values, data, tree);
     if (stop) return stop;
     // --command wins, so the file is not even read under it.

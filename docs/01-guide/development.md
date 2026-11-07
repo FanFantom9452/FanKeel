@@ -54,6 +54,26 @@ that one file again, alone, and when it passes the record is green with
 a real intermittent failure can pass this way. Two or more red files, or a file
 that is still red alone, fail as before.
 
+A run that is red only where the commit the task started from was red too
+need not stop land (land-14, 2026-11-07). `suite.js --session <id> --baseline
+<sha>` runs the same command as a run here — `--command`, else this tree's
+`package.json` `test` — in a clean detached worktree at `<sha>`, removes the
+worktree, and keeps the result under `baseline` in `suite.json` (`sha`, `at`,
+`command`, `pass`, `fail`, `failed`, `ok`, `ms`); it prints
+`suite: baseline <pass> pass, <fail> fail @ <sha8> — red at base: <names> — in <file>`
+and exits 0 whether the base was red or green. Later runs keep it. When every
+test the last run failed is in the baseline's `failed`, the two commands are
+the same, the run names as many tests as it counts failing, it is not a
+`.fankeel/suite.json` tier, and the base is an ancestor of the run's sha,
+`--check` prints `suite: record stands @ <sha8> — red as at base <base8>: <names>`
+and `task.js land` records the integration under
+`suite: red at <sha8> as at base <base8> — <names>`. A test red here and not at
+the base still stops land, named: `— not red at base <base8>: <names>`. Tests
+are matched by name alone, so two of one name in two files count as one; a base
+that went green on its retry keeps no names; and a project whose dependencies
+are not installed in a fresh worktree gets a base red by file, whose names match
+nothing here.
+
 The fast set saves about a fifth of the wall-clock, not half. `node --test`
 runs files in parallel but each file's tests one after another, and files of
 many short git-heavy tests set the floor whatever the threshold. The two
