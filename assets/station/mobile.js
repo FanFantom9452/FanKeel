@@ -910,7 +910,14 @@
         if (s.length > MSG_CAP) s = s.slice(0, MSG_CAP) + '…';
         return s.split(/\n\s*\n/).map(function (p) {
             return '<p>' + esc(p.trim()).replace(/`([^`\n]+)`/g, '<code>$1</code>')
-                .replace(/(^|[\s(])(\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+)/g, '$1<a class="pg-link" href="$2" target="_blank" rel="noopener">$2</a>')
+                .replace(/(^|[\s(])(\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+)/g, function (all, pre, url) {
+                    // The text is already esc()'d: cut at a quote/angle entity, then give trailing punctuation back.
+                    var cut = url.search(/&(?:quot|#39|lt|gt);/);
+                    if (cut >= 0) url = url.slice(0, cut);
+                    url = url.replace(/(?:[.,;:!?]|&amp;)+$/, '');
+                    if (!/^\/station\/page\/[0-9A-Za-z-]+\/./.test(url)) return all;
+                    return pre + '<a class="pg-link" href="' + url + '" target="_blank" rel="noopener">' + url + '</a>' + all.slice(pre.length + url.length);
+                })
                 .replace(/\n/g, '<br>') + '</p>';
         }).join('');
     }

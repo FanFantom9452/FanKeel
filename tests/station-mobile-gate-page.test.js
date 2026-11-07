@@ -41,3 +41,34 @@ test('the 關卡 pane opens the mockup page from a button named for the file; wi
     assert.ok(withPage.indexOf('class="ghost"') < withPage.indexOf('class="ov-end"'), 'the button sits above 去答');
     assert.doesNotMatch(P.screen(HOME, P.parseRoute('#/s/' + ID + '/gate'), NOW, APP, gate(null)), /class="ghost"/);
 });
+
+const chatHtml = (text) => P.screen(HOME, P.parseRoute('#/s/' + ID), NOW, APP, gate(null, [{ role: 'assistant', text, at: NOW }]));
+const LINK = '/station/page/aaaaaaaa-2/m/y.html';
+
+test('a sentence-ending dot or comma stays outside the chat link', () => {
+    assert.match(chatHtml('see ' + LINK + '.'), new RegExp('href="' + LINK + '" target="_blank" rel="noopener">' + LINK + '</a>\\.'));
+    assert.match(chatHtml('see ' + LINK + ', ok'), new RegExp('href="' + LINK + '" [^>]*>' + LINK + '</a>, ok'));
+});
+
+test('a quote or paren after the chat link never enters its href or text', () => {
+    const html = chatHtml('("see ' + LINK + '")');
+    assert.match(html, new RegExp('href="' + LINK + '" [^>]*>' + LINK + '</a>&quot;\\)'));
+    assert.doesNotMatch(html, /href="[^"]*&quot;/);
+});
+
+test('an ampersand in a chat link is escaped in href and text', () => {
+    const html = chatHtml('see ' + LINK + '?a=1&b=2 ok');
+    assert.match(html, /href="[^"]*\?a=1&amp;b=2"[^>]*>[^<]*\?a=1&amp;b=2<\/a> ok/);
+});
+
+test('the 關卡 pane escapes & in a question URL: link href and text', () => {
+    const g = gate(null);
+    g.gate.questions = [{ question: '看 /station/page/aaaaaaaa-2/m/a&b.html 再答', header: 'd', multiSelect: false, options: [{ label: 'x', description: 'y' }] }];
+    const html = P.screen(HOME, P.parseRoute('#/s/' + ID + '/gate'), NOW, APP, g);
+    assert.match(html, /<a class="pg-link" href="\/station\/page\/aaaaaaaa-2\/m\/a&amp;b\.html"[^>]*>a&amp;b\.html<\/a>/);
+});
+
+test('the 關卡 mockup button escapes & and a quote in the page name: href and text', () => {
+    const html = P.screen(HOME, P.parseRoute('#/s/' + ID + '/gate'), NOW, APP, gate('/station/page/aaaaaaaa-2/m/a&b"c.html'));
+    assert.match(html, /<a class="ghost" href="\/station\/page\/aaaaaaaa-2\/m\/a&amp;b&quot;c\.html"[^>]*>[\s\S]*?a&amp;b&quot;c\.html<\/a>/);
+});
