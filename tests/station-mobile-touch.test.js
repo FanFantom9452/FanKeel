@@ -19,3 +19,7 @@ test('touch: the photo count and the limit summary are at least 44 high', () => 
     assert.match(rule('.ph-n'), /min-height:44px/);
     assert.match(rule('.ph-lim summary'), /min-height:44px/);
 });
+
+test('touch: the photo meta separator lines up with the 44px targets', () => {
+    assert.match(rule('.ph-meta .sep'), /line-height:44px/);
+});
