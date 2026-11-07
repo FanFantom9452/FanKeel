@@ -31,7 +31,7 @@ test('allShellsOf follows the output path the shell result names, and reports it
     assert.ok(Number.isFinite(s.mtimeMs));
 });
 
-test('without a named path the tasks directory decides, and a running shell has an mtime of null when its file is gone', () => {
+test('without a named path the tasks directory decides the output file and its mtime', () => {
     const dir = tmp('fankeel-shells-all-');
     const transcript = path.join(dir, 'b.jsonl');
     fs.writeFileSync(transcript, launch('u1', 'sleep 9') + started('u1', 'bsh2', 'Command running in background with ID: bsh2'));
