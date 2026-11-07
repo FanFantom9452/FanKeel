@@ -38,7 +38,20 @@ test('the AskUserQuestion limits the doc states are the ones gate-check holds', 
     assert.deepEqual(gateProblems(gate(4), 'build', ROUTE), []);
     assert.equal(gateProblems(gate(1), 'build', ROUTE)[0].at, 'questions[0].options');
     assert.equal(gateProblems(gate(5), 'build', ROUTE)[0].at, 'questions[0].options');
-    assert.equal(gateProblems(gate(3, 'abcdefghijklm'), 'build', ROUTE)[0].at, 'questions[0].header');
+    // Design→Build is exactly 12 columns and passes; Survey→Design is 13, so only
+    // the destination alone is accepted and the full move is refused for width.
+    const move = (from, to, header) => {
+        const g = gate(3, header);
+        g.questions[0].question = from + ' -> ' + to + ' | fankeel : t 要進嗎？';
+        g.questions[0].options[0].label = 'Go to ' + to;
+        return gateProblems(g, to.toLowerCase(), ROUTE);
+    };
+    assert.equal(gateHeader('Design', 'Build'), 'Design→Build');
+    assert.deepEqual(move('Design', 'Build', 'Design→Build'), []);
+    assert.deepEqual(move('Survey', 'Design', '→Design'), []);
+    const wide = move('Survey', 'Design', 'Survey→Design');
+    assert.equal(wide[0].at, 'questions[0].header');
+    assert.match(wide[0].detail, /13 columns, 12 is the cap/);
 });
 
 test('the index row exists', () => {
