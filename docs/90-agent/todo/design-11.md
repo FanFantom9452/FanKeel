@@ -1,7 +1,7 @@
 ---
 label: design
 title: 手機間距刪非 4 倍數值
-description: assets/station/mobile.css 的間距有 5、7、9、3、11px 等不是 4 的倍數的值，ui-guide 規則 8 未修正
+description: `assets/station/mobile.css` 的間距有 5、7、9、3、11px 等不是 4 的倍數的值，ui-guide 規則 8 未修正
 state: ready
 link: assets/station/mobile.css
 ---

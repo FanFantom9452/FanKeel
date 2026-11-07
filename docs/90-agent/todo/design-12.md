@@ -1,7 +1,7 @@
 ---
 label: design
 title: 手機主按鈕與數字脈絡檢查
-description: assets/station/mobile.js 各畫面的實心 .cta 數量與花費／token 數字的脈絡（趨勢）要在手機上看過
+description: `assets/station/mobile.js` 各畫面的實心 .cta 數量與花費／token 數字的脈絡（趨勢）要在手機上看過
 state: ready
 link: assets/station/mobile.js
 ---
