@@ -2,7 +2,11 @@
 label: design
 title: UI 守則審監控站手機頁
 description: 把 ux_snacks 的 368 條 UI 守則放進 repo，再用前 10 條逐項檢查監控站與手機頁
-state: ready
+state: done
+done:
+  at: 2026-11-07
+  sha: eaa95e372
+  disposition: done
 ---
 
 來源：2026-11-04 一個 spike 任務下載了 TikTok @ux_snacks 全部 183 篇圖文貼文的輪播圖（共 1,761 張），交給圖片閱讀者逐張讀取，整理出 368 條 UI 守則，存在 F:/ymlab/fankeel/.fankeel/tmp/ux_snacks/guide.md。該檔位於 tmp 底下、沒有進版控，隨時可能遺失。

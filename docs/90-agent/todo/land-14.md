@@ -2,8 +2,12 @@
 label: land
 title: 改動前就紅的測試會擋住 land
 description: suite 紅燈若在改動前的 base 也一樣紅，task.js land 仍拒絕記錄整合，沒有正式的收尾路徑
-state: ready
+state: done
 link: lib/suite.js
+done:
+  at: 2026-11-07
+  sha: 2e0cf4dda
+  disposition: done
 ---
 
 來源：2026-11-07 task-20261106T192215 的 land。整套三次都紅同樣四條，改動前的 6432d808c 在乾淨 worktree 跑也紅同樣四條；lib/suite.js blocker 只看紅綠，task.js land 沒有旗標可略過，使用者只好選「照樣發版」，這次整合沒有被 task.js land 記錄。
