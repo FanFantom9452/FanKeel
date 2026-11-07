@@ -26,6 +26,9 @@
 // --baseline runs this tree's command in a clean detached worktree at <sha> and keeps
 // it under `baseline` in suite.json (land-14); --check then stands on a red record
 // whose every red test was red there too, saying ` — red as at base <sha8>: <names>`.
+// --concurrency <n|share> passes node --test --test-concurrency: a whole number of
+// workers, or a share between 0 and 1 of os.availableParallelism(); without it,
+// .fankeel/suite.json's `concurrency` key, else node's own default (test-19).
 // At the land stage (the entry's stage) a run is refused when code changed since the last
 // `chore: <x.y.z>` release commit and package.json still carries that number (lib/release.js
 // unbumped) — land bumps first, except on a fk/ branch (a task's own worktree), which bumps after
@@ -273,7 +276,7 @@ function baselineRun(values, root, data, tree) {
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' }, concurrency: { type: 'string' } },
     });
     if (values.nightly) return nightly(values);
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
@@ -313,9 +316,12 @@ function main(argv) {
     if (found && found.error) return { text: 'suite: ' + found.error + ' — fix it or pass --command "<cmd>".', ok: false };
     const command = values.command || fastCmd || found;
     if (!command && !tiered) return { text: 'suite: no test command — package.json has no scripts.test; pass --command "<cmd>".', ok: false };
+    if (values.concurrency !== undefined && typeof values.concurrency !== 'string') return { text: 'suite: --concurrency needs a number of workers or a share between 0 and 1.', ok: false };
+    const workers = values.concurrency !== undefined ? suite.concurrencyFor(values.concurrency) : values.command ? null : suite.concurrencyDeclared(tree);
+    if (workers && workers.error) return { text: 'suite: ' + workers.error, ok: false };
     const coverage = values.coverage ? suite.coverageFiles(registry.claimsOf(data)) : null;
     const result = withLock({ session: values.session, tree, command: command || DAILY }, (env, held) => {
-        const opts = { lock: held, coverage };
+        const opts = { lock: held, coverage, concurrency: workers ? workers.n : null };
         return tiered
             ? suite.runDeclared(tree, 'daily', decl.daily, env, opts)
             : suite.retryOnce(tree, suite.runSuite(tree, command, env, opts), env, opts);
@@ -328,7 +334,8 @@ function main(argv) {
     const noFast = values.fast && !values.command && !fast && !tiered ? ' (no test:fast script — ran the whole suite)' : '';
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
-    return { text: ownerLines(root, tree, file, result, values.session) + lineOf(result) + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
+    const many = result.concurrency ? ' — workers: ' + result.concurrency : '';
+    return { text: ownerLines(root, tree, file, result, values.session) + lineOf(result) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
 }
 
 if (require.main === module) {
