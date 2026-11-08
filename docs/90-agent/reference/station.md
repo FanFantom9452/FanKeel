@@ -713,9 +713,8 @@ question and its options, the recommended one marked) above `gate-report`
 (the 關卡 tab's report) — but that gate layout is now the fallback: with
 `gate-frame.js` loaded, the whole gate tab is `FK_GATE.frame`
 (`focusPageHtml` in `assets/station/focus-page.js`, `if (gate && w.FK_GATE && typeof w.FK_GATE.frame === 'function') {`):
-a head with no tabs whose title opens the full station, the report
-the focus page draws in the main column, and the question in a sticky side
-column, each option showing its label with its description open, a click on the label closing it; a
+a head with no tabs whose title opens the full station, the question above
+the full-width report the focus page draws, each option showing its label with its description open, a click on the label closing it; a
 pick sends that option's exact label as the answer through the same `POST /answer` the free box uses while the station holds the gate (`gate.station`), and only marks it, saying to answer in Claude Desktop, when it does not. It re-reads its script every five seconds while the
 browser tab is visible.
 
