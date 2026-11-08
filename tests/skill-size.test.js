@@ -24,7 +24,7 @@ const CAPS = {
     'fankeel-verify': 18700,
     'fankeel-design': 16900, // raised by the no-stated-purpose row in the Ask->Criterion table (11-08 altitude)
     'fankeel-init': 13700,
-    'fankeel-ask': 8700, // raised by the open-ended-question paragraph in step 1 (11-08 altitude)
+    'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,
     'fankeel-weekly': 10900,
     'fankeel-retro-all': 4700,

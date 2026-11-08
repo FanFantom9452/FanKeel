@@ -142,6 +142,7 @@ judged: <the question, one line>
 model: <what judge.model said>
 filed: docs/judgements/<date>-<slug>.md
 html: <the page record wrote — only when the brief said html: yes>
+station: <the page's station url — record prints it whenever a station is served>
 accepted: <what the stage now does differently, one line>
 
 <the plain: block record printed, copied as it came>
