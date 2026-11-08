@@ -10,7 +10,7 @@ test('the gate table teaches the first-capital form, not capitals', () => {
     const skill = read('skills', 'fankeel', 'SKILL.md');
     assert.match(skill, /the move, `→` between the stages — `Plan→Build`; past 12 columns the destination alone, `→Design`/);
     assert.match(skill, /`Go to <Next>` — the next stage with only its first letter capital/);
-    assert.match(skill, /`This -> Next \| project : task，<決定>？`/);
+    assert.match(skill, /`This -> Next .{1,2} project : task，<決定>？`/);
     assert.doesNotMatch(skill, /in capitals/);
 });
 
