@@ -11,7 +11,11 @@
 //   SHELL the same, plus a transcript that launched a background shell still running.
 //   PHOTO a phone-attached session whose chat has a phone message with two "[圖片] <path>" lines
 //         naming real PNGs under its phone uploads/ directory.                  /m#/s/<id>
-// The ids are fixed, so .fankeel/render.json can name the pages. Prints the three ids, then the /m url.
+//   BOARD a gate held like GATE, its build directory holding tests/fixtures/design-flow.board
+//         (views with "›" badges: breadcrumbs, jump menu, legend).          /f/<id>/gate
+//   LANES the same with tests/fixtures/lanes-fork.board (lane heads, a fork). The gate page
+//         draws only a session's first board by name, so each board gets its own session.
+// The ids are fixed, so .fankeel/render.json can name the pages. Prints the ids, then the /m url.
 // The phone gate screen's diagram needs a wait before it draws, which render.json pages cannot declare, so it
 // is shot by hand, and so is the photo chat (a --config shot of a /m page that waits on fetch came out blank): the
 // marked node, then a shot after the click; then the photos:
@@ -33,6 +37,8 @@ const IDS = {
     gate: 'f0c05000-0000-4000-8000-000000000001',
     shell: 'f0c05000-0000-4000-8000-000000000002',
     photo: 'f0c05000-0000-4000-8000-000000000003',
+    board: 'f0c05000-0000-4000-8000-000000000004',
+    lanes: 'f0c05000-0000-4000-8000-000000000005',
 };
 const SLUG = 'fankeel-focus-fixture';
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -95,6 +101,15 @@ function seed(base) {
     };
     held(IDS.gate, mk(IDS.gate, '畫面驗證用：沒有背景指令的關卡'));
     held(IDS.shell, mk(IDS.shell, '畫面驗證用：有背景指令的關卡'));
+    // A session's boards are the .board files in handoff.dirFor, the directory held() writes survey.md in
+    // (lib/station.js boardDir). That directory is named by `started`, so each board session starts at its
+    // own minute: on GATE's, its board would show on the GATE and SHELL pages too.
+    for (const [id, task, file, started] of [[IDS.board, '畫面驗證用：關卡帶白板（多層 view）', 'design-flow.board', '2026-10-30T09:01:00.000Z'],
+        [IDS.lanes, '畫面驗證用：關卡帶白板（泳道）', 'lanes-fork.board', '2026-10-30T09:02:00.000Z']]) {
+        const data = mk(id, task, { started });
+        held(id, data);
+        fs.copyFileSync(path.join(__dirname, file), path.join(handoff.dirFor(root, data), file));
+    }
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
@@ -122,7 +137,7 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo].forEach((id, i) => {
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes].forEach((id, i) => {
         fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     return { cfg, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
