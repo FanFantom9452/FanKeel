@@ -186,7 +186,7 @@ h1,h2,h3{margin:0;font-weight:600}
 /* charts */
 .chart{position:relative;width:100%}
 .chart svg{display:block;width:100%;overflow:visible}
-svg text{font-family:var(--f-ui);fill:var(--muted);font-size:11px}
+:where(:not(.bd-svg))>svg text{font-family:var(--f-ui);fill:var(--muted);font-size:11px}
 svg .tick{font-variant-numeric:tabular-nums}
 svg .gridl{stroke:var(--grid);stroke-width:1;shape-rendering:crispEdges}
 svg .base{stroke:var(--rule2);stroke-width:1;shape-rendering:crispEdges}

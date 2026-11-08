@@ -134,3 +134,26 @@
   .bd-svg.bd-view{height:clamp(280px,46vh,380px)}
 }
 @media (prefers-reduced-motion:reduce){.bd-grp .bd-tool,.bd-zb,.bd-pct{transition:none}}
+/* design 2026-11-08 §4: breadcrumbs, the view's counts and the jump menu above the canvas
+   (mockup .fankeel/build/2026-11-08-board/mockup.html, data-block="board-crumbs") */
+.bd-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:52px;box-sizing:border-box;padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--panel)}
+.bd-crumbs ol{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none;min-width:0}
+.bd-crumbs li{display:inline-flex;align-items:center;min-width:0}
+.bd-crumbs li+li::before{content:"›";display:inline-block;padding-inline:4px;font-size:16px;color:var(--muted)}
+[dir="rtl"] .bd-crumbs li+li::before{transform:scaleX(-1)}
+.bd-crumb{position:relative;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 8px;border:0;border-radius:6px;background:transparent;font:600 14px var(--f-ui);color:var(--keel);cursor:pointer;touch-action:manipulation;user-select:none;transition:background-color .16s ease-out}
+.bd-crumb::after{content:"";position:absolute;inset:-4px}
+.bd-crumb:active{background:var(--keel-tint)}
+.bd-here{padding:0 8px;font:700 15px/1.4 var(--f-ui);color:var(--ink);overflow-wrap:anywhere}
+.bd-vmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;min-width:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.bd-vmeta b{font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
+.bd-vmeta .sep{color:var(--muted)}
+.bd-jump{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-block:-4px;margin-inline-start:auto;font-size:13px;color:var(--muted);cursor:pointer}
+.bd-jump .bd-cat{height:36px;min-width:0;max-width:100%;font-size:13px}
+@media (hover:hover) and (pointer:fine){.bd-crumb:hover{background:var(--inset)}}
+.bd-crumb:focus-visible,.bd-tool:focus-visible,.bd-zb:focus-visible,.bd-pct:focus-visible,.bd-cat:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+/* the "›" badge is a control: a ring when it has the focus */
+.bd-view .cr-badge{cursor:pointer;outline:none}
+.bd-view .cr-badge:focus-visible .cr-badge-hit{stroke:var(--keel);stroke-width:2.5}
+@media (max-width:640px){.bd-crumbs{padding:8px}.bd-jump{margin-inline-start:0;width:100%}.bd-jump .bd-cat{flex:1}}
+@media (prefers-reduced-motion:reduce){.bd-crumb{transition:none}}

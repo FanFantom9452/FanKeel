@@ -27,6 +27,8 @@
         'bd.tRelabel': 'Edge {id} text: {a} → {b}',
         'bd.failed': 'Not written: {t}', 'bd.offline': 'Could not reach the station; nothing was written',
         'bd.unread': 'Could not read the board: {t}', 'bd.unreached': 'Could not reach the station to read the board',
+        'bd.overview': 'Overview', 'bd.crumbs': "The board's views", 'bd.nNodes': 'nodes', 'bd.nLanes': 'lanes', 'bd.nForks': 'fork bars', 'bd.nDetails': 'detail views',
+        'bd.enterOpen': 'Select › and press Enter to open', 'bd.escBack': 'Esc goes back a level', 'bd.jump': 'Jump to', 'bd.jumpL': 'Jump to another view',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function loc(key, zh, vars) {
@@ -50,6 +52,27 @@
     // and the category a new node takes;
     // a rename edits a label's first line and keeps `rest`, the lines after it.
     var tool = 'select', sel = null, selBox = null, selK = null, from = null, EDIT = null, cat = 'service', loop = false;
+    // The views each pane shows, as the path from the root: CUR[k] = [root, …, the view on screen].
+    // The board JSON's `views` (lib/board.js renderViews) holds every view's drawing, so moving needs no fetch.
+    var CUR = {};
+    function viewsOf(st) { return st && Array.isArray(st.views) ? st.views : []; }
+    function findView(st, id) { return viewsOf(st).filter(function (v) { return v.id === id; })[0] || null; }
+    function pathOf(k, st) {
+        var p = (CUR[k] || []).filter(function (id) { return findView(st, id); });
+        return p.length ? p : [(st && st.root) || ''];
+    }
+    function viewNow(k, st) { var p = pathOf(k, st); return findView(st, p[p.length - 1]); }
+    function go(k, path) {
+        CUR[k] = path; VB[k] = null; sel = null; selBox = null; from = null; EDIT = null;
+        REPAINT();
+        var v = doc && doc.querySelector ? doc.querySelector('[data-bd="' + k + '"] [data-bd-view]') : null;
+        if (v && v.focus) v.focus();
+    }
+    function detailOf(v, id) {
+        var bs = v && v.querySelectorAll ? v.querySelectorAll('[data-badge]') : [];
+        var b = [].filter.call(bs, function (x) { return x.getAttribute('data-badge') === id; })[0];
+        return b ? b.getAttribute('data-view') : null;
+    }
 
     var TOOLS = ['select', 'add-node', 'add-edge', 'mark'], HISTORY = ['undo', 'delete'];
     // The shortcut each tool's title names; `listen`'s keydown handles the same keys.
@@ -128,7 +151,7 @@
             + '<span class="bd-keys">' + keys + '</span></div></foreignObject>';
     }
     function svgOf(k, st) {
-        var svg = st.svg || '';
+        var now = viewNow(k, st), svg = (now && now.svg) || st.svg || '';
         if (selK === k) [sel, from].filter(function (id, i, a) { return id && a.indexOf(id) === i; }).forEach(function (id) {
             var at = 'data-id="' + esc(id) + '"';
             svg = svg.split(at).join(at + ' data-bd-on=""');
@@ -162,11 +185,36 @@
         if (d === 'BT') return loc('bd.dBT', '↑ 由下往上');
         return loc('bd.dLR', '→ 由左往右');
     }
-    function dirHtml(st) {
-        var now = DIRS.indexOf(st.dir) >= 0 ? st.dir : 'LR';
+    function dirHtml(st, k) {
+        var v = viewNow(k, st), d = v ? v.dir : st.dir, now = DIRS.indexOf(d) >= 0 ? d : 'LR';
         return '<select data-bd-dir="" class="bd-cat bd-dir" aria-label="' + esc(loc('bd.dir', '排版方向')) + '" title="' + esc(loc('bd.dir', '排版方向')) + '"' + (st.editable ? '' : ' disabled') + '>' + DIRS.map(function (d) {
             return '<option value="' + d + '"' + (d === now ? ' selected' : '') + '>' + esc(dirName(d)) + '</option>';
         }).join('') + '</select>';
+    }
+
+    // board-crumbs (mockup .fankeel/build/2026-11-08-board/mockup.src.html:177-181): the path back to
+    // the root, the counts of the view on screen, and a menu to jump to any view.
+    function crumbsHtml(k, st) {
+        var vs = viewsOf(st);
+        if (!vs.length) return '';
+        var p = pathOf(k, st), now = viewNow(k, st) || vs[0];
+        function titleOf(id) { var v = findView(st, id); return id === st.root ? loc('bd.overview', '總覽') : v ? v.title : id; }
+        var items = p.map(function (id, i) {
+            return '<li>' + (i === p.length - 1 ? '<span class="bd-here" aria-current="page">' + esc(titleOf(id)) + '</span>'
+                : '<button type="button" class="bd-crumb" data-bd-crumb="' + i + '">' + esc(titleOf(id)) + '</button>') + '</li>';
+        }).join('');
+        var meta = [];
+        if (now.id === st.root && now.title) meta.push('<span>' + esc(now.title) + '</span>');
+        meta.push('<span><b>' + now.nodes + '</b> ' + esc(loc('bd.nNodes', '個節點')) + '</span>');
+        if (now.lanes) meta.push('<span><b>' + now.lanes + '</b> ' + esc(loc('bd.nLanes', '條泳道')) + '</span>');
+        if (now.forks) meta.push('<span><b>' + now.forks + '</b> ' + esc(loc('bd.nForks', '個分岔條')) + '</span>');
+        if (now.details) meta.push('<span><b>' + now.details + '</b> ' + esc(loc('bd.nDetails', '個細節 view')) + '</span>');
+        meta.push('<span>' + esc(p.length > 1 ? loc('bd.escBack', 'Esc 回上一層') : loc('bd.enterOpen', '選 › 按 Enter 打開')) + '</span>');
+        var jump = vs.length < 2 ? '' : '<label class="bd-jump">' + esc(loc('bd.jump', '跳到')) + '<select class="bd-cat" data-bd-jump="" aria-label="' + esc(loc('bd.jumpL', '跳到另一個 view')) + '">'
+            + vs.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === now.id ? ' selected' : '') + '>' + esc(titleOf(v.id) + ' · ' + v.nodes) + '</option>'; }).join('')
+            + '</select></label>';
+        return '<nav class="bd-crumbs" data-block="board-crumbs" aria-label="' + esc(loc('bd.crumbs', '白板的 view')) + '"><ol>' + items + '</ol><p class="bd-vmeta">'
+            + meta.join('<span class="sep" aria-hidden="true">·</span>') + '</p>' + jump + '</nav>';
     }
 
     function paneHtml(s) {
@@ -185,7 +233,7 @@
         var bar = '<div class="bd-bar" data-block="board-toolbar" role="toolbar" aria-label="' + esc(loc('bd.bar', '白板編輯')) + '">'
             + '<div class="bd-grp" data-block="board-tools-edit" role="group" aria-label="' + esc(loc('bd.gEdit', '編輯工具')) + '">' + TOOLS.map(btn).join('') + '</div>'
             + '<div class="bd-grp" data-block="board-tools-history" role="group" aria-label="' + esc(loc('bd.gHistory', '改動')) + '">' + HISTORY.map(btn).join('') + '</div>'
-            + '<div class="bd-grp" data-block="board-tools-layout" role="group" aria-label="' + esc(loc('bd.dir', '排版方向')) + '">' + dirHtml(st) + '</div>'
+            + '<div class="bd-grp" data-block="board-tools-layout" role="group" aria-label="' + esc(loc('bd.dir', '排版方向')) + '">' + dirHtml(st, k) + '</div>'
             + '<span class="bd-state' + (st.editable ? ' on' : '') + '" role="status"><i aria-hidden="true"></i>'
             + esc(st.editable ? loc('bd.on', 'session 停在 gate，可以編輯') : loc('bd.off', '唯讀：session 不在 gate')) + '</span></div>'
             + '<p class="bd-hint" data-block="board-hint" role="status">' + icon(tool) + '<b>' + esc(toolName(tool)) + '</b><span>' + esc(hintOf(tool)) + '</span></p>';
@@ -197,7 +245,7 @@
             + '<button type="button" class="bd-zb" data-bd-zoom="fit" title="' + esc(loc('bd.zFit', '符合畫面 (0)')) + '" aria-label="' + esc(loc('bd.zFit', '符合畫面 (0)')) + '">' + icon('fit') + '</button></div>';
         return '<section class="panel bd" data-block="board-pane" data-bd="' + esc(k) + '"><header class="bd-h"><h2>' + esc(loc('bd.title', '白板')) + '</h2>'
             + '<code class="bd-file">' + esc(n) + '.board</code></header>' + bar
-            + (ERR[k] ? '<p class="bd-err" role="alert">' + esc(ERR[k]) + '</p>' : '')
+            + (ERR[k] ? '<p class="bd-err" role="alert">' + esc(ERR[k]) + '</p>' : '') + crumbsHtml(k, st)
             + '<div class="bd-svg bd-view" data-block="board" data-bd-view="" tabindex="0" data-tool="' + esc(tool) + '" aria-label="' + esc(loc('bd.view', '白板：方向鍵平移，+ 與 − 縮放，0 符合畫面')) + '">'
             + svgOf(k, st) + zoom + '</div>' + checkHtml(st.check) + '</section>';
     }
@@ -274,6 +322,7 @@
                 if (ok) {
                     // svg is null only when the board's check has an error; keep the last drawing
                     if (j.svg == null && CACHE[k]) j.svg = CACHE[k].svg;
+                    if (j.views == null && CACHE[k]) j.views = CACHE[k].views;
                     CACHE[k] = j;
                     delete ERR[k];
                 } else ERR[k] = loc('bd.failed', '沒有寫進去：{t}', { t: why(r.status, j, t) });
@@ -292,7 +341,12 @@
     // tool, double-click edits a label in place, a drag moves a node.
     var heard = false, drag = null, seq = 0;
     function paneOf(t) { var p = t && t.closest ? t.closest('[data-bd]') : null; return p ? p.getAttribute('data-bd').split('/') : null; }
-    function newId(prefix, st) { var ids = (st.svg || '').match(/data-id="([^"]+)"/g) || []; var n; do { n = prefix + (++seq); } while (ids.indexOf('data-id="' + n + '"') >= 0); return n; }
+    // ids are board-wide: look through every view's drawing, not only the one on screen
+    function newId(prefix, st) {
+        var all = viewsOf(st).map(function (v) { return v.svg || ''; }).join('') + (st.svg || ''), ids = all.match(/data-id="([^"]+)"/g) || [], n;
+        do { n = prefix + (++seq); } while (ids.indexOf('data-id="' + n + '"') >= 0);
+        return n;
+    }
     function svgPoint(svg, e) { var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
     // The node's shape box in the SVG's own units, through any transform on its groups.
     function boxOf(g) {
@@ -386,6 +440,20 @@
             else if (z === 'fit') { VB[k] = null; REPAINT(); }
             else show(v, k, zoomAt(vb, 1, r.width / 2, r.height / 2));
         }
+        // Enter on a "›" badge, or on the board with a node that has one selected, opens that view; Esc goes back a level.
+        function drillKey(e, k) {
+            var st = CACHE[k] || {}, v = viewOf(e.target), b = e.target && e.target.closest ? e.target.closest('[data-badge]') : null, to = null;
+            if (!v) return false;
+            if (e.key === 'Enter') {
+                if (b) to = b.getAttribute('data-view');
+                else if (e.target === v && sel && selK === k) to = detailOf(v, sel);
+                if (!to) return false;
+                go(k, pathOf(k, st).concat([to]));
+            } else if (e.key === 'Escape' && pathOf(k, st).length > 1) go(k, pathOf(k, st).slice(0, -1));
+            else return false;
+            if (e.preventDefault) e.preventDefault();
+            return true;
+        }
         // Keys on the focused board: + − 0 and arrows move the view; V N E M pick a tool,
         // Delete and Ctrl+Z press their buttons. True when the key was the view's.
         function viewKey(e, k) {
@@ -456,6 +524,12 @@
             var zb = t.closest('[data-bd-zoom]');
             if (zb) { zoomClick(zb, key(p[0], p[1])); return; }
             var k = key(p[0], p[1]), st = CACHE[k] || {};
+            var crumb = t.closest('[data-bd-crumb]');
+            if (crumb) { go(k, pathOf(k, st).slice(0, Number(crumb.getAttribute('data-bd-crumb')) + 1)); return; }
+            // the "›" badge opens its view in every tool, read-only too
+            var badge = t.closest('[data-badge]');
+            if (badge && badge.getAttribute('data-view')) { go(k, pathOf(k, st).concat([badge.getAttribute('data-view')])); return; }
+            var here = (viewNow(k, st) || {}).id || st.root || '';
             var dropBtn = t.closest('[data-bd-drop]');
             if (dropBtn) { send(p, nonce, { op: 'drop', at: dropBtn.getAttribute('data-bd-drop') }); return; }
             var lb = t.closest('[data-bd-loop]');
@@ -479,7 +553,7 @@
             if (tool === 'add-node') {
                 if (g) return;
                 var at = svgPoint(svg, e), nid = newId('n', st);
-                edit(p, nonce, 'add-node', { id: nid, view: st.root || '', cat: cat, x: Math.round(at.x), y: Math.round(at.y) }, loc('bd.tAddNode', '新增節點 {id}', { id: nid }));
+                edit(p, nonce, 'add-node', { id: nid, view: here, cat: cat, x: Math.round(at.x), y: Math.round(at.y) }, loc('bd.tAddNode', '新增節點 {id}', { id: nid }));
                 return;
             }
             if (!g) { if (tool === 'select') choose(svg, null, k); return; }
@@ -489,7 +563,7 @@
                 if (id === from) return;
                 var a = from, eid = newId('e', st);
                 from = null;
-                edit(p, nonce, 'add-edge', { id: eid, view: st.root || '', from: a, to: id, loop: loop },
+                edit(p, nonce, 'add-edge', { id: eid, view: here, from: a, to: id, loop: loop },
                     loop ? loc('bd.tAddLoop', '新增回圈 {a} → {b}', { a: a, b: id }) : loc('bd.tAddEdge', '新增連線 {a} → {b}', { a: a, b: id }));
                 return;
             }
@@ -516,10 +590,17 @@
             open('rename', k, id, { x: Math.round(b.x + b.w / 2 - bw / 2), y: Math.round(b.y + b.h / 2 - bh / 2), w: bw, h: bh }, ls.length ? ls[0] : '', ls.slice(1), true);
         });
         root.addEventListener('change', function (e) {
+            var jsel = e.target && e.target.closest ? e.target.closest('[data-bd-jump]') : null, jp = jsel ? paneOf(jsel) : null;
+            if (jsel && jp) {
+                var jk = key(jp[0], jp[1]), jst = CACHE[jk] || {}, to = String(jsel.value || '');
+                go(jk, to === jst.root ? [to] : [jst.root, to]);
+                return;
+            }
             var dsel = e.target && e.target.closest ? e.target.closest('[data-bd-dir]') : null, dp = dsel ? paneOf(dsel) : null;
             if (dsel && dp) {
                 var dst = CACHE[key(dp[0], dp[1])] || {}, d = String(dsel.value || '');
-                if (dst.editable && dst.root && d !== dst.dir) edit(dp, nonce, 'dir', { id: dst.root, dir: d }, loc('bd.tDir', '排版改成{d}', { d: dirName(d) }));
+                var dk = key(dp[0], dp[1]), dv = viewNow(dk, dst), vid = dv ? dv.id : dst.root, vdir = dv ? dv.dir : dst.dir;
+                if (dst.editable && vid && d !== vdir) edit(dp, nonce, 'dir', { id: vid, dir: d }, loc('bd.tDir', '排版改成{d}', { d: dirName(d) }));
                 return;
             }
             var c = e.target && e.target.closest ? e.target.closest('[data-bd-cat]') : null;
@@ -531,6 +612,7 @@
         });
         root.addEventListener('keydown', function (e) {
             var vp = paneOf(e.target);
+            if (vp && !EDIT && drillKey(e, key(vp[0], vp[1]))) return;
             if (vp && viewKey(e, key(vp[0], vp[1]))) return;
             var f = e.target && e.target.closest ? e.target.closest('[data-bd-in]') : null, n = f ? f.getAttribute('data-bd-in') : null;
             if (!EDIT || (n !== 'label' && n !== 'note')) return;
