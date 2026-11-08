@@ -556,6 +556,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
 | Skill 瘦身後的 eval 基準（11-04）：14 個案例各跑一次，與 before 逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](90-agent/reports/2026-11-04-skill-slim-eval-after.md) — *繁體中文* |
 | eval 回歸閘門的基準（11-07）：可無頭執行的案例各跑三次，compare 的比較對象 | [reports/2026-11-07-eval-baseline.md](90-agent/reports/2026-11-07-eval-baseline.md) — *繁體中文* |
+| 2.1.319 hook payload 的 usage 形狀（11-08）：Stop／SessionEnd 帶哪些鍵，`context_window.current_usage` 是快照還是累計 | [reports/2026-11-08-hook-usage-payload.md](90-agent/reports/2026-11-08-hook-usage-payload.md) — *繁體中文* |
 | 第三輪的 gate／talk 計畫：摺疊、自由輸入、跳回 talk、工具與子 agent 列、頁尾版本 | `docs/99-archive/2026-10-24-station-gate-talk.md` — *built, English* |
 | 第三輪的文件頁與設定頁計畫：FK_DOCS、FK_SETTINGS、FK_SETDETAIL，刪舊精靈 | `docs/99-archive/2026-10-24-station-docs-settings.md` — *built* |
 | 盤點三件（10-21）：做了什麼、沒做什麼 | [reports/2026-10-21-patrol-three.md](90-agent/reports/2026-10-21-patrol-three.md) — *繁體中文* |
