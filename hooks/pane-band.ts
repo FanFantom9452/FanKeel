@@ -30,7 +30,7 @@ export type BandInput = {
   effort?: string | null
   // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
-  // The loaded plugin's package.json version (hooks/pane.ts); null or absent draws `v?`.
+  // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null
   cols: number
   now: number

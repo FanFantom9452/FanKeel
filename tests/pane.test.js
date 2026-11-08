@@ -140,6 +140,7 @@ test('the Pane draws the task block on top, then what is looked up, each block u
         ' · a note',
         ' ',
         '▌abcdef12 · /fankeel-panel 關閉',
+        ' fankeel v?',
         ' station 未啟動',
     ]);
     assert.doesNotMatch(paneLines(tree).join('\n'), /touched|▸|本站|2 of 3|bounded|400k|450k/);
@@ -153,7 +154,7 @@ test('the band above the prompt draws the stage, the dots and the minutes, then 
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const tree = await hooks.band($, BAND, passed);
-    assert.deepEqual(bandLines(tree), ['▌FANKEEL DESIGN  ●●○  等你 0 分  遠端 ✗', '▌ctx ███│░░░░░░ 312k/1M']);
+    assert.deepEqual(bandLines(tree), ['▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗', '▌ctx ███│░░░░░░ 312k/1M']);
     assert.deepEqual(leaves(tree).filter((n) => n.props.color === '#5f5fd7').map((n) => n.children.join('')), ['▌', 'FANKEEL DESIGN', '●●', '▌']);
     assert.doesNotMatch(bandLines(tree).join('\n'), /demo task|write the plan|⚿|檔| of /);
     assert.equal(log.opened.length, 1, 'drawing the band opened a pane beyond the one the task opened');
@@ -166,7 +167,7 @@ test('the band and the Pane speak the machine profile\'s ui.lang, and a switch s
     const { $, log, store } = fake({ files });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN  ●●○  on you 0 min  remote ✗');
+    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  on you 0 min  remote ✗');
     const pane = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } }));
     assert.ok(pane.includes('▌abcdef12 · /fankeel-panel to close'), pane.join('\n'));
     assert.ok(pane.includes(' station not running'), pane.join('\n'));
@@ -175,7 +176,7 @@ test('the band and the Pane speak the machine profile\'s ui.lang, and a switch s
     store[PROFILE] = JSON.stringify({ 'ui.lang': 'zh' });
     await log.ticks[0].fn();
     assert.ok(log.invalidated > before, 'the switch redraws on the next tick, with nothing else moved');
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN  ●●○  等你 0 分  遠端 ✗');
+    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗');
 });
 
 test('no machine profile, or one without ui.lang, draws Chinese', async () => {
@@ -184,7 +185,7 @@ test('no machine profile, or one without ui.lang, draws Chinese', async () => {
     const { $, log } = fake({ files });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN  ●●○  等你 0 分  遠端 ✗');
+    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗');
 });
 
 test('a session root ending in a backslash still finds the registry file', async () => {
@@ -336,7 +337,7 @@ test('with a gate waiting the band\'s first row carries the badge and the second
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const tree = await hooks.band($, BAND, passed);
-    assert.match(bandLines(tree)[0], /^▌FANKEEL DESIGN {2}●●○ {3}gate 在等 {3}還 \d+ 秒 {2}等你 0 分 {2}遠端 ✗$/);
+    assert.match(bandLines(tree)[0], /^▌FANKEEL DESIGN v\? {2}●●○ {3}gate 在等 {3}還 \d+ 秒 {2}等你 0 分 {2}遠端 ✗$/);
     assert.equal(bandLines(tree)[1], '▌ctx ███│░░░░░░ 312k/1M');
     assert.doesNotMatch(bandLines(tree).join('\n'), /Go on\?/);
     const badge = leaves(tree).find((n) => n.props.backgroundColor);
@@ -486,7 +487,7 @@ test('with no FANKEEL_COMPACT_AT the threshold is MAIN_AT, and with no token cou
     assert.equal(bandLines(await infHooks.band(inf.$, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M');
     log.tokens = null;
     await log.ticks[0].fn();
-    assert.deepEqual(bandLines(await hooks.band($, BAND, passed)), ['▌FANKEEL DESIGN  ●●○  等你 0 分  遠端 ✗'], 'a band with no count still drew a second row');
+    assert.deepEqual(bandLines(await hooks.band($, BAND, passed)), ['▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗'], 'a band with no count still drew a second row');
     $.session.usage = async () => { throw new Error('not yet'); };
     await log.ticks[0].fn();
     assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/, 'a usage() that throws took the band with it');
@@ -636,8 +637,8 @@ test('the Pane is laid out in its own body columns and rows, each block under on
     assert.equal(paneLines(tree).filter((t) => /… @ build · \d+m$/.test(t)).length, 2);
     const foot = leaves(tree).find((n) => n.children.join('').startsWith('abcdef12'));
     assert.equal(foot.props.color, '#8a8a8a');
-    // 16 rows in all: the task 5 (the route's head among them), the clash 4, notes 2, the foot 2 (its station row last), and three blank rows between.
-    assert.equal(tree.children.length, 16);
+    // 16 rows in all: the task 5 (the route's head among them), the clash 4, notes 2, the foot 3 (version, then station row last), and three blank rows between.
+    assert.equal(tree.children.length, 17);
     assert.deepEqual(heads(await at(14)), [], 'the room is the body rows the surface gave, not the viewport');
 });
 
@@ -912,17 +913,17 @@ test('FANKEEL_PANE_PROBE draws what the engine says the session draws on above t
     const draw = async () => paneLines(await hooks['ui.render']($, { viewport: { columns: 60, rows: 40 } }));
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).slice(-4), [' ', '▌surfaces [terminal, desktop] · surface terminal', ' abcdef12 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-5), [' ', '▌surfaces [terminal, desktop] · surface terminal', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
     const after = log.invalidated;
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after, 'the same surfaces redrew');
     surfaces.length = 0;
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
-    assert.deepEqual((await draw()).slice(-3), ['▌surfaces [] · surface null', ' abcdef12 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-4), ['▌surfaces [] · surface null', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
     $.session.surface = async () => { throw new Error('gone'); };
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).slice(-3), ['▌surfaces ? · Error: gone', ' abcdef12 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-4), ['▌surfaces ? · Error: gone', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
 });
 
 test('with no FANKEEL_PANE_PROBE the Pane draws no probe row and the engine is not asked', async () => {
@@ -1368,15 +1369,15 @@ test('a fold head\'s onPress folds its block to that one row and opens it again,
     await log.ticks[0].fn();
     const draw = async (surface) => hooks['ui.render']($, { surface, viewport: { columns: 44, rows: 40 } });
     const press = async (fold) => buttons(await draw()).find((b) => b.props.key === 'fold-' + fold).props.onPress({ surface: 'terminal' });
-    const open = ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▾ tasks 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' station 未啟動'];
+    const open = ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▾ tasks 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動'];
     assert.deepEqual(paneLines(await draw()), open);
     const before = log.invalidated;
     await press('tasks');
     assert.equal(log.invalidated, before + 1);
-    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
     await press('route');
     assert.equal(log.invalidated, before + 2);
-    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▸ route 2/3 design', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▸ route 2/3 design', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
     // Claude Desktop: folded, a block draws no Svg, and its head is the same Button.
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' });
     const svgs = async () => (await draw('desktop')).children.filter((n) => n.tag === 'Svg').length;
@@ -1665,4 +1666,17 @@ test('a foreground call records nothing, its result comes back as next gave it, 
     assert.equal(await hooks['tool.call']($, { tool: 'Bash', tool_use_id: 't2', command: 'ls' }, async () => given), given);
     await log.ticks[0].fn();
     assert.ok(!paneLines(await hooks['ui.render']($, PANE)).some((l) => l.includes('shells')));
+});
+
+test('the loaded plugin\'s package.json version shows in the band and the Pane, and v? when it cannot be read', async () => {
+    for (const [pkg, want] of [['{"version":"9.9.9"}', 'v9.9.9'], [undefined, 'v?']]) {
+        const hooks = await wired();
+        const files = entryFile(live);
+        if (pkg !== undefined) files['F:/plugin/package.json'] = pkg;
+        const { $, log } = fake({ files });
+        await hooks['session.start']($, {}, async () => ({}));
+        await log.ticks[0].fn();
+        assert.ok(bandLines(await hooks.band($, BAND, passed))[0].includes(want), 'band lacks ' + want);
+        assert.ok(paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).join('\n').includes('fankeel ' + want), 'Pane lacks ' + want);
+    }
 });
