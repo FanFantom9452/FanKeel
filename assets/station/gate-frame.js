@@ -40,6 +40,8 @@
         'gf.sentOk': 'Sent: {t}',
         'gf.sentBad': 'Could not send: {t}',
         'gf.marked': 'Marked: ',
+        'gf.to': 'to',
+        'gf.detail': 'Details',
     };
     var REC = /\s*\(Recommended\)\s*$/;
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -52,6 +54,47 @@
     }
     function kit() { return (w && w.FK_KIT) || {}; }
     function esc(s) { return kit().esc(s); }
+    // `This -> Next | project : task\uff0c<decision>\uff1f` -> its parts (design 2026-11-08 §1). The
+    // session's task title marks where the task ends; without it the first \uff0c does. A stem with
+    // no clause after the task has decision '', and the heading falls back to the task.
+    var STEM = /^(\S+) -> (\S+) \| (.+?) : (.+)$/;
+    function stemParts(question, task) {
+        var q = String(question || ''), m = STEM.exec(q);
+        if (!m) return { from: '', to: '', project: '', task: '', decision: q };
+        var rest = m[4], tt = String(task || ''), decision = '', at = rest.indexOf('\uff0c');
+        if (tt && rest.indexOf(tt) === 0 && /^(\s|[，,—-]|$)/.test(rest.slice(tt.length))) {
+            decision = rest.slice(tt.length).replace(/^\s*[\uff0c,\u2014-]\s*/, '');
+            rest = tt;
+        } else if (at >= 0) {
+            decision = rest.slice(at + 1);
+            rest = rest.slice(0, at);
+        }
+        return { from: m[1], to: m[2], project: m[3], task: rest, decision: decision };
+    }
+    // A description's lead, up to the first \uff1b or \u3002, is what picking it does; the rest
+    // folds behind 細節 past FOLD characters (design 2026-11-08 §2).
+    var FOLD = 60;
+    function descParts(d) {
+        var s = String(d || ''), i = s.search(/[\uff1b\u3002]/);
+        var rest = i < 0 ? '' : s.slice(i + 1).trim();
+        return { lead: i < 0 ? s : s.slice(0, i), rest: rest, fold: Array.from(rest).length > FOLD };
+    }
+    function stemHtml(p, id, tag) {
+        tag = tag || 'h2';
+        var sep = '<span class="sep" aria-hidden="true">·</span>';
+        var meta = p.from ? '<p class="gt-meta gs-meta"><span class="gt-st" style="--c:var(--st-' + esc(p.from.toLowerCase()) + ')">' + esc(p.from) + '</span>'
+            + '<span class="gs-arw" aria-label="' + loc('gf.to', '到') + '">→</span><span class="gt-st" style="--c:var(--st-' + esc(p.to.toLowerCase()) + ')">' + esc(p.to) + '</span>'
+            + sep + '<span>' + esc(p.project) + '</span>' + (p.decision ? sep + '<span class="gs-tt">' + esc(p.task) + '</span>' : '') + '</p>' : '';
+        return '<div class="gs-stem" data-block="gate-stem">' + meta + '<' + tag + ' class="gt-q" id="' + id + '">' + esc(p.decision || p.task) + '</' + tag + '></div>';
+    }
+    function descHtml(d, id, open) {
+        if (!d) return '';
+        var p = descParts(d);
+        return '<div class="gs-desc" data-block="gate-desc"><p class="gt-d gs-lead">' + esc(p.lead) + '</p>'
+            + (p.rest ? '<p class="gs-rest" id="' + id + '"' + (p.fold && !open ? ' hidden' : '') + '>' + esc(p.rest) + '</p>' : '')
+            + (p.fold ? '<button type="button" class="gs-dt" data-dt="' + id + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + id + '">' + loc('gf.detail', '細節') + kit().icon('chev') + '</button>' : '')
+            + '</div>';
+    }
 
     // Per gate: the option picked (0 for none) and the options the reader closed. The
     // focus page repaints every 5 s; this survives it. A gate is the session,
@@ -343,7 +386,7 @@
             + (held ? '<aside class="gt-side" data-block="gate-side"><div class="gt-pin">' + ask(g, stage, st, s) + '</div></aside>' : '') + '</div></main>';
     }
 
-    var api = { frame: frame, listen: listen, pickable: pickable, onKey: onKey, pick: pick, more: more, say: say, send: send, mark: mark, diagrams: diagrams, EN: EN };
+    var api = { frame: frame, listen: listen, pickable: pickable, onKey: onKey, pick: pick, more: more, say: say, send: send, mark: mark, diagrams: diagrams, stemParts: stemParts, descParts: descParts, stemHtml: stemHtml, descHtml: descHtml, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_GATE = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));
