@@ -3,7 +3,7 @@ label: altitude
 title: 追蹤 altitude 幾行有沒有用
 description: survey 改寫成結果、design 準則列、ask 跨領域候選：10 次內沒改變任何結果就刪掉
 state: watch
-link: docs/90-agent/judgements/2026-11-08-ambition-articles-borrow.md
+link: skills/fankeel-survey/SKILL.md
 group: altitude 文字的效果
 timing: if: 接下來 10 個任務或 10 個開放式 ask 跑完
 stamp: 2026-11-08
