@@ -685,7 +685,7 @@
             suppress = false; // a pan that ended in pointercancel has no click coming
             var t = e.target, p = paneOf(t), g = p ? t.closest('[data-type="node"]') : null;
             if (p && panDown(e, key(p[0], p[1]))) return;
-            if (!g || e.button || EDIT || tool !== 'select' || t.closest('foreignObject') || !(CACHE[key(p[0], p[1])] || {}).editable) return;
+            if (!g || e.button || EDIT || tool !== 'select' || t.closest('foreignObject') || t.closest('[data-badge]') || !(CACHE[key(p[0], p[1])] || {}).editable) return;
             var svg = g.ownerSVGElement, at = svgPoint(svg, e);
             if (g.setPointerCapture) g.setPointerCapture(e.pointerId);
             drag = { p: p, g: g, svg: svg, x0: at.x, y0: at.y, box: boxOf(g), was: g.getAttribute('transform'), dx: 0, dy: 0 };

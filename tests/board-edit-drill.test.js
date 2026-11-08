@@ -106,6 +106,20 @@ test('Enter on the board with a node selected opens that node\'s view', () => {
     assert.match(r.html(), /aria-current="page">Detail</);
 });
 
+test('in the select tool a press on "›" starts no node drag, so its click still drills', () => {
+    const r = rig(true);
+    const captured = [];
+    const node = { getAttribute: () => null, setPointerCapture: (id) => captured.push(id), ownerSVGElement: r.onSvg.closest('svg'),
+        querySelector: () => ({ getBBox: () => ({ x: 0, y: 0, width: 10, height: 10 }) }) };
+    const b = r.badge('d');
+    const near = b.closest;
+    b.closest = (s) => (s === '[data-type="node"]' ? node : near(s));
+    r.on.pointerdown({ target: b, button: 0, pointerId: 1, clientX: 5, clientY: 6 });
+    assert.deepEqual(captured, [], 'a captured pointer retargets the click to the node <g>');
+    r.on.click({ target: b });
+    assert.match(r.html(), /aria-current="page">Detail</);
+});
+
 test('in a detail view a new node and the direction go to that view', () => {
     const r = rig(true);
     r.on.click({ target: r.badge('d') });
