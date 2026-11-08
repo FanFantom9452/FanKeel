@@ -289,8 +289,8 @@ dispatched. Pass that path with the others, so *was it run?* is checked against
 the transcript rather than against a report saying so.
 
 It **reads the method rather than probing it.** Red-green belongs to this session
-and is already in the table above, and an adversary that mutates the tree cannot
-run beside anything else. Where the method does not say whether a check could have
+and is already in the table above; a mutation goes to `fankeel:fankeel-mutator`
+with `isolation: "worktree"`, so it runs beside the others. Where the method does not say whether a check could have
 failed, that is itself the finding: say so rather than guess.
 
 A defeated row goes to `build`, and the slot says so. It is a **ruling here and

@@ -908,7 +908,8 @@ test('a build brain sends implementers into worktrees, names the worktree in the
   assert.match(build, /`conflict <paths>` \(or `<paths>: conflict <paths>`\): send that task once more, fresh, on the new HEAD, without asking; conflicting twice stops the build/);
   assert.match(build, /`kept <path> — <why>` after a range means the worktree stayed/);
   assert.match(build, /an implementer \(`fankeel:fankeel-implementer`, with `effort:` set where the task Dispatch line names an effort, on the model named there, with `isolation: "worktree"`\)/);
-  assert.doesNotMatch(briefFor('verify'), /isolation: "worktree"/);
+  assert.match(briefFor('verify'), /send `fankeel:fankeel-mutator` on model `sonnet`: it does all three, and you read what it returns\. Send it with `isolation: "worktree"`: it edits a copy of HEAD, so mutators run beside each other; commit what is under test first\./);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-verify', 'SKILL.md'), 'utf8').replace(/\s+/g, ' '), /a mutation goes to `fankeel:fankeel-mutator` with `isolation: "worktree"`, so it runs beside the others/);
   const file = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-brain.md'), 'utf8');
   assert.match(file, /`isolation: "worktree"`/);
   assert.match(file, /Do not run `git worktree`/);
