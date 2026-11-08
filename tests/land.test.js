@@ -46,7 +46,7 @@ function edit(wt, text) {
 const merge = (dir) => land.main(['merge', '--session', A, '--root', dir]);
 const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
 
-test('merge joins fk/<id8> with --no-ff: two parents, the task name, two trailers, no tag @slow', () => {
+test('merge joins fk/<id8> with --no-ff: two parents, the task name, three trailers, no tag @slow', () => {
     const { dir, wt } = started();
     edit(wt, 'one\ntwo\nTHREE\n');
     const base = git(dir, 'rev-parse', 'HEAD');
@@ -57,7 +57,7 @@ test('merge joins fk/<id8> with --no-ff: two parents, the task name, two trailer
     assert.equal(git(dir, 'log', '-1', '--format=%s'), 'merge: ship it');
     const trailers = execFileSync('git', ['interpret-trailers', '--parse'],
         { cwd: dir, encoding: 'utf8', input: git(dir, 'log', '-1', '--format=%B') + '\n' }).trim();
-    assert.equal(trailers, 'Fankeel-Task: ' + A + '\nFankeel-Class: bounded');
+    assert.match(trailers, new RegExp('^Fankeel-Task: task-\\d{8}T\\d{6}\\nFankeel-Session: ' + A + '\\nFankeel-Class: bounded$'));
     assert.equal(git(dir, 'tag'), '');
 });
 

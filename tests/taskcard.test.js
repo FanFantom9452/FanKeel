@@ -62,6 +62,20 @@ test('cardOf: route, walked stages, last gate, stopped, record, merge, suite, ju
     assert.deepEqual(c.leftover, { branch: true, worktree: false, name: 'fk/aaaaaaaa' });
 });
 
+// commit-6: the merge carries task-<started>; ordinary commits carry the same trailer and are not merges.
+test('cardOf finds the merge by task-<started>, past a newer ordinary commit carrying the same trailer', () => {
+    const root = seed();
+    const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+    git('checkout', '-q', '-b', 'fk/later');
+    fs.writeFileSync(path.join(root, 'c.txt'), 'x\ny\nz\n');
+    git('add', 'c.txt');
+    git('commit', '-q', '-m', 'more work');
+    git('checkout', '-q', 'main');
+    git('merge', '--no-ff', '-q', '-m', 'merge: 任務卡', '-m', 'Fankeel-Task: task-20261106T100000', 'fk/later');
+    git('commit', '-q', '--allow-empty', '-m', 'docs: note', '-m', 'Fankeel-Task: task-20261106T100000');
+    assert.match(taskcard.cardOf(root, A).merge.stat, /1 file changed, 3 insertions/);
+});
+
 test('cardOf: an entry that never merged has no merge, no suite and no record, and does not throw', () => {
     const root = tmp('fankeel-taskcard-bare-');
     registry.ensureLayout(root);

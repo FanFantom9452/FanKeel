@@ -390,7 +390,7 @@ prints a `worktree:` line when `task.js start` opened one under
 `.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
 `node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. `land.js merge` merges `fk/<id8>`
 into the branch the main checkout is on with `--no-ff`, the message
-`merge: <task>` and two trailers, `Fankeel-Task` and `Fankeel-Class`, and no
+`merge: <task>` and three trailers, `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, and no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
 both left in place. Step 2a on main (`version.js <next>`, commit `chore: x.y.z`) is where `task.js land` follows, before `land.js clean`: it reads the worktree's suite record, so it stops once the worktree is gone, and it does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record, nothing enforces it, and `suite.js --session` would still run in the worktree. It takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is

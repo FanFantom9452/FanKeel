@@ -3,7 +3,7 @@
 
 // Lands a task's own worktree. `merge` joins `fk/<id8>` into the branch the
 // main checkout is on with `--no-ff`: the first line `merge: <task>`, then
-// two trailers, `Fankeel-Task` and `Fankeel-Class`. `clean`, run once the
+// three trailers, `Fankeel-Task`, `Fankeel-Session` and `Fankeel-Class`. `clean`, run once the
 // suite is green on the merged result, removes the worktree and deletes the
 // task branch with `-d`, then sweeps spent agent worktrees and branches
 // (`residue.js --sweep`, which uses `git branch -D` only on branches whose
@@ -20,7 +20,7 @@ const registry = require('../lib/registry.js');
 const profile = require('../lib/profile.js');
 const { worktreeOf } = require('../lib/guard.js');
 const { classForRoute } = require('../lib/stages.js');
-const { formatMiss } = require('./commit.js');
+const { formatMiss, taskTrailers } = require('./commit.js');
 const { sweep, sweepLines } = require('./residue.js');
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
@@ -59,7 +59,7 @@ function merge(root, sessionId) {
     const miss = formatMiss(profile.profileFor(root, at.data).values, subject);
     if (miss) return { text: 'land.js: ' + miss, code: 1 };
     const cls = at.data.class || classForRoute(at.data.route || []) || 'unknown';
-    const trailers = 'Fankeel-Task: ' + sessionId + '\nFankeel-Class: ' + cls;
+    const trailers = taskTrailers(at.data, sessionId) + '\nFankeel-Class: ' + cls;
     const base = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
     // One `-m` per paragraph: git merge reads no message from stdin.
     const made = run(at.main, ['merge', '--no-ff', '--no-edit', '-m', subject, '-m', trailers, at.branch]);
