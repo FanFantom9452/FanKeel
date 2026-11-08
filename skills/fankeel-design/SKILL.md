@@ -197,6 +197,7 @@ clarification.
 | "fix the bug" | reproduced through the same interface the user hit, that repro committed failing, then passing; the cause stated as `Root cause: <X> because <Y>` |
 | "make it faster" | a baseline first, the limiting factor named, at least five runs, median and range, before and after |
 | "refactor X" | the behaviour pinned by tests before, the suite green after, no shim left behind, and reverted if it does not leave the code easier to read |
+| a step with no stated purpose | write the result it serves first, then the test that measures it: this time's repro, plus one check covering the same kind |
 
 **And one row on the artefact, wherever the change produces one.** A rendered
 page, a written file, a printed report — checked against itself, not against a
