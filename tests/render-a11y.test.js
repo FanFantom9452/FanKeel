@@ -118,3 +118,23 @@ test('in a browser: a clean page has no error, body text and motion are measured
     assert.ok(get('inline').unmeasured.some((u) => u.startsWith('tap-target a')), get('inline').unmeasured.join(';'));
     assert.ok(get('sheet').unmeasured.some((u) => u.startsWith('reduced-motion')), get('sheet').unmeasured.join(';'));
 });
+
+test('run turns focus emulation on before it evaluates the page, so :focus-visible matches a scripted focus', async () => {
+    const { run } = require('../lib/probes/a11y.js');
+    const sent = [];
+    const cdp = { send: async (method, params) => { sent.push(method + ':' + ((params && params.expression) || '').slice(0, 2)); return { result: { value: { reflow: {}, sw: 0, cw: 0, focus: [], contrast: [], targets: [], motion: { declared: 0, media: false }, unmeasured: [] } } }; } };
+    await run(cdp, { size: [412, 680] });
+    const emu = sent.findIndex((s) => s.startsWith('Emulation.setFocusEmulationEnabled'));
+    const collect = sent.findIndex((s) => s.startsWith('Runtime.evaluate:(f'));
+    assert.ok(emu >= 0 && collect > emu, sent.join(' | '));
+});
+
+test('run sends a key event before it evaluates the page, so a click earlier in the act does not hide :focus-visible', async () => {
+    const { run } = require('../lib/probes/a11y.js');
+    const sent = [];
+    const cdp = { send: async (method, params) => { sent.push(method + ':' + ((params && params.expression) || '').slice(0, 2)); return { result: { value: { reflow: {}, sw: 0, cw: 0, focus: [], contrast: [], targets: [], motion: { declared: 0, media: false }, unmeasured: [] } } }; } };
+    await run(cdp, { size: [412, 680] });
+    const key = sent.findIndex((s) => s.startsWith('Input.dispatchKeyEvent'));
+    const collect = sent.findIndex((s) => s.startsWith('Runtime.evaluate:(f'));
+    assert.ok(key >= 0 && collect > key, sent.join(' | '));
+});
