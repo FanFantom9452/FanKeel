@@ -29,6 +29,11 @@
         'bd.unread': 'Could not read the board: {t}', 'bd.unreached': 'Could not reach the station to read the board',
         'bd.overview': 'Overview', 'bd.crumbs': "The board's views", 'bd.nNodes': 'nodes', 'bd.nLanes': 'lanes', 'bd.nForks': 'fork bars', 'bd.nDetails': 'detail views',
         'bd.enterOpen': 'Select › and press Enter to open', 'bd.escBack': 'Esc goes back a level', 'bd.jump': 'Jump to', 'bd.jumpL': 'Jump to another view',
+        'bd.lgCats': 'Categories', 'bd.lgScope': 'This view · {n} nodes', 'bd.lgMarks': 'Lines and marks', 'bd.lgNone': 'No category', 'bd.lgNoneD': 'Nodes with no fk: category',
+        'bd.lgSolid': 'Solid line', 'bd.lgSolidD': 'On to the next step', 'bd.lgDash': 'Dashed line', 'bd.lgDashD': 'A loop back, or a path that skips ahead',
+        'bd.lgBadge': '› mark', 'bd.lgBadgeD': 'This node has a detail view: click it, or select it and press Enter',
+        'bd.lgLane': 'Lane', 'bd.lgLaneD': 'The nodes in one lane are done by one role',
+        'bd.lgFork': 'Fork / join', 'bd.lgForkD': 'One in and many out, or many in and one out; the branches between run at once',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function loc(key, zh, vars) {
@@ -110,6 +115,24 @@
         var v = vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h;
         return /viewBox="[^"]*"/.test(svg) ? svg.replace(/viewBox="[^"]*"/, 'viewBox="' + v + '"') : svg.replace(/<svg\b/, '<svg viewBox="' + v + '"');
     }
+    // Lane headings keep to the canvas edge while the board pans (design 2026-11-08 §6): data-stick="x"
+    // (LR) to the left edge, "y" (TB) to the top, never past the end of their band (data-max).
+    function headShift(stick, at, max, vb) { return vb ? Math.min(max, Math.max(0, (stick === 'x' ? vb.x : vb.y) - at)) : 0; }
+    function shiftOf(stick, d) { return stick === 'x' ? 'translate(' + d + ' 0)' : 'translate(0 ' + d + ')'; }
+    function stickString(svg, vb) {
+        if (!vb) return svg;
+        return svg.replace(/<g class="cr-lane-head" data-lane-head="[^"]*" data-stick="([xy])" data-at="(-?[\d.]+)" data-max="([\d.]+)"/g, function (m, s, at, max) {
+            var d = headShift(s, Number(at), Number(max), vb);
+            return d ? m + ' transform="' + shiftOf(s, d) + '"' : m;
+        });
+    }
+    function stickHeads(svg, vb) {
+        if (!svg || !svg.querySelectorAll) return;
+        [].forEach.call(svg.querySelectorAll('[data-lane-head]'), function (h) {
+            var s = h.getAttribute('data-stick'), d = headShift(s, Number(h.getAttribute('data-at')), Number(h.getAttribute('data-max')), vb);
+            if (d) h.setAttribute('transform', shiftOf(s, d)); else h.removeAttribute('transform');
+        });
+    }
     function toolName(t) {
         if (t === 'select') return loc('bd.select', '選取');
         if (t === 'add-node') return loc('bd.addNode', '新增節點');
@@ -158,7 +181,7 @@
         });
         var end = svg.lastIndexOf('</svg>');
         if (EDIT && EDIT.k === k && end >= 0) svg = svg.slice(0, end) + editorSvg(EDIT, vbRight(svg)) + svg.slice(end);
-        svg = withView(svg, VB[k]);
+        svg = stickString(withView(svg, VB[k]), VB[k]);
         return svg;
     }
 
@@ -217,6 +240,40 @@
             + meta.join('<span class="sep" aria-hidden="true">·</span>') + '</p>' + jump + '</nav>';
     }
 
+    // board-legend (design 2026-11-08 §7): the view's categories, each with its sentence and count,
+    // then what each line and mark means. The counts plus the fork bars add up to the view's nodes.
+    var MARKS = [
+        ['solid', '<path d="M4 12h20" stroke="var(--lg-edge)" stroke-width="1.5"/><path d="M28 12l-6 3.5v-7z" fill="var(--lg-edge)"/>'],
+        ['dash', '<path d="M4 12h20" stroke="var(--lg-edge)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M28 12l-6 3.5v-7z" fill="var(--lg-edge)"/>'],
+        ['badge', '<circle cx="16" cy="12" r="8" fill="var(--lg-badge)"/><path d="M14.4 8.4l3.6 3.6-3.6 3.6" fill="none" stroke="#fbfcfc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'],
+        ['lane', '<rect x="2" y="2" width="14" height="20" fill="var(--lg-lane)"/><rect x="16" y="2" width="14" height="20" fill="var(--lg-lane2)"/><path d="M16 2v20" stroke="var(--lg-rule)"/>'],
+        ['fork', '<rect x="4" y="5" width="24" height="3" rx="1.5" fill="var(--lg-bar)"/><path d="M8 8v10M16 8v10M24 8v10" stroke="var(--lg-edge)" stroke-width="1.5"/>'],
+    ];
+    function markText(m) {
+        if (m === 'solid') return [loc('bd.lgSolid', '實線'), loc('bd.lgSolidD', '往下一步')];
+        if (m === 'dash') return [loc('bd.lgDash', '虛線'), loc('bd.lgDashD', '回頭重做，或跳過一段的路')];
+        if (m === 'badge') return [loc('bd.lgBadge', '› 標記'), loc('bd.lgBadgeD', '這個節點有細節 view；點它，或選取後按 Enter')];
+        if (m === 'lane') return [loc('bd.lgLane', '泳道'), loc('bd.lgLaneD', '同一條泳道的節點由同一個角色做')];
+        return [loc('bd.lgFork', '分岔 / 匯合'), loc('bd.lgForkD', '一進多出、多進一出；中間的分支同時跑')];
+    }
+    function legendHtml(k, st) {
+        var v = viewNow(k, st), lg = v && v.legend;
+        if (!lg || !Array.isArray(lg.rows)) return '';
+        // r.glyph is lib/board-look.js's own constant, not text from the board
+        var cats = lg.rows.map(function (r) {
+            return '<li data-cat="' + esc(r.id) + '"' + (r.n ? '' : ' class="zero"') + '><span class="lg-chip" style="--c:' + esc(r.color) + ';--t:' + esc(r.tint) + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + (r.glyph || '') + '</svg></span>'
+                + '<span class="lg-name">' + esc(r.name) + '<code>fk:' + esc(r.id) + '</code></span><span class="lg-n">' + Number(r.n || 0) + '</span><p class="lg-d">' + esc(r.def || '') + '</p></li>';
+        }).join('');
+        if (lg.uncategorized) cats += '<li data-cat=""><span class="lg-chip" style="--c:var(--rule2);--t:var(--panel)" aria-hidden="true"></span><span class="lg-name">' + esc(loc('bd.lgNone', '未分類'))
+            + '</span><span class="lg-n">' + Number(lg.uncategorized) + '</span><p class="lg-d">' + esc(loc('bd.lgNoneD', '沒寫 fk: 類別的節點')) + '</p></li>';
+        var marks = MARKS.map(function (m) {
+            var t = markText(m[0]);
+            return '<li data-mark="' + m[0] + '"><svg class="lg-mk" viewBox="0 0 32 24" aria-hidden="true">' + m[1] + '</svg><span class="lg-name">' + esc(t[0]) + '</span><span class="lg-n">'
+                + (m[0] === 'fork' ? Number(lg.forks || 0) : '') + '</span><p class="lg-d">' + esc(t[1]) + '</p></li>';
+        }).join('');
+        return '<div class="bd-legend" data-block="board-legend"><div><h3>' + esc(loc('bd.lgCats', '類別')) + '<span>' + esc(loc('bd.lgScope', '這個 view · {n} 個節點', { n: v.nodes })) + '</span></h3><ul class="lg-list">' + cats + '</ul></div>'
+            + '<div><h3>' + esc(loc('bd.lgMarks', '線與記號')) + '</h3><ul class="lg-list">' + marks + '</ul></div></div>';
+    }
     function paneHtml(s) {
         var n = boardOf(s);
         if (!n) return '';
@@ -247,7 +304,7 @@
             + '<code class="bd-file">' + esc(n) + '.board</code></header>' + bar
             + (ERR[k] ? '<p class="bd-err" role="alert">' + esc(ERR[k]) + '</p>' : '') + crumbsHtml(k, st)
             + '<div class="bd-svg bd-view" data-block="board" data-bd-view="" tabindex="0" data-tool="' + esc(tool) + '" aria-label="' + esc(loc('bd.view', '白板：方向鍵平移，+ 與 − 縮放，0 符合畫面')) + '">'
-            + svgOf(k, st) + zoom + '</div>' + checkHtml(st.check) + '</section>';
+            + svgOf(k, st) + zoom + '</div>' + legendHtml(k, st) + checkHtml(st.check) + '</section>';
     }
 
     function changesHtml(s) {
@@ -425,6 +482,7 @@
             VB[k] = vb;
             var svg = v.querySelector('svg'), p = v.querySelector('.bd-pct');
             if (vb) { svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h); svg.setAttribute('preserveAspectRatio', 'xMinYMin meet'); }
+            stickHeads(svg, vb);
             if (p) p.textContent = vb ? Math.round(vb.s * 100) + '%' : loc('bd.fitted', '符合');
         }
         function step(v, k, dir) {
@@ -650,7 +708,7 @@
             edit(d.p, nonce, 'move', { id: id, x: Math.round(d.box.x + d.dx - f.x), y: Math.round(d.box.y + d.dy - f.y), w: d.box.w, h: d.box.h }, loc('bd.tMove', '移動 {id}', { id: id }));
         });
     }
-    var api = { paneHtml: paneHtml, changesHtml: changesHtml, opFor: opFor, load: load, post: post, listen: listen, EN: EN, _zoomAt: zoomAt, _withView: withView,
+    var api = { paneHtml: paneHtml, changesHtml: changesHtml, opFor: opFor, load: load, post: post, listen: listen, EN: EN, _zoomAt: zoomAt, _withView: withView, _stick: stickString, _stickHeads: stickHeads,
         _seed: function (id, name, st) { CACHE[key(id, name)] = st; } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_BOARD = api;

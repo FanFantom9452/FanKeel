@@ -157,3 +157,21 @@
 .bd-view .cr-badge:focus-visible .cr-badge-hit{stroke:var(--keel);stroke-width:2.5}
 @media (max-width:640px){.bd-crumbs{padding:8px}.bd-jump{margin-inline-start:0;width:100%}.bd-jump .bd-cat{flex:1}}
 @media (prefers-reduced-motion:reduce){.bd-crumb{transition:none}}
+/* design 2026-11-08 §7: the legend, an HTML strip under the canvas (data-block="board-legend") */
+:root{--lg-edge:#5b6461;--lg-badge:#015f98;--lg-bar:#3a4454;--lg-paper:#fbfcfc;--lg-lane:#eef1f4;--lg-lane2:#e6eaef;--lg-rule:#cbd2da}
+.bd-legend{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px 32px;padding:16px;border-top:1px solid var(--rule);background:var(--panel)}
+.bd-legend>*{min-width:0}
+.bd-legend h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--ink)}
+.bd-legend h3 span{font-size:12px;font-weight:400;color:var(--muted)}
+.lg-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px 24px}
+.lg-list li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:8px;align-items:center;min-width:0}
+.lg-chip{grid-row:span 2;align-self:start;display:grid;place-items:center;width:32px;height:24px;border-radius:6px;background:var(--t);box-shadow:inset 0 0 0 1.5px var(--c);color:var(--c);flex-shrink:0}
+.lg-chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lg-mk{grid-row:span 2;align-self:start;display:block;width:32px;height:24px;border-radius:6px;background:var(--lg-paper);box-shadow:inset 0 0 0 1px var(--lg-rule)}
+.lg-name{font-size:13px;font-weight:700;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.lg-name code{margin-inline-start:4px;font:12px var(--f-mono);font-weight:400;color:var(--muted)}
+.lg-n{font:700 13px var(--f-ui);color:var(--ink);font-variant-numeric:tabular-nums;text-align:end}
+.lg-d{grid-column:2/-1;margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
+.lg-list li.zero .lg-n{font-weight:400;color:var(--muted)}
+@media (max-width:900px){.bd-legend{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.bd-legend{padding:16px 8px}}
