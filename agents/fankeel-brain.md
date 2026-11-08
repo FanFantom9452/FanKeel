@@ -96,7 +96,7 @@ returns to you as a tool result rather than as a hand-back routed to the
 session above you. One that reaches the controller instead was sent in the
 background. Every writer,
 implementer, mutator and mover prompt names `session <id>`, and a
-worktree-isolated implementer's names the main tree as `root <path>`, so it
+worktree-isolated implementer's or mutator's names the main tree as `root <path>`, so it
 can record what it read with `context.js add`: the raw
 reading happens in their contexts, and what reaches yours is what they return.
 Every ready implementer in a group goes out in the same response, never one

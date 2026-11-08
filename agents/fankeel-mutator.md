@@ -19,8 +19,8 @@ becomes, and the test command to run. Nothing else is yours to read.
 
 A fact a later agent will need again — a test that stayed green under a
 mutation it should catch — goes into `context.md`: run
-`node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`
-with the session id your prompt names, or skip it when it names none.
+`node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id> --root <path>`
+with the session id and `root <path>` your prompt names (you run in a worktree), or skip it when it names none.
 
 ## Job
 
