@@ -698,3 +698,13 @@ test('a leaving entry draws an away block: minutes, the gates passed, the stop t
     const plain = m.statusRows({ id: 'aaaaaaaa-0000-4000-8000-000000000001', entry, others: [], cols: 60, room: 40, now: NOW });
     assert.ok(!plain.some((r) => r.block === 'away'));
 });
+
+test('the foot and the empty Pane name the loaded version, v? when it could not be read', async () => {
+    const m = await load();
+    const has = (rows, block, s) => text(rows, block).some((t) => t.includes(s));
+    assert.ok(has(status(m, { version: '9.9.9' }), 'foot', 'fankeel v9.9.9'));
+    assert.ok(has(status(m, { version: null }), 'foot', 'fankeel v?'));
+    assert.ok(has(status(m, { entry: null, version: '9.9.9' }), 'empty', 'fankeel v9.9.9'));
+    assert.ok(has(status(m, { entry: null, version: null }), 'empty', 'fankeel v?'));
+});
+

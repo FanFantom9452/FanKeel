@@ -565,3 +565,9 @@ test('under ui.lang en the Desktop band and the route are English, inside their 
     assert.equal(routeSvg(entry, NOW, 41, 'zh'), routeSvg(entry, NOW, 41));
     assert.equal(bandRow1Svg(bandInput({ lang: 'zh' })), bandRow1Svg(bandInput()));
 });
+
+test('the band\'s head draws the loaded version after the badge, v? when it could not be read', async () => {
+    const { bandRow1Svg } = await load('pane-svg');
+    assert.ok(words(bandRow1Svg(bandInput({ version: '9.9.9' }))).includes('v9.9.9'));
+    assert.ok(words(bandRow1Svg(bandInput({ version: null }))).includes('v?'));
+});

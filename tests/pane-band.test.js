@@ -447,3 +447,9 @@ test('a leaving entry opens with the away group: minutes away, the gates passed,
     const [en] = band(m, { entry: left, cols: 200, lang: 'en' });
     assert.match(line(en), / away 125 min .*passed build verify.*stopped at push: git push origin main/);
 });
+
+test('the head carries the loaded version after the badge, v? when it could not be read', async () => {
+    const m = await load();
+    assert.match(line(band(m, { version: '9.9.9' })[0]), /FANKEEL BUILD v9\.9\.9 /);
+    assert.match(line(band(m, { version: null })[0]), /FANKEEL BUILD v\? /);
+});

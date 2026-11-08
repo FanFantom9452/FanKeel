@@ -58,6 +58,8 @@ export type StatusInput = {
   pkey?: string
   // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
+  // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
+  version?: string | null
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
@@ -467,6 +469,7 @@ export function statusRows(input: StatusInput): Row[] {
     return [
       { block: 'empty', segs: [{ text: cut(say(lang, 'status.empty'), cols) }] },
       { block: 'empty', segs: [dim(cut(say(lang, 'status.start'), cols))] },
+      ...(input.version === undefined ? [] : [{ block: 'empty', segs: [dim(cut(`fankeel v${input.version ?? '?'}`, cols))] }]),
       // The station rows with their rail left off, as the two above have none.
       ...stationRows(input.station, cols, id, lang).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
     ]
@@ -496,7 +499,7 @@ export function statusRows(input: StatusInput): Row[] {
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
-  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...stationRows(input.station, inner, id, lang)])
+  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang)])
 
   // Every block but the first costs a blank row above it.
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)

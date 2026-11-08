@@ -30,6 +30,8 @@ export type BandInput = {
   effort?: string | null
   // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
+  // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
+  version?: string | null
   cols: number
   now: number
 }
@@ -139,6 +141,7 @@ export function bandRows(input: BandInput): Seg[][] | null {
   const used = (segs: Seg[]): number => segs.reduce((n, seg) => n + (seg.gap ?? 0) + width(seg.text), 0)
 
   const head: Seg[] = [rail, { text: `FANKEEL ${stage.toUpperCase()}`, color: colour, bold: true }]
+  if (input.version !== undefined) head.push({ text: `v${input.version ?? '?'}`, color: WHERE, gap: 1 })
   if (at >= 0) head.push({ text: '●'.repeat(at + 1), color: colour, gap: 2 })
   if (route.length - at - 1 > 0) {
     const ahead: Seg = { text: '○'.repeat(route.length - at - 1), color: TODO }

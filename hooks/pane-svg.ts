@@ -85,6 +85,11 @@ export function bandRow1Svg(input: BandInput): string {
   const head = `FANKEEL ${stage.toUpperCase()}`
   b += text(x, 15, head, { fill: colour, bold: true })
   x += px(head) + 6
+  if (input.version !== undefined) {
+    const ver = `v${input.version ?? '?'}`
+    b += text(x, 15, ver)
+    x += px(ver) + 6
+  }
   if (route.length) {
     const step = 14
     const x0 = x + 6

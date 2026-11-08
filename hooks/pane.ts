@@ -698,7 +698,15 @@ export const register: Register = (on) => {
     folded: {}, shells: [], shellAt: 0, tasksDir: '',
   }
 
+  // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
+  let version: string | null = null
   on('session.start', async ($, e, next) => {
+    try {
+      const got = JSON.parse(String(await $.fs.read($.plugin.root + '/package.json'))) as { version?: unknown }
+      if (typeof got.version === 'string') version = got.version
+    } catch {
+      version = null
+    }
     await $.command.register({ name: COMMAND, description: say(await langOf($, null, state.logged), 'pane.command') })
     $.clock.every(POLL_MS, () => tick($, state))
     return next(e)
@@ -760,6 +768,7 @@ export const register: Register = (on) => {
       model: seen.model,
       effort: seen.effort,
       lang: seen.lang,
+      version,
       cols,
       now,
     }
@@ -811,6 +820,7 @@ export const register: Register = (on) => {
       todos: seen.todos,
       pkey: seen.pkey,
       lang: seen.lang,
+      version,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
