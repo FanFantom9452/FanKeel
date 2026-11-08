@@ -74,6 +74,8 @@ function plan(root, configDir) {
         lines.push('memory ' + rel(configDir, memory) + ' ' + m.files + ' files');
         add(m);
     }
+    const bad = registry.readAll(root).unreadable;
+    if (bad > 0) lines.push('unreadable ' + bad);
     lines.push('total ' + files + ' files ' + bytes + ' bytes');
     return lines;
 }

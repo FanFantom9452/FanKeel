@@ -81,3 +81,11 @@ test('plan without --root, or any other verb, exits 2 with the usage line', () =
   const other = spawnSync(process.execPath, [SCRIPT, 'pack', '--root', '.'], { encoding: 'utf8' });
   assert.equal(other.status, 2);
 });
+
+test('plan prints an unreadable line before total when a session json is corrupt', () => {
+  const { root, cfg } = fixture();
+  put(root, '.fankeel/sessions/99999999-2222-3333-4444-555555555555.json', '{not json');
+  const r = plan(root, cfg);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^unreadable 1\ntotal /m);
+});
