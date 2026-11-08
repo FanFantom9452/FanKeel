@@ -905,10 +905,11 @@ async function serve(opts) {
                 // Every view, for the pane's breadcrumbs, jump menu and legend
                 // (lib/board.js renderViews); only a board that passes its check.
                 let views = null;
+                let viewsError = null;
                 if (check.ok) {
-                    try { views = (await board.renderViews(text)).views; } catch (e) { views = null; }
+                    try { views = (await board.renderViews(text)).views; } catch (e) { views = null; viewsError = String(e && e.message || e); }
                 }
-                return { svg: drawn, check, changes: boardEdit.readChanges(file), editable, root, dir, categories, views };
+                return { svg: drawn, check, changes: boardEdit.readChanges(file), editable, root, dir, categories, views, viewsError };
             };
             const json = (code, body) => send(code, 'application/json; charset=utf-8', JSON.stringify(body), noStore);
             if (req.method === 'GET') return json(200, await state());
