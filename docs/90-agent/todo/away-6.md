@@ -3,7 +3,9 @@ label: away
 title: 外部事件叫醒、無人值守開工
 description: 觀察中的方向：讓 GitHub issue 或飛書訊息這類外部事件叫醒 fankeel 並無人值守開工，五個前提都成立前不要動工
 state: watch
-link: docs/90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md
+link: docs/01-guide/what-runs.md
+group: 無人值守開工
+timing: if: 五個前提都成立，或使用者要開始做外部事件觸發
 stamp: 2026-11-09
 ---
 
