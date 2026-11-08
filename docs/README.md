@@ -905,6 +905,7 @@ is corrected by the next one, not by rewriting this.
 | Ask 1 — 這個 repo 的 git workflow 該怎麼設計得更好（含讓 Claude agent 自己開分支／PR） | [90-agent/judgements/2026-11-06-git-workflow.md](90-agent/judgements/2026-11-06-git-workflow.md) — *judged 2026-11-06, fable* |
 | 近期任務開這麼多 agent，划算嗎？要不要限制數量？ | [90-agent/judgements/2026-11-08-agent-fanout-worth.md](90-agent/judgements/2026-11-08-agent-fanout-worth.md) — *judged 2026-11-08, fable* |
 | 判官提問：主 skill 與 brain brief 的壓縮是否維持品質 | [90-agent/judgements/2026-11-08-skill-brief-compress.md](90-agent/judgements/2026-11-08-skill-brief-compress.md) — *judged 2026-11-08, fable* |
+| Brief 65 — Claude Code 的 Agent Teams，對 fankeel 的 skill 有沒有用 | [90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md](90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md) — *judged 2026-11-08, fable* |
 
 ## The five scanners
 
