@@ -86,12 +86,7 @@ function similarPairs(files, threshold) {
     return out;
 }
 
-// `F:\ymlab\EMU3000_Web` -> `F--ymlab-EMU3000-Web`. Every character that is
-// not a letter or a digit becomes `-` — Claude Code's own scheme, read off
-// ~/.claude/projects on 2026-09-24, where `_` and `.` are replaced too.
-function projectSlug(root) {
-    return path.resolve(root).replace(/[^A-Za-z0-9]/g, '-');
-}
+const { projectSlug } = require('../lib/slug.js');
 
 function memoryDir(configDir, root) {
     return path.join(configDir, 'projects', projectSlug(root), 'memory');
