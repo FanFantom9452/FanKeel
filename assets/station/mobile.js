@@ -2224,6 +2224,12 @@
                 return;
             }
             var what = el.getAttribute('data-act');
+            if (what === 'dt') {
+                var dtId = el.getAttribute('data-dt'), dtOpen = el.getAttribute('aria-expanded') !== 'true', dtRest = d.getElementById ? d.getElementById(dtId) : null;
+                el.setAttribute('aria-expanded', String(dtOpen));
+                if (dtRest) dtRest.hidden = !dtOpen;
+                return;
+            }
             var p = current();
             if (what === 'scan') { st.ui = pairUi({ manual: false }); draw(); return; }
             if (what === 'gate-x') { st.ui.gate = null; draw(); return; }
