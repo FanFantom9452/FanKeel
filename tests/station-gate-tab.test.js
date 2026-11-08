@@ -289,7 +289,7 @@ test('the report rest is open whether or not it holds a mermaid fence, and a fen
 test('gate-frame.css gives the report-rest summary a pressed state, touch-action and a 44px target on coarse pointers', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
     assert.match(css, /\.gt-frame \.gv-more\[data-gv=rest\] \.gv-rest\{[^}]*line-height:1\.75/);
-    assert.match(css, /\.gt-frame \.gv-more>summary\{[^}]*touch-action:manipulation/);
+    assert.match(css, /\.gt-frame :is\([^)]*\bsummary\b[^)]*\)\{touch-action:manipulation\}/);
     assert.match(css, /\.gt-frame \.gv-more>summary:active\{/);
     assert.match(css, /@media \(pointer:coarse\)\{\.gt-frame \.gv-more>summary\{[^}]*min-height:44px/);
 });

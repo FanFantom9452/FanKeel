@@ -1,7 +1,7 @@
 ---
 label: chartroom
 title: chartroom 改動補回上游
-description: fankeel 的 lib/chartroom 比上游 Chartroom（77bef70）新，要補回去讓兩份一致
+description: fankeel 的 chartroom 副本比上游 Chartroom（77bef70）新，要補回去讓兩份一致
 state: blocked
 link: lib/chartroom/README.md
 group: 本輪 board 改動

@@ -1,7 +1,7 @@
 ---
 label: station
 title: cards/ 加進 .gitignore
-description: lib/taskcard.js 寫出的 cards 檔既未追蹤也未被 ignore，git status 一直顯示 ??，並留有 .json.<pid>.tmp 殘檔
+description: taskcard 寫出的 cards 檔既未追蹤也未被 ignore，git status 一直顯示 ??，並留有 .json.<pid>.tmp 殘檔
 state: ready
 link: lib/taskcard.js
 ---
