@@ -772,7 +772,8 @@ border-radius:var(--r);background:var(--ink);color:var(--panel);box-shadow:0 12p
 .qsh-x{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--inset);color:var(--ink);font:600 14px var(--f-ui);cursor:pointer}
 .qsh-x .ic{width:16px;height:16px}
 .qsh-x:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
-.qsh-s{margin:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12.5px var(--f-mono);color:var(--muted)}
+.qsh-s{margin:0 4px;min-width:0;overflow-wrap:anywhere;font:12.5px var(--f-mono);color:var(--muted)}
+.qsh-s .cr-t{white-space:normal}
 .qsh-f{display:grid;align-content:start;gap:8px;min-height:0;overflow-y:auto;padding:0 4px 4px}
 .qsh-f .gc-q{margin:8px 4px 4px;font-size:15.5px}
 .qsh-f .opts{gap:8px}

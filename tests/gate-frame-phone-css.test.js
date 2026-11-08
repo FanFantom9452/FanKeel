@@ -50,3 +50,13 @@ test('adjacent targets sit 8px apart', () => {
     assert.match(rule('[data-block="m-ask-inline"]>.qkw:first-child'), /margin-top:4px/);
     assert.match(rule('.mms-alld'), /color:var\(--ink2\)/);
 });
+
+// render.js --a11y/--stress at 412 on m-ask-sheet: the own-answer radio sits straight in label.opt.other, not
+// in .gs-o, so it needs its own cover rule; the task line above the stem wraps instead of a titleless ellipsis.
+test('the sheet: the own-answer radio covers its row, the task line wraps', () => {
+    assert.match(rule('.qsh .opt.other>input'), /inset:0;width:100%;height:100%/);
+    const line = rule('.qsh-s');
+    assert.doesNotMatch(line, /nowrap|ellipsis/);
+    assert.match(line, /overflow-wrap:anywhere/);
+    assert.match(rule('.qsh-s .cr-t'), /white-space:normal/);
+});
