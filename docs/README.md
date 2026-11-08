@@ -900,6 +900,7 @@ is corrected by the next one, not by rewriting this.
 | Brief — 主控 session 的 hook 注入量與 skill 內容，哪些該砍 | [90-agent/judgements/2026-11-06-hook-volume.md](90-agent/judgements/2026-11-06-hook-volume.md) — *judged 2026-11-06, fable* |
 | Brief — 規則該注入給誰：主 session（controller）還是 brain | [90-agent/judgements/2026-11-06-controller-vs-brain.md](90-agent/judgements/2026-11-06-controller-vs-brain.md) — *judged 2026-11-06, fable* |
 | Ask 1 — 這個 repo 的 git workflow 該怎麼設計得更好（含讓 Claude agent 自己開分支／PR） | [90-agent/judgements/2026-11-06-git-workflow.md](90-agent/judgements/2026-11-06-git-workflow.md) — *judged 2026-11-06, fable* |
+| 近期任務開這麼多 agent，划算嗎？要不要限制數量？ | [90-agent/judgements/2026-11-08-agent-fanout-worth.md](90-agent/judgements/2026-11-08-agent-fanout-worth.md) — *judged 2026-11-08, fable* |
 
 ## The five scanners
 
