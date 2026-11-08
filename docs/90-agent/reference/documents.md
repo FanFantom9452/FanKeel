@@ -196,6 +196,7 @@ report where a real parser would cost a dependency this plugin does not have.
 | `bundles/<day>-<id8>.jsonl.gz` | 否 | land 時答應匯出才由 `record.js session` 寫（已收工的任務加 `--closed` 事後補打，遮蔽相同），`record.js import` 收到 ZIP 時也把附的對話寫進來：這個 session 與它 adopt 來源的全部對話，敏感字已遮蔽；不清理。`--commit` 且 2 MB 以內的改寫到紀錄目錄的 `sessions/` 跟著提交，不在這裡 |
 | `exports/retro-<day>-<hash>.zip` | 否 | `record.js export` 打包的 retro ZIP：報告與敏感字遮蔽後的對話；只有一個包時可不給 `--cross`，報告就只放該包的 retro；加 `--project-card` 時多附一張專案卡 `project.md`（地圖、CLAUDE.md 重點、任務路線，同樣遮蔽）；不清理 |
 | `imports/<名稱>/` | 否 | `record.js import` 解開的 ZIP：`report.md`（非正式 ZIP 的 `retro.md` 也存成它）、有的話 `project.md`、驗過 CRC、sha256 的內容，以及 `intake.json`（來源 `imported`、有無專案卡、送出端 fankeel 版本）；不清理 |
+| `cards/` | 否 | station 的每個 session 的任務卡，`lib/taskcard.js` 的 persist 寫入，`registry.ensureIgnored` 列入忽略；不清理 |
 | `tmp/` | 否 | 暫存區：scratch 檔與工具的臨時目錄，不進 git；不清理 |
 | `station.bat`、`station.sh` | 否 | station 啟動檔，內容是這台機器的外掛絕對路徑；`registry.ensureLayout` 每個 hook 檢查一次，內容不同才重寫，所以外掛升級後自動跟上（`lib/launchers.js`） |
 | `docs/judgements/`（預設；`docs.json` 的 judgements 桶會改掉它，本倉庫是 `docs/90-agent/judgements/`；不在 `.fankeel/`） | 是 | `fankeel-judge` 的判斷，寫完不改（`report`） |

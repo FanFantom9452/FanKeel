@@ -394,4 +394,4 @@ if (require.main === module) {
     if (code) process.exitCode = code;
 }
 
-module.exports = { main, taskTrailers, withTrailers,foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
+module.exports = { main, taskTrailers, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
