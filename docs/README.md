@@ -905,8 +905,13 @@ is corrected by the next one, not by rewriting this.
 | Brief — 規則該注入給誰：主 session（controller）還是 brain | [90-agent/judgements/2026-11-06-controller-vs-brain.md](90-agent/judgements/2026-11-06-controller-vs-brain.md) — *judged 2026-11-06, fable* |
 | Ask 1 — 這個 repo 的 git workflow 該怎麼設計得更好（含讓 Claude agent 自己開分支／PR） | [90-agent/judgements/2026-11-06-git-workflow.md](90-agent/judgements/2026-11-06-git-workflow.md) — *judged 2026-11-06, fable* |
 | 近期任務開這麼多 agent，划算嗎？要不要限制數量？ | [90-agent/judgements/2026-11-08-agent-fanout-worth.md](90-agent/judgements/2026-11-08-agent-fanout-worth.md) — *judged 2026-11-08, fable* |
+| Brief 62 — Zed 的 Delta（取代 PR 的多人＋agent 協作平台）vs fankeel：差在哪、Zed 家產品有什麼值得 fankeel 借鏡 | [90-agent/judgements/2026-11-08-zed-delta-vs-fankeel.md](90-agent/judgements/2026-11-08-zed-delta-vs-fankeel.md) — *judged 2026-11-08, fable* |
+| 62 — 兩篇「野心」文章裡，fankeel 有什麼值得借 | [90-agent/judgements/2026-11-08-ambition-articles-borrow.md](90-agent/judgements/2026-11-08-ambition-articles-borrow.md) — *judged 2026-11-08, fable* |
+| Brief 63 — 整個專案連 session、設計過程一起跨機遷移，怎麼做最好？ | [90-agent/judgements/2026-11-08-whole-project-migrate.md](90-agent/judgements/2026-11-08-whole-project-migrate.md) — *judged 2026-11-08, fable* |
 | 判官提問：主 skill 與 brain brief 的壓縮是否維持品質 | [90-agent/judgements/2026-11-08-skill-brief-compress.md](90-agent/judgements/2026-11-08-skill-brief-compress.md) — *judged 2026-11-08, fable* |
+| Brief 64 — 「全部遷移」＋ SynologyDriveClientBlacklist：它能不能當搬運層、要怎麼改，產出一份給那個專案的修改 prompt | [90-agent/judgements/2026-11-08-synology-blacklist-migrate.md](90-agent/judgements/2026-11-08-synology-blacklist-migrate.md) — *judged 2026-11-08, fable* |
 | Brief 65 — Claude Code 的 Agent Teams，對 fankeel 的 skill 有沒有用 | [90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md](90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md) — *judged 2026-11-08, fable* |
+| Brief 66 — DeepSeek `dsh-superagent-prototype` vs fankeel：差別在哪、深度分析、該不該借什麼 | [90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md](90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md) — *judged 2026-11-08, fable* |
 
 ## The five scanners
 
