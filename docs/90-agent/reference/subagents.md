@@ -1070,6 +1070,65 @@ The test is what comes back: **if two readers would return the same shape of
 answer about different files, they are one reader with a list** — give it the
 list. Fan out on distinct questions, not on file count.
 
+### From the fankeel skill, at length
+
+A user who has said, this session, not to dispatch is not a third way: nothing
+removes the leftovers, and the work stays here — for this session, and written
+down as this session's. The plan writes `in-session — the user said so this
+session` on Task 1's `**Dispatch:**` line and `same reason as Task 1` after it,
+and the build reviewer runs here as a ruling recorded once.
+Nothing else settles it that way — not a host, and not a tool's gate read as
+an instruction. The host opens one tool, **Workflow**, on five things:
+`ultracode` in the prompt, ultracode on for the session, the user asking for a
+workflow in their own words, a skill the user invoked whose instructions say to
+run one, or a saved workflow by name; the **Agent** tool has no gate, and the
+Workflow tool's own description points at it for anything short of a workflow.
+
+**Profile `dispatch.inflight` sets how many go in one response, eight by
+default.** Past that you are guessing at the split rather than deciding it.
+Fan out on distinct questions, not on file count: if two readers would return
+the same shape of answer about different files, they are one reader with a
+list. Its range is 1 to 20.
+
+**Where a plan exists, none of that is guesswork and none of it is yours.**
+`lib/plantasks.js` groups a plan's tasks and gives each group its dispatch
+surface — one task is `agent`, two are `agents` in one response, three or more
+are one `workflow`, and `agents` too where the grouping is unproven or build runs under a stage agent; the
+fankeel-plan skill has the rules. `node <plugin>/scripts/ledger.js --plan <f> groups`
+prints it beside each group, and `build` reads it there rather than deriving one
+from the group's size. A group carrying a diagnostic never reaches `workflow`,
+whatever its size.
+
+The surface is the batch shape, not the implementer decision: a task whose own
+`**Dispatch:**` line reads `in-session` is not dispatched at all, whatever
+surface its group carries.
+
+**`dispatch.inflight` (eight by default) has one exception that is not yours to press.**
+Eight is where guessing at the split begins; a script does not guess, because it
+holds the list and it holds the join. So the shape an eight-agent batch cannot
+express is a fan-out whose
+output feeds another fan-out — review six dimensions, then verify each finding
+one of them returned. As a `pipeline` in the **Workflow** tool the intermediates
+live inside the script and what comes back is the join.
+
+`/fankeel` is the fourth of those five: where a stage's rule names a chain as
+one workflow, that rule is the opt-in, and the host's own run dialog is where
+the spend is authorised — it lists the phases and the agent count before
+anything runs. A shape no rule names is offered, not launched: name it and
+roughly what it would cost, and let the user say so. It is
+still a job inside a stage rather than the stage itself — a workflow's
+`phases` are its own, declared in its script, and none of them is this route's
+gate. **Unmeasured against a control here**; the runs are in
+[docs/reports/2026-09-04-chains-as-workflows.md](../reports/2026-09-04-chains-as-workflows.md), dated.
+
+The one exception to delegating a job rather than the stage is behind a profile key. Each stage `stage.agents` names goes
+to a `fankeel:fankeel-brain` stage agent and this session gets the
+controller's block in place of the stage's: the brief carries the stage's
+rules and shape, the report and its gate come back as a file under
+`.fankeel/build/` (on `build`, `design`, `plan` and `verify`, a commit request comes back first — on `build` each time
+none of its implementers is still running, never per task — and this session relays it), and the gate is still asked here: this session copies that file's
+gate word for word, and `hooks/gate.js` only checks the copy. The section *A stage agent, behind `stage.agents`* above has how.
+
 ## Measured in the stage skills, kept here
 
 Each line is the reason a stage skill gives for a rule. The rule stays in the

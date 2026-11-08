@@ -171,9 +171,7 @@ last if it is there at all. `task.js stage` refuses a stage that is not on the
 route, and `task.js route` changes the route when the task turns out to be a
 different shape than it looked.
 
-A fixed route made the progress indicator lie in both directions — a two-stage
-task sat at 2 of 5 looking permanently unfinished, and a long one got no credit
-for the stages it invented. The route is what `●●●○○` on the statusline counts.
+What `●●●○○` on the statusline counts, and why the route is not fixed: [statusline.md](../../docs/90-agent/reference/statusline.md), `# From the fankeel skill`.
 
 **Before the terms, the tree.** `orient` has already listed the directories, the
 map says what each of them is for where the project has written that down, and
@@ -308,10 +306,7 @@ in order, so the end of a stage is the moment the next decision exists — and t
 answer being predictable is not the same as it having been given. "The next stage
 is obvious" is the reasoning that turns a gate back into a step.
 
-When they advance, run `task.js stage <name>`; the statusline reads it, so
-`[FANKEEL:DESIGN]` becoming `[FANKEEL:BUILD]` is how they see the move — and on
-a TokenBar from v1.4.1 (observed 2026-09-01), the `▌FANKEEL BUILD` lead line above it as well
-([docs/statusline.md](../../docs/90-agent/reference/statusline.md)).
+When they advance, run `task.js stage <name>`; what the statusline shows for the move is in [statusline.md](../../docs/90-agent/reference/statusline.md), `# From the fankeel skill`.
 
 ## The `audit` stage
 
@@ -594,17 +589,7 @@ Write no plan or rule that needs the main conversation's `run_in_background`
 to take effect; [subagents.md](../../docs/90-agent/reference/subagents.md),
 `### How the controller waits`, has the hosts and the runs.
 
-A user who has said, this session, not to dispatch is not a third way: nothing
-removes the leftovers, and the work stays here — for this session, and written
-down as this session's. The plan writes `in-session — the user said so this
-session` on Task 1's `**Dispatch:**` line and `same reason as Task 1` after it,
-and the build reviewer runs here as a ruling recorded once.
-Nothing else settles it that way — not a host, and not a tool's gate read as
-an instruction. The host opens one tool, **Workflow**, on five things:
-`ultracode` in the prompt, ultracode on for the session, the user asking for a
-workflow in their own words, a skill the user invoked whose instructions say to
-run one, or a saved workflow by name; the **Agent** tool has no gate, and the
-Workflow tool's own description points at it for anything short of a workflow.
+A user's no-dispatch ruling for this session, and the five things that open the **Workflow** tool, are in [subagents.md](../../docs/90-agent/reference/subagents.md), `### From the fankeel skill, at length`.
 
 What the two exceptions and the table below rest on is measured in
 [subagents.md](../../docs/90-agent/reference/subagents.md),
@@ -648,42 +633,7 @@ Six rules that make it work, each of which fails silently when missed:
   re-read on every later turn for the rest of the session. A contract without
   its reason is a preference.
 
-**Profile `dispatch.inflight` sets how many go in one response, eight by
-default.** Past that you are guessing at the split rather than deciding it.
-Fan out on distinct questions, not on file count: if two readers would return
-the same shape of answer about different files, they are one reader with a
-list. Its range is 1 to 20.
-
-**Where a plan exists, none of that is guesswork and none of it is yours.**
-`lib/plantasks.js` groups a plan's tasks and gives each group its dispatch
-surface — one task is `agent`, two are `agents` in one response, three or more
-are one `workflow`, and `agents` too where the grouping is unproven or build runs under a stage agent; the
-fankeel-plan skill has the rules. `node <plugin>/scripts/ledger.js --plan <f> groups`
-prints it beside each group, and `build` reads it there rather than deriving one
-from the group's size. A group carrying a diagnostic never reaches `workflow`,
-whatever its size.
-
-The surface is the batch shape, not the implementer decision: a task whose own
-`**Dispatch:**` line reads `in-session` is not dispatched at all, whatever
-surface its group carries.
-
-**`dispatch.inflight` (eight by default) has one exception that is not yours to press.**
-Eight is where guessing at the split begins; a script does not guess, because it
-holds the list and it holds the join. So the shape an eight-agent batch cannot
-express is a fan-out whose
-output feeds another fan-out — review six dimensions, then verify each finding
-one of them returned. As a `pipeline` in the **Workflow** tool the intermediates
-live inside the script and what comes back is the join.
-
-`/fankeel` is the fourth of those five: where a stage's rule names a chain as
-one workflow, that rule is the opt-in, and the host's own run dialog is where
-the spend is authorised — it lists the phases and the agent count before
-anything runs. A shape no rule names is offered, not launched: name it and
-roughly what it would cost, and let the user say so. It is
-still a job inside a stage rather than the stage itself — a workflow's
-`phases` are its own, declared in its script, and none of them is this route's
-gate. **Unmeasured against a control here**; the runs are in
-[docs/reports/2026-09-04-chains-as-workflows.md](../../docs/90-agent/reports/2026-09-04-chains-as-workflows.md), dated.
+**How many go out in one response, and on which surface,** is in [subagents.md](../../docs/90-agent/reference/subagents.md), `### From the fankeel skill, at length` — `dispatch.inflight`, the surface `ledger.js groups` prints for a plan's groups, and the one shape that needs a **Workflow**.
 
 **Delegate a job inside a stage; never the stage itself.** A subagent receives the
 brief and nothing else — it has no prompt for the per-prompt rules to ride on —
@@ -692,13 +642,7 @@ once. What you dispatch is a question with
 an answer — *read these six documents and say whether any contradicts the code*.
 The judgement it feeds, the evidence and the gate stay here, where the rules are.
 
-One exception, behind a profile key. Each stage `stage.agents` names goes
-to a `fankeel:fankeel-brain` stage agent and this session gets the
-controller's block in place of the stage's: the brief carries the stage's
-rules and shape, the report and its gate come back as a file under
-`.fankeel/build/` (on `build`, `design`, `plan` and `verify`, a commit request comes back first — on `build` each time
-none of its implementers is still running, never per task — and this session relays it), and the gate is still asked here: this session copies that file's
-gate word for word, and `hooks/gate.js` only checks the copy. [docs/subagents.md](../../docs/90-agent/reference/subagents.md) has how.
+One exception, behind a profile key: each stage `stage.agents` names goes to a `fankeel:fankeel-brain` stage agent, and its gate is still asked here, copied word for word — [subagents.md](../../docs/90-agent/reference/subagents.md), `### From the fankeel skill, at length`.
 
 A plan task whose `**Dispatch:**` line reads `user` is this session's, never the
 stage agent's. `task.js stage build` lists them: ask the user right then —

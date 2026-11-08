@@ -13,7 +13,7 @@ const flat = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\
 const PAGES = {
   'skills/fankeel/SKILL.md': {
     gone: [/how many go in one response, four by default/, /\(four by default\) has one exception/, /Four is where guessing/, /a four-agent batch/],
-    now: [/how many go in one response, eight by default/, /\(eight by default\) has one exception/, /Eight is where guessing/, /an eight-agent batch/],
+    now: [],
   },
   'skills/fankeel-build/SKILL.md': {
     gone: [/how many are in flight, four by default/, /listing six sends four/, /how many are in flight, eight by default/],
@@ -53,7 +53,7 @@ const PAGES = {
   },
   'docs/90-agent/reference/subagents.md': {
     gone: [/sends at most four `fankeel:fankeel-reader`/, /sends at most eight `fankeel:fankeel-reader`/, /Four in one response is the default/, /past four you are guessing/, /a builtin of 4,/],
-    now: [/sends as many `fankeel:fankeel-reader` as `dispatch.inflight` allows/, /unlimited means no cap/, /Eight in one response is the default/, /past eight you are guessing/, /a builtin of 8,/],
+    now: [/sends as many `fankeel:fankeel-reader` as `dispatch.inflight` allows/, /unlimited means no cap/, /Eight in one response is the default/, /past eight you are guessing/, /a builtin of 8,/, /how many go in one response, eight by default/, /\(eight by default\) has one exception/, /Eight is where guessing/, /an eight-agent batch/],
   },
 };
 

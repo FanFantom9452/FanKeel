@@ -97,4 +97,14 @@ $badgeColors.fankeel = @{ off = 240; lite = 245; full  = 250; ultra = 255
 WORD_COLORS="fankeel:survey=39 fankeel:design=141 fankeel:plan=170 fankeel:build=214 fankeel:verify=80 fankeel:audit=180 fankeel:land=78 fankeel:clash=196"
 ```
 
+# From the fankeel skill
+
+A fixed route made the progress indicator lie in both directions — a two-stage
+task sat at 2 of 5 looking permanently unfinished, and a long one got no credit
+for the stages it invented. The route is what `●●●○○` on the statusline counts.
+
+When they advance, run `task.js stage <name>`; the statusline reads it, so
+`[FANKEEL:DESIGN]` becoming `[FANKEEL:BUILD]` is how they see the move — and on
+a TokenBar from v1.4.1 (observed 2026-09-01), the `▌FANKEEL BUILD` lead line above it as well.
+
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

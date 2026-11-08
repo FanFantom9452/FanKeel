@@ -27,8 +27,8 @@ test('the build skill sends three or more as a workflow and no longer says two',
   assert.match(text, /A require-edge line under the table does not change the row/);
 });
 
-test('the fankeel skill says two are agents and three or more are one workflow', () => {
-  const text = flat('skills/fankeel/SKILL.md');
+test('subagents.md, where the fankeel skill\'s surface paragraph went, says two are agents and three or more are one workflow', () => {
+  const text = flat('docs/90-agent/reference/subagents.md');
   assert.doesNotMatch(text, /two or more are one `workflow`/);
   assert.match(text, /two are `agents` in one response, three or more are one `workflow`/);
 });

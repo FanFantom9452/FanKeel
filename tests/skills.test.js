@@ -672,7 +672,7 @@ test('dispatching is the default and the two exceptions are named', () => {
 // This test forbids that sentence from coming back, and pins the sentence that
 // replaced it: in-session is the user's call for that session, not the host's.
 test('in-session is the user\'s call for this session, never the host\'s', () => {
-  const texts = [read('fankeel'), read('fankeel-plan'), read('fankeel-build'),
+  const texts = [read('fankeel-plan'), read('fankeel-build'),
     fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8')];
   for (const text of texts) {
     assert.doesNotMatch(text, /allows a subagent only on the user's own word/,
@@ -680,7 +680,9 @@ test('in-session is the user\'s call for this session, never the host\'s', () =>
     assert.match(text, /the user said so this\s+session/,
       'a page is missing the sentence that replaced the host-property misreading');
   }
-  const top = read('fankeel');
+  // The paragraph moved from skills/fankeel/SKILL.md to subagents.md on
+  // 2026-11-08 (docs/90-agent/plans/2026-11-08-skill-slim-detail-design.md).
+  const top = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8');
   assert.match(top, /not a third way/,
     'the skill no longer says this is not a third exception to dispatch-by-default');
   assert.match(top, /has no\s+gate/,
@@ -745,9 +747,9 @@ test('the dispatch rule count agrees with the bullet list under it, and with the
 // pin is now the valve and where the spend is authorised, the old sentence is
 // forbidden, and the admission of no control stays: two chains have run, none
 // against a four-dispatch arm.
-test('both dispatch surfaces name the Workflow tool, and bound it', () => {
+test('subagents.md names the Workflow tool, and bounds it', () => {
+  // The fankeel skill's copy moved to subagents.md on 2026-11-08.
   const surfaces = [
-    ['skills/fankeel/SKILL.md', read('fankeel')],
     ['docs/subagents.md', fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8')],
   ];
   for (const [label, text] of surfaces) {
