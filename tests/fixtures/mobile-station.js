@@ -41,7 +41,7 @@ function labBody() {
     const gate = { id: 'lab-gate-1', root: 'D:\\lab\\Jussay-ASR', task: '仿 Breeze ASR 25 的 Whisper 繁中聽寫模型微調', project: 'Jussay-ASR', stage: 'design', route: ['survey', 'design', 'plan', 'build'], accountId: ACCT_B };
     return {
         host: 'lab', at: Date.now(), device: null, others: [],
-        gates: EMPTY_ASK ? [] : [Object.assign({}, gate, { questions: [{ question: '評估集要用 Common Voice 19 的 zh-TW 還是自己錄的 200 句？', options: [{ label: 'Common Voice 19' }, { label: '自己錄的 200 句' }] }], since: min(4), until: Date.now() + 22 * 60e3 })],
+        gates: EMPTY_ASK ? [] : [Object.assign({}, gate, { questions: [{ question: '評估集要用 Common Voice 19 的 zh-TW 還是自己錄的 200 句？', options: [{ label: 'Common Voice 19', description: '用公開語料，不必自己錄音。Common Voice 19 的 zh-TW 有現成的講者資料與授權說明，評估結果可以和其他論文直接比較；缺點是口音和錄音環境跟實際使用者差得比較遠，模型在真實場景的表現可能被高估，所以看到好數字也要保留一點懷疑。' }, { label: '自己錄的 200 句' }] }], since: min(4), until: Date.now() + 22 * 60e3 })],
         tasks: [
             task('lab-gate-1', Object.assign({}, gate, { gate: !EMPTY_ASK, state: EMPTY_ASK ? 'running' : 'gate', updated: min(4) })),
             task('lab-run-1', { root: 'F:\\ymlab\\SBIR\\ProjectWorkspace', task: '期中報告的實驗數據表重跑', project: 'Trovara', updated: min(2), accountId: null }),

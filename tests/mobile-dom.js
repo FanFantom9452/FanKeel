@@ -52,7 +52,7 @@ function boot(hash, state) {
         },
     };
     const doc = {
-        getElementById: (id) => (id === 'app' ? app : null), documentElement: {}, body: { insertAdjacentHTML() {} },
+        getElementById: (id) => (id === 'app' ? app : (state.elements && state.elements[id]) || null), documentElement: {}, body: { insertAdjacentHTML() {} },
         addEventListener: listen('doc'), querySelector: (s) => (s === '.cv' && span(app.html) ? cv : null), visibilityState: 'visible',
     };
     const win = {
