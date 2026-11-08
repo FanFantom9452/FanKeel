@@ -23,6 +23,8 @@ const { spawnSync } = require('node:child_process');
 const sensitive = require('../lib/sensitive.js');
 const profile = require('../lib/profile.js');
 const { repoRoot } = require('../lib/tracked.js');
+const registry = require('../lib/registry.js');
+const { envSession } = require('../lib/live.js');
 
 function parseBlock(text) {
     const at = text.search(/\r?\n[ \t]*\r?\n/);
@@ -237,6 +239,21 @@ function staleLockHint(git, dir, text, now = Date.now()) {
     return 'commit.js: ' + lock + ' is 0 bytes and ' + minutes + ' min old; if no git is running, remove it yourself (PowerShell): Remove-Item -Force \'' + lock.replace(/'/g, "''") + '\' — commit.js never deletes it';
 }
 
+// commit-6: `Fankeel-Task` is the key `.fankeel/build/task-*/` and a bundle are filed under, which
+// survives an adopt (a new session id); the session that made the commit gets its own line.
+function taskTrailers(data, sessionId) {
+    const stamp = String((data && data.started) || '').replace(/[-:]/g, '').slice(0, 15);
+    const lines = /^\d{8}T\d{6}$/.test(stamp) ? ['Fankeel-Task: task-' + stamp] : [];
+    return lines.concat('Fankeel-Session: ' + sessionId).join('\n');
+}
+
+// A message that already ends in a trailer block is extended rather than given a second one.
+function withTrailers(message, trailers) {
+    const last = message.split(/\r?\n\r?\n/).pop();
+    const inBlock = message.includes('\n\n') && last.split(/\r?\n/).every((l) => /^[A-Za-z0-9-]+: \S/.test(l));
+    return message + (inBlock ? '\n' : '\n\n') + trailers;
+}
+
 function main(argv, cwd) {
     if (argv.length !== 1) return { text: 'commit.js: usage: commit.js <commit file>', code: 2 };
     let raw;
@@ -303,6 +320,13 @@ function main(argv, cwd) {
     }
     // What the controller relays is one bounded line, whatever git printed.
     const oneLine = (text) => text.trim().replace(/\s+/g, ' ').slice(0, 300);
+    // On the parsed blocks, so a `worktree <path>` block's cherry-pick carries them too.
+    const sessionId = envSession(profile.configDirOf(), process.env);
+    const entry = sessionId ? registry.readSession(home, sessionId) : null;
+    if (entry && entry.active === true) {
+        const trailers = taskTrailers(entry, sessionId);
+        for (const b of parsed.blocks) b.message = withTrailers(b.message, trailers);
+    }
 
     // Each block's base is HEAD before that block, so the ranges chain: the
     // second task's reviewer is pinned to the first task's commit, not to where
@@ -370,4 +394,4 @@ if (require.main === module) {
     if (code) process.exitCode = code;
 }
 
-module.exports = { main, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
+module.exports = { main, taskTrailers, withTrailers,foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
