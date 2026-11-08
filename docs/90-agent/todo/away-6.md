@@ -1,0 +1,10 @@
+---
+label: away
+title: 外部事件叫醒、無人值守開工
+description: 觀察中的方向：讓 GitHub issue 或飛書訊息這類外部事件叫醒 fankeel 並無人值守開工，五個前提都成立前不要動工
+state: watch
+link: docs/90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md
+stamp: 2026-11-09
+---
+
+來源：2026-11-09 使用者回覆判決 docs/90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md（DeepSeek 的 dsh-superagent 與 fankeel 比較），選擇把「fankeel 能被 GitHub issue、飛書訊息等外部事件叫醒並無人值守開工」列為一個方向。這是一個觀察中的方向，不是待辦：在判決 Summary 第 6 節的五個前提全部成立之前，不要開始建。五個前提是：一、委託人模型：誰可下令、admission 表、Mandate 重驗（fankeel 現在只有一個使用者），可參考 dsh 的 src/policy.ts。二、超出 session JSON 的持久狀態與 durable 佇列（registry 的記憶隨 task 結束）。三、exactly-once 對外送信（phone 目前只有單訊息信箱）。四、host 的 server 模式：Claude Code hooks 以互動會話為前提，stop.js 是撐回合不是 daemon。五、無人在座時的硬成本上限（現在只有揭露與有界 fan-out）。相關的既有條目有 away-5（真正 auto mode 的硬停）與 notify-3（手機通知）。完成條件：五個前提都成立後，另開一份新判決決定要不要建以及從哪一站開始；否則續放觀察。
