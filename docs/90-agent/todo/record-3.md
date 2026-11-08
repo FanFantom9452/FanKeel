@@ -3,7 +3,7 @@ label: record
 title: migrate.js 跨機搬移專案
 description: 換機器時 registry 條目、build 目錄、shelf 與 transcript 沒有可搬的路徑；本機 527 筆條目已有 296 筆指向不存在的 configDir
 state: ready
-link: docs/90-agent/judgements/2026-11-08-whole-project-migrate.md
+link: scripts/task.js
 ---
 
 來源：docs/90-agent/judgements/2026-11-08-whole-project-migrate.md §三。缺口證據：527 筆 registry 條目中 296 筆 configDir 是 C:\Users\Owner\.claude，本機找不到任何 transcript（scripts/task.js:1439）；條目、build、transcript 都不在 git（.fankeel/.gitignore）。使用者已確認所有專案都有 git remote，所以不做 --with-repo。設計：scripts/migrate.js plan | pack | unpack，建在 lib/zip.js、record.js export 的 manifest／sha256 慣例、lib/bundle.js filesOf、lib/shelf.js、task.js adopt 上；pack 去掉 configDir／host／version／worktree，unpack 重算 slug 並寫成 active:false、ended.reason=migrated。第一刀：(1) 新增 lib/slug.js 的 projectSlug(abs)，scripts/memory-check.js:93 改用它；(2) scripts/migrate.js plan --root <r> [--config-dir <c>] 只讀清單，不寫檔；tests/migrate-plan.test.js 依判決 §三「第一刀與測試」段（臨時 root、假 configDir、斷言 configDir: rewrite、別的 slug 下仍找到 transcript、station/ 與 tmp/ 不出現、projectSlug('F:\ymlab\fankeel')==='F--ymlab-fankeel'、projectSlug('/home/u/a.b_c')==='-home-u-a-b-c'）。成功準則共八條：(1) unpack 回 0、數量與 sha256 相符；(2) B 機 task.js show 列為待接手；(3) adopt 在 gitHead 印 no claim changed since handoff，gitHead 不在歷史時明確失敗「先 pull」；(4) conversation.js 在 B 的 configDir 找到 transcript；(5) claude --resume <id> 能開（人工，No conversation found 即失敗）；(6) liveness 列出 0 個來自搬入條目的活鄰居；(7) ZIP 不含 remote.json、peers.json、.credentials.json、serve.json、station/、tmp/、worktrees/；(8) plan 估的大小與實際 ZIP 差距小於 10%。未驗：複製 transcript 後 claude --resume 是否成功官方未寫。
