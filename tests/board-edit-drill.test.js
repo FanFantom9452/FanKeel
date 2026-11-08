@@ -192,6 +192,101 @@ test('a loaded board settles into the readable view; the next drawing keeps it',
     assert.match(html, />80%<\/button>/);
 });
 
+// A loaded pane whose repaint draws P.paneHtml into a stub svg, so settle() reads what was drawn.
+async function live(size, views, extra) {
+    const { M, win, doc } = page(['board-edit.js']);
+    const P = M['board-edit.js'];
+    const st = { svg: views[0].svg, check: { ok: true, problems: [] }, changes: [], editable: false, root: views[0].id, dir: 'LR', views };
+    win.fetch = () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(st)) });
+    Object.assign(win, extra);
+    const attr = {}, pct = { textContent: '' };
+    const svg = { getAttribute: (k) => (k in attr ? attr[k] : null), setAttribute: (k, v) => { attr[k] = v; }, querySelectorAll: () => [] };
+    const view = { querySelector: (s) => (s === 'svg' ? svg : s === '.bd-pct' ? pct : null), getBoundingClientRect: () => ({ left: 0, top: 0, width: size.width, height: size.height }), focus() {} };
+    const pane = { getAttribute: (k) => (k === 'data-bd' ? S.id + '/flow' : null), querySelector: (s) => (s === '[data-bd-view]' ? view : null) };
+    view.closest = (s) => (s === '[data-bd-view]' ? view : s === '[data-bd]' ? pane : null);
+    doc.querySelectorAll = (s) => (s === '[data-bd]' ? [pane] : []);
+    const near = (b, sel) => { b.closest = (s) => (s === sel ? b : s === '[data-bd-view]' ? view : s === '[data-bd]' ? pane : null); return b; };
+    let done;
+    const drawn = new Promise((res) => { done = res; });
+    P.load(S, 'N1', () => {
+        const html = P.paneHtml(S);
+        attr.viewBox = /data-bd-view=""[\s\S]*?<svg viewBox="([^"]*)"/.exec(html)[1];
+        delete attr.preserveAspectRatio;
+        pct.textContent = /class="bd-pct"[^>]*>([^<]*)</.exec(html)[1];
+        done();
+    });
+    const on = {};
+    P.listen({ addEventListener: (t, f) => { on[t] = f; } }, 'N1');
+    await drawn;
+    await new Promise((res) => setImmediate(res));
+    return {
+        attr, pct, size,
+        click: (b) => on.click({ target: b }),
+        badge: (to) => near({ getAttribute: (k) => (k === 'data-view' ? to : k === 'data-badge' ? 'a' : null) }, '[data-badge]'),
+        crumb: (i) => near({ getAttribute: (k) => (k === 'data-bd-crumb' ? String(i) : null) }, '[data-bd-crumb]'),
+        zoom: (z) => near({ getAttribute: (k) => (k === 'data-bd-zoom' ? z : null) }, '[data-bd-zoom]'),
+        tool: (t) => near({ getAttribute: (k) => (k === 'data-bd-tool' ? t : null) }, '[data-bd-tool]'),
+        key: (k) => on.keydown({ target: view, key: k, preventDefault() {} }),
+    };
+}
+const WIDE = '<svg viewBox="0 0 4000 120"><g data-id="a" data-type="node"><rect class="cr-shape"/><g class="cr-badge" data-badge="a" data-view="d" tabindex="0" role="button"></g></g></svg>';
+const WIDE_D = '<svg viewBox="0 0 3000 100"><g data-id="x" data-type="node"><rect class="cr-shape"/></g></svg>';
+const WIDE_VIEWS = [
+    { id: 'v', title: 'Root', dir: 'LR', nodes: 1, lanes: 0, forks: 0, details: 1, svg: WIDE, legend: null },
+    { id: 'd', title: 'Detail', dir: 'TB', nodes: 1, lanes: 0, forks: 0, details: 0, svg: WIDE_D, legend: null },
+];
+const PANE = { width: 1380, height: 540 };
+const AT80 = '0 -277.5 1725 675', D_AT80 = '0 -287.5 1725 675';
+
+test('a click on "›" or a crumb re-settles the view it opens at 80%', async () => {
+    const r = await live(PANE, WIDE_VIEWS);
+    assert.equal(r.attr.viewBox, AT80);
+    r.click(r.badge('d'));
+    assert.equal(r.attr.viewBox, D_AT80, 'the detail view opens readable, not fitted');
+    assert.equal(r.pct.textContent, '80%');
+    r.click(r.crumb(0));
+    assert.equal(r.attr.viewBox, AT80, 'back at the root it opens readable again');
+});
+
+for (const [how, act] of [['the fit button', (r) => r.click(r.zoom('fit'))], ['key 0', (r) => r.key('0')]]) {
+    test(how + ' shows the whole board, and the next repaint keeps it', async () => {
+        const r = await live(PANE, WIDE_VIEWS);
+        assert.equal(r.attr.viewBox, AT80);
+        act(r);
+        assert.equal(r.attr.viewBox, '0 0 4000 120');
+        r.click(r.tool('select'));
+        assert.equal(r.attr.viewBox, '0 0 4000 120', 'a repaint does not put 80% back');
+        assert.equal(r.pct.textContent, '符合');
+    });
+}
+
+for (const [how, size] of [['no width', { width: 0, height: 540 }], ['no height', { width: 1380, height: 0 }]]) {
+    test('a pane with ' + how + ' decides nothing; the first repaint with a size settles it', async () => {
+        const r = await live(size, WIDE_VIEWS);
+        assert.equal(r.attr.viewBox, '0 0 4000 120');
+        Object.assign(r.size, PANE);
+        r.click(r.tool('select'));
+        assert.equal(r.attr.viewBox, AT80);
+        assert.equal(r.pct.textContent, '80%');
+    });
+}
+
+test('a pane hidden at load settles when it first gets a size, with no repaint', async () => {
+    const seen = [];
+    class RO { constructor(f) { this.f = f; this.off = false; seen.push(this); } observe(el) { this.el = el; } disconnect() { this.off = true; } }
+    const r = await live({ width: 0, height: 0 }, WIDE_VIEWS, { ResizeObserver: RO });
+    assert.equal(r.attr.viewBox, '0 0 4000 120');
+    const ro = seen[seen.length - 1];
+    assert.ok(ro && ro.el && !ro.off, 'the hidden pane is watched');
+    ro.f([]);
+    assert.equal(r.attr.viewBox, '0 0 4000 120', 'still no size: still nothing');
+    Object.assign(r.size, PANE);
+    ro.f([]);
+    assert.equal(r.attr.viewBox, AT80);
+    assert.equal(r.pct.textContent, '80%');
+    assert.ok(ro.off, 'once settled it stops watching');
+});
+
 test('at phone width a toolbar group wraps inside the pane instead of running past it', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
     const phone = /@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css)[1];

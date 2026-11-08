@@ -110,8 +110,9 @@
         var bx = vb.x + px / vb.s, by = vb.y + py / vb.s, w = vb.w * vb.s / s, h = vb.h * vb.s / s;
         return { x: bx - px / s, y: by - py / s, w: w, h: h, s: s };
     }
-    // A view's first look (VB[k] undefined; null is a fit the user asked for): the whole board
-    // when its text stays readable, else READ scale from its left edge. Fitting the 15-node
+    // VB[k] undefined is a view not looked at yet, the one state settle() acts on. It stores the
+    // first look: the whole board when its text stays readable (null, as the fit button stores,
+    // so the pct label reads 符合), else READ scale from its left edge. Fitting the 15-node
     // overview into the pane drew 14-unit labels at ~5px (render review 2026-11-08).
     var READ = 0.8;
     function startView(b, r) {
@@ -119,13 +120,28 @@
         var w = r.width / READ, h = r.height / READ;
         return { x: w > b[2] ? b[0] - (w - b[2]) / 2 : b[0], y: h > b[3] ? b[1] - (h - b[3]) / 2 : b[1], w: w, h: h, s: READ };
     }
+    // A pane hidden at load has no size, and showing it need not repaint.
+    // A repaint replaces the element, so one observer per pane, on the latest.
+    var WATCH = {};
+    function unwatch(k) { if (WATCH[k]) { WATCH[k].disconnect(); delete WATCH[k]; } }
+    function watch(k, v) {
+        unwatch(k);
+        if (!w || !w.ResizeObserver) return;
+        WATCH[k] = new w.ResizeObserver(function () {
+            if (v.isConnected === false || VB[k] !== undefined) return unwatch(k);
+            var r = v.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) settle();
+        });
+        WATCH[k].observe(v);
+    }
     function settle() {
         if (!doc || !doc.querySelectorAll) return;
         [].forEach.call(doc.querySelectorAll('[data-bd]'), function (pane) {
             var k = pane.getAttribute('data-bd'), v = pane.querySelector('[data-bd-view]'), svg = v && v.querySelector('svg');
             if (VB[k] !== undefined || !svg || !svg.getAttribute('viewBox')) return;
             var r = v.getBoundingClientRect();
-            if (!r.width) return; // not laid out yet: the next repaint decides
+            if (!(r.width > 0 && r.height > 0)) return watch(k, v); // not laid out yet: undecided, not fitted
+            unwatch(k);
             var vb = VB[k] = startView(svg.getAttribute('viewBox').split(/[\s,]+/).map(Number), r), p = v.querySelector('.bd-pct');
             if (!vb) return;
             svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
