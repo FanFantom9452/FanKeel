@@ -53,6 +53,7 @@
             'hx.agent': 'agent 回報', 'hx.note': '任務通知', 'hx.sys': '系統提醒',
             'gpin.go': '看選項', 'rep.more': '展開完整報告', 'rep.less': '收起報告',
             'gate.pick': '選一個答案', 'gate.pickMany': '可以選幾個', 'gate.own': '自己寫答案…', 'gate.rec': '建議', 'gate.send': '送出答案',
+            'gs.to': '到', 'gs.detail': '細節', 'gs.done': '已答', 'gs.todo': '還沒答', 'gs.why': '已答 {a} / {n}：第 {m} 題還沒答', 'gs.all': '{n} 題都答了', 'gs.sep': '、',
             'gate.sent': '送出了，等 Claude 接著做', 'gate.needAll': '每一題都要有答案',
             'dg.label': '報告裡的流程圖', 'dg.hint': '點圖上的方塊標記它，標記會寫進下面「自己寫答案」', 'dg.marked': '標記：',
             'ph.list': '要附上的照片', 'ph.alt': '第 {n} 張照片', 'ph.x': '拿掉第 {n} 張', 'ph.add': '加照片，還能加 {n} 張', 'ph.over': '最多 {n} 張：多選的沒有加進來',
@@ -136,6 +137,7 @@
             'hx.agent': 'Agent report', 'hx.note': 'Task notice', 'hx.sys': 'System reminder',
             'gpin.go': 'See options', 'rep.more': 'Show the full report', 'rep.less': 'Collapse the report',
             'gate.pick': 'Pick one answer', 'gate.pickMany': 'Pick any number', 'gate.own': 'Write your own answer…', 'gate.rec': 'Recommended', 'gate.send': 'Send answer',
+            'gs.to': 'to', 'gs.detail': 'Details', 'gs.done': 'Answered', 'gs.todo': 'Not answered yet', 'gs.why': '{a} / {n} answered: question {m} still open', 'gs.all': 'All {n} answered', 'gs.sep': ', ',
             'gate.sent': 'Sent; Claude carries on', 'gate.needAll': 'Every question needs an answer',
             'dg.label': 'Diagrams in the report', 'dg.hint': 'Tap a box on the diagram to mark it; the marks go into "Write your own answer" below', 'dg.marked': 'Marked: ',
             'ph.list': 'Photos to attach', 'ph.alt': 'Photo {n}', 'ph.x': 'Remove photo {n}', 'ph.add': 'Add photos, {n} more allowed', 'ph.over': 'Up to {n} photos: the extra ones were not added',
@@ -701,44 +703,63 @@
             + tab('#/done', 'done', 'hist', t('done.title')) + '</nav>';
     }
 
-    // The answer sheet's form (m-ask-sheet): every question, every option with its whole description,
-    // 自己寫答案 with its 48px mic and photo, one send stuck to the bottom. The ids and data- hooks are the
-    // ones answer(), collect(), the mic and the diagram marks read.
+    // The answer sheet's form (m-ask-sheet): every question a step (n / N and answered or not, design
+    // 2026-11-08 §3), every option with its consequence first and its long rest behind 細節, 自己寫答案
+    // with its 48px mic and photo, one send stuck to the bottom with the line saying which question is
+    // still open. The ids and data- hooks are the ones answer(), collect(), the mic and the diagram marks read.
+    function whyOf(qs, picks, others) {
+        var miss = [];
+        qs.forEach(function (q, i) {
+            var labels = ((picks || {})[i] || []).filter(function (l) { return l !== '__other'; });
+            if (!labels.length && !String((others || {})[i] || '').trim()) miss.push(i + 1);
+        });
+        return miss.length ? t('gs.why', { a: qs.length - miss.length, n: qs.length, m: miss.join(t('gs.sep')) }) : t('gs.all', { n: qs.length });
+    }
     function gateForm(id, qs, u) {
-        var body = qs.map(function (q, qi) {
-            var opts = Array.isArray(q.options) ? q.options : [];
-            var type = q.multiSelect ? 'checkbox' : 'radio';
-            return (qs.length > 1 ? '<p class="gc-q" id="gc-q' + qi + '">' + esc(q.question || '') + '</p>' : '')
-                + '<fieldset class="opts" data-voice><legend class="vh">' + t(q.multiSelect ? 'gate.pickMany' : 'gate.pick') + '</legend>'
-                + opts.map(function (o) { return optionHtml(q, qi, o, REC.test(String((o && o.label) || ''))); }).join('')
-                + '<label class="opt other"><input type="' + type + '" name="q' + qi + '" value="__other"><span class="rd" aria-hidden="true"></span>'
-                + '<textarea class="own" id="gc-own' + qi + '" data-own="' + qi + '" rows="1" placeholder="' + t('gate.own') + '" aria-label="' + t('gate.own') + '"></textarea>'
-                + (u.mic ? '<button type="button" class="gmic" data-mic="gc-own' + qi + '" aria-label="' + t('mic.answer') + '">' + ic('mic') + '</button>' : '')
-                + '</label><label class="gmic" aria-label="' + t('pic.label') + '"><input type="file" accept="image/*" hidden data-pic>' + ic('image') + '</label><p class="gc-say" data-say>' + (u.mic ? t('mic.hint') : '') + '</p></fieldset>';
-        }).join('');
-        var picks = {};
+        var n = qs.length, picks = {};
         qs.forEach(function (q, qi) {
             picks[qi] = (Array.isArray(q.options) ? q.options : []).map(function (o) { return String((o && o.label) || ''); }).filter(function (l) { return REC.test(l); });
         });
+        var body = '<ol class="gs-steps" data-block="gate-steps">' + qs.map(function (q, qi) {
+            var opts = Array.isArray(q.options) ? q.options : [], type = q.multiSelect ? 'checkbox' : 'radio', done = picks[qi].length > 0;
+            var head = n > 1 ? '<div class="gs-sh"><span class="gs-no">' + (qi + 1) + ' / ' + n + '</span>' + (q.header ? '<span class="chip">' + esc(q.header) + '</span>' : '')
+                + '<span class="gs-state" data-state-of="' + qi + '">' + t(done ? 'gs.done' : 'gs.todo') + '</span></div>' : '';
+            return '<li class="gs-step' + (done ? ' is-done' : '') + '" data-step="' + qi + '">' + head
+                + (qi > 0 ? '<p class="gc-q" id="gc-q' + qi + '">' + esc(q.question || '') + '</p>' : '')
+                + '<fieldset class="opts" data-voice><legend class="vh">' + t(q.multiSelect ? 'gate.pickMany' : 'gate.pick') + '</legend>'
+                + opts.map(function (o, j) { return optionHtml(q, qi, o, REC.test(String((o && o.label) || '')), j); }).join('')
+                + '<label class="opt other"><input type="' + type + '" name="q' + qi + '" value="__other"><span class="rd" aria-hidden="true"></span>'
+                + '<textarea class="own" id="gc-own' + qi + '" data-own="' + qi + '" rows="1" placeholder="' + t('gate.own') + '" aria-label="' + t('gate.own') + '"></textarea>'
+                + (u.mic ? '<button type="button" class="gmic" data-mic="gc-own' + qi + '" aria-label="' + t('mic.answer') + '">' + ic('mic') + '</button>' : '')
+                + '</label><label class="gmic" aria-label="' + t('pic.label') + '"><input type="file" accept="image/*" hidden data-pic>' + ic('image') + '</label><p class="gc-say" data-say>' + (u.mic ? t('mic.hint') : '') + '</p></fieldset></li>';
+        }).join('') + '</ol>';
         var ready = !!answersOf(qs, picks, {});
         return '<form class="qsh-f gopts" id="gate-card" data-id="' + esc(id) + '" aria-labelledby="qsh-t">' + body
-            + '<p class="gc-st" role="status"></p><button type="submit" class="cta" data-action="answer"' + (ready ? '' : ' disabled') + '>' + (qs.length > 1 ? t('sh.send', { n: qs.length }) : t('gate.send')) + '</button></form>';
+            + '<p class="gc-st" role="status">' + (n > 1 ? esc(whyOf(qs, picks, {})) : '') + '</p><button type="submit" class="cta" data-action="answer"' + (ready ? '' : ' disabled') + '>' + (n > 1 ? t('sh.send', { n: n }) : t('gate.send')) + '</button></form>';
     }
-    // The send button follows the form: enabled once every question has an answer (a ticked option, or
-    // __other with text), the same rule answer() checks, so nothing picked is a dimmed button rather than a refusal line.
+    // The send button, the steps' marks and the line under send follow the form: enabled once every
+    // question has an answer (a ticked option, or __other with text), the same rule answer() checks.
     function gateSync(f, qs) {
         var send = f.querySelector('button[data-action="answer"]');
-        if (!send) return;
         var got = collect(f.querySelectorAll('input,textarea'), qs.length);
-        send.disabled = !answersOf(qs, got.picks, got.others);
+        if (send) send.disabled = !answersOf(qs, got.picks, got.others);
+        if (qs.length < 2) return;
+        [].forEach.call(f.querySelectorAll('[data-step]'), function (li) {
+            var i = Number(li.getAttribute('data-step')), s = li.querySelector('.gs-state');
+            var done = ((got.picks[i] || []).filter(function (l) { return l !== '__other'; }).length > 0) || Boolean(String(got.others[i] || '').trim());
+            if (li.classList) li.classList.toggle('is-done', done);
+            if (s) s.textContent = t(done ? 'gs.done' : 'gs.todo');
+        });
+        var why = f.querySelector('.gc-st');
+        if (why) why.textContent = whyOf(qs, got.picks, got.others);
     }
     // x: the row (id, task); g: its gate (questions). One .rs sheet, a close, at most 76% high.
     function askSheet(x, g, u) {
-        var qs = g.questions || [];
+        var qs = g.questions || [], p = stemParts(qs[0] && qs[0].question, x.task);
         return '<div class="rs-scrim" data-act="gate-x" aria-hidden="true"></div><section class="rs qsh" role="dialog" aria-modal="true" aria-labelledby="qsh-t" data-block="m-ask-sheet"><span class="rs-grab" aria-hidden="true"></span>'
             + '<div class="rs-h"><h2 id="qsh-t">' + (qs.length > 1 ? t('sh.many', { n: qs.length }) : t('sh.one')) + '</h2><span class="sp"></span>'
             + '<button type="button" class="qsh-x" data-act="gate-x">' + ic('x') + t('sh.close') + '</button></div>'
-            + '<p class="qsh-s"><span class="cr-t">' + esc(x.task) + '</span></p>' + gateForm(x.id, qs, u) + '</section>';
+            + (p.from ? '' : '<p class="qsh-s"><span class="cr-t">' + esc(x.task) + '</span></p>') + stemHtml(p) + gateForm(x.id, qs, u) + '</section>';
     }
     // The sheet over a list screen, for the gate u.gate names while it still waits.
     function listSheet(m, at, u) {
@@ -1404,12 +1425,42 @@
         }).join('');
     }
 
-    function optionHtml(q, qi, o, on) {
-        var label = String((o && o.label) || '');
-        var shown = label.replace(REC, '');
-        return '<label class="opt"><input type="' + (q.multiSelect ? 'checkbox' : 'radio') + '" name="q' + qi + '" value="' + esc(label) + '"' + (on ? ' checked' : '') + '>'
-            + '<span class="rd" aria-hidden="true"></span><span class="opt-l">' + esc(shown) + (shown !== label ? '<span class="gq-rec">' + t('gate.rec') + '</span>' : '') + '</span>'
-            + (o && o.description ? '<span class="opt-d">' + esc(o.description) + '</span>' : '') + '</label>';
+    // design 2026-11-08 §1-§3 on the phone: the stem split as gate-frame.js splits it (the task title
+    // marks where the task ends, else the first \uff0c), and a description's lead up to the first
+    // \uff1b or \u3002 with the rest folded behind 細節 past 60 characters.
+    var STEM = /^(\S+) -> (\S+) \| (.+?) : (.+)$/;
+    function stemParts(question, task) {
+        var q = String(question || ''), m = STEM.exec(q);
+        if (!m) return { from: '', to: '', project: '', task: '', decision: q };
+        var rest = m[4], tt = String(task || ''), decision = '', at = rest.indexOf('\uff0c');
+        if (tt && rest.indexOf(tt) === 0) {
+            decision = rest.slice(tt.length).replace(/^\s*[\uff0c,\u2014-]\s*/, '');
+            rest = tt;
+        } else if (at >= 0) {
+            decision = rest.slice(at + 1);
+            rest = rest.slice(0, at);
+        }
+        return { from: m[1], to: m[2], project: m[3], task: rest, decision: decision };
+    }
+    function descParts(d) {
+        var s = String(d || ''), i = s.search(/[\uff1b\u3002]/);
+        var rest = i < 0 ? '' : s.slice(i + 1).trim();
+        return { lead: i < 0 ? s : s.slice(0, i), rest: rest, fold: Array.from(rest).length > 60 };
+    }
+    function stemHtml(p) {
+        var sep = '<span class="sep" aria-hidden="true">·</span>';
+        var meta = p.from ? '<p class="gs-meta"><span class="gt-st" style="--c:var(--st-' + esc(p.from.toLowerCase()) + ')">' + esc(p.from) + '</span><span class="gs-arw" aria-label="' + t('gs.to') + '">→</span>'
+            + '<span class="gt-st" style="--c:var(--st-' + esc(p.to.toLowerCase()) + ')">' + esc(p.to) + '</span>' + sep + '<span>' + esc(p.project) + '</span>'
+            + (p.decision ? sep + '<span class="gs-tt">' + esc(p.task) + '</span>' : '') + '</p>' : '';
+        return '<div class="gs-stem" data-block="gate-stem">' + meta + '<h3 class="gt-q" id="gc-stem">' + esc(p.decision || p.task) + '</h3></div>';
+    }
+    function optionHtml(q, qi, o, on, j) {
+        var label = String((o && o.label) || ''), shown = label.replace(REC, ''), d = descParts(o && o.description), id = 'gc-d' + qi + '-' + j;
+        var desc = o && o.description ? '<div class="gs-desc" data-block="gate-desc"><span class="opt-d">' + esc(d.lead) + '</span>'
+            + (d.rest ? '<span class="opt-d gs-rest" id="' + id + '"' + (d.fold ? ' hidden' : '') + '>' + esc(d.rest) + '</span>' : '')
+            + (d.fold ? '<button type="button" class="gs-dt" data-act="dt" data-dt="' + id + '" aria-expanded="false" aria-controls="' + id + '">' + t('gs.detail') + ic('chev') + '</button>' : '') + '</div>' : '';
+        return '<div class="opt gs-o' + (shown !== label ? ' is-rec' : '') + '"><label class="gs-hit"><input type="' + (q.multiSelect ? 'checkbox' : 'radio') + '" name="q' + qi + '" value="' + esc(label) + '"' + (on ? ' checked' : '') + '>'
+            + '<span class="rd" aria-hidden="true"></span><span class="opt-l">' + esc(shown) + (shown !== label ? '<span class="gq-rec">' + t('gate.rec') + '</span>' : '') + '</span></label>' + desc + '</div>';
     }
 
     // A finished stage (m-done-rows): the compact row — task and its USD, then stage · 完成 · project · time.
