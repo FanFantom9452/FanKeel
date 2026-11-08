@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Thirty-three pages, one question each. The front page has install, update and
+Thirty-four pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -19,6 +19,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 一件真實任務逐段怎麼走：每段做什麼、平行派工、Agent 與 Workflow 差在哪（詳細設計） | [design.md](01-guide/design.md) |
 | 同一件任務畫成一頁：八段時間軸、等待與做事、派工泳道 | [seven-stages.html](01-guide/seven-stages.html) |
 | 每個 profile key 的意思與建議值，以及在站頁精靈怎麼套 | [profile.md](01-guide/profile.md) |
+| 換電腦時，專案的程式碼、對話與設計過程各靠什麼搬、哪些不能搬、搬完要手動做什麼 | [migrate.md](01-guide/migrate.md) |
 | 監控站每個 view 看什麼、數字怎麼讀 | [station.md](01-guide/station.md) |
 | 用自己的 Tailscale 開手機遠端：準備、打開、配對、從手機答 gate | [tailscale-setup.md](01-guide/tailscale-setup.md) |
 | fankeel 在背景做什麼：每個 hook 何時觸發、每個 agent 做什麼 | [what-runs.md](01-guide/what-runs.md) |
