@@ -68,6 +68,15 @@ test('a message already ending in trailers keeps one trailer block', () => {
     assert.equal(parsed, 'Co-Authored-By: A <a@example.invalid>\nFankeel-Task: task-20261109T010203\nFankeel-Session: ' + ID);
 });
 
+test('a message that already carries Fankeel-Task and Fankeel-Session is not given a second pair', () => {
+    const dir = repo(true);
+    const had = 'Fankeel-Task: task-20261109T010203\nFankeel-Session: ' + ID;
+    commit.main([request('a.txt\n\nfix: change a\n\n' + had + '\n')], dir);
+    const text = body(dir);
+    assert.equal(text.match(/^Fankeel-Task:/gm).length, 1);
+    assert.equal(text.match(/^Fankeel-Session:/gm).length, 1);
+});
+
 test('taskTrailers leaves the task line off when started does not parse', () => {
     assert.equal(commit.taskTrailers({ started: 'nope' }, ID), 'Fankeel-Session: ' + ID);
 });

@@ -247,11 +247,14 @@ function taskTrailers(data, sessionId) {
     return lines.concat('Fankeel-Session: ' + sessionId).join('\n');
 }
 
-// A message that already ends in a trailer block is extended rather than given a second one.
+// A message that already ends in a trailer block is extended rather than given a second one,
+// and a trailer whose key the message already carries (a commit file run again) is not added again.
 function withTrailers(message, trailers) {
+    const fresh = trailers.split('\n').filter((l) => !new RegExp('^' + l.split(':')[0] + ':', 'm').test(message)).join('\n');
+    if (!fresh) return message;
     const last = message.split(/\r?\n\r?\n/).pop();
     const inBlock = message.includes('\n\n') && last.split(/\r?\n/).every((l) => /^[A-Za-z0-9-]+: \S/.test(l));
-    return message + (inBlock ? '\n' : '\n\n') + trailers;
+    return message + (inBlock ? '\n' : '\n\n') + fresh;
 }
 
 function main(argv, cwd) {
