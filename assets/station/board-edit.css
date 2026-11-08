@@ -133,8 +133,14 @@
   .bd-grp{gap:8px;flex-wrap:wrap;max-width:100%;box-sizing:border-box}
   .bd-grp .bd-tool,.bd-zb{min-width:44px;width:auto;height:44px}
   .bd-grp .bd-cat,.bd-grp .bd-loop,.bd-pct{height:44px}
-  .bd-zoom{right:8px;bottom:8px;gap:8px}
-  .bd-svg.bd-view{height:clamp(280px,46vh,380px)}
+  /* six controls wrapped as five and one left the note button alone on a row (render review 2026-11-08) */
+  .bd-grp[data-block="board-tools-edit"]{display:grid;grid-template-columns:repeat(3,auto);flex:1 1 100%}
+  .bd-grp[data-block="board-tools-layout"]{flex:1 1 auto}
+  .bd-grp .bd-dir{flex:1;min-width:0}
+  /* the bar hangs in a band under the view, not padding inside it: board-edit.js reads the
+     view's rect as the drawing's size, and the svg clips anything panned toward the band */
+  .bd-zoom{right:8px;bottom:-55px;gap:8px}
+  .bd-svg.bd-view{height:clamp(280px,46vh,380px);overflow:visible;margin-bottom:60px}
 }
 @media (prefers-reduced-motion:reduce){.bd-grp .bd-tool,.bd-zb,.bd-pct{transition:none}}
 /* design 2026-11-08 §4: breadcrumbs, the view's counts and the jump menu above the canvas

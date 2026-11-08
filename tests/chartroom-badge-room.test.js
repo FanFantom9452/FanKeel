@@ -46,6 +46,32 @@ test('a written width wraps inside the glyph room', () => {
     assert.ok(bare.recs.a.label.split('\n').some((l) => lineWidth(l) > 120 - ROOM), 'without a glyph the old limit stands');
 });
 
+test('a node with both a "›" badge and a glyph draws them apart, the label clear of each', async () => {
+    const seen = [];
+    for (const f of ['lanes-fork.board', 'design-flow.board']) {
+        for (const v of (await renderViews(fixture(f))).views) {
+            for (const m of v.svg.matchAll(/<g[^>]*data-badge="([^"]+)"[^>]*transform="translate\(([\d.-]+) ([\d.-]+)\)"/g)) {
+                const [, id, bx, by] = m;
+                const g = new RegExp('data-glyph-for="' + id + '"><g transform="translate\\(([\\d.-]+) ([\\d.-]+)\\)').exec(v.svg);
+                if (!g) continue;
+                seen.push(id);
+                const [gx, gy] = [Number(g[1]), Number(g[2])];
+                // nearest point of the 16 glyph box to the badge's 16-radius hit circle
+                const dx = Number(bx) - Math.max(gx, Math.min(Number(bx), gx + 16));
+                const dy = Number(by) - Math.max(gy, Math.min(Number(by), gy + 16));
+                assert.ok(Math.hypot(dx, dy) >= 16, f + ' ' + id + ' glyph under its badge');
+                const node = new RegExp('<g[^>]*data-id="' + id + '"[^>]*>[^]*?<rect[^>]*\\bx="([\\d.-]+)"[^>]*\\bwidth="([\\d.]+)"').exec(v.svg);
+                assert.ok(node, id);
+                const [x, w] = [Number(node[1]), Number(node[2])];
+                const label = new RegExp('<g[^>]*data-id="' + id + '"[^>]*>[^]*?>([^<>]+)</t').exec(v.svg)[1];
+                const textLeft = x + (w - lineWidth(label)) / 2;
+                assert.ok(gx + 16 <= textLeft + 0.01 || gx >= textLeft + lineWidth(label) - 0.01, f + ' ' + id + ' glyph on its label');
+            }
+        }
+    }
+    assert.ok(seen.length >= 6, 'the overview nodes were checked: ' + seen.join());
+});
+
 test('every categorised label in the drawn boards clears its glyph', async () => {
     for (const f of ['lanes-fork.board', 'design-flow.board']) {
         for (const v of (await renderViews(fixture(f))).views) {

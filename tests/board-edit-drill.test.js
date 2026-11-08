@@ -293,6 +293,31 @@ test('at phone width a toolbar group wraps inside the pane instead of running pa
     assert.match(phone, /^\s*\.bd-grp\{[^}]*flex-wrap:wrap[^}]*max-width:100%/m);
 });
 
+test('at phone width the zoom bar hangs below the drawing, in space the view reserves, never over it', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
+    const phone = /@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css)[1];
+    const view = /^\s*\.bd-svg\.bd-view\{([^}]*)\}/m.exec(phone)[1];
+    const zoom = /^\s*\.bd-zoom\{([^}]*)\}/m.exec(phone)[1];
+    assert.match(view, /overflow:visible/);
+    const band = Number(/margin-bottom:(\d+)px/.exec(view)[1]);
+    const below = -Number(/bottom:(-\d+)px/.exec(zoom)[1]);
+    // the bar is 44 + 2*3 padding tall: it must start under the view and end inside the band
+    assert.ok(below >= 50, 'bar top is under the drawing: ' + below);
+    assert.ok(below <= band, 'bar bottom stays in the band: ' + below + ' / ' + band);
+});
+
+test('at phone width the six edit tools sit in two rows of three, the other groups share a row', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
+    const phone = /@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css)[1];
+    const edit = /^\s*\.bd-grp\[data-block="board-tools-edit"\]\{([^}]*)\}/m.exec(phone)[1];
+    assert.match(edit, /display:grid/);
+    assert.match(edit, /grid-template-columns:repeat\(3,auto\)/);
+    assert.match(edit, /flex:1 1 100%/);
+    assert.match(phone, /^\s*\.bd-grp\[data-block="board-tools-layout"\]\{[^}]*flex:1 1 auto/m);
+    assert.match(phone, /^\s*\.bd-grp \.bd-tool,\.bd-zb\{[^}]*height:44px/m);
+    assert.match(phone, /\.bd-grp \.bd-loop[^{]*\{height:44px/);
+});
+
 test('at phone width the jump menu and crumbs are 44px tall and the zoom buttons 8px apart; a pan selects no text', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
     assert.match(css, /^@media \(max-width:640px\)\{\.bd-crumbs\{[^\n]*\.bd-jump \.bd-cat\{[^}]*height:44px\}\.bd-crumb\{height:44px\}/m);
