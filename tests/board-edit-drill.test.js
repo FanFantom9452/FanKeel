@@ -87,7 +87,23 @@ test('the jump menu goes to any view and back to the root', () => {
     r.on.change({ target: r.jump('d') });
     assert.match(r.html(), /data-id="x"/);
     r.on.change({ target: r.jump('v') });
-    assert.match(r.html(), /data-badge="a"/);
+    const html = r.html();
+    assert.match(html, /data-badge="a"/);
+    assert.doesNotMatch(html, /class="bd-crumb"/, 'the root is the whole path');
+    assert.match(html, /<span class="bd-here" aria-current="page">總覽<\/span>/);
+});
+
+test('Enter on the board with a node selected opens that node\'s view', () => {
+    const r = rig(true);
+    const svg = { querySelectorAll: () => [] };
+    const node = { getAttribute: (k) => (k === 'data-id' ? 'a' : null), setAttribute() {}, ownerSVGElement: svg,
+        querySelector: () => ({ getBBox: () => ({ x: 0, y: 0, width: 10, height: 10 }) }) };
+    node.closest = (s) => (s === '[data-type="node"]' ? node : s === 'svg' ? svg : s === '[data-bd]' ? r.view.closest('[data-bd]') : null);
+    r.on.click({ target: node });
+    r.view.querySelectorAll = (s) => (s === '[data-badge]' ? [r.badge('d', 'a')] : []);
+    r.key(r.view, 'Enter');
+    assert.match(r.html(), /data-id="x"/);
+    assert.match(r.html(), /aria-current="page">Detail</);
 });
 
 test('in a detail view a new node and the direction go to that view', () => {
