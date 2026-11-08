@@ -232,7 +232,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/docs-move.js:74` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-move.js:210` 是 `for (const rel of trackedFiles(root).files.filter(isMarkdown)) {`
 - `scripts/layout.js:51` 是 `const found = trackedFiles(root);`
-- `scripts/memory-check.js:188` 是 `const tracked = trackedFiles(root);`
+- `scripts/memory-check.js:183` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:267` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:257` 是 `const t = list ? list(base) : trackedFiles(base);`
 - `scripts/survey.js:202` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十一個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`

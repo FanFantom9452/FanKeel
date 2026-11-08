@@ -12,7 +12,7 @@ fankeel 一個專案的狀態分三處放：git 帶得走的、要打成 ZIP 帶
 
     node <plugin>/scripts/migrate.js plan --root <r> [--config-dir <c>]
 
-輸出每行一件事：`session <id> configDir: rewrite` 是一筆會被改寫 configDir 的條目，`build`、`transcript`、`memory` 是各自的檔數與大小，最後一行 `total` 是總數。`pack` 和 `unpack` 還沒有，進度在 `docs/90-agent/todo/record-3.md`。
+輸出每行一件事。第一行 `plan: slug <slug>` 是對話目錄名。`session <id> configDir: rewrite` 是一筆會被改寫 configDir 的條目。`build` 印檔數與位元組，`transcript` 只印 `<id> <相對路徑>`，`memory` 只印檔數。有 session json 壞掉時，`total` 前多一行 `unreadable <n>`。最後一行 `total` 是總數。`pack` 和 `unpack` 還沒有，進度在 `docs/90-agent/todo/record-3.md`。
 
 ## 靠 git
 
@@ -20,7 +20,9 @@ fankeel 一個專案的狀態分三處放：git 帶得走的、要打成 ZIP 帶
 
 ## 靠 ZIP
 
-git 不載、對話與設計過程所在的狀態，由 `migrate.js pack` 裝成一個 ZIP（尚未實作）：`.fankeel/sessions/` 的條目（到新機後 `active:false`，等你接手）、`.fankeel/build/task-*/`（handoff、context.md、survey／design／plan）、`<configDir>/fankeel/shelf/` 裡這個專案的已結束 session、`<configDir>/projects/<slug>/` 的 transcript 與 subagents、`memory/`。用 Synology Drive 運送時只同步這個 ZIP，不同步 `.fankeel/` 本身，否則兩台機器會互相改寫對方的狀態檔。
+git 不載、對話與設計過程所在的狀態，由 `migrate.js pack` 裝成一個 ZIP（尚未實作）。內容如下：`.fankeel/sessions/` 的條目（到新機後 `active:false`，等你接手）、`.fankeel/build/task-*/`（handoff、context.md、survey／design／plan）、`<configDir>/fankeel/shelf/` 裡這個專案的已結束 session、`<configDir>/projects/<slug>/` 的 transcript 與 subagents、`memory/`。
+
+用 Synology Drive 運送時只同步這個 ZIP。不同步 `.fankeel/` 本身，否則兩台機器會互相改寫對方的狀態檔。
 
 ## 在新機重建
 
