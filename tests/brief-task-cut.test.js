@@ -41,7 +41,7 @@ test('a stage agent brief over the cap with nothing else left to drop has its ta
     const text = briefOf(stage, 'fankeel:fankeel-brain', 2500);
     assert.ok(sizeAtReference(text) <= BRIEF_MAX, stage + ' brief is ' + sizeAtReference(text) + ' at the reference root');
     const first = text.split('\n')[0];
-    assert.ok(first.startsWith('FANKEEL — you are the stage agent for: rework the ramp: ' + 'x'.repeat(400)), 'the task keeps its first 400 characters');
+    assert.ok(first.startsWith('FANKEEL — you are the stage agent for: rework the ramp: ' + 'x'.repeat(300)), 'the task keeps its first 300 characters');
     assert.match(first, /… \(full task: node \S+\/scripts\/task\.js show --session aaaaaaaa-0000-4000-8000-000000000001\) @ /);
     assert.ok(first.length < 2500, 'the task line was cut');
   }

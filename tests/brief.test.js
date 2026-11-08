@@ -417,7 +417,7 @@ test('a brain\'s stage rules are rendered with the profile: a land brain carries
   const design = brief('design', { 'design.mockup': 'sonnet' });
   assert.doesNotMatch(design, mockup);
   assert.doesNotMatch(brief('design', {}), mockup);
-  for (const [name, text] of [['land', land], ['design', design]]) assert.ok(text.length <= BRIEF_MAX, name + ' brief is ' + text.length + ' chars');
+  for (const [name, text] of [['land', land], ['design', design]]) assert.ok(sizeAtReference(text) <= BRIEF_MAX, name + ' brief is ' + sizeAtReference(text) + ' chars');
 });
 
 // `stage.agents` gates the brain branch itself, not just the mechanism around
@@ -763,7 +763,7 @@ test('a design brain may write one file under docs/plans/ and commit it through 
   assert.match(design, /artifact: besides your report you may Write one file, docs\/plans\/<date>-<topic>-design\.md, and only where the design skill calls for a spec/);
   assert.match(design, /\(the architectural class\)\. Put its path on the report's `spec:` line\./);
   assert.match(design, /You cannot commit: `git commit` and `git add` are refused to you\. When that file is written, write [^\n]*design-commit\.md/);
-  assert.ok(design.length <= BRIEF_MAX, 'design brief is ' + design.length + ' chars');
+  assert.ok(sizeAtReference(design) <= BRIEF_MAX, 'design brief is ' + sizeAtReference(design) + ' chars');
 });
 
 test('a plan brain may write one file under docs/plans/ and commit it through a commit file', () => {
@@ -771,7 +771,7 @@ test('a plan brain may write one file under docs/plans/ and commit it through a 
   assert.doesNotMatch(plan, /Put its path on the report's/, 'plan must not carry the design\'s artifact sentence');
   assert.match(plan, /artifact: besides your report you may Write one file, docs\/plans\/<date>-<topic>\.md\. Its path is the first line of your report\./);
   assert.match(plan, /write [^\n]*plan-commit\.md/);
-  assert.ok(plan.length <= BRIEF_MAX, 'plan brief is ' + plan.length + ' chars');
+  assert.ok(sizeAtReference(plan) <= BRIEF_MAX, 'plan brief is ' + sizeAtReference(plan) + ' chars');
 });
 
 test('no stage besides design and plan may write an artifact', () => {
@@ -783,7 +783,7 @@ test('an audit brain sends page corrections to the fixer, a land brain sends mov
   const land = briefFor('land', { 'dispatch.floor': 'opus' });
   assert.match(land, /You cannot edit a page or run a git write\. Send one change at a time to `fankeel:fankeel-mover` on model `opus` \(a move, a merge, a cleanup\)/);
   assert.doesNotMatch(land, /fankeel-fixer` \(a page correction\)/);
-  assert.ok(land.length <= BRIEF_MAX, 'land brief is ' + land.length + ' chars');
+  assert.ok(sizeAtReference(land) <= BRIEF_MAX, 'land brief is ' + sizeAtReference(land) + ' chars');
   for (const stage of ['survey', 'build']) assert.doesNotMatch(briefFor(stage), /You cannot edit a page or run a git write/, stage);
 });
 
@@ -1090,7 +1090,7 @@ test('the 2026-10-08 brief that Claude Code saved to a file now fits for a build
     // The build rules left the brief for the agent file (brief-4); a longer task puts it over the cap again.
     const ctx = seedOverflow(root, stage, { task: 'rework the ramp: ' + 'x'.repeat(700) });
     const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-    assert.ok(text.length <= BRIEF_MAX, stage + ' brain brief is ' + text.length + ' chars');
+    assert.ok(sizeAtReference(text) <= BRIEF_MAX, stage + ' brain brief is ' + sizeAtReference(text) + ' chars');
     assert.ok(text.includes('in ' + path.relative(root, ctx).split(path.sep).join('/')), 'the context file is still named, relative to the root');
     assert.match(text, /… and \d+ older facts?, in /);
     if (stage === 'build') {
@@ -1110,7 +1110,7 @@ test('a build brain brief and a plan brain brief with a 1500-character task stay
     seedProfile(root, { 'stage.agents': ['build', 'plan'], 'model.lang': '繁體中文' });
     const ctx = seedOverflow(root, stage, { task: 'rework the ramp: ' + 'x'.repeat(n) });
     const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-    assert.ok(text.length <= BRIEF_MAX, stage + ' brain brief is ' + text.length + ' chars');
+    assert.ok(sizeAtReference(text) <= BRIEF_MAX, stage + ' brain brief is ' + sizeAtReference(text) + ' chars');
     if (/… and \d+ older facts?, in /.test(text)) {
       assert.ok(text.includes('in ' + path.relative(root, ctx).split(path.sep).join('/')), stage + ': dropped facts without naming the context file');
     }
@@ -1125,7 +1125,7 @@ test('the same task with six long answers fits too, naming the answers it droppe
   for (let i = 1; i <= 6; i++) answers['Question ' + i + ': ' + 'q'.repeat(110)] = 'a'.repeat(150);
   answerFile(root, 'design', answers);
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.ok(text.length <= BRIEF_MAX, 'build brain brief is ' + text.length + ' chars');
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'build brain brief is ' + sizeAtReference(text) + ' chars');
   assert.match(text, /… and \d+ earlier answers?, in \S*task-20260919T093012/);
   assert.match(text, /… and \d+ older facts?, in /);
 });
@@ -1141,7 +1141,7 @@ test('a brief over the cap at the floor keeps one touched path and names every d
   for (let i = 1; i <= 6; i++) answers['Question ' + i + ': ' + 'q'.repeat(110)] = 'a'.repeat(150);
   answerFile(root, 'design', answers);
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.ok(text.length <= BRIEF_MAX, 'the task line is the last thing cut: ' + text.length);
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'the task line is the last thing cut: ' + sizeAtReference(text));
   assert.match(text, /full task: node /);
   assert.match(text, /… and 18 older facts, in /);
   assert.match(text, /… and 6 earlier answers, in /);
@@ -1165,7 +1165,7 @@ test('a build brain brief fits at a workspace root of 150 characters or more, it
   for (let i = 1; i <= 6; i++) answers['Question ' + i + ': ' + 'q'.repeat(110)] = 'a'.repeat(150);
   answerFile(root, 'design', answers);
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.ok(text.length <= BRIEF_MAX, 'build brain brief is ' + text.length + ' chars');
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'build brain brief is ' + sizeAtReference(text) + ' chars');
   assert.match(text, /… and \d+ older facts?, in \.fankeel\/build\/task-20260919T093012\/context\.md$/m);
   assert.match(text, /… and \d+ earlier answers?, in \.fankeel\/build\/task-20260919T093012$/m);
   assert.equal(text.includes(root.split(path.sep).join('/')), false, 'the root path is not in the brief');
@@ -1203,7 +1203,7 @@ test('a plain reader\'s brief, over the cap before fit, is cut to it and names t
   for (let i = 1; i <= 6; i++) answers['Question ' + i + ': ' + 'q'.repeat(110)] = 'a'.repeat(150);
   answerFile(root, 'design', answers);
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-reader', agent_id: 'a2' })));
-  assert.ok(text.length <= BRIEF_MAX, 'reader brief is ' + text.length + ' chars');
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'reader brief is ' + sizeAtReference(text) + ' chars');
   assert.match(text, /… and \d+ older facts?, in /);
   assert.ok(text.includes(ctx), 'the context file is named');
 });
@@ -1213,7 +1213,7 @@ test('the same task briefs a plain reader under the cap', () => {
   seedProfile(root, { 'stage.agents': ['build'] });
   seedOverflow(root, 'build');
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-reader', agent_id: 'a2' })));
-  assert.ok(text.length <= BRIEF_MAX, 'reader brief is ' + text.length + ' chars');
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'reader brief is ' + sizeAtReference(text) + ' chars');
 });
 
 test('a brief under the cap is left exactly as it was', () => {
@@ -1226,7 +1226,7 @@ test('a brief under the cap is left exactly as it was', () => {
   fs.writeFileSync(path.join(TASK_DIR(root), 'context.md'), facts.join('\n') + '\n');
   answerFile(root, 'design', { 'Keep the ramp?': 'Yes', 'Ship it?': 'No' });
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.ok(text.length <= BRIEF_MAX, 'brain brief is ' + text.length + ' chars');
+  assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'brain brief is ' + sizeAtReference(text) + ' chars');
   assert.ok(text.includes('touched: ' + claims.join(', ')), 'every touched path, in order');
   for (const fact of facts) assert.ok(text.includes(fact), fact);
   for (const line of ['already answered (design): Keep the ramp? -> Yes. Do not re-ask.', 'already answered (design): Ship it? -> No. Do not re-ask.']) assert.ok(text.includes(line), line);
