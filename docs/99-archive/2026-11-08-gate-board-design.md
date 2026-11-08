@@ -3,7 +3,6 @@ title: gate 版面與 .board 可用性
 status: current
 task: task-20261107T230812
 todo: gate-25, station-75
-mockups: .fankeel/build/2026-11-08-gate-layout/mockup.html, .fankeel/build/2026-11-08-board/mockup.html
 ---
 
 # gate 版面與 .board 可用性

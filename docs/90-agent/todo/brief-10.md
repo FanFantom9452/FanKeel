@@ -1,7 +1,7 @@
 ---
 label: brief
 title: brief 測試又綁回路徑長度
-description: tests/brief.test.js 仍有幾條用原始字數比 BRIEF_MAX，在較長路徑的 worktree 下會紅
+description: `tests/brief.test.js` 仍有幾條用原始字數比 BRIEF_MAX，在較長路徑的 worktree 下會紅
 state: ready
 link: tests/brief.test.js
 ---
