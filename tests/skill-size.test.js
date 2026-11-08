@@ -7,16 +7,17 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 
 // A ratchet, not a target: each cap is the size measured on 2026-11-04 after
 // the skill slim (`node scripts/input-check.js --skills`), rounded up to a
-// multiple of 100, and `fankeel` is capped at its measured size 44100 too:
-// the slim's own 30000 bar was deferred to a detailed design, tracked as the
-// TODO entry 主 skill 壓到 30000 詳細設計; so a skill can shrink freely and cannot
+// multiple of 100. `fankeel` was capped at 44100 until 2026-11-08, when the
+// moves in docs/90-agent/plans/2026-11-08-skill-slim-detail-design.md took it
+// to the size measured then, rounded up the same way; the 30000 bar was not
+// pursued (the design keeps all 18 rules). So a skill can shrink freely and cannot
 // grow unnoticed. Slimming lowers the number in the same change; growing past
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
-    'fankeel': 44100,
+    'fankeel': 38000, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
     'fankeel-build': 43300,
-    'fankeel-survey': 24900, // raised by the considerations row (11-06 patrol)
+    'fankeel-survey': 25200, // raised by the source-note paragraph moved from the main skill (11-08 slim)
     'fankeel-land': 26200, // raised by the base-red paragraph (land-14)
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,

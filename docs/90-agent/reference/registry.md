@@ -850,4 +850,68 @@ gate. Say it once, with what fixes it: a new terminal, and `/fankeel` →
 **Adopt**. The line comes back at every answer until then; repeating it does
 not.
 
+## The statusline badge, from task.js
+
+`start`, `task`, `stage`, `route`, `guard`, `adopt` and `down` also set this
+session's statusline badge, so it is there on the turn the change happened. The
+hook keeps it current from then on.
+
+`clear` is the one that does not. It takes the badge down on the session being
+cleared and never touches this one, so a `clash` it resolves stays on this
+statusline until the next prompt. Say so rather than promising it has gone.
+
+## What orient reports
+
+`orient.js` reports where the registry is or would be, then the project or projects it
+found — each with its git branch, how dirty it is, and how many files — and, for
+a single project, the directories inside it with their file counts, and a `todo:`
+block — the Ready count, Needs a decision's newest few by last edit, every
+Blocked timing, due ones first, and every Watch timing, stale ones first. It writes nothing.
+
+## The survey scanner, at length
+
+**Before the terms, the tree.** `orient` has already listed the directories, the
+map says what each of them is for where the project has written that down, and
+`survey.js --tree` gives every one of them with its size. Those are the inputs
+before the first term is typed, and what decides whether this is one scan here or
+three readers with a lens each. Scope and dispatch go out in the **same
+response**, saying how many readers and on which model. Neither waits on an
+answer; a scope announced in one round and acted on in the next has spent a round
+on nothing.
+
+`survey` carries a scanner rather than an instruction to search. The injected
+rule names the script as `<plugin>/scripts/survey.js`, and one line above the
+rules the block says what `<plugin>` resolves to — stated once rather than spelled
+out in every rule that names a script. Run it with the terms you would have
+searched for, and quote what came back:
+
+```
+node <plugin>/scripts/survey.js badge colour ramp
+node <plugin>/scripts/survey.js --root Waypoint badge     # one project of several
+```
+
+Pass `--root` whenever the registry covers more than one project and the terms
+concern one of them. Without it the scan is the whole workspace, and the answer
+comes back buried in projects nobody asked about.
+
+It reads the working tree on every run, so there is no index to go stale. Inside
+a repository it uses `git ls-files`; anywhere else it walks the directory,
+skipping dot-directories, dependencies, build output and binary documents. A tree
+holding a mix of both — which is what a workspace usually is — gets the better
+source per subtree.
+
+**The report says which source it used. Repeat that.** A walk only knows a fixed
+skip list where git knows the project's own ignore rules, so the two do not cover
+the same ground, and a coverage claim that hides the difference is worth less than
+no claim. It reports files whose name matches, the declarations it can see —
+JavaScript, TypeScript, Vue and Svelte, PowerShell, Python, shell, Go, Rust,
+C#/Java/Kotlin/Swift, Ruby, and CSS classes, custom properties and mixins — and
+markdown headings. Anything else is matched on filename alone, so say so rather
+than reporting a clean sweep.
+
+Declarations whose **name** carries the term are listed before ones that only
+share a path with it; when both kinds appear, the heading says how many of each.
+The list is capped, so on a large repository the tail is cut — if the count is
+far above the cap, say so rather than treating what you see as the whole answer.
+
 [Back to the index](../../README.md) · [Back to the front page](../../../README.md)

@@ -141,6 +141,11 @@ Quote what came back. It reports declarations rather than filename matches for
 the languages it knows; anything else falls back to filename alone, so say so
 rather than reporting a clean sweep.
 
+**Repeat the `source:` line.** It says whether the scan read `git ls-files`
+or walked the directory, per subtree in a workspace — a walk knows a fixed skip
+list where git knows the project's own ignore rules, so the two do not cover
+the same ground (`scripts/survey.js:403-413`).
+
 **"Nothing matched" is a finding.** Say which terms were tried — the next person
 needs to know a synonym was already ruled out.
 
