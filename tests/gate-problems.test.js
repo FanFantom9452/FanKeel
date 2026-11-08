@@ -15,7 +15,7 @@ const TICKS = '```';
 const ROUTE = ['survey', 'plan', 'build', 'verify', 'land'];
 
 const gate = (one, two) => ({
-    questions: [{ header: 'Plan→Build', question: 'Plan -> Build | fankeel : t　要進 build 嗎？', multiSelect: false,
+    questions: [{ header: 'Plan→Build', question: 'Plan -> Build | fankeel : t，要進 build 嗎？', multiSelect: false,
         options: [{ label: one, description: 'a' }, { label: two, description: 'b' }, { label: '暫停', description: 'c' }] }],
     next: 'pause here',
 });

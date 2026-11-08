@@ -656,7 +656,7 @@ test('plan page: a plan report handing over a workflow gets no page: line from a
 // back on one line that parses as they are, multiSelect filled the way
 // hooks/gate.js reads it; a gate that fails readGate's own checks says why on a `no questions:` line.
 const GATE_TICKS = '`'.repeat(3);
-const CRLF_GATE = { questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t', options: [{ label: 'Go to Design (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'design' };
+const CRLF_GATE = { questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options: [{ label: 'Go to Design (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'design' };
 
 test('a CRLF handoff prints its gate questions on one line that parses', async () => {
     const f = fixture({ stage: 'survey', moves: [['survey', 1]] });

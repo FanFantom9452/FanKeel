@@ -18,7 +18,7 @@ function setup(options) {
     const root = tmp('fankeel-await-gate-rules-');
     registry.writeSession(root, SID, { task: 't', stage: 'survey', route: 'survey,design', active: true, started: '2026-11-06T04:36:43.000Z' });
     const handoff = path.join(root, 'survey.md');
-    const gate = { next: 'design', questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t', options, multiSelect: false }] };
+    const gate = { next: 'design', questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options, multiSelect: false }] };
     fs.writeFileSync(handoff, 'report\n\n' + TICKS + 'json gate\n' + JSON.stringify(gate) + '\n' + TICKS + '\n');
     return { root, handoff };
 }

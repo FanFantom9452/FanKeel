@@ -16,7 +16,7 @@ const doc = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'ga
 const ROUTE = ['survey', 'design', 'plan', 'build', 'land'];
 
 const gate = (n, header) => ({
-    questions: [{ header: header || gateHeader('Plan', 'Build'), question: 'Plan -> Build | fankeel : t 要進 build 嗎？', multiSelect: false,
+    questions: [{ header: header || gateHeader('Plan', 'Build'), question: 'Plan -> Build | fankeel : t，要進 build 嗎？', multiSelect: false,
         options: [{ label: 'Go to Build', description: 'a' }, { label: 'Stay in Plan', description: 'b' }, { label: '暫停', description: 'c' }, { label: '其他', description: 'd' }, { label: '再多', description: 'e' }].slice(0, n) }],
     next: 'pause here',
 });
@@ -42,7 +42,7 @@ test('the AskUserQuestion limits the doc states are the ones gate-check holds', 
     // the destination alone is accepted and the full move is refused for width.
     const move = (from, to, header) => {
         const g = gate(3, header);
-        g.questions[0].question = from + ' -> ' + to + ' | fankeel : t 要進嗎？';
+        g.questions[0].question = from + ' -> ' + to + ' | fankeel : t，要進嗎？';
         g.questions[0].options[0].label = 'Go to ' + to;
         return gateProblems(g, to.toLowerCase(), ROUTE);
     };

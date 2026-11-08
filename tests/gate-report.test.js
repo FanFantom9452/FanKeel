@@ -18,7 +18,7 @@ const TASK = path.join(ROOT, 'scripts', 'task.js');
 const MINE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const TICKS = '`'.repeat(3);
 
-const GATE_Q = [{ question: 'Design -> Plan | fankeel : t　照這個做法？', header: 'Design→Plan', multiSelect: false, options: [
+const GATE_Q = [{ question: 'Design -> Plan | fankeel : t，照這個做法？', header: 'Design→Plan', multiSelect: false, options: [
     { label: 'Go to Plan (Recommended)', description: 'a' }, { label: 'Stay in Design', description: 'b' }, { label: '暫停', description: 'c' }] }];
 
 function seed(agents) {

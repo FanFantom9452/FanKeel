@@ -15,16 +15,16 @@ test('gateHeader is the move with an arrow, or the destination alone past twelve
 
 test('formatProblem takes the move as the header and refuses the bare stage', () => {
   const route = ['survey', 'plan', 'build', 'verify', 'land'];
-  assert.equal(formatProblem(gate('Survey→Plan', 'Survey -> Plan | fankeel : t', 'Go to Plan'), 'plan', route), null);
-  const bare = formatProblem(gate('Survey', 'Survey -> Plan | fankeel : t', 'Go to Plan'), 'plan', route);
+  assert.equal(formatProblem(gate('Survey→Plan', 'Survey -> Plan | fankeel : t，要進 plan 嗎？', 'Go to Plan'), 'plan', route), null);
+  const bare = formatProblem(gate('Survey', 'Survey -> Plan | fankeel : t，要進 plan 嗎？', 'Go to Plan'), 'plan', route);
   assert.equal(bare.at, 'questions[0].header');
   assert.match(bare.detail, /Survey→Plan/);
 });
 
 test('past twelve columns the header is the destination alone', () => {
   const route = ['survey', 'design', 'build'];
-  assert.equal(formatProblem(gate('→Design', 'Survey -> Design | fankeel : t', 'Go to Design'), 'design', route), null);
-  assert.equal(formatProblem(gate('Survey→Design', 'Survey -> Design | fankeel : t', 'Go to Design'), 'design', route).at, 'questions[0].header');
+  assert.equal(formatProblem(gate('→Design', 'Survey -> Design | fankeel : t，要進 design 嗎？', 'Go to Design'), 'design', route), null);
+  assert.equal(formatProblem(gate('Survey→Design', 'Survey -> Design | fankeel : t，要進 design 嗎？', 'Go to Design'), 'design', route).at, 'questions[0].header');
 });
 
 test('the question is checked before the header, so a gate wrong on both is reported on the question', () => {

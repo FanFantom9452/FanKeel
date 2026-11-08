@@ -17,7 +17,7 @@ const gate = (question) => ({
 });
 
 test('a one-line stem passes, a stem with a line break is refused at the question', () => {
-    assert.deepEqual(gateProblems(gate('Plan -> Build | fankeel : t 要進 build 嗎？'), 'build', ROUTE), []);
+    assert.deepEqual(gateProblems(gate('Plan -> Build | fankeel : t，要進 build 嗎？'), 'build', ROUTE), []);
     for (const q of ['Plan -> Build | fankeel : t\n背景：很長', 'Plan -> Build | fankeel : t\r\n背景']) {
         const all = gateProblems(gate(q), 'build', ROUTE);
         assert.equal(all[0].at, 'questions[0].question');

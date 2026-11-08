@@ -17,7 +17,7 @@ const gateOf = (s) => ({
 });
 // A gate-19 first question (lib/handoff.js formatProblem) at `from`, moving to `to`.
 const formatted = (g, from, to) => {
-  Object.assign(g.questions[0], { header: gateHeader(from, to), question: stageWord(from) + ' -> ' + stageWord(to) + ' | fankeel : t　？' });
+  Object.assign(g.questions[0], { header: gateHeader(from, to), question: stageWord(from) + ' -> ' + stageWord(to) + ' | fankeel : t，要進嗎？' });
   g.questions[0].options[1].label = 'Stay in ' + stageWord(from);
   return g;
 };

@@ -34,7 +34,7 @@ function seed(stage, extra) {
 }
 
 const questionsFor = (head, next, one, two, text) => [{
-    question: text || (head + ' -> ' + next + ' | fankeel : t　可以進 ' + next.toLowerCase() + ' 嗎？'),
+    question: text || (head + ' -> ' + next + ' | fankeel : t，可以進 ' + next.toLowerCase() + ' 嗎？'),
     header: head + '→' + next, multiSelect: false,
     options: [{ label: one, description: 'a' }, { label: two, description: 'b' }, { label: '暫停', description: 'c' }],
 }];
