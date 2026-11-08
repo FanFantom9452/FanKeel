@@ -249,17 +249,13 @@
             + '<p class="pv-where"><i class="hatchsw" aria-hidden="true"></i><span>' + loc('focus.where', '回答在 Claude Desktop 那邊給；這頁只讓你看清楚要核准什麼，不收答案。') + '</span></p></div></section>';
         return ask + focusReportHtml(s, g, tasks);
     }
-    // The gate page's free-text answer: offered when the station is served and
-    // the hook holds exactly one question (POST /answer maps every question
-    // asked to an answer, so a second question could not be answered by one
-    // string). The POST is the one the floating gate makes, to /answer.
+    // The gate page's answer: offered when the station is served and the hook holds the gate. POST
+    // /answer takes one map from every question asked to its answer and refuses a partial one
+    // (scripts/station.js), so the frame hands send() the whole map at once.
     function focusAnswerOf(st, s) {
         var qs = s && s.pending && s.pending.questions;
-        if (!st.serve || !s.root || !qs || qs.length !== 1) return null;
-        var question = qs[0].question;
-        return { question: question, send: function (text) {
-            var answers = {};
-            answers[question] = text;
+        if (!st.serve || !s.root || !Array.isArray(qs) || !qs.length) return null;
+        return { questions: qs.map(function (q) { return q && q.question; }), send: function (answers) {
             var form = new URLSearchParams();
             form.set('nonce', st.nonce || '');
             form.set('root', s.root);

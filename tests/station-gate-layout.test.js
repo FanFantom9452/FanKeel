@@ -49,33 +49,17 @@ test('stem and label are bold, the description is regular and quieter', () => {
     assert.match(rule('.gt-d'), /color:var\(--ink2\)/);
 });
 
-test('the question card runs stem, options, status line, free answer, next step', () => {
-    const G = boot();
+test('the question card runs stem, options, status line, free answer, send, next step', () => {
     const asked = { question: 'Go to build?', send() {} };
-    const html = G.frame(args({ answer: asked }));
+    const html = boot().frame(args({ answer: asked }));
     const at = (s) => { const i = html.indexOf(s); assert.ok(i >= 0, s); return i; };
-    const order = ['class="dcard-h"', '<h2 class="gt-q">', 'class="gt-opts"', 'class="gq-cd"', 'data-block="gate-free"', 'class="gt-next"'].map(at);
+    const order = ['class="dcard-h"', 'data-block="gate-stem"', 'data-block="gate-options"', 'class="gq-cd"', 'data-block="gate-free"', 'data-block="gate-send"', 'class="gt-next"'].map(at);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     assert.ok(html.includes('id="gq-line"'));
 });
 
-// Rules 3 and 6 of the layout doc already hold in the code and are pinned here:
-// gate-frame.js option() opens a description unless the reader closed it
-// (`st.more[n] !== false`) and draws it inside the same .gq-b after the label;
-// the pick button is the bordered .gq-pick, filled only for .is-rec and
-// [aria-pressed="true"] (gate-frame.css), with its number key in a <kbd>.
-test('descriptions start open under their label, and only the recommended or pressed pick button is filled', () => {
-    const G = boot();
-    const html = G.frame(args());
-    assert.ok(!/id="gq-d-\d" hidden/.test(html), 'no description starts closed');
-    assert.ok(html.includes('data-gq-more="1" aria-expanded="true"'));
-    assert.match(html, /data-gq-pick="1" aria-pressed="false">選這個<kbd>1<\/kbd>/);
-    assert.match(rule('.gq-pick'), /border:1px solid var\(--rule2\)/);
-    assert.doesNotMatch(rule('.gq-pick'), /background:var\(--keel\)/);
-    assert.match(rule('.gt-opts .is-rec .gq-pick,.gq-pick[aria-pressed="true"]'), /background:var\(--keel\)/);
-});
-
-test('inside an option the label comes first and its description follows in the same body', () => {
+test('inside an option the input and label come first and the description follows, its lead at L3', () => {
     const html = boot().frame(args());
-    assert.match(html, /<div class="gq-b"><button type="button" class="gt-more"[^>]*><span class="gt-l">[^<]*(?:<span class="gt-rec">[^<]*<\/span>)?<\/span>[\s\S]*?<\/button><p class="gt-d" id="gq-d-1">Approve the plan and start build\.<\/p><\/div>/);
+    assert.match(html, /<label class="gs-hit"><input class="gs-in" type="radio"[^>]*><span class="gs-rd" aria-hidden="true"><\/span><span class="gt-l">build<span class="gt-rec">[^<]*<\/span><\/span><\/label><div class="gs-desc" data-block="gate-desc"><p class="gt-d gs-lead">Approve the plan and start build\.<\/p><\/div>/);
+    assert.ok(!html.includes('data-gq-pick'), 'no pick button per option');
 });

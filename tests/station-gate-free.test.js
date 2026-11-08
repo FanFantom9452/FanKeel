@@ -13,7 +13,8 @@ const SID = 'dddddddd-4444-4444-8444-444444444444';
 const S = { id: SID, task: 'Gate free', project: 'fankeel', state: 'live', stage: 'plan', route: ['survey', 'plan', 'build', 'land'], gateAt: 1 };
 const GATE = { stage: 'plan', gate: { questions: [{ question: 'Go to build?', header: 'plan', options: [{ label: 'build', description: 'd' }] }] } };
 const boot = () => page(['gate-frame.js'], { sessions: [S] }).M['gate-frame.js'];
-const asked = (sent) => ({ question: 'Go to build?', send: (t) => sent.push(t) });
+// The map is built inside the page's vm context; a JSON round trip brings it into this realm.
+const asked = (sent) => ({ question: 'Go to build?', send: (a) => sent.push(JSON.parse(JSON.stringify(a))) });
 const args = (answer) => ({ session: S, gate: GATE, tasks: [], reportHtml: '', shellsHtml: '', answer });
 
 test('no answer, no field: the side column is unchanged', () => {
@@ -49,15 +50,16 @@ test('typed text survives the repaint, and belongs to this gate only', () => {
     assert.ok(!G.frame(Object.assign(args(asked([])), { gate: other })).includes('my own answer'));
 });
 
-test('send hands the trimmed text to the page, and an empty field sends nothing', () => {
+test('send hands the page a map of the question to the trimmed text, and an empty field sends nothing', () => {
     const G = boot(), D = fakeDoc('  hello  '), sent = [];
     G.listen(D);
     G.frame(args(asked(sent)));
     D.on.click({ target: inside('[data-gq-send]') });
-    assert.deepEqual(sent, ['hello']);
+    assert.deepEqual(sent, [{ 'Go to build?': 'hello' }]);
+    G.say('bad', '409');
     D.box.value = '   ';
     D.on.click({ target: inside('[data-gq-send]') });
-    assert.deepEqual(sent, ['hello']);
+    assert.equal(sent.length, 1);
 });
 
 test('say() keeps the sent line through a repaint, and a refusal gives the button back', () => {
@@ -85,49 +87,33 @@ test('the page text has English, the CSS has the rules, and gate-frame still nev
 const PICKG = { stage: 'plan', gate: { questions: [{ question: 'Go to build?', header: 'plan', options: [{ label: 'build (Recommended)', description: 'd' }, { label: 'wait' }] }] } };
 const pargs = (answer) => Object.assign(args(answer), { gate: PICKG });
 
-test('with an answer, pick(n) sends the raw label, suffix kept, and the hint says so', () => {
+test('with an answer a pick only marks, and send carries the raw label, suffix kept', () => {
     const G = boot(), sent = [];
     G.frame(pargs(asked(sent)));
-    assert.equal(G.pick(1), true);
-    assert.deepEqual(sent, ['build (Recommended)']);
-    assert.match(G.frame(pargs(asked(sent))), /data-gq-pick="2"[^>]*disabled/);
-    assert.ok(G.frame(pargs(asked(sent))).includes('已當成答案送出'));
+    assert.equal(G.pick(0, 1), true);
+    assert.deepEqual(sent, []);
+    assert.ok(G.frame(pargs(asked(sent))).includes('會送出「build」'));
+    assert.equal(G.send(), true);
+    assert.deepEqual(sent, [{ 'Go to build?': 'build (Recommended)' }]);
+    assert.match(G.frame(pargs(asked(sent))), /value="2" data-gq-in="0" disabled/);
 });
 
-test('with an answer, the click on 選這個 and the key send that option once; a second pick posts nothing', () => {
-    const G = boot(), D = fakeDoc(''), sent = [];
-    G.listen(D);
-    G.frame(pargs(asked(sent)));
-    D.on.click({ target: inside('[data-gq-pick]', { getAttribute: () => '2' }) });
-    assert.deepEqual(sent, ['wait']);
-    G.say('ok', 'answered');
-    D.on.keydown({ key: '1', target: {} });
-    G.pick(1);
-    assert.deepEqual(sent, ['wait']);
-});
-
-test('a failed send lets the reader pick again', () => {
+test('a failed send lets the reader pick again and send once more', () => {
     const G = boot(), sent = [];
     G.frame(pargs(asked(sent)));
-    G.pick(2);
+    G.pick(0, 2);
+    G.send();
     G.say('bad', '409');
-    G.pick(1);
-    assert.deepEqual(sent, ['wait', 'build (Recommended)']);
-});
-
-test('the key sends the option label', () => {
-    const G = boot(), D = fakeDoc(''), sent = [];
-    G.listen(D);
-    G.frame(pargs(asked(sent)));
-    D.on.keydown({ key: '1', target: {} });
-    assert.deepEqual(sent, ['build (Recommended)']);
+    G.pick(0, 1);
+    G.send();
+    assert.deepEqual(sent, [{ 'Go to build?': 'wait' }, { 'Go to build?': 'build (Recommended)' }]);
 });
 
 test('without an answer a pick only marks: nothing is sent and the Desktop line stays', () => {
     const G = boot();
-    const html0 = G.frame(pargs(null));
-    assert.ok(html0.includes('Claude Desktop'));
-    assert.equal(G.pick(1), true);
+    assert.ok(G.frame(pargs(null)).includes('Claude Desktop'));
+    assert.equal(G.pick(0, 1), true);
     const html = G.frame(pargs(null));
-    assert.ok(html.includes('你選了「build」，到 Claude Desktop 回答'));
+    assert.ok(html.includes('Claude Desktop') && html.includes(' checked'));
+    assert.equal(G.send(), false);
 });

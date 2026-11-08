@@ -45,15 +45,15 @@ test('station.js no longer draws the focus page, and focusBoot paints FK_FOCUS',
     assert.match(src, /^    \/\/ ---- the focus page: /m, 'the section marker stays');
 });
 
-test('the gate frame is handed an answer only when served with one question', () => {
+test('the gate frame is handed an answer naming every question the hook holds, only when served', () => {
     const { M, win } = page(['focus-page.js'], {});
     const F = M['focus-page.js'];
     let got = null;
     win.FK_GATE = { frame(o) { got = o; return '<main data-block="gate-frame"></main>'; } };
-    const held = Object.assign({}, ROW, { root: 'F:/ws', pending: { questions: [{ question: 'Go on to design?' }] } });
+    const held = Object.assign({}, ROW, { root: 'F:/ws', pending: { questions: [{ question: 'Go on to design?' }, { question: 'And the docs?' }] } });
     const details = { [SID]: { tasks: [], gate: GATE } };
     assert.equal(F.page({ serve: true, nonce: 'n1', sessions: [held] }, details, { id: SID, tab: 'gate' }), '<main data-block="gate-frame"></main>');
-    assert.equal(got.answer.question, 'Go on to design?');
+    assert.deepEqual([...got.answer.questions], ['Go on to design?', 'And the docs?']);
     assert.equal(typeof got.answer.send, 'function');
     F.page({ serve: false, sessions: [held] }, details, { id: SID, tab: 'gate' });
     assert.equal(got.answer, null);

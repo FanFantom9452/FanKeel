@@ -13,18 +13,17 @@ const boot = (extra) => { const p = page(['gate-frame.js'], { sessions: [S] }); 
 const args = (session, answer) => ({ session, gate: GATE, tasks: [], reportHtml: '<p>R</p>', shellsHtml: '', answer });
 const asked = { question: 'Go to build?', send() {} };
 
-test('a session with neither gateAt nor pending draws one column and no side', () => {
+test('a session with neither gateAt nor pending draws the report alone: no card, no bar back', () => {
     const html = boot().frame(args(S, null));
-    assert.doesNotMatch(html, /gt-side/);
-    assert.doesNotMatch(html, /data-block="gate-question"/);
-    assert.match(html, /<div class="gt-grid gt-one" data-block="gate-columns">/);
+    assert.doesNotMatch(html, /data-block="gate-question"|data-block="gate-jump"|gt-side/);
+    assert.match(html, /<div class="gt-read" data-block="gate-reading"><div class="gt-main" data-block="gate-main">/);
 });
 
-test('gateAt, or a pending gate, keeps the side column', () => {
+test('gateAt, or a pending gate, draws the card above the report and the bar back', () => {
     const waiting = boot().frame(args(Object.assign({}, S, { gateAt: 1 }), null));
-    assert.match(waiting, /<aside class="gt-side"/);
-    assert.doesNotMatch(waiting, /gt-one/);
-    assert.match(boot().frame(args(Object.assign({}, S, { pending: { questions: [] } }), null)), /<aside class="gt-side"/);
+    assert.ok(waiting.indexOf('data-block="gate-question"') < waiting.indexOf('data-block="gate-reading"'));
+    assert.match(waiting, /data-block="gate-jump"/);
+    assert.match(boot().frame(args(Object.assign({}, S, { pending: { questions: [] } }), null)), /data-block="gate-question"/);
 });
 
 test('the free answer has a mic only where SpeechRecognition exists', () => {
