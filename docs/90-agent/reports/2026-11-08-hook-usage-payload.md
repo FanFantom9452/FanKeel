@@ -5,7 +5,7 @@ last_verified: 2026-11-08
 
 # 2.1.319 hook payload 的 usage 形狀（11-08）
 
-結論：2.1.319 的 Stop／SessionEnd payload 不帶 `context_window`（也不帶 `usage`、`message.usage`、`model`），`fromPayload` 的三種形狀在 hook 裡一種都拿不到；`context_window.current_usage` 是快照還是累計只能從 statusline payload 量，statusline 待量。
+結論：2.1.319 的 Stop／SessionEnd payload 不帶 `context_window`（也不帶 `usage`、`message.usage`、`model`），`fromPayload` 的三種形狀在 hook 裡一種都拿不到；`context_window.current_usage` 是最近一次 API 呼叫的快照、不是累計（見〈statusline payload〉一節）。
 
 來源：TODO station-81；`lib/hookusage.js` `fromPayload` 認三種形狀（`payload.usage`、`payload.message.usage`、`payload.context_window.current_usage`），第三種在 11-07 的 build 沒有實測過（.fankeel/build/task-20261107T175528/build-e-g1.md:12）。
 
@@ -51,6 +51,20 @@ r2.json 的 `usage` 與 transcript 第 2 輪那筆（`msg_011CgpceN4uSJnPAStMbtn
 
 這次的 `transcript_path` 存在（兩輪跑完後讀到），對這個 session `hooks/stop.js:58` 的 `hasTranscript` 為真，根本不會呼叫 `fromPayload`，用量交給 `hooks/leave.js` 讀 transcript。這次沒繼承 `CLAUDE_CODE_CHILD_SESSION`，transcript 照常寫進使用者目錄 .claude/projects 下以 cwd 命名的資料夾、以 session id 為檔名（路徑見上）；station-77 說的「沒有 transcript」這次沒有重現，而 hook 觸發當下檔案是否已在沒有記錄。
 
-快照或累計的問題只剩 statusline payload 的 `context_window.current_usage` 能回答。
+快照或累計的問題由下一節 statusline payload 回答。
 
-statusline 待量：見下一節。
+## statusline payload（互動，2.1.319）
+
+方法：互動式 Claude Code 2.1.319、model haiku（Haiku 5.5），以 `--settings` 指向一個只含 `statusLine` 指令的檔案，該指令把每次 stdin payload 追加到 jsonl，未改使用者的 settings.json，`CLAUDE_CODE_CHILD_SESSION` 已清除；與計畫不同的是沒有分兩次輸入——終端工具一次只能打一行，所以用一個 prompt 在同一個行程裡跑出兩次 API 呼叫（約 300 字短文加一次 Bash `echo`，再回只有 `OK` 的一句）。
+
+數字（依序；回應前的列 `current` 為 null、總數為 0）：
+
+| 列 | total_input | total_output | current.input | current.output | cache_creation | cache_read |
+|---|---|---|---|---|---|---|
+| 第 1 次呼叫，串流中 | 39717 | 8 | 2 | 8 | 39715 | 0 |
+| 第 1 次呼叫，結束 | 39717 | 964 | 2 | 964 | 39715 | 0 |
+| 第 2 次呼叫 | 42919 | 4 | 2 | 4 | 3202 | 39715 |
+
+判定：`current_usage` 是最近一次 API 呼叫的快照，不是累計：output_tokens 由 964 降到 4；同一次呼叫內串流期間會增長（8 → 964）。另外，名稱雖叫 `total_output_tokens`，這幾列裡它也掉到 4，追的是最近一次呼叫而非累計；`total_input_tokens` 等於當次呼叫的 input + cache_creation + cache_read（39717、42919）。
+
+對 `lib/hookusage.js` `fromPayload` 第三種形狀的結論：一個 turn 只有一次 API 呼叫時，快照即該次用量，取一次是對的；但 turn 內有多次呼叫（含工具呼叫）時只會量到最後一次，前面的呼叫漏算，而串流中取樣的列 output 只是部分值，且因 id 是 `current_usage` 的雜湊，同一次呼叫的串流列與結束列會被當成兩筆重複計入——所以第三種形狀只在「每 turn 一次呼叫、且在呼叫結束後取樣」時正確，否則會少算或重複算。目前 Stop／SessionEnd hook 不帶 `context_window`，這條路實際不會被走到，故未改程式。
