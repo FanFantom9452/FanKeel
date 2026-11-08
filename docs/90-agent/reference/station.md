@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-10-30
-source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js
+source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
 ---
 
 # The station
@@ -1518,7 +1518,13 @@ tailnet `/` answers 303 to `/m`, and `/m`, its manifest, its icon, `/sw.js`,
 `GET /station/phone.json?id=<session>` is one session's conversation screen:
 `state` (`gate`, `holding`, `running`, `background`, `idle`), `attached`,
 `waiting`, the last 50 `chat` lines, the held `gate`, the `diagrams` of the gate's report (`{ line, code }` for each mermaid fence, `[]` with no gate; `diagramsOf` in lib/mobile.js), the `background` items, `holdUntil`, `context` (`tokens` from lib/context.js's `inspect` of the transcript, `at` the profile's `compact.at`, `window` null: only the pane hears the engine's window) and `limits` (the newest `five`, `fiveResets`, `seven`, `sevenResets` in .fankeel/build/limits/<id>.jsonl, the resets in epoch ms), from `lib/mobile.js`'s `phoneModel` over `lib/phone.js`'s files, 404
-for a session not on this station. The phone acts on a session with `POST
+for a session not on this station.
+
+The held `gate` also carries `page`: the gate page route below for the design report's mockup — `lib/gatereport.js` takes `parts.mockup.path` from the report's `spec:` — when that path is an `.html` page under `.fankeel/build/`, and null otherwise (`mockupHref` in `lib/gatepage.js`, called from `phoneModel` in `lib/mobile.js`). The /m 關卡 pane links it when the links it already draws do not include it (`assets/station/mobile.js:1315`). Every url in a gate question, in an option's description and in a chat line that points at 127.0.0.1 or localhost with `.fankeel/build/` in its path is rewritten to the same route (`rewriteLinks`), so a page `scripts/tune.js` printed for this machine opens on a phone too; any other url is left as written.
+
+`GET /station/page/<session>/<path>` serves the gate's mockup page and the files it loads, so a paired phone on the tailnet can open what `scripts/tune.js` serves on 127.0.0.1 only (`lib/gatepage.js`, docs/90-agent/todo/phone-html-2.md). `<session>` is a session id (`[0-9A-Za-z-]+`) and `<path>` the file's path from that session's project root, each segment percent-encoded (`pagePath`), so a relative link in the page resolves to the file it names on disk. The root is the one of the registry that holds the session, never taken from the request. Under `.fankeel/build/` the route serves html, css and the image and font types in `TYPES`; elsewhere in the project only a `.css`, and none in a hidden directory or node_modules; a path with a backslash or a NUL, or one that leaves the root through `..` or a symlink, is out (`pageFile`). Anything refused is 404 `no such page for that session`. The answer carries `content-security-policy: script-src 'none'` (`CSP`), `x-content-type-options: nosniff` and `cache-control: no-store`: the page is view only, so it has no tune overlay and a mockup's own script never runs with a paired phone's cookie. `remote.policy` has no row for the route, so through the tailnet it is `device` — 401 without a paired phone's cookie — and from this machine it is answered as it is.
+
+The phone acts on a session with `POST
 /phone/attach`, `POST /phone/detach` and `POST /phone/say` (`root`, `id`, and
 `text` for say): all three answer 404 for a root or id not on this station;
 attach refuses a session that is not live (409); say refuses empty text or
