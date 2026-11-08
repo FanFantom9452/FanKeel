@@ -85,6 +85,17 @@ test('ties go by file order, not by id', async () => {
     assert.ok(boxes.get('b').y < boxes.get('a').y, 'b was written first');
 });
 
+test('ties go by file order in a cycle too, not by id', async () => {
+    const { parse } = await mod('core/format.js');
+    const { layout } = await mod('geometry/layout.js');
+    const boxes = layout(parse(board('LR', [
+        '{"node":"s","in":"v","label":"s","to":["b","a"]}',
+        '{"node":"b","in":"v","label":"b","to":["a"]}',
+        '{"node":"a","in":"v","label":"a","to":["b"]}',
+    ])), 'v');
+    assert.ok(boxes.get('b').x < boxes.get('a').x, 'b was written first');
+});
+
 test('a view with no lane lays out as layout always did', async () => {
     const { parse } = await mod('core/format.js');
     const { layout, arrangeView } = await mod('geometry/layout.js');

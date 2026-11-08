@@ -26,7 +26,7 @@ test('an answer draws the field and the send button under the options', () => {
     const html = boot().frame(args(asked([])));
     assert.match(html, /<form class="gt-free" data-block="gate-free"[\s\S]*<textarea id="gq-free" class="gt-free-t" data-gq-free rows="3"[^>]*><\/textarea>/);
     assert.ok(html.includes('data-gq-send'));
-    assert.ok(html.indexOf('class="gt-opts"') < html.indexOf('data-block="gate-free"'));
+    assert.ok(html.indexOf('data-block="gate-options"') >= 0 && html.indexOf('data-block="gate-options"') < html.indexOf('data-block="gate-free"'));
     assert.ok(html.includes('id="gq-sent"'));
 });
 
