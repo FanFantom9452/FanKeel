@@ -14,6 +14,9 @@ const docs = require('../lib/docs.js');
 const { posix } = require('../lib/tracked.js');
 const page = require('../lib/judgepage.js');
 const askhuman = require('../lib/askhuman.js');
+const serve = require('../lib/serve.js');
+const profile = require('../lib/profile.js');
+const gatepage = require('../lib/gatepage.js');
 
 const STATION_CSS = path.join(__dirname, '..', 'assets', 'station', 'station.css');
 
@@ -114,6 +117,15 @@ function writePage(file) {
     });
 }
 
+// The page's fixed address on the station: its origin from serve.json when a
+// station is recorded, else the route alone. The route is relative to the
+// registry root, the base lib/gatepage.js serves from.
+function stationUrl(root, session, configDir, htmlFile) {
+    const rec = serve.readServeRecord(configDir || profile.configDirOf());
+    const origin = rec && typeof rec.url === 'string' ? rec.url.replace(/\/+$/, '') : '';
+    return origin + gatepage.pagePath(session, posix(path.relative(root, htmlFile)));
+}
+
 function record(opts) {
     if (!opts.session) fail('--session <id> is required: the record names the session that asked.');
     if (!opts.brief || !opts.slug || !opts.answer === !opts.transcript) fail('record needs --brief <path>, --slug <a-z0-9-> and one of --answer <path|-> or --transcript <agent-<id>.jsonl>.');
@@ -177,8 +189,13 @@ function record(opts) {
     ];
     // A judgement that asks a person is read on the page, so it is always paged.
     if (human) lines.push('questions: ' + JSON.stringify(askhuman.questionsOf(asks)));
-    if (!human && !page.wantsHtml(brief)) return lines.join('\n');
-    return writePage(file).then((out) => lines.concat((human ? 'page: ' : 'html: ') + out).join('\n'));
+    return writePage(file).then((out) => {
+        // html: only where the brief asked; the station line is for every record.
+        if (human) lines.push('page: ' + out);
+        else if (page.wantsHtml(brief)) lines.push('html: ' + out);
+        lines.push('station: ' + stationUrl(root, opts.session, mine.configDir, out));
+        return lines.join('\n');
+    });
 }
 
 // The answers the person gave AskUserQuestion, appended under `## 人類的回答`

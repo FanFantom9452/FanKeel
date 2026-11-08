@@ -36,7 +36,7 @@ test('record writes the file with six frontmatter keys, the brief and the answer
     const root = seed();
     const out = run(root, ['record', '--session', A, '--brief', 'brief.md', '--answer', 'answer.md', '--slug', 'ramp', '--model', 'fable'].map((a) => (a.endsWith('.md') ? path.join(root, a) : a)));
     assert.equal(out.code, 0, out.out);
-    const files = fs.readdirSync(path.join(root, 'docs', 'judgements'));
+    const files = fs.readdirSync(path.join(root, 'docs', 'judgements')).filter((f) => f.endsWith('.md'));
     assert.equal(files.length, 1);
     assert.match(files[0], /^\d{4}-\d{2}-\d{2}-ramp\.md$/);
     const text = fs.readFileSync(path.join(root, 'docs', 'judgements', files[0]), 'utf8');
@@ -56,7 +56,7 @@ test('a second record on the same slug is -2 and the first is byte-identical; st
     const args = ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--slug', 'ramp'];
     run(root, args.concat(['--answer', path.join(root, 'answer.md')]));
     const dir = path.join(root, 'docs', 'judgements');
-    const first = fs.readdirSync(dir)[0];
+    const first = fs.readdirSync(dir).find((f) => f.endsWith('-ramp.md'));
     const before = fs.readFileSync(path.join(dir, first));
     const second = run(root, args.concat(['--answer', '-']), 'pick: a\n');
     assert.equal(second.code, 0, second.out);
