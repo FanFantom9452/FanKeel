@@ -155,3 +155,53 @@ test('station.css no longer sets the board\'s SVG text to 11px muted', () => {
     assert.match(css, /^:where\(:not\(\.bd-svg\)\)>svg text\{font-family:var\(--f-ui\);fill:var\(--muted\);font-size:11px\}$/m);
     assert.doesNotMatch(css, /^svg text\{/m);
 });
+
+// Render review 2026-11-08: fitting the 15-node overview into the pane drew its
+// 14-unit labels at ~5px. A view opens at 80% from its left edge when a fit
+// would be smaller; the fit button still shows the whole board.
+test('a view too wide to read when fitted opens at 80% from its left edge', () => {
+    const { M } = page(['board-edit.js']);
+    const start = M['board-edit.js']._start;
+    assert.equal(start([0, 0, 400, 300], { width: 400, height: 300 }), null, 'a board that fits readable is fitted');
+    assert.equal(start([0, 0, 400, 300], { width: 0, height: 0 }), null, 'a pane not laid out decides nothing');
+    const vb = JSON.parse(JSON.stringify(start([10, 20, 4000, 120], { width: 1380, height: 540 })));
+    assert.deepEqual(vb, { x: 10, y: 20 - (540 / 0.8 - 120) / 2, w: 1380 / 0.8, h: 540 / 0.8, s: 0.8 });
+    assert.equal(start([0, 0, 4000, 2000], { width: 380, height: 300 }).y, 0, 'a board taller than the pane starts at its top');
+});
+
+test('a loaded board settles into the readable view; the next drawing keeps it', async () => {
+    const { M, win, doc } = page(['board-edit.js']);
+    const P = M['board-edit.js'];
+    const wide = '<svg viewBox="0 0 4000 120"><g data-id="a" data-type="node"><rect class="cr-shape"/></g></svg>';
+    win.fetch = () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ svg: wide, check: { ok: true, problems: [] }, changes: [], editable: false, root: 'v',
+        views: [{ id: 'v', title: 'Root', dir: 'LR', nodes: 1, lanes: 0, forks: 0, details: 0, svg: wide, legend: null }] })) });
+    const set = {}, pct = { textContent: '' };
+    const svg = { getAttribute: (k) => (k === 'viewBox' ? '0 0 4000 120' : null), setAttribute: (k, v) => { set[k] = v; }, querySelectorAll: () => [] };
+    const view = { querySelector: (s) => (s === 'svg' ? svg : s === '.bd-pct' ? pct : null), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1380, height: 540 }) };
+    const pane = { getAttribute: (k) => (k === 'data-bd' ? S.id + '/flow' : null), querySelector: (s) => (s === '[data-bd-view]' ? view : null) };
+    doc.querySelectorAll = (s) => (s === '[data-bd]' ? [pane] : []);
+    let done;
+    const drawn = new Promise((res) => { done = res; });
+    P.load(S, 'N1', () => done());
+    await drawn;
+    await new Promise((res) => setImmediate(res));
+    assert.equal(set.viewBox, '0 -277.5 1725 675');
+    assert.equal(pct.textContent, '80%');
+    const html = P.paneHtml(S);
+    assert.match(html, /viewBox="0 -277.5 1725 675"/, 'a later redraw draws the same view');
+    assert.match(html, />80%<\/button>/);
+});
+
+test('at phone width a toolbar group wraps inside the pane instead of running past it', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
+    const phone = /@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css)[1];
+    assert.match(phone, /^\s*\.bd-grp\{[^}]*flex-wrap:wrap[^}]*max-width:100%/m);
+});
+
+test('at phone width the jump menu and crumbs are 44px tall and the zoom buttons 8px apart; a pan selects no text', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'board-edit.css'), 'utf8');
+    assert.match(css, /^@media \(max-width:640px\)\{\.bd-crumbs\{[^\n]*\.bd-jump \.bd-cat\{[^}]*height:44px\}\.bd-crumb\{height:44px\}/m);
+    assert.match(/@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css)[1], /^\s*\.bd-zoom\{[^}]*gap:8px/m);
+    assert.match(css, /^\.bd-svg\.bd-view\{user-select:none\}$/m);
+    assert.match(css, /^\.bd-view input\{user-select:text\}$/m);
+});

@@ -106,6 +106,9 @@
   background:var(--inset) radial-gradient(circle,var(--rule2) 1px,transparent 1.6px) 0 0/22px 22px}
 .bd-view:focus-visible{box-shadow:inset 0 0 0 2px var(--keel)}
 .bd-view.panning{cursor:grabbing}
+/* a drag pans the board; without this it also selected the labels it crossed (render review 2026-11-08) */
+.bd-svg.bd-view{user-select:none}
+.bd-view input{user-select:text}
 .bd-svg.bd-view>svg{width:100%;height:100%;max-width:none;margin:0}
 .bd-view .bd-zoom .bd-ic{display:block;width:18px;height:18px;margin:0}
 .bd-view[data-tool="select"] [data-type="node"]{cursor:move}
@@ -127,10 +130,10 @@
 @media (max-width:640px){
   .bd-bar{padding:10px 12px;gap:8px}
   .bd-hint{padding:8px 12px}
-  .bd-grp{gap:8px}
+  .bd-grp{gap:8px;flex-wrap:wrap;max-width:100%;box-sizing:border-box}
   .bd-grp .bd-tool,.bd-zb{min-width:44px;width:auto;height:44px}
   .bd-grp .bd-cat,.bd-grp .bd-loop,.bd-pct{height:44px}
-  .bd-zoom{right:8px;bottom:8px;gap:4px}
+  .bd-zoom{right:8px;bottom:8px;gap:8px}
   .bd-svg.bd-view{height:clamp(280px,46vh,380px)}
 }
 @media (prefers-reduced-motion:reduce){.bd-grp .bd-tool,.bd-zb,.bd-pct{transition:none}}
@@ -155,7 +158,7 @@
 /* the "›" badge is a control: a ring when it has the focus */
 .bd-view .cr-badge{cursor:pointer;outline:none}
 .bd-view .cr-badge:focus-visible .cr-badge-hit{stroke:var(--keel);stroke-width:2.5}
-@media (max-width:640px){.bd-crumbs{padding:8px}.bd-jump{margin-inline-start:0;width:100%}.bd-jump .bd-cat{flex:1}}
+@media (max-width:640px){.bd-crumbs{padding:8px}.bd-jump{margin-block:0;margin-inline-start:0;width:100%}.bd-jump .bd-cat{flex:1;height:44px}.bd-crumb{height:44px}}
 @media (prefers-reduced-motion:reduce){.bd-crumb{transition:none}}
 /* design 2026-11-08 §7: the legend, an HTML strip under the canvas (data-block="board-legend") */
 :root{--lg-edge:#5b6461;--lg-badge:#015f98;--lg-bar:#3a4454;--lg-paper:#fbfcfc;--lg-lane:#eef1f4;--lg-lane2:#e6eaef;--lg-rule:#cbd2da}
