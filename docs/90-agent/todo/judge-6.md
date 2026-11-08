@@ -15,7 +15,7 @@ done:
 
 ## 完成紀錄
 
-docs/90-agent/records/2026-11.md#r-2026-11-02-30421c7e-3
+[任務紀錄](../records/2026-11.md#r-2026-11-02-30421c7e-3)
 
 - commit a75f2f1e
 - commit 25241f6a

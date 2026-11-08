@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash, Write, Agent]
 model: sonnet
 effort: medium
 status: current
-last_verified: 2026-10-21
+last_verified: 2026-11-09
 source_of_truth: lib/render.js
 ---
 

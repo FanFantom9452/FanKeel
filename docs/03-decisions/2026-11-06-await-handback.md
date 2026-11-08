@@ -7,7 +7,7 @@ last_verified: 2026-11-06
 
 一句話：`hooks/guard.js` 在同一 agent 已有存活的 `.await` 時，於起跑前擋掉第二個 `await.js --session`；`scripts/await.js` 改成等 brain 的 `SubagentHandback` 成功之後才印 handoff，並用 `hooks/gate.js` 同一套規則（`lib/stagegate.js` 的 `stageGate`）讀檔案現在的 gate。
 
-來由：task-20261106T043643。判決 docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md 的 G1 群組，收掉四則 TODO：已有 await 時別再開一個、await 安靜掛上既有等待、await 等 gate 過檢查才交接、照檔案最後的 gate 問而非副本。
+來由：task-20261106T043643。判決 docs/90-agent/judgements/2026-11-06-retro-all-decision-todos.md 的 G1 群組。收掉四則 TODO：已有 await 時別再開一個、await 安靜掛上既有等待、await 等 gate 過檢查才交接、照檔案最後的 gate 問而非副本。
 
 ## 決定
 

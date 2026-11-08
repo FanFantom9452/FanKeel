@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-22
+last_verified: 2026-11-09
 source_of_truth: this file is the index; each page below is its own source
 ---
 
@@ -420,7 +420,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 四條＋tune live：description 帶版本與 effort、gate 問法分情境（`preview` 驗證）、station 答 gate 先探測再做成 profile 設定、station 回放照 mockup 方向重畫、`tune.js` 能在真實頁面上逐塊調 | `docs/99-archive/2026-09-24-todo-four-design.md` — *built, 繁體中文* |
 | 那份設計的十一個 task（Task 8 跳過，記成 TODO） | `docs/99-archive/2026-09-24-todo-four.md` — *built, 繁體中文* |
 | Why fankeel explains itself with three silent, frame-driven canvas videos — quick start, the stages, the setup wizard — on a standalone page first and the station's `#/tour` later, recorded to MP4 from the same page | `docs/99-archive/2026-09-27-tour-design.md` — *built* |
-| The six tasks: the engine, three timelines, the player page and `scripts/tour-record.js` over DevTools and ffmpeg | `docs/99-archive/2026-09-27-tour.md` — *built* |
+| The six tasks: the engine, three timelines, the player page and the recorder over DevTools and ffmpeg | `docs/99-archive/2026-09-27-tour.md` — *built* |
 | Ready 四條＋兩個 lens：hook 的 git 掃描加 2.5s 上限、掃到的路徑記成弱證據 `seen`、profile `worktree` 開 per-session worktree、`task.js intends` 比對鄰居、reviewer 依 diff 加派 silent-failure／comment lens、audit 的 prompt lens | `docs/99-archive/2026-09-27-registry-lenses-design.md` — *built, 繁體中文* |
 | 那份設計的十三個 task，加上 verify 退回的 citation 修正 | `docs/99-archive/2026-09-27-registry-lenses.md` — *built, 繁體中文* |
 | nestedBrain 等檔再讀（spawnDepth 讀法）與 implementer 進 worktree：`ready --worktree`、`commit.js` cherry-pick、衝突重派一次、reset-first 到派工時的 HEAD | `docs/99-archive/2026-09-28-spawndepth-worktree-design.md` — *built, 繁體中文* |

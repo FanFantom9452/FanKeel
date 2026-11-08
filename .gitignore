@@ -1,6 +1,7 @@
 node_modules/
 .superpowers/
 .claude/worktrees/
+.claude-tmp-main-check/
 .impeccable/
 .claude/settings.local.json
 /tsconfig.json

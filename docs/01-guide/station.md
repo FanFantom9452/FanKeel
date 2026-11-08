@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-22
+last_verified: 2026-11-09
 source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, lib/station.js, lib/desktop.js
 ---
 

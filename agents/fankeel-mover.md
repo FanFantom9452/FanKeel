@@ -5,7 +5,7 @@ tools: [Read, Bash]
 model: sonnet
 effort: low
 status: current
-last_verified: 2026-10-21
+last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/render.js
 ---
 

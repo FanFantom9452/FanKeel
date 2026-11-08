@@ -82,7 +82,7 @@ unconditionally, and with `workflow` only when it had identifiers to work from.
 the printed surface instead of recalling a threshold.
 
 This is a **size** rule. The existing Workflow rule at
-`skills/fankeel/SKILL.md:906-913` is a **shape** rule — a fan-out whose output
+`skills/fankeel/SKILL.md:584` is a **shape** rule — a fan-out whose output
 feeds another fan-out. Both stand; they answer different questions, and the size
 one is the one nothing currently states.
 

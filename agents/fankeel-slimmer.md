@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: low
 status: current
-last_verified: 2026-10-19
+last_verified: 2026-11-09
 source_of_truth: scripts/input-check.js
 ---
 

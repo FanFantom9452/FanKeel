@@ -45,8 +45,7 @@ superseded_by: `docs/03-decisions/2026-09-27-todo-blocked-watch.md`
 - **plan 自己的缺陷三個**：`### under Ready` 測試只有一條條目會被 `vocabulary` 放過；
   `MAX_TITLE_WIDTH` 匯出了卻沒人 import；`tests/skills.test.js` 的錨點與
   `docs/02-architecture/pipeline.md:52` 那句沒有 task 點名。
-- **verify 的文件 reader** 在 14 頁裡找到 3 行：`docs/README.md:162-163`、
-  `skills/fankeel/SKILL.md:689`。adversary 推翻兩列證據（貼上的輸出被解碼、`due`
+- **verify 的文件 reader** 在 14 頁裡找到 3 行：`docs/README.md:162-163`。adversary 推翻兩列證據（貼上的輸出被解碼、`due`
   分支沒被跑到），都在 session 內用可失敗的檢查重立。
 - **audit 的 adversary** 找到 main 上本來就有的一句：land 第 4 步的延後條目說
   「`todo-check` fails the gate below」，但 todo-check 只在第 2 步跑。照使用者選的，

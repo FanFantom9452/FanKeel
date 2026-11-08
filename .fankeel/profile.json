@@ -8,7 +8,7 @@
     "build",
     "verify"
   ],
-  "guard": "deny",
+  "guard": "ask",
   "gate.station": "off",
   "gate.away": "off",
   "model.lang": "繁體中文",
@@ -18,5 +18,8 @@
   "agent.fankeel-reader.model": "sonnet",
   "compact.at": "350000",
   "dispatch.inflight": "unlimited",
-  "worktree": "bounded"
+  "worktree": "bounded",
+  "commit.format": "^(chore|docs|feat|fix|merge|test)(\\([^)]+\\))?:",
+  "sensitive.mode": "warn",
+  "init.skip": false
 }

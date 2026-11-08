@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-21
+last_verified: 2026-11-09
 source_of_truth: package.json, .claude-plugin/plugin.json, knip.json, scripts/todo-check.js, scripts/version.js, scripts/skills-check.js, scripts/stage-registry.js
 ---
 

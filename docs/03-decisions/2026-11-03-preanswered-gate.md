@@ -15,7 +15,7 @@ last_verified: 2026-11-04
 
 - `node scripts/task.js preanswer <stage>[=暫停]... --session <id>` 把 `preanswer = { answers, stops, at }` 寫進這個 session 的紀錄；`answers[<stage>]` 是 `Recommended`（只給站名時）或暫停選項的 label，其他 label 一律拒絕；`task` 與 `down` 清掉，profile 沒有對應的鍵。
 - 在 plan gate 核准之後、進下一站之前另問一題 `預答`（`lib/stages.js` 的 `preanswerRule`，進站時由 `task.js` 印一次），不併進 gate 本身。
-- 已預答的 gate：只有一題、是這站的 gate 時，`hooks/gate.js` 讀這站報告最後一個 `json gate` 區塊，問出去的選項 label 要跟它一致，且恰好一個 label 以 `(Recommended)` 結尾，就走 station 已有的 allow + `updatedInput.answers` 路徑帶那一項過，紀錄寫 `preanswered[<stage>] = { label, at }`；預答是暫停時帶暫停選項。沒有標 `(Recommended)`、標了不只一個、問的跟報告不一致、或題數不只一題，都照常問，不會退回 option one。11-04 以前寫下的紀錄（`verify=Land`）一律當 `Recommended` 讀。
+- 已預答的 gate：只有一題、是這站的 gate 時，`hooks/gate.js` 讀這站報告最後一個 `json gate` 區塊。問出去的選項 label 要跟它一致，且恰好一個 label 以 `(Recommended)` 結尾，就走 station 已有的 allow + `updatedInput.answers` 路徑帶那一項過，紀錄寫 `preanswered[<stage>] = { label, at }`。預答是暫停時帶暫停選項。沒有標 `(Recommended)`、標了不只一個、問的跟報告不一致、或題數不只一題，都照常問，不會退回 option one。11-04 以前寫下的紀錄（`verify=Land`）一律當 `Recommended` 讀。
 - 預答期間 `lib/guard.js` 的 `preanswerStop` 對四類 shell 指令回 `ask`：push（`git push`）、刪除（`rm`、`del`、`Remove-Item`、`git branch -d/-D`、`git reset --hard`、`land.js clean`）、land 的 merge（`git merge`、`land.js merge`、`gh pr merge`）、啟動外部程式（`Start-Process`、`start`、`-ComObject`、Office 與其他 GUI 程式）。類別清單是 `registry.PREANSWER_STOPS`。
 - 「spec 與 plan 沒列的手段」不做機械檢查，由進站規則承擔：要用就在站中另問 AskUserQuestion 等人，那種問題不會被預答。
 

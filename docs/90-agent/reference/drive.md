@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-15
+last_verified: 2026-11-09
 source_of_truth: scripts/drive.js, lib/handoff.js, lib/render.js
 ---
 
