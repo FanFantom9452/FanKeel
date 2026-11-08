@@ -882,12 +882,15 @@ or `<system-reminder`, is drawn as a collapsed row (`<details>`) with the report
 only, never as a user bubble; a row the person opened stays open while the same
 session is on screen.
 
-The gate page draws one column when no gate is held: `held` is true only when
-the session has `gateAt` or a `pending` file, and without it the grid gets
-`gt-one` and the question column is left out
-(`assets/station/gate-frame.js:340`, `var held = Boolean(s.gateAt || s.pending);`;
-`assets/station/gate-frame.js:342`, `(held ? '' : ' gt-one')`;
-`assets/station/gate-frame.css:39`, `.gt-grid.gt-one{grid-template-columns:minmax(0,1fr)}`).
+The gate page is always one column: `.gt-frame` is a flex column holding the
+head, then the question, then the report at full width
+(`assets/station/gate-frame.css:5`, `.gt-frame{...display:flex;flex-direction:column;...}`;
+`assets/station/gate-frame.js:488`, `head(s, stage) + (o.shellsHtml || '') + (held ? ask(...) : '')`).
+`held` is true only when the session has `gateAt` or a `pending` file
+(`assets/station/gate-frame.js:485`, `held = Boolean(s.gateAt || s.pending)`);
+without it the question block and the "back to the decision" bar
+(`assets/station/gate-frame.js:486`) are left out and only the head and report
+remain. The old `.gt-grid` and `gt-one` classes are gone.
 
 ### Filtering, and the two views
 
