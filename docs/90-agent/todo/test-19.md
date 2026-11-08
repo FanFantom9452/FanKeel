@@ -2,10 +2,11 @@
 label: test
 title: 整套：拆最長檔，再量並行數
 description: 整套已照 CPU 數並行（Node 預設 63 個 worker）；7 分鐘是被最長的單一測試檔卡住，不是 worker 不夠
-state: ready
+state: blocked
 link: tests/bench-projects.test.js
 group: 整套變快
-timing: if: 下次 land 前，或有人再抱怨整套太慢
+timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
+stamp: 2026-11-09
 ---
 
 來源：[docs/90-agent/judgements/2026-11-03-suite-parallel.md](../judgements/2026-11-03-suite-parallel.md)
@@ -19,3 +20,4 @@ timing: if: 下次 land 前，或有人再抱怨整套太慢
 2026-11-08 紅的原因：tests/brief.test.js:1086、1107、1136 三條三次都紅（各 9503、9503、9531 字，上限 9500），量到 9503 那份裡 worktree 路徑出現 7 次，這三次跑在 .claude/worktrees/agent-… 下，路徑多 42 字；沒有在主目錄 F:/ymlab/fankeel 重跑確認。其餘每次不同，單跑全綠，判為負載：第一次 tests/sensitive-add.test.js:96、tests/station-board-edit.test.js:84（fetch failed）；第二次 tests/resume.test.js:479、tests/sensitive-path.test.js:184；第三次 tests/away-queue.test.js:89、tests/dirty-timeout.test.js:54、tests/sensitive-add.test.js:86（away-queue 與 sensitive-add:86 的訊息是 git would not say what this commit carries）。
 2026-11-08 只在整套裡超過 90 秒的檔沒拆，是負載造成（量測時機器上另有 79 個 node 行程），整套／單跑秒數取自 e-measure.md：commit-worktree 599/79、sensitive-path 577/70、commit 533/44、task-control 387/51、weekly 382/29、todo-check 374/19、suite 370/27、ledger-render 359/23、sensitive-add 338/38、survey 326/41、task 316/70、commit-mode 282/43、residue 267/23、ledger-ranges 243/22、sensitive 236/21、orient-todo 233/17、land 230/15、weekly-git 230/22、residue-sweep 211/16、reviewcheck 199/13、tune 189/20、bench-projects 180/11、profile 171/10、bench-selftest-review-planted 168/16、bench 166/13、tracked 157/13、commit-format 156/12、orient 153/16、task-worktree 151/15、suite-owner 148/17、orient-todo-order 147/8、inject 125/23、docs-move 122/15、weekly-cost 121/10、docs-audit 116/6、brief 115/17、gate 112/18、suite-release 111/5、taskcard 111/6、bench-selftest-add-feature 107/6、map-behind 103/6、todo-check-folder 102/5、record-export 100/18、guard 98/13、weekly-collect 95/6、ab-build-verify 91/14。無法再拆：task-render-gate-review 裡那條 @slow 的 1 MB 測試單跑 100 秒。
 剩下的：完成條件三次都沒達到。牆鐘 711 到 841 秒（機器同時有 39 到 86 個其他 node 行程），4 分鐘以下要在無其他 session 的機器上才量得出來，這三次沒有量到；連續三次全綠沒有，brief.test.js 三條在 worktree 路徑下必紅，另有每次不同的負載紅；最長檔是 E 的 sensitive-path、commit-worktree 與 bench-role-reader-2；ab-build-verify 第二、三次超過 60 秒。下一步在主目錄、機器閒時重量一次，並決定 brief 上限要不要扣掉路徑長度。並行數上輪量過沒有收穫，不再做。
+2026-11-09 重新擋住：bench-projects 仍在，單跑 5.6 秒（12 條）；tests/brief.test.js 在主目錄單跑 83 條全綠，三條紅只在 .claude/worktrees 路徑下出現，BRIEF_MAX（lib/render.js:840）要不要扣路徑長度是待決定，不是待實作；整套牆鐘 4 分鐘以下與連續三次全綠都要在無其他 session 的機器上量，今天機器上有 20 個 node 行程，上三次是 39、63、86 個。等機器閒了在主目錄跑 npm test 三次記牆鐘再結案。
