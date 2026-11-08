@@ -56,6 +56,6 @@ test('the mic button starts listening, fills the box without sending, and a seco
 
 test('gate-frame.css gives the single column and the gate page mic their rules', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
-    assert.match(css, /\.gt-grid\.gt-one\{grid-template-columns:minmax\(0,1fr\)\}/);
-    assert.match(css, /\.gt-free \.gfrow \.gmic\{width:40px;height:40px\}/);
+    assert.match(css, /\.gt-read\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+    assert.match(css, /\.gt-free \.gfrow \.gmic\{width:44px;height:44px\}/);
 });

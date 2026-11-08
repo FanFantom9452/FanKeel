@@ -85,7 +85,7 @@ test('without a question the frame says so, and the page never sends an answer',
 test('every string has English, and the frame has its rules in gate-frame.css', () => {
     assert.deepEqual(stringsLeft('gate-frame.js', boot().EN), []);
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
-    for (const name of ['.gt-frame', '.gt-grid', '.gt-pin', 'position:sticky', '.gq-pick', '.gt-d', '.gt-more', 'prefers-reduced-motion']) assert.ok(css.includes(name), name);
+    for (const name of ['.gt-frame', '.gt-read', '.gt-jump', 'position:sticky', '.gq-pick', '.gt-d', '.gs-dt', 'prefers-reduced-motion']) assert.ok(css.includes(name), name);
 });
 
 // A document the frame listens on: its handlers by event type, one <li> per

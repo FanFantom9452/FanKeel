@@ -1,91 +1,158 @@
-/* assets/station/gate-frame.css — the gate page, /f/<id>/gate (station redesign §5; mockup
-   gate-plan-a.html). Rules are global, kept apart by gt-/gq- prefixed class names (no gq- one here is in
-   station.css); only the head and card-header rules nest under .gt-frame, as their classes are shared with
-   the session page's. */
-.gt-frame{display:flex;flex-direction:column;gap:18px;max-width:1440px;margin:0 auto;padding:18px 22px 40px}
+/* assets/station/gate-frame.css — the gate page, /f/<id>/gate, one column (design 2026-11-08-gate-board-design §3;
+   mockup .fankeel/build/2026-11-08-gate-layout). Rules are global, kept apart by gt-/gq-/gs- prefixed class names
+   (no gq- one here is in station.css); only the head and card-header rules nest under .gt-frame, as their classes
+   are shared with the session page's. */
+.gt-frame{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:18px;max-width:1440px;margin:0 auto;padding:18px 22px 40px}
 .gt-frame .dcard.gt-head,:root[data-style=keel] .gt-frame .dcard.gt-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"g id t";
   align-items:center;column-gap:16px;padding:14px 18px}
 .gt-frame .gt-head .glyph.prog{grid-area:g;width:40px;height:40px;display:block}
 .gt-frame .gt-id{grid-area:id;min-width:0}
-.gt-frame .gt-talk{grid-area:t;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:7px;background:var(--panel);
-  box-shadow:inset 0 0 0 1px var(--rule2);font:600 12.5px var(--f-ui);color:var(--ink);text-decoration:none;white-space:nowrap}
-.gt-frame .gt-talk:hover{box-shadow:inset 0 0 0 1.5px var(--keel)}
+.gt-frame .gt-talk{grid-area:t;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:7px;background:var(--panel);
+  box-shadow:inset 0 0 0 1px var(--rule2);font:600 12.5px var(--f-ui);color:var(--ink);text-decoration:none;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .gt-frame .gt-talk:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .gt-frame .gt-talk .ico{width:16px;height:16px;color:var(--muted)}
 .gt-frame .gt-task{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.35;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
-.gt-frame .gt-task .gh-link{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.gt-frame .gt-task .gh-link{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;padding-block:8px;margin-block:-8px;box-sizing:content-box;min-height:28px}
 .gt-frame .gt-task.is-full .gh-link{display:inline;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
 .gh-link{color:inherit;text-decoration:none;border-radius:4px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .gh-link:active{opacity:.7}
 .gh-link:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
-.gt-task-more{display:inline-flex;align-items:center;min-height:24px;margin:2px 0 0;padding:0 2px;border:0;border-radius:4px;background:transparent;font:600 12px var(--f-ui);color:var(--keel-deep);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.gt-task-more{display:inline-flex;align-items:center;min-height:44px;margin:2px 0 0;padding:0 2px;border:0;border-radius:4px;background:transparent;font:600 12px var(--f-ui);color:var(--keel-deep);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .gt-task-more:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .gt-task-more:active{transform:scale(.97);transition:transform .12s ease-out}
-@media (hover:hover) and (pointer:fine){.gh-link:hover{text-decoration:underline;text-decoration-color:var(--keel-mid);text-decoration-thickness:1.5px;text-underline-offset:4px}.gt-task-more:hover{text-decoration:underline;text-underline-offset:3px}}
-@media (pointer:coarse){.gt-task-more{min-height:44px}}
+@media (hover:hover) and (pointer:fine){.gt-frame .gt-talk:hover{box-shadow:inset 0 0 0 1.5px var(--keel)}.gh-link:hover{text-decoration:underline;text-decoration-color:var(--keel-mid);text-decoration-thickness:1.5px;text-underline-offset:4px}.gt-task-more:hover{text-decoration:underline;text-underline-offset:3px}}
 @media (prefers-reduced-motion:reduce){.gt-task-more{transition:none}}
 .gt-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;font:12px var(--f-mono);color:var(--muted)}
 .gt-meta .gt-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink2)}
 .gt-meta .gt-st::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.gt-meta>*{min-width:0;overflow-wrap:anywhere}
 .gt-meta .of{font-variant-numeric:tabular-nums}
-.gt-meta .sep{color:var(--faint)}
+.gt-meta .sep{color:var(--muted)}
 
-/* ---- two columns: the report wide, the decision narrow and in view while the report scrolls ---- */
-.gt-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(320px,5fr);gap:18px;align-items:start}
-.gt-grid>.gt-side{align-self:stretch}
-.gt-side .gt-pin{display:flex;flex-direction:column;gap:18px}
-@media (min-width:1181px) and (min-height:760px){.gt-side .gt-pin{position:sticky;top:16px}}
-@media (max-width:1180px){.gt-grid{grid-template-columns:minmax(0,1fr)}.gt-grid>.gt-side{order:-1}}
-.gt-grid.gt-one{grid-template-columns:minmax(0,1fr)}
+.gt-frame>*{min-width:0}
+.gt-frame .gt-talk:active{transform:scale(.97)}
 .gt-frame .dcard-h .gt-hr{margin-left:auto;min-width:0}
 :root[data-style=keel] .gt-frame .dcard-h .kn.wait{background:var(--signal-tint);color:var(--signal-ink)}
+@media (max-width:640px){.gt-frame{padding:16px 8px 40px}.gt-frame .dcard.gt-head,:root[data-style=keel] .gt-frame .dcard.gt-head{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"g id" "t t";row-gap:8px}.gt-frame .gt-talk{justify-self:start}}
 
-/* ---- the decision ---- */
+/* ---- one column: the gate first, then the report at full width under the bar back to the decision ---- */
+.gt-frame .gt-ask{scroll-margin-top:64px;min-width:0}
+.gt-frame .gt-ask .gt-free{max-width:88ch}
+.gt-read{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.gt-read>*{min-width:0}
+.gt-jump{position:sticky;top:0;z-index:5;container-type:scroll-state;display:block}
+.gt-jump-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:48px;padding:4px 4px 4px 16px;border-radius:7px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule2);transition:box-shadow .16s cubic-bezier(.16,1,.3,1)}
+@container scroll-state(stuck:top){.gt-jump-in{border-radius:0 0 7px 7px;box-shadow:inset 0 0 0 1px var(--rule2),0 4px 12px -6px color-mix(in srgb,var(--ink) 28%,transparent)}}
+.gt-jump-k{font-size:12px;font-weight:600;line-height:1.4;color:var(--signal-ink);white-space:nowrap}
+.gt-jump-q{min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:700;line-height:1.4;color:var(--ink)}
+.gt-jump-a{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border:0;border-radius:7px;background:transparent;font:600 13px var(--f-ui);color:var(--keel-deep);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gt-jump-a .ico{width:16px;height:16px;transform:rotate(180deg)}
+.gt-jump-a:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.gt-jump-a:active{transform:scale(.97)}
+@media (max-width:520px){.gt-jump-in{grid-template-columns:minmax(0,1fr) auto;padding-left:12px}.gt-jump-k{display:none}}
+.gt-read .gv-lead,.gt-read .gv-body>p,.gt-read .gv-more[data-gv=rest] .gv-rest{max-width:72ch}
+.gt-read .gv-body :is(svg,figure,table,canvas,.mermaid,.board,pre:not(.gv-rest)){max-width:100%}
+.gt-read .gv-body :is(figure,.mermaid,.board){width:100%;margin:0}
+.gt-frame .srcline{white-space:normal;overflow-wrap:anywhere}
+
+/* ---- the stem: the stage move, project and task as one small row; the decision is the heading ---- */
 .gq-cd{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
 .gq-cd .hatchsw{flex:none}
 .gt-q{margin:14px 0 16px;font-size:18px;font-weight:700;line-height:1.45;letter-spacing:-.005em;color:var(--ink);text-wrap:balance}
+.gs-stem{display:grid;gap:8px;margin:16px 0;min-width:0}
+.gs-stem .gt-meta{margin:0}
+.gs-stem .gt-q{margin:0;line-height:1.4;letter-spacing:0;overflow-wrap:anywhere}
+.gt-frame .gt-ask .gs-stem .gt-q{max-width:48em}
+.gs-meta .gs-arw{color:var(--muted);margin:0 -4px}
+.gs-meta .gs-tt{min-width:0;font-family:var(--f-ui);font-weight:600;color:var(--ink2);overflow-wrap:anywhere}
+
+/* ---- options: the input covers the row, so the row is the target and wears the ring ---- */
 .gt-opts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.gt-opts>li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;column-gap:10px;padding:12px 6px 12px 10px;border-top:1px solid var(--rule)}
+.gt-opts>li{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;column-gap:8px;padding:16px 8px;border-top:1px solid var(--rule)}
 .gt-opts>li:first-child{border-top:0}
 .gt-opts>li.is-rec{background:var(--keel-tint);border-radius:7px;border-top-color:transparent}
 .gt-opts>li.is-rec+li{border-top-color:transparent}
-.gt-opts>li.on{box-shadow:inset 0 0 0 1.5px var(--keel);border-radius:7px}
-.gt-n{font:700 12px/32px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
-.gt-opts .is-rec .gt-n{color:var(--keel-deep)}
-.gq-b{min-width:0}
-.gt-more{display:flex;align-items:center;gap:6px;width:100%;min-height:32px;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--ink)}
-.gt-more .ico{flex:none;width:16px;height:16px;color:var(--muted);transition:transform .18s cubic-bezier(.16,1,.3,1)}
-.is-open>.gq-b>.gt-more .ico{transform:rotate(180deg)}
-.gt-more:focus-visible{outline:2px solid var(--keel);outline-offset:1px;border-radius:4px}
-.gt-l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:15px;font-weight:700;line-height:22px}
+.gs-hit{grid-column:1/-1;display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:8px;align-items:center;min-width:0;-webkit-tap-highlight-color:transparent}
+/* 4px short of each row edge: abutting rows put two full-row inputs 1px apart, under the 8px tap gap. */
+.gs-in{position:absolute;top:4px;left:0;width:100%;height:calc(100% - 8px);margin:0;padding:0;border:0;border-radius:7px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+.gs-in:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.gs-in:disabled{cursor:default}
+.gs-rd{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--muted);display:grid;place-items:center;transition:background-color .16s cubic-bezier(.16,1,.3,1)}
+.gs-rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--on-keel);transform:scale(0);transition:transform .16s cubic-bezier(.16,1,.3,1)}
+.gs-opts>li:has(.gs-in:checked) .gs-rd{background:var(--keel);box-shadow:none}
+.gs-opts>li:has(.gs-in:checked) .gs-rd::after{transform:scale(1)}
+.gs-multi .gs-rd{border-radius:4px}
+.gs-multi .gs-rd::after{display:none}
+.gs-rd svg{width:16px;height:16px;color:var(--on-keel);opacity:0}
+.gs-multi>li:has(.gs-in:checked) .gs-rd svg{opacity:1}
+.gs-opts>li:has(.gs-in:checked){box-shadow:inset 0 0 0 1.5px var(--keel);border-radius:7px;border-top-color:transparent}
+.gs-opts>li:has(.gs-in:checked)+li{border-top-color:transparent}
+.gs-opts>li:has(.gs-in:disabled){opacity:.72}
+.gs-opts>li:active:not(:has(.gs-in:disabled)){background:var(--wash);border-radius:7px}
+.gt-l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;font-size:15px;font-weight:700;line-height:22px;overflow-wrap:anywhere}
 .gt-rec{font:700 11px var(--f-mono);padding:1px 7px;border-radius:5px;background:var(--keel);color:var(--on-keel)}
-.gt-d{margin:2px 0 4px;font-size:13px;font-weight:400;line-height:1.65;color:var(--ink2);max-width:62ch}
-.gq-pick{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 8px 0 12px;border:1px solid var(--rule2);border-radius:7px;background:var(--panel);box-shadow:none;font:600 13px var(--f-ui);color:var(--ink);cursor:pointer;white-space:nowrap}
-.gq-pick:hover{border-color:var(--keel);background:var(--wash)}
-.gt-opts .is-rec .gq-pick,.gq-pick[aria-pressed="true"]{background:var(--keel);border-color:var(--keel-deep);color:var(--on-keel);font-weight:700;box-shadow:0 4px 10px -4px rgba(45,91,216,.5)}
-.gq-pick kbd{display:grid;place-items:center;min-width:18px;height:18px;border-radius:4px;background:var(--inset);font:700 11px var(--f-mono);color:var(--ink2)}
-.gt-opts .is-rec .gq-pick kbd,.gq-pick[aria-pressed="true"] kbd{background:color-mix(in srgb,var(--on-keel) 22%,transparent);color:var(--on-keel)}
-.gq-pick:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
+.gs-step.is-missing .gs-rd{box-shadow:inset 0 0 0 2px var(--signal-ink)}
+.gs-step.is-missing .gs-state::before{content:"! "}
+.gs-err{margin:0;padding-inline-start:40px;font-size:12px;font-weight:600;line-height:1.7;color:var(--signal-ink)}
+
+/* ---- descriptions: the consequence at body ink, the rest quieter and folded past 60 characters ---- */
+.gt-d{margin:0;font-size:13px;font-weight:400;line-height:1.7;color:var(--ink2);max-width:62ch}
+.gs-desc{grid-column:2;display:grid;gap:4px;min-width:0;margin-top:4px}
+.gs-desc .gs-lead{color:var(--ink);overflow-wrap:anywhere}
+.gs-lead{color:var(--ink)}
+.gs-rest{margin:0;max-width:62ch;font-size:12px;line-height:1.7;color:var(--ink2);overflow-wrap:anywhere}
+.gs-dt{position:relative;z-index:1;justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-left:-4px;padding:0 4px;border:0;border-radius:4px;background:transparent;font:600 12px var(--f-ui);color:var(--keel-deep);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gs-dt .ico{width:16px;height:16px;transition:transform .18s cubic-bezier(.16,1,.3,1)}
+.gs-dt[aria-expanded=true] .ico{transform:rotate(180deg)}
+.gs-dt:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.gs-dt:active{transform:scale(.97)}
+
+/* ---- several questions: each a step with n / N and answered or not ---- */
+.gs-steps{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.gs-step{display:grid;gap:8px;min-width:0}
+.gs-step+.gs-step{padding-top:16px;border-top:1px solid var(--rule)}
+.gs-sh{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:24px}
+.gs-no{font:700 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.gs-state{margin-left:auto;font-size:12px;font-weight:600;color:var(--signal-ink)}
+.gs-step.is-done .gs-state{color:var(--muted);font-weight:400}
+.gs-many{font-size:12px;color:var(--ink2)}
+.gs-sq{margin:0;font-size:16px;font-weight:700;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+
+/* ---- the one send, with why it waits: dim but pressable until every question has an answer ---- */
+.gq-pick{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:1px solid var(--rule2);border-radius:7px;background:var(--panel);box-shadow:none;font:600 13px var(--f-ui);color:var(--ink);cursor:pointer;white-space:nowrap}
+.gq-pick:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.gq-pick:not(:disabled):not([aria-disabled=true]):active{transform:scale(.97)}
+.gt-send{background:var(--keel);border-color:var(--keel-deep);color:var(--on-keel)}
+.gt-send:disabled{opacity:.5;cursor:default}
+.gt-send[aria-disabled=true]{opacity:.5}
+.gt-send[aria-busy=true]{opacity:.72;cursor:progress}
+.gs-send{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:16px 0 0;padding:4px 0 0}
+.gs-why{flex:1 1 24ch;min-width:0;margin:0;font-size:12px;line-height:1.7;color:var(--ink2)}
+.gt-sent{margin:0;font-size:12px;color:var(--ink2)}
+.gt-sent.bad{color:var(--signal-ink);font-weight:600}
 .gt-next{margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--rule);display:grid;gap:3px;font-size:13px;color:var(--ink)}
 .gt-next span{font-size:12px;color:var(--muted)}
-/* ---- the free-text answer: the "Other" every question has ---- */
-.gt-free{display:grid;gap:6px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
+
+/* ---- the free-text answer: the "Other" every question has, sent with the one send ---- */
+.gt-free{display:grid;gap:6px;margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
 .gt-free-l{font-size:12px;font-weight:700;color:var(--ink2)}
-.gt-free-t{width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border:0;border-radius:7px;background:var(--panel);
-  box-shadow:inset 0 0 0 1px var(--rule2);font:13px/1.55 var(--f-ui);color:var(--ink);resize:vertical}
+.gt-free-t{width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border:0;border-radius:7px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule2);font:13px/1.55 var(--f-ui);color:var(--ink);resize:vertical}
 .gt-free-t:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
 .gt-free-h{margin:0;font-size:12px;color:var(--muted)}
-.gt-free-a{display:flex;align-items:center;gap:10px}
-.gt-send{padding:0 12px;background:var(--keel);border-color:var(--keel-deep);color:var(--on-keel);box-shadow:none}
-.gt-send:disabled{opacity:.5;cursor:default}
-.gt-sent{margin:0;font-size:12px;color:var(--ink2)}
-.gt-sent.bad{color:var(--signal-ink)}
-.gt-free .gfrow .gmic{width:40px;height:40px}
+.gt-free .gfrow .gmic{width:44px;height:44px}
+.gt-free .gfrow .gmic:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .gt-free .gfrow .gt-free-t{min-height:64px}
-@media (prefers-reduced-motion:reduce){.gt-more .ico{transition:none}}
-/* ---- gate-rest: the report rest starts open; long lines wrap, CJK lines get the air they need; the summary is a touch target ---- */
+
+/* ---- the report rest starts open; long lines wrap; the summary is a touch target ---- */
 .gt-frame .gv-more[data-gv=rest] .gv-rest{line-height:1.75;max-width:88ch}
-.gt-frame .gv-more>summary{padding-block:6px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.gt-frame .gv-more>summary{padding-block:6px;-webkit-tap-highlight-color:transparent}
 .gt-frame .gv-more>summary:active{transform:scale(.98);transition:transform .12s ease-out}
 @media (pointer:coarse){.gt-frame .gv-more>summary{box-sizing:border-box;min-height:44px;padding-block:12px}}
-@media (prefers-reduced-motion:reduce){.gt-frame .gv-more>summary{transition:none}}
+
+/* ---- touch, station-wide on this page: no double-tap delay, 16px fields so iOS does not zoom, hover only for a fine pointer ---- */
+.gt-frame :is(button,a,label,summary,input){touch-action:manipulation}
+.gt-frame select{font-size:16px}
+@media (pointer:coarse){.gt-frame :is(textarea,input:not(.gs-in)){font-size:16px}}
+@media (hover:hover) and (pointer:fine){.gq-pick:not(:disabled):not([aria-disabled=true]):hover{border-color:var(--keel);background:var(--wash)}.gt-send:not(:disabled):not([aria-disabled=true]):hover{background:var(--keel-deep)}.gs-opts>li:not(:has(.gs-in:checked)):hover{background:var(--wash);border-radius:7px}.gs-opts>li.is-rec:not(:has(.gs-in:checked)):hover{background:var(--keel-tint)}.gs-dt:hover{text-decoration:underline;text-underline-offset:4px}.gt-jump-a:hover{background:var(--wash)}}
+@media (prefers-reduced-motion:no-preference){html:has(.gt-frame .gt-jump){scroll-behavior:smooth}}
+@media (prefers-reduced-motion:reduce){.gs-rd,.gs-rd::after,.gs-dt .ico,.gt-jump-in,.gt-frame .gv-more>summary{transition:none}.gs-dt:active,.gq-pick:active,.gt-jump-a:active,.gt-frame .gt-talk:active,.gt-frame .gv-more>summary:active{transform:none}}

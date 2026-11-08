@@ -11,20 +11,14 @@ const rule = (sel) => {
     return css.slice(at, css.indexOf('}', at));
 };
 
-// station-65: the gate page's pick buttons drew a 30px inset-shadow chip while
-// the station's own buttons (station.css .btn / .btn.go) draw a real border.
-test('the gate pick button is bordered and 32px like the station button', () => {
+// station-65 kept the gate's buttons bordered like the station's own; design-13 makes them 44px.
+// Since 2026-11-08 the only .gq-pick on the page is the gate's one send.
+test('the gate button is bordered and 44px; the send is filled', () => {
     const pick = rule('.gq-pick');
-    assert.match(pick, /min-height:32px/);
+    assert.match(pick, /min-height:44px/);
     assert.match(pick, /border:1px solid var\(--rule2\)/);
     assert.match(pick, /box-shadow:none/);
     assert.doesNotMatch(pick, /inset/);
-    assert.match(rule('.gq-pick:hover'), /border-color:var\(--keel\)/);
-    assert.match(rule('.gt-opts .is-rec .gq-pick,.gq-pick[aria-pressed="true"]'), /border-color:var\(--keel-deep\)/);
     assert.match(rule('.gt-send'), /border-color:var\(--keel-deep\)/);
-});
-
-test('the option number and the expander line up with the 32px button', () => {
-    assert.match(rule('.gt-n'), /\/32px/);
-    assert.match(rule('.gt-more'), /min-height:32px/);
+    assert.match(rule('.gt-send'), /background:var\(--keel\)/);
 });
