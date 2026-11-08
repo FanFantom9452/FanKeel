@@ -302,6 +302,13 @@ one more question asking it. A `context.js add` per role is optional.
 
 ### 5. Classify, out loud
 
+If the ask is step-shaped (a verb plus a file, a bug or a field), first ask
+one layer, "and then what?", and rewrite it as a result: "fix this crash"
+becomes "this kind of crash no longer appears". `class:` is judged against the
+result, not the step. Put the rewritten line in the reason after `class:` and
+carry it to design with `context.js add`. If the ask is already a result, copy
+it unchanged and add no words.
+
 | Class | Route | What it means |
 |---|---|---|
 | `spike` | `survey,build` | a feasibility question whose output is an answer. Anything built is labelled throwaway |

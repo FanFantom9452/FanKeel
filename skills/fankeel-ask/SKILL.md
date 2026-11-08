@@ -60,6 +60,12 @@ it does not approve it.
    name. On a controlled stage the guard refuses every other controller write
    but lets this one through (`asksBrief`, `hooks/guard.js`), so the judge is
    asked from the stage the user is in — no `task.js route` detour.
+
+   **For an open-ended question only**, the brief also tells the judge to swap
+   the nouns for verbs, then add one or two candidates from another field,
+   naming the practice borrowed. It borrows a practice, not a role-play. The
+   output still converges to a single `pick:`. A closed question (which class,
+   which of these two files) does not get this.
 2. **Dispatch it once**, `subagent_type: fankeel:fankeel-judge`, and read the model
    from the profile's `judge.model` — **never inherited**, the same discipline
    every other dispatch in this plugin carries. `node <plugin>/scripts/task.js
