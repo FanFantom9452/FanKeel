@@ -1,0 +1,196 @@
+{"chartroom":1,"title":"fankeel 七段流程（design.md）","root":"overview"}
+{"view":"overview","title":"總覽：INIT + 七段（點節點進該段）","dir":"LR"}
+{"view":"audit","title":"6 AUDIT","dir":"TB"}
+{"view":"build","title":"4 BUILD","dir":"TB"}
+{"view":"design","title":"2 DESIGN","dir":"TB"}
+{"view":"init","title":"0 INIT","dir":"TB"}
+{"view":"land","title":"7 LAND","dir":"TB"}
+{"view":"plan","title":"3 PLAN（僅 architectural）","dir":"TB"}
+{"view":"survey","title":"1 SURVEY","dir":"TB"}
+{"view":"verify","title":"5 VERIFY","dir":"TB"}
+{"node":"g_audit_land","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"g_build_verify","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"g_design_plan","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"g_plan_build","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"g_survey_design","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"g_verify_audit","in":"overview","label":"關卡：問使用者","shape":"diamond","icon":"fk:ui"}
+{"node":"o_audit","in":"overview","label":"6 AUDIT","shape":"round","detail":"audit","icon":"fk:service"}
+{"node":"o_build","in":"overview","label":"4 BUILD","shape":"round","detail":"build","icon":"fk:service"}
+{"node":"o_design","in":"overview","label":"2 DESIGN","shape":"round","detail":"design","icon":"fk:service"}
+{"node":"o_done","in":"overview","label":"任務 down（收工 / 開新任務）","shape":"stadium","icon":"fk:store"}
+{"node":"o_init","in":"overview","label":"0 INIT","shape":"round","detail":"init","icon":"fk:service"}
+{"node":"o_land","in":"overview","label":"7 LAND","shape":"round","detail":"land","icon":"fk:service"}
+{"node":"o_plan","in":"overview","label":"3 PLAN（僅 architectural）","shape":"round","detail":"plan","icon":"fk:service"}
+{"node":"o_survey","in":"overview","label":"1 SURVEY","shape":"round","detail":"survey","icon":"fk:service"}
+{"node":"o_verify","in":"overview","label":"5 VERIFY","shape":"round","detail":"verify","icon":"fk:service"}
+{"edge":"oe1","in":"overview","from":"o_init","to":"o_survey","label":"同一回合","arrow":"end"}
+{"edge":"oe10","in":"overview","from":"o_verify","to":"g_verify_audit","arrow":"end"}
+{"edge":"oe11","in":"overview","from":"g_verify_audit","to":"o_audit","arrow":"end"}
+{"edge":"oe12","in":"overview","from":"o_audit","to":"g_audit_land","arrow":"end"}
+{"edge":"oe13","in":"overview","from":"g_audit_land","to":"o_land","arrow":"end"}
+{"edge":"oe14","in":"overview","from":"o_design","to":"o_build","label":"bounded 跳過 PLAN","dash":true,"arrow":"end"}
+{"edge":"oe15","in":"overview","from":"o_verify","to":"o_build","label":"證據不足：退回","dash":true,"arrow":"end"}
+{"edge":"oe16","in":"overview","from":"o_land","to":"o_done","arrow":"end"}
+{"edge":"oe2","in":"overview","from":"o_survey","to":"g_survey_design","arrow":"end"}
+{"edge":"oe3","in":"overview","from":"g_survey_design","to":"o_design","arrow":"end"}
+{"edge":"oe4","in":"overview","from":"o_design","to":"g_design_plan","arrow":"end"}
+{"edge":"oe5","in":"overview","from":"g_design_plan","to":"o_plan","arrow":"end"}
+{"edge":"oe6","in":"overview","from":"o_plan","to":"g_plan_build","arrow":"end"}
+{"edge":"oe7","in":"overview","from":"g_plan_build","to":"o_build","arrow":"end"}
+{"edge":"oe8","in":"overview","from":"o_build","to":"g_build_verify","arrow":"end"}
+{"edge":"oe9","in":"overview","from":"g_build_verify","to":"o_verify","arrow":"end"}
+{"node":"audit_a1","in":"audit","label":"docs-check 斷連結・超出檔尾・宣告不存在","icon":"fk:service"}
+{"node":"audit_a2","in":"audit","label":"residue.js 沒人決定的檔・worktree/分支・空目錄","icon":"fk:service"}
+{"node":"audit_a3","in":"audit","label":"knip / deptry 死碼（沒裝寫「沒跑」）","icon":"fk:service"}
+{"node":"audit_a4","in":"audit","label":"docs-audit 落後・未封存計畫・索引缺漏・孤兒頁","icon":"fk:service"}
+{"node":"audit_a5","in":"audit","label":"真的打開來讀","icon":"fk:service"}
+{"node":"audit_a6","in":"audit","label":"缺陷表 這次造成 vs 舊帳","icon":"fk:store"}
+{"node":"audit_a7","in":"audit","label":"關卡：選項一寫明要清哪些檔","shape":"diamond","icon":"fk:ui"}
+{"edge":"audit_e0","in":"audit","from":"audit_a1","to":"audit_a5","arrow":"end"}
+{"edge":"audit_e1","in":"audit","from":"audit_a2","to":"audit_a5","arrow":"end"}
+{"edge":"audit_e2","in":"audit","from":"audit_a3","to":"audit_a5","arrow":"end"}
+{"edge":"audit_e3","in":"audit","from":"audit_a4","to":"audit_a5","arrow":"end"}
+{"edge":"audit_e4","in":"audit","from":"audit_a5","to":"audit_a6","arrow":"end"}
+{"edge":"audit_e5","in":"audit","from":"audit_a6","to":"audit_a7","arrow":"end"}
+{"node":"build_b1","in":"build","label":"衝突掃描 scope guard","icon":"fk:service"}
+{"node":"build_b10","in":"build","label":"還有下一組？","shape":"diamond","icon":"fk:service"}
+{"node":"build_b11","in":"build","label":"docs-moved.js + fixer docs-check 清空","icon":"fk:service"}
+{"node":"build_b12","in":"build","label":"全套測試，只回報決定成敗的兩行","icon":"fk:service"}
+{"node":"build_b13","in":"build","label":"關卡：要進 VERIFY 嗎？","shape":"diamond","icon":"fk:ui"}
+{"node":"build_b14","in":"build","label":"只有四種會停：測試修不好・計畫對不上・需產品判斷・別人佔用檔","icon":"fk:ui"}
+{"node":"build_b2","in":"build","label":"plantasks.js conflict() / levels() 分組","icon":"fk:service"}
+{"node":"build_b3","in":"build","label":"這一組幾個任務？","shape":"diamond","icon":"fk:service"}
+{"node":"build_b4","in":"build","label":"agent 派一個","icon":"fk:external"}
+{"node":"build_b5","in":"build","label":"agents 同一則回應派 N 個","icon":"fk:external"}
+{"node":"build_b6","in":"build","label":"workflow ledger.js 產腳本 implement→review","icon":"fk:queue"}
+{"node":"build_b7","in":"build","label":"fankeel-implementer × N 各自 worktree，先寫測試","icon":"fk:external"}
+{"node":"build_b8","in":"build","label":"fankeel-reviewer 逐任務審 diff","icon":"fk:external"}
+{"node":"build_b9","in":"build","label":"cherry-pick 回主線 commit.js，帳本記一行","icon":"fk:store"}
+{"edge":"build_e0","in":"build","from":"build_b1","to":"build_b2","arrow":"end"}
+{"edge":"build_e1","in":"build","from":"build_b2","to":"build_b3","arrow":"end"}
+{"edge":"build_e10","in":"build","from":"build_b9","to":"build_b10","arrow":"end"}
+{"edge":"build_e11","in":"build","from":"build_b10","to":"build_b2","label":"有（回圈）","dash":true,"arrow":"end"}
+{"edge":"build_e12","in":"build","from":"build_b10","to":"build_b11","label":"沒有","arrow":"end"}
+{"edge":"build_e13","in":"build","from":"build_b11","to":"build_b12","arrow":"end"}
+{"edge":"build_e14","in":"build","from":"build_b12","to":"build_b13","arrow":"end"}
+{"edge":"build_e15","in":"build","from":"build_b7","to":"build_b14","label":"阻塞","dash":true,"arrow":"end"}
+{"edge":"build_e2","in":"build","from":"build_b3","to":"build_b4","label":"1","arrow":"end"}
+{"edge":"build_e3","in":"build","from":"build_b3","to":"build_b5","label":"2 或宣告不全","arrow":"end"}
+{"edge":"build_e4","in":"build","from":"build_b3","to":"build_b6","label":"3+ 且不衝突","arrow":"end"}
+{"edge":"build_e5","in":"build","from":"build_b4","to":"build_b7","arrow":"end"}
+{"edge":"build_e6","in":"build","from":"build_b5","to":"build_b7","arrow":"end"}
+{"edge":"build_e7","in":"build","from":"build_b6","to":"build_b7","arrow":"end"}
+{"edge":"build_e8","in":"build","from":"build_b7","to":"build_b8","arrow":"end"}
+{"edge":"build_e9","in":"build","from":"build_b8","to":"build_b9","arrow":"end"}
+{"node":"design_d1","in":"design","label":"一次問一題：目的・限制・成功標準","icon":"fk:ui"}
+{"node":"design_d10","in":"design","label":"關卡：選項一核准具名的做法","shape":"diamond","icon":"fk:ui"}
+{"node":"design_d2","in":"design","label":"一個做法+取捨 不需要？已有？標準庫？平台？依賴？","icon":"fk:service"}
+{"node":"design_d3","in":"design","label":"會出現在畫面上？","shape":"diamond","icon":"fk:service"}
+{"node":"design_d4","in":"design","label":"fankeel-mockup（opus）用專案 CSS 畫一頁","icon":"fk:external"}
+{"node":"design_d5","in":"design","label":"檔案表 每檔改什麼・誰做・哪個模型","icon":"fk:store"}
+{"node":"design_d6","in":"design","label":"對照 .fankeel/map.md","icon":"fk:service"}
+{"node":"design_d7","in":"design","label":"architectural？","shape":"diamond","icon":"fk:service"}
+{"node":"design_d8","in":"design","label":"寫 spec 進計畫目錄","icon":"fk:store"}
+{"node":"design_d9","in":"design","label":"只在對話裡講","icon":"fk:ui"}
+{"edge":"design_e0","in":"design","from":"design_d1","to":"design_d2","arrow":"end"}
+{"edge":"design_e1","in":"design","from":"design_d2","to":"design_d3","arrow":"end"}
+{"edge":"design_e10","in":"design","from":"design_d9","to":"design_d10","arrow":"end"}
+{"edge":"design_e2","in":"design","from":"design_d3","to":"design_d4","label":"會","arrow":"end"}
+{"edge":"design_e3","in":"design","from":"design_d3","to":"design_d5","label":"不會","arrow":"end"}
+{"edge":"design_e4","in":"design","from":"design_d4","to":"design_d5","arrow":"end"}
+{"edge":"design_e5","in":"design","from":"design_d5","to":"design_d6","arrow":"end"}
+{"edge":"design_e6","in":"design","from":"design_d6","to":"design_d7","arrow":"end"}
+{"edge":"design_e7","in":"design","from":"design_d7","to":"design_d8","label":"是","arrow":"end"}
+{"edge":"design_e8","in":"design","from":"design_d7","to":"design_d9","label":"否","arrow":"end"}
+{"edge":"design_e9","in":"design","from":"design_d8","to":"design_d10","arrow":"end"}
+{"node":"init_i1","in":"init","label":"/fankeel（可附描述）","icon":"fk:ui"}
+{"node":"init_i2","in":"init","label":"hook 注入 session id・監控站網址・init 規則","icon":"fk:service"}
+{"node":"init_i3","in":"init","label":"orient.js 專案・分支・髒檔・TODO 摘要","icon":"fk:service"}
+{"node":"init_i4","in":"init","label":"task.js show 自己/別人的任務・交接","icon":"fk:service"}
+{"node":"init_i5","in":"init","label":"使用者已講清楚任務？","shape":"diamond","icon":"fk:service"}
+{"node":"init_i6","in":"init","label":"AskUserQuestion 選項來自 TODO 標題，末項 TODO 全表盤點","icon":"fk:ui"}
+{"node":"init_i7","in":"init","label":"task.js start 寫 registry・[FANKEEL:SURVEY]・--todo","icon":"fk:store"}
+{"node":"init_i8","in":"init","label":"同一回合進 SURVEY","icon":"fk:service"}
+{"edge":"init_e0","in":"init","from":"init_i1","to":"init_i2","arrow":"end"}
+{"edge":"init_e1","in":"init","from":"init_i2","to":"init_i3","arrow":"end"}
+{"edge":"init_e2","in":"init","from":"init_i3","to":"init_i4","arrow":"end"}
+{"edge":"init_e3","in":"init","from":"init_i4","to":"init_i5","arrow":"end"}
+{"edge":"init_e4","in":"init","from":"init_i5","to":"init_i7","label":"是","arrow":"end"}
+{"edge":"init_e5","in":"init","from":"init_i5","to":"init_i6","label":"否","arrow":"end"}
+{"edge":"init_e6","in":"init","from":"init_i6","to":"init_i7","arrow":"end"}
+{"edge":"init_e7","in":"init","from":"init_i7","to":"init_i8","arrow":"end"}
+{"node":"land_l1","in":"land","label":"全套測試，必須全綠","icon":"fk:service"}
+{"node":"land_l10","in":"land","label":"報告：交付・測試・花費・沒做的","icon":"fk:store"}
+{"node":"land_l11","in":"land","label":"關卡：收工 / 開新任務 / 匯出並回顧","shape":"diamond","icon":"fk:ui"}
+{"node":"land_l2","in":"land","label":"todo.js done 關閉來源條目 + todo-check","icon":"fk:store"}
+{"node":"land_l3","in":"land","label":"計畫與設計頁封存 + 補索引","icon":"fk:store"}
+{"node":"land_l4","in":"land","label":"任務筆記去處 CLAUDE.md・記憶・commit・TODO","icon":"fk:store"}
+{"node":"land_l5","in":"land","label":"map.js・docs-check・docs-audit 重寫地圖","icon":"fk:service"}
+{"node":"land_l6","in":"land","label":"land.integration","shape":"diamond","icon":"fk:service"}
+{"node":"land_l7","in":"land","label":"合併","icon":"fk:external"}
+{"node":"land_l8","in":"land","label":"開 PR","icon":"fk:external"}
+{"node":"land_l9","in":"land","label":"給使用者整合選單","icon":"fk:ui"}
+{"edge":"land_e0","in":"land","from":"land_l1","to":"land_l2","arrow":"end"}
+{"edge":"land_e1","in":"land","from":"land_l2","to":"land_l3","arrow":"end"}
+{"edge":"land_e10","in":"land","from":"land_l9","to":"land_l10","arrow":"end"}
+{"edge":"land_e11","in":"land","from":"land_l10","to":"land_l11","arrow":"end"}
+{"edge":"land_e2","in":"land","from":"land_l3","to":"land_l4","arrow":"end"}
+{"edge":"land_e3","in":"land","from":"land_l4","to":"land_l5","arrow":"end"}
+{"edge":"land_e4","in":"land","from":"land_l5","to":"land_l6","arrow":"end"}
+{"edge":"land_e5","in":"land","from":"land_l6","to":"land_l7","label":"merge","arrow":"end"}
+{"edge":"land_e6","in":"land","from":"land_l6","to":"land_l8","label":"pr","arrow":"end"}
+{"edge":"land_e7","in":"land","from":"land_l6","to":"land_l9","label":"未設","arrow":"end"}
+{"edge":"land_e8","in":"land","from":"land_l7","to":"land_l10","arrow":"end"}
+{"edge":"land_e9","in":"land","from":"land_l8","to":"land_l10","arrow":"end"}
+{"node":"plan_p1","in":"plan","label":"核准的設計 / spec","icon":"fk:store"}
+{"node":"plan_p10","in":"plan","label":"關卡：核准計畫，開始 BUILD？","shape":"diamond","icon":"fk:ui"}
+{"node":"plan_p2","in":"plan","label":"拆成 ## Task N 讀・改・先寫的測試・插入點・Dispatch","icon":"fk:store"}
+{"node":"plan_p3","in":"plan","label":"約束從專案產生 map・CONTRIBUTING・package.json","icon":"fk:service"}
+{"node":"plan_p4","in":"plan","label":"plantasks.js 分組 1→agent 2→同時 3+→workflow","icon":"fk:service"}
+{"node":"plan_p5","in":"plan","label":"ledger.js lint","icon":"fk:service"}
+{"node":"plan_p6","in":"plan","label":"fankeel-reviewer 挑毛病","icon":"fk:external"}
+{"node":"plan_p7","in":"plan","label":"缺口修進計畫","icon":"fk:store"}
+{"node":"plan_p8","in":"plan","label":"查鄰居","icon":"fk:service"}
+{"node":"plan_p9","in":"plan","label":"提交計畫（即 build 帳本）","icon":"fk:store"}
+{"edge":"plan_e0","in":"plan","from":"plan_p1","to":"plan_p2","arrow":"end"}
+{"edge":"plan_e1","in":"plan","from":"plan_p2","to":"plan_p3","arrow":"end"}
+{"edge":"plan_e2","in":"plan","from":"plan_p3","to":"plan_p4","arrow":"end"}
+{"edge":"plan_e3","in":"plan","from":"plan_p4","to":"plan_p5","arrow":"end"}
+{"edge":"plan_e4","in":"plan","from":"plan_p5","to":"plan_p6","arrow":"end"}
+{"edge":"plan_e5","in":"plan","from":"plan_p6","to":"plan_p7","arrow":"end"}
+{"edge":"plan_e6","in":"plan","from":"plan_p7","to":"plan_p8","arrow":"end"}
+{"edge":"plan_e7","in":"plan","from":"plan_p8","to":"plan_p9","arrow":"end"}
+{"edge":"plan_e8","in":"plan","from":"plan_p9","to":"plan_p10","arrow":"end"}
+{"node":"survey_s1","in":"survey","label":"map.js 文件地圖：現行・計畫未做・退役","icon":"fk:service"}
+{"node":"survey_s2","in":"survey","label":"survey.js 關鍵詞 讀工作樹","icon":"fk:service"}
+{"node":"survey_s3","in":"survey","label":"範圍大？","shape":"diamond","icon":"fk:service"}
+{"node":"survey_s4","in":"survey","label":"自己讀 path:line","icon":"fk:service"}
+{"node":"survey_s5","in":"survey","label":"派 fankeel-reader 一題一位，同一則送出","icon":"fk:external"}
+{"node":"survey_s6","in":"survey","label":"context.js add 事實+path:line","icon":"fk:store"}
+{"node":"survey_s7","in":"survey","label":"分類 spike・bounded・architectural 只升不降","icon":"fk:service"}
+{"node":"survey_s8","in":"survey","label":"報告：發現・計畫未做・沒找到・不知道・跳過・分類","icon":"fk:store"}
+{"node":"survey_s9","in":"survey","label":"關卡：要進 DESIGN 嗎？","shape":"diamond","icon":"fk:ui"}
+{"edge":"survey_e0","in":"survey","from":"survey_s1","to":"survey_s2","arrow":"end"}
+{"edge":"survey_e1","in":"survey","from":"survey_s2","to":"survey_s3","arrow":"end"}
+{"edge":"survey_e2","in":"survey","from":"survey_s3","to":"survey_s4","label":"小","arrow":"end"}
+{"edge":"survey_e3","in":"survey","from":"survey_s3","to":"survey_s5","label":"大","arrow":"end"}
+{"edge":"survey_e4","in":"survey","from":"survey_s4","to":"survey_s6","arrow":"end"}
+{"edge":"survey_e5","in":"survey","from":"survey_s5","to":"survey_s6","arrow":"end"}
+{"edge":"survey_e6","in":"survey","from":"survey_s6","to":"survey_s7","arrow":"end"}
+{"edge":"survey_e7","in":"survey","from":"survey_s7","to":"survey_s8","arrow":"end"}
+{"edge":"survey_e8","in":"survey","from":"survey_s8","to":"survey_s9","arrow":"end"}
+{"node":"verify_v1","in":"verify","label":"宣稱對證據表 每條承諾一行","icon":"fk:store"}
+{"node":"verify_v2","in":"verify","label":"fankeel-verifier × 任務數（平行）","icon":"fk:external"}
+{"node":"verify_v3","in":"verify","label":"全套測試 + docs-check","icon":"fk:service"}
+{"node":"verify_v4","in":"verify","label":"fankeel-mutator 改壞一行→紅→還原","icon":"fk:external"}
+{"node":"verify_v5","in":"verify","label":"fankeel-reviewer 當反方（含資安）","icon":"fk:external"}
+{"node":"verify_v6","in":"verify","label":"每列標 held / failed / 未檢查","icon":"fk:store"}
+{"node":"verify_v7","in":"verify","label":"關卡：證據夠了？","shape":"diamond","icon":"fk:ui"}
+{"edge":"verify_e0","in":"verify","from":"verify_v1","to":"verify_v2","arrow":"end"}
+{"edge":"verify_e1","in":"verify","from":"verify_v1","to":"verify_v3","arrow":"end"}
+{"edge":"verify_e2","in":"verify","from":"verify_v1","to":"verify_v4","arrow":"end"}
+{"edge":"verify_e3","in":"verify","from":"verify_v2","to":"verify_v5","arrow":"end"}
+{"edge":"verify_e4","in":"verify","from":"verify_v3","to":"verify_v5","arrow":"end"}
+{"edge":"verify_e5","in":"verify","from":"verify_v4","to":"verify_v5","arrow":"end"}
+{"edge":"verify_e6","in":"verify","from":"verify_v5","to":"verify_v6","arrow":"end"}
+{"edge":"verify_e7","in":"verify","from":"verify_v6","to":"verify_v7","arrow":"end"}
