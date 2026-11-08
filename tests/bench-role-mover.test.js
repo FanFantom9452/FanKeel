@@ -7,17 +7,11 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const bench = require('../lib/bench.js');
 const tmp = require('./tmp.js');
-const { ROOT, ROLES, judge, repo } = require('./bench-judge.js');
+const { ROLES, judge, repo } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'mover');
 
-// Every item of the role at seed 1: each control judged right, each fail
-// control drawing the class its name promises.
-for (const item of bench.roleItems(ROLE)) {
-    test('roles/mover/' + item.id + ': every control judged right, each fail control on its own class', () => {
-        assert.deepEqual(bench.selftestRole(ROLE, { ...tmp.selfOpts(bench.posix(ROOT)), only: [item.id] }), []);
-    });
-}
+require('./bench-judge.js').roleShard('mover', 1, 3);
 
 test('mover judge.sh: each clause passes on the move asked for and names its class when it fails', () => {
     const proj = tmp('fankeel-judge-mover-');

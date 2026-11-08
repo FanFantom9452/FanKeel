@@ -19,4 +19,21 @@ function repo(dir, tag) {
     for (const a of tag ? [...steps, ['tag', 'bench-start']] : steps) spawnSync('git', a, { cwd: dir });
 }
 
-module.exports = { ROOT, ROLES, judge, repo };
+// test-19: one shard of a role's item selftests. Registers the item whose
+// index i has i % parts === part - 1, so a role's shards 1..parts together
+// run every item once — the loop each tests/bench-role-<role>.test.js held.
+function roleShard(role, part, parts) {
+    const test = require('node:test');
+    const assert = require('node:assert/strict');
+    const bench = require('../lib/bench.js');
+    const tmp = require('./tmp.js');
+    const dir = path.join(ROLES, role);
+    bench.roleItems(dir).forEach((item, i) => {
+        if (i % parts !== part - 1) return;
+        test('roles/' + role + '/' + item.id + ': every control judged right, each fail control on its own class', () => {
+            assert.deepEqual(bench.selftestRole(dir, { ...tmp.selfOpts(bench.posix(ROOT)), only: [item.id] }), []);
+        });
+    });
+}
+
+module.exports = { ROOT, ROLES, judge, repo, roleShard };

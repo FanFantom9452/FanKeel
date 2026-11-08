@@ -6,18 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const bench = require('../lib/bench.js');
 const tmp = require('./tmp.js');
-const { ROOT, ROLES, judge } = require('./bench-judge.js');
+const { ROLES, judge } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'reader');
 
-// Every item of the role at seed 1: each control judged right, each fail
-// control drawing the class its name promises. bench.js role runs the same
-// check for every seed it is about to spend money on.
-for (const item of bench.roleItems(ROLE)) {
-    test('roles/reader/' + item.id + ': every control judged right, each fail control on its own class', () => {
-        assert.deepEqual(bench.selftestRole(ROLE, { ...tmp.selfOpts(bench.posix(ROOT)), only: [item.id] }), []);
-    });
-}
+require('./bench-judge.js').roleShard('reader', 1, 2);
 
 test('reader answers.sh: the exact answer at a line holding it passes, however the path is written; each miss names its class', () => {
     const proj = tmp('fankeel-judge-reader-');

@@ -4,19 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const bench = require('../lib/bench.js');
 const tmp = require('./tmp.js');
-const { ROOT, ROLES, judge, repo } = require('./bench-judge.js');
+const { ROLES, judge, repo } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'mutator');
 
-// Every item of the role at seed 1: each control judged right, each fail
-// control drawing the class its name promises.
-for (const item of bench.roleItems(ROLE)) {
-    test('roles/mutator/' + item.id + ': every control judged right, each fail control on its own class', () => {
-        assert.deepEqual(bench.selftestRole(ROLE, { ...tmp.selfOpts(bench.posix(ROOT)), only: [item.id] }), []);
-    });
-}
+require('./bench-judge.js').roleShard('mutator', 1, 3);
 
 test('mutator judge.js: a restored file, a clean tree and both runs pass; each miss names its class', () => {
     const item = tmp('fankeel-judge-mut-item-');
