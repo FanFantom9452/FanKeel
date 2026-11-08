@@ -19,7 +19,7 @@ function gateBlock(status, stage) {
     const gate = {
         questions: [{
             header: handoff.gateHeader(stage, nextStage || '收工'),
-            question: `${STAGE} -> ${nextStage ? handoff.stageWord(nextStage) : '收工'} | fankeel : drive test`,
+            question: `${STAGE} -> ${nextStage ? handoff.stageWord(nextStage) : '收工'} | fankeel : drive test，進下一站？`,
             options: [
                 { label: nextStage ? `Go to ${handoff.stageWord(nextStage)}` : 'Wrap up — 收工', description: '進下一站。' },
                 { label: `Stay in ${STAGE}`, description: '沒有待決的事。' },
