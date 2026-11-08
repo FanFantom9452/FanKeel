@@ -8,7 +8,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // A ratchet, not a target: each cap is the size measured on 2026-11-04 after
 // the skill slim (`node scripts/input-check.js --skills`), rounded up to a
 // multiple of 100. `fankeel` was capped at 44100 until 2026-11-08, when the
-// moves in docs/90-agent/plans/2026-11-08-skill-slim-detail-design.md took it
+// moves in docs/99-archive/2026-11-08-skill-slim-detail-design.md took it
 // to the size measured then, rounded up the same way; the 30000 bar was not
 // pursued (the design keeps all 18 rules). So a skill can shrink freely and cannot
 // grow unnoticed. Slimming lowers the number in the same change; growing past

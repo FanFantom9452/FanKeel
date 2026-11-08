@@ -10,7 +10,7 @@ It is now newer than the upstream at `F:/ymlab/Latex/production/Chartroom`
 (77bef70), and this copy is the current source: a change to the format or the
 layout is made here, with its test under `tests/chartroom-*.test.js`. Porting
 it back upstream is a TODO entry of its own. Design:
-docs/90-agent/plans/2026-11-08-gate-board-design.md §5, §6, §8; first vendored
+docs/99-archive/2026-11-08-gate-board-design.md §5, §6, §8; first vendored
 by docs/99-archive/2026-10-20-chartroom-board-design.md.
 
 ## Format

@@ -681,7 +681,7 @@ test('in-session is the user\'s call for this session, never the host\'s', () =>
       'a page is missing the sentence that replaced the host-property misreading');
   }
   // The paragraph moved from skills/fankeel/SKILL.md to subagents.md on
-  // 2026-11-08 (docs/90-agent/plans/2026-11-08-skill-slim-detail-design.md).
+  // 2026-11-08 (docs/99-archive/2026-11-08-skill-slim-detail-design.md).
   const top = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'subagents.md'), 'utf8');
   assert.match(top, /not a third way/,
     'the skill no longer says this is not a third exception to dispatch-by-default');

@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-08
 source_of_truth: docs/90-agent/judgements/2026-11-04-slim-core-concepts.md
 ---

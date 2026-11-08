@@ -323,6 +323,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | bounded 以上開 worktree、合併後才升版（11-07）定了什麼：profile worktree bounded，fk/ 分支 unbumped 不擋，land 順序 merge → 2a → task.js land → npm test → clean；不走 GitHub PR；放棄了什麼 | [decisions/2026-11-07-worktree-bounded.md](03-decisions/2026-11-07-worktree-bounded.md) — *繁體中文* |
 | Station 顯示 token 組成與每輪成本（11-04）定了什麼：花費頁 token-vs-usd 兩條 100% 堆疊條取自 days[]，session 頁 turn-cost 畫 context、每輪 USD 與壓縮標記，五種成分改色；放棄了什麼 | [decisions/2026-11-04-token-composition.md](03-decisions/2026-11-04-token-composition.md) — *繁體中文* |
 | Skill 文字瘦身（11-05）定了什麼：主 skill 只留程序、gate、invariant 與安全邊界，敘事搬 reference，PLUGIN_PATH 與 context.js add 單一來源；放棄了什麼 | [decisions/2026-11-05-skill-slim.md](03-decisions/2026-11-05-skill-slim.md) — *繁體中文* |
+- [gate 版面與 .board 可用性（11-08）：題幹寫決定句、說明 100 字內、多題全畫、單欄；board 下鑽、to、lane、fork](03-decisions/2026-11-08-gate-board.md)
 | 手機頁緊湊化（11-04）定了什麼：緊湊列、gate 只能點進作答面板答、送出前保留 5 秒可復原且離線或連答不丟、機器面板新增電腦、掃 QR 可取消與點擊對焦；放棄了什麼 | [decisions/2026-11-04-mobile-compact.md](03-decisions/2026-11-04-mobile-compact.md) — *繁體中文* |
 | 設計規則模組（11-04）定了什麼：71 個設計 skill 提煉成五個模組，依專案特徵載入 mockup prompt，每個模組派一個 reviewer 審查，中文字型規則優先；放棄了什麼 | [decisions/2026-11-04-design-rule-modules.md](03-decisions/2026-11-04-design-rule-modules.md) — *繁體中文* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
@@ -552,7 +553,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 11-07 第二次 TODO 全表盤點的計畫：索引與九組（guard、await、brain、手機 UI 守則、eval、整套、station、離站、TODO 整理） | `docs/99-archive/2026-11-07-patrol-2-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-08）：九組 34 個任務，桌面骨架屏、手機頁、gate 版面、board 回圈與四方向、CLI 花費落地 | [reports/patrols/2026-11-08-todo-patrol.md](90-agent/reports/patrols/2026-11-08-todo-patrol.md) — *繁體中文* |
 | 11-08 TODO 全表盤點的計畫：索引與九組（桌面骨架屏、手機頁、gate 版面、board、CLI 花費、拆測試檔、station 測試、skill 瘦身設計、實測） | `docs/99-archive/2026-11-08-patrol-index.md` — *built, 繁體中文* |
-| 主 skill 瘦身的詳細設計（11-08）：18 條規則逐條判搬或留，可搬的敘事與量測約 7.8 KB | `docs/90-agent/plans/2026-11-08-skill-slim-detail-design.md` — *design-intent, 繁體中文* |
+| 主 skill 瘦身的詳細設計（11-08）：18 條規則逐條判搬或留，可搬的敘事與量測約 7.8 KB | `docs/99-archive/2026-11-08-skill-slim-detail-design.md` — *built, 繁體中文* |
 | Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
 | Skill 瘦身後的 eval 基準（11-04）：14 個案例各跑一次，與 before 逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](90-agent/reports/2026-11-04-skill-slim-eval-after.md) — *繁體中文* |
 | eval 回歸閘門的基準（11-07）：可無頭執行的案例各跑三次，compare 的比較對象 | [reports/2026-11-07-eval-baseline.md](90-agent/reports/2026-11-07-eval-baseline.md) — *繁體中文* |
@@ -631,6 +632,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份設計的 6 個 task | `docs/99-archive/2026-11-04-token-composition.md` — *built, 繁體中文* |
 | Skill 文字瘦身（11-04）的設計：主 skill 只留程序與 gate、PLUGIN_PATH 單一來源、context.js add 單一來源 | `docs/99-archive/2026-11-04-skill-slim-design.md` — *built, 繁體中文* |
 | 那份設計的 16 個 task | `docs/99-archive/2026-11-04-skill-slim.md` — *built, 繁體中文* |
+| gate 版面與 .board 可用性（11-08）的設計：題幹決定句、100 字說明、多題、單欄、下鑽、to、lane、fork、圖例 | `docs/99-archive/2026-11-08-gate-board-design.md` — *built, 繁體中文* |
+| 那份設計的 plan 索引與五組 plan：gate、board、skill、docs、suite | `docs/99-archive/2026-11-08-patrol2-index.md`、`docs/99-archive/2026-11-08-patrol2-a-gate.md`、`docs/99-archive/2026-11-08-patrol2-b-board.md`、`docs/99-archive/2026-11-08-patrol2-c-skill.md`、`docs/99-archive/2026-11-08-patrol2-d-docs.md`、`docs/99-archive/2026-11-08-patrol2-e-suite.md` — *built, 繁體中文* |
 | 手機頁緊湊化（11-04）的 2 個 task：緊湊列、gate 點進去作答、5 秒復原、詳情頁、機器面板與配對對焦 | `docs/99-archive/2026-11-04-mobile-compact.md` — *built, 繁體中文* |
 | 設計規則模組（11-04）的設計：五個模組、design-traits 選模組、mockup 先讀 guide 再讀模組、每個模組一個 reviewer | `docs/99-archive/2026-11-04-design-rule-modules-design.md` — *built* |
 | 那份設計的 7 個 task | `docs/99-archive/2026-11-04-design-rule-modules.md` — *built* |
@@ -901,6 +904,7 @@ is corrected by the next one, not by rewriting this.
 | Brief — 規則該注入給誰：主 session（controller）還是 brain | [90-agent/judgements/2026-11-06-controller-vs-brain.md](90-agent/judgements/2026-11-06-controller-vs-brain.md) — *judged 2026-11-06, fable* |
 | Ask 1 — 這個 repo 的 git workflow 該怎麼設計得更好（含讓 Claude agent 自己開分支／PR） | [90-agent/judgements/2026-11-06-git-workflow.md](90-agent/judgements/2026-11-06-git-workflow.md) — *judged 2026-11-06, fable* |
 | 近期任務開這麼多 agent，划算嗎？要不要限制數量？ | [90-agent/judgements/2026-11-08-agent-fanout-worth.md](90-agent/judgements/2026-11-08-agent-fanout-worth.md) — *judged 2026-11-08, fable* |
+| 判官提問：主 skill 與 brain brief 的壓縮是否維持品質 | [90-agent/judgements/2026-11-08-skill-brief-compress.md](90-agent/judgements/2026-11-08-skill-brief-compress.md) — *judged 2026-11-08, fable* |
 
 ## The five scanners
 
