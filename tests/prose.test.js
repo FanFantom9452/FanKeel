@@ -103,3 +103,11 @@ test('readCustom/writeCustom: trims, writes LF, empty writes an empty file, over
     assert.deepEqual(prose.writeCustom(d, '   '), { ok: true, length: 0 });
     assert.equal(prose.readCustom(d), '');
 });
+
+test('the writer style carries the three academic-humanizer rules, and SUGGESTED is 550', () => {
+    assert.equal(prose.SUGGESTED, 550);
+    const w = prose.STYLES.writer;
+    assert.match(w, /stock opener/);
+    assert.match(w, /one dash per sentence/i);
+    assert.match(w, /evidence/);
+});

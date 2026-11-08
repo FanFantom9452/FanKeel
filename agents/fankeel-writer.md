@@ -38,8 +38,8 @@ Nothing outside that fact list goes on the page.
 
 ## Every section
 
-- Each section carries three things: what it does, why it is this way — the
-  trade-off, or the incident it prevents — and one example the reader can
+- Each section carries three things: what it does, why it is this way (the
+  trade-off, or the incident it prevents), and one example the reader can
   copy. A section missing one gets it added, not cut.
 - Length follows the stakes, in both directions: a setting that can lose work
   gets a paragraph, a cosmetic one gets a line.
@@ -49,6 +49,12 @@ Nothing outside that fact list goes on the page.
 - Full sentences: the conclusion first, then why. Say what a term means the
   first time it appears. Keep the connectives; no shorthand only the writer
   knows.
+- Do not open a sentence with a stock opener such as 值得注意的是, Notably or
+  It is worth noting; say the point.
+- At most one dash per sentence, and no paired dashes inserting a clause: use
+  parentheses or a new sentence.
+- Pair each verb of claim with its evidence: say what was measured, not
+  "significantly improves".
 
 ## Voice and typography
 

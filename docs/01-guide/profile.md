@@ -88,14 +88,14 @@ node <plugin>/scripts/task.js profile set model.lang 繁體中文
 
 `model.lang` 在 2026-10-22 以前叫 `language`。檔案裡還寫著 `language`、沒寫 `model.lang` 的，照樣讀成 `model.lang`；`profile set language` 會被拒絕，並告訴你改用 `model.lang`。`ui.lang` 是監控站頁、面板與 band 的介面語言，只讀機器層：在監控站右上角的地球選語言，就會寫進機器層 profile，面板和 band 在下一次更新就換過去，不用重開。
 
-`prose.style` 決定站 agent 和 writer 寫給人看的文字用哪種風格，內建 `writer`。`writer` 先講結論再講原因，每一節附一個可以照抄的例子。`plain` 是[中文受控規則](../90-agent/reference/plain-language.md)的白話短句。`sepia` 讓長句和短句交錯，規則改寫自 sepia 外掛的專業文體檢查。三種都不合用時，設成 `custom`，再把自己的規則寫進專案的 `.fankeel/prose.md`，整個檔案就是規則。設定時，指令會印出規則有幾個字、約多少 token，並和建議的 450 字比較；超過只警告。超過 1200 字的上限時，brief 改用 `writer`，檔案不存在時也一樣。build 站的 agent 不注入風格，因為它的 brief 已經貼近 10,000 字元的上限；它派出去的 writer 仍然照風格寫。不論選哪一種，句子不超過 160 欄和不用裸代號這兩項檢查都照舊擋 gate。例：
+`prose.style` 決定站 agent 和 writer 寫給人看的文字用哪種風格，內建 `writer`。`writer` 先講結論再講原因，每一節附一個可以照抄的例子。`plain` 是[中文受控規則](../90-agent/reference/plain-language.md)的白話短句。`sepia` 讓長句和短句交錯，規則改寫自 sepia 外掛的專業文體檢查。三種都不合用時，設成 `custom`，再把自己的規則寫進專案的 `.fankeel/prose.md`，整個檔案就是規則。設定時，指令會印出規則有幾個字、約多少 token，並和建議的 550 字比較；超過只警告。超過 1200 字的上限時，brief 改用 `writer`，檔案不存在時也一樣。build 站的 agent 不注入風格，因為它的 brief 已經貼近 10,000 字元的上限；它派出去的 writer 仍然照風格寫。不論選哪一種，句子不超過 160 欄和不用裸代號這兩項檢查都照舊擋 gate。例：
 
 ```
 node <plugin>/scripts/task.js profile set prose.style sepia
 node <plugin>/scripts/task.js profile set prose.style custom
 ```
 
-`.fankeel/prose.md` 也可以在監控站裡編。到「設定」→「逐步設定」→「報告與文字」→「文字風格」，選 custom，下面就會出現這個檔案的內容。上方是一排建議規則，點一下把那條規則加進文字，再點一下拿掉。規則取自三種內建風格，另加兩條從字幕斷句借來的：「每句單獨看也懂」和「不拆名稱與數字單位」。框下的字數超過建議的 450 字會變色提醒，超過 1200 字就存不進去。按「存 prose.md」只寫這個檔案；要讓 custom 生效，還要走到最後一頁按「寫入」。這樣分開，是因為規則可以先寫好、放著不用，等確定了再切換。
+`.fankeel/prose.md` 也可以在監控站裡編。到「設定」→「逐步設定」→「報告與文字」→「文字風格」，選 custom，下面就會出現這個檔案的內容。上方是一排建議規則，點一下把那條規則加進文字，再點一下拿掉。規則取自三種內建風格，另加兩條從字幕斷句借來的：「每句單獨看也懂」和「不拆名稱與數字單位」。框下的字數超過建議的 550 字會變色提醒，超過 1200 字就存不進去。按「存 prose.md」只寫這個檔案；要讓 custom 生效，還要走到最後一頁按「寫入」。這樣分開，是因為規則可以先寫好、放著不用，等確定了再切換。
 
 金額旁的額度佔比不用設定。2026-10-31 起，監控站從每個帳號自己的 5h／7d 額度讀數，算出每 1% 週額度、每 1% 5H 額度各值多少美元（API 價格換算）。只在屬於單一 session 的金額旁標「≈ 週 x% · 5H y%」：session 頁的花費列、全部 sessions 表的花費格、週報的製作成本。跨 session 加總的金額沒有單一帳號，不標。帳號的線在一個窗口裡還沒漲到 10 個百分點時量不到，就不顯示。以前的 `quota.week`、`quota.calibrated` 兩個 key 與校準腳本已經刪掉；機器層 profile 檔裡留著的這兩個值不再讀，可以留著，也可以刪。
 

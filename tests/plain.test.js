@@ -92,3 +92,15 @@ test('a human decision page dated on or after DECISION_RULE_FROM is read plainly
     assert.match(soon[0].what, /is not a date/);
     assert.equal(soon[0].line, 3);
 });
+
+test('proseFindings reports stock-opener at a sentence start, not mid-sentence and not 請注意', () => {
+    const tags = (body) => proseFindings('docs/01-guide/a.md', body, 'reference', 'human').filter((f) => f.tag === 'stock-opener').map((f) => f.line);
+    assert.deepEqual(tags('# T\n\n值得注意的是，這裡會掉資料。\n'), [3]);
+    assert.deepEqual(tags('# T\n\n- Notably, this drops data.\n'), [3]);
+    assert.deepEqual(tags('# T\n\nit is worth noting that x.\n'), [3]);
+    assert.deepEqual(tags('# T\n\n先備份。需要注意的是，不可復原。\n'), [3]);
+    assert.deepEqual(tags('# T\n\nDone. Importantly, keep it.\n'), [3]);
+    assert.deepEqual(tags('# T\n\n請注意，這會掉資料。\n'), []);
+    assert.deepEqual(tags('# T\n\n這個設定值得注意的是預設。 Not notably.\n'), []);
+    assert.deepEqual(tags('# T\n\n```\n值得注意的是，碼。\n```\n'), []);
+});

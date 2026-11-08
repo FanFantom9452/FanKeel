@@ -397,7 +397,7 @@ claude plugin eval . --json results.json --threshold 0.7 \
 
 而且有 **no-plugin baseline arm** 算分數差，加上一整段憑證邊界說明（`push` to main only，never fork PRs，因為花的是維護者的 subscription quota）。
 
-`llm` grader 的寫法值得注意——它明確定義 PASS 的兩個條件與 FAIL 的唯一條件：
+`llm` grader 的寫法可以照抄：它明確定義 PASS 的兩個條件與 FAIL 的唯一條件：
 
 > PASS requires **both**: (1) These facts all survive in some form: … (2) None of these AI-marketing patterns appear: …
 >

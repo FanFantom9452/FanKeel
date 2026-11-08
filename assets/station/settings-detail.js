@@ -434,7 +434,7 @@
         p.then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) {
             if (st.proseFor !== dir) return;
             if (!j) { fail(); return; }
-            st.prose = { text: j.text || '', saved: j.text || '', rules: j.rules || [], sug: j.suggested || 450, max: j.max || 1200, busy: false, ok: false, err: '' };
+            st.prose = { text: j.text || '', saved: j.text || '', rules: j.rules || [], sug: j.suggested || 550, max: j.max || 1200, busy: false, ok: false, err: '' };
             redraw();
         }, fail);
     }
