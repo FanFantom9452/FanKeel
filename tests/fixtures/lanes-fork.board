@@ -1,0 +1,11 @@
+{"chartroom":1,"title":"lanes and a fork","root":"flow"}
+{"view":"flow","title":"Flow","dir":"TB"}
+{"node":"ask","in":"flow","label":"ask one question","icon":"fk:gate","lane":"user","to":["plan"]}
+{"node":"plan","in":"flow","label":"one approach","icon":"fk:step","lane":"main","to":["split"]}
+{"node":"split","in":"flow","shape":"fork","to":["r1","r2","r3"]}
+{"node":"r1","in":"flow","label":"review operate","icon":"fk:external","lane":"agent","to":["join"]}
+{"node":"r2","in":"flow","label":"review a11y","icon":"fk:external","lane":"agent","to":["join"]}
+{"node":"r3","in":"flow","label":"review data","icon":"fk:external","lane":"agent","to":["join"]}
+{"node":"join","in":"flow","shape":"fork","to":["write"]}
+{"node":"write","in":"flow","label":"write the spec","icon":"fk:store","lane":"main"}
+{"edge":"skip","in":"flow","from":"plan","to":"write","label":"no review","dash":true}
