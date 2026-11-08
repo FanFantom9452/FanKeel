@@ -74,6 +74,8 @@ Dark slate through to sky blue as the stage advances, and `clash` in 196 — the
 badge on that line that is a warning rather than a state. Both TokenBar ports ship
 the same seven numbers and were checked against each other rendering them.
 
+The desktop and terminal band and the Pane show the fankeel version, read from the `package.json` under `$.plugin.root` (the plugin the engine actually loaded), and `v?` when it cannot be read.
+
 Before v1.4.0 this was a block you wrote yourself, which is exactly why it now
 ships: `tokenbar-config` is never touched by the updater, so a palette written
 there is frozen the day it is written. The seventh stage arrived and every
