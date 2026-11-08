@@ -12,7 +12,7 @@ reverse-index column so that changing a figure says which pages have to
 change with it. This page is that mechanism for fankeel's own dated reports.
 
 Every row below is one of the dated reports at the top level of
-`docs/90-agent/reports/`. Sixty-four sit there and sixty-four have a row; the heading
+`docs/90-agent/reports/`. Sixty-five sit there and sixty-five have a row; the heading
 counts rows across both tables, not files. A row is still added by hand, and
 `tests/sources-doc.test.js` fails while a report there has none — the heading
 is the one number left to keep in step by hand.
@@ -36,7 +36,7 @@ dispatch-vs-inline residue (9.2× / 2.55× / 1.5×), which is one gradient, not
 three disagreeing numbers, once each row's Scope says which variable it held
 fixed.
 
-## The sixty-four reports
+## The sixty-five reports
 
 | ID | What it measured | Link | Checked | Evidence level | Scope | Cited by |
 |---|---|---|---|---|---|---|
@@ -92,7 +92,8 @@ fixed.
 | `SKILL-SLIM-EVAL-AFTER-261104` | skill 瘦身後，同 14 個 eval 案例與 before 的逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](../reports/2026-11-04-skill-slim-eval-after.md) | 2026-11-05 | measured（指令、模型、runs、上限都與 before 相同，每案 n=1，跑在 `803a13fd`；`init-scout-claudemd` 另重跑 3 次，transcript 沒有留） | 14 案 8 過 6 敗，總花費 $1.4001。`init-scout-claudemd` 由過轉敗，共 4 次中過 2 次，判為雜訊。`gate-shape`、`handoff` 在兩邊都失敗，因為 headless `claude -p` 拒絕 Bash/Edit 授權，不是 grader 寫錯。 | `docs/README.md`, `docs/03-decisions/2026-11-05-skill-slim.md`, `docs/90-agent/records/task-20261104T121931/build.md` |
 | `EVAL-BASELINE-261107` | 全部 eval 案例每案各跑三次的通過次數與花費基準（之後 skill 改動用 compare 對它比） | [reports/2026-11-07-eval-baseline.md](../reports/2026-11-07-eval-baseline.md) | 2026-11-07 | measured（`node scripts/eval.js --all --model sonnet --runs 3 --max-budget-usd 1`，每案 n=3，跑在 `6a19a68b4`，transcript 沒有留） | 14 個案例，總花費 $4.3486。6 案 3/3 通過，2 案 2/3，2 案 1/3，4 案 0/3：`gate-shape`、`handoff`、`stage-skip-said`、`subagent-no-entry`。 | `docs/README.md`, `docs/90-agent/records/task-20261107T032623/build.md`, `docs/90-agent/records/task-20261107T032623/verify.md` |
 | `QUOTA-SHARE-MEASUREMENT-261107` | quotaShare 的任務卡估算對帳號實際額度，一週內差多少 | [reports/2026-11-07-quota-share-measurement.md](../reports/2026-11-07-quota-share-measurement.md) | 2026-11-07 | measured（近 7 天有計價的 66 個 session，其中 52 列同時有估算與實際週值；實際值取同一重置窗口內第一筆與最後一筆 limits 讀數的差） | 週額度差距（估算減實際）中位數 -1.8 個百分點，估算略低於實際。「實際」是整個帳號的額度計變化，同時段的其他 session 也會推動它，單列差距不能當該任務的誤差，中位數仍含這個重疊偏差。5H 欄只有 3 列有值，沒有結論。 | `docs/90-agent/todo/station-70.md`, `docs/90-agent/records/task-20261106T220826/plan.md`, `docs/90-agent/judgements/2026-11-08-agent-fanout-worth.md` |
-| `HOOK-USAGE-PAYLOAD-261108` | 2.1.319 的 Stop／SessionEnd hook payload 帶不帶 `usage`、`message.usage`、`context_window` | [reports/2026-11-08-hook-usage-payload.md](../reports/2026-11-08-hook-usage-payload.md) | 2026-11-08 | measured（一個 `claude -p --model haiku` session 兩輪，四個 payload，n=1） | 四個 payload 都沒有 `context_window`、`usage`、`message.usage`、`model`，`fromPayload` 在 hook 裡三種形狀都拿不到。只量了 `claude -p`；另在互動 2.1.319 量 statusline payload：`context_window.current_usage` 是最近一次 API 呼叫的快照、不是累計（output_tokens 964 → 4），串流中會增長；單呼叫 turn 取一次正確，多呼叫 turn 會漏算前面的呼叫。 | `docs/README.md`, `docs/90-agent/records/task-20261107T230812/build.md`, `docs/90-agent/records/task-20261107T230812/verify.md`, `docs/90-agent/records/task-20261108T191719/plan.md`, `docs/90-agent/records/task-20261108T191719/build.md` |
+| `HOOK-USAGE-PAYLOAD-261108` | 2.1.319 的 Stop／SessionEnd hook payload 帶不帶 `usage`、`message.usage`、`context_window` | [reports/2026-11-08-hook-usage-payload.md](../reports/2026-11-08-hook-usage-payload.md) | 2026-11-08 | measured（一個 `claude -p --model haiku` session 兩輪，四個 payload，n=1） | 四個 payload 都沒有 `context_window`、`usage`、`message.usage`、`model`，`fromPayload` 在 hook 裡三種形狀都拿不到。只量了 `claude -p`；另在互動 2.1.319 量 statusline payload：`context_window.current_usage` 是最近一次 API 呼叫的快照、不是累計（output_tokens 964 → 4），串流中會增長；單呼叫 turn 取一次正確，多呼叫 turn 會漏算前面的呼叫。 | `docs/README.md`, `docs/90-agent/records/task-20261107T230812/build.md`, `docs/90-agent/records/task-20261107T230812/verify.md`, `docs/90-agent/records/task-20261108T191719/plan.md`, `docs/90-agent/records/task-20261108T191719/build.md`, `docs/90-agent/reports/2026-11-09-todo-patrol.md` |
+| `TODO-PATROL-261109` | TODO 全表盤點（11-09）排進計畫的六個任務各自有沒有落地，verify 退回一次補了什麼，`current_usage` 是快照還是累計 | [reports/2026-11-09-todo-patrol.md](../reports/2026-11-09-todo-patrol.md) | 2026-11-09 | 快速套件 7158 過 12 敗（11 個屬別人未提交檔案，1 個單獨重跑就綠）；長路徑副本 135 字元 86 過 0 敗；沒量到無負載下的單一全綠 | 五條 Ready 落地；跨機搬移手冊、verify 變異者用 worktree、ask 判決即時顯示、migrate.js 跨機搬移、iPhone 驗證配對 QR 等維持開放；另開三條後續 | `docs/90-agent/reports/2026-11-09-todo-patrol.md`, `docs/README.md`, `docs/90-agent/records/task-20261108T191719/plan.md`, `docs/90-agent/records/task-20261108T191719/build.md`, `docs/90-agent/records/task-20261108T191719/verify.md` |
 
 ## Consulted with no usable numbers
 
