@@ -167,15 +167,28 @@ test('probe is true only for a listener naming the recorded pid, and false for a
     }
 });
 
+// Milliseconds from spawn to close of a node child that does nothing: what
+// starting a process costs on this machine right now. Under a loaded suite
+// that alone has stretched the 3-second check below past 3000 ms (test-19,
+// 2026-11-08), so the check is held to this plus 3000 instead.
+function bareChildMs() {
+    return new Promise((resolve) => {
+        const began = Date.now();
+        const child = spawn(process.execPath, ['-e', "process.stdout.write('true')"]);
+        child.on('close', () => resolve(Date.now() - began));
+    });
+}
+
 // A hook calls fetchHealth and then has to exit on its own
 // (hooks/inject.js, through ensureServe). This test guards the child's
-// exit time (under 3 s), not a particular cause: a mutation to http.get
+// exit time (under 3 s beyond a bare node child's), not a particular cause: a mutation to http.get
 // with the default keep-alive agent was run and left it green, so it does
 // not prove an idle socket is caught.
 test('a process that probes a station exits on its own within 3 seconds', async () => {
     const mine = await listener({ pid: process.pid });
     try {
         const script = "require(process.argv[1]).probe({ pid: Number(process.argv[2]), url: process.argv[3] }, 2000).then((ok) => { process.stdout.write(String(ok)); });";
+        const bare = await bareChildMs();
         const began = Date.now();
         const out = await new Promise((resolve) => {
             const child = spawn(process.execPath, ['-e', script, LIB, String(process.pid), mine.url]);
@@ -187,7 +200,7 @@ test('a process that probes a station exits on its own within 3 seconds', async 
         });
         const took = Date.now() - began;
         assert.equal(out, 'true', 'the child reached the station');
-        assert.ok(took < 3000, 'the child exited on its own: ' + took + ' ms');
+        assert.ok(took - bare < 3000, 'the child exited on its own: ' + took + ' ms, a bare node child ' + bare + ' ms');
     } finally {
         await mine.close();
     }
