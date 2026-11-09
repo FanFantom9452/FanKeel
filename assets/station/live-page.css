@@ -36,7 +36,7 @@
 .sxr>.hm-lv-t.un{font-weight:500;color:var(--muted)}
 a.sxr:hover>.hm-lv-t{text-decoration:underline;text-decoration-color:var(--keel-mid);text-underline-offset:3px}
 .sxr>.sx-usd{grid-area:usd;text-align:right;font:500 12.5px var(--f-mono);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.sxr>.sx-usd.z{color:var(--faint)}
+.sxr>.sx-usd.z{color:var(--muted)}
 .sxr>.hm-lv-r{grid-area:r;white-space:nowrap;text-align:right;font:12px var(--f-mono);color:var(--ink2)}
 
 /* the glyph: segments survey..audit, the edge land, the core the task; colour is the state */

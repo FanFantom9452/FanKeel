@@ -2234,7 +2234,7 @@ body.focus{min-width:0}
 .fp-files small{flex:none;font-size:11px;color:var(--muted)}
 .fp-test,.fp-wait{font:12px/1.55 var(--f-mono);color:var(--ink2)}
 .fp-wait{display:flex;flex-wrap:wrap;gap:0 7px}
-.fp-row i{font-style:normal;color:var(--faint)}
+.fp-row i{font-style:normal;color:var(--muted)}
 .fp-d{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;white-space:nowrap;color:var(--ink2);line-height:1.55}
 .fp-m{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
 .fp-e{color:var(--muted)}
