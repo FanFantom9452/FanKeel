@@ -138,6 +138,8 @@ function ratio(ds) {
 //   is read as text;
 // - the station CSS font-size floor is exempt when `content` and the size sit in two rules.
 // Only the letter-spacing spellings (calc, var) are resolved.
+// One section runs from a data-job attribute to the next, so a job nested in another is not supported (rules/screen-jobs.md).
+const jobSections = (html, job) => html.split(/(?=\sdata-job\s*=\s*")/).filter((s) => s.trimStart().startsWith('data-job="' + job + '"'));
 const RULES = {
     'gradient-text': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /background-clip$/.test(p) && /\btext\b/.test(v)).map(() => r.sel)),
     'purple-gradient': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /^background/.test(p) && /gradient\(/.test(v)
@@ -186,6 +188,12 @@ const RULES = {
     },
     emoji: (_rs, html) => text(html).match(/\p{Extended_Pictographic}/gu) || [],
     filler: (_rs, html) => text(html).match(/\blorem ipsum\b|\bacme\b|\bjohn doe\b/gi) || [],
+    'job-compare-order': (_rs, html) => jobSections(html, 'compare').filter((s) => {
+        const sw = s.search(/\sdata-switch\b/);
+        const item = s.search(/\sdata-compared\b/);
+        return sw >= 0 && item >= 0 && sw > item;
+    }).map(() => 'data-switch after data-compared'),
+    'job-decide-one': (_rs, html) => jobSections(html, 'decide').map((s) => (s.match(/\sdata-recommended\b/g) || []).length).filter((n) => n !== 1).map((n) => n + ' data-recommended'),
 };
 
 function lint(html, catalog) {
