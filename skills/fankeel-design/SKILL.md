@@ -106,10 +106,10 @@ names the shell.
 Dispatch it as `subagent_type: fankeel:fankeel-mockup` and pass no model: the
 agent file pins `opus`, and that is the floor. Pass `model` only when
 `design.mockup` names something other than `opus`. Visual design does not take
-`dispatch.floor`. Every mockup reads [design-guide.md](design-guide.md) first; the agent file says so.
+`dispatch.floor`.
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
---project <dir> [--surface operate|persuade|read|experience] [--motion]`
-(`--surface` from the approach's mode, `--motion` when it changes motion) and
+--project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas]`
+(`--surface` from the approach's mode, `--motion` when it changes motion, `--saas` when the screens belong to a SaaS product) and
 copy each line's module path into the prompt, after the guide. When the mockup
 returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
 response, each briefed with the mockup path, the served url and that module's
