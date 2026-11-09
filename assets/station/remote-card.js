@@ -26,6 +26,7 @@
         'rm.copied': 'Copied',
         'rm.copyFailed': 'Copy failed',
         'rm.copyFailedWhy': 'Not copied: the browser would not let this page write to the clipboard, so the address is not on it. Select the address above and copy it by hand.',
+        'rm.copyUnsupportedWhy': 'Not copied: this browser or this address does not let the page use the clipboard. Select the address above and copy it by hand.',
         'rm.qr': 'Pairing QR',
         'rm.scan': 'Scan this QR with the phone',
         'rm.once': 'One-time, valid for 10 minutes.',
@@ -207,6 +208,12 @@
         var old = doc.getElementById('rm-copy-why');
         if (old) old.remove();
     }
+    // The reason sits after the .rm-url row, not in it: the row is one 38px line, too narrow for a sentence.
+    function whyAfter(c, text) {
+        dropWhy();
+        var row = c.closest && c.closest('.rm-url');
+        if (row) row.insertAdjacentHTML('afterend', '<p class="rm-why" id="rm-copy-why">' + text + '</p>');
+    }
     // Delegated on the document, because station.js redraws the page and the
     // card with it; a checkbox's click is left to its change event.
     function controlOf(e) {
@@ -230,17 +237,19 @@
             if (kind === 'ask-on') { confirming = false; post('/profile', { scope: 'machine', key: 'station.remote', value: 'true' }); return; }
             if (kind === 'code') post('/station/remote/code', {});
             else if (kind === 'revoke') post('/station/remote/revoke', { id: c.getAttribute('data-id') });
-            else if (kind === 'copy' && w && w.navigator && w.navigator.clipboard) {
+            else if (kind === 'copy') {
+                // No clipboard API (an http page, an old browser): say so, as the refused case does, instead of nothing.
+                if (!(w && w.navigator && w.navigator.clipboard)) {
+                    c.textContent = loc('rm.copyFailed', '複製失敗');
+                    whyAfter(c, loc('rm.copyUnsupportedWhy', '沒複製到：這個瀏覽器或這個網址不提供剪貼簿給頁面用。直接選取上面的網址，手動複製。'));
+                    return;
+                }
                 w.navigator.clipboard.writeText(c.getAttribute('data-url')).then(function () {
                     c.textContent = loc('rm.copied', '已複製');
                     dropWhy();
                 }, function () {
                     c.textContent = loc('rm.copyFailed', '複製失敗');
-                    dropWhy();
-                    // Outside .rm-url: the row is one 38px line, too narrow for a sentence.
-                    var row = c.closest && c.closest('.rm-url');
-                    if (row) row.insertAdjacentHTML('afterend', '<p class="rm-why" id="rm-copy-why">'
-                        + loc('rm.copyFailedWhy', '沒複製到：瀏覽器不讓這個頁面寫剪貼簿，網址沒有進剪貼簿。直接選取上面的網址，手動複製。') + '</p>');
+                    whyAfter(c, loc('rm.copyFailedWhy', '沒複製到：瀏覽器不讓這個頁面寫剪貼簿，網址沒有進剪貼簿。直接選取上面的網址，手動複製。'));
                 });
             }
         });

@@ -43,7 +43,7 @@ function boot(opts) {
         const a = answers[method + ' ' + url] || (method === 'GET' ? { status: 200, json: o.state || ACTIVE } : { status: 200, text: '' });
         return Promise.resolve({ ok: a.status < 400, status: a.status, json: () => Promise.resolve(a.json), text: () => Promise.resolve(a.text || '') });
     };
-    const win = { STATION: { serve: true, nonce: 'N0NCE' }, navigator: { clipboard: { writeText: (t) => { copied.push(t); return o.clipboardFails ? Promise.reject(new Error('denied')) : Promise.resolve(); } } } };
+    const win = { STATION: { serve: true, nonce: 'N0NCE' }, navigator: o.noClipboard ? {} : { clipboard: { writeText: (t) => { copied.push(t); return o.clipboardFails ? Promise.reject(new Error('denied')) : Promise.resolve(); } } } };
     if (o.lang) win.FK_I18N = { lang: o.lang };
     // The note after .rm-url: at most the one element the page would hold.
     const notes = [];
@@ -178,6 +178,25 @@ test('複製 failing: a short label on the button, the reason in one note after 
     await settle();
     assert.equal(d.textContent, 'Copy failed');
     assert.match(e.note.el.html, /^<p class="rm-why" id="rm-copy-why">Not copied: .*copy it by hand\.<\/p>$/);
+});
+
+test('複製 with no clipboard API on the page says why and what to do, instead of nothing', async () => {
+    const b = boot({ noClipboard: true });
+    const c = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' }, false, b.row);
+    b.fire('click', c);
+    await settle();
+    assert.equal(c.textContent, '複製失敗');
+    assert.equal(b.note.el.html, '<p class="rm-why" id="rm-copy-why">沒複製到：這個瀏覽器或這個網址不提供剪貼簿給頁面用。直接選取上面的網址，手動複製。</p>');
+    assert.deepEqual(b.copied, []);
+    assert.equal(b.calls.length, 0);
+    b.fire('click', c);
+    assert.equal(b.note.count, 1, 'pressing again does not stack a second note');
+    const e = boot({ noClipboard: true, lang: 'en' });
+    const d = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' }, false, e.row);
+    e.fire('click', d);
+    await settle();
+    assert.equal(d.textContent, 'Copy failed');
+    assert.match(e.note.el.html, /^<p class="rm-why" id="rm-copy-why">Not copied: this browser or this address does not let the page use the clipboard\. Select the address above and copy it by hand\.<\/p>$/);
 });
 
 test('in English the card carries no CJK, and every string has English', () => {
