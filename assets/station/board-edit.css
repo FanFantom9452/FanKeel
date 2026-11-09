@@ -164,6 +164,7 @@
 /* the "›" badge is a control: a ring when it has the focus */
 .bd-view .cr-badge{cursor:pointer;outline:none}
 .bd-view .cr-badge:focus-visible .cr-badge-hit{stroke:var(--keel);stroke-width:2.5}
+.bd-view .cr-badge:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 @media (max-width:640px){.bd-crumbs{padding:8px}.bd-jump{margin-block:0;margin-inline-start:0;width:100%}.bd-jump .bd-cat{flex:1;height:44px}.bd-crumb{height:44px}}
 @media (prefers-reduced-motion:reduce){.bd-crumb{transition:none}}
 /* design 2026-11-08 §7: the legend, an HTML strip under the canvas (data-block="board-legend") */
