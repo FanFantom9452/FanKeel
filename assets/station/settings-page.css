@@ -189,7 +189,7 @@
 /* 2026-11-01 settings scale-up (see settings-detail.css for the shared .v9 rules) */
 .sq{gap:20px}
 .sq .sq-bar{gap:14px 20px;padding:14px}
-.sq .sq-seg{flex:0 0 400px;gap:6px;padding:5px}
+.sq .sq-seg{flex:0 0 400px;gap:8px;padding:5px}
 .sq .sq-sb{gap:2px;min-height:60px;padding:8px 18px}
 .sq .sq-sb b{font-size:16px;line-height:22px;letter-spacing:.04em}
 .sq .sq-sb small{font-size:13.5px;line-height:19px}
@@ -241,3 +241,8 @@
   .sq-money .v9-in{width:100%}
 }
 @media (prefers-reduced-motion:reduce){.sq-sb,.sq-trig svg{transition:none}}
+
+/* a11y: 44px targets and 8px between neighbours */
+.qk-src,.qk .qk-src{min-height:44px;min-width:44px}
+.sq-seg{gap:8px}
+.qk-ix ol,.qk .qk-ix ol{gap:8px}

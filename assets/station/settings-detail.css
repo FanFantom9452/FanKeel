@@ -324,3 +324,6 @@ table.v9-at select{height:40px}
 .v9-prose-n.is-over,.v9-prose-n.is-max{color:var(--signal-ink)}
 .v9-prose-n.is-max{font-weight:600}
 @media (max-width:720px){.v9-prose{padding:0}}
+
+/* a11y: 44px tap target */
+.v9-qm,.v9 .v9-qm{min-width:44px;min-height:44px}

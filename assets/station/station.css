@@ -5,7 +5,7 @@
 :root{
   color-scheme:light;
   --ground:#e3e7e1; --panel:#f5f6f2; --inset:#eaede7;
-  --ink:#161c1a; --ink2:#4a5451; --muted:#66706d; --faint:#8d9793;
+  --ink:#161c1a; --ink2:#4a5451; --muted:#5c6663; --faint:#8d9793;
   --rule:#d6dbd5; --rule2:#c3cac3; --grid:#e2e6e0; --wash:rgba(22,28,26,.045);
   --hatch:rgba(22,28,26,.42); --hatch-bg:rgba(22,28,26,.06);
   --good:#1f7a3a; --bad:#a93a20;
@@ -1624,7 +1624,7 @@ a.td-rf:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-rad
 :root[data-style=keel] .sidenav.hm-flat{overflow:visible;max-height:none}
 .sidenav.hm-flat .navbox{position:relative;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 132px);box-sizing:border-box;
   background:var(--panel);border-radius:var(--r);box-shadow:var(--lift);padding:10px 8px 8px}
-.sidenav.hm-flat ul{gap:2px}
+.sidenav.hm-flat ul{gap:8px}
 :root[data-style=keel] .sidenav.hm-flat .navcat>a{padding:9px 10px;gap:9px;min-height:20px}
 :root[data-style=keel] .sidenav.hm-flat .navcat+.navcat{margin-top:0}
 .sidenav.hm-flat .navpin{margin-top:auto;padding-top:8px;border-top:1px solid var(--rule)}
@@ -2324,3 +2324,14 @@ body.focus{min-width:0}
 .rm-ask .tdlg-ft .btn{min-height:36px;padding:0 14px;font-size:13px}
 .rm-ask .tdlg-ft .btn:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .rm-why{margin:-4px 0 12px;padding:8px 12px;border-radius:var(--r-sm);background:var(--inset);font:12.5px/1.5 var(--f-mono);color:var(--ink2);overflow-wrap:anywhere}
+
+/* a11y: 44px tap targets and visible input focus (render.js --a11y findings) */
+.mast .search input:focus-visible,.jump-box input:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.mast .search input,.jump-box input{min-height:44px}
+:root[data-style=keel] .mast .search,.jump-box{height:auto;min-height:44px}
+.brand,.sidenav a,.themebtn,.fkb,:root[data-style=keel] .langsw .langbtn{min-height:44px}
+.themebtn,:root[data-style=keel] .appear .themebtn,.fkb{min-width:44px}
+:root[data-style=keel] .langsw .langbtn{min-width:44px}
+:root[data-style=keel] .sidenav a,:root[data-style=keel] .sidenav .navrow,:root[data-style=keel] .sidenav.hm-flat .navcat>a{min-height:44px;box-sizing:border-box}
+:root[data-style=keel] .mast .brand{min-width:44px}
+:root[data-style=keel] header.mast .appear{margin-left:4px}
