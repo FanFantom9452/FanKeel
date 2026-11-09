@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // node scripts/migrate.js plan --root <r> [--config-dir <c>]
+// node scripts/migrate.js pack --root <r> [--config-dir <c>] [--to <dir>]
+// node scripts/migrate.js unpack --root <r> [--config-dir <c>] --from <zip|dir>
 //
 // What moving this project to another machine would carry, read-only: the
 // registry entries (their configDir is rewritten on arrival), each entry's
@@ -16,8 +18,10 @@ const { dirFor } = require('../lib/handoff.js');
 const { filesOf } = require('../lib/bundle.js');
 const { liveConfigDir } = require('../lib/live.js');
 const { projectSlug } = require('../lib/slug.js');
+const os = require('node:os');
+const mp = require('../lib/migrate-pack.js');
 
-const USAGE = 'usage: migrate.js plan --root <r> [--config-dir <c>]';
+const USAGE = 'usage: migrate.js plan --root <r> [--config-dir <c>] | pack [--to <dir>] | unpack --from <zip|dir>';
 
 function fail(msg) {
     console.error(msg);
@@ -80,17 +84,82 @@ function plan(root, configDir) {
     return lines;
 }
 
+// The warning the Synology revision asks `plan` for: a synced folder whose
+// blacklist does not name `.fankeel` is uploading it file by file.
+function syncWarning(root) {
+    if (!mp.synologyRoot(root)) return null;
+    const local = process.env.LOCALAPPDATA;
+    if (!local) return null;
+    const sessions = path.join(local, 'SynologyDrive', 'data', 'session');
+    let names = [];
+    try { names = fs.readdirSync(sessions); } catch (e) { return null; }
+    const filters = names.map((n) => path.join(sessions, n, 'conf', 'blacklist.filter')).filter((f) => fs.existsSync(f));
+    const blocks = filters.map((f) => {
+        const m = /\[Directory\][^[]*?black_name\s*=\s*"([^"]*)"/.exec(fs.readFileSync(f, 'utf8'));
+        return m ? m[1].split(',').map((s) => s.trim()) : [];
+    });
+    if (blocks.length && blocks.every((b) => b.includes('.fankeel'))) return null;
+    return 'warn: .fankeel is being synced live by Synology Drive: add ".fankeel" to [Directory] black_name';
+}
+
+const stamp = (d) => d.toISOString().replace(/[-:]/g, '').slice(0, 15);
+
+function doPack(root, configDir, to) {
+    let dir = to ? path.resolve(to) : null;
+    if (!dir) {
+        const syn = mp.synologyRoot(root);
+        if (!syn) return fail('pack needs --to <dir>: no .SynologyWorkingDirectory above ' + root);
+        dir = path.join(syn, '_fankeel-migrate', path.basename(root));
+    }
+    const now = new Date();
+    const buf = mp.pack(root, configDir, now);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'migrate-' + path.basename(root) + '-' + stamp(now) + '-' + os.hostname() + '.zip');
+    fs.writeFileSync(file + '.tmp', buf);
+    fs.renameSync(file + '.tmp', file);
+    console.log('packed: ' + file);
+    console.log('files ' + require('../lib/zip.js').read(buf).length + ' bytes ' + buf.length);
+    return 0;
+}
+
+function doUnpack(root, configDir, from) {
+    if (!from) return fail('unpack needs --from <zip|dir>');
+    let file = path.resolve(from);
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+        const prefix = 'migrate-' + path.basename(root) + '-';
+        const zips = fs.readdirSync(file).filter((n) => n.startsWith(prefix) && n.endsWith('.zip')).sort();
+        if (!zips.length) return fail('no ' + prefix + '*.zip in ' + file);
+        file = path.join(file, zips[zips.length - 1]);
+    }
+    let r;
+    try {
+        r = mp.unpack(fs.readFileSync(file), root, configDir, new Date());
+    } catch (err) {
+        console.error(err.message);
+        return 1;
+    }
+    console.log('unpacked: ' + r.sessions + ' sessions ' + r.files + ' files ' + r.skipped + ' skipped');
+    return 0;
+}
+
 function main(argv) {
     let parsed;
     try {
-        parsed = parseArgs({ args: argv, allowPositionals: true, options: { root: { type: 'string' }, 'config-dir': { type: 'string' } } });
+        parsed = parseArgs({ args: argv, allowPositionals: true, options: { root: { type: 'string' }, 'config-dir': { type: 'string' }, to: { type: 'string' }, from: { type: 'string' } } });
     } catch (err) {
         return fail(err.message);
     }
     const { values, positionals } = parsed;
-    if (positionals[0] !== 'plan' || !values.root) return fail(USAGE);
+    const verb = positionals[0];
+    if (!['plan', 'pack', 'unpack'].includes(verb) || !values.root) return fail(USAGE);
+    const root = path.resolve(values.root);
     const configDir = values['config-dir'] ? path.resolve(values['config-dir']) : liveConfigDir();
-    console.log(plan(path.resolve(values.root), configDir).join('\n'));
+    if (verb === 'pack') return doPack(root, configDir, values.to);
+    if (verb === 'unpack') return doUnpack(root, configDir, values.from);
+    const lines = plan(root, configDir);
+    const warning = syncWarning(root);
+    if (warning) lines.splice(lines.length - 1, 0, warning);
+    console.log(lines.join('\n'));
     return 0;
 }
 

@@ -78,7 +78,7 @@ test('plan without --root, or any other verb, exits 2 with the usage line', () =
   const none = spawnSync(process.execPath, [SCRIPT, 'plan'], { encoding: 'utf8' });
   assert.equal(none.status, 2);
   assert.match(none.stderr, /usage: migrate\.js plan --root <r> \[--config-dir <c>\]/);
-  const other = spawnSync(process.execPath, [SCRIPT, 'pack', '--root', '.'], { encoding: 'utf8' });
+  const other = spawnSync(process.execPath, [SCRIPT, 'frobnicate', '--root', '.'], { encoding: 'utf8' });
   assert.equal(other.status, 2);
 });
 
