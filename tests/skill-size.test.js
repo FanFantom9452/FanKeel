@@ -17,7 +17,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 const CAPS = {
     'fankeel': 38200, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
     'fankeel-build': 43300,
-    'fankeel-survey': 25800, // raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs)
+    'fankeel-survey': 26300, // raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3)
     'fankeel-land': 26200, // raised by the base-red paragraph (land-14)
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
