@@ -1,7 +1,7 @@
 ---
 label: handoff
 title: stage agent 報告寫錯樹
-description: 有 worktree 的任務，stage agent 把 survey.md 寫在任務 worktree 的 .fankeel/build，gate hook 與 await 讀主樹，gate 被拒
+description: 有自己 worktree 的任務，stage agent 把報告寫在 worktree 底下，gate hook 與 await 卻讀主樹，gate 因此被拒
 state: ready
 link: hooks/gate.js
 ---

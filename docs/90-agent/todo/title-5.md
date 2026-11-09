@@ -1,7 +1,7 @@
 ---
 label: title
 title: 標題版本測試補陷阱
-description: tests/title.test.js 新增的同 build 與跨 build 兩個案例，把 lib/title.js 整段還原後可能仍然通過，抓不到退化
+description: 派工標題新增的同 build 與跨 build 兩個測試案例，把版本來源整段還原成舊做法後可能仍然通過，抓不到退化
 state: ready
 link: tests/title.test.js
 ---
