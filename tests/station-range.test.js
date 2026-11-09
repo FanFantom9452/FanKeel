@@ -56,7 +56,7 @@ test('the machine-wide readout prints the range total and the range before it to
     assert.match(html, /4,306/);
     assert.match(R.kpiHtml(null, false), /要從 serve 開的頁面才算得到/);
     assert.match(R.kpiHtml({ state: 'loading', rep: null }, true), /計算中/);
-    assert.match(R.kpiHtml({ state: 'failed', rep: null }, true), /讀不到區間花費/);
+    assert.match(R.kpiHtml({ state: 'failed', rep: null }, true), /讀不到區間花費（serve 沒回應.*重新整理再試/);
 });
 
 test('load asks serve once per range and redraws when the report is in', async () => {

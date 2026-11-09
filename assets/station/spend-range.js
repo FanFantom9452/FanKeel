@@ -68,7 +68,7 @@
         if (!serve) return '<div class="readouts">' + K.roHtml(label, '—', loc('range.needsServe', '要從 serve 開的頁面才算得到')) + '</div>';
         if (!held || !held.rep) {
             return '<div class="readouts">' + K.roHtml(label, '—', held && held.state === 'failed'
-                ? loc('range.failed', '讀不到區間花費，重新整理再試') : loc('range.loading', '計算中…')) + '</div>';
+                ? loc('range.failed', '讀不到區間花費（serve 沒回應或回了錯誤），重新整理再試') : loc('range.loading', '計算中…')) + '</div>';
         }
         var rep = held.rep;
         return '<div class="readouts" data-block="range-kpi">'

@@ -154,7 +154,7 @@ test('複製 says so on the button when the clipboard refuses', async () => {
     const c = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' });
     b.fire('click', c);
     await settle();
-    assert.equal(c.textContent, '複製失敗');
+    assert.match(c.textContent, /^複製失敗.*手動複製/);
     assert.equal(b.calls.length, 0);
     const e = boot({ clipboardFails: true, lang: 'en' });
     const d = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' });

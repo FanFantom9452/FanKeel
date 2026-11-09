@@ -205,7 +205,7 @@ test('a failed write says so and the page stays put; unserved, 寫入 is off', a
     click(b.Q, [{ 'data-all': '' }]);
     click(b.Q, [{ 'data-write': '' }]);
     await tick(); await tick();
-    assert.match(b.html(), /寫入專案的設定失敗，那邊沒有存。/);
+    assert.match(b.html(), /寫入專案的設定失敗，那邊沒有存.*再按一次儲存/);
     const u = boot({ serve: false });
     u.html();
     click(u.Q, [{ 'data-all': '' }]);

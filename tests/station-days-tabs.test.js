@@ -192,8 +192,8 @@ test('明細 on a served page has five kpi cells while the range spend is still 
 });
 
 test('明細 on a served page has five kpi cells once the range spend fails, by a bad status or a rejected fetch', async () => {
-    assertFive(await servedDetail(() => Promise.resolve({ ok: false, status: 500 })), '讀不到區間花費，重新整理再試');
-    assertFive(await servedDetail(() => Promise.reject(new Error('offline'))), '讀不到區間花費，重新整理再試');
+    assertFive(await servedDetail(() => Promise.resolve({ ok: false, status: 500 })), '讀不到區間花費（serve 沒回應或回了錯誤），重新整理再試');
+    assertFive(await servedDetail(() => Promise.reject(new Error('offline'))), '讀不到區間花費（serve 沒回應或回了錯誤），重新整理再試');
 });
 
 test('總覽 shows no share on its total or its split', () => {

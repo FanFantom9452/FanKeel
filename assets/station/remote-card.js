@@ -229,7 +229,7 @@
                 w.navigator.clipboard.writeText(c.getAttribute('data-url')).then(function () {
                     c.textContent = loc('rm.copied', '已複製');
                 }, function () {
-                    c.textContent = loc('rm.copyFailed', '複製失敗');
+                    c.textContent = loc('rm.copyFailed', '複製失敗（瀏覽器不讓寫剪貼簿），請直接選取網址手動複製');
                 });
             }
         });

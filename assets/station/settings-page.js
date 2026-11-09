@@ -765,7 +765,7 @@
         redraw();
         post(S, { scope: 'machine' }, rows, function (ok) {
             view.busy = false;
-            if (ok) { view.g = {}; view.hc = false; view.wrote = rows.length; } else view.err = loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存。');
+            if (ok) { view.g = {}; view.hc = false; view.wrote = rows.length; } else view.err = loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。');
             redraw();
         });
     }
@@ -806,7 +806,7 @@
                 if (!ok) {
                     st.busy = false;
                     st.wrote = n;
-                    st.err = jobs[i].scope === 'machine' ? loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存。') : loc('sq.failP', '寫入專案的設定失敗，那邊沒有存。');
+                    st.err = jobs[i].scope === 'machine' ? loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。') : loc('sq.failP', '寫入專案的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。');
                     redraw();
                     return;
                 }
