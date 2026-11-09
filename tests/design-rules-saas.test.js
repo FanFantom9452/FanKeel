@@ -28,5 +28,8 @@ test('every covered topic appears in both Draw and Review', () => {
 });
 
 test('saas says the sidebar rules win over the five-item cap', () => {
-    assert.match(fs.readFileSync(FILE, 'utf8'), /five-item cap applies to horizontal bars/);
+    const text = fs.readFileSync(FILE, 'utf8');
+    assert.match(text, /five-item cap applies to horizontal bars/);
+    assert.doesNotMatch(text, /five or more items/);
+    assert.match(text, /five items or fewer/);
 });
