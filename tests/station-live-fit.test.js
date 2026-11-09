@@ -31,7 +31,13 @@ test('the live page block does not scroll past its own box at 1600x1000 @slow', 
 });
 
 // station-a11y-1: the probe listed a.hm-lv|a.hm-lv 0px apart; rows are 26px high (over WCAG 2.5.8's 24px), the probe wants 8px between neighbours.
-test('adjacent live rows are 8px apart', () => {
-    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets', 'station', 'live-page.css'), 'utf8');
-    assert.match(css, /\.hm-lv\.sxr\{[^}]*margin-bottom:8px/);
+test('adjacent live rows are 8px apart @slow', { skip }, () => {
+    const { win } = page(['tip.js', 'live-page.js'], {});
+    const two = [row({ id: 'bbbbbbbb-0002', task: 'Run one' }), row({ id: 'cccccccc-0003', task: 'Run two' })];
+    const html = win.FK_LIVE.page({ sessions: two }, { names: { 'F:\\w/app': 'w / app' }, now: NOW });
+    const m = 'function () { var r = document.querySelectorAll(".hm-lv.sxr"), g = [];'
+        + ' for (var i = 1; i < r.length; i++) g.push(Math.round(r[i].getBoundingClientRect().top - r[i - 1].getBoundingClientRect().bottom)); return g; }';
+    const got = probe({ body: '<div class="shell"><main class="page" id="page">' + html + '</main></div>', css: ['station.css', 'tip.css', 'live-page.css'], measure: m });
+    assert.ok(got.out.length > 0, 'the fixture draws two rows');
+    assert.deepEqual(got.out, [8]);
 });

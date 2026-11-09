@@ -111,7 +111,7 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
 .sxu>.lv-st.busy{color:var(--ink)}
 .sxu>.hm-lv-r{grid-area:r;white-space:nowrap;font-size:12px;color:var(--ink2)}
 
-@media (prefers-reduced-motion:reduce){.sxp .sx-g.run .gseg.now,.sxp .sx-g.run .gedge.now,.sxp .sx-g.run.bare .gcore{animation:none}.sx-un .chev,.sx-pk,a.sxr:hover>.sx-pk{transition:none;animation:none}.lv-mk.busy{animation:none}}
+@media (prefers-reduced-motion:reduce){.sxp .sx-g.run .gseg.now,.sxp .sx-g.run .gedge.now,.sxp .sx-g.run.bare .gcore{animation:none}.sx-un .chev,.sx-pk,a.sxr:hover>.sx-pk{transition:none;animation:none}a.sxr:hover>.sx-pk,a.sxr:focus-visible>.sx-pk{opacity:1}.lv-mk.busy{animation:none}}
 
 @media (max-width:1100px){
   .hm-lv.sxr{grid-template-columns:22px minmax(0,1fr) 64px 58px;grid-template-areas:"g p usd r" "g t usd r" "g rm rm rm"}

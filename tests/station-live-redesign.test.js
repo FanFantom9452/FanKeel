@@ -144,6 +144,10 @@ test('only the running stage pulses, and reduced motion stops it', () => {
     assert.match(CSS, /@media \(prefers-reduced-motion:reduce\)\{[^}]*\.sx-g\.run \.gseg\.now[^{]*\{animation:none\}/);
 });
 
+test('reduced motion still shows the peek on hover and focus', () => {
+    assert.match(CSS, /@media \(prefers-reduced-motion:reduce\)\{[^@]*a\.sxr:hover>\.sx-pk,a\.sxr:focus-visible>\.sx-pk\{opacity:1\}/);
+});
+
 test('every string of live-page.js has English', () => {
     assert.deepEqual(stringsLeft('live-page.js', live().EN), []);
 });
