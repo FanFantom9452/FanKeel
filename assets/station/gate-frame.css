@@ -158,5 +158,5 @@
 @media (prefers-reduced-motion:reduce){.gs-rd,.gs-rd::after,.gs-dt .ico,.gt-jump-in,.gt-frame .gv-more>summary{transition:none}.gs-dt:active,.gq-pick:active,.gt-jump-a:active,.gt-frame .gt-talk:active,.gt-frame .gv-more>summary:active{transform:none}}
 
 /* the background shells under the focus header (nav.js shellsHtml): the page column's own gutters, and a time column that grows with its text */
-.s-shells{box-sizing:border-box;max-width:1180px;margin:0 auto;padding:8px 20px 0}
-.s-shells .sa{grid-template-columns:minmax(0,196px) 92px minmax(0,1fr) minmax(52px,max-content)}
+#focus>.s-shells{box-sizing:border-box;max-width:1180px;margin:0 auto;padding:8px 20px 0}
+@media(min-width:1281px){.s-shells .sa{grid-template-columns:minmax(0,196px) 92px minmax(0,1fr) minmax(52px,max-content)}}
