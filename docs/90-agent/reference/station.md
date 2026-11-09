@@ -1237,6 +1237,14 @@ server's start time — what a reader needs is when the data was written, not
 when the process began — and it is read once, so the bar's absolute time
 and the eyebrow's cannot disagree.
 
+這條橫幅的四段是站上每一句錯誤文案的規則：先說出了什麼事，再說為什麼、
+從什麼時候開始，接著給下一步，下一步若是指令就寫成可以選取的文字，
+若是動作就做成一顆按鈕，最後這句話要在重試成功的那一刻自己消失。只說
+「讀不到」或把 HTTP 狀態碼與英文原文直接印出來，都算沒寫完。適用範圍是
+`float.js`、`session-talk.js`、`session-body.js`、`talk-acts.js`、
+`detail-html.js`、`gate-tab.js`、`spend-range.js`、`settings-page.js`、
+`list-page.js`、`remote-card.js`，以及 `mobile.js` 的 `refused()`。
+
 What to say is a pure function above the `module.exports` guard, so it is
 unit tested
 (`assets/station/station.js:358`, `function serveLost(lastOkMs, nowMs, genAbs, genRel) {`).

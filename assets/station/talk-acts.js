@@ -20,7 +20,7 @@
         'tact.finished': 'finished',
         'tact.failed': 'failed',
         'tact.bg': 'background',
-        'tact.open': 'Open this sub-agent\'s transcript',
+        'tact.open': 'Open this sub-agent\'s transcript: serve did not answer or the file was cleaned up. Close this and open it again',
         'tact.noFile': 'No transcript for this sub-agent yet',
         'tact.title': 'Sub-agent',
         'tact.brief': 'What it was asked',
@@ -28,7 +28,7 @@
         'tact.report': 'Final report',
         'tact.noReport': 'No report yet: it is still running',
         'tact.loading': 'Loading…',
-        'tact.failedRead': 'Could not read this sub-agent\'s transcript',
+        'tact.failedRead': 'Could not read this sub-agent\'s transcript: serve did not answer or the file was cleaned up. Close this and open it again',
         'tact.close': 'Close',
         'tact.cut': 'cut at {n} characters',
     };
@@ -108,7 +108,7 @@
         var x = '<button type="button" class="tdlg-x" data-tact-close="1" aria-label="' + loc('tact.close', '關閉') + '">' + (k.icon ? k.icon('close') : '') + '</button>';
         if (!v) {
             return '<div class="tdlg-in"><div class="tdlg-hd"><b id="tact-agent-h">' + loc('tact.title', '子 agent') + '</b>' + x + '</div><p class="tally">'
-                + (state === 'failed' ? loc('tact.failedRead', '讀不到這個子 agent 的 transcript') : loc('tact.loading', '讀取中…')) + '</p></div>';
+                + (state === 'failed' ? loc('tact.failedRead', '讀不到這個子 agent 的 transcript：serve 沒回應，或檔案已被清掉。關掉再開一次') : loc('tact.loading', '讀取中…')) + '</p></div>';
         }
         var turns = v.turns || [];
         var ask = turns.filter(function (t) { return t.kind === 'user'; })[0];

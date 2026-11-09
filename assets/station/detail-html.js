@@ -397,7 +397,7 @@
             var p = planNewest(list);
             var code = function (x) { return '<code>' + esc(x) + '</code>'; };
             if (!p) return '<p class="pv-empty">' + loc('det.planNone', '這個 session 的 claims 裡還沒有 plan 檔。plan stage 寫出 plan 後，這裡列出它的 task 和分組。') + '</p>';
-            if (p.error === 'unreadable') return '<p class="pv-empty err">' + loc('det.planUnreadable', '讀不到 {p}：檔案在，但打不開。', { p: code(p.plan) }) + '</p>';
+            if (p.error === 'unreadable') return '<p class="pv-empty err">' + loc('det.planUnreadable', '讀不到 {p}：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。', { p: code(p.plan) }) + '</p>';
             if (!p.tasks.length) return '<p class="pv-empty err">' + loc('det.planNoTasks', '{p} 裡找不到 <code>## Task N:</code> 標題，沒有 task 可畫。', { p: code(p.plan) }) + '</p>';
             var byN = {}, kinds = { files: 0, read: 0, interface: 0, undeclared: 0 }, edges = 0, models = {};
             p.tasks.forEach(function (t) {

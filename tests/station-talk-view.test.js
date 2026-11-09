@@ -91,7 +91,7 @@ test('the foot says 已顯示 N / M 輪 and offers 100 more while turns are left
     const loading = V.talkHtml('abc', held({ state: 'loading' }));
     assert.match(loading, /讀取中…/);
     assert.doesNotMatch(loading, /<button/);
-    assert.match(V.talkHtml('abc', held({ state: 'failed' })), /讀不到對話<\/span><button type="button" class="ctl" data-talk="abc">重試<\/button>/);
+    assert.match(V.talkHtml('abc', held({ state: 'failed' })), /讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次<\/span><button type="button" class="ctl" data-talk="abc">重試<\/button>/);
 });
 
 test('before the first page, while it fails, and for a conversation with no turns', () => {

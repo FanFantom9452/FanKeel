@@ -568,7 +568,7 @@
         // `held` is what the caller kept for this session, or nothing yet.
         function talkHtml(id, held) {
             var h = held || { turns: [], total: null, state: '' };
-            var loading = loc('ses.talkLoading', '讀取中…'), failed = loc('ses.talkFailed', '讀不到對話'), retry = loc('ses.talkRetry', '重試');
+            var loading = loc('ses.talkLoading', '讀取中…'), failed = loc('ses.talkFailed', '讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次'), retry = loc('ses.talkRetry', '重試');
             var btn = function (text) { return '<button type="button" class="ctl" data-talk="' + esc(id) + '">' + text + '</button>'; };
             if (h.state === 'missing') {
                 return talkNote(loc('ses.talkMissing', '這台機器上已經沒有這個 session 的 transcript'),

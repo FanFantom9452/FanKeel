@@ -24,9 +24,9 @@ test('float: a busy send draws every option and the hand-off disabled, and the l
 
 test('float: an ok send stays disabled; a failed one is enabled with class gend bad', () => {
     assert.match(V.gateCountdownHtml(held(one), NOW, { 's1:send': { gate: NOW + 50000, busy: false, cls: 'ok', text: '已送出：x' } }), /data-gop="0" disabled>/);
-    const bad = V.gateCountdownHtml(held(one), NOW, { 's1:send': { gate: NOW + 50000, busy: false, cls: 'bad', text: '還沒確認送到：可以再按一次' } });
+    const bad = V.gateCountdownHtml(held(one), NOW, { 's1:send': { gate: NOW + 50000, busy: false, cls: 'bad', text: '還沒確認送到：10 秒沒收到 serve 的回覆，可以再按一次' } });
     assert.match(bad, /data-gop="0">/);
-    assert.match(bad, /<p class="gend bad" role="status" aria-live="polite">還沒確認送到：可以再按一次<\/p>/);
+    assert.match(bad, /<p class="gend bad" role="status" aria-live="polite">還沒確認送到：10 秒沒收到 serve 的回覆，可以再按一次<\/p>/);
 });
 
 test('float: with no send the gate draws as before', () => {

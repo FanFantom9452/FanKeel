@@ -98,7 +98,7 @@ test('gop: a network error gives the buttons back', async () => {
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
     assert.equal(box.gend.className, 'gend bad');
-    assert.equal(box.gend.textContent, '送不出去：serve 還在跑嗎？可以再按一次');
+    assert.equal(box.gend.textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
 });
 
 test('gop: a refusal gives the buttons back and keeps the status line', async () => {
@@ -107,7 +107,7 @@ test('gop: a refusal gives the buttons back and keeps the status line', async ()
     b.fetches[0].resolve({ ok: false, status: 409, text: () => Promise.resolve('no gate') });
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
-    assert.equal(box.gend.textContent, '409 — no gate');
+    assert.equal(box.gend.textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
 });
 
 test('gop: no reply in 10 seconds aborts the fetch and gives the buttons back', async () => {
@@ -116,10 +116,10 @@ test('gop: no reply in 10 seconds aborts the fetch and gives the buttons back', 
     live(b.timers)[0].fn();
     assert.equal(b.aborted.length, 1);
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
-    assert.equal(box.gend.textContent, '還沒確認送到：可以再按一次');
+    assert.equal(box.gend.textContent, '還沒確認送到：10 秒沒收到 serve 的回覆，可以再按一次');
     b.fetches[0].reject(new Error('aborted'));
     await settle();
-    assert.equal(box.gend.textContent, '還沒確認送到：可以再按一次', 'the abort\'s own rejection writes nothing over it');
+    assert.equal(box.gend.textContent, '還沒確認送到：10 秒沒收到 serve 的回覆，可以再按一次', 'the abort\'s own rejection writes nothing over it');
 });
 
 test('answer: the press disables 送出答案 and writes 送出中…', () => {
@@ -156,7 +156,7 @@ test('gho: the hand-off press disables the gate and a network error gives it bac
     b.fetches[0].reject(new Error('down'));
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
-    assert.equal(box.gend.textContent, '送不出去：serve 還在跑嗎？可以再按一次');
+    assert.equal(box.gend.textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
 });
 
 test('answer: ticking the form while the send is out leaves 送出答案 disabled', () => {

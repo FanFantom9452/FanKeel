@@ -97,7 +97,7 @@ test('a 404 says the transcript is not on this machine, a failure offers a retry
     let down = true;
     const p = boot('#/s/s1/talk', true, (url) => (down ? Promise.reject(new Error('down')) : ok(url)));
     await flush();
-    assert.match(p.html(), /讀不到對話<\/span><button type="button" class="ctl" data-talk="s1">重試<\/button>/);
+    assert.match(p.html(), /讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次<\/span><button type="button" class="ctl" data-talk="s1">重試<\/button>/);
     down = false;
     p.click('s1');
     await flush();

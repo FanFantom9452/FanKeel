@@ -211,7 +211,7 @@
             // lib/gatereport.js reads no report at plan, verify or audit: none is not missing there.
             if (!g && !gateStage(stage)) return '<p class="pv-empty">' + loc('det.gateNoPage', '{s} 沒有關卡頁：這頁只列 survey、design、build、land 的 gate 報告；plan 的 gate 在「計畫」tab。', { s: esc(stage) }) + '</p>';
             if (!g || g.error === 'none') return '<p class="pv-empty">' + loc('det.gateNone', '這個 session 還沒寫出 {s} 的 handoff。stage 走到 gate 時，這裡列出它的報告。', { s: esc(stage) }) + '</p>';
-            if (g.error) return '<p class="pv-empty err">' + loc('det.gateUnreadable', '讀不到 {p}：檔案在，但打不開。', { p: '<code>' + esc(g.path) + '</code>' }) + '</p>';
+            if (g.error) return '<p class="pv-empty err">' + loc('det.gateUnreadable', '讀不到 {p}：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。', { p: '<code>' + esc(g.path) + '</code>' }) + '</p>';
             var p = g.parts || {};
             var drawn = g.stage === 'survey' ? gateSurvey(p) : g.stage === 'design' ? gateDesign(p, s) : g.stage === 'build' ? gateBuild(p, planNewest(tasks))
                 : g.stage === 'land' ? gateLand(p, s) : { counts: '', body: '' };

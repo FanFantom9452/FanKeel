@@ -63,7 +63,7 @@ test('the dialog shows what it was asked, each tool call with its result, and th
     assert.ok(html.includes('<b>Read</b><code>lib/x.js</code></summary><pre class="ta-r">body\n截在 4 字</pre>'));
     assert.equal(html.split('All good.').length - 1, 1, 'the report is not drawn twice');
     assert.ok(M().viewHtml(Object.assign({}, VIEW, { state: 'running', report: null }), '').includes('還沒有回報：仍在執行'));
-    assert.ok(M().viewHtml(null, 'failed').includes('讀不到這個子 agent 的 transcript'));
+    assert.ok(M().viewHtml(null, 'failed').includes('讀不到這個子 agent 的 transcript：serve 沒回應，或檔案已被清掉。關掉再開一次'));
     assert.ok(M().viewHtml(null, '').includes('讀取中…'));
 });
 

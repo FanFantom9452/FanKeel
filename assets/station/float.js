@@ -340,14 +340,14 @@
             }
             show(true, 'wait', loc('poll.sending', '送出中…'));
             timer = w.setTimeout(function () {
-                give('bad', loc('poll.notConfirmedRetry', '還沒確認送到：可以再按一次'));
+                give('bad', loc('poll.notConfirmedRetry', '還沒確認送到：10 秒沒收到 serve 的回覆，可以再按一次'));
                 if (ac) ac.abort();
             }, SEND_MS);
             var init = { method: 'POST', body: form };
             if (ac) init.signal = ac.signal;
             fetch('answer', init).then(function (r) {
                 return r.text().then(function (t) {
-                    give(r.ok ? 'ok' : 'bad', (r.ok ? said : r.status + ' — ') + t.trim());
+                    give(r.ok ? 'ok' : 'bad', r.ok ? said + t.trim() : loc('poll.refused', '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次'));
                 });
             }, function () { give('bad', failed + loc('poll.pressAgain', '可以再按一次')); });
         }
@@ -361,7 +361,7 @@
             form.set('root', gc.getAttribute('data-pg-root'));
             form.set('id', id);
             fill(form, who);
-            answerPost(id, gc, gc.querySelector('.gend'), 'gend', form, said, loc('poll.couldNotSendServeRunning', '送不出去：serve 還在跑嗎？'));
+            answerPost(id, gc, gc.querySelector('.gend'), 'gend', form, said, loc('poll.couldNotSendServeRunning', '送不出去：連不到 serve。用 node fankeel serve --open 重開。'));
         }
         // The countdown moves every second between re-reads, on `tickNow`'s tick.
         function tickGates(now) {

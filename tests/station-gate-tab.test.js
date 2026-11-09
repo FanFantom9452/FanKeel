@@ -121,7 +121,7 @@ test('no report yet and a report that will not open each say so', () => {
     assert.equal(V.gateTabHtml({ stage: 'design' }, null, []), none);
     assert.equal(V.gateTabHtml({ stage: 'build' }, { error: 'none', stage: 'design', path: 'x' }, []), none);
     assert.equal(V.gateTabHtml({ stage: 'survey' }, { error: 'unreadable', stage: 'survey', path: '.fankeel/build/t/survey.md' }, []),
-        '<p class="pv-empty err">讀不到 <code>.fankeel/build/t/survey.md</code>：檔案在，但打不開。</p>');
+        '<p class="pv-empty err">讀不到 <code>.fankeel/build/t/survey.md</code>：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。</p>');
 });
 
 test('report text is escaped', () => {

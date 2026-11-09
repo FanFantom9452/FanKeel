@@ -23,7 +23,7 @@
         'stalk.compact': 'compact',
         'stalk.pre': 'context before {n}',
         'stalk.loading': 'Loading…',
-        'stalk.failed': 'Could not read the conversation',
+        'stalk.failed': 'Could not read the conversation: serve did not answer or the transcript is locked. Press Retry',
         'stalk.retry': 'Retry',
         'stalk.more': 'Load {n} more',
         'stalk.shown': '{n} / {m} turns shown',
@@ -220,13 +220,13 @@
         }
         if (h.total === null || h.total === undefined) {
             return h.state === 'failed'
-                ? '<div class="tkmore" data-block="talk-more"><span>' + loc('stalk.failed', '讀不到對話') + '</span>' + btn(loc('stalk.retry', '重試')) + '</div>'
+                ? '<div class="tkmore" data-block="talk-more"><span>' + loc('stalk.failed', '讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次') + '</span>' + btn(loc('stalk.retry', '重試')) + '</div>'
                 : skel(loc('stalk.loading', '讀取中…'), 'talk');
         }
         if (h.total === 0) return '<p class="tally">' + loc('stalk.empty', 'transcript 裡沒有可列的對話') + '</p>';
         var all = ALL[id] === true, n = h.turns.length;
         var tail = h.state === 'loading' ? '<span>' + loc('stalk.loading', '讀取中…') + '</span>'
-            : h.state === 'failed' ? '<span>' + loc('stalk.failed', '讀不到對話') + '</span>' + btn(loc('stalk.retry', '重試'))
+            : h.state === 'failed' ? '<span>' + loc('stalk.failed', '讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次') + '</span>' + btn(loc('stalk.retry', '重試'))
                 : n < h.total ? btn(loc('stalk.more', '再載入 {n} 輪', { n: PAGE })) : '';
         // A route change removes the dialog without a close event, so FOCUS.id
         // alone would reopen it on the next visit: reopen only over a dialog
