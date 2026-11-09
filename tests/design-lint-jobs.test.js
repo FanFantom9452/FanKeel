@@ -27,3 +27,14 @@ test('two decide sections are judged apart, and a page with no data-job has no h
     assert.deepEqual(hits('<div data-job="decide" data-block="a">' + one + '</div><div data-job="decide" data-block="b">' + one + '</div>'), []);
     assert.deepEqual(hits('<button data-switch>y</button><b data-recommended>A</b><b data-recommended>B</b>'), []);
 });
+
+test('a decide section ends at its own block, so a footer data-recommended is not counted', () => {
+    const page = '<div data-job="decide" data-block="d"><b data-recommended>A</b><b>B</b></div><footer><i data-recommended>x</i></footer>';
+    assert.deepEqual(hits(page), []);
+    assert.deepEqual(hits('<section data-job="decide" data-block="d"><div><b>A</b></div></section><footer><i data-recommended>x</i></footer>'), ['job-decide-one']);
+});
+
+test('a single-quoted data-job selects its section too', () => {
+    assert.deepEqual(hits("<div data-job='decide' data-block='d'><b data-recommended>A</b><b data-recommended>B</b></div>"), ['job-decide-one']);
+    assert.deepEqual(hits("<div data-job='compare' data-block='p'><div data-compared>A</div><button data-switch>y</button></div>"), ['job-compare-order']);
+});

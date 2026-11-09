@@ -129,8 +129,24 @@ function ratio(ds) {
     return n;
 }
 
-// One section runs from a data-job attribute to the next, so a job nested in another is not supported (rules/screen-jobs.md).
-const jobSections = (html, job) => html.split(/(?=\sdata-job\s*=\s*")/).filter((s) => (s.trimStart().match(/^data-job\s*=\s*"(\w+)"/) || [])[1] === job);
+// One section runs from a data-job element's opening tag to its closing tag, so nothing after the block (a footer's data-recommended) counts;
+// a job nested in another is not supported, and its marks count in both (rules/screen-jobs.md).
+const jobSections = (html, job) => {
+    const out = [];
+    const open = /<(\w+)\b[^>]*?\sdata-job\s*=\s*(["'])(\w+)\2[^>]*>/g;
+    for (let m; (m = open.exec(html));) {
+        if (m[3] !== job) continue;
+        const tag = new RegExp('<(/?)' + m[1] + '\\b[^>]*>', 'gi');
+        tag.lastIndex = open.lastIndex;
+        let depth = 1, end = html.length;
+        for (let t; depth && (t = tag.exec(html));) {
+            depth += t[1] ? -1 : (t[0].endsWith('/>') ? 0 : 1);
+            if (!depth) end = t.index;
+        }
+        out.push(html.slice(m.index, end));
+    }
+    return out;
+};
 
 // Known approximations, kept rather than fixed (docs/90-agent/todo/entry-5.md):
 // - a selector like `p-card` is read as `p` when only the leading name is tested;
