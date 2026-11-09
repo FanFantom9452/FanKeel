@@ -62,7 +62,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { parseArgsOrExit } = require('../lib/cli.js');
-const { parseSteps } = require('../lib/act.js');
+const { parseSteps, expectProbe, expectMet } = require('../lib/act.js');
 const { parseTargets, cells, NAME } = require('../lib/shots.js');
 const layout = require('../lib/layout.js');
 const pageload = require('../lib/pageload.js');
@@ -422,6 +422,19 @@ async function runAct(browser, url, steps, outDir, size, look) {
             const label = 'step ' + (n + 1) + ' (' + step.kind + (step.sel ? ' ' + step.sel : '') + ')';
             if (step.kind === 'wait') { await sleep(step.ms); continue; }
             if (step.kind === 'shot') { wrote.push(await shotTo(cdp, path.join(outDir, step.name + '.png'))); continue; }
+            if (step.kind === 'expect') {
+                const until = Date.now() + step.within;
+                let why;
+                for (;;) {
+                    const r = await cdp.send('Runtime.evaluate', { expression: expectProbe(step), returnByValue: true });
+                    if (r.exceptionDetails) throw new Error(label + ': bad selector ' + step.sel);
+                    why = expectMet(step, r.result.value);
+                    if (why === null || Date.now() >= until) break;
+                    await sleep(100);
+                }
+                if (why !== null) throw new Error(label + ': ' + why);
+                continue;
+            }
             const at = await centre(cdp, step.sel).catch((e) => { throw new Error(label + ': ' + e.message); });
             if (!at) throw new Error(label + ': no element matches');
             const [x, y] = at;
