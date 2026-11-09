@@ -120,6 +120,7 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
 @media (max-width:640px){
   .hm-lv.sxr{grid-template-columns:22px minmax(0,1fr) 64px;grid-template-areas:"g p usd" "g t r" "g rm rm"}
   .hm-lv.sxu{grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"g p st" "g t r" "g rm rm"}
+  .sx-hnote{min-width:0;white-space:normal}
 }
 /* What runs under a confirmed-live row (live-subagents): station.css's .sa grid,
    indented past the glyph so it reads as the row's own. */

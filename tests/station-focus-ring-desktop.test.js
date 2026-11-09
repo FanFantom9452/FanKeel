@@ -25,3 +25,9 @@ test('the docs search input draws its own ring', () => {
     const css = read('docs-page.css');
     assert.match(css, /\.dq-box input:focus-visible\{outline:2px solid var\(--keel\)/);
 });
+
+test('a focused overview hit rect draws an outline, not only a stroke the probe cannot see', () => {
+    const css = read('days-page.css');
+    assert.doesNotMatch(css, /\.ovsvg \.hit:focus\{outline:none\}/);
+    assert.match(css, /\.ovsvg \.hit:focus-visible\{outline:2px solid var\(--keel\);/);
+});

@@ -42,3 +42,37 @@ test('the keel header padding is 16px at 305px and the stand-in page does not ov
     assert.ok(!got.layout.overflow.includes('page'), JSON.stringify(got.layout) + ' ' + JSON.stringify(got.out));
     assert.ok(got.out.sw <= got.out.cw, 'scrollWidth ' + got.out.sw + ' over clientWidth ' + got.out.cw);
 });
+
+// station-a11y-3 (render review): every page's own content, measured on the real pages at 305px,
+// pushed the page past the viewport. Each rule below is the one that stopped it on that page.
+const own = (f) => fs.readFileSync(path.join(ASSETS, f), 'utf8');
+
+test('each page keeps the rule that lets its content shrink to 305px', () => {
+    const rules = {
+        'live-page.css': /@media \(max-width:640px\)\{[\s\S]*?\.sx-hnote\{min-width:0;white-space:normal\}/,
+        'project-page.css': /@media \(max-width:640px\)\{\s*:root\[data-style=keel\] \.dcard\.ph\{grid-template-columns:auto minmax\(0,1fr\)[^}]*\}[\s\S]*\.ptd-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
+        'sessions-page.css': /@media \(max-width:480px\)\{\.ss-pts\{grid-template-columns:minmax\(0,1fr\)\}\}/,
+        'settings-page.css': /\.sq-trig b\{min-width:0;overflow:hidden;text-overflow:ellipsis;/,
+        'days-page.css': /\.dframe\{display:grid;grid-template-columns:minmax\(0,1fr\)[^}]*\}[\s\S]*\.ov\{display:grid;grid-template-columns:minmax\(0,1fr\)/,
+        'weekly-page.css': /\.wk-cap\{[^}]*flex-wrap:wrap/,
+        'projects-page.css': /@media \(max-width:480px\)\{\.pt\{--pt-cols:minmax\(0,1fr\) 5rem 4\.2rem\}\}/,
+        'docs-page.css': /\.dq\{[^}]*min-width:0/,
+    };
+    for (const [f, re] of Object.entries(rules)) assert.match(own(f), re, f);
+    assert.match(CSS, /@media \(max-width:480px\)\{[^@]*:root\[data-style=keel\] \.mast\{gap:4px\}/);
+});
+
+// The health table's screen-reader spans are absolutely positioned: with the scroller itself
+// static they escape its clip and widen the page, which only showed on the real page.
+test('the docs health table scrolls inside its card at 305px without widening the page @slow', { skip }, () => {
+    const cols = '<col><col class="c"><col class="c"><col class="c"><col class="c"><col class="c"><col class="c ctx">';
+    const row = '<tr><th>project</th>' + '<td><span class="hm-sr">none</span></td>'.repeat(6) + '</tr>';
+    const got = probe({
+        viewport: '305,900',
+        css: ['station.css', 'docs-page.css'],
+        body: '<div class="shell"><main class="page" id="page"><div id="dh-body"><table class="dh-t"><colgroup>' + cols + '</colgroup><tbody>' + row + '</tbody></table></div></main></div>',
+        measure: 'function () { var de = document.documentElement; var b = document.getElementById("dh-body"); return { sw: de.scrollWidth, cw: de.clientWidth, bsw: b.scrollWidth, bcw: b.clientWidth }; }',
+    });
+    assert.ok(got.out.bsw > got.out.bcw, 'the table should be wider than its card: ' + JSON.stringify(got.out));
+    assert.ok(got.out.sw <= got.out.cw, 'scrollWidth ' + got.out.sw + ' over clientWidth ' + got.out.cw);
+});

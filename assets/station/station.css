@@ -2015,6 +2015,8 @@ a.spendline:hover .sl-go{color:var(--keel-deep);text-decoration-color:var(--keel
 /* at phone width the wordmark leaves the title ~30px; the glyph stays and the aria-label names the brand */
 @media (max-width:480px){
   :root[data-style=keel] .mast .brand b{display:none}
+  /* at 305px with a classic scrollbar the six header items overshoot the 290px content box by 1px: a sideways scrollbar */
+  :root[data-style=keel] .mast{gap:4px}
 }
 
 .panel.gv{padding-bottom:24px}
