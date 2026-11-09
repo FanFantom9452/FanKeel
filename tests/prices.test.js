@@ -57,13 +57,13 @@ test('claude-haiku-5-5 and its >100k tier carry their own rates, not an estimate
 
 // The published multipliers, asserted over every row rather than row by row: a
 // cache read is 0.1x that row's own input, a five-minute write 1.25x and an hour
-// write 2x. Fable 5.1, Opus 5.5 and Sonnet 5.5 are the three exceptions, Fable 5.1 the reason this is a ratio test
+// write 2x. Fable 5.2, Fable 5.1, Opus 5.5 and Sonnet 5.5 are the exceptions, Fable 5.1 the reason this is a ratio test
 // at all — 0.025x there, per the page's own footnote, and 0.1x on Fable 5, so the
 // exception is the version and not the family. A typo in any rate breaks a ratio.
 test('every row carries the published cache multipliers of its own input rate', () => {
     const near = (a, b) => Math.abs(a - b) < 1e-9;
     for (const [id, r] of Object.entries(prices.perMillion)) {
-        const read = { 'claude-fable-5-1': 0.025, 'claude-opus-5-5': 0.05, 'claude-sonnet-5-5': 0.05 }[id] || 0.1;
+        const read = { 'claude-fable-5-2': 0.025, 'claude-fable-5-1': 0.025, 'claude-opus-5-5': 0.05, 'claude-sonnet-5-5': 0.05 }[id] || 0.1;
         assert.ok(near(r.cacheRead / r.input, read), id + ' cacheRead / input = ' + (r.cacheRead / r.input));
         assert.ok(near(r.cacheWrite5m / r.input, 1.25), id + ' cacheWrite5m / input = ' + (r.cacheWrite5m / r.input));
         assert.ok(near(r.cacheWrite1h / r.input, 2), id + ' cacheWrite1h / input = ' + (r.cacheWrite1h / r.input));
@@ -94,7 +94,7 @@ test('rateFor estimates an unknown id from the newest row of its family, as a fl
     assert.deepEqual(r, { ...prices.perMillion['claude-haiku-5-5'], estimated: true });
     assert.notEqual(r, prices.perMillion['claude-haiku-5-5']);
     assert.equal(prices.perMillion['claude-haiku-5-5'].estimated, undefined);
-    assert.equal(prices.rateFor('claude-fable-5-5').cacheRead, prices.perMillion['claude-fable-5-1'].cacheRead);
+    assert.equal(prices.rateFor('claude-fable-5-5').cacheRead, prices.perMillion['claude-fable-5-2'].cacheRead);
     assert.equal(prices.rateFor('claude-sonnet-5').estimated, undefined);
     assert.equal(prices.rateFor('claude-nothing-9'), null);
 });
@@ -104,8 +104,15 @@ test('costOf lists an estimated id in priced and estimated, not unpriced', () =>
         'claude-fable-5-5': { input: 1e6, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
         'claude-sonnet-5': { input: 1e6, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
     });
-    assert.equal(out.usd, 12);
+    assert.equal(out.usd, 10);
     assert.deepEqual(out.priced, ['claude-fable-5-5', 'claude-sonnet-5']);
     assert.deepEqual(out.estimated, ['claude-fable-5-5']);
     assert.deepEqual(out.unpriced, []);
+});
+
+test('claude-fable-5-2 is priced by its own row, not estimated from 5.1', () => {
+    const r = prices.rateFor('claude-fable-5-2');
+    assert.equal(r.input, 8);
+    assert.equal(r.output, 40);
+    assert.ok(!r.estimated);
 });

@@ -220,7 +220,7 @@ test('a model priced by family fallback is billed and named in estimated, not un
     const row = spend.sessionsOf([r]).rows[0];
     assert.deepEqual(row.estimated, ['claude-fable-5-5']);
     assert.deepEqual(row.unpriced, []);
-    assert.equal(row.cost.input, 10);
+    assert.equal(row.cost.input, 8);
     const lines = main(['--root', r]).text.split('\n');
     const head = lines.find((l) => l.startsWith('session\t')).split('\t');
     const cells = lines.find((l) => l.startsWith(ID9)).split('\t');

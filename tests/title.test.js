@@ -17,14 +17,14 @@ function world() {
     const proj = path.join(root, 'projects', 'p');
     fs.mkdirSync(proj, { recursive: true });
     const transcriptPath = path.join(proj, 'main.jsonl');
-    fs.writeFileSync(transcriptPath, said('claude-opus-5-5'));
+    fs.writeFileSync(transcriptPath, JSON.stringify({ type: 'assistant', version: '2.1.317', message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'x' }] } }) + '\n');
     return { root, plugin, proj, transcriptPath, configDir: path.join(root, 'config'), projectDir: path.join(root, 'cwd') };
 }
-function subagent(w, sid, id, model, ageMs) {
+function subagent(w, sid, id, model, ageMs, buildVersion = '2.1.317') {
     const sub = path.join(w.proj, sid, 'subagents');
     fs.mkdirSync(sub, { recursive: true });
-    const file = path.join(sub, 'agent-' + id + '.jsonl');
-    fs.writeFileSync(file, said(model));
+    const file = path.join(sub, 'agent-' + id + '.prefix.json');
+    fs.writeFileSync(file, JSON.stringify({ v: 1, state: { model, buildVersion } }));
     const t = (Date.now() - ageMs) / 1000;
     fs.utimesSync(file, t, t);
 }
@@ -43,6 +43,20 @@ test('an agent file and a transcript give alias, version and effort', () => {
     const w = world();
     subagent(w, 's1', 'a1', 'claude-sonnet-5-5', 1000);
     assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet 5.5 · medium');
+});
+
+// An alias moves between Claude Code builds: a prefix file an older build wrote
+// says `claude-fable-5-1` while this build's fable is 5.2.
+test('a prefix file from another Claude Code build is not read: the bare alias stays', () => {
+    const w = world();
+    subagent(w, 's1', 'a1', 'claude-sonnet-5', 1000, '2.1.200');
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
+});
+
+test('a same-build prefix file of another family does not name this one', () => {
+    const w = world();
+    subagent(w, 's1', 'a1', 'claude-haiku-5-5', 1000);
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
 });
 
 test('with no subagent transcript the version is left out', () => {

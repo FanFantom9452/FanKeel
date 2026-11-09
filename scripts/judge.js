@@ -17,6 +17,7 @@ const askhuman = require('../lib/askhuman.js');
 const serve = require('../lib/serve.js');
 const profile = require('../lib/profile.js');
 const gatepage = require('../lib/gatepage.js');
+const { parseModel } = require('../lib/title.js');
 
 const STATION_CSS = path.join(__dirname, '..', 'assets', 'station', 'station.css');
 
@@ -73,6 +74,19 @@ function answerFromTranscript(file) {
         if (said.trim()) text = said;
     }
     return handback !== null ? handback : text;
+}
+
+// The judge's own model, read off its transcript as `fable 5.1`: the alias
+// the dispatch named can move between builds, the id it ran under cannot.
+function modelFromTranscript(file) {
+    let found = null;
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        let entry;
+        try { entry = JSON.parse(line); } catch { continue; }
+        const parsed = entry && entry.type === 'assistant' && entry.message ? parseModel(entry.message.model) : null;
+        if (parsed) found = parsed.alias + ' ' + parsed.version;
+    }
+    return found;
 }
 
 function freePath(dir, base) {
@@ -150,7 +164,7 @@ function record(opts) {
     if (askProblem) fail('The ask human: block is malformed, so nothing was filed. ' + askProblem);
     const human = asks.questions.length > 0;
     const judged = new Date().toISOString();
-    const model = opts.model || 'fable';
+    const model = (opts.transcript && modelFromTranscript(opts.transcript)) || opts.model || 'fable';
     const { tree } = docs.read(projectRoot);
     const bucket = tree && tree.buckets.find((b) => /(^|\/)judgements$/.test(b.path));
     const dir = path.join(projectRoot, ...(bucket ? bucket.path : 'docs/judgements').split('/'));

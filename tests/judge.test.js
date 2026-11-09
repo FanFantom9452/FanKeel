@@ -327,3 +327,14 @@ test('answered rewrites an existing <record>.html sidecar and prints page:', () 
     assert.match(out.out, /^page: .+\.html$/m);
     assert.notEqual(fs.readFileSync(sidecar, 'utf8'), 'stale');
 });
+
+test('--transcript writes the real model id of the judge, fable 5.2, to model:', () => {
+    const root = seed();
+    const file = path.join(root, 'agent-m.jsonl');
+    fs.writeFileSync(file, JSON.stringify({ type: 'assistant', message: { model: 'claude-fable-5-2', role: 'assistant', content: [{ type: 'text', text: 'pick: a\nwhy: x' }] } }) + '\n');
+    const args = ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--slug', 'real', '--model', 'fable', '--transcript', file];
+    assert.equal(run(root, args).code, 0);
+    const dir = path.join(root, 'docs', 'judgements');
+    const body = fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('-real.md'))), 'utf8');
+    assert.match(body, /^model: fable 5\.2$/m);
+});
