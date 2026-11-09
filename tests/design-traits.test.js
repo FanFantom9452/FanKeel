@@ -34,6 +34,15 @@ test('a user map under docs/ means operate when no surface is given; another sur
     assert.deepEqual(names(traits(dir, { surface: 'persuade' })), ['a11y', 'data-extremes']);
 });
 
+test('a users.md declaring kind: loads screen-jobs after operate; one with no kind: does not', () => {
+    const dir = project({ 'docs/01-guide/users.md': '# users\n\n## Screens\n\n- Billing — kind: pricing\n' });
+    assert.deepEqual(names(traits(dir, {})), ['operate', 'screen-jobs', 'a11y', 'data-extremes']);
+    assert.equal(traits(dir, {}).find((t) => t.name === 'screen-jobs').why, 'users.md declares kind:');
+    const none = project({ 'docs/01-guide/users.md': '# users\n' });
+    assert.deepEqual(names(traits(none, {})), ['operate', 'a11y', 'data-extremes']);
+    assert.deepEqual(names(traits(project({}), {})), ['a11y', 'data-extremes']);
+});
+
 test('--motion adds motion, and the script prints name, module path and reason per line', () => {
     const dir = project({});
     const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'design-traits.js'), '--project', dir, '--motion'], { encoding: 'utf8' });
