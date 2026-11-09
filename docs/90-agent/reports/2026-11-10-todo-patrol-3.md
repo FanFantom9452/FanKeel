@@ -37,7 +37,8 @@ last_verified: 2026-11-10
 
 ## 驗過什麼
 
-- 快速套件 7300 過、1 敗；這一個是 `sources-doc`，因為別的 session 未提交的判決頁引用了報告卻沒登記。
+- 全量在乾淨 worktree 跑 7485 過、2 敗，兩個在任務起點 `c596c374` 也紅：`sources-doc` 少登記兩個舊檔，`todo-check` 連到乾淨環境沒有的 `.fankeel/build`。
+- 主目錄全量 7486 過、1 敗，這一個也是 `sources-doc`，因為別的 session 未提交的判決頁引用了報告卻沒登記。
 - 畫面審查第二次回 `ship`，帳本 A 組 17 of 17、B 組 11 of 11。
 
 ## 沒驗過什麼
