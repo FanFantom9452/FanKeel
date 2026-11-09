@@ -45,14 +45,18 @@ function boot(opts) {
     };
     const win = { STATION: { serve: true, nonce: 'N0NCE' }, navigator: { clipboard: { writeText: (t) => { copied.push(t); return o.clipboardFails ? Promise.reject(new Error('denied')) : Promise.resolve(); } } } };
     if (o.lang) win.FK_I18N = { lang: o.lang };
-    const doc = { getElementById: (id) => (id === 'rm-card' ? card : null), addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); } };
+    // The note after .rm-url: at most the one element the page would hold.
+    const notes = [];
+    const note = { get el() { return notes[0] || null; }, get count() { return notes.length; } };
+    const row = { insertAdjacentHTML: (where, h) => { assert.equal(where, 'afterend'); const n = { html: h, remove() { notes.splice(notes.indexOf(n), 1); } }; notes.unshift(n); } };
+    const doc = { getElementById: (id) => (id === 'rm-card' ? card : id === 'rm-copy-why' ? note.el : null), addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); } };
     const box = { window: win, document: doc, fetch, URLSearchParams, module: { exports: {} } };
     vm.runInNewContext(SRC, box);
     const fire = (type, ctl) => (listeners[type] || []).forEach((fn) => fn(ctl && ctl.key ? ctl : { target: { closest: (sel) => (sel === '#rm-card [data-rm]' ? ctl : null) } }));
-    return { R: box.module.exports, card, calls, copied, fire };
+    return { R: box.module.exports, card, calls, copied, fire, note, row, setFail: (v) => { o.clipboardFails = v; } };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const ctl = (attrs, checked) => ({ checked: Boolean(checked), textContent: '', getAttribute: (k) => (k in attrs ? attrs[k] : null) });
+const ctl = (attrs, checked, row) => ({ checked: Boolean(checked), textContent: '', getAttribute: (k) => (k in attrs ? attrs[k] : null), closest: (sel) => (sel === '.rm-url' ? row || null : null) });
 
 test('off: the switch unchecked and only this computer, nothing else', () => {
     const h = R.view(OFF, NOW);
@@ -149,18 +153,31 @@ test('複製 puts the url on the clipboard and says so, posting nothing', async 
     assert.equal(b.calls.length, 0);
 });
 
-test('複製 says so on the button when the clipboard refuses', async () => {
+test('複製 failing: a short label on the button, the reason in one note after the row, gone on success', async () => {
     const b = boot({ clipboardFails: true });
-    const c = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' });
+    const attrs = { 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' };
+    const c = ctl(attrs, false, b.row);
     b.fire('click', c);
     await settle();
-    assert.match(c.textContent, /^複製失敗.*手動複製/);
+    assert.equal(c.textContent, '複製失敗');
+    assert.equal(b.note.el.html, '<p class="rm-why" id="rm-copy-why">沒複製到：瀏覽器不讓這個頁面寫剪貼簿，網址沒有進剪貼簿。直接選取上面的網址，手動複製。</p>');
     assert.equal(b.calls.length, 0);
+    const first = b.note.el;
+    b.fire('click', c);
+    await settle();
+    assert.notEqual(b.note.el, first, 'the old note was removed before the new one went in');
+    assert.equal(b.note.count, 1, 'pressing again does not stack a second note');
+    b.setFail(false);
+    b.fire('click', c);
+    await settle();
+    assert.equal(c.textContent, '已複製');
+    assert.equal(b.note.count, 0);
     const e = boot({ clipboardFails: true, lang: 'en' });
-    const d = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' });
+    const d = ctl(attrs, false, e.row);
     e.fire('click', d);
     await settle();
-    assert.match(d.textContent, /^Copy failed.*copy it by hand/);
+    assert.equal(d.textContent, 'Copy failed');
+    assert.match(e.note.el.html, /^<p class="rm-why" id="rm-copy-why">Not copied: .*copy it by hand\.<\/p>$/);
 });
 
 test('in English the card carries no CJK, and every string has English', () => {
