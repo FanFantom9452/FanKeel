@@ -149,3 +149,23 @@ test('--layout on drawn boards: no label spills its node, and only the pinned pa
         assert.deepEqual([got.svgText, got.svgOverlap], [[], overlap], name);
     }
 });
+
+test('classify: jobBelow lists first and find blocks below the first screen, and is absent with no jobs', () => {
+    const jobs = [{ job: 'first', block: 'kpi', below: true }, { job: 'find', block: 'tools', below: true }, { job: 'first', block: 'ok', below: false }, { job: 'compare', block: 'plans', below: true }];
+    assert.deepEqual(classify({ page: fit, blocks: [box({ jobs })] }).jobBelow, ['first:kpi', 'find:tools']);
+    assert.deepEqual(classify({ page: fit, blocks: [box({ jobs: [{ job: 'first', block: 'ok', below: false }] })] }).jobBelow, []);
+    assert.equal('jobBelow' in classify({ page: fit, blocks: [box({})] }), false);
+});
+
+test('--layout measures a job against its data-kind frame @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+    const dir = tmp('fankeel-render-jobs-');
+    const page = path.join(dir, 'p.html');
+    fs.writeFileSync(page, '<!doctype html><html><body style="margin:0">'
+        + '<div data-kind="dashboard" data-block="one" style="position:absolute;top:0;left:0;width:300px;height:100px"><div data-job="first" data-block="top" style="height:20px">top</div></div>'
+        + '<div data-kind="integrations" data-block="two" style="position:absolute;top:3000px;left:0;width:300px;height:2000px"><div data-job="first" data-block="near" style="height:20px"></div><div data-job="find" data-block="late" style="position:absolute;top:1500px;height:20px;width:20px"></div></div>'
+        + '</body></html>');
+    const out = path.join(dir, 'out');
+    const r = spawnSync(process.execPath, [RENDER, page, '--layout', '--out', out, '--size', '800,600'], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'render.layout.json'), 'utf8')).jobBelow, ['find:late']);
+});

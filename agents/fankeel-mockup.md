@@ -65,6 +65,11 @@ write goes anywhere else.
   `data-roles="<role> <role>"`, spelled as the map spells them; leave it
   off for a block every role sees. The control for a role's most frequent
   task carries `data-action="<task>"`.
+- Where the prompt loads `rules/screen-jobs.md`, each screen's frame carries
+  `data-kind="<kind>"` and each job's block carries `data-job="<job>"` beside
+  its `data-block`. In a `compare` block the control that changes the basis
+  carries `data-switch` and each compared item `data-compared`; in a `decide`
+  block exactly one option carries `data-recommended`.
 - A block that shows data holds one copy of its markup. The extreme values
   from the prompt's data tables go on it in `data-long` (the longest text)
   and `data-rows` (the most rows, as JSON), and one switch on the page —

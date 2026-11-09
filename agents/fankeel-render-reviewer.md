@@ -33,7 +33,7 @@ naming both spellings.
 Add `--layout` to every shot below. Every role's row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
-(a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition.
+(a block and its axis), and `<a>|<b>` (an overlapping pair); `largest` and `firstScreen` come with them. A page with a drawn board also carries `svgText` and `svgOverlap` (ids; a pair as `<a>|<b>`): read them as notes; they never decide the disposition. A page with `data-job` blocks also carries `jobBelow` (`<job>:<block>`): any entry is a fix naming that block, and it never lets the disposition be `ship`.
 
 Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`. A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
 
