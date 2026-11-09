@@ -17,6 +17,11 @@ test('decide needs exactly one recommended option', () => {
     assert.deepEqual(hits('<div data-job="decide" data-block="d"><b data-recommended>A</b><b>B</b></div>'), []);
 });
 
+test('spaces around = in data-job still select the section', () => {
+    assert.deepEqual(hits('<div data-job = "decide" data-block="d"><b data-recommended>A</b><b data-recommended>B</b></div>'), ['job-decide-one']);
+    assert.deepEqual(hits('<div data-job = "compare" data-block="p"><div data-compared>A</div><button data-switch>y</button></div>'), ['job-compare-order']);
+});
+
 test('two decide sections are judged apart, and a page with no data-job has no hits', () => {
     const one = '<b data-recommended>A</b>';
     assert.deepEqual(hits('<div data-job="decide" data-block="a">' + one + '</div><div data-job="decide" data-block="b">' + one + '</div>'), []);

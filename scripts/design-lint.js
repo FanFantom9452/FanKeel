@@ -129,6 +129,9 @@ function ratio(ds) {
     return n;
 }
 
+// One section runs from a data-job attribute to the next, so a job nested in another is not supported (rules/screen-jobs.md).
+const jobSections = (html, job) => html.split(/(?=\sdata-job\s*=\s*")/).filter((s) => (s.trimStart().match(/^data-job\s*=\s*"(\w+)"/) || [])[1] === job);
+
 // Known approximations, kept rather than fixed (docs/90-agent/todo/entry-5.md):
 // - a selector like `p-card` is read as `p` when only the leading name is tested;
 // - `ratio()` honours a later override inside one rule only, so `h1{line-height:1.1}`
@@ -138,8 +141,6 @@ function ratio(ds) {
 //   is read as text;
 // - the station CSS font-size floor is exempt when `content` and the size sit in two rules.
 // Only the letter-spacing spellings (calc, var) are resolved.
-// One section runs from a data-job attribute to the next, so a job nested in another is not supported (rules/screen-jobs.md).
-const jobSections = (html, job) => html.split(/(?=\sdata-job\s*=\s*")/).filter((s) => s.trimStart().startsWith('data-job="' + job + '"'));
 const RULES = {
     'gradient-text': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /background-clip$/.test(p) && /\btext\b/.test(v)).map(() => r.sel)),
     'purple-gradient': (rs) => rs.flatMap((r) => r.decls.filter(([p, v]) => /^background/.test(p) && /gradient\(/.test(v)
