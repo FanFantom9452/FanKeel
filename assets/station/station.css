@@ -2004,6 +2004,7 @@ a.spendline:hover .sl-go{color:var(--keel-deep);text-decoration-color:var(--keel
   .shell>aside{display:none}
   .shell>.page{padding-left:16px;padding-right:16px}
   .mast{padding-left:16px;padding-right:16px;gap:14px}
+  :root[data-style=keel] .mast{padding-left:16px;padding-right:16px}
   .mast .search{display:none}
 }
 /* the keel brand is 204px wide; below this the bell would fall off the header */
