@@ -96,11 +96,24 @@ The first line is `disposition: recapture`, `disposition: fix` or
 lists an `overflow` or an `overlap` — the change's layout only (`index.json`
 rows and its `render.layout.json`), or any probe finding; a mockup's own overflow or overlap is
 listed as a note, never a reason for `fix` — `ship` only when none is. `clipped` is
-listed among the fixes and never decides the disposition. Then the matrix as
+listed among the fixes and never decides the disposition. Layout and probe
+findings decide it only as **Old and new** below says. Then the matrix as
 a markdown table, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
 `keep:` naming what a fix must not dilute. No praise, no summary: every line
 you return stays in the parent's context for the rest of its session.
+
+**Old and new.** Only an overflow, overlap, a11y or probe finding that the base lacks
+is a reason for `fix`. The base is the code before the change under review, and it
+must really be shot: served from a checkout or export of the commit before the
+change (the brief names the base shots, or ask for them) and shot with the same
+cells and flags — a diff reading is not enough. If the base cannot be shot, no
+finding may be called old: every finding counts as new. A finding the base shot
+also shows is listed apart, under the heading `old (present at the base, not blocking)`,
+one line each with its cell and the finding text; it does not decide the
+disposition and does not count against `quality`. Say that old findings are
+meant for the TODO list — the dispatching session writes it, you do not.
+Missing, contradicted and added cells and the mockup rules are unchanged.
 
 The second non-blank line is `quality: ship`, `quality: polish` or `quality: rework`,
 judged from the shots alone against `skills/fankeel-design/design-guide.md`, the

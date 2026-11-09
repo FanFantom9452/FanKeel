@@ -33,6 +33,18 @@ test('overflow and overlap make a fix; clipped is listed, not counted', () => {
     assert.match(AGENT, /`clipped` is listed among the fixes and never decides the disposition/);
 });
 
+test('only a finding the shot base lacks decides fix; old ones are listed apart', () => {
+    assert.match(AGENT, /Old and new/);
+    assert.match(AGENT, /overflow, overlap, a11y or probe finding that the base lacks/);
+    assert.match(AGENT, /served from a checkout or export of the commit before the change/);
+    assert.match(AGENT, /same cells and flags/);
+    assert.match(AGENT, /a diff reading is not enough/);
+    assert.match(AGENT, /If the base cannot be shot, no finding may be called old/);
+    assert.match(AGENT, /old \(present at the base, not blocking\)/);
+    assert.match(AGENT, /does not count against `quality`/);
+    assert.match(AGENT, /meant for the TODO list/);
+});
+
 test('probe findings are fixes: a11y, stress and states', () => {
     assert.match(AGENT, /Add `--a11y` to every shot of the change\./);
     assert.match(AGENT, /run the same `--config` once more with `--stress`/);
