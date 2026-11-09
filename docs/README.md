@@ -928,6 +928,8 @@ is corrected by the next one, not by rewriting this.
 | 1 — @uxerflow 的影片，哪些能提升 fankeel 的使用者體驗 | [90-agent/judgements/2026-11-08-uxerflow-ux.md](90-agent/judgements/2026-11-08-uxerflow-ux.md) — *judged 2026-11-08, fable* |
 | 2 — @uxerflow 的作品，能怎麼強化 fankeel 的前端設計能力 | [90-agent/judgements/2026-11-09-uxerflow-frontend.md](90-agent/judgements/2026-11-09-uxerflow-frontend.md) — *judged 2026-11-09, fable* |
 | 70 — fankeel 能不能叫 Fable 5.2，以及 Opus 5.5 是否該換回 Opus 4.6 | [90-agent/judgements/2026-11-09-fable-52-opus-nerf.md](90-agent/judgements/2026-11-09-fable-52-opus-nerf.md) — *judged 2026-11-09, fable 5.1* |
+| 1 — 近期並行 session 為什麼互撞、變卡，fankeel 該先補什麼（含自動通知） | [90-agent/judgements/2026-11-09-parallel-session-contention.md](90-agent/judgements/2026-11-09-parallel-session-contention.md) — *judged 2026-11-09, fable* |
+| 2 — 等鄰居的 session 為什麼沒人叫醒，fankeel 該怎麼讓它自己接著跑 | [90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md](90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md) — *judged 2026-11-09, fable* |
 
 ## The five scanners
 

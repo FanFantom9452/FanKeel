@@ -149,10 +149,10 @@ deleting the field: absence means `ask` now, so deleting it would turn opting ou
 into opting in.
 
 Three rules keep it from becoming a lockout, all inside `blockers()`
-(`lib/guard.js:128`, `function blockers(`) — two asked of every holder, one
+(`lib/guard.js:129`, `function blockers(`) — two asked of every holder, one
 only when this session holds the file too:
 
-- **A dead session's claim never blocks** — `isLive`, `lib/guard.js:131` (`isLive(liveState, o.sessionId`).
+- **A dead session's claim never blocks** — `isLive`, `lib/guard.js:132` (`isLive(liveState, o.sessionId`).
   Liveness is the session's own file under `sessions/` in the config directory
   **that session recorded**, plus a live process behind its pid; a terminal
   that is gone holds nothing shut. `CLAUDE_CONFIG_DIR` moves that directory, so
@@ -174,7 +174,7 @@ only when this session holds the file too:
   merge}`). An agent worktree under `.claude/worktrees/agent-<hex>/` is folded
   back to the main tree's path before a claim is recorded — `logicalFile`, in
   [subagents.md](subagents.md).
-- **The older task holds** — `claimedFirst`, `lib/guard.js:143` (`!claimedFirst(data, mine)`). When
+- **The older task holds** — `claimedFirst`, `lib/guard.js:144` (`!claimedFirst(data, mine)`). When
   both sessions claim the file, the newer one yields — so two sessions
   that both reached it cannot block each other into a stalemate.
 
