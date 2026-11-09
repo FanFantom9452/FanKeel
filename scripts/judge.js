@@ -119,11 +119,14 @@ function writePage(file) {
 
 // The page's fixed address on the station: its origin from serve.json when a
 // station is recorded, else the route alone. The route is relative to the
-// registry root, the base lib/gatepage.js serves from.
+// registry root, the base lib/gatepage.js serves from; a page outside that
+// root has no address the station can serve, so the answer is ''.
 function stationUrl(root, session, configDir, htmlFile) {
+    const rel = gatepage.routeOf(root, htmlFile);
+    if (rel === null) return '';
     const rec = serve.readServeRecord(configDir || profile.configDirOf());
     const origin = rec && typeof rec.url === 'string' ? rec.url.replace(/\/+$/, '') : '';
-    return origin + gatepage.pagePath(session, posix(path.relative(root, htmlFile)));
+    return origin + gatepage.pagePath(session, rel);
 }
 
 function record(opts) {
@@ -193,7 +196,8 @@ function record(opts) {
         // html: only where the brief asked; the station line is for every record.
         if (human) lines.push('page: ' + out);
         else if (page.wantsHtml(brief)) lines.push('html: ' + out);
-        lines.push('station: ' + stationUrl(root, opts.session, mine.configDir, out));
+        const where = stationUrl(root, opts.session, mine.configDir, out);
+        if (where) lines.push('station: ' + where);
         return lines.join('\n');
     });
 }
