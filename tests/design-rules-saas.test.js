@@ -33,3 +33,20 @@ test('saas says the sidebar rules win over the five-item cap', () => {
     assert.doesNotMatch(text, /five or more items/);
     assert.match(text, /five items or fewer/);
 });
+
+test('saas media-query edges are scoped to width, heights have their own edges', () => {
+    const text = fs.readFileSync(FILE, 'utf8');
+    const l = text.split('\n').find((x) => /^- Do all .*media queries/.test(x));
+    assert.match(l, /width media queries/);
+    assert.match(l, /480/);
+    assert.match(l, /900/);
+    assert.doesNotMatch(text, /Do all media queries/);
+});
+
+test('saas compact nav keeps four items plus a labelled More sheet, in Draw and Review', () => {
+    const ls = fs.readFileSync(FILE, 'utf8').split('\n').filter((x) => x.startsWith('- '));
+    const draw = ls.find((x) => /`compact` is the single-column/.test(x));
+    assert.match(draw, /More/);
+    assert.match(draw, /four/);
+    assert.match(ls.find((x) => /more than 5 items/.test(x)), /More/);
+});

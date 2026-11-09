@@ -114,7 +114,7 @@ Where this module and `operate` differ on navigation, the rules here win: the fi
 ### Breakpoints
 
 - The page declares five named width tokens and no others: `compact` below 600, `medium` 600 to 839, `expanded` 840 to 1199, `large` 1200 to 1599, `extra-large` 1600 and up. [material]
-- Layouts are designed for `expanded` first and then narrowed: `large` and up may add a side tool panel, `expanded` is the reference layout, `medium` drops the side panel and collapses the sidebar to a rail, `compact` is the single-column layout covered by mobile-web.md. [material]
+- Layouts are designed for `expanded` first and then narrowed: `large` and up may add a side tool panel, `expanded` is the reference layout, `medium` drops the side panel and collapses the sidebar to a rail, `compact` is the single-column layout covered by mobile-web.md, where a navigation of more than five items keeps its four most-used items in the bottom bar and puts the rest behind a fifth labelled More item that opens a sheet. [material]
 - Layout switches read the available window or container width, never the device type or user-agent. [material]
 - The mockup is checked at each edge pair, 599/600, 839/840, 1199/1200 and 1599/1600, and nothing breaks across them. [material]
 - Height has its own classes, below 480, 480 to 899, 900 and up; below 480 high a two-pane layout is replaced by one pane. [material]
@@ -189,7 +189,7 @@ Where this module and `operate` differ on navigation, the rules here win: the fi
 - Is it open on ordinary pages and closed on create/edit pages? [cloudscape]
 - Is one and only one link active, including on detail pages? [cloudscape]
 - Is there a third nesting level, a two-link section, or both section styles together? [cloudscape]
-- Does a nav of more than 5 items use a sidebar, and a horizontal bar only at 5 or fewer? [patternfly]
+- Does a nav of more than 5 items use a sidebar, and a horizontal bar only at 5 or fewer, and at compact does it keep four items plus a labelled More item that opens a sheet with the rest? [patternfly]
 - Is the trail hierarchical, ">"-separated, and ends in unlinked current page? [nngroup]
 - Does the page heading match the final breadcrumb exactly? [cloudscape]
 - Is there a search box (not only an icon) on every page? [nngroup]
@@ -223,7 +223,7 @@ Where this module and `operate` differ on navigation, the rules here win: the fi
 
 ### Breakpoints
 
-- Do all media queries use only 600, 840, 1200 and 1600 as edges? [material]
+- Do all width media queries use only 600, 840, 1200 and 1600 as edges, and all height media queries only 480 and 900? [material]
 - Is each class's layout drawn, starting from expanded, with the side panel dropped at medium? [material]
 - Does any rule depend on a device guess rather than width? [material]
 - Was every edge pair rendered and clean? [material]
