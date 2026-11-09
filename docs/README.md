@@ -328,6 +328,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 手機頁緊湊化（11-04）定了什麼：緊湊列、gate 只能點進作答面板答、送出前保留 5 秒可復原且離線或連答不丟、機器面板新增電腦、掃 QR 可取消與點擊對焦；放棄了什麼 | [decisions/2026-11-04-mobile-compact.md](03-decisions/2026-11-04-mobile-compact.md) — *繁體中文* |
 | 設計規則模組（11-04）定了什麼：71 個設計 skill 提煉成五個模組，依專案特徵載入 mockup prompt，每個模組派一個 reviewer 審查，中文字型規則優先；放棄了什麼 | [decisions/2026-11-04-design-rule-modules.md](03-decisions/2026-11-04-design-rule-modules.md) — *繁體中文* |
 | SaaS 與網頁版 App 的設計規則（11-09）定了什麼：桌面 SaaS 規則獨立成 saas 模組由 --saas 載入，可安裝網頁版 App 併進 mobile-web；放棄了什麼 | [decisions/2026-11-09-saas-webapp-design-rules.md](03-decisions/2026-11-09-saas-webapp-design-rules.md) — *繁體中文* |
+| 畫面任務配方 screen-jobs（11-09）定了什麼：畫面宣告 kind、mockup 用 data-job 標第一眼的任務，由 render --layout 與 design-lint 機器檢查 | [03-decisions/2026-11-09-screen-jobs.md](03-decisions/2026-11-09-screen-jobs.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -642,6 +643,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份設計的 7 個 task | `docs/99-archive/2026-11-04-design-rule-modules.md` — *built* |
 | SaaS 與網頁版 App 規則（11-09）的設計：saas 模組、--saas 載入、mobile-web 加 installable 小節 | `docs/99-archive/2026-11-09-saas-webapp-design-rules-design.md` — *built* |
 | 那份設計的 3 個 task | `docs/99-archive/2026-11-09-saas-webapp-design-rules.md` — *built* |
+| 畫面任務配方（11-09）的 5 個 task：screen-jobs 模組、kind 載入、survey 與 design 文件、jobBelow、job lint | `docs/99-archive/2026-11-09-screen-jobs.md` — *built* |
 | 外部審查處理（11-04）的 7 個 task：sensitive timeout、endOfRoute、inject 走鎖、brain git 封鎖、budget 看手機、文字修正、dist sparse-checkout | `docs/99-archive/2026-11-04-review-findings.md` — *built* |
 | 人離開的流程（11-05）的 10 個 task：registry leave／stopped、guard 硬停記 stopped、mod 標人答、resume 第三答案、band／Pane／手機回來摘要、task.js away、profile 與決定頁 | `docs/99-archive/2026-11-05-away-entrance.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |
@@ -919,6 +921,8 @@ is corrected by the next one, not by rewriting this.
 | 68 — academic-humanizer 可否供 WRITER 或輸出參考 | [90-agent/judgements/2026-11-08-academic-humanizer-writer.md](90-agent/judgements/2026-11-08-academic-humanizer-writer.md) — *judged 2026-11-08, fable* |
 | Brief 67 — 資料庫設計的視覺化與 DIFF：fankeel 該不該做、做成什麼樣 | [90-agent/judgements/2026-11-08-db-design-visual-diff.md](90-agent/judgements/2026-11-08-db-design-visual-diff.md) — *judged 2026-11-08, fable* |
 | 判斷：@janm_ux 影片的三個 Claude 設計 skill，對 fankeel 有沒有用 | [90-agent/judgements/2026-11-08-janm-ux-design-skills.md](90-agent/judgements/2026-11-08-janm-ux-design-skills.md) — *judged 2026-11-08, fable* |
+| 1 — @uxerflow 的影片，哪些能提升 fankeel 的使用者體驗 | [90-agent/judgements/2026-11-08-uxerflow-ux.md](90-agent/judgements/2026-11-08-uxerflow-ux.md) — *judged 2026-11-08, fable* |
+| 2 — @uxerflow 的作品，能怎麼強化 fankeel 的前端設計能力 | [90-agent/judgements/2026-11-09-uxerflow-frontend.md](90-agent/judgements/2026-11-09-uxerflow-frontend.md) — *judged 2026-11-09, fable* |
 
 ## The five scanners
 
