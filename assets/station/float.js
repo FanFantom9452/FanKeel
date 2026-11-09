@@ -305,10 +305,18 @@
             return pgAnswers(questions, picks, others);
         }
         function pgSync(pgb) {
-            var who = K.S().sessions.filter(function (x) { return x.id === pgb.getAttribute('data-pg-id'); })[0];
+            var id = pgb.getAttribute('data-pg-id');
+            var who = K.S().sessions.filter(function (x) { return x.id === id; })[0];
             var qs = (who && who.pending && who.pending.questions) || [];
             var got = pgRead(pgb, qs), btn = pgb.querySelector('[data-answer]'), cnt = pgb.querySelector('.pgn');
-            var sent = K.view().pg[pgb.getAttribute('data-pg-id') + ':send'];
+            var sent = K.view().pg[id + ':send'];
+            // A refusal or timeout line is about the answer that was sent: once the picks change it describes nothing.
+            if (sent && sent.cls === 'bad') {
+                delete K.view().pg[id + ':send'];
+                var line = pgb.querySelector('.pgr');
+                if (line) { line.className = 'pgr'; line.textContent = ''; }
+                sent = null;
+            }
             var sending = sent && who && who.pending && sent.gate === who.pending.until && (sent.busy || sent.cls === 'ok');
             if (btn) btn.disabled = got.missing > 0 || !!sending;
             if (cnt) cnt.textContent = (qs.length - got.missing) + ' / ' + qs.length;
