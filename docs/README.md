@@ -925,8 +925,14 @@ is corrected by the next one, not by rewriting this.
 | 68 — academic-humanizer 可否供 WRITER 或輸出參考 | [90-agent/judgements/2026-11-08-academic-humanizer-writer.md](90-agent/judgements/2026-11-08-academic-humanizer-writer.md) — *judged 2026-11-08, fable* |
 | Brief 67 — 資料庫設計的視覺化與 DIFF：fankeel 該不該做、做成什麼樣 | [90-agent/judgements/2026-11-08-db-design-visual-diff.md](90-agent/judgements/2026-11-08-db-design-visual-diff.md) — *judged 2026-11-08, fable* |
 | 判斷：@janm_ux 影片的三個 Claude 設計 skill，對 fankeel 有沒有用 | [90-agent/judgements/2026-11-08-janm-ux-design-skills.md](90-agent/judgements/2026-11-08-janm-ux-design-skills.md) — *judged 2026-11-08, fable* |
+| Brief 1 — tester-army/e2e: is it better, is it faster, what is its advantage? | [90-agent/judgements/2026-11-08-tester-army-e2e.md](90-agent/judgements/2026-11-08-tester-army-e2e.md) — *judged 2026-11-08, fable* |
 | 1 — @uxerflow 的影片，哪些能提升 fankeel 的使用者體驗 | [90-agent/judgements/2026-11-08-uxerflow-ux.md](90-agent/judgements/2026-11-08-uxerflow-ux.md) — *judged 2026-11-08, fable* |
+| 1 — @ux_snacks 深度提取，到底還能多拿多少 | [90-agent/judgements/2026-11-08-ux-snacks-deep-extract.md](90-agent/judgements/2026-11-08-ux-snacks-deep-extract.md) — *judged 2026-11-08, fable* |
 | 2 — @uxerflow 的作品，能怎麼強化 fankeel 的前端設計能力 | [90-agent/judgements/2026-11-09-uxerflow-frontend.md](90-agent/judgements/2026-11-09-uxerflow-frontend.md) — *judged 2026-11-09, fable* |
+| 2 — @ux_snacks 守則怎麼變成 fankeel 的前端設計能力 | [90-agent/judgements/2026-11-09-ux-snacks-design-capability.md](90-agent/judgements/2026-11-09-ux-snacks-design-capability.md) — *judged 2026-11-09, fable* |
+| Brief 2 — Windows native, fewer development tools: the final pick on e2e, and which browser tools to keep | [90-agent/judgements/2026-11-09-fewer-dev-tools.md](90-agent/judgements/2026-11-09-fewer-dev-tools.md) — *judged 2026-11-09, fable* |
+| 1 — @ux_dose 的 100 篇圖文，fankeel 的介面最該先採用什麼 | [90-agent/judgements/2026-11-09-ux-dose-extract.md](90-agent/judgements/2026-11-09-ux-dose-extract.md) — *judged 2026-11-09, fable* |
+| Brief 69 — FANKEEL 能不能全部由 AI 管理、評估 | [90-agent/judgements/2026-11-09-ai-manage-all-fankeel.md](90-agent/judgements/2026-11-09-ai-manage-all-fankeel.md) — *judged 2026-11-09, fable* |
 | 70 — fankeel 能不能叫 Fable 5.2，以及 Opus 5.5 是否該換回 Opus 4.6 | [90-agent/judgements/2026-11-09-fable-52-opus-nerf.md](90-agent/judgements/2026-11-09-fable-52-opus-nerf.md) — *judged 2026-11-09, fable 5.1* |
 | 1 — 近期並行 session 為什麼互撞、變卡，fankeel 該先補什麼（含自動通知） | [90-agent/judgements/2026-11-09-parallel-session-contention.md](90-agent/judgements/2026-11-09-parallel-session-contention.md) — *judged 2026-11-09, fable* |
 | 2 — 等鄰居的 session 為什麼沒人叫醒，fankeel 該怎麼讓它自己接著跑 | [90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md](90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md) — *judged 2026-11-09, fable* |
