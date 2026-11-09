@@ -28,7 +28,7 @@
 
 /* the row */
 .hm-lv.sxr{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr) 392px 64px 58px;grid-template-areas:"g p rm usd r" "g t rm usd r";
-  column-gap:16px;row-gap:3px;padding:9px 10px;text-decoration:none;color:inherit}
+  column-gap:16px;row-gap:3px;padding:9px 10px;text-decoration:none;color:inherit;margin-bottom:8px}
 .sxr>.sx-g{grid-area:g}
 .sxr>.hm-lv-p{grid-area:p;min-width:0}
 .sxr>.hm-lv-p .chip{font:11px var(--f-mono);padding:1px 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -75,9 +75,10 @@ a.sxr:hover>.hm-lv-t{text-decoration:underline;text-decoration-color:var(--keel-
 /* the peek: after a beat on hover, at once on keyboard focus */
 .sx-pk{position:absolute;top:calc(100% - 4px);left:48px;z-index:30;width:340px;padding:9px 12px 10px;border-radius:8px;background:var(--panel);
   font-size:12px;color:var(--ink2);box-shadow:0 0 0 1px var(--rule2),0 10px 24px -6px color-mix(in srgb,var(--ink) 22%,transparent);pointer-events:none;
-  visibility:hidden;opacity:0;transition:opacity .12s ease-out,visibility 0s .12s}
-a.sxr:hover>.sx-pk{visibility:visible;opacity:1;transition:opacity .15s ease-out .4s,visibility 0s .4s}
-a.sxr:focus-visible>.sx-pk{visibility:visible;opacity:1;transition:none}
+  display:none;opacity:0}
+a.sxr:hover>.sx-pk{display:block;animation:sx-pk-in .15s ease-out .4s both}
+a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
+@keyframes sx-pk-in{from{opacity:0}to{opacity:1}}
 .sx-pk dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}
 .sx-pk dt{color:var(--muted);white-space:nowrap}
 .sx-pk dd{margin:0;color:var(--ink);font:12px var(--f-mono);overflow-wrap:anywhere}
@@ -110,7 +111,7 @@ a.sxr:focus-visible>.sx-pk{visibility:visible;opacity:1;transition:none}
 .sxu>.lv-st.busy{color:var(--ink)}
 .sxu>.hm-lv-r{grid-area:r;white-space:nowrap;font-size:12px;color:var(--ink2)}
 
-@media (prefers-reduced-motion:reduce){.sxp .sx-g.run .gseg.now,.sxp .sx-g.run .gedge.now,.sxp .sx-g.run.bare .gcore{animation:none}.sx-un .chev,.sx-pk,a.sxr:hover>.sx-pk{transition:none}.lv-mk.busy{animation:none}}
+@media (prefers-reduced-motion:reduce){.sxp .sx-g.run .gseg.now,.sxp .sx-g.run .gedge.now,.sxp .sx-g.run.bare .gcore{animation:none}.sx-un .chev,.sx-pk,a.sxr:hover>.sx-pk{transition:none;animation:none}.lv-mk.busy{animation:none}}
 
 @media (max-width:1100px){
   .hm-lv.sxr{grid-template-columns:22px minmax(0,1fr) 64px 58px;grid-template-areas:"g p usd r" "g t usd r" "g rm rm rm"}

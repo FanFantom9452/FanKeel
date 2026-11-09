@@ -123,7 +123,7 @@ test('Esc hides the peek keyboard focus showed: it blurs a focused row, nothing 
     b.document.activeElement = row('input');
     b.fire('keydown', { key: 'Escape' });
     assert.equal(blurred, 1, 'Esc leaves focus elsewhere alone');
-    assert.match(CSS, /a\.sxr:focus-visible>\.sx-pk\{visibility:visible/);
+    assert.match(CSS, /a\.sxr:focus-visible>\.sx-pk\{display:block/);
 });
 
 test('a stopped row is quieter, and an empty group says so', () => {
