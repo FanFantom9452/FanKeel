@@ -110,7 +110,7 @@ agent file pins `opus`, and that is the floor. Pass `model` only when
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
 --project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas]`
 (`--surface` from the approach's mode, `--motion` when it changes motion, `--saas` when the screens belong to a SaaS product) and
-copy each line's module path into the prompt, after the guide. When the mockup
+copy each line's module path into the prompt, after [design-guide.md](design-guide.md). When the mockup
 returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
 response, each briefed with the mockup path, the served url and that module's
 `## Review` list, returning only the failing checks and the `data-block` each

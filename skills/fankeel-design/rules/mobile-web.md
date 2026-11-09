@@ -50,7 +50,7 @@ This module sets no line-height or letter-spacing, and its one size, 16px on inp
 - `document.title` updates on every route change, because it is the window title and the alt-tab label in an installed app. [webdev]
 - With `window-controls-overlay` in `display_override`, the header takes its box from `env(titlebar-area-x)`, `-y`, `-width` and `-height` with fallbacks, so nothing sits under the window buttons on desktop. [mdn]
 - The page treats display mode as a style hook, not as proof of installation; install state comes from the `appinstalled` event. [mdn]
-- The page catches `beforeinstallprompt`, calls `preventDefault()`, stores the event, and calls `prompt()` only from a click handler on its own install control, once; the stored event is dropped after `userChoice`. [webdev]
+- The page catches `beforeinstallprompt`, calls preventDefault, stores the event, and calls `prompt()` only from a click handler on its own install control, once; the stored event is dropped after `userChoice`. [webdev]
 - The install control appears only after an interest signal (a return visit, a sign-in or a completed task), never on first paint. [webdev]
 - The install control sits in the navigation menu, settings or header, and never in a core task flow such as below a login submit. [webdev]
 - Every install promotion can be dismissed and the dismissal is remembered; it re-offers only after a change in the relationship such as a sign-in or purchase; a snackbar-style offer shows for 5 to 7 seconds after a few interactions. [webdev]
