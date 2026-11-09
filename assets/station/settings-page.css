@@ -10,7 +10,7 @@
 .qk-cb .v9-cm{margin-top:1px}
 .qk-cn{display:flex;flex-direction:column;min-width:0}
 .qk-cn b{font-size:13px;line-height:22px;font-weight:600;color:var(--ink2)}
-.qk-cn small{font-size:12px;line-height:18px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qk-cn small{font-size:12px;line-height:18px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qk-c.is-done .v9-cm{background:var(--keel);box-shadow:none;color:var(--on-keel)}
 .qk-c.is-done .v9-cm span{display:none}
 .qk-c.is-done .v9-cm svg{display:block}
@@ -27,7 +27,7 @@
 .qk-dl{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border-radius:7px;color:var(--ink);text-decoration:none}
 .qk-dl span{display:flex;flex-direction:column;min-width:0;margin-right:auto}
 .qk-dl b{font-size:13px;line-height:20px;font-weight:700}
-.qk-dl small{font-size:12px;line-height:18px;color:var(--muted)}
+.qk-dl small{font-size:12px;line-height:18px;color:var(--ink2)}
 .qk-dl .ico{width:16px;height:16px;color:var(--keel)}
 .qk-dl:hover{background:var(--wash)}
 .qk-dl:focus-visible,.qk-more a:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
@@ -139,7 +139,7 @@
 .sq-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:4px;flex:0 0 340px;padding:4px;border-radius:10px;background:var(--inset);box-shadow:inset 0 0 0 1px var(--rule)}
 .sq-sb{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;min-height:48px;padding:5px 14px;border:0;border-radius:7px;background:transparent;color:var(--ink2);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s ease-out,box-shadow .15s ease-out}
 .sq-sb b{font:700 13px/18px var(--f-mono);letter-spacing:.06em}
-.sq-sb small{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sq-sb small{font-size:12px;line-height:16px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sq-sb:hover{background:var(--wash)}
 .sq-sb[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--keel)}
 .sq-sb[aria-pressed=true] b{color:var(--keel-deep)}

@@ -9,6 +9,8 @@
 .dg-zoom .btn,.dg .perseg button,.dg-marks .btn{min-height:28px;height:28px;padding:0 10px;font-size:12px}
 .dg-zoom output{min-width:44px;text-align:center;font:600 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink2)}
 .dg .btn:focus-visible,.dg .perseg button:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
+.dg .perseg button{border:0;border-radius:6px;background:transparent;color:var(--ink2);font:600 12px var(--f-ui);cursor:pointer}
+.dg .perseg button[aria-pressed=true]{background:var(--keel-tint);color:var(--keel-deep);font-weight:700}
 /* a fixed height the page does not jump around in, drag-resizable; pele pans and zooms the drawing inside it */
 .dg-pan{position:relative;height:320px;min-height:160px;resize:vertical;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--panel);touch-action:pan-y}
 /* gate page: the figure is as wide as the drawing needs, up to the window less 24px a side, and breaks out of the 1440px column, centred on it;
