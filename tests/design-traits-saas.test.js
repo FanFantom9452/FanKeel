@@ -3,13 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { traits } = require('../lib/designtraits.js');
+const mkTmp = require('./tmp.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'design-traits.js');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'traits-saas-'));
+const tmp = () => mkTmp('traits-saas-');
 
 test('saas comes after operate only when asked for', () => {
     const dir = tmp();
