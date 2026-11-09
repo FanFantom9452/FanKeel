@@ -585,8 +585,7 @@ body.m .hd button.host .hoff{font:500 12.5px var(--f-ui);color:var(--stale-ink)}
 .mf a[aria-current="true"] .chip{background:var(--keel-tint);box-shadow:inset 0 0 0 1px var(--keel);color:var(--ink);font-weight:700}
 .mf a.down .chip{color:var(--muted)}
 .mf a.down .chip .ic{color:var(--stale-ink)}
-.mf a:focus-visible{outline:none}
-.mf a:focus-visible .chip{outline:2px solid var(--keel);outline-offset:2px}
+.mf a:focus-visible{outline:2px solid var(--keel);outline-offset:2px;border-radius:var(--r-pill)}
 .mtag{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:auto;font:12px var(--f-mono);color:var(--ink2);white-space:nowrap}
 .sc .mtag .ic{width:14px;height:14px;margin:0;color:var(--muted)}
 .ur-why{margin:-4px 4px 12px;font-size:13px;line-height:1.55;color:var(--muted)}
