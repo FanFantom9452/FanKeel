@@ -14,7 +14,7 @@ test('the project row\'s second link is at least 24px high', () => {
 
 test('the sessions task link and its checkbox are at least 24px', () => {
     const css = read('sessions-page.css');
-    assert.match(css, /\.ss-t \.ss-task\{[^}]*display:inline-flex;[^}]*min-height:24px/);
+    assert.match(css, /\.ss-t \.ss-task\{[^}]*display:flex;[^}]*min-height:24px/);
     assert.match(css, /\.ss-t input\[type=checkbox\]\{width:24px;height:24px/);
 });
 
