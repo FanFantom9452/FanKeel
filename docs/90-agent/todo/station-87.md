@@ -1,7 +1,7 @@
 ---
 label: station
 title: cmp 送出失敗文案補原因
-description: assets/station/station.js 1445、1468 的 cmp.couldNotSendServeRunning 仍是舊文案「serve 還在跑嗎？」
+description: cmp.couldNotSendServeRunning 在送出答案的兩處 仍是舊文案「serve 還在跑嗎？」
 state: ready
 link: assets/station/station.js
 ---
