@@ -57,11 +57,16 @@ It runs no test and writes nothing. `suite: record stands @ <sha>` with exit
 this step's `suite:` line. `suite: no suite to run` also exits 0 and means
 the project has no test command, so there is no record to stand and nothing
 to run; copy that line to the report's `suite:` line as it is. Exit 1 prints
-why, and the full run is what answers it:
+why, and the full run is what answers it, with `run_in_background`, because
+behind another session's suite the queue outlasts a foreground call:
 
 ```
 node <plugin>/scripts/suite.js --session <id>
 ```
+
+Then block in the foreground on
+`node <plugin>/scripts/suite.js --session <id> --wait <sha>`, as build's close
+does; on `still running` run it again.
 
 A record verify made with `--fast` is refused here by name — `suite ran the
 fast set at <sha> — land runs everything` — because the tests named `@slow`
