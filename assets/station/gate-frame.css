@@ -156,3 +156,7 @@
 @media (hover:hover) and (pointer:fine){.gq-pick:not(:disabled):not([aria-disabled=true]):hover{border-color:var(--keel);background:var(--wash)}.gt-send:not(:disabled):not([aria-disabled=true]):hover{background:var(--keel-deep)}.gs-opts>li:not(:has(.gs-in:checked)):hover{background:var(--wash);border-radius:7px}.gs-opts>li.is-rec:not(:has(.gs-in:checked)):hover{background:var(--keel-tint)}.gs-dt:hover{text-decoration:underline;text-underline-offset:4px}.gt-jump-a:hover{background:var(--wash)}}
 @media (prefers-reduced-motion:no-preference){html:has(.gt-frame .gt-jump){scroll-behavior:smooth}}
 @media (prefers-reduced-motion:reduce){.gs-rd,.gs-rd::after,.gs-dt .ico,.gt-jump-in,.gt-frame .gv-more>summary{transition:none}.gs-dt:active,.gq-pick:active,.gt-jump-a:active,.gt-frame .gt-talk:active,.gt-frame .gv-more>summary:active{transform:none}}
+
+/* the background shells under the focus header (nav.js shellsHtml): the page column's own gutters, and a time column that grows with its text */
+.s-shells{box-sizing:border-box;max-width:1180px;margin:0 auto;padding:8px 20px 0}
+.s-shells .sa{grid-template-columns:minmax(0,196px) 92px minmax(0,1fr) minmax(52px,max-content)}

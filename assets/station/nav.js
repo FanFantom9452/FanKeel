@@ -155,7 +155,7 @@
                             + (known ? ' · exit ' + esc(x.code) : '') + '</span>';
                     return '<div class="sa"><span class="sa-type">' + esc(x.id) + '</span>' + st
                         + '<span class="sa-desc" title="' + esc(x.command) + '">' + esc(x.label || x.command) + '</span>'
-                        + '<span class="sa-for">' + (isFinite(t) ? mins(now - t) : '—') + '</span></div>';
+                        + '<span class="sa-for">' + (isFinite(t) ? mins(Math.max(0, now - t)) : '—') + '</span></div>';
                 }).join('') + '</div>';
         }
         return { recentRows: recentRows, navCounts: navCounts, icon: icon, navOn: navOn, navGroup: navGroup, navTop: navTop,
