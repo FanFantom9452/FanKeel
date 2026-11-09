@@ -11,14 +11,12 @@
 //   lives in a file in this repository that the entry links to, and it sits
 //   under the heading that says what it is still waiting for.
 //
-// Six things follow, and all six are checkable, which is the point. A link
+// Five things follow, and all five are checkable, which is the point. A link
 // that no longer resolves is a dead entry: usually the plan it pointed at was
 // rewritten into a decision record and archived at `land`, and closing the entry
 // was forgotten. A link that resolves to a document whose role records a moment
 // rather than the present is the same failure one step earlier — the file is
-// still there and has already stopped answering. An entry over the length cap
-// is not an index entry at all; the detail got written here instead of where it
-// belongs.
+// still there and has already stopped answering.
 // An entry under no known heading is one nobody said the state of, and `init`
 // then has to guess which entries can become a task today.
 // Under `## Blocked` and `## Watch` entries sit beneath a `###` timing — what
