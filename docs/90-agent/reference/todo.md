@@ -27,13 +27,20 @@ never reused. Its frontmatter:
 |---|---|
 | `label` | the area — the word a `TODO.md` bullet opens with in `〔〕`; it groups nothing |
 | `title` | at most 28 columns, a CJK character counting two |
-| `description` | the one line `orient`, `todo.js list` and the station show; with the label and the link, at most 200 characters |
+| `description` | the one line `orient`, `todo.js list` and the station show, written in plain language: what the problem is, in words the reader would use |
 | `state` | `ready`, `decision`, `blocked`, `watch` or `done` |
 | `link` | optional: the detail page, relative to the repository root |
 | `group` | `blocked` and `watch` only: the `### <title>` its timing is listed under, at most 28 columns |
 | `timing` | `blocked` and `watch` only: `on: MM-DD`, `after: <work>` or `upstream: <release>` for `blocked`; `if: <event>` for `watch` |
 | `stamp` | `blocked` and `watch` only: `YYYY-MM-DD`, the day somebody last read the timing and agreed it still holds |
 | `done` | a closed entry only: `at`, `sha`, `disposition` — `done`, `measured-no-change` or `abandoned` — and, where known, `session` |
+
+**Write it in plain language.** An entry says what the problem is and why it matters
+in sentences a reader who was not there can follow, the way
+[plain-language.md](plain-language.md) asks for a record. There is no length cap on an
+entry: token use is not a reason to shorten it into text nobody can read. The body
+still has a floor (at least 200 characters, `MIN_BODY_CHARS`), because a thin entry
+cannot say why it is open.
 
 ## The body
 
@@ -120,7 +127,7 @@ machine has it and showing the short sha where it does not.
 root beside a todo folder, which nothing reads; an open entry whose body is
 under 200 characters; an open entry whose text outside the migration template and its own description is under 200 characters (`no reason`: it has to say why it is still open); a committed entry file that is gone; an id that is not a
 kebab slug; a state outside the five; a missing title or one over 28 columns;
-a missing description; a line over 200 characters; a `blocked` or `watch`
+a missing description; a `blocked` or `watch`
 entry with no `stamp`, no `group`, or a timing of the other state's kind; an
 `on:` with no `MM-DD`; a `done` entry with no `sha`; an open entry's `count:` or `refs:` line the tree no longer agrees with; a link that does not
 resolve or lands on a plan, decision, report or archive. It prints, without
