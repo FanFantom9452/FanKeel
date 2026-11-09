@@ -13,6 +13,7 @@ const PENDING = { questions: [{ question: 'Q?', options: [{ label: 'A' }, { labe
 
 function boot() {
     const listeners = {}, els = {}, fetches = [];
+    let kit = null;
     const el = () => ({ innerHTML: '', textContent: '', className: '', attrs: {}, style: {},
         setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null },
         hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; }, appendChild() {}, addEventListener() {}, focus() {} });
@@ -29,10 +30,13 @@ function boot() {
         createElement: el, querySelectorAll: () => [], querySelector: () => null };
     class FakeAbort { constructor() { this.signal = {}; } abort() {} }
     const fetchImpl = (url, init) => new Promise((resolve, reject) => { fetches.push({ url, init, resolve, reject }); });
+    // float.js gets its view through the K station.js hands to make(); keep it to read view.pg.
+    let api;
+    Object.defineProperty(win, 'FK_FLOAT', { get: () => api, set(v) { api = { ...v, make: (k) => { kit = k; return v.make(k); } }; } });
     vm.runInNewContext(SRC, { window: win, document: doc, URLSearchParams, fetch: fetchImpl, AbortController: FakeAbort, module: { exports: {} } });
     const click = (listeners.click || []).filter((fn) => String(fn).includes('[data-tune-notify]'))[0];
     const press = (answers) => click({ target: { closest: (sel) => (sel in answers ? answers[sel] : null) } });
-    return { press, fetches };
+    return { press, fetches, pgState: () => kit.view().pg };
 }
 
 const btn = (attrs) => ({ disabled: false, attrs, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
@@ -60,6 +64,7 @@ test('a failed send line goes when the picks change, and the button is back', as
     assert.equal(box.pgr.className, 'pgr');
     assert.equal(box.pgr.textContent, '');
     assert.equal(box.btns[0].disabled, false);
+    assert.ok(!('s1:send' in b.pgState()), 'the stored failed-send record goes too, or a redraw brings the line back');
 });
 
 test('a refusal line goes the same way', async () => {

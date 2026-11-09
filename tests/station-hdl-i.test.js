@@ -244,7 +244,7 @@ test('todo: a refused answer shows the status, 沒有寫進去 and the trimmed b
     assert.equal(box.said.textContent, '422 — 沒有寫進去：too long');
 });
 
-test('todo: a fetch that rejects sets tdr bad and asks whether serve is running', async () => {
+test('todo: a fetch that rejects sets tdr bad and names the cause and how to restart serve', async () => {
     const p = boot('#/');
     const box = await todoPress(p, () => Promise.reject(new Error('down')));
     assert.equal(box.said.className, 'tdr bad');

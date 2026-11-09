@@ -1,6 +1,7 @@
 'use strict';
-// station-a11y-3: below 1000px the keel header kept its 32px left padding, because the
-// narrow rule's specificity is lower, and the page scrolled sideways at 305px.
+// station-a11y-3: below 1000px the keel header's own padding is 16px (the narrow rule's lower
+// specificity otherwise left `:root[data-style=keel] .mast` at 32px). Whether the real
+// 317px-wide pages stop scrolling sideways is not measured here.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -27,7 +28,7 @@ test('the narrow-screen block gives the keel header its own 16px padding', () =>
     assert.match(media, /:root\[data-style=keel\] \.mast\{padding-left:16px;padding-right:16px\}/);
 });
 
-test('the page does not scroll sideways at 305px with the header drawn @slow', { skip }, () => {
+test('the keel header padding is 16px at 305px and the stand-in page does not overflow @slow', { skip }, () => {
     const got = probe({
         viewport: '305,900',
         css: ['station.css'],
@@ -35,8 +36,8 @@ test('the page does not scroll sideways at 305px with the header drawn @slow', {
         measure: 'function () { var de = document.documentElement; return { sw: de.scrollWidth, cw: de.clientWidth,'
             + ' pl: getComputedStyle(document.querySelector(".mast")).paddingLeft }; }',
     });
-    // The stand-in boxes are narrower than the real header's, so the page may fit even with the
-    // 32px padding; the computed padding is what the rule changes, and it is read directly.
+    // The stand-in header fits at 305px with or without the rule; only the padding assertion
+    // exercises the change. The no-overflow checks below are a sanity check, not proof of a scroll fix.
     assert.equal(got.out.pl, '16px');
     assert.ok(!got.layout.overflow.includes('page'), JSON.stringify(got.layout) + ' ' + JSON.stringify(got.out));
     assert.ok(got.out.sw <= got.out.cw, 'scrollWidth ' + got.out.sw + ' over clientWidth ' + got.out.cw);
