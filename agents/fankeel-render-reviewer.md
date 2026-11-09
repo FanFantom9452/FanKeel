@@ -48,9 +48,11 @@ Add `--a11y` to every shot of the change. After the layout shots, run the same `
    create it; a brief that names such a page but no steps file is a missing
    input, said on the top line. The file is a JSON array of
    `{ "click": "<css>" }`, `{ "drag": "<css>", "by": [dx, dy] }`,
-   `{ "type": "<css>", "text": "…" }`, `{ "wait": <ms> }` and
-   `{ "shot": "<name>" }`, run in order before `render.png` is taken; each
-   `shot` adds `<name>.png` beside it. A step whose selector matches nothing
+   `{ "type": "<css>", "text": "…" }`, `{ "wait": <ms> }`, `{ "shot": "<name>" }` and
+   `{ "expect": "<css>", "text": "<substring>", "count": n, "absent": true, "within": ms }`,
+   run in order before `render.png` is taken; each
+   `shot` adds `<name>.png` beside it. An `expect` step exits 1 when the page
+   still disagrees after `within` ms. A step whose selector matches nothing
    exits 1 naming the step — that cell is a recapture, not a ship.
 2. Shoot the mockup at the same size: `node scripts/render.js <mockup> --out
    .fankeel/build/render/mockup --size <the size index.json records>`. A cell

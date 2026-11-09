@@ -11,7 +11,7 @@ const { liveConfigDir } = require('../lib/live.js');
 const spend = require('../lib/spend-verdict.js');
 
 const HELP = [
-    'usage: node scripts/usage-compare.js --before YYYY-MM-DD..YYYY-MM-DD --after YYYY-MM-DD..YYYY-MM-DD [--config-dir <dir>]',
+    'usage: node scripts/usage-compare.js --before YYYY-MM-DD..YYYY-MM-DD --after YYYY-MM-DD..YYYY-MM-DD [--config-dir <dir>] [--verdict]',
     '',
     'Two date ranges of this machine\'s Claude Code sessions, side by side, read from',
     '<config dir>/projects. Compare per session, not totals: the two ranges did',
