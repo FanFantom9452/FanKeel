@@ -60,6 +60,10 @@
             'ph.lim': '最多 {n} 張 · 自動縮到 {px}px', 'ph.limWhy': '每張在手機上先縮成長邊 {px}px 的 JPEG（品質 {q}），通常 300–600 KB。這是 Claude 讀圖的大小，再大只多花上傳時間和 token。單張上傳上限 10 MB。',
             'ph.pick': '加照片，一次可選多張', 'ph.up': '上傳中 {n}%', 'ph.wait': '第 {n} 張還在上傳，傳完才能送出',
             'gate.failed': '沒送到：可以再按一次', 'gate.gone': '這個 gate 已經不在等了', 'gate.refused': '測站沒收下（{code}）：{why}',
+            'say.empty': '訊息是空的，所以沒送出。打幾個字再送。', 'say.long': '訊息超過 {n} 個字，所以沒送出。刪短或拆成兩則再送。',
+            'say.detached': '這支手機還沒接手這個 session，所以沒送出。先按「接手」，接上後再送。',
+            'say.waiting': '上一則還在等這一輪結束才會送進去，所以這則沒收下。等它送進去再送，不用重按。',
+            'say.gone': '測站找不到這個 session（可能已結束），所以沒送出。回清單重新選一個。',
             'done.title': '完成', 'done.empty': '48 小時內沒有完成的', 'done.end': '任務結束', 'done.today': '今天', 'done.yesterday': '昨天', 'done.upTo': '到 {t}',
             'ago.now': '剛剛', 'ago.min': '{n} 分', 'ago.hour': '{n} 小時', 'ago.day': '{n} 天',
             'host.station': '測站',
@@ -144,6 +148,10 @@
             'ph.lim': 'Up to {n} · shrunk to {px}px', 'ph.limWhy': 'Each photo is shrunk on the phone to a {px}px long edge as JPEG (quality {q}), usually 300-600 KB. That is the size Claude reads images at; larger only costs upload time and tokens. One upload is capped at 10 MB.',
             'ph.pick': 'Add photos, several at once', 'ph.up': 'Uploading {n}%', 'ph.wait': 'Photo {n} is still uploading; send once it is done',
             'gate.failed': 'Not sent: press again', 'gate.gone': 'This gate is no longer waiting', 'gate.refused': 'The station refused it ({code}): {why}',
+            'say.empty': 'The message is empty, so nothing was sent. Type something, then send.', 'say.long': 'The message is over {n} characters, so it was not sent. Shorten it or split it in two, then send.',
+            'say.detached': 'This phone has not taken over the session, so nothing was sent. Tap Take over, then send again.',
+            'say.waiting': 'The last message is still waiting for this turn to end, so this one was not taken. Wait until it goes in, then send; no need to tap again.',
+            'say.gone': 'The station cannot find this session (it may have ended), so nothing was sent. Go back to the list and pick another.',
             'done.title': 'Done', 'done.empty': 'Nothing finished in the last 48 hours', 'done.end': 'Task ended', 'done.today': 'Today', 'done.yesterday': 'Yesterday', 'done.upTo': 'up to {t}',
             'ago.now': 'now', 'ago.min': '{n} min', 'ago.hour': '{n} h', 'ago.day': '{n} d',
             'host.station': 'the station',
@@ -275,6 +283,13 @@
         var s = STR[lang][key];
         if (s === undefined) s = STR.zh[key];
         return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] !== undefined ? String(vars[k]) : m; });
+    }
+    // lib/phone.js answers in English; each reason it gives becomes a sentence of what happened, why and what next.
+    function refusal(code, text) {
+        var why = String(text || '').trim(), m = /^a message is at most (\d+) characters$/.exec(why);
+        var key = { 'the message is empty': 'say.empty', 'the phone has not attached this session': 'say.detached', 'a message is already waiting for this turn to end': 'say.waiting', 'no such session': 'say.gone' }[why];
+        if (m) return t('say.long', { n: m[1] });
+        return key ? t(key) : t('gate.refused', { code: code, why: why });
     }
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -1703,7 +1718,7 @@
             return via(route()) + '/phone/upload?root=' + encodeURIComponent(p.root) + '&id=' + encodeURIComponent(p.id) + '&ext=' + encodeURIComponent(ext);
         }
         function refused(code, text) {
-            var bad = new Error(t('gate.refused', { code: code, why: String(text || '').trim() }));
+            var bad = new Error(refusal(code, text));
             bad.refused = true;
             return bad;
         }
@@ -2068,7 +2083,7 @@
             st.ui.note = '';
             return post(url, fields).then(function (r) {
                 if (r.ok) { if (done) done(); return talking(route()) ? loadChat() : load(); }
-                return r.text().then(function (text) { if (undo) undo(); st.ui.note = t('gate.refused', { code: r.status, why: String(text || '').trim() }); draw(); });
+                return r.text().then(function (text) { if (undo) undo(); st.ui.note = refusal(r.status, text); draw(); });
             }, function () { if (undo) undo(); st.ui.note = t('gate.failed'); draw(); });
         }
         // phone.json first: a conversation never reads mobile.json again, so

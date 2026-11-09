@@ -98,3 +98,22 @@ test('a lost station puts the text back too, and a success keeps what was typed 
     await settle();
     assert.equal(textarea(ok), '第二句');
 });
+
+// lib/phone.js answers in English; the phone turns each reason into what happened, why and the next step.
+const REASONS = [
+    ['the message is empty', /訊息是空的.*打幾個字再送/],
+    ['a message is at most 8000 characters', /超過 8000 個字.*拆成兩則/],
+    ['the phone has not attached this session', /還沒接手.*接手/],
+    ['a message is already waiting for this turn to end', /上一則還在等.*不用重按/],
+    ['no such session', /找不到這個 session.*重新選/],
+];
+for (const [reason, zh] of REASONS) {
+    test('a refused message "' + reason + '" shows a four-part sentence in zh-Hant, not the English reason', async () => {
+        const page = boot(held(() => reply(409, reason)));
+        await settle();
+        page.fire('submit', submit({ value: '跑測試' }));
+        await settle();
+        assert.match(page.app.innerHTML, zh);
+        assert.ok(!page.app.innerHTML.includes(reason));
+    });
+}
