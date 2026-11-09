@@ -3,7 +3,7 @@ label: test
 title: 抽樣突變檢驗測試是否有意義
 description: 全 suite 抽樣突變，量測殺率並分類只釘文字的測試
 state: ready
-link: docs/90-agent/judgements/2026-10-19-obsolete-tests.md
+link: lib/suite.js
 ---
 
 來源是使用者問「是否每個測試都是有意義的」（2026-11-09）。為什麼開：2026-10-19 判決只查 312 檔是否過期（模組、路徑還在），逐檔讀過約 15 檔，沒查程式壞了測試會不會紅；現在 tests/ 約 826 個測試檔；粗略掃描約 94 檔讀 skill 或 md 內容，有些是 audit 刻意倚賴的釘文字，不證明功能正確。與 test-17（列失效與重複測試）、verify-4（單次 verify 記殺率）不同：本條是全 suite 抽樣。做完的樣子：抽樣故意改壞程式、記錄殺率與存活的突變；把只釘文字的測試分類（刻意保留／可換成行為測試／可刪）；產出一份清單與數字，刪除與否由使用者決定。注意 verify-7 提到 worktree 裡 node --test 可能跑不起來。
