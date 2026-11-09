@@ -1,0 +1,32 @@
+'use strict';
+// skills/fankeel-design/rules/saas.md: rules for a SaaS product's screens.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const FILE = path.join(__dirname, '..', 'skills', 'fankeel-design', 'rules', 'saas.md');
+const COVERED = [/sortable/, /filter/i, /bulk/i, /column/i, /step/i, /valid/i, /password/i, /recovery/i, /expir/i, /invoice/i, /seat/i, /cancel/i, /danger/i, /sidebar/i, /breadcrumb/i, /search/i, /palette/i, /notification/i, /toast|success message/i, /dark/i, /density/i, /600/, /rows-per-page/, /URL/, /factor/i, /sign-in/, /sign-up/, /billing/i];
+const DRAW_ONLY = [/top bar/, /plan change/];
+
+test('saas has Draw and Review, every rule tagged', () => {
+    const text = fs.readFileSync(FILE, 'utf8');
+    assert.match(text, /^## Draw$/m);
+    assert.match(text, /^## Review$/m);
+    const bullets = text.split('\n').filter((l) => l.startsWith('- '));
+    assert.equal(bullets.length, 168);
+    for (const b of bullets) assert.match(b, /\[[a-z0-9-]+\]\s*$/, 'untagged: ' + b);
+});
+
+test('every covered topic appears in both Draw and Review', () => {
+    const [draw, review] = fs.readFileSync(FILE, 'utf8').split(/^## Review$/m);
+    for (const re of COVERED) {
+        assert.match(draw, re, 'Draw lacks ' + re);
+        assert.match(review, re, 'Review lacks ' + re);
+    }
+    for (const re of DRAW_ONLY) assert.match(draw, re, 'Draw lacks ' + re);
+});
+
+test('saas says the sidebar rules win over the five-item cap', () => {
+    assert.match(fs.readFileSync(FILE, 'utf8'), /five-item cap applies to horizontal bars/);
+});

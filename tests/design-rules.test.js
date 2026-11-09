@@ -8,11 +8,11 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const RULES = path.join(ROOT, 'skills', 'fankeel-design', 'rules');
-const MODULES = ['operate', 'mobile-web', 'motion', 'a11y', 'data-extremes'];
-const TAGS = new Set(['interface-design', 'build-dashboard', 'better-layout', 'refactoring-ui', 'taste', 'impeccable', 'mobile-native', 'ios-hig', 'emil', 'animation-performance', 'addy-a11y', 'better-accessibility', 'wcag', 'break-ui']);
+const MODULES = ['operate', 'saas', 'mobile-web', 'motion', 'a11y', 'data-extremes'];
+const TAGS = new Set(['interface-design', 'build-dashboard', 'better-layout', 'refactoring-ui', 'taste', 'impeccable', 'mobile-native', 'ios-hig', 'emil', 'animation-performance', 'addy-a11y', 'better-accessibility', 'wcag', 'break-ui', 'owasp', 'nist', 'govuk', 'nngroup', 'baymard', 'mdn', 'webdev', 'apg', 'material', 'primer', 'cloudscape', 'patternfly', 'github', 'linear', 'stripe', 'workbox', 'pleo']);
 const read = (m) => fs.readFileSync(path.join(RULES, m + '.md'), 'utf8');
 
-test('the five modules exist and tag every rule from the known sources', () => {
+test('the modules exist and tag every rule from the known sources', () => {
     assert.deepEqual(fs.readdirSync(RULES).filter((f) => f.endsWith('.md')).sort(), MODULES.map((m) => m + '.md').sort());
     for (const m of MODULES) {
         for (const line of read(m).split('\n').filter((l) => l.startsWith('- '))) {
