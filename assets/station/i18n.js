@@ -445,7 +445,7 @@
             'det.gateColChange': 'Change',
             'det.gateColDispatch': 'Dispatch',
             'det.gateShotUnreadable': 'Cannot read the screenshot directory {path}: it is there, but will not open.',
-            'det.gateRunUnreadable': 'Cannot read {path}: it is there, but will not open.',
+            'det.gateRunUnreadable': 'Cannot read {path}: it is there, but will not open. Check its permissions or whether another program has it locked, then reload the page.',
             'det.gateShot': 'the mockup approved at the design gate',
             'det.gateProves': 'proves it done',
             'det.gateMap': 'against the map',

@@ -25,7 +25,7 @@
         'focus.kindUndeclared': 'one side declares no files',
         'focus.waitTip': 'Task {n}: {k}',
         'focus.planNone': 'No plan file in this session\'s claims yet.',
-        'focus.planUnreadable': 'Cannot read {p}: the file is there but will not open.',
+        'focus.planUnreadable': 'Cannot read {p}: the file is there but will not open. Check its permissions or whether another program has it locked, then reload the page.',
         'focus.planNoTasks': 'No <code>## Task N:</code> heading in {p}.',
         'focus.jump': 'Jump to group',
         'focus.groups': '<b>{n}</b> groups, in order',
@@ -179,7 +179,7 @@
         var code = function (x) { return '<code>' + esc(x) + '</code>'; };
         var empty = function (cls, text) { return '<section class="panel pv"><p class="pv-empty' + cls + '">' + text + '</p></section>'; };
         if (!p) return empty('', loc('focus.planNone', '這個 session 的 claims 裡還沒有 plan 檔。'));
-        if (p.error === 'unreadable') return empty(' err', loc('focus.planUnreadable', '讀不到 {p}：檔案在，但打不開。', { p: code(p.plan) }));
+        if (p.error === 'unreadable') return empty(' err', loc('focus.planUnreadable', '讀不到 {p}：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。', { p: code(p.plan) }));
         if (!p.tasks.length) return empty(' err', loc('focus.planNoTasks', '{p} 裡找不到 <code>## Task N:</code> 標題。', { p: code(p.plan) }));
         var byN = {}, done = 0, edges = 0, models = {};
         p.tasks.forEach(function (t) {
