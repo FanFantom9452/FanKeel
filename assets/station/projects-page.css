@@ -35,8 +35,7 @@
 .pt-nm{flex-direction:column;align-items:stretch;gap:1px}
 .pt-nm>a{min-width:0;text-decoration:none;color:var(--ink)}
 .pt-nm>a::after{content:"";position:absolute;inset:0}
-.pt-nm>a:focus-visible{outline:none}
-.pt-nm>a:focus-visible::after{outline:2px solid var(--keel);outline-offset:-2px;border-radius:var(--r-sm)}
+.pt-nm>a:focus-visible{outline:2px solid var(--keel);outline-offset:-2px;border-radius:var(--r-sm)}
 .pt-nm>a:hover .pt-nmt{text-decoration:underline;text-decoration-color:var(--rule2);text-underline-offset:3px}
 .pt-nm b{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;line-height:1.3}
 .pt-nmt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
