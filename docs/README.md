@@ -913,6 +913,7 @@ is corrected by the next one, not by rewriting this.
 | Brief 64 — 「全部遷移」＋ SynologyDriveClientBlacklist：它能不能當搬運層、要怎麼改，產出一份給那個專案的修改 prompt | [90-agent/judgements/2026-11-08-synology-blacklist-migrate.md](90-agent/judgements/2026-11-08-synology-blacklist-migrate.md) — *judged 2026-11-08, fable* |
 | Brief 65 — Claude Code 的 Agent Teams，對 fankeel 的 skill 有沒有用 | [90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md](90-agent/judgements/2026-11-08-agent-teams-for-fankeel.md) — *judged 2026-11-08, fable* |
 | Brief 66 — DeepSeek `dsh-superagent-prototype` vs fankeel：差別在哪、深度分析、該不該借什麼 | [90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md](90-agent/judgements/2026-11-08-dsh-superagent-vs-fankeel.md) — *judged 2026-11-08, fable* |
+| 68 — academic-humanizer 可否供 WRITER 或輸出參考 | [90-agent/judgements/2026-11-08-academic-humanizer-writer.md](90-agent/judgements/2026-11-08-academic-humanizer-writer.md) — *judged 2026-11-08, fable* |
 | Brief 67 — 資料庫設計的視覺化與 DIFF：fankeel 該不該做、做成什麼樣 | [90-agent/judgements/2026-11-08-db-design-visual-diff.md](90-agent/judgements/2026-11-08-db-design-visual-diff.md) — *judged 2026-11-08, fable* |
 
 ## The five scanners
