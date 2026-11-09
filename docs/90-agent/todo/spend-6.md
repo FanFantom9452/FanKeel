@@ -23,3 +23,8 @@ stamp: 2026-11-07
 2026-11-03 重量（`node scripts/usage-compare.js --before 2026-10-13..2026-10-19 --after 2026-10-27..2026-11-02`）：1h cache write 佔總花費 28% → 15%，總花費 $2705.11 → $921.11，session 數 4307 → 89。分母又變了，只記佔比下降，不歸因。
 
 2026-11-03 結論：不結案，維持 blocked。1h cache write 佔總花費三次量測是 28% → 18% → 15%，但三次的分母都不同（session 數 4307 → 475 → 89、總花費 $2705.11 → $2739.29 → $921.11），18% 與 15% 各自只對 28% 那一個基準週量，兩個後段週彼此也不可比，所以這只是三個佔比，不是趨勢，無法歸因到 2026-10-20 的措施。方案已選定並落地（agent 回報超過 3000 字退回一次、跨 session 訊息超過 2000 字退回、回答「要離開」後在下一個問題壓縮），閒置壓縮由 CC 2.1.314 自己做（compact-8）；但「量出 1h write 佔比下降」這一半在分母不同下無法證明，所以不結案。
+
+2026-11-10 重量（11-03..11-09 這週）：
+第一組 `node scripts/usage-compare.js --before 2026-10-13..2026-10-19 --after 2026-11-03..2026-11-09 --verdict`：10-13..10-19 有 4307 個 session、總花費 $2643.92、subagent 佔 32%、1h cache write 佔 29%；11-03..11-09 有 105 個 session、總花費 $400.97、subagent 佔 55%、1h cache write 佔 16%。verdict 行照印：`verdict: cannot be measured — sessions 4307 vs 105 differ by more than 2x; subagent share 32% vs 55% differs by more than 10 points`
+第二組 `node scripts/usage-compare.js --before 2026-10-27..2026-11-02 --after 2026-11-03..2026-11-09 --verdict`：10-27..11-02 有 89 個 session、總花費 $881.14、subagent 佔 57%、1h cache write 佔 16%；11-03..11-09 同上（105 個 session、$400.97、55%、16%）。verdict 行照印：`verdict: measurable, 1h cache write share 16% -> 16% (0 points)`
+量不出來：對 10-13 基準週，分母不同（原因照第一組 verdict 行）；要量得出來，需要一週的 session 數落在基準週的 2 倍以內、subagent 佔比差在 10 個百分點內。最近兩週彼此可比，但 1h cache write 佔比 16% → 16%，沒有變化（0 個百分點），不能拿來證明 10-20 措施造成下降。不結案，維持 blocked。
