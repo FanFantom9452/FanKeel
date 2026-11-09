@@ -248,7 +248,7 @@ test('todo: a fetch that rejects sets tdr bad and asks whether serve is running'
     const p = boot('#/');
     const box = await todoPress(p, () => Promise.reject(new Error('down')));
     assert.equal(box.said.className, 'tdr bad');
-    assert.equal(box.said.textContent, '送不出去：serve 還在跑嗎？');
+    assert.equal(box.said.textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。');
 });
 
 test('todo: the click redraws nothing', async () => {

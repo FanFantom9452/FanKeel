@@ -605,7 +605,7 @@
                 + '<label>' + loc('todo.entryLabel', '條目（一行：todo 資料夾的 description，或 TODO.md 的 ## Needs a decision）') + '</label><textarea rows="2" spellcheck="false">'
                 + esc(text) + '</textarea><label>' + loc('todo.link', '連結') + '</label><input type="text" spellcheck="false" value="' + esc(link) + '">'
                 + '<label>' + loc('todo.bodyLabel', 'body（有 todo 資料夾時必填，至少 200 字元：從哪來、要做成什麼樣、怎樣算完成）') + '</label><textarea class="tdbd" rows="5" spellcheck="false"></textarea>'
-                + '<div class="help">' + loc('todo.checkedBeforeSubmit', '送出前跑 todo-check 的同一套規則：條目 ≤ 200 字元、連結要存在、不指向 plan、decision、report、archive；有 todo 資料夾時 body 至少 200 字元。') + '</div>'
+                + '<div class="help">' + loc('todo.checkedBeforeSubmit', '送出前跑 todo-check 的同一套規則：連結要存在、不指向 plan、decision、report、archive；有 todo 資料夾時 body 至少 200 字元。') + '</div>'
                 + '<div class="act"><button type="button" class="go" data-todo>' + loc('todo.submit', '送出') + '</button></div>'
                 + '<div class="tdr" role="status" aria-live="polite"></div></div></details>';
         }

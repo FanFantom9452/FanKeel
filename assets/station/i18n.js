@@ -645,7 +645,7 @@
             'todo.entryLabel': 'Entry (one line: a todo folder entry’s description, or a TODO.md bullet under ## Needs a decision)',
             'todo.bodyLabel': 'Body (required with a todo folder, at least 200 characters: where it came from, what it should become, what counts as done)',
             'todo.link': 'Link',
-            'todo.checkedBeforeSubmit': 'Checked before sending against the same todo-check rules: the entry ≤ 200 characters, the link must exist and must not point at plan, decision, report or archive; with a todo folder, a body of at least 200 characters.',
+            'todo.checkedBeforeSubmit': 'Checked before sending against the same todo-check rules: the link must exist and must not point at plan, decision, report or archive; with a todo folder, a body of at least 200 characters.',
             'todo.submit': 'Submit',
             'todo.stationTag': '[station]',
             'todo.colon': ': ',
@@ -654,7 +654,7 @@
             'cmp.sentColon': 'Sent: ',
             'cmp.handedToTerminalColon': 'Handed to the terminal: ',
             'cmp.stillNQuestionsUnanswered': '{n} question(s) still unanswered',
-            'cmp.couldNotSendServeRunning': 'Could not send: is serve running?',
+            'cmp.couldNotSendServeRunning': 'Could not send: cannot reach serve. In the fankeel folder, restart it with node scripts/station.js serve --open.',
             'cmp.writtenToTodoColon': 'Recorded: ',
             'cmp.dashNotWrittenColon': ' — not written: ',
             // q — the header search box

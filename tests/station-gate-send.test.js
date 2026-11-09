@@ -158,7 +158,7 @@ test('answer: a network error gives 送出答案 back', async () => {
     b.fetches[0].reject(new Error('down'));
     await settle();
     assert.equal(box.btns[0].disabled, false);
-    assert.equal(box.pgr.textContent, '送不出去：serve 還在跑嗎？可以再按一次');
+    assert.equal(box.pgr.textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次');
 });
 
 const gho = (box) => ({ '[data-gho]': {}, '.gc': box });
@@ -179,4 +179,9 @@ test('answer: ticking the form while the send is out leaves 送出答案 disable
     b.press(answer(box));
     b.press({ '.pg input[name^="pg-"]': { closest: (sel) => (sel === '.pg' ? box : null) } });
     assert.equal(box.btns[0].disabled, true);
+});
+
+test('cmp.couldNotSendServeRunning says what poll.couldNotSendServeRunning says', () => {
+    const zh = (file, key) => new RegExp("loc\\('" + key.replace('.', '\\.') + "', '([^']*)'").exec(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', file), 'utf8'))[1];
+    assert.equal(zh('station.js', 'cmp.couldNotSendServeRunning'), zh('float.js', 'poll.couldNotSendServeRunning'));
 });

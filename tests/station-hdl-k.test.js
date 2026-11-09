@@ -257,10 +257,10 @@ test('answer: a rejected fetch writes pgr bad', async () => {
     assert.equal((await answered(p, pgBox([0, 1]))).pgr.className, 'pgr bad');
 });
 
-test('answer: a rejected fetch writes 送不出去：serve 還在跑嗎？可以再按一次', async () => {
+test('answer: a rejected fetch writes the poll\'s four-part send failure and 可以再按一次', async () => {
     const p = boot('#/', { pending: PENDING });
     p.reply = () => Promise.reject(new Error('down'));
-    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '送不出去：serve 還在跑嗎？可以再按一次');
+    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次');
 });
 
 test('answer: the fetch branch returns before the later branches (a [data-wf] answer does not redraw)', () => {

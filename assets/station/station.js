@@ -1442,7 +1442,7 @@
             form.set('root', pg.getAttribute('data-pg-root'));
             form.set('id', pg.getAttribute('data-pg-id'));
             form.set('answers', JSON.stringify(answers));
-            answerPost(pg.getAttribute('data-pg-id'), pg, pgr, 'pgr', form, loc('cmp.sentColon', '已送出：'), loc('cmp.couldNotSendServeRunning', '送不出去：serve 還在跑嗎？'));
+            answerPost(pg.getAttribute('data-pg-id'), pg, pgr, 'pgr', form, loc('cmp.sentColon', '已送出：'), loc('cmp.couldNotSendServeRunning', '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。'));
             return;
         }
         // 記成 TODO: the server checks the line and answers with the rule it
@@ -1465,7 +1465,7 @@
                 });
             }, function () {
                 said.className = 'tdr bad';
-                said.textContent = loc('cmp.couldNotSendServeRunning', '送不出去：serve 還在跑嗎？');
+                said.textContent = loc('cmp.couldNotSendServeRunning', '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。');
             });
             return;
         }
