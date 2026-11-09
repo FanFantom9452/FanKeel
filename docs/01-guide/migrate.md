@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-10
 source_of_truth: scripts/migrate.js, docs/90-agent/judgements/2026-11-08-whole-project-migrate.md, docs/90-agent/judgements/2026-11-08-synology-blacklist-migrate.md
 ---
 
@@ -12,7 +12,9 @@ fankeel 一個專案的狀態分三處放：git 帶得走的、要打成 ZIP 帶
 
     node <plugin>/scripts/migrate.js plan --root <r> [--config-dir <c>]
 
-輸出每行一件事。第一行 `plan: slug <slug>` 是對話目錄名。`session <id> configDir: rewrite` 是一筆會被改寫 configDir 的條目。`build` 印檔數與位元組，`transcript` 只印 `<id> <相對路徑>`，`memory` 只印檔數。有 session json 壞掉時，`total` 前多一行 `unreadable <n>`。最後一行 `total` 是總數。`pack` 和 `unpack` 還沒有，進度在 `docs/90-agent/todo/record-3.md`。
+輸出每行一件事。第一行 `plan: slug <slug>` 是對話目錄名。`session <id> configDir: rewrite` 是一筆會被改寫 configDir 的條目。`build` 印檔數與位元組，`transcript` 只印 `<id> <相對路徑>`，`memory` 只印檔數。有 session json 壞掉時，`total` 前多一行 `unreadable <n>`。最後一行 `total` 是總數。
+
+Synology Drive 若正在即時同步 `.fankeel`，而 blacklist 沒有列它，`total` 前會多一行 `warn: .fankeel is being synced live by Synology Drive: add ".fankeel" to [Directory] black_name`（`scripts/migrate.js:87-102`、`160-161`）。看到它就先照下面「搬完仍要手動做」補上 blacklist，否則兩台機器會互相改寫狀態檔。
 
 ## 靠 git
 
@@ -20,9 +22,23 @@ fankeel 一個專案的狀態分三處放：git 帶得走的、要打成 ZIP 帶
 
 ## 靠 ZIP
 
-git 不載、對話與設計過程所在的狀態，由 `migrate.js pack` 裝成一個 ZIP（尚未實作）。內容如下：`.fankeel/sessions/` 的條目（到新機後 `active:false`，等你接手）、`.fankeel/build/task-*/`（handoff、context.md、survey／design／plan）、`<configDir>/fankeel/shelf/` 裡這個專案的已結束 session、`<configDir>/projects/<slug>/` 的 transcript 與 subagents、`memory/`。
+git 不載、對話與設計過程所在的狀態，由 `migrate.js pack` 裝成一個 ZIP。內容如下：`.fankeel/sessions/` 的條目（到新機後 `active:false`，等你接手）、`.fankeel/build/task-*/`（handoff、context.md、survey／design／plan）、`<configDir>/fankeel/shelf/` 裡這個專案的已結束 session、`<configDir>/projects/<slug>/` 的 transcript 與 subagents、`memory/`。
 
 用 Synology Drive 運送時只同步這個 ZIP。不同步 `.fankeel/` 本身，否則兩台機器會互相改寫對方的狀態檔。
+
+舊機打包：
+
+    node <plugin>/scripts/migrate.js pack --root <r> [--config-dir <c>] [--to <dir>]
+
+ZIP 預設放在 `<Synology 根>/_fankeel-migrate/<資料夾名>/`，檔名是 `migrate-<資料夾名>-<時間>-<主機>.zip`。既沒給 `--to`、上層又找不到 `.SynologyWorkingDirectory`，指令會以 exit 2 拒絕，不會猜一個位置（`scripts/migrate.js:107-113`）。ZIP 先寫成 `.tmp` 再改名，同步程式不會抓到寫到一半的檔（`scripts/migrate.js:118-119`）。
+
+新機解開：
+
+    node <plugin>/scripts/migrate.js unpack --root <r> [--config-dir <c>] --from <zip|dir>
+
+`--from` 給資料夾時，取裡面名稱最新、符合 `migrate-<資料夾名>-` 的 ZIP（`scripts/migrate.js:128-133`）。解開前先核對 manifest 裡每個檔的 sha256，有一個不符就丟錯、什麼都不寫（`lib/migrate-pack.js:102-106`）。匯入的 session 一律 `active:false`，並標記 `ended.reason` 為 `migrated`；新機已有同 id 的 session 就略過，不覆蓋（`lib/migrate-pack.js:112-118`）。
+
+第二台機器的實測還沒做：解開後 transcript 能否用 `claude --resume` 接續，目前沒有驗證過。
 
 ## 在新機重建
 
