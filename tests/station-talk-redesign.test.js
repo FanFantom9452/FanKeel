@@ -71,7 +71,8 @@ test('a page with no turns says why: missing, static, loading, failed, empty', (
     assert.ok(M.html(ID, { turns: [], total: null, state: 'static' }).includes('要從 serve 開的頁面才讀得到對話'));
     assert.ok(M.html(ID, { turns: [], total: null, state: 'loading' }).includes('讀取中…'));
     const failed = M.html(ID, { turns: [], total: null, state: 'failed' });
-    assert.ok(failed.includes('讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次') && failed.includes('data-talk="' + ID + '"'));
+    assert.ok(failed.includes('讀不到對話：連不到 serve，它可能已關掉。確認 serve 還開著，再按重試') && failed.includes('data-talk="' + ID + '"'));
+    assert.ok(M.html(ID, { turns: [], total: null, state: 'failed', err: '500' }).includes('讀不到對話：serve 回了錯誤 500，它沒能讀出這份 transcript。按重試再讀一次，重試也失敗就重新整理頁面'));
     assert.ok(M.html(ID, { turns: [], total: 0, state: '' }).includes('transcript 裡沒有可列的對話'));
     assert.ok(M.html(ID, undefined).includes('讀取中…'));
 });

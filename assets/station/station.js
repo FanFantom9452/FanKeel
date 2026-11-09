@@ -719,11 +719,12 @@
         var held = TALK[id] || (TALK[id] = { turns: [], total: null, counts: null, skipped: null, state: '' });
         if (held.state === 'loading') return;
         held.state = 'loading';
+        held.err = '';
         var redraw = function () { if (route.view === 'session' && route.id === id) draw(); };
         if (!quiet) redraw();
         fetch('station/talk/' + encodeURIComponent(id) + '?from=' + held.turns.length).then(function (r) {
             if (r.status === 404) return null;
-            if (!r.ok) throw new Error(String(r.status));
+            if (!r.ok) { held.err = String(r.status); throw new Error(held.err); }
             return r.json();
         }).then(function (page) {
             if (page) {
@@ -1920,7 +1921,7 @@
                 // What brings it back, as text to select rather than a
                 // control: nothing on this page can start a server.
                 var cmd = doc.createElement('code');
-                cmd.textContent = 'node fankeel serve --open';
+                cmd.textContent = 'node scripts/station.js serve --open';
                 deadBar.appendChild(cmd);
                 var retry = doc.createElement('button');
                 retry.type = 'button';

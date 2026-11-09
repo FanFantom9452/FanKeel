@@ -97,12 +97,18 @@ test('a 404 says the transcript is not on this machine, a failure offers a retry
     let down = true;
     const p = boot('#/s/s1/talk', true, (url) => (down ? Promise.reject(new Error('down')) : ok(url)));
     await flush();
-    assert.match(p.html(), /讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次<\/span><button type="button" class="ctl" data-talk="s1">重試<\/button>/);
+    assert.match(p.html(), /讀不到對話：連不到 serve，它可能已關掉。確認 serve 還開著，再按重試<\/span><button type="button" class="ctl" data-talk="s1">重試<\/button>/);
     down = false;
     p.click('s1');
     await flush();
     assert.deepEqual(p.fetched, ['station/talk/s1?from=0', 'station/talk/s1?from=0']);
     assert.match(p.html(), /第一個問題/);
+});
+
+test('a reply with an error status says serve answered with it, apart from serve not answering', async () => {
+    const p = boot('#/s/s1/talk', true, () => Promise.resolve({ ok: false, status: 500 }));
+    await flush();
+    assert.match(p.html(), /讀不到對話：serve 回了錯誤 500，它沒能讀出這份 transcript。按重試再讀一次，重試也失敗就重新整理頁面<\/span><button type="button" class="ctl" data-talk="s1">重試<\/button>/);
 });
 
 test('a page written to a file has no server to ask: it says so and fetches nothing', async () => {

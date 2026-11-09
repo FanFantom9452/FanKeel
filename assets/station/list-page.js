@@ -58,7 +58,7 @@
             var own = K.S().sessions.filter(function (s) { return s.root === p.root; });
             return '<div class="card" style="margin-bottom:14px"><div class="cbody">'
                 + '<div style="display:flex;align-items:center;gap:10px">'
-                + '<p class="mute" style="margin:0;flex:1">' + loc('tune.nSessionFilesUnreadable', '{n} 個 session 檔案讀不到', { n: p.unreadable })
+                + '<p class="mute" style="margin:0;flex:1">' + loc('tune.nSessionFilesUnreadable', '{n} 個 session 檔案解析不了（損毀或還沒寫完），在專案的 .fankeel/sessions/', { n: p.unreadable })
                 + '</p>' + clearStaleControl(p, own) + '</div>'
                 + '<p class="mute" style="margin:4px 0 0">map.md '
                 + (p.mapAt ? loc('tune.updatedAt', '更新於 {t}', { t: day(p.mapAt) }) : loc('tune.doesNotExist', '不存在')) + '</p>'
@@ -382,7 +382,7 @@
                     ? loc('dash.depthCutScanAt', ' · depth 中止掃描 {n} 處', { n: K.S().scanStats.depthCuts }) : '')
                 + (K.S().scanStats && K.S().scanStats.timedOut ? loc('dash.scanTimedOut', ' · 掃描逾時未跑完') : '')
                 + (!(K.route().view === 'list' && f.project) && totalUnreadable
-                    ? loc('dash.nSessionFilesUnreadable', ' · {n} 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理，或點進專案看並清掉過期的', { n: totalUnreadable }) : '')
+                    ? loc('dash.nSessionFilesUnreadable', ' · {n} 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理；一直都在就是檔案壞了，到專案的 .fankeel/sessions/ 把壞掉的 .json 刪掉', { n: totalUnreadable }) : '')
                 + (K.S().serve ? loc('dash.rereadEvery3s', ' · 每 3 秒重讀一次，最後一次 {t}', { t: clockSec(K.polledAt()) }) : '');
         }
         return { taskCell: taskCell, stageCell: stageCell, goneNote: goneNote, registryNote: registryNote, homeRows: homeRows, homeOpts: homeOpts, val: val, pickHtml: pickHtml, facetsHtml: facetsHtml, selbarInner: selbarInner, selbarHtml: selbarHtml, listPage: listPage, drawList: drawList, clearStaleControl: clearStaleControl, clearControl: clearControl, drawDetail: drawDetail, claimsKeep: claimsKeep, claimsPut: claimsPut, genText: genText, COLS: COLS, FICON: FICON, CARET: CARET };

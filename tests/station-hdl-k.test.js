@@ -248,7 +248,7 @@ test('answer: a reply 500 writes pgr bad', async () => {
 test('answer: a reply 500 writes the refused reason', async () => {
     const p = boot('#/', { pending: PENDING });
     p.reply = reply(false, 500, 'boom');
-    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
+    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '送不出去：serve 回了錯誤 500。重新整理頁面再試一次');
 });
 
 test('answer: a rejected fetch writes pgr bad', async () => {
@@ -313,13 +313,13 @@ for (const [name, via, said] of VIAS) {
         assert.equal((await run(reply(false, 500, 'boom'))).className, 'gend bad');
     });
     test(name + ' gend: a reply 500 writes the refused reason', async () => {
-        assert.equal((await run(reply(false, 500, 'boom'))).textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
+        assert.equal((await run(reply(false, 500, 'boom'))).textContent, '送不出去：serve 回了錯誤 500。重新整理頁面再試一次');
     });
     test(name + ' gend: a rejected fetch writes exactly gend bad', async () => {
         assert.equal((await run(() => Promise.reject(new Error('down')))).className, 'gend bad');
     });
-    test(name + ' gend: a rejected fetch writes 送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次', async () => {
-        assert.equal((await run(() => Promise.reject(new Error('down')))).textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
+    test(name + ' gend: a rejected fetch writes 送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次', async () => {
+        assert.equal((await run(() => Promise.reject(new Error('down')))).textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次');
     });
 }
 

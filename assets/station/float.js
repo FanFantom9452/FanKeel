@@ -321,6 +321,14 @@
         // `<id>:send` first, because the poll's redraw replaces `box` and draws
         // from there (`gateCountdownHtml`, `pendingGateHtml`).
         var SEND_MS = 10000;
+        // Why /answer (scripts/station.js) turned the press down, by its status.
+        function refusedText(status) {
+            if (status === 409) return loc('poll.refused409', '送不出去：這題現在沒有在等答案，可能已在別處回答或已逾時。重新整理頁面看最新狀態');
+            if (status === 404) return loc('poll.refused404', '送不出去：這個頁面上找不到這個 session，它可能已被清掉。重新整理頁面看最新狀態');
+            if (status === 400) return loc('poll.refused400', '送不出去：serve 看不懂送出的答案，每一題都要有一個非空的答案。重新整理頁面，選好每一題再送出');
+            if (status === 403) return loc('poll.refused403', '送不出去：serve 不認得這個頁面，頁面可能是舊的。從 serve 印出的網址重新開啟');
+            return loc('poll.refusedOther', '送不出去：serve 回了錯誤 {status}。重新整理頁面再試一次', { status: status });
+        }
         function answerPost(id, box, line, cls, form, said, failed) {
             var btns = box.querySelectorAll ? [].slice.call(box.querySelectorAll('[data-gop],[data-gho],[data-answer],[data-gfs]')) : [];
             var who = K.S().sessions.filter(function (x) { return x.id === id; })[0], gate = who && who.pending ? who.pending.until : null;
@@ -347,7 +355,7 @@
             if (ac) init.signal = ac.signal;
             fetch('answer', init).then(function (r) {
                 return r.text().then(function (t) {
-                    give(r.ok ? 'ok' : 'bad', r.ok ? said + t.trim() : loc('poll.refused', '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次'));
+                    give(r.ok ? 'ok' : 'bad', r.ok ? said + t.trim() : refusedText(r.status));
                 });
             }, function () { give('bad', failed + loc('poll.pressAgain', '可以再按一次')); });
         }
@@ -361,7 +369,7 @@
             form.set('root', gc.getAttribute('data-pg-root'));
             form.set('id', id);
             fill(form, who);
-            answerPost(id, gc, gc.querySelector('.gend'), 'gend', form, said, loc('poll.couldNotSendServeRunning', '送不出去：連不到 serve。用 node fankeel serve --open 重開。'));
+            answerPost(id, gc, gc.querySelector('.gend'), 'gend', form, said, loc('poll.couldNotSendServeRunning', '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。'));
         }
         // The countdown moves every second between re-reads, on `tickNow`'s tick.
         function tickGates(now) {

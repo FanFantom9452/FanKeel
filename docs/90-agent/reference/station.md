@@ -1226,7 +1226,7 @@ The bar carries four things, in this order: a heading, `serve 沒有回應`,
 with a grey `down` dot rather than the green one a live session
 breathes; the sentence saying every number and state below is frozen, at
 what moment, and that it retries every five seconds; the command that
-brings the server back, `node fankeel serve --open`, as text to select
+brings the server back, `node scripts/station.js serve --open`, as text to select
 rather than a control, because nothing on this page can start a process;
 and a 重試 button that polls again now. It disappears by itself the moment
 a fetch succeeds. Two other places say the same thing, so that a reader who

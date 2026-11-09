@@ -891,7 +891,7 @@ test('selecting a registry on 清單 keeps its unreadable-session count on the c
         },
     };
     vm.runInNewContext(src, { window: win, document: doc, URLSearchParams, fetch() {} });
-    assert.match(els.gen.textContent, /2 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理/, 'nothing selected: the header carries the total and its next step');
+    assert.match(els.gen.textContent, /2 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理；一直都在就是檔案壞了，到專案的 \.fankeel\/sessions\/ 把壞掉的 \.json 刪掉/, 'nothing selected: the header carries the total and its next step');
 
     // The same click the facet segment's `[data-facet] button` sends.
     listeners.click({
@@ -901,8 +901,8 @@ test('selecting a registry on 清單 keeps its unreadable-session count on the c
                 : null),
         },
     });
-    assert.match(els.page.innerHTML, /2 個 session 檔案讀不到/, 'the selected registry carries its own count on the card');
-    assert.doesNotMatch(els.gen.textContent, /個 session 檔案讀不到/, 'the header drops the total once that card is on screen');
+    assert.match(els.page.innerHTML, /2 個 session 檔案解析不了（損毀或還沒寫完），在專案的 \.fankeel\/sessions\//, 'the selected registry carries its own count on the card');
+    assert.doesNotMatch(els.gen.textContent, /個 session 檔案解析不了/, 'the header drops the total once that card is on screen');
 });
 
 // --- fix: the health poll must never arm on a page opened as a bare file ---

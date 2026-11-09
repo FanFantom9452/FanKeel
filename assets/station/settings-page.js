@@ -119,8 +119,8 @@
         'sq.cfN': 'Unticked, nothing is written. The format from git had no merge; it is added here, or it would block land.js merge.',
         'sq.finN': 'Settings not asked here (sensitive-data review, agents at once...) keep their values.',
         'sq.more': 'Adjust one by one? ', 'sq.detail': 'Open the detailed settings', 'sq.detailS': 'One screen a setting, adjusted one at a time',
-        'sq.wrote': 'Wrote {n} items.', 'sq.failP': 'Writing the project settings failed and nothing there was saved: the write was refused or serve did not answer. Reload the page, then press save again.',
-        'sq.failM': 'Writing this machine\'s settings failed and nothing there was saved: the write was refused or serve did not answer. Reload the page, then press save again.',
+        'sq.wrote': 'Wrote {n} items.', 'sq.failP': 'Writing the project settings did not fully succeed (serve did not answer, refused the write, or the file could not be written), so only some of it may be saved. Reload the page to see what is saved now, then press save again.',
+        'sq.failM': 'Writing this machine\'s settings did not fully succeed (serve did not answer, refused the write, or the file could not be written), so only some of it may be saved. Reload the page to see what is saved now, then press save again.',
         'sq.unserved': 'This page was not opened through the station server, so it cannot write.',
         'sq.stripMine': 'You changed {n} recommendations', 'sq.stripAll': 'Every question starts on a recommendation',
         'sq.stripSub': '{r} from your record, {a} the author\'s pick; {tail}', 'sq.stripBack': 'the button on the right puts them all back',
@@ -765,7 +765,7 @@
         redraw();
         post(S, { scope: 'machine' }, rows, function (ok) {
             view.busy = false;
-            if (ok) { view.g = {}; view.hc = false; view.wrote = rows.length; } else view.err = loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。');
+            if (ok) { view.g = {}; view.hc = false; view.wrote = rows.length; } else view.err = loc('sq.failM', '寫入這台機器的設定沒有全部成功（serve 沒回應、拒絕了這次寫入，或檔案寫不進去），可能只存了一部分。重新整理頁面看現在存的是什麼，再按一次儲存。');
             redraw();
         });
     }
@@ -806,7 +806,7 @@
                 if (!ok) {
                     st.busy = false;
                     st.wrote = n;
-                    st.err = jobs[i].scope === 'machine' ? loc('sq.failM', '寫入這台機器的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。') : loc('sq.failP', '寫入專案的設定失敗，那邊沒有存（serve 沒回應或檔案寫不進去）。確認 serve 還開著、檔案沒被鎖住，再按一次儲存。');
+                    st.err = jobs[i].scope === 'machine' ? loc('sq.failM', '寫入這台機器的設定沒有全部成功（serve 沒回應、拒絕了這次寫入，或檔案寫不進去），可能只存了一部分。重新整理頁面看現在存的是什麼，再按一次儲存。') : loc('sq.failP', '寫入專案的設定沒有全部成功（serve 沒回應、拒絕了這次寫入，或檔案寫不進去），可能只存了一部分。重新整理頁面看現在存的是什麼，再按一次儲存。');
                     redraw();
                     return;
                 }

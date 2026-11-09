@@ -98,7 +98,7 @@ test('gop: a network error gives the buttons back', async () => {
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
     assert.equal(box.gend.className, 'gend bad');
-    assert.equal(box.gend.textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
+    assert.equal(box.gend.textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次');
 });
 
 test('gop: a refusal gives the buttons back and keeps the status line', async () => {
@@ -107,8 +107,23 @@ test('gop: a refusal gives the buttons back and keeps the status line', async ()
     b.fetches[0].resolve({ ok: false, status: 409, text: () => Promise.resolve('no gate') });
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
-    assert.equal(box.gend.textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
+    assert.equal(box.gend.textContent, '送不出去：這題現在沒有在等答案，可能已在別處回答或已逾時。重新整理頁面看最新狀態');
 });
+
+for (const [status, said] of [
+    [404, '送不出去：這個頁面上找不到這個 session，它可能已被清掉。重新整理頁面看最新狀態'],
+    [400, '送不出去：serve 看不懂送出的答案，每一題都要有一個非空的答案。重新整理頁面，選好每一題再送出'],
+    [403, '送不出去：serve 不認得這個頁面，頁面可能是舊的。從 serve 印出的網址重新開啟'],
+    [500, '送不出去：serve 回了錯誤 500。重新整理頁面再試一次'],
+]) {
+    test('gop: a ' + status + ' refusal gives its own reason, not the 409 one', async () => {
+        const b = boot(), box = gc();
+        b.press(gop(box));
+        b.fetches[0].resolve({ ok: false, status, text: () => Promise.resolve('x') });
+        await settle();
+        assert.equal(box.gend.textContent, said);
+    });
+}
 
 test('gop: no reply in 10 seconds aborts the fetch and gives the buttons back', async () => {
     const b = boot(), box = gc();
@@ -156,7 +171,7 @@ test('gho: the hand-off press disables the gate and a network error gives it bac
     b.fetches[0].reject(new Error('down'));
     await settle();
     assert.deepEqual(box.btns.map((x) => x.disabled), [false, false, false]);
-    assert.equal(box.gend.textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
+    assert.equal(box.gend.textContent, '送不出去：連不到 serve。到 fankeel 資料夾執行 node scripts/station.js serve --open 重開。可以再按一次');
 });
 
 test('answer: ticking the form while the send is out leaves 送出答案 disabled', () => {

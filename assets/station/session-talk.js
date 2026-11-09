@@ -23,7 +23,8 @@
         'stalk.compact': 'compact',
         'stalk.pre': 'context before {n}',
         'stalk.loading': 'Loading…',
-        'stalk.failed': 'Could not read the conversation: serve did not answer or the transcript is locked. Press Retry',
+        'stalk.failed': 'Could not read the conversation: cannot reach serve, it may have been closed. Check serve is still open, then press Retry',
+        'stalk.failedStatus': 'Could not read the conversation: serve answered with error {status} and could not read this transcript. Press Retry, and reload the page if it fails again',
         'stalk.retry': 'Retry',
         'stalk.more': 'Load {n} more',
         'stalk.shown': '{n} / {m} turns shown',
@@ -208,6 +209,10 @@
         listen();
         var h = held || { turns: [], total: null, state: '' };
         var btn = function (text) { return '<button type="button" class="ctl" data-talk="' + esc(id) + '">' + text + '</button>'; };
+        var failedText = function (x) {
+            return x.err ? loc('stalk.failedStatus', '讀不到對話：serve 回了錯誤 {status}，它沒能讀出這份 transcript。按重試再讀一次，重試也失敗就重新整理頁面', { status: x.err })
+                : loc('stalk.failed', '讀不到對話：連不到 serve，它可能已關掉。確認 serve 還開著，再按重試');
+        };
         if (h.state === 'missing') {
             return note(loc('stalk.missing', '這台機器上已經沒有這個 session 的 transcript'),
                 loc('stalk.missingWhy', '對話是直接從 transcript 讀出來的，檔案不在就沒有內容可以列。之後的 session 想留久一點，把 {file} 的 {key} 調大。',
@@ -220,13 +225,13 @@
         }
         if (h.total === null || h.total === undefined) {
             return h.state === 'failed'
-                ? '<div class="tkmore" data-block="talk-more"><span>' + loc('stalk.failed', '讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次') + '</span>' + btn(loc('stalk.retry', '重試')) + '</div>'
+                ? '<div class="tkmore" data-block="talk-more"><span>' + failedText(h) + '</span>' + btn(loc('stalk.retry', '重試')) + '</div>'
                 : skel(loc('stalk.loading', '讀取中…'), 'talk');
         }
         if (h.total === 0) return '<p class="tally">' + loc('stalk.empty', 'transcript 裡沒有可列的對話') + '</p>';
         var all = ALL[id] === true, n = h.turns.length;
         var tail = h.state === 'loading' ? '<span>' + loc('stalk.loading', '讀取中…') + '</span>'
-            : h.state === 'failed' ? '<span>' + loc('stalk.failed', '讀不到對話：serve 沒回應，或 transcript 被鎖住。按重試再讀一次') + '</span>' + btn(loc('stalk.retry', '重試'))
+            : h.state === 'failed' ? '<span>' + failedText(h) + '</span>' + btn(loc('stalk.retry', '重試'))
                 : n < h.total ? btn(loc('stalk.more', '再載入 {n} 輪', { n: PAGE })) : '';
         // A route change removes the dialog without a close event, so FOCUS.id
         // alone would reopen it on the next visit: reopen only over a dialog
