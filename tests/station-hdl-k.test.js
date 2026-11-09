@@ -245,22 +245,10 @@ test('answer: a reply 500 writes pgr bad', async () => {
     assert.equal((await answered(p, pgBox([0, 1]))).pgr.className, 'pgr bad');
 });
 
-test('answer: a reply 500 writes the status, a dash and the body', async () => {
+test('answer: a reply 500 writes the refused reason', async () => {
     const p = boot('#/', { pending: PENDING });
     p.reply = reply(false, 500, 'boom');
-    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '500 — boom');
-});
-
-test('answer: a reply 500 trims the body', async () => {
-    const p = boot('#/', { pending: PENDING });
-    p.reply = reply(false, 500, ' boom\n');
-    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '500 — boom');
-});
-
-test('answer: a reply 404 puts its own status in front', async () => {
-    const p = boot('#/', { pending: PENDING });
-    p.reply = reply(false, 404, 'gone');
-    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '404 — gone');
+    assert.equal((await answered(p, pgBox([0, 1]))).pgr.textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
 });
 
 test('answer: a rejected fetch writes pgr bad', async () => {
@@ -324,20 +312,14 @@ for (const [name, via, said] of VIAS) {
     test(name + ' gend: a reply 500 writes exactly gend bad', async () => {
         assert.equal((await run(reply(false, 500, 'boom'))).className, 'gend bad');
     });
-    test(name + ' gend: a reply 500 writes the status, a dash and the body', async () => {
-        assert.equal((await run(reply(false, 500, 'boom'))).textContent, '500 — boom');
-    });
-    test(name + ' gend: a reply 500 trims the body', async () => {
-        assert.equal((await run(reply(false, 500, ' boom\n'))).textContent, '500 — boom');
-    });
-    test(name + ' gend: a reply 404 puts its own status in front', async () => {
-        assert.equal((await run(reply(false, 404, 'gone'))).textContent, '404 — gone');
+    test(name + ' gend: a reply 500 writes the refused reason', async () => {
+        assert.equal((await run(reply(false, 500, 'boom'))).textContent, '送不出去：serve 退回了這題，可能已在別處回答或已逾時。重新整理頁面再看一次');
     });
     test(name + ' gend: a rejected fetch writes exactly gend bad', async () => {
         assert.equal((await run(() => Promise.reject(new Error('down')))).className, 'gend bad');
     });
-    test(name + ' gend: a rejected fetch writes 送不出去：serve 還在跑嗎？可以再按一次', async () => {
-        assert.equal((await run(() => Promise.reject(new Error('down')))).textContent, '送不出去：serve 還在跑嗎？可以再按一次');
+    test(name + ' gend: a rejected fetch writes 送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次', async () => {
+        assert.equal((await run(() => Promise.reject(new Error('down')))).textContent, '送不出去：連不到 serve。用 node fankeel serve --open 重開。可以再按一次');
     });
 }
 

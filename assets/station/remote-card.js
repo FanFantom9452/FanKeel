@@ -24,7 +24,7 @@
         'rm.notLinked': 'Tailscale is not serving the station',
         'rm.copy': 'Copy',
         'rm.copied': 'Copied',
-        'rm.copyFailed': 'Copy failed',
+        'rm.copyFailed': 'Copy failed: the browser would not let the page write to the clipboard. Select the address and copy it by hand',
         'rm.qr': 'Pairing QR',
         'rm.scan': 'Scan this QR with the phone',
         'rm.once': 'One-time, valid for 10 minutes.',

@@ -18,7 +18,7 @@
         'range.cost': 'range cost',
         'range.all': 'machine-wide cost (usage-compare rule)',
         'range.needsServe': 'only a page opened from serve can count it',
-        'range.failed': 'could not read the range cost; reload to try again',
+        'range.failed': 'Could not read the range cost: serve did not answer or replied with an error. Reload the page to try again',
         'range.loading': 'counting…',
         'range.prev': 'range before {v}',
         'range.prevSessions': 'range before {n}',

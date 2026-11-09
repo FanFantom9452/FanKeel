@@ -891,7 +891,7 @@ test('selecting a registry on 清單 keeps its unreadable-session count on the c
         },
     };
     vm.runInNewContext(src, { window: win, document: doc, URLSearchParams, fetch() {} });
-    assert.match(els.gen.textContent, /2 個 session 檔案讀不到（權限不足或檔案損毀），點進專案看是哪幾個/, 'nothing selected: the header carries the total and its next step');
+    assert.match(els.gen.textContent, /2 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理/, 'nothing selected: the header carries the total and its next step');
 
     // The same click the facet segment's `[data-facet] button` sends.
     listeners.click({

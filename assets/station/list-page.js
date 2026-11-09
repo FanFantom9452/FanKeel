@@ -382,7 +382,7 @@
                     ? loc('dash.depthCutScanAt', ' · depth 中止掃描 {n} 處', { n: K.S().scanStats.depthCuts }) : '')
                 + (K.S().scanStats && K.S().scanStats.timedOut ? loc('dash.scanTimedOut', ' · 掃描逾時未跑完') : '')
                 + (!(K.route().view === 'list' && f.project) && totalUnreadable
-                    ? loc('dash.nSessionFilesUnreadable', ' · {n} 個 session 檔案讀不到（權限不足或檔案損毀），點進專案看是哪幾個', { n: totalUnreadable }) : '')
+                    ? loc('dash.nSessionFilesUnreadable', ' · {n} 個 session 檔案解析不了（檔案損毀或還沒寫完）。等該 session 寫完再重新整理，或點進專案看並清掉過期的', { n: totalUnreadable }) : '')
                 + (K.S().serve ? loc('dash.rereadEvery3s', ' · 每 3 秒重讀一次，最後一次 {t}', { t: clockSec(K.polledAt()) }) : '');
         }
         return { taskCell: taskCell, stageCell: stageCell, goneNote: goneNote, registryNote: registryNote, homeRows: homeRows, homeOpts: homeOpts, val: val, pickHtml: pickHtml, facetsHtml: facetsHtml, selbarInner: selbarInner, selbarHtml: selbarHtml, listPage: listPage, drawList: drawList, clearStaleControl: clearStaleControl, clearControl: clearControl, drawDetail: drawDetail, claimsKeep: claimsKeep, claimsPut: claimsPut, genText: genText, COLS: COLS, FICON: FICON, CARET: CARET };

@@ -32,6 +32,7 @@ function boot(opts) {
         calls.push({ url, body: init && init.body ? String(init.body) : null });
         if (url.startsWith('station/suggest') && opts.suggest === 'reject') return Promise.reject(new Error('offline'));
         if (url.startsWith('station/suggest')) return Promise.resolve(opts.suggest === null ? { ok: false } : { ok: true, json: () => Promise.resolve(opts.suggest || SUG) });
+        if (opts.failMachine && init && String(init.body).includes('scope=machine')) return Promise.resolve({ ok: false });
         return Promise.resolve({ ok: opts.postOk !== false });
     };
     const projects = {};
@@ -213,6 +214,19 @@ test('a failed write says so and the page stays put; unserved, 寫入 is off', a
     assert.match(h, /data-write disabled>/);
     assert.match(h, /這頁不是經由監控站伺服器開的，不能寫入。/);
     assert.equal(u.calls.length, 0, 'an unserved page asks nothing');
+});
+
+test('a refused machine write says what happened and the next step (reload, save again)', async () => {
+    const b = boot({ failMachine: true });
+    b.html();
+    await tick(); await tick();
+    click(b.Q, [{ 'data-all': '' }]);
+    click(b.Q, [{ 'data-mc': 'yes' }]);
+    b.Q.state().at = 'final';
+    b.html();
+    click(b.Q, [{ 'data-write': '' }]);
+    await tick(); await tick(); await tick();
+    assert.match(b.html(), /寫入這台機器的設定失敗，那邊沒有存.*再按一次儲存/);
 });
 
 test('typing another language changes the plan without a redraw', () => {

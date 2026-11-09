@@ -304,7 +304,7 @@
             'dash.pricesVerified': ' · prices verified {t}',
             'dash.depthCutScanAt': ' · depth cut the scan short in {n} place(s)',
             'dash.scanTimedOut': ' · the scan timed out before finishing',
-            'dash.nSessionFilesUnreadable': ' · {n} session file(s) could not be read',
+            'dash.nSessionFilesUnreadable': ' · {n} session file(s) could not be parsed (damaged or half-written). Wait for that session to finish writing and reload, or open the project to clear stale ones',
             'dash.rereadEvery3s': ' · rereads every 3s, last at {t}',
             // det — the detail panel
             'det.noTranscriptOnMachine': 'This machine’s config dir has no transcript for this session, so there is no context, stage order, dispatch or replay',

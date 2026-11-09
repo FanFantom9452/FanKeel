@@ -160,7 +160,7 @@ test('複製 says so on the button when the clipboard refuses', async () => {
     const d = ctl({ 'data-rm': 'copy', 'data-url': 'https://' + NAME + '/' });
     e.fire('click', d);
     await settle();
-    assert.equal(d.textContent, 'Copy failed');
+    assert.match(d.textContent, /^Copy failed.*copy it by hand/);
 });
 
 test('in English the card carries no CJK, and every string has English', () => {

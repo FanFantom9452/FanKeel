@@ -20,7 +20,7 @@
         'tact.finished': 'finished',
         'tact.failed': 'failed',
         'tact.bg': 'background',
-        'tact.open': 'Open this sub-agent\'s transcript: serve did not answer or the file was cleaned up. Close this and open it again',
+        'tact.open': 'Open this sub-agent\'s transcript',
         'tact.noFile': 'No transcript for this sub-agent yet',
         'tact.title': 'Sub-agent',
         'tact.brief': 'What it was asked',
