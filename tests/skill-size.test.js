@@ -17,12 +17,12 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 const CAPS = {
     'fankeel': 38000, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
     'fankeel-build': 43300,
-    'fankeel-survey': 25600, // raised by the "and then what?" rewrite paragraph before the class table (11-08 altitude)
+    'fankeel-survey': 25800, // raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs)
     'fankeel-land': 26200, // raised by the base-red paragraph (land-14)
     'fankeel-audit': 20000,
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,
-    'fankeel-design': 16900, // raised by the no-stated-purpose row in the Ask->Criterion table (11-08 altitude)
+    'fankeel-design': 17200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs)
     'fankeel-init': 13700,
     'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,

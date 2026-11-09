@@ -85,6 +85,7 @@ gets `| role | most frequent task | steps | entry screen | screens on the flow (
 `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
 from the seed, fixtures or tests, else made up. The mockup draws only the
 screens on those flows.
+Screen kinds are `dashboard`, `pricing`, `sign-in`, `sign-up`, `onboarding`, `integrations` and `phone-home`; a `kind:` in the user map loads `rules/screen-jobs.md`.
 
 The design states its scale, and the user picks it at the gate: refine
 (blocks inside existing screens), restructure screens (new, merged or
@@ -137,7 +138,7 @@ wide or less. The dispatching session asks once, before it writes the prompt:
 `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
 and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
 viewport width", `false` becomes "desktop only; draw no phone frame". A
-project with no `render.json` answers `false`. A task about the phone
+project with no `render.json` answers `false`, unless its user map has `kind: phone-home`, which answers `true`. A task about the phone
 screen itself is the exception only when the user says so at the gate; say which way you decided, as for `class`.
 
 The path goes on the `spec:` line; option one's description points at the page.
