@@ -65,7 +65,7 @@ node <plugin>/scripts/suite.js --session <id>
 ```
 
 Then block in the foreground on
-`node <plugin>/scripts/suite.js --session <id> --wait <sha>`, as build's close
+`node <plugin>/scripts/suite.js --session <id> --wait HEAD`, as build's close
 does; on `still running` run it again.
 
 A record verify made with `--fast` is refused here by name — `suite ran the
