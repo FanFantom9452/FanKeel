@@ -372,6 +372,18 @@ test('the refusal prints the clear command whole, and says why --force is part o
   assert.match(text, /adoptable, though not by this session/);
 });
 
+// The old line said "Wait for that task" and nothing else: the session ended
+// its turn and no one woke it (docs/90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md).
+// The refusal now prints the command that waits and exits when the file is free.
+test('the refusal prints the wait command for the file it refused, to run in the background', () => {
+  const text = guard.reasonFor('web/a.js', [{ sessionId: THEIRS, data: { task: 't', stage: 'build' } }], MINE);
+  assert.match(text, new RegExp('node .*wait\\.js --path web/a\\.js --session ' + MINE));
+  assert.match(text, /run_in_background/);
+  assert.match(text, /`still held`/);
+  assert.doesNotMatch(text, /Wait for that task/);
+  assert.match(text, /move off the file/);
+});
+
 // ---- the Bash|PowerShell matcher: a read-only agent denied by name --------
 
 const bashCall = (agentType, command, tool) => ({
