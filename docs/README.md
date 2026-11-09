@@ -927,6 +927,7 @@ is corrected by the next one, not by rewriting this.
 | 判斷：@janm_ux 影片的三個 Claude 設計 skill，對 fankeel 有沒有用 | [90-agent/judgements/2026-11-08-janm-ux-design-skills.md](90-agent/judgements/2026-11-08-janm-ux-design-skills.md) — *judged 2026-11-08, fable* |
 | 1 — @uxerflow 的影片，哪些能提升 fankeel 的使用者體驗 | [90-agent/judgements/2026-11-08-uxerflow-ux.md](90-agent/judgements/2026-11-08-uxerflow-ux.md) — *judged 2026-11-08, fable* |
 | 2 — @uxerflow 的作品，能怎麼強化 fankeel 的前端設計能力 | [90-agent/judgements/2026-11-09-uxerflow-frontend.md](90-agent/judgements/2026-11-09-uxerflow-frontend.md) — *judged 2026-11-09, fable* |
+| 70 — fankeel 能不能叫 Fable 5.2，以及 Opus 5.5 是否該換回 Opus 4.6 | [90-agent/judgements/2026-11-09-fable-52-opus-nerf.md](90-agent/judgements/2026-11-09-fable-52-opus-nerf.md) — *judged 2026-11-09, fable 5.1* |
 
 ## The five scanners
 
