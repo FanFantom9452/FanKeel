@@ -101,6 +101,21 @@ test('a damaged entry stops unpack before anything is written', () => {
     assert.equal(fs.existsSync(path.join(root, '.fankeel')), false);
 });
 
+test('an entry under a name that is not ours is counted skipped and written nowhere', () => {
+    const body = Buffer.from('x');
+    const manifest = { format: 1, project: 'p', slug: 's', created: '2026-11-09T00:00:00.000Z',
+        files: [{ name: 'foo/x', bytes: 1, sha256: crypto.createHash('sha256').update(body).digest('hex') }] };
+    const buf = zip.write([{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }, { name: 'foo/x', data: body }]);
+    const base = path.resolve(tmp('fankeel-migrate-foo-'));
+    const root = path.join(base, 'proj');
+    fs.mkdirSync(root, { recursive: true });
+    const r = mp.unpack(buf, root, path.join(base, 'cfg'), new Date());
+    assert.ok(r.skipped >= 1);
+    assert.equal(r.files, 0);
+    assert.deepEqual(fs.readdirSync(base).sort(), ['proj']);
+    assert.deepEqual(fs.readdirSync(root), []);
+});
+
 test('criterion 8: the ZIP payload is within 10% of what plan counts', () => {
     const f = fixture();
     const { spawnSync } = require('node:child_process');
