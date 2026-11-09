@@ -43,10 +43,19 @@ test('flow 2: handing the gate to the terminal writes the hand-off, not an answe
     assert.match(fs.readFileSync(answerPath(f.r1, f.data, 'build'), 'utf8'), /"handoff":\s*"terminal"/);
 }));
 
-test('flow 3: a gate whose wait is over is not offered, and a failed expect says so @slow', { skip }, () => served(Date.now() - 1000, async (s) => {
-    const r = await drive(s.url, [{ expect: '[data-gop]', absent: true, within: 4000 }], tmp('fankeel-flow3-'));
+// `.fkp .fkempty` is drawn by the float once the page has painted, gate or no
+// gate; the wait is a full poll (station.js POLL_MS, 3000) so a gate the first
+// paint missed has been re-read too. Without it, absent passes on an empty DOM.
+const DRAWN = [{ expect: '.fkp .fkempty', within: 8000 }, { wait: 3500 }];
+
+test('flow 3: a gate whose wait is over is not offered, one still waiting is, and a failed expect says so @slow', { skip }, () => served(Date.now() - 1000, async (s) => {
+    const r = await drive(s.url, [...DRAWN, { expect: '[data-gop]', absent: true, within: 1000 }], tmp('fankeel-flow3-'));
     assert.equal(r.status, 0, r.stderr);
-    const bad = await drive(s.url, [{ expect: '[data-gop]', within: 1000 }], tmp('fankeel-flow3b-'));
+    const bad = await drive(s.url, [...DRAWN, { expect: '[data-gop]', within: 1000 }], tmp('fankeel-flow3b-'));
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /no element matches \[data-gop\]/);
+    await served(Date.now() + 90e3, async (live) => {
+        const ok = await drive(live.url, [...DRAWN, { expect: '[data-gop]', within: 4000 }], tmp('fankeel-flow3c-'));
+        assert.equal(ok.status, 0, ok.stderr);
+    });
 }));

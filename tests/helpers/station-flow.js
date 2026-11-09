@@ -3,7 +3,7 @@
 // (test-23). Fixture shape follows tests/station-answer.test.js.
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } =require('node:child_process');
+const { spawn } = require('node:child_process');
 const registry = require('../../lib/registry.js');
 const { pendingPath } = require('../../lib/handoff.js');
 const tmp = require('../tmp.js');
