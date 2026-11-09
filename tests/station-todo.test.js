@@ -83,8 +83,6 @@ test('POST /todo writes a clean line under Needs a decision, and refuses with th
         const file = path.join(f.r1, 'TODO.md');
         assert.equal((await post({ nonce: 'wrong', text: 'x', link: 'docs/station.md' })).status, 403);
         assert.equal((await post({ id: 'nobody', text: 'x', link: 'docs/station.md' })).status, 404);
-        const long = await post({ text: 'x'.repeat(250), link: 'docs/station.md' });
-        assert.deepEqual([long.status, long.text.startsWith('too long — ')], [400, true]);
         const dead = await post({ text: 'x', link: 'docs/nope.md' });
         assert.deepEqual([dead.status, dead.text.startsWith('dead link — docs/nope.md')], [400, true]);
         const plan = await post({ text: 'x', link: 'docs/plans/p.md' });

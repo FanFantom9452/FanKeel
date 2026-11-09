@@ -55,7 +55,7 @@ const { PATHISH, lineCount } = require('./docs-check.js');
 // The text readers and the constants they share live in `lib/todo.js`, where
 // the station reaches them too; this file keeps the rules.
 const {
-    MAX_ENTRY_CHARS, SECTIONS, TIMED, RETIRED, STALE_DAYS, REREAD_DAYS, MAX_TITLE_WIDTH, COMPLETIONS_PAGE,
+    SECTIONS, TIMED, RETIRED, STALE_DAYS, REREAD_DAYS, MAX_TITLE_WIDTH, COMPLETIONS_PAGE,
     DATE, conditionAt, mmdd, linksIn, entries, timings, STATES, ID, ISO, folderOf, load, MIN_BODY_CHARS, bodyChars,
 } = require('../lib/todo.js');
 
@@ -399,11 +399,6 @@ function check(target, now) {
                 + (entry.section === RETIRED
                     ? ' ## Waiting was split on 2026-09-27: ## Blocked takes on:, after: and upstream:; ## Watch takes if:.'
                     : ''));
-        }
-        const len = entry.text.replace(/\s+/g, ' ').trim().length;
-        if (len > MAX_ENTRY_CHARS) {
-            add(entry.line, 'too long',
-                len + ' characters, cap is ' + MAX_ENTRY_CHARS + '. Move the detail into the file this points at.');
         }
         for (const raw of linksIn(entry.text)) {
             const at = LINE_SUFFIX.exec(raw);
@@ -769,4 +764,4 @@ if (require.main === module) {
     process.exit(ok ? 0 : 1);
 }
 
-module.exports = { reasonChars, trackedIn, MAX_ENTRY_CHARS, REREAD_DAYS, STALE_DAYS, SECTIONS, linksIn, entries, timings, width, mmdd, claimProblems, check, report, main };
+module.exports = { reasonChars, trackedIn, REREAD_DAYS, STALE_DAYS, SECTIONS, linksIn, entries, timings, width, mmdd, claimProblems, check, report, main };

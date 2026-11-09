@@ -85,25 +85,9 @@ test('the line number points at the entry, not at the file', () => {
   assert.equal(todo.check(file).problems[0].line, 6);
 });
 
-test('an entry longer than the cap is detail, not an index entry', () => {
-  const long = 'x'.repeat(todo.MAX_ENTRY_CHARS + 1);
-  const file = fixture('# TODO\n\n## Ready\n\n- ' + long + '\n');
-  const { out, code } = run(file);
-  assert.equal(code, 1);
-  assert.match(out, /too long/);
-  assert.match(out, new RegExp(todo.MAX_ENTRY_CHARS + 1 + ' characters'));
-});
-
-test('an entry exactly at the cap passes', () => {
-  const file = fixture('# TODO\n\n## Ready\n\n- ' + 'x'.repeat(todo.MAX_ENTRY_CHARS) + '\n');
+test('an entry is not too long however long it is', () => {
+  const file = fixture('# TODO\n\n## Ready\n\n- ' + 'x'.repeat(1000) + '\n');
   assert.deepEqual(kinds(file), []);
-});
-
-test('an indented continuation counts toward the entry it belongs to', () => {
-  const half = 'x'.repeat(Math.ceil(todo.MAX_ENTRY_CHARS * 0.6));
-  const file = fixture('# TODO\n\n## Ready\n\n- ' + half + '\n  ' + half + '\n');
-  assert.deepEqual(kinds(file), ['too long']);
-  assert.equal(todo.check(file).count, 1, 'the continuation is not a second entry');
 });
 
 test('an external link is not something this can check', () => {
@@ -139,8 +123,8 @@ test('no TODO.md is not a failure', () => {
 });
 
 test('every problem in a file is reported, not just the first', () => {
-  const file = fixture('# TODO\n\n## Ready\n\n- [a](one.md)\n- [b](two.md)\n- ' + 'x'.repeat(todo.MAX_ENTRY_CHARS + 1) + '\n');
-  assert.deepEqual(kinds(file), ['dead link', 'dead link', 'too long']);
+  const file = fixture('# TODO\n\n## Ready\n\n- [a](one.md)\n- [b](two.md)\n- ' + 'x'.repeat(1000) + '\n');
+  assert.deepEqual(kinds(file), ['dead link', 'dead link']);
 });
 
 test('linksIn keeps only in-repository targets', () => {

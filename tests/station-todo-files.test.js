@@ -78,8 +78,6 @@ test('POST /todo in folder mode writes an entry file with its body and no TODO.m
         const post = (o) => request(s.url + 'todo', new URLSearchParams(Object.assign({ nonce, root: f.r1, id: SID }, o)).toString());
         const dir = path.join(f.r1, 'docs', 'todo');
         const before = fs.readdirSync(dir).sort();
-        const long = await post({ text: 'x'.repeat(250), link: 'docs/station.md', body: BODY });
-        assert.deepEqual([long.status, long.text.startsWith('too long — ')], [400, true]);
         const dead = await post({ text: 'x', link: 'docs/nope.md', body: BODY });
         assert.deepEqual([dead.status, dead.text.startsWith('dead link — docs/nope.md')], [400, true]);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a refused entry leaves no file');
