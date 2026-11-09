@@ -315,8 +315,9 @@ them, because a fan-out nobody announced is spend the user is paying for and
 could not see coming; the **description is the title alone**, and `hooks/title.js` opens it with
 the model (call `model`, agent file `model:`, `CLAUDE_CODE_SUBAGENT_MODEL`,
 then the session's), the version — parsed from a full id, else read off the
-newest real `message.model` of that family in the project's subagent
-transcripts — and the effort off the call's `effort`, else the agent file's `effort:`, else `CLAUDE_CODE_SUBAGENT_EFFORT`, else `inherit`, and
+newest `agent-<id>.prefix.json` of that family in the project's subagent
+directories whose `state.buildVersion` equals the session transcript's `version`,
+so an alias that moved between Claude Code builds shows no stale version — and the effort off the call's `effort`, else the agent file's `effort:`, else `CLAUDE_CODE_SUBAGENT_EFFORT`, else `inherit`, and
 writes nothing for another plugin's agent or an unreadable agent file,
 because it is the title a background agent runs under and the
 one place the user sees what is spending while it runs — computed, since a
@@ -572,7 +573,7 @@ every prompt to say a stronger model is available is an invitation to defer to
 it, and the model running your session is not weak enough to need the crutch.
 The command exists for the times *you* decide it is worth the money.
 
-Fable 5.1 bills $10/$50 per million input/output tokens, 2.5 times Opus 5.5's $4/$20 and twice opus-5's $5/$25 — `lib/prices.js`
+Fable 5.2 bills $8/$40 per million input/output tokens, twice Opus 5.5's $4/$20 and 1.6 times opus-5's $5/$25 — `lib/prices.js`
 carries the table this repository bills against, rather than a second copy of
 it here. That ratio is why a single bounded question is still the only shape that
 pays, and an ask buys the judge plus its readers: the checklist report
