@@ -36,7 +36,7 @@
 .wk-t tbody td:first-child{padding-left:18px}
 .wk-t tbody td:last-child{padding-right:18px}
 .wk-t tbody tr:hover td{background:var(--wash)}
-.wk-rng{display:inline-flex;align-items:baseline;gap:8px;font:700 13.5px var(--f-mono);color:var(--ink);text-decoration:none;white-space:nowrap}
+.wk-rng{display:inline-flex;align-items:baseline;gap:8px;min-height:24px;font:700 13.5px var(--f-mono);color:var(--ink);text-decoration:none;white-space:nowrap}
 /* the whole row is the link: the anchor's box is stretched over the row */
 .wk-rng::after{content:"";position:absolute;inset:0}
 .wk-t tbody tr:hover .wk-rng span{text-decoration:underline;text-decoration-color:var(--keel-mid);text-underline-offset:3px}
