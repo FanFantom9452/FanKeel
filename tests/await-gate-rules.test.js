@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // TODO 照檔案最後的 gate 問而非副本 / await 等 gate 過檢查才交接: await's
 // `questions:` is a gate hooks/gate.js accepts, or it says why not.
@@ -18,7 +19,7 @@ function setup(options) {
     const root = tmp('fankeel-await-gate-rules-');
     registry.writeSession(root, SID, { task: 't', stage: 'survey', route: 'survey,design', active: true, started: '2026-11-06T04:36:43.000Z' });
     const handoff = path.join(root, 'survey.md');
-    const gate = { next: 'design', questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options, multiSelect: false }] };
+    const gate = { plain: PLAIN, next: 'design', questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options, multiSelect: false }] };
     fs.writeFileSync(handoff, 'report\n\n' + TICKS + 'json gate\n' + JSON.stringify(gate) + '\n' + TICKS + '\n');
     return { root, handoff };
 }

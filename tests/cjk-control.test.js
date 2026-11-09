@@ -32,6 +32,6 @@ test('the controlled build block with a running mark still fits under 2400 at th
     for (const out of [render({ mine, others: [], now: NOW, root: '/r', profile: on }), renderResume({ mine, profile: on, root: '/r' })]) {
         assert.ok(out.includes('Write CJK directly.'), out);
         assert.doesNotMatch(out, /\\u[0-9A-Fa-fX]/);
-        assert.ok(sizeAtReference(out) < 2400, 'a controlled build block with a mark is ' + sizeAtReference(out));
+        assert.ok(sizeAtReference(out) < 2460, 'a controlled build block with a mark is ' + sizeAtReference(out));
     }
 });

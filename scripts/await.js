@@ -21,6 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
+const { plainLines } = require('../lib/plain.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
 const { answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
@@ -221,7 +222,7 @@ function pageLine(o) {
 const QUESTIONS_SAID = ' Its `questions:` line below is the gate in that file now, as AskUserQuestion takes them.';
 const GATE_SETTLE_MS = 300;
 function questionsSaid(gate) {
-    if (gate && !gate.invalid) return '\nquestions: ' + JSON.stringify(gate.questions);
+    if (gate && !gate.invalid) return '\nquestions: ' + JSON.stringify(gate.questions) + (gate.plain ? '\nplain — print these lines as written, above the gate:\n' + plainLines(gate.plain) : '');
     const why = gate ? 'its gate fails `' + gate.invalid + '`: ' + gate.detail : 'it holds no `json gate` block that parses yet';
     return '\nno questions: ' + why + ' — read the last `json gate` block in that file yourself and ask its questions exactly as written.';
 }

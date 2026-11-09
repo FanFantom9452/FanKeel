@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: a gate this task
 // pre-answered goes out carrying the option its report marks
@@ -38,7 +39,7 @@ function seed(over) {
 function report(root, questions) {
     const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'verify.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, '# verify\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'n' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(file, '# verify\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'n' }) + '\n' + TICKS + '\n');
 }
 
 function ask(root, questions) {

@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // hooks/gate.js on a patrol's controlled survey: the controller's copy of a
 // report that skips an open TODO entry is denied before the question goes out.
@@ -38,7 +39,7 @@ function patrol() {
 function ask(root, data, report) {
   const file = handoffPath(root, data, 'survey');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, report + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: QUESTIONS, next: 'plan' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(file, report + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: QUESTIONS, next: 'plan' }) + '\n' + TICKS + '\n');
   return execFileSync(process.execPath, [GATE], {
     input: JSON.stringify({ session_id: MINE, cwd: root, tool_name: 'AskUserQuestion', tool_input: { questions: JSON.parse(JSON.stringify(QUESTIONS)) } }),
     encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
@@ -90,7 +91,7 @@ test('an in-session patrol gate with no report file is denied, naming the path',
 
 test('an in-session patrol gate over a report naming every entry goes out', () => {
   const { out } = inSession(([first, second]) => '- ' + first.id + ' — do now\n- ' + second.id + ' — keep\n\n'
-    + TICKS + 'json gate\n' + JSON.stringify({ questions: QUESTIONS, next: 'plan' }) + '\n' + TICKS + '\n');
+    + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: QUESTIONS, next: 'plan' }) + '\n' + TICKS + '\n');
   assert.equal(out.hookSpecificOutput && out.hookSpecificOutput.permissionDecision, undefined, JSON.stringify(out));
 });
 

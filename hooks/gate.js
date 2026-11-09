@@ -49,6 +49,7 @@
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const registry = require('../lib/registry.js');
 const profileLib = require('../lib/profile.js');
@@ -56,8 +57,9 @@ const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { stageGate, gateErrors } = require('../lib/stagegate.js');
-const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
+const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout, tailEntries } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
+const { plainProblem, plainLines, plainPrinted, PLAIN_SHAPE, todoIds } = require('../lib/plain.js');
 const { askSlip } = require('../lib/cjk.js');
 
 // `stage.agents` as the profile holds it, for a sentence.
@@ -308,6 +310,41 @@ function reportMissing(file) {
     return /`{3}json gate/.test(text) ? null : file + ' holds no `json gate` block';
 }
 
+// What the session said to the user since the last prompt typed to it, or null
+// when there is no transcript to read. An answer or tool result is a user
+// entry too, and a turn runs across them.
+function saidThisTurn(transcript) {
+    const entries = tailEntries(transcript);
+    if (!entries || !entries.length) return null;
+    const out = [];
+    for (let i = entries.length - 1; i >= 0; i--) {
+        const e = entries[i];
+        const content = e && e.message && e.message.content;
+        if (e && e.type === 'user' && !(Array.isArray(content) && content.some((b) => b && b.type === 'tool_result'))) break;
+        if (e && e.type === 'assistant' && Array.isArray(content)) out.unshift(...content.filter((b) => b && b.type === 'text').map((b) => b.text));
+    }
+    return out.join('\n');
+}
+
+// A refusal when this gate's plain text is not on the page yet. Refused once
+// per text, as askSlip is: the host may not have written the message holding
+// it yet, and a question must never be stuck on a check of the transcript. A
+// state that cannot be written lets the question go.
+function plainUnprinted(root, payload, plain) {
+    const said = saidThisTurn(payload.transcript_path);
+    if (said === null || plainPrinted(said, plain) || !/^[\w-]+$/.test(String(payload.session_id))) return null;
+    const hash = crypto.createHash('sha256').update(JSON.stringify(plain)).digest('hex').slice(0, 16);
+    const file = path.join(root, '.fankeel', 'build', 'plain-' + payload.session_id + '.json');
+    let seen = [];
+    try { seen = JSON.parse(fs.readFileSync(file, 'utf8')).refused || []; } catch (e) { /* nothing refused yet */ }
+    if (seen.includes(hash)) return null;
+    try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({ refused: seen.concat([hash]).slice(-50) }) + '\n');
+    } catch (e) { return null; }
+    return 'fankeel: the user has not seen this gate\'s plain explanation. Print these lines in your reply, word for word, then ask again:\n' + plainLines(plain);
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -416,6 +453,25 @@ function main(raw) {
                 }
             }
         } catch (e) { /* housekeeping */ }
+        // The four plain parts, from the same report the station reads.
+        try {
+            const questions = payload.tool_input && payload.tool_input.questions;
+            if (values && !controlled && isGate(mine, questions)) {
+                const filed = readGate(file);
+                if (filed && !filed.invalid) {
+                    const bad = plainProblem(filed.plain, todoIds(root).ids);
+                    if (bad) {
+                        refuse('fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.');
+                        return;
+                    }
+                    const unprinted = plainUnprinted(root, payload, filed.plain);
+                    if (unprinted) {
+                        refuse(unprinted);
+                        return;
+                    }
+                }
+            }
+        } catch (e) { /* housekeeping */ }
         const said = skip ? ['fankeel: gate not confirmed — ' + skip + '.'] : [];
         // `values` is null when the profile could not be read: nothing then
         // says whether the stage is controlled, so nothing is said about it.
@@ -511,6 +567,14 @@ function main(raw) {
             + ' rewrite the gate in ' + file + ', taking out the options that answer settled, then ask again when it returns the path.');
         return;
     }
+
+    try {
+        const unprinted = plainUnprinted(root, payload, gate.plain);
+        if (unprinted) {
+            refuse(unprinted);
+            return;
+        }
+    } catch (e) { /* housekeeping */ }
 
     // The controller's own AskUserQuestion call already copies the file's gate
     // word for word, so there is nothing to substitute. The stage agent has

@@ -1,5 +1,6 @@
 // tests/gate-batch.test.js
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // gate-batch: hooks/gate.js vetoed a controlled stage's gate on the first
 // problem only (gate.invalid), though gate-check and gate-write list them all.
@@ -40,7 +41,7 @@ const questionsFor = (head, next, one, two, text) => [{
 }];
 
 const report = (questions, next, lines) => '# report\n\n' + (lines || '') + '\n' + TICKS + 'json gate\n'
-    + JSON.stringify({ questions, next }) + '\n' + TICKS + '\n';
+    + JSON.stringify({ plain: PLAIN, questions, next }) + '\n' + TICKS + '\n';
 
 function ask(root, questions) {
     const out = execFileSync(process.execPath, [GATE], {

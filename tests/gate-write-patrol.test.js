@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const HOOK = path.join(__dirname, '..', 'hooks', 'gate-write.js');
 const MINE = 'dddddddd-0000-4000-8000-000000000004';
 const AGENT = 'b7e1d0';
 const TICKS = '`'.repeat(3);
-const GATE = { questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'plan' };
+const GATE = { plain: PLAIN, questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'plan' };
 
 test('a patrol stage agent writing a report that skips an entry hears which one', () => {
   const root = tmp('fankeel-gwpatrol-');

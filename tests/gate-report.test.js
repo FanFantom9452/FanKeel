@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md §6: a stage the
 // session runs itself writes its report where a stage agent's goes, before
@@ -62,7 +63,7 @@ test('a report with no json gate block is denied too: the gate page would still 
 test('a report ending in its json gate block lets the gate out', () => {
     const root = seed('survey');
     fs.mkdirSync(path.dirname(report(root)), { recursive: true });
-    fs.writeFileSync(report(root), '# design\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: GATE_Q, next: 'n' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(report(root), '# design\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: GATE_Q, next: 'n' }) + '\n' + TICKS + '\n');
     assert.equal(ask(root, GATE_Q).hookSpecificOutput, undefined);
 });
 

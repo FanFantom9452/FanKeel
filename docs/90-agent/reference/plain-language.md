@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-10
 source_of_truth: lib/plain.js, lib/prose.js
 ---
 
@@ -21,7 +21,27 @@ source_of_truth: lib/plain.js, lib/prose.js
 ## 哪裡會擋
 
 - 受控 stage 的 gate：`lib/handoff.js` 的 `ruleProblem` 在最後呼叫 `proseProblem`，第一個違規的欄位會讓 gate 被退回，訊息寫出欄位與原因。
-- docs-check：`proseFindings` 檢查 audience 是 `human` 的 reference 頁，以及 TODO 條目 `## 完成紀錄` 以下的段落，回報 `long-sentence`、`bare-code` 與 `stock-opener`（句首用「值得注意的是」「Notably」這類套語）。
+- docs-check：`proseFindings` 檢查 audience 是 `human` 的 reference 頁，以及 TODO 條目 `## Gate 前的白話說明
+
+每個 gate 問使用者之前，主 session 都先印四行白話說明。內容放在 `json gate` 區塊的 `plain` 物件，一般 stage 和 stage agent 模式都一樣。
+
+- `done`：這一站做了什麼。
+- `result`：結果如何。
+- `decide`：現在要使用者決定什麼。
+- `risk`：還沒驗過或有風險的地方。
+
+寫法有四條規則：
+
+1. 主語和動詞緊鄰，中間不塞長修飾語。
+2. 不把活物的動作套在無生命的東西上，要寫清楚誰做了什麼。
+3. 保留「因為」「所以」這類銜接詞。
+4. 不用一個抽象動詞代替整句說明。
+
+`lib/plain.js` 的 `plainProblem` 檢查第 1、2、4 條能用程式看出來的部分：一個子句最多 60 欄、最多兩個「的」，以及兩份詞表。第 3 條程式查不出來。
+
+`hooks/gate.js` 會讀 transcript，確認這四行印過。沒印會退回一次，同樣的內容再問就放行，所以 gate 不會卡死。
+
+## 完成紀錄` 以下的段落，回報 `long-sentence`、`bare-code` 與 `stock-opener`（句首用「值得注意的是」「Notably」這類套語）。
 - docs-check：audience 是 human 的決策頁，last_verified 不早於 2026-10-10（`DECISION_RULE_FROM`）時，同樣查句長與代號，另查 `decision-shape`：開頭一句「一句話」結論，並有「決定／為什麼／放棄了什麼」三個標題。舊頁改動時把日期改到當天，就會被查。
 
 程式碼片段（反引號裡的字）與連結的目標不算句子，也不算代號：寫在 code 裡的名字是引用，不是稱呼。

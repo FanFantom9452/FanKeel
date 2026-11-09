@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // PostToolUse on Write. hooks/gate.js already validates a stage agent's
 // `json gate` block, but only once the controller is already asking it to
@@ -61,7 +62,7 @@ const QUESTIONS = [{
 function gateBlock(optionOneLabel) {
   const questions = JSON.parse(JSON.stringify(QUESTIONS));
   questions[0].options[0].label = optionOneLabel;
-  return '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'design' }) + '\n' + TICKS + '\n';
+  return '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'design' }) + '\n' + TICKS + '\n';
 }
 
 const AGENT = 'a3f9c2';
@@ -99,7 +100,7 @@ test('a gate wrong in two places lists both in one additionalContext', () => {
   const questions = JSON.parse(JSON.stringify(QUESTIONS));
   questions[0].options[0].label = 'Go to DESIGN';
   questions[0].options[1].label = 'Stay in SURVEY';
-  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'design' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'design' }) + '\n' + TICKS + '\n');
 
   const out = JSON.parse(run(root, { agent_id: AGENT, tool_input: { file_path: file } }));
   assert.match(out.hookSpecificOutput.additionalContext, /questions\[0\]\.options\[0\]\.label/);
@@ -165,7 +166,7 @@ test('a gate naming a class below the task\'s floor is flagged when it is writte
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const questions = JSON.parse(JSON.stringify(QUESTIONS));
   questions[0].options.splice(2, 0, { label: '改走 bounded', description: 'c' });
-  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'design' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'design' }) + '\n' + TICKS + '\n');
   const out = JSON.parse(run(root, { agent_id: AGENT, tool_input: { file_path: file } }));
   assert.match(out.hookSpecificOutput.additionalContext, /questions\[0\]\.options\[2\]\.label/);
   assert.match(out.hookSpecificOutput.additionalContext, /below this task's floor/);

@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const { main } = require('../scripts/gate-check.js');
 
 const ID = 'cccccccc-0000-4000-8000-000000000003';
 const TICKS = '`'.repeat(3);
-const GATE = { questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : TODO 全表盤點，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: '暫停', description: 'c' }] }], next: 'plan' };
+const GATE = { plain: PLAIN, questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : TODO 全表盤點，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: '暫停', description: 'c' }] }], next: 'plan' };
 
 test('gate-check refuses a patrol survey report that skips an open entry', () => {
   const dir = tmp('fankeel-gcpatrol-');

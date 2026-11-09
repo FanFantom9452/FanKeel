@@ -900,7 +900,7 @@ test('controlFor fills every token it is given, and only survey has one', () => 
   assert.ok(c.rules.length > 0);
   assert.ok(!c.rules.join(' ').includes('{{'), c.rules.join('\n'));
   assert.ok(c.rules.join(' ').includes('fankeel:fankeel-brain'));
-  assert.equal(c.template, '<the path the agent returned>\nthen AskUserQuestion');
+  assert.equal(c.template, '<the path the agent returned>\n<the plain lines>\nthen AskUserQuestion');
   assert.equal(controlFor('design', values, {}), null);
   // A bare `true` is read the backward-compatible way, for a `values` object
   // built by hand rather than through `lib/profile.js`'s `read`.

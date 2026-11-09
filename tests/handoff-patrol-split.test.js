@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 // gate-18: on 2026-10-21 (739fa960 turns 3-4) a patrol report wrote
 // `- flaky-1、flaky-3、flaky-4、flaky-5 … 各 keep`, one line for four entries,
 // and was refused only at the controller's question with a list of ids and
@@ -13,7 +14,7 @@ const gateCheck = require('../scripts/gate-check.js');
 
 const TICKS = '`'.repeat(3);
 const ROUTE = ['survey', 'plan', 'build', 'verify', 'land'];
-const GATE = { questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'plan' };
+const GATE = { plain: PLAIN, questions: [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false, options: [{ label: 'Go to Plan (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'plan' };
 const ENTRIES = [{ id: 'flaky-3', title: '偶發三' }, { id: 'flaky-4', title: '偶發四' }, { id: 'flaky-5', title: '偶發五' }, { id: 'test-8', title: '認可上限' }];
 const SPLIT = /flaky-4, flaky-5 only share a line with another entry: one line counts for one entry, so split it, one line per entry \(一行只算一條，請拆開\)/;
 
@@ -60,7 +61,7 @@ test('a patrol gate naming an entry by its bare id is refused by the gate check 
         const file = path.join(root, 'survey.md');
         const questions = [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false,
             options: [{ label: 'Go to Plan (Recommended)', description: 'd' }, { label: 'Stay in Survey', description: 'd' }, { label, description: 'd' }, { label: '暫停', description: 'd' }] }];
-        fs.writeFileSync(file, '- 窗格待辦 — do now\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'plan' }) + '\n' + TICKS + '\n');
+        fs.writeFileSync(file, '- 窗格待辦 — do now\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'plan' }) + '\n' + TICKS + '\n');
         return file;
     };
     const bad = gateCheck.main(['--session', SESSION, '--root', root, write('pane-17')]);

@@ -525,7 +525,7 @@ test('the whole injection stays a readable size with everything populated', (t) 
   assert.match(drawn(heavy) || '', /^FANKEEL/, 'the fixture transcript is gone, and a missing one still renders');
   t.diagnostic('compacted: ' + compacted.name + ' at ' + compacted.worst + '; busy with no window: ' + uncompacted.name + ' at ' + uncompacted.worst);
   for (const [what, got] of [['compacted', compacted], ['busy with no window set', uncompacted]]) {
-    assert.ok(got.worst < 3100, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+    assert.ok(got.worst < 3340, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
   }
 });
 
@@ -576,7 +576,7 @@ test('no stage’s rules cost more than a readable preamble', (t) => {
     const size = sizeAtReference(out);
     t.diagnostic(stage.padEnd(7) + size + ' chars at a ' + REFERENCE_ROOT + '-char root  (' + out.length + ' here)');
     // raised by the considerations row (11-06 patrol)
-    assert.ok(size < (stage === 'survey' ? 2430 : 2400), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
+    assert.ok(size < (stage === 'survey' ? 2660 : 2640), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
     assert.ok(!/fankeel-judge/.test(out), stage + ' injection still names fankeel-judge');
     assert.ok(!/fankeel-judge/.test(rulesFor(stage).join(' ')), stage + ' rules still name fankeel-judge');
     if (stage === 'survey') assert.match(rulesFor('survey').join(' '), /one workflow, every path:line checked/,
@@ -928,7 +928,7 @@ test('a design going straight to a controlled build names design.md relative to 
   assert.equal(out.includes('{{'), false, 'a token shipped raw');
   const size = sizeAtReference(out);
   t.diagnostic('design → controlled build ' + size + ' chars at a ' + REFERENCE_ROOT + '-char root');
-  assert.ok(size < 2400, 'the design block with the handoff rule is ' + size + ' chars');
+  assert.ok(size < 2640, 'the design block with the handoff rule is ' + size + ' chars');
   const planned = render({ mine: entry(MINE, { stage: 'design', started }), others: [], now: NOW, root: '/r', profile });
   assert.equal(planned.includes('output shape to'), false, 'the full route has plan after design');
 });
@@ -942,7 +942,7 @@ test('verify with security.local set names the script and stays under the cap', 
   assert.equal(out.includes('{{'), false, 'a token shipped raw');
   const size = sizeAtReference(out);
   t.diagnostic('verify with security.local ' + size + ' chars at a ' + REFERENCE_ROOT + '-char root');
-  assert.ok(size < 2400, 'verify with security.local is ' + size + ' chars');
+  assert.ok(size < 2640, 'verify with security.local is ' + size + ' chars');
 });
 
 // docs/plans/2026-09-26-station-redesign.md Task 1. The cap test at :527

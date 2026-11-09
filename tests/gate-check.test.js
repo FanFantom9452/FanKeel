@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // gate-5: on 2026-10-02/03 three gates — two with two options, one whose option
 // one named no stage — were refused only when the controller asked them, each
@@ -27,7 +28,7 @@ function project(stage, extra) {
 function handoff(root, labels, from = 'Plan', to = 'Build') {
     const file = path.join(root, 'report.md');
     const questions = [{ header: from + '→' + to, question: from + ' -> ' + to + ' | fankeel : t，要進下一站嗎？', options: labels.map((label) => ({ label, description: 'd' })) }];
-    fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'pause here' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'pause here' }) + '\n' + TICKS + '\n');
     return file;
 }
 

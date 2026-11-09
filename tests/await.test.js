@@ -656,7 +656,7 @@ test('plan page: a plan report handing over a workflow gets no page: line from a
 // back on one line that parses as they are, multiSelect filled the way
 // hooks/gate.js reads it; a gate that fails readGate's own checks says why on a `no questions:` line.
 const GATE_TICKS = '`'.repeat(3);
-const CRLF_GATE = { questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options: [{ label: 'Go to Design (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'design' };
+const CRLF_GATE = { plain: require('./plain-fixture.js'), questions: [{ header: '→Design', question: 'Survey -> Design | fankeel : t，要進 design 嗎？', options: [{ label: 'Go to Design (Recommended)', description: 'a' }, { label: 'Stay in Survey', description: 'b' }, { label: 'pause', description: 'c' }] }], next: 'design' };
 
 test('a CRLF handoff prints its gate questions on one line that parses', async () => {
     const f = fixture({ stage: 'survey', moves: [['survey', 1]] });
@@ -674,7 +674,7 @@ test('a CRLF handoff prints its gate questions on one line that parses', async (
 // await-13: a gate that fails readGate's own checks is said, never skipped in silence.
 test('a handoff whose gate would be refused says why on a no questions: line, and never a questions: line', async () => {
     const f = fixture({ stage: 'survey', moves: [['survey', 1]] });
-    const bad = { questions: [{ header: '下一站', question: 'plan?', options: [{ label: 'plan', description: 'a' }] }], next: 'plan' };
+    const bad = { plain: require('./plain-fixture.js'), questions: [{ header: '下一站', question: 'plan?', options: [{ label: 'plan', description: 'a' }] }], next: 'plan' };
     at(path.join(f.task, 'survey.md'), Date.now(), GATE_TICKS + 'json gate\n' + JSON.stringify(bad) + '\n' + GATE_TICKS + '\n');
     const out = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
     assert.match(out.text, /\nno questions: its gate fails `questions\[0\]\.options`: options must be 2 to 4, found 1 — read the last `json gate` block in that file yourself/);
@@ -687,7 +687,7 @@ test('a handoff whose gate would be refused says why on a no questions: line, an
 test('questionsLine reads once more when the gate lands after the report, and says so when it never does', async () => {
     const dir = tmp('fankeel-await-');
     const late = at(path.join(dir, 'task', 'survey.md'), Date.now(), 'report\n');
-    setTimeout(() => fs.appendFileSync(late, '\n' + GATE_TICKS + 'json gate\n' + JSON.stringify(CRLF_GATE) + '\n' + GATE_TICKS + '\n'), 50);
+    setTimeout(() => fs.appendFileSync(late, '\n' + GATE_TICKS + 'json gate\n' + JSON.stringify({ ...CRLF_GATE, plain: undefined }) + '\n' + GATE_TICKS + '\n'), 50);
     const got = await awaitCli.questionsLine({ handoff: late }, 300);
     assert.ok(got.startsWith('\nquestions: '), got);
     assert.deepEqual(JSON.parse(got.slice('\nquestions: '.length)), CRLF_GATE.questions.map((x) => Object.assign({}, x, { multiSelect: false })));

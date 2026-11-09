@@ -181,6 +181,13 @@ user's answer is in a file, read it, rewrite the report and its gate — the gat
 too, taking out the options that answer settled, because `hooks/gate.js`
 refuses a gate asked again unchanged — and return the path again.
 
+Every `json gate` block carries `plain`: `done` (what this stage did), `result`,
+`decide` (what the user must decide) and `risk` (what is unchecked or risky),
+one line each, for a person who has not read your report. Keep the subject
+beside its verb, with no long modifier between them. Give no living verb to a
+thing or an abstraction: write who did what. Keep 因為 and 所以. Never let one
+abstract verb stand for a whole sentence. The controller prints these lines above the gate.
+
 Before you return a path whose file holds a `json gate` block, check it:
 `node <plugin>/scripts/gate-check.js --session <id> <handoff path>` runs the
 check `hooks/gate.js` runs when the controller asks it — three options at

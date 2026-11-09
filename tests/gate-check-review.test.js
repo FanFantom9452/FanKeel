@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // brain-1: on 2026-10-19 a verify gate went out with its adversary line
 // reading that the adversary and the render review had not come back
@@ -29,7 +30,7 @@ function project(stage) {
 function handoff(root, line) {
     const file = path.join(root, 'verify.md');
     const questions = [{ header: 'Verify→Land', question: 'Verify -> Land | fankeel : t，要進下一站嗎？', options: LABELS.map((label) => ({ label, description: 'd' })) }];
-    fs.writeFileSync(file, '# verify\n\n- claim — held\n' + line + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'pause here' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(file, '# verify\n\n- claim — held\n' + line + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'pause here' }) + '\n' + TICKS + '\n');
     return file;
 }
 
@@ -80,6 +81,6 @@ test('only a verify gate is held to it', () => {
     const root = project('plan');
     const file = handoff(root, '- adversary: 寫報告時未回傳');
     const questions = [{ header: 'Plan→Build', question: 'Plan -> Build | fankeel : t，要進下一站嗎？', options: ['Go to Build (Recommended)', 'Stay in Plan', '暫停'].map((label) => ({ label, description: 'd' })) }];
-    fs.writeFileSync(file, '# plan\n\n- adversary: 寫報告時未回傳\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions, next: 'pause here' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(file, '# plan\n\n- adversary: 寫報告時未回傳\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'pause here' }) + '\n' + TICKS + '\n');
     assert.deepEqual(check(root, file), { text: 'gate ok', code: 0 });
 });

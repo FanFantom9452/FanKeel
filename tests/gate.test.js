@@ -1,4 +1,5 @@
 'use strict';
+const PLAIN = require('./plain-fixture.js');
 
 // PreToolUse on AskUserQuestion, and the PostToolUse hook that closes what it
 // opened. Run as processes, because a hook that works when required and wedges
@@ -144,7 +145,7 @@ test('stage.agents at survey: a verbatim copy of the handoff gate produces no up
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const out = run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim();
   assert.equal(out, '', 'the input was already correct: nothing to substitute');
   assert.equal(Number.isFinite(readEntry(root, MINE).gateAt), true);
@@ -154,7 +155,7 @@ test('stage.agents: a TODO that cannot be read lets a matching gate through with
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   fs.mkdirSync(path.join(root, 'TODO.md'));
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(QUESTIONS) }));
   assert.match(out.systemMessage, /^fankeel: the TODO entries could not be read \(.+\), so a bare TODO id is not checked\.$/);
@@ -167,7 +168,7 @@ test('stage.agents: a gate AskUserQuestion would reject is denied, naming the fi
   agentsOn(root);
   const questions = JSON.parse(JSON.stringify(QUESTIONS));
   delete questions[0].header;
-  handoff(root, { questions, next: 'n' });
+  handoff(root, { plain: PLAIN, questions, next: 'n' });
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(questions) }));
   assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /questions\[0\]\.header/);
@@ -180,7 +181,7 @@ test('stage.agents: an over-wide header is denied with its width and the cap, no
   agentsOn(root);
   const questions = JSON.parse(JSON.stringify(QUESTIONS));
   questions[0].header = '15 條一起 design';
-  handoff(root, { questions, next: 'n' });
+  handoff(root, { plain: PLAIN, questions, next: 'n' });
   const reason = JSON.parse(run(GATE, root, { tool_input: askOf(questions) })).hookSpecificOutput.permissionDecisionReason;
   assert.match(reason, /is 16 columns, 12 is the cap/);
   assert.doesNotMatch(reason, /missing or wrong/);
@@ -189,7 +190,7 @@ test('stage.agents: an over-wide header is denied with its width and the cap, no
 test('stage.agents off: the question goes out as sent, even with a gate on disk', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
 });
 
@@ -197,7 +198,7 @@ test('stage.agents at survey: the answer is written beside the handoff', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', gateAt: Date.now(), configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   run(RESUME, root, { tool_input: askOf(QUESTIONS), tool_response: { answers: { 'q?': '暫停' } } });
   const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { answers: { 'q?': '暫停' } });
@@ -210,7 +211,7 @@ test('stage.agents at survey: a matching gate clears the in-flight mark; with no
   agentsOn(root);
   run(GATE, root, { tool_input: askOf(QUESTIONS) });
   assert.deepEqual(readEntry(root, MINE).inflight, mark, 'no handoff yet: still in flight');
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   run(GATE, root, { tool_input: askOf(QUESTIONS) });
   assert.equal(readEntry(root, MINE).inflight, undefined);
 });
@@ -232,7 +233,7 @@ test('stage.agents: the pair in order, a matching gate clears the mark and its a
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-'), inflight: { stage: 'survey', at: 1758000000000, agentId: 'a3f9c2' } });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   run(GATE, root, { tool_input: askOf(QUESTIONS) });
   run(RESUME, root, { tool_input: askOf(QUESTIONS), tool_response: { answers: { 'q?': '進 design' } } });
   assert.ok(fs.existsSync(path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md')));
@@ -256,7 +257,7 @@ test('stage.agents: a gate asked with a multiSelect: false its file left out sti
   agentsOn(root);
   const filed = [{ question: QUESTIONS[0].question, header: '→Design', options: QUESTIONS[0].options }];
   const asked = [Object.assign({}, filed[0], { multiSelect: false })];
-  handoff(root, { questions: filed, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: filed, next: 'n' });
   brainStarts(root);
   const out = run(GATE, root, { tool_input: askOf(asked) }).trim();
   assert.equal(out, '', 'a filed question with no multiSelect now reads as false on both sides, so this is a match');
@@ -272,7 +273,7 @@ test('stage.agents: the answer to a matching gate is written though a SendMessag
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   brainStarts(root);
   run(GATE, root, { tool_input: askOf(QUESTIONS) });
   assert.equal(readEntry(root, MINE).inflight, undefined, 'gate.js matched and cleared it');
@@ -290,7 +291,7 @@ test('stage.agents: a question the controller asked on its own writes nothing, i
     const root = tmp('fankeel-gate-');
     seed(root, MINE, Object.assign({ stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') }, inflight ? { inflight } : {}));
     agentsOn(root);
-    handoff(root, { questions: QUESTIONS, next: 'n' });
+    handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
     run(RESUME, root, { tool_input: askOf(own), tool_response: { answers: { [own[0].question]: '要' } } });
     assert.equal(fs.existsSync(ANSWER(root)), false, inflight ? 'in flight' : 'not in flight');
   }
@@ -317,7 +318,7 @@ function verifyGate(root, label) {
   const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'verify.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const questions = [{ question: 'Verify -> Audit | fankeel : t，verify 抓到兩條，怎麼辦？', header: 'Verify→Audit', multiSelect: false, options: [{ label, description: 'a' }, { label: 'Stay in Verify', description: 'b' }, { label: '暫停', description: 'c' }] }];
-  fs.writeFileSync(file, '# report\n\n- adversary: nothing — fixture\n' + '`'.repeat(3) + 'json gate\n' + JSON.stringify({ questions, next: 'n' }) + '\n' + '`'.repeat(3) + '\n');
+  fs.writeFileSync(file, '# report\n\n- adversary: nothing — fixture\n' + '`'.repeat(3) + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions, next: 'n' }) + '\n' + '`'.repeat(3) + '\n');
   return questions;
 }
 
@@ -349,7 +350,7 @@ test('stage.agents at survey: a question headed with something other than the st
   const mark = { stage: 'survey', at: 1758000000000, agentId: 'a3f9c2' };
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-'), inflight: mark });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const own = { questions: [{ header: '開新任務', question: '要不要先開一個新任務？', options: [{ label: '要', description: 'a' }, { label: '不要', description: 'b' }] }] };
   const out = JSON.parse(run(GATE, root, { tool_input: own }));
   assert.equal(out.hookSpecificOutput, undefined);
@@ -365,7 +366,7 @@ test('a question headed with the stage that does not match the file word for wor
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const paraphrased = JSON.parse(JSON.stringify(QUESTIONS));
   paraphrased[0].question = 'Survey -> Design | fankeel : t，要不要繼續往 design 走？'; // same header, reworded question
   const out = JSON.parse(run(GATE, root, { tool_input: { questions: paraphrased } }));
@@ -378,7 +379,7 @@ test('two questions headed with the stage do not match a one-question gate, and 
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const one = QUESTIONS[0];
   const out = JSON.parse(run(GATE, root, { tool_input: { questions: [one, one] } }));
   assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
@@ -389,7 +390,7 @@ test('the header match deciding whether a mismatch is an attempted gate copy is 
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const lower = JSON.parse(JSON.stringify(QUESTIONS));
   lower[0].header = 'survey';
   const out = JSON.parse(run(GATE, root, { tool_input: { questions: lower } }));
@@ -403,7 +404,7 @@ test('a copy under a move header of the stage that differs from the filed gate\'
   agentsOn(root);
   const filed = JSON.parse(JSON.stringify(QUESTIONS));
   filed[0].header = '→Design';
-  handoff(root, { questions: filed, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: filed, next: 'n' });
   const moved = JSON.parse(JSON.stringify(filed));
   moved[0].header = 'Survey→Plan';
   moved[0].options.pop();
@@ -422,7 +423,7 @@ test('stage.agents at survey: a genuinely different question headed with the sta
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const different = { questions: [{ header: 'survey', question: '要不要先開一個新任務？', options: [{ label: '要', description: 'a' }, { label: '不要', description: 'b' }] }] };
   const out = JSON.parse(run(GATE, root, { tool_input: different }));
   assert.equal(out.hookSpecificOutput, undefined, 'a low-overlap question sharing only the header is not an attempted copy');
@@ -439,7 +440,7 @@ test('a copy under the gate\'s own header that drops an option is denied, though
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: OWN_HEAD, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: OWN_HEAD, next: 'n' });
   const thin = JSON.parse(JSON.stringify(OWN_HEAD));
   thin[0].options.pop();
   const out = JSON.parse(run(GATE, root, { tool_input: { questions: thin } }));
@@ -451,7 +452,7 @@ test('a different question under the gate\'s own header still goes out as writte
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: OWN_HEAD, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: OWN_HEAD, next: 'n' });
   const different = { questions: [{ header: 'Build', question: '要不要先開一個新任務？', options: [{ label: '要', description: 'a' }, { label: '不要', description: 'b' }] }] };
   const out = JSON.parse(run(GATE, root, { tool_input: different }));
   assert.equal(out.hookSpecificOutput, undefined, 'a low-overlap question under the gate header is not an attempted copy');
@@ -576,7 +577,7 @@ test('stage.agents: a matching gate clears every mark on the record for this sta
   const marks = [{ stage: 'survey', at: 1758000000000, agentId: 'a3f9c2', group: 1 }, { stage: 'survey', at: 1758000000000, agentId: 'b7e1d4', group: 2 }];
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-'), inflight: marks });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   run(GATE, root, { tool_input: askOf(QUESTIONS) });
   assert.equal(readEntry(root, MINE).inflight, undefined, 'both marks are gone once the one real gate for this stage is confirmed');
 });
@@ -593,7 +594,7 @@ function reaskRoot() {
   const dir = path.join(root, '.fankeel', 'build', 'task-20260919T093012');
   fs.mkdirSync(dir, { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(path.join(dir, 'design.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(path.join(dir, 'design.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
   fs.writeFileSync(path.join(dir, 'survey-answer.md'), JSON.stringify({ questions: [], answers: { [PALETTE]: 'OKLCH' } }));
   return { root, dir };
 }
@@ -646,7 +647,7 @@ function lapRoot(earlier, answered = LAP_ONE, questions = []) {
   const dir = path.join(root, '.fankeel', 'build', 'task-20260919T093012');
   fs.mkdirSync(dir, { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(path.join(dir, 'verify-2.md'), '# report\n\n- adversary: nothing — fixture\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: VERIFY_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(path.join(dir, 'verify-2.md'), '# report\n\n- adversary: nothing — fixture\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: VERIFY_GATE, next: 'n' }) + '\n' + TICKS + '\n');
   fs.writeFileSync(path.join(dir, earlier + '-answer.md'), JSON.stringify({ questions, answers: { [answered]: '回 build' } }));
   return root;
 }
@@ -693,7 +694,7 @@ test('stage.agents: the same gate asked again after its answer is denied; a rewr
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'the first ask goes out');
   assert.match(readEntry(root, MINE).gateAsked.hash, /^[0-9a-f]{16}$/);
   const answer = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
@@ -708,7 +709,7 @@ test('stage.agents: the same gate asked again after its answer is denied; a rewr
 
   const changed = JSON.parse(JSON.stringify(QUESTIONS));
   changed[0].options[0].description = 'rewritten after the answer';
-  handoff(root, { questions: changed, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: changed, next: 'n' });
   assert.equal(run(GATE, root, { tool_input: askOf(changed) }).trim(), '');
 });
 
@@ -716,7 +717,7 @@ test('stage.agents: the same gate asked twice with no answer between is not refu
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
   assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
 });
@@ -725,7 +726,7 @@ test('stage.agents: an answer older than the first ask does not refuse the same 
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'the first ask goes out');
   const answer = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
   fs.writeFileSync(answer, JSON.stringify({ answers: { [QUESTIONS[0].question]: '進 design' } }));
@@ -739,12 +740,12 @@ test('stage.agents: a survey gate with no pause, or naming bounded on an archite
   seed(root, MINE, { stage: 'survey', floor: 'architectural', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   const noPause = [{ question: 'Survey -> Design | fankeel : t，survey 的結論？', header: '→Design', multiSelect: false, options: [{ label: 'Go to Design', description: 'a' }, { label: 'Stay in Survey', description: 'b' }] }];
-  handoff(root, { questions: noPause, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: noPause, next: 'n' });
   const a = JSON.parse(run(GATE, root, { tool_input: askOf(noPause) }));
   assert.equal(a.hookSpecificOutput.permissionDecision, 'deny');
   assert.match(a.hookSpecificOutput.permissionDecisionReason, /`questions`: no option says pause/);
   const lighter = [{ question: 'Survey -> Design | fankeel : t，survey 的結論？', header: '→Design', multiSelect: false, options: [{ label: 'Go to Design', description: 'a' }, { label: 'Stay in Survey，改走 bounded', description: 'b' }, { label: '暫停', description: 'c' }] }];
-  handoff(root, { questions: lighter, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: lighter, next: 'n' });
   const b = JSON.parse(run(GATE, root, { tool_input: askOf(lighter) }));
   assert.equal(b.hookSpecificOutput.permissionDecision, 'deny');
   assert.match(b.hookSpecificOutput.permissionDecisionReason, /questions\[0\]\.options\[1\]\.label/);
@@ -755,7 +756,7 @@ test('a gate the hook refuses leaves no gateAt and no gateAsked, so the station 
   seed(root, MINE, { stage: 'survey', floor: 'architectural', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   const noPause = [{ question: 'Survey -> Design | fankeel : t，survey 的結論？', header: '→Design', multiSelect: false, options: [{ label: 'Go to Design', description: 'a' }, { label: 'Stay in Survey', description: 'b' }] }];
-  handoff(root, { questions: noPause, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: noPause, next: 'n' });
   const invalid = JSON.parse(run(GATE, root, { tool_input: askOf(noPause) }));
   assert.equal(invalid.hookSpecificOutput.permissionDecision, 'deny', 'the invalid gate was refused');
   assert.equal(readEntry(root, MINE).gateAt, undefined, 'a refused invalid gate stamped gateAt');
@@ -766,7 +767,7 @@ test('a botched copy of the gate is refused with no gateAt, and the copy that go
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
-  handoff(root, { questions: QUESTIONS, next: 'n' });
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const botched = JSON.parse(JSON.stringify(QUESTIONS));
   botched[0].options[0].description = 'retyped by the controller';
   const refused = JSON.parse(run(GATE, root, { tool_input: askOf(botched) }));
@@ -799,7 +800,7 @@ function reportFor(root) {
   const file = handoffPath(root, data, data.stage);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const TICKS = '`'.repeat(3);
-  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ questions: QUESTIONS, next: 'n' }) + '\n' + TICKS + '\n');
+  fs.writeFileSync(file, '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: QUESTIONS, next: 'n' }) + '\n' + TICKS + '\n');
 }
 
 test('an uncontrolled stage: a two-option gate naming the next stage gets a message and no decision', () => {
@@ -909,7 +910,7 @@ test('a controlled stage: the option count is not this check\'s to say', () => {
 });
 
 // gate.away: past 200k tokens in play.
-const usageRow = (total) => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: total - 1 } } });
+const usageRow = (total) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: Object.values(PLAIN).join(' ') }], usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: total - 1 } } });
 const awayRun = (mode, total, over) => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, Object.assign({ stage: 'design' }, over));

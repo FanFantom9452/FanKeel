@@ -328,7 +328,7 @@ test('renderResume stays a readable size across every route and profile', (t) =>
       }
     }
   }
-  assert.ok(worst < 2600, 'worst resume is ' + name + ' at ' + worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+  assert.ok(worst < 2840, 'worst resume is ' + name + ' at ' + worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
 });
 
 const SURVEY_DIR = (root) => path.join(root, '.fankeel', 'build', 'task-20260919T093012');
@@ -339,7 +339,7 @@ function surveyWithGate(root, filed = GATE_QUESTIONS) {
   fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'true' }));
   const ticks = '`'.repeat(3);
   fs.mkdirSync(SURVEY_DIR(root), { recursive: true });
-  fs.writeFileSync(path.join(SURVEY_DIR(root), 'survey.md'), '# report\n\n' + ticks + 'json gate\n' + JSON.stringify({ questions: filed, next: 'n' }) + '\n' + ticks + '\n');
+  fs.writeFileSync(path.join(SURVEY_DIR(root), 'survey.md'), '# report\n\n' + ticks + 'json gate\n' + JSON.stringify({ plain: require('./plain-fixture.js'), questions: filed, next: 'n' }) + '\n' + ticks + '\n');
 }
 const answered = (root, asked) => run({ cwd: root, session_id: MINE, tool_input: { questions: asked }, tool_response: { answers: { 'q?': '暫停' } } });
 

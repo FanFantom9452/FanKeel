@@ -15,7 +15,7 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
-    'fankeel': 38000, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
+    'fankeel': 38200, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
     'fankeel-build': 43300,
     'fankeel-survey': 25800, // raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs)
     'fankeel-land': 26200, // raised by the base-red paragraph (land-14)
