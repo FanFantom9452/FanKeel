@@ -47,7 +47,13 @@ function mutationFor(target) {
         if (i < 0) return null;
         return { line: i + 1, from: lines[i], to: lines[i].replace('===', '!==') };
     }
-    const i = lines.findIndex((l, k) => k > 0 && l.trim() && !/^(#|---|\||>|-\s*$)/.test(l));
+    // A frontmatter key is metadata, not wording a test pins: start after the closing `---`.
+    let start = 1;
+    if (lines[0] === '---') {
+        const close = lines.indexOf('---', 1);
+        if (close > 0) start = close + 1;
+    }
+    const i = lines.findIndex((l, k) => k >= start && l.trim() && !/^(#|---|\||>|-\s*$)/.test(l));
     if (i < 0) return null;
     return { line: i + 1, from: lines[i], to: '' };
 }
@@ -88,7 +94,7 @@ function format(picks, results) {
     for (const r of results) lines.push('| ' + r.test + ' | ' + r.target + ':' + r.line + ' | ' + r.kind + ' | ' + (r.killed ? 'killed' : 'survived') + ' |');
     lines.push('');
     for (const r of results) if (!r.killed) lines.push('survived: ' + r.test + ' — ' + r.target + ':' + r.line + ' (' + r.kind + ')');
-    lines.push('', 'text-pin means the test reads a skill or doc and pins its wording; whether such a test stays, becomes a behaviour test or goes is the user\'s call. No test was deleted by this sample. Picks listed: ' + picks.length + '.');
+    lines.push('', 'text-pin means the test reads a skill or doc and pins its wording; whether such a test stays, becomes a behaviour test or goes is the user\'s call. No test was deleted by this sample.' + (picks ? ' Picks listed: ' + picks.length + '.' : ''));
     return lines.join('\n');
 }
 
@@ -96,20 +102,24 @@ function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { n: { type: 'string' }, seed: { type: 'string' } } });
     const root = path.join(__dirname, '..');
     if (positionals[0] === 'pick') {
-        const n = Number(values.n || 30);
+        const n = values.n === undefined ? 30 : Number(values.n);
+        if (!Number.isInteger(n) || n < 1) {
+            process.stderr.write('--n must be a positive integer, got: ' + values.n + '\n');
+            return 2;
+        }
         const seed = Number(values.seed || 20261110);
         process.stdout.write(JSON.stringify(pick(path.join(root, 'tests'), n, seed), null, 2) + '\n');
         return 0;
     }
     if (positionals[0] === 'report' && positionals[1]) {
         const results = JSON.parse(fs.readFileSync(path.resolve(positionals[1]), 'utf8'));
-        process.stdout.write(format(results, results) + '\n');
+        process.stdout.write(format(positionals[2] ? JSON.parse(fs.readFileSync(path.resolve(positionals[2]), 'utf8')) : null, results) + '\n');
         return 0;
     }
-    process.stderr.write('usage: mutation-sample.js pick [--n 30] [--seed 20261110] | report <results.json>\n');
+    process.stderr.write('usage: mutation-sample.js pick [--n 30] [--seed 20261110] | report <results.json> [picks.json]\n');
     return 2;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { pick, summarise, format, mutationFor };
+module.exports = { pick, summarise, format };

@@ -67,3 +67,34 @@ test('summarise counts killed and survived; format names the rate and lists ever
     assert.doesNotMatch(text, /survived: tests\/a\.test\.js/);
     assert.match(text, /No test was deleted/);
 });
+
+test('a text pin skips a leading frontmatter block and deletes the first body line', () => {
+    const base = tree();
+    fs.writeFileSync(path.join(base, 'skills', 'F.md'), '---\nname: f\ndescription: d\n---\n\n# F\n\nthe body rule\n');
+    fs.writeFileSync(path.join(base, 'tests', 'fm.test.js'), "const t = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'skills', 'F.md'), 'utf8');\n");
+    const pin = ms.pick(path.join(base, 'tests'), 14, 1).find((p) => p.test.endsWith('fm.test.js'));
+    assert.equal(pin.from, 'the body rule');
+    assert.equal(pin.line, 8);
+});
+
+const cli = (...args) => require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'mutation-sample.js'), ...args], { encoding: 'utf8' });
+
+test('report reads picks from an optional second file and omits the picks line without one', () => {
+    const dir = path.resolve(tmp('fankeel-mutreport-'));
+    const results = [{ test: 'tests/a.test.js', target: 'lib/a.js', line: 3, killed: true, kind: 'code' }];
+    fs.writeFileSync(path.join(dir, 'r.json'), JSON.stringify(results));
+    fs.writeFileSync(path.join(dir, 'p.json'), JSON.stringify([{}, {}, {}]));
+    assert.match(cli('report', path.join(dir, 'r.json'), path.join(dir, 'p.json')).stdout, /Picks listed: 3\./);
+    const bare = cli('report', path.join(dir, 'r.json')).stdout;
+    assert.doesNotMatch(bare, /Picks listed/);
+    assert.match(bare, /No test was deleted/);
+});
+
+test('pick exits 2 with a message when --n is not a positive integer', () => {
+    for (const bad of ['abc', '0', '-3', '2.5']) {
+        const r = cli('pick', '--n=' + bad);
+        assert.equal(r.status, 2, bad);
+        assert.match(r.stderr, /--n/);
+        assert.equal(r.stdout, '');
+    }
+});
