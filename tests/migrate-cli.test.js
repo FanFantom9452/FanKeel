@@ -82,5 +82,31 @@ test('plan warns when Synology syncs .fankeel live, and stays quiet once the bla
     const args = ['plan', '--root', root, '--config-dir', path.join(base, 'cfg')];
     assert.match(run(args, env).stdout, /^warn: \.fankeel is being synced live by Synology Drive/m);
     fs.writeFileSync(filter, '[Common]\nblack_ext = "tmp"\n[Directory]\nblack_name = ".git,.fankeel"\n');
-    assert.doesNotMatch(run(args, env).stdout, /^warn:/m);
+    assert.doesNotMatch(run(args, env).stdout, /^(warn|note):/m);
+});
+
+const NOTE = /^note: could not read the Synology blacklist, check that "\.fankeel" is on it$/m;
+
+test('plan notes an unreadable Synology config instead of staying silent, and still exits 0', () => {
+    const base = path.resolve(tmp('fankeel-mig-cli-'));
+    fs.writeFileSync(path.join(base, '.SynologyWorkingDirectory'), '');
+    const root = project(base, 'proj');
+    const args = ['plan', '--root', root, '--config-dir', path.join(base, 'cfg')];
+    const r = run(args, { LOCALAPPDATA: path.join(base, 'no-such-local') });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, NOTE);
+    const unset = run(args, { LOCALAPPDATA: '' });
+    assert.equal(unset.status, 0, unset.stderr);
+    assert.match(unset.stdout, NOTE);
+});
+
+test('plan notes a blacklist.filter it cannot read instead of crashing', () => {
+    const base = path.resolve(tmp('fankeel-mig-cli-'));
+    fs.writeFileSync(path.join(base, '.SynologyWorkingDirectory'), '');
+    const root = project(base, 'proj');
+    const local = path.join(base, 'local');
+    fs.mkdirSync(path.join(local, 'SynologyDrive', 'data', 'session', '1', 'conf', 'blacklist.filter'), { recursive: true });
+    const r = run(['plan', '--root', root, '--config-dir', path.join(base, 'cfg')], { LOCALAPPDATA: local });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, NOTE);
 });

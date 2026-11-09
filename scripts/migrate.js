@@ -88,18 +88,23 @@ function plan(root, configDir) {
 // blacklist does not name `.fankeel` is uploading it file by file.
 function syncWarning(root) {
     if (!mp.synologyRoot(root)) return null;
+    const note = 'note: could not read the Synology blacklist, check that ".fankeel" is on it';
     const local = process.env.LOCALAPPDATA;
-    if (!local) return null;
+    if (!local) return note;
     const sessions = path.join(local, 'SynologyDrive', 'data', 'session');
     let names = [];
-    try { names = fs.readdirSync(sessions); } catch (e) { return null; }
+    try { names = fs.readdirSync(sessions); } catch (e) { return note; }
     const filters = names.map((n) => path.join(sessions, n, 'conf', 'blacklist.filter')).filter((f) => fs.existsSync(f));
-    const blocks = filters.map((f) => {
-        const m = /\[Directory\][^[]*?black_name\s*=\s*"([^"]*)"/.exec(fs.readFileSync(f, 'utf8'));
-        return m ? m[1].split(',').map((s) => s.trim()) : [];
-    });
-    if (blocks.length && blocks.every((b) => b.includes('.fankeel'))) return null;
-    return 'warn: .fankeel is being synced live by Synology Drive: add ".fankeel" to [Directory] black_name';
+    let unreadable = !filters.length;
+    const blocks = [];
+    for (const f of filters) {
+        let text;
+        try { text = fs.readFileSync(f, 'utf8'); } catch (e) { unreadable = true; continue; }
+        const m = /\[Directory\][^[]*?black_name\s*=\s*"([^"]*)"/.exec(text);
+        blocks.push(m ? m[1].split(',').map((s) => s.trim()) : []);
+    }
+    if (blocks.some((b) => !b.includes('.fankeel'))) return 'warn: .fankeel is being synced live by Synology Drive: add ".fankeel" to [Directory] black_name';
+    return unreadable ? note : null;
 }
 
 const stamp = (d) => d.toISOString().replace(/[-:]/g, '').slice(0, 15);
