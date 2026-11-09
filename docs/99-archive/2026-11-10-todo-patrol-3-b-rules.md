@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # TODO patrol 3, group B (rules) Implementation Plan

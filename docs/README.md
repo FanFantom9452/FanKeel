@@ -559,6 +559,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-09）：Ready 五條做完，verify 退回一次，三條後續 | [reports/2026-11-09-todo-patrol.md](90-agent/reports/2026-11-09-todo-patrol.md) — *繁體中文* |
 | TODO 全表盤點（11-09 第二輪）：判決頁上 station、commit trailer、變異者 worktree、搬移手冊，手機 gate 沒量到 | [reports/2026-11-09-todo-patrol-2.md](90-agent/reports/2026-11-09-todo-patrol-2.md) — *繁體中文* |
 | 那份盤點的十個 task | `docs/99-archive/2026-11-09-todo-patrol-2.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-10 第三輪）：station 文案版面與 a11y、TODO 上限拿掉、migrate 打包，測試抽樣殺率 20% | [reports/2026-11-10-todo-patrol-3.md](90-agent/reports/2026-11-10-todo-patrol-3.md) — *繁體中文* |
+| 那份盤點的索引與兩組 plan | `docs/99-archive/2026-11-10-todo-patrol-3-index.md`、`docs/99-archive/2026-11-10-todo-patrol-3-a-station.md`、`docs/99-archive/2026-11-10-todo-patrol-3-b-rules.md` — *built, 繁體中文* |
 | 主 skill 瘦身的詳細設計（11-08）：18 條規則逐條判搬或留，可搬的敘事與量測約 7.8 KB | `docs/99-archive/2026-11-08-skill-slim-detail-design.md` — *built, 繁體中文* |
 | Skill 瘦身前的 eval 基準（11-04）：14 個案例各跑一次的通過與花費 | [reports/2026-11-04-skill-slim-eval-before.md](90-agent/reports/2026-11-04-skill-slim-eval-before.md) — *繁體中文* |
 | Skill 瘦身後的 eval 基準（11-04）：14 個案例各跑一次，與 before 逐案比對 | [reports/2026-11-04-skill-slim-eval-after.md](90-agent/reports/2026-11-04-skill-slim-eval-after.md) — *繁體中文* |
