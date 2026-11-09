@@ -1,7 +1,7 @@
 ---
 name: fankeel
 description: Task registry and development discipline for long-running projects. Use for /fankeel, starting or pausing a task, asking what this or another session is working on, moving to the next stage, or the station — "show all sessions", "which sessions are still open", "clean up old sessions", "監控站". Runs a task through a route it picks from survey, design, plan, build, verify, audit and land, and warns — optionally blocks — when another live session shares your files.
-version: 0.189.1
+version: 0.190.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/registry.js, lib/live.js, scripts/task.js, lib/guard.js, docs/90-agent/reference/collisions.md, docs/90-agent/reference/registry.md, docs/90-agent/reference/station.md, docs/90-agent/reference/statusline.md
@@ -460,6 +460,9 @@ If the user asks for shorter answers or a fixed format, point at one of those
 two rather than promising to remember. Why the three styles that used to ship
 here went is in
 [docs/decisions/2026-09-13-no-output-styles.md](../../docs/03-decisions/2026-09-13-no-output-styles.md).
+
+Before every gate the session prints the `json gate` block's four `plain` lines
+([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
 
 ## Calibration
 
