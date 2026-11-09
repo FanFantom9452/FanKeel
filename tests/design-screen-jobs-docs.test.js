@@ -15,7 +15,7 @@ test('survey writes kind: per screen', () => {
 test('design names the kinds and the phone-home frame', () => {
     const s = read('skills', 'fankeel-design', 'SKILL.md');
     assert.match(s, /Screen kinds are `dashboard`, `pricing`, `sign-in`, `sign-up`, `onboarding`, `integrations` and `phone-home`/);
-    assert.match(s, /A project with no `render\.json` answers `false`, unless its user map has `kind: phone-home`/);
+    assert.match(s, /where its user map has `kind: phone-home`, the session writes `true` itself/);
 });
 
 test('the guide points operate screens at the module', () => {

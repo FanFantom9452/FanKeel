@@ -138,7 +138,7 @@ wide or less. The dispatching session asks once, before it writes the prompt:
 `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
 and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
 viewport width", `false` becomes "desktop only; draw no phone frame". A
-project with no `render.json` answers `false`, unless its user map has `kind: phone-home`, which answers `true`. A task about the phone
+project with no `render.json` answers `false`; where its user map has `kind: phone-home`, the session writes `true` itself. A task about the phone
 screen itself is the exception only when the user says so at the gate; say which way you decided, as for `class`.
 
 The path goes on the `spec:` line; option one's description points at the page.
