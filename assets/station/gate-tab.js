@@ -58,15 +58,25 @@
             if (list && list.length > 1) return '<ul>' + list.map(function (x) { return '<li>' + gateText(x) + '</li>'; }).join('') + '</ul>';
             return gateText(text);
         }
+        // The entries a patrol caught as do now, by title, drawn open: the survey gate's report carries
+        // them on a `- do now：<title>；<title>` line (lib/handoff.js doNowProblem), and this is the
+        // one thing the reader must see without opening the fold below.
+        function gateDoNow(t) {
+            var g = ((t && t.groups) || []).filter(function (x) { return x.name === 'do now'; })[0];
+            var titles = g ? g.text.split(/\s*[；;]\s*/).filter(Boolean) : [];
+            if (!titles.length) return '';
+            return '<div class="gv-donow" data-block="gate-donow"><b>do now ' + titles.length + '</b><ul class="gv-open">'
+                + titles.map(function (x) { return '<li>' + gateText(x) + '</li>'; }).join('') + '</ul></div>';
+        }
         // A survey's TODO patrol (`derive`'s `patrol`), folded under its count and each disposition's,
-        // its group lines inside.
+        // its group lines inside (the do-now group is drawn open by gateDoNow).
         function gatePatrol(t) {
             if (!t) return '';
             var counts = ['do now', 'needs the user', 'waiting on', 'keep'].filter(function (k) { return t.counts && t.counts[k]; })
                 .map(function (k) { return k + ' ' + t.counts[k]; }).join(' · ');
             return '<details class="gv-more" data-gv="patrol" data-block="gate-patrol"><summary>' + loc('det.gatePatrol', 'TODO 盤點 {n} 條', { n: t.listed === null ? '?' : t.listed })
                 + (counts ? '<small>' + esc(counts) + '</small>' : '') + '</summary>'
-                + gateKv((t.groups || []).map(function (x) { return [esc(x.name), gateText(x.text)]; })) + '</details>';
+                + gateKv((t.groups || []).filter(function (x) { return x.name !== 'do now'; }).map(function (x) { return [esc(x.name), gateText(x.text)]; })) + '</details>';
         }
         function gateSurvey(p) {
             var f = p.findings || [];
@@ -86,7 +96,7 @@
             var lead = points.length
                 ? '<div class="gv-lead">' + (p.lead.head ? '<b>' + gateText(p.lead.head) + '</b>' : '') + '<ol>' + points.map(function (x) { return '<li>' + gateText(x) + '</li>'; }).join('') + '</ol></div>'
                 : p.conclusion ? '<p class="gv-lead">' + gateText(p.conclusion) + '</p>' : '';
-            var body = lead
+            var body = lead + gateDoNow(p.patrol)
                 + '<div class="gv-cols">' + gateSec(loc('det.gateSecFindings', '發現'), f.length, rows) + (side ? '<div class="gv-side">' + side + '</div>' : '') + '</div>'
                 + gatePatrol(p.patrol);
             return { counts: counts, body: body };

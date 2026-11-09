@@ -2037,6 +2037,8 @@ a.spendline:hover .sl-go{color:var(--keel-deep);text-decoration-color:var(--keel
 /* survey: the conclusion first, then path:line rows */
 .gv-lead{margin:0;max-width:68ch;font-size:13.5px;line-height:1.6;color:var(--ink)}
 .gv-lead b{font-weight:600}
+.gv-donow{max-width:68ch;font-size:13px;color:var(--ink)}
+.gv-donow b{display:block;margin-bottom:4px;font-weight:600}
 .gv-lead ol{margin:6px 0 0;padding-left:1.4em;color:var(--ink2);font-size:12.5px;display:grid;gap:2px}
 .gv-rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .gv-rows li{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:12.5px;line-height:1.5}
