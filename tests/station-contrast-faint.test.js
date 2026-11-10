@@ -47,3 +47,26 @@ test('the weekly table\'s zero cells are set in --muted, not --faint', () => {
     assert.doesNotMatch(weekly, /\.wk-t td\.r\.z\{[^}]*color:var\(--faint\)/);
     assert.match(weekly, /\.wk-t td\.r\.z\{color:var\(--muted\);font-weight:500\}/);
 });
+
+// The a11y probe measured these cells at 2.82:1 dark / 2.06:1 light while the
+// rule already said --muted: that render was of a station still serving the
+// --faint stylesheet. Re-rendered from this tree the probe reports no contrast
+// finding on weekly, weekly-412, weekly-light, weekly-412-light, so what is left
+// to pin is that nothing in the cascade dims the cell and that --muted clears
+// 4.5:1 over what the cell sits on: the panel, and the panel under the row's hover wash.
+test('the weekly zero cell is not dimmed and --muted clears 4.5:1 on its panel and on the hovered row', () => {
+    const weekly = read('weekly-page.css');
+    for (const [name, css] of [['weekly-page.css', weekly], ['station.css', STATION]]) {
+        for (const m of css.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+            if (/\.wk-t|\bdcard\.wk-list|\.wk\b/.test(m[1]) && /(^|;)\s*opacity\s*:/.test(m[2])) assert.fail(name + ': ' + m[1].trim() + ' sets opacity');
+        }
+    }
+    assert.doesNotMatch(weekly, /\.wk-t[^{]*\.z[^{]*\{[^}]*(opacity|filter)/);
+    for (const [name, b] of [['light', LIGHT], ['dark', DARK]]) {
+        const panel = token(b, 'panel');
+        const w = /--wash:rgba\((\d+),(\d+),(\d+),([.\d]+)\)/.exec(b);
+        const hover = mix('#' + [1, 2, 3].map((i) => Number(w[i]).toString(16).padStart(2, '0')).join(''), Number(w[4]), panel);
+        assert.ok(ratio(rgb(token(b, 'muted')), rgb(panel)) >= 4.5, name + ' muted on the panel');
+        assert.ok(ratio(rgb(token(b, 'muted')), rgb(hover)) >= 4.5, name + ' muted on the hovered row');
+    }
+});
