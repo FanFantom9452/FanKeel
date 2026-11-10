@@ -133,3 +133,21 @@ test('a pre-answered gate goes out answered for an away user instead of held', (
     assert.equal(out.permissionDecision, 'allow');
     assert.equal(entry(root).awayAt, undefined);
 });
+
+const BQ = [Object.assign({}, gateQ('Back to Build (Recommended)', 'Stay in Verify')[0], { question: 'Verify -> Build | fankeel : t　退回 build？' })];
+const R5 = ['survey', 'plan', 'build', 'verify', 'land'];
+
+test('first option Back to Build (Recommended) is pre-answered', () => {
+    const root = seed(Object.assign({ route: R5 }, PRE));
+    report(root, BQ);
+    const out = ask(root, BQ).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'allow');
+    assert.deepEqual(out.updatedInput.answers, { [BQ[0].question]: 'Back to Build (Recommended)' });
+    assert.equal(entry(root).preanswered.verify.backs, 1);
+});
+
+test('second Back-to at the same stage is asked', () => {
+    const root = seed(Object.assign({ route: R5, preanswered: { verify: { label: 'Back to Build (Recommended)', at: 1, backs: 1 } } }, PRE));
+    report(root, BQ);
+    assert.equal(ask(root, BQ).hookSpecificOutput, undefined);
+});

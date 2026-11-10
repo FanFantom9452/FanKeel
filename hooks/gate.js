@@ -192,7 +192,7 @@ function preanswerFor(mine, questions, file) {
     const raw = pre ? pre.answers[mine.stage] : null;
     const want = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
     if (!want || !Array.isArray(questions) || questions.length !== 1) return null;
-    const options = isGate(mine, questions);
+    const options = isGate(mine, questions) || backGate(mine, questions);
     if (!options) return null;
     const answer = (label) => ({ label, answers: { [questions[0].question]: label } });
     if (PAUSE.test(want)) {
@@ -204,7 +204,10 @@ function preanswerFor(mine, questions, file) {
     const labels = (list) => list.map((o) => String((o && o.label) || ''));
     if (!filedOptions || !isDeepStrictEqual(labels(filedOptions), labels(options))) return null;
     const marked = labels(filedOptions).filter((l) => RECOMMENDED.test(l));
-    return marked.length === 1 ? answer(marked[0]) : null;
+    if (marked.length !== 1) return null;
+    const done = mine.preanswered && mine.preanswered[mine.stage];
+    if (BACK.test(marked[0]) && done && done.backs >= 1) return null;
+    return answer(marked[0]);
 }
 
 // What this hook has to say, once the station has had its chance: an answer
@@ -298,6 +301,18 @@ function isGate(mine, questions) {
         ? new RegExp('\\b' + next + '\\b', 'i').test(label)
         : steps[steps.length - 1] === stage && (/\bdown\b/i.test(label) || label.includes('收工'));
     return named ? options : null;
+}
+
+// preanswer-1: a red verify's gate puts `Back to Build` first, which isGate does not
+// take for a gate. A pre-answer takes it, once per stage (preanswerFor checks backs).
+const BACK = /^\s*Back to\b/i;
+function backGate(mine, questions) {
+    const first = Array.isArray(questions) ? questions[0] : null;
+    const options = first && Array.isArray(first.options) ? first.options : null;
+    if (!options) return null;
+    const m = /^\s*Back to\s+(\w+)/i.exec(String((options[0] && options[0].label) || ''));
+    const steps = normaliseRoute(mine.route) || FULL_ROUTE;
+    return m && steps.includes(m[1].toLowerCase()) ? options : null;
 }
 
 // docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md §6: why a stage
