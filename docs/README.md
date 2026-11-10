@@ -332,6 +332,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 畫面任務配方 screen-jobs（11-09）定了什麼：畫面宣告 kind、mockup 用 data-job 標第一眼的任務，由 render --layout 與 design-lint 機器檢查 | [03-decisions/2026-11-09-screen-jobs.md](03-decisions/2026-11-09-screen-jobs.md) — *decision* |
 | 設計規則依專案性質（11-10）定了什麼：users.md 宣告 nature:，一律載 universal，persuade 載 landing，app 性質載 app（含原生慣例）；放棄了什麼 | [03-decisions/2026-11-10-design-rules-by-nature.md](03-decisions/2026-11-10-design-rules-by-nature.md) — *decision* |
 | 截圖瀏覽器依 profile 收尾（11-10）定了什麼：render.js 依 --user-data-dir 關瀏覽器、Edge 不重開、--max 時限，reap.js 與 SessionEnd 清超過 15 分鐘的殘留，tune serve 沿用與閒置結束；放棄了什麼 | [03-decisions/2026-11-10-agent-shell-residue.md](03-decisions/2026-11-10-agent-shell-residue.md) — *decision* |
+| 「當初為什麼」改由 why.js 查（11-10）定了什麼：why.js 掃現行與歷史文件、ask 的 brief 與 git log，最新在前；判官回答在分支外時用兩題追問決定是否重問；放棄了什麼 | [03-decisions/2026-11-10-why-and-followup.md](03-decisions/2026-11-10-why-and-followup.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -656,6 +657,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 設計規則依專案性質（11-10）的設計：universal、landing、app 三模組，users.md 的 nature: 決定載入 | `docs/99-archive/2026-11-10-design-rules-by-nature-design.md` — *built* |
 | 那份設計的 4 個 task | `docs/99-archive/2026-11-10-design-rules-by-nature.md` — *built* |
 | 截圖瀏覽器殘留（11-10）的 4 個 task：reap、render 收尾、SessionEnd 清理、tune serve | `docs/99-archive/2026-11-10-agent-shell-residue.md` — *built* |
+| why.js 與分支外追問（11-10）的 3 個 task：why.js、judge.js followup 與追問、兩個 skill 用上 why.js | `docs/99-archive/2026-11-10-why-and-followup.md` — *built* |
 | 外部審查處理（11-04）的 7 個 task：sensitive timeout、endOfRoute、inject 走鎖、brain git 封鎖、budget 看手機、文字修正、dist sparse-checkout | `docs/99-archive/2026-11-04-review-findings.md` — *built* |
 | 人離開的流程（11-05）的 10 個 task：registry leave／stopped、guard 硬停記 stopped、mod 標人答、resume 第三答案、band／Pane／手機回來摘要、task.js away、profile 與決定頁 | `docs/99-archive/2026-11-05-away-entrance.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |
@@ -946,6 +948,8 @@ is corrected by the next one, not by rewriting this.
 | 2 — 等鄰居的 session 為什麼沒人叫醒，fankeel 該怎麼讓它自己接著跑 | [90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md](90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md) — *judged 2026-11-09, fable* |
 | 1 — 三個 TikTok UX 帳號的萃取怎麼統整、依專案性質分門別類，impeccable 有什麼可借 | [90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md](90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md) — *judged 2026-11-10, fable 5.2* |
 | 71 — agent-shell-residue | [90-agent/judgements/2026-11-10-agent-shell-residue.md](90-agent/judgements/2026-11-10-agent-shell-residue.md) — *judged 2026-11-10, fable 5.2* |
+| 72 — 兩場「AI 輔助軟體工程／SDLC」講座：重點全整理，與 fankeel 比較，該借什麼、不要什麼 | [90-agent/judgements/2026-11-10-sdlc-lectures-vs-fankeel.md](90-agent/judgements/2026-11-10-sdlc-lectures-vs-fankeel.md) — *judged 2026-11-10, fable 5.2* |
+| 73 — 第二輪：使用者說「自己翻不到，都靠 fankeel-ask 去找當初為什麼」，pick 要不要改 | [90-agent/judgements/2026-11-10-sdlc-lectures-rejudge.md](90-agent/judgements/2026-11-10-sdlc-lectures-rejudge.md) — *judged 2026-11-10, fable 5.2* |
 
 ## The five scanners
 
