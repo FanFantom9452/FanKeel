@@ -617,7 +617,7 @@ is the ruling it lands on.
 A request the user raises mid-build is routed **in the turn it arrives**, one of
 three ways:
 
-1. **It neither blocks this task nor belongs to it** — one TODO entry (`todo.js new --body` in folder mode; a `TODO.md` line in hand-written mode) under
+1. **It neither blocks this task nor belongs to it** — one TODO entry (`todo.js new --body` in folder mode, the body saying where it came from, what it should become, and a 「完成條件：」 line; a `TODO.md` line in hand-written mode) under
    the heading that says what it is still short of, pointing at the detail. Do
    not start it.
 2. **It blocks this task, or belongs here** — do it now, as part of this task.

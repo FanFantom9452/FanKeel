@@ -297,7 +297,7 @@ Two fields, both capped in code: at most five notes of 100 characters, and one
 | A project convention that will outlive this task | `CLAUDE.md` |
 | A durable fact about the user or the repository | the memory directory |
 | Why a change was made | the commit message |
-| Work deliberately deferred | one entry: `node <plugin>/scripts/todo.js new ... --body <text>` where the project keeps a `todo` bucket — no `TODO.md` is generated, and the body says where it came from, what it should become and what counts as done, at least 200 characters, in plain language, length not a cost to save — otherwise one `TODO.md` line, linking to the detail, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp |
+| Work deliberately deferred | one entry: `node <plugin>/scripts/todo.js new ... --body <text>` where the project keeps a `todo` bucket — no `TODO.md` is generated, and the body says where it came from, what it should become, and carries a 「完成條件：」 line saying what counts as done (`todo.js new` refuses a ready or decision entry without that line), in plain language, length not a cost to save — otherwise one `TODO.md` line, linking to the detail, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp |
 | A plan whose work has landed | the `archive` bucket, after asking |
 | What was tried and failed, mid-task | a **note** |
 | What to pick up next | **next** |
