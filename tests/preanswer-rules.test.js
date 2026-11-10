@@ -26,6 +26,15 @@ test('parseRule refuses an unknown action or kind, a missing or broken regex, a 
     }
 });
 
+test('parseRule and parseList accept exactly 200 characters and 30 rules, and refuse one more', () => {
+    const at = 'allow launch ' + 'x'.repeat(187);
+    assert.equal(at.length, 200);
+    assert.equal(rules.parseRule(at).error, undefined);
+    assert.ok(rules.parseRule(at + 'x').error);
+    assert.equal(rules.parseList(Array.from({ length: 30 }, (_, i) => 'allow launch t' + i)).value.length, 30);
+    assert.ok(rules.parseList(Array.from({ length: 31 }, (_, i) => 'allow launch t' + i)).error);
+});
+
 test('parseList takes lines or an array, keeps each rule as written, and refuses an empty or oversize list', () => {
     assert.deepEqual(rules.parseList('allow launch ruff\\.exe\nstop merge release/').value, ['allow launch ruff\\.exe', 'stop merge release/']);
     assert.deepEqual(rules.parseList(['allow push origin docs']).value, ['allow push origin docs']);
