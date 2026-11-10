@@ -352,7 +352,7 @@ test('pendingFor returns the follow-up for an answer outside every option, and n
 });
 
 // A judge that writes option codes ("D 加 C") asks a question the user cannot
-// read: every field a person sees is checked for a lone A–H letter.
+// read: the check flags option-code shapes only (選項/方案/選 + letter, （B）, "X 加/與/和/、 Y", a field that is only a letter), not a lone letter in ordinary prose.
 test('problem sends back an option code and names the field and the word', () => {
     const codes = doc(question({ q: '先做哪一步？', options: [
         opt('只做暫存夾', { assumed: true }),
