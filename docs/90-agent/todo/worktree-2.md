@@ -1,7 +1,7 @@
 ---
 label: worktree
 title: 兩層 worktree 時 gate 找錯檔
-description: session 在 .claude/worktrees/<name> 時 task.js start 還開 fk/<id8> worktree，brain 把 survey.md 寫進後者、hooks/gate.js 去前者找，gate 送不出去
+description: session 在 .claude/worktrees/<name> 時 task.js start 還開 fk/<id8> worktree，brain 把 survey.md 寫進後者、gate hook 去前者找，gate 送不出去
 state: ready
 link: hooks/gate.js
 ---
