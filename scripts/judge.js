@@ -238,7 +238,7 @@ function answered(opts) {
     }
     const { rows, decision, missing } = askhuman.answersOf(asks, answers);
     if (missing.length) fail('No answer for: ' + missing.map((q) => '「' + q + '」').join('；') + '. Nothing was filed.');
-    const section = askhuman.sectionOf(rows, decision.replace('<path>', () => file), new Date().toISOString());
+    const section = askhuman.sectionOf(rows, decision, new Date().toISOString());
     fs.writeFileSync(file, text.trimEnd() + '\n\n' + section + '\n');
     const lines = ['decision: ' + decision];
     if (decision === askhuman.OUTSIDE_DECISION) lines.push('questions: ' + JSON.stringify(askhuman.followupOf(rows, path.basename(file))));

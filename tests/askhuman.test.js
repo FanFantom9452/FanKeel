@@ -304,6 +304,17 @@ test('followupOf asks what to do with the outside answers and what to add, namin
     assert.ok(asked.every((q) => q.multiSelect === false));
 });
 
+test('followupSectionOf files supplement 無 when 我要補充 is picked with an empty Other, and keeps typed text', () => {
+    const asked = followupOf([{ outside: true, answer: 'x' }], 'r.md');
+    const q = (extra) => followupSectionOf(asked, { [asked[0].question]: '帶我的回答重問判官 (Recommended)', [asked[1].question]: extra }, 'T');
+    const empty = q('我要補充（寫在 Other）');
+    assert.equal(empty.supplement, '');
+    assert.ok(empty.section.includes('supplement: 無'));
+    const typed = q('  看舊版的頁  ');
+    assert.equal(typed.supplement, '看舊版的頁');
+    assert.ok(typed.section.includes('supplement: 看舊版的頁'));
+});
+
 test('followupSectionOf files the choice and the supplement, and names what is missing', () => {
     const asked = followupOf([{ answer: '看情況', outside: true }], 'x.md');
     const reask = followupSectionOf(asked, { [asked[0].question]: '帶我的回答重問判官 (Recommended)', [asked[1].question]: '也看一下舊版的頁' }, '2026-11-10T00:00:00.000Z');

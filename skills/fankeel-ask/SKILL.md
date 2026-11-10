@@ -15,16 +15,15 @@ Produces one judgement, filed, that the stage then acts on.
 **Done when** the brief is on disk, the judge has answered once, `judge.js
 record` has filed the answer verbatim, any `ask human:` question has been put
 to the user and filed with `judge.js answered`, and one line has said what the
-stage accepted. That list runs out. A second question to the judge in the same
-stage is not more diligence — it is what the one-shot shape exists to stop.
+stage accepted. That list runs out: a second question to the judge in the same
+stage is what the one-shot shape exists to stop.
 
 - `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
 ## Nothing advertises this
 
-No rule mentions it, on any stage, and that is deliberate: a line riding every
-prompt to say a stronger model is available invites deferring to it. The user
-knows this command exists; the session does not get told.
+No rule mentions it, on any stage, deliberately: a line riding every prompt
+saying a stronger model exists invites deferring to it.
 
 So **you do not reach for this on your own.** It runs when the user types it.
 
@@ -32,19 +31,18 @@ So **you do not reach for this on your own.** It runs when the user types it.
 
 | Looks like a finding | Why it is not |
 |---|---|
-| The judge answered and the session proceeded without asking the user | That is the shape. A judgement is input the stage acts on, not a second question the user has to sit through — the gate is still at the end of the stage. |
-| The controller asked the user once after the judge answered | `ask human:` is the flow: the judge sends its questions there and the controller asks them once. A gate refusal of a paraphrased question is the check working. |
+| The judge answered and the session proceeded without asking the user | That is the shape: a judgement is input the stage acts on; the gate is still at the end of the stage. |
+| The controller asked the user once after the judge answered | `ask human:` is the flow. A gate refusal of a paraphrased question is the check working. |
 | One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. |
 | No active task, and this refused | `<plugin>/scripts/judge.js` refuses to file against a session with no active entry; the refusal names the session and the registry root. |
 
 ## It interrupts; it does not run alongside
 
-Not a background helper. It stops what the stage was doing, spends one judge
-dispatch plus the readers its profile allows (`dispatch.inflight`), and the stage resumes on the answer.
+Not a background helper. It stops the stage, spends one judge dispatch plus
+the readers its profile allows (`dispatch.inflight`), and the stage resumes on the answer.
 
 **It never opens the gate.** The gate stays at the end of the stage, asked of
-the user with `AskUserQuestion`. A judgement changes what the stage produces;
-it does not approve it.
+the user with `AskUserQuestion`; a judgement does not approve the output.
 
 ## The four steps, in this order
 
@@ -54,16 +52,13 @@ it does not approve it.
    to read, what counts as an answer, and the answer's shape.
    Where the question turns on why something is the way it is, run
    `node <plugin>/scripts/why.js <詞或路徑>...` first and paste its rows into
-   the background: they are the pages and commits the judge would otherwise
-   send readers to find.
+   the background: the pages and commits readers would otherwise hunt for.
    Add a line reading exactly `html: yes` when the answer is a comparison
    table, figures or an architecture the user should see drawn: `record`
    then writes a self-contained HTML page beside the record, any ```chartroom
    fence in the judge's summary drawn as a picture.
-   `build/` is already in `.fankeel/.gitignore`, so this adds no new ignored
-   name. On a controlled stage the guard refuses every other controller write
-   but lets this one through (`asksBrief`, `hooks/guard.js`), so the judge is
-   asked from the stage the user is in — no `task.js route` detour.
+   On a controlled stage the guard lets this one controller write through
+   (`asksBrief`, `hooks/guard.js`) — no `task.js route` detour.
 
    **For an open-ended question only**, the brief also tells the judge to swap
    the nouns for verbs, then add one or two candidates from another field,
@@ -89,25 +84,22 @@ it does not approve it.
    node <plugin>/scripts/judge.js record --session <id> --brief <path> --transcript <session>/subagents/agent-<id>.jsonl --slug <slug> --model <m>
    ```
 
-   Point it at the judge's transcript rather than retyping the answer —
-   retyping is where a judgement quietly becomes a paraphrase of one. It writes
+   Point it at the judge's transcript, never a retyped answer. It writes
    the file, dated, under the project's judgements bucket (`.fankeel/docs.json`
    declares one, else `docs/judgements/`) and adds its row to the `## Judgements`
    table where the project has one.
 
    The frontmatter carries `judged`, `model`, `agent: fankeel-judge`, `task`,
-   `session`, `stage` and `human`; the brief and the answer follow it copied in
-   whole. A `--slug` already on disk gets `-2`, not an overwrite. A missing
-   `--session`, `--brief` or `--slug`, or neither or both of `--answer` and
-   `--transcript`, exits 1 before anything is written. `--model` is `fable` when
-   left off; `--root <dir>` names the registry and `--project <dir>` the project.
+   `session`, `stage` and `human`; the brief and the answer follow it whole. A
+   `--slug` already on disk gets `-2`. A missing `--session`, `--brief` or
+   `--slug`, or neither or both of `--answer` and `--transcript`, exits 1
+   before anything is written. `--model` is `fable` when left off; `--root
+   <dir>` names the registry and `--project <dir>` the project.
 
    `--transcript` takes the message of the judge's `SubagentHandback` call, and
-   the last assistant text only where there is none — a judge that hands back
-   ends on "handing back now", which is not the answer. `tasks/<id>.output` of a
-   background dispatch is 0 bytes, so it is never the source. `--answer <path|->`
-   takes the text directly; `record` refuses any answer, from either flag, with
-   no `pick:` line.
+   the last assistant text only where there is none. `tasks/<id>.output` of a
+   background dispatch is 0 bytes, never the source. `--answer <path|->`
+   takes the text directly; `record` refuses any answer with no `pick:` line.
 
    After the filed line, `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
@@ -128,25 +120,23 @@ it does not approve it.
    brief` means you write the second brief yourself — its first line
    `record: <path>`, the person's answer and any `supplement:` line in its
    Question — and run this skill again; `照 pick:` carries on with the pick;
-   `先不做` leaves the stage as it was.
+   `先不做` leaves the stage as it was; `追問也在分支外 — 照回答處理` means
+   follow the person's answer as given, no further follow-up.
 
 4. **Say what the stage accepted, in one line, and carry on.** Name the file
    the record landed in. At the next gate, option one's description names it
    too, so approving the stage's output also shows what it was decided on.
-   Carrying on happens in this same turn: where the ask also started the task,
-   the stage's own work follows the reply instead of waiting to be told.
+   Carry on in this same turn: the stage's own work follows the reply.
 
 ## When it is worth the money
 
-Not here. That judgement is the user's, and the criteria live in
-[docs/subagents.md](../../docs/90-agent/reference/subagents.md), not in any file
-a model reads on every prompt. If you are reading this, the decision has
-already been made.
+Not here: that judgement is the user's, and the criteria live in
+[docs/subagents.md](../../docs/90-agent/reference/subagents.md). If you are
+reading this, the decision has been made.
 
 ## Output
 
-The `filed` path lands in the judgements bucket (`docs/judgements/` if none is
-declared); the example is illustrative:
+The `filed` path is in the judgements bucket; the example is illustrative:
 
 ```
 judged: <the question, one line>
@@ -159,6 +149,5 @@ accepted: <what the stage now does differently, one line>
 <the plain: block record printed, copied as it came>
 ```
 
-The reply is those lines and the `plain:` block, copied rather than retyped:
-the judge's own plain words are what let the user say the pick and its main
-reason without asking again. The seven fields and `## Summary` stay in the file.
+The reply is those lines and the `plain:` block, copied rather than retyped.
+The seven fields and `## Summary` stay in the file.

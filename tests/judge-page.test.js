@@ -250,6 +250,14 @@ test('an answer that matches no option reads 分支外 in the badge and summary,
     assert.ok(!chart.some((l) => l.strokeWidth === 2.5), 'a path is bold for an answer outside every option');
 });
 
+test('the after line says a 分支外 decision leads to a follow-up, and keeps 不再派判官 for the others', async () => {
+    const out = await pageOf(answeredOf(ASK, ['自己寫的答案', '開、驗完關回'], '2026-10-30T07:12:40Z'), {});
+    assert.ok(out.includes('controller 接著問你追問'));
+    assert.ok(!out.includes('不再派判官'));
+    const inside = await pageOf(answeredOf(ASK, ['/gate 無紅字', '開、驗完關回'], '2026-10-30T07:12:40Z'), {});
+    assert.ok(inside.includes('controller 照這一行動手，不再派判官。'));
+});
+
 test('every answer the assumed one says 各題都照判官假設 in the badge', async () => {
     const html = await pageOf(answeredOf(ASK, ['/gate 無紅字', '開、驗完關回'], '2026-10-30T07:12:40Z'), {});
     assert.ok(badgeIn(html).includes('各題都照判官假設'));
