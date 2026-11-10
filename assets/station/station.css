@@ -2017,6 +2017,9 @@ a.spendline:hover .sl-go{color:var(--keel-deep);text-decoration-color:var(--keel
   :root[data-style=keel] .mast .brand b{display:none}
   /* at 305px with a classic scrollbar the six header items overshoot the 290px content box by 1px: a sideways scrollbar */
   :root[data-style=keel] .mast{gap:4px}
+  /* measured 2026-11-10 on a real station: the header's five items need 307px of 305. The language
+     button keeps its globe (its aria-label names it); the current-language text and the chevron go. */
+  :root[data-style=keel] .mast .langbtn #langcur,:root[data-style=keel] .mast .langbtn .chev{display:none}
 }
 
 .panel.gv{padding-bottom:24px}
