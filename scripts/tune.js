@@ -21,6 +21,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readObject } = require('../lib/json.js');
+const { running } = require('../lib/live.js');
 const http = require('node:http');
 const net = require('node:net');
 const crypto = require('node:crypto');
@@ -169,11 +170,30 @@ function pairOf(v) {
 function serve(dir, port, live, upstream) {
     const root = upstream ? null : path.resolve(dir);
     if (!upstream && (!fs.existsSync(root) || !fs.statSync(root).isDirectory())) die('not a directory: ' + root);
+    // One server per directory: agents start serve in the background and never
+    // stop it, so a second start used to leave two, and serve.json named only
+    // the later one (docs/90-agent/judgements/2026-11-10-agent-shell-residue.md).
+    if (!upstream) {
+        const prev = readObject(SERVE);
+        if (prev && prev.dir === root && !prev.proxy && prev.pid !== process.pid && running(prev.pid)) {
+            process.stderr.write('tune: already serving ' + root + ' (pid ' + prev.pid + ')\n');
+            process.stdout.write('http://127.0.0.1:' + prev.port + '/\n');
+            return;
+        }
+    }
     const clients = new Set();
+    // Idle: no request and no live-reload client for FANKEEL_TUNE_IDLE seconds
+    // (two hours unless set) and the server ends itself.
+    const idleSec = Number(process.env.FANKEEL_TUNE_IDLE) > 0 ? Number(process.env.FANKEEL_TUNE_IDLE) : 7200;
+    let last = Date.now();
+    setInterval(() => {
+        if (!clients.size && Date.now() - last >= idleSec * 1000) process.exit(0);
+    }, Math.min(60000, idleSec * 1000)).unref();
     const broadcast = (event) => {
         for (const c of clients) c.write('data: ' + JSON.stringify(event) + '\n\n');
     };
     const server = http.createServer((req, res) => {
+        last = Date.now();
         const url = new URL(req.url, 'http://127.0.0.1');
         let pathname;
         try {
