@@ -35,7 +35,7 @@ function fail(msg) {
 // the git log was not read instead of letting it pass for no hits.
 function git(dir, args, notes) {
     try {
-        return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+        return execFileSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
     } catch (e) {
         const reason = String(e.stderr || e.message || 'git failed').trim().split(/\r?\n/)[0];
         if (!notes.includes(reason)) notes.push(reason);
