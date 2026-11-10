@@ -1,0 +1,124 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+const docsearch = require('../lib/docsearch.js');
+const { why, format } = require('../scripts/why.js');
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'why.js');
+const TASK = 'task-20260105T010101';
+
+function put(dir, rel, text) {
+    const file = path.join(dir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+}
+
+function git(dir, args) {
+    return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
+}
+
+// One page per kind, a TODO hit only by its file name, an ask brief, and a
+// commit carrying Fankeel-Task with its records directory present.
+function seed() {
+    const dir = tmp('fankeel-why-');
+    put(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [
+        { path: 'docs/reference', role: 'reference' },
+        { path: 'docs/decisions', role: 'decision' },
+        { path: 'docs/archive', role: 'archive' },
+        { path: 'docs/todo', role: 'todo' },
+        { path: 'docs/judgements', role: 'report' },
+        { path: 'docs/records', role: 'report' },
+    ] }));
+    put(dir, 'docs/decisions/2026-01-02-pick-colour.md', '# Pick colour\n\nWe chose warm.\nBecause of the pane-12 complaint.\nIt was cheaper.\n');
+    put(dir, 'docs/archive/2026-01-05-pane-plan.md', '# Pane plan\n\npane-12 is dropped.\n');
+    put(dir, 'docs/todo/pane-12.md', '---\nlabel: pane\ndone:\n  at: 2026-01-06\n  sha: abc1234\n---\n\n# Pane web button\n\nNot doing it.\n');
+    put(dir, 'docs/reference/pane.md', '# Pane\n\nSee pane-12 for history.\n');
+    put(dir, 'docs/judgements/2026-01-03-pane.md', '---\njudged: 2026-01-03T00:00:00.000Z\n---\n\n# Pane judgement\n\nKeep pane-12 out.\n');
+    put(dir, 'docs/records/' + TASK + '/survey.md', '# survey\n\nnothing here\n');
+    put(dir, '.fankeel/build/ask/3-pane-brief.md', '# brief\n\nWhy was pane-12 dropped?\n');
+    git(dir, ['init', '-q']);
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-q', '-m', 'docs: drop pane-12\n\nFankeel-Task: ' + TASK]);
+    return dir;
+}
+
+const row = (rows, where) => rows.find((r) => r.where.startsWith(where));
+
+test('every term must appear in the page: two terms keep only the page holding both', () => {
+    const dir = seed();
+    const rows = why(dir, ['pane-12', 'cheaper']);
+    assert.deepEqual(rows.map((r) => r.where), ['docs/decisions/2026-01-02-pick-colour.md:4']);
+});
+
+test('a hit line carries the line above and the line below, and a page kind for each bucket', () => {
+    const dir = seed();
+    const rows = why(dir, ['pane-12']);
+    const decision = row(rows, 'docs/decisions/');
+    assert.equal(decision.kind, '決策');
+    assert.equal(decision.text, 'Because of the pane-12 complaint.');
+    assert.deepEqual(decision.around, ['We chose warm.', 'It was cheaper.']);
+    assert.equal(row(rows, 'docs/archive/').kind, '封存');
+    assert.equal(row(rows, 'docs/judgements/').kind, '判決');
+    assert.equal(row(rows, 'docs/reference/').kind, '現行');
+    assert.equal(row(rows, '.fankeel/build/ask/').kind, 'brief');
+});
+
+test('a page matched only by its path shows line 1 and its title, no context, and a TODO links its done sha', () => {
+    const dir = seed();
+    const todo = row(why(dir, ['pane-12']), 'docs/todo/');
+    assert.equal(todo.where, 'docs/todo/pane-12.md:1');
+    assert.equal(todo.text, 'Pane web button');
+    assert.deepEqual(todo.around, []);
+    assert.equal(todo.link, '→ abc1234');
+});
+
+test('a commit whose message holds the term is a row, linked to its records directory', () => {
+    const dir = seed();
+    const commit = why(dir, ['pane-12']).find((r) => r.kind === 'commit');
+    assert.ok(commit, 'no commit row');
+    assert.equal(commit.text, 'docs: drop pane-12');
+    assert.equal(commit.link, '→ docs/records/' + TASK + '/');
+});
+
+test('rows run newest first, and a term that is a tracked path reads its git log', () => {
+    const dir = seed();
+    const rows = why(dir, ['pane-12']);
+    const at = (where) => rows.findIndex((r) => r.where.startsWith(where));
+    assert.ok(at('docs/archive/') < at('docs/judgements/'));
+    assert.ok(at('docs/judgements/') < at('docs/decisions/'));
+    const byPath = why(dir, ['docs/archive/2026-01-05-pane-plan.md']);
+    assert.ok(byPath.some((r) => r.kind === 'commit' && r.text === 'docs: drop pane-12'));
+});
+
+test('format prints the head, the rows with indented context, how many were left out, and what was not read', () => {
+    const dir = seed();
+    const rows = why(dir, ['pane-12']);
+    const out = format(['pane-12'], rows, 2).split('\n');
+    assert.equal(out[0], 'why: pane-12 — 最新在前；現行以外都是當時的紀錄');
+    assert.ok(out.includes('還有 ' + (rows.length - 2) + ' 筆沒列'));
+    assert.equal(out[out.length - 1], '沒掃的：聊天裡的決定');
+    const full = format(['pane-12'], rows, 20);
+    assert.match(full, /\n {4}We chose warm\.\n/);
+    assert.ok(!full.includes('筆沒列'));
+});
+
+test('the station default still searches reference and decision pages only', () => {
+    const dir = seed();
+    const rels = docsearch.pagesOf(dir).map((p) => p.rel).sort();
+    assert.deepEqual(rels, ['docs/decisions/2026-01-02-pick-colour.md', 'docs/reference/pane.md']);
+});
+
+test('the command prints the rows for --project and refuses no terms', () => {
+    const dir = seed();
+    const out = execFileSync(process.execPath, [SCRIPT, 'pane-12', '--project', dir], { encoding: 'utf8' });
+    assert.match(out, /^why: pane-12 /);
+    assert.match(out, /決策 {2}docs\/decisions\/2026-01-02-pick-colour\.md:4 {2}Because of the pane-12 complaint\./);
+    let code = 0;
+    try { execFileSync(process.execPath, [SCRIPT, '--project', dir], { encoding: 'utf8' }); } catch (e) { code = e.status; }
+    assert.equal(code, 1);
+});

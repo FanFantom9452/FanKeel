@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+'use strict';
+
+// "Why is it like this": every page that records a moment — decisions, the
+// archive, plans, reports, judgements, records, TODO — plus the current pages,
+// the uncommitted ask briefs and git log, newest first, one row per hit with
+// the line above and below it. No model is dispatched; the station's search
+// (lib/docsearch.js) keeps to current pages, this command is the way into the rest.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { parseArgs } = require('node:util');
+const docs = require('../lib/docs.js');
+const docsearch = require('../lib/docsearch.js');
+
+const OPTIONS = {
+    limit: { type: 'string' },
+    project: { type: 'string' },
+};
+
+const ROLES = ['reference', 'decision', 'archive', 'plan', 'report', 'todo'];
+const KIND = { reference: '現行', guide: '現行', decision: '決策', archive: '封存', plan: '計畫', todo: 'TODO' };
+const REPORT_KIND = { judgements: '判決', records: '紀錄' };
+const LIMIT = 20;
+const CUT = 120;
+const MAX_BYTES = 512 * 1024;
+
+function fail(msg) {
+    process.stdout.write(msg + '\n');
+    process.exit(1);
+}
+
+function git(dir, args) {
+    try {
+        return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+    } catch (e) {
+        return '';
+    }
+}
+
+const cut = (s) => {
+    const t = String(s).trim();
+    return t.length > CUT ? t.slice(0, CUT) + '…' : t;
+};
+
+function frontmatterOf(text) {
+    const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+    return m ? m[1] : '';
+}
+
+function kindOf(p) {
+    if (p.role !== 'report') return KIND[p.role] || p.role;
+    const parts = p.rel.split('/');
+    for (const [dir, kind] of Object.entries(REPORT_KIND)) if (parts.includes(dir)) return kind;
+    return '報告';
+}
+
+// The file name's date, a task id's, a frontmatter date, else the file's
+// mtime — no git per file, so a hundred hits stay inside five seconds.
+function dateOf(dir, rel, text) {
+    let m = /(\d{4}-\d{2}-\d{2})/.exec(rel);
+    if (m) return m[1];
+    m = /task-(\d{4})(\d{2})(\d{2})T/.exec(rel);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = /^\s*(?:judged|date|at|last_verified):\s*["']?(\d{4}-\d{2}-\d{2})/m.exec(frontmatterOf(text));
+    if (m) return m[1];
+    try {
+        return fs.statSync(path.join(dir, rel)).mtime.toISOString().slice(0, 10);
+    } catch (e) {
+        return '';
+    }
+}
+
+function todoSha(text) {
+    const m = /^done:[ \t]*\r?\n(?:[ \t]+.*\r?\n)*?[ \t]+sha:[ \t]*([0-9a-f]{7,40})/m.exec(frontmatterOf(text) + '\n');
+    return m ? '→ ' + m[1] : null;
+}
+
+function pageRow(dir, rel, kind, terms) {
+    const file = path.join(dir, ...rel.split('/'));
+    let text;
+    try {
+        if (fs.statSync(file).size > MAX_BYTES) return null;
+        text = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        return null;
+    }
+    const hay = (rel + '\n' + text).toLowerCase();
+    if (!terms.every((t) => hay.includes(t))) return null;
+    const lines = text.split(/\r?\n/);
+    const at = lines.findIndex((l) => l.toLowerCase().includes(terms[0]));
+    const near = at < 0 ? [] : [lines[at - 1], lines[at + 1]].filter((l) => l !== undefined && l.trim() !== '').map(cut);
+    return {
+        date: dateOf(dir, rel, text),
+        kind,
+        where: rel + ':' + (at < 0 ? 1 : at + 1),
+        text: at < 0 ? docsearch.titleOf(text, rel) : cut(lines[at]),
+        around: near,
+        link: kind === 'TODO' ? todoSha(text) : null,
+        page: true,
+    };
+}
+
+function briefs(dir) {
+    let names;
+    try {
+        names = fs.readdirSync(path.join(dir, '.fankeel', 'build', 'ask'));
+    } catch (e) {
+        return [];
+    }
+    return names.filter((n) => n.endsWith('-brief.md')).sort().map((n) => '.fankeel/build/ask/' + n);
+}
+
+function recordsDir(dir) {
+    const { tree } = docs.read(dir);
+    const bucket = tree && tree.buckets.find((b) => /(^|\/)records$/.test(b.path));
+    return bucket ? bucket.path : null;
+}
+
+// A first term that is a tracked path reads that path's history, the other
+// terms narrowing it; otherwise every term must be in the commit message.
+function commitRows(dir, raw) {
+    const tracked = git(dir, ['ls-files', '--', raw[0]]).trim() !== '';
+    const greps = (tracked ? raw.slice(1) : raw).map((t) => '--grep=' + t);
+    const args = ['log', '-i', '--fixed-strings', '--all-match', ...greps, '--format=%x1e%cs %h %s%x1f%(trailers:key=Fankeel-Task,valueonly)'];
+    if (tracked) args.push('--follow', '--', raw[0]);
+    const records = recordsDir(dir);
+    const rows = [];
+    for (const chunk of git(dir, args).split('\x1e')) {
+        if (!chunk.trim()) continue;
+        const [head, trailer = ''] = chunk.split('\x1f');
+        const m = /^(\S+) (\S+) ?(.*)$/.exec(head.trim());
+        if (!m) continue;
+        const task = trailer.trim().split(/\r?\n/)[0];
+        const linked = records && task && fs.existsSync(path.join(dir, ...records.split('/'), task));
+        rows.push({ date: m[1], kind: 'commit', where: m[2], text: cut(m[3]), around: [], link: linked ? '→ ' + records + '/' + task + '/' : null, page: false });
+    }
+    return rows;
+}
+
+function why(dir, raw) {
+    const terms = raw.map((t) => String(t).toLowerCase());
+    const rows = [];
+    for (const p of docsearch.pagesOf(dir, ROLES)) {
+        const r = pageRow(dir, p.rel, kindOf(p), terms);
+        if (r) rows.push(r);
+    }
+    for (const rel of briefs(dir)) {
+        const r = pageRow(dir, rel, 'brief', terms);
+        if (r) rows.push(r);
+    }
+    rows.push(...commitRows(dir, raw));
+    rows.sort((a, b) => (a.date === b.date ? Number(b.page) - Number(a.page) : a.date < b.date ? 1 : -1));
+    return rows;
+}
+
+function format(raw, rows, limit) {
+    const lines = ['why: ' + raw.join(' ') + ' — 最新在前；現行以外都是當時的紀錄'];
+    if (!rows.length) lines.push('沒有命中');
+    for (const r of rows.slice(0, limit)) {
+        lines.push([r.date || '----------', r.kind, r.where, r.text].join('  ') + (r.link ? '  ' + r.link : ''));
+        for (const a of r.around) lines.push('    ' + a);
+    }
+    if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
+    lines.push('沒掃的：聊天裡的決定');
+    return lines.join('\n');
+}
+
+function main(argv) {
+    const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true, options: OPTIONS });
+    for (const f of Object.keys(OPTIONS)) if (values[f] !== undefined && typeof values[f] !== 'string') fail('--' + f + ' needs a value.');
+    if (!positionals.length) fail('why.js <詞或路徑>... [--limit 20] [--project <dir>]');
+    const limit = values.limit === undefined ? LIMIT : Number(values.limit);
+    if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number above 0.');
+    const dir = path.resolve(values.project || process.cwd());
+    process.stdout.write(format(positionals, why(dir, positionals), limit) + '\n');
+}
+
+if (require.main === module) main(process.argv.slice(2));
+
+module.exports = { why, format };
