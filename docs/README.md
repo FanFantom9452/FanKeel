@@ -649,6 +649,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | SaaS 與網頁版 App 規則（11-09）的設計：saas 模組、--saas 載入、mobile-web 加 installable 小節 | `docs/99-archive/2026-11-09-saas-webapp-design-rules-design.md` — *built* |
 | 那份設計的 3 個 task | `docs/99-archive/2026-11-09-saas-webapp-design-rules.md` — *built* |
 | 畫面任務配方（11-09）的 5 個 task：screen-jobs 模組、kind 載入、survey 與 design 文件、jobBelow、job lint | `docs/99-archive/2026-11-09-screen-jobs.md` — *built* |
+| 設計規則依專案性質（11-10）的設計：universal、landing、app 三模組，users.md 的 nature: 決定載入 | `docs/99-archive/2026-11-10-design-rules-by-nature-design.md` — *built* |
+| 那份設計的 4 個 task | `docs/99-archive/2026-11-10-design-rules-by-nature.md` — *built* |
 | 外部審查處理（11-04）的 7 個 task：sensitive timeout、endOfRoute、inject 走鎖、brain git 封鎖、budget 看手機、文字修正、dist sparse-checkout | `docs/99-archive/2026-11-04-review-findings.md` — *built* |
 | 人離開的流程（11-05）的 10 個 task：registry leave／stopped、guard 硬停記 stopped、mod 標人答、resume 第三答案、band／Pane／手機回來摘要、task.js away、profile 與決定頁 | `docs/99-archive/2026-11-05-away-entrance.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |

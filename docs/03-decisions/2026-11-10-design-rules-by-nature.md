@@ -7,7 +7,7 @@ last_verified: 2026-11-10
 
 一句話：使用者地圖 `users.md` 宣告一行 `nature:`（tool、saas、app、landing，可多個），mockup 一律載 `universal.md`，再依畫面用途載 `operate.md` 或 `landing.md`，依性質載 `saas.md` 或 `app.md`。
 
-設計與計畫見 [design](../90-agent/plans/2026-11-10-design-rules-by-nature-design.md)、[plan](../90-agent/plans/2026-11-10-design-rules-by-nature.md)，判決見 [tiktok-ux-by-project-type](../90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md)。
+設計與計畫見 [design](../99-archive/2026-11-10-design-rules-by-nature-design.md)、[plan](../99-archive/2026-11-10-design-rules-by-nature.md)，判決見 [tiktok-ux-by-project-type](../90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md)。
 
 ## 決定
 

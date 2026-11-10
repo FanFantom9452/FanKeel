@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Design rules by project nature
