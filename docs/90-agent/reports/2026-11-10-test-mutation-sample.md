@@ -74,6 +74,42 @@ survived: tests/diagram-board.test.js — lib/board.js:119 (code)
 
 All 30 picks are `code` kind; this sample has no text-pin test, so there is nothing to classify as deliberate wording pin, replaceable by a behaviour test, or deletable.
 
+## Second sample and combined result
+
+A second batch of 30 test files was picked with seed 20261111, excluding every test file of the first batch and every mutated line already used, and run one pick at a time in a separate git worktree of the same HEAD, so no kill can come from another pick's mutation. A code target had its first `===` flipped to `!==` as in the first batch; a markdown target (a text-pin test) had one line blanked, because it has no `===` to flip. Each pick ran `node --test <file>` before and after and was restored each time. Two picks, tests/render-expect.test.js and tests/render-stress.test.js, were already red before any mutation and were dropped for the next spare.
+
+second batch kill rate: 12 of 30 (40%)
+combined kill rate: 18 of 60 (30%)
+
+The first batch killed 6 of 30 (20%). The two samples disagree, so 20% is not a stable figure: the second batch is above the 35% line fixed before the run, and the combined 30% is itself only the pooled rate of two different draws.
+
+Of the second batch, 24 picks were code and 6 were text-pin. The code picks killed 12 of 24 (50%); all 6 text-pin picks survived (chartroom-vendor, plan-skill-caps, init-auto-mode, design-rules-motion, explain-dispatch, design-rules-a11y), which is the first sign that tests pinning wording do not notice a deleted line. So the first batch's "all code" sample missed the group that kills least.
+
+Nobody has checked which of the 18 survivors are equivalent mutations (a flip that changes no behaviour, so no test could catch it) and which are real gaps; "survived" here only means the test stayed green.
+
+Tests of the second batch whose mutation survived:
+
+- `tests/plantasks-levels.test.js — lib/plantasks.js:97`
+- `tests/commit-trailer.test.js — scripts/commit.js:130`
+- `tests/chartroom-vendor.test.js — lib/chartroom/README.md:3`
+- `tests/station-mobile-others.test.js — lib/profile.js:151`
+- `tests/detail-cache.test.js — lib/detail.js:63`
+- `tests/plan-skill-caps.test.js — skills/fankeel-plan/SKILL.md:12`
+- `tests/suite-tap.test.js — lib/suite.js:84`
+- `tests/hook.test.js — lib/hook.js:54`
+- `tests/refs.test.js — lib/refs.js:56`
+- `tests/init-auto-mode.test.js — skills/fankeel-init/SKILL.md:12`
+- `tests/mobile-sources.test.js — lib/mobile.js:75`
+- `tests/source.test.js — scripts/docs-check.js:61`
+- `tests/gate-check-patrol.test.js — lib/todo.js:122`
+- `tests/station-jsqr-served.test.js — scripts/station.js:145`
+- `tests/design-rules-motion.test.js — skills/fankeel-design/rules/motion.md:9`
+- `tests/explain-dispatch.test.js — skills/fankeel-explain/SKILL.md:12`
+- `tests/design-rules-a11y.test.js — skills/fankeel-design/rules/a11y.md:9`
+- `tests/station-unreadable-copy.test.js — lib/gatereport.js:31`
+
+Both batches together describe 60 of the suite's test files, not the whole suite.
+
 ## Caveats
 
 - The mutation is only the first `===` of the target module. That is often a defensive type check (`typeof x === 'string'`) which a behaviour test may legitimately never exercise. A survivor means "no test pins this line", not "the test is useless".
