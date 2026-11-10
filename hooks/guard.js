@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -254,6 +254,32 @@ function main(raw) {
         if (controlled) {
             refuse('fankeel: ' + mine.stage + ' is a controlled stage — its stage '
                 + 'agent does the writing here, not the controller. Dispatch it, relay a path, ask.');
+            return;
+        }
+    }
+
+    // guard-14: the shell branch's `rules` stop by another tool. An Edit or
+    // Write onto a profile file — the project's .fankeel/profile.json or the
+    // machine's <configDir>/fankeel/profile.json — while this task is
+    // pre-answered asks, or is refused and queued while the user is away.
+    // Below the controlled-stage deny, which beats it as it does for a shell
+    // command. Only the queued deny is recorded: hooks/budget.js clears an
+    // approved ask's entry for a shell command only, so a recorded Edit ask
+    // would keep saying 停在… after it ran.
+    if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {
+        let stop = null;
+        try {
+            stop = preanswerFileStop(mine, targetOf(payload));
+        } catch (e) { /* housekeeping: the edit goes to the user's own rules */ }
+        if (stop) {
+            const away = Number.isFinite(mine.leavingAt);
+            process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: away ? 'deny' : 'ask', permissionDecisionReason: stop } }));
+            if (away) {
+                try {
+                    const extra = { cwd: payload.cwd, head: payload.cwd ? headAt(payload.cwd) : null, queued: true };
+                    registry.setStopped(root, payload.session_id, 'rules', payload.tool_name + ' ' + targetOf(payload), extra);
+                } catch (e) { /* housekeeping */ }
+            }
             return;
         }
     }

@@ -117,3 +117,33 @@ test('when the profile cannot be read, git push is still stopped', () => {
     assert.equal(out.hookSpecificOutput.permissionDecision, 'ask');
     assert.match(out.hookSpecificOutput.permissionDecisionReason, /push/);
 });
+
+// guard-15: git's four read subcommands name profile.json without writing it.
+// Drop the `git (?:diff|log|show|status)` alternative from PROFILE_READERS and
+// the first test here goes red.
+const GIT_READS = [
+    'git diff .fankeel/profile.json',
+    'git diff -- .fankeel/profile.json',
+    'git log -p .fankeel/profile.json',
+    'git log --oneline -- .fankeel/profile.json',
+    'git show HEAD:.fankeel/profile.json',
+    'git status --short .fankeel/profile.json',
+    'git.exe diff .fankeel/profile.json',
+];
+
+test('git diff, log, show and status of the profile pass while pre-answered', () => {
+    for (const c of GIT_READS) assert.equal(preanswerHit(PRE, c, MAIN), null, c);
+    assert.deepEqual(shell(seed(), GIT_READS[0]), {});
+});
+
+test('a git read that writes, a git verb that is no read, and git -C still stop', () => {
+    const only = { preanswer: { answers: {}, stops: ['rules'], at: 1 } };
+    for (const c of [
+        'git diff --output=.fankeel/profile.json HEAD~1',
+        'git show HEAD:.fankeel/profile.json > .fankeel/profile.json',
+        'git log -p .fankeel/profile.json | tee .fankeel/profile.json',
+        'git checkout HEAD -- .fankeel/profile.json',
+        'git add .fankeel/profile.json',
+        'git -C . diff .fankeel/profile.json',
+    ]) assert.equal(preanswerHit(only, c, MAIN), 'rules', c);
+});
