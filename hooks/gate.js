@@ -345,6 +345,28 @@ function plainUnprinted(root, payload, plain) {
     return 'fankeel: the user has not seen this gate\'s plain explanation. Print these lines in your reply, word for word, then ask again:\n' + plainLines(plain);
 }
 
+// handoff-3: a task with a `.fankeel/worktrees/<id8>` checkout (`mine.worktree`)
+// has its stage agent working there, and it writes its report to the same
+// `.fankeel/build/task-*/` path inside that checkout; the controller, `await.js`
+// and this hook read the main tree. When the worktree's copy is newer than the
+// main tree's (or the main tree has none), it is copied over, so the gate is
+// judged on the report the agent actually wrote. True when a copy was made.
+function adoptWorktreeReport(root, mine, file) {
+    const wt = mine && mine.worktree && typeof mine.worktree.path === 'string' ? mine.worktree.path : '';
+    if (!wt || !file) return false;
+    const rel = path.relative(path.resolve(root), path.resolve(file));
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+    const twin = path.join(root, wt, rel);
+    let from;
+    try { from = fs.statSync(twin); } catch (e) { return false; }
+    let to = null;
+    try { to = fs.statSync(file); } catch (e) { /* the main tree has none yet */ }
+    if (to && to.mtimeMs >= from.mtimeMs) return false;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.copyFileSync(twin, file);
+    return true;
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -382,6 +404,7 @@ function main(raw) {
         controlled = controlling(mine.stage, values);
         agents = agentsText(values);
         file = handoffPath(root, mine, mine.stage);
+        try { adoptWorktreeReport(root, mine, file); } catch (e) { /* housekeeping: the gate is judged on what is there */ }
         if (controlled) { const read = stageGate(root, mine, file); idsWarning = read.warning; gate = read.gate; }
         if (!gate) skip = skipReason({ stage: mine.stage, controlled, agents, inflight: runningMark(mine, mine.stage), handoff: file });
     } catch (e) { /* housekeeping */ }
