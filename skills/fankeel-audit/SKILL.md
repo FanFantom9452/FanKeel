@@ -291,6 +291,15 @@ on what was picked.
 TODO entries point at plans — an entry's `link`, or a `TODO.md` line's. Moving a plan changes an address, so run
 `node <plugin>/scripts/todo-check.js` after anything moves.
 
+## Moving one bucket
+
+The sweep never changes a bucket's path; a misplaced bucket is reported, then
+asked. Once the user picks it:
+`node <plugin>/scripts/docs-move.js --bucket <from>=<to> --root <project>`
+`git mv`s that bucket, re-points the links and code spans that named it, and
+rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
+`plan` and `apply` (fankeel-init). Then run `docs-check.js`.
+
 ## Output
 
 ```
