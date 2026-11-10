@@ -319,9 +319,12 @@ function main(argv) {
     if (values.concurrency !== undefined && typeof values.concurrency !== 'string') return { text: 'suite: --concurrency needs a number of workers or a share between 0 and 1.', ok: false };
     const workers = values.concurrency !== undefined ? suite.concurrencyFor(values.concurrency) : values.command ? null : suite.concurrencyDeclared(tree);
     if (workers && workers.error) return { text: 'suite: ' + workers.error, ok: false };
+    const others = suite.aliveOthers(root, values.session).length;
+    const asked = workers ? workers.n : null;
+    const halved = suite.halveFor(asked, others);
     const coverage = values.coverage ? suite.coverageFiles(registry.claimsOf(data)) : null;
     const result = withLock({ session: values.session, tree, command: command || DAILY }, (env, held) => {
-        const opts = { lock: held, coverage, concurrency: workers ? workers.n : null };
+        const opts = { lock: held, coverage, concurrency: halved };
         return tiered
             ? suite.runDeclared(tree, 'daily', decl.daily, env, opts)
             : suite.retryOnce(tree, suite.runSuite(tree, command, env, opts), env, opts);
@@ -334,7 +337,7 @@ function main(argv) {
     const noFast = values.fast && !values.command && !fast && !tiered ? ' (no test:fast script — ran the whole suite)' : '';
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
-    const many = result.concurrency ? ' — workers: ' + result.concurrency : '';
+    const many = result.concurrency ? ' — workers: ' + result.concurrency + (others ? ' — halved for ' + others + ' other active session' + (others === 1 ? '' : 's') : '') : '';
     return { text: ownerLines(root, tree, file, result, values.session) + lineOf(result) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
 }
 
