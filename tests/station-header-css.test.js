@@ -20,3 +20,9 @@ test('the keel header styles the page title, the serve icon and hides the langua
 test('at phone width the keel mast hides the wordmark so the page title keeps its room', () => {
     assert.match(CSS, /@media \(max-width:480px\)\{\s*:root\[data-style=keel\] \.mast \.brand b\{display:none\}/);
 });
+
+test('at 305px the page title gets its own row and the language/theme frames close', () => {
+    assert.match(CSS, /@media \(max-width:480px\)\{[^@]*:root\[data-style=keel\] \.mast \.crumbs\{order:7;flex:1 1 100%\}/);
+    assert.match(CSS, /@media \(max-width:599px\)\{[^@]*header\.mast \.appear\{[^}]*border-radius:8px/);
+    assert.match(CSS, /@media \(max-width:599px\)\{[^@]*header\.mast \.langsw\{border-radius:8px\}/);
+});
