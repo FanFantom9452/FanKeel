@@ -618,6 +618,14 @@ test('the init block carries the station line when it is given one, and stays un
   assert.match(out, /<the station line, if any>/, 'the shape has a slot for it');
 });
 
+test('the init block tells the session to put a URL on its own line, never before CJK text or full-width punctuation', () => {
+  const out = renderInit({ sessionId: MINE });
+  assert.match(out, /^ {2}- URLs: own line or `<…>`, never before CJK text or full-width punctuation\.$/m);
+  const withStation = renderInit({ sessionId: MINE, station: { file: 'C:/Users/you/.claude/fankeel/station.html', live: 2, stale: 8, down: 131 } });
+  assert.match(withStation, /^ {2}- URLs: own line/m, 'the rule rides with the station line, where the url is printed');
+  assert.ok(sizeAtReference(withStation) < 1400, 'init with the rule and a station line is ' + sizeAtReference(withStation) + ' chars');
+});
+
 test('the init block warns once CLAUDE.md and MEMORY.md pass INPUT_WARN_TOKENS, and only then', () => {
   assert.equal(INPUT_WARN_TOKENS, 4000);
   const over = renderInit({ sessionId: MINE, input: { tokens: 4107 } });

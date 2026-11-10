@@ -944,7 +944,7 @@ test('a stage in station.link prints the path and page: line, the report only wi
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   const ruleOf = (stage, values) => controlFor(stage, Object.assign({ 'stage.agents': all }, values), { handoff: '/r/h.md' }).rules.find((r) => r.startsWith('Print a returned path'));
   const ALWAYS_TEXT = 'Print a returned path and any `page:` line and the report\'s text above its gate block, as written, then read /r/h.md';
-  const LINK_TEXT = 'Print a returned path and its `page:` line, else the report\'s text, then read /r/h.md';
+  const LINK_TEXT = 'Print a returned path and its `page:` line as written, else the report, then read /r/h.md';
   // No `station.link` in values: the builtin, every stage but audit.
   for (const stage of all) {
     const rule = ruleOf(stage, {});
@@ -957,7 +957,7 @@ test('a stage in station.link prints the path and page: line, the report only wi
   const without = { 'station.link': ['survey', 'design', 'build', 'verify', 'land'] };
   assert.ok(ruleOf('plan', without).startsWith(ALWAYS_TEXT), ruleOf('plan', without));
   assert.ok(ruleOf('build', without).startsWith(LINK_TEXT), ruleOf('build', without));
-  assert.ok(!ruleOf('build', without).includes('as written'), 'a linked stage has no unconditional report-text rule');
+  assert.ok(!ruleOf('build', without).includes('above its gate block'), 'a linked stage has no unconditional report-text rule');
   // An empty list is the old path-only block plus the report everywhere.
   for (const stage of all) assert.ok(ruleOf(stage, { 'station.link': [] }).startsWith(ALWAYS_TEXT), stage);
 });
