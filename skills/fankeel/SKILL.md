@@ -321,7 +321,7 @@ cost.
 
 For every registry on the machine rather than this one, the station. The
 `/fankeel` prompt detects and opens it, and the block's `station:` line names
-the served url — say it. There is nothing to invoke;
+the served url — say it on a line of its own, never before CJK text or 全形標點. There is nothing to invoke;
 [docs/station.md](../../docs/90-agent/reference/station.md) is the reference,
 and its table says what each ending of that line means.
 
