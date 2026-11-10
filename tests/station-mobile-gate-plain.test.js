@@ -39,9 +39,19 @@ test('phoneModel: a held plan gate carries its plain four parts as four lines', 
     assert.ok(p.gate.plain[3].includes(PLAIN.risk));
 });
 
-test('phoneModel: a gate block with no plain, or a part missing, carries no lines', () => {
-    assert.deepEqual(mobile.phoneModel(model(fixture(null), [held()]), SID, NOW, new Set(), look).gate.plain, []);
-    assert.deepEqual(mobile.phoneModel(model(fixture({ done: 'x' }), [held()]), SID, NOW, new Set(), look).gate.plain, []);
+test('phoneModel: a gate block with no plain carries no lines; a part missing drops only that line', () => {
+    const lines = (plain) => mobile.phoneModel(model(fixture(plain), [held()]), SID, NOW, new Set(), look).gate.plain;
+    assert.deepEqual(lines(null), []);
+    assert.deepEqual(lines({}), []);
+    assert.deepEqual(lines({ done: '  ', result: '' }), []);
+    const some = lines({ done: '讀者讀了六個 hook。', risk: '沒有未驗證的地方。' });
+    assert.equal(some.length, 2);
+    assert.ok(some[0].includes('讀者讀了六個 hook。'));
+    assert.ok(some[1].includes('沒有未驗證的地方。'));
+    assert.match(some[0], /^做了什麼：/);
+    const noDone = lines({ result: '測試全部通過。' });
+    assert.equal(noDone.length, 1);
+    assert.match(noDone[0], /^結果：測試全部通過。/);
 });
 
 const HOME = { host: 'h', at: NOW, gates: [], tasks: [], done: [] };
