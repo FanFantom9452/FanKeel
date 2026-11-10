@@ -26,6 +26,7 @@ const station = require('../lib/station.js');
 const live = require('../lib/live.js');
 const gates = require('../lib/gates.js');
 const replay = require('../lib/replay.js');
+const reap = require('../lib/reap.js');
 const { run, parse } = require('../lib/hook.js');
 
 // `spend[stage]` carries the parent's own `{requests, models}` and, when agents
@@ -130,6 +131,14 @@ function main(raw) {
 
     try {
         station.write({ configDir: live.liveConfigDir(), cwd: registry.launchRoot(payload), root, plugin: path.resolve(__dirname, '..') });
+    } catch (e) { /* housekeeping */ }
+
+    // Browsers render.js left behind (docs/90-agent/judgements/2026-11-10-agent-shell-residue.md),
+    // found by the fankeel-render- marker. The age floor keeps a render another
+    // session is running right now out of reach.
+    try {
+        const min = process.env.FANKEEL_REAP_MIN === undefined ? 15 : Number(process.env.FANKEEL_REAP_MIN);
+        reap.sweep({ minAgeMs: (Number.isFinite(min) ? min : 15) * 60000 });
     } catch (e) { /* housekeeping */ }
 }
 
