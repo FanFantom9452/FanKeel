@@ -52,3 +52,4 @@
 .wk-empty b{display:block;font-size:14px;color:var(--ink)}
 @media (max-width:999px){.wk-t col.rng{width:250px}.wk-where{display:none}:root[data-style=keel] .dcard.wk-list{position:relative;overflow-x:auto}}
 @media (prefers-reduced-motion:reduce){.wk *{transition:none!important}}
+@media (max-width:599px){.wk-copy .btn.go{min-height:44px}}

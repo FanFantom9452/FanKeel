@@ -2343,3 +2343,5 @@ body.focus{min-width:0}
 :root[data-style=keel] .sidenav a,:root[data-style=keel] .sidenav .navrow,:root[data-style=keel] .sidenav.hm-flat .navcat>a{min-height:44px;box-sizing:border-box}
 :root[data-style=keel] .mast .brand{min-width:44px}
 :root[data-style=keel] header.mast .appear{margin-left:4px}
+/* station-92: on a phone the theme cycle (already 44px, above) stands apart from the language switch. */
+@media (max-width:599px){:root[data-style=keel] header.mast .appear{margin-left:8px}}
