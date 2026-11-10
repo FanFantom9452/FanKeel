@@ -86,6 +86,20 @@ test('preanswerRules reads the snapshot, or null', () => {
     assert.equal(registry.preanswerRules({}), null);
 });
 
+test('leave and setPreanswer without rules store none (hook falls back to the profile); [] stays []', () => {
+    const { root } = seed(undefined);
+    const sid = MINE;
+    const read = () => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', sid + '.json'), 'utf8'));
+    registry.leave(root, sid, { build: 'Recommended' });
+    assert.equal(registry.preanswerRules(read()), null);
+    registry.leave(root, sid, { build: 'Recommended' }, []);
+    assert.deepEqual(registry.preanswerRules(read()), []);
+    registry.setPreanswer(root, sid, { build: 'Recommended' });
+    assert.equal(registry.preanswerRules(read()), null);
+    registry.setPreanswer(root, sid, { build: 'Recommended' }, []);
+    assert.deepEqual(registry.preanswerRules(read()), []);
+});
+
 test('task.js preanswer and away freeze the profile rules into the entry', () => {
     for (const verb of ['preanswer', 'away']) {
         const { root, cfg } = seed(undefined);
