@@ -122,3 +122,21 @@ test('the command prints the rows for --project and refuses no terms', () => {
     try { execFileSync(process.execPath, [SCRIPT, '--project', dir], { encoding: 'utf8' }); } catch (e) { code = e.status; }
     assert.equal(code, 1);
 });
+
+test('a failed git call is named on the closing line instead of reading as no hits', () => {
+    const dir = tmp('fankeel-why-nogit-');
+    put(dir, 'docs/x.md', '# x\n');
+    const rows = why(dir, ['zzz-nothing']);
+    assert.equal(rows.length, 0);
+    assert.ok(rows.notes.length > 0);
+    const out = format(['zzz-nothing'], rows, 20).split('\n');
+    assert.match(out[out.length - 1], /^沒掃的：git 紀錄（.+）、聊天裡的決定$/);
+});
+
+test('a bare directory word still gets its commit-message search, only a tracked file is a path', () => {
+    const dir = seed();
+    git(dir, ['commit', '-q', '--allow-empty', '-m', 'docs: reword the docs tone']);
+    const rows = why(dir, ['docs']);
+    assert.ok(rows.some((r) => r.kind === 'commit' && r.text === 'docs: reword the docs tone'));
+    assert.deepEqual(rows.notes, []);
+});

@@ -3,7 +3,7 @@
 
 // "Why is it like this": every page that records a moment — decisions, the
 // archive, plans, reports, judgements, records, TODO — plus the current pages,
-// the uncommitted ask briefs and git log, newest first, one row per hit with
+// the ask briefs and git log, newest first, one row per hit with
 // the line above and below it. No model is dispatched; the station's search
 // (lib/docsearch.js) keeps to current pages, this command is the way into the rest.
 
@@ -31,10 +31,14 @@ function fail(msg) {
     process.exit(1);
 }
 
-function git(dir, args) {
+// A failed call returns '' but leaves its reason in notes, so format() can say
+// the git log was not read instead of letting it pass for no hits.
+function git(dir, args, notes) {
     try {
-        return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+        return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
     } catch (e) {
+        const reason = String(e.stderr || e.message || 'git failed').trim().split(/\r?\n/)[0];
+        if (!notes.includes(reason)) notes.push(reason);
         return '';
     }
 }
@@ -118,16 +122,17 @@ function recordsDir(dir) {
     return bucket ? bucket.path : null;
 }
 
-// A first term that is a tracked path reads that path's history, the other
-// terms narrowing it; otherwise every term must be in the commit message.
-function commitRows(dir, raw) {
-    const tracked = git(dir, ['ls-files', '--', raw[0]]).trim() !== '';
+// A first term that is a tracked file reads that file's history, the other
+// terms narrowing it; otherwise every term must be in the commit message. A
+// directory or a bare word like docs is not a file, so it keeps its --grep.
+function commitRows(dir, raw, notes) {
+    const tracked = git(dir, ['ls-files', '--', raw[0]], notes).split(/\r?\n/).includes(raw[0].replace(/\\/g, '/'));
     const greps = (tracked ? raw.slice(1) : raw).map((t) => '--grep=' + t);
     const args = ['log', '-i', '--fixed-strings', '--all-match', ...greps, '--format=%x1e%cs %h %s%x1f%(trailers:key=Fankeel-Task,valueonly)'];
     if (tracked) args.push('--follow', '--', raw[0]);
     const records = recordsDir(dir);
     const rows = [];
-    for (const chunk of git(dir, args).split('\x1e')) {
+    for (const chunk of git(dir, args, notes).split('\x1e')) {
         if (!chunk.trim()) continue;
         const [head, trailer = ''] = chunk.split('\x1f');
         const m = /^(\S+) (\S+) ?(.*)$/.exec(head.trim());
@@ -150,8 +155,10 @@ function why(dir, raw) {
         const r = pageRow(dir, rel, 'brief', terms);
         if (r) rows.push(r);
     }
-    rows.push(...commitRows(dir, raw));
+    const notes = [];
+    rows.push(...commitRows(dir, raw, notes));
     rows.sort((a, b) => (a.date === b.date ? Number(b.page) - Number(a.page) : a.date < b.date ? 1 : -1));
+    rows.notes = notes;
     return rows;
 }
 
@@ -163,7 +170,8 @@ function format(raw, rows, limit) {
         for (const a of r.around) lines.push('    ' + a);
     }
     if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
-    lines.push('沒掃的：聊天裡的決定');
+    const notes = rows.notes || [];
+    lines.push('沒掃的：' + (notes.length ? 'git 紀錄（' + notes.join('；') + '）、' : '') + '聊天裡的決定');
     return lines.join('\n');
 }
 
