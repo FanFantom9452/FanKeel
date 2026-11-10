@@ -442,8 +442,8 @@ shapes it supports; `verify`'s one entry, keyed `security.local`, is a plain
 filter like the mockup rule. `design`'s mockup rule is the plain filter: one entry,
 keyed `design.mockup`, in the block only when a frontend project names a
 model and gone at `false`. `land`'s archive-plan rule takes the other shape
-instead of a filter: two `when` entries, keyed `land.archivePlan` and
-`!land.archivePlan`, so the sentence itself reads differently depending on
+instead of a filter: three `when` entries, keyed `land.archivePlan=true`,
+`!land.archivePlan` and `land.archivePlan=cited`, so the sentence itself reads differently depending on
 whether the profile already answered, rather than a token filling a blank
 in one shared sentence.
 

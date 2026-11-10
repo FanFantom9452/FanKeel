@@ -477,7 +477,7 @@ Three more things the tree states about itself:
   (`scripts/archive.js:108-118`, the class at `:116`).
 - `docs.json` may carry `completions`, the page where TODO.md mode keeps
   completions; without it the default is
-  `docs/90-agent/reference/todo-completions.md` (`lib/todo.js:173-180`).
+  the page held in `COMPLETIONS_PAGE` (`lib/todo.js:168`, `lib/todo.js:173-180`).
 - `node scripts/docs-move.js --bucket <from>=<to>` moves one declared bucket and
   rewrites its row, leaving the preset alone (`scripts/docs-move.js:8`, `:15`).
 
