@@ -350,3 +350,27 @@ test('pendingFor returns the follow-up for an answer outside every option, and n
     fs.appendFileSync(old, '\n' + sectionOf(rows, '分支外 — 第二次 /fankeel-ask 帶 --record ' + old, '2026-10-31T11:00:00.000Z'));
     assert.equal(pendingFor(root, A), null);
 });
+
+// A judge that writes option codes ("D 加 C") asks a question the user cannot
+// read: every field a person sees is checked for a lone A–H letter.
+test('problem sends back an option code and names the field and the word', () => {
+    const codes = doc(question({ q: '先做哪一步？', options: [
+        opt('只做暫存夾', { assumed: true }),
+        opt('現在加 warn → 第一步變成 D 加 B'),
+    ] }));
+    assert.equal(problem(parse(codes)), '第1題：→ 的 "D"');
+    const inLabel = doc(question({ options: [opt('D 加 C', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(inLabel)), '第1題：label 的 "D"');
+    const inPro = doc(question({ options: [opt('留著', { assumed: true, pro: '和 C 一致' }), opt('拿掉')] }));
+    assert.equal(problem(parse(inPro)), '第1題：pro 的 "C"');
+    const inQ = doc(question({ q: '選項 B 要不要留？', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(inQ)), '第1題：q 的 "B"');
+    const inReason = doc(question({ reason: '（B）只有你知道', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(inReason)), '第1題：reason 的 "B"');
+});
+
+test('problem lets plain Chinese, words like API and code spans through', () => {
+    assert.equal(problem(parse(doc(Q1(), Q2()))), null);
+    const ok = doc(question({ q: '要不要改 API 的 `A` 欄？', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(ok)), null);
+});

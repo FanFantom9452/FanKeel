@@ -310,3 +310,16 @@ test('option label, branch and answer text reach the badge and summary escaped',
     assert.ok(out.includes('你的回答：&lt;b&gt;zz&lt;/b&gt; · 分支外'));
     assert.ok(!out.includes('<b>'));
 });
+
+// A judgement page explains the fankeel words it still uses, and only those.
+test('the glance lists only the fankeel terms the page uses', async () => {
+    const withTerm = '\nask human:\n  - q: 要不要加 guard？\n    option: 加 (assumed)\n      pro: 先擋下\n      con: 可能誤擋\n'
+        + '    option: 不加 → 維持現狀\n      pro: 簡單\n      con: 沒人擋\n    reason: 只有你知道\n';
+    const html = await pageOf(ANSWER + withTerm, {});
+    const line = html.match(/<p class="terms">名詞：([^<]*)<\/p>/);
+    assert.ok(line, 'no terms line');
+    assert.ok(line[1].startsWith('guard＝'));
+    assert.ok(!/scratch|worktree|transcript/.test(line[1]), 'lists a term the page does not use');
+    const plain = await pageOf(ANSWER + withTerm.replace(/guard/g, '檢查'), {});
+    assert.ok(!plain.includes('名詞：'), 'a page without terms has no terms line');
+});

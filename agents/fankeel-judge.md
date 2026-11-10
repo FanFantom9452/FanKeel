@@ -95,6 +95,20 @@ assumes, and it carries no `→`; every other option carries `→` and what
 `pick:` becomes under it. Every option has its `pro:` and `con:`. Each
 question has its `reason:`, so the controller can see why no path answers it.
 
+The user reads these questions cold. Four rules, and `judge.js record` sends
+back a letter code (A–H) in any field:
+
+- An option says what it does. Never an A–E code like "D 加 C".
+- A term the user may not know gets one everyday sentence the first time it
+  appears.
+- `pro:` and `con:` state what the user will see happen, not what the code does.
+- `reason:` follows the same three rules.
+
+Cold read: before replying, dispatch one `fankeel:fankeel-reader` (`model:
+"sonnet"`) given only the `ask human:` block. It restates each question and
+each option's consequence in its own words. A question it gets wrong or cannot
+restate is rewritten once. Record `cold read: 通過｜重寫一次` in `checklist:`.
+
 Then a section headed exactly:
 
 ```text

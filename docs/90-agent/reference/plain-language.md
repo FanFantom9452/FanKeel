@@ -44,6 +44,8 @@ source_of_truth: lib/plain.js, lib/prose.js
 ## 完成紀錄` 以下的段落，回報 `long-sentence`、`bare-code` 與 `stock-opener`（句首用「值得注意的是」「Notably」這類套語）。
 - docs-check：audience 是 human 的決策頁，last_verified 不早於 2026-10-10（`DECISION_RULE_FROM`）時，同樣查句長與代號，另查 `decision-shape`：開頭一句「一句話」結論，並有「決定／為什麼／放棄了什麼」三個標題。舊頁改動時把日期改到當天，就會被查。
 
+這些規則也套到判官回覆的 `ask human:`：選項不用 A–H 代號，`judge.js record` 會退回。
+
 程式碼片段（反引號裡的字）與連結的目標不算句子，也不算代號：寫在 code 裡的名字是引用，不是稱呼。
 
 句子的切點是 `。！？；|`，以及後面接空白的 `. ! ? ;`。
