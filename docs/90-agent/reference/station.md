@@ -244,11 +244,11 @@ an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
 outside this file
-(`scripts/station.js:1561`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
+(`scripts/station.js:1560`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:1669`, `hidden by station.hide`), but names none of
+(`scripts/station.js:1668`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
@@ -832,14 +832,14 @@ a session's own screen hides it.
 Each session is a compact `.cr` row: `cr-1` holds its title and time, `cr-2` its project, stage and status chip,
 and a row with more to show (the latest line, the background list) has a `cr-x` expander beside it
 (`assets/station/mobile.js:668`, `function card(x, at, u, kind, m) {`;
-`assets/station/mobile.css:729`, `.cr-x{display:grid;place-items:center;width:48px;`).
+`assets/station/mobile.css:730`, `.cr-x{display:grid;place-items:center;width:48px;`).
 A held gate is a one-button card, `open-gate`, with the question in two lines and nothing answered on the list;
 it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
 a close button and 送出答案
 (`assets/station/mobile.js:696`, `function askCard(x, m, at, u) {`;
 `assets/station/mobile.js:772`, `function askSheet(x, g, u) {`).
 送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`assets/station/mobile.js:2099`, `var UNDO_S = 5;`).
+(`assets/station/mobile.js:2101`, `var UNDO_S = 5;`).
 Every row carries the computer it is on (`machine`);
 while more than one computer is listed, Session and RC 對話 have filter chips under the title,
 全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
@@ -863,13 +863,13 @@ and a 新增電腦 `repair` button
 `assets/station/mobile.js:887`, `function sheetHtml(m, at, u) {`).
 Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 The list header is `.ab.hd`
-(`assets/station/mobile.css:682`, `body.m .ab.hd{display:flex;align-items:center;gap:8px;min-height:56px;`),
+(`assets/station/mobile.css:683`, `body.m .ab.hd{display:flex;align-items:center;gap:8px;min-height:56px;`),
 and station.css's desktop `.pg` frame is cleared on the phone
 (`assets/station/mobile.css:369`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1372`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:360`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1410`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1711`, `function via(R) {`). A chat
+A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1374`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:360`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1412`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1713`, `function via(R) {`). A chat
 whose session is at a gate pins the gate's question under the header, with a
 button to the options (`assets/station/mobile.js:1201`, `function gpinHtml(p, at, u) {`;
-`assets/station/mobile.js:1394`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
+`assets/station/mobile.js:1396`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
 and the last report message is folded to about six lines until
 `展開完整報告` is pressed (`assets/station/mobile.js:930`,
 `var fold = function (i) { return p.state === 'gate' && i === lastAi …`;
