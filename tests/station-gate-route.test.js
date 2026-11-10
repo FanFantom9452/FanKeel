@@ -49,14 +49,14 @@ test('#/s/<id>/gate parses to the gate tab, and an unknown tab still falls back 
     assert.deepEqual(V.parseHash('#/s/aaaa1111-0000/gates'), { view: 'session', id: 'aaaa1111-0000', tab: 'timeline' });
 });
 
-test('the gate tab is the last, and wears the hatch only at survey, design, build or land with that stage\'s report', () => {
-    for (const stage of ['survey', 'design', 'build', 'land']) {
+test('the gate tab is the last, and wears the hatch only at a stage with a gate page and that stage\'s report', () => {
+    for (const stage of ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land']) {
         const x = { rows: [], events: [], tasks: [], gate: GATE(stage) };
         assert.match(V.tabsHtml({ id: 's1', stage, gateAt: 1 }, 'gate', x),
             /<a href="#\/s\/s1\/gate" class="on" aria-current="page">關卡<i class="hatchsw pv-tabgate" aria-label="等你回答"><\/i><\/a><\/nav>$/, stage);
     }
     const quiet = /<a href="#\/s\/s1\/gate">關卡<\/a><\/nav>$/;
-    assert.match(V.tabsHtml({ id: 's1', stage: 'verify', gateAt: 1 }, 'timeline', { rows: [], events: [], tasks: [], gate: GATE('verify') }), quiet, 'verify has no gate page');
+    assert.match(V.tabsHtml({ id: 's1', stage: 'init', gateAt: 1 }, 'timeline', { rows: [], events: [], tasks: [], gate: GATE('init') }), quiet, 'init has no gate page');
     assert.match(V.tabsHtml({ id: 's1', stage: 'build', gateAt: 1 }, 'timeline', { rows: [], events: [], tasks: [], gate: GATE('design') }), quiet, 'another stage\'s report');
     assert.match(V.tabsHtml({ id: 's1', stage: 'build', gateAt: 1 }, 'timeline', { rows: [], events: [], tasks: [], gate: { error: 'none', stage: 'build', path: 'p' } }), quiet, 'no report yet');
     assert.match(V.tabsHtml({ id: 's1', stage: 'build', gateAt: 1 }, 'timeline', null), quiet, 'no detail yet');

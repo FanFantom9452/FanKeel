@@ -13,7 +13,7 @@
         // and build compact, design and land richer — under the plan tab's banner
         // while `gateAt` says the session waits at that stage's gate. Pure, and no listener:
         // nothing on it changes without a redraw.
-        function gateStage(st) { return ['survey', 'design', 'build', 'land'].indexOf(st) >= 0; }
+        function gateStage(st) { return ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'].indexOf(st) >= 0; }
         // Waiting is the registry's `gateAt` stamp (lib/registry.js `gateOpen`) or a
         // pending file with questions: a group brain's build-g<N>.md lands mid-build.
         function gateAt(s, g) {
@@ -216,15 +216,77 @@
                 }).join('') + '</ul>' : '') + (side ? '<div class="gv-side">' + side + '</div>' : '') + '</div>';
             return { counts: counts, body: body };
         }
+        // The gate block's own `plain` (done, result, decide, risk): what the AI did
+        // and what it asks the user to decide. Every stage's gate carries it, and
+        // the page opens with it; '' when the block holds none.
+        function gatePlain(plain) {
+            if (!plain || typeof plain !== 'object') return '';
+            var rows = [['done', loc('det.plainDone', '做了什麼')], ['result', loc('det.plainResult', '結果')],
+                ['decide', loc('det.plainDecide', '要你決定')], ['risk', loc('det.plainRisk', '沒驗過或風險')]]
+                .filter(function (k) { return typeof plain[k[0]] === 'string' && plain[k[0]]; });
+            if (!rows.length) return '';
+            return '<section class="gv-plain" data-block="gate-decisions" aria-label="' + loc('det.gateDecisions', 'AI 的決策') + '">'
+                + rows.map(function (k) { return '<h3>' + k[1] + '</h3><p>' + gateText(plain[k[0]]) + '</p>'; }).join('') + '</section>';
+        }
+        // The plan gate: the task table (lib/gatereport.js, the report's lines) beside each task's dispatch
+        // line from the plan file, what the plan struck and why, and its risks.
+        function gatePlan(p) {
+            var tasks = p.tasks || [];
+            var dec = p.decisions || null;
+            var disp = {};
+            ((dec && dec.tasks) || []).forEach(function (t) { disp[t.n] = t.dispatch; });
+            var struck = (dec && dec.struck) || [];
+            var risks = (dec && dec.risks) || [];
+            var counts = '<li>' + loc('det.gateNTasks', '<b>{n}</b>個 task', { n: tasks.length }) + '</li>'
+                + (struck.length ? '<li>' + loc('det.gateNStruck', '<b>{n}</b>條劃掉', { n: struck.length }) + '</li>' : '')
+                + (risks.length ? '<li>' + loc('det.gateNRisks', '<b>{n}</b>項風險', { n: risks.length }) + '</li>' : '');
+            var tbl = tasks.length ? '<table class="gv-tbl"><thead><tr><th scope="col">task</th><th scope="col">' + loc('det.gateColFile', '檔') + '</th><th scope="col">'
+                + loc('det.gateColDispatch', '派工') + '</th></tr></thead><tbody>' + tasks.map(function (t) {
+                    return '<tr><td><span class="pv-num">' + esc(t.n) + '</span> ' + gateText(t.name) + '</td><td>' + (t.files || []).map(function (f) {
+                        return '<code class="gv-path">' + esc(f) + '</code>';
+                    }).join(' ') + '</td><td class="pv-disp">' + gateDisp(disp[t.n]) + '</td></tr>';
+                }).join('') + '</tbody></table>' : '';
+            var body = gateSec(loc('det.gateSecTasks', '任務'), tasks.length, tbl)
+                + gateSec(loc('det.gateSecStruck', '劃掉的項目'), struck.length, gateKv(struck.map(function (x) { return [gateText(x.promise), gateText(x.why)]; })))
+                + gateSec(loc('det.gateSecRisks', '風險'), risks.length, risks.length ? '<ul class="gv-open">' + risks.map(function (x) { return '<li>' + gateText(x) + '</li>'; }).join('') + '</ul>' : '')
+                + gateKv([['constraints', gateText(p.constraints)], ['lint', gateText(p.lint)], ['reviewer', gateText(p.reviewer)]], 'gv-checks');
+            return { counts: counts, body: body };
+        }
+        // The verify gate: each claim held or did not, then the docs, fixed and adversary lines.
+        function gateVerify(p) {
+            var claims = p.claims || [];
+            var failed = claims.filter(function (c) { return !c.held; }).length;
+            var counts = '<li>' + loc('det.gateNClaims', '<b>{n}</b>項要驗', { n: claims.length }) + '</li>'
+                + (failed ? '<li>' + loc('det.gateNNotHeld', '<b>{n}</b>項沒成立', { n: failed }) + '</li>' : '');
+            var rows = claims.length ? '<ul class="gv-rows">' + claims.map(function (c) {
+                return '<li><code class="gv-path' + (c.held ? '' : ' gv-red') + '">' + (c.held ? 'held' : 'did not hold') + '</code><span>' + gateText(c.what) + '</span></li>';
+            }).join('') + '</ul>' : '';
+            var body = gateSec(loc('det.gateSecClaims', '驗了什麼'), claims.length, rows)
+                + gateKv([['docs', gateText(p.docs)], ['fixed here', gateText(p.fixed)], ['adversary', gateText(p.adversary), 'warn']], 'gv-checks');
+            return { counts: counts, body: body };
+        }
+        // The audit gate: worst-first findings (a pair finding names what it disagrees with), then its keyed lines.
+        function gateAudit(p) {
+            var f = p.findings || [];
+            var counts = '<li>' + loc('det.gateNFindings', '<b>{n}</b>處發現', { n: f.length }) + '</li>';
+            var rows = f.length ? '<ul class="gv-rows">' + f.map(function (x) {
+                return '<li><code class="gv-path">' + esc(x.path) + '<small>:' + esc(x.line) + '</small></code><span>'
+                    + (x.against ? '× <code>' + esc(x.against) + '</code> ' : '') + gateText(x.what) + '</span></li>';
+            }).join('') + '</ul>' : '';
+            var body = gateSec(loc('det.gateSecFindings', '發現'), f.length, rows)
+                + gateKv([['adversary', gateText(p.adversary)], ['pairs disagree', gateText(p.pairs)], ['prompt lens', gateText(p.promptLens)],
+                    ['routed', gateText(p.routed)], ['clean', gateText(p.clean)]], 'gv-checks');
+            return { counts: counts, body: body };
+        }
         function gateTabHtml(s, g, tasks) {
             var stage = g && g.stage ? g.stage : s && s.stage ? s.stage : '';
-            // lib/gatereport.js reads no report at plan, verify or audit: none is not missing there.
-            if (!g && !gateStage(stage)) return '<p class="pv-empty">' + loc('det.gateNoPage', '{s} 沒有關卡頁：這頁只列 survey、design、build、land 的 gate 報告；plan 的 gate 在「計畫」tab。', { s: esc(stage) }) + '</p>';
+            if (!g && !gateStage(stage)) return '<p class="pv-empty">' + loc('det.gateNoPage', '{s} 沒有關卡頁：這頁列 survey、design、plan、build、verify、audit、land 各站的 gate 報告。', { s: esc(stage) }) + '</p>';
             if (!g || g.error === 'none') return '<p class="pv-empty">' + loc('det.gateNone', '這個 session 還沒寫出 {s} 的 handoff。stage 走到 gate 時，這裡列出它的報告。', { s: esc(stage) }) + '</p>';
             if (g.error) return '<p class="pv-empty err">' + loc('det.gateUnreadable', '讀不到 {p}：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。', { p: '<code>' + esc(g.path) + '</code>' }) + '</p>';
             var p = g.parts || {};
             var drawn = g.stage === 'survey' ? gateSurvey(p) : g.stage === 'design' ? gateDesign(p, s) : g.stage === 'build' ? gateBuild(p, planNewest(tasks))
-                : g.stage === 'land' ? gateLand(p, s) : { counts: '', body: '' };
+                : g.stage === 'land' ? gateLand(p, s) : g.stage === 'plan' ? gatePlan(p) : g.stage === 'verify' ? gateVerify(p)
+                : g.stage === 'audit' ? gateAudit(p) : { counts: '', body: '' };
             var q = g.gate && g.gate.questions && g.gate.questions[0] ? g.gate.questions[0].question : '';
             var src = '<div class="srcline pv-src" title="' + esc(g.path) + '">' + esc(g.path) + '</div>';
             var counts = drawn.counts ? '<ul class="pv-counts">' + drawn.counts + '</ul>' : '';
@@ -235,12 +297,13 @@
                     + counts + src
                     + '<p class="pv-where"><i class="hatchsw" aria-hidden="true"></i><span>' + loc('det.planWhere', '回答在 Claude Desktop 那邊給；這頁只讓你看清楚要核准什麼，不收答案。') + '</span></p></div>'
                 : '<div class="pv-hd" data-block="gate-head">' + src + counts + '</div>';
-            return head + '<div class="gv-body" data-block="gate-' + esc(g.stage) + '">' + drawn.body + gateRest(p.rest) + '</div>';
+            return head + '<div class="gv-body" data-block="gate-' + esc(g.stage) + '">' + gatePlain(g.gate && g.gate.plain) + drawn.body + gateRest(p.rest) + '</div>';
         }
         function gateTab(s, x) { return gateTabHtml(s, x.gate, x.tasks); }
         return {
             gateStage: gateStage, gateAt: gateAt, gateText: gateText, gateSec: gateSec, gateKv: gateKv, gateRest: gateRest,
             gateList: gateList, gatePatrol: gatePatrol, gateSurvey: gateSurvey, gateDisp: gateDisp, gateDesign: gateDesign,
+            gatePlain: gatePlain, gatePlan: gatePlan, gateVerify: gateVerify, gateAudit: gateAudit,
             gateBuild: gateBuild, gateTime: gateTime, gateLand: gateLand, gateTabHtml: gateTabHtml, gateTab: gateTab
         };
     }

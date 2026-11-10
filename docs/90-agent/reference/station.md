@@ -376,9 +376,10 @@ stage's report, a banner in the 計畫 tab's style carries the gate's question,
 or `det.gateNoQ` where the report has no `json gate` question to read, and the
 tab's label wears the hatch; away from it, a group brain's report mid-build
 included, a head carries the report's path and counts. No report yet, and a
-report that will not open, each say so; at plan, verify or audit
-`det.gateNoPage` says that stage has no gate page and that plan's is the 計畫
-tab. The `page:` line `scripts/await.js` prints on a survey, design, build or
+report that will not open, each say so; a stage with no gate page (any stage
+but survey, design, plan, build, verify, audit and land) gets `det.gateNoPage`
+saying so; plan, verify and audit draw their own report and the gate's `plain`
+four parts like the other four. The `page:` line `scripts/await.js` prints on a survey, design, build or
 land handoff, when a station is serving and not for a group brain's, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the session holding
 the gate to open it in a browser pane first.
 

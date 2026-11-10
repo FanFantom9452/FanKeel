@@ -167,9 +167,13 @@ test('at the gate with no gate question to read, the banner says so instead of a
 });
 
 test('a stage with no gate page says so rather than that its handoff is missing', () => {
-    const html = V.gateTabHtml({ stage: 'verify' }, null, []);
-    assert.equal(html, '<p class="pv-empty">verify 沒有關卡頁：這頁只列 survey、design、build、land 的 gate 報告；plan 的 gate 在「計畫」tab。</p>');
+    const html = V.gateTabHtml({ stage: 'init' }, null, []);
+    assert.equal(html, '<p class="pv-empty">init 沒有關卡頁：這頁列 survey、design、plan、build、verify、audit、land 各站的 gate 報告。</p>');
     assert.doesNotMatch(html, /還沒寫出/);
+});
+
+test('verify, plan and audit are stages with a gate page: no report yet says the handoff is missing', () => {
+    for (const stage of ['plan', 'verify', 'audit']) assert.match(V.gateTabHtml({ stage }, null, []), /還沒寫出/);
 });
 
 test('a report at the session\'s own stage draws the banner only while the session waits at that gate', () => {
