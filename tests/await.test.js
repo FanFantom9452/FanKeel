@@ -537,7 +537,7 @@ test('plan page: an answering station puts the session\'s plan tab on a second l
     try {
         const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
         assert.match(lines[0], new RegExp('^handoff ' + f.task + '/plan\\.md — '));
-        assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/plan');
+        assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate');
         assert.match(lines[2], /^no questions: /);
         assert.equal(lines.length, 3);
     } finally {
@@ -564,7 +564,7 @@ test('gate page: a land-stage handoff from an answering station prints the sessi
     }
 });
 
-test('gate page: survey, design and build print the gate tab; verify and audit print the handoff line alone', async () => {
+test('gate page: every stage prints the gate tab', async () => {
     const s = await station();
     try {
         for (const stage of ['survey', 'design', 'build', 'verify', 'audit']) {
@@ -572,8 +572,7 @@ test('gate page: survey, design and build print the gate tab; verify and audit p
             at(path.join(f.task, stage + '.md'), Date.now());
             serveRecord(f.config, s);
             const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
-            if (stage === 'verify' || stage === 'audit') assert.equal(lines.length, 2, stage + ': ' + lines.join(' | '));
-            else assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate', stage);
+            assert.equal(lines[1], 'page: ' + s.url + 'f/' + SID + '/gate', stage);
         }
     } finally {
         await s.close();

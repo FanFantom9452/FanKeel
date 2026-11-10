@@ -193,12 +193,12 @@ function lineFor(state, o, commitFile) {
 }
 
 // gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md): a stage
-// that stops at a gate the station draws gets its focus page, `/f/<id>/<tab>` — the plan tab for
-// plan, the gate tab for survey, design, build and land — with a station
+// that stops at a gate the station draws gets its focus page, `/f/<id>/<tab>` — the gate tab
+// for every stage — with a station
 // answering (the record in `<configDir>/fankeel/serve.json`, probed for half a
-// second), on a line of its own. No record, no answer, verify or audit, a
+// second), on a line of its own. No record, no answer, a
 // group brain's report, or a workflow hand-over: nothing more.
-const PAGE_TAB = { survey: 'gate', design: 'gate', plan: 'plan', build: 'gate', land: 'gate' };
+const PAGE_TAB = { survey: 'gate', design: 'gate', plan: 'gate', build: 'gate', verify: 'gate', audit: 'gate', land: 'gate' };
 // Said on the handoff line itself, so the controller's block only has to
 // print the page line beside the path (the block sits at its 2400 cap).
 const PAGE_OPEN = ' Open its `page:` line below in a browser pane first, if you have one.';
