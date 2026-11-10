@@ -303,8 +303,7 @@ function addTodo(file, entry) {
 // 記成 TODO where the project keeps entry files: the entry is written through
 // `lib/todo.js`'s `add`, the one writer, with the body the form sent, and the
 // same before-and-after `check()` on the project directory decides — a
-// problem the folder has now that it did not have before (a `thin body`, a
-// dead link) is the refusal, and the file comes out again.
+// problem the folder has now that it did not have before (a dead link; a `thin body` is only a warning now) is the refusal, and the file comes out again.
 function addTodoFile(dir, text, link, body) {
     if (!String(text || '').trim()) return { status: 400, text: 'empty entry — nothing to write' };
     const key = (p) => p.kind + '\n' + p.detail;

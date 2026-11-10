@@ -81,9 +81,6 @@ test('POST /todo in folder mode writes an entry file with its body and no TODO.m
         const dead = await post({ text: 'x', link: 'docs/nope.md', body: BODY });
         assert.deepEqual([dead.status, dead.text.startsWith('dead link — docs/nope.md')], [400, true]);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a refused entry leaves no file');
-        const thin = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: 'too short' });
-        assert.deepEqual([thin.status, thin.text.startsWith('thin body — ')], [400, true]);
-        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a thin body leaves no file');
         const ok = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: BODY });
         assert.equal(ok.status, 201);
         assert.equal(ok.text.trim(), 'station-1');

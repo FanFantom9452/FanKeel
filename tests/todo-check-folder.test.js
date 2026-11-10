@@ -32,6 +32,7 @@ const git = (dir, args, when) => execFileSync('git', ['-c', 'user.name=t', '-c',
 });
 const problems = (dir) => check.check(path.join(dir, 'TODO.md')).problems;
 const kinds = (dir) => problems(dir).map((p) => p.kind);
+const warnings = (dir) => check.check(path.join(dir, 'TODO.md')).warnings;
 
 test('with a todo folder the folder alone is clean, and a root TODO.md is refused', () => {
   const dir = root();
@@ -55,15 +56,20 @@ test('--migrate on a folder root says nothing to migrate, and still checks', () 
   assert.equal(out.ok, true);
 });
 
-test('an open entry needs a body of 200 characters; a done one needs none', () => {
+test('an open entry under 200 characters is a thin body warning, never a problem; a done one raises none', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'thin', description: 'thin one', state: 'decision', body: 'b'.repeat(199) });
   lib.add(dir, { label: 'a', title: 'full', description: 'full one', state: 'decision', body: BODY });
   lib.add(dir, { label: 'a', title: 'shut', description: 'shut one', state: 'ready' });
   lib.close(dir, 'a-3', { sha: 'abcdef1', at: '2026-09-29' });
-  const got = problems(dir).map((p) => p.file + ' ' + p.kind);
-  assert.deepEqual(got, ['docs/todo/a-1.md thin body']);
-  assert.match(problems(dir)[0].detail, /^199 characters, at least 200/);
+  assert.deepEqual(problems(dir), []);
+  const got = warnings(dir);
+  assert.deepEqual(got.map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md thin body']);
+  assert.match(got[0].detail, /^199 characters, at least 200/);
+  const run = check.main(['--root', dir]);
+  assert.equal(run.ok, true, 'a warning does not fail the run');
+  assert.match(run.text, /warnings/);
+  assert.match(run.text, /docs\/todo\/a-1\.md:1 {2}thin body/);
 });
 
 // The 2026-10-08 migration wrote seventeen entries whose body is the template
@@ -103,20 +109,21 @@ test('a template head in the middle of a paragraph does not drop it', () => {
   assert.equal(check.reasonChars('見 要做成：這句話是原因', 'x'), Array.from('見 要做成：這句話是原因').length);
 });
 
-test('an open entry with only the template is reported as no reason', () => {
+test('an open entry with only the template is warned as no reason, not failed', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'template only', description: DESC, state: 'decision', body: TEMPLATE });
   lib.add(dir, { label: 'a', title: 'with a reason', description: 'has one', state: 'decision', body: TEMPLATE + '\n\n' + 'why '.repeat(60) });
-  assert.deepEqual(problems(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
-  assert.match(problems(dir)[0].detail, /^0 characters of reason/);
+  assert.deepEqual(problems(dir), []);
+  assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
+  assert.match(warnings(dir)[0].detail, /^0 characters of reason/);
 });
 
-test('the reason threshold is 200 characters: 199 is flagged, 200 is clean', () => {
+test('the reason threshold is 200 characters: 199 is warned, 200 is clean', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'short', description: DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(199) });
   lib.add(dir, { label: 'a', title: 'enough', description: DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(200) });
-  assert.deepEqual(problems(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
-  assert.match(problems(dir)[0].detail, /^199 characters of reason/);
+  assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
+  assert.match(warnings(dir)[0].detail, /^199 characters of reason/);
 });
 
 test('a done entry whose body is only the template raises no finding', () => {
@@ -137,11 +144,13 @@ test('frontmatter rules land on the entry file', () => {
   put('shut-1', { state: 'done', done: { at: '2026-09-29', sha: 'nope', disposition: 'done', session: '' } });
   put('Bad_Id', {});
   const got = problems(dir).map((p) => (p.file || '') + ' ' + p.kind);
-  for (const want of ['docs/todo/wide-1.md long title', 'docs/todo/odd-1.md bad state', 'docs/todo/wait-1.md undated',
+  for (const want of ['docs/todo/odd-1.md bad state', 'docs/todo/wait-1.md undated',
     'docs/todo/shut-1.md bad done', 'docs/todo/Bad_Id.md bad id']) {
     assert.ok(got.includes(want), want + ' not in ' + JSON.stringify(got));
   }
   const text = check.report(check.check(path.join(dir, 'TODO.md')));
+  assert.ok(!got.includes('docs/todo/wide-1.md long title'), 'a long title is not a problem');
+  assert.deepEqual(check.check(path.join(dir, 'TODO.md')).warnings.map((p) => p.file + ' ' + p.kind), ['docs/todo/wide-1.md long title']);
   assert.match(text, /docs\/todo\/wide-1\.md:1 {2}long title/);
 });
 

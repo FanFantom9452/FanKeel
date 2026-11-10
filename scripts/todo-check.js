@@ -293,6 +293,7 @@ function reasonChars(body, description) {
 function folderProblems(base, folder, loaded, disk) {
     const out = [];
     const on = (file, kind, detail) => out.push({ line: 1, file, kind, detail });
+    const warn = (file, kind, detail) => out.push({ line: 1, file, kind, detail, warn: true });
     if (disk !== null) {
         out.push({ line: 1, file: 'TODO.md', kind: 'hand TODO.md', detail: 'this project keeps its entries under ' + folder
             + '/, so a root TODO.md is read by nothing. Move its lines in — `todo.js migrate` into an empty folder,'
@@ -303,15 +304,15 @@ function folderProblems(base, folder, loaded, disk) {
         if (!STATES.includes(e.state)) on(e.file, 'bad state', '"' + e.state + '" — state is one of ' + STATES.join(', ') + '.');
         if (!e.title) on(e.file, 'no title', 'every entry carries a title, at most ' + MAX_TITLE_WIDTH + ' columns.');
         else if (width(e.title) > MAX_TITLE_WIDTH) {
-            on(e.file, 'long title', width(e.title) + ' columns, cap is ' + MAX_TITLE_WIDTH + ' — a CJK character counts two.');
+            warn(e.file, 'long title', width(e.title) + ' columns, cap is ' + MAX_TITLE_WIDTH + ' — a CJK character counts two.');
         }
         if (!e.description) on(e.file, 'no description', 'the description is the line the index shows.');
         if (e.state !== 'done' && bodyChars(e.body) < MIN_BODY_CHARS) {
-            on(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — where it came from'
+            warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — where it came from'
                 + ' (an incident, a session or a sha), what it should become, and what counts as done.');
         }
         if (e.state !== 'done' && bodyChars(e.body) >= MIN_BODY_CHARS && reasonChars(e.body, e.description) < MIN_BODY_CHARS) {
-            on(e.file, 'no reason', reasonChars(e.body, e.description) + ' characters of reason once the migration template and the description are taken out, at least '
+            warn(e.file, 'no reason', reasonChars(e.body, e.description) + ' characters of reason once the migration template and the description are taken out, at least '
                 + MIN_BODY_CHARS + ' — say why it is still open: the incident, session or sha it came from, and what done looks like.');
         }
         if (TIMED_STATES.includes(e.state) && !ISO.test(e.stamp)) {
@@ -548,11 +549,13 @@ function check(target, now) {
         ? [...new Set(found.map((e) => e.section))]
         : null;
     if (vocabulary) problems = problems.filter((p) => p.kind !== 'unclassified');
+    const warnings = problems.filter((p) => p.warn);
+    problems = problems.filter((p) => !p.warn);
     const counts = {};
     for (const name of SECTIONS) counts[name] = found.filter((e) => e.section === name).length;
     overdue.sort((a, b) => b.days - a.days);
     stale.sort((a, b) => b.days - a.days);
-    return { file, missing: false, count: found.length, counts, problems, overdue, stale, needsDecisionDue, vocabulary };
+    return { file, missing: false, count: found.length, counts, problems, warnings, overdue, stale, needsDecisionDue, vocabulary };
 }
 
 function report(result) {
@@ -577,6 +580,12 @@ function report(result) {
             + (result.problems.length === 1 ? '' : 's') + ' in ' + result.file, '');
         for (const p of result.problems) {
             lines.push('  ' + (p.file || result.file) + ':' + p.line + '  ' + p.kind + ' — ' + p.detail);
+        }
+    }
+    if (result.warnings && result.warnings.length) {
+        lines.push('', '  warnings — worth fixing, they do not fail the run:');
+        for (const w of result.warnings) {
+            lines.push('    ' + (w.file || result.file) + ':' + w.line + '  ' + w.kind + ' — ' + w.detail);
         }
     }
     // Below the verdict and outside it. These are not defects — a timing can
