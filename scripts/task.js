@@ -1842,19 +1842,23 @@ const WRITING_STAGES = ['build', 'verify', 'audit', 'land'];
 
 function cmdIntends(root, opts) {
     const id = requireSession(opts);
-    const given = opts.positional[0];
-    if (!given) fail('Give the plan or design file: intends <file> --session <id>');
-    let text = null;
-    try {
-        text = fs.readFileSync(path.resolve(given), 'utf8');
-    } catch (e) { /* named below */ }
-    if (text === null) fail('Cannot read ' + given);
+    const given = opts.positional;
+    if (!given.length) fail('Give the plan or design file: intends <file>... --session <id>');
+    const listed = [];
+    for (const file of given) {
+        let text = null;
+        try {
+            text = fs.readFileSync(path.resolve(file), 'utf8');
+        } catch (e) { /* named below */ }
+        if (text === null) fail('Cannot read ' + file);
+        const paths = /-design\.md$/.test(file)
+            ? plantasks.filedPaths(text)
+            : plantasks.parsePlan(text).tasks.flatMap((t) => t.modify.concat(t.test));
+        for (const p of paths) if (!listed.includes(p)) listed.push(p);
+    }
     const mine = registry.readSession(root, id);
     if (!mine || mine.active !== true) fail('No active entry for this session under ' + root);
 
-    const listed = /-design\.md$/.test(given)
-        ? plantasks.filedPaths(text)
-        : plantasks.parsePlan(text).tasks.flatMap((t) => t.modify.concat(t.test));
     const sub = registry.projectOf(mine).replace(/\\/g, '/').replace(/\/+$/, '');
     if (!registry.setIntends(root, id, listed.map((p) => (sub ? sub + '/' + p : p)))) fail('Could not write the entry.');
     const data = registry.readSession(root, id) || mine;
@@ -1864,7 +1868,7 @@ function cmdIntends(root, opts) {
         && live.isLive(liveState, o.sessionId, o.data && o.data.configDir));
     const pool = [{ data }].concat(alive);
     const held = registry.intendsOf(data);
-    const lines = ['fankeel — intends: ' + held.length + ' path' + (held.length === 1 ? '' : 's') + ' from ' + given];
+    const lines = ['fankeel — intends: ' + held.length + ' path' + (held.length === 1 ? '' : 's') + ' from ' + given.join(', ')];
     for (const other of alive) {
         const theirs = effectiveClaims(other.data, pool).concat(registry.intendsOf(other.data));
         const shared = overlapPaths(held, theirs);
@@ -1924,7 +1928,7 @@ const USAGE = [
     '                                    launching programs still ask',
     '  away [<stage>[=暫停]...]          leaving: this stage and every later gate take their',
     '                                    (Recommended) option, or the stages given; hard stops still ask',
-    '  intends <plan-or-design>          the files it names become this task\'s intends;',
+    '  intends <plan-or-design>...       the files they name become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
     '  todo --drop <entry-id>            this task no longer closes that TODO entry',
     '  down                              stand the task down; never deletes',
