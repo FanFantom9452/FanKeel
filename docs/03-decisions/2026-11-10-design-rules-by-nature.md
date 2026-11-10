@@ -14,7 +14,7 @@ last_verified: 2026-11-10
 - `rules/universal.md` 收 @ux_snacks、@ux_dose、@uxerflow 三個帳號共同的規則，每條標帳號，一律載入；和既有模組衝突時既有模組優先。
 - `rules/landing.md` 在 surface 是 persuade 時載入；只有 `nature: landing`、沒給 `--surface` 時預設就是 persuade。
 - `rules/app.md` 在 `nature:` 含 app、surface 不是 persuade 時載入，含 `### Native conventions` 一節（iOS 44pt、Android 48dp、系統返回、平台控制項）。這一節只當畫圖規則，截圖審查拍不到原生畫面，由人看。
-- `saas.md` 在 surface 是 operate 且 `nature:` 含 saas 時載入；`--saas` 保留給沒有 `nature:` 的地圖。
+- `saas.md` 在 surface 是 operate 且 `nature:` 含 saas 時載入；`--saas` 無論 `nature:` 寫什麼都會載入 saas.md。
 - 沒有 `nature:` 行的專案，載入清單和以前相同，只多一個 `universal`。
 
 ## 為什麼

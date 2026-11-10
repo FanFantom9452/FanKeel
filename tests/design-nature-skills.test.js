@@ -8,7 +8,7 @@ const path = require('node:path');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/\s+/g, ' ');
 
 test('the survey user map lists the nature: line, confirmed by the user', () => {
-    assert.match(read('skills/fankeel-survey/SKILL.md'), /`nature:` one line, any of `tool`, `saas`, `app`, `landing`, comma-separated, proposed from the repository and confirmed by the user/);
+    assert.match(read('skills/fankeel-survey/SKILL.md'), /`nature:` bare line, not a list item, any of `tool`, `saas`, `app`, `landing`, comma-separated, proposed from the repository and confirmed by the user/);
 });
 
 test('the design skill passes --nature and keeps --saas for a map with no nature:', () => {
