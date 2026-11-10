@@ -199,19 +199,47 @@ process.on('exit', () => {
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
 
+// `spawn` that settles instead of blocking: the event loop stays free, so the
+// --max timer in main() can end the run while a browser is still working.
+// `timeout` kills the child the way spawnSync's did (status null, `error` set).
+function run(browser, argv, timeout) {
+    return new Promise((resolve) => {
+        const child = spawn(browser, argv, { windowsHide: true, env: browserEnv(process.env) });
+        let stdout = '';
+        let stderr = '';
+        let error = null;
+        let settled = false;
+        const finish = (status) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve({ status, stdout, stderr, error });
+        };
+        const timer = setTimeout(() => {
+            error = new Error('timed out after ' + timeout + ' ms');
+            child.kill();
+        }, timeout);
+        child.stdout.setEncoding('utf8');
+        child.stderr.setEncoding('utf8');
+        child.stdout.on('data', (d) => { stdout += d; });
+        child.stderr.on('data', (d) => { stderr += d; });
+        child.on('error', (e) => { error = e; finish(null); });
+        child.on('close', (code) => finish(code));
+    });
+}
+
 // One screenshot and one DOM dump of `url`. `extra` goes in front of both
 // calls — `--user-data-dir=` for a role. A PNG left from an earlier run is
 // removed first, so "exited 0 but wrote nothing" cannot pass on a stale file.
-// Returns null, or `{ label, status, message }` for the first call that
-// failed: --config records it and goes on to the next cell, the one-page
-// mode exits on it.
-function shoot(browser, url, png, html, size, extra) {
+// Resolves to null, or `{ label, status, message }` for the first call that
+// failed; the one-page mode exits on it.
+async function shoot(browser, url, png, html, size, extra) {
     fs.rmSync(png, { force: true });
     const base = ['--headless=new', '--disable-gpu', ...extra];
-    const shot = spawnSync(browser, [...base, '--screenshot=' + png, '--window-size=' + size, url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
+    const shot = await run(browser, [...base, '--screenshot=' + png, '--window-size=' + size, url], 120000);
     if (shot.status !== 0) return { label: 'screenshot', status: shot.status || 1, message: shot.stderr || (shot.error && shot.error.message) || String(shot.status) };
     if (!fs.existsSync(png)) return { label: 'screenshot', status: 1, message: 'exited 0 but did not write ' + png };
-    const dump = spawnSync(browser, [...base, '--dump-dom', url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
+    const dump = await run(browser, [...base, '--dump-dom', url], 120000);
     if (dump.status !== 0) return { label: 'dump-dom', status: dump.status || 1, message: dump.stderr || (dump.error && dump.error.message) || String(dump.status) };
     fs.writeFileSync(html, dump.stdout);
     return null;
@@ -604,19 +632,22 @@ function main() {
     // exits having written nothing.
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-render-'));
     open.add(profileDir);
-    let err;
-    try {
-        err = shoot(browser, toUrl(target), png, html, args.size, ['--user-data-dir=' + profileDir]);
-    } finally {
-        collect(profileDir);
-        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
-    }
-    if (err) {
-        process.stderr.write('render: ' + err.label + ' failed: ' + err.message + '\n');
-        process.exit(err.status);
-    }
-    process.stdout.write(png + '\n');
-    process.stdout.write(html + '\n');
+    shoot(browser, toUrl(target), png, html, args.size, ['--user-data-dir=' + profileDir])
+        .finally(() => {
+            collect(profileDir);
+            fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+        })
+        .then((err) => {
+            if (err) {
+                process.stderr.write('render: ' + err.label + ' failed: ' + err.message + '\n');
+                process.exit(err.status);
+            }
+            process.stdout.write(png + '\n');
+            process.stdout.write(html + '\n');
+        }, (e) => {
+            process.stderr.write('render: ' + e.message + '\n');
+            process.exit(1);
+        });
 }
 
 if (require.main === module) main();
