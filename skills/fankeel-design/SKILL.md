@@ -109,8 +109,8 @@ agent file pins `opus`, and that is the floor. Pass `model` only when
 `design.mockup` names something other than `opus`. Visual design does not take
 `dispatch.floor`.
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
---project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas]`
-(`--surface` from the approach's mode, `--motion` when it changes motion, `--saas` when the screens belong to a SaaS product) and
+--project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>]`
+(`--surface` from the approach's mode, `--motion` when it changes motion, `--saas` only where users.md has no `nature:`) and
 copy each line's module path into the prompt, after [design-guide.md](design-guide.md). When the mockup
 returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
 response, each briefed with the mockup path, the served url and that module's

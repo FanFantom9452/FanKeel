@@ -288,6 +288,7 @@ checks, `render.json`'s pages and the navigation as it renders. Then write:
 - under the table, one line: `roles ↔ render.json: match`, or
   `roles ↔ render.json: missing <names>`.
 - `## Screens`: one line per screen, `- <screen> — kind: <kind>`, the kinds as `skills/fankeel-design/rules/screen-jobs.md` lists them; a screen of no listed kind has no `kind:`.
+- `nature:` one line, any of `tool`, `saas`, `app`, `landing`, comma-separated, proposed from the repository and confirmed by the user.
 
 A role is spelled as `render.json`'s `roles[].name`. A cell the code cannot
 answer says `unknown`: the problem a role comes to solve and the three
