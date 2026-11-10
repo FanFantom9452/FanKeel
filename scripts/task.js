@@ -837,7 +837,7 @@ function openingLines(root, id, data, values) {
 // gate moves the stage. The answer goes into `note`, which rides every prompt
 // until build's gate. docs/plans/2026-09-24-todo-clear.md, Task 2.
 function handsLines(root, data) {
-    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [])[0] || root;
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     const plan = newestPlan(projectRoot, data.started);
     if (!plan || plan.endsWith('-design.md')) return null;
     let text;
@@ -862,7 +862,7 @@ function handsLines(root, data) {
 // alone. A given `--render` was checked before this.
 function renderRefusal(root, data, opts, next) {
     const wt = worktreeOf(data);
-    const tree = wt ? path.resolve(root, wt.path) : docs.projectRootsFor(root, data.project ? [data.project] : [])[0] || root;
+    const tree = wt ? path.resolve(root, wt.path) : docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     // The default 1 MiB overflowed on a large tree, and the overflow read as
     // "git failed", so the page fell back to the claims unseen.
     const { base, git, top, stop } = renderScope(root, tree, { maxBuffer: 256 * 1024 * 1024 });
@@ -1034,7 +1034,7 @@ function cmdStage(root, opts) {
     // blocking: no git, no repo, a hook that refuses — the stage still changes.
     if (leaving) {
         try {
-            const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [])[0] || root;
+            const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
             const filed = require('./record.js').fileStageReport({ projectRoot, report: leaving, slug: path.basename(path.dirname(leaving)), stage: from });
             if (filed) line += NL + filed;
         } catch (e) { /* housekeeping: the stage has changed */ }
@@ -1196,14 +1196,14 @@ function cmdNext(root, opts) {
 // not the `--project` or `--claude-dir` this command was run with. `stage` and
 // `task` are run by the controller as `<verb> --session <id>`, with neither flag.
 function valuesOfRecord(root, data, opts) {
-    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [])[0] || root;
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     return profile.read(projectRoot, data.configDir || claudeDir(opts)).values;
 }
 
 // The project a profile belongs to: the registry root, or the directory
 // `--project` names under it, resolved the way the docs lookup resolves it.
 function projectRootFor(root, opts) {
-    const roots = docs.projectRootsFor(root, opts.project ? [opts.project] : []);
+    const roots = docs.projectRootsFor(root, opts.project ? [opts.project] : [], docs.warnOnce);
     return roots[0] || root;
 }
 
@@ -1721,7 +1721,7 @@ function cmdLand(root, opts) {
 
     const current = registry.readSession(root, id);
     if (!current || current.active !== true) fail('No active entry for this session under ' + root);
-    const projectRoot = docs.projectRootsFor(root, current.project ? [current.project] : [])[0] || root;
+    const projectRoot = docs.projectRootsFor(root, current.project ? [current.project] : [], docs.warnOnce)[0] || root;
     const why = suite.blocker(root, current, projectRoot);
     if (why) fail(why);
     // A run that was red before the green one land accepts is said here, by name.
