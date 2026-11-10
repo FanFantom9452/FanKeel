@@ -329,6 +329,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 設計規則模組（11-04）定了什麼：71 個設計 skill 提煉成五個模組，依專案特徵載入 mockup prompt，每個模組派一個 reviewer 審查，中文字型規則優先；放棄了什麼 | [decisions/2026-11-04-design-rule-modules.md](03-decisions/2026-11-04-design-rule-modules.md) — *繁體中文* |
 | SaaS 與網頁版 App 的設計規則（11-09）定了什麼：桌面 SaaS 規則獨立成 saas 模組由 --saas 載入，可安裝網頁版 App 併進 mobile-web；放棄了什麼 | [decisions/2026-11-09-saas-webapp-design-rules.md](03-decisions/2026-11-09-saas-webapp-design-rules.md) — *繁體中文* |
 | 畫面任務配方 screen-jobs（11-09）定了什麼：畫面宣告 kind、mockup 用 data-job 標第一眼的任務，由 render --layout 與 design-lint 機器檢查 | [03-decisions/2026-11-09-screen-jobs.md](03-decisions/2026-11-09-screen-jobs.md) — *decision* |
+| 設計規則依專案性質（11-10）定了什麼：users.md 宣告 nature:，一律載 universal，persuade 載 landing，app 性質載 app（含原生慣例）；放棄了什麼 | [03-decisions/2026-11-10-design-rules-by-nature.md](03-decisions/2026-11-10-design-rules-by-nature.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -936,6 +937,7 @@ is corrected by the next one, not by rewriting this.
 | 70 — fankeel 能不能叫 Fable 5.2，以及 Opus 5.5 是否該換回 Opus 4.6 | [90-agent/judgements/2026-11-09-fable-52-opus-nerf.md](90-agent/judgements/2026-11-09-fable-52-opus-nerf.md) — *judged 2026-11-09, fable 5.1* |
 | 1 — 近期並行 session 為什麼互撞、變卡，fankeel 該先補什麼（含自動通知） | [90-agent/judgements/2026-11-09-parallel-session-contention.md](90-agent/judgements/2026-11-09-parallel-session-contention.md) — *judged 2026-11-09, fable* |
 | 2 — 等鄰居的 session 為什麼沒人叫醒，fankeel 該怎麼讓它自己接著跑 | [90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md](90-agent/judgements/2026-11-09-neighbour-wait-no-wake.md) — *judged 2026-11-09, fable* |
+| 1 — 三個 TikTok UX 帳號的萃取怎麼統整、依專案性質分門別類，impeccable 有什麼可借 | [90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md](90-agent/judgements/2026-11-10-tiktok-ux-by-project-type.md) — *judged 2026-11-10, fable 5.2* |
 
 ## The five scanners
 

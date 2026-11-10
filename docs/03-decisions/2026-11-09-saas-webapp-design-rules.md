@@ -5,7 +5,7 @@ last_verified: 2026-11-09
 
 # SaaS 與網頁版 App 的設計規則（11-09）
 
-一句話：桌面 SaaS 的頁型規則做成獨立模組 `saas`，由 `--saas` 載入；可安裝網頁版 App 的規則併進 `mobile-web`；原生 iOS/Android 不做，也不裝 @janm_ux 影片裡的三個 skill。
+一句話：桌面 SaaS 的頁型規則做成獨立模組 `saas`，由 `--saas` 載入；可安裝網頁版 App 的規則併進 `mobile-web`；原生 iOS/Android 不做（11-10 起以畫圖規則收進 app.md），也不裝 @janm_ux 影片裡的三個 skill。
 
 設計與計畫見 [design](../99-archive/2026-11-09-saas-webapp-design-rules-design.md)、[plan](../99-archive/2026-11-09-saas-webapp-design-rules.md)，判決見 [janm-ux-design-skills](../90-agent/judgements/2026-11-08-janm-ux-design-skills.md)。
 
@@ -29,4 +29,5 @@ last_verified: 2026-11-09
 - 併進 `operate.md`：少一個旗標，但內部工具會多讀一堆用不到的規則。
 - mockup 範本：mockup 必須用專案自己的樣式。
 - 原生 iOS/Android 規則：使用者把範圍限定在桌面 SaaS 與網頁版 App。
+  - 11-10 改了：原生慣例以畫圖規則收進 `rules/app.md`，見 [2026-11-10-design-rules-by-nature.md](2026-11-10-design-rules-by-nature.md)。
 - 安裝或合併 figma-use-motion、design-handoff、design-critique：判決認為不需要。
