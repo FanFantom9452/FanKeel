@@ -360,6 +360,8 @@ function fileBundleRetro(opts) {
     fs.writeFileSync(file, head + ['<a id="r-' + id8 + '"></a>', '', '## ' + day + ' retro ' + id8, '', '<details>',
         '<summary>retro ' + id8 + ' · ' + new Date().toISOString() + ' · 原文</summary>', '', '````text', answer, '````', '', '</details>', ''].join('\n'));
     process.stdout.write('filed: ' + path.relative(projectRoot, file).split(path.sep).join('/') + '#r-' + id8 + '\n');
+    const note = undeclaredLine(projectRoot);
+    if (note) process.stdout.write(note + '\n');
 }
 
 // /fankeel-retro-all's ranked report, as its own section of the month file.
@@ -379,6 +381,8 @@ function fileCross(opts) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, head + ['<a id="' + anchor + '"></a>', '', '## ' + day + ' 跨 session 回顧', '', '````text', report, '````', ''].join('\n'));
     process.stdout.write('filed: ' + rel + '#' + anchor + '\n');
+    const note = undeclaredLine(projectRoot);
+    if (note) process.stdout.write(note + '\n');
 }
 
 // docs/90-agent/plans/2026-11-02-retro-zip-design.md: a retro-all run goes back
@@ -585,7 +589,8 @@ function exportZip(opts, cross) {
     fs.writeFileSync(file, body);
     process.stdout.write(['export: ' + rel, 'size: ' + (body.length / 1048576).toFixed(1) + ' MB，' + bundles.length + ' bundles，homeMasked: ' + manifest.homeMasked,
         ...(card ? ['project.md: attached'] : []),
-        '把這個檔案用私下管道傳回去，不要上傳到 Gitea。'].join('\n') + '\n');
+        '把這個檔案用私下管道傳回去，不要上傳到 Gitea。',
+        ...(undeclaredLine(projectRoot) ? [undeclaredLine(projectRoot)] : [])].join('\n') + '\n');
 }
 
 function importZip(opts, zipFile) {

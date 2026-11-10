@@ -190,3 +190,24 @@ test('--bucket old=new moves only that bucket, rewrites only its docs.json row, 
   assert.deepEqual(scan(root, []).findings, []);
   assert.equal(move.main(['--root', root, '--bucket', 'docs/nope=docs/x']).code, 2, 'an undeclared bucket is refused');
 });
+
+test('normalise keeps a completions page, and refuses one that leaves the project', () => {
+  const t = (c) => docs.normalise({ preset: 'x', buckets: [{ path: 'docs', role: 'reference' }], completions: c }).completions;
+  assert.equal(t('.\\docs\\done.md'), 'docs/done.md');
+  for (const bad of ['', '/abs.md', '../up.md', 5]) assert.equal(t(bad), undefined);
+});
+
+test('--bucket and a preset move both leave completions in docs.json', () => {
+  const withPage = () => {
+    const root = repo(FLAT);
+    docs.write(root, Object.assign({}, docs.read(root).tree, { completions: 'docs/done.md' }));
+    return root;
+  };
+  const kept = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'docs.json'), 'utf8')).completions;
+  const one = withPage();
+  assert.equal(move.main(['--root', one, '--bucket', 'docs/decisions=docs/choices']).code, 0);
+  assert.equal(kept(one), 'docs/done.md');
+  const two = withPage();
+  move.applyMoves(two, move.planMoves(two, 'audience', {}), 'audience');
+  assert.equal(kept(two), 'docs/done.md');
+});

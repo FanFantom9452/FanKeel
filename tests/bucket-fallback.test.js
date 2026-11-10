@@ -148,3 +148,23 @@ test('a --project that is not a directory says what was given and where it fell 
     const outside = judge(s, ['--project', path.resolve(s.root, '..'), '--slug', 'two']);
     assert.ok(outside.out.includes('outside ' + s.root + '; using ' + s.root), outside.out);
 });
+
+// The retro filers and the ZIP export write into the records bucket too, so
+// they say the same thing the other writers do when docs.json does not declare it.
+test('the bundle retro, the cross report and the ZIP export each say the records bucket is not declared', () => {
+    const root = tmp('fankeel-bucket-retro-');
+    const bundles = path.join(root, '.fankeel', 'bundles');
+    fs.mkdirSync(bundles, { recursive: true });
+    fs.writeFileSync(path.join(bundles, '2026-11-01-aaaaaaaa.jsonl.gz'),
+        require('node:zlib').gzipSync(JSON.stringify({ bundle: 1, sessions: ['aaaaaaaa'], files: ['aaaaaaaa.jsonl'], redacted: {} }) + '\n'));
+    const rec = (args, input) => node(RECORD, [...args, '--root', root], input);
+    const retro = rec(['retro', '--bundle', 'aaaaaaaa'], 'retro: aaaaaaaa — 5 turns read, 0 hunks\nclean');
+    assert.equal(retro.code, 0, retro.out);
+    assert.match(retro.out, /not declared; add/);
+    const cross = rec(['retro', '--cross'], 'recurring: x — 1/1 bundles — evidence: aaaaaaaa turn 1');
+    assert.equal(cross.code, 0, cross.out);
+    assert.match(cross.out, /not declared; add/);
+    const exp = rec(['export', '--bundles', 'aaaaaaaa']);
+    assert.equal(exp.code, 0, exp.out);
+    assert.match(exp.out, /not declared; add/);
+});

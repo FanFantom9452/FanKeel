@@ -181,6 +181,7 @@ function nextTree(from, to, targets) {
     if (posix.dirname(to.index) === docRoot && !has(docRoot)) buckets.push({ path: docRoot, role: 'reference', depth: 1 });
     const out = { preset: to.preset, index: to.index, buckets };
     if (from.layout) out.layout = from.layout;
+    if (from.completions) out.completions = from.completions;
     return out;
 }
 
@@ -298,4 +299,4 @@ if (require.main === module) {
     process.exit(r.code);
 }
 
-module.exports = { bucketTargets, planMoves, dirMoves, rewriteText, applyMoves, moveBucket, nextTree, readTable, writeTable, main };
+module.exports = { bucketTargets, planMoves, dirMoves, rewriteText, applyMoves, nextTree, readTable, writeTable, main };

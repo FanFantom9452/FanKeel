@@ -111,7 +111,7 @@ test('the settings step says false asks at land, and offers cited', () => {
     const T = p.M['settings-steps.js'];
     const step = JSON.parse(JSON.stringify(T.steps())).find((s) => s.id === 'archive');
     const byId = Object.fromEntries(step.opts.map((o) => [o.o, o]));
-    assert.match(JSON.stringify(byId.false), /收尾時先問再封存/);
+    assert.match(JSON.stringify(byId.false), /先留著，收尾再問封存/);
     assert.doesNotMatch(JSON.stringify(step), /plans\//);
     assert.deepEqual(byId.cited.w, { 'land.archivePlan': 'cited' });
     assert.deepEqual(stringsLeft('settings-steps.js', JSON.parse(JSON.stringify(T.EN))), []);
