@@ -47,6 +47,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | What `.fankeel/docs.json` declares | [documents.md](90-agent/reference/documents.md) |
 | What a TODO entry file holds, what each heading is waiting for, and how an entry is opened and closed | [todo.md](90-agent/reference/todo.md) |
 | Which UI rules the station's phone page is checked against, and where the 368 come from | [ui-guide.md](90-agent/reference/ui-guide.md) |
+| Which TikTok UX accounts have already been extracted, up to which post, and where their rules went | [tiktok-sources.md](90-agent/reference/tiktok-sources.md) |
 | How the station gate page and an AskUserQuestion share one stem, option and description hierarchy, with the sizes the page is held to | [gate-layout.md](90-agent/reference/gate-layout.md) |
 | Why an archive naming deleted code is not a bug | [documents.md](90-agent/reference/documents.md) — *roles* |
 | Why `docs-check` prints the list rather than a count, and where the cap bites | [documents.md](90-agent/reference/documents.md) — *the list is the output, not the count* |
