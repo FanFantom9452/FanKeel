@@ -11,6 +11,10 @@
 //   SHELL the same, plus a transcript that launched a background shell still running.
 //   PHOTO a phone-attached session whose chat has a phone message with two "[圖片] <path>" lines
 //         naming real PNGs under its phone uploads/ directory.                  /m#/s/<id>
+//   PLAN, VERIFY, AUDIT  a gate held at that stage, its report in the stage's template and, for PLAN, the
+//         plan file (tests/fixtures/gate-plan.md) the report names: Risks, Dispatch lines, a struck Coverage row.
+//         Every held gate's `json gate` block carries a full `plain` (tests/plain-fixture.js), so the gate page
+//         draws .gv-plain and the phone's 關卡 pane (/m#/s/<PLAN id>/gate) draws m-gate-plain.
 //   BOARD a gate held like GATE, its build directory holding tests/fixtures/design-flow.board
 //         (views with "›" badges: breadcrumbs, jump menu, legend).          /f/<id>/gate
 //   LANES the same with tests/fixtures/lanes-fork.board (lane heads, a fork). The gate page
@@ -26,6 +30,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const PLAIN = require('../plain-fixture.js');
 const registry = require('../../lib/registry.js');
 const profile = require('../../lib/profile.js');
 const phone = require('../../lib/phone.js');
@@ -39,6 +44,9 @@ const IDS = {
     photo: 'f0c05000-0000-4000-8000-000000000003',
     board: 'f0c05000-0000-4000-8000-000000000004',
     lanes: 'f0c05000-0000-4000-8000-000000000005',
+    plan: 'f0c05000-0000-4000-8000-000000000006',
+    verify: 'f0c05000-0000-4000-8000-000000000007',
+    audit: 'f0c05000-0000-4000-8000-000000000008',
 };
 const SLUG = 'fankeel-focus-fixture';
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -49,6 +57,26 @@ const REPORT = [
     '```mermaid', 'flowchart TD', '  A["讀地圖"] --> B{"已有現成的？"}', '  B -- 是 --> C["沿用"]', '  B -- 否 --> D["新寫一個"]', '  C --> E["驗證"]', '  D --> E', '```', '',
     '| 項目 | 結果 |', '| --- | --- |', '| 現成的 | 有兩個可沿用 |', '',
 ].join('\n');
+// One report per stage with a gate page beyond survey, each in lib/stages.js's template.
+const STAGES = {
+    plan: {
+        route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], next: 'Build',
+        report: 'docs/plans/gate-plan.md — 2 tasks\n\n1. the reader — lib/a.js, tests/a.test.js\n2. the tab — assets/b.js\n\nconstraints: 12 lines, from map.md\nlint: clean\nreviewer: 1 gap, fixed\nthen AskUserQuestion\n',
+    },
+    verify: {
+        route: ['survey', 'build', 'verify', 'land'], next: 'Land',
+        report: '- the gate hook copies the report — held\n- the tab draws plan — did not hold\n- docs: none\n- fixed here: docs/x.md:3\n- adversary: the copy never ran → build\nthen AskUserQuestion\n',
+    },
+    audit: {
+        route: ['audit', 'land'], next: 'Land',
+        report: '- docs/a.md:4 — names a file that is gone\n- docs/a.md:9 × docs/b.md:2 — disagree on the cap\n\nadversary: none\nclean: lib/ — nothing wrong\nthen AskUserQuestion\n',
+    },
+};
+const stageQuestions = (stage, next) => [{
+    header: stage, multiSelect: false,
+    question: stage + ' -> ' + next + ' | fixture : 這一站收尾，下一步要進哪一站？',
+    options: [{ label: 'Go to ' + next + ' (Recommended)', description: '照報告走' }, { label: 'Stay in ' + stage, description: '再來一輪' }, { label: '先停下來', description: '這輪到此為止' }],
+}];
 const QUESTIONS = [{
     header: 'Survey', multiSelect: false,
     question: 'Survey -> Design | fixture : 照圖走，下一步要進哪一站？',
@@ -82,6 +110,7 @@ function seed(base) {
     registry.ensureLayout(root);
     fs.mkdirSync(path.join(root, 'docs', 'plans'), { recursive: true });
     fs.copyFileSync(PLAN, path.join(root, 'docs', 'plans', 'x.md'));
+    fs.copyFileSync(path.join(__dirname, 'gate-plan.md'), path.join(root, 'docs', 'plans', 'gate-plan.md'));
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     const handoff = require('../../lib/handoff.js');
@@ -92,12 +121,12 @@ function seed(base) {
         registry.writeSession(root, id, data);
         return data;
     };
-    const held = (id, data) => {
+    const held = (id, data, stage = 'survey', report = REPORT, questions = QUESTIONS, next = 'Design') => {
         const dir = handoff.dirFor(root, data);
         fs.mkdirSync(dir, { recursive: true });
-        // The gate page draws its pick buttons from the report's own `json gate` fence (lib/handoff.js readGate).
-        fs.writeFileSync(path.join(dir, 'survey.md'), REPORT + '\n```json gate\n' + JSON.stringify({ questions: QUESTIONS, next: 'Design' }) + '\n```\n');
-        fs.writeFileSync(handoff.pendingPath(root, data, 'survey'), JSON.stringify({ questions: QUESTIONS, until, at: Date.now() - 60e3 }) + '\n');
+        // The gate page draws its pick buttons and its AI-decisions block from the report's own `json gate` fence (lib/handoff.js readGate).
+        fs.writeFileSync(path.join(dir, stage + '.md'), report + '\n```json gate\n' + JSON.stringify({ questions, next, plain: PLAIN }) + '\n```\n');
+        fs.writeFileSync(handoff.pendingPath(root, data, stage), JSON.stringify({ questions, until, at: Date.now() - 60e3 }) + '\n');
     };
     held(IDS.gate, mk(IDS.gate, '畫面驗證用：沒有背景指令的關卡'));
     held(IDS.shell, mk(IDS.shell, '畫面驗證用：有背景指令的關卡'));
@@ -110,6 +139,12 @@ function seed(base) {
         held(id, data);
         fs.copyFileSync(path.join(__dirname, file), path.join(handoff.dirFor(root, data), file));
     }
+    // PLAN, VERIFY, AUDIT: each starts at its own minute (its own handoff directory), a gate held at its own stage.
+    [[IDS.plan, 'plan', '2026-10-30T09:03:00.000Z'], [IDS.verify, 'verify', '2026-10-30T09:04:00.000Z'], [IDS.audit, 'audit', '2026-10-30T09:05:00.000Z']].forEach(([id, stage, started]) => {
+        const st = STAGES[stage];
+        const data = mk(id, '畫面驗證用：' + stage + ' 關卡', { stage, started, route: st.route, moves: [[stage, 1]] });
+        held(id, data, stage, st.report, stageQuestions(stage, st.next), st.next);
+    });
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
@@ -137,7 +172,7 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes].forEach((id, i) => {
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit].forEach((id, i) => {
         fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     return { cfg, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
