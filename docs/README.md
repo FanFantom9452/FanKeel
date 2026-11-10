@@ -956,6 +956,9 @@ is corrected by the next one, not by rewriting this.
 | 75 — 第二輪：verify 退回 build 時已預答仍被問，與 --waits 要不要常駐 | [90-agent/judgements/2026-11-10-state-machines-time-waste-rejudge.md](90-agent/judgements/2026-11-10-state-machines-time-waste-rejudge.md) — *judged 2026-11-10, fable 5.2* |
 | 76 — anthropics/skills 官方 skill 庫裡有什麼值得 fankeel 借 | [90-agent/judgements/2026-11-10-anthropics-skills-borrow.md](90-agent/judgements/2026-11-10-anthropics-skills-borrow.md) — *judged 2026-11-10, fable 5.2* |
 | 76 — agent 寫檔不管路徑：要不要、怎麼定規則 | [90-agent/judgements/2026-11-10-agent-write-path-rules.md](90-agent/judgements/2026-11-10-agent-write-path-rules.md) — *judged 2026-11-10, fable 5.2* |
+| 77 — homelab-diagram 那種精緻度，我們的架構圖做得到嗎 | [90-agent/judgements/2026-11-10-homelab-diagram-polish.md](90-agent/judgements/2026-11-10-homelab-diagram-polish.md) — *judged 2026-11-10, fable 5.2* |
+| 78 — 第二輪：三種精緻都要、圖示找可引用的、暗色也要 | [90-agent/judgements/2026-11-10-homelab-diagram-polish-rejudge.md](90-agent/judgements/2026-11-10-homelab-diagram-polish-rejudge.md) — *judged 2026-11-10, fable 5.2* |
+| 79 — 第三輪：品牌圖示能不能自己用 SVG 畫 | [90-agent/judgements/2026-11-10-self-drawn-brand-icons.md](90-agent/judgements/2026-11-10-self-drawn-brand-icons.md) — *judged 2026-11-10, fable 5.2* |
 
 ## The five scanners
 
