@@ -152,7 +152,7 @@ function record(opts) {
     if (!mine || mine.active !== true) fail('No active entry for ' + opts.session + ' under ' + root);
     const warned = [];
     const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []), (w) => warned.push(w))[0] || root;
-    const brief =fs.readFileSync(opts.brief, 'utf8');
+    const brief = fs.readFileSync(opts.brief, 'utf8');
     const answer = opts.transcript ? answerFromTranscript(opts.transcript) : readAnswer(opts.answer);
     // Filed on 2026-09-11 with nothing under `## Answer`: the answer came from a
     // background agent's `tasks/<id>.output`, which is 0 bytes, and this exited 0.

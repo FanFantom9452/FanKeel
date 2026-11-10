@@ -210,8 +210,8 @@ report where a real parser would cost a dependency this plugin does not have.
 這幾區**不能**是 `.fankeel/docs.json` 的一個 bucket，而這值得寫下來，因為路徑
 本身是合法的：`lib/docs.js:217` 的 `if (!p.startsWith(b.path + '/')) continue;`
 是純字串前綴比對，`skills`、`evals`、`agents` 都是 `docs/` 以外的 bucket。擋住
-的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十一條是它
-的二十一個呼叫端，`scripts/` 十六處與 `lib/` 五處。每一行的引文都必須
+的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十二條是它
+的二十二個呼叫端，`scripts/` 十七處與 `lib/` 五處。每一行的引文都必須
 跟它的行號同行。`lib/refs.js:54` 是 `function quoteBeside(text, from) {`，
 它只掃到換行為止，而同一行上的第二個路徑會被它自己的 `PATHISH` 擋掉——所以擠
 在一行的兩個引用等於兩個都沒有引文，而被硬換行拆開的引文等於沒寫。
@@ -229,13 +229,14 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/docs-check.js:606` 是 `const result = trackedFiles(root);`
 - `scripts/docs-health.js:40` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-health.js:83` 是 `const listed = trackedFiles(d.dir);`
-- `scripts/docs-move.js:74` 是 `const listed = trackedFiles(root);`
+- `scripts/docs-move.js:77` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-move.js:210` 是 `for (const rel of trackedFiles(root).files.filter(isMarkdown)) {`
+- `scripts/docs-move.js:237` 是 `const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));`
 - `scripts/layout.js:51` 是 `const found = trackedFiles(root);`
 - `scripts/memory-check.js:183` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:267` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:255` 是 `const t = list ? list(base) : trackedFiles(base);`
-- `scripts/survey.js:202` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十一個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
+- `scripts/survey.js:202` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十二個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
 - `scripts/survey.js:571` 是 `const found = trackedFiles(root);`
 - `scripts/verify-map.js:118` 是 `const result = trackedFiles(root);`
 
@@ -452,6 +453,33 @@ something was done. `docs-check` reports the eighth and every one after it, in
 filename order, and a record carrying `superseded_by` has stopped counting.
 `scripts/map.js` lists them under **binding decisions**, which is where design
 reads them; no injected block carries them. Land is where one is marked.
+
+### Where records and judgements go, and what moves them
+
+`bucketFor(projectRoot, kind)` (`lib/docs.js:267`) takes the declared bucket
+whose path ends in `kind`. A project that declares none gets a fallback by tree
+shape: an audience tree writes under `docs/90-agent/<kind>`, a phased, flat or
+no-tree project under `docs/<kind>` (`lib/docs.js:271-272`). The writer prints
+one line with the `docs.json` row that would declare it
+(`{ path, role: 'report' }`, `lib/docs.js:272`). `projectRootsFor`
+(`lib/docs.js:299`) accepts an absolute project path when it is under the
+registry root; a path outside it, or a project that does not exist, is reported
+through `onWarn` as `project <given> outside <root>` or `not found`, and the
+registry root is used (`lib/docs.js:302`, `:316`, `:319`, `:326`).
+
+Three more things the tree states about itself:
+
+- `land.archivePlan` takes `cited` besides `true` and `false`
+  (`lib/profile.js:23`). `node scripts/archive.js refs <page.md>...` prints one
+  class per page, and `--cited` acts on it (`scripts/archive.js:129-150`): a
+  page still cited by code or a `reference` page is `promote`, one cited only by
+  a decision, todo or plan page is `archive`, one cited by nothing is `delete`
+  (`scripts/archive.js:108-118`, the class at `:116`).
+- `docs.json` may carry `completions`, the page where TODO.md mode keeps
+  completions; without it the default is
+  `docs/90-agent/reference/todo-completions.md` (`lib/todo.js:173-180`).
+- `node scripts/docs-move.js --bucket <from>=<to>` moves one declared bucket and
+  rewrites its row, leaving the preset alone (`scripts/docs-move.js:8`, `:15`).
 
 ## `docs-for <path>`
 

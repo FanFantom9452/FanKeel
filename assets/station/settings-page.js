@@ -100,7 +100,7 @@
         'sq.nRemote': 'Phone remote',
         'sq.vMerge': 'local merge', 'sq.vPr': 'open a PR', 'sq.vKeep': 'keep the branch', 'sq.vWtNo': 'none', 'sq.vWtBounded': 'bounded and up',
         'sq.vWtAll': 'always', 'sq.vAsk': 'ask you', 'sq.vDeny': 'block', 'sq.vWarn': 'warn only', 'sq.vNoWait': 'no wait', 'sq.v2m': '2 min',
-        'sq.v5m': '5 min', 'sq.vHint': 'hint', 'sq.vAskOne': 'one more question', 'sq.vArchive': 'archive', 'sq.vKeepPlan': 'keep', 'sq.vCited': 'by citations','sq.vOn': 'on', 'sq.vOff': 'off',
+        'sq.v5m': '5 min', 'sq.vHint': 'hint', 'sq.vAskOne': 'one more question', 'sq.vArchive': 'archive', 'sq.vKeepPlan': 'keep', 'sq.vCited': 'by citations', 'sq.vOn': 'on', 'sq.vOff': 'off',
         'sq.mNow': 'This machine now: {v}', 'sq.mcH': 'Also write to this machine', 'sq.thisMachine': 'This machine',
         'sq.mcWhy': 'Written to {file}. Only the machine settings are read for this one; the project file has no effect. Written only after you confirm.',
         'sq.mcAsk': 'What this card writes', 'sq.mcRemote': 'Reach the station from my phone',
