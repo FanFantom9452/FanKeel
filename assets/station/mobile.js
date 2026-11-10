@@ -1344,8 +1344,10 @@
             var text = String(q.question || '') + ' ' + (Array.isArray(q.options) ? q.options : []).map(function (o) { return String((o && o.description) || ''); }).join(' ');
             (text.match(/\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+/g) || []).forEach(function (h) { if (links.indexOf(h) < 0) links.push(h); });
         });
+        var plain = Array.isArray(p.gate.plain) && p.gate.plain.length
+            ? '<div data-block="m-gate-plain">' + p.gate.plain.map(function (l) { return '<p class="sc-left">' + esc(l) + '</p>'; }).join('') + '</div>' : '';
         return (num(p.gate.until) ? '<p class="sc-left">' + ic('timer') + t('gc.left', { t: clock(p.gate.until - at) }) + '</p>' : '')
-            + '<ol class="ov-list">' + qs.map(function (q, qi) {
+            + plain + '<ol class="ov-list">' + qs.map(function (q, qi) {
                 var opts = Array.isArray(q.options) ? q.options : [];
                 return evRow('gt:' + qi, u, ic('ask'), esc(q.question || ''), t('ask.opts', { n: opts.length }), '', '<ul class="gopt">' + optList(opts) + '</ul>');
             }).join('') + '</ol>' + (links.length ? '<p class="gt-links">' + links.map(function (h) { return '<a class="pg-link" href="' + esc(h) + '" target="_blank" rel="noopener">' + esc(h.split('/').pop()) + '</a>'; }).join('') + '</p>' : '') + (p.gate.page && links.indexOf(p.gate.page) < 0 ? '<a class="ghost" href="' + esc(p.gate.page) + '" target="_blank" rel="noopener">' + ic('out') + esc(p.gate.page.split('/').pop()) + '</a>' : '') + '<p class="ov-end"><a class="sc-btn" href="' + shash(m, p) + esc(p.id) + '/talk">' + t('home.go') + ic('chev') + '</a></p>';
