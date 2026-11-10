@@ -13,9 +13,9 @@ const STATION = fs.readFileSync(path.join(DIR, 'station.css'), 'utf8');
 const WEEKLY = fs.readFileSync(path.join(DIR, 'weekly-page.css'), 'utf8');
 const RENDER = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.fankeel', 'render.json'), 'utf8'));
 
-test('station.css: under 600px the theme button stands 8px from the language switch; it is already 44px', () => {
+test('station.css: under 600px the theme button stands 8px from the language switch and the bell (pill pad 2px + margin-right 2px + gap 4px); it is already 44px', () => {
     assert.match(STATION, /\n\.themebtn,:root\[data-style=keel\] \.appear \.themebtn,\.fkb\{min-width:44px\}/);
-    assert.match(STATION, /\n\/\* station-92[^\n]*\*\/\n@media \(max-width:599px\)\{:root\[data-style=keel\] header\.mast \.appear\{margin-left:8px\}\}/);
+    assert.match(STATION, /\n\/\* station-92[^\n]*\*\/\n@media \(max-width:599px\)\{:root\[data-style=keel\] header\.mast \.appear\{margin-left:8px;margin-right:2px\}\}/);
 });
 
 test('weekly-page.css: under 600px the copy button is 44px tall', () => {
