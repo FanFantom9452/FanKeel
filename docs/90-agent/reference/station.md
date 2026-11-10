@@ -340,7 +340,7 @@ Claude Desktop; the tab's label carries the task count, and the gate's hatch
 at that stage. Away from the plan stage a head carries the plan's path and its
 task and group counts in place of the banner. No plan, a plan that will not open and a plan with no
 `## Task N:` heading each say so instead. The `page:` line `scripts/await.js`
-prints on a plan handoff, when a station is serving, points at this tab drawn alone on the focus page (`/f/<id>/plan`, below), and `PAGE_OPEN` before it tells the
+prints on a plan handoff, when a station is serving, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the
 session holding the gate to open it in a browser pane first.
 
 關卡 (`#/s/<id>/gate`) draws the newest handoff report of the session's

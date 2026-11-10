@@ -532,7 +532,7 @@ test('plan page: no serve.json prints the handoff line alone', async () => {
     assert.doesNotMatch(out.text, /page: /);
 });
 
-test('plan page: an answering station puts the session\'s plan tab on a second line', async () => {
+test('plan page: an answering station puts the session\'s gate tab on a second line', async () => {
     const { f, s } = await planWith(true, 'x\n');
     try {
         const lines = (await awaitCli.main(['--session', SID, '--root', f.root], f.env)).text.split('\n');
@@ -546,8 +546,8 @@ test('plan page: an answering station puts the session\'s plan tab on a second l
 });
 
 // gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md): survey,
-// design, build and land have the station's gate tab, plan its own; the
-// handoff line says to open the page, and verify and audit have none.
+// design, plan, build, verify, audit and land all have the station's gate
+// tab; the handoff line says to open the page.
 test('gate page: a land-stage handoff from an answering station prints the session\'s gate tab', async () => {
     const f = fixture({ stage: 'land', moves: [['land', 1]] });
     at(path.join(f.task, 'land.md'), Date.now());
@@ -564,7 +564,7 @@ test('gate page: a land-stage handoff from an answering station prints the sessi
     }
 });
 
-test('gate page: every stage prints the gate tab', async () => {
+test('gate page: survey, design, build, verify and audit each print the gate tab', async () => {
     const s = await station();
     try {
         for (const stage of ['survey', 'design', 'build', 'verify', 'audit']) {
