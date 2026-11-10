@@ -5,3 +5,4 @@ node_modules/
 .impeccable/
 .claude/settings.local.json
 /tsconfig.json
+.playwright-mcp/
