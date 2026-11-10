@@ -26,6 +26,7 @@ const { profileFor } = require('../lib/profile.js');
 const { refusal } = require('../lib/stop.js');
 const fs = require('node:fs');
 const hookusage = require('../lib/hookusage.js');
+const timing = require('../lib/timing.js');
 const { run, parse } = require('../lib/hook.js');
 
 const HOLD_DEFAULT = 1800;
@@ -47,6 +48,15 @@ function main(raw) {
     const sid = payload.session_id;
     const mine = registry.readSession(root, sid);
     if (!mine) return;
+    // 2026-11-09-parallel-session-contention: whether the hooks slow down as
+    // sessions pile up. One line, and only when a run went over SLOW_MS.
+    try {
+        const sum = timing.summarize(root, new Date().toISOString().slice(0, 10));
+        if (sum.over2s > 0) {
+            process.stderr.write('fankeel timing: ' + sum.runs + ' hook runs today, ' + sum.over2s +
+                ' over 2 s, median ' + sum.medianMs + ' ms, max ' + sum.maxMs + ' ms\n');
+        }
+    } catch (e) { /* housekeeping */ }
 
     // station-77: a session whose transcript is not on disk (CLI 2.1.319)
     // has nothing for `hooks/leave.js` to read at the end, so the turn's own
