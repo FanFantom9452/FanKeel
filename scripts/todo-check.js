@@ -53,7 +53,7 @@ const { PATHISH, lineCount } = require('./docs-check.js');
 // The text readers and the constants they share live in `lib/todo.js`, where
 // the station reaches them too; this file keeps the rules.
 const {
-    SECTIONS, TIMED, RETIRED, STALE_DAYS, REREAD_DAYS, MAX_TITLE_WIDTH, COMPLETIONS_PAGE,
+    SECTIONS, TIMED, RETIRED, STALE_DAYS, REREAD_DAYS, MAX_TITLE_WIDTH, completionsPage,
     DATE, conditionAt, mmdd, linksIn, entries, timings, STATES, ID, ISO, folderOf, load, MIN_BODY_CHARS, bodyChars,
 } = require('../lib/todo.js');
 
@@ -106,7 +106,7 @@ const COMPLETION_ORIGINAL = /^- original:\s*(.*)$/gm;
 function completionTexts(base) {
     let text;
     try {
-        text = fs.readFileSync(path.join(base, COMPLETIONS_PAGE), 'utf8');
+        text = fs.readFileSync(path.join(base, completionsPage(base)), 'utf8');
     } catch (e) {
         return new Set();
     }
@@ -443,7 +443,7 @@ function check(target, now) {
             if (reworded(norm, curNorm)) continue;
             add(1, 'undocumented deletion',
                 '"' + norm + '" was in TODO.md at the previous commit and is gone from the working'
-                + ' file, with no matching record in ' + COMPLETIONS_PAGE + '. Add a record there'
+                + ' file, with no matching record in ' + completionsPage(base) + '. Add a record there'
                 + ' (the original text, a disposition — done, measured-no-change or abandoned — and'
                 + ' the commit sha that closed it) before removing the entry.');
         }

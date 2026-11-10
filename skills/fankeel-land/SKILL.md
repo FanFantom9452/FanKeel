@@ -189,15 +189,19 @@ bucket the record opens with `一句話` (or `In one sentence`) and carries
 `## 決定`, `## 為什麼` and `## 放棄了什麼` (or `## Decision`, `## Why`,
 `## Given up`): docs-check's `decision-shape` refuses one dated from 2026-10-10
 without them ([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
-Either way the plan is then archived — with no question when the profile's
-`land.archivePlan` is true, **after asking** when it is not. An unarchived plan
-gets read as current.
+Either way the plan is then archived: no question when `land.archivePlan` is
+`true` or `cited` (`cited`: deleted if nothing cites it), **after asking**
+otherwise. An unarchived plan gets read as current.
 Archive with the script, the plan and its design together:
 
 node <plugin>/scripts/archive.js <plan bucket>/<plan>.md <plan bucket>/<plan>-design.md
 
 It moves each into the `archive` bucket and turns `status: design-intent` into
-`status: current` in the same staged change: the page now describes what
+`status: current` in the same staged change (with `land.archivePlan` `cited`, run
+`archive.js --cited` on the same pages instead: it removes a page nothing cites,
+archives the rest, lists the pages code or a reference page cites as "should be
+promoted to a proper page" for the gate, and prints every line still naming the
+old path): the page now describes what
 shipped, and `docs-audit` never reads an archived page again. Its row in the
 docs index changes from *design-intent* to *built* by hand.
 

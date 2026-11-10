@@ -284,7 +284,7 @@ function main(argv) {
     const root = registry.resolveRoot(values.root || undefined);
     const data = registry.readSession(root, values.session);
     if (!data || data.active !== true) return { text: 'suite: no active entry for ' + values.session + ' under ' + root, ok: false };
-    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [])[0] || root;
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     if (values.check) {
         const why = suite.blocker(root, data, projectRoot);
         if (why) return { text: 'suite: ' + why, ok: false };

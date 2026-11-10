@@ -5,6 +5,8 @@
 // shipped.
 //
 //   node archive.js [--root <dir>] <page.md>...
+//   node archive.js [--root <dir>] refs <page.md>...            who still points at each page; changes nothing
+//   node archive.js [--root <dir>] refs --cited <page.md>...    then move or remove each by what points at it
 //
 // Land used to move the file and nothing else, so an archived plan kept
 // `status: design-intent` — six pages on 2026-09-23 — and `docs-audit.js`,
@@ -75,9 +77,85 @@ function archive(root, rel, dir) {
     return { from: plan.from, to: plan.to, flipped };
 }
 
+const slash = (p) => String(p).replace(/\\/g, '/').replace(/^\.\//, '');
+
+// Every tracked line containing `term`, as { file, line, text }. git grep
+// exits 1 for no match, which is an answer here, not a failure.
+function grepLines(root, term) {
+    let out;
+    try {
+        out = git(root, ['-c', 'core.quotepath=false', 'grep', '-n', '-F', '-e', term]).toString('utf8');
+    } catch (e) {
+        if (e.status === 1) return [];
+        throw e;
+    }
+    return out.split(/\r?\n/).filter(Boolean).map((l) => {
+        const m = /^(.+?):(\d+):(.*)$/.exec(l);
+        return m ? { file: m[1], line: Number(m[2]), text: m[3] } : null;
+    }).filter(Boolean);
+}
+
+// A page and its `-design.md` sibling point at each other by construction.
+const pair = (rel) => (rel.endsWith('-design.md') ? rel.slice(0, -'-design.md'.length) + '.md' : rel.replace(/\.md$/, '-design.md'));
+
+// What still points at `rel`, by its file name so a relative link counts too.
+// A line in the archive bucket, in a `report` page, in the page itself or in
+// its sibling does not: those are history or the pair. The class is the
+// strongest kind of reference left: code (a tracked file outside the docs
+// tree) or a `reference` page means promote, a decision, todo or plan page
+// means archive, nothing means delete. A fixture page is a test's input and
+// does not count.
+function refsOf(root, rel, tree) {
+    const refs = grepLines(root, path.posix.basename(rel)).filter((r) => {
+        const f = slash(r.file);
+        if (f === rel || f === pair(rel) || f.startsWith(docs.STATE_DIR + '/')) return false;
+        const role = docs.roleOf(tree, f);
+        return role !== 'archive' && role !== 'report' && role !== 'fixture';
+    });
+    const kinds = refs.map((r) => docs.roleOf(tree, slash(r.file)));
+    const cls = kinds.some((k) => k === null || k === 'reference') ? 'promote' : refs.length ? 'archive' : 'delete';
+    return { page: rel, cls, refs };
+}
+
+function mainRefs(root, values, pages) {
+    if (!pages.length) return { text: 'usage: node scripts/archive.js [--root <dir>] refs [--cited] <page.md>...', code: 2 };
+    const { tree } = docs.read(root);
+    const found = pages.map((p) => refsOf(root, slash(p), tree));
+    const lines = [];
+    for (const f of found) {
+        lines.push(f.cls + ' ' + f.page);
+        for (const r of f.refs) lines.push('  ' + slash(r.file) + ':' + r.line);
+    }
+    if (!values.cited) return { text: lines.join('\n'), code: 0 };
+
+    const dir = archiveDir(root);
+    if (!dir) return { text: 'fankeel archive: .fankeel/docs.json declares no archive bucket under ' + root, code: 1 };
+    const refused = found.map((f) => check(root, f.page, dir)).filter((r) => r.error);
+    if (refused.length) return { text: refused.map((r) => 'fankeel archive: ' + r.error).join('\n'), code: 1 };
+    for (const f of found) {
+        if (f.cls === 'delete') {
+            git(root, ['rm', '-q', '--', f.page]);
+            lines.push('removed ' + f.page);
+        } else {
+            const r = archive(root, f.page, dir);
+            lines.push('archived ' + r.from + ' -> ' + r.to + (r.flipped ? ', status: design-intent -> current' : ', status left as it was'));
+        }
+        const stale = grepLines(root, f.page);
+        if (stale.length) lines.push('still names ' + f.page + ':');
+        for (const r of stale) lines.push('  ' + slash(r.file) + ':' + r.line + ': ' + r.text.trim());
+    }
+    const promote = found.filter((f) => f.cls === 'promote');
+    if (promote.length) {
+        lines.push('should be promoted to a proper page:');
+        for (const f of promote) lines.push('  ' + f.page);
+    }
+    return { text: lines.join('\n'), code: 0 };
+}
+
 function main(argv) {
-    const { values, positionals } = parseArgv({ args: argv, allowPositionals: true, strict: false, options: { root: { type: 'string' } } });
+    const { values, positionals } = parseArgv({ args: argv, allowPositionals: true, strict: false, options: { root: { type: 'string' }, cited: { type: 'boolean' } } });
     const root = resolveRoot(values.root);
+    if (positionals[0] === 'refs' || values.cited) return mainRefs(root, values, positionals[0] === 'refs' ? positionals.slice(1) : positionals);
     if (!positionals.length) return { text: 'usage: node scripts/archive.js [--root <dir>] <page.md>...', code: 2 };
     const dir = archiveDir(root);
     if (!dir) return { text: 'fankeel archive: .fankeel/docs.json declares no archive bucket under ' + root, code: 1 };

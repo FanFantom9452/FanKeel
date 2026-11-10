@@ -18,7 +18,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
-const { projectRootsFor } = require('../lib/docs.js');
+const { projectRootsFor, warnOnce } = require('../lib/docs.js');
 const { contextPath } = require('../lib/handoff.js');
 
 const CAP = 40;
@@ -77,11 +77,11 @@ function main(argv) {
     const { values, positionals } = parsed;
     const usage = 'usage: context.js add "<fact>" --at <path:line> --session <id> | show --session <id>';
     if (!values.session) return { text: 'context: --session <id> is required. ' + usage, code: 2 };
-    const root = registry.resolveRoot(values.root);
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd(), session: values.session });
     const mine = registry.readSession(root, values.session);
     const file = mine ? contextPath(root, mine) : null;
     if (!file) return { text: 'context: no task with a readable start for session ' + values.session + ' under ' + root, code: 2 };
-    const project = projectRootsFor(root, mine.project ? [mine.project] : [])[0] || root;
+    const project = projectRootsFor(root, mine.project ? [mine.project] : [], warnOnce)[0] || root;
     if (positionals[0] === 'add') {
         const r = add(file, { fact: positionals.slice(1).join(' '), at: values.at, sha: headOf(project) });
         if (!r.ok) return { text: 'context: ' + r.reason + '. ' + usage, code: 2 };

@@ -133,17 +133,22 @@ const BUNDLE_MAX = 2 * 1024 * 1024;
 // flips that flag, so its record, configDir and sessions are all still there.
 function activeEntry(opts, closed) {
     if (!opts.session) fail('--session <id> is required: the record belongs to one task.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const mine = registry.readSession(root, opts.session);
     if (!mine || (mine.active !== true && !closed)) fail('No active entry for ' + opts.session + ' under ' + root);
-    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []))[0] || root;
+    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []), (w) => process.stdout.write(w + '\n'))[0] || root;
     return { root, mine, projectRoot };
 }
 
 function recordsRel(projectRoot) {
-    const { tree } = docs.read(projectRoot);
-    const bucket = tree && tree.buckets.find((b) => /(^|\/)records$/.test(b.path));
-    return bucket ? bucket.path : 'docs/90-agent/records';
+    return docs.bucketFor(projectRoot, 'records').rel;
+}
+
+// The line a writer prints each time it files into a bucket docs.json does not
+// declare, or null when it is declared.
+function undeclaredLine(projectRoot) {
+    const b = docs.bucketFor(projectRoot, 'records');
+    return b.declared ? null : 'records: wrote ' + b.rel + ' — not declared; add ' + JSON.stringify(b.row) + ' to .fankeel/docs.json';
 }
 
 // `text` goes at the end of the section `anchor` opens: before the next
@@ -228,6 +233,8 @@ function write(opts) {
     }
     out.push(...closeLines(projectRoot, registry.todosOf(mine), opts.session, { file: rel, anchor },
         path.join(__dirname, 'todo.js')));
+    const note = undeclaredLine(projectRoot);
+    if (note) out.push(note);
     process.stdout.write(out.join('\n') + '\n');
 }
 
@@ -261,6 +268,7 @@ function exportSession(opts) {
     const out = ['bundle: ' + rel, 'size: ' + size + '，' + files.length + ' transcripts from ' + ids.length + ' sessions',
         'masked: ' + (Object.keys(counts).map((k) => k + ' ' + counts[k]).join(', ') || 'nothing')];
     if (opts.commit && !committed) out.push('kept local: over ' + BUNDLE_MAX / 1048576 + ' MB, so it was not put where git would carry it.');
+    if (committed && undeclaredLine(projectRoot)) out.push(undeclaredLine(projectRoot));
     process.stdout.write(out.join('\n') + '\n');
 }
 
@@ -286,7 +294,7 @@ function importedBundles(projectRoot) {
 }
 
 function listBundles(opts) {
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const records = recordsRel(projectRoot);
     const recordsDir = path.join(projectRoot, ...records.split('/'));
@@ -338,7 +346,7 @@ function fileRetro(opts) {
 function fileBundleRetro(opts) {
     const id8 = String(opts.bundle);
     if (!/^[0-9a-f]{8}$/.test(id8)) fail('Nothing written: --bundle takes the 8-character hex session id, got "' + id8 + '".');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const answer = fs.readFileSync(0, 'utf8').trim();
     if (!RETRO_HEAD.test(answer)) fail('Nothing written: the hand-back does not open with `retro: <session> — <n> turns read, <n> hunks`, so it is not what the retro returned.');
@@ -352,11 +360,13 @@ function fileBundleRetro(opts) {
     fs.writeFileSync(file, head + ['<a id="r-' + id8 + '"></a>', '', '## ' + day + ' retro ' + id8, '', '<details>',
         '<summary>retro ' + id8 + ' · ' + new Date().toISOString() + ' · 原文</summary>', '', '````text', answer, '````', '', '</details>', ''].join('\n'));
     process.stdout.write('filed: ' + path.relative(projectRoot, file).split(path.sep).join('/') + '#r-' + id8 + '\n');
+    const note = undeclaredLine(projectRoot);
+    if (note) process.stdout.write(note + '\n');
 }
 
 // /fankeel-retro-all's ranked report, as its own section of the month file.
 function fileCross(opts) {
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const report = fs.readFileSync(0, 'utf8').trim();
     if (!/^(recurring: |clean$)/m.test(report)) fail('Nothing written: a cross-bundle report holds `recurring:` lines, or `clean`.');
@@ -371,6 +381,8 @@ function fileCross(opts) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, head + ['<a id="' + anchor + '"></a>', '', '## ' + day + ' 跨 session 回顧', '', '````text', report, '````', ''].join('\n'));
     process.stdout.write('filed: ' + rel + '#' + anchor + '\n');
+    const note = undeclaredLine(projectRoot);
+    if (note) process.stdout.write(note + '\n');
 }
 
 // docs/90-agent/plans/2026-11-02-retro-zip-design.md: a retro-all run goes back
@@ -503,7 +515,7 @@ function exportZip(opts, cross) {
     const ids = String(opts.bundles || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!ids.length) fail('Nothing written: --bundles <id8,...> names the bundles this retro read.');
     if (!anchor && ids.length > 1) fail('Nothing written: several bundles need --cross <anchor>, the report that ties them together; one bundle goes without.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const list = sensitive.readList(projectRoot);
     if (list.error) fail('Nothing written: .fankeel/sensitive.txt exists but could not be read (' + list.error + '), so the manifest could not be masked against it.');
@@ -577,12 +589,13 @@ function exportZip(opts, cross) {
     fs.writeFileSync(file, body);
     process.stdout.write(['export: ' + rel, 'size: ' + (body.length / 1048576).toFixed(1) + ' MB，' + bundles.length + ' bundles，homeMasked: ' + manifest.homeMasked,
         ...(card ? ['project.md: attached'] : []),
-        '把這個檔案用私下管道傳回去，不要上傳到 Gitea。'].join('\n') + '\n');
+        '把這個檔案用私下管道傳回去，不要上傳到 Gitea。',
+        ...(undeclaredLine(projectRoot) ? [undeclaredLine(projectRoot)] : [])].join('\n') + '\n');
 }
 
 function importZip(opts, zipFile) {
     if (!zipFile) fail('record.js import <zip>: name the ZIP to read.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     let entries;
     try { entries = zip.read(fs.readFileSync(zipFile)); } catch (e) { fail('Nothing written: ' + zipFile + ' — ' + (e.code || e.message) + '.'); }
@@ -672,18 +685,18 @@ function fileStageReport({ projectRoot, report, slug, stage }) {
     try {
         git(['add', '--', rel]);
         git(['commit', '-o', '-m', 'docs: ' + slug + ' ' + stage + ' conclusion\n\n- ' + stage + '\'s report, masked — ' + rel, '--', rel]);
-        return 'record: ' + rel + ' committed';
+        return 'record: ' + rel + ' committed' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
     } catch (e) {
         try { git(['reset', '-q', '--', rel]); } catch (e2) { /* best effort */ }
         const why = String((e && (e.stderr || e.message)) || e).trim().split(/\r?\n/)[0];
-        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.';
+        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
     }
 }
 
 // station-74: the same card the station draws for a finished task, by task or session id.
 function show(opts, id) {
     if (!id) fail('record.js show <task|session id> [--root <dir>] [--json]');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const hit = taskcard.find(root, id);
     if (!hit) fail('No task or session matches ' + id + ' under ' + root);
     const card = taskcard.cardOf(root, hit.sessionId, hit.data);

@@ -194,6 +194,7 @@ contradiction could live, which is not evidence that one does.
 | **unfiled** | no | markdown outside every bucket. Nothing above checked it; the fix is a bucket in `docs.json`, not an edit per file |
 | **undeclared** | no | reference pages with no frontmatter contract, so their dates come from git rather than from anyone saying they read them |
 | **unresolved source_of_truth** | no | a reference page names something in `source_of_truth` that resolves to no file. Several are legitimate on any given day, and the count is of entries, the field being a comma list. What it is for is the one with a typo in it |
+| **archived, no longer cited** | no | pages in the archive bucket whose references dropped to zero — the ones `node scripts/archive.js refs` prints as `delete`. Listed only, never deleted here |
 
 ## The part only reading finds
 
@@ -290,6 +291,15 @@ on what was picked.
 
 TODO entries point at plans — an entry's `link`, or a `TODO.md` line's. Moving a plan changes an address, so run
 `node <plugin>/scripts/todo-check.js` after anything moves.
+
+## Moving one bucket
+
+The sweep never changes a bucket's path; a misplaced bucket is reported, then
+asked. Once the user picks it:
+`node <plugin>/scripts/docs-move.js --bucket <from>=<to> --root <project>`
+`git mv`s that bucket, re-points the links and code spans that named it, and
+rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
+`plan` and `apply` (fankeel-init). Then run `docs-check.js`.
 
 ## Output
 

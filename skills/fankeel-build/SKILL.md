@@ -368,6 +368,7 @@ then asks this stage's gate.
      other side (a line the other process prints, a marker file), never on a
      delay, and go red on every run of the mutation that removes the
      lock; a fixed wait can pass without exercising the lock.
+     A diff adding a `require` to lib/ or changing a path-sensitive output also needs the repo-wide invariant tests (`tests/map-reading-order.test.js` for a new require edge) and the touched files' tests run from the worktree path, not the short main path (2026-11-10: verify found tests/map-reading-order.test.js red because a new inline require merged two import loops, and tests/inject-machine.test.js red only at the worktree path, while build's review ran only the changed files' tests).
    Part 3 — every changed line traces to the task's text; the repository's
      patterns are followed. Then name the page this change makes false
      (renamed export, changed default) as `page:line`, and any comment or
