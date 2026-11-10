@@ -90,7 +90,7 @@
 .v9-tip code{display:block;font:600 12px/1.65 var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
 .v9-tip code i{font-style:normal;font-weight:400;color:var(--muted)}
 .v9-tip small{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
-.v9-help .v9-tip{top:calc(100% + 8px);left:-12px}
+.v9-help .v9-tip{top:calc(100% + 8px);left:auto;right:-12px;max-width:min(380px,calc(100vw - 48px))}
 .v9-qm:hover+.v9-tip,.v9-qm:focus-visible+.v9-tip,.v9-qm[aria-expanded=true]+.v9-tip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease-out,transform .2s ease-out}
 
 .v9-opts{display:flex;flex-direction:column;gap:8px;max-width:820px}
