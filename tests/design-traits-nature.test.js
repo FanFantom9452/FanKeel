@@ -51,3 +51,14 @@ test('--nature overrides the map, and unknown words are dropped', () => {
     const out = execFileSync(process.execPath, [SCRIPT, '--project', dir, '--nature', 'landing,shop'], { encoding: 'utf8' });
     assert.deepEqual(out.trim().split('\n').map((l) => l.split('\t')[0]), ['landing', 'universal', 'a11y', 'data-extremes']);
 });
+
+test('nature: app on a persuade surface does not load app', () => {
+    const dir = project(map('nature: app'));
+    assert.deepEqual(names(traits(dir, { surface: 'persuade' })), ['landing', 'universal', 'a11y', 'data-extremes']);
+});
+
+test('--saas loads saas whatever the nature: line says', () => {
+    for (const line of ['nature: tool', 'nature: landing']) {
+        assert.ok(names(traits(project(map(line)), { saas: true })).includes('saas'), line);
+    }
+});

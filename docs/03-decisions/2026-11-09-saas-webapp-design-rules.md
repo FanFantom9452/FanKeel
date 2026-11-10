@@ -12,7 +12,7 @@ last_verified: 2026-11-09
 ## 決定
 
 - `skills/fankeel-design/rules/saas.md` 有 84 條 Draw 與 84 條 Review，每條標來源，涵蓋表格、表單、登入、設定與帳務、導覽外殼、通知、主題與密度、斷點。
-- `design-traits.js --saas` 把 `saas` 排在 `operate` 之後載入，是否帶旗標由 approach 決定；reviewer 流程不變，每個模組一位。
+- `design-traits.js --saas` 把 `saas` 排在 `operate` 之後載入，是否帶旗標由 approach 決定，地圖的 `nature:` 含 saas 且在 operate 畫面時不帶旗標也會載入；reviewer 流程不變，每個模組一位。
 - `rules/mobile-web.md` 新增 `Installable web app` 小節，涵蓋 manifest、standalone、安裝提示、離線與更新提示。
 - 導覽超過五項在桌面用側欄；到了 `compact`，底部列放最常用的四項，第五格 `More` 開面板列出其餘。
 - 帶動作的安裝 snackbar 停留到使用者關閉，與 `a11y.md` 的 toast 規則一致。

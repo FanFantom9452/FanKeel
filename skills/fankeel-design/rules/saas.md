@@ -6,7 +6,7 @@ source_of_truth: distilled on 2026-11-09 from the sources named by each tag (OWA
 
 # saas — rules for a SaaS product's screens
 
-Loaded by a mockup when `scripts/design-traits.js --saas` returns `saas`, after the guide and `operate`. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
+Loaded by a mockup when `scripts/design-traits.js --saas` returns `saas` or the map's `nature:` has saas on an operate surface, after the guide and `operate`. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
 Where this module and `operate` differ on navigation, the rules here win: the five-item cap applies to horizontal bars, and a sidebar is grouped instead.
 
 ## Draw
