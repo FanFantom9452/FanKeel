@@ -13,8 +13,8 @@ const tmp = () => mkTmp('traits-saas-');
 
 test('saas comes after operate only when asked for', () => {
     const dir = tmp();
-    assert.deepEqual(traits(dir, { surface: 'operate', saas: true }).map((t) => t.name), ['operate', 'saas', 'a11y', 'data-extremes']);
-    assert.deepEqual(traits(dir, { surface: 'operate' }).map((t) => t.name), ['operate', 'a11y', 'data-extremes']);
+    assert.deepEqual(traits(dir, { surface: 'operate', saas: true }).map((t) => t.name), ['operate', 'saas', 'universal', 'a11y', 'data-extremes']);
+    assert.deepEqual(traits(dir, { surface: 'operate' }).map((t) => t.name), ['operate', 'universal', 'a11y', 'data-extremes']);
 });
 
 test('--saas prints the module path, and that file exists', () => {

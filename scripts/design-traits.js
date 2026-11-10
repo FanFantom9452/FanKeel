@@ -12,6 +12,6 @@ const opt = (k) => {
 };
 const dir = path.resolve(opt('--project') || process.cwd());
 const RULES = path.join(__dirname, '..', 'skills', 'fankeel-design', 'rules');
-for (const t of traits(dir, { surface: opt('--surface'), motion: args.includes('--motion'), saas: args.includes('--saas') })) {
+for (const t of traits(dir, { surface: opt('--surface'), nature: opt('--nature'), motion: args.includes('--motion'), saas: args.includes('--saas') })) {
     console.log(`${t.name}\t${path.join(RULES, t.name + '.md')}\t${t.why}`);
 }
