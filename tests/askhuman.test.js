@@ -174,7 +174,7 @@ test('answersOf joins two off rows with the full-width semicolon', () => {
 test('answersOf marks an answer matching no option as outside and asks for a second ask with --record', () => {
     const r = answersOf(parse(doc(Q1(), Q2())), { [ANSWER_KEY_1]: '砍掉', [ANSWER_KEY_2]: '冷色' });
     assert.deepEqual([r.rows[0].off, r.rows[0].outside, r.rows[0].branch], [true, true, null]);
-    assert.equal(r.decision, '分支外 — 第二次 /fankeel-ask 帶 --record <path>');
+    assert.equal(r.decision, '分支外 — 照 questions: 追問');
 });
 
 test('answersOf lists a question with no entry as missing and accepts the {answers} form', () => {
@@ -211,8 +211,8 @@ test('parseAnswered reads back what sectionOf wrote, including off and outside r
     assert.deepEqual(parseAnswered(text), {
         at: iso,
         rows: [
-            { q: '要不要留舊路徑？', assumed: '拿掉', answer: '砍掉', branch: null, off: true },
-            { q: '色票用哪一組？', assumed: '冷色', answer: '暖色', branch: '走 warm', off: true },
+            { q: '要不要留舊路徑？', assumed: '拿掉', answer: '砍掉', branch: null, off: true, outside: true },
+            { q: '色票用哪一組？', assumed: '冷色', answer: '暖色', branch: '走 warm', off: true, outside: false },
         ],
         decision,
     });
@@ -289,4 +289,53 @@ test('pendingFor picks the newest unanswered human judgement of the session and 
 
 test('pendingFor is null when no judgements directory exists', () => {
     assert.equal(pendingFor(tmp('fankeel-askhuman-empty-'), 'aaaaaaaa-1111-2222-3333-444444444444'), null);
+});
+
+const { followupOf, followupSectionOf, hasFollowup, OUTSIDE_DECISION } = askhuman;
+
+test('followupOf asks what to do with the outside answers and what to add, naming the record by its file name', () => {
+    const rows = [{ q: '要不要留舊路徑？', assumed: '拿掉', answer: '看情況', branch: null, off: true, outside: true }];
+    const asked = followupOf(rows, '2026-10-30-new.md');
+    assert.deepEqual(asked.map((q) => q.header), ['判官 追問', '判官 補充']);
+    assert.equal(asked[0].question, '你的回答「看情況」不在判官給的選項裡，要怎麼辦？');
+    assert.deepEqual(asked[0].options.map((o) => o.label), ['帶我的回答重問判官 (Recommended)', '照原 pick 做', '先不做']);
+    assert.ok(asked[0].options[0].description.includes('record: 2026-10-30-new.md'));
+    assert.deepEqual(asked[1].options.map((o) => o.label), ['沒有要補充 (Recommended)', '我要補充（寫在 Other）']);
+    assert.ok(asked.every((q) => q.multiSelect === false));
+});
+
+test('followupSectionOf files the choice and the supplement, and names what is missing', () => {
+    const asked = followupOf([{ answer: '看情況', outside: true }], 'x.md');
+    const reask = followupSectionOf(asked, { [asked[0].question]: '帶我的回答重問判官 (Recommended)', [asked[1].question]: '也看一下舊版的頁' }, '2026-11-10T00:00:00.000Z');
+    assert.equal(reask.decision, '重問 — 寫第二份 brief');
+    assert.equal(reask.supplement, '也看一下舊版的頁');
+    assert.match(reask.section, /^## 追問\n\nfollowup: 2026-11-10T00:00:00.000Z\nchoice: 帶我的回答重問判官 \(Recommended\)\nsupplement: 也看一下舊版的頁\ndecision: 重問 — 寫第二份 brief\n$/);
+    const keep = followupSectionOf(asked, { [asked[0].question]: '照原 pick 做', [asked[1].question]: '沒有要補充 (Recommended)' }, 'T');
+    assert.deepEqual([keep.decision, keep.supplement], ['照 pick:', '']);
+    assert.match(keep.section, /^supplement: 無$/m);
+    assert.equal(followupSectionOf(asked, { [asked[0].question]: '先不做' }, 'T').decision, '先不做');
+    assert.equal(followupSectionOf(asked, { [asked[0].question]: '我自己來' }, 'T').decision, '追問也在分支外 — 照回答處理');
+    assert.deepEqual(followupSectionOf(asked, {}, 'T'), { missing: asked[0].question });
+});
+
+test('pendingFor returns the follow-up for an answer outside every option, and nothing once followed up or under the old wording', () => {
+    const root = tmp('fankeel-askhuman-followup-');
+    const A = 'aaaaaaaa-1111-2222-3333-444444444444';
+    const file = judgement(root, '2026-10-30-new.md', { judged: '2026-10-30T10:00:00.000Z', session: A });
+    const p = parse(fs.readFileSync(file, 'utf8'));
+    const { rows, decision } = answersOf(p, { [ANSWER_KEY_2]: '看情況' });
+    assert.equal(decision, OUTSIDE_DECISION);
+    fs.appendFileSync(file, '\n' + sectionOf(rows, decision, '2026-10-30T11:00:00.000Z'));
+    const pending = pendingFor(root, A);
+    assert.equal(pending.file, file);
+    assert.deepEqual(pending.questions, followupOf(rows, '2026-10-30-new.md'));
+    assert.equal(hasFollowup(fs.readFileSync(file, 'utf8')), false);
+    const asked = pending.questions;
+    fs.appendFileSync(file, '\n' + followupSectionOf(asked, { [asked[0].question]: '先不做' }, 'T').section);
+    assert.equal(hasFollowup(fs.readFileSync(file, 'utf8')), true);
+    assert.equal(pendingFor(root, A), null);
+
+    const old = judgement(root, '2026-10-31-old-wording.md', { judged: '2026-10-31T10:00:00.000Z', session: A });
+    fs.appendFileSync(old, '\n' + sectionOf(rows, '分支外 — 第二次 /fankeel-ask 帶 --record ' + old, '2026-10-31T11:00:00.000Z'));
+    assert.equal(pendingFor(root, A), null);
 });

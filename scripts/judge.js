@@ -241,9 +241,40 @@ function answered(opts) {
     const section = askhuman.sectionOf(rows, decision.replace('<path>', () => file), new Date().toISOString());
     fs.writeFileSync(file, text.trimEnd() + '\n\n' + section + '\n');
     const lines = ['decision: ' + decision];
+    if (decision === askhuman.OUTSIDE_DECISION) lines.push('questions: ' + JSON.stringify(askhuman.followupOf(rows, path.basename(file))));
     const sidecar = file.replace(/\.md$/, '') + '.html';
     if (!fs.existsSync(sidecar)) return lines.join('\n');
     return writePage(file).then((out) => lines.concat('page: ' + out).join('\n'));
+}
+
+// The person's answer to the follow-up `answered` printed for an answer outside
+// every option, appended once under `## 追問`. `decision:` tells the controller
+// whether to write a second brief; `supplement:` is what goes into it.
+function followup(opts) {
+    if (!opts.session) fail('--session <id> is required: the record names the session that asked.');
+    if (!opts.record || !opts.answers) fail('followup needs --record <judgement.md> and --answers <path|->.');
+    const file = path.resolve(opts.record);
+    if (!fs.existsSync(file)) fail('followup: no record at ' + file);
+    const text = fs.readFileSync(file, 'utf8');
+    const fm = docs.frontmatter(text) || {};
+    if (fm.session !== opts.session) fail('This record belongs to session ' + (fm.session || 'unknown') + ', not ' + opts.session + '.');
+    const done = askhuman.parseAnswered(text);
+    if (!done || done.decision !== askhuman.OUTSIDE_DECISION) fail('This record has no 分支外 answer, so there is nothing to follow up.');
+    if (askhuman.hasFollowup(text)) fail('This record already has ## 追問; it is followed up once.');
+    let answers;
+    try {
+        answers = JSON.parse(readAnswer(opts.answers));
+    } catch (e) {
+        fail('--answers is not JSON: ' + e.message);
+    }
+    const out = askhuman.followupSectionOf(askhuman.followupOf(done.rows, path.basename(file)), answers, new Date().toISOString());
+    if (out.missing) fail('No answer for: 「' + out.missing + '」. Nothing was filed.');
+    fs.writeFileSync(file, text.trimEnd() + '\n\n' + out.section + '\n');
+    const lines = ['decision: ' + out.decision];
+    if (out.supplement) lines.push('supplement: ' + out.supplement);
+    const sidecar = file.replace(/\.md$/, '') + '.html';
+    if (!fs.existsSync(sidecar)) return lines.join('\n');
+    return writePage(file).then((page) => lines.concat('page: ' + page).join('\n'));
 }
 
 function main(argv) {
@@ -253,7 +284,8 @@ function main(argv) {
         return writePage(path.resolve(file)).then((out) => 'fankeel — judgement page: ' + out);
     }
     if (verb === 'answered') return answered(opts);
-    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>');
+    if (verb === 'followup') return followup(opts);
+    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>');
     return record(opts);
 }
 
