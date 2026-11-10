@@ -1804,6 +1804,12 @@ function cmdTodo(root, opts) {
     return 'fankeel — todo: dropped ' + drop + (left.length ? NL + '  still closes: ' + left.join(', ') : '');
 }
 
+// guard-15: the rules frozen with a pre-answer (lib/registry.js preanswerRules).
+function rulesNow(root, current) {
+    try { return require('../lib/profile.js').profileFor(root, current).values['preanswer.rules'] || []; }
+    catch (e) { return []; }
+}
+
 function cmdPreanswer(root, opts) {
     const id = requireSession(opts);
     const current = registry.readSession(root, id);
@@ -1811,7 +1817,7 @@ function cmdPreanswer(root, opts) {
     const route = normaliseRoute(current.route) || FULL_ROUTE;
     const answers = stageAnswers(opts.positional, route, 'preanswer');
     if (!Object.keys(answers).length) fail('Give one stage per pre-answered gate, e.g. verify audit land');
-    if (!registry.setPreanswer(root, id, answers)) fail('Could not write the entry.');
+    if (!registry.setPreanswer(root, id, answers, rulesNow(root, current))) fail('Could not write the entry.');
     return 'fankeel — preanswer: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
 }
@@ -1828,7 +1834,7 @@ function cmdAway(root, opts) {
     const answers = opts.positional.length
         ? stageAnswers(opts.positional, route, 'away')
         : registry.awayAnswers(route, current.stage);
-    if (!registry.leave(root, id, answers)) fail('Could not write the entry.');
+    if (!registry.leave(root, id, answers, rulesNow(root, current))) fail('Could not write the entry.');
     return 'fankeel — away: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
 }

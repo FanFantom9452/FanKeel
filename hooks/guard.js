@@ -164,7 +164,7 @@ function main(raw) {
         try {
             // Only a pre-answered task reads the profile here: the hook stays free for every other shell command.
             // Its own try: a profile that cannot be read leaves the built-in hard stops standing.
-            if (registry.preanswerOf(mine)) rules = profileLib.profileFor(root, mine).values['preanswer.rules'] || null;
+            if (registry.preanswerOf(mine)) rules = registry.preanswerRules(mine) || profileLib.profileFor(root, mine).values['preanswer.rules'] || null;
         } catch (e) { rules = null; }
         try {
             hit = preanswerHit(mine, command, payload.cwd, rules);
