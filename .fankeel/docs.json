@@ -85,6 +85,10 @@
       "role": "fixture"
     },
     {
+      "path": "tests/fixtures",
+      "role": "data"
+    },
+    {
       "path": "docs",
       "role": "reference",
       "depth": 1
