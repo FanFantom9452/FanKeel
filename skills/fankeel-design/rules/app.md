@@ -6,7 +6,7 @@ source_of_truth: distilled on 2026-11-10 from @ux_snacks and @ux_dose, impeccabl
 
 # app — rules for a phone-first product
 
-Loaded by a mockup when `scripts/design-traits.js` returns `app`, after the guide and `operate`. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
+Loaded by a mockup when `scripts/design-traits.js` returns `app`, after the guide and `operate` — or without `operate` when `--nature landing --saas` is given: the surface is then persuade, `operate` is not loaded, and this module is not loaded either, so read `saas.md` alone. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
 Touch mechanics, the bottom bar's item count and safe areas belong to `rules/mobile-web.md` when it is loaded; without it, take the guide's touch-target floor. Where a line here disagrees with another loaded module, the older module wins.
 The native conventions are drawing rules: the render reviewer shoots only web mockups, so a person checks them.
 
