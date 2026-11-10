@@ -215,7 +215,7 @@ single account, so no other figure carries a share.
 `kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1047`, `root: s.root`) — the raw path, not the
+object (`lib/station.js:1032`, `root: s.root`) — the raw path, not the
 shortened label shown on the row — and `match()` filters on that same field
 (`assets/station/station.js:186`, `s.root !== f.project`) rather than a DOM
 attribute, because every row here is rebuilt from `window.STATION` in the
@@ -224,22 +224,22 @@ below.
 
 A project whose profile sets `station.hide: 'true'` produces no row at
 all — not a greyed-out one, an absent one. The check is one function,
-`hiddenPkeys()` (`lib/station.js:810`, `function hiddenPkeys(model) {`),
+`hiddenPkeys()` (`lib/station.js:795`, `function hiddenPkeys(model) {`),
 and every session under a hidden project is dropped before anything else on
 the page is built from it: `flatten()` is where that happens
-(`lib/station.js:853`, `if (hidden.has(pkeyOf(row))) continue;`), and
+(`lib/station.js:838`, `if (hidden.has(pkeyOf(row))) continue;`), and
 everything the page renders — the facets, the charts, three of the home
 page's four groups — reads `flatten()`'s output rather than the model
 itself, so no view filters a second time. Every aggregation that walks
 `model.registries` instead carries its own check, and a new one has to:
 the live/stale/down counts `write()` returns for the terminal summary
-(`lib/station.js:1299`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
+(`lib/station.js:1284`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
 the sixth card's gate tally
 (`lib/station.js:890`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1025`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1010`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1034`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1019`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
@@ -294,7 +294,7 @@ before this shipped ever will — and even once it exists, a stage whose models
 the price table does not know has no dollar figure, not a figure of zero:
 `costOf` returns `usd: 0` there, and `gather` reads `priced.length` before
 believing it, so an unpriced stage's own `usd` is `null` rather than a silent
-zero (`lib/station.js:664`, `usd: priced ? mine + agents : null`) — the same
+zero (`lib/station.js:649`, `usd: priced ? mine + agents : null`) — the same
 line that folds the session and its agents together rather than pricing the
 parent alone, which is why the ledger's total already matches `cost(s)`'s own
 combined figure, agents included.
@@ -903,7 +903,7 @@ them on this page. Every filter from here down narrows what the browser
 draws from data that already arrived: clearing a facet or the search box
 brings a row straight back, because it was in `window.STATION` all along.
 `station.hide` instead runs once, before that, in `flatten()`
-(`lib/station.js:847`, `function flatten(model) {`), which `serialize()`
+(`lib/station.js:832`, `function flatten(model) {`), which `serialize()`
 calls to build `sessions` before any of it reaches the browser (see What
 each row holds, above). There is no view state that could bring a hidden
 project's rows back, because the browser never received them; the only way
@@ -952,7 +952,7 @@ hidden only on 清單 once a registry there is selected: one that is not gone
 carries the same count on its own card
 (`assets/station/list-page.js:372`, `a corrupt-entry count must`), and a gone
 one has no session files left to count
-(`lib/station.js:743`, `gone: true, unreadable: 0`); everywhere
+(`lib/station.js:728`, `gone: true, unreadable: 0`); everywhere
 else — a project page included, whose own card shows only its registry's
 count — the footer keeps the total, so a corrupt entry is never a click away
 from being found.
@@ -1105,7 +1105,7 @@ Tokens, active time and waiting ratio follow, also compared with the
 previous range. The sixth does not compare windows at all: it
 names the option-one gate wording most often swapped for another answer,
 `最常被換掉`, with how many times out of how many it was asked beneath it
-(`lib/station.js:881`, `function gateSummary(model, hidden) {`;
+(`lib/station.js:866`, `function gateSummary(model, hidden) {`;
 `assets/station/chart.js:111`, `loc('shared.mostSwapped', '最常被換掉')`).
 An option offered as `verify (Recommended)` or `land（建議）` is counted as
 the bare `verify` or `land`: `bareLabel` strips that suffix from option one
@@ -1113,7 +1113,7 @@ and from the answer before either is compared, so one option is one entry
 however it was dressed. Unlike the other
 five, which all follow the range, it does not move with the range or the search box: it is
 counted once, across every shown session's gate answers
-(`lib/station.js:1043`, `gates: gateSummary(model, hidden),`), not from the
+(`lib/station.js:1028`, `gates: gateSummary(model, hidden),`), not from the
 filtered set that tokens, active time and waiting ratio sum. It walks the model rather than
 `flatten()`'s output, so it takes the hidden set as an argument and skips
 those sessions itself

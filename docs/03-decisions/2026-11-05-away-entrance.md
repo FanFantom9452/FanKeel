@@ -43,4 +43,4 @@ last_verified: 2026-11-07
 
 ## 2026-11-11: re-entered stages are answered too
 
-away-8, ruled at the survey gate of task-20261110T211738: `awayAnswers` names every stage on the route, not only this one and the later ones, so a verify that sends the task back to build finds build's gate answered. The brake on a loop is the Back-to cap in `hooks/gate.js` (preanswer-1), not a missing answer. `tests/away-leave.test.js` locks it.
+away-8, ruled at the survey gate of task-20261110T211738: `awayAnswers` names every stage on the route, not only this one and the later ones. So a verify that sends the task back to build finds build's gate answered. The brake on a loop is the Back-to cap in `hooks/gate.js` (preanswer-1), not a missing answer. `tests/away-leave.test.js` locks it.

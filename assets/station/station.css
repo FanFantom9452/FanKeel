@@ -2349,5 +2349,6 @@ body.focus{min-width:0}
 :root[data-style=keel] .mast .brand{min-width:44px}
 :root[data-style=keel] header.mast .appear{margin-left:4px}
 /* station-92: on a phone the theme cycle (already 44px, above) stands apart from the language switch and, by the 2px the pill pads it, 8px from the bell. */
-@media (max-width:599px){:root[data-style=keel] header.mast .appear{margin-left:8px;margin-right:2px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--rule)}
+@media (max-width:599px){:root[data-style=keel] header.mast .appear{margin-left:8px;margin-right:2px}}
+@media (max-width:599px){:root[data-style=keel] header.mast .appear{border-radius:8px;box-shadow:inset 0 0 0 1px var(--rule)}
   :root[data-style=keel] header.mast .langsw{border-radius:8px}}
