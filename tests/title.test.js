@@ -28,6 +28,15 @@ function subagent(w, sid, id, model, ageMs, buildVersion = '2.1.317') {
     const t = (Date.now() - ageMs) / 1000;
     fs.utimesSync(file, t, t);
 }
+// The pre-1933959 versionFor read the model off the newest
+// `agent-<id>.jsonl`. A `.jsonl` next to a prefix file is the bait it would
+// take: the current code never opens it, so a version that shows up in a
+// title came from the wrong source.
+function trap(w, sid, id, model) {
+    const sub = path.join(w.proj, sid, 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-' + id + '.jsonl'), said(model));
+}
 const ask = (w, toolInput) => prefixFor({ toolInput, pluginRoot: w.plugin, projectDir: w.projectDir,
     configDir: w.configDir, transcriptPath: w.transcriptPath, env: {} });
 
@@ -56,6 +65,26 @@ test('a prefix file from another Claude Code build is not read: the bare alias s
 test('a same-build prefix file of another family does not name this one', () => {
     const w = world();
     subagent(w, 's1', 'a1', 'claude-haiku-5-5', 1000);
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
+});
+
+test('a same-build prefix file names the version, not a transcript beside it', () => {
+    const w = world();
+    subagent(w, 's1', 'a1', 'claude-sonnet-5-5', 1000);
+    trap(w, 's1', 'a1', 'claude-sonnet-5-4');
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet 5.5 · medium');
+});
+
+test('a prefix file from another build stays bare even when a transcript beside it names a version', () => {
+    const w = world();
+    subagent(w, 's1', 'a1', 'claude-sonnet-5', 1000, '2.1.200');
+    trap(w, 's1', 'a1', 'claude-sonnet-5-3');
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
+});
+
+test('a subagent transcript with no prefix file leaves the version out', () => {
+    const w = world();
+    trap(w, 's1', 'b2', 'claude-sonnet-5-3');
     assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
 });
 
