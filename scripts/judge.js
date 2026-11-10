@@ -147,7 +147,7 @@ function record(opts) {
     if (!opts.session) fail('--session <id> is required: the record names the session that asked.');
     if (!opts.brief || !opts.slug || !opts.answer === !opts.transcript) fail('record needs --brief <path>, --slug <a-z0-9-> and one of --answer <path|-> or --transcript <agent-<id>.jsonl>.');
     if (!/^[a-z0-9][a-z0-9-]*$/.test(opts.slug)) fail('--slug is lowercase ascii, digits and dashes.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const mine = registry.readSession(root, opts.session);
     if (!mine || mine.active !== true) fail('No active entry for ' + opts.session + ' under ' + root);
     const warned = [];

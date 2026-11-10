@@ -133,7 +133,7 @@ const BUNDLE_MAX = 2 * 1024 * 1024;
 // flips that flag, so its record, configDir and sessions are all still there.
 function activeEntry(opts, closed) {
     if (!opts.session) fail('--session <id> is required: the record belongs to one task.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const mine = registry.readSession(root, opts.session);
     if (!mine || (mine.active !== true && !closed)) fail('No active entry for ' + opts.session + ' under ' + root);
     const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []), (w) => process.stdout.write(w + '\n'))[0] || root;
@@ -294,7 +294,7 @@ function importedBundles(projectRoot) {
 }
 
 function listBundles(opts) {
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const records = recordsRel(projectRoot);
     const recordsDir = path.join(projectRoot, ...records.split('/'));
@@ -346,7 +346,7 @@ function fileRetro(opts) {
 function fileBundleRetro(opts) {
     const id8 = String(opts.bundle);
     if (!/^[0-9a-f]{8}$/.test(id8)) fail('Nothing written: --bundle takes the 8-character hex session id, got "' + id8 + '".');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const answer = fs.readFileSync(0, 'utf8').trim();
     if (!RETRO_HEAD.test(answer)) fail('Nothing written: the hand-back does not open with `retro: <session> — <n> turns read, <n> hunks`, so it is not what the retro returned.');
@@ -364,7 +364,7 @@ function fileBundleRetro(opts) {
 
 // /fankeel-retro-all's ranked report, as its own section of the month file.
 function fileCross(opts) {
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const report = fs.readFileSync(0, 'utf8').trim();
     if (!/^(recurring: |clean$)/m.test(report)) fail('Nothing written: a cross-bundle report holds `recurring:` lines, or `clean`.');
@@ -511,7 +511,7 @@ function exportZip(opts, cross) {
     const ids = String(opts.bundles || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!ids.length) fail('Nothing written: --bundles <id8,...> names the bundles this retro read.');
     if (!anchor && ids.length > 1) fail('Nothing written: several bundles need --cross <anchor>, the report that ties them together; one bundle goes without.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     const list = sensitive.readList(projectRoot);
     if (list.error) fail('Nothing written: .fankeel/sensitive.txt exists but could not be read (' + list.error + '), so the manifest could not be masked against it.');
@@ -590,7 +590,7 @@ function exportZip(opts, cross) {
 
 function importZip(opts, zipFile) {
     if (!zipFile) fail('record.js import <zip>: name the ZIP to read.');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const projectRoot = opts.project ? path.resolve(opts.project) : root;
     let entries;
     try { entries = zip.read(fs.readFileSync(zipFile)); } catch (e) { fail('Nothing written: ' + zipFile + ' — ' + (e.code || e.message) + '.'); }
@@ -691,7 +691,7 @@ function fileStageReport({ projectRoot, report, slug, stage }) {
 // station-74: the same card the station draws for a finished task, by task or session id.
 function show(opts, id) {
     if (!id) fail('record.js show <task|session id> [--root <dir>] [--json]');
-    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const hit = taskcard.find(root, id);
     if (!hit) fail('No task or session matches ' + id + ' under ' + root);
     const card = taskcard.cardOf(root, hit.sessionId, hit.data);

@@ -77,7 +77,7 @@ function main(argv) {
     const { values, positionals } = parsed;
     const usage = 'usage: context.js add "<fact>" --at <path:line> --session <id> | show --session <id>';
     if (!values.session) return { text: 'context: --session <id> is required. ' + usage, code: 2 };
-    const root = registry.resolveRoot(values.root);
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd(), session: values.session });
     const mine = registry.readSession(root, values.session);
     const file = mine ? contextPath(root, mine) : null;
     if (!file) return { text: 'context: no task with a readable start for session ' + values.session + ' under ' + root, code: 2 };

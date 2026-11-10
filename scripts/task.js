@@ -248,7 +248,7 @@ function parseArgs(head, whole) {
 // the badge reads.
 function rootOf(opts) {
     if (opts.root) return registry.resolveRoot(opts.root);
-    return registry.rootFor({ cwd: process.cwd() });
+    return registry.rootFor({ cwd: process.cwd(), session: opts.session });
 }
 
 // The one chokepoint every subcommand passes through, and the only way a wrong id
