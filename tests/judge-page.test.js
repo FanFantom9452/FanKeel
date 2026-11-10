@@ -323,3 +323,13 @@ test('the glance lists only the fankeel terms the page uses', async () => {
     const plain = await pageOf(ANSWER + withTerm.replace(/guard/g, '檢查'), {});
     assert.ok(!plain.includes('名詞：'), 'a page without terms has no terms line');
 });
+
+test('terms are found in reason:, whole-word and lowercase, outside backticks', async () => {
+    const mk = (reason) => '\nask human:\n  - q: 要不要改？\n    option: 改 (assumed)\n      pro: 簡單\n      con: 麻煩\n'
+        + '    option: 不改 → 維持現狀\n      pro: 省事\n      con: 沒進展\n    reason: ' + reason + '\n';
+    const termsOfPage = async (reason) => (await pageOf(ANSWER + mk(reason), {})).match(/<p class="terms">名詞：([^<]*)<\/p>/);
+    const hit = await termsOfPage('要先過 gate 才能走');
+    assert.ok(hit && hit[1].startsWith('gate＝'));
+    assert.equal(await termsOfPage('寫一份 Brief 給他'), null);
+    assert.equal(await termsOfPage('寫在 `brief` 裡'), null);
+});

@@ -361,12 +361,24 @@ test('problem sends back an option code and names the field and the word', () =>
     assert.equal(problem(parse(codes)), '第1題：→ 的 "D"');
     const inLabel = doc(question({ options: [opt('D 加 C', { assumed: true }), opt('拿掉')] }));
     assert.equal(problem(parse(inLabel)), '第1題：label 的 "D"');
-    const inPro = doc(question({ options: [opt('留著', { assumed: true, pro: '和 C 一致' }), opt('拿掉')] }));
+    const inPro = doc(question({ options: [opt('留著', { assumed: true, pro: '和方案 C 一致' }), opt('拿掉')] }));
     assert.equal(problem(parse(inPro)), '第1題：pro 的 "C"');
     const inQ = doc(question({ q: '選項 B 要不要留？', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
     assert.equal(problem(parse(inQ)), '第1題：q 的 "B"');
     const inReason = doc(question({ reason: '（B）只有你知道', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
     assert.equal(problem(parse(inReason)), '第1題：reason 的 "B"');
+});
+
+test('problem sends back a bare id or Task number', () => {
+    const hex = doc(question({ options: [opt('留著', { assumed: true, pro: '見 8df7853d' }), opt('拿掉')] }));
+    assert.equal(problem(parse(hex)), '第1題：pro 的 "8df7853d"');
+    const task = doc(question({ q: 'Task 3 要不要留？', options: [opt('留著', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(task)), '第1題：q 的 "Task 3"');
+});
+
+test('problem lets A/B 測試, C 語言 and Plan A through', () => {
+    const ok = doc(question({ q: '要做 A/B 測試嗎？', reason: '用 C 語言寫', options: [opt('照 Plan A 做', { assumed: true }), opt('拿掉')] }));
+    assert.equal(problem(parse(ok)), null);
 });
 
 test('problem lets plain Chinese, words like API and code spans through', () => {

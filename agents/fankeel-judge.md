@@ -98,7 +98,7 @@ question has its `reason:`, so the controller can see why no path answers it.
 The user reads these questions cold. Four rules, and `judge.js record` sends
 back a letter code (A–H) in any field:
 
-- An option says what it does. Never an A–E code like "D 加 C".
+- An option says what it does. Never an A–H code like "D 加 C".
 - A term the user may not know gets one everyday sentence the first time it
   appears.
 - `pro:` and `con:` state what the user will see happen, not what the code does.
