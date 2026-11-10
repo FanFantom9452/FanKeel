@@ -24,7 +24,7 @@ test('the plan gate lists each task with its files and dispatch, what was struck
     assert.match(html, /the old tab/);
     assert.match(html, /the user dropped it/);
     assert.match(html, /the cap moves — Task 2/);
-    assert.match(html, /reviewer[\s\S]*?1 gaps, fixed/);
+    assert.match(html, /審查[\s\S]*?1 gaps, fixed/);
 });
 
 test('every stage opens with the gate\'s plain four parts, and draws none without them', () => {
@@ -41,7 +41,7 @@ test('the verify gate lists each claim as held or not, and the docs, fixed and a
     const html = V.gateTabHtml({ stage: 'verify', gateAt: 1 }, rep('verify', text, null, { questions: Q }), []);
     assert.match(html, /data-block="gate-verify"/);
     assert.match(html, /the hook copies/);
-    assert.match(html, /gv-red[^>]*>did not hold/);
+    assert.match(html, /gv-red[^>]*>沒成立/);
     assert.match(html, /the copy never ran → build/);
 });
 
@@ -57,4 +57,18 @@ test('the audit gate lists findings, a pair finding with what it disagrees with,
 test('plan report text is escaped', () => {
     const html = V.gateTabHtml({ stage: 'plan' }, rep('plan', 'docs/plans/p.md — 1 tasks\n\n1. <script>alert(1)</script> — a.js\n', null, null), []);
     assert.doesNotMatch(html, /<script>/);
+});
+
+test('station-90: the plan, verify and audit gates draw no English label in the Chinese page', () => {
+    const base = (stage, parts) => ({ stage, path: '.fankeel/build/t/' + stage + '.md', text: '', gate: null, parts });
+    const plan = V.gateTabHtml({ stage: 'plan', gateAt: 1 }, base('plan', { tasks: [{ n: 1, name: 'a', files: ['x.js'] }], constraints: 'c', lint: 'l', reviewer: 'r' }), []);
+    const verify = V.gateTabHtml({ stage: 'verify', gateAt: 1 }, base('verify', { claims: [{ held: true, what: 'a' }, { held: false, what: 'b' }], docs: 'd', fixed: 'f', adversary: 'v' }), []);
+    const audit = V.gateTabHtml({ stage: 'audit', gateAt: 1 }, base('audit', { findings: [{ path: 'a.js', line: 1, what: 'w' }], adversary: 'v', pairs: 'p', promptLens: 'l', routed: 'r', clean: 'c' }), []);
+    const english = /<dt>(constraints|lint|reviewer|docs|fixed here|adversary|pairs disagree|prompt lens|routed|clean)<\/dt>|<th scope="col">task<\/th>|>held<|>did not hold</;
+    for (const html of [plan, verify, audit]) assert.doesNotMatch(html, english);
+    assert.match(plan, /<dt>限制<\/dt>/);
+    assert.match(verify, /<dt>這裡修的<\/dt>/);
+    assert.match(verify, />成立</);
+    assert.match(audit, /<dt>互相矛盾<\/dt>/);
+    assert.match(audit, /<dt>乾淨<\/dt>/);
 });

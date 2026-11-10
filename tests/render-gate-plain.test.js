@@ -18,7 +18,7 @@ const PORT = 28894;
 const CELLS = {
     'f-gate': [/class="gv-plain"/],
     'f-gate-plan': [/class="gv-plain"/, /data-block="gate-plan"/, /the old tab/, /the user dropped it/, /the cap moves/, /opus<\/span> — the tab has to be reasoned about/],
-    'f-gate-verify': [/class="gv-plain"/, /data-block="gate-verify"/, /did not hold/],
+    'f-gate-verify': [/class="gv-plain"/, /data-block="gate-verify"/, /沒成立/],
     'f-gate-audit': [/class="gv-plain"/, /data-block="gate-audit"/, /names a file that is gone/],
     'm-gate-plan': [/data-block="m-gate-plain"/],
 };

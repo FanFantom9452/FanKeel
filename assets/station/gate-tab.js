@@ -167,7 +167,7 @@
                         : '<span class="gv-add">+' + f.add + '</span> <span class="gv-del">\u2212' + f.del + '</span>') + '</span><span>' + gateText(f.what) + '</span></li>';
                 }).join('') + '</ul>';
             }).join('');
-            var body = gateSec('task', done && done.n !== null ? done.n + ' / ' + done.m : null, tasks)
+            var body = gateSec(loc('det.gateSecTasks', '任務'), done && done.n !== null ? done.n + ' / ' + done.m : null, tasks)
                 + gateSec(loc('det.gateSecChanged', '改了的檔'), files.length, byKind)
                 + gateKv([['done', done ? gateText(done.text) : ''], ['docs-check', gateText(p.docsCheck)], ['deferred', gateText(p.deferred)]]);
             return { counts: counts, body: body };
@@ -240,7 +240,7 @@
             var counts = '<li>' + loc('det.gateNTasks', '<b>{n}</b>個 task', { n: tasks.length }) + '</li>'
                 + (struck.length ? '<li>' + loc('det.gateNStruck', '<b>{n}</b>條劃掉', { n: struck.length }) + '</li>' : '')
                 + (risks.length ? '<li>' + loc('det.gateNRisks', '<b>{n}</b>項風險', { n: risks.length }) + '</li>' : '');
-            var tbl = tasks.length ? '<table class="gv-tbl"><thead><tr><th scope="col">task</th><th scope="col">' + loc('det.gateColFile', '檔') + '</th><th scope="col">'
+            var tbl = tasks.length ? '<table class="gv-tbl"><thead><tr><th scope="col">' + loc('det.gateSecTasks', '任務') + '</th><th scope="col">' + loc('det.gateColFile', '檔') + '</th><th scope="col">'
                 + loc('det.gateColDispatch', '派工') + '</th></tr></thead><tbody>' + tasks.map(function (t) {
                     return '<tr><td><span class="pv-num">' + esc(t.n) + '</span> ' + gateText(t.name) + '</td><td>' + (t.files || []).map(function (f) {
                         return '<code class="gv-path">' + esc(f) + '</code>';
@@ -249,7 +249,7 @@
             var body = gateSec(loc('det.gateSecTasks', '任務'), tasks.length, tbl)
                 + gateSec(loc('det.gateSecStruck', '劃掉的項目'), struck.length, gateKv(struck.map(function (x) { return [gateText(x.promise), gateText(x.why)]; })))
                 + gateSec(loc('det.gateSecRisks', '風險'), risks.length, risks.length ? '<ul class="gv-open">' + risks.map(function (x) { return '<li>' + gateText(x) + '</li>'; }).join('') + '</ul>' : '')
-                + gateKv([['constraints', gateText(p.constraints)], ['lint', gateText(p.lint)], ['reviewer', gateText(p.reviewer)]], 'gv-checks');
+                + gateKv([[loc('det.gateKConstraints', '限制'), gateText(p.constraints)], [loc('det.gateKLint', '檢查'), gateText(p.lint)], [loc('det.gateKReviewer', '審查'), gateText(p.reviewer)]], 'gv-checks');
             return { counts: counts, body: body };
         }
         // The verify gate: each claim held or did not, then the docs, fixed and adversary lines.
@@ -259,10 +259,10 @@
             var counts = '<li>' + loc('det.gateNClaims', '<b>{n}</b>項要驗', { n: claims.length }) + '</li>'
                 + (failed ? '<li>' + loc('det.gateNNotHeld', '<b>{n}</b>項沒成立', { n: failed }) + '</li>' : '');
             var rows = claims.length ? '<ul class="gv-rows">' + claims.map(function (c) {
-                return '<li><code class="gv-path' + (c.held ? '' : ' gv-red') + '">' + (c.held ? 'held' : 'did not hold') + '</code><span>' + gateText(c.what) + '</span></li>';
+                return '<li><code class="gv-path' + (c.held ? '' : ' gv-red') + '">' + (c.held ? loc('det.gateHeld', '成立') : loc('det.gateNotHeld', '沒成立')) + '</code><span>' + gateText(c.what) + '</span></li>';
             }).join('') + '</ul>' : '';
             var body = gateSec(loc('det.gateSecClaims', '驗了什麼'), claims.length, rows)
-                + gateKv([['docs', gateText(p.docs)], ['fixed here', gateText(p.fixed)], ['adversary', gateText(p.adversary), 'warn']], 'gv-checks');
+                + gateKv([[loc('det.gateKDocs', '文件'), gateText(p.docs)], [loc('det.gateKFixed', '這裡修的'), gateText(p.fixed)], [loc('det.gateKAdversary', '反方審查'), gateText(p.adversary), 'warn']], 'gv-checks');
             return { counts: counts, body: body };
         }
         // The audit gate: worst-first findings (a pair finding names what it disagrees with), then its keyed lines.
@@ -274,8 +274,8 @@
                     + (x.against ? '× <code>' + esc(x.against) + '</code> ' : '') + gateText(x.what) + '</span></li>';
             }).join('') + '</ul>' : '';
             var body = gateSec(loc('det.gateSecFindings', '發現'), f.length, rows)
-                + gateKv([['adversary', gateText(p.adversary)], ['pairs disagree', gateText(p.pairs)], ['prompt lens', gateText(p.promptLens)],
-                    ['routed', gateText(p.routed)], ['clean', gateText(p.clean)]], 'gv-checks');
+                + gateKv([[loc('det.gateKAdversary', '反方審查'), gateText(p.adversary)], [loc('det.gateKPairs', '互相矛盾'), gateText(p.pairs)], [loc('det.gateKPromptLens', '提示角度'), gateText(p.promptLens)],
+                    [loc('det.gateKRouted', '轉去處理'), gateText(p.routed)], [loc('det.gateKClean', '乾淨'), gateText(p.clean)]], 'gv-checks');
             return { counts: counts, body: body };
         }
         function gateTabHtml(s, g, tasks) {
