@@ -38,18 +38,17 @@ never reused. Its frontmatter:
 **Write it in plain language.** An entry says what the problem is and why it matters
 in sentences a reader who was not there can follow, the way
 [plain-language.md](plain-language.md) asks for a record. There is no length cap on an
-entry: token use is not a reason to shorten it into text nobody can read. The body
-still has a floor (at least 200 characters, `MIN_BODY_CHARS`), because a thin entry
-cannot say why it is open.
+entry: token use is not a reason to shorten it into text nobody can read. A body under 200 characters is a `thin body` warning in `todo-check`, not a failure, and
+`todo.js new` asks a ready or decision entry for a 「完成條件：」 line instead.
 
 ## The body
 
-Every entry that is not `done` carries a body of at least 200 characters, in
+Every entry that is not `done` carries a body in
 three parts, so that a reader weeks later need not go to git for the reason:
 
 1. where it came from — the incident, the session or the sha that raised it;
 2. what it should become — the change, in a sentence or two;
-3. what counts as done — the check that says it is finished.
+3. what counts as done — a line beginning 「完成條件：」 naming the check that says it is finished; `todo.js new` refuses a ready or decision entry without it.
 
 A number the tree can recount goes on a line of its own, so `todo-check`
 recounts it instead of trusting it. ``count: <n> `<text>` `` — with
@@ -89,10 +88,7 @@ names moves the entry to `ready` or `decision` and drops its `group`,
 
 - `node scripts/todo.js new --label <word> --title <title> --description <line> --state <state> --body <text>`,
   with `--link`, and `--group`, `--timing` and `--stamp` for a timed one,
-  writes the file. It refuses an entry with no `--body` or one under 200
-  characters, one whose text outside the migration template and its own
-  description is under 200 — todo-check's `no reason`, by the same
-  `reasonChars`, saying how many it lacks — and one that `scripts/docs-check.js` would fail as a reference
+  writes the file. It refuses an entry with no `--body`, a ready or decision entry whose body has no line beginning 「完成條件：」, and one that `scripts/docs-check.js` would fail as a reference
   page — a path that is gone, a symbol nothing declares, a cited line that no
   longer holds its quote — and leaves no file behind. A file the entry asks
   for, not yet written, is named without backticks.
@@ -124,13 +120,12 @@ machine has it and showing the short sha where it does not.
 ## What todo-check refuses
 
 `node scripts/todo-check.js` reads the folder and fails on: a `TODO.md` at the
-root beside a todo folder, which nothing reads; an open entry whose body is
-under 200 characters; an open entry whose text outside the migration template and its own description is under 200 characters (`no reason`: it has to say why it is still open); a committed entry file that is gone; an id that is not a
-kebab slug; a state outside the five; a missing title or one over 28 columns;
+root beside a todo folder, which nothing reads; a committed entry file that is gone; an id that is not a
+kebab slug; a state outside the five; a missing title;
 a missing description; a `blocked` or `watch`
 entry with no `stamp`, no `group`, or a timing of the other state's kind; an
 `on:` with no `MM-DD`; a `done` entry with no `sha`; an open entry's `count:` or `refs:` line the tree no longer agrees with; a link that does not
 resolve or lands on a plan, decision, report or archive. It prints, without
 failing, the due and stale timings and the `decision` entries whose file
-nobody has committed in seven days. A hand-written `TODO.md` is checked by the
+nobody has committed in seven days. It also prints, as warnings that do not fail the run, an open entry under 200 characters (`thin body`), one whose text outside the migration template and its own description is under 200 (`no reason`), and a title over 28 columns (`long title`). A hand-written `TODO.md` is checked by the
 same rules that apply to a line.
