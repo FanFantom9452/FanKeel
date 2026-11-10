@@ -18,7 +18,7 @@ const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerSt
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait, dirFor } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, dirFor, scratchDir } = require('../lib/handoff.js');
 const { run, parse, refuse } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -74,6 +74,16 @@ function asksBrief(root, file) {
     if (typeof file !== 'string' || !file) return false;
     const rel = path.relative(root, path.resolve(root, file)).replace(/\\/g, '/');
     return rel.startsWith(ASK_DIR);
+}
+
+// Judgement 76: the controller's own scratch directory, the one every brief
+// names on its `scratch:` line, is let through the same way — a probe or a
+// commit message draft has somewhere to go that is not ask/. Resolved like
+// asksBrief, so scratch/../survey.md is still refused.
+function inScratch(root, dir, file) {
+    if (!dir || typeof file !== 'string' || !file) return false;
+    const rel = path.relative(dir, path.resolve(root, file)).replace(/\\/g, '/');
+    return rel !== '' && rel !== '..' && !rel.startsWith('../') && !path.isAbsolute(rel);
 }
 
 // docs/90-agent/plans/2026-09-30-init-design.md §2c: every `git commit` that
@@ -245,7 +255,8 @@ function main(raw) {
     // edit. `agent_id` absent is the main thread, read the same way the
     // Bash|PowerShell matcher above reads it. The profile is read through
     // `profileFor` in lib/profile.js, the way every other hook reads it.
-    if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload))) {
+    const scratch = mine ? scratchDir(root, withCheckout(root, mine, registry.launchRoot(payload)), payload.session_id) : null;
+    if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {
         let controlled = false;
         try {
             const values = profileLib.profileFor(root, mine).values;
@@ -253,7 +264,8 @@ function main(raw) {
         } catch (e) { /* housekeeping */ }
         if (controlled) {
             refuse('fankeel: ' + mine.stage + ' is a controlled stage — its stage '
-                + 'agent does the writing here, not the controller. Dispatch it, relay a path, ask.');
+                + 'agent does the writing here, not the controller. Dispatch it, relay a path, ask.'
+                + (scratch ? ' A file nobody asked to keep goes in ' + scratch + '/, which Write and Edit reach.' : ''));
             return;
         }
     }

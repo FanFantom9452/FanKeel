@@ -816,3 +816,20 @@ test('a profile read that throws lets the shell write through', () => {
   seed(root, MINE, { stage: 'survey', claims: [], configDir: 123 });
   assert.equal(run(root, shellCall(root, 'sed -i s/a/b/ x.js')), '');
 });
+
+// Judgement 76: the controller's own scratch directory — the one its briefs
+// name — is let through a controlled stage, and the refusal names it.
+test('a controlled stage lets the controller write into its own scratch directory, and the refusal names it', () => {
+  const root = tmp();
+  seed(root, MINE, { stage: 'survey', claims: [], started: '2026-09-19T09:30:12.345Z' });
+  agentsOn(root, 'survey,build,verify');
+  const write = (file) => ({ session_id: MINE, cwd: root, tool_name: 'Write', tool_input: { file_path: file, content: 'q' } });
+  const scratch = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'scratch');
+  assert.equal(run(root, write(path.join(scratch, 'probe.js'))), '');
+  assert.equal(run(root, write('.fankeel/build/task-20260919T093012/scratch/deep/x.txt')), '');
+  assert.equal(decisionOf(run(root, write(path.join(scratch, '..', 'survey.md')))), 'deny');
+  assert.equal(decisionOf(run(root, write(scratch))), 'deny');
+  const out = run(root, write(path.join(root, 'notes.md')));
+  assert.equal(decisionOf(out), 'deny');
+  assert.ok(reasonOf(out).includes(scratch.split(path.sep).join('/') + '/'), reasonOf(out));
+});

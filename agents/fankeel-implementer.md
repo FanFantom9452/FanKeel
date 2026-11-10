@@ -36,9 +36,10 @@ not a small one.
 ## Scratch files
 
 A file you need only while you work — a draft, a captured output, a list to
-append to — goes in the task's `.fankeel/build/<task>/` directory under the
-main tree your prompt names, or in the system temp directory, never in the
-repository's root or anywhere else in the tree. A file in the tree is
+append to — goes in the directory your brief's `scratch:` line names, the
+task's `.fankeel/build/<task>/scratch/`: mkdir it first. Never the system
+temp, a folder you name yourself, the repository's root or anywhere else in
+the tree; land deletes the scratch directory, and nothing cleans the others. A file in the tree is
 recorded as this task's claim, can stop another session that wants it, and
 can be swept into a commit: on 2026-10-02 a build left `.tmp-append.txt` at
 the repository root and the task recorded it as touched.

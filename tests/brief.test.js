@@ -1233,3 +1233,23 @@ test('a brief under the cap is left exactly as it was', () => {
   for (const line of ['already answered (design): Keep the ramp? -> Yes. Do not re-ask.', 'already answered (design): Ship it? -> No. Do not re-ask.']) assert.ok(text.includes(line), line);
   for (const note of ['older fact', 'touched: …', 'earlier answer']) assert.equal(text.includes(note), false, note);
 });
+
+// Judgement 76 (2026-11-10): with no answer to "where does scratch go", ~300
+// writes went to the system temp and ~450 to self-named build/ folders. Every
+// brief names one absolute directory: the task's scratch/ beside its handoffs.
+test('every brief names the task\'s scratch directory, absolute, and a brain\'s off build does too', () => {
+  const root = tmp();
+  seed(root, { started: '2026-09-19T09:30:12.345Z' });
+  const want = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'scratch').split(path.sep).join('/');
+  const text = contextOf(run(root, start(root)));
+  const line = text.split('\n').find((l) => l.startsWith('scratch: '));
+  assert.ok(line, 'no scratch: line');
+  assert.ok(line.startsWith('scratch: ' + want + '/ '), line);
+  assert.match(line, /never the system temp/);
+  assert.ok(path.isAbsolute(want));
+  // A brain's paths are relative to its root; build's brief has no room, and
+  // its implementers carry the line themselves.
+  const brain = briefFor('survey');
+  assert.match(brain, /^scratch: \.fankeel\/build\/task-20260919T093012\/scratch\/ /m);
+  assert.doesNotMatch(briefFor('build'), /^scratch: /m);
+});

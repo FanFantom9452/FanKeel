@@ -43,7 +43,8 @@ the list and cannot be called.
   tree at once and a mutation here would corrupt another task's run. Where a
   row needs a negative path, take it the way `build`'s reviewer does — apply
   the mutation to a scratch copy made with `git show <sha>:<path> > <scratch>`,
-  never to the tree itself. A row with no such path is written as
+  `<scratch>` being a file in the directory your brief's `scratch:` line
+  names — never the tree itself, nor the system temp. A row with no such path is written as
   `no negative path`, not guessed at.
 - Do not dispatch a subagent of your own.
 - Do not answer from memory what a check would show — run it, or say you did

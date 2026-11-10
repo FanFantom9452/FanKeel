@@ -569,9 +569,18 @@ test('the implementer keeps scratch files out of the tree', () => {
     for (const name of ['fankeel-implementer']) {
         const text = fs.readFileSync(path.join(ROOT, 'agents', name + '.md'), 'utf8');
         assert.match(text, /## Scratch files/, name);
-        assert.match(text, /`\.fankeel\/build\/<task>\/`/, name);
-        assert.match(text, /never in the\s+repository's root/, name);
+        // Judgement 76: one answer, the brief's `scratch:` line, and the
+        // system temp is no longer one of the places it may write.
+        assert.match(text, /brief's `scratch:` line/, name);
+        assert.match(text, /`\.fankeel\/build\/<task>\/scratch\/`/, name);
+        assert.match(text, /Never the system\s+temp/, name);
+        assert.doesNotMatch(text, /or in the system temp directory/, name);
+        assert.match(text, /the repository's root/, name);
     }
+    const verifier = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-verifier.md'), 'utf8');
+    assert.match(verifier, /`<scratch>` being a file in the directory your brief's `scratch:` line/);
+    const weekly = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-weekly', 'SKILL.md'), 'utf8');
+    assert.match(weekly, /`<scratch>` = a brief's `scratch:` or `\.fankeel\/tmp\/<id8>\/`/);
 });
 
 // gate-5: three gates on 2026-10-02/03 were refused only when the controller
