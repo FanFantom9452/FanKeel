@@ -19,6 +19,13 @@ test('a commit message that names profile.json runs', () => {
     ]) assert.equal(preanswerHit(PRE, c, MAIN), null, c);
 });
 
+test('a commit whose message carries a substitution or redirect that writes profile.json still stops', () => {
+    for (const c of [
+        'git commit -m "$(echo {} > .fankeel/profile.json)"',
+        'git commit -m "`echo {} > .fankeel/profile.json`"',
+    ]) assert.equal(preanswerHit(PRE, c, MAIN), 'rules', c);
+});
+
 test('a commit that reads its message from profile.json, or writes it beside, still stops', () => {
     for (const c of [
         'git commit -F .fankeel/profile.json',
