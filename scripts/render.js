@@ -67,6 +67,7 @@ const { parseTargets, cells, NAME } = require('../lib/shots.js');
 const layout = require('../lib/layout.js');
 const pageload = require('../lib/pageload.js');
 const stable = require('../lib/stable.js');
+const reap = require('../lib/reap.js');
 
 // Each file in lib/probes/ exports { key, flag, order?, run(cdp, ctx) }; every one is a
 // flag (--a11y, --stress, --states) whose result lands in <stem>.<key>.json
@@ -94,6 +95,7 @@ const OPTIONS = {
     viewport: { type: 'string' },
     theme: { type: 'string' },
     layout: { type: 'boolean' },
+    max: { type: 'string' },
 };
 for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };
 
@@ -107,6 +109,11 @@ function parseArgs(argv) {
         process.stderr.write('render: --theme takes light or dark\n');
         process.exit(2);
     }
+    const max = values.max === undefined ? 540 : Number(values.max);
+    if (!Number.isFinite(max) || max <= 0) {
+        process.stderr.write('render: --max takes seconds, more than 0\n');
+        process.exit(2);
+    }
     return {
         out: values.out !== undefined ? values.out : null,
         size: values.size !== undefined ? values.size : '1600,1000',
@@ -116,6 +123,7 @@ function parseArgs(argv) {
         theme: values.theme,
         layout: values.layout === true,
         probes: PROBES.filter((p) => values[p.flag] === true),
+        max,
         positionals,
     };
 }
@@ -158,13 +166,45 @@ function outDirOf(args) {
 // Returns null, or `{ label, status, message }` for the first call that
 // failed: --config records it and goes on to the next cell, the one-page
 // mode exits on it.
+// Claude Desktop hands its children __COMPAT_LAYER; under it Edge relaunches
+// itself, and the pid spawn() returned is no longer the browser
+// (docs/90-agent/judgements/2026-11-10-agent-shell-residue.md).
+function browserEnv(env) {
+    const out = Object.assign({}, env);
+    delete out.__COMPAT_LAYER;
+    return out;
+}
+
+function launchArgs(browser, profileDir, size) {
+    const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
+        '--user-data-dir=' + profileDir, '--window-size=' + size];
+    if (/msedge(\.exe)?$/i.test(path.basename(browser))) args.push('--edge-skip-compat-layer-relaunch');
+    args.push('about:blank');
+    return args;
+}
+
+// Profiles whose browser has not been collected yet. On any exit — the --max
+// timer, a signal, a throw — every browser naming one of them is ended, found
+// by its command line rather than the pid this process holds.
+const open = new Set();
+function collect(profileDir) {
+    const left = reap.select(reap.processes(), { marker: profileDir });
+    reap.kill(left);
+    open.delete(profileDir);
+    return left.length;
+}
+process.on('exit', () => {
+    for (const dir of [...open]) { try { collect(dir); } catch (e) { /* exiting anyway */ } }
+});
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
+
 function shoot(browser, url, png, html, size, extra) {
     fs.rmSync(png, { force: true });
     const base = ['--headless=new', '--disable-gpu', ...extra];
-    const shot = spawnSync(browser, [...base, '--screenshot=' + png, '--window-size=' + size, url], { encoding: 'utf8', windowsHide: true });
+    const shot = spawnSync(browser, [...base, '--screenshot=' + png, '--window-size=' + size, url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
     if (shot.status !== 0) return { label: 'screenshot', status: shot.status || 1, message: shot.stderr || String(shot.status) };
     if (!fs.existsSync(png)) return { label: 'screenshot', status: 1, message: 'exited 0 but did not write ' + png };
-    const dump = spawnSync(browser, [...base, '--dump-dom', url], { encoding: 'utf8', windowsHide: true });
+    const dump = spawnSync(browser, [...base, '--dump-dom', url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
     if (dump.status !== 0) return { label: 'dump-dom', status: dump.status || 1, message: dump.stderr || String(dump.status) };
     fs.writeFileSync(html, dump.stdout);
     return null;
@@ -386,6 +426,7 @@ async function runAct(browser, url, steps, outDir, size, look) {
     const wrote = [];
     let ws = null;
     let child = null;
+    let cdp = null;
     try {
         if (/^https?:\/\//.test(url)) {
             const up = await pageload.pollUp(url, { sleep });
@@ -394,14 +435,14 @@ async function runAct(browser, url, steps, outDir, size, look) {
         // A kept profile still holds the port file of the browser that used it
         // last; read before the new one writes its own, it names a dead port.
         fs.rmSync(path.join(profileDir, 'DevToolsActivePort'), { force: true });
-        child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
-            '--user-data-dir=' + profileDir, '--window-size=' + size, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+        open.add(profileDir);
+        child = spawn(browser, launchArgs(browser, profileDir, size), { stdio: 'ignore', windowsHide: true, env: browserEnv(process.env) });
         const port = await devtoolsPort(profileDir, 15000, () => child.exitCode !== null);
         const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
         const target = targets.find((t) => t.type === 'page');
         if (!target) throw new Error('the browser opened no page');
         ws = new WebSocket(target.webSocketDebuggerUrl);
-        const cdp = await connect(ws);
+        cdp = await connect(ws);
         watch.attach(cdp);
         for (const domain of ['Page', 'Runtime', 'Network', 'Inspector']) await cdp.send(domain + '.enable');
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
@@ -476,6 +517,9 @@ async function runAct(browser, url, steps, outDir, size, look) {
         e.evidence = watch.ev;
         throw e;
     } finally {
+        // Ask first: Browser.close ends the browser that is actually running,
+        // whichever pid it ended up with.
+        if (cdp) { try { await Promise.race([cdp.send('Browser.close'), sleep(3000)]); } catch (e) { /* gone already */ } }
         if (ws) { try { ws.close(); } catch (e) { /* closing anyway */ } }
         if (child) {
             child.kill();
@@ -486,13 +530,22 @@ async function runAct(browser, url, steps, outDir, size, look) {
                 setTimeout(r, 5000).unref();
             });
         }
-        if (!profile) fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        if (open.has(profileDir)) {
+            if (collect(profileDir)) await sleep(500);
+        }
+        if (!profile) fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
     }
     return wrote;
 }
 
 function main() {
     const args = parseArgs(process.argv.slice(2));
+    // The whole run stops itself, so no caller wraps it in `timeout` and kills
+    // node out from under the browsers it is holding.
+    setTimeout(() => {
+        process.stderr.write('render: stopped after ' + args.max + ' s (--max)\n');
+        process.exit(1);
+    }, args.max * 1000).unref();
     if (args.positionals[0] === 'login') return runLogin(args);
     let steps = null;
     if (args.act !== null) {
@@ -508,7 +561,10 @@ function main() {
         }
     }
     if (args.config) {
-        runConfig(args);
+        runConfig(args).catch((e) => {
+            process.stderr.write('render: ' + e.message + '\n');
+            process.exit(1);
+        });
         return;
     }
     const target = args.positionals[0];
@@ -534,11 +590,13 @@ function main() {
     // the default profile hand one URL to the other browser, and the second
     // exits having written nothing.
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-render-'));
+    open.add(profileDir);
     let err;
     try {
         err = shoot(browser, toUrl(target), png, html, args.size, ['--user-data-dir=' + profileDir]);
     } finally {
-        fs.rmSync(profileDir, { recursive: true, force: true });
+        collect(profileDir);
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
     }
     if (err) {
         process.stderr.write('render: ' + err.label + ' failed: ' + err.message + '\n');
@@ -549,4 +607,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { findBrowser, toUrl, connect, centre, loadProbes };
+module.exports = { findBrowser, toUrl, connect, centre, loadProbes, browserEnv, launchArgs };

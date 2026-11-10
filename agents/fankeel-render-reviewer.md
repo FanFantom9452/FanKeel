@@ -38,7 +38,9 @@ PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block>
 Add `--a11y` to every shot of the change. After the layout shots, run the same `--config` once more with `--stress`, and shoot the mockup with `--states`. Each of these adds an object to a row of `index.json` — `a11y` (`errors`, `measured`), `stress` (`added`) and `states` (`missing`, `shots`) — and each carries `findings`, one string per problem. Any non-empty `findings` in the `a11y`, `stress` or `states` object of a row is a fix naming the block or selector in it and the row's role; it never lets the disposition be `ship`. A mockup's own `states.missing` is a fix too: a block that carries `data-rows` or `data-long` without its `empty`, `loading` and `error` variants was never drawn. An `unmeasured:` error on a login role is a note, not a fix.
 
 1. Shoot the change: `node scripts/render.js --config [<render.json>]`. It
-   prints the path of `index.json`, which lists every role × page with its
+   stops itself after `--max` seconds (540 unless given) and ends every
+   browser it started; do not wrap it in `timeout`, and run it in the
+   foreground. It prints the path of `index.json`, which lists every role × page with its
    `png`, `html` and `ok`, and the `size` it shot at. With a single page
    instead: `node scripts/render.js <page> --out .fankeel/build/render/page`.
    A page that shows what is to be checked only after a click, a drag or
