@@ -81,13 +81,17 @@ function todoSha(text) {
     return m ? '→ ' + m[1] : null;
 }
 
-function pageRow(dir, rel, kind, terms) {
+function pageRow(dir, rel, kind, terms, skipped) {
     const file = path.join(dir, ...rel.split('/'));
     let text;
     try {
-        if (fs.statSync(file).size > MAX_BYTES) return null;
+        if (fs.statSync(file).size > MAX_BYTES) {
+            skipped.push(rel + ' 過大');
+            return null;
+        }
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
+        skipped.push(rel + ' 讀不了');
         return null;
     }
     const hay = (rel + '\n' + text).toLowerCase();
@@ -147,18 +151,20 @@ function commitRows(dir, raw, notes) {
 function why(dir, raw) {
     const terms = raw.map((t) => String(t).toLowerCase());
     const rows = [];
+    const skipped = [];
     for (const p of docsearch.pagesOf(dir, ROLES)) {
-        const r = pageRow(dir, p.rel, kindOf(p), terms);
+        const r = pageRow(dir, p.rel, kindOf(p), terms, skipped);
         if (r) rows.push(r);
     }
     for (const rel of briefs(dir)) {
-        const r = pageRow(dir, rel, 'brief', terms);
+        const r = pageRow(dir, rel, 'brief', terms, skipped);
         if (r) rows.push(r);
     }
     const notes = [];
     rows.push(...commitRows(dir, raw, notes));
     rows.sort((a, b) => (a.date === b.date ? Number(b.page) - Number(a.page) : a.date < b.date ? 1 : -1));
     rows.notes = notes;
+    rows.skipped = skipped;
     return rows;
 }
 
@@ -171,7 +177,8 @@ function format(raw, rows, limit) {
     }
     if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
     const notes = rows.notes || [];
-    lines.push('沒掃的：' + (notes.length ? 'git 紀錄（' + notes.join('；') + '）、' : '') + '聊天裡的決定');
+    const skipped = rows.skipped || [];
+    lines.push('沒掃的：' + (notes.length ? 'git 紀錄（' + notes.join('；') + '）、' : '') + (skipped.length ? '頁（' + skipped.join('；') + '）、' : '') + '聊天裡的決定');
     return lines.join('\n');
 }
 

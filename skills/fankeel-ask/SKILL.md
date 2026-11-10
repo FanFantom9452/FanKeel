@@ -117,8 +117,8 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    `questions:` line: ask those verbatim too, the gate holds them like the
    first, and pipe the answers to
    `node <plugin>/scripts/judge.js followup --session <id> --record <path> --answers -`. Its `decision: 重問 — 寫第二份
-   brief` means you write the second brief yourself — its first line
-   `record: <path>`, the person's answer and any `supplement:` line in its
+   brief` means you write the second brief — its first line
+   `record: <path>` (convention only), the person's answer and any `supplement:` line in its
    Question — and run this skill again; `照 pick:` carries on with the pick;
    `先不做` leaves the stage as it was; `追問也在分支外 — 照回答處理` means
    follow the person's answer as given, no further follow-up.

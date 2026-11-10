@@ -64,6 +64,20 @@ function answers(root, name, map) {
     return file;
 }
 
+test('a padded or two-line Other answer gives the same follow-up question before and after it is written', () => {
+    const askhuman = require('../lib/askhuman.js');
+    for (const said of [' 看情況 ', '看情況\n再說']) {
+        const root = seed();
+        const { file, asked } = recorded(root);
+        const out = run(root, ['answered', '--session', A, '--record', file, '--answers', answers(root, 'a.json', { [asked[0].question]: said })]);
+        assert.equal(out.code, 0, out.out);
+        const printed = questionsIn(out.out);
+        const pending = askhuman.pendingFor(root, A);
+        assert.ok(pending, 'follow-up must be pending');
+        assert.equal(printed[0].question, pending.questions[0].question);
+    }
+});
+
 test('answered prints the follow-up questions for an answer outside every option, and none for an option', () => {
     const root = seed();
     const { file, asked } = recorded(root);

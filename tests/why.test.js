@@ -140,3 +140,13 @@ test('a bare directory word still gets its commit-message search, only a tracked
     assert.ok(rows.some((r) => r.kind === 'commit' && r.text === 'docs: reword the docs tone'));
     assert.deepEqual(rows.notes, []);
 });
+
+test('a page over the size cap is named on the closing line, not skipped silently', () => {
+    const dir = tmp('fankeel-why-big-');
+    put(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [{ path: 'docs/decisions', role: 'decision' }] }));
+    put(dir, 'docs/decisions/2026-01-02-huge.md', '# Huge\n\npane-12 here\n' + 'x'.repeat(520 * 1024));
+    const rows = why(dir, ['pane-12']);
+    assert.equal(rows.filter((r) => r.page).length, 0);
+    const out = format(['pane-12'], rows, 20).split('\n');
+    assert.match(out[out.length - 1], /^沒掃的：.*2026-01-02-huge\.md.*聊天裡的決定$/);
+});
