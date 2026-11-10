@@ -11,6 +11,7 @@ for (const name of ['saas', 'app']) {
   test(name + '.md names the --nature landing --saas case', () => {
     const text = fs.readFileSync(path.join(RULES, name + '.md'), 'utf8');
     assert.match(text, /--nature landing --saas/);
-    assert.match(text, /without `operate`/);
+    if (name === 'app') assert.match(text, /does not load it/);
+    else assert.match(text, /without `operate`/);
   });
 }
