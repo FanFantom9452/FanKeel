@@ -65,10 +65,11 @@ removed. Run it against the tree with that rule deleted, and record the
 failure. A case that passes both with and without the rule cannot tell whether
 the rule is there. Mark it "unable to tell", and do not count it as evidence.
 
-The two replay cases above only have the free fixture and grader checks in
-`tests/eval-replay-*.test.js`. They have not yet been run with the rule
-removed, so they are unable to tell until that is done. The W-OUT column of
-`claude plugin eval` (see the top of this page) reports the same number.
+The two replay cases above have the free fixture and grader checks in
+`tests/eval-replay-*.test.js`, and were run paid in [the 2026-11-04 skill-slim
+before and after reports](../reports/2026-11-04-skill-slim-eval-after.md), but
+none of those runs removed the rule they test. They are unable to tell until
+one does.
 
 ## Gate and hand-off cases
 
