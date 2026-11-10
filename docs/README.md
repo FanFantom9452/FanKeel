@@ -955,6 +955,7 @@ is corrected by the next one, not by rewriting this.
 | 74 — 兩段外部 prompt（隱性狀態機、session 工具呼叫計時）對 fankeel 值不值得收 | [90-agent/judgements/2026-11-10-state-machines-time-waste.md](90-agent/judgements/2026-11-10-state-machines-time-waste.md) — *judged 2026-11-10, fable 5.2* |
 | 75 — 第二輪：verify 退回 build 時已預答仍被問，與 --waits 要不要常駐 | [90-agent/judgements/2026-11-10-state-machines-time-waste-rejudge.md](90-agent/judgements/2026-11-10-state-machines-time-waste-rejudge.md) — *judged 2026-11-10, fable 5.2* |
 | 76 — anthropics/skills 官方 skill 庫裡有什麼值得 fankeel 借 | [90-agent/judgements/2026-11-10-anthropics-skills-borrow.md](90-agent/judgements/2026-11-10-anthropics-skills-borrow.md) — *judged 2026-11-10, fable 5.2* |
+| 76 — agent 寫檔不管路徑：要不要、怎麼定規則 | [90-agent/judgements/2026-11-10-agent-write-path-rules.md](90-agent/judgements/2026-11-10-agent-write-path-rules.md) — *judged 2026-11-10, fable 5.2* |
 
 ## The five scanners
 
