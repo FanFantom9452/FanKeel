@@ -51,3 +51,25 @@ test('main prints a one-line summary naming the prefix', () => {
   fs.mkdirSync(path.join(root, PREFIX + 'one'));
   assert.match(main(root), /^tmp-clean — 1 removed, 0 left, \d+ held by a running browser, 1 matched fankeel-\* in /);
 });
+
+test('main keeps a fankeel-render directory a running process names on its command line', async () => {
+  const { spawn } = require('node:child_process');
+  const root = tmp('fankeel-cleanheld-');
+  const held = path.join(root, 'fankeel-render-held01');
+  fs.mkdirSync(held);
+  fs.mkdirSync(path.join(root, PREFIX + 'other'));
+  // A node process stands in for the browser; FANKEEL_REAP_NAMES widens lib/reap.js to node.
+  const fake = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', '--user-data-dir=' + held], { stdio: 'ignore' });
+  const was = process.env.FANKEEL_REAP_NAMES;
+  process.env.FANKEEL_REAP_NAMES = process.platform === 'win32' ? 'node.exe' : 'node';
+  try {
+    await new Promise((r) => setTimeout(r, 500));
+    const line = main(root);
+    assert.equal(fs.existsSync(held), true);
+    assert.equal(fs.existsSync(path.join(root, PREFIX + 'other')), false);
+    assert.match(line, /1 removed, 0 left, 1 held by a running browser, 2 matched/);
+  } finally {
+    if (was === undefined) delete process.env.FANKEEL_REAP_NAMES; else process.env.FANKEEL_REAP_NAMES = was;
+    fake.kill();
+  }
+});

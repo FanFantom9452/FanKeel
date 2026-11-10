@@ -39,7 +39,7 @@ source_of_truth: .claude-plugin/plugin.json, hooks/mod.ts, hooks/pane.ts
 | hook | 觸發 | 做什麼 |
 |---|---|---|
 | `carry.js` | session 開啟、`/clear` 或 fork 之後 | 找交接過來或留下的 task，提議接回 |
-| `leave.js` | session 結束 | 記下怎麼結束、花了多少，並重寫監控站 |
+| `leave.js` | session 結束 | 記下怎麼結束、花了多少，重寫監控站，並收掉超過 15 分鐘的殘留 render 瀏覽器 |
 
 ## 畫在畫面上的
 
