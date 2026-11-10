@@ -33,7 +33,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 |---|---|---|---|
 | `land.integration` | 收尾時怎麼整合：merge、pr 或 keep | `merge`、`pr`、`keep` | `merge` |
 | `land.push` | 收尾時要不要 push | `true`、`false` | `false` |
-| `land.archivePlan` | 計畫落地後直接封存，還是先問 | `true`、`false` | `true` |
+| `land.archivePlan` | 計畫落地後的處置：true 直接封存，false 收尾時先問再封存，cited 依誰還引用它刪或封存；預設未設（先問） | `true`、`false`、`cited` | `true` |
 | `class.default` | 起任務沒指定類別時的預設（spike／bounded／architectural） | `spike`、`bounded`、`architectural` | 不設 |
 | `guard` | 別的 session 佔了檔案時：ask 問、deny 擋、off 只警告 | `ask`、`deny`、`off`；內建 `ask` | `ask` |
 | `dispatch.floor` | 派給實作者與 reader 的最低模型；architectural 類的任務自動抬到至少 `opus`、effort `high` | `sonnet`、`opus`、`fable`、`haiku`；內建 `sonnet` | 不設，維持內建 |

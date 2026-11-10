@@ -197,7 +197,11 @@ Archive with the script, the plan and its design together:
 node <plugin>/scripts/archive.js <plan bucket>/<plan>.md <plan bucket>/<plan>-design.md
 
 It moves each into the `archive` bucket and turns `status: design-intent` into
-`status: current` in the same staged change: the page now describes what
+`status: current` in the same staged change (with `land.archivePlan` `cited`, run
+`archive.js --cited` on the same pages instead: it removes a page nothing cites,
+archives the rest, lists the pages code or a reference page cites as "should be
+promoted to a proper page" for the gate, and prints every line still naming the
+old path): the page now describes what
 shipped, and `docs-audit` never reads an archived page again. Its row in the
 docs index changes from *design-intent* to *built* by hand.
 

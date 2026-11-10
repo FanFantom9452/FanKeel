@@ -836,8 +836,8 @@ test('every rule reaches the injected block, and removing one drops only it', ()
 
   function whenValues(when) {
     const neg = when.charAt(0) === '!';
-    const key = neg ? when.slice(1) : when;
-    return { [key]: !neg };
+    const [key, want] = (neg ? when.slice(1) : when).split('=');
+    return { [key]: want !== undefined ? (want === 'true' ? true : want) : !neg };
   }
 
   let checked = 0;
@@ -874,7 +874,7 @@ test('every rule reaches the injected block, and removing one drops only it', ()
     for (const w of (found.when || [])) {
       // A key no profile carries is a rule nobody can switch on — the
       // synthesised value below would hide exactly that.
-      const key = w.when.replace(/^!/, '');
+      const key = w.when.replace(/^!/, '').split('=')[0];
       assert.ok(Object.prototype.hasOwnProperty.call(KEYS, key), stage + ': when(' + w.when + ') names a key no profile carries');
       const values = whenValues(w.when);
       const out = render(entryFor(stage, values));
