@@ -217,7 +217,7 @@ report where a real parser would cost a dependency this plugin does not have.
 在一行的兩個引用等於兩個都沒有引文，而被硬換行拆開的引文等於沒寫。
 
 - `lib/tracked.js:31` 是 `const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];`
-- `lib/docs.js:254` 是 `const listed = require('./tracked.js').trackedFiles(root);`
+- `lib/docs.js:259` 是 `const listed = require('./tracked.js').trackedFiles(root);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
 - `lib/plantasks.js:335` 是 `const found = trackedFiles(root);`
@@ -230,8 +230,8 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/docs-health.js:40` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-health.js:83` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-move.js:77` 是 `const listed = trackedFiles(root);`
-- `scripts/docs-move.js:210` 是 `for (const rel of trackedFiles(root).files.filter(isMarkdown)) {`
-- `scripts/docs-move.js:237` 是 `const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));`
+- `scripts/docs-move.js:211` 是 `for (const rel of trackedFiles(root).files.filter(isMarkdown)) {`
+- `scripts/docs-move.js:238` 是 `const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));`
 - `scripts/layout.js:51` 是 `const found = trackedFiles(root);`
 - `scripts/memory-check.js:183` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:267` 是 `result = trackedFiles(dir, { stats });`
