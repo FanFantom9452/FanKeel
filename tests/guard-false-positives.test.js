@@ -56,6 +56,9 @@ test('the word push inside a quoted note is not a git push; a real push still as
         'git commit -m x && git push',
         'bash -c "git push"',
         '"C:/Program Files/Git/bin/git.exe" push',
+        'git.exe push',
+        '& git.exe push origin',
+        'git "push"',
     ]) assert.equal(kind(c), 'push', c);
 });
 
