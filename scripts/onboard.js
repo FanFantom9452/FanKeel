@@ -7,8 +7,11 @@
 //
 // One line per check, `pass|fail <name> · <evidence>`; exit 1 when any fails.
 // Three cheap checks from lib/onboard.js — docs.json, unfiled pages, the
-// directory tree — and with --full two more: docs-check reports nothing, and
-// docs-audit finds no drift. docs/90-agent/plans/2026-09-30-init-design.md §1.
+// directory tree — and with --full five more: docs-check reports nothing,
+// docs-audit finds no drift, every declared bucket exists, no records or
+// judgements directory is undeclared, and the README tree lists every
+// top-level tracked entry (tracked non-markdown files in a docs bucket print
+// as an `info` row, never a fail). docs/90-agent/plans/2026-09-30-init-design.md §1.
 // `full` lives here rather than in lib/onboard.js because it runs two scripts,
 // and nothing under lib/ reaches into scripts/. `init.skip` is ignored: a run
 // by hand is a question about the project, not a nag.
@@ -21,7 +24,10 @@ const { resolveRoot } = require('../lib/registry.js');
 const check = require('./docs-check.js');
 const audit = require('./docs-audit.js');
 
-const LABELS = Object.assign({}, onboard.NAMES, { docsCheck: 'docs-check', drift: 'drift' });
+const LABELS = Object.assign({}, onboard.NAMES, {
+    docsCheck: 'docs-check', drift: 'drift',
+    bucketsExist: 'buckets-exist', undeclaredDirs: 'undeclared-dirs', treeListing: 'tree-listing', nonMarkdown: 'non-markdown',
+});
 
 function base(root, configDir) {
     const c = onboard.cheap(root, configDir, { force: true });
@@ -38,7 +44,7 @@ function full(root, configDir) {
     out.drift = swept
         ? { pass: swept.drift.length === 0, evidence: swept.drift.length + ' pages drifted from the code they describe' }
         : { pass: false, evidence: 'nothing under ' + root + ' could be read' };
-    return out;
+    return Object.assign(out, onboard.treeChecks(root));
 }
 
 function main(argv) {
@@ -50,7 +56,7 @@ function main(argv) {
     }
     const root = resolveRoot(values.root);
     const checks = values.full ? full(root, profile.configDirOf()) : base(root, profile.configDirOf());
-    const lines = Object.keys(checks).map((k) => (checks[k].pass ? 'pass ' : 'fail ') + LABELS[k] + ' · ' + checks[k].evidence);
+    const lines = Object.keys(checks).map((k) => (checks[k].info ? 'info ' : checks[k].pass ? 'pass ' : 'fail ') + LABELS[k] + ' · ' + checks[k].evidence);
     return { text: lines.join('\n'), code: Object.values(checks).every((c) => c.pass) ? 0 : 1 };
 }
 

@@ -194,6 +194,7 @@ contradiction could live, which is not evidence that one does.
 | **unfiled** | no | markdown outside every bucket. Nothing above checked it; the fix is a bucket in `docs.json`, not an edit per file |
 | **undeclared** | no | reference pages with no frontmatter contract, so their dates come from git rather than from anyone saying they read them |
 | **unresolved source_of_truth** | no | a reference page names something in `source_of_truth` that resolves to no file. Several are legitimate on any given day, and the count is of entries, the field being a comma list. What it is for is the one with a typo in it |
+| **archived, no longer cited** | no | pages in the archive bucket whose references dropped to zero — the ones `node scripts/archive.js refs` prints as `delete`. Listed only, never deleted here |
 
 ## The part only reading finds
 
