@@ -160,12 +160,6 @@ function outDirOf(args) {
     return path.resolve(args.out || path.join(process.cwd(), '.fankeel', 'build', 'render'));
 }
 
-// One screenshot and one DOM dump of `url`. `extra` goes in front of both
-// calls — `--user-data-dir=` for a role. A PNG left from an earlier run is
-// removed first, so "exited 0 but wrote nothing" cannot pass on a stale file.
-// Returns null, or `{ label, status, message }` for the first call that
-// failed: --config records it and goes on to the next cell, the one-page
-// mode exits on it.
 // Claude Desktop hands its children __COMPAT_LAYER; under it Edge relaunches
 // itself, and the pid spawn() returned is no longer the browser
 // (docs/90-agent/judgements/2026-11-10-agent-shell-residue.md).
@@ -194,18 +188,26 @@ function collect(profileDir) {
     return left.length;
 }
 process.on('exit', () => {
-    for (const dir of [...open]) { try { collect(dir); } catch (e) { /* exiting anyway */ } }
+    for (const dir of [...open]) {
+        try { collect(dir); } catch (e) { process.stderr.write('render: could not end browser for ' + dir + ': ' + e.message + '\n'); }
+    }
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
 
+// One screenshot and one DOM dump of `url`. `extra` goes in front of both
+// calls — `--user-data-dir=` for a role. A PNG left from an earlier run is
+// removed first, so "exited 0 but wrote nothing" cannot pass on a stale file.
+// Returns null, or `{ label, status, message }` for the first call that
+// failed: --config records it and goes on to the next cell, the one-page
+// mode exits on it.
 function shoot(browser, url, png, html, size, extra) {
     fs.rmSync(png, { force: true });
     const base = ['--headless=new', '--disable-gpu', ...extra];
     const shot = spawnSync(browser, [...base, '--screenshot=' + png, '--window-size=' + size, url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
-    if (shot.status !== 0) return { label: 'screenshot', status: shot.status || 1, message: shot.stderr || String(shot.status) };
+    if (shot.status !== 0) return { label: 'screenshot', status: shot.status || 1, message: shot.stderr || (shot.error && shot.error.message) || String(shot.status) };
     if (!fs.existsSync(png)) return { label: 'screenshot', status: 1, message: 'exited 0 but did not write ' + png };
     const dump = spawnSync(browser, [...base, '--dump-dom', url], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: browserEnv(process.env) });
-    if (dump.status !== 0) return { label: 'dump-dom', status: dump.status || 1, message: dump.stderr || String(dump.status) };
+    if (dump.status !== 0) return { label: 'dump-dom', status: dump.status || 1, message: dump.stderr || (dump.error && dump.error.message) || String(dump.status) };
     fs.writeFileSync(html, dump.stdout);
     return null;
 }
@@ -531,7 +533,13 @@ async function runAct(browser, url, steps, outDir, size, look) {
             });
         }
         if (open.has(profileDir)) {
-            if (collect(profileDir)) await sleep(500);
+            // A failed sweep must not replace the error already in flight, nor
+            // skip removing the profile below.
+            try {
+                if (collect(profileDir)) await sleep(500);
+            } catch (e) {
+                process.stderr.write('render: could not end browser for ' + profileDir + ': ' + e.message + '\n');
+            }
         }
         if (!profile) fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
     }
