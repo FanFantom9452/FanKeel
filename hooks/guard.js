@@ -161,8 +161,10 @@ function main(raw) {
         let stop = null;
         let hit = null;
         try {
-            hit = preanswerHit(mine, command, payload.cwd);
-            stop = hit ? preanswerStop(mine, command, payload.cwd) : null;
+            // Only a pre-answered task reads the profile here: the hook stays free for every other shell command.
+            const rules = registry.preanswerOf(mine) ? profileLib.profileFor(root, mine).values['preanswer.rules'] || null : null;
+            hit = preanswerHit(mine, command, payload.cwd, rules);
+            stop = hit ? preanswerStop(mine, command, payload.cwd, rules) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
         if (!payload.agent_id && AWAIT_CMD.test(command)) {
             let live = null;
