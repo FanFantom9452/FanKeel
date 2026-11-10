@@ -1,0 +1,57 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const tmp = require('./tmp.js');
+const reap = require('../lib/reap.js');
+const { clean } = require('../scripts/tmp-clean.js');
+
+const now = 10 * 60 * 60 * 1000;
+const P = (pid, ageMin, cmd) => ({ pid, name: 'msedge.exe', started: now - ageMin * 60000, cmd });
+
+test('select keeps only the marked and the old enough', () => {
+    const procs = [
+        P(1, 20, 'msedge.exe --headless=new --user-data-dir=C:\\T\\fankeel-render-AbC123 about:blank'),
+        P(2, 5, 'msedge.exe --user-data-dir=C:\\T\\fankeel-render-ZZZ999'),
+        P(3, 60, 'msedge.exe --profile-directory=Default'),
+        P(4, 60, null),
+    ];
+    assert.deepEqual(reap.select(procs, { minAgeMs: 15 * 60000, now }).map((p) => p.pid), [1]);
+    assert.deepEqual(reap.select(procs, { now }).map((p) => p.pid), [1, 2]);
+});
+
+test('a string marker matches the whole --user-data-dir value, not a prefix of it', () => {
+    const procs = [
+        P(1, 1, 'chrome --user-data-dir=C:\\out\\profiles\\admin --no-first-run'),
+        P(2, 1, 'chrome --user-data-dir=C:\\out\\profiles\\admin2'),
+        P(3, 1, 'chrome "--user-data-dir=C:\\out\\profiles\\ADMIN"'),
+    ];
+    assert.deepEqual(reap.select(procs, { marker: 'C:\\out\\profiles\\admin', now }).map((p) => p.pid), [1, 3]);
+});
+
+test('staleDirs names old render profiles no process holds', () => {
+    const root = tmp('fankeel-reaproot-');
+    for (const n of ['fankeel-render-aaaaaa', 'fankeel-render-bbbbbb', 'fankeel-render-cccccc', 'fankeel-other-xx']) fs.mkdirSync(path.join(root, n));
+    const old = new Date(Date.now() - 3600000);
+    for (const n of ['fankeel-render-aaaaaa', 'fankeel-render-bbbbbb', 'fankeel-other-xx']) fs.utimesSync(path.join(root, n), old, old);
+    const procs = [{ pid: 9, name: 'msedge.exe', started: 0, cmd: 'msedge --user-data-dir=' + path.join(root, 'fankeel-render-bbbbbb') }];
+    assert.deepEqual(reap.staleDirs(root, procs, 15 * 60000, Date.now()).map((d) => path.basename(d)), ['fankeel-render-aaaaaa']);
+});
+
+test('tmp-clean skips a directory a live process still names', () => {
+    const root = tmp('fankeel-cleanroot-');
+    fs.mkdirSync(path.join(root, 'fankeel-render-held01'));
+    fs.mkdirSync(path.join(root, 'fankeel-free'));
+    const out = clean(root, new Set(['fankeel-render-held01']));
+    assert.equal(fs.existsSync(path.join(root, 'fankeel-render-held01')), true);
+    assert.equal(fs.existsSync(path.join(root, 'fankeel-free')), false);
+    assert.equal(out.held, 1);
+});
+
+test('reap.js lists without killing by default', () => {
+    const { spawnSync } = require('node:child_process');
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'reap.js')], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^reap — \d+ browsers? carry fankeel-render- and started over 15 min ago; \d+ stale profile dirs?; nothing killed — add --kill/m);
+});

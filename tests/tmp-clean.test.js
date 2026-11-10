@@ -38,7 +38,7 @@ test('a second run removes nothing', () => {
 
 test('a directory that cannot be read is not an error', () => {
   const out = clean(path.join(tmp('fankeel-cleanmissing-'), 'no-such-dir'));
-  assert.deepEqual(out, { scanned: 0, removed: 0, failed: 0 });
+  assert.deepEqual(out, { scanned: 0, removed: 0, failed: 0, held: 0 });
 });
 
 // `main` is exported, so something has to import it: the test in
@@ -49,5 +49,5 @@ test('a directory that cannot be read is not an error', () => {
 test('main prints a one-line summary naming the prefix', () => {
   const root = tmp('fankeel-cleanmain-');
   fs.mkdirSync(path.join(root, PREFIX + 'one'));
-  assert.match(main(root), /^tmp-clean — 1 removed, 0 left, 1 matched fankeel-\* in /);
+  assert.match(main(root), /^tmp-clean — 1 removed, 0 left, \d+ held by a running browser, 1 matched fankeel-\* in /);
 });
