@@ -1,7 +1,7 @@
 ---
 label: station
 title: 手機版 plain 缺段不顯示
-description: lib/mobile.js plainOf 缺任一段就整段不顯示，桌面版卻顯示已有的段
+description: 手機版 plain 缺任一段就整段不顯示，桌面版卻顯示已有的段
 state: ready
 ---
 

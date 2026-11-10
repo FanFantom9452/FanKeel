@@ -1,7 +1,7 @@
 ---
 label: await
 title: await 的 PAGE_TAB 缺 verify
-description: scripts/await.js PAGE_TAB has no verify or audit，等待時不印這兩關的頁面連結
+description: 等待指令的頁面對照表缺 verify 與 audit，等待時不印這兩關的頁面連結
 state: ready
 ---
 
