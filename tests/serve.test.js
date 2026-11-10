@@ -38,6 +38,16 @@ function writeRecord(cfg, rec) {
     fs.writeFileSync(serve.serveRecordPath(cfg), JSON.stringify(rec) + '\n');
 }
 
+// flaky-5: under a full suite the listener had not answered its first probe when ensureServe
+// ran, so a live station read as dead (3007 ms = ensureServe's default deadline). Wait for it.
+async function answering(rec, ms) {
+    const until = Date.now() + ms;
+    while (!(await serve.probe(rec, 500))) {
+        if (Date.now() >= until) throw new Error('listener never answered its own probe');
+        await sleep(50);
+    }
+}
+
 // A listener in this process answering /station/health for `pid` — or, with
 // `hang`, taking the request and never answering it. `fingerprint`, when
 // given, rides along in the body the same way `scripts/station.js` puts one
@@ -209,10 +219,12 @@ test('a process that probes a station exits on its own within 3 seconds', async 
 test('a station that answers is running, and nothing is started', async () => {
     const cfg = tmp('fankeel-serve-');
     const st = await listener({ pid: process.pid, fingerprint: serve.diskFingerprint(PLUGIN) });
-    writeRecord(cfg, { pid: process.pid, port: 0, url: st.url, started: new Date().toISOString() });
+    const rec = { pid: process.pid, port: 0, url: st.url, started: new Date().toISOString() };
+    writeRecord(cfg, rec);
     const calls = [];
     try {
-        const got = await serve.ensureServe({ configDir: cfg, plugin: PLUGIN, start: (o) => { calls.push(o); } });
+        await answering(rec, 10000);
+        const got = await serve.ensureServe({ configDir: cfg, plugin: PLUGIN, start: (o) => { calls.push(o); }, until: Date.now() + 10000 });
         assert.deepEqual(got, { state: 'running', url: st.url });
         assert.equal(calls.length, 0, 'a running station is not started again, so no browser opens');
     } finally {
@@ -226,9 +238,11 @@ test('a deadline already spent still gives a live station its probe, so it is ru
     // live station read as down and a second one was started.
     const cfg = tmp('fankeel-serve-');
     const st = await listener({ pid: process.pid, fingerprint: serve.diskFingerprint(PLUGIN), delayMs: 50 });
-    writeRecord(cfg, { pid: process.pid, port: 0, url: st.url, started: new Date().toISOString() });
+    const rec = { pid: process.pid, port: 0, url: st.url, started: new Date().toISOString() };
+    writeRecord(cfg, rec);
     const calls = [];
     try {
+        await answering(rec, 10000);
         const got = await serve.ensureServe({ configDir: cfg, plugin: PLUGIN, start: (o) => { calls.push(o); }, until: Date.now() - 1000 });
         assert.deepEqual(got, { state: 'running', url: st.url });
         assert.equal(calls.length, 0, 'a live station is not started again');
