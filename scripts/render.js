@@ -10,6 +10,7 @@
 //   node scripts/render.js <url-or-file> --act <steps.json> [--out <dir>] [--size W,H]
 //   node scripts/render.js <url-or-file> [--viewport W,H] [--theme light|dark] [--out <dir>]
 //   node scripts/render.js <url-or-file> [--max <seconds>]   (stops the run after that long; default 540)
+//   node scripts/render.js <url-or-file> [--session <id>]   (accepted and ignored)
 //   node scripts/render.js <url-or-file> --layout [--out <dir>]
 //
 // `--layout` shoots through DevTools and writes `<stem>.layout.json` beside the
@@ -97,6 +98,9 @@ const OPTIONS = {
     theme: { type: 'string' },
     layout: { type: 'boolean' },
     max: { type: 'string' },
+    // Accepted and ignored: every other script here takes --session <id>, and
+    // a dispatcher passes the same argv to all of them.
+    session: { type: 'string' },
 };
 for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };
 
