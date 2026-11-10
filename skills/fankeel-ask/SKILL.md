@@ -34,7 +34,7 @@ So **you do not reach for this on your own.** It runs when the user types it.
 |---|---|
 | The judge answered and the session proceeded without asking the user | That is the shape. A judgement is input the stage acts on, not a second question the user has to sit through — the gate is still at the end of the stage. |
 | The controller asked the user once after the judge answered | `ask human:` is the flow: the judge sends its questions there and the controller asks them once. A gate refusal of a paraphrased question is the check working. |
-| One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, not a follow-up message to the same judge. |
+| One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. |
 | No active task, and this refused | `<plugin>/scripts/judge.js` refuses to file against a session with no active entry; the refusal names the session and the registry root. |
 
 ## It interrupts; it does not run alongside
@@ -52,6 +52,10 @@ it does not approve it.
    `<n>` counting from 1 within this task, `<slug>` lowercase ascii, digits
    and dashes. It holds the question, its options, the background, the paths
    to read, what counts as an answer, and the answer's shape.
+   Where the question turns on why something is the way it is, run
+   `node <plugin>/scripts/why.js <詞或路徑>...` first and paste its rows into
+   the background: they are the pages and commits the judge would otherwise
+   send readers to find.
    Add a line reading exactly `html: yes` when the answer is a comparison
    table, figures or an architecture the user should see drawn: `record`
    then writes a self-contained HTML page beside the record, any ```chartroom
@@ -116,8 +120,15 @@ it does not approve it.
    verbatim — the gate refuses a paraphrase. Pipe the
    `answers` map to `node <plugin>/scripts/judge.js answered --session <id>
    --record <path> --answers -` and follow its `decision:` line: the assumed
-   option means `pick:`, another its `→` branch; only a free-text or
-   off-branch answer earns a second `/fankeel-ask`, with `--record <path>`.
+   option means `pick:`, another its `→` branch. An answer outside every
+   option prints `decision: 分支外 — 照 questions: 追問` and a second
+   `questions:` line: ask those verbatim too, the gate holds them like the
+   first, and pipe the answers to
+   `node <plugin>/scripts/judge.js followup --session <id> --record <path> --answers -`. Its `decision: 重問 — 寫第二份
+   brief` means you write the second brief yourself — its first line
+   `record: <path>`, the person's answer and any `supplement:` line in its
+   Question — and run this skill again; `照 pick:` carries on with the pick;
+   `先不做` leaves the stage as it was.
 
 4. **Say what the stage accepted, in one line, and carry on.** Name the file
    the record landed in. At the next gate, option one's description names it

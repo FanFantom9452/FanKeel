@@ -330,7 +330,9 @@ classification made silently is one nobody can disagree with.
 **An `architectural` class adds a history lens** — one more
 `fankeel:fankeel-reader`, sent once the class is said, over the files the scan
 named. Its brief: run `git log -S<term>` and `git blame -L` over them and read
-the commit text, then return per finding the commit, the `path:line`, and one
+the commit text; it also runs `node <plugin>/scripts/why.js <term>` per term,
+which lists the decisions, archived designs, judgements and TODO behind it,
+then return per finding the commit, the `path:line`, and one
 tier — Direct (a commit message says it), Supported (code and commit agree),
 Inferred (reasoned from both), Speculative (a guess worth checking), Unknown
 (git does not say). It closes with a list headed `git cannot show:` — choices
