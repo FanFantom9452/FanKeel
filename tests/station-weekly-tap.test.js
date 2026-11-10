@@ -1,7 +1,7 @@
 'use strict';
 
-// docs/90-agent/todo/station-92.md: under 600px the weekly page's buttons are
-// 44px square and the theme button stands apart from the language switch.
+// docs/90-agent/todo/station-92.md: under 600px the copy button is 44px
+// tall and the theme button has 8px of margin before the language switch.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
