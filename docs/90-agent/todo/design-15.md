@@ -2,7 +2,11 @@
 label: design
 title: nature: 讀取的三個小缺口
 description: designtraits 的 nature: 不分大小寫、註解補上 nature、--nature 後接旗標要報錯
-state: ready
+state: done
+done:
+  at: 2026-11-10
+  sha: 95b763c03
+  disposition: done
 ---
 
 來源：2026-11-10 依專案性質分流設計規則的 verify 站，對抗審查找到三個小缺口，都重現過，land 時沒修。現有用法都寫小寫、也不會在 --nature 後面接旗標，所以先記下不擋 land；但使用者照文件手寫 users.md 時很可能寫成 SaaS，目前會被靜默丟掉、退回 operate，mockup 就少載 saas 規則，沒有任何提示。
