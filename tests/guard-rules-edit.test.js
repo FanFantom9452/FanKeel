@@ -35,6 +35,44 @@ test('while pre-answered, changing preanswer.rules is a hard stop, and no allow 
     }
 });
 
+const BYPASS = [
+    `python -c "open('.fankeel/profile.json','w').write(x)"`,
+    `p='.fankeel/profile.json'; fs.writeFileSync(p,x)`,
+    'ln -sf x .fankeel/profile.json',
+    'dd if=x of=.fankeel/profile.json',
+    'perl -pi -e s/a/b/ .fankeel/profile.json',
+    'sed --in-place s/a/b/ .fankeel/profile.json',
+    'install x .fankeel/profile.json',
+    'rsync x .fankeel/profile.json',
+    'git checkout -- .fankeel/profile.json',
+    'git restore .fankeel/profile.json',
+    'rm .fankeel/profile.json',
+    'cat .fankeel/profile.json; echo x > .fankeel/profile.json',
+    'cat .fankeel/profile.json | tee .fankeel/profile.json',
+    'cat x >> .fankeel/profile.json',
+    'node scripts/task.js profile --project app set preanswer.rules "allow push ."',
+    'node scripts/task.js profile set preanswer."rules" x',
+    `node scripts/task.js profile set preanswer.'rules' x`,
+    'bash -c "node scripts/task.js profile set preanswer.rules x"',
+];
+
+test('the bypass shapes of a profile edit are stopped too', () => {
+    const only = { preanswer: { answers: {}, stops: ['rules'], at: 1 } };
+    for (const c of BYPASS) assert.equal(preanswerHit(only, c, MAIN), 'rules', c);
+});
+
+test('a note that mentions the edit, and plain reads of the profile, pass', () => {
+    for (const c of [
+        'git commit -m "docs: profile set preanswer.rules"',
+        'cat .fankeel/profile.json',
+        'cat .fankeel/profile.json 2>/dev/null | head -5',
+        'grep -n preanswer .fankeel/profile.json; ls .fankeel',
+        'jq .preanswer .fankeel/profile.json',
+        'Get-Content .fankeel/profile.json',
+        'node scripts/task.js profile show',
+    ]) assert.equal(preanswerHit(PRE, c, MAIN), null, c);
+});
+
 test('an older task whose stops list has fewer kinds is still guarded', () => {
     const old = { preanswer: { answers: {}, stops: ['push'], at: 1 } };
     assert.equal(preanswerHit(old, EDITS[0], MAIN), 'rules');
