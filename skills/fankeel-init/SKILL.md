@@ -179,8 +179,8 @@ Under a controlled survey, steps 3–9 write through a `fankeel:fankeel-implemen
   `TODO.md` is removed, its text stays in git), then
   `node <plugin>/scripts/todo-check.js --root <project>`. Every open entry it
   names `thin body` gets its body written from that line's history (`git log`
-  on the old `TODO.md` finds the commit that brought it in) in three parts: where it came from, what it should become, what counts as done, at
-  least 200 characters together. An entry it names `no reason` (text outside the
+  on the old `TODO.md` finds the commit that brought it in) in three parts: where it came from, what it should become, and a 「完成條件：」 line saying what counts as done. A
+  `no reason` warning (text outside the
   migration template and its own description under 200 characters) needs a reason
   written by hand: a `## 為什麼還開著` section naming the
   incident, session or sha and what done looks like. **Keep the hand-written `TODO.md`**: declare
