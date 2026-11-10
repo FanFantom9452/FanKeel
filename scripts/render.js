@@ -98,8 +98,8 @@ const OPTIONS = {
     theme: { type: 'string' },
     layout: { type: 'boolean' },
     max: { type: 'string' },
-    // Accepted and ignored: every other script here takes --session <id>, and
-    // a dispatcher passes the same argv to all of them.
+    // Accepted and ignored: some scripts take --session <id>, and a dispatcher
+    // passes the same argv to all of them.
     session: { type: 'string' },
 };
 for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };

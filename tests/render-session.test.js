@@ -1,7 +1,7 @@
 'use strict';
-// scripts/render.js takes --session <id> like every other script here and
-// ignores it: the id is only there so a dispatcher can pass the same argv to
-// all of them (docs/90-agent/todo/render-5.md).
+// Some scripts take --session <id> and a dispatcher passes the same argv to
+// all of them, so scripts/render.js accepts it and ignores it
+// (docs/90-agent/todo/render-5.md).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
