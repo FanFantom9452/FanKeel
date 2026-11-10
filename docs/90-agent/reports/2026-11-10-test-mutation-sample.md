@@ -85,6 +85,19 @@ The first batch killed 6 of 30 (20%). The two samples disagree, so 20% is not a 
 
 Of the second batch, 24 picks were code and 6 were text-pin. The code picks killed 12 of 24 (50%); all 6 text-pin picks survived (chartroom-vendor, plan-skill-caps, init-auto-mode, design-rules-motion, explain-dispatch, design-rules-a11y), which is the first sign that tests pinning wording do not notice a deleted line. So the first batch's "all code" sample missed the group that kills least.
 
+The six text-pin survivors, read one by one (2026-11-10, land), sort as follows. Every blanked line was an introductory sentence that none of the tests pins (a skill's `Produces …` or `Puts …` line, a rules module's `Loaded by …` line, the README's provenance line). So each survival says the sample hit an unpinned line, not that the test is empty.
+
+| test | what it pins | class |
+|---|---|---|
+| chartroom-vendor | the README's list of re-copied core files; its other test runs `validate.js` | deliberate wording pin |
+| plan-skill-caps | the plan skill's cap, Dispatch and split rules, which an agent reads as instructions | deliberate wording pin |
+| init-auto-mode | init's `/auto-mode-setup` and idle-compaction sentences, tied to init-4 and compact-8 | deliberate wording pin |
+| design-rules-motion | the module's Draw and Review sections, a tag on every rule, the settled numbers | deliberate wording pin |
+| design-rules-a11y | the same structure for a11y, with its settled targets | deliberate wording pin |
+| explain-dispatch | that the report section names fankeel-writer and fankeel-implementer | deliberate wording pin |
+
+None of the six can be replaced by a behaviour test, because what each one guards is prose that a model reads, and no code executes it. None is a deletion candidate. The user decides on any deletion; this sort proposes none.
+
 Nobody has checked which of the 18 survivors are equivalent mutations (a flip that changes no behaviour, so no test could catch it) and which are real gaps; "survived" here only means the test stayed green.
 
 Tests of the second batch whose mutation survived:
