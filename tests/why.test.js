@@ -125,6 +125,7 @@ test('the command prints the rows for --project and refuses no terms', () => {
 
 test('a failed git call is named on the closing line instead of reading as no hits', () => {
     const dir = tmp('fankeel-why-nogit-');
+    put(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [{ path: 'docs/decisions', role: 'decision' }] }));
     put(dir, 'docs/x.md', '# x\n');
     const rows = why(dir, ['zzz-nothing']);
     assert.equal(rows.length, 0);

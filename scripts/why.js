@@ -152,6 +152,7 @@ function why(dir, raw) {
     const terms = raw.map((t) => String(t).toLowerCase());
     const rows = [];
     const skipped = [];
+    if (!docs.read(dir).tree && !docs.detect(dir)) skipped.push('docs 樹（沒有 .fankeel/docs.json，也認不出 docs/ 的樣式）');
     for (const p of docsearch.pagesOf(dir, ROLES)) {
         const r = pageRow(dir, p.rel, kindOf(p), terms, skipped);
         if (r) rows.push(r);
