@@ -1836,7 +1836,7 @@ function cmdPreanswer(root, opts) {
 }
 
 // docs/03-decisions/2026-11-05-away-entrance.md: the one entrance for a user
-// who is leaving. No stage word: this stage and every later one take their
+// who is leaving. No stage word: every stage on the route takes its
 // (Recommended) option; stage words take `preanswer`'s syntax. One write
 // (lib/registry.js leave): leavingAt and the pre-answers together.
 function cmdAway(root, opts) {
@@ -1945,7 +1945,7 @@ const USAGE = [
     '  preanswer <stage>[=暫停]...       these later gates take their (Recommended) option, or pause;',
     '                                    none marked is asked; push, deletions, land\'s merge and',
     '                                    launching programs still ask',
-    '  away [<stage>[=暫停]...]          leaving: this stage and every later gate take their',
+    '  away [<stage>[=暫停]...]          leaving: every gate on the route takes its',
     '                                    (Recommended) option, or the stages given; hard stops still ask',
     '  intends <plan-or-design>...       the files they name become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',

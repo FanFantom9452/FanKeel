@@ -146,6 +146,26 @@ test('first option Back to Build (Recommended) is pre-answered', () => {
     assert.equal(entry(root).preanswered.verify.backs, 1);
 });
 
+test('a Back to Build with no (Recommended) mark is asked', () => {
+    const q = [Object.assign({}, BQ[0], { options: gateQ('Back to Build', 'Stay in Verify')[0].options })];
+    const root = seed(Object.assign({ route: R5 }, PRE));
+    report(root, q);
+    assert.equal(ask(root, q).hookSpecificOutput, undefined);
+});
+
+test('a marked Back to naming a stage off the route is asked', () => {
+    const q = [Object.assign({}, BQ[0], { options: gateQ('Back to Foo (Recommended)', 'Stay in Verify')[0].options })];
+    const root = seed(Object.assign({ route: R5 }, PRE));
+    report(root, q);
+    assert.equal(ask(root, q).hookSpecificOutput, undefined);
+});
+
+test('the Back-to cap is per stage: backs at build do not stop verify', () => {
+    const root = seed(Object.assign({ route: R5, preanswered: { build: { label: 'Back to Plan (Recommended)', at: 1, backs: 1 } } }, PRE));
+    report(root, BQ);
+    assert.equal(ask(root, BQ).hookSpecificOutput.permissionDecision, 'allow');
+});
+
 test('second Back-to at the same stage is asked', () => {
     const root = seed(Object.assign({ route: R5, preanswered: { verify: { label: 'Back to Build (Recommended)', at: 1, backs: 1 } } }, PRE));
     report(root, BQ);

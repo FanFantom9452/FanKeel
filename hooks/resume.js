@@ -62,7 +62,7 @@ function main(raw) {
                 response = Object.assign({}, response, { answers: rest });
             }
             // docs/03-decisions/2026-11-05-away-entrance.md: the third answer
-            // pre-answers this stage's gate and every later one, so the work
+            // pre-answers every stage on the route, so the work
             // runs on to a hard stop.
             if (leaving && said === AWAY_AUTO) leaving = registry.leave(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage));
             else if (leaving) leaving = registry.setLeaving(root, sessionId);
