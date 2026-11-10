@@ -95,10 +95,10 @@ test('migrate turns TODO.md and the completions page into entry files, and load(
 });
 
 const BODY = 'From session 9a6a429a on 2026-10-02: the generated index was read by nobody and drifted from the files. '
-  + 'It should become one entry file per deferred thing, with a body like this one saying why it exists. '
-  + 'Done when todo-check passes with no TODO.md at the root of the project.';
+  + 'It should become one entry file per deferred thing, with a body like this one saying why it exists.\n\n'
+  + '完成條件：todo-check passes with no TODO.md at the root of the project.';
 
-test('new and done write entry files and no TODO.md; new refuses a missing or short --body', () => {
+test('new and done write entry files and no TODO.md; new refuses a missing --body or one with no 完成條件 line', () => {
   const dir = project(true);
   lib.migrate(dir, NOW);
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'migrate removed TODO.md');
@@ -106,9 +106,9 @@ test('new and done write entry files and no TODO.md; new refuses a missing or sh
   const bare = main(args, NOW);
   assert.equal(bare.ok, false);
   assert.match(bare.text, /--body <text> is required/);
-  const short = main(args.concat(['--body', 'x'.repeat(199)]), NOW);
-  assert.equal(short.ok, false);
-  assert.match(short.text, /199 characters, at least 200/);
+  const undone = main(args.concat(['--body', 'x'.repeat(400)]), NOW);
+  assert.equal(undone.ok, false);
+  assert.match(undone.text, /needs a line beginning 完成條件：/);
   const made = main(args.concat(['--body', BODY]), NOW);
   assert.equal(made.ok, true, made.text);
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'add wrote no TODO.md');
