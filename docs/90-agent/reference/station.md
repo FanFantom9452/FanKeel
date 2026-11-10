@@ -370,17 +370,17 @@ the commit, what shipped, the suite record's pass and fail beside the report's
 legend from the session's `stages`, and what is still open. Which test files a
 suite ran is recorded nowhere — `suite.json`'s `tree` is the directory it ran
 in — so the page shows the command and no file list. A line the parser does
-not recognise is kept under 報告其餘. While the session waits at a survey, design, build or land gate
-— the registry's `gateAt` stamp or a pending file with questions — with that
+not recognise is kept under 報告其餘. While the session waits at a survey,
+design, plan, build, verify, audit or land gate — the registry's `gateAt` stamp or a pending file with questions — with that
 stage's report, a banner in the 計畫 tab's style carries the gate's question,
 or `det.gateNoQ` where the report has no `json gate` question to read, and the
 tab's label wears the hatch; away from it, a group brain's report mid-build
 included, a head carries the report's path and counts. No report yet, and a
 report that will not open, each say so; a stage with no gate page (any stage
 but survey, design, plan, build, verify, audit and land) gets `det.gateNoPage`
-saying so; plan, verify and audit draw their own report and the gate's `plain`
-four parts like the other four. The `page:` line `scripts/await.js` prints on a survey, design, build or
-land handoff, when a station is serving and not for a group brain's, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the session holding
+saying so; all seven stages open with the gate's `plain` four parts (done,
+result, decide, risk) above the report. The `page:` line `scripts/await.js`
+prints on a survey, design, plan, build, verify, audit or land handoff, when a station is serving and not for a group brain's, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the session holding
 the gate to open it in a browser pane first.
 
 對話 (`#/s/<id>/talk`) is what was said, read from the transcript when the

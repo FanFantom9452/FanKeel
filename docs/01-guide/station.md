@@ -35,7 +35,7 @@ source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, 
 
 點任一個 session 會進它自己的頁面 `#/s/<id>`。頁首是任務、專案標籤與三條長條：時間（做事對等你回答的比例）、花費、派工；每個數字放在它那一段的 tooltip 裡，滑到哪段才說哪段。下面有三個分頁。經過（預設）是每站一列，畫在兩條共用的刻度上。派工（`#/s/<id>/dispatch`）是每站派出哪些 agent，寬度是花費，再一列一個派工，寫耗時與花費。對話（`#/s/<id>/talk`）是這個 session 的整段對話，一次 100 則，文字只留在這台機器上；每一則都可以展開，「全部展開」一次打開或收起全部，「專注」把對話單獨放進一個全螢幕的對話框，`j`、`k` 上下移動，`o` 打開游標所在那則，`Esc` 關閉。session 正在等 gate 時，頁首多一個「關卡」連結，沒在等就不出現。這個 session 的 plan 有 task 時，下方多一張「落地」卡，列出 plan 的 task，分已完成與未完成。
 
-計畫（`#/s/<id>/plan`）畫出這個 session 最新的 plan：一組一欄，每個 task 一張卡，寫它改哪些檔、等哪幾個 task；停在 plan gate 時，上方會問你要不要核准，答案在 Claude Desktop 給。關卡（`#/s/<id>/gate`）把 survey、design、build、land 這一站交回的報告排成一頁：發現、要改的檔、改了什麼；land 這一站則是六欄完成紀錄（要求、做了什麼、為什麼這樣做、驗過・沒驗過、花費、還剩什麼）；停在那一站的 gate 時，上方多一條問題，答案一樣在 Claude Desktop 給。session 卡上若這個任務畫過圖，會多一塊「AI 畫的圖」，點開是那張 `.board` 畫成的 SVG；專案卡則連到專案的架構圖。
+計畫（`#/s/<id>/plan`）畫出這個 session 最新的 plan：一組一欄，每個 task 一張卡，寫它改哪些檔、等哪幾個 task；停在 plan gate 時，上方會問你要不要核准，答案在 Claude Desktop 給。關卡（`#/s/<id>/gate`）把 survey、design、plan、build、verify、audit、land 這一站交回的報告排成一頁，最上面先寫 AI 的決策（這個 gate 的四段摘要：做了什麼、結果、要你決定什麼、風險）：發現、要改的檔、改了什麼；land 這一站則是六欄完成紀錄（要求、做了什麼、為什麼這樣做、驗過・沒驗過、花費、還剩什麼）；停在那一站的 gate 時，上方多一條問題，答案一樣在 Claude Desktop 給。session 卡上若這個任務畫過圖，會多一塊「AI 畫的圖」，點開是那張 `.board` 畫成的 SVG；專案卡則連到專案的架構圖。
 
 停在 gate 時，關卡頁會把這個任務的第一塊板子畫在頁面裡，可以直接改。狀態列寫「session 停在 gate，可以編輯」；session 不在 gate 時是「唯讀：session 不在 gate」，只能看。工具列有選取、新增節點、新增連線、標記給 AI、刪除、復原：拖曳節點改位置，雙擊節點改名字，用「標記給 AI」在節點上留一句話請 AI 看。每一筆改動都列在板子下方，可以逐筆復原；一批改動整批套用或整批退回，會新增引用問題的那一批整批被拒。你在 Claude Desktop 回答這個 gate 時，改動和標記會一起附進答案。例子：雙擊 `parse` 節點、改成 `parse-csv`，下方會多一行「改名 parse：parse → parse-csv」，檢查列仍是「✓ 0 個問題」。
 
