@@ -43,7 +43,7 @@
 .wk-days{font:12px var(--f-ui);color:var(--muted)}
 .wk-new{margin-left:2px;font:600 11.5px var(--f-ui);padding:1px 7px;border-radius:5px;background:var(--keel-tint);color:var(--keel-deep)}
 .wk-t td.r{text-align:right;font:600 13px var(--f-mono);color:var(--ink)}
-.wk-t td.r.z{color:var(--faint);font-weight:500}
+.wk-t td.r.z{color:var(--muted);font-weight:500}
 .wk-proj{display:flex;flex-wrap:wrap;gap:4px 6px}
 .wk-proj .chip{font-size:12px;padding:1px 7px}
 .wk-open{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;width:100%;font-size:12.5px;font-weight:600;color:var(--ink2)}

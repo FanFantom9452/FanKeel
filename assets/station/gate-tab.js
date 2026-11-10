@@ -127,7 +127,7 @@
                 + (src ? '<a href="' + esc(p.mockup.href) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="' + loc('det.gateShotAlt', 'mockup 的截圖') + '" loading="lazy"></a>' : '')
                 + '<figcaption><span>' + loc('det.gateShot', 'mockup，design gate 時核准用') + '</span><a href="'
                 + esc(p.mockup.href) + '" target="_blank" rel="noopener">' + esc(p.mockup.path) + '</a></figcaption>'
-                + (p.mockup.shotUnreadable ? '<p class="gv-red">' + loc('det.gateShotUnreadable', '讀不到截圖目錄 {path}：目錄在，但打不開。', { path: '<code>' + esc(p.mockup.shotUnreadable) + '</code>' }) + '</p>' : '') + '</figure>' : '';
+                + (p.mockup.shotUnreadable ? '<p class="gv-red">' + loc('det.gateShotUnreadable', '讀不到截圖目錄 {path}：目錄在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再重新整理頁面。', { path: '<code>' + esc(p.mockup.shotUnreadable) + '</code>' }) + '</p>' : '') + '</figure>' : '';
             var body = (p.approach ? '<p class="gv-approach">' + gateText(p.approach) + '</p>' : '')
                 + '<div class="gv-cols">' + gateSec(loc('det.gateSecFiles', '動到的檔'), files.length, tbl) + shot + '</div>'
                 + gateKv([[loc('det.gateProves', '證明做完'), gateList(p.provesList, p.proves)], [loc('det.gateMap', '對照地圖'), gateText(p.map)],

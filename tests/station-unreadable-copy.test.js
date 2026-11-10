@@ -30,9 +30,19 @@ test('the land gate names the cause and the next step when suite.json will not o
     assert.ok(html.includes('讀不到 <code>F:/r/s.json</code>：檔案在，但打不開。' + NEXT), html);
 });
 
+test('the design gate names the cause and the next step when the screenshot directory will not open', () => {
+    const text = 'Add a tab.\n';
+    const parts = Object.assign(derive('design', parseReport('design', text)),
+        { mockup: { path: '.fankeel/build/m/mockup.html', href: 'file:///r/mockup.html', shot: null, shotUnreadable: '.fankeel/build/m' } });
+    const rep = { stage: 'design', path: '.fankeel/build/t/design.md', text, gate: null, parts };
+    const html = V.gateTabHtml({ stage: 'design' }, rep, []);
+    assert.ok(html.includes('讀不到截圖目錄 <code>.fankeel/build/m</code>：目錄在，但打不開。' + NEXT), html);
+});
+
 test('both English strings carry the same next step', () => {
     const focus = fs.readFileSync(path.join(ASSETS, 'focus-page.js'), 'utf8');
     const i18n = fs.readFileSync(path.join(ASSETS, 'i18n.js'), 'utf8');
     assert.ok(focus.includes("'focus.planUnreadable': 'Cannot read {p}: the file is there but will not open. " + NEXT_EN + "'"));
     assert.ok(i18n.includes("'det.gateRunUnreadable': 'Cannot read {path}: it is there, but will not open. " + NEXT_EN + "'"));
+    assert.ok(i18n.includes("'det.gateShotUnreadable': 'Cannot read the screenshot directory {path}: it is there, but will not open. " + NEXT_EN + "'"));
 });

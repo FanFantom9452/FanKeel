@@ -41,3 +41,9 @@ test('no text rule the probe named is set in --faint, and the tray hint uses --i
     assert.match(STATION, /\.fp-row i\{[^}]*color:var\(--muted\)/);
     assert.match(sessions, /\.ss-tray \.hint\{[^}]*color:var\(--ink2\)/);
 });
+
+test('the weekly table\'s zero cells are set in --muted, not --faint', () => {
+    const weekly = read('weekly-page.css');
+    assert.doesNotMatch(weekly, /\.wk-t td\.r\.z\{[^}]*color:var\(--faint\)/);
+    assert.match(weekly, /\.wk-t td\.r\.z\{color:var\(--muted\);font-weight:500\}/);
+});
