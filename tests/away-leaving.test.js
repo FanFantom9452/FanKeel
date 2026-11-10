@@ -70,7 +70,7 @@ function answered(root, label) {
   });
 }
 
-test('the third answer pre-answers this stage and the later ones, and marks leaving', () => {
+test('the third answer pre-answers every stage on the route, and marks leaving', () => {
   const auto = AWAY_QUESTION.options[2];
   assert.equal(auto.label, AWAY_AUTO);
   assert.equal(AWAY_AUTO, '要離開，後面的站自己過');
@@ -80,7 +80,7 @@ test('the third answer pre-answers this stage and the later ones, and marks leav
   answered(root, AWAY_AUTO);
   const data = registry.readSession(root, SID);
   assert.ok(Number.isFinite(data.leavingAt));
-  assert.deepEqual(data.preanswer.answers, { build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
+  assert.deepEqual(data.preanswer.answers, { survey: 'Recommended', design: 'Recommended', plan: 'Recommended', build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
 });
 
 // Passes today (setLeaving): a regression guard that the new branch leaves the old answer alone.

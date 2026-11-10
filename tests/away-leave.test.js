@@ -25,11 +25,14 @@ function project(over) {
 }
 const read = (root) => registry.readSession(root, SID);
 
-test('awayAnswers names this stage and every later one, each at Recommended', () => {
-  assert.deepEqual(registry.awayAnswers(ROUTE, 'build'), ALL);
-  assert.deepEqual(registry.awayAnswers(ROUTE, 'land'), { land: 'Recommended' });
-  assert.deepEqual(registry.awayAnswers(ROUTE, 'nowhere'), { survey: 'Recommended', design: 'Recommended', plan: 'Recommended', build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
-  assert.deepEqual(Object.keys(registry.awayAnswers(null, 'audit')), ['audit', 'land']);
+const EVERY = { survey: 'Recommended', design: 'Recommended', plan: 'Recommended', build: 'Recommended', verify: 'Recommended', land: 'Recommended' };
+
+test('awayAnswers names every stage on the route, so a stage re-entered after Back to has its answer', () => {
+  assert.deepEqual(registry.awayAnswers(ROUTE, 'verify'), EVERY, 'verify -> Back to Build: build still answered');
+  assert.deepEqual(registry.awayAnswers(ROUTE, 'build'), EVERY);
+  assert.deepEqual(registry.awayAnswers(ROUTE, 'land'), EVERY);
+  assert.deepEqual(registry.awayAnswers(ROUTE, 'nowhere'), EVERY);
+  assert.deepEqual(Object.keys(registry.awayAnswers(null, 'audit')), ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land']);
   assert.equal(require('../lib/stages.js').PREANSWER_RECOMMENDED, 'Recommended', 'the word hooks/gate.js reads');
 });
 

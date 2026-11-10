@@ -21,16 +21,16 @@ function task(dir, args) {
 const entry = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
 const refused = (fn, re) => assert.throws(fn, (e) => re.test(String(e.stdout)));
 
-test('away with no stage pre-answers this stage and every later one, and marks leaving', () => {
+test('away with no stage pre-answers every stage on the route, and marks leaving', () => {
     const dir = tmp('fankeel-away-');
     task(dir, ['start', '--session', MINE, '--task', 'x', '--route', 'survey,build,verify,land']);
     task(dir, ['stage', 'build', '--session', MINE]);
     const out = task(dir, ['away', '--session', MINE]);
-    assert.match(out, /^fankeel — away: build=Recommended verify=Recommended land=Recommended$/m);
+    assert.match(out, /^fankeel — away: survey=Recommended build=Recommended verify=Recommended land=Recommended$/m);
     assert.match(out, /^hard stops while set: push, delete, merge, launch$/m);
     const e = entry(dir);
     assert.ok(Number.isFinite(e.leavingAt));
-    assert.deepEqual(e.preanswer.answers, { build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
+    assert.deepEqual(e.preanswer.answers, { survey: 'Recommended', build: 'Recommended', verify: 'Recommended', land: 'Recommended' });
     assert.equal(e.preanswer.at, e.leavingAt);
 });
 

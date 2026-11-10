@@ -40,3 +40,7 @@ last_verified: 2026-11-07
 
 - `decider: 'person'` 對 Bash 的 ask 在真實 auto mode 是否擋住分類器：型別檔沒有這個欄位，只有單元測試。
 - host 對帶 `answers` 的 allow 是否不再顯示問題：沿用 11-03 的未驗項。
+
+## 2026-11-11: re-entered stages are answered too
+
+away-8, ruled at the survey gate of task-20261110T211738: `awayAnswers` names every stage on the route, not only this one and the later ones, so a verify that sends the task back to build finds build's gate answered. The brake on a loop is the Back-to cap in `hooks/gate.js` (preanswer-1), not a missing answer. `tests/away-leave.test.js` locks it.
