@@ -54,3 +54,65 @@ test('allowing console tools does not let a GUI exe through', () => {
     for (const c of ['notepad.exe', 'cd x && WINWORD.EXE a.docx', 'whereis.exe', 'mytar.exe'])
         assert.equal(kind(c), 'launch', c);
 });
+
+// guard-13: a tool whose own flag or subcommand runs a program, script or build
+// rule the caller names is a launcher, so its .exe is a launch. One test per name.
+const LAUNCHERS = {
+    uv: 'uv.exe run notepad',
+    uvx: 'uvx.exe some-tool',
+    pip: 'pip.exe install ./pkg',
+    pytest: 'pytest.exe tests',
+    pylint: 'pylint.exe --load-plugins x lib',
+    docker: 'docker.exe run -it img',
+    kubectl: 'kubectl.exe exec pod -- sh',
+    helm: 'helm.exe install x ./chart',
+    terraform: 'terraform.exe apply',
+    dotnet: 'dotnet.exe run',
+    cargo: 'cargo.exe run',
+    rustc: 'rustc.exe -C linker=x a.rs',
+    go: 'go.exe run .',
+    java: 'java.exe -jar a.jar',
+    javac: 'javac.exe -processorpath p A.java',
+    mvn: 'mvn.exe exec:exec',
+    gradle: 'gradle.exe run',
+    make: 'make.exe all',
+    cmake: 'cmake.exe -E env x',
+    ninja: 'ninja.exe',
+    gcc: 'gcc.exe -wrapper x a.c',
+    clang: 'clang.exe -fuse-ld=x a.c',
+    deno: 'deno.exe run a.ts',
+    bun: 'bun.exe run a.ts',
+    yarn: 'yarn.exe run x',
+    pnpm: 'pnpm.exe exec x',
+    rg: 'rg.exe --pre x foo',
+    fd: 'fd.exe -x notepad',
+    sqlite3: 'sqlite3.exe a.db',
+    psql: 'psql.exe -c select',
+    magick: 'magick.exe a.png b.pdf',
+    winget: 'winget.exe install x',
+};
+
+for (const [name, command] of Object.entries(LAUNCHERS)) {
+    test(name + '.exe can start a program it is told to, so it is a launch', () => {
+        assert.equal(kind(command), 'launch', command);
+    });
+}
+
+test('the tools that only format, check, convert or fetch stay allowed', () => {
+    for (const c of [
+        'ruff.exe check .',
+        'black.exe --check .',
+        'isort.exe --check .',
+        'mypy.exe lib',
+        'flake8.exe .',
+        'pyright.exe',
+        'rustfmt.exe src/main.rs',
+        'gofmt.exe -l .',
+        'tsc.exe -p .',
+        'jq.exe .a f.json',
+        'wget.exe -q https://example.com/a',
+        '7z.exe x a.7z',
+        'ffmpeg.exe -i a.mp4 b.mp4',
+        'ffprobe.exe a.mp4',
+    ]) assert.equal(kind(c), null, c);
+});

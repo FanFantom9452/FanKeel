@@ -27,9 +27,9 @@ test('a console tool named .exe is not a launch; a GUI exe beside it still is', 
     for (const c of [
         '.venv-uv/Scripts/ruff.exe check .',
         'ruff.exe format --check lib',
-        'cd x && uv.exe run pytest',
-        'cargo.exe build',
-        'docker.exe ps',
+        'cd x && black.exe --check .',
+        'tsc.exe -p .',
+        'ffprobe.exe a.mp4',
     ]) assert.equal(kind(c), null, c);
     for (const c of ['notepad.exe', 'mytar.exe', 'ruff.exe check; notepad.exe', 'WINWORD.EXE a.docx'])
         assert.equal(kind(c), 'launch', c);
