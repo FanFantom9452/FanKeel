@@ -196,8 +196,8 @@ test('a survey quoting the scanner block takes its lead from prose, and its own 
 
 test('a session at a stage with no gate page reads as null, its handoff never copied', () => {
     const { r, dir } = root();
-    put(path.join(dir, 'verify.md'), 'verified: all\n');
-    assert.equal(read(r, { stage: 'verify', started: STARTED, moves: [['verify', 1]] }), null);
+    put(path.join(dir, 'init.md'), 'x\n');
+    assert.equal(read(r, { stage: 'init', started: STARTED, moves: [['init', 1]] }), null);
 });
 
 test('a lead line with a colon in it is still the lead, not rest', () => {
