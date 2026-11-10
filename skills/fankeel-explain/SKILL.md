@@ -3,7 +3,7 @@ name: fankeel-explain
 description: Say it so it is understood on first reading — the one sentence first, unknowns left unknown, contrast only where evidence has one, a report as a path, a status sync in six fields, and a check before sending. Use for a presentation, a report, a project status sync or init, sorting out a line of thought, 簡報, 報告, 進度同步, 整理思路, or when a session has drifted, repeated itself, or may have misread the project.
 version: 0.197.0
 status: current
-last_verified: 2026-10-09
+last_verified: 2026-11-10
 source_of_truth: this file is the prompt, no upstream
 ---
 
@@ -101,4 +101,5 @@ Where the profile's `model.lang` is 繁體中文, prose for the user follows
 [plain-language.md](../../docs/90-agent/reference/plain-language.md): one
 thing per sentence, at most 160 columns, the result first, and a name instead
 of a code. A controlled stage's gate is sent back past either limit
-(`proseProblem` in `lib/plain.js`).
+(`proseProblem` in `lib/plain.js`), as is a `plain` block clause over 60
+columns or with over two 「的」 (`plainProblem`).
