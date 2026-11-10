@@ -131,3 +131,20 @@ test('a task with no worktree has nothing to merge, and a bad call prints usage'
     assert.deepEqual(merge(dir), { text: 'no worktree — nothing to merge', code: 0 });
     assert.equal(land.main(['push', '--session', A]).code, 2);
 });
+
+// Judgement 2026-11-10-agent-write-path-rules, step C: clean removes the
+// task's scratch/ and keeps the reports beside it.
+test('clean removes the task\'s scratch directory and keeps its reports', () => {
+    const { dir } = started({ worktree: 'false' });
+    const data = require('../lib/registry.js').readSession(dir, A);
+    const scratch = require('../lib/handoff.js').taskScratch(dir, data);
+    fs.mkdirSync(scratch, { recursive: true });
+    fs.writeFileSync(path.join(scratch, 'probe.js'), 'x');
+    fs.writeFileSync(path.join(scratch, '..', 'survey.md'), 'report');
+    const res = clean(dir);
+    assert.equal(res.code, 0, res.text);
+    assert.equal(res.text, 'no worktree — nothing to clean\nremoved scratch ' + scratch + ' (1 files)');
+    assert.equal(fs.existsSync(scratch), false);
+    assert.equal(fs.existsSync(path.join(scratch, '..', 'survey.md')), true);
+    assert.equal(clean(dir).text, 'no worktree — nothing to clean');
+});

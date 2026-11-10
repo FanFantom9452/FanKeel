@@ -1752,7 +1752,15 @@ function cmdLand(root, opts) {
     if (!data) fail('No active entry for this session under ' + root);
     if (!wrote) fail('Could not write the entry.');
 
-    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase;
+    // Judgement 76, step C: the land is recorded, so the task's scratch/
+    // (lib/handoff.js scratchDir) goes now; its reports beside it stay.
+    let swept = '';
+    try {
+        const gone = require('../lib/scratch.js').removeScratch(root, data);
+        if (gone) swept = NL + 'scratch: removed ' + gone.dir + ' (' + gone.files + ' files)';
+    } catch (e) { swept = NL + 'scratch: could not remove — ' + e.message; }
+
+    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates

@@ -22,6 +22,7 @@ const { worktreeOf } = require('../lib/guard.js');
 const { classForRoute } = require('../lib/stages.js');
 const { formatMiss, taskTrailers } = require('./commit.js');
 const { sweep, sweepLines } = require('./residue.js');
+const { removeScratch } = require('../lib/scratch.js');
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
 const oneLine = (text) => String(text || '').trim().replace(/\s+/g, ' ').slice(0, 300);
@@ -75,15 +76,25 @@ function merge(root, sessionId) {
 
 // After a green suite on the merged result. `-d`, never `-D`: a branch git
 // says is not merged stays, and git's own words are what is printed.
+// Judgement 76, step C: the task's `scratch/` (lib/handoff.js scratchDir)
+// goes with it; its reports beside it stay. A worktree task's usually went
+// with the worktree already, and then this says nothing.
+function scratchLine(root, data) {
+    let gone = null;
+    try { gone = removeScratch(root, data); } catch (e) { return 'land.js: could not remove scratch: ' + oneLine(e.message); }
+    return gone ? 'removed scratch ' + gone.dir + ' (' + gone.files + ' files)' : null;
+}
+
 function clean(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
-    if (!at.wt) return { text: 'no worktree — nothing to clean', code: 0 };
+    const withScratch = (r) => { const l = scratchLine(root, at.data); return l ? { ...r, text: r.text + '\n' + l } : r; };
+    if (!at.wt) return withScratch({ text: 'no worktree — nothing to clean', code: 0 });
     const removed = run(at.main, ['worktree', 'remove', at.where]);
     if (removed.status !== 0) return { text: 'land.js: ' + oneLine(removed.stderr || removed.stdout), code: 1 };
     const deleted = run(at.main, ['branch', '-d', at.branch]);
     if (deleted.status !== 0) return { text: 'land.js: ' + oneLine(deleted.stderr || deleted.stdout), code: 1 };
-    return { text: 'removed ' + at.wt.path + ', deleted ' + at.branch, code: 0 };
+    return withScratch({ text: 'removed ' + at.wt.path + ', deleted ' + at.branch, code: 0 });
 }
 
 function main(argv) {

@@ -57,3 +57,20 @@ test('base red A, B and this run red A, C: land refuses and names C', () => {
     assert.equal(out.out.trim(), 'suite is red at ' + head.slice(0, 8) + ' (2 fail) — land stops — not red at base ' + base.slice(0, 8) + ': C');
     assert.equal(registry.readSession(dir, A).land, undefined);
 });
+
+// Judgement 2026-11-10-agent-write-path-rules, step C: a recorded land
+// removes the task's scratch/ and says so; its reports stay.
+test('a recorded land removes the task\'s scratch directory and names it', () => {
+    const { dir, head } = repo();
+    const entry = registry.readSession(dir, A);
+    suite.record(dir, entry, { sha: head, at: 'now', command: 'node --test', pass: 10, fail: 0, failed: [], ok: true, ms: 1 });
+    const scratch = require('../lib/handoff.js').taskScratch(dir, entry);
+    require('node:fs').mkdirSync(scratch, { recursive: true });
+    require('node:fs').writeFileSync(path.join(scratch, 'a.txt'), 'x');
+    require('node:fs').writeFileSync(path.join(scratch, '..', 'build.md'), 'report');
+    const out = run(dir, ['land', 'keep', '--session', A]);
+    assert.equal(out.code, 0, out.out);
+    assert.ok(out.out.includes('\nscratch: removed ' + scratch + ' (1 files)'), out.out);
+    assert.equal(require('node:fs').existsSync(scratch), false);
+    assert.equal(require('node:fs').existsSync(path.join(scratch, '..', 'build.md')), true);
+});

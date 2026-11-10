@@ -42,3 +42,19 @@ test('SessionEnd leaves a marked process younger than the 15-minute floor', asyn
     fake.kill();
     assert.equal(alive, true);
 });
+
+// Judgement 2026-11-10-agent-write-path-rules, step C.
+test('SessionEnd removes this session\'s .fankeel/tmp/<id8>/ and no other', () => {
+    const fs = require('node:fs');
+    const root = tmp('fankeel-leavetmp-');
+    const base = path.join(root, '.fankeel', 'tmp');
+    fs.mkdirSync(path.join(base, 'aaaaaaaa'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'aaaaaaaa', 'probe.js'), 'x');
+    fs.mkdirSync(path.join(base, 'bbbbbbbb'), { recursive: true });
+    const r = spawnSync(process.execPath, [LEAVE], {
+        input: JSON.stringify({ session_id: 'aaaaaaaa-0000-4000-8000-000000000001', cwd: root }), encoding: 'utf8', timeout: 60000,
+        env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: root, CLAUDE_PROJECT_DIR: root }),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(fs.readdirSync(base), ['bbbbbbbb']);
+});

@@ -1247,9 +1247,11 @@ test('every brief names the task\'s scratch directory, absolute, and a brain\'s 
   assert.ok(line.startsWith('scratch: ' + want + '/ '), line);
   assert.match(line, /never the system temp/);
   assert.ok(path.isAbsolute(want));
-  // A brain's paths are relative to its root; build's brief has no room, and
-  // its implementers carry the line themselves.
+  // Absolute in a brain's brief too, so a brain in a task worktree does not
+  // resolve it there; build's brief has no room, and its implementers carry
+  // the line themselves.
   const brain = briefFor('survey');
-  assert.match(brain, /^scratch: \.fankeel\/build\/task-20260919T093012\/scratch\/ /m);
+  assert.match(brain, /^scratch: \S*[A-Za-z]:?\/\S*\/\.fankeel\/build\/task-20260919T093012\/scratch\/ /m);
+  assert.doesNotMatch(brain, /^scratch: \.fankeel/m);
   assert.doesNotMatch(briefFor('build'), /^scratch: /m);
 });

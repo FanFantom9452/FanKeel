@@ -284,3 +284,17 @@ test('emptyDirs stops where the orphan walk stops', () => {
 
   assert.deepEqual(emptyDirs(root), ['mine']);
 });
+
+// Judgement 2026-11-10-agent-write-path-rules, step C: the scratch roots are
+// ignored, so only their own section shows them — counted, not a defect.
+test('the report counts each scratch root that holds entries, and they are no defect', () => {
+  const root = tmp('fankeel-residue-scratch-');
+  fs.mkdirSync(path.join(root, '.fankeel', 'tmp', 'aaaaaaaa'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.fankeel', 'tmp', 'loose.txt'), 'x');
+  const result = scan(root);
+  const text = report(result);
+  assert.match(text, /1 scratch root holds entries — node <plugin>\/scripts\/tmp-clean\.js lists what may go:/);
+  assert.match(text, /^  \.fankeel\/tmp\/  2$/m);
+  assert.doesNotMatch(text, /\.fankeel\/build\/ask/);
+  assert.equal(defects(result), 0);
+});

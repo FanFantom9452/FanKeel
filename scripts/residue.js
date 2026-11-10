@@ -31,6 +31,7 @@ const { parseArgs: parseArgv } = require('node:util');
 const { isRepo, repoRoot } = require('../lib/tracked.js');
 const { human, plural, section } = require('../lib/report.js');
 const { resolveRoot, findStateRoot, readActive } = require('../lib/registry.js');
+const { rootCounts } = require('../lib/scratch.js');
 
 // Best effort, like every other shell-out in this plugin. A git that is missing,
 // too old for a flag, or refusing for a reason of its own gives back null, and
@@ -250,7 +251,7 @@ function scan(root) {
     const empty = emptyDirs(root);
 
     if (!isRepo(root)) {
-        return { repo: false, branch: null, undecided: [], worktrees: [], inUse: [], dirty: [], agentSpent: [], agentUnmerged: [], weight: [], empty, orphans };
+        return { repo: false, branch: null, undecided: [], worktrees: [], inUse: [], dirty: [], agentSpent: [], agentUnmerged: [], weight: [], empty, orphans, scratch: rootCounts(root) };
     }
 
     const branch = ((git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) || [])[0] || 'HEAD').trim();
@@ -340,7 +341,7 @@ function scan(root) {
         .filter(Boolean)
         .sort((a, b) => b.bytes - a.bytes);
 
-    return { repo: true, branch, undecided, worktrees, inUse, dirty, agentSpent, agentUnmerged, weight, empty, orphans };
+    return { repo: true, branch, undecided, worktrees, inUse, dirty, agentSpent, agentUnmerged, weight, empty, orphans, scratch: rootCounts(root) };
 }
 
 
@@ -387,6 +388,13 @@ function report(result) {
             + ' weight:',
             result.weight.map((w) => w.path + '  ' + human(w.bytes) + (w.partial ? '  (at least)' : ''))));
     }
+    // Judgement 2026-11-10-agent-write-path-rules, step C: ignored, so the
+    // undecided list never sees them; context, not a defect. tmp-clean.js lists
+    // what of it may go, and --apply removes that.
+    const held = (result.scratch || []).filter((r) => r.count > 0);
+    lines.push(...section(plural(held.length, 'scratch root holds', 'scratch roots hold')
+        + ' entries — node <plugin>/scripts/tmp-clean.js lists what may go:',
+        held.map((r) => r.root + '  ' + r.count)));
     lines.push(...section(plural(result.empty.length, 'directory holds', 'directories hold')
         + ' no files at any depth:', result.empty));
 

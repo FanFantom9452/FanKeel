@@ -2,7 +2,8 @@
 'use strict';
 
 // SessionEnd. It records that this session ended, what it spent, and
-// regenerates the station page — and does nothing else.
+// regenerates the station page; then it reaps leftover render browsers and
+// removes this session's `.fankeel/tmp/<id8>/` — and does nothing else.
 //
 // A session ending is not the user standing a task down. `active` is never
 // written here: an entry left `active: true` with `ended` on it is exactly what
@@ -27,6 +28,7 @@ const live = require('../lib/live.js');
 const gates = require('../lib/gates.js');
 const replay = require('../lib/replay.js');
 const reap = require('../lib/reap.js');
+const { removeSessionTmp } = require('../lib/scratch.js');
 const { run, parse } = require('../lib/hook.js');
 
 // `spend[stage]` carries the parent's own `{requests, models}` and, when agents
@@ -139,6 +141,13 @@ function main(raw) {
     try {
         const min = process.env.FANKEEL_REAP_MIN === undefined ? 15 : Number(process.env.FANKEEL_REAP_MIN);
         reap.sweep({ minAgeMs: (Number.isFinite(min) ? min : 15) * 60000 });
+    } catch (e) { /* housekeeping */ }
+
+    // This session's own `.fankeel/tmp/<id8>/`, the scratch a session with no
+    // task is given (lib/handoff.js scratchDir; judgement
+    // 2026-11-10-agent-write-path-rules, step C). Nobody else writes there.
+    try {
+        removeSessionTmp(root, sessionId);
     } catch (e) { /* housekeeping */ }
 }
 
