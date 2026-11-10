@@ -56,3 +56,12 @@ test('the 關卡 pane draws each plain line above the questions, escaped; no lin
     assert.ok(html.indexOf('m-gate-plain') < html.indexOf('class="ov-list"'));
     assert.doesNotMatch(P.screen(HOME, P.parseRoute('#/s/' + SID + '/gate'), NOW, { mode: 'app' }, phoneGate([])), /m-gate-plain/);
 });
+
+test('plain lines are body copy (m-gp), not the amber timer line (sc-left), and the css styles m-gp', () => {
+    const html = P.screen(HOME, P.parseRoute('#/s/' + SID + '/gate'), NOW, { mode: 'app' }, phoneGate(['a', 'b']));
+    const block = html.slice(html.indexOf('data-block="m-gate-plain"'), html.indexOf('class="ov-list"'));
+    assert.equal((block.match(/class="m-gp"/g) || []).length, 2);
+    assert.doesNotMatch(block, /sc-left/);
+    const css = fs.readFileSync(path.join(__dirname, '../assets/station/mobile.css'), 'utf8');
+    assert.match(css, /\.m-gp\{[^}]*font-weight:400[^}]*color:var\(--ink\)/);
+});

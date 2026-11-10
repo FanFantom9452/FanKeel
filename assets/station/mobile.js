@@ -1345,7 +1345,7 @@
             (text.match(/\/station\/page\/[0-9A-Za-z-]+\/[^\s<>"')]+/g) || []).forEach(function (h) { if (links.indexOf(h) < 0) links.push(h); });
         });
         var plain = Array.isArray(p.gate.plain) && p.gate.plain.length
-            ? '<div data-block="m-gate-plain">' + p.gate.plain.map(function (l) { return '<p class="sc-left">' + esc(l) + '</p>'; }).join('') + '</div>' : '';
+            ? '<div data-block="m-gate-plain">' + p.gate.plain.map(function (l) { return '<p class="m-gp">' + esc(l) + '</p>'; }).join('') + '</div>' : '';
         return (num(p.gate.until) ? '<p class="sc-left">' + ic('timer') + t('gc.left', { t: clock(p.gate.until - at) }) + '</p>' : '')
             + plain + '<ol class="ov-list">' + qs.map(function (q, qi) {
                 var opts = Array.isArray(q.options) ? q.options : [];
