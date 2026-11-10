@@ -9,6 +9,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const tmp = require('./tmp.js');
+const { PLUGIN_ROOT } = require('../lib/render.js');
 
 const HOOK = path.join(__dirname, '..', 'hooks', 'inject.js');
 const MINE = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -42,7 +43,8 @@ function say(t, uuid, kind, prompt) {
     return JSON.parse(out).hookSpecificOutput.additionalContext;
 }
 
-const isShort = (ctx) => ctx.length < 1600 && ctx.includes('Print a returned path') && !ctx.includes('TODO wanted');
+// The block prints the checkout path once; measure with it made constant, or the limit moves with where the repo is cloned (1577 vs 1605 in a worktree).
+const isShort = (ctx) => ctx.split(PLUGIN_ROOT).join('<plugin>').length < 1600 && ctx.includes('Print a returned path') && !ctx.includes('TODO wanted');
 const isFull = (ctx) => ctx.includes('TODO wanted') && ctx.includes('Print a returned path');
 
 test('a hand-back after a typed prompt gets the short block, the typed prompt the full one', () => {

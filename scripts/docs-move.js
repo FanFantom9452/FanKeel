@@ -5,13 +5,16 @@
 //
 //   node scripts/docs-move.js plan --to <preset> --out <moves.tsv> [--root <dir>] [--place <from>=<to>]...
 //   node scripts/docs-move.js apply --to <preset> --table <moves.tsv> [--root <dir>]
+//   node scripts/docs-move.js --bucket <from>=<to> [--root <dir>]
 //
 // `plan` writes `<from>\t<to>`, one row per tracked file under the docs root
 // that moves and one per page whether or not it moves (the index stays, from
 // and to equal), and moves nothing: the gate shows the table. `apply` runs
 // `git mv` for every row that moves, rewrites every relative link and every
 // code-span file path in every tracked markdown file that pointed at a moved
-// file, and writes the new `.fankeel/docs.json`.
+// file, and writes the new `.fankeel/docs.json`. `--bucket` leaves the preset
+// alone: it moves the one declared bucket `<from>` to `<to>` the same way and
+// rewrites that bucket's row (and any bucket nested under it) in docs.json.
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -178,14 +181,12 @@ function nextTree(from, to, targets) {
     if (posix.dirname(to.index) === docRoot && !has(docRoot)) buckets.push({ path: docRoot, role: 'reference', depth: 1 });
     const out = { preset: to.preset, index: to.index, buckets };
     if (from.layout) out.layout = from.layout;
+    if (from.completions) out.completions = from.completions;
     return out;
 }
 
-function applyMoves(root, rows, toName, opts) {
-    const rewrite = !(opts && opts.rewrite === false);
-    const to = docs.PRESETS[toName] ? docs.normalise(docs.PRESETS[toName]) : null;
-    const { tree: from } = docs.read(root);
-    if (!to || !from) throw new Error('apply needs a preset to move to and a .fankeel/docs.json to move from');
+// git mv every row that moves, then re-point every link and code span that named one.
+function runMoves(root, rows, rewrite) {
     const moving = rows.filter((r) => r.from !== r.to);
     const files = new Map(moving.map((r) => [r.from, r.to]));
     const dirs = dirMoves(rows);
@@ -214,8 +215,31 @@ function applyMoves(root, rows, toName, opts) {
             if (next !== text) { fs.writeFileSync(full, next); rewritten++; }
         }
     }
-    docs.write(root, nextTree(from, to, bucketTargets(from, to)));
     return { moved: moving.length, rewritten, dirs: dirs.size };
+}
+
+function applyMoves(root, rows, toName, opts) {
+    const rewrite = !(opts && opts.rewrite === false);
+    const to = docs.PRESETS[toName] ? docs.normalise(docs.PRESETS[toName]) : null;
+    const { tree: from } = docs.read(root);
+    if (!to || !from) throw new Error('apply needs a preset to move to and a .fankeel/docs.json to move from');
+    const r = runMoves(root, rows, rewrite);
+    docs.write(root, nextTree(from, to, bucketTargets(from, to)));
+    return r;
+}
+
+// One declared bucket moves, the preset stays: every tracked file under it
+// goes to the same place under `dest`, and its row (and nested rows) follow.
+function moveBucket(root, src, dest) {
+    const { tree, error } = docs.read(root);
+    if (!tree) throw new Error(error || 'no .fankeel/docs.json under ' + root + ' — nothing says where the buckets are');
+    if (!tree.buckets.some((b) => b.path === src)) throw new Error('--bucket names ' + src + ', which docs.json does not declare');
+    if (tree.buckets.some((b) => b.path === dest)) throw new Error('--bucket target ' + dest + ' is already a declared bucket');
+    const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));
+    const r = runMoves(root, rows, true);
+    const buckets = tree.buckets.map((b) => (under(b.path, src) ? Object.assign({}, b, { path: dest + b.path.slice(src.length) }) : b));
+    docs.write(root, Object.assign({}, tree, { buckets }));
+    return r;
 }
 
 const fail = (msg) => ({ text: 'docs-move: ' + msg, code: 2 });
@@ -224,13 +248,23 @@ function main(argv) {
     let parsed;
     try {
         parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-            root: { type: 'string' }, to: { type: 'string' }, out: { type: 'string' }, table: { type: 'string' }, place: { type: 'string', multiple: true },
+            root: { type: 'string' }, to: { type: 'string' }, out: { type: 'string' }, table: { type: 'string' }, place: { type: 'string', multiple: true }, bucket: { type: 'string' },
         } });
     } catch (e) {
         return fail(e.message);
     }
     const { values, positionals } = parsed;
     const root = resolveRoot(values.root);
+    if (values.bucket) {
+        const i = values.bucket.indexOf('=');
+        if (i < 1) return fail('--bucket is <from>=<to>: ' + values.bucket);
+        try {
+            const r = moveBucket(root, values.bucket.slice(0, i), values.bucket.slice(i + 1));
+            return { text: 'docs-move: moved ' + r.moved + ' files, rewrote ' + r.rewritten + ' pages; wrote .fankeel/docs.json', code: 0 };
+        } catch (e) {
+            return fail(e.message);
+        }
+    }
     if (!values.to || !docs.PRESETS[values.to]) return fail('--to is one of: ' + Object.keys(docs.PRESETS).join(', '));
     try {
         if (positionals[0] === 'plan') {
@@ -256,7 +290,7 @@ function main(argv) {
     } catch (e) {
         return fail(e.message);
     }
-    return fail('usage: docs-move.js plan --to <preset> --out <moves.tsv> [--place <from>=<to>]... | apply --to <preset> --table <moves.tsv>');
+    return fail('usage: docs-move.js plan --to <preset> --out <moves.tsv> [--place <from>=<to>]... | apply --to <preset> --table <moves.tsv> | --bucket <from>=<to>');
 }
 
 if (require.main === module) {

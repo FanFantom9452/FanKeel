@@ -632,6 +632,16 @@ is still reachable. That is what those four commands are for. `release` writes
 only `claims` on that entry — never `active`, `stage`, `notes` or `next` — and
 refuses the whole list when one path is not held.
 
+When a script passes `--session`, `rootFor(payload.session)`
+(`lib/registry.js:138`) also looks at where that session's file is. If the root
+found from the current directory holds none, and exactly one root listed in
+`<configDir>/fankeel/roots.json` does, that root is used and the script prints
+`registry: <id> lives under <X>, not <cwd root>` (`lib/registry.js:144-150`).
+Zero or several holders leave the cwd root as it was. `roots.json` is written at
+a station refresh (`rememberRoots`, `lib/station.js:98`, called at
+`lib/station.js:1398`), not at the first hook use, so a root the station has
+never refreshed is not found.
+
 # 架子
 
 已結束的條目不會被刪，但會被搬走。`node <plugin>/scripts/shelf.js run` 把 `active: false`、有 `ended`、而且 `updated`（沒有就用 `ended`）早於 14 天前的條目，連同 `handoff.dirFor` 推出的 build 目錄，搬到 `<config 目錄>/fankeel/shelf/<根目錄名>-<路徑雜湊>/`；還有留下的條目指向同一個 build 目錄時，那個目錄不搬。搬移是先複製、比對檔案數與位元組數、相符才刪來源。索引在 `<config 目錄>/fankeel/shelf/index.sqlite`，用 `node:sqlite`，只供 `shelf.js find` 查找。

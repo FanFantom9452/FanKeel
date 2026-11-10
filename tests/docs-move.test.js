@@ -171,3 +171,43 @@ test('nextTree: keeps a bucket outside docs/ declared, folds a moved bucket unde
   assert.equal(byPath['docs'], 'reference', 'docs stays declared for its own depth-1 page');
   assert.equal(byPath['docs/decisions'], undefined, 'a bucket that moved is not left at its old path too');
 });
+
+test('--bucket old=new moves only that bucket, rewrites only its docs.json row, and keeps the preset', () => {
+  const root = repo(FLAT);
+  const before = docs.read(root).tree;
+  const r = move.main(['--root', root, '--bucket', 'docs/decisions=docs/choices']);
+  assert.equal(r.code, 0, r.text);
+  assert.ok(fs.existsSync(path.join(root, 'docs', 'choices', 'why.md')));
+  assert.ok(!fs.existsSync(path.join(root, 'docs', 'decisions', 'why.md')));
+  for (const kept of ['docs/pipeline.md', 'docs/plans/2026-01-01-x.md', 'docs/archive/old.md', 'docs/judgements/2026-01-03-j.md']) {
+    assert.ok(fs.existsSync(path.join(root, kept)), kept + ' moved with a bucket it is not in');
+  }
+  const after = docs.read(root).tree;
+  assert.equal(after.preset, before.preset);
+  assert.deepEqual(after.buckets.filter((b) => b.path !== 'docs/choices'), before.buckets.filter((b) => b.path !== 'docs/decisions'));
+  assert.equal(after.buckets.find((b) => b.path === 'docs/choices').role, 'decision');
+  assert.match(fs.readFileSync(path.join(root, 'docs', 'pipeline.md'), 'utf8'), /`docs\/choices\/why\.md:3`/);
+  assert.deepEqual(scan(root, []).findings, []);
+  assert.equal(move.main(['--root', root, '--bucket', 'docs/nope=docs/x']).code, 2, 'an undeclared bucket is refused');
+});
+
+test('normalise keeps a completions page, and refuses one that leaves the project', () => {
+  const t = (c) => docs.normalise({ preset: 'x', buckets: [{ path: 'docs', role: 'reference' }], completions: c }).completions;
+  assert.equal(t('.\\docs\\done.md'), 'docs/done.md');
+  for (const bad of ['', '/abs.md', '../up.md', 5]) assert.equal(t(bad), undefined);
+});
+
+test('--bucket and a preset move both leave completions in docs.json', () => {
+  const withPage = () => {
+    const root = repo(FLAT);
+    docs.write(root, Object.assign({}, docs.read(root).tree, { completions: 'docs/done.md' }));
+    return root;
+  };
+  const kept = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'docs.json'), 'utf8')).completions;
+  const one = withPage();
+  assert.equal(move.main(['--root', one, '--bucket', 'docs/decisions=docs/choices']).code, 0);
+  assert.equal(kept(one), 'docs/done.md');
+  const two = withPage();
+  move.applyMoves(two, move.planMoves(two, 'audience', {}), 'audience');
+  assert.equal(kept(two), 'docs/done.md');
+});

@@ -22,6 +22,7 @@ const GOOD = [
 function seed() {
     const root = tmp('fankeel-record-lock-');
     registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     registry.writeSession(root, A, { task: '六欄紀錄', stage: 'land', route: ['design', 'land'], active: true, claims: [],
         started: new Date(Date.now() - 90 * 60000).toISOString(), updated: new Date().toISOString() });
     return { root, cfg: path.join(root, 'cfg') };

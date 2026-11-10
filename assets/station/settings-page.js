@@ -100,7 +100,7 @@
         'sq.nRemote': 'Phone remote',
         'sq.vMerge': 'local merge', 'sq.vPr': 'open a PR', 'sq.vKeep': 'keep the branch', 'sq.vWtNo': 'none', 'sq.vWtBounded': 'bounded and up',
         'sq.vWtAll': 'always', 'sq.vAsk': 'ask you', 'sq.vDeny': 'block', 'sq.vWarn': 'warn only', 'sq.vNoWait': 'no wait', 'sq.v2m': '2 min',
-        'sq.v5m': '5 min', 'sq.vHint': 'hint', 'sq.vAskOne': 'one more question', 'sq.vArchive': 'archive', 'sq.vKeepPlan': 'keep', 'sq.vOn': 'on', 'sq.vOff': 'off',
+        'sq.v5m': '5 min', 'sq.vHint': 'hint', 'sq.vAskOne': 'one more question', 'sq.vArchive': 'archive', 'sq.vKeepPlan': 'keep', 'sq.vCited': 'by citations', 'sq.vOn': 'on', 'sq.vOff': 'off',
         'sq.mNow': 'This machine now: {v}', 'sq.mcH': 'Also write to this machine', 'sq.thisMachine': 'This machine',
         'sq.mcWhy': 'Written to {file}. Only the machine settings are read for this one; the project file has no effect. Written only after you confirm.',
         'sq.mcAsk': 'What this card writes', 'sq.mcRemote': 'Reach the station from my phone',
@@ -290,7 +290,7 @@
             guard: { ask: loc('sq.vAsk', '問你'), deny: loc('sq.vDeny', '擋下'), off: loc('sq.vWarn', '只警告') },
             'gate.station': { off: loc('sq.vNoWait', '不等'), '120': loc('sq.v2m', '2 分'), '300': loc('sq.v5m', '5 分') },
             'gate.away': { hint: loc('sq.vHint', '提示'), ask: loc('sq.vAskOne', '多問一題') },
-            'land.archivePlan': { 'true': loc('sq.vArchive', '封存'), 'false': loc('sq.vKeepPlan', '留著') },
+            'land.archivePlan': { 'true': loc('sq.vArchive', '封存'), 'false': loc('sq.vKeepPlan', '先留著'), cited: loc('sq.vCited', '依引用') },
             'station.remote': onOff };
         if (has(X, k) && has(X[k], v)) return X[k][v];
         var qs = questions();

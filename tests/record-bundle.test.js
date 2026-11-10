@@ -24,6 +24,7 @@ const GOOD = [
 function seed() {
     const root = tmp('fankeel-recb-');
     registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     const now = new Date().toISOString();
     registry.writeSession(root, A, { task: '匯出對話', stage: 'land', route: ['design', 'land'], active: true, claims: [], started: now, updated: now });
     fs.writeFileSync(path.join(root, '.fankeel', 'sensitive.txt'), 'Trovara\n');

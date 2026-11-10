@@ -16,10 +16,10 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
     'fankeel': 38200, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
-    'fankeel-build': 43300,
+    'fankeel-build': 43800,
     'fankeel-survey': 26600,// raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3), then the nature: bullet (11-10 design-rules-by-nature), then the why.js line in the history lens (11-10 why-and-followup)
-    'fankeel-land': 26500, // raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10)
-    'fankeel-audit': 20000,
+    'fankeel-land': 26800, // raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10)
+    'fankeel-audit': 20600, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket)
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,
     'fankeel-design': 17200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs)

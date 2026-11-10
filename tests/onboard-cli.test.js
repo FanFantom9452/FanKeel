@@ -73,7 +73,7 @@ test('--full gives the same three lines first, then docs-check and drift', () =>
   assert.deepEqual(full.slice(0, 3), cheap);
   assert.match(full[3], /^pass docs-check · 0 findings/);
   assert.match(full[4], /^pass drift · 0 pages/);
-  assert.equal(full.length, 5);
+  assert.equal(full.length, 8);
   assert.equal(r.code, 0, r.out);
 });
 
@@ -91,11 +91,11 @@ test('--full on a stale page: fail drift, exit 1', () => {
   assert.match(r.out, /^fail drift · [1-9]\d* pages/m);
 });
 
-test('full() returns the five checks with real pass values', () => {
+test('full() returns the eight checks with real pass values', () => {
   const { full } = require('../scripts/onboard.js');
   const cfg = tmp('fankeel-onboard-cfg-');
   const ok = full(project(true), cfg);
-  assert.deepEqual(Object.keys(ok), ['docsJson', 'unfiled', 'tree', 'docsCheck', 'drift']);
+  assert.deepEqual(Object.keys(ok), ['docsJson', 'unfiled', 'tree', 'docsCheck', 'drift', 'bucketsExist', 'undeclaredDirs', 'treeListing']);
   for (const k of Object.keys(ok)) assert.equal(ok[k].pass, true, k);
   const bad = dead(project(true));
   assert.equal(full(bad, cfg).docsCheck.pass, false);
@@ -130,7 +130,7 @@ test('init.skip on the project: main and --full still run the checks', () => {
   const r = run(['--full', '--root', root]);
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(r.out.trim().split('\n').map((l) => l.split(' · ')[0]),
-    ['pass docs.json', 'pass unfiled', 'pass tree', 'pass docs-check', 'pass drift']);
+    ['pass docs.json', 'pass unfiled', 'pass tree', 'pass docs-check', 'pass drift', 'pass buckets-exist', 'pass undeclared-dirs', 'pass tree-listing']);
   const bare = project(false);
   fs.mkdirSync(path.join(bare, '.fankeel'), { recursive: true });
   fs.writeFileSync(path.join(bare, '.fankeel', 'profile.json'), JSON.stringify({ 'init.skip': true }));
