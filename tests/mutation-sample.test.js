@@ -98,3 +98,46 @@ test('pick exits 2 with a message when --n is not a positive integer', () => {
         assert.equal(r.stdout, '');
     }
 });
+
+test('pick skips excluded test files, and with distinct never mutates one line twice', () => {
+    const base = tree();
+    fs.writeFileSync(path.join(base, 'tests', 'dup1.test.js'), "const m = require('../lib/m0.js');\n");
+    fs.writeFileSync(path.join(base, 'tests', 'dup2.test.js'), "const m = require('../lib/m1.js');\n");
+    const dir = path.join(base, 'tests');
+    const exclude = [{ test: 'tests/m0.test.js', target: 'lib/m0.js', line: 3 }];
+    const plain = ms.pick(dir, 99, 1, { exclude });
+    assert.equal(plain.length, 14);
+    assert.ok(!plain.some((p) => p.test === 'tests/m0.test.js'));
+    const distinct = ms.pick(dir, 99, 1, { exclude, distinct: true });
+    assert.equal(distinct.length, 12);
+    const lines = distinct.map((p) => p.target + ':' + p.line);
+    assert.equal(new Set(lines).size, lines.length);
+    assert.ok(!lines.includes('lib/m0.js:3'));
+});
+
+test('loadResults reads a json array and the rows of a markdown report', () => {
+    const dir = path.resolve(tmp('fankeel-mutload-'));
+    fs.writeFileSync(path.join(dir, 'r.json'), JSON.stringify([{ test: 'tests/a.test.js', target: 'lib/a.js', line: 3, kind: 'code', killed: true }]));
+    fs.writeFileSync(path.join(dir, 'r.md'), '# Report\n\n| test | mutated | kind | result |\n|---|---|---|---|\n| tests/b.test.js | lib/b.js:9 | code | survived |\n| tests/c.test.js | skills/C.md:4 | text-pin | killed |\n');
+    assert.deepEqual(ms.loadResults(path.join(dir, 'r.json')).map((r) => r.test), ['tests/a.test.js']);
+    assert.deepEqual(ms.loadResults(path.join(dir, 'r.md')), [
+        { test: 'tests/b.test.js', target: 'lib/b.js', line: 9, kind: 'code', killed: false },
+        { test: 'tests/c.test.js', target: 'skills/C.md', line: 4, kind: 'text-pin', killed: true },
+    ]);
+});
+
+test('combine merges two batches and refuses two that share a test file', () => {
+    const dir = path.resolve(tmp('fankeel-mutcombine-'));
+    const a = [{ test: 'tests/a.test.js', target: 'lib/a.js', line: 3, kind: 'code', killed: true }];
+    const b = [{ test: 'tests/b.test.js', target: 'lib/b.js', line: 4, kind: 'code', killed: false }];
+    fs.writeFileSync(path.join(dir, 'a.json'), JSON.stringify(a));
+    fs.writeFileSync(path.join(dir, 'b.json'), JSON.stringify(b));
+    fs.writeFileSync(path.join(dir, 'a2.json'), JSON.stringify(a));
+    const ok = cli('combine', path.join(dir, 'a.json'), path.join(dir, 'b.json'));
+    assert.equal(ok.status, 0);
+    assert.deepEqual(JSON.parse(ok.stdout), [...a, ...b]);
+    const bad = cli('combine', path.join(dir, 'a.json'), path.join(dir, 'a2.json'));
+    assert.equal(bad.status, 2);
+    assert.match(bad.stderr, /tests\/a\.test\.js/);
+    assert.equal(bad.stdout, '');
+});

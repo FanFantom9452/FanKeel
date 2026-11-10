@@ -58,19 +58,37 @@ function mutationFor(target) {
     return { line: i + 1, from: lines[i], to: '' };
 }
 
-function pick(testsDir, n, seed) {
+// Results (or picks, or a published report) from an earlier batch: a .json
+// array as is, anything else by the `| test | target:line | kind | result |` rows.
+function loadResults(file) {
+    const text = fs.readFileSync(file, 'utf8');
+    if (file.endsWith('.json')) return JSON.parse(text);
+    return [...text.matchAll(/^\| (tests\/\S+\.test\.js) \| (\S+):(\d+) \| (code|text-pin) \| (killed|survived) \|$/gm)]
+        .map((m) => ({ test: m[1], target: m[2], line: Number(m[3]), kind: m[4], killed: m[5] === 'killed' }));
+}
+
+// opts.exclude: earlier results; their test files are never picked again.
+// opts.distinct: no mutated target:line is chosen twice, earlier ones included.
+function pick(testsDir, n, seed, opts = {}) {
     const dir = path.resolve(testsDir);
     const root = path.dirname(dir);
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort();
     const next = rng(seed);
     const order = files.map((f) => ({ f, k: next() })).sort((a, b) => a.k - b.k).map((x) => x.f);
+    const prior = opts.exclude || [];
+    const skipTests = new Set(prior.map((r) => r.test));
+    const usedLines = new Set(prior.map((r) => r.target + ':' + r.line));
     const out = [];
     for (const f of order) {
         if (out.length >= n) break;
         const test = path.join(dir, f);
+        if (skipTests.has(rel(root, test))) continue;
         const target = targetOf(dir, test);
         const m = target && mutationFor(target);
         if (!m) continue;
+        const key = rel(root, target.file) + ':' + m.line;
+        if (opts.distinct && usedLines.has(key)) continue;
+        usedLines.add(key);
         out.push({ test: rel(root, test), target: rel(root, target.file), line: m.line, from: m.from, to: m.to, kind: target.kind, command: 'node --test ' + rel(root, test) });
     }
     return out;
@@ -99,7 +117,7 @@ function format(picks, results) {
 }
 
 function main(argv) {
-    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { n: { type: 'string' }, seed: { type: 'string' } } });
+    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { n: { type: 'string' }, seed: { type: 'string' }, exclude: { type: 'string' }, distinct: { type: 'boolean' } } });
     const root = path.join(__dirname, '..');
     if (positionals[0] === 'pick') {
         const n = values.n === undefined ? 30 : Number(values.n);
@@ -108,7 +126,19 @@ function main(argv) {
             return 2;
         }
         const seed = Number(values.seed || 20261110);
-        process.stdout.write(JSON.stringify(pick(path.join(root, 'tests'), n, seed), null, 2) + '\n');
+        const exclude = values.exclude ? loadResults(path.resolve(values.exclude)) : [];
+        process.stdout.write(JSON.stringify(pick(path.join(root, 'tests'), n, seed, { exclude, distinct: values.distinct === true }), null, 2) + '\n');
+        return 0;
+    }
+    if (positionals[0] === 'combine' && positionals[2]) {
+        const a = loadResults(path.resolve(positionals[1]));
+        const b = loadResults(path.resolve(positionals[2]));
+        const shared = a.filter((x) => b.some((y) => y.test === x.test)).map((x) => x.test);
+        if (shared.length) {
+            process.stderr.write('the two batches share test files: ' + shared.join(', ') + '\n');
+            return 2;
+        }
+        process.stdout.write(JSON.stringify([...a, ...b], null, 2) + '\n');
         return 0;
     }
     if (positionals[0] === 'report' && positionals[1]) {
@@ -116,10 +146,10 @@ function main(argv) {
         process.stdout.write(format(positionals[2] ? JSON.parse(fs.readFileSync(path.resolve(positionals[2]), 'utf8')) : null, results) + '\n');
         return 0;
     }
-    process.stderr.write('usage: mutation-sample.js pick [--n 30] [--seed 20261110] | report <results.json> [picks.json]\n');
+    process.stderr.write('usage: mutation-sample.js pick [--n 30] [--seed 20261110] [--exclude <results|picks|report>] [--distinct] | combine <a> <b> | report <results.json> [picks.json]\n');
     return 2;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { pick, summarise, format };
+module.exports = { pick, summarise, format, loadResults };
