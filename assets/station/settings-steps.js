@@ -301,7 +301,7 @@
                 O('none', loc('ss.styleNone', '只用我的答案'), loc('ss.styleNoneE', '沒問到的維持現在的值'), {}, { s: loc('ss.styleNoneS', '只用答案') })] },
             { id: 'archive', kind: 'one', title: loc('ss.archiveT', 'land 完，計畫要移進 archive 嗎？'), why: loc('ss.archiveY', '只有走了 plan 站的任務（architectural）才有計畫可封存。'), opts: [
                 O('true', loc('ss.archiveTrue', '封存'), loc('ss.archiveTrueE', '做完就移進 archive'), { 'land.archivePlan': 'true' }),
-                O('false', loc('ss.archiveFalse', '留著'), loc('ss.archiveFalseE', '收尾時先問再封存'), { 'land.archivePlan': 'false' }),
+                O('false', loc('ss.archiveFalse', '先留著，收尾再問封存'), loc('ss.archiveFalseE', '計畫先不動，收尾時再決定封不封'), { 'land.archivePlan': 'false' }),
                 O('cited', loc('ss.archiveCited', '依引用處置'), loc('ss.archiveCitedE', '沒人引用就刪，有人引用就封存'), { 'land.archivePlan': 'cited' }),
                 O('ask', loc('ss.archiveAsk', '每次問我'), loc('ss.archiveAskE', '收尾時再問'), { 'land.archivePlan': '' }, { s: loc('ss.archiveAskS', '每次問') })] },
             { id: 'commitfmt', kind: 'one', title: loc('ss.fmtT', 'commit 第一行要檢查格式嗎？'), why: loc('ss.fmtY', '只檢查 commit.js 與 land.js merge 送出的 commit，你自己打的 git commit 不檢查。正規式沒包含 merge 會擋住 land.js merge，所以從 git 推出的格式已經加上 merge。'),

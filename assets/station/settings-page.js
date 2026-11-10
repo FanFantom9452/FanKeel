@@ -290,7 +290,7 @@
             guard: { ask: loc('sq.vAsk', '問你'), deny: loc('sq.vDeny', '擋下'), off: loc('sq.vWarn', '只警告') },
             'gate.station': { off: loc('sq.vNoWait', '不等'), '120': loc('sq.v2m', '2 分'), '300': loc('sq.v5m', '5 分') },
             'gate.away': { hint: loc('sq.vHint', '提示'), ask: loc('sq.vAskOne', '多問一題') },
-            'land.archivePlan': { 'true': loc('sq.vArchive', '封存'), 'false': loc('sq.vKeepPlan', '留著'), cited: loc('sq.vCited', '依引用') },
+            'land.archivePlan': { 'true': loc('sq.vArchive', '封存'), 'false': loc('sq.vKeepPlan', '先留著'), cited: loc('sq.vCited', '依引用') },
             'station.remote': onOff };
         if (has(X, k) && has(X[k], v)) return X[k][v];
         var qs = questions();
