@@ -103,3 +103,17 @@ test('profile suggest prints commit.format as one single-quoted shell word', () 
   assert.equal(code, 0, out);
   assert.ok(out.includes("profile set commit.format '^(chore|docs|feat|fix)(\\([^)]+\\))?: '"), out);
 });
+
+test('a session in .claude/worktrees opens no fk worktree, so handoffs stay in its checkout @slow', () => {
+  const dir = repo({ worktree: 'bounded' });
+  const cfg = path.join(dir, 'cfg');
+  const launch = path.join(dir, '.claude', 'worktrees', 'quirky-name');
+  fs.mkdirSync(launch, { recursive: true });
+  const out = execFileSync(process.execPath, [SCRIPT, 'start', '--session', A, '--task', 't', '--class', 'bounded', '--root', dir, '--claude-dir', cfg],
+    { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg, CLAUDE_PROJECT_DIR: launch }) });
+  const rec = registry.readSession(dir, A);
+  assert.equal(rec.checkout, '.claude/worktrees/quirky-name', out);
+  assert.equal(rec.worktree, undefined);
+  assert.equal(fs.existsSync(path.join(dir, '.fankeel', 'worktrees')), false);
+  assert.match(out, /worktree: not opened — already in \.claude\/worktrees\/quirky-name/);
+});

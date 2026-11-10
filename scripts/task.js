@@ -689,9 +689,14 @@ function cmdStart(root, opts) {
     // always, `bounded` / `architectural` from that class up, decided once
     // here from the class the task starts at.
     if (profile.wantsWorktree(prof.values.worktree, cls || classForRoute(route))) {
-        const made = openWorktree(root, projectRootFor(root, opts), id);
-        if (made.worktree) data.worktree = made.worktree;
-        else worktreeNote = 'worktree: not opened — ' + made.error;
+        // worktree-2: already in a Claude Desktop worktree, handoffs live in data.checkout
+        // (lib/handoff.js baseFor); a second fk/ tree would put survey.md where hooks/gate.js does not look.
+        if (data.checkout) worktreeNote = 'worktree: not opened — already in ' + data.checkout;
+        else {
+            const made = openWorktree(root, projectRootFor(root, opts), id);
+            if (made.worktree) data.worktree = made.worktree;
+            else worktreeNote = 'worktree: not opened — ' + made.error;
+        }
     }
 
     // `replace` rather than `update`: this record was built from scratch a few
