@@ -27,3 +27,20 @@ for (const vp of ['1600,1000', '1280,800', '900,800']) {
         assert.ok(!got.layout.overflow.includes('v9-page x'), JSON.stringify(got.layout.overflow));
     });
 }
+
+// A quick/global settings question's "?" tip (.qk-qh) is a shrink-to-fit box hanging off its
+// container's left edge. settings-detail.css's .v9-help .v9-tip sets right:-12px, which the
+// .qk-qh rule must cancel, else left:0 + right:-12px + width:auto stretches the box past the edge.
+test('a .qk-qh help tip shrinks to its text and stays inside its container @slow', { skip }, () => {
+    const body = '<div class="shell"><main class="page"><div class="qk"><div class="qk-q"><div class="qk-qh" id="qh"><h3 class="qk-qt">Q</h3>'
+        + '<span class="v9-help"><button type="button" class="v9-qm" aria-expanded="true">?</button>'
+        + '<span class="v9-tip" role="tooltip" id="tip">Short why</span></span></div></div></div></main></div>';
+    const got = probe({
+        viewport: '1280,800', css: CSS, body,
+        measure: 'function () { var q = document.getElementById("qh").getBoundingClientRect(), t = document.getElementById("tip").getBoundingClientRect();'
+            + ' return { qr: q.right, qw: q.width, tr: t.right, tw: t.width }; }',
+    });
+    const o = got.out;
+    assert.ok(o.tr <= o.qr + 0.5, 'tip reaches past the container: ' + JSON.stringify(o));
+    assert.ok(o.tw < o.qw - 20, 'tip stretched to the container: ' + JSON.stringify(o));
+});

@@ -63,7 +63,7 @@
 .qk-stip b{display:block;font-weight:600;color:var(--ink)}
 .qk-src:hover+.qk-stip,.qk-src:focus-visible+.qk-stip,.qk-src[aria-expanded=true]+.qk-stip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease-out,transform .2s ease-out}
 .qk .v9-help{position:static}
-.qk .qk-qh .v9-help .v9-tip{left:0;top:calc(100% + 6px);width:auto;max-width:min(460px,100%)}
+.qk .qk-qh .v9-help .v9-tip{left:0;right:auto;top:calc(100% + 6px);width:auto;max-width:min(460px,100%)}
 
 /* machine card */
 .qk-mc{margin-top:-6px}
