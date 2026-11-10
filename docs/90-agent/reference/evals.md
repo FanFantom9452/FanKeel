@@ -58,6 +58,18 @@ A change that turns either from pass to fail is not kept. Their fixtures and
 graders are checked for free by the four `tests/eval-replay-*.test.js` files;
 only the reviewer's answer costs a run.
 
+## Intake rule
+
+A new case is kept only after it has failed once with the rule it tests
+removed. Run it against the tree with that rule deleted, and record the
+failure. A case that passes both with and without the rule cannot tell whether
+the rule is there. Mark it "unable to tell", and do not count it as evidence.
+
+The two replay cases above only have the free fixture and grader checks in
+`tests/eval-replay-*.test.js`. They have not yet been run with the rule
+removed, so they are unable to tell until that is done. The W-OUT column of
+`claude plugin eval` (see the top of this page) reports the same number.
+
 ## Gate and hand-off cases
 
 `gate-shape` and `handoff` pin what the 2026-11-04 skill slim moved text

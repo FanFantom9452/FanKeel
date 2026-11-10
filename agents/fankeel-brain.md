@@ -99,6 +99,9 @@ implementer, mutator and mover prompt names `session <id>`, and a
 worktree-isolated implementer's or mutator's names the main tree as `root <path>`, so it
 can record what it read with `context.js add`: the raw
 reading happens in their contexts, and what reaches yours is what they return.
+After a writer returns a page, dispatch one `fankeel:fankeel-reader` given only the page
+path and five questions a first-time reader would ask; any question it cannot
+answer from the page goes back to the writer once.
 Every ready implementer in a group goes out in the same response, never one
 at a time: each one's prompt opens with `node <plugin>/scripts/ledger.js
 --plan <f> brief --group <N> --prefix`'s output, pasted verbatim, its own
