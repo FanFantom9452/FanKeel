@@ -37,6 +37,7 @@ const { overlapPaths } = require('../lib/overlap.js');
 const { splitAroundVerb } = require('../lib/argv.js');
 const { LIST_RULE, byName: stageByName, NAMES: STAGE_NAMES, FULL_ROUTE, CLASSES, normaliseRoute, positionIn, routeForClass, classForRoute } = require('../lib/stages.js');
 const profile = require('../lib/profile.js');
+const { effectiveLines: preanswerRuleLines } = require('../lib/preanswer-rules.js');
 const compactWindow = require('./compact-window.js');
 const docs = require('../lib/docs.js');
 const suite = require('../lib/suite.js');
@@ -1238,7 +1239,7 @@ function cmdProfile(root, opts) {
     const cfg = claudeDir(opts);
     if (verb === 'show') {
         const { values, sources, unreadable } = profile.read(projectRoot, cfg);
-        const lines = ['fankeel — profile for ' + projectRoot].concat(profile.showLines(values, sources));
+        const lines = ['fankeel — profile for ' + projectRoot].concat(profile.showLines(values, sources), preanswerRuleLines(values['preanswer.rules']));
         for (const f of unreadable) lines.push('  unreadable: ' + f);
         return lines.join('\n');
     }
