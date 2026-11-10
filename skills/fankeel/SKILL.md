@@ -297,7 +297,7 @@ Two fields, both capped in code: at most five notes of 100 characters, and one
 | A project convention that will outlive this task | `CLAUDE.md` |
 | A durable fact about the user or the repository | the memory directory |
 | Why a change was made | the commit message |
-| Work deliberately deferred | one entry: `node <plugin>/scripts/todo.js new ... --body <text>` where the project keeps a `todo` bucket — no `TODO.md` is generated, and the body says where it came from, what it should become, and carries a 「完成條件：」 line saying what counts as done (`todo.js new` refuses a ready or decision entry without that line), in plain language, length not a cost to save — otherwise one `TODO.md` line, linking to the detail, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp |
+| Work deliberately deferred | one entry: `node <plugin>/scripts/todo.js new ... --body <text>` where the project keeps a `todo` bucket — no `TODO.md` is generated, and the body says where it came from, what it should become, and a 「完成條件：」 line for what counts as done (`todo.js new` refuses a ready or decision entry without it) — otherwise one `TODO.md` line, linking to the detail, under the heading for what it is short of — under `## Blocked`, beneath a `### <timing>` whose next line is `on: MM-DD`, `after: <what>` or `upstream: <what>`; under `## Watch`, one whose next line is `if: <the event>`; either line ending in a `MM-DD` stamp |
 | A plan whose work has landed | the `archive` bucket, after asking |
 | What was tried and failed, mid-task | a **note** |
 | What to pick up next | **next** |
@@ -320,10 +320,9 @@ holds, stood down included, newest first, with the stage each reached and what i
 cost.
 
 For every registry on the machine rather than this one, the station. The
-`/fankeel` prompt detects and opens it, and the block's `station:` line names
-the served url — say it on a line of its own, never before CJK text or 全形標點. There is nothing to invoke;
-[docs/station.md](../../docs/90-agent/reference/station.md) is the reference,
-and its table says what each ending of that line means.
+`/fankeel` prompt opens it; its `station:` line names the url — say it on a line of its own, never before CJK text or 全形標點.
+[docs/station.md](../../docs/90-agent/reference/station.md) is the reference;
+its table explains each ending of that line.
 
 The page is also where a file that does not parse is counted, as `unreadable`
 — the only place a corrupt entry surfaces at all. Read it out rather than

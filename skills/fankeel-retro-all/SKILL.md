@@ -46,7 +46,7 @@ report and never counted toward "two or more bundles". A bundle whose
 `fankeel` is older than this plugin's gets `（fankeel <version> 較舊）` after
 its evidence: the problem may be fixed. Only a recurring problem gets a hunk —
 five at most, by bundles — touching `skills/`, `agents/`, `lib/stages.js` or
-`CLAUDE.md`. A problem seen once is a `once:` line, no hunk: one session is no evidence. A fix that needs code is a `backlog:`
+`CLAUDE.md`. A problem seen once is a `once:` line, no hunk. Code fixes: `backlog:`
 line.
 
 The report, in this order:
@@ -63,9 +63,9 @@ Nothing recurring: just `clean`.
 
 Pipe the report to `node <plugin>/scripts/record.js retro --cross`, which files
 it as its own section of the month's records file; keep the `#x-<date>` anchor
-it prints. Then ask with `AskUserQuestion`: approve the hunks, which go to one
+it prints. Ask with `AskUserQuestion`: approve the hunks, which go to one
 `fankeel:fankeel-fixer` per file; turn the `backlog:` lines into TODO entries
-with `todo.js new --state decision` (body: where the backlog line came from, what it should become, and a 「完成條件：」 line); 匯出 ZIP 回傳; or neither. Nothing is
+with `todo.js new --state decision` (body ends 「完成條件：」 line); 匯出 ZIP 回傳; or neither. Nothing is
 applied before the answer.
 
 On 匯出 ZIP 回傳, one more `AskUserQuestion` with `multiSelect: true` and
