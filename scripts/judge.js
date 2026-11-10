@@ -150,8 +150,9 @@ function record(opts) {
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
     const mine = registry.readSession(root, opts.session);
     if (!mine || mine.active !== true) fail('No active entry for ' + opts.session + ' under ' + root);
-    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []))[0] || root;
-    const brief = fs.readFileSync(opts.brief, 'utf8');
+    const warned = [];
+    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []), (w) => warned.push(w))[0] || root;
+    const brief =fs.readFileSync(opts.brief, 'utf8');
     const answer = opts.transcript ? answerFromTranscript(opts.transcript) : readAnswer(opts.answer);
     // Filed on 2026-09-11 with nothing under `## Answer`: the answer came from a
     // background agent's `tasks/<id>.output`, which is 0 bytes, and this exited 0.
@@ -165,9 +166,8 @@ function record(opts) {
     const human = asks.questions.length > 0;
     const judged = new Date().toISOString();
     const model = (opts.transcript && modelFromTranscript(opts.transcript)) || opts.model || 'fable';
-    const { tree } = docs.read(projectRoot);
-    const bucket = tree && tree.buckets.find((b) => /(^|\/)judgements$/.test(b.path));
-    const dir = path.join(projectRoot, ...(bucket ? bucket.path : 'docs/judgements').split('/'));
+    const bucket = docs.bucketFor(projectRoot, 'judgements');
+    const dir = path.join(projectRoot, ...bucket.rel.split('/'));
     fs.mkdirSync(dir, { recursive: true });
     const file = freePath(dir, judged.slice(0, 10) + '-' + opts.slug);
     const body = [
@@ -199,11 +199,12 @@ function record(opts) {
     // judge-5: the judge's own plain words go back to the session, so the
     // user reads the pick and why without opening the file.
     const plain = page.plainOf(answer);
-    const lines = [
+    const lines = warned.concat(
         'fankeel — judgement filed: ' + file,
         indexed ? 'index row: ' + indexFile : 'no ## Judgements table in ' + indexFile + '; add the row by hand',
         plain ? 'plain:\n' + plain : 'plain: none — the answer has no ## 白話 section; the judgement is in the file',
-    ];
+        bucket.declared ? [] : 'judgements: wrote ' + bucket.rel + ' — not declared; add ' + JSON.stringify(bucket.row) + ' to .fankeel/docs.json',
+    );
     // A judgement that asks a person is read on the page, so it is always paged.
     if (human) lines.push('questions: ' + JSON.stringify(askhuman.questionsOf(asks)));
     return writePage(file).then((out) => {

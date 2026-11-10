@@ -27,6 +27,7 @@ const GOOD = [
 function seed(ids) {
     const root = tmp('fankeel-recclose-');
     registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     fs.mkdirSync(path.join(root, 'docs', 'todo'), { recursive: true });
     fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [
         { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));

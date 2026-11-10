@@ -44,6 +44,7 @@ function run(root, args, input) {
 // Two bundles, a retro filed for the first, and a cross report; returns its anchor.
 function seed() {
     const root = tmp('fankeel-rexp-');
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     const dir = path.join(root, '.fankeel', 'bundles');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, A), gz('aaaaaaaa'));

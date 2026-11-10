@@ -136,14 +136,19 @@ function activeEntry(opts, closed) {
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd() });
     const mine = registry.readSession(root, opts.session);
     if (!mine || (mine.active !== true && !closed)) fail('No active entry for ' + opts.session + ' under ' + root);
-    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []))[0] || root;
+    const projectRoot = docs.projectRootsFor(root, opts.project ? [opts.project] : (mine.project ? [mine.project] : []), (w) => process.stdout.write(w + '\n'))[0] || root;
     return { root, mine, projectRoot };
 }
 
 function recordsRel(projectRoot) {
-    const { tree } = docs.read(projectRoot);
-    const bucket = tree && tree.buckets.find((b) => /(^|\/)records$/.test(b.path));
-    return bucket ? bucket.path : 'docs/90-agent/records';
+    return docs.bucketFor(projectRoot, 'records').rel;
+}
+
+// The line a writer prints each time it files into a bucket docs.json does not
+// declare, or null when it is declared.
+function undeclaredLine(projectRoot) {
+    const b = docs.bucketFor(projectRoot, 'records');
+    return b.declared ? null : 'records: wrote ' + b.rel + ' — not declared; add ' + JSON.stringify(b.row) + ' to .fankeel/docs.json';
 }
 
 // `text` goes at the end of the section `anchor` opens: before the next
@@ -228,6 +233,8 @@ function write(opts) {
     }
     out.push(...closeLines(projectRoot, registry.todosOf(mine), opts.session, { file: rel, anchor },
         path.join(__dirname, 'todo.js')));
+    const note = undeclaredLine(projectRoot);
+    if (note) out.push(note);
     process.stdout.write(out.join('\n') + '\n');
 }
 
@@ -261,6 +268,7 @@ function exportSession(opts) {
     const out = ['bundle: ' + rel, 'size: ' + size + '，' + files.length + ' transcripts from ' + ids.length + ' sessions',
         'masked: ' + (Object.keys(counts).map((k) => k + ' ' + counts[k]).join(', ') || 'nothing')];
     if (opts.commit && !committed) out.push('kept local: over ' + BUNDLE_MAX / 1048576 + ' MB, so it was not put where git would carry it.');
+    if (committed && undeclaredLine(projectRoot)) out.push(undeclaredLine(projectRoot));
     process.stdout.write(out.join('\n') + '\n');
 }
 
@@ -672,11 +680,11 @@ function fileStageReport({ projectRoot, report, slug, stage }) {
     try {
         git(['add', '--', rel]);
         git(['commit', '-o', '-m', 'docs: ' + slug + ' ' + stage + ' conclusion\n\n- ' + stage + '\'s report, masked — ' + rel, '--', rel]);
-        return 'record: ' + rel + ' committed';
+        return 'record: ' + rel + ' committed' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
     } catch (e) {
         try { git(['reset', '-q', '--', rel]); } catch (e2) { /* best effort */ }
         const why = String((e && (e.stderr || e.message)) || e).trim().split(/\r?\n/)[0];
-        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.';
+        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
     }
 }
 

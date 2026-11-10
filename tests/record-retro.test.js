@@ -24,6 +24,7 @@ const HANDBACK = 'retro: ' + A + ' — 12 turns read, 1 hunks\nevidence: turn 3 
 function seed() {
     const root = tmp('fankeel-recr-');
     registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     const now = new Date().toISOString();
     for (const id of [A, B]) registry.writeSession(root, id, { task: 'task ' + id.slice(0, 1), stage: 'land', route: ['design', 'land'], active: true, claims: [], started: now, updated: now });
     const agent = path.join(root, 'agent-r.jsonl');

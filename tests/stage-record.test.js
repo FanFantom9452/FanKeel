@@ -55,7 +55,7 @@ test('stage <next> commits the report the stage left, masked, and only that file
     fs.writeFileSync(path.join(dir, 'staged.txt'), 'someone else\'s\n');
     git(dir, 'add', 'staged.txt');
     const out = task(dir, ['stage', 'plan', '--session', A]);
-    const rel = 'docs/90-agent/records/' + path.basename(path.dirname(report)) + '/design.md';
+    const rel = 'docs/records/' + path.basename(path.dirname(report)) + '/design.md';
     assert.match(out, new RegExp('^record: ' + rel.replace(/[.]/g, '\\.') + ' committed$', 'm'));
     assert.deepEqual(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n'), [rel]);
     assert.match(git(dir, 'log', '-1', '--format=%s'), /^docs: task-\d{8}T\d{6} design conclusion$/);
@@ -72,7 +72,7 @@ test('no git repository: the stage still changes and the line says it was not co
     task(dir, ['stage', 'design', '--session', A]);
     designReport(dir);
     const out = task(dir, ['stage', 'plan', '--session', A]);
-    assert.match(out, /^record: docs\/90-agent\/records\/task-\d{8}T\d{6}\/design\.md written, not committed — /m);
+    assert.match(out, /^record: docs\/records\/task-\d{8}T\d{6}\/design\.md written, not committed — /m);
     assert.equal(registry.readSession(dir, A).stage, 'plan');
 });
 
@@ -82,7 +82,7 @@ test('a stage that left no report files nothing and says nothing', () => {
     task(dir, ['stage', 'design', '--session', A]);
     const out = task(dir, ['stage', 'plan', '--session', A]);
     assert.doesNotMatch(out, /^record:/m);
-    assert.equal(fs.existsSync(path.join(dir, 'docs', '90-agent', 'records')), false);
+    assert.equal(fs.existsSync(path.join(dir, 'docs', 'records')), false);
 });
 
 test('a sensitive list that cannot be read stops the copy, so nothing unmasked lands', () => {

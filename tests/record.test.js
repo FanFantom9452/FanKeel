@@ -26,6 +26,7 @@ const GOOD = [
 function seed() {
     const root = tmp('fankeel-record-');
     registry.ensureLayout(root);
+    fs.mkdirSync(path.join(root, 'docs', '90-agent'), { recursive: true }); // an audience tree: its records bucket needs no docs.json
     registry.writeSession(root, A, { task: '六欄紀錄', stage: 'land', route: ['design', 'land'], active: true, claims: [],
         started: new Date(Date.now() - 90 * 60000).toISOString(), updated: new Date().toISOString() });
     const cfg = path.join(root, 'cfg');
@@ -108,7 +109,7 @@ test('parse reads the five typed fields and ignores a typed 花費; problems nam
     assert.deepEqual(problems(Object.assign({}, f, { why: '很'.repeat(81) + '。' }), []).length, 1);
 });
 
-test('a project without a records bucket writes under docs/90-agent/records/YYYY-MM.md', () => {
+test('an audience project without a records bucket writes under docs/90-agent/records/YYYY-MM.md', () => {
     const s = seed();
     const out = run(s, GOOD);
     assert.equal(out.code, 0, out.out);
