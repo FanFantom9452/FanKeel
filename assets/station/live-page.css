@@ -171,4 +171,4 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
 .sx-icpt .ic-skn{margin-inline-start:-8px}
 .sx-icpt-why{flex:1 1 280px;min-width:0;font-size:12.5px;line-height:1.7;color:var(--ink2)}
 .sx-icpt-why b{color:var(--ink);font-weight:600}
-@container icpt (max-width:599px){.sx-icpt .ic-retry{min-height:44px}}
+@container icpt (max-width:599px){.sx-icpt .ic-retry,:root[data-style=keel] .sx-icpt .ic-retry{min-height:44px}}
