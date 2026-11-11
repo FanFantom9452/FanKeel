@@ -83,3 +83,11 @@ test('--waits prints the span covered, then a table each for the main session an
     'git-other | 0.00 | 1 | 2 | 2 | 0',
   ].join('\n') + '\n');
 });
+
+test('--waits counts an unreadable transcript apart and says so in the first line', () => {
+  assert.equal(
+    waitsReport([{ kind: 'suite', at: Date.parse(T('10:00:00')), ms: 5000, bg: false }], [], { main: 1, sub: 0, unreadable: 2 })
+      .split('\n')[0],
+    'covers 2026-11-01 .. 2026-11-01 — 1 transcripts, 0 subagent transcripts, 2 unreadable');
+  assert.equal(waitsReport([], [], { main: 0, sub: 0, unreadable: 1 }), 'covers nothing — no tool call was answered in 0 transcripts, 1 unreadable');
+});

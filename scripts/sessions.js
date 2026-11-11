@@ -64,8 +64,9 @@ function kindOf(name, command) {
 
 // Each tool_use paired by id with what ended it: its tool_result, or for a
 // run_in_background call the task-notification naming it (the result is only
-// its launch). Same pairing as gateWaitsOf (lib/detail.js:689-705), kept apart
-// because that one feeds spansOf.
+// its launch). The same tool_use_id to tool_result pairing as gateWaitsOf
+// (lib/detail.js:689-705), widened to all tools and with the task-notification
+// path; kept apart because that one feeds spansOf.
 function waitsOf(entries) {
   const uses = new Map();
   const out = [];
@@ -124,11 +125,12 @@ function summariseWaits(waits) {
 
 function waitsReport(mainWaits, subWaits, counts) {
   const all = mainWaits.concat(subWaits);
-  if (!all.length) return 'covers nothing — no tool call was answered in ' + counts.main + ' transcripts';
+  const bad = counts.unreadable ? ', ' + counts.unreadable + ' unreadable' : '';
+  if (!all.length) return 'covers nothing — no tool call was answered in ' + counts.main + ' transcripts' + bad;
   const day = (t) => new Date(t).toISOString().slice(0, 10);
   const from = all.reduce((m, w) => Math.min(m, w.at), Infinity);
   const to = all.reduce((m, w) => Math.max(m, w.at), -Infinity);
-  const lines = ['covers ' + day(from) + ' .. ' + day(to) + ' — ' + counts.main + ' transcripts, ' + counts.sub + ' subagent transcripts'];
+  const lines = ['covers ' + day(from) + ' .. ' + day(to) + ' — ' + counts.main + ' transcripts, ' + counts.sub + ' subagent transcripts' + bad];
   for (const [title, ws] of [['main session', mainWaits], ['subagents', subWaits]]) {
     lines.push('', title, 'kind | hours | count | median s | p90 s | capped');
     for (const r of summariseWaits(ws.filter((w) => w.kind !== 'ask-user'))) {
@@ -310,8 +312,16 @@ async function main(argv) {
         return fs.existsSync(sub) ? fs.readdirSync(sub).filter((n) => n.endsWith('.jsonl')).map((n) => path.join(sub, n)) : [];
       })
       .filter((f) => opts.since == null || fs.statSync(f).mtimeMs >= opts.since);
-    const read = (list) => list.flatMap((f) => waitsOf(entriesOf(f) || []));
-    return waitsReport(read(files), read(subFiles), { main: files.length, sub: subFiles.length });
+    let unreadable = 0;
+    const read = (list) => list.flatMap((f) => {
+      const entries = entriesOf(f);
+      if (!entries) { unreadable += 1; return []; }
+      return waitsOf(entries);
+    });
+    const mainWaits = read(files);
+    const mainBad = unreadable;
+    const subWaits = read(subFiles);
+    return waitsReport(mainWaits, subWaits, { main: files.length - mainBad, sub: subFiles.length - (unreadable - mainBad), unreadable });
   }
 
   const results = [];
