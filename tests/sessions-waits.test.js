@@ -84,6 +84,23 @@ test('--waits prints the span covered, then a table each for the main session an
   ].join('\n') + '\n');
 });
 
+test('--waits end to end counts an unreadable main and an unreadable subagent transcript apart', () => {
+  const cfg = tmp('fankeel-sessions-waits-unread-');
+  const dir = path.join(cfg, 'projects', 'p');
+  fs.mkdirSync(path.join(dir, 's1', 'subagents'), { recursive: true });
+  const lines = (a) => a.map((l) => JSON.stringify(l)).join('\n') + '\n';
+  fs.writeFileSync(path.join(dir, 's1.jsonl'), lines(MAIN));
+  fs.writeFileSync(path.join(dir, 'bad-main.jsonl'), '');
+  fs.writeFileSync(path.join(dir, 's1', 'subagents', 'agent-a1.jsonl'), lines([use('g1', 'Bash', { command: 'git log -1' }, '10:10:00'), result('g1', '10:10:02')]));
+  fs.writeFileSync(path.join(dir, 's1', 'subagents', 'bad-sub.jsonl'), '');
+  // A directory named x.jsonl is not a file in the main listing and chmod does nothing on Windows,
+  // so make readFileSync throw for the bad-* names instead.
+  const hook = path.join(cfg, 'unreadable.js');
+  fs.writeFileSync(hook, "const fs = require('fs'); const r = fs.readFileSync; fs.readFileSync = function (f, ...a) { if (String(f).includes('bad-')) throw new Error('EACCES'); return r.call(this, f, ...a); };\n");
+  const out = execFileSync(process.execPath, ['--require', hook, SCRIPT, '--config-dir', cfg, '--project', 'p', '--waits'], { encoding: 'utf8' });
+  assert.equal(out.split('\n')[0], 'covers 2026-11-01 .. 2026-11-01 — 1 transcripts, 1 subagent transcripts, 2 unreadable');
+});
+
 test('--waits counts an unreadable transcript apart and says so in the first line', () => {
   assert.equal(
     waitsReport([{ kind: 'suite', at: Date.parse(T('10:00:00')), ms: 5000, bg: false }], [], { main: 1, sub: 0, unreadable: 2 })
