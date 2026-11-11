@@ -142,9 +142,6 @@ function main(raw) {
         const go = 'fankeel: the user is leaving and wants the work to go on. Do not stop or wait here: carry on to the next question that needs them. hooks/gate.js holds that question back, and the session compacts when that turn ends.';
         context = context ? context + '\n' + go : go;
     }
-    // The liveness signal, and it is the same one a prompt carries. Without it,
-    // a session driven entirely by its own questions looks idle to every other
-    // session for exactly as long as it behaves.
     // The other end of hooks/gate.js, and it runs first: the clock `touch`
     // is about to move has to be counted against the stage before the wait
     // is taken out of it. Before the context check: a resume with nothing
@@ -155,6 +152,9 @@ function main(raw) {
     try {
         if (!registry.gateClose(root, sessionId, { gate: stageGateAsked(mine, asked) })) gateFail('the session record could not be written');
     } catch (e) { gateFail(e); }
+    // The liveness signal, and it is the same one a prompt carries. Without it,
+    // a session driven entirely by its own questions looks idle to every other
+    // session for exactly as long as it behaves.
     try {
         registry.touch(root, sessionId, undefined, undefined, live.sightOf(payload.transcript_path));
     } catch (e) { /* housekeeping */ }
