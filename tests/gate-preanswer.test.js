@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -224,4 +224,41 @@ test('answering 每站照問 writes neither', () => {
     assert.equal(e.handoverAt, undefined);
     assert.equal(e.preanswer, undefined);
     assert.equal(handedOver(e), false);
+});
+
+test('a handover label answered at a stage other than the label\'s writes nothing', () => {
+    const root = seed({ stage: 'build' });
+    answer(root, HAND[0].options[0].label);
+    const e = entry(root);
+    assert.equal(e.handoverAt, undefined);
+    assert.equal(e.preanswer, undefined);
+});
+
+test('a route without plan hands over at design', () => {
+    const root = seed({ stage: 'design', route: ['design', 'build', 'verify', 'land'] });
+    answer(root, 'Go to Build — 交棒，之後全部走 Recommended (Recommended)');
+    const e = entry(root);
+    assert.equal(handedOver(e), true);
+    assert.deepEqual(Object.keys(e.preanswer.answers).sort(), ['build', 'design', 'land', 'verify']);
+});
+
+test('the handover carries the project\'s preanswer.rules', () => {
+    const root = seed({ stage: 'plan' });
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'survey', 'preanswer.rules': ['allow push origin'] }));
+    answer(root, HAND[0].options[0].label);
+    assert.deepEqual(entry(root).preanswer.rules, ['allow push origin']);
+});
+
+test('a handover the registry cannot write says so on stderr and still exits 0 @slow', () => {
+    const root = seed({ stage: 'plan' });
+    // A live lock the hook cannot take: registry.handover gives up and returns false.
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions', MINE + '.lock'));
+    const r = spawnSync(process.execPath, [RESUME], {
+        input: JSON.stringify({ session_id: MINE, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion',
+            tool_input: { questions: HAND }, tool_response: { answers: { [HAND[0].question]: HAND[0].options[0].label } } }),
+        encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    });
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /fankeel resume: handover not recorded/);
+    assert.equal(entry(root).handoverAt, undefined);
 });

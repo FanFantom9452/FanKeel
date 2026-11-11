@@ -78,15 +78,20 @@ function main(raw) {
     } catch (e) { /* housekeeping */ }
 
     // The plan gate's option one hands the wheel over (lib/stages.js
-    // handoverLabels): every stage pre-answered, and handoverAt set.
+    // handoverLabels): every stage pre-answered, and handoverAt set. A lost
+    // write still exits 0, but says so: otherwise every later gate is asked
+    // with nobody told why.
+    const handoverFail = (e) => process.stderr.write('fankeel resume: handover not recorded: ' + ((e && e.message) || e) + '\n');
     try {
         const labels = handoverLabels(mine.route);
         const answers = response && response.answers && typeof response.answers === 'object' ? response.answers : {};
         if (mine.stage === labels.stage && Object.values(answers).map(String).includes(labels.handover)) {
             const rules = profile && profile.values ? profile.values['preanswer.rules'] : null;
-            registry.handover(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage), Array.isArray(rules) ? rules : null);
+            if (!registry.handover(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage), Array.isArray(rules) ? rules : null)) {
+                handoverFail('the session record could not be written');
+            }
         }
-    } catch (e) { /* housekeeping: the gate's answer still stands */ }
+    } catch (e) { handoverFail(e); }
 
     // No badge written and no other session read. Neither can have changed since
     // the question went out a few seconds ago, and this hook runs several times a
