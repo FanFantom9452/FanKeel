@@ -96,7 +96,8 @@ function freePath(dir, base) {
 }
 
 function firstLine(text) {
-    const line = text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) || '';
+    // judge-12: `html: yes` opened briefs while it decided the page; it names nothing.
+    const line = text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l && !/^html:\s*yes$/i.test(l)) || '';
     return line.length > 120 ? line.slice(0, 117) + '…' : line;
 }
 
@@ -141,6 +142,16 @@ function stationUrl(root, session, configDir, htmlFile) {
     const rec = serve.readServeRecord(configDir || profile.configDirOf());
     const origin = rec && typeof rec.url === 'string' ? rec.url.replace(/\/+$/, '') : '';
     return origin + gatepage.pagePath(session, rel);
+}
+
+// judge-12 (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): 8 of
+// the 11 judgements filed after 2026-10-28 were reported without the block
+// skills/fankeel-ask/SKILL.md ## Output asks for. Printed here, the
+// controller copies it and adds only `accepted:`; hooks/stop.js checks it.
+function replyBlock(r) {
+    const rel = (p) => posix(path.relative(r.projectRoot, p));
+    return ['reply:', 'judged: ' + r.question, 'model: ' + r.model, 'filed: ' + rel(r.file), 'html: ' + rel(r.out)]
+        .concat(r.where ? ['station: ' + r.where] : [], r.plain ? ['', r.plain] : []);
 }
 
 function record(opts) {
@@ -208,11 +219,13 @@ function record(opts) {
     // A judgement that asks a person is read on the page, so it is always paged.
     if (human) lines.push('questions: ' + JSON.stringify(askhuman.questionsOf(asks)));
     return writePage(file).then((out) => {
-        // html: only where the brief asked; the station line is for every record.
+        // judge-12: the page is written for every record, so it is named for every record.
         if (human) lines.push('page: ' + out);
-        else if (page.wantsHtml(brief)) lines.push('html: ' + out);
+        lines.push('html: ' + out);
         const where = stationUrl(root, opts.session, mine.configDir, out);
         if (where) lines.push('station: ' + where);
+        lines.push('');
+        lines.push(...replyBlock({ question: firstLine(brief), model, file, projectRoot, out, where, plain }));
         return lines.join('\n');
     });
 }
@@ -292,4 +305,4 @@ function main(argv) {
 
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => process.stdout.write(out + '\n'));
 
-module.exports = { firstLine, freePath, indexRow, answerFromTranscript };
+module.exports = { firstLine, freePath, indexRow, answerFromTranscript, replyBlock };

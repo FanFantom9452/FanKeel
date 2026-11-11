@@ -39,7 +39,7 @@ test('record without html: yes still writes the page and prints the station url'
     const out = record(root);
     const html = fs.readdirSync(path.join(root, 'docs', 'judgements')).find((f) => f.endsWith('-ramp.html'));
     assert.ok(html, 'the page sits beside the record');
-    assert.ok(!/^html:/m.test(out), 'html: is still only for a brief that asked');
+    assert.match(out, /^html: /m, 'html: is printed for every record');
     const want = 'http://127.0.0.1:28888' + gatepage.pagePath(A, 'docs/judgements/' + html);
     assert.ok(out.split('\n').includes('station: ' + want), out);
 });

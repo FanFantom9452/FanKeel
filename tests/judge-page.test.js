@@ -89,12 +89,12 @@ test('a board that does not parse is shown as a note, and the page is still writ
     assert.match(html, /<figure class="board"><pre class="bad">這張圖畫不出來：/);
 });
 
-test('record prints the plain block after the filed line, and always writes the page and a station line, naming html: only when the brief asks', () => {
+test('record prints the plain block after the filed line, and always writes the page and a station line, naming html: every time', () => {
     const root = seed('# Which ramp?\n');
     const r = run(root, recordArgs(root));
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /\nplain:\n選 b。就像搭車少轉一次。/);
-    assert.ok(!/^html: /m.test(r.out));
+    assert.match(r.out, /^html: /m);
     const dir = path.join(root, 'docs', 'judgements');
     assert.equal(fs.readdirSync(dir).filter((f) => f.endsWith('.html')).length, 1);
     assert.match(r.out, /^station: /m);
