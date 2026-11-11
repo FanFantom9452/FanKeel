@@ -49,6 +49,23 @@ test('tmp-clean skips a directory a live process still names', () => {
     assert.equal(out.held, 1);
 });
 
+test('carrying matches a path in the command line, either slash, any case, whole segment', () => {
+    const procs = [
+        { pid: 1, cmd: 'node C:\\Repo\\.fankeel\\worktrees\\aaaaaaaa\\tests\\fixtures\\focus-station.js --port 0' },
+        { pid: 2, cmd: 'node "c:/repo/.fankeel/worktrees/aaaaaaaa"' },
+        { pid: 3, cmd: 'node C:/Repo/.fankeel/worktrees/aaaaaaaab/x.js' },
+        { pid: 4, cmd: 'node C:/Repo-dist/scripts/station.js serve' },
+        { pid: 5, cmd: null },
+    ];
+    assert.deepEqual(reap.carrying(procs, ['C:/Repo/.fankeel/worktrees/aaaaaaaa']).map((p) => p.pid), [1, 2]);
+    assert.deepEqual(reap.carrying(procs, ['C:\\Repo', null]).map((p) => p.pid), [1, 2, 3]);
+});
+
+test('processes lists the image names it is given', () => {
+    const mine = reap.processes([process.platform === 'win32' ? 'node.exe' : 'node']);
+    assert.ok(mine.some((p) => p.pid === process.pid), 'this node process is listed');
+});
+
 test('reap.js lists without killing by default', () => {
     const { spawnSync } = require('node:child_process');
     const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'reap.js')], { encoding: 'utf8', timeout: 60000 });
