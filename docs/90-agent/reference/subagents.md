@@ -315,9 +315,9 @@ them, because a fan-out nobody announced is spend the user is paying for and
 could not see coming; the **description is the title alone**, and `hooks/title.js` opens it with
 the model (call `model`, agent file `model:`, `CLAUDE_CODE_SUBAGENT_MODEL`,
 then the session's), the version — parsed from a full id, else read off the
-newest `agent-<id>.prefix.json` of that family in the project's subagent
-directories whose `state.buildVersion` equals the session transcript's `version`,
-so an alias that moved between Claude Code builds shows no stale version — and the effort off the call's `effort`, else the agent file's `effort:`, else `CLAUDE_CODE_SUBAGENT_EFFORT`, else `inherit`, and
+newest subagent transcript `agent-<id>.jsonl` of that family in the project's subagent
+directories whose own line `version` equals the session transcript's `version`
+(never `prefix.json`), so an alias that moved between Claude Code builds shows no stale version — and the effort off the call's `effort`, else the agent file's `effort:`, else `CLAUDE_CODE_SUBAGENT_EFFORT`, else `inherit`, and
 writes nothing for another plugin's agent or an unreadable agent file,
 because it is the title a background agent runs under and the
 one place the user sees what is spending while it runs — computed, since a
