@@ -222,9 +222,9 @@ function main(raw) {
         // for, read by the band, the Pane and the phone. Written after the ask
         // is out; a write that fails costs the summary, never the ask.
         // A denying scan verdict replaces the ask, so nothing is waiting then.
-        // docs/03-decisions/2026-11-06-away-queue.md: while the user is away the
-        // stop is a deny, and the entry is queued for the list they are shown
-        // when back (hooks/inject.js); the scan's own deny still wins.
+        // docs/03-decisions/2026-11-06-away-queue.md: while the user is away, or
+        // after the plan gate's handover, the stop is a deny, and the entry is
+        // queued for the list they are shown (hooks/inject.js); the scan's own deny still wins.
         const input = payload.tool_input || {};
         const away = Boolean(stop) && (Number.isFinite(mine.leavingAt) || registry.handedOver(mine));
         const decision = away ? 'deny' : 'ask';
@@ -283,7 +283,8 @@ function main(raw) {
     // guard-14: the shell branch's `rules` stop by another tool. An Edit or
     // Write onto a profile file — the project's .fankeel/profile.json or the
     // machine's <configDir>/fankeel/profile.json — while this task is
-    // pre-answered asks, or is refused and queued while the user is away.
+    // pre-answered asks, or is refused and queued while the user is away or
+    // after the plan gate's handover.
     // Below the controlled-stage deny, which beats it as it does for a shell
     // command. Only the queued deny is recorded: hooks/budget.js clears an
     // approved ask's entry for a shell command only, so a recorded Edit ask

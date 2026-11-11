@@ -52,3 +52,23 @@ test('a controlled stage controller logs commit.js into its scratch; a write els
     assert.equal(guard(root, 'node F:/ymlab/fankeel/scripts/commit.js -m m > ' + scratch(root) + '/commit.log 2>&1'), null);
     assert.equal(guard(root, 'echo x > lib/a.js').permissionDecision, 'deny');
 });
+
+// writesOnlyUnder places a target against payload.cwd: a `cd` on the line, or a
+// `~`/`%VAR%` the shell expands, would land the write somewhere that check never saw.
+test('a read-only agent standing in its scratch is refused a cd elsewhere or a ~ / %VAR% target', () => {
+    const root = project({});
+    fs.mkdirSync(scratch(root), { recursive: true });
+    const inScratch = Object.assign({ cwd: scratch(root) }, READER);
+    assert.equal(guard(root, 'echo x > probe.txt', inScratch), null);
+    assert.equal(guard(root, 'cd /tmp && echo x > a.txt', inScratch).permissionDecision, 'deny');
+    assert.equal(guard(root, 'echo x > ~/.bashrc', inScratch).permissionDecision, 'deny');
+    assert.equal(guard(root, 'echo x > %USERPROFILE%/a.txt', inScratch).permissionDecision, 'deny');
+});
+
+test('a quoted string after node is still a context.js run; one elsewhere on the line is not', () => {
+    const root = project({});
+    const judge = { agent_id: 'a1', agent_type: 'fankeel-judge' };
+    assert.equal(guard(root, 'node -r "p" scripts/context.js"" clear', judge).permissionDecision, 'deny');
+    assert.equal(guard(root, 'grep -rn "node scripts/context.js" docs/', judge), null);
+    assert.equal(guard(root, 'echo "node scripts/context.js"', judge), null);
+});
