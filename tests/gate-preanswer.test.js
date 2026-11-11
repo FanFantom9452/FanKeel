@@ -193,3 +193,35 @@ test('option two may be another Go to label only when option one is the handover
     const p = formatProblem({ questions: q }, 'build', ['plan', 'build', 'verify', 'land']);
     assert.equal(p && p.at, 'questions[0].options[1].label');
 });
+
+const RESUME = path.join(ROOT, 'hooks', 'resume.js');
+const { handedOver } = require('../lib/registry.js');
+const HAND = [{ question: 'Plan -> Build | fankeel : t，交棒嗎？', header: 'Plan→Build', multiSelect: false, options: [
+    { label: 'Go to Build — 交棒，之後全部走 Recommended (Recommended)', description: 'a' }, { label: 'Go to Build — 每站照問', description: 'b' },
+    { label: 'Stay in Plan', description: 'c' }, { label: '暫停 Plan', description: 'd' }] }];
+function answer(root, label) {
+    execFileSync(process.execPath, [RESUME], {
+        input: JSON.stringify({ session_id: MINE, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion',
+            tool_input: { questions: HAND }, tool_response: { answers: { [HAND[0].question]: label } } }),
+        encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    });
+}
+
+test('answering the handover writes preanswer for every stage and handoverAt', () => {
+    const root = seed({ stage: 'plan' });
+    answer(root, HAND[0].options[0].label);
+    const e = entry(root);
+    assert.equal(typeof e.handoverAt, 'string');
+    assert.ok(Number.isFinite(Date.parse(e.handoverAt)));
+    assert.deepEqual(Object.keys(e.preanswer.answers).sort(), ['build', 'land', 'plan', 'verify']);
+    assert.equal(handedOver(e), true);
+});
+
+test('answering 每站照問 writes neither', () => {
+    const root = seed({ stage: 'plan' });
+    answer(root, HAND[0].options[1].label);
+    const e = entry(root);
+    assert.equal(e.handoverAt, undefined);
+    assert.equal(e.preanswer, undefined);
+    assert.equal(handedOver(e), false);
+});
