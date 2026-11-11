@@ -1,0 +1,11 @@
+---
+label: speed
+title: 唯讀 git 查詢不當成 merge
+description: 預答關卡下 git merge-base、git cherry 這類唯讀查詢不歸類為 merge，不再卡住 implementer 等人核准
+state: ready
+---
+
+來源：docs/90-agent/reports/2026-11-11-build-parallelism.md，session 5d0f1b0f（2026-11-07-patrol）列。
+事實：task 9 的 implementer 跑 `git merge-base --is-ancestor e7ad5a323 main; git cherry -v main <branch>; git worktree list; git status --short`，PreToolUse:Bash 回 permissionDecision ask，理由「this task's gates are pre-answered (task.js preanswer), so `merge` waits for a person — land's merge」；這串指令沒有一個會合併，卻等了 94.1 分鐘，build 結尾從 23:06 拖到 00:28。
+要改：守門把指令歸類為 merge 時，只認會寫入的合併動作，`merge-base`、`cherry`（不帶 -pick）這類唯讀子命令不算。與 away-9 的判官盤點相關，若判官列表已涵蓋此條，以其結論為準。
+完成條件：一個測試把上面那串指令餵給守門的分類，得到不需等人；真的 `git merge <branch>` 仍然等人。
