@@ -5,12 +5,16 @@
 // 那張表——峰值中位數與 p90、subagent 回傳佔比、倒退次數——現在是這支腳本的輸出，
 // 而不是一次跑完就丟的手稿：09-18 拿掉主 session 大輸出提醒的那個 PostToolUse hook
 // 前，就是靠這支腳本改前跑一次、改後跑一次比較，量出 bigPerSession 不降反升。
+// --waits（2026-11-11，TODO sessions-4）：每個工具呼叫從送出到回來等了多久，依
+// docs/90-agent/judgements/2026-11-10-state-machines-time-waste.md 的十一條規則分類，
+// 前景封頂 15 分、背景用 task-notification 補回、等人另列。
 
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const readline = require('readline');
 const { parseArgs: parseArgv } = require('node:util');
+const { entriesOf } = require('../lib/usage.js');
 
 const FULL_ROUTE = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
 const routeIndex = new Map(FULL_ROUTE.map((s, i) => [s, i]));
@@ -32,16 +36,122 @@ const BIG = 20000;
 // (docs/90-agent/todo/foreign-1.md) is where those get checked.
 const REFUSED = /^(?:PreToolUse:\w+ hook error: )?fankeel: /;
 const HOOK_ERROR = /\bhook\b.*\b(timed out|failed|error)\b/i;
+// --waits: a foreground call counts at most 15 minutes; a background one is not capped.
+const WAIT_CAP = 15 * 60 * 1000;
+// docs/90-agent/judgements/2026-11-10-state-machines-time-waste.md:277-291, first match wins.
+const WAIT_KINDS = [
+  ['suite', /\bsuite\.js\b/],
+  ['await', /\bawait\.js\b/],
+  ['node-test', /\bnode\b[^|;&\n]*\s--test\b/],
+  ['claude-cli', /(^|[\s;&|(`'"])claude(\.exe)?\s+\S/],
+  ['render', /render\.js|playwright|chrome/i],
+  ['sleep', /(^|[\s;&|(])(sleep|until|while)\b|(^|[\s;&|(])timeout\s+\d|Start-Sleep/],
+  ['git-push', /(^|[\s;&|(])git\s+(-C\s+\S+\s+)?push\b/],
+  ['git-other', /(^|[\s;&|(])git\s/],
+  ['install', /\bnpm\s+(install|ci|i)\b|\bpnpm\b|\byarn\b/],
+  ['tsc-lint', /\btsc\b|\beslint\b|\bnpm\s+run\s+(build|lint|typecheck)\b/],
+];
+const WAIT_SCRIPT = /\bnode\s+(?:-\S+\s+)*["']?[^\s"']*scripts[\/\\]([\w.-]+)\.js/;
+
+function kindOf(name, command) {
+  if (name === 'AskUserQuestion') return 'ask-user';
+  if (name !== 'Bash' && name !== 'PowerShell') return String(name);
+  const cmd = String(command || '');
+  for (const [kind, re] of WAIT_KINDS) if (re.test(cmd)) return kind;
+  const m = cmd.match(WAIT_SCRIPT);
+  return m ? 'script:' + m[1] : 'other';
+}
+
+// Each tool_use paired by id with what ended it: its tool_result, or for a
+// run_in_background call the task-notification naming it (the result is only
+// its launch). Same pairing as gateWaitsOf (lib/detail.js:689-705), kept apart
+// because that one feeds spansOf.
+function waitsOf(entries) {
+  const uses = new Map();
+  const out = [];
+  const end = (id, at) => {
+    const u = uses.get(id);
+    uses.delete(id);
+    if (Number.isFinite(u.at) && Number.isFinite(at)) out.push({ kind: kindOf(u.name, u.command), bg: u.bg, ms: at - u.at, at: u.at });
+  };
+  for (const e of entries) {
+    if (!e || !e.message) continue;
+    const at = Date.parse(e.timestamp);
+    const content = e.message.content;
+    if (e.type === 'assistant' && Array.isArray(content)) {
+      for (const b of content) {
+        if (b && b.type === 'tool_use' && b.id) uses.set(b.id, { name: b.name, command: b.input && b.input.command, bg: Boolean(b.input && b.input.run_in_background === true), at });
+      }
+      continue;
+    }
+    if (e.type !== 'user') continue;
+    const note = typeof content === 'string' ? content
+      : Array.isArray(content) ? content.filter((b) => b && b.type === 'text').map((b) => b.text).join('') : '';
+    if (note.indexOf('<task-notification>') !== -1) {
+      const m = note.match(/<tool-use-id>([^<]*)<\/tool-use-id>/);
+      if (m && uses.has(m[1]) && uses.get(m[1]).bg) end(m[1], at);
+      continue;
+    }
+    if (!Array.isArray(content)) continue;
+    for (const b of content) {
+      if (!b || b.type !== 'tool_result' || !uses.has(b.tool_use_id) || uses.get(b.tool_use_id).bg) continue;
+      end(b.tool_use_id, at);
+    }
+  }
+  return out;
+}
+
+function summariseWaits(waits) {
+  const groups = new Map();
+  for (const w of waits) {
+    const key = w.bg ? w.kind + ' (bg)' : w.kind;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(w);
+  }
+  const total = (xs) => xs.reduce((a, b) => a + b, 0);
+  const rows = [];
+  for (const [kind, ws] of groups) {
+    const kept = ws.map((w) => (w.bg ? w.ms : Math.min(w.ms, WAIT_CAP)));
+    rows.push({
+      kind, count: ws.length,
+      hours: total(kept) / 36e5, rawHours: total(ws.map((w) => w.ms)) / 36e5,
+      median: percentile(kept, 50) / 1000, p90: percentile(kept, 90) / 1000,
+      capped: ws.filter((w) => !w.bg && w.ms > WAIT_CAP).length,
+    });
+  }
+  return rows.sort((a, b) => b.hours - a.hours);
+}
+
+function waitsReport(mainWaits, subWaits, counts) {
+  const all = mainWaits.concat(subWaits);
+  if (!all.length) return 'covers nothing — no tool call was answered in ' + counts.main + ' transcripts';
+  const day = (t) => new Date(t).toISOString().slice(0, 10);
+  const from = all.reduce((m, w) => Math.min(m, w.at), Infinity);
+  const to = all.reduce((m, w) => Math.max(m, w.at), -Infinity);
+  const lines = ['covers ' + day(from) + ' .. ' + day(to) + ' — ' + counts.main + ' transcripts, ' + counts.sub + ' subagent transcripts'];
+  for (const [title, ws] of [['main session', mainWaits], ['subagents', subWaits]]) {
+    lines.push('', title, 'kind | hours | count | median s | p90 s | capped');
+    for (const r of summariseWaits(ws.filter((w) => w.kind !== 'ask-user'))) {
+      lines.push([r.kind, r.hours.toFixed(2), r.count, Math.round(r.median), Math.round(r.p90), r.capped].join(' | '));
+    }
+    const people = summariseWaits(ws.filter((w) => w.kind === 'ask-user'))[0];
+    if (people) {
+      lines.push('waiting on a person: ' + people.hours.toFixed(2) + ' h capped, ' + people.rawHours.toFixed(2) + ' h uncapped, '
+        + people.count + ' asks, median ' + Math.round(people.median) + ' s, p90 ' + Math.round(people.p90) + ' s');
+    }
+  }
+  return lines.join('\n');
+}
 
 function parseArgs(argv) {
   const { values } = parseArgv({
     args: argv, strict: false, allowPositionals: true,
-    options: { 'config-dir': { type: 'string' }, project: { type: 'string' }, since: { type: 'string' }, breakdowns: { type: 'boolean' } },
+    options: { 'config-dir': { type: 'string' }, project: { type: 'string' }, since: { type: 'string' }, breakdowns: { type: 'boolean' }, waits: { type: 'boolean' } },
   });
   const configDir = values['config-dir'] || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   const since = values.since ? Date.parse(values.since) : null;
   if (Number.isNaN(since)) throw new Error('--since takes a date, YYYY-MM-DD.');
-  return { configDir, project: values.project || null, since, breakdowns: Boolean(values.breakdowns) };
+  return { configDir, project: values.project || null, since, breakdowns: Boolean(values.breakdowns), waits: Boolean(values.waits) };
 }
 
 function dirFor({ configDir, project }) {
@@ -192,6 +302,18 @@ async function main(argv) {
     // --since：只算那一天之後還寫過的 transcript，改後那一次量測靠它排掉改前的 session。
     .filter((f) => opts.since == null || fs.statSync(f).mtimeMs >= opts.since);
 
+  if (opts.waits) {
+    const subFiles = fs.readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .flatMap((d) => {
+        const sub = path.join(dir, d.name, 'subagents');
+        return fs.existsSync(sub) ? fs.readdirSync(sub).filter((n) => n.endsWith('.jsonl')).map((n) => path.join(sub, n)) : [];
+      })
+      .filter((f) => opts.since == null || fs.statSync(f).mtimeMs >= opts.since);
+    const read = (list) => list.flatMap((f) => waitsOf(entriesOf(f) || []));
+    return waitsReport(read(files), read(subFiles), { main: files.length, sub: subFiles.length });
+  }
+
   const results = [];
   for (const f of files) results.push(await processFile(f));
   if (opts.breakdowns) {
@@ -226,4 +348,4 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((s) => process.stdout.write(s + '\n'));
 }
 
-module.exports = { parseArgs, dirFor, percentile, processFile, main };
+module.exports = { parseArgs, dirFor, percentile, processFile, main, kindOf, waitsOf, summariseWaits, waitsReport };
