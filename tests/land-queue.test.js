@@ -86,7 +86,7 @@ test('stage land with only later notes does not claim anything was queued', () =
 });
 
 test('stage land on a record with no task directory says the 收工清單 could not be written', () => {
-    assert.match(land(DATA, 'not a stamp').out, /收工清單 could not be written \(.+\)/);
+    assert.match(land(DATA, 'not a stamp').out, /收工清單 could not be written \(.*no task directory.*\)/);
 });
 
 test('stage land where queued.sh cannot be written says why', () => {
@@ -94,16 +94,52 @@ test('stage land where queued.sh cannot be written says why', () => {
     assert.match(out, /收工清單 could not be written \(.+\)/);
 });
 
-test('the user back after land: inject rewrites queued.sh and keeps the later section', () => {
-    const { root, file } = land(DATA);
+// The user types a prompt: hooks/inject.js writes queued.sh and clearAway drops `stopped`.
+function typed(root) {
     const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'inject.js')], {
         input: JSON.stringify({ session_id: SID, cwd: root, prompt: 'I am back' }),
         encoding: 'utf8',
         env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: tmp('fankeel-land-queue-cfg-'), FANKEEL_SERVE: 'off' }),
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /while the user was away, 1 hard-stop/);
+    return r.stdout;
+}
+
+test('the user back after land: inject rewrites queued.sh and keeps the later section', () => {
+    const { root, file } = land(DATA);
+    assert.match(typed(root), /while the user was away, 1 hard-stop/);
     const text = fs.readFileSync(file, 'utf8');
     assert.match(text, /# git push origin main/);
     assert.match(text, /# h1\. Task 12 — 在手機上按一次/);
+    assert.equal(text.match(/# git push origin main/g).length, 1);
+});
+
+test('an entry queued before the user typed and one after are both on land\'s 收工清單', () => {
+    const later = { kind: 'delete', command: 'rm -rf build', at: Date.parse('2026-11-11T04:00:00Z'), queued: true, why: 'clean', cwd: '/w' };
+    const { out, file } = land({ stopped: [DATA.stopped[0]], handoverAt: '2026-11-11T02:00:00Z' }, null, (file) => {
+        const root = path.resolve(file, '..', '..', '..', '..');
+        typed(root);
+        const rec = path.join(root, '.fankeel', 'sessions', SID + '.json');
+        const d = JSON.parse(fs.readFileSync(rec, 'utf8'));
+        assert.equal(d.stopped, undefined);
+        d.stopped = [later];
+        fs.writeFileSync(rec, JSON.stringify(d) + '\n');
+    });
+    assert.match(out, /1\. push · git push origin main/);
+    assert.match(out, /2\. delete · rm -rf build/);
+    assert.doesNotMatch(out, /沒有排隊的動作/);
+    const text = fs.readFileSync(file, 'utf8');
+    assert.match(text, /2 command\(s\) queued/);
+    assert.match(text, /# git push origin main/);
+    assert.match(text, /# cd "\/w" && rm -rf build/);
+});
+
+test('land with nothing in stopped still lists what queued.sh already holds', () => {
+    const { out, file } = land({ stopped: [] }, null, (file) => {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, require('../lib/queued.js').queuedScript([DATA.stopped[0]], () => null));
+    });
+    assert.match(out, /1\. push · git push origin main/);
+    assert.doesNotMatch(out, /沒有排隊的動作/);
+    assert.match(fs.readFileSync(file, 'utf8'), /# git push origin main/);
 });

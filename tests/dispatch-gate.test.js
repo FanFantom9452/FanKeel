@@ -109,6 +109,24 @@ test('as a hook: the fifth call prints ask with its reason, the fourth prints no
     assert.equal(quiet.stdout, '');
 });
 
+test('as a hook, the asked call writes one dispatch-inflight intercept row; a quiet one writes none', () => {
+    const dir = tmp('fankeel-dispatch-gate-');
+    fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'dispatch.inflight': 4 }));
+    const fire = (entries, id) => spawnSync(process.execPath, [HOOK], { input: JSON.stringify(payload(transcript(dir, entries), id)), encoding: 'utf8',
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+    const rows = () => require('../lib/intercepts.js').summary(dir).recent;
+    fire(five.slice(0, 4), 'toolu_4');
+    assert.equal(rows().length, 0);
+    assert.equal(JSON.parse(fire(five, 'toolu_5').stdout).hookSpecificOutput.permissionDecision, 'ask');
+    const r = rows();
+    assert.equal(r.length, 1);
+    assert.equal(r[0].hook, 'dispatch-gate');
+    assert.equal(r[0].rule, 'dispatch-inflight');
+    assert.equal(r[0].decision, 'ask');
+    assert.equal(r[0].digest, 'fankeel:fankeel-reader read');
+});
+
 const withArms = (dir, arms) => {
     const batch = path.join(dir, 'evidence', '2026-10-09-arms', 'role-reader-20261009T033513');
     fs.mkdirSync(batch, { recursive: true });

@@ -2,7 +2,8 @@
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: while this task's gates
 // are pre-answered, push, deletion, land's merge and launching a program
-// stop at a permission prompt. Without a pre-answer nothing changes.
+// stop at a permission prompt, or after the handover or `task.js away` are
+// denied and queued. Without a pre-answer nothing changes.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

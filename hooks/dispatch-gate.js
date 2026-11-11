@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { run, parse } = require('../lib/hook.js');
+const { run, parse, intercept } = require('../lib/hook.js');
 const registry = require('../lib/registry.js');
 const { costOf } = require('../lib/prices.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
@@ -189,6 +189,8 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: out.reason },
     }));
+    const input = payload.tool_input || {};
+    intercept('dispatch-inflight', 'ask', { digest: [input.subagent_type, input.description].filter(Boolean).join(' ') });
 }
 
 if (require.main === module) run(main);

@@ -99,3 +99,21 @@ test('a read-only agent in its scratch is refused a cd-family word anywhere on t
     ]) assert.equal((guard(root, command, inScratch) || {}).permissionDecision, 'deny', command);
     assert.equal(guard(root, 'echo "cd is a word here" > notes.txt', inScratch), null);
 });
+
+test('a read-only agent writes scratch paths and text that only contain a cd-family word', () => {
+    const root = project({});
+    const d = scratch(root);
+    for (const command of [
+        'echo x > ' + d + '/cd/x.txt',
+        'mkdir ' + d + '/cd',
+        'echo x > ' + d + '/cd.txt',
+        'echo x > ' + d + '/sl.txt',
+        'echo x > ' + d.replace(/\//g, '\\') + '\\cd\\x.txt',
+        'cp notes.txt ' + d + '/cd/x.txt',
+        'echo x | tee ' + d + '/sl.txt',
+        'cp cd.txt ' + d + '/x.txt',
+        'cp notes.txt ' + d.replace(/\//g, '\\') + '\\cd.txt',
+        'echo cd > ' + d + '/x.txt',
+        'grep -w sl f > ' + d + '/x.txt',
+    ]) assert.equal(guard(root, command, READER), null, command);
+});

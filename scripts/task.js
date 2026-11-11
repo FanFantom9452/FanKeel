@@ -823,7 +823,7 @@ function openingLines(root, id, data, values) {
     // no plan) preanswerRule returns the handover labels and asks no question;
     // elsewhere, how a pre-answered gate passes — once here, for the same
     // reason as the report rule above.
-    const pre = require('../lib/stages.js').preanswerRule(data, __filename, id);
+    const pre = require('../lib/stages.js').preanswerRule(data);
     if (pre) lines.push('', 'preanswer: ' + pre);
     lines.push('', 'away: ' + require('../lib/stages.js').awayRule(__filename, id));
     if (data.stage === 'build') {
