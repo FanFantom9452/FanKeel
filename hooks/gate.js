@@ -341,12 +341,26 @@ function saidThisTurn(transcript) {
     return out.join('\n');
 }
 
+// The host may write the message holding the plain lines a moment after it
+// calls the tool: read again every `step` ms, up to `ms`, before refusing.
+const PLAIN_WAIT_MS = 300;
+const PLAIN_STEP_MS = 100;
+function waitForPlain(read, plain, ms = PLAIN_WAIT_MS, step = PLAIN_STEP_MS) {
+    let said = read();
+    const pause = new Int32Array(new SharedArrayBuffer(4));
+    for (let waited = 0; waited < ms && (said === null || !plainPrinted(said, plain)); waited += step) {
+        Atomics.wait(pause, 0, 0, step);
+        said = read();
+    }
+    return said;
+}
+
 // A refusal when this gate's plain text is not on the page yet. Refused once
 // per text, as askSlip is: the host may not have written the message holding
 // it yet, and a question must never be stuck on a check of the transcript. A
 // state that cannot be written lets the question go.
 function plainUnprinted(root, payload, plain) {
-    const said = saidThisTurn(payload.transcript_path);
+    const said = waitForPlain(() => saidThisTurn(payload.transcript_path), plain);
     if (said === null || plainPrinted(said, plain) || !/^[\w-]+$/.test(String(payload.session_id))) return null;
     const hash = crypto.createHash('sha256').update(JSON.stringify(plain)).digest('hex').slice(0, 16);
     const file = path.join(root, '.fankeel', 'build', 'plain-' + payload.session_id + '.json');

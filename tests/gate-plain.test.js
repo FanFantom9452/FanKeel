@@ -145,3 +145,27 @@ test('no transcript to read: the question goes out', () => {
     report(root, GOOD, handoffOf(root, 'plan'));
     assert.ok(!denied(ask(root)));
 });
+
+const { spawn } = require('node:child_process');
+
+test('the rule names the four labels plainLines prints', () => {
+    for (const label of plainLines(GOOD).split('\n').map((l) => l.slice(0, l.indexOf('：') + 1))) {
+        assert.ok(PLAIN_RULE.includes(label), label);
+    }
+});
+
+test('a message holding the plain lines written 200ms after the hook starts passes the first ask', async () => {
+    const root = project('plan');
+    report(root, GOOD, handoffOf(root, 'plan'));
+    const transcript = path.join(root, 't.jsonl');
+    fs.writeFileSync(transcript, JSON.stringify({ type: 'user', message: { content: 'go on' } }) + '\n');
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], { cwd: root });
+    let stdout = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stdin.end(JSON.stringify({ session_id: SESSION, cwd: root, hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: QUESTIONS.map((q) => ({ ...q, multiSelect: false })) }, transcript_path: transcript }));
+    setTimeout(() => {
+        fs.appendFileSync(transcript, JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: plainLines(GOOD) }] } }) + '\n');
+    }, 200);
+    await new Promise((resolve) => child.on('close', resolve));
+    assert.equal(denied(stdout ? JSON.parse(stdout) : {}), false);
+});
