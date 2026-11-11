@@ -198,7 +198,7 @@ least on the first question, every header 12 columns at most with a CJK
 character counting two, the gate-19 format — the first header the move, `<Stage>→<Next>`, or `→<Next>` past 12 columns,
 its question opening `<Stage> -> <Next> | <project> : <task>`,
 option one `Go to <Next>` (on the last stage `Wrap up — 收工`) or
-`Back to <Stage>` on this route, option two `Stay in <Stage>` or
+`Back to <Stage>`, option two `Stay in <Stage>` (plan handover gate: or `Go to <Next> — …`) or
 `Back to <Stage>` — a pause, no TODO entry named by its id
 anywhere in the gate, parentheses included — its title instead — and on a
 patrol one report line per open

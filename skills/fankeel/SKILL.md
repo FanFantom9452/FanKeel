@@ -185,7 +185,7 @@ The shape is the same every time, so it can be recognised without being read:
 | header | the move, `→` between the stages — `Plan→Build`; past 12 columns the destination alone, `→Design` | 12 columns, CJK counts two |
 | question | `This -> Next \| project : task，<決定>？` | ~40 characters after it, 20 if CJK |
 | option 1 | `Go to <Next>` — the next stage with only its first letter capital, `Back to <Stage>` sending work back, or `Wrap up — 收工` at the route's end. **Its description is where the approval happens**: say what accepting it accepts. `hooks/gate.js` refuses a gate without it. | ≤100 字 |
-| option 2 | `Stay in <Stage>` or `Back to <Stage>`; at the handover gate (plan's, or design's with no plan), whose option one is `Go to <Next> — 交棒…`, it is `Go to <Next> — 每站照問`. It names the decision still open — never unfinished work. **With nothing open it says so**, a complete option two: a finished stage has no open decision, and inventing one to fill the slot is how the gate becomes a treadmill. | ≤100 字 |
+| option 2 | `Stay in <Stage>` or `Back to <Stage>`; on the plan gate whose option one is the handover label, another handover label. It names the decision still open, never unfinished work. **With nothing open it says so**: inventing one makes the gate a treadmill. | ≤100 字 |
 | option 3 | pause. The description says what `next` will be set to. | ≤100 字 |
 
 Three is the floor, not a quota — which is why the rule says *at least*. Dropping
