@@ -663,7 +663,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份設計的 4 個 task | `docs/99-archive/2026-11-10-design-rules-by-nature.md` — *built* |
 | 截圖瀏覽器殘留（11-10）的 4 個 task：reap、render 收尾、SessionEnd 清理、tune serve | `docs/99-archive/2026-11-10-agent-shell-residue.md` — *built* |
 | why.js 與分支外追問（11-10）的 3 個 task：why.js、judge.js followup 與追問、兩個 skill 用上 why.js | `docs/99-archive/2026-11-10-why-and-followup.md` — *built* |
-| ask 回覆與 agent 花費（11-11）的 7 個 task：record 的 reply 區塊、Stop hook 查回覆、budget 擋判官讀檔與長回傳、title.js auto 模式、pane ctx 與金額、fankeel-planner、plan 站派它 | `docs/90-agent/plans/2026-11-11-ask-reply-agent-spend.md` — *design-intent* |
+| ask 回覆與 agent 花費（11-11）的 7 個 task：record 的 reply 區塊、Stop hook 查回覆、budget 擋判官讀檔與長回傳、title.js auto 模式、pane ctx 與金額、fankeel-planner、plan 站派它 | `docs/99-archive/2026-11-11-ask-reply-agent-spend.md` — *built* |
 | 外部審查處理（11-04）的 7 個 task：sensitive timeout、endOfRoute、inject 走鎖、brain git 封鎖、budget 看手機、文字修正、dist sparse-checkout | `docs/99-archive/2026-11-04-review-findings.md` — *built* |
 | 人離開的流程（11-05）的 10 個 task：registry leave／stopped、guard 硬停記 stopped、mod 標人答、resume 第三答案、band／Pane／手機回來摘要、task.js away、profile 與決定頁 | `docs/99-archive/2026-11-05-away-entrance.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |

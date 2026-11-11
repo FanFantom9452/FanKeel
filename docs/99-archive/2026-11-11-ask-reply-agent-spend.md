@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Ask reply, judge and reader limits, agent spend Implementation Plan
@@ -7,7 +7,7 @@ status: design-intent
 **Goal:** a filed judgement is always reported in one fixed block, a judge and a reader cannot spend the parent's context the way the 2026-11-01 judge did, and the pane shows an agent's context peak and cost instead of an unlabelled cumulative count.
 **Architecture:** `scripts/judge.js record` prints the block the controller copies; `hooks/stop.js` refuses a turn that filed one and dropped it. `hooks/budget.js` (PreToolUse on every tool) refuses a judge's whole-file Read and an over-cap SubagentHandback. `hooks/title.js` stops rewriting Agent calls in auto mode. The pane computes peak, dollars and cache rewrites from the agent transcript it already reads. Plan writers get a typed agent, `fankeel-planner`.
 **Tech Stack:** Node ≥ 22.13 (`package.json` engines), CommonJS in `lib/`, `hooks/*.js`, `scripts/`; the pane mods are TypeScript run by Node's type stripping and import only sibling `hooks/*.ts` files; tests `node --test`; no dependencies.
-**Spec:** [design.md](../../../.fankeel/build/task-20261111T020658/design.md)
+**Spec:** [design.md](../90-agent/records/task-20261111T020658/design.md)
 
 ## Global Constraints
 
