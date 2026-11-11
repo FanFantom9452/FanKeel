@@ -53,10 +53,8 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    Where the question turns on why something is the way it is, run
    `node <plugin>/scripts/why.js <詞或路徑>...` first and paste its rows into
    the background: the pages and commits readers would otherwise hunt for.
-   Add a line reading exactly `html: yes` when the answer is a comparison
-   table, figures or an architecture the user should see drawn: `record`
-   then writes a self-contained HTML page beside the record, any ```chartroom
-   fence in the judge's summary drawn as a picture.
+   `record` writes a self-contained HTML page beside every record, any
+   chartroom fence in the judge's summary drawn as a picture.
    On a controlled stage the guard lets this one controller write through
    (`asksBrief`, `hooks/guard.js`) — no `task.js route` detour.
 
@@ -103,8 +101,7 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
 
    After the filed line, `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
-   `plain: none — …` when the answer has none. Where the brief said `html: yes`
-   it also prints `html: <path>`; `node <plugin>/scripts/judge.js html
+   `plain: none — …` when the answer has none. It prints `html: <path>` for every record; `node <plugin>/scripts/judge.js html
    <judgement.md>` draws that page again for a record already filed.
 
    **3b. If record prints `questions:`**, open the printed `page:` in the
@@ -136,18 +133,13 @@ reading this, the decision has been made.
 
 ## Output
 
-The `filed` path is in the judgements bucket; the example is illustrative:
+`judge.js record` prints the reply last, under a line `reply:` —
+`judged:`, `model:`, `filed:`, `html:`, `station:` when there is one, then the
+`## 白話` text. Copy those lines whole, without `reply:`, and add one line:
 
-```
-judged: <the question, one line>
-model: <what judge.model said>
-filed: docs/judgements/<date>-<slug>.md
-html: <the page record wrote — only when the brief said html: yes>
-station: <the page's station url — record prints it every time, the route alone if no station>
-accepted: <what the stage now does differently, one line>
+    accepted: <what the stage now does differently, one line>
 
-<the plain: block record printed, copied as it came>
-```
-
-The reply is those lines and the `plain:` block, copied rather than retyped.
-The seven fields and `## Summary` stay in the file.
+`hooks/stop.js` refuses, once, a turn that filed a judgement and ends without
+every line of that block and an `accepted:` line (`lib/askreply.js`); with
+`questions:` it waits for `judge.js answered`. The seven fields and
+`## Summary` stay in the file.

@@ -24,6 +24,7 @@ const registry = require('../lib/registry.js');
 const phone = require('../lib/phone.js');
 const { profileFor } = require('../lib/profile.js');
 const { refusal } = require('../lib/stop.js');
+const { askReplyReason } = require('../lib/askreply.js');
 const fs = require('node:fs');
 const hookusage = require('../lib/hookusage.js');
 const timing = require('../lib/timing.js');
@@ -86,7 +87,11 @@ function main(raw) {
         phone.writeBackground(root, sid, payload.background_tasks, now);
     } catch (e) { /* housekeeping */ }
     if (payload.stop_hook_active !== true) {
-        const reason = refusal(mine, payload.transcript_path);
+        let reason = refusal(mine, payload.transcript_path);
+        // judge-12: a turn that filed a judgement reports it in record's block.
+        if (!reason) {
+            try { reason = askReplyReason(payload.transcript_path, payload.last_assistant_message); } catch (e) { /* housekeeping */ }
+        }
         if (reason) {
             process.stdout.write(JSON.stringify({ decision: 'block', reason }));
             return;
