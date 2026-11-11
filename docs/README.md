@@ -317,7 +317,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | plan gate 附 station 計畫頁（10-18）定了什麼：視覺化交給 station、依賴只取 plantasks.conflict、邊不畫線、回答仍在 Desktop；放棄了什麼 | [decisions/2026-10-18-plan-gate-page.md](03-decisions/2026-10-18-plan-gate-page.md) — *繁體中文* |
 | 其他四道 gate 附 station 關卡頁（10-18）定了什麼：四道共用一個關卡 tab、報告照範本拆欄、land 加白話、只認 gateAt 或 pending 為在等；放棄了什麼 | [decisions/2026-10-18-gate-tab.md](03-decisions/2026-10-18-gate-tab.md) — *繁體中文* |
 | 判官先列清單、讀者一次派出（10-19）定了什麼：三輪為目標、每則最多四位讀者、略過兩條回傳規則、Summary 放長文；放棄了什麼 | [decisions/2026-10-19-judge-checklist.md](03-decisions/2026-10-19-judge-checklist.md) — *繁體中文* |
-| 不讓常備答案代答 gate（10-19）定了什麼：離開時 gate 仍問人，不加代答的 profile 鍵；放棄了什麼 | [decisions/2026-10-19-no-unattended-gate.md](03-decisions/2026-10-19-no-unattended-gate.md) — *繁體中文* |
+| 不讓常備答案代答 gate（10-19）定了什麼：不加代答的 profile 鍵（仍成立）；離開時 gate 仍問人那半句已由 11-03、11-05、11-11 修訂；放棄了什麼 | [decisions/2026-10-19-no-unattended-gate.md](03-decisions/2026-10-19-no-unattended-gate.md) — *繁體中文* |
 | 前端設計先畫使用者地圖（11-03）定了什麼：survey 寫地圖並在 gate 確認，design 依角色排流程並聲明重構規模，mockup 標 data-roles 畫極端資料，render.js --layout 量溢出；放棄了什麼 | [decisions/2026-11-03-saas-user-map.md](03-decisions/2026-11-03-saas-user-map.md) — *繁體中文* |
 | 先問完、剩下自己跑（11-03）定了什麼：plan 結束時一次預答後面幾站，只存在這個 task；預答的 gate 帶答案過、標 preanswered，push、刪除、merge、啟動外部程式照停；放棄了什麼 | [decisions/2026-11-03-preanswered-gate.md](03-decisions/2026-11-03-preanswered-gate.md) — *繁體中文* |
 | 人離開的流程：一個入口（11-05）定了什麼：task.js away 一次寫 leavingAt 與現站起每站的預答，硬停的 ask 只有人能答並記 stopped，band、Pane 與手機各畫一行回來摘要；放棄了什麼 | [decisions/2026-11-05-away-entrance.md](03-decisions/2026-11-05-away-entrance.md) — *繁體中文* |
@@ -334,6 +334,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 截圖瀏覽器依 profile 收尾（11-10）定了什麼：render.js 依 --user-data-dir 關瀏覽器、Edge 不重開、--max 時限，reap.js 與 SessionEnd 清超過 15 分鐘的殘留，tune serve 沿用與閒置結束；放棄了什麼 | [03-decisions/2026-11-10-agent-shell-residue.md](03-decisions/2026-11-10-agent-shell-residue.md) — *decision* |
 | 「當初為什麼」改由 why.js 查（11-10）定了什麼：why.js 掃現行與歷史文件、ask 的 brief 與 git log，最新在前；判官回答在分支外時用兩題追問決定是否重問；放棄了什麼 | [03-decisions/2026-11-10-why-and-followup.md](03-decisions/2026-11-10-why-and-followup.md) — *decision* |
 | ask 回覆格式強制與 agent 花費顯示（11-11）定了什麼：record 印 reply 區塊由 Stop hook 查，判官不准整份讀檔，reader 回傳上限 3000 字，pane 印 ctx 峰值與金額，plan 寫手改 fankeel-planner；放棄了什麼 | [03-decisions/2026-11-11-ask-reply-agent-spend.md](03-decisions/2026-11-11-ask-reply-agent-spend.md) — *decision* |
+| plan 關卡交棒（11-11）定了什麼：plan 關卡的選項就是交棒，之後各站關卡與單題站內題走 (Recommended)，硬停不分在場排進收工清單，task.js stage 擋錯序換站；修訂 10-19、11-03、11-06；放棄了什麼 | [decisions/2026-11-11-plan-handover.md](03-decisions/2026-11-11-plan-handover.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -784,6 +785,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [先問完、剩下自己跑（11-03）：plan 結束時一次預答後面幾站，只存在這個 task，四類動作仍停下等人](03-decisions/2026-11-03-preanswered-gate.md)
 - [人離開的流程：一個入口（11-05）：task.js away 一次預答現站起每站，硬停交給人，回來摘要三行](03-decisions/2026-11-05-away-entrance.md)
 - [人不在時硬停改排隊（11-06）：硬停 deny 並排隊附 description，回來 queued.sh 多選，worktree 內與暫存刪除不再硬停](03-decisions/2026-11-06-away-queue.md)
+- [plan 關卡交棒（11-11）：選交棒之後各站走 (Recommended)，硬停一律排隊，換站順序由 task.js stage 擋](03-decisions/2026-11-11-plan-handover.md)
 - [bounded 以上開 worktree、合併後才升版（11-07）：profile worktree bounded，fk/ 分支不先升版，不走 GitHub PR](03-decisions/2026-11-07-worktree-bounded.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
