@@ -9,6 +9,8 @@ last_verified: 2026-11-06
 
 修訂 [2026-11-03 先問完、剩下自己跑](2026-11-03-preanswered-gate.md) 的「硬停等人」（:8、:19）與 [2026-11-05 人離開的一個入口](2026-11-05-away-entrance.md) 的「`stopped = { kind, command, at }`」（:20）。來由在 docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md 與 task-20261105T221424 的 design 紀錄。
 
+排隊只限 `leavingAt`、收工清單等使用者回來才寫：已由 [2026-11-11 plan 關卡交棒](2026-11-11-plan-handover.md) 修訂。`handoverAt` 或 `leavingAt` 有值時都 deny 並排隊，reason 以 `fankeel: queued` 開頭；`queued.sh` 在 land 關卡前就寫好，land 的報告逐條列出。
+
 ## 決定
 
 - `lib/guard.js` `preanswerStop(data, command, cwd)`：`leavingAt` 是數字時回 `QUEUE_PREFIX` 開頭的 reason；人在場（只有預答）照舊回 `STOP_PREFIX` 的 ask。`hooks/guard.js` 對前者發 `deny`。
