@@ -1,0 +1,12 @@
+---
+label: quota
+title: plan、audit 交站 agent 驗收
+description: 2026-11-11 依三份判決把 stage.agents 改成 survey,plan,build,verify,audit、判官維持 fable；一週後量數字決定留或退回
+state: watch
+link: .fankeel/profile.json
+group: 額度與站 agent
+timing: if: 2026-11-18 之後，或 plan／audit 交出去的任務累積到 plan 10 筆、audit 4 筆
+stamp: 2026-11-11
+---
+
+來源：2026-11-11 使用者覺得額度燒很快，連問三位判官：docs/90-agent/judgements/2026-11-11-recent-quota-burn.md（變快約 12%，主因判官 fable 被叫 3.5 倍；使用者選維持 fable）、2026-11-11-stage-agents-all.md（只加 plan、audit，land 留主對話）、2026-11-11-design-stage-agent-redesign.md（design 留主對話，mockup agent 佔 design 站帳單 73%）。量法：.fankeel/sessions/*.json 的 spend[stage]（own＝主對話、subagents）與 profile['stage.agents'] 快照，美元用 fankeel-dist/lib/prices.js 的 costOf；大改版任務看 C:/Users/user/.claude/fankeel/station/cache/<id>.json。驗收（改之前的值在括號）：plan 站中位總花費 ≤ $3.9（$3.54，高於即退回）；plan 主對話花費中位 ≤ $1.0（$2.08）；plan 主對話回合中位 ≤ 16（26）；主對話在 plan 站的前綴增量 ≤ 25K（32–44K，沒降即退回）；build 開頭前綴減任務起點 ≤ 80K（97K）；audit 中位總花費 ≤ $1.2（$1.74–1.87，看兩週）；audit 主對話回合 ≤ 10（22）；mockup 派工 ≥2 次的任務，主對話佔 design 站帳單 ≤ 35%（20%，>50% 重判），每輪修改中位 ≤ $1.0（>$1.5 重判）；對照組 survey 中位總花費／回合 $2.74／27，變動超過 20% 時上列門檻同比例調整；護欄 plan 站耗時中位不高於改前 1.2 倍。另一個沒判的大頭：大改版每次微調都新開一個 opus mockup agent，每次 $1–3，可另開一題判官（續用同一個 mockup agent 或微調改便宜模型）。完成條件：一份量測結果寫進本條或新判決，決定 stage.agents 留現值或退回 survey,build,verify。

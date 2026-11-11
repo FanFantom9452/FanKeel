@@ -965,6 +965,9 @@ is corrected by the next one, not by rewriting this.
 | 79 — 第三輪：品牌圖示能不能自己用 SVG 畫 | [90-agent/judgements/2026-11-10-self-drawn-brand-icons.md](90-agent/judgements/2026-11-10-self-drawn-brand-icons.md) — *judged 2026-11-10, fable 5.2* |
 | 81 — land 收工時要不要自動強制關閉 agent 殘留的東西 | [90-agent/judgements/2026-11-10-land-close-agent-residue.md](90-agent/judgements/2026-11-10-land-close-agent-residue.md) — *judged 2026-11-10, fable 5.2* |
 | 80 — agent 為何超過 350k、fable 判官為何到 500k，該不該拆更細或多輪 ask | [90-agent/judgements/2026-11-11-agent-token-cost.md](90-agent/judgements/2026-11-11-agent-token-cost.md) — *judged 2026-11-11, fable 5.2* |
+| 80 — 近期 session 為什麼額度燒得特別快 | [90-agent/judgements/2026-11-11-recent-quota-burn.md](90-agent/judgements/2026-11-11-recent-quota-burn.md) — *judged 2026-11-11, fable 5.2* |
+| 81 — stage.agents 要不要把其餘各站也交給站 agent | [90-agent/judgements/2026-11-11-stage-agents-all.md](90-agent/judgements/2026-11-11-stage-agents-all.md) — *judged 2026-11-11, fable 5.2* |
+| record: docs/90-agent/judgements/2026-11-11-stage-agents-all.md | [90-agent/judgements/2026-11-11-design-stage-agent-redesign.md](90-agent/judgements/2026-11-11-design-stage-agent-redesign.md) — *judged 2026-11-11, fable 5.2* |
 
 ## The five scanners
 
