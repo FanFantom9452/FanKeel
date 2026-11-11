@@ -57,7 +57,7 @@ says this is a subagent at all: the main thread of a session started with
 `--agent` carries the type without it and must be able to write, so the id is
 checked in the same condition as the type (`hooks/guard.js:133`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command)) {`).
 Before any of that, `hooks/guard.js` stops unless the dispatching session has an
-active registry entry (`hooks/guard.js:147`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
+active registry entry (`hooks/guard.js:156`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
 The return applies only to a session with no active entry at all, one that never
 sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
@@ -78,7 +78,7 @@ is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
 controller is denied outright (`hooks/guard.js:259`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
-(`hooks/guard.js:319`, `if (!guardMode(mine)) return;`), so a controller set
+(`hooks/guard.js:331`, `if (!guardMode(mine)) return;`), so a controller set
 to `guard: off` is not exempt from it. `Bash` and `PowerShell` are
 deliberately left out of the set it tests, since a read-only command must pass (`hooks/guard.js:29`, `const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);`):
 the controller still has to run `scripts/task.js` to dispatch, relay a path
@@ -87,7 +87,7 @@ the matcher above, not this one, governs them, and refuses the controller's comm
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
 (`hooks/guard.js:240`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
-reason names both directories (`lib/guard.js:767`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
+reason names both directories (`lib/guard.js:938`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends
@@ -613,7 +613,7 @@ empty list is refused with, in the shape every other bad profile value takes
 (`lib/profile.js:224`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:788`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:806`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -822,7 +822,7 @@ newest 40, dropping an exact duplicate and replacing a fact read again at a
 new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`. The
 ordinary brief inlines the file's content — `renderBrief` and `renderBrainBrief`
 in `lib/render.js` paste it in whole under `BRIEF_MAX`; over it `fit()` keeps the
-newest facts and names the file for the rest (`lib/render.js:894`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
+newest facts and names the file for the rest (`lib/render.js:898`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
 subagent no longer has to `Read` the file itself before using what it holds.
 Every stage and every dispatched agent writes its verified facts there.
 
@@ -912,10 +912,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1291`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1316`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1284`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1309`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
