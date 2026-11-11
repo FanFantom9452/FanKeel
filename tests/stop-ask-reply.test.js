@@ -61,3 +61,23 @@ test('a record with questions: waits for judge.js answered', () => {
     assert.equal(askReplyReason(transcript([user('/fankeel-ask x'), result(asked)]), 'asking'), null);
     assert.match(askReplyReason(transcript([user('/fankeel-ask x'), result(asked), result('decision: 照 pick:')]), 'ok'), /accepted:/);
 });
+
+const stopped = () => JSON.stringify({ type: 'system', subtype: 'stop_hook_summary', content: '' });
+
+test('the turn after the one that filed is not asked for the block again', () => {
+    const file = transcript([user('/fankeel-ask x'), result(RECORD), stopped(), result('ok')]);
+    assert.equal(askReplyReason(file, 'carried on'), null);
+});
+
+test('the filing turn itself is still checked', () => {
+    const file = transcript([user('/fankeel-ask x'), result(RECORD)]);
+    assert.match(askReplyReason(file, 'done'), /judgement/);
+});
+
+test('a record that asks a person is checked in the turn its decision lands', () => {
+    const asks = RECORD + '\nquestions: 1';
+    const file = transcript([user('/fankeel-ask x'), result(asks), stopped(), result('ok'), stopped(), result('decision: b')]);
+    assert.match(askReplyReason(file, 'done'), /judgement/);
+    const after = transcript([user('/fankeel-ask x'), result(asks), stopped(), result('decision: b'), stopped(), result('ok')]);
+    assert.equal(askReplyReason(after, 'done'), null);
+});
