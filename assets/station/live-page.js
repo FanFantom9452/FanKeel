@@ -59,6 +59,14 @@
         'lv.acctNoneUnknown': 'No open session has an unreadable account now.',
         'lv.acctBack': 'Show every account',
         'lv.unregNone': 'No unregistered session on this account',
+        'lv.icToday': 'Intercepted today',
+        'lv.icNone': 'No intercepts today',
+        'lv.icLoading': 'Reading today\'s intercepts',
+        'lv.icErr': 'Today\'s intercept log could not be read.',
+        'lv.icErrWhy': 'The figure is held back until it reads again.',
+        'lv.icRetry': 'Read the log again',
+        'lv.icRetrying': 'Reading again…',
+        'lv.icOff': 'serve has stopped; reconnect to read again',
     };
     function loc(key, zh, vars) {
         var I = w && w.FK_I18N;
@@ -288,6 +296,8 @@
         doc.addEventListener('click', function (e) {
             var t = e.target, sm = t && typeof t.closest === 'function' ? t.closest('summary[data-lv-sum]') : null;
             if (sm && sm.parentNode) openUn[sm.getAttribute('data-lv-sum')] = !sm.parentNode.open;
+            var rb = t && typeof t.closest === 'function' ? t.closest('[data-ic-retry]') : null;
+            if (rb) { retrying(rb); return; }
             // The 帳號 seg and 看全部帳號: pick, redraw, and keep the focus on what is picked.
             var b = t && typeof t.closest === 'function' ? t.closest('[data-lv-acct]') : null;
             if (!b || b.disabled) return;
@@ -322,6 +332,39 @@
             + '<span class="hm-lv-r">' + since(lastOf(head), o.now) + '</span></summary>'
             + '<div class="sx-sub">' + un.map(function (s) { return row(s, kind, o); }).join('') + '</div></details>';
     }
+    // plan-handover design §1: 今日攔截, the last row of 等你回答 — today's count from
+    // lib/station.js gateSummary (`gates.todayIntercepts`, `gates.interceptsError`).
+    // No link: no session list shows intercepts, so a click would find nothing there.
+    function todayRow(o) {
+        var g = o.gates || {}, n = g.todayIntercepts, label = loc('lv.icToday', '今日攔截');
+        if (g.interceptsError) {
+            var again = loc('lv.icRetry', '重新讀取日誌');
+            return '<div class="sx-icpt err" data-block="today-intercepts" data-state="error" role="alert"><span class="l">' + label + '</span>'
+                + '<span class="sx-icpt-why"><b>' + loc('lv.icErr', '今天的攔截日誌讀不到。') + '</b>' + esc(g.interceptsError) + ' ' + loc('lv.icErrWhy', '數字先不顯示；修好後再重新讀取。') + '</span>'
+                + (o.serve ? '<button type="button" class="btn ic-retry" data-ic-retry="1">' + again + '</button>'
+                    : '<button type="button" class="btn ic-retry" data-ic-retry="1" disabled title="' + esc(loc('lv.icOff', 'serve 已停，連上後才能重新讀取')) + '">' + again + '</button>') + '</div>';
+        }
+        if (typeof n !== 'number' || !isFinite(n)) {
+            return '<div class="sx-icpt" data-block="today-intercepts" data-state="loading" role="status" aria-label="' + esc(loc('lv.icLoading', '讀取今日攔截')) + '"><span class="l">' + label + '</span><i class="ic-skn" aria-hidden="true"></i></div>';
+        }
+        if (!n) return '<div class="sx-icpt" data-block="today-intercepts" data-state="empty"><span class="l">' + loc('lv.icNone', '今日沒有攔截') + '</span></div>';
+        return '<div class="sx-icpt" data-block="today-intercepts" data-state="count"><span class="l">' + label + '</span><b class="ic-today-n">' + Number(n).toLocaleString('en-US') + '</b></div>';
+    }
+    // 重新讀取日誌 pressed: disabled and busy until the poll's redraw replaces the row;
+    // a button still on the page after 4 s (no redraw came) is given back.
+    function retrying(b) {
+        if (!b || b.disabled) return;
+        var was = b.textContent;
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        b.textContent = loc('lv.icRetrying', '重新讀取中…');
+        if (w && w.setTimeout) w.setTimeout(function () {
+            if (!b.isConnected) return;
+            b.disabled = false;
+            b.removeAttribute('aria-busy');
+            b.textContent = was;
+        }, 4000);
+    }
     function card(kind, list, o) {
         var k = kit(), n = list.length;
         var ico = kind === 'wait' ? 'gate' : kind === 'run' ? 'bot' : 'timer';
@@ -330,7 +373,7 @@
             + '<div class="dcard-h">' + k.icon(ico) + '<b>' + title(kind) + '</b>'
             + '<span class="kn' + (!n ? ' z' : kind === 'wait' ? ' wait' : '') + '">' + n + '</span>'
             + (n ? '' : '<span class="sp"></span><span class="sx-hnote' + (kind === 'wait' ? ' ok' : '') + '" role="status">' + (kind === 'wait' ? k.icon('check') : '') + none + '</span>')
-            + '</div>' + (n ? '<div class="dlist">' + rowsOf(list, kind, o) + '</div>' : '') + '</section>';
+            + '</div>' + (n ? '<div class="dlist">' + rowsOf(list, kind, o) + '</div>' : '') + (kind === 'wait' ? todayRow(o) : '') + '</section>';
     }
     // station-57: running sessions no registry lists (lib/station.js
     // `unregisteredOf`), newest first. The label is the session's own name, or
@@ -388,7 +431,8 @@
         // A pick the page cannot show is dropped, or it comes back unasked when its account reopens.
         acct = pick;
         var keep = function (x) { return !pick || idOf(x) === pick; };
-        var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear, acctNames: names, badges: known };
+        var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear, acctNames: names, badges: known,
+            gates: (S && S.gates) || {}, serve: Boolean(o.serve) };
         return '<div class="sxp" data-block="live-page">'
             + '<div class="phead khead sxh" data-block="live-head"><nav class="subtabs" aria-label="Sessions">'
             + '<a href="#/live" aria-current="page">' + loc('lv.live', '進行中') + '<b class="kn">' + n + '</b></a>'
@@ -397,7 +441,7 @@
             + unregCard(un.filter(keep), opt, un.length) + '</div>';
     }
 
-    var api = { idOf: idOf, page: page, groups: groups, unreg: unreg, EN: EN };
+    var api = { idOf: idOf, page: page, groups: groups, unreg: unreg, todayRow: todayRow, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_LIVE = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));

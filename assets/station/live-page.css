@@ -161,3 +161,14 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
 @media (pointer:coarse){.lv-acf .seg button,.lv-acf .lnk{min-height:44px}}
 .lv-unreg-none{margin:0;padding:8px 16px;font-size:12px;line-height:1.7;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.lv-acf .seg button{transition:none}.lv-acf .seg button:active,.lv-acf .lnk:active{transform:none}}
+/* plan-handover design §1: 今日攔截, the last row of 等你回答 (mockup
+   .fankeel/build/2026-11-11-plan-handover/mockup.html, block today-intercepts).
+   The 18px side padding and the -18px margin mirror .dcard's own 18px, so the
+   row lines up with the card head. .ic-skn and .ic-retry are session-page.css's. */
+.sx-icpt{container:icpt/inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:44px;margin:0 -18px;padding:8px 18px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink2)}
+.sx-icpt .l{color:var(--ink2)}
+.sx-icpt .ic-today-n{margin-inline-start:-8px;font:700 18px/1 var(--f-ui);font-variant-numeric:tabular-nums;color:var(--ink)}
+.sx-icpt .ic-skn{margin-inline-start:-8px}
+.sx-icpt-why{flex:1 1 280px;min-width:0;font-size:12.5px;line-height:1.7;color:var(--ink2)}
+.sx-icpt-why b{color:var(--ink);font-weight:600}
+@container icpt (max-width:599px){.sx-icpt .ic-retry{min-height:44px}}
