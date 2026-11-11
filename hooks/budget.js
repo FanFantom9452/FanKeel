@@ -25,6 +25,8 @@ const { run, parse, refuse } = require('../lib/hook.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { outstanding, heldReason } = require('../lib/children.js');
 const phone = require('../lib/phone.js');
+const { RETURN_CAP } = require('../lib/render.js');
+const { baseAgent } = require('../lib/agentfile.js');
 
 // brain-1: a child's stop is written by its own SubagentStop hook, which can
 // trail the result its parent already holds by a moment, so the hold looks
@@ -72,6 +74,42 @@ function approved(payload) {
     registry.clearStopped(root, payload.session_id, command, payload.cwd);
 }
 
+// judge-12 (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): the
+// 2026-11-01 judge read 25 files itself. A judge reads its brief whole and
+// spot-checks with offset and limit (agents/fankeel-judge.md step 2).
+function judgeReadReason(payload) {
+    if (payload.hook_event_name !== 'PreToolUse' || payload.tool_name !== 'Read') return null;
+    if (baseAgent(payload.agent_type) !== 'fankeel-judge') return null;
+    const input = payload.tool_input || {};
+    if (Number(input.limit) > 0) return null;
+    if (/-brief\.md$/i.test(String(input.file_path || ''))) return null;
+    return 'fankeel: a judge reads its brief whole and spot-checks everything else with offset and limit; '
+        + 'a whole file goes to a fankeel:fankeel-reader (agents/fankeel-judge.md). Send a reader, or Read again with a limit.';
+}
+
+// judge-12: RETURN_CAP was held only on the SubagentStop text
+// (hooks/agent-end.js), and a hand-back carries its report in the call — a
+// reader returned 93,744 characters that way. Refused once per agent.
+const HANDBACK_FREE = new Set(['fankeel-judge', 'fankeel-brain']);
+function handbackReason(payload, root) {
+    if (payload.hook_event_name !== 'PreToolUse' || payload.tool_name !== 'SubagentHandback') return null;
+    if (HANDBACK_FREE.has(baseAgent(payload.agent_type))) return null;
+    const text = payload.tool_input && typeof payload.tool_input.message === 'string' ? payload.tool_input.message : '';
+    if (text.length <= RETURN_CAP) return null;
+    let first = false;
+    registry.update(root, payload.session_id, (d) => {
+        const seen = Array.isArray(d.handbackCapped) ? d.handbackCapped : (d.handbackCapped = []);
+        if (seen.includes(payload.agent_id)) return false;
+        seen.push(payload.agent_id);
+        first = true;
+        return true;
+    });
+    if (!first) return null;
+    return 'fankeel: this hand-back is ' + text.length + ' characters, over the ' + RETURN_CAP
+        + ' a return may hold, and it stays in the parent\'s context for the rest of the session. Hand back again under '
+        + RETURN_CAP + ': the lines that decide the question, each with its path:line, no narration. Refused once; the next hand-back goes through.';
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -86,6 +124,17 @@ function main(raw) {
     const root = registry.rootFor(payload);
     const mine = withCheckout(root, registry.readSession(root, payload.session_id), registry.launchRoot(payload));
     if (!mine || mine.active !== true) return;
+
+    const judgeRead = judgeReadReason(payload);
+    if (judgeRead) {
+        refuse(judgeRead);
+        return;
+    }
+    const longBack = handbackReason(payload, root);
+    if (longBack) {
+        refuse(longBack);
+        return;
+    }
 
     // brain-1: a hand-back while an agent this subagent dispatched has not
     // stopped is refused (lib/children.js). On PreToolUse of SubagentHandback
