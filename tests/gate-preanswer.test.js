@@ -171,3 +171,16 @@ test('second Back-to at the same stage is asked', () => {
     report(root, BQ);
     assert.equal(ask(root, BQ).hookSpecificOutput, undefined);
 });
+
+const { formatProblem } = require('../lib/handoff.js');
+
+test('a plan gate with the handover options passes the format check', () => {
+    const q = [{ question: 'Plan -> Build | fankeel : t，交棒嗎？', header: 'Plan→Build', multiSelect: false, options: [
+        { label: 'Go to Build — 交棒，之後全部走 Recommended (Recommended)', description: 'a' },
+        { label: 'Go to Build — 每站照問', description: 'b' },
+        { label: 'Stay in Plan', description: 'c' }, { label: '暫停 Plan', description: 'd' }] }];
+    assert.equal(formatProblem({ questions: q }, 'build', ['plan', 'build', 'verify', 'land']), null);
+    const bad = JSON.parse(JSON.stringify(q));
+    bad[0].options[0].label = 'Go to Build (Recommended)';
+    assert.notEqual(formatProblem({ questions: bad }, 'build', ['plan', 'build', 'verify', 'land']), null);
+});
