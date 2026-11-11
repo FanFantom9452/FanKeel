@@ -111,6 +111,35 @@ test('今日攔截 counts today\'s lines on every shown root, less a hidden proj
     assert.equal(parse(station.serialize(fixture(LINES, { hideB: true }).model, {})).gates.todayIntercepts, 2);
 });
 
+// A finished session's row is held in rowMemo while its entry file and
+// transcript stand still; the session page's 重新讀取日誌 relies on the next
+// poll reading the ledger again, so a row held with a failed read is rebuilt.
+const ENDED = { active: false, started: new Date(NOW - 3600e3).toISOString(), updated: new Date(NOW - 60e3).toISOString() };
+const gatherHeld = (f, rowMemo) => station.gather({ configDir: f.cfg, details: false, rowMemo });
+
+test('a held inactive row whose ledger read failed reads the ledger again on the next gather', () => {
+    const f = fixture('unreadable', { b: ENDED });
+    const rowMemo = new Map();
+    const first = rowOf(gatherHeld(f, rowMemo), B).intercepts;
+    assert.equal(typeof first.error, 'string');
+    const file = path.join(f.r, '.fankeel', 'build', 'intercepts', DAY + '.jsonl');
+    fs.rmdirSync(file);
+    fs.writeFileSync(file, LINES.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    const again = rowOf(gatherHeld(f, rowMemo), B).intercepts;
+    assert.equal(again.total, 1);
+    assert.equal(again.error, undefined);
+});
+
+test('a held inactive row with a readable ledger is reused, not rebuilt', () => {
+    const f = fixture(LINES, { b: ENDED });
+    const rowMemo = new Map();
+    const first = rowOf(gatherHeld(f, rowMemo), B);
+    assert.equal(first.intercepts.total, 1);
+    const again = rowOf(gatherHeld(f, rowMemo), B);
+    assert.equal(again.detailFresh, false);
+    assert.equal(again.intercepts, first.intercepts);
+});
+
 // Task 4: the whole path — gather, serialize, the session page — and the design's
 // product check, station half: a session's station total equals the CLI's.
 const { execFileSync } = require('node:child_process');
