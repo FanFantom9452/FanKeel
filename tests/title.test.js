@@ -97,6 +97,24 @@ test('a transcript with only its api-request line, no prefix file, names the ver
     assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet 5.5 · medium');
 });
 
+test('a transcript with only its assistant line, no prefix file, names the version', () => {
+    const w = world();
+    const sub = path.join(w.proj, 's1', 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-d4.jsonl'), JSON.stringify({ type: 'assistant', version: '2.1.317', effort: 'medium', message: { model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'x' }] } }) + '\n');
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet 5.5 · medium');
+});
+
+test('the newest line of a transcript names the version, not an older one', () => {
+    const w = world();
+    const sub = path.join(w.proj, 's1', 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-e5.jsonl'), JSON.stringify({ type: 'api-request', version: '2.1.317', params: { model: 'claude-sonnet-5-3', output_config: { effort: 'medium' } } }) + '\n'
+        + JSON.stringify({ type: 'assistant', version: '2.1.317', effort: 'medium', message: { model: 'claude-sonnet-5-3', content: [{ type: 'text', text: 'x' }] } }) + '\n'
+        + JSON.stringify({ type: 'api-request', version: '2.1.317', params: { model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } } }) + '\n');
+    assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet 5.5 · medium');
+});
+
 test('with no subagent transcript the version is left out', () => {
     const w = world();
     assert.equal(ask(w, { subagent_type: 'fankeel:fankeel-reader', description: 'x' }), 'sonnet · medium');
