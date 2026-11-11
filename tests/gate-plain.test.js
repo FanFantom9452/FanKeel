@@ -169,3 +169,40 @@ test('a message holding the plain lines written 200ms after the hook starts pass
     await new Promise((resolve) => child.on('close', resolve));
     assert.equal(denied(stdout ? JSON.parse(stdout) : {}), false);
 });
+
+// The fastest of three runs, so a slow process start does not count as a wait.
+function fastest(run) {
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        run();
+        best = Math.min(best, performance.now() - t);
+    }
+    return best;
+}
+function printedBaseline() {
+    const root = project('plan');
+    report(root, GOOD, handoffOf(root, 'plan'));
+    const printed = transcriptSaying(root, plainLines(GOOD));
+    return fastest(() => ask(root, printed));
+}
+
+test('no transcript to read: the question goes out without the plain wait', () => {
+    const base = printedBaseline();
+    const root = project('plan');
+    report(root, GOOD, handoffOf(root, 'plan'));
+    const missing = fastest(() => assert.ok(!denied(ask(root, path.join(root, 'none.jsonl')))));
+    const none = fastest(() => assert.ok(!denied(ask(root))));
+    assert.ok(missing - base < 200, 'missing transcript took ' + Math.round(missing - base) + 'ms over the printed path');
+    assert.ok(none - base < 200, 'no transcript_path took ' + Math.round(none - base) + 'ms over the printed path');
+});
+
+test('a plain text refused once goes out the second time without the plain wait', () => {
+    const base = printedBaseline();
+    const root = project('plan');
+    report(root, GOOD, handoffOf(root, 'plan'));
+    const silent = transcriptSaying(root, '路徑在這裡。');
+    assert.ok(denied(ask(root, silent)));
+    const again = fastest(() => assert.ok(!denied(ask(root, silent))));
+    assert.ok(again - base < 200, 'the second ask took ' + Math.round(again - base) + 'ms over the printed path');
+});

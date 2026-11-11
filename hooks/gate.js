@@ -342,13 +342,15 @@ function saidThisTurn(transcript) {
 }
 
 // The host may write the message holding the plain lines a moment after it
-// calls the tool: read again every `step` ms, up to `ms`, before refusing.
+// calls the tool. Called only once a read transcript lacks them and this text
+// is about to be refused for the first time: read again every `step` ms, up to
+// `ms`, stopping as soon as they show or the transcript cannot be read.
 const PLAIN_WAIT_MS = 300;
 const PLAIN_STEP_MS = 100;
 function waitForPlain(read, plain, ms = PLAIN_WAIT_MS, step = PLAIN_STEP_MS) {
-    let said = read();
+    let said = '';
     const pause = new Int32Array(new SharedArrayBuffer(4));
-    for (let waited = 0; waited < ms && (said === null || !plainPrinted(said, plain)); waited += step) {
+    for (let waited = 0; waited < ms && said !== null && !plainPrinted(said, plain); waited += step) {
         Atomics.wait(pause, 0, 0, step);
         said = read();
     }
@@ -360,13 +362,16 @@ function waitForPlain(read, plain, ms = PLAIN_WAIT_MS, step = PLAIN_STEP_MS) {
 // it yet, and a question must never be stuck on a check of the transcript. A
 // state that cannot be written lets the question go.
 function plainUnprinted(root, payload, plain) {
-    const said = waitForPlain(() => saidThisTurn(payload.transcript_path), plain);
+    const read = () => saidThisTurn(payload.transcript_path);
+    const said = read();
     if (said === null || plainPrinted(said, plain) || !/^[\w-]+$/.test(String(payload.session_id))) return null;
     const hash = crypto.createHash('sha256').update(JSON.stringify(plain)).digest('hex').slice(0, 16);
     const file = path.join(root, '.fankeel', 'build', 'plain-' + payload.session_id + '.json');
     let seen = [];
     try { seen = JSON.parse(fs.readFileSync(file, 'utf8')).refused || []; } catch (e) { /* nothing refused yet */ }
     if (seen.includes(hash)) return null;
+    const later = waitForPlain(read, plain);
+    if (later === null || plainPrinted(later, plain)) return null;
     try {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify({ refused: seen.concat([hash]).slice(-50) }) + '\n');
