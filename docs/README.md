@@ -333,6 +333,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 設計規則依專案性質（11-10）定了什麼：users.md 宣告 nature:，一律載 universal，persuade 載 landing，app 性質載 app（含原生慣例）；放棄了什麼 | [03-decisions/2026-11-10-design-rules-by-nature.md](03-decisions/2026-11-10-design-rules-by-nature.md) — *decision* |
 | 截圖瀏覽器依 profile 收尾（11-10）定了什麼：render.js 依 --user-data-dir 關瀏覽器、Edge 不重開、--max 時限，reap.js 與 SessionEnd 清超過 15 分鐘的殘留，tune serve 沿用與閒置結束；放棄了什麼 | [03-decisions/2026-11-10-agent-shell-residue.md](03-decisions/2026-11-10-agent-shell-residue.md) — *decision* |
 | 「當初為什麼」改由 why.js 查（11-10）定了什麼：why.js 掃現行與歷史文件、ask 的 brief 與 git log，最新在前；判官回答在分支外時用兩題追問決定是否重問；放棄了什麼 | [03-decisions/2026-11-10-why-and-followup.md](03-decisions/2026-11-10-why-and-followup.md) — *decision* |
+| ask 回覆格式強制與 agent 花費顯示（11-11）定了什麼：record 印 reply 區塊由 Stop hook 查，判官不准整份讀檔，reader 回傳上限 3000 字，pane 印 ctx 峰值與金額，plan 寫手改 fankeel-planner；放棄了什麼 | [03-decisions/2026-11-11-ask-reply-agent-spend.md](03-decisions/2026-11-11-ask-reply-agent-spend.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -662,6 +663,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份設計的 4 個 task | `docs/99-archive/2026-11-10-design-rules-by-nature.md` — *built* |
 | 截圖瀏覽器殘留（11-10）的 4 個 task：reap、render 收尾、SessionEnd 清理、tune serve | `docs/99-archive/2026-11-10-agent-shell-residue.md` — *built* |
 | why.js 與分支外追問（11-10）的 3 個 task：why.js、judge.js followup 與追問、兩個 skill 用上 why.js | `docs/99-archive/2026-11-10-why-and-followup.md` — *built* |
+| ask 回覆與 agent 花費（11-11）的 7 個 task：record 的 reply 區塊、Stop hook 查回覆、budget 擋判官讀檔與長回傳、title.js auto 模式、pane ctx 與金額、fankeel-planner、plan 站派它 | `docs/90-agent/plans/2026-11-11-ask-reply-agent-spend.md` — *design-intent* |
 | 外部審查處理（11-04）的 7 個 task：sensitive timeout、endOfRoute、inject 走鎖、brain git 封鎖、budget 看手機、文字修正、dist sparse-checkout | `docs/99-archive/2026-11-04-review-findings.md` — *built* |
 | 人離開的流程（11-05）的 10 個 task：registry leave／stopped、guard 硬停記 stopped、mod 標人答、resume 第三答案、band／Pane／手機回來摘要、task.js away、profile 與決定頁 | `docs/99-archive/2026-11-05-away-entrance.md` — *built, 繁體中文* |
 | 真的 `claude -p` 巢狀派兩個 agent 量出來：`SubagentStart` 觸發當下 `agent-<id>.meta.json` 兩個 agent 都還沒帶 `spawnDepth`（`atHook`／`depthAtHook` 一致為 `false`／`null`），`nestedBrain()` 退回 fallback 分支，事後檔案才補齊且巢狀關係正確 | [reports/2026-09-28-spawndepth-timing.md](90-agent/reports/2026-09-28-spawndepth-timing.md) — *a dated snapshot, 繁體中文* |
@@ -961,6 +963,8 @@ is corrected by the next one, not by rewriting this.
 | 77 — homelab-diagram 那種精緻度，我們的架構圖做得到嗎 | [90-agent/judgements/2026-11-10-homelab-diagram-polish.md](90-agent/judgements/2026-11-10-homelab-diagram-polish.md) — *judged 2026-11-10, fable 5.2* |
 | 78 — 第二輪：三種精緻都要、圖示找可引用的、暗色也要 | [90-agent/judgements/2026-11-10-homelab-diagram-polish-rejudge.md](90-agent/judgements/2026-11-10-homelab-diagram-polish-rejudge.md) — *judged 2026-11-10, fable 5.2* |
 | 79 — 第三輪：品牌圖示能不能自己用 SVG 畫 | [90-agent/judgements/2026-11-10-self-drawn-brand-icons.md](90-agent/judgements/2026-11-10-self-drawn-brand-icons.md) — *judged 2026-11-10, fable 5.2* |
+| 81 — land 收工時要不要自動強制關閉 agent 殘留的東西 | [90-agent/judgements/2026-11-10-land-close-agent-residue.md](90-agent/judgements/2026-11-10-land-close-agent-residue.md) — *judged 2026-11-10, fable 5.2* |
+| 80 — agent 為何超過 350k、fable 判官為何到 500k，該不該拆更細或多輪 ask | [90-agent/judgements/2026-11-11-agent-token-cost.md](90-agent/judgements/2026-11-11-agent-token-cost.md) — *judged 2026-11-11, fable 5.2* |
 
 ## The five scanners
 
