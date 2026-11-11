@@ -1266,7 +1266,7 @@ test('the Pane lists this session\'s subagents: the running, the stopped, and no
     const stop = lines.find((l) => l.includes('checking it'));
     assert.ok(run && run.includes('○') && run.includes('sonnet 5.5') && run.includes('high'), String(run));
     assert.ok(stop && stop.includes('●'), String(stop));
-    assert.ok(run.endsWith('· 14.8k'), String(run));
+    assert.ok(run.endsWith('· ctx 16k'), String(run));
     assert.ok(stop.endsWith('分'), String(stop));
     assert.ok(!lines.some((l) => l.includes('from before')));
     assert.ok(lines.some((l) => l.includes('1 在跑') && l.includes('1 完成')));

@@ -9,7 +9,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
-const { plainOf, wantsHtml, mdToHtml, pageOf, PLAIN_MAX } = require('../lib/judgepage.js');
+const { plainOf, mdToHtml, pageOf, PLAIN_MAX } = require('../lib/judgepage.js');
 const askhuman = require('../lib/askhuman.js');
 const board = require('../lib/board.js');
 
@@ -45,13 +45,6 @@ test('plainOf cuts ## 白話 up to the next heading, is null without one, and ca
     assert.ok(long.startsWith('長'.repeat(PLAIN_MAX)));
     assert.ok(!long.startsWith('長'.repeat(PLAIN_MAX + 1)));
     assert.ok(long.endsWith('…（全文見判決檔）'));
-});
-
-test('wantsHtml reads an html: yes line in the brief and nothing else', () => {
-    assert.equal(wantsHtml('# q\n\nhtml: yes\n'), true);
-    assert.equal(wantsHtml('# q\n\nHTML: Yes\n'), true);
-    assert.equal(wantsHtml('# q\n\nhtml: no\n'), false);
-    assert.equal(wantsHtml('# q\nwe want html: yes please\n'), false);
 });
 
 test('mdToHtml draws headings, tables, lists and code, escapes markup, and links no script url', () => {

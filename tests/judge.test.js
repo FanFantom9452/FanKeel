@@ -187,13 +187,13 @@ test('the stage agent sends every reader with run_in_background: false', () => {
 
 // judge-5: the judge writes its plain summary under ## 白話, and the ask skill
 // relays record's plain: block and says how a brief asks for the HTML page.
-test('the judge writes a ## 白話 section, and the ask skill relays record\'s plain: block and names html: yes', () => {
+test('the judge writes a ## 白話 section, and the ask skill relays record\'s plain: block and names its html: line', () => {
     const agent = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-judge.md'), 'utf8');
     const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
     assert.match(agent, /^## 白話$/m);
     assert.match(agent, /html: yes/);
     assert.match(agent, /```chartroom/);
-    assert.match(skill, /html: yes/);
+    assert.match(skill, /html: <path>/);
     assert.match(skill, /plain:/);
     assert.match(skill, /judge\.js html/);
     assert.ok(!/four lines/.test(skill), 'the skill still says the reply is four lines');
