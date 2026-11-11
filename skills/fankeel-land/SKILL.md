@@ -403,8 +403,8 @@ into the branch the main checkout is on with `--no-ff`, the message
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
 both left in place. Step 2a on main (`version.js <next>`, commit `chore: x.y.z`) is where `task.js land` follows, before `land.js clean`: it reads the worktree's suite record, so it stops once the worktree is gone, and it does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record, nothing enforces it, and `suite.js --session` would still run in the worktree. It takes no machine lock — only `suite.js` does — so start it when no `suite: waiting` or other suite is running here; only when that is
-green run `node <plugin>/scripts/land.js clean --session <id>`: it removes the
-worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
+green run `node <plugin>/scripts/land.js clean --session <id>`: it closes this task's
+processes (**Processes.** below), removes the worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as
 above. `scripts/residue.js` lists that worktree as in use, not spent, for as
 long as the task's record is active.
@@ -416,6 +416,15 @@ sweeps them (`residue.js --sweep`): it removes a clean worktree, runs
 `.claude/worktrees/` no worktree entry names, and keeps a dirty worktree, one
 touched in two hours, or a branch with commits HEAD lacks. Only what it kept
 gets `git branch -D <name>` by hand.
+
+**Processes.** `land.js clean` first closes every node process whose command
+line names this task's worktree or scratch directory, `closed <pid> <command>`
+each, and lists the others naming the repository as `left <pid> <age> <command>`
+(`(shared station)` on a station) without closing them: they may be another
+session's. `left … (could not close)` is a kill that failed; a first line
+`could not list processes: <why>` means nothing was closed. A worktree already
+gone still gets this. Stop this task's background shells and still-running
+subagents before it runs; no script sees those.
 
 - 已結束超過 14 天的 session 可以用 `node <plugin>/scripts/shelf.js run` 搬到 config 目錄的架子；先加 `--dry-run` 看會搬幾筆。不自動執行，使用者要求才跑。
 

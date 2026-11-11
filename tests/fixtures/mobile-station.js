@@ -2,12 +2,13 @@
 'use strict';
 // A real station (scripts/station.js serve) on fake data, for shooting the phone page /m:
 //
-//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask]    then  node scripts/render.js --config
+//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask] [--idle 10]    then  node scripts/render.js --config
 //
 // --empty-ask: lab holds no gate, so 等你 is empty. render.json's m-ask-empty is served by a second
 // copy of this fixture on its own port: node tests/fixtures/mobile-station.js --port 28891 --empty-ask
 //
 //
+// It exits after --idle minutes with no request (10 by default; 0 never).
 // Ctrl+C stops it and removes its scratch config dir. The default port is not 28888 so it never
 // collides with the station already running on this machine. What /m draws, at the time of the
 // request: this computer `office` (Desktop with RC, two CLI rows, one RC ended), `lab` paired
@@ -27,6 +28,10 @@ const { serve } = require('../../scripts/station.js');
 const argPort = process.argv.indexOf('--port');
 const EMPTY_ASK = process.argv.includes('--empty-ask');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
+// Minutes with no request before the fixture exits on its own; --idle 0 never
+// does. One an agent started by hand and forgot held port 28893 into land's
+// suite on 2026-11-11 (judgement 2026-11-10-land-close-agent-residue).
+const IDLE_MIN = require('./idle-arg.js').idleMinutes(process.argv);
 const SELF = 'office.fake.ts.net';
 const LAB = 'lab.fake.ts.net';
 const LAPTOP = 'laptop.fake.ts.net';
@@ -122,8 +127,10 @@ async function main() {
     seed(cfg);
     // gather() takes the cwd as a lead; the scratch dir has no registry in it.
     process.chdir(base);
-    const s = await serve({ configDir: cfg, port: PORT, portWasExplicit: true, idleMs: 0, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }), peerSend });
-    const stop = () => { s.close(); try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* a held file; tmp-clean gets it */ } process.exit(0); };
+    const s = await serve({ configDir: cfg, port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }), peerSend });
+    // exit, not stop: the idle timer calls process.exit itself.
+    process.on('exit', () => { try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* a held file; tmp-clean gets it */ } });
+    const stop = () => { s.close(); process.exit(0); };
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
     const port = Number(new URL(s.url).port);
