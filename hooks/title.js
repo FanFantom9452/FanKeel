@@ -19,6 +19,9 @@ function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
     if (payload.tool_name !== 'Agent' && payload.tool_name !== 'Task') return;
+    // Auto mode denies a call whose input a hook rewrote (once, no verdict),
+    // so the dispatcher would have to emit it twice; the title is skipped there.
+    if (payload.permission_mode === 'auto') return;
     const input = payload.tool_input;
     if (!input || typeof input.description !== 'string') return;
     const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
