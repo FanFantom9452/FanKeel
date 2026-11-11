@@ -24,7 +24,7 @@ const context = require('../lib/context.js');
 const { render, renderInit, renderMachine, PLUGIN_ROOT } = require('../lib/render.js');
 const { pendingNote } = require('../lib/tunenote.js');
 const { guardMode, sharedWith, headAt } = require('../lib/guard.js');
-const { queuedOf, queuedScript, queuedLine } = require('../lib/queued.js');
+const { queuedOf, queuedScript, queuedLine, writeLandList } = require('../lib/queued.js');
 const { positionIn, controlling } = require('../lib/stages.js');
 const { claimWrites } = require('../lib/dirty.js');
 const profileLib = require('../lib/profile.js');
@@ -285,8 +285,8 @@ function main(raw) {
             const dir = list.length ? dirFor(root, mine) : null;
             if (dir) {
                 const file = path.join(dir, 'queued.sh').replace(/\\/g, '/');
-                fs.mkdirSync(dir, { recursive: true });
-                fs.writeFileSync(file, queuedScript(list, headAt) + '\n');
+                // land may already have written the 收工清單 here: its later notes stay.
+                writeLandList(file, mine, headAt);
                 queued = '\n' + queuedLine(list.length, file);
             }
         } catch (e) {

@@ -852,7 +852,7 @@ function handsLines(root, data) {
     if (!mine.length) return null;
     return ['hands — ' + posix(path.relative(projectRoot, plan)) + ':']
         .concat(mine.map((t) => '  Task ' + t.n + ' — ' + (t.dispatchNote || t.name)))
-        .concat(['Ask the user now, before the first dispatch: after the other tasks and before build\'s gate, in this session with them; they do it first and say when; or 晚點做，記到收工清單 (Recommended) — each a TODO entry (`todo.js new`) and a `task.js note "later: Task <n> — <what>"`, listed on the 收工清單 when land opens. Then `task.js note "hands: <the answer>"`.']);
+        .concat(['Ask the user now, before the first dispatch: after the other tasks and before build\'s gate, in this session with them; they do it first and say when; or 晚點做，記到收工清單 (Recommended), and on that answer alone each task gets a TODO entry (`todo.js new`) and a `task.js note "later: Task <n> — <what>"`, listed on the 收工清單 when land opens. Then `task.js note "hands: <the answer>"`.']);
 }
 
 // Leaving build on a route with no plan there is no ledger, so the render
@@ -1060,12 +1060,14 @@ function cmdStage(root, opts) {
     if (name === 'land') {
         try {
             const dir = require('../lib/handoff.js').dirFor(root, data);
-            if (dir) {
-                const queuedLib = require('../lib/queued.js');
-                const file = path.join(dir, 'queued.sh');
-                line += NL + queuedLib.landLines(file, queuedLib.writeLandList(file, data, require('../lib/guard.js').headAt));
-            }
-        } catch (e) { /* housekeeping: the stage has changed */ }
+            if (!dir) throw new Error('the record has no task directory');
+            const queuedLib = require('../lib/queued.js');
+            const file = path.join(dir, 'queued.sh');
+            line += NL + queuedLib.landLines(file, queuedLib.writeLandList(file, data, require('../lib/guard.js').headAt));
+        } catch (e) {
+            // The stage has changed; land's report must still say the list is missing.
+            line += NL + '收工清單 could not be written (' + e.message + ')';
+        }
     }
     line += NL + effortHint(data.class || classForRoute(route), name);
     // The answer that sent the session here fired `resume.js` while the old stage

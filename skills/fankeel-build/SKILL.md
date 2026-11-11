@@ -184,13 +184,14 @@ runs one row per pass; every other step is unchanged.
 plan) has no such row. `node <plugin>/scripts/ledger.js --plan
 <plan bucket>/<file>.md hands` lists every task whose `**Dispatch:**` line reads
 `user — <what the user does>`, or `none`. `task.js stage build` printed the
-same list; the session holding `AskUserQuestion` asks: here, after
-the other tasks and before this gate; they do it first; or
-`晚點做，記到收工清單 (Recommended)`, each a TODO and a `task.js note "later:
-Task <n> — <what>"` that `stage land` writes to `queued.sh` — and notes the
-answer with `task.js note`, so it rides every prompt. A stage agent asks nothing and sends none: `ready` never lists them, and its report names them on a line
-`hands: <n>, <n>`. When the dispatched tasks are done, the session holding
-`AskUserQuestion` runs them with the user — an edit the guard refuses it goes
+same list; the session holding `AskUserQuestion` asks: after the other
+tasks and before this gate, in this session with them; they do it first and
+say when; or `晚點做，記到收工清單 (Recommended)`, alone making each a TODO
+and a `task.js note "later: Task <n> — <what>"` for land's `queued.sh` — and
+notes the answer with `task.js note`, so it rides every prompt. A stage agent
+asks nothing and sends none: `ready` never lists them; its report names them
+on a line `hands: <n>, <n>`. When the dispatched
+tasks are done, that session runs them with the user — an edit the guard refuses it goes
 to an implementer — commits and reviews each like any other task, and only
 then asks this stage's gate.
 
