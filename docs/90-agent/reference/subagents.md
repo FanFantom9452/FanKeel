@@ -75,7 +75,7 @@ load the design skill its prompt names.
 just described: when `agent_id` is absent — the main thread, read the same
 way the `Bash|PowerShell` matcher above reads it — and the task's own stage
 is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
-controller is denied outright (`hooks/guard.js:248`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload))) {`),
+controller is denied outright (`hooks/guard.js:259`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
 (`hooks/guard.js:319`, `if (!guardMode(mine)) return;`), so a controller set
@@ -85,7 +85,7 @@ the controller still has to run `scripts/task.js` to dispatch, relay a path
 and ask — and, on `build`, `design`, `plan` and `verify`, `scripts/commit.js` — and those run through `Bash`;
 the matcher above, not this one, governs them, and refuses the controller's command only when it writes.
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
-(`hooks/guard.js:230`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
+(`hooks/guard.js:240`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
 reason names both directories (`lib/guard.js:767`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
@@ -599,7 +599,7 @@ when what you want is a second opinion on something you have already decided.
 Everything above holds with the profile's `stage.agents` at its default,
 `false` — nothing is controlled (`lib/profile.js:74`, `'stage.agents': { values: ['false', 'true', 'all'], builtin: 'false',`).
 `parseStageAgents` in `lib/profile.js` reads the key as one of four forms:
-`false` controls no stage (`lib/profile.js:223`, `if (s === 'false' || s === '') return { value: [] };`);
+`false` controls no stage (`lib/profile.js:215`, `if (s === 'false' || s === '') return { value: [] };`);
 `true` controls `survey` alone — kept for that one meaning rather than "the
 route's first stage" because every existing doc and the 2026-09-20 A/B
 already mean survey by `true` (`lib/profile.js:216`, `if (s === 'true') return { value: ['survey'] };`);

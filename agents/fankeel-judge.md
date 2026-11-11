@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash, Agent]
 model: fable
 effort: xhigh
 status: current
-last_verified: 2026-10-28
+last_verified: 2026-11-11
 source_of_truth: lib/render.js
 ---
 

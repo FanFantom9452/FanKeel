@@ -101,7 +101,9 @@ test('this repository\'s README carries a tree the map reads whole, with no row 
   const { rows } = require('../scripts/layout.js');
   const cached = execFileSync('git', ['ls-files', '-z', '--cached'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
   const dirs = [...rows(ROOT, cached).dirs.keys()].sort().map((d) => d + '/');
-  const top = lines.filter((l) => /^ {2}[├└]── /.test(l)).map((l) => l.slice(6).split(/\s+/)[0]);
+  // Root files have rows too (onboard's tree-listing asks for them); this
+  // compares the directory rows alone.
+  const top = lines.filter((l) => /^ {2}[├└]── /.test(l)).map((l) => l.slice(6).split(/\s+/)[0]).filter((n) => n.endsWith('/'));
   assert.deepEqual(top, dirs, 'one row per top-level directory, in order');
   const entries = {};
   let current = null;

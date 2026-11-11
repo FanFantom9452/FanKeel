@@ -459,18 +459,18 @@ reads them; no injected block carries them. Land is where one is marked.
 `bucketFor(projectRoot, kind)` (`lib/docs.js:267`) takes the declared bucket
 whose path ends in `kind`. A project that declares none gets a fallback by tree
 shape: an audience tree writes under `docs/90-agent/<kind>`, a phased, flat or
-no-tree project under `docs/<kind>` (`lib/docs.js:271-272`). The writer prints
+no-tree project under `docs/<kind>` (`lib/docs.js:276-277`). The writer prints
 one line with the `docs.json` row that would declare it
-(`{ path, role: 'report' }`, `lib/docs.js:272`). `projectRootsFor`
-(`lib/docs.js:299`) accepts an absolute project path when it is under the
+(`lib/docs.js:277`, `role: 'report'`). `projectRootsFor`
+(`lib/docs.js:312`) accepts an absolute project path when it is under the
 registry root; a path outside it, or a project that does not exist, is reported
 through `onWarn` as `project <given> outside <root>` or `not found`, and the
-registry root is used (`lib/docs.js:302`, `:316`, `:319`, `:326`).
+registry root is used (`lib/docs.js:315`, `lib/docs.js:329`, `lib/docs.js:332`, `lib/docs.js:339`).
 
 Three more things the tree states about itself:
 
 - `land.archivePlan` takes `cited` besides `true` and `false`
-  (`lib/profile.js:23`). `node scripts/archive.js refs <page.md>...` prints one
+  (`lib/profile.js:23`, `cited`). `node scripts/archive.js refs <page.md>...` prints one
   class per page, and `--cited` acts on it (`scripts/archive.js:129-150`): a
   page still cited by code or a `reference` page is `promote`, one cited only by
   a decision, todo or plan page is `archive`, one cited by nothing is `delete`
@@ -479,7 +479,7 @@ Three more things the tree states about itself:
   completions; without it the default is
   the page held in `COMPLETIONS_PAGE` (`lib/todo.js:168`, `lib/todo.js:173-180`).
 - `node scripts/docs-move.js --bucket <from>=<to>` moves one declared bucket and
-  rewrites its row, leaving the preset alone (`scripts/docs-move.js:8`, `:15`).
+  rewrites its row, leaving the preset alone (`scripts/docs-move.js:8`, `scripts/docs-move.js:15`).
 
 ## `docs-for <path>`
 

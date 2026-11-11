@@ -1,3 +1,8 @@
+---
+status: current
+last_verified: 2026-11-11
+---
+
 # Contributing to FanKeel
 
 There is no `CLAUDE.md` and no `AGENTS.md` in this repository. This file is

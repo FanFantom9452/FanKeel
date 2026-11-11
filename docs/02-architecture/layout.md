@@ -124,7 +124,6 @@ fankeel/
 │   ├── live.js        which sessions are running, read from Claude Code's own sessions/<pid>.json; overlap.js is which of them have touched the same files
 │   ├── guard.js       the scope guard's answer to an edit in another live session's files: nothing, ask or deny
 │   ├── badge.js       the statusline word and lead line TokenBar draws
-│   ├── map.js         .fankeel/map.md: the signpost, the filing, this tree, the planned and retired pages
 │   ├── docs.js        docs.json: buckets, roles, and which pages may be out of date
 │   ├── onboard.js     the three cheap onboarding checks task.js start runs on a task's project
 │   ├── sensitive.js   the words in .fankeel/sensitive.txt, found in what a commit carries; zip.js is a ZIP container by hand — STORED on write, STORED or DEFLATE on read, CRC32 checked, `..` names refused — for record.js export and import
@@ -133,21 +132,21 @@ fankeel/
 │   ├── plantasks.js   a plan's tasks, and which of them may run at once
 │   ├── handoff.js     a stage agent's report and the user's answer, under .fankeel/build/task-<started>/
 │   └── profile.js     the project and machine profile: the standing answers to a gate
-├── scripts/           the command line, thin wrappers over lib/
+├── scripts/           the command line, thin wrappers over lib/. Five are not rowed below: map.js (writes .fankeel/map.md), layout.js (prints the half of this tree a listing can derive), survey.js (what already exists here, for the survey stage), residue.js (what is in the tree that nobody decided about) and upgrade.js (which migrations an older project still needs, and --apply for the safe one)
 │   ├── task.js        start a task, move its stage, note, pause, stand it down
 │   ├── orient.js      what is under this directory, before /fankeel asks anything
-│   ├── map.js         writes .fankeel/map.md
 │   ├── onboard.js     prints the onboarding checks, pass or fail; --full adds docs-check and drift
-│   ├── layout.js      prints the half of this tree a listing can derive
-│   ├── survey.js      what already exists here, for the survey stage
 │   ├── ledger.js      the build ledger: init, complete, groups, lint, brief
 │   ├── station.js     writes the station page, or serves it live; board.js checks a .board before it is handed on, weekly.js is the weekly report's command line
 │   ├── docs-check.js  every reference in the documents still resolves
 │   ├── docs-audit.js  which pages stopped being true, and which two disagree
-│   ├── residue.js     what is in the tree that nobody decided about
 │   ├── todo-check.js  whether the TODO entries are still an index
-│   ├── upgrade.js     which migrations an older project still needs, and --apply for the safe one
 │   └── version.js     the release number, in every place that carries it
 ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json
-└── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
+├── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
+├── CONTRIBUTING.md    the rules a change to fankeel keeps; it stands in for CLAUDE.md and AGENTS.md, which this repository does not have
+├── NOTICE.md          third-party licence notices for the copied icons (Lucide/Feather), which must ship with every copy
+├── README.md          what fankeel is, how to install it, and where to start reading
+├── knip.json          knip's entry and ignore lists, used to find unused files and exports
+└── package.json       name, version (version.js keeps it in step), MIT licence, and the test, test:fast and clean scripts
 ```

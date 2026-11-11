@@ -4,7 +4,7 @@ description: Interrupt the stage you are in and put one question to a stronger m
 argument-hint: "[the question, in one line]"
 version: 0.208.1
 status: current
-last_verified: 2026-10-28
+last_verified: 2026-11-11
 source_of_truth: scripts/judge.js
 ---
 
@@ -99,7 +99,7 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    background dispatch is 0 bytes, never the source. `--answer <path|->`
    takes the text directly; `record` refuses any answer with no `pick:` line.
 
-   After the filed line, `record` prints `plain:` and the judge's `## 白話`
+   After the filed line and its `index row:` line (or `no ## Judgements table` when the index has none), `record` prints `plain:` and the judge's `## 白話`
    section, cut at 600 characters (`PLAIN_MAX`, `lib/judgepage.js`), or
    `plain: none — …` when the answer has none. It prints `html: <path>` for every record; `node <plugin>/scripts/judge.js html
    <judgement.md>` draws that page again for a record already filed.

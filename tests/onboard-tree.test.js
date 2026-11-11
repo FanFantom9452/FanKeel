@@ -72,6 +72,14 @@ test('a tracked top-level entry the README tree does not list: fail tree-listing
   assert.match(run(tracked(project(DOCS))).out, /^pass tree-listing · /m);
 });
 
+test('a tracked entry listed past the 50th tree row still passes tree-listing', () => {
+  const names = Array.from({ length: 55 }, (_, i) => 'f' + String(i).padStart(2, '0') + '.js');
+  const rows = ['docs/', 'lib/', 'tests/'].concat(names).map((n, i, a) => (i === a.length - 1 ? '└── ' : '├── ') + n.padEnd(10) + ' a file that is here');
+  const extra = { 'README.md': ['# fixture', '', '## Layout', '', TICKS + 'text'].concat(rows, [TICKS, '']).join('\n') };
+  for (const n of names) extra[n] = '\n';
+  assert.match(run(tracked(project(DOCS, extra))).out, /^pass tree-listing · /m);
+});
+
 test('a tracked non-markdown file in a docs bucket is an info row and does not fail', () => {
   const r = run(tracked(project(DOCS, { 'docs/diagram.png': 'x' })));
   assert.match(r.out, /^info non-markdown · .*docs\/diagram\.png/m);

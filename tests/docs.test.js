@@ -830,6 +830,12 @@ test('unfiledOf is empty with no tree, the reading docs-audit always had', () =>
   assert.deepEqual(docs.unfiledOf(null, ['a/b.md']), []);
 });
 
+test('a root NOTICE.md and LICENSE.md are reference, not unfiled', () => {
+  const root = tree({ 'docs/guide.md': '# guide\n', 'NOTICE.md': '# n\n', 'LICENSE.md': '# l\n' });
+  docs.write(root, { buckets: [{ path: 'docs', role: 'reference' }] });
+  assert.deepEqual(docs.unfiledOf(docs.read(root).tree, ['docs/guide.md', 'NOTICE.md', 'LICENSE.md']), []);
+});
+
 // .fankeel/ is settings: prose.md (0.129.0) sat in no bucket and failed
 // onboard.js's unfiled check. A .fankeel/ page a bucket claims keeps its role.
 test('a markdown file under .fankeel/ with no bucket is settings, not an unfiled page', () => {
