@@ -140,6 +140,9 @@ test('agentRan reads the model and effort off an agent\'s transcript, the last l
     assert.deepEqual(agentRan([user, req('claude-sonnet-5-5', 'medium')].join('\n')), { model: 'claude-sonnet-5-5', effort: 'medium' });
     assert.deepEqual(agentRan([req('claude-sonnet-5-5', 'medium'), said('claude-opus-5-5', 'high')].join('\n')), { model: 'claude-opus-5-5', effort: 'high' });
     assert.deepEqual(agentRan([said('claude-sonnet-5-5', 'low'), said('<synthetic>', 'max'), 'not json', ''].join('\n')), { model: 'claude-sonnet-5-5', effort: 'low' });
+    // A later line that leaves a field out does not blank the one an earlier line named.
+    assert.deepEqual(agentRan([req('claude-sonnet-5-5', 'medium'), said('claude-opus-5-5')].join('\n')), { model: 'claude-opus-5-5', effort: 'medium' });
+    assert.deepEqual(agentRan([req('claude-sonnet-5-5', 'medium'), req(undefined, 'high')].join('\n')), { model: 'claude-sonnet-5-5', effort: 'high' });
     assert.equal(agentRan(user), null);
     assert.equal(agentRan(''), null);
 });
