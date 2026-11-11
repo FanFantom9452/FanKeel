@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-10-30
-source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, lib/handoff.js, lib/plain.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js
+last_verified: 2026-11-12
+source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js
 ---
 
 # Which injected rule is enforced, and by what
@@ -77,11 +77,36 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | land.1 | Close the TODO entries only | none — prose only | `scripts/todo-check.js` | `scripts/record.js` write prints, after `filed:`, the `todo.js done` line for each entry the task named; nothing checks they ran. todo-check reports a TODO that is no longer an index. |
 | land.2 | Set last_verified on checked pages; | none — prose only | none | `scripts/map.js` rewrites the map when run; nothing checks that `last_verified` moved. |
 | land.3 | 做了什麼: one line per thing | none — prose only | none | — |
-| land.4 | Option one stands the task | none — prose only | none | `hooks/carry.js` offers an entry a `/clear` left active back on the next session's first prompt — a repair after the fact, not a refusal. |
-| land.5 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
-| land.6 | Read the fankeel-land skill on | none — prose only | none | — |
-| land.7 | Gate: 收工, open, record.js session | none — prose only | none | — |
-| land.8 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js`: no record, a red one, a fast one, or code changed since its sha. The output shape is not checked. |
+| land.4 | 還剩什麼: 收工清單, verbatim. | none — prose only | none | `scripts/task.js` writes the 收工清單 to `queued.sh` and prints each line when `task.js stage land` runs; nothing checks that the report copies it. |
+| land.5 | Option one stands the task | none — prose only | none | `hooks/carry.js` offers an entry a `/clear` left active back on the next session's first prompt — a repair after the fact, not a refusal. |
+| land.6 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
+| land.7 | Read the fankeel-land skill on | none — prose only | none | — |
+| land.8 | Gate: 收工, open, record.js session | none — prose only | none | — |
+| land.9 | Output: node {{SUITE}} --session <id> | `scripts/task.js` | none | The land verb refuses through blocker in `lib/suite.js`: no record, a red one, a fast one, or code changed since its sha. The output shape is not checked. |
 | land.when.land.archivePlan=true | A plan that chose an | none — prose only | none | — |
 | land.when.!land.archivePlan | A plan that chose an | none — prose only | none | — |
 | land.when.land.archivePlan=cited | A plan that chose an | `scripts/archive.js` | none | — |
+
+## 換站順序
+
+The order from one stage's last message to the next stage's first, and what holds each step. Why it is this order: [2026-11-11 plan handover](../../03-decisions/2026-11-11-plan-handover.md).
+
+| step | what happens | held by |
+|---|---|---|
+| plain | The four lines of the gate's `plain` — 做了什麼、結果、要你決定、還沒驗過或有風險 — printed in the same message, above the question. | `hooks/gate.js` refuses the question while the transcript does not show them (`plainUnprinted`); it reads the transcript again for up to 300ms before refusing, and refuses each text once. |
+| gate | The stage's gate, asked with AskUserQuestion. Once answered it is recorded as `gateAnswered: {stage, at}` by `registry.gateClose`. | `hooks/gate.js` checks the question; `hooks/resume.js` calls `registry.gateClose` when it is answered. |
+| handover | On the plan gate only — the design gate where the route has no plan — and not a second question: the gate's options are `Go to Build — 交棒，之後全部走 Recommended (Recommended)`, `Go to Build — 每站照問`, `Stay in Plan`, `暫停 Plan` (`HANDOVER_ASK` in `lib/stages.js`). The first writes a preanswer for every stage on the route and `handoverAt`; the second writes neither. | `hooks/resume.js` writes both when option one is the answer; `lib/handoff.js` takes `每站照問` as the gate's option two. |
+| stage | `task.js stage <next>` moves the task on and clears `gateAnswered`. | `scripts/task.js` refuses a later stage while `gateAnswered.stage` is not the stage the task is at: exit non-zero, stage unchanged. Back to an earlier stage, and `down`, are not held. |
+| hands | `task.js stage build` prints the hands question when the plan has a task the user does with their own hands; it is asked before the first dispatch and always carries `晚點做，記到收工清單 (Recommended)`. Chosen, each such task gets a TODO entry and a `later:` note, listed in `queued.sh` when land opens. | `hooks/gate.js` answers it after a handover when it is one single-choice question with exactly one option ending in `(Recommended)`. |
+
+### Handover, preanswer and away
+
+| | handover | preanswer | away |
+|---|---|---|---|
+| set by | the plan gate's first option | `task.js preanswer <stage>...` | `task.js away`, or the leaving question's third answer, `要離開，後面的站自己過` |
+| writes | a preanswer for every stage on the route, and `handoverAt` | a preanswer for the stages it names | a preanswer for the stages it names, else every stage on the route, and `leavingAt` |
+| stage gates | answered with the one label the report marks `(Recommended)` | the stages it names, answered the same way | answered the same way |
+| in-stage and hands questions | one single-choice question with exactly one `(Recommended)` option takes it; any other, and a judgement's question, is asked | asked | held, not asked, while `gate.station` is off: the turn ends, the session compacts, and the question is asked again at the user's next message |
+| push, delete, merge, launch, rules | `deny`, queued in `stopped`, the reason opening `fankeel: queued after the plan-gate handover` | `ask`, as before | `deny` and queued, the reason opening `fankeel: queued while you are away`; when both are set, this is the reason given |
+| cleared by | a new task, or `down`; not the user's next message | a new task, or `down` | the user's next message |
+| `queued.sh` | written when `task.js stage land` runs, with the `later:` notes, and the land report lists each line; the user's next message also writes it, then empties `stopped` | only the `later:` notes, written when `task.js stage land` runs | written at the user's next message, and when `task.js stage land` runs |
