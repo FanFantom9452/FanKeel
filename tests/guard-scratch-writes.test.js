@@ -72,3 +72,30 @@ test('a quoted string after node is still a context.js run; one elsewhere on the
     assert.equal(guard(root, 'grep -rn "node scripts/context.js" docs/', judge), null);
     assert.equal(guard(root, 'echo "node scripts/context.js"', judge), null);
 });
+
+// fix-10b: a directory change anywhere on the line, not only at a segment start,
+// moves where a later relative target lands.
+test('a read-only agent in its scratch is refused a cd-family word anywhere on the line', () => {
+    const root = project({});
+    fs.mkdirSync(scratch(root), { recursive: true });
+    const inScratch = Object.assign({ cwd: scratch(root) }, READER);
+    for (const command of [
+        'cd.. ; echo x > a.txt',
+        'cd\\tmp; echo x > a.txt',
+        'cd/tmp; echo x > a.txt',
+        'FOO=1 cd /tmp; echo x > a.txt',
+        'builtin cd /tmp; echo x > a.txt',
+        'command cd /tmp; echo x > a.txt',
+        'time cd /tmp; echo x > a.txt',
+        'if true; then cd /tmp; fi; echo x > a.txt',
+        'for d in /tmp; do cd $d; done; echo x > a.txt',
+        '! cd /tmp; echo x > a.txt',
+        'ls | % { cd /tmp; echo x > a.txt }',
+        'echo $(cd /tmp; echo x > a.txt)',
+        'eval cd /tmp; echo x > a.txt',
+        'c"d" /tmp; echo x > a.txt',
+        '"cd" /tmp; echo x > a.txt',
+        'builtin Set-Location C:/; echo x > a.txt',
+    ]) assert.equal((guard(root, command, inScratch) || {}).permissionDecision, 'deny', command);
+    assert.equal(guard(root, 'echo "cd is a word here" > notes.txt', inScratch), null);
+});
