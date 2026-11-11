@@ -126,6 +126,14 @@ test('a two-question gate is asked even with a pre-answer stored', () => {
     assert.equal(entry(root).preanswered, undefined);
 });
 
+test('a pre-answered gate after the handover logs gate/preanswer/answered in handover mode', () => {
+    const root = seed(Object.assign({ handoverAt: '2026-11-11T03:00:00.000Z' }, PRE));
+    report(root, LAND);
+    assert.equal(ask(root, LAND).hookSpecificOutput.permissionDecision, 'allow');
+    const rows = require('../lib/intercepts.js').read(root, new Date().toISOString().slice(0, 10));
+    assert.deepEqual(rows.map((r) => [r.hook, r.rule, r.decision, r.mode]), [['gate', 'preanswer', 'answered', 'handover']]);
+});
+
 test('a pre-answered gate goes out answered for an away user instead of held', () => {
     const root = seed(Object.assign({ leavingAt: Date.now() - 1000 }, PRE));
     report(root, LAND);
