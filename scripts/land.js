@@ -36,11 +36,16 @@ const ago = (ms) => (ms < 3600e3 ? Math.round(ms / 60e3) + 'm' : Math.round(ms /
 function procLines(root, data, where) {
     const procs = reap.processes(NODE).filter((p) => p.pid !== process.pid);
     const mine = reap.carrying(procs, [where, taskScratch(root, data)]);
-    reap.kill(mine);
-    const shut = new Set(mine.map((p) => p.pid));
-    const left = reap.carrying(procs, [root]).filter((p) => !shut.has(p.pid));
-    return mine.map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
-        .concat(left.map((p) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + (/station\.js"?\s+serve\b/.test(p.cmd) ? ' (shared station)' : '')));
+    const stuck = new Set();
+    for (const p of mine) {
+        try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') stuck.add(p.pid); }
+    }
+    const shut = new Set(mine.filter((p) => !stuck.has(p.pid)).map((p) => p.pid));
+    const left = reap.carrying(procs, [root]).filter((p) => !shut.has(p.pid) && !stuck.has(p.pid));
+    const leftLine = (p, note) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + note;
+    return mine.filter((p) => shut.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
+        .concat(mine.filter((p) => stuck.has(p.pid)).map((p) => leftLine(p, ' (could not close)')))
+        .concat(left.map((p) => leftLine(p, /station\.js"?\s+serve\b/.test(p.cmd) ? ' (shared station)' : '')));
 }
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
