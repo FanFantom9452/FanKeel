@@ -267,3 +267,28 @@ test('a shell or interpreter named by path, prefix or a rarer name still reads a
     for (const c of ['git commit -F - <<EOF\nrm\nEOF', 'node x.js <<EOF\nrm\nEOF', 'echo "a" | grep -c x', 'echo "rm -rf x" | grep sha'])
         both(c, null);
 });
+
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const tmp = require('./tmp.js');
+const { HANDOVER_PREFIX } = require('../lib/guard.js');
+
+test('handoverAt alone queues git push: deny, fankeel: queued, stopped carries queued:true', () => {
+    const sid = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const root = tmp('fankeel-guard-handover-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    const file = path.join(root, '.fankeel', 'sessions', sid + '.json');
+    fs.writeFileSync(file, JSON.stringify(Object.assign({ task: 't', stage: 'build', route: ['plan', 'build', 'verify', 'land'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(), handoverAt: '2026-11-11T03:00:00.000Z' }, PRE)) + '\n');
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'guard.js')], {
+        cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+        input: JSON.stringify({ session_id: sid, cwd: root, tool_name: 'Bash', tool_input: { command: 'git push origin main', description: 'push' } }),
+    });
+    const out = JSON.parse(r.stdout).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.ok(out.permissionDecisionReason.startsWith('fankeel: queued'));
+    assert.ok(out.permissionDecisionReason.startsWith(HANDOVER_PREFIX));
+    const stopped = JSON.parse(fs.readFileSync(file, 'utf8')).stopped;
+    assert.equal(stopped[stopped.length - 1].queued, true);
+});

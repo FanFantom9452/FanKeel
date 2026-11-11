@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyUnder, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -122,6 +122,11 @@ function main(raw) {
     const mine = registry.readSession(root, payload.session_id);
     const shell = SHELL_TOOLS.has(payload.tool_name);
     const command = (payload.tool_input && payload.tool_input.command) || '';
+    let ownScratch = null;
+    try {
+        ownScratch = shell && mine ? scratchDir(root, withCheckout(root, mine, registry.launchRoot(payload)), payload.session_id) : null;
+    } catch (e) { /* no scratch: nothing is exempt */ }
+    const scratchOnly = (cmd) => Boolean(ownScratch) && writesOnlyUnder(cmd, ownScratch, payload.cwd || root);
     // A second matcher, `Bash|PowerShell`, checked before the collision guard
     // below: seven named read-only agent types (READ_ONLY_AGENTS) are denied a command that writes,
     // regardless of `guard` mode — this is about a read-only contract, not
@@ -134,7 +139,7 @@ function main(raw) {
         // whether this is a subagent at all, the type says whether it is a
         // read-only one. docs/subagents.md quotes Claude Code's own wording
         // on the field to use — search it for "offered one".
-        if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command)) {
+        if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {
             refuse('fankeel: this is a subagent call (agent_id is set) with the '
                 + 'read-only agent_type ' + payload.agent_type + ', and this command writes to disk. '
                 + 'Redirect to /dev/null (or $null), or ask for a fankeel-verifier if the result needs '
@@ -201,7 +206,7 @@ function main(raw) {
         // Write are refused there; a `sed -i` or a redirect is the same write
         // by another tool. `agent_id` absent is the main thread. A profile
         // that cannot be read lets the command through.
-        if (!payload.agent_id && writesFiles(command)) {
+        if (!payload.agent_id && writesFiles(command) && !scratchOnly(command)) {
             let controlled = false;
             try {
                 controlled = controlling(mine.stage, profileLib.profileFor(root, mine).values);
@@ -221,7 +226,7 @@ function main(raw) {
         // stop is a deny, and the entry is queued for the list they are shown
         // when back (hooks/inject.js); the scan's own deny still wins.
         const input = payload.tool_input || {};
-        const away = Boolean(stop) && Number.isFinite(mine.leavingAt);
+        const away = Boolean(stop) && (Number.isFinite(mine.leavingAt) || registry.handedOver(mine));
         const decision = away ? 'deny' : 'ask';
         const emitted = emitCommit(root, mine, payload, stop, decision, hit);
         if (!emitted && stop) {
@@ -289,7 +294,7 @@ function main(raw) {
             stop = preanswerFileStop(mine, targetOf(payload));
         } catch (e) { /* housekeeping: the edit goes to the user's own rules */ }
         if (stop) {
-            const away = Number.isFinite(mine.leavingAt);
+            const away = Number.isFinite(mine.leavingAt) || registry.handedOver(mine);
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: away ? 'deny' : 'ask', permissionDecisionReason: stop } }));
             intercept('rules', away ? 'queued' : 'ask', { digest: payload.tool_name + ' ' + targetOf(payload) });
             if (away) {
