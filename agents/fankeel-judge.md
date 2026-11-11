@@ -122,9 +122,10 @@ of `docs/90-agent/reference/plain-language.md`. `judge.js record` prints this
 section back to the session as the reply's body, cut at 600 characters
 (`PLAIN_MAX`, `lib/judgepage.js`), so it is what the user reads first.
 
-Where the brief says `html: yes`, the summary may carry one ```chartroom
-fence — a board in `lib/chartroom/`'s line format, one JSON object a line —
-and `judge.js record` draws it into the HTML page it writes beside the record.
+The summary may carry one ```chartroom fence — a board in
+`lib/chartroom/`'s line format, one JSON object a line — and
+`judge.js record` always draws the HTML page it writes beside the record, the
+fence included.
 
 Then a section headed exactly:
 

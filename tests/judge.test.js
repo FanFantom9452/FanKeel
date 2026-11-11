@@ -191,7 +191,7 @@ test('the judge writes a ## 白話 section, and the ask skill relays record\'s p
     const agent = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-judge.md'), 'utf8');
     const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
     assert.match(agent, /^## 白話$/m);
-    assert.match(agent, /html: yes/);
+    assert.ok(!/Where the brief says `html: yes`/.test(agent), 'the judge still makes the page conditional on html: yes');
     assert.match(agent, /```chartroom/);
     assert.match(skill, /html: <path>/);
     assert.match(skill, /plain:/);

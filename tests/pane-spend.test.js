@@ -35,3 +35,26 @@ test('a request written on several lines counts once, its last line winning', as
     const s = agentSpend([line('q', 'claude-sonnet-5-5', 10000, 0, 0), line('q', 'claude-sonnet-5-5', 10000, 0, 0)].join('\n'));
     assert.equal(s.written, 10000);
 });
+
+const loadStatus = () => import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-status.ts')).href);
+const NOW = Date.parse('2026-10-11T00:00:00.000Z');
+const spend = { peak: 214000, usd: 2.5, written: 1000000 };
+const statusBase = { id: 'f0a58f35-ae39-4954-89d6-e0b9129a4082', entry: { task: 't', stage: 'build', active: true, route: ['build'] }, others: [], plan: null, cols: 80, room: 80, now: NOW };
+const rowText = (r) => r.segs.map((s) => s.text).join('');
+
+test('a task row whose agent has a spend ends with ctx, dollars and the rewrite mark, not the token count', async () => {
+    const { statusRows } = await loadStatus();
+    const plan = { name: 'p', done: [], tasks: [{ n: 1, name: 'one', user: false, dispatch: 'implementer, sonnet' }] };
+    const agents = [{ id: 'a1', title: 'Task 1: one', type: 'fankeel:fankeel-implementer', model: 'sonnet 5.5', effort: 'medium', at: NOW - 7 * 60000, end: null, tokens: 800, spend, kids: [] }];
+    const rows = statusRows({ ...statusBase, plan, agents }).filter((r) => r.block === 'tasks' && r.segs.length).map(rowText);
+    assert.ok(rows[1].endsWith(' · ctx 214k · $2.50 ♻×4.7'), rows[1]);
+    assert.ok(!rows[1].includes('800'), rows[1]);
+});
+
+test('an agents-tree node with a spend shows the same label after the minutes, not the token count', async () => {
+    const { statusRows } = await loadStatus();
+    const root = { id: 'b1', title: 'build agent', type: '', model: 'sonnet 5.5', effort: 'medium', at: NOW - 10 * 60000, end: null, tokens: 800, spend, kids: [] };
+    const rows = statusRows({ ...statusBase, agents: [root] }).filter((r) => r.block === 'agents' && r.segs.length).map(rowText);
+    assert.ok(rows[1].endsWith(' · 10 分 · ctx 214k · $2.50 ♻×4.7'), rows[1]);
+    assert.ok(!rows[1].includes('800'), rows[1]);
+});
