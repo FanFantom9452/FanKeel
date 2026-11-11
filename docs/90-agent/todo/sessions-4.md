@@ -2,7 +2,12 @@
 label: sessions
 title: sessions --waits 等待報表
 description: 擱置，要用時再做：內文存算法，照寫一個 build task
-state: decision
+state: done
+done:
+  at: 2026-11-11
+  sha: 342413a35
+  disposition: done
+  session: ad5edafe-012e-4fb5-acc8-6138b93e92ab
 ---
 
 擱置。來源同上判決第四節 C 與第五節；現在不做因為非 .md 變動就要升版並重跑測試。

@@ -5,7 +5,7 @@ last_verified: 2026-11-11
 
 # build 階段是否平行到最快：2026-11-01 起的實測
 
-一句話：否，但慢的不是平行度——屬 2026-10-18 簡報的 **A**：除 patrol 外（最寬組 6、同時最多 5，因 8、9 標 `in-session`），每場 build 的「同時最多」都等於 plan 允許的最寬組，牆鐘卻有 156.3 分鐘耗在預答關卡下守門要 implementer 等人核准（station-accounts 佔 build 視窗 46%，patrol 佔 78%），另有一處 C 型假相依（`''` 被當成介面名）讓兩個 task 晚派約 23 分。
+一句話：否，但慢的不是平行度——屬 2026-10-18 簡報的 **A**：除 patrol 與 todo-patrol-5 外（patrol：最寬組 6、同時最多 5，因 8、9 標 `in-session`；todo-patrol-5：最寬組 5、同時最多 4，因任務 5 標 `user`），每場 build 的「同時最多」都等於 plan 允許的最寬組，牆鐘卻有 156.3 分鐘耗在預答關卡下守門要 implementer 等人核准（station-accounts 佔 build 視窗 46%，patrol 佔 78%），另有一處 C 型假相依（`''` 被當成介面名）讓兩個 task 晚派約 23 分。
 
 ## 怎麼量的
 

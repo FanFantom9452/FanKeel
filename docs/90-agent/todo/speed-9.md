@@ -1,7 +1,7 @@
 ---
 label: speed
 title: Interfaces 字面值不造假相依
-description: lib/plantasks.js 的 ticked 把 Consumes/Produces 散文裡的 `''`、`null`、`git` 當成識別字，兩個無關 task 因此被判相依
+description: plantasks 的 ticked 把 Consumes/Produces 散文裡的 `''`、`null`、`git` 當成識別字，兩個無關 task 因此被判相依
 state: ready
 ---
 
