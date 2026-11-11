@@ -1,0 +1,57 @@
+'use strict';
+
+// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1: the CLI summary
+// of the intercept log, the same summary() the station reads.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const tmp = require('./tmp.js');
+const lib = require('../lib/intercepts.js');
+const { main, interceptsReport } = require('../scripts/sessions.js');
+
+const A = 'aaaaaaaa-0000-4000-8000-000000000001';
+const B = 'bbbbbbbb-0000-4000-8000-000000000002';
+function project() {
+    const root = tmp('fankeel-sessions-intercepts-');
+    fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+    const row = (o) => lib.record(root, Object.assign({ at: '2026-11-11T03:00:00.000Z', session: A, task: 'task-20261111T131810', agent: '', stage: 'build', hook: 'guard', rule: 'delete', decision: 'ask', digest: 'rm -rf src', mode: 'preanswer' }, o));
+    row({}); row({ decision: 'queued' }); row({ hook: 'gate', rule: 'plain-unprinted', decision: 'deny', session: B, task: '' });
+    return root;
+}
+
+test('one line per hook and rule, then the total', async () => {
+    const root = project();
+    const out = await main(['--intercepts', '--root', root, '--since', '2026-11-11']);
+    assert.deepEqual(out.split('\n'), ['guard  delete  2  ask=1,queued=1', 'gate  plain-unprinted  1  deny=1', 'total 3']);
+});
+
+test('the total equals the line count of the day file', async () => {
+    const root = project();
+    const text = fs.readFileSync(path.join(lib.dirFor(root), '2026-11-11.jsonl'), 'utf8');
+    const out = await main(['--intercepts', '--root', root]);
+    assert.equal(out.split('\n').pop(), 'total ' + text.trim().split('\n').length);
+});
+
+test('--session and --task narrow it', () => {
+    const root = project();
+    assert.equal(interceptsReport(root, { session: A }).split('\n').pop(), 'total 2');
+    assert.equal(interceptsReport(root, { task: 'task-20261111T131810' }).split('\n').pop(), 'total 2');
+    assert.equal(interceptsReport(root, { task: '' }).split('\n').pop(), 'total 1');
+});
+
+test('--until is inclusive; a day before the log is empty', async () => {
+    const root = project();
+    assert.equal((await main(['--intercepts', '--root', root, '--until', '2026-11-11'])).split('\n').pop(), 'total 3');
+    assert.equal(await main(['--intercepts', '--root', root, '--until', '2026-11-10']), '沒有攔截');
+});
+
+test('empty prints one line; unreadable says so', async () => {
+    const empty = tmp('fankeel-sessions-intercepts-empty-');
+    fs.mkdirSync(path.join(empty, '.fankeel'), { recursive: true });
+    assert.equal(await main(['--intercepts', '--root', empty]), '沒有攔截');
+    fs.mkdirSync(path.join(empty, '.fankeel', 'build'), { recursive: true });
+    fs.writeFileSync(path.join(empty, '.fankeel', 'build', 'intercepts'), 'x');
+    assert.match(await main(['--intercepts', '--root', empty]), /^攔截日誌讀不到：/);
+});

@@ -148,12 +148,35 @@ function waitsReport(mainWaits, subWaits, counts) {
 function parseArgs(argv) {
   const { values } = parseArgv({
     args: argv, strict: false, allowPositionals: true,
-    options: { 'config-dir': { type: 'string' }, project: { type: 'string' }, since: { type: 'string' }, breakdowns: { type: 'boolean' }, waits: { type: 'boolean' } },
+    options: {
+      'config-dir': { type: 'string' }, project: { type: 'string' }, since: { type: 'string' }, breakdowns: { type: 'boolean' }, waits: { type: 'boolean' },
+      intercepts: { type: 'boolean' }, until: { type: 'string' }, session: { type: 'string' }, task: { type: 'string' }, root: { type: 'string' },
+    },
   });
   const configDir = values['config-dir'] || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   const since = values.since ? Date.parse(values.since) : null;
   if (Number.isNaN(since)) throw new Error('--since takes a date, YYYY-MM-DD.');
-  return { configDir, project: values.project || null, since, breakdowns: Boolean(values.breakdowns), waits: Boolean(values.waits) };
+  if (values.until && Number.isNaN(Date.parse(values.until))) throw new Error('--until takes a date, YYYY-MM-DD.');
+  // `--task ''` stays '' (the rows with no task); no --task at all is null, no filter.
+  return {
+    configDir, project: values.project || null, since, breakdowns: Boolean(values.breakdowns), waits: Boolean(values.waits),
+    intercepts: Boolean(values.intercepts), sinceDay: values.since || null, untilDay: values.until || null,
+    session: values.session || null, task: values.task == null ? null : values.task, root: values.root || null,
+  };
+}
+
+// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1: the intercept
+// log by hook and rule, from lib/intercepts.js summary() — the one the station reads.
+function interceptsReport(root, opts) {
+  const { summary, DECISIONS } = require('../lib/intercepts.js');
+  const o = opts || {};
+  const s = summary(root, { since: o.since || null, until: o.until || null, session: o.session || null, task: o.task == null ? null : o.task });
+  if (s.error) return '攔截日誌讀不到：' + s.error;
+  if (!s.total) return '沒有攔截';
+  const lines = s.byRule.map((g) => g.hook + '  ' + g.rule + '  ' + g.n + '  '
+    + DECISIONS.filter((d) => g.decisions[d]).map((d) => d + '=' + g.decisions[d]).join(','));
+  lines.push('total ' + s.total);
+  return lines.join('\n');
 }
 
 function dirFor({ configDir, project }) {
@@ -297,6 +320,10 @@ function percentile(arr, p) {
 
 async function main(argv) {
   const opts = parseArgs(argv);
+  if (opts.intercepts) {
+    const root = opts.root || require('../lib/registry.js').findStateRoot(process.cwd()) || process.cwd();
+    return interceptsReport(root, { since: opts.sinceDay, until: opts.untilDay, session: opts.session, task: opts.task });
+  }
   const dir = dirFor(opts);
   const files = fs.readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isFile() && d.name.endsWith('.jsonl'))
@@ -358,4 +385,4 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((s) => process.stdout.write(s + '\n'));
 }
 
-module.exports = { parseArgs, dirFor, percentile, processFile, main, kindOf, waitsOf, summariseWaits, waitsReport };
+module.exports = { parseArgs, dirFor, percentile, processFile, main, kindOf, waitsOf, summariseWaits, waitsReport, interceptsReport };
