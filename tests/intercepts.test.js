@@ -202,3 +202,71 @@ test('stop: a block is one row', () => {
     assert.equal(rows.length, 1);
     assert.deepEqual([rows[0].rule, rows[0].decision], ['judgement-reply', 'block']);
 });
+
+// Fix round 1: one test per guard intercept site the tests above do not reach.
+const { execFileSync } = require('node:child_process');
+const cfgFree = () => ({ configDir: tmp('fankeel-intercepts-cfg-') });
+function stagedSensitive(root, mode) {
+    const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' });
+    git('init', '-q');
+    fs.writeFileSync(path.join(root, '.fankeel', '.gitignore'), 'sessions/\nsensitive.txt\nprofile.json\nbuild/\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'sensitive.txt'), 'ACME\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'sensitive.mode': mode }));
+    fs.writeFileSync(path.join(root, 'plan.md'), 'ship it to acme\n');
+    git('add', 'plan.md');
+}
+const brief = (rows) => rows.map((x) => [x.hook, x.rule, x.decision, x.mode]);
+
+test('commit: a blocking scan is one sensitive deny row; a pre-answered stop it carries is one row named for the stop', () => {
+    const block = seeded(cfgFree());
+    stagedSensitive(block, 'block');
+    hook('guard', block, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+    assert.deepEqual(brief(lines(block)), [['guard', 'sensitive', 'deny', 'present']]);
+
+    const away = seeded(Object.assign(cfgFree(), PRE, { leavingAt: Date.now() }));
+    stagedSensitive(away, 'warn');
+    const a = hook('guard', away, { tool_name: 'Bash', tool_input: { command: 'git commit -m x && git push origin main' } });
+    assert.match(a.stdout, /"permissionDecision":"deny"/);
+    assert.deepEqual(brief(lines(away)), [['guard', 'push', 'queued', 'away']]);
+
+    const here = seeded(Object.assign(cfgFree(), PRE));
+    stagedSensitive(here, 'warn');
+    hook('guard', here, { tool_name: 'Bash', tool_input: { command: 'git commit -m x && git push origin main' } });
+    assert.deepEqual(brief(lines(here)), [['guard', 'push', 'ask', 'preanswer']]);
+});
+
+test('profile Edit while pre-answered: queued with leavingAt, ask without, one rules row each', () => {
+    const edit = (root) => hook('guard', root, { tool_name: 'Edit', agent_id: 'a1', agent_type: 'general-purpose', tool_input: { file_path: path.join(root, '.fankeel', 'profile.json'), old_string: 'a', new_string: 'b' } });
+    const away = seeded(Object.assign(cfgFree(), PRE, { leavingAt: Date.now() }));
+    assert.match(edit(away).stdout, /"permissionDecision":"deny"/);
+    assert.deepEqual(brief(lines(away)), [['guard', 'rules', 'queued', 'away']]);
+    const here = seeded(Object.assign(cfgFree(), PRE));
+    assert.match(edit(here).stdout, /"permissionDecision":"ask"/);
+    assert.deepEqual(brief(lines(here)), [['guard', 'rules', 'ask', 'preanswer']]);
+});
+
+test('collision: an edit onto another live session’s claim is one claim row; an unclaimed edit writes none', () => {
+    const root = seeded(cfgFree());
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', 'bbbbbbbb-0000-4000-8000-000000000002.json'), JSON.stringify({
+        task: 'other', stage: 'build', active: true, claims: ['x.txt'], started: new Date().toISOString(), updated: new Date().toISOString(),
+    }) + '\n');
+    // An empty config dir: liveness cannot be measured, so every active claim blocks (lib/live.js).
+    const edit = (file) => spawnSync(process.execPath, [path.join(HOOKS, 'guard.js')], {
+        cwd: root, encoding: 'utf8',
+        input: JSON.stringify({ session_id: SID, cwd: root, agent_id: 'a1', agent_type: 'general-purpose', tool_name: 'Edit', tool_input: { file_path: path.join(root, file) } }),
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-intercepts-live-') }),
+    });
+    edit('y.txt');
+    assert.deepEqual(lines(root), []);
+    assert.match(edit('x.txt').stdout, /"permissionDecision":"ask"/);
+    const rows = lines(root);
+    assert.deepEqual(brief(rows), [['guard', 'claim', 'ask', 'present']]);
+    assert.match(rows[0].digest, /^Edit .*x\.txt$/);
+});
+
+test('hard stop while away: rm -rf src is one queued row in away mode', () => {
+    const root = seeded(Object.assign(cfgFree(), PRE, { leavingAt: Date.now() }));
+    const r = hook('guard', root, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' } });
+    assert.match(r.stdout, /"permissionDecision":"deny"/);
+    assert.deepEqual(brief(lines(root)), [['guard', 'delete', 'queued', 'away']]);
+});
