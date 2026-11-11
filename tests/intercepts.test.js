@@ -105,3 +105,100 @@ test('ruleOf names the refusal from its words', () => {
     assert.equal(lib.ruleOf('fankeel: already awaiting a1 — another await'), 'one-await');
     assert.equal(lib.ruleOf('something new'), 'other');
 });
+
+const { spawnSync } = require('node:child_process');
+const HOOKS = path.join(__dirname, '..', 'hooks');
+
+function seeded(over) {
+    const root = tmp('fankeel-intercepts-hook-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify(Object.assign({
+        task: 't', stage: 'build', route: ['plan', 'build', 'verify', 'land'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(),
+    }, over)) + '\n');
+    return root;
+}
+function hook(name, root, payload) {
+    return spawnSync(process.execPath, [path.join(HOOKS, name + '.js')], {
+        cwd: root, encoding: 'utf8', input: JSON.stringify(Object.assign({ session_id: SID, cwd: root }, payload)),
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    });
+}
+const lines = (root) => {
+    try {
+        return fs.readdirSync(lib.dirFor(root)).flatMap((n) => fs.readFileSync(path.join(lib.dirFor(root), n), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+    } catch (e) { return []; }
+};
+const PRE = { preanswer: { answers: { build: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
+
+test('guard: rm -rf src while pre-answered writes exactly one row; a command let through writes none', () => {
+    const root = seeded(PRE);
+    const r = hook('guard', root, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' } });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /"permissionDecision":"ask"/);
+    const rows = lines(root);
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0].hook, rows[0].rule, rows[0].decision, rows[0].mode, rows[0].task], ['guard', 'delete', 'ask', 'preanswer', 'task-20260919T093012']);
+    hook('guard', root, { tool_name: 'Bash', tool_input: { command: 'git status' } });
+    assert.equal(lines(root).length, 1);
+});
+
+test('guard: a log that cannot be written leaves stdout and exit code as they were', () => {
+    const plain = seeded(PRE);
+    const blocked = seeded(PRE);
+    fs.mkdirSync(path.join(blocked, '.fankeel', 'build'), { recursive: true });
+    fs.writeFileSync(path.join(blocked, '.fankeel', 'build', 'intercepts'), 'a file');
+    const a = hook('guard', plain, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' } });
+    const b = hook('guard', blocked, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' } });
+    assert.equal(b.stdout, a.stdout);
+    assert.equal(b.status, a.status);
+});
+
+test('no .fankeel at all: the hook creates nothing', () => {
+    const bare = tmp('fankeel-intercepts-none-');
+    hook('guard', bare, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' }, agent_id: 'a1', agent_type: 'fankeel-reader' });
+    assert.equal(fs.existsSync(path.join(bare, '.fankeel')), false);
+});
+
+test('refuse(): a read-only agent writing is one deny row named read-only-agent', () => {
+    const root = seeded({});
+    hook('guard', root, { tool_name: 'Bash', agent_id: 'a1', agent_type: 'fankeel-reader', tool_input: { command: 'echo x > a.txt' } });
+    const rows = lines(root);
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0].rule, rows[0].decision, rows[0].agent], ['read-only-agent', 'deny', 'fankeel-reader']);
+});
+
+test('every row carries the session task, or an empty string with no task', () => {
+    const root = seeded(PRE);
+    hook('guard', root, { tool_name: 'Bash', tool_input: { command: 'rm -rf src' } });
+    assert.equal(lines(root)[0].task, 'task-20260919T093012');
+    const none = seeded({ active: false, started: undefined });
+    hook('guard', none, { tool_name: 'Bash', agent_id: 'a1', agent_type: 'fankeel-reader', tool_input: { command: 'echo x > a.txt' } });
+    assert.equal(lines(none)[0].task, '');
+});
+
+test('stop: an open stage refused is one idle-stage row', () => {
+    const root = seeded({});
+    const transcript = path.join(root, 't.jsonl');
+    fs.writeFileSync(transcript, JSON.stringify({ type: 'user', message: { role: 'user', content: 'hi' } }) + '\n');
+    const r = hook('stop', root, { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'done' });
+    assert.match(r.stdout, /"decision":"block"/);
+    const rows = lines(root).filter((x) => x.hook === 'stop');
+    assert.deepEqual(rows.map((x) => [x.rule, x.decision]), [['idle-stage', 'block']]);
+});
+
+// No active task: lib/stop.js never refuses one, so the block is the judgement reply's.
+test('stop: a block is one row', () => {
+    const root = seeded({ active: false });
+    const transcript = path.join(root, 't.jsonl');
+    const record = 'fankeel — judgement filed: x.md\n\nreply:\njudged: Which?\nmodel: m\nfiled: x.md\n\n選 b。';
+    fs.writeFileSync(transcript, [
+        JSON.stringify({ type: 'user', message: { role: 'user', content: '/fankeel-ask x' } }),
+        JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: record }] } }),
+    ].join('\n') + '\n');
+    const r = hook('stop', root, { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'done' });
+    assert.match(r.stdout, /"decision":"block"/);
+    const rows = lines(root).filter((x) => x.hook === 'stop');
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0].rule, rows[0].decision], ['judgement-reply', 'block']);
+});

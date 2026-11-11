@@ -28,7 +28,7 @@ const { askReplyReason } = require('../lib/askreply.js');
 const fs = require('node:fs');
 const hookusage = require('../lib/hookusage.js');
 const timing = require('../lib/timing.js');
-const { run, parse } = require('../lib/hook.js');
+const { run, parse, intercept } = require('../lib/hook.js');
 
 const HOLD_DEFAULT = 1800;
 
@@ -88,12 +88,15 @@ function main(raw) {
     } catch (e) { /* housekeeping */ }
     if (payload.stop_hook_active !== true) {
         let reason = refusal(mine, payload.transcript_path);
+        let rule = reason ? 'idle-stage' : null;
         // judge-12: a turn that filed a judgement reports it in record's block.
         if (!reason) {
             try { reason = askReplyReason(payload.transcript_path, payload.last_assistant_message); } catch (e) { /* housekeeping */ }
+            if (reason) rule = 'judgement-reply';
         }
         if (reason) {
             process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+            intercept(rule, 'block', { digest: reason });
             return;
         }
     }

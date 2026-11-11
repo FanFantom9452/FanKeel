@@ -19,7 +19,7 @@ const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
 const { caseOfPrompt, withCheckout, liveAwait, dirFor, scratchDir } = require('../lib/handoff.js');
-const { run, parse, refuse } = require('../lib/hook.js');
+const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
 // The tool names the controlled-stage matcher below cares about. A module
@@ -89,7 +89,7 @@ function inScratch(root, dir, file) {
 // docs/90-agent/plans/2026-09-30-init-design.md §2c: every `git commit` that
 // passes through Claude Code, in a task or not. A regex on the command is all
 // any other shell call pays; git runs only for a commit.
-function emitCommit(root, mine, payload, stop, decision = 'ask') {
+function emitCommit(root, mine, payload, stop, decision = 'ask', hit = null) {
     if (payload.tool_name === 'Monitor') return;
     const command = (payload.tool_input && payload.tool_input.command) || '';
     if (!isCommit(command)) return;
@@ -106,6 +106,10 @@ function emitCommit(root, mine, payload, stop, decision = 'ask') {
     // A warn-mode verdict carries no decision and must not swallow the pre-answer ask: one output holds both.
     if (stop && !verdict.permissionDecision) verdict = Object.assign({}, verdict, { permissionDecision: decision, permissionDecisionReason: stop });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: verdict }));
+    if (verdict.permissionDecision === 'ask' || verdict.permissionDecision === 'deny') {
+        const ours = stop && verdict.permissionDecisionReason === stop;
+        intercept(ours ? hit : 'sensitive', ours && verdict.permissionDecision === 'deny' ? 'queued' : verdict.permissionDecision, { reason: verdict.permissionDecisionReason });
+    }
     // 'ask' when the pre-answer stop is the output, ask or queued deny; true when the scan's own verdict is.
     return stop && verdict.permissionDecisionReason === stop ? 'ask' : true;
 }
@@ -219,9 +223,10 @@ function main(raw) {
         const input = payload.tool_input || {};
         const away = Boolean(stop) && Number.isFinite(mine.leavingAt);
         const decision = away ? 'deny' : 'ask';
-        const emitted = emitCommit(root, mine, payload, stop, decision);
+        const emitted = emitCommit(root, mine, payload, stop, decision, hit);
         if (!emitted && stop) {
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: stop } }));
+            intercept(hit, away ? 'queued' : 'ask', { digest: command });
         }
         if (hit && (!emitted || emitted === 'ask')) {
             const extra = away
@@ -286,6 +291,7 @@ function main(raw) {
         if (stop) {
             const away = Number.isFinite(mine.leavingAt);
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: away ? 'deny' : 'ask', permissionDecisionReason: stop } }));
+            intercept('rules', away ? 'queued' : 'ask', { digest: payload.tool_name + ' ' + targetOf(payload) });
             if (away) {
                 try {
                     const extra = { cwd: payload.cwd, head: payload.cwd ? headAt(payload.cwd) : null, queued: true };
@@ -343,6 +349,7 @@ function main(raw) {
             permissionDecisionReason: verdict.reason,
         },
     }));
+    if (verdict.decision === 'ask' || verdict.decision === 'deny') intercept('claim', verdict.decision, { digest: payload.tool_name + ' ' + file });
 }
 
 // build-4: a controlled build's brain dispatch is noted with what its prompt
