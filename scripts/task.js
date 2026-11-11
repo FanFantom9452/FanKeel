@@ -852,7 +852,7 @@ function handsLines(root, data) {
     if (!mine.length) return null;
     return ['hands — ' + posix(path.relative(projectRoot, plan)) + ':']
         .concat(mine.map((t) => '  Task ' + t.n + ' — ' + (t.dispatchNote || t.name)))
-        .concat(['Ask the user now, before the first dispatch: after the other tasks and before build\'s gate, in this session with them (Recommended); they do it first and say when; or skip, each becoming a TODO entry. Then `task.js note "hands: <the answer>"`.']);
+        .concat(['Ask the user now, before the first dispatch: after the other tasks and before build\'s gate, in this session with them; they do it first and say when; or 晚點做，記到收工清單 (Recommended) — each a TODO entry (`todo.js new`) and a `task.js note "later: Task <n> — <what>"`, listed on the 收工清單 when land opens. Then `task.js note "hands: <the answer>"`.']);
 }
 
 // Leaving build on a route with no plan there is no ledger, so the render
@@ -1053,6 +1053,18 @@ function cmdStage(root, opts) {
             const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
             const filed = require('./record.js').fileStageReport({ projectRoot, report: leaving, slug: path.basename(path.dirname(leaving)), stage: from });
             if (filed) line += NL + filed;
+        } catch (e) { /* housekeeping: the stage has changed */ }
+    }
+    // docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: the 收工清單
+    // goes down before land's gate, beside hooks/inject.js's queued.sh.
+    if (name === 'land') {
+        try {
+            const dir = require('../lib/handoff.js').dirFor(root, data);
+            if (dir) {
+                const queuedLib = require('../lib/queued.js');
+                const file = path.join(dir, 'queued.sh');
+                line += NL + queuedLib.landLines(file, queuedLib.writeLandList(file, data, require('../lib/guard.js').headAt));
+            }
         } catch (e) { /* housekeeping: the stage has changed */ }
     }
     line += NL + effortHint(data.class || classForRoute(route), name);
