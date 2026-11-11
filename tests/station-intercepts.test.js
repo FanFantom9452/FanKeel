@@ -110,3 +110,28 @@ test('今日攔截 counts today\'s lines on every shown root, less a hidden proj
     assert.equal(parse(station.serialize(fixture(LINES).model, {})).gates.todayIntercepts, 3);
     assert.equal(parse(station.serialize(fixture(LINES, { hideB: true }).model, {})).gates.todayIntercepts, 2);
 });
+
+// Task 4: the whole path — gather, serialize, the session page — and the design's
+// product check, station half: a session's station total equals the CLI's.
+const { execFileSync } = require('node:child_process');
+const stationPage = require('./station-module.js').page;
+
+test('the served session row draws 攔截: no ledger file is 沒有攔截, not 攔截日誌讀不到', () => {
+    const S = parse(station.serialize(fixture(null).model, {}));
+    const row = S.sessions.find((s) => s.id === A);
+    const html = stationPage(['session-page.js'], S).M['session-page.js'].page(row, null, { tab: 'timeline', names: {} });
+    assert.match(html, /data-block="intercepts"/);
+    assert.match(html, /沒有攔截/);
+    assert.doesNotMatch(html, /攔截日誌讀不到/);
+});
+
+test('the station total for a session equals sessions.js --intercepts --session <id>', () => {
+    const { r, cfg, model } = fixture(LINES);
+    const row = parse(station.serialize(model, {})).sessions.find((s) => s.id === A);
+    const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'sessions.js'), '--intercepts', '--session', A],
+        { cwd: r, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });
+    const m = /^total (\d+)\s*$/m.exec(out);
+    assert.ok(m, out);
+    assert.equal(row.intercepts.total, 2);
+    assert.equal(Number(m[1]), row.intercepts.total);
+});
