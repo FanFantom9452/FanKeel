@@ -45,9 +45,10 @@ test('a .qk-qh help tip shrinks to its text and stays inside its container @slow
     assert.ok(o.tw < o.qw - 20, 'tip stretched to the container: ' + JSON.stringify(o));
 });
 
-// settings-detail.css's @media(max-width:900px) .v9-help .v9-tip (right:-8px; width:min(330px,82vw)) keeps
-// an opened tip on screen. Tips are visibility:hidden until opened, so a hidden one never widens v9-page:
-// open every one and measure the tip itself.
+// This test guards the base rule at assets/station/settings-detail.css:93 (.v9-help .v9-tip, max-width:
+// min(380px,calc(100vw - 48px))), which clamps an opened tip at 390. The @media(max-width:900px) rule at
+// :267 is redundant at 390, so this test does not cover it. Tips are visibility:hidden until opened, so a
+// hidden one never widens v9-page: open every one and measure the tip itself.
 test('an opened .v9-tip stays inside a 390px viewport @slow', { skip }, () => {
     const got = probe({
         viewport: '390,800', css: CSS, body: html(),
