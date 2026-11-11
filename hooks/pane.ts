@@ -7,8 +7,8 @@ import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
 import { settle, remember, TAIL } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
-import { agentStart, agentTree, agentTokens, agentSpend, modelAlias } from './pane-agents.ts'
-import type { Spend } from './pane-agents.ts'
+import { agentRan, agentStart, agentTree, agentTokens, agentSpend, modelAlias } from './pane-agents.ts'
+import type { Ran, Spend } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
 import { bandRows } from './pane-band.ts'
 import type { Seg as BandSeg, BandInput } from './pane-band.ts'
@@ -293,7 +293,7 @@ const SUB_RETRY_MS = 10000
 // <configDir>/projects/<slug>/<session>/subagents (hooks/pane-agents.ts) and
 // the stops hooks/agent-end.js wrote. The session's directory is found by its
 // name under projects/ and kept; a meta, prefix or transcript file is read again only
-// when it moved. Anything unreadable is no agents.
+// when it moved, and the transcript gives the model and effort before the prefix file does. Anything unreadable is no agents.
 async function agentsOf($: EngineInterface, entry: Entry, id: string, root: string, cache: Cache, logged: Logged): Promise<AgentNode[]> {
   try {
     const started = Date.parse(String(entry.started))
@@ -338,9 +338,9 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       }
       return (hit.value as Record<string, unknown> | null) ?? null
     }
-    // The transcript's token count, first timestamp and the agent's spend, kept by its stamp: a running agent's file grows each request.
-    type Spent = { tokens: number | null; started: number | null; spend: Spend | null }
-    const none: Spent = { tokens: null, started: null, spend: null }
+    // The transcript's token count, first timestamp, spend and the model and effort it ran on, kept by its stamp: a running agent's file grows each request.
+    type Spent = { tokens: number | null; started: number | null; spend: Spend | null; ran: Ran | null }
+    const none: Spent = { tokens: null, started: null, spend: null, ran: null }
     const spent = async (name: string): Promise<Spent> => {
       const stamp = stamps.get(name)
       if (!stamp) return none
@@ -354,7 +354,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
         // Gone or locked between the listing and the read: nothing this tick, tried again the next.
         return none
       }
-      const value: Spent = { tokens: agentTokens(text), started: agentStart(text), spend: agentSpend(text) }
+      const value: Spent = { tokens: agentTokens(text), started: agentStart(text), spend: agentSpend(text), ran: agentRan(text) }
       cache.set(path, { stamp, value })
       return value
     }
@@ -362,8 +362,8 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
     for (const f of listed) {
       const m = /^agent-(.+)\.meta\.json$/.exec(f.name)
       if (!m || f.mtimeMs < started) continue
-      const { tokens, started: begun, spend } = await spent(`agent-${m[1]}.jsonl`)
-      files.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name), prefix: await read(`agent-${m[1]}.prefix.json`), tokens, started: begun, spend })
+      const { tokens, started: begun, spend, ran } = await spent(`agent-${m[1]}.jsonl`)
+      files.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name), prefix: await read(`agent-${m[1]}.prefix.json`), tokens, started: begun, spend, ran })
     }
     const ends = await readJson($, `${root}/.fankeel/build/agents-${id}.json`)
     const ended: Record<string, number> = {}

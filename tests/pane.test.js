@@ -1284,6 +1284,21 @@ test('a stopped agent\'s minutes run from its transcript\'s first timestamp, sin
     assert.ok(stop && stop.includes('· 9 分'), String(stop));
 });
 
+// The regression of 2026-11-11: an agent with no prefix file (Claude Code
+// 2.1.322 writes none) and a description with no title prefix read `? · ?`.
+test('an agent with no prefix file and no title prefix shows the model and effort its transcript names', async () => {
+    const hooks = await wired();
+    const { $, log, store } = agentRig();
+    store[SUBS + '/agent-stop1.jsonl'] = [
+        JSON.stringify({ type: 'api-request', timestamp: new Date(STARTED + 2000).toISOString(), version: '2.1.322', params: { model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } } }),
+        JSON.stringify({ type: 'assistant', timestamp: new Date(STARTED + 3000).toISOString(), version: '2.1.322', effort: 'medium', message: { model: 'claude-sonnet-5-5' } }),
+    ].join('\n');
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const stop = (await drawn(hooks, $)).find((l) => l.includes('checking it'));
+    assert.ok(stop && stop.includes('sonnet 5.5 · medium'), String(stop));
+});
+
 test('the agents head folds the agent rows away and opens them again', async () => {
     const hooks = await wired();
     const { $, log } = agentRig();

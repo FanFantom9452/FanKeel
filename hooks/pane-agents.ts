@@ -1,14 +1,16 @@
 // The Pane's agent tree: Claude Code's own files about this session's
 // subagents in, a tree out. <configDir>/projects/<slug>/<session>/subagents/
 // holds agent-<id>.meta.json (agentType, description, parentAgentId) from the
-// dispatch on, and agent-<id>.prefix.json (state.model, state.effortValue)
-// from the agent's first request; when one stopped is in
-// .fankeel/build/agents-<session>.json (lib/agentends.js). No engine call
-// here, so tests/pane-agents.test.js runs it under plain node.
+// dispatch on, agent-<id>.jsonl (the transcript, whose api-request and
+// assistant lines name the model and effort within a second of the dispatch)
+// and agent-<id>.prefix.json (state.model, state.effortValue), which Claude
+// Code writes only when the agent stops, and 2.1.322 not at all; when one
+// stopped is in .fankeel/build/agents-<session>.json (lib/agentends.js). No
+// engine call here, so tests/pane-agents.test.js runs it under plain node.
 
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;
 // started is the transcript's first timestamp, null before its first line.
-export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null }
+export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null }
 export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[] }
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
@@ -66,6 +68,40 @@ export function agentStart(text: string): number | null {
     if (Number.isFinite(t)) return t
   }
   return null
+}
+
+// What an agent runs on, read off its own transcript: the model and effort of
+// the last api-request line (params.model, params.output_config.effort) or
+// assistant line (message.model, effort), each field kept from the last line
+// that names it. A `<synthetic>` line is Claude Code's own, not a request.
+// Null where no line names either.
+export type Ran = { model: string; effort: string }
+export function agentRan(text: string): Ran | null {
+  let model = ''
+  let effort = ''
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let e: Record<string, unknown>
+    try {
+      e = record(JSON.parse(line))
+    } catch {
+      continue
+    }
+    let m = ''
+    let f = ''
+    if (e.type === 'api-request') {
+      const params = record(e.params)
+      m = str(params.model)
+      f = str(record(params.output_config).effort)
+    } else if (e.type === 'assistant') {
+      m = str(record(e.message).model)
+      f = str(e.effort)
+    } else continue
+    if (m === '<synthetic>') continue
+    if (m) model = m
+    if (f) effort = f
+  }
+  return model || effort ? { model, effort } : null
 }
 
 // A token count the width of a minutes figure: 892, 79.4k, 1.7M.
@@ -157,9 +193,10 @@ export function spendLabel(s: Spend): string {
 }
 
 // Every subagent dispatched at or after `since`, hung under its parentAgentId;
-// one whose parent is not in the list is a root. The model is the prefix
-// file's, else the title's, else the meta's, else ?; the effort the prefix
-// file's, else the title's, else ?. Each list puts first an agent that runs or has one running under it, then the newest.
+// one whose parent is not in the list is a root. The model is the
+// transcript's, else the prefix file's, else the title's, else the meta's,
+// else ?; the effort the transcript's, else the prefix file's, else the
+// title's, else ?. Each list puts first an agent that runs or has one running under it, then the newest.
 export function agentTree(files: AgentFile[], ended: Record<string, number>, since: number): AgentNode[] {
   const nodes = new Map<string, { node: AgentNode; parent: string }>()
   for (const f of files) {
@@ -167,8 +204,9 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     const description = str(f.meta.description)
     const titled = TITLED.exec(description)
     const state = record(record(f.prefix).state)
-    const model = str(state.model) ? modelAlias(str(state.model)) : titled ? titled[1] : str(f.meta.model) || '?'
-    const effort = str(state.effortValue) || (titled ? titled[2] : '') || '?'
+    const ran = f.ran ?? null
+    const model = ran && ran.model ? modelAlias(ran.model) : str(state.model) ? modelAlias(str(state.model)) : titled ? titled[1] : str(f.meta.model) || '?'
+    const effort = (ran ? ran.effort : '') || str(state.effortValue) || (titled ? titled[2] : '') || '?'
     const end = typeof ended[f.id] === 'number' && Number.isFinite(ended[f.id]) ? ended[f.id] : null
     const tokens = typeof f.tokens === 'number' && Number.isFinite(f.tokens) ? f.tokens : null
     const at = typeof f.started === 'number' && Number.isFinite(f.started) ? f.started : f.at

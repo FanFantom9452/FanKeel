@@ -127,3 +127,33 @@ test('agentTree dates an agent from its transcript\'s start, not the meta\'s mti
     const [fresh] = agentTree([{ ...stopped, started: null }], {}, NOW - 60 * M);
     assert.equal(fresh.at, end);
 });
+
+// Measured 2026-11-11 on Claude Code 2.1.317-2.1.322: an agent's transcript
+// carries an api-request line (params.model, params.output_config.effort) and
+// assistant lines (message.model, effort) within a second of the dispatch,
+// while agent-<id>.prefix.json is written only when it stops, or never.
+test('agentRan reads the model and effort off an agent\'s transcript, the last line winning, and null where none says', async () => {
+    const { agentRan } = await load();
+    const req = (model, effort) => JSON.stringify({ type: 'api-request', version: '2.1.321', params: { model, output_config: { effort } } });
+    const said = (model, effort) => JSON.stringify({ type: 'assistant', version: '2.1.321', effort, message: { model } });
+    const user = JSON.stringify({ type: 'user', message: { content: 'go' } });
+    assert.deepEqual(agentRan([user, req('claude-sonnet-5-5', 'medium')].join('\n')), { model: 'claude-sonnet-5-5', effort: 'medium' });
+    assert.deepEqual(agentRan([req('claude-sonnet-5-5', 'medium'), said('claude-opus-5-5', 'high')].join('\n')), { model: 'claude-opus-5-5', effort: 'high' });
+    assert.deepEqual(agentRan([said('claude-sonnet-5-5', 'low'), said('<synthetic>', 'max'), 'not json', ''].join('\n')), { model: 'claude-sonnet-5-5', effort: 'low' });
+    assert.equal(agentRan(user), null);
+    assert.equal(agentRan(''), null);
+});
+
+test('agentTree takes the model and effort from the transcript before the prefix file, the title and the meta', async () => {
+    const { agentTree } = await load();
+    // The regression: a brain titled by hand, no prefix file, no meta model, its transcript naming sonnet at medium. It read `? · ?`.
+    const running = { id: 'b2', at: NOW - 5 * M, meta: { agentType: 'fankeel:fankeel-brain', description: 'survey stage agent' }, prefix: null, ran: { model: 'claude-sonnet-5-5', effort: 'medium' } };
+    const [a] = agentTree([running], {}, NOW - 60 * M);
+    assert.deepEqual([a.title, a.model, a.effort], ['survey stage agent', 'sonnet 5.5', 'medium']);
+    const [b] = agentTree([{ ...brain, ran: { model: 'claude-sonnet-5-5', effort: 'low' } }], {}, NOW - 60 * M);
+    assert.deepEqual([b.model, b.effort], ['sonnet 5.5', 'low']);
+    const [c] = agentTree([{ ...brain, ran: { model: '', effort: 'xhigh' } }], {}, NOW - 60 * M);
+    assert.deepEqual([c.model, c.effort], ['opus 5.5', 'xhigh']);
+    const [d] = agentTree([{ ...running, ran: null }], {}, NOW - 60 * M);
+    assert.deepEqual([d.model, d.effort], ['?', '?']);
+});
