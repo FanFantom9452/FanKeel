@@ -96,6 +96,11 @@ test('a read-only agent in its scratch is refused a cd-family word anywhere on t
         'c"d" /tmp; echo x > a.txt',
         '"cd" /tmp; echo x > a.txt',
         'builtin Set-Location C:/; echo x > a.txt',
+        '\\cd /tmp; echo x > a.txt',
+        'echo ok;\\cd /tmp; echo x > a.txt',
+        'echo ok; cd /tmp; echo x > a.txt',
+        'grep x f | cd /tmp; echo x > a.txt',
+        'echo ok && cd /tmp; echo x > a.txt',
     ]) assert.equal((guard(root, command, inScratch) || {}).permissionDecision, 'deny', command);
     assert.equal(guard(root, 'echo "cd is a word here" > notes.txt', inScratch), null);
 });
@@ -113,6 +118,7 @@ test('a read-only agent writes scratch paths and text that only contain a cd-fam
         'echo x | tee ' + d + '/sl.txt',
         'cp cd.txt ' + d + '/x.txt',
         'cp notes.txt ' + d.replace(/\//g, '\\') + '\\cd.txt',
+        'cp notes.txt ' + d.replace(/\//g, '\\') + '\\cd\\x.txt',
         'echo cd > ' + d + '/x.txt',
         'grep -w sl f > ' + d + '/x.txt',
     ]) assert.equal(guard(root, command, READER), null, command);

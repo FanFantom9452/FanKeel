@@ -143,3 +143,16 @@ test('land with nothing in stopped still lists what queued.sh already holds', ()
     assert.doesNotMatch(out, /沒有排隊的動作/);
     assert.match(fs.readFileSync(file, 'utf8'), /# git push origin main/);
 });
+
+// fix-close2: a multi-line Bash description put a live line into queued.sh and
+// cut the entry's cwd and command off on the read-back.
+test('a queued entry whose why spans lines survives the user typing and land', () => {
+    const entry = { kind: 'push', command: 'git push origin main', at: Date.parse('2026-11-11T03:00:00Z'), queued: true, why: 'push the fix\nrm -rf build', cwd: '/w' };
+    const { out, file } = land({ stopped: [entry], handoverAt: '2026-11-11T02:00:00Z' }, null, (file) => {
+        typed(path.resolve(file, '..', '..', '..', '..'));
+    });
+    assert.match(out, /1\. push · git push origin main/);
+    const text = fs.readFileSync(file, 'utf8');
+    assert.match(text, /# cd "\/w" && git push origin main/);
+    assert.deepEqual(text.split('\n').filter((l) => l && !l.startsWith('#')), []);
+});
