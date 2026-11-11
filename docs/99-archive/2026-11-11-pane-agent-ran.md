@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # Pane and title read model and effort off the agent transcript — Implementation Plan
