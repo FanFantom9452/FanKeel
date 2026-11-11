@@ -208,3 +208,11 @@ test('writesFiles: a quoted ; does not end sed, and tee to stderr and a file wri
 test('notes: a quoted script path holding $( is no note', () => {
     assert.equal(kind('node "$(rm -rf x)/scripts/todo.js" new y'), 'delete');
 });
+
+test('writesFiles: an interpreter heredoc body that writes still writes when it also holds $( or a backtick', () => {
+    for (const c of [
+        "node - <<EOF\nrequire('fs').writeFileSync('a', `b`)\nEOF",
+        'python3 <<EOF\nopen("a", "w").write("$(x)")\nEOF',
+        "node - <<\"EOF\"\nrequire('fs').writeFileSync('a', `b`)\nEOF",
+    ]) assert.equal(writesFiles(c), true, c);
+});
