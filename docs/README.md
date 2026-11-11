@@ -971,6 +971,8 @@ is corrected by the next one, not by rewriting this.
 | 81 — stage.agents 要不要把其餘各站也交給站 agent | [90-agent/judgements/2026-11-11-stage-agents-all.md](90-agent/judgements/2026-11-11-stage-agents-all.md) — *judged 2026-11-11, fable 5.2* |
 | record: docs/90-agent/judgements/2026-11-11-stage-agents-all.md | [90-agent/judgements/2026-11-11-design-stage-agent-redesign.md](90-agent/judgements/2026-11-11-design-stage-agent-redesign.md) — *judged 2026-11-11, fable 5.2* |
 | 1 — Pane 為何對執行中的 survey stage agent 顯示 `? · ?`，結束後才顯示 model 與 effort | [90-agent/judgements/2026-11-11-pane-agent-model-unknown.md](90-agent/judgements/2026-11-11-pane-agent-model-unknown.md) — *judged 2026-11-11, fable 5.2* |
+| 判官 brief：攔截盤點與「plan 後全部預答」的工作流 | [90-agent/judgements/2026-11-11-intercept-ledger-flow.md](90-agent/judgements/2026-11-11-intercept-ledger-flow.md) — *judged 2026-11-11, fable 5.2* |
+| 判官 brief：可追溯的任務歷程與收工的「完結任務卡」 | [90-agent/judgements/2026-11-11-task-closing-card.md](90-agent/judgements/2026-11-11-task-closing-card.md) — *judged 2026-11-11, fable 5.2* |
 
 ## The five scanners
 
