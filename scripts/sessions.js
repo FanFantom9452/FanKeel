@@ -8,6 +8,8 @@
 // --waits（2026-11-11，TODO sessions-4）：每個工具呼叫從送出到回來等了多久，依
 // docs/90-agent/judgements/2026-11-10-state-machines-time-waste.md 的十一條規則分類，
 // 前景封頂 15 分、背景用 task-notification 補回、等人另列。
+// --intercepts [--since --until --session --task --root]（2026-11-11）：hook 攔截日誌
+// 依 hook 與規則加總；日期只收 YYYY-MM-DD，--until 含當天，--task '' 只算沒有 task 的列。
 
 const fs = require('fs');
 const path = require('path');
@@ -157,6 +159,15 @@ function parseArgs(argv) {
   const since = values.since ? Date.parse(values.since) : null;
   if (Number.isNaN(since)) throw new Error('--since takes a date, YYYY-MM-DD.');
   if (values.until && Number.isNaN(Date.parse(values.until))) throw new Error('--until takes a date, YYYY-MM-DD.');
+  if (values.intercepts) {
+    // Day files are named YYYY-MM-DD and compared as strings: a timestamp would match nothing.
+    for (const k of ['since', 'until']) {
+      if (values[k] != null && !/^\d{4}-\d{2}-\d{2}$/.test(values[k])) throw new Error('--' + k + ' takes a date, YYYY-MM-DD.');
+    }
+  }
+  // strict:false turns a valueless string flag into true, which would filter out every row.
+  if (values.session === true) throw new Error('--session takes a session id.');
+  if (values.task === true) throw new Error('--task takes a task id; --task \'\' for rows with no task.');
   // `--task ''` stays '' (the rows with no task); no --task at all is null, no filter.
   return {
     configDir, project: values.project || null, since, breakdowns: Boolean(values.breakdowns), waits: Boolean(values.waits),

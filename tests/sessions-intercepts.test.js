@@ -55,3 +55,25 @@ test('empty prints one line; unreadable says so', async () => {
     fs.writeFileSync(path.join(empty, '.fankeel', 'build', 'intercepts'), 'x');
     assert.match(await main(['--intercepts', '--root', empty]), /^攔截日誌讀不到：/);
 });
+
+// Log files are named YYYY-MM-DD and summary() compares the flag as a string,
+// so a timestamp or 11/11/2026 passed Date.parse and silently printed 沒有攔截.
+test('--since and --until take only YYYY-MM-DD with --intercepts', async () => {
+    const root = project();
+    for (const bad of ['2026-11-11T05:00', '11/11/2026']) {
+        await assert.rejects(main(['--intercepts', '--root', root, '--since', bad]), /--since takes a date, YYYY-MM-DD/);
+        await assert.rejects(main(['--intercepts', '--root', root, '--until', bad]), /--until takes a date, YYYY-MM-DD/);
+    }
+});
+
+// strict:false parses a trailing --session or --task as true, which matched no row.
+test('--session or --task with no value is refused', async () => {
+    const root = project();
+    await assert.rejects(main(['--intercepts', '--root', root, '--session']), /--session takes a session id/);
+    await assert.rejects(main(['--intercepts', '--root', root, '--task']), /--task takes a task id/);
+});
+
+test('the header comment documents --intercepts', () => {
+    const head = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'sessions.js'), 'utf8').split('\n').slice(0, 15).join('\n');
+    assert.match(head, /--intercepts \[--since --until --session --task --root\]/);
+});
