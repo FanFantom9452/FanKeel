@@ -417,6 +417,13 @@ sweeps them (`residue.js --sweep`): it removes a clean worktree, runs
 touched in two hours, or a branch with commits HEAD lacks. Only what it kept
 gets `git branch -D <name>` by hand.
 
+**Processes.** Before it removes anything, `node <plugin>/scripts/land.js clean`
+closes every node process whose command line names this task's worktree or
+scratch directory, one `closed <pid> <command>` line each, and lists the others
+that name the repository as `left <pid> <age> <command>` without closing them:
+they may be another session's. Stop this task's background shells and
+still-running subagents before it runs; no script sees those.
+
 - 已結束超過 14 天的 session 可以用 `node <plugin>/scripts/shelf.js run` 搬到 config 目錄的架子；先加 `--dry-run` 看會搬幾筆。不自動執行，使用者要求才跑。
 
 **PR:** push, then open it against the base by the origin's host
