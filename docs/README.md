@@ -968,6 +968,7 @@ is corrected by the next one, not by rewriting this.
 | 80 — 近期 session 為什麼額度燒得特別快 | [90-agent/judgements/2026-11-11-recent-quota-burn.md](90-agent/judgements/2026-11-11-recent-quota-burn.md) — *judged 2026-11-11, fable 5.2* |
 | 81 — stage.agents 要不要把其餘各站也交給站 agent | [90-agent/judgements/2026-11-11-stage-agents-all.md](90-agent/judgements/2026-11-11-stage-agents-all.md) — *judged 2026-11-11, fable 5.2* |
 | record: docs/90-agent/judgements/2026-11-11-stage-agents-all.md | [90-agent/judgements/2026-11-11-design-stage-agent-redesign.md](90-agent/judgements/2026-11-11-design-stage-agent-redesign.md) — *judged 2026-11-11, fable 5.2* |
+| 1 — Pane 為何對執行中的 survey stage agent 顯示 `? · ?`，結束後才顯示 model 與 effort | [90-agent/judgements/2026-11-11-pane-agent-model-unknown.md](90-agent/judgements/2026-11-11-pane-agent-model-unknown.md) — *judged 2026-11-11, fable 5.2* |
 
 ## The five scanners
 
