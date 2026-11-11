@@ -69,8 +69,8 @@ The shape is an index plus one ordinary plan per group:
 
 **Each group has its own writer.** The session holding the plan stage writes
 the index, every interface cell filled — a signature, a file format, a
-command and the line it prints — then dispatches one fresh agent per group,
-in one response. Its prompt is the index path, its row, its spec sections by
+command and the line it prints — then dispatches one `fankeel:fankeel-planner` per group — no model, its file
+pins opus — in one response. Its prompt is the index path, its row, its spec sections by
 number and the plan path to write; no conclusion crosses between groups
 except through the interface column. It returns one line:
 `<plan path> — <n> tasks — lint: <count, all other-group | the ones it could not fix>`.

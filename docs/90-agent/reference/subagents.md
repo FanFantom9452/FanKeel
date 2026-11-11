@@ -25,11 +25,11 @@ reproduce whatever had been put in front of them, with no needle in the prompt t
 find — a third never launched, and a cell that did not run is not a result
 ([reports/2026-09-04-subagent-brief-probe.md](../reports/2026-09-04-subagent-brief-probe.md)).
 
-## The sixteen agents this plugin defines
+## The seventeen agents this plugin defines
 
-Sixteen subagent types are not just described in prose — they are declared as
+Seventeen subagent types are not just described in prose — they are declared as
 `agents` in `.claude-plugin/plugin.json` and shipped as files under `agents/`:
-`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover`, `fankeel-retro` and `fankeel-researcher`.
+`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover`, `fankeel-retro`, `fankeel-researcher` and `fankeel-planner`.
 `fankeel-researcher` is the one that reaches the web: `tools: [WebSearch, WebFetch, Read, Write]`, and its one write is the research file it returns the path of.
 Four of them — `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` and `fankeel-retro` — carry `tools: [Read, Grep, Glob, Bash]`; `fankeel-reader` and `fankeel-reviewer` list those four plus `LSP`, the read-only language-server lookup that finds definitions, references and callers across files where a language-server plugin is installed; `fankeel-judge` lists those four plus `Agent`. Edit, Write and
 NotebookEdit are simply absent from every one of those lists, so calling any of them to change
@@ -63,7 +63,7 @@ sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
 [collisions.md](collisions.md)
 carries what that denylist actually matches, not restated here. Fourteen of
-the sixteen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
+the seventeen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
 the fixer because it edits the file itself rather than returning something for the
 parent to run a test against, the researcher because the web and its one file are all it needs. `tests/agents.test.js` names every writer as an
 exemption, each with its argument beside it, rather than dropping the assertion.
@@ -127,7 +127,7 @@ that day, with the script that wrote them. A transcript written before then
 still names them, and `baseAgent` in `lib/agentfile.js` still reads such a
 name as its base.
 
-Three of the sixteen are dispatched only by a stage agent: `fankeel-mover`,
+Three of the seventeen are dispatched only by a stage agent: `fankeel-mover`,
 `fankeel-mutator` and `fankeel-writer`. They exist because a stage agent
 cannot `Edit`. A stage run in the session does that work itself: audit and
 land move their own files, verify there has no mutation step, and build and

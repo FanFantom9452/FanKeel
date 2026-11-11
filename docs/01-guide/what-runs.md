@@ -73,3 +73,4 @@ stage 派出去的 agent 各有一個檔在 `agents/`，固定自己的工具與
 | `fankeel-slimmer` | 提議修剪每輪都讀進來的 `CLAUDE.md` 與 memory |
 | `fankeel-init-scout` | `/fankeel-init` 時跑導入檢查並起草答案 |
 | `fankeel-researcher` | 上網研究一個問題：先寫問題與評分表，只算開過的頁，來源分級，以分析收尾，長表寫成檔 |
+| `fankeel-planner` | plan 時每組各派一個，一次讀齊檔案再寫那一組的 plan |
