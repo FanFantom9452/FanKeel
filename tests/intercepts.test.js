@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1: one line per
+// docs/99-archive/2026-11-11-plan-handover-design.md §1: one line per
 // intercepted tool call, one file per UTC day, never changing the decision.
 
 const test = require('node:test');

@@ -176,7 +176,7 @@ function parseArgs(argv) {
   };
 }
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1: the intercept
+// docs/99-archive/2026-11-11-plan-handover-design.md §1: the intercept
 // log by hook and rule, from lib/intercepts.js summary() — the one the station reads.
 function interceptsReport(root, opts) {
   const { summary, DECISIONS } = require('../lib/intercepts.js');

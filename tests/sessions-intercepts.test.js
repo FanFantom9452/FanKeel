@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1: the CLI summary
+// docs/99-archive/2026-11-11-plan-handover-design.md §1: the CLI summary
 // of the intercept log, the same summary() the station reads.
 
 const test = require('node:test');

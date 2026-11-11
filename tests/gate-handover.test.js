@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: after the
+// docs/99-archive/2026-11-11-plan-handover-design.md §3: after the
 // handover a single in-stage question with exactly one (Recommended) option
 // is answered by hooks/gate.js and logged; anything else is asked.
 

@@ -210,7 +210,7 @@ function preanswerFor(mine, questions, file) {
     return answer(marked[0]);
 }
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: after the plan
+// docs/99-archive/2026-11-11-plan-handover-design.md §3: after the plan
 // gate's handover, an in-stage question — one question, one choice, exactly
 // one option marked (Recommended), not a stage gate — takes that option.
 // Zero or several marks, several questions, or a judgement's question: asked.

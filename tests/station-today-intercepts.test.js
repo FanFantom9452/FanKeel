@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-11-plan-handover-b-station.md Task 3 (design §1,
+// docs/99-archive/2026-11-11-plan-handover-b-station.md Task 3 (design §1,
 // station 攔截摘要; mockup .fankeel/build/2026-11-11-plan-handover/mockup.html,
 // block today-intercepts): the last row of 等你回答 says 今日攔截 N from
 // gates.todayIntercepts, 今日沒有攔截 at 0, a skeleton before the data has it,

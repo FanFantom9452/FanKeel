@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: a forward stage
+// docs/99-archive/2026-11-11-plan-handover-design.md §3: a forward stage
 // move needs the current stage's gate answered; Back to and down are free.
 
 const test = require('node:test');

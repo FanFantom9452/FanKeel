@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-11-plan-handover-b-station.md Task 2 (design §1,
+// docs/99-archive/2026-11-11-plan-handover-b-station.md Task 2 (design §1,
 // station 攔截摘要; mockup .fankeel/build/2026-11-11-plan-handover/mockup.html,
 // block intercepts): 經過 draws 攔截 between the run card and 每輪成本 — total
 // and rule count, the hook × rule table with decision chips, the last 10 with

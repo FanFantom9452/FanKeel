@@ -1,6 +1,6 @@
 'use strict';
-// docs/90-agent/plans/2026-11-11-plan-handover-b-station.md Task 1 (design
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §1, station 攔截摘要):
+// docs/99-archive/2026-11-11-plan-handover-b-station.md Task 1 (design
+// docs/99-archive/2026-11-11-plan-handover-design.md §1, station 攔截摘要):
 // a session row carries lib/intercepts.js summary() filtered to that session,
 // and gates.todayIntercepts counts today's ledger on every root the page shows.
 const test = require('node:test');

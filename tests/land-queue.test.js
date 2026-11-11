@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: the 收工清單 is
+// docs/99-archive/2026-11-11-plan-handover-design.md §3: the 收工清單 is
 // written as queued.sh when the task enters land, and land's report lists it.
 
 const test = require('node:test');

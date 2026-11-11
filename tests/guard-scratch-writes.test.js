@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-11-plan-handover-design.md §2: a read-only
+// docs/99-archive/2026-11-11-plan-handover-design.md §2: a read-only
 // agent and a controlled stage's controller may write their own task's
 // scratch; anywhere else is still refused.
 

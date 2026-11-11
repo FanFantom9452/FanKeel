@@ -2,7 +2,7 @@
 
 // Fixtures that drive `task.js stage` straight through the route stand in for
 // the gate each stage would have asked: a stage move needs gateAnswered on the
-// record (scripts/task.js cmdStage, docs/90-agent/plans/2026-11-11-plan-handover-design.md §3).
+// record (scripts/task.js cmdStage, docs/99-archive/2026-11-11-plan-handover-design.md §3).
 // Raw write, no lock: a test's own record, written between two commands.
 
 const fs = require('node:fs');

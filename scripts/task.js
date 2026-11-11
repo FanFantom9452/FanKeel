@@ -960,7 +960,7 @@ function cmdStage(root, opts) {
         }
 
         from = d.stage;
-        // docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: a move
+        // docs/99-archive/2026-11-11-plan-handover-design.md §3: a move
         // forward waits for this stage's gate (registry.gateClose writes
         // gateAnswered from hooks/resume.js). Back to and down are free.
         const forward = from && route.includes(from) && route.indexOf(name) > route.indexOf(from);
@@ -1055,7 +1055,7 @@ function cmdStage(root, opts) {
             if (filed) line += NL + filed;
         } catch (e) { /* housekeeping: the stage has changed */ }
     }
-    // docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: the 收工清單
+    // docs/99-archive/2026-11-11-plan-handover-design.md §3: the 收工清單
     // goes down before land's gate, beside hooks/inject.js's queued.sh.
     if (name === 'land') {
         try {
