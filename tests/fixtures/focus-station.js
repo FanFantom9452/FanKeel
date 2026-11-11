@@ -3,7 +3,7 @@
 // A real station (scripts/station.js serve) holding one real registry on fake sessions, for shooting
 // the pages tests/fixtures/mobile-station.js has no session for:
 //
-//   node tests/fixtures/focus-station.js [--port 28890]    then  node scripts/render.js --config
+//   node tests/fixtures/focus-station.js [--port 28890] [--idle 10]    then  node scripts/render.js --config
 //
 // Three sessions in one scratch project, each a real registry entry with real files:
 //   GATE  survey stage, a gate held (survey-pending.json), survey.md with a mermaid flowchart,
