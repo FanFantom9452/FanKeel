@@ -21,7 +21,7 @@ function html() {
     return '<div class="shell"><aside id="nav"></aside><main class="page" id="page">'
         + D.page(p.win.STATION, { hash: '#/settings/detail/archive', serve: true, configDir: 'C:\\cfg', redraw() {} }) + '</main></div>';
 }
-for (const vp of ['1600,1000', '1280,800', '900,800']) {
+for (const vp of ['1600,1000', '1280,800', '900,800', '390,800']) {
     test('English #/settings/detail/archive does not overflow v9-page sideways at ' + vp + ' @slow', { skip }, () => {
         const got = probe({ viewport: vp, css: CSS, body: html() });
         assert.ok(!got.layout.overflow.includes('v9-page x'), JSON.stringify(got.layout.overflow));
