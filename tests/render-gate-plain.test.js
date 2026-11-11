@@ -28,11 +28,11 @@ test('the render cells for the plan, verify and audit gates and the phone pane d
     const pages = cfg.pages.filter((p) => Object.hasOwn(CELLS, p.name));
     assert.deepEqual(pages.map((p) => p.name).sort(), Object.keys(CELLS).sort(), 'render.json declares every cell');
     const { child, port } = await startFixture('focus-station.js');
-    for (const p of pages) p.url = p.url.replace(':28890/', ':' + port + '/');
-    const out = tmp('fankeel-gate-plain-');
-    const file = path.join(out, 'render.json');
-    fs.writeFileSync(file, JSON.stringify(Object.assign({}, cfg, { pages })));
     try {
+        for (const p of pages) p.url = p.url.replace(':28890/', ':' + port + '/');
+        const out = tmp('fankeel-gate-plain-');
+        const file = path.join(out, 'render.json');
+        fs.writeFileSync(file, JSON.stringify(Object.assign({}, cfg, { pages })));
         const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'render.js'), '--config', file, '--out', path.join(out, 'shots')], { cwd: ROOT, encoding: 'utf8', windowsHide: true, timeout: 240000 });
         assert.equal(r.status, 0, r.stderr + r.stdout);
         for (const [name, wants] of Object.entries(CELLS)) {

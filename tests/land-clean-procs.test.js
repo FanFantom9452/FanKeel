@@ -76,3 +76,30 @@ test('a task with no worktree still closes a process naming its scratch @slow', 
         mine.kill();
     }
 });
+
+test('clean still closes a task process when its worktree directory is already gone @slow', async () => {
+    const { dir, wt } = started('true');
+    const mine = idler(wt);
+    try {
+        await settle();
+        fs.rmSync(wt, { recursive: true, force: true });
+        const res = land.main(['clean', '--session', A, '--root', dir]);
+        assert.equal(res.code, 1, res.text);
+        assert.match(res.text, /not a worktree any more/);
+        assert.match(res.text, new RegExp('^closed ' + mine.pid + ' ', 'm'));
+        await ended(mine);
+    } finally {
+        mine.kill();
+    }
+});
+
+test('clean says so when the process listing fails @slow', () => {
+    const { dir } = started('false');
+    process.env.FANKEEL_REAP_BIN = 'fankeel-no-such-binary';
+    try {
+        const res = land.main(['clean', '--session', A, '--root', dir]);
+        assert.match(res.text, /^could not list processes: /m);
+    } finally {
+        delete process.env.FANKEEL_REAP_BIN;
+    }
+});

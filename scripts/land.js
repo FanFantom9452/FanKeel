@@ -34,7 +34,8 @@ const ago = (ms) => (ms < 3600e3 ? Math.round(ms / 60e3) + 'm' : Math.round(ms /
 // line names this task's worktree or scratch is this task's and is closed; one
 // that names only the repository may be another session's and is listed.
 function procLines(root, data, where) {
-    const procs = reap.processes(NODE).filter((p) => p.pid !== process.pid);
+    let why = null;
+    const procs = reap.processes(NODE, (w) => { why = w; }).filter((p) => p.pid !== process.pid);
     const mine = reap.carrying(procs, [where, taskScratch(root, data)]);
     const stuck = new Set();
     for (const p of mine) {
@@ -43,9 +44,9 @@ function procLines(root, data, where) {
     const shut = new Set(mine.filter((p) => !stuck.has(p.pid)).map((p) => p.pid));
     const left = reap.carrying(procs, [root]).filter((p) => !shut.has(p.pid) && !stuck.has(p.pid));
     const leftLine = (p, note) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + note;
-    return mine.filter((p) => shut.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
+    return (why ? ['could not list processes: ' + why] : []).concat(mine.filter((p) => shut.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
         .concat(mine.filter((p) => stuck.has(p.pid)).map((p) => leftLine(p, ' (could not close)')))
-        .concat(left.map((p) => leftLine(p, /station\.js"?\s+serve\b/.test(p.cmd) ? ' (shared station)' : '')));
+        .concat(left.map((p) => leftLine(p, /station\.js"?\s+serve\b/.test(p.cmd) ? ' (shared station)' : ''))));
 }
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
@@ -68,7 +69,7 @@ function locate(root, sessionId) {
     if (!wt) return { data };
     const where = path.resolve(root, wt.path);
     const main = mainCheckout(where);
-    if (!main) return { done: { text: 'land.js: ' + wt.path + ' is not a worktree any more', code: 1 } };
+    if (!main) return { done: { text: 'land.js: ' + wt.path + ' is not a worktree any more', code: 1 }, data, where };
     return { data, wt, where, main, branch: wt.branch || 'fk/' + sessionId.slice(0, 8) };
 }
 
@@ -111,8 +112,9 @@ function scratchLine(root, data) {
 
 function clean(root, sessionId) {
     const at = locate(root, sessionId);
-    if (at.done) return at.done;
+    if (at.done && !at.where) return at.done;
     const lines = procLines(root, at.data, at.where);
+    if (at.done) return { ...at.done, text: [at.done.text].concat(lines).join('\n') };
     const told = (r) => (lines.length ? { ...r, text: r.text + '\n' + lines.join('\n') } : r);
     const withScratch = (r) => { const l = scratchLine(root, at.data); const t = told(r); return l ? { ...t, text: t.text + '\n' + l } : t; };
     if (!at.wt) return withScratch({ text: 'no worktree — nothing to clean', code: 0 });

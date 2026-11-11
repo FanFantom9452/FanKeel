@@ -72,3 +72,15 @@ test('reap.js lists without killing by default', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /^reap — \d+ browsers? carry fankeel-render- and started over 15 min ago; \d+ stale profile dirs?; nothing killed — add --kill/m);
 });
+
+test('processes calls fail with a reason when the listing cannot run', () => {
+    process.env.FANKEEL_REAP_BIN = 'fankeel-no-such-binary';
+    try {
+        const why = [];
+        assert.deepEqual(reap.processes(['node'], (w) => why.push(w)), []);
+        assert.equal(why.length, 1);
+        assert.match(why[0], /\S/);
+    } finally {
+        delete process.env.FANKEEL_REAP_BIN;
+    }
+});
