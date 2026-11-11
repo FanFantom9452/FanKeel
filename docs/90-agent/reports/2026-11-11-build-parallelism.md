@@ -5,11 +5,11 @@ last_verified: 2026-11-11
 
 # build 階段是否平行到最快：2026-11-01 起的實測
 
-一句話：否，但慢的不是平行度——屬 2026-10-18 簡報的 **A**：每場 build 的「同時最多」都等於 plan 允許的最寬組，牆鐘卻有 156.3 分鐘耗在預答關卡下守門要 implementer 等人核准（station-accounts 佔 build 視窗 46%，patrol 佔 78%），另有一處 C 型假相依（`''` 被當成介面名）讓兩個 task 晚派約 23 分。
+一句話：否，但慢的不是平行度——屬 2026-10-18 簡報的 **A**：除 patrol 外（最寬組 6、同時最多 5，因 8、9 標 `in-session`），每場 build 的「同時最多」都等於 plan 允許的最寬組，牆鐘卻有 156.3 分鐘耗在預答關卡下守門要 implementer 等人核准（station-accounts 佔 build 視窗 46%，patrol 佔 78%），另有一處 C 型假相依（`''` 被當成介面名）讓兩個 task 晚派約 23 分。
 
 ## 怎麼量的
 
-`build-parallel.js`（附錄 1）讀 `C:/Users/user/.claude/projects/F--ymlab-fankeel/<session>/subagents/` 下每個 `*.meta.json`，`agentType` 是 `fankeel:fankeel-implementer` 的取同名 `.jsonl`，span 是它第一筆到最後一筆 `timestamp`。每個 session 一列：implementer 數、reviewer 數、同時最多（span 重疊的最大數）、span 加總、牆鐘（第一個開始到最後一個結束，扣掉沒有任何 implementer 在跑的空檔），以及加總／牆鐘（1.0 是完全序列，數字越大越平行）。範圍是最後一個 span 結束於 2026-11-01 之後的 session；全專案共 906 個 implementer meta，落在此範圍的只有 6 個 session。
+`build-parallel.js`（附錄 1）讀 `C:/Users/user/.claude/projects/F--ymlab-fankeel/<session>/subagents/` 下每個 `*.meta.json`，`agentType` 是 `fankeel:fankeel-implementer` 的取同名 `.jsonl`，span 是它第一筆到最後一筆 `timestamp`。每個 session 一列：implementer 數、reviewer 數、同時最多（span 重疊的最大數）、span 加總、牆鐘（第一個開始到最後一個結束，扣掉沒有任何 implementer 在跑的空檔），以及加總／牆鐘（1.0 是完全序列，數字越大越平行）。範圍是最後一個 span 結束於 2026-11-01 之後的 session；全專案共 906 個 implementer meta（2026-11-11 當天的計數；之後進行中的 session ad5edafe 又多了一個，成 907，所以 todo-patrol-5 那列〔進行中〕只是部分計數），落在此範圍的只有 6 個 session。
 
 腳本的 span 會把 agent 被 resume 前的閒置、以及等人核准的時間都算進去，所以另寫 `active.js`（附錄 2）：同一 agent 內兩筆時間相差超過 3 分鐘就切段，切掉的空檔記為「卡住」，並只算 build 視窗（第一個 task implementer 開始到最後一個 task 審查結束）。
 
@@ -57,7 +57,7 @@ last_verified: 2026-11-11
 
 **4. 波與波之間的審查與修正（必要，記錄代價）。** `ready` 要前一個 task 記為 complete 才放下游，complete 在審查（與修正、再審）之後。saas-user-map 三個波間空檔 11、8、5 分；station-accounts 4、3、12、17 分。不改，理由同上：task 1 的修正回合改了 `users:` 那行模板，正是 task 2 消費的東西；先派下游等於讓它對未定案的契約實作，修正回合會變兩倍。
 
-**5. 派工寬度（沒有序列化）。** 每列「同時最多」都達到 plan 允許的寬度：patrol-spend 4/4、saas-user-map 3/3、station-accounts 2/2、patrol 5 個（第 1 組 6 個裡 8、9 標 in-session，其餘 4 個加 1 個蓋章 agent 同時在 22:28 派出）、todo-patrol-5 4/4（第 5 個是 `user` task）。`dispatch.inflight` 預設 8，這段期間沒有一組超過 6，沒綁到任何一場。B 型（執行把組拆成批）一次也沒出現。
+**5. 派工寬度（沒有序列化）。** 除 patrol 外，每列「同時最多」都達到 plan 允許的寬度（patrol 最寬組 6、同時最多 5，差的是標 `in-session` 的 task 8、9）：patrol-spend 4/4、saas-user-map 3/3、station-accounts 2/2、patrol 5 個（第 1 組 6 個裡 8、9 標 in-session，其餘 4 個加 1 個蓋章 agent 同時在 22:28 派出）、todo-patrol-5 4/4（第 5 個是 `user` task）。`dispatch.inflight` 預設 8，這段期間沒有一組超過 6，沒綁到任何一場。B 型（執行把組拆成批）一次也沒出現。
 
 ## 處置
 
