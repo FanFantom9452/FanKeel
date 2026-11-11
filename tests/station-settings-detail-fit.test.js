@@ -44,3 +44,20 @@ test('a .qk-qh help tip shrinks to its text and stays inside its container @slow
     assert.ok(o.tr <= o.qr + 0.5, 'tip reaches past the container: ' + JSON.stringify(o));
     assert.ok(o.tw < o.qw - 20, 'tip stretched to the container: ' + JSON.stringify(o));
 });
+
+// settings-detail.css's @media(max-width:900px) .v9-help .v9-tip (right:-8px; width:min(330px,82vw)) keeps
+// an opened tip on screen. Tips are visibility:hidden until opened, so a hidden one never widens v9-page:
+// open every one and measure the tip itself.
+test('an opened .v9-tip stays inside a 390px viewport @slow', { skip }, () => {
+    const got = probe({
+        viewport: '390,800', css: CSS, body: html(),
+        measure: 'function () { var qs = document.querySelectorAll(".v9-help .v9-qm"); if (!qs.length) return { n: 0 };'
+            + ' var worst = { l: 1e9, r: -1e9 };'
+            + ' for (var i = 0; i < qs.length; i++) { qs[i].setAttribute("aria-expanded", "true");'
+            + ' var t = qs[i].nextElementSibling.getBoundingClientRect(); worst.l = Math.min(worst.l, t.left); worst.r = Math.max(worst.r, t.right); }'
+            + ' return { n: qs.length, l: worst.l, r: worst.r, vw: document.documentElement.clientWidth }; }',
+    });
+    const o = got.out;
+    assert.ok(o.n > 0, 'no .v9-help on the page: ' + JSON.stringify(o));
+    assert.ok(o.l >= 0 && o.r <= o.vw, 'tip leaves the viewport: ' + JSON.stringify(o));
+});
