@@ -127,7 +127,7 @@ test('writesFiles: reads that look like writes are reads; real writes stay write
         "sed -n '1,5p' a.js; grep -i x b.js",
         "cat <<'EOF'\na > b\nEOF",
         "node - <<'EOF'\nif (a > b) console.log(1)\nEOF",
-        'node -e "const s = `${a}`; console.log(a > b)"',
+        "node -e 'const s = `${a}`; console.log(a > b)'",
         'grep -n "a > b" lib/x.js',
         'echo hi | tee /dev/stderr',
         'node "F:/ymlab/fankeel-dist/scripts/context.js" add "the gate > the page" --at lib/a.js:1 --session s',
@@ -151,4 +151,60 @@ test('writesOnlyUnder: every write target inside the dir, or false', () => {
     assert.equal(writesOnlyUnder('echo x > a.txt', S, 'F:/ymlab/fankeel'), false);
     assert.equal(writesOnlyUnder('echo x > ' + S + '/../a.txt', S, 'F:/ymlab/fankeel'), false);
     assert.equal(writesOnlyUnder("sed -i 's/a/b/' " + S + '/a.txt', S, 'F:/ymlab/fankeel'), false);
+});
+
+test('heredoc and eval: an unquoted tag or a double-quoted eval still runs $( and backticks', () => {
+    for (const c of [
+        'cat <<EOF\n$(rm -rf x)\nEOF',
+        'cat <<EOF\n`rm -rf x`\nEOF',
+        'node -e "$(rm -rf x)"',
+        'node -e "`rm -rf x`"',
+    ]) assert.equal(writesFiles(c), true, c);
+    for (const c of ["cat <<'EOF'\n$(rm -rf x)\nEOF", "node -e '$(rm -rf x)'"]) assert.equal(writesFiles(c), false, c);
+    assert.equal(kind('cat <<EOF\n$(rm -rf x)\nEOF'), 'delete');
+    assert.equal(kind("cat <<'EOF'\n$(rm -rf x)\nEOF"), null);
+});
+
+test('writesOnlyUnder: mv takes its source away, so every mv path must be inside', () => {
+    const S = 'F:/ymlab/fankeel/.fankeel/build/task-20261111T131810/scratch';
+    assert.equal(writesOnlyUnder('mv lib/a.js ' + S + '/a.js', S, 'F:/ymlab/fankeel'), false);
+    assert.equal(writesOnlyUnder('mv ' + S + '/b.js ' + S + '/a.js', S, 'F:/ymlab/fankeel'), true);
+    assert.equal(writesOnlyUnder('cp lib/a.js ' + S + '/a.js', S, 'F:/ymlab/fankeel'), true);
+});
+
+test('writesOnlyUnder: cp -t names its target first', () => {
+    const S = 'F:/ymlab/fankeel/.fankeel/build/task-20261111T131810/scratch';
+    assert.equal(writesOnlyUnder('cp -t lib ' + S + '/a.js', S, 'F:/ymlab/fankeel'), false);
+});
+
+test('writesOnlyUnder: a shell heredoc body is read as commands, a cat body as text', () => {
+    const S = 'F:/ymlab/fankeel/.fankeel/build/task-20261111T131810/scratch';
+    assert.equal(writesOnlyUnder("bash <<'EOF'\necho x > a.txt\nEOF", S, 'F:/ymlab/fankeel'), false);
+    assert.equal(writesOnlyUnder('cat > ' + S + "/a.md <<'EOF'\nrm -rf lib; x > y\nEOF", S, 'F:/ymlab/fankeel'), true);
+});
+
+test('rules: an assignment holding a substitution or a redirect is a command, not a binding', () => {
+    for (const c of ['X=$(touch${IFS}.fankeel/profile.json)', 'X=a>.fankeel/profile.json'])
+        assert.equal(kind(c), 'rules', c);
+});
+
+test('rules: a profile-path variable used bare or exported still stops', () => {
+    for (const c of [
+        'P=.fankeel/profile.json; export P; node w.js',
+        'P=.fankeel/profile.json; node -e "require(\'fs\').writeFileSync(process.env.P, \'{}\')"',
+    ]) assert.equal(kind(c), 'rules', c);
+});
+
+test('rules: export P=<profile path> is not a plain assignment', () => {
+    assert.equal(kind('export P=.fankeel/profile.json'), 'rules');
+});
+
+test('writesFiles: a quoted ; does not end sed, and tee to stderr and a file writes', () => {
+    assert.equal(writesFiles("sed 's/;/x/' -i f"), true);
+    assert.equal(writesFiles("sed -n 's/;/x/p' f"), false);
+    assert.equal(writesFiles('tee /dev/stderr out.txt'), true);
+});
+
+test('notes: a quoted script path holding $( is no note', () => {
+    assert.equal(kind('node "$(rm -rf x)/scripts/todo.js" new y'), 'delete');
 });
