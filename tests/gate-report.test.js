@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 const { gateReportRule } = require('../lib/stages.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -87,6 +88,7 @@ test('gateReportRule names the path for an in-session stage and nothing for a co
 });
 
 function task(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     return execFileSync(process.execPath, [TASK, ...args, '--root', dir, '--claude-dir', cfg],
         { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

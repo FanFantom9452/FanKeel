@@ -960,6 +960,15 @@ function cmdStage(root, opts) {
         }
 
         from = d.stage;
+        // docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: a move
+        // forward waits for this stage's gate (registry.gateClose writes
+        // gateAnswered from hooks/resume.js). Back to and down are free.
+        const forward = from && route.includes(from) && route.indexOf(name) > route.indexOf(from);
+        if (forward && !(d.gateAnswered && d.gateAnswered.stage === from)) {
+            refuse = '`' + from + '` gate has no answer on record — ask its gate with AskUserQuestion, then run `stage ' + name + '` after the user answers.'
+                + NL + 'Going back (`stage <earlier>`) and `down` are not held.';
+            return false;
+        }
         // A route with plan was checked by the ledger already; not twice.
         if (from === 'build' && name !== 'build' && !route.includes('plan')) {
             const why = renderRefusal(root, d, opts, name);
@@ -973,6 +982,7 @@ function cmdStage(root, opts) {
         // its lap is counted from `moves`, which the stamp extends.
         if (d.stage && d.stage !== name) leaving = handoffPath(root, d, d.stage);
         registry.stampEntry(d, name);
+        if (from !== name) delete d.gateAnswered;
         // A record from before `checkout`: the worktree this runs in.
         if (!d.checkout) {
             const checkout = checkoutFor(root, registry.launchRoot());
@@ -1120,7 +1130,7 @@ function cmdTask(root, opts) {
         // (docs/03-decisions/2026-11-03-preanswered-gate.md).
         delete d.preanswer;
         delete d.preanswered;
-        delete d.stopped; delete d.leavingAt; delete d.awayAt;
+        delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
         const route = normaliseRoute(d.route) || FULL_ROUTE.slice();
         d.route = route;
         d.stage = route[0];
@@ -1388,7 +1398,7 @@ function cmdDown(root, opts) {
         if (d.active !== true) { already = true; return false; }
         d.active = false;
         delete d.preanswer;
-        delete d.stopped; delete d.leavingAt; delete d.awayAt;
+        delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
         return true;
     });
     if (!data) fail('No entry for this session under ' + root);

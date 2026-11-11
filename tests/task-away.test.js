@@ -8,12 +8,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const ROOT = path.join(__dirname, '..');
 const TASK = path.join(ROOT, 'scripts', 'task.js');
 const MINE = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 function task(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     return execFileSync(process.execPath, [TASK, ...args, '--root', dir, '--claude-dir', cfg],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

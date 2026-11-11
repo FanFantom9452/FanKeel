@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const { contextPath } = require('../lib/handoff.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const ROOT = path.join(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'task.js');
@@ -23,6 +24,7 @@ test('the reader\'s return contract sends a fact worth keeping to context.js add
 });
 
 function run(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     try {
         return { out: execFileSync(process.execPath, [SCRIPT, ...args, '--root', dir, '--claude-dir', cfg],

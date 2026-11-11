@@ -29,6 +29,19 @@ const boardEdit = require('../lib/board-edit.js');
 const { run, parse } = require('../lib/hook.js');
 const { AWAY_QUESTION, AWAY_AUTO } = require('../lib/context.js');
 
+// The questions answered were this stage's gate: option one names the next
+// stage (or down/收工 at the last), or reads `Back to <Stage>`.
+function stageGateAsked(mine, asked) {
+    const first = Array.isArray(asked) ? asked[0] : null;
+    const label = String((first && Array.isArray(first.options) && first.options[0] && first.options[0].label) || '');
+    const steps = normaliseRoute(mine.route) || FULL_ROUTE;
+    const stage = String(mine.stage || '').toLowerCase();
+    const next = nextStage(stage, mine.route);
+    if (/^\s*Back to\s+\w+/i.test(label)) return true;
+    if (next) return new RegExp('\\b' + next + '\\b', 'i').test(label);
+    return steps[steps.length - 1] === stage && (/\bdown\b/i.test(label) || label.includes('收工'));
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -127,6 +140,17 @@ function main(raw) {
         const go = 'fankeel: the user is leaving and wants the work to go on. Do not stop or wait here: carry on to the next question that needs them. hooks/gate.js holds that question back, and the session compacts when that turn ends.';
         context = context ? context + '\n' + go : go;
     }
+    // The liveness signal, and it is the same one a prompt carries. Without it,
+    // a session driven entirely by its own questions looks idle to every other
+    // session for exactly as long as it behaves.
+    try {
+        // The other end of hooks/gate.js, and it runs first: the clock `touch`
+        // is about to move has to be counted against the stage before the wait
+        // is taken out of it. Before the context check: a resume with nothing
+        // to inject still closes the gate and records that it was answered.
+        registry.gateClose(root, sessionId, { gate: stageGateAsked(mine, asked) });
+        registry.touch(root, sessionId, undefined, undefined, live.sightOf(payload.transcript_path));
+    } catch (e) { /* housekeeping */ }
     if (!context) return;
 
     process.stdout.write(JSON.stringify({
@@ -135,17 +159,6 @@ function main(raw) {
             additionalContext: context,
         },
     }));
-
-    // The liveness signal, and it is the same one a prompt carries. Without it,
-    // a session driven entirely by its own questions looks idle to every other
-    // session for exactly as long as it behaves.
-    try {
-        // The other end of hooks/gate.js, and it runs first: the clock `touch`
-        // is about to move has to be counted against the stage before the wait
-        // is taken out of it.
-        registry.gateClose(root, sessionId);
-        registry.touch(root, sessionId, undefined, undefined, live.sightOf(payload.transcript_path));
-    } catch (e) { /* housekeeping */ }
 
     // `stage.agents`: the answer left where the stage agent is told to look, so
     // the controller relays a path and never retypes what the user said — written

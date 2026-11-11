@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const LEDGER = path.join(__dirname, '..', 'scripts', 'ledger.js');
 const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
@@ -32,6 +33,7 @@ const ledgerCli = (dir, plan, ...args) => execFileSync(process.execPath, [LEDGER
 // CLAUDE_CONFIG_DIR both point at a directory of this test's own, so no badge
 // or liveness check reaches the machine's real config.
 function taskCli(dir, args) {
+  answerGate(dir, args);
   const cfg = path.join(dir, 'cfg');
   return execFileSync(process.execPath, [TASK, ...args, '--root', dir, '--claude-dir', cfg],
     { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

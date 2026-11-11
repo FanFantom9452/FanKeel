@@ -14,11 +14,13 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const registry = require('../lib/registry.js');
 const { contextPath } = require('../lib/handoff.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const LINE = /context.js add "<fact>" --at <path:line> --session [0-9a-f-]{36}/;
 
 function run(dir, args) {
+  answerGate(dir, args);
   const cfg = path.join(dir, 'cfg');
   return execFileSync(process.execPath, [SCRIPT, ...args, '--root', dir, '--claude-dir', cfg],
     { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

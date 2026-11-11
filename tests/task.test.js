@@ -16,6 +16,7 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const registry = require('../lib/registry.js');
 const { PLUGIN_ROOT } = require('../lib/render.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const B = 'bbbbbbbb-1111-2222-3333-444444444444';
@@ -35,6 +36,7 @@ const root = () => tmp('fankeel-task-');
 // this file would be checked against whichever machine runs the suite and
 // refused. A caller passing its own still wins: it is last in the merge.
 function run(dir, args, env) {
+  answerGate(dir, args);
   const cfg = path.join(dir, 'cfg');
   try {
     return {

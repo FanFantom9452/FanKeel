@@ -12,11 +12,13 @@ const registry = require('../lib/registry.js');
 const lib = require('../lib/todo.js');
 const { byName } = require('../lib/stages.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const A = 'aaaaaaaa-5555-4555-8555-555555555555';
 
 function task(dir, args) {
+  answerGate(dir, args, A);
   const cfg = path.join(dir, 'cfg');
   return execFileSync(process.execPath, [SCRIPT, ...args, '--session', A, '--root', dir, '--claude-dir', cfg],
     { encoding: 'utf8', cwd: dir, env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

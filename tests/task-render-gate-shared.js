@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process');
 
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
@@ -17,6 +18,7 @@ const CONF = JSON.stringify({
 });
 
 function run(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     try {
         return { out: execFileSync(process.execPath, [SCRIPT, ...args, '--root', dir, '--claude-dir', cfg],

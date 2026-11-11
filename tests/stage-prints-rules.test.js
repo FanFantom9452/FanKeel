@@ -7,12 +7,14 @@ const { execFileSync } = require('node:child_process');
 
 const { rulesFor, templateFor } = require('../lib/stages.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const GO = '進到這一站後在同一回合開工，不要先收回合。';
 
 function run(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     try {
         return { out: execFileSync(process.execPath, [SCRIPT, ...args, '--root', dir, '--claude-dir', cfg],

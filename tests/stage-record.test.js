@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 const registry = require('../lib/registry.js');
 const { handoffPath } = require('../lib/handoff.js');
 const { fileStageReport } = require('../scripts/record.js');
@@ -33,6 +34,7 @@ function repo() {
 }
 
 function task(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     return execFileSync(process.execPath, [TASK, ...args, '--root', dir, '--claude-dir', cfg],
         { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });

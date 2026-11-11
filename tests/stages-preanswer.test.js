@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 const { preanswerRule, handoverLabels } = require('../lib/stages.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -42,6 +43,7 @@ test('a pre-answered stage is told its label and the stops; others say nothing',
 });
 
 function task(dir, args) {
+    answerGate(dir, args);
     const cfg = path.join(dir, 'cfg');
     return execFileSync(process.execPath, [TASK, ...args, '--root', dir, '--claude-dir', cfg],
         { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });
