@@ -8,8 +8,8 @@
 
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;
 // started is the transcript's first timestamp, null before its first line.
-export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null }
-export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; kids: AgentNode[] }
+export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null }
+export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[] }
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -75,6 +75,87 @@ export function tokenLabel(n: number): string {
   return `${(n / 1000000).toFixed(1)}M`
 }
 
+// judge-12 (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): the
+// row's old figure summed every request's input, cache writes and output, and
+// was read as context. USD per million tokens, copied from lib/prices.js — a
+// mod imports only its siblings — and held equal to it by tests/pane-spend.test.js.
+type Rate = { input: number; output: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number }
+export const RATES: Record<string, Rate> = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
+  'claude-fable-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite5m: 10, cacheWrite1h: 16 },
+  'claude-fable-5-1': { input: 10, output: 50, cacheRead: 0.25, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  'claude-fable-5': { input: 10, output: 50, cacheRead: 1, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4 },
+  'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 },
+  'claude-haiku-5-5>100k': { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 },
+  'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
+}
+
+// An exact id, else the id without a date or a [1m]-style suffix; else unpriced.
+export function rateOf(id: string): Rate | null {
+  const bare = id.replace(/\[[^\]]*\]$/, '')
+  return RATES[bare] ?? RATES[bare.replace(/-\d{8}$/, '')] ?? null
+}
+
+// peak: the largest single request's context (input + cache read + cache
+// write); usd: what the requests cost, null when one is unpriced; written:
+// every request's cache writes added up.
+export type Spend = { peak: number; usd: number | null; written: number }
+export function agentSpend(text: string): Spend | null {
+  const by = new Map<string, { model: string; u: Record<string, unknown> }>()
+  let loose = 0
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let e: Record<string, unknown>
+    try {
+      e = record(JSON.parse(line))
+    } catch {
+      continue
+    }
+    if (e.type !== 'assistant') continue
+    const message = record(e.message)
+    const u = record(message.usage)
+    if (!Object.keys(u).length) continue
+    by.set(str(e.requestId) || `line-${loose++}`, { model: str(message.model), u })
+  }
+  if (!by.size) return null
+  let peak = 0
+  let written = 0
+  let usd = 0
+  let priced = true
+  for (const { model, u } of by.values()) {
+    const n = (k: string): number => (typeof u[k] === 'number' && Number.isFinite(u[k]) ? (u[k] as number) : 0)
+    const write = n('cache_creation_input_tokens')
+    const split = record(u.cache_creation)
+    const hour = typeof split.ephemeral_1h_input_tokens === 'number' ? (split.ephemeral_1h_input_tokens as number) : 0
+    peak = Math.max(peak, n('input_tokens') + n('cache_read_input_tokens') + write)
+    written += write
+    const r = rateOf(model)
+    if (!r) {
+      priced = false
+      continue
+    }
+    usd += (n('input_tokens') * r.input + n('output_tokens') * r.output + n('cache_read_input_tokens') * r.cacheRead
+      + (write - hour) * r.cacheWrite5m + hour * r.cacheWrite1h) / 1e6
+  }
+  return { peak, usd: priced ? Math.round(usd * 1e6) / 1e6 : null, written }
+}
+
+// ` · ctx 214k · $2.50 ♻×4.7`: the peak in whole k, the cost, and — once the
+// cache writes reach REWRITE_AT times the peak — how many times over the
+// context was written, which is what a cache that expired while the agent
+// waited looks like.
+export const REWRITE_AT = 1.5
+export function spendLabel(s: Spend): string {
+  const ctx = s.peak < 1000 ? String(s.peak) : `${Math.round(s.peak / 1000)}k`
+  const usd = s.usd === null ? '' : ` · $${s.usd.toFixed(2)}`
+  const times = s.peak > 0 ? s.written / s.peak : 0
+  return ` · ctx ${ctx}${usd}${times >= REWRITE_AT ? ` ♻×${times.toFixed(1)}` : ''}`
+}
+
 // Every subagent dispatched at or after `since`, hung under its parentAgentId;
 // one whose parent is not in the list is a root. The model is the prefix
 // file's, else the title's, else the meta's, else ?; the effort the prefix
@@ -91,7 +172,7 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     const end = typeof ended[f.id] === 'number' && Number.isFinite(ended[f.id]) ? ended[f.id] : null
     const tokens = typeof f.tokens === 'number' && Number.isFinite(f.tokens) ? f.tokens : null
     const at = typeof f.started === 'number' && Number.isFinite(f.started) ? f.started : f.at
-    const node: AgentNode = { id: f.id, title: titled ? titled[3] : description, type: str(f.meta.agentType), model, effort, at, end, tokens, kids: [] }
+    const node: AgentNode = { id: f.id, title: titled ? titled[3] : description, type: str(f.meta.agentType), model, effort, at, end, tokens, spend: f.spend ?? null, kids: [] }
     nodes.set(f.id, { node, parent: str(f.meta.parentAgentId) })
   }
   const roots: AgentNode[] = []

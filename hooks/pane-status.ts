@@ -5,7 +5,7 @@
 
 import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped } from './pane-band.ts'
 import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
-import { tokenLabel } from './pane-agents.ts'
+import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode } from './pane-agents.ts'
 import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
@@ -303,7 +303,7 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     // 1: the mark every task row opens with.
     const name = (after: string): string => label + cut(t.name, Math.max(4, inner - 1 - width(label) - width(after)))
     const agent = agentOf(agents, t.n)
-    const spent = agent && typeof agent.tokens === 'number' ? ` · ${tokenLabel(agent.tokens)}` : ''
+    const spent = agent && agent.spend ? spendLabel(agent.spend) : agent && typeof agent.tokens === 'number' ? ` · ${tokenLabel(agent.tokens)}` : ''
     const model = dispatchModel(str(t.dispatch))
     const by = agent ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}` : model ? ` · ${model}` : ''
     if (done.has(t.n)) return row('tasks', { text: '●', color: DONE }, dim(name(by) + by))
@@ -402,7 +402,7 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
   const every = all(nodes)
   const running = every.filter((n) => n.end === null).length
   const one = (n: AgentNode, lead: string): Row => {
-    const spent = typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''
+    const spent = n.spend ? spendLabel(n.spend) : typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''
     const after = ` · ${n.model} · ${n.effort} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${spent}`
     const name = cut(n.title || n.type || n.id, Math.max(4, inner - width(lead) - 2 - width(after)))
     const mark: Seg = n.end === null ? { text: '○', color: OUT } : { text: '●', color: DONE }
