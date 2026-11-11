@@ -83,6 +83,13 @@ Only where the code cannot say it: why it is this way, which incident or limit
 it guards against. No comment restating what the code does. No comment or
 docstring added to code you did not change.
 
+## Before you return
+
+Stop every server and background shell you started — a fixture station, a
+`serve`, a watcher. One you must leave running goes in your return with its
+pid and why. On 2026-11-11 a build left `focus-station.js --port 28893`
+running and land's full suite went red on that port.
+
 ## Return
 
 The footer at the end of your prefix — `## Rules you cannot infer`, from

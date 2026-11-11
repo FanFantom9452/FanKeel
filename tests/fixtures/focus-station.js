@@ -38,6 +38,11 @@ const { serve } = require('../../scripts/station.js');
 
 const argPort = process.argv.indexOf('--port');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28890;
+// Minutes with no request before the fixture exits on its own; --idle 0 never
+// does. One an agent started by hand and forgot held port 28893 into land's
+// suite on 2026-11-11 (judgement 2026-11-10-land-close-agent-residue).
+const argIdle = process.argv.indexOf('--idle');
+const IDLE_MIN = argIdle > 0 ? Number(process.argv[argIdle + 1]) || 0 : 10;
 const IDS = {
     gate: 'f0c05000-0000-4000-8000-000000000001',
     shell: 'f0c05000-0000-4000-8000-000000000002',
@@ -188,8 +193,10 @@ async function main() {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-focus-fixture-'));
     const { cfg, tasksRoot } = seed(base);
     process.chdir(base);
-    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws')], port: PORT, portWasExplicit: true, idleMs: 0, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
-    const stop = () => { s.close(); for (const d of [base, tasksRoot]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } } process.exit(0); };
+    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws')], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
+    // exit, not stop: the idle timer calls process.exit itself.
+    process.on('exit', () => { for (const d of [base, tasksRoot]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } } });
+    const stop = () => { s.close(); process.exit(0); };
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
     const port = Number(new URL(s.url).port);
