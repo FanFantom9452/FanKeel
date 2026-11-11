@@ -227,6 +227,32 @@ test('stagePrompts with a single stage sends the task with it and names no next 
     assert.doesNotMatch(p[1], /task\.js stage/);
 });
 
+test('takeGate records the staged run\'s gate, so the real task.js moves the stage it refused before', () => {
+    const SID = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+    const root = tmp('fankeel-bench-gate-');
+    const config = tmp('fankeel-bench-gate-config-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({
+        task: 't', stage: 'build', route: ['build', 'verify'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(), configDir: config,
+    }) + '\n');
+    const stage = () => spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'task.js'), 'stage', 'verify', '--session', SID, '--claude-dir', config], {
+        cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: config }),
+    });
+    const now = () => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), 'utf8')).stage;
+    const refused = stage();
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr + refused.stdout, /`build` gate has no answer on record/);
+    assert.equal(bench.takeGate(root, SID), true);
+    const moved = stage();
+    assert.equal(moved.status, 0, moved.stderr);
+    assert.equal(now(), 'verify');
+});
+
+test('takeGate on a run whose task never started records nothing', () => {
+    assert.equal(bench.takeGate(tmp('fankeel-bench-gate-none-'), 'aaaaaaaa-0000-4000-8000-0000000000b2'), false);
+});
+
 const INPUT = 'Answer three questions.\n\n1. What is RETRY_LIMIT?\n';
 
 // One copied role run: the relay's transcript, holding one Agent tool_use per

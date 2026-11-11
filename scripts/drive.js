@@ -199,6 +199,10 @@ async function run(opts, deps, root, pluginDir) {
             if (!got.answers) return stop('gate', { handoff: file });
             const next = afterAnswer(gate, got.answers, data.route, stage);
             if (next.kind === 'advance') {
+                // The station answer is this stage's gate answered, and no
+                // AskUserQuestion ran for hooks/resume.js to record it:
+                // `task.js stage` refuses a forward move without gateAnswered.
+                if (!registry.gateClose(root, opts.session, { gate: true })) return stop('error', { detail: 'the ' + stage + ' gate answer could not be recorded' });
                 d.task(['stage', next.to]);
                 relay = null;
             } else if (next.kind === 'down') {

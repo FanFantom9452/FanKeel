@@ -29,8 +29,10 @@ const boardEdit = require('../lib/board-edit.js');
 const { run, parse } = require('../lib/hook.js');
 const { AWAY_QUESTION, AWAY_AUTO } = require('../lib/context.js');
 
-// The questions answered were this stage's gate: option one names the next
-// stage (or down/收工 at the last), or reads `Back to <Stage>`.
+// The questions asked were this stage's gate, read from option one's label
+// alone: it names the next stage (or down/收工 at the last), or reads
+// `Back to <Stage>`. Which option the user picked is not read — any answer
+// to the gate counts as answered.
 function stageGateAsked(mine, asked) {
     const first = Array.isArray(asked) ? asked[0] : null;
     const label = String((first && Array.isArray(first.options) && first.options[0] && first.options[0].label) || '');
@@ -143,12 +145,17 @@ function main(raw) {
     // The liveness signal, and it is the same one a prompt carries. Without it,
     // a session driven entirely by its own questions looks idle to every other
     // session for exactly as long as it behaves.
+    // The other end of hooks/gate.js, and it runs first: the clock `touch`
+    // is about to move has to be counted against the stage before the wait
+    // is taken out of it. Before the context check: a resume with nothing
+    // to inject still closes the gate and records that it was answered. A
+    // lost write is said out loud: without gateAnswered `task.js stage`
+    // refuses the next move, and nothing else would say why.
+    const gateFail = (e) => process.stderr.write('fankeel resume: gate answer not recorded: ' + ((e && e.message) || e) + '\n');
     try {
-        // The other end of hooks/gate.js, and it runs first: the clock `touch`
-        // is about to move has to be counted against the stage before the wait
-        // is taken out of it. Before the context check: a resume with nothing
-        // to inject still closes the gate and records that it was answered.
-        registry.gateClose(root, sessionId, { gate: stageGateAsked(mine, asked) });
+        if (!registry.gateClose(root, sessionId, { gate: stageGateAsked(mine, asked) })) gateFail('the session record could not be written');
+    } catch (e) { gateFail(e); }
+    try {
         registry.touch(root, sessionId, undefined, undefined, live.sightOf(payload.transcript_path));
     } catch (e) { /* housekeeping */ }
     if (!context) return;

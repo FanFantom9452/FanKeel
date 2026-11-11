@@ -66,3 +66,21 @@ test('resume.js records gateAnswered when the stage gate is answered', () => {
     assert.equal(e.gateAnswered.stage, 'plan');
     assert.equal(task(root, 'stage', 'build').status, 0);
 });
+
+test('a gate answer the registry cannot write says so on stderr and still exits 0 @slow', () => {
+    const root = project();
+    // Pinned live with a future mtime, so gateClose gives up rather than break it as stale.
+    const lock = path.join(root, '.fankeel', 'sessions', SID + '.lock');
+    fs.mkdirSync(lock);
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    fs.utimesSync(lock, future, future);
+    const q = [{ question: 'Plan -> Build | p : t，進 build？', header: 'Plan→Build', multiSelect: false, options: [
+        { label: 'Go to Build — 每站照問', description: 'a' }, { label: 'Stay in Plan', description: 'b' }, { label: '暫停 Plan', description: 'c' }] }];
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'resume.js')], {
+        cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+        input: JSON.stringify({ session_id: SID, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: q }, tool_response: { answers: { [q[0].question]: q[0].options[0].label } } }),
+    });
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /fankeel resume: gate answer not recorded/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), 'utf8')).gateAnswered, undefined);
+});

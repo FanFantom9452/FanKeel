@@ -131,6 +131,10 @@ function runOne(ctx, item) {
                 row.error = 'capped: $' + row.claudeUsd.toFixed(2) + ' spent before call ' + (i + 1) + ' of ' + prompts.length;
                 break;
             }
+            if (ctx.conf.route && i > 0 && !bench.takeGate(dir, row.session)) {
+                row.error = 'call ' + (i + 1) + ' of ' + prompts.length + ': the gate could not be recorded — no task record';
+                break;
+            }
             const args = ['-p', ...(i === 0 ? ['--session-id', row.session] : ['--resume', row.session]),
                 '--max-budget-usd', left.toFixed(2), ...bench.claudeArgs(ROOT)];
             const r = spawnClaude(args, { cwd: dir, env, input: prompts[i], encoding: 'utf8', timeout: 45 * 60e3, maxBuffer: 64 * 1024 * 1024 });
