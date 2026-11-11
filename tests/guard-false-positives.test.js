@@ -75,3 +75,80 @@ test('the real stops of the survey still ask', () => {
     ];
     for (const [c, k] of real) assert.equal(kind(c), k, c);
 });
+
+const { writesFiles, writesOnlyUnder, shellSegments } = require('../lib/guard.js');
+test('shellSegments cuts outside quotes only', () => assert.deepEqual(shellSegments('grep "a\\|b" x; ls'), ['grep "a\\|b" x', ' ls']));
+
+test('launch: Start-Sleep and a JS word start run; Start-Process and a GUI exe still stop', () => {
+    for (const c of [
+        'Start-Sleep -Seconds 10; Get-CimInstance Win32_Process | Select-Object Name',
+        'node -e "const start = 1"',
+        'node -e "const t = 1; start()"',
+        'ls "C:/tools/tool.exe"',
+    ]) assert.equal(kind(c), null, c);
+    for (const c of ['Start-Process notepad', 'cmd /c start notepad', 'notepad.exe', 'x; start notepad'])
+        assert.equal(kind(c), 'launch', c);
+});
+
+test('delete: a same-line scratch variable runs; rm -rf src and an earlier-call $S still stop', () => {
+    const S = 'F:/ymlab/fankeel/.fankeel/build/task-20261111T131810/scratch';
+    assert.equal(kind('S=' + S + ' && cd build && rm -f "$S/a.tmp"'), null);
+    assert.equal(kind('S="' + S + '" && rm -rf "$S/probe"'), null);
+    assert.equal(kind('cd build && rm -f "$S/a.tmp"'), 'delete');
+    assert.equal(kind('S=' + S + ' && rm -f "$S/../../lib/a.js"'), 'delete');
+    assert.equal(kind('S=F:/ymlab/fankeel/lib && rm -f "$S/a.js"'), 'delete');
+    assert.equal(kind('rm -rf src'), 'delete');
+});
+
+test('merge: a todo.js note quoting git merge and backticks runs; git merge --no-ff still stops', () => {
+    for (const c of [
+        "node F:/ymlab/fankeel/scripts/todo.js new 'land: `git merge --no-ff fk/x` 之後再收'",
+        'node "F:/ymlab/fankeel/scripts/todo.js" new "merge 之後要收工"',
+    ]) assert.equal(kind(c), null, c);
+    assert.equal(kind('git merge --no-ff x'), 'merge');
+    assert.equal(kind('node F:/ymlab/fankeel/scripts/todo.js new x && git merge --no-ff y'), 'merge');
+});
+
+test('rules: reading profile.json runs; writing it still stops', () => {
+    for (const c of [
+        'grep -n "preanswer\\|profile.json" lib/profile.js',
+        'P=.fankeel/profile.json; cat "$P"',
+        'P=.fankeel/profile.json && jq . "$P"',
+    ]) assert.equal(kind(c), null, c);
+    for (const c of [
+        'P=.fankeel/profile.json; echo {} > "$P"',
+        'echo {} > .fankeel/profile.json',
+        "sed -i 's/a/b/' .fankeel/profile.json",
+    ]) assert.equal(kind(c), 'rules', c);
+});
+
+test('writesFiles: reads that look like writes are reads; real writes stay writes', () => {
+    for (const c of [
+        "sed -n '1,5p' a.js; grep -i x b.js",
+        "cat <<'EOF'\na > b\nEOF",
+        "node - <<'EOF'\nif (a > b) console.log(1)\nEOF",
+        'node -e "const s = `${a}`; console.log(a > b)"',
+        'grep -n "a > b" lib/x.js',
+        'echo hi | tee /dev/stderr',
+        'node "F:/ymlab/fankeel-dist/scripts/context.js" add "the gate > the page" --at lib/a.js:1 --session s',
+    ]) assert.equal(writesFiles(c), false, c);
+    for (const c of [
+        "sed -i 's/a/b/' x.js",
+        'echo x > a.txt',
+        "cat <<'EOF' > out.md\nhi\nEOF",
+        "node - <<'EOF'\nrequire('fs').writeFileSync('a', 'b')\nEOF",
+        "bash <<'EOF'\necho x > a.txt\nEOF",
+        'node -e "require(\'child_process\').execSync(\'rm -rf x\')"',
+        'echo hi | tee out.txt',
+    ]) assert.equal(writesFiles(c), true, c);
+});
+
+test('writesOnlyUnder: every write target inside the dir, or false', () => {
+    const S = 'F:/ymlab/fankeel/.fankeel/build/task-20261111T131810/scratch';
+    assert.equal(writesOnlyUnder('echo x > ' + S + '/a.txt', S, 'F:/ymlab/fankeel'), true);
+    assert.equal(writesOnlyUnder('node F:/ymlab/fankeel/scripts/commit.js -m m > "' + S + '/commit.log" 2>&1', S, 'F:/ymlab/fankeel'), true);
+    assert.equal(writesOnlyUnder('mkdir -p ' + S + '/repo && cp lib/a.js ' + S + '/repo/a.js', S, 'F:/ymlab/fankeel'), true);
+    assert.equal(writesOnlyUnder('echo x > a.txt', S, 'F:/ymlab/fankeel'), false);
+    assert.equal(writesOnlyUnder('echo x > ' + S + '/../a.txt', S, 'F:/ymlab/fankeel'), false);
+    assert.equal(writesOnlyUnder("sed -i 's/a/b/' " + S + '/a.txt', S, 'F:/ymlab/fankeel'), false);
+});
