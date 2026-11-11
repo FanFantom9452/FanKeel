@@ -47,7 +47,7 @@ test('11-03 lines stating a rule the handover revised each point at it on the sa
     const lines = read(DIR + '2026-11-03-preanswered-gate.md').split(/\r?\n/);
     for (const [phrase, change] of [
         ['另問一題 `預答`', '併進 plan 關卡'],
-        ['對四類 shell 指令回 `ask`', '`deny` 並排隊'],
+        ['對五類回 `ask`', '`deny` 並排隊'],
         ['那種問題不會被預答', '`(Recommended)`'],
         ['把預答題併進 plan gate', '併進 plan 關卡'],
     ]) {

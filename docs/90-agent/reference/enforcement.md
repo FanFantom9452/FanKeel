@@ -57,7 +57,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | build.4 | A new document is the | none — prose only | none | — |
 | build.5 | Read the fankeel-build skill on | none — prose only | none | — |
 | build.6 | Output: one line per file, | none — prose only | none | — |
-| verify.0 | Run node {{SUITE}} --session <id> | none — prose only | none | Not at verify: land.8's refusal is what a skipped or red suite meets later. |
+| verify.0 | Run node {{SUITE}} --session <id> | none — prose only | none | Not at verify: land.9's refusal is what a skipped or red suite meets later. |
 | verify.1 | Check that what you claimed | none — prose only | none | — |
 | verify.2 | Half-built or needing a test: | none — prose only | none | — |
 | verify.3 | Run node {{DOCS_CHECK}} and name | none — prose only | `scripts/docs-check.js` | Reports dead references when run; naming the page this change made false is judgement. |
@@ -77,7 +77,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | land.1 | Close the TODO entries only | none — prose only | `scripts/todo-check.js` | `scripts/record.js` write prints, after `filed:`, the `todo.js done` line for each entry the task named; nothing checks they ran. todo-check reports a TODO that is no longer an index. |
 | land.2 | Set last_verified on checked pages; | none — prose only | none | `scripts/map.js` rewrites the map when run; nothing checks that `last_verified` moved. |
 | land.3 | 做了什麼: one line per thing | none — prose only | none | — |
-| land.4 | 還剩什麼: 收工清單, verbatim. | none — prose only | none | `scripts/task.js` writes the 收工清單 to `queued.sh` and prints each line when `task.js stage land` runs; nothing checks that the report copies it. |
+| land.4 | 還剩什麼: 收工清單, verbatim. | none — prose only | none | `scripts/task.js` writes the 收工清單 to `queued.sh` when there is anything on it and prints each line when `task.js stage land` runs; nothing checks that the report copies it. |
 | land.5 | Option one stands the task | none — prose only | none | `hooks/carry.js` offers an entry a `/clear` left active back on the next session's first prompt — a repair after the fact, not a refusal. |
 | land.6 | Integration — {{PROFILE_LAND}}. | none — prose only | none | — |
 | land.7 | Read the fankeel-land skill on | none — prose only | none | — |
@@ -108,5 +108,5 @@ The order from one stage's last message to the next stage's first, and what hold
 | stage gates | answered with the one label the report marks `(Recommended)` | the stages it names, answered the same way | answered the same way |
 | in-stage and hands questions | one single-choice question with exactly one `(Recommended)` option takes it; any other, and a judgement's question, is asked | asked | held, not asked, while `gate.station` is off: the turn ends, the session compacts, and the question is asked again at the user's next message |
 | push, delete, merge, launch, rules | `deny`, queued in `stopped`, the reason opening `fankeel: queued after the plan-gate handover` | `ask`, as before | `deny` and queued, the reason opening `fankeel: queued while you are away`; when both are set, this is the reason given |
-| cleared by | a new task, or `down`; not the user's next message | a new task, or `down` | the user's next message |
+| cleared by | a new task, or `down`; not the user's next message | a new task, or `down` | the user's next message clears `leavingAt` and the queue; the preanswer stays until a new task or `down` |
 | `queued.sh` | written when `task.js stage land` runs, with the `later:` notes, and the land report lists each line; the user's next message also writes it, then empties `stopped` | only the `later:` notes, written when `task.js stage land` runs | written at the user's next message, and when `task.js stage land` runs |
