@@ -88,6 +88,23 @@
         'spage.tcThisTurn': 'This turn {usd}, median of 15 {med}',
         'spage.tcHit': 'Pointer or left/right keys walk the turns',
         'spage.tcSpan': '{span} in all',
+        'spage.ic': 'Intercepts',
+        'spage.icUnit': 'times',
+        'spage.icRules': '{n} rules',
+        'spage.icSpan': ' · {a} to {b}',
+        'spage.icN': 'Count',
+        'spage.icDist': 'Outcomes',
+        'spage.icRecent': 'Latest {n}',
+        'spage.icNewest': 'newest first',
+        'spage.icOf': '{n} in all, newest first',
+        'spage.icNone': 'No intercepts',
+        'spage.icNoneWhy': 'This lists the count by hook and rule, and the last 10 commands a hook stopped. A hook writes one line each time it stops a tool call; this session has none so far.',
+        'spage.icErr': 'The intercept log could not be read.',
+        'spage.icErrWhy': 'Intercepts in it are not counted; the rest of the timeline is as usual.',
+        'spage.icRetry': 'Read the log again',
+        'spage.icRetrying': 'Reading again…',
+        'spage.icOff': 'serve has stopped; reconnect to read again',
+        'spage.icLoading': 'Reading the intercept log…',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function fill(s, vars) {
@@ -526,6 +543,95 @@
         };
         if (tcHot && tcCur >= 0) show(tcCur); else tcBox.hidden = true;
     }
+    // ---- 攔截 (plan-handover design §1; mockup .fankeel/build/2026-11-11-plan-handover/mockup.html) ----
+    // `s.intercepts` is lib/intercepts.js summary() for this session (lib/station.js
+    // interceptsOf): absent before the data carries it, `error` when the ledger could
+    // not be read, which is kept apart from a session with none. A decision is a hook's
+    // normal outcome, not a fault, so deny and block are neutral chips.
+    var IC_ORDER = ['deny', 'block', 'ask', 'queued', 'answered'];
+    var IC_ICON = '<svg class="ico g24" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'
+        + '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>';
+    function icNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+    function icCls(d) { return IC_ORDER.indexOf(d) >= 0 ? ' ' + d : ''; }
+    function icDist(d) {
+        d = d || {};
+        return '<span class="ic-ds">' + IC_ORDER.filter(function (k) { return d[k]; }).map(function (k) {
+            return '<span class="chip ic-d ' + k + '">' + k + ' <b>' + icNum(d[k]) + '</b></span>';
+        }).join('') + '</span>';
+    }
+    // `total` null is a figure not known (a failed read): a dash and no unit.
+    function icHead(total, right) {
+        return '<div class="dcard-h">' + IC_ICON + '<b>' + loc('spage.ic', '攔截') + '</b><span class="ic-total' + (total ? '' : ' z') + '">' + (total === null ? '–' : icNum(total)) + '</span>'
+            + (total === null ? '' : '<span class="ic-unit">' + loc('spage.icUnit', '次') + '</span>')
+            + (right ? '<span class="gt-hr ic-meta">' + right + '</span>' : '') + '</div>';
+    }
+    function icSkel() {
+        var row = function (w2) { return '<div class="ic-skr"><i class="w1"></i><i class="' + w2 + '"></i><i class="w5"></i><i class="w6"></i></div>'; };
+        var rec = '<div class="ic-skr rec"><i class="w1"></i><i class="w3"></i><i class="w7"></i><i class="w6"></i></div>';
+        var wait = loc('spage.icLoading', '讀取攔截日誌…');
+        return '<div class="dcard-h">' + IC_ICON + '<b>' + loc('spage.ic', '攔截') + '</b><span class="ic-skn" aria-hidden="true"></span><span class="gt-hr ic-meta">' + wait + '</span></div>'
+            + '<div class="ic-skel" role="status" aria-label="' + esc(wait) + '">' + row('w2') + row('w3') + row('w4') + '<div class="ic-skh"><i class="w3"></i></div>' + rec + rec + rec + '</div>';
+    }
+    // Served, the 3 s poll reads the ledger again, so the button only says it is waiting
+    // for it (icRetrying); a static page cannot read again, and says why beside it.
+    function icRetry(o) {
+        var label = loc('spage.icRetry', '重新讀取日誌');
+        if (o.serve) return '<button type="button" class="btn ic-retry" data-ic-retry="1">' + label + '</button>';
+        return '<button type="button" class="btn ic-retry" data-ic-retry="1" disabled aria-describedby="ic-off-why">' + label + '</button>'
+            + '<span class="ic-off" id="ic-off-why">' + loc('spage.icOff', 'serve 已停，連上後才能重新讀取') + '</span>';
+    }
+    function icWhen(at, multi) {
+        var t = Date.parse(at);
+        return isFinite(t) ? (multi ? md(t) + ' ' : '') + hm(t) : '—';
+    }
+    function icCard(s, o) {
+        o = o || {};
+        var m = s && s.intercepts, top = '<section class="dcard ic" data-block="intercepts"';
+        if (!m || typeof m !== 'object') return top + ' data-state="loading">' + icSkel() + '</section>';
+        if (m.error) {
+            return top + ' data-state="error">' + icHead(null) + '<div class="ic-err" role="alert"><p><b>' + loc('spage.icErr', '攔截日誌讀不到。') + '</b><code>' + esc(m.error) + '</code> '
+                + loc('spage.icErrWhy', '這段時間的攔截沒有算進來；經過的其他內容照常。') + '</p><span class="ic-act">' + icRetry(o) + '</span></div></section>';
+        }
+        if (!m.total) {
+            return top + ' data-state="empty">' + icHead(0) + '<p class="ic-none"><b>' + loc('spage.icNone', '沒有攔截') + '</b>'
+                + loc('spage.icNoneWhy', '這裡會列出依 hook 與 rule 的次數，與最近 10 條被攔的指令。hook 每攔下一次 tool call 就記一行；這個 session 到現在一行也沒有。') + '</p></section>';
+        }
+        var byRule = Array.isArray(m.byRule) ? m.byRule : [], recent = (Array.isArray(m.recent) ? m.recent : []).slice(0, 10);
+        var days = {};
+        recent.forEach(function (r) { var t = Date.parse(r.at); if (isFinite(t)) days[md(t)] = 1; });
+        var span = Object.keys(days).sort(), multi = span.length > 1;
+        var right = loc('spage.icRules', '{n} 種規則', { n: icNum(byRule.length) }) + (multi ? loc('spage.icSpan', ' · {a} 至 {b}', { a: span[0], b: span[span.length - 1] }) : '');
+        var rows = byRule.map(function (r) {
+            return '<tr><td class="ic-hook">' + esc(r.hook) + '</td><td class="ic-rule">' + esc(r.rule) + '</td><td class="r ic-n"><span class="ic-lab">' + loc('spage.icN', '次數') + ' </span>' + icNum(r.n) + '</td>'
+                + '<td class="ic-dist"><span class="ic-lab">' + loc('spage.icDist', '結果分布') + '</span>' + icDist(r.decisions) + '</td></tr>';
+        }).join('');
+        var list = recent.map(function (r) {
+            var full = String(r.digest || '') + '\n' + [r.hook, r.rule, r.decision, r.agent, r.mode].filter(Boolean).join(' · ');
+            return '<li tabindex="0" title="' + esc(full) + '"><time class="ic-t" datetime="' + esc(r.at) + '">' + icWhen(r.at, multi) + '</time>'
+                + '<span class="ic-hr">' + esc(r.hook) + ' · ' + esc(r.rule) + '</span><span class="ic-dg">' + esc(r.digest) + '</span>'
+                + '<span class="chip ic-d' + icCls(r.decision) + '">' + esc(r.decision) + '</span></li>';
+        }).join('');
+        return top + ' data-state="list">' + icHead(m.total, right)
+            + '<table class="t ic-sum"><thead><tr><th>hook</th><th>rule</th><th class="r">' + loc('spage.icN', '次數') + '</th><th>' + loc('spage.icDist', '結果分布') + '</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            + '<h3 class="ic-sub">' + loc('spage.icRecent', '最近 {n} 條', { n: recent.length })
+            + '<small>' + (m.total > recent.length ? loc('spage.icOf', '共 {n} 條，新的在上', { n: icNum(m.total) }) : loc('spage.icNewest', '新的在上')) + '</small></h3>'
+            + '<ol class="ic-rec">' + list + '</ol></section>';
+    }
+    // 重新讀取日誌 pressed: disabled and busy until the poll's redraw replaces the block;
+    // a button still on the page after 4 s (no redraw came) is given back.
+    function icRetrying(b) {
+        if (!b || b.disabled) return;
+        var was = b.textContent;
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        b.textContent = loc('spage.icRetrying', '重新讀取中…');
+        if (w && w.setTimeout) w.setTimeout(function () {
+            if (!b.isConnected) return;
+            b.disabled = false;
+            b.removeAttribute('aria-busy');
+            b.textContent = was;
+        }, 4000);
+    }
     // ---- what landed ----
     // The newest plan the session claimed that has tasks (`detail.tasksOf`).
     function planOf(x) {
@@ -565,6 +671,8 @@
         doc.addEventListener('click', function (e) {
             var t = e && e.target && e.target.closest ? e.target : null;
             if (!t) return;
+            var rb = t.closest('[data-ic-retry]');
+            if (rb) { icRetrying(rb); return; }
             if (t.closest('[data-sl-open]')) { OPEN = true; show(); return; }
             if (t.closest('[data-sl-close]')) {
                 var d = doc.getElementById('sl-dlg');
@@ -588,14 +696,14 @@
         }
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : detailBlock(s, 'tally');
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
-        else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + turnCard(x);
+        else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + icCard(s, o) + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);
         // the chart needs its width, which it has once station.js has put the page in
         if (tab === 'timeline' && TC && w && w.requestAnimationFrame) w.requestAnimationFrame(tcDrawAll);
         return '<div class="ssp" data-block="session-page">' + head(s, x, o) + tabs(s, tab, o.serve) + body + '</div>';
     }
 
-    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, EN: EN };
+    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, icCard: icCard, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_SESSION = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));
