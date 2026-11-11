@@ -1,7 +1,7 @@
 ---
 status: design-intent
 task: task-20261111T131810
-judgement: docs/90-agent/judgements/2026-11-11-intercept-ledger-flow.md
+judgement: `docs/90-agent/judgements/2026-11-11-intercept-ledger-flow.md`
 todo: 離開後自動工作流不被誤攔截；預答與 gate 要程式強制
 ---
 
