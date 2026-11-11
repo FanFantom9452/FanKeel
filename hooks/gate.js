@@ -58,7 +58,7 @@ const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { stageGate, gateErrors } = require('../lib/stagegate.js');
 const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout, tailEntries } = require('../lib/handoff.js');
-const { run, parse, refuse } = require('../lib/hook.js');
+const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { plainProblem, plainLines, plainPrinted, PLAIN_SHAPE, todoIds } = require('../lib/plain.js');
 const { askSlip } = require('../lib/cjk.js');
 
@@ -210,6 +210,20 @@ function preanswerFor(mine, questions, file) {
     return answer(marked[0]);
 }
 
+// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: after the plan
+// gate's handover, an in-stage question — one question, one choice, exactly
+// one option marked (Recommended), not a stage gate — takes that option.
+// Zero or several marks, several questions, or a judgement's question: asked.
+function handoverFor(mine, questions) {
+    if (!registry.handedOver(mine) || !Array.isArray(questions) || questions.length !== 1) return null;
+    const q = questions[0];
+    if (!q || q.multiSelect === true || !Array.isArray(q.options)) return null;
+    if (isGate(mine, questions) || backGate(mine, questions)) return null;
+    const marked = q.options.map((o) => String((o && o.label) || '')).filter((l) => RECOMMENDED.test(l));
+    if (marked.length !== 1) return null;
+    return { label: marked[0], answers: { [q.question]: marked[0] } };
+}
+
 // What this hook has to say, once the station has had its chance: an answer
 // that arrived in time goes out as an allowed call carrying `answers`.
 //
@@ -218,25 +232,29 @@ function preanswerFor(mine, questions, file) {
 // `gateClose` (hooks/resume.js), so a stamp left by a refusal would read as a
 // gate still waiting on the station's gate tab and waiting cards. It is stamped
 // before `stationAnswers` waits, so the page sees the gate for that wait too.
-function emit(out, payload, root, mine, values) {
+function emit(out, payload, root, mine, values, opts) {
     const asked = payload.tool_input && payload.tool_input.questions;
     // A pre-answer is read first, so a gate this task already answered is
     // neither held for an away user nor left waiting on the station.
     let pre = null;
     try { pre = preanswerFor(mine, asked, handoffPath(root, mine, mine.stage)); } catch (e) { /* housekeeping: asked as usual */ }
+    let handed = null;
+    if (!pre && !(opts && opts.judged)) {
+        try { handed = handoverFor(mine, asked); } catch (e) { /* housekeeping: asked as usual */ }
+    }
     try {
-        if (!pre && holdsForAway(mine, values) && registry.setAway(root, payload.session_id)) {
-            refuse(HOLD);
+        if (!pre && !handed && holdsForAway(mine, values) && registry.setAway(root, payload.session_id)) {
+            refuse(HOLD, 'away-hold');
             return;
         }
     } catch (e) { /* housekeeping: the question goes out as it was */ }
     try {
         registry.gateOpen(root, payload.session_id, { stage: mine.stage, hash: hashOf(asked) });
     } catch (e) { /* housekeeping */ }
-    let answers = pre ? pre.answers : null;
+    let answers = pre ? pre.answers : handed ? handed.answers : null;
     if (pre) {
         try { registry.markPreanswered(root, payload.session_id, mine.stage, pre.label); } catch (e) { /* housekeeping */ }
-    } else {
+    } else if (!handed) {
         try {
             answers = stationAnswers(root, mine, values, asked);
         } catch (e) { /* housekeeping: the question goes to the terminal */ }
@@ -245,7 +263,9 @@ function emit(out, payload, root, mine, values) {
         out.hookSpecificOutput = {
             hookEventName: 'PreToolUse',
             permissionDecision: 'allow',
-            permissionDecisionReason: pre ? 'fankeel: pre-answered for this task (task.js preanswer): ' + pre.label : 'fankeel: answered on the station',
+            permissionDecisionReason: pre ? 'fankeel: pre-answered for this task (task.js preanswer): ' + pre.label
+                : handed ? 'fankeel: answered after the plan-gate handover: ' + handed.label
+                    : 'fankeel: answered on the station',
             updatedInput: Object.assign({}, payload.tool_input, { answers }),
         };
     }
@@ -265,6 +285,7 @@ function emit(out, payload, root, mine, values) {
         }
     } catch (e) { /* housekeeping: the question goes out as it was */ }
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
+    if (pre || handed) intercept(pre ? 'preanswer' : 'handover', 'answered', { digest: (pre || handed).label + ' ← ' + (Array.isArray(asked) && asked[0] ? asked[0].question : '') });
 }
 
 // The questions as a user sees them, as a short hash: stored on the record
@@ -460,7 +481,7 @@ function main(raw) {
             return q && q.question === want.question && q.header === want.header && Array.isArray(q.options) && q.options.length === want.options.length
                 && q.options.every((o, j) => o && o.label === want.options[j].label && o.description === want.options[j].description);
         });
-        if (same) return emit({}, payload, root, mine, values);
+        if (same) return emit({}, payload, root, mine, values, { judged: true });
         const dropped = asked.some((q) => q && judged.questions.some((w) => w.question === q.question));
         if (dropped || charOverlap(asked.map(textOf).join(''), judged.questions.map(textOf).join('')) > ATTEMPT_THRESHOLD) {
             refuse('fankeel: this question is not the judgement waiting on a person in ' + judged.file

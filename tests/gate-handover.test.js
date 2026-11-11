@@ -1,0 +1,56 @@
+'use strict';
+
+// docs/90-agent/plans/2026-11-11-plan-handover-design.md §3: after the
+// handover a single in-stage question with exactly one (Recommended) option
+// is answered by hooks/gate.js and logged; anything else is asked.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+const lib = require('../lib/intercepts.js');
+
+const SID = 'aaaaaaaa-0000-4000-8000-000000000001';
+function seed(over) {
+    const root = tmp('fankeel-gate-handover-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify(Object.assign({
+        task: 't', stage: 'build', route: ['plan', 'build', 'verify', 'land'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(),
+        handoverAt: '2026-11-11T03:00:00.000Z', preanswer: { answers: { build: 'Recommended' }, stops: ['push'], at: 1 },
+    }, over)) + '\n');
+    return root;
+}
+const q = (labels, multi) => [{ question: '用哪個 port？', header: 'port', multiSelect: Boolean(multi), options: labels.map((label) => ({ label, description: 'd' })) }];
+function ask(root, questions) {
+    const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], {
+        input: JSON.stringify({ session_id: SID, cwd: root, tool_name: 'AskUserQuestion', tool_input: { questions } }),
+        encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    }).trim();
+    return out ? JSON.parse(out) : {};
+}
+
+test('one question, one (Recommended): answered and logged', () => {
+    const root = seed({});
+    const out = ask(root, q(['3000 (Recommended)', '8080'])).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'allow');
+    assert.deepEqual(out.updatedInput.answers, { '用哪個 port？': '3000 (Recommended)' });
+    assert.ok(out.permissionDecisionReason.startsWith('fankeel: answered after the plan-gate handover: '));
+    const rows = lib.read(root, new Date().toISOString().slice(0, 10));
+    assert.deepEqual([rows[0].hook, rows[0].rule, rows[0].decision, rows[0].mode], ['gate', 'handover', 'answered', 'handover']);
+});
+
+test('no mark, two marks, two questions, multiSelect, or no handover: asked', () => {
+    for (const [root, questions] of [
+        [seed({}), q(['3000', '8080'])],
+        [seed({}), q(['3000 (Recommended)', '8080 (Recommended)'])],
+        [seed({}), q(['3000 (Recommended)', '8080']).concat(q(['a (Recommended)', 'b']))],
+        [seed({}), q(['3000 (Recommended)', '8080'], true)],
+        [seed({ handoverAt: undefined }), q(['3000 (Recommended)', '8080'])],
+    ]) {
+        const out = ask(root, questions).hookSpecificOutput;
+        assert.ok(!out || !out.updatedInput || !out.updatedInput.answers, JSON.stringify(questions));
+    }
+});
