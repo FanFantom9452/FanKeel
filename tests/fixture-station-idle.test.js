@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { startFixture } = require('./fixtures/start-fixture.js');
+const { idleMinutes } = require('./fixtures/idle-arg.js');
 
 for (const file of ['focus-station.js', 'mobile-station.js']) {
     test(file + ' --idle exits on its own once nobody asks', async () => {
@@ -14,15 +15,12 @@ for (const file of ['focus-station.js', 'mobile-station.js']) {
         clearTimeout(timer);
         assert.equal(code, 0, file + ' was killed after 15s rather than exiting idle');
     });
-
-    test(file + ' --idle with a bad value falls back to 10 minutes and keeps running', async () => {
-        const { child } = await startFixture(file, { args: ['--idle', 'abc'] });
-        try {
-            await new Promise((r) => setTimeout(r, 3000));
-            assert.equal(child.exitCode, null, file + ' exited');
-            assert.equal(child.signalCode, null, file + ' was signalled');
-        } finally {
-            child.kill();
-        }
-    });
 }
+
+test('idleMinutes falls back to 10 unless --idle is followed by a number', () => {
+    assert.equal(idleMinutes(['--idle', 'abc']), 10);
+    assert.equal(idleMinutes(['--idle', '0']), 0);
+    assert.equal(idleMinutes(['--idle', '0.02']), 0.02);
+    assert.equal(idleMinutes([]), 10);
+    assert.equal(idleMinutes(['--idle']), 10);
+});

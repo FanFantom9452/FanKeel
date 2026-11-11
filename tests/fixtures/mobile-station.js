@@ -31,9 +31,7 @@ const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
 // Minutes with no request before the fixture exits on its own; --idle 0 never
 // does. One an agent started by hand and forgot held port 28893 into land's
 // suite on 2026-11-11 (judgement 2026-11-10-land-close-agent-residue).
-const argIdle = process.argv.indexOf('--idle');
-const IDLE_ARG = argIdle > 0 ? Number(process.argv[argIdle + 1]) : NaN;
-const IDLE_MIN = Number.isNaN(IDLE_ARG) ? 10 : IDLE_ARG;
+const IDLE_MIN = require('./idle-arg.js').idleMinutes(process.argv);
 const SELF = 'office.fake.ts.net';
 const LAB = 'lab.fake.ts.net';
 const LAPTOP = 'laptop.fake.ts.net';
