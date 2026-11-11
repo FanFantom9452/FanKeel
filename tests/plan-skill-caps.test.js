@@ -32,7 +32,7 @@ test('the plan skill says when a plan splits, the index shape, and who writes ea
   assert.match(section, /\| group \| plan file \| spec sections \| files \| interface it exposes \| depends on \|/);
   assert.match(section, /`build order:`/);
   assert.match(section, /`ledger\.js --plan <group file>` reads it unchanged/);
-  assert.match(section, /one fresh agent per group/);
+  assert.match(section, /one `fankeel:fankeel-planner` per group/);
   assert.match(section, /except through the interface column/);
   assert.match(section, /`task\.js intends` once, on the design/);
 });

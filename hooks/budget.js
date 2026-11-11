@@ -74,9 +74,9 @@ function approved(payload) {
     registry.clearStopped(root, payload.session_id, command, payload.cwd);
 }
 
-// judge-12 (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): the
-// 2026-11-01 judge read 25 files itself. A judge reads its brief whole and
-// spot-checks with offset and limit (agents/fankeel-judge.md step 2).
+// (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): the
+// 2026-11-01 judge read 25 files itself. A judge reads no named file whole
+// itself (agents/fankeel-judge.md lines 48-49).
 function judgeReadReason(payload) {
     if (payload.hook_event_name !== 'PreToolUse' || payload.tool_name !== 'Read') return null;
     if (baseAgent(payload.agent_type) !== 'fankeel-judge') return null;
@@ -87,7 +87,7 @@ function judgeReadReason(payload) {
         + 'a whole file goes to a fankeel:fankeel-reader (agents/fankeel-judge.md). Send a reader, or Read again with a limit.';
 }
 
-// judge-12: RETURN_CAP was held only on the SubagentStop text
+// RETURN_CAP was held only on the SubagentStop text
 // (hooks/agent-end.js), and a hand-back carries its report in the call — a
 // reader returned 93,744 characters that way. Refused once per agent.
 const HANDBACK_FREE = new Set(['fankeel-judge', 'fankeel-brain']);

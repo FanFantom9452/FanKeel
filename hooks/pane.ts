@@ -338,7 +338,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       }
       return (hit.value as Record<string, unknown> | null) ?? null
     }
-    // The transcript's token count and first timestamp, kept by its stamp: a running agent's file grows each request.
+    // The transcript's token count, first timestamp and the agent's spend, kept by its stamp: a running agent's file grows each request.
     type Spent = { tokens: number | null; started: number | null; spend: Spend | null }
     const none: Spent = { tokens: null, started: null, spend: null }
     const spent = async (name: string): Promise<Spent> => {

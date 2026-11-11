@@ -62,7 +62,7 @@ The return applies only to a session with no active entry at all, one that never
 sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
 [collisions.md](collisions.md)
-carries what that denylist actually matches, not restated here. Fourteen of
+carries what that denylist actually matches, not restated here. Fifteen of
 the seventeen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
 the fixer because it edits the file itself rather than returning something for the
 parent to run a test against, the researcher because the web and its one file are all it needs. `tests/agents.test.js` names every writer as an

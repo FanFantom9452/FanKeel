@@ -43,7 +43,7 @@ test('subagents.md names every agent the plugin ships', () => {
 test('subagents.md and what-runs.md describe the researcher', () => {
     const text = flat('subagents.md');
     assert.match(text, /`fankeel-researcher` is the one that reaches the web: `tools: \[WebSearch, WebFetch, Read, Write\]`/);
-    assert.match(text, /Fourteen of the seventeen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not/);
+    assert.match(text, /Fifteen of the seventeen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not/);
     assert.match(text, /Three of the seventeen are dispatched only by a stage agent/);
     const runs = fs.readFileSync(path.join(__dirname, '..', 'docs', '01-guide', 'what-runs.md'), 'utf8');
     assert.match(runs, /\| `fankeel-researcher` \| 上網研究一個問題/);

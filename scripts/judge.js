@@ -144,10 +144,10 @@ function stationUrl(root, session, configDir, htmlFile) {
     return origin + gatepage.pagePath(session, rel);
 }
 
-// judge-12 (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): 8 of
+// (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): 8 of
 // the 11 judgements filed after 2026-10-28 were reported without the block
 // skills/fankeel-ask/SKILL.md ## Output asks for. Printed here, the
-// controller copies it and adds only `accepted:`; hooks/stop.js checks it.
+// controller copies it and adds only `accepted:`; hooks/stop.js will check it.
 function replyBlock(r) {
     const rel = (p) => posix(path.relative(r.projectRoot, p));
     return ['reply:', 'judged: ' + r.question, 'model: ' + r.model, 'filed: ' + rel(r.file), 'html: ' + rel(r.out)]

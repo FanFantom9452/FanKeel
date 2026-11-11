@@ -44,6 +44,8 @@ test('record ends with the reply block: five fields, then the plain text', () =>
     assert.equal(block[2], 'model: fable');
     assert.match(block[3], /^filed: docs\/judgements\/\d{4}-\d{2}-\d{2}-ramp\.md$/);
     assert.match(block[4], /^html: docs\/judgements\/\d{4}-\d{2}-\d{2}-ramp\.html$/);
+    assert.doesNotMatch(block[3], /^filed: (\/|[A-Za-z]:)/);
+    assert.doesNotMatch(block[4], /^html: (\/|[A-Za-z]:)/);
     assert.ok(block.includes('選 b，停靠站比較少。'));
 });
 
