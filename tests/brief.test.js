@@ -707,6 +707,28 @@ test('a brain is told the gate shape and that option one names the next stage', 
   assert.match(text, /`next` is never empty/);
 });
 
+const brainAt = (stage, route) => {
+  const root = tmp();
+  seedProfile(root, { 'stage.agents': [stage] });
+  seed(root, { stage, route, started: '2026-09-19T09:30:12.345Z' });
+  return contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
+};
+
+test('a plan brain with a stage after it is told the four handover options', () => {
+  const text = brainAt('plan', ['plan', 'build', 'verify', 'land']);
+  assert.ok(text.includes('options are exactly `Go to Build — 交棒，之後全部走 Recommended (Recommended)`, `Go to Build — 每站照問`, `Stay in Plan`, `暫停 Plan` (the handover gate)'));
+  assert.doesNotMatch(text, /option two `Stay in Plan` \(or/);
+});
+
+test('a route ending at plan or design keeps the ordinary gate options', () => {
+  for (const [stage, route] of [['plan', ['survey', 'plan']], ['design', ['survey', 'design']]]) {
+    const text = brainAt(stage, route);
+    assert.match(text, /option one's label is `Wrap up — 收工`/);
+    assert.ok(text.includes('option two `Stay in ' + stage[0].toUpperCase() + stage.slice(1) + '` (or `Back to <Stage>`)'));
+    assert.doesNotMatch(text, /the handover gate/);
+  }
+});
+
 // 2026-10-20, task-20261020T134844: a survey gate headed `context7 處置` (13
 // columns), a last-stage gate whose option one said 結案 rather than 收工, and a
 // gate written through a shell that no longer parsed — each cost a round trip.

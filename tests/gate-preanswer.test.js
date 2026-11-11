@@ -184,3 +184,12 @@ test('a plan gate with the handover options passes the format check', () => {
     bad[0].options[0].label = 'Go to Build (Recommended)';
     assert.notEqual(formatProblem({ questions: bad }, 'build', ['plan', 'build', 'verify', 'land']), null);
 });
+
+test('option two may be another Go to label only when option one is the handover', () => {
+    const q = [{ question: 'Plan -> Build | fankeel : t，交棒嗎？', header: 'Plan→Build', multiSelect: false, options: [
+        { label: 'Go to Build — 其他', description: 'a' },
+        { label: 'Go to Build — 每站照問', description: 'b' },
+        { label: 'Stay in Plan', description: 'c' }, { label: '暫停 Plan', description: 'd' }] }];
+    const p = formatProblem({ questions: q }, 'build', ['plan', 'build', 'verify', 'land']);
+    assert.equal(p && p.at, 'questions[0].options[1].label');
+});
