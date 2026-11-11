@@ -251,8 +251,12 @@ test('the handover carries the project\'s preanswer.rules', () => {
 
 test('a handover the registry cannot write says so on stderr and still exits 0 @slow', () => {
     const root = seed({ stage: 'plan' });
-    // A live lock the hook cannot take: registry.handover gives up and returns false.
-    fs.mkdirSync(path.join(root, '.fankeel', 'sessions', MINE + '.lock'));
+    // A lock the hook cannot take: registry.handover gives up and returns false. The lock is pinned
+    // live with a future mtime so it never counts as stale; the later registry.touch pays the remaining wait.
+    const lock = path.join(root, '.fankeel', 'sessions', MINE + '.lock');
+    fs.mkdirSync(lock);
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    fs.utimesSync(lock, future, future);
     const r = spawnSync(process.execPath, [RESUME], {
         input: JSON.stringify({ session_id: MINE, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion',
             tool_input: { questions: HAND }, tool_response: { answers: { [HAND[0].question]: HAND[0].options[0].label } } }),
