@@ -198,7 +198,7 @@ a.sv-l:hover{color:var(--ink)}
 .ic-d.answered{background:var(--pass-tint);color:var(--pass-ink)}
 .ic-sub{margin:24px 0 4px;font-size:12.5px;font-weight:600;line-height:1.4;color:var(--ink)}
 .ic-sub small{margin-inline-start:8px;font-size:12px;font-weight:400;color:var(--muted)}
-.ic-rec{margin:0;padding:0;list-style:none}
+.ic-rec{display:grid;row-gap:8px;margin:0;padding:0;list-style:none}
 .ic-rec li{display:grid;grid-template-columns:80px minmax(140px,240px) minmax(0,1fr) auto;column-gap:16px;align-items:center;min-height:44px;padding:4px 0;border-bottom:1px solid var(--rule)}
 .ic-rec li:last-child{border-bottom:0}
 .ic-t{font:11.5px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
