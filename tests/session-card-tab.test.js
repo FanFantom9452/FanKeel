@@ -1,0 +1,152 @@
+'use strict';
+// todo-batch design §4 第四個 bullet（station 入口; mockup
+// .fankeel/build/2026-11-12-todo-batch/mockup.html, block task-card-tab): the
+// session page's 任務卡 tab, #/s/<id>/card — each stage a row that reopens its
+// report and its gate answer through /station/page; a skeleton before the data
+// carries taskRecord, the error with a retry, the timed stages before card.md exists.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { page, stringsLeft } = require('./station-module.js');
+
+const T0 = Date.parse('2026-11-11T10:00:00.000Z');
+const SID = 'dddddddd-1111-4111-8111-111111111111';
+const DIR = 'docs/90-agent/records/task-20261111T232250';
+const LONG = '所有過程這些盡可能都留存下來，每個 GATE 前面寫的 MD 事後都可以重新打開來看，我希望可以還原整個流程。';
+const REC = {
+    dir: DIR, error: null,
+    files: ['card.md', 'design-answer.md', 'design.md', 'survey-answer.md', 'survey.md'],
+    answers: { survey: { head: '→Design', answer: 'Go to Design (Recommended)', more: 0 }, design: { head: 'Design→Plan', answer: LONG, more: 1 } },
+    card: { title: 'TODO 大批次', ask: '收 35 條 TODO，一次走完。', decide: '照四類切分；拆出 13 個任務群組。', split: 13, intercepts: 23,
+        stops: [{ stage: 'survey', date: '2026-11-11', mins: 53, usd: 19.37, report: 'survey.md' }, { stage: 'design', date: '2026-11-12', mins: 103, usd: 14.68, report: 'design.md' }],
+        commits: [{ sha: '160b0ae11', subject: 'docs: design <script>x</script>' }], files: ['lib/detail.js', 'lib/gatepage.js', 'TODO.md'] },
+};
+const session = (taskRecord, o) => Object.assign({ id: SID, root: 'F:\\ws', project: 'fankeel', pkey: 'F:\\ws/fankeel', task: '任務卡測試', state: 'down', stage: 'land',
+    route: ['survey', 'design'], started: new Date(T0).toISOString(), usd: 1, agentUsd: 0, hasDetail: false, intercepts: { total: 0, byRule: [], recent: [] },
+    stages: [{ stage: 'survey', from: T0, to: T0 + 20 * 60e3, burn: null, usd: 0.5, waited: null }] }, taskRecord === undefined ? {} : { taskRecord }, o);
+
+function boot(o) {
+    o = o || {};
+    const p = page(['session-page.js'], { sessions: [] }, o.document ? { document: o.document } : undefined);
+    if (o.lang) p.win.FK_I18N = { lang: o.lang };
+    if (o.hash) p.win.location.hash = o.hash;
+    const S = p.M['session-page.js'];
+    return { S, win: p.win, draw: (s, opt) => S.page(s, null, Object.assign({ tab: 'card', names: {}, serve: Boolean(o.serve) }, opt)) };
+}
+const card = (html) => { const i = html.indexOf('data-block="session-card"'); return i < 0 ? null : html.slice(i); };
+
+test('the tabs carry 任務卡, selected on its tab', () => {
+    const html = boot().draw(session(REC));
+    assert.match(html, new RegExp('<a href="#/s/' + SID + '/card" role="tab" aria-selected="true">任務卡</a>'));
+    assert.match(boot().draw(session(REC), { tab: 'timeline' }), new RegExp('<a href="#/s/' + SID + '/card" role="tab" aria-selected="false">任務卡</a>'));
+});
+
+test('the router knows card: parseHash, and the whole page booted on #/s/<id>/card', () => {
+    global.window = global.window || { STATION: { serve: false, pricesVerified: '2026-09-04' } };
+    const V = require('../assets/station/station.js');
+    assert.deepEqual(V.parseHash('#/s/' + SID + '/card'), { view: 'session', id: SID, tab: 'card' });
+    assert.equal(card(boot().draw(session(REC), { tab: 'timeline' })), null);
+    const vm = require('node:vm'), { SRC } = require('./station-src.js');
+    const el = () => ({ tagName: 'DIV', innerHTML: '', textContent: '', className: '', title: '', attrs: {}, style: {}, hidden: false, parentNode: null,
+        setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+        hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; }, appendChild() {}, addEventListener() {}, focus() {} });
+    const els = { page: el() };
+    const s = session(REC, { notes: [], claims: [], conflicts: [], days: [], burn: 0, backtracks: 0, updated: T0 });
+    const win = { location: { hash: '#/s/' + SID + '/card' }, addEventListener() {}, scrollTo() {}, STATION_DETAIL: {},
+        setInterval: () => 1, setTimeout: () => 1, clearTimeout() {}, navigator: { language: 'zh-TW' },
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        STATION: { generatedAt: new Date(T0).toISOString(), configDir: 'C:\\cfg', pricesVerified: '2026-09-24', serve: false, nonce: 'N0NCE',
+            projects: [{ root: s.root, gone: false, unreadable: 0, build: [], mapAt: null, docs: [] }],
+            profiles: { machine: { values: {}, sources: {}, unreadable: [] }, projects: {} }, profileKeys: {}, classes: {}, sessions: [s] } };
+    const doc = { hidden: false, documentElement: el(), body: el(), title: '', head: { appendChild() {} },
+        getElementById: (id) => els[id] || (els[id] = el()), addEventListener() {}, createElement: el, querySelectorAll: () => [], querySelector: () => null };
+    vm.runInNewContext(SRC, { window: win, document: doc, URLSearchParams, fetch: () => Promise.resolve({ ok: true }), module: { exports: {} } });
+    assert.match(els.page.innerHTML, /data-block="session-card"/);
+    assert.match(els.page.innerHTML, new RegExp('<a href="#/s/' + SID + '/card" role="tab" aria-selected="true">任務卡</a>'));
+});
+
+test('served, each stage reopens its report and its answer', () => {
+    const c = card(boot({ serve: true }).draw(session(REC)));
+    assert.match(c, /data-state="card"/);
+    assert.equal((c.match(/<tr style="--c:var\(--st-/g) || []).length, 2);
+    for (const f of ['survey.md', 'design.md', 'design-answer.md']) assert.ok(c.includes('href="/station/page/' + SID + '/' + DIR + '/' + f + '"'), f);
+    assert.match(c, /<b>Design→Plan<\/b>所有過程/);
+    assert.match(c, /另 1 次回答/);
+    assert.match(c, /data-tcd-more="ans"/);
+    assert.match(c, /<dd>收 35 條 TODO，一次走完。<\/dd>/);
+    assert.match(c, /<b>13<\/b>個拆出的任務/);
+    assert.match(c, /途中攔截 23 次/);
+});
+
+test('the head total is the sum of the rows, and no HH:MM time is printed', () => {
+    const c = card(boot({ serve: true }).draw(session(REC)));
+    assert.match(c, /<span class="tcd-when">2026-11-11 至 2026-11-12 · 2 站 · 共 2 小時 36 分<\/span>/);
+    assert.match(c, /<tfoot><tr><td class="nm">合計<\/td><td class="r dur">2 小時 36 分<\/td>/);
+    assert.doesNotMatch(c, /\b\d{2}:\d{2}\b/);
+});
+
+test('not served, a report is named but not a link', () => {
+    const c = card(boot().draw(session(REC)));
+    assert.doesNotMatch(c, /href="\/station\/page\//);
+    assert.match(c, /<a class="tcd-rep" role="link" aria-disabled="true" title="serve 啟動後才能開">報告<\/a>/);
+});
+
+test('before card.md, the timed stages: the running one says so', () => {
+    const rec = { dir: DIR, error: null, files: ['survey.md'], answers: {}, card: null };
+    const c = card(boot({ serve: true }).draw(session(rec, { state: 'live', stage: 'survey' })));
+    assert.match(c, /data-state="live"/);
+    assert.match(c, /<td class="r dur run">進行中<\/td>/);
+    assert.match(c, /<dd class="none">還沒有：design 關卡回答後寫在這裡。<\/dd>/);
+    assert.match(c, /<dd>任務卡測試<\/dd>/);
+    assert.match(c, /還沒有 commit/);
+    const none = card(boot({ serve: true }).draw(session(null)));
+    assert.match(none, /data-state="live"/);
+    assert.match(none, /title="這站還沒寫出報告">報告<\/a>/);
+});
+
+test('a skeleton before the data carries it, the error with a retry after a failed read', () => {
+    assert.match(card(boot().draw(session(undefined))), /data-state="loading" aria-busy="true"/);
+    const e = card(boot({ serve: true }).draw(session({ dir: DIR, files: [], card: null, answers: {}, error: 'EACCES: permission denied' })));
+    assert.match(e, /data-state="error"/);
+    assert.match(e, /<code>docs\/90-agent\/records\/task-20261111T232250<\/code> EACCES: permission denied/);
+    assert.match(e, /data-ic-retry="1"/);
+});
+
+test('what the card holds is escaped', () => {
+    const c = card(boot().draw(session(REC)));
+    assert.doesNotMatch(c, /<script>/);
+    assert.match(c, /&lt;script&gt;/);
+});
+
+test('展開全文 stays open through the redraw', () => {
+    const on = [];
+    const td = { classList: { toggle() {} } };
+    const el = () => ({ innerHTML: '', textContent: '', className: '', title: '', addEventListener() {}, parentNode: td, classList: { toggle() {} } });
+    const document = { getElementById: el, createElement: el, head: { appendChild() {} }, querySelectorAll: () => [], querySelector: () => null,
+        addEventListener(type, fn) { if (/session-page\.js/.test(new Error().stack)) on.push([type, fn]); } };
+    const b = boot({ document });
+    b.draw(session(REC));
+    const attrs = { 'aria-controls': 'cd-a1', 'aria-expanded': 'false', 'data-tcd-more': 'ans', 'data-label': '展開全文' };
+    const btn = { textContent: '展開全文', getAttribute: (k) => attrs[k], setAttribute(k, v) { attrs[k] = v; } };
+    const target = { closest: (sel) => (sel === '[data-tcd-more]' ? btn : null) };
+    on.filter(([t]) => t === 'click').forEach(([, fn]) => fn({ target }));
+    assert.equal(attrs['aria-expanded'], 'true');
+    assert.equal(btn.textContent, '收合');
+    assert.match(card(b.draw(session(REC))), /<td class="ans open">/);
+});
+
+test('English when the page is in English, and every string has English', () => {
+    const b = boot({ lang: 'en', serve: true });
+    const c = card(b.draw(session(REC)));
+    assert.match(c, /<b>Task card<\/b>/);
+    assert.match(c, /2026-11-11 to 2026-11-12 · 2 stages · 2 h 36 min in all/);
+    assert.deepEqual(stringsLeft('session-page.js', b.S.EN), []);
+});
+
+test('session-page.css carries the card rules, logical margins only', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'session-page.css'), 'utf8');
+    for (const r of ['.tcd{container:tcd/inline-size', '.tcd-when{margin-inline-start:auto', '.tcd-st td.open .tcd-aw{', '@container tcd (max-width:640px){', '.tcd-skel .row{'])
+        assert.ok(css.includes(r), r);
+    assert.doesNotMatch(css.slice(css.indexOf('.tcd{container')), /margin-left|margin-right/);
+});

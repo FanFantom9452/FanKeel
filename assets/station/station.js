@@ -213,7 +213,7 @@
     // from a session's `days` (dollars, tokens) and `spans` (milliseconds), split
     // by the local day each request happened on — never from the registry's
     // `usd`, which SessionEnd writes once and which is filed under the start day.
-    var TABS = ['timeline', 'cost', 'dispatch', 'events', 'talk', 'plan', 'gate'];
+    var TABS = ['timeline', 'cost', 'dispatch', 'events', 'talk', 'plan', 'gate', 'card'];
     var MODEL_KEYS = ['fable', 'opus', 'sonnet', 'haiku', 'other'];
     var TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheWrite5m', 'cacheWrite1h'];
     // `kind` splits a day's cost or tokens by where they went: the five token
@@ -964,7 +964,8 @@
     VIEWS.cmp = function (r) { return w.FK_SESSIONS.page(S, modOpts({ tray: true })); };
     VIEWS.projects = function (r) { return w.FK_PROJECTS.page(S, modOpts({ hash: String(w.location.hash || '') })); };
     VIEWS.project = function (r) { return w.FK_PROJECT.page(S, r.pkey, modOpts({ todo: r.todo })); };
-    var SESSION_TABS = ['timeline', 'cost', 'dispatch', 'talk'];
+    // card is the 任務卡 tab (todo-batch design §4), drawn by session-page.js.
+    var SESSION_TABS = ['timeline', 'cost', 'dispatch', 'talk', 'card'];
     VIEWS.session = function (r) {
         var s = S.sessions.filter(function (x) { return x.id === r.id; })[0];
         if (!s || SESSION_TABS.indexOf(r.tab) < 0) return sessionPage(r);
