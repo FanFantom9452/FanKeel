@@ -16,3 +16,9 @@ done:
 完成條件：一個測試把上面那串指令餵給守門的分類，得到不需等人；真的 `git merge <branch>` 仍然等人。
 
 2026-11-12 驗證（task-20261111T232250）：分類本身已由 563a0809c 修好；B 組補的 `tests/guard-readonly-chain.test.js` 把上面那串指令整串餵給 preanswerHit 得 null，`git merge br` 仍得 merge（commit 37ba7b6ca）。完成條件成立。
+
+## 完成紀錄
+
+守門把整串唯讀 git 查詢分成唯讀，不再當成 merge。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-12-605f7e5a)
+
+- commit 37ba7b6ca
