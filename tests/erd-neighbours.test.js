@@ -92,3 +92,40 @@ test('when the changed tables and their neighbours are the whole schema there is
     assert.equal(s.public.changed, 2);
     assert.equal(s.public.only, null);
 });
+
+// ---- Task 2: the changed-only fold's summary says what opening it does, in both languages
+function gateHtml(lang, erdPart) {
+    for (const f of ['station.js', 'gate-tab.js']) delete require.cache[require.resolve('../assets/station/' + f)];
+    const I = require('../assets/station/i18n.js');
+    global.window = { STATION: { serve: false, pricesVerified: '2026-09-04' } };
+    if (lang === 'en') global.window.FK_I18N = I.make({ navigator: { language: 'en-US' }, localStorage: { getItem: () => 'en', setItem() {} } });
+    const V = require('../assets/station/station.js');
+    const gr = require('../lib/gatereport.js');
+    return V.gateTabHtml({ stage: 'verify' }, { stage: 'verify', path: TASK + '/verify.md', text: '', gate: null,
+        parts: Object.assign(gr.parseReport('verify', '- the fold reads right — held\n'), { redline: null, erd: erdPart }) }, []);
+}
+const PART = { open: 'public', schemas: [
+    { schema: 'public', svg: '<svg data-v="all"></svg>', only: '<svg data-v="only"></svg>', fallback: false, tables: 4, changed: 1 },
+    { schema: 'billing', svg: '<svg data-v="billing"></svg>', only: null, fallback: false, tables: 1, changed: 0 },
+] };
+
+test('the changed-only switch names a description a screen reader reads with it, kept through the repaint', () => {
+    const zh = gateHtml('zh', PART);
+    const m = /<details class="se-only" data-gv="erd-0-public-only"><summary aria-describedby="([a-z0-9-]+)">只看改到的表<span hidden id="([a-z0-9-]+)">([^<]+)<\/span><\/summary><div class="se-canvas"/.exec(zh);
+    assert.ok(m, 'the summary carries aria-describedby and its hidden description');
+    assert.deepEqual([m[1], m[2]], ['erd-0-public-only-d', 'erd-0-public-only-d']);
+    assert.match(m[3], /外鍵相連/);
+    assert.equal(zh.match(/id="erd-0-public-only-d"/g).length, 1, 'the id is unique on the page');
+    assert.equal((zh.match(/aria-describedby=/g) || []).length, 1, 'a schema with no changed-only layout has no switch and no description');
+    const F = require('../assets/station/focus-page.js');
+    assert.match(F.keepOpen(zh, { 'erd-0-public-only': true }), /<details class="se-only" data-gv="erd-0-public-only" open><summary aria-describedby="erd-0-public-only-d">/);
+});
+
+test('EN: the switch and its description come from the string table', () => {
+    const en = gateHtml('en', PART);
+    const m = /<summary aria-describedby="erd-0-public-only-d">([^<]*)<span hidden id="erd-0-public-only-d">([^<]+)<\/span><\/summary>/.exec(en);
+    assert.ok(m);
+    assert.equal(m[1], 'Changed tables only');
+    assert.doesNotMatch(m[2], /[㐀-鿿]/);
+    assert.match(m[2], /foreign key/);
+});

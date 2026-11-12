@@ -534,6 +534,7 @@
             'det.seCanvas': '{s} schema diagram, scrolls inside the frame',
             'det.seNone': '<b>This task touched no migration</b>With {key} set and a task that touches a migration, this draws the changed tables, their neighbours and the foreign keys between them.',
             'det.seOnly': 'Changed tables only',
+            'det.seOnlyHint': 'Expanded, the diagram shows the changed tables and the tables a foreign key links them to; collapse it for the whole schema',
             'det.gateHeld': 'held',
             'det.gateNotHeld': 'did not hold',
             // rec — the completion record, scripts/record.js

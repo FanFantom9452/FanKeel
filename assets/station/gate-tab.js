@@ -320,8 +320,13 @@
                         + String(svg || '').replace(/(<text data-block="erd-fallback"[^>]*>)[^<]*/, function (m, tag) { return tag + loc('det.seFallbackNote', '外鍵連線排不出，改畫成格線'); }) + '</div>';
                 };
                 // The "only changed tables" switch is a fold of its own: keepOpen holds it through the
-                // repaint, and gate-frame.css hides the full canvas while it is open.
-                var only = x.only ? '<details class="se-only" data-gv="' + key + '-only"><summary>' + loc('det.seOnly', '只看改到的表') + '</summary>' + canvas(x.only, '') + '</details>' : '';
+                // repaint, and gate-frame.css hides the full canvas while it is open. A screen reader
+                // hears a disclosure; the hidden description says what opening it swaps the diagram for.
+                // No role="switch": keepOpen rewrites only `open`, so an aria-checked would go stale.
+                var hint = key + '-only-d';
+                var only = x.only ? '<details class="se-only" data-gv="' + key + '-only"><summary aria-describedby="' + hint + '">' + loc('det.seOnly', '只看改到的表')
+                    + '<span hidden id="' + hint + '">' + loc('det.seOnlyHint', '展開時圖換成改到的表與外鍵相連的表；收起回到整個 schema') + '</span></summary>'
+                    + canvas(x.only, '') + '</details>' : '';
                 return '<details class="gv-more se-pane" data-gv="' + key + '"' + (x.schema === e.open ? ' open' : '') + ' data-block="schema-erd-pane"><summary>' + esc(x.schema)
                     + '<small>' + loc('det.seTables', '{n} 表', { n: esc(x.tables) })
                     + (x.changed ? ' · ' + loc('det.seChanged', '{n} 個改到', { n: esc(x.changed) }) : '')

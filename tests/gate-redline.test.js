@@ -278,7 +278,7 @@ test('a schema with a changed-only layout carries a keepOpen-keyed toggle that C
         { schema: 'rpg', svg: '<svg data-v="rpg"></svg>', only: null, fallback: false, tables: 1, changed: 0 },
     ] };
     const html = drawVerify({ redline: RED, erd });
-    assert.match(html, /<details class="se-only" data-gv="erd-0-public-only"><summary>只看改到的表<\/summary><div class="se-canvas"[^>]*><svg data-v="only"><\/svg><\/div><\/details><div class="se-canvas se-all"[^>]*><svg data-v="all"><\/svg><\/div><\/details>/);
+    assert.match(html, /<details class="se-only" data-gv="erd-0-public-only"><summary aria-describedby="erd-0-public-only-d">只看改到的表<span hidden id="erd-0-public-only-d">[^<]+<\/span><\/summary><div class="se-canvas"[^>]*><svg data-v="only"><\/svg><\/div><\/details><div class="se-canvas se-all"[^>]*><svg data-v="all"><\/svg><\/div><\/details>/);
     assert.equal(html.match(/class="se-only"/g).length, 1);
     const F = require('../assets/station/focus-page.js');
     assert.match(F.keepOpen(html, { 'erd-0-public-only': true }), /<details class="se-only" data-gv="erd-0-public-only" open>/);
