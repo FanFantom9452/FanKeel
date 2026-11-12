@@ -1,0 +1,60 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@number-flow/react', () => ({ default: ({ value }: { value: number }) => <span data-testid="nf">{value}</span> }));
+
+import { Home } from './Home';
+
+const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 10, 12, 9, 5, 7).getTime() };
+const card = (i: number, answerable = true) => ({
+  id: 'aaaaaaa' + i + '-0000', root: 'r', project: 'fankeel', task: '任務 ' + i, route: 'Survey → Design',
+  question: answerable ? '問題 ' + i + '？' : null, recommended: answerable ? 'Go to Design' : null, answerable, waitedMs: 10 - i, waited: '等了 14 分',
+});
+const RUN = [{ id: 'dddddddd-4', project: 'fankeel', task: '在跑', stage: 'build', step: 4, steps: 7, agents: null, last: '2 分前', at: 1 }];
+const SPEND = { total: 0.42, main: 0.31, agents: 0.11, top: [{ id: 'dddddddd-4', task: '在跑', usd: 0.42 }] };
+const NONE = { total: null, main: null, agents: null, top: [] };
+
+function draw(over: Partial<Parameters<typeof Home>[0]> = {}) {
+  const props = { waiting: [card(0), card(1)], running: RUN, stopped: { count: 2, last: '4 天前' }, spend: SPEND, load: OK, onOpen: vi.fn(), ...over };
+  const out = render(<Home {...props} />);
+  return { ...out, props };
+}
+
+describe('Home', () => {
+  it('one card per waiting gate, with its question and recommended option, the first button solid', () => {
+    const { container, props } = draw();
+    const open = container.querySelectorAll('[data-block="home-waiting"] [data-action="open-gate"]');
+    expect(open).toHaveLength(2);
+    expect(open[0].className).toContain('bg-primary');
+    expect(open[1].className).not.toContain('bg-primary');
+    expect(screen.getByText('問題 0？')).toBeTruthy();
+    expect(screen.getAllByText(/建議：Go to Design/)).toHaveLength(2);
+    fireEvent.click(open[1]);
+    expect(props.onOpen).toHaveBeenCalledWith('aaaaaaa1-0000');
+  });
+  it('a gate the station holds no question for says to answer in the terminal and offers no button', () => {
+    const { container } = draw({ waiting: [card(0, false)] });
+    expect(container.querySelector('[data-action="open-gate"]')).toBeNull();
+    expect(screen.getByText(/到終端回答/)).toBeTruthy();
+  });
+  it('before the first read every block draws its loading state', () => {
+    const { container } = draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
+    expect(container.querySelectorAll('[data-state="loading"]')).toHaveLength(3);
+  });
+  it('a lost station with no data says why and what to do in every block', () => {
+    const { container } = draw({ load: { loading: false, hasData: false, error: { why: '連不上 station serve', next: '確認它還在跑' }, readAt: null } });
+    expect(container.querySelectorAll('[data-state="error"]')).toHaveLength(3);
+    expect(container.textContent).toContain('確認它還在跑');
+  });
+  it('a lost station with data keeps the rows and says when they were read', () => {
+    const { container } = draw({ load: { ...OK, error: { why: '連不上 station serve', next: '確認它還在跑' } } });
+    expect(container.querySelector('[data-block="home-waiting"] [data-state="stale"]')?.textContent).toContain('最後讀到 09:05:07');
+    expect(screen.getByText('問題 0？')).toBeTruthy();
+  });
+  it('spend with nothing priced says so instead of $0.00, and a missing count is a dash', () => {
+    const { container } = draw({ spend: NONE });
+    expect(container.querySelector('[data-block="home-spend"] [data-state="empty"]')).not.toBeNull();
+    expect(container.querySelector('[data-block="home-running"] [aria-label="沒有資料"]')).not.toBeNull();
+    expect(screen.getByText(/2 個可能停了/)).toBeTruthy();
+  });
+});
