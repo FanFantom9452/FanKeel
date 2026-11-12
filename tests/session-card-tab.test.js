@@ -107,10 +107,75 @@ test('before card.md, the timed stages: the running one says so', () => {
 
 test('a skeleton before the data carries it, the error with a retry after a failed read', () => {
     assert.match(card(boot().draw(session(undefined))), /data-state="loading" aria-busy="true"/);
-    const e = card(boot({ serve: true }).draw(session({ dir: DIR, files: [], card: null, answers: {}, error: 'EACCES: permission denied' })));
+    const bad = { dir: DIR, files: [], card: null, answers: {}, error: 'EACCES: permission denied' };
+    const e = card(boot({ serve: true }).draw(session(bad)));
     assert.match(e, /data-state="error"/);
     assert.match(e, /<code>docs\/90-agent\/records\/task-20261111T232250<\/code> EACCES: permission denied/);
-    assert.match(e, /data-ic-retry="1"/);
+    assert.match(e, /<button type="button" class="btn ic-retry" data-ic-retry="1">重新讀取<\/button>/);
+    const off = card(boot().draw(session(bad)));
+    assert.match(off, /data-ic-retry="1" disabled aria-describedby="cd-off-why">重新讀取<\/button><span class="ic-off" id="cd-off-why">serve 已停，連上後才能重新讀取紀錄<\/span>/);
+    for (const x of [e, off]) assert.doesNotMatch(x, /日誌|ic-off-why/);
+    const en = card(boot({ lang: 'en' }).draw(session(bad)));
+    assert.match(en, />Read again<\/button><span class="ic-off" id="cd-off-why">serve has stopped; reconnect to read the records again<\/span>/);
+    assert.doesNotMatch(en, /the log/);
+});
+
+// The document's click listener session-page.js adds, and a getElementById whose
+// elements record what their classList was told.
+function clicker() {
+    const on = [], toggled = [];
+    const box = (name) => ({ toggle(c, v) { toggled.push([name, c, v]); } });
+    const el = (id) => ({ id, innerHTML: '', textContent: '', className: '', title: '', addEventListener() {}, parentNode: { classList: box('parent of ' + id) }, classList: box(id) });
+    const document = { getElementById: el, createElement: el, head: { appendChild() {} }, querySelectorAll: () => [], querySelector: () => null,
+        addEventListener(type, fn) { if (/session-page\.js/.test(new Error().stack)) on.push([type, fn]); } };
+    const press = (html, kind) => {
+        const m = new RegExp('data-tcd-more="' + kind + '" data-label="([^"]*)" aria-controls="([^"]+)" aria-expanded="(true|false)"').exec(html);
+        const attrs = { 'data-tcd-more': kind, 'data-label': m[1], 'aria-controls': m[2], 'aria-expanded': m[3] };
+        const btn = { textContent: '', getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute(k, v) { attrs[k] = v; } };
+        const target = { closest: (sel) => (sel === '[data-tcd-more]' ? btn : null) };
+        on.filter(([t]) => t === 'click').forEach(([, fn]) => fn({ target }));
+        return { btn, attrs };
+    };
+    return { document, press, toggled };
+}
+const TWELVE = Object.assign({}, REC, { card: Object.assign({}, REC.card, {
+    commits: Array.from({ length: 12 }, (_, i) => ({ sha: 'c0ffee' + String(i).padStart(3, '0'), subject: 'commit ' + i })) }) });
+
+test('past ten commits, the rest are folded behind 展開其餘, which opens the list and stays open', () => {
+    const k = clicker(), b = boot({ document: k.document });
+    const c = card(b.draw(session(TWELVE)));
+    assert.equal((c.match(/<li tabindex="0" class="rest">/g) || []).length, 2);
+    assert.equal((c.match(/<li tabindex="0">/g) || []).length, 10);
+    assert.match(c, /<ol class="tcd-cm" id="[^"]+">/);
+    assert.match(c, /data-tcd-more="cm" data-label="展開其餘 2 個 commit"[^>]*aria-expanded="false">展開其餘 2 個 commit<\/button>/);
+    const { btn, attrs } = k.press(c, 'cm');
+    assert.equal(attrs['aria-expanded'], 'true');
+    assert.equal(btn.textContent, '收合');
+    assert.deepEqual(k.toggled, [[attrs['aria-controls'], 'open', true]]);
+    const again = card(b.draw(session(TWELVE)));
+    assert.match(again, /<ol class="tcd-cm open" id="[^"]+">/);
+    assert.match(again, /aria-expanded="true">收合<\/button>/);
+});
+
+test('what is opened on one session stays closed on another', () => {
+    const k = clicker(), b = boot({ document: k.document });
+    const OTHER = 'eeeeeeee-2222-4222-8222-222222222222';
+    k.press(card(b.draw(session(TWELVE))), 'ans');
+    k.press(card(b.draw(session(TWELVE))), 'cm');
+    assert.match(card(b.draw(session(TWELVE))), /<td class="ans open">/);
+    const other = card(b.draw(session(TWELVE, { id: OTHER })));
+    assert.doesNotMatch(other, /class="ans open"|tcd-cm open|aria-expanded="true"/);
+});
+
+test('a stop whose cost is unknown prints — and the totals say they leave it out', () => {
+    const stops = [REC.card.stops[0], Object.assign({}, REC.card.stops[1], { usd: null })];
+    const c = card(boot().draw(session(Object.assign({}, REC, { card: Object.assign({}, REC.card, { stops }) }))));
+    const cost = c.match(/<td class="r cost"[^>]*>[^<]*<\/td>/g);
+    assert.deepEqual(cost, ['<td class="r cost">$19.37</td>', '<td class="r cost">—</td>', '<td class="r cost" title="不含 1 站不明的花費">$19.37</td>']);
+    assert.match(c, /<li class="key" title="不含 1 站不明的花費"><b>\$19\.37<\/b>/);
+    const known = card(boot().draw(session(REC)));
+    assert.doesNotMatch(known, /不明的花費/);
+    assert.match(known, /<td class="r cost">\$34\.05<\/td><td class="rep"><\/td><\/tr><\/tfoot>/);
 });
 
 test('what the card holds is escaped', () => {
@@ -120,19 +185,11 @@ test('what the card holds is escaped', () => {
 });
 
 test('展開全文 stays open through the redraw', () => {
-    const on = [];
-    const td = { classList: { toggle() {} } };
-    const el = () => ({ innerHTML: '', textContent: '', className: '', title: '', addEventListener() {}, parentNode: td, classList: { toggle() {} } });
-    const document = { getElementById: el, createElement: el, head: { appendChild() {} }, querySelectorAll: () => [], querySelector: () => null,
-        addEventListener(type, fn) { if (/session-page\.js/.test(new Error().stack)) on.push([type, fn]); } };
-    const b = boot({ document });
-    b.draw(session(REC));
-    const attrs = { 'aria-controls': 'cd-a1', 'aria-expanded': 'false', 'data-tcd-more': 'ans', 'data-label': '展開全文' };
-    const btn = { textContent: '展開全文', getAttribute: (k) => attrs[k], setAttribute(k, v) { attrs[k] = v; } };
-    const target = { closest: (sel) => (sel === '[data-tcd-more]' ? btn : null) };
-    on.filter(([t]) => t === 'click').forEach(([, fn]) => fn({ target }));
+    const k = clicker(), b = boot({ document: k.document });
+    const { btn, attrs } = k.press(card(b.draw(session(REC))), 'ans');
     assert.equal(attrs['aria-expanded'], 'true');
     assert.equal(btn.textContent, '收合');
+    assert.deepEqual(k.toggled, [['parent of ' + attrs['aria-controls'], 'open', true]]);
     assert.match(card(b.draw(session(REC))), /<td class="ans open">/);
 });
 
