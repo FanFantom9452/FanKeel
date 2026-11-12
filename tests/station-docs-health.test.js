@@ -34,7 +34,7 @@ const ROOT = tree({
 });
 const DIRS = [{ pkey: 'p', name: 'proj', dir: ROOT }];
 
-test('a project reads as six cells: drift, index and broken here, the rest null', () => {
+test('a project reads as seven cells: drift, index and broken here, the rest null', () => {
     const out = health.health(DIRS, NOW);
     assert.equal(out.at, new Date(NOW).toISOString());
     assert.equal(out.projects.length, 1);
@@ -45,7 +45,7 @@ test('a project reads as six cells: drift, index and broken here, the rest null'
     assert.equal(p.noTree, false, 'docs.json declares the flat tree');
     assert.ok(p.files >= 3, 'markdown count from the sweep');
     assert.equal(typeof p.last, 'string');
-    assert.deepEqual(Object.keys(p.cells).sort(), ['broken', 'diagram', 'drift', 'index', 'landed', 'unfiled']);
+    assert.deepEqual(Object.keys(p.cells).sort(), ['broken', 'diagram', 'drift', 'flows', 'index', 'landed', 'unfiled']);
     assert.equal(p.cells.drift.n, 1);
     const d = p.cells.drift.items[0];
     assert.deepEqual({ path: d.path, target: d.target, gap: d.gap }, { path: 'docs/01-architecture.md', target: 'lib/badge.js', gap: 57 });
@@ -54,6 +54,7 @@ test('a project reads as six cells: drift, index and broken here, the rest null'
     assert.ok(p.cells.broken.items.some((i) => i.tag === 'gone' && i.path.startsWith('docs/README.md:')), 'docs-check findings carry file:line');
     assert.equal(p.cells.landed, null);
     assert.equal(p.cells.diagram, null);
+    assert.equal(p.cells.flows, null);
 });
 
 test('a cell lists at most 50 items and still counts them all', () => {

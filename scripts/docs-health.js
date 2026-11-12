@@ -1,7 +1,7 @@
 'use strict';
 // scripts/docs-health.js — the 文件 page's health matrix and its reader
 // (station-38). One row per project the station knows (lib/docsearch.js
-// searchDirs), six cells read off scripts/docs-audit.js's sweep and
+// searchDirs), seven cells read off scripts/docs-audit.js's sweep and
 // scripts/docs-check.js's scan; scripts/station.js serves both. Here rather
 // than in lib/ because lib/ never requires scripts/ (CONTRIBUTING.md).
 const fs = require('node:fs');
@@ -54,6 +54,7 @@ function one(d, now) {
             landed: cell(a.landed.map((x) => ({ path: x.file, age: x.age, named: x.named }))),
             index: cell(indexItems),
             diagram: cell(a.diagrams.map((x) => ({ path: x.file + ':' + x.line, dir: x.dir, named: x.named, total: x.total, missing: x.missing.join(', ') }))),
+            flows: cell((a.flows || []).map((x) => ({ path: x.file + ':' + x.line, name: x.name, unknown: x.unknown }))),
             broken: cell(c.findings.map((f) => ({ path: f.file + ':' + f.line, tag: f.tag, note: f.what }))),
             unfiled: cell((c.unfiled || []).map((rel) => ({ path: rel })), a.unfiled),
         },
