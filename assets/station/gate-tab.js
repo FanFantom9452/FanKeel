@@ -254,7 +254,8 @@
         }
         // The verify gate's schema redline (lib/gatereport.js `parts.redline`, design 2026-11-12-todo-batch §5):
         // one row per table the task added, dropped or changed, its columns under it. '' when the profile sets
-        // no `schema.snapshot`, so a project without one sees the page it always had.
+        // no `schema.snapshot`, or the snapshot file is absent, or the base is not a commit (lib/gatereport.js
+        // redlineOf answers null there, deliberately silent), so such a project sees the page it always had.
         var SR_SIGN = { add: '+', del: '−', mod: '~' };
         function srKind(k) {
             return '<span class="sr-k ' + k + '"><span aria-hidden="true">' + SR_SIGN[k] + '</span>'
