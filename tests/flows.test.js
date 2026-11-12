@@ -9,7 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FULL_ROUTE } = require('../lib/stages.js');
-const { FLOW_NAMES, flow, drill } = require('../lib/flows.js');
+const { stageGate, gateErrors } = require('../lib/stagegate.js');
+const { FLOW_NAMES, flow, drill, gateKeys } = require('../lib/flows.js');
 
 const FIX = path.join(__dirname, 'fixtures', 'flows');
 const snap = (name) => fs.readFileSync(path.join(FIX, name + '.mmd'), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
@@ -34,6 +35,7 @@ test('drill(stage) opens one stage: its dispatch hooks, its agents, its gate hoo
         assert.match(out, /PreToolUse · gate\.js/);
         assert.match(out, /fankeel-reader · sonnet/);
     }
+    assert.equal(drill('build'), snap('drill-build'));
     assert.match(drill('build'), /fankeel-implementer/);
     assert.doesNotMatch(drill('survey'), /fankeel-implementer/);
     assert.equal(drill(' Build '), drill('build'));
@@ -42,4 +44,15 @@ test('drill(stage) opens one stage: its dispatch hooks, its agents, its gate hoo
 test('an unknown flow or stage throws rather than drawing nothing', () => {
     assert.throws(() => flow('nope'), /unknown flow "nope"/);
     assert.throws(() => drill('nope'), /unknown stage "nope"/);
+});
+
+test('gateKeys throws when gateErrors drops a check the gate diagram draws', () => {
+    const errors = gateErrors.toString().replace('unreturned(file)', 'stillOut(file)');
+    assert.throws(() => gateKeys(errors, stageGate.toString()), /no longer contains `unreturned\(file\)`/);
+});
+
+test('gateKeys throws when stageGate no longer passes readGate an options object', () => {
+    assert.deepEqual(gateKeys(gateErrors.toString(), stageGate.toString()), ['pause', 'plain', 'floor', 'ids', 'patrol']);
+    const bare = stageGate.toString().replace(/\{\s*pause:[^}]*\}/, 'opts');
+    assert.throws(() => gateKeys(gateErrors.toString(), bare), /stageGate options not found/);
 });
