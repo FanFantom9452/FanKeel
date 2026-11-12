@@ -2,7 +2,7 @@
 // scripts/survey.js --neighbours: one call lists every finding's direct
 // requirers and the skills/agents/guide pages naming it, as `modules:` lines,
 // and --check-report refuses a survey report missing one
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §2).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §2).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

@@ -1,7 +1,7 @@
 'use strict';
 // The pages that describe context.md say what slice() does, and which stages
 // run their stage agent on opus
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3, §5).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §3, §5).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

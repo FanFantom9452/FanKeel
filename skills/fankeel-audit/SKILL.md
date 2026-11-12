@@ -304,7 +304,7 @@ named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
 and every `added at gate:` path in design.md. It blocks nothing. It is the
 measure of the survey's `modules:` check: if two or more of the next eight
 audits print a number above 0, the check is not working and needs another
-approach (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md).
+approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).
 
 ## Output
 

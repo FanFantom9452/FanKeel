@@ -977,6 +977,7 @@ is corrected by the next one, not by rewriting this.
 | 判官 brief：可追溯的任務歷程與收工的「完結任務卡」 | [90-agent/judgements/2026-11-11-task-closing-card.md](90-agent/judgements/2026-11-11-task-closing-card.md) — *judged 2026-11-11, fable 5.2* |
 | 83 — 主控要不要從 Opus 5.5 改成 Fable 5.2（effort medium），花費會高多少 | [90-agent/judgements/2026-11-12-controller-fable-medium-cost.md](90-agent/judgements/2026-11-12-controller-fable-medium-cost.md) — *judged 2026-11-12, fable 5.2* |
 | 84 — 調查漏模組、設計不想使用者：問題出在哪個模型或哪條規則，該改什麼 | [90-agent/judgements/2026-11-12-design-ux-thinking-weak.md](90-agent/judgements/2026-11-12-design-ux-thinking-weak.md) — *judged 2026-11-12, fable 5.2* |
+| 85 — survey 漏模組：量漏、鄰居對帳、分站裁切、survey 改 opus 怎麼選 | [90-agent/judgements/2026-11-12-survey-module-miss.md](90-agent/judgements/2026-11-12-survey-module-miss.md) — *judged 2026-11-12, fable 5.2* |
 
 ## The five scanners
 

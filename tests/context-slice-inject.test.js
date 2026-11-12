@@ -1,7 +1,7 @@
 'use strict';
 // Where context.md reaches an agent: the brain brief and the plain subagent
 // brief (lib/render.js pushContext) and ledger.js brief --prefix. Each carries
-// only slice()'s lines (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3).
+// only slice()'s lines (docs/99-archive/2026-11-12-survey-module-miss-design.md §3).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

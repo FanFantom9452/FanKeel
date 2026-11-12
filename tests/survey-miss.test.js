@@ -1,7 +1,7 @@
 'use strict';
 // scripts/survey.js --miss: the files this task changed that existed when it
 // started and that its survey named nowhere, the count audit quotes
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §1). The first
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §1). The first
 // fixture is judgement 84's third case: skills/fankeel-land/SKILL.md changed,
 // the survey silent on it. "Changed" is the session's claims and the commit
 // ranges its build ledger recorded: claims miss files written by Bash.

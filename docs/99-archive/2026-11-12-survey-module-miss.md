@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: survey 漏模組：分析怎麼補
 ---
 
@@ -55,7 +55,7 @@ task: survey 漏模組：分析怎麼補
 'use strict';
 // lib/facts.js: context.md's lines carry the stage that added them, and
 // slice() picks what one stage's brief gets
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §3).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -131,7 +131,7 @@ node --test tests/context-slice.test.js tests/context-md.test.js
 'use strict';
 // lib/facts.js: the line format of a task's context.md and the cut each
 // stage's brief takes from it
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §3).
 //
 //   - <fact> — <path:line> @ <short sha> [<stage>]
 //
@@ -243,7 +243,7 @@ node --test tests/context-slice.test.js tests/context-md.test.js tests/context-f
 'use strict';
 // Where context.md reaches an agent: the brain brief and the plain subagent
 // brief (lib/render.js pushContext) and ledger.js brief --prefix. Each carries
-// only slice()'s lines (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3).
+// only slice()'s lines (docs/99-archive/2026-11-12-survey-module-miss-design.md §3).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -425,7 +425,7 @@ node --test tests/context-slice-inject.test.js tests/brief.test.js tests/render-
 // scripts/survey.js --neighbours: one call lists every finding's direct
 // requirers and the skills/agents/guide pages naming it, as `modules:` lines,
 // and --check-report refuses a survey report missing one
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §2).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §2).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -645,7 +645,7 @@ node -e "const r=require('F:/ymlab/fankeel/lib/registry.js');const c=r.claimsOf(
 'use strict';
 // scripts/survey.js --miss: the files this task changed that existed when it
 // started and that its survey named nowhere, the count audit quotes
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §1). The first
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §1). The first
 // fixture is judgement 84's third case: skills/fankeel-land/SKILL.md changed,
 // the survey silent on it.
 const test = require('node:test');
@@ -904,7 +904,7 @@ node --test tests/stages.test.js tests/survey-user-map.test.js tests/stage-regis
 ```js
 'use strict';
 // The three skills that carry the survey-miss loop
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §1, §2, §4).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §1, §2, §4).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -979,7 +979,7 @@ named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
 and every `added at gate:` path in design.md. It blocks nothing. It is the
 measure of the survey's `modules:` check: if two or more of the next eight
 audits print a number above 0, the check is not working and needs another
-approach (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md).
+approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).
 ```
 
 5. Write the design paragraph. In `skills/fankeel-design/SKILL.md`, after the paragraph ending `the gate refuses otherwise.` in step 8, insert:
@@ -1020,7 +1020,7 @@ node --test tests/survey-module-miss-skills.test.js tests/skills.test.js tests/s
 'use strict';
 // The pages that describe context.md say what slice() does, and which stages
 // run their stage agent on opus
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §3, §5).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §3, §5).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

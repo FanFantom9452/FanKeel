@@ -1,6 +1,6 @@
 'use strict';
 // The three skills that carry the survey-miss loop
-// (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md §1, §2, §4).
+// (docs/99-archive/2026-11-12-survey-module-miss-design.md §1, §2, §4).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
