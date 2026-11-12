@@ -1,13 +1,14 @@
 ---
 status: design-intent
 task: survey 漏模組：分析怎麼補
-judgement: docs/90-agent/judgements/2026-11-12-survey-module-miss.md
 ---
 
 # survey 漏模組：量漏、鄰居對帳、分站裁切、survey 改 opus
 
 做法由判決 85 定案（pick 加上使用者答「確定是 9 月下旬才開始」），這份只寫怎麼做。
 先照這樣上線、看效果；八個任務裡有兩個以上還在漏，再找別的做法。
+
+判決：docs/90-agent/judgements/2026-11-12-survey-module-miss.md
 
 ## 1. 量漏（survey-miss）
 
@@ -30,7 +31,7 @@ judgement: docs/90-agent/judgements/2026-11-12-survey-module-miss.md
 
 - `context.js add` 在行尾蓋上加入時的站名：`- <fact> — <path:line> @ <sha> [<stage>]`。站名取自 registry 的 `stage`，不用 agent 自己填。
 - 沒有站名的舊行照現在的做法，各站都給，等它自然被 CAP 擠掉。
-- `scripts/context.js` 匯出一個 `slice(entries, { stage, paths })`：留下的行要符合下列其中一項：站名是這一站自己的；站名在這一站的上游表裡（design ← survey；plan ← survey, design；verify ← build；survey、build、audit、land 不收上游）；行的路徑在 `paths` 裡；沒有站名。
+- `lib/facts.js` 匯出一個 `slice(entries, { stage, paths })`：留下的行要符合下列其中一項：站名是這一站自己的；站名在這一站的上游表裡（design ← survey；plan ← survey, design；verify ← build；survey、build、audit、land 不收上游）；行的路徑在 `paths` 裡；沒有站名。
 - 各站的上限（位元組，超過時先丟最舊的行，並寫出檔案路徑讓 agent 自己開）：survey 2,000、design 2,000、plan 1,200、build 600、verify 800、audit 600、land 200。
 - 三個注入點都改成呼叫 `slice`：`lib/render.js` 的 brain brief（:701）與一般 subagent brief（:964），`paths` 是任務的 claims；`scripts/ledger.js` 的 `prefix()`（:487-519），`paths` 是這一組的 `Files:`。
 - 主 session（controller）不拿這些行：hook 現在只印 `facts: <path> (<n>)`，保持不變。

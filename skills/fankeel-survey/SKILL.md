@@ -34,11 +34,9 @@ Nothing to run. `hooks/inject.js` raises `[FANKEEL:INIT]` the moment a `/fankeel
 prompt is submitted, before there is any registry entry to read, and `task.js
 start` — run at `/fankeel`, before this stage — replaces it with `survey`. So the
 minutes this stage spends mapping and scanning are not minutes of a statusline
-saying nothing, and the entry this stage reports into already exists.
-
-It is there before you are. What it costs you is that the badge is now a promise:
-a session showing `survey` that never reaches step 6 is one that stopped without
-saying so.
+saying nothing, and the entry this stage reports into already exists. The badge
+is a promise: a session showing `survey` that never reaches step 6 stopped
+without saying so.
 
 ### 1. Locate
 
@@ -50,8 +48,7 @@ node <plugin>/scripts/orient.js [--root <dir>]
 
 It answers all three, which matters in a directory holding five projects: that
 list is where `Which project?` gets its options, and the project is what routes
-the docs lookup. Whether this is a worktree is not among them — `scripts/residue.js`
-is the one that asks git that.
+the docs lookup.
 
 ### 2. Read the map
 
@@ -60,10 +57,9 @@ node <plugin>/scripts/map.js [--root <dir>]
 node <plugin>/scripts/map.js --print          # read it without writing it
 ```
 
-It writes `.fankeel/map.md` and prints a summary. `--print` puts the map itself
-on stdout and writes nothing — which is the one a reviewer told to touch
-nothing can run. **Read the file, not only the
-summary.** What it holds that nothing else does: the signpost file's navigation
+It writes `.fankeel/map.md` and prints a summary. `--print` prints the map and
+writes nothing — the one a read-only reviewer can run. **Read the file, not
+only the summary.** What it holds that nothing else does: the signpost file's navigation
 table, the filing declared in `docs.json`, what each directory is for, and every
 page's declared status.
 
@@ -101,9 +97,6 @@ filed there whatever its frontmatter says, one line per bucket; a retired page
 outside one is named. `documents:` counts every status, and when no list is cut
 it says so: a page named nowhere below is current.
 
-**undeclared** pages are dated by git rather than by anyone having read them. A
-whitespace fix updates a git date and verifies nothing.
-
 ### 4. Targeted scan
 
 **Before you type the terms, look at the tree.** Step 1 already listed the
@@ -120,8 +113,7 @@ three `fankeel-reader` dispatches with a lens each. Where step 2 found no
 tree, this is all there is.
 
 **Scope and dispatch belong in the same response.** A scope announced in one
-round and acted on in the next has spent a round on nothing, which is the waste
-§4b was rewritten to remove. Say how many readers, and on which model — each
+round and acted on in the next spent a round on nothing. Say how many readers, and on which model — each
 one `fankeel-reader`, the model the profile's `dispatch.floor` — as they go
 out: that is a report, not a request, and nothing waits on it.
 
@@ -184,9 +176,8 @@ delegates what a flag already removes.
 **A truncated walk is narrowed with `--root`.** No flag lifts it. The ceiling is
 a constant in the walker — a backstop against somebody's home directory, not a
 cap anyone tunes — so `--all` does nothing for it, and the scanner's own message
-says the same: *narrow it with `--root` before trusting this*. Re-running without
-narrowing returns the same truncated tree; dispatching readers over it hands them
-the same blind spot, four times over.
+says the same: *narrow it with `--root` before trusting this*. Readers sent over
+it inherit the same blind spot.
 
 **A `skipped:` line is answered by reading what can be read.** Files with no
 declaration pattern for their extension, files over the size cap, files that
@@ -194,11 +185,9 @@ could not be read, documents and binaries a walk drops by extension, nested
 repositories git never descended into and directories that could not be listed
 are counted there and never opened. **No flag reaches any of them**: `--all`
 lifts a per-section cap and `--root` narrows a walk, and neither one opens a file
-the scanner had no way to parse. The header counts the files that reached the
-scan, which is neither the tree nor the coverage: three of those kinds sit inside
-that number and three never entered it, so subtracting the skips from it is wrong
-in both directions. The two subtree counts are the ones to distrust most — a `1`
-there can hide any amount.
+the scanner had no way to parse. Subtracting the skips from the header's file count
+is wrong both ways: three of those kinds sit inside it and three never entered
+it. The two subtree counts hide the most — a `1` there can be any amount.
 
 The report splits the line for you, and the half a reader can act on is **named,
 not counted**, under `skipped, and openable by hand:` — the files with no pattern
@@ -212,20 +201,16 @@ entry that is a root of its own: `--root` at it rather than a lens over it.
 **The rest stays a count, and is reported rather than dispatched.** Nothing opens
 an unreadable file — the shipped test's case is a file no longer on disk — and a
 subagent sent at an unlistable directory hits the same `EACCES`. Over the size
-cap and dropped by extension are the same call made cheaply: a path there tells a
-reader nothing the count did not. Say what the survey could not cover and why,
-next to the number, and move on. That is what keeps the coverage claim honest;
-leaving the line unanswered is the confident wrong answer, said with a number
-next to it.
+cap and dropped by extension: a path there tells a reader nothing the count did
+not. Say what the survey could not cover and why, next to the number, and move on.
 
 **Dispatch when the reading is wide, or when nothing matched at all.** Wide means
 the answer is a judgement over several subsystems rather than a longer list — the
 one case a subagent buys anything, and what it buys is a smaller context rather
 than a cheaper or a quicker one. A **zero-match scan** is the other: there is no list
 to widen, the terms were wrong or the thing is named something else, and reading
-wider is the only move left. Never ask permission for either. The user's answer to
-"shall I read further?" is foreordained — they asked the question the reading
-answers — so the round buys nothing and costs a turn of their attention.
+wider is the only move left. Never ask permission for either: the user asked the
+question the reading answers, so "shall I read further?" only costs them a turn.
 
 - **One workflow, not several dispatches.** `fankeel-reader` readers are its
   first stage and the `path:line` check is its second, so what returns is the
@@ -246,19 +231,14 @@ answers — so the round buys nothing and costs a turn of their attention.
   `docs/90-agent/reference/collisions.md` names the incident and the narrower guard this stage
   cannot rely on alone.
 
-Reading wide for a narrow answer is what a subagent is for. This stage used to
-say that and then offer a manual re-run at the gate; the gate below is now the
-ordinary three options, and the survey in front of it is complete.
-
 The fan-out is two stages in one run, not four returns into this session:
 
     read    one `fankeel-reader` per lens, each returning findings as path:line pairs
     check   every path:line opened and confirmed to say what the finding
             claims, and anything not bearing on the task dropped
 
-Only what survives reaches the session. The check is not optional politeness:
-a reader that cites a `path:line` has not necessarily opened it, and a finding
-nobody opened is a confident wrong answer with a line number next to it.
+Only what survives reaches the session: a reader that cites a `path:line` has
+not necessarily opened it.
 
 ### 4c. The user map — a project with a front end
 
@@ -324,8 +304,7 @@ here to read. A new project has no existing flow, so it is architectural.
 **When in doubt take the heavier one.** Reaching for a lighter label in order to
 skip work is itself the doubt.
 
-Say the classification before acting on it, so it can be overridden. A
-classification made silently is one nobody can disagree with.
+Say the classification before acting on it, so it can be overridden.
 
 **An `architectural` class adds a history lens** — one more
 `fankeel:fankeel-reader`, sent once the class is said, over the files the scan
@@ -466,8 +445,7 @@ restamped with today's date.
 more — is never asked whether its event happened: only whoever meets that event
 knows, and they move the entry themselves when they do. What it is asked is
 whether to keep it. The stale ones ride this stage's own gate call in
-the slots the needs-the-user questions left — `questions[0]` stays the gate,
-the only question whose option one must name the next stage — each holding at most four timings in
+the slots the needs-the-user questions left, each holding at most four timings in
 the order `orient` lists them in, `multiSelect: true`, each option's `label` the timing's
 title and its `description` the `if:` event, the question asking which to
 keep. That is at most twelve per patrol, fewer when the slots ran out; the rest wait for the next one. Every
