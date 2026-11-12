@@ -110,10 +110,24 @@ function scratchLine(root, data) {
     return gone ? 'removed scratch ' + gone.dir + ' (' + gone.files + ' files)' : null;
 }
 
+// docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
+// `task.js land` filed the card, so they are filed again here, while the worktree holding them still exists.
+// Only what changed is said. The card is a land product: a session `task.js land` never recorded files none.
+function closingLines(root, sessionId, data) {
+    if (!data || !data.land) return [];
+    try {
+        const docs = require('../lib/docs.js');
+        const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], () => {})[0] || root;
+        return require('./record.js').fileClosing({ root, projectRoot, sessionId, data }).filter((l) => !/ unchanged$/.test(l));
+    } catch (e) {
+        return ['record: card not refiled — ' + oneLine(e.message)];
+    }
+}
+
 function clean(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done && !at.where) return at.done;
-    const lines = procLines(root, at.data, at.where);
+    const lines = closingLines(root, sessionId, at.data).concat(procLines(root, at.data, at.where));
     if (at.done) return { ...at.done, text: [at.done.text].concat(lines).join('\n') };
     const told = (r) => (lines.length ? { ...r, text: r.text + '\n' + lines.join('\n') } : r);
     const withScratch = (r) => { const l = scratchLine(root, at.data); const t = told(r); return l ? { ...t, text: t.text + '\n' + l } : t; };
