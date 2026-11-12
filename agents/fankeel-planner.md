@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash, Write]
 model: opus
 effort: medium
 status: current
-last_verified: 2026-11-11
+last_verified: 2026-11-12
 source_of_truth: skills/fankeel-plan/SKILL.md
 ---
 
@@ -29,6 +29,14 @@ The plan follows skills/fankeel-plan/SKILL.md: header, Global Constraints from
 the project, Risks, tasks with Files, Interfaces and Dispatch, code in every
 step, Coverage. Run `node <plugin>/scripts/ledger.js --plan <your file> lint`
 and fix what it names inside your group.
+
+Your row's `owns` cell is the whole list of paths you may put under
+`Modify:` or `Test:`; every other path is `Read:`. A name you take from
+another group is one the index's `## 共用介面` table lists — when you need
+one it does not, say so in your return rather than inventing it. A group
+is at most 3 tasks and 800 lines of code in its fences (`TASK_CAP`,
+`LINE_CAP`, `lib/planindex.js`); one that will not fit says so in the
+return, not in a fourth task.
 
 ## Return
 

@@ -156,3 +156,23 @@ test('a name the consumer group makes itself is not looked up, and a constant wr
     const listed = index(rows, ["| `lib/flows.js` | A | B | `FLOW_NAMES = ['route', 'hooks']` |"]);
     assert.deepEqual(lintIndex(listed, read), []);
 });
+
+test('the plan and build skills and the planner state what the index lint enforces', () => {
+    const repo = path.join(__dirname, '..');
+    const skill = fs.readFileSync(path.join(repo, 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8');
+    const build = fs.readFileSync(path.join(repo, 'skills', 'fankeel-build', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    const planner = fs.readFileSync(path.join(repo, 'agents', 'fankeel-planner.md'), 'utf8');
+    for (const line of [
+        'group <g>: <n> tasks > ' + TASK_CAP,
+        'group <g>: est. <n> lines > ' + LINE_CAP,
+        '<path>: owned by <g1> and <g2>',
+        'group <g>: <name> from group <g2> is not in 共用介面',
+    ]) {
+        assert.ok(skill.includes(line), line);
+    }
+    assert.match(skill, /\| group \| plan file \| spec sections \| owns \| est\. lines \| interface it exposes \| depends on \|/);
+    assert.match(skill, /\| 名字 \| 產出組 \| 使用組 \| 精確形狀 \|/);
+    assert.match(build, /only through the index's `interface it exposes` cell and its `## 共用介面` table/);
+    assert.match(planner, /`owns`/);
+    assert.match(planner, /## 共用介面/);
+});

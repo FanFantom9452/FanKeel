@@ -3,7 +3,7 @@ name: fankeel-build
 description: The build stage — run a plan's tasks, or a design's file table where there is no plan, in a loop that does not stop to ask, keeping its place in a ledger and reviewing each task as it lands. Use for the build stage of a fankeel task, implementing an approved plan, resuming build work after a compaction, or when a task loop needs a ledger.
 version: 0.210.0
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-12
 source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.js, scripts/review-check.js
 ---
 
@@ -81,8 +81,9 @@ group plans in the order the index's `build order:` line gives, one group
 plan at a time: `show`, `init` and the task loop under
 `ledger.js --plan <group file>`, then the next file, groups the line runs at
 once included. What an earlier group built reaches a later one only through
-the index's `interface it exposes` cell — read that row, not the earlier
-group's plan or ledger. A route with no plan file has no index either.
+the index's `interface it exposes` cell and its `## 共用介面` table — read
+those, not the earlier group's plan or ledger. A route with no plan file has
+no index either.
 
 The commit message shape is `land`'s `COMMIT` rule; step 4 carries its skeleton.
 
