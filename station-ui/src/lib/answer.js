@@ -51,11 +51,19 @@ export function hold(send, ms, timers) {
   };
 }
 
-/** POST /answer 每一種拒絕的原因與下一步。 */
+/**
+ * POST /answer 拒絕的原因與下一步：scripts/station.js 在路由前擋的 421、403（wrong origin、只限本機、其餘）、
+ * 401，與 /answer 自己的 404、409、400 各有一句；其他狀態給通用的一句。
+ */
 export function refusalOf(status, text) {
   const said = String(text || '').trim();
   if (status === 0) return { why: '送不到 station serve', next: '答案沒有送出；確認 station serve 還在跑，再按一次送出' };
   if (status === 409) return { why: '這個關卡已經不在等了（' + said + '）', next: '可能已經在終端答了；看首頁的「等你」還有沒有它' };
+  // An expired or missing pairing cookie: every resend gets the same 401.
+  if (status === 401) return { why: '這支手機的配對失效了（' + said + '）', next: '答案沒有送出；到電腦上 station 的「手機遠端」卡重新配對，再從手機打開這頁' };
+  if (status === 421) return { why: 'station 只回答 127.0.0.1 來的頁面（' + said + '）', next: '答案沒有送出；用 http://127.0.0.1 的網址打開 station，在那裡回答' };
+  if (status === 403 && said === 'wrong origin') return { why: '這個頁面不是從 station 的網址打開的（' + said + '）', next: '重新整理沒有用；從 station 的 tailnet 網址重新打開這頁再送' };
+  if (status === 403 && /this machine only/.test(said)) return { why: '這個動作只在 station 那台電腦上答（' + said + '）', next: '到那台電腦的 station 頁或終端回答' };
   if (status === 403) return { why: 'station 不認這個頁面（' + said + '）', next: '重新整理頁面再送一次' };
   if (status === 404) return { why: '這個 session 不在這個 station 上（' + said + '）', next: '重新整理頁面；它可能已經結束' };
   if (status === 400) return { why: 'station 說答案不完整（' + said + '）', next: '每一題選一個答案再送' };

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GateDrawer, HeldToast } from './GateDrawer';
 
 const Q = '要帶著這份盤點進 design 嗎？';
@@ -45,6 +45,77 @@ describe('GateDrawer', () => {
     expect(send.disabled).toBe(true);
     expect(send.textContent).toContain('完整報告頁');
     expect(within(drawer()!).getByRole('link', { name: /看完整報告/ }).getAttribute('href')).toBe('/f/b91d2c07-0000-4000-8000-000000000001/gate');
+  });
+});
+
+describe('GateDrawer keys and shapes', () => {
+  const hint = () => drawer()!.textContent!.includes('選擇 ·');
+  it('a digit with Ctrl, ⌘ or Alt held is left to the browser and picks nothing', () => {
+    render(<GateDrawer gate={GATE} open onOpenChange={() => {}} onSubmit={() => {}} />);
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(fireEvent.keyDown(drawer()!, { key: '2', [mod]: true }), mod).toBe(true);
+      expect(within(drawer()!).getByRole('button', { name: '送出「Go to Design」' })).toBeTruthy();
+    }
+  });
+  it('the single-question hint names Ctrl/⌘ and digits', () => {
+    render(<GateDrawer gate={GATE} open onOpenChange={() => {}} onSubmit={() => {}} />);
+    expect(hint()).toBe(true);
+    expect(drawer()!.textContent).toContain('Ctrl/⌘+Enter 送出');
+  });
+  it('a multi-question gate sends every answer, with no digit hint, and digits pick nothing', () => {
+    const Q2 = '先做哪一段？';
+    const two = { ...GATE, questions: [GATE.questions[0], { question: Q2, header: '順序', options: [{ label: '外殼' }, { label: '抽屜' }] }] };
+    const onSubmit = vi.fn();
+    render(<GateDrawer gate={two} open onOpenChange={() => {}} onSubmit={onSubmit} />);
+    expect(within(drawer()!).getAllByRole('radio')).toHaveLength(5);
+    expect(hint()).toBe(false);
+    expect(fireEvent.keyDown(drawer()!, { key: '2' })).toBe(true);
+    const send = within(drawer()!).getByRole('button', { name: '送出 2 個答案' });
+    fireEvent.keyDown(drawer()!, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledWith({ [Q]: 'Go to Design (Recommended)', [Q2]: '外殼' }, '2 個答案');
+    fireEvent.click(send);
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+  it('Ctrl+Enter on an incomplete gate sends nothing, and the send button is off with the reason', () => {
+    const blank = { ...GATE, questions: [GATE.questions[0], { question: '沒有選項的題', options: [] }] };
+    const onSubmit = vi.fn();
+    render(<GateDrawer gate={blank} open onOpenChange={() => {}} onSubmit={onSubmit} />);
+    fireEvent.keyDown(drawer()!, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(drawer()!, { key: 'Enter', metaKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+    const send = drawer()!.querySelector('[data-action="send"]') as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(send.textContent).toBe('每一題選一個答案才能送出');
+  });
+  it('a multiSelect gate shows no digit hint and Ctrl+Enter sends nothing', () => {
+    const onSubmit = vi.fn();
+    const multi = { ...GATE, questions: [{ ...GATE.questions[0], multiSelect: true }] };
+    render(<GateDrawer gate={multi} open onOpenChange={() => {}} onSubmit={onSubmit} />);
+    expect(hint()).toBe(false);
+    fireEvent.keyDown(drawer()!, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('GateDrawer on a phone', () => {
+  const real = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 767px)', media: query, onchange: null,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = real;
+  });
+  it('is the Vaul bottom drawer, with the same block, options and send button', () => {
+    const onSubmit = vi.fn();
+    render(<GateDrawer gate={GATE} open onOpenChange={() => {}} onSubmit={onSubmit} />);
+    const box = drawer()!;
+    expect(box.hasAttribute('data-vaul-drawer')).toBe(true);
+    expect(within(box).getAllByRole('radio')).toHaveLength(3);
+    fireEvent.click(within(box).getByRole('button', { name: '送出「Go to Design」' }));
+    expect(onSubmit).toHaveBeenCalledWith({ [Q]: 'Go to Design (Recommended)' }, 'Go to Design');
   });
 });
 

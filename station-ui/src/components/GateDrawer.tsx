@@ -64,6 +64,7 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
       send();
       return;
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (qs.length === 1 && /^[1-9]$/.test(e.key) && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
       const o = lists[0][Number(e.key) - 1];
       if (o) {
@@ -122,9 +123,11 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
   );
   const foot = (
     <>
-      <span className="me-auto hidden text-xs text-muted-foreground md:inline">
-        <kbd>1</kbd>–<kbd>{Math.min(9, lists[0]?.length ?? 1)}</kbd> 選擇 · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 送出
-      </span>
+      {qs.length === 1 && !multi && (
+        <span className="me-auto hidden text-xs text-muted-foreground md:inline">
+          <kbd>1</kbd>–<kbd>{Math.min(9, lists[0].length)}</kbd> 選擇 · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> 送出
+        </span>
+      )}
       <Button variant="ghost" data-action="close-sheet" onClick={() => onOpenChange(false)}>稍後再答</Button>
       <Button data-action="send" disabled={!complete} onClick={send}>{sendText}</Button>
     </>
@@ -152,7 +155,7 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
   }
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" data-block="gate-drawer" onKeyDown={onKey} className="flex w-full flex-col gap-0 sm:max-w-lg">
+      <SheetContent side="right" data-block="gate-drawer" onKeyDown={onKey} className="flex flex-col gap-0">
         <SheetHeader className="flex flex-col gap-2 border-b">
           {head}
           <SheetTitle dir="auto" className="text-lg">{title}</SheetTitle>

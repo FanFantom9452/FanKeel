@@ -96,12 +96,35 @@ test('復原 before the time is up posts nothing; a refusal says why and what to
 
 test('refusalOf names a cause and a next step for every refusal POST /answer has', async () => {
     const A = await load();
-    for (const status of [0, 400, 403, 404, 409, 500]) {
+    for (const status of [0, 400, 401, 403, 404, 409, 421, 500]) {
         const r = A.refusalOf(status, 'why');
         assert.ok(r.why.length > 0 && r.next.length > 0, String(status));
     }
     assert.match(A.refusalOf(0, '').next, /沒有送出/);
-    assert.match(A.refusalOf(403, '').next, /重新整理/);
+    // Texts are scripts/station.js's own fail() messages.
+    assert.match(A.refusalOf(400, 'answers every question asked — 2 asked, 1 answered').why, /答案不完整/);
+    assert.match(A.refusalOf(400, '').next, /每一題選一個答案/);
+    assert.match(A.refusalOf(404, 'no such session on this page').why, /session 不在/);
+    assert.match(A.refusalOf(404, '').next, /已經結束/);
+    assert.match(A.refusalOf(409, 'no gate is waiting on the station for this session').why, /不在等了/);
+    assert.match(A.refusalOf(409, '').next, /終端答了/);
+    // An expired pairing: sending again is refused the same way, only pairing again helps.
+    const paired = A.refusalOf(401, 'pair this phone first: scan the QR on the station\'s 手機遠端 card');
+    assert.match(paired.why, /配對/);
+    assert.match(paired.next, /重新配對/);
+    assert.doesNotMatch(paired.next, /再送一次/);
+    const host = A.refusalOf(421, 'this station answers on 127.0.0.1 only');
+    assert.match(host.why, /127\.0\.0\.1/);
+    assert.match(host.next, /127\.0\.0\.1/);
+    assert.doesNotMatch(host.next, /再送一次/);
+    // Three 403s, three causes: a stale page reloads; a wrong origin or a this-machine route does not.
+    assert.match(A.refusalOf(403, 'stale page').next, /重新整理/);
+    const origin = A.refusalOf(403, 'wrong origin');
+    assert.match(origin.why, /不是從 station 的網址/);
+    assert.match(origin.next, /重新整理沒有用/);
+    const local = A.refusalOf(403, 'this route answers on this machine only');
+    assert.match(local.why, /只在 station 那台電腦/);
+    assert.doesNotMatch(local.next, /重新整理/);
 });
 
 test('sendHeld calls fetch and the timers unbound, as window.fetch and window.setTimeout require', async () => {
