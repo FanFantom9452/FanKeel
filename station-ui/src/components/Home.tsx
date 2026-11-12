@@ -15,7 +15,7 @@ export function HomeWaiting({ cards, load, onOpen }: { cards: WaitingCard[]; loa
     <section data-block="home-waiting" id="home-waiting" aria-labelledby="hw-h" className="flex flex-col gap-4">
       <div className="flex items-baseline gap-2">
         <h2 id="hw-h" className="text-base font-semibold">等你</h2>
-        <span className="rounded-sm bg-primary px-2 text-xs tabular-nums text-primary-foreground">{cards.length}</span>
+        {load.hasData ? <span className="rounded-sm bg-primary px-2 text-xs tabular-nums text-primary-foreground">{cards.length}</span> : <Missing />}
         {cards[0]?.waited && <span className="ms-auto text-sm text-muted-foreground">最久的{cards[0].waited}</span>}
       </div>
       <BlockState load={load} empty={cards.length === 0} emptyText="沒有關卡在等你。有 gate 在等時會排在這裡，最久的在最上面。">
@@ -57,7 +57,7 @@ export function HomeRunning({ rows, stopped, load }: { rows: RunningRow[]; stopp
     <section data-block="home-running" aria-labelledby="hr-h" className="flex flex-col gap-4">
       <div className="flex items-baseline gap-2">
         <h2 id="hr-h" className="text-base font-semibold">在跑</h2>
-        <span className="text-sm tabular-nums text-muted-foreground">{rows.length}</span>
+        <span className="text-sm tabular-nums text-muted-foreground">{load.hasData ? rows.length : <Missing />}</span>
         <span className="ms-auto text-sm text-muted-foreground">依最後動靜排序</span>
       </div>
       <BlockState load={load} empty={rows.length === 0} emptyText="沒有 session 在跑。">
@@ -88,12 +88,12 @@ export function HomeRunning({ rows, stopped, load }: { rows: RunningRow[]; stopp
             </li>
           ))}
         </ul>
-        {stopped.count > 0 && (
-          <a href="/#/live" className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent active:bg-accent/70">
-            {stopped.count} 個可能停了，最近一次動靜是 {stopped.last ?? '不明'}；在舊版看
-          </a>
-        )}
       </BlockState>
+      {load.hasData && stopped.count > 0 && (
+        <a href="/#/live" className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent active:bg-accent/70">
+          {stopped.count} 個可能停了，最近一次動靜是 {stopped.last ?? '不明'}；在舊版看
+        </a>
+      )}
     </section>
   );
 }
@@ -103,7 +103,7 @@ export function HomeSpend({ spend, load }: { spend: SpendToday; load: Load }) {
     <section data-block="home-spend" aria-labelledby="hs-h" className="flex flex-col gap-4 rounded-lg border p-4">
       <div className="flex items-baseline gap-2">
         <h2 id="hs-h" className="text-base font-semibold">今天花費</h2>
-        <a href="/#/days" className="ms-auto inline-flex min-h-6 items-center text-sm text-primary underline-offset-4 hover:underline">花費頁</a>
+        <a href="/#/days" className="ms-auto inline-flex min-h-6 pointer-coarse:min-h-11 items-center rounded-sm text-sm text-primary underline-offset-4 transition-colors duration-150 hover:underline active:text-primary/70">花費頁</a>
       </div>
       <BlockState load={load} empty={spend.total === null} emptyText="今天還沒有算得出價錢的用量。" rows={1}>
         <NumberFlow

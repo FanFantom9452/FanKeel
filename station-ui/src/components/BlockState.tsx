@@ -9,12 +9,16 @@ export function Missing() {
   return <span className="text-muted-foreground" aria-label="沒有資料">—</span>;
 }
 
-type Props = { load: Load; empty: boolean; emptyText: string; rows?: number; children: ReactNode };
+// 載入是 rows 張 h-20 卡加 gap-2，錯誤與空狀態取同一個高度，載入轉錯誤時版面不跳。
+const HEIGHT = { 1: 'min-h-20', 2: 'min-h-42' } as const;
+
+type Props = { load: Load; empty: boolean; emptyText: string; rows?: keyof typeof HEIGHT; children: ReactNode };
 
 export function BlockState({ load, empty, emptyText, rows = 2, children }: Props) {
+  const height = HEIGHT[rows];
   if (!load.hasData && load.loading) {
     return (
-      <div data-state="loading" aria-busy="true" className="flex flex-col gap-2">
+      <div data-state="loading" aria-busy="true" className={"flex flex-col gap-2 " + height}>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="h-20 rounded-lg bg-muted motion-safe:animate-pulse [animation-iteration-count:3]" />
         ))}
@@ -24,7 +28,7 @@ export function BlockState({ load, empty, emptyText, rows = 2, children }: Props
   }
   if (!load.hasData && load.error) {
     return (
-      <div data-state="error" role="alert" className="flex min-h-20 flex-col justify-center gap-1 rounded-lg border border-destructive/40 p-4 text-sm">
+      <div data-state="error" role="alert" className={"flex flex-col justify-center gap-1 rounded-lg border border-destructive/40 p-4 text-sm " + height}>
         <p className="font-medium">{load.error.why}</p>
         <p className="text-muted-foreground">{load.error.next}</p>
       </div>
@@ -37,7 +41,7 @@ export function BlockState({ load, empty, emptyText, rows = 2, children }: Props
   ) : null;
   if (empty) {
     return (
-      <div data-state="empty" className="flex min-h-20 flex-col justify-center gap-2">
+      <div data-state="empty" className={"flex flex-col justify-center gap-2 " + height}>
         {stale}
         <p className="text-sm text-muted-foreground">{emptyText}</p>
       </div>

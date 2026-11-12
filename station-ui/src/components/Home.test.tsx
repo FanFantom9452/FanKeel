@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@number-flow/react', () => ({ default: ({ value }: { value: number }) => <span data-testid="nf">{value}</span> }));
 
 import { Home } from './Home';
+import { BlockState } from './BlockState';
 
 const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 10, 12, 9, 5, 7).getTime() };
 const card = (i: number, answerable = true) => ({
@@ -56,5 +57,38 @@ describe('Home', () => {
     expect(container.querySelector('[data-block="home-spend"] [data-state="empty"]')).not.toBeNull();
     expect(container.querySelector('[data-block="home-running"] [aria-label="沒有資料"]')).not.toBeNull();
     expect(screen.getByText(/2 個可能停了/)).toBeTruthy();
+  });
+  it('stopped sessions are linked even when nothing is running', () => {
+    const { container } = draw({ running: [] });
+    expect(container.querySelector('[data-block="home-running"] [data-state="empty"]')).not.toBeNull();
+    expect(screen.getByText(/2 個可能停了/)).toBeTruthy();
+  });
+  it('the spend-page link grows to 44px on coarse pointers and answers a press', () => {
+    draw();
+    const cls = screen.getByText('花費頁', { selector: 'a' }).className;
+    expect(cls).toContain('pointer-coarse:min-h-11');
+    expect(cls).toMatch(/(^| )active:/);
+  });
+  it('before the first read the counts are a dash, not 0', () => {
+    const { container } = draw({ waiting: [], running: [], load: { loading: true, hasData: false, error: null, readAt: null } });
+    for (const h of ['#hw-h', '#hr-h']) {
+      const head = container.querySelector(h)!.parentElement!;
+      expect(head.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
+      expect(head.textContent).not.toMatch(/\d/);
+    }
+  });
+  it('loading, error and empty share one height, so loading to error does not jump', () => {
+    const LOADING = { loading: true, hasData: false, error: null, readAt: null };
+    const ERROR = { loading: false, hasData: false, error: { why: 'x', next: 'y' }, readAt: null };
+    for (const [rows, want] of [[1, 'min-h-20'], [2, 'min-h-42']] as const) {
+      const heights = [LOADING, ERROR, OK].map((load) => {
+        const { container, unmount } = render(<BlockState load={load} empty emptyText="空" rows={rows}>x</BlockState>);
+        const el = container.firstElementChild!;
+        const h = el.className.split(' ').filter((c) => c.startsWith('min-h-'));
+        unmount();
+        return el.getAttribute('data-state') + ':' + h.join(' ');
+      });
+      expect(heights).toEqual(['loading:' + want, 'error:' + want, 'empty:' + want]);
+    }
   });
 });
