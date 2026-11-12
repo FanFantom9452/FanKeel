@@ -51,7 +51,8 @@ Add `--a11y` to every shot of the change. After the layout shots, run the same `
    input, said on the top line. The file is a JSON array of
    `{ "click": "<css>" }`, `{ "drag": "<css>", "by": [dx, dy] }`,
    `{ "type": "<css>", "text": "…" }`, `{ "wait": <ms> }`, `{ "shot": "<name>" }` and
-   `{ "expect": "<css>", "text": "<substring>", "count": n, "absent": true, "within": ms }`,
+   `{ "expect": "<css>", "text": "<substring>", "count": n, "absent": true, "within": ms }` and
+   `{ "key": "Escape" }` (one of Escape, Enter, Tab or the arrow keys),
    run in order before `render.png` is taken; each
    `shot` adds `<name>.png` beside it. An `expect` step exits 1 when the page
    still disagrees after `within` ms. A step whose selector matches nothing
