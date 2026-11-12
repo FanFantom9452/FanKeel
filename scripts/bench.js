@@ -173,6 +173,7 @@ function runOne(ctx, item) {
         row.pass = c.status === 0;
         row.check = ((c.stdout || '') + (c.stderr || '')).trim().slice(-500);
         row.loc = locAfter(dir, base);
+        if (!row.loc && !row.error) row.error = 'loc: git diff against the baseline failed';
         if (!copyTranscript(row.session, path.join(ctx.batchDir, 'raw', tag)) && !row.error) row.error = 'no transcript for session ' + row.session;
         return row;
     } finally {
