@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.210.0
+version: 0.212.2
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -44,7 +44,8 @@ Presenting a design and starting work in the same message is skipping the gate.
 
 Purpose, constraints, success criteria. One per message — if a topic needs more,
 break it up. Prefer multiple choice; open-ended is fine when the answer is not a
-menu.
+menu. For a screen, ask who opens it and in what situation before asking about
+constraints.
 
 If the request describes several independent subsystems, say so **before**
 spending questions on the details of one. A project too large for a single design
@@ -78,8 +79,11 @@ something on a screen a person looks at. Say which way you decided; someone can
 overturn it, like `class`. `design.mockup` asks whether the project has a front
 end at all.
 
-**Flow before screens.** Where the survey report has a `users:` line, read
-that page and the guide's Operate rules before anything is drawn. design.md
+**Flow before screens.** When you judge the task has a screen, design.md begins
+with `## Use`, one line per screen: `When <situation>, <who> wants to <verb>, so
+that <outcome>`. If the survey report has a `users:` line pointing at a page, read
+it and the guide's Operate rules before anything is drawn; if it says `none`, write the roles from the
+requirement and mark them `assumed` so the gate can correct them. Then design.md
 gets `| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |`
 (target: one click; the task's control marked `data-action`) and, per screen,
 `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
@@ -122,7 +126,7 @@ mockup rule names them all) and otherwise the ones you judge fit, from `taste-sk
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide alone
 is a complete brief. **No profile value reaches a subagent**, so the
 dispatching session writes the skills and the output path into the prompt —
-and, where the survey left a user map, its path, every
+the `## Use` block verbatim and, where the survey left a user map, its path, every
 role's name and the problem it comes to solve in the map's own words, its
 `## Frame` section, and step 3's data tables. The user gets the url the agent
 returned and checked (every stylesheet `200`, its shot styled), never a serve
@@ -231,11 +235,6 @@ what `plan`'s coverage table is built from and what `ledger.js lint` reads:
 a bullet under an unnumbered heading is context, and a nested bullet is
 detail of the one above it.
 
-Break the system into units with one clear purpose each, communicating through
-defined interfaces. For each: what does it do, how is it used, what does it
-depend on? If someone cannot answer those without reading its internals, the
-boundaries need work.
-
 **A task's diagram is a `.board`.** An architecture, flow or dependency
 diagram for a task is a Chartroom `.board` in its build directory,
 `.fankeel/build/task-<started>/<name>.board` —
@@ -270,9 +269,15 @@ is still written as design's gate report, but build reads the newer plan.md.
 3. **Scope** — focused enough for one plan, or does it need decomposing?
 4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
 5. **Against the project** — step 5 again, now against the written text.
+6. **Use** — for front-end work the `## Use` block is filled, every step of each role's most frequent task has a walkthrough row in mockup-review.md, and every `stuck:` row carries a fix or a stated trade-off.
 
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
+
+When the user's answer at the gate widens the scope to a file that already
+exists, write one line per such file into design.md, above its gate block:
+`added at gate: <path>`. Audit's `survey.js --miss` takes those paths out of
+its count, because a file the user brought in was never the survey's to find.
 
 ## Output
 
@@ -290,7 +295,7 @@ spec: <plan-bucket path, build handoff path, or "in chat">
 then AskUserQuestion
 ```
 
-Under 200 words. One approach, not a catalogue.
+Under 200 words.
 
 The third column is the plan's `**Dispatch:**` line in its two forms —
 `implementer, <model>` with the profile's `dispatch.floor` as the floor, or

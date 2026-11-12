@@ -28,5 +28,5 @@ test('the survey report carries a users: line', () => {
 });
 
 test('survey\'s pointer names the user map', () => {
-    assert.match(rulesFor('survey').join(' '), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route; user map\./);
+    assert.match(rulesFor('survey').join(' '), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route; user map; --neighbours\./);
 });

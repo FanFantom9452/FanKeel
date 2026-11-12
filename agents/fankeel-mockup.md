@@ -37,6 +37,10 @@ each pick's `id` in the return. The entries of `exclude.json` whose
 `check` is `review` are your self-review list: none of them is on the page
 you return.
 
+A front-end prompt carries a `## Use` block: one job story per screen.
+Draw each screen for its story. If a front-end prompt arrives without
+`## Use`, return one line asking for it and draw nothing.
+
 Where the prompt names a user map, read it and `.fankeel/map.md` before
 drawing: the roles, the problem each comes to solve, the `## Frame`
 section — the component library and the app shell — and the data tables

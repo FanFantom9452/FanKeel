@@ -478,7 +478,8 @@ function readOwnLedger(root, opts) {
 }
 
 // The byte-identical prefix every implementer in one group opens with:
-// this task's own verified facts, the group's Files and Interfaces (so a
+// the stage's slice of this task's verified facts (build's lines and those on
+// the group's files), the group's Files and Interfaces (so a
 // dispatched implementer learns its neighbours' names the way `brief <n>`
 // already gives one task's own Consumes its producer), and the fixed
 // footer every `brief <n>` already ends on. Only file content decides the
@@ -501,11 +502,14 @@ function prefix(root, planOpt, group) {
     const ctxFile = active.length ? contextPath(root, active[0].data) : null;
     let ctxText = 'No active task under ' + root + ' — nothing recorded yet.';
     if (ctxFile) {
-        try {
-            ctxText = fs.readFileSync(ctxFile, 'utf8').trim() || 'context: none yet — ' + ctxFile;
-        } catch (e) {
-            ctxText = 'context: none yet — ' + ctxFile;
-        }
+        // The group's own files are the paths: a build implementer gets the
+        // facts on what it will open, build's own, and the unstamped ones.
+        const factsLib = require('../lib/facts.js');
+        const paths = groupTasks.flatMap((t) => t.modify.concat(t.test, t.read));
+        const { kept, dropped } = factsLib.slice(factsLib.readEntries(ctxFile), { stage: 'build', paths });
+        const body = kept.map(factsLib.lineOf);
+        if (dropped) body.unshift('… and ' + dropped + ' older ' + (dropped === 1 ? 'fact' : 'facts') + ', in ' + ctxFile);
+        ctxText = body.length ? body.join('\n') : 'context: none yet — ' + ctxFile;
     }
 
     const sections = groupTasks.map((t) => [

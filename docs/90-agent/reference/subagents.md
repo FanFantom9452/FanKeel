@@ -620,7 +620,7 @@ stage on that list and it is run by a stage agent instead of by the session:
 | piece | where | what it does |
 |---|---|---|
 | controller's block | `controlFor` in `lib/stages.js`, injected by `rulesLines` in `lib/render.js` and printed by `task.js start`, `task` and `stage` (after its one-line move) in place of the stage's rules, each ending on the same-turn line | replaces the stage's rules and shape: dispatch one `fankeel:fankeel-brain`, print the path it returns and await's `page:` line on a stage in profile `station.link` (builtin: every stage but `audit`), the report's text too only when no `page:` line came back, and on a stage off that list the report's text above its gate block as written, ask (on `build`, `design`, `plan` and `verify`, first relay each `commit <file>`); a return that is not a path is not relayed; after the dispatch, each `SendMessage` and a notification that the agent finished with no path, the controller runs `scripts/await.js` in the background and does what its one line says (below) — on `survey`, `design`, `plan`, `build`, `verify`, `audit` and `land`, a `page:` line under the handoff is printed beside the path, and the handoff line itself says to open it in a browser pane first where there is one; option one advances the stage, sends it back to any other stage on the task's own route, or stands the task down where the route ends |
-| the stage agent | `agents/fankeel-brain.md` | sonnet at `effort: medium` (the controller's dispatch passes `model: opus` for `design` and `plan`); `Write` for its handoff (and, on build, design, plan and verify, its commit file (on verify written only when a fixer fixed a docs page); on design and plan also one `docs/plans/` file), `Agent` for its readers and reviewers, and on build a render reviewer, a fixer and implementers, on verify a render reviewer, a verifier, a fixer and an implementer, on audit a fixer and an implementer, on land an implementer — which of them, and when, its stage's own rules decide |
+| the stage agent | `agents/fankeel-brain.md` | sonnet at `effort: medium` (the controller's dispatch passes `model: opus` for `survey`, `design` and `plan`); `Write` for its handoff (and, on build, design, plan and verify, its commit file (on verify written only when a fixer fixed a docs page); on design and plan also one `docs/plans/` file), `Agent` for its readers and reviewers, and on build a render reviewer, a fixer and implementers, on verify a render reviewer, a verifier, a fixer and an implementer, on audit a fixer and an implementer, on land an implementer — which of them, and when, its stage's own rules decide |
 | its brief | `renderBrief` in `lib/render.js` | the stage's rules and shape, the skill's path, the handoff path, the gate's shape, the newest `docs/plans/` file written since the task started when no earlier stage left a report, on `verify` the `subagents/` directory, what replaces AskUserQuestion and Workflow, one Bash call for independent commands and for the lines it cites, and the output rule's word count as the file's — under Claude Code's 10,000-character cap on one `additionalContext` |
 | the handoff | `handoffPath`, `answerPath`, `readGate` and `writeAnswer` in `lib/handoff.js` | `.fankeel/build/task-<started>/<stage>.md`, ending in a `json gate` block; the answer beside it as `<stage>-answer.md` — `survey.md` and `survey-answer.md` when `survey` is the stage on the list; a stage's n-th visit (n ≥ 2, counted from the record's `moves`) is `<stage>-<n>.md`, `<stage>-<n>-answer.md` and `<stage>-<n>-commit.md`, so a return to `build` never overwrites its first lap; a renamed task keeps the directory and numbers on from the laps the old task used (`lapped` on the record, written by `task.js task`), so it never reads the old task's gate |
 | the gate | `hooks/gate.js` | validates rather than substitutes: the controller itself reads the handoff file's last `json gate` block and copies its `questions` array into its own `AskUserQuestion` call, word for word — no placeholder, no swap. `hooks/gate.js` checks the file's own gate is sound with `readGate`: at most 4 questions, every question with `header` (12 columns at most), `question` and 2–4 `options` (the first question at least three, `MIN_FIRST_OPTIONS`, where a pause is required — `gate-write.js` and `gate-check.js` pass `pause: true`) each carrying a `label` and a `description` — and, where an option carries a `preview`, a non-empty string on a question that is not `multiSelect` (no label-width cap — that only ever bounded a hook `updatedInput` substitution this file no longer performs), and option one naming the next stage, another stage on the task's own route to send the work back to, or standing down at the route's end; one option whose label says pause (`暫停`, `pause`, `停下` or `先停`); no option naming a class below the task's `floor`; and a non-empty `next`; on a patrol at survey (the route `survey,plan,build,verify,land`), a line above the gate block for every open TODO entry, naming it by id or title beside `do now`, `needs the user`, `waiting on` or `keep` (`patrolProblem`, fed by `patrolEntries`; a hand-written `TODO.md`'s bullets, which have no id, by title). Every stage run in the session must write its report at the handoff path before its gate: the hook denies the gate question while that file is missing (`reportMissing`), and on a patrol survey whose option one names `plan` also while the report skips an entry (`reportProblem`). `hooks/gate-write.js` runs the same `readGate` when the agent writes its handoff and hands it the problem as `additionalContext`, and the agent runs `scripts/gate-check.js` on the file before it returns the path, so most bad gates are rewritten before anyone asks them. A file gate that fails this is denied with the field named, and the controller sends it back to its agent. Once the file's gate is sound, `gateMatches` compares it against what the controller actually asked: a match whose hash equals the one last asked (`gateAsked`), with an answer written since, is denied as unchanged since the user answered it; any other match clears the in-flight mark and writes nothing — unless `gate.station` is set and the station's answer arrived in time, in which case it allows the call with `updatedInput.answers` (docs/station.md, "Answering a gate from the page"); a mismatch whose first question is headed with the stage's name or with the file gate's own first header (either in any case — gate-17: a gate headed `build 完成` went out on 2026-10-21 with an option dropped) is not enough by itself to convict it: `looksLikeAttempt` also runs `charOverlap` — a normalized (lowercased, whitespace-stripped) character-overlap ratio between the asked question's text plus option labels and the file's own gate's first question — and only denies it as a botched copy attempt (a paraphrase, a typo, a stale draft), naming the file and telling the controller to copy `questions` exactly, once that ratio passes `ATTEMPT_THRESHOLD` (0.5); a header-matching question whose content overlap stays below that threshold — a genuinely different question the controller is legitimately asking during a controlled stage — goes out untouched — unless it repeats a question an earlier stage already had answered (overlap past 0.8, `REPEAT_THRESHOLD`; stale answers, the stage's own earlier laps and each gate's opening routing question skipped), which is denied as already answered — the same as one headed with something else entirely. When nothing is confirmed and nothing is denied either, it writes a `systemMessage` naming which condition failed — a stage agent for a stage `stage.agents` does not name, a question that does not copy the handoff's gate word for word, no handoff file, or no readable gate in it — from `skipReason` in `lib/handoff.js`. With profile `gate.away` `hint` or `ask` and over 200000 tokens in play it adds a `/compact` line to that `systemMessage`; with `ask`, on a question that is the stage's gate, it appends a `離開` question through `updatedInput` alone, no `permissionDecision`. A `fankeel-brain` dispatched for a stage `stage.agents` does not name never gets this far: `hooks/guard.js` denies the dispatch itself (matcher `Agent\|Task`) |
@@ -815,16 +815,28 @@ measurement.
 ### The task's context.md
 
 `.fankeel/build/task-<started>/context.md` (`contextPath` in `lib/handoff.js`)
-holds what a subagent verified, one fact a line: the fact, `path:line`, and the
-short sha it was read at. `scripts/context.js add "<fact>" --at <path:line>
---session <id>` is the only writer — any subagent may call it — and keeps the
-newest 40, dropping an exact duplicate and replacing a fact read again at a
-new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`. The
-ordinary brief inlines the file's content — `renderBrief` and `renderBrainBrief`
-in `lib/render.js` paste it in whole under `BRIEF_MAX`; over it `fit()` keeps the
-newest facts and names the file for the rest (`lib/render.js:898`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
-subagent no longer has to `Read` the file itself before using what it holds.
-Every stage and every dispatched agent writes its verified facts there.
+holds what a subagent verified, one fact a line: the fact, `path:line`, the
+short sha it was read at and, since 2026-11-12, the stage that added it, as
+`- <fact> — <path:line> @ <sha> [<stage>]`. The stage is read off the
+registry, never typed by the agent. `scripts/context.js add "<fact>" --at
+<path:line> --session <id>` is the only writer (any subagent may call it), and
+keeps the newest 40, dropping an exact duplicate and replacing a fact read
+again at a new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`.
+
+No brief gets the whole file. `slice(entries, { stage, paths })` in
+`lib/facts.js` keeps a line when its stage is the brief's own, when its stage
+is upstream of it (design takes survey's; plan takes survey's and design's;
+verify takes build's; survey, build, audit and land take none), when its path
+is one the brief works on, or when it has no stamp at all, which is every line
+written before 2026-11-12 until the cap of 40 pushes it out. It then cuts to
+the stage's byte cap, oldest first: survey 2,000, design 2,000, plan 1,200,
+build 600, verify 800, audit 600, land 200. The brain brief and the ordinary
+brief (`pushContext` in `lib/render.js`) take the task's claims as `paths`;
+`ledger.js brief --prefix` takes the group's `Files:`. Whatever the cap or
+`fit()` drops is counted on one line naming the file, so the agent can open
+the rest. The controller gets none of the lines: its prompt block says only
+`facts: <path> (<n>)`. Every stage and every dispatched agent writes its
+verified facts there.
 
 Build now dispatches one `fankeel:fankeel-brain` per disjoint `ledger.js
 groups` group, in parallel, each ending with its own group rather than one
@@ -849,9 +861,9 @@ more than `FILE_CAP` of them.
 ### Which model a stage agent runs on, what lets it write, and what comes before the switch
 
 `agents/fankeel-brain.md` pins `model: sonnet`. The controller's dispatch rule
-(`controlRules` in `lib/stages.js`) passes `model: opus` for `design` and `plan`, the
-two stages whose product is a judgement, and no model for the other five, so a stage agent
-uses Opus where the user asked for it and nowhere else (a build implementer runs on the model
+(`controlRules` in `lib/stages.js`) passes `model: opus` for `survey`, `design` and `plan`, the
+three stages whose product is a judgement, and no model for the other four, so a stage agent
+uses Opus on those three stages and nowhere else (a build implementer runs on the model
 its task's Dispatch line names, or on the floor model the brief names when that line says in-session; a
 verify, audit or land implementer runs on that floor — `dispatch.floor`, `opus` at least if architectural). Every measurement in this
 repository before 2026-09-22 ran an Opus stage agent; a Sonnet one has not been
@@ -898,7 +910,7 @@ in `lib/profile.js` holds it to one line and 200 characters — trimmed but not
 lowercased, and refused if it is empty, carries a newline, or runs long
 (`lib/profile.js:312`, `key + ' is one line of 1 to ' + PROMPT_MAX + ' characters' };`).
 `promptRules` is called once, inside `rulesLines`
-(`lib/render.js:244`, `.concat(promptRules(values, data && data.stage))`),
+(`lib/render.js:245`, `.concat(promptRules(values, data && data.stage))`),
 and by `controlBlock` for a controlled stage's own block
 (`lib/render.js:157`, `return control && Object.assign({}, control, { rules: control.rules.concat(promptRules(values, stage)) });`),
 so `render`, `renderResume` and `renderBrainBrief` — every path that calls

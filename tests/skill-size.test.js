@@ -22,7 +22,7 @@ const CAPS = {
     'fankeel-audit': 20800, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows)
     'fankeel-plan': 21600, // raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C)
     'fankeel-verify': 18700,
-    'fankeel-design': 17200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs)
+    'fankeel-design': 17900, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use)
     'fankeel-init': 13700,
     'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,

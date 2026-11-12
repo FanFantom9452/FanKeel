@@ -158,7 +158,7 @@ test('the stage agent writes its handoff and dispatches readers, on sonnet', () 
     assert.ok(tools.includes('Agent'), 'it dispatches its readers');
     assert.ok(tools.includes('Write'), 'it writes its handoff');
     assert.ok(!tools.includes('Edit'), 'it changes no source');
-    // Design and plan run on opus: the controller's dispatch passes `model: opus`, which replaces this pin.
+    // Survey, design and plan run on opus: the controller's dispatch passes `model: opus`, which replaces this pin.
     assert.equal(f.model, 'sonnet');
     // At the session's `high` it thought 2.5–4× what the main session did over the same survey.
     assert.equal(f.effort, 'medium');

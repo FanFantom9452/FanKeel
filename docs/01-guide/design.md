@@ -64,7 +64,7 @@ flowchart TD
 | 1. 先讀地圖 | `map.js`：專案自己寫的文件地圖，哪些現行、哪些計畫了還沒做、哪些已退役 | 知道哪些文件能信 |
 | 2. 掃描 | `survey.js <關鍵詞>` 直接讀工作樹；報告註明來源是 git 還是走訪 | 命中清單附 `path:line` |
 | 3. 派讀者 | 範圍小自己讀；範圍大派 `fankeel-reader`，一題一位，同一則送出，送出前先說幾位、哪個模型 | 只回能決定問題的那幾行 |
-| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit | context.md，後段不再重查 |
+| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit，行尾自動蓋上當下的站名（例如 `[survey]`） | context.md；後段每一站只拿自己的、上游站的、和手上檔案有關的那幾行，不再重查 |
 | 5. 分類 | spike / bounded / architectural，決定路線；只往重的升 | class、route |
 | 6. 報告與關卡 | 固定欄位：發現、計畫未做、沒找到、不知道、跳過、分類；用選項問要不要進 design | survey 報告 |
 
@@ -96,9 +96,9 @@ flowchart TD
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
-| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項 | 需求釐清 |
+| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項。若有畫面，第一題先問誰會打開它、在什麼情境下打開，再問限制 | 需求釐清 |
 | 2. 一個做法 | 只提一個、附取捨；依序問：不需要？專案已有？標準庫？平台？現有依賴？都沒有才寫最少的程式 | 一句話的做法 |
-| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡 | mockup.html |
+| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡。設計有畫面時，design.md 開頭要有 `## Use` 區塊，每個畫面一行，格式為 `When <situation>, <who> wants to <verb>, so that <outcome>`；派工的 session 把這個區塊原文交給 `fankeel-mockup`，mockup 的提示若沒帶它，只會回一行要求補上，不畫任何東西 | mockup.html |
 | 4. 檔案表 | 每個檔案改什麼、交給誰（implementer＋模型，或在 session 裡做並說理由） | file 表 |
 | 5. 對照地圖 | 查 `.fankeel/map.md`：碰到哪頁、有無矛盾 | against the map |
 | 6. spec | architectural 寫進計畫目錄；bounded 只在對話裡 | spec 檔 |

@@ -26,7 +26,9 @@ const path = require('node:path');
 
 const { trackedFiles, MAX_WALK_FILES, SKIP_EXT } = require('../lib/tracked.js');
 const { human, plural, section } = require('../lib/report.js');
-const { resolveRoot } = require('../lib/registry.js');
+const { resolveRoot, readSession, claimsOf } = require('../lib/registry.js');
+const { dirFor } = require('../lib/handoff.js');
+const ledger = require('../lib/ledger.js');
 const docsTree = require('../lib/docs.js');
 const { execFileSync } = require('node:child_process');
 const { mapBehind, mapBehindLines, MAP_BEHIND_MAX } = require('../lib/map.js');
@@ -512,6 +514,9 @@ function parseArgs(argv) {
     let archive = false;
     let affected = null;
     let checkReport = null;
+    let neighbours = null;
+    let miss = false;
+    let session = '';
     const include = [];
     const terms = [];
     for (let i = 0; i < argv.length; i++) {
@@ -555,11 +560,20 @@ function parseArgs(argv) {
             checkReport = argv[i + 1] !== undefined ? String(argv[++i]) : '';
             continue;
         }
+        // Every positional after it is a path, not a search term: one call
+        // takes all of a survey's findings so requireGraph is built once.
+        if (argv[i] === '--neighbours') { neighbours = []; continue; }
+        if (argv[i] === '--miss') { miss = true; continue; }
+        if (argv[i] === '--session') {
+            session = argv[i + 1] !== undefined ? String(argv[++i]) : '';
+            continue;
+        }
         if (argv[i].startsWith('--')) continue;
+        if (neighbours) { neighbours.push(String(argv[i])); continue; }
         const term = String(argv[i]).toLowerCase().trim();
         if (term && !terms.includes(term)) terms.push(term);
     }
-    return { root, terms, max, tree, archive, include, affected, checkReport };
+    return { root, terms, max, tree, archive, include, affected, checkReport, neighbours, miss, session };
 }
 
 // Who requires one file, straight away: the non-test files and the tests, each
@@ -596,6 +610,149 @@ function affectedReport(root, target, max) {
     return out.join('\n');
 }
 
+// Where a page that names a file lives, for --neighbours. Not docs/90-agent:
+// records and plans name every file a task touched, and are not its modules.
+const MENTION_DIRS = ['skills/', 'agents/', 'docs/01-guide/'];
+const NEIGHBOURS_MAX = 20;
+
+// Every target's direct requirers (tests left out: a test is not a module the
+// survey owes a verdict on) and every .md under MENTION_DIRS naming it, the
+// graph built once for all of them. A name two tracked files share is matched
+// with its directory, so `render.js` does not pull in every page about the other.
+function neighboursOf(root, targets) {
+    const found = trackedFiles(root);
+    if (!found) return null;
+    const files = found.files.map((f) => String(f).replace(/\\/g, '/'));
+    const known = new Set(files);
+    const asked = targets.map((t) => path.relative(root, path.resolve(root, t)).split(path.sep).join('/'));
+    const rels = asked.filter((r) => known.has(r));
+    const untracked = asked.filter((r) => !known.has(r));
+    const edges = requireGraph(root, files);
+    const pages = files.filter((f) => /\.md$/i.test(f) && MENTION_DIRS.some((d) => f.startsWith(d)));
+    const texts = new Map();
+    const textOf = (f) => {
+        if (!texts.has(f)) {
+            let t = '';
+            // A tracked page deleted from the work tree names nothing; any
+            // other failure would read as "no mention" and drop a neighbour.
+            try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+            texts.set(f, t);
+        }
+        return texts.get(f);
+    };
+    // Bounded on both sides, so `a.js` is not found inside `data.js`, `a.json`,
+    // `a.js-old` or `a.js.map`; a sentence-ending `.` or `,` still counts.
+    const names = (text, name) => new RegExp('(?<![A-Za-z0-9_-])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])').test(text);
+    const seen = new Set(rels);
+    const rows = [];
+    const add = (p) => { if (!seen.has(p)) { seen.add(p); rows.push(p); } };
+    for (const rel of rels) {
+        for (const e of affectedBy(edges, rel).files) add(e.from);
+        const base = path.posix.basename(rel);
+        const name = files.filter((f) => path.posix.basename(f) === base).length > 1 ? rel.split('/').slice(-2).join('/') : base;
+        for (const p of pages) if (names(textOf(p), name)) add(p);
+    }
+    // `rows` is what --neighbours prints; `all` is what --check-report demands.
+    return { rels, untracked, rows: rows.slice(0, NEIGHBOURS_MAX), more: Math.max(0, rows.length - NEIGHBOURS_MAX), all: rows };
+}
+
+// The `modules:` draft a survey report pastes under its findings.
+function neighboursReport(root, targets) {
+    if (!targets.length) return 'fankeel survey: --neighbours needs at least one file.';
+    const n = neighboursOf(root, targets);
+    if (!n) return 'fankeel survey: nothing readable under that root — no repository, and no files.';
+    const out = ['fankeel survey --neighbours ' + n.rels.join(', ') + ' — ' + plural(n.rows.length + n.more, 'neighbour', 'neighbours')];
+    for (const rel of n.untracked) out.push('not tracked, skipped: ' + rel);
+    for (const p of n.rows) out.push('- modules: ' + p + ' — not checked');
+    if (n.more) out.push('- modules: +' + n.more + ' more — not checked');
+    return out.join('\n');
+}
+
+// Paths a survey never has to name: tests, agent records, the archive and the
+// task's own workspace (design §1).
+const MISS_SKIP = ['tests/', 'docs/90-agent/', 'docs/99-archive/', '.fankeel/'];
+
+// Every lap of one stage's report in the task's directory, joined: a survey
+// run twice named files in either.
+function stageReports(dir, stage) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (e) { return ''; }
+    const re = new RegExp('^' + stage + '(?:-\\d+)?\\.md$');
+    return names.filter((n) => re.test(n)).sort()
+        .map((n) => fs.readFileSync(path.join(dir, n), 'utf8')).join('\n');
+}
+
+// When git first saw `rel` added, in milliseconds, or null for a file it never
+// committed: one that did not exist when the task started. Throws when git
+// cannot read history, which is not the same answer as "never committed".
+function addedAt(root, rel) {
+    const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%ct', '--', rel], { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const times = out.split(/\r?\n/).filter(Boolean);
+    return times.length ? Number(times[times.length - 1]) * 1000 : null;
+}
+
+// Every range this task's build ledgers recorded for its tasks and fixes. The
+// plan range is left out: writing the plan is not build work, and in a shared
+// checkout its A..B diff carries neighbours' commits. The ledger is found
+// through its plan file: a claimed path, or one the task's plan report names,
+// since a long build pushes the plan out of the 60 claims.
+function recordedRanges(root, data, dir) {
+    const named = stageReports(dir, 'plan').match(/[^\s`'"()[\]]+\.md\b/g) || [];
+    const prefix = ledger.header('');
+    const ranges = [];
+    for (const plan of new Set([...claimsOf(data), ...named])) {
+        let text;
+        try { text = fs.readFileSync(ledger.ledgerPath(root, plan), 'utf8'); } catch (e) { continue; }
+        const first = text.split(/\r?\n/)[0];
+        if (!first.startsWith(prefix) || path.resolve(root, first.slice(prefix.length)) !== path.resolve(root, plan)) continue;
+        ranges.push(...ledger.completions(text).map((r) => r.range), ...ledger.fixes(text).map((r) => r.range));
+    }
+    return [...new Set(ranges.filter(Boolean))];
+}
+
+// The files this task changed — its claims, and what the ranges its build
+// ledger recorded actually landed, because claims miss files written by Bash
+// or by a worktree implementer — that existed when it started, that no `- `
+// line of its survey names, and that design.md did not add at its gate.
+// Prints only; audit quotes the line.
+function missReport(root, sessionId) {
+    if (!sessionId) return 'fankeel survey: --miss needs --session <id>.';
+    const data = readSession(root, sessionId);
+    if (!data) return 'fankeel survey: no task for session ' + sessionId + ' under ' + root;
+    const dir = dirFor(root, data);
+    const survey = dir ? stageReports(dir, 'survey') : '';
+    if (!survey) return 'survey-miss: no survey report in ' + (dir || root) + ' — nothing to count against';
+    const listed = survey.split(/\r?\n/).filter((l) => l.startsWith('- '));
+    const atGate = stageReports(dir, 'design').split(/\r?\n/)
+        .map((l) => /^added at gate:(.*)$/.exec(l.trim())).filter(Boolean)
+        .flatMap((m) => m[1].replace(/`/g, '').split(/[,\s]+/)).filter(Boolean);
+    const changed = new Set(claimsOf(data));
+    const unreadable = [];
+    for (const range of recordedRanges(root, data, dir)) {
+        try {
+            const out = execFileSync('git', ['-c', 'core.quotepath=off', 'diff', '--name-only', range], { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+            for (const f of out.split(/\r?\n/).filter(Boolean)) changed.add(f);
+        } catch (e) {
+            unreadable.push(range);
+        }
+    }
+    const started = Date.parse(data.started);
+    let missed;
+    try {
+        missed = [...changed]
+            .filter((p) => !MISS_SKIP.some((d) => p.startsWith(d)))
+            .filter((p) => !atGate.includes(p))
+            .filter((p) => !listed.some((l) => l.includes(p)))
+            .filter((p) => { const t = addedAt(root, p); return t !== null && t <= started; });
+    } catch (e) {
+        // Dropping every file git could not date would print 0, which reads as a clean survey.
+        return 'survey-miss: unknown — git could not read history';
+    }
+    // A range git cannot read is named: dropped silently, the count would read as complete.
+    return 'survey-miss: ' + missed.length + (missed.length ? ' — ' + missed.join(', ') : '')
+        + (unreadable.length ? '\nnot counted, git could not read: ' + unreadable.join(', ') : '');
+}
+
 // The stage reads the map before the code, so a map far behind HEAD is
 // rebuilt here rather than read: scripts/map.js is the only writer.
 function mapNote(root) {
@@ -608,18 +765,48 @@ function mapNote(root) {
     return [...mapBehindLines(root), ''];
 }
 
-// The survey gate's last check: the report owes its considerations row.
-function checkReportText(file) {
+// A finding line opens on one or more paths, `- lib/x.js:12 — …`, `* x.js:3:5`,
+// `- a.js:12,15`, `- a.js:12–20`, `- a.js, b.js — …`, `- a.js. Then …`; a
+// modules line is `- modules: <path> — <verdict>`. Backticks and `**` are
+// dropped before either is read. A bullet the pattern misses is a finding whose
+// neighbours go unasked; one it takes wrongly (`- 1.5 seconds`) names no
+// tracked file, and neighboursOf skips it.
+const SPOT = '[^\\s:,]+\\.[A-Za-z0-9]+(?::\\d+(?:[-–]\\d+)?(?:[,:]\\d+(?:[-–]\\d+)?)*)?';
+const FINDING = new RegExp('^[-*] (?!modules:)(' + SPOT + '(?:,\\s*' + SPOT + ')*)(?=[\\s:]|[,.;](?:\\s|$)|$)');
+const FINDING_PATH = /[^\s:,]+\.[A-Za-z0-9]+/g;
+const MODULE = /^- modules: (\S+) — /;
+
+// The survey gate's last check: the report owes its considerations row, and a
+// `modules:` line for every neighbour of every finding's path.
+function checkReportText(file, root) {
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch { process.exitCode = 1; return 'fankeel survey: no report at ' + file; }
     const problem = considerationsProblem(text);
     if (problem) { process.exitCode = 1; return 'fankeel survey: ' + problem; }
-    return 'fankeel survey: report has its considerations row';
+    const lines = text.split('```json gate')[0].split(/\r?\n/).map((l) => l.replace(/`|\*\*/g, '').trim());
+    const findings = lines.map((l) => FINDING.exec(l)).filter(Boolean).flatMap((m) => m[1].match(FINDING_PATH));
+    const listed = new Set(lines.map((l) => MODULE.exec(l)).filter(Boolean).map((m) => m[1]));
+    const n = findings.length ? neighboursOf(root, findings) : null;
+    // Run from the wrong directory every finding is untracked, and an empty
+    // neighbour list would pass the report for the wrong reason. Only a path
+    // with a `/` is sure to be one: a bare `1.5` or `v1.2` is prose.
+    if (findings.some((f) => f.includes('/')) && (!n || !n.rels.length)) {
+        process.exitCode = 1;
+        return 'fankeel survey: modules: none of the findings is a tracked file under ' + root + ' — run from the repository root or pass --root';
+    }
+    const lacking = n ? n.all.filter((p) => !listed.has(p)) : [];
+    if (lacking.length) {
+        process.exitCode = 1;
+        return 'fankeel survey: modules: lacks ' + lacking.join(', ') + ' — add `- modules: <path> — not checked`, or its verdict, for each (survey.js --neighbours prints them)';
+    }
+    return 'fankeel survey: report has its considerations row' + (n && n.rels.length ? ' and a modules: line for every neighbour' : '');
 }
 
 function main(argv) {
-    const { root, terms, max, tree, archive, include, affected, checkReport } = parseArgs(argv);
-    if (checkReport !== null) return checkReportText(checkReport);
+    const { root, terms, max, tree, archive, include, affected, checkReport, neighbours, miss, session } = parseArgs(argv);
+    if (checkReport !== null) return checkReportText(checkReport, root);
+    if (neighbours !== null) return neighboursReport(root, neighbours);
+    if (miss) return missReport(root, session);
     const note = affected !== null ? '' : mapNote(root).join('\n');
     const text = affected !== null
         ? affectedReport(root, affected, max)

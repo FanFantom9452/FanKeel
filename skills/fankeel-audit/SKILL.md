@@ -2,7 +2,7 @@
 name: fankeel-audit
 description: Audit documentation against the code it describes — dead references, pages that stopped being true, two pages describing one thing, plans whose work has landed, orphans. Use for /fankeel-audit, "check the docs", "what is out of date", "文件審查", before a release, or when two documents disagree.
 argument-hint: "[--root <dir>] [--since <days>]"
-version: 0.210.0
+version: 0.212.2
 status: current
 last_verified: 2026-11-09
 source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.js, scripts/memory-check.js
@@ -25,8 +25,7 @@ differs.
 ## Not a defect
 
 Only the first five rows of the sweep below fail the run. These six read like
-findings and are not — the reasons already live in that table; this is the
-same logic in the shape the other six skills carry.
+findings and are not.
 
 | Looks like a finding | Why it is not |
 |---|---|
@@ -79,8 +78,7 @@ live pass, which drives the feature, is not part of this audit yet.
 Quote what came back. A description of what a scanner said is not what it said.
 
 A dead path is a bug in a reference document and history in an archive.
-`docs-check` reads the role from `docs.json` and grades it that way, which is
-why the injected rule no longer says so: the script holds it.
+`docs-check` reads the role from `docs.json` and grades it that way.
 
 A dead reference or a stale quote with no test of its own is exactly this
 kind of fix: dispatch `subagent_type: fankeel:fankeel-fixer` with the page and the
@@ -156,19 +154,19 @@ has moved or been deleted, an incident whose fix has since been reverted.
 Name each one `path:line — <the rule, quoted> — <what its reason cites, and
 why that no longer holds>`.
 
-A candidate, and only a candidate, gets the deletion test —
-[improvement-brief.md:417-425](../../docs/90-agent/reference/improvement-brief.md)'s
-*strike it; if the sentence still parses and still says the same thing, it
-was filler*, run on a rule instead of a sentence: remove that one line from
+A candidate, and only a candidate, gets the deletion test of
+[improvement-brief.md:417-425](../../docs/90-agent/reference/improvement-brief.md),
+run on a rule instead of a sentence: remove that one line from
 its source, run whatever test pins it — `tests/agents.test.js` where the rule
 lives in an `agents/*.md` file, `tests/stages.test.js` or `tests/render.test.js`
 where it lives in `lib/stages.js`, `tests/skills.test.js` where it lives in a
-`SKILL.md` — and restore the file whatever the test says, the same red-green
-discipline `fankeel-verify`'s regression row already keeps. A run that
-reddens means something still depends on the exact wording: drop the
-candidate. One that stays green, with no other reason found for it, is
-listed at the gate as **移出注入** — never deleted here, because the rule may
-still be right and only under-cited, and that is the user's call.
+`SKILL.md` — and restore the file whatever the test says.
+A run that reddens means something still depends on the exact wording:
+drop the candidate.
+One that stays green, with no other reason found for it, is listed at the
+gate as **移出注入** — never deleted here,
+because the rule may still be right and only under-cited,
+and that is the user's call.
 
 A run that finds no candidate is not evidence the rules are all still cited —
 it may be evidence nobody actually re-read them. Plant one control before
@@ -185,7 +183,7 @@ contradiction could live, which is not evidence that one does.
 | Section | Defect | What it means |
 |---|---|---|
 | **fallen behind the code they describe** | yes | a reference page is older than a file it names. `verified` in the line means the page declared the date; `last touched` means it came from git, which is the weaker claim |
-| **plans look landed** | yes | every file the plan named now exists or git has seen it deleted, and nobody has touched the plan for three days. A plan declaring itself `design-intent` is never judged here — it names files as reading, not as done work, so their existence proves nothing. It is a record, not a plan — offer to archive it |
+| **plans look landed** | yes | every file the plan named now exists or git has seen it deleted, and nobody has touched the plan for three days. A `design-intent` plan is never judged here. It is a record, not a plan — offer to archive it |
 | **index** | yes | declared but not written, or entries pointing at nothing, or documents missing from it |
 | **diagrams behind their directory** | yes | a mermaid graph naming most of a directory is claiming to list it, so the files it does not name read as files that do not exist |
 | **stale flow regions** | yes | a generated flow region drifted from `lib/flows.js`. Fixed by `node scripts/flows.js gen <page>`, never by hand |
@@ -194,7 +192,7 @@ contradiction could live, which is not evidence that one does.
 | **directories with no reference document** | no | code nobody wrote a page about — a gap, or deliberately internal. Say which |
 | **unfiled** | no | markdown outside every bucket. Nothing above checked it; the fix is a bucket in `docs.json`, not an edit per file |
 | **undeclared** | no | reference pages with no frontmatter contract, so their dates come from git rather than from anyone saying they read them |
-| **unresolved source_of_truth** | no | a reference page names something in `source_of_truth` that resolves to no file. Several are legitimate on any given day, and the count is of entries, the field being a comma list. What it is for is the one with a typo in it |
+| **unresolved source_of_truth** | no | a reference page names something in `source_of_truth` that resolves to no file, counted per entry of the comma list |
 | **archived, no longer cited** | no | pages in the archive bucket whose references dropped to zero — the ones `node scripts/archive.js refs` prints as `delete`. Listed only, never deleted here |
 
 ## The part only reading finds
@@ -221,14 +219,11 @@ than rewriting the page to match a change nobody meant to make.
 
 So dispatch it: one reader per pair, **several in one response** so they run at
 once, each told the file they share and asked which page the code supports. Eight
-in one response is the default (`dispatch.inflight`) — the fankeel skill's *Dispatch by default, never
-the filtering* says why, and pairs past that are one reader with a list. Pass
-`subagent_type: fankeel:fankeel-reader` and the model explicitly — the profile's
-`dispatch.floor` — and compare what comes back
+in one response is the default (`dispatch.inflight`); pairs past that are one
+reader with a list. Pass `subagent_type: fankeel:fankeel-reader` and the model
+explicitly — the profile's `dispatch.floor` — and compare what comes back
 against itself before acting, because readers dispatched from one prompt make
-correlated mistakes. Say how many are going and on which model as they go out:
-a pair count nobody announced is spend the user is paying for and could not see
-coming.
+correlated mistakes. Say how many are going and on which model as they go out.
 
 **A large tree is read in batches, never truncated.**
 `node <plugin>/scripts/docs-audit.js --batches` lists them — one per bucket,
@@ -236,7 +231,7 @@ at most 40 pages each, archive and fixture pages left out. Send one
 `fankeel:fankeel-reader` per batch, `dispatch.inflight` in one response (eight by default), each told
 its batch number and to run `node <plugin>/scripts/docs-audit.js --batch <n>`
 for its pages, and asked which page describes something that no longer
-exists. Each batch is one reader; never one reader holding the first forty.
+exists.
 
 What you do **not** dispatch is this stage. A subagent receives the brief and
 nothing else, so an `audit` run inside one has no gate, no output shape and none
@@ -248,16 +243,13 @@ dispatches, each over the whole tree, each asked for cuts only in the format
 of the `## Cuts` section of its agent file, one lens apiece: what nothing
 needs (`delete:`, `yagni:`), what something else already does (`stdlib:`,
 `native:`), and what fewer lines would do (`shrink:`). By lens, never by
-directory — a reviewer holding a third of the tree cannot see the caller in
-another third, which is [docs/subagents.md](../../docs/90-agent/reference/subagents.md)'s case
-against slicing. Rank what comes back by its `net:` line and offer it at the
+directory ([subagents.md](../../docs/90-agent/reference/subagents.md) says why). Rank what comes back by its `net:` line and offer it at the
 gate beside the documentation findings; never apply a cut unasked. `node <plugin>/scripts/css-dead.js <dir>` lists unused CSS classes as `delete:` cuts.
 `node <plugin>/scripts/test-audit.js [--root <dir>]` lists stale and duplicate tests, deleting none.
 
-**Where the host opens it, the chain is one workflow.** Pair readers then an
-adversary is the same shape. The pairs come from `docs-audit.js` first, run
-here — the Workflow tool pipelines over a list it is handed; it does not go
-looking for one. Run the pairs through a `pipeline`: the reader for a pair
+**Where the host opens it, the chain is one workflow.** The pairs come from
+`docs-audit.js` first, run here — the Workflow tool pipelines over a list it
+is handed. Run the pairs through a `pipeline`: the reader for a pair
 returns, under a `schema`, which page the code supports and the `file:line` it
 stands on; the adversary for that pair reads the same two pages and returns
 what it defeats. Every `agent` call carries `model`, and the profile's
@@ -266,9 +258,8 @@ what it defeats. Every `agent` call carries `model`, and the profile's
 where the user said not to dispatch, or declined the host's run dialog.
 
 **Once that workflow returns, run `git status --porcelain` once** before
-reading its findings — the same check `fankeel-survey` now makes, for the
-same reason: a read-only reader's tool list is not the same thing as a
-guarantee it wrote nothing. `docs/90-agent/reference/collisions.md` has the incident.
+reading its findings: a read-only reader's tool list is no guarantee it
+wrote nothing. `docs/90-agent/reference/collisions.md` has the incident.
 
 ## The adversary
 
@@ -301,6 +292,20 @@ asked. Once the user picks it:
 `git mv`s that bucket, re-points the links and code spans that named it, and
 rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
 `plan` and `apply` (fankeel-init). Then run `docs-check.js`.
+
+## The survey's miss
+
+Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its
+`survey-miss:` line, and any `not counted` line under it, above the findings,
+as printed: `survey-miss: <n> — <path, …>`. The script can also
+print `survey-miss: unknown — git could not read history` and a second line
+`not counted, git could not read: <range>`. It counts
+the files this task changed that existed when it started and that its survey
+named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
+and every `added at gate:` path in design.md. It blocks nothing. It is the
+measure of the survey's `modules:` check: if two or more of the next eight
+audits print a number above 0, the check is not working and needs another
+approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).
 
 ## Output
 
@@ -344,8 +349,7 @@ option one approves:**
 
 **Run as a stage on a route, option one is the next stage** — the injected rule
 names it — and the cleanup moves into that option's description, where it is
-what accepting the stage accepts. The three above are not a second kind of gate;
-they are what this one looks like when `nextStage` has nothing to return.
+what accepting the stage accepts.
 
 A deep pass that rewrites documentation is a large change to something people
 navigate by memory, so the description on option one has to name the files, not
