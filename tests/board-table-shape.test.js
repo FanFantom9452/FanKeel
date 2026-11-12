@@ -82,9 +82,12 @@ test('two tables stacked in one column: both ends of a column edge sit on the ea
     const { parse } = await cr('core/format.js');
     const { scene } = await cr('geometry/scene.js');
     const text = TWO.replace('"x":400,"y":200', '"x":0,"y":200');
-    const pts = scene(parse(text), 'v').items.find((it) => it.id === 'fk').points;
+    const sc = scene(parse(text), 'v');
+    const pts = sc.items.find((it) => it.id === 'fk').points;
+    assert.deepEqual(sc.fallbacks, [], 'routes the east detour instead of giving up');
     assert.deepEqual(pts[0], [220, 65]);
     assert.deepEqual(pts[pts.length - 1], [200, 243]);
+    assert.ok(pts.length >= 4, 'leaves east and comes back, not the L shape: ' + JSON.stringify(pts));
 });
 
 test('routeEdge reports when it gives up and draws the L shape; routeAll collects the edge ids', async () => {
