@@ -1231,7 +1231,7 @@ test('land sends a plan that chose nothing to a report, not a decision record', 
 
 // 2026-10-10 workflow-gaps: verify ran the tests by hand and left no record, so
 // land ran the whole suite a second time to get one.
-test('verify runs the suite through suite.js, land asks --check first, and both stay inside their budgets', () => {
+test('verify runs the suite through suite.js, land asks --check first, and all seven stages stay inside their budgets', () => {
   const { buildRegistry } = require('../lib/stage-registry.js');
   assert.match(byName('verify').rules[0], /^Run `node \{\{SUITE\}\} --session <id> --fast`/);
   const land = byName('land').rules;
