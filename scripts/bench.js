@@ -23,6 +23,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const bench = require('../lib/bench.js');
+const benchcap = require('../lib/benchcap.js');
 const drift = require('../lib/drift.js');
 const { spawnClaude, spawnClaudeAsync } = require('./eval.js');
 const { readObject } = require('../lib/json.js');
@@ -145,15 +146,9 @@ function runOne(ctx, item) {
         const task = fs.readFileSync(path.join(ctx.project, 'task.md'), 'utf8').trim().replace(/@IMPL@/g, arm.impl);
         const prompts = row.route ? bench.stagePrompts(ctx.conf, task, row.session, ROOT) : [task];
         const t0 = Date.now();
-        for (let i = 0; i < prompts.length; i++) {
-            const left = ctx.cap - row.claudeUsd;
-            if (left < 0.5) {
-                row.error = 'capped: $' + row.claudeUsd.toFixed(2) + ' spent before call ' + (i + 1) + ' of ' + prompts.length;
-                break;
-            }
+        const stopped = benchcap.calls(prompts.length, ctx.cap, () => row.claudeUsd, (i, left) => {
             if (row.route && i > 0 && !bench.takeGate(dir, row.session)) {
-                row.error = 'call ' + (i + 1) + ' of ' + prompts.length + ': the gate could not be recorded — no task record';
-                break;
+                return 'call ' + (i + 1) + ' of ' + prompts.length + ': the gate could not be recorded — no task record';
             }
             const args = ['-p', ...(i === 0 ? ['--session-id', row.session] : ['--resume', row.session]),
                 '--max-budget-usd', left.toFixed(2), ...bench.claudeArgs(ROOT, null, arm.plugin)];
@@ -163,11 +158,9 @@ function runOne(ctx, item) {
             const out = lastJson(r.stdout);
             if (out && typeof out.total_cost_usd === 'number') row.claudeUsd = Math.max(row.claudeUsd, out.total_cost_usd);
             const failed = bench.callError(r);
-            if (failed) {
-                row.error = 'call ' + (i + 1) + ' of ' + prompts.length + ': ' + failed;
-                break;
-            }
-        }
+            return failed ? 'call ' + (i + 1) + ' of ' + prompts.length + ': ' + failed : null;
+        });
+        if (stopped) row.error = stopped;
         row.wallS = Math.round((Date.now() - t0) / 1000);
         const c = spawnSync('bash', [bench.posix(path.join(ctx.project, 'check.sh')), bench.posix(dir)], { windowsHide: true, env, encoding: 'utf8' });
         row.pass = c.status === 0;
@@ -389,23 +382,18 @@ function cmdRun(a, projectsRoot) {
         }
     }
     provenance(log, extra);
-    let spent = 0;
-    let done = 0;
-    for (const item of schedule) {
-        const stop = bench.capStop(spent, cap, item, done, schedule.length);
-        if (stop) {
-            console.log(stop);
-            fs.appendFileSync(log, 'stopped: ' + stop + '\n');
-            fs.writeFileSync(path.join(batchDir, 'stopped.txt'), stop + '\n');
-            break;
-        }
+    const capped = benchcap.batch(schedule, cap, (item, left) => {
         const p = projects[item.project];
-        const row = runOne({ name: item.project, conf: p.conf, project: p.dir, cap: cap - spent, keep: Boolean(a.values.keep), batchDir,
+        const row = runOne({ name: item.project, conf: p.conf, project: p.dir, cap: left, keep: Boolean(a.values.keep), batchDir,
             tag: bench.runTag(item, many) }, item);
-        spent += row.claudeUsd;
-        done += 1;
         fs.appendFileSync(path.join(batchDir, 'runs.jsonl'), JSON.stringify(row) + '\n');
         console.log(row.tag + ' pass=' + row.pass + ' $' + row.claudeUsd.toFixed(4) + ' ' + row.wallS + 's' + (row.error ? ' — ' + row.error : ''));
+        return row;
+    });
+    if (capped.stop) {
+        console.log(capped.stop);
+        fs.appendFileSync(log, 'stopped: ' + capped.stop + '\n');
+        fs.writeFileSync(path.join(batchDir, 'stopped.txt'), capped.stop + '\n');
     }
     console.log('batch: ' + batchDir);
     console.log('next: node scripts/bench.js tally ' + bench.posix(batchDir));
