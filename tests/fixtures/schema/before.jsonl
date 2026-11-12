@@ -1,0 +1,6 @@
+{"revision":"a1b2c3d4"}
+{"schema":"public","table":"users","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"email","type":"varchar(120)","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"created_at","type":"timestamptz","nullable":false,"default":"now()"}
+{"schema":"billing","table":"invoices","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"billing","table":"invoices","column":"user_id","type":"bigint","nullable":false,"default":null}
