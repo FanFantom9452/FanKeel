@@ -76,6 +76,18 @@ test('--bundle --rewrites names each part and finds the same rewrites', () => {
     assert.deepEqual(lines.slice(2, 5), EVENTS);
 });
 
+test('--bundle --rewrites counts a main part of sidechain lines only with --sidechain', () => {
+    const cfg = tmp('fankeel-convr-');
+    const dir = path.join(cfg, 'projects', 'p');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, A + '.jsonl'), jsonl(AGENT));
+    const file = path.join(cfg, 'b.jsonl.gz');
+    fs.writeFileSync(file, bundle.pack([A], bundle.filesOf(cfg, A), [], {}));
+    const run = (...extra) => execFileSync(process.execPath, [SCRIPT, '--bundle', file, '--rewrites', ...extra], { encoding: 'utf8' });
+    assert.doesNotMatch(run(), /×3\.8/);
+    assert.match(run('--sidechain'), /×3\.8 — peak 22500/);
+});
+
 test('--help names --rewrites', () => {
     const out = execFileSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' });
     assert.match(out, /--rewrites/);

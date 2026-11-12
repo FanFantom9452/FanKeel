@@ -78,7 +78,7 @@ function main(argv) {
         if (values.rewrites) {
             const rows = head.files.map((rel) => ({
                 name: rel,
-                r: rewritesOf(parts.get(rel) || [], { sidechain: /(^|\/)subagents\//.test(rel) }),
+                r: rewritesOf(parts.get(rel) || [], { sidechain: side || /(^|\/)subagents\//.test(rel) }),
             }));
             process.stdout.write(reportOf(rows));
             return 0;
