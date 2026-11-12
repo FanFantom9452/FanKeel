@@ -719,7 +719,7 @@ function fileStageReport({ projectRoot, report, answer, slug, stage }) {
     return lines.length ? lines.join('\n') : null;
 }
 
-// docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: at land, the card is written beside the handoffs and
+// docs/99-archive/2026-11-12-todo-batch-design.md §4: at land, the card is written beside the handoffs and
 // filed with land's report, its answer and context.md, in one commit. `task.js land` runs it and `land.js clean`
 // runs it again, so a land report written after the first run still lands. Never throws.
 function fileClosing({ root, projectRoot, sessionId, data }) {

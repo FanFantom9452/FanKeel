@@ -31,7 +31,7 @@ once, with the group producing it. The first index written to the older
 shape is `docs/99-archive/2026-11-02-professor-index.md`.
 
 The cap is on size — 3 tasks and 800 lines of code a group, with as many
-groups as that takes (docs/90-agent/plans/2026-11-12-todo-batch-design.md
+groups as that takes (docs/99-archive/2026-11-12-todo-batch-design.md
 §3). It replaced a trigger of more than 8 tasks in one file group, the
 design's own number then
 (`docs/99-archive/2026-11-01-professor-ci-tiers-design.md` §5), which on

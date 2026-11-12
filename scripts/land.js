@@ -110,7 +110,7 @@ function scratchLine(root, data) {
     return gone ? 'removed scratch ' + gone.dir + ' (' + gone.files + ' files)' : null;
 }
 
-// docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
+// docs/99-archive/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
 // `task.js land` filed the card, so they are filed again here, while the worktree holding them still exists.
 // Only what changed is said. The card is a land product: a session `task.js land` never recorded files none.
 function closingLines(root, sessionId, data) {

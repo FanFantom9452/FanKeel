@@ -1798,7 +1798,7 @@ function cmdLand(root, opts) {
         if (gone) swept = NL + 'scratch: removed ' + gone.dir + ' (' + gone.files + ' files)';
     } catch (e) { swept = NL + 'scratch: could not remove — ' + e.message; }
 
-    // docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: land's report, its answer, context.md and the
+    // docs/99-archive/2026-11-12-todo-batch-design.md §4: land's report, its answer, context.md and the
     // card it composes go into the task's records directory now. Said, never blocking.
     let closing = '';
     try {

@@ -185,6 +185,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 五件（09-27）定了什麼、量到什麼、在哪裡回頭：`#/live` 四塊、抓不到的 flake 記 Watch、mockup 以 serve 網址驗收，以及 whole-branch review 把兩個對的行號引用改錯 | [reports/patrols/2026-09-27-five-items.md](90-agent/reports/patrols/2026-09-27-five-items.md) — *繁體中文* |
 | 五件怎麼做：`#/live` 四塊、wizard-motion 先重現、01-guide 四頁、ab.sh 路徑、mockup 自我驗收 | `docs/99-archive/2026-09-27-five-items-design.md` — *built, 繁體中文* |
 | 那份設計的五個 task | `docs/99-archive/2026-09-27-five-items.md` — *built* |
+| TODO 大批次（11-12）定了什麼、量到什麼、在哪裡回頭：交棒與排隊、守門分類、plan 分組 lint、任務卡、schema 紅線與 ERD、流程圖生成與防漂移 | [reports/patrols/2026-11-12-todo-batch.md](90-agent/reports/patrols/2026-11-12-todo-batch.md) — *繁體中文* |
+| TODO 大批次（11-12）怎麼做：spec 九節與 13 組 plan 的索引 | `docs/99-archive/2026-11-12-todo-batch-design.md`、`docs/99-archive/2026-11-12-todo-batch-index.md` — *built, 繁體中文* |
 | TODO 大批次（09-27）定了什麼、量到什麼、在哪裡回頭：一份 spec 分五節、中英介面、require 圖單一來源、reviewer 的 `## Verify`，以及 guard 把鄰居看到的檔當成認領 | [reports/patrols/2026-09-28-todo-batch.md](90-agent/reports/patrols/2026-09-28-todo-batch.md) — *繁體中文* |
 | TODO 大批次怎麼做：工具修補、docs 工具、review 強化、require 圖、station 更新五節 | `docs/99-archive/2026-09-27-todo-batch-design.md` — *built, 繁體中文* |
 | 落地它的 20 個 task | `docs/99-archive/2026-09-27-todo-batch.md` — *built* |
