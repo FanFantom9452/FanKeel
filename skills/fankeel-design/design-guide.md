@@ -28,7 +28,7 @@ that survive into plain HTML and CSS.
 - The brief wins: a font, palette, era or look the prompt or the project pins is followed, even where a rule below warns against it. [all]
 - Pick the mode from the surface, not the product: operate (app, dashboard, tool), persuade (landing), read (docs), experience (gallery); a station is operate, where scanning outranks expression. [impeccable]
 - Refinement keeps the incumbent: its tokens, type, radii, copy and behaviour stay, and only the blocks the approach changes move; redesign is a decision the design states, never a drift. [impeccable] [taste]
-- State the read in one line before drawing: the surface, who looks at it, and the language it leans toward. [taste] [frontend-design]
+- State the read in one line before drawing: the surface, who looks at it, the situation they open it in and the verb they came to finish, and the language it leans toward. [taste] [frontend-design]
 - Check the plan against the generic default: if a similar prompt would produce the same page, revise that part and say what changed. [frontend-design] [taste]
 - Spend boldness in one place: one signature element, everything around it quiet and disciplined. [frontend-design]
 - Structure encodes something true: numbering, eyebrows, dividers and labels appear only where the content is a sequence or a category. [frontend-design] [taste]

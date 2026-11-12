@@ -22,7 +22,7 @@ const CAPS = {
     'fankeel-audit': 20600, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket)
     'fankeel-plan': 20400,
     'fankeel-verify': 18700,
-    'fankeel-design': 17200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs)
+    'fankeel-design': 17900, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use)
     'fankeel-init': 13700,
     'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,
