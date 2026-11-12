@@ -68,14 +68,14 @@ async function served(fn) {
 const mine = (f, projects) => projects.find((x) => path.resolve(x.dir) === path.resolve(f.r1));
 const form = (o) => new URLSearchParams(o).toString();
 
-test('GET /station/docs-health lists the project with six cells; the memo holds until ?fresh=1', () => served(async (f, get) => {
+test('GET /station/docs-health lists the project with seven cells; the memo holds until ?fresh=1', () => served(async (f, get) => {
     const r = await get('station/docs-health');
     assert.equal(r.status, 200);
     assert.match(r.headers['content-type'], /application\/json/);
     const body = JSON.parse(r.text);
     const p = mine(f, body.projects);
     assert.ok(p, 'the registry root is a row');
-    assert.deepEqual(Object.keys(p.cells).sort(), ['broken', 'diagram', 'drift', 'index', 'landed', 'unfiled']);
+    assert.deepEqual(Object.keys(p.cells).sort(), ['broken', 'diagram', 'drift', 'flows', 'index', 'landed', 'unfiled']);
     assert.ok(p.cells.broken && p.cells.broken.items.some((i) => i.tag === 'gone'));
     fs.writeFileSync(path.join(f.r1, 'docs', 'b.md'), '# b\n');
     assert.equal(mine(f, JSON.parse((await get('station/docs-health')).text).projects).files, p.files, 'inside ten minutes the memo answers');
