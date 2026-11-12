@@ -1359,6 +1359,10 @@
             // the unread, the marking after it greys them for the next draw; a
             // close marks what arrived while it was open. Neither redraws.
             var wasOpen = view.fkOpen;
+            // A held gate shows the panel with fkOpen still false: the press shuts
+            // what is on screen (`fk:shut`), as the phone's close button does.
+            var heldNow = S.sessions.some(function (s) { return s.pending && s.pending.questions && s.pending.questions.length; });
+            if (heldNow && (wasOpen || !view.pg['fk:shut'])) { fkClose(); return; }
             view.fkOpen = !wasOpen;
             if (view.fkOpen) delete view.pg['fk:shut'];
             if (wasOpen) view.notes = readAll(view.notes);

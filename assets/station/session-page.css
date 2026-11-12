@@ -260,6 +260,8 @@ a.sv-l:hover{color:var(--ink)}
 .tcd .pv-counts li.key small{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--muted)}
 .tcd .pv-counts li{flex-wrap:wrap;min-width:0}
 .tcd .pv-counts .na b{color:var(--muted)}
+/* The unknown-count label is a sentence, not a unit: a third of the row breaks it one character short. */
+.tcd .pv-counts li.na{grid-column:1/-1}
 .tcd-sub{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600;line-height:1.35;color:var(--ink2)}
 .tcd-sub small{font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
 .tcd-more:focus-visible,.tcd-rep:focus-visible,.tcd-tree summary:focus-visible,.tcd-cm li:focus-visible{outline:2px solid var(--keel);outline-offset:2px}

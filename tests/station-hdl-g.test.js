@@ -18,7 +18,7 @@ const A = 'F:\\ws\\alpha|';
 // station.js booted on `hash` with every document listener kept, the `#page`
 // and `#fk` elements counting their redraws, and (with `serve`) the poll's
 // own refresh kept so a settled tune request can seed the notes list.
-function boot(hash, serve) {
+function boot(hash, serve, pending) {
     const listeners = {}, els = {}, intervals = [], scripts = [], asked = { n: 0 };
     const el = (tag) => ({ tagName: String(tag || 'div').toUpperCase(), innerHTML: '', textContent: '', className: '', title: '',
         placeholder: '', attrs: {}, style: {}, hidden: false, parentNode: null,
@@ -35,7 +35,7 @@ function boot(hash, serve) {
     const page = counted('page'), fk = counted('fk');
     const day = '2026-10-01';
     const sessions = (items) => [{ id: 'sid0', pkey: 'F:\\ws\\alpha', task: 'alpha one', state: 'live', updated: NOW - 1000, started: NOW - 60000, stage: 'build',
-        tune: { done: 0, items },
+        tune: { done: 0, items }, pending,
         days: [{ day, model: 'claude-opus-4-1', usd: 3, tokens: { input: 10 } }, { day, model: 'claude-sonnet-4-5', usd: 2, tokens: { input: 5 } }] }];
     const station = (items) => ({ generatedAt: new Date(NOW).toISOString(), configDir: 'C:\\cfg', pricesVerified: '2026-09-24', serve: Boolean(serve),
         projects: [{ root: 'F:\\ws\\alpha', gone: false, unreadable: 0, build: [], mapAt: null, docs: [] }],
@@ -264,6 +264,20 @@ test('the bell opens the floating panel and the next press shuts it', () => {
     assert.doesNotMatch(p.fkHtml(), /id="fkp"[^>]* hidden>/);
     bell(p);
     assert.match(p.fkHtml(), /data-fkb aria-expanded="false"/);
+});
+
+// A held gate shows the panel with fkOpen still false: the bell has to shut what is on screen
+// (fk:shut), not toggle fkOpen, or a desktop page has no way to uncover what the panel hides.
+test('with a gate held the bell shuts the panel it finds open, and the next press opens it again', () => {
+    const p = boot('#/days', true, { questions: [{ header: 'h', question: 'q?', options: [{ label: 'a', description: 'd' }, { label: 'b', description: 'd' }] }] });
+    assert.doesNotMatch(p.fkHtml(), /id="fkp"[^>]* hidden>/, 'the held gate opens the panel');
+    bell(p);
+    assert.match(p.fkHtml(), /id="fkp"[^>]* hidden>/, 'one press shuts it');
+    assert.match(p.fkHtml(), /data-fkb aria-expanded="false"/);
+    bell(p);
+    assert.doesNotMatch(p.fkHtml(), /id="fkp"[^>]* hidden>/, 'the next press opens it');
+    bell(p);
+    assert.match(p.fkHtml(), /id="fkp"[^>]* hidden>/, 'and it shuts again');
 });
 
 test('the bell redraws the floating panel once and not the page', () => {
