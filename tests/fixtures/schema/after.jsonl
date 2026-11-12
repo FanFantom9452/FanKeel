@@ -1,0 +1,8 @@
+{"revision":"e5f6a7b8"}
+{"schema":"public","table":"users","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"email","type":"varchar(255)","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"created_at","type":"timestamptz","nullable":false,"default":"now()"}
+{"schema":"billing","table":"invoices","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"billing","table":"invoices","column":"user_id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"audit_log","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"audit_log","column":"at","type":"timestamptz","nullable":true,"default":null}

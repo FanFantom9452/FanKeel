@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-03
+last_verified: 2026-11-12
 source_of_truth: lib/stages.js, lib/render.js, lib/profile.js, skills/fankeel-survey/SKILL.md, skills/fankeel-design/SKILL.md, skills/fankeel-plan/SKILL.md, skills/fankeel-build/SKILL.md, skills/fankeel-verify/SKILL.md, skills/fankeel-audit/SKILL.md, skills/fankeel-land/SKILL.md, scripts/residue.js, hooks/carry.js, scripts/orient.js
 ---
 
@@ -302,6 +302,7 @@ it has you do. The second question is answered stage by stage in
 
 Drawn once on a single page, the whole route is below: which script each stage calls, and what it reads or writes. A script marked `(?)` is placed by inference, not by a call site the stage's own skill names.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TB
   U([/fankeel]) --> INIT
@@ -358,18 +359,52 @@ flowchart TB
   end
   L --> E([task.js land → 收工])
 ```
+<!-- /flow -->
 
-The hooks do not belong to one stage. They fire on Claude Code's own events, in this order, around every stage above.
+The hooks do not belong to one stage. They fire on Claude Code's own events, in the order `.claude-plugin/plugin.json` registers them, around every stage above. The diagram is drawn by `lib/flows.js` from that file and written here by `node scripts/flows.js gen docs/02-architecture/pipeline.md`; `scripts/docs-audit.js` reports it once it no longer matches.
 
+<!-- flow:hooks -->
 ```mermaid
-flowchart LR
-  SS["SessionStart<br/>carry.js：/clear 後接回 task"] --> UP["UserPromptSubmit<br/>inject.js：注入本站規則"]
-  UP --> PRE["PreToolUse<br/>guard.js 撞檔／唯讀<br/>gate.js 檢查 gate<br/>title.js、dispatch-gate.js 派工<br/>relay-cap.js、wrap-up.js<br/>budget.js"]
-  PRE --> SUB["SubagentStart/Stop<br/>brief.js 給脈絡<br/>agent-end.js 回傳上限（SubagentStart、SubagentStop 都註冊）"]
-  PRE --> POST["PostToolUse<br/>touch.js 記 claims<br/>resume.js gate 答完重注入<br/>gate-write.js、budget.js"]
-  POST --> ST["Stop<br/>stop.js：擋提早停"]
-  ST --> SE["SessionEnd<br/>leave.js：記花費、重產 station"]
+%% flow:hooks
+flowchart TB
+  subgraph SessionStart["SessionStart"]
+    SessionStart_0["carry.js<br/>startup · clear · fork"]
+  end
+  subgraph UserPromptSubmit["UserPromptSubmit"]
+    UserPromptSubmit_0["inject.js"]
+  end
+  subgraph PostToolUse["PostToolUse"]
+    PostToolUse_0["resume.js<br/>AskUserQuestion"]
+    PostToolUse_0 --> PostToolUse_1["touch.js<br/>Edit · Write · NotebookEdit"]
+    PostToolUse_1 --> PostToolUse_2["gate-write.js<br/>Write · Edit"]
+    PostToolUse_2 --> PostToolUse_3["budget.js"]
+  end
+  subgraph SubagentStart["SubagentStart"]
+    SubagentStart_0["brief.js"]
+    SubagentStart_0 --> SubagentStart_1["agent-end.js"]
+  end
+  subgraph SubagentStop["SubagentStop"]
+    SubagentStop_0["agent-end.js"]
+  end
+  subgraph Stop["Stop"]
+    Stop_0["stop.js"]
+  end
+  subgraph PreToolUse["PreToolUse"]
+    PreToolUse_0["guard.js<br/>Edit · Write · NotebookEdit"]
+    PreToolUse_0 --> PreToolUse_1["gate.js<br/>AskUserQuestion"]
+    PreToolUse_1 --> PreToolUse_2["guard.js<br/>Bash · PowerShell"]
+    PreToolUse_2 --> PreToolUse_3["guard.js<br/>Agent · Task"]
+    PreToolUse_3 --> PreToolUse_4["title.js<br/>Agent · Task"]
+    PreToolUse_4 --> PreToolUse_5["dispatch-gate.js<br/>Agent · Task"]
+    PreToolUse_5 --> PreToolUse_6["relay-cap.js<br/>SendMessage · mcp__ccd_session_mgmt__send_message"]
+    PreToolUse_6 --> PreToolUse_7["wrap-up.js<br/>mcp__ccd_turn__wrap_up"]
+    PreToolUse_7 --> PreToolUse_8["budget.js"]
+  end
+  subgraph SessionEnd["SessionEnd"]
+    SessionEnd_0["leave.js"]
+  end
 ```
+<!-- /flow -->
 
 ### Another plugin's process skill, for the same stage
 
@@ -401,6 +436,35 @@ stages of work hang off it.
 | `spike` | `survey,build` | a feasibility question whose output is an answer. Anything built is labelled throwaway |
 | `bounded` | `survey,design,build,verify,land` | a scoped change to a flow already in this repository. Design happens in chat: no spec or plan file — only a handoff |
 | `architectural` | all seven | a new subsystem, or a change to an interface something else depends on |
+
+The same three routes, drawn from `CLASSES` and `FULL_ROUTE` in `lib/stages.js`:
+
+<!-- flow:route -->
+```mermaid
+%% flow:route
+flowchart LR
+  subgraph spike["spike"]
+    spike_survey["survey"]
+    spike_survey --> spike_build["build"]
+  end
+  subgraph bounded["bounded"]
+    bounded_survey["survey"]
+    bounded_survey --> bounded_design["design"]
+    bounded_design --> bounded_build["build"]
+    bounded_build --> bounded_verify["verify"]
+    bounded_verify --> bounded_land["land"]
+  end
+  subgraph architectural["architectural"]
+    architectural_survey["survey"]
+    architectural_survey --> architectural_design["design"]
+    architectural_design --> architectural_plan["plan"]
+    architectural_plan --> architectural_build["build"]
+    architectural_build --> architectural_verify["verify"]
+    architectural_verify --> architectural_audit["audit"]
+    architectural_audit --> architectural_land["land"]
+  end
+```
+<!-- /flow -->
 
 ```
 node <plugin>/scripts/task.js start --session <id> --task "..." --class bounded
@@ -476,8 +540,93 @@ copies of one shape — `build` is a loop, `verify` is a lookup from claim to
 evidence, `land` is a sequence that stops dead on a red suite — and the shape is
 most of what there is to know about a stage.
 
+Which agents each stage dispatches, drawn from `agents/*.md` and the stage rules:
+
+<!-- flow:agents -->
+```mermaid
+%% flow:agents
+flowchart LR
+  subgraph st_survey["survey"]
+    survey_fankeel_reader["fankeel-reader · sonnet"]
+    survey_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    survey_fankeel_researcher["fankeel-researcher · sonnet"]
+  end
+  subgraph st_design["design"]
+    design_fankeel_reader["fankeel-reader · sonnet"]
+    design_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    design_fankeel_researcher["fankeel-researcher · sonnet"]
+  end
+  subgraph st_plan["plan"]
+    plan_fankeel_reader["fankeel-reader · sonnet"]
+    plan_fankeel_reviewer["fankeel-reviewer · sonnet"]
+  end
+  subgraph st_build["build"]
+    build_fankeel_reader["fankeel-reader · sonnet"]
+    build_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    build_fankeel_render_reviewer["fankeel-render-reviewer · sonnet"]
+    build_fankeel_fixer["fankeel-fixer · sonnet"]
+    build_fankeel_writer["fankeel-writer · sonnet"]
+    build_fankeel_implementer["fankeel-implementer · sonnet"]
+  end
+  subgraph st_verify["verify"]
+    verify_fankeel_reader["fankeel-reader · sonnet"]
+    verify_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    verify_fankeel_render_reviewer["fankeel-render-reviewer · sonnet"]
+    verify_fankeel_verifier["fankeel-verifier · sonnet"]
+    verify_fankeel_fixer["fankeel-fixer · sonnet"]
+    verify_fankeel_mutator["fankeel-mutator · sonnet"]
+  end
+  subgraph st_audit["audit"]
+    audit_fankeel_reader["fankeel-reader · sonnet"]
+    audit_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    audit_fankeel_fixer["fankeel-fixer · sonnet"]
+    audit_fankeel_writer["fankeel-writer · sonnet"]
+    audit_fankeel_mover["fankeel-mover · sonnet"]
+  end
+  subgraph st_land["land"]
+    land_fankeel_reader["fankeel-reader · sonnet"]
+    land_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    land_fankeel_retro["fankeel-retro · opus"]
+    land_fankeel_mover["fankeel-mover · sonnet"]
+  end
+  st_survey --> st_design
+  st_design --> st_plan
+  st_plan --> st_build
+  st_build --> st_verify
+  st_verify --> st_audit
+  st_audit --> st_land
+```
+<!-- /flow -->
+
 Every one of them ends at the same gate, so the gate is described once, in
-[concepts.md](../01-guide/concepts.md), and left off all seven here.
+[concepts.md](../01-guide/concepts.md), and left off all seven here. What the
+gate checks before it opens is drawn from `gateErrors` in `lib/stagegate.js`:
+
+<!-- flow:gate -->
+```mermaid
+%% flow:gate
+flowchart TD
+  ask(["AskUserQuestion → gate.js、budget.js"])
+  ask --> read["stageGate: readGate(next stage, route, { pause, plain, floor, ids, patrol })"]
+  read --> c0
+  c0{"gate.invalid"}
+  c0 -- yes --> e0["readGate 的 problems 全部列入"]
+  e0 --> c1
+  c0 -- no --> c1
+  c1{"stage 是 verify"}
+  c1 -- yes --> c2
+  c1 -- no --> done
+  c2{"報告沒有 - adversary: 行"}
+  c2 -- yes --> e2["at: adversary（缺行）"]
+  e2 --> done
+  c2 -- no --> c3
+  c3{"adversary 行說還沒回"}
+  c3 -- yes --> e3["at: adversary（未回）"]
+  e3 --> done
+  c3 -- no --> done
+  done(["gateErrors 回傳清單：空的才放行"])
+```
+<!-- /flow -->
 
 ### survey
 
@@ -485,6 +634,7 @@ Six steps, and the first three read the project before the fourth searches it.
 The order is the point: a scan run before the map is a scan whose results have
 nothing to be read against.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["<b>1 · locate</b><br/>orient<br/>root, git state, is this a worktree"]
@@ -526,6 +676,7 @@ flowchart TD
     E2 --> F
     E3 --> F
 ```
+<!-- /flow -->
 
 Step 3 is the one with no counterpart in any other stage. A page marked
 `design-intent` describes what the system is meant to become; treating it as a
@@ -553,6 +704,7 @@ The gate never scales down. What scales is the artefact — a short design in ch
 for a bounded change, a committed spec for an architectural one — and the two
 paths diverge only at step 7.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["<b>1 · one question at a time</b><br/>purpose, constraints, success criteria"]
@@ -583,6 +735,7 @@ flowchart TD
     G --> H
     H --> I
 ```
+<!-- /flow -->
 
 Step 5 has no counterpart anywhere else either. A self-review checks a document
 against itself; only this step checks it against the project. A design that
@@ -614,6 +767,7 @@ reading a total out of the rendered page and summing the field it came from.
 
 The stage exists on its own for one reason, and it is the third box.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["<b>the file</b><br/>&lt;plan bucket&gt;/&lt;date&gt;-&lt;topic&gt;.md<br/><i>docs.json role: plan; docs/plans/ where none is declared</i>"]
@@ -633,6 +787,7 @@ flowchart TD
     H --> H2
     H --> H3
 ```
+<!-- /flow -->
 
 A constraint restated approximately is a constraint that will be violated
 approximately. The version floors, the naming rules, the platform requirements —
@@ -673,6 +828,7 @@ from a plan's `**Files:**` and `**Interfaces:**` blocks; a file table has
 neither, so there is nothing for the four predicates to compare and nothing that
 could say two rows may overlap.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     S1["<b>an isolated workspace</b>"]
@@ -716,6 +872,7 @@ flowchart TD
     E -- "none left" --> L
     L -- "none left" --> R
 ```
+<!-- /flow -->
 
 A running plan does not wait on a person. What happens when something blocks it
 is the other half of the stage. The `ledger ruling` below is the plan path like
@@ -723,6 +880,7 @@ every other ledger on this page — with no plan the ruling goes in the response
 and then the commit message — and the four things that stop the loop are the
 same four either way:
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     Q{"something blocks the loop"}
@@ -737,6 +895,7 @@ flowchart TD
     Q -- "anything else, the plan's<br/>own defects included" --> D
     D --> C
 ```
+<!-- /flow -->
 
 A wrong ruling costs rework the user can see and undo. A session parked on a
 question costs their whole day and buys nothing. A finding you overrule is a
@@ -747,6 +906,7 @@ ruling, not a silence.
 Not a checklist — a lookup. Every claim has one thing that establishes it, and
 the things that feel like they establish it do not.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A{"what are you claiming?"}
@@ -785,6 +945,7 @@ flowchart TD
     E -- yes --> F
     E -- no --> G
 ```
+<!-- /flow -->
 
 "Should", "probably", "seems to", and any expression of satisfaction before the
 command has run — "Great", "Perfect", "Done" — are the stage's red flags.
@@ -795,6 +956,7 @@ is the same claim.
 
 Five scanners, and then the part none of them can do.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["docs-check<br/><i>dead references, never opinions</i>"]
@@ -844,6 +1006,7 @@ flowchart TD
     F1 --> F2
     F2 --> G
 ```
+<!-- /flow -->
 
 The context sections are the ones to act on first when they appear, because every
 defect check above them gets sharper once they are gone. A page that declares
@@ -855,6 +1018,7 @@ status stops being judged landed; a pair where one page names the other as its
 
 A sequence with two places it stops, and a menu it is not allowed to answer.
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["<b>1 · the full suite</b><br/>on the tree you are about to integrate<br/><i>a green run earlier only proves<br/>the tree it ran on</i>"]
@@ -887,6 +1051,7 @@ flowchart TD
     F --> F2 --> H
     F --> F3
 ```
+<!-- /flow -->
 
 Discarding the work is not on that menu. It happens when the user asks for it in
 so many words, and then only against the typed word `discard`. A worktree whose
@@ -918,7 +1083,7 @@ gate carries four options in this order — `收工`, what is still open,
 `匯出並回顧` and `暫停` (`skills/fankeel-land/SKILL.md`, land-8). `匯出並回顧`
 exports the session (`record.js session` writes a masked bundle, under
 `.fankeel/bundles/` only when the bundle is not committed,
-`scripts/record.js:210`) and then always sends the retro on that bundle, with
+`scripts/record.js:255`, `'.fankeel/bundles/' + name`) and then always sends the retro on that bundle, with
 no second question; the user reads it as 「回顧這次哪裡可以改進」. A task
 already closed with `收工` is packed later by `record.js session --closed`,
 through the same masking.
@@ -1111,7 +1276,7 @@ fankeel docs-audit — 18 markdown files, tree: flat (implied by the directories
 
 It narrows rather than judges. Nothing mechanical decides that two pages
 disagree; this turns *read all forty documents looking for disagreements* into
-*read these two*. Only drift, landed plans, a broken index and diagrams
+*read these two*. Only drift, landed plans, a broken index, diagrams and stale flow regions
 fail the run — pairs, orphans, uncovered directories, unresolved source_of_truth entries and the undeclared count are true of almost every
 healthy repository, and a command that always exits non-zero has an exit code
 that means nothing.

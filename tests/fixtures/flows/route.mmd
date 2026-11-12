@@ -1,0 +1,22 @@
+%% flow:route
+flowchart LR
+  subgraph spike["spike"]
+    spike_survey["survey"]
+    spike_survey --> spike_build["build"]
+  end
+  subgraph bounded["bounded"]
+    bounded_survey["survey"]
+    bounded_survey --> bounded_design["design"]
+    bounded_design --> bounded_build["build"]
+    bounded_build --> bounded_verify["verify"]
+    bounded_verify --> bounded_land["land"]
+  end
+  subgraph architectural["architectural"]
+    architectural_survey["survey"]
+    architectural_survey --> architectural_design["design"]
+    architectural_design --> architectural_plan["plan"]
+    architectural_plan --> architectural_build["build"]
+    architectural_build --> architectural_verify["verify"]
+    architectural_verify --> architectural_audit["audit"]
+    architectural_audit --> architectural_land["land"]
+  end

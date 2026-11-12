@@ -96,3 +96,28 @@ test('queued.sh cannot be written: the line carries the commands and says so', (
     assert.match(extra, /^# .*git clean -fd$/m);
     assert.match(extra, /drop build output/);
 });
+
+// 2026-11-12: after the plan gate's handover the user is away on purpose; the
+// queued commands wait for the 收工清單 and no prompt may demand an ask mid-run.
+test('handover in force: queued.sh is kept, but no line demands AskUserQuestion', () => {
+    const root = tmp('fankeel-queued-');
+    const dir = path.join(root, '.fankeel', 'sessions');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, MINE + '.json'), JSON.stringify({
+        task: 't', stage: 'build', active: true, started: '2026-11-06T03:00:00.000Z', updated: new Date().toISOString(),
+        handoverAt: new Date().toISOString(), leavingAt: Date.now() - 60e3,
+        stopped: [Object.assign({}, ENTRY, { cwd: root, head: null })],
+    }) + '\n');
+    const out = execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify({ session_id: MINE, cwd: root, prompt: 'continue' }),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-'), FANKEEL_SERVE: 'off' }),
+    });
+    const extra = JSON.parse(out).hookSpecificOutput.additionalContext;
+    assert.doesNotMatch(extra, /while the user was away, \d+ hard-stop/);
+    assert.doesNotMatch(extra, /show the user each one/i);
+    const script = path.join(root, '.fankeel', 'build', 'task-20261106T030000', 'queued.sh');
+    const text = fs.readFileSync(script, 'utf8');
+    assert.match(text, /drop build output/);
+    assert.ok(text.split('\n').every((l) => l === '' || l.startsWith('#')), 'every command stays commented out');
+});

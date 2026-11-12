@@ -1,0 +1,11 @@
+{"revision":"b0f1c2d3"}
+{"schema":"public","table":"users","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"email","type":"text","nullable":true,"default":null}
+{"schema":"public","table":"orders","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"orders","column":"user_id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"orders","column":"total","type":"numeric(12,2)","nullable":false,"default":"0"}
+{"schema":"public","table":"audit_log","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"audit_log","column":"at","type":"timestamptz","nullable":false,"default":"now()"}
+{"schema":"public","table":"legacy_tokens","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"rpg","table":"items","column":"id","type":"uuid","nullable":false,"default":null}
+{"schema":"rpg","table":"items","column":"name","type":"text","nullable":false,"default":null}

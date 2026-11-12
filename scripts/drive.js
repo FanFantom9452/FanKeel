@@ -17,6 +17,7 @@ const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const handoff = require('../lib/handoff.js');
 const profileLib = require('../lib/profile.js');
+const { handoverLabels, normaliseRoute } = require('../lib/stages.js');
 const { renderBrief } = require('../lib/render.js');
 const { spawnClaudeAsync } = require('./eval.js');
 const { within } = require('../lib/tracked.js');
@@ -156,6 +157,14 @@ function taskEnv(env, id, pid) {
     return Object.assign({}, env, { CLAUDE_CODE_SESSION_ID: id, CLAUDE_PID: String(pid) });
 }
 
+// The plan gate's option one (lib/stages.js handoverLabels) answered on the
+// station. hooks/resume.js records it when the gate is answered in the
+// session; here no AskUserQuestion ran, so run() records it the same way.
+function handoverAnswered(data, answers) {
+    const labels = handoverLabels(data.route);
+    return data.stage === labels.stage && Object.values(answers || {}).map(String).includes(labels.handover);
+}
+
 async function run(opts, deps, root, pluginDir) {
     const d = {
         spawn: deps.spawn,
@@ -199,6 +208,15 @@ async function run(opts, deps, root, pluginDir) {
             if (!got.answers) return stop('gate', { handoff: file });
             const next = afterAnswer(gate, got.answers, data.route, stage);
             if (next.kind === 'advance') {
+                // The same write hooks/resume.js makes: every stage
+                // pre-answered, handoverAt set, the profile's preanswer.rules.
+                if (handoverAnswered(data, got.answers)) {
+                    const profile = profileLib.profileFor(root, data);
+                    const rules = profile && profile.values ? profile.values['preanswer.rules'] : null;
+                    if (!registry.handover(root, opts.session, registry.awayAnswers(normaliseRoute(data.route), stage), Array.isArray(rules) ? rules : null)) {
+                        return stop('error', { detail: 'the handover at the ' + stage + ' gate could not be recorded' });
+                    }
+                }
                 // The station answer is this stage's gate answered, and no
                 // AskUserQuestion ran for hooks/resume.js to record it:
                 // `task.js stage` refuses a forward move without gateAnswered.
@@ -235,4 +253,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { parse, capReason, afterAnswer, lastJson, argsFor, insidePlugin, taskEnv, drive };
+module.exports = { parse, capReason, afterAnswer, lastJson, argsFor, insidePlugin, taskEnv, handoverAnswered, drive };

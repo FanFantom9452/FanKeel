@@ -1,7 +1,7 @@
 ---
 name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
-version: 0.210.0
+version: 0.213.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
@@ -417,11 +417,11 @@ sweeps them (`residue.js --sweep`): it removes a clean worktree, runs
 touched in two hours, or a branch with commits HEAD lacks. Only what it kept
 gets `git branch -D <name>` by hand.
 
-**Processes.** `land.js clean` first closes every node process whose command
+**Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes every node process whose command
 line names this task's worktree or scratch directory, `closed <pid> <command>`
 each, and lists the others naming the repository as `left <pid> <age> <command>`
 (`(shared station)` on a station) without closing them: they may be another
-session's. `left … (could not close)` is a kill that failed; a first line
+session's. `left … (could not close)` is a kill that failed; a line
 `could not list processes: <why>` means nothing was closed. A worktree already
 gone still gets this. Stop this task's background shells and still-running
 subagents before it runs; no script sees those.

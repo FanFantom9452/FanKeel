@@ -185,6 +185,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 五件（09-27）定了什麼、量到什麼、在哪裡回頭：`#/live` 四塊、抓不到的 flake 記 Watch、mockup 以 serve 網址驗收，以及 whole-branch review 把兩個對的行號引用改錯 | [reports/patrols/2026-09-27-five-items.md](90-agent/reports/patrols/2026-09-27-five-items.md) — *繁體中文* |
 | 五件怎麼做：`#/live` 四塊、wizard-motion 先重現、01-guide 四頁、ab.sh 路徑、mockup 自我驗收 | `docs/99-archive/2026-09-27-five-items-design.md` — *built, 繁體中文* |
 | 那份設計的五個 task | `docs/99-archive/2026-09-27-five-items.md` — *built* |
+| TODO 大批次（11-12）定了什麼、量到什麼、在哪裡回頭：交棒與排隊、守門分類、plan 分組 lint、任務卡、schema 紅線與 ERD、流程圖生成與防漂移 | [reports/patrols/2026-11-12-todo-batch.md](90-agent/reports/patrols/2026-11-12-todo-batch.md) — *繁體中文* |
+| TODO 大批次（11-12）怎麼做：spec 九節與 13 組 plan 的索引 | `docs/99-archive/2026-11-12-todo-batch-design.md`、`docs/99-archive/2026-11-12-todo-batch-index.md` — *built, 繁體中文* |
 | TODO 大批次（09-27）定了什麼、量到什麼、在哪裡回頭：一份 spec 分五節、中英介面、require 圖單一來源、reviewer 的 `## Verify`，以及 guard 把鄰居看到的檔當成認領 | [reports/patrols/2026-09-28-todo-batch.md](90-agent/reports/patrols/2026-09-28-todo-batch.md) — *繁體中文* |
 | TODO 大批次怎麼做：工具修補、docs 工具、review 強化、require 圖、station 更新五節 | `docs/99-archive/2026-09-27-todo-batch-design.md` — *built, 繁體中文* |
 | 落地它的 20 個 task | `docs/99-archive/2026-09-27-todo-batch.md` — *built* |
@@ -976,6 +978,9 @@ is corrected by the next one, not by rewriting this.
 | 1 — Pane 為何對執行中的 survey stage agent 顯示 `? · ?`，結束後才顯示 model 與 effort | [90-agent/judgements/2026-11-11-pane-agent-model-unknown.md](90-agent/judgements/2026-11-11-pane-agent-model-unknown.md) — *judged 2026-11-11, fable 5.2* |
 | 判官 brief：攔截盤點與「plan 後全部預答」的工作流 | [90-agent/judgements/2026-11-11-intercept-ledger-flow.md](90-agent/judgements/2026-11-11-intercept-ledger-flow.md) — *judged 2026-11-11, fable 5.2* |
 | 判官 brief：可追溯的任務歷程與收工的「完結任務卡」 | [90-agent/judgements/2026-11-11-task-closing-card.md](90-agent/judgements/2026-11-11-task-closing-card.md) — *judged 2026-11-11, fable 5.2* |
+| 83 — 主控要不要從 Opus 5.5 改成 Fable 5.2（effort medium），花費會高多少 | [90-agent/judgements/2026-11-12-controller-fable-medium-cost.md](90-agent/judgements/2026-11-12-controller-fable-medium-cost.md) — *judged 2026-11-12, fable 5.2* |
+| 84 — 調查漏模組、設計不想使用者：問題出在哪個模型或哪條規則，該改什麼 | [90-agent/judgements/2026-11-12-design-ux-thinking-weak.md](90-agent/judgements/2026-11-12-design-ux-thinking-weak.md) — *judged 2026-11-12, fable 5.2* |
+| 85 — survey 漏模組：量漏、鄰居對帳、分站裁切、survey 改 opus 怎麼選 | [90-agent/judgements/2026-11-12-survey-module-miss.md](90-agent/judgements/2026-11-12-survey-module-miss.md) — *judged 2026-11-12, fable 5.2* |
 
 ## The five scanners
 
@@ -1008,7 +1013,7 @@ is explained, and it is the one thing to know before adding a page here.
 | `docs/90-agent/reports/evidence/` | fixture | n/a — the raw output a report cites rather than a page about the system, so it is not expected in this index either |
 | `docs/99-archive/` | archive | that is the point of it |
 | `docs/90-agent/judgements/` | report | it is what `fankeel-judge` answered on that day, filed verbatim by `scripts/judge.js` |
-| `docs/90-agent/records/` | report | the completion record every task leaves at land, one month file each, written by `scripts/record.js` and never edited after; also each stage's handoff report, masked, copied to `<task-slug>/<stage>.md` by `fileStageReport` and committed alone when `task.js stage` changes stage |
+| `docs/90-agent/records/` | report | the completion record every task leaves at land, one month file each, written by `scripts/record.js` and never edited after; also each stage's handoff report, masked, copied to `<task-slug>/<stage>.md` by `fileStageReport` and committed together with the stage's gate answer (`<stage>[-<lap>]-answer.md`) when `task.js stage` changes stage, nothing committed when both already match |
 | `docs/90-agent/todo/` | todo | n/a — one TODO entry per file, current, checked for links and line numbers only; its date is its own `stamp` |
 | `lib/chartroom/` | reference | no — the drawing code copied for the monitor station's whiteboard |
 | `skills/` | reference | no |

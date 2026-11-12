@@ -56,7 +56,7 @@ A fact this task's later stages will need again belongs in `context.md`: run
 `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`
 for it before you return.
 Do not reopen a `path:line` that context.md already lists;
-its content is inlined in your brief.
+the slice of it for your stage is inlined in your brief; the rest is in the file.
 
 ## Return
 

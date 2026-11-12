@@ -1,0 +1,38 @@
+%% flow:hooks
+flowchart TB
+  subgraph SessionStart["SessionStart"]
+    SessionStart_0["carry.js<br/>startup · clear · fork"]
+  end
+  subgraph UserPromptSubmit["UserPromptSubmit"]
+    UserPromptSubmit_0["inject.js"]
+  end
+  subgraph PostToolUse["PostToolUse"]
+    PostToolUse_0["resume.js<br/>AskUserQuestion"]
+    PostToolUse_0 --> PostToolUse_1["touch.js<br/>Edit · Write · NotebookEdit"]
+    PostToolUse_1 --> PostToolUse_2["gate-write.js<br/>Write · Edit"]
+    PostToolUse_2 --> PostToolUse_3["budget.js"]
+  end
+  subgraph SubagentStart["SubagentStart"]
+    SubagentStart_0["brief.js"]
+    SubagentStart_0 --> SubagentStart_1["agent-end.js"]
+  end
+  subgraph SubagentStop["SubagentStop"]
+    SubagentStop_0["agent-end.js"]
+  end
+  subgraph Stop["Stop"]
+    Stop_0["stop.js"]
+  end
+  subgraph PreToolUse["PreToolUse"]
+    PreToolUse_0["guard.js<br/>Edit · Write · NotebookEdit"]
+    PreToolUse_0 --> PreToolUse_1["gate.js<br/>AskUserQuestion"]
+    PreToolUse_1 --> PreToolUse_2["guard.js<br/>Bash · PowerShell"]
+    PreToolUse_2 --> PreToolUse_3["guard.js<br/>Agent · Task"]
+    PreToolUse_3 --> PreToolUse_4["title.js<br/>Agent · Task"]
+    PreToolUse_4 --> PreToolUse_5["dispatch-gate.js<br/>Agent · Task"]
+    PreToolUse_5 --> PreToolUse_6["relay-cap.js<br/>SendMessage · mcp__ccd_session_mgmt__send_message"]
+    PreToolUse_6 --> PreToolUse_7["wrap-up.js<br/>mcp__ccd_turn__wrap_up"]
+    PreToolUse_7 --> PreToolUse_8["budget.js"]
+  end
+  subgraph SessionEnd["SessionEnd"]
+    SessionEnd_0["leave.js"]
+  end

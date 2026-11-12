@@ -1,0 +1,22 @@
+{
+  "public.users": { "schema": "public", "table": "users", "columns": {
+    "id": { "type": "bigint", "nullable": false, "default": null },
+    "email": { "type": "text", "nullable": false, "default": null } } },
+  "public.orders": { "schema": "public", "table": "orders", "columns": {
+    "id": { "type": "bigint", "nullable": false, "default": null },
+    "user_id": { "type": "bigint", "nullable": false, "default": null },
+    "total": { "type": "numeric(12,2)", "nullable": false, "default": "0" } } },
+  "public.order_items": { "schema": "public", "table": "order_items", "columns": {
+    "id": { "type": "bigint", "nullable": false, "default": null },
+    "order_id": { "type": "bigint", "nullable": false, "default": null },
+    "product_id": { "type": "bigint", "nullable": false, "default": null },
+    "qty": { "type": "integer", "nullable": false, "default": "1" } } },
+  "public.products": { "schema": "public", "table": "products", "columns": {
+    "id": { "type": "bigint", "nullable": false, "default": null },
+    "name": { "type": "text", "nullable": false, "default": null },
+    "price": { "type": "numeric(12,2)", "nullable": true, "default": null } } },
+  "billing.invoices": { "schema": "billing", "table": "invoices", "columns": {
+    "id": { "type": "bigint", "nullable": false, "default": null },
+    "order_id": { "type": "bigint", "nullable": false, "default": null },
+    "amount": { "type": "numeric(12,2)", "nullable": false, "default": null } } }
+}

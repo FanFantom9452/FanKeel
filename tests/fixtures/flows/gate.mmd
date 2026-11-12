@@ -1,0 +1,21 @@
+%% flow:gate
+flowchart TD
+  ask(["AskUserQuestion → gate.js、budget.js"])
+  ask --> read["stageGate: readGate(next stage, route, { pause, plain, floor, ids, patrol })"]
+  read --> c0
+  c0{"gate.invalid"}
+  c0 -- yes --> e0["readGate 的 problems 全部列入"]
+  e0 --> c1
+  c0 -- no --> c1
+  c1{"stage 是 verify"}
+  c1 -- yes --> c2
+  c1 -- no --> done
+  c2{"報告沒有 - adversary: 行"}
+  c2 -- yes --> e2["at: adversary（缺行）"]
+  e2 --> done
+  c2 -- no --> c3
+  c3{"adversary 行說還沒回"}
+  c3 -- yes --> e3["at: adversary（未回）"]
+  e3 --> done
+  c3 -- no --> done
+  done(["gateErrors 回傳清單：空的才放行"])

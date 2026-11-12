@@ -210,8 +210,8 @@ report where a real parser would cost a dependency this plugin does not have.
 這幾區**不能**是 `.fankeel/docs.json` 的一個 bucket，而這值得寫下來，因為路徑
 本身是合法的：`lib/docs.js:222` 的 `if (!p.startsWith(b.path + '/')) continue;`
 是純字串前綴比對，`skills`、`evals`、`agents` 都是 `docs/` 以外的 bucket。擋住
-的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十二條是它
-的二十二個呼叫端，`scripts/` 十七處與 `lib/` 五處。每一行的引文都必須
+的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十三條是它
+的二十三個呼叫端，`scripts/` 十八處與 `lib/` 五處。每一行的引文都必須
 跟它的行號同行。`lib/refs.js:54` 是 `function quoteBeside(text, from) {`，
 它只掃到換行為止，而同一行上的第二個路徑會被它自己的 `PATHISH` 擋掉——所以擠
 在一行的兩個引用等於兩個都沒有引文，而被硬換行拆開的引文等於沒寫。
@@ -220,10 +220,10 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/docs.js:259` 是 `const listed = require('./tracked.js').trackedFiles(root);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
-- `lib/plantasks.js:335` 是 `const found = trackedFiles(root);`
+- `lib/plantasks.js:356` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:101` 是 `const listed = trackedFiles(projectDir);`
-- `scripts/docs-audit.js:428` 是 `const listed = trackedFiles(root);`
-- `scripts/docs-audit.js:468` 是 `const listed = trackedFiles(root);`
+- `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
+- `scripts/docs-audit.js:500` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-check.js:132` 是 `const result = trackedFiles(root);`
 - `scripts/docs-check.js:435` 是 `const result = trackedFiles(root);`
 - `scripts/docs-check.js:606` 是 `const result = trackedFiles(root);`
@@ -236,8 +236,9 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/memory-check.js:183` 是 `const tracked = trackedFiles(root);`
 - `scripts/orient.js:267` 是 `result = trackedFiles(dir, { stats });`
 - `scripts/todo-check.js:255` 是 `const t = list ? list(base) : trackedFiles(base);`
-- `scripts/survey.js:202` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十二個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
-- `scripts/survey.js:571` 是 `const found = trackedFiles(root);`
+- `scripts/survey.js:204` 是 `const tracked = trackedFiles(root, { stats }) || (stats.unlistable || stats.skippedExt`，二十三個之中只有這一處自己（`scan` 函式本身）直接讀 `.buckets`
+- `scripts/survey.js:585` 是 `const found = trackedFiles(root);`
+- `scripts/survey.js:623` 是 `const found = trackedFiles(root);`
 - `scripts/verify-map.js:118` 是 `const result = trackedFiles(root);`
 
 `--exclude-standard` 套用 `.gitignore`，所以宣告出來的 bucket 會
@@ -418,9 +419,9 @@ counts every status, so a page named nowhere below reads as current.
 ### `orphan`, deliberately empty where an index exists
 
 An orphan is a document under the docs root that no other document links to.
-`scripts/docs-audit.js:721` (`index.exists ? [] :`) reports them only where the project declares no
+`scripts/docs-audit.js:753` (`index.exists ? [] :`) reports them only where the project declares no
 index. Where one exists, the same gap is already reported, and worded better,
-as `missing from the index` (`scripts/docs-audit.js:702` is `if (!linked.has(rel)) index.missing.push(rel);`):
+as `missing from the index` (`scripts/docs-audit.js:734` is `if (!linked.has(rel)) index.missing.push(rel);`):
 an index is a markdown file like any other, so anything it fails to list is
 unreachable regardless of what else in the tree links there. Two names for one
 problem is how a report starts looking longer than it is.
@@ -441,7 +442,7 @@ so the branch that would populate
 built, not a gap in the check.
 
 Orphans never fail a run. `defects()` opens at
-`scripts/docs-audit.js:967` (`function defects(r) {`) and sums drift, landed
+`scripts/docs-audit.js:1019` (`function defects(r) {`) and sums drift, landed
 plans, a broken index and diagrams; `orphans` is not a term in that sum.
 
 ### `binding: true`, seven at most
@@ -560,13 +561,14 @@ can still describe a system that was replaced last month.
 | **landed plans** | a plan where everything named now exists or git has seen it deleted, and nobody has touched it for three days. A plan that declares itself `design-intent` is not judged at all — it is a statement of work not yet done, and the files it names are the ones it tells the reader to go read, not ones its being done would explain. That settle period is its own, not the drift window. Offer to archive; never move one unasked. |
 | **the index** | entries pointing at nothing, and documents the index never learned about. Both directions, because the index is maintained by hand. |
 | **diagrams** | a mermaid graph naming most of a directory is claiming to list it, so the files it leaves out read as files that do not exist. |
+| **flow regions** | a generated flow region drifted from `lib/flows.js`, or names a flow it does not draw. Fixed by `node scripts/flows.js gen <page>`, never by hand. |
 | **pairs** | two reference documents describing the same source file. Not a contradiction — the shortlist of places one could live. |
 | **unresolved** | a `source_of_truth` entry naming a file that resolves to nothing. A typo and a legitimate sentence look identical while both are silent; this is what makes the typo visible. Context, not a defect. |
 | **orphans, uncovered** | documents nothing links to, and directories no document names. Context, not defects. |
 | **unfiled** | markdown sitting outside every bucket, so nothing above checked it. The fix is a bucket in `docs.json`, not an edit to the file — the file did nothing wrong. |
 | **undeclared** | a reference page with no frontmatter contract at all, so its date is whatever git recorded rather than anyone saying they read it. One line, not a list: a project that has not adopted the convention wants to hear that it exists, not to have every page named at it. |
 
-Only the first four fail the run. A command that always exits non-zero has an
+Only the first five fail the run. A command that always exits non-zero has an
 exit code that means nothing.
 
 Where no `docs.json` exists it infers the tree from the directories, so it is

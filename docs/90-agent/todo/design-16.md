@@ -1,0 +1,18 @@
+---
+label: design
+title: 三種設定並排畫同一張示意頁
+description: 同一個畫面用 Opus 5.5 medium、Opus 5.5 high、Fable 5.2 medium 各畫一張並排給使用者挑，決定 design 關要不要長期調高 effort 或換模型 — [skills/fankeel-design/SKILL.md](skills/fankeel-design/SKILL.md).
+state: blocked
+link: skills/fankeel-design/SKILL.md
+group: design 規則改完
+timing: after: 規則改完且每週用量重置
+stamp: 2026-11-12
+---
+
+來源：2026-11-12 判決 84（docs/90-agent/judgements/2026-11-12-design-ux-thinking-weak.md）的 ask human，使用者選「做一次並排比較」。
+
+等什麼：design 規則改完（design 一判定有畫面就必寫 ## Use、mockup prompt 帶 ## Use、render-reviewer 加走查），而且每週用量重置（11-12 七天額度條已 91%）。
+
+要做成：同一個畫面，用三種設定各畫一張示意頁，並排給使用者挑出最懂使用者的那張：Opus 5.5 medium（現況）、Opus 5.5 high、Fable 5.2 medium。依結果決定 design 關要不要長期調高 effort 或換模型。花費約多兩次 design 關的份；判決 83／84 的估算是 Fable 整件至多 ×1.11，Fable 週額度上限 50%。
+
+完成條件：三張並排頁交給使用者，使用者挑定，結果與決定寫回判決 84 的後續紀錄。

@@ -1,0 +1,29 @@
+%% flow:drill:build
+flowchart LR
+  st(["build"])
+  subgraph d["派 agent 時"]
+    d0["PreToolUse · guard.js"]
+    d0 --> d1["PreToolUse · title.js"]
+    d1 --> d2["PreToolUse · dispatch-gate.js"]
+    d2 --> d3["PreToolUse · budget.js"]
+    d3 --> d4["SubagentStart · brief.js"]
+    d4 --> d5["SubagentStart · agent-end.js"]
+    d5 --> d6["SubagentStop · agent-end.js"]
+  end
+  subgraph ag["可派的 agent"]
+    a_fankeel_reader["fankeel-reader · sonnet"]
+    a_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    a_fankeel_render_reviewer["fankeel-render-reviewer · sonnet"]
+    a_fankeel_fixer["fankeel-fixer · sonnet"]
+    a_fankeel_writer["fankeel-writer · sonnet"]
+    a_fankeel_implementer["fankeel-implementer · sonnet"]
+  end
+  subgraph g["問 gate 時"]
+    g0["PreToolUse · gate.js"]
+    g0 --> g1["PreToolUse · budget.js"]
+    g1 --> g2["PostToolUse · resume.js"]
+    g2 --> g3["PostToolUse · budget.js"]
+  end
+  st --> d
+  d --> ag
+  st --> g

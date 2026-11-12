@@ -149,10 +149,10 @@ deleting the field: absence means `ask` now, so deleting it would turn opting ou
 into opting in.
 
 Three rules keep it from becoming a lockout, all inside `blockers()`
-(`lib/guard.js:130`, `function blockers(`) — two asked of every holder, one
+(`lib/guard.js:131`, `function blockers(`) — two asked of every holder, one
 only when this session holds the file too:
 
-- **A dead session's claim never blocks** — `isLive`, `lib/guard.js:133` (`isLive(liveState, o.sessionId`).
+- **A dead session's claim never blocks** — `isLive`, `lib/guard.js:134` (`isLive(liveState, o.sessionId`).
   Liveness is the session's own file under `sessions/` in the config directory
   **that session recorded**, plus a live process behind its pid; a terminal
   that is gone holds nothing shut. `CLAUDE_CONFIG_DIR` moves that directory, so
@@ -174,12 +174,12 @@ only when this session holds the file too:
   merge}`). An agent worktree under `.claude/worktrees/agent-<hex>/` is folded
   back to the main tree's path before a claim is recorded — `logicalFile`, in
   [subagents.md](subagents.md).
-- **The older task holds** — `claimedFirst`, `lib/guard.js:145` (`!claimedFirst(data, mine)`). When
+- **The older task holds** — `claimedFirst`, `lib/guard.js:146` (`!claimedFirst(data, mine)`). When
   both sessions claim the file, the newer one yields — so two sessions
   that both reached it cannot block each other into a stalemate.
 
 A task never blocking itself is a separate mechanism, and it runs before
-`blockers()` ever sees the other side: `hooks/guard.js:324` filters `others`
+`blockers()` ever sees the other side: `hooks/guard.js:336` filters `others`
 down to entries whose `sessionId` is not this one's, so every rule above is
 already between *sessions* by the time it runs. A subagent inherits its
 parent's session id, so two implementers dispatched by one session are
@@ -197,11 +197,11 @@ them at once.
 ## What the guard does not watch
 
 The scope guard's collision check is wired to one matcher: `.claude-plugin/plugin.json:126` reads `"matcher": "Edit|Write|NotebookEdit"`.
-Inside it, `hooks/guard.js:321` calls `targetOf(payload)`, which reads only
+Inside it, `hooks/guard.js:333` calls `targetOf(payload)`, which reads only
 `tool_input.file_path` and `tool_input.notebook_path`, and `hooks/guard.js:334` is the whole branch for anything else: `if (!file) return;`.
 The same hook has a second entry, `.claude-plugin/plugin.json:148` `"matcher": "Bash|PowerShell"`, and it stops short of that check:
-`hooks/guard.js:125` `if (shell) {` — where `hooks/guard.js:123` `const shell = SHELL_TOOLS.has(payload.tool_name);` sets it (`SHELL_TOOLS` at `hooks/guard.js:35` also holds `Monitor`, since Claude Code 2.1.314 sends a Monitor's shell command to the Bash matcher; unobserved: the matcher is still `Bash|PowerShell`, the claim is from the changelog only, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload) — ends in a `return` of its own, and
-`hooks/guard.js:133` `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command)) {` denies only when there is an `agent_id` — a session with none, the main thread of an `--agent` session, is not a subagent and passes — and the type is a read-only one and the command writes; one more refusal follows it, for the main thread's writing command while the task's stage is a controlled one ([subagents.md](subagents.md)), and every other call falls through to `emitCommit` and the `return` after it. Both fields are checked because `agent_type` alone is a trap: it is set inside a subagent and on the main thread of an `--agent` session alike, and only `agent_id` tells those two apart — see [subagents.md](subagents.md).
+`hooks/guard.js:134` `if (shell) {` — where `hooks/guard.js:123` `const shell = SHELL_TOOLS.has(payload.tool_name);` sets it (`SHELL_TOOLS` at `hooks/guard.js:35` also holds `Monitor`, since Claude Code 2.1.314 sends a Monitor's shell command to the Bash matcher; unobserved: the matcher is still `Bash|PowerShell`, the claim is from the changelog only, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload) — ends in a `return` of its own, and
+`hooks/guard.js:142` `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {` denies only when there is an `agent_id` — a session with none, the main thread of an `--agent` session, is not a subagent and passes — and the type is a read-only one and the command writes somewhere other than the subagent's own scratch directory (a command writing only there passes, `hooks/guard.js:129` `const scratchOnly =`); one more refusal follows it, for the main thread's writing command while the task's stage is a controlled one ([subagents.md](subagents.md)), and every other call falls through to `emitCommit` and the `return` after it. Both fields are checked because `agent_type` alone is a trap: it is set inside a subagent and on the main thread of an `--agent` session alike, and only `agent_id` tells those two apart — see [subagents.md](subagents.md).
 So a `Bash` or `PowerShell` call never reaches `blockers()` — and on this machine
 that is two tools, not one: Windows hands a subagent a `PowerShell` the collision
 matcher does not name either.

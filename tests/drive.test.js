@@ -8,7 +8,8 @@ const { EventEmitter } = require('node:events');
 const registry = require('../lib/registry.js');
 const handoff = require('../lib/handoff.js');
 const tmp = require('./tmp.js');
-const { parse, capReason, afterAnswer, lastJson, argsFor, insidePlugin, drive } = require('../scripts/drive.js');
+const { parse, capReason, afterAnswer, lastJson, argsFor, insidePlugin, handoverAnswered, drive } = require('../scripts/drive.js');
+const { handoverLabels } = require('../lib/stages.js');
 
 const ID = '11111111-2222-4333-8444-555555555555';
 const ROUTE = ['survey', 'plan', 'build'];
@@ -33,20 +34,41 @@ function gateBlock(status, stage) {
     return '報告。\n\n```json gate\n' + JSON.stringify(gate) + '\n```\n';
 }
 
-function setup() {
+// The plan gate as lib/stages.js handoverLabels writes it: option one hands over.
+function handoverBlock() {
+    const l = handoverLabels(ROUTE);
+    const gate = {
+        status: 'done',
+        questions: [{
+            header: handoff.gateHeader('plan', 'build'),
+            question: 'Plan -> Build | fankeel : drive test，交棒嗎？',
+            options: [
+                { label: l.handover, description: '之後全部走 Recommended。' },
+                { label: l.each, description: '每站照問。' },
+                { label: l.stay, description: '留在本站。' },
+                { label: l.pause, description: 'next 設為暫停。' },
+            ],
+            multiSelect: false,
+        }],
+        next: 'paused at plan',
+    };
+    return '報告。\n\n```json gate\n' + JSON.stringify(gate) + '\n```\n';
+}
+
+function setup(stage = 'survey') {
     const root = tmp('fankeel-drive-');
     const config = tmp('fankeel-drive-config-');
     registry.writeSession(root, ID, {
-        task: 'drive test', route: ROUTE, stage: 'survey', active: true,
+        task: 'drive test', route: ROUTE, stage, active: true,
         started: '2026-10-10T00:00:00.000Z', updated: '2026-10-10T00:00:00.000Z',
-        moves: [['survey', Date.now(), null]], configDir: config,
+        moves: [[stage, Date.now(), null]], configDir: config,
     });
     return { root, env: { ...process.env, CLAUDE_CONFIG_DIR: config } };
 }
 
 // A fake child process: writes the stage's handoff, prints a json result and
 // closes after `delayMs`; a kill closes it at once.
-function fakeSpawn(root, { status = 'done', usd = 0.1, delayMs = 0 } = {}) {
+function fakeSpawn(root, { status = 'done', usd = 0.1, delayMs = 0, body = null } = {}) {
     return () => {
         const child = new EventEmitter();
         child.stdout = new EventEmitter();
@@ -61,7 +83,7 @@ function fakeSpawn(root, { status = 'done', usd = 0.1, delayMs = 0 } = {}) {
             const data = registry.readSession(root, ID);
             const file = handoff.handoffPath(root, data, data.stage, handoff.lapOf(data, data.stage));
             fs.mkdirSync(path.dirname(file), { recursive: true });
-            fs.writeFileSync(file, gateBlock(status, data.stage));
+            fs.writeFileSync(file, body || gateBlock(status, data.stage));
             child.stdout.emit('data', Buffer.from(usd === null ? 'no json here\n' : JSON.stringify({ type: 'result', total_cost_usd: usd }) + '\n'));
             close(0);
         }, delayMs);
@@ -313,4 +335,35 @@ test('drive runs task.js under taskEnv: the driven id and its own pid', async ()
     assert.equal(seen.length, 1);
     assert.equal(seen[0].CLAUDE_CODE_SESSION_ID, ID);
     assert.equal(seen[0].CLAUDE_PID, String(process.pid));
+});
+
+test('handoverAnswered: only the handover label, only at the handover stage', () => {
+    const l = handoverLabels(ROUTE);
+    assert.equal(handoverAnswered({ stage: 'plan', route: ROUTE }, { q: l.handover }), true);
+    assert.equal(handoverAnswered({ stage: 'plan', route: ROUTE }, { q: l.each }), false);
+    assert.equal(handoverAnswered({ stage: 'survey', route: ROUTE }, { q: l.handover }), false);
+    assert.equal(handoverAnswered({ stage: 'plan', route: ROUTE }, null), false);
+});
+
+test('drive answers the plan gate\'s handover on the station: handoverAt and preanswer are written, then the stage moves', async () => {
+    const { root, env } = setup('plan');
+    const calls = [];
+    const out = await drive(base(root, env, { maxRounds: 1 }), { spawn: fakeSpawn(root, { body: handoverBlock() }), sleep: answerer(root, (q) => q.options[0].label), pollMs: 5, task: (args) => { calls.push(args); } });
+    assert.equal(out.stopped, 'rounds');
+    assert.deepEqual(calls, [['stage', 'build']]);
+    const data = registry.readSession(root, ID);
+    assert.equal(registry.handedOver(data), true);
+    assert.equal(typeof data.handoverAt, 'string');
+    const pre = registry.preanswerOf(data);
+    assert.ok(pre, 'preanswer written');
+    assert.equal(pre.answers.build, 'Recommended');
+});
+
+test('drive on an ordinary option one before the handover stage writes no handoverAt', async () => {
+    const { root, env } = setup();
+    const out = await drive(base(root, env, { maxRounds: 1 }), { spawn: fakeSpawn(root), sleep: answerer(root, (q) => q.options[0].label), pollMs: 5, task: () => {} });
+    assert.equal(out.stopped, 'rounds');
+    const data = registry.readSession(root, ID);
+    assert.equal(registry.handedOver(data), false);
+    assert.equal(registry.preanswerOf(data), null);
 });

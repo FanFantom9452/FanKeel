@@ -6,7 +6,7 @@
 //
 //   node scripts/bench.js probe
 //   node scripts/bench.js selftest [<project>...] [--seeds <n>]
-//   node scripts/bench.js run <project> --arms <a,b> --runs <n> --cap <usd> [--dry] [--keep] [--evidence <dir>]
+//   node scripts/bench.js run <project>[,<project>...] --arms <a,b> --runs <n> --cap <usd for the batch> [--dry] [--keep] [--evidence <dir>]
 //   node scripts/bench.js role <role> [--arms <sonnet,haiku>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>]
 //   node scripts/bench.js drift [--arms <a,b>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>]
 //   node scripts/bench.js tally <batch dir> [--evidence <dir>]
@@ -88,11 +88,23 @@ function copyTranscript(session, dest) {
     return false;
 }
 
+// Lines the run changed against its baseline commit — its own commits and
+// its working tree both — with .fankeel/, .claude/ and docs/ left out:
+// fankeel's own records there would count against the rules arm alone.
+// Runs after check.sh, since it stages everything.
+function locAfter(dir, base) {
+    git(dir, ['add', '-A']);
+    const d = git(dir, ['diff', '--cached', '--numstat', base, '--', '.', ':(exclude).fankeel', ':(exclude).claude', ':(exclude)docs']);
+    return d.status === 0 ? bench.locOf(d.stdout) : null;
+}
+
 function runOne(ctx, item) {
     const arm = bench.ARMS[item.arm];
-    const tag = 'r' + item.round + '-' + item.arm;
-    const row = { tag, project: ctx.name, arm: item.arm, round: item.round, seed: item.seed, requires: ctx.conf.requires || [],
-        pass: false, check: '', exit: [], claudeUsd: 0, wallS: 0, error: null, session: crypto.randomUUID() };
+    const bare = arm.plugin === false;
+    const tag = ctx.tag || 'r' + item.round + '-' + item.arm;
+    const row = { tag, project: ctx.name, arm: item.arm, round: item.round, seed: item.seed, requires: bare ? [] : ctx.conf.requires || [],
+        route: bare ? null : ctx.conf.route || null, pass: false, check: '', exit: [], claudeUsd: 0, wallS: 0, loc: null, baseTree: null, error: null,
+        session: crypto.randomUUID() };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-bench-'));
     const env = { ...process.env, BENCH_SEED: String(item.seed), BENCH_IMPL: arm.impl, BENCH_PLUGIN: bench.posix(ROOT) };
     try {
@@ -101,6 +113,8 @@ function runOne(ctx, item) {
             row.error = 'setup.sh exited ' + s.status + ': ' + (s.stderr || '').trim();
             return row;
         }
+        // Before profile set: the arms part at the override file it writes.
+        row.baseTree = bench.baseTree(dir);
         for (const [key, value] of Object.entries(arm.profile)) {
             const p = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'task.js'), 'profile', 'set', key, value], { windowsHide: true, cwd: dir, encoding: 'utf8' });
             if (p.status !== 0) {
@@ -115,6 +129,11 @@ function runOne(ctx, item) {
                 return row;
             }
         }
+        const pinned = bench.pinCheck(dir, arm.pin);
+        if (pinned) {
+            row.error = pinned;
+            return row;
+        }
         for (const args of [['add', '-A'], ['-c', 'user.name=bench', '-c', 'user.email=bench@localhost', 'commit', '-q', '--allow-empty', '-m', 'bench: arm ' + item.arm]]) {
             const g = git(dir, args);
             if (g.status !== 0) {
@@ -122,8 +141,9 @@ function runOne(ctx, item) {
                 return row;
             }
         }
+        const base = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
         const task = fs.readFileSync(path.join(ctx.project, 'task.md'), 'utf8').trim().replace(/@IMPL@/g, arm.impl);
-        const prompts = ctx.conf.route ? bench.stagePrompts(ctx.conf, task, row.session, ROOT) : [task];
+        const prompts = row.route ? bench.stagePrompts(ctx.conf, task, row.session, ROOT) : [task];
         const t0 = Date.now();
         for (let i = 0; i < prompts.length; i++) {
             const left = ctx.cap - row.claudeUsd;
@@ -131,12 +151,12 @@ function runOne(ctx, item) {
                 row.error = 'capped: $' + row.claudeUsd.toFixed(2) + ' spent before call ' + (i + 1) + ' of ' + prompts.length;
                 break;
             }
-            if (ctx.conf.route && i > 0 && !bench.takeGate(dir, row.session)) {
+            if (row.route && i > 0 && !bench.takeGate(dir, row.session)) {
                 row.error = 'call ' + (i + 1) + ' of ' + prompts.length + ': the gate could not be recorded — no task record';
                 break;
             }
             const args = ['-p', ...(i === 0 ? ['--session-id', row.session] : ['--resume', row.session]),
-                '--max-budget-usd', left.toFixed(2), ...bench.claudeArgs(ROOT)];
+                '--max-budget-usd', left.toFixed(2), ...bench.claudeArgs(ROOT, null, arm.plugin)];
             const r = spawnClaude(args, { cwd: dir, env, input: prompts[i], encoding: 'utf8', timeout: 45 * 60e3, maxBuffer: 64 * 1024 * 1024 });
             row.exit.push(r.status);
             // --resume reports cost cumulatively (ab.sh), so the run's spend is the largest seen.
@@ -152,6 +172,8 @@ function runOne(ctx, item) {
         const c = spawnSync('bash', [bench.posix(path.join(ctx.project, 'check.sh')), bench.posix(dir)], { windowsHide: true, env, encoding: 'utf8' });
         row.pass = c.status === 0;
         row.check = ((c.stdout || '') + (c.stderr || '')).trim().slice(-500);
+        row.loc = locAfter(dir, base);
+        if (!row.loc && !row.error) row.error = 'loc: git diff against the baseline failed';
         if (!copyTranscript(row.session, path.join(ctx.batchDir, 'raw', tag)) && !row.error) row.error = 'no transcript for session ' + row.session;
         return row;
     } finally {
@@ -303,19 +325,39 @@ async function runAll(ctx, jobs, width, run = runJob) {
 const today = () => new Date().toISOString().slice(0, 10);
 const defaultEvidence = () => path.join(ROOT, 'docs', '90-agent', 'reports', 'evidence', today() + '-haiku-bench');
 
+// One project or a comma list of them, in one batch under one cap: --cap is
+// the batch's ceiling, each run gets what is left of it, and the batch stops
+// before the first run with less than $0.50 left, saying at which round.
 function cmdRun(a, projectsRoot) {
-    const name = a.positionals[1] || '';
-    const project = path.join(projectsRoot, name);
-    const conf = readObject(path.join(project, 'bench.json'));
-    if (!conf) {
-        console.error('bench.js: no bench.json under ' + project);
+    const names = String(a.positionals[1] || '').split(',').filter(Boolean);
+    if (!names.length) {
+        console.error('bench.js: run needs a project, or a comma list of them');
         return 1;
     }
+    const projects = {};
+    for (const name of names) {
+        const dir = path.join(projectsRoot, name);
+        const conf = readObject(path.join(dir, 'bench.json'));
+        if (!conf) {
+            console.error('bench.js: no bench.json under ' + dir);
+            return 1;
+        }
+        projects[name] = { dir, conf };
+    }
     const arms = String(a.values.arms || '').split(',').filter(Boolean);
-    const bad = arms.filter((x) => !bench.ARMS[x] || !conf.arms.includes(x));
-    if (!arms.length || bad.length) {
-        console.error('bench.js: --arms is a comma list of ' + conf.arms.join(', ') + (bad.length ? '; not ' + bad.join(', ') : ''));
-        return 1;
+    const anyArms = Object.keys(bench.ARMS).filter((x) => bench.ARMS[x].any);
+    for (const name of names) {
+        const conf = projects[name].conf;
+        const bad = arms.filter((x) => !bench.ARMS[x] || (!bench.ARMS[x].any && !conf.arms.includes(x)));
+        if (!arms.length || bad.length) {
+            console.error('bench.js: --arms is a comma list of ' + conf.arms.join(', ') + ', or of ' + anyArms.join(', ') + (bad.length ? '; not ' + bad.join(', ') : ''));
+            return 1;
+        }
+        const needs = conf.requires || [];
+        if (needs.length && arms.some((x) => bench.ARMS[x].plugin === false)) {
+            console.error('bench.js: bare cannot run ' + name + ': it requires ' + needs.join(', ') + ', which only the plugin has');
+            return 1;
+        }
     }
     const runs = Number(a.values.runs || 3);
     const cap = Number(a.values.cap || 5);
@@ -323,19 +365,20 @@ function cmdRun(a, projectsRoot) {
         console.error('bench.js: --runs is at least 1 and --cap above 0');
         return 1;
     }
-    const schedule = bench.order(arms, runs);
+    const schedule = bench.batchOrder(names, arms, runs);
+    const many = names.length > 1;
     if (a.values.dry) {
-        console.log(bench.dryLines(name, conf, schedule, { cap, root: ROOT }).join('\n'));
+        console.log(schedule.map((it) => bench.dryLines(it.project, projects[it.project].conf, [it], { cap, root: ROOT })[0]).join('\n'));
         return 0;
     }
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
     const evidence = a.values.evidence ? path.resolve(a.values.evidence) : defaultEvidence();
-    const batchDir = path.join(ROOT, '.fankeel', 'build', 'bench', name + '-' + stamp);
+    const batchDir = path.join(ROOT, '.fankeel', 'build', 'bench', names.join('+') + '-' + stamp);
     fs.mkdirSync(evidence, { recursive: true });
     fs.mkdirSync(batchDir, { recursive: true });
     fs.writeFileSync(path.join(batchDir, 'evidence.txt'), evidence + '\n');
     const log = path.join(evidence, 'provenance.txt');
-    const extra = ['batch: ' + batchDir, 'project: ' + name + '  arms: ' + arms.join(',') + '  runs: ' + runs + '  cap: $' + cap];
+    const extra = ['batch: ' + batchDir, 'project: ' + names.join(',') + '  arms: ' + arms.join(',') + '  runs: ' + runs + '  cap: $' + cap + ' for the batch'];
     if (arms.some((x) => bench.ARMS[x].haiku.length)) {
         const v = probe();
         extra.push('probe: ' + v.why);
@@ -346,8 +389,21 @@ function cmdRun(a, projectsRoot) {
         }
     }
     provenance(log, extra);
+    let spent = 0;
+    let done = 0;
     for (const item of schedule) {
-        const row = runOne({ name, conf, project, cap, keep: Boolean(a.values.keep), batchDir }, item);
+        const stop = bench.capStop(spent, cap, item, done, schedule.length);
+        if (stop) {
+            console.log(stop);
+            fs.appendFileSync(log, 'stopped: ' + stop + '\n');
+            fs.writeFileSync(path.join(batchDir, 'stopped.txt'), stop + '\n');
+            break;
+        }
+        const p = projects[item.project];
+        const row = runOne({ name: item.project, conf: p.conf, project: p.dir, cap: cap - spent, keep: Boolean(a.values.keep), batchDir,
+            tag: bench.runTag(item, many) }, item);
+        spent += row.claudeUsd;
+        done += 1;
         fs.appendFileSync(path.join(batchDir, 'runs.jsonl'), JSON.stringify(row) + '\n');
         console.log(row.tag + ' pass=' + row.pass + ' $' + row.claudeUsd.toFixed(4) + ' ' + row.wallS + 's' + (row.error ? ' — ' + row.error : ''));
     }
@@ -421,7 +477,7 @@ function tallyBatch(batchDir) {
         return { kind: 'role', t, md: bench.roleSummaryMd(t) };
     }
     const t = bench.tally(rows, raw);
-    return { kind: 'run', t, md: bench.summaryMd(t) };
+    return { kind: 'run', t, md: bench.summaryMd(t) + bench.pairMd(t) };
 }
 
 function cmdTally(a) {
@@ -444,6 +500,10 @@ function cmdTally(a) {
     fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(b.t, null, 2) + '\n');
     fs.writeFileSync(path.join(out, 'summary.md'), b.md);
+    // The report cites the raw rows (design §7), and stopped.txt says at which round the cap stopped it.
+    for (const f of ['runs.jsonl', 'stopped.txt']) {
+        if (fs.existsSync(path.join(batchDir, f))) fs.copyFileSync(path.join(batchDir, f), path.join(out, f));
+    }
     process.stdout.write(b.md);
     return 0;
 }
@@ -567,7 +627,7 @@ function main(argv) {
     if (verb === 'drift') return cmdDrift(a, projectsRoot);
     if (verb === 'tally') return cmdTally(a);
     if (verb === 'report') return cmdReport(a);
-    console.error('usage: node scripts/bench.js probe | selftest [<project>...] [--seeds <n>] | run <project> --arms <a,b> --runs <n> --cap <usd> [--dry] [--keep] [--evidence <dir>] | role <role> [--arms <sonnet,haiku>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>] | drift [--arms <a,b>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>] | tally <batch dir> [--evidence <dir>] | report <batch dir>... [--out <file>]');
+    console.error('usage: node scripts/bench.js probe | selftest [<project>...] [--seeds <n>] | run <project>[,<project>...] --arms <a,b> --runs <n> --cap <usd for the batch> [--dry] [--keep] [--evidence <dir>] | role <role> [--arms <sonnet,haiku>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>] | drift [--arms <a,b>] [--runs <n>] [--jobs <n>] [--cap <usd>] [--dry] [--keep] [--evidence <dir>] | tally <batch dir> [--evidence <dir>] | report <batch dir>... [--out <file>]');
     return 1;
 }
 

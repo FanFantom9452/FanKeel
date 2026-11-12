@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-01
+last_verified: 2026-11-12
 source_of_truth: lib/stages.js, lib/plantasks.js, lib/profile.js, docs/02-architecture/pipeline.md
 ---
 
@@ -14,6 +14,7 @@ source_of_truth: lib/stages.js, lib/plantasks.js, lib/profile.js, docs/02-archit
 
 搞清楚「在哪、要做什麼」，把任務登記下來。只讀、只問，不改任何程式碼。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["使用者打 /fankeel<br/>（可附一句描述）"] --> B["hook 注入<br/>session id · 監控站網址 · init 規則"]
@@ -25,6 +26,7 @@ flowchart TD
     F --> G["task.js start<br/>寫 registry · 狀態列 [FANKEEL:SURVEY]<br/>--todo 綁定條目"]
     G --> H["同一回合進 SURVEY"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
@@ -42,6 +44,7 @@ flowchart TD
 
 動手之前先盤點現況、給任務分類，並把「沒找到」和「不知道」說出來。產出是一份報告，不改程式碼。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["map.js<br/>文件地圖：現行 · 計畫未做 · 退役"] --> B["survey.js 關鍵詞<br/>讀工作樹，不靠索引<br/>檔名 · 宣告 · 標題命中"]
@@ -54,13 +57,14 @@ flowchart TD
     G --> H["報告<br/>發現 · 計畫未做 · 沒找到 · 不知道 · 跳過 · 分類"]
     H --> I["關卡：要進 DESIGN 嗎？"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
 | 1. 先讀地圖 | `map.js`：專案自己寫的文件地圖，哪些現行、哪些計畫了還沒做、哪些已退役 | 知道哪些文件能信 |
 | 2. 掃描 | `survey.js <關鍵詞>` 直接讀工作樹；報告註明來源是 git 還是走訪 | 命中清單附 `path:line` |
 | 3. 派讀者 | 範圍小自己讀；範圍大派 `fankeel-reader`，一題一位，同一則送出，送出前先說幾位、哪個模型 | 只回能決定問題的那幾行 |
-| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit | context.md，後段不再重查 |
+| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit，行尾自動蓋上當下的站名（例如 `[survey]`） | context.md；後段每一站只拿自己的、上游站的、和手上檔案有關的那幾行，不再重查 |
 | 5. 分類 | spike / bounded / architectural，決定路線；只往重的升 | class、route |
 | 6. 報告與關卡 | 固定欄位：發現、計畫未做、沒找到、不知道、跳過、分類；用選項問要不要進 design | survey 報告 |
 
@@ -73,6 +77,7 @@ flowchart TD
 
 只提一個做法、附取捨，再給一條「現在會失敗、做完會通過」的完成標準。使用者同意後才動手；這段不寫程式碼。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["一次問一題<br/>目的 · 限制 · 成功標準"] --> B["一個做法 + 取捨<br/>不需要？已經有？標準庫？平台？依賴？<br/>都沒有才寫最少的程式"]
@@ -87,12 +92,13 @@ flowchart TD
     H --> J["關卡：選項一核准的是具名的做法"]
     I --> J
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
-| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項 | 需求釐清 |
+| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項。若有畫面，第一題先問誰會打開它、在什麼情境下打開，再問限制 | 需求釐清 |
 | 2. 一個做法 | 只提一個、附取捨；依序問：不需要？專案已有？標準庫？平台？現有依賴？都沒有才寫最少的程式 | 一句話的做法 |
-| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡 | mockup.html |
+| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡。設計有畫面時，design.md 開頭要有 `## Use` 區塊，每個畫面一行，格式為 `When <situation>, <who> wants to <verb>, so that <outcome>`；派工的 session 把這個區塊原文交給 `fankeel-mockup`，mockup 的提示若沒帶它，只會回一行要求補上，不畫任何東西 | mockup.html |
 | 4. 檔案表 | 每個檔案改什麼、交給誰（implementer＋模型，或在 session 裡做並說理由） | file 表 |
 | 5. 對照地圖 | 查 `.fankeel/map.md`：碰到哪頁、有無矛盾 | against the map |
 | 6. spec | architectural 寫進計畫目錄；bounded 只在對話裡 | spec 檔 |
@@ -108,6 +114,7 @@ survey 留下的三件不知道各給一筆裁定：白板檔固定放在專案�
 
 把核准的設計拆成任務清單，細到一個完全沒背景的人照著做也不會走歪。只有 architectural 有這段，bounded 跳過。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["核准的設計 / spec"] --> B["拆成 ## Task N<br/>讀哪些 · 改哪些 · 先寫的測試<br/>插入點 · Dispatch：誰做、哪個模型"]
@@ -119,6 +126,7 @@ flowchart TD
     G --> H["提交計畫<br/>它也是 build 的帳本"]
     H --> I["關卡：核准計畫，開始 BUILD？"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
@@ -139,6 +147,7 @@ flowchart TD
 
 照計畫一個一個做完：中途不停下來問、進度記在帳本（ledger）、每個任務做完就審一次、提交一次。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["衝突掃描<br/>scope guard：別的 session 有沒有佔用"] --> B["plantasks.js 分組<br/>conflict() 比對 Files / Interfaces<br/>levels() 算依賴深度"]
@@ -157,6 +166,7 @@ flowchart TD
     K --> L["全套測試，只回報決定成敗的兩行"]
     L --> M["關卡：要進 VERIFY 嗎？"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
@@ -209,6 +219,7 @@ Workflow 是「整組打包丟出去、只收彙總」，省 context，代價是
 
 每一條「做完了」都要配一個證據，不是信心。這段專門找做得不夠的地方。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["宣稱對證據表<br/>設計與計畫的每條承諾一行"] --> B["fankeel-verifier × 任務數（平行）<br/>逐行對照 diff，證據寫檔、只回路徑"]
@@ -220,6 +231,7 @@ flowchart TD
     E --> F["每列標 held / failed / 未檢查"]
     F --> G["關卡：證據夠了？或退回 BUILD"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
@@ -240,6 +252,7 @@ build 時那 1 項沒再出現，確認是並行搶埠。對手抓到 2 點：�
 只問一個問題：程式改完後，哪些文件、條目、索引已經不再正確？文件比它描述的程式活得久，
 過時的文件被當現況讀，會得到一個有把握的錯誤答案。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["docs-check<br/>斷連結 · 超出檔尾 · 宣告不存在 · 引文變了<br/>依文件角色決定查什麼"] --> E
@@ -249,6 +262,7 @@ flowchart TD
     E["真的打開來讀<br/>掃描只縮小範圍，不下判斷"] --> F["缺陷表<br/>這次造成的 vs 舊帳分開列"]
     F --> G["關卡：選項一寫明要清哪些檔<br/>不擅自搬或刪"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
@@ -269,6 +283,7 @@ flowchart TD
 
 讓 repo 收尾後不比開工時更髒：測試全綠、文件結案、地圖重寫，怎麼整合由使用者決定。
 
+<!-- flow:hand -->
 ```mermaid
 flowchart TD
     A["全套測試，必須全綠"] --> B["todo.js done<br/>關閉來源條目，附完成紀錄與 commit<br/>todo-check"]
@@ -284,6 +299,7 @@ flowchart TD
     I --> J
     J --> K["關卡：收工 / 開新任務 / 匯出並回顧"]
 ```
+<!-- /flow -->
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|

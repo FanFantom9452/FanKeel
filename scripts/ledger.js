@@ -33,6 +33,7 @@ const ledger = require('../lib/ledger.js');
 const registry = require('../lib/registry.js');
 const { splitAroundVerb } = require('../lib/argv.js');
 const plantasks = require('../lib/plantasks.js');
+const planindex = require('../lib/planindex.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { contextPath } = require('../lib/handoff.js');
@@ -477,7 +478,8 @@ function readOwnLedger(root, opts) {
 }
 
 // The byte-identical prefix every implementer in one group opens with:
-// this task's own verified facts, the group's Files and Interfaces (so a
+// the stage's slice of this task's verified facts (build's lines and those on
+// the group's files), the group's Files and Interfaces (so a
 // dispatched implementer learns its neighbours' names the way `brief <n>`
 // already gives one task's own Consumes its producer), and the fixed
 // footer every `brief <n>` already ends on. Only file content decides the
@@ -500,11 +502,14 @@ function prefix(root, planOpt, group) {
     const ctxFile = active.length ? contextPath(root, active[0].data) : null;
     let ctxText = 'No active task under ' + root + ' — nothing recorded yet.';
     if (ctxFile) {
-        try {
-            ctxText = fs.readFileSync(ctxFile, 'utf8').trim() || 'context: none yet — ' + ctxFile;
-        } catch (e) {
-            ctxText = 'context: none yet — ' + ctxFile;
-        }
+        // The group's own files are the paths: a build implementer gets the
+        // facts on what it will open, build's own, and the unstamped ones.
+        const factsLib = require('../lib/facts.js');
+        const paths = groupTasks.flatMap((t) => t.modify.concat(t.test, t.read));
+        const { kept, dropped } = factsLib.slice(factsLib.readEntries(ctxFile), { stage: 'build', paths });
+        const body = kept.map(factsLib.lineOf);
+        if (dropped) body.unshift('… and ' + dropped + ' older ' + (dropped === 1 ? 'fact' : 'facts') + ', in ' + ctxFile);
+        ctxText = body.length ? body.join('\n') : 'context: none yet — ' + ctxFile;
     }
 
     const sections = groupTasks.map((t) => [
@@ -801,6 +806,18 @@ function main(argv) {
 
     if (verb === 'lint') {
         const { file, text: planText } = readPlan(root, opts.plan);
+        // An index is linted as one: who owns what, each group's size, and
+        // which names cross between groups (lib/planindex.js). A group plan
+        // not written yet reads as null and is skipped; any other read error
+        // stops the lint rather than letting it read clean.
+        if (planindex.isIndex(planText)) {
+            const read = (rel) => {
+                try { return fs.readFileSync(path.resolve(path.dirname(file), rel), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+            };
+            const found = planindex.lintIndex(planText, read);
+            if (!found.length) return 'fankeel ledger — lint: clean';
+            return fail('fankeel ledger — lint: ' + found.length + ' findings\n  ' + found.join('\n  '));
+        }
         const { header } = plantasks.parsePlan(planText);
         const design = specPath(file, header);
         if (!design) fail('lint wants a **Spec:** line in the plan header naming the design file.');

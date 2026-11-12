@@ -18,3 +18,5 @@ build 2026-10-26 的 mermaid 圖（docs 閱讀框與 gate 頁標記 node）只�
 2026-10-30 land：10-29 第二輪盤點的任務 9 沒做成，build gate 是在終端機作答，沒有「標記：」行。另外發現 gate 頁在 session 有殼時會空白（`focusShell` 沒載入 nav.js），要先修好，真 gate 上才標得到。
 
 2026-11-02 盤點：使用者選「移到 Watch」。空白 gate 頁已由 commit 1b2999ed 修掉；第 2 步不再主動排，等下一次有人實際在 gate 頁標記 node 時，看答案檔有沒有「標記：」行、hooks/gate.js 有沒有收到。
+
+2026-11-12 task-20261111T232250：第 2 步排在這個任務的 verify 站，由使用者陪同——verify 開起 station 後列出 gate 頁網址，使用者在真 gate 頁標記一個 node 並送出，session 看 verify 的答案檔有沒有「標記：」行。結果寫回這裡；build 階段不關這一條。

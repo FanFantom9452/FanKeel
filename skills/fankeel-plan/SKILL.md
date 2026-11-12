@@ -1,10 +1,10 @@
 ---
 name: fankeel-plan
 description: The plan stage — decompose an approved design into tasks someone with no context could execute, with constraints generated from the project rather than remembered. Use for the plan stage of a fankeel task, writing an implementation plan, or breaking a spec into tasks before any code is written.
-version: 0.210.0
+version: 0.213.0
 status: current
-last_verified: 2026-11-09
-source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, scripts/ledger.js
+last_verified: 2026-11-12
+source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, lib/planindex.js, scripts/ledger.js
 ---
 
 # fankeel-plan
@@ -43,8 +43,9 @@ that — an unarchived plan gets read as current.
 
 Split it, before any task is written, when either holds:
 
-- the design's file table falls into two or more groups that share no file,
-  and any one group runs to more than 8 tasks;
+- the plan would run to more than `TASK_CAP` (3) tasks or `LINE_CAP` (800)
+  lines of code in its language fences (`lib/planindex.js`) — until
+  2026-11-12 the bar was more than 8 tasks in one file group;
 - a `context:` line has appeared during this plan stage — `contextLine`
   (`lib/context.js`) prints one once `BUSY` (400000) tokens are in play or
   anything has been dropped.
@@ -52,27 +53,48 @@ Split it, before any task is written, when either holds:
 The shape is an index plus one ordinary plan per group:
 
 - `<plan bucket>/<stem>-index.md` — the same frontmatter and `**Spec:**`
-  line, one table, then a `build order:` line saying which groups run at once
-  and which wait for which:
+  line, then `## 共用介面` — each name one group takes from another, who
+  produces it, who uses it, its exact shape — then the groups table and a
+  `build order:` line saying which groups run at once and which wait for which:
 
   ```markdown
-  | group | plan file | spec sections | files | interface it exposes | depends on |
-  |---|---|---|---|---|---|
-  | A suite | [<stem>-a-suite.md](<stem>-a-suite.md) | §1 | `lib/suite.js`, `tests/suite-tiers.test.js` | `declared(tree) → { daily, nightly } \| null` | none |
+  | 名字 | 產出組 | 使用組 | 精確形狀 |
+  |---|---|---|---|
+  | `lib/suite.js` | A | B | `declared(tree) → { daily, nightly } \| null` |
+
+  | group | plan file | spec sections | owns | est. lines | interface it exposes | depends on |
+  |---|---|---|---|---|---|---|
+  | A suite | [<stem>-a-suite.md](<stem>-a-suite.md) | §1 | `lib/suite.js`, `tests/suite-tiers.test.js` | 300 | `lib/suite.js` | none |
   ```
+
+  An older index parses the same:
+  `| group | plan file | spec sections | files | interface it exposes | depends on |`,
+  no `est. lines`; with no `## 共用介面` every crossing lints as a finding.
 
 - `<plan bucket>/<stem>-<group>.md` per row — header, Global Constraints,
   Risks, tasks and a Coverage of its own spec sections, so
   `ledger.js --plan <group file>` reads it unchanged and keeps it a ledger of
-  its own (`ledgerPath`, `lib/ledger.js`, keys on the basename). Two groups
-  naming one `Modify:` or `Test:` path are one group.
+  its own (`ledgerPath`, `lib/ledger.js`, keys on the basename).
+
+A row's `owns` cell is the only place its paths may appear under `Modify:`
+or `Test:`; another group lists them under `Read:` and waits for that group
+in `depends on`. A directory entry owns what is under it, except a file
+another row names inside it. A group over either cap is cut again along the
+spec's numbered sections; the number of groups has no cap.
+
+`node <plugin>/scripts/ledger.js --plan <index> lint` checks the written
+group plans, one line each: `group <g>: <n> tasks > 3`;
+`group <g>: est. <n> lines > 800` (the row's number or the fence lines,
+whichever is larger); `<path>: owned by <g1> and <g2>`;
+`group <g>: <name> from group <g2> is not in 共用介面`.
 
 **Each group has its own writer.** The session holding the plan stage writes
-the index, every interface cell filled — a signature, a file format, a
-command and the line it prints — then dispatches one `fankeel:fankeel-planner` per group — no model, its file
-pins opus — in one response. Its prompt is the index path, its row, its spec sections by
+the index — `## 共用介面` first, every interface cell filled: a signature, a
+file format, a command and the line it prints — then
+dispatches one `fankeel:fankeel-planner` per group — no model, its file pins
+opus — in one response. Its prompt is the index path, its row, its spec sections by
 number and the plan path to write; no conclusion crosses between groups
-except through the interface column. It returns one line:
+except through the interface column and the `## 共用介面` table. It returns one line:
 `<plan path> — <n> tasks — lint: <count, all other-group | the ones it could not fix>`.
 A group's lint lists the other groups' promises, and only those lines may
 stay. A writer stopped at the budget cap leaves a `relay-<id>.md`: a fresh

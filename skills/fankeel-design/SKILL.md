@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.210.0
+version: 0.213.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -235,11 +235,6 @@ what `plan`'s coverage table is built from and what `ledger.js lint` reads:
 a bullet under an unnumbered heading is context, and a nested bullet is
 detail of the one above it.
 
-Break the system into units with one clear purpose each, communicating through
-defined interfaces. For each: what does it do, how is it used, what does it
-depend on? If someone cannot answer those without reading its internals, the
-boundaries need work.
-
 **A task's diagram is a `.board`.** An architecture, flow or dependency
 diagram for a task is a Chartroom `.board` in its build directory,
 `.fankeel/build/task-<started>/<name>.board` —
@@ -279,6 +274,11 @@ is still written as design's gate report, but build reads the newer plan.md.
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
 
+When the user's answer at the gate widens the scope to a file that already
+exists, write one line per such file into design.md, above its gate block:
+`added at gate: <path>`. Audit's `survey.js --miss` takes those paths out of
+its count, because a file the user brought in was never the survey's to find.
+
 ## Output
 
 ```
@@ -295,7 +295,7 @@ spec: <plan-bucket path, build handoff path, or "in chat">
 then AskUserQuestion
 ```
 
-Under 200 words. One approach, not a catalogue.
+Under 200 words.
 
 The third column is the plan's `**Dispatch:**` line in its two forms —
 `implementer, <model>` with the profile's `dispatch.floor` as the floor, or
