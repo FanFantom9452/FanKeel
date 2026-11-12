@@ -910,7 +910,7 @@ in `lib/profile.js` holds it to one line and 200 characters — trimmed but not
 lowercased, and refused if it is empty, carries a newline, or runs long
 (`lib/profile.js:310`, `key + ' is one line of 1 to ' + PROMPT_MAX + ' characters' };`).
 `promptRules` is called once, inside `rulesLines`
-(`lib/render.js:244`, `.concat(promptRules(values, data && data.stage))`),
+(`lib/render.js:245`, `.concat(promptRules(values, data && data.stage))`),
 and by `controlBlock` for a controlled stage's own block
 (`lib/render.js:157`, `return control && Object.assign({}, control, { rules: control.rules.concat(promptRules(values, stage)) });`),
 so `render`, `renderResume` and `renderBrainBrief` — every path that calls
