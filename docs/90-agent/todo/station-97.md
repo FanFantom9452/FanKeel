@@ -7,7 +7,7 @@ link: scripts/station.js
 group: station v2 後續
 done:
   at: 2026-11-13
-  sha: 163f28c9e
+  sha: b0a78ee5e
   disposition: done
 ---
 

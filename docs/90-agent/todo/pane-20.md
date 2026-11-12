@@ -6,7 +6,7 @@ state: done
 link: hooks/pane.ts:388
 done:
   at: 2026-11-13
-  sha: 2604c6386
+  sha: 964a64e88
   disposition: done
 ---
 

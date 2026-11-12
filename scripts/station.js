@@ -825,7 +825,7 @@ async function serve(opts) {
             return send(200, 'text/javascript; charset=utf-8', station.serializeFocus(root, got, { serve: true, nonce, plugin: PLUGIN, configDir }), noStore);
         }
         // pane-20: what this session's fankeel Pane draws, as hooks/pane.ts writePane left it
-        // (lib/panestate.js). The session page's Pane card reads it every three seconds.
+        // (lib/panestate.js). The session page's Pane card reads it at most every three seconds, on a redraw.
         const paneOf = /^\/station\/pane\/([0-9A-Za-z-]+)\.json$/.exec(url.pathname);
         if (req.method === 'GET' && paneOf) {
             const root = focusRoot(paneOf[1]);
