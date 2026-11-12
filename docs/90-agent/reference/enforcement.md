@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-12
+last_verified: 2026-11-13
 source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js
 ---
 
@@ -106,7 +106,7 @@ The order from one stage's last message to the next stage's first, and what hold
 | set by | the plan gate's first option | `task.js preanswer <stage>...` | `task.js away`, or the leaving question's third answer, `要離開，後面的站自己過` |
 | writes | a preanswer for every stage on the route, and `handoverAt` | a preanswer for the stages it names | a preanswer for the stages it names, else every stage on the route, and `leavingAt` |
 | stage gates | answered with the one label the report marks `(Recommended)` | the stages it names, answered the same way | answered the same way |
-| in-stage and hands questions | one single-choice question with exactly one `(Recommended)` option takes it; any other, and a judgement's question, is asked | asked | held, not asked, while `gate.station` is off: the turn ends, the session compacts, and the question is asked again at the user's next message |
+| in-stage and hands questions | one single-choice question with exactly one `(Recommended)` option takes it; any other, and a judgement's question, is asked | asked | with a preanswer, answered like handover (one single-choice question with exactly one `(Recommended)` option takes it); a question it cannot answer is refused (`away-unanswered`) with an instruction to take the recommended option itself and note it with `task.js note "later: ..."` for the 收工清單; a judgement's question is still asked; held (`away-hold`: the turn ends, the question is asked again at the user's next message) only when the user answered only 要離開 and picked no automatic route |
 | push, delete, merge, launch, rules | `deny`, queued in `stopped`, the reason opening `fankeel: queued after the plan-gate handover` | `ask`, as before | `deny` and queued, the reason opening `fankeel: queued while you are away`; when both are set, this is the reason given |
 | cleared by | a new task, or `down`; not the user's next message | a new task, or `down` | the user's next message clears `leavingAt` and the queue; the preanswer stays until a new task or `down` |
 | `queued.sh` | written when `task.js stage land` runs, with the `later:` notes, and the land report lists each line; the user's next message also writes it, then empties `stopped` | only the `later:` notes, written when `task.js stage land` runs | written at the user's next message, and when `task.js stage land` runs |
