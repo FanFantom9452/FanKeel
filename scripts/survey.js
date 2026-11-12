@@ -615,20 +615,24 @@ function neighboursOf(root, targets) {
     if (!found) return null;
     const files = found.files.map((f) => String(f).replace(/\\/g, '/'));
     const known = new Set(files);
-    const all = targets.map((t) => path.relative(root, path.resolve(root, t)).split(path.sep).join('/'));
-    const rels = all.filter((r) => known.has(r));
-    const untracked = all.filter((r) => !known.has(r));
+    const asked = targets.map((t) => path.relative(root, path.resolve(root, t)).split(path.sep).join('/'));
+    const rels = asked.filter((r) => known.has(r));
+    const untracked = asked.filter((r) => !known.has(r));
     const edges = requireGraph(root, files);
     const pages = files.filter((f) => /\.md$/i.test(f) && MENTION_DIRS.some((d) => f.startsWith(d)));
     const texts = new Map();
     const textOf = (f) => {
         if (!texts.has(f)) {
             let t = '';
-            try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { t = ''; }
+            // A tracked page deleted from the work tree names nothing; any
+            // other failure would read as "no mention" and drop a neighbour.
+            try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
             texts.set(f, t);
         }
         return texts.get(f);
     };
+    // Bounded on both sides, so `a.js` is not found inside `data.js` or `a.json`.
+    const names = (text, name) => new RegExp('(?<![A-Za-z0-9_-])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_])').test(text);
     const seen = new Set(rels);
     const rows = [];
     const add = (p) => { if (!seen.has(p)) { seen.add(p); rows.push(p); } };
@@ -636,9 +640,10 @@ function neighboursOf(root, targets) {
         for (const e of affectedBy(edges, rel).files) add(e.from);
         const base = path.posix.basename(rel);
         const name = files.filter((f) => path.posix.basename(f) === base).length > 1 ? rel.split('/').slice(-2).join('/') : base;
-        for (const p of pages) if (textOf(p).includes(name)) add(p);
+        for (const p of pages) if (names(textOf(p), name)) add(p);
     }
-    return { rels, untracked, rows: rows.slice(0, NEIGHBOURS_MAX), more: Math.max(0, rows.length - NEIGHBOURS_MAX) };
+    // `rows` is what --neighbours prints; `all` is what --check-report demands.
+    return { rels, untracked, rows: rows.slice(0, NEIGHBOURS_MAX), more: Math.max(0, rows.length - NEIGHBOURS_MAX), all: rows };
 }
 
 // The `modules:` draft a survey report pastes under its findings.
@@ -665,9 +670,13 @@ function mapNote(root) {
     return [...mapBehindLines(root), ''];
 }
 
-// A finding line opens on a path, `- lib/x.js:12 — …`; a modules line is
-// `- modules: <path> — <verdict>`. Backticks are dropped before either is read.
-const FINDING = /^- (?!modules:)([^\s:]+\.[A-Za-z0-9]+)(?::\d+(?:-\d+)?)?(?=\s|$)/;
+// A finding line opens on one or more paths, `- lib/x.js:12 — …`, `* x.js:3:5`,
+// `- a.js:12,15`, `- a.js:12–20`, `- a.js, b.js — …`; a modules line is
+// `- modules: <path> — <verdict>`. Backticks and `**` are dropped before either
+// is read. A bullet the pattern misses is a finding whose neighbours go unasked.
+const SPOT = '[^\\s:,]+\\.[A-Za-z0-9]+(?::\\d+(?:[-–]\\d+)?(?:[,:]\\d+(?:[-–]\\d+)?)*)?';
+const FINDING = new RegExp('^[-*] (?!modules:)(' + SPOT + '(?:,\\s*' + SPOT + ')*)(?=[\\s:]|$)');
+const FINDING_PATH = /[^\s:,]+\.[A-Za-z0-9]+/g;
 const MODULE = /^- modules: (\S+) — /;
 
 // The survey gate's last check: the report owes its considerations row, and a
@@ -677,11 +686,17 @@ function checkReportText(file, root) {
     try { text = fs.readFileSync(file, 'utf8'); } catch { process.exitCode = 1; return 'fankeel survey: no report at ' + file; }
     const problem = considerationsProblem(text);
     if (problem) { process.exitCode = 1; return 'fankeel survey: ' + problem; }
-    const lines = text.split('```json gate')[0].split(/\r?\n/).map((l) => l.replace(/`/g, '').trim());
-    const findings = [...new Set(lines.map((l) => FINDING.exec(l)).filter(Boolean).map((m) => m[1]))];
+    const lines = text.split('```json gate')[0].split(/\r?\n/).map((l) => l.replace(/`|\*\*/g, '').trim());
+    const findings = [...new Set(lines.map((l) => FINDING.exec(l)).filter(Boolean).flatMap((m) => m[1].match(FINDING_PATH)))];
     const listed = new Set(lines.map((l) => MODULE.exec(l)).filter(Boolean).map((m) => m[1]));
     const n = findings.length ? neighboursOf(root, findings) : null;
-    const lacking = n ? n.rows.filter((p) => !listed.has(p)) : [];
+    // Run from the wrong directory every finding is untracked, and an empty
+    // neighbour list would pass the report for the wrong reason.
+    if (findings.length && (!n || !n.rels.length)) {
+        process.exitCode = 1;
+        return 'fankeel survey: modules: none of the findings is a tracked file under ' + root + ' — run from the repository root or pass --root';
+    }
+    const lacking = n ? n.all.filter((p) => !listed.has(p)) : [];
     if (lacking.length) {
         process.exitCode = 1;
         return 'fankeel survey: modules: lacks ' + lacking.join(', ') + ' — add `- modules: <path> — not checked`, or its verdict, for each (survey.js --neighbours prints them)';
