@@ -665,6 +665,7 @@ test('the prose names as many sections as defects() actually sums', () => {
     landed: 'landed plans',
     index: 'a broken index',
     diagrams: 'diagrams',
+    flows: 'stale flow regions',
   };
   // Whitespace-collapsed, because the sentence is wrapped and a reflow must
   // not decide whether this passes. Every occurrence is a candidate: the page
@@ -740,6 +741,7 @@ test('the sweep table names every category sweep() returns', () => {
     landed: '**landed plans**',
     index: '**the index**',
     diagrams: '**diagrams**',
+    flows: '**flow regions**',
     overlaps: '**pairs**',
     unresolved: '**unresolved**',
     orphans: '**orphans, uncovered**',
@@ -756,7 +758,7 @@ test('the sweep table names every category sweep() returns', () => {
     {
       file: 'docs/90-agent/reference/documents.md',
       start: '| | |',
-      end: 'Only the first four fail the run.',
+      end: 'Only the first five fail the run.',
       row: ROW,
     },
     {
@@ -768,6 +770,7 @@ test('the sweep table names every category sweep() returns', () => {
         landed: '**plans look landed**',
         index: '**index**',
         diagrams: '**diagrams behind their directory**',
+        flows: '**stale flow regions**',
         overlaps: '**pairs describing the same code**',
         unresolved: '**unresolved source_of_truth**',
         orphans: '**linked from nowhere**',

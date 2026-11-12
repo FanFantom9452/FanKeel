@@ -32,6 +32,7 @@ const { trackedFiles, isRepo } = require('../lib/tracked.js');
 const { LINK, CODE, PATHISH, external, resolveRef, readFile, isMarkdown } = require('./docs-check.js');
 const { plural, section } = require('../lib/report.js');
 const { resolveRoot } = require('../lib/registry.js');
+const flows = require('../lib/flows.js');
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEFAULT_SINCE = 14;          // the fortnight this exists to serve
@@ -392,6 +393,36 @@ function diagramsIn(text) {
         for (const name of found) if (isCode(name)) open.names.add(name);
     }
     return out;
+}
+
+// --- generated flow regions --------------------------------------------------
+
+// A region between a `flow:<name>` opening comment and its `/flow` closer is
+// lib/flows.js's output, pasted into the page by `scripts/flows.js gen`. It is
+// checked by drawing it again rather than by reading it: whatever it says, the
+// only question is whether it is what the code draws today. `hand` marks a
+// diagram somebody drew and keeps, and is never compared. A name lib/flows.js
+// does not draw is said as such — running gen would not fix it.
+function staleFlows(text) {
+    const have = flows.regionsIn(text || '');
+    if (!have.some((r) => r.name !== 'hand')) return [];
+    const unknown = have.filter((r) => r.name !== 'hand' && !flows.FLOW_NAMES.includes(r.name));
+    if (unknown.length) return unknown.map((r) => ({ line: r.line, name: r.name, unknown: true }));
+    const want = flows.regionsIn(flows.renderRegions(text));
+    const out = [];
+    have.forEach((r, i) => {
+        if (r.name === 'hand') return;
+        if (!want[i] || want[i].body !== r.body) out.push({ line: r.line, name: r.name, unknown: false });
+    });
+    return out;
+}
+
+// The lines a generated region covers, opening comment to closer. A fence in
+// there names what plugin.json registers, not what a directory holds, so the
+// inventory check leaves it to `staleFlows`.
+function generatedSpans(text) {
+    return flows.regionsIn(text || '').filter((r) => r.name !== 'hand')
+        .map((r) => ({ from: r.line, to: r.line + String(r.body).split(/\r?\n/).length + 1 }));
 }
 
 // --- reading in batches ------------------------------------------------------
@@ -756,7 +787,9 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
     let diagrams = [];
     for (const rel of markdown) {
         if (!current(rel)) continue;
+        const spans = generatedSpans(bodies.get(rel));
         for (const graph of diagramsIn(bodies.get(rel))) {
+            if (spans.some((s) => graph.line > s.from && graph.line < s.to)) continue;
             for (const [dir, all] of dirFiles) {
                 if (all.size < DIAGRAM_SMALL) continue;
                 let named = 0;
@@ -786,6 +819,15 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
     }
     diagrams = diagrams.filter((d) => d.missing.length);
     diagrams.sort((a, b) => b.missing.length - a.missing.length);
+
+    // 7b. Generated flow regions that no longer match what lib/flows.js draws.
+    // Current reference pages only, as above: a plan or a record quoting a
+    // region is quoting what it was on that day.
+    const flowRegions = [];
+    for (const rel of markdown) {
+        if (!current(rel)) continue;
+        for (const s of staleFlows(bodies.get(rel))) flowRegions.push({ file: rel, ...s });
+    }
 
     // 8. Documents that never said what they are.
     //
@@ -828,7 +870,7 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
 
     return {
         tree, error, since, implied, markdown: markdown.length, dates: dates.kind,
-        drift, overlaps, pool, landed, index, orphans, uncovered, diagrams,
+        drift, overlaps, pool, landed, index, orphans, uncovered, diagrams, flows: flowRegions,
         undeclared: undeclared.length, declaredOf: markdown.length, unresolved,
         unfiled: unfiled.length,
     };
@@ -917,6 +959,13 @@ function report(r) {
             + '/ — missing ' + d.missing.slice(0, 4).join(', ')
             + (d.missing.length > 4 ? ' +' + (d.missing.length - 4) : ''))));
 
+    const stale = r.flows || [];
+    lines.push(...section(plural(stale.length, 'generated flow region has', 'generated flow regions have')
+        + ' drifted from lib/flows.js:',
+    stale.map((f) => 'flow region ' + f.file + ':' + f.line + ' ' + f.name + (f.unknown
+        ? ' is not one of ' + flows.FLOW_NAMES.join(', ')
+        : ' is stale — run node scripts/flows.js gen ' + f.file))));
+
     lines.push(...section(plural(r.uncovered.length, 'directory has', 'directories have') + ' no reference document naming anything inside:',
         r.uncovered));
 
@@ -952,15 +1001,17 @@ function report(r) {
     }
 
     lines.push('');
-    lines.push('Drift, landed plans, a broken index and a diagram behind its directory are');
+    lines.push('Drift, landed plans, a broken index, a diagram behind its directory and a');
+    lines.push('stale flow region are');
     lines.push('defects. Pairs, orphans, uncovered directories, unresolved source_of_truth');
     lines.push('entries and the undeclared count are context — a pair sharing a file is');
     lines.push('where a contradiction could live, not evidence that one does.');
     return lines.join('\n');
 }
 
-// What makes the run fail. Drift, landed plans, a broken index and a diagram
-// that has stopped listing its directory are all things that are wrong. Pairs,
+// What makes the run fail. Drift, landed plans, a broken index, a diagram
+// that has stopped listing its directory and a stale flow region are all
+// things that are wrong. Pairs,
 // orphans, uncovered directories, unresolved source_of_truth entries and the
 // undeclared count are context, and a
 // command that always exits non-zero has an exit code that means nothing.
@@ -968,7 +1019,7 @@ function defects(r) {
     if (!r) return 1;
     return r.drift.length + r.landed.length + r.index.dead.length
         + (r.index.navigation ? 0 : r.index.missing.length)
-        + r.diagrams.length
+        + r.diagrams.length + (r.flows || []).length
         + (r.index.path && !r.index.exists ? 1 : 0);
 }
 
@@ -1044,4 +1095,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, BATCH_PAGES };
+module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, BATCH_PAGES, staleFlows };

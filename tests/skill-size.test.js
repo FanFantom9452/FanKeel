@@ -19,7 +19,7 @@ const CAPS = {
     'fankeel-build': 43900, // raised by the ## 共用介面 table in the split-plan paragraph (11-12 todo-batch C)
     'fankeel-survey': 26600,// raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3), then the nature: bullet (11-10 design-rules-by-nature), then the why.js line in the history lens (11-10 why-and-followup)
     'fankeel-land': 27500, // raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit)
-    'fankeel-audit': 20600, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket)
+    'fankeel-audit': 20800, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows)
     'fankeel-plan': 21600, // raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C)
     'fankeel-verify': 18700,
     'fankeel-design': 17200, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs)

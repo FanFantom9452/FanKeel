@@ -1111,7 +1111,7 @@ fankeel docs-audit — 18 markdown files, tree: flat (implied by the directories
 
 It narrows rather than judges. Nothing mechanical decides that two pages
 disagree; this turns *read all forty documents looking for disagreements* into
-*read these two*. Only drift, landed plans, a broken index and diagrams
+*read these two*. Only drift, landed plans, a broken index, diagrams and stale flow regions
 fail the run — pairs, orphans, uncovered directories, unresolved source_of_truth entries and the undeclared count are true of almost every
 healthy repository, and a command that always exits non-zero has an exit code
 that means nothing.

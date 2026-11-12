@@ -24,7 +24,7 @@ differs.
 
 ## Not a defect
 
-Only the first four rows of the sweep below fail the run. These six read like
+Only the first five rows of the sweep below fail the run. These six read like
 findings and are not — the reasons already live in that table; this is the
 same logic in the shape the other six skills carry.
 
@@ -179,7 +179,7 @@ reading having skipped the file.
 
 ## What the sweep reports
 
-Four sections are defects and the run fails on them. The rest are places a
+Five sections are defects and the run fails on them. The rest are places a
 contradiction could live, which is not evidence that one does.
 
 | Section | Defect | What it means |
@@ -188,6 +188,7 @@ contradiction could live, which is not evidence that one does.
 | **plans look landed** | yes | every file the plan named now exists or git has seen it deleted, and nobody has touched the plan for three days. A plan declaring itself `design-intent` is never judged here — it names files as reading, not as done work, so their existence proves nothing. It is a record, not a plan — offer to archive it |
 | **index** | yes | declared but not written, or entries pointing at nothing, or documents missing from it |
 | **diagrams behind their directory** | yes | a mermaid graph naming most of a directory is claiming to list it, so the files it does not name read as files that do not exist |
+| **stale flow regions** | yes | a generated flow region drifted from `lib/flows.js`. Fixed by `node scripts/flows.js gen <page>`, never by hand |
 | **pairs describing the same code** | no | two reference pages both name the same file and neither defers. This is where single source of truth breaks |
 | **linked from nowhere** | no | reported only when there is no index. Orphan, or the index is the real gap |
 | **directories with no reference document** | no | code nobody wrote a page about — a gap, or deliberately internal. Say which |

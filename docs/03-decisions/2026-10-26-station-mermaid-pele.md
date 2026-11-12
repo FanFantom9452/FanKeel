@@ -26,3 +26,9 @@ last_verified: 2026-10-26
 - 讓 Chartroom 取代 Mermaid：AI 與人得改寫另一種格式，GitHub 上也看不到。
 - 真瀏覽器驗證還沒做：圖的行為只在假 DOM 上測過，標記→送出→`hooks/gate.js` 從沒在真 gate 上跑過，記在 TODO「station 圖需要真瀏覽器驗證」。
 - pele 是 705KB 的壓縮檔，只能靠版本與 sha256 信任；標籤含 `<img onerror>` 這類輸入沒實際探測過。
+
+## 後續（2026-11-12）
+
+- 文件裡的 mermaid 分成兩種。由 `lib/flows.js` 從程式資料生成的四張（`route`、`hooks`、`agents`、`gate`），以 `flow:<name>` 註解開頭、`/flow` 註解收尾的區塊嵌在頁面原位，內容由 `node scripts/flows.js gen <page>` 寫入；手畫的概念圖以 `flow:hand` 區塊包住保留。station 照這一頁的決定畫兩種圖，不分彼此。
+- `scripts/docs-audit.js` 重新生成後與生成區比對，不一致即 defect，訊息附上修正指令；手畫區不比對。
+- `judgements/` 與 `records/` 底下的 mermaid 是當天的紀錄，不加標記、不重生成。
