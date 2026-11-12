@@ -279,6 +279,11 @@ is still written as design's gate report, but build reads the newer plan.md.
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
 
+When the user's answer at the gate widens the scope to a file that already
+exists, write one line per such file into design.md, above its gate block:
+`added at gate: <path>`. Audit's `survey.js --miss` takes those paths out of
+its count, because a file the user brought in was never the survey's to find.
+
 ## Output
 
 ```

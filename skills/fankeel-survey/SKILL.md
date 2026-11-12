@@ -361,6 +361,34 @@ allowed only from the seven-stage default nobody said — a class someone said a
 Nothing declares a file list: the files this task touches are recorded as the
 edits land.
 
+### 6b. Who else reads what you found — `modules:`
+
+The findings name the files the task will change. Their neighbours are the
+files that change with them and that nobody has opened yet: on 2026-11-12,
+judgement 84 found the survey had missed one in most of the tasks it read. List
+them in one call, every finding's path at once:
+
+```
+node <plugin>/scripts/survey.js --neighbours lib/render.js scripts/ledger.js
+```
+
+It prints one `- modules: <path> — not checked` line per direct requirer (tests
+left out) and per `.md` under `skills/`, `agents/` or `docs/01-guide/` that
+names the file, twenty at most and `- modules: +<n> more — not checked` past
+that. Paste them under the findings and give each a verdict: `touched`,
+`not touched — <one reason>`, or leave it `not checked`. These lines do not count toward the 120 words.
+
+```
+- modules: scripts/ledger.js — touched
+- modules: skills/fankeel-build/SKILL.md — not touched — names prefix() only as a command
+- modules: hooks/brief.js — not checked
+```
+
+Before writing the gate, run
+`node <plugin>/scripts/survey.js --check-report .fankeel/build/task-<started>/survey.md`.
+It exits 1 naming every neighbour with no `modules:` line; add those lines and
+run it again. Audit counts what the survey still missed (`survey.js --miss`).
+
 ## The ratchet
 
 One-way. Hidden complexity found mid-task upgrades the route — stop, say so, and

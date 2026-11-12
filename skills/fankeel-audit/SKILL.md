@@ -301,6 +301,17 @@ asked. Once the user picks it:
 rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
 `plan` and `apply` (fankeel-init). Then run `docs-check.js`.
 
+## The survey's miss
+
+Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its one
+line above the findings, as printed: `survey-miss: <n> — <path, …>`. It counts
+the files this task changed that existed when it started and that its survey
+named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
+and every `added at gate:` path in design.md. It blocks nothing. It is the
+measure of the survey's `modules:` check: if two or more of the next eight
+audits print a number above 0, the check is not working and needs another
+approach (docs/90-agent/plans/2026-11-12-survey-module-miss-design.md).
+
 ## Output
 
 ```
