@@ -1,4 +1,4 @@
-// station-ui/src/test-setup.ts — vitest 每個測試檔先跑這裡：每個測試後清掉 render 的東西，
+// station-ui/src/vitest-setup.ts — vitest 每個測試檔先跑這裡：每個測試後清掉 render 的東西，
 // 並補上 jsdom 沒有、Radix Dialog／Vaul／cmdk 會呼叫的瀏覽器 API。
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';

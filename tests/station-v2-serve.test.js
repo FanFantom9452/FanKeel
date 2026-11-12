@@ -83,6 +83,25 @@ test('a name under /station-v2/ other than the three is a 404', () => served(asy
     }
 }));
 
+// V2_ASSETS is a constant, so a missing build is stood in for by swapping `fs.readFileSync` for
+// reads under it, the way tests/station-serve.test.js swaps `station.render` for a missing assets/station/.
+test('with assets/station-v2/ unreadable, /v2 and its assets are a 404 that says to run the build', () => {
+    const real = fs.readFileSync;
+    fs.readFileSync = function (p, ...rest) {
+        if (typeof p === 'string' && path.resolve(p).startsWith(BUILT + path.sep)) {
+            throw Object.assign(new Error('ENOENT: ' + p), { code: 'ENOENT' });
+        }
+        return real.call(this, p, ...rest);
+    };
+    return served(async (get) => {
+        for (const p of ['v2', 'station-v2/app.js']) {
+            const r = await get(p);
+            assert.equal(r.status, 404, p);
+            assert.match(r.text, /not built/, p);
+        }
+    }).finally(() => { fs.readFileSync = real; });
+});
+
 test('/ and /m answer as before and name nothing of v2', () => served(async (get) => {
     const home = await get('');
     assert.equal(home.status, 200);

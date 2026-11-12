@@ -60,7 +60,7 @@ export default defineConfig(({ command }) => ({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test-setup.ts'],
+    setupFiles: ['./src/vitest-setup.ts'],
     include: ['src/**/*.test.tsx'],
   },
 }));
