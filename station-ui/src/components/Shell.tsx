@@ -1,6 +1,9 @@
 // station-ui/src/components/Shell.tsx — 外殼：頂列（mockup data-block shell-header）、側邊導覽（side-nav）、
-// 手機底部分頁列。規則模組的修正：列高 40px、點擊區 44px、safe-area 加在列高之外；主題與鈴鐺在 sm 以上
-// 寫出文字；呼吸燈只閃 3 次；只用邏輯屬性（ms-、border-e、text-start），使用者文字 dir="auto"。
+// 手機底部分頁列。規則模組的修正：列高 40px，coarse pointer 下 44px（min-h，因為 pointer-coarse 排在 md 之後，
+// 寫 h-11 會壓掉 md:h-14），點擊區 44px、safe-area 加在列高之外；主題與鈴鐺在 sm 以上寫出文字；呼吸燈只閃 3 次；
+// 只用邏輯屬性（ms-、border-e、text-start），使用者文字 dir="auto"。
+// md 以上整頁固定 100dvh、只有 main 與側欄各自捲動，側欄就排在頂列（含讀取失敗那條）下面，不靠猜頂列高度的 top-*；
+// 手機的分頁列用 sticky 不用 fixed，自己佔位，main 不用為了讓開它加底部留白。
 import type { ReactNode } from 'react';
 import { Bell, Calendar, DollarSign, FileText, Hexagon, List, Moon, Radio, Search, Settings, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,11 +47,11 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
   const n = waiting.length;
   const nav = PAGES.filter((p) => p.key !== 'settings');
   const settings = PAGES.find((p) => p.key === 'settings');
-  const others = running.slice(0, Math.max(0, 8 - waiting.length));
+  const others = running.slice(0, Math.max(0, 8 - n));
   return (
-    <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="flex h-10 items-center gap-2 px-2 md:h-14 md:gap-4 md:px-4">
+        <div className="flex h-10 items-center gap-2 px-2 pointer-coarse:min-h-11 md:h-14 md:gap-4 md:px-4">
           <a href="/v2" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-semibold sm:justify-start">
             <Hexagon className="size-5" aria-hidden="true" />
             <span className="hidden sm:inline">fankeel</span>
@@ -82,12 +85,12 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
         </div>
         {load.error && (
           <div role="alert" className="border-t bg-destructive/10 px-4 py-2 text-sm">
-            {load.error.why}。{load.error.next}。最後讀到 {readAtLabel(load.readAt)}。
+            {load.error.why}。{load.error.next}。{load.readAt !== null && <>最後讀到 {readAtLabel(load.readAt)}。</>}
           </div>
         )}
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside data-block="side-nav" aria-label="主要導覽" className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col gap-8 overflow-y-auto border-e p-4 md:flex">
+        <aside data-block="side-nav" aria-label="主要導覽" className="hidden w-60 shrink-0 flex-col gap-8 overflow-y-auto border-e p-4 md:flex">
           <nav aria-label="頁面">
             <ul className="flex flex-col gap-1">
               {nav.map((p) => {
@@ -108,7 +111,7 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
           <div className="flex flex-col gap-2">
             <div className="flex px-2 text-xs text-muted-foreground">
               <span>開著的 session</span>
-              <span className="ms-auto tabular-nums">{waiting.length + running.length}</span>
+              <span className="ms-auto tabular-nums">{n + running.length}</span>
             </div>
             <ul className="flex flex-col gap-1">
               {waiting.slice(0, 8).map((c) => (
@@ -141,9 +144,9 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
             </div>
           )}
         </aside>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 md:overflow-y-auto md:p-8">{children}</main>
       </div>
-      <nav aria-label="分頁" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="分頁" className="sticky bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid grid-cols-4">
           <li><a href="/v2" aria-current="page" className={TAB}><Radio className="size-5" aria-hidden="true" />現在</a></li>
           <li><a href="#home-waiting" className={TAB}><Bell className="size-5" aria-hidden="true" />{n > 0 ? '等你 ' + n : '等你'}</a></li>

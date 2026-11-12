@@ -6,7 +6,6 @@ import { parseStation } from './model.js';
  * @typedef {{ why: string, next: string }} Problem
  * @typedef {{ data: any, readAt: number|null, error: Problem|null, loading: boolean }} PollState
  * @typedef {{ loading: boolean, hasData: boolean, error: Problem|null, readAt: number|null }} Load
- * @typedef {{ ok: true, text: string } | { ok: false, status: number }} ReadResult
  */
 
 export const POLL_MS = 3000;

@@ -46,4 +46,18 @@ describe('Shell', () => {
     expect(alert.textContent).toContain('確認 station serve 還在跑');
     expect(alert.textContent).toContain('最後讀到 09:05:07');
   });
+  it('a first read that fails says nothing about when it last read', () => {
+    draw({ load: { loading: false, hasData: false, readAt: null, error: { why: '連不上 station serve', next: '確認 station serve 還在跑' } } });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('確認 station serve 還在跑');
+    expect(alert.textContent).not.toContain('最後讀到');
+  });
+  it('the alert strip sits in the sticky header, and the side nav follows the header in flow rather than at a fixed offset', () => {
+    draw({ load: { ...OK, error: { why: '連不上 station serve', next: '確認 station serve 還在跑' } } });
+    const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
+    expect(header.className).toMatch(/(^|\s)sticky(\s|$)/);
+    expect(header.contains(screen.getByRole('alert'))).toBe(true);
+    const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
+    expect(nav.className).not.toMatch(/(^|\s)(md:)?(sticky|top-\S+)(\s|$)/);
+  });
 });

@@ -28,7 +28,10 @@ test('a failed read keeps the last data and when it was read, and says why and w
     assert.equal(lost.readAt, 1000);
     assert.match(lost.error.why, /連不上 station serve/);
     assert.match(lost.error.next, /station serve/);
-    assert.match(P.step(good, { ok: false, status: 500 }, 4000).error.why, /500/);
+    const failed = P.step(good, { ok: false, status: 500 }, 4000);
+    assert.match(failed.error.why, /500/);
+    assert.equal(failed.data, good.data);
+    assert.equal(failed.readAt, 1000);
     const odd = P.step(good, { ok: true, text: 'not a station' }, 4000);
     assert.equal(odd.data, good.data);
     assert.match(odd.error.why, /window\.STATION/);
