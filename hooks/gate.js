@@ -217,7 +217,7 @@ function preanswerFor(mine, questions, file) {
 // Zero or several marks, several questions, or a judgement's question: asked.
 // away-12: `task.js away` with its pre-answers takes these questions too.
 function handoverFor(mine, questions) {
-    if (!(registry.handedOver(mine) || awayInForce(mine)) ||!Array.isArray(questions) || questions.length !== 1) return null;
+    if (!(registry.handedOver(mine) || awayInForce(mine)) || !Array.isArray(questions) || questions.length !== 1) return null;
     const q = questions[0];
     if (!q || q.multiSelect === true || !Array.isArray(q.options)) return null;
     if (isGate(mine, questions) || backGate(mine, questions)) return null;
