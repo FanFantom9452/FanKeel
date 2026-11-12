@@ -418,8 +418,9 @@ function staleFlows(text) {
 }
 
 // The lines a generated region covers, opening comment to closer. A fence in
-// there names what plugin.json registers, not what a directory holds, so the
-// inventory check leaves it to `staleFlows`.
+// there is what lib/flows.js draws from code data (stages, plugin.json,
+// agents), not what a directory holds, so the inventory check leaves it to
+// `staleFlows`.
 function generatedSpans(text) {
     return flows.regionsIn(text || '').filter((r) => r.name !== 'hand')
         .map((r) => ({ from: r.line, to: r.line + String(r.body).split(/\r?\n/).length + 1 }));
