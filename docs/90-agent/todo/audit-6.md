@@ -8,3 +8,5 @@ link: .fankeel/render.json
 
 來源：2026-11-12 TODO 大批次的 audit（session 605f7e5a）。.fankeel/render.json 沒有任務卡分頁、流程圖、412 px 寬的 ERD 與淺色主題的格，verify 因此只能用別的方式看，無法重拍這些畫面。要做：把這四類格補進 render.json。
 完成條件：render.json 含這四類格，fankeel-render-reviewer 重拍後的處置是 ship。
+
+2026-11-13 patrol D：四格已補進 `.fankeel/render.json`——`s-card`（任務卡分頁）、`docs-flow`（文件閱讀器裡 pipeline.md 的路線圖）、`f-gate-verify-schema-only-light`、`f-gate-verify-schema-only-412`（ERD 只看改到的表，含外鍵相連的表），`tests/render-json-cells.test.js` 守格的形狀。verify 的 fankeel-render-reviewer 重拍拿到 ship 後，verify 跑 `node scripts/todo.js done audit-6` 結案。
