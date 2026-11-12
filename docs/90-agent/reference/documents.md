@@ -220,10 +220,10 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/docs.js:259` 是 `const listed = require('./tracked.js').trackedFiles(root);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
-- `lib/plantasks.js:335` 是 `const found = trackedFiles(root);`
+- `lib/plantasks.js:356` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:101` 是 `const listed = trackedFiles(projectDir);`
-- `scripts/docs-audit.js:428` 是 `const listed = trackedFiles(root);`
-- `scripts/docs-audit.js:468` 是 `const listed = trackedFiles(root);`
+- `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
+- `scripts/docs-audit.js:500` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-check.js:132` 是 `const result = trackedFiles(root);`
 - `scripts/docs-check.js:435` 是 `const result = trackedFiles(root);`
 - `scripts/docs-check.js:606` 是 `const result = trackedFiles(root);`
@@ -418,9 +418,9 @@ counts every status, so a page named nowhere below reads as current.
 ### `orphan`, deliberately empty where an index exists
 
 An orphan is a document under the docs root that no other document links to.
-`scripts/docs-audit.js:721` (`index.exists ? [] :`) reports them only where the project declares no
+`scripts/docs-audit.js:753` (`index.exists ? [] :`) reports them only where the project declares no
 index. Where one exists, the same gap is already reported, and worded better,
-as `missing from the index` (`scripts/docs-audit.js:702` is `if (!linked.has(rel)) index.missing.push(rel);`):
+as `missing from the index` (`scripts/docs-audit.js:734` is `if (!linked.has(rel)) index.missing.push(rel);`):
 an index is a markdown file like any other, so anything it fails to list is
 unreachable regardless of what else in the tree links there. Two names for one
 problem is how a report starts looking longer than it is.
@@ -441,7 +441,7 @@ so the branch that would populate
 built, not a gap in the check.
 
 Orphans never fail a run. `defects()` opens at
-`scripts/docs-audit.js:967` (`function defects(r) {`) and sums drift, landed
+`scripts/docs-audit.js:1019` (`function defects(r) {`) and sums drift, landed
 plans, a broken index and diagrams; `orphans` is not a term in that sum.
 
 ### `binding: true`, seven at most
