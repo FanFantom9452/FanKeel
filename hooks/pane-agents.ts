@@ -183,7 +183,9 @@ export function agentSpend(text: string): Spend | null {
 // ` · ctx 214k · $2.50 ♻×4.7`: the peak in whole k, the cost, and — once the
 // cache writes reach REWRITE_AT times the peak — how many times over the
 // context was written, which is what a cache that expired while the agent
-// waited looks like.
+// waited looks like. REWRITE_AT is lib/rewrite.js's, copied because a mod
+// imports only its siblings, and held equal to it by tests/rewrite.test.js;
+// the retro reads the same figure through `conversation.js --rewrites`.
 export const REWRITE_AT = 1.5
 export function spendLabel(s: Spend): string {
   const ctx = s.peak < 1000 ? String(s.peak) : `${Math.round(s.peak / 1000)}k`
