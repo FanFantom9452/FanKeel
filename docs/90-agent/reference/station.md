@@ -215,7 +215,7 @@ single account, so no other figure carries a share.
 `kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1104`, `root: s.root`) — the raw path, not the
+object (`lib/station.js:1107`, `root: s.root`) — the raw path, not the
 shortened label shown on the row — and `match()` filters on that same field
 (`assets/station/station.js:186`, `s.root !== f.project`) rather than a DOM
 attribute, because every row here is rebuilt from `window.STATION` in the
@@ -224,31 +224,31 @@ below.
 
 A project whose profile sets `station.hide: 'true'` produces no row at
 all — not a greyed-out one, an absent one. The check is one function,
-`hiddenPkeys()` (`lib/station.js:846`, `function hiddenPkeys(model) {`),
+`hiddenPkeys()` (`lib/station.js:849`, `function hiddenPkeys(model) {`),
 and every session under a hidden project is dropped before anything else on
 the page is built from it: `flatten()` is where that happens
-(`lib/station.js:889`, `if (hidden.has(pkeyOf(row))) continue;`), and
+(`lib/station.js:892`, `if (hidden.has(pkeyOf(row))) continue;`), and
 everything the page renders — the facets, the charts, three of the home
 page's four groups — reads `flatten()`'s output rather than the model
 itself, so no view filters a second time. Every aggregation that walks
 `model.registries` instead carries its own check, and a new one has to:
 the live/stale/down counts `write()` returns for the terminal summary
-(`lib/station.js:1358`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
+(`lib/station.js:1362`, `if (hidden.has(s.project ? r.root + '/' + s.project : r.root)) continue;`),
 the sixth card's gate tally
-(`lib/station.js:926`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`),
+(`lib/station.js:929`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1082`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1085`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1091`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1094`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
 outside this file
-(`scripts/station.js:1560`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
+(`scripts/station.js:1563`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:1668`, `hidden by station.hide`), but names none of
+(`scripts/station.js:1671`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
@@ -294,7 +294,7 @@ before this shipped ever will — and even once it exists, a stage whose models
 the price table does not know has no dollar figure, not a figure of zero:
 `costOf` returns `usd: 0` there, and `gather` reads `priced.length` before
 believing it, so an unpriced stage's own `usd` is `null` rather than a silent
-zero (`lib/station.js:698`, `usd: priced ? mine + agents : null`) — the same
+zero (`lib/station.js:699`, `usd: priced ? mine + agents : null`) — the same
 line that folds the session and its agents together rather than pricing the
 parent alone, which is why the ledger's total already matches `cost(s)`'s own
 combined figure, agents included.
@@ -302,13 +302,17 @@ combined figure, agents included.
 ### The session page
 
 A session also opens on a page of its own, `#/s/<id>`, drawn by `FK_SESSION`
-(`assets/station/session-page.js`) in three tabs, 經過, 派工 and 對話
-(`assets/station/session-page.js:173`, `var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')]];`),
+(`assets/station/session-page.js`) in four tabs, 經過, 派工, 對話 and 任務卡
+(`assets/station/session-page.js:287`, `var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')], ['card', loc('spage.tabCard', '任務卡')]];`),
 with 派工 and 對話 drawn by `assets/station/session-dispatch.js` and
 `assets/station/session-talk.js`; a 關卡 link joins them only while the
-session's `gateAt` is set, to `/f/<id>/gate` when served. `#/s/<id>/cost`
+session's `gateAt` is set, to `/f/<id>/gate` when served. 任務卡
+(`#/s/<id>/card`) draws the session's `taskRecord`, which `taskRecordOf`
+in `lib/gatepage.js` reads from `task-<stamp>/` under the records bucket:
+card.md's sections once it is filed, else the stages the registry timed.
+`#/s/<id>/cost`
 opens 經過. 事件, 計畫 and 關卡 stay on the old page
-(`assets/station/station.js:967`, `var SESSION_TABS = ['timeline', 'cost', 'dispatch', 'talk'];`),
+(`assets/station/station.js:968`, `var SESSION_TABS = ['timeline', 'cost', 'dispatch', 'talk', 'card'];`),
 which also draws every tab when the module is missing. The rest of this
 section describes that old page. It had six tabs — 概覽,
 派工, 事件, 對話, 計畫 and 關卡 — and `#/s/<id>/<tab>` opens one directly, with `timeline`,
@@ -367,7 +371,13 @@ plan with each task's fix rounds, the fix, verify-round and ruling totals, and i
 files by kind with each kind's line counts; land its 白話 paragraph first, then
 the commit, what shipped, the suite record's pass and fail beside the report's
 `suite:` line, the cost, the main session's time by stage as a bar with a
-legend from the session's `stages`, and what is still open. Which test files a
+legend from the session's `stages`, and what is still open. Verify draws its
+claims, then `parts.redline` and `parts.erd`, then its check lines. The two
+parts are there only when the profile sets `schema.snapshot`: the redline is
+one row per table the task changed since its base (`lib/schema-redline.js`),
+and the ERD is a `lib/erd.js` diagram per schema with those tables lit,
+pending on the first read and kept in `schema-erd.json` beside the report.
+Which test files a
 suite ran is recorded nowhere — `suite.json`'s `tree` is the directory it ran
 in — so the page shows the command and no file list. A line the parser does
 not recognise is kept under 報告其餘. While the session waits at a survey,
@@ -799,7 +809,7 @@ when the browser can listen, a mic button beside it
 `fkListen` and a second click stops it (`assets/station/station.js:1369`,
 `if (fkRec) { fkRec.stop(); return; }`); what is heard goes into the box and
 the status line `gsay`, and nothing is sent until the send button is pressed
-(`assets/station/station.js:1032`, `Voice fills the box and never sends`). The
+(`assets/station/station.js:1033`, `Voice fills the box and never sends`). The
 gate page draws the same pair in `freeHtml`
 (`assets/station/gate-frame.js:213`, `function freeHtml(st) {`), toggled by
 `micToggle` (`assets/station/gate-frame.js:132`), which fills the box on
@@ -821,7 +831,7 @@ with the 24px resize grip `.fkr` at its bottom left
 (`assets/station/station.css:1125`, `width:min(560px,calc(100vw - 32px))`;
 `assets/station/station.css:1129`, `.fkr{position:sticky;bottom:0;display:block;width:24px;height:24px`).
 A size the person dragged to is still kept as `station.fkBox`
-(`assets/station/station.js:997`, `var FK_BOX_KEY = 'station.fkBox';`).
+(`assets/station/station.js:998`, `var FK_BOX_KEY = 'station.fkBox';`).
 
 On `/m` the four list screens — Session (`#/`), 等你 (`#/ask`), RC 對話 (`#/rc`) and 完成 (`#/done`) —
 share a bottom tab bar of 64px tabs padded by the home indicator,
@@ -903,7 +913,7 @@ them on this page. Every filter from here down narrows what the browser
 draws from data that already arrived: clearing a facet or the search box
 brings a row straight back, because it was in `window.STATION` all along.
 `station.hide` instead runs once, before that, in `flatten()`
-(`lib/station.js:883`, `function flatten(model) {`), which `serialize()`
+(`lib/station.js:886`, `function flatten(model) {`), which `serialize()`
 calls to build `sessions` before any of it reaches the browser (see What
 each row holds, above). There is no view state that could bring a hidden
 project's rows back, because the browser never received them; the only way
@@ -916,13 +926,13 @@ the search box in the top bar matches task, project, session id, registry
 label, model, state, next, the files touched and its notes — AND-ed.
 
 The same box also opens a grouped-results popover about 200 ms after typing
-stops (`assets/station/station.js:1668`, `}, 200)`): `qGroups`
+stops (`assets/station/station.js:1669`, `}, 200)`): `qGroups`
 (`assets/station/search.js:16`, `function qGroups(q) {`) buckets what
 matches into Sessions, 專案 and 文件, up to five rows each with a 看全部 link
 when there are more, and `qDraw`
 (`assets/station/search.js:50`, `function qDraw() {`) draws it with each
 match highlighted. `/` focuses the box from anywhere on the page
-(`assets/station/station.js:1713`, `if (e.key === '/')`), the arrow keys
+(`assets/station/station.js:1714`, `if (e.key === '/')`), the arrow keys
 move the selection, Enter opens what is picked and Esc closes the popover.
 文件 in this popover matches only the paths and buckets the page's own data
 carries. The page bodies are searched on 文件 itself — see
@@ -952,7 +962,7 @@ hidden only on 清單 once a registry there is selected: one that is not gone
 carries the same count on its own card
 (`assets/station/list-page.js:372`, `a corrupt-entry count must`), and a gone
 one has no session files left to count
-(`lib/station.js:779`, `gone: true, unreadable: 0`); everywhere
+(`lib/station.js:782`, `gone: true, unreadable: 0`); everywhere
 else — a project page included, whose own card shows only its registry's
 count — the footer keeps the total, so a corrupt entry is never a click away
 from being found.
@@ -1027,7 +1037,7 @@ read with `stored()`'s try/catch so a `file:` page or private mode with no
 holds the three-state 跟隨系統/淺色/深色 button in the masthead's
 `div.appear` (`id="appear"`, drawn by `drawTheme`); a click cycles it and
 writes the new value
-(`assets/station/station.js:1193`, `store('station.theme', t === 'system' ? null : t);`), and the
+(`assets/station/station.js:1194`, `store('station.theme', t === 'system' ? null : t);`), and the
 stored value is read and set as `data-theme` on `<html>` before the page's
 first paint, so a reader on 深色 never sees a flash of light first
 (`assets/station/station.js:23`, `themeSet(stored('station.theme'));`).
@@ -1105,7 +1115,7 @@ Tokens, active time and waiting ratio follow, also compared with the
 previous range. The sixth does not compare windows at all: it
 names the option-one gate wording most often swapped for another answer,
 `最常被換掉`, with how many times out of how many it was asked beneath it
-(`lib/station.js:917`, `function gateSummary(model, hidden) {`;
+(`lib/station.js:920`, `function gateSummary(model, hidden) {`;
 `assets/station/chart.js:111`, `loc('shared.mostSwapped', '最常被換掉')`).
 An option offered as `verify (Recommended)` or `land（建議）` is counted as
 the bare `verify` or `land`: `bareLabel` strips that suffix from option one
@@ -1113,11 +1123,11 @@ and from the answer before either is compared, so one option is one entry
 however it was dressed. Unlike the other
 five, which all follow the range, it does not move with the range or the search box: it is
 counted once, across every shown session's gate answers
-(`lib/station.js:1100`, `gates: gateSummary(model, hidden),`), not from the
+(`lib/station.js:1103`, `gates: gateSummary(model, hidden),`), not from the
 filtered set that tokens, active time and waiting ratio sum. It walks the model rather than
 `flatten()`'s output, so it takes the hidden set as an argument and skips
 those sessions itself
-(`lib/station.js:926`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`).
+(`lib/station.js:929`, `if (hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))) continue;`).
 While a session's transcript is still there, its source is `lib/detail.js`'s
 own replay; once the transcript is gone, `gateSummary()` falls back to the
 entry's own `gates` (see [registry.md](registry.md)), so this denominator no
@@ -1164,7 +1174,9 @@ grouped 需要注意 and 其他; 分析 is five angles, at
 
 **週報**, `#/weekly`, is `FK_WEEKLY` (`assets/station/weekly-page.js`; design `docs/99-archive/2026-10-27-weekly-skill-design.md`, 監控站整合). The station writes no report — it has no model — so the page holds two blocks. `weekly-copy` shows the `/fankeel-weekly` command with a button that copies it (selecting it instead where the browser gives no clipboard) and says where the next range starts: the day after the newest archived report's end date, or last Friday when there is none. `weekly-list` is the archive, read once a visit from `GET /station/weekly` (below): one row per report, newest end date first, with its range and day count, done and ongoing counts and the projects it covers; a row opens `station/weekly/<until>.html` in the same tab, which the server answers with the bar that leads back here. A written station cannot read the archive, so unserved the list says it needs serve.
 
-A ```mermaid fence in a doc, or in a gate report's rest, is drawn as a diagram by `assets/station/diagram.js` (`FK_DIAGRAM`) rather than shown as code: it can be dragged and zoomed, a 圖/原始碼 toggle flips it to its source, and a diagram that does not parse falls back to that source with the error line. On the gate page a click on a node marks it, and the marked nodes are written as a `標記：` line into the 或寫自己的答案 box (`mark` in `assets/station/gate-frame.js:243`), which the existing answer post sends.
+A ```mermaid fence in a doc, or in a gate report's rest, is drawn as a diagram by `assets/station/diagram.js` (`FK_DIAGRAM`) rather than shown as code: it can be dragged and zoomed, a 圖/原始碼 toggle flips it to its source, and a diagram that does not parse falls back to that source with the error line. On the gate page a click on a node marks it, and the marked nodes are written as a `標記：` line into the 或寫自己的答案 box (`mark` in `assets/station/gate-frame.js:368`), which the existing answer post sends.
+
+A fence inside a generated region of a doc — 以 flow 開頭的註解（後接名稱）開啟、以 /flow 註解關閉, its source written by `node scripts/flows.js gen <page>` from `lib/flows.js` — is drawn the same way; `scripts/docs-audit.js` names a region whose source no longer matches what `lib/flows.js` draws, and leaves a `flow:hand` region, a diagram somebody drew, alone.
 
 `GET /station/doc` answers `text/markdown`, and `404` for a `pkey` no project has or a `path` that is not posix, holds `..`, does not end `.md`, is not tracked in that project (`lib/tracked.js` `trackedFiles`) or is over 512 KB.
 
@@ -1286,7 +1298,7 @@ registry; the footer on both says when it was generated.
 A session under a hidden project produces no `station/detail/<id>.js`
 either, on every one of those four writes. `write()` walks
 `model.registries` directly for this loop rather than through `flatten()`,
-so it carries its own check (`lib/station.js:1434`, `hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))`):
+so it carries its own check (`lib/station.js:1451`, `hidden.has(pkeyOf(Object.assign({ root: r.root }, s)))`):
 hiding a project after its sessions already had a detail file does not
 delete that file, it just stops being rewritten — nothing in `write()`
 removes a file it once wrote.
@@ -1396,7 +1408,7 @@ for the child cannot read the old url as the new one.
 `clearEntry` once per row so the checks are the same list rather than a
 second copy of them. A clean run redirects to `/?cleared=N`, and the reloaded
 page still carries that count
-(`assets/station/station.js:1825`, `w.STATION.cleared = S.cleared`); a
+(`assets/station/station.js:1826`, `w.STATION.cleared = S.cleared`); a
 refusal answers `409` with which rows it refused and why, since a redirect
 has nowhere to say it. It takes the same `force` tick and the same nonce as
 the single-row button. `clearStaleControl` in `assets/station/station.js`
@@ -1504,6 +1516,10 @@ The station has no 導覽 page. `#/tour`, the films it played (`reel`, `promo30`
 `session-page`, `session-dispatch`, `session-talk` and `gate-frame`), the diagram module's
 `diagram.js` and `diagram.css`, the vendored `vendor/pele.js` (pele 1.10.0, MIT, pinned by sha256 in
 `tests/station-diagram.test.js`; `vendor/PELE-LICENSE` beside it is not served), and the phone page's `mobile.js` and `mobile.css`.
+`flows.json` is served too, as `application/json; charset=utf-8` (`TYPES` in
+`scripts/station.js`). `scripts/flows.js` generates it, and `EMITTED` in `lib/station.js` also
+writes it under `station/`; until it exists, it holds the empty shape
+`{"version":1,"route":"","stages":{}}`.
 `SERVED` takes `diagram.js`, `diagram.css` and `vendor/pele.js` from `station.MODULES`
 (`const MODULES = modulesOf(SHELL)`, `lib/station.js:1323`). Any other name under the station path is a 404, so nothing else in the plugin directory is
 reachable by url.
@@ -1533,7 +1549,7 @@ for a session not on this station.
 
 The held `gate` also carries `page`: the gate page route below for the design report's mockup — `lib/gatereport.js` takes `parts.mockup.path` from the report's `spec:` — when that path is an `.html` page under `.fankeel/build/`, and null otherwise (`mockupHref` in `lib/gatepage.js`, called from `phoneModel` in `lib/mobile.js`). The /m 關卡 pane links it when the links it already draws do not include it (`assets/station/mobile.js:1315`). Every url in a gate question, in an option's description and in a chat line that points at 127.0.0.1 or localhost with `.fankeel/build/` in its path is rewritten to the same route (`rewriteLinks`), so a page `scripts/tune.js` printed for this machine opens on a phone too; any other url is left as written.
 
-`GET /station/page/<session>/<path>` serves the gate's mockup page and the files it loads, so a paired phone on the tailnet can open what `scripts/tune.js` serves on 127.0.0.1 only (`lib/gatepage.js`, docs/90-agent/todo/phone-html-2.md). `<session>` is a session id (`[0-9A-Za-z-]+`) and `<path>` the file's path from that session's project root, each segment percent-encoded (`pagePath`), so a relative link in the page resolves to the file it names on disk. The root is the one of the registry that holds the session, never taken from the request. Under `.fankeel/build/` the route serves html, css and the image and font types in `TYPES`; elsewhere in the project only a `.css`, and none in a hidden directory or node_modules; a path with a backslash or a NUL, or one that leaves the root through `..` or a symlink, is out (`pageFile`). Anything refused is 404 `no such page for that session`. The answer carries `content-security-policy: script-src 'none'` (`CSP`), `x-content-type-options: nosniff` and `cache-control: no-store`: the page is view only, so it has no tune overlay and a mockup's own script never runs with a paired phone's cookie. `remote.policy` has no row for the route, so through the tailnet it is `device` — 401 without a paired phone's cookie — and from this machine it is answered as it is.
+`GET /station/page/<session>/<path>` serves the gate's mockup page and the files it loads, so a paired phone on the tailnet can open what `scripts/tune.js` serves on 127.0.0.1 only (`lib/gatepage.js`, docs/90-agent/todo/phone-html-2.md). `<session>` is a session id (`[0-9A-Za-z-]+`) and `<path>` the file's path from that session's project root, each segment percent-encoded (`pagePath`), so a relative link in the page resolves to the file it names on disk. The root is the one of the registry that holds the session, never taken from the request. Under `.fankeel/build/` the route serves html, css and the image and font types in `TYPES`; elsewhere in the project a `.css`, and none in a hidden directory or node_modules, a judgement's `.html` in a `judgements` directory, and a task record's `.md` directly in `task-<stamp>/` under the records bucket, as `text/plain`; a path with a backslash or a NUL, or one that leaves the root through `..` or a symlink, is out (`pageFile`). Anything refused is 404 `no such page for that session`. The answer carries `content-security-policy: script-src 'none'` (`CSP`), `x-content-type-options: nosniff` and `cache-control: no-store`: the page is view only, so it has no tune overlay and a mockup's own script never runs with a paired phone's cookie. `remote.policy` has no row for the route, so through the tailnet it is `device` — 401 without a paired phone's cookie — and from this machine it is answered as it is.
 
 The phone acts on a session with `POST
 /phone/attach`, `POST /phone/detach` and `POST /phone/say` (`root`, `id`, and

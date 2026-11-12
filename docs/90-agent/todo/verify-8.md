@@ -2,9 +2,14 @@
 label: verify
 title: schema 視圖：ERD 切換與 diff
 description: schema 唯讀 ERD（可逐 schema 切換）加 verify gate 紅線 diff；快照只讀 git，不連資料庫
-state: ready
+state: done
 link: skills/fankeel-verify/SKILL.md
 timing: after: 第一個動到 alembic/versions 的 fankeel 任務
+done:
+  at: 2026-11-12
+  sha: 2b0bceacd
+  disposition: done
+  session: 605f7e5a-5c45-454d-8d83-d94b819655f8
 ---
 
 來源：docs/90-agent/judgements/2026-11-08-db-design-visual-diff.md §六、§十一。完整標題：schema 紅線：verify gate 列出任務改了哪些表。優先度低，使用者原話「如果有天」，第一個動到 alembic/versions 的任務就是自然時機。
@@ -22,3 +27,17 @@ timing: after: 第一個動到 alembic/versions 的 fankeel 任務
 Trovara 側另案，不在本 repo 做：backend 的 gen_data_dictionary.py 要加 --jsonl 輸出（約 30 行）。這是在 Trovara 上試用的前置條件。
 
 方向：使用者希望 fankeel 後期可以是一整套完整的東西（「後期可以是一個一整套完整的東西」），這一項是那個方向的其中一塊。
+
+## 完成紀錄
+
+verify 的 gate 頁有 schema 紅線、diff 與 ERD 切換；真瀏覽器渲染另開條目追。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-12-605f7e5a)
+
+- commit ad8681f2b
+- commit dedf34340
+- commit 439f5ecac
+- commit b0ec41abc
+- commit bc1fd43f5
+- commit 42a83b4ac
+- commit 2bb0dcd23
+- commit 2b0bceacd
+- commit 326a05379

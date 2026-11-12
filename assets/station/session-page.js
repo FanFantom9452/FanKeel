@@ -26,6 +26,53 @@
         'spage.tabRun': 'Timeline',
         'spage.tabDisp': 'Dispatch',
         'spage.tabTalk': 'Talk',
+        'spage.tabCard': 'Task card',
+        'spage.cd': 'Task card',
+        'spage.cdMin': '{m} min',
+        'spage.cdHour': '{h} h',
+        'spage.cdHourMin': '{h} h {m} min',
+        'spage.cdSpan': '{a} to {b}',
+        'spage.cdStops': '{n} stages',
+        'spage.cdTotal': '{d} in all',
+        'spage.cdIc': '{n} intercepts on the way',
+        'spage.cdNoIc': 'No intercepts on the way',
+        'spage.cdSplit': ' tasks split out',
+        'spage.cdNoSplit': ' tasks: known after plan',
+        'spage.cdCommits': ' commits',
+        'spage.cdFiles': ' files changed',
+        'spage.cdOff': 'Opens once serve is running',
+        'spage.cdNoRep': 'This stage has not written its report yet',
+        'spage.cdReport': 'Report',
+        'spage.cdRepAria': 'Report: reopen the {st} report',
+        'spage.cdAnsFile': 'Answer file',
+        'spage.cdAnsAria': 'Answer file: reopen the {st} gate answer',
+        'spage.cdFull': 'Show all',
+        'spage.cdLess': 'Collapse',
+        'spage.cdMore': '{n} more answers',
+        'spage.cdNoGate': 'No gate yet',
+        'spage.cdRun': 'Running',
+        'spage.cdNoCm': 'No commit yet',
+        'spage.cdNoCmWhy': 'Once build starts committing, they are listed here newest first.',
+        'spage.cdMoreCm': 'Show the other {n} commits',
+        'spage.cdNoFiles': 'No file changed yet',
+        'spage.cdNoFilesWhy': 'Once commits come in, the changed files are listed by directory.',
+        'spage.cdRoot': '(root)',
+        'spage.cdNFiles': '{n} files',
+        'spage.cdLoading': 'Reading the task card',
+        'spage.cdErr': 'The task\'s records could not be read.',
+        'spage.cdRetry': 'Read again',
+        'spage.cdRetryOff': 'serve has stopped; reconnect to read the records again',
+        'spage.cdUsdPart': 'Leaves out {n} stages whose cost is unknown',
+        'spage.cdMinPart': 'Leaves out {n} stages whose time is unknown',
+        'spage.cdStage': 'Stage',
+        'spage.cdDurCol': 'Time',
+        'spage.cdAnsCol': 'Gate answer',
+        'spage.cdSum': 'Total',
+        'spage.cdAsk': 'Asked',
+        'spage.cdDecide': 'Decided',
+        'spage.cdNoDecide': 'Nothing yet: written here once the design gate is answered.',
+        'spage.cdEach': 'Each stage',
+        'spage.cdFilesH': 'Files changed',
         'spage.gate': 'Gate',
         'spage.run': 'Timeline',
         'spage.axis': 'Each stage on one scale',
@@ -143,11 +190,14 @@
 
     // The stages the registry timed, in the order entered: the window, the
     // gate waits inside it (`waited`, never more than the window), the rest of
-    // it as 做事, and what the stage cost (main and agents together).
+    // it as 做事, and what the stage cost (main and agents together). `paid` is
+    // that cost as the registry has it, null when no model of the stage was
+    // priced: the bars read an unknown as 0, the 任務卡 says it is unknown.
     function stagesOf(s) {
         return ((s && s.stages) || []).filter(function (g) { return num(g.from) && num(g.to) && g.to >= g.from; }).map(function (g) {
             var span = g.to - g.from, wait = Math.min(span, num(g.waited) && g.waited > 0 ? g.waited : 0);
-            return { stage: g.stage, from: g.from, to: g.to, span: span, wait: wait, work: span - wait, usd: num(g.usd) && g.usd > 0 ? g.usd : 0 };
+            return { stage: g.stage, from: g.from, to: g.to, span: span, wait: wait, work: span - wait, usd: num(g.usd) && g.usd > 0 ? g.usd : 0,
+                paid: num(g.usd) ? g.usd : null };
         });
     }
     // The registry keeps a stage's first and last touch only, so a backtrack
@@ -234,7 +284,7 @@
     }
     function tabs(s, tab, serve) {
         var k = kit();
-        var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')]];
+        var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')], ['card', loc('spage.tabCard', '任務卡')]];
         var gate = s.gateAt ? '<a class="out" data-block="session-gate-link" href="' + (serve ? '/f/' + encodeURIComponent(s.id) + '/gate' : k.sessionHash(s.id, 'gate')) + '">'
             + k.icon('gate') + loc('spage.gate', '關卡') + '</a>' : '';
         return '<nav class="ss-tabs" data-block="session-tabs" aria-label="' + loc('spage.tabs', '分頁') + '"><div class="subtabs" role="tablist">'
@@ -574,12 +624,12 @@
     }
     // Served, the 3 s poll reads the ledger again, so the button only says it is waiting
     // for it (icRetrying); a static page cannot read again, and says why beside it.
-    function icRetry(o) {
-        var label = loc('spage.icRetry', '重新讀取日誌');
+    function retryBtn(o, label, off, why) {
         if (o.serve) return '<button type="button" class="btn ic-retry" data-ic-retry="1">' + label + '</button>';
-        return '<button type="button" class="btn ic-retry" data-ic-retry="1" disabled aria-describedby="ic-off-why">' + label + '</button>'
-            + '<span class="ic-off" id="ic-off-why">' + loc('spage.icOff', 'serve 已停，連上後才能重新讀取') + '</span>';
+        return '<button type="button" class="btn ic-retry" data-ic-retry="1" disabled aria-describedby="' + why + '">' + label + '</button>'
+            + '<span class="ic-off" id="' + why + '">' + off + '</span>';
     }
+    function icRetry(o) { return retryBtn(o, loc('spage.icRetry', '重新讀取日誌'), loc('spage.icOff', 'serve 已停，連上後才能重新讀取'), 'ic-off-why'); }
     function icWhen(at, multi) {
         var t = Date.parse(at);
         return isFinite(t) ? (multi ? md(t) + ' ' : '') + hm(t) : '—';
@@ -632,6 +682,158 @@
             b.textContent = was;
         }, 4000);
     }
+    // ---- 任務卡 (todo-batch design §4; mockup .fankeel/build/2026-11-12-todo-batch/mockup.html, block task-card-tab) ----
+    // `s.taskRecord` is lib/gatepage.js taskRecordOf: absent before the data carries it
+    // (a skeleton), `error` when the records directory could not be read, null when
+    // nothing is filed yet. With a card.md the rows are its 各站; without one they are
+    // the stages the registry timed, so a task mid-route has the tab too. Times are
+    // dates and minutes only, never a clock time (design §4 第三個 bullet).
+    var CD_OPEN = {}, CD_SHOW_C = 10;
+    function ymd(ms) { return new Date(ms).getFullYear() + '-' + md(ms); }
+    function cdDur(m) {
+        if (m < 60) return loc('spage.cdMin', '{m} 分', { m: m });
+        var h = Math.floor(m / 60), r = m % 60;
+        return r ? loc('spage.cdHourMin', '{h} 小時 {m} 分', { h: h, m: r }) : loc('spage.cdHour', '{h} 小時', { h: h });
+    }
+    function cdStops(s, rec) {
+        var c = rec && rec.card, files = (rec && rec.files) || [];
+        if (c && c.stops && c.stops.length) return c.stops.map(function (x) {
+            return { stage: x.stage, date: x.date, mins: num(x.mins) ? x.mins : null, usd: num(x.usd) ? x.usd : null,
+                report: x.report && files.indexOf(x.report) >= 0 ? x.report : null, run: false };
+        });
+        return stagesOf(s).map(function (g) {
+            var run = s.state === 'live' && g.stage === s.stage;
+            return { stage: g.stage, date: ymd(g.from), mins: run ? null : Math.round(g.span / 60000), usd: g.paid,
+                report: files.indexOf(g.stage + '.md') >= 0 ? g.stage + '.md' : null, run: run };
+        });
+    }
+    function cdMins(st) { return st.reduce(function (n, x) { return n + (x.mins || 0); }, 0); }
+    // A cost or a time the records do not carry stays unknown: the totals add the
+    // known ones and say how many they leave out, rather than read as the whole.
+    function cdUsd(st) { return st.reduce(function (n, x) { return n + (x.usd === null ? 0 : x.usd); }, 0); }
+    function cdUnknown(st, f) { return st.filter(function (x) { return x[f] === null && !x.run; }).length; }
+    function cdUsdPart(st) {
+        var n = cdUnknown(st, 'usd');
+        return n ? ' title="' + esc(loc('spage.cdUsdPart', '不含 {n} 站不明的花費', { n: n })) + '"' : '';
+    }
+    function cdMinPart(st) {
+        var n = cdUnknown(st, 'mins');
+        return n ? ' title="' + esc(loc('spage.cdMinPart', '不含 {n} 站不明的時間', { n: n })) + '"' : '';
+    }
+    function cdHref(s, rec, file, serve) {
+        return serve && rec && rec.dir && file ? '/station/page/' + encodeURIComponent(s.id) + '/' + rec.dir + '/' + encodeURIComponent(file) : null;
+    }
+    function cdHead(st) {
+        var when = '';
+        if (st) {
+            var part = cdMinPart(st), total = loc('spage.cdTotal', '共 {d}', { d: cdDur(cdMins(st)) });
+            var days = st.map(function (x) { return x.date; }).filter(Boolean).sort();
+            when = '<span class="tcd-when">' + (days.length ? esc(days[0] === days[days.length - 1] ? days[0]
+                : loc('spage.cdSpan', '{a} 至 {b}', { a: days[0], b: days[days.length - 1] })) + ' · ' : '')
+                + loc('spage.cdStops', '{n} 站', { n: st.length }) + ' · ' + (part ? '<span' + part + '>' + total + '</span>' : total) + '</span>';
+        }
+        return '<div class="dcard-h">' + kit().icon('list') + '<b>' + loc('spage.cd', '任務卡') + '</b>' + when + '</div>';
+    }
+    function cdCounts(s, c, st) {
+        var ic = c && num(c.intercepts) ? c.intercepts : s.intercepts && num(s.intercepts.total) ? s.intercepts.total : 0;
+        var li = function (v, lab, na) { return '<li' + (na ? ' class="na"' : '') + '><b>' + v + '</b>' + lab + '</li>'; };
+        return '<ul class="pv-counts"><li class="key"' + cdUsdPart(st) + '><b>' + kit().usd(cdUsd(st), true) + '</b><span>' + loc('spage.cost', '花費') + '</span><small>'
+            + (ic ? loc('spage.cdIc', '途中攔截 {n} 次', { n: ic }) : loc('spage.cdNoIc', '途中沒有攔截')) + '</small></li>'
+            + (c && num(c.split) ? li(c.split, loc('spage.cdSplit', '個拆出的任務')) : li('–', loc('spage.cdNoSplit', '個任務：plan 後才知道'), true))
+            + li(c ? c.commits.length : 0, loc('spage.cdCommits', '個 commit')) + li(c ? c.files.length : 0, loc('spage.cdFiles', '個改了的檔')) + '</ul>';
+    }
+    // A report or answer file: a link once served, else named and disabled with why.
+    function cdLink(s, rec, file, serve, label, aria, why) {
+        var h = cdHref(s, rec, file, serve);
+        if (h) return '<a class="tcd-rep" href="' + esc(h) + '" aria-label="' + esc(aria) + '">' + label + '</a>';
+        return '<a class="tcd-rep" role="link" aria-disabled="true" title="' + esc(file ? loc('spage.cdOff', 'serve 啟動後才能開') : why) + '">' + label + '</a>';
+    }
+    function cdRow(s, rec, x, i, serve) {
+        var a = rec && rec.answers ? rec.answers[x.stage] : null, id = 'cd-' + s.id + '-a' + i, open = Boolean(CD_OPEN[id]);
+        var ansFile = rec && (rec.files || []).indexOf(x.stage + '-answer.md') >= 0 ? x.stage + '-answer.md' : null;
+        var full = loc('spage.cdFull', '展開全文');
+        var ans = a ? '<div class="tcd-aw" id="' + esc(id) + '"><b>' + esc(a.head) + '</b>' + esc(a.answer) + '</div><div class="tcd-am">'
+                + (a.answer.length > 40 ? '<button type="button" class="tcd-more" data-tcd-more="ans" data-label="' + esc(full) + '" aria-controls="' + esc(id) + '" aria-expanded="' + open + '">'
+                    + (open ? loc('spage.cdLess', '收合') : full) + '</button>' : '')
+                + (a.more ? '<small>' + loc('spage.cdMore', '另 {n} 次回答', { n: a.more }) + '</small>' : '')
+                + (ansFile ? cdLink(s, rec, ansFile, serve, loc('spage.cdAnsFile', '回答原檔'), loc('spage.cdAnsAria', '回答原檔：重開 {st} 的關卡回答', { st: x.stage }), '') : '') + '</div>'
+            : '<span class="tcd-dash">' + loc('spage.cdNoGate', '還沒到關卡') + '</span>';
+        return '<tr style="--c:var(--st-' + esc(x.stage) + ')"><td class="nm"><span class="tcd-nm"><span class="tcd-dot" aria-hidden="true"></span>' + esc(x.stage) + '</span></td>'
+            + '<td class="r dur' + (x.run ? ' run' : '') + '">' + (x.run ? loc('spage.cdRun', '進行中') : x.mins === null ? '—' : cdDur(x.mins)) + '</td>'
+            + '<td class="ans' + (open ? ' open' : '') + '">' + ans + '</td>'
+            + '<td class="r cost">' + (x.usd === null ? '—' : kit().usd(x.usd, true)) + '</td>'
+            + '<td class="rep">' + cdLink(s, rec, x.report, serve, loc('spage.cdReport', '報告'), loc('spage.cdRepAria', '報告：重開 {st} 的報告', { st: x.stage }),
+                loc('spage.cdNoRep', '這站還沒寫出報告')) + '</td></tr>';
+    }
+    function cdTable(s, rec, st, serve) {
+        if (!st.length) return '<p class="tcd-none">' + loc('spage.noStages', '沒有一站有計時') + '</p>';
+        return '<table class="t tcd-st"><thead><tr><th scope="col">' + loc('spage.cdStage', '站') + '</th><th scope="col" class="r">' + loc('spage.cdDurCol', '耗時') + '</th><th scope="col">'
+            + loc('spage.cdAnsCol', '關卡回答') + '</th><th scope="col" class="r">' + loc('spage.cost', '花費') + '</th><th scope="col">' + loc('spage.cdReport', '報告') + '</th></tr></thead><tbody>'
+            + st.map(function (x, i) { return cdRow(s, rec, x, i, serve); }).join('') + '</tbody>'
+            + (st.length > 1 ? '<tfoot><tr><td class="nm">' + loc('spage.cdSum', '合計') + '</td><td class="r dur"' + cdMinPart(st) + '>' + cdDur(cdMins(st)) + '</td><td class="ans"></td><td class="r cost"' + cdUsdPart(st) + '>'
+                + kit().usd(cdUsd(st), true) + '</td><td class="rep"></td></tr></tfoot>' : '') + '</table>';
+    }
+    function cdCommits(s, c) {
+        var list = c ? c.commits : [], id = 'cd-' + s.id + '-cm';
+        if (!list.length) return '<p class="tcd-none"><b>' + loc('spage.cdNoCm', '還沒有 commit') + '</b>' + loc('spage.cdNoCmWhy', 'build 站開始提交後，這裡由新到舊逐個列出。') + '</p>';
+        var open = Boolean(CD_OPEN[id]), rest = loc('spage.cdMoreCm', '展開其餘 {n} 個 commit', { n: list.length - CD_SHOW_C });
+        return '<ol class="tcd-cm' + (open ? ' open' : '') + '" id="' + esc(id) + '">' + list.map(function (x, i) {
+            return '<li tabindex="0"' + (i >= CD_SHOW_C ? ' class="rest"' : '') + '><code>' + esc(x.sha) + '</code><span title="' + esc(x.subject) + '">' + esc(x.subject) + '</span></li>';
+        }).join('') + '</ol>' + (list.length > CD_SHOW_C ? '<p><button type="button" class="tcd-more" data-tcd-more="cm" data-label="' + esc(rest) + '" aria-controls="' + esc(id) + '" aria-expanded="' + open + '">'
+            + (open ? loc('spage.cdLess', '收合') : rest) + '</button></p>' : '');
+    }
+    function cdGroups(files) {
+        var g = {};
+        files.forEach(function (f) {
+            var p = String(f).split('/'), key = p.length > 1 ? p[0] + '/' : '';
+            (g[key] = g[key] || []).push(p.length > 1 ? p.slice(1).join('/') : String(f));
+        });
+        return Object.keys(g).map(function (key) { return [key, g[key]]; }).sort(function (a, b) { return b[1].length - a[1].length || a[0].localeCompare(b[0]); });
+    }
+    function cdTree(c) {
+        var files = c ? c.files : [], k = kit();
+        if (!files.length) return '<p class="tcd-none"><b>' + loc('spage.cdNoFiles', '還沒改檔') + '</b>' + loc('spage.cdNoFilesWhy', 'commit 進來後，依目錄列出改了哪些檔。') + '</p>';
+        return '<div class="tcd-tree">' + cdGroups(files).map(function (g) {
+            return '<details data-key="cd-' + esc(g[0]) + '"' + (g[1].length <= 8 ? ' open' : '') + '><summary>' + k.icon('chev') + esc(g[0] || loc('spage.cdRoot', '（根目錄）'))
+                + '<small>' + loc('spage.cdNFiles', '{n} 檔', { n: g[1].length }) + '</small></summary><ul>'
+                + g[1].map(function (f) { var i = f.lastIndexOf('/'); return '<li>' + (i > 0 ? '<i>' + esc(f.slice(0, i + 1)) + '</i>' : '') + esc(f.slice(i + 1)) + '</li>'; }).join('') + '</ul></details>';
+        }).join('') + '</div>';
+    }
+    function cdSkel() {
+        var row = '<div class="row"><i class="w80"></i><i></i><i class="w60"></i><i></i><i></i></div>';
+        return cdHead(null) + '<div class="tcd-skel" aria-hidden="true"><div class="tcd-top"><div class="blk"><i class="w30"></i><i class="w80"></i><i class="w30"></i><i class="w60"></i></div>'
+            + '<div class="blk"><i class="num"></i><i class="num"></i></div></div><div class="blk tcd-skr">' + row + row + row + row + '</div></div>'
+            + '<p class="hm-sr" role="status">' + loc('spage.cdLoading', '讀取任務卡') + '</p>';
+    }
+    function cardTab(s, o) {
+        o = o || {};
+        var rec = s.taskRecord, top = '<section class="dcard tcd" data-block="session-card" aria-label="' + loc('spage.cd', '任務卡') + '"';
+        if (rec === undefined) return top + ' data-state="loading" aria-busy="true">' + cdSkel() + '</section>';
+        if (rec && rec.error) {
+            return top + ' data-state="error">' + cdHead(null) + '<div class="ic-err" role="alert"><p><b>' + loc('spage.cdErr', '讀不到這個任務的紀錄。') + '</b><code>' + esc(rec.dir) + '</code> '
+                + esc(rec.error) + '</p><span class="ic-act">' + retryBtn(o, loc('spage.cdRetry', '重新讀取'), loc('spage.cdRetryOff', 'serve 已停，連上後才能重新讀取紀錄'), 'cd-off-why') + '</span></div></section>';
+        }
+        var c = rec && rec.card, st = cdStops(s, rec);
+        return top + ' data-state="' + (c ? 'card' : 'live') + '">' + cdHead(st)
+            + '<div class="tcd-top"><dl class="tcd-ask"><div><dt>' + loc('spage.cdAsk', '要求') + '</dt><dd>' + esc((c && c.ask) || s.task || loc('spage.unnamed', '（未命名）')) + '</dd></div>'
+            + '<div><dt>' + loc('spage.cdDecide', '決定') + '</dt><dd' + (c && c.decide ? '>' + esc(c.decide) : ' class="none">' + loc('spage.cdNoDecide', '還沒有：design 關卡回答後寫在這裡。')) + '</dd></div></dl>'
+            + cdCounts(s, c, st) + '</div>'
+            + '<div><h3 class="tcd-sub">' + loc('spage.cdEach', '每一站') + ' <small>' + st.length + '</small></h3>' + cdTable(s, rec, st, o.serve) + '</div>'
+            + '<div class="tcd-cols"><section><h3 class="tcd-sub">commit <small>' + (c ? c.commits.length : 0) + '</small></h3>' + cdCommits(s, c) + '</section>'
+            + '<section><h3 class="tcd-sub">' + loc('spage.cdFilesH', '改了的檔') + ' <small>' + (c ? c.files.length : 0) + '</small></h3>' + cdTree(c) + '</section></div></section>';
+    }
+    // 展開全文 / 展開其餘: the open state is kept in CD_OPEN by the list or answer it
+    // controls, so the 3 s redraw draws it open again.
+    function cdToggle(b) {
+        var id = b.getAttribute('aria-controls'), open = b.getAttribute('aria-expanded') !== 'true';
+        CD_OPEN[id] = open;
+        b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        b.textContent = open ? loc('spage.cdLess', '收合') : b.getAttribute('data-label');
+        var el = doc && doc.getElementById ? doc.getElementById(id) : null;
+        if (!el) return;
+        if (b.getAttribute('data-tcd-more') === 'cm') { if (el.classList) el.classList.toggle('open', open); }
+        else if (el.parentNode && el.parentNode.classList) el.parentNode.classList.toggle('open', open);
+    }
     // ---- what landed ----
     // The newest plan the session claimed that has tasks (`detail.tasksOf`).
     function planOf(x) {
@@ -673,6 +875,8 @@
             if (!t) return;
             var rb = t.closest('[data-ic-retry]');
             if (rb) { icRetrying(rb); return; }
+            var more = t.closest('[data-tcd-more]');
+            if (more) { cdToggle(more); return; }
             if (t.closest('[data-sl-open]')) { OPEN = true; show(); return; }
             if (t.closest('[data-sl-close]')) {
                 var d = doc.getElementById('sl-dlg');
@@ -684,7 +888,7 @@
     function page(s, x, o) {
         o = o || {};
         listen();
-        var tab = o.tab === 'dispatch' || o.tab === 'talk' ? o.tab : 'timeline';
+        var tab = o.tab === 'dispatch' || o.tab === 'talk' || o.tab === 'card' ? o.tab : 'timeline';
         var body;
         // A rewrite to another session or tab drops the zone with no blur: what it held
         // would steal the focus on the next chart and leave the tooltip up on the body.
@@ -696,6 +900,7 @@
         }
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : detailBlock(s, 'tally');
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
+        else if (tab === 'card') body = cardTab(s, o);
         else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + icCard(s, o) + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);
         // the chart needs its width, which it has once station.js has put the page in
@@ -703,7 +908,7 @@
         return '<div class="ssp" data-block="session-page">' + head(s, x, o) + tabs(s, tab, o.serve) + body + '</div>';
     }
 
-    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, icCard: icCard, EN: EN };
+    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, icCard: icCard, cardTab: cardTab, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_SESSION = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));

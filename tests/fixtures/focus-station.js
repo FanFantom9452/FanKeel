@@ -19,6 +19,12 @@
 //         (views with "›" badges: breadcrumbs, jump menu, legend).          /f/<id>/gate
 //   LANES the same with tests/fixtures/lanes-fork.board (lane heads, a fork). The gate page
 //         draws only a session's first board by name, so each board gets its own session.
+//   SCHEMA, SCHEMA-PENDING, SCHEMA-ERROR, SCHEMA-EMPTY  verify gates in a second project, a git repo whose
+//         profile sets schema.snapshot (one profile per project, so VERIFY above keeps no redline): the snapshot
+//         is tests/fixtures/schema/gate-before.jsonl at 08:00 and gate-after.jsonl at 09:30, the working tree's.
+//         SCHEMA's redline and ERD are laid out before the station serves; SCHEMA-PENDING's layout can never be
+//         saved, so it stays pending; SCHEMA-ERROR's saved layout is an error; SCHEMA-EMPTY started after 09:30,
+//         so nothing changed and the ERD is empty.                                    /f/<id>/gate
 // The ids are fixed, so .fankeel/render.json can name the pages. Prints the ids, then the /m url.
 // The phone gate screen's diagram needs a wait before it draws, which render.json pages cannot declare, so it
 // is shot by hand, and so is the photo chat (a --config shot of a /m page that waits on fetch came out blank): the
@@ -30,6 +36,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { execFileSync } = require('node:child_process');
 const PLAIN = require('../plain-fixture.js');
 const registry = require('../../lib/registry.js');
 const profile = require('../../lib/profile.js');
@@ -51,6 +58,10 @@ const IDS = {
     plan: 'f0c05000-0000-4000-8000-000000000006',
     verify: 'f0c05000-0000-4000-8000-000000000007',
     audit: 'f0c05000-0000-4000-8000-000000000008',
+    schema: 'f0c05000-0000-4000-8000-000000000009',
+    schemaPending: 'f0c05000-0000-4000-8000-000000000010',
+    schemaError: 'f0c05000-0000-4000-8000-000000000011',
+    schemaEmpty: 'f0c05000-0000-4000-8000-000000000012',
 };
 const SLUG = 'fankeel-focus-fixture';
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -115,22 +126,23 @@ function seed(base) {
     fs.mkdirSync(path.join(root, 'docs', 'plans'), { recursive: true });
     fs.copyFileSync(PLAN, path.join(root, 'docs', 'plans', 'x.md'));
     fs.copyFileSync(path.join(__dirname, 'gate-plan.md'), path.join(root, 'docs', 'plans', 'gate-plan.md'));
-    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString() }) + '\n');
+    const db = path.join(base, 'db-ws');
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(root)]: new Date().toISOString(), [path.resolve(db)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     const handoff = require('../../lib/handoff.js');
     const until = Date.now() + 24 * 3600e3;
-    const mk = (id, task, extra) => {
+    const mk = (id, task, extra, at = root) => {
         const data = Object.assign({ active: true, task, stage: 'survey', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], claims: ['docs/plans/x.md'],
             started: '2026-10-30T09:00:00.000Z', updated: new Date().toISOString(), moves: [['survey', 1]], configDir: cfg }, extra);
-        registry.writeSession(root, id, data);
+        registry.writeSession(at, id, data);
         return data;
     };
-    const held = (id, data, stage = 'survey', report = REPORT, questions = QUESTIONS, next = 'Design') => {
-        const dir = handoff.dirFor(root, data);
+    const held = (id, data, stage = 'survey', report = REPORT, questions = QUESTIONS, next = 'Design', at = root) => {
+        const dir = handoff.dirFor(at, data);
         fs.mkdirSync(dir, { recursive: true });
         // The gate page draws its pick buttons and its AI-decisions block from the report's own `json gate` fence (lib/handoff.js readGate).
         fs.writeFileSync(path.join(dir, stage + '.md'), report + '\n```json gate\n' + JSON.stringify({ questions, next, plain: PLAIN }) + '\n```\n');
-        fs.writeFileSync(handoff.pendingPath(root, data, stage), JSON.stringify({ questions, until, at: Date.now() - 60e3 }) + '\n');
+        fs.writeFileSync(handoff.pendingPath(at, data, stage), JSON.stringify({ questions, until, at: Date.now() - 60e3 }) + '\n');
     };
     held(IDS.gate, mk(IDS.gate, '畫面驗證用：沒有背景指令的關卡'));
     held(IDS.shell, mk(IDS.shell, '畫面驗證用：有背景指令的關卡'));
@@ -149,6 +161,31 @@ function seed(base) {
         const data = mk(id, '畫面驗證用：' + stage + ' 關卡', { stage, started, route: st.route, moves: [[stage, 1]] });
         held(id, data, stage, st.report, stageQuestions(stage, st.next), st.next);
     });
+    // SCHEMA*: the second project, a git repo whose two commits carry the snapshot before and after.
+    registry.ensureLayout(db);
+    const gitEnv = (at) => Object.assign({}, process.env, { GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+        GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid', GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at });
+    const git = (at, ...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd: db, env: gitEnv(at), windowsHide: true, stdio: 'ignore' });
+    const snap = path.join(db, 'db', 'schema.jsonl');
+    fs.mkdirSync(path.dirname(snap), { recursive: true });
+    git('2026-10-30T08:00:00Z', 'init', '-q');
+    for (const [at, file] of [['2026-10-30T08:00:00Z', 'gate-before.jsonl'], ['2026-10-30T09:30:00Z', 'gate-after.jsonl']]) {
+        fs.copyFileSync(path.join(__dirname, 'schema', file), snap);
+        git(at, 'add', 'db/schema.jsonl');
+        git(at, 'commit', '-q', '-m', file);
+    }
+    fs.mkdirSync(path.dirname(profile.projectFile(db)), { recursive: true });
+    fs.writeFileSync(profile.projectFile(db), JSON.stringify({ 'schema.snapshot': 'db/schema.jsonl' }) + '\n');
+    const schema = {};
+    for (const [key, task, started] of [['schema', '紅線與結構圖', '2026-10-30T09:06:00.000Z'], ['schemaPending', '結構圖排版中', '2026-10-30T09:07:00.000Z'],
+        ['schemaError', '結構圖畫不出', '2026-10-30T09:08:00.000Z'], ['schemaEmpty', '沒動 schema', '2026-10-30T10:00:00.000Z']]) {
+        const data = mk(IDS[key], '畫面驗證用：verify 關卡，' + task, { stage: 'verify', started, route: STAGES.verify.route, moves: [['verify', 1]], claims: ['db/schema.jsonl'] }, db);
+        held(IDS[key], data, 'verify', STAGES.verify.report, stageQuestions('verify', STAGES.verify.next), STAGES.verify.next, db);
+        schema[key] = data;
+    }
+    // lib/gatereport.js reads schema-erd.json and writes it by a rename; a directory in its place
+    // fails both, so every read lays the ERD out again and answers pending.
+    fs.mkdirSync(path.join(handoff.dirFor(db, schema.schemaPending), 'schema-erd.json'));
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
@@ -176,10 +213,23 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit].forEach((id, i) => {
-        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty].forEach((id, i) => {
+        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
-    return { cfg, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
+    return { cfg, db, schema, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
+}
+
+// SCHEMA and SCHEMA-ERROR: the ERD laid out through lib/gatereport.js itself, so the first shot is not
+// the pending state; SCHEMA-ERROR's saved layout then becomes an error under the same key.
+async function layOut(db, schema) {
+    const gatereport = require('../../lib/gatereport.js');
+    const handoff = require('../../lib/handoff.js');
+    gatereport.read(db, schema.schema);
+    gatereport.read(db, schema.schemaError);
+    await gatereport.erdSettled();
+    const file = path.join(handoff.dirFor(db, schema.schemaError), 'schema-erd.json');
+    const { key } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ key, error: 'fixture: the layout threw' }));
 }
 
 // tailscale CLI faked as in tests/fixtures/mobile-station.js: this machine alone, nothing leaves it.
@@ -190,9 +240,10 @@ function tailscaleRun() {
 
 async function main() {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-focus-fixture-'));
-    const { cfg, tasksRoot } = seed(base);
+    const { cfg, db, schema, tasksRoot } = seed(base);
+    await layOut(db, schema);
     process.chdir(base);
-    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws')], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
+    const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws'), db], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
     // exit, not stop: the idle timer calls process.exit itself.
     process.on('exit', () => { for (const d of [base, tasksRoot]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } } });
     const stop = () => { s.close(); process.exit(0); };

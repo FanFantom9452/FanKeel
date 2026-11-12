@@ -72,12 +72,13 @@ const PLUGIN = path.resolve(__dirname, '..');
 const ASSETS = path.join(PLUGIN, 'assets', 'station');
 
 // The files `serve` answers from ASSETS, by name: the page's own two, the
-// language table, the phone page's two and every module lib/station.js reads
-// off index.html (`station.MODULES`). A list, so nothing else under the plugin
-// directory is reachable by url.
-const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', ...station.MODULES];
+// language table, the phone page's two, the flow diagrams scripts/flows.js
+// generates (flows.json, todo-batch index 共用介面) and every module
+// lib/station.js reads off index.html (`station.MODULES`). A list, so nothing
+// else under the plugin directory is reachable by url.
+const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', 'flows.json', ...station.MODULES];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
-const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8' };
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const CHARTROOM = /^\/chartroom\/([^/?#]+)(.*)$/;
 const SVG_CSP = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" };
 
@@ -1194,7 +1195,9 @@ async function serve(opts) {
         if (file) {
             let body;
             try {
-                body = fs.readFileSync(path.join(ASSETS, file[1]), 'utf8');
+                // opts.assets: where these are read from, the plugin's own
+                // unless a test hands it a scratch copy (tests/station-flows-json.test.js).
+                body = fs.readFileSync(path.join(opts.assets || ASSETS, file[1]), 'utf8');
             } catch (e) {
                 return fail(404, 'no such asset');
             }

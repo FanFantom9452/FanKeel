@@ -23,6 +23,7 @@ const sensitive = require('../lib/sensitive.js');
 const todoFiles = require('../lib/todo.js');
 const zip = require('../lib/zip.js');
 const taskcard = require('../lib/taskcard.js');
+const handoff = require('../lib/handoff.js');
 
 // The literal table `lib/skills.js` reads a script's flags from.
 const OPTIONS = {
@@ -659,48 +660,97 @@ function importZip(opts, zipFile) {
     process.stdout.write(out.join('\n') + '\n');
 }
 
+// The files of `files` that exist, copied masked to `<records>/<slug>/<name>`
+// and committed together with one `git commit -o`, so whatever else is staged
+// stays staged. A file whose copy matches what is committed already is said
+// `unchanged` and makes no commit. One line per file; [] when none existed.
+// Never throws.
+function fileRecords({ projectRoot, slug, files, message }) {
+    const present = [];
+    for (const f of files) {
+        if (!f || !f.src) continue;
+        try { present.push({ name: f.name, text: fs.readFileSync(f.src, 'utf8') }); } catch (e) { /* not written: nothing to file */ }
+    }
+    if (!present.length) return [];
+    const list = sensitive.readList(projectRoot);
+    if (list.error) return ['record: not copied — .fankeel/sensitive.txt could not be read (' + list.error + '), so nothing could be masked against it.'];
+    const rels = [];
+    try {
+        for (const p of present) {
+            const rel = recordsRel(projectRoot) + '/' + slug + '/' + p.name;
+            const file = path.join(projectRoot, ...rel.split('/'));
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, sensitive.redact(p.text, list.words, {}));
+            rels.push(rel);
+        }
+    } catch (e) {
+        return ['record: not copied — ' + ((e && e.code) || 'write failed') + '.'];
+    }
+    const note = undeclaredLine(projectRoot);
+    const tail = note ? [note] : [];
+    const git = (args) => execFileSync('git', ['-C', projectRoot, ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 15000, windowsHide: true });
+    try {
+        git(['add', '--', ...rels]);
+        const changed = new Set(git(['diff', '--cached', '--name-only', '--relative', '--', ...rels]).split(/\r?\n/).filter(Boolean));
+        const moved = rels.filter((r) => changed.has(r));
+        if (moved.length) git(['commit', '-o', '-m', message + '\n\n' + moved.map((r) => '- ' + r + ', masked').join('\n'), '--', ...moved]);
+        return rels.map((r) => 'record: ' + r + (changed.has(r) ? ' committed' : ' unchanged')).concat(tail);
+    } catch (e) {
+        try { git(['reset', '-q', '--', ...rels]); } catch (e2) { /* best effort */ }
+        const why = String((e && (e.stderr || e.message)) || e).trim().split(/\r?\n/)[0];
+        return rels.map((r) => 'record: ' + r + ' written, not committed — ' + (why || 'git failed') + '.').concat(tail);
+    }
+}
+
 // docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md §7, after the
 // 2026-11-01 shared-session-state judgement (option A): the state of a stage in
 // progress stays on this machine, but its conclusion goes into version control
 // at the stage change rather than at land. `report` is the handoff file the
-// stage left; it is copied, masked the way a session bundle is, to
-// `<records>/<slug>/<its name>` and committed alone with `git commit -o`, so
-// whatever else is staged stays staged. Never throws: a stage change must not
-// fail over a record. Returns the line `task.js stage` prints, or null when
-// the stage left no report.
-function fileStageReport({ projectRoot, report, slug, stage }) {
-    let text;
-    try { text = fs.readFileSync(report, 'utf8'); } catch (e) { return null; }
-    const list = sensitive.readList(projectRoot);
-    if (list.error) return 'record: not copied — .fankeel/sensitive.txt could not be read (' + list.error + '), so nothing could be masked against it.';
-    const rel = recordsRel(projectRoot) + '/' + slug + '/' + path.basename(report);
+// stage left and, when `answer` is given, so is the stage's gate answer file
+// (`<stage>[-<lap>]-answer.md`); both are copied masked, the way a session
+// bundle is, to `<records>/<slug>/<their names>` and committed together in one
+// `git commit -o`, so whatever else is staged stays staged. A file already
+// committed identically is said `unchanged`. Never throws: a stage change must
+// not fail over a record. Returns the lines `task.js stage` prints, or null
+// when the stage left neither file.
+function fileStageReport({ projectRoot, report, answer, slug, stage }) {
+    const files = [report, answer].filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
+    const lines = fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' ' + stage + ' conclusion' });
+    return lines.length ? lines.join('\n') : null;
+}
+
+// docs/99-archive/2026-11-12-todo-batch-design.md §4: at land, the card is written beside the handoffs and
+// filed with land's report, its answer and context.md, in one commit. `task.js land` runs it and `land.js clean`
+// runs it again, so a land report written after the first run still lands. Never throws.
+function fileClosing({ root, projectRoot, sessionId, data }) {
     try {
-        const file = path.join(projectRoot, ...rel.split('/'));
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, sensitive.redact(text, list.words, {}));
+        const dir = handoff.dirFor(root, data);
+        if (!dir) return ['record: card not written — the record has no task directory.'];
+        const card = path.join(dir, 'card.md');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(card, taskcard.cardMd(taskcard.cardInputs(root, projectRoot, sessionId, data)));
+        const files = [handoff.handoffPath(root, data, 'land'), handoff.answerPath(root, data, 'land'), handoff.contextPath(root, data), card]
+            .filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
+        const slug = path.basename(dir);
+        return fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' task card' });
     } catch (e) {
-        return 'record: not copied — ' + ((e && e.code) || 'write failed') + '.';
-    }
-    const git = (args) => execFileSync('git', ['-C', projectRoot, ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 15000, windowsHide: true });
-    try {
-        git(['add', '--', rel]);
-        git(['commit', '-o', '-m', 'docs: ' + slug + ' ' + stage + ' conclusion\n\n- ' + stage + '\'s report, masked — ' + rel, '--', rel]);
-        return 'record: ' + rel + ' committed' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
-    } catch (e) {
-        try { git(['reset', '-q', '--', rel]); } catch (e2) { /* best effort */ }
-        const why = String((e && (e.stderr || e.message)) || e).trim().split(/\r?\n/)[0];
-        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
+        return ['record: card not written — ' + String((e && e.message) || e).split(/\r?\n/)[0]];
     }
 }
 
-// station-74: the same card the station draws for a finished task, by task or session id.
+// station-74: the same card the station draws for a finished task, by task or session id, and where its
+// committed card.md is, once land has filed one.
 function show(opts, id) {
     if (!id) fail('record.js show <task|session id> [--root <dir>] [--json]');
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const hit = taskcard.find(root, id);
     if (!hit) fail('No task or session matches ' + id + ' under ' + root);
     const card = taskcard.cardOf(root, hit.sessionId, hit.data);
-    process.stdout.write(opts.json ? JSON.stringify(card, null, 2) + '\n' : taskcard.linesOf(card).join('\n') + '\n');
+    if (opts.json) return process.stdout.write(JSON.stringify(card, null, 2) + '\n');
+    const stamp = String((hit.data && hit.data.started) || '').replace(/[-:]/g, '').slice(0, 15);
+    const rel = recordsRel(root) + '/task-' + stamp + '/card.md';
+    const filed = stamp && fs.existsSync(path.join(root, ...rel.split('/'))) ? ['任務卡：' + rel] : [];
+    process.stdout.write(taskcard.linesOf(card).concat(filed).join('\n') + '\n');
 }
 
 function main(argv) {
@@ -718,4 +768,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parse, problems, appendUnder, fileStageReport, homePattern, closeLines };
+module.exports = { parse, problems, appendUnder, fileStageReport, fileClosing, homePattern, closeLines };

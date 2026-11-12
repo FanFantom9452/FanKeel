@@ -1,0 +1,51 @@
+%% flow:agents
+flowchart LR
+  subgraph st_survey["survey"]
+    survey_fankeel_reader["fankeel-reader · sonnet"]
+    survey_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    survey_fankeel_researcher["fankeel-researcher · sonnet"]
+  end
+  subgraph st_design["design"]
+    design_fankeel_reader["fankeel-reader · sonnet"]
+    design_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    design_fankeel_researcher["fankeel-researcher · sonnet"]
+  end
+  subgraph st_plan["plan"]
+    plan_fankeel_reader["fankeel-reader · sonnet"]
+    plan_fankeel_reviewer["fankeel-reviewer · sonnet"]
+  end
+  subgraph st_build["build"]
+    build_fankeel_reader["fankeel-reader · sonnet"]
+    build_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    build_fankeel_render_reviewer["fankeel-render-reviewer · sonnet"]
+    build_fankeel_fixer["fankeel-fixer · sonnet"]
+    build_fankeel_writer["fankeel-writer · sonnet"]
+    build_fankeel_implementer["fankeel-implementer · sonnet"]
+  end
+  subgraph st_verify["verify"]
+    verify_fankeel_reader["fankeel-reader · sonnet"]
+    verify_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    verify_fankeel_render_reviewer["fankeel-render-reviewer · sonnet"]
+    verify_fankeel_verifier["fankeel-verifier · sonnet"]
+    verify_fankeel_fixer["fankeel-fixer · sonnet"]
+    verify_fankeel_mutator["fankeel-mutator · sonnet"]
+  end
+  subgraph st_audit["audit"]
+    audit_fankeel_reader["fankeel-reader · sonnet"]
+    audit_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    audit_fankeel_fixer["fankeel-fixer · sonnet"]
+    audit_fankeel_writer["fankeel-writer · sonnet"]
+    audit_fankeel_mover["fankeel-mover · sonnet"]
+  end
+  subgraph st_land["land"]
+    land_fankeel_reader["fankeel-reader · sonnet"]
+    land_fankeel_reviewer["fankeel-reviewer · sonnet"]
+    land_fankeel_retro["fankeel-retro · opus"]
+    land_fankeel_mover["fankeel-mover · sonnet"]
+  end
+  st_survey --> st_design
+  st_design --> st_plan
+  st_plan --> st_build
+  st_build --> st_verify
+  st_verify --> st_audit
+  st_audit --> st_land

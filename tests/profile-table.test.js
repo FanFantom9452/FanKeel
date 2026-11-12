@@ -46,3 +46,12 @@ test('profileTable returns one 4-column row per key, including guard', () => {
     assert.ok(guardRow, 'guard appears as its own row');
     assert.equal(guardRow[1], KEYS.guard.desc);
 });
+
+// schema.snapshot's builtin is '' (the redline stays off); quoting it as a
+// code span printed "內建 ``" on the guide page.
+test('a key whose builtin is empty says 內建為空, never an empty code span', () => {
+    assert.equal(KEYS['schema.snapshot'].builtin, '');
+    const row = profileTable().find((r) => r[0] === '`schema.snapshot`');
+    assert.ok(row[2].endsWith('；內建為空'), row[2]);
+    assert.ok(!profileTableMarkdown().includes('``'), 'an empty code span is on the page');
+});
