@@ -29,6 +29,9 @@ stub('schema-redline.js', {
 });
 stub('erd.js', {
     schemasOf: (tables) => [...new Set(Object.values(tables).map((t) => t.schema))].sort(),
+    // lib/erd.js foreignKeys reads keys off `<x>_id` columns; for TABLES the one key is reminders.user_id -> users.
+    foreignKeys: (list) => (list.some((t) => t.table === 'reminders') && list.some((t) => t.table === 'users')
+        ? [{ from: 'reminders', fromCol: 'user_id', to: 'users', toCol: 'id' }] : []),
     async renderErd(tables, opts) {
         calls.erd.push(opts);
         calls.erdTables.push(Object.keys(tables).sort());
