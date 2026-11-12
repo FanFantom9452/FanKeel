@@ -36,6 +36,25 @@
 .dg-pan svg text:not([font-size]){font-size:inherit}
 .dg-pan svg text:not([font-family]){font-family:inherit}
 .dg-pan svg text:not([fill]){fill:inherit}
+/* drill: breadcrumbs over a route diagram lib/flows.js generated; diagram.js fills them and drops [hidden] */
+.dg-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-bottom:1px solid var(--rule)}
+.dg-crumbs[hidden],.dg:not([data-drawn]) .dg-crumbs{display:none}
+.dg-trail{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.4}
+.dg-trail li{display:inline-flex;align-items:center;gap:4px}
+.dg-sep{color:var(--faint)}
+.dg-trail [aria-current]{font:700 13px var(--f-mono);color:var(--ink)}
+.dg-crumb{display:inline-flex;align-items:center;min-height:28px;padding:0 4px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--keel-deep);font:inherit;text-decoration:underline;text-decoration-color:var(--keel-mid);text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
+.dg-up{margin-inline-start:auto;min-height:28px;height:28px;padding:0 10px;font-size:12px;touch-action:manipulation}
+.dg-up:disabled{cursor:not-allowed;opacity:.5}
+.dg-crumb:focus-visible,.dg-up:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
+.dg-crumb:active,.dg-up:active{transform:scale(.97);transition:transform .12s ease-out}
+.dg-crumb-hint{flex-basis:100%;margin:0;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+.dg-gen{color:var(--muted);font-size:12px}
+.dg-gen code{font:12px var(--f-mono);color:var(--ink2)}
+.dg-pan .pele-node[data-drill]{cursor:pointer}
+.dg-pan .pele-node[data-drill]:focus-visible>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel);stroke-width:2.5px}
+@media (hover:hover) and (pointer:fine){.dg-pan .pele-node[data-drill]:hover>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel)}.dg-crumb:hover{text-decoration-color:var(--keel-deep)}}
+@media (pointer:coarse){.dg-crumb,.dg-up{min-height:44px;height:auto}}
 /* a marked node: the accent outline and a filled corner tag, so a mark does not rest on colour alone */
 .dg-pan .pele-node.is-marked>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel);stroke-width:3px}
 .dg-pan .pele-node.is-marked .dg-tag rect{fill:var(--keel);stroke:none}

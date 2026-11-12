@@ -207,3 +207,15 @@ test('the generated assets/station/flows.json is the shape the drill reads: vers
 test('diagram.js still has English for every Chinese string it shows, the drill\'s included', () => {
     assert.deepEqual(stringsLeft('diagram.js', loaded().FK_DIAGRAM.EN), []);
 });
+
+test('diagram.css lays out the crumbs: hidden until diagram.js fills them, a pointer on drill nodes, 44px targets on touch', () => {
+    const css = fs.readFileSync(path.join(ASSETS, 'diagram.css'), 'utf8');
+    assert.match(css, /\.dg-crumbs\{display:flex;/);
+    assert.match(css, /\.dg-crumbs\[hidden\],\.dg:not\(\[data-drawn\]\) \.dg-crumbs\{display:none\}/);
+    assert.match(css, /\.dg-pan \.pele-node\[data-drill\]\{cursor:pointer\}/);
+    assert.match(css, /\.dg-crumb:focus-visible,\.dg-up:focus-visible\{outline:2px solid var\(--keel\)/);
+    assert.match(css, /\.dg-pan \.pele-node\[data-drill\]:focus-visible>:is\(rect,path,polygon,circle,ellipse\)\{stroke:var\(--keel\)/);
+    assert.match(css, /\.dg-up:disabled\{cursor:not-allowed;opacity:\.5\}/);
+    assert.match(css, /\.dg-crumb:active,\.dg-up:active\{transform:scale\(\.97\)/);
+    assert.match(css, /@media \(pointer:coarse\)\{\.dg-crumb,\.dg-up\{min-height:44px;height:auto\}\}/);
+});
