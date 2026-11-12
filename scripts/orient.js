@@ -485,6 +485,16 @@ function auditLine(dir, now) {
     return days > AUDIT_DAYS ? '  audit: ' + days + ' 天未跑' : null;
 }
 
+// One entry of the full list the todo: block ends on: what the /fankeel
+// opening shows before it asks, so an entry nobody offers is still on screen.
+// Folder mode names it as `[id] title`, the id `task.js start --todo` takes; a
+// Blocked or Watch entry carries the timing it waits under.
+function entryLine(e, folder, timingTitle) {
+    const head = folder ? '[' + e.id + '] ' + (e.title || e.text) : e.text;
+    const t = (head + (timingTitle ? ' — ' + timingTitle : '')).replace(/\s+/g, ' ').trim();
+    return '      ' + (t.length > TODO_ENTRY_WIDTH ? t.slice(0, TODO_ENTRY_WIDTH - 1) + '…' : t);
+}
+
 function todoBlock(dir, now) {
     let loaded;
     try {
@@ -565,6 +575,21 @@ function todoBlock(dir, now) {
     if (folder) {
         lines.push('  start: `task.js start --todo <id>` for each entry the picked option covers — the one entry,'
             + ' or every Ready id when the patrol is picked');
+    }
+    // Every entry, every heading, last: the lines above offer at most three
+    // and print Blocked and Watch as timings, and the opening asks from what is
+    // on screen. Folder mode's Ready is already listed in full under its count.
+    const titleAt = new Map(timings.map((t) => [t.line, t.title]));
+    const listed = ['Ready', 'Needs a decision', 'Blocked', 'Watch']
+        .filter((s) => !(folder && s === 'Ready'))
+        .map((s) => [s, all.filter((e) => e.section === s)])
+        .filter(([, es]) => es.length > 0);
+    if (listed.length) {
+        lines.push('  every entry, by heading:');
+        for (const [s, es] of listed) {
+            lines.push('    ' + s + ' ' + es.length);
+            for (const e of es) lines.push(entryLine(e, folder, titleAt.get(e.timing)));
+        }
     }
     const audit = auditLine(dir, now);
     if (audit) lines.push(audit);
