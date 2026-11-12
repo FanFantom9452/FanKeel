@@ -477,6 +477,28 @@ function readOwnLedger(root, opts) {
     return { file, contents };
 }
 
+// A plan's path as the registry records a claim: relative to the root, posix.
+const planRel = (root, planOpt) => posix(path.relative(root, path.resolve(root, planOpt)));
+
+// The task this plan's facts come from. The newest active task was the old
+// answer, and in a shared checkout that is whichever neighbour moved last —
+// ledger-1: a group's prefix carried another group's facts. A task names the
+// plan when it claims the file (the session that wrote it) or intends a path
+// the plan modifies or tests (`task.js intends <plan>`); the newest of those
+// wins. With none naming it, a lone active task is still this one; two or
+// more are not guessed between.
+function taskOfPlan(root, planOpt, tasks) {
+    const rel = planRel(root, planOpt);
+    const paths = new Set(tasks.flatMap((t) => t.modify.concat(t.test))
+        .map((p) => String(p).replace(/\\/g, '/').replace(/:\d+-\d+$/, '')));
+    const active = registry.readActive(root);
+    const naming = active.filter((e) => registry.claimsOf(e.data).includes(rel)
+        || registry.intendsOf(e.data).some((p) => paths.has(p)))
+        .sort((a, b) => String(b.data.updated || '').localeCompare(String(a.data.updated || '')));
+    if (naming.length) return naming[0].data;
+    return active.length === 1 ? active[0].data : null;
+}
+
 // The byte-identical prefix every implementer in one group opens with:
 // the stage's slice of this task's verified facts (build's lines and those on
 // the group's files), the group's Files and Interfaces (so a
@@ -497,10 +519,11 @@ function prefix(root, planOpt, group) {
     const nums = rows[n - 1];
     const groupTasks = tasks.filter((t) => nums.includes(t.n));
 
-    const active = registry.readActive(root)
-        .sort((a, b) => String(b.data.updated || '').localeCompare(String(a.data.updated || '')));
-    const ctxFile = active.length ? contextPath(root, active[0].data) : null;
-    let ctxText = 'No active task under ' + root + ' — nothing recorded yet.';
+    const owner = taskOfPlan(root, planOpt, tasks);
+    const ctxFile = owner ? contextPath(root, owner) : null;
+    let ctxText = owner || registry.readActive(root).length === 0
+        ? 'No active task under ' + root + ' — nothing recorded yet.'
+        : 'No active task under ' + root + ' names ' + planRel(root, planOpt) + ' — its context is not guessed.';
     if (ctxFile) {
         // The group's own files are the paths: a build implementer gets the
         // facts on what it will open, build's own, and the unstamped ones.
