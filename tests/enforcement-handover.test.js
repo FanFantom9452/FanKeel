@@ -50,15 +50,17 @@ test('the scope table has one column each for handover, preanswer and away', () 
 });
 
 // What group A built where it differs from the design text: in-stage questions
-// are answered only after a handover (hooks/gate.js handoverFor) and held under
-// away (holdsForAway); the away reason wins when both are set (lib/guard.js
+// are answered after a handover or under away (hooks/gate.js handoverFor), one
+// away cannot answer is refused (away-unanswered) and only a bare 要離開 holds
+// (holdsForAway, away-12); the away reason wins when both are set (lib/guard.js
 // stopReason); the 收工清單 is written by `task.js stage land`.
 test('the scope cells say what the code does', () => {
     const s = section();
     const cells = (name) => row(s, name).split('|').slice(2, -1).map((c) => c.trim());
     const [, , awayAsk] = cells('in-stage and hands questions');
-    assert.match(awayAsk, /held/);
-    assert.doesNotMatch(awayAsk, /answered/);
+    assert.match(awayAsk, /answered like handover/);
+    assert.match(awayAsk, /refused \(`away-unanswered`\)/);
+    assert.match(awayAsk, /held \(`away-hold`/);
     const [, , awayStop] = cells('push, delete, merge, launch, rules');
     assert.match(awayStop, /fankeel: queued while you are away/);
     assert.match(awayStop, /both/);
@@ -72,6 +74,6 @@ test('the section links the decision, names only paths on disk, and the page pas
     const s = section();
     assert.ok(s.includes('](../../03-decisions/2026-11-11-plan-handover.md)'));
     for (const m of s.matchAll(/`((?:lib|hooks|scripts)\/[^`\s]+\.js)`/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1]);
-    assert.match(read(), /^---\nstatus: current\nlast_verified: 2026-11-12\n/);
+    assert.match(read(), /^---\nstatus: current\nlast_verified: 2026-11-13\n/);
     assert.deepEqual(checkFile(ROOT, REL, 'reference'), []);
 });
