@@ -115,3 +115,21 @@ test('a route changed in CLASSES is a stale region until flows.js gen runs again
     node('flows.js', 'gen', '--root', root, 'docs/guide.md');
     assert.doesNotMatch(node('docs-audit.js', '--root', root), STALE);
 });
+
+test('the three architecture pages: every mermaid fence sits in a flow region, none is stale', () => {
+    const pages = ['docs/02-architecture/pipeline.md', 'docs/02-architecture/layout.md', 'docs/01-guide/design.md'];
+    const isFence = (l) => /^ {0,3}```+\s*mermaid\b/i.test(l);
+    let hand = 0;
+    let generated = 0;
+    for (const rel of pages) {
+        const text = fs.readFileSync(path.join(REPO, ...rel.split('/')), 'utf8');
+        const regions = flows.regionsIn(text);
+        const fences = text.split(/\r?\n/).filter(isFence).length;
+        const inside = regions.reduce((n, r) => n + String(r.body).split(/\r?\n/).filter(isFence).length, 0);
+        assert.equal(inside, fences, rel + ' has a mermaid fence outside every flow region');
+        assert.deepEqual(audit.staleFlows(text), [], rel);
+        for (const r of regions) if (r.name === 'hand') hand++; else generated++;
+    }
+    assert.equal(hand, 18, '19 drawn diagrams: one replaced by the hooks region, 18 kept as hand');
+    assert.equal(generated, 4, 'route, hooks, agents and gate, once each');
+});

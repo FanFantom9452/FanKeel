@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-01
+last_verified: 2026-11-12
 source_of_truth: .claude-plugin/plugin.json, hooks/hooks.json, lib/map.js, scripts/layout.js
 ---
 
@@ -17,6 +17,7 @@ them call.
 `node scripts/layout.js` prints the half of this a listing can derive; the
 right-hand column is the half it cannot.
 
+<!-- flow:hand -->
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 24}}}%%
 flowchart TB
@@ -97,6 +98,7 @@ flowchart TB
   station -- "網頁" --> U
   hPane -. "側欄" .-> U
 ```
+<!-- /flow -->
 
 ```
 fankeel/
