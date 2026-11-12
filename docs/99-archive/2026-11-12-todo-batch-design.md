@@ -1,7 +1,7 @@
 ---
 status: current
 task: task-20261111T232250
-mockup: .fankeel/build/2026-11-12-todo-batch/mockup.html
+mockup: `.fankeel/build/2026-11-12-todo-batch/mockup.html`
 ---
 
 # TODO 大批次：設計
