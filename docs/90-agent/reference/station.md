@@ -244,11 +244,11 @@ an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
 outside this file
-(`scripts/station.js:1563`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
+(`scripts/station.js:1585`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:1671`, `hidden by station.hide`), but names none of
+(`scripts/station.js:1693`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
@@ -1523,6 +1523,16 @@ writes it under `station/`; until it exists, it holds the empty shape
 `SERVED` takes `diagram.js`, `diagram.css` and `vendor/pele.js` from `station.MODULES`
 (`const MODULES = modulesOf(SHELL)`, `lib/station.js:1323`). Any other name under the station path is a 404, so nothing else in the plugin directory is
 reachable by url.
+
+`GET /v2` is station v2's page (`docs/99-archive/2026-11-12-station-v2-design.md` §4):
+`assets/station-v2/index.html`, which `npm --prefix station-ui run build` writes, with its two
+relative references, `app.css` and `app.js`, pointed at `/station-v2/`. `/station-v2/index.html`,
+`/station-v2/app.js` and `/station-v2/app.css` (`STATIC_V2` in `scripts/station.js`) are the three
+files by name; any other name under `/station-v2/` is a 404, and a missing build is a 404 that says
+to run the build. Through the tailnet `/v2` follows `/`'s rule: it is on `OPEN_GET`, and every
+request but a paired phone's `?full=1` is sent to `/m`; the three files need a paired device.
+v2's strings are zh-TW only for now: the top bar shows a fixed 繁中 label and `ui.lang` is not
+read on `/v2` (the station-v2 plan defers the switch). `/`, `/m` and `/f/<id>/*` are unchanged by v2.
 
 The phone station has twelve routes of its own: five for the page, below, four for one session, in the next paragraph, and three for the other computers and the unregistered sessions, in the paragraph after that. `/m` is its page, the shell
 `lib/mobile.js` builds (`shell()`), which loads `station.css`, `mobile.css` and

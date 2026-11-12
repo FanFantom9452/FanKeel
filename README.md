@@ -25,11 +25,11 @@ claude plugin update fankeel@fankeel
 
     git clone F:/ymlab/fankeel F:/ymlab/fankeel-dist
     git -C F:/ymlab/fankeel-dist pull --ff-only
-    MSYS_NO_PATHCONV=1 git -C F:/ymlab/fankeel-dist sparse-checkout set --no-cone "/*" "!/docs/99-archive/" "!/docs/90-agent/reports/"
+    MSYS_NO_PATHCONV=1 git -C F:/ymlab/fankeel-dist sparse-checkout set --no-cone "/*" "!/docs/99-archive/" "!/docs/90-agent/reports/" "!/station-ui/"
 
 在 Git Bash 執行須加 `MSYS_NO_PATHCONV=1`，否則 `"/*"` 會被改寫成 Windows 路徑。
 
-發版 clone 不簽出 `docs/99-archive` 與 `docs/90-agent/reports`：插件執行時不讀它們，安裝卻會整份複製，每版約 42 MB。
+發版 clone 不簽出 `docs/99-archive`、`docs/90-agent/reports` 與 `station-ui/`：插件執行時不讀它們，安裝卻會整份複製，每版約 42 MB。`station-ui/` 是 station v2 的原始碼，執行時用的是它建好、commit 在 `assets/station-v2/` 的三個檔；`tests/station-v2-*.test.js` 會 import `station-ui/src/lib/`，所以測試只在開發用的 clone 跑。
 
 **移除**——先跑 `uninstall.js` 清掉專案外的檔（加 `--dry-run` 只列不刪），再移除插件。
 `<plugin>` 在 `~/.claude/plugins/cache/fankeel/fankeel/<版本>/`；專案裡的 `.fankeel/` 會留著。

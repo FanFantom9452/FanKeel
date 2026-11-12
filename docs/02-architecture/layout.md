@@ -145,6 +145,7 @@ fankeel/
 │   ├── todo-check.js  whether the TODO entries are still an index
 │   └── version.js     the release number, in every place that carries it
 ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json
+├── station-ui/        station v2's React + Vite source; its build is committed under assets/station-v2/, and the release clone leaves this directory out
 ├── tests/             node --test, one file per module or behaviour; tmp.js is where every scratch directory comes from
 ├── CONTRIBUTING.md    the rules a change to fankeel keeps; it stands in for CLAUDE.md and AGENTS.md, which this repository does not have
 ├── NOTICE.md          third-party licence notices for the copied icons (Lucide/Feather), which must ship with every copy

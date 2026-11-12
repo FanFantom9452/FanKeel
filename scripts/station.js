@@ -79,6 +79,11 @@ const ASSETS = path.join(PLUGIN, 'assets', 'station');
 const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', 'flows.json', ...station.MODULES];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+// Station v2 (docs/99-archive/2026-11-12-station-v2-design.md §4): the three files
+// `npm --prefix station-ui run build` writes into assets/station-v2/, by name, the same closed-list
+// rule as STATIC, so nothing else under the plugin directory is reachable through /station-v2/.
+const V2_ASSETS = path.join(PLUGIN, 'assets', 'station-v2');
+const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css)$/;
 const CHARTROOM = /^\/chartroom\/([^/?#]+)(.*)$/;
 const SVG_CSP = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" };
 
@@ -618,6 +623,23 @@ async function serve(opts) {
                 return fail(404, 'no such asset: this plugin\'s assets directory is missing or unreadable');
             }
             return send(200, 'text/html; charset=utf-8', html, noStore);
+        }
+        // Station v2 (station-v2 design §4): `/v2` is index.html with its two relative references
+        // pointed at /station-v2/, so the one file opens from file:// and from here; /station-v2/
+        // answers the three built files by name. Through the tailnet `/v2` follows `/`'s rule: it is on
+        // OPEN_GET, and anything but a paired phone asking `?full=1` goes to /m; the assets need a device.
+        if (req.method === 'GET' && (url.pathname === '/v2' || STATIC_V2.test(url.pathname))) {
+            if (kind === 'tailnet' && url.pathname === '/v2'
+                && !(url.searchParams.get('full') === '1' && remote.deviceFor(configDir, remote.tokenOf(req.headers.cookie), Date.now()))) return redirect('/m');
+            const name = url.pathname === '/v2' ? 'index.html' : STATIC_V2.exec(url.pathname)[1];
+            let body;
+            try {
+                body = fs.readFileSync(path.join(V2_ASSETS, name), 'utf8');
+            } catch (e) {
+                return fail(404, 'no such asset: station v2 is not built (npm --prefix station-ui run build)');
+            }
+            if (url.pathname === '/v2') body = body.replace(/(src|href)="app\./g, '$1="/station-v2/app.');
+            return send(200, TYPES[path.extname(name)], body, noStore);
         }
         if (req.method === 'GET' && url.pathname === '/station/station-data.js') {
             // Per request, which is what keeps the header's promise that a
