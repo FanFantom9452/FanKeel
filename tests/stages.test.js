@@ -705,14 +705,14 @@ test('bounded\'s class description and design\'s spec slot both allow for the bu
 // each one paid with a rationale clause that the stage's skill already carried.
 test('survey, plan, audit and build carry the anchors the second design paid for', () => {
   const rules = (n) => rulesFor(n).join(' ');
-  assert.match(rules('survey'), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route; user map\./);
+  assert.match(rules('survey'), /Read the fankeel-survey skill on entry: ratchet the class with task\.js route; user map; --neighbours\./);
   assert.doesNotMatch(rules('survey'), /Those pages are intent, not drift/);
   assert.match(templateFor('survey'), /^route: <unchanged, or the task\.js route line>$/m);
   // `, no-dispatch on every task` was cut for the render cap (round 2 of the
   // cap ruling); the pointer line now ends at `## Coverage.`.
   assert.match(rules('plan'), /Read the fankeel-plan skill on entry: Read:, a fence names its file, ## Coverage\./);
   assert.doesNotMatch(rules('plan'), /rather than remembered/);
-  assert.match(rules('audit'), /Read the fankeel-audit skill on entry: todo-check after a move\./);
+  assert.match(rules('audit'), /Read the fankeel-audit skill on entry: todo-check after a move; survey\.js --miss\./);
   assert.doesNotMatch(rules('audit'), /A dead path is a bug/);
   assert.match(templateFor('audit'), /^pairs disagree: <where, or omit this line>$/m);
   // `resume the fixer` was cut for the render cap (same round as line 664 above).
@@ -1030,17 +1030,17 @@ test('a controlled stage\'s dispatch prompt is the stage name, plus one line whe
   const values = { 'stage.agents': ['survey', 'design', 'build', 'land'] };
   for (const stage of ['survey', 'build', 'land']) {
     const dispatch = controlFor(stage, values, {}).rules.find((r) => r.startsWith('Dispatch one Agent'));
-    assert.ok(dispatch.includes('prompt `' + stage + '`, plus any new user instruction; no model.'), stage + ': ' + dispatch);
+    assert.ok(dispatch.includes('prompt `' + stage + '`, plus any new user instruction; '), stage + ': ' + dispatch);
   }
 });
 
-test('the controller passes model opus for design and plan and no model for the other five stages', () => {
+test('the controller passes model opus for survey, design and plan and no model for the other four stages', () => {
   const { controlFor } = require('../lib/stages.js');
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   const values = { 'stage.agents': all };
   for (const stage of all) {
     const dispatch = controlFor(stage, values, {}).rules.find((r) => r.startsWith('Dispatch one Agent'));
-    const opus = stage === 'design' || stage === 'plan';
+    const opus = ['survey', 'design', 'plan'].includes(stage);
     assert.ok(dispatch.includes('prompt `' + stage + '`, plus any new user instruction; '), stage + ': ' + dispatch);
     assert.equal(dispatch.includes('`model: opus`'), opus, stage + ': ' + dispatch);
     assert.equal(dispatch.includes('no model'), !opus, stage + ': ' + dispatch);
@@ -1236,12 +1236,11 @@ test('verify runs the suite through suite.js, land asks --check first, and both 
   assert.match(byName('verify').rules[0], /^Run `node \{\{SUITE\}\} --session <id> --fast`/);
   const land = byName('land').rules;
   assert.match(land[land.length - 1], /^Output: `node \{\{SUITE\}\} --session <id> --check` first/);
-  for (const name of ['verify', 'land']) {
+  for (const name of NAMES) {
     const stage = byName(name);
     assert.ok(Buffer.byteLength(stage.rules.join('\n'), 'utf8') <= stage.budget, name + ' rules alone are over ' + stage.budget + ' bytes');
   }
   for (const s of buildRegistry(require('node:path').join(__dirname, '..')).stages) {
-    if (s.name !== 'verify' && s.name !== 'land') continue;
     assert.ok(s.prompt_bytes <= s.prompt_byte_budget, s.name + ' spends ' + s.prompt_bytes + ' of ' + s.prompt_byte_budget + ' bytes');
   }
 });
