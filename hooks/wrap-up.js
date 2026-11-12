@@ -7,7 +7,8 @@
 // as waiting (docs/90-agent/todo/station-48.md). While a fankeel task is
 // active a call that carries either is refused, and AskUserQuestion — the tool
 // hooks/gate.js watches — is asked for instead. A recap alone passes: the box
-// keeps its job of closing a turn.
+// keeps its job of closing a turn. After the plan-gate handover or `task.js away`
+// the refusal says take the (Recommended) option and note it for the 收工清單 instead (away-12).
 //
 // "ask" as a permissionDecision would raise the host's tool-permission prompt,
 // which is neither the station gate nor a question; a refusal is what sends
@@ -16,8 +17,24 @@
 // Same rules as every hook here: exit 0 on every path, and nothing at all for
 // a session that owns no active task.
 
+const path = require('node:path');
 const registry = require('../lib/registry.js');
 const { run, parse, refuse } = require('../lib/hook.js');
+const { awayInForce } = require('../lib/guard.js');
+
+const HEAD = 'fankeel: the next-step box is for a recap, not a decision — its ask and buttons never reach the station gate, and the sidebar does not show the session as waiting. ';
+
+// away-12: after the plan-gate handover, or `task.js away` with this task's
+// pre-answers, nobody is there to answer AskUserQuestion either — sending
+// the controller there was a stop that waits on nobody. Then the refusal
+// says take the recommended option and put it on the 收工清單. 要離開 alone
+// (leavingAt, no pre-answer) is not it: hooks/gate.js holds that question.
+const TASK_SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js').replace(/\\/g, '/');
+function awayWhy(mine) {
+    if (registry.handedOver(mine)) return 'the plan-gate handover';
+    if (awayInForce(mine)) return '`task.js away`';
+    return null;
+}
 
 function asksDecision(input) {
     if (!input || typeof input !== 'object') return false;
@@ -32,8 +49,16 @@ function main(raw) {
     const mine = registry.readSession(root, payload.session_id);
     if (!mine || mine.active !== true) return;
     if (!asksDecision(payload.tool_input)) return;
-    refuse('fankeel: the next-step box is for a recap, not a decision — its ask and buttons never reach the station gate, and the sidebar does not show the session as waiting. '
-        + 'Put the question to the user with AskUserQuestion, and call wrap_up again with the recap alone.');
+    let why = null;
+    try { why = awayWhy(mine); } catch (e) { /* housekeeping: refused as when the user is here */ }
+    if (why) {
+        refuse(HEAD + 'The user is away (' + why + '), so do not ask them, with AskUserQuestion or anywhere else: '
+            + 'take the option you would recommend — the one you would mark (Recommended) — run `node ' + TASK_SCRIPT
+            + ' note "later: <the question> → <the option taken>" --session ' + payload.session_id
+            + '` so it is on the 收工清單, carry on, and call wrap_up again with the recap alone.', 'away-wrap-up');
+        return;
+    }
+    refuse(HEAD + 'Put the question to the user with AskUserQuestion, and call wrap_up again with the recap alone.');
 }
 
 run(main);
