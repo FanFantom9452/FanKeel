@@ -92,3 +92,12 @@ test('--help names --rewrites', () => {
     const out = execFileSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' });
     assert.match(out, /--rewrites/);
 });
+
+test('the retro runs --rewrites and returns rewrite: lines; retro-all counts their causes across bundles', () => {
+    const agent = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-retro.md'), 'utf8');
+    assert.match(agent, /conversation\.js --bundle <path> --rewrites/);
+    assert.ok(agent.includes('`rewrite: <agent> ×<N> — request <t> — gap <gap> — <cause> — <ttl> cache expired|still live`'));
+    assert.ok(agent.includes('`rewrite: none`'));
+    const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-retro-all', 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('rewrite-cause: <cause> — <k>/<n> bundles — <id8> <agent> ×<N>'));
+});

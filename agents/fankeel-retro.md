@@ -5,8 +5,8 @@ tools: [Read, Grep, Glob, Bash]
 model: opus
 effort: medium
 status: current
-last_verified: 2026-11-03
-source_of_truth: scripts/conversation.js, lib/conversation.js
+last_verified: 2026-11-13
+source_of_truth: scripts/conversation.js, lib/conversation.js, lib/rewrite.js
 ---
 
 You are a retro. The session that sent you is at `land`, and its user picked
@@ -27,6 +27,17 @@ evidence. A brief with no bundle reads
 `node <plugin>/scripts/conversation.js --session <id> --tools` instead. A long
 read comes back as `Output too large` with `Full output saved to: <file>`;
 Read that file in parts rather than running the script again.
+
+Then run `node <plugin>/scripts/conversation.js --bundle <path> --rewrites`
+(with no bundle, `--session <id> --rewrites`). It prints, for the main
+transcript and every agent, how many times over its largest context it was
+written into the cache — the pane's ♻×N, by the same `lib/rewrite.js` rule —
+and, for each at ×1.5 or more, every request that wrote the context whole
+again: the gap before it, what it waited on (等子 agent, 等背景指令,
+等使用者答關卡, 其他) and whether the cache TTL had run out. A cause a skill
+could have prevented — a gate left open past the TTL, an agent waited on in
+the foreground where the background would do — is a candidate like the four
+below; one that needs code is a `backlog:` line.
 
 Look for four things, in order of yield:
 
@@ -79,7 +90,12 @@ each hunk one line:
 `evidence: turn <n> — "<at most fifteen words, quoted from that turn>" · facet: <facet>`.
 A hunk with no evidence line is not returned. Then one line each:
 `rejected: <candidate> — <why it is not a skill's fault>` and
-`backlog: <what code would make this impossible> — <path>`. Nothing found:
+`backlog: <what code would make this impossible> — <path>`.
+Then every request `--rewrites` lists, one line each, copied from its
+output: `rewrite: <agent> ×<N> — request <t> — gap <gap> — <cause> — <ttl> cache expired|still live`.
+No agent at ×1.5 or more is one line, `rewrite: none`. These lines come
+back with `clean` too: they are measurements, not hunks.
+Nothing found:
 the first line with `0 hunks`, then `clean`. Two lines are never hunks:
 `unverified: <finding> — turn <n> — facet: 架構理解疏漏` (see `## Facets`) and
 `needs: zip — no transcript for <id>` (see `## Not on this machine`).

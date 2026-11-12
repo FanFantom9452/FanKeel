@@ -3,7 +3,7 @@ name: fankeel-retro-all
 description: Review every exported session bundle for problems that recur across tasks — this machine's and other users' — and propose skill, agent or stage-rule edits only for what recurs. Use for /fankeel-retro-all, "跑全部 retro", "回顧所有 session", or after importing a retro ZIP another user sent back.
 version: 0.214.0
 status: current
-last_verified: 2026-11-03
+last_verified: 2026-11-13
 source_of_truth: scripts/record.js, agents/fankeel-retro.md
 ---
 
@@ -49,12 +49,21 @@ five at most, by bundles — touching `skills/`, `agents/`, `lib/stages.js` or
 `CLAUDE.md`. A problem seen once is a `once:` line, no hunk. Code fixes: `backlog:`
 line.
 
+Each retro also returns `rewrite:` lines, one per request that wrote an
+agent's context whole again, with its cause. A cause is **recurring** when
+two or more bundles carry a `rewrite:` line with it; it is one
+`rewrite-cause:` line, the agents and their ×N as evidence, ranked by
+bundles. It gets a hunk only when a skill or agent rule would have stopped
+the wait; otherwise it is a `backlog:` line. `rewrite: none` counts toward
+`<n>` and toward no cause.
+
 The report, in this order:
 
     recurring: <problem> — <k>/<n> bundles — evidence: <id8> turn <t>, <id8> turn <t>
     <unified diff for it>
     once: <problem> — <id8> turn <t>
     unverified: <problem> — <id8> turn <t>
+    rewrite-cause: <cause> — <k>/<n> bundles — <id8> <agent> ×<N>, <id8> <agent> ×<N>
     backlog: <what code would make it impossible> — <path>
 
 Nothing recurring: just `clean`.
