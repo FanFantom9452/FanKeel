@@ -631,8 +631,9 @@ function neighboursOf(root, targets) {
         }
         return texts.get(f);
     };
-    // Bounded on both sides, so `a.js` is not found inside `data.js` or `a.json`.
-    const names = (text, name) => new RegExp('(?<![A-Za-z0-9_-])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_])').test(text);
+    // Bounded on both sides, so `a.js` is not found inside `data.js`, `a.json`,
+    // `a.js-old` or `a.js.map`; a sentence-ending `.` or `,` still counts.
+    const names = (text, name) => new RegExp('(?<![A-Za-z0-9_-])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])').test(text);
     const seen = new Set(rels);
     const rows = [];
     const add = (p) => { if (!seen.has(p)) { seen.add(p); rows.push(p); } };
@@ -671,11 +672,13 @@ function mapNote(root) {
 }
 
 // A finding line opens on one or more paths, `- lib/x.js:12 — …`, `* x.js:3:5`,
-// `- a.js:12,15`, `- a.js:12–20`, `- a.js, b.js — …`; a modules line is
-// `- modules: <path> — <verdict>`. Backticks and `**` are dropped before either
-// is read. A bullet the pattern misses is a finding whose neighbours go unasked.
+// `- a.js:12,15`, `- a.js:12–20`, `- a.js, b.js — …`, `- a.js. Then …`; a
+// modules line is `- modules: <path> — <verdict>`. Backticks and `**` are
+// dropped before either is read. A bullet the pattern misses is a finding whose
+// neighbours go unasked; one it takes wrongly (`- 1.5 seconds`) names no
+// tracked file, and neighboursOf skips it.
 const SPOT = '[^\\s:,]+\\.[A-Za-z0-9]+(?::\\d+(?:[-–]\\d+)?(?:[,:]\\d+(?:[-–]\\d+)?)*)?';
-const FINDING = new RegExp('^[-*] (?!modules:)(' + SPOT + '(?:,\\s*' + SPOT + ')*)(?=[\\s:]|$)');
+const FINDING = new RegExp('^[-*] (?!modules:)(' + SPOT + '(?:,\\s*' + SPOT + ')*)(?=[\\s:]|[,.;](?:\\s|$)|$)');
 const FINDING_PATH = /[^\s:,]+\.[A-Za-z0-9]+/g;
 const MODULE = /^- modules: (\S+) — /;
 
@@ -687,12 +690,13 @@ function checkReportText(file, root) {
     const problem = considerationsProblem(text);
     if (problem) { process.exitCode = 1; return 'fankeel survey: ' + problem; }
     const lines = text.split('```json gate')[0].split(/\r?\n/).map((l) => l.replace(/`|\*\*/g, '').trim());
-    const findings = [...new Set(lines.map((l) => FINDING.exec(l)).filter(Boolean).flatMap((m) => m[1].match(FINDING_PATH)))];
+    const findings = lines.map((l) => FINDING.exec(l)).filter(Boolean).flatMap((m) => m[1].match(FINDING_PATH));
     const listed = new Set(lines.map((l) => MODULE.exec(l)).filter(Boolean).map((m) => m[1]));
     const n = findings.length ? neighboursOf(root, findings) : null;
     // Run from the wrong directory every finding is untracked, and an empty
-    // neighbour list would pass the report for the wrong reason.
-    if (findings.length && (!n || !n.rels.length)) {
+    // neighbour list would pass the report for the wrong reason. Only a path
+    // with a `/` is sure to be one: a bare `1.5` or `v1.2` is prose.
+    if (findings.some((f) => f.includes('/')) && (!n || !n.rels.length)) {
         process.exitCode = 1;
         return 'fankeel survey: modules: none of the findings is a tracked file under ' + root + ' — run from the repository root or pass --root';
     }
@@ -701,7 +705,7 @@ function checkReportText(file, root) {
         process.exitCode = 1;
         return 'fankeel survey: modules: lacks ' + lacking.join(', ') + ' — add `- modules: <path> — not checked`, or its verdict, for each (survey.js --neighbours prints them)';
     }
-    return 'fankeel survey: report has its considerations row' + (n ? ' and a modules: line for every neighbour' : '');
+    return 'fankeel survey: report has its considerations row' + (n && n.rels.length ? ' and a modules: line for every neighbour' : '');
 }
 
 function main(argv) {

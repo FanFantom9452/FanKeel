@@ -145,3 +145,29 @@ test('a path found twice in one report, or a neighbour two findings share, is as
     assert.equal(r.status, 1);
     assert.match(r.stdout, /lacks lib\/b\.js, skills\/x\/SKILL\.md —/);
 });
+
+test('--check-report passes a report whose bullets open on numbers, not paths', () => {
+    const r = check(repo(BASE), ['- 1.5 seconds', '- v1.2 is out', '* 3.14: pi', '- 1.5x faster']);
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /report has its considerations row$/m);
+});
+
+test('a finding path may end its sentence or clause with . , or ;', () => {
+    const root = repo({ ...BASE, 'docs/x.md': 'x\n', 'agents/y.md': 'read x.md first\n' });
+    for (const line of ['- lib/a.js, which does X', '- lib/a.js. Then more', '- lib/a.js; and so on']) {
+        const r = check(root, [line]);
+        assert.equal(r.status, 1, line);
+        assert.match(r.stdout, /lacks lib\/b\.js, skills\/x\/SKILL\.md —/, line);
+    }
+    const md = check(root, ['- docs/x.md.']);
+    assert.equal(md.status, 1);
+    assert.match(md.stdout, /lacks agents\/y\.md —/);
+});
+
+test('a page naming the file with a - or .ext after it is not a mention; one ending a sentence is', () => {
+    const root = repo({ ...BASE, 'skills/y/SKILL.md': 'a.js-old and a.js.map live elsewhere.\n', 'skills/z/SKILL.md': 'It ends in a.js.\n', 'agents/w.md': 'a.js, then b.\n' });
+    const rows = rowsOf(run(root, '--neighbours', 'lib/a.js').stdout);
+    assert.ok(!rows.includes('- modules: skills/y/SKILL.md — not checked'), rows.join('\n'));
+    assert.ok(rows.includes('- modules: skills/z/SKILL.md — not checked'));
+    assert.ok(rows.includes('- modules: agents/w.md — not checked'));
+});
