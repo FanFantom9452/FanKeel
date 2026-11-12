@@ -2,10 +2,15 @@
 label: station
 title: UI 元件庫參考清單
 description: 影片裡看到的 13 個 UI 元件庫與資源網站，留作 station 改版參考
-state: watch
+state: done
 group: station 改版的元件庫參考
 timing: if: station 改版 design 決定技術棧時，或下一個前端任務
 stamp: 2026-11-12
+done:
+  at: 2026-11-13
+  sha: 9b3d75413
+  disposition: done
+  session: dc55dfdb-fa31-4c10-971d-632ddfeb99de
 ---
 
 這份清單來自使用者 2026-11-12 看的一支影片，應成為 station 改版與 pick-ui-library skill 的參考清單。
