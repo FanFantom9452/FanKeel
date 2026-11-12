@@ -91,9 +91,19 @@ test('the 2026-11-12 index, copied as written, has no owner overlap', () => {
     assert.deepEqual(lintIndex(text, () => null), []);
 });
 
-test('a plan carrying an index table inside a fence is not an index', () => {
-    const text = plan(1) + '\n```md\n| group | plan file | owns |\n|---|---|---|\n| A | [a.md](a.md) | `x/y.js` |\n```\n';
+test('an index table inside a fence is not an index table', () => {
+    const text = '# p\n\n```md\n| group | plan file | owns |\n|---|---|---|\n| A | [a.md](a.md) | `x/y.js` |\n```\n';
     assert.equal(isIndex(text), false);
+});
+
+test('a plan with a task of its own is not an index, even with an index table', () => {
+    const text = plan(1) + '\n| group | plan file | owns |\n|---|---|---|\n| A | [a.md](a.md) | `x/y.js` |\n';
+    assert.equal(isIndex(text), false);
+});
+
+test('an est. lines cell with a thousands separator reads as the whole number', () => {
+    const text = index([{ g: 'A', owns: ['lib/a.js'], est: '1,438' }]);
+    assert.deepEqual(lintIndex(text, () => null), ['group A: est. 1438 lines > 800']);
 });
 
 test('ledger.js lint reads an index as an index', () => {
@@ -112,6 +122,26 @@ test('ledger.js lint reads an index as an index', () => {
     const clean = run([{ g: 'A', owns: ['lib/a.js'], est: 300 }]);
     assert.equal(clean.code, 0, clean.out);
     assert.match(clean.out, /lint: clean/);
+});
+
+test('ledger.js lint fails on a plan link it cannot read, and skips one not written yet', () => {
+    const dir = tmp('fankeel-planindex-');
+    const file = path.join(dir, 'i.md');
+    fs.writeFileSync(file, index([{ g: 'A', owns: ['lib/a.js'], est: 1 }]));
+    const run = () => {
+        try {
+            return { code: 0, out: execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', file, 'lint'], { encoding: 'utf8', stdio: 'pipe' }) };
+        } catch (e) {
+            return { code: e.status, out: String(e.stdout) + String(e.stderr) };
+        }
+    };
+    const missing = run();
+    assert.equal(missing.code, 0, missing.out);
+    assert.match(missing.out, /lint: clean/);
+    fs.mkdirSync(path.join(dir, 'A.md'));
+    const unreadable = run();
+    assert.notEqual(unreadable.code, 0, unreadable.out);
+    assert.doesNotMatch(unreadable.out, /lint: clean/);
 });
 
 test('a name the consumer group makes itself is not looked up, and a constant written with its value keys as its name', () => {

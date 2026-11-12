@@ -804,10 +804,11 @@ function main(argv) {
         const { file, text: planText } = readPlan(root, opts.plan);
         // An index is linted as one: who owns what, each group's size, and
         // which names cross between groups (lib/planindex.js). A group plan
-        // not written yet reads as null and is skipped.
+        // not written yet reads as null and is skipped; any other read error
+        // stops the lint rather than letting it read clean.
         if (planindex.isIndex(planText)) {
             const read = (rel) => {
-                try { return fs.readFileSync(path.resolve(path.dirname(file), rel), 'utf8'); } catch (e) { return null; }
+                try { return fs.readFileSync(path.resolve(path.dirname(file), rel), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
             };
             const found = planindex.lintIndex(planText, read);
             if (!found.length) return 'fankeel ledger — lint: clean';
