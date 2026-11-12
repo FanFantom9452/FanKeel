@@ -517,7 +517,9 @@
             'det.srFromTo': '{from} to {to}',
             'det.srUnreadable': 'Cannot read the schema snapshot {path}, so the tables this task changed are unknown: {why}',
             'det.srStale': 'behind',
+            'det.srNobase': 'No commit before the task started ({started}), so {path} cannot show what this task changed',
             'det.srStaleLine': 'Snapshot {path} is older than the newest migration; later changes are not shown. Retake the snapshot before accepting. {why}',
+            'det.srStaleWhy': '{dir} last changed {mig}, the snapshot {snap}',
             'det.srColsOf': 'columns of {t}',
             'det.srNone': 'This task left the schema alone',
             'det.seTitle': 'Schema diagram',
@@ -527,6 +529,8 @@
             'det.seTables': '{n} tables',
             'det.seChanged': '{n} changed',
             'det.seFallback': 'no connections fit, tables only',
+            // Inside the SVG: lib/erd.js leaves room for 13 CJK characters (156px at 12px).
+            'det.seFallbackNote': 'No FK routes; grid',
             'det.seCanvas': '{s} schema diagram, scrolls inside the frame',
             'det.seNone': '<b>This task touched no migration</b>With {key} set and a task that touches a migration, this draws the changed tables, their neighbours and the foreign keys between them.',
             'det.seOnly': 'Changed tables only',

@@ -272,13 +272,17 @@
             var title = loc('det.srTitle', '改了的表與欄');
             var open = '<section class="gv-sec sr" data-block="schema-redline"';
             if (r.error) {
+                var at = { path: '<code>' + esc(r.path) + '</code>', why: esc(r.message || r.error), started: esc(r.started || '') };
                 return open + ' data-state="error" aria-label="' + title + '"><h3>' + title + '</h3><p class="gv-red">'
-                    + loc('det.srUnreadable', '讀不到 schema 快照 {path}，比不出這次改了哪些表：{why}', { path: '<code>' + esc(r.path) + '</code>', why: esc(r.message || r.error) }) + '</p></section>';
+                    + (r.error === 'nobase' ? loc('det.srNobase', '任務開始（{started}）前沒有 commit，{path} 比不出這次改了哪些表', at)
+                        : loc('det.srUnreadable', '讀不到 schema 快照 {path}，比不出這次改了哪些表：{why}', at)) + '</p></section>';
             }
             var rows = r.rows || [];
             var lag = r.stale ? '<span class="sr-lag">' + loc('det.srStale', '落後') + '</span>' : '';
+            var why = r.staleWhy || {};
             var lagLine = r.stale ? '<p class="sr-lagline">' + loc('det.srStaleLine', '快照 {path} 比最新的 migration 舊，下面看不到之後的改動；收下前先重拍快照。{why}',
-                { path: '<code>' + esc(r.path) + '</code>', why: esc(r.staleWhy || '') }) + '</p>' : '';
+                { path: '<code>' + esc(r.path) + '</code>', why: why.migrated ? loc('det.srStaleWhy', '{dir} 最新 commit {mig} 晚於快照的 {snap}',
+                    { dir: '<code>' + esc(why.migrations) + '</code>', mig: esc(why.migrated), snap: esc(why.snapped) }) : '' }) + '</p>' : '';
             var list = rows.length ? '<ul class="sr-rows">' + rows.map(function (t) {
                 var k = SR_SIGN[t.kind] ? t.kind : 'mod';
                 return '<li class="sr-row"><div class="sr-t">' + srKind(k) + '<code>' + esc(t.table) + '</code><small>' + esc(t.schema) + '</small></div>'
@@ -310,9 +314,10 @@
             }
             return open + ' aria-label="' + title + '">' + head + list.map(function (x, i) {
                 var key = 'erd-' + i + '-' + String(x.schema).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                // lib/erd.js writes its fallback note in Chinese; the reader's language replaces it here.
                 var canvas = function (svg, cls) {
                     return '<div class="se-canvas' + cls + '" tabindex="0" role="region" aria-label="' + loc('det.seCanvas', '{s} schema 結構圖，可在框內捲動', { s: esc(x.schema) }) + '">'
-                        + String(svg || '') + '</div>';
+                        + String(svg || '').replace(/(<text data-block="erd-fallback"[^>]*>)[^<]*/, function (m, tag) { return tag + loc('det.seFallbackNote', '外鍵連線排不出，改畫成格線'); }) + '</div>';
                 };
                 // The "only changed tables" switch is a fold of its own: keepOpen holds it through the
                 // repaint, and gate-frame.css hides the full canvas while it is open.

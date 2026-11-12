@@ -105,11 +105,11 @@ test('the fixture with one changed column and one added table lists two rows, so
 });
 
 test('a snapshot behind the newest migration keeps stale and its reason', () => {
-    reset(Object.assign({}, FIXTURE, { stale: true, staleWhy: 'migrations/20261110_reminders.py is newer than db/schema.jsonl' }));
+    reset(Object.assign({}, FIXTURE, { stale: true, staleWhy: { migrations: 'migrations', migrated: '2026-11-10', snapped: '2026-11-01' } }));
     const { r } = seeded('db/schema.jsonl');
     const red = read(r, DATA).parts.redline;
     assert.equal(red.stale, true);
-    assert.equal(red.staleWhy, 'migrations/20261110_reminders.py is newer than db/schema.jsonl');
+    assert.deepEqual(red.staleWhy, { migrations: 'migrations', migrated: '2026-11-10', snapped: '2026-11-01' });
 });
 
 test('a snapshot that will not read is an error naming the path; a task older than every commit has no base', () => {
@@ -165,7 +165,7 @@ test('a redline with no rows draws the ERD empty and lays nothing out', async ()
 });
 
 test('a stale snapshot with no rows still lays the ERD out instead of saying no migration was touched', async () => {
-    reset(Object.assign({}, FIXTURE, { added: [], changed: [], stale: true, staleWhy: 'migrations/0007.py is newer' }));
+    reset(Object.assign({}, FIXTURE, { added: [], changed: [], stale: true, staleWhy: { migrations: 'migrations', migrated: '2026-11-10', snapped: '2026-11-01' } }));
     const { r } = seeded('db/schema.jsonl');
     assert.deepEqual(read(r, DATA).parts.erd, { pending: true, schemas: ['public', 'rpg'] });
     await erdSettled();
@@ -211,9 +211,9 @@ test('the redline sits between the claims and the check lines, one row per table
 });
 
 test('a stale snapshot says so in the heading and on a line of its own; no rows says the task left the schema alone', () => {
-    const stale = drawVerify({ redline: Object.assign({}, RED, { stale: true, staleWhy: 'migrations/0007.py is newer' }), erd: null });
+    const stale = drawVerify({ redline: Object.assign({}, RED, { stale: true, staleWhy: { migrations: 'migrations', migrated: '2026-11-10', snapped: '2026-11-01' } }), erd: null });
     assert.match(stale, /<span class="sr-lag">落後<\/span><\/h3>/);
-    assert.match(stale, /<p class="sr-lagline">[^<]*<code>db\/schema\.jsonl<\/code>[^<]*migrations\/0007\.py is newer<\/p>/);
+    assert.match(stale, /<p class="sr-lagline">[^<]*<code>db\/schema\.jsonl<\/code>[^<]*<code>migrations<\/code> 最新 commit 2026-11-10 晚於快照的 2026-11-01<\/p>/);
     const none = drawVerify({ redline: Object.assign({}, RED, { rows: [] }), erd: null });
     assert.match(none, /<p class="sr-none">這次任務沒動 schema<\/p>/);
     assert.doesNotMatch(none, /個表改了/);
@@ -258,7 +258,7 @@ test('an ERD with no schema draws the empty line in the mockup\'s words', () => 
 });
 
 test('a stale snapshot never draws the no-migration line, even with no schema to lay out', () => {
-    const stale = Object.assign({}, RED, { rows: [], stale: true, staleWhy: 'migrations/0007.py is newer' });
+    const stale = Object.assign({}, RED, { rows: [], stale: true, staleWhy: { migrations: 'migrations', migrated: '2026-11-10', snapped: '2026-11-01' } });
     const html = drawVerify({ redline: stale, erd: { schemas: [] } });
     assert.doesNotMatch(html, /data-block="schema-erd"/);
     assert.doesNotMatch(html, /這次任務沒動 migration/);
@@ -296,4 +296,25 @@ test('gate-frame.css carries the redline and ERD rules', () => {
     for (const sel of ['.sr-rows>li', '.sr-k.add,.sr-c.add', '.sr-c.del code', '.sr-lagline', '.sr-none', '.se-pane>summary', '.se-canvas', '.gt-read .se-canvas svg']) {
         assert.ok(CSS.includes(sel + '{'), sel);
     }
+});
+
+test('EN: the stale reason, the no-base line and the ERD fallback note come from the string table', () => {
+    const I = require('../assets/station/i18n.js');
+    for (const f of ['station.js', 'gate-tab.js']) delete require.cache[require.resolve('../assets/station/' + f)];
+    global.window = { STATION: { serve: false, pricesVerified: '2026-09-04' },
+        FK_I18N: I.make({ navigator: { language: 'en-US' }, localStorage: { getItem: () => 'en', setItem() {} } }) };
+    const E = require('../assets/station/station.js');
+    const draw = (extra) => E.gateTabHtml({ stage: 'verify' }, { stage: 'verify', path: TASK + '/verify.md', text: '', gate: null,
+        parts: Object.assign(gr.parseReport('verify', '- the redline draws — held\n'), extra) }, []);
+    const CJK = /[\u3400-\u9fff]/;
+    const stale = draw({ redline: Object.assign({}, RED, { stale: true, staleWhy: { migrations: 'migrations', migrated: '2026-02-01', snapped: '2026-01-01' } }), erd: null });
+    const lag = /<p class="sr-lagline">([\s\S]*?)<\/p>/.exec(stale)[1];
+    assert.doesNotMatch(lag, CJK);
+    assert.match(lag, /2026-02-01/);
+    const nobase = draw({ redline: { error: 'nobase', path: 'db/schema.jsonl', started: '2026-09-11T08:00:00.000Z' }, erd: null });
+    assert.doesNotMatch(/<p class="gv-red">([\s\S]*?)<\/p>/.exec(nobase)[1], CJK);
+    const svg = '<svg><text data-block="erd-fallback" x="0" y="0" font-size="12" fill="#888">外鍵連線排不出，改畫成格線</text>\n</svg>\n';
+    const erd = draw({ redline: RED, erd: { open: 'public', schemas: [{ schema: 'public', svg, fallback: true, tables: 1, changed: 0 }] } });
+    assert.match(erd, /<text data-block="erd-fallback"[^>]*>[^<]+<\/text>/);
+    assert.doesNotMatch(/data-block="erd-fallback"[^>]*>([^<]*)</.exec(erd)[1], CJK);
 });

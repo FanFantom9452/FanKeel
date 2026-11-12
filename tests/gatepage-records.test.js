@@ -7,11 +7,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const gp = require('../lib/gatepage.js');
+const { cardMd } = require('../lib/taskcard.js');
 const tmp = require('./tmp.js');
 
 const DIR = 'docs/90-agent/records/task-20261111T232250';
 const FENCE = '`'.repeat(3);
-const CARD = ['# 任務卡：TODO 大批次', '## 要求', '收 35 條 TODO，一次走完。', '## 決定', '照四類切分；拆出 13 個任務群組。',
+const CARD = ['# 任務卡：TODO 大批次', '總耗時：2h36m　拆出任務：13 個', '## 要求', '收 35 條 TODO，一次走完。', '## 決定', '照四類切分；拆出 13 個任務群組。',
     '## 各站', '| 站 | 日期 | 耗時 | 花費 | 報告 |\n|---|---|---|---|---|\n| survey | 2026-11-11 | 53m | $19.37 | [survey.md](survey.md) |\n| design | 2026-11-12 | 1h43m | $14.68 | [design.md](design.md) |',
     '## 攔截', '23 次', '## Commit', '- `160b0ae11` docs: design for the 35-entry TODO batch\n- `59c2b9942` docs: file the plan-handover record',
     '## 檔案', [FENCE, 'lib/', '  detail.js', '  gatepage.js', 'docs/90-agent/plans/2026-11-12-todo-batch-design.md', FENCE].join('\n')].join('\n\n') + '\n';
@@ -66,6 +67,24 @@ test('parseCardMd: every section of the card.md shape', () => {
         { stage: 'design', date: '2026-11-12', mins: 103, usd: 14.68, report: 'design.md' }]);
     assert.deepEqual(c.commits, [{ sha: '160b0ae11', subject: 'docs: design for the 35-entry TODO batch' }, { sha: '59c2b9942', subject: 'docs: file the plan-handover record' }]);
     assert.deepEqual(c.files, ['lib/detail.js', 'lib/gatepage.js', 'docs/90-agent/plans/2026-11-12-todo-batch-design.md']);
+});
+
+test('parseCardMd: reads back the split count lib/taskcard.js cardMd writes in its head line', () => {
+    const text = cardMd({ task: 't', ask: '', tasks: 3, decisions: [], rows: [], intercepts: { total: 0, byRule: [] }, commits: [], files: [] });
+    assert.equal(gp.parseCardMd(text).split, 3);
+});
+
+test('records live wherever docs.json puts the records bucket', () => {
+    const root = tmp('fankeel-records-');
+    const dir = 'notes/records/task-20261111T232250';
+    fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [{ path: 'notes/records', role: 'report' }] }));
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.writeFileSync(path.join(root, dir, 'card.md'), CARD);
+    assert.equal(gp.pageFile(root, dir + '/card.md').type, 'text/plain; charset=utf-8');
+    const r = gp.taskRecordOf(root, '2026-11-11T23:22:50.000Z');
+    assert.equal(r.dir, dir);
+    assert.equal(r.card.split, 13);
 });
 
 test('parseCardMd: a card with no sections reads as empty, never throws', () => {

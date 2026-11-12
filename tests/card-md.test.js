@@ -40,6 +40,19 @@ test('stageRows: one row per visit, laps named like the handoffs, minutes to the
     assert.equal(rows[5].cost, '—');
 });
 
+test('stageRows: a visit near midnight is dated by the local day, as the session page dates it', () => {
+    // Deleting TZ leaves node on the last zone set, so the machine's zone is set back by name.
+    const was = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    try {
+        for (const [tz, at, day] of [['Asia/Taipei', '2026-11-11T16:30:00.000Z', '2026-11-12'], ['America/New_York', '2026-11-12T03:30:00.000Z', '2026-11-11']]) {
+            process.env.TZ = tz;
+            assert.equal(stageRows({ moves: [['build', Date.parse(at)]] }, Date.parse(at) + M)[0].date, day, tz);
+        }
+    } finally {
+        process.env.TZ = was;
+    }
+});
+
 test('cardMd: the sections in order, the table shape, no HH:MM, the spans add up to the head', () => {
     const text = cardMd({
         task: DATA.task, ask: '收工 10:30 前', tasks: 3,

@@ -175,7 +175,7 @@ test('redline marks 落後 when the migrations directory has a later commit than
     migrate(root, '0002_email.py', FEB);
     const r = redline(root, 'HEAD', VALUES);
     assert.equal(r.stale, true);
-    assert.equal(r.staleWhy, 'migrations 最新 commit 2026-02-01 晚於快照 db/schema.jsonl 的 2026-01-01');
+    assert.deepEqual(r.staleWhy, { migrations: 'migrations', migrated: '2026-02-01', snapped: '2026-01-01' });
     const dflt = redline(root, 'HEAD', { 'schema.snapshot': 'db/schema.jsonl' });
     assert.equal(dflt.stale, true, 'schema.migrations unset reads migrations');
     toAfter(root);
