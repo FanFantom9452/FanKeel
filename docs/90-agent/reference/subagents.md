@@ -815,16 +815,28 @@ measurement.
 ### The task's context.md
 
 `.fankeel/build/task-<started>/context.md` (`contextPath` in `lib/handoff.js`)
-holds what a subagent verified, one fact a line: the fact, `path:line`, and the
-short sha it was read at. `scripts/context.js add "<fact>" --at <path:line>
---session <id>` is the only writer — any subagent may call it — and keeps the
-newest 40, dropping an exact duplicate and replacing a fact read again at a
-new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`. The
-ordinary brief inlines the file's content — `renderBrief` and `renderBrainBrief`
-in `lib/render.js` paste it in whole under `BRIEF_MAX`; over it `fit()` keeps the
-newest facts and names the file for the rest (`lib/render.js:898`, `' older ' + (n === 1 ? 'fact' : 'facts')`) — so a
-subagent no longer has to `Read` the file itself before using what it holds.
-Every stage and every dispatched agent writes its verified facts there.
+holds what a subagent verified, one fact a line: the fact, `path:line`, the
+short sha it was read at and, since 2026-11-12, the stage that added it, as
+`- <fact> — <path:line> @ <sha> [<stage>]`. The stage is read off the
+registry, never typed by the agent. `scripts/context.js add "<fact>" --at
+<path:line> --session <id>` is the only writer (any subagent may call it), and
+keeps the newest 40, dropping an exact duplicate and replacing a fact read
+again at a new sha. `context.js show` marks a line whose sha is not HEAD `(舊)`.
+
+No brief gets the whole file. `slice(entries, { stage, paths })` in
+`lib/facts.js` keeps a line when its stage is the brief's own, when its stage
+is upstream of it (design takes survey's; plan takes survey's and design's;
+verify takes build's; survey, build, audit and land take none), when its path
+is one the brief works on, or when it has no stamp at all, which is every line
+written before 2026-11-12 until the cap of 40 pushes it out. It then cuts to
+the stage's byte cap, oldest first: survey 2,000, design 2,000, plan 1,200,
+build 600, verify 800, audit 600, land 200. The brain brief and the ordinary
+brief (`pushContext` in `lib/render.js`) take the task's claims as `paths`;
+`ledger.js brief --prefix` takes the group's `Files:`. Whatever the cap or
+`fit()` drops is counted on one line naming the file, so the agent can open
+the rest. The controller gets none of the lines: its prompt block says only
+`facts: <path> (<n>)`. Every stage and every dispatched agent writes its
+verified facts there.
 
 Build now dispatches one `fankeel:fankeel-brain` per disjoint `ledger.js
 groups` group, in parallel, each ending with its own group rather than one
