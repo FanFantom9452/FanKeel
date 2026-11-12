@@ -683,20 +683,19 @@ function stageReports(dir, stage) {
 }
 
 // When git first saw `rel` added, in milliseconds, or null for a file it never
-// committed: one that did not exist when the task started.
+// committed: one that did not exist when the task started. Throws when git
+// cannot read history, which is not the same answer as "never committed".
 function addedAt(root, rel) {
-    try {
-        const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%ct', '--', rel], { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-        const times = out.split(/\r?\n/).filter(Boolean);
-        return times.length ? Number(times[times.length - 1]) * 1000 : null;
-    } catch (e) {
-        return null;
-    }
+    const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%ct', '--', rel], { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const times = out.split(/\r?\n/).filter(Boolean);
+    return times.length ? Number(times[times.length - 1]) * 1000 : null;
 }
 
-// Every range this task's build ledgers recorded (plan, tasks, fixes). The
-// ledger is found through its plan file: a claimed path, or one the task's
-// plan report names, since a long build pushes the plan out of the 60 claims.
+// Every range this task's build ledgers recorded for its tasks and fixes. The
+// plan range is left out: writing the plan is not build work, and in a shared
+// checkout its A..B diff carries neighbours' commits. The ledger is found
+// through its plan file: a claimed path, or one the task's plan report names,
+// since a long build pushes the plan out of the 60 claims.
 function recordedRanges(root, data, dir) {
     const named = stageReports(dir, 'plan').match(/[^\s`'"()[\]]+\.md\b/g) || [];
     const prefix = ledger.header('');
@@ -706,7 +705,7 @@ function recordedRanges(root, data, dir) {
         try { text = fs.readFileSync(ledger.ledgerPath(root, plan), 'utf8'); } catch (e) { continue; }
         const first = text.split(/\r?\n/)[0];
         if (!first.startsWith(prefix) || path.resolve(root, first.slice(prefix.length)) !== path.resolve(root, plan)) continue;
-        ranges.push(ledger.planRange(text), ...ledger.completions(text).map((r) => r.range), ...ledger.fixes(text).map((r) => r.range));
+        ranges.push(...ledger.completions(text).map((r) => r.range), ...ledger.fixes(text).map((r) => r.range));
     }
     return [...new Set(ranges.filter(Boolean))];
 }
@@ -725,7 +724,8 @@ function missReport(root, sessionId) {
     if (!survey) return 'survey-miss: no survey report in ' + (dir || root) + ' — nothing to count against';
     const listed = survey.split(/\r?\n/).filter((l) => l.startsWith('- '));
     const atGate = stageReports(dir, 'design').split(/\r?\n/)
-        .map((l) => /^added at gate:\s*(\S+)/.exec(l.trim())).filter(Boolean).map((m) => m[1].replace(/`/g, ''));
+        .map((l) => /^added at gate:(.*)$/.exec(l.trim())).filter(Boolean)
+        .flatMap((m) => m[1].replace(/`/g, '').split(/[,\s]+/)).filter(Boolean);
     const changed = new Set(claimsOf(data));
     const unreadable = [];
     for (const range of recordedRanges(root, data, dir)) {
@@ -737,11 +737,17 @@ function missReport(root, sessionId) {
         }
     }
     const started = Date.parse(data.started);
-    const missed = [...changed]
-        .filter((p) => !MISS_SKIP.some((d) => p.startsWith(d)))
-        .filter((p) => !atGate.includes(p))
-        .filter((p) => !listed.some((l) => l.includes(p)))
-        .filter((p) => { const t = addedAt(root, p); return t !== null && t <= started; });
+    let missed;
+    try {
+        missed = [...changed]
+            .filter((p) => !MISS_SKIP.some((d) => p.startsWith(d)))
+            .filter((p) => !atGate.includes(p))
+            .filter((p) => !listed.some((l) => l.includes(p)))
+            .filter((p) => { const t = addedAt(root, p); return t !== null && t <= started; });
+    } catch (e) {
+        // Dropping every file git could not date would print 0, which reads as a clean survey.
+        return 'survey-miss: unknown — git could not read history';
+    }
     // A range git cannot read is named: dropped silently, the count would read as complete.
     return 'survey-miss: ' + missed.length + (missed.length ? ' — ' + missed.join(', ') : '')
         + (unreadable.length ? '\nnot counted, git could not read: ' + unreadable.join(', ') : '');

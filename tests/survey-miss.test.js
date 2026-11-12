@@ -34,19 +34,22 @@ const head = (root) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, e
 // three existing before it.
 // `ledger`: record both ranges in progress.md. `claimPlan`: the plan file is in
 // the claims; `planReport`: the task's plan.md report names it instead.
+// `planTouches`: the plan commit also changes lib/c.js. `badRange`: a fix line
+// with a range git cannot read. `foreignLedger`: progress.md at the plan's
+// ledger path, its header naming another plan of the same basename.
 function fixture(survey, design, opts = {}) {
     const root = tmp('fankeel-miss-');
     execFileSync('git', ['init', '-q'], { cwd: root });
     commit(root, '2026-01-01T00:00:00Z', {
         'skills/fankeel-land/SKILL.md': 'land\n', 'docs/01-guide/what-runs.md': 'runs\n', 'lib/a.js': 'a\n', 'lib/b.js': 'b\n',
         'docs/01-guide/gated.md': 'g\n', 'tests/a.test.js': 't\n', 'docs/90-agent/x.md': 'x\n', 'docs/99-archive/y.md': 'y\n',
-        'tests/b.test.js': 't\n', [PLAN]: 'plan\n',
+        'tests/b.test.js': 't\n', [PLAN]: 'plan\n', 'lib/c.js': 'c\n',
     });
     commit(root, '2026-03-01T00:00:00Z', { 'lib/new.js': 'n\n' });
     const ranges = [];
     if (opts.ranged) {
         const base = head(root);
-        commit(root, '2026-03-02T00:00:00Z', { [PLAN]: 'plan2\n' });
+        commit(root, '2026-03-02T00:00:00Z', Object.assign({ [PLAN]: 'plan2\n' }, opts.planTouches ? { 'lib/c.js': 'c2\n' } : {}));
         const planned = head(root);
         commit(root, '2026-03-03T00:00:00Z', { 'lib/b.js': 'b2\n', 'tests/b.test.js': 't2\n' });
         ranges.push(base + '..' + planned, planned + '..' + head(root));
@@ -64,6 +67,12 @@ function fixture(survey, design, opts = {}) {
     if (opts.ledger) {
         ledger.append(root, PLAN, ledger.planLine(ranges[0]));
         ledger.append(root, PLAN, ledger.completionLine(1, 'b', ranges[1]));
+        if (opts.badRange) ledger.append(root, PLAN, ledger.fixLine('x', opts.badRange, 1));
+    }
+    if (opts.foreignLedger) {
+        const file = ledger.ledgerPath(root, PLAN);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, [ledger.header('docs/other/2026-02-01-p.md'), ledger.planLine(ranges[0]), ledger.completionLine(1, 'b', ranges[1])].join('\n') + '\n');
     }
     return root;
 }
@@ -110,4 +119,36 @@ test('with no ledger, only the claims count, though git changed lib/b.js', () =>
 test('a plan file pushed out of the claims is found through the task\'s plan report', () => {
     const root = fixture(SILENT, GATE, { ranged: true, ledger: true, planReport: true });
     assert.equal(miss(root), 'survey-miss: 2 — skills/fankeel-land/SKILL.md, lib/b.js');
+});
+
+test('a file changed only in the plan range is not build work and does not count', () => {
+    const root = fixture(SILENT, GATE, { ranged: true, ledger: true, claimPlan: true, planTouches: true });
+    assert.equal(miss(root), 'survey-miss: 2 — skills/fankeel-land/SKILL.md, lib/b.js');
+});
+
+test('a ledger range git cannot read is named after the count line', () => {
+    const bad = 'a'.repeat(40) + '..' + 'b'.repeat(40);
+    const root = fixture(SILENT, GATE, { ranged: true, ledger: true, claimPlan: true, badRange: bad });
+    assert.equal(miss(root), 'survey-miss: 2 — skills/fankeel-land/SKILL.md, lib/b.js\nnot counted, git could not read: ' + bad);
+});
+
+test('a progress.md whose header names another plan is not this task\'s ledger', () => {
+    const root = fixture(SILENT, GATE, { ranged: true, foreignLedger: true, claimPlan: true });
+    assert.equal(miss(root), 'survey-miss: 1 — skills/fankeel-land/SKILL.md');
+});
+
+test('one added at gate: line can name several paths, by comma or space', () => {
+    const root = fixture('- lib/a.js:1 — named\n', 'added at gate: `docs/01-guide/gated.md`, docs/01-guide/what-runs.md\n');
+    assert.equal(miss(root), 'survey-miss: 1 — skills/fankeel-land/SKILL.md');
+});
+
+test('a root git cannot read history in prints survey-miss: unknown, not a count', () => {
+    const root = tmp('fankeel-miss-nogit-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({ task: 't', stage: 'audit', active: true, started: STARTED, updated: new Date().toISOString(), claims: ['lib/a.js'] }));
+    const dir = path.join(root, '.fankeel', 'build', 'task-20260201T000000');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'survey.md'), '- skills/x.md:1 — named\n');
+    const out = execFileSync(process.execPath, [SCRIPT, '--root', root, '--miss', '--session', SID], { encoding: 'utf8', env: Object.assign({}, process.env, { GIT_CEILING_DIRECTORIES: path.dirname(root) }) }).trim();
+    assert.equal(out, 'survey-miss: unknown — git could not read history');
 });
