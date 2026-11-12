@@ -57,6 +57,8 @@ type Seen = {
   effort: string | null
   // The machine profile's ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
   lang: Lang
+  // The registry root the entry was found under (findEntry), '' with none: where writePane puts the Pane's file.
+  root: string
 }
 
 // What a file last parsed to, and the time and size it had then: the tick runs
@@ -65,10 +67,10 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, lang: 'zh' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string }
+type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -144,6 +146,59 @@ export async function recordLimits($: EngineInterface, root: string, id: string,
     lastLimits.set(id, next.key)
   } catch (err) {
     logOnce($, logged, 'limits', `fankeel pane: limits row not written, ${String(err)}`)
+  }
+}
+
+// pane-20: the Pane as the station's session page shows it (lib/panestate.js reads it back). statusRows at
+// PANE_COLS with every block open and nothing dropped, each row its segments' text joined, and the away
+// record whole: every gate that passed on a pre-answer and every stopped command, not the newest alone.
+// Under build/, which .fankeel/.gitignore already leaves out.
+export const PANE_COLS = 60
+export type PaneRecord = {
+  v: 1
+  id: string
+  at: number
+  cols: number
+  rows: { block: string; text: string }[]
+  away: { since: number; passed: string[]; stopped: { kind: string; command: string }[] } | null
+}
+
+export function paneFile(root: string, id: string): string {
+  return `${root}/.fankeel/build/pane/${id}.json`
+}
+
+export function paneRecord(input: StatusInput, at: number): PaneRecord {
+  const rows = statusRows({ ...input, cols: PANE_COLS, room: Number.MAX_SAFE_INTEGER, folded: {} })
+  const entry = input.entry
+  const since = entry ? entry.leavingAt : undefined
+  let away: PaneRecord['away'] = null
+  if (entry && typeof since === 'number' && Number.isFinite(since)) {
+    const pre = entry.preanswered
+    const passed = pre && typeof pre === 'object' && !Array.isArray(pre) ? Object.keys(pre as Record<string, unknown>) : []
+    // hooks/pane-band.ts lastStopped's reading: a list now, an older record one object.
+    const raw: unknown[] = Array.isArray(entry.stopped) ? entry.stopped : entry.stopped && typeof entry.stopped === 'object' ? [entry.stopped] : []
+    const stopped = raw
+      .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object')
+      .map((s) => ({ kind: String(s.kind ?? ''), command: String(s.command ?? '') }))
+    away = { since, passed, stopped }
+  }
+  return { v: 1, id: input.id, at, cols: PANE_COLS, rows: rows.map((r) => ({ block: r.block, text: r.segs.map((s) => s.text).join('') })), away }
+}
+
+// Called by tick when what the Pane draws moved, so not four times a second. Only while the session owns a
+// task; a write that fails is said once and the tick goes on, as recordLimits does.
+async function writePane($: EngineInterface, seen: Seen, at: number, logged: Logged): Promise<void> {
+  if (!seen.entry || !seen.root) return
+  try {
+    const input: StatusInput = {
+      id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
+      gateAt: seen.pending ? (seen.pending.at ?? at) : null, agents: seen.agents, shells: seen.shells, station: seen.station,
+      todos: seen.todos, pkey: seen.pkey, lang: seen.lang,
+    }
+    await $.fs.write(paneFile(seen.root, seen.id), JSON.stringify(paneRecord(input, at)) + '\n')
+    logged.paneFile = ''
+  } catch (err) {
+    logOnce($, logged, 'paneFile', `fankeel pane: Pane file not written, ${String(err)}`)
   }
 }
 
@@ -566,7 +621,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, shells: [], station, pkey, todos, model, effort: null, lang: 'zh' }
+  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -684,6 +739,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     if (now !== state.print) {
       state.print = now
       $.ui.invalidate('ui.render')
+      await writePane($, next, clock, state.logged)
     }
   } catch (err) {
     $.ui.log(`fankeel pane: tick skipped, ${String(err)}`, { to: 'debug' })
@@ -695,7 +751,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '' },
+    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '' },
     folded: {}, shells: [], shellAt: 0, tasksDir: '',
   }
 
