@@ -1,1 +1,1 @@
-[{"wait":3000},{"type":"#dq","text":"pipeline"},{"wait":1000},{"click":"[data-dk-hit]"},{"wait":1500},{"shot":"route"},{"click":".pele-node[data-drill]"},{"wait":500},{"shot":"drilled"}]
+[{"wait":3000},{"type":"#dq","text":"flowchart"},{"expect":"[data-dk-hit]","within":4000},{"click":"[data-dk-hit]"},{"wait":1500},{"expect":".pele-node[data-drill]","within":4000},{"shot":"route"},{"click":".pele-node[data-drill]"},{"wait":500},{"shot":"drilled"}]
