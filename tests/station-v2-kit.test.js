@@ -70,8 +70,8 @@ test('tsconfig reads the JS model files and resolves @/', () => {
 });
 
 test('command and input-group keep spacing on the 1/2/4/6/8 scale', () => {
-    // Global constraint 15: no 3 (12px), no 1.5 or 2.5 — any p/m/gap/space token off the scale is red.
-    const off = /(?:^|[\s:"'])-?(?:p[xytrbl]?|m[xytrbl]?|gap(?:-[xy])?|space-[xy])-(?:\d+\.5|3|5|7)(?![\d.])/m;
+    // Global constraint 15: no 3 (12px), no 1.5 or 2.5, no arbitrary [..] value — any p/m/gap/space token off the scale is red.
+    const off = /(?:^|[\s:"'])-?(?:p[xytrbl]?|m[xytrbl]?|gap(?:-[xy])?|space-[xy])-(?:\d+\.5(?![\d.])|[357](?![\d.])|\[)/m;
     for (const f of ['command', 'input-group']) assert.doesNotMatch(read('src/components/ui/' + f + '.tsx'), off, f);
 });
 
