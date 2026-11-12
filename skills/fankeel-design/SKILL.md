@@ -81,8 +81,8 @@ end at all.
 
 **Flow before screens.** When you judge the task has a screen, design.md begins
 with `## Use`, one line per screen: `When <situation>, <who> wants to <verb>, so
-that <outcome>`. If `users:` points at a page, read it and the guide's Operate
-rules before anything is drawn; if it says `none`, write the roles from the
+that <outcome>`. If the survey report has a `users:` line pointing at a page, read
+it and the guide's Operate rules before anything is drawn; if it says `none`, write the roles from the
 requirement and mark them `assumed` so the gate can correct them. Then design.md
 gets `| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |`
 (target: one click; the task's control marked `data-action`) and, per screen,

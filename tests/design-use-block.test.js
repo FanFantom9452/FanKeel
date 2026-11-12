@@ -32,6 +32,20 @@ test('design SKILL.md Flow-before-screens paragraph points at ## Use', () => {
     assert.ok(para.includes('## Use'), `${SKILL} Flow-before-screens paragraph must mention ## Use`);
 });
 
+test('design SKILL.md Flow paragraph keeps users:, none and assumed', () => {
+    const text = read(SKILL);
+    const at = text.indexOf('**Flow before screens.**');
+    const para = text.slice(at, at + 1500).split(/\n\s*\n/)[0];
+    for (const w of ['`users:`', '`none`', '`assumed`'])
+        assert.ok(para.includes(w), `Flow paragraph must contain ${w}`);
+});
+
+test('design SKILL.md hands the mockup the Use block verbatim', () =>
+    has(SKILL, 'the `## Use` block verbatim'));
+
+test('fankeel-mockup.md refuses a prompt without ## Use', () =>
+    has('agents/fankeel-mockup.md', 'return one line asking for it and draw nothing'));
+
 test('fankeel-mockup.md has a ## Use section', () => has('agents/fankeel-mockup.md', '## Use'));
 
 test('fankeel-render-reviewer.md has a ## Walkthrough section', () =>

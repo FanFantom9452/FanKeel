@@ -102,7 +102,7 @@ a table, from that role's shots only:
 |---|---|---|---|
 
 Cells are `yes` or `no`. The first `no` in a role's table is also written as a
-line `stuck: <step> — <what is missing>`, and it is a fix naming that role. A
+line `stuck: <step> — <what is missing>`. A
 step the shots cannot show is `no`, never assumed.
 
 ## Return
