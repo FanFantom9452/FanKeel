@@ -1,0 +1,17 @@
+- OPEN_GET (tailnet GETs open without a cookie) lists '/', '/m' and the phone assets; policy() defaults to 'device' — lib/remote.js:27 @ a6b6ce814
+- tailnet '/' redirects to /m unless ?full=1 and remote.deviceFor(configDir, tokenOf(cookie), now) finds a paired device — scripts/station.js:598 @ a6b6ce814
+- tailnet policy 'device' with no paired device fails 401 before any route runs — scripts/station.js:543 @ a6b6ce814
+- every url.pathname === '<route>' in scripts/station.js must appear in docs/90-agent/reference/station.md — tests/station-doc.test.js:30 @ a6b6ce814
+- every lib/ or assets/ file containing 'Lucide' must be backticked in NOTICE.md — tests/notice.test.js:30 @ a6b6ce814
+- README sparse-checkout line for fankeel-dist excludes docs/99-archive and docs/90-agent/reports; prose about it at line 32 — README.md:28 @ a6b6ce814
+- old home 等你 rule: s.gateAt && s.state !== 'down' (groups(), exported) — assets/station/live-page.js:1 @ a6b6ce814
+- station-ui pins vite 8.3.8, vitest 5.1.0 (peer ok, no --force), typescript 7.0.2, react 19.3.1, tailwindcss 4.3.5; IIFE build renders from file:// in headless msedge (findBrowser's pick with FANKEEL_BROWSER unset) — station-ui/package.json:11 @ b06a9979d
+- serialize() returns 'window.STATION = ' + JSON.stringify(out) + ';\n' — the prefix line is 1166, past the brief's 1062-1160 range — lib/station.js:1166 @ b06a9979d
+- shadcn 4.23 init: --defaults forces template=next preset=base-nova; non-interactive Radix needs 'init -b radix -p nova -y --no-monorepo --no-rtl' (style radix-nova); ui files import cn from the 'cn' package, not clsx/tailwind-merge — station-ui/components.json:3 @ e528ea90d
+- index.css imports shadcn/tailwind.css and @fontsource-variable/geist (lib mode inlines ~84KB woff2 into app.css); both kept as devDependencies — station-ui/src/index.css:3 @ e528ea90d
+- station-ui InputGroup's base h-8 is not merged away by the 'cn' package, so CommandInput overrides need the ! modifier (h-8! pointer-coarse:h-11!); Geist/fontsource dropped, --font-sans is a system TC stack — station-ui/src/components/ui/command.tsx:72 @ 9c9a4f841
+- station-ui CommandDialog renders Dialog+DialogContent only, no cmdk root: children must sit in <Command> or cmdk parts throw 'reading subscribe' — station-ui/src/components/ui/command.tsx:34 @ 1157369e1
+- answer.js hold/sendHeld call deps.setTimeout/clearTimeout/fetchImpl unbound, so callers may pass window.setTimeout and window.fetch directly; POST /answer success is 201 — station-ui/src/lib/answer.js:35 @ 1157369e1
+- station-ui shipped devDependencies are all MIT except class-variance-authority (Apache-2.0, Copyright 2022 Joe Bell) and lucide-react (ISC); transitive closure is MIT plus tslib 0BSD; built app.js contains no 'Lucide' string — NOTICE.md:73 @ ecfa726e5
+- focus-station fixture stamps gateAt = pending.at on every held-gate entry (not PHOTO), so /v2 shows 7 waiting cards; render.js --config FILE shoots a v2-only copy, no single-page flag — tests/fixtures/focus-station.js:136 @ 8b1bbb8cb
+- lib/station.js writes step/steps as 0 (not null) when the stage is off the route (positionIn null; lib/stages.js:561 is 1-based); v2 waiting card Progress treats 0 as missing — lib/station.js:658 @ 39b83b1f5 [build]
