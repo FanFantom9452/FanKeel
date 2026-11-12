@@ -10,8 +10,8 @@ last_verified: 2026-11-12
 `/v2` 服務；舊的 vanilla 頁留在 `/`，直到各頁一段一段追上。取代
 [2026-10-24-station-vanilla-modules.md](2026-10-24-station-vanilla-modules.md)。
 
-設計在 [../90-agent/plans/2026-11-12-station-v2-design.md](../90-agent/plans/2026-11-12-station-v2-design.md)，
-計畫在 [../90-agent/plans/2026-11-12-station-v2.md](../90-agent/plans/2026-11-12-station-v2.md)。
+設計在 [../99-archive/2026-11-12-station-v2-design.md](../99-archive/2026-11-12-station-v2-design.md)，
+計畫在 [../99-archive/2026-11-12-station-v2.md](../99-archive/2026-11-12-station-v2.md)。
 
 ## 決定
 

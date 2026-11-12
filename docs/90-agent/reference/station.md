@@ -1508,7 +1508,7 @@ The station has no 導覽 page. `#/tour`, the films it played (`reel`, `promo30`
 (`const MODULES = modulesOf(SHELL)`, `lib/station.js:1323`). Any other name under the station path is a 404, so nothing else in the plugin directory is
 reachable by url.
 
-`GET /v2` is station v2's page (`docs/90-agent/plans/2026-11-12-station-v2-design.md` §4):
+`GET /v2` is station v2's page (`docs/99-archive/2026-11-12-station-v2-design.md` §4):
 `assets/station-v2/index.html`, which `npm --prefix station-ui run build` writes, with its two
 relative references, `app.css` and `app.js`, pointed at `/station-v2/`. `/station-v2/index.html`,
 `/station-v2/app.js` and `/station-v2/app.css` (`STATIC_V2` in `scripts/station.js`) are the three

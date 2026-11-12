@@ -78,7 +78,7 @@ const ASSETS = path.join(PLUGIN, 'assets', 'station');
 const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', ...station.MODULES];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8' };
-// Station v2 (docs/90-agent/plans/2026-11-12-station-v2-design.md §4): the three files
+// Station v2 (docs/99-archive/2026-11-12-station-v2-design.md §4): the three files
 // `npm --prefix station-ui run build` writes into assets/station-v2/, by name, the same closed-list
 // rule as STATIC, so nothing else under the plugin directory is reachable through /station-v2/.
 const V2_ASSETS = path.join(PLUGIN, 'assets', 'station-v2');
