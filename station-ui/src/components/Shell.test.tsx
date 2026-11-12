@@ -61,3 +61,33 @@ describe('Shell', () => {
     expect(nav.className).not.toMatch(/(^|\s)(md:)?(sticky|top-\S+)(\s|$)/);
   });
 });
+
+describe('Shell layout', () => {
+  const has = (el: Element | null, cls: string) => el !== null && el.classList.contains(cls);
+  it('the header row is 40px and grows to 44px under a coarse pointer, and the brand link fits the row rather than forcing 44px', () => {
+    draw();
+    const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
+    const row = header.firstElementChild;
+    expect(has(row, 'h-10')).toBe(true);
+    expect(has(row, 'pointer-coarse:min-h-11')).toBe(true);
+    const brand = header.querySelector('a[href="/v2"]');
+    expect(has(brand, 'self-stretch')).toBe(true);
+    expect(has(brand, 'pointer-coarse:min-h-11')).toBe(true);
+    expect(has(brand, 'min-h-11')).toBe(false);
+  });
+  it('from md up the page is one 100dvh frame and only main scrolls', () => {
+    draw();
+    const root = document.querySelector('[data-v2-ready="1"]');
+    expect(has(root, 'md:h-dvh')).toBe(true);
+    expect(has(root, 'md:overflow-hidden')).toBe(true);
+    expect(has(document.querySelector('main'), 'md:overflow-y-auto')).toBe(true);
+  });
+  it('the phone tab bar is sticky at the bottom, not fixed, so main needs no bottom padding to clear it', () => {
+    draw();
+    const tabs = screen.getByRole('navigation', { name: '分頁' });
+    expect(has(tabs, 'sticky')).toBe(true);
+    expect(has(tabs, 'bottom-0')).toBe(true);
+    expect(has(tabs, 'fixed')).toBe(false);
+    expect(document.querySelector('.pb-24')).toBeNull();
+  });
+});

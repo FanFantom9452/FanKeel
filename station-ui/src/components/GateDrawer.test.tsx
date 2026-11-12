@@ -62,6 +62,12 @@ describe('GateDrawer keys and shapes', () => {
     expect(hint()).toBe(true);
     expect(drawer()!.textContent).toContain('Ctrl/⌘+Enter 送出');
   });
+  it('a single question with no options shows no digit hint', () => {
+    const empty = { ...GATE, questions: [{ question: Q, options: [] }] };
+    render(<GateDrawer gate={empty} open onOpenChange={() => {}} onSubmit={() => {}} />);
+    expect(hint()).toBe(false);
+    expect(drawer()!.textContent).not.toContain('1–0');
+  });
   it('a multi-question gate sends every answer, with no digit hint, and digits pick nothing', () => {
     const Q2 = '先做哪一段？';
     const two = { ...GATE, questions: [GATE.questions[0], { question: Q2, header: '順序', options: [{ label: '外殼' }, { label: '抽屜' }] }] };

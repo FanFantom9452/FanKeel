@@ -123,7 +123,7 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
   );
   const foot = (
     <>
-      {qs.length === 1 && !multi && (
+      {qs.length === 1 && !multi && lists[0].length > 0 && (
         <span className="me-auto hidden text-xs text-muted-foreground md:inline">
           <kbd>1</kbd>–<kbd>{Math.min(9, lists[0].length)}</kbd> 選擇 · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> 送出
         </span>

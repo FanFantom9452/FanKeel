@@ -1,6 +1,6 @@
 // station-ui/src/components/Shell.tsx — 外殼：頂列（mockup data-block shell-header）、側邊導覽（side-nav）、
 // 手機底部分頁列。規則模組的修正：列高 40px，coarse pointer 下 44px（min-h，因為 pointer-coarse 排在 md 之後，
-// 寫 h-11 會壓掉 md:h-14），點擊區 44px、safe-area 加在列高之外；主題與鈴鐺在 sm 以上寫出文字；呼吸燈只閃 3 次；
+// 寫 h-11 會壓掉 md:h-14），點擊區 44px（品牌連結撐滿列高，不寫死 min-h-11，免得細指標下撐破 40px 的列）、safe-area 加在列高之外；主題與鈴鐺在 sm 以上寫出文字；呼吸燈只閃 3 次；
 // 只用邏輯屬性（ms-、border-e、text-start），使用者文字 dir="auto"。
 // md 以上整頁固定 100dvh、只有 main 與側欄各自捲動，側欄就排在頂列（含讀取失敗那條）下面，不靠猜頂列高度的 top-*；
 // 手機的分頁列用 sticky 不用 fixed，自己佔位，main 不用為了讓開它加底部留白。
@@ -52,7 +52,7 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex h-10 items-center gap-2 px-2 pointer-coarse:min-h-11 md:h-14 md:gap-4 md:px-4">
-          <a href="/v2" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-semibold sm:justify-start">
+          <a href="/v2" className="inline-flex min-w-11 shrink-0 self-stretch items-center justify-center gap-2 font-semibold pointer-coarse:min-h-11 sm:justify-start">
             <Hexagon className="size-5" aria-hidden="true" />
             <span className="hidden sm:inline">fankeel</span>
             <span className="sr-only sm:hidden">fankeel 首頁</span>
