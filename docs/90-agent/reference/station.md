@@ -1504,6 +1504,10 @@ The station has no 導覽 page. `#/tour`, the films it played (`reel`, `promo30`
 `session-page`, `session-dispatch`, `session-talk` and `gate-frame`), the diagram module's
 `diagram.js` and `diagram.css`, the vendored `vendor/pele.js` (pele 1.10.0, MIT, pinned by sha256 in
 `tests/station-diagram.test.js`; `vendor/PELE-LICENSE` beside it is not served), and the phone page's `mobile.js` and `mobile.css`.
+`flows.json` is served too, as `application/json; charset=utf-8` (`TYPES` in
+`scripts/station.js`). `scripts/flows.js` generates it, and `EMITTED` in `lib/station.js` also
+writes it under `station/`; until it exists, it holds the empty shape
+`{"version":1,"route":"","stages":{}}`.
 `SERVED` takes `diagram.js`, `diagram.css` and `vendor/pele.js` from `station.MODULES`
 (`const MODULES = modulesOf(SHELL)`, `lib/station.js:1323`). Any other name under the station path is a 404, so nothing else in the plugin directory is
 reachable by url.
