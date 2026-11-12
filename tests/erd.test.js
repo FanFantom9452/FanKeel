@@ -19,6 +19,10 @@ const firstPoint = (svg, id) => {
     const m = new RegExp('data-id="' + id.replace(/[.]/g, '\\.') + '" data-type="edge"><path class="cr-edge" d="M (-?[\\d.]+) (-?[\\d.]+)').exec(svg);
     return [Number(m[1]), Number(m[2])];
 };
+const lastPoint = (svg, id) => {
+    const m = new RegExp('data-id="' + id.replace(/[.]/g, '\\.') + '" data-type="edge"><path class="cr-edge" d="([^"]+)"').exec(svg);
+    return m[1].trim().split(/\s+/).slice(-2).map(Number);
+};
 
 // 8 群、每群一張 hub 與 9 張各以 c<k>_hub_id 參照它的表：80 表、72 條外鍵
 function eighty() {
@@ -51,6 +55,12 @@ test('renderErd draws one schema: its tables, the foreign keys read off *_id col
     const orders = boxOf(r.svg, 'orders');
     assert.deepEqual([orders.x, orders.y], [0, 0], 'the changed table comes first in the grid');
     assert.equal(firstPoint(r.svg, 'fk:orders.user_id')[1], orders.y + 32 + 22 + 11, 'the edge leaves the user_id row');
+    for (const [id, to] of [['fk:orders.user_id', 'users'], ['fk:order_items.order_id', 'orders'], ['fk:order_items.product_id', 'products']]) {
+        const box = boxOf(r.svg, to);
+        const [x, y] = lastPoint(r.svg, id);
+        assert.ok(x === box.x || x === Math.round((box.x + box.w) * 100) / 100, id + ' ends on the ' + to + ' box edge, x ' + x);
+        assert.equal(y, box.y + 32 + 22 * 0 + 11, id + ' ends on the ' + to + '.id row');
+    }
 });
 
 test('renderErd falls back to the first schema, and to nothing on an empty snapshot', async () => {
@@ -80,6 +90,11 @@ test('when an edge cannot be routed the whole schema is drawn as a grid with no 
     assert.equal(count(r.svg, 'edge'), 0);
     assert.equal((r.svg.match(/data-block="erd-fallback"/g) || []).length, 1);
     assert.match(r.svg, /<\/text>\n<\/svg>\n$/);
+    // 說明整行要在 viewBox 裡：以每字 12px（font-size 12 的全形字寬）估
+    const [vx, , vw] = /viewBox="([^"]+)"/.exec(r.svg)[1].split(' ').map(Number);
+    const note = /<text data-block="erd-fallback" x="(-?[\d.]+)"[^>]*>([^<]*)<\/text>/.exec(r.svg);
+    const end = Number(note[1]) + note[2].length * 12;
+    assert.ok(end <= vx + vw, 'the note ends at ' + end + ', past the viewBox right edge ' + (vx + vw));
 });
 
 test('an 80-table schema routes every foreign key within maxExpand, inside ' + LIMIT_MS + ' ms', async () => {
