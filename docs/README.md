@@ -576,6 +576,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份盤點的 plan | `docs/99-archive/2026-11-11-todo-patrol-5.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-13）：七組 19 個任務，離開後答不了的問題改拒絕、開場分組列出 TODO、retro 列 cache 重寫、station 顯示 Pane；畫面判定未取得 | [reports/patrols/2026-11-13-todo-patrol.md](90-agent/reports/patrols/2026-11-13-todo-patrol.md) — *繁體中文* |
 | 那份盤點的 plan：索引與七組（開場、station、retro、渲染格、離開、小補丁、ERD） | `docs/99-archive/2026-11-13-patrol-index.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-13 第二輪）：bench 停止訊息補測試、worktree land 順序補兩句、render.js 的 key 步驟與鑽入格 | [reports/2026-11-13-todo-patrol-three.md](90-agent/reports/2026-11-13-todo-patrol-three.md) — *繁體中文* |
+| 那份盤點的 plan | `docs/99-archive/2026-11-13-todo-patrol-three.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第四輪）：自訂預答規則、三站 gate 顯示 AI 決策、hook 計時、suite 減半、TODO 要求完成條件、URL 獨立一行，突變抽樣合計 30% | [reports/2026-11-10-todo-patrol-4.md](90-agent/reports/2026-11-10-todo-patrol-4.md) — *繁體中文* |
 | 那份盤點的索引與七組 plan | `docs/99-archive/2026-11-10-patrol-index.md`、`docs/99-archive/2026-11-10-patrol-a-guard.md`、`docs/99-archive/2026-11-10-patrol-b-station.md`、`docs/99-archive/2026-11-10-patrol-c-timing.md`、`docs/99-archive/2026-11-10-patrol-d-suite.md`、`docs/99-archive/2026-11-10-patrol-e-title.md`、`docs/99-archive/2026-11-10-patrol-g-todo.md`、`docs/99-archive/2026-11-10-patrol-h-mutation.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第五輪）：launch 放行名單縮小、預答擋 Edit/Write 改 profile、render 收 --session、intends 收多份計畫，兩個 station 畫面任務證據不全 | [reports/2026-11-10-todo-patrol-5.md](90-agent/reports/2026-11-10-todo-patrol-5.md) — *繁體中文* |

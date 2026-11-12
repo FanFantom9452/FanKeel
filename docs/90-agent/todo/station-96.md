@@ -11,3 +11,5 @@ link: assets/station/diagram.js
 要做成：在真 station 上逐項操作並拍圖，看到壞的再開修正。
 
 完成條件：真瀏覽器上開過任務卡分頁，並驗過 Esc、平移還原與 412 寬麵包屑三項，每項有截圖或一行結果寫回本條。
+
+2026-11-13 TODO 全表盤點：render.js 的 --act 多了 key 步驟（lib/act.js），.fankeel/render.json 多了 docs-flow 的兩個鑽入格（按 Esc 退出、拖曳平移後還原，412 寬拍麵包屑），tests/render-act-key.test.js 與 tests/render-drill-cells.test.js 有測。可是 verify 沒有跑 @slow 的真瀏覽器格，三項都還沒有截圖，所以這條不關。

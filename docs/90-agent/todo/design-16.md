@@ -6,7 +6,7 @@ state: blocked
 link: skills/fankeel-design/SKILL.md
 group: design 規則改完
 timing: after: 規則改完且每週用量重置
-stamp: 2026-11-12
+stamp: 2026-11-13
 ---
 
 來源：2026-11-12 判決 84（docs/90-agent/judgements/2026-11-12-design-ux-thinking-weak.md）的 ask human，使用者選「做一次並排比較」。
