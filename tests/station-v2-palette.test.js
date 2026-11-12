@@ -30,3 +30,9 @@ test('an empty group is left out, every value is unique, and a session value car
     assert.match(items[0].value, /aaaaaaaa-1/);
     assert.deepEqual(items.filter((i) => i.kind === 'theme' || i.kind === 'reload').map((i) => i.kind), ['theme', 'reload']);
 });
+
+test('a running session id with a reserved character is encoded in its href', async () => {
+    const P = await load();
+    const [, run] = P.paletteGroups(WAIT, [{ ...RUN[0], id: 'eeee/f#1?x' }]);
+    assert.equal(run.items[0].href, '/#/s/eeee%2Ff%231%3Fx');
+});

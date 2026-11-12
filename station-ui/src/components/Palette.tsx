@@ -1,5 +1,5 @@
-// station-ui/src/components/Palette.tsx — ⌘K（mockup data-block cmdk-palette）。shadcn 的 CommandDialog 是 cmdk
-// 包在 Radix Dialog 裡：焦點鎖、Esc 與焦點歸還由 Radix 給。每個項目 44px 高、有 active 樣式。
+// station-ui/src/components/Palette.tsx — ⌘K（mockup data-block cmdk-palette）。shadcn 的 CommandDialog 只給 Radix
+// Dialog 與 DialogContent，cmdk 的 Command 根由這裡補上；焦點鎖、Esc 與焦點歸還由 Radix 給。每個項目 44px 高、有 active 樣式。
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import type { PaletteGroup, PaletteItem } from '@/lib/palette.js';
 
