@@ -60,7 +60,7 @@ flowchart TD
 | 1. 先讀地圖 | `map.js`：專案自己寫的文件地圖，哪些現行、哪些計畫了還沒做、哪些已退役 | 知道哪些文件能信 |
 | 2. 掃描 | `survey.js <關鍵詞>` 直接讀工作樹；報告註明來源是 git 還是走訪 | 命中清單附 `path:line` |
 | 3. 派讀者 | 範圍小自己讀；範圍大派 `fankeel-reader`，一題一位，同一則送出，送出前先說幾位、哪個模型 | 只回能決定問題的那幾行 |
-| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit | context.md，後段不再重查 |
+| 4. 記事實 | `context.js add` 記下事實與 `path:line`、commit，行尾自動蓋上當下的站名（例如 `[survey]`） | context.md；後段每一站只拿自己的、上游站的、和手上檔案有關的那幾行，不再重查 |
 | 5. 分類 | spike / bounded / architectural，決定路線；只往重的升 | class、route |
 | 6. 報告與關卡 | 固定欄位：發現、計畫未做、沒找到、不知道、跳過、分類；用選項問要不要進 design | survey 報告 |
 
