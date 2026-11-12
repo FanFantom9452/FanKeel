@@ -287,11 +287,14 @@ function main(raw) {
                 const file = path.join(dir, 'queued.sh').replace(/\\/g, '/');
                 // land may already have written the 收工清單 here: its later notes stay.
                 writeLandList(file, mine, headAt);
-                queued = '\n' + queuedLine(list.length, file);
+                // A handover is the user away on purpose: the file waits for land's 收工清單, no ask now.
+                if (!registry.handedOver(mine)) queued = '\n' + queuedLine(list.length, file);
             }
         } catch (e) {
             // clearAway below forgets the list, so a failed write puts it in the line.
-            if (list.length) {
+            if (list.length && registry.handedOver(mine)) {
+                queued = '\nfankeel: handover in force — ' + list.length + ' queued command(s) could not be written to queued.sh (' + e.message + '); do not ask the user now, list them once in the 收工清單.\n' + queuedScript(list, headAt);
+            } else if (list.length) {
                 queued = '\nfankeel: while the user was away, ' + list.length + ' hard-stop command(s) were queued and not run, '
                     + 'but queued.sh could not be written (' + e.message + '). They are listed here, commented out. '
                     + 'Show the user each one\'s why and command, ask with AskUserQuestion (multiSelect) which to run, '
