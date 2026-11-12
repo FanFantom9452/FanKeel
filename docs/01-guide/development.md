@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-13
 source_of_truth: package.json, .claude-plugin/plugin.json, knip.json, scripts/todo-check.js, scripts/version.js, scripts/skills-check.js, scripts/stage-registry.js
 ---
 
@@ -294,7 +294,7 @@ When the task ran in its own worktree, on branch `fk/<id8>` opened by
 `land.js merge` and run on `main`. The suite inside the worktree needs no bump,
 because `lib/release.js` `unbumped` returns null on an `fk/` branch. Then merge, then
 `node scripts/version.js <x.y.z>` and the `chore:` commit on `main`, then
-`task.js land`, then `npm test` from the main checkout, then `land.js clean`.
+`task.js land`, then `npm test` from the main checkout, then `land.js clean`. If `main` has moved since the branch forked, first merge it into the task branch inside the worktree (`git merge main`, subject `merge: main into fk/<id8> before landing`). Run the suite there after that merge, so the green record describes what `land.js merge` will produce. Do all of this while the session's record is still active: `task.js land` stops with `No active entry for this session` on an ended one. A merge left to the user after the session ended lands with no `land` on the record, and `land.js clean` refiles no card.
 `task.js land` reads the worktree's suite record, so it runs before `land.js clean`:
 once the worktree is gone it stops with "is not a worktree any more". `land.js clean`
 first refiles the card and any changed closing records into `docs/90-agent/records/`

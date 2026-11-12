@@ -3,7 +3,7 @@ name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
 version: 0.215.3
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-13
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
 ---
 
@@ -397,7 +397,7 @@ not, as step 6 settled it.
 **A task with its own worktree.** `node <plugin>/scripts/task.js show --session <id>`
 prints a `worktree:` line when `task.js start` opened one under
 `.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
-`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. `land.js merge` merges `fk/<id8>`
+`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. Where main has moved since the task branch forked, merge it into that branch inside the worktree first (`git merge main`, subject `merge: main into fk/<id8> before landing`) and run the suite after that merge, so the green record is on the result `land.js merge` will make; both worktree lands of 2026-11-13 did this (`a15381dfe`, `1cc1b6fac`). Run the whole order while this session's record is still active: `task.js land` refuses an entry that is not (`No active entry for this session`), so a 收工清單 that leaves the merge to the user after the session ended leaves the record with no `land`, and `land.js clean` then has no card to refile. The 2026-11-12 TODO batch (`605f7e5a`) landed that way. `land.js merge` merges `fk/<id8>`
 into the branch the main checkout is on with `--no-ff`, the message
 `merge: <task>`, trailers `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
