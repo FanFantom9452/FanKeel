@@ -11,11 +11,11 @@ judgement: docs/90-agent/judgements/2026-11-12-survey-module-miss.md
 
 ## 1. 量漏（survey-miss）
 
-- `scripts/survey.js --miss --session <id>` 印一行 `survey-miss: <n> — <路徑, …>`，exit 0；這一步只印，不擋。
+- `scripts/survey.js --miss --session <id>` 先印一行 `survey-miss: <n>` 或 `survey-miss: <n> — <路徑, …>`，exit 0；這一步只印，不擋。git 讀不到歷史時，這行改印 `survey-miss: unknown — git could not read history`，不印數字。有某段範圍 git 讀不到時，下面還會多一行 `not counted, git could not read: <範圍>`。
 - 「真的改到」的來源是任務的 `claims`（registry 在每次 edit 落地時記下；`lib/render.js` 的 `claimsOf`）和 ledger 記下的 task／fix commit 範圍裡的檔案（每個範圍跑 `git diff --name-only`，寫計畫的那段範圍不算）兩者的聯集；沒有 ledger 就只用 claims，因為 Bash 寫的檔 claims 看不到。
 - 同一份 checkout 裡，鄰居在已記錄範圍內的修改可能被算進來，這是接受的代價。
 - 一個檔算漏，要同時符合四件事：在上述聯集裡；任務開始時已經存在（`git log --diff-filter=A` 的新增時間晚於 `started` 的不算）；survey.md 的 findings 列和 `modules:` 列都沒出現它；不在 `tests/`、`docs/90-agent/`、`docs/99-archive/`、`.fankeel/` 之下。
-- design.md 的 `added at gate: <路徑>` 列（第 4 節）先扣掉。
+- design.md 的 `added at gate: <路徑>` 列（第 4 節）先扣掉；一列可以寫好幾個路徑，用逗號或空白隔開。
 - audit 站的規則加一句：跑 `--miss`，把那一行原樣放進 audit 報告。audit.md 在換站時已經被歸檔成紀錄（`docs/90-agent/records/task-*/audit.md`），所以 land 不另外改。
 
 ## 2. 鄰居對帳（modules:）

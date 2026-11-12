@@ -303,9 +303,9 @@ rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
 
 ## The survey's miss
 
-Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its one
-line above the findings, as printed: `survey-miss: <n> — <path, …>`. Quote
-every `survey-miss:` and `not counted` line as printed; the script can also
+Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its
+`survey-miss:` line, and any `not counted` line under it, above the findings,
+as printed: `survey-miss: <n> — <path, …>`. The script can also
 print `survey-miss: unknown — git could not read history` and a second line
 `not counted, git could not read: <range>`. It counts
 the files this task changed that existed when it started and that its survey
