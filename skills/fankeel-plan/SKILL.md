@@ -67,9 +67,9 @@ The shape is an index plus one ordinary plan per group:
   | A suite | [<stem>-a-suite.md](<stem>-a-suite.md) | §1 | `lib/suite.js`, `tests/suite-tiers.test.js` | 300 | `lib/suite.js` | none |
   ```
 
-  An older index reads the same:
+  An older index parses the same:
   `| group | plan file | spec sections | files | interface it exposes | depends on |`,
-  no `est. lines`, no `## 共用介面`.
+  no `est. lines`; with no `## 共用介面` every crossing lints as a finding.
 
 - `<plan bucket>/<stem>-<group>.md` per row — header, Global Constraints,
   Risks, tasks and a Coverage of its own spec sections, so
