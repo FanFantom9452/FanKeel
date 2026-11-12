@@ -304,7 +304,10 @@ rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
 ## The survey's miss
 
 Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its one
-line above the findings, as printed: `survey-miss: <n> — <path, …>`. It counts
+line above the findings, as printed: `survey-miss: <n> — <path, …>`. Quote
+every `survey-miss:` and `not counted` line as printed; the script can also
+print `survey-miss: unknown — git could not read history` and a second line
+`not counted, git could not read: <range>`. It counts
 the files this task changed that existed when it started and that its survey
 named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
 and every `added at gate:` path in design.md. It blocks nothing. It is the
