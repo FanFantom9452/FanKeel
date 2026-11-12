@@ -512,6 +512,7 @@ function parseArgs(argv) {
     let archive = false;
     let affected = null;
     let checkReport = null;
+    let neighbours = null;
     const include = [];
     const terms = [];
     for (let i = 0; i < argv.length; i++) {
@@ -555,11 +556,15 @@ function parseArgs(argv) {
             checkReport = argv[i + 1] !== undefined ? String(argv[++i]) : '';
             continue;
         }
+        // Every positional after it is a path, not a search term: one call
+        // takes all of a survey's findings so requireGraph is built once.
+        if (argv[i] === '--neighbours') { neighbours = []; continue; }
         if (argv[i].startsWith('--')) continue;
+        if (neighbours) { neighbours.push(String(argv[i])); continue; }
         const term = String(argv[i]).toLowerCase().trim();
         if (term && !terms.includes(term)) terms.push(term);
     }
-    return { root, terms, max, tree, archive, include, affected, checkReport };
+    return { root, terms, max, tree, archive, include, affected, checkReport, neighbours };
 }
 
 // Who requires one file, straight away: the non-test files and the tests, each
@@ -596,6 +601,58 @@ function affectedReport(root, target, max) {
     return out.join('\n');
 }
 
+// Where a page that names a file lives, for --neighbours. Not docs/90-agent:
+// records and plans name every file a task touched, and are not its modules.
+const MENTION_DIRS = ['skills/', 'agents/', 'docs/01-guide/'];
+const NEIGHBOURS_MAX = 20;
+
+// Every target's direct requirers (tests left out: a test is not a module the
+// survey owes a verdict on) and every .md under MENTION_DIRS naming it, the
+// graph built once for all of them. A name two tracked files share is matched
+// with its directory, so `render.js` does not pull in every page about the other.
+function neighboursOf(root, targets) {
+    const found = trackedFiles(root);
+    if (!found) return null;
+    const files = found.files.map((f) => String(f).replace(/\\/g, '/'));
+    const known = new Set(files);
+    const all = targets.map((t) => path.relative(root, path.resolve(root, t)).split(path.sep).join('/'));
+    const rels = all.filter((r) => known.has(r));
+    const untracked = all.filter((r) => !known.has(r));
+    const edges = requireGraph(root, files);
+    const pages = files.filter((f) => /\.md$/i.test(f) && MENTION_DIRS.some((d) => f.startsWith(d)));
+    const texts = new Map();
+    const textOf = (f) => {
+        if (!texts.has(f)) {
+            let t = '';
+            try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { t = ''; }
+            texts.set(f, t);
+        }
+        return texts.get(f);
+    };
+    const seen = new Set(rels);
+    const rows = [];
+    const add = (p) => { if (!seen.has(p)) { seen.add(p); rows.push(p); } };
+    for (const rel of rels) {
+        for (const e of affectedBy(edges, rel).files) add(e.from);
+        const base = path.posix.basename(rel);
+        const name = files.filter((f) => path.posix.basename(f) === base).length > 1 ? rel.split('/').slice(-2).join('/') : base;
+        for (const p of pages) if (textOf(p).includes(name)) add(p);
+    }
+    return { rels, untracked, rows: rows.slice(0, NEIGHBOURS_MAX), more: Math.max(0, rows.length - NEIGHBOURS_MAX) };
+}
+
+// The `modules:` draft a survey report pastes under its findings.
+function neighboursReport(root, targets) {
+    if (!targets.length) return 'fankeel survey: --neighbours needs at least one file.';
+    const n = neighboursOf(root, targets);
+    if (!n) return 'fankeel survey: nothing readable under that root — no repository, and no files.';
+    const out = ['fankeel survey --neighbours ' + n.rels.join(', ') + ' — ' + plural(n.rows.length + n.more, 'neighbour', 'neighbours')];
+    for (const rel of n.untracked) out.push('not tracked, skipped: ' + rel);
+    for (const p of n.rows) out.push('- modules: ' + p + ' — not checked');
+    if (n.more) out.push('- modules: +' + n.more + ' more — not checked');
+    return out.join('\n');
+}
+
 // The stage reads the map before the code, so a map far behind HEAD is
 // rebuilt here rather than read: scripts/map.js is the only writer.
 function mapNote(root) {
@@ -608,18 +665,34 @@ function mapNote(root) {
     return [...mapBehindLines(root), ''];
 }
 
-// The survey gate's last check: the report owes its considerations row.
-function checkReportText(file) {
+// A finding line opens on a path, `- lib/x.js:12 — …`; a modules line is
+// `- modules: <path> — <verdict>`. Backticks are dropped before either is read.
+const FINDING = /^- (?!modules:)([^\s:]+\.[A-Za-z0-9]+)(?::\d+(?:-\d+)?)?(?=\s|$)/;
+const MODULE = /^- modules: (\S+) — /;
+
+// The survey gate's last check: the report owes its considerations row, and a
+// `modules:` line for every neighbour of every finding's path.
+function checkReportText(file, root) {
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch { process.exitCode = 1; return 'fankeel survey: no report at ' + file; }
     const problem = considerationsProblem(text);
     if (problem) { process.exitCode = 1; return 'fankeel survey: ' + problem; }
-    return 'fankeel survey: report has its considerations row';
+    const lines = text.split('```json gate')[0].split(/\r?\n/).map((l) => l.replace(/`/g, '').trim());
+    const findings = [...new Set(lines.map((l) => FINDING.exec(l)).filter(Boolean).map((m) => m[1]))];
+    const listed = new Set(lines.map((l) => MODULE.exec(l)).filter(Boolean).map((m) => m[1]));
+    const n = findings.length ? neighboursOf(root, findings) : null;
+    const lacking = n ? n.rows.filter((p) => !listed.has(p)) : [];
+    if (lacking.length) {
+        process.exitCode = 1;
+        return 'fankeel survey: modules: lacks ' + lacking.join(', ') + ' — add `- modules: <path> — not checked`, or its verdict, for each (survey.js --neighbours prints them)';
+    }
+    return 'fankeel survey: report has its considerations row' + (n ? ' and a modules: line for every neighbour' : '');
 }
 
 function main(argv) {
-    const { root, terms, max, tree, archive, include, affected, checkReport } = parseArgs(argv);
-    if (checkReport !== null) return checkReportText(checkReport);
+    const { root, terms, max, tree, archive, include, affected, checkReport, neighbours } = parseArgs(argv);
+    if (checkReport !== null) return checkReportText(checkReport, root);
+    if (neighbours !== null) return neighboursReport(root, neighbours);
     const note = affected !== null ? '' : mapNote(root).join('\n');
     const text = affected !== null
         ? affectedReport(root, affected, max)
