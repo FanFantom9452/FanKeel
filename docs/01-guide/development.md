@@ -296,7 +296,9 @@ because `lib/release.js` `unbumped` returns null on an `fk/` branch. Then merge,
 `node scripts/version.js <x.y.z>` and the `chore:` commit on `main`, then
 `task.js land`, then `npm test` from the main checkout, then `land.js clean`.
 `task.js land` reads the worktree's suite record, so it runs before `land.js clean`:
-once the worktree is gone it stops with "is not a worktree any more". It does not
+once the worktree is gone it stops with "is not a worktree any more". `land.js clean`
+first refiles the card and any changed closing records into `docs/90-agent/records/`
+(only after `task.js land` ran), printing `record:` lines before the process lines. `task.js land` does not
 check the bump. The `npm test` run on main records nothing and nothing enforces it;
 it is the post-merge check you make yourself. Two parallel branches
 that each bumped would both rewrite the same eighteen version files and conflict
