@@ -1,11 +1,21 @@
-// station-ui/src/App.tsx — v2 的整頁：每 3 秒讀 station-data.js（design §3），外殼包著目前這一頁。
-import { useEffect, useState } from 'react';
+// station-ui/src/App.tsx — v2 第一段的整頁（design §3、§5）：每 3 秒讀 station-data.js，外殼包著首頁；
+// 等你的卡片、側邊列與 ⌘K 都開同一個閘門抽屜；送出先扣 5 秒（toast 上有復原），時間到才 POST /answer。
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { GateDrawer, GateToaster, HeldToast } from '@/components/GateDrawer';
+import { Home } from '@/components/Home';
+import { Palette } from '@/components/Palette';
 import { Shell } from '@/components/Shell';
-import { runningOf, waitingOf } from '@/lib/model.js';
+import { HOLD_MS, sendHeld } from '@/lib/answer.js';
+import { dayOf, gateOf, isWaiting, runningOf, spendToday, stoppedOf, waitingOf } from '@/lib/model.js';
+import type { Session } from '@/lib/model.js';
+import { paletteGroups } from '@/lib/palette.js';
+import type { PaletteItem } from '@/lib/palette.js';
 import { POLL_MS, START, loadOf, readOnce, step } from '@/lib/poll.js';
 
 function useStation() {
   const [state, setState] = useState(START);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let alive = true;
     const tick = async () => {
@@ -18,8 +28,8 @@ function useStation() {
       alive = false;
       clearInterval(timer);
     };
-  }, []);
-  return state;
+  }, [round]);
+  return [state, () => setRound((n) => n + 1)] as const;
 }
 
 function useTheme() {
@@ -32,22 +42,119 @@ function useTheme() {
 }
 
 export default function App() {
-  const state = useStation();
+  const [state, reload] = useStation();
   const [theme, toggleTheme] = useTheme();
+  const [gateId, setGateId] = useState<string | null>(null);
+  const [palette, setPalette] = useState(false);
+  // 送出後到 station 不再列它為止，這張卡不畫，免得扣住的 5 秒與 hook 收答案之間又冒出來。
+  const [held, setHeld] = useState<Set<string>>(() => new Set());
+
   const now = state.readAt ?? Date.now();
-  const sessions = state.data?.sessions ?? [];
+  const sessions: Session[] = useMemo(() => state.data?.sessions ?? [], [state.data]);
+  const waiting = useMemo(() => waitingOf(sessions, now).filter((c) => !held.has(c.id)), [sessions, now, held]);
+  const running = useMemo(() => runningOf(sessions, now), [sessions, now]);
+  const stopped = useMemo(() => stoppedOf(sessions, now), [sessions, now]);
+  const spend = useMemo(() => spendToday(sessions, dayOf(now)), [sessions, now]);
+  const gate = gateId ? gateOf(sessions, gateId, now) : null;
+  const load = loadOf(state);
+
+  useEffect(() => {
+    setHeld((prev) => {
+      const still = new Set([...prev].filter((id) => sessions.some((s) => s.id === id && isWaiting(s))));
+      return still.size === prev.size ? prev : still;
+    });
+  }, [sessions]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const submit = useCallback(
+    (answers: Record<string, string>, short: string) => {
+      if (!gate) return;
+      const g = gate;
+      setGateId(null);
+      setHeld((prev) => new Set(prev).add(g.id));
+      const release = () =>
+        setHeld((prev) => {
+          const next = new Set(prev);
+          next.delete(g.id);
+          return next;
+        });
+      sendHeld(
+        { gate: g, answers, short, nonce: state.data?.nonce },
+        {
+          fetchImpl: (url: string, opts: RequestInit) => fetch(url, opts),
+          setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
+          clearTimeout: (t: number) => window.clearTimeout(t),
+          notify(kind: string, p: { cancel?: () => boolean; why?: string; next?: string }) {
+            if (kind === 'held') {
+              toast.custom(
+                (t) => (
+                  <HeldToast
+                    short={short}
+                    task={g.task}
+                    seconds={HOLD_MS / 1000}
+                    onUndo={() => {
+                      if (p.cancel && p.cancel()) {
+                        release();
+                        setGateId(g.id);
+                      }
+                      toast.dismiss(t);
+                    }}
+                    onDismiss={() => toast.dismiss(t)}
+                  />
+                ),
+                { duration: HOLD_MS },
+              );
+            } else if (kind === 'sent') {
+              toast.success('「' + short + '」送到了', { description: (g.task ?? g.id.slice(0, 8)) + ' 會接著做' });
+              reload();
+            } else {
+              release();
+              toast.error(p.why ?? '沒有送出', { description: p.next });
+              setGateId(g.id);
+            }
+          },
+        },
+      );
+    },
+    [gate, state.data, reload],
+  );
+
+  const pick = (item: PaletteItem) => {
+    setPalette(false);
+    if (item.kind === 'gate' && item.id) setGateId(item.id);
+    else if (item.kind === 'href' && item.href) location.href = item.href;
+    else if (item.kind === 'theme') toggleTheme();
+    else if (item.kind === 'reload') reload();
+  };
+
   return (
     <Shell
-      waiting={waitingOf(sessions, now)}
-      running={runningOf(sessions, now)}
-      load={loadOf(state)}
+      waiting={waiting}
+      running={running}
+      load={load}
       theme={theme}
       host={location.host || 'file://'}
       onTheme={toggleTheme}
-      onPalette={() => {}}
-      onOpenGate={() => {}}
+      onPalette={() => setPalette(true)}
+      onOpenGate={setGateId}
     >
-      <h1 className="text-xl font-semibold">現在</h1>
+      <div className="flex flex-col gap-8">
+        <h1 className="text-xl font-semibold">現在</h1>
+        <Home waiting={waiting} running={running} stopped={stopped} spend={spend} load={load} onOpen={setGateId} />
+      </div>
+      <GateDrawer gate={gate} open={gate !== null} onOpenChange={(open) => { if (!open) setGateId(null); }} onSubmit={submit} />
+      <Palette open={palette} onOpenChange={setPalette} groups={paletteGroups(waiting, running)} onPick={pick} />
+      <GateToaster />
     </Shell>
   );
 }

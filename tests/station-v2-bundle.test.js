@@ -50,4 +50,27 @@ test('index.html opened from file:// runs app.js and React draws the page', { sk
     assert.match(domFromFile(), /data-v2-ready="1"/);
 });
 
+test('app.js carries every data-block and data-action the first slice draws', () => {
+    const js = read('app.js');
+    for (const b of ['shell-header', 'side-nav', 'home', 'home-waiting', 'home-running', 'home-spend', 'gate-drawer', 'cmdk-palette', 'toast', 'open-gate', 'send', 'undo']) {
+        assert.match(js, new RegExp('["\'`]' + b + '["\'`]'), b);
+    }
+});
+
+test('NOTICE.md names the v2 bundle and every package built into it', () => {
+    const notice = fs.readFileSync(path.join(__dirname, '..', 'NOTICE.md'), 'utf8');
+    assert.match(notice, /## Station v2 bundle/);
+    assert.ok(notice.includes('`assets/station-v2/app.js`'));
+    const dev = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'station-ui', 'package.json'), 'utf8')).devDependencies;
+    const BUILD_ONLY = new Set(['vite', '@vitejs/plugin-react', '@tailwindcss/vite', 'typescript', 'vitest', 'jsdom', 'shadcn']);
+    const shipped = Object.keys(dev).filter((n) => !BUILD_ONLY.has(n) && !n.startsWith('@types/') && !n.startsWith('@testing-library/'));
+    for (const n of shipped) assert.ok(notice.includes('`' + n + '`'), n + ' is bundled but not in NOTICE.md');
+});
+
+test('index.html opened from file:// draws the shell and says the station cannot be read', { skip: !findBrowser() && 'no Chromium-family browser (set FANKEEL_BROWSER)' }, () => {
+    const dom = domFromFile();
+    assert.match(dom, /data-block="shell-header"/);
+    assert.match(dom, /data-block="home-waiting"[\s\S]*data-state="error"/);
+});
+
 module.exports = { domFromFile };
