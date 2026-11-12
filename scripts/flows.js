@@ -4,7 +4,7 @@
 // docs-1: writes the generated pipeline diagrams into each page's
 // <!-- flow:<name> --> regions and assets/station/flows.json (gen), or names
 // the regions that no longer match without writing anything (check).
-// lib/flows.js draws them; scripts/docs-audit.js runs the same comparison.
+// lib/flows.js draws them; docs-audit is to call `check` once group J wires it in.
 const fs = require('node:fs');
 const path = require('node:path');
 const { FULL_ROUTE } = require('../lib/stages.js');
