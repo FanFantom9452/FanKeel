@@ -130,7 +130,10 @@ function seed(base) {
         fs.mkdirSync(dir, { recursive: true });
         // The gate page draws its pick buttons and its AI-decisions block from the report's own `json gate` fence (lib/handoff.js readGate).
         fs.writeFileSync(path.join(dir, stage + '.md'), report + '\n```json gate\n' + JSON.stringify({ questions, next, plain: PLAIN }) + '\n```\n');
-        fs.writeFileSync(handoff.pendingPath(root, data, stage), JSON.stringify({ questions, until, at: Date.now() - 60e3 }) + '\n');
+        const at = Date.now() - 60e3;
+        fs.writeFileSync(handoff.pendingPath(root, data, stage), JSON.stringify({ questions, until, at }) + '\n');
+        // hooks/gate.js stamps `gateAt` (registry.gateOpen) on every real held gate; /v2 counts a session as waiting only by it.
+        registry.writeSession(root, id, Object.assign(data, { gateAt: at }));
     };
     held(IDS.gate, mk(IDS.gate, '畫面驗證用：沒有背景指令的關卡'));
     held(IDS.shell, mk(IDS.shell, '畫面驗證用：有背景指令的關卡'));
