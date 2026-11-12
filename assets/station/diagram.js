@@ -96,13 +96,14 @@
 
     // flows.json (scripts/flows.js gen writes it) beside diagram.js, fetched once a page; anything but
     // { version: 1, route, stages } reads as none, and a route then draws as a plain diagram.
+    // Only a good read is kept: a failed one is not, so one dropped request does not switch drill off until a reload.
     var FLOWS, FLOWS_Q = null;
     function flowsOk(f) { return f && f.version === 1 && typeof f.route === 'string' && f.stages && typeof f.stages === 'object' ? f : null; }
     function loadFlows(then) {
-        if (FLOWS !== undefined) return then(FLOWS);
+        if (FLOWS) return then(FLOWS);
         if (FLOWS_Q) return FLOWS_Q.push(then);
         FLOWS_Q = [then];
-        var done = function (f) { var q = FLOWS_Q; FLOWS = flowsOk(f); FLOWS_Q = null; q.forEach(function (g) { g(FLOWS); }); };
+        var done = function (f) { var q = FLOWS_Q, got = flowsOk(f); if (got) FLOWS = got; FLOWS_Q = null; q.forEach(function (g) { g(got); }); };
         var tag = doc && doc.querySelector && doc.querySelector('script[src$="diagram.js"]');
         if (!w || typeof w.fetch !== 'function') return done(null);
         w.fetch(tag ? tag.getAttribute('src').replace(/diagram\.js$/, 'flows.json') : '/station/flows.json')

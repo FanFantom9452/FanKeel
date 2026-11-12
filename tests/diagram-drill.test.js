@@ -158,6 +158,44 @@ test('without o.flows, draw fetches flows.json beside diagram.js once and drills
     assert.equal(c.crumbs.hidden, true);
 });
 
+// one transient failure must not switch drill off for the rest of the page's life
+for (const [name, first] of [
+    ['a rejected fetch', () => Promise.reject(new Error('offline'))],
+    ['r.json() throwing', () => Promise.resolve({ ok: true, json() { throw new SyntaxError('Unexpected token <'); } })],
+]) {
+    test(`after ${name} the route draws plain, and a later draw on the same page fetches again and drills`, async () => {
+        const win = loaded(), urls = [];
+        win.fetch = (u) => { urls.push(u); return urls.length === 1 ? first() : Promise.resolve({ ok: true, json: () => Promise.resolve(FLOWS) }); };
+        const c = fake(ROUTE), d = fake(ROUTE);
+        win.FK_DIAGRAM.draw(c.root, { pele: c.pele });
+        await new Promise((r) => setImmediate(r));
+        assert.equal(c.attrs['data-drawn'], '1');
+        assert.equal(at(c, 'survey').getAttribute('data-drill'), null);
+        assert.equal(c.crumbs.hidden, true);
+        win.FK_DIAGRAM.draw(d.root, { pele: d.pele });
+        await new Promise((r) => setImmediate(r));
+        assert.equal(urls.length, 2, 'the failure was not kept');
+        assert.equal(at(d, 'n5').getAttribute('data-drill'), 'verify');
+        assert.equal(d.crumbs.hidden, false);
+    });
+}
+
+test('全螢幕 on a route figure opens a dialog whose drawing drills with the same flows', () => {
+    const { win, doc } = page(['diagram.js'], {});
+    const f = fake(ROUTE), g = fake(ROUTE), body = [];
+    const dlg = { innerHTML: '', className: '', setAttribute() {}, addEventListener() {}, showModal() {},
+        querySelector: () => null, querySelectorAll: (s) => (s === '[data-mermaid]' ? [g.fig] : []) };
+    doc.body = { appendChild: (el) => body.push(el) };
+    doc.createElement = () => dlg;
+    win.FK_DIAGRAM.draw(f.root, { pele: f.pele, flows: FLOWS });
+    // the dialog's figure is drawn with the pele the page's figure hands it: let that pele paint g's nodes
+    Object.assign(f.pele, g.pele);
+    f.handlers.click({ target: { closest: (s) => (s === '[data-dg-full]' ? {} : null) } });
+    assert.deepEqual(body, [dlg]);
+    assert.equal(at(g, 'n5').getAttribute('data-drill'), 'verify');
+    assert.equal(g.attrs['data-dg-at'], 'top');
+});
+
 test('the generated assets/station/flows.json is the shape the drill reads: version 1, the route, one subgraph per FULL_ROUTE stage', () => {
     const got = JSON.parse(fs.readFileSync(path.join(ASSETS, 'flows.json'), 'utf8'));
     assert.equal(got.version, 1);
