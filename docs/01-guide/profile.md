@@ -65,7 +65,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `weekly.facets` | 週報卡片的面向詞表與各自的受眾；不設就用預設六個 | 逗號分隔的 名稱:受眾，受眾是 general、both 或 tech | 不設 |
 | `prose.style` | 站 agent 與 writer 寫給人看的文字用哪種風格：writer 先結論再附例子、plain 白話短句、sepia 長短句交錯、custom 讀 .fankeel/prose.md | `writer`、`plain`、`sepia`、`custom`；內建 `writer` | 不設，維持內建 |
 | `preanswer.rules` | 預答時硬停的自訂規則：allow 放行某類硬停裡符合的指令片段，stop 加一條額外要停的樣式（stop 優先於 allow）；不設就只有內建四類 | 每行一條 `allow|stop <push|delete|merge|launch> <正規式>` | 不設 |
-| `schema.snapshot` | schema 快照（JSON Lines，一行一欄）的路徑；verify gate 據此列出任務改了哪些表與欄；不設則整個紅線功能靜默，全程不連資料庫 | 專案內的相對路徑，例如 db/schema.jsonl；內建 `` | 不設，維持內建 |
+| `schema.snapshot` | schema 快照（JSON Lines，一行一欄）的路徑；verify gate 據此列出任務改了哪些表與欄；不設則整個紅線功能靜默，全程不連資料庫 | 專案內的相對路徑，例如 db/schema.jsonl；內建為空 | 不設，維持內建 |
 | `schema.migrations` | migration 目錄；它最新一筆 commit 晚於 schema 快照時，紅線標「落後」 | 專案內的相對目錄，例如 alembic/versions；內建 `migrations` | 不設，維持內建 |
 <!-- PROFILE_TABLE:END -->
 

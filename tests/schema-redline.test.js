@@ -5,11 +5,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseSnapshot, diffSnapshots } = require('../lib/schema-redline.js');
+const { parseSnapshot, diffSnapshots, redline } = require('../lib/schema-redline.js');
 const { execFileSync } = require('node:child_process');
 const net = require('node:net');
 const profile = require('../lib/profile.js');
-const { redline } = require('../lib/schema-redline.js');
 const tmp = require('./tmp.js');
 
 const JAN = '2026-01-01T00:00:00+0000';
@@ -150,6 +149,25 @@ test('redline: a snapshot absent at base is all added; a missing working file or
     assert.equal(r.stale, false, 'a snapshot with no commit yet is not 落後');
     assert.equal(redline(root, 'HEAD', { 'schema.snapshot': 'db/none.jsonl' }), null);
     assert.equal(redline(root, 'no-such-ref', VALUES), null);
+});
+
+// lib/blame.js git() caps output at 8 MB, so `git show` of a base snapshot
+// past the cap returns null just as an absent one does. A file that exists at
+// base must never read as an empty base, which would call every table added.
+test('redline is null when the base snapshot exists but git show cannot return it', () => {
+    const root = repo();
+    const row = '{"schema":"public","table":"users","column":"id","type":"bigint","nullable":false,"default":null}\n';
+    fs.writeFileSync(path.join(root, 'db', 'schema.jsonl'), row.repeat(Math.ceil((9 * 1024 * 1024) / row.length)));
+    git(root, ['add', '-A']);
+    git(root, ['commit', '-q', '-m', 'big'], FEB);
+    toAfter(root);
+    assert.equal(redline(root, 'HEAD', VALUES), null);
+});
+
+test('redline throws when the working snapshot cannot be read for a reason other than absence', () => {
+    const root = repo();
+    fs.mkdirSync(path.join(root, 'db', 'dir.jsonl'));
+    assert.throws(() => redline(root, 'HEAD', { 'schema.snapshot': 'db/dir.jsonl' }), { code: 'EISDIR' });
 });
 
 test('redline marks 落後 when the migrations directory has a later commit than the snapshot', () => {
