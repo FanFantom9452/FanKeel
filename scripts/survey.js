@@ -26,7 +26,9 @@ const path = require('node:path');
 
 const { trackedFiles, MAX_WALK_FILES, SKIP_EXT } = require('../lib/tracked.js');
 const { human, plural, section } = require('../lib/report.js');
-const { resolveRoot } = require('../lib/registry.js');
+const { resolveRoot, readSession, claimsOf } = require('../lib/registry.js');
+const { dirFor } = require('../lib/handoff.js');
+const ledger = require('../lib/ledger.js');
 const docsTree = require('../lib/docs.js');
 const { execFileSync } = require('node:child_process');
 const { mapBehind, mapBehindLines, MAP_BEHIND_MAX } = require('../lib/map.js');
@@ -513,6 +515,8 @@ function parseArgs(argv) {
     let affected = null;
     let checkReport = null;
     let neighbours = null;
+    let miss = false;
+    let session = '';
     const include = [];
     const terms = [];
     for (let i = 0; i < argv.length; i++) {
@@ -559,12 +563,17 @@ function parseArgs(argv) {
         // Every positional after it is a path, not a search term: one call
         // takes all of a survey's findings so requireGraph is built once.
         if (argv[i] === '--neighbours') { neighbours = []; continue; }
+        if (argv[i] === '--miss') { miss = true; continue; }
+        if (argv[i] === '--session') {
+            session = argv[i + 1] !== undefined ? String(argv[++i]) : '';
+            continue;
+        }
         if (argv[i].startsWith('--')) continue;
         if (neighbours) { neighbours.push(String(argv[i])); continue; }
         const term = String(argv[i]).toLowerCase().trim();
         if (term && !terms.includes(term)) terms.push(term);
     }
-    return { root, terms, max, tree, archive, include, affected, checkReport, neighbours };
+    return { root, terms, max, tree, archive, include, affected, checkReport, neighbours, miss, session };
 }
 
 // Who requires one file, straight away: the non-test files and the tests, each
@@ -659,6 +668,85 @@ function neighboursReport(root, targets) {
     return out.join('\n');
 }
 
+// Paths a survey never has to name: tests, agent records, the archive and the
+// task's own workspace (design §1).
+const MISS_SKIP = ['tests/', 'docs/90-agent/', 'docs/99-archive/', '.fankeel/'];
+
+// Every lap of one stage's report in the task's directory, joined: a survey
+// run twice named files in either.
+function stageReports(dir, stage) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (e) { return ''; }
+    const re = new RegExp('^' + stage + '(?:-\\d+)?\\.md$');
+    return names.filter((n) => re.test(n)).sort()
+        .map((n) => fs.readFileSync(path.join(dir, n), 'utf8')).join('\n');
+}
+
+// When git first saw `rel` added, in milliseconds, or null for a file it never
+// committed: one that did not exist when the task started.
+function addedAt(root, rel) {
+    try {
+        const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%ct', '--', rel], { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        const times = out.split(/\r?\n/).filter(Boolean);
+        return times.length ? Number(times[times.length - 1]) * 1000 : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Every range this task's build ledgers recorded (plan, tasks, fixes). The
+// ledger is found through its plan file: a claimed path, or one the task's
+// plan report names, since a long build pushes the plan out of the 60 claims.
+function recordedRanges(root, data, dir) {
+    const named = stageReports(dir, 'plan').match(/[^\s`'"()[\]]+\.md\b/g) || [];
+    const prefix = ledger.header('');
+    const ranges = [];
+    for (const plan of new Set([...claimsOf(data), ...named])) {
+        let text;
+        try { text = fs.readFileSync(ledger.ledgerPath(root, plan), 'utf8'); } catch (e) { continue; }
+        const first = text.split(/\r?\n/)[0];
+        if (!first.startsWith(prefix) || path.resolve(root, first.slice(prefix.length)) !== path.resolve(root, plan)) continue;
+        ranges.push(ledger.planRange(text), ...ledger.completions(text).map((r) => r.range), ...ledger.fixes(text).map((r) => r.range));
+    }
+    return [...new Set(ranges.filter(Boolean))];
+}
+
+// The files this task changed — its claims, and what the ranges its build
+// ledger recorded actually landed, because claims miss files written by Bash
+// or by a worktree implementer — that existed when it started, that no `- `
+// line of its survey names, and that design.md did not add at its gate.
+// Prints only; audit quotes the line.
+function missReport(root, sessionId) {
+    if (!sessionId) return 'fankeel survey: --miss needs --session <id>.';
+    const data = readSession(root, sessionId);
+    if (!data) return 'fankeel survey: no task for session ' + sessionId + ' under ' + root;
+    const dir = dirFor(root, data);
+    const survey = dir ? stageReports(dir, 'survey') : '';
+    if (!survey) return 'survey-miss: no survey report in ' + (dir || root) + ' — nothing to count against';
+    const listed = survey.split(/\r?\n/).filter((l) => l.startsWith('- '));
+    const atGate = stageReports(dir, 'design').split(/\r?\n/)
+        .map((l) => /^added at gate:\s*(\S+)/.exec(l.trim())).filter(Boolean).map((m) => m[1].replace(/`/g, ''));
+    const changed = new Set(claimsOf(data));
+    const unreadable = [];
+    for (const range of recordedRanges(root, data, dir)) {
+        try {
+            const out = execFileSync('git', ['-c', 'core.quotepath=off', 'diff', '--name-only', range], { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+            for (const f of out.split(/\r?\n/).filter(Boolean)) changed.add(f);
+        } catch (e) {
+            unreadable.push(range);
+        }
+    }
+    const started = Date.parse(data.started);
+    const missed = [...changed]
+        .filter((p) => !MISS_SKIP.some((d) => p.startsWith(d)))
+        .filter((p) => !atGate.includes(p))
+        .filter((p) => !listed.some((l) => l.includes(p)))
+        .filter((p) => { const t = addedAt(root, p); return t !== null && t <= started; });
+    // A range git cannot read is named: dropped silently, the count would read as complete.
+    return 'survey-miss: ' + missed.length + (missed.length ? ' — ' + missed.join(', ') : '')
+        + (unreadable.length ? '\nnot counted, git could not read: ' + unreadable.join(', ') : '');
+}
+
 // The stage reads the map before the code, so a map far behind HEAD is
 // rebuilt here rather than read: scripts/map.js is the only writer.
 function mapNote(root) {
@@ -709,9 +797,10 @@ function checkReportText(file, root) {
 }
 
 function main(argv) {
-    const { root, terms, max, tree, archive, include, affected, checkReport, neighbours } = parseArgs(argv);
+    const { root, terms, max, tree, archive, include, affected, checkReport, neighbours, miss, session } = parseArgs(argv);
     if (checkReport !== null) return checkReportText(checkReport, root);
     if (neighbours !== null) return neighboursReport(root, neighbours);
+    if (miss) return missReport(root, session);
     const note = affected !== null ? '' : mapNote(root).join('\n');
     const text = affected !== null
         ? affectedReport(root, affected, max)
