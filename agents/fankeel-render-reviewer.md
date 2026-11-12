@@ -92,6 +92,19 @@ of `match`, `adaptation`, `missing`, `contradicted` or `added`.
 - Judge from the `.html` beside each PNG for what the page's own script wrote,
   not from the source markup.
 
+## Walkthrough
+
+For each role, take the thing that role does most often (the ask or `users.md`
+names it) and, starting at that role's entry screen, write one row per step in
+a table, from that role's shots only:
+
+| step | control visible without scrolling or opening a menu | label says what it does | screen shows it worked |
+|---|---|---|---|
+
+Cells are `yes` or `no`. The first `no` in a role's table is also written as a
+line `stuck: <step> — <what is missing>`, and it is a fix naming that role. A
+step the shots cannot show is `no`, never assumed.
+
 ## Return
 
 The first line is `disposition: recapture`, `disposition: fix` or
