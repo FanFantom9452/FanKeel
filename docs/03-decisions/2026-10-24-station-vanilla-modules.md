@@ -1,9 +1,12 @@
 ---
 status: decision
 last_verified: 2026-10-24
+superseded_by: `docs/03-decisions/2026-11-12-station-react-v2.md`
 ---
 
 # station 留 vanilla，拆成 classic script 模組（10-24）
+
+2026-11-12 起被 [2026-11-12-station-react-v2.md](2026-11-12-station-react-v2.md) 取代：新前端改用 React + Vite，在 `/v2`；這頁留著，說明舊頁為什麼是現在的樣子。
 
 一句話：station 的前端維持手寫的 classic script 加 `window.FK_*` 全域、零依賴、無 build；`station.js` 要拆成只管路由、draw/diff、輪詢、事件與 loc/esc 的外殼，其餘畫面各成一個模組，模組清單只寫在 `assets/station/index.html` 一處。
 
