@@ -152,6 +152,15 @@
         'spage.icRetrying': 'Reading again…',
         'spage.icOff': 'serve has stopped; reconnect to read again',
         'spage.icLoading': 'Reading the intercept log…',
+        'spage.pane': 'Pane',
+        'spage.pnStatic': 'The Pane is read only on a served station: it writes a file on each update, and a static page does not read it again.',
+        'spage.pnLoading': 'Reading the Pane…',
+        'spage.pnNone': 'No Pane file yet',
+        'spage.pnNoneWhy': 'It is written each time the Pane redraws while this session has a task.',
+        'spage.pnAway': 'Away · since {at}',
+        'spage.pnPassed': 'Gates passed on a pre-answer',
+        'spage.pnStopped': 'Commands stopped for you',
+        'spage.pnAt': 'Updated {at}',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function fill(s, vars) {
@@ -593,6 +602,56 @@
         };
         if (tcHot && tcCur >= 0) show(tcCur); else tcBox.hidden = true;
     }
+    // ---- Pane (pane-20) ----
+    // hooks/pane.ts writes `.fankeel/build/pane/<session>.json` (paneRecord) each time what the Pane
+    // draws moves. Served, the card reads it from /station/pane/<id>.json at most every PANE_MS and
+    // redraws when it lands; a static page cannot read again and says so. Beside the intercept card,
+    // so what the Pane lists and what the hooks stopped are read together.
+    var PANE = {}, PANE_MS = 3000;
+    var PN_ICON = '<svg class="ico g24" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'
+        + '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>';
+    function paneFeed(id, got, at) {
+        PANE[id] = { got: got, at: num(at) ? at : Date.now(), busy: false };
+    }
+    function paneLoad(id, o) {
+        var held = PANE[id];
+        if (held && (held.busy || Date.now() - held.at < PANE_MS)) return;
+        var f = w && typeof w.fetch === 'function' ? w.fetch : null;
+        if (!f) return;
+        PANE[id] = { got: held ? held.got : null, at: held ? held.at : 0, busy: true };
+        var p = f.call(w, 'station/pane/' + encodeURIComponent(id) + '.json', { cache: 'no-store' });
+        if (!p || typeof p.then !== 'function') { PANE[id].busy = false; return; }
+        p.then(function (r) {
+            return r.json().then(function (b) { return r.status === 200 ? { ok: true, pane: b } : { ok: false, reason: String((b && b.error) || r.status) }; });
+        }).then(function (got) { paneFeed(id, got); }, function (e) { paneFeed(id, { ok: false, reason: String((e && e.message) || e) }); })
+            .then(function () { if (typeof o.redraw === 'function') o.redraw(); });
+    }
+    function paneHead(right) {
+        return '<div class="dcard-h">' + PN_ICON + '<b>' + loc('spage.pane', 'Pane') + '</b>' + (right ? '<span class="gt-hr ic-meta">' + right + '</span>' : '') + '</div>';
+    }
+    function paneList(items, one) {
+        return '<ul class="pn-list">' + (items.length ? items.map(function (x) { return '<li>' + one(x) + '</li>'; }).join('') : '<li>—</li>') + '</ul>';
+    }
+    function paneCard(s, o) {
+        o = o || {};
+        var top = '<section class="dcard pn" data-block="pane"';
+        if (!o.serve) return top + ' data-state="static">' + paneHead() + '<p class="ic-none">' + loc('spage.pnStatic', 'Pane 只在 serve 的監控站讀得到：它每次更新寫一個檔，靜態頁不會再讀。') + '</p></section>';
+        paneLoad(s.id, o);
+        var held = PANE[s.id], got = held && held.got;
+        if (!got) return top + ' data-state="loading">' + paneHead(loc('spage.pnLoading', '讀取 Pane…')) + '</section>';
+        if (!got.ok) {
+            return top + ' data-state="none">' + paneHead() + '<p class="ic-none"><b>' + loc('spage.pnNone', '還沒有 Pane 檔') + '</b>'
+                + loc('spage.pnNoneWhy', '這個 session 有任務時，Pane 每次重畫就寫一次。') + ' <code>' + esc(got.reason) + '</code></p></section>';
+        }
+        var pn = got.pane, a = pn.away;
+        var away = a ? '<div class="pn-away" data-block="pane-away"><h3 class="ic-sub">' + esc(loc('spage.pnAway', '離開中 · 自 {at}', { at: hm(a.since) })) + '</h3>'
+            + '<p>' + loc('spage.pnPassed', '代答過的關卡') + '</p>' + paneList(a.passed, function (m) { return esc(m); })
+            + '<p>' + loc('spage.pnStopped', '停下等你的指令') + '</p>' + paneList(a.stopped, function (x) { return '<b>' + esc(x.kind) + '</b> <code>' + esc(x.command) + '</code>'; })
+            + '</div>' : '';
+        var rows = pn.rows.map(function (r) { return '<span class="pn-r" data-pane-block="' + esc(r.block) + '">' + esc(r.text) + '</span>'; }).join('\n');
+        return top + ' data-state="list">' + paneHead(esc(loc('spage.pnAt', '更新於 {at}', { at: hm(pn.at) }))) + away + '<pre class="pn-rows">' + rows + '</pre></section>';
+    }
+
     // ---- 攔截 (plan-handover design §1; mockup .fankeel/build/2026-11-11-plan-handover/mockup.html) ----
     // `s.intercepts` is lib/intercepts.js summary() for this session (lib/station.js
     // interceptsOf): absent before the data carries it, `error` when the ledger could
@@ -901,14 +960,14 @@
         if (tab === 'dispatch') body = x && w.FK_SDISP ? w.FK_SDISP.html(s, x) : detailBlock(s, 'tally');
         else if (tab === 'talk') body = w.FK_STALK ? w.FK_STALK.html(s.id, o.talk, { stages: s.stages, task: s.task }) : '';
         else if (tab === 'card') body = cardTab(s, o);
-        else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + icCard(s, o) + turnCard(x);
+        else body = (o.card || '') + '<div class="ss-grid' + (planOf(x) ? ' with-landed' : '') + '">' + runCard(s, x) + landed(x) + '</div>' + paneCard(s, o) + icCard(s, o) + turnCard(x);
         if (OPEN && tab === 'timeline' && w.setTimeout) w.setTimeout(show, 0);
         // the chart needs its width, which it has once station.js has put the page in
         if (tab === 'timeline' && TC && w && w.requestAnimationFrame) w.requestAnimationFrame(tcDrawAll);
         return '<div class="ssp" data-block="session-page">' + head(s, x, o) + tabs(s, tab, o.serve) + body + '</div>';
     }
 
-    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, icCard: icCard, cardTab: cardTab, EN: EN };
+    var api = { page: page, stagesOf: stagesOf, stageOf: stageOf, agentAt: agentAt, fam: fam, LETTER: LETTER, turnCost: turnCost, downsample: downsample, tcClamp: tcClamp, icCard: icCard, paneCard: paneCard, paneFeed: paneFeed, cardTab: cardTab, EN: EN };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_SESSION = api;
 }(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null));

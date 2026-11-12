@@ -2,8 +2,12 @@
 label: pane
 title: station 看得到 Pane 完整資訊
 description: 點 Pane 底部 This session on station 要看到當前 Pane 的完整內容，含 away 時授權與攔截的指令；現在 station 只有攔截卡
-state: ready
+state: done
 link: hooks/pane.ts:388
+done:
+  at: 2026-11-13
+  sha: 2604c6386
+  disposition: done
 ---
 
 來源：2026-11-12 使用者在 TODO 大批次任務中問：away 時 terminal 右側 Pane 列出授權了哪些指令，希望 station 也看得到，且點 This session on station 能看到 Pane 完整資訊。

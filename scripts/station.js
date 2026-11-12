@@ -824,6 +824,14 @@ async function serve(opts) {
             if (!got) return fail(404, 'no session ' + focusData[1]);
             return send(200, 'text/javascript; charset=utf-8', station.serializeFocus(root, got, { serve: true, nonce, plugin: PLUGIN, configDir }), noStore);
         }
+        // pane-20: what this session's fankeel Pane draws, as hooks/pane.ts writePane left it
+        // (lib/panestate.js). The session page's Pane card reads it every three seconds.
+        const paneOf = /^\/station\/pane\/([0-9A-Za-z-]+)\.json$/.exec(url.pathname);
+        if (req.method === 'GET' && paneOf) {
+            const root = focusRoot(paneOf[1]);
+            const got = root ? require('../lib/panestate.js').readPane(root, paneOf[1]) : { ok: false, reason: 'no session' };
+            return send(got.ok ? 200 : 404, 'application/json; charset=utf-8', JSON.stringify(got.ok ? got.pane : { error: got.reason }), noStore);
+        }
         const wanted = /^\/station\/detail\/([0-9A-Za-z-]+)\.js$/.exec(url.pathname);
         if (req.method === 'GET' && wanted) {
             // One session's detail, the script `write()` leaves beside the
