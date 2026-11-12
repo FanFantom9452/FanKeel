@@ -660,15 +660,6 @@ function importZip(opts, zipFile) {
     process.stdout.write(out.join('\n') + '\n');
 }
 
-// docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md §7, after the
-// 2026-11-01 shared-session-state judgement (option A): the state of a stage in
-// progress stays on this machine, but its conclusion goes into version control
-// at the stage change rather than at land. `report` is the handoff file the
-// stage left; it is copied, masked the way a session bundle is, to
-// `<records>/<slug>/<its name>` and committed alone with `git commit -o`, so
-// whatever else is staged stays staged. Never throws: a stage change must not
-// fail over a record. Returns the line `task.js stage` prints, or null when
-// the stage left no report.
 // The files of `files` that exist, copied masked to `<records>/<slug>/<name>`
 // and committed together with one `git commit -o`, so whatever else is staged
 // stays staged. A file whose copy matches what is committed already is said
@@ -711,8 +702,17 @@ function fileRecords({ projectRoot, slug, files, message }) {
     }
 }
 
-// The stage just left: its report and, when `answer` is given, its gate's
-// answer file, in one commit. Null when neither was written.
+// docs/90-agent/plans/2026-11-01-professor-ci-tiers-design.md §7, after the
+// 2026-11-01 shared-session-state judgement (option A): the state of a stage in
+// progress stays on this machine, but its conclusion goes into version control
+// at the stage change rather than at land. `report` is the handoff file the
+// stage left and, when `answer` is given, so is the stage's gate answer file
+// (`<stage>[-<lap>]-answer.md`); both are copied masked, the way a session
+// bundle is, to `<records>/<slug>/<their names>` and committed together in one
+// `git commit -o`, so whatever else is staged stays staged. A file already
+// committed identically is said `unchanged`. Never throws: a stage change must
+// not fail over a record. Returns the lines `task.js stage` prints, or null
+// when the stage left neither file.
 function fileStageReport({ projectRoot, report, answer, slug, stage }) {
     const files = [report, answer].filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
     const lines = fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' ' + stage + ' conclusion' });

@@ -1050,7 +1050,7 @@ function cmdStage(root, opts) {
         }
     }
     // §7: the stage just left files its conclusion in the records bucket and
-    // commits it alone (scripts/record.js fileStageReport). Said, never
+    // commits the report together with the stage's gate answer file (scripts/record.js fileStageReport). Said, never
     // blocking: no git, no repo, a hook that refuses — the stage still changes.
     if (leaving) {
         try {
@@ -1180,7 +1180,7 @@ function cmdNote(root, opts) {
     if (!registry.addNote(root, id, text)) fail('No active entry for this session under ' + root);
     const data = registry.readSession(root, id);
     // A `later: ` note went to `later` (lib/registry.js addNote), so the count of five says nothing about it.
-    if (/^later:s*/.test(text.trim())) return 'fankeel — noted for land. ' + registry.laterOf(data).length + ' in later.';
+    if (/^later:\s*/.test(text.trim())) return 'fankeel — noted for land. ' + registry.laterOf(data).length + ' in later.';
     return 'fankeel — noted. ' + registry.notesOf(data).length + ' of ' + registry.MAX_NOTES + ' kept.';
 }
 

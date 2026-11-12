@@ -1007,7 +1007,7 @@ is explained, and it is the one thing to know before adding a page here.
 | `docs/90-agent/reports/evidence/` | fixture | n/a — the raw output a report cites rather than a page about the system, so it is not expected in this index either |
 | `docs/99-archive/` | archive | that is the point of it |
 | `docs/90-agent/judgements/` | report | it is what `fankeel-judge` answered on that day, filed verbatim by `scripts/judge.js` |
-| `docs/90-agent/records/` | report | the completion record every task leaves at land, one month file each, written by `scripts/record.js` and never edited after; also each stage's handoff report, masked, copied to `<task-slug>/<stage>.md` by `fileStageReport` and committed alone when `task.js stage` changes stage |
+| `docs/90-agent/records/` | report | the completion record every task leaves at land, one month file each, written by `scripts/record.js` and never edited after; also each stage's handoff report, masked, copied to `<task-slug>/<stage>.md` by `fileStageReport` and committed together with the stage's gate answer (`<stage>[-<lap>]-answer.md`) when `task.js stage` changes stage, nothing committed when both already match |
 | `docs/90-agent/todo/` | todo | n/a — one TODO entry per file, current, checked for links and line numbers only; its date is its own `stamp` |
 | `lib/chartroom/` | reference | no — the drawing code copied for the monitor station's whiteboard |
 | `skills/` | reference | no |
