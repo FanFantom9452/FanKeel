@@ -22,6 +22,15 @@ test('a waiting item opens its gate by id; a running one goes to its old session
     assert.deepEqual([run.items[0].kind, run.items[0].href, run.items[0].label], ['href', '/#/s/dddddddd-4', '未命名的任務']);
 });
 
+test('waiting items with the same question are told apart by their session name on a second line', async () => {
+    const P = await load();
+    const twin = { ...WAIT[0], id: 'bbbbbbbb-2', task: '另一個' };
+    const [wait] = P.paletteGroups([WAIT[0], twin], []);
+    assert.deepEqual(wait.items.map((i) => [i.label, i.sub]), [['要進 design 嗎？', '等最久'], ['要進 design 嗎？', '另一個']]);
+    const [bare] = P.paletteGroups([{ ...WAIT[0], question: null }], []);
+    assert.deepEqual([bare.items[0].label, bare.items[0].sub], ['等最久', null]);
+});
+
 test('an empty group is left out, every value is unique, and a session value carries its id', async () => {
     const P = await load();
     assert.deepEqual(P.paletteGroups([], []).map((g) => g.heading), ['頁面', '動作']);

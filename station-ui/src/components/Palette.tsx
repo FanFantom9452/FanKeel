@@ -22,7 +22,14 @@ export function Palette({ open, onOpenChange, groups, onPick }: Props) {
                   onSelect={() => onPick(it)}
                   className="min-h-11 gap-4 transition-colors duration-150 active:bg-accent/70"
                 >
-                  <span dir="auto" className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {it.sub ? (
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span dir="auto" className="truncate">{it.label}</span>
+                      <span dir="auto" className="truncate text-xs text-muted-foreground">{it.sub}</span>
+                    </span>
+                  ) : (
+                    <span dir="auto" className="min-w-0 flex-1 truncate">{it.label}</span>
+                  )}
                   {it.hint && <span className="shrink-0 text-xs text-muted-foreground">{it.hint}</span>}
                 </CommandItem>
               ))}

@@ -124,12 +124,14 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
   const foot = (
     <>
       {qs.length === 1 && !multi && lists[0].length > 0 && (
-        <span className="me-auto hidden text-xs text-muted-foreground md:inline">
+        <span className="hidden text-xs text-muted-foreground md:inline">
           <kbd>1</kbd>–<kbd>{Math.min(9, lists[0].length)}</kbd> 選擇 · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> 送出
         </span>
       )}
-      <Button variant="ghost" data-action="close-sheet" onClick={() => onOpenChange(false)}>稍後再答</Button>
-      <Button data-action="send" disabled={!complete} onClick={send}>{sendText}</Button>
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="ghost" data-action="close-sheet" onClick={() => onOpenChange(false)}>稍後再答</Button>
+        <Button data-action="send" disabled={!complete} onClick={send} className="min-w-0 truncate">{sendText}</Button>
+      </div>
     </>
   );
 
@@ -144,7 +146,7 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
           </DrawerHeader>
           {body}
           <DrawerFooter
-            className="flex-row flex-wrap items-center justify-end gap-2 border-t"
+            className="gap-4 border-t"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
           >
             {foot}
@@ -162,7 +164,7 @@ export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {
           <SheetDescription dir="auto">{gate.task ?? '未命名的任務'}</SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col pt-4">{body}</div>
-        <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t">{foot}</SheetFooter>
+        <SheetFooter className="gap-4 border-t">{foot}</SheetFooter>
       </SheetContent>
     </Sheet>
   );
@@ -173,7 +175,8 @@ export function GateToaster() {
   return (
     <Toaster
       position="bottom-right"
-      offset={16}
+      // md+ main scrolls on its own and its scrollbar runs down the right edge; 32px keeps the toast clear of it.
+      offset={{ bottom: 24, right: 32 }}
       mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 4.5rem)', left: 16, right: 16 }}
     />
   );

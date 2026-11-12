@@ -69,7 +69,7 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
           </button>
           <div className="ms-auto flex shrink-0 items-center gap-1">
             <LiveDot load={load} />
-            <span data-block="language" className="hidden px-2 text-sm text-muted-foreground sm:inline" title="介面語言：第一段只有繁體中文；切換英文跟下一段的頁面一起做">繁中</span>
+            <span data-block="language" className="px-2 text-sm text-muted-foreground" title="介面語言：第一段只有繁體中文；切換英文跟下一段的頁面一起做">繁中</span>
             <Button variant="ghost" size="sm" data-action="theme" onClick={onTheme} aria-label={theme === 'dark' ? '外觀：切到淺色' : '外觀：切到深色'}>
               {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
               <span className="hidden sm:inline">{theme === 'dark' ? '淺色' : '深色'}</span>

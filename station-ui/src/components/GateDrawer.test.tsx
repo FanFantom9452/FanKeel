@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GateDrawer, HeldToast } from './GateDrawer';
+import { GateDrawer, GateToaster, HeldToast } from './GateDrawer';
 
 const Q = '要帶著這份盤點進 design 嗎？';
 const GATE = {
@@ -61,6 +62,15 @@ describe('GateDrawer keys and shapes', () => {
     render(<GateDrawer gate={GATE} open onOpenChange={() => {}} onSubmit={() => {}} />);
     expect(hint()).toBe(true);
     expect(drawer()!.textContent).toContain('Ctrl/⌘+Enter 送出');
+  });
+  it('the sheet footer keeps 稍後再答 and send on a row of their own, below the hint', () => {
+    render(<GateDrawer gate={GATE} open onOpenChange={() => {}} onSubmit={() => {}} />);
+    const send = drawer()!.querySelector('[data-action="send"]') as HTMLElement;
+    const later = drawer()!.querySelector('[data-action="close-sheet"]') as HTMLElement;
+    const row = send.parentElement!;
+    expect(later.parentElement).toBe(row);
+    expect(row.textContent).not.toContain('選擇 ·');
+    expect(row.className).not.toContain('flex-wrap');
   });
   it('a single question with no options shows no digit hint', () => {
     const empty = { ...GATE, questions: [{ question: Q, options: [] }] };
@@ -135,5 +145,21 @@ describe('HeldToast', () => {
     expect(box.textContent).toContain('Station 改版評估');
     fireEvent.click(screen.getByRole('button', { name: '復原' }));
     expect(onUndo).toHaveBeenCalled();
+  });
+});
+
+describe('GateToaster', () => {
+  it('sits 24px off the bottom and clear of the main column scrollbar on the right', async () => {
+    render(<GateToaster />);
+    act(() => {
+      toast('x');
+    });
+    const list = await waitFor(() => {
+      const el = document.querySelector('[data-sonner-toaster]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(list.style.getPropertyValue('--offset-bottom')).toBe('24px');
+    expect(list.style.getPropertyValue('--offset-right')).toBe('32px');
   });
 });

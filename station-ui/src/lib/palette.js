@@ -4,7 +4,7 @@ import { PAGES } from './model.js';
 
 /**
  * @typedef {{ key: string, kind: 'gate'|'href'|'theme'|'reload', label: string, hint: string|null,
- *   value: string, id?: string, href?: string }} PaletteItem
+ *   value: string, id?: string, href?: string, sub?: string|null }} PaletteItem
  * @typedef {{ heading: string, items: PaletteItem[] }} PaletteGroup
  */
 
@@ -25,6 +25,8 @@ export function paletteGroups(waiting, running) {
         kind: 'gate',
         id: c.id,
         label: c.question || c.task || c.id.slice(0, 8),
+        // Gates at one stage ask the same question, so the session name is what tells the rows apart.
+        sub: c.question ? c.task : null,
         hint: join(c.project, c.id.slice(0, 8)) || null,
         value: join('等你', c.task, c.project, c.id, c.question),
       })),

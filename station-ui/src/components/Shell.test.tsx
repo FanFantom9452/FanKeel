@@ -39,6 +39,12 @@ describe('Shell', () => {
     expect(p.onOpenGate).toHaveBeenCalledWith('aaaaaaaa-1');
     expect(screen.getByRole('link', { name: /在跑/ }).getAttribute('href')).toBe('/#/s/dddddddd-4');
   });
+  it('the language switch is not hidden at any width', () => {
+    draw();
+    const lang = document.querySelector('[data-block="language"]') as HTMLElement;
+    expect(lang.textContent).toBe('繁中');
+    expect(lang.className.split(/\s+/)).not.toContain('hidden');
+  });
   it('a lost station says why, what to do, and when it last read', () => {
     draw({ load: { ...OK, error: { why: '連不上 station serve', next: '確認 station serve 還在跑' } } });
     const alert = screen.getByRole('alert');
