@@ -6,7 +6,7 @@ state: done
 link: scripts/ledger.js
 done:
   at: 2026-11-13
-  sha: f1b20c9af0639ee4f1ade6a0d47516eb88a42a9d
+  sha: 9bba78478ac4b03dc9d01df2e76ed61124b568e4
   disposition: done
 ---
 
