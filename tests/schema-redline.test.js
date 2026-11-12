@@ -1,6 +1,6 @@
 'use strict';
 // lib/schema-redline.js (docs/90-agent/plans/2026-11-12-todo-batch-design.md §5):
-// the snapshot parse and diff, the 落後 flag, and no database socket.
+// snapshot parse and diff only, for now.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -70,4 +70,15 @@ test('diffSnapshots reads null as an empty snapshot', () => {
     const d = diffSnapshots(null, parseSnapshot(readFix('before.jsonl')));
     assert.deepEqual(d.added.map((i) => i.kind + ' ' + i.schema + '.' + i.table), ['table billing.invoices', 'table public.users']);
     assert.deepEqual(diffSnapshots(null, null), { added: [], removed: [], changed: [] });
+});
+
+test('column names constructor and __proto__ are own keys, not prototype lookups', () => {
+    const row = (column) => JSON.stringify({ schema: 'public', table: 't', column, type: 'int', nullable: true, default: null });
+    const before = parseSnapshot([row('id'), row('__proto__')].join('\n'));
+    const after = parseSnapshot([row('id'), row('constructor')].join('\n'));
+    assert.deepEqual(Object.keys(before.tables['public.t'].columns).sort(), ['__proto__', 'id']);
+    const d = diffSnapshots(before, after);
+    assert.deepEqual(d.added.map((i) => i.column), ['constructor']);
+    assert.deepEqual(d.removed.map((i) => i.column), ['__proto__']);
+    assert.deepEqual(d.changed, []);
 });
