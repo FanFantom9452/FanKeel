@@ -13,7 +13,7 @@ const tmp = require('./tmp.js');
 const profile = require('../lib/profile.js');
 
 const LIB = path.join(__dirname, '..', 'lib');
-const calls = { redline: [], erd: [] };
+const calls = { redline: [], erd: [], erdTables: [] };
 let REDLINE = null;
 let THROW = null;
 function stub(name, exports) {
@@ -31,6 +31,7 @@ stub('erd.js', {
     schemasOf: (tables) => [...new Set(Object.values(tables).map((t) => t.schema))].sort(),
     async renderErd(tables, opts) {
         calls.erd.push(opts);
+        calls.erdTables.push(Object.keys(tables).sort());
         const mine = Object.values(tables).filter((t) => t.schema === opts.schema);
         return { svg: '<svg data-schema="' + opts.schema + '"></svg>', schema: opts.schema, schemas: ['public', 'rpg'], fallback: opts.schema === 'rpg', tables: mine.length };
     },
@@ -77,7 +78,7 @@ function seeded(snapshot, task) {
     fs.writeFileSync(path.join(dir, 'verify.md'), '- the redline draws — held\nthen AskUserQuestion\n');
     return { r, base };
 }
-const reset = (red) => { calls.redline.length = 0; calls.erd.length = 0; THROW = null; REDLINE = red; };
+const reset = (red) => { calls.redline.length = 0; calls.erd.length = 0; calls.erdTables.length = 0; THROW = null; REDLINE = red; };
 
 test('with no schema.snapshot in the profile the verify gate has no redline, no ERD and calls nothing', () => {
     reset(FIXTURE);
@@ -138,6 +139,29 @@ test('the ERD answers pending first, then every schema laid out with the changed
     assert.deepEqual(erd.schemas.map((s) => [s.schema, s.tables, s.changed, s.fallback]), [['public', 2, 2, false], ['rpg', 1, 0, true]]);
     assert.equal(erd.schemas[0].svg, '<svg data-schema="public"></svg>');
     assert.equal(calls.erd.length, 2);
+});
+
+test('a schema with changed and unchanged tables also lays out its changed tables alone; one with none or all changed does not', async () => {
+    const tables = Object.assign({}, TABLES, { 'public.audit_log': { schema: 'public', table: 'audit_log', columns: { id: col('bigint', false) } } });
+    reset(Object.assign({}, FIXTURE, { tables }));
+    const { r } = seeded('db/schema.jsonl');
+    read(r, DATA);
+    await erdSettled();
+    const lit = ['public.reminders', 'public.users'];
+    assert.deepEqual(calls.erdTables.filter((k) => k.length === 2), [lit]);
+    assert.deepEqual(calls.erd.filter((o) => o.schema === 'public'), [{ schema: 'public', highlight: lit }, { schema: 'public', highlight: lit }]);
+    const erd = read(r, DATA).parts.erd;
+    assert.equal(erd.schemas[0].only, '<svg data-schema="public"></svg>');
+    assert.equal(erd.schemas[1].only, null);
+});
+
+test('a redline with no rows draws the ERD empty and lays nothing out', async () => {
+    reset(Object.assign({}, FIXTURE, { added: [], changed: [] }));
+    const { r } = seeded('db/schema.jsonl');
+    assert.deepEqual(read(r, DATA).parts.erd, { schemas: [] });
+    await erdSettled();
+    assert.equal(calls.erd.length, 0);
+    assert.equal(fs.existsSync(path.join(r, TASK, 'schema-erd.json')), false);
 });
 
 // ---- Task 2: assets/station/gate-tab.js draws the two parts on the verify gate.
@@ -202,6 +226,26 @@ test('a pending ERD is a loading section, an ERD error a red line', () => {
     assert.match(wait, /<p class="se-wait" role="status">結構圖排版中，2 個 schema；下次重新整理時畫出來<\/p>/);
     const err = drawVerify({ redline: null, erd: { error: 'layout blew up' } });
     assert.match(err, /data-block="schema-erd" data-state="error"[\s\S]*<p class="gv-red">畫不出結構圖：layout blew up<\/p>/);
+});
+
+test('an ERD with no schema draws the empty line in the mockup\'s words', () => {
+    const html = drawVerify({ redline: Object.assign({}, RED, { rows: [] }), erd: { schemas: [] } });
+    assert.match(html, /<section class="gv-sec se" data-block="schema-erd" data-state="empty" aria-label="結構圖"><h3>結構圖 <small>唯讀<\/small><\/h3>/);
+    assert.match(html, /<p class="se-none"><b>這次任務沒動 migration<\/b>設了 <code>schema\.snapshot<\/code>、任務又動到 migration 時，這裡畫出改到的表、相鄰的表與它們之間的外鍵。<\/p><\/section>/);
+    assert.ok(CSS.includes('.se-none{') && CSS.includes('.se-none b{'));
+});
+
+test('a schema with a changed-only layout carries a keepOpen-keyed toggle that CSS swaps for the full canvas', () => {
+    const erd = { open: 'public', schemas: [
+        { schema: 'public', svg: '<svg data-v="all"></svg>', only: '<svg data-v="only"></svg>', fallback: false, tables: 3, changed: 2 },
+        { schema: 'rpg', svg: '<svg data-v="rpg"></svg>', only: null, fallback: false, tables: 1, changed: 0 },
+    ] };
+    const html = drawVerify({ redline: RED, erd });
+    assert.match(html, /<details class="se-only" data-gv="erd-0-public-only"><summary>只看改到的表<\/summary><div class="se-canvas"[^>]*><svg data-v="only"><\/svg><\/div><\/details><div class="se-canvas se-all"[^>]*><svg data-v="all"><\/svg><\/div><\/details>/);
+    assert.equal(html.match(/class="se-only"/g).length, 1);
+    const F = require('../assets/station/focus-page.js');
+    assert.match(F.keepOpen(html, { 'erd-0-public-only': true }), /<details class="se-only" data-gv="erd-0-public-only" open>/);
+    assert.ok(CSS.includes('.se-pane:has(>.se-only[open])>.se-all{display:none}'));
 });
 
 test('gate-frame.css carries the redline and ERD rules', () => {

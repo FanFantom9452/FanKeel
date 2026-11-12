@@ -301,15 +301,24 @@
             }
             if (e.error) return open + ' data-state="error" aria-label="' + title + '">' + head + '<p class="gv-red">' + loc('det.seError', '畫不出結構圖：{why}', { why: esc(e.error) }) + '</p></section>';
             var list = e.schemas || [];
-            if (!list.length) return '';
+            if (!list.length) {
+                return open + ' data-state="empty" aria-label="' + title + '">' + head + '<p class="se-none">'
+                    + loc('det.seNone', '<b>這次任務沒動 migration</b>設了 {key}、任務又動到 migration 時，這裡畫出改到的表、相鄰的表與它們之間的外鍵。', { key: '<code>schema.snapshot</code>' }) + '</p></section>';
+            }
             return open + ' aria-label="' + title + '">' + head + list.map(function (x, i) {
                 var key = 'erd-' + i + '-' + String(x.schema).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                var canvas = function (svg, cls) {
+                    return '<div class="se-canvas' + cls + '" tabindex="0" role="region" aria-label="' + loc('det.seCanvas', '{s} schema 結構圖，可在框內捲動', { s: esc(x.schema) }) + '">'
+                        + String(svg || '') + '</div>';
+                };
+                // The "only changed tables" switch is a fold of its own: keepOpen holds it through the
+                // repaint, and gate-frame.css hides the full canvas while it is open.
+                var only = x.only ? '<details class="se-only" data-gv="' + key + '-only"><summary>' + loc('det.seOnly', '只看改到的表') + '</summary>' + canvas(x.only, '') + '</details>' : '';
                 return '<details class="gv-more se-pane" data-gv="' + key + '"' + (x.schema === e.open ? ' open' : '') + ' data-block="schema-erd-pane"><summary>' + esc(x.schema)
                     + '<small>' + loc('det.seTables', '{n} 表', { n: esc(x.tables) })
                     + (x.changed ? ' · ' + loc('det.seChanged', '{n} 個改到', { n: esc(x.changed) }) : '')
                     + (x.fallback ? ' · ' + loc('det.seFallback', '排不出連線，只列表格') : '') + '</small></summary>'
-                    + '<div class="se-canvas" tabindex="0" role="region" aria-label="' + loc('det.seCanvas', '{s} schema 結構圖，可在框內捲動', { s: esc(x.schema) }) + '">'
-                    + String(x.svg || '') + '</div></details>';
+                    + only + canvas(x.svg, only ? ' se-all' : '') + '</details>';
             }).join('') + '</section>';
         }
         // The verify gate: each claim held or did not, then the schema redline and ERD, then the docs, fixed and adversary lines.

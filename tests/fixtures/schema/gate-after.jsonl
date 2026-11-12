@@ -1,0 +1,13 @@
+{"revision":"e4a5b6c7"}
+{"schema":"public","table":"users","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"users","column":"email","type":"varchar(320)","nullable":false,"default":null}
+{"schema":"public","table":"orders","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"orders","column":"user_id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"orders","column":"total","type":"numeric(12,2)","nullable":false,"default":"0"}
+{"schema":"public","table":"audit_log","column":"id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"audit_log","column":"at","type":"timestamptz","nullable":false,"default":"now()"}
+{"schema":"public","table":"reminders","column":"id","type":"uuid","nullable":false,"default":null}
+{"schema":"public","table":"reminders","column":"user_id","type":"bigint","nullable":false,"default":null}
+{"schema":"public","table":"reminders","column":"remind_at","type":"timestamptz","nullable":false,"default":null}
+{"schema":"rpg","table":"items","column":"id","type":"uuid","nullable":false,"default":null}
+{"schema":"rpg","table":"items","column":"name","type":"text","nullable":false,"default":null}

@@ -528,6 +528,8 @@
             'det.seChanged': '{n} changed',
             'det.seFallback': 'no connections fit, tables only',
             'det.seCanvas': '{s} schema diagram, scrolls inside the frame',
+            'det.seNone': '<b>This task touched no migration</b>With {key} set and a task that touches a migration, this draws the changed tables, their neighbours and the foreign keys between them.',
+            'det.seOnly': 'Changed tables only',
             'det.gateHeld': 'held',
             'det.gateNotHeld': 'did not hold',
             // rec — the completion record, scripts/record.js
