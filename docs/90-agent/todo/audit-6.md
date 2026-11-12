@@ -10,3 +10,5 @@ link: .fankeel/render.json
 完成條件：render.json 含這四類格，fankeel-render-reviewer 重拍後的處置是 ship。
 
 2026-11-13 patrol D：四格已補進 `.fankeel/render.json`——`s-card`（任務卡分頁）、`docs-flow`（文件閱讀器裡 pipeline.md 的路線圖）、`f-gate-verify-schema-only-light`、`f-gate-verify-schema-only-412`（ERD 只看改到的表，含外鍵相連的表），`tests/render-json-cells.test.js` 守格的形狀。verify 的 fankeel-render-reviewer 重拍拿到 ship 後，verify 跑 `node scripts/todo.js done audit-6` 結案。
+
+2026-11-13 重拍：`docs-flow`、`f-gate-verify-schema-only-light`、`f-gate-verify-schema-only-412` 三格判定 ship，四格的 `ready` 與 `act` 選擇器都對上活頁面。`s-card` 判定 recapture：fixture 有 11 個等待中的 gate，桌面寬度下「通知與 gate」面板自動展開，蓋住任務卡右半；面板的關閉鈕 `.fkx` 在桌面是 `display:none`，鈴鐺只切換 `fkOpen` 不設 `fk:shut`，所以有 gate 等待時桌面關不掉，格子的 `act` 也關不掉。要先決定桌面要不要能關，或讓這格換一個沒有等待 gate 的 fixture session。
