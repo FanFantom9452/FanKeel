@@ -477,7 +477,8 @@ function readOwnLedger(root, opts) {
 }
 
 // The byte-identical prefix every implementer in one group opens with:
-// this task's own verified facts, the group's Files and Interfaces (so a
+// the stage's slice of this task's verified facts (build's lines and those on
+// the group's files), the group's Files and Interfaces (so a
 // dispatched implementer learns its neighbours' names the way `brief <n>`
 // already gives one task's own Consumes its producer), and the fixed
 // footer every `brief <n>` already ends on. Only file content decides the
