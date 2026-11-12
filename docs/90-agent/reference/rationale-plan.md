@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-09
-source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, scripts/ledger.js, skills/fankeel-plan/SKILL.md
+last_verified: 2026-11-12
+source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, lib/planindex.js, scripts/ledger.js, skills/fankeel-plan/SKILL.md
 ---
 
 # fankeel-plan — why
@@ -19,16 +19,31 @@ Two finished entries sit next to this and are not redone: build already
 sends a plan's independent groups at once (「brain 模式照相依圖派組」), and
 an agent stopped at the budget cap already hands off through a relay file
 (「stage brain 撞上限沒規則」). Neither keeps one writer from carrying the
-whole plan — a relay writer re-reads all of it. Splitting along the design's
-file groups does, because a group's writer needs only the index and its own
-spec sections.
+whole plan — a relay writer re-reads all of it. Splitting does, because a
+group's writer needs only the index and its own spec sections.
 
-The interface column is the only channel between groups so that what one
-writer had to conclude is written where the next can read it, rather than
-assumed by a writer that never saw it. 8 tasks is the design's own number
-(`docs/99-archive/2026-11-01-professor-ci-tiers-design.md` §5), and the
-first index written to this shape is
-`docs/99-archive/2026-11-02-professor-index.md`.
+Groups reach each other through the index's `## 共用介面` table and each
+row's interface cell, so that what one writer had to conclude is written
+where the next can read it, rather than assumed by a writer that never saw
+it. Until 2026-11-12 the interface column was the only channel, and a writer
+inferred a neighbour's names from one cell; the table names each crossing
+once, with the group producing it. The first index written to the older
+shape is `docs/99-archive/2026-11-02-professor-index.md`.
+
+The cap is on size — 3 tasks and 800 lines of code a group, with as many
+groups as that takes (docs/90-agent/plans/2026-11-12-todo-batch-design.md
+§3). It replaced a trigger of more than 8 tasks in one file group, the
+design's own number then
+(`docs/99-archive/2026-11-01-professor-ci-tiers-design.md` §5), which on
+2026-11-11 left one group
+(`docs/99-archive/2026-11-11-plan-handover-a-core.md`) at 12 tasks and
+1,438 lines of code while the other two writers finished and waited: the
+plan stage ran about 55 minutes and the waiting session's cache lapsed
+twice (TODO plan-3). Writing a plan needs no build order, so nothing kept
+that group's three parts in one writer. Ownership replaces "two groups
+naming one path are one group", the rule that had made the large group
+large; a file named inside another group's directory is carved out rather
+than reported, because that is how an index writes 「除 X 以外」.
 
 ## Global Constraints is generated, not remembered
 

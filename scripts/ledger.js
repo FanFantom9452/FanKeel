@@ -33,6 +33,7 @@ const ledger = require('../lib/ledger.js');
 const registry = require('../lib/registry.js');
 const { splitAroundVerb } = require('../lib/argv.js');
 const plantasks = require('../lib/plantasks.js');
+const planindex = require('../lib/planindex.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { contextPath } = require('../lib/handoff.js');
@@ -801,6 +802,17 @@ function main(argv) {
 
     if (verb === 'lint') {
         const { file, text: planText } = readPlan(root, opts.plan);
+        // An index is linted as one: who owns what, each group's size, and
+        // which names cross between groups (lib/planindex.js). A group plan
+        // not written yet reads as null and is skipped.
+        if (planindex.isIndex(planText)) {
+            const read = (rel) => {
+                try { return fs.readFileSync(path.resolve(path.dirname(file), rel), 'utf8'); } catch (e) { return null; }
+            };
+            const found = planindex.lintIndex(planText, read);
+            if (!found.length) return 'fankeel ledger — lint: clean';
+            return fail('fankeel ledger — lint: ' + found.length + ' findings\n  ' + found.join('\n  '));
+        }
         const { header } = plantasks.parsePlan(planText);
         const design = specPath(file, header);
         if (!design) fail('lint wants a **Spec:** line in the plan header naming the design file.');
