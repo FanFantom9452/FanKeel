@@ -27,7 +27,7 @@ const CAPS = {
     'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,
     'fankeel-weekly': 10900,
-    'fankeel-retro-all': 4700,
+    'fankeel-retro-all': 5300, // raised by the rewrite-cause paragraph and report line (11-13 retro-1)
     'fankeel-upgrade': 2100,
     'fankeel-phone': 1000,
     'fankeel-station': 1600,
