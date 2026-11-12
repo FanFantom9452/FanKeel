@@ -34,6 +34,9 @@ test('parseStation reads the object station-data.js assigns, and nothing else', 
     assert.equal(M.parseStation('{"sessions":[]}'), null);
     assert.equal(M.parseStation('window.STATION = {broken;'), null);
     assert.equal(M.parseStation(''), null);
+    assert.equal(M.parseStation('window.STATION = [1];'), null);
+    assert.equal(M.parseStation('window.STATION = 5;'), null);
+    assert.equal(M.parseStation('window.STATION = null;'), null);
 });
 
 test('the 等你 count equals the old home\'s for the same sessions', async () => {
