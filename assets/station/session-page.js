@@ -63,6 +63,7 @@
         'spage.cdRetry': 'Read again',
         'spage.cdRetryOff': 'serve has stopped; reconnect to read the records again',
         'spage.cdUsdPart': 'Leaves out {n} stages whose cost is unknown',
+        'spage.cdMinPart': 'Leaves out {n} stages whose time is unknown',
         'spage.cdStage': 'Stage',
         'spage.cdDurCol': 'Time',
         'spage.cdAnsCol': 'Gate answer',
@@ -189,11 +190,14 @@
 
     // The stages the registry timed, in the order entered: the window, the
     // gate waits inside it (`waited`, never more than the window), the rest of
-    // it as 做事, and what the stage cost (main and agents together).
+    // it as 做事, and what the stage cost (main and agents together). `paid` is
+    // that cost as the registry has it, null when no model of the stage was
+    // priced: the bars read an unknown as 0, the 任務卡 says it is unknown.
     function stagesOf(s) {
         return ((s && s.stages) || []).filter(function (g) { return num(g.from) && num(g.to) && g.to >= g.from; }).map(function (g) {
             var span = g.to - g.from, wait = Math.min(span, num(g.waited) && g.waited > 0 ? g.waited : 0);
-            return { stage: g.stage, from: g.from, to: g.to, span: span, wait: wait, work: span - wait, usd: num(g.usd) && g.usd > 0 ? g.usd : 0 };
+            return { stage: g.stage, from: g.from, to: g.to, span: span, wait: wait, work: span - wait, usd: num(g.usd) && g.usd > 0 ? g.usd : 0,
+                paid: num(g.usd) ? g.usd : null };
         });
     }
     // The registry keeps a stage's first and last touch only, so a backtrack
@@ -699,17 +703,22 @@
         });
         return stagesOf(s).map(function (g) {
             var run = s.state === 'live' && g.stage === s.stage;
-            return { stage: g.stage, date: ymd(g.from), mins: run ? null : Math.round(g.span / 60000), usd: num(g.usd) ? g.usd : null,
+            return { stage: g.stage, date: ymd(g.from), mins: run ? null : Math.round(g.span / 60000), usd: g.paid,
                 report: files.indexOf(g.stage + '.md') >= 0 ? g.stage + '.md' : null, run: run };
         });
     }
     function cdMins(st) { return st.reduce(function (n, x) { return n + (x.mins || 0); }, 0); }
-    // A cost the records do not carry stays unknown: the totals add the known ones
-    // and say how many they leave out, rather than read as the whole.
+    // A cost or a time the records do not carry stays unknown: the totals add the
+    // known ones and say how many they leave out, rather than read as the whole.
     function cdUsd(st) { return st.reduce(function (n, x) { return n + (x.usd === null ? 0 : x.usd); }, 0); }
+    function cdUnknown(st, f) { return st.filter(function (x) { return x[f] === null && !x.run; }).length; }
     function cdUsdPart(st) {
-        var n = st.filter(function (x) { return x.usd === null && !x.run; }).length;
+        var n = cdUnknown(st, 'usd');
         return n ? ' title="' + esc(loc('spage.cdUsdPart', '不含 {n} 站不明的花費', { n: n })) + '"' : '';
+    }
+    function cdMinPart(st) {
+        var n = cdUnknown(st, 'mins');
+        return n ? ' title="' + esc(loc('spage.cdMinPart', '不含 {n} 站不明的時間', { n: n })) + '"' : '';
     }
     function cdHref(s, rec, file, serve) {
         return serve && rec && rec.dir && file ? '/station/page/' + encodeURIComponent(s.id) + '/' + rec.dir + '/' + encodeURIComponent(file) : null;
@@ -717,10 +726,11 @@
     function cdHead(st) {
         var when = '';
         if (st) {
+            var part = cdMinPart(st), total = loc('spage.cdTotal', '共 {d}', { d: cdDur(cdMins(st)) });
             var days = st.map(function (x) { return x.date; }).filter(Boolean).sort();
             when = '<span class="tcd-when">' + (days.length ? esc(days[0] === days[days.length - 1] ? days[0]
                 : loc('spage.cdSpan', '{a} 至 {b}', { a: days[0], b: days[days.length - 1] })) + ' · ' : '')
-                + loc('spage.cdStops', '{n} 站', { n: st.length }) + ' · ' + loc('spage.cdTotal', '共 {d}', { d: cdDur(cdMins(st)) }) + '</span>';
+                + loc('spage.cdStops', '{n} 站', { n: st.length }) + ' · ' + (part ? '<span' + part + '>' + total + '</span>' : total) + '</span>';
         }
         return '<div class="dcard-h">' + kit().icon('list') + '<b>' + loc('spage.cd', '任務卡') + '</b>' + when + '</div>';
     }
@@ -760,7 +770,7 @@
         return '<table class="t tcd-st"><thead><tr><th scope="col">' + loc('spage.cdStage', '站') + '</th><th scope="col" class="r">' + loc('spage.cdDurCol', '耗時') + '</th><th scope="col">'
             + loc('spage.cdAnsCol', '關卡回答') + '</th><th scope="col" class="r">' + loc('spage.cost', '花費') + '</th><th scope="col">' + loc('spage.cdReport', '報告') + '</th></tr></thead><tbody>'
             + st.map(function (x, i) { return cdRow(s, rec, x, i, serve); }).join('') + '</tbody>'
-            + (st.length > 1 ? '<tfoot><tr><td class="nm">' + loc('spage.cdSum', '合計') + '</td><td class="r dur">' + cdDur(cdMins(st)) + '</td><td class="ans"></td><td class="r cost"' + cdUsdPart(st) + '>'
+            + (st.length > 1 ? '<tfoot><tr><td class="nm">' + loc('spage.cdSum', '合計') + '</td><td class="r dur"' + cdMinPart(st) + '>' + cdDur(cdMins(st)) + '</td><td class="ans"></td><td class="r cost"' + cdUsdPart(st) + '>'
                 + kit().usd(cdUsd(st), true) + '</td><td class="rep"></td></tr></tfoot>' : '') + '</table>';
     }
     function cdCommits(s, c) {

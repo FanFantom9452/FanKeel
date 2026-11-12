@@ -97,6 +97,7 @@ test('before card.md, the timed stages: the running one says so', () => {
     const c = card(boot({ serve: true }).draw(session(rec, { state: 'live', stage: 'survey' })));
     assert.match(c, /data-state="live"/);
     assert.match(c, /<td class="r dur run">進行中<\/td>/);
+    assert.doesNotMatch(c, /不明的時間/);
     assert.match(c, /<dd class="none">還沒有：design 關卡回答後寫在這裡。<\/dd>/);
     assert.match(c, /<dd>任務卡測試<\/dd>/);
     assert.match(c, /還沒有 commit/);
@@ -176,6 +177,29 @@ test('a stop whose cost is unknown prints — and the totals say they leave it o
     const known = card(boot().draw(session(REC)));
     assert.doesNotMatch(known, /不明的花費/);
     assert.match(known, /<td class="r cost">\$34\.05<\/td><td class="rep"><\/td><\/tr><\/tfoot>/);
+});
+
+test('before card.md, a timed stage the registry could not price prints — and the totals leave it out', () => {
+    const rec = { dir: DIR, error: null, files: [], answers: {}, card: null };
+    const stages = [{ stage: 'survey', from: T0, to: T0 + 20 * 60e3, burn: null, usd: 0.5, waited: null },
+        { stage: 'design', from: T0 + 20 * 60e3, to: T0 + 50 * 60e3, burn: null, usd: null, waited: null }];
+    const c = card(boot().draw(session(rec, { stages })));
+    assert.match(c, /data-state="live"/);
+    const cost = c.match(/<td class="r cost"[^>]*>[^<]*<\/td>/g);
+    assert.deepEqual(cost, ['<td class="r cost">$0.50</td>', '<td class="r cost">—</td>', '<td class="r cost" title="不含 1 站不明的花費">$0.50</td>']);
+    assert.match(c, /<li class="key" title="不含 1 站不明的花費"><b>\$0\.50<\/b>/);
+    assert.doesNotMatch(c, /不明的時間/);
+});
+
+test('a stop whose time is unknown prints — and the head and tfoot totals say they leave it out', () => {
+    const stops = [REC.card.stops[0], Object.assign({}, REC.card.stops[1], { mins: null })];
+    const rec = Object.assign({}, REC, { card: Object.assign({}, REC.card, { stops }) });
+    const c = card(boot().draw(session(rec)));
+    assert.match(c, /<td class="r dur">—<\/td>/);
+    assert.match(c, /· 2 站 · <span title="不含 1 站不明的時間">共 53 分<\/span><\/span>/);
+    assert.match(c, /<td class="nm">合計<\/td><td class="r dur" title="不含 1 站不明的時間">53 分<\/td>/);
+    assert.doesNotMatch(card(boot().draw(session(REC))), /不明的時間/);
+    assert.match(card(boot({ lang: 'en' }).draw(session(rec))), /title="Leaves out 1 stages whose time is unknown"/);
 });
 
 test('what the card holds is escaped', () => {
