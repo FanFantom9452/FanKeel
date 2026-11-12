@@ -12,7 +12,8 @@ const SKILL = 'skills/fankeel-design/SKILL.md';
 const has = (rel, needle) =>
     assert.ok(read(rel).replace(/\s+/g, ' ').includes(needle), `${rel} must contain: ${needle}`);
 
-test('design SKILL.md has a ## Use section', () => has(SKILL, '## Use'));
+test('design SKILL.md has a ## Use section', () =>
+    assert.match(read(SKILL), /`## Use`/));
 
 test('design SKILL.md gives the Use sentence template', () =>
     has(SKILL, 'When <situation>, <who> wants to <verb>, so that <outcome>'));
@@ -46,7 +47,19 @@ test('design SKILL.md hands the mockup the Use block verbatim', () =>
 test('fankeel-mockup.md refuses a prompt without ## Use', () =>
     has('agents/fankeel-mockup.md', 'return one line asking for it and draw nothing'));
 
-test('fankeel-mockup.md has a ## Use section', () => has('agents/fankeel-mockup.md', '## Use'));
+test('fankeel-mockup.md has a ## Use section', () =>
+    assert.match(read('agents/fankeel-mockup.md'), /`## Use`/));
+
+test('fankeel-render-reviewer.md ## Return wires stuck: to polish', () => {
+    const text = read('agents/fankeel-render-reviewer.md');
+    const at = text.indexOf('## Return');
+    assert.ok(at >= 0, 'render-reviewer must have ## Return');
+    const rest = text.slice(at);
+    const end = rest.indexOf('\n## ', 3);
+    const sec = end > 0 ? rest.slice(0, end) : rest;
+    assert.ok(sec.includes('stuck:'), '## Return must mention stuck:');
+    assert.ok(sec.includes('polish'), '## Return must mention polish');
+});
 
 test('fankeel-render-reviewer.md has a ## Walkthrough section', () =>
     has('agents/fankeel-render-reviewer.md', '## Walkthrough'));

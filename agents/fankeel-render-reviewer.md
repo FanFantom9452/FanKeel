@@ -115,7 +115,7 @@ rows and its `render.layout.json`), or any probe finding; a mockup's own overflo
 listed as a note, never a reason for `fix` — `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Layout and probe
 findings decide it only as **Old and new** below says. Then the matrix as
-a markdown table, then at most eight fixes, most
+a markdown table, then the Walkthrough tables, one per role, each followed by its `stuck:` line, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
 `keep:` naming what a fix must not dilute. No praise, no summary: every line
 you return stays in the parent's context for the rest of its session.
@@ -131,6 +131,8 @@ one line each with its cell and the finding text; it does not decide the
 disposition and does not count against `quality`. Say that old findings are
 meant for the TODO list — the dispatching session writes it, you do not.
 Missing, contradicted and added cells and the mockup rules are unchanged.
+
+A `stuck:` row keeps the result from `ship`: `quality` is at least `polish`, and the stuck line is listed as a `polish:` fix.
 
 The second non-blank line is `quality: ship`, `quality: polish` or `quality: rework`,
 judged from the shots alone against `skills/fankeel-design/design-guide.md`, the
