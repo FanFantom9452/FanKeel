@@ -157,8 +157,7 @@ function runOne(ctx, item) {
             // --resume reports cost cumulatively (ab.sh), so the run's spend is the largest seen.
             const out = lastJson(r.stdout);
             if (out && typeof out.total_cost_usd === 'number') row.claudeUsd = Math.max(row.claudeUsd, out.total_cost_usd);
-            const failed = bench.callError(r);
-            return failed ? 'call ' + (i + 1) + ' of ' + prompts.length + ': ' + failed : null;
+            return benchcap.callStop(i, prompts.length, r);
         });
         if (stopped) row.error = stopped;
         row.wallS = Math.round((Date.now() - t0) / 1000);
