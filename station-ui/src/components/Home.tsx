@@ -65,10 +65,7 @@ export function HomeWaiting({ cards, load, onOpen }: { cards: WaitingCard[]; loa
                     </div>
                   </>
                 ) : (
-                  <>
-                    <p className="text-sm text-muted-foreground">這個關卡的問題沒有交到 station，請到終端回答。</p>
-                    <Progress c={c} />
-                  </>
+                  <p className="text-sm text-muted-foreground">這個關卡的問題沒有交到 station，請到終端回答。</p>
                 )}
               </article>
             </li>

@@ -62,6 +62,11 @@ describe('Home', () => {
     expect(container.querySelector('[data-action="open-gate"]')).toBeNull();
     expect(screen.getByText(/到終端回答/)).toBeTruthy();
   });
+  it('a gate the station holds no question for draws no stage dots, even with a place on the route', () => {
+    const { container } = draw({ waiting: [card(0, false)] });
+    expect(container.querySelector('[data-block="home-waiting"] [role="img"]')).toBeNull();
+    expect(container.querySelector('[data-block="home-waiting"]')!.textContent).not.toMatch(/\d\/\d/);
+  });
   it('before the first read every block draws its loading state', () => {
     const { container } = draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
     expect(container.querySelectorAll('[data-state="loading"]')).toHaveLength(3);
