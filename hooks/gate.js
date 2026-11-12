@@ -61,6 +61,7 @@ const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOf
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { plainProblem, plainLines, plainPrinted, PLAIN_SHAPE, todoIds } = require('../lib/plain.js');
 const { askSlip } = require('../lib/cjk.js');
+const { awayInForce } = require('../lib/guard.js');
 
 // `stage.agents` as the profile holds it, for a sentence.
 const agentsText = (values) => {
@@ -214,14 +215,35 @@ function preanswerFor(mine, questions, file) {
 // gate's handover, an in-stage question — one question, one choice, exactly
 // one option marked (Recommended), not a stage gate — takes that option.
 // Zero or several marks, several questions, or a judgement's question: asked.
+// away-12: `task.js away` with its pre-answers takes these questions too.
 function handoverFor(mine, questions) {
-    if (!registry.handedOver(mine) || !Array.isArray(questions) || questions.length !== 1) return null;
+    if (!(registry.handedOver(mine) || awayInForce(mine)) ||!Array.isArray(questions) || questions.length !== 1) return null;
     const q = questions[0];
     if (!q || q.multiSelect === true || !Array.isArray(q.options)) return null;
     if (isGate(mine, questions) || backGate(mine, questions)) return null;
     const marked = q.options.map((o) => String((o && o.label) || '')).filter((l) => RECOMMENDED.test(l));
     if (marked.length !== 1) return null;
     return { label: marked[0], answers: { [q.question]: marked[0] } };
+}
+
+// away-12: while the user is away on purpose (lib/guard.js awayInForce) a
+// question nobody answers is a run stopped for nothing. One the pre-answer
+// and the handover could not take is refused with what would let it
+// through, never left waiting. A judgement's question (`ask human:`) is not
+// refused: emit skips this for it, and tests/gate-handover.test.js pins it.
+const TASK_SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js').replace(/\\/g, '/');
+function awayMiss(mine, questions, file, sessionId) {
+    if (!awayInForce(mine)) return null;
+    const why = registry.handedOver(mine) ? 'the plan-gate handover' : '`task.js away`';
+    const head = 'fankeel: the user is away (' + why + '), so this question is not asked — nobody would answer it. ';
+    if (isGate(mine, questions) || backGate(mine, questions)) {
+        return head + 'A stage gate passes only as the last `json gate` block in ' + file
+            + ', asked word for word, one question, exactly one option ending in `(Recommended)`; a second Back to at one stage is not taken.'
+            + ' Fix that block — mark the Stay or pause option `(Recommended)` if the work cannot go on — and ask again.';
+    }
+    return head + 'Ask one single-choice question with exactly one option ending in `(Recommended)` and it is answered with that option;'
+        + ' or take the option you would recommend yourself, run `node ' + TASK_SCRIPT + ' note "later: <the question> → <the option taken>" --session ' + sessionId
+        + '` so it is on the 收工清單, and carry on.';
 }
 
 // What this hook has to say, once the station has had its chance: an answer
@@ -241,6 +263,14 @@ function emit(out, payload, root, mine, values, opts) {
     let handed = null;
     if (!pre && !(opts && opts.judged)) {
         try { handed = handoverFor(mine, asked); } catch (e) { /* housekeeping: asked as usual */ }
+    }
+    if (!pre && !handed && !(opts && opts.judged)) {
+        let miss = null;
+        try { miss = awayMiss(mine, asked, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
+        if (miss) {
+            refuse(miss, 'away-unanswered');
+            return;
+        }
     }
     try {
         if (!pre && !handed && holdsForAway(mine, values) && registry.setAway(root, payload.session_id)) {
@@ -264,7 +294,7 @@ function emit(out, payload, root, mine, values, opts) {
             hookEventName: 'PreToolUse',
             permissionDecision: 'allow',
             permissionDecisionReason: pre ? 'fankeel: pre-answered for this task (task.js preanswer): ' + pre.label
-                : handed ? 'fankeel: answered after the plan-gate handover: ' + handed.label
+                : handed ? (registry.handedOver(mine) ? 'fankeel: answered after the plan-gate handover: ' : 'fankeel: answered while the user is away (task.js away): ') + handed.label
                     : 'fankeel: answered on the station',
             updatedInput: Object.assign({}, payload.tool_input, { answers }),
         };

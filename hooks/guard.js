@@ -14,7 +14,7 @@
 const path = require('node:path');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
-const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyUnder, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath } = require('../lib/guard.js');
+const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyUnder, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath, awayVerdict } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
@@ -345,7 +345,9 @@ function main(raw) {
     // The session id goes in so the refusal can print a command that runs as
     // printed. Nothing reaches here without one: `readSession` returns null for a
     // missing id and the entry check above has already returned.
-    const verdict = decide({ mine, sessionId: payload.session_id, others, root, file, liveState });
+    // away-12: while the user is away on purpose a collision ask would wait on
+    // nobody — awayVerdict makes it a deny, queued for the 收工清單 like a hard stop.
+    const verdict = awayVerdict(mine, decide({ mine, sessionId: payload.session_id, others, root, file, liveState }));
     if (!verdict) return;
 
     process.stdout.write(JSON.stringify({
@@ -355,7 +357,12 @@ function main(raw) {
             permissionDecisionReason: verdict.reason,
         },
     }));
-    if (verdict.decision === 'ask' || verdict.decision === 'deny') intercept('claim', verdict.decision, { digest: payload.tool_name + ' ' + file });
+    if (verdict.decision === 'ask' || verdict.decision === 'deny') intercept('claim', verdict.queued ? 'queued' : verdict.decision, { digest: payload.tool_name + ' ' + file });
+    if (verdict.queued) {
+        try {
+            registry.setStopped(root, payload.session_id, 'claim', payload.tool_name + ' ' + file, { cwd: payload.cwd, head: payload.cwd ? headAt(payload.cwd) : null, queued: true });
+        } catch (e) { /* housekeeping */ }
+    }
 }
 
 // build-4: a controlled build's brain dispatch is noted with what its prompt
