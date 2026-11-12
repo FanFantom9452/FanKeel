@@ -1,7 +1,7 @@
 ---
 label: audit
 title: serve.test 377-411 不穩
-description: tests/serve.test.js 第 377 到 411 行偶發紅
+description: serve 的 fingerprint 重啟測試偶發紅
 state: watch
 link: tests/serve.test.js
 group: serve 偶發紅

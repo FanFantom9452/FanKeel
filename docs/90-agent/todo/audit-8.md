@@ -1,7 +1,7 @@
 ---
 label: audit
 title: record show 卡片路徑缺測試
-description: scripts/record.js 約 752 行輸出 card 路徑的行沒有測試
+description: record show 輸出 card 路徑的行沒有測試
 state: decision
 link: scripts/record.js
 ---

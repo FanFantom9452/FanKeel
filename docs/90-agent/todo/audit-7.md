@@ -1,7 +1,7 @@
 ---
 label: audit
 title: bench --cap 迴圈缺測試
-description: scripts/bench.js 的 --cap 上限迴圈沒有測試
+description: bench 的 --cap 上限迴圈沒有測試
 state: decision
 link: scripts/bench.js
 ---
