@@ -1798,7 +1798,14 @@ function cmdLand(root, opts) {
         if (gone) swept = NL + 'scratch: removed ' + gone.dir + ' (' + gone.files + ' files)';
     } catch (e) { swept = NL + 'scratch: could not remove — ' + e.message; }
 
-    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept;
+    // docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: land's report, its answer, context.md and the
+    // card it composes go into the task's records directory now. Said, never blocking.
+    let closing = '';
+    try {
+        closing = require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data }).map((l) => NL + l).join('');
+    } catch (e) { closing = NL + 'record: card not written — ' + e.message; }
+
+    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates

@@ -23,6 +23,7 @@ const sensitive = require('../lib/sensitive.js');
 const todoFiles = require('../lib/todo.js');
 const zip = require('../lib/zip.js');
 const taskcard = require('../lib/taskcard.js');
+const handoff = require('../lib/handoff.js');
 
 // The literal table `lib/skills.js` reads a script's flags from.
 const OPTIONS = {
@@ -718,14 +719,38 @@ function fileStageReport({ projectRoot, report, answer, slug, stage }) {
     return lines.length ? lines.join('\n') : null;
 }
 
-// station-74: the same card the station draws for a finished task, by task or session id.
+// docs/90-agent/plans/2026-11-12-todo-batch-design.md §4: at land, the card is written beside the handoffs and
+// filed with land's report, its answer and context.md, in one commit. `task.js land` runs it and `land.js clean`
+// runs it again, so a land report written after the first run still lands. Never throws.
+function fileClosing({ root, projectRoot, sessionId, data }) {
+    try {
+        const dir = handoff.dirFor(root, data);
+        if (!dir) return ['record: card not written — the record has no task directory.'];
+        const card = path.join(dir, 'card.md');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(card, taskcard.cardMd(taskcard.cardInputs(root, projectRoot, sessionId, data)));
+        const files = [handoff.handoffPath(root, data, 'land'), handoff.answerPath(root, data, 'land'), handoff.contextPath(root, data), card]
+            .filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
+        const slug = path.basename(dir);
+        return fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' task card' });
+    } catch (e) {
+        return ['record: card not written — ' + String((e && e.message) || e).split(/\r?\n/)[0]];
+    }
+}
+
+// station-74: the same card the station draws for a finished task, by task or session id, and where its
+// committed card.md is, once land has filed one.
 function show(opts, id) {
     if (!id) fail('record.js show <task|session id> [--root <dir>] [--json]');
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const hit = taskcard.find(root, id);
     if (!hit) fail('No task or session matches ' + id + ' under ' + root);
     const card = taskcard.cardOf(root, hit.sessionId, hit.data);
-    process.stdout.write(opts.json ? JSON.stringify(card, null, 2) + '\n' : taskcard.linesOf(card).join('\n') + '\n');
+    if (opts.json) return process.stdout.write(JSON.stringify(card, null, 2) + '\n');
+    const stamp = String((hit.data && hit.data.started) || '').replace(/[-:]/g, '').slice(0, 15);
+    const rel = recordsRel(root) + '/task-' + stamp + '/card.md';
+    const filed = stamp && fs.existsSync(path.join(root, ...rel.split('/'))) ? ['任務卡：' + rel] : [];
+    process.stdout.write(taskcard.linesOf(card).concat(filed).join('\n') + '\n');
 }
 
 function main(argv) {
@@ -743,4 +768,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parse, problems, appendUnder, fileStageReport, homePattern, closeLines };
+module.exports = { parse, problems, appendUnder, fileStageReport, fileClosing, homePattern, closeLines };
