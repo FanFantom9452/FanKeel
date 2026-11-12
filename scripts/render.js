@@ -64,7 +64,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { parseArgsOrExit } = require('../lib/cli.js');
-const { parseSteps, expectProbe, expectMet } = require('../lib/act.js');
+const { parseSteps, expectProbe, expectMet, KEYS } = require('../lib/act.js');
 const { parseTargets, cells, NAME } = require('../lib/shots.js');
 const layout = require('../lib/layout.js');
 const pageload = require('../lib/pageload.js');
@@ -432,6 +432,14 @@ const mouse = (cdp, type, x, y, buttons) => cdp.send('Input.dispatchMouseEvent',
     type, x, y, buttons, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1,
 });
 
+// A `key` step: one key down and up on whatever has focus, as a person pressing it.
+async function press(cdp, key) {
+    const code = KEYS[key];
+    for (const type of ['keyDown', 'keyUp']) {
+        await cdp.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code });
+    }
+}
+
 async function shotTo(cdp, file) {
     const r = await cdp.send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
@@ -498,6 +506,7 @@ async function runAct(browser, url, steps, outDir, size, look) {
             const label = 'step ' + (n + 1) + ' (' + step.kind + (step.sel ? ' ' + step.sel : '') + ')';
             if (step.kind === 'wait') { await sleep(step.ms); continue; }
             if (step.kind === 'shot') { wrote.push(await shotTo(cdp, path.join(outDir, step.name + '.png'))); continue; }
+            if (step.kind === 'key') { await press(cdp, step.key); continue; }
             if (step.kind === 'expect') {
                 const until = Date.now() + step.within;
                 let why;
