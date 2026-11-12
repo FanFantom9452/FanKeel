@@ -60,6 +60,15 @@ test('a 等你 card carries the question, the recommended option without its tag
     assert.equal(second.waited, '等了不到 1 分');
 });
 
+test('a 等你 card carries the stage, its place on the route and how many options the question has', async () => {
+    const M = await load();
+    const at = { id: 'gggggggg-7', root: 'F:\\ws', state: 'live', gateAt: NOW - MIN, stage: 'survey', step: 1, steps: 7, pending: { questions: [Q] } };
+    const bare = { id: 'hhhhhhhh-8', root: 'F:\\ws', state: 'live', gateAt: NOW - 2 * MIN, pending: null };
+    const [none, card] = M.waitingOf([at, bare], NOW);
+    assert.deepEqual([card.stage, card.step, card.steps, card.optionCount], ['survey', 1, 7, 2]);
+    assert.deepEqual([none.stage, none.step, none.steps, none.optionCount], [null, null, null, 0]);
+});
+
 test('waitedLabel never says 等了 剛剛, and agoLabel says how long ago', async () => {
     const M = await load();
     assert.equal(M.waitedLabel(0), '等了不到 1 分');

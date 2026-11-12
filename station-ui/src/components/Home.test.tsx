@@ -10,6 +10,7 @@ const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 
 const card = (i: number, answerable = true) => ({
   id: 'aaaaaaa' + i + '-0000', root: 'r', project: 'fankeel', task: '任務 ' + i, route: 'Survey → Design',
   question: answerable ? '問題 ' + i + '？' : null, recommended: answerable ? 'Go to Design' : null, answerable, waitedMs: 10 - i, waited: '等了 14 分',
+  stage: 'build' as string | null, step: 3 as number | null, steps: 5 as number | null, optionCount: answerable ? 3 : 0,
 });
 const RUN = [{ id: 'dddddddd-4', project: 'fankeel', task: '在跑', stage: 'build', step: 4, steps: 7, agents: null, last: '2 分前', at: 1 }];
 const SPEND = { total: 0.42, main: 0.31, agents: 0.11, top: [{ id: 'dddddddd-4', task: '在跑', usd: 0.42 }] };
@@ -29,9 +30,32 @@ describe('Home', () => {
     expect(open[0].className).toContain('bg-primary');
     expect(open[1].className).not.toContain('bg-primary');
     expect(screen.getByText('問題 0？')).toBeTruthy();
-    expect(screen.getAllByText(/建議：Go to Design/)).toHaveLength(2);
+    const recs = container.querySelectorAll('[data-block="home-waiting"] [data-rec]');
+    expect([...recs].map((r) => r.textContent)).toEqual(['3 個選項 · 建議 Go to Design', '3 個選項 · 建議 Go to Design']);
+    expect(recs[0].querySelector('b')?.textContent).toBe('Go to Design');
     fireEvent.click(open[1]);
     expect(props.onOpen).toHaveBeenCalledWith('aaaaaaa1-0000');
+  });
+  it('the option count stands alone with no recommended option, and nothing is said with no options', () => {
+    const { container } = draw({ waiting: [{ ...card(0), recommended: null }, { ...card(1), recommended: null, optionCount: 0 }] });
+    const recs = container.querySelectorAll('[data-block="home-waiting"] [data-rec]');
+    expect([...recs].map((r) => r.textContent)).toEqual(['3 個選項']);
+  });
+  it('a card draws one dot per step, the earlier ones done and the current one marked, then the stage and step/steps', () => {
+    const { container } = draw({ waiting: [card(0)] });
+    const img = container.querySelector('[data-block="home-waiting"] [role="img"]')!;
+    expect(img.getAttribute('aria-label')).toBe('第 3 站，共 5 站：build');
+    expect([...img.children].map((d) => d.getAttribute('data-dot'))).toEqual(['done', 'done', 'cur', 'todo', 'todo']);
+    expect(img.nextElementSibling?.textContent).toBe('build 3/5');
+    expect(img.nextElementSibling?.querySelector('.tabular-nums')?.textContent).toBe('3/5');
+  });
+  it('a card with no stage or place on the route draws no progress at all', () => {
+    for (const over of [{ stage: null }, { step: null }, { steps: null }, { step: 0, steps: 0 }]) {
+      const { container, unmount } = draw({ waiting: [{ ...card(0), ...over }] });
+      expect(container.querySelector('[data-block="home-waiting"] [role="img"]')).toBeNull();
+      expect(container.querySelector('[data-block="home-waiting"]')!.textContent).not.toMatch(/\d\/\d/);
+      unmount();
+    }
   });
   it('a gate the station holds no question for says to answer in the terminal and offers no button', () => {
     const { container } = draw({ waiting: [card(0, false)] });

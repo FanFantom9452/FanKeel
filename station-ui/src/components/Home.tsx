@@ -10,6 +10,25 @@ import type { Load } from '@/lib/poll.js';
 
 const TIMING = { duration: 250, easing: 'ease-out' };
 
+const DOT = { done: 'border-muted-foreground bg-muted-foreground', cur: 'w-4 border-foreground bg-foreground', todo: 'border-border' };
+
+// station.js 寫 step/steps 為 0 表示 stage 不在 route 上：不畫，不湊數字。
+function Progress({ c }: { c: WaitingCard }) {
+  if (!c.stage || !c.step || !c.steps) return null;
+  const { stage, step, steps } = c;
+  return (
+    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span role="img" aria-label={`第 ${step} 站，共 ${steps} 站：${stage}`} className="inline-flex items-center gap-1">
+        {Array.from({ length: steps }, (_, i) => {
+          const at = i + 1 < step ? 'done' : i + 1 === step ? 'cur' : 'todo';
+          return <span key={i} data-dot={at} className={'h-2 w-2 rounded-full border ' + DOT[at]} />;
+        })}
+      </span>
+      <span className="whitespace-nowrap">{stage} <span className="tabular-nums">{step}/{steps}</span></span>
+    </span>
+  );
+}
+
 export function HomeWaiting({ cards, load, onOpen }: { cards: WaitingCard[]; load: Load; onOpen(id: string): void }) {
   return (
     <section data-block="home-waiting" id="home-waiting" aria-labelledby="hw-h" className="flex flex-col gap-4">
@@ -34,14 +53,22 @@ export function HomeWaiting({ cards, load, onOpen }: { cards: WaitingCard[]; loa
                   <>
                     <p dir="auto" className="font-medium">{c.question}</p>
                     <div className="flex flex-wrap items-center gap-2">
-                      {c.recommended && <span dir="auto" className="text-sm">建議：{c.recommended}</span>}
+                      <Progress c={c} />
+                      {c.optionCount > 0 && (
+                        <span data-rec dir="auto" className="text-sm text-muted-foreground">
+                          {c.optionCount} 個選項{c.recommended && <> · 建議 <b className="font-semibold text-foreground">{c.recommended}</b></>}
+                        </span>
+                      )}
                       <Button className="ms-auto" variant={i === 0 ? 'default' : 'outline'} data-action="open-gate" onClick={() => onOpen(c.id)}>
                         回答
                       </Button>
                     </div>
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">這個關卡的問題沒有交到 station，請到終端回答。</p>
+                  <>
+                    <p className="text-sm text-muted-foreground">這個關卡的問題沒有交到 station，請到終端回答。</p>
+                    <Progress c={c} />
+                  </>
                 )}
               </article>
             </li>

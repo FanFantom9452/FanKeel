@@ -9,8 +9,8 @@
  *   gateAt?: number|null, running?: number|null, pending?: { questions: Question[] }|null,
  *   days?: { day: string|null, usd: number|null, who?: string }[]|null }} Session
  * @typedef {{ id: string, root: string, project: string|null, task: string|null, route: string|null,
- *   question: string|null, recommended: string|null, answerable: boolean, waitedMs: number|null,
- *   waited: string|null }} WaitingCard
+ *   question: string|null, recommended: string|null, optionCount: number, answerable: boolean, waitedMs: number|null,
+ *   waited: string|null, stage: string|null, step: number|null, steps: number|null }} WaitingCard
  * @typedef {{ id: string, project: string|null, task: string|null, stage: string|null, step: number|null,
  *   steps: number|null, agents: number|null, last: string|null, at: number|null }} RunningRow
  * @typedef {{ count: number, last: string|null }} Stopped
@@ -87,9 +87,13 @@ export function waitingOf(sessions, now) {
       route: routeOf(q),
       question: q ? q.question : null,
       recommended: rec ? bareLabel(rec.label) : null,
+      optionCount: opts.length,
       answerable: qs.length > 0,
       waitedMs,
       waited: waitedMs === null ? null : waitedLabel(waitedMs),
+      stage: s.stage || null,
+      step: Number.isFinite(s.step) ? s.step : null,
+      steps: Number.isFinite(s.steps) ? s.steps : null,
     };
   }).sort((a, b) => (b.waitedMs ?? -1) - (a.waitedMs ?? -1));
 }
