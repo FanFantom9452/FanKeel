@@ -217,5 +217,9 @@ test('diagram.css lays out the crumbs: hidden until diagram.js fills them, a poi
     assert.match(css, /\.dg-pan \.pele-node\[data-drill\]:focus-visible>:is\(rect,path,polygon,circle,ellipse\)\{stroke:var\(--keel\)/);
     assert.match(css, /\.dg-up:disabled\{cursor:not-allowed;opacity:\.5\}/);
     assert.match(css, /\.dg-crumb:active,\.dg-up:active\{transform:scale\(\.97\)/);
-    assert.match(css, /@media \(pointer:coarse\)\{\.dg-crumb,\.dg-up\{min-height:44px;height:auto\}\}/);
+    // 回上層 is a .btn: station.css's `:root[data-style=keel] .btn` (0,3,0) sets min-height:32px and padding,
+    // so both of .dg-up's size rules need 0,4,0 or a phone keeps the 32px button.
+    assert.match(fs.readFileSync(path.join(ASSETS, 'station.css'), 'utf8'), /:root\[data-style=keel\] \.btn\{[^}]*min-height:32px/);
+    assert.match(css, /\.dg \.dg-crumbs \.btn\.dg-up\{margin-inline-start:auto;min-height:28px;height:28px;padding:0 10px;font-size:12px;/);
+    assert.match(css, /@media \(pointer:coarse\)\{\.dg-crumb,\.dg \.dg-crumbs \.btn\.dg-up\{min-height:44px;height:auto\}\}/);
 });

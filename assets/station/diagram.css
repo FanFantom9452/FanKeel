@@ -44,7 +44,7 @@
 .dg-sep{color:var(--faint)}
 .dg-trail [aria-current]{font:700 13px var(--f-mono);color:var(--ink)}
 .dg-crumb{display:inline-flex;align-items:center;min-height:28px;padding:0 4px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--keel-deep);font:inherit;text-decoration:underline;text-decoration-color:var(--keel-mid);text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
-.dg-up{margin-inline-start:auto;min-height:28px;height:28px;padding:0 10px;font-size:12px;touch-action:manipulation}
+.dg .dg-crumbs .btn.dg-up{margin-inline-start:auto;min-height:28px;height:28px;padding:0 10px;font-size:12px;touch-action:manipulation}
 .dg-up:disabled{cursor:not-allowed;opacity:.5}
 .dg-crumb:focus-visible,.dg-up:focus-visible{outline:2px solid var(--keel);outline-offset:1px}
 .dg-crumb:active,.dg-up:active{transform:scale(.97);transition:transform .12s ease-out}
@@ -54,7 +54,7 @@
 .dg-pan .pele-node[data-drill]{cursor:pointer}
 .dg-pan .pele-node[data-drill]:focus-visible>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel);stroke-width:2.5px}
 @media (hover:hover) and (pointer:fine){.dg-pan .pele-node[data-drill]:hover>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel)}.dg-crumb:hover{text-decoration-color:var(--keel-deep)}}
-@media (pointer:coarse){.dg-crumb,.dg-up{min-height:44px;height:auto}}
+@media (pointer:coarse){.dg-crumb,.dg .dg-crumbs .btn.dg-up{min-height:44px;height:auto}}
 /* a marked node: the accent outline and a filled corner tag, so a mark does not rest on colour alone */
 .dg-pan .pele-node.is-marked>:is(rect,path,polygon,circle,ellipse){stroke:var(--keel);stroke-width:3px}
 .dg-pan .pele-node.is-marked .dg-tag rect{fill:var(--keel);stroke:none}
