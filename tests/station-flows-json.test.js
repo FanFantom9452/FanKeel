@@ -64,3 +64,10 @@ test('EMITTED lists station/flows.json and write() leaves it, the empty shape un
     if (fs.existsSync(src)) assert.equal(got, fs.readFileSync(src, 'utf8'));
     else assert.deepEqual(JSON.parse(got), { version: 1, route: '', stages: {} });
 });
+
+test('flowsText() falls back to the empty shape only for a missing file', () => {
+    const dir = assetsWith();
+    assert.deepEqual(JSON.parse(station.flowsText(path.join(dir, 'flows.json'))), { version: 1, route: '', stages: {} });
+    fs.mkdirSync(path.join(dir, 'flows.json'));
+    assert.throws(() => station.flowsText(path.join(dir, 'flows.json')), (e) => e.code !== undefined && e.code !== 'ENOENT');
+});
