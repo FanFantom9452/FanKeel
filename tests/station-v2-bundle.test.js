@@ -1,0 +1,53 @@
+'use strict';
+// station-v2 design §2: `npm --prefix station-ui run build` writes exactly three files into
+// assets/station-v2/; index.html loads app.js as a classic script by a relative path, so the same
+// file opens from file:// and from `serve`; app.js is an IIFE with no import/export, no
+// import.meta and no import(). The last test opens the page from file:// in a real browser.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const { findBrowser } = require('../lib/browser.js');
+const tmp = require('./tmp.js');
+
+const DIR = path.join(__dirname, '..', 'assets', 'station-v2');
+const read = (name) => fs.readFileSync(path.join(DIR, name), 'utf8');
+
+// The DOM a headless Chromium holds after running the page from file:// for three virtual seconds.
+function domFromFile() {
+    const browser = findBrowser();
+    const profile = tmp('fankeel-v2-chrome-');
+    const r = spawnSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + profile,
+        '--virtual-time-budget=3000', '--dump-dom', pathToFileURL(path.join(DIR, 'index.html')).href],
+    { encoding: 'utf8', timeout: 60000 });
+    assert.equal(r.error, undefined, String(r.error));
+    return r.stdout;
+}
+
+test('assets/station-v2 holds exactly index.html, app.js and app.css', () => {
+    assert.deepEqual(fs.readdirSync(DIR).sort(), ['app.css', 'app.js', 'index.html']);
+});
+
+test('index.html loads app.css and app.js by relative path, app.js as a classic script', () => {
+    const html = read('index.html');
+    assert.match(html, /<link rel="stylesheet" href="app\.css">/);
+    assert.match(html, /<script src="app\.js"><\/script>/);
+    assert.doesNotMatch(html, /type="module"/);
+});
+
+test('app.js is a classic script: no import/export, no import.meta, no import(), no process.env', () => {
+    const js = read('app.js');
+    assert.doesNotThrow(() => new vm.Script(js, { filename: 'app.js' }), 'app.js does not parse as a classic script');
+    assert.doesNotMatch(js, /import\.meta/);
+    assert.doesNotMatch(js, /\bimport\s*\(/);
+    assert.doesNotMatch(js, /process\.env/);
+});
+
+test('index.html opened from file:// runs app.js and React draws the page', { skip: !findBrowser() && 'no Chromium-family browser (set FANKEEL_BROWSER)' }, () => {
+    assert.match(domFromFile(), /data-v2-ready="1"/);
+});
+
+module.exports = { domFromFile };
