@@ -11,7 +11,8 @@ const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { stageRows, cardMd, cardInputs } = require('../lib/taskcard.js');
 const { fileClosing } = require('../scripts/record.js');
-const { dirFor } = require('../lib/handoff.js');
+const handoff = require('../lib/handoff.js');
+const { dirFor } = handoff;
 
 const T0 = Date.parse('2026-11-12T01:00:00.000Z');
 const M = 60000;
@@ -92,6 +93,35 @@ test('cardInputs: answers, the plan count, this task\'s intercepts and its commi
     assert.deepEqual(got.commits, [{ sha: 'abc1234', subject: 'feat: card' }]);
     assert.deepEqual(got.files, ['lib/taskcard.js', 'scripts/record.js']);
     assert.ok(asked.some((a) => a[0] === 'log' && a[1] === 'HEAD' && a.includes('--grep=Fankeel-Task: task-20261112T010000')), 'no merge, no branch: HEAD, by trailer');
+});
+
+test('cardMd: an HH:MM:SS in a subject or an answer leaves no digit-colon-digit', () => {
+    const text = cardMd({
+        task: DATA.task, ask: '', tasks: null,
+        decisions: [{ stage: 'plan', question: '幾點？', answer: '01:00:00 開始' }],
+        rows: [], intercepts: { total: 0, byRule: [] },
+        commits: [{ sha: 'abc1234', subject: 'fix: stamp 10:30:45' }], files: [],
+    });
+    assert.doesNotMatch(text, /\d:\d/);
+    assert.match(text, /10∶30∶45/);
+});
+
+test('cardInputs: a failed git read says 讀不到 under Commit and 檔案, not 無', () => {
+    const dir = tmp('fankeel-card-md-');
+    const got = cardInputs(dir, dir, 'aaaaaaaa-1111', DATA, () => null);
+    assert.equal(typeof got.commitsError, 'string');
+    const text = cardMd(got);
+    assert.match(text, /^## Commit\n\n- 讀不到 commit 紀錄$/m);
+    assert.match(text, /^## 檔案\n\n- 讀不到檔案紀錄$/m);
+});
+
+test('cardInputs: a plan report that cannot be read says 讀不到 in the head', () => {
+    const dir = tmp('fankeel-card-md-');
+    fs.mkdirSync(handoff.handoffPath(dir, DATA, 'plan'), { recursive: true });
+    const got = cardInputs(dir, dir, 'aaaaaaaa-1111', DATA, () => '');
+    assert.match(cardMd(got), /^總耗時：\S+　拆出任務：讀不到$/m);
+    const none = cardInputs(tmp('fankeel-card-md-'), dir, 'aaaaaaaa-1111', DATA, () => '');
+    assert.equal(none.tasks, null, 'no plan report at all is still 無');
 });
 
 test('fileClosing: card.md and context.md committed together; a second run is unchanged', () => {
