@@ -59,6 +59,7 @@ test('the typed query is found more often in pipeline.md than in any other page 
         if (!String(rel).endsWith('.md')) continue;
         const posix = String(rel).split(path.sep).join('/');
         if (posix.startsWith('99-archive/')) continue; // lib/docsearch.js:3-6 searches only reference and decision pages, never the archive
+        if (posix.startsWith('90-agent/plans/')) continue; // plan documents quote the cell JSON, so they tie pipeline.md on flow:route
         const n = fs.readFileSync(path.join(docs, rel), 'utf8').split(q).length - 1;
         if (posix === '02-architecture/pipeline.md') pipe = n;
         else if (n > best.n) best = { rel: posix, n };

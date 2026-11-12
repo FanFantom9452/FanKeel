@@ -1,7 +1,7 @@
 'use strict';
 // bench-1: the stop line scripts/bench.js writes when one claude call fails,
 // "call N of M: <callError>", lives in lib/benchcap.js's callStop so a test
-// reaches it without a claude. Replacing it with null turns these red.
+// reaches it without a claude. Replacing it with null turns the first two red; the third reads bench.js source.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
