@@ -68,3 +68,25 @@ test('tsconfig reads the JS model files and resolves @/', () => {
     assert.equal(t.compilerOptions.allowJs, true);
     assert.deepEqual(t.compilerOptions.paths['@/*'], ['./src/*']);
 });
+
+test('command and input-group keep spacing on the 1/2/4/6/8 scale', () => {
+    // Global constraint 15: no 3 (12px), no 1.5 or 2.5 — any p/m/gap/space token off the scale is red.
+    const off = /(?:^|[\s:"'])-?(?:p[xytrbl]?|m[xytrbl]?|gap(?:-[xy])?|space-[xy])-(?:\d+\.5|3|5|7)(?![\d.])/m;
+    for (const f of ['command', 'input-group']) assert.doesNotMatch(read('src/components/ui/' + f + '.tsx'), off, f);
+});
+
+test('CommandInput and CommandItem reach 44 px under a coarse pointer', () => {
+    const c = read('src/components/ui/command.tsx');
+    const input = c.slice(c.indexOf('function CommandInput'), c.indexOf('function CommandList'));
+    assert.match(input, /pointer-coarse:h-11/);
+    const item = c.slice(c.indexOf('function CommandItem'), c.indexOf('function CommandShortcut'));
+    assert.match(item, /pointer-coarse:(?:min-)?h-11/);
+});
+
+test('no fontsource package: the UI uses a system font stack that renders Traditional Chinese', () => {
+    const p = pkg();
+    for (const n of Object.keys({ ...p.dependencies, ...p.devDependencies })) assert.doesNotMatch(n, /^@?fontsource/, n);
+    const css = read('src/index.css');
+    assert.doesNotMatch(css, /fontsource/);
+    assert.match(css, /--font-sans:\s*ui-sans-serif, system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;/);
+});
