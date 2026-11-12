@@ -946,6 +946,7 @@ function cmdStage(root, opts) {
     let from = null;
     let route = null;
     let leaving = null;
+    let leavingAnswer = null;
     const wrote = registry.update(root, id, (d) => {
         if (d.active !== true) { refuse = 'No active entry for this session under ' + root; return false; }
 
@@ -980,7 +981,10 @@ function cmdStage(root, opts) {
         // instead — minutes later, and the per-stage cost split with it.
         // The report the stage being left wrote, named before the stamp:
         // its lap is counted from `moves`, which the stamp extends.
-        if (d.stage && d.stage !== name) leaving = handoffPath(root, d, d.stage);
+        if (d.stage && d.stage !== name) {
+            leaving = handoffPath(root, d, d.stage);
+            leavingAnswer = require('../lib/handoff.js').answerPath(root, d, d.stage);
+        }
         registry.stampEntry(d, name);
         if (from !== name) delete d.gateAnswered;
         // A record from before `checkout`: the worktree this runs in.
@@ -1051,7 +1055,7 @@ function cmdStage(root, opts) {
     if (leaving) {
         try {
             const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
-            const filed = require('./record.js').fileStageReport({ projectRoot, report: leaving, slug: path.basename(path.dirname(leaving)), stage: from });
+            const filed = require('./record.js').fileStageReport({ projectRoot, report: leaving, answer: leavingAnswer, slug: path.basename(path.dirname(leaving)), stage: from });
             if (filed) line += NL + filed;
         } catch (e) { /* housekeeping: the stage has changed */ }
     }
@@ -1112,6 +1116,7 @@ function cmdTask(root, opts) {
         // a clear that dropped only the new key would leave the old list holding.
         delete d.scope;
         delete d.notes;
+        delete d.later;
         delete d.next;
         delete d.takes;
         // The stage names come round again, so a burn left here would give the
@@ -1174,6 +1179,8 @@ function cmdNote(root, opts) {
     if (!text.trim()) fail('Give the note.');
     if (!registry.addNote(root, id, text)) fail('No active entry for this session under ' + root);
     const data = registry.readSession(root, id);
+    // A `later: ` note went to `later` (lib/registry.js addNote), so the count of five says nothing about it.
+    if (/^later:s*/.test(text.trim())) return 'fankeel — noted for land. ' + registry.laterOf(data).length + ' in later.';
     return 'fankeel — noted. ' + registry.notesOf(data).length + ' of ' + registry.MAX_NOTES + ' kept.';
 }
 
@@ -1484,6 +1491,7 @@ function cmdAdopt(root, opts) {
         updated: stamp,
     };
     if (source.notes) data.notes = source.notes;
+    if (registry.laterOf(source).length) data.later = registry.laterOf(source);
     if (source.next) data.next = source.next;
     if (source.guard) data.guard = source.guard;
     if (source.floor) data.floor = source.floor;

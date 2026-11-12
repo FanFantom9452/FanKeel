@@ -668,29 +668,54 @@ function importZip(opts, zipFile) {
 // whatever else is staged stays staged. Never throws: a stage change must not
 // fail over a record. Returns the line `task.js stage` prints, or null when
 // the stage left no report.
-function fileStageReport({ projectRoot, report, slug, stage }) {
-    let text;
-    try { text = fs.readFileSync(report, 'utf8'); } catch (e) { return null; }
-    const list = sensitive.readList(projectRoot);
-    if (list.error) return 'record: not copied — .fankeel/sensitive.txt could not be read (' + list.error + '), so nothing could be masked against it.';
-    const rel = recordsRel(projectRoot) + '/' + slug + '/' + path.basename(report);
-    try {
-        const file = path.join(projectRoot, ...rel.split('/'));
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, sensitive.redact(text, list.words, {}));
-    } catch (e) {
-        return 'record: not copied — ' + ((e && e.code) || 'write failed') + '.';
+// The files of `files` that exist, copied masked to `<records>/<slug>/<name>`
+// and committed together with one `git commit -o`, so whatever else is staged
+// stays staged. A file whose copy matches what is committed already is said
+// `unchanged` and makes no commit. One line per file; [] when none existed.
+// Never throws.
+function fileRecords({ projectRoot, slug, files, message }) {
+    const present = [];
+    for (const f of files) {
+        if (!f || !f.src) continue;
+        try { present.push({ name: f.name, text: fs.readFileSync(f.src, 'utf8') }); } catch (e) { /* not written: nothing to file */ }
     }
+    if (!present.length) return [];
+    const list = sensitive.readList(projectRoot);
+    if (list.error) return ['record: not copied — .fankeel/sensitive.txt could not be read (' + list.error + '), so nothing could be masked against it.'];
+    const rels = [];
+    try {
+        for (const p of present) {
+            const rel = recordsRel(projectRoot) + '/' + slug + '/' + p.name;
+            const file = path.join(projectRoot, ...rel.split('/'));
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, sensitive.redact(p.text, list.words, {}));
+            rels.push(rel);
+        }
+    } catch (e) {
+        return ['record: not copied — ' + ((e && e.code) || 'write failed') + '.'];
+    }
+    const note = undeclaredLine(projectRoot);
+    const tail = note ? [note] : [];
     const git = (args) => execFileSync('git', ['-C', projectRoot, ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 15000, windowsHide: true });
     try {
-        git(['add', '--', rel]);
-        git(['commit', '-o', '-m', 'docs: ' + slug + ' ' + stage + ' conclusion\n\n- ' + stage + '\'s report, masked — ' + rel, '--', rel]);
-        return 'record: ' + rel + ' committed' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
+        git(['add', '--', ...rels]);
+        const changed = new Set(git(['diff', '--cached', '--name-only', '--relative', '--', ...rels]).split(/\r?\n/).filter(Boolean));
+        const moved = rels.filter((r) => changed.has(r));
+        if (moved.length) git(['commit', '-o', '-m', message + '\n\n' + moved.map((r) => '- ' + r + ', masked').join('\n'), '--', ...moved]);
+        return rels.map((r) => 'record: ' + r + (changed.has(r) ? ' committed' : ' unchanged')).concat(tail);
     } catch (e) {
-        try { git(['reset', '-q', '--', rel]); } catch (e2) { /* best effort */ }
+        try { git(['reset', '-q', '--', ...rels]); } catch (e2) { /* best effort */ }
         const why = String((e && (e.stderr || e.message)) || e).trim().split(/\r?\n/)[0];
-        return 'record: ' + rel + ' written, not committed — ' + (why || 'git failed') + '.' + (undeclaredLine(projectRoot) ? '\n' + undeclaredLine(projectRoot) : '');
+        return rels.map((r) => 'record: ' + r + ' written, not committed — ' + (why || 'git failed') + '.').concat(tail);
     }
+}
+
+// The stage just left: its report and, when `answer` is given, its gate's
+// answer file, in one commit. Null when neither was written.
+function fileStageReport({ projectRoot, report, answer, slug, stage }) {
+    const files = [report, answer].filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
+    const lines = fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' ' + stage + ' conclusion' });
+    return lines.length ? lines.join('\n') : null;
 }
 
 // station-74: the same card the station draws for a finished task, by task or session id.
