@@ -107,3 +107,23 @@ test('the injected rules say a question the hook cannot take is refused, never l
     const handover = preanswerRule({ stage: 'plan', route: ROUTE });
     assert.match(handover, /a question it cannot take is refused rather than left waiting/);
 });
+
+test('docs/90-agent/reference/away-stops.md: every stop has a source, counts and a disposition', () => {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'away-stops.md'), 'utf8').replace(/\r\n/g, '\n');
+    assert.match(text, /^---\nstatus: current\nlast_verified: \d{4}-\d{2}-\d{2}\n/);
+    const rows = text.split('\n').filter((l) => /^\| (hook|gate|ask) \|/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+    assert.ok(rows.length >= 15, rows.length + ' rows');
+    for (const [source, stop, all, away, fate] of rows) {
+        assert.ok(['hook', 'gate', 'ask'].includes(source), stop);
+        assert.match(all, /^(\d+|—)$/, stop + ' 全部');
+        assert.match(away, /^(\d+|—)$/, stop + ' 交棒/away');
+        assert.ok(fate.length > 4, stop + ' has no disposition');
+    }
+    const named = rows.map((r) => r[1]).join(' ');
+    for (const rule of ['push', 'delete', 'merge', 'launch', 'rules', 'claim', 'away-unanswered', 'away-hold', 'judgement', 'queued-line']) {
+        assert.ok(named.includes('`' + rule + '`'), rule);
+    }
+    assert.ok(text.includes('.fankeel/build/intercepts/'), 'the method names the log it counted');
+    assert.ok(text.includes('scripts/sessions.js --intercepts'), 'and the command');
+    assert.ok(text.includes('tests/away-sim.test.js'), 'and the simulation');
+});

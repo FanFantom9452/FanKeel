@@ -2,7 +2,11 @@
 label: away
 title: 交棒後停點全走推薦
 description: 交棒或 away 後仍被 hook 要求先問排隊指令、gate 與 AskUserQuestion 停下；應全走 Recommended，特定指令與任務卡等人回來再處理
-state: ready
+state: done
+done:
+  at: 2026-11-13
+  sha: c69f97920
+  disposition: done
 ---
 
 來源：2026-11-12 task-20261111T232250 build。plan 關卡已答「交棒，之後全部走 Recommended」，hook 仍反覆要求先以 AskUserQuestion 問排隊的硬停指令（第 9、12、13 條等），controller 的 wrap_up 也被要求改用 AskUserQuestion；使用者：「我就已經 AWAY 了 全部走推薦就好了」。build 中已修 hooks/inject.js 的排隊提示（f6e7078b9），但其他停點未盤點。

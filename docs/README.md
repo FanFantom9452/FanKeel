@@ -40,6 +40,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | Why the mode never switches itself off | [registry.md](90-agent/reference/registry.md) |
 | What the `context:` line in the injected block means | [registry.md](90-agent/reference/registry.md) |
 | Which injected rule a hook or a script enforces, and which are prose only | [enforcement.md](90-agent/reference/enforcement.md) |
+| What stops a run after the plan-gate handover or `task.js away`, how often each stop fired, and what happens to it now | [away-stops.md](90-agent/reference/away-stops.md) |
 | How to run a task one headless `claude -p` per stage, and where it stops | [drive.md](90-agent/reference/drive.md) |
 | What `[FANKEEL:CLASH]` means | [collisions.md](90-agent/reference/collisions.md) |
 | Why an edit to a file another session holds asks first, and how to turn that off | [collisions.md](90-agent/reference/collisions.md) — *the scope guard* |
