@@ -10,7 +10,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const SKILL = 'skills/fankeel-design/SKILL.md';
 const has = (rel, needle) =>
-    assert.ok(read(rel).includes(needle), `${rel} must contain: ${needle}`);
+    assert.ok(read(rel).replace(/\s+/g, ' ').includes(needle), `${rel} must contain: ${needle}`);
 
 test('design SKILL.md has a ## Use section', () => has(SKILL, '## Use'));
 
