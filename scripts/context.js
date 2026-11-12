@@ -3,7 +3,7 @@
 // scripts/context.js: the task's exchange of verified facts,
 // `.fankeel/build/task-<started>/context.md`, one per line:
 //
-//   - <fact> — <path:line> @ <short sha>
+//   - <fact> — <path:line> @ <short sha> [<stage>]
 //
 //   node scripts/context.js add "<fact>" --at <path:line> --session <id> [--root <dir>]
 //   node scripts/context.js show --session <id> [--root <dir>]
@@ -13,6 +13,7 @@
 // exact duplicate, replaces the same fact read again at a new sha, and keeps
 // the newest CAP lines. `show` marks a line whose sha is not HEAD `(舊)`: it
 // may still be true, and a reader re-checks it rather than trusting it.
+// The stage is the registry's, stamped here; lib/facts.js reads the line.
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -20,29 +21,23 @@ const { parseArgs } = require('node:util');
 const registry = require('../lib/registry.js');
 const { projectRootsFor, warnOnce } = require('../lib/docs.js');
 const { contextPath } = require('../lib/handoff.js');
+const { lineOf, readEntries } = require('../lib/facts.js');
 
 const CAP = 40;
-const LINE = /^- (.+) — (\S+) @ ([0-9a-f]{4,40})$/;
 const AT = /^[^\s]+:\d+(?:-\d+)?$/;
-
-const lineOf = (e) => '- ' + e.fact + ' — ' + e.at + ' @ ' + e.sha;
-
-function readEntries(file) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return []; }
-    return text.split(/\r?\n/).map((l) => LINE.exec(l)).filter(Boolean).map((m) => ({ fact: m[1], at: m[2], sha: m[3] }));
-}
 
 function add(file, entry) {
     const fact = String((entry && entry.fact) || '').replace(/\s+/g, ' ').trim();
     const at = String((entry && entry.at) || '').trim();
     const sha = String((entry && entry.sha) || '').trim();
+    const stage = String((entry && entry.stage) || '').trim();
     if (!fact) return { ok: false, reason: 'a fact needs its text' };
     if (!AT.test(at)) return { ok: false, reason: '--at is <path:line>, got ' + (at || 'nothing') };
     if (!/^[0-9a-f]{4,40}$/.test(sha)) return { ok: false, reason: 'no sha to stamp: is this a git repository?' };
+    if (stage && !/^[a-z]+$/.test(stage)) return { ok: false, reason: 'a stage is one lower-case word, got ' + stage };
     const entries = readEntries(file);
     if (entries.some((e) => e.fact === fact && e.at === at && e.sha === sha)) return { ok: true, added: false, dropped: 0, count: entries.length };
-    const next = entries.filter((e) => !(e.fact === fact && e.at === at)).concat([{ fact, at, sha }]);
+    const next = entries.filter((e) => !(e.fact === fact && e.at === at)).concat([{ fact, at, sha, stage }]);
     const dropped = Math.max(0, next.length - CAP);
     const kept = next.slice(dropped);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -83,7 +78,8 @@ function main(argv) {
     if (!file) return { text: 'context: no task with a readable start for session ' + values.session + ' under ' + root, code: 2 };
     const project = projectRootsFor(root, mine.project ? [mine.project] : [], warnOnce)[0] || root;
     if (positionals[0] === 'add') {
-        const r = add(file, { fact: positionals.slice(1).join(' '), at: values.at, sha: headOf(project) });
+        const stage = /^[a-z]+$/.test(String(mine.stage || '')) ? mine.stage : '';
+        const r = add(file, { fact: positionals.slice(1).join(' '), at: values.at, sha: headOf(project), stage });
         if (!r.ok) return { text: 'context: ' + r.reason + '. ' + usage, code: 2 };
         return { text: 'context: ' + (r.added ? 'added' : 'already there') + ' (' + r.count + '/' + CAP + (r.dropped ? ', oldest dropped' : '') + ') ' + file, code: 0 };
     }

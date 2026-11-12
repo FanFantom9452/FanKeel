@@ -71,6 +71,6 @@ test('the CLI finds the task by session, stamps HEAD\'s short sha, and show read
   run('add', 'a.js holds x', '--at', 'a.js:1');
   const f = contextPath(root, data);
   assert.match(f, /\/\.fankeel\/build\/task-20260926T012847\/context\.md$/);
-  assert.equal(fs.readFileSync(f, 'utf8'), '- a.js holds x — a.js:1 @ ' + head + '\n');
-  assert.equal(run('show').trim(), '- a.js holds x — a.js:1 @ ' + head);
+  assert.equal(fs.readFileSync(f, 'utf8'), '- a.js holds x — a.js:1 @ ' + head + ' [build]\n');
+  assert.equal(run('show').trim(), '- a.js holds x — a.js:1 @ ' + head + ' [build]');
 });
