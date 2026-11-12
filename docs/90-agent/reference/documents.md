@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-13
 source_of_truth: lib/docs.js, lib/map.js, lib/profile.js, lib/requires.js, scripts/layout.js, scripts/docs-check.js, scripts/docs-audit.js, skills/fankeel/SKILL.md, skills/fankeel-survey/SKILL.md
 ---
 
@@ -228,7 +228,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `scripts/docs-check.js:435` 是 `const result = trackedFiles(root);`
 - `scripts/docs-check.js:606` 是 `const result = trackedFiles(root);`
 - `scripts/docs-health.js:40` 是 `const listed = trackedFiles(d.dir);`
-- `scripts/docs-health.js:83` 是 `const listed = trackedFiles(d.dir);`
+- `scripts/docs-health.js:84` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-move.js:77` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-move.js:211` 是 `for (const rel of trackedFiles(root).files.filter(isMarkdown)) {`
 - `scripts/docs-move.js:238` 是 `const rows = trackedFiles(root).files.filter((f) => under(f, src)).sort().map((f) => ({ from: f, to: dest + f.slice(src.length) }));`
