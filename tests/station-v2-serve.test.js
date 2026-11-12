@@ -95,3 +95,78 @@ test('through the tailnet /v2 is on the open list as / is, and its assets need a
     assert.equal(remote.policy('GET', '/station-v2/app.js'), 'device');
     assert.equal(remote.policy('GET', '/'), 'open');
 });
+
+// Through the tailnet, by a real serve: a fake `tailscale` run, a Host of the tailnet name and a
+// phone paired straight through lib/remote.js, as tests/station-mobile-route.test.js does.
+const profile = require('../lib/profile.js');
+const NAME = 'ymlab-pc.tail1234.ts.net';
+
+function fakeTailscale() {
+    let proxy = null;
+    return (args) => {
+        const a = args.join(' ');
+        if (a === 'status --json') return { status: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: NAME + '.' } }), stderr: '' };
+        if (a === 'serve status --json') return { status: 0, stdout: proxy ? JSON.stringify({ Web: { [NAME + ':443']: { Handlers: { '/': { Proxy: proxy } } } } }) : '{}', stderr: '' };
+        const bg = /^serve --bg (\d+)$/.exec(a);
+        if (bg) {
+            proxy = 'http://127.0.0.1:' + bg[1];
+            return { status: 0, stdout: '', stderr: '' };
+        }
+        return { status: 1, stdout: '', stderr: 'unexpected: ' + a };
+    };
+}
+
+const requestWith = (url, headers) => new Promise((resolve, reject) => {
+    const req = http.request(url, { method: 'GET', agent: false, headers }, (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { text += c; });
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+    });
+    req.on('error', reject);
+    req.end();
+});
+
+async function tailnet(fn) {
+    const f = fixture();
+    assert.equal(profile.write(profile.machineFile(f.cfg), 'station.remote', 'true').ok, true);
+    const { serve } = require('../scripts/station.js');
+    const s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false, tailscaleRun: fakeTailscale() });
+    try {
+        const now = Date.now();
+        const got = remote.pair(f.cfg, remote.newCode(f.cfg, now).value, 'S24', now);
+        assert.equal(got.ok, true);
+        const paired = { host: NAME, cookie: 'fk_device=' + got.token };
+        await fn((p, headers) => requestWith(s.url + p, headers), { host: NAME }, paired);
+    } finally {
+        s.close();
+    }
+}
+
+test('through the tailnet /v2 with no paired device goes to /m', () => tailnet(async (get, bare) => {
+    const r = await get('v2', bare);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.location, '/m');
+}));
+
+test('through the tailnet /v2?full=1 with no paired device goes to /m', () => tailnet(async (get, bare) => {
+    const r = await get('v2?full=1', bare);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.location, '/m');
+}));
+
+test('through the tailnet /v2 from a paired phone without full=1 goes to /m', () => tailnet(async (get, bare, paired) => {
+    const r = await get('v2', paired);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.location, '/m');
+}));
+
+test('through the tailnet /v2?full=1 from a paired phone is the v2 page', () => tailnet(async (get, bare, paired) => {
+    const r = await get('v2?full=1', paired);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /\/station-v2\/app\.js/);
+}));
+
+test('through the tailnet /station-v2/app.js with no paired device is a 401', () => tailnet(async (get, bare) => {
+    assert.equal((await get('station-v2/app.js', bare)).status, 401);
+}));
