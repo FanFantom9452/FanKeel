@@ -24,7 +24,7 @@
 | build | 2026-11-12 | 3h31m | 34k tok | [build.md](build.md) |
 | verify | 2026-11-13 | 33m | 12k tok | [verify.md](verify.md) |
 | audit | 2026-11-13 | 3m | 3k tok | [audit.md](audit.md) |
-| land | 2026-11-13 | 24m | 41k tok | [land.md](land.md) |
+| land | 2026-11-13 | 24m | 49k tok | [land.md](land.md) |
 
 ## 攔截
 
