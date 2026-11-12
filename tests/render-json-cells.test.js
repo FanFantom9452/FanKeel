@@ -92,3 +92,17 @@ test('render.json parses with the four cells, and the walk that sends stays last
     const names = JSON.parse(text()).pages.map((p) => p.name);
     assert.equal(names[names.length - 1], 'v2-answer');
 });
+
+test('audit-9: the J plan tallies the drawn and generated diagrams the three pages hold', () => {
+    const flows = require('../lib/flows.js');
+    const plan = fs.readFileSync(path.join(REPO, 'docs', '99-archive', '2026-11-12-todo-batch-j-flow-docs.md'), 'utf8');
+    const m = /手畫區 (\d+) 個：`docs\/02-architecture\/pipeline\.md` (\d+)、`docs\/01-guide\/design\.md` (\d+)、`docs\/02-architecture\/layout\.md` (\d+)；生成區 (\d+) 個/.exec(plan);
+    assert.ok(m, 'the J plan has no 手畫區 tally line');
+    const rels = ['docs/02-architecture/pipeline.md', 'docs/01-guide/design.md', 'docs/02-architecture/layout.md'];
+    const regions = rels.map((rel) => flows.regionsIn(fs.readFileSync(path.join(REPO, ...rel.split('/')), 'utf8')));
+    const hand = regions.map((r) => r.filter((x) => x.name === 'hand').length);
+    const generated = regions.reduce((n, r) => n + r.filter((x) => x.name !== 'hand').length, 0);
+    assert.deepEqual([Number(m[2]), Number(m[3]), Number(m[4])], hand, 'per page: pipeline.md, design.md, layout.md');
+    assert.equal(Number(m[1]), hand.reduce((a, b) => a + b, 0), 'the total is the sum of the pages');
+    assert.equal(Number(m[5]), generated);
+});

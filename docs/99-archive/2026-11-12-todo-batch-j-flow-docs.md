@@ -18,6 +18,8 @@ last_verified: 2026-11-12
 - `docs/99-archive` 以外、`judgements/` 與 `records/` 底下共 5 個，不動：`docs/90-agent/records/task-20261102T091626/design.md` 2 個、`docs/90-agent/records/task-20261105T094037/build-2.md` 1 個、`docs/90-agent/judgements/2026-11-04-review-findings-pstack-compose.md` 2 個。理由：這兩個 bucket 在 `.fankeel/docs.json` 是 `report` 角色，記的是當天畫出來的樣子；改成生成區等於改寫歷史紀錄，而且 docs-audit 的檢查只讀「現行參考頁」（`current(rel)`：`reference` 角色且宣告 current），這 5 個本來就不在檢查範圍。`docs/99-archive` 底下 11 個檔是 `archive` 角色，同樣不讀、不動。
 - `docs/90-agent/reference/station.md` 與 `docs/03-decisions/2026-10-26-station-mermaid-pele.md` 沒有 mermaid 圍欄；本組改它們只是寫下標記的慣例。
 
+後續（2026-11-13，audit-9）：落地後三頁的手畫區 18 個：`docs/02-architecture/pipeline.md` 9、`docs/01-guide/design.md` 8、`docs/02-architecture/layout.md` 1；生成區 4 個，全在 pipeline.md（`hooks`、`route`、`agents`、`gate`）。上面的 19 是落地前畫的圖數（pipeline.md 10 個），其中 1 個換成 `hooks` 生成區，所以現況是 18 個手畫加 4 個生成，不是 19 個手畫。在 repo 裡 grep 手畫標記會多出 1 筆，那是 `docs/90-agent/records/task-20261112T194201/survey.md` 引用的字面，不是圖。`node scripts/docs-audit.js` 沒有任何 `flow region` 列，四個生成區都與 `lib/flows.js` 一致；手畫區 docs-audit 不比對也不計數，數字以 `lib/flows.js` 的 `regionsIn` 讀三頁為準，`tests/render-json-cells.test.js` 對照這一行。
+
 ## Global Constraints
 
 每份組 plan 照抄這一節，數值取自 `node scripts/map.js`、`CONTRIBUTING.md`、`package.json` 與測試：
