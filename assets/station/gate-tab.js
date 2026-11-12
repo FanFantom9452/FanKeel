@@ -284,24 +284,27 @@
                 return '<li class="sr-row"><div class="sr-t">' + srKind(k) + '<code>' + esc(t.table) + '</code><small>' + esc(t.schema) + '</small></div>'
                     + '<ul class="sr-cs" aria-label="' + loc('det.srColsOf', '{t} 的欄', { t: esc(t.table) }) + '">' + (t.cols || []).map(srCol).join('') + '</ul></li>';
             }).join('') + '</ul>' : '<p class="sr-none">' + loc('det.srNone', '這次任務沒動 schema') + '</p>';
-            return open + ' aria-label="' + title + '"><h3>' + title + (rows.length ? ' <small>' + rows.length + '</small>' : '') + lag + '</h3>' + lagLine + list + '</section>';
+            return open + ' aria-label="' + title + '"><h3>' + title + ' <small>' + rows.length + '</small>' + lag + '</h3>' + lagLine + list + '</section>';
         }
         // The ERD of the same snapshot (lib/gatereport.js `parts.erd`, drawn by lib/erd.js): one fold per
         // schema, the one with changed tables open. Each fold carries a data-gv key, so the focus page's
         // keepOpen (assets/station/focus-page.js) keeps the reader's pick through the 5 s repaint — the
         // switcher with no listener of its own. Pending while the layout runs; it draws on a later read.
-        function gateErd(e) {
+        function gateErd(e, red) {
             if (!e) return '';
             var title = loc('det.seTitle', '結構圖');
             var head = '<h3>' + title + ' <small>' + loc('det.seReadOnly', '唯讀') + '</small></h3>';
             var open = '<section class="gv-sec se" data-block="schema-erd"';
             if (e.pending) {
-                return open + ' data-state="loading" aria-busy="true" aria-label="' + title + '">' + head + '<p class="se-wait" role="status">'
+                return open + ' data-state="loading" aria-busy="true" aria-label="' + title + '">' + head
+                    + '<div class="se-skel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="se-wait" role="status">'
                     + loc('det.seWait', '結構圖排版中，{n} 個 schema；下次重新整理時畫出來', { n: (e.schemas || []).length }) + '</p></section>';
             }
             if (e.error) return open + ' data-state="error" aria-label="' + title + '">' + head + '<p class="gv-red">' + loc('det.seError', '畫不出結構圖：{why}', { why: esc(e.error) }) + '</p></section>';
             var list = e.schemas || [];
             if (!list.length) {
+                // A stale snapshot has no say on what the task's migrations did; its redline already says it is behind.
+                if (red && red.stale) return '';
                 return open + ' data-state="empty" aria-label="' + title + '">' + head + '<p class="se-none">'
                     + loc('det.seNone', '<b>這次任務沒動 migration</b>設了 {key}、任務又動到 migration 時，這裡畫出改到的表、相鄰的表與它們之間的外鍵。', { key: '<code>schema.snapshot</code>' }) + '</p></section>';
             }
@@ -333,7 +336,7 @@
                 return '<li><code class="gv-path' + (c.held ? '' : ' gv-red') + '">' + (c.held ? loc('det.gateHeld', '成立') : loc('det.gateNotHeld', '沒成立')) + '</code><span>' + gateText(c.what) + '</span></li>';
             }).join('') + '</ul>' : '';
             var body = gateSec(loc('det.gateSecClaims', '驗了什麼'), claims.length, rows)
-                + gateRedline(p.redline) + gateErd(p.erd)
+                + gateRedline(p.redline) + gateErd(p.erd, p.redline)
                 + gateKv([[loc('det.gateKDocs', '文件'), gateText(p.docs)], [loc('det.gateKFixed', '這裡修的'), gateText(p.fixed)], [loc('det.gateKAdversary', '反方審查'), gateText(p.adversary), 'warn']], 'gv-checks');
             return { counts: counts, body: body };
         }

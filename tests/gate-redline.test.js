@@ -164,6 +164,27 @@ test('a redline with no rows draws the ERD empty and lays nothing out', async ()
     assert.equal(fs.existsSync(path.join(r, TASK, 'schema-erd.json')), false);
 });
 
+test('a stale snapshot with no rows still lays the ERD out instead of saying no migration was touched', async () => {
+    reset(Object.assign({}, FIXTURE, { added: [], changed: [], stale: true, staleWhy: 'migrations/0007.py is newer' }));
+    const { r } = seeded('db/schema.jsonl');
+    assert.deepEqual(read(r, DATA).parts.erd, { pending: true, schemas: ['public', 'rpg'] });
+    await erdSettled();
+    assert.deepEqual(calls.erd, [{ schema: 'public', highlight: [] }, { schema: 'rpg', highlight: [] }]);
+    assert.deepEqual(read(r, DATA).parts.erd.schemas.map((s) => [s.schema, s.changed, s.only]), [['public', 0, null], ['rpg', 0, null]]);
+});
+
+test('a schema-erd.json keyed before the changed-only layout existed is laid out again', async () => {
+    const tables = Object.assign({}, TABLES, { 'public.audit_log': { schema: 'public', table: 'audit_log', columns: { id: col('bigint', false) } } });
+    reset(Object.assign({}, FIXTURE, { tables }));
+    const { r } = seeded('db/schema.jsonl');
+    const highlight = ['public.reminders', 'public.users'];
+    const old = require('node:crypto').createHash('sha1').update(JSON.stringify([tables, highlight])).digest('hex');
+    fs.writeFileSync(path.join(r, TASK, 'schema-erd.json'), JSON.stringify({ key: old, open: 'public', schemas: [{ schema: 'public', svg: '<svg></svg>', fallback: false, tables: 3, changed: 2 }] }));
+    assert.equal(read(r, DATA).parts.erd.pending, true);
+    await erdSettled();
+    assert.equal(read(r, DATA).parts.erd.schemas[0].only, '<svg data-schema="public"></svg>');
+});
+
 // ---- Task 2: assets/station/gate-tab.js draws the two parts on the verify gate.
 global.window = { STATION: { serve: false, pricesVerified: '2026-09-04' } };
 const V = require('../assets/station/station.js');
@@ -223,7 +244,8 @@ test('the ERD draws one fold per schema, the changed one open, each fold keyed f
 test('a pending ERD is a loading section, an ERD error a red line', () => {
     const wait = drawVerify({ redline: null, erd: { pending: true, schemas: ['public', 'rpg'] } });
     assert.match(wait, /data-block="schema-erd" data-state="loading" aria-busy="true"/);
-    assert.match(wait, /<p class="se-wait" role="status">結構圖排版中，2 個 schema；下次重新整理時畫出來<\/p>/);
+    assert.match(wait, /<div class="se-skel" aria-hidden="true">(<i><\/i>){4}<\/div><p class="se-wait" role="status">結構圖排版中，2 個 schema；下次重新整理時畫出來<\/p>/);
+    assert.ok(CSS.includes('.se-skel{') && CSS.includes('.se-skel i{'));
     const err = drawVerify({ redline: null, erd: { error: 'layout blew up' } });
     assert.match(err, /data-block="schema-erd" data-state="error"[\s\S]*<p class="gv-red">畫不出結構圖：layout blew up<\/p>/);
 });
@@ -233,6 +255,18 @@ test('an ERD with no schema draws the empty line in the mockup\'s words', () => 
     assert.match(html, /<section class="gv-sec se" data-block="schema-erd" data-state="empty" aria-label="結構圖"><h3>結構圖 <small>唯讀<\/small><\/h3>/);
     assert.match(html, /<p class="se-none"><b>這次任務沒動 migration<\/b>設了 <code>schema\.snapshot<\/code>、任務又動到 migration 時，這裡畫出改到的表、相鄰的表與它們之間的外鍵。<\/p><\/section>/);
     assert.ok(CSS.includes('.se-none{') && CSS.includes('.se-none b{'));
+});
+
+test('a stale snapshot never draws the no-migration line, even with no schema to lay out', () => {
+    const stale = Object.assign({}, RED, { rows: [], stale: true, staleWhy: 'migrations/0007.py is newer' });
+    const html = drawVerify({ redline: stale, erd: { schemas: [] } });
+    assert.doesNotMatch(html, /data-block="schema-erd"/);
+    assert.doesNotMatch(html, /這次任務沒動 migration/);
+});
+
+test('the empty redline heading carries its count like every other section', () => {
+    const none = drawVerify({ redline: Object.assign({}, RED, { rows: [] }), erd: null });
+    assert.match(none, /<h3>改了的表與欄 <small>0<\/small><\/h3>/);
 });
 
 test('a schema with a changed-only layout carries a keepOpen-keyed toggle that CSS swaps for the full canvas', () => {
@@ -246,6 +280,16 @@ test('a schema with a changed-only layout carries a keepOpen-keyed toggle that C
     const F = require('../assets/station/focus-page.js');
     assert.match(F.keepOpen(html, { 'erd-0-public-only': true }), /<details class="se-only" data-gv="erd-0-public-only" open>/);
     assert.ok(CSS.includes('.se-pane:has(>.se-only[open])>.se-all{display:none}'));
+});
+
+test('the ERD canvas takes the page palette for every colour lib/erd.js draws in, and a closed fold holds no canvas box', () => {
+    const { THEME } = require('../lib/board-look.js');
+    for (const rule of ['.se-canvas svg>rect:first-of-type{fill:transparent}', '.se-canvas .cr-table{fill:var(--panel)',
+        '.se-canvas .cr-table[stroke="' + THEME.accent + '"]{stroke:var(--keel)}', '.se-canvas svg text{fill:var(--ink)}',
+        '.se-canvas svg text[fill="' + THEME.mutedText + '"]{fill:var(--muted)}', '.se-canvas .cr-edge{stroke:var(--muted)}',
+        'details:not([open]) .se-canvas{display:none}']) {
+        assert.ok(CSS.includes(rule), rule);
+    }
 });
 
 test('gate-frame.css carries the redline and ERD rules', () => {

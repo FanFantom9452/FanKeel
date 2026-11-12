@@ -198,6 +198,21 @@
 .se-only[open]>summary::before{background-color:var(--keel);background-position:16px 0}
 .se-only>summary:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .se-pane:has(>.se-only[open])>.se-all{display:none}
-.se-canvas{position:relative;max-height:640px;overflow:auto;margin-top:8px;padding:16px;border-radius:var(--r-sm);background:var(--inset);overscroll-behavior:contain}
+.se-canvas{position:relative;max-height:640px;overflow:auto;margin-top:8px;padding:16px;border-radius:var(--r-sm);background:var(--inset);box-shadow:inset 0 0 0 1px var(--rule2);overscroll-behavior:contain}
 .se-canvas:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+/* Chrome lays out a closed <details>' content (content-visibility:hidden), so a canvas there keeps a box
+   but can never take focus, and the a11y probe read it as a focusable with no ring */
+details:not([open]) .se-canvas{display:none}
 .gt-read .se-canvas svg{display:block;max-width:none;height:auto}
+/* lib/erd.js draws in lib/board-look.js's light THEME; these put its colours on the page's palette, so the
+   diagram follows the theme instead of sitting as a white box on the dark page */
+.se-canvas svg>rect:first-of-type{fill:transparent}
+.se-canvas .cr-table{fill:var(--panel);stroke:var(--muted)}
+.se-canvas .cr-table[stroke="#015f98"]{stroke:var(--keel)}
+.se-canvas .cr-table-rule{stroke:var(--rule2)}
+.se-canvas svg text{fill:var(--ink)}
+.se-canvas svg text[fill="#5b6461"]{fill:var(--muted)}
+.se-canvas .cr-edge{stroke:var(--muted)}
+.se-canvas .cr-arrow{fill:var(--muted)}
+.se-skel{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;padding:16px;border-radius:var(--r-sm);background:var(--inset)}
+.se-skel i{display:block;height:120px;border-radius:var(--r-sm);background:var(--panel)}
