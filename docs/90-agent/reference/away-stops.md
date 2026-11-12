@@ -36,8 +36,8 @@ away-12（2026-11-12 task-20261111T232250 build）：plan gate 已答「交棒�
 
 ## 方法
 
-- hook 與 gate 兩類：攔截日誌 `.fankeel/build/intercepts/<UTC 日>.jsonl`（lib/intercepts.js，每個被攔的工具呼叫一列，含 `mode`）。總表用 `node scripts/sessions.js --intercepts --root <repo>`，依 mode 分的數字用同一批檔案逐列加總 `mode`、`hook`、`rule`、`decision`。範圍：2026-11-11～2026-11-12，共 312 列。
-- ask 一類：日誌只記 hook 作答或拒絕的題目，到了使用者面前的不記。改讀 `<config dir>/projects/F--ymlab-fankeel/*.jsonl`（2026-11-11 起修改過的檔），從主線（非 sidechain）第一個含 `交棒，之後全部走 Recommended (Recommended)` 的作答 tool_result 起，數之後的 AskUserQuestion 呼叫與它們 tool_result 的 `is_error`（38 次，8 次錯誤、33 次通過）。腳本全文在 plan `docs/90-agent/plans/2026-11-13-patrol-e-away.md` Task 3 第 3 步。
+- hook 與 gate 兩類：攔截日誌 `.fankeel/build/intercepts/<UTC 日>.jsonl`（lib/intercepts.js，每個被攔的工具呼叫一列，含 `mode`）。總表用 `node scripts/sessions.js --intercepts --root <repo>`，依 mode 分的數字用同一批檔案逐列加總 `mode`、`hook`、`rule`、`decision`。範圍：2026-11-11～2026-11-12，共 312 列。這些數字是 2026-11-13 取的快照，日誌仍在持續追加，之後重跑會得到更大的數字。
+- ask 一類：日誌只記 hook 作答或拒絕的題目，到了使用者面前的不記。改讀 `<config dir>/projects/F--ymlab-fankeel/*.jsonl`（2026-11-11 起修改過的檔），從主線（非 sidechain）第一個含 `交棒，之後全部走 Recommended (Recommended)` 的作答 tool_result 起，數之後的 AskUserQuestion 呼叫與它們 tool_result 的 `is_error`（38 次 AskUserQuestion，其中 8 次被 hook 拒）。腳本全文在 plan `docs/90-agent/plans/2026-11-13-patrol-e-away.md` Task 3 第 3 步。
 - 模擬：`tests/away-sim.test.js` 以真 hook 跑交棒後的 build→verify→land——四種硬停、兩題 in-stage、verify gate、中途一次使用者輸入——斷言沒有任何 `ask` 列、收工清單列出四條排隊指令。
 
 ## 未解
