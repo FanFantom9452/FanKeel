@@ -7,19 +7,23 @@
 // the transcript, parses the command line and writes.
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { parseArgs } = require('node:util');
 const conversation = require('../lib/conversation.js');
 const bundle = require('../lib/bundle.js');
 const { transcriptOf } = require('../lib/detail.js');
-const { entriesOf } = require('../lib/usage.js');
+const { entriesOf, agentFiles, sessionDirOf, agentTypeOf } = require('../lib/usage.js');
+const { rewritesOf, reportOf } = require('../lib/rewrite.js');
 const { liveConfigDir } = require('../lib/live.js');
 
 const HELP = [
-    'usage: node scripts/conversation.js --session <id> [--format md|jsonl] [--out <file>] [--config-dir <dir>] [--sidechain]',
-    '       node scripts/conversation.js --bundle <file.jsonl.gz> [--part <rel>] [--list] [--tools] [--sidechain] [--format md|jsonl] [--out <file>]',
+    'usage: node scripts/conversation.js --session <id> [--format md|jsonl] [--out <file>] [--config-dir <dir>] [--sidechain] [--rewrites]',
+    '       node scripts/conversation.js --bundle <file.jsonl.gz> [--part <rel>] [--list] [--tools] [--sidechain] [--rewrites] [--format md|jsonl] [--out <file>]',
     '--bundle reads a bundle record.js session wrote; --part picks one transcript in it, the first by default;',
     '--list prints its parts. --tools keeps tool calls and tool results as turns. A part under subagents/ is the',
     'transcript of one agent and is read whole; --sidechain reads subagent lines in any other transcript too.',
+    '--rewrites prints, for the transcript and each agent, cache writes over its largest context (the pane\'s ♻×N,',
+    'lib/rewrite.js) and, for each at x1.5 or more, every request that wrote it whole again: gap, cause, cache TTL.',
     '',
     'The whole conversation of one Claude Code session, read from',
     '<config dir>/projects/<project>/<id>.jsonl: what the user typed and what Claude',
@@ -47,6 +51,7 @@ function main(argv) {
             list: { type: 'boolean' },
             tools: { type: 'boolean' },
             sidechain: { type: 'boolean' },
+            rewrites: { type: 'boolean' },
             help: { type: 'boolean' },
         },
     });
@@ -70,6 +75,14 @@ function main(argv) {
             process.stdout.write(head.files.map((r) => r + '  ' + (parts.get(r) || []).length + ' lines').join('\n') + '\n');
             return 0;
         }
+        if (values.rewrites) {
+            const rows = head.files.map((rel) => ({
+                name: rel,
+                r: rewritesOf(parts.get(rel) || [], { sidechain: /(^|\/)subagents\//.test(rel) }),
+            }));
+            process.stdout.write(reportOf(rows));
+            return 0;
+        }
         const rel = values.part || head.files[0];
         if (!parts.has(rel)) {
             process.stderr.write('conversation: no part ' + rel + ' in ' + values.bundle + '\n');
@@ -90,6 +103,15 @@ function main(argv) {
         if (!entries) {
             process.stderr.write('conversation: cannot read ' + file + '\n');
             return 1;
+        }
+        if (values.rewrites) {
+            const rows = [{ name: 'main', r: rewritesOf(entries, { sidechain: side }) }];
+            for (const f of agentFiles(sessionDirOf(file))) {
+                const id = path.basename(f, '.jsonl').slice('agent-'.length);
+                rows.push({ name: agentTypeOf(f) + ' ' + id, r: rewritesOf(entriesOf(f) || [], { sidechain: true }) });
+            }
+            process.stdout.write(reportOf(rows));
+            return 0;
         }
     }
     const read = conversation.turnsOf(entries, { tools: Boolean(values.tools), sidechain: side });
