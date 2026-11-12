@@ -252,16 +252,78 @@
                 + gateKv([[loc('det.gateKConstraints', '限制'), gateText(p.constraints)], [loc('det.gateKLint', '檢查'), gateText(p.lint)], [loc('det.gateKReviewer', '審查'), gateText(p.reviewer)]], 'gv-checks');
             return { counts: counts, body: body };
         }
-        // The verify gate: each claim held or did not, then the docs, fixed and adversary lines.
+        // The verify gate's schema redline (lib/gatereport.js `parts.redline`, design 2026-11-12-todo-batch §5):
+        // one row per table the task added, dropped or changed, its columns under it. '' when the profile sets
+        // no `schema.snapshot`, so a project without one sees the page it always had.
+        var SR_SIGN = { add: '+', del: '−', mod: '~' };
+        function srKind(k) {
+            return '<span class="sr-k ' + k + '"><span aria-hidden="true">' + SR_SIGN[k] + '</span>'
+                + (k === 'add' ? loc('det.srAddTable', '新增表') : k === 'del' ? loc('det.srDelTable', '刪除表') : loc('det.srModTable', '修改')) + '</span>';
+        }
+        function srCol(c) {
+            var k = SR_SIGN[c.kind] ? c.kind : 'mod';
+            var what = k === 'mod' && c.from ? loc('det.srFromTo', '{from} 改成 {to}', { from: esc(c.from), to: esc(c.to || '') }) : esc((k === 'del' ? c.from : c.to) || '');
+            var said = k === 'add' ? loc('det.srAddCol', '新增欄') : k === 'del' ? loc('det.srDelCol', '刪除欄') : loc('det.srModCol', '修改欄');
+            return '<li class="sr-c ' + k + '"><b aria-hidden="true">' + SR_SIGN[k] + '</b><code>' + esc(c.name) + '</code><i>' + what + '</i><span class="hm-sr">' + said + '</span></li>';
+        }
+        function gateRedline(r) {
+            if (!r) return '';
+            var title = loc('det.srTitle', '改了的表與欄');
+            var open = '<section class="gv-sec sr" data-block="schema-redline"';
+            if (r.error) {
+                return open + ' data-state="error" aria-label="' + title + '"><h3>' + title + '</h3><p class="gv-red">'
+                    + loc('det.srUnreadable', '讀不到 schema 快照 {path}，比不出這次改了哪些表：{why}', { path: '<code>' + esc(r.path) + '</code>', why: esc(r.message || r.error) }) + '</p></section>';
+            }
+            var rows = r.rows || [];
+            var lag = r.stale ? '<span class="sr-lag">' + loc('det.srStale', '落後') + '</span>' : '';
+            var lagLine = r.stale ? '<p class="sr-lagline">' + loc('det.srStaleLine', '快照 {path} 比最新的 migration 舊，下面看不到之後的改動；收下前先重拍快照。{why}',
+                { path: '<code>' + esc(r.path) + '</code>', why: esc(r.staleWhy || '') }) + '</p>' : '';
+            var list = rows.length ? '<ul class="sr-rows">' + rows.map(function (t) {
+                var k = SR_SIGN[t.kind] ? t.kind : 'mod';
+                return '<li class="sr-row"><div class="sr-t">' + srKind(k) + '<code>' + esc(t.table) + '</code><small>' + esc(t.schema) + '</small></div>'
+                    + '<ul class="sr-cs" aria-label="' + loc('det.srColsOf', '{t} 的欄', { t: esc(t.table) }) + '">' + (t.cols || []).map(srCol).join('') + '</ul></li>';
+            }).join('') + '</ul>' : '<p class="sr-none">' + loc('det.srNone', '這次任務沒動 schema') + '</p>';
+            return open + ' aria-label="' + title + '"><h3>' + title + (rows.length ? ' <small>' + rows.length + '</small>' : '') + lag + '</h3>' + lagLine + list + '</section>';
+        }
+        // The ERD of the same snapshot (lib/gatereport.js `parts.erd`, drawn by lib/erd.js): one fold per
+        // schema, the one with changed tables open. Each fold carries a data-gv key, so the focus page's
+        // keepOpen (assets/station/focus-page.js) keeps the reader's pick through the 5 s repaint — the
+        // switcher with no listener of its own. Pending while the layout runs; it draws on a later read.
+        function gateErd(e) {
+            if (!e) return '';
+            var title = loc('det.seTitle', '結構圖');
+            var head = '<h3>' + title + ' <small>' + loc('det.seReadOnly', '唯讀') + '</small></h3>';
+            var open = '<section class="gv-sec se" data-block="schema-erd"';
+            if (e.pending) {
+                return open + ' data-state="loading" aria-busy="true" aria-label="' + title + '">' + head + '<p class="se-wait" role="status">'
+                    + loc('det.seWait', '結構圖排版中，{n} 個 schema；下次重新整理時畫出來', { n: (e.schemas || []).length }) + '</p></section>';
+            }
+            if (e.error) return open + ' data-state="error" aria-label="' + title + '">' + head + '<p class="gv-red">' + loc('det.seError', '畫不出結構圖：{why}', { why: esc(e.error) }) + '</p></section>';
+            var list = e.schemas || [];
+            if (!list.length) return '';
+            return open + ' aria-label="' + title + '">' + head + list.map(function (x, i) {
+                var key = 'erd-' + i + '-' + String(x.schema).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                return '<details class="gv-more se-pane" data-gv="' + key + '"' + (x.schema === e.open ? ' open' : '') + ' data-block="schema-erd-pane"><summary>' + esc(x.schema)
+                    + '<small>' + loc('det.seTables', '{n} 表', { n: esc(x.tables) })
+                    + (x.changed ? ' · ' + loc('det.seChanged', '{n} 個改到', { n: esc(x.changed) }) : '')
+                    + (x.fallback ? ' · ' + loc('det.seFallback', '排不出連線，只列表格') : '') + '</small></summary>'
+                    + '<div class="se-canvas" tabindex="0" role="region" aria-label="' + loc('det.seCanvas', '{s} schema 結構圖，可在框內捲動', { s: esc(x.schema) }) + '">'
+                    + String(x.svg || '') + '</div></details>';
+            }).join('') + '</section>';
+        }
+        // The verify gate: each claim held or did not, then the schema redline and ERD, then the docs, fixed and adversary lines.
         function gateVerify(p) {
             var claims = p.claims || [];
             var failed = claims.filter(function (c) { return !c.held; }).length;
+            var changed = p.redline && p.redline.rows ? p.redline.rows.length : 0;
             var counts = '<li>' + loc('det.gateNClaims', '<b>{n}</b>項要驗', { n: claims.length }) + '</li>'
-                + (failed ? '<li>' + loc('det.gateNNotHeld', '<b>{n}</b>項沒成立', { n: failed }) + '</li>' : '');
+                + (failed ? '<li>' + loc('det.gateNNotHeld', '<b>{n}</b>項沒成立', { n: failed }) + '</li>' : '')
+                + (changed ? '<li>' + loc('det.gateNSchema', '<b>{n}</b>個表改了', { n: changed }) + '</li>' : '');
             var rows = claims.length ? '<ul class="gv-rows">' + claims.map(function (c) {
                 return '<li><code class="gv-path' + (c.held ? '' : ' gv-red') + '">' + (c.held ? loc('det.gateHeld', '成立') : loc('det.gateNotHeld', '沒成立')) + '</code><span>' + gateText(c.what) + '</span></li>';
             }).join('') + '</ul>' : '';
             var body = gateSec(loc('det.gateSecClaims', '驗了什麼'), claims.length, rows)
+                + gateRedline(p.redline) + gateErd(p.erd)
                 + gateKv([[loc('det.gateKDocs', '文件'), gateText(p.docs)], [loc('det.gateKFixed', '這裡修的'), gateText(p.fixed)], [loc('det.gateKAdversary', '反方審查'), gateText(p.adversary), 'warn']], 'gv-checks');
             return { counts: counts, body: body };
         }

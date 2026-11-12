@@ -139,3 +139,73 @@ test('the ERD answers pending first, then every schema laid out with the changed
     assert.equal(erd.schemas[0].svg, '<svg data-schema="public"></svg>');
     assert.equal(calls.erd.length, 2);
 });
+
+// ---- Task 2: assets/station/gate-tab.js draws the two parts on the verify gate.
+global.window = { STATION: { serve: false, pricesVerified: '2026-09-04' } };
+const V = require('../assets/station/station.js');
+const gr = require('../lib/gatereport.js');
+const CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'gate-frame.css'), 'utf8');
+const ROWS = [
+    { key: 'public.reminders', schema: 'public', table: 'reminders', kind: 'add', cols: [{ name: 'id', kind: 'add', from: null, to: 'uuid not null' }] },
+    { key: 'public.users', schema: 'public', table: 'users', kind: 'mod', cols: [{ name: 'email', kind: 'mod', from: 'text', to: 'varchar(320) not null' }] },
+];
+const RED = { path: 'db/schema.jsonl', base: 'abc1234', stale: false, staleWhy: null, rows: ROWS };
+const drawVerify = (extra) => V.gateTabHtml({ stage: 'verify' }, { stage: 'verify', path: TASK + '/verify.md', text: '', gate: null,
+    parts: Object.assign(gr.parseReport('verify', '- the redline draws — held\n- docs: none\n'), extra) }, []);
+
+test('the redline sits between the claims and the check lines, one row per table, counted in the head', () => {
+    const html = drawVerify({ redline: RED, erd: null });
+    const at = (s) => html.indexOf(s);
+    assert.ok(at('<h3>驗了什麼') >= 0 && at('<h3>驗了什麼') < at('data-block="schema-redline"'));
+    assert.ok(at('data-block="schema-redline"') < at('<dl class="gv-kv gv-checks">'));
+    assert.match(html, /<li><b>2<\/b>個表改了<\/li>/);
+    assert.match(html, /<h3>改了的表與欄 <small>2<\/small><\/h3>/);
+    assert.equal(html.match(/<li class="sr-row">/g).length, 2);
+    assert.match(html, /<span class="sr-k add"><span aria-hidden="true">\+<\/span>新增表<\/span><code>reminders<\/code><small>public<\/small>/);
+    assert.match(html, /<li class="sr-c mod"><b aria-hidden="true">~<\/b><code>email<\/code><i>text 改成 varchar\(320\) not null<\/i>/);
+});
+
+test('a stale snapshot says so in the heading and on a line of its own; no rows says the task left the schema alone', () => {
+    const stale = drawVerify({ redline: Object.assign({}, RED, { stale: true, staleWhy: 'migrations/0007.py is newer' }), erd: null });
+    assert.match(stale, /<span class="sr-lag">落後<\/span><\/h3>/);
+    assert.match(stale, /<p class="sr-lagline">[^<]*<code>db\/schema\.jsonl<\/code>[^<]*migrations\/0007\.py is newer<\/p>/);
+    const none = drawVerify({ redline: Object.assign({}, RED, { rows: [] }), erd: null });
+    assert.match(none, /<p class="sr-none">這次任務沒動 schema<\/p>/);
+    assert.doesNotMatch(none, /個表改了/);
+});
+
+test('an unreadable snapshot is a red line naming it; no snapshot set draws nothing at all', () => {
+    const bad = drawVerify({ redline: { error: 'unreadable', path: 'db/schema.jsonl', message: 'ENOENT' }, erd: null });
+    assert.match(bad, /data-block="schema-redline" data-state="error"/);
+    assert.match(bad, /<p class="gv-red">讀不到 schema 快照 <code>db\/schema\.jsonl<\/code>[^<]*ENOENT<\/p>/);
+    assert.doesNotMatch(drawVerify({ redline: null, erd: null }), /schema-redline|schema-erd/);
+});
+
+test('the ERD draws one fold per schema, the changed one open, each fold keyed for the 5 s repaint', () => {
+    const erd = { open: 'public', schemas: [
+        { schema: 'public', svg: '<svg data-schema="public"></svg>', fallback: false, tables: 2, changed: 2 },
+        { schema: 'RPG data', svg: '<svg data-schema="rpg"></svg><p data-block="erd-fallback">x</p>', fallback: true, tables: 1, changed: 0 },
+    ] };
+    const html = drawVerify({ redline: RED, erd });
+    const at = (s) => html.indexOf(s);
+    assert.ok(at('data-block="schema-redline"') < at('data-block="schema-erd"'));
+    assert.ok(at('data-block="schema-erd"') < at('<dl class="gv-kv gv-checks">'));
+    const folds = [...html.matchAll(/<details class="[^"]*" data-gv="([a-z0-9-]+)"( open)?/g)].map((m) => [m[1], Boolean(m[2])]);
+    assert.deepEqual(folds, [['erd-0-public', true], ['erd-1-rpg-data', false]]);
+    assert.match(html, /<summary>public<small>2 表 · 2 個改到<\/small><\/summary><div class="se-canvas"[^>]*><svg data-schema="public"><\/svg><\/div>/);
+    assert.match(html, /<summary>RPG data<small>1 表 · 排不出連線，只列表格<\/small><\/summary>/);
+});
+
+test('a pending ERD is a loading section, an ERD error a red line', () => {
+    const wait = drawVerify({ redline: null, erd: { pending: true, schemas: ['public', 'rpg'] } });
+    assert.match(wait, /data-block="schema-erd" data-state="loading" aria-busy="true"/);
+    assert.match(wait, /<p class="se-wait" role="status">結構圖排版中，2 個 schema；下次重新整理時畫出來<\/p>/);
+    const err = drawVerify({ redline: null, erd: { error: 'layout blew up' } });
+    assert.match(err, /data-block="schema-erd" data-state="error"[\s\S]*<p class="gv-red">畫不出結構圖：layout blew up<\/p>/);
+});
+
+test('gate-frame.css carries the redline and ERD rules', () => {
+    for (const sel of ['.sr-rows>li', '.sr-k.add,.sr-c.add', '.sr-c.del code', '.sr-lagline', '.sr-none', '.se-pane>summary', '.se-canvas', '.gt-read .se-canvas svg']) {
+        assert.ok(CSS.includes(sel + '{'), sel);
+    }
+});

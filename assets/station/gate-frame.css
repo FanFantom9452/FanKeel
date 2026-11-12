@@ -160,3 +160,33 @@
 /* the background shells under the focus header (nav.js shellsHtml): the page column's own gutters, and a time column that grows with its text */
 #focus>.s-shells{box-sizing:border-box;max-width:1180px;margin:0 auto;padding:8px 20px 0}
 @media(min-width:1281px){.s-shells .sa{grid-template-columns:minmax(0,196px) 92px minmax(0,1fr) minmax(52px,max-content)}}
+/* ---- verify gate: schema redline and ERD (design 2026-11-12-todo-batch §5; mockup .fankeel/build/2026-11-12-todo-batch, blocks schema-redline and schema-erd) ---- */
+.sr{container:sr/inline-size}
+.sr h3{flex-wrap:wrap;row-gap:4px}
+.sr-lag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--r-sm);background:var(--signal-tint);font:600 12px var(--f-ui);color:var(--signal-ink)}
+.sr-lagline{margin:0 0 8px;padding:8px 16px;border-radius:var(--r-sm);background:var(--signal-tint);font-size:12.5px;line-height:1.7;color:var(--signal-ink)}
+.sr-lagline code{font:12px var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
+.sr-none{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.sr-rows{margin:0;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.sr-rows>li{display:grid;grid-template-columns:minmax(14em,.8fr) minmax(0,2fr);gap:8px 16px;align-items:start;padding:8px 0;border-bottom:1px solid var(--rule)}
+.sr-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.sr-t code{font:600 12.5px var(--f-mono);color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.sr-t small{font:12px var(--f-mono);color:var(--muted)}
+.sr-k{flex-shrink:0;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-sm);font:600 12px var(--f-ui);white-space:nowrap}
+.sr-k.add,.sr-c.add{background:var(--pass-tint);color:var(--pass-ink)}
+.sr-k.del,.sr-c.del{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--rule2)}
+.sr-k.mod,.sr-c.mod{background:var(--signal-tint);color:var(--signal-ink)}
+.sr-cs{display:flex;flex-wrap:wrap;gap:4px;min-width:0;margin:0;padding:0;list-style:none}
+.sr-c{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;max-width:100%;min-width:0;padding:4px 8px;border-radius:var(--r-sm);font:12px/1.7 var(--f-mono)}
+.sr-c b{font-weight:700}
+.sr-c code{font:inherit;overflow-wrap:anywhere;min-width:0;max-width:calc(100% - 16px)}
+.sr-c.del code{text-decoration:line-through;text-decoration-thickness:1px}
+.sr-c i{font-style:normal}
+@container sr (max-width:560px){.sr-rows>li{grid-template-columns:minmax(0,1fr)}}
+.se{container:se/inline-size;display:grid;gap:8px}
+.se h3 small{font:500 11.5px var(--f-mono);color:var(--muted)}
+.se-wait{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.se-pane>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font:600 12.5px var(--f-mono)}
+.se-canvas{position:relative;max-height:640px;overflow:auto;margin-top:8px;padding:16px;border-radius:var(--r-sm);background:var(--inset);overscroll-behavior:contain}
+.se-canvas:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.gt-read .se-canvas svg{display:block;max-width:none;height:auto}
