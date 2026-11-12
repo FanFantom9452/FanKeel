@@ -379,11 +379,7 @@ different question for a person, with the rest reachable by name through
 **Other**. The last option is always the patrol, labelled `TODO 全表盤點`, whenever
 the TODO has an entry: it walks every heading, Ready and Needs a decision
 included, and builds Ready and whatever else it finds buildable. Blocked and Watch timings are never options one by one — six
-unpickable rows are how a menu stops being read — but every one is listed in
-that block each time, so what is waiting is on screen whether or not it is
-offered. The block ends on `every entry, by heading:` — each entry under Needs a
-decision, Blocked and Watch, and Ready too when the TODO is a file, one line
-each — and it is shown with the rest of `orient`'s output, before the question. Picking the patrol starts a task with `--route "survey,plan,build,verify,land"` — fixed, so the patrol goes from its survey straight on to building. `survey`'s own skill and
+unpickable rows are how a menu stops being read — but the block lists every one and ends on `every entry, by heading:` — every entry under every heading, before the question. Picking the patrol starts a task with `--route "survey,plan,build,verify,land"` — fixed, so the patrol goes from its survey straight on to building. `survey`'s own skill and
 `build`'s own skill each carry their half of what that route does —
 `skills/fankeel-survey/SKILL.md`'s `## The patrol` and
 `skills/fankeel-build/SKILL.md`'s `## The patrol`. `land` runs `todo-check`. Any other heading, or
