@@ -57,3 +57,56 @@ test('nodeElements draws a table: one frame, a rule under the title, one group p
     const hot = nodeElements({ ...item, stroke: '#015f98', strokeWidth: 2 });
     assert.deepEqual([hot[0].attrs.stroke, hot[0].attrs['stroke-width']], ['#015f98', 2]);
 });
+
+const board = require('../lib/board.js');
+const line = (o) => JSON.stringify(o) + '\n';
+const TWO = line({ chartroom: 1, root: 'v' }) + line({ view: 'v' })
+    + line({ node: 'orders', in: 'v', shape: 'table', label: 'orders', columns: COLS, x: 0, y: 0, w: 220, h: 104 })
+    + line({ node: 'users', in: 'v', shape: 'table', label: 'users', columns: [{ name: 'id', type: 'bigint' }, { name: 'email', type: 'text' }], x: 400, y: 200, w: 200, h: 82 })
+    + line({ edge: 'fk', in: 'v', from: 'orders', to: 'users', fromCol: 'user_id', toCol: 'id' });
+const pathOf = (svg, id) => {
+    const d = new RegExp('data-id="' + id.replace(/[.]/g, '\\.') + '" data-type="edge"><path class="cr-edge" d="([^"]+)"').exec(svg)[1];
+    return d.replace(/^M /, '').split(' L ').map((p) => p.split(' ').map(Number));
+};
+
+test('renderBoard draws the columns and starts and ends a column edge on its rows', async () => {
+    const svg = await board.renderBoard(TWO);
+    assert.match(svg, /data-col="user_id"/);
+    assert.match(svg, /data-col="email"/);
+    const pts = pathOf(svg, 'fk');
+    assert.deepEqual(pts[0], [220, 65], 'leaves orders.user_id (row 1) on the east side');
+    assert.deepEqual(pts[pts.length - 1], [400, 243], 'enters users.id (row 0) on the west side');
+});
+
+test('two tables stacked in one column: both ends of a column edge sit on the east side', async () => {
+    const { parse } = await cr('core/format.js');
+    const { scene } = await cr('geometry/scene.js');
+    const text = TWO.replace('"x":400,"y":200', '"x":0,"y":200');
+    const pts = scene(parse(text), 'v').items.find((it) => it.id === 'fk').points;
+    assert.deepEqual(pts[0], [220, 65]);
+    assert.deepEqual(pts[pts.length - 1], [200, 243]);
+});
+
+test('routeEdge reports when it gives up and draws the L shape; routeAll collects the edge ids', async () => {
+    const { routeEdge, routeAll } = await cr('geometry/route.js');
+    const a = { x: 0, y: 0, w: 80, h: 40 };
+    const b = { x: 300, y: 200, w: 80, h: 40 };
+    let gaveUp = 0;
+    routeEdge(a, b, [], { onFallback: () => gaveUp++ });
+    assert.equal(gaveUp, 0, 'routes within the default maxExpand');
+    routeEdge(a, b, [], { maxExpand: 1, onFallback: () => gaveUp++ });
+    assert.equal(gaveUp, 1);
+    const fallbacks = new Set();
+    routeAll(new Map([['a', a], ['b', b]]), [{ id: 'e', from: 'a', to: 'b' }], { maxExpand: 1, fallbacks });
+    assert.deepEqual([...fallbacks], ['e']);
+});
+
+test('scene lists the edges that fell back, and none on a board that routes', async () => {
+    const { parse } = await cr('core/format.js');
+    const { scene } = await cr('geometry/scene.js');
+    const doc = parse(TWO);
+    const sc = scene(doc, 'v');
+    assert.deepEqual(sc.fallbacks, []);
+    assert.deepEqual(sc.items.find((it) => it.id === 'orders').columns, COLS);
+    assert.deepEqual(scene(doc, 'v', undefined, { maxExpand: 1 }).fallbacks, ['fk']);
+});
