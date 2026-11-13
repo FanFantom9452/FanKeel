@@ -48,6 +48,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `station.remote` | 監控站要不要經這台機器的 Tailscale（tailscale serve）讓手機連進來；只讀機器層 profile，預設關，關著時只有 127.0.0.1 連得到；這是進階功能，從 CLI 設成 true 要帶 `--confirm` | `true` 或 `false`；內建 `false` | 不設，維持內建 |
 | `station.accounts` | 監控站每個帳號顯示的名稱：花費頁以帳號的 7d 重置時間為鍵，進行中頁與手機的帳號標記以帳號 uuid 前 8 碼為鍵；只讀機器層 profile，頁面也寫在機器層 | 分號分隔的 `<星期> HH:MM=名稱` 或 `<帳號 uuid 前 8 碼>=名稱`，如 `4 12:00=工作;1e4feb89=研究室` | 不設 |
 | `station.configDirs` | 監控站除了自己的 Claude 設定目錄，另外掃描哪些設定目錄裡的 session；只讀機器層 profile | 分號分隔的絕對路徑，例如另一個帳號的 CLAUDE_CONFIG_DIR | 不設 |
+| `local.dir` | fankeel 放只屬於這台機器的資料（例如背景瀏覽器紀錄）的資料夾；不設時是 Claude 設定目錄下的 fankeel/；只讀機器層 profile | 一個絕對路徑，例如 D:/fankeel-local | 不設 |
 | `gate.away` | context 超過 200k 時，gate 對要離開的人怎麼辦：off 不管、hint 提示先 /compact、ask 多問一題，答要離開就繼續做到下一個要你決定的地方，在那裡先壓縮再停；答「要離開，後面的站自己過」就把路線上每一站都預答（同 task.js away），硬停在人不在時被拒絕並排隊 | `off`、`hint`、`ask`；內建 `hint` | 不設，維持內建 |
 | `compact.at` | 主對話累積多少 token 就自動壓縮；off 不壓縮。只對跑 fankeel 任務的 session 生效 | `350000`、`450000`、`600000`、`1000000`、`off`；內建 `350000` | `350000` |
 | `stage.agents` | 哪幾站交給站 agent 在乾淨 context 裡跑，主控只轉路徑 | `false`、`true`、`all`、或逗號分隔的站名清單；內建 `false` | `survey,build,verify` |
