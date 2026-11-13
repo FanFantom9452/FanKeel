@@ -94,6 +94,23 @@ test('checkReport: a sha the repository does not have is named, not read as a mi
     assert.equal(format([]), 'cite-check: 0 citations, 0 match, 0 do not\n');
 });
 
+test('checkReport: a shortened path resolves only when exactly one file ends in those segments', () => {
+    const { dir } = repo();
+    for (const f of ['a/todo/x.md', 'b/todo/x.md', 'a/only/y.md']) {
+        fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+        fs.writeFileSync(path.join(dir, f), 'one\n');
+    }
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'tails');
+    const sha = git(dir, 'rev-parse', '--short', 'HEAD');
+    const r = checkReport('`todo/x.md:1` @' + sha + ' `one`\n\n`only/y.md:1` @' + sha + ' `one`\n', { root: dir });
+    assert.equal(r.length, 2);
+    assert.equal(r[0].cite.path, 'todo/x.md');
+    assert.equal(r[0].why, 'no such file at ' + sha);
+    assert.equal(r[1].cite.path, 'only/y.md');
+    assert.equal(r[1].why, null);
+});
+
 test('parseArgs: a file or -, and no commit git would read as an option', () => {
     assert.equal(parseArgs(['r.md']).file, 'r.md');
     assert.equal(parseArgs(['-']).file, '-');
