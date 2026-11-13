@@ -1,0 +1,1 @@
+[{ "click": "#add" }, { "type": "#name", "text": "牛奶" }, { "click": "#save" }, { "expect": "#items .item", "text": "牛奶", "within": 1500 }]

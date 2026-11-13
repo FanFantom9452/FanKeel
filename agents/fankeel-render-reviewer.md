@@ -30,6 +30,11 @@ return which of these was missing. Where the brief also names the user map
 `render.json` does not spell the same is `disposition: recapture`, one line
 naming both spellings.
 
+The brief also names design.md. Read its flow table — the table right after
+`## Use`, `| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`,
+rows `F1`, `F2`… — before any shot: it is what the Walkthrough walks. No
+design.md, or one with no flow table, is said on the top line too.
+
 Add `--layout` to every shot below. Every role's row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
 PNG — `overflow`, `clipped` and `overlap` list `page`, `<block> x` or `<block> y`
@@ -95,16 +100,24 @@ of `match`, `adaptation`, `missing`, `contradicted` or `added`.
 
 ## Walkthrough
 
-For each role, take the thing that role does most often (the ask or `users.md`
-names it) and, starting at that role's entry screen, write one row per step in
-a table, from that role's shots only:
+Walk every row of design.md's flow table, `F1` first: start at the row's
+entry screen as the row's role, and go through its steps from that role's
+shots. A step that shows only after a click or typing is driven with `--act`
+on the single-page form, step 1 above, from the steps file the brief names
+for that flow. One table per flow:
 
-| step | control visible without scrolling or opening a menu | label says what it does | screen shows it worked |
-|---|---|---|---|
+| step | control visible without scrolling or opening a menu | label says what it does | screen shows it worked | can go back or cancel |
+|---|---|---|---|---|
 
-Cells are `yes` or `no`. The first `no` in a role's table is also written as a
-line `stuck: <step> — <what is missing>`. A
-step the shots cannot show is `no`, never assumed.
+Cells are `yes` or `no`; a step the shots cannot show is `no`, never
+assumed. After each table, one line: `walk F<n>: ok` when every cell is
+`yes` and the last screen shows the row's `done when`, else
+`stuck: F<n> <the step> — <what you saw>` at the first `no`. Along the way,
+a label that names one thing two ways across the screens, and a step the
+keyboard cannot do (Tab to it, Enter or Space to press it, Escape to leave),
+are fixes naming their block. With no flow table, walk each role's most
+frequent task (the ask or `users.md` names it) the same way, numbered
+`F1`… in the order walked.
 
 ## Return
 
@@ -113,12 +126,12 @@ The first line is `disposition: recapture`, `disposition: fix` or
 `fix` when any cell is `missing`, `contradicted` or `added`, or any `layout`
 lists an `overflow` or an `overlap` — the change's layout only (`index.json`
 rows and its `render.layout.json`), or any probe finding; a mockup's own overflow or overlap is
-listed as a note, never a reason for `fix` — `ship` only when none is. `clipped` is
+listed as a note, never a reason for `fix` — or any walk ended in a `stuck:` line; `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Layout and probe
 findings decide it only as **Old and new** below says. Then the matrix as
-a markdown table, then the Walkthrough tables, one per role, each followed by its `stuck:` line, then at most eight fixes, most
+a markdown table, then the Walkthrough tables, one per flow, each followed by its `walk F<n>: ok` or `stuck:` line, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
-`keep:` naming what a fix must not dilute. No praise, no summary: every line
+`keep:` naming what a fix must not dilute, then `notes:`. No praise, no summary: every line
 you return stays in the parent's context for the rest of its session.
 
 **Old and new.** Only an overflow, overlap, a11y or probe finding that the base lacks
@@ -133,7 +146,15 @@ disposition and does not count against `quality`. Say that old findings are
 meant for the TODO list — the dispatching session writes it, you do not.
 Missing, contradicted and added cells and the mockup rules are unchanged.
 
-A `stuck:` row keeps the result from `ship`: `quality` is at least `polish`, and the stuck line is listed as a `polish:` fix.
+A `stuck:` line keeps the result from `ship` twice over: the disposition is
+`fix`, `quality` is at least `polish`, and the stuck line is listed among the
+fixes. `ledger.js --render` and `task.js stage --render` refuse a return
+carrying one, whatever its first line says.
+
+**Taste is a note.** What a visitor would not trip over — a look, a spacing
+or a word you would choose differently, that no rule in the design guide or
+`exclude.json` names — goes under a last `notes:` heading, one line each,
+and decides neither the disposition nor `quality`.
 
 The second non-blank line is `quality: ship`, `quality: polish` or `quality: rework`,
 judged from the shots alone against `skills/fankeel-design/design-guide.md`, the
