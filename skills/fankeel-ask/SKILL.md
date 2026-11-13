@@ -53,6 +53,13 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    Where the question turns on why something is the way it is, run
    `node <plugin>/scripts/why.js <詞或路徑>...` first and paste its rows into
    the background: the pages and commits readers would otherwise hunt for.
+   Where the question analyses an outside source — a GitHub repo, a video,
+   an account, an article — the brief opens with one `sources:` line, values
+   separated by a comma and a space: a repo as `owner/name@<sha>`, anything
+   else as its address, `@YYYY-MM-DD` optional. Run
+   `node <plugin>/scripts/seen.js find <source>` first and paste what it
+   prints into the background; before fetching a TikTok or YouTube account,
+   fetch only the posts after the date it prints as 涵蓋到.
    `record` writes a self-contained HTML page beside every record, any
    chartroom fence in the judge's summary drawn as a picture.
    On a controlled stage the guard lets this one controller write through
@@ -88,7 +95,7 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    table where the project has one.
 
    The frontmatter carries `judged`, `model`, `agent: fankeel-judge`, `task`,
-   `session`, `stage` and `human`; the brief and the answer follow it whole. A
+   `session`, `stage` and `human`, plus `sources` when the brief opens with one; the brief and the answer follow it whole. A
    `--slug` already on disk gets `-2`. A missing `--session`, `--brief` or
    `--slug`, or neither or both of `--answer` and `--transcript`, exits 1
    before anything is written. `--model` is `fable` when left off; `--root
