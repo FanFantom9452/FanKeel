@@ -597,6 +597,17 @@ function cmdStart(root, opts) {
     // answer and a session opened inside a project already implies one, so an
     // absent project is not a refusal.
     const project = splitScope(opts.project)[0];
+    // record-6: with a project list beside the registry (lib/projects.js),
+    // a name neither on it nor a directory under the root is refused, with
+    // the closest name. No list, no refusal: the default stays the
+    // warn-and-fall-back lib/docs.js projectRootsFor has always done.
+    const projectList = require('../lib/projects.js');
+    const listed = projectList.readProjects(root);
+    if (project && listed && !projectList.rowFor(listed, project) && !fs.existsSync(path.resolve(root, project))) {
+        const near = projectList.closest(project, listed.map((r) => r.name).concat(projectList.diskNames(root)));
+        fail('--project ' + project + ': not on ' + posix(projectList.listPath(root)) + ' and no such directory under ' + posix(root)
+            + (near ? NL + 'closest: ' + near : ''));
+    }
 
     // The route this task will take. Not every task is six stages: a typo fix is
     // `build,verify` and a documentation sweep is `survey,audit,land`. A fixed
@@ -749,6 +760,10 @@ function cmdStart(root, opts) {
     lines.push('');
     for (const line of describe(root, id, data)) lines.push('  ' + line);
     if (worktreeNote) lines.push('  ' + worktreeNote);
+    // docs-17: the project keeps a registry of its own under this one; the
+    // two never see each other's sessions (lib/projects.js twoRegistries).
+    const twoBooks = projectList.twoRegistries(root, projectRootFor(root, opts));
+    if (twoBooks) lines.push('  ' + twoBooks);
     for (const f of refreshed) lines.push('  agent file: rewritten for ' + pluginVersion() + ' → ' + f);
     if (prof.sources.guard && prof.sources.guard !== 'builtin') lines[lines.findIndex((l) => l.startsWith('  guard:'))] += ' (profile)';
 

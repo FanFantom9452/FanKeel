@@ -6,7 +6,7 @@ source_of_truth: docs/02-architecture/pipeline.md, docs/90-agent/reference/regis
 
 # 概念
 
-fankeel 把一件工作切成幾站走，每站做完停下來問你一次。這頁講四件事：七站各產出什麼、三種類別、gate 怎麼答、registry 是什麼。每一站裡面的步驟在 [pipeline.md](../02-architecture/pipeline.md)。
+fankeel 把一件工作切成幾站走，每站做完停下來問你一次。這頁講五件事：七站各產出什麼、三種類別、gate 怎麼答、registry 是什麼、從哪裡開對話。每一站裡面的步驟在 [pipeline.md](../02-architecture/pipeline.md)。
 
 ## 七站
 
@@ -90,3 +90,28 @@ registry 是專案裡的 `.fankeel/sessions/` 目錄（`.fankeel/` 本身還放 
 裡面記著這個 session 在做的 task、在哪一站、試過什麼（`notes`）、下一步（`next`），以及它動過的檔案（`claims`）。檔案不用你宣告，編輯落地時由 hook 記下。兩個 live session 動到同一個檔，badge 會變成 `[FANKEEL:CLASH]`，預設另一邊編輯前會先問你。
 
 `sessions/` 不進 git。監控站就是把這台機器上所有 registry 讀出來畫成一頁。每個欄位的說明在 [registry.md](../90-agent/reference/registry.md)。
+
+## 兩種起點：專案資料夾或工作區
+
+registry 不一定在專案裡。開對話時，fankeel 往上找最近一個已經有 `.fankeel/sessions/` 的資料夾，像 git 找 `.git` 一樣，找到家目錄為止；都沒有，就在開對話的資料夾建一本。所以「從哪裡開對話」決定了 session 記在哪一本。
+
+### 預設：進專案資料夾開
+
+- **何時用：** 一次只做一個專案。大多數人、大多數時候都是這種。
+- **怎麼開始：** 在專案資料夾開 Claude Code，打 `/fankeel`。registry 就在 `<專案>/.fankeel/sessions/`。
+- **怎麼退回：** 這就是預設，不用退。
+
+### 選用：在幾個專案共用的上層資料夾放一本 registry（工作區）
+
+- **何時用：** 常常一次讀好幾個專案，或希望不同專案的 session 互相看得到（同一本裡的 session 才看得到彼此在改什麼）。
+- **怎麼開始：** 在上層資料夾開 Claude Code，打 `/fankeel` 起一個任務，registry 就建在 `<上層>/.fankeel/sessions/`。之後在底下任何專案資料夾開的對話都會往上找到這一本。起任務時用 `--project <子資料夾名>` 指出是哪個專案。上層資料夾不必是 git repo，裡面也可以放不進 git 的私人資料，`sessions/` 本身不進 git。
+- **專案清單（選用）：** 專案不在上層資料夾底下，或想用名字叫它時，在 `<上層>/.fankeel/projects.json` 列出來：
+
+  `{ "projects": [ { "name": "launch-video", "path": "F:/work/launch-video", "purpose": "產品影片", "kind": "media", "remote": null } ] }`
+
+  `path` 可以是上層資料夾以外的絕對路徑；清單上的名字優先於同名的子資料夾。有清單時，`--project` 給了清單和磁碟上都沒有的名字會被拒絕，並印出最接近的名字；weekly 與監控站改讀清單上的專案，不再自己掃描。沒有這個檔，一切照舊。
+- **怎麼退回：** 把 `<上層>/.fankeel/sessions/` 移走（例如改名成 `sessions.old`），之後各專案在自己的資料夾開，就各用自己的一本；`projects.json` 一起移走，weekly 與監控站就回到掃描。
+
+### 兩本 registry 互相看不到
+
+上層有一本、某個專案自己也有一本時，在專案裡開的對話記進專案那本，在上層開的記進上層那本，兩邊的 session 互相看不到，撞檔也不會互相提醒。這時 `task.js start` 會多印一行 `two registries: …`，點名兩本的位置。要合成一本，就把專案那本 `sessions/` 移走，或一律從同一處開對話。
