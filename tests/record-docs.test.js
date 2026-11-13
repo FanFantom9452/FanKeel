@@ -20,7 +20,8 @@ test('station.md closes What each row holds with the record, and its last_verifi
     const row = md.split('## What each row holds')[1].split('\n### ')[0];
     for (const b of ['record', 'record-page', 'list-ask']) assert.ok(row.includes('`' + b + '`'), b);
     assert.ok(row.includes('docs/90-agent/records'));
-    assert.match(md, /last_verified: 2026-10-(19|[23]\d)/);
+    const verified = (md.match(/^last_verified: (\d{4}-\d{2}-\d{2})$/m) || [])[1];
+    assert.ok(verified && verified >= '2026-10-19', String(verified));
 });
 
 test('docs/README.md has one question row for docs/90-agent/records', () => {

@@ -1,7 +1,7 @@
 ---
 label: agent
-title: Agent Teams 能不能進 fankeel
-description: 判決暫不採用：開關是整個 session 的、隊友 transcript 路徑沒文件、fankeel 沒有需要兩個 agent 中途協商的站；條件變了再重開
+title: Agent Teams｜判定暫不採用
+description: 現在：Agent Teams 是 Claude Code 的實驗功能，讓幾個 agent 當隊友互相溝通；2026-11-09 的判決認為 fankeel 暫不採用。 缺什麼：它的開關是整個 session 一起開，不能只開一站；隊友的 transcript（對話紀錄檔）放在哪裡沒有文件；fankeel 也沒有需要兩個 agent 中途商量的站。 不補會怎樣：條件沒到就硬接，station 和用量統計讀不到隊友的紀錄，審查者也會和被審查者對話、失去獨立性；所以先放觀察，三個條件都成立再重新判一次。
 state: watch
 link: hooks/agent-end.js
 group: Agent Teams 的開放條件

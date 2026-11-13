@@ -33,7 +33,8 @@ function project() {
   return dir;
 }
 
-const entry = (dir, claims) => lib.add(dir, { label: 'c', title: 'claims', description: 'claims', state: 'ready', body: claims + PAD });
+// The title and description are in the 2026-11-13 shape, so the only problems are the claims'.
+const entry = (dir, claims) => lib.add(dir, { label: 'c', title: '計數｜待核對', description: '現在：條目裡寫了數字。 缺什麼：要跟樹上的數目對。 不補會怎樣：數字過期沒人發現。', state: 'ready', body: claims + PAD });
 const kinds = (dir) => check.check(dir).problems.map((p) => p.file + ' ' + p.kind);
 
 test('refs: and count: lines the tree agrees with pass', () => {

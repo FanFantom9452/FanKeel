@@ -16,6 +16,9 @@ const tmp = require('./tmp.js');
 const ORIENT = path.join(__dirname, '..', 'scripts', 'orient.js');
 // An open entry's body is at least 200 characters (lib/todo.js MIN_BODY_CHARS).
 const BODY = 'b'.repeat(200);
+// An open entry's title is 對象｜狀態 and its description has the three parts,
+// or todo-check reports no bar title / no gap (docs/99-archive/2026-11-13-todo-gap-design.md §2).
+const GAP = (now) => '現在：' + now + ' 缺什麼：還沒做。 不補會怎樣：一直開著。';
 
 function root() {
   const dir = tmp('fankeel-todofolder-');
@@ -36,7 +39,7 @@ const warnings = (dir) => check.check(path.join(dir, 'TODO.md')).warnings;
 
 test('with a todo folder the folder alone is clean, and a root TODO.md is refused', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'one', description: 'first — [a.md](docs/a.md).', state: 'ready', body: BODY });
+  lib.add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false);
   assert.deepEqual(kinds(dir), []);
   assert.deepEqual(check.check(dir).problems, [], 'a directory is checked the same as its TODO.md path');
@@ -50,7 +53,7 @@ test('with a todo folder the folder alone is clean, and a root TODO.md is refuse
 
 test('--migrate on a folder root says nothing to migrate, and still checks', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'one', description: 'first — [a.md](docs/a.md).', state: 'ready', body: BODY });
+  lib.add(dir, { label: 'a', title: '條目｜一', description: GAP('first — [a.md](docs/a.md).'), state: 'ready', body: BODY });
   const out = check.main(['--root', dir, '--migrate']);
   assert.match(out.text, /^fankeel todo-check --migrate: nothing to migrate - .* is a folder of entries, not a TODO\.md\./);
   assert.equal(out.ok, true);
@@ -58,9 +61,9 @@ test('--migrate on a folder root says nothing to migrate, and still checks', () 
 
 test('an open entry under 200 characters is a thin body warning, never a problem; a done one raises none', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'thin', description: 'thin one', state: 'decision', body: 'b'.repeat(199) });
-  lib.add(dir, { label: 'a', title: 'full', description: 'full one', state: 'decision', body: BODY });
-  lib.add(dir, { label: 'a', title: 'shut', description: 'shut one', state: 'ready' });
+  lib.add(dir, { label: 'a', title: '條目｜thin', description: GAP('thin one'), state: 'decision', body: 'b'.repeat(199) });
+  lib.add(dir, { label: 'a', title: '條目｜full', description: GAP('full one'), state: 'decision', body: BODY });
+  lib.add(dir, { label: 'a', title: '條目｜shut', description: GAP('shut one'), state: 'ready' });
   lib.close(dir, 'a-3', { sha: 'abcdef1', at: '2026-09-29' });
   assert.deepEqual(problems(dir), []);
   const got = warnings(dir);
@@ -76,6 +79,7 @@ test('an open entry under 200 characters is a thin body warning, never a problem
 // and the description again: 來源…, 要做成…, 完成條件…. Those three
 // paragraphs and a repeat of the description do not count as a reason.
 const DESC = 'ab.sh 改成在 worktree 裡 commit profile（pin.sh）；修好的 script 還沒重跑，重跑要核准約 30 美元';
+const GAP_DESC = GAP(DESC);
 const FROM = '來源：根目錄 TODO.md 第 89 行的條目（2026-09-26 記），改成逐條的 todo 檔，讓它被 todo-check 與 station 讀到，而不是只躺在根目錄一份沒人讀的清單裡。';
 const MAKE = '要做成：' + DESC;
 const DONE = '完成條件：條目所述的事做完，或查證後確認不必做；結果與證據，也就是（指令輸出、commit sha 或不做的理由）寫回這個檔案的正文，再用 todo.js done 結案。';
@@ -111,8 +115,8 @@ test('a template head in the middle of a paragraph does not drop it', () => {
 
 test('an open entry with only the template is warned as no reason, not failed', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'template only', description: DESC, state: 'decision', body: TEMPLATE });
-  lib.add(dir, { label: 'a', title: 'with a reason', description: 'has one', state: 'decision', body: TEMPLATE + '\n\n' + 'why '.repeat(60) });
+  lib.add(dir, { label: 'a', title: '條目｜只有範本', description: GAP_DESC, state: 'decision', body: TEMPLATE });
+  lib.add(dir, { label: 'a', title: '條目｜有原因', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'why '.repeat(60) });
   assert.deepEqual(problems(dir), []);
   assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
   assert.match(warnings(dir)[0].detail, /^0 characters of reason/);
@@ -120,15 +124,15 @@ test('an open entry with only the template is warned as no reason, not failed', 
 
 test('the reason threshold is 200 characters: 199 is warned, 200 is clean', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'short', description: DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(199) });
-  lib.add(dir, { label: 'a', title: 'enough', description: DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(200) });
+  lib.add(dir, { label: 'a', title: '條目｜短', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(199) });
+  lib.add(dir, { label: 'a', title: '條目｜夠', description: GAP_DESC, state: 'decision', body: TEMPLATE + '\n\n' + 'r'.repeat(200) });
   assert.deepEqual(warnings(dir).map((p) => p.file + ' ' + p.kind), ['docs/todo/a-1.md no reason']);
   assert.match(warnings(dir)[0].detail, /^199 characters of reason/);
 });
 
 test('a done entry whose body is only the template raises no finding', () => {
   const dir = root();
-  lib.add(dir, { label: 'a', title: 'shut', description: DESC, state: 'ready', body: TEMPLATE });
+  lib.add(dir, { label: 'a', title: '條目｜關了', description: GAP_DESC, state: 'ready', body: TEMPLATE });
   lib.close(dir, 'a-1', { sha: 'abcdef1', at: '2026-09-29' });
   assert.deepEqual(problems(dir), []);
 });
@@ -183,15 +187,15 @@ test('in folder mode Needs a decision is ordered by each file\'s last commit @sl
 
 test('orient\'s todo: block in folder mode names the folder and every id it offers', () => {
   const dir = root();
-  lib.add(dir, { label: 'r', title: 'ready', description: 'ready one', state: 'ready', body: BODY });
-  lib.add(dir, { label: 'q', title: 'question', description: 'a question', state: 'decision', body: BODY });
+  lib.add(dir, { label: 'r', title: '可做｜ready', description: GAP('ready one'), state: 'ready', body: BODY });
+  lib.add(dir, { label: 'q', title: '問題｜待回答', description: GAP('a question'), state: 'decision', body: BODY });
   // A repository, so orient reads dir as the one project rather than docs/ inside it.
   git(dir, ['init', '-q']);
   const out = execFileSync(process.execPath, [ORIENT, '--root', dir], { encoding: 'utf8', cwd: dir });
   assert.match(out, /^todo: docs\/todo\/$/m);
   assert.match(out, /^ {2}Ready 1$/m);
-  assert.match(out, /^ {4}\[r-1\] ready$/m);
-  assert.match(out, /^ {4}\[q-1\] 〔q〕a question$/m);
+  assert.match(out, /^ {4}\[r-1\] 可做｜ready$/m);
+  assert.match(out, /^ {4}\[q-1\] (〔q〕)?問題｜待回答$/m);
   assert.match(out, /--todo <id>/);
 });
 

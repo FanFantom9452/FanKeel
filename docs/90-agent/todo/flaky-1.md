@@ -1,7 +1,7 @@
 ---
 label: flaky
-title: reviewcheck 偶發失敗
-description: reviewcheck.test.js「the three tables…」在乾淨 worktree 的整套測試失敗一次（12.7 秒），單跑 3/3 綠。
+title: 測試｜reviewcheck 偶發紅
+description: 現在：reviewcheck.test.js 的「the three tables…」在整套測試（全部測試一起跑）裡失敗過一次，單獨跑都是綠的；10-16 在安靜的機器上連跑整套三次也沒重現。 缺什麼：失敗那次沒留下錯誤訊息，原因查不到；幾次紅燈都出在好幾套測試同時跑的時候。 不補會怎樣：整套偶爾會紅，每次都得重跑才知道是不是真的壞了，測試的時間假設太緊這類問題也一直找不出來。
 state: watch
 group: 整套再紅一次
 timing: if: 整套測試再出現一次重跑不見的失敗

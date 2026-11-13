@@ -43,6 +43,9 @@
         'pp.noList': 'This project keeps no TODO entries.',
         'pp.landedList': 'Recent landings',
         'pp.noLanded': 'Nothing has landed yet.',
+        'pp.gapNow': 'Now',
+        'pp.gapMissing': 'Missing',
+        'pp.gapCost': 'If left',
     };
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function loc(key, zh, vars) {
@@ -156,6 +159,16 @@
                     + '</span></li>';
             }).join('') + '</ul>' : '<p class="an-empty">' + loc('pp.noStages', '這個專案還沒有哪一站頭尾都有計時。') + '</p>') + '</section>';
     }
+    // The three parts `todoOf` split the description into (`gap`, lib/todo.js gapOf), under the title:
+    // the marker as <dt>, the text as <dd>, the cost row bold (mockup .fankeel/build/2026-11-13-todo-gap/mockup.html).
+    function code(s) { return esc(plain(s)).replace(/`([^`]+)`/g, '<code>$1</code>'); }
+    function gapHtml(g) {
+        var row = function (cls, label, text) { return '<div class="' + cls + '"><dt>' + label + '</dt><dd>' + code(text) + '</dd></div>'; };
+        return '<dl class="tg todo-gap" data-block="todo-gap">'
+            + row('tg-r', loc('pp.gapNow', '現在'), g.now)
+            + row('tg-r', loc('pp.gapMissing', '缺什麼'), g.gap)
+            + row('tg-r tg-risk', loc('pp.gapCost', '不補會怎樣'), g.cost) + '</dl>';
+    }
     function todoHtml(open, focus) {
         var by = {};
         STATES.forEach(function (s) { by[s] = []; });
@@ -174,7 +187,7 @@
                 + (rows.length ? '<ul class="tl">' + rows.map(function (x) {
                     var id = x.id ? ' id="todo-' + esc(x.id) + '"' : '';
                     return '<li' + id + (hit && x === hit ? ' aria-current="true"' : '') + '><div class="tr"><span class="tr-lb">' + esc(x.label || '') + '</span>'
-                        + '<span class="tr-tx"><b>' + esc(plain(x.title)) + '</b>' + (x.description ? '<span class="tr-cd">' + esc(plain(x.description)) + '</span>' : '')
+                        + '<span class="tr-tx"><b>' + esc(plain(x.title)) + '</b>' + (x.gap ? gapHtml(x.gap) : x.description ? '<span class="tr-cd">' + esc(plain(x.description)) + '</span>' : '')
                         + (x.condition ? '<span class="tr-cd">' + esc(plain(x.condition)) + '</span>' : '') + '</span>'
                         + (x.dueAt ? '<span class="tr-due' + (x.due ? ' soon' : '') + '">' + esc(loc('pp.dueOn', '{d} 到期', { d: kit().localDay(x.dueAt).slice(5) })) + '</span>' : '<span></span>')
                         + '</div></li>';

@@ -1,7 +1,7 @@
 ---
 label: explain
-title: 發版時做講解影片
-description: Karpathy 的第四層：為題目做 3Blue1Brown 風格的講解影片，旁白用本機免費 TTS；先放 Watch
+title: 講解影片｜等發版需要時再做
+description: 現在：Karpathy 四層做法的第四層，是為題目做 3Blue1Brown 風格的講解影片，旁白用本機免費的 TTS（文字轉語音）；2026-10-05 決定先放 Watch，因為每個任務都做一條成本太高。 缺什麼：還沒真的做過一條；原本的錄影腳本 tour-record.js 已在 11-02 移除，要用時先看 tour-2 那一條。 不補會怎樣：不知道做一條影片要花多少時間與錢，就沒辦法決定要不要把它變成發版的固定流程。
 state: watch
 link: docs/90-agent/reference/station.md
 group: 需要講解影片

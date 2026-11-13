@@ -1,7 +1,7 @@
 ---
 label: quota
-title: plan、audit 交站 agent 驗收
-description: 2026-11-11 依三份判決把 stage.agents 改成 survey,plan,build,verify,audit、判官維持 fable；一週後量數字決定留或退回
+title: 額度｜站 agent 新設定待驗收
+description: 現在：2026-11-11 因為額度燒得快，`stage.agents`（哪些階段交給獨立 agent 跑）改成 survey、plan、build、verify、audit，判官維持 fable。 缺什麼：一份量測結果，比對 plan 和 audit 站的花費、主對話回合數是否達到改前訂好的門檻，例如 plan 站中位總花費不超過 $3.9。 不補會怎樣：不知道新設定是真的省還是更貴，該留著還是退回 survey、build、verify 沒有依據。
 state: watch
 link: .fankeel/profile.json
 group: 額度與站 agent

@@ -1,7 +1,7 @@
 ---
 label: flaky
-title: station 加入測試偶發失敗
-description: joining serve() 的 roots.json 測試在 10-22 整套跑紅一次，單檔連跑 8 次都綠，原因未明
+title: station｜加入測試偶發紅
+description: 現在：station-serve.test.js 的「a joining serve() writes its own leads into roots.json」（第二個 station 加入時，要把自己的資料寫進 roots.json）10-22 在整套測試紅過一次，單檔連跑 8 次都綠。 缺什麼：原因只有兩個推測：500ms 的 health 探測（問 station 還活著沒）在負載下拿到錯誤、被判成死掉，或寫 roots.json 的錯誤被吞掉；斷言訊息已改成會印出細節，等下次再紅時讀。 不補會怎樣：整套偶爾會紅，兩種可能的原因都還沒修。
 state: watch
 link: tests/station-serve.test.js
 group: 整套再紅一次

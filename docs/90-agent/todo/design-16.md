@@ -1,7 +1,7 @@
 ---
 label: design
-title: 三種設定並排畫同一張示意頁
-description: 同一個畫面用 Opus 5.5 medium、Opus 5.5 high、Fable 5.2 medium 各畫一張並排給使用者挑，決定 design 關要不要長期調高 effort 或換模型 — [skills/fankeel-design/SKILL.md](skills/fankeel-design/SKILL.md).
+title: design 模型｜等用量重置比較
+description: 現在：design 關（畫示意頁的階段）目前用 Opus 5.5 medium；使用者選了做一次並排比較，但要等 design 規則改完，而且每週用量重置（11-12 時七天額度已用 91%）。 缺什麼：用 Opus 5.5 medium、Opus 5.5 high、Fable 5.2 medium 各畫同一個畫面的示意頁，並排給使用者挑。 不補會怎樣：無從判斷 design 關該不該長期調高 effort（思考力度）或換模型，示意頁的品質停在現況。
 state: blocked
 link: skills/fankeel-design/SKILL.md
 group: design 規則改完

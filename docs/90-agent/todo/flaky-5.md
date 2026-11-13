@@ -1,7 +1,7 @@
 ---
 label: flaky
-title: serve 測試整套負載下偶發失敗
-description: serve.test.js 的 probe 與 health 測試在整套測試中失敗三次（10-16，兩次 --fast、一次整套），單跑都是 13/13 綠。
+title: 測試｜serve 整套下偶發紅
+description: 現在：serve.test.js 的 probe 與 health 測試（檢查 station 伺服器有沒有在跑、有沒有回應）10-16 在整套測試裡紅了三次，同一個檔單獨跑每次都是 13 過 0 失敗。 缺什麼：還不知道原因；這些測試用 300 到 500 毫秒的 HTTP 逾時，比較像整套負載下計時太緊，或和當時開著的監控站（127.0.0.1:28888）撞到。 不補會怎樣：整套偶爾會紅，每次都得重跑才知道是不是真的壞了，計時的問題也一直沒修。
 state: watch
 link: tests/serve.test.js
 group: 整套再紅一次

@@ -18,6 +18,10 @@ const BODY = 'From the station, 2026-10-02: a question raised in the middle of a
     + 'Done when the change lands and this entry is closed by the sha that landed it.';
 
 const SID = 'eeeeeeee-7777-4777-8777-777777777777';
+// 記成 TODO's text in the 2026-11-13 shape: group A's fromLine takes what is before 現在： as the
+// title and from 現在： on as the description; a line without it is refused with todo-check's no gap.
+const GAP = '現在：表單送來一個問題。 缺什麼：還沒有人回答。 不補會怎樣：問題會被忘掉。';
+const FORM = (what) => '〔station〕station｜' + what + ' ' + GAP;
 
 function fixture() {
     const base = tmp('fankeel-station-todofiles-');
@@ -31,8 +35,8 @@ function fixture() {
     fs.writeFileSync(path.join(r1, 'docs', 'station.md'), '# station\n');
     fs.writeFileSync(path.join(r1, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [
         { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));
-    lib.add(r1, { label: 'a', title: 'one', description: 'first — [station.md](docs/station.md).', state: 'ready', body: BODY });
-    lib.add(r1, { label: 'a', title: 'two', description: 'second', state: 'decision', body: BODY });
+    lib.add(r1, { label: 'a', title: '條目｜一', description: GAP + ' — [station.md](docs/station.md).', state: 'ready', body: BODY });
+    lib.add(r1, { label: 'a', title: '條目｜二', description: GAP, state: 'decision', body: BODY });
     lib.add(r1, { label: 'b', title: 'three', description: 'third', state: 'ready', body: BODY });
     lib.close(r1, 'b-1', { sha: 'abcdef1', session: SID, at: '2026-09-29' });
     fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
@@ -78,14 +82,19 @@ test('POST /todo in folder mode writes an entry file with its body and no TODO.m
         const post = (o) => request(s.url + 'todo', new URLSearchParams(Object.assign({ nonce, root: f.r1, id: SID }, o)).toString());
         const dir = path.join(f.r1, 'docs', 'todo');
         const before = fs.readdirSync(dir).sort();
-        const dead = await post({ text: 'x', link: 'docs/nope.md', body: BODY });
+        const dead = await post({ text: FORM('死連結'), link: 'docs/nope.md', body: BODY });
         assert.deepEqual([dead.status, dead.text.startsWith('dead link — docs/nope.md')], [400, true]);
         assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a refused entry leaves no file');
-        const ok = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: BODY });
-        assert.equal(ok.status, 201);
+        const plain = await post({ text: '〔station〕a new question', link: 'docs/station.md', body: BODY });
+        assert.equal(plain.status, 400);
+        assert.ok(plain.text.startsWith('no gap — the description needs 現在：'), plain.text);
+        assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a plain line leaves no file');
+        const ok = await post({ text: FORM('一個新問題'), link: 'docs/station.md', body: BODY });
+        assert.equal(ok.status, 201, ok.text);
         assert.equal(ok.text.trim(), 'station-1');
         const made = lib.parse(fs.readFileSync(path.join(dir, 'station-1.md'), 'utf8'));
         assert.deepEqual([made.label, made.state, made.link, made.body], ['station', 'decision', 'docs/station.md', BODY]);
+        assert.deepEqual([made.title, made.description], ['station｜一個新問題', GAP]);
         assert.equal(fs.existsSync(path.join(f.r1, 'TODO.md')), false, 'no TODO.md is written');
     } finally {
         s.close();
