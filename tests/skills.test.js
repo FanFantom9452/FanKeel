@@ -1473,3 +1473,13 @@ test('build and verify name --render, and neither names a skip ruling', () => {
 test('the patrol reads an entry body that says it landed as waiting, not do now', () => {
   assert.match(read('fankeel-survey'), /its last dated record: one that says its work landed and only a later re-measure or event is left is `waiting on` that date or event/);
 });
+
+// wait-1: the red stop is the one place the land skill tells a controller to
+// wait on a neighbour; without `wait.js --for` there, nothing wakes it.
+test('fankeel-land: the red stop runs wait.js --for in the background', () => {
+  const para = read('fankeel-land').split(/\r?\n\r?\n/).find((p) => p.startsWith('Per `owned by <id8>'));
+  assert.ok(para, 'the red stop paragraph is gone');
+  const flat = para.replace(/\s+/g, ' ');
+  assert.match(flat, /scripts\/wait\.js --for <id8>/);
+  assert.match(flat, /run_in_background/);
+});

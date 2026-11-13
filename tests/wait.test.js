@@ -181,3 +181,20 @@ test('--for with a --branch that does not resolve says it will not wake on a mov
   const ok = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
   assert.doesNotMatch(ok.stdout, /not readable/);
 });
+
+// wait-1: liveness that can be read — this session's own liveness file names
+// MINE under a running pid (lib/live.js readLive) — with the neighbour absent
+// from it is `gone`, not live, even though its entry is still active.
+test('--for a neighbour still active whose process is gone ends exit 0, is gone, and clears waitingFor', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const cfg = mkTmp('fankeel-wait-cfg-');
+  fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(cfg, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: MINE }));
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '5']),
+    { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: first task \(bbbbbbbb\) is gone — rerun the suite/);
+  assert.equal(entryOf(root, MINE).waitingFor, undefined);
+});
