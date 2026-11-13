@@ -1,7 +1,7 @@
 ---
 label: survey
 title: survey｜graphify 還不能接
-description: 現在：graphify（把程式碼建成關係圖來查的外部工具）可以接成 survey 的查詢工具，但獨立實測沒有穩定省錢。缺什麼：它的 PreToolUse hook（工具執行前先跑的檢查）會擋 Read，和 fankeel 的 guard 衝突；在 Windows 上它的 hook 還會靜默失效（它的 issue #140），兩件都還沒解決。不補會怎樣：專案大到 grep 加 read 找不到跨檔關係時，沒有別的查法可用。
+description: 現在：graphify（把程式碼建成關係圖來查的外部工具）可以接成 survey 的查詢工具，但獨立實測沒有穩定省錢。缺什麼：它的 PreToolUse hook（工具執行前先跑的檢查）會擋 Read，和 fankeel 的 guard 衝突；在 Windows 上它的 hook 還會靜默失效（它的 issue #140），兩件都還沒解決。不補會怎樣：專案大到 grep 加 read 找不到跨檔關係時，survey 還接不上 graphify 這個查詢工具。
 state: watch
 link: scripts/survey.js
 group: 程式碼大到要查結構
