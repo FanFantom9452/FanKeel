@@ -24,17 +24,17 @@
 | build | 2026-11-13 | 37m | 31k tok | [build.md](build.md) |
 | verify | 2026-11-13 | 15m | 6k tok | [verify.md](verify.md) |
 | audit | 2026-11-13 | 1m | 5k tok | [audit.md](audit.md) |
-| land | 2026-11-13 | 56m | 29k tok | [land.md](land.md) |
+| land | 2026-11-13 | 56m | 33k tok | [land.md](land.md) |
 
 ## 攔截
 
-- 共 27 次
+- 共 29 次
 - guard merge：5 次
 - gate preanswer：4 次
 - guard one-await：4 次
+- stop idle-stage：4 次
 - budget other：3 次
-- stop idle-stage：3 次
-- guard delete：2 次
+- guard delete：3 次
 - guard read-only-agent：2 次
 - gate gate19-format：1 次
 - gate unchanged：1 次
