@@ -2012,7 +2012,7 @@ const USAGE = [
     '  intends <plan-or-design>...       the files they name become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
     '  todo --drop <entry-id>            this task no longer closes that TODO entry',
-    '  down                              stand the task down; never deletes',
+    '  down [--force]                    stand the task down; never deletes; refuses while a live waiter exists',
     '  adopt <session-id>                take another entry over, standing it down',
     '  take <session-id> "<part>"        record that this session took that part of its work;',
     '                                    it shows on the also-in-progress line of that session',

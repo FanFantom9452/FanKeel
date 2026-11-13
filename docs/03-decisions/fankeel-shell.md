@@ -41,8 +41,12 @@ Two people describe one job two ways — "colour ramp" and "fix 7d" — and an
 identity check on the name sees two unrelated tasks. The file is what actually
 gets overwritten, so declared `scope` is what gets compared.
 
-Staleness (12 hours) softens a claim and never withdraws it: it writes nothing,
-deactivates nothing, and is an observation about age offered to the reader. If
+Staleness (12 hours) softens a claim and never withdraws it in `guard.js` and
+`carry.js`: it writes nothing, deactivates nothing, and is an observation about
+age offered to the reader. The badge, collisions, `task.js show` and `intends`
+readers are the exception: they drop an entry whose liveness is unmeasurable
+and that is stale over 12 hours (`presumedGone`, `lib/live.js:178`), still
+writing nothing. If
 the owning session comes back, its next prompt refreshes `updated` and it stops
 being stale; nothing had to be repaired because nothing was broken.
 

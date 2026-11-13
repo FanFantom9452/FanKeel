@@ -28,7 +28,7 @@ A zombie neighbour (an entry whose liveness cannot be measured, `lib/live.js`
      `task.js clear <id> --force` line and does not treat it as a release.
    - `1` no such session (mine or theirs).
 2. **The marker, on the waiter's own entry** (invariant 1 forbids writing the
-   holder's). `wait.js --for` writes `waitingFor: { session, why, since }` on
+   holder's). `wait.js --for` writes `waitingFor: { session, why, since, pid }` (`waitersOn` filters on `pid`, `lib/registry.js:1148`) on
    its own entry through `registry.update` at start (`--why <text>`, default
    `red on main`) and removes it on every exit. It is the one write wait.js
    makes; `--path` mode still writes nothing.

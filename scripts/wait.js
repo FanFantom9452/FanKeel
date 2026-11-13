@@ -131,7 +131,7 @@ function resolveFor(root, given) {
 }
 
 function headOf(root, branch) {
-    const r = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', branch + '^{commit}'], { encoding: 'utf8' });
+    const r = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', branch + '^{commit}'], { encoding: 'utf8', windowsHide: true });
     return r.status === 0 ? r.stdout.trim() : null;
 }
 

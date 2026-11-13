@@ -45,7 +45,7 @@ node <plugin>/scripts/task.js guard   ask|deny|off --session <id>
 node <plugin>/scripts/task.js route   "build,verify" --session <id>
 node <plugin>/scripts/task.js intends <plan-or-design> --session <id>
 node <plugin>/scripts/task.js profile show | set <key> <value> [--project|--default] | suggest
-node <plugin>/scripts/task.js down    --session <id>
+node <plugin>/scripts/task.js down    --session <id> [--force]
 node <plugin>/scripts/task.js adopt   <other-session-id> --session <id>
 node <plugin>/scripts/task.js clear   <session-id> [--force] --session <id>
 node <plugin>/scripts/task.js release <session-id> <path>... --session <id>
@@ -317,7 +317,7 @@ A note is for a dead end or a decision inside the task, never for a TODO.
 Run `task.js show --session <id>`, which lists this session's entry and every
 other live one — and first, under `handed off`, any entry passed on with `task.js next --handoff`, live or not. Add `--all` for the registry itself: every entry the directory
 holds, stood down included, newest first, with the stage each reached and what it
-cost.
+cost. Plain `show` hides presumedGone ones (unmeasurable, over 12 h stale).
 
 For every registry on the machine rather than this one, the station. The
 `/fankeel` prompt opens it; its `station:` line names the url — say it on a line of its own, never before CJK text or 全形標點.
@@ -417,8 +417,8 @@ Then ask, with these options and no others:
 | **Carry on** | This session already owns an active task. Nothing to write. |
 | **Start** | Ask for a one-line `task`. Pass `--project` only when the root holds more than one project — the registry root is a legitimate project, and a session opened inside one already implies it. Then `task.js start`. |
 | **Adopt** | When `task.js show` prints `handed off`, this is option one, its label naming the task (`Adopt：<task>`) — still a question, never adopted unasked. `task.js adopt <other-session-id>`, which copies the task over and stands the source down in one run. From a **stale** entry, offer it plainly. From a **live** one, confirm first with the other session named — that is exactly the case this registry exists to make visible. |
-| **Stand down** | `task.js down`. Ask first whether anything in `notes` belongs somewhere more durable; the script prints them, and they die with the task. |
-| **Clear out** | List the stale entries with their ages, let the user pick, then `task.js clear <that id>` for each one picked — `down` prints text addressed to the owner about notes that are not the caller's, which `clear` does not. Never for ones they did not pick. |
+| **Stand down** | `task.js down` (refuses while a live neighbour waits via `wait.js --for`; `--force` overrides). Ask first if any `notes` belong somewhere durable; they die with the task. |
+| **Clear out** | `show --all` with ages, user picks, then `task.js clear <id>` per pick only; unlike `down`, `clear` prints no owner-addressed notes. |
 
 Every one of these ends by saying what changed and offering the next step. Do not
 finish a `/fankeel` turn with a bare confirmation.
