@@ -31,7 +31,8 @@ const reap = require('../lib/reap.js');
 const { removeSessionTmp } = require('../lib/scratch.js');
 const { run, parse } = require('../lib/hook.js');
 
-// `spend[stage]` carries the parent's own `{requests, models}` and, when agents
+// `spend[stage]` carries the parent's own `{requests, models}` — and its
+// `effort` where the transcript said one (spend-7) — and, when agents
 // ran in that stage, a `subagents` sub-object of that same pair — the two fields
 // pricing needs, and not the `agents` count or the `wallMs` that
 // `usage.subagents` also carries for the whole session. The two are kept apart rather
@@ -42,7 +43,7 @@ const { run, parse } = require('../lib/hook.js');
 // A stage where only agents ran still gets an entry, with a zero parent, so
 // that `registry.spendOf` — which asks for `models` — finds it rather than
 // dropping the stage's whole cost.
-function stageSpend(usage) {
+function stageSpend(usage, efforts) {
     // Both sides are read for keys rather than for presence. `summarise`
     // allocates its `stages` object before the per-request loop, so
     // `usage.stages` is `{}` — present, and truthy — when windows were given
@@ -68,7 +69,36 @@ function stageSpend(usage) {
         const at = spend[stage] || (spend[stage] = { requests: 0, models: {} });
         at.subagents = { requests: bucket.requests, models: bucket.models };
     }
+    // spend-7: the main session's effort in that stage, beside its models,
+    // so scripts/spend.js --main can group ended tasks by model and effort.
+    // Only where the transcript said one: an entry that never did keeps
+    // the shape every reader already expects.
+    for (const stage of Object.keys(spend)) {
+        const said = efforts && efforts[stage];
+        if (typeof said === 'string' && said) spend[stage].effort = said;
+    }
     return spend;
+}
+
+// spend-7: the effort the main session ran at in each stage window — the
+// last one an assistant line of its own carried there. Claude Code stamps
+// `effort` at the top level of every assistant line (lib/usage.js
+// `summarise` reads the same field), but `summariseTree` hands back only
+// `{ model, usage }`, so it is read here off the entries this hook already
+// has. An agent's sidechain line is not the main session's, and a line
+// with no timestamp cannot be placed in a window.
+function effortsOf(entries, windows) {
+    const out = {};
+    if (!Array.isArray(entries) || !Array.isArray(windows) || !windows.length) return out;
+    for (const e of entries) {
+        if (!e || e.type !== 'assistant' || e.isSidechain === true) continue;
+        if (typeof e.effort !== 'string' || !e.effort) continue;
+        const at = typeof e.timestamp === 'string' ? Date.parse(e.timestamp) : NaN;
+        if (!Number.isFinite(at)) continue;
+        const w = windows.find((x) => at >= x.from && at < x.to);
+        if (w) out[w.stage] = e.effort;
+    }
+    return out;
 }
 
 // leave-1 (docs/90-agent/judgements/2026-11-05-slim-quality-away-stops-review.md):
@@ -104,7 +134,7 @@ function main(raw) {
                 if (seen) {
                     if (seen.model) d.model = seen.model;
                     d.usage = seen.usage;
-                    const spend = stageSpend(seen.usage);
+                    const spend = stageSpend(seen.usage, effortsOf(entries, windows));
                     if (spend) d.spend = spend;
                     // `d.usage` and `seen.usage` are the same object, so these
                     // deletes remove `stages` from both — but `d.spend` is an
