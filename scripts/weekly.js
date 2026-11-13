@@ -19,6 +19,7 @@ const { collect, defaultRange } = require('../lib/weekly-collect.js');
 const { render, guard, guardData, shapeHits, archiveOf, DEFAULT_FACETS } = require('../lib/weekly-render.js');
 const { sessionCost } = require('../lib/session-cost.js');
 const station = require('../lib/station.js');
+const projectList = require('../lib/projects.js');
 const { quotaShare } = require('../assets/station/quota-share.js');
 
 const USAGE = 'usage: weekly.js scan [--since YYYY-MM-DD --until YYYY-MM-DD] [--roots dir1,dir2]\n'
@@ -146,11 +147,21 @@ async function main(argv, opts) {
     if (verb === 'scan') {
         const r = range(f, configDir);
         if (r.error) return usage(r.error);
-        const roots = rootsOf(f, cwd, configDir);
-        if (roots.error) return usage(roots.error);
+        // record-6: `--roots` said on the command line wins; else the project
+        // list beside this registry (lib/projects.js) names the repositories
+        // outright, outside the folder included; else the walk as before.
+        const listed = f.roots ? null : projectList.readProjects(registry.findStateRoot(cwd) || cwd);
+        let candidates;
+        if (listed) {
+            candidates = [...new Set(listed.map((p) => p.path).filter((p) => fs.existsSync(path.join(p, '.git'))).map((p) => p.replace(/\\/g, '/')))].sort();
+        } else {
+            const roots = rootsOf(f, cwd, configDir);
+            if (roots.error) return usage(roots.error);
+            candidates = git.scanRepos(roots.value);
+        }
         const repos = [];
         const failed = [];
-        for (const p of git.scanRepos(roots.value)) {
+        for (const p of candidates) {
             try {
                 const commits = git.countCommits(p, r.since, r.until);
                 if (commits > 0) repos.push({ path: p, name: path.basename(p), commits });

@@ -109,3 +109,65 @@ test('twoRegistries names both registries only when the project, under this one,
     assert.equal(projects.twoRegistries(root, path.join(root, 'Trovara')), null);
     assert.equal(projects.twoRegistries(alpha, root), null);
 });
+
+// Task 3: weekly and the station read the list when there is one, and walk
+// the directories as before when there is none.
+const { main: weekly } = require('../scripts/weekly.js');
+const station = require('../lib/station.js');
+const { makeRepo, lines } = require('./weekly-fixture.js');
+
+const RANGE = ['--since', '2025-12-30', '--until', '2026-01-02'];
+
+async function scan(root, extra) {
+    const out = [];
+    const err = [];
+    const code = await weekly(['scan', ...RANGE, ...extra], { configDir: tmp('fankeel-projects-cfg-'), cwd: root, log: (s) => out.push(String(s)), err: (s) => err.push(String(s)) });
+    assert.equal(code, 0, err.join('\n'));
+    return JSON.parse(out.join('\n')).repos.map((r) => r.name);
+}
+
+// A repo under the root and one outside it; the list, when asked for,
+// names only the outside one.
+function twoRepos(listed) {
+    const root = workspace(null);
+    makeRepo(path.join(root, 'inside'), [{ date: '2025-12-31', subj: 'feat: in', files: { 'a.js': lines(1) } }]);
+    const away = path.join(tmp('fankeel-projects-away-'), 'away');
+    makeRepo(away, [{ date: '2026-01-01', subj: 'feat: away', files: { 'b.js': lines(1) } }]);
+    if (listed) fs.writeFileSync(projects.listPath(root), JSON.stringify({ projects: [{ name: 'away', path: away, purpose: '', kind: 'repo', remote: null }] }));
+    return root;
+}
+
+test('weekly scan reads the list when there is one, outside the root included', async () => {
+    assert.deepEqual(await scan(twoRepos(true), []), ['away']);
+});
+
+test('weekly scan with --roots, or with no list, walks the directories as before', async () => {
+    const listed = twoRepos(true);
+    assert.deepEqual(await scan(listed, ['--roots', listed]), ['inside']);
+    const plain = twoRepos(false);
+    assert.deepEqual(await scan(plain, ['--roots', plain]), ['inside']);
+});
+
+function mapCard(dir) {
+    fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.fankeel', 'map.md'), '# map\n\ndocuments: 3 markdown files — 3 current\n');
+}
+
+test('the station takes its project directories from the list when there is one', () => {
+    const away = tmp('fankeel-projects-away-');
+    mapCard(away);
+    const root = workspace([{ name: 'away', path: away, purpose: '', kind: 'repo', remote: null }]);
+    const model = station.gather({ configDir: tmp('fankeel-projects-cfg-'), roots: [root], details: false });
+    const reg = model.registries.find((r) => !r.gone);
+    assert.ok(Object.keys(reg.profiles).some((k) => path.resolve(k) === path.resolve(away)), Object.keys(reg.profiles).join(', '));
+    assert.ok(reg.docs.some((d) => d.pkey === away.replace(/\\/g, '/')), JSON.stringify(reg.docs.map((d) => d.pkey)));
+});
+
+test('the station with no list walks only the root and the projects its sessions name', () => {
+    const root = workspace(null);
+    mapCard(path.join(root, 'Trovara'));
+    const model = station.gather({ configDir: tmp('fankeel-projects-cfg-'), roots: [root], details: false });
+    const reg = model.registries.find((r) => !r.gone);
+    assert.equal(Object.keys(reg.profiles).length, 1);
+    assert.equal(reg.docs.length, 0);
+});
