@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261113T140853
 source: `docs/90-agent/judgements/2026-11-13-playwright-alternatives.md`
 ---
