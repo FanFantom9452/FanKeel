@@ -1,7 +1,7 @@
 ---
 label: tour
-title: station 導覽之後做回來
-description: 2026-11-02 station 的導覽（#/tour、promo 影片、錄影腳本、測試）整組移除，之後重做一頁更小的；做完 = 左側列有入口、serve 開得出來、有測試、文件寫著
+title: station 導覽｜已移除待重做
+description: 現在：2026-11-02 station 的導覽頁（介紹 station 的那一頁）連同宣傳影片、錄影腳本和測試整組刪掉了，只留下當初的決定紀錄和封存頁；使用者決定先觀察不做。 缺什麼：一頁更小的新導覽：station 左側列有入口、從 serve（在本機開 station 網頁的指令）開得出來、有測試守著、兩份 station 說明文件寫著它做什麼。 不補會怎樣：使用者要對外展示 station 或錄講解影片時，沒有導覽頁可用，只能到那時才從頭重做。
 state: watch
 link: docs/90-agent/reference/station.md
 group: 要對外展示 station
