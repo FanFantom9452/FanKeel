@@ -996,6 +996,11 @@ is corrected by the next one, not by rewriting this.
 | Brief 89 — 影片裡的五個 GitHub repo：哪些對 fankeel 有用？ | [90-agent/judgements/2026-11-13-video-five-repos.md](90-agent/judgements/2026-11-13-video-five-repos.md) — *judged 2026-11-13, fable 5.2* |
 | 1 — AI Engineer Code Summit 2026：哪些做法 fankeel 該借、哪些已經有、哪些不該碰 | [90-agent/judgements/2026-11-13-ai-engineer-summit-2026.md](90-agent/judgements/2026-11-13-ai-engineer-summit-2026.md) — *judged 2026-11-13, fable 5.2* |
 | 2 — 前端完整性從 design 帶到 build：四個方向深挖與 plan 寫不寫 user flow | [90-agent/judgements/2026-11-13-frontend-completeness-chain.md](90-agent/judgements/2026-11-13-frontend-completeness-chain.md) — *judged 2026-11-13, fable 5.2* |
+| Brief 91 — 分析過的外部 repo，要不要一張「哪個、何時、結論」的索引？ | [90-agent/judgements/2026-11-13-analysed-repos-index.md](90-agent/judgements/2026-11-13-analysed-repos-index.md) — *judged 2026-11-13, fable 5.2* |
+| Ask 1 — Home Repo 模式對 fankeel：哪些已經有、哪些值得借、哪些不要 | [90-agent/judgements/2026-11-13-home-repo-pattern.md](90-agent/judgements/2026-11-13-home-repo-pattern.md) — *judged 2026-11-13, fable 5.2* |
+| record: docs/90-agent/judgements/2026-11-13-home-repo-pattern.md | [90-agent/judgements/2026-11-13-home-repo-followup.md](90-agent/judgements/2026-11-13-home-repo-followup.md) — *judged 2026-11-13, fable 5.2* |
+| record: docs/90-agent/judgements/2026-11-13-analysed-repos-index.md | [90-agent/judgements/2026-11-13-analysed-sources-index.md](90-agent/judgements/2026-11-13-analysed-sources-index.md) — *judged 2026-11-13, fable 5.2* |
+| 90 — playwright-alternatives | [90-agent/judgements/2026-11-13-playwright-alternatives.md](90-agent/judgements/2026-11-13-playwright-alternatives.md) — *judged 2026-11-13, fable 5.2* |
 
 ## The five scanners
 
