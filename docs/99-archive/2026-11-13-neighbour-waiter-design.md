@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # A session that waits on a neighbour wakes up
