@@ -1140,7 +1140,7 @@ controller's block in place of the stage's: the brief carries the stage's
 rules and shape, the report and its gate come back as a file under
 `.fankeel/build/` (on `build`, `design`, `plan` and `verify`, a commit request comes back first — on `build` each time
 none of its implementers is still running, never per task — and this session relays it), and the gate is still asked here: this session copies that file's
-gate word for word, and `hooks/gate.js` only checks the copy. The section *A stage agent, behind `stage.agents`* above has how.
+gate word for word, and `hooks/gate.js` checks the copy, adds the four plain lines under it and sends a mended or botched copy as the file's own gate through `updatedInput`. The section *A stage agent, behind `stage.agents`* above has how.
 
 ## Measured in the stage skills, kept here
 

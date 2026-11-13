@@ -21,7 +21,7 @@
 //
 // It substitutes, too, through `updatedInput` with no permission decision:
 // measured on 2026-11-13 in the desktop app under auto mode
-// (docs/90-agent/plans/2026-11-13-gate-first-try-design.md §0), the user
+// (docs/99-archive/2026-11-13-gate-first-try-design.md §0), the user
 // sees the rewritten questions, answers them keyed by the rewritten text,
 // and PostToolUse receives the rewritten input. A stage gate goes out with
 // its report's four plain lines under the first question (lib/plain.js
@@ -462,7 +462,7 @@ function main(raw) {
     // reaches this hook copies the handoff's gate word for word, is a botched
     // copy the file's own questions replace, or is a question of its own.
     // docs/archive/2026-09-19-survey-brain-design.md §6;
-    // docs/90-agent/plans/2026-11-13-gate-first-try-design.md §2.
+    // docs/99-archive/2026-11-13-gate-first-try-design.md §2.
     let gate = null;
     let skip = null;
     let file = null;

@@ -218,7 +218,7 @@ function pageLine(o) {
 // gate that is missing or fails readGate is read once more after
 // GATE_SETTLE_MS; still not, and the line says so instead of saying nothing.
 // It never opens with `questions: `, so nobody parses it as the gate.
-// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §1: the gate's four
+// docs/99-archive/2026-11-13-gate-first-try-design.md §1: the gate's four
 // plain lines are not handed over — hooks/gate.js puts them under the first
 // question in the card (lib/plain.js withPlain), so the controller is told
 // only not to print them.

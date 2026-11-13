@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261113T012037
 judgement: docs/90-agent/judgements/2026-11-13-gate-first-try.md
 ---

@@ -279,7 +279,7 @@ test('option one is a token, so the route decides what it says', () => {
   assert.equal(rulesFor('build', { next: 'verify' }).join(' ').includes(RENDER_TOKENS.nextLabel), false);
 });
 
-// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §2: option one is
+// docs/99-archive/2026-11-13-gate-first-try-design.md §2: option one is
 // injected as the literal label, so the first try has the case right.
 test('option one is the literal label, its case taken from the next stage', () => {
   assert.match(rulesFor('build', { next: 'verify' })[0], /Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it/);
@@ -920,7 +920,7 @@ test('controlFor fills every token it is given, and only survey has one', () => 
   assert.equal(controlling('design', { 'stage.agents': true }), false);
 });
 
-// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §1: hooks/gate.js
+// docs/99-archive/2026-11-13-gate-first-try-design.md §1: hooks/gate.js
 // puts the four plain lines into the question card, so the controller is not
 // told to print them and its output shape has no slot for them.
 test('the controller is told hooks/gate.js puts the plain lines into the card', () => {
