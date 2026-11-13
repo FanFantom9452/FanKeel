@@ -120,9 +120,54 @@ test('two tasks run on two different main sessions sit side by side, one group e
     const { text } = spendMain(['--main', '--root', r]);
     assert.match(text, /^roots \(override\): /);
     assert.match(text, /^2 ended tasks priced, 0 ended with no main-session spend$/m);
-    assert.match(text, /^claude-fable-5-2 · medium\t1\t\$40\.00\t\$40\.00\t\$40\.00$/m);
-    assert.match(text, /^claude-opus-5-5 · medium\topus task\tdddddddd\t2026-11-13\t4\t\$20\.00\t—\t—$/m);
+    assert.match(text, /^claude-fable-5-2 · medium\t1\t\$40\.00\t\$40\.00\t\$40\.00\t0$/m);
+    assert.match(text, /^claude-opus-5-5 · medium\topus task\tdddddddd\t2026-11-13\t4\t\$20\.00\t—\t—\t—$/m);
     assert.ok(!text.includes('still running'), text);
+});
+
+// A finished task at `at` on one model, written under root `r`.
+const endedOn = (r, sid, task, model, at) => registry.writeSession(r, sid, { task, stage: 'land', route: ['land'], active: false,
+    started: at, updated: at, ended: { at, reason: 'clear' },
+    spend: { build: { requests: 2, effort: 'high', models: { [model]: mtok(1_000_000) } } } });
+
+test('an entry that does not parse is counted as unreadable on the --main header, summed across roots', () => {
+    const a = tmp('fankeel-spend-model-');
+    const b = tmp('fankeel-spend-model-');
+    endedOn(a, 'eeeeeeee-1111-4111-8111-111111111111', 'fine', 'claude-opus-5-5', '2026-11-13T10:00:00.000Z');
+    registry.ensureLayout(b);
+    for (const [r, sid] of [[a, 'eeeeeeee-2222-4222-8222-222222222222'], [b, 'eeeeeeee-3333-4333-8333-333333333333']]) {
+        fs.writeFileSync(registry.sessionPath(r, sid), '{"ended": {"at": "2026-11-13');
+    }
+    assert.equal(mainRowsOf([a, b]).unreadable, 2);
+    const { text } = spendMain(['--main', '--root', a]);
+    assert.match(text, /^1 ended tasks priced, 0 ended with no main-session spend, 1 unreadable$/m);
+});
+
+test('a task on a model with no price row flags its group, and the per-task row names the model', () => {
+    const r = tmp('fankeel-spend-model-');
+    endedOn(r, 'ffffffff-1111-4111-8111-111111111111', 'priced', 'claude-opus-5-5', '2026-11-13T10:00:00.000Z');
+    endedOn(r, 'ffffffff-2222-4222-8222-222222222222', 'unknown', 'mystery-model', '2026-11-13T11:00:00.000Z');
+    const { rows } = mainRowsOf([r]);
+    assert.deepEqual(groupsOf(rows).map((g) => [g.key, g.flagged]), [['claude-opus-5-5 · high', 0], ['mystery-model · high', 1]]);
+    const { text } = spendMain(['--main', '--root', r]);
+    assert.match(text, /^model · effort\ttasks\ttotal\tmedian\tmean\tflagged$/m);
+    assert.match(text, /^mystery-model · high\t1\t\$0\.00\t\$0\.00\t\$0\.00\t1$/m);
+    assert.match(text, /^claude-opus-5-5 · high\t1\t\$20\.00\t\$20\.00\t\$20\.00\t0$/m);
+    assert.match(text, /^mystery-model · high\tunknown\tffffffff\t2026-11-13\t2\t\$0\.00\t—\tmystery-model\t—$/m);
+});
+
+test('a model priced at its family\'s nearest rate shows in the per-task estimated column and flags its group', () => {
+    const m = mainOf({ ended: { at: 'x' }, spend: {
+        plan: { requests: 1, models: { 'claude-opus-9-9': mtok(1) } },
+        build: { requests: 1, models: { 'claude-opus-9-9': mtok(1), 'claude-sonnet-9-9': mtok(1) } },
+    } });
+    assert.deepEqual(m.estimated, ['claude-opus-9-9', 'claude-sonnet-9-9']);
+    const r = tmp('fankeel-spend-model-');
+    endedOn(r, 'abababab-1111-4111-8111-111111111111', 'newer opus', 'claude-opus-9-9', '2026-11-13T10:00:00.000Z');
+    const { text } = spendMain(['--main', '--root', r]);
+    assert.match(text, /^model · effort\ttask\tsession\tended\trequests\tmain\talso\tunpriced\testimated$/m);
+    assert.match(text, /^claude-opus-9-9 · high\tnewer opus\tabababab\t2026-11-13\t2\t\$20\.00\t—\t—\tclaude-opus-9-9$/m);
+    assert.match(text, /^claude-opus-9-9 · high\t1\t\$20\.00\t\$20\.00\t\$20\.00\t1$/m);
 });
 
 test('without --main the script prints the old session and bucket tables', () => {

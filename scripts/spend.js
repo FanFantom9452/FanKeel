@@ -11,9 +11,11 @@
 // grouped by model · effort (spend-7), so two tasks run on two different
 // main sessions can be read side by side.
 //
-// A thin wrapper over `lib/spend.js`, which does the pricing: this only
-// resolves the registry roots and prints two tables, one row per session and
-// one per request-count bucket. `--root <dir>` overrides discovery with
+// The default mode is a thin wrapper over `lib/spend.js`, which does the
+// pricing: it only resolves the registry roots and prints two tables, one row
+// per session and one per request-count bucket. `--main` prices each stage
+// through `lib/prices.js` `costOf` and does its grouping here, in this file.
+// Both modes resolve roots the same way. `--root <dir>` overrides discovery with
 // exactly that one root; with none, roots come from `lib/station.js`'s own
 // `discover()` — the same leads, running sessions and remembered
 // `roots.json` the station itself reads, so this table and the station agree
@@ -91,6 +93,7 @@ function mainOf(data) {
     if (!data || !data.ended || !data.spend || typeof data.spend !== 'object' || Array.isArray(data.spend)) return null;
     const weight = new Map();
     const unpriced = new Set();
+    const estimated = new Set();
     let usd = 0;
     let requests = 0;
     for (const stage of Object.keys(data.spend)) {
@@ -101,6 +104,7 @@ function mainOf(data) {
         const cost = prices.costOf(seen.models);
         usd += cost.usd;
         for (const id of cost.unpriced) unpriced.add(id);
+        for (const id of cost.estimated) estimated.add(id);
         for (const [id, t] of Object.entries(seen.models)) {
             const key = bare(id) + ' · ' + effort;
             const out = t && Number.isFinite(t.output) ? t.output : 0;
@@ -109,16 +113,20 @@ function mainOf(data) {
     }
     if (!requests || !weight.size) return null;
     const keys = [...weight.keys()].sort((a, b) => weight.get(b) - weight.get(a) || a.localeCompare(b));
-    return { key: keys[0], also: keys.slice(1), usd, requests, unpriced: [...unpriced].sort() };
+    return { key: keys[0], also: keys.slice(1), usd, requests, unpriced: [...unpriced].sort(), estimated: [...estimated].sort() };
 }
 
 // Every ended task under every root, as a row; `skipped` counts the ended
-// ones mainOf had nothing for, so the table states its own denominator.
+// ones mainOf had nothing for and `unreadable` the entries that did not
+// parse, so the table states its own denominator.
 function mainRowsOf(roots) {
     const rows = [];
     let skipped = 0;
+    let unreadable = 0;
     for (const root of roots || []) {
-        const { entries } = registry.readAll(root, { shelf: true });
+        const read = registry.readAll(root, { shelf: true });
+        unreadable += read.unreadable;
+        const entries = read.entries;
         for (const { sessionId, data } of entries) {
             if (!data || !data.ended) continue;
             const m = mainOf(data);
@@ -135,11 +143,13 @@ function mainRowsOf(roots) {
         }
     }
     rows.sort((a, b) => a.key.localeCompare(b.key) || a.at.localeCompare(b.at));
-    return { rows, skipped };
+    return { rows, skipped, unreadable };
 }
 
 // One group per model · effort: how many tasks, their total, the median and
-// the mean task.
+// the mean task. `flagged` counts the tasks with an unpriced model (priced at
+// $0, so the total understates) or an estimated rate, so such a group is not
+// read as exact.
 function groupsOf(rows) {
     const by = new Map();
     for (const r of rows || []) {
@@ -149,24 +159,27 @@ function groupsOf(rows) {
     return [...by.keys()].sort().map((key) => {
         const list = by.get(key);
         const total = list.reduce((n, r) => n + r.usd, 0);
-        return { key, tasks: list.length, total, median: spend.median(list.map((r) => r.usd)), mean: total / list.length };
+        const flagged = list.filter((r) => r.unpriced.length || r.estimated.length).length;
+        return { key, tasks: list.length, total, median: spend.median(list.map((r) => r.usd)), mean: total / list.length, flagged };
     });
 }
 
 function mainText(roots, via) {
-    const { rows, skipped } = mainRowsOf(roots);
-    const groups = ['model · effort\ttasks\ttotal\tmedian\tmean'];
-    for (const g of groupsOf(rows)) groups.push([g.key, g.tasks, usd(g.total), usd(g.median), usd(g.mean)].join('\t'));
-    const tasks = ['model · effort\ttask\tsession\tended\trequests\tmain\talso\tunpriced'];
+    const { rows, skipped, unreadable } = mainRowsOf(roots);
+    const groups = ['model · effort\ttasks\ttotal\tmedian\tmean\tflagged'];
+    for (const g of groupsOf(rows)) groups.push([g.key, g.tasks, usd(g.total), usd(g.median), usd(g.mean), g.flagged].join('\t'));
+    const tasks = ['model · effort\ttask\tsession\tended\trequests\tmain\talso\tunpriced\testimated'];
     for (const r of rows) {
         tasks.push([
             r.key, r.task, r.sessionId.slice(0, 8), r.at.slice(0, 10) || '—', r.requests, usd(r.usd),
             r.also.length ? r.also.join(', ') : '—',
             r.unpriced.length ? r.unpriced.join(',') : '—',
+            r.estimated.length ? r.estimated.join(',') : '—',
         ].join('\t'));
     }
     return 'roots (' + via + '): ' + (roots.length ? roots.join(', ') : '(none found)') + '\n'
-        + rows.length + ' ended tasks priced, ' + skipped + ' ended with no main-session spend\n\n'
+        + rows.length + ' ended tasks priced, ' + skipped + ' ended with no main-session spend'
+        + (unreadable ? ', ' + unreadable + ' unreadable' : '') + '\n\n'
         + 'main session by model · effort\n' + groups.join('\n') + '\n\n'
         + 'tasks\n' + tasks.join('\n');
 }
