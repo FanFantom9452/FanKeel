@@ -116,6 +116,7 @@ Every plan starts with it:
 **Architecture:** two or three sentences on the approach.
 **Tech Stack:** the versions and libraries that actually constrain the work.
 **Spec:** path to the design this argues from.
+**Planned at:** the short sha of HEAD when the plan is written.
 
 ## Global Constraints
 
@@ -128,6 +129,11 @@ Every plan starts with it:
 `**Spec:**` is read by a script: `ledger.js lint` opens the design it names —
 a bare path or a markdown link, relative to the plan's own directory — and a
 plan with no such line is refused.
+
+`**Planned at:** <sha>` (7 to 40 hex) is the commit the plan's `path:line`s
+were read at. `ledger.js lint` reports a header without it — a plan dated
+before 2026-11-14 by its file name is exempt — and `ledger.js brief` puts a
+line under the brief's title naming the task's Files that changed since.
 
 ## Global Constraints is generated, not remembered
 
@@ -240,6 +246,11 @@ learn the names their neighbours use. An `in-session` task is implemented in the
 session that wrote the plan, which has all of it — the block is still written,
 because which tasks are dispatched can change after the plan is approved and a
 reviewer reads it either way.
+
+A task that draws or changes a screen also carries `**Flows:** F1, F3` — the
+rows of design.md's flow table it walks; a task with no screen writes none.
+`ledger.js lint` prints `flow F3 (<most frequent task>): no task claims it`
+for every row no task claims.
 
 And one line saying whether that implementer is dispatched at all.
 Four alternatives, one of which every task carries:
