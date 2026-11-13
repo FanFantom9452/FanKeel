@@ -298,8 +298,9 @@ nothing else:
   every line in those transcripts carries it. Absent when neither the
   transcript nor any agent transcript could be read; with only the agents
   readable, `requests` is 0, `models` is empty and `model` is not written.
-- `spend` — `{ <stage>: { requests, models, subagents? } }`, one entry per stage
-  that had a request land in it — **not** one per stage the `clock` recorded: a
+- `spend` — `{ <stage>: { requests, models, effort?, subagents? } }`, one entry
+  per stage that had a request land in it (`effort` is the main session's effort
+  in that stage, absent when never recorded) — **not** one per stage the `clock` recorded: a
   window that caught nothing gets no key at all, which is what
   `tests/leave.test.js` asserts where a gate falls between two stages. Bucketed
   from the same single pass over the
