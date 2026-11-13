@@ -159,7 +159,7 @@ test('a corrupt side file stops gen, add and note with code 1 and is left as it 
     for (const argv of [['gen'], ['add', 'github.com/mattpocock/skills', '--judgement', j], ['note', 'github.com/mattpocock/skills', 'hi']]) {
         const r = main(argv.concat('--root', root));
         assert.equal(r.code, 1, argv[0]);
-        assert.match(r.text, /is not valid JSON/);
+        assert.match(r.text, /cannot be read as JSON/);
         assert.equal(fs.readFileSync(file, 'utf8'), broken, argv[0] + ' left the file alone');
     }
 });

@@ -130,7 +130,7 @@ function main(argv) {
         if (cmd === 'backfill') return backfill(root, rest[0], rest.slice(1));
     } catch (e) {
         if (!e.side) throw e;
-        return { code: 1, text: seen.SIDE + ' is not valid JSON: ' + e.message + ' — fix or delete it' };
+        return { code: 1, text: seen.SIDE + ' cannot be read as JSON:' + e.message + ' — fix or delete it' };
     }
     return usage();
 }
