@@ -1,7 +1,7 @@
 ---
 label: land
-title: 實走一次 worktree land
-description: worktree bounded 的新 land 順序還沒有真實任務走過一次
+title: 收尾｜worktree 新順序沒走過
+description: 現在：任務在獨立工作目錄（worktree）裡做完後的收尾（land）順序，文件已改寫並補上漏掉的兩步，但只靠閱讀和鎖住文字的測試驗過。 缺什麼：一個 fk/<id8> 分支的任務照新順序完整收尾，並留下 `task.js land`（記錄任務已收尾的指令）的紀錄。 不補會怎樣：文件和腳本實際的要求若對不上，要等真的收尾、某一步被腳本拒絕時才會發現。
 state: ready
 link: skills/fankeel-land/SKILL.md
 timing: if: 下一個 bounded 以上的任務進到 land

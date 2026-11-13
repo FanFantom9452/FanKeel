@@ -1,7 +1,7 @@
 ---
 label: model
-title: brain 該用 opus 還是 sonnet
-description: fankeel-brain 釘 sonnet，只有 design、plan 改送 opus；同一題 opus brain 對 sonnet brain 的來回次數、花費與缺陷數從沒對照過
+title: 主控 agent｜模型沒對照過
+description: 現在：`fankeel-brain`（替各階段做主控的 agent）固定用 sonnet，只有 design、plan 改送 opus；同一題用 opus 或 sonnet 當主控，來回次數、花費和缺陷數從沒對照過。 缺什麼：同一份計畫、兩邊只差主控模型、各跑至少三次的對照報告；使用者 2026-10-05 判定對照要花兩份錢、不急，先放著觀察。 不補會怎樣：主控該留 sonnet、改 opus 還是按階段分，只能憑零星印象決定。
 state: watch
 link: lib/stages.js
 group: brain 換模型的訊號
