@@ -222,7 +222,7 @@ function stampFinding(planFile, header) {
 function movedSince(root, sha, files) {
     if (!sha || !files.length) return [];
     try {
-        const out = execFileSync('git', ['-C', root, 'diff', '--name-only', sha + '..HEAD', '--', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        const out = execFileSync('git', ['-C', root, 'diff', '--name-only', sha + '..HEAD', '--', ...files], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
         return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     } catch (e) {
         return [];

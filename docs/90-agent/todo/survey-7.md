@@ -3,7 +3,7 @@ label: survey
 title: 看過的外部來源｜索引未做
 description: 現在：分析過的 GitHub repo、影片、文章散在約 160 份判決裡，只有 tiktok-sources.md 四列有表。缺什麼：沒有一張自動產生的「哪個、何時、看到哪版、結論」表，也沒有 sources: 宣告行可查。不補會怎樣：同一個來源會被重複分析，要查看過沒有只能靠記憶或全文搜尋。
 state: ready
-link: docs/90-agent/judgements/2026-11-13-analysed-sources-index.md
+link: lib/seen.js
 ---
 
 來源：docs/90-agent/judgements/2026-11-13-analysed-repos-index.md 與 docs/90-agent/judgements/2026-11-13-analysed-sources-index.md 兩份判決（後者 Summary 第三節是定案設計、第九節是要改的檔）。使用者 2026-11-13 決定不加監控站分頁。

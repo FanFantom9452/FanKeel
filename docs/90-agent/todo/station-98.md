@@ -1,7 +1,7 @@
 ---
 label: station
 title: Enter 選字防護｜三處缺
-description: 現在：assets/station/board-edit.js:719-720 已有輸入法選字防護，測試在 tests/board-edit-client.test.js:158。 缺什麼：assets/station/station.js:1687、assets/station/days-page.js:718、assets/tune/overlay.js:1109 三個文字框的 Enter 處理沒有防護。 不補會怎樣：在 macOS 或 Safari 用注音等輸入法選字按 Enter 時會提早送出；Windows Chrome 選字期間多半回報 Process，低風險。
+description: 現在：看板編輯框已有輸入法選字防護，也有測試。 缺什麼：站台主頁、日程頁、調校浮層三個文字框的 Enter 處理沒有防護。 不補會怎樣：在 macOS 或 Safari 用注音等輸入法選字按 Enter 時會提早送出；Windows Chrome 選字期間多半回報 Process，低風險。
 state: ready
 ---
 

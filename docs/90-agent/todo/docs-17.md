@@ -1,7 +1,7 @@
 ---
 label: docs
 title: 工作區模式｜沒寫成一種選擇
-description: 現在：docs/01-guide/ 沒有這一節，設計只在 lib/registry.js:77-80。缺什麼：沒寫成一種選擇，兩本登記簿也沒有提醒。不補會怎樣：使用者不知道有這種起點，也不知道兩邊 session 互相看不到。
+description: 現在：使用指南沒有這一節，設計只寫在登記簿的程式裡。缺什麼：沒寫成一種選擇，兩本登記簿也沒有提醒。不補會怎樣：使用者不知道有這種起點，也不知道兩邊 session 互相看不到。
 state: ready
 group: home-repo
 stamp: 2026-11-14

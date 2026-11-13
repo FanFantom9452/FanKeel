@@ -62,7 +62,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `sensitive.review` | reviewer 審查時要不要多跑 ## Sensitive lens，確認敏感資料沒寫進去 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `verify.blast` | verify 派對手審查員前，改到的檔被這麼多個檔以上 require／import，就把呼叫者列進簡報（## Blast radius）；off 不算 | `off`，或 1 到 1000 的整數；內建 `10` | 不設，維持內建 |
 | `commit.format` | commit.js 提交前，每則訊息第一行要符合的正規式；不設就不檢查 | 一個 JavaScript 正規式，比對訊息第一行 | 不設 |
-| `weekly.roots` | 週報（/fankeel-weekly）掃描 repo 的根目錄；不設就用 registry root 的上一層 | 逗號分隔的絕對路徑目錄 | 不設；registry 旁有 `.fankeel/projects.json` 時，改讀清單上的專案，不看 `weekly.roots`（見 concepts.md 的「兩種起點」一節） |
+| `weekly.roots` | 週報（/fankeel-weekly）掃描 repo 的根目錄；不設就用 registry root 的上一層 | 逗號分隔的絕對路徑目錄 | 不設 |
 | `weekly.facets` | 週報卡片的面向詞表與各自的受眾；不設就用預設六個 | 逗號分隔的 名稱:受眾，受眾是 general、both 或 tech | 不設 |
 | `prose.style` | 站 agent 與 writer 寫給人看的文字用哪種風格：writer 先結論再附例子、plain 白話短句、sepia 長短句交錯、custom 讀 .fankeel/prose.md | `writer`、`plain`、`sepia`、`custom`；內建 `writer` | 不設，維持內建 |
 | `preanswer.rules` | 預答時硬停的自訂規則：allow 放行某類硬停裡符合的指令片段，stop 加一條額外要停的樣式（stop 優先於 allow）；不設就只有內建四類 | 每行一條 `allow|stop <push|delete|merge|launch> <正規式>` | 不設 |

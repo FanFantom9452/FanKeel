@@ -1,7 +1,7 @@
 ---
 label: audit
 title: audit｜被拒的刪減會重提
-description: 現在：skills/fankeel-audit/SKILL.md 沒有任何被拒提議的紀錄。 缺什麼：使用者拒絕的刪減沒有寫下來，下次 audit 不知道。 不補會怎樣：同一條刪減可能每次 audit 都再提一次；目前沒有證據顯示真的重複發生，優先序低。
+description: 現在：審查技能的 SKILL.md 沒有任何被拒提議的紀錄。 缺什麼：使用者拒絕的刪減沒有寫下來，下次 audit 不知道。 不補會怎樣：同一條刪減可能每次 audit 都再提一次；目前沒有證據顯示真的重複發生，優先序低。
 state: ready
 ---
 

@@ -1,7 +1,7 @@
 ---
 label: record
 title: 專案清單｜沒有宣告的路徑地圖
-description: 現在：登記簿只認自己資料夾底下的專案，資料夾以外的 project 印 outside 後被丟掉（lib/docs.js:329）。缺什麼：沒有宣告專案名與路徑的清單。不補會怎樣：跨資料夾的專案沒法用名字開，weekly 與 station 只能掃描。
+description: 現在：登記簿只認自己資料夾底下的專案，資料夾以外的 project 印 outside 後被丟掉。缺什麼：沒有宣告專案名與路徑的清單。不補會怎樣：跨資料夾的專案沒法用名字開，weekly 與 station 只能掃描。
 state: ready
 group: home-repo
 stamp: 2026-11-14
