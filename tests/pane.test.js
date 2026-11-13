@@ -1455,6 +1455,29 @@ test('a main transcript that cannot be read again keeps the label it had and say
     assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 1, JSON.stringify(log.logs));
 });
 
+test('a main transcript that fails, reads well, then fails with the same error says so again', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, clock } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const read = $.fs.read;
+    let broken = true;
+    $.fs.read = async (p) => {
+        if (p === MAIN && broken) throw new Error('EBUSY');
+        return read(p);
+    };
+    const tick = async (n, fail) => {
+        broken = fail;
+        store[MAIN] += '\n' + said('m' + n, 200000);
+        clock.at += 16000;
+        await log.ticks[0].fn();
+    };
+    await tick(2, true);
+    await tick(3, false);
+    await tick(4, true);
+    assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 2, JSON.stringify(log.logs));
+});
+
 test('a fold head\'s onPress folds its block to that one row and opens it again, in the terminal and on Claude Desktop', async () => {
     const hooks = await wired();
     const PLAN = 'docs/plans/2026-10-17-demo.md';
