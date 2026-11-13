@@ -151,3 +151,38 @@ test('a page over the size cap is named on the closing line, not skipped silentl
     const out = format(['pane-12'], rows, 20).split('\n');
     assert.match(out[out.length - 1], /^沒掃的：.*2026-01-02-huge\.md.*聊天裡的決定$/);
 });
+
+// survey-7: a source written any way hits the same judgement, through lib/seen.js.
+test('a term written as a link hits a sources: line and a body link to the same repo, however each is written', () => {
+    const dir = seed();
+    put(dir, 'docs/judgements/2026-01-07-skills.md', '---\njudged: 2026-01-07T00:00:00.000Z\nsources: mattpocock/skills@abc1234\n---\n\n# Skills repo\n\nRead it.\n');
+    put(dir, 'docs/decisions/2026-01-08-borrow.md', '# Borrow\n\nFrom https://github.com/MattPocock/skills/tree/main we take one rule.\n');
+    for (const term of ['https://github.com/MattPocock/skills.git', 'github.com/mattpocock/skills/', 'github.com/mattpocock/skills']) {
+        const rows = why(dir, [term]).filter((r) => r.page);
+        const wheres = rows.map((r) => r.where.split(':')[0]).sort();
+        assert.deepEqual(wheres, ['docs/decisions/2026-01-08-borrow.md', 'docs/judgements/2026-01-07-skills.md'], term);
+    }
+    const judged = why(dir, ['https://github.com/MattPocock/skills.git']).find((r) => r.where.startsWith('docs/judgements/2026-01-07'));
+    assert.equal(judged.where, 'docs/judgements/2026-01-07-skills.md:3');
+});
+
+test('a word that is not a link still matches by substring only', () => {
+    const dir = seed();
+    put(dir, 'docs/decisions/2026-01-08-borrow.md', '# Borrow\n\nFrom https://github.com/MattPocock/skills/tree/main we take one rule.\n');
+    assert.deepEqual(why(dir, ['skills.git']).filter((r) => r.page), []);
+    assert.equal(why(dir, ['mattpocock']).filter((r) => r.page).length, 1);
+});
+
+// judge-8: a judgement a later one corrected says so on its row.
+test('a page with superseded_by: carries the newer file name, and format prints the mark at the row end', () => {
+    const dir = seed();
+    put(dir, 'docs/judgements/2026-01-04-pane-old.md', '---\njudged: 2026-01-04T00:00:00.000Z\nsuperseded_by: 2026-01-09-pane-again.md\n---\n\n# Old pane\n\npane-12 stays.\n');
+    const rows = why(dir, ['pane-12']);
+    const old = row(rows, 'docs/judgements/2026-01-04-pane-old.md');
+    assert.equal(old.superseded, '2026-01-09-pane-again');
+    assert.equal(row(rows, 'docs/judgements/2026-01-03-pane.md').superseded, null);
+    const lines = format(['pane-12'], rows, 50).split('\n');
+    const line = lines.find((l) => l.includes('2026-01-04-pane-old.md'));
+    assert.ok(line.endsWith('  （已被 2026-01-09-pane-again 修正）'), line);
+    assert.ok(!lines.find((l) => l.includes('2026-01-03-pane.md')).includes('已被'));
+});

@@ -13,6 +13,32 @@ const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const docs = require('../lib/docs.js');
 const docsearch = require('../lib/docsearch.js');
+const seen = require('../lib/seen.js');
+
+// survey-7: a term that reads as a link — a dotted host, then a path — is
+// matched by lib/seen.js's key, so every way of writing one source hits the
+// same pages. Any other term keeps the plain substring match.
+const URLISH = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/\S*$/i;
+const LINK = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s)\]>'"`|,]+/gi;
+
+function keyOf(term) {
+    return URLISH.test(term) ? seen.normalize(term).key : null;
+}
+
+// The keys one line names: a `sources:` line through parseSources, any
+// other link through normalize.
+function keysOf(line) {
+    const keys = [];
+    const src = /^sources:\s*(.*)$/i.exec(line.trim());
+    if (src) for (const s of seen.parseSources(src[1])) keys.push(s.key);
+    for (const m of line.match(LINK) || []) keys.push(seen.normalize(m).key);
+    return keys;
+}
+
+function lineHits(line, term, key) {
+    if (line.toLowerCase().includes(term)) return true;
+    return key !== null && keysOf(line).some((k) => k === key || k.startsWith(key + '/'));
+}
 
 const OPTIONS = {
     limit: { type: 'string' },
@@ -81,7 +107,7 @@ function todoSha(text) {
     return m ? '→ ' + m[1] : null;
 }
 
-function pageRow(dir, rel, kind, terms, skipped) {
+function pageRow(dir, rel, kind, terms, keys, skipped) {
     const file = path.join(dir, ...rel.split('/'));
     let text;
     try {
@@ -95,10 +121,13 @@ function pageRow(dir, rel, kind, terms, skipped) {
         return null;
     }
     const hay = (rel + '\n' + text).toLowerCase();
-    if (!terms.every((t) => hay.includes(t))) return null;
     const lines = text.split(/\r?\n/);
-    const at = lines.findIndex((l) => l.toLowerCase().includes(terms[0]));
+    const has = (t, i) => hay.includes(t) || (keys[i] !== null && lines.some((l) => lineHits(l, t, keys[i])));
+    if (!terms.every(has)) return null;
+    const at = lines.findIndex((l) => lineHits(l, terms[0], keys[0]));
     const near = at < 0 ? [] : [lines[at - 1], lines[at + 1]].filter((l) => l !== undefined && l.trim() !== '').map(cut);
+    // judge-8: `judge.js record --supersedes` stamps the older judgement.
+    const by = (docs.frontmatter(text) || {}).superseded_by;
     return {
         date: dateOf(dir, rel, text),
         kind,
@@ -106,6 +135,7 @@ function pageRow(dir, rel, kind, terms, skipped) {
         text: at < 0 ? docsearch.titleOf(text, rel) : cut(lines[at]),
         around: near,
         link: kind === 'TODO' ? todoSha(text) : null,
+        superseded: by ? path.posix.basename(by.replace(/\\/g, '/')).replace(/\.md$/, '') : null,
         page: true,
     };
 }
@@ -150,15 +180,16 @@ function commitRows(dir, raw, notes) {
 
 function why(dir, raw) {
     const terms = raw.map((t) => String(t).toLowerCase());
+    const keys = raw.map((t) => keyOf(String(t)));
     const rows = [];
     const skipped = [];
     if (!docs.read(dir).tree && !docs.detect(dir)) skipped.push('docs 樹（沒有 .fankeel/docs.json，也認不出 docs/ 的樣式）');
     for (const p of docsearch.pagesOf(dir, ROLES)) {
-        const r = pageRow(dir, p.rel, kindOf(p), terms, skipped);
+        const r = pageRow(dir, p.rel, kindOf(p), terms, keys, skipped);
         if (r) rows.push(r);
     }
     for (const rel of briefs(dir)) {
-        const r = pageRow(dir, rel, 'brief', terms, skipped);
+        const r = pageRow(dir, rel, 'brief', terms, keys, skipped);
         if (r) rows.push(r);
     }
     const notes = [];
@@ -173,7 +204,7 @@ function format(raw, rows, limit) {
     const lines = ['why: ' + raw.join(' ') + ' — 最新在前；現行以外都是當時的紀錄'];
     if (!rows.length) lines.push('沒有命中');
     for (const r of rows.slice(0, limit)) {
-        lines.push([r.date || '----------', r.kind, r.where, r.text].join('  ') + (r.link ? '  ' + r.link : ''));
+        lines.push([r.date || '----------', r.kind, r.where, r.text].join('  ') + (r.link ? '  ' + r.link : '') + (r.superseded ? '  （已被 ' + r.superseded + ' 修正）' : ''));
         for (const a of r.around) lines.push('    ' + a);
     }
     if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
