@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261113T004522
 mockup: .fankeel/build/2026-11-13-todo-gap/mockup.html
 ---

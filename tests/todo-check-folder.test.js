@@ -17,7 +17,7 @@ const ORIENT = path.join(__dirname, '..', 'scripts', 'orient.js');
 // An open entry's body is at least 200 characters (lib/todo.js MIN_BODY_CHARS).
 const BODY = 'b'.repeat(200);
 // An open entry's title is 對象｜狀態 and its description has the three parts,
-// or todo-check reports no bar title / no gap (docs/90-agent/plans/2026-11-13-todo-gap-design.md §2).
+// or todo-check reports no bar title / no gap (docs/99-archive/2026-11-13-todo-gap-design.md §2).
 const GAP = (now) => '現在：' + now + ' 缺什麼：還沒做。 不補會怎樣：一直開著。';
 
 function root() {

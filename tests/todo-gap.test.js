@@ -1,5 +1,5 @@
 'use strict';
-// TODO 條目的三段式 description 與「對象｜狀態」標題（docs/90-agent/plans/2026-11-13-todo-gap-design.md §1–§2）：
+// TODO 條目的三段式 description 與「對象｜狀態」標題（docs/99-archive/2026-11-13-todo-gap-design.md §1–§2）：
 // gapOf 拆三段、barTitle 認標題、todo.js new 對每一種 state 拒絕缺格式的條目而且不留檔、
 // fromLine 從表單文字拆出標題，station 的 todoOf 把 gapOf 的結果放在 gap。
 const test = require('node:test');

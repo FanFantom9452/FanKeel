@@ -19,6 +19,6 @@ stamp: 2026-11-07
 
 未證實的三項（沒有 stderr，多半也是記憶體）：tests/docs-audit.test.js:123 的 git exit 128、tests/render-cli.test.js:151 的 Chrome exit 1、tests/tracked.test.js:63『fanout is the same answer whatever the width』的 git fallback。
 
-要做成：這三項在整套測試單跑時再失敗，就各自查原因；特徵本身 README 已點名。
+要做成：這三項在整套測試單跑時再失敗，就各自查原因；特徵本身 docs/01-guide/development.md 已點名。
 
-完成條件：三項各自查出原因並在 README.md 點名，或確認不再出現後關掉此條。
+完成條件：三項各自查出原因並在 docs/01-guide/development.md 點名，或確認不再出現後關掉此條。

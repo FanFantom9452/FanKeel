@@ -309,7 +309,7 @@ function folderProblems(base, folder, loaded, disk) {
         }
         if (!e.description) on(e.file, 'no description', 'the description is the line the index shows.');
         // The line the user reads is the gap: what is there now, what is missing,
-        // what it costs to leave it (2026-11-13, docs/90-agent/plans/2026-11-13-todo-gap-design.md §2).
+        // what it costs to leave it (2026-11-13, docs/99-archive/2026-11-13-todo-gap-design.md §2).
         // A done entry is history and keeps whatever it was written with.
         if (e.state !== 'done' && gapOf(e.description || '') === null) {
             on(e.file, 'no gap', 'the description needs 現在：… 缺什麼：… 不補會怎樣：…, each once and in that order.');

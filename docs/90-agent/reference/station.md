@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-10-30
+last_verified: 2026-11-13
 source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
 ---
 
@@ -1457,7 +1457,7 @@ done list is one summary strip — how many, a bar for each of the newest three
 days and the rest as 更早, a count per disposition — over the newest three;
 展開全部（N） in the strip shows the rest below a cut, the strip stays on top
 with 收起, and the choice holds across the 3-second redraw until the page
-reloads.
+reloads. An open entry whose description carries the three markers 現在：, 缺什麼： and 不補會怎樣： (`gapOf`, `lib/todo.js`; the station row's `gap` field, `lib/station.js`) draws them as three `todo-gap` lines under its title; one without them draws the description as one line, as before.
 
 Both routes call the same `clearEntry`, which writes `active: false` and
 nothing else, so a session cleared by mistake can be adopted back with its

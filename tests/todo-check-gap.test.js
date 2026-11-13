@@ -1,6 +1,6 @@
 'use strict';
 
-// todo-check's no gap and no bar title (docs/90-agent/plans/2026-11-13-todo-gap-design.md §2):
+// todo-check's no gap and no bar title (docs/99-archive/2026-11-13-todo-gap-design.md §2):
 // an open entry whose description is not 現在：… 缺什麼：… 不補會怎樣：…, or whose
 // title is not 對象｜狀態, is an error; a done entry is history and is not asked.
 const test = require('node:test');
