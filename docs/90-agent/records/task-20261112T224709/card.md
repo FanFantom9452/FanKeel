@@ -25,11 +25,11 @@ TODO 全表盤點：查完全部 38 條，把 Ready 能做的做完
 
 ## 攔截
 
-- 共 15 次
+- 共 17 次
 - gate plain-unprinted：4 次
-- guard delete：3 次
+- guard delete：4 次
+- gate preanswer：3 次
 - guard one-await：3 次
-- gate preanswer：2 次
 - guard merge：2 次
 - gate no-report：1 次
 
