@@ -55,6 +55,8 @@ type Seen = {
   // The session's model alias, read each tick; the effort the last main-loop turn.step carried, which only that observer sets.
   model: string | null
   effort: string | null
+  // spend-7: what the main session's own transcript spent (mainOf), null before it has a request or while it cannot be read.
+  main?: Spend | null
   // The machine profile's ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
   lang: Lang
   // The registry root the entry was found under (findEntry), '' with none: where writePane puts the Pane's file.
@@ -362,6 +364,9 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       const projects = `${configDir}/projects`
       if (configDir && (await $.fs.exists(projects))) {
         for (const dir of await $.fs.list(projects)) {
+          // spend-7: the main transcript sits beside the subagents directory, so this one listing finds it for mainOf.
+          const main = `${projects}/${dir.name}/${id}.jsonl`
+          if (await $.fs.exists(main)) cache.set(`main:${id}`, { stamp: '', value: main })
           const at = `${projects}/${dir.name}/${id}/subagents`
           if (await $.fs.exists(at)) {
             sub = at
@@ -430,6 +435,29 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
   } catch (err) {
     logOnce($, logged, 'agents', `fankeel pane: agents unreadable, ${String(err)}`)
     return []
+  }
+}
+
+// spend-7: the main session's own transcript, <configDir>/projects/<slug>/<id>.jsonl as agentsOf's search
+// found it (projects/ is listed once per search, not once per reader), priced by hooks/pane-agents.ts
+// agentSpend with the sidechain left out. `$.fs.read` takes a file whole and a long session's transcript
+// runs to megabytes, so it is read again only when it moved and MAIN_POLL_MS has passed.
+const MAIN_POLL_MS = 15000
+async function mainOf($: EngineInterface, id: string, cache: Cache): Promise<Spend | null> {
+  try {
+    const known = cache.get(`main:${id}`)
+    const file = known && typeof known.value === 'string' ? known.value : ''
+    if (!file) return null
+    const stat = await $.fs.stat(file)
+    const moved = `${stat.mtimeMs}:${stat.size}`
+    const hit = cache.get(file)
+    const [was, readAt] = hit ? hit.stamp.split('@') : ['', '0']
+    if (hit && (was === moved || Date.now() - Number(readAt) < MAIN_POLL_MS)) return (hit.value as Spend | null) ?? null
+    const value = agentSpend(String(await $.fs.read(file)), true)
+    cache.set(file, { stamp: `${moved}@${Date.now()}`, value })
+    return value
+  } catch {
+    return null
   }
 }
 
@@ -609,6 +637,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const probe = await probeOf($)
   const remote = await remoteOf($, entry, id, cache, logged)
   const agents = await agentsOf($, entry, id, found.root, cache, logged)
+  const main = await mainOf($, id, cache)
   const station = await stationOf($, entry, logged)
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
   const pkey = typeof entry.project === 'string' && entry.project ? `${found.root}/${entry.project}` : found.root
@@ -621,7 +650,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, main, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -722,7 +751,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.shells = next.entry ? await shellsOf($, state, next.id, clock) : []
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.remote, next.probe, next.agents, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.remote, next.probe, next.agents, next.main ?? null, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -878,6 +907,7 @@ export const register: Register = (on) => {
       pkey: seen.pkey,
       lang: seen.lang,
       version,
+      main: { model: seen.model, effort: seen.effort, spend: seen.main ?? null },
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')

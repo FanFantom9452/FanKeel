@@ -6,7 +6,7 @@
 import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped } from './pane-band.ts'
 import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
 import { tokenLabel, spendLabel } from './pane-agents.ts'
-import type { AgentNode } from './pane-agents.ts'
+import type { AgentNode, Spend } from './pane-agents.ts'
 import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
 import { say } from './pane-lang.ts'
@@ -60,6 +60,9 @@ export type StatusInput = {
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null
+  // spend-7: the main session itself — its model alias and effort as the band has them (hooks/pane.ts), and what its
+  // own transcript spent (hooks/pane-agents.ts agentSpend, sidechain left out); absent, or neither a model nor a spend, draws no row.
+  main?: { model: string | null; effort: string | null; spend: Spend | null }
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
@@ -208,6 +211,14 @@ function taskBlock(entry: Entry, inner: number, folded: boolean): Row[] {
     rows.push(row('task', ...cur))
   }
   return rows
+}
+
+// spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
+// in the label an agent row ends with (spendLabel), so the main session and its agents read alike.
+function mainRow(main: StatusInput['main'], inner: number): Row[] {
+  if (!main || (!main.model && !main.spend)) return []
+  const text = `main · ${main.model || '?'}${main.effort ? ` · ${main.effort}` : ''}${main.spend ? spendLabel(main.spend) : ''}`
+  return [row('task', dim(cut(text, inner)))]
 }
 
 // `12m`, `3h`, or '' where `updated` does not parse.
@@ -477,7 +488,7 @@ export function statusRows(input: StatusInput): Row[] {
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
   const inner = Math.max(4, cols - 1)
   const folded = input.folded ?? {}
-  const blocks: Row[][] = [taskBlock(entry, inner, !!folded.route)]
+  const blocks: Row[][] = [[...taskBlock(entry, inner, !!folded.route), ...mainRow(input.main, inner)]]
   const clash = clashBlock(entry, others, inner, now)
   if (clash.length) blocks.push(clash)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)

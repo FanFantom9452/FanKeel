@@ -138,9 +138,10 @@ export function rateOf(id: string): Rate | null {
 
 // peak: the largest single request's context (input + cache read + cache
 // write); usd: what the requests cost, null when one is unpriced; written:
-// every request's cache writes added up.
+// every request's cache writes added up. `main` reads the main session's own
+// transcript (spend-7): an agent's sidechain line there is the agent's, not its.
 export type Spend = { peak: number; usd: number | null; written: number }
-export function agentSpend(text: string): Spend | null {
+export function agentSpend(text: string, main = false): Spend | null {
   const by = new Map<string, { model: string; u: Record<string, unknown> }>()
   let loose = 0
   for (const line of text.split('\n')) {
@@ -152,6 +153,7 @@ export function agentSpend(text: string): Spend | null {
       continue
     }
     if (e.type !== 'assistant') continue
+    if (main && e.isSidechain === true) continue
     const message = record(e.message)
     const u = record(message.usage)
     if (!Object.keys(u).length) continue
