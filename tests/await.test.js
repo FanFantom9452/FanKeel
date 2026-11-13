@@ -670,6 +670,18 @@ test('a CRLF handoff prints its gate questions on one line that parses', async (
     assert.deepEqual(JSON.parse(q.slice('questions: '.length)), CRLF_GATE.questions.map((x) => Object.assign({}, x, { multiSelect: false })));
 });
 
+// gate first-try design §1: hooks/gate.js puts the plain lines into the
+// question card, so await tells the controller not to print them and no
+// longer hands the lines over.
+test('a gate with plain says hooks/gate.js puts its lines in the card, and never asks for them printed', async () => {
+    const f = fixture({ stage: 'survey', moves: [['survey', 1]] });
+    at(path.join(f.task, 'survey.md'), Date.now(), 'report\n\n' + GATE_TICKS + 'json gate\n' + JSON.stringify(CRLF_GATE) + '\n' + GATE_TICKS + '\n');
+    const out = await awaitCli.main(['--session', SID, '--root', f.root], f.env);
+    assert.ok(out.text.includes('\nplain: hooks/gate.js puts this gate\'s four plain lines under its first question in the card — do not print them above the gate.'), out.text);
+    assert.doesNotMatch(out.text, /print these lines/);
+    assert.ok(!out.text.includes(CRLF_GATE.plain.done), 'the lines themselves are not handed over');
+});
+
 // await-13: a gate that fails readGate's own checks is said, never skipped in silence.
 test('a handoff whose gate would be refused says why on a no questions: line, and never a questions: line', async () => {
     const f = fixture({ stage: 'survey', moves: [['survey', 1]] });

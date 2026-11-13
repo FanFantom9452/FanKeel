@@ -21,7 +21,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
-const { plainLines } = require('../lib/plain.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
 const { answerPath, awaitHandoff, newestCommit, launched, holder, handedBack, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
@@ -219,10 +218,15 @@ function pageLine(o) {
 // gate that is missing or fails readGate is read once more after
 // GATE_SETTLE_MS; still not, and the line says so instead of saying nothing.
 // It never opens with `questions: `, so nobody parses it as the gate.
+// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §1: the gate's four
+// plain lines are not handed over — hooks/gate.js puts them under the first
+// question in the card (lib/plain.js withPlain), so the controller is told
+// only not to print them.
 const QUESTIONS_SAID = ' Its `questions:` line below is the gate in that file now, as AskUserQuestion takes them.';
+const PLAIN_SAID = '\nplain: hooks/gate.js puts this gate\'s four plain lines under its first question in the card — do not print them above the gate.';
 const GATE_SETTLE_MS = 300;
 function questionsSaid(gate) {
-    if (gate && !gate.invalid) return '\nquestions: ' + JSON.stringify(gate.questions) + (gate.plain ? '\nplain — print these lines as written, above the gate:\n' + plainLines(gate.plain) : '');
+    if (gate && !gate.invalid) return '\nquestions: ' + JSON.stringify(gate.questions) + (gate.plain ? PLAIN_SAID : '');
     const why = gate ? 'its gate fails `' + gate.invalid + '`: ' + gate.detail : 'it holds no `json gate` block that parses yet';
     return '\nno questions: ' + why + ' — read the last `json gate` block in that file yourself and ask its questions exactly as written.';
 }
