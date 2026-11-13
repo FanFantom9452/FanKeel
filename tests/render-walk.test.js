@@ -133,3 +133,24 @@ test('the render reviewer walks every flow row, answers each, and a stuck: walk 
     assert.ok(agent.includes('names one thing two ways'));
     assert.ok(agent.includes('The brief also names design.md.'));
 });
+
+test('design numbers the flow table with done when, draws a first piece before the rest, and reviews with design.md', () => {
+    const d = flat('skills', 'fankeel-design', 'SKILL.md');
+    assert.ok(d.includes('`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`'));
+    assert.ok(d.includes('numbered `F1`, `F2`… in `#`'));
+    assert.ok(d.includes('not only each role\'s most frequent one'));
+    assert.ok(d.includes('**First piece, then the rest.**'));
+    assert.ok(d.includes('`mockup-F<n>.html`'));
+    assert.ok(d.includes('with design.md\'s path, so it walks every flow row'));
+    assert.ok(d.includes('every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md'));
+});
+
+test('build hands the render reviewer design.md and refuses a stuck walk; verify gives every flow a row', () => {
+    const b = flat('skills', 'fankeel-build', 'SKILL.md');
+    assert.ok(b.includes('design.md, whose flow table it walks row by row (with no plan too)'));
+    assert.ok(b.includes('whose first line is `disposition: ship` and which has no `stuck:` line'));
+    const v = flat('skills', 'fankeel-verify', 'SKILL.md');
+    assert.ok(v.includes('where the task has one, design.md, and `.fankeel/render.json`'));
+    assert.ok(v.includes('one row per flow in design.md\'s flow table'));
+    assert.ok(v.includes('a `stuck:` row is a defeated row'));
+});

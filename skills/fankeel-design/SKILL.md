@@ -84,8 +84,13 @@ with `## Use`, one line per screen: `When <situation>, <who> wants to <verb>, so
 that <outcome>`. If the survey report has a `users:` line pointing at a page, read
 it and the guide's Operate rules before anything is drawn; if it says `none`, write the roles from the
 requirement and mark them `assumed` so the gate can correct them. Then design.md
-gets `| role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block |`
-(target: one click; the task's control marked `data-action`) and, per screen,
+gets, right after `## Use`, the flow table
+`| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`:
+one row per flow the requirement names — not only each role's most frequent
+one — numbered `F1`, `F2`… in `#`, with `done when` saying what the screen
+shows once the flow worked (target: one click; the task's control marked
+`data-action`). The render reviewer walks every row, here, in build and in
+verify, and answers each with `walk F<n>: ok` or `stuck: F<n> <step> — <what it saw>`. Per screen,
 `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
 from the seed, fixtures or tests, else made up. The mockup draws only the
 screens on those flows.
@@ -95,11 +100,19 @@ The design states its scale, and the user picks it at the gate: refine
 (blocks inside existing screens), restructure screens (new, merged or
 removed screens and entries), or replace the shell or navigation.
 
-The artefact is one HTML page covering every screen the approach changes, at
+The artefact is one HTML page covering every screen the approach changes — past the first piece below, one per screen — at
 `.fankeel/build/<date>-<topic>/mockup.html`, uncommitted. The design file,
 plan and ledger take that stem; a `bounded` task, with neither, still takes
 it. Every block the approach changes carries `data-block="<name>"`, written in the page's own markup — the
 name is how the user, the tuning step and the render reviewer point at it.
+
+**First piece, then the rest.** With two screens or more, the first mockup
+agent draws the shell and the screen of `F1` into `mockup.html`; the review
+below runs on it and the user sees its url before anything else is drawn.
+Once both are clean, the other screens go out in one response, one mockup
+agent per screen, each told to copy that page's shell, stylesheet links and
+`data-block` names into `mockup-F<n>.html` beside it and to change nothing
+outside its own screen. The review and the gate then take every file.
 
 **The mockup is built from the project's own parts** — its stylesheets
 linked, never copied, and the real page's rendered DOM; the agent file says
@@ -174,8 +187,9 @@ kept edit flashes its blocks, a stray one is put back and the page marks the
 blocks it touched.
 
 **A review before the gate.** Once the mockup's lint is clean, dispatch
-`subagent_type: fankeel:fankeel-render-reviewer` on it; save its return as
-`.fankeel/build/task-<started>/mockup-review.md`. `polish` goes back to the mockup agent once;
+`subagent_type: fankeel:fankeel-render-reviewer` on it — on the first piece
+alone before the rest are drawn, then on every file — with design.md's path, so it walks every flow row; save its return as
+`.fankeel/build/task-<started>/mockup-review.md`. `polish` goes back to the mockup agent once, and so does a `stuck:` line;
 `rework` is asked of the user. The gate carries `quality: <ship|polish|rework> — <file>`.
 
 Where `render.json` declares no seed, suggest one once; it never blocks build.
@@ -269,7 +283,7 @@ is still written as design's gate report, but build reads the newer plan.md.
 3. **Scope** — focused enough for one plan, or does it need decomposing?
 4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
 5. **Against the project** — step 5 again, now against the written text.
-6. **Use** — for front-end work the `## Use` block is filled, every step of each role's most frequent task has a walkthrough row in mockup-review.md, and every `stuck:` row carries a fix or a stated trade-off.
+6. **Use** — for front-end work the `## Use` block is filled, every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md, and every `stuck:` row carries a fix or a stated trade-off.
 
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.

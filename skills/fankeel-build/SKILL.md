@@ -427,7 +427,8 @@ then asks this stage's gate.
    **A task that changes a page gets a second reviewer** in the same response:
    `subagent_type: fankeel:fankeel-render-reviewer`, whose file pins `sonnet`.
    Give it the brief path, the mockup path from the design's `spec:` line, the
-   user map (`users.md`) where the task has one, and `.fankeel/render.json` where
+   user map (`users.md`) where the task has one, design.md, whose flow table it
+   walks row by row (with no plan too), and `.fankeel/render.json` where
    the project has one — a page path otherwise. Its first line is
    `disposition: recapture`, `fix` or `ship`; passes only with `quality: ship` too;
    anything else, `polish` included, goes back to the
@@ -442,7 +443,7 @@ then asks this stage's gate.
    `ledger.js --plan <file> --range <BASE>..<sha> --render <file> complete <n> "<what landed>"`
    — and by `fix` the same way — unless `--render` names the render
    reviewer's return, saved under `.fankeel/build/task-<started>/`, whose
-   first line is `disposition: ship`.
+   first line is `disposition: ship` and which has no `stuck:` line.
    In such a project a `complete` with no `--range` is refused outright — the
    range is what lets the check run — and `--render` alone does not clear it.
    With no plan there is no ledger, so the same check runs when the task
