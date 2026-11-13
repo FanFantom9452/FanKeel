@@ -186,3 +186,21 @@ test('a page with superseded_by: carries the newer file name, and format prints 
     assert.ok(line.endsWith('  （已被 2026-01-09-pane-again 修正）'), line);
     assert.ok(!lines.find((l) => l.includes('2026-01-03-pane.md')).includes('已被'));
 });
+
+test('superseded_by: written in backticks, as a relative path or with backslashes still names the bare file', () => {
+    const dir = seed();
+    put(dir, 'docs/judgements/2026-01-05-tick.md', '---\nsuperseded_by: `docs/judgements/2026-01-09-tick-again.md`\n---\n\n# Tick\n\npane-12 here.\n');
+    put(dir, 'docs/judgements/2026-01-05-rel.md', '---\nsuperseded_by: ../x/2026-01-09-a.md\n---\n\n# Rel\n\npane-12 here.\n');
+    put(dir, 'docs/judgements/2026-01-05-back.md', '---\nsuperseded_by: docs\\judgements\\2026-01-09-b.md\n---\n\n# Back\n\npane-12 here.\n');
+    const rows = why(dir, ['pane-12']);
+    assert.equal(row(rows, 'docs/judgements/2026-01-05-tick.md').superseded, '2026-01-09-tick-again');
+    assert.equal(row(rows, 'docs/judgements/2026-01-05-rel.md').superseded, '2026-01-09-a');
+    assert.equal(row(rows, 'docs/judgements/2026-01-05-back.md').superseded, '2026-01-09-b');
+});
+
+test('a link term hits a deeper link under it on any host, not only a github repo', () => {
+    const dir = seed();
+    put(dir, 'docs/decisions/2026-01-08-docs.md', '# Docs\n\nSee http://www.example.com/docs/page for the rule.\n');
+    const rows = why(dir, ['https://example.com/docs']).filter((r) => r.page);
+    assert.deepEqual(rows.map((r) => r.where), ['docs/decisions/2026-01-08-docs.md:3']);
+});

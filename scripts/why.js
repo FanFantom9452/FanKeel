@@ -25,8 +25,8 @@ function keyOf(term) {
     return URLISH.test(term) ? seen.normalize(term).key : null;
 }
 
-// The keys one line names: a `sources:` line through parseSources, any
-// other link through normalize.
+// The keys one line names: a `sources:` line through parseSources and, like
+// any other line, its links also through normalize.
 function keysOf(line) {
     const keys = [];
     const src = /^sources:\s*(.*)$/i.exec(line.trim());
@@ -126,8 +126,9 @@ function pageRow(dir, rel, kind, terms, keys, skipped) {
     if (!terms.every(has)) return null;
     const at = lines.findIndex((l) => lineHits(l, terms[0], keys[0]));
     const near = at < 0 ? [] : [lines[at - 1], lines[at + 1]].filter((l) => l !== undefined && l.trim() !== '').map(cut);
-    // judge-8: `judge.js record --supersedes` stamps the older judgement.
-    const by = (docs.frontmatter(text) || {}).superseded_by;
+    // judge-8: a judgement's frontmatter `superseded_by:` names the newer one.
+    // Real pages wrap it in backticks, which docs.frontmatter leaves on.
+    const by = String((docs.frontmatter(text) || {}).superseded_by || '').replace(/[`'"]/g, '').trim();
     return {
         date: dateOf(dir, rel, text),
         kind,

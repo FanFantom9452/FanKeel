@@ -11,7 +11,7 @@ last_verified: 2026-11-10
 
 ## 決定
 
-- `node scripts/why.js <詞或路徑>... [--limit 20] [--project <dir>]`：每個詞都要出現在頁的路徑或內文才算命中；每筆印 `path:line`、命中行與上下各一行，日期新到舊。
+- `node scripts/why.js <詞或路徑>... [--limit 20] [--project <dir>]`：每個詞都要出現在頁的路徑或內文才算命中，寫成連結的詞改用 `lib/seen.js` 的 key 比對，同一來源怎麼寫都命中同幾頁；每筆印 `path:line`、命中行與上下各一行，日期新到舊；頁的 frontmatter 有 `superseded_by:` 時，該列尾加 `（已被 <新檔名> 修正）`。
 - 掃的範圍：`lib/docsearch.js` 的 `pagesOf(dir, roles)` 加開 archive、plan、report、todo；另讀 `.fankeel/build/ask/*-brief.md`。station 呼叫不帶 roles，仍只搜 reference 與 decision。
 - commit 帶 `Fankeel-Task:` 且任務紀錄目錄存在時，列尾加 `→ docs/90-agent/records/task-<id>/`；TODO 頁有完成 commit 時加 `→ <sha>`。
 - 超過 512 KB 或讀不到的頁列在 `沒掃的：` 一行，結尾另印 `沒掃的：聊天裡的決定`。
