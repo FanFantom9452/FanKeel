@@ -1,7 +1,7 @@
 ---
 status: current
 task: task-20261113T004522
-mockup: .fankeel/build/2026-11-13-todo-gap/mockup.html
+mockup: `.fankeel/build/2026-11-13-todo-gap/mockup.html`
 ---
 
 # TODO 條目讓人看懂缺口：標題「對象｜狀態」，敘述三段式
