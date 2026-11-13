@@ -2,7 +2,12 @@
 label: design
 title: 設計階段與Mockup｜待討論
 description: 現在：live session 繪製 MOCKUP 耗時很久，做出來也不一定完整。缺什麼：使用者看到其他人分享的想法，尚未與我們討論，design 階段沒有更完整的設計。不補會怎樣：mockup 持續又慢又不全，design 階段品質無法驗證。
-state: decision
+state: done
+done:
+  at: 2026-11-14
+  sha: 4694b7297
+  disposition: done
+  session: bcd92c3e-febb-44b6-9ab7-10719ceb032c
 ---
 
 來源：使用者 2026-11-13 於 task-20261113T073612 期間提出。使用者之後要設計 DESIGN 階段更完整的設計；看到其他人分享一些想法，要先和我們討論再動工。目標：把那些想法納入討論，定下 design 階段（含 mockup 繪製的速度與完整度）的改法。相鄰項目：design-16（主題不同）。
@@ -23,3 +28,13 @@ state: decision
 
 先調上限：`tests/skill-size.test.js` 四頁剩 plan 2、build 16、verify 103、design 127 bytes。
 驗收：種一條斷流程的測試頁，審查回 `stuck:` 且 `ledger.js --render` 拒絕完成；plan 三條流程只認領兩條時 lint 印出第三條；三個有畫面的任務後，事先列得出的缺漏留言從 9／94 降到一半以下。
+
+## 完成紀錄
+
+四步驟做完：流程表編號、render-reviewer 逐條走查、Flows 認領、skill 上限調整；效果另開觀察條目。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-13-bcd92c3e)
+
+- commit ee5b0260b
+- commit 0e3d6ac8b
+- commit 4694b7297
+- commit 26d863095
+- commit 479223b2d

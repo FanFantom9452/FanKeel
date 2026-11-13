@@ -2,9 +2,14 @@
 label: record
 title: 專案清單｜沒有宣告的路徑地圖
 description: 現在：登記簿只認自己資料夾底下的專案，資料夾以外的 project 印 outside 後被丟掉。缺什麼：沒有宣告專案名與路徑的清單。不補會怎樣：跨資料夾的專案沒法用名字開，weekly 與 station 只能掃描。
-state: ready
+state: done
 group: home-repo
 stamp: 2026-11-14
+done:
+  at: 2026-11-14
+  sha: d836329eb
+  disposition: done
+  session: bcd92c3e-febb-44b6-9ab7-10719ceb032c
 ---
 
 來源：docs/90-agent/judgements/2026-11-13-home-repo-pattern.md 與 docs/90-agent/judgements/2026-11-13-home-repo-followup.md §五
@@ -16,3 +21,12 @@ stamp: 2026-11-14
 ## 為什麼還開著
 
 尚未動工。重複檢查無：station-39、registry-1 不是同一件。
+
+## 完成紀錄
+
+.fankeel/projects.json 列出專案與路徑，task.js start、weekly 與 station 都照它解析，資料夾以外的專案不再被丟掉。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-13-bcd92c3e)
+
+- commit d836329eb
+- commit cc7cac33d
+- commit 162dfa6bf
+- commit 38ed6aaa6

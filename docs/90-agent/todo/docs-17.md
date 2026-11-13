@@ -2,9 +2,14 @@
 label: docs
 title: 工作區模式｜沒寫成一種選擇
 description: 現在：使用指南沒有這一節，設計只寫在登記簿的程式裡。缺什麼：沒寫成一種選擇，兩本登記簿也沒有提醒。不補會怎樣：使用者不知道有這種起點，也不知道兩邊 session 互相看不到。
-state: ready
+state: done
 group: home-repo
 stamp: 2026-11-14
+done:
+  at: 2026-11-14
+  sha: cc7cac33d
+  disposition: done
+  session: bcd92c3e-febb-44b6-9ab7-10719ceb032c
 ---
 
 來源：docs/90-agent/judgements/2026-11-13-home-repo-pattern.md 與 docs/90-agent/judgements/2026-11-13-home-repo-followup.md §五
@@ -16,3 +21,12 @@ stamp: 2026-11-14
 ## 為什麼還開著
 
 尚未動工。重複檢查無；開之前先 grep docs/01-guide/。
+
+## 完成紀錄
+
+guide 的 concepts 頁並列兩種起點，task.js start 在兩本登記簿都在時點名兩本。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-13-bcd92c3e)
+
+- commit d836329eb
+- commit cc7cac33d
+- commit 162dfa6bf
+- commit 38ed6aaa6
