@@ -71,8 +71,9 @@ problem that predates this diff and the diff does not touch; something a
 linter already catches — `.eslintrc`, `.flake8`, or whatever this project
 runs; a style preference with no behaviour behind it; a line an
 `eslint-disable`, `noqa` or equivalent comment already silences in the
-diff. A lens whose only findings are these reports `none`, or `clean`
-where that is its word — the same as one that found nothing at all.
+diff. A lens whose only findings are these reports its empty ending, as one
+that found nothing does: `none`, or `clean` where that is its word; the
+Security lens ends with its three lines and `security: 0 findings.`
 
 Three more are dismissed before they are written. When every finding is a
 nit, the code is fine: say `clean`, not a list of nits. An assumption — that
@@ -88,8 +89,7 @@ Number every finding line you return as `N. ` at the start of the line: defeats,
 cuts, security, sensitive, silent-failure and comment findings alike. Count from 1
 once, in a single sequence across the whole return and all lenses, never restarting
 per section. A gate or the fixer can then say "fix 2 and 5" instead of repeating
-path:line. `clean`, `none`, `lean` and the closing `net:` / `verify:` / `security:`
-lines stay unnumbered. Verify mode keeps the first round's numbers on the lines it
+path:line. `clean`, `none`, `lean` and the closing `net:` / `verify:` / `security:` lines stay unnumbered, as do the Security lens's `looked:` and `not looked:` lines. Verify mode keeps the first round's numbers on the lines it
 confirms and never renumbers, so a dropped number leaves a gap.
 
 ## Cuts
@@ -209,7 +209,8 @@ sensitive data to an external user.
 When the brief names a candidates file — `scripts/security-local.js`'s output,
 a local model's first pass over the same range — confirm only those lines:
 open each `path:line`, trace it from source to sink, and keep or drop it. The
-line format and the closing line do not change.
+line format and the three closing lines do not change; `not looked:` still
+names every file in the range you did not open, which here is most of them.
 
 ## Sensitive
 

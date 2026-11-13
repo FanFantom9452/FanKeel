@@ -23,9 +23,10 @@ const { resolveRef, quoteBeside } = require('../lib/refs.js');
 const USAGE = 'usage: cite-check.js [--root <repo>] [--sha <rev>] [--at <rev>] <file | ->';
 const FLAGS = { '--root': 'root', '--sha': 'sha', '--at': 'at' };
 // A relative path ending in a file name with an extension, then :line or
-// :line-line. Never right after a word character, a slash, a backslash or a
-// colon, so the tail of an absolute path or a URL is not read as a citation
-// of this tree. Never followed by a third number either: `x.md:2026-10-16` is
+// :line-line. Never right after a word character, a slash, a backslash, a
+// colon, a dot, `~`, `<`, `>`, `@` or a hyphen, so the tail of an absolute
+// path, a URL or a `<path>` placeholder is not read as a citation of this
+// tree. Never followed by a third number either: `x.md:2026-10-16` is
 // a date written after the file, not lines 2026 to 10.
 const CITE = /(?<![\w/\\:.~<>@-])((?:\.\/)?(?:[\w.-]+\/)*[\w-][\w.-]*\.[A-Za-z]\w*):(\d+)(?:[-–](\d+))?(?!\d|[-–]\d)/g;
 const SHA = /^[ \t]*@([0-9a-f]{7,40})\b/;
