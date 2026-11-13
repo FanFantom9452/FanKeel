@@ -992,6 +992,9 @@ is corrected by the next one, not by rewriting this.
 | 87 — 多個 session 同時開在同一個專案、各問不同事，還會撞檔嗎？能自動化嗎？ | [90-agent/judgements/2026-11-13-parallel-sessions-collide.md](90-agent/judgements/2026-11-13-parallel-sessions-collide.md) — *judged 2026-11-13, fable 5.2* |
 | 86 — trovara-session-stall | [90-agent/judgements/2026-11-13-trovara-session-stall.md](90-agent/judgements/2026-11-13-trovara-session-stall.md) — *judged 2026-11-13, fable 5.2* |
 | record: docs/90-agent/judgements/2026-11-13-parallel-sessions-collide.md | [90-agent/judgements/2026-11-13-parallel-sessions-overlap.md](90-agent/judgements/2026-11-13-parallel-sessions-overlap.md) — *judged 2026-11-13, fable 5.2* |
+| 1 — 對標 zazencodes 軟體工廠 V2：fankeel 的前端 design（mockup）與 review 該學什麼 | [90-agent/judgements/2026-11-13-factory-v2-design-review.md](90-agent/judgements/2026-11-13-factory-v2-design-review.md) — *judged 2026-11-13, fable 5.2* |
+| Brief 89 — 影片裡的五個 GitHub repo：哪些對 fankeel 有用？ | [90-agent/judgements/2026-11-13-video-five-repos.md](90-agent/judgements/2026-11-13-video-five-repos.md) — *judged 2026-11-13, fable 5.2* |
+| 1 — AI Engineer Code Summit 2026：哪些做法 fankeel 該借、哪些已經有、哪些不該碰 | [90-agent/judgements/2026-11-13-ai-engineer-summit-2026.md](90-agent/judgements/2026-11-13-ai-engineer-summit-2026.md) — *judged 2026-11-13, fable 5.2* |
 
 ## The five scanners
 
