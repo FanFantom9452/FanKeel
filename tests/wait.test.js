@@ -156,7 +156,12 @@ test('--for says so, and keeps waiting, when it cannot record waitingFor on its 
   seed(root, MINE, {});
   seed(root, THEIRS, {});
   // A fresh lock directory nobody releases makes registry.update give up and return false.
-  fs.mkdirSync(path.join(root, '.fankeel', 'sessions', MINE + '.lock'));
+  // Its mtime sits an hour ahead: registry breaks a lock older than 5 s, and a
+  // loaded machine can take that long to start wait.js.
+  const lock = path.join(root, '.fankeel', 'sessions', MINE + '.lock');
+  fs.mkdirSync(lock);
+  const ahead = new Date(Date.now() + 3600 * 1000);
+  fs.utimesSync(lock, ahead, ahead);
   const r = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
   assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stdout, /wait: could not record that you are waiting — the holder will not see it/);
