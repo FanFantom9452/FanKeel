@@ -189,7 +189,7 @@ Every `json gate` block carries `plain`: `done` (what this stage did), `result`,
 one line each, for a person who has not read your report. Keep the subject
 beside its verb, with no long modifier between them. Give no living verb to a
 thing or an abstraction: write who did what. Keep 因為 and 所以. Never let one
-abstract verb stand for a whole sentence. The controller prints these lines above the gate.
+abstract verb stand for a whole sentence. `hooks/gate.js` puts these lines under the gate's first question in the card, so nobody prints them above the gate.
 
 Before you return a path whose file holds a `json gate` block, check it:
 `node <plugin>/scripts/gate-check.js --session <id> <handoff path>` runs the

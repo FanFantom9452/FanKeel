@@ -13,6 +13,7 @@ const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { answerGate } = require('./gate-answered.js');
 const { gateReportRule } = require('../lib/stages.js');
+const { withPlain } = require('../lib/plain.js');
 
 const ROOT = path.join(__dirname, '..');
 const GATE = path.join(ROOT, 'hooks', 'gate.js');
@@ -65,7 +66,9 @@ test('a report ending in its json gate block lets the gate out', () => {
     const root = seed('survey');
     fs.mkdirSync(path.dirname(report(root)), { recursive: true });
     fs.writeFileSync(report(root), '# design\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: GATE_Q, next: 'n' }) + '\n' + TICKS + '\n');
-    assert.equal(ask(root, GATE_Q).hookSpecificOutput, undefined);
+    const out = ask(root, GATE_Q).hookSpecificOutput;
+    assert.equal(out.permissionDecision, undefined, 'updatedInput alone: the user still answers');
+    assert.equal(out.updatedInput.questions[0].question, withPlain(GATE_Q[0].question, PLAIN));
 });
 
 test('a question mid-stage owes no report', () => {

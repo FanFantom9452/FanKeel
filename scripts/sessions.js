@@ -183,10 +183,14 @@ function interceptsReport(root, opts) {
   const o = opts || {};
   const s = summary(root, { since: o.since || null, until: o.until || null, session: o.session || null, task: o.task == null ? null : o.task });
   if (s.error) return '攔截日誌讀不到：' + s.error;
-  if (!s.total) return '沒有攔截';
+  // design 2026-11-13 gate-first-try §4: stage gates let out, and how many went out on the first try.
+  const g = s.gates && s.gates.n > 0 ? s.gates : null;
+  const rate = g ? 'stage gates ' + g.n + ', first try ' + g.firstTry + ' (' + Math.round(100 * g.firstTry / g.n) + '%)' : null;
+  if (!s.total) return rate || '沒有攔截';
   const lines = s.byRule.map((g) => g.hook + '  ' + g.rule + '  ' + g.n + '  '
     + DECISIONS.filter((d) => g.decisions[d]).map((d) => d + '=' + g.decisions[d]).join(','));
   lines.push('total ' + s.total);
+  if (rate) lines.push(rate);
   return lines.join('\n');
 }
 

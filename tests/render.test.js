@@ -251,9 +251,9 @@ test('every script token has a script, and no token survives a render', () => {
   }
 });
 
-test('option one names the stage the route actually goes to next', () => {
+test('option one names the stage the route actually goes to next, as the literal label', () => {
   const out = render({ mine: entry(MINE, { stage: 'build' }), others: [], now: NOW });
-  assert.match(out, /Option one is the approval: verify —/);
+  assert.match(out, /Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it/);
 });
 
 test('where the route ends, option one is the wrap-up', () => {
@@ -280,7 +280,7 @@ test('a short route gets its own next stage, not the full route’s', () => {
     others: [],
     now: NOW,
   });
-  assert.match(out, /Option one is the approval: build —/);
+  assert.match(out, /Option one is the approval: `Go to Build` or /);
 });
 
 test('the docs quote the injected rules verbatim, in both blocks', () => {
@@ -850,7 +850,7 @@ test('a record carrying an in-flight mark for its stage gets the SendMessage lin
   const mine = entry(MINE, { stage: 'build', started: '2026-09-19T09:30:12.345Z', inflight: { stage: 'build', at: 1, agentId: 'a3f9c2' } });
   for (const out of [render({ mine, others: [], now: NOW, root: '/r', profile: on }), renderResume({ mine, profile: on, root: '/r' })]) {
     assert.ok(out.includes('A build stage agent is running (`a3f9c2`)'), out);
-    assert.ok(sizeAtReference(out) < 2460, 'a controlled build block with the mark is ' + sizeAtReference(out) + ' chars');
+    assert.ok(sizeAtReference(out) < 2470, 'a controlled build block with the mark is ' + sizeAtReference(out) + ' chars');
   }
 });
 

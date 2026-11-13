@@ -12,6 +12,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { handoffPath } = require('../lib/handoff.js');
+const { withPlain } = require('../lib/plain.js');
 
 const ROOT = path.join(__dirname, '..');
 const GATE = path.join(ROOT, 'hooks', 'gate.js');
@@ -87,7 +88,9 @@ test('a verify report with an adversary line and a sound gate goes out', () => {
     const { root, file } = seed('verify');
     const q = questionsFor('Verify', 'Audit', 'Go to Audit', 'Stay in Verify');
     fs.writeFileSync(file, report(q, 'audit', '- adversary: nothing — one reviewer re-ran the suite'));
-    assert.equal(ask(root, q).hookSpecificOutput, undefined);
+    const out = ask(root, q).hookSpecificOutput;
+    assert.equal(out.permissionDecision, undefined);
+    assert.deepEqual(out.updatedInput.questions, [Object.assign({}, q[0], { question: withPlain(q[0].question, PLAIN) })]);
 });
 
 test('gate-write flags a missing adversary line together with a gate problem', () => {

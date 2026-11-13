@@ -71,13 +71,47 @@ test('until bounds the last day file; both ends are inclusive and either may be 
 });
 
 test('summary with no log is empty; an unreadable directory carries error', () => {
-    assert.deepEqual(lib.summary(project(), { since: '2026-11-11' }), { total: 0, byRule: [], recent: [] });
+    assert.deepEqual(lib.summary(project(), { since: '2026-11-11' }), { total: 0, byRule: [], recent: [], gates: { n: 0, firstTry: 0 } });
     const root = project();
     fs.mkdirSync(path.join(root, '.fankeel', 'build'), { recursive: true });
     fs.writeFileSync(path.join(root, '.fankeel', 'build', 'intercepts'), 'not a directory');
     const out = lib.summary(root, { since: '2026-11-11' });
     assert.equal(out.total, 0);
     assert.equal(typeof out.error, 'string');
+    assert.deepEqual(out.gates, { n: 0, firstTry: 0 });
+});
+
+// design 2026-11-13 gate-first-try §4: a pass row is not an intercept, and a
+// pass with no gate deny since the last pass of its session and stage is a first try.
+test('summary leaves pass rows out of total, byRule and recent, and counts first-try stage gates', () => {
+    const root = project();
+    const at = (s) => '2026-11-11T03:00:' + String(s).padStart(2, '0') + '.000Z';
+    const gate = (over) => row(Object.assign({ hook: 'gate', rule: 'gate-pass', decision: 'pass', stage: 'plan', mode: 'present', digest: 'Plan -> Build | fankeel : t' }, over));
+    // Written out of time order: summary sorts by `at` before it walks back.
+    lib.record(root, gate({ at: at(1) }));
+    lib.record(root, gate({ at: at(0), rule: 'gate19-format', decision: 'deny' }));
+    lib.record(root, gate({ at: at(2) }));
+    lib.record(root, gate({ at: at(3), stage: 'build' }));
+    lib.record(root, row({ at: at(4), stage: 'build' }));
+    lib.record(root, gate({ at: at(5), stage: 'build' }));
+    lib.record(root, gate({ at: at(6), session: 'bbbbbbbb-0000-4000-8000-000000000002' }));
+    const s = lib.summary(root, {});
+    assert.equal(s.total, 2);
+    assert.deepEqual(s.byRule.map((g) => [g.hook, g.rule, g.n]), [['gate', 'gate19-format', 1], ['guard', 'delete', 1]]);
+    assert.equal(s.recent.length, 2);
+    assert.ok(s.recent.every((r) => r.decision !== 'pass'));
+    // at(1) follows the deny at(0): not a first try. at(2) stops at the pass at(1).
+    // at(3) and at(5) are build, where only a guard ask came between. at(6) is another session.
+    assert.deepEqual(s.gates, { n: 5, firstTry: 4 });
+    assert.deepEqual(lib.summary(root, { session: SID }).gates, { n: 4, firstTry: 3 });
+});
+
+test('rowOf copies fixed only when it is true', () => {
+    const payload = { session_id: SID, tool_input: { questions: [{ question: 'Plan -> Build | fankeel : t' }] } };
+    const base = { at: '2026-11-11T03:00:00.000Z', payload, data: null, hook: 'gate', rule: 'gate-pass', decision: 'pass' };
+    assert.equal(lib.rowOf(Object.assign({ fixed: true }, base)).fixed, true);
+    assert.equal('fixed' in lib.rowOf(Object.assign({ fixed: 'yes' }, base)), false);
+    assert.equal('fixed' in lib.rowOf(base), false);
 });
 
 test('rowOf: task from started, mode from the record, digest one line of 200', () => {
@@ -130,6 +164,26 @@ const lines = (root) => {
     } catch (e) { return []; }
 };
 const PRE = { preanswer: { answers: { build: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
+
+test('intercept(): extra.fixed reaches the row; without it the row has no fixed field', () => {
+    const probe = tmp('fankeel-intercepts-probe-');
+    const script = path.join(probe, 'gate.js');
+    fs.writeFileSync(script, 'const { run, intercept } = require(' + JSON.stringify(path.join(__dirname, '..', 'lib', 'hook.js')) + ');\n'
+        + 'run((input) => { const p = JSON.parse(input); intercept(\'gate-pass\', \'pass\', { digest: \'Plan -> Build | fankeel : t\', fixed: p.fixed }); });\n');
+    const root = seeded({});
+    for (const fixed of [true, undefined]) {
+        spawnSync(process.execPath, [script], {
+            cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: SID, cwd: root, fixed }),
+            env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+        });
+    }
+    const rows = lines(root);
+    assert.deepEqual(rows.map((r) => [r.hook, r.rule, r.decision, r.digest, r.fixed]), [
+        ['gate', 'gate-pass', 'pass', 'Plan -> Build | fankeel : t', true],
+        ['gate', 'gate-pass', 'pass', 'Plan -> Build | fankeel : t', undefined],
+    ]);
+    assert.equal('fixed' in rows[1], false);
+});
 
 test('guard: rm -rf src while pre-answered writes exactly one row; a command let through writes none', () => {
     const root = seeded(PRE);

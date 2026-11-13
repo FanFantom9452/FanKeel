@@ -11,36 +11,40 @@
 // responding — this pipeline's gate is a tool call, so Stop never fires at one.
 //
 // Same two rules as guard.js: exit 0 on every path, and cost nothing for a
-// session that is not in the mode. It writes a permission decision in three
-// cases only: a stage agent's gate that AskUserQuestion would reject is
-// denied, naming the field; a stage gate whose report is not at its handoff
-// path with a `json gate` block is denied, so the station's gate page is never
-// blank; and a question that looks like an attempted copy
-// of that gate (headed with the stage's name or the file gate's own first header) but does not match it word for
-// word is denied too, pointing the controller back at the file. Otherwise
-// `updatedInput` alone is not a decision — the probe behind this found that a
-// PreToolUse hook returning only `updatedInput` still lets the user pick — and
-// the only one this file writes is gate.away's extra 離開 question (and the
-// station's or this task's pre-answered answers), never a substitution of the gate: on a controlled stage, the controller
-// itself reads the handoff file's own gate and types the real AskUserQuestion
-// call, word for word, so there is nothing left to substitute. This file's
-// job is validation, not substitution.
+// session that is not in the mode. It refuses a stage gate when
+// AskUserQuestion would reject a stage agent's filed gate (naming the
+// field), when the report is not at its handoff path with a `json gate`
+// block (so the station's gate page is never blank), when a gate this
+// session typed is out of the gate-19 format once lib/handoff.js fixGate has
+// set its header and option one's case right, and when the report's `plain`
+// part is broken — every one of these named in a single refusal.
+//
+// It substitutes, too, through `updatedInput` with no permission decision:
+// measured on 2026-11-13 in the desktop app under auto mode
+// (docs/99-archive/2026-11-13-gate-first-try-design.md §0), the user
+// sees the rewritten questions, answers them keyed by the rewritten text,
+// and PostToolUse receives the rewritten input. A stage gate goes out with
+// its report's four plain lines under the first question (lib/plain.js
+// withPlain): the desktop app shows no systemMessage before the card, so
+// the card is where they go, and nobody has to print them first.
+// Pre-answers, the station's answers and gate.away's 離開 question all work
+// on that final list, so an answer is keyed by the question as the user saw
+// it. Every stage gate let out — controlled or not, the plain lines added
+// or not — writes one `gate-pass` intercept row, which
+// `sessions.js --intercepts` counts toward the first-try rate.
 //
 // With `stage.agents` naming the task's own stage, a valid gate on disk is
-// compared against what the controller actually asked (`gateMatches` in
-// lib/handoff.js). A match reaching the user is the real gate, correctly
-// typed: the in-flight mark clears and nothing more is written. A mismatch
-// whose first question is headed with the stage's name or the file gate's own first header is a candidate for a
-// botched copy attempt — a paraphrase, a typo, a stale draft — but the header
-// alone is not enough to convict it: every question the controller asks
-// during a controlled stage carries that same header by convention, gate or
-// not, so a genuinely different question sharing only the header would be
-// denied by mistake. It is denied only when its content — the question text
-// and its option labels — is also substantially similar to the gate's own
-// first question; a header match with low content overlap is the
-// controller's own question and goes out as written, with a message saying
-// so when there is something worth saying; every other session gets none of
-// this, and only the time is noted.
+// compared against what the controller asked (`gateMatches` in
+// lib/handoff.js). A match is the real gate: the in-flight mark clears and
+// the file's questions go out with the plain lines. A mismatch whose first
+// question is headed with the stage's name or the file gate's own first
+// header, and whose content — question text and option labels — overlaps
+// the gate's first question past ATTEMPT_THRESHOLD, is a botched copy: the
+// file's own `questions` go out in its place, as a match's do, and its pass
+// row says `fixed`. A header match with
+// low overlap is the controller's own question and goes out as written,
+// with a message saying so when there is something worth saying; every
+// other session gets none of this, and only the time is noted.
 //
 // With `gate.station` set to a number of seconds, every question this hook
 // lets through first waits that long for the station's answer
@@ -57,9 +61,9 @@ const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { stageGate, gateErrors } = require('../lib/stagegate.js');
-const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout, tailEntries } = require('../lib/handoff.js');
+const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblems, fixGate, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
-const { plainProblem, plainLines, plainPrinted, PLAIN_SHAPE, todoIds } = require('../lib/plain.js');
+const { plainProblem, PLAIN_SHAPE, todoIds, withPlain, stripPlain } = require('../lib/plain.js');
 const { askSlip } = require('../lib/cjk.js');
 const { awayInForce } = require('../lib/guard.js');
 
@@ -102,12 +106,16 @@ const ATTEMPT_THRESHOLD = 0.5;
 // gate's own opening question left out (`lead`) and 0.8, none did.
 const REPEAT_THRESHOLD = 0.8;
 
-// The answered question (lib/handoff.js answeredOf) that a question in `asked`
-// repeats, judged by charOverlap past REPEAT_THRESHOLD, or null. Question text only: option labels are what a re-ask changes.
+// The answered question (lib/handoff.js answeredOf, its plain lines already
+// cut off) that a question in `asked` repeats, judged by charOverlap past
+// REPEAT_THRESHOLD on the question with its own plain lines cut off
+// (lib/plain.js stripPlain) — four lines under a question would otherwise
+// drag the ratio below the threshold — or null. Question text only: option
+// labels are what a re-ask changes.
 function repeatOf(asked, answered) {
     for (const q of Array.isArray(asked) ? asked : []) {
-        const text = q && q.question;
-        if (typeof text !== 'string') continue;
+        const text = q && typeof q.question === 'string' ? stripPlain(q.question) : '';
+        if (!text) continue;
         const hit = answered.find((a) => charOverlap(text, a.question) > REPEAT_THRESHOLD);
         if (hit) return hit;
     }
@@ -187,6 +195,9 @@ function holdsForAway(mine, values) {
 // `(Recommended)` (2026-11-04: option one is not always the recommended one).
 // No mark, two marks, or a gate that is not the report's is asked as usual:
 // what the stage recommends is unclear, and that is the gate a person sees.
+// `questions` is the final list emit sends — the four plain lines under the
+// first question — so the answer's key is the question the user sees and
+// the station's pending file holds (scripts/station.js:1324 wants them equal).
 const RECOMMENDED = /\s*\(Recommended\)\s*$/i;
 function preanswerFor(mine, questions, file) {
     const pre = registry.preanswerOf(mine);
@@ -246,27 +257,52 @@ function awayMiss(mine, questions, file, sessionId) {
         + '` so it is on the 收工清單, and carry on.';
 }
 
-// What this hook has to say, once the station has had its chance: an answer
-// that arrived in time goes out as an allowed call carrying `answers`.
+// The questions that go out: `base` with the report's four plain lines under
+// the first question's text (lib/plain.js withPlain), or `base` itself when
+// there is no plain to add. A copy: `base` is not changed. withPlain hands
+// the question back as it was when the lines are already in it, so a
+// controller that pasted them gets them once.
+function finalOf(base, plain) {
+    if (!plain || !Array.isArray(base) || !base.length || !base[0] || typeof base[0].question !== 'string') return base;
+    const out = base.slice();
+    out[0] = Object.assign({}, base[0], { question: withPlain(base[0].question, plain) });
+    return out;
+}
+
+// What this hook has to say, once the station has had its chance. `opts`:
+// `judged`, a judgement's own questions; `base`, the questions to send before
+// the plain lines (the file's own on a controlled stage; `asked` when
+// absent); `plain`, the report's four parts for under the first question;
+// `pass`, a stage gate, so one `gate-pass` row is written once it is let
+// out; `fixed`, set when `base` is not what was asked. Every output comes
+// from one list, `final` — the questions as the user will see them: with no
+// answer it goes out as `updatedInput` alone, no permission decision
+// (design §0), and only when it differs from what was asked; an answer is
+// keyed by `final`'s text; gate.away's 離開 question goes after it.
 //
 // The gate opens here and nowhere earlier: every `refuse()` in `main` returns
 // before `emit`, and a refused question never reaches PostToolUse's
 // `gateClose` (hooks/resume.js), so a stamp left by a refusal would read as a
-// gate still waiting on the station's gate tab and waiting cards. It is stamped
-// before `stationAnswers` waits, so the page sees the gate for that wait too.
+// gate still waiting on the station's gate tab and waiting cards. It is
+// stamped before `stationAnswers` waits, so the page sees the gate for that
+// wait too, and with `hashOf(base)` — the list gate-2 compares in `main`.
 function emit(out, payload, root, mine, values, opts) {
+    const o = opts || {};
     const asked = payload.tool_input && payload.tool_input.questions;
+    const base = Array.isArray(o.base) ? o.base : asked;
+    let final = base;
+    try { final = finalOf(base, o.plain); } catch (e) { /* housekeeping: the questions go out without the plain lines */ }
     // A pre-answer is read first, so a gate this task already answered is
     // neither held for an away user nor left waiting on the station.
     let pre = null;
-    try { pre = preanswerFor(mine, asked, handoffPath(root, mine, mine.stage)); } catch (e) { /* housekeeping: asked as usual */ }
+    try { pre = preanswerFor(mine, final, handoffPath(root, mine, mine.stage)); } catch (e) { /* housekeeping: asked as usual */ }
     let handed = null;
-    if (!pre && !(opts && opts.judged)) {
-        try { handed = handoverFor(mine, asked); } catch (e) { /* housekeeping: asked as usual */ }
+    if (!pre && !o.judged) {
+        try { handed = handoverFor(mine, final); } catch (e) { /* housekeeping: asked as usual */ }
     }
-    if (!pre && !handed && !(opts && opts.judged)) {
+    if (!pre && !handed && !o.judged) {
         let miss = null;
-        try { miss = awayMiss(mine, asked, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
+        try { miss = awayMiss(mine, final, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
         if (miss) {
             refuse(miss, 'away-unanswered');
             return;
@@ -279,16 +315,27 @@ function emit(out, payload, root, mine, values, opts) {
         }
     } catch (e) { /* housekeeping: the question goes out as it was */ }
     try {
-        registry.gateOpen(root, payload.session_id, { stage: mine.stage, hash: hashOf(asked) });
+        registry.gateOpen(root, payload.session_id, { stage: mine.stage, hash: hashOf(base) });
     } catch (e) { /* housekeeping */ }
     let answers = pre ? pre.answers : handed ? handed.answers : null;
     if (pre) {
         try { registry.markPreanswered(root, payload.session_id, mine.stage, pre.label); } catch (e) { /* housekeeping */ }
     } else if (!handed) {
         try {
-            answers = stationAnswers(root, mine, values, asked);
+            answers = stationAnswers(root, mine, values, final);
         } catch (e) { /* housekeeping: the question goes to the terminal */ }
     }
+    // `gate.away`: past AWAY tokens in play, a hint line, and with `ask` one
+    // more question after `final`. Not on a question already answered.
+    let sent = final;
+    try {
+        const mode = values ? values['gate.away'] : 'off';
+        const line = mode === 'hint' || mode === 'ask' ? awayLine(inspect(payload.transcript_path)) : null;
+        if (line) {
+            out.systemMessage = out.systemMessage ? out.systemMessage + ' ' + line : line;
+            if (mode === 'ask' && !answers && Array.isArray(final) && final.length < 4 && isGate(mine, final)) sent = [...final, AWAY_QUESTION];
+        }
+    } catch (e) { /* housekeeping: the question goes out as it was */ }
     if (answers) {
         out.hookSpecificOutput = {
             hookEventName: 'PreToolUse',
@@ -296,26 +343,18 @@ function emit(out, payload, root, mine, values, opts) {
             permissionDecisionReason: pre ? 'fankeel: pre-answered for this task (task.js preanswer): ' + pre.label
                 : handed ? (registry.handedOver(mine) ? 'fankeel: answered after the plan-gate handover: ' : 'fankeel: answered while the user is away (task.js away): ') + handed.label
                     : 'fankeel: answered on the station',
-            updatedInput: Object.assign({}, payload.tool_input, { answers }),
+            updatedInput: Object.assign({}, payload.tool_input, { questions: final, answers }),
+        };
+    } else if (!isDeepStrictEqual(sent, asked)) {
+        out.hookSpecificOutput = {
+            hookEventName: 'PreToolUse',
+            updatedInput: Object.assign({}, payload.tool_input, { questions: sent }),
         };
     }
-    // `gate.away`: past AWAY tokens in play, a hint line, and with `ask` one
-    // more question. Not on a question the station already answered.
-    try {
-        const mode = values ? values['gate.away'] : 'off';
-        const line = mode === 'hint' || mode === 'ask' ? awayLine(inspect(payload.transcript_path)) : null;
-        if (line) {
-            out.systemMessage = out.systemMessage ? out.systemMessage + ' ' + line : line;
-            if (mode === 'ask' && !answers && Array.isArray(asked) && asked.length < 4 && isGate(mine, asked)) {
-                out.hookSpecificOutput = {
-                    hookEventName: 'PreToolUse',
-                    updatedInput: Object.assign({}, payload.tool_input, { questions: [...asked, AWAY_QUESTION] }),
-                };
-            }
-        }
-    } catch (e) { /* housekeeping: the question goes out as it was */ }
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
-    if (pre || handed) intercept(pre ? 'preanswer' : 'handover', 'answered', { digest: (pre || handed).label + ' ← ' + (Array.isArray(asked) && asked[0] ? asked[0].question : '') });
+    const lead = Array.isArray(base) && base[0] ? String(base[0].question || '') : '';
+    if (pre || handed) intercept(pre ? 'preanswer' : 'handover', 'answered', { digest: (pre || handed).label + ' ← ' + lead });
+    if (o.pass) intercept('gate-pass', 'pass', { digest: lead, fixed: o.fixed === true });
 }
 
 // The questions as a user sees them, as a short hash: stored on the record
@@ -376,60 +415,6 @@ function reportMissing(file) {
     return /`{3}json gate/.test(text) ? null : file + ' holds no `json gate` block';
 }
 
-// What the session said to the user since the last prompt typed to it, or null
-// when there is no transcript to read. An answer or tool result is a user
-// entry too, and a turn runs across them.
-function saidThisTurn(transcript) {
-    const entries = tailEntries(transcript);
-    if (!entries || !entries.length) return null;
-    const out = [];
-    for (let i = entries.length - 1; i >= 0; i--) {
-        const e = entries[i];
-        const content = e && e.message && e.message.content;
-        if (e && e.type === 'user' && !(Array.isArray(content) && content.some((b) => b && b.type === 'tool_result'))) break;
-        if (e && e.type === 'assistant' && Array.isArray(content)) out.unshift(...content.filter((b) => b && b.type === 'text').map((b) => b.text));
-    }
-    return out.join('\n');
-}
-
-// The host may write the message holding the plain lines a moment after it
-// calls the tool. Called only once a read transcript lacks them and this text
-// is about to be refused for the first time: read again every `step` ms, up to
-// `ms`, stopping as soon as they show or the transcript cannot be read.
-const PLAIN_WAIT_MS = 300;
-const PLAIN_STEP_MS = 100;
-function waitForPlain(read, plain, ms = PLAIN_WAIT_MS, step = PLAIN_STEP_MS) {
-    let said = '';
-    const pause = new Int32Array(new SharedArrayBuffer(4));
-    for (let waited = 0; waited < ms && said !== null && !plainPrinted(said, plain); waited += step) {
-        Atomics.wait(pause, 0, 0, step);
-        said = read();
-    }
-    return said;
-}
-
-// A refusal when this gate's plain text is not on the page yet. Refused once
-// per text, as askSlip is: the host may not have written the message holding
-// it yet, and a question must never be stuck on a check of the transcript. A
-// state that cannot be written lets the question go.
-function plainUnprinted(root, payload, plain) {
-    const read = () => saidThisTurn(payload.transcript_path);
-    const said = read();
-    if (said === null || plainPrinted(said, plain) || !/^[\w-]+$/.test(String(payload.session_id))) return null;
-    const hash = crypto.createHash('sha256').update(JSON.stringify(plain)).digest('hex').slice(0, 16);
-    const file = path.join(root, '.fankeel', 'build', 'plain-' + payload.session_id + '.json');
-    let seen = [];
-    try { seen = JSON.parse(fs.readFileSync(file, 'utf8')).refused || []; } catch (e) { /* nothing refused yet */ }
-    if (seen.includes(hash)) return null;
-    const later = waitForPlain(read, plain);
-    if (later === null || plainPrinted(later, plain)) return null;
-    try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, JSON.stringify({ refused: seen.concat([hash]).slice(-50) }) + '\n');
-    } catch (e) { return null; }
-    return 'fankeel: the user has not seen this gate\'s plain explanation. Print these lines in your reply, word for word, then ask again:\n' + plainLines(plain);
-}
-
 // handoff-3: a task with a `.fankeel/worktrees/<id8>` checkout (`mine.worktree`)
 // has its stage agent working there, and it writes its report to the same
 // `.fankeel/build/task-*/` path inside that checkout; the controller, `await.js`
@@ -471,13 +456,13 @@ function main(raw) {
         }
     } catch (e) { /* housekeeping */ }
 
-    const hash = hashOf(payload.tool_input && payload.tool_input.questions);
     const before = mine.gateAsked && typeof mine.gateAsked === 'object' ? mine.gateAsked : null;
 
-    // `stage.agents`: validate rather than substitute. The controller is the
-    // one that typed the AskUserQuestion call now, so what reaches this hook
-    // either copies the handoff's gate word for word or it does not.
-    // docs/archive/2026-09-19-survey-brain-design.md §6.
+    // `stage.agents`: the controller typed this AskUserQuestion call, so what
+    // reaches this hook copies the handoff's gate word for word, is a botched
+    // copy the file's own questions replace, or is a question of its own.
+    // docs/archive/2026-09-19-survey-brain-design.md §6;
+    // docs/99-archive/2026-11-13-gate-first-try-design.md §2.
     let gate = null;
     let skip = null;
     let file = null;
@@ -537,47 +522,61 @@ function main(raw) {
                 + '. Write ' + file + ' so every open entry has its line, then ask again.');
             return;
         }
-        // §6: the report first, so the station's gate page has what the user
-        // is about to be asked — controlled or not. Only on the stage's gate
-        // (`isGate`): a question mid-stage owes no report.
+        // §6, gate-19 and the plain parts, in one refusal (design §3). A gate
+        // this session typed is first set right where the difference is
+        // mechanical — the header, option one's case (lib/handoff.js fixGate)
+        // — and that corrected copy is what goes out. Then every problem left
+        // is named at once: the report missing at the handoff path
+        // (controlled or not, so the station's gate page has what the user
+        // is about to be asked), each gate-19 format problem, a broken plain
+        // part. The refusal's intercept rule is the first problem's. Only on
+        // the stage's gate (`isGate`): a question mid-stage owes no report. A
+        // Back-to gate (backGate) is mended and takes the plain lines but is
+        // not refused.
+        // Every stage gate let out writes its pass row (`staged`).
+        const typed = payload.tool_input && payload.tool_input.questions;
+        let base = typed;
+        let fixed = false;
+        let plain = null;
+        let staged = false;
         try {
-            const why = values && file && isGate(mine, payload.tool_input && payload.tool_input.questions) ? reportMissing(file) : null;
+            const gated = Boolean(isGate(mine, typed));
+            const own = Boolean(values && !controlled);
+            staged = gated || Boolean(backGate(mine, typed));
+            const next = nextStage(mine.stage, mine.route);
+            const route = normaliseRoute(mine.route) || FULL_ROUTE;
+            if (own && staged) {
+                const mended = fixGate(typed, next, route);
+                base = mended.questions;
+                fixed = mended.fixed.length > 0;
+            }
+            const problems = [];
+            const why = values && gated && file ? reportMissing(file) : null;
             if (why) {
-                refuse('fankeel: this gate cannot go out — ' + why + '. ' + (controlled
+                problems.push({ rule: 'no-report', text: 'fankeel: this gate cannot go out — ' + why + '. ' + (controlled
                     ? 'Wait for the stage agent to return that path, then copy its `json gate` block word for word.'
-                    : 'Write this stage\'s report there, ending in a `json gate` block holding these questions (the station\'s gate page reads it), then ask again.'));
+                    : 'Write this stage\'s report there, ending in a `json gate` block holding these questions (the station\'s gate page reads it), then ask again.') });
+            }
+            if (own && gated) {
+                // Judged with the four plain lines cut off the first question:
+                // they are the hook's to add (finalOf), and a question carrying
+                // them no longer ends in the ？ the format wants.
+                const bare = [Object.assign({}, base[0], { question: stripPlain(String(base[0].question || '')) })].concat(base.slice(1));
+                for (const bad of formatProblems({ questions: bare }, next, route)) {
+                    problems.push({ rule: 'gate19-format', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
+                }
+            }
+            const filed = own && staged && file && !why ? readGate(file) : null;
+            if (filed && !filed.invalid) {
+                const bad = plainProblem(filed.plain, todoIds(root).ids);
+                if (bad && gated) {
+                    problems.push({ rule: 'plain-shape', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.' });
+                }
+                if (!bad) plain = filed.plain;
+            }
+            if (problems.length) {
+                refuse(problems.map((p) => p.text).join('\n'), problems[0].rule);
                 return;
-            }
-        } catch (e) { /* housekeeping */ }
-        // gate-19: a gate this session typed itself is held to the same format
-        // a stage agent's filed gate is (formatProblem, lib/handoff.js).
-        try {
-            const questions = payload.tool_input && payload.tool_input.questions;
-            if (values && !controlled && isGate(mine, questions)) {
-                const bad = formatProblem({ questions }, nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE);
-                if (bad) {
-                    refuse('fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.');
-                    return;
-                }
-            }
-        } catch (e) { /* housekeeping */ }
-        // The four plain parts, from the same report the station reads.
-        try {
-            const questions = payload.tool_input && payload.tool_input.questions;
-            if (values && !controlled && isGate(mine, questions)) {
-                const filed = readGate(file);
-                if (filed && !filed.invalid) {
-                    const bad = plainProblem(filed.plain, todoIds(root).ids);
-                    if (bad) {
-                        refuse('fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.');
-                        return;
-                    }
-                    const unprinted = plainUnprinted(root, payload, filed.plain);
-                    if (unprinted) {
-                        refuse(unprinted);
-                        return;
-                    }
-                }
             }
         } catch (e) { /* housekeeping */ }
         const said = skip ? ['fankeel: gate not confirmed — ' + skip + '.'] : [];
@@ -587,7 +586,7 @@ function main(raw) {
             const thin = values && !controlled ? thinGate(mine, payload.tool_input && payload.tool_input.questions) : null;
             if (thin) said.push(thin);
         } catch (e) { /* housekeeping */ }
-        return emit(withNote(said.length ? { systemMessage: said.join(' ') } : {}), payload, root, mine, values);
+        return emit(withNote(said.length ? { systemMessage: said.join(' ') } : {}), payload, root, mine, values, { base, plain, pass: staged, fixed });
     }
 
     // A gate AskUserQuestion would reject: the file's own gate must be
@@ -605,7 +604,13 @@ function main(raw) {
     }
 
     const asked = (payload.tool_input && payload.tool_input.questions) || null;
-    const matches = gateMatches(asked, gate.questions);
+    // A copy with the four plain lines pasted under its first question is the
+    // file's gate too: finalOf adds them once. Left in, they drag the overlap
+    // below ATTEMPT_THRESHOLD and the copy went out as the controller's own.
+    const bare = Array.isArray(asked) && asked[0] && typeof asked[0].question === 'string'
+        ? [Object.assign({}, asked[0], { question: stripPlain(asked[0].question) })].concat(asked.slice(1)) : asked;
+    const matches = gateMatches(asked, gate.questions) || gateMatches(bare, gate.questions);
+    let fixed = false;
 
     if (!matches) {
         // Does the question in hand look like an attempt at this gate at all?
@@ -634,69 +639,69 @@ function main(raw) {
             && (askedHeader === stageHead || askedHeader.startsWith(stageHead + '→') || askedHeader === headerOf(gateFirst));
         const looksLikeAttempt = headerMatches
             && charOverlap(textOf(first), textOf(gateFirst)) > ATTEMPT_THRESHOLD;
-        if (looksLikeAttempt) {
-            refuse('fankeel: this question does not match ' + file
-                + '\'s `json gate` block word for word. Re-read the file and copy its `questions` array exactly'
-                + ' — do not retype or summarize it — then ask again.');
-            return;
+        if (!looksLikeAttempt) {
+            // A question the user already answered at an earlier stage's gate is
+            // the user's to settle once. Answers whose stage report was rewritten
+            // after them (`stale`) are exempt: the gate may be a new question. So
+            // are the earlier laps of the stage being worked (gate-3): a stage
+            // entered again asks its gate about new work, and its last visit's
+            // question reads like this one — verify-5 overlapped verify-4's
+            // answer 0.70 on 2026-10-01. `answeredOf` still returns them, for the
+            // brief.
+            let answered = [];
+            // Nor is a multi-question gate's opening routing question (`lead`): it
+            // was about that gate's moment. A single-question gate has none.
+            try { answered = answeredOf(root, mine).filter((a) => !a.stale && !a.lead && a.stage !== mine.stage); } catch (e) { /* housekeeping */ }
+            const again = repeatOf(asked, answered);
+            if (again) {
+                refuse('fankeel: already answered (' + again.stage + '): ' + again.question + ' -> ' + again.answer
+                    + '. The user settled this at the ' + again.stage + ' gate; act on that answer instead of asking again.');
+                return;
+            }
+            // The controller's own question goes out as typed; a stage gate
+            // among them still writes its pass row, with no plain lines (the
+            // file's `plain` belongs to the file's gate).
+            skip = skipReason({ stage: mine.stage, controlled, matches: false, agents, inflight: runningMark(mine, mine.stage), handoff: file });
+            let own = false;
+            try { own = Boolean(isGate(mine, asked) || backGate(mine, asked)); } catch (e) { /* housekeeping: no pass row */ }
+            return emit(withNote(skip ? { systemMessage: 'fankeel: gate not confirmed — ' + skip + '.' } : {}), payload, root, mine, values, { pass: own });
         }
-        // A question the user already answered at an earlier stage's gate is
-        // the user's to settle once. Answers whose stage report was rewritten
-        // after them (`stale`) are exempt: the gate may be a new question. So
-        // are the earlier laps of the stage being worked (gate-3): a stage
-        // entered again asks its gate about new work, and its last visit's
-        // question reads like this one — verify-5 overlapped verify-4's
-        // answer 0.70 on 2026-10-01. `answeredOf` still returns them, for the
-        // brief.
-        let answered = [];
-        // Nor is a multi-question gate's opening routing question (`lead`): it
-        // was about that gate's moment. A single-question gate has none.
-        try { answered = answeredOf(root, mine).filter((a) => !a.stale && !a.lead && a.stage !== mine.stage); } catch (e) { /* housekeeping */ }
-        const again = repeatOf(asked, answered);
-        if (again) {
-            refuse('fankeel: already answered (' + again.stage + '): ' + again.question + ' -> ' + again.answer
-                + '. The user settled this at the ' + again.stage + ' gate; act on that answer instead of asking again.');
-            return;
-        }
-        skip = skipReason({ stage: mine.stage, controlled, matches: false, agents, inflight: runningMark(mine, mine.stage), handoff: file });
-        return emit(withNote(skip ? { systemMessage: 'fankeel: gate not confirmed — ' + skip + '.' } : {}), payload, root, mine, values);
+        // design §2: a botched copy — a paraphrase, a dropped option, a stale
+        // draft — is not sent back to be typed again. The file's own
+        // `questions` go out in its place, as a match does below: the same
+        // gate-2 check, the in-flight mark cleared, the plain lines added.
+        fixed = true;
     }
 
     // gate-2: the same stage, the same questions, and an answer written since
     // they were first asked — the stage agent rewrote its report and not its
     // gate. Refused, so it takes out what the answer settled rather than the
-    // user answering it twice.
+    // user answering it twice. Compared on the file's own questions before
+    // the plain lines go under them: the list emit stamps on gateOpen.
+    const base = gate.questions;
     const answer = answerPath(root, mine, mine.stage);
     let answeredAt = null;
     try { answeredAt = fs.statSync(answer).mtimeMs; } catch (e) { /* no answer yet */ }
-    if (before && before.stage === mine.stage && before.hash === hash && Number.isFinite(before.at)
+    if (before && before.stage === mine.stage && before.hash === hashOf(base) && Number.isFinite(before.at)
         && answeredAt !== null && answeredAt > before.at) {
         refuse('fankeel: this gate is unchanged since the user answered it (' + answer + '). SendMessage the stage agent to'
             + ' rewrite the gate in ' + file + ', taking out the options that answer settled, then ask again when it returns the path.');
         return;
     }
 
-    try {
-        const unprinted = plainUnprinted(root, payload, gate.plain);
-        if (unprinted) {
-            refuse(unprinted);
-            return;
-        }
-    } catch (e) { /* housekeeping */ }
-
-    // The controller's own AskUserQuestion call already copies the file's gate
-    // word for word, so there is nothing to substitute. The stage agent has
-    // handed its gate back, so it is no longer in flight. There is no
-    // SubagentStop hook in .claude-plugin/plugin.json; this is the one place
-    // the mark is cleared. No `agentId`: every mark on this record clears,
-    // not only the one that reported. Correct specifically because a real,
-    // matched gate only ever comes from this stage's closing brain (design
-    // §1, bullet 6) — by the time it is asked, every group this stage ran
-    // has already returned, so nothing is left standing to spare.
+    // The file's own questions go out, with its four plain lines under the
+    // first. The stage agent has handed its gate back, so it is no longer in
+    // flight. There is no SubagentStop hook in .claude-plugin/plugin.json;
+    // this is the one place the mark is cleared. No `agentId`: every mark on
+    // this record clears, not only the one that reported. Correct
+    // specifically because a real, matched gate only ever comes from this
+    // stage's closing brain (design §1, bullet 6) — by the time it is asked,
+    // every group this stage ran has already returned, so nothing is left
+    // standing to spare.
     try {
         registry.clearInflight(root, payload.session_id);
     } catch (e) { /* housekeeping */ }
-    return emit(withNote(idsWarning ? { systemMessage: 'fankeel: ' + idsWarning + '.' } : {}), payload, root, mine, values);
+    return emit(withNote(idsWarning ? { systemMessage: 'fankeel: ' + idsWarning + '.' } : {}), payload, root, mine, values, { base, plain: gate.plain, pass: true, fixed });
 }
 
 // Deliberately silent. Whatever went wrong, the question still has to reach

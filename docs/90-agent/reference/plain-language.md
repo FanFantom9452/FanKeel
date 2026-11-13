@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-10
+last_verified: 2026-11-13
 source_of_truth: lib/plain.js, lib/prose.js
 ---
 
@@ -21,9 +21,18 @@ source_of_truth: lib/plain.js, lib/prose.js
 ## 哪裡會擋
 
 - 受控 stage 的 gate：`lib/handoff.js` 的 `ruleProblem` 在最後呼叫 `proseProblem`，第一個違規的欄位會讓 gate 被退回，訊息寫出欄位與原因。
-- docs-check：`proseFindings` 檢查 audience 是 `human` 的 reference 頁，以及 TODO 條目 `## Gate 前的白話說明
+- docs-check：`proseFindings` 檢查 audience 是 `human` 的 reference 頁，以及 TODO 條目 `## 完成紀錄` 以下的段落，回報 `long-sentence`、`bare-code` 與 `stock-opener`（句首用「值得注意的是」「Notably」這類套語）。
+- docs-check：audience 是 human 的決策頁，last_verified 不早於 2026-10-10（`DECISION_RULE_FROM`）時，同樣查句長與代號，另查 `decision-shape`：開頭一句「一句話」結論，並有「決定／為什麼／放棄了什麼」三個標題。舊頁改動時把日期改到當天，就會被查。
 
-每個 gate 問使用者之前，主 session 都先印四行白話說明。內容放在 `json gate` 區塊的 `plain` 物件，一般 stage 和 stage agent 模式都一樣。
+這些規則也套到判官回覆的 `ask human:`：選項不用 A–H 代號，`judge.js record` 會退回。
+
+程式碼片段（反引號裡的字）與連結的目標不算句子，也不算代號：寫在 code 裡的名字是引用，不是稱呼。
+
+句子的切點是 `。！？；|`，以及後面接空白的 `. ! ? ;`。
+
+## Gate 前的白話說明
+
+每個 stage gate 的四行白話說明寫在 `json gate` 區塊的 `plain` 物件，一般 stage 和 stage agent 模式都一樣。主 session 不必另外印這四行。
 
 - `done`：這一站做了什麼。
 - `result`：結果如何。
@@ -39,16 +48,7 @@ source_of_truth: lib/plain.js, lib/prose.js
 
 `lib/plain.js` 的 `plainProblem` 檢查第 1、2、4 條能用程式看出來的部分：一個子句最多 60 欄、最多兩個「的」，以及兩份詞表。第 3 條程式查不出來。
 
-`hooks/gate.js` 會讀 transcript，確認這四行印過。沒印會退回一次，同樣的內容再問就放行，所以 gate 不會卡死。
-
-## 完成紀錄` 以下的段落，回報 `long-sentence`、`bare-code` 與 `stock-opener`（句首用「值得注意的是」「Notably」這類套語）。
-- docs-check：audience 是 human 的決策頁，last_verified 不早於 2026-10-10（`DECISION_RULE_FROM`）時，同樣查句長與代號，另查 `decision-shape`：開頭一句「一句話」結論，並有「決定／為什麼／放棄了什麼」三個標題。舊頁改動時把日期改到當天，就會被查。
-
-這些規則也套到判官回覆的 `ask human:`：選項不用 A–H 代號，`judge.js record` 會退回。
-
-程式碼片段（反引號裡的字）與連結的目標不算句子，也不算代號：寫在 code 裡的名字是引用，不是稱呼。
-
-句子的切點是 `。！？；|`，以及後面接空白的 `. ! ? ;`。
+`hooks/gate.js` 放行 stage gate 時，從報告檔的 `json gate` 區塊取出 `plain`。它用 `updatedInput` 把四行接在第一題的題目下方，中間空一行，每部分一行。使用者在題目卡片裡看到這四行。題目已經帶著這四行時，程式不會再接一次。`plain` 的格式不對時，gate 會被退回，退件訊息一次列出所有問題。
 
 ## 完成紀錄
 

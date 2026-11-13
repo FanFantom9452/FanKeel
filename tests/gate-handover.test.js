@@ -69,7 +69,10 @@ test('a stage gate or a Back-to gate is not answered by the handover', () => {
     const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'build.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '# build\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: STAGE_GATE, next: 'n' }) + '\n' + TICKS + '\n');
-    assert.deepEqual(ask(root, STAGE_GATE), {});
+    const out = ask(root, STAGE_GATE).hookSpecificOutput;
+    assert.equal(out.permissionDecision, undefined, 'not answered by the handover');
+    assert.equal(out.updatedInput.answers, undefined);
+    assert.ok(out.updatedInput.questions[0].question.startsWith(STAGE_GATE[0].question));
     const back = seed({ preanswer: undefined, stage: 'verify', route: ['survey', 'plan', 'build', 'verify', 'land'] });
     assert.deepEqual(ask(back, BACK_GATE), {});
 });

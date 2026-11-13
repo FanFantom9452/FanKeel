@@ -140,15 +140,36 @@ const QUESTIONS = [{ question: 'Survey -> Design | fankeel : t，survey 的結�
 // copy of the handoff file's own `json gate` block, never a placeholder.
 const askOf = (questions) => ({ questions: JSON.parse(JSON.stringify(questions)) });
 const agentsOn = (root) => fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'true' }));
+const { withPlain } = require('../lib/plain.js');
+const intercepts = require('../lib/intercepts.js');
+// A stage gate goes out with its report's four plain lines under the first
+// question (hooks/gate.js finalOf); every fixture report here carries PLAIN.
+const withLines = (questions) => questions.map((q, i) => (i ? q : Object.assign({}, q, { question: withPlain(q.question, PLAIN) })));
+// What the hook printed, parsed; {} when it printed nothing.
+const outOf = (stdout) => (stdout.trim() ? JSON.parse(stdout) : {});
+// The questions the hook sent in place of the typed ones, or undefined.
+const sentOf = (stdout) => {
+  const out = outOf(stdout);
+  return out.hookSpecificOutput && out.hookSpecificOutput.updatedInput ? out.hookSpecificOutput.updatedInput.questions : undefined;
+};
+const decisionOf = (stdout) => {
+  const out = outOf(stdout);
+  return out.hookSpecificOutput ? out.hookSpecificOutput.permissionDecision : undefined;
+};
+const passRows = (root) => intercepts.read(root, new Date().toISOString().slice(0, 10)).filter((r) => r.rule === 'gate-pass');
 
-test('stage.agents at survey: a verbatim copy of the handoff gate produces no updatedInput, and stamps gateAt', () => {
+test('stage.agents at survey: a verbatim copy of the handoff gate goes out with the four plain lines and no decision, and stamps gateAt', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
-  const out = run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim();
-  assert.equal(out, '', 'the input was already correct: nothing to substitute');
+  const out = run(GATE, root, { tool_input: askOf(QUESTIONS) });
+  assert.equal(decisionOf(out), undefined, 'updatedInput alone: the user still answers');
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
   assert.equal(Number.isFinite(readEntry(root, MINE).gateAt), true);
+  const rows = passRows(root);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].decision, 'pass');
 });
 
 test('stage.agents: a TODO that cannot be read lets a matching gate through with a systemMessage naming why', () => {
@@ -159,7 +180,8 @@ test('stage.agents: a TODO that cannot be read lets a matching gate through with
   fs.mkdirSync(path.join(root, 'TODO.md'));
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(QUESTIONS) }));
   assert.match(out.systemMessage, /^fankeel: the TODO entries could not be read \(.+\), so a bare TODO id is not checked\.$/);
-  assert.equal(out.hookSpecificOutput, undefined);
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+  assert.deepEqual(out.hookSpecificOutput.updatedInput.questions, withLines(QUESTIONS));
 });
 
 test('stage.agents: a gate AskUserQuestion would reject is denied, naming the field', () => {
@@ -187,11 +209,13 @@ test('stage.agents: an over-wide header is denied with its width and the cap, no
   assert.doesNotMatch(reason, /missing or wrong/);
 });
 
-test('stage.agents off: the question goes out as sent, even with a gate on disk', () => {
+test('stage.agents off: a stage gate on disk goes out with its report\'s four plain lines, no decision', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
+  const out = run(GATE, root, { tool_input: askOf(QUESTIONS) });
+  assert.equal(decisionOf(out), undefined);
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
 });
 
 test('stage.agents at survey: the answer is written beside the handoff', () => {
@@ -259,8 +283,8 @@ test('stage.agents: a gate asked with a multiSelect: false its file left out sti
   const asked = [Object.assign({}, filed[0], { multiSelect: false })];
   handoff(root, { plain: PLAIN, questions: filed, next: 'n' });
   brainStarts(root);
-  const out = run(GATE, root, { tool_input: askOf(asked) }).trim();
-  assert.equal(out, '', 'a filed question with no multiSelect now reads as false on both sides, so this is a match');
+  const out = run(GATE, root, { tool_input: askOf(asked) });
+  assert.deepEqual(sentOf(out), withLines(asked), 'a filed question with no multiSelect now reads as false on both sides, so this is a match');
   assert.equal(readEntry(root, MINE).inflight, undefined, 'hooks/gate.js unchanged: the shared readGate fix is enough for it to clear the mark itself');
   run(RESUME, root, { tool_input: askOf(asked), tool_response: { answers: { [filed[0].question]: '進 design' } } });
   assert.ok(fs.existsSync(ANSWER(root)), 'the answer the stage agent was told to read');
@@ -327,8 +351,9 @@ test('verify sending the work back to build on its own route is asked, not denie
   seed(root, MINE, { stage: 'verify', route: ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'], started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'all' }));
   const questions = verifyGate(root, 'Back to Build');
-  const out = run(GATE, root, { tool_input: askOf(questions) }).trim();
-  assert.equal(out, '', 'a verbatim copy of a route-back gate is asked, not substituted or denied');
+  const out = run(GATE, root, { tool_input: askOf(questions) });
+  assert.equal(decisionOf(out), undefined, 'a verbatim copy of a route-back gate is asked, not denied');
+  assert.deepEqual(sentOf(out), withLines(questions));
 });
 
 test('a stage the route does not have is still denied', () => {
@@ -358,32 +383,34 @@ test('stage.agents at survey: a question headed with something other than the st
   assert.deepEqual(readEntry(root, MINE).inflight, mark, 'a question the controller asked itself does not clear the mark');
 });
 
-// The deny-on-mismatch path: the first question is headed with the stage's
-// name — this looks like an attempt to copy the gate — but the content is
-// not a word-for-word match (a paraphrase here). Denied, naming the file and
-// telling the controller to copy the file's `questions` array exactly.
-test('a question headed with the stage that does not match the file word for word is denied', () => {
+// design §2: the first question is headed with the stage's name (or the
+// file gate's own first header) and its content overlaps the gate's — an
+// attempt to copy the gate that is not word for word. The file's own
+// `questions` go out in its place, with the four plain lines, no decision.
+test('a question headed with the stage that does not match the file word for word is replaced by the file\'s questions', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const paraphrased = JSON.parse(JSON.stringify(QUESTIONS));
   paraphrased[0].question = 'Survey -> Design | fankeel : t，要不要繼續往 design 走？'; // same header, reworded question
-  const out = JSON.parse(run(GATE, root, { tool_input: { questions: paraphrased } }));
-  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /survey\.md/);
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /word for word/);
+  const out = run(GATE, root, { tool_input: { questions: paraphrased } });
+  assert.equal(decisionOf(out), undefined);
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
+  const rows = passRows(root);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].fixed, true, 'a substituted gate is a fixed pass');
 });
 
-test('two questions headed with the stage do not match a one-question gate, and are denied', () => {
+test('two questions headed with the stage are replaced by the one-question gate', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const one = QUESTIONS[0];
-  const out = JSON.parse(run(GATE, root, { tool_input: { questions: [one, one] } }));
-  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /word for word/);
+  const out = run(GATE, root, { tool_input: { questions: [one, one] } });
+  assert.equal(decisionOf(out), undefined);
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
 });
 
 test('the header match deciding whether a mismatch is an attempted gate copy is case-insensitive', () => {
@@ -393,12 +420,12 @@ test('the header match deciding whether a mismatch is an attempted gate copy is 
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const lower = JSON.parse(JSON.stringify(QUESTIONS));
   lower[0].header = 'survey';
-  const out = JSON.parse(run(GATE, root, { tool_input: { questions: lower } }));
-  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny', 'survey still reads as an attempt at the Survey gate');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /word for word/);
+  const out = run(GATE, root, { tool_input: { questions: lower } });
+  assert.equal(decisionOf(out), undefined, 'survey still reads as an attempt at the Survey gate');
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
 });
 
-test('a copy under a move header of the stage that differs from the filed gate\'s header is denied', () => {
+test('a copy under a move header of the stage that differs from the filed gate\'s header is replaced', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
@@ -408,9 +435,9 @@ test('a copy under a move header of the stage that differs from the filed gate\'
   const moved = JSON.parse(JSON.stringify(filed));
   moved[0].header = 'Survey→Plan';
   moved[0].options.pop();
-  const out = JSON.parse(run(GATE, root, { tool_input: { questions: moved } }));
-  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /word for word/);
+  const out = run(GATE, root, { tool_input: { questions: moved } });
+  assert.equal(decisionOf(out), undefined);
+  assert.deepEqual(sentOf(out), withLines(filed));
 });
 
 // Header equality alone used to deny this: every question asked during a
@@ -436,16 +463,16 @@ test('stage.agents at survey: a genuinely different question headed with the sta
 // stage is not this stage's belongs to another stage.
 const OWN_HEAD = QUESTIONS.map((q) => Object.assign({}, q, { header: 'Build→Design', question: q.question.replace(/^Survey/, 'Build') }));
 
-test('a copy under the gate\'s own header that drops an option is denied, though the header is not the stage', () => {
+test('a copy under the gate\'s own header that drops an option is replaced by the file\'s questions, though the header is not the stage', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: OWN_HEAD, next: 'n' });
   const thin = JSON.parse(JSON.stringify(OWN_HEAD));
   thin[0].options.pop();
-  const out = JSON.parse(run(GATE, root, { tool_input: { questions: thin } }));
-  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /word for word/);
+  const out = run(GATE, root, { tool_input: { questions: thin } });
+  assert.equal(decisionOf(out), undefined);
+  assert.deepEqual(sentOf(out), withLines(OWN_HEAD));
 });
 
 test('a different question under the gate\'s own header still goes out as written', () => {
@@ -607,6 +634,62 @@ test('stage.agents: a question the user already answered at an earlier gate is d
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /OKLCH/);
 });
 
+test('stage.agents: a re-ask carrying the four plain lines under its question is still denied as already answered', () => {
+  const { root } = reaskRoot();
+  const lined = [Object.assign({}, REASK[0], { question: withPlain(PALETTE, PLAIN) })];
+  const out = JSON.parse(run(GATE, root, { tool_input: askOf(lined) }));
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /already answered/);
+});
+
+test('stage.agents: an answer keyed by a question with the four lines still settles the bare question', () => {
+  const { root, dir } = reaskRoot();
+  fs.writeFileSync(path.join(dir, 'survey-answer.md'), JSON.stringify({ questions: [], answers: { [withPlain(PALETTE, PLAIN)]: 'OKLCH' } }));
+  const out = JSON.parse(run(GATE, root, { tool_input: askOf(REASK) }));
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /already answered/);
+});
+
+test('stage.agents: the controller\'s own stage gate, not a copy of the file\'s, goes out as typed and still writes its pass row', () => {
+  const root = tmp('fankeel-gate-');
+  seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
+  agentsOn(root);
+  handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
+  const own = [{ question: '要不要先把 README 改完再走？', header: '另一題', multiSelect: false, options: [{ label: 'Go to Design', description: 'a' }, { label: '先改 README', description: 'b' }, { label: '暫停', description: 'c' }] }];
+  const out = run(GATE, root, { tool_input: askOf(own) });
+  assert.equal(decisionOf(out), undefined);
+  assert.equal(sentOf(out), undefined, 'the file\'s plain lines belong to the file\'s gate, so nothing is added');
+  const rows = passRows(root);
+  assert.equal(rows.length, 1, 'a stage gate let out is recorded, controlled or not');
+  assert.equal(rows[0].fixed, undefined);
+});
+
+test('gate.station on a stage gate: the pending file and the answer key carry the four plain lines', async () => {
+  const root = tmp('fankeel-gate-');
+  seed(root, MINE, { stage: 'design', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
+  stationOn(root, 5);
+  const TICKS = '`'.repeat(3);
+  fs.mkdirSync(taskDir(root), { recursive: true });
+  fs.writeFileSync(path.join(taskDir(root), 'design.md'), '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: DESIGN_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+  const pending = path.join(taskDir(root), 'design-pending.json');
+  const answer = path.join(taskDir(root), 'design-answer.md');
+  const final = withLines(DESIGN_GATE);
+  const done = runAsync(GATE, root, { tool_input: askOf(DESIGN_GATE) });
+  let seen = null;
+  for (let i = 0; i < 50 && !seen; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    if (fs.existsSync(pending)) seen = JSON.parse(fs.readFileSync(pending, 'utf8'));
+  }
+  assert.ok(seen, 'the hook never wrote the pending file');
+  assert.equal(seen.questions[0].question, final[0].question, 'the station shows the question the user will see');
+  fs.writeFileSync(answer, JSON.stringify({ answers: { [final[0].question]: '暫停' } }));
+  const out = JSON.parse(await done);
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'allow');
+  assert.deepEqual(out.hookSpecificOutput.updatedInput.answers, { [final[0].question]: '暫停' });
+  assert.deepEqual(out.hookSpecificOutput.updatedInput.questions, final);
+  assert.equal(passRows(root).length, 1);
+});
+
 test('stage.agents: a different question is not denied as already answered', () => {
   const { root } = reaskRoot();
   const other = [Object.assign({}, REASK[0], { question: 'Ship it?' })];
@@ -615,7 +698,7 @@ test('stage.agents: a different question is not denied as already answered', () 
 
 test('stage.agents: the stage\'s own gate, copied word for word, is not denied as already answered', () => {
   const { root } = reaskRoot();
-  assert.equal(run(GATE, root, { tool_input: askOf(DESIGN_GATE) }).trim(), '');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(DESIGN_GATE) })), withLines(DESIGN_GATE));
 });
 
 test('stage.agents: an answer older than its stage report does not block the question', () => {
@@ -695,7 +778,7 @@ test('stage.agents: the same gate asked again after its answer is denied; a rewr
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'the first ask goes out');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(QUESTIONS) })), withLines(QUESTIONS), 'the first ask goes out');
   assert.match(readEntry(root, MINE).gateAsked.hash, /^[0-9a-f]{16}$/);
   const answer = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
   fs.writeFileSync(answer, JSON.stringify({ answers: { [QUESTIONS[0].question]: '進 design' } }));
@@ -710,7 +793,7 @@ test('stage.agents: the same gate asked again after its answer is denied; a rewr
   const changed = JSON.parse(JSON.stringify(QUESTIONS));
   changed[0].options[0].description = 'rewritten after the answer';
   handoff(root, { plain: PLAIN, questions: changed, next: 'n' });
-  assert.equal(run(GATE, root, { tool_input: askOf(changed) }).trim(), '');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(changed) })), withLines(changed));
 });
 
 test('stage.agents: the same gate asked twice with no answer between is not refused', () => {
@@ -718,8 +801,8 @@ test('stage.agents: the same gate asked twice with no answer between is not refu
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(QUESTIONS) })), withLines(QUESTIONS));
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(QUESTIONS) })), withLines(QUESTIONS));
 });
 
 test('stage.agents: an answer older than the first ask does not refuse the same gate', () => {
@@ -727,12 +810,12 @@ test('stage.agents: an answer older than the first ask does not refuse the same 
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'the first ask goes out');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(QUESTIONS) })), withLines(QUESTIONS), 'the first ask goes out');
   const answer = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey-answer.md');
   fs.writeFileSync(answer, JSON.stringify({ answers: { [QUESTIONS[0].question]: '進 design' } }));
   const past = new Date(Date.now() - 60000);
   fs.utimesSync(answer, past, past);
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'an answer that predates the ask settled nothing about it');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(QUESTIONS) })), withLines(QUESTIONS), 'an answer that predates the ask settled nothing about it');
 });
 
 test('stage.agents: a survey gate with no pause, or naming bounded on an architectural task, is denied', () => {
@@ -763,17 +846,16 @@ test('a gate the hook refuses leaves no gateAt and no gateAsked, so the station 
   assert.equal(readEntry(root, MINE).gateAsked, undefined, 'a refused invalid gate stamped gateAsked');
 });
 
-test('a botched copy of the gate is refused with no gateAt, and the copy that goes out stamps it', () => {
+test('a botched copy of the gate is replaced by the file\'s questions and stamps gateAt', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'survey', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsOn(root);
   handoff(root, { plain: PLAIN, questions: QUESTIONS, next: 'n' });
   const botched = JSON.parse(JSON.stringify(QUESTIONS));
   botched[0].options[0].description = 'retyped by the controller';
-  const refused = JSON.parse(run(GATE, root, { tool_input: askOf(botched) }));
-  assert.equal(refused.hookSpecificOutput.permissionDecision, 'deny', 'the botched copy was refused');
-  assert.equal(readEntry(root, MINE).gateAt, undefined, 'a refused copy stamped gateAt');
-  assert.equal(run(GATE, root, { tool_input: askOf(QUESTIONS) }).trim(), '', 'the verbatim copy goes out');
+  const out = run(GATE, root, { tool_input: askOf(botched) });
+  assert.equal(decisionOf(out), undefined, 'the botched copy is not refused');
+  assert.deepEqual(sentOf(out), withLines(QUESTIONS));
   assert.equal(Number.isFinite(readEntry(root, MINE).gateAt), true, 'the gate that went out stamped gateAt');
 });
 
@@ -810,7 +892,8 @@ test('an uncontrolled stage: a two-option gate naming the next stage gets a mess
   reportFor(root);
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(THIN) }));
   assert.equal(out.systemMessage, 'fankeel: this gate has 2 options — three at least, never dropping the pause.');
-  assert.equal(out.hookSpecificOutput, undefined, 'a message, not a deny');
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined, 'a message, not a deny');
+  assert.deepEqual(out.hookSpecificOutput.updatedInput.questions, withLines(THIN));
   assert.equal(Number.isFinite(readEntry(root, MINE).gateAt), true, 'the gate still opened');
 });
 
@@ -821,7 +904,7 @@ test('an uncontrolled stage: three options, or a first option that names no next
   reportFor(root);
   const three = JSON.parse(JSON.stringify(THIN));
   three[0].options.push({ label: '再做一輪', description: 'c' });
-  assert.equal(run(GATE, root, { tool_input: askOf(three) }).trim(), '', 'three options');
+  assert.deepEqual(sentOf(run(GATE, root, { tool_input: askOf(three) })), withLines(three), 'three options');
   const mid = JSON.parse(JSON.stringify(THIN));
   mid[0].options[0].label = '用 Map';
   assert.equal(run(GATE, root, { tool_input: askOf(mid) }).trim(), '', 'a question in the middle of the stage');
@@ -866,24 +949,30 @@ test('an uncontrolled stage: the option count joins a gate-not-confirmed message
   reportFor(root);
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(THIN) }));
   assert.match(out.systemMessage, /^fankeel: gate not confirmed — .*as the controller wrote it\. fankeel: this gate has 2 options — three at least, never dropping the pause\.$/);
-  assert.equal(out.hookSpecificOutput, undefined);
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
 });
 
 // gate-19: a gate the main session typed on an uncontrolled stage is held to
 // the format a stage agent's filed gate is.
-test('an uncontrolled stage: a gate not in the gate-19 format is denied, naming the field; one in it is not', () => {
+test('an uncontrolled stage: a wrong header is set right and sent; a gate still out of the gate-19 format is denied, naming the field', () => {
   const root = tmp('fankeel-gate-');
   seed(root, MINE, { stage: 'plan', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsAt(root, 'survey');
   reportFor(root);
   const good = [{ question: 'Plan -> Build | fankeel : t，照這份計畫做？', header: 'Plan→Build', multiSelect: false, options: [{ label: 'Go to Build (Recommended)', description: 'a' }, { label: 'Stay in Plan', description: 'b' }, { label: '暫停', description: 'c' }] }];
+  const header = JSON.parse(JSON.stringify(good));
+  header[0].header = '下一站';
+  const fixed = run(GATE, root, { tool_input: askOf(header) });
+  assert.equal(decisionOf(fixed), undefined);
+  assert.deepEqual(sentOf(fixed), withLines(good));
   const bad = JSON.parse(JSON.stringify(good));
-  bad[0].header = '下一站';
+  bad[0].options[1].label = '再想想';
   const out = JSON.parse(run(GATE, root, { tool_input: askOf(bad) }));
   assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /questions\[0\]\.header/);
-  const ok = run(GATE, root, { tool_input: askOf(good) }).trim();
-  assert.equal(ok ? JSON.parse(ok).hookSpecificOutput : undefined, undefined);
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /questions\[0\]\.options\[1\]\.label/);
+  const ok = run(GATE, root, { tool_input: askOf(good) });
+  assert.equal(decisionOf(ok), undefined);
+  assert.deepEqual(sentOf(ok), withLines(good));
 });
 
 test('an uncontrolled stage: a one-option gate is denied at the option it lacks, not let out', () => {
@@ -956,7 +1045,7 @@ test('gate.away ask at 250k returns updatedInput with the 離開 question append
   const qs = out.hookSpecificOutput.updatedInput.questions;
   assert.equal(qs.length, 2);
   assert.equal(qs[1].header, '離開');
-  assert.deepEqual(qs[0], PLAN_Q[0]);
+  assert.deepEqual(qs[0], withLines(PLAN_Q)[0]);
 });
 
 test('gate.away ask at 150k and at exactly 200k adds no question', () => {
@@ -966,7 +1055,9 @@ test('gate.away ask at 150k and at exactly 200k adds no question', () => {
 test('gate.away ask leaves a gate of four questions alone, but still hints', () => {
   const four = [0, 1, 2, 3].map((i) => (i ? Object.assign({}, PLAN_Q[0], { question: 'q' + i + '?' }) : PLAN_Q[0]));
   const out = awayAsk(four);
-  assert.equal(out.hookSpecificOutput, undefined);
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+  assert.equal(out.hookSpecificOutput.updatedInput.questions.length, 4, 'no 離開 question past three');
+  assert.ok(!out.hookSpecificOutput.updatedInput.questions.some((q) => q.header === '離開'));
   assert.match(out.systemMessage, /\/compact/);
 });
 

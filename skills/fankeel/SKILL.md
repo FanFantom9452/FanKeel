@@ -3,7 +3,7 @@ name: fankeel
 description: Task registry and development discipline for long-running projects. Use for /fankeel, starting or pausing a task, asking what this or another session is working on, moving to the next stage, or the station — "show all sessions", "which sessions are still open", "clean up old sessions", "監控站". Runs a task through a route it picks from survey, design, plan, build, verify, audit and land, and warns — optionally blocks — when another live session shares your files.
 version: 0.217.0
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-13
 source_of_truth: lib/stages.js, lib/registry.js, lib/live.js, scripts/task.js, lib/guard.js, docs/90-agent/reference/collisions.md, docs/90-agent/reference/registry.md, docs/90-agent/reference/station.md, docs/90-agent/reference/statusline.md
 ---
 
@@ -224,7 +224,7 @@ doubt it.
 
 Option one is the one part of this that varies, and it varies with the route
 rather than with the stage. `lib/stages.js` substitutes it: the injected rule
-carries `{{NEXT}}` and `lib/render.js` fills it from `nextStage`. At the **last
+carries `{{NEXT_LABEL}}`, the literal `Go to Plan`. At the **last
 stage on the route** there is no next stage, so option one is **`Wrap up — 收工`**
 alone (`endOfRoute`, `lib/render.js`), and option 2 becomes starting a new one. What follows a finished
 route is a new task, which is a decision rather than a transition — so option
@@ -458,7 +458,7 @@ two rather than promising to remember. Why the three styles that used to ship
 here went is in
 [docs/decisions/2026-09-13-no-output-styles.md](../../docs/03-decisions/2026-09-13-no-output-styles.md).
 
-Before every gate the session prints the `json gate` block's four `plain` lines
+`hooks/gate.js`, not the session, adds the four `plain` lines to a gate it matched or fixed
 ([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
 
 ## Calibration

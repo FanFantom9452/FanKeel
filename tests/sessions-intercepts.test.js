@@ -77,3 +77,30 @@ test('the header comment documents --intercepts', () => {
     const head = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'sessions.js'), 'utf8').split('\n').slice(0, 15).join('\n');
     assert.match(head, /--intercepts \[--since --until --session --task --root\]/);
 });
+
+// design 2026-11-13 gate-first-try §4: the pass rows a stage gate leaves.
+function gated() {
+    const root = tmp('fankeel-sessions-intercepts-gates-');
+    fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+    const row = (o) => lib.record(root, Object.assign({ at: '2026-11-11T03:00:00.000Z', session: A, task: 'task-20261111T131810', agent: '', stage: 'plan', hook: 'gate', rule: 'gate-pass', decision: 'pass', digest: 'Plan -> Build | fankeel : t', mode: 'present' }, o));
+    return { root, row };
+}
+
+test('stage gates and first try follow the total; pass rows are not in it', async () => {
+    const { root, row } = gated();
+    row({ at: '2026-11-11T03:00:00.000Z', rule: 'gate19-format', decision: 'deny' });
+    row({ at: '2026-11-11T03:00:01.000Z' });
+    row({ at: '2026-11-11T03:00:02.000Z', stage: 'build' });
+    row({ at: '2026-11-11T03:00:03.000Z', stage: 'build', hook: 'guard', rule: 'delete', decision: 'ask' });
+    row({ at: '2026-11-11T03:00:04.000Z', stage: 'build' });
+    row({ at: '2026-11-11T03:00:05.000Z', session: B });
+    const out = await main(['--intercepts', '--root', root]);
+    assert.deepEqual(out.split('\n'), ['gate  gate19-format  1  deny=1', 'guard  delete  1  ask=1', 'total 2', 'stage gates 4, first try 3 (75%)']);
+});
+
+test('only pass rows: the gate line alone, not 沒有攔截', async () => {
+    const { root, row } = gated();
+    row({});
+    assert.equal(await main(['--intercepts', '--root', root]), 'stage gates 1, first try 1 (100%)');
+    assert.equal(interceptsReport(root, { session: B }), '沒有攔截');
+});

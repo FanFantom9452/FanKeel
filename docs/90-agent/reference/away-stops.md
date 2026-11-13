@@ -29,7 +29,7 @@ away-12（2026-11-12 task-20261111T232250 build）：plan gate 已答「交棒�
 | gate | `handover`（單選、唯一 Recommended 的題目） | 4 | 4 | 自動走 Recommended；2026-11-13 起 `task.js away` 有預答時也作答 |
 | gate | `away-unanswered`（作答不了的題目） | 0 | 0 | 2026-11-13 新增：交棒/away 中拒絕並說明怎麼改，或自己取推薦選項、以 `task.js note "later: …"` 記進收工清單 |
 | gate | `away-hold`（答了 要離開 後的題目） | 0 | 0 | 有預答的 away 改為作答或拒絕；只答 要離開、沒選自動時照舊 HOLD |
-| gate | `plain-unprinted` | 22 | 11 | 不等人：agent 先把四段印出再問 |
+| gate | `plain-unprinted` | 22 | 11 | 2026-11-13 起不再產生：四行由 `hooks/gate.js` 用 `updatedInput` 放進題目卡片，不再讀 transcript 擋下 |
 | gate | `gate19-format`、`no-report`、`unchanged` | 6 | 1 | 不等人：agent 補報告或改 gate 再問 |
 | ask | 交棒後的 AskUserQuestion（transcript） | 38 | 38 | 5 個交棒 session（其中 1 個 0 次）；8 次被 hook 拒、17 次 hook 作答，其餘到了使用者面前——2026-11-13 起這一類由 `away-unanswered` 擋下 |
 | ask | `judgement`（判官 `ask human:` 的題目） | — | — | 仍原樣問人（tests/gate-handover.test.js 釘住）；未解，見下 |

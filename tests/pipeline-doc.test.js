@@ -93,11 +93,13 @@ test('no diagram draws four dispatches as a ceiling', () => {
 // The anchors above pin one phrase per stage; the injected block the page draws
 // for build is pinned whole, because build's rules grew twice (`task.js intends`,
 // `At close: suite, then docs-check`) and the page kept the old sentences.
-// `{{NEXT}}` is `verify` on the page and a script token is `<plugin>/scripts/`
-// plus its name, so the rules are compared as the page prints them.
+// `{{NEXT_LABEL}}` is `Go to Verify` and `{{NEXT}}` is `verify` on the page,
+// and a script token is `<plugin>/scripts/` plus its name, so the rules are
+// compared as the page prints them.
 test('the build block on the page carries every build rule and every build template line, verbatim', () => {
   const doc = fs.readFileSync(PIPELINE, 'utf8');
   const onPage = (s) => s
+    .replace(/\{\{NEXT_LABEL\}\}/g, 'Go to Verify')
     .replace(/\{\{NEXT\}\}/g, 'verify')
     .replace(/\{\{([A-Z_]+)\}\}/g, (m, name) => '<plugin>/scripts/' + name.toLowerCase().replace(/_/g, '-') + '.js');
   const rules = rulesFor('build', {}, {}).map(onPage);
