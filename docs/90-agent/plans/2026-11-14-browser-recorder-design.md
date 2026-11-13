@@ -1,7 +1,7 @@
 ---
 status: design-intent
 task: task-20261113T140853
-source: docs/90-agent/judgements/2026-11-13-playwright-alternatives.md
+source: `docs/90-agent/judgements/2026-11-13-playwright-alternatives.md`
 ---
 
 # 背景瀏覽器紀錄器 — design
