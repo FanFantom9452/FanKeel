@@ -7,7 +7,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
-const { firstLine, freePath, indexRow } = require('../scripts/judge.js');
+const { firstLine, freePath, indexRow, sourcesOf, supersede, supersedeProblem } = require('../scripts/judge.js');
+const seen = require('../lib/seen.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'judge.js');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
@@ -337,4 +338,93 @@ test('--transcript writes the real model id of the judge, fable 5.2, to model:',
     const dir = path.join(root, 'docs', 'judgements');
     const body = fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('-real.md'))), 'utf8');
     assert.match(body, /^model: fable 5\.2$/m);
+});
+
+// survey-7: judgement 92's judged column read `record: …` — the brief's
+// header lines name nothing, so the title is the first line after them.
+test('firstLine skips record: and sources: header lines as it skips html: yes', () => {
+    assert.equal(firstLine('record: docs/90-agent/judgements/x.md\n\n# 88 — 撞過嗎？\n'), '88 — 撞過嗎？');
+    assert.equal(firstLine('sources: github.com/a/b@abc1234\nhtml: yes\n# Which repo?\n'), 'Which repo?');
+    assert.equal(firstLine('# Which ramp?\nsources: x\n'), 'Which ramp?');
+});
+
+test('record copies the brief\'s sources: line into the frontmatter, normalised through lib/seen.js', () => {
+    const root = seed();
+    const line = 'https://github.com/MattPocock/skills.git@abc1234, https://youtu.be/ZZ19zhYnDKY';
+    fs.writeFileSync(path.join(root, 'brief.md'), 'record: docs/judgements/old.md\nsources: ' + line + '\n\n# Which repo?\n\noptions: a, b\n');
+    const out = run(root, ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--answer', path.join(root, 'answer.md'), '--slug', 'repo']);
+    assert.equal(out.code, 0, out.out);
+    const text = fs.readFileSync(judgementFile(root), 'utf8');
+    const fm = text.split('\n---\n')[0];
+    const want = 'sources: ' + seen.parseSources(line).map((s) => s.display).join(', ');
+    assert.ok(fm.split('\n').includes(want), fm);
+    assert.match(want, /mattpocock\/skills@abc1234/i);
+    assert.ok(!want.includes('https://'), want);
+    assert.match(text, /^# Which repo\?$/m);
+    assert.deepEqual(sourcesOf('# Title\nsources: ' + line + '\n'), [], 'a sources: line below the title is body text');
+});
+
+test('a brief with no sources: line writes no sources: key', () => {
+    const root = seed();
+    run(root, ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--answer', path.join(root, 'answer.md'), '--slug', 'ramp']);
+    assert.ok(!/^sources:/m.test(fs.readFileSync(judgementFile(root), 'utf8')));
+});
+
+// judge-8: the collide judgement read as its old conclusion after overlap.md:76 corrected it.
+function oldJudgement(root, name, eol) {
+    const dir = path.join(root, 'docs', 'judgements');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, ['---', 'judged: 2026-11-13T07:50:27.506Z', 'model: fable 5.2', 'human: yes', '---', '', '# 87 — 撞檔嗎？', '', '升版零重複', ''].join(eol || '\n'));
+    return file;
+}
+
+test('record --supersedes stamps superseded_by: on the old judgement and changes nothing else in it', () => {
+    const root = seed();
+    const old = oldJudgement(root, '2026-11-13-parallel-sessions-collide.md');
+    const before = fs.readFileSync(old, 'utf8');
+    const out = run(root, ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--answer', path.join(root, 'answer.md'), '--slug', 'parallel-sessions-overlap', '--supersedes', old]);
+    assert.equal(out.code, 0, out.out);
+    const fresh = fs.readdirSync(path.dirname(old)).find((f) => f.endsWith('-parallel-sessions-overlap.md'));
+    assert.ok(fresh, 'no new judgement');
+    const after = fs.readFileSync(old, 'utf8');
+    assert.match(after, new RegExp('^superseded_by: ' + fresh.replace(/\./g, '\\.') + '$', 'm'));
+    assert.equal(after.replace(/^superseded_by: .*\n/m, ''), before);
+    assert.ok(after.indexOf('superseded_by:') < after.indexOf('\n---\n', 4) + 1);
+    assert.match(out.out, /^superseded: .+parallel-sessions-collide\.md — superseded_by: \d{4}-\d{2}-\d{2}-parallel-sessions-overlap\.md$/m);
+});
+
+test('record without --supersedes leaves every other judgement byte-identical', () => {
+    const root = seed();
+    const old = oldJudgement(root, '2026-11-13-parallel-sessions-collide.md');
+    const before = fs.readFileSync(old);
+    assert.equal(run(root, ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--answer', path.join(root, 'answer.md'), '--slug', 'parallel-sessions-overlap']).code, 0);
+    assert.deepEqual(fs.readFileSync(old), before);
+});
+
+test('--supersedes on a missing file, a file with no frontmatter, or one already superseded exits 1 and files nothing', () => {
+    const root = seed();
+    const args = ['record', '--session', A, '--brief', path.join(root, 'brief.md'), '--answer', path.join(root, 'answer.md'), '--slug', 'next'];
+    const missing = run(root, args.concat(['--supersedes', path.join(root, 'nope.md')]));
+    assert.equal(missing.code, 1);
+    assert.match(missing.out, /--supersedes/);
+    const bare = path.join(root, 'bare.md');
+    fs.writeFileSync(bare, '# no frontmatter\n');
+    assert.equal(run(root, args.concat(['--supersedes', bare])).code, 1);
+    const old = oldJudgement(root, '2026-11-13-a.md');
+    supersede(old, path.join(path.dirname(old), '2026-11-13-b.md'));
+    const twice = run(root, args.concat(['--supersedes', old]));
+    assert.equal(twice.code, 1);
+    assert.match(twice.out, /2026-11-13-b\.md/);
+    assert.equal(fs.readdirSync(path.dirname(old)).filter((f) => f.endsWith('-next.md')).length, 0);
+});
+
+test('supersede keeps a CRLF file CRLF and returns the relative path it wrote', () => {
+    const root = seed();
+    const old = oldJudgement(root, '2026-11-13-crlf.md', '\r\n');
+    assert.equal(supersedeProblem(old), null);
+    const rel = supersede(old, path.join(root, 'docs', 'judgements', 'later', '2026-11-14-new.md'));
+    assert.equal(rel, 'later/2026-11-14-new.md');
+    const text = fs.readFileSync(old, 'utf8');
+    assert.ok(text.includes('human: yes\r\nsuperseded_by: later/2026-11-14-new.md\r\n---\r\n'), JSON.stringify(text.slice(0, 120)));
 });

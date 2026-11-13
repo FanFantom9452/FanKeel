@@ -18,6 +18,7 @@ const serve = require('../lib/serve.js');
 const profile = require('../lib/profile.js');
 const gatepage = require('../lib/gatepage.js');
 const { parseModel } = require('../lib/title.js');
+const seen = require('../lib/seen.js');
 
 const STATION_CSS = path.join(__dirname, '..', 'assets', 'station', 'station.css');
 
@@ -37,6 +38,7 @@ const OPTIONS = {
     project: { type: 'string' },
     record: { type: 'string' },
     answers: { type: 'string' },
+    supersedes: { type: 'string' },
 };
 
 function fail(msg) {
@@ -95,10 +97,50 @@ function freePath(dir, base) {
     return file;
 }
 
+// judge-12: `html: yes` opened briefs while it decided the page; it names nothing.
+// survey-7: `record:` (judgement 92's judged column) and `sources:` head a
+// brief the same way and name nothing either.
+const HEADER = /^(?:html:\s*yes|record:.*|sources:.*)$/i;
+
 function firstLine(text) {
-    // judge-12: `html: yes` opened briefs while it decided the page; it names nothing.
-    const line = text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l && !/^html:\s*yes$/i.test(l)) || '';
+    const line = text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l && !HEADER.test(l)) || '';
     return line.length > 120 ? line.slice(0, 117) + '…' : line;
+}
+
+// survey-7: the brief's own `sources:` line, read among the header lines
+// above its first other line, each source written as lib/seen.js displays it.
+function sourcesOf(brief) {
+    for (const raw of brief.split('\n')) {
+        const l = raw.replace(/^#+\s*/, '').trim();
+        if (!l) continue;
+        const m = /^sources:\s*(.*)$/i.exec(l);
+        if (m) return seen.parseSources(m[1]).map((s) => s.display);
+        if (!HEADER.test(l)) return [];
+    }
+    return [];
+}
+
+// judge-8: overlap.md:76 corrected the collide judgement, and collide still
+// read as its old conclusion. The older file says so in its own frontmatter,
+// so why.js can print it beside the row.
+const FRONTMATTER_CLOSE = /^(---\r?\n[\s\S]*?)(\r?\n---\r?(?:\n|$))/;
+
+function supersedeProblem(oldFile) {
+    if (!fs.existsSync(oldFile)) return '--supersedes: no judgement at ' + oldFile;
+    const text = fs.readFileSync(oldFile, 'utf8');
+    if (!FRONTMATTER_CLOSE.test(text)) return '--supersedes: ' + oldFile + ' has no frontmatter to stamp.';
+    const by = (docs.frontmatter(text) || {}).superseded_by;
+    if (by) return '--supersedes: ' + oldFile + ' is already superseded_by ' + by + '; it is stamped once.';
+    return null;
+}
+
+function supersede(oldFile, newFile) {
+    const text = fs.readFileSync(oldFile, 'utf8');
+    const head = FRONTMATTER_CLOSE.exec(text)[1];
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    const rel = posix(path.relative(path.dirname(oldFile), newFile));
+    fs.writeFileSync(oldFile, head + eol + 'superseded_by: ' + rel + text.slice(head.length));
+    return rel;
 }
 
 // The index is hand-maintained, so the row is appended under the heading
@@ -158,6 +200,11 @@ function record(opts) {
     if (!opts.session) fail('--session <id> is required: the record names the session that asked.');
     if (!opts.brief || !opts.slug || !opts.answer === !opts.transcript) fail('record needs --brief <path>, --slug <a-z0-9-> and one of --answer <path|-> or --transcript <agent-<id>.jsonl>.');
     if (!/^[a-z0-9][a-z0-9-]*$/.test(opts.slug)) fail('--slug is lowercase ascii, digits and dashes.');
+    const oldFile = opts.supersedes ? path.resolve(opts.supersedes) : null;
+    if (oldFile) {
+        const problem = supersedeProblem(oldFile);
+        if (problem) fail(problem + ' Nothing was filed.');
+    }
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const mine = registry.readSession(root, opts.session);
     if (!mine || mine.active !== true) fail('No active entry for ' + opts.session + ' under ' + root);
@@ -190,6 +237,7 @@ function record(opts) {
         'session: ' + opts.session,
         'stage: ' + (mine.stage || ''),
         'human: ' + (human ? 'yes' : 'no'),
+        ...(sourcesOf(brief).length ? ['sources: ' + sourcesOf(brief).join(', ')] : []),
         '---',
         '',
         '# ' + firstLine(brief),
@@ -204,6 +252,7 @@ function record(opts) {
         '',
     ].join('\n');
     fs.writeFileSync(file, body);
+    const stamped = oldFile ? supersede(oldFile, file) : null;
     const indexFile = path.join(projectRoot, 'docs', 'README.md');
     const rel = posix(path.relative(path.dirname(indexFile), file));
     const indexed = indexRow(indexFile, firstLine(brief), rel, judged, model);
@@ -212,6 +261,7 @@ function record(opts) {
     const plain = page.plainOf(answer);
     const lines = warned.concat(
         'fankeel — judgement filed: ' + file,
+        stamped ? 'superseded: ' + oldFile + ' — superseded_by: ' + stamped : [],
         indexed ? 'index row: ' + indexFile : 'no ## Judgements table in ' + indexFile + '; add the row by hand',
         plain ? 'plain:\n' + plain : 'plain: none — the answer has no ## 白話 section; the judgement is in the file',
         bucket.declared ? [] : 'judgements: wrote ' + bucket.rel + ' — not declared; add ' + JSON.stringify(bucket.row) + ' to .fankeel/docs.json',
@@ -299,10 +349,10 @@ function main(argv) {
     }
     if (verb === 'answered') return answered(opts);
     if (verb === 'followup') return followup(opts);
-    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>');
+    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>');
     return record(opts);
 }
 
 if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => process.stdout.write(out + '\n'));
 
-module.exports = { firstLine, freePath, indexRow, answerFromTranscript };
+module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem };

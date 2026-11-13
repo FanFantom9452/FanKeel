@@ -6,6 +6,7 @@ task: "多 session 同專案平行 ask 會不會撞檔、能否自動化（判�
 session: 9d7e05f6-7a12-4508-b91a-edbcc1f65b83
 stage: survey
 human: yes
+superseded_by: 2026-11-13-parallel-sessions-overlap.md
 ---
 
 # 87 — 多個 session 同時開在同一個專案、各問不同事，還會撞檔嗎？能自動化嗎？
