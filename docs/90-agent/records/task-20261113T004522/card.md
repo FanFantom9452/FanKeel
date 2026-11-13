@@ -28,14 +28,16 @@ TODO 條目看不懂，標題改成「對象｜狀態」，描述改成「現在
 
 ## 攔截
 
-- 共 47 次
+- 共 52 次
 - budget other：18 次
+- gate plain-unprinted：7 次
 - guard read-only-agent：7 次
-- gate plain-unprinted：6 次
 - guard one-await：6 次
-- gate preanswer：3 次
+- gate preanswer：4 次
+- guard merge：3 次
 - guard delete：2 次
-- guard merge：2 次
+- gate gate19-format：1 次
+- gate plain-shape：1 次
 - guard rules：1 次
 - stop idle-stage：1 次
 - stop judgement-reply：1 次
