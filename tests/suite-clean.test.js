@@ -90,3 +90,16 @@ test('suite.json clean:false runs in the shared folder, where an untracked red f
     fs.writeFileSync(path.join(dir, 'neighbour.test.js'), red('N'));
     assert.equal(main(['--session', ID, '--root', dir]).ok, false);
 });
+
+test('a red in the clean checkout still names the neighbour who claims the file its stack points at', () => {
+    const OTHER = 'abcdef12-3456-7890';
+    const dir = repo(DATA, { 'a.test.js': "require('node:test')('a', () => { throw new Error('bad at ' + require('node:path').join(__dirname, 'lib', 'm.js') + ':12'); });\n" });
+    const cfg = tmp('fankeel-cfg-');
+    fs.mkdirSync(path.join(cfg, 'sessions'));
+    [ID, OTHER].forEach((id, i) => fs.writeFileSync(path.join(cfg, 'sessions', i + '.json'), JSON.stringify({ sessionId: id, pid: process.pid })));
+    process.env.CLAUDE_CONFIG_DIR = cfg;
+    const now = new Date().toISOString();
+    registry.writeSession(dir, OTHER, { task: 'theirs', stage: 'build', active: true, started: now, updated: now, claims: ['lib/m.js'] });
+    const r = main(['--session', ID, '--root', dir]);
+    assert.match(r.text, /^suite: red at lib\/m\.js:12 — owned by abcdef12 \(theirs\) @ build\n/, r.text);
+});

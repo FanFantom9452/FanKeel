@@ -181,9 +181,15 @@ function nightly(values) {
 
 // On a red run, one line per live neighbour whose claims hold a path:line the
 // failing tests point at, ahead of the result line.
-function ownerLines(root, tree, file, result, selfId) {
+function ownerLines(root, tree, file, result, selfId, ranIn) {
     if (result.ok || !file || !fs.existsSync(suite.tapPath(file))) return '';
-    const owners = suite.redOwners(root, tree, fs.readFileSync(suite.tapPath(file), 'utf8'), selfId);
+    let tap = fs.readFileSync(suite.tapPath(file), 'utf8');
+    // A clean run's stacks name the temp checkout, gone by now; claims are in tree's terms.
+    if (ranIn) {
+        const parts = ranIn.split(/[\\/]+/).map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        tap = tap.replace(new RegExp(parts.join('[\\\\/]+'), 'gi'), () => tree);
+    }
+    const owners = suite.redOwners(root, tree, tap, selfId);
     return owners.map((o) => 'suite: red at ' + o.path + ':' + o.line + ' — owned by ' + o.sessionId.slice(0, 8) + ' (' + o.task + ') @ ' + o.stage + (o.host ? ' — host ' + o.host : '') + '\n').join('');
 }
 
@@ -372,11 +378,11 @@ function main(argv) {
         clean = false;
         process.stderr.write('suite: .fankeel/suite.json says clean: false — running in the shared folder, so a neighbour\'s uncommitted files count\n');
     }
-    let result;
+    let result, ranIn = null;
     if (clean) {
         const dirty = uncommittedClaims(tree, data);
         if (dirty.length) return { text: 'suite: 先 commit — 這些你認領的檔案還沒提交，clean run 看不到它們: ' + dirty.join('; '), ok: false };
-        const ran = inCleanTree(tree, head, null, run);
+        const ran = inCleanTree(tree, head, null, (b) => { ranIn = b; return run(b); });
         if (ran.fail) return { text: ran.fail, ok: false };
         result = ran.value;
     } else result = run(tree);
@@ -389,7 +395,7 @@ function main(argv) {
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
     const many = result.concurrency ? ' — workers: ' + result.concurrency + (others ? ' — halved for ' + others + ' other active session' + (others === 1 ? '' : 's') : '') : '';
-    return { text: ownerLines(root, tree, file, result, values.session) + lineOf(result) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
+    return { text: ownerLines(root, tree, file, result, values.session, ranIn) + lineOf(result) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
 }
 
 if (require.main === module) {
