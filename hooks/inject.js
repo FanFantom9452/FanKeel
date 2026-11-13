@@ -255,7 +255,10 @@ function main(raw) {
     // in your files and gone from them at once.
     const liveState = live.readLive(live.liveConfigDir(), sessionId);
     const mineClaims = registry.claimsOf(mine);
-    const alive = others.filter((o) => live.isLive(liveState, o.sessionId, o.data && o.data.configDir));
+    // neighbour-waiter: a neighbour nobody can measure and silent past 12 h is
+    // presumed gone here and in task.js collisions and show, so the three agree.
+    const alive = others.filter((o) => live.isLive(liveState, o.sessionId, o.data && o.data.configDir)
+        && !live.presumedGone(liveState, o.sessionId, o.data && o.data.configDir, o.data, now));
     const overlapping = alive.filter((o) => sharedWith(mine, o, alive).clash.length > 0).length;
 
     // The project's standing answers. A read failure costs one line, never
@@ -336,6 +339,14 @@ function main(raw) {
         if (note) tune = '\n' + note;
     } catch (e) { /* housekeeping */ }
 
+    // neighbour-waiter: who waits on this session, on every prompt, so the
+    // holder knows its fix is someone else's wake-up.
+    let waiting = '';
+    try {
+        const waiters = registry.waitersOn(root, sessionId, liveState, now);
+        if (waiters.length) waiting = '\n' + registry.waitersLine(waiters);
+    } catch (e) { /* housekeeping */ }
+
     // Output first, side effects after. A failure while refreshing a timestamp or
     // writing a statusline flag must not cost the injection, which is the only
     // reason this process was started. The scan above is not a side effect: it
@@ -343,7 +354,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: block + (back ? '\n' + BACK : '') + queued + tune,
+            additionalContext: block + (back ? '\n' + BACK : '') + queued + tune + waiting,
         },
     }));
 

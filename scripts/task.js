@@ -385,8 +385,10 @@ function describe(root, sessionId, data) {
 function collisions(root, sessionId, data) {
     const out = [];
     const liveState = live.readLive(live.liveConfigDir(), sessionId);
+    const now = Date.now();
     const alive = registry.readActive(root).filter((o) => o.sessionId !== sessionId
-        && live.isLive(liveState, o.sessionId, o.data && o.data.configDir));
+        && live.isLive(liveState, o.sessionId, o.data && o.data.configDir)
+        && !live.presumedGone(liveState, o.sessionId, o.data && o.data.configDir, o.data, now));
     for (const other of alive) {
         const shared = sharedWith(data, other, alive).clash;
         if (shared.length) out.push({ task: other.data.task || 'untitled', shared });
@@ -512,7 +514,8 @@ function cmdShow(root, opts) {
     // silently wrong about, so a real answer beats the fallback.
     const liveState = live.readLive(live.liveConfigDir(), id);
     const others = active.filter((e) => e.sessionId !== id && !shown.has(e.sessionId)
-        && live.isLive(liveState, e.sessionId, e.data && e.data.configDir));
+        && live.isLive(liveState, e.sessionId, e.data && e.data.configDir)
+        && !live.presumedGone(liveState, e.sessionId, e.data && e.data.configDir, e.data, Date.now()));
     if (others.length) {
         lines.push('');
         lines.push('other live sessions:');
@@ -1412,6 +1415,16 @@ function cmdGuard(root, opts) {
 // the same dead end gets walked into twice.
 function cmdDown(root, opts) {
     const id = requireSession(opts);
+    // neighbour-waiter: a holder that stands down mid-fix releases its waiters
+    // onto the same red, so standing down while one waits takes --force.
+    const before = registry.readSession(root, id);
+    if (before && before.active === true && opts.force !== true) {
+        const waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
+        if (waiters.length) {
+            fail('fankeel — not stood down. ' + registry.waitersLine(waiters) + NL
+                + 'Finish the fix they wait on, or pass --force to stand down anyway.');
+        }
+    }
     let data = null;
     let already = false;
     const wrote = registry.update(root, id, (d) => {
@@ -1805,7 +1818,15 @@ function cmdLand(root, opts) {
         closing = require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data }).map((l) => NL + l).join('');
     } catch (e) { closing = NL + 'record: card not written — ' + e.message; }
 
-    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing;
+    // neighbour-waiter: land is where a holder's fix reaches main, so who
+    // waits on it is said here too. Said, never blocking.
+    let waiting = '';
+    try {
+        const waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
+        if (waiters.length) waiting = NL + registry.waitersLine(waiters);
+    } catch (e) { /* said, never blocking */ }
+
+    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
@@ -1924,7 +1945,8 @@ function cmdIntends(root, opts) {
 
     const liveState = live.readLive(live.liveConfigDir(), id);
     const alive = registry.readActive(root).filter((o) => o.sessionId !== id
-        && live.isLive(liveState, o.sessionId, o.data && o.data.configDir));
+        && live.isLive(liveState, o.sessionId, o.data && o.data.configDir)
+        && !live.presumedGone(liveState, o.sessionId, o.data && o.data.configDir, o.data, Date.now()));
     const pool = [{ data }].concat(alive);
     const held = registry.intendsOf(data);
     const lines = ['fankeel — intends: ' + held.length + ' path' + (held.length === 1 ? '' : 's') + ' from ' + given.join(', ')];
