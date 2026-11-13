@@ -21,7 +21,11 @@ function main(argv) {
     const { values, positionals } = parseArgsOrExit('browsers', argv, OPTIONS);
     const dir = localDir('browsers');
     if (positionals[0] === 'record') {
-        const rec = browsers.record(dir, Date.now());
+        let rec;
+        try { rec = browsers.record(dir, Date.now()); } catch (e) {
+            process.stderr.write('error: ' + (e && e.message || e) + '\n');
+            return 1;
+        }
         process.stdout.write(rec.error ? 'error: ' + rec.error + '\n' : 'total ' + rec.total + ' — ' + dir + '\n');
         return 0;
     }

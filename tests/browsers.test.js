@@ -123,3 +123,32 @@ test('table keeps the busiest record of each ten minutes, then the peak roots an
     assert.ok(lines.some((l) => l.includes('取樣失敗 1 次')), lines.join('\n'));
     assert.deepEqual(browsers.table([]), []);
 });
+
+test('record keeps a parents-listing failure on the record and table says so', () => {
+    const base = tmp('fankeel-browsers-');
+    const fix = path.join(base, 'f.json');
+    fs.writeFileSync(fix, JSON.stringify({ procs: [P(1, 9, 'chrome.exe --headless')], parents: [], parentsError: 'powershell exited 1' }));
+    const saved = process.env.FANKEEL_BROWSERS_FIXTURE;
+    process.env.FANKEEL_BROWSERS_FIXTURE = fix;
+    let rec;
+    try { rec = browsers.record(path.join(base, 'b'), NOW); } finally {
+        if (saved === undefined) delete process.env.FANKEEL_BROWSERS_FIXTURE; else process.env.FANKEEL_BROWSERS_FIXTURE = saved;
+    }
+    assert.equal(rec.parentsError, 'powershell exited 1');
+    assert.ok(browsers.table([rec]).some((l) => l.includes('parent listing failed')));
+});
+
+test('roots are capped at the 20 largest, total stays true, and a root with no start reads ? not null', () => {
+    const procs = [];
+    for (let i = 0; i < 30; i++) procs.push(P(100 + i, 1, 'chrome.exe --headless --user-data-dir=C:\\T\\agent-browser\\' + i, 1));
+    for (let i = 0; i < 20; i++) procs.push(P(300 + i, 100, 'chrome.exe --type=renderer', 1));
+    delete procs[0].started;
+    const rec = browsers.summarize(procs, [], NOW);
+    assert.equal(rec.total, 50);
+    assert.equal(rec.roots.length, 20);
+    assert.equal(rec.roots[0].pid, 100);
+    assert.equal(rec.roots[0].ageMin, null);
+    const text = browsers.table([rec]).join('\n');
+    assert.ok(!text.includes('null'), text);
+    assert.match(text, /pid 100  \? 分/);
+});

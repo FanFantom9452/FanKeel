@@ -67,3 +67,12 @@ test('show names the place and where it came from, then the table; with no recor
     assert.match(shown.stdout, /2\/150MB/);
     assert.equal(run(cfg, ['show', '--since', 'soon'], fx).status, 2);
 });
+
+test('record that throws prints error: to stderr and exits 1', () => {
+    const base = tmp('fankeel-browsers-cli-');
+    const file = path.join(base, 'bad.json');
+    fs.writeFileSync(file, JSON.stringify({ procs: 5 }));
+    const r = run(path.join(base, 'cfg'), ['record'], file);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^error: /);
+});

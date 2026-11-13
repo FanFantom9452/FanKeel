@@ -1512,15 +1512,19 @@ async function serve(opts) {
             // docs/90-agent/plans/2026-11-14-browser-recorder-design.md §4:
             // one background-browser sample a minute, in a child process so
             // the PowerShell listing never holds a request up, one at a time,
-            // and `.unref()` for the same reason as the retry timer below.
+            // and the timer is `.unref()`'d for the same reason as the retry
+            // timer below (the child is not: only one runs, and it ends alone).
             let sampling = false;
             const sampleBrowsers = () => {
                 if (sampling) return;
                 sampling = true;
                 const child = spawn(process.execPath, [path.join(__dirname, 'browsers.js'), 'record'],
                     { windowsHide: true, stdio: 'ignore', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: configDir }) });
-                child.on('error', () => { sampling = false; });
-                child.on('exit', () => { sampling = false; });
+                child.on('error', (e) => { sampling = false; process.stderr.write('station: browser sampler failed — ' + e.message + '\n'); });
+                child.on('exit', (code) => {
+                    sampling = false;
+                    if (code) process.stderr.write('station: browser sampler exited ' + code + '\n');
+                });
             };
             const browsersMs = opts.browsersMs === undefined ? 60e3 : opts.browsersMs;
             const browsersTimer = browsersMs > 0 ? setInterval(sampleBrowsers, browsersMs) : null;
