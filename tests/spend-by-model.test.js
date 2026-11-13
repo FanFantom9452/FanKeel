@@ -59,6 +59,23 @@ test('an agent\'s sidechain line does not set the main effort, and a transcript 
     assert.equal('effort' in none.spend.build, false);
 });
 
+test('a line exactly on a window boundary belongs to the later stage', () => {
+    const d = ended({ plan: [1000, 3000], build: [3000, 4000] }, [
+        said('r1', 1500, 'low'),
+        said('r2', 3000, 'high'),
+    ]);
+    assert.equal(d.spend.plan.effort, 'low');
+    assert.equal(d.spend.build.effort, 'high');
+});
+
+test('a line that is not an assistant\'s sets no effort, even one that comes after it in the window', () => {
+    const d = ended({ build: [1000, 4000] }, [
+        said('r1', 1500, 'medium'),
+        said('r2', 1600, 'xhigh', { type: 'user' }),
+    ]);
+    assert.equal(d.spend.build.effort, 'medium');
+});
+
 // Task 2's half: scripts/spend.js --main reads those buckets back, the parent's
 // half only, and groups ended tasks by the model that wrote most and its effort.
 const { mainOf, mainRowsOf, groupsOf, main: spendMain } = require('../scripts/spend.js');
