@@ -3,6 +3,9 @@ label: verify
 title: 專案 lint｜verify 前先跑
 description: 現在：fankeel 不檢查使用者專案自己的程式碼規則，只有 commit.format 與敏感字表。缺什麼：profile 宣告一條專案 lint 指令，verify 在 reviewer 之前跑。不補會怎樣：專案禁用的寫法只能靠 reviewer 的模型判斷擋。
 state: watch
+link: skills/fankeel-verify/SKILL.md
+group: 專案 lint 的開放條件
+timing: if: 第一次有專案自訂的程式碼規則（禁用寫法、目錄分離）漏過 reviewer、到 land 後才被發現而重做
 stamp: 2026-11-13
 ---
 
