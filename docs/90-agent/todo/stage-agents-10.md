@@ -1,7 +1,7 @@
 ---
 label: stage-agents
-title: allow 規則下 no verdict 再現
-description: 放行規則 `Edit(/.fankeel/build/**)` 在檔案裡，auto mode 在 10-08、10-14 仍回 no verdict；10-10 `claude --debug` 看到規則有讀到，10-14 那次沒開 debug — [subagents.md](docs/90-agent/reference/subagents.md).
+title: 權限｜auto 模式偶爾擋下寫檔
+description: 現在：寫 .fankeel/build/ 的放行規則 Edit(/.fankeel/build/**) 已在設定檔裡，10-10 用 `claude --debug`（印出內部判定過程的除錯模式）實測，規則有讀到、寫入成功。缺什麼：10-08、10-14 auto 模式仍回 no verdict（判定器沒給答案，寫入被擋），10-14 那次沒開 debug，不知道卡在哪一步。不補會怎樣：寫入會一直被擋到使用者手動切成 accept edits，下次再發生也查不出原因。
 state: watch
 link: docs/90-agent/reference/subagents.md
 group: 放行規則有沒有效

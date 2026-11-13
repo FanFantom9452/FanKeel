@@ -1,7 +1,7 @@
 ---
 label: station
-title: 任務卡與鑽入沒在真瀏覽器看過
-description: 任務卡分頁、Esc 退出鑽入、麵包屑 412 寬、pele 平移還原都只用假 DOM 測過
+title: station｜四項沒在瀏覽器看過
+description: 現在：station 的任務卡分頁、按 Esc 退出鑽入（點進細節後回上一層）、412 寬手機畫面的麵包屑（頂端的路徑列）、pele 拖曳平移關掉後的還原，都只用假 DOM（測試裡模擬的網頁）測過。缺什麼：拍圖的格子已加進 `.fankeel/render.json`，但 verify 不跑 @slow 的真瀏覽器格，四項都還沒有截圖。不補會怎樣：這幾處在真瀏覽器上壞了不會有人知道，要等使用者自己點到才發現。
 state: ready
 link: assets/station/diagram.js
 ---

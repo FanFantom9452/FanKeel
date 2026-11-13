@@ -1,7 +1,7 @@
 ---
 label: security
-title: Security lens 交本地模型篩
-description: reviewer 的 `## Security` lens 可先交本地模型篩（`security.local`）；四類清單與 AI CODING SECURITY 對齊還沒做 — [agents/fankeel-reviewer.md](agents/fankeel-reviewer.md).
+title: 資安審查｜清單等另一專案定案
+description: 現在：verify 會先讓本地模型篩一輪資安問題（`security.local`，在自己電腦上跑的小模型），reviewer 的 `## Security` lens（審查時照著查的資安清單）分成四類。缺什麼：這四類還沒和另一個專案 AI CODING SECURITY 的共用漏洞清單對齊，10-16 去查時那邊也還沒定案。不補會怎樣：fankeel 的資安審查和那個專案各用一份清單，同一類漏洞可能這邊查、那邊不查。
 state: blocked
 link: agents/fankeel-reviewer.md
 group: AI CODING SECURITY 定案
