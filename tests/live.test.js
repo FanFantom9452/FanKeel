@@ -357,3 +357,40 @@ test('sightOf: a Desktop tab (host id in the environment) takes its account from
     for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
   }
 });
+
+// neighbour-waiter: presumedGone is the one place a 12 h threshold applies, and
+// only where liveness could not be read at all.
+test('presumedGone is false for a measured-live session however idle', () => {
+  const dir = tmpConfig();
+  seed(dir, process.pid, SID);
+  seed(dir, process.ppid, OTHER);
+  const state = live.readLive(dir, SID);
+  const idle = { updated: new Date(Date.now() - 48 * 3600e3).toISOString() };
+  assert.equal(state.known, true);
+  assert.equal(live.presumedGone(state, OTHER, undefined, idle, Date.now()), false);
+});
+
+test('presumedGone is true for an unmeasurable entry silent past 12 h, false for a fresh one', () => {
+  const dir = tmpConfig();
+  seed(dir, process.pid, OTHER);
+  const state = live.readLive(dir, SID);
+  const now = Date.now();
+  const stale = { updated: new Date(now - 13 * 3600e3).toISOString() };
+  const fresh = { updated: new Date(now - 3600e3).toISOString() };
+  assert.equal(state.known, false);
+  assert.equal(live.presumedGone(state, OTHER, undefined, stale, now), true);
+  assert.equal(live.presumedGone(state, OTHER, undefined, fresh, now), false);
+  assert.equal(live.presumedGone(null, OTHER, undefined, stale, now), true);
+});
+
+test('presumedGone measures a neighbour in its own config dir: unreadable and stale is presumed gone', () => {
+  const dir = tmpConfig();
+  seed(dir, process.pid, SID);
+  const state = live.readLive(dir, SID);
+  const now = Date.now();
+  const stale = { updated: new Date(now - 13 * 3600e3).toISOString() };
+  assert.equal(live.presumedGone(state, OTHER, path.join(dir, 'no-such-config'), stale, now), true);
+  const theirs = tmpConfig();
+  seed(theirs, process.ppid, OTHER);
+  assert.equal(live.presumedGone(state, OTHER, theirs, stale, now), false);
+});

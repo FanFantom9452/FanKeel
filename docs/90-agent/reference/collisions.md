@@ -140,6 +140,9 @@ What would have been an argument is **over**-blocking, and there is one place it
 comes from: liveness that cannot be measured counts as live. That direction was
 chosen while the default was a warning, and it survives the default becoming
 `ask` because an `ask` costs one keypress and names its holder on the way past.
+That holds for the guard (`blockers()`). The display readers (badge, injected
+block, `task.js show`, `intends`) drop such an entry once it is stale over 12 h
+(`presumedGone`, `lib/live.js:178`).
 It is also why the default is `ask` and not `deny` — `deny` is where an
 unreadable config directory would cost something real, and `deny` is the one
 nobody gets without asking for it.

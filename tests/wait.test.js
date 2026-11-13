@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 
 const mkTmp = require('./tmp.js');
 const WAIT = path.join(__dirname, '..', 'scripts', 'wait.js');
@@ -70,4 +70,109 @@ test('no --path is a usage error, exit 2', () => {
   const r = spawnSync(process.execPath, [WAIT, '--session', MINE], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage: wait\.js --path <rel> --session <id>/);
+});
+
+// --for (docs/90-agent/plans/2026-11-13-neighbour-waiter-design.md §1-2): waits
+// on a session rather than a file, and marks the wait on this session's entry.
+const forArgs = (root, extra) => [WAIT, '--root', root, '--session', MINE, '--for', THEIRS, '--poll', '200'].concat(extra);
+const entryOf = (root, id) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', id + '.json'), 'utf8'));
+
+function run(child) {
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  return new Promise((resolve) => child.on('exit', (code) => resolve({ code, out })));
+}
+
+test('--for a live neighbour is still waiting at --max, exit 3, and takes an 8-character prefix', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const r = spawnSync(process.execPath, [WAIT, '--root', root, '--session', MINE, '--for', 'bbbbbbbb', '--poll', '200', '--max', '1'],
+    { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: still waiting on first task \(bbbbbbbb\) @ build after \d+ s — run the same command again/);
+  assert.equal(entryOf(root, MINE).waitingFor, undefined);
+});
+
+test('--for marks waitingFor on its own entry while waiting, ends exit 0 down once the neighbour stands down, and clears it', async () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const done = run(spawn(process.execPath, forArgs(root, ['--max', '20', '--why', 'tests/a.test.js red']), { env: env() }));
+  let seen = null;
+  for (let i = 0; i < 50 && !seen; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    seen = entryOf(root, MINE).waitingFor || null;
+  }
+  assert.ok(seen, 'waitingFor never appeared');
+  assert.equal(seen.session, THEIRS);
+  assert.equal(seen.why, 'tests/a.test.js red');
+  assert.ok(Number.isInteger(seen.pid) && !Number.isNaN(Date.parse(seen.since)), JSON.stringify(seen));
+  seed(root, THEIRS, { active: false });
+  const { code, out } = await done;
+  assert.equal(code, 0, out);
+  assert.match(out, /wait: first task \(bbbbbbbb\) is down — rerun the suite/);
+  assert.equal(entryOf(root, MINE).waitingFor, undefined);
+});
+
+test('--for ends exit 0 moved when a commit lands on the branch mid-wait', async () => {
+  const root = mkTmp('fankeel-wait-');
+  const git = (args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+  git(['init', '-q', '-b', 'main']);
+  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const done = run(spawn(process.execPath, forArgs(root, ['--max', '20']), { env: env() }));
+  await new Promise((r) => setTimeout(r, 1000));
+  git(['commit', '-q', '--allow-empty', '-m', 'two']);
+  const { code, out } = await done;
+  assert.equal(code, 0, out);
+  assert.match(out, /wait: main moved [0-9a-f]{8}\.\.[0-9a-f]{8} — rerun the suite/);
+});
+
+test('--for a neighbour whose liveness cannot be read and silent past 12 h is presumed gone, exit 4, with the clear command', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, { updated: ago(13 * 3600e3) });
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '5']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: first task \(bbbbbbbb\) presumed gone — its liveness cannot be read and it was last seen 13h ago/);
+  assert.match(r.stdout, new RegExp('task\\.js clear ' + THEIRS + ' --force --session ' + MINE));
+  assert.equal(entryOf(root, MINE).waitingFor, undefined);
+});
+
+test('--for a session that is not there is exit 1, and --path with --for is a usage error', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp('wait: no session ' + THEIRS));
+  const both = spawnSync(process.execPath, forArgs(root, ['--path', 'web/a.js']), { encoding: 'utf8', env: env() });
+  assert.equal(both.status, 2);
+});
+
+test('--for says so, and keeps waiting, when it cannot record waitingFor on its own entry', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  // A fresh lock directory nobody releases makes registry.update give up and return false.
+  fs.mkdirSync(path.join(root, '.fankeel', 'sessions', MINE + '.lock'));
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: could not record that you are waiting — the holder will not see it/);
+  assert.match(r.stdout, /wait: still waiting on first task \(bbbbbbbb\)/);
+});
+
+test('--for with a --branch that does not resolve says it will not wake on a move, and keeps waiting', () => {
+  const root = mkTmp('fankeel-wait-');
+  const git = (args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+  git(['init', '-q', '-b', 'main']);
+  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '1', '--branch', 'no-such-branch']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: no-such-branch not readable — will not wake on a move/);
+  const ok = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
+  assert.doesNotMatch(ok.stdout, /not readable/);
 });

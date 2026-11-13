@@ -102,7 +102,7 @@ then `--check`; failing that, `--baseline <sha>` (`git merge-base HEAD main`, el
 Where every red test was red there too, `--check` prints `suite: record stands @ <sha> — red as at base <base>: <names>`, `task.js land` records `suite: red at <sha> as at base <base> — <names>`,
 and that goes on the report's `suite:` line. A test red here and not there is still refused, by name.
 
-On `owned by <id8> (<task>) @ <stage> — host local_…` lines before the last, the red stop's gate is Back to Build / Stay in Land / 暫停 plus a fourth option `通知鄰座` (land-8's closing gate is untouched): SendMessage `to` that host; with none, find the session by cwd or title with `mcp__ccd_session_mgmt__list_sessions`; if none, ask the user to relay. The message: test name, `path:line`, the error; ask the owner to report back once fixed. `next`: `等 <id8> 回覆後重跑 suite`. Never edit the neighbour's files (invariant 1).
+Per `owned by <id8> …` line before the last, red adds `通知鄰座`: SendMessage its host (or `mcp__ccd_session_mgmt__list_sessions`, else the user) with test, `path:line`, error; ask a reply. Run `node <plugin>/scripts/wait.js --for <id8> --why "<test>" --session <id>` in Bash `run_in_background`, end turn. Exit 0: rerun suite. 3: run again. 4: ask the user (printed clear cmd). `next`: `等 <id8>（wait.js --for 已在背景）後重跑 suite`. Never edit its files (invariant 1).
 `suite.json` keeps the failing tests' names, not why they failed: before
 changing code for one, run the same command with `--test-reporter=tap` into a
 file in the task's build directory and read that test's `not ok` block.
