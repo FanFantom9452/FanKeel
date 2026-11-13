@@ -142,10 +142,19 @@ classes, adapted from the `cloudflare/security-audit-skill` project's
 Trace from the source to the sink before writing the line, and end it only
 when you can name what fails when the source reaches the sink; a sink with
 no untrusted source reaching it is not a finding, and neither is a line
-you cannot end that way. End with
-`security: <N> findings.`, or the single word `none`. A class not on this
-list is out of this lens's scope, not a finding. The lens runs on this
-file's own model, never a frontier one.
+you cannot end that way. End with three lines, in this order:
+
+- `looked: inject <n> sinks, access <n>, file <n>, secret <n>` — how many
+  sinks of each class you traced back to a source, zero included;
+- `not looked: <path> — <why>` — every file in the range you did not
+  read, separated by `; `, or `not looked: none` when you read them all;
+- `security: <N> findings.` — `0` included.
+
+The single word `none` is not an ending: it cannot tell a range with no
+hole from a range nobody read, and where `security.local` has run the
+first pass the reader of this return needs `not looked:` most. A class
+not on this list is out of this lens's scope, not a finding. The lens
+runs on this file's own model, never a frontier one.
 
 Sixteen hard exclusions and seventeen precedents, adapted from the
 `anthropics/claude-code-security-review` project's `claudecode/claude_api_client.py`
