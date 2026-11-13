@@ -251,9 +251,9 @@ test('every script token has a script, and no token survives a render', () => {
   }
 });
 
-test('option one names the stage the route actually goes to next', () => {
+test('option one names the stage the route actually goes to next, as the literal label', () => {
   const out = render({ mine: entry(MINE, { stage: 'build' }), others: [], now: NOW });
-  assert.match(out, /Option one is the approval: verify —/);
+  assert.match(out, /Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it/);
 });
 
 test('where the route ends, option one is the wrap-up', () => {
@@ -280,7 +280,7 @@ test('a short route gets its own next stage, not the full route’s', () => {
     others: [],
     now: NOW,
   });
-  assert.match(out, /Option one is the approval: build —/);
+  assert.match(out, /Option one is the approval: `Go to Build` or /);
 });
 
 test('the docs quote the injected rules verbatim, in both blocks', () => {

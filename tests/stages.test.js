@@ -259,7 +259,7 @@ test('the always-on block carries the gate-19 format', () => {
   const all = ALWAYS.join(' ');
   assert.match(all, /Header: `This→Next`, `→Next` past 12 columns; stem/);
   assert.match(all, /This -> Next \| project : task/);
-  assert.match(all, /`Go to` it/);
+  assert.match(all, /Option one is the approval: `\{\{NEXT_LABEL\}\}` or `Wrap up — 收工`; mark it/);
   assert.match(all, /Wrap up — 收工/);
   // lib/handoff.js formatProblem refuses a gate whose option two does not open
   // "Stay in <Stage>" or "Back to <Stage>"; without this the first a model hears
@@ -270,12 +270,22 @@ test('the always-on block carries the gate-19 format', () => {
 
 test('option one is a token, so the route decides what it says', () => {
   const { RENDER_TOKENS } = require('../lib/stages.js');
-  assert.ok(ALWAYS.join(' ').includes(RENDER_TOKENS.next),
+  assert.equal(RENDER_TOKENS.nextLabel, '{{NEXT_LABEL}}');
+  assert.ok(ALWAYS.join(' ').includes(RENDER_TOKENS.nextLabel),
     'ALWAYS names no render-time token, so option one is still a description');
   // Same contract as the script tokens: a caller that supplies nothing sees the
   // token, rather than a rule that reads as though it had been filled in.
-  assert.ok(rulesFor('build').join(' ').includes(RENDER_TOKENS.next));
-  assert.equal(rulesFor('build', { next: 'verify' }).join(' ').includes(RENDER_TOKENS.next), false);
+  assert.ok(rulesFor('build').join(' ').includes(RENDER_TOKENS.nextLabel));
+  assert.equal(rulesFor('build', { next: 'verify' }).join(' ').includes(RENDER_TOKENS.nextLabel), false);
+});
+
+// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §2: option one is
+// injected as the literal label, so the first try has the case right.
+test('option one is the literal label, its case taken from the next stage', () => {
+  assert.match(rulesFor('build', { next: 'verify' })[0], /Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it/);
+  assert.match(rulesFor('survey', { next: ' Design ' })[0], /: `Go to Design` or /);
+  assert.match(rulesFor('land', { next: 'standing the task down' })[0], /Option one is the approval: `Go to` or `Wrap up — 收工`/);
+  assert.match(rulesFor('plan', { next: 'build', nextLabel: 'Go to Build — 交棒' })[0], /: `Go to Build — 交棒` or /);
 });
 
 test('the stage that produced the wall of text now carries a length', () => {
@@ -900,7 +910,7 @@ test('controlFor fills every token it is given, and only survey has one', () => 
   assert.ok(c.rules.length > 0);
   assert.ok(!c.rules.join(' ').includes('{{'), c.rules.join('\n'));
   assert.ok(c.rules.join(' ').includes('fankeel:fankeel-brain'));
-  assert.equal(c.template, '<the path the agent returned>\n<the plain lines>\nthen AskUserQuestion');
+  assert.equal(c.template, '<the path the agent returned>\nthen AskUserQuestion');
   assert.equal(controlFor('design', values, {}), null);
   // A bare `true` is read the backward-compatible way, for a `values` object
   // built by hand rather than through `lib/profile.js`'s `read`.
@@ -908,6 +918,18 @@ test('controlFor fills every token it is given, and only survey has one', () => 
   assert.equal(controlling('survey', { 'stage.agents': false }), false);
   assert.equal(controlling('survey', {}), false);
   assert.equal(controlling('design', { 'stage.agents': true }), false);
+});
+
+// docs/90-agent/plans/2026-11-13-gate-first-try-design.md §1: hooks/gate.js
+// puts the four plain lines into the question card, so the controller is not
+// told to print them and its output shape has no slot for them.
+test('the controller is told hooks/gate.js puts the plain lines into the card', () => {
+  const { controlFor } = require('../lib/stages.js');
+  const c = controlFor('survey', { 'stage.agents': ['survey'] }, { task: 't.js', await: 'a.js', handoff: '/r/h.md', answer: '/r/a.md', session: 'sid' });
+  const text = c.rules.join('\n');
+  assert.match(text, /with `questions` copied verbatim; hooks\/gate\.js puts its `plain` lines into the question card\. A `relay-<id>\.md` path/);
+  assert.doesNotMatch(text, /printed above/);
+  assert.equal(c.template.includes('plain'), false);
 });
 
 // verify-3.md's own gate had option one labelled "build (Recommended)" while
@@ -1189,7 +1211,6 @@ test('every controlled stage tells the controller to ask before sending a brain 
     const rules = controlFor(stage, { 'stage.agents': all }, {}).rules;
     const dispatch = rules.find((r) => r.startsWith('Dispatch one Agent'));
     assert.ok(dispatch.endsWith(' Deep thought? AskUserQuestion first, two options; yes adds `effort: "high"`/`"xhigh"`.'), stage + ': ' + dispatch);
-    assert.equal(rules.some((r) => r.includes('hooks/gate.js')), false, stage);
   }
 });
 

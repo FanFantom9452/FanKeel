@@ -14,6 +14,7 @@ test('the last stage approves with Wrap up, not "standing the task down — Go t
   const rules = endOfRoute(rulesFor('land', { next: 'standing the task down' }, {})).join('\n');
   assert.match(rules, /Option one is the approval: `Wrap up — 收工`; mark it/);
   assert.doesNotMatch(rules, /standing the task down/);
+  assert.doesNotMatch(rules, /`Go to` or/);
 });
 
 test('mid-route the approval is left as it was', () => {

@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-12
+last_verified: 2026-11-13
 source_of_truth: lib/stages.js, lib/render.js, lib/profile.js, skills/fankeel-survey/SKILL.md, skills/fankeel-design/SKILL.md, skills/fankeel-plan/SKILL.md, skills/fankeel-build/SKILL.md, skills/fankeel-verify/SKILL.md, skills/fankeel-audit/SKILL.md, skills/fankeel-land/SKILL.md, scripts/residue.js, hooks/carry.js, scripts/orient.js
 ---
 
@@ -119,7 +119,7 @@ also in progress:
 
 <plugin> = C:/Users/you/.claude/plugins/cache/fankeel/fankeel/0.31.0
 stage rules:
-  - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: verify — `Go to` it or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
+  - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
   - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
@@ -204,7 +204,7 @@ class: architectural — a new subsystem, or a change to an interface something 
 
 <plugin> = C:/Users/you/.claude/plugins/cache/fankeel/fankeel/0.31.0
 stage rules:
-  - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: verify — `Go to` it or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
+  - Never end a stage silently or in prose: AskUserQuestion, 3 at least, never dropping the pause. Header: `This→Next`, `→Next` past 12 columns; stem `This -> Next | project : task，<決定>？`, initial capital. Option one is the approval: `Go to Verify` or `Wrap up — 收工`; mark it `(Recommended)`, never moved. Option two names the open decision, or none — never unfinished work. Label: `Stay in This`.
   - Background belongs in the option descriptions, consequence first; stem is one line.
   - Say what you actually did (a failed test, a thing you could not check) and a dispatch before it goes: how many, which model. If rule and shape clash, the constraint wins and the shape stays.
   - Write CJK characters directly in tool input. Name a code concept in code — `overdue`, not a translation of it.
@@ -524,7 +524,10 @@ A rule's token is one of two kinds, and a test depends on the difference — a
 among them, filled with `<plugin>/scripts/survey.js`, the root printed once
 above the rules, so `survey`'s scan rule reads `node {{SURVEY}} <term>...` with
 no root hard-coded here. A **render token**'s value is computed per stage and differs —
-`{{NEXT}}`, `{{PROFILE_LAND}}`, and `{{DESIGN_MOCKUP_CLAUSE}}` among them:
+`{{NEXT}}`, `{{NEXT_LABEL}}`, `{{PROFILE_LAND}}`, and `{{DESIGN_MOCKUP_CLAUSE}}` among them:
+`lib/stages.js`'s `rulesFor` fills `{{NEXT_LABEL}}` from `{{NEXT}}` through
+`nextLabelOf`, so option one reads `Go to Verify` after `build`, cased the way
+`hooks/gate.js` checks it;
 `land`'s own rules carry `{{PROFILE_LAND}}` as `Integration — {{PROFILE_LAND}}.`;
 `lib/profile.js`'s `landClause` fills it with `profile: land merge, no push —
 do that, say so, skip the menu` when the profile already answered, or `no
