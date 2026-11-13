@@ -1,7 +1,7 @@
 ---
 label: test
-title: station-cli 測試偶爾逾時
-description: 整套測試偶爾跑出一個重跑就消失的失敗；10-10 深夜與 10-14 兩次紅的都是 station-cli 的「the first run scans once and records that it did」，候選改成它在忙碌機器上逾時 — [tests/station-cli.test.js](tests/station-cli.test.js).
+title: 測試｜整套偶有重跑就好的紅
+description: 現在：整套測試偶爾紅一條、重跑就消失，到 10-21 已有八個不同的測試紅過；最常紅的是 `tests/station-cli.test.js` 首次掃描那條，它的計時斷言（檢查跑多久的那幾行）10-16 到 10-21 已改過三次。缺什麼：其他紅過的測試沒查出原因，機器忙是候選，但沒證實。不補會怎樣：發版前整套可能要多跑幾輪才綠，真的程式錯誤也可能被當成偶發放過。
 state: watch
 link: tests/station-cli.test.js
 group: 整套再紅一次

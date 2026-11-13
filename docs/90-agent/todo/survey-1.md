@@ -1,7 +1,7 @@
 ---
 label: survey
-title: Unlisted language patterns
-description: Language patterns beyond the ten [scripts/survey.js](scripts/survey.js) knows. Anything else is listed under `skipped.noPattern` for a human.
+title: survey｜只認得十種語言
+description: 現在：`scripts/survey.js`（開工前掃描專案、讀出符號和引用的腳本）認得十種程式語言，其他語言的檔案只比對檔名，列進 `skipped.noPattern`（沒有規則可讀、留給人看的清單）。缺什麼：第十一種語言的讀法還沒寫，要等真的有專案用到才補一列。不補會怎樣：遇到那種語言的專案，它檔案裡的符號和引用都讀不到，survey 對那部分程式等於沒看。
 state: watch
 link: scripts/survey.js
 group: 需要第十一種語言
