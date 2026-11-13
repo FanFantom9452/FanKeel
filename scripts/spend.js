@@ -5,6 +5,11 @@
 // to, by component, and how that composition shifts with how long a task ran.
 //
 //   node scripts/spend.js [--root <dir>]
+//   node scripts/spend.js --main [--root <dir>]
+//
+// `--main` prints the main session's own spend per ended task instead,
+// grouped by model · effort (spend-7), so two tasks run on two different
+// main sessions can be read side by side.
 //
 // A thin wrapper over `lib/spend.js`, which does the pricing: this only
 // resolves the registry roots and prints two tables, one row per session and
@@ -18,12 +23,14 @@ const { parseArgs: parseArgv } = require('node:util');
 const spend = require('../lib/spend.js');
 const station = require('../lib/station.js');
 const live = require('../lib/live.js');
+const registry = require('../lib/registry.js');
+const prices = require('../lib/prices.js');
 
-const OPTIONS = { root: { type: 'string' } };
+const OPTIONS = { root: { type: 'string' }, main: { type: 'boolean' } };
 
 function parseArgs(argv) {
     const { values } = parseArgv({ args: argv, options: OPTIONS, allowPositionals: false, strict: true });
-    return { root: values.root || null };
+    return { root: values.root || null, main: values.main === true };
 }
 
 // `station.discover` when there is nothing to override it with — the route
@@ -68,9 +75,106 @@ function bucketsTable(list) {
     return lines.join('\n');
 }
 
+// A model id as one main session is grouped by: no date, no `[1m]`-style
+// suffix, and no `>100k` — that is lib/usage.js `billedAs`'s price row for
+// Haiku 5.5, not a model.
+const bare = (id) => String(id).replace(/>100k$/, '').replace(/\[[^\]]*\]$/, '').replace(/-\d{8}$/, '');
+
+// spend-7: one ended task's main-session spend — the parent's half of every
+// stage bucket hooks/leave.js wrote, the agents' `subagents` half left out —
+// keyed by the model · effort that wrote the most output. `?` is an entry
+// written before leave.js recorded effort. `also` names every other
+// model · effort the same task ran on, so a task that switched mid-way is
+// not read as pure. Null for an entry not ended, with no spend, or whose
+// main session made no request of its own.
+function mainOf(data) {
+    if (!data || !data.ended || !data.spend || typeof data.spend !== 'object' || Array.isArray(data.spend)) return null;
+    const weight = new Map();
+    const unpriced = new Set();
+    let usd = 0;
+    let requests = 0;
+    for (const stage of Object.keys(data.spend)) {
+        const seen = registry.spendOf(data, stage);
+        if (!seen) continue;
+        if (Number.isFinite(seen.requests)) requests += seen.requests;
+        const effort = typeof seen.effort === 'string' && seen.effort ? seen.effort : '?';
+        const cost = prices.costOf(seen.models);
+        usd += cost.usd;
+        for (const id of cost.unpriced) unpriced.add(id);
+        for (const [id, t] of Object.entries(seen.models)) {
+            const key = bare(id) + ' · ' + effort;
+            const out = t && Number.isFinite(t.output) ? t.output : 0;
+            weight.set(key, (weight.get(key) || 0) + out);
+        }
+    }
+    if (!requests || !weight.size) return null;
+    const keys = [...weight.keys()].sort((a, b) => weight.get(b) - weight.get(a) || a.localeCompare(b));
+    return { key: keys[0], also: keys.slice(1), usd, requests, unpriced: [...unpriced].sort() };
+}
+
+// Every ended task under every root, as a row; `skipped` counts the ended
+// ones mainOf had nothing for, so the table states its own denominator.
+function mainRowsOf(roots) {
+    const rows = [];
+    let skipped = 0;
+    for (const root of roots || []) {
+        const { entries } = registry.readAll(root, { shelf: true });
+        for (const { sessionId, data } of entries) {
+            if (!data || !data.ended) continue;
+            const m = mainOf(data);
+            if (!m) {
+                skipped += 1;
+                continue;
+            }
+            rows.push({
+                sessionId, root,
+                task: typeof data.task === 'string' && data.task ? data.task : '—',
+                at: typeof data.ended.at === 'string' ? data.ended.at : '',
+                ...m,
+            });
+        }
+    }
+    rows.sort((a, b) => a.key.localeCompare(b.key) || a.at.localeCompare(b.at));
+    return { rows, skipped };
+}
+
+// One group per model · effort: how many tasks, their total, the median and
+// the mean task.
+function groupsOf(rows) {
+    const by = new Map();
+    for (const r of rows || []) {
+        if (!by.has(r.key)) by.set(r.key, []);
+        by.get(r.key).push(r);
+    }
+    return [...by.keys()].sort().map((key) => {
+        const list = by.get(key);
+        const total = list.reduce((n, r) => n + r.usd, 0);
+        return { key, tasks: list.length, total, median: spend.median(list.map((r) => r.usd)), mean: total / list.length };
+    });
+}
+
+function mainText(roots, via) {
+    const { rows, skipped } = mainRowsOf(roots);
+    const groups = ['model · effort\ttasks\ttotal\tmedian\tmean'];
+    for (const g of groupsOf(rows)) groups.push([g.key, g.tasks, usd(g.total), usd(g.median), usd(g.mean)].join('\t'));
+    const tasks = ['model · effort\ttask\tsession\tended\trequests\tmain\talso\tunpriced'];
+    for (const r of rows) {
+        tasks.push([
+            r.key, r.task, r.sessionId.slice(0, 8), r.at.slice(0, 10) || '—', r.requests, usd(r.usd),
+            r.also.length ? r.also.join(', ') : '—',
+            r.unpriced.length ? r.unpriced.join(',') : '—',
+        ].join('\t'));
+    }
+    return 'roots (' + via + '): ' + (roots.length ? roots.join(', ') : '(none found)') + '\n'
+        + rows.length + ' ended tasks priced, ' + skipped + ' ended with no main-session spend\n\n'
+        + 'main session by model · effort\n' + groups.join('\n') + '\n\n'
+        + 'tasks\n' + tasks.join('\n');
+}
+
 function main(argv) {
-    const { root: overrideRoot } = parseArgs(argv);
+    const { root: overrideRoot, main: mainOnly } = parseArgs(argv);
     const { roots, via } = resolveRoots(overrideRoot);
+    if (mainOnly) return { text: mainText(roots, via) };
     const { rows, scanned, noSpend, unreadable } = spend.sessionsOf(roots);
     const bs = spend.buckets(rows);
     // The denominator, stated rather than left for a reader to infer: a
@@ -92,4 +196,4 @@ if (require.main === module) {
     process.stdout.write(text + '\n');
 }
 
-module.exports = { main, resolveRoots, parseArgs };
+module.exports = { main, resolveRoots, parseArgs, mainOf, mainRowsOf, groupsOf };

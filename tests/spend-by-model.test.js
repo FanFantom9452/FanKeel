@@ -58,3 +58,59 @@ test('an agent\'s sidechain line does not set the main effort, and a transcript 
     const none = ended({ build: [1000, 4000] }, [said('r1', 1500, null)]);
     assert.equal('effort' in none.spend.build, false);
 });
+
+// Task 2's half: scripts/spend.js --main reads those buckets back, the parent's
+// half only, and groups ended tasks by the model that wrote most and its effort.
+const { mainOf, mainRowsOf, groupsOf, main: spendMain } = require('../scripts/spend.js');
+
+const mtok = (output) => ({ input: 0, output, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 });
+
+test('mainOf prices only the parent half of each stage and keys it by the model that wrote most and its effort', () => {
+    const m = mainOf({ ended: { at: '2026-11-14T01:00:00.000Z' }, spend: {
+        plan: { requests: 2, effort: 'medium', models: { 'claude-fable-5-2': mtok(1_000_000) } },
+        build: { requests: 1, effort: 'medium', models: { 'claude-opus-5-5': mtok(100_000) },
+            subagents: { requests: 9, models: { 'claude-sonnet-5-5': mtok(9_000_000) } } },
+    } });
+    assert.equal(m.key, 'claude-fable-5-2 · medium');
+    assert.deepEqual(m.also, ['claude-opus-5-5 · medium']);
+    assert.equal(m.requests, 3);
+    // fable 5.2 output $40 per million, opus 5.5 $20: 40 + 2; the agents' $90 is not the main session's.
+    assert.equal(Math.round(m.usd * 100) / 100, 42);
+    assert.deepEqual(m.unpriced, []);
+});
+
+test('an entry not ended is skipped; one written before effort was recorded is keyed ?', () => {
+    const spend = { build: { requests: 1, models: { 'claude-opus-5-5-20261001': mtok(1) } } };
+    assert.equal(mainOf({ spend }), null);
+    assert.equal(mainOf({ ended: { at: 'x' }, spend }).key, 'claude-opus-5-5 · ?');
+    assert.equal(mainOf({ ended: { at: 'x' }, spend: { build: { requests: 0, models: {}, subagents: { requests: 3, models: { 'claude-opus-5-5': mtok(1) } } } } }), null);
+});
+
+test('two tasks run on two different main sessions sit side by side, one group each, in --main', () => {
+    const r = tmp('fankeel-spend-model-');
+    const entry = (task, model, effort, out, at) => ({ task, stage: 'land', route: ['land'], active: false,
+        started: at, updated: at, ended: { at, reason: 'clear' },
+        spend: { build: { requests: 4, effort, models: { [model]: mtok(out) } } } });
+    registry.writeSession(r, 'dddddddd-1111-4111-8111-111111111111', entry('fable task', 'claude-fable-5-2', 'medium', 1_000_000, '2026-11-13T10:00:00.000Z'));
+    registry.writeSession(r, 'dddddddd-2222-4222-8222-222222222222', entry('opus task', 'claude-opus-5-5', 'medium', 1_000_000, '2026-11-13T11:00:00.000Z'));
+    const now = new Date().toISOString();
+    registry.writeSession(r, 'dddddddd-3333-4333-8333-333333333333', { task: 'still running', stage: 'build', route: ['build'], active: true, started: now, updated: now });
+    const { rows, skipped } = mainRowsOf([r]);
+    assert.equal(skipped, 0);
+    assert.deepEqual(rows.map((x) => [x.key, x.task]), [['claude-fable-5-2 · medium', 'fable task'], ['claude-opus-5-5 · medium', 'opus task']]);
+    assert.deepEqual(groupsOf(rows).map((g) => [g.key, g.tasks, g.total, g.median, g.mean]),
+        [['claude-fable-5-2 · medium', 1, 40, 40, 40], ['claude-opus-5-5 · medium', 1, 20, 20, 20]]);
+    const { text } = spendMain(['--main', '--root', r]);
+    assert.match(text, /^roots \(override\): /);
+    assert.match(text, /^2 ended tasks priced, 0 ended with no main-session spend$/m);
+    assert.match(text, /^claude-fable-5-2 · medium\t1\t\$40\.00\t\$40\.00\t\$40\.00$/m);
+    assert.match(text, /^claude-opus-5-5 · medium\topus task\tdddddddd\t2026-11-13\t4\t\$20\.00\t—\t—$/m);
+    assert.ok(!text.includes('still running'), text);
+});
+
+test('without --main the script prints the old session and bucket tables', () => {
+    const r = tmp('fankeel-spend-model-');
+    const { text } = spendMain(['--root', r]);
+    assert.match(text, /buckets by request count/);
+    assert.ok(!text.includes('main session by model · effort'), text);
+});
