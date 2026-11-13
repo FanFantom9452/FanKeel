@@ -101,7 +101,7 @@ takes no lock.
 
 ## One suite at a time
 
-Run one `npm test` at a time. A few tests time real work against budgets the
+Run one `npm test` at a time. Land tests what is committed, not the shared folder. A few tests time real work against budgets the
 code itself promises:
 
 - the station's first scan of the drives (`tests/station-cli.test.js`);
