@@ -226,6 +226,54 @@ function commitIn(tree, given) {
 
 const BASE_NAMES = 10;
 
+// Run fn(dir) in a detached worktree of tree's repository at sha, removed after.
+// prep(dir), if given, returns a refusal text or null. Returns { value } or { fail }.
+function inCleanTree(tree, sha, prep, fn) {
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-base-'));
+    const base = path.join(parent, 'tree');
+    try {
+        execFileSync('git', ['worktree', 'add', '--detach', '--quiet', base, sha], { cwd: tree, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    } catch (e) {
+        fs.rmSync(parent, { recursive: true, force: true });
+        return { fail: 'suite: git worktree add at ' + sha.slice(0, 8) + ' failed — ' + String(e.stderr || e.message).trim().split(/\r?\n/)[0] };
+    }
+    try {
+        const why = prep ? prep(base) : null;
+        return why ? { fail: why } : { value: fn(base) };
+    } finally {
+        try {
+            execFileSync('git', ['worktree', 'remove', '--force', base], { cwd: tree, stdio: 'ignore', windowsHide: true });
+        } catch (e) {
+            process.stderr.write('suite: could not remove the base worktree ' + base + ' — run git worktree remove --force ' + base + ', then git worktree prune\n');
+        }
+        try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* the line above names it */ }
+    }
+}
+
+// --baseline mine: undo, without committing, this session's commits since it started
+// — the ones carrying its Fankeel-Session trailer, newest first.
+function revertMine(dir, session, started) {
+    const log = execFileSync('git', ['log', '--no-merges', '--format=%H', '--since=' + started, '--grep=^Fankeel-Session: ' + session], { cwd: dir, encoding: 'utf8', windowsHide: true });
+    const shas = log.split(/\r?\n/).filter(Boolean);
+    if (!shas.length) return null;
+    try {
+        execFileSync('git', ['revert', '--no-commit', ...shas], { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    } catch (e) {
+        const st = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', windowsHide: true });
+        const hit = st.split(/\r?\n/).find((l) => /^(UU|AA|DU|UD|AU|UA|DD) /.test(l));
+        return 'baseline mine: revert conflict — ' + (hit ? hit.slice(3) : String(e.stderr || e.message).trim().split(/\r?\n/)[0]);
+    }
+    return null;
+}
+
+// Claimed files git sees as changed, untracked or staged but not committed: a clean run cannot see them.
+function uncommittedClaims(tree, data) {
+    const rel = registry.claimsOf(data).map((c) => path.relative(tree, path.resolve(tree, c))).filter((c) => c && c !== '..' && !c.startsWith('..' + path.sep) && !path.isAbsolute(c));
+    if (!rel.length) return [];
+    const st = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', ...rel], { cwd: tree, encoding: 'utf8', windowsHide: true });
+    return st.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3));
+}
+
 // --baseline <sha>: this tree's own command — --command, else its package.json
 // test, so the base run and the run here are one command and lib/suite.js
 // againstBase can compare them — run in a clean detached worktree at <sha>
@@ -235,7 +283,8 @@ const BASE_NAMES = 10;
 function baselineRun(values, root, data, tree) {
     if (typeof values.baseline !== 'string' || !values.baseline) return { text: 'suite: --baseline needs a commit — the sha this task started from.', ok: false };
     if (values.fast) return { text: 'suite: --baseline runs the whole suite, as land does — drop --fast.', ok: false };
-    const sha = commitIn(tree, values.baseline);
+    const mine = values.baseline === 'mine';
+    const sha = commitIn(tree, mine ? 'HEAD' : values.baseline);
     if (!sha) return { text: 'suite: --baseline ' + values.baseline + ' is not a commit in ' + tree, ok: false };
     const command = values.command || suite.testCommand(tree);
     if (command && command.error) return { text: 'suite: ' + command.error + ' — fix it or pass --command "<cmd>".', ok: false };
@@ -243,28 +292,13 @@ function baselineRun(values, root, data, tree) {
     const browser = browserProblem(process.env);
     if (browser && browser.error) return { text: 'suite: ' + browser.error, ok: false };
     if (browser) process.stderr.write('suite: ' + browser.warn + '\n');
-    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'fankeel-base-'));
-    const base = path.join(parent, 'tree');
-    try {
-        execFileSync('git', ['worktree', 'add', '--detach', '--quiet', base, sha], { cwd: tree, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-    } catch (e) {
-        fs.rmSync(parent, { recursive: true, force: true });
-        return { text: 'suite: git worktree add at ' + sha.slice(0, 8) + ' failed — ' + String(e.stderr || e.message).trim().split(/\r?\n/)[0], ok: false };
-    }
-    let result;
-    try {
-        result = withLock({ session: values.session, tree: base, command }, (env, held) => {
-            const opts = { lock: held };
-            return suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
-        });
-    } finally {
-        try {
-            execFileSync('git', ['worktree', 'remove', '--force', base], { cwd: tree, stdio: 'ignore', windowsHide: true });
-        } catch (e) {
-            process.stderr.write('suite: could not remove the base worktree ' + base + ' — run git worktree remove --force ' + base + ', then git worktree prune\n');
-        }
-        try { fs.rmSync(parent, { recursive: true, force: true }); } catch (e) { /* the line above names it */ }
-    }
+    const ran = inCleanTree(tree, sha, mine ? (dir) => revertMine(dir, values.session, data.started) : null, (base) => withLock({ session: values.session, tree: base, command }, (env, held) => {
+        const opts = { lock: held };
+        return suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
+    }));
+    if (ran.fail) return { text: ran.fail, ok: false };
+    const result = ran.value;
+    if (mine) result.mine = true;
     const file = suite.recordBaseline(root, data, result);
     if (!file) return { text: 'suite: baseline not recorded: the entry has no started stamp', ok: false };
     const names = Array.isArray(result.failed) && !result.retried ? result.failed : [];
@@ -323,12 +357,29 @@ function main(argv) {
     const asked = workers ? workers.n : null;
     const halved = suite.halveFor(asked, others);
     const coverage = values.coverage ? suite.coverageFiles(registry.claimsOf(data)) : null;
-    const result = withLock({ session: values.session, tree, command: command || DAILY }, (env, held) => {
+    const run = (dir) => withLock({ session: values.session, tree: dir, command: command || DAILY }, (env, held) => {
         const opts = { lock: held, coverage, concurrency: halved };
         return tiered
-            ? suite.runDeclared(tree, 'daily', decl.daily, env, opts)
-            : suite.retryOnce(tree, suite.runSuite(tree, command, env, opts), env, opts);
+            ? suite.runDeclared(dir, 'daily', decl.daily, env, opts)
+            : suite.retryOnce(dir, suite.runSuite(dir, command, env, opts), env, opts);
     });
+    // The whole suite of an entry with no worktree of its own runs on what is committed, so a
+    // neighbour's untracked file or half-edit cannot turn it red; suite.json `clean: false` opts out.
+    const head = !wt && !given && !values.fast ? commitIn(tree, 'HEAD') : null;
+    let clean = Boolean(head);
+    const file0 = clean ? suite.declared(tree) : null;
+    if (clean && file0 && file0.clean === false) {
+        clean = false;
+        process.stderr.write('suite: .fankeel/suite.json says clean: false — running in the shared folder, so a neighbour\'s uncommitted files count\n');
+    }
+    let result;
+    if (clean) {
+        const dirty = uncommittedClaims(tree, data);
+        if (dirty.length) return { text: 'suite: 先 commit — 這些你認領的檔案還沒提交，clean run 看不到它們: ' + dirty.join('; '), ok: false };
+        const ran = inCleanTree(tree, head, null, run);
+        if (ran.fail) return { text: ran.fail, ok: false };
+        result = ran.value;
+    } else result = run(tree);
     // spec §1: --fast over a tier runs daily and still records fast, so land's check is unchanged.
     if (fast || (values.fast && tiered)) result.fast = true;
     if (given) result.tree = given;

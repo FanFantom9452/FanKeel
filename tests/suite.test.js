@@ -494,6 +494,8 @@ test('suite.js --coverage says coverage: N files in <suite.json> and records the
   const dir = repo();
   fs.writeFileSync(path.join(dir, 'small.js'), 'module.exports = () => 1;\n');
   fs.writeFileSync(path.join(dir, 'a.test.js'), "const test = require('node:test'); test('a', () => { require('./small.js')(); });\n");
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-qm', 'b']);
   const data = { ...DATA, claims: ['small.js'] };
   registry.writeSession(dir, 'abcdef0123', data);
   const r = main(['--session', 'abcdef0123', '--root', dir, '--coverage']);

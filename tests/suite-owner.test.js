@@ -82,6 +82,7 @@ test('a Windows absolute path under the tree resolves to its relative claim', ()
   for (const fmt of [(p) => p, (p) => 'file:///' + p.split(path.sep).join('/')]) {
     const dir = world('x', [SELF, OTHER], { [OTHER]: {} });
     fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => { throw new Error(" + JSON.stringify('bad at ' + fmt(path.join(fs.realpathSync(dir), 'lib', 'm.js')) + ':12') + "); });\n");
+    git(dir, ['commit', '-qam', 'b']);
     const lines = run(dir);
     assert.equal(lines.filter((l) => l.includes('red at lib/m.js:12 — owned by abcdef12')).length, 1, lines.join('\n'));
   }

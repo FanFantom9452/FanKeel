@@ -38,6 +38,7 @@ test('a red suite line ends with the TAP path, a green one does not @slow', () =
   assert.equal(fs.existsSync(tap), true);
 
   fs.writeFileSync(path.join(dir, 'a.test.js'), "require('node:test')('a', () => {});\n");
+  git(dir, ['commit', '-qam', 'b']);
   const green = main(['--session', 'abcdef0140', '--root', dir]);
   assert.equal(green.ok, true);
   assert.doesNotMatch(green.text, / — TAP: /);
