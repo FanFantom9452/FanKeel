@@ -460,7 +460,7 @@ two rather than promising to remember. Why the three styles that used to ship
 here went is in
 [docs/decisions/2026-09-13-no-output-styles.md](../../docs/03-decisions/2026-09-13-no-output-styles.md).
 
-Before every stage gate, `hooks/gate.js` puts the `json gate` block's four `plain` lines
+Before a stage gate that matches the report's, or that it set right, `hooks/gate.js` puts the `json gate` block's four `plain` lines
 into the question card, so the session does not print them ([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
 
 ## Calibration
