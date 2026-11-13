@@ -1,0 +1,32 @@
+sha: 71be1ee9ee087dca1db74074b0eb22c58173a8e4
+source: 1452cf01-6856-4dc9-a1d7-2ba349b40338/agent-aea16c5c3aedc2d05.jsonl
+wrong: none
+---
+The stage's `output shape:` lands in the stage agent's brief when `stage.agents` names the stage. The controller's per-prompt block gets a different, two-line template in its place. When the stage isn't named, the full rules and shape go to the controller on every prompt, and the stage agent gets no brief with the shape.
+
+**1. `hooks/inject.js` has no branch of its own.** It only calls `render(...)` at `hooks/inject.js:259`, imported from `lib/render.js` at `hooks/inject.js:24`. The pick happens in `lib/render.js`:
+- `lib/render.js:194-195`: `const control = controlBlock(data, values, subs, ctx); const rules = control ? control.rules : rulesFor(...).concat(promptRules(...))`. EXTRACTED
+- `lib/render.js:209`: `const template = control ? control.template : templateFor(data && data.stage);`. `lib/render.js:211-212` then prints `output shape:`. EXTRACTED
+- `lib/render.js:135-147`: `controlBlock` returns null unless `controlling(stage, values)` is true (`lib/render.js:137`). It then returns `controlFor(...)` with the prompt rules appended. EXTRACTED
+- `lib/stages.js:711-716`: `controlFor` returns `{ rules: ...controlRules..., template: CONTROL_TEMPLATE }`. EXTRACTED
+- `lib/stages.js:700`: `CONTROL_TEMPLATE = ['<the path the agent returned>', 'then AskUserQuestion'].join('\n')`. EXTRACTED
+- The stage's real shape (`templateFor`, `lib/stages.js:604-607`) is not in the controller block. The controller sees only the two-line stub under `output shape:`. EXTRACTED
+- `lib/stages.js:609-613` says this in a comment: the controller block replaces "the stage's own rules and shape". EXTRACTED
+
+**2. `hooks/brief.js` builds the brief through `renderBrief`.**
+- `hooks/brief.js:166` calls `renderBrief`.
+- `lib/render.js:798-799` routes a `fankeel-brain` agent to `renderBrainBrief` only if `controlling(...)` is true.
+- `lib/render.js:654` is `for (const line of rulesLines(data, profile, null)) lines.push(line);`.
+- `ctx` is null there, so `controlBlock` returns null (`lib/render.js:137`). `rulesLines` then falls to `rulesFor` and `templateFor`, which gives the stage's full rules plus its real `output shape:`. INFERRED from reading `lib/render.js:137` and `lib/render.js:194-209`.
+- `lib/render.js:598` tells the agent to write its report to the handoff file using "the output shape below".
+- The brief's cap is `BRIEF_MAX = 9500` (`lib/render.js:729`). It is not 2400, and it is checked through `fit` (`lib/render.js:656`).
+- The 2400 figure is `BLOCK_CAP` (`lib/render.js:667`). It is the cap on the controller's per-prompt block. The brief is not held to it. `lib/stages.js:105` says the whole injection is capped at 2400. The brief cap comment is at `lib/render.js:568-569` (10,000 characters from Claude Code).
+
+**3. The shape is injected on every prompt, not once.** `hooks/inject.js:4` says it is the UserPromptSubmit hook that "Runs before every single prompt", and `hooks/inject.js:258-259` emits `render(...)`. While the stage agent runs, each controller prompt re-injects the controlled stub block. The full shape reaches the agent only at SubagentStart (`hooks/brief.js:169-172`). INFERRED from the hook comments and call sites. I did not run it.
+
+**4. Nothing truncates the shape.** `fit` (`lib/render.js:745-771`) trims only three things: older context facts, answered lines, and the `touched:` claims list. `shrink` (`lib/render.js:736-740`) loops `while (keep > floor && size(candidate) > BRIEF_MAX)`. The comment at `lib/render.js:575-576` says "`fit` cannot cut fixed text". The 2400 cap is enforced by tests and sizing (`blockSizes`, `lib/render.js:677`), not by a runtime cut in `render`. I saw no `slice` on the shape in `render` or `rulesLines`. I did not read `render()` at `lib/render.js:234-330` line by line, so a cut there is unlikely but not ruled out.
+
+**Answer:**
+1. With `stage.agents` naming the stage, the full rules and real shape go into the stage agent's brief (`lib/render.js:654`, `ctx` null). The controller's per-prompt block carries the controller rules plus the two-line `CONTROL_TEMPLATE`, not the stage's shape.
+2. Without it, `controlBlock` is null and the controller gets `rulesFor` plus `templateFor` (the full shape) on every prompt, under the 2400 cap (`lib/render.js:195`, `lib/render.js:209`).
+3. The 2400 cap does not bind the brief. The brief is limited to `BRIEF_MAX` 9500 at `lib/render.js:729`, and `fit` never truncates the shape.

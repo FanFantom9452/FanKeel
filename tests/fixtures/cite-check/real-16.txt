@@ -1,0 +1,17 @@
+sha: a368797a95d9af546b70447d592bc588035b6616
+source: a2f7a8a8-8f0b-4f0e-ad4e-9e5104598011/agent-a7c8b22ed9c3d70ef.jsonl
+wrong: none
+---
+judge-4 | hooks/guard.js; docs/90-agent/judgements/2026-10-22-ponytail-5-diff.md:2-8, 2026-10-23-station-skeleton-stack.md:2-8 | state: already done | timing: due (stamp 10-19). After 10-19, /fankeel-ask ran in a survey session (843addd4) and a build session (cc4be444), and both answers were archived by judge.js record. I did not look for a guard-block transcript. | disposition: do now (close as done, citing those two files)
+
+model-3 | lib/stages.js:718; agents/fankeel-brain.md | state: still true | timing: not due (stamp 10-05). No abnormal brain round-trip or reviewer-defect event found. The user's 10-05 ruling parked it in Watch. | disposition: keep
+
+model-4 | docs/90-agent/reference/model-choice.md (Fast mode section) | state: still true | timing: not due (stamp 10-19). The last upstream check was 10-16 (Opus only, whole-session switch). I could not check upstream today. | disposition: waiting on upstream Sonnet fast support or per-agent fast
+
+pane-18 | hooks/pane.ts:44,526-585 | state: still true | timing: not due (stamp 10-21). pane.ts has no `$.tasks.list` and no `background_tasks` (grep found neither). | disposition: waiting on an engine API for a per-tick background list
+
+ponytail-1 | agents/fankeel-reviewer.md; docs/90-agent/judgements/2026-10-22-ponytail-5-diff.md | state: still true | timing: not due (stamp 10-23). No reviewer-attribution complaint or uninstall incident found in git log or the todo files. | disposition: needs the user (pick which of the four candidates to turn into Ready entries, or leave all four)
+
+quota-1 | ~/.claude/tokenbar-usage.jsonl (29 lines) | state: still true | timing: not due (stamp 10-24). The file has 29 lines, none with a pct value, and the last was written 10-12. No 7d reset has been crossed. | disposition: waiting on TokenBar writing real readings across a 7d reset
+
+render-2 | agents/fankeel-render-reviewer.md:5 | state: still true | timing: not due (stamp 09-26). The reviewer is still `model: sonnet`, and no spend or offline complaint turned up. The 09-28 trial result is in the entry. | disposition: keep

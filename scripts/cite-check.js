@@ -25,8 +25,9 @@ const FLAGS = { '--root': 'root', '--sha': 'sha', '--at': 'at' };
 // A relative path ending in a file name with an extension, then :line or
 // :line-line. Never right after a word character, a slash, a backslash or a
 // colon, so the tail of an absolute path or a URL is not read as a citation
-// of this tree.
-const CITE = /(?<![\w/\\:.~<>@-])((?:\.\/)?(?:[\w.-]+\/)*[\w-][\w.-]*\.[A-Za-z]\w*):(\d+)(?:[-–](\d+))?(?!\d)/g;
+// of this tree. Never followed by a third number either: `x.md:2026-10-16` is
+// a date written after the file, not lines 2026 to 10.
+const CITE = /(?<![\w/\\:.~<>@-])((?:\.\/)?(?:[\w.-]+\/)*[\w-][\w.-]*\.[A-Za-z]\w*):(\d+)(?:[-–](\d+))?(?!\d|[-–]\d)/g;
 const SHA = /^[ \t]*@([0-9a-f]{7,40})\b/;
 // The quote counts only when it is the next thing after the citation and its
 // sha; a code span later in the sentence is the reader's prose, not evidence.
@@ -34,6 +35,20 @@ const QUOTE_NEXT = /^[ \t]*(?:[—–:-][ \t]*)?`/;
 
 const short = (s) => s.slice(0, 7);
 const flat = (s) => s.replace(/\s+/g, ' ').trim();
+
+// A quote sits in a code span, so it cannot carry the line's own backticks,
+// and readers elide a long line with `…`. Each elided piece has to be on the
+// lines, in order.
+function quoted(span, quote) {
+    const hay = flat(span.join(' ').replace(/`/g, ''));
+    let from = 0;
+    for (const piece of quote.split('…').map(flat).filter(Boolean)) {
+        const i = hay.indexOf(piece, from);
+        if (i === -1) return false;
+        from = i + piece.length;
+    }
+    return true;
+}
 
 function lines(text) {
     const out = text.split(/\r?\n/);
@@ -102,6 +117,16 @@ function checkReport(text, opts) {
             return null;
         }
     };
+    // Readers shorten a path once its folder is named (`todo/x.md` for
+    // docs/90-agent/todo/x.md); the file whose path ends in those whole
+    // segments is meant, when exactly one does.
+    const trees = new Map();
+    const tail = (rev, file) => {
+        const k = rev || '';
+        if (!trees.has(k)) trees.set(k, (git(root, rev ? ['ls-tree', '-r', '-z', '--name-only', rev] : ['ls-files', '-z']) || '').split('\0'));
+        const hits = trees.get(k).filter((f) => f.endsWith('/' + file));
+        return hits.length === 1 ? hits[0] : null;
+    };
     if (now && !isCommit(now)) throw new Error('--at is not a commit here: ' + now);
     const results = [];
     for (const cite of findCites(text)) {
@@ -112,7 +137,16 @@ function checkReport(text, opts) {
             results.push(r);
             continue;
         }
-        const then = sha ? show(sha, cite.path) : disk(cite.path);
+        const read = (f) => (sha ? show(sha, f) : disk(f));
+        let file = cite.path;
+        let then = read(file);
+        if (then === null && file.includes('/')) {
+            const full = tail(sha, file);
+            if (full) {
+                file = full;
+                then = read(file);
+            }
+        }
         if (then === null) {
             // A bare name that is no file here is a word in the prose, not a citation.
             if (!cite.path.includes('/')) continue;
@@ -123,11 +157,11 @@ function checkReport(text, opts) {
         const was = lines(then);
         const span = was.slice(cite.line - 1, cite.end);
         if (cite.line < 1 || cite.end < cite.line || cite.end > was.length) {
-            r.why = 'past end of file: ' + cite.path + ' has ' + was.length + ' lines';
-        } else if (cite.quote && !flat(span.join(' ')).includes(flat(cite.quote))) {
+            r.why = 'past end of file: ' + file + ' has ' + was.length + ' lines';
+        } else if (cite.quote && !quoted(span, cite.quote)) {
             r.why = 'quote not on ' + (cite.end !== cite.line ? 'lines ' : 'line ') + cite.label.split(':').pop() + ': `' + cite.quote + '`';
         } else if (sha) {
-            const cur = now ? show(now, cite.path) : disk(cite.path);
+            const cur = now ? show(now, file) : disk(file);
             if (cur === null) r.why = 'deleted since ' + short(sha);
             else {
                 const later = lines(cur).slice(cite.line - 1, cite.end);

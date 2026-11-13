@@ -1,0 +1,13 @@
+sha: 275477f7f21a234f1479475dea158f18f1991db0
+source: 894981bb-1b15-4f8c-80e1-8b845632d0d3/agent-a8c75fa624ef7f08a.jsonl
+wrong: none
+---
+`exists`: there is code to keep fold state across refreshes, but it may not cover what you saw. I did not run it in a browser.
+
+1. **Duplicate check.** No open entry covers this. `node scripts/todo.js list` shows 34 open entries and none is about page refresh, polling or folds resetting.
+2. **Refresh mechanism.** The station page `assets/station/station.js` redraws the whole focus page (the one with the gate) with `el.innerHTML = focusPageHtml(...)` every 5 s. This is at `assets/station/station.js:2924-2935`.
+3. **Fix on the gate card.** `assets/station/gate-frame.js:36` has a comment saying the 5 s repaint is survived, and the gate-question folds (`.gt-more` buttons) keep their open state in `gate-frame.js:69-71`. I did not read whether `gate-frame.js` re-applies that state after each full repaint.
+4. **Fix on the focus page.** `changedParts` at `assets/station/station.js:2620-2626` makes a redraw replace only the blocks whose markup changed, so a `<details>` the reader opened stays open. The catch is that if the list changes shape, the whole page is redrawn and folds reset.
+5. **Other pages.** `assets/station/live-page.js:138-163` saves the open state of its `<details class="sx-un">` folds and restores it after each poll.
+
+If you still see folds snapping shut, the likely cause is the whole-page redraw in point 4 or a fold with no saved state. The `<details>` in `focusPageHtml` that I did not trace are `station.js:831` and `station.js:1453`. If you want a TODO anyway, it would be about verifying that fold state survives the focus-page repaint.

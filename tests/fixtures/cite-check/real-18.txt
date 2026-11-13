@@ -1,0 +1,48 @@
+sha: 275477f7f21a234f1479475dea158f18f1991db0
+source: 894981bb-1b15-4f8c-80e1-8b845632d0d3/agent-a9cd04f95c2ee6d6b.jsonl
+wrong: none
+---
+Both fixes are already in the real implementation, and the tests cover them. Only the mockup `route-session.html` still has the old behaviour. All of it is EXTRACTED unless marked.
+
+**(1) 關卡 link**
+- The mockup renders it unconditionally, so it is always shown. It is also missing `data-block="session-gate-link"`.
+  `route-session.html:405` (under `.fankeel/build/2026-10-21-station-redesign/`):
+  `<a href="gate-land.html" class="out" data-tip="148">關卡<svg class="ico go" ...>...</svg></a>`
+  Its style is at `route-session.html:66`: `.ss-tabs .subtabs a.out .ico.go{width:12px;height:12px;opacity:.7}`.
+  `shot-session-*/render.html:177` also carries it with a count badge `<b>11</b>`. Those are screenshots, not sources.
+- The implementation already shows it only when the session has a pending question. `assets/station/session-page.js:174-175`, inside `function tabs(s, tab, serve)` (`:171`):
+  ```
+  var gate = s.gateAt ? '<a class="out" data-block="session-gate-link" href="' + (serve ? '/f/' + encodeURIComponent(s.id) + '/gate' : k.sessionHash(s.id, 'gate')) + '">'
+      + k.icon('gate') + loc('spage.gate', '關卡') + '</a>' : '';
+  ```
+- `gateAt` is available in that function as `s.gateAt`, where `s` is the session object. The same file reads `s.gateAt` at `:125`, in `glyph()`.
+- The `a.out` CSS rule from `task-11-brief.md:572` is `.ss-tabs .subtabs a.out{color:var(--signal-ink)}`. I did not check whether `session-page.css` has it.
+- `station.js:4786` has a separate `gateAt(s, g)` helper. It also counts `s.pending.questions`, but `session-page.js` does not use it.
+- The mockup change is to gate line 405 on a pending question. The mockup is static HTML, so I did not look for a JS toggle.
+
+**(2) Dispatch dots**
+- Model colours are CSS custom properties `--dx-fable`, `--dx-opus`, `--dx-sonnet`, `--dx-haiku`, `--dx-other` and their `-on` variants:
+  - Light: `assets/station/session-page.css:5-6`. Values are `#7a4fd0`, `#d9601f` and `#7d8798`. Haiku and other point at `--m-haiku` and `--m-other`.
+  - Dark: `session-page.css:8` (the `prefers-color-scheme` rule) and `:9` (`[data-theme=dark]`). Values are `#8a70e6`, `#e06a2c` and `#5e6a80`.
+  - Dispatch tab classes: `assets/station/session-dispatch.css:4-8`, `.dx .fable{--m:var(--dx-fable);...}`.
+  - The mockup defines the same properties at `route-session.html:965-969`.
+- The mockup dots still use the old grey. `route-session.html:182` (one very long line) has `<span class="sv" data-block="session-head-dispatch">...<button class="sv-pips">...<span class="g"><i style="--c:var(--m-sonnet)"></i>`. Opus dots use `--m-opus`.
+  The fix is to change each `--c:var(--m-X)` inside that block to `--c:var(--dx-X)`. The `--dx-*` definitions already exist in the same file.
+  Mockup CSS for the dots is at `route-session.html:49-54`.
+- The implementation is already correct. Each dot knows its model from the agent row's `model` through `fam()`.
+  - `session-page.js:84-85`: `var LETTER = { fable:'F', opus:'O', sonnet:'S', haiku:'H', other:'?' };` and `function fam(model) { var f = kit().family(model); return has(LETTER, f) ? f : 'other'; }`
+  - `session-page.js:153`: `rows.map(function (r) { return '<i style="--c:var(--dx-' + fam(r.model) + ')"></i>'; })`
+  - `session-page.js:168` renders the block as `<div class="sv" data-block="session-head-dispatch">...pips(x)</div>`.
+  - The dot CSS is `session-page.css:43-46`.
+
+**Tests** (all in `tests/`, 4-space indentation inside test bodies)
+- `station-session-redesign.test.js:50`: "the head draws time as 做事 and 等你回答, cost as main and agent, and one pip an agent". It asserts `--dx-sonnet` and `--dx-opus` each appear once in the head (`:57-58`).
+- `station-session-redesign.test.js:63`: "every tooltip is one label and at most two values; a pip group spells its models as letters".
+- `station-session-redesign.test.js:72`: "the tabs are 經過, 派工 and 對話, and 關卡 shows only while a gate waits". It asserts that `session-gate-link` is absent without `gateAt` (`:78`), and present with `gateAt` for both `serve: true` and `serve: false` (`:80`, `:82`).
+- `station-session-redesign.test.js:206-207` checks that the CSS contains `--dx-fable:#7a4fd0`, `--dx-opus:#d9601f`, `--dx-sonnet:#7d8798` and `--dx-fable:#8a70e6`.
+- Other files that mention session-head, session-gate-link or session-tabs: `station-session-head.test.js` (an older head test, `:37` and `:49`), `station-redesign-routes.test.js`, `station-boards-card.test.js` and `station-doc.test.js`. I did not read the last three.
+
+**Gaps**
+- I read only the first 1500 characters of `station-review-1.md` line 8. I did not read the rest of the file.
+- I did not check whether `station-redesign-routes.test.js` compares the mockup against the implementation. If it does, editing the mockup could break it.
+- The working tree is clean for `assets` and `tests`. The last commit touching `session-page.js` is `e814257e`.

@@ -1,0 +1,18 @@
+sha: 9a5c97448dd4feeaec572540638a28322dc35d99
+source: 047bc73b-e3f0-4d50-91cc-5d28c1654849/agent-a1cde913473fd16b0.jsonl
+wrong: none
+---
+`new`. Neither `todo.js list` (28 open) nor `docs/90-agent/todo/` has an entry for cleaning agent worktrees or branches. The only hits were audit-2, brief-8 and serve-1, which are unrelated.
+
+Partial cleanup already exists, so the new TODO should be scoped to the cases it misses:
+- **Success path:** `scripts/commit.js:184-186` runs `worktree remove` and then `branch -D` after a good cherry-pick. EXTRACTED.
+- **Detection only:** `scripts/residue.js:299-311` lists `worktree-agent-*` branches whose worktree is gone and which have nothing the current branch lacks. It prints `git branch -D` advice at `:371` and deletes nothing. EXTRACTED.
+- **Skills:** `skills/fankeel-build/SKILL.md` and `skills/fankeel-land/SKILL.md` do not mention residue. EXTRACTED.
+- **`scripts/land.js`:** it handles only the task's own `fk/<id8>` branch (`:4-11`, `:77-78`). It does not touch `worktree-agent-*`. EXTRACTED.
+
+Where the cleanup would belong:
+1. `scripts/commit.js:185`. When `worktree remove` fails, the code returns `kept` and never retries, so the worktree and its branch stay. The conflict and error returns at `:180-182` also leave them behind. INFERRED: these are the likely source of the leftovers.
+2. `scripts/residue.js:311-371`. This is where spent `agentSpent` branches could be deleted automatically, or at least by a flag.
+3. `scripts/land.js:77-78`. A sweep of spent `worktree-agent-*` branches could run next to the task worktree's own cleanup at land. INFERRED.
+
+I did not check how many `worktree-agent-*` branches actually remain in this repo. I also did not look into why `worktree remove` fails in practice.

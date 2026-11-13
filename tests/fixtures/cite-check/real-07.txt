@@ -1,0 +1,64 @@
+sha: 275477f7f21a234f1479475dea158f18f1991db0
+source: 894981bb-1b15-4f8c-80e1-8b845632d0d3/agent-ab0d9c57e6a86a7cf.jsonl
+wrong: none
+---
+**Verdict:** I could not reproduce the failure and found no proven cause. `node --test tests/station-serve.test.js` passed 5 of 5 (16 pass, 0 fail each run). The test is not obviously flaky by design, and nothing in the recent `serve()` commits points to it.
+
+**Test** (EXTRACTED, `tests/station-serve.test.js:391-405`)
+```js
+test('a joining serve() writes its own leads into roots.json', async () => {
+    const f = fixture();
+    const { serve } = require('../scripts/station.js');
+    const r2 = tmp('fankeel-station-leads-');
+    fs.mkdirSync(path.join(r2, '.fankeel', 'sessions'), { recursive: true });
+    const first = await serve({ configDir: f.cfg, port: 0, idleMs: 0, open: false });
+    try {
+        const second = await serve({ configDir: f.cfg, port: 0, idleMs: 0, open: false, roots: [r2] });
+        assert.equal(second.joined, true, 'the second call joined rather than bound');
+        assert.ok(Object.keys(station.readRoots(f.cfg)).includes(path.resolve(r2)),
+            'the joiner\'s own lead reached roots.json');
+    } finally { first.close(); }
+});
+```
+
+**Code it exercises** (EXTRACTED)
+- `scripts/station.js:322-327`: the join path.
+  ```js
+  const existing = readServeRecord(configDir);
+  if (existing && (await health(existing, 500)).state !== 'dead') { … rememberLeads(); return { url: existing.url, close() {}, joined: true }; }
+  ```
+  If the health state is `dead`, the record is unlinked at line 333 and a second server is bound. That makes `joined` false.
+- `scripts/station.js:311-316`: `rememberLeads` runs `station.gather` and then `station.rememberRoots`, all inside `try { … } catch (e) { /* housekeeping */ }`. Any error is swallowed silently.
+- `lib/station.js:96-117`: `rememberRoots` reads the old file and writes it back through `registry.writeAtomic`.
+- `lib/registry.js:271-289`: the atomic write renames a temp file, retrying on EPERM/EBUSY.
+- `lib/serve.js:99-108`: `health` returns `dead` for a non-200 status, a pid mismatch, or any fetch error that is not a `TimeoutError`. Only a timeout counts as `busy`.
+
+**Shared resources** (EXTRACTED)
+- No fixed port: both calls use `port: 0`.
+- `configDir` and `r2` are fresh per-test temp dirs from `tests/tmp.js` and `fixture()` (line 22). Each test file runs in its own process.
+- The only timeout is the 500 ms health probe at `scripts/station.js:323`.
+- `gatherOpts.cwd` is `process.cwd()` (line 303).
+- The pid-based temp name `roots.json.<pid>.tmp` is shared per process, but both writers are in the same process and run synchronously, so they do not interleave.
+
+**Recent changes** (EXTRACTED, `git log -5 -- lib/station.js`)
+- 110df084 (page modules, 2026-10-22), 52bfd360, b160f2d2, 668e3c69 and 9b83d640 touched the file.
+- `git log -- scripts/station.js` lists c04f2983, 7b522463, 110df084, 17c91566 and 115c926e.
+- I did not diff any of them against the join path. The join and `rememberLeads` logic at lines 311-327 is simple, and 5 of 5 runs pass.
+
+**Possible causes** (INFERRED, none confirmed)
+1. **Health probe returns `dead` under full-suite load.** `scripts/station.js:323` and `lib/serve.js:107`: a fetch error that is not a timeout (ECONNRESET, or a non-200 response while the first server is busy) gives `dead`. The joiner then unlinks the record and binds a second server. The assertion at test line 399 (`joined === true`) would then fail.
+2. **Silent failure in `rememberLeads`.** `scripts/station.js:315`: if `gather` throws, or the rename in `lib/registry.js:277` still fails after its retries (EPERM/EBUSY on Windows from AV or indexer contention), the catch swallows it. Then `roots.json` lacks `r2` and the assertion at line 400 fails.
+
+I have no evidence for either. `verify.md:24` says the cause was not found and no one confirmed or ruled out the Task 7 and 8 `serve()` changes.
+
+**Fix** (INFERRED, minimal and unproven)
+Make the next failure diagnosable first. Change the catch at `scripts/station.js:315` to also run `if (process.env.FANKEEL_DEBUG) console.error('rememberLeads:', e);`. In the test, put the fields on the assertion messages: `second.joined` / `second.url` at line 399, and the `roots.json` contents at line 400.
+
+I did not look for a retry in the test and would not add one, because it would hide a real failure.
+
+**Not checked**
+- I did not run the full parallel suite, so I could not test the load hypothesis.
+- I did not diff the Task 7 and 8 commits against the join path.
+- I did not read `renameRetrying`'s `RENAME_ATTEMPTS` and `RENAME_DELAY_MS` values.
+
+I did not write to `context.md`.

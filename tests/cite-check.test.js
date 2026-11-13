@@ -78,6 +78,7 @@ test('findCites: a citation with its sha and quote; absolute paths, URLs and a c
         '`lib/refs.js:30` @ce8a705 `function resolveRef(root, fromRel, ref) {`',
         'see F:/ymlab/fankeel/lib/refs.js:54 and http://127.0.0.1:11434/x.js:3',
         'scripts/commit.js:184-186 runs `worktree remove`',
+        'no shared list (todo/security-1.md:2026-10-16 note)',
     ].join('\n');
     assert.deepEqual(findCites(text), [
         { path: 'lib/refs.js', line: 30, end: 30, sha: 'ce8a705', quote: 'function resolveRef(root, fromRel, ref) {', label: 'lib/refs.js:30' },
@@ -100,4 +101,54 @@ test('parseArgs: a file or -, and no commit git would read as an option', () => 
     assert.ok(parseArgs([]).error, 'no file');
     assert.ok(parseArgs(['--bogus', 'r.md']).error, 'an unknown flag');
     assert.ok(parseArgs(['--at', '--output=x', 'r.md']).error, 'an --at starting with -');
+});
+
+const FIX = path.join(__dirname, 'fixtures', 'cite-check');
+const ROOT = path.join(__dirname, '..');
+
+// real-NN.txt: a header (sha:, source:, one `wrong: <label> — <why>` line per
+// citation the reader got wrong, or `wrong: none`), a line `---`, then the
+// reader's return verbatim.
+function fixture(name) {
+    const raw = fs.readFileSync(path.join(FIX, name), 'utf8').replace(/\r\n/g, '\n');
+    const cut = raw.indexOf('\n---\n');
+    const head = raw.slice(0, cut).split('\n');
+    const field = (k) => head.filter((l) => l.startsWith(k + ': ')).map((l) => l.slice(k.length + 2));
+    const wrong = field('wrong').filter((w) => w !== 'none').map((w) => w.split(' — ')[0]);
+    return { name, sha: field('sha')[0], wrong, text: raw.slice(cut + 5) };
+}
+
+test('20 real reader returns, frozen at the commit each was read at: at most 2 citations flagged that the reader got right', (t) => {
+    const names = fs.readdirSync(FIX).filter((n) => /^real-\d\d\.txt$/.test(n)).sort();
+    assert.equal(names.length, 20);
+    const all = names.map(fixture);
+    for (const f of all) assert.match(f.sha || '', /^[0-9a-f]{40}$/, f.name);
+    // A release clone may not carry these commits; the commit is the evidence, so without it there is nothing to check.
+    const missing = all.filter((f) => spawnSync('git', ['cat-file', '-e', f.sha + '^{commit}'], { cwd: ROOT }).status !== 0);
+    if (missing.length) {
+        t.skip(missing.length + ' fixture commits are not in this clone: ' + missing.map((f) => f.name).join(', '));
+        return;
+    }
+    const falsePositive = [];
+    for (const f of all) {
+        const results = checkReport(f.text, { root: ROOT, sha: f.sha, at: f.sha });
+        assert.ok(results.length >= 1, f.name + ' holds no citation of this tree');
+        for (const w of f.wrong) assert.ok(results.some((r) => r.why && r.cite.label === w), f.name + ': ' + w + ' is labelled wrong and not flagged');
+        for (const r of results) if (r.why && !f.wrong.includes(r.cite.label)) falsePositive.push(f.name + ' ' + r.cite.label + ' — ' + r.why);
+    }
+    assert.ok(falsePositive.length <= 2, falsePositive.length + ' false positives:\n' + falsePositive.join('\n'));
+});
+
+test('the reader file shows the citation shape cite-check reads, and its example is a true line', () => {
+    const reader = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-reader.md'), 'utf8').replace(/\r\n/g, '\n');
+    const ret = reader.split('\n## Return\n')[1];
+    assert.ok(ret, 'agents/fankeel-reader.md has no ## Return');
+    assert.match(ret.replace(/\s+/g, ' '), /short sha/);
+    assert.match(ret, /scripts\/cite-check\.js/);
+    const cite = findCites(ret).find((c) => c.label === 'lib/refs.js:30');
+    assert.ok(cite, 'the Return section shows no lib/refs.js:30 example');
+    assert.match(cite.sha || '', /^[0-9a-f]{7}$/);
+    assert.equal(cite.quote, 'function resolveRef(root, fromRel, ref) {');
+    const line30 = fs.readFileSync(path.join(ROOT, 'lib', 'refs.js'), 'utf8').split(/\r?\n/)[29];
+    assert.ok(line30.includes(cite.quote), 'lib/refs.js:30 no longer reads ' + cite.quote);
 });

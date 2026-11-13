@@ -1,0 +1,36 @@
+sha: af7fb83cc81af862178d2b44a44153ce0efaea8b
+source: ef3cf326-729b-4cb4-b000-fe4b94ba20b2/agent-a0784c0cde202a365.jsonl
+wrong: none
+---
+task.js:858-868  "Leaving build on a route with no plan there is no ledger, so the render check `ledger.js complete` makes runs here (docs/90-agent/plans/2026-10-15-render-gate-design.md §1)"
+task.js:47  `const { nearestTargets, pagesReached, renderScope, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');`
+task.js:202  `render: 'render',` (the flag is parsed as a value-taking option)
+task.js:934-937  `if (opts.render !== undefined) { const bad = renderFileRefusal(opts.render); if (bad) fail(bad); }`. This runs on every `stage` call, with a comment: "a `fix` verdict passed on a task that touched no page is still not a review that passed."
+task.js:962-966  `// A route with plan was checked by the ledger already; not twice.` / `if (from === 'build' && name !== 'build' && !route.includes('plan')) { const why = renderRefusal(root, d, opts, name); if (why) { refuse = why; return false; } }`
+task.js:874-904  `renderScope(...)`, claims, `git log -z --no-renames --name-only --since=<data.started> HEAD`, `git status --porcelain -z --no-renames --untracked-files=all`
+task.js:904-907  `const reached = pagesReached(...)`; `if (reached.refusal) return reached.refusal;`; `if (opts.render !== undefined || renderSkipped(registry.notesOf(data).join(NL)) !== null) return null;`; `return verdictRefusal(reached, '`stage ' + next + ' --render <file>`', '`note "Ruling: render skipped — <why>"`');`
+task.js:1796-1797 (help, confirmed by `node scripts/task.js --help`)  `stage <name> [--render <file>]    move along the route; leaving build with no plan,` / `a page change needs the render reviewer's return`. `stage --help` printed no separate render lines.
+shots.js:114-125  `--render <file>` is the render reviewer's return. The refusals are `--render: no file at <path>.` or `--render <file>: its first line is not `disposition: ship`. What it found goes back to the implementer before this is recorded.`
+shots.js:145-166  `pagesReached(files, stop)` reads each changed file against the nearest `.fankeel/render.json` above it. It uses `pagesTouched(targets, [rel])`, which matches the `src` globs in render.json.
+shots.js:198-202  `'fankeel — this change reaches <pages> (<hits>) and carries no render verdict.' + '\nPass <--render>, the render reviewer's return, whose first line is `disposition: ship`;' + '\nor <skip> first: one `Ruling: render skipped — <why>` covers this task alone.'`
+ledger.js:537-544, 565, 572, 578, 583  The plan-route counterpart. It diffs `git diff -z --name-only --no-renames <range>`, then calls `verdictRefusal`. `--render` or a `Ruling: render skipped` clears it, and no render.json, or no page with `src`, is "never refused".
+stages.js:753-754  The build and verify agent lists include `'fankeel:fankeel-render-reviewer'`. No other render logic is in stages.js; the other `render` hits are about `lib/render.js`.
+guard.js:302,304  The render reviewer is only in the `READ_ONLY_AGENTS` set (`'fankeel-render-reviewer'`). There is no render gate in guard.js.
+
+Every code mention of render.json or the render reviewer:
+- lib/guard.js:302,304
+- lib/stages.js:753,754
+- lib/shots.js:2,6,13,15,31,71,85,96,98,105,127,133 (parsing, loading and lookup of render.json)
+- lib/settingsuggest.js:102 (checks whether `.fankeel/render.json` exists)
+- scripts/task.js:864,911,914 (comments only)
+- scripts/ledger.js:537-543,568,580
+- scripts/render.js:8,11,22,172,175 (the shooter script)
+- scripts/verify-map.js:15,16,71,75,90,109-114,135,140,151
+
+Reading:
+- (a) A page change is any file that git or the claims show the task changed, whose path matches the `src` globs of the nearest `.fankeel/render.json` above it. The files come from the entry's claims, commits since `started` (`--since`), `git status` and untracked files. It is not keyed to assets, .css or .html names, and render.json is the only signal.
+- (b) It refuses and does not warn. `refuse` is set, `stage` returns false, and `fail(refuse)` exits. A bad or unreadable render.json also refuses, and so does a git listing over 256 MiB. A `--render` file that is missing or whose first line is not `disposition: ship` is refused on every `stage` call. `note "Ruling: render skipped — <why>"` clears it.
+- (c) `stage` checks this only when `from === 'build'` and the target stage is not build. There is no verify-stage check in task.js. The agent lists in stages.js only name the reviewer as available. I did not trace whether anything outside task.js, ledger.js and shots.js enforces it at verify.
+- (d) Yes. The check runs only when `!route.includes('plan')`. On a route with a plan, `stage` skips it and `ledger.js complete` enforces it instead, using `--range` and the same `verdictRefusal`.
+
+I did not read `pagesTouched` or `renderShips` bodies, and I did not write to `context.md`.

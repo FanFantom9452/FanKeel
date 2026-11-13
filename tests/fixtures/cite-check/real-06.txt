@@ -1,0 +1,50 @@
+sha: 7a1241550f0a02b59674f5fdde3e866c9e17778d
+source: 4ace4d5d-3c5e-47ef-9539-980d4d920eca/agent-a1b6888b29ca44e68.jsonl
+wrong: none
+---
+All four answers are below. `git diff` showed no change to `lib/profile.js`, `lib/settingsuggest.js` or the three `assets/station/settings-*` files, even though the hook lists them as touched. I did not check whether they differ from some earlier commit.
+
+**1. `lib/profile.js` — notify.* keys and unknown-key handling.** The five keys are `notify.server`, `notify.topic`, `notify.gate`, `notify.stage` and `notify.end`. Unknown keys in an existing profile file are silently ignored on read. They are rejected only on `set` and `unset`.
+
+Matching lines, with path:line:
+- `lib/profile.js:57-58` (comments): `// §5: ntfy. The server and the topic are free text; the topic is written` / `// the first time a trigger is turned on from the card (scripts/station.js).`
+- `lib/profile.js:59`: `'notify.server': { values: [], builtin: 'https://ntfy.sh', free: '一個 http 或 https 網址：ntfy 伺服器', desc: '…' },`
+- `lib/profile.js:60`: `'notify.topic': { values: [], builtin: null, free: '英數字、`-`、`_`，最多 64 個字', desc: '…自動寫一個 `fankeel-` 開頭的亂數' },`
+- `lib/profile.js:61`: `'notify.gate': { values: [], builtin: 'false', free: '`true` 或 `false`', desc: 'gate 在等你回答時推一則高優先、會響的通知…' },`
+- `lib/profile.js:62`: `'notify.stage': { values: [], builtin: 'false', … desc: '一個 stage 完成、進下一站時推一則靜音通知' },`
+- `lib/profile.js:63`: `'notify.end': { values: [], builtin: 'false', … desc: '任務結束（session 結束）時推一則靜音通知，附含子代理的花費' },`
+- `lib/profile.js:385` (comment): `// `station.remote` and the three `notify.*` triggers: a switch, written as a`
+- `lib/profile.js:394` (comment): `// `notify.server`: an http or https url, its trailing slash dropped so`
+- `lib/profile.js:403` (comment): `// `notify.topic`: what ntfy accepts as a topic name.`
+- `lib/profile.js:428`: `if (key === 'station.remote' || key === 'notify.gate' || key === 'notify.stage' || key === 'notify.end') return parseFlag(key, raw);`
+- `lib/profile.js:429`: `if (key === 'notify.server') return parseUrl(key, raw);`
+- `lib/profile.js:430`: `if (key === 'notify.topic') return parseTopic(key, raw);`
+
+The defaults are `notify.server` = `https://ntfy.sh`, `notify.topic` = null (no builtin), and `notify.gate`, `notify.stage` and `notify.end` = `false`.
+
+The lines that decide the unknown-key question:
+- `lib/profile.js:415`: `if (!spec) return { error: 'unknown key: ' + key + '. Keys: ' + Object.keys(KEYS).join(', ') };`
+- `lib/profile.js:603`: `if (!KEYS[key] && !agentfile.agentKey(key)) return { ok: false, reason: 'unknown key: ' + key };`
+- `lib/profile.js:455`: `for (const key of Object.keys(KEYS)) {`. The loader walks only `KEYS`, so any other key in the file is never read.
+- `lib/profile.js:458-459`: `// A value the table refuses is read as absent: the file is somebody's` / `// hand edit, and less guidance beats a refused hook.`
+
+I did not read the file-writing code, so I don't know whether a `set` rewrites the file and drops unknown keys.
+
+**2. `lib/settingsuggest.js`.** There is one match, and no `ntfy` match.
+- `lib/settingsuggest.js:151`: `if (machine['notify.gate'] === true) recs.where = rec('away', { from: 'notify.gate' });`
+
+**3. Git output.**
+- The `git diff --stat` for the five files printed nothing.
+- `git status --short` printed:
+```
+ M .fankeel/profile.json
+ M docs/90-agent/reference/station.md
+ M docs/90-agent/todo/await-14.md
+?? .claude/
+?? docs/90-agent/plans/
+?? docs/90-agent/todo/docs-9.md
+```
+- The `git diff -- lib/profile.js | grep -n "^[+-]" | head -60` pipeline printed nothing, so `lib/profile.js` has no uncommitted change.
+- For context, a plain `git diff --stat` shows only `.fankeel/profile.json` (7 lines changed), `docs/90-agent/reference/station.md` and `docs/90-agent/todo/await-14.md`.
+
+**4. `.fankeel/profile.json`.** The grep for `notify` found no matches, so the profile has no `notify.*` keys. I printed the whole file, and nothing in it looks like a token or secret. Its keys are `land.integration`, `land.push`, `land.archivePlan`, `design.mockup`, `stage.agents`, `guard`, `gate.station`, `gate.away`, `model.lang`, four `agent.*.model` keys, `compact.at` and `worktree`.

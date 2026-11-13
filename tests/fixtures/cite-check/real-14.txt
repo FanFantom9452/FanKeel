@@ -1,0 +1,452 @@
+sha: 71be1ee9ee087dca1db74074b0eb22c58173a8e4
+source: 1452cf01-6856-4dc9-a1d7-2ba349b40338/agent-ab11f75d72b82ef75.jsonl
+wrong: none
+---
+## Task A: A pair of tasks goes out as a Workflow, and a require diagnostic no longer demotes a group
+
+**Files:**
+- Modify: `lib/plantasks.js` — `surfaces()` gives a 2-task group `workflow`; `workflowScript()` threshold `< 3` becomes `< 2`
+- Modify: `scripts/ledger.js` — delete `taskSurfaces`, call `plantasks.surfaces` directly, `workflow --group` refuses under two implementers
+- Test: `tests/plantasks.test.js`
+- Test: `tests/plantasks-workflow.test.js`
+- Test: `tests/ledger-workflow.test.js`
+- Test: `tests/ledger.test.js`
+
+**Interfaces:**
+- Consumes: none
+- Produces: `surfaces(input)` in `lib/plantasks.js` returns `workflow` for any group of two or more tasks with no prose `Consumes:`, no missing `Interfaces:` block and no missing `Files:` block, and `agents` otherwise. `workflowScript(tasks, group, opts)` returns `null` only when fewer than two tasks in the group have a Dispatch line of `implementer`. `taskSurfaces` in `scripts/ledger.js` no longer exists (it was never exported).
+
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+
+- [ ] Step 1. In `tests/plantasks.test.js`, replace the test named `a pair is two dispatches in one response` (the one asserting `[{ tasks: [1, 2], surface: 'agents' }]`, just above `three independent tasks are one workflow`) with:
+
+```js
+test('a pair is one workflow', () => {
+    const out = plantasks.surfaces(plan(taskBlock(1, ['a.js']), taskBlock(2, ['b.js'])));
+    assert.deepStrictEqual(out, [{ tasks: [1, 2], surface: 'workflow' }]);
+});
+
+test('a pair whose Consumes is prose stays agents', () => {
+    const out = plantasks.surfaces(plan(
+        taskBlock(1, ['a.js']),
+        taskBlock(2, ['b.js'], '- Consumes: the flag name from Task 1.\n- Produces: nothing.')));
+    assert.deepStrictEqual(out, [{ tasks: [1, 2], surface: 'agents' }]);
+});
+```
+
+- [ ] Step 2. In `tests/plantasks-workflow.test.js`, change the header comment's first sentence (`a group of three or more disjoint` becomes `a group of two or more disjoint`), then replace the test named `a group sending fewer than three implementers has no script` with:
+
+```js
+test('a group sending fewer than two implementers has no script', () => {
+  assert.equal(workflowScript(TASKS, [1], OPTS), null);
+  const inSession = plan('implementer, sonnet', 'in-session — one shell call.', 'in-session — one shell call.');
+  assert.equal(workflowScript(inSession, [1, 2, 3], OPTS), null);
+});
+
+test('a group sending two implementers gets a script naming both', () => {
+  const script = workflowScript(TASKS, [1, 2], OPTS);
+  const meta = JSON.parse(script.split('\n')[0].replace(/^export const meta = /, '').replace(/;$/, ''));
+  assert.match(meta.description, /Tasks 1, 2$/);
+});
+```
+
+- [ ] Step 3. In `tests/ledger-workflow.test.js`, replace the test named `it refuses a group sending fewer than three implementers` with:
+
+```js
+test('it refuses a group sending fewer than two implementers', () => {
+  const { dir, file } = setup(plan('in-session — one shell call.', 'in-session — one shell call.'));
+  const { code, out } = run(dir, file, ['workflow', '--group', '1']);
+  assert.equal(code, 1);
+  assert.match(out, /sends 1 implementers, fewer than two/);
+});
+
+test('it writes a script for a group sending two implementers', () => {
+  const { dir, file } = setup(plan(undefined, 'in-session — one shell call.'));
+  const { code, out } = run(dir, file, ['workflow', '--group', '1']);
+  assert.equal(code, 0, out);
+  assert.match(out, /1, 2\.$/m);
+});
+```
+
+- [ ] Step 4. In `tests/ledger.test.js`, directly after the test named `groups prints workflow for three disjoint tasks when build is not on stage.agents, and agents when it is`, add:
+
+```js
+const TWO_DISJOINT = THREE_DISJOINT.split('## Task 3: three')[0];
+
+test('groups prints workflow for two disjoint tasks when build is not on stage.agents, and agents when it is', () => {
+  const dir = root();
+  const plan = path.join(dir, 'plan.md');
+  fs.writeFileSync(plan, TWO_DISJOINT);
+  const before = execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', plan, 'groups'], { encoding: 'utf8' });
+  assert.match(before, /1: 1, 2 {2}— workflow/);
+  fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': ['build'] }));
+  const after = execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', plan, 'groups'], { encoding: 'utf8' });
+  assert.match(after, /1: 1, 2 {2}— agents/);
+});
+```
+
+  Then in the test named `groups names a require edge inside its own group and keeps it off workflow` (header comment above it says "keeps that group off `workflow`"), rename it to `groups names a require edge inside its own group and still prints it workflow`, update that comment to say the group stays `workflow`, and change `assert.match(out, /1: 1, 2, 3  — agents/);` to `assert.match(out, /1: 1, 2, 3  — workflow/);`.
+
+- [ ] Step 5. Run `node --test tests/plantasks.test.js tests/plantasks-workflow.test.js tests/ledger-workflow.test.js tests/ledger.test.js` and watch the new and changed tests fail.
+- [ ] Step 6. In `lib/plantasks.js`, in `surfaces()`, replace the `surface:` expression of the returned row (the three lines `surface: g.length === 1 ? 'agent'` through `: 'workflow',`) with:
+
+```js
+        surface: g.length === 1 ? 'agent'
+            : g.some((n) => unsure.has(n)) ? 'agents'
+                : 'workflow',
+```
+
+  In the comment above `workflowScript` change `so fewer than three of them is \`null\`` to `so fewer than two of them is \`null\``, and in `workflowScript` replace:
+
+```js
+    if (picked.length < 2) return null;
+```
+
+  (the line that now reads `if (picked.length < 3) return null;`).
+
+- [ ] Step 7. In `scripts/ledger.js`, delete the function `taskSurfaces` together with its comment (the block from `// The surface each group takes from its tasks alone` through the closing brace after `: g`), then:
+
+  In `groupsReport`, replace the first two comment lines above `const requireHits` (`// A group carrying a require-edge diagnostic never reads as \`workflow\`,` and `// the same way a group carrying no Interfaces block never does.`) with:
+
+```js
+    // A require-edge diagnostic is listed below and leaves its group on
+    // `workflow`: it says a file may be wrong, which a pipeline whose reviewers
+    // read each task's own diff does not change. A group with no Interfaces
+    // block still never reads as `workflow`.
+```
+
+  In `groupsReport` replace `const surfaced = taskSurfaces(tasks, requireHits).map((g) => (` with:
+
+```js
+    const surfaced = plantasks.surfaces(tasks).map((g) => (
+```
+
+  In `workflowFile` replace the `const rows = taskSurfaces(...)` line with:
+
+```js
+    const rows = plantasks.surfaces(tasks);
+```
+
+  and replace the `if (sent.length < 3) {` block with:
+
+```js
+    if (sent.length < 2) {
+        fail('fankeel ledger — group ' + n + ' sends ' + sent.length + ' implementers, fewer than two: send them as Agents.');
+    }
+```
+
+- [ ] Step 8. Run `node --test tests/plantasks.test.js tests/plantasks-workflow.test.js tests/ledger-workflow.test.js tests/ledger.test.js` and watch it pass.
+- [ ] Step 9. Commit.
+
+## Task B: The brain's brief and agent file say two
+
+**Files:**
+- Modify: `agents/fankeel-brain.md` — the `## On a build stage` workflow bullet
+- Modify: `lib/render.js` — the `workflow script:` line of the brain brief
+- Test: `tests/brief.test.js`
+
+**Interfaces:**
+- Consumes: Task A's rule that a group of two or more can be `workflow` and `workflow --group` refuses under two implementers.
+- Produces: none
+
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+
+- [ ] Step 1. In `tests/brief.test.js`, in the test `a controlled build's brain brief names the workflow script command, and its agent file says what follows the result`, replace the two assertions that pin the old text with:
+
+```js
+  assert.ok(text.includes('  - workflow script: a `groups` row of two or more that holds your tasks goes as one Workflow; your agent file\'s `## On a build stage` says how.'), text);
+```
+
+  and
+
+```js
+  assert.match(build, /fewer than two gets no script/);
+```
+
+  (replacing `...a \`groups\` row of three or more...` and `/fewer than three gets no script/`).
+
+- [ ] Step 2. Run `node --test tests/brief.test.js` and watch it fail.
+- [ ] Step 3. In `lib/render.js`, in the string pushed as the `workflow script:` line, change `a \`groups\` row of three or more that holds your tasks` to `a \`groups\` row of two or more that holds your tasks`.
+- [ ] Step 4. In `agents/fankeel-brain.md`, in the bullet starting `A group goes as one Workflow, which you cannot run`, change `has three or more:` to `has two or more:` and `A row of\n  fewer than three gets no script` to `A row of\n  fewer than two gets no script` (keep `fewer than two gets no script` on one line).
+- [ ] Step 5. Run `node --test tests/brief.test.js` and watch it pass.
+- [ ] Step 6. Commit.
+
+## Task C: The build skill, the fankeel skill and subagents.md stop saying three
+
+**Files:**
+- Modify: `skills/fankeel-build/SKILL.md` — the surface paragraph after the `groups` example, step 2's `dispatch.inflight` paragraph, step 4's stage-agent sentence
+- Modify: `skills/fankeel/SKILL.md` — the paragraph starting `**Where a plan exists, none of that is guesswork`
+- Modify: `docs/90-agent/reference/subagents.md` — the paragraph starting `The shape above is one question` and the two paragraphs after it
+- Test: `tests/surface-threshold-prose.test.js` (new file; `git add` it before the suite sees it)
+
+**Interfaces:**
+- Consumes: Task A's rule (a group of two or more is `workflow`; prose `Consumes:`, a missing `Interfaces:` or a missing `Files:` keeps it `agents`; a require diagnostic does not).
+- Produces: none
+
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+
+- [ ] Step 1. Create `tests/surface-threshold-prose.test.js`:
+
+```js
+'use strict';
+
+// Text that said a Workflow wants three tasks, or that any diagnostic keeps a
+// group off `workflow`, was true until Task A of the 2026-10-19 speed plan.
+// `tests/skills.test.js` pins the start of the build skill's surface paragraph,
+// which stays.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const flat = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/\s+/g, ' ');
+
+test('the build skill sends two or more as a workflow and no longer says three', () => {
+  const text = flat('skills/fankeel-build/SKILL.md');
+  assert.doesNotMatch(text, /three or more listed at once/);
+  assert.doesNotMatch(text, /`groups` row has three or more/);
+  assert.doesNotMatch(text, /prints `agents` for a group of three or more/);
+  assert.match(text, /two or more listed at once/);
+  assert.match(text, /`groups` row has two or more/);
+  assert.match(text, /A require-edge line under the table does not change the row/);
+});
+
+test('the fankeel skill and subagents.md say two or more are one workflow', () => {
+  for (const rel of ['skills/fankeel/SKILL.md', 'docs/90-agent/reference/subagents.md']) {
+    const text = flat(rel);
+    assert.doesNotMatch(text, /two are `agents` in one response, three or more are/, rel);
+    assert.match(text, /two or more are one `workflow`/, rel);
+  }
+  const sub = flat('docs/90-agent/reference/subagents.md');
+  assert.doesNotMatch(sub, /A group carrying a diagnostic never reaches `workflow`/);
+  assert.doesNotMatch(sub, /whose row has three or more/);
+  assert.match(sub, /a require-edge diagnostic is printed beside the group and leaves it where it is/);
+});
+```
+
+- [ ] Step 2. Run `node --test tests/surface-threshold-prose.test.js` and watch both tests fail.
+- [ ] Step 3. In `skills/fankeel-build/SKILL.md`, replace the paragraph that starts `` `agent` is one dispatch, `agents` two in one response, and `workflow` `` and ends `` and the size alone cannot tell you that. `` with the text below. The first 60 characters must stay as they are, because `tests/skills.test.js:34` pins them.
+
+```md
+`agent` is one dispatch, `agents` two in one response, and `workflow` one
+Workflow whose fan-out is that group, from two tasks up; each task is
+implemented and then reviewed inside it as one pipeline item. When build runs
+under a stage agent (`stage.agents` names build) `groups` prints `agents` for a
+group of two or more, because that agent has no Workflow tool. It is the batch
+shape only — a task whose `**Dispatch:**` line reads `in-session` or `user` is
+not dispatched at all, whatever its group carries. Do not re-derive the surface
+from the group size: a group of any size carrying a prose `Consumes:` or a task
+with no `**Files:**` or `**Interfaces:**` block prints `agents`, and the size
+alone cannot tell you that. A require-edge line under the table does not change
+the row: the group stays `workflow`.
+```
+
+  In step 2, change `With a plan, three or more listed at once` to `With a plan, two or more listed at once`. In step 4, change `so a build brain whose \`groups\` row has three or more runs` to `so a build brain whose \`groups\` row has two or more runs` (the phrase wraps across two lines; keep the wrap).
+
+- [ ] Step 4. In `skills/fankeel/SKILL.md`, in the paragraph starting `**Where a plan exists, none of that is guesswork`, replace `one task is \`agent\`, two are \`agents\` in one response, three\nor more are \`workflow\`, except that when build runs under a stage agent\n(\`stage.agents\` names build) \`groups\` prints \`agents\` for it` with:
+
+```md
+one task is `agent`, two or more are one `workflow` (`agents` when a prose
+`Consumes:` or a missing block leaves the grouping unproven), except that when
+build runs under a stage agent (`stage.agents` names build) `groups` prints
+`agents` for it
+```
+
+- [ ] Step 5. In `docs/90-agent/reference/subagents.md`, replace `one\ntask is \`agent\`, two are \`agents\` in one response, three or more are\n\`workflow\`.` with:
+
+```md
+one
+task is `agent`, two or more are one `workflow`.
+```
+
+  replace the first sentence of the next paragraph, `A group carrying a diagnostic never reaches \`workflow\`, whatever its size.`, with:
+
+```md
+A group carrying a prose `Consumes:`, or a task with no `Interfaces:` block, never reaches `workflow`, whatever its size; a require-edge diagnostic is printed beside the group and leaves it where it is, because it says a file may be wrong and the pipeline's reviewer reads each task's own diff.
+```
+
+  and change `whose row has three or more runs the same command` to `whose row has two or more runs the same command`.
+
+- [ ] Step 6. Run `node --test tests/surface-threshold-prose.test.js tests/skills.test.js` and watch both pass; then `node scripts/docs-check.js`.
+- [ ] Step 7. Commit.
+
+## Task D: The plan skill's dispatch-surface sentence says two
+
+**Files:**
+- Modify: `skills/fankeel-plan/SKILL.md` — the sentence under `**And it decides how they go out.**`
+- Test: `tests/surface-threshold-prose.test.js`
+
+**Interfaces:**
+- Consumes: Task C's `flat` helper and test file; Task A's rule.
+- Produces: none
+
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+
+- [ ] Step 1. At the end of `tests/surface-threshold-prose.test.js`, add:
+
+```js
+test('the plan skill says two or more tasks are one workflow', () => {
+  const text = flat('skills/fankeel-plan/SKILL.md');
+  assert.doesNotMatch(text, /two are `agents` in one response, three or more are one `workflow`/);
+  assert.match(text, /two or more are one `workflow`/);
+});
+```
+
+- [ ] Step 2. Run `node --test tests/surface-threshold-prose.test.js` and watch the new test fail.
+- [ ] Step 3. In `skills/fankeel-plan/SKILL.md`, replace `group a dispatch surface: one task is \`agent\`, two are \`agents\` in one response,\nthree or more are one \`workflow\`, except that when build runs under a stage\nagent` with:
+
+```md
+group a dispatch surface: one task is `agent`, two or more are one `workflow`
+(`agents` when a prose `Consumes:` or a missing `Files:` or `Interfaces:` block
+leaves the grouping unproven), except that when build runs under a stage
+agent
+```
+
+  (the sentence continues unchanged with `(\`stage.agents\` names build) \`groups\` prints \`agents\` for it`).
+
+- [ ] Step 4. Run `node --test tests/surface-threshold-prose.test.js` and watch it pass.
+- [ ] Step 5. Commit.
+
+## Task E: `ledger.js lint` reports a file shared by three or more tasks, and a `Read:` of a neighbour's file
+
+**Files:**
+- Modify: `lib/plantasks.js` — new `sharedFileFindings(tasks)` beside `lint()`, called at the end of `lint()` (anchor: the `for` loop over `t.model !== 'haiku'` and the `return out;` after it)
+- Modify: `skills/fankeel-plan/SKILL.md` — one sentence after the paragraph ending `do not count as a shared file\nthere.`
+- Test: `tests/plantasks-shared-files.test.js` (new file; `git add` it before the suite sees it)
+
+**Interfaces:**
+- Consumes: `INDEX_FILES`, `barePath` and `lint(planText, designText, root)` already in `lib/plantasks.js`; Task D's edit to `skills/fankeel-plan/SKILL.md` (a different paragraph).
+- Produces: `lint()` adds one line per file written (`Modify:` or `Test:`) by three or more tasks, and one line per `Read:` of a file another task writes. `SHARED_CAP = 3` is local and not exported.
+
+**Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+
+- [ ] Step 1. Create `tests/plantasks-shared-files.test.js`:
+
+```js
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const plantasks = require('../lib/plantasks.js');
+
+const task = (n, { modify = [], test: tests = [], read = [] }) => [
+  '## Task ' + n + ': name', '',
+  '**Files:**',
+  ...modify.map((p) => '- Modify: `' + p + '`'),
+  ...read.map((p) => '- Read: `' + p + '` — why'),
+  ...tests.map((p) => '- Test: `' + p + '`'),
+  '',
+  '**Interfaces:**', '- Consumes: nothing.', '- Produces: nothing.', '',
+].join('\n');
+
+const design = '# A design\n\n## File table\n\n| file | change | dispatch |\n|---|---|---|\n\n';
+
+test('lint names a file four tasks write, once, with the tasks', () => {
+  const plan = [1, 2, 3, 4].map((n) => task(n, { modify: ['lib/m' + n + '.js'], test: ['tests/agents.test.js'] })).join('\n');
+  const out = plantasks.lint(plan, design);
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.match(out[0], /^`tests\/agents\.test\.js` is written by Tasks 1, 2, 3, 4 /);
+  assert.match(out[0], /give each its own test file/);
+});
+
+test('lint is silent for two tasks on one file, an index file, and a file read by two', () => {
+  const two = [1, 2].map((n) => task(n, { modify: ['lib/shared.js'] })).join('\n');
+  assert.deepEqual(plantasks.lint(two, design), []);
+  const index = [1, 2, 3].map((n) => task(n, { modify: ['lib/m' + n + '.js', 'TODO.md'] })).join('\n');
+  assert.deepEqual(plantasks.lint(index, design), []);
+  const readers = [1, 2, 3].map((n) => task(n, { modify: ['lib/m' + n + '.js'], read: ['lib/common.js'] })).join('\n');
+  assert.deepEqual(plantasks.lint(readers, design), []);
+});
+
+test('lint counts a ranged entry as its file', () => {
+  const plan = [1, 2, 3].map((n) => task(n, { modify: ['lib/big.js:' + n + '-' + (n + 9)] })).join('\n');
+  const out = plantasks.lint(plan, design);
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.match(out[0], /^`lib\/big\.js` is written by Tasks 1, 2, 3 /);
+});
+
+test('lint names a Read: of a file a neighbour writes, once per pair', () => {
+  const plan = [
+    task(1, { modify: ['lib/shots.js'] }),
+    task(2, { modify: ['lib/other.js'], read: ['lib/shots.js'] }),
+  ].join('\n');
+  const out = plantasks.lint(plan, design);
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.match(out[0], /^Task 2 `Read:` `lib\/shots\.js`, which Task 1 writes /);
+});
+
+test('the plan skill says lint reports both', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-plan', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /`ledger\.js lint` reports a file that three or more tasks write/);
+});
+```
+
+- [ ] Step 2. Run `node --test tests/plantasks-shared-files.test.js` and watch all five fail.
+- [ ] Step 3. In `lib/plantasks.js`, directly above the comment that starts `// What a plan got wrong against its design` (the one above `function lint`), add:
+
+```js
+// A file three or more tasks write cuts the plan into a chain of small groups:
+// `groups()` closes a group at the first conflict, so each of them waits for the
+// one before. A `Read:` of a file a neighbour writes does the same to that
+// pair. `ready()` does not count an index file as shared, so neither does this.
+const SHARED_CAP = 3;
+
+function sharedFileFindings(tasks) {
+    const out = [];
+    const writers = new Map();
+    for (const t of tasks) {
+        for (const p of new Set([...t.modify, ...t.test].map(barePath))) {
+            if (INDEX_FILES.includes(p)) continue;
+            writers.set(p, [...(writers.get(p) || []), t.n]);
+        }
+    }
+    for (const [p, ns] of writers) {
+        if (ns.length >= SHARED_CAP) {
+            out.push('`' + p + '` is written by Tasks ' + ns.join(', ') + ' (`Modify:` or `Test:`) — they build one after another; give each its own test file, or cut the work so no more than ' + (SHARED_CAP - 1) + ' tasks write it');
+        }
+    }
+    for (const t of tasks) {
+        for (const p of new Set((t.read || []).map(barePath))) {
+            if (INDEX_FILES.includes(p) || !writers.has(p)) continue;
+            const others = writers.get(p).filter((n) => n !== t.n);
+            if (!others.length) continue;
+            out.push('Task ' + t.n + ' `Read:` `' + p + '`, which Task' + (others.length > 1 ? 's ' : ' ') + others.join(', ') + ' writes — the two wait on each other; drop the `Read:`, or put the reading in the writing task');
+        }
+    }
+    return out;
+}
+```
+
+  Then, in `lint()`, replace the final `return out;` (the one after the `implementer, haiku` loop) with:
+
+```js
+    out.push(...sharedFileFindings(tasks));
+    return out;
+```
+
+- [ ] Step 4. In `skills/fankeel-plan/SKILL.md`, after the sentence ending `and \`TODO.md\` and \`docs/README.md\` do not count as a shared file\nthere.` add a new paragraph:
+
+```md
+`ledger.js lint` reports a file that three or more tasks write, and a `Read:`
+of a file a neighbour writes, one line each: those are what cut a plan into a
+chain of small groups that build one after another. Give each task its own test
+file, or fold the tasks, and the lines go.
+```
+
+- [ ] Step 5. Run `node --test tests/plantasks-shared-files.test.js tests/plantasks.test.js tests/plantasks-lint-cap.test.js tests/ledger.test.js` and watch it pass.
+- [ ] Step 6. Commit.
+
+## Risks
+
+- `taskSurfaces` removal changes `groups` for every plan with a require diagnostic, and a 2-task group now reaches `workflow`; `lib/detail.js:439` also calls `surfaces()` for the station — Task A — greps `tests/detail*.test.js` and `tests/station-*.test.js` for fixtures built from plan text, since the ones seen (`tests/detail-tasks.test.js:44`, `tests/station-dispatch-view.test.js:69`) are hardcoded `agents` objects and should not move.
+- `tests/skills.test.js:34` pins the first 60 characters of the build skill's surface paragraph (`agent` is one dispatch, `agents` two in one response, and `) — Task C — keeps that opening and rewrites only what follows; if the test turns red, the paragraph start moved.
+- The entry for speed-3 says to suggest `path:a-b`, but `barePath` strips the range, so `conflict()` still serialises two ranged `Modify:` entries on one file — Task E — the message therefore recommends a separate test file or fewer writers, not a range; the implementer confirms this against `barePath` and `tests/plantasks-ranged-paths.test.js` before keeping it.
+- The new lint lines break any existing test asserting `lint(...)` equals `[]` on a plan where three tasks share a file or a Read hits a neighbour — Task E — runs `tests/plantasks.test.js`, `tests/plantasks-lint-cap.test.js`, `tests/plantasks-haiku.test.js`, `tests/plantasks-effort.test.js`, `tests/plantasks-ranged-paths.test.js` and `tests/ledger.test.js` first, and `tests/drift.test.js` if it lints archived plans.
+- `ledger.js workflow --group` for a 2-implementer group inside a 3-task group (one `in-session`) is now allowed and writes a 2-item script — Task A — the `1, 2.` commit order line in the output is checked by the new test; the in-session task is still committed by the parent.
+- Tasks A, B and C run in separate files and could group in parallel, but Task E and Task D both edit `skills/fankeel-plan/SKILL.md` (different paragraphs) and both touch `lib/plantasks.js` order — Task E — anchors by text (`do not count as a shared file there.`, `function lint`), not by line number, so Task A's edits to `surfaces()` and `workflowScript` do not move its landing point.
+- Nothing measures the entry's last sentence (less main-conversation serial time on the next build) — Task A — the code half is covered by tests; the timing needs the next build's ledger `clock` against the judgement table and is not checked by any task here.

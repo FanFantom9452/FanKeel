@@ -1,0 +1,17 @@
+sha: 3e2c67279333718e0c485926f049c42703033b53
+source: cd62ad07-033c-4e95-ae90-92248836fd61/agent-a8eea4ba4b972f565.jsonl
+wrong: none
+---
+none
+
+I found no place where the pages disagree with each other or with the code. Everything I checked matches.
+
+- **Tab and `page:` line, `station.md` (reference) 250-302 against code.** The six tabs, the `TAB_SHOWN` citation at `assets/station/station.js:1335` and the tab hatch condition at `station.js:1348` all match the code. So do the `page:` line's `/plan` and `/gate` targets, its survey/design/plan/build/land coverage, and its exclusion of group-brain and workflow handoffs and of verify and audit (`scripts/await.js:160-170`). The `PAGE_OPEN` text sits on the handoff line (`await.js:163`, `229`).
+- **Gate tab layout, `station.md` 283-302.** The `gateAt` condition is the `gateAt` stamp or a pending file with questions, and it needs the report's stage to equal the session's stage (`station.js:4705-4708`). The stage layouts match `gateSurvey`, `gateDesign`, `gateBuild` and `gateLand` (`station.js:4729-4802`), and 報告其餘 matches `gateRest` (`station.js:4724`). The empty states match `gateTabHtml` (`station.js:4806-4808`), and the `spec:` mockup is linked only for `.fankeel/build/*.html` (`lib/gatereport.js:150`). The newest of the plain file and its `-g<N>` siblings is chosen at `gatereport.js:114-131`.
+- **`docs/01-guide/station.md:35`.** It agrees with the reference page and with the code. It mentions no `page:` line, so there is nothing there to contradict.
+- **`docs/90-agent/reference/subagents.md`, lines 591 and 616.** They agree with the code. `PAGE_RULE` is printed at every controlled stage (`lib/stages.js:677`, `695-696`), but `page:` is emitted only for the five stages in `PAGE_TAB`, and only when `serve.json` answers a probe.
+- **`docs/02-architecture/pipeline.md`.** It has no match for `page:`, `關卡`, `gate tab`, `PAGE_RULE` or `browser pane`, so it makes no claim to contradict.
+
+One ambiguity I did not count: `station.md:297` says a group brain's report mid-build gets a head, not a banner, "away from" the gate. The comment at `station.js:4703-4704` says a pending file is what lets a group brain's `build-g<N>.md` count as waiting. If a pending file with questions exists, the code draws the banner for that report. The doc's wording only holds while no pending file exists.
+
+I did not run the code or the tests. I read only the pages and code you named, plus `lib/stages.js:674-699`.

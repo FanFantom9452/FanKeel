@@ -1,0 +1,89 @@
+sha: 71be1ee9ee087dca1db74074b0eb22c58173a8e4
+source: 1452cf01-6856-4dc9-a1d7-2ba349b40338/agent-a21e39e553c1857ef.jsonl
+wrong: none
+---
+The TODO doesn't list the 14 items as a numbered list. Line 9 names them in prose, grouped by stage, and I counted 4+4+3+3 = 14. Of the 14, 3 are fully derivable from session data, 5 partly, and 6 not at all. I did not open `lib/gatereport.js`, `lib/stages.js` or the 2400-character injection cap, so I can't say what the report template already carries.
+
+## 1. gate-11.md (the file is 10 lines)
+
+- The front matter (`gate-11.md:5`) reads `state: decision`. No option is picked.
+- `gate-11.md:9` states the choice (EXTRACTED). One option adds fields to the report template in `lib/stages.js`, which is limited by the 2400-character injection cap, "now already close to the cap". The other has the station fill them from the session's own `burn`, `clock` and `ledger` data, without going through the report. After that, `lib/gatereport.js` parses and `assets/station/station.js` draws.
+- The "done" criterion at `gate-11.md:9` is that each new field gets a test in `tests/station-gate-tab.test.js` that fails when the field is removed. The mockup data-gap list must then hold only the items deliberately left out.
+
+The 14 items are all from `gate-11.md:9`:
+- **survey (4):**
+  - S1: conclusion bullets
+  - S2: unverified and unopened counts
+  - S3: unknown/skipped arrays
+  - S4: TODO inventory summary
+- **design (4):**
+  - D1: mockup thumbnails
+  - D2: still-to-decide and unverified counts
+  - D3: dispatch model and effort as per-column colour blocks
+  - D4: inline code in the "which fields change" column
+- **build (3):**
+  - B1: fix and verify counts
+  - B2: fix rounds per task
+  - B3: added/removed line subtotal per group
+- **land (3):**
+  - L1: main-session duration
+  - L2: suite pass/fail numbers and file list
+  - L3: per-stage time/spend bars with legend
+
+## 2. Where burn, clock and moves are written
+
+All three are written in `lib/registry.js`.
+- **burn:** `lib/registry.js:493-499`, written by `touch()` (EXTRACTED).
+  - Code: `burn[data.stage] = [first, used]`.
+  - The record is keyed by stage. Each value is a pair of first and latest context-token readings.
+  - It holds no cost, model, effort, agent type or per-dispatch data, and no end time.
+  - `burnOf` (`lib/registry.js:556`) returns the difference between the pair.
+- **clock:** `lib/registry.js:463-467` and `:526-529` (`stampEntry`) (EXTRACTED).
+  - Code: `clock[stage] = [first, at]`.
+  - The record is keyed by stage. Each value is `[firstSeen, lastSeen]` in epoch milliseconds.
+  - Only one pair is kept per stage. A verify→build→verify sequence looks like one long verify (`registry.js:469-473`).
+- **moves:** `lib/registry.js:474-491` and `:531-538` (EXTRACTED).
+  - Code: `moves.push([data.stage, at, used])`, or `[stage, when]` with no third element.
+  - It is an ordered log with one entry per change of stage, capped at `MAX_MOVES`.
+  - The third element is the context reading, filled in later.
+  - It holds no task number, no fix-round count, no verify count and no line counts.
+  - `lib/registry.js:629-636` counts adjacent `from → to` pairs in `moves`, which is the only way to count verify→build round trips.
+- **Cost per stage and model:** `hooks/leave.js:31-66,97-103` (EXTRACTED). `spend[stage] = {requests, models:{id:tokens}}` plus `.subagents = {requests, models}`. `lib/spend.js:28-97` prices these into four dollar components per stage. This is per stage and per model. It is not per dispatch, and agent type and effort are not recorded.
+- **Main-session effort:** `lib/detail.js:775` has `effort: seen.effort`. `lib/detail.js:618` notes version 7 carries the main session's effort.
+
+## 3. Suite record (`lib/suite.js`)
+
+- `lib/suite.js:6-10` and `:84` set out the record (EXTRACTED).
+  - Fields: `{sha, at, command, pass, fail, failed, ok, runs}`, plus `tree` and `fast`.
+  - `pass` and `fail` are TAP totals. `failed` is the leaf names of the `not ok` lines. `runs` keeps the last 20 runs (`suite.js:96`).
+- It is written to `.fankeel/build/task-<started>/suite.json` (`suite.js:87-90,106`).
+- It does not record the list of test files that ran (INFERRED, since none of the written fields is a file list).
+
+## 4. Ledger (`lib/ledger.js`)
+
+- The ledger is a text file per plan (`ledger.js:48`).
+- Its entries are `Task N: complete [<sha>..<sha>] — note` (`ledger.js:35,104`), `Fix: [<range>] — what` (`ledger.js:42,78`) and `Plan: [<range>]` (`ledger.js:94`).
+- Line counts are not stored. A grep of `lib`, `scripts` and `hooks` for `numstat|shortstat|insertions` finds nothing. Counts per task or group could only be computed by running `git diff --numstat` over each recorded range (INFERRED).
+- A ledger `Fix:` line has a range but no task number, so it can't be tied to a task (INFERRED from the line shape).
+- `lib/detail.js:387-436` joins plan tasks with ledger completions. Rows carry `dispatch`, `model` and `effort`, but these are the plan's intended values, not what a dispatch actually used.
+
+## 5. Derivability table
+
+| Item | Derivable? | Source | Missing |
+|---|---|---|---|
+| S1 conclusion bullets | no | none | Agent prose only. |
+| S2 unverified and unopened counts | no | none | Exists only in the agent's own reading. |
+| S3 unknown/skipped arrays | no | none | Agent only. |
+| S4 TODO inventory summary | partly (INFERRED) | the TODO files under `docs/90-agent/todo/` | A scan of the directory can count entries by `state:`. The agent's "summary" wording isn't recorded. |
+| D1 mockup thumbnails | partly (INFERRED) | `lib/shots.js` appeared in the ledger grep; I didn't open it | The mockup file paths and screenshots, if shots.js stores them. Unchecked. |
+| D2 still-to-decide and unverified counts | no | none | Agent only. |
+| D3 model/effort colour blocks | partly | plan task rows `lib/detail.js:436` (plan values); per-stage models `hooks/leave.js:62-66` | Dispatch model and effort from the plan; actual per-dispatch effort isn't recorded. |
+| D4 inline-code "which fields change" | no | none | Agent prose, or the plan's text. |
+| B1 fix and verify counts | partly | `Fix:` lines `lib/ledger.js:78`; verify round trips via `moves` `registry.js:629-636` | Fix count is exact. Verify count is only the number of round trips; per-task verify counts aren't recorded. |
+| B2 fix rounds per task | no | `Fix:` lines carry no task number (`ledger.js:42`) | A task↔fix link. |
+| B3 +/- lines per group | partly | ranges `ledger.js:35`; groups from `lib/plantasks.js` | Needs `git diff --numstat` per range, which is computed on the fly and not stored. |
+| L1 main-session duration | yes | `clock` pairs `registry.js:466`; the `started` field | None for derivation. |
+| L2 suite pass/fail and file list | partly | `suite.json` `lib/suite.js:84,106` | `pass`/`fail` are present. The file list isn't recorded, and `failed` is only names of failing leaves. |
+| L3 per-stage spend bars with legend | yes | `clock` `registry.js:466`; `spend` `hooks/leave.js:62`; `lib/spend.js:85-97`; `lib/registry.js:593-621` (windows with burn) | None. The station already prices cost per stage. |
+
+D1 and S4 are the weakest ratings. I rated S4 partly from the TODO file structure alone and did not open `lib/shots.js` for D1.

@@ -70,6 +70,14 @@ outright. Write a relationship between two things as
 and the file:line where it was read, so the parent can open it rather than
 trust the reader's paraphrase of it.
 
+Every `path:line` you cite carries, right after it, the short sha of the
+tree you read it in and the line's own words, verbatim and at most 120
+characters: `` `lib/refs.js:30` @ce8a705 `function resolveRef(root, fromRel, ref) {` `` —
+run `git rev-parse --short HEAD` once before your first read for the sha.
+`node <plugin>/scripts/cite-check.js` reads a return in this shape and
+names every citation whose line is past the file's end, whose words are
+not on that line, or whose line has changed since that sha.
+
 A fact this task's later stages will need again — not just this answer —
 belongs in `context.md`, not only in your return: run
 `node <plugin>/scripts/context.js add "<fact>" --at <path:line> --session <id>`

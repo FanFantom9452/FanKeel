@@ -1,0 +1,13 @@
+sha: 7ae8199a3c32c67b08cc9020f9cfa7ff737c0411
+source: 77484d1a-1260-4edb-9870-6239d9de1cd2/agent-af3dc410cc5edb686.jsonl
+wrong: none
+---
+no drift
+
+I grepped docs/01-guide, docs/02-architecture/layout.md and docs/90-agent/reference for `limits.js`, `sessions.js`, `usage-compare`, `maxPeak`, `eyebrow`, `uppercase`, `letter-spacing`, `3px`, `.dead`, `pane-limits` and `cache-write`. None of them holds a false sentence about this diff.
+
+- **Scripts list:** docs/02-architecture/layout.md:55-69 never claims to be complete. It says `scripts/` is "thin wrappers over lib/", and it already omits about 40 scripts, including `sessions.js` and `usage-compare.js`. Leaving out `limits.js` is therefore not a false claim.
+- **Pane and limits record:** docs/02-architecture/layout.md:37 already describes `pane-limits.ts` writing `.fankeel/build/limits/<session>.jsonl`, read back by `scripts/limits.js`. That matches the diff.
+- **Station css:** docs/90-agent/reference/station.md:1126-1138 mentions the hero's eyebrow, but only for its text. No page claims it is uppercase, letter-spaced or has a 3px border.
+
+Gap: the `git diff` redirect to `/tmp/patrol.diff` was blocked because this agent is read-only, so I never opened the diff. I took the changes from your brief, not from the diff itself.

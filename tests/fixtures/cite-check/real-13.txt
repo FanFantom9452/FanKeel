@@ -1,0 +1,12 @@
+sha: a527aab3bd1a4398e07aed2d5ef6155af0fdde7f
+source: 3983410f-5f77-449e-b247-8800579a84c1/agent-addb6d116c211e14c.jsonl
+wrong: none
+---
+`docs/01-guide/development.md:32` — says `npm run test:fast` is `node --test --test-skip-pattern=@slow` and `npm test` is "still everything". Both scripts now also carry `--require ./tests/subprocess-timeout.js`, so the quoted command is false.
+`docs/01-guide/development.md:23` — labels the whole suite as `node --test`, but the `test` script is now `node --test --require ./tests/subprocess-timeout.js`. This is weaker: the 274 s timing was measured before the change and the label may only be shorthand.
+`CONTRIBUTING.md:19` — says Tests run on `node --test`. This is shorthand and not strictly false. I left it as borderline, not a finding.
+searched 14 files
+
+I checked every match from the `node --test`, `test:fast`, `--test-skip-pattern`, `npm test` and `scripts.test` greps outside the dated-record directories. I opened `docs/01-guide/development.md` in full to line 90 and read the diff. `README.md` was already updated by the diff. The skill and agent hits (`skills/fankeel-verify/SKILL.md:91`, `skills/fankeel-land/SKILL.md:48`, and `agents/fankeel-mutator.md:3` and `:37`) don't quote the script text or describe hang behaviour. They are not findings. The count of 14 is the set of files I opened or matched for this question, not an exhaustive file count.
+
+I did not read `docs/01-guide/development.md` past line 90. A second grep for `hang`, `ETIMEDOUT` and `timeout` found nothing else about subprocess hangs in the in-scope pages.

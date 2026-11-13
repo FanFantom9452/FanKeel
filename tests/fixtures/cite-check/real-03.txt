@@ -1,0 +1,42 @@
+sha: 36a1b5d18502a179ea8fd41d09875f33eee14577
+source: 6e2bf71c-c287-4dc1-b109-0c84d08b47f3/agent-a4163e5eef0352dcf.jsonl
+wrong: none
+---
+**A.** No earlier judgement weighed LAN or 0.0.0.0 for the station. The decision doc (not a judgement) chose Tailscale and rejected Funnel; I did not open `2026-10-22-tailscale-remote-gate.md` beyond a grep, which found no LAN, 0.0.0.0, secure or http:// lines.
+
+- EXTRACTED `docs/90-agent/judgements/2026-10-22-notify-channel.md:52` — `pick: 1 維持 ntfy.sh——清單不改（第 5、6 項照 ntfy.sh 測完）、station-41 那筆照舊不改、通知內容不減量；只另開一筆小的文件 TODO 記「自架 ntfy 只要改 notify.server」與 topic 即密碼的注意事項。`
+- EXTRACTED `…notify-channel.md:53` — `why: 這次沒響不是 ntfy.sh 的錯：兩則 priority 4 都到了伺服器，壞在 topic 手抄（docs/90-agent/todo/station-41.md:9），訂閱按鈕那筆 TODO 就是對症的修法。`
+- EXTRACTED `…notify-channel.md:90` — `4. **選項 4。** Tailscale 沒有應用層推播通道（Funnel 頁面無相關內容，且 Funnel 本來就被 decision:26 排除）；它仍是 /m 的傳輸層，不是通知方案。`
+- EXTRACTED `…notify-channel.md:58` — `would flip if: …改 notify.server 指向 tailnet 內自架 ntfy…代價是手機常駐前景服務。`
+- EXTRACTED `docs/90-agent/judgements/2026-10-22-phone-voice-input.md:27` — `- station 遠端：桌面 scripts/station.js 只聽 127.0.0.1，tailscale serve 把 https://<machine>.<tailnet>.ts.net/ 接過去；手機配對後開 /m…`
+- EXTRACTED `…phone-voice-input.md:30` — `- HTTPS 成立（Tailscale 憑證），所以麥克風權限 getUserMedia／Web Speech API 的 secure context 條件成立。`
+- EXTRACTED `…phone-voice-input.md:61` — `pick: 4 ＋ 1 —— 這次實測就用手機鍵盤的語音鍵填 /m 既有的「自己寫答案」欄（零程式）；另開一筆 TODO 在該欄旁加 Web Speech API 麥克風鈕；2 不做；3 做不到（VoiceLedger 讀不到）。推播延後，語音範圍只回 gate。`
+- EXTRACTED `…phone-voice-input.md:62` — `why: /m 每題本來就有「自己寫答案」文字欄（mobile.js:219-220）…POST /answer 只驗非空字串不驗選項（station.js:901），hook 原樣送進 AskUserQuestion（gate.js:211）…`
+- EXTRACTED `…phone-voice-input.md:85` — `(b) 語音的範圍 — 只回 gate…不做「對執行中的工作階段下指令」，理由在程式碼裡：station.js 手機能打的 POST 只有 /answer（…`
+- EXTRACTED `docs/03-decisions/2026-10-21-station-remote.md:14` — `- 監控站照舊只聽 127.0.0.1，由 tailscale serve --bg 把那個 port 包成 tailnet 內的 https 位址；沒有 tailscale 或設定失敗只會警告，本機照常可用。`
+- EXTRACTED `…station-remote.md:22` — `…沿用 VoiceLedger 已經在用的 Tailscale 做法，不必開任何對外的 port，也不必自己管 https 憑證。`
+- EXTRACTED `…station-remote.md:26` — `- tailscale funnel 或其他公開網址：會讓整個網路都連得到監控站，所以完全不用；機器開了 Funnel 時遠端維持關閉。`
+- EXTRACTED `…station-remote.md:27` — `- 沿用每次啟動換一次的 nonce 當遠端憑證：nonce 寫在頁面資料裡，任何能讀頁面的人都拿得到，所以 tailnet 這邊改用配對過的裝置 cookie。`
+- EXTRACTED `…station-remote.md:28` — `- 自架推播或 Web Push：要多一個服務或憑證管理，ntfy 一個 POST 就夠。`
+- EXTRACTED `docs/90-agent/judgements/2026-10-12-compact-before-build.md:32` — `使用者的限制…：不可用交接、要能手機操作、少打指令。`
+
+**B.** I excluded `.claude/worktrees`, `evidence`, `build` and `.fankeel/station` generated data, and I did not open the 0.0.0.0 hits or the one match in `docs/99-archive`. No `isSecureContext`, `secureContext` or `webkitSpeechRecognition` call exists in code. `SpeechRecognition` appears only in the design and judgement docs listed below.
+
+- EXTRACTED `assets/station/mobile.js:346` — `var camera = Boolean(win.BarcodeDetector && win.navigator && win.navigator.mediaDevices && win.navigator.mediaDevices.getUserMedia);`
+- EXTRACTED `assets/station/mobile.js:374` — `win.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {`
+- EXTRACTED `assets/station/mobile.js:498` — `if (win.navigator && win.navigator.serviceWorker) win.navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* the page works without it */ });`
+- EXTRACTED `docs/90-agent/plans/2026-10-22-mobile-session-design.md:107` — `The composer and a gate's free-text answer each carry a mic button using the Web Speech API (SpeechRecognition or webkitSpeechRecognition, lang: 'zh-TW…`
+- EXTRACTED `docs/90-agent/judgements/2026-10-22-phone-voice-input.md:63` — `Samsung Internet 17–19 對 SpeechRecognition 是 a x（webkit 前綴、部分支援，caniuse）…`
+- EXTRACTED `docs/90-agent/judgements/2026-10-22-phone-voice-input.md:66` — `would flip if: S24 實測 webkitSpeechRecognition 在 Samsung Internet 不觸發 onresult 或 zh-TW 辨識不可用 → TODO 改走 2（MediaRecorder 上傳…`
+- EXTRACTED `docs/90-agent/judgements/2026-10-22-phone-voice-input.md:89` — `…照 mobile.js:346 相機偵測的寫法做 win.SpeechRecognition || win.webkitSpeechRecognition 偵測，沒有就不渲染按鈕…`
+- EXTRACTED `docs/90-agent/todo/station-42.md:9` — `來源：2026-10-22 用 S24 實測 station 遠端，以及判斷文件 docs/90-agent/judgements/2026-10-22-phone-voice-input.md…`
+- EXTRACTED `docs/90-agent/judgements/2026-10-16-pane-background-tasks.md:47` — the only repo-wide `0.0.0.0` hits. This one is a regex that normalises `0.0.0.0` found in a background task's output. The others are `docs/90-agent/todo/pane-12.md:16` (same idea) and `docs/90-agent/judgements/2026-10-18-tencentdb-agent-memory.md:128` (`端口綁 0.0.0.0`, about a third-party project). None concern the station.
+
+Open TODOs on phone or mobile (`node scripts/todo.js list` shows 39 open). I read only the title lines of the first three, not their bodies.
+- EXTRACTED `docs/90-agent/todo/station-40.md:3` — `title: 手機版待調整`, `state: ready`.
+- EXTRACTED `docs/90-agent/todo/station-41.md:3` — `title: 手機頁 /m 加訂閱通知按鈕`, `state: ready`.
+- EXTRACTED `docs/90-agent/todo/station-42.md:3` — `title: 手機頁自己寫答案欄加麥克風鈕`, `state: ready`.
+- EXTRACTED `docs/90-agent/todo/gate-6.md:4` — `description: gate 仍用 AskUserQuestion 以便手機與遠端可見…`
+- EXTRACTED `docs/90-agent/todo/compact-2.md:14` — the user's constraint of "可手機操作" (usable from a phone).
+
+Open TODOs with titles in the list output, matched on 遠端/LAN/tailscale in the todo folder: none beyond the above.

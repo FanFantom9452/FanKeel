@@ -1,0 +1,17 @@
+sha: b924005133e6c4ccd16b8b625c3f6167b9a18650
+source: ae8f8efd-1af2-4e36-bbba-2b8908d4b992/agent-ab82c2daf3206ec18.jsonl
+wrong: none
+---
+audit-1 — Trovara 的 docs 搬到 preset — needs user — the plan is to run it on a new machine, which this session doesn't have (todo/audit-1.md:timing; docs/99-archive/2026-09-27-todo-clear-design.md:8)
+build-1 — knip unused exports 未開 — still blocked — `npm view knip version` still returns 6.41.0, the version already tested on 10-10
+docs-1 — 流程圖由腳本生成並防漂移 — needs user — it waits on the user's flow-chart work in another project (todo/docs-1.md, 2026-10-05 decision)
+foreign-1 — 在別的專案跑一週，數崩壞 — needs user — it needs one week of real work in a non-fankeel project, and no such run exists
+model-4 — fast 只給 sonnet 子 agent — still blocked — the 2026-10-16 re-read of the fast-mode page still shows Opus only and a whole-session switch (todo/model-4.md)
+quota-1 — 7d 水位差 4.7 倍的成因 — still blocked — `~/.claude/tokenbar-usage.jsonl` has 29 lines, last modified Oct 12, and every reading I saw was null (no 7d reset crossed)
+security-1 — Security lens 交本地模型篩 — still blocked — F:/ymlab/sec-test's last commit is 2026-09-02 and I found no shared vulnerability list (todo/security-1.md:2026-10-16 note)
+spend-2 — quota.js 真實資料成功路徑 — still blocked — same `tokenbar-usage.jsonl`: 29 lines of nulls, nowhere near 10 points in one 7-day window
+stage-agents-10 — allow 規則下 no verdict 再現 — still blocked — it needs a fresh no verdict to happen in a live auto-mode session, and I found no newer occurrence in the entry
+test-8 — 並行測試撞 Windows 認可上限 — buildable — the README.md:260 paragraph has no VirtualAlloc/0xC0000409/0xC000012D signature yet (grep found none)
+  do: Add the commit-exhaustion signature sentence to README.md:260 now. The two-suite rerun needs WSL memory freed (vmmemWSL is still running), so leave it open.
+
+Not checked: the GitHub repo FanFantom9452/AI-Coding-Security and the other sec-test branches. I did not check for a new no verdict in recent transcripts. I could not confirm whether the machine's commit limit has room for the parallel-suite rerun.

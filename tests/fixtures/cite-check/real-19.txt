@@ -1,0 +1,41 @@
+sha: 0fcbdb27c25f56762ef965f679fc6ef6a30f3d8e
+source: 20dc4607-3ea2-4f69-9b53-5e0ab789b3cd/agent-ae8bb67823d463a38.jsonl
+wrong: design/SKILL.md:109 — no file design/SKILL.md at this sha or after; the line meant is skills/fankeel-design/SKILL.md:109, `The artefact is one HTML page covering every screen the approach changes`
+wrong: design/SKILL.md:140-142 — no file design/SKILL.md at this sha or after; the lines meant are skills/fankeel-design/SKILL.md:140-142, `dispatching it — and, where the survey left a user map, its path, every`
+---
+Verdict: the survey SKILL now has a user map section, and 畫面骨架 is written as an inventory. This is `skills/fankeel-survey/SKILL.md` on disk now. It has changed since the context notes at :407 and :418, so those line numbers no longer match. I did not read design SKILL.md :95-108 in full, only the two spans around :109 and :140.
+
+**Naming.** The survey SKILL has no literal 使用者地圖 or 畫面骨架 heading. The section is English, `### 4c. The user map — a project with a front end` (:268). 畫面骨架 is the `## Frame` subsection of that map. Grep for 骨架 and 元件庫 found nothing. Grep for 角色 found nothing. The survey SKILL has no Chinese text for these terms.
+
+**1. The 使用者地圖 section**
+- EXTRACTED :268 heading `### 4c. The user map — a project with a front end`. It applies only where the project has a front end (:270-272).
+- EXTRACTED :274-279 `The map is one page, `users.md`, in the project's own docs tree … It outlives the task, so it is never under `.fankeel/build/`, and it is never in `render.json` … The first survey writes it; every later survey checks it against the code and updates it.`
+- EXTRACTED :281 `Read the README, `package.json`, the route files, the login and permission checks, `render.json`'s pages and the navigation as it renders. Then write:`
+- EXTRACTED fields written, :283-295:
+  - one line saying what the project does;
+  - `## Frame`;
+  - `## Roles`, one row per role with five columns: `| role | the problem it comes to solve | the three things it sees first | most frequent task: entry → steps → done (steps) | cannot see or do |`;
+  - a line under the table: `roles ↔ render.json: match` or `missing <names>`.
+- EXTRACTED :296-300 `A role is spelled as `render.json`'s `roles[].name`. A cell the code cannot answer says `unknown` … a guessed map is worse than none.` A "cannot see or do" cell says `disabled — <why>` or `hidden`.
+- EXTRACTED There is no separate screens field. Flows appear only as the one "most frequent task" cell per role.
+
+**2. 畫面骨架 (`## Frame`)**
+- EXTRACTED :285-287 `` `## Frame`: the front-end framework and component library, from `package.json`'s dependencies, and the app shell and main navigation as they render; ``
+- EXTRACTED It records the framework, the component library, the app shell and the main navigation. All of it comes from reading, and "as they render" describes what exists.
+- EXTRACTED A grep for 沿用, 必須, 設計要 and 供 design 參考 in this file found nothing. The `## Frame` lines contain no instruction to design.
+- EXTRACTED The one use of Frame is in design SKILL.md. design/SKILL.md:140-142 says the dispatching session must put "its `## Frame` section" into the mockup prompt. That is a pass-through, and it carries no "keep" or "reuse" wording.
+
+**3. Keep the current flow, or current versus desired**
+- No sentence says the current flow or screens must be kept.
+- No sentence distinguishes the current flow from a desired one.
+- INFERRED The "most frequent task: entry → steps → done" column describes the flow as it runs today, because the survey fills it from route and permission code, or `unknown`. Nothing marks it as the target.
+- EXTRACTED design/SKILL.md:109 and :106-107 say "the screens on those flows come first and each has one main task". The user map sets which screens are drawn first. It does not freeze them.
+
+**4. The channel to design**
+- EXTRACTED survey SKILL :278 and :274 put the map in `users.md` in the docs tree, outside `.fankeel/build/`.
+- EXTRACTED design-guide.md:40 `For operate screens of a project whose survey wrote a user map, `users.md`; the prompt carries its roles.`
+- EXTRACTED design/SKILL.md:140-142 says the prompt carries the map's path, each role's name and its problem in the map's own words, the `## Frame` section, and step 3's data tables.
+- EXTRACTED survey SKILL :302-306 `The user confirms the map at this stage's gate.` Option one's description lists each row, and "choosing it is the confirmation". `context.js add` per role is optional.
+- INFERRED The channel is `users.md` plus the mockup prompt. `survey.md` is not the carrier for the map. I did not check what docs/02-architecture/users.md contains.
+
+**5. Verdict:** inventory. The deciding line is :285-287, where Frame is `the front-end framework and component library, from package.json's dependencies, and the app shell and main navigation as they render`. It is descriptive, has no directive wording, and nothing says design must keep it.

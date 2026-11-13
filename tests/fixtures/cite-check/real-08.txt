@@ -1,0 +1,64 @@
+sha: 275477f7f21a234f1479475dea158f18f1991db0
+source: 894981bb-1b15-4f8c-80e1-8b845632d0d3/agent-a8acc5bdec46717bd.jsonl
+wrong: none
+---
+Findings on `tests/source.test.js` (everything below is EXTRACTED unless marked INFERRED):
+
+**1. The test**
+- It is at `tests/source.test.js:117-133`. The `@slow` tag is part of the test name string:
+```js
+test('every exported name is imported by something @slow', () => {
+    const files = tracked();
+    const body = new Map(files.map((rel) => [rel, fs.readFileSync(path.join(ROOT, rel), 'utf8')]));
+    const orphans = [];
+    for (const rel of files) {
+        if (rel.startsWith('tests/')) continue;
+        const names = exportedNames(body.get(rel));
+        if (!names.length) continue;
+        const used = imported(rel, files, body);
+        for (const name of names) {
+            if (!used.has(name)) orphans.push(rel + ' — ' + name);
+        }
+    }
+    assert.deepEqual(orphans, [], 'exported, and imported by nothing');
+});
+```
+- `tracked()` is `git ls-files '*.js'` (lines 17-20). `exportedNames(src)` at lines 94-107 brace-counts `module.exports = {…}`.
+- `imported(exporter, files, body)` is at lines 41-82. It loops over every other tracked file, and `resolves(spec)` does `require.resolve(path.resolve(from, spec)) === target` (lines 49-55). It has two matchers:
+  - Line 57 (bound): `/(?:const|let|var)\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g`. For `{a, b: c}` the key is the name. For `const mod = …` it adds every `mod.<name>` in the file (lines 69-71).
+  - Line 75 (inline): `/require\(\s*['"]([^'"]+)['"]\s*\)\.([A-Za-z_$][\w$]*)/g`.
+- Test files are scanned as importers (only exporters under `tests/` are skipped at line 123).
+- The control test for this scan follows at line 135 onward. I did not read past line 140.
+- `tests/source.test.js:222` has a second `@slow` test, 'no shipped file names ponytail @slow'. It is not part of your question.
+
+**2. Fast vs slow split**
+- It is a name pattern, not a list. `package.json:12` is `"test:fast": "node --test --test-timeout=300000 --test-force-exit --test-skip-pattern=@slow --require ./tests/subprocess-timeout.js"`.
+- `package.json:11` `test` is the same command without `--test-skip-pattern`. So a plain `node --test tests/source.test.js` runs the `@slow` tests too, and no env var is needed.
+- `scripts/suite.js:23-24` runs `test:fast` for `--fast` and records `fast: true`, which `task.js land` refuses. The code is at `scripts/suite.js:74-79`.
+- To move the check to fast, drop ` @slow` from the name at line 117.
+
+**3. vm loads**
+- `lib/`, `scripts/` and `hooks/` have no vm usage (grep found no matches).
+- Only `tests/*.test.js` use vm. The first grep was capped at 40 lines and I did not list the rest, so the full list may be longer.
+- Typical forms:
+  - `vm.runInNewContext(SRC, {window, document, …, module:{exports:{}}})` with `SRC` from `fs.readFileSync(path.join(__dirname,'..','assets','station','station.js'),'utf8')`. Example: `tests/station-nav.test.js:10`, and the vm context at `:39` returns `box.module.exports`.
+  - `tests/station-focus-page.test.js:91` inlines it: `vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'station.js'), 'utf8'), {...})`.
+  - Others vm-run the output of `station.serialize(...)` (`station-board`, `station-detail`, `station-effort`), or text fetched at runtime (`station-live-page.test.js:90`, `station-focus-route.test.js:58`).
+- The path is always `path.join(__dirname, '..', 'assets', 'station', '<file>')` with string-literal segments. It is not a single string, so a matcher would have to recognise the `path.join(__dirname,'..',…)` plus `readFileSync` pattern.
+- `navCounts` is defined at `assets/station/station.js:1584` and exported at `:2972`. `shellsHtml` is defined at `:1795` and exported at `:2977`. Both are in the `api` object of `station.js`, which is guarded by `typeof module`.
+- Where each is used:
+  - `navCounts`: `tests/station-nav.test.js:66`, `require('../assets/station/station.js').navCounts([row('x')])`. It is also used inside `station.js` itself (`:5906`).
+  - `shellsHtml`: `tests/station-shells.test.js:97`, `require('../assets/station/station.js').shellsHtml([], now)`. Also `:98`, `:99`, `:115`, `:124`, `:131` via `V.shellsHtml`, where `V` is not shown in the lines I read. `gate-frame.js:151` has `o.shellsHtml`, which is a property of an argument, not an export of `station.js`.
+
+**4. Does it pass on HEAD**
+- `node --test tests/source.test.js` gives `ℹ tests 6 / ℹ pass 6 / ℹ fail 0`, including `✔ every exported name is imported by something @slow (15062ms)`.
+- It does NOT fail for `navCounts` or `shellsHtml` on HEAD.
+- INFERRED: the inline-require tests at `station-nav.test.js:66` and `station-shells.test.js:97` already count them as imported. The failure in the todo's retro may predate those lines, or may have been in a different tree state.
+- Your decision therefore does not need a new matcher to make HEAD green. It would only protect names that are reached solely through `vm.run…` plus `module.exports`. Note `box.module.exports` is accessed as `V.name`, not as a `require(...)`. Whether any export is reached only that way, I did not check.
+
+**5. Timing**
+- The orphan check takes about 15.0 s (15062 ms). The whole file runs in about 16.1 s.
+- A separate run with `--test-name-pattern` printed only `duration_ms 14804`, which agrees.
+- INFERRED: the cost comes from `imported()` running per exporter over every tracked file, with a `require.resolve` per require match, so it is quadratic in file count. Moving it to the fast suite adds about 15 s to every fast run unless it is optimised, for example by indexing requires once per file.
+
+I did not run the full suite, and I did not add anything to `context.md`.

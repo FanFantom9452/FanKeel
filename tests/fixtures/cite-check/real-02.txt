@@ -1,0 +1,44 @@
+sha: dee65fa3ddcae2993a12bb33bbc185fc27b780d9
+source: bcd92c3e-febb-44b6-9ab7-10719ceb032c/agent-acb3a8a52207efffd.jsonl
+wrong: none
+---
+SubagentHandback에 넘길 보고입니다. 33개 중 사건이 이미 일어난 것은 1개(gate-first-try-rate), 이미 끝난 것은 0개, 나머지 32개는 사건이 오지 않았습니다.
+
+- agent-2 | Agent Teams｜判定暫不採用 | if: Agent Teams 改成每次派工可選、官方寫出隊友 transcript 路徑與 Subagent* hook 是否觸發，且 fankeel 出現必須兩個 agent 中途協商的站 | checked: docs/90-agent/todo/agent-2.md:8 (frontmatter, nothing newer) | keep (event not come)
+- audit-10 | 測試｜serve 重啟測試偶發紅 | if: 這段測試再紅一次 | checked: `git log -- tests/serve.test.js` shows 02c71c72d (11-11, "wait for the listener before ensureServe"), after the 11-12 stamp's source audit | keep (no new red recorded; 02c71c72d may be a speculative fix, INFERRED). Suggest the user decide whether to close it after 20 green runs.
+- await-15 | 測試｜await 閘門頁偶發紅 | if: await 測試檔的閘門頁測試在全套再紅 | checked: todo/await-15.md:8, `git log -- tests/await.test.js` shows only feature commits | keep (event not come)
+- away-5 | auto mode 硬停｜沒實測紀錄 | if: 有人在真實 auto mode 遇到硬停 | checked: todo/away-5.md:20 (11-08 user downgraded it to Watch) | keep (event not come)
+- away-6 | 外部事件叫醒｜五前提未成立 | if: 五個前提都成立，或使用者要開始做外部事件觸發 | checked: todo/away-6.md:8 | keep (event not come)
+- entry-1 | 多平台交付｜等第二平台再定 | if: 出現第二個 host（Gemini CLI、Codex CLI 等）的使用者或 issue | checked: todo/entry-1.md:7 | keep (event not come)
+- entry-4 | station 圖｜gate 標記未實測 | if: 有人在真 gate 頁上標記 node 並送出 | checked: todo/entry-4.md:20-22, last record is the 11-12 plan for task-20261111T232250's verify stage with the user; no result written back | keep (event not come). It is worth asking whether that verify marking happened.
+- explain-2 | 講解影片｜等發版需要時再做 | if: 發版或對外展示需要一條講解影片 | checked: todo/explain-2.md:8 | keep (event not come)
+- flaky-1 | 測試｜reviewcheck 偶發紅 | if: 整套測試再出現一次重跑不見的失敗 | checked: `git log -- tests/reviewcheck.test.js` newest is 12f85d66a (10-16, @slow tag) | keep (event not come)
+- flaky-3 | 測試｜inject 髒檔偶發紅 | if: 同 flaky-1 | checked: `git log -- tests/inject.test.js` newest 25bfbc625 (11-05, feature) | keep (event not come)
+- flaky-4 | 測試｜task-worktree 偶發紅 | if: 同 flaky-1 | checked: `git log -- tests/task-worktree.test.js` newest 9b7ae79d5 (11-11, feature fix) | keep (event not come)
+- flaky-5 | 測試｜serve 整套下偶發紅 | if: 同 flaky-1 | checked: `git log -- tests/serve.test.js` has 712e8d0ac (11-08) and 02c71c72d (11-11), both timing fixes made after 11-07 | keep (event not come). These look like the likely fix, so the user can decide whether to close it (INFERRED).
+- flaky-6 | 測試｜station-serve 偶發紅 | if: 同 flaky-1 | checked: `git log -- tests/station-serve.test.js` newest a1c23d330 (10-22, "says why it failed") | keep (event not come)
+- test-1 | 整套再紅一次（主條） | if: 整套測試再出現一次重跑不見的失敗 | checked: todo/test-1.md:8 and `git log -- tests/station-cli.test.js`, newest e8971b21f (10-21, dropped the stopwatch) | keep (event not come)
+- gate-first-try-rate | gate 首次通過率 | if: 0.218.0 上線後累積 30 個 stage gate | checked: `node scripts/sessions.js --intercepts --since 2026-11-13` printed "stage gates 30, first try 22 (73%)"; the 0.218.0 bump is 594221fd8 on 11-13 | event seen: 30 gates reached, 22 is below the 24/30 threshold → needs the user (todo/gate-first-try-rate.md says to open a fix entry when it falls short). Note the entry's own measurement-bias caveat: away-hold, already-answered and other unrelated denies count as failures (todo line 13).
+- model-3 | brain 換模型的訊號 | if: 一次受控 task 的 brain 來回次數或 reviewer 抓到的缺陷明顯偏高 | checked: todo/model-3.md:14 | keep (event not come)
+- notify-3 | 通知做回來 | if: 使用者要手機在 gate 時收到通知，且有不靠第三方服務的送法 | checked: todo/notify-3.md:14 (11-12 user kept it Watch) | keep (event not come)
+- pane-18 | 引擎開背景清單 API | if: $.tasks.list() 出現，或 background_tasks 進 ui.render 或 $.session | checked: grep for `tasks.list|background_tasks` in hooks/ and lib/ hit only hooks/stop.js and lib/phone.js; hooks/pane.ts's latest commit is 4b06031f2, which does not add the API | keep (event not come). The grep only shows the engine API is not used in this repo. It cannot show whether the engine added it.
+- phone-qr-2 | iPhone 真機配對 | if: 使用者手邊有 iPhone，可以掃電腦上的配對 QR | checked: todo/phone-qr-2.md:13 | keep (event not come)
+- ponytail-1 | 下一個 Ponytail 借鏡 | if: reviewer 回報難以逐條指認，或解除安裝後有殘留事故 | checked: todo/ponytail-1.md:20 (candidates 1 and 2 already landed, 5728c7a6 and bf34b68d) | keep (event not come)
+- quota-4 | 額度與站 agent | if: 2026-11-18 之後，或 plan／audit 交出去的任務累積到 plan 10 筆、audit 4 筆 | checked: today is 11-14, so the date has not arrived; I did not count plan and audit tasks | keep (event not come, unverified on the counts)
+- record-7 | 機器層 profile 搬家 | if: 要換電腦或重灌，需要把這台的 fankeel 設定帶過去 | checked: todo/record-7.md:8 | keep (event not come)
+- record-8 | 記憶搬到使用者層 | if: 在別的專案或工作區開的對話又一次沒照某則通用習慣 | checked: todo/record-8.md:8 | keep (event not come)
+- render-2 | 本機模型篩渲染審查 | if: 渲染審查的 sonnet 花費成了瓶頸，或需要離線跑 | checked: todo/render-2.md:8 | keep (event not come)
+- stage-agents-10 | 放行規則有沒有效 | if: no verdict 下次再發生 — 當場開 claude --debug 看判定走到哪 | checked: last line of todo/stage-agents-10.md (11-02: CC 2.1.314 fixed it, "2.1.316 重跑本條再現條件，不再發生就關"); I did not rerun it | keep (event not come). This one needs a retest on 2.1.316 or later, so it may be ready to close.
+- stall-1 | 整機卡頓 | if: 任一 session 再次整機卡頓 | checked: todo/stall-1.md:8 | keep (event not come)
+- station-99 | Tailscale 加 VS Code 遠端指南 | if: 實際試了 Tailscale 加 VS Code 遠端連到放檔案的那台 | checked: todo/station-99.md:7 | keep (event not come)
+- survey-1 | 需要第十一種語言 | if: a repository needs an eleventh language | checked: todo/survey-1.md:8 | keep (event not come)
+- survey-2 | graphify 接 survey | if: 某個專案的程式碼大到 grep 加 read 找不到跨檔關係 | checked: todo/survey-2.md:8 | keep (event not come)
+- test-8 | 認可量耗盡再發生 | if: 整套測試再出現 VirtualAlloc failed、0xC0000409 或 0xC000012D | checked: todo/test-8.md:18 (10-18 README already names the signatures) | keep (event not come)
+- test-14 | 全套 suite 再紅 | if: 這兩個測試之一在全套 suite 再紅一次 | checked: `git log -- tests/station-chartroom.test.js` newest 286c7899b (10-27, names the fetch failed cause); station-cli newest e8971b21f (10-21) | keep (event not come)
+- tour-2 | 要對外展示 station | if: 使用者提出要對外展示 station、或要錄導覽／講解影片 | checked: todo/tour-2.md:16 (11-12 kept Watch) | keep (event not come)
+- verify-10 | 專案 lint 的開放條件 | if: 第一次有專案自訂的程式碼規則漏過 reviewer、到 land 後才被發現而重做 | checked: todo/verify-10.md:16 | keep (event not come)
+
+**Not checked:**
+- I did not open any test's TAP output or CI history. The "再紅" status of the flaky group and audit-10 is judged only from `git log` of the test files and what the entries record.
+- I did not read the plan or audit counts for quota-4.
+- Entries I marked keep only on the strength of their own text (agent-2, away-5, away-6, entry-1, explain-2, model-3, notify-3, phone-qr-2, record-7, record-8, render-2, stall-1, station-99, survey-1, survey-2, tour-2, verify-10) have no repo evidence either way. Each of those events can only be reported by whoever meets it.

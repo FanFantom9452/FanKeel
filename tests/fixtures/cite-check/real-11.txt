@@ -1,0 +1,29 @@
+sha: ee2a0214c1d611e6f6dafadcc2796e7749ed8d2f
+source: e0892d1e-8476-477a-93a4-af60c82ce34d/agent-a37362344f2a9b5b9.jsonl
+wrong: none
+---
+docs/90-agent/reference/documents.md:19,167 — the `report` role and the `.fankeel/` lifetime table both name the `fankeel-judge` rulings folder `docs/judgements/`, and line 167 puts it "不在 `.fankeel/`" as this project's path — the rulings sit in `docs/90-agent/judgements/` (7+ files there). `docs/judgements/` is only the fallback in skills/fankeel-ask/SKILL.md:84 and lib/render.js:822, so line 167 states the fallback as this repo's path. INFERRED, low severity.
+
+docs/90-agent/reference/collisions.md:295 — the link text is `docs/reports/2026-09-11-hook-payload-probe.md` — there is no `docs/reports/` directory; the file is at docs/90-agent/reports/2026-09-11-hook-payload-probe.md. The relative link target `../reports/…` does resolve, so only the printed path is wrong. Low severity.
+
+docs/02-architecture/pipeline.md:196 — "`PostToolUse` matched to `AskUserQuestion` — and to nothing else" — `.claude-plugin/plugin.json` registers `PostToolUse` for other matchers too: `Edit|Write|NotebookEdit` → touch.js (line 50) and `Write` → gate-write.js (line 61). The sentence is only true of the `resume.js` entry (plugin.json:39-43). INFERRED, low severity.
+
+I checked these claims against the code and they hold:
+- The 15 version files, 13 skills and 13 `hooks/*.js`.
+- The `test:fast` script, `suite.js --fast` and `slow-tag.js --min`.
+- The `lib/profile.js` keys, defaults and `PRESETS`, and the eight wizard steps.
+- The `pane-svg.ts` task-cell thresholds (9 / 10 / more than 10).
+- The dashboard's 5 default and 8 optional cards, and the talk page size of 100.
+- `drive.js` defaults and its $0.50 floor.
+- The `guard.js` line citations in collisions.md.
+- The `MAX_CLAIMS` cap of 60 and the 12-hour `STALE_MS`.
+- The `OVERLAPS` table, `LANDED_QUIET` = 3 and `DEFAULT_SINCE` = 14.
+- `BINDING_CAP` = 7, `MAX_FINDINGS` = 200 and the 60 reports and 60 rows in sources.md.
+
+What I did not check:
+- I did not read docs/90-agent/reference/improvement-brief.md (80 KB). It is `status: design-intent` and dated 2026-09-12, so statements about the fankeel of that date are deliberate; I only read its headings.
+- I read sources.md only for its header and the first tables, so rows past the sampled ones are unverified.
+- I did not verify the `tests/resume.test.js:327` and `:331` citations or the character-count figures in pipeline.md (2,230, 2,557, 2,600) beyond the two cited asserts matching.
+- I did not verify development.md's "the other seven" hooks, or the timing and measurement figures in its "2026-09-24" and "2026-10-16" sections.
+
+clean: 17 (concepts, getting-started, station [guide], development, profile, pipeline* , drive, evals, model-choice, plain-language, shared-libs, statusline, sources, documents*, collisions*, improvement-brief [skipped as design-intent], plus the three starred pages carrying only the low-severity lines above)
