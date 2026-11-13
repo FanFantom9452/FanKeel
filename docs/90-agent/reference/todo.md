@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-13
 source_of_truth: lib/todo.js, scripts/todo.js, scripts/todo-check.js
 ---
 
@@ -26,8 +26,8 @@ never reused. Its frontmatter:
 | field | what |
 |---|---|
 | `label` | the area — the word a `TODO.md` bullet opens with in `〔〕`; it groups nothing |
-| `title` | at most 28 columns, a CJK character counting two |
-| `description` | the one line `orient`, `todo.js list` and the station show, written in plain language: what the problem is, in words the reader would use |
+| `title` | at most 28 columns, a CJK character counting two, written `對象｜狀態`: the thing the reader knows it by — 測試, 權限, station, 通知 — then one full-width ｜ (U+FF5C), then where it stands now, as in `測試｜整套才紅的兩個測試偶發` |
+| `description` | one line in plain language, in three parts, each once and in this order: `現在：<what happens today> 缺什麼：<what is missing> 不補會怎樣：<what it costs if nobody does it>`, about 80 to 150 CJK characters together, written for a reader who was not there; a code term such as `stage.agents` stays as it is, followed by a plain sentence saying what it is; no trailing link, since `link` carries it. `orient`, `todo.js list` and the station show it |
 | `state` | `ready`, `decision`, `blocked`, `watch` or `done` |
 | `link` | optional: the detail page, relative to the repository root |
 | `group` | `blocked` and `watch` only: the `### <title>` its timing is listed under, at most 28 columns |
@@ -59,8 +59,11 @@ beside the ones that declare it: `refs: 1` is "the only caller", `refs: 0`
 "nothing uses it". A count the tree no longer agrees with fails the check.
 
 A `done` entry needs none. The station's project page opens a row's body
-under it on click. A reference page about the system is not where the work's
-own detail goes.
+under it on click. Where a description carries the three markers, the
+station's TODO panel shows the three parts on three rows under the title —
+現在, 缺什麼, 不補會怎樣, the last one in bold — and one line where it does
+not. A reference page about the system is not where the work's own detail
+goes.
 
 ## The four states
 
@@ -90,7 +93,10 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   with `--link`, and `--group`, `--timing` and `--stamp` for a timed one,
   writes the file. It refuses an entry with no `--body`, a ready or decision entry whose body has no line beginning 「完成條件：」, and one that `scripts/docs-check.js` would fail as a reference
   page — a path that is gone, a symbol nothing declares, a cited line that no
-  longer holds its quote — and leaves no file behind. A file the entry asks
+  longer holds its quote — and leaves no file behind. In every state it also
+  refuses a `--description` missing any of 現在：, 缺什麼： or 不補會怎樣：, or
+  holding one twice or out of order, naming the marker that is wrong, and
+  a `--title` without exactly one ｜ with text on both sides. A file the entry asks
   for, not yet written, is named without backticks.
 - `node scripts/todo.js list` prints `<state> <id> — <title>` for each open
   entry and the total on its last line; the patrol's count of entries is that
@@ -122,7 +128,10 @@ machine has it and showing the short sha where it does not.
 `node scripts/todo-check.js` reads the folder and fails on: a `TODO.md` at the
 root beside a todo folder, which nothing reads; a committed entry file that is gone; an id that is not a
 kebab slug; a state outside the five; a missing title;
-a missing description; a `blocked` or `watch`
+a missing description; an entry that is not `done` whose description lacks
+現在：, 缺什麼： and 不補會怎樣：, each once and in that order (`no gap`), or
+whose title is not `對象｜狀態`, one full-width ｜ with text on both sides
+(`no bar title`); a `blocked` or `watch`
 entry with no `stamp`, no `group`, or a timing of the other state's kind; an
 `on:` with no `MM-DD`; a `done` entry with no `sha`; an open entry's `count:` or `refs:` line the tree no longer agrees with; a link that does not
 resolve or lands on a plan, decision, report or archive. It prints, without
