@@ -1372,6 +1372,89 @@ test('a cached subagents directory that no longer lists is looked for again on t
     assert.equal(projects(), 2);
 });
 
+// spend-7: the main session's own transcript beside its subagents directory; an agent's sidechain line in it is the agent's.
+const MAIN = CFG + '/projects/slug/' + ID + '.jsonl';
+const said = (rid, write, extra) => JSON.stringify(Object.assign({ type: 'assistant', requestId: rid,
+    message: { model: 'claude-opus-5-5', usage: { input_tokens: 0, cache_creation_input_tokens: write, cache_read_input_tokens: 0, output_tokens: 0 } } }, extra || {}));
+// agentRig with the main transcript in it, and Date.now held where the test puts it: mainOf times its polls by it.
+function mainRig(t) {
+    const rig = agentRig();
+    rig.store[MAIN] = [said('m1', 100000), said('s1', 400000, { isSidechain: true })].join('\n');
+    rig.clock = { at: Date.parse('2026-11-14T00:00:00.000Z') };
+    t.mock.method(Date, 'now', () => rig.clock.at);
+    return rig;
+}
+const mainLine = async (hooks, $) => (await drawn(hooks, $)).find((l) => l.includes('main ·'));
+const mainReads = (log) => log.reads.filter((p) => p === MAIN).length;
+
+test('the main row prices the main transcript with the sidechain left out', async (t) => {
+    const hooks = await wired();
+    const { $, log } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const row = await mainLine(hooks, $);
+    assert.ok(row && row.endsWith('main · ? · ctx 100k · $0.50'), String(row));
+});
+
+test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
+    const hooks = await wired();
+    const { $, log } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    assert.equal(log.lists.filter((d) => d === CFG + '/projects').length, 1);
+    assert.equal(mainReads(log), 1);
+    assert.ok(await mainLine(hooks, $));
+});
+
+test('a main transcript that grows is not read again within MAIN_POLL_MS', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, clock } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    store[MAIN] += '\n' + said('m2', 200000);
+    clock.at += 14000;
+    await log.ticks[0].fn();
+    assert.equal(mainReads(log), 1);
+    assert.ok((await mainLine(hooks, $)).includes('ctx 100k'));
+});
+
+test('a main transcript that grew is read again once MAIN_POLL_MS has passed', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, clock } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    clock.at += 16000;
+    await log.ticks[0].fn();
+    // Unmoved: not read again, however long it has been.
+    assert.equal(mainReads(log), 1);
+    // Grown by its size alone, the mtime as it was.
+    store[MAIN] += '\n' + said('m2', 200000);
+    clock.at += 16000;
+    await log.ticks[0].fn();
+    assert.equal(mainReads(log), 2);
+    assert.ok((await mainLine(hooks, $)).includes('ctx 200k'));
+});
+
+test('a main transcript that cannot be read again keeps the label it had and says so once', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, clock } = mainRig(t);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const read = $.fs.read;
+    $.fs.read = async (p) => {
+        if (p === MAIN) throw new Error('EBUSY');
+        return read(p);
+    };
+    for (let i = 0; i < 2; i++) {
+        store[MAIN] += '\n' + said('m' + (i + 2), 200000);
+        clock.at += 16000;
+        await log.ticks[0].fn();
+    }
+    const row = await mainLine(hooks, $);
+    assert.ok(row && row.endsWith('ctx 100k · $0.50'), String(row));
+    assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 1, JSON.stringify(log.logs));
+});
+
 test('a fold head\'s onPress folds its block to that one row and opens it again, in the terminal and on Claude Desktop', async () => {
     const hooks = await wired();
     const PLAN = 'docs/plans/2026-10-17-demo.md';

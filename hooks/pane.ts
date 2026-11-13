@@ -55,7 +55,7 @@ type Seen = {
   // The session's model alias, read each tick; the effort the last main-loop turn.step carried, which only that observer sets.
   model: string | null
   effort: string | null
-  // spend-7: what the main session's own transcript spent (mainOf), null before it has a request or while it cannot be read.
+  // spend-7: what the main session's own transcript spent (mainOf), null before it has a request or until it is first read; a read that fails keeps the last.
   main?: Spend | null
   // The machine profile's ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
   lang: Lang
@@ -72,7 +72,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string }
+type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -443,21 +443,25 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
 // agentSpend with the sidechain left out. `$.fs.read` takes a file whole and a long session's transcript
 // runs to megabytes, so it is read again only when it moved and MAIN_POLL_MS has passed.
 const MAIN_POLL_MS = 15000
-async function mainOf($: EngineInterface, id: string, cache: Cache): Promise<Spend | null> {
+async function mainOf($: EngineInterface, id: string, cache: Cache, logged: Logged): Promise<Spend | null> {
+  const known = cache.get(`main:${id}`)
+  const file = known && typeof known.value === 'string' ? known.value : ''
+  if (!file) return null
+  const hit = cache.get(file)
+  const last = ((hit && hit.value) as Spend | null) ?? null
   try {
-    const known = cache.get(`main:${id}`)
-    const file = known && typeof known.value === 'string' ? known.value : ''
-    if (!file) return null
     const stat = await $.fs.stat(file)
     const moved = `${stat.mtimeMs}:${stat.size}`
-    const hit = cache.get(file)
     const [was, readAt] = hit ? hit.stamp.split('@') : ['', '0']
-    if (hit && (was === moved || Date.now() - Number(readAt) < MAIN_POLL_MS)) return (hit.value as Spend | null) ?? null
+    if (hit && (was === moved || Date.now() - Number(readAt) < MAIN_POLL_MS)) return last
     const value = agentSpend(String(await $.fs.read(file)), true)
     cache.set(file, { stamp: `${moved}@${Date.now()}`, value })
+    logged.main = ''
     return value
-  } catch {
-    return null
+  } catch (err) {
+    // A transcript locked mid-write (EBUSY on Windows) keeps the row it had rather than blanking it until the next poll.
+    logOnce($, logged, 'main', `fankeel pane: main transcript unreadable, ${String(err)}`)
+    return last
   }
 }
 
@@ -637,7 +641,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const probe = await probeOf($)
   const remote = await remoteOf($, entry, id, cache, logged)
   const agents = await agentsOf($, entry, id, found.root, cache, logged)
-  const main = await mainOf($, id, cache)
+  const main = await mainOf($, id, cache, logged)
   const station = await stationOf($, entry, logged)
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
   const pkey = typeof entry.project === 'string' && entry.project ? `${found.root}/${entry.project}` : found.root
@@ -780,7 +784,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '' },
+    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
     folded: {}, shells: [], shellAt: 0, tasksDir: '',
   }
 
