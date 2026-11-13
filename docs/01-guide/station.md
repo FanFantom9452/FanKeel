@@ -53,7 +53,7 @@ source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, 
 
 週報有「本週想請教的問題」時，從站上打開，每題底下的回覆欄可以輸入，按「儲存」會寫回 `fankeel/weekly/<迄日>.json` 並重畫那份 html；存不成會在欄位旁寫出原因，文字留在框裡。寄出去的檔案與直接開檔時，回覆欄是唯讀的，只顯示已存的回覆或「尚未回覆」。之後要找某週問了什麼、回了什麼，用 `node <plugin>/scripts/weekly.js questions --grep <詞>`。
 
-掃哪些 repo 由 profile 的 `weekly.roots` 決定：一個或多個絕對路徑、逗號分隔，沒設就是 registry 根目錄的上一層；每個根目錄往下一層、再下一層，有 `.git` 的才算。見 [profile.md](profile.md)。
+掃哪些 repo 由 profile 的 `weekly.roots` 決定：一個或多個絕對路徑、逗號分隔，沒設就是 registry 根目錄的上一層；每個根目錄往下一層、再下一層，有 `.git` 的才算。registry 旁有 `.fankeel/projects.json` 時，改讀清單上的專案，不看 `weekly.roots`（見 concepts.md 的「兩種起點」一節）。見 [profile.md](profile.md)。
 
 ## 從手機看
 

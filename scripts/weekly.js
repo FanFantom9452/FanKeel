@@ -152,15 +152,22 @@ async function main(argv, opts) {
         // outright, outside the folder included; else the walk as before.
         const listed = f.roots ? null : projectList.readProjects(registry.findStateRoot(cwd) || cwd);
         let candidates;
+        const failed = [];
         if (listed) {
-            candidates = [...new Set(listed.map((p) => p.path).filter((p) => fs.existsSync(path.join(p, '.git'))).map((p) => p.replace(/\\/g, '/')))].sort();
+            const slashed = [...new Set(listed.map((p) => p.path.replace(/\\/g, '/')))].sort();
+            candidates = [];
+            for (const p of slashed) {
+                if (fs.existsSync(path.join(p, '.git'))) { candidates.push(p); continue; }
+                const msg = p + ' is on .fankeel/projects.json but has no .git';
+                err(msg);
+                failed.push({ path: p, name: path.basename(p), error: msg });
+            }
         } else {
             const roots = rootsOf(f, cwd, configDir);
             if (roots.error) return usage(roots.error);
             candidates = git.scanRepos(roots.value);
         }
         const repos = [];
-        const failed = [];
         for (const p of candidates) {
             try {
                 const commits = git.countCommits(p, r.since, r.until);

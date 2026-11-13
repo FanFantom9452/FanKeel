@@ -141,6 +141,25 @@ test('weekly scan reads the list when there is one, outside the root included', 
     assert.deepEqual(await scan(twoRepos(true), []), ['away']);
 });
 
+test('weekly scan reports a listed path with no .git in failed and on err, and still scans the rest', async () => {
+    const root = twoRepos(true);
+    const away = projects.readProjects(root)[0].path;
+    const bare = path.join(root, 'Trovara');
+    fs.writeFileSync(projects.listPath(root), JSON.stringify({ projects: [
+        { name: 'away', path: away }, { name: 'Trovara', path: bare },
+    ] }));
+    const out = [];
+    const err = [];
+    const code = await weekly(['scan', ...RANGE], { configDir: tmp('fankeel-projects-cfg-'), cwd: root, log: (s) => out.push(String(s)), err: (s) => err.push(String(s)) });
+    assert.equal(code, 0);
+    const got = JSON.parse(out.join('\n'));
+    const slashed = bare.replace(/\\/g, '/');
+    const msg = slashed + ' is on .fankeel/projects.json but has no .git';
+    assert.deepEqual(got.repos.map((r) => r.name), ['away']);
+    assert.deepEqual(got.failed, [{ path: slashed, name: 'Trovara', error: msg }]);
+    assert.ok(err.includes(msg));
+});
+
 test('weekly scan with --roots, or with no list, walks the directories as before', async () => {
     const listed = twoRepos(true);
     assert.deepEqual(await scan(listed, ['--roots', listed]), ['inside']);
