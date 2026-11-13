@@ -1,7 +1,7 @@
 ---
 label: away
-title: 外部事件叫醒、無人值守開工
-description: 觀察中的方向：讓 GitHub issue 或飛書訊息這類外部事件叫醒 fankeel 並無人值守開工，五個前提都成立前不要動工
+title: 外部事件叫醒｜五前提未成立
+description: 現在：這是觀察中的方向，想讓 GitHub issue、飛書訊息這類外部事件叫醒 fankeel，沒人在旁邊也能自己開工。 缺什麼：五個前提都還沒成立：誰能下令的委託人模型、task 結束後還留著的狀態與佇列、對外訊息只送一次、host 能以伺服器模式常駐、無人在座時的硬性花費上限。 不補會怎樣：前提不到就先建，可能沒人授權就開工、重複送信、花費沒有上限；五個都成立後再另開判決決定建不建。
 state: watch
 link: docs/01-guide/what-runs.md
 group: 無人值守開工
