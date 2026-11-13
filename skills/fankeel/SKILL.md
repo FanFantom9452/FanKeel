@@ -224,7 +224,7 @@ doubt it.
 
 Option one is the one part of this that varies, and it varies with the route
 rather than with the stage. `lib/stages.js` substitutes it: the injected rule
-carries `{{NEXT_LABEL}}`, the literal `Go to Plan` from `nextStage`. At the **last
+carries `{{NEXT_LABEL}}`, the literal `Go to Plan`. At the **last
 stage on the route** there is no next stage, so option one is **`Wrap up — 收工`**
 alone (`endOfRoute`, `lib/render.js`), and option 2 becomes starting a new one. What follows a finished
 route is a new task, which is a decision rather than a transition — so option

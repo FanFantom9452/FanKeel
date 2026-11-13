@@ -1,10 +1,11 @@
 ---
 status: current
 task: task-20261113T012037
-judgement: docs/90-agent/judgements/2026-11-13-gate-first-try.md
 ---
 
 # Gate 一次寫對：hook 代印四行、代送題目、一次列完、記放行
+
+判決：[2026-11-13-gate-first-try.md](../90-agent/judgements/2026-11-13-gate-first-try.md)
 
 判決（2026-11-13-gate-first-try）的 pick 是「報告檔的 json gate 是唯一原稿，程式代送，不叫 model 重打」。
 本設計照 pick 做，但第 (1) 項依 design 階段的實測改了載體。

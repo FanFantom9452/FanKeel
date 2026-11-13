@@ -1,7 +1,7 @@
 ---
 label: gate
-title: stage gate 首次通過率
-description: 0.218.0 上線後量 stage gate 一次過的比例
+title: gate 首次通過率｜等上線量
+description: 現在：0.218.0 起 gate hook 把四行白話放進卡片、代送修好的題目，並在 intercepts 記每次放行。 缺什麼：還沒有真實的數字證明 gate 真的一次就過。 不補會怎樣：不知道這次改動有沒有把退件率壓下來，也就不知道要不要再修。
 state: watch
 link: hooks/gate.js
 group: gate 首次通過率
