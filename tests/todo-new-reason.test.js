@@ -1,8 +1,9 @@
 'use strict';
 
 // todo.js new refuses a ready or decision body with no 「完成條件：」 line,
-// writes no file, and says so; a body with the line is filed whatever its
-// length; blocked and watch carry timing lines and are not asked for it.
+// writes no file, and says so — before it looks at the description or the
+// title; a body with the line is filed whatever its length; blocked and watch
+// carry timing lines and are not asked for it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const check = require('../scripts/todo-check.js');
 const tmp = require('./tmp.js');
 
 const NOW = new Date(2026, 9, 21, 12, 0).getTime();
-const DESC = 'the line the index shows for this entry, long enough to count';
+const DESC = '現在：the index shows this line. 缺什麼：a reason to keep it. 不補會怎樣：nobody reads the entry.';
 const WHY = '來源：session 9a6a429a 的觀察。\n\n要做成：一條會被讀到的條目。\n\n';
 
 function root() {
@@ -24,7 +25,7 @@ function root() {
     { path: 'docs', role: 'reference', depth: 1 }, { path: 'docs/todo', role: 'todo' }] }));
   return dir;
 }
-const args = (dir, state, body) => ['new', '--root', dir, '--label', 'r', '--title', 'reason', '--description', DESC,
+const args = (dir, state, body) => ['new', '--root', dir, '--label', 'r', '--title', '理由｜測試用', '--description', DESC,
   '--state', state, '--body', body].concat(state === 'blocked' ? ['--group', 'g', '--timing', 'after: x'] : []);
 
 for (const state of ['ready', 'decision']) {
