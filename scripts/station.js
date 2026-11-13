@@ -1509,6 +1509,22 @@ async function serve(opts) {
             const record = writeRecord({ pid: process.pid, port: server.address().port, url, started });
             touch();
             if (opts.open) openInBrowser(url);
+            // docs/90-agent/plans/2026-11-14-browser-recorder-design.md §4:
+            // one background-browser sample a minute, in a child process so
+            // the PowerShell listing never holds a request up, one at a time,
+            // and `.unref()` for the same reason as the retry timer below.
+            let sampling = false;
+            const sampleBrowsers = () => {
+                if (sampling) return;
+                sampling = true;
+                const child = spawn(process.execPath, [path.join(__dirname, 'browsers.js'), 'record'],
+                    { windowsHide: true, stdio: 'ignore', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: configDir }) });
+                child.on('error', () => { sampling = false; });
+                child.on('exit', () => { sampling = false; });
+            };
+            const browsersMs = opts.browsersMs === undefined ? 60e3 : opts.browsersMs;
+            const browsersTimer = browsersMs > 0 ? setInterval(sampleBrowsers, browsersMs) : null;
+            if (browsersTimer) browsersTimer.unref();
             let retryTimer = null;
             if (usedFallback) {
                 // The fixed port was somebody else's a moment ago; it may free
@@ -1540,6 +1556,7 @@ async function serve(opts) {
                 close() {
                     if (timer) clearTimeout(timer);
                     if (retryTimer) clearInterval(retryTimer);
+                    if (browsersTimer) clearInterval(browsersTimer);
                     teardownRemote();
                     // Before the server: a board's open event streams would
                     // otherwise hold server.close() until they end.
