@@ -182,9 +182,11 @@ function waitFor(root, opts) {
         return 1;
     }
     const head = headOf(root, opts.branch);
-    registry.update(root, opts.session, (d) => {
+    if (!head) say('wait: ' + opts.branch + ' not readable — will not wake on a move');
+    const marked = registry.update(root, opts.session, (d) => {
         d.waitingFor = { session: theirs, why: opts.why, since: new Date().toISOString(), pid: process.pid };
     });
+    if (!marked) say('wait: could not record that you are waiting — the holder will not see it');
     try {
         return watch(root, opts, theirs, head);
     } finally {

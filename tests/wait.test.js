@@ -150,3 +150,29 @@ test('--for a session that is not there is exit 1, and --path with --for is a us
   const both = spawnSync(process.execPath, forArgs(root, ['--path', 'web/a.js']), { encoding: 'utf8', env: env() });
   assert.equal(both.status, 2);
 });
+
+test('--for says so, and keeps waiting, when it cannot record waitingFor on its own entry', () => {
+  const root = mkTmp('fankeel-wait-');
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  // A fresh lock directory nobody releases makes registry.update give up and return false.
+  fs.mkdirSync(path.join(root, '.fankeel', 'sessions', MINE + '.lock'));
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: could not record that you are waiting — the holder will not see it/);
+  assert.match(r.stdout, /wait: still waiting on first task \(bbbbbbbb\)/);
+});
+
+test('--for with a --branch that does not resolve says it will not wake on a move, and keeps waiting', () => {
+  const root = mkTmp('fankeel-wait-');
+  const git = (args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+  git(['init', '-q', '-b', 'main']);
+  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  seed(root, MINE, {});
+  seed(root, THEIRS, {});
+  const r = spawnSync(process.execPath, forArgs(root, ['--max', '1', '--branch', 'no-such-branch']), { encoding: 'utf8', env: env() });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /wait: no-such-branch not readable — will not wake on a move/);
+  const ok = spawnSync(process.execPath, forArgs(root, ['--max', '1']), { encoding: 'utf8', env: env() });
+  assert.doesNotMatch(ok.stdout, /not readable/);
+});
