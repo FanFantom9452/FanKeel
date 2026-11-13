@@ -152,3 +152,11 @@ test('roots are capped at the 20 largest, total stays true, and a root with no s
     assert.ok(!text.includes('null'), text);
     assert.match(text, /pid 100  \? 分/);
 });
+
+test('all parents already exited', () => {
+    const { spawnSync } = require('node:child_process');
+    const dead = spawnSync(process.execPath, ['-e', '0']).pid;
+    const why = [];
+    assert.deepEqual(browsers.owners([dead], (w) => why.push(w)), []);
+    assert.deepEqual(why, []);
+});
