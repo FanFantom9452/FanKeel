@@ -162,6 +162,7 @@ const PLAN_HEAD = [
   '# A plan', '',
   '**Goal:** one line, and a', 'second line of it.', '',
   '**Spec:** [design.md](design.md)', '',
+  '**Planned at:** 0123abc', '',
   '## Global Constraints', '', '- **No dependency may be added.**', '- four-space indent', '',
   '## Risks', '', '- none found', '',
   '## File structure', '', '| file | responsibility |', '|---|---|', '| `lib/a.js` | a |', '',

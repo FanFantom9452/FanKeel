@@ -194,6 +194,41 @@ function specPath(planFile, header) {
     return path.resolve(path.dirname(planFile), rel);
 }
 
+// The commit a plan was written against: `**Planned at:** <sha>` in its
+// header, 7 to 40 hex, backticks allowed. A plan's path:line references were
+// read at that commit, and other sessions keep committing to the same
+// checkout. Held of every plan dated on or after STAMP_FROM by its file name,
+// and of an undated one; a plan named for an earlier day predates the rule
+// (bench/add-feature's 2026-01-01 plan among them) and is left alone.
+const STAMP_FROM = '2026-11-14';
+const STAMP = /^\s*\*\*Planned at:\*\*\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
+
+function plannedAt(header) {
+    const m = STAMP.exec(String(header || ''));
+    return m ? m[1].toLowerCase() : null;
+}
+
+function stampFinding(planFile, header) {
+    const dated = /^(\d{4}-\d{2}-\d{2})-/.exec(path.basename(String(planFile)));
+    if (dated && dated[1] < STAMP_FROM) return null;
+    if (plannedAt(header)) return null;
+    return 'the plan header has no `**Planned at:** <sha>` line — the commit the plan was written against, 7 to 40 hex, so `brief` can name a task whose files moved since';
+}
+
+// The task's files git says changed between the plan's commit and HEAD.
+// `--name-only` is empty exactly when `--stat` is, and keeps whole paths
+// where `--stat` would elide them. No stamp, no repository, a sha git does
+// not know: [] — the brief goes out as it always did.
+function movedSince(root, sha, files) {
+    if (!sha || !files.length) return [];
+    try {
+        const out = execFileSync('git', ['-C', root, 'diff', '--name-only', sha + '..HEAD', '--', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    } catch (e) {
+        return [];
+    }
+}
+
 function readPlan(root, plan) {
     const file = path.resolve(root, plan);
     try {
@@ -625,8 +660,17 @@ function writeBrief(root, planOpt, n) {
             }
         }
     }
+    // A task whose files moved after the plan's commit: its line numbers may
+    // point at the wrong lines now, and the implementer is told before step 1.
+    const files = [...new Set([...task.modify, ...task.test, ...task.read].map(plantasks.barePath))];
+    const sha = plannedAt(header);
+    const moved = movedSince(root, sha, files);
+    const stale = moved.length
+        ? ['> **Changed since the plan was written** (`' + sha + '..HEAD`): ' + moved.map((f) => '`' + f + '`').join(', ') + ' — re-read them before trusting a line number in this brief.']
+        : [];
     const out = [
         '# Task ' + n + ' — ' + task.name,
+        ...stale,
         '',
         planOpt + ', Task ' + n + '. This file is your whole brief.',
         '',
@@ -855,6 +899,9 @@ function main(argv) {
         if (!/^##\s+Risks\s*$/m.test(header)) {
             lines.push('the plan header has no `## Risks` section — one bullet per thing that could make a task wrong, or `none found`');
         }
+        // And the commit it was written against, so `brief` can say what moved.
+        const stamp = stampFinding(file, header);
+        if (stamp) lines.push(stamp);
         if (!lines.length) return 'fankeel ledger — lint: clean';
         // Exit 1, so a gate that chains it stops here. The lines are the
         // report; nothing is summarised on their behalf.
