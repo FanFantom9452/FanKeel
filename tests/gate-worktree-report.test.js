@@ -48,7 +48,9 @@ test('a report written only in the worktree is copied to the main tree and the g
   const root = seed();
   report(path.join(root, WT, '.fankeel', 'build'));
   const main = path.join(root, '.fankeel', 'build', TASK, 'survey.md');
-  assert.equal(ask(root), '');
+  const out = JSON.parse(ask(root)).hookSpecificOutput;
+  assert.equal(out.permissionDecision, undefined);
+  assert.ok(out.updatedInput.questions[0].question.startsWith(QUESTIONS[0].question));
   assert.ok(fs.existsSync(main), 'survey.md now beside where await and the gate hook read');
 });
 
