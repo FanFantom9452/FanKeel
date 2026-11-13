@@ -149,6 +149,21 @@ test('add, note and backfill write the side file and one frontmatter line, and g
     assert.match(main(['find', 'github.com/mattpocock/skills', '--root', root]).text, /^  2026-09-24  docs\/03-decisions\/2026-09-24-skill-repos\.md$/m);
 });
 
+test('a corrupt side file stops gen, add and note with code 1 and is left as it was', () => {
+    const { root } = fixture();
+    const file = path.join(root, ...seen.SIDE.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const broken = '{"entries": [{"source": "x.com/a"';
+    fs.writeFileSync(file, broken);
+    const j = J + '2026-11-13-video-five-repos.md';
+    for (const argv of [['gen'], ['add', 'github.com/mattpocock/skills', '--judgement', j], ['note', 'github.com/mattpocock/skills', 'hi']]) {
+        const r = main(argv.concat('--root', root));
+        assert.equal(r.code, 1, argv[0]);
+        assert.match(r.text, /is not valid JSON/);
+        assert.equal(fs.readFileSync(file, 'utf8'), broken, argv[0] + ' left the file alone');
+    }
+});
+
 test('candidates names judgements with no sources: line by url, topic and the TikTok page', () => {
     const { root, put } = fixture();
     put(J + '2026-11-08-zed-delta-vs-fankeel.md', '---\njudged: 2026-11-08T03:43:14.433Z\n---\n\n# Zed Delta\n\n## Question\n\nhttps://zed.dev/blog/delta-public-beta and http://localhost:3000\n');

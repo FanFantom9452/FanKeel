@@ -121,12 +121,17 @@ function main(argv) {
     const o = parsed.values;
     const [cmd, ...rest] = parsed.positionals;
     const root = path.resolve(o.root || process.cwd());
-    if (cmd === 'gen') return gen(root, Boolean(o.check));
-    if (cmd === 'find') return find(root, rest.join(' '));
-    if (cmd === 'add') return add(root, rest[0], o);
-    if (cmd === 'note') return note(root, rest, o);
-    if (cmd === 'candidates') return candidates(root);
-    if (cmd === 'backfill') return backfill(root, rest[0], rest.slice(1));
+    try {
+        if (cmd === 'gen') return gen(root, Boolean(o.check));
+        if (cmd === 'find') return find(root, rest.join(' '));
+        if (cmd === 'add') return add(root, rest[0], o);
+        if (cmd === 'note') return note(root, rest, o);
+        if (cmd === 'candidates') return candidates(root);
+        if (cmd === 'backfill') return backfill(root, rest[0], rest.slice(1));
+    } catch (e) {
+        if (!e.side) throw e;
+        return { code: 1, text: seen.SIDE + ' is not valid JSON: ' + e.message + ' — fix or delete it' };
+    }
     return usage();
 }
 
