@@ -1,7 +1,7 @@
 ---
 label: flaky
-title: inject 髒檔測試偶發失敗
-description: inject.test.js「a file dirty before the task started is not claimed」整套測試中失敗一次；git 逾時會讓它通過，所以不是逾時。
+title: 測試｜inject 髒檔偶發紅
+description: 現在：inject.test.js 的「a file dirty before the task started is not claimed」（任務開始前就改過的檔，不算進這個任務）在整套測試裡失敗過一次，單獨跑都是綠的；git 逾時會讓它通過，所以不是逾時造成的。 缺什麼：那次沒留下錯誤訊息，原因查不到；10-16 在安靜的機器上連跑整套三次也沒重現。 不補會怎樣：整套偶爾會紅，每次都得重跑才知道是不是真的壞了，真正的原因一直藏著。
 state: watch
 group: 整套再紅一次
 timing: if: 整套測試再出現一次重跑不見的失敗
