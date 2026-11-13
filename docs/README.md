@@ -338,6 +338,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 「當初為什麼」改由 why.js 查（11-10）定了什麼：why.js 掃現行與歷史文件、ask 的 brief 與 git log，最新在前；判官回答在分支外時用兩題追問決定是否重問；放棄了什麼 | [03-decisions/2026-11-10-why-and-followup.md](03-decisions/2026-11-10-why-and-followup.md) — *decision* |
 | ask 回覆格式強制與 agent 花費顯示（11-11）定了什麼：record 印 reply 區塊由 Stop hook 查，判官不准整份讀檔，reader 回傳上限 3000 字，pane 印 ctx 峰值與金額，plan 寫手改 fankeel-planner；放棄了什麼 | [03-decisions/2026-11-11-ask-reply-agent-spend.md](03-decisions/2026-11-11-ask-reply-agent-spend.md) — *decision* |
 | plan 關卡交棒（11-11）定了什麼：plan 關卡的選項就是交棒，之後各站關卡與單題站內題走 (Recommended)，硬停不分在場排進收工清單，task.js stage 擋錯序換站；修訂 10-19、11-03、11-06；放棄了什麼 | [decisions/2026-11-11-plan-handover.md](03-decisions/2026-11-11-plan-handover.md) — *decision* |
+| TODO 條目讓人看懂缺口（11-13）定了什麼：標題「對象｜狀態」，description 三段式「現在／缺什麼／不補會怎樣」存在原本一行，gapOf 拆三段，todo.js new 與 todo-check 擋，station 面板畫三行；放棄了什麼 | [decisions/2026-11-13-todo-gap.md](03-decisions/2026-11-13-todo-gap.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -794,6 +795,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [人離開的流程：一個入口（11-05）：task.js away 一次預答現站起每站，硬停交給人，回來摘要三行](03-decisions/2026-11-05-away-entrance.md)
 - [人不在時硬停改排隊（11-06）：硬停 deny 並排隊附 description，回來 queued.sh 多選，worktree 內與暫存刪除不再硬停](03-decisions/2026-11-06-away-queue.md)
 - [plan 關卡交棒（11-11）：選交棒之後各站走 (Recommended)，硬停一律排隊，換站順序由 task.js stage 擋](03-decisions/2026-11-11-plan-handover.md)
+- [TODO 條目讓人看懂缺口（11-13）：標題「對象｜狀態」，description 三段式，todo-check 擋缺標記，station 面板畫三行](03-decisions/2026-11-13-todo-gap.md)
 - [bounded 以上開 worktree、合併後才升版（11-07）：profile worktree bounded，fk/ 分支不先升版，不走 GitHub PR](03-decisions/2026-11-07-worktree-bounded.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
@@ -986,6 +988,7 @@ is corrected by the next one, not by rewriting this.
 | 83 — 主控要不要從 Opus 5.5 改成 Fable 5.2（effort medium），花費會高多少 | [90-agent/judgements/2026-11-12-controller-fable-medium-cost.md](90-agent/judgements/2026-11-12-controller-fable-medium-cost.md) — *judged 2026-11-12, fable 5.2* |
 | 84 — 調查漏模組、設計不想使用者：問題出在哪個模型或哪條規則，該改什麼 | [90-agent/judgements/2026-11-12-design-ux-thinking-weak.md](90-agent/judgements/2026-11-12-design-ux-thinking-weak.md) — *judged 2026-11-12, fable 5.2* |
 | 85 — survey 漏模組：量漏、鄰居對帳、分站裁切、survey 改 opus 怎麼選 | [90-agent/judgements/2026-11-12-survey-module-miss.md](90-agent/judgements/2026-11-12-survey-module-miss.md) — *judged 2026-11-12, fable 5.2* |
+| 判官 brief 1：為什麼 gate 的 AskUserQuestion 還是被退，怎樣讓 model 一次寫對 | [90-agent/judgements/2026-11-13-gate-first-try.md](90-agent/judgements/2026-11-13-gate-first-try.md) — *judged 2026-11-13, fable 5.2* |
 
 ## The five scanners
 

@@ -1,7 +1,7 @@
 ---
 name: fankeel-init
 description: First-use onboarding for a project fankeel has not organised — its docs tree, raw data, TODO, directory tree, CLAUDE.md, memory and a sensitive-word list — one question at a time until the onboarding checks pass. Use when `task.js start` prints an `onboard:` line, or for /fankeel-init.
-version: 0.216.0
+version: 0.217.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: scripts/onboard.js, lib/onboard.js, agents/fankeel-init-scout.md, scripts/compact-window.js, hooks/compact.ts
@@ -179,7 +179,7 @@ Under a controlled survey, steps 3–9 write through a `fankeel:fankeel-implemen
   `TODO.md` is removed, its text stays in git), then
   `node <plugin>/scripts/todo-check.js --root <project>`. Every open entry it
   names `thin body` gets its body written from that line's history (`git log`
-  on the old `TODO.md` finds the commit that brought it in) in three parts: where it came from, what it should become, and a 「完成條件：」 line saying what counts as done. A
+  on the old `TODO.md` finds the commit that brought it in) in three parts: where it came from, what it should become, and a 「完成條件：」 line saying what counts as done. Its title is rewritten as `對象｜狀態` and its description as one plain-language line `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md) — a migrated entry has neither, and todo-check reports each as an error (`no gap`, `no bar title`) until it does. A
   `no reason` warning (text outside the
   migration template and its own description under 200 characters) needs a reason
   written by hand: a `## 為什麼還開著` section naming the

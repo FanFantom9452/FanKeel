@@ -2,7 +2,7 @@
 name: fankeel-audit
 description: Audit documentation against the code it describes — dead references, pages that stopped being true, two pages describing one thing, plans whose work has landed, orphans. Use for /fankeel-audit, "check the docs", "what is out of date", "文件審查", before a release, or when two documents disagree.
 argument-hint: "[--root <dir>] [--since <days>]"
-version: 0.216.0
+version: 0.217.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.js, scripts/memory-check.js
@@ -214,7 +214,7 @@ wrong. The row lists what actually happened to the code afterward — read the
 commit subjects it carries. One that already says it means to change this
 behaviour is the page's fix: bring the page in line with it. No commit says
 so, and the code itself is the suspect: leave the page alone and open a
-TODO entry (folder mode: `todo.js new --state decision --body <text>`, body: source, target, a 「完成條件：」 line; hand-written `TODO.md`: under `## Needs a decision`) naming what looks wrong, rather
+TODO entry (folder mode: `todo.js new --state decision --body <text>`, body: source, target, a 「完成條件：」 line; title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md); hand-written `TODO.md`: under `## Needs a decision`) naming what looks wrong, rather
 than rewriting the page to match a change nobody meant to make.
 
 So dispatch it: one reader per pair, **several in one response** so they run at

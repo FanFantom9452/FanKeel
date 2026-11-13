@@ -102,7 +102,8 @@ test('new and done write entry files and no TODO.md; new refuses a missing --bod
   const dir = project(true);
   lib.migrate(dir, NOW);
   assert.equal(fs.existsSync(path.join(dir, 'TODO.md')), false, 'migrate removed TODO.md');
-  const args = ['new', '--root', dir, '--label', 'eps', '--title', 'New one', '--description', 'a new entry', '--state', 'ready'];
+  const args = ['new', '--root', dir, '--label', 'eps', '--title', '條目｜新的一條',
+    '--description', '現在：a new entry. 缺什麼：nothing filed yet. 不補會怎樣：the test has nothing to close.', '--state', 'ready'];
   const bare = main(args, NOW);
   assert.equal(bare.ok, false);
   assert.match(bare.text, /--body <text> is required/);
@@ -219,13 +220,16 @@ test('new refuses an entry naming a path the tree does not have, and leaves no f
   fs.writeFileSync(path.join(dir, 'lib', 'here.js'), 'function here() {}\n');
   execFileSync('git', ['init', '-q'], { cwd: dir });
   execFileSync('git', ['add', '-A'], { cwd: dir });
+  const tick = (p) => String.fromCharCode(96) + p + String.fromCharCode(96);
   const base = ['new', '--root', dir, '--label', 'eps', '--state', 'ready', '--body', BODY];
-  const out = main(base.concat(['--title', 'Gone path', '--description', 'names `lib/gone.js`']), NOW);
+  const out = main(base.concat(['--title', '路徑｜已經不在',
+    '--description', '現在：names ' + tick('lib/gone.js') + ' 缺什麼：the file 不補會怎樣：a dead name']), NOW);
   assert.equal(out.ok, false, out.text);
   assert.match(out.text, /^fankeel todo: not filed/);
   assert.match(out.text, /gone: names lib\/gone\.js/);
   assert.equal(fs.existsSync(path.join(dir, 'docs', 'todo', 'eps-1.md')), false, 'the refused entry is not left on disk');
-  const ok = main(base.concat(['--title', 'Here path', '--description', 'names `lib/here.js`']), NOW);
+  const ok = main(base.concat(['--title', '路徑｜還在',
+    '--description', '現在：names ' + tick('lib/here.js') + ' 缺什麼：nothing 不補會怎樣：nothing']), NOW);
   assert.equal(ok.ok, true, ok.text);
 });
 

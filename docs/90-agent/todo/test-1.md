@@ -1,7 +1,7 @@
 ---
 label: test
-title: station-cli 測試偶爾逾時
-description: 整套測試偶爾跑出一個重跑就消失的失敗；10-10 深夜與 10-14 兩次紅的都是 station-cli 的「the first run scans once and records that it did」，候選改成它在忙碌機器上逾時 — [tests/station-cli.test.js](tests/station-cli.test.js).
+title: 測試｜整套偶有重跑就好的紅
+description: 現在：整套測試偶爾紅一條、重跑就消失，到 10-15 已記下八個不同的測試紅過，之後 reviewcheck、task-worktree 與 await 又各加進一條；最常紅的是 `tests/station-cli.test.js` 首次掃描那條，它的計時斷言（檢查跑多久的那幾行）10-16 到 10-21 已改過三次。缺什麼：其他紅過的測試沒查出原因，機器忙是候選，但沒證實。不補會怎樣：整套再紅時分不出是機器忙還是真的程式有錯，每次都要重跑才知道。
 state: watch
 link: tests/station-cli.test.js
 group: 整套再紅一次
@@ -17,7 +17,7 @@ stamp: 2026-11-07
 
 ## 為什麼還開著
 
-候選原因還在，`tests/todo-check-folder.test.js:225` 仍是 `copyFileSync(process.execPath`，在 Windows 約複製 80 MB 的 node 執行檔到 git.exe；fc59e8cf（2026-09-29）之後該測試沒再改，也沒有證據證明它就是那次紅燈，所以不能算已修。若整套再紅而單跑這個檔全綠，且那次耗時指向它，就改成不複製（hard link 或 stub 腳本）；完成的標準是 `npm test`（package.json 的 `node --test`）連續五次全綠，五次都不再出現重跑不見的失敗。
+候選原因還在，`tests/todo-check-folder.test.js:229` 仍是 `copyFileSync(process.execPath`，在 Windows 約複製 80 MB 的 node 執行檔到 git.exe；fc59e8cf（2026-09-29）之後該測試沒再改，也沒有證據證明它就是那次紅燈，所以不能算已修。若整套再紅而單跑這個檔全綠，且那次耗時指向它，就改成不複製（hard link 或 stub 腳本）；完成的標準是 `npm test`（package.json 的 `node --test`）連續五次全綠，五次都不再出現重跑不見的失敗。
 
 2026-10-10：事件又發生一次。第二輪盤點的 land 站跑整套測試，3936 過、1 失敗，紅的是 serve 測試檔裡「pid 在跑但 health 逾時算忙碌」那一條，不是 trackedIn 測試；同一個 commit 重跑整套 3937 全過，那個檔單獨跑三次都綠，兩次之間只改了 markdown。到這次為止紅過的是三個不同的測試，使用者選擇記下證據、繼續觀察。
 

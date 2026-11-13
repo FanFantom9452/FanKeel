@@ -1,7 +1,7 @@
 ---
 label: foreign
-title: 在別的專案跑一週，數崩壞
-description: 評審第六條：證據幾乎全來自這一個 repo；挑 KilnPC、RH（教授的專案）、EMU3000_Web、PaperResearcher、claude-kit 或 sec-test 其中之一用 fankeel 跑一週，再用 `scripts/sessions.js --breakdowns` 數崩壞 — [sessions.js](scripts/sessions.js).
+title: 別專案試跑｜等 RH 環境備妥
+description: 現在：fankeel 好不好用的證據幾乎全來自這一個 repo；數崩壞的量具已經有了，`scripts/sessions.js` --breakdowns 會數 verify 退回 build、沒到 land 就停下、hook 拒絕的操作、hook 逾時或出錯各幾次。 缺什麼：還沒有別的專案用 fankeel 跑滿一週；11-01 改選 RH（教授的專案），要先 clone、裝好 Lumos X 與 Remote X、設好 Datapath、從 NAS 同步資料才跑得起來。 不補會怎樣：不知道這套設計在別的 repo 上會崩幾次、哪一種最多。
 state: blocked
 link: scripts/sessions.js
 group: 在別的專案跑一週

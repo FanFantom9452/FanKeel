@@ -1,7 +1,7 @@
 ---
 label: pane
-title: monitor 與 workflow 清單
-description: Pane 列 monitor／workflow 要等引擎給每 tick 可問的背景清單 API
+title: Pane｜monitor、workflow 沒列
+description: 現在：Pane（`hooks/pane.ts` 畫的面板）只列背景 shell；monitor 在磁碟上沒有檔，workflow 的紀錄檔沒有狀態欄，唯一來源是每輪結束時的快照。 缺什麼：引擎提供隨時都能查的背景清單 API（程式介面），Pane 才能把兩者併進背景 shell 區。 不補會怎樣：硬做只能顯示每輪結束時的舊資料，半舊半新；不做則 monitor 和 workflow 跑的時候 Pane 上看不到。
 state: watch
 link: hooks/pane.ts
 group: 引擎開背景清單 API

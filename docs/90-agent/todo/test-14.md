@@ -1,7 +1,7 @@
 ---
 label: test
-title: 全套才紅的兩個測試
-description: station-chartroom.test.js:114 與 station-cli.test.js:248 只在全套負載下失敗
+title: 測試｜整套才紅的兩個測試偶發
+description: 現在：0.111.50 發版後整套連紅兩次，一次是 `tests/station-chartroom.test.js:114` 連不上伺服器（fetch failed），一次是 `tests/station-cli.test.js:248` 首次掃描 3377ms 超過門檻；兩個單獨跑都過，第三次整套才綠。缺什麼：只見過一次，分不出是測試寫法還是程式本身的問題，要等再紅時讀 TAP（測試的輸出紀錄）找原因。不補會怎樣：發版前整套可能又要多跑幾輪，chartroom 那條也沒有別的條目在追。
 state: watch
 link: tests/station-chartroom.test.js
 group: 全套 suite 再紅

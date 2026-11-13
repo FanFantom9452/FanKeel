@@ -16,6 +16,23 @@ const { checkFile } = require('./docs-check.js');
 const todo = require('../lib/todo.js');
 const { resolveRoot } = require('../lib/registry.js');
 
+// Why `new` refuses a description, or null when gapOf accepts it: the marker
+// missing, repeated or out of place, so the message says which one to fix.
+function gapRefusal(description) {
+    if (todo.gapOf(description)) return null;
+    const t = String(description || '').replace(/\s+/g, ' ').trim();
+    const head = 'fankeel todo: --description needs 現在：… 缺什麼：… 不補會怎樣：…, each once and in that order';
+    const count = (m) => t.split(m).length - 1;
+    const missing = todo.GAP_MARKERS.filter((m) => count(m) === 0);
+    if (missing.length) return head + ' — missing ' + missing.join(' ');
+    const twice = todo.GAP_MARKERS.filter((m) => count(m) > 1);
+    if (twice.length) return head + ' — more than once: ' + twice.join(' ');
+    const order = todo.GAP_MARKERS.slice().sort((a, b) => t.indexOf(a) - t.indexOf(b));
+    if (order.join(' ') !== todo.GAP_MARKERS.join(' ')) return head + ' — out of order: ' + order.join(' ');
+    if (!t.startsWith(todo.GAP_MARKERS[0])) return head + ' — text before ' + todo.GAP_MARKERS[0];
+    return head + ' — a part is empty';
+}
+
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id]',
     '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
@@ -53,6 +70,14 @@ function main(argv, now) {
             if ((state === 'ready' || state === 'decision') && !todo.hasDoneLine(body)) {
                 return { text: 'fankeel todo: a ' + state + ' entry\'s --body needs a line beginning 完成條件： — what counts as done,'
                     + ' so the entry can be closed on evidence', ok: false };
+            }
+            // todo-gap §2: every state, after the body — the description is
+            // 現在：… 缺什麼：… 不補會怎樣：…, the title 對象｜狀態.
+            const gapSaid = gapRefusal(str('description'));
+            if (gapSaid) return { text: gapSaid, ok: false };
+            if (!todo.barTitle(str('title'))) {
+                return { text: 'fankeel todo: --title is 對象｜狀態 — one full-width ｜ with text on both sides, not "'
+                    + str('title') + '"', ok: false };
             }
             const made = todo.add(root, {
                 id: str('id'), label: str('label'), title: str('title'), description: str('description'), state,

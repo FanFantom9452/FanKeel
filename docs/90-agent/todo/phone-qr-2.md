@@ -1,7 +1,7 @@
 ---
 label: phone-qr
-title: 在真的 iPhone 上驗證配對 QR
-description: iPhone 相機取景框用 jsQR 後備解碼器掃電腦上的配對 QR，要在真機上確認
+title: iPhone 配對｜真機還沒掃過 QR
+description: 現在：iPhone 用 jsQR（網頁用的 QR 解碼程式）掃電腦上配對 QR 的程式碼已落地，單元測試都過，但沒有人在真的 iPhone 上掃過。 缺什麼：用 iPhone Safari 開手機頁對著配對 QR，確認取景框出現、掃得出配對網址並完成配對，手動輸入 8 碼也還能用。 不補會怎樣：iPhone 能不能用相機配對沒人確認，phone-qr-1 也一直不能關。
 state: watch
 group: iPhone 真機配對
 timing: if: 使用者手邊有 iPhone，可以掃電腦上的配對 QR

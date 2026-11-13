@@ -15,19 +15,19 @@ const { skillFiles, main } = require('../scripts/input-check.js');
 // it is a decision, made by raising it here. One per skill: a shared fallback
 // let the smallest skill grow fifteen-fold unnoticed.
 const CAPS = {
-    'fankeel': 38200, // measured after the 2026-11-08 slim moves (skill-slim-detail-design)
-    'fankeel-build': 43900, // raised by the ## 共用介面 table in the split-plan paragraph (11-12 todo-batch C)
+    'fankeel': 38400, // measured after the 2026-11-08 slim moves (skill-slim-detail-design); raised by the TODO title format line (11-13 todo-gap)
+    'fankeel-build': 44000, // raised by the ## 共用介面 table in the split-plan paragraph (11-12 todo-batch C), then the TODO title and description format in the new-ask route (11-13 todo-gap)
     'fankeel-survey': 26600,// raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3), then the nature: bullet (11-10 design-rules-by-nature), then the why.js line in the history lens (11-10 why-and-followup)
-    'fankeel-land': 27800,// raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit), then the worktree land order (11-13 todo-patrol-three)
+    'fankeel-land': 28000,// raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit), then the worktree land order (11-13 todo-patrol-three), then the TODO title format line (11-13 todo-gap)
     'fankeel-audit': 20800, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows)
     'fankeel-plan': 21600, // raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C)
     'fankeel-verify': 18700,
     'fankeel-design': 17900, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use)
-    'fankeel-init': 13700,
+    'fankeel-init': 14000, // raised by the TODO title format line (11-13 todo-gap)
     'fankeel-ask': 8750, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol)
     'fankeel-explain': 4700,
     'fankeel-weekly': 10900,
-    'fankeel-retro-all': 5300, // raised by the rewrite-cause paragraph and report line (11-13 retro-1)
+    'fankeel-retro-all': 5400, // raised by the rewrite-cause paragraph and report line (11-13 retro-1)
     'fankeel-upgrade': 2100,
     'fankeel-phone': 1000,
     'fankeel-station': 1600,

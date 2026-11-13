@@ -1,7 +1,7 @@
 ---
 label: phone-qr
-title: iPhone 掃配對 QR
-description: iPhone 無法用相機掃配對 QR,只能手動輸入 8 碼
+title: iPhone 配對｜等真機驗證才關
+description: 現在：iPhone 的 Safari 預設沒有 BarcodeDetector（瀏覽器內建的條碼辨識），原本只能手動輸入 8 碼配對；2026-11-06 已補上：沒有它時改用 jsQR（網頁用的 QR 解碼程式）讀相機畫面，單元測試過。 缺什麼：在真的 iPhone 上掃過一次，這件事由 phone-qr-2 追。 不補會怎樣：iPhone 相機掃不掃得出配對 QR 沒人確認，這條也一直關不掉。
 state: blocked
 group: iPhone 真機配對驗證
 timing: after: 在真的 iPhone 上驗證配對 QR（另一條 Watch）做完

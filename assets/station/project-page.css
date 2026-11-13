@@ -66,6 +66,15 @@
 .tr-cd{font-size:12.5px;line-height:1.5;color:var(--ink2);max-width:72ch}
 .tr-due{font:12px var(--f-mono);color:var(--muted);white-space:nowrap}
 .tr-due.soon{color:var(--signal-ink);font-weight:700}
+/* The three-part gap under a TODO title (project-page.js gapHtml; mockup
+   .fankeel/build/2026-11-13-todo-gap/mockup.html): markers faint, the cost row bold. */
+.tg{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 8px;margin:4px 0;max-width:72ch}
+.tg-r{display:contents}
+.tg dt{font-size:12px;line-height:1.75;color:var(--muted);white-space:nowrap}
+.tg dd{margin:0;min-width:0;font-size:12.5px;line-height:1.75;color:var(--ink2);overflow-wrap:anywhere}
+.tg-risk dd{color:var(--ink);font-weight:600}
+.tg code{font:12px var(--f-mono);padding:0 4px;border-radius:4px;background:var(--inset);color:var(--ink);overflow-wrap:anywhere}
+.tr-lb{flex-shrink:0}
 
 .pl-l{list-style:none;margin:8px 0 0;padding:0}
 .pl-l li+li{border-top:1px solid var(--rule)}
@@ -81,4 +90,8 @@
   .ph-now,.ph-facts{grid-column:1/-1}
   .ph-facts{flex-wrap:wrap;gap:4px 22px;white-space:normal}
   .ptd-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tr{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .tr-lb{grid-column:1;grid-row:1}
+  .tr-tx{grid-column:1/-1;grid-row:2}
+  .tr>span:last-child{grid-column:2;grid-row:1}
 }

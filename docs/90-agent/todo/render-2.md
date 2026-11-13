@@ -1,7 +1,7 @@
 ---
 label: render
-title: 本地模型篩渲染審查
-description: 本地判斷模型當渲染審查前的篩子：moondream2（`ollama run moondream`）判畫面是否正常、UI-TARS 驅動頁面；兩者都沒在本機試過，Jev 是雲端不吃圖 — [agents/fankeel-render-reviewer.md](agents/fankeel-render-reviewer.md).
+title: 渲染審查｜UI-TARS 還沒試成
+description: 現在：想用本機模型在渲染審查（看截圖判畫面正不正常）前先篩一輪；2026-09-28 試過 moondream，壞圖五張只抓到一張，不夠用；UI-TARS 下載時被擋，一題都沒問到。 缺什麼：換一條拉得到 UI-TARS 的路，並讓試跑腳本 judge.sh 能把模型當參數，現在它寫死 moondream。 不補會怎樣：渲染審查一直全靠 sonnet；花費成瓶頸或要離線跑時，沒有替代可用。
 state: watch
 link: agents/fankeel-render-reviewer.md
 group: sonnet 花費成瓶頸或要離線

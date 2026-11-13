@@ -1,9 +1,9 @@
 ---
 label: test
-title: 並行測試撞 Windows 認可上限
-description: 兩組完整測試同時跑會撞 Windows 認可上限，特徵已寫進 README.md；剩 3 項沒有 stderr 的失敗未證實 — [README.md](README.md).
+title: 測試｜三個失敗原因未查明
+description: 現在：兩組完整測試同時跑會用光 Windows 的認可量（系統能承諾的虛擬記憶體總量），崩潰特徵 `VirtualAlloc failed`、0xC0000409、0xC000012D 已寫進 `docs/01-guide/development.md` 與 `docs/01-guide/troubleshooting.md`。缺什麼：另有三項失敗沒留下錯誤輸出（stderr），在 docs-audit、render-cli、tracked 三個測試檔，多半也是記憶體不足，但沒證實。不補會怎樣：這三項之後單跑整套時再紅，分不出是記憶體還是程式真的有錯。
 state: watch
-link: README.md
+link: docs/01-guide/development.md
 group: 認可量耗盡再發生
 timing: if: 整套測試再出現 VirtualAlloc failed、0xC0000409 或 0xC000012D
 stamp: 2026-11-07
@@ -19,6 +19,6 @@ stamp: 2026-11-07
 
 未證實的三項（沒有 stderr，多半也是記憶體）：tests/docs-audit.test.js:123 的 git exit 128、tests/render-cli.test.js:151 的 Chrome exit 1、tests/tracked.test.js:63『fanout is the same answer whatever the width』的 git fallback。
 
-要做成：這三項在整套測試單跑時再失敗，就各自查原因；特徵本身 README 已點名。
+要做成：這三項在整套測試單跑時再失敗，就各自查原因；特徵本身 docs/01-guide/development.md 已點名。
 
-完成條件：三項各自查出原因並在 README.md 點名，或確認不再出現後關掉此條。
+完成條件：三項各自查出原因並在 docs/01-guide/development.md 點名，或確認不再出現後關掉此條。

@@ -1,6 +1,6 @@
 ---
-title: 多目標交付要不要 compiler
-description: 多目標交付要不要 compiler：SEPIA 用 symlink 支援四平台；hook 對等只查過 Gemini CLI `BeforeAgent` 與 Codex CLI `UserPromptSubmit` 兩個 — [簡報 §2.7](docs/90-agent/reference/improvement-brief.md#27-多平台交付sepia-的做法便宜得多).
+title: 多平台交付｜等第二平台再定
+description: 現在：簡報比較過兩種把 fankeel 交付到多個 host（像 Gemini CLI、Codex CLI 這類跑 agent 的程式）的做法：caveman 用 compile.mjs 編出各平台的檔，SEPIA 用 symlink（檔案捷徑）支援四個平台。 缺什麼：要走 compiler、實體複製加 CI 比對，還是 symlink，還沒決定；hook（在固定時機自動跑的腳本）在別的 host 有沒有對應的，只查過 Gemini CLI 的 BeforeAgent 與 Codex CLI 的 UserPromptSubmit 兩個。 不補會怎樣：第二個 host 的使用者出現時沒有現成做法，而且 Windows 上的 symlink 只會變成 18 bytes 的純文字檔，照搬 SEPIA 行不通。
 state: watch
 link: docs/90-agent/reference/improvement-brief.md
 group: 第二個平台的使用者

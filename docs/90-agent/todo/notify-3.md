@@ -1,7 +1,7 @@
 ---
 label: notify
-title: 通知做回來，不走第三方
-description: 2026-10-26 拔掉 ntfy.sh 後手機在 gate 時收不到通知；等有不靠第三方服務的送法再做回來，標題放第一題的 question
+title: 通知｜gate 開出時手機收不到
+description: 現在：2026-10-26 拔掉 ntfy.sh（第三方推播服務）後，程式裡已沒有任何手機推播，gate（等使用者回答的關卡）開出時手機收不到通知。 缺什麼：一條不靠第三方服務的送法，例如經 Tailscale 由本機 station 推給已配對的手機頁；ntfy 自架在 iOS 仍要經 ntfy.sh，不算。 不補會怎樣：人不在電腦前時，不會知道有關卡在等自己回答。
 state: watch
 link: tests/notify-gone-lib.test.js
 group: 通知做回來

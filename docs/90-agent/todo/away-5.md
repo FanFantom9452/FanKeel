@@ -1,7 +1,7 @@
 ---
 label: away
-title: 確認 auto mode 硬停實測
-description: 找出或補做真實 auto mode 下硬停 decider 的實測並記錄結果
+title: auto mode 硬停｜沒實測紀錄
+description: 現在：在 auto mode（不必每步確認的自動模式）下，`lib/guard.js` 的 decider（決定要不要硬停、等人回答的判斷）有沒有真的實測過，目前不確定；使用者已決定不主動去跑。 缺什麼：一份實測紀錄，可能在 task-20261104T200130 的紀錄或 away-1 那張條目裡，找不到就要實跑一次。 不補會怎樣：沒辦法確定真實 auto mode 下硬停會照設計發生；等有人真的遇到硬停，再拿那次紀錄對照 decider。
 state: watch
 link: lib/guard.js
 group: auto mode 硬停

@@ -1,7 +1,7 @@
 ---
 label: ponytail
-title: Ponytail 5.3.2 比較與借鏡
-description: 四個候選暫無對應問題；比較表留此備查，有問題對上再收
+title: Ponytail 借鏡｜兩項還沒收
+description: 現在：拿 Ponytail（拿來和 FanKeel 比對的另一套工具）4.9.0 到 5.3.2 做比較，挑出四個可借的做法；跨組編號和解除安裝腳本已做成，符號地圖評估後先不做，成對基準還沒決定。 缺什麼：使用者挑出還要收的項目，各自拆成可以開工的條目。 不補會怎樣：剩下兩項繼續擱著，要等 reviewer 回報難以逐條指認、或解除安裝後有殘留時，才回頭翻這張比較表。
 state: watch
 link: agents/fankeel-reviewer.md
 group: 下一個 Ponytail 借鏡出現

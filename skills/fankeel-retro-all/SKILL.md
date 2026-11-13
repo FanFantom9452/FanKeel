@@ -1,7 +1,7 @@
 ---
 name: fankeel-retro-all
 description: Review every exported session bundle for problems that recur across tasks — this machine's and other users' — and propose skill, agent or stage-rule edits only for what recurs. Use for /fankeel-retro-all, "跑全部 retro", "回顧所有 session", or after importing a retro ZIP another user sent back.
-version: 0.216.0
+version: 0.217.0
 status: current
 last_verified: 2026-11-13
 source_of_truth: scripts/record.js, agents/fankeel-retro.md
@@ -74,7 +74,7 @@ Pipe the report to `node <plugin>/scripts/record.js retro --cross`, which files
 it as its own section of the month's records file; keep the `#x-<date>` anchor
 it prints. Ask with `AskUserQuestion`: approve the hunks, which go to one
 `fankeel:fankeel-fixer` per file; turn the `backlog:` lines into TODO entries
-with `todo.js new --state decision` (body ends 「完成條件：」 line); 匯出 ZIP 回傳; or neither. Nothing is
+with `todo.js new --state decision` (body ends 「完成條件：」 line; title `對象｜狀態`, description `現在：… 缺什麼：… 不補會怎樣：…`, per [reference/todo.md](../../docs/90-agent/reference/todo.md)); 匯出 ZIP 回傳; or neither. Nothing is
 applied before the answer.
 
 On 匯出 ZIP 回傳, one more `AskUserQuestion` with `multiSelect: true` and

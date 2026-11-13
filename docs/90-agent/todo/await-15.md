@@ -1,7 +1,7 @@
 ---
 label: await
-title: await 測試偶發紅
-description: await 測試檔第 547 行的 land 閘門頁測試在全套中紅過一次，單跑與 127 次壓測都綠
+title: 測試｜await 閘門頁偶發紅
+description: 現在：await 測試檔裡檢查 land（收尾）階段交接時會印出閘門分頁的那條測試，2026-10-25 在全套測試中紅過一次，單獨重跑是綠的，之後連跑 127 次也都綠。 缺什麼：原因不明，當時的錯誤輸出已經被覆蓋，沒有留下可查的訊息。 不補會怎樣：它可能哪天又紅，讓全套結果不可信；再紅時要先存下 suite.tap（全套測試的結果檔）裡的錯誤訊息，再找原因。
 state: watch
 group: await 偶發紅
 timing: if: await 測試檔的閘門頁測試在全套再紅

@@ -55,6 +55,7 @@ const { PATHISH, lineCount } = require('./docs-check.js');
 const {
     SECTIONS, TIMED, RETIRED, STALE_DAYS, REREAD_DAYS, MAX_TITLE_WIDTH, completionsPage,
     DATE, conditionAt, mmdd, linksIn, entries, timings, STATES, ID, ISO, folderOf, load, MIN_BODY_CHARS, bodyChars,
+    gapOf, barTitle,
 } = require('../lib/todo.js');
 
 const CONDITIONS = { Blocked: ['on', 'after', 'upstream'], Watch: ['if'] };
@@ -307,6 +308,15 @@ function folderProblems(base, folder, loaded, disk) {
             warn(e.file, 'long title', width(e.title) + ' columns, cap is ' + MAX_TITLE_WIDTH + ' — a CJK character counts two.');
         }
         if (!e.description) on(e.file, 'no description', 'the description is the line the index shows.');
+        // The line the user reads is the gap: what is there now, what is missing,
+        // what it costs to leave it (2026-11-13, docs/99-archive/2026-11-13-todo-gap-design.md §2).
+        // A done entry is history and keeps whatever it was written with.
+        if (e.state !== 'done' && gapOf(e.description || '') === null) {
+            on(e.file, 'no gap', 'the description needs 現在：… 缺什麼：… 不補會怎樣：…, each once and in that order.');
+        }
+        if (e.state !== 'done' && !barTitle(e.title || '')) {
+            on(e.file, 'no bar title', 'the title is 對象｜狀態 — one full-width ｜ with text on both sides.');
+        }
         if (e.state !== 'done' && bodyChars(e.body) < MIN_BODY_CHARS) {
             warn(e.file, 'thin body', bodyChars(e.body) + ' characters, at least ' + MIN_BODY_CHARS + ' — where it came from'
                 + ' (an incident, a session or a sha), what it should become, and what counts as done.');
