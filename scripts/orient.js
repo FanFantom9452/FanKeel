@@ -544,7 +544,9 @@ function todoBlock(dir, now) {
         lines.push('  Needs a decision ' + needsCount + ' — newest ' + shown.length
             + ' by last edit, offer these:');
         for (const e of shown) {
-            const t = (folder ? '[' + e.id + '] ' : '') + e.text.replace(/\s+/g, ' ').trim();
+            // Folder mode names an entry the way Ready does, `[id] title`; the
+            // title is the 對象｜狀態 line written to be read here (todo-gap §3).
+            const t = (folder ? '[' + e.id + '] ' + (e.title || e.text) : e.text).replace(/\s+/g, ' ').trim();
             lines.push('    ' + (t.length > TODO_ENTRY_WIDTH ? t.slice(0, TODO_ENTRY_WIDTH - 1) + '…' : t));
         }
         const more = needsCount - shown.length;
