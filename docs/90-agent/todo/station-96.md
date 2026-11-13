@@ -1,7 +1,7 @@
 ---
 label: station
 title: station｜四項沒在瀏覽器看過
-description: 現在：station 的任務卡分頁、按 Esc 退出鑽入（點進細節後回上一層）、412 寬手機畫面的麵包屑（頂端的路徑列）、pele 拖曳平移關掉後的還原，四項都沒在真瀏覽器看過，其中後三項只有測試檔測過。缺什麼：後三項拍圖的格子已加進 `.fankeel/render.json`，但 verify 不跑 @slow 的真瀏覽器格，所以三項都還沒有截圖；任務卡分頁連格子都沒有。不補會怎樣：這幾處在真瀏覽器上壞了不會有人知道，要等使用者自己點到才發現。
+description: 現在：station 的任務卡分頁、按 Esc 退出鑽入（點進細節後回上一層）、412 寬手機畫面的麵包屑（頂端的路徑列）、pele 拖曳平移關掉後的還原，四項都沒在真瀏覽器看過，其中後三項只有測試檔測過。缺什麼：四項拍圖的格子都已加進 `.fankeel/render.json`（任務卡分頁是 `s-card`），但 verify 不跑 @slow 的真瀏覽器格，所以四項都還沒有截圖。不補會怎樣：這幾處在真瀏覽器上壞了不會有人知道，要等使用者自己點到才發現。
 state: ready
 link: assets/station/diagram.js
 ---

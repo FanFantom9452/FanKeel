@@ -1,7 +1,7 @@
 ---
 label: stage-agents
 title: 權限｜auto 模式偶爾擋下寫檔
-description: 現在：寫 .fankeel/build/ 的放行規則 Edit(/.fankeel/build/**) 已在設定檔裡，10-10 用 `claude --debug`（印出內部判定過程的除錯模式）實測，規則有讀到、寫入成功。缺什麼：10-08 規則涵蓋的路徑仍回 no verdict（判定器沒給答案，寫入被擋），10-14 又在 docs/90-agent/todo/ 的編輯上回 no verdict，那次沒開 debug，不知道卡在哪一步。不補會怎樣：no verdict 再發生時仍查不出判定走到哪一步，只能手動切成 accept edits（使用者放行編輯的模式）才寫得進去。
+description: 現在：寫 `.fankeel/build/` 的放行規則 Edit(/.fankeel/build/**) 已在設定檔裡，10-10 用 `claude --debug`（印出內部判定過程的除錯模式）實測，規則有讀到、寫入成功。缺什麼：10-08 規則涵蓋的路徑仍回 no verdict（判定器沒給答案，寫入被擋），10-14 又在 `docs/90-agent/todo/` 的編輯上回 no verdict，那次沒開 debug，不知道卡在哪一步。不補會怎樣：no verdict 再發生時仍查不出判定走到哪一步，只能手動切成 accept edits（使用者放行編輯的模式）才寫得進去。
 state: watch
 link: docs/90-agent/reference/subagents.md
 group: 放行規則有沒有效

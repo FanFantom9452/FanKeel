@@ -1,6 +1,6 @@
 ---
 title: station 圖｜gate 標記未實測
-description: 現在：docs 閱讀框裡的 mermaid 圖（用文字畫的流程圖）可以拖拉，已在真的 station 上拍到拖拉前後的截圖。 缺什麼：第 2 步還沒做：沒有人在真的 gate 頁（使用者作答的網頁）上標記 node 並送出，看答案檔有沒有「標記：」那一行、hooks/gate.js（收答案的腳本）有沒有收到。 不補會怎樣：gate 頁的標記只在假 DOM（測試用的模擬網頁）上測過，真的標記時答案有沒有送到，目前沒有任何證據。
+description: 現在：docs 閱讀框裡的 mermaid 圖（用文字畫的流程圖）可以拖拉，已在真的 station 上拍到拖拉前後的截圖。 缺什麼：第 2 步還沒做：沒有人在真的 gate 頁（使用者作答的網頁）上標記 node 並送出，看答案檔有沒有「標記：」那一行、`hooks/gate.js`（收答案的腳本）有沒有收到。 不補會怎樣：gate 頁的標記只在假 DOM（測試用的模擬網頁）上測過，真的標記時答案有沒有送到，目前沒有任何證據。
 state: watch
 group: 真 gate 上有人標記
 timing: if: 有人在真 gate 頁上標記 node 並送出

@@ -1,9 +1,9 @@
 ---
 label: test
 title: 測試｜三個失敗原因未查明
-description: 現在：兩組完整測試同時跑會用光 Windows 的認可量（系統能承諾的虛擬記憶體總量），崩潰特徵 `VirtualAlloc failed`、0xC0000409、0xC000012D 已寫進 README.md。缺什麼：另有三項失敗沒留下錯誤輸出（stderr），在 docs-audit、render-cli、tracked 三個測試檔，多半也是記憶體不足，但沒證實。不補會怎樣：這三項之後單跑整套時再紅，分不出是記憶體還是程式真的有錯。
+description: 現在：兩組完整測試同時跑會用光 Windows 的認可量（系統能承諾的虛擬記憶體總量），崩潰特徵 `VirtualAlloc failed`、0xC0000409、0xC000012D 已寫進 `docs/01-guide/development.md` 與 `docs/01-guide/troubleshooting.md`。缺什麼：另有三項失敗沒留下錯誤輸出（stderr），在 docs-audit、render-cli、tracked 三個測試檔，多半也是記憶體不足，但沒證實。不補會怎樣：這三項之後單跑整套時再紅，分不出是記憶體還是程式真的有錯。
 state: watch
-link: README.md
+link: docs/01-guide/development.md
 group: 認可量耗盡再發生
 timing: if: 整套測試再出現 VirtualAlloc failed、0xC0000409 或 0xC000012D
 stamp: 2026-11-07

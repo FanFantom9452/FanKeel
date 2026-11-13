@@ -17,7 +17,7 @@ Index: [2026-11-13-todo-gap-index.md](2026-11-13-todo-gap-index.md)，本組是 
 - 標題上限 `MAX_TITLE_WIDTH` = 28 欄（lib/todo.js:108），用 `width`（lib/handoff.js，lib/todo.js:21 引入、:513 檢查）量，CJK 與全形字一字 2 欄；全形直線 `｜`（U+FF5C）也算 2 欄。
 - commit 訊息格式：`^(chore|docs|feat|fix|merge|test)(\([^)]+\))?:`。
 - 只改 `title:` 和 `description:` 兩行；`label`、`state`、`link`、`group`、`timing`、`stamp` 與本文一個字都不動（index `## 改寫規則`）。
-- description 是一行，三個標記 `現在：`、`缺什麼：`、`不補會怎樣：` 照順序各一次（`GAP_MARKERS`，A 組）；結尾不加 ` — [連結](路徑)`，連結已在 `link` 欄。
+- description 是一行，三個標記 `現在：`、`缺什麼：`、`不補會怎樣：` 照順序各一次（`GAP_MARKERS`，A 組）；結尾不加 ` — markdown 連結`，連結已在 `link` 欄。
 - frontmatter 讀值時會剝掉開頭與結尾的 `"`、`'`（lib/docs.js:421），所以新的兩行都不以引號開頭或結尾。
 - 內容只取自條目自己的本文；本文沒說的不寫。
 

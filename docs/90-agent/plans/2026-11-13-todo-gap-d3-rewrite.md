@@ -17,7 +17,7 @@ last_verified: 2026-11-13
 - 標題上限 `MAX_TITLE_WIDTH` 28 欄（lib/todo.js:108），CJK 或全形字一字算 2 欄，量法是 `width`（lib/handoff.js，lib/todo.js:21 引入）；全形直線 `｜`（U+FF5C）也算 2 欄。
 - commit 訊息符合 `^(chore|docs|feat|fix|merge|test)(\([^)]+\))?:`。
 - 只改 `title:` 與 `description:` 兩行；`label`、`state`、`link`、`group`、`timing`、`stamp`、`done` 與本文一個字都不動（索引 `## 改寫規則`）。
-- description 是一行，三個標記 `現在：`、`缺什麼：`、`不補會怎樣：` 照順序各出現一次，開頭就是 `現在：`（`gapOf` 的形狀，索引 `## 共用介面`）；結尾不放 ` — [連結](路徑)`。
+- description 是一行，三個標記 `現在：`、`缺什麼：`、`不補會怎樣：` 照順序各出現一次，開頭就是 `現在：`（`gapOf` 的形狀，索引 `## 共用介面`）；結尾不放 ` — markdown 連結`。
 - 條目檔由 `lib/todo.js` 的 `parse`（lib/todo.js:349）讀，`serialize`（lib/todo.js:362）寫成 `key: value` 一行一欄；改寫保持一欄一行，不換行。
 - 不新增相依（package.json 無 dependencies 可加）。
 

@@ -16,7 +16,7 @@ last_verified: 2026-11-13
 
 - 標題 28 欄上限，CJK 一字算 2 欄：`MAX_TITLE_WIDTH = 28`（lib/todo.js:108），欄數由 `width`（lib/handoff.js，lib/todo.js:21 引入）計。
 - 標題恰好一個全形直線 `｜`（U+FF5C），兩邊都有字（索引 `## 共用介面` 的 `barTitle`）。
-- description 開頭是 `現在：`，`現在：`、`缺什麼：`、`不補會怎樣：` 各恰好一次、照順序、三段都不空（索引 `## 共用介面` 的 `gapOf`）。三段合計約 80 到 150 個中文字，白話，程式名詞後面接白話說明，結尾不放 ` — [連結](路徑)`（索引 `## 改寫規則`）。
+- description 開頭是 `現在：`，`現在：`、`缺什麼：`、`不補會怎樣：` 各恰好一次、照順序、三段都不空（索引 `## 共用介面` 的 `gapOf`）。三段合計約 80 到 150 個中文字，白話，程式名詞後面接白話說明，結尾不放 ` — markdown 連結`（索引 `## 改寫規則`）。
 - 內容只取自條目本文；只改 `title:` 和 `description:` 兩行，本文和其他欄位一個字都不動（索引 `## 改寫規則`，spec §5）。entry-1 與 entry-4 沒有 `label:` 行，維持沒有。
 - frontmatter 每個欄位一行：`serialize` 把值裡的空白壓成一格寫成一行（lib/todo.js:362-367），所以 description 必須是單行。下面九組兩行都已用 `parse` 實際讀回，title 與 description 與寫入的字串完全相同。
 - commit 訊息格式：`^(chore|docs|feat|fix|merge|test)(\([^)]+\))?:`（.fankeel/profile.json:24 `commit.format`）。

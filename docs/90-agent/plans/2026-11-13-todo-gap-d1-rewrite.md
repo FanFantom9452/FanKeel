@@ -16,7 +16,7 @@ last_verified: 2026-11-13
 
 - 標題上限 `MAX_TITLE_WIDTH = 28` 欄（lib/todo.js:108），寬度由 lib/handoff.js 的 `width` 計算，CJK 與全形字元（含 `｜`、`，`）一字算 2 欄。
 - 標題恰好一個全形直線 `｜`（U+FF5C），兩邊都有字（`barTitle`，索引 `## 共用介面`）。
-- description 是一行 `現在：… 缺什麼：… 不補會怎樣：…`，三個標記各出現一次、照順序、每段非空（`gapOf`，索引 `## 共用介面`）；三段合計約 80 到 150 個中文字；結尾不放 ` — [連結](路徑)`。
+- description 是一行 `現在：… 缺什麼：… 不補會怎樣：…`，三個標記各出現一次、照順序、每段非空（`gapOf`，索引 `## 共用介面`）；三段合計約 80 到 150 個中文字；結尾不放 ` — markdown 連結`。
 - 只改 `title:` 與 `description:` 兩行；`label`、`state`、`link`、`group`、`timing`、`stamp` 與本文一個字都不動，行尾格式照原檔。
 - commit 訊息符合 `^(chore|docs|feat|fix|merge|test)(\([^)]+\))?:`。
 - implementer 只跑本任務的檢查指令，不跑全套測試。
