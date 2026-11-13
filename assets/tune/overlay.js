@@ -1106,7 +1106,8 @@
     // assistant do not reach the page's shortcut handlers.
     window.addEventListener('keydown', function (ev) {
         if (textBox && ev.target === textBox) {
-            if (ev.key === 'Enter') {
+            // Enter that ends an IME composition picks the characters; it must not put the text.
+            if (ev.key === 'Enter' && !(ev.isComposing || ev.keyCode === 229)) {
                 ev.preventDefault();
                 putText(true);
             } else if (ev.key === 'Escape') {

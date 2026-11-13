@@ -1236,7 +1236,7 @@
             var n = Math.max(jumpList.length, 1);
             jumpOn = (jumpOn + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
             jumpDraw();
-        } else if (e.key === 'Enter' && jumpList[jumpOn]) {
+        } else if (e.key === 'Enter' && !(e.isComposing || e.keyCode === 229) && jumpList[jumpOn]) {
             e.preventDefault();
             w.location.href = focusHref(jumpList[jumpOn].id, jumpList[jumpOn].stage, Boolean(S.serve));
         } else if (e.key === 'Escape') {
@@ -1683,8 +1683,9 @@
             return;
         }
         // Enter on nothing picked keeps what the box did before: the filter
-        // stays on the page underneath, the popover gets out of its way.
-        if (e.key === 'Enter' && open) {
+        // stays on the page underneath, the popover gets out of its way. An
+        // Enter that ends an IME composition picks the characters, not a row.
+        if (e.key === 'Enter' && open && !(e.isComposing || e.keyCode === 229)) {
             e.preventDefault();
             var pick = qAt >= 0 ? qPop.querySelectorAll('[data-qi]')[qAt] : null;
             qClose();
@@ -1710,7 +1711,7 @@
                 if (rto) rto.focus();
                 return;
             }
-            if (e.key === 'Enter' && e.target.hasAttribute('data-pickq') && ropts[0]) { e.preventDefault(); ropts[0].click(); return; }
+            if (e.key === 'Enter' && !(e.isComposing || e.keyCode === 229) && e.target.hasAttribute('data-pickq') && ropts[0]) { e.preventDefault(); ropts[0].click(); return; }
         }
         var lgk = route.view === 'days' && e.target.closest ? e.target.closest('.legend [data-key], .legend [data-rest]') : null;
         if (lgk && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); w.FK_DAYS.toggle(lgk); return; }

@@ -715,7 +715,7 @@
             inp.setSelectionRange(inp.value.length, inp.value.length);
             inp.oninput = function () { renameVal = inp.value; };
             inp.onkeydown = function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); renameEnd(true); }
+                if (e.key === 'Enter' && !(e.isComposing || e.keyCode === 229)) { e.preventDefault(); renameEnd(true); }
                 if (e.key === 'Escape') { e.preventDefault(); renameEnd(false); }
             };
             // a blur from an input the redraw already took away is not the reader leaving it
