@@ -531,7 +531,8 @@ function main(raw) {
         // is about to be asked), each gate-19 format problem, a broken plain
         // part. The refusal's intercept rule is the first problem's. Only on
         // the stage's gate (`isGate`): a question mid-stage owes no report. A
-        // Back-to gate (backGate) takes the plain lines but is not refused.
+        // Back-to gate (backGate) is mended and takes the plain lines but is
+        // not refused.
         // Every stage gate let out writes its pass row (`staged`).
         const typed = payload.tool_input && payload.tool_input.questions;
         let base = typed;
@@ -544,7 +545,7 @@ function main(raw) {
             staged = gated || Boolean(backGate(mine, typed));
             const next = nextStage(mine.stage, mine.route);
             const route = normaliseRoute(mine.route) || FULL_ROUTE;
-            if (own && gated) {
+            if (own && staged) {
                 const mended = fixGate(typed, next, route);
                 base = mended.questions;
                 fixed = mended.fixed.length > 0;
@@ -603,7 +604,12 @@ function main(raw) {
     }
 
     const asked = (payload.tool_input && payload.tool_input.questions) || null;
-    const matches = gateMatches(asked, gate.questions);
+    // A copy with the four plain lines pasted under its first question is the
+    // file's gate too: finalOf adds them once. Left in, they drag the overlap
+    // below ATTEMPT_THRESHOLD and the copy went out as the controller's own.
+    const bare = Array.isArray(asked) && asked[0] && typeof asked[0].question === 'string'
+        ? [Object.assign({}, asked[0], { question: stripPlain(asked[0].question) })].concat(asked.slice(1)) : asked;
+    const matches = gateMatches(asked, gate.questions) || gateMatches(bare, gate.questions);
     let fixed = false;
 
     if (!matches) {
