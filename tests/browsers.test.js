@@ -120,6 +120,9 @@ test('table keeps the busiest record of each ten minutes, then the peak roots an
     assert.match(lines[1], /9\/90MB\s+9$/);
     assert.match(lines[2], /44\/440MB\s+44$/);
     assert.ok(lines.some((l) => l.includes('pid 7') && l.includes('node.exe')), lines.join('\n'));
+    const d = new Date(NOW + 12 * 60000), two = (n) => String(n).padStart(2, '0');
+    const local = two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    assert.ok(lines.includes('峰值 ' + local + '：total 44'), 'peak in the table\'s local time:\n' + lines.join('\n'));
     assert.ok(lines.some((l) => l.includes('取樣失敗 1 次')), lines.join('\n'));
     assert.deepEqual(browsers.table([]), []);
 });
