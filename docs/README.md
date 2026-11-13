@@ -989,6 +989,7 @@ is corrected by the next one, not by rewriting this.
 | 84 — 調查漏模組、設計不想使用者：問題出在哪個模型或哪條規則，該改什麼 | [90-agent/judgements/2026-11-12-design-ux-thinking-weak.md](90-agent/judgements/2026-11-12-design-ux-thinking-weak.md) — *judged 2026-11-12, fable 5.2* |
 | 85 — survey 漏模組：量漏、鄰居對帳、分站裁切、survey 改 opus 怎麼選 | [90-agent/judgements/2026-11-12-survey-module-miss.md](90-agent/judgements/2026-11-12-survey-module-miss.md) — *judged 2026-11-12, fable 5.2* |
 | 判官 brief 1：為什麼 gate 的 AskUserQuestion 還是被退，怎樣讓 model 一次寫對 | [90-agent/judgements/2026-11-13-gate-first-try.md](90-agent/judgements/2026-11-13-gate-first-try.md) — *judged 2026-11-13, fable 5.2* |
+| 86 — trovara-session-stall | [90-agent/judgements/2026-11-13-trovara-session-stall.md](90-agent/judgements/2026-11-13-trovara-session-stall.md) — *judged 2026-11-13, fable 5.2* |
 
 ## The five scanners
 
