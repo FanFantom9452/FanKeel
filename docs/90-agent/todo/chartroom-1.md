@@ -1,7 +1,7 @@
 ---
 label: chartroom
-title: chartroom 改動補回上游
-description: fankeel 的 chartroom 副本比上游 Chartroom（77bef70）新，要補回去讓兩份一致
+title: chartroom｜改動還沒補回上游
+description: 現在：fankeel 裡的 chartroom（排節點與連線版面的程式）副本已經比上游 Chartroom repo（77bef70）新，多了置中、lane、fork 等改動；使用者決定外部 repo 先不動，等這份用好再獨立拉出去。 缺什麼：要把 12 個檔的改動移植回上游，並改上游測試的 12 處預期、補一個 lane-fork 測試。 不補會怎樣：兩份程式一直對不上，日後把 chartroom 獨立拉出去時，上游少了這些改動，也沒有測試保護。
 state: blocked
 link: lib/chartroom/README.md
 group: 本輪 board 改動

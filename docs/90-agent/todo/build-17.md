@@ -1,7 +1,7 @@
 ---
 label: build
-title: knip unused exports 未開
-description: knip 的 unused exports 一格關著：6.45.1 仍認不得 CJS namespace 取用（clearBadge 追不到，11-11 重跑），開著回 196 個假陽性（6.39.0，10-01） — [docs/development.md](docs/01-guide/development.md).
+title: knip｜未用 export 檢查關著
+description: 現在：knip（找出沒被用到的程式碼的工具）的「未用 export」這一格檢查關著，因為它認不得 CommonJS 用 namespace 取用函式的寫法；2026-11-11 用 6.45.1 重量，仍追不到 clearBadge。 缺什麼：要等 knip 出新版認得這種寫法，再把 knip.json 的這一格打開。 不補會怎樣：這格關著，真正沒用到的 export（對外匯出的函式）不會被抓出來；現在打開則會報出 500 多個、混著大量誤報，分不出真假。
 state: blocked
 link: docs/01-guide/development.md
 group: knip 認得 CJS namespace
