@@ -6,6 +6,7 @@ task: "判斷：@ux_snacks 深度提取還能多拿多少"
 session: b59b82c1-851a-4115-acaa-91b9022a29fb
 stage: survey
 human: no
+sources: tiktok.com/@ux_snacks
 ---
 
 # 2 — @ux_snacks 守則怎麼變成 fankeel 的前端設計能力

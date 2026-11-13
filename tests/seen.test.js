@@ -193,9 +193,51 @@ test('docs-audit leaves the generated page out of drift and still names a hand-k
     assert.deepEqual(audit.sweep(root, 14, NOW).drift.map((d) => d.file), ['docs/hand.md']);
 });
 
+test('render rewrites a path:line citation in a pick so docs-check cannot read it', () => {
+    const row = { key: 'github.com/a/b', kind: 'github', name: 'github.com/a/b', title: null, first: '2026-11-10', last: '2026-11-10',
+        at: null, pick: 'see `lib/a.js:59-72` and lib/b.js:7', note: '', records: [] };
+    const text = seen.render([row]);
+    assert.doesNotMatch(text, /\.js:\d/);
+    assert.match(text, /lib\/a\.js 第59-72行/);
+    assert.match(text, /lib\/b\.js 第7行/);
+});
+
 test('fankeel-ask tells a brief to declare sources: and run seen.js find first', () => {
     const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
     assert.match(skill, /one `sources:` line/);
     assert.match(skill, /scripts\/seen\.js find/);
     assert.match(skill, /TikTok or YouTube account/);
+});
+
+// The real repository: the committed page matches what gen draws, the two
+// lookups survey-7 names both answer, and the hand-kept TikTok page is gone
+// with every fact of its four rows on seen.md.
+const REPO = path.join(__dirname, '..');
+
+test('the committed seen.md is current — when this is red, run node scripts/seen.js gen', () => {
+    const r = main(['gen', '--check', '--root', REPO]);
+    assert.equal(r.code, 0, r.text);
+});
+
+test('the two lookups survey-7 names print their record and its date', () => {
+    const gh = main(['find', 'github.com/mattpocock/skills', '--root', REPO]);
+    assert.equal(gh.code, 0, gh.text);
+    assert.match(gh.text, /^  2026-09-24  docs\/03-decisions\/2026-09-24-skill-repos\.md$/m);
+    const yt = main(['find', 'youtu.be/ZZ19zhYnDKY', '--root', REPO]);
+    assert.equal(yt.code, 0, yt.text);
+    assert.match(yt.text, /^  2026-11-13  docs\/90-agent\/judgements\/2026-11-13-ai-engineer-summit-2026\.md$/m);
+});
+
+test('every fact of the four TikTok rows is on seen.md, and tiktok-sources.md is gone', () => {
+    const page = fs.readFileSync(path.join(REPO, ...seen.PAGE.split('/')), 'utf8');
+    for (const fact of [
+        'tiktok.com/@ux_snacks', '2026-10-26', '2026-11-04 至 11-08', '184 篇讀 183 篇', '2026-05-03', '368 條規則', 'ui-guide.md', '.fankeel/tmp/ux_snacks/',
+        'tiktok.com/@uxerflow', '標示 353、抓到 327', '只讀貼文說明文字', '.fankeel/build/ask/',
+        'tiktok.com/@ux_dose', '全部 100 篇公開輪播', '多為轉貼', '.playwright-mcp/ux_dose-corpus.json',
+        'tiktok.com/@janm_ux/video/7702490324710542614', '三個 Claude 設計 skill',
+    ]) assert.ok(page.includes(fact), fact);
+    assert.equal(fs.existsSync(path.join(REPO, 'docs', '90-agent', 'reference', 'tiktok-sources.md')), false);
+    const index = fs.readFileSync(path.join(REPO, 'docs', 'README.md'), 'utf8');
+    assert.ok(!index.includes('tiktok-sources.md'), 'docs/README.md still links tiktok-sources.md');
+    assert.ok(index.includes('](90-agent/reference/seen.md)'), 'docs/README.md has no seen.md row');
 });

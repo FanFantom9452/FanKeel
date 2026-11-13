@@ -6,6 +6,7 @@ task: "判斷：academic-humanizer 可否供 WRITER 或輸出參考"
 session: 4df33301-34ee-44b2-8278-98c37a3b2d5b
 stage: survey
 human: yes
+sources: AIScientists-Dev/academic-humanizer
 ---
 
 # 68 — academic-humanizer 可否供 WRITER 或輸出參考

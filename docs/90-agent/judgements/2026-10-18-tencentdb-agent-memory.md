@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "分析 TencentDB-Agent-Memory 對 MEMORY.md 管理與工作流的影響"
 session: 7a19c544-cf62-4049-a038-fd1de16ec7e5
 stage: design
+sources: TencentCloud/TencentDB-Agent-Memory
 ---
 
 # Brief 15 — TencentDB-Agent-Memory: what it means for our MEMORY.md management and workflow

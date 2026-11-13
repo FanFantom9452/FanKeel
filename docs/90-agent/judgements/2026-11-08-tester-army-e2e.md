@@ -6,6 +6,7 @@ task: "判斷：tester-army/e2e 對 fankeel 的瀏覽器驗證有沒有優勢"
 session: fa5dc99d-d0fa-4c2a-9882-c032a2787cf5
 stage: survey
 human: yes
+sources: tester-army/e2e
 ---
 
 # Brief 1 — tester-army/e2e: is it better, is it faster, what is its advantage?

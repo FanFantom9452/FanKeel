@@ -6,6 +6,7 @@ task: "比較 DeepSeek dsh-superagent 與 fankeel"
 session: 25bf4a43-f2f8-49d6-b4c5-3a3653efeb79
 stage: survey
 human: yes
+sources: deepseek-ai/dsh-superagent-prototype@8c32a9dc
 ---
 
 # Brief 66 — DeepSeek `dsh-superagent-prototype` vs fankeel：差別在哪、深度分析、該不該借什麼

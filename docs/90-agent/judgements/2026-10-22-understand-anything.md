@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "評估 Understand-Anything 對 FanKeel 是否有用：clone 深度分析、安裝、實跑對照，沒用就移除"
 session: 23fd8947-c371-4fd9-bf90-f49c31a0521f
 stage: survey
+sources: Egonex-AI/Understand-Anything
 ---
 
 # Brief 26 — Understand-Anything: is it useful to FanKeel? (analyse, then plan a real run)

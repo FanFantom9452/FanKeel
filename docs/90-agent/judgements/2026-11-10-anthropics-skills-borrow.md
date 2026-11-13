@@ -6,6 +6,7 @@ task: "anthropics/skills 借鑑判決歸檔與 replay 案查核"
 session: 9ff3104b-5eb6-4837-a84d-b83ee83c84ca
 stage: survey
 human: no
+sources: anthropics/skills@2c5958ec
 ---
 
 # Brief 74 — anthropics/skills: what in it should fankeel take?

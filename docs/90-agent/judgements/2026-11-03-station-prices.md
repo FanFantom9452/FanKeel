@@ -6,6 +6,7 @@ task: "TODO 全表盤點"
 session: 57c8d90b-d851-471a-a16a-8f7f0eecfa58
 stage: build
 human: no
+sources: platform.claude.com/docs/en/about-claude/pricing, claude.com/pricing
 ---
 
 # Does the station's price table match Claude's current published prices?

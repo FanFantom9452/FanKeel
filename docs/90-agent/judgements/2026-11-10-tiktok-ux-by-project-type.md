@@ -6,6 +6,7 @@ task: "統整三個 TikTok UX 帳號萃取並依專案性質（app／企業 SaaS
 session: eba3464c-539a-4023-8922-8d31a855e37a
 stage: design
 human: yes
+sources: tiktok.com/@ux_snacks, tiktok.com/@uxerflow, tiktok.com/@ux_dose, tiktok.com/@janm_ux/video/7702490324710542614
 ---
 
 # 1 — 三個 TikTok UX 帳號的萃取怎麼統整、依專案性質分門別類，impeccable 有什麼可借

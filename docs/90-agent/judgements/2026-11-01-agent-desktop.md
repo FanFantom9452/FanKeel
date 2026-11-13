@@ -6,6 +6,7 @@ task: "評估 vercel-labs/agent-desktop 對 fankeel 有沒有用"
 session: 8e732f8b-dc93-427d-a338-b6f0f047d998
 stage: survey
 human: yes
+sources: vercel-labs/agent-desktop
 ---
 
 # Brief 47 — vercel-labs/agent-desktop: is it any use to fankeel?

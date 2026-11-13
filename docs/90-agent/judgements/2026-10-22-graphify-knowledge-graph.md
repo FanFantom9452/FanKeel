@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "評估 graphify（知識圖譜）對 FanKeel 是否有用：clone 深度分析、安裝、試跑，沒用就移除"
 session: 23fd8947-c371-4fd9-bf90-f49c31a0521f
 stage: survey
+sources: Graphify-Labs/graphify
 ---
 
 # Brief 24 — graphify (knowledge graph for coding agents): is it useful to FanKeel?

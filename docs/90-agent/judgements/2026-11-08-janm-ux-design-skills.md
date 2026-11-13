@@ -6,6 +6,7 @@ task: "判斷：@janm_ux 三個 Claude 設計 skill 對 fankeel 有沒有用"
 session: c472c2a7-f73e-46e4-a800-2b6d353dfb42
 stage: survey
 human: no
+sources: tiktok.com/@janm_ux/video/7702490324710542614
 ---
 
 # 判斷：@janm_ux 影片的三個 Claude 設計 skill，對 fankeel 有沒有用

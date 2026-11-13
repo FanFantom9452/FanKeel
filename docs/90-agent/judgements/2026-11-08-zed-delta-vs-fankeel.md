@@ -6,6 +6,7 @@ task: "比較 Zed Delta 與 fankeel，找可借鏡之處"
 session: d70d3b69-0eb2-47b4-a651-958709522d3d
 stage: survey
 human: yes
+sources: zed.dev/blog/delta-public-beta
 ---
 
 # Brief 62 — Zed 的 Delta（取代 PR 的多人＋agent 協作平台）vs fankeel：差在哪、Zed 家產品有什麼值得 fankeel 借鏡

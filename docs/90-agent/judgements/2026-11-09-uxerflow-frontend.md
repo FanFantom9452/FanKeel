@@ -6,6 +6,7 @@ task: "判斷：@uxerflow 影片對 fankeel 使用者體驗的啟發"
 session: 080f4536-bd3c-484f-8f38-8622c16d15cc
 stage: survey
 human: yes
+sources: tiktok.com/@uxerflow
 ---
 
 # 2 — @uxerflow 的作品，能怎麼強化 fankeel 的前端設計能力

@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "archify 和 Chartroom 比較分析"
 session: 59c296b4-3520-4f28-9665-03bd51e683a6
 stage: survey
+sources: tt-a1i/archify
 ---
 
 # Brief 36 — archify vs our Chartroom: adopt, borrow, or ignore?

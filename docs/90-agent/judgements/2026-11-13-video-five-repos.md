@@ -6,6 +6,7 @@ task: "影片五個 GitHub repo 對 fankeel 的用處：深度分析"
 session: ca8457ef-34c5-4374-bd50-f2e80c4f0f81
 stage: survey
 human: no
+sources: GoogleChrome/modern-web-guidance@4dd9683, openai/codex-security@f26b669, shadcn/improve@cac56e1, meta/astryx@55e6666, TheAlgorithms/Java
 ---
 
 # Brief 89 — 影片裡的五個 GitHub repo：哪些對 fankeel 有用？

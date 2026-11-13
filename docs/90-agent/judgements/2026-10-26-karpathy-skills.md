@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "比對 andrej-karpathy-skills 與 fankeel 的 SKILL"
 session: feb572cd-2bdf-492b-84a4-1bc7358205fa
 stage: survey
+sources: multica-ai/andrej-karpathy-skills, x.com/karpathy/status/2015883857489522876
 ---
 
 # Brief 37 — multica-ai/andrej-karpathy-skills vs fankeel's skills: have we compared deeply, and what should we take?

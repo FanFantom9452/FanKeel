@@ -6,6 +6,7 @@ task: "判決：homelab-diagram 那種精緻度，我們的架構圖做得到嗎
 session: 88ac0ae9-5a4a-497d-bc80-98778fdc1ae6
 stage: survey
 human: yes
+sources: Goblinmine/homelab-diagram
 ---
 
 # 77 — homelab-diagram 那種精緻度，我們的架構圖做得到嗎

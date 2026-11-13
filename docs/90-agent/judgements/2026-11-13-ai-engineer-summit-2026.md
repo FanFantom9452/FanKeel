@@ -6,6 +6,7 @@ task: "AI Engineer Code Summit 2026 對 fankeel 深度比對（/fankeel-ask）"
 session: 13da8190-4419-4425-ba08-6a2a5af1c57a
 stage: survey
 human: yes
+sources: youtube.com/watch?v=ZZ19zhYnDKY
 ---
 
 # 1 — AI Engineer Code Summit 2026：哪些做法 fankeel 該借、哪些已經有、哪些不該碰

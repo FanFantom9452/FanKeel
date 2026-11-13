@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "分析 Ponytail 新版（4.9.0→5.3.2）與 FanKeel 工作流差異，找可借鏡處"
 session: 843addd4-f866-442f-8d59-3ff72eb3f7fe
 stage: survey
+sources: DietrichGebert/ponytail
 ---
 
 # Brief 27 — Ponytail 4.9.0 → 5.3.2: what changed, how it compares to FanKeel's workflow, and what to borrow

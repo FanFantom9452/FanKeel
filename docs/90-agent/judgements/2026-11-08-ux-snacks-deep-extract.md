@@ -6,6 +6,7 @@ task: "判斷：@ux_snacks 深度提取還能多拿多少"
 session: b59b82c1-851a-4115-acaa-91b9022a29fb
 stage: survey
 human: yes
+sources: tiktok.com/@ux_snacks@2026-10-26
 ---
 
 # 1 — @ux_snacks 深度提取，到底還能多拿多少

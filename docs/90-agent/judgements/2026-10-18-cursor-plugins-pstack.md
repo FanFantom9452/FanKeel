@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "分析 cursor/plugins（尤其 pstack）與 fankeel 工作流的差異"
 session: ba5a894e-d831-4f5f-9d33-78b640475588
 stage: design
+sources: cursor/plugins
 ---
 
 # Brief: what cursor/plugins (above all pstack) does differently from fankeel, and what fankeel should take

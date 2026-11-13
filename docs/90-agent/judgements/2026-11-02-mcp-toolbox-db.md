@@ -6,6 +6,7 @@ task: "評估 googleapis/mcp-toolbox 對 fankeel 工作流（有資料庫的專�
 session: 6a8afb87-1a1c-47c4-8d6b-c203b09348b1
 stage: survey
 human: yes
+sources: googleapis/mcp-toolbox
 ---
 
 # Brief 48 — googleapis/mcp-toolbox: useful to fankeel's workflow when a project has a database?

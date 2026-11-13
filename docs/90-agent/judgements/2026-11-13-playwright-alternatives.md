@@ -6,6 +6,7 @@ task: "Playwright E2E 替代品深度分析：agent-browser、obscura 等實測�
 session: 42edf8e4-b5e9-4126-aa00-261719799fb2
 stage: survey
 human: yes
+sources: h4ckf0r0day/obscura
 ---
 
 # 90 — playwright-alternatives

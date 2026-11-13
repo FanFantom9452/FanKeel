@@ -6,6 +6,7 @@ task: "判斷：@ux_dose TikTok 圖文深度提取對 fankeel 的啟發"
 session: 24014473-ce69-4e25-8ff1-ddbd072b6399
 stage: survey
 human: no
+sources: tiktok.com/@ux_dose@2026-11-09
 ---
 
 # 1 — @ux_dose 的 100 篇圖文，fankeel 的介面最該先採用什麼

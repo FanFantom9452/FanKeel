@@ -5,6 +5,7 @@ agent: fankeel-judge
 task: "分析 ayghri/i-have-adhd 對 fankeel-explain 輸出有沒有用"
 session: bac80990-8a5f-4144-ad04-59a0170f48f5
 stage: survey
+sources: ayghri/i-have-adhd
 ---
 
 # Brief 28 — i-have-adhd: is it useful to fankeel-explain's output?

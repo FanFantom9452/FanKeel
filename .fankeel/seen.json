@@ -1,0 +1,74 @@
+{
+  "entries": [
+    {
+      "source": "mattpocock/skills",
+      "kind": "github",
+      "title": null,
+      "judgement": "docs/03-decisions/2026-09-24-skill-repos.md",
+      "date": "2026-09-24"
+    },
+    {
+      "source": "addyosmani/agent-skills",
+      "kind": "github",
+      "title": null,
+      "judgement": "docs/03-decisions/2026-09-24-skill-repos.md",
+      "date": "2026-09-24"
+    },
+    {
+      "source": null,
+      "kind": "video",
+      "title": "pstack 介紹影片（使用者貼的中文摘要）",
+      "judgement": "docs/90-agent/judgements/2026-11-02-pstack-video-summary.md",
+      "date": "2026-11-02"
+    },
+    {
+      "source": null,
+      "kind": "article",
+      "title": "Felix Rieseberg, How to be more ambitious: A tutorial for humans with models（2026-10-13）",
+      "judgement": "docs/90-agent/judgements/2026-11-08-ambition-articles-borrow.md",
+      "date": "2026-11-08"
+    },
+    {
+      "source": null,
+      "kind": "article",
+      "title": "Sam Altman, How To Be Successful",
+      "judgement": "docs/90-agent/judgements/2026-11-08-ambition-articles-borrow.md",
+      "date": "2026-11-08"
+    },
+    {
+      "source": null,
+      "kind": "video",
+      "title": "YouTube 整理〈想把 AI 用得好，你得再瘋一點〉",
+      "judgement": "docs/90-agent/judgements/2026-11-08-ambition-articles-borrow.md",
+      "date": "2026-11-08"
+    },
+    {
+      "source": null,
+      "kind": "article",
+      "title": "Andrej Karpathy 的輸出格式階梯貼文（使用者貼上）",
+      "judgement": "docs/90-agent/judgements/2026-10-19-explain-output-formats.md",
+      "date": "2026-10-19"
+    },
+    {
+      "source": null,
+      "kind": "video",
+      "title": "講座 A〈AI 辅助软体工程与系统架构开发经验分享〉（2026-11-09）",
+      "judgement": "docs/90-agent/judgements/2026-11-10-sdlc-lectures-vs-fankeel.md",
+      "date": "2026-11-10"
+    },
+    {
+      "source": null,
+      "kind": "video",
+      "title": "講座 B〈AI輔助軟體開發生命週期與架構設計教學〉（2026-11-09）",
+      "judgement": "docs/90-agent/judgements/2026-11-10-sdlc-lectures-vs-fankeel.md",
+      "date": "2026-11-10"
+    }
+  ],
+  "notes": {
+    "tiktok.com/@ux_snacks": "抓取 2026-11-04 至 11-08；184 篇讀 183 篇，最早 2026-05-03；讀輪播圖，整理出 368 條規則；成品 docs/90-agent/reference/ui-guide.md；語料在 .fankeel/tmp/ux_snacks/",
+    "tiktok.com/@uxerflow": "抓取 2026-11-08 至 11-09；帳號標示 353、抓到 327（清單到底，26 篇沒露出）；只讀貼文說明文字；語料在 .fankeel/build/ask/",
+    "tiktok.com/@ux_dose": "抓取 2026-11-09；全部 100 篇公開輪播，讀輪播圖；帳號多為轉貼別人的內容；語料在 .fankeel/build/ask/，貼文清單在 .playwright-mcp/ux_dose-corpus.json",
+    "tiktok.com/@janm_ux/video/7702490324710542614": "抓取 2026-11-08；一支影片，介紹三個 Claude 設計 skill；短網址 vt.tiktok.com/ZSpN3Uqeb",
+    "youtube.com/watch?v=ZZ19zhYnDKY": "只讀了使用者貼的第三方摘要，沒看原片（AI Engineer Code Summit 2026 直播）"
+  }
+}
