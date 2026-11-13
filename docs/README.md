@@ -580,6 +580,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份盤點的 plan：索引與七組（開場、station、retro、渲染格、離開、小補丁、ERD） | `docs/99-archive/2026-11-13-patrol-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-13 第二輪）：bench 停止訊息補測試、worktree land 順序補兩句、render.js 的 key 步驟與鑽入格 | [reports/2026-11-13-todo-patrol-three.md](90-agent/reports/2026-11-13-todo-patrol-three.md) — *繁體中文* |
 | 那份盤點的 plan | `docs/99-archive/2026-11-13-todo-patrol-three.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-14）：九組 23 個任務，專案清單、來源索引、判決修正記號、主控花費、計畫版本章、設計走查、引用核對；station 四格拍成兩格 | [reports/patrols/2026-11-14-todo-sweep.md](90-agent/reports/patrols/2026-11-14-todo-sweep.md) — *繁體中文* |
+| 那份盤點的 plan：索引與九組（上限、專案清單、來源索引、判決、花費、計畫 lint、走查、引用核對、小修） | `docs/99-archive/2026-11-14-todo-sweep-index.md` — *built, 繁體中文* |
 | gate 首次通過率（11-14）：頭 30 個 stage gate 一次過 22 個，8 筆退件逐筆分類，扣掉兩筆非格式退件剛好 24/30 | [reports/2026-11-14-gate-first-try-check.md](90-agent/reports/2026-11-14-gate-first-try-check.md) — *繁體中文* |
 | TODO 全表盤點（11-10 第四輪）：自訂預答規則、三站 gate 顯示 AI 決策、hook 計時、suite 減半、TODO 要求完成條件、URL 獨立一行，突變抽樣合計 30% | [reports/2026-11-10-todo-patrol-4.md](90-agent/reports/2026-11-10-todo-patrol-4.md) — *繁體中文* |
 | 那份盤點的索引與七組 plan | `docs/99-archive/2026-11-10-patrol-index.md`、`docs/99-archive/2026-11-10-patrol-a-guard.md`、`docs/99-archive/2026-11-10-patrol-b-station.md`、`docs/99-archive/2026-11-10-patrol-c-timing.md`、`docs/99-archive/2026-11-10-patrol-d-suite.md`、`docs/99-archive/2026-11-10-patrol-e-title.md`、`docs/99-archive/2026-11-10-patrol-g-todo.md`、`docs/99-archive/2026-11-10-patrol-h-mutation.md` — *built, 繁體中文* |
