@@ -76,3 +76,89 @@ test('stageWord keeps the first letter capital and the rest lower', () => {
     assert.equal(stageWord(''), '');
     assert.equal(stageWord(null), '');
 });
+
+// Hook level (design §2, §3): hooks/gate.js sets the mechanical differences
+// right and names every problem left in one refusal. Spawned as
+// tests/gate-plain.test.js's ask() does.
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const tmp = require('./tmp.js');
+const PLAIN = require('./plain-fixture.js');
+const intercepts = require('../lib/intercepts.js');
+
+const SESSION = 'aaaaaaaa-0000-4000-8000-000000000001';
+const TICKS = '`'.repeat(3);
+const SURVEY = [{ header: 'Survey→Plan', question: 'Survey -> Plan | fankeel : t，要進 plan 嗎？', multiSelect: false, options: [
+    { label: 'Go to Plan (Recommended)', description: 'd' }, { label: 'Stay in Survey', description: 'd' }, { label: '暫停', description: 'd' }] }];
+const today = () => new Date().toISOString().slice(0, 10);
+
+// A survey-stage session typing its own gate (no stage.agents), with the
+// report at its handoff path: `body` replaces the report when given.
+function project(body) {
+    const root = tmp('fankeel-gate-format-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SESSION + '.json'), JSON.stringify({
+        task: 't', claims: [], stage: 'survey', active: true, route: ROUTE,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(),
+    }));
+    const file = path.join(root, '.fankeel', 'build', 'task-20260919T093012', 'survey.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body !== undefined ? body
+        : '# report\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: SURVEY, next: 'n' }) + '\n' + TICKS + '\n');
+    return root;
+}
+function askHook(root, questions) {
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], {
+        cwd: root, encoding: 'utf8',
+        input: JSON.stringify({ session_id: SESSION, cwd: root, hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions } }),
+    });
+    return r.stdout ? JSON.parse(r.stdout) : {};
+}
+const typedWith = (change) => { const q = JSON.parse(JSON.stringify(SURVEY)); change(q[0]); return q; };
+
+test('hook: `Go to plan` goes out as `Go to Plan…`, with no decision, and its pass row says fixed', () => {
+    const root = project();
+    const out = askHook(root, typedWith((q) => { q.options[0].label = 'Go to plan (Recommended)'; })).hookSpecificOutput;
+    assert.equal(out.permissionDecision, undefined);
+    assert.equal(out.updatedInput.questions[0].options[0].label, 'Go to Plan (Recommended)');
+    assert.match(out.updatedInput.questions[0].question, /^Survey -> Plan \| fankeel : t，要進 plan 嗎？\n\n/);
+    const rows = intercepts.read(root, today()).filter((r) => r.rule === 'gate-pass');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].decision, 'pass');
+    assert.equal(rows[0].fixed, true);
+});
+
+test('hook: a wrong header is set right rather than refused', () => {
+    const root = project();
+    const out = askHook(root, typedWith((q) => { q.header = 'Survey'; })).hookSpecificOutput;
+    assert.equal(out.permissionDecision, undefined);
+    assert.equal(out.updatedInput.questions[0].header, 'Survey→Plan');
+});
+
+test('hook: a report with no json gate block and a wrong option two are named in one refusal', () => {
+    const root = project('# report\n\nno block here\n');
+    const out = askHook(root, typedWith((q) => { q.options[1].label = '再想想'; })).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /holds no `json gate` block/);
+    assert.match(out.permissionDecisionReason, /`questions\[0\]\.options\[1\]\.label`/);
+    const denies = intercepts.read(root, today()).filter((r) => r.decision === 'deny');
+    assert.equal(denies.length, 1, 'one refusal, not one per problem');
+    assert.equal(denies[0].rule, 'no-report', 'the first problem names the rule');
+});
+
+test('hook: two format problems are named in one refusal under gate19-format', () => {
+    const root = project();
+    const out = askHook(root, typedWith((q) => { q.options[0].label = 'Plan (Recommended)'; q.options[1].label = '再想想'; })).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /`questions\[0\]\.options\[0\]\.label`/);
+    assert.match(out.permissionDecisionReason, /`questions\[0\]\.options\[1\]\.label`/);
+    assert.equal(intercepts.read(root, today()).filter((r) => r.decision === 'deny')[0].rule, 'gate19-format');
+});
+
+test('hook: the old all-capitals form is still refused — fixGate cannot read its move', () => {
+    const root = project();
+    const out = askHook(root, typedWith((q) => { q.question = 'SURVEY -> PLAN | fankeel : t，要進 plan 嗎？'; q.header = 'SURVEY'; q.options[0].label = 'Go to PLAN'; })).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /questions\[0\]\.question/);
+});

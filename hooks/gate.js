@@ -15,8 +15,9 @@
 // AskUserQuestion would reject a stage agent's filed gate (naming the
 // field), when the report is not at its handoff path with a `json gate`
 // block (so the station's gate page is never blank), when a gate this
-// session typed is out of the gate-19 format, and when the report's `plain`
-// part is broken.
+// session typed is out of the gate-19 format once lib/handoff.js fixGate has
+// set its header and option one's case right, and when the report's `plain`
+// part is broken — every one of these named in a single refusal.
 //
 // It substitutes, too, through `updatedInput` with no permission decision:
 // measured on 2026-11-13 in the desktop app under auto mode
@@ -38,8 +39,9 @@
 // the file's questions go out with the plain lines. A mismatch whose first
 // question is headed with the stage's name or the file gate's own first
 // header, and whose content — question text and option labels — overlaps
-// the gate's first question past ATTEMPT_THRESHOLD, is a botched copy and
-// is denied, pointing the controller back at the file. A header match with
+// the gate's first question past ATTEMPT_THRESHOLD, is a botched copy: the
+// file's own `questions` go out in its place, as a match's do, and its pass
+// row says `fixed`. A header match with
 // low overlap is the controller's own question and goes out as written,
 // with a message saying so when there is something worth saying; every
 // other session gets none of this, and only the time is noted.
@@ -59,7 +61,7 @@ const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { stageGate, gateErrors } = require('../lib/stagegate.js');
-const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblem, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
+const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblems, fixGate, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { plainProblem, PLAIN_SHAPE, todoIds, withPlain, stripPlain } = require('../lib/plain.js');
 const { askSlip } = require('../lib/cjk.js');
@@ -456,10 +458,11 @@ function main(raw) {
 
     const before = mine.gateAsked && typeof mine.gateAsked === 'object' ? mine.gateAsked : null;
 
-    // `stage.agents`: validate rather than substitute. The controller is the
-    // one that typed the AskUserQuestion call now, so what reaches this hook
-    // either copies the handoff's gate word for word or it does not.
-    // docs/archive/2026-09-19-survey-brain-design.md §6.
+    // `stage.agents`: the controller typed this AskUserQuestion call, so what
+    // reaches this hook copies the handoff's gate word for word, is a botched
+    // copy the file's own questions replace, or is a question of its own.
+    // docs/archive/2026-09-19-survey-brain-design.md §6;
+    // docs/90-agent/plans/2026-11-13-gate-first-try-design.md §2.
     let gate = null;
     let skip = null;
     let file = null;
@@ -519,54 +522,60 @@ function main(raw) {
                 + '. Write ' + file + ' so every open entry has its line, then ask again.');
             return;
         }
-        // §6: the report first, so the station's gate page has what the user
-        // is about to be asked — controlled or not. Only on the stage's gate
-        // (`isGate`): a question mid-stage owes no report.
-        try {
-            const why = values && file && isGate(mine, payload.tool_input && payload.tool_input.questions) ? reportMissing(file) : null;
-            if (why) {
-                refuse('fankeel: this gate cannot go out — ' + why + '. ' + (controlled
-                    ? 'Wait for the stage agent to return that path, then copy its `json gate` block word for word.'
-                    : 'Write this stage\'s report there, ending in a `json gate` block holding these questions (the station\'s gate page reads it), then ask again.'));
-                return;
-            }
-        } catch (e) { /* housekeeping */ }
-        // gate-19: a gate this session typed itself is held to the same format
-        // a stage agent's filed gate is (formatProblem, lib/handoff.js). Judged
-        // with the four plain lines cut off the first question: they are the
-        // hook's to add (finalOf), and a question carrying them no longer ends
-        // in the ？ the format wants.
-        try {
-            const questions = payload.tool_input && payload.tool_input.questions;
-            if (values && !controlled && isGate(mine, questions)) {
-                const bare = typeof questions[0].question === 'string'
-                    ? [Object.assign({}, questions[0], { question: stripPlain(questions[0].question) })].concat(questions.slice(1)) : questions;
-                const bad = formatProblem({ questions: bare },nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE);
-                if (bad) {
-                    refuse('fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.');
-                    return;
-                }
-            }
-        } catch (e) { /* housekeeping */ }
-        // The four plain parts, from the same report the station reads: a
-        // broken part on this stage's gate is refused; a sound one goes under
-        // the first question (emit, finalOf). A Back-to gate (backGate) takes
-        // the lines too but is not refused for them, as before. Every stage
-        // gate let out writes its pass row (`staged`), controlled or not,
-        // with the lines or without them.
+        // §6, gate-19 and the plain parts, in one refusal (design §3). A gate
+        // this session typed is first set right where the difference is
+        // mechanical — the header, option one's case (lib/handoff.js fixGate)
+        // — and that corrected copy is what goes out. Then every problem left
+        // is named at once: the report missing at the handoff path
+        // (controlled or not, so the station's gate page has what the user
+        // is about to be asked), each gate-19 format problem, a broken plain
+        // part. The refusal's intercept rule is the first problem's. Only on
+        // the stage's gate (`isGate`): a question mid-stage owes no report. A
+        // Back-to gate (backGate) takes the plain lines but is not refused.
+        // Every stage gate let out writes its pass row (`staged`).
         const typed = payload.tool_input && payload.tool_input.questions;
+        let base = typed;
+        let fixed = false;
         let plain = null;
         let staged = false;
         try {
-            staged = Boolean(isGate(mine, typed) || backGate(mine, typed));
-            const filed = staged && values && !controlled && file ? readGate(file) : null;
+            const gated = Boolean(isGate(mine, typed));
+            const own = Boolean(values && !controlled);
+            staged = gated || Boolean(backGate(mine, typed));
+            const next = nextStage(mine.stage, mine.route);
+            const route = normaliseRoute(mine.route) || FULL_ROUTE;
+            if (own && gated) {
+                const mended = fixGate(typed, next, route);
+                base = mended.questions;
+                fixed = mended.fixed.length > 0;
+            }
+            const problems = [];
+            const why = values && gated && file ? reportMissing(file) : null;
+            if (why) {
+                problems.push({ rule: 'no-report', text: 'fankeel: this gate cannot go out — ' + why + '. ' + (controlled
+                    ? 'Wait for the stage agent to return that path, then copy its `json gate` block word for word.'
+                    : 'Write this stage\'s report there, ending in a `json gate` block holding these questions (the station\'s gate page reads it), then ask again.') });
+            }
+            if (own && gated) {
+                // Judged with the four plain lines cut off the first question:
+                // they are the hook's to add (finalOf), and a question carrying
+                // them no longer ends in the ？ the format wants.
+                const bare = [Object.assign({}, base[0], { question: stripPlain(String(base[0].question || '')) })].concat(base.slice(1));
+                for (const bad of formatProblems({ questions: bare }, next, route)) {
+                    problems.push({ rule: 'gate19-format', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
+                }
+            }
+            const filed = own && staged && file && !why ? readGate(file) : null;
             if (filed && !filed.invalid) {
                 const bad = plainProblem(filed.plain, todoIds(root).ids);
-                if (bad && isGate(mine, typed)) {
-                    refuse('fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.');
-                    return;
+                if (bad && gated) {
+                    problems.push({ rule: 'plain-shape', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.' });
                 }
                 if (!bad) plain = filed.plain;
+            }
+            if (problems.length) {
+                refuse(problems.map((p) => p.text).join('\n'), problems[0].rule);
+                return;
             }
         } catch (e) { /* housekeeping */ }
         const said = skip ? ['fankeel: gate not confirmed — ' + skip + '.'] : [];
@@ -576,7 +585,7 @@ function main(raw) {
             const thin = values && !controlled ? thinGate(mine, payload.tool_input && payload.tool_input.questions) : null;
             if (thin) said.push(thin);
         } catch (e) { /* housekeeping */ }
-        return emit(withNote(said.length ? { systemMessage: said.join(' ') } : {}), payload, root, mine, values, { plain, pass: staged });
+        return emit(withNote(said.length ? { systemMessage: said.join(' ') } : {}), payload, root, mine, values, { base, plain, pass: staged, fixed });
     }
 
     // A gate AskUserQuestion would reject: the file's own gate must be
@@ -595,6 +604,7 @@ function main(raw) {
 
     const asked = (payload.tool_input && payload.tool_input.questions) || null;
     const matches = gateMatches(asked, gate.questions);
+    let fixed = false;
 
     if (!matches) {
         // Does the question in hand look like an attempt at this gate at all?
@@ -623,34 +633,38 @@ function main(raw) {
             && (askedHeader === stageHead || askedHeader.startsWith(stageHead + '→') || askedHeader === headerOf(gateFirst));
         const looksLikeAttempt = headerMatches
             && charOverlap(textOf(first), textOf(gateFirst)) > ATTEMPT_THRESHOLD;
-        if (looksLikeAttempt) {
-            refuse('fankeel: this question does not match ' + file
-                + '\'s `json gate` block word for word. Re-read the file and copy its `questions` array exactly'
-                + ' — do not retype or summarize it — then ask again.');
-            return;
+        if (!looksLikeAttempt) {
+            // A question the user already answered at an earlier stage's gate is
+            // the user's to settle once. Answers whose stage report was rewritten
+            // after them (`stale`) are exempt: the gate may be a new question. So
+            // are the earlier laps of the stage being worked (gate-3): a stage
+            // entered again asks its gate about new work, and its last visit's
+            // question reads like this one — verify-5 overlapped verify-4's
+            // answer 0.70 on 2026-10-01. `answeredOf` still returns them, for the
+            // brief.
+            let answered = [];
+            // Nor is a multi-question gate's opening routing question (`lead`): it
+            // was about that gate's moment. A single-question gate has none.
+            try { answered = answeredOf(root, mine).filter((a) => !a.stale && !a.lead && a.stage !== mine.stage); } catch (e) { /* housekeeping */ }
+            const again = repeatOf(asked, answered);
+            if (again) {
+                refuse('fankeel: already answered (' + again.stage + '): ' + again.question + ' -> ' + again.answer
+                    + '. The user settled this at the ' + again.stage + ' gate; act on that answer instead of asking again.');
+                return;
+            }
+            // The controller's own question goes out as typed; a stage gate
+            // among them still writes its pass row, with no plain lines (the
+            // file's `plain` belongs to the file's gate).
+            skip = skipReason({ stage: mine.stage, controlled, matches: false, agents, inflight: runningMark(mine, mine.stage), handoff: file });
+            let own = false;
+            try { own = Boolean(isGate(mine, asked) || backGate(mine, asked)); } catch (e) { /* housekeeping: no pass row */ }
+            return emit(withNote(skip ? { systemMessage: 'fankeel: gate not confirmed — ' + skip + '.' } : {}), payload, root, mine, values, { pass: own });
         }
-        // A question the user already answered at an earlier stage's gate is
-        // the user's to settle once. Answers whose stage report was rewritten
-        // after them (`stale`) are exempt: the gate may be a new question. So
-        // are the earlier laps of the stage being worked (gate-3): a stage
-        // entered again asks its gate about new work, and its last visit's
-        // question reads like this one — verify-5 overlapped verify-4's
-        // answer 0.70 on 2026-10-01. `answeredOf` still returns them, for the
-        // brief.
-        let answered = [];
-        // Nor is a multi-question gate's opening routing question (`lead`): it
-        // was about that gate's moment. A single-question gate has none.
-        try { answered = answeredOf(root, mine).filter((a) => !a.stale && !a.lead && a.stage !== mine.stage); } catch (e) { /* housekeeping */ }
-        const again = repeatOf(asked, answered);
-        if (again) {
-            refuse('fankeel: already answered (' + again.stage + '): ' + again.question + ' -> ' + again.answer
-                + '. The user settled this at the ' + again.stage + ' gate; act on that answer instead of asking again.');
-            return;
-        }
-        skip = skipReason({ stage: mine.stage, controlled, matches: false, agents, inflight: runningMark(mine, mine.stage), handoff: file });
-        let own = false;
-        try { own = Boolean(isGate(mine, asked) || backGate(mine, asked)); } catch (e) { /* housekeeping: no pass row */ }
-        return emit(withNote(skip ? { systemMessage: 'fankeel: gate not confirmed — ' + skip + '.' } : {}), payload, root, mine, values, { pass: own });
+        // design §2: a botched copy — a paraphrase, a dropped option, a stale
+        // draft — is not sent back to be typed again. The file's own
+        // `questions` go out in its place, as a match does below: the same
+        // gate-2 check, the in-flight mark cleared, the plain lines added.
+        fixed = true;
     }
 
     // gate-2: the same stage, the same questions, and an answer written since
@@ -681,7 +695,7 @@ function main(raw) {
     try {
         registry.clearInflight(root, payload.session_id);
     } catch (e) { /* housekeeping */ }
-    return emit(withNote(idsWarning ? { systemMessage: 'fankeel: ' + idsWarning + '.' } : {}), payload, root, mine, values, { base, plain: gate.plain, pass: true });
+    return emit(withNote(idsWarning ? { systemMessage: 'fankeel: ' + idsWarning + '.' } : {}), payload, root, mine, values, { base, plain: gate.plain, pass: true, fixed });
 }
 
 // Deliberately silent. Whatever went wrong, the question still has to reach
