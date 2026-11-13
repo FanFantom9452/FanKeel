@@ -1211,6 +1211,7 @@ test('every controlled stage tells the controller to ask before sending a brain 
     const rules = controlFor(stage, { 'stage.agents': all }, {}).rules;
     const dispatch = rules.find((r) => r.startsWith('Dispatch one Agent'));
     assert.ok(dispatch.endsWith(' Deep thought? AskUserQuestion first, two options; yes adds `effort: "high"`/`"xhigh"`.'), stage + ': ' + dispatch);
+    assert.equal(dispatch.includes('hooks/gate.js'), false, stage);
   }
 });
 
