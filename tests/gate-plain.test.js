@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { plainProblem, plainLines, plainPrinted, PLAIN_RULE } = require('../lib/plain.js');
-const { render, controlRulesFor } = require('../lib/render.js');
+const { render } = require('../lib/render.js');
 const { main: gateCheck } = require('../scripts/gate-check.js');
 const tmp = require('./tmp.js');
 
@@ -108,11 +108,8 @@ test('gate-check refuses a filed gate with no plain and passes one with it', () 
     assert.equal(gateCheck(['--session', SESSION, '--root', root, report(root, GOOD)]).text, 'gate ok');
 });
 
-test('the rule rides every stage rule list and the controller block', () => {
+test('the rule rides every stage rule list', () => {
     assert.match(PLAIN_RULE, /`plain`[\s\S]*Subject beside verb/);
-    const block = controlRulesFor({ stage: 'plan', task: 't', started: '2026-09-19T09:30:12.345Z' }, { values: { 'stage.agents': ['plan'] } }, { root: tmp('fankeel-gate-plain-'), sessionId: SESSION });
-    assert.ok(block.rules.some((r) => /`plain` lines printed above/.test(r)));
-    assert.match(block.template, /plain/);
     const out = render({ mine: { sessionId: SESSION, data: { task: 't', stage: 'plan', claims: [], route: ['plan', 'build'] } }, others: [], now: Date.now(), profile: { values: {} } });
     assert.match(out, /Subject beside verb/);
 });
@@ -125,84 +122,57 @@ test('a session typing its own gate is refused without plain in its report', () 
     assert.match(out.hookSpecificOutput.permissionDecisionReason, /`plain`/);
 });
 
+const intercepts = require('../lib/intercepts.js');
+const today = () => new Date().toISOString().slice(0, 10);
+
 for (const [name, profile] of [['a session typing its own gate', null], ['a controller', { 'stage.agents': 'all' }]]) {
-    test(name + ': unprinted is refused once with the text to print, printed goes out', () => {
+    test(name + ': no plain printed still passes, and updatedInput.questions[0].question ends with plainLines(GOOD)', () => {
         const root = project('plan', profile);
         report(root, GOOD, handoffOf(root, 'plan'));
-        const silent = transcriptSaying(root, '路徑在這裡。');
-        const first = ask(root, silent);
-        assert.ok(denied(first));
-        assert.match(first.hookSpecificOutput.permissionDecisionReason, /做了什麼：讀者讀了六個 hook/);
-        assert.ok(!denied(ask(root, silent)), 'the second ask goes out, so a gate is never stuck');
-        const root2 = project('plan', profile);
-        report(root2, GOOD, handoffOf(root2, 'plan'));
-        assert.ok(!denied(ask(root2, transcriptSaying(root2, plainLines(GOOD)))));
+        const out = ask(root, transcriptSaying(root, '路徑在這裡。'));
+        assert.ok(!denied(out));
+        assert.equal(out.hookSpecificOutput.permissionDecision, undefined, 'updatedInput alone: the user still answers');
+        const sent = out.hookSpecificOutput.updatedInput.questions[0].question;
+        assert.ok(sent.startsWith(QUESTIONS[0].question), sent);
+        assert.ok(sent.endsWith(plainLines(GOOD)), sent);
+        const rows = intercepts.read(root, today()).filter((r) => r.rule === 'gate-pass');
+        assert.equal(rows.length, 1, 'one pass row per gate let out');
+        assert.equal(rows[0].hook, 'gate');
+        assert.equal(rows[0].decision, 'pass');
+        assert.equal(rows[0].fixed, undefined, 'nothing was set right, so no fixed field');
     });
 }
 
-test('no transcript to read: the question goes out', () => {
+test('no transcript to read: the question goes out with the four lines', () => {
     const root = project('plan');
     report(root, GOOD, handoffOf(root, 'plan'));
-    assert.ok(!denied(ask(root)));
+    const out = ask(root);
+    assert.ok(!denied(out));
+    assert.ok(out.hookSpecificOutput.updatedInput.questions[0].question.endsWith(plainLines(GOOD)));
 });
 
-const { spawn } = require('node:child_process');
+test('a question that already carries the four lines gets them once', () => {
+    const root = project('plan');
+    report(root, GOOD, handoffOf(root, 'plan'));
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], {
+        cwd: root, encoding: 'utf8',
+        input: JSON.stringify({ session_id: SESSION, cwd: root, hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: QUESTIONS.map((q) => ({ ...q, multiSelect: false, question: q.question + '\n\n' + plainLines(GOOD) })) } }),
+    });
+    const out = r.stdout ? JSON.parse(r.stdout) : {};
+    assert.ok(!denied(out));
+    assert.equal(out.hookSpecificOutput, undefined, 'withPlain left it as typed, so nothing is substituted');
+});
+
+test('a broken plain part in the report is still refused', () => {
+    const root = project('plan');
+    report(root, { ...GOOD, risk: '  ' }, handoffOf(root, 'plan'));
+    const out = ask(root);
+    assert.ok(denied(out));
+    assert.match(out.hookSpecificOutput.permissionDecisionReason, /plain\.risk/);
+});
 
 test('the rule names the four labels plainLines prints', () => {
     for (const label of plainLines(GOOD).split('\n').map((l) => l.slice(0, l.indexOf('：') + 1))) {
         assert.ok(PLAIN_RULE.includes(label), label);
     }
-});
-
-test('a message holding the plain lines written 200ms after the hook starts passes the first ask', async () => {
-    const root = project('plan');
-    report(root, GOOD, handoffOf(root, 'plan'));
-    const transcript = path.join(root, 't.jsonl');
-    fs.writeFileSync(transcript, JSON.stringify({ type: 'user', message: { content: 'go on' } }) + '\n');
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate.js')], { cwd: root });
-    let stdout = '';
-    child.stdout.on('data', (d) => { stdout += d; });
-    child.stdin.end(JSON.stringify({ session_id: SESSION, cwd: root, hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: QUESTIONS.map((q) => ({ ...q, multiSelect: false })) }, transcript_path: transcript }));
-    setTimeout(() => {
-        fs.appendFileSync(transcript, JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: plainLines(GOOD) }] } }) + '\n');
-    }, 200);
-    await new Promise((resolve) => child.on('close', resolve));
-    assert.equal(denied(stdout ? JSON.parse(stdout) : {}), false);
-});
-
-// The fastest of three runs, so a slow process start does not count as a wait.
-function fastest(run) {
-    let best = Infinity;
-    for (let i = 0; i < 3; i++) {
-        const t = performance.now();
-        run();
-        best = Math.min(best, performance.now() - t);
-    }
-    return best;
-}
-function printedBaseline() {
-    const root = project('plan');
-    report(root, GOOD, handoffOf(root, 'plan'));
-    const printed = transcriptSaying(root, plainLines(GOOD));
-    return fastest(() => ask(root, printed));
-}
-
-test('no transcript to read: the question goes out without the plain wait', () => {
-    const base = printedBaseline();
-    const root = project('plan');
-    report(root, GOOD, handoffOf(root, 'plan'));
-    const missing = fastest(() => assert.ok(!denied(ask(root, path.join(root, 'none.jsonl')))));
-    const none = fastest(() => assert.ok(!denied(ask(root))));
-    assert.ok(missing - base < 200, 'missing transcript took ' + Math.round(missing - base) + 'ms over the printed path');
-    assert.ok(none - base < 200, 'no transcript_path took ' + Math.round(none - base) + 'ms over the printed path');
-});
-
-test('a plain text refused once goes out the second time without the plain wait', () => {
-    const base = printedBaseline();
-    const root = project('plan');
-    report(root, GOOD, handoffOf(root, 'plan'));
-    const silent = transcriptSaying(root, '路徑在這裡。');
-    assert.ok(denied(ask(root, silent)));
-    const again = fastest(() => assert.ok(!denied(ask(root, silent))));
-    assert.ok(again - base < 200, 'the second ask took ' + Math.round(again - base) + 'ms over the printed path');
 });

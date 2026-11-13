@@ -14,6 +14,7 @@ const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const todo = require('../lib/todo.js');
 const { handoffPath } = require('../lib/handoff.js');
+const { withPlain } = require('../lib/plain.js');
 
 const GATE = path.join(__dirname, '..', 'hooks', 'gate.js');
 const MINE = 'eeeeeeee-0000-4000-8000-000000000005';
@@ -57,7 +58,9 @@ test('the controller\'s copy of a patrol report that skips an entry is denied, n
 test('a patrol report naming every open entry goes out', () => {
   const { root, data, entries: [first, second] } = patrol();
   const out = ask(root, data, '- ' + first.id + ' — do now\n- ' + second.id + ' — waiting on upstream');
-  assert.equal(out ? JSON.parse(out).hookSpecificOutput : undefined, undefined, out);
+  const sent = JSON.parse(out).hookSpecificOutput;
+  assert.equal(sent.permissionDecision, undefined, out);
+  assert.equal(sent.updatedInput.questions[0].question, withPlain(QUESTIONS[0].question, PLAIN));
 });
 
 // In session: no stage agent, so the report is the session's own file at the

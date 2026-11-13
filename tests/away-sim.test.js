@@ -17,6 +17,7 @@ const { writeLandList, landLines } = require('../lib/queued.js');
 const { HANDOVER_PREFIX } = require('../lib/guard.js');
 const { preanswerRule, awayRule } = require('../lib/stages.js');
 const PLAIN = require('./plain-fixture.js');
+const { withPlain } = require('../lib/plain.js');
 
 const HOOKS = path.join(__dirname, '..', 'hooks');
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000e2';
@@ -79,7 +80,7 @@ test('build → land after the handover: every stop is answered or queued, and t
     fs.writeFileSync(path.join(DIR(root), 'verify.md'), '# verify\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: gate, next: 'n' }) + '\n' + TICKS + '\n');
     const passed = ask(root, gate);
     assert.equal(passed.permissionDecision, 'allow');
-    assert.deepEqual(passed.updatedInput.answers, { [gate[0].question]: 'Go to Land (Recommended)' });
+    assert.deepEqual(passed.updatedInput.answers, { [withPlain(gate[0].question, PLAIN)]: 'Go to Land (Recommended)' });
 
     // land: what `task.js stage land` writes (scripts/task.js, name === 'land').
     setStage(root, 'land');

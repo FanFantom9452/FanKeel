@@ -51,6 +51,12 @@ function ask(root, questions) {
     return out ? JSON.parse(out) : {};
 }
 const entry = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
+const { withPlain } = require('../lib/plain.js');
+// The question as the hook sends it, with the report's four plain lines under
+// it: the key the answer carries, so the station and the answer file agree.
+const keyOf = (questions) => withPlain(questions[0].question, PLAIN);
+// The answers a gate went out carrying, or undefined when it is asked.
+const answersOf = (out) => (out.hookSpecificOutput && out.hookSpecificOutput.updatedInput ? out.hookSpecificOutput.updatedInput.answers : undefined);
 const PRE = { preanswer: { answers: { verify: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 } };
 
 test('a pre-answered verify gate goes out answered and is marked preanswered', () => {
@@ -59,8 +65,8 @@ test('a pre-answered verify gate goes out answered and is marked preanswered', (
     const out = ask(root, LAND).hookSpecificOutput;
     assert.equal(out.permissionDecision, 'allow');
     assert.match(out.permissionDecisionReason, /pre-answered for this task/);
-    assert.deepEqual(out.updatedInput.answers, { [LAND[0].question]: 'Go to Land (Recommended)' });
-    assert.deepEqual(out.updatedInput.questions, LAND);
+    assert.deepEqual(out.updatedInput.answers, { [keyOf(LAND)]: 'Go to Land (Recommended)' });
+    assert.deepEqual(out.updatedInput.questions, [Object.assign({}, LAND[0], { question: keyOf(LAND) })]);
     assert.equal(entry(root).preanswered.verify.label, 'Go to Land (Recommended)');
     assert.ok(Number.isFinite(entry(root).gateAt), 'the gate still opens, so the wait is timed');
 });
@@ -68,7 +74,7 @@ test('a pre-answered verify gate goes out answered and is marked preanswered', (
 test('with no pre-answer the verify gate is asked as before', () => {
     const root = seed({});
     report(root, LAND);
-    assert.equal(ask(root, LAND).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, LAND)), undefined);
     assert.equal(entry(root).preanswered, undefined);
 });
 
@@ -78,7 +84,7 @@ test('the (Recommended) option is taken even when it is not option one', () => {
     report(root, back);
     const out = ask(root, back).hookSpecificOutput;
     assert.equal(out.permissionDecision, 'allow');
-    assert.deepEqual(out.updatedInput.answers, { [back[0].question]: 'Back to Build (Recommended)' });
+    assert.deepEqual(out.updatedInput.answers, { [keyOf(back)]: 'Back to Build (Recommended)' });
     assert.equal(entry(root).preanswered.verify.label, 'Back to Build (Recommended)');
 });
 
@@ -86,7 +92,7 @@ test('a gate with no option marked (Recommended) is asked, never option one by d
     const root = seed(PRE);
     const none = gateQ('Go to Land', 'Stay in Verify');
     report(root, none);
-    assert.equal(ask(root, none).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, none)), undefined);
     assert.equal(entry(root).preanswered, undefined);
 });
 
@@ -94,14 +100,14 @@ test('a gate with two options marked (Recommended) is asked', () => {
     const root = seed(PRE);
     const two = gateQ('Go to Land (Recommended)', 'Stay in Verify (Recommended)');
     report(root, two);
-    assert.equal(ask(root, two).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, two)), undefined);
     assert.equal(entry(root).preanswered, undefined);
 });
 
 test('the mark is read off the report: a gate asked with other labels is asked', () => {
     const root = seed(PRE);
     report(root, gateQ('Go to Land', 'Stay in Verify'));
-    assert.equal(ask(root, LAND).hookSpecificOutput, undefined, 'the asked gate added a mark the report does not have');
+    assert.equal(answersOf(ask(root, LAND)), undefined, 'the asked gate added a mark the report does not have');
     assert.equal(entry(root).preanswered, undefined);
 });
 
@@ -109,20 +115,20 @@ test('a record written before 2026-11-04 (verify=Land) takes the (Recommended) o
     const root = seed({ preanswer: { answers: { verify: 'Land' }, stops: [], at: 1 } });
     const back = gateQ('Go to Land', 'Back to Build (Recommended)');
     report(root, back);
-    assert.deepEqual(ask(root, back).hookSpecificOutput.updatedInput.answers, { [back[0].question]: 'Back to Build (Recommended)' });
+    assert.deepEqual(ask(root, back).hookSpecificOutput.updatedInput.answers, { [keyOf(back)]: 'Back to Build (Recommended)' });
 });
 
 test('a pre-answer naming the pause option passes: stopping is always safe', () => {
     const root = seed({ preanswer: { answers: { verify: '暫停' }, stops: [], at: 1 } });
     report(root, LAND);
-    assert.deepEqual(ask(root, LAND).hookSpecificOutput.updatedInput.answers, { [LAND[0].question]: '暫停' });
+    assert.deepEqual(ask(root, LAND).hookSpecificOutput.updatedInput.answers, { [keyOf(LAND)]: '暫停' });
 });
 
 test('a two-question gate is asked even with a pre-answer stored', () => {
     const root = seed(PRE);
     const two = LAND.concat(LAND);
     report(root, two);
-    assert.equal(ask(root, two).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, two)), undefined);
     assert.equal(entry(root).preanswered, undefined);
 });
 
@@ -131,7 +137,7 @@ test('a pre-answered gate after the handover logs gate/preanswer/answered in han
     report(root, LAND);
     assert.equal(ask(root, LAND).hookSpecificOutput.permissionDecision, 'allow');
     const rows = require('../lib/intercepts.js').read(root, new Date().toISOString().slice(0, 10));
-    assert.deepEqual(rows.map((r) => [r.hook, r.rule, r.decision, r.mode]), [['gate', 'preanswer', 'answered', 'handover']]);
+    assert.deepEqual(rows.map((r) => [r.hook, r.rule, r.decision, r.mode]), [['gate', 'preanswer', 'answered', 'handover'], ['gate', 'gate-pass', 'pass', 'handover']]);
 });
 
 test('a pre-answered gate goes out answered for an away user instead of held', () => {
@@ -150,7 +156,7 @@ test('first option Back to Build (Recommended) is pre-answered', () => {
     report(root, BQ);
     const out = ask(root, BQ).hookSpecificOutput;
     assert.equal(out.permissionDecision, 'allow');
-    assert.deepEqual(out.updatedInput.answers, { [BQ[0].question]: 'Back to Build (Recommended)' });
+    assert.deepEqual(out.updatedInput.answers, { [keyOf(BQ)]: 'Back to Build (Recommended)' });
     assert.equal(entry(root).preanswered.verify.backs, 1);
 });
 
@@ -158,14 +164,14 @@ test('a Back to Build with no (Recommended) mark is asked', () => {
     const q = [Object.assign({}, BQ[0], { options: gateQ('Back to Build', 'Stay in Verify')[0].options })];
     const root = seed(Object.assign({ route: R5 }, PRE));
     report(root, q);
-    assert.equal(ask(root, q).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, q)), undefined);
 });
 
 test('a marked Back to naming a stage off the route is asked', () => {
     const q = [Object.assign({}, BQ[0], { options: gateQ('Back to Foo (Recommended)', 'Stay in Verify')[0].options })];
     const root = seed(Object.assign({ route: R5 }, PRE));
     report(root, q);
-    assert.equal(ask(root, q).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, q)), undefined);
 });
 
 test('the Back-to cap is per stage: backs at build do not stop verify', () => {
@@ -177,7 +183,7 @@ test('the Back-to cap is per stage: backs at build do not stop verify', () => {
 test('second Back-to at the same stage is asked', () => {
     const root = seed(Object.assign({ route: R5, preanswered: { verify: { label: 'Back to Build (Recommended)', at: 1, backs: 1 } } }, PRE));
     report(root, BQ);
-    assert.equal(ask(root, BQ).hookSpecificOutput, undefined);
+    assert.equal(answersOf(ask(root, BQ)), undefined);
 });
 
 const { formatProblem } = require('../lib/handoff.js');
