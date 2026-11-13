@@ -1824,7 +1824,7 @@ function cmdLand(root, opts) {
     try {
         const waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
         if (waiters.length) waiting = NL + registry.waitersLine(waiters);
-    } catch (e) { /* said, never blocking */ }
+    } catch (e) { waiting = NL + 'waiters: not read — ' + e.message; }
 
     return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting;
 }

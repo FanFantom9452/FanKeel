@@ -256,7 +256,8 @@ function main(raw) {
     const liveState = live.readLive(live.liveConfigDir(), sessionId);
     const mineClaims = registry.claimsOf(mine);
     // neighbour-waiter: a neighbour nobody can measure and silent past 12 h is
-    // presumed gone here and in task.js collisions and show, so the three agree.
+    // presumed gone here and in task.js collisions, show and intends, so the
+    // four agree.
     const alive = others.filter((o) => live.isLive(liveState, o.sessionId, o.data && o.data.configDir)
         && !live.presumedGone(liveState, o.sessionId, o.data && o.data.configDir, o.data, now));
     const overlapping = alive.filter((o) => sharedWith(mine, o, alive).clash.length > 0).length;

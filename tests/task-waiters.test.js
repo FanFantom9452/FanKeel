@@ -90,3 +90,67 @@ test('show drops a neighbour presumed gone from other live sessions, and keeps a
     assert.match(section, /fresh neighbour/);
     assert.doesNotMatch(section, /silent neighbour/);
 });
+
+test('land ends with who waits on it', () => {
+    const dir = tmp('fankeel-waiters-');
+    seed(dir, MINE, { stage: 'land' });
+    seed(dir, WAITER, waitingOnMine());
+    const out = task(dir, ['land', 'keep', '--session', MINE]);
+    assert.match(out, /^fankeel — land: keep/);
+    assert.match(out, /\n有 1 個 session 在等你：bbbbbbbb red on main\s*$/);
+});
+
+// A pid no JSON value converts to a number makes waitersOn throw: the one way
+// a fixture reaches the read failing.
+test('land says it could not read its waiters, and lands anyway', () => {
+    const dir = tmp('fankeel-waiters-');
+    seed(dir, MINE, { stage: 'land' });
+    const bad = waitingOnMine();
+    bad.waitingFor.pid = { toString: 0, valueOf: 0 };
+    seed(dir, WAITER, bad);
+    const out = task(dir, ['land', 'keep', '--session', MINE]);
+    assert.match(out, /^waiters: not read — \S/m);
+    assert.ok(entry(dir, MINE).land, 'the land is still recorded');
+});
+
+// Both claim the same file and nobody can measure either; only a neighbour
+// heard from inside 12 h counts. A 13 h silence is presumed gone.
+function clashing(dir, ghostUpdated) {
+    seed(dir, MINE, { claims: ['src/a.js'] });
+    seed(dir, GHOST, { task: 'silent neighbour', claims: ['src/a.js'], updated: ghostUpdated });
+    task(dir, ['guard', 'ask', '--session', MINE]);
+    return fs.readFileSync(path.join(dir, 'cfg', 'modes', MINE, 'fankeel'), 'utf8').trim();
+}
+
+test('collisions leaves a presumed-gone neighbour out of the badge', () => {
+    assert.equal(clashing(tmp('fankeel-waiters-'), ago(60e3)), 'clash');
+    assert.equal(clashing(tmp('fankeel-waiters-'), ago(13 * 3600e3)), 'build');
+});
+
+function intending(dir, ghostUpdated) {
+    seed(dir, MINE, {});
+    seed(dir, GHOST, { task: 'silent neighbour', claims: ['src/a.js'], intends: ['src/a.js'], updated: ghostUpdated });
+    const plan = path.join(dir, 'plan.md');
+    fs.writeFileSync(plan, '# Plan\n\n## Task 1: x\n\n**Files:**\n- Modify: `src/a.js`\n');
+    return task(dir, ['intends', plan, '--session', MINE]);
+}
+
+test('intends leaves a presumed-gone neighbour out', () => {
+    assert.match(intending(tmp('fankeel-waiters-'), ago(60e3)), /^warn: silent neighbour @ build — src\/a\.js$/m);
+    assert.doesNotMatch(intending(tmp('fankeel-waiters-'), ago(13 * 3600e3)), /silent neighbour/);
+});
+
+function prompted(dir, ghostUpdated) {
+    seed(dir, MINE, { claims: ['src/a.js'] });
+    seed(dir, GHOST, { task: 'silent neighbour', claims: ['src/a.js'], updated: ghostUpdated });
+    return execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify({ session_id: MINE, cwd: dir }),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-'), FANKEEL_SERVE: 'off' }),
+    });
+}
+
+test('every prompt leaves a presumed-gone neighbour out', () => {
+    assert.match(prompted(tmp('fankeel-waiters-'), ago(60e3)), /silent neighbour/);
+    assert.doesNotMatch(prompted(tmp('fankeel-waiters-'), ago(13 * 3600e3)), /silent neighbour/);
+});
