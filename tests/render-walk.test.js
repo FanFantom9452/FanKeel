@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-14-todo-sweep-index.md §7 (design-17): the
+// docs/99-archive/2026-11-14-todo-sweep-index.md §7 (design-17): the
 // render reviewer walks every row of design.md's flow table, and a return
 // with a `stuck:` line is refused by `ledger.js complete --render` whatever
 // its first line says, and so is `task.js stage --render` on the no-plan

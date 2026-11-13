@@ -1,5 +1,5 @@
 'use strict';
-// record-6 (docs/90-agent/plans/2026-11-14-todo-sweep-index.md §2): the
+// record-6 (docs/99-archive/2026-11-14-todo-sweep-index.md §2): the
 // project list beside a registry, `.fankeel/projects.json`, and what reads it.
 const test = require('node:test');
 const assert = require('node:assert/strict');

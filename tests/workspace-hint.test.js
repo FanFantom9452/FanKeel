@@ -1,5 +1,5 @@
 'use strict';
-// docs-17 and record-6 (docs/90-agent/plans/2026-11-14-todo-sweep-index.md
+// docs-17 and record-6 (docs/99-archive/2026-11-14-todo-sweep-index.md
 // §2): what `task.js start` says about a project that keeps a registry of
 // its own, and about a `--project` the list and the disk both lack.
 const test = require('node:test');
