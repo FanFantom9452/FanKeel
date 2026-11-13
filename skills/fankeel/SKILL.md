@@ -224,9 +224,7 @@ doubt it.
 
 Option one is the one part of this that varies, and it varies with the route
 rather than with the stage. `lib/stages.js` substitutes it: the injected rule
-carries `{{NEXT_LABEL}}`, which `rulesFor` fills through `nextLabelOf` from the
-`nextStage` that `lib/render.js` passes — the literal `Go to Plan`, cased the
-way `hooks/gate.js` checks it. At the **last
+carries `{{NEXT_LABEL}}`, the literal `Go to Plan` from `nextStage`. At the **last
 stage on the route** there is no next stage, so option one is **`Wrap up — 收工`**
 alone (`endOfRoute`, `lib/render.js`), and option 2 becomes starting a new one. What follows a finished
 route is a new task, which is a decision rather than a transition — so option
@@ -460,8 +458,8 @@ two rather than promising to remember. Why the three styles that used to ship
 here went is in
 [docs/decisions/2026-09-13-no-output-styles.md](../../docs/03-decisions/2026-09-13-no-output-styles.md).
 
-Before a stage gate that matches the report's, or that it set right, `hooks/gate.js` puts the `json gate` block's four `plain` lines
-into the question card, so the session does not print them ([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
+`hooks/gate.js`, not the session, adds the four `plain` lines to a gate it matched or fixed
+([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
 
 ## Calibration
 

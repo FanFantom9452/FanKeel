@@ -927,7 +927,7 @@ test('the controller is told hooks/gate.js puts the plain lines into the card', 
   const { controlFor } = require('../lib/stages.js');
   const c = controlFor('survey', { 'stage.agents': ['survey'] }, { task: 't.js', await: 'a.js', handoff: '/r/h.md', answer: '/r/a.md', session: 'sid' });
   const text = c.rules.join('\n');
-  assert.match(text, /with `questions` copied verbatim; hooks\/gate\.js puts its `plain` lines into the question card\. A `relay-<id>\.md` path/);
+  assert.match(text, /with `questions` copied verbatim; hooks\/gate\.js adds its `plain` lines to the card\. A `relay-<id>\.md` path/);
   assert.doesNotMatch(text, /printed above/);
   assert.equal(c.template.includes('plain'), false);
 });
