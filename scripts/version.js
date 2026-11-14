@@ -24,6 +24,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const registry = require('../lib/registry.js');
+const landlog = require('../lib/landlog.js');
 
 const ROOT = path.join(__dirname, '..');
 const MANIFESTS = ['package.json', '.claude-plugin/plugin.json'];
@@ -163,6 +165,18 @@ function report(rows) {
     return { text: lines.join('\n'), code: 1 };
 }
 
+// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2: the land this bump
+// belongs to — `--session`, else whoever holds .fankeel/land.lock here — when its
+// land-log exists. Null otherwise, and the bump goes as it always did.
+function landOf(at, args) {
+    const i = args.indexOf('--session');
+    const sid = i === -1 ? (landlog.readLock(at) || {}).session : args[i + 1];
+    if (typeof sid !== 'string' || !sid) return null;
+    const data = registry.readSession(at, sid);
+    const file = data ? landlog.fileFor(at, data) : null;
+    return file && fs.existsSync(file) ? { sid, file } : null;
+}
+
 function main(argv, root) {
     const at = root || ROOT;
     const args = argv || [];
@@ -176,14 +190,23 @@ function main(argv, root) {
         }
         return changeReport(changes(at, since), versions.length === 1 ? versions[0] : 'the version');
     }
-    const next = args.find((a) => !a.startsWith('-'));
+    const si = args.indexOf('--session');
+    const next = args.find((a, i) => !a.startsWith('-') && !(si !== -1 && i === si + 1));
     if (!next) return report(readAll(at));
 
     if (!SEMVER.test(next)) {
         return { text: 'Not a release number: ' + next + '. Three dot-separated numbers.', code: 1 };
     }
 
+    const land = landOf(at, args);
+    const was = land ? landlog.state(land.file).version : null;
+    if (was && was.phase === 'done' && was.data.to !== next) {
+        return { text: 'fankeel version — the land-log has version done at ' + was.data.from + ' -> ' + was.data.to + '; ' + next + ' not set.', code: 1 };
+    }
     const before = readAll(at);
+    const fresh = Boolean(land) && !(was && was.phase === 'done');
+    const from = was && was.data.from ? was.data.from : before[0].version;
+    if (fresh) landlog.begin(land.file, 'version', { from, to: next });
     const changed = [];
     for (const row of before) {
         if (row.version === next) continue;
@@ -199,6 +222,8 @@ function main(argv, root) {
             code: 1,
         };
     }
+    if (fresh) landlog.done(land.file, 'version', { from, to: next });
+    if (land) landlog.dropLock(at, land.sid);
     // A manifest is code to lib/suite.js's blocker, a SKILL.md is not: a suite record made before the bump is stale.
     const stale = changed.some((f) => MANIFESTS.includes(f));
     return {

@@ -24,6 +24,7 @@ const todoFiles = require('../lib/todo.js');
 const zip = require('../lib/zip.js');
 const taskcard = require('../lib/taskcard.js');
 const handoff = require('../lib/handoff.js');
+const landlog = require('../lib/landlog.js');
 
 // The literal table `lib/skills.js` reads a script's flags from.
 const OPTIONS = {
@@ -205,6 +206,15 @@ function closeLines(projectRoot, ids, session, filed, todoScript) {
 
 function write(opts) {
     const { root, mine, projectRoot } = activeEntry(opts);
+    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: only once land.js merge
+    // has opened a land-log; with none, a second write is still a 更正 section.
+    const log = landlog.fileFor(root, mine);
+    const logged = Boolean(log) && fs.existsSync(log);
+    const had = logged ? landlog.state(log).record : null;
+    if (had && had.phase === 'done') {
+        process.stdout.write('already done: record ' + (had.data.anchor || '') + '\n');
+        return;
+    }
     const fields = parse(fs.readFileSync(0, 'utf8'));
     const found = problems(fields, plain.todoIds(projectRoot).ids);
     if (found.length) fail('Nothing written. Fix these and pipe the record again:\n' + found.map((p) => '  - ' + p).join('\n'));
@@ -226,7 +236,9 @@ function write(opts) {
     });
     if (!saved) fail('Nothing written: the registry entry for ' + opts.session + ' could not be updated (lock or read failed). Pipe the record again.');
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (logged) landlog.begin(log, 'record', { anchor });
     fs.writeFileSync(file, head + section(mine.task || opts.session, day, anchor, fields, corrected));
+    if (logged) landlog.done(log, 'record', { anchor, file: rel });
     const out = ['filed: ' + rel + '#' + anchor];
     for (const [name, key] of FIELDS) {
         if (key === 'did') out.push(name + ':', ...fields.did.map((d) => '  - ' + d));
@@ -732,7 +744,15 @@ function fileClosing({ root, projectRoot, sessionId, data }) {
         const files = [handoff.handoffPath(root, data, 'land'), handoff.answerPath(root, data, 'land'), handoff.contextPath(root, data), card]
             .filter(Boolean).map((src) => ({ src, name: path.basename(src) }));
         const slug = path.basename(dir);
-        return fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' task card' });
+        // The land-log's `card` step: logged once, when the card is in git (committed now or unchanged).
+        const log = landlog.fileFor(root, data);
+        const logged = Boolean(log) && fs.existsSync(log);
+        const was = logged ? landlog.state(log).card : null;
+        const open = logged && !(was && was.phase === 'done');
+        if (open) landlog.begin(log, 'card', { slug });
+        const lines = fileRecords({ projectRoot, slug, files, message: 'docs: ' + slug + ' task card' });
+        if (open && lines.some((l) => /\/card\.md (committed|unchanged)$/.test(l))) landlog.done(log, 'card', { slug });
+        return lines;
     } catch (e) {
         return ['record: card not written — ' + String((e && e.message) || e).split(/\r?\n/)[0]];
     }
