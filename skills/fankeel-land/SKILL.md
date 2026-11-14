@@ -3,7 +3,7 @@ name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
 version: 0.222.0
 status: current
-last_verified: 2026-11-13
+last_verified: 2026-11-14
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
 ---
 
@@ -395,12 +395,12 @@ not, as step 6 settled it.
 **A task with its own worktree.** `node <plugin>/scripts/task.js show --session <id>`
 prints a `worktree:` line when `task.js start` opened one under
 `.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
-`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`merge: main into fk/<id8> before landing`), then run the suite. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`), as with `605f7e5a`. `land.js merge` merges `fk/<id8>`
+`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`merge: main into fk/<id8> before landing`), then run the suite; no script checks it. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`). `land.js merge` merges `fk/<id8>`
 into the branch the main checkout is on with `--no-ff`, the message
 `merge: <task>`, trailers `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
-both left in place. Step 2a on main (`version.js <next>`, commit `chore: x.y.z`) is where `task.js land` follows, before `land.js clean`: it reads the worktree's suite record, so it stops once the worktree is gone, and it does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record and takes no machine lock, so start it when no `suite: waiting` or other suite is running here; only when that is
+both left in place. `task.js land` reads the worktree's suite record, so it runs before `land.js clean`, and does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record and takes no machine lock, so start it when no `suite: waiting` or other suite is running here; only when that is
 green run `node <plugin>/scripts/land.js clean --session <id>`: it closes this task's
 processes (**Processes.** below), removes the worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as

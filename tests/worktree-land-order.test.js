@@ -3,6 +3,9 @@
 // main into fk/<id8> first (a15381dfe, 1cc1b6fac), and 605f7e5a's record has no
 // `land` because task.js land refuses an entry that is no longer active. The
 // land skill and the development guide say both. users.md names station v2.
+// land-16 (sweep 2026-11-14): task-20261113T134726 landed as 2d445bcb3 with
+// twelve main commits not on fk/3e073ad0 and nothing refused it, so both pages
+// say no script checks the main-into-branch merge.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,20 +19,26 @@ test('the refusal the pages quote is the one task.js land prints', () => {
     assert.match(read('scripts/task.js'), /fail\('No active entry for this session under ' \+ root\)/);
 });
 
-test('land skill: main is merged into fk/<id8> before the worktree suite, and the order runs while the record is active', () => {
-    const t = flat('skills/fankeel-land/SKILL.md');
-    assert.match(t, /`merge: main into fk\/<id8> before landing`/);
-    assert.match(t, /`No active entry for this session`/);
-    assert.match(t, /`605f7e5a`/);
-    assert.ok(t.indexOf('before landing') < t.indexOf('`land.js merge` merges `fk/<id8>`'), 'the new sentences sit before the merge paragraph');
-    assert.match(read('skills/fankeel-land/SKILL.md'), /^last_verified: 2026-11-13$/m);
+test('land.js merge does not check that main was merged into the branch', () => {
+    assert.doesNotMatch(read('scripts/land.js'), /main into/);
 });
 
-test('development guide says the same two things', () => {
+test('land skill: main is merged into fk/<id8> before the worktree suite, and the order runs while the record is active', () => {
+    const t = flat('skills/fankeel-land/SKILL.md');
+    assert.match(t, /`merge: main into fk\/<id8> before landing`\), then run the suite; no script checks it\./);
+    assert.match(t, /`No active entry for this session`/);
+    assert.match(t, /`task\.js land` reads the worktree's suite record, so it runs before `land\.js clean`, and does not check the bump\./);
+    assert.ok(t.indexOf('before landing') < t.indexOf('`land.js merge` merges `fk/<id8>`'), 'the new sentences sit before the merge paragraph');
+    assert.match(read('skills/fankeel-land/SKILL.md'), /^last_verified: 2026-11-14$/m);
+});
+
+test('development guide says the same two things, and that nothing checks the merge', () => {
     const t = flat('docs/01-guide/development.md');
     assert.match(t, /`merge: main into fk\/<id8> before landing`/);
     assert.match(t, /`No active entry for this session`/);
-    assert.match(read('docs/01-guide/development.md'), /^last_verified: 2026-11-13$/m);
+    assert.match(t, /Nothing checks that this merge happened: `land\.js merge` and `task\.js land` both pass a branch that never took `main`/);
+    assert.match(t, /`2d445bcb3`: twelve `main` commits not on `fk\/3e073ad0`, suite record at `f45720ebc`/);
+    assert.match(read('docs/01-guide/development.md'), /^last_verified: 2026-11-14$/m);
 });
 
 test('users.md names station v2 at /v2 and the versions station-ui/package.json pins', () => {

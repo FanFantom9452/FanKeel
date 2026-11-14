@@ -12,3 +12,5 @@ timing: if: 下一個 bounded 以上的任務進到 land
 完成條件：一個 fk/<id8> 任務照文件順序收尾成功，task.js land 有記錄，文件與實際一致；不一致的地方已修正。
 
 2026-11-13 TODO 全表盤點：對照 605f7e5a 的 worktree land（merge a15381dfe）與 1cc1b6fac，文件漏了兩件事，已補進 skills/fankeel-land/SKILL.md 與 docs/01-guide/development.md：main 先合進 fk/<id8> 再跑 suite；整個順序要在 record 還 active 時跑，否則 task.js land 拒絕（No active entry for this session）。tests/worktree-land-order.test.js 鎖住這兩句。還沒有一個 fk/<id8> 任務照新順序完整收尾並留下 task.js land 紀錄，所以這條不關。`.fankeel/worktrees/605f7e5a` 與 `48f63efa` 兩個殘留目錄是誰留的還沒查。
+
+2026-11-14 TODO 全表盤點：對照 task-20261113T134726（fk/3e073ad0，merge 2d445bcb3）。實際順序是 worktree 裡完整 suite（8444 通過 @ f45720ebc）→ land.js merge → main 上 chore: 0.220.0（3849cb825）→ task.js land（record 還 active，有 land 紀錄）→ land.js clean（worktree 與分支都已清掉，clean 重寫了 task card eb8e6c7fb），和文件一致。不一致的一處：main 在分叉後多了 12 個 commit，這次沒有先把 main 合進 fk/3e073ad0，land.js merge 和 task.js land 都沒擋，suite 紀錄只代表分支頂端；已在 skills/fankeel-land/SKILL.md 與 docs/01-guide/development.md 寫明沒有腳本檢查這一步，tests/worktree-land-order.test.js 鎖住。main 上的 npm test 有沒有跑，repo 裡沒有紀錄可查。完成條件已滿足，以這次文件修正的 commit 關閉。605f7e5a、48f63efa 兩個殘留目錄不屬於本條。
