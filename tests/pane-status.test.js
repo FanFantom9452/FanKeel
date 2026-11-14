@@ -27,7 +27,7 @@ const entry = {
 const other = { id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: { task: '站頁看得到對話全文', stage: 'build', active: true, claims: ['hooks/mod.ts'], updated: '2026-10-10T22:00:00.000Z' } };
 const apart = { id: 'bbbbbbbb-0000-4000-8000-000000000002', entry: { task: 'x', stage: 'plan', active: true, claims: ['lib/x.js'] } };
 const SECOND = '#8a8a8a';
-const RAIL = { clash: '#ff5f5f', away: '#ff5f5f', tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
+const RAIL = { clash: '#ff5f5f', away: '#d7af5f', tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
 // A row as the Pane shows it: its segments touch.
 const line = (row) => row.segs.map((seg) => seg.text).join('');
 const drawn = (rows, block) => rows.filter((r) => r.block === block && r.segs.length);
@@ -47,8 +47,8 @@ test('the frame is task, clash, notes, foot: a section\'s rail is on its first r
         const rail = row.block === 'task' ? { text: '▌' } : { text: '▌', color: RAIL[row.block] };
         assert.deepEqual(row.segs[0], first || row.block === 'clash' ? rail : { text: ' ' }, line(row));
     });
-    // The task 6 rows (the route's head, then the route wrapped to two), the clash 2, notes 3, the foot 2: the session, then the station.
-    assert.equal(rows.filter((r) => r.segs.length).map((r) => r.segs[0].text).join(''), '▌     ▌▌▌  ▌ ');
+    // The task 7 rows (its head, the title and next, the route's head, then the route wrapped to two), the clash 3, notes 3, the foot 3: the session, then the station and language buttons.
+    assert.equal(rows.filter((r) => r.segs.length).map((r) => r.segs[0].text).join(''), '▌      ▌▌▌▌  ▌  ');
     assert.deepEqual(m.RAILS, RAIL);
 });
 
@@ -66,27 +66,29 @@ test('one blank row sits above every block but the first, and belongs to the blo
 
 test('the task block is the title whole and bold, then next: whole, then the route, with no minutes', async () => {
     const m = await load();
-    assert.deepEqual(body(status(m), 'task').slice(0, 3), [
+    assert.deepEqual(body(status(m), 'task').slice(0, 4), [
+        [{ text: '▾ 任務', color: SECOND, bold: true, press: 'fold', fold: 'task' }],
         [{ text: 'fankeel 面板 mod：把任務／階段狀態做成隨', bold: true }],
         [{ text: 'plugin 出貨的 Claude Code mod Pane', bold: true }],
         [{ text: 'next:', color: SECOND }, { text: ' 畫 mockup，等使用者看過再進 plan' }],
     ]);
-    assert.deepEqual(text(status(m, { cols: 31 }), 'task').slice(0, 5), [
-        '▌fankeel 面板 mod：把任務／階段',
+    assert.deepEqual(text(status(m, { cols: 31 }), 'task').slice(0, 6), [
+        '▌▾ 任務',
+        ' fankeel 面板 mod：把任務／階段',
         ' 狀態做成隨 plugin 出貨的',
         ' Claude Code mod Pane',
         ' next: 畫 mockup，等使用者看過',
         ' 再進 plan',
     ]);
-    const seen = text(status(m), 'task').slice(0, 3).join('\n');
+    const seen = text(status(m), 'task').slice(1, 4).join('\n');
     assert.doesNotMatch(seen, /▸|survey|\[design\]|本站|上站|等你/);
     // Sixty CJK characters and no space: four full rows of thirty cells, nothing cut.
     const long = '把一個很長的任務標題折成好幾行而不是截斷'.repeat(3);
-    const rows = text(status(m, { entry: Object.assign({}, entry, { task: long, next: '', route: [] }), cols: 31 }), 'task');
+    const rows = text(status(m, { entry: Object.assign({}, entry, { task: long, next: '', route: [] }), cols: 31 }), 'task').slice(1);
     assert.equal(rows.length, 4);
     assert.equal(rows.map((row) => row.slice(1)).join(''), long);
     assert.ok(rows.every((row) => m.width(row) === 31), rows.join(' | '));
-    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { task: '' }) }), 'task')[0], '▌—');
+    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { task: '' }) }), 'task')[1], ' —');
 });
 
 test('the route row names the stations in order: those behind green, the current one bold and uncoloured, those ahead grey; no session or quota block', async () => {
@@ -102,36 +104,37 @@ test('the route row names the stations in order: those behind green, the current
     assert.ok(rows.every((r) => r.block !== 'session' && r.block !== 'quota'));
     // A route that is empty, or has not the stage, draws no row; a narrow pane wraps between stations.
     const rowsOf = (over, cols) => text(status(m, { entry: Object.assign({}, entry, { next: '' }, over), cols }), 'task').length;
-    assert.equal(rowsOf({ route, stage: 'build' }, 41), 4);
-    assert.equal(rowsOf({ route: [], stage: 'build' }, 41), 2);
-    assert.equal(rowsOf({ route, stage: 'plan' }, 41), 2);
-    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { next: '', task: 't', route, stage: 'build' }), cols: 22 }), 'task'), ['▌t', ' ▾ route 3/5', ' survey › design', ' build › verify › land']);
+    assert.equal(rowsOf({ route, stage: 'build' }, 41), 5);
+    assert.equal(rowsOf({ route: [], stage: 'build' }, 41), 3);
+    assert.equal(rowsOf({ route, stage: 'plan' }, 41), 3);
+    assert.deepEqual(text(status(m, { entry: Object.assign({}, entry, { next: '', task: 't', route, stage: 'build' }), cols: 22 }), 'task'), ['▌▾ 任務', ' t', ' ▾ 路線 3/5', ' survey › design', ' build › verify › land']);
 });
 
 test('the clash block is each file a neighbour holds too, then that neighbour\'s task, stage and how long since it moved', async () => {
     const m = await load();
     const clash = (others, cols) => status(m, { others, cols: cols || 41 });
     assert.deepEqual(drawn(clash([other]), 'clash'), [
+        { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '⚑ 撞檔', color: '#ff5f5f', bold: true }] },
         { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '⚑ hooks/mod.ts', color: '#ff5f5f', bold: true }] },
         { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '  站頁看得到對話全文' }, { text: ' @ build · 2h', color: SECOND }], who: other.id },
     ]);
     const second = { id: 'cccccccc-0000-4000-8000-000000000003', entry: { task: 'y', stage: 'plan', active: true, claims: ['tests/pane.test.js', 'hooks/mod.ts', 'lib/y.js'], updated: new Date(NOW - 12 * 60000).toISOString() } };
     assert.deepEqual(text(clash([other, second]), 'clash'), [
-        '▌⚑ hooks/mod.ts', '▌  站頁看得到對話全文 @ build · 2h', '▌  y @ plan · 12m',
+        '▌⚑ 撞檔', '▌⚑ hooks/mod.ts', '▌  站頁看得到對話全文 @ build · 2h', '▌  y @ plan · 12m',
         '▌⚑ tests/pane.test.js', '▌  y @ plan · 12m',
     ]);
     const who = (others) => [...new Set(drawn(clash(others), 'clash').filter((r) => r.who).map((r) => r.who))];
     assert.deepEqual(who([other, second, apart]), [other.id, second.id]);
     assert.deepEqual(text(clash([apart]), 'clash'), []);
     assert.deepEqual(text(clash([]), 'clash'), []);
-    const aged = (updated) => line(drawn(clash([{ id: other.id, entry: Object.assign({}, other.entry, { updated }) }]), 'clash')[1]);
+    const aged = (updated) => line(drawn(clash([{ id: other.id, entry: Object.assign({}, other.entry, { updated }) }]), 'clash')[2]);
     assert.equal(aged(new Date(NOW - 59 * 60000).toISOString()), '▌  站頁看得到對話全文 @ build · 59m');
     assert.equal(aged(new Date(NOW - 60 * 60000).toISOString()), '▌  站頁看得到對話全文 @ build · 1h');
     assert.equal(aged(new Date(NOW + HOUR).toISOString()), '▌  站頁看得到對話全文 @ build · 0m');
     assert.equal(aged('soon'),'▌  站頁看得到對話全文 @ build');
     assert.equal(aged(undefined), '▌  站頁看得到對話全文 @ build');
     const deep = { id: 'dddddddd-0000-4000-8000-000000000004', entry: { task: '一個很長很長的任務標題，'.repeat(4), stage: 'build', active: true, scope: [entry.claims[3]], updated: other.entry.updated } };
-    const [file, holder] = text(clash([deep], 31), 'clash');
+    const [, file, holder] = text(clash([deep], 31), 'clash');
     assert.ok(file.startsWith('▌⚑ …') && file.endsWith('file.md') && m.width(file) <= 31, file);
     assert.ok(holder.endsWith('… @ build · 2h') && m.width(holder) <= 31, holder);
 });
@@ -139,9 +142,9 @@ test('the clash block is each file a neighbour holds too, then that neighbour\'s
 test('notes are the newest three, each under the notes heading', async () => {
     const m = await load();
     const many = Object.assign({}, entry, { notes: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] });
-    assert.deepEqual(text(status(m, { entry: many }), 'notes'), ['▌notes', ' · e', ' · f', ' · g']);
+    assert.deepEqual(text(status(m, { entry: many }), 'notes'), ['▌筆記', ' · e', ' · f', ' · g']);
     assert.deepEqual(body(status(m), 'notes'), [
-        [{ text: 'notes', color: SECOND, bold: true }],
+        [{ text: '筆記', color: SECOND, bold: true }],
         [{ text: '· Pane 由 /fankeel-panel 開' }],
         [{ text: '· gate 區塊沿用 2026-10-09 核准的設計' }],
     ]);
@@ -151,17 +154,19 @@ test('notes are the newest three, each under the notes heading', async () => {
 test('foot is the session and how to close the pane; a probe is drawn above it, whole, and is never dropped', async () => {
     const m = await load();
     const off = { text: 'station 未啟動', color: SECOND };
-    assert.deepEqual(body(status(m), 'foot'), [[{ text: 'f0a58f35 · /fankeel-panel 關閉', color: SECOND }], [off]]);
+    const lang = { text: '換語言：中→EN', press: 'lang' };
+    assert.deepEqual(body(status(m), 'foot'), [[{ text: 'f0a58f35 · /fankeel-panel 關閉', color: SECOND }], [off], [lang]]);
     const probe = 'surfaces [terminal, desktop] · surface terminal';
     assert.deepEqual(body(status(m, { cols: 61, probe }), 'foot'), [
         [{ text: probe, color: SECOND }],
         [{ text: 'f0a58f35 · /fankeel-panel 關閉', color: SECOND }],
         [off],
+        [lang],
     ]);
     assert.equal(status(m, { cols: 61, probe }).length, status(m, { cols: 61 }).length + 1, 'the probe is its own block, or more than a row');
-    assert.deepEqual(text(status(m, { cols: 31, probe }), 'foot'), ['▌surfaces [terminal, desktop] ·', ' surface terminal', ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動']);
-    assert.deepEqual(text(status(m, { cols: 61, room: -9, probe }), 'foot'), ['▌' + probe, ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動']);
-    for (const none of [undefined, null, '']) assert.deepEqual(text(status(m, { probe: none }), 'foot'), ['▌f0a58f35 · /fankeel-panel 關閉', ' station 未啟動']);
+    assert.deepEqual(text(status(m, { cols: 31, probe }), 'foot'), ['▌surfaces [terminal, desktop] ·', ' surface terminal', ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(text(status(m, { cols: 61, room: -9, probe }), 'foot'), ['▌' + probe, ' f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
+    for (const none of [undefined, null, '']) assert.deepEqual(text(status(m, { probe: none }), 'foot'), ['▌f0a58f35 · /fankeel-panel 關閉', ' station 未啟動', ' 換語言：中→EN']);
 });
 
 test('no entry draws only the empty block, with no rail', async () => {
@@ -171,18 +176,19 @@ test('no entry draws only the empty block, with no rail', async () => {
         { block: 'empty', segs: [{ text: '這個 session 沒有進行中的任務' }] },
         { block: 'empty', segs: [{ text: '/fankeel 開一個', color: SECOND }] },
         { block: 'empty', segs: [{ text: 'station 未啟動', color: SECOND }] },
+        { block: 'empty', segs: [{ text: '換語言：中→EN', press: 'lang' }] },
     ]);
 });
 
 test('with no room notes go first; task, clash and foot never do', async () => {
     const m = await load();
     const rows = (room) => status(m, { others: [other], room });
-    assert.equal(rows(60).length, 16);
-    assert.deepEqual(blocksOf(rows(16)), ['task', 'clash', 'notes', 'foot']);
-    assert.deepEqual(blocksOf(rows(15)), ['task', 'clash', 'foot']);
+    assert.equal(rows(60).length, 19);
+    assert.deepEqual(blocksOf(rows(19)), ['task', 'clash', 'notes', 'foot']);
+    assert.deepEqual(blocksOf(rows(18)), ['task', 'clash', 'foot']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'clash', 'foot']);
-    assert.equal(rows(-9).length, 12);
-    for (const room of [16, 15, 12])assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
+    assert.equal(rows(-9).length, 15);
+    for (const room of [19, 18, 15])assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
 });
 
 test('no row is wider than the pane, and CJK counts two', async () => {
@@ -271,7 +277,7 @@ test('six tasks or fewer are listed whole: done, open, and the user\'s own', asy
     const m = await load();
     const rows = status(m, { plan: planOf(5, [1, 2], [4]) });
     assert.deepEqual(body(rows, 'tasks'), [
-        [{ text: '▾ tasks 2/5', color: SECOND, bold: true, press: 'fold', fold: 'tasks' }],
+        [{ text: '▾ 計畫步驟 2/5', color: SECOND, bold: true, press: 'fold', fold: 'tasks' }],
         [{ text: '●', color: '#87af5f' }, { text: ' 1 task 1', color: SECOND }],
         [{ text: '●', color: '#87af5f' }, { text: ' 2 task 2', color: SECOND }],
         [{ text: '○', color: '#767676' }, { text: ' 3 task 3' }],
@@ -279,7 +285,7 @@ test('six tasks or fewer are listed whole: done, open, and the user\'s own', asy
         [{ text: '○', color: '#767676' }, { text: ' 5 task 5' }],
     ]);
     assert.equal(drawn(status(m, { plan: planOf(6, []) }), 'tasks').length, 7);
-    assert.deepEqual(text(status(m, { plan: planOf(3, [1, 9]) }), 'tasks')[0], '▌▾ tasks 1/3');
+    assert.deepEqual(text(status(m, { plan: planOf(3, [1, 9]) }), 'tasks')[0], '▌▾ 計畫步驟 1/3');
     assert.deepEqual(blocksOf(status(m, { others: [other], plan: planOf(5, []) })), ['task', 'clash', 'tasks', 'notes', 'foot']);
     assert.deepEqual(text(status(m, { plan: null }), 'tasks'), []);
 });
@@ -306,8 +312,9 @@ test('under ui.lang en the empty block, the foot and the folded tasks are Englis
         { block: 'empty', segs: [{ text: 'No task in progress in this session' }] },
         { block: 'empty', segs: [{ text: '/fankeel to start one', color: SECOND }] },
         { block: 'empty', segs: [{ text: 'station not running', color: SECOND }] },
+        { block: 'empty', segs: [{ text: 'Lang: EN→雙語', press: 'lang' }] },
     ]);
-    assert.deepEqual(text(status(m, { lang: 'en' }), 'foot'), ['▌f0a58f35 · /fankeel-panel to close', ' station not running']);
+    assert.deepEqual(text(status(m, { lang: 'en' }), 'foot'), ['▌f0a58f35 · /fankeel-panel to close', ' station not running', ' Lang: EN→雙語']);
     assert.deepEqual(text(status(m, { entry: busy, plan: planOf(13, [1, 2, 3, 4], [13]), lang: 'en' }), 'tasks'), [
         '▌▾ tasks 4/13',
         ' ✓ 4 done',
@@ -322,7 +329,7 @@ test('under ui.lang en the empty block, the foot and the folded tasks are Englis
 test('more than six tasks fold to the count done, the first open task and the two after it, and how many are left', async () => {
     const m = await load();
     assert.deepEqual(text(status(m, { entry: busy, plan: planOf(13, [1, 2, 3, 4], [13]) }), 'tasks'), [
-        '▌▾ tasks 4/13',
+        '▌▾ 計畫步驟 4/13',
         ' ✓ 完成 4',
         ' ◉  5 task 5 · 出去 12 分',
         ' ○  6 task 6',
@@ -333,11 +340,11 @@ test('more than six tasks fold to the count done, the first open task and the tw
         [{ text: '✓', color: '#87af5f' }, { text: ' 完成 4', color: SECOND }],
         [{ text: '○', color: '#767676' }, { text: ' 還有 6 個', color: SECOND }],
     ]);
-    assert.deepEqual(text(status(m, { plan: planOf(7, []) }), 'tasks'), ['▌▾ tasks 0/7', ' ○ 1 task 1', ' ○ 2 task 2', ' ○ 3 task 3', ' ○ 還有 4 個']);
+    assert.deepEqual(text(status(m, { plan: planOf(7, []) }), 'tasks'), ['▌▾ 計畫步驟 0/7', ' ○ 1 task 1', ' ○ 2 task 2', ' ○ 3 task 3', ' ○ 還有 4 個']);
     // Complete out of order: the window is still the first three that are open.
-    assert.deepEqual(text(status(m, { plan: planOf(8, [1, 3, 8]) }), 'tasks'), ['▌▾ tasks 3/8', ' ✓ 完成 3', ' ○ 2 task 2', ' ○ 4 task 4', ' ○ 5 task 5', ' ○ 還有 2 個']);
-    assert.deepEqual(text(status(m, { plan: planOf(9, [1, 2, 3, 4, 5, 6, 7, 8]) }), 'tasks'), ['▌▾ tasks 8/9', ' ✓ 完成 8', ' ○ 9 task 9']);
-    assert.deepEqual(text(status(m, { plan: planOf(7, [1, 2, 3, 4, 5, 6, 7]) }), 'tasks'), ['▌▾ tasks 7/7', ' ✓ 完成 7']);
+    assert.deepEqual(text(status(m, { plan: planOf(8, [1, 3, 8]) }), 'tasks'), ['▌▾ 計畫步驟 3/8', ' ✓ 完成 3', ' ○ 2 task 2', ' ○ 4 task 4', ' ○ 5 task 5', ' ○ 還有 2 個']);
+    assert.deepEqual(text(status(m, { plan: planOf(9, [1, 2, 3, 4, 5, 6, 7, 8]) }), 'tasks'), ['▌▾ 計畫步驟 8/9', ' ✓ 完成 8', ' ○ 9 task 9']);
+    assert.deepEqual(text(status(m, { plan: planOf(7, [1, 2, 3, 4, 5, 6, 7]) }), 'tasks'), ['▌▾ 計畫步驟 7/7', ' ✓ 完成 7']);
     // Three open is the window exactly; four open leaves one.
     assert.deepEqual(text(status(m, { plan: planOf(7, [1, 2, 3, 4]) }), 'tasks').slice(2), [' ○ 5 task 5', ' ○ 6 task 6', ' ○ 7 task 7']);
     assert.deepEqual(text(status(m, { plan: planOf(8, [1, 2, 3, 4]) }), 'tasks').slice(-1), [' ○ 還有 1 個']);
@@ -349,7 +356,7 @@ test('thirty tasks never take more than seven rows, however many are done', asyn
     for (let done = 0; done <= 30; done++) {
         const rows = drawn(status(m, { entry: busy, plan: planOf(30, Array.from({ length: done }, (_, i) => i + 1), [29, 30]) }), 'tasks');
         assert.ok(rows.length <= 7, done + ' done: ' + rows.length + ' rows');
-        assert.equal(line(rows[0]), '▌▾ tasks ' + done + '/30');
+        assert.equal(line(rows[0]), '▌▾ 計畫步驟 ' + done + '/30');
     }
 });
 
@@ -384,7 +391,7 @@ test('a task row names who it went to: the subagent whose title names the task, 
     const agent = (id, title, at, end, tokens) => ({ id, title, type: 'fankeel:fankeel-implementer', model: 'sonnet 5.5', effort: 'medium', at, end, tokens, kids: [] });
     const agents = [agent('a2', 'Task 2: two', NOW - 7 * 60000, null, 12345), agent('a1', 'Task 1: one', NOW - 30 * 60000, NOW - 20 * 60000, 800)];
     assert.deepEqual(text(status(m, { plan, agents }), 'tasks'), [
-        '▌▾ tasks 1/3',
+        '▌▾ 計畫步驟 1/3',
         ' ● 1 one · sonnet 5.5 · 10 分 · 800',
         ' ◉ 2 two · sonnet 5.5 · 7 分 · 12.3k',
         ' ○ 3 three · in-session',
@@ -423,7 +430,7 @@ test('every section of the whole Pane carries one rail, its first row\'s, at any
     }
     for (const row of drawn(rows, 'clash')) assert.deepEqual(row.segs[0], { text: '▌', color: '#ff5f5f' }, line(row));
     // A tasks block cut to its title row, and the task block's first row, are still first rows.
-    assert.deepEqual(text(whole({ room: -9 }), 'tasks'), ['▌▾ tasks 2/13 · 列數不夠']);
+    assert.deepEqual(text(whole({ room: -9 }), 'tasks'), ['▌▾ 計畫步驟 2/13 · 列數不夠']);
     for (const cols of [20, 30, 41, 88]) {
         for (const room of [60, 20, -9]) {
             const seen = whole({ cols, room });
@@ -441,15 +448,15 @@ test('with no room the blocks go in the order notes, the tasks window', async ()
     const m = await load();
     const rows = (room) => status(m, { others: [other], plan: planOf(5, [1, 2]), room });
     const all = ['task', 'clash', 'tasks', 'notes', 'foot'];
-    // 23 rows: the task 6, the clash 2, tasks 6, notes 3, the foot 2, and four blank rows between.
-    assert.equal(rows(60).length, 23);
-    assert.deepEqual(blocksOf(rows(23)), all);
-    assert.deepEqual(blocksOf(rows(22)), ['task', 'clash', 'tasks', 'foot']);
-    assert.equal(drawn(rows(19), 'tasks').length, 6);
-    assert.deepEqual(text(rows(18), 'tasks'), ['▌▾ tasks 2/5 · 列數不夠']);
+    // 26 rows: the task 7, the clash 3, tasks 6, notes 3, the foot 3, and four blank rows between.
+    assert.equal(rows(60).length, 26);
+    assert.deepEqual(blocksOf(rows(26)), all);
+    assert.deepEqual(blocksOf(rows(25)), ['task', 'clash', 'tasks', 'foot']);
+    assert.equal(drawn(rows(22), 'tasks').length, 6);
+    assert.deepEqual(text(rows(21), 'tasks'), ['▌▾ 計畫步驟 2/5 · 列數不夠']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'clash', 'tasks', 'foot']);
-    assert.equal(rows(-9).length, 14);
-    for (const room of [23, 22, 19, 18, 14]) assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
+    assert.equal(rows(-9).length, 17);
+    for (const room of [26, 25, 22, 21, 17]) assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
 });
 
 test('a block the entry lacks is skipped, not removed in its place: with no notes, tasks or clash in a room too small, the task and the foot stay', async () => {
@@ -484,7 +491,7 @@ test('the agents block is a tree: the counts, ○ running, ● stopped, └ unde
     const text = (r) => r.segs.map((s) => s.text).join('');
     const block = statusRows({ ...base, agents: [root] }).filter((r) => r.block === 'agents' && r.segs.length).map(text);
     assert.deepEqual(block, [
-        '▌▾ agents  1 在跑 · 1 完成',
+        '▌▾ 代理  1 在跑 · 1 完成',
         ' ○ survey stage agent · opus 5.5 · high · 10 分 · 79.4k',
         '  └ ● Patrol check group C · sonnet 5.5 · low · 6 分',
     ]);
@@ -497,11 +504,11 @@ test('the agents block opens under a ▾ head and folds to it under ▸, its cou
     const root = { id: 'b1', title: 'survey stage agent', type: '', model: 'opus 5.5', effort: 'high', at: NOW - 10 * 60000, end: null, tokens: null, kids: [] };
     const base = { id: ID, entry, others: [], plan: null, cols: 60, room: 60, now: NOW, agents: [root] };
     const rows = (over) => statusRows(Object.assign({}, base, over)).filter((r) => r.block === 'agents' && r.segs.length);
-    assert.deepEqual(rows({})[0].segs[1], { text: '▾ agents', color: SECOND, bold: true, press: 'fold', fold: 'agents' });
+    assert.deepEqual(rows({})[0].segs[1], { text: '▾ 代理', color: SECOND, bold: true, press: 'fold', fold: 'agents' });
     assert.equal(rows({}).length, 2);
     const folded = rows({ folded: { agents: true } });
-    assert.deepEqual(folded.map((r) => r.segs.map((s) => s.text).join('')), ['▌▸ agents  1 在跑 · 0 完成']);
-    assert.deepEqual(folded[0].segs[1], { text: '▸ agents', color: SECOND, bold: true, press: 'fold', fold: 'agents' });
+    assert.deepEqual(folded.map((r) => r.segs.map((s) => s.text).join('')), ['▌▸ 代理  1 在跑 · 0 完成']);
+    assert.deepEqual(folded[0].segs[1], { text: '▸ 代理', color: SECOND, bold: true, press: 'fold', fold: 'agents' });
 });
 
 test('the agents block lists six roots and three under each, and folds the rest', async () => {
@@ -516,13 +523,30 @@ test('the agents block lists six roots and three under each, and folds the rest'
     assert.equal(block[block.length - 1], ' 還有 2 個');
 });
 
-test('the station is the foot\'s last three rows: two buttons alone, then the whole url in grey, with a task or without', async () => {
+test('the foot has one station button for this session and one language button, side by side where they fit, and no url row', async () => {
     const m = await load();
     const url = 'http://127.0.0.1:28888/';
-    const on = [[{ text: '開啟 station', press: 'station' }], [{ text: '在 station 看本 session', press: 'todo', to: '#/s/' + ID }], [{ text: url, color: SECOND }]];
-    assert.deepEqual(body(status(m, { station: url }), 'foot').slice(-3), on);
+    const station = { text: '開啟 station', press: 'station', to: '#/s/' + ID };
+    const lang = { text: '換語言：中→EN', press: 'lang' };
+    assert.deepEqual(body(status(m, { station: url }), 'foot').slice(-1), [[station, { text: ' ' }, lang]]);
+    const pressed = (rows) => rows.flatMap((r) => r.segs).filter((s) => s.press === 'station' || s.press === 'lang');
+    assert.deepEqual(pressed(status(m, { station: url })).map((s) => s.press), ['station', 'lang']);
+    assert.ok(!text(status(m, { station: url }), 'foot').join('\n').includes(url));
+    // Too narrow for both beside each other: one to a row.
+    assert.deepEqual(body(status(m, { station: url, cols: 31 }), 'foot').slice(-2), [[station], [lang]]);
     const empty = status(m, { entry: null, others: [], station: url });
-    assert.deepEqual(empty.slice(-3), on.map((segs) => ({ block: 'empty', segs })));
+    assert.deepEqual(empty.slice(-1), [{ block: 'empty', segs: [station, { text: ' ' }, lang] }]);
+    assert.deepEqual(pressed(status(m, { entry: null, others: [], station: null })).map((s) => s.press), ['lang']);
+});
+
+test('under zh the Pane draws none of the English the string table now owns: tasks, shells, Ready, notes', async () => {
+    const m = await load();
+    const rows = status(m, { plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], todos: [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'blocked' }, { id: 'c', title: 'c', state: 'watch' }, { id: 'd', title: 'd', state: 'decision' }], pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', cols: 60 });
+    const seen = rows.map(line).join('\n');
+    assert.doesNotMatch(seen, /tasks|shells|Ready|Blocked|Watch|decision|notes|route|agents/i);
+    for (const word of ['計畫步驟', '背景終端', '可做', '卡住', '觀察', '待決定', '筆記', '路線', '代理', '待辦', '任務']) assert.ok(seen.includes(word), word);
+    // And in English they are the table's English.
+    assert.match(status(m, { plan: planOf(5, [1]), lang: 'en' }).map(line).join('\n'), /tasks 1\/5/);
 });
 
 test('route and tasks open under a ▾ head and fold to it under ▸, the route head naming the stage', async () => {
@@ -530,17 +554,17 @@ test('route and tasks open under a ▾ head and fold to it under ▸, the route 
     const plan = planOf(5, [1, 2], [4]);
     const heads = (rows) => rows.flatMap((r) => r.segs.filter((s) => s.press === 'fold')).map((s) => [s.fold, s.text]);
     const open = status(m, { plan });
-    assert.deepEqual(heads(open), [['route', '▾ route 2/7'], ['tasks', '▾ tasks 2/5']]);
-    assert.deepEqual(open.flatMap((r) => r.segs).find((s) => s.fold === 'route'), { text: '▾ route 2/7', color: SECOND, bold: true, press: 'fold', fold: 'route' });
+    assert.deepEqual(heads(open), [['task', '▾ 任務'], ['route', '▾ 路線 2/7'], ['tasks', '▾ 計畫步驟 2/5']]);
+    assert.deepEqual(open.flatMap((r) => r.segs).find((s) => s.fold === 'route'), { text: '▾ 路線 2/7', color: SECOND, bold: true, press: 'fold', fold: 'route' });
     const folded = status(m, { plan, folded: { route: true, tasks: true } });
-    assert.deepEqual(heads(folded), [['route', '▸ route 2/7 design'], ['tasks', '▸ tasks 2/5']]);
+    assert.deepEqual(heads(folded), [['task', '▾ 任務'], ['route', '▸ 路線 2/7 design'], ['tasks', '▸ 計畫步驟 2/5']]);
     // Folded, each block is its head row: the two route rows and the task rows go, the title and next: stay.
-    assert.deepEqual(text(folded, 'tasks'), ['▌▸ tasks 2/5']);
+    assert.deepEqual(text(folded, 'tasks'), ['▌▸ 計畫步驟 2/5']);
     assert.equal(drawn(folded, 'task').length, drawn(open, 'task').length - 2);
     assert.ok(!text(folded, 'task').some((t) => t.includes(' › ')));
-    assert.deepEqual(heads(status(m, { plan, folded: { tasks: true } })), [['route', '▾ route 2/7'], ['tasks', '▸ tasks 2/5']]);
+    assert.deepEqual(heads(status(m, { plan, folded: { tasks: true } })), [['task', '▾ 任務'], ['route', '▾ 路線 2/7'], ['tasks', '▸ 計畫步驟 2/5']]);
     // A stage that is not on the route draws no route and no head.
-    assert.deepEqual(heads(status(m, { entry: Object.assign({}, entry, { stage: 'nowhere' }) })), []);
+    assert.deepEqual(heads(status(m, { entry: Object.assign({}, entry, { stage: 'nowhere' }) })), [['task', '▾ 任務']]);
 });
 
 test('the TODO block is a fold head counting the open entries, then a Button for each state that has entries, opening the station on that state; a state with none is not drawn and no title is listed', async () => {
@@ -552,15 +576,15 @@ test('the TODO block is a fold head counting the open entries, then a Button for
     const at = '#/p/F%3A%2Fws%2Fapp/todo/';
     const sp = { text: ' ' };
     const keys = [
-        { text: 'Ready 8', press: 'todo', to: at + 'state%3Aready' },
-        { text: 'Blocked 1', press: 'todo', to: at + 'state%3Ablocked' },
-        { text: 'Watch 1', press: 'todo', to: at + 'state%3Awatch' },
+        { text: '可做 8', press: 'todo', to: at + 'state%3Aready' },
+        { text: '卡住 1', press: 'todo', to: at + 'state%3Ablocked' },
+        { text: '觀察 1', press: 'todo', to: at + 'state%3Awatch' },
     ];
-    const head = { text: '▾ TODO 10', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
+    const head = { text: '▾ 待辦 10', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
     // Wide: the three counts share one row, and `Needs a decision 0` is not drawn. Narrow: rows of two.
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 100 }), 'todo'), [[head], [keys[0], sp, keys[1], sp, keys[2]]]);
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 30 }), 'todo'), [[head], [keys[0], sp, keys[1]], [keys[2]]]);
-    assert.ok(!text(status(m, { station: url, todos, pkey, cols: 100 }), 'todo').join('\n').includes('Needs a decision'));
+    assert.ok(!text(status(m, { station: url, todos, pkey, cols: 100 }), 'todo').join('\n').includes('待決定'));
     // Never more than the head and two count rows, and never a title, at any width or with any entries.
     for (const cols of [20, 30, 41, 60, 100]) {
         const rows = status(m, { station: url, todos, pkey, cols });
@@ -569,7 +593,7 @@ test('the TODO block is a fold head counting the open entries, then a Button for
         assert.ok(!rows.flatMap((r) => r.segs).some((s) => s.press === 'todoState'));
     }
     // Folded: the head alone. No station, or no entries: no block.
-    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ TODO 10']);
+    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ 待辦 10']);
     assert.deepEqual(drawn(status(m, { station: null, todos, pkey }), 'todo'), []);
     assert.deepEqual(drawn(status(m, { station: url, todos: [], pkey }), 'todo'), []);
     assert.deepEqual(m.TODO_STATES.map((s) => s[0]), ['ready', 'decision', 'blocked', 'watch']);
@@ -582,7 +606,7 @@ test('with no room the TODO block goes first, down to its head row', async () =>
     const full = rows(60).length;
     // Only `ready` has entries, so the block is its head and one row of counts.
     assert.equal(drawn(rows(full), 'todo').length, 2);
-    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ TODO 3 · 列數不夠']);
+    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ 待辦 3 · 列數不夠']);
     assert.deepEqual(blocksOf(rows(full - 1)), ['task', 'notes', 'todo', 'foot']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'todo', 'foot']);
 });
@@ -596,7 +620,7 @@ test('with no room the agents\' own agents go before any block does, so the root
     const full = rows(80).length;
     // Six roots, three under each and a `└ 還有 1 個` row: 24 rows of their own agents.
     const cut = rows(full - 24);
-    assert.deepEqual(text(cut, 'agents'), ['▌▾ agents  30 在跑 · 0 完成', ...' ○ a· ○ b· ○ c· ○ d· ○ e· ○ f'.split('·').map((t) => t + ' · sonnet 5.5 · medium · 1 分')]);
+    assert.deepEqual(text(cut, 'agents'), ['▌▾ 代理  30 在跑 · 0 完成', ...' ○ a· ○ b· ○ c· ○ d· ○ e· ○ f'.split('·').map((t) => t + ' · sonnet 5.5 · medium · 1 分')]);
     assert.equal(drawn(cut, 'todo').length, drawn(rows(80), 'todo').length);
     assert.deepEqual(blocksOf(cut), ['task', 'agents', 'notes', 'todo', 'foot']);
 });
@@ -607,11 +631,11 @@ test('a head cut down by the room says 列數不夠; a head folded by hand does 
     const todos = [{ id: 't', title: 't', state: 'ready' }];
     const rows = (over) => status(m, Object.assign({ station: 'http://127.0.0.1:28888/', todos, pkey: 'F:/ws', cols: 60, agents }, over));
     const tight = rows({ room: -9 });
-    assert.deepEqual(text(tight, 'agents'), ['▌▾ agents  1 在跑 · 0 完成 · 列數不夠']);
+    assert.deepEqual(text(tight, 'agents'), ['▌▾ 代理  1 在跑 · 0 完成 · 列數不夠']);
     assert.deepEqual(body(tight, 'todo')[0].slice(-1), [{ text: ' · 列數不夠', color: SECOND }]);
     const folded = rows({ room: -9, folded: { agents: true, todo: true } });
-    assert.deepEqual(text(folded, 'agents'), ['▌▸ agents  1 在跑 · 0 完成']);
-    assert.deepEqual(text(folded, 'todo'), ['▌▸ TODO 1']);
+    assert.deepEqual(text(folded, 'agents'), ['▌▸ 代理  1 在跑 · 0 完成']);
+    assert.deepEqual(text(folded, 'todo'), ['▌▸ 待辦 1']);
 });
 
 test('agentOf prefers the implementer: a newer reviewer whose title names the task does not cover its row', async () => {
@@ -639,7 +663,7 @@ test('the shells block sits under agents: running first, then the newest ended, 
     const order = blocksOf(rows);
     assert.equal(order.indexOf('shells'), order.indexOf('agents') + 1);
     assert.deepEqual(text(rows, 'shells'), [
-        '▌▾ shells  2 在跑 · 2 結束',
+        '▌▾ 背景終端  2 在跑 · 2 結束',
         ' ○ node --test · 1 分',
         ' ○ tune.js serve · 4 分',
         ' ● render.js · 9 分 · exit 1',
@@ -655,7 +679,7 @@ test('the shells block: exit 0 is dim, a shell with no code says 結束, folded 
     const m = await load();
     const ended = [shellOf('b4', 'git log', NOW - 30 * MIN, NOW - 18 * MIN, 0), shellOf('b5', 'gone', NOW - 3 * MIN, NOW - MIN, null)];
     assert.deepEqual(text(status(m, { shells: ended, cols: 60 }), 'shells').slice(1), [' ● gone · 2 分 · 結束', ' ● git log · 12 分 · exit 0']);
-    assert.deepEqual(text(status(m, { shells: shellsFixture, cols: 60, folded: { shells: true } }), 'shells'), ['▌▸ shells  2 在跑 · 2 結束']);
+    assert.deepEqual(text(status(m, { shells: shellsFixture, cols: 60, folded: { shells: true } }), 'shells'), ['▌▸ 背景終端  2 在跑 · 2 結束']);
     assert.deepEqual(drawn(status(m, { shells: [] }), 'shells'), []);
     // Ended over an hour ago: nothing left to show.
     assert.deepEqual(drawn(status(m, { shells: [shellOf('old', 'x', NOW - 90 * MIN, NOW - 61 * MIN, 0)] }), 'shells'), []);
@@ -682,7 +706,7 @@ test('with no room the shells block goes down to its head row before agents lose
     const rows = (room) => status(m, { entry: bare, agents: oneAgent, shells: shellsFixture, cols: 60, room });
     const full = rows(99).length;
     assert.equal(drawn(rows(full), 'shells').length, 4);
-    assert.deepEqual(text(rows(full - 1), 'shells'), ['▌▾ shells  2 在跑 · 2 結束 · 列數不夠']);
+    assert.deepEqual(text(rows(full - 1), 'shells'), ['▌▾ 背景終端  2 在跑 · 2 結束 · 列數不夠']);
     assert.equal(drawn(rows(full - 1), 'agents').length, 2);
 });
 
@@ -768,4 +792,63 @@ test('no tab given draws every block as the terminal does', async () => {
     const rows = status(m, { agents: [tabAgent(1)] });
     assert.ok(rows.some((r) => r.block === 'agents'));
     assert.ok(!rows.some((r) => r.block === 'summary'));
+});
+
+test('the away rows (離開中, 代答, 停在) are GUARD yellow, not the clash red, and a cut one keeps its whole text in title', async () => {
+    const m = await load();
+    const GUARD = '#d7af5f';
+    const stop = 'git merge main --no-ff ' + 'x'.repeat(60);
+    const away = { ...entry, leavingAt: NOW - 7 * 60000, preanswered: { verify: 1 }, stopped: { kind: 'merge', command: stop, at: NOW } };
+    const rows = drawn(status(m, { entry: away, cols: 41 }), 'away');
+    assert.equal(rows.length, 3);
+    for (const r of rows) assert.ok(r.segs.every((s) => s.color === GUARD), line(r));
+    assert.ok(rows[2].segs[1].text.endsWith('…'));
+    assert.equal(rows[2].segs[1].title, '· 停在 merge：' + stop);
+    assert.equal(rows[1].segs[1].title, undefined);
+});
+
+test('every tab draws the task, then the clash, then the away, then its own list', async () => {
+    const m = await load();
+    const away = { ...entry, leavingAt: NOW - 5 * 60000, preanswered: { design: 1 } };
+    const all = { entry: away, others: [other], plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], todos: [{ id: 'a', title: 'a', state: 'ready' }], pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', room: 99 };
+    const lists = { overview: ['tasks'], agents: ['agents', 'shells'], tasks: ['tasks'], away: [], notes: ['notes'], todo: ['todo'] };
+    for (const tab of m.TABS) {
+        const order = blocksOf(status(m, { ...all, tab }));
+        assert.deepEqual(order.filter((b) => b !== 'summary' && b !== 'foot'), ['task', 'clash', 'away', ...lists[tab]], tab);
+    }
+    assert.deepEqual(blocksOf(status(m, all)).slice(0, 4), ['task', 'clash', 'away', 'tasks']);
+});
+
+test('the main row is cut at the model name first: ctx and $ stay, the effort goes before the model is cut, and the whole text is in title', async () => {
+    const m = await load();
+    const spend = { peak: 214000, usd: 2.5, written: 1000 };
+    const main = (model, effort, cols) => drawn(status(m, { entry: { ...entry, route: [], next: '' }, main: { model, effort, spend }, cols }), 'task').pop().segs[1];
+    assert.equal(main('opus 5.5', 'medium', 60).text, 'main · opus 5.5 · medium · ctx 214k · $2.50');
+    assert.equal(main('opus 5.5', 'medium', 60).title, undefined);
+    // No room for the effort: it goes, the model stays.
+    assert.equal(main('opus 5.5', 'medium', 36).text, 'main · opus 5.5 · ctx 214k · $2.50');
+    // No room for the model: it is cut, ctx and $ are not.
+    const cutOne = main('a-very-long-model-name 5.5', 'medium', 36);
+    assert.ok(cutOne.text.includes('…') && cutOne.text.endsWith(' · ctx 214k · $2.50') && m.width(cutOne.text) <= 35, cutOne.text);
+    assert.equal(cutOne.title, 'main · a-very-long-model-name 5.5 · medium · ctx 214k · $2.50');
+});
+
+test('the overview count row folds to a second row where the counts do not fit, and cuts none', async () => {
+    const m = await load();
+    const todos = [{ id: 'a', title: 'a', state: 'ready' }];
+    const rows = status(m, { tab: 'overview', lang: 'both', agents: [tabAgent(1)], shells: [tabShell(1)], todos, pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', cols: 24 });
+    const lines = text(rows, 'summary');
+    assert.equal(lines.length, 2, lines.join('|'));
+    assert.ok(lines.every((l) => !l.includes('…')));
+    assert.equal(lines.map((l) => l.slice(1)).join(' · '), 'agents 1 · shells 1 · 筆記 2 · todo 1');
+});
+
+test('a shared file name and a holder\'s task cut to fit keep their whole text in title; one that fits has none', async () => {
+    const m = await load();
+    const deep = { id: 'dddddddd-0000-4000-8000-000000000004', entry: { task: '一個很長很長的任務標題，'.repeat(4), stage: 'build', active: true, claims: [entry.claims[3]], updated: other.entry.updated } };
+    const [, file, holder] = drawn(status(m, { others: [deep], cols: 31 }), 'clash');
+    assert.equal(file.segs[1].title, entry.claims[3]);
+    assert.equal(holder.segs[1].title, deep.entry.task);
+    const [, f2] = drawn(status(m, { others: [other], cols: 41 }), 'clash');
+    assert.equal(f2.segs[1].title, undefined);
 });
