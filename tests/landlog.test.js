@@ -67,6 +67,14 @@ test('begin and done append one line each; state keeps the done and its data', (
     });
 });
 
+test('a begin after a done does not reopen the step', () => {
+    const file = path.join(tmp('fankeel-landlog-'), 'land-log.jsonl');
+    landlog.begin(file, 'merge', { base: 'b1' });
+    landlog.done(file, 'merge', { sha: 's1' });
+    landlog.begin(file, 'merge', { base: 'b2' });
+    assert.deepEqual(landlog.state(file).merge, { phase: 'done', data: { sha: 's1' } });
+});
+
 test('a torn last line is skipped, and a missing file has no steps', () => {
     const file = path.join(tmp('fankeel-landlog-'), 'land-log.jsonl');
     assert.deepEqual(landlog.state(file), {});

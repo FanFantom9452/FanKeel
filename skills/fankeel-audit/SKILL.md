@@ -247,15 +247,6 @@ directory ([subagents.md](../../docs/90-agent/reference/subagents.md) says why).
 gate beside the documentation findings; never apply a cut unasked. `node <plugin>/scripts/css-dead.js <dir>` lists unused CSS classes as `delete:` cuts.
 `node <plugin>/scripts/test-audit.js [--root <dir>]` lists stale and duplicate tests, deleting none.
 
-**What the user already turned down is not offered again.** Before the three
-reviewers go out, read `rejected` in `.fankeel/audit.json` and put every
-`cut` and `rule` entry in each reviewer's brief as a list, one
-`target — why` per line, with the instruction: a cut whose target is on that
-list — the same path, or the same `path:line` — is not returned.
-`docs-audit.js` leaves out the merge, move and cut candidates it finds there
-itself and prints `rejected earlier: <n>` at the foot of its report; quote
-that line with the rest of its output.
-
 **Where the host opens it, the chain is one workflow.** The pairs come from
 `docs-audit.js` first, run here — the Workflow tool pipelines over a list it
 is handed. Run the pairs through a `pipeline`: the reader for a pair
@@ -269,6 +260,15 @@ where the user said not to dispatch, or declined the host's run dialog.
 **Once that workflow returns, run `git status --porcelain` once** before
 reading its findings: a read-only reader's tool list is no guarantee it
 wrote nothing. `docs/90-agent/reference/collisions.md` has the incident.
+
+**What the user already turned down is not offered again.** Before the three
+reviewers go out, read `rejected` in `.fankeel/audit.json` and put every
+`cut` and `rule` entry in each reviewer's brief as a list, one
+`target — why` per line, with the instruction: a cut whose target is on that
+list — the same path, or the same `path:line` — is not returned.
+`docs-audit.js` leaves out the merge, move and cut candidates it finds there
+itself and prints `rejected earlier: <n>` at the foot of its report; quote
+that line with the rest of its output.
 
 ## The adversary
 
