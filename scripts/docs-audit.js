@@ -485,13 +485,49 @@ function batchesReport(list) {
         .join('\n');
 }
 
-// What `orient`'s todo: block reads to say how long since the last audit.
-// Committed, like docs.json: it is the project's, not this machine's.
-function recordRun(root, at) {
-    const file = path.join(root, '.fankeel', 'audit.json');
+// What `orient`'s todo: block reads to say how long since the last audit, and
+// the proposals a user turned down at an earlier audit's gate (TODO
+// audit-13). Committed, like docs.json: it is the project's, not this
+// machine's. Both writers read the file first and keep the other's field —
+// `recordRun` overwrote the whole object before there was a second field.
+const REJECT_KINDS = ['cut', 'merge', 'move', 'rule'];
+const auditFile = (root) => path.join(root, '.fankeel', 'audit.json');
+
+function readAudit(root) {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(auditFile(root), 'utf8'));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeAudit(root, data) {
+    const file = auditFile(root);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ last: new Date(at).toISOString().slice(0, 10) }, null, 2) + '\n');
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
     return file;
+}
+
+// A merge names two pages, `<a>,<b>`, and either order is the same proposal.
+const rejectKey = (kind, target) => kind + '\u0000' + (kind === 'merge'
+    ? String(target).split(',').map((s) => s.trim()).sort().join(',')
+    : String(target).trim());
+
+function recordRun(root, at) {
+    const data = readAudit(root);
+    data.last = new Date(at).toISOString().slice(0, 10);
+    return writeAudit(root, data);
+}
+
+function rejectRun(root, { target, kind, why }, at) {
+    const data = readAudit(root);
+    const rejected = Array.isArray(data.rejected) ? data.rejected : [];
+    const key = rejectKey(kind, target);
+    if (rejected.some((e) => e && rejectKey(e.kind, e.target) === key)) return { added: false, file: auditFile(root) };
+    rejected.push({ target: String(target).trim(), kind, date: new Date(at).toISOString().slice(0, 10), why: why || '' });
+    data.rejected = rejected;
+    return { added: true, file: writeAudit(root, data) };
 }
 
 // --- the sweep --------------------------------------------------------------
@@ -510,6 +546,20 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
     const files = listed.files;
     const markdown = files.filter(isMarkdown);
     const dates = dateSource(root);
+
+    // Proposals a user already turned down (TODO audit-13). A merge, move or
+    // cut candidate the record names is left out below, and counted, so the
+    // report can say how many were rather than look cleaner than it is.
+    const prior = readAudit(root).rejected;
+    const turnedDown = new Set((Array.isArray(prior) ? prior : [])
+        .filter((e) => e && REJECT_KINDS.includes(e.kind) && e.target)
+        .map((e) => rejectKey(e.kind, e.target)));
+    let rejectedEarlier = 0;
+    const offered = (kind, target) => {
+        if (!turnedDown.has(rejectKey(kind, target))) return true;
+        rejectedEarlier++;
+        return false;
+    };
     const docRoot = (tree ? tree.index : 'docs/README.md').split('/')[0];
 
     // A markdown file outside every bucket has no declared role, and guessing
@@ -663,7 +713,8 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
     // than whichever had something written in them to read against each other.
     const overlaps = [...pairs.values()].sort((x, y) => y.shared.length - x.shared.length
         || y.body - x.body
-        || (x.a < y.a ? -1 : x.a > y.a ? 1 : 0));
+        || (x.a < y.a ? -1 : x.a > y.a ? 1 : 0))
+        .filter((p) => offered('merge', p.a + ',' + p.b));
 
     // 3. Plans whose work has landed.
     //
@@ -688,6 +739,7 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
         // it: a path git has seen deleted is the plan's work done, not its work
         // waiting, so only a path that never existed holds the plan open.
         if (!named.length || unbuilt.some((p) => !gone.has(p))) continue;
+        if (!offered('move', rel)) continue;
         landed.push({ file: rel, age: daysBetween(now, at), named: named.length });
     }
     landed.sort((a, b) => b.age - a.age);
@@ -753,7 +805,8 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
     const orphans = index.exists ? [] : markdown.filter((rel) => rel.split('/')[0] === docRoot
         && rel !== indexRel
         && !pointedTo.has(rel)
-        && !['archive', 'fixture', 'todo', 'data'].includes(docs.roleOf(tree, rel)));
+        && !['archive', 'fixture', 'todo', 'data'].includes(docs.roleOf(tree, rel))
+        && offered('cut', rel));
 
     // 6. Code nothing describes. Top level only: a directory with no reference
     // document naming anything inside it is a part of the system documentation
@@ -873,7 +926,7 @@ function sweep(root, since, now, settled = LANDED_QUIET) {
         tree, error, since, implied, markdown: markdown.length, dates: dates.kind,
         drift, overlaps, pool, landed, index, orphans, uncovered, diagrams, flows: flowRegions,
         undeclared: undeclared.length, declaredOf: markdown.length, unresolved,
-        unfiled: unfiled.length,
+        unfiled: unfiled.length, rejectedEarlier,
     };
 }
 
@@ -994,10 +1047,16 @@ function report(r) {
         lines.push('  narrows every check above.');
     }
 
+    // TODO audit-13: candidates left out because a user turned them down at
+    // an earlier audit's gate. Said in both endings, so a run that went quiet
+    // only because of the record still says so.
+    const earlier = r.rejectedEarlier ? ['', 'rejected earlier: ' + r.rejectedEarlier] : [];
+
     if (quiet) {
         lines.push('');
         lines.push('Nothing drifted, nothing stranded, nothing missing from the index, no diagram behind its directory.');
         lines.push('Whether the prose is true is still the reading only you can do.');
+        lines.push(...earlier);
         return lines.join('\n');
     }
 
@@ -1007,6 +1066,7 @@ function report(r) {
     lines.push('defects. Pairs, orphans, uncovered directories, unresolved source_of_truth');
     lines.push('entries and the undeclared count are context — a pair sharing a file is');
     lines.push('where a contradiction could live, not evidence that one does.');
+    lines.push(...earlier);
     return lines.join('\n');
 }
 
@@ -1038,7 +1098,7 @@ function parseArgs(argv) {
     // takes a value it is that value, however odd a window it makes, and
     // dropping it there would hand `--root --since` the working directory in
     // place of the directory that was asked for.
-    const TAKES_VALUE = new Set(['--root', '--since', '--batch']);
+    const TAKES_VALUE = new Set(['--root', '--since', '--batch', '--reject', '--kind', '--why']);
     const args = [];
     for (let i = 0; i < argv.length; i++) {
         const next = parseInt(argv[i + 1], 10);
@@ -1054,6 +1114,7 @@ function parseArgs(argv) {
         options: {
             root: { type: 'string' }, since: { type: 'string' }, quiet: { type: 'boolean' },
             batches: { type: 'boolean' }, batch: { type: 'string' }, record: { type: 'boolean' },
+            reject: { type: 'string' }, kind: { type: 'string' }, why: { type: 'string' },
         },
     });
     const n = parseInt(values.since, 10);
@@ -1070,12 +1131,24 @@ function parseArgs(argv) {
         batches: Boolean(values.batches),
         batch: /^\d+$/.test(String(values.batch)) && Number(values.batch) > 0 ? Number(values.batch) : null,
         record: Boolean(values.record),
+        // `--reject` given with no value comes back `true`; '' is refused in main().
+        reject: values.reject === undefined ? null : (typeof values.reject === 'string' ? values.reject : ''),
+        kind: typeof values.kind === 'string' ? values.kind : '',
+        why: typeof values.why === 'string' ? values.why : '',
     };
 }
 
 function main(argv, now) {
-    const { root, since, settled, quiet, batches: listing, batch, record } = parseArgs(argv);
+    const { root, since, settled, quiet, batches: listing, batch, record, reject, kind, why } = parseArgs(argv);
     const at = typeof now === 'number' ? now : Date.now();
+    // Not a run: it writes one rejected proposal and stops, so no sweep and no --record.
+    if (reject !== null) {
+        if (!reject.trim() || !REJECT_KINDS.includes(kind)) {
+            return { text: 'docs-audit: --reject <target> --kind ' + REJECT_KINDS.join('|') + ' [--why <text>]', code: 2 };
+        }
+        const done = rejectRun(root, { target: reject, kind, why }, at);
+        return { text: (done.added ? 'rejected: ' : 'already rejected: ') + kind + ' ' + reject.trim(), code: 0 };
+    }
     if (listing || batch !== null) {
         const list = batches(root);
         if (listing) return { text: batchesReport(list), code: 0 };
@@ -1096,4 +1169,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, BATCH_PAGES, staleFlows };
+module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, readAudit, rejectRun, BATCH_PAGES, staleFlows };

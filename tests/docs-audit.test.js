@@ -84,6 +84,73 @@ test('--batches lists the batches, --batch <n> prints one batch\'s pages, --reco
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'audit.json'), 'utf8')), { last: '2026-08-21' });
 });
 
+// TODO audit-13: a proposal the user turned down at one audit's gate is
+// written to .fankeel/audit.json and not offered at the next.
+test('--reject records a turned-down proposal once, and --record keeps it', () => {
+  const root = withTree(tree({ 'docs/01-a.md': '# a\n' }), 'flat');
+  const file = path.join(root, '.fankeel', 'audit.json');
+  const first = audit.main(['--root', root, '--reject', 'docs/02-b.md', '--kind', 'cut', '--why', 'kept on purpose'], NOW);
+  assert.equal(first.code, 0);
+  assert.equal(first.text, 'rejected: cut docs/02-b.md');
+  const again = audit.main(['--root', root, '--reject', 'docs/02-b.md', '--kind', 'cut'], NOW);
+  assert.equal(again.text, 'already rejected: cut docs/02-b.md');
+  audit.main(['--root', root, '--record'], NOW);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
+    rejected: [{ target: 'docs/02-b.md', kind: 'cut', date: '2026-08-21', why: 'kept on purpose' }],
+    last: '2026-08-21',
+  });
+  const moved = audit.rejectRun(root, { target: 'docs/plans/x.md', kind: 'move' }, NOW);
+  assert.equal(moved.added, true);
+  assert.equal(audit.readAudit(root).last, '2026-08-21', '--reject dropped the last-run date');
+  assert.equal(audit.readAudit(root).rejected.length, 2);
+  assert.equal(audit.rejectRun(root, { target: 'docs/02-b.md', kind: 'merge' }, NOW).added, true,
+    'the same target under another kind is another proposal');
+  assert.equal(audit.main(['--root', root, '--reject', 'docs/x.md', '--kind', 'delete'], NOW).code, 2);
+  assert.equal(audit.main(['--root', root, '--reject', 'docs/x.md'], NOW).code, 2);
+  assert.equal(audit.readAudit(root).rejected.length, 3, 'a refused --reject wrote anyway');
+});
+
+test('a rejected candidate is left out of the sweep and counted as rejected earlier', () => {
+  const orphan = withTree(tree({
+    'docs/01-a.md': '# a\n',
+    'docs/02-b.md': '[a](01-a.md)\n',
+  }), 'flat');
+  assert.deepEqual(sweep(orphan).orphans, ['docs/02-b.md']);
+  audit.main(['--root', orphan, '--reject', 'docs/02-b.md', '--kind', 'cut'], NOW);
+  const r = sweep(orphan);
+  assert.deepEqual(r.orphans, []);
+  assert.equal(r.rejectedEarlier, 1);
+  assert.match(audit.report(r), /^rejected earlier: 1$/m);
+
+  // A merge names two pages; the order they were written in is not the proposal.
+  const pair = withTree(tree({
+    'docs/01-a.md': 'the badge lives in `lib/badge.js`\n',
+    'docs/02-b.md': 'badges are written by `lib/badge.js`\n',
+    'lib/badge.js': 'x\n',
+  }), 'flat');
+  assert.equal(sweep(pair).overlaps.length, 1);
+  audit.main(['--root', pair, '--reject', 'docs/02-b.md,docs/01-a.md', '--kind', 'merge'], NOW);
+  assert.equal(sweep(pair).overlaps.length, 0);
+  assert.equal(sweep(pair).rejectedEarlier, 1);
+
+  // A landed plan the user would not archive; a rejection of another plan is not that.
+  const plan = withTree(tree({
+    'docs/plans/2026-01-01-x.md': { body: 'add `lib/badge.js` and `lib/docs.js`\n', age: 60 },
+    'lib/badge.js': 'x\n',
+    'lib/docs.js': 'x\n',
+  }), 'flat');
+  audit.rejectRun(plan, { target: 'docs/plans/2026-01-01-y.md', kind: 'move' }, NOW);
+  assert.equal(sweep(plan).landed.length, 1);
+  audit.rejectRun(plan, { target: 'docs/plans/2026-01-01-x.md', kind: 'move' }, NOW);
+  assert.deepEqual(sweep(plan).landed, []);
+  assert.equal(sweep(plan).rejectedEarlier, 1);
+
+  // Nothing rejected: no line at all.
+  const clean = withTree(tree({ 'docs/01-a.md': '# a\n' }), 'flat');
+  assert.equal(sweep(clean).rejectedEarlier, 0);
+  assert.doesNotMatch(audit.report(sweep(clean)), /rejected earlier/);
+});
+
 // --- drift ------------------------------------------------------------------
 
 test('a reference document older than the code it names is drift', () => {
@@ -731,7 +798,7 @@ test('the sweep table names every category sweep() returns', () => {
 
   // Not findings: what the run was, not what it found.
   const BOOKKEEPING = new Set(['tree', 'error', 'since', 'implied', 'markdown',
-    'dates', 'pool', 'declaredOf']);
+    'dates', 'pool', 'declaredOf', 'rejectedEarlier']);
 
   // Every other key is a category the sweep can report, and the table owes it a
   // row. Two keys share one row on purpose — the table pairs them because both
