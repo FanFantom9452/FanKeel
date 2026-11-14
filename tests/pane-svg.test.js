@@ -153,7 +153,7 @@ function ringOf(source) {
         const a0 = deg(+m[1], +m[2]);
         const span = (deg(+m[3], +m[4]) - a0 + 360) % 360;
         const min = /· (\d+)(?:分|m)/.exec(m[6]);
-        return { span, attrs: m[5], min: min ? Number(min[1]) : null, title: m[6] };
+        return { a0, span, attrs: m[5], min: min ? Number(min[1]) : null, title: m[6] };
     });
     const arcSpan = (cls) => {
         const m = new RegExp(`<path d="M ([\\d.]+) ([\\d.]+) A 19 19 0 ([01]) 1 ([\\d.]+) ([\\d.]+)" fill="none" class="${cls}"`).exec(source);
@@ -217,11 +217,78 @@ test('route G: the INK scan line circles the ring in six seconds, slowest at the
     assert.equal(spin[1], INK);
     assert.equal(Number(spin[3]) - Number(spin[2]), 360);
     // It sets out from the middle of build's arc, where the spline is slowest, and parks there.
+    // The middle of build's arc, read off the drawn arc's own edges (not from the scan's numbers).
     const build = ringOf(source).stops[3];
+    const middle = build.a0 + build.span / 2;
+    assert.ok(Math.abs(Number(spin[2]) - middle) < 0.5, `scan starts at ${spin[2]}, build's arc middle is ${middle}`);
     const still = /<g class="ro-still" display="none"><g transform="rotate\(([\d.]+) 32 32\)">/.exec(source);
+    assert.ok(Math.abs(Number(still[1]) - middle) < 0.5, `still at ${still[1]}, build's arc middle is ${middle}`);
     assert.equal(still[1], spin[2]);
     assert.match(source, /@media \(prefers-reduced-motion: reduce\) \{ \.ro-fx \{ display: none; \} \.ro-still \{ display: inline; \} \}/);
     assert.ok(build.span > 0);
+});
+
+// A route of `minutes.length` stations, the last the one the task is at, each having run the minutes given.
+function routeOf(minutes) {
+    const route = minutes.map((_, i) => 'st' + i);
+    const clock = {};
+    let at = NOW - minutes.reduce((n, v) => n + v, 0) * M;
+    minutes.forEach((v, i) => { clock[route[i]] = [at, i === minutes.length - 1 ? null : at + v * M]; at += v * M; });
+    return { task: 't', stage: route[route.length - 1], route, clock, waited: {} };
+}
+
+test('route G: one station is one arc of the ring less its gap; seven with four under the floor settle at 6° each and the rest share what is left; the arcs and gaps make 360', async () => {
+    const { routeSvg } = await load('pane-svg');
+    const one = ringOf(routeSvg(routeOf([30]), NOW, 41)).stops;
+    assert.equal(one.length, 1);
+    assert.ok(Math.abs(one[0].span - 357) < 0.5, String(one[0].span));
+    assert.ok(Math.abs(one[0].a0 - 1.5) < 0.3, String(one[0].a0));
+    // Four of the seven run no time, and fixing them at 6° takes the 4-minute one under 6° as well: the loop goes on until none is.
+    const seven = ringOf(routeSvg(routeOf([0, 0, 4, 108, 0, 108, 0]), NOW, 41)).stops;
+    assert.deepEqual(seven.map((s) => s.min), [0, 0, 4, 108, 0, 108, 0]);
+    for (const i of [0, 1, 2, 4, 6]) assert.ok(Math.abs(seven[i].span - 6) < 0.3, `stop ${i}: ${seven[i].span}`);
+    // 339° of arcs, 5 x 6° fixed, the two 108-minute ones share the other 309.
+    for (const i of [3, 5]) assert.ok(Math.abs(seven[i].span - 154.5) < 0.5, `stop ${i}: ${seven[i].span}`);
+    assert.ok(Math.abs(seven.reduce((n, s) => n + s.span, 0) + 7 * 3 - 360) < 1);
+    // The same totals with the gaps in between: each arc starts where the last one's gap ends.
+    for (let i = 1; i < seven.length; i++) assert.ok(Math.abs(seven[i].a0 - (seven[i - 1].a0 + seven[i - 1].span + 3)) < 0.5, `gap before stop ${i}`);
+    // Six stations, the task at the fourth: the four reached and the two ahead still make 360.
+    const six = ringOf(routeSvg(entry, NOW, 41)).stops;
+    assert.ok(Math.abs(six.reduce((n, s) => n + s.span, 0) + 6 * 3 - 360) < 1);
+});
+
+test('route G: a task that has run no minutes still draws its reached stations equal, the inner ring a full dim circle, and the ahead ones a fixed 8%', async () => {
+    const { routeSvg } = await load('pane-svg');
+    const { DIM } = await load('pane-bar');
+    const idle = Object.assign({}, entry, { clock: {}, waited: {}, moves: [] });
+    const source = routeSvg(idle, NOW, 41);
+    const { stops, work, wait, said } = ringOf(source);
+    assert.equal(stops.length, 6);
+    // 342° of arcs: 8% of it, 27.4°, to each of the two ahead and the rest, 71.8°, to each of the four reached.
+    for (const s of stops.slice(0, 4)) assert.ok(Math.abs(s.span - 71.8) < 0.5, String(s.span));
+    for (const s of stops.slice(4)) assert.ok(Math.abs(s.span - 27.4) < 0.5, String(s.span));
+    assert.ok(source.includes(`<circle cx="32" cy="32" r="19" fill="none" stroke="${DIM}" stroke-width="3"/>`), 'no full dim circle');
+    assert.ok(!source.includes('class="work"') && !source.includes('class="wait"'));
+    assert.deepEqual([work, wait, said.work, said.wait], [0, 0, 0, 0]);
+});
+
+test('tabAt in one row of zh: the pills are 32px tall from y 8, so rows 0 and 1 hit and row 2 is past the pill, and a pill\'s first and last cell are its own', async () => {
+    const { tabsSvg, tabAt } = await load('pane-svg');
+    const { rows, hits } = tabsSvg('overview', 41, 'zh');
+    assert.equal(rows, 3);
+    for (const p of hits) assert.deepEqual([p.y, p.h], [8, 32]);
+    hits.forEach((p, i) => {
+        const first = Math.ceil((p.x - 4) / 8);
+        const last = Math.floor((p.x + p.w - 4 - 0.01) / 8);
+        for (const x of [first, last]) {
+            assert.equal(tabAt(x, 0, 41, 'zh'), i, `tab ${i} at cell ${x}, row 0`);
+            assert.equal(tabAt(x, 1, 41, 'zh'), i, `tab ${i} at cell ${x}, row 1`);
+            assert.equal(tabAt(x, 2, 41, 'zh'), null, `tab ${i} at cell ${x}, row 2`);
+        }
+        // One cell either side of the pill is the gap or the edge: no tab.
+        assert.notEqual(tabAt(first - 1, 0, 41, 'zh'), i);
+        assert.notEqual(tabAt(last + 1, 0, 41, 'zh'), i);
+    });
 });
 
 test('the clash is a stack: each shared file on its own row, then a row a session holding it, with its stage colour and age', async () => {
