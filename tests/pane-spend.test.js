@@ -58,3 +58,13 @@ test('an agents-tree node with a spend shows the same label after the minutes, n
     assert.ok(rows[1].endsWith(' · 10 分 · ctx 214k · $2.50 ♻×4.7'), rows[1]);
     assert.ok(!rows[1].includes('800'), rows[1]);
 });
+
+test('a zero-token <synthetic> line leaves the dollars on; a priced-out model with tokens still hides them', async () => {
+    const { agentSpend, spendLabel } = await load();
+    const synthetic = JSON.stringify({ type: 'assistant', message: { model: '<synthetic>',
+        usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 } } } });
+    const s = agentSpend([line('a', 'claude-sonnet-5-5', 50000, 0, 0), synthetic].join('\n'), true);
+    assert.equal(spendLabel(s), ' · ctx 50k · $0.13');
+    assert.equal(agentSpend(synthetic), null);
+    assert.equal(spendLabel(agentSpend([line('a', 'claude-sonnet-5-5', 50000, 0, 0), line('b', 'mystery-1', 1000, 0, 0)].join('\n'))), ' · ctx 50k');
+});

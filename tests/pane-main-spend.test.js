@@ -42,5 +42,5 @@ test('hooks/pane.ts reads the main transcript with the sidechain left out and ha
     const src = fs.readFileSync(path.join(__dirname, '..', 'hooks', 'pane.ts'), 'utf8');
     assert.match(src, /agentSpend\(String\(await \$\.fs\.read\(file\)\), true\)/);
     assert.match(src, /main: \{ model: seen\.model, effort: seen\.effort, spend: seen\.main \?\? null \}/);
-    assert.match(src, /const MAIN_POLL_MS = 15000/);
+    assert.match(src, /const MAIN_POLL_MS = 3000/);
 });

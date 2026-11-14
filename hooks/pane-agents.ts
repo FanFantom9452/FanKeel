@@ -140,6 +140,9 @@ export function rateOf(id: string): Rate | null {
 // write); usd: what the requests cost, null when one is unpriced; written:
 // every request's cache writes added up. `main` reads the main session's own
 // transcript (spend-7): an agent's sidechain line there is the agent's, not its.
+// A line whose four token counts are all 0 (Claude Code's own `<synthetic>`
+// "No response requested.") costs $0 on any rate, so it is left out rather
+// than hiding the whole row's dollars as unpriced.
 export type Spend = { peak: number; usd: number | null; written: number }
 export function agentSpend(text: string, main = false): Spend | null {
   const by = new Map<string, { model: string; u: Record<string, unknown> }>()
@@ -157,6 +160,7 @@ export function agentSpend(text: string, main = false): Spend | null {
     const message = record(e.message)
     const u = record(message.usage)
     if (!Object.keys(u).length) continue
+    if (['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].every((k) => !u[k])) continue
     by.set(str(e.requestId) || `line-${loose++}`, { model: str(message.model), u })
   }
   if (!by.size) return null

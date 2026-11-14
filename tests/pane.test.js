@@ -1412,7 +1412,7 @@ test('a main transcript that grows is not read again within MAIN_POLL_MS', async
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     store[MAIN] += '\n' + said('m2', 200000);
-    clock.at += 14000;
+    clock.at += 2000;
     await log.ticks[0].fn();
     assert.equal(mainReads(log), 1);
     assert.ok((await mainLine(hooks, $)).includes('ctx 100k'));
@@ -1423,13 +1423,13 @@ test('a main transcript that grew is read again once MAIN_POLL_MS has passed', a
     const { $, log, store, clock } = mainRig(t);
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    clock.at += 16000;
+    clock.at += 4000;
     await log.ticks[0].fn();
     // Unmoved: not read again, however long it has been.
     assert.equal(mainReads(log), 1);
     // Grown by its size alone, the mtime as it was.
     store[MAIN] += '\n' + said('m2', 200000);
-    clock.at += 16000;
+    clock.at += 4000;
     await log.ticks[0].fn();
     assert.equal(mainReads(log), 2);
     assert.ok((await mainLine(hooks, $)).includes('ctx 200k'));
@@ -1447,7 +1447,7 @@ test('a main transcript that cannot be read again keeps the label it had and say
     };
     for (let i = 0; i < 2; i++) {
         store[MAIN] += '\n' + said('m' + (i + 2), 200000);
-        clock.at += 16000;
+        clock.at += 4000;
         await log.ticks[0].fn();
     }
     const row = await mainLine(hooks, $);
@@ -1469,7 +1469,7 @@ test('a main transcript that fails, reads well, then fails with the same error s
     const tick = async (n, fail) => {
         broken = fail;
         store[MAIN] += '\n' + said('m' + n, 200000);
-        clock.at += 16000;
+        clock.at += 4000;
         await log.ticks[0].fn();
     };
     await tick(2, true);

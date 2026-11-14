@@ -441,8 +441,8 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
 // spend-7: the main session's own transcript, <configDir>/projects/<slug>/<id>.jsonl as agentsOf's search
 // found it (projects/ is listed once per search, not once per reader), priced by hooks/pane-agents.ts
 // agentSpend with the sidechain left out. `$.fs.read` takes a file whole and a long session's transcript
-// runs to megabytes, so it is read again only when it moved and MAIN_POLL_MS has passed.
-const MAIN_POLL_MS = 15000
+// runs to megabytes (about 3 ms a megabyte to read and price), so it is read again only when it moved and MAIN_POLL_MS has passed.
+const MAIN_POLL_MS = 3000
 async function mainOf($: EngineInterface, id: string, cache: Cache, logged: Logged): Promise<Spend | null> {
   const known = cache.get(`main:${id}`)
   const file = known && typeof known.value === 'string' ? known.value : ''
