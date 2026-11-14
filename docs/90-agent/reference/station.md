@@ -215,7 +215,7 @@ single account, so no other figure carries a share.
 `kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1124`, `root: s.root`) — the raw path, not the
+object (`lib/station.js:1132`, `root: s.root`) — the raw path, not the
 shortened label shown on the row — and `match()` filters on that same field
 (`assets/station/station.js:186`, `s.root !== f.project`) rather than a DOM
 attribute, because every row here is rebuilt from `window.STATION` in the
@@ -237,14 +237,14 @@ the live/stale/down counts `write()` returns for the terminal summary
 the sixth card's gate tally
 (`lib/station.js:954`, `if (hidden.has(pkeyOf(r, s))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1102`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1110`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1111`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1119`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
 `write()`'s detail-file loop described below, and `--json`'s own pass
 outside this file
-(`scripts/station.js:1615`, `r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));`).
+(`scripts/station.js:1615`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
@@ -913,7 +913,7 @@ them on this page. Every filter from here down narrows what the browser
 draws from data that already arrived: clearing a facet or the search box
 brings a row straight back, because it was in `window.STATION` all along.
 `station.hide` instead runs once, before that, in `flatten()`
-(`lib/station.js:903`, `function flatten(model) {`), which `serialize()`
+(`lib/station.js:911`, `function flatten(model) {`), which `serialize()`
 calls to build `sessions` before any of it reaches the browser (see What
 each row holds, above). There is no view state that could bring a hidden
 project's rows back, because the browser never received them; the only way
@@ -1115,7 +1115,7 @@ Tokens, active time and waiting ratio follow, also compared with the
 previous range. The sixth does not compare windows at all: it
 names the option-one gate wording most often swapped for another answer,
 `最常被換掉`, with how many times out of how many it was asked beneath it
-(`lib/station.js:937`, `function gateSummary(model, hidden) {`;
+(`lib/station.js:945`, `function gateSummary(model, hidden) {`;
 `assets/station/chart.js:111`, `loc('shared.mostSwapped', '最常被換掉')`).
 An option offered as `verify (Recommended)` or `land（建議）` is counted as
 the bare `verify` or `land`: `bareLabel` strips that suffix from option one
@@ -1123,7 +1123,7 @@ and from the answer before either is compared, so one option is one entry
 however it was dressed. Unlike the other
 five, which all follow the range, it does not move with the range or the search box: it is
 counted once, across every shown session's gate answers
-(`lib/station.js:1120`, `gates: gateSummary(model, hidden),`), not from the
+(`lib/station.js:1128`, `gates: gateSummary(model, hidden),`), not from the
 filtered set that tokens, active time and waiting ratio sum. It walks the model rather than
 `flatten()`'s output, so it takes the hidden set as an argument and skips
 those sessions itself

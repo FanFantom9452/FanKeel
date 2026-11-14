@@ -419,9 +419,9 @@ counts every status, so a page named nowhere below reads as current.
 ### `orphan`, deliberately empty where an index exists
 
 An orphan is a document under the docs root that no other document links to.
-`scripts/docs-audit.js:753` (`index.exists ? [] :`) reports them only where the project declares no
+`scripts/docs-audit.js:805` (`index.exists ? [] :`) reports them only where the project declares no
 index. Where one exists, the same gap is already reported, and worded better,
-as `missing from the index` (`scripts/docs-audit.js:734` is `if (!linked.has(rel)) index.missing.push(rel);`):
+as `missing from the index` (`scripts/docs-audit.js:786` is `if (!linked.has(rel)) index.missing.push(rel);`):
 an index is a markdown file like any other, so anything it fails to list is
 unreachable regardless of what else in the tree links there. Two names for one
 problem is how a report starts looking longer than it is.
@@ -433,8 +433,8 @@ commits with `docs-check` green the whole way, and a quote is what makes that
 shift a reported defect instead of a silent one. The first never moved, which
 is the point — nothing here could tell you that either way.
 
-- `tests/docs-audit.test.js:531` is `test('with no index, a document nothing links to is named', () => {`
-- `tests/docs-audit.test.js:584` is `test('with an index, unreachable is reported once, not twice', () => {`
+- `tests/docs-audit.test.js:609` is `test('with no index, a document nothing links to is named', () => {`
+- `tests/docs-audit.test.js:662` is `test('with an index, unreachable is reported once, not twice', () => {`
 
 The second asserts `orphans` comes back empty. This project declares an index,
 so the branch that would populate
@@ -442,7 +442,7 @@ so the branch that would populate
 built, not a gap in the check.
 
 Orphans never fail a run. `defects()` opens at
-`scripts/docs-audit.js:1019` (`function defects(r) {`) and sums drift, landed
+`scripts/docs-audit.js:1079` (`function defects(r) {`) and sums drift, landed
 plans, a broken index and diagrams; `orphans` is not a term in that sum.
 
 ### `binding: true`, seven at most
