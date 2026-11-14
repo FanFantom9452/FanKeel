@@ -1,7 +1,7 @@
 ---
 label: retro
 title: slimmer、retro｜被拒會重提
-description: 現在：audit 已把使用者拒絕的提議記在 .fankeel/audit.json 的 rejected，下次不再提；slimmer 與 retro 沒有這種紀錄。 缺什麼：slimmer 的 merge、刪除提議與 retro 的 skill 修改 diff 在 gate 被拒後沒有寫下來，下一次派出時不知道。 不補會怎樣：同一條被拒的刪減或修改可能每次都再提一次；目前沒有重複發生的證據，優先序低。
+description: 現在：audit 已把使用者拒絕的提議記在 audit 的 rejected 紀錄，下次不再提；slimmer 與 retro 沒有這種紀錄。 缺什麼：slimmer 的 merge、刪除提議與 retro 的 skill 修改 diff 在 gate 被拒後沒有寫下來，下一次派出時不知道。 不補會怎樣：同一條被拒的刪減或修改可能每次都再提一次；目前沒有重複發生的證據，優先序低。
 state: ready
 ---
 

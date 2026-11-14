@@ -398,7 +398,7 @@ not, as step 6 settled it.
 prints a `worktree:` line when `task.js start` opened one under
 `.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
 `node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`merge: main into fk/<id8> before landing`), then run the suite; no script checks it. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`). `land.js merge` merges `fk/<id8>`
-into the branch the main checkout is on with `--no-ff`, the message
+into main (refused if the checkout is not on main) with `--no-ff`, the message
 `merge: <task>`, trailers `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
