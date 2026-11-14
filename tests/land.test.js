@@ -235,3 +235,13 @@ test('resume reads a record filed before the merge from the registry entry @slow
     assert.equal(merge(dir).code, 0);
     assert.equal(resume(dir).text.split('\n')[2], 'record done r-2026-11-14-aaaaaaaa');
 });
+
+test('a repository with master and no main merges the task branch into master @slow', () => {
+    const { dir, wt } = started();
+    git(dir, 'branch', '-m', git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'master');
+    edit(wt, 'one\ntwo\nTHREE\n');
+    const res = merge(dir);
+    assert.equal(res.code, 0, res.text);
+    assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'master');
+    assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length, 3, 'a merge commit on master');
+});

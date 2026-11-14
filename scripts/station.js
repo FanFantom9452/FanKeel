@@ -1612,7 +1612,7 @@ function main() {
         });
         const hidden = station.hiddenPkeys(model);
         for (const r of model.registries) {
-            r.sessions = r.sessions.filter((s) => !hidden.has(s.project ? r.root + '/' + s.project : r.root));
+            r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));
             const keep = {};
             for (const dir of Object.keys(r.profiles || {})) {
                 const values = r.profiles[dir] && r.profiles[dir].values;

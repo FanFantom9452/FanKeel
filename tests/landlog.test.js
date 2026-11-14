@@ -157,3 +157,18 @@ test('version.js with no --session finds the landing session by its lock, and a 
         { phase: 'done', data: { from: '0.1.0', to: '0.2.0' } });
     assert.equal(version.main(['0.3.0'], dir).code, 0);
 });
+
+test('a merge begun and never logged done, whose branch HEAD does not have, is made again @slow', () => {
+    const { dir, wt } = started();
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'one\ntwo\nTHREE\n');
+    git(wt, 'commit', '-qam', 'feat: in the worktree');
+    const base = git(dir, 'rev-parse', 'HEAD');
+    const file = landlog.fileFor(dir, registry.readSession(dir, A));
+    landlog.begin(file, 'merge', { base });
+    const res = land.main(['merge', '--session', A, '--root', dir]);
+    assert.equal(res.code, 0, res.text);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    assert.notEqual(head, base);
+    assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length, 3, 'a merge commit was made');
+    assert.deepEqual(landlog.state(file).merge, { phase: 'done', data: { base, sha: head } });
+});

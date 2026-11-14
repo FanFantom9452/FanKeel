@@ -124,3 +124,28 @@ test('write(): station.hide on that project leaves its session off the page, the
     const data = parse(fs.readFileSync(path.join(f.cfg, 'fankeel', 'station', 'station-data.js'), 'utf8'));
     assert.ok(!data.sessions.some((x) => x.id === A));
 });
+
+// ---- the two other places that hide by key -----------------------------------
+
+test('station --json: station.hide on a listed project outside the root drops its sessions', () => {
+    const f = fixture(true);
+    registry.writeSession(f.root, B, { task: 'inside', project: 'inside', stage: 'build',
+        route: ['survey', 'build'], active: false, claims: [], started: new Date().toISOString(), updated: new Date().toISOString(), configDir: f.cfg });
+    const out = require('node:child_process').execFileSync(process.execPath,
+        [path.join(__dirname, '..', 'scripts', 'station.js'), '--json'],
+        { cwd: f.root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: f.cfg }) });
+    const ids = JSON.parse(out).registries.flatMap((r) => r.sessions.map((s) => s.sessionId));
+    assert.ok(ids.includes(B), 'the unhidden session stays');
+    assert.ok(!ids.includes(A), 'the hidden project\'s session is gone');
+});
+
+test('mobile rows: station.hide on a listed project outside the root drops its sessions', () => {
+    const mobile = require('../lib/mobile.js');
+    const f = fixture(true);
+    const m = station.gather({ configDir: f.cfg, root: f.root, details: false });
+    assert.ok(m.registries.some((r) => r.sessions.some((s) => s.sessionId === A)), 'gather carries the session');
+    for (const s of m.registries[0].sessions) s.ended = { at: new Date().toISOString() };
+    const hidden = station.hiddenPkeys(m);
+    assert.ok(!JSON.stringify(mobile.mobileModel(m, Date.now(), 'h', hidden, null)).includes(A));
+    assert.ok(JSON.stringify(mobile.mobileModel(m, Date.now(), 'h', new Set(), null)).includes(A), 'unhidden, the same model shows it');
+});
