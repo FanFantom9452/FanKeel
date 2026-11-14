@@ -2,7 +2,12 @@
 label: station
 title: 監控站｜清單專案的鍵
 description: 現在：監控站的頁面鍵仍是 root + '/' + project，清單上資料夾以外的專案頁鍵已是絕對路徑。缺什麼：session 列沒用 pkeyFor，且 task.js start 存的是清單名字不是路徑。不補會怎樣：該專案的 session 對不上它的頁，station.hide 也藏不到它的 session。
-state: ready
+state: done
+done:
+  at: 2026-11-14
+  sha: 2ec3b2ca2
+  disposition: done
+  session: 27ffc78a-d0f9-4068-8502-5acb1d0995ea
 ---
 
 位置：lib/station.js:896、1176、1379 仍以 root + '/' + project 組出 session 的頁鍵。
