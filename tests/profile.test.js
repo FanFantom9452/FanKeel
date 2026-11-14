@@ -338,6 +338,21 @@ test('ui.lang is zh or en, unset by default, and a wizard key', () => {
     assert.equal(profile.read(null, cfg).values['ui.lang'], 'en');
 });
 
+test('pane.lang is zh, en or both, unset by default, machine file only', () => {
+    assert.deepEqual(profile.KEYS['pane.lang'].values, ['zh', 'en', 'both']);
+    assert.equal(profile.KEYS['pane.lang'].builtin, null);
+    assert.equal(profile.parseValue('pane.lang', 'BOTH').value, 'both');
+    assert.ok(profile.parseValue('pane.lang', 'fr').error);
+    const d = dir();
+    const cfg = path.join(d, 'cfg');
+    fs.mkdirSync(path.join(d, '.fankeel'), { recursive: true });
+    fs.writeFileSync(profile.projectFile(d), JSON.stringify({ 'pane.lang': 'en' }));
+    assert.equal(profile.read(d, cfg).values['pane.lang'], undefined);
+    assert.equal(profile.write(profile.projectFile(d), 'pane.lang', 'en').ok, false);
+    assert.equal(profile.write(profile.machineFile(cfg), 'pane.lang', 'both').ok, true);
+    assert.equal(profile.read(d, cfg).values['pane.lang'], 'both');
+});
+
 test('ui.lang in a project file is ignored: only the machine file sets it', () => {
     const d = dir();
     const cfg = path.join(d, 'cfg');

@@ -4,7 +4,7 @@
 // here, so tests/pane-lang.test.js runs it under plain node; hooks/pane.ts
 // hands langAt the file reads, as it hands hooks/compact.ts thresholdWith.
 
-export type Lang = 'zh' | 'en'
+export type Lang = 'zh' | 'en' | 'both'
 
 const ZH = {
   // hooks/pane-band.ts, the band's first row as text
@@ -51,11 +51,28 @@ const ZH = {
   'summary.notes': '筆記 {n}',
   'summary.todo': 'todo {n}',
   'tab.overview': '總覽',
-  'tab.agents': 'Agents',
+  'tab.agents': '代理',
   'tab.tasks': '任務',
   'tab.away': '離開',
   'tab.notes': '筆記',
   'tab.todo': 'TODO',
+  // the Desktop sidebar Pane: fold headers, the four TODO states and the footer
+  'fold.task': '任務',
+  'fold.route': '路線',
+  'fold.tasks': '計畫步驟',
+  'fold.agents': '代理',
+  'fold.shells': '背景終端',
+  'fold.away': '離開中',
+  'fold.notes': '筆記',
+  'fold.todo': '待辦',
+  'fold.files': '撞檔',
+  'todo.ready': '可做',
+  'todo.decide': '待決定',
+  'todo.blocked': '卡住',
+  'todo.watch': '觀察',
+  'foot.station': '開啟 station',
+  'foot.noStation': 'station 未啟動',
+  'foot.lang': '換語言：中→EN',
   // hooks/pane.ts, its toast, its command and the command's replies
   'pane.toast': 'station：開不了瀏覽器，也複製不了網址 {url}',
   'pane.command': 'fankeel 面板：任務、撞檔、tasks、用量額度與 notes',
@@ -68,9 +85,7 @@ const ZH = {
 
 export type Word = keyof typeof ZH
 
-export const STRINGS: Record<Lang, Record<Word, string>> = {
-  zh: ZH,
-  en: {
+const EN: Record<Word, string> = {
     'band.here': 'stage',
     'band.min': 'min',
     'band.gate': ' gate waiting ',
@@ -116,6 +131,22 @@ export const STRINGS: Record<Lang, Record<Word, string>> = {
     'tab.away': 'Away',
     'tab.notes': 'Notes',
     'tab.todo': 'TODO',
+    'fold.task': 'task',
+    'fold.route': 'route',
+    'fold.tasks': 'tasks',
+    'fold.agents': 'Agents',
+    'fold.shells': 'shells',
+    'fold.away': 'away',
+    'fold.notes': 'notes',
+    'fold.todo': 'TODO',
+    'fold.files': 'shared files',
+    'todo.ready': 'Ready',
+    'todo.decide': 'Needs a decision',
+    'todo.blocked': 'Blocked',
+    'todo.watch': 'Watch',
+    'foot.station': 'Open station',
+    'foot.noStation': 'station not running',
+    'foot.lang': 'Lang: EN→雙語',
     'pane.toast': 'station: could not open a browser or copy the url {url}',
     'pane.command': 'fankeel panel: task, shared files, tasks, quota and notes',
     'pane.closed': 'fankeel panel closed.',
@@ -123,13 +154,27 @@ export const STRINGS: Record<Lang, Record<Word, string>> = {
     'pane.noSurface': 'fankeel panel cannot open here: open it in a terminal or Claude Desktop.',
     'pane.reason': 'fankeel panel cannot open: {reason}',
     'pane.narrow': 'fankeel panel cannot open: the terminal is too narrow.',
-  },
 }
 
-// The word in `lang` with its {vars} filled. Anything but en is Chinese, so an
+// `both` is 「中文(English)」 for the labels the Pane puts on tabs, folds and
+// TODO states; the footer's own forms are spelled out, and any other word is
+// the Chinese, as the band and the TUI have no room for two languages.
+const JOINED = /^(tab|fold|todo)\./
+const BOTH_OWN: Partial<Record<Word, string>> = {
+  'foot.station': '開啟(Open) station',
+  'foot.noStation': 'station 未啟動(not running)',
+  'foot.lang': '換語言(Lang)：雙語→中',
+}
+const BOTH = Object.fromEntries(
+  (Object.keys(ZH) as Word[]).map((k) => [k, BOTH_OWN[k] ?? (JOINED.test(k) ? `${ZH[k]}(${EN[k]})` : ZH[k])]),
+) as Record<Word, string>
+
+export const STRINGS: Record<Lang, Record<Word, string>> = { zh: ZH, en: EN, both: BOTH }
+
+// The word in `lang` with its {vars} filled. Anything but en or both is Chinese, so an
 // unset ui.lang draws what the mod drew before it had a second language.
 export function say(lang: Lang | null | undefined, key: Word, vars: Record<string, string | number> = {}): string {
-  const s = (lang === 'en' ? STRINGS.en : STRINGS.zh)[key]
+  const s = (lang === 'en' ? EN : lang === 'both' ? BOTH : ZH)[key]
   return s.replace(/\{(\w+)\}/g, (m: string, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m))
 }
 
@@ -140,16 +185,19 @@ export type LangIo = {
   log(text: string): void
 }
 
-// The machine profile's ui.lang (lib/profile.js machineFile: <configDir>/fankeel/profile.json),
-// read on every call so a pick on the station shows on the next tick. A missing
-// file, any other value, or a file that does not parse is zh.
+// The machine profile's pane.lang, else its ui.lang (lib/profile.js machineFile: <configDir>/fankeel/profile.json),
+// read on every call so a pick shows on the next tick. A missing file, any
+// other value, or a file that does not parse is zh. ui.lang has no both.
 export async function langAt(io: LangIo, configDir: string): Promise<Lang> {
   if (!configDir) return 'zh'
   const file = `${configDir.replace(/[\\/]+$/, '')}/fankeel/profile.json`
   try {
     if (!(await io.exists(file))) return 'zh'
-    const v = (JSON.parse(String(await io.read(file)).replace(/^\uFEFF/, '')) as Record<string, unknown>)['ui.lang']
-    return typeof v === 'string' && v.trim().toLowerCase() === 'en' ? 'en' : 'zh'
+    const obj = JSON.parse(String(await io.read(file)).replace(/^\uFEFF/, '')) as Record<string, unknown>
+    const norm = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '')
+    const pane = norm(obj['pane.lang'])
+    if (pane === 'zh' || pane === 'en' || pane === 'both') return pane
+    return norm(obj['ui.lang']) === 'en' ? 'en' : 'zh'
   } catch (err) {
     io.log(`fankeel pane: unreadable profile ${file}: ${String(err)}`)
     return 'zh'
