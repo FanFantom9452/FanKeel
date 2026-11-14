@@ -151,6 +151,17 @@ test('a rejected candidate is left out of the sweep and counted as rejected earl
   assert.doesNotMatch(audit.report(sweep(clean)), /rejected earlier/);
 });
 
+// TODO audit-13, the skill's half: the gate writes what was turned down, and
+// the code-cut reviewers are briefed with it — docs-audit.js cannot skip a
+// proposal a reviewer makes.
+test('the audit skill writes turned-down proposals and briefs reviewers with them', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-audit', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /node <plugin>\/scripts\/docs-audit\.js --reject <target> --kind <cut\|merge\|move\|rule>/);
+  assert.match(text, /read `rejected` in `\.fankeel\/audit\.json`/);
+  assert.match(text, /`rejected earlier: <n>`/);
+  assert.match(text, /for a merge the two pages as `<a>,<b>`/);
+});
+
 // --- drift ------------------------------------------------------------------
 
 test('a reference document older than the code it names is drift', () => {

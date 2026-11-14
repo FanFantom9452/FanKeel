@@ -247,6 +247,15 @@ directory ([subagents.md](../../docs/90-agent/reference/subagents.md) says why).
 gate beside the documentation findings; never apply a cut unasked. `node <plugin>/scripts/css-dead.js <dir>` lists unused CSS classes as `delete:` cuts.
 `node <plugin>/scripts/test-audit.js [--root <dir>]` lists stale and duplicate tests, deleting none.
 
+**What the user already turned down is not offered again.** Before the three
+reviewers go out, read `rejected` in `.fankeel/audit.json` and put every
+`cut` and `rule` entry in each reviewer's brief as a list, one
+`target — why` per line, with the instruction: a cut whose target is on that
+list — the same path, or the same `path:line` — is not returned.
+`docs-audit.js` leaves out the merge, move and cut candidates it finds there
+itself and prints `rejected earlier: <n>` at the foot of its report; quote
+that line with the rest of its output.
+
 **Where the host opens it, the chain is one workflow.** The pairs come from
 `docs-audit.js` first, run here — the Workflow tool pipelines over a list it
 is handed. Run the pairs through a `pipeline`: the reader for a pair
@@ -354,3 +363,13 @@ what accepting the stage accepts.
 A deep pass that rewrites documentation is a large change to something people
 navigate by memory, so the description on option one has to name the files, not
 the intent.
+
+**Every proposal the user turns down is written down before the run ends.**
+For each cut, merge, archive or rule change the user did not pick, run once:
+`node <plugin>/scripts/docs-audit.js --reject <target> --kind <cut|merge|move|rule> --why "<the user's reason, or the option picked instead>"`.
+`<target>` is the path or `path:line` the proposal pointed at, and for a
+merge the two pages as `<a>,<b>`, in either order. A pair, a landed plan and
+an orphan the sweep listed are `merge`, `move` and `cut`; a code cut from a
+reviewer is `cut`; a rule the prompt lens proposed retiring is `rule`. The
+same target and kind is recorded once, so running it twice is harmless.
+Commit `.fankeel/audit.json` with the rest of the run.
