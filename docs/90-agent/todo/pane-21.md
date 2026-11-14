@@ -1,7 +1,7 @@
 ---
 label: pane
 title: Pane tab 選單｜四處瑕疵未驗
-description: 現在：Pane tab 選單已上線，但 hooks/pane.ts 與 hooks/pane-tabs.ts 有四處註解與程式不符或去重鍵相撞，Desktop 實機行為也沒驗。 缺什麼：四處修正，以及在真 Desktop 點過 tab 切換、縮放對齊與長清單。 不補會怎樣：註解誤導後人，真的 Svg 錯誤可能被 logOnce 吃掉看不到，實機上 tab 可能點了沒換畫面或對不齊。
+description: 現在：Pane tab 選單已上線，但 Pane 程式有四處註解與程式不符或去重鍵相撞，Desktop 實機行為也沒驗。 缺什麼：四處修正，以及在真 Desktop 點過 tab 切換、縮放對齊與長清單。 不補會怎樣：註解誤導後人，真的 Svg 錯誤可能被 logOnce 吃掉看不到，實機上 tab 可能點了沒換畫面或對不齊。
 state: ready
 link: hooks/pane.ts
 ---
