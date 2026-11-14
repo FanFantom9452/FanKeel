@@ -22,13 +22,13 @@ export type Other = { id: string; entry: Entry }
 // `press` makes the segment a Button on the Pane (hooks/pane.ts piece): 'station' opens the station's page,
 // 'fold' folds or opens the block `fold` names, and 'todo' opens the station at the hash `to`.
 export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo'; fold?: Fold; to?: string }
-// The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
 export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
 export type Tab = (typeof TABS)[number]
 // The tab under cell column x of a bar `cols` wide, its pills the width of one sixth each (hooks/pane-svg.ts tabsSvg); clamped at both ends.
 export const tabAt = (x: number, cols: number): number => Math.min(TABS.length - 1, Math.max(0, Math.floor((x * TABS.length) / Math.max(1, cols))))
 
-export type Fold = 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
+// The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
+export type Fold ='route' | 'tasks' | 'todo' | 'agents' | 'shells'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
 // One drawn row. No segments is the blank row above a block. `who` is the
