@@ -11,7 +11,7 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|clear|fork",
+        "matcher": "startup|clear|fork|resume",
         "hooks": [
           {
             "type": "command",

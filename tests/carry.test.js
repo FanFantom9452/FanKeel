@@ -158,7 +158,7 @@ test('the manifest runs it on a startup, a clear or a fork, and on nothing else'
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
   const starts = plugin.hooks.SessionStart;
   assert.equal(starts.length, 1);
-  assert.equal(starts[0].matcher, 'startup|clear|fork');
+  assert.equal(starts[0].matcher, 'startup|clear|fork|resume');
   assert.equal(starts[0].hooks.length, 1);
   assert.equal(starts[0].hooks[0].timeout, 5);
   assert.match(starts[0].hooks[0].command, /hooks\/carry\.js/);

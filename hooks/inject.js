@@ -355,7 +355,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: block + (back ? '\n' + BACK : '') + queued + tune + waiting,
+            additionalContext: block + (back ? '\n' + BACK : '') + (!notice && registry.gateLeftOpen(mine) ? '\n' + registry.GATE_REOPENED : '') + queued + tune + waiting,
         },
     }));
 

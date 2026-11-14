@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 
-// SessionStart, matcher `startup|clear|fork`. It exists because `/clear` is the one
+// SessionStart, matcher `startup|clear|fork|resume`. On `resume` it only re-asks
+// a gate left open (see below); the rest of this comment is about the other
+// three. It exists because `/clear` is the one
 // continuation that certainly changes the session id; whether `fork` does is
 // unmeasured.
 //
@@ -57,6 +59,16 @@ function main(raw) {
     if (typeof sessionId !== 'string' || !sessionId) return;
 
     const root = registry.rootFor(payload);
+
+    // A resumed session is the same session: no orphan or hand-off offer, only
+    // the gate an app restart left open is asked again.
+    if (payload.source === 'resume') {
+        if (!registry.gateLeftOpen(registry.readSession(root, sessionId))) return;
+        process.stdout.write(JSON.stringify({
+            hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: registry.GATE_REOPENED },
+        }));
+        return;
+    }
     const now = Date.now();
     const state = live.readLive(live.liveConfigDir(), sessionId);
 

@@ -448,7 +448,7 @@ dead by every reader at once while staying `active: true`. Nothing is corrupted
 and no collision appears — the task simply stops being read.
 
 `hooks/carry.js` is what says so. It runs on `SessionStart` with `matcher:
-"startup|clear|fork"`, and on the first prompt of the new session it names the task,
+"startup|clear|fork|resume"` (on `resume` it only re-asks a gate left open), and on the first prompt of the new session it names the task,
 where on its route it got to, its notes and its `next`, with the `adopt` command
 already carrying both ids. A cleared session's predecessor is certainly gone; a
 forked one might still be running, and it is the liveness check at `carry.js:76`
