@@ -1,0 +1,5 @@
+- fankeel Pane 是 mod 的 ui.render Pane 元件，用 $.ui.resolve 的 Box/Text/Button 以字元格繪製（Desktop 41x32），非 HTML/React — hooks/pane.ts:930 @ 0abf7740f [survey]
+- Pane 每 250ms 以 $.clock.every 輪詢本機檔（registry、gate、ledger）後 invalidate 重畫 — hooks/pane.ts:27 @ 0abf7740f [survey]
+- Pane 的純文字副本寫到 .fankeel/build/pane/<id>.json，station 由 /station/pane/<id>.json 讀 — hooks/pane.ts:197 @ 0abf7740f [survey]
+- mod 型別：PaneOpenArgs、Pane 元件；JS 環境無 DOM/Node；claude plugin test + $.ui.mount 可無頭繪製 — .claude-plugin/types/claude-code/index.d.ts:7398 @ 0abf7740f [survey]
+- station-ui 是 React 19 + Vite 8，與 Pane 無關 — station-ui/package.json:26 @ 0abf7740f [survey]
