@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-14
 ---
 
@@ -215,7 +215,7 @@ node scripts/todo.js done why-2 --sha <the step-5 sha> --session <session id>
 
 ## Coverage
 
-本組的範圍是 survey 的 why-2 一條；`**Spec:**` 指的設計檔 2026-11-14-land-log-design.md 的 §1 land 步驟紀錄、§2 land 鎖、§3 audit 被拒紀錄與成功條件屬 A、B、E 組（見索引 2026-11-14-todo-sweep-index.md），本組不承擔，lint 對那些段落列出的行都是別組的。
+本組的範圍是 survey 的 why-2 一條；`**Spec:**` 指的設計檔 2026-11-14-land-log-design.md 的 §1 land 步驟紀錄、§2 land 鎖、§3 audit 被拒紀錄與成功條件屬 A、B、E 組（見索引 2026-11-14-todo-sweep-2-index.md），本組不承擔，lint 對那些段落列出的行都是別組的。
 
 | promise | task |
 |---|---|

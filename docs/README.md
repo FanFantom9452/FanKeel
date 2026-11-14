@@ -583,6 +583,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-14）：九組 23 個任務，專案清單、來源索引、判決修正記號、主控花費、計畫版本章、設計走查、引用核對；station 四格拍成兩格 | [reports/patrols/2026-11-14-todo-sweep.md](90-agent/reports/patrols/2026-11-14-todo-sweep.md) — *繁體中文* |
 | 那份盤點的 plan：索引與九組（上限、專案清單、來源索引、判決、花費、計畫 lint、走查、引用核對、小修） | `docs/99-archive/2026-11-14-todo-sweep-index.md` — *built, 繁體中文* |
 | gate 首次通過率（11-14）：頭 30 個 stage gate 一次過 22 個，8 筆退件逐筆分類，扣掉兩筆非格式退件剛好 24/30 | [reports/2026-11-14-gate-first-try-check.md](90-agent/reports/2026-11-14-gate-first-try-check.md) — *繁體中文* |
+| TODO 全表盤點（11-14 第二輪）：land 紀錄與續跑、land 鎖、audit 被拒紀錄、監控站專案鍵、跨專案 why、重開後重問 gate、等你計入開著的 gate | [reports/2026-11-14-todo-patrol-land-log.md](90-agent/reports/2026-11-14-todo-patrol-land-log.md) — *繁體中文* |
+| 那份盤點的 plan：索引、設計檔與五組（land、audit、station、why、land 文件） | `docs/99-archive/2026-11-14-todo-sweep-2-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第四輪）：自訂預答規則、三站 gate 顯示 AI 決策、hook 計時、suite 減半、TODO 要求完成條件、URL 獨立一行，突變抽樣合計 30% | [reports/2026-11-10-todo-patrol-4.md](90-agent/reports/2026-11-10-todo-patrol-4.md) — *繁體中文* |
 | 那份盤點的索引與七組 plan | `docs/99-archive/2026-11-10-patrol-index.md`、`docs/99-archive/2026-11-10-patrol-a-guard.md`、`docs/99-archive/2026-11-10-patrol-b-station.md`、`docs/99-archive/2026-11-10-patrol-c-timing.md`、`docs/99-archive/2026-11-10-patrol-d-suite.md`、`docs/99-archive/2026-11-10-patrol-e-title.md`、`docs/99-archive/2026-11-10-patrol-g-todo.md`、`docs/99-archive/2026-11-10-patrol-h-mutation.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第五輪）：launch 放行名單縮小、預答擋 Edit/Write 改 profile、render 收 --session、intends 收多份計畫，兩個 station 畫面任務證據不全 | [reports/2026-11-10-todo-patrol-5.md](90-agent/reports/2026-11-10-todo-patrol-5.md) — *繁體中文* |
@@ -1006,6 +1008,7 @@ is corrected by the next one, not by rewriting this.
 | record: docs/90-agent/judgements/2026-11-13-home-repo-pattern.md | [90-agent/judgements/2026-11-13-home-repo-followup.md](90-agent/judgements/2026-11-13-home-repo-followup.md) — *judged 2026-11-13, fable 5.2* |
 | record: docs/90-agent/judgements/2026-11-13-analysed-repos-index.md | [90-agent/judgements/2026-11-13-analysed-sources-index.md](90-agent/judgements/2026-11-13-analysed-sources-index.md) — *judged 2026-11-13, fable 5.2* |
 | 90 — playwright-alternatives | [90-agent/judgements/2026-11-13-playwright-alternatives.md](90-agent/judgements/2026-11-13-playwright-alternatives.md) — *judged 2026-11-13, fable 5.2* |
+| 93 — Plan→Build gate 看起來卡住，為什麼 | [90-agent/judgements/2026-11-14-plan-gate-stuck.md](90-agent/judgements/2026-11-14-plan-gate-stuck.md) — *judged 2026-11-14, fable 5.2* |
 
 ## The five scanners
 

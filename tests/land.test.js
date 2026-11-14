@@ -155,7 +155,7 @@ test('clean removes the task\'s scratch directory and keeps its reports', () => 
     assert.equal(clean(dir).text, 'no worktree — nothing to clean');
 });
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2.
+// docs/99-archive/2026-11-14-land-log-design.md §1-2.
 test('merge logs begin and done with the sha, takes the land lock, and a rerun merges nothing @slow', () => {
     const { dir, wt } = started();
     edit(wt, 'one\ntwo\nTHREE\n');

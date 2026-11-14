@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-14
 ---
 
@@ -11,7 +11,7 @@ last_verified: 2026-11-14
 **Spec:** [2026-11-14-land-log-design.md](2026-11-14-land-log-design.md)
 **Planned at:** 3278b4d35
 
-索引：[2026-11-14-todo-sweep-index.md](2026-11-14-todo-sweep-index.md)，本檔是 A 組。§1 裡改 skills/fankeel-land/SKILL.md 失敗段的那一半是 E 組的，這裡只產出它要叫的 `land.js resume`。
+索引：[2026-11-14-todo-sweep-2-index.md](2026-11-14-todo-sweep-2-index.md)，本檔是 A 組。§1 裡改 skills/fankeel-land/SKILL.md 失敗段的那一半是 E 組的，這裡只產出它要叫的 `land.js resume`。
 
 ## Global Constraints
 
@@ -63,7 +63,7 @@ last_verified: 2026-11-14
 ```js
 'use strict';
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2.
+// docs/99-archive/2026-11-14-land-log-design.md §1-2.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -142,7 +142,7 @@ test('an ended holder, or one older than an hour, is taken over; only the holder
 ```js
 'use strict';
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2. One line before and
+// docs/99-archive/2026-11-14-land-log-design.md §1-2. One line before and
 // one after each land step that repeats a side effect when run twice, in
 // .fankeel/build/task-<started>/land-log.jsonl, and .fankeel/land.lock, which
 // keeps two sessions from landing into one main checkout at once. The lock is
@@ -275,7 +275,7 @@ const logOf = (dir) => landlog.fileFor(dir, registry.readSession(dir, A));
 and at the end of `tests/land.test.js`, add:
 
 ```js
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2.
+// docs/99-archive/2026-11-14-land-log-design.md §1-2.
 test('merge logs begin and done with the sha, takes the land lock, and a rerun merges nothing @slow', () => {
     const { dir, wt } = started();
     edit(wt, 'one\ntwo\nTHREE\n');
@@ -379,7 +379,7 @@ function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
     if (!at.wt) return { text: 'no worktree — nothing to merge', code: 0 };
-    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: a merge logged done is not made twice.
+    // docs/99-archive/2026-11-14-land-log-design.md §1: a merge logged done is not made twice.
     const log = landlog.fileFor(root, at.data);
     const was = landlog.state(log).merge;
     if (was && was.phase === 'done') return { text: 'already done: merge ' + (was.data.sha || ''), code: 0 };
@@ -427,7 +427,7 @@ function merge(root, sessionId) {
 6. In `scripts/land.js`, after `clean()` (ends line 140), add:
 
 ```js
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1: where an interrupted land
+// docs/99-archive/2026-11-14-land-log-design.md §1: where an interrupted land
 // stands and what to run next. Reads only; runs nothing.
 const SCRIPTS = __dirname.replace(/\\/g, '/');
 const NEXT = {
@@ -612,7 +612,7 @@ const landlog = require('../lib/landlog.js');
 4. In `scripts/version.js`, before `function main(argv, root) {` (line 166), add:
 
 ```js
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2: the land this bump
+// docs/99-archive/2026-11-14-land-log-design.md §1-2: the land this bump
 // belongs to — `--session`, else whoever holds .fankeel/land.lock here — when its
 // land-log exists. Null otherwise, and the bump goes as it always did.
 function landOf(at, args) {
@@ -668,7 +668,7 @@ const landlog = require('../lib/landlog.js');
 
 ```js
     const { root, mine, projectRoot } = activeEntry(opts);
-    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: only once land.js merge
+    // docs/99-archive/2026-11-14-land-log-design.md §1: only once land.js merge
     // has opened a land-log; with none, a second write is still a 更正 section.
     const log = landlog.fileFor(root, mine);
     const logged = Boolean(log) && fs.existsSync(log);

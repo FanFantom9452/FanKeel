@@ -206,7 +206,7 @@ function closeLines(projectRoot, ids, session, filed, todoScript) {
 
 function write(opts) {
     const { root, mine, projectRoot } = activeEntry(opts);
-    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: only once land.js merge
+    // docs/99-archive/2026-11-14-land-log-design.md §1: only once land.js merge
     // has opened a land-log; with none, a second write is still a 更正 section.
     const log = landlog.fileFor(root, mine);
     const logged = Boolean(log) && fs.existsSync(log);

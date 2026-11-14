@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2.
+// docs/99-archive/2026-11-14-land-log-design.md §1-2.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

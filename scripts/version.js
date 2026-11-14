@@ -165,7 +165,7 @@ function report(rows) {
     return { text: lines.join('\n'), code: 1 };
 }
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2: the land this bump
+// docs/99-archive/2026-11-14-land-log-design.md §1-2: the land this bump
 // belongs to — `--session`, else whoever holds .fankeel/land.lock here — when its
 // land-log exists. Null otherwise, and the bump goes as it always did.
 function landOf(at, args) {

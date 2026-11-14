@@ -86,7 +86,7 @@ function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
     if (!at.wt) return { text: 'no worktree — nothing to merge', code: 0 };
-    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: a merge logged done is not made twice.
+    // docs/99-archive/2026-11-14-land-log-design.md §1: a merge logged done is not made twice.
     const log = landlog.fileFor(root, at.data);
     const was = landlog.state(log).merge;
     if (was && was.phase === 'done') return { text: 'already done: merge ' + (was.data.sha || ''), code: 0 };
@@ -170,7 +170,7 @@ function clean(root, sessionId) {
     return withScratch({ text: 'removed ' + at.wt.path + ', deleted ' + at.branch, code: 0 });
 }
 
-// docs/90-agent/plans/2026-11-14-land-log-design.md §1: where an interrupted land
+// docs/99-archive/2026-11-14-land-log-design.md §1: where an interrupted land
 // stands and what to run next. Reads only; runs nothing.
 const SCRIPTS = __dirname.replace(/\\/g, '/');
 const NEXT = {
