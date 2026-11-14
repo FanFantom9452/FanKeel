@@ -199,7 +199,10 @@ function main(argv, root) {
     }
 
     const land = landOf(at, args);
-    const was = land ? landlog.state(land.file).version : null;
+    let was = null;
+    try { was = land ? landlog.state(land.file).version : null; } catch (e) {
+        return { text: 'fankeel version — cannot read ' + land.file + ' (' + (e.code || e.message) + '); ' + next + ' not set.', code: 1 };
+    }
     if (was && was.phase === 'done' && was.data.to !== next) {
         return { text: 'fankeel version — the land-log has version done at ' + was.data.from + ' -> ' + was.data.to + '; ' + next + ' not set.', code: 1 };
     }

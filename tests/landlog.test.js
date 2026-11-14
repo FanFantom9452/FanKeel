@@ -180,3 +180,25 @@ test('a merge begun and never logged done, whose branch HEAD does not have, is m
     assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length, 3, 'a merge commit was made');
     assert.deepEqual(landlog.state(file).merge, { phase: 'done', data: { base, sha: head } });
 });
+
+test('a log that cannot be read for a reason other than ENOENT throws with its code; a missing one is empty', () => {
+    const file = path.join(tmp('fankeel-landlog-'), 'land-log.jsonl');
+    assert.deepEqual(landlog.state(file), {});
+    fs.mkdirSync(file);
+    assert.throws(() => landlog.state(file), { code: 'EISDIR' });
+});
+
+test('version.js with an unreadable land-log names the file and code, returns non-zero, and never bumps, however often it runs @slow', () => {
+    const { dir } = started();
+    const file = landlog.fileFor(dir, registry.readSession(dir, A));
+    fs.mkdirSync(file, { recursive: true });
+    const pkg = path.join(dir, 'package.json');
+    const before = fs.readFileSync(pkg, 'utf8');
+    for (let i = 0; i < 2; i++) {
+        const r = version.main(['0.2.0', '--session', A], dir);
+        assert.equal(r.code, 1);
+        assert.match(r.text, /land-log\.jsonl/);
+        assert.match(r.text, /EISDIR/);
+        assert.equal(fs.readFileSync(pkg, 'utf8'), before);
+    }
+});

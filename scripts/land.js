@@ -228,9 +228,12 @@ function main(argv) {
 }
 
 if (require.main === module) {
-    const { text, code } = main(process.argv.slice(2));
-    process.stdout.write(text + '\n');
-    if (code) process.exitCode = code;
+    let r;
+    try { r = main(process.argv.slice(2)); } catch (e) {
+        r = { text: 'land.js: cannot read the land-log (' + (e.code || e.message) + ') — nothing more done', code: 1 };
+    }
+    process.stdout.write(r.text + '\n');
+    if (r.code) process.exitCode = r.code;
 }
 
 module.exports = { main };

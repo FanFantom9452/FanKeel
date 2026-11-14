@@ -786,6 +786,11 @@ function main(argv) {
     fail('record.js write|show <task|session id> [--json]|session [--closed]|retro|sessions --list|export [--cross <anchor>] --bundles <id8,...>|import <zip> --session <id> [--commit] [--transcript <jsonl>] [--cross] [--bundle <id8>] [--global-packages] [--keep-home] [--project-card] [--root <dir>] [--project <dir>] [--config-dir <dir>]');
 }
 
-if (require.main === module) main(process.argv.slice(2));
+if (require.main === module) {
+    try { main(process.argv.slice(2)); } catch (e) {
+        if (!e || !e.code) throw e;
+        fail('record.js: cannot read ' + (e.path || 'a file') + ' (' + e.code + ') — nothing written.');
+    }
+}
 
 module.exports = { parse, problems, appendUnder, fileStageReport, fileClosing, homePattern, closeLines };
