@@ -13,6 +13,7 @@
 // agent worktree into the task's checkout, and merges nothing.
 // docs/99-archive/2026-10-02-worktree-habit-design.md §3.
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
@@ -25,6 +26,7 @@ const { sweep, sweepLines } = require('./residue.js');
 const { removeScratch } = require('../lib/scratch.js');
 const reap = require('../lib/reap.js');
 const { taskScratch } = require('../lib/handoff.js');
+const landlog = require('../lib/landlog.js');
 
 const NODE = [process.platform === 'win32' ? 'node.exe' : 'node'];
 const cut = (cmd) => cmd.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -73,10 +75,36 @@ function locate(root, sessionId) {
     return { data, wt, where, main, branch: wt.branch || 'fk/' + sessionId.slice(0, 8) };
 }
 
+// The branch a land goes into: main, or master where the repository has no main.
+// docs/90-agent/judgements/2026-11-13-parallel-sessions-overlap.md:78, second half.
+function landTarget(dir) {
+    const has = (b) => run(dir, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + b]).status === 0;
+    return !has('main') && has('master') ? 'master' : 'main';
+}
+
 function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
     if (!at.wt) return { text: 'no worktree — nothing to merge', code: 0 };
+    // docs/90-agent/plans/2026-11-14-land-log-design.md §1: a merge logged done is not made twice.
+    const log = landlog.fileFor(root, at.data);
+    const was = landlog.state(log).merge;
+    if (was && was.phase === 'done') return { text: 'already done: merge ' + (was.data.sha || ''), code: 0 };
+    const on = run(at.main, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
+    const target = landTarget(at.main);
+    if (on !== target) return { text: 'land.js: the main checkout is on ' + (on || '(unknown)') + ', not ' + target + ' — nothing merged', code: 1 };
+    // §2: one land at a time into this checkout; another live session's lock refuses, never waits.
+    const lock = landlog.takeLock(root, sessionId);
+    if (!lock.ok) {
+        const h = lock.holder;
+        return { text: 'land.js: land is locked by ' + h.session.slice(0, 8) + ' (' + (h.task || '?') + ', stage ' + (h.stage || '?') + ') — not waiting', code: 1 };
+    }
+    // Begun and never logged done: stopped mid-merge. HEAD holding the branch means the merge went in.
+    if (was && was.phase === 'begin' && run(at.main, ['merge-base', '--is-ancestor', at.branch, 'HEAD']).status === 0) {
+        const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
+        landlog.done(log, 'merge', { base: was.data.base || null, sha });
+        return { text: (was.data.base || '') + '..' + sha, code: 0 };
+    }
     const status = run(at.where, ['status', '--porcelain']);
     if (status.status !== 0) return { text: 'land.js: cannot read ' + at.wt.path + ': ' + oneLine(status.stderr), code: 1 };
     const left = status.stdout.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3));
@@ -87,6 +115,7 @@ function merge(root, sessionId) {
     const cls = at.data.class || classForRoute(at.data.route || []) || 'unknown';
     const trailers = taskTrailers(at.data, sessionId) + '\nFankeel-Class: ' + cls;
     const base = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
+    landlog.begin(log, 'merge', { base });
     // One `-m` per paragraph: git merge reads no message from stdin.
     const made = run(at.main, ['merge', '--no-ff', '--no-edit', '-m', subject, '-m', trailers, at.branch]);
     if (made.status !== 0) {
@@ -96,7 +125,9 @@ function merge(root, sessionId) {
         if (clashed.length) return { text: 'conflict ' + clashed.join(' '), code: 1 };
         return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout), code: 1 };
     }
-    return { text: base + '..' + run(at.main, ['rev-parse', 'HEAD']).stdout.trim(), code: 0 };
+    const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
+    landlog.done(log, 'merge', { base, sha });
+    return { text: base + '..' + sha, code: 0 };
 }
 
 // After a green suite on the merged result. `-d`, never `-D`: a branch git
@@ -139,15 +170,57 @@ function clean(root, sessionId) {
     return withScratch({ text: 'removed ' + at.wt.path + ', deleted ' + at.branch, code: 0 });
 }
 
+// docs/90-agent/plans/2026-11-14-land-log-design.md §1: where an interrupted land
+// stands and what to run next. Reads only; runs nothing.
+const SCRIPTS = __dirname.replace(/\\/g, '/');
+const NEXT = {
+    merge: (id) => 'node ' + SCRIPTS + '/land.js merge --session ' + id,
+    version: (id, d) => 'node ' + SCRIPTS + '/version.js ' + (d && d.to ? d.to : '<x.y.z>') + ' --session ' + id,
+    record: (id) => 'node ' + SCRIPTS + '/record.js write --session ' + id,
+    card: (id) => 'node ' + SCRIPTS + '/task.js land <merge|pr|keep> --session ' + id,
+};
+
+function shown(step, d) {
+    if (step === 'merge') return d.sha || '';
+    if (step === 'version') return d.from && d.to ? d.from + ' -> ' + d.to : '';
+    if (step === 'record') return d.anchor || '';
+    return '';
+}
+
+function resume(root, sessionId) {
+    const data = registry.readSession(root, sessionId);
+    if (!data) return { text: 'land.js: no session ' + sessionId + ' under ' + root, code: 1 };
+    const log = landlog.fileFor(root, data);
+    if (!log || !fs.existsSync(log)) {
+        const stamp = String(data.started || '').replace(/[-:]/g, '').slice(0, 15);
+        return { text: 'no land-log for task-' + stamp, code: 0 };
+    }
+    const st = landlog.state(log);
+    // fankeel-land §2.0 files the record before the merge opens this log; the registry entry carries it.
+    if (!st.record && data.record && data.record.anchor) st.record = { phase: 'done', data: { anchor: data.record.anchor } };
+    const lines = [];
+    let next = null;
+    for (const step of landlog.STEPS) {
+        const s = st[step];
+        const phase = !s ? 'pending' : s.phase === 'done' ? 'done' : 'begun';
+        const extra = s ? shown(step, s.data || {}) : '';
+        lines.push(step + ' ' + phase + (extra ? ' ' + extra : ''));
+        if (!next && phase !== 'done') next = NEXT[step](sessionId, s && s.data);
+    }
+    lines.push('next: ' + (next || 'none'));
+    return { text: lines.join('\n'), code: 0 };
+}
+
 function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true,
         options: { session: { type: 'string' }, root: { type: 'string' } } });
     const verb = positionals[0];
-    if ((verb !== 'merge' && verb !== 'clean') || typeof values.session !== 'string') {
-        return { text: 'land.js: usage: land.js merge|clean --session <id> [--root <dir>]', code: 2 };
+    if ((verb !== 'merge' && verb !== 'clean' && verb !== 'resume') || typeof values.session !== 'string') {
+        return { text: 'land.js: usage: land.js merge|clean|resume --session <id> [--root <dir>]', code: 2 };
     }
     const root = typeof values.root === 'string' ? path.resolve(values.root) : (registry.findStateRoot(process.cwd()) || process.cwd());
     if (verb === 'merge') return merge(root, values.session);
+    if (verb === 'resume') return resume(root, values.session);
     const r = clean(root, values.session);
     if (r.code !== 0) return r;
     const swept = sweepLines(sweep(root));

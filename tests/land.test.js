@@ -46,6 +46,12 @@ function edit(wt, text) {
 const merge = (dir) => land.main(['merge', '--session', A, '--root', dir]);
 const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
 
+const landlog = require('../lib/landlog.js');
+const registry = require('../lib/registry.js');
+const B = 'bbbbbbbb-1111-2222-3333-444444444444';
+const resume = (dir) => land.main(['resume', '--session', A, '--root', dir]);
+const logOf = (dir) => landlog.fileFor(dir, registry.readSession(dir, A));
+
 test('merge joins fk/<id8> with --no-ff: two parents, the task name, three trailers, no tag @slow', () => {
     const { dir, wt } = started();
     edit(wt, 'one\ntwo\nTHREE\n');
@@ -147,4 +153,85 @@ test('clean removes the task\'s scratch directory and keeps its reports', () => 
     assert.equal(fs.existsSync(scratch), false);
     assert.equal(fs.existsSync(path.join(scratch, '..', 'survey.md')), true);
     assert.equal(clean(dir).text, 'no worktree — nothing to clean');
+});
+
+// docs/90-agent/plans/2026-11-14-land-log-design.md §1-2.
+test('merge logs begin and done with the sha, takes the land lock, and a rerun merges nothing @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    const base = git(dir, 'rev-parse', 'HEAD');
+    assert.equal(merge(dir).code, 0);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    assert.deepEqual(landlog.state(logOf(dir)).merge, { phase: 'done', data: { base, sha: head } });
+    assert.equal(landlog.readLock(dir).session, A);
+    assert.deepEqual(merge(dir), { text: 'already done: merge ' + head, code: 0 });
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('a merge begun and not logged done, whose branch HEAD already has, is marked done and not merged again @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    const base = git(dir, 'rev-parse', 'HEAD');
+    assert.equal(merge(dir).code, 0);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const file = logOf(dir);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n')[0] + '\n');
+    assert.deepEqual(merge(dir), { text: base + '..' + head, code: 0 });
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+    const dones = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.phase === 'done');
+    assert.equal(dones.length, 1);
+});
+
+test('another live session holding the land lock refuses the merge, naming its task and stage @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    registry.writeSession(dir, B, { task: 'other work', stage: 'land', active: true, claims: [],
+        started: new Date().toISOString(), updated: new Date().toISOString() });
+    fs.writeFileSync(landlog.lockPath(dir), JSON.stringify({ session: B, pid: 1, at: new Date().toISOString() }) + '\n');
+    const before = git(dir, 'rev-parse', 'HEAD');
+    assert.deepEqual(merge(dir), { text: 'land.js: land is locked by bbbbbbbb (other work, stage land) — not waiting', code: 1 });
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
+});
+
+test('a main checkout not on the land branch refuses the merge and names its branch @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    git(dir, 'checkout', '-q', '-b', 'side');
+    const before = git(dir, 'rev-parse', 'HEAD');
+    const res = merge(dir);
+    assert.equal(res.code, 1);
+    assert.match(res.text, /^land\.js: the main checkout is on side, not (main|master) — nothing merged$/);
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
+    assert.equal(landlog.readLock(dir), null);
+});
+
+test('resume prints each step and the next command, runs nothing, and says when there is no land-log @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.match(resume(dir).text, /^no land-log for task-\d{8}T\d{6}$/);
+    assert.equal(resume(dir).code, 0);
+    assert.equal(merge(dir).code, 0);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const lines = resume(dir).text.split('\n');
+    assert.deepEqual(lines.slice(0, 4), ['merge done ' + head, 'version pending', 'record pending', 'card pending']);
+    assert.match(lines[4], /^next: node \S+\/version\.js <x\.y\.z> --session aaaaaaaa-1111-2222-3333-444444444444$/);
+    assert.equal(lines.length, 5);
+    const file = logOf(dir);
+    landlog.begin(file, 'version', { from: '0.1.0', to: '0.2.0' });
+    assert.equal(resume(dir).text.split('\n')[1], 'version begun 0.1.0 -> 0.2.0');
+    assert.match(resume(dir).text, /\nnext: node \S+\/version\.js 0\.2\.0 --session /);
+    landlog.done(file, 'version', { from: '0.1.0', to: '0.2.0' });
+    landlog.done(file, 'record', { anchor: 'r-2026-11-14-aaaaaaaa' });
+    landlog.done(file, 'card', { slug: 'task-x' });
+    assert.deepEqual(resume(dir).text.split('\n'), ['merge done ' + head, 'version done 0.1.0 -> 0.2.0',
+        'record done r-2026-11-14-aaaaaaaa', 'card done', 'next: none']);
+    assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('resume reads a record filed before the merge from the registry entry @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    registry.update(dir, A, (d) => { d.record = { anchor: 'r-2026-11-14-aaaaaaaa', file: 'docs/r.md' }; });
+    assert.equal(merge(dir).code, 0);
+    assert.equal(resume(dir).text.split('\n')[2], 'record done r-2026-11-14-aaaaaaaa');
 });
