@@ -6,7 +6,7 @@ state: blocked
 link: tests/bench-projects.test.js
 group: 整套變快
 timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
-stamp: 2026-11-13
+stamp: 2026-11-14
 ---
 
 來源：[docs/90-agent/judgements/2026-11-03-suite-parallel.md](../judgements/2026-11-03-suite-parallel.md)

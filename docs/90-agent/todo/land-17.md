@@ -17,3 +17,13 @@ done:
 ## 2026-11-14 盤點的決定（task-20261113T200112）
 
 使用者在 survey gate 選「先開設計任務」：這條不進這輪 build，下一次從 design 站開始，和平行 session 判決裡「land.js 鎖在版號第二次被蓋時重開」一起設計成一份 design，再排 plan。
+
+## 完成紀錄
+
+land 每步前後在 land-log.jsonl 各記一行，重跑時已完成的步驟略過；合併前取鎖並確認在 main；讀紀錄只把檔案不存在當成沒做過。詳見 [任務紀錄](../records/2026-11.md#r-2026-11-14-27ffc78a)
+
+- commit 589ea5e8a
+- commit 9a7f76e4e
+- commit da4d53732
+- commit c3c98bce4
+- commit 59f1fbca2
