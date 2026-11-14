@@ -52,3 +52,17 @@ test('users.md names station v2 at /v2 and the versions station-ui/package.json 
     assert.match(t, /roles ↔ render\.json: match/);
     assert.match(read('docs/02-architecture/users.md'), /^last_verified: 2026-11-13$/m);
 });
+
+test('land skill: a red or cut-off land resumes from land.js resume, which runs nothing', () => {
+    const para = read('skills/fankeel-land/SKILL.md').split(/\r?\n\r?\n/).find((p) => p.startsWith('**Merge:** from the main repo root'));
+    assert.ok(para, 'the **Merge:** paragraph of step 7');
+    const t = para.replace(/\s+/g, ' ');
+    assert.match(t, /`node <plugin>\/scripts\/land\.js resume --session <id>`/);
+    assert.match(t, /runs nothing/);
+    assert.match(t, /`merge`, `version`, `record`, `card` as `done`\/`begun`\/`pending`/);
+    assert.match(t, /run its `next:` line; `next: none` is done, and `no land-log` means land as usual\./);
+    assert.doesNotMatch(t, /investigate/);
+    const land = read('scripts/land.js');
+    assert.match(land, /resume/);
+    assert.match(land, /no land-log for task-/);
+});

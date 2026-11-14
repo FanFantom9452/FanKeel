@@ -383,9 +383,11 @@ also be typed as the verb. `profile suggest` leaves those records out of
 ## 7. Execute
 
 **Merge:** from the main repo root, checkout base, pull, merge, then **re-run the
-suite on the merged result**. A failure there stops everything — nothing has been
-pushed, so it is recoverable; leave the branch and worktree in place and
-investigate. Green, then clean the worktree, then `git branch -d`.
+suite on the merged result**. Green: clean the worktree, then `git branch -d`.
+Red, or cut off part-way: nothing is pushed; keep branch and worktree, run
+`node <plugin>/scripts/land.js resume --session <id>` (runs nothing; prints
+`merge`, `version`, `record`, `card` as `done`/`begun`/`pending`) and run its
+`next:` line; `next: none` is done, and `no land-log` means land as usual.
 
 **Recorded as `direct`.** None of the above runs: there is no branch to merge
 and no worktree to clean, and the suite record `task.js land` accepted was

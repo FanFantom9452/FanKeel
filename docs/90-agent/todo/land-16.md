@@ -2,9 +2,14 @@
 label: land
 title: 收尾｜worktree 新順序沒走過
 description: 現在：任務在獨立工作目錄（worktree）裡做完後的收尾（land）順序，文件已改寫並補上漏掉的兩步，但只靠閱讀和鎖住文字的測試驗過。 缺什麼：一個 fk/<id8> 分支的任務照新順序完整收尾，並留下 `task.js land`（記錄任務已收尾的指令）的紀錄。 不補會怎樣：文件和腳本實際的要求若對不上，要等真的收尾、某一步被腳本拒絕時才會發現。
-state: ready
+state: done
 link: skills/fankeel-land/SKILL.md
 timing: if: 下一個 bounded 以上的任務進到 land
+done:
+  at: 2026-11-14
+  sha: 8e9037a53
+  disposition: done
+  session: 27ffc78a-d0f9-4068-8502-5acb1d0995ea
 ---
 
 來源：2026-11-07 task-20261106T192215 改了 skills/fankeel-land/SKILL.md 與 docs/01-guide/development.md 的 worktree 順序（worktree 裡 suite → land.js merge → main 上 2a → task.js land → npm test → land.js clean），但這個任務本身沒開 worktree，順序只靠閱讀與 unbumped 的測試驗過。
