@@ -2,10 +2,15 @@
 label: why
 title: 跨專案查｜一次只查一個專案
 description: 現在：why.js 一次只查目前專案的 docs。缺什麼：沒有一次查多個專案的旗標。不補會怎樣：跨專案的決策要逐個專案手動查。
-state: ready
+state: done
 group: home-repo
 timing: after: 專案清單｜沒有宣告的路徑地圖
 stamp: 2026-11-14
+done:
+  at: 2026-11-14
+  sha: 6844710f5
+  disposition: done
+  session: 27ffc78a-d0f9-4068-8502-5acb1d0995ea
 ---
 
 來源：docs/90-agent/judgements/2026-11-13-home-repo-pattern.md 與 docs/90-agent/judgements/2026-11-13-home-repo-followup.md §五
