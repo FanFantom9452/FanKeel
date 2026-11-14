@@ -154,3 +154,20 @@ test('a session with no subagents says so', () => {
     assert.equal(run(s, GOOD).code, 0);
     assert.match(registry.readSession(s.root, A).record.fields.cost, /；主 session（sonnet-5-5）\$\d+\.\d\d；沒有派 subagent。$/);
 });
+
+test('an unreadable land-log exits 1 naming the file, and a different coded error keeps its own message', () => {
+    const landlog = require('../lib/landlog.js');
+    const s = seed();
+    const log = landlog.fileFor(s.root, registry.readSession(s.root, A));
+    fs.mkdirSync(log, { recursive: true });
+    const bad = run(s, GOOD);
+    assert.equal(bad.code, 1);
+    assert.ok(bad.out.includes('record.js: cannot read ' + log), bad.out);
+    fs.rmSync(log, { recursive: true });
+    fs.mkdirSync(path.dirname(recordsDir(s.root)), { recursive: true });
+    fs.writeFileSync(recordsDir(s.root), 'a file where the records directory goes');
+    const other = run(s, GOOD);
+    assert.notEqual(other.code, 0);
+    assert.doesNotMatch(other.out, /cannot read/);
+    assert.match(other.out, /EEXIST|ENOTDIR|EPERM/);
+});

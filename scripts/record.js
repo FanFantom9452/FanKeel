@@ -788,8 +788,8 @@ function main(argv) {
 
 if (require.main === module) {
     try { main(process.argv.slice(2)); } catch (e) {
-        if (!e || !e.code) throw e;
-        fail('record.js: cannot read ' + (e.path || 'a file') + ' (' + e.code + ') — nothing written.');
+        if (!e || !e.landlog) throw e;
+        fail('record.js: cannot read ' + e.landlog + ' ('+ e.code + ') — nothing written.');
     }
 }
 

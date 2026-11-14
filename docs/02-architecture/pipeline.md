@@ -368,7 +368,7 @@ The hooks do not belong to one stage. They fire on Claude Code's own events, in 
 %% flow:hooks
 flowchart TB
   subgraph SessionStart["SessionStart"]
-    SessionStart_0["carry.js<br/>startup · clear · fork"]
+    SessionStart_0["carry.js<br/>startup · clear · fork · resume"]
   end
   subgraph UserPromptSubmit["UserPromptSubmit"]
     UserPromptSubmit_0["inject.js"]

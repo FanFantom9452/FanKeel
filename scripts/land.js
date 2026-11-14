@@ -230,7 +230,8 @@ function main(argv) {
 if (require.main === module) {
     let r;
     try { r = main(process.argv.slice(2)); } catch (e) {
-        r = { text: 'land.js: cannot read the land-log (' + (e.code || e.message) + ') — nothing more done', code: 1 };
+        if (!e || !e.landlog) throw e;
+        r = { text: 'land.js: cannot read the land-log ' + e.landlog + ' ('+ (e.code || e.message) + ') — nothing more done', code: 1 };
     }
     process.stdout.write(r.text + '\n');
     if (r.code) process.exitCode = r.code;

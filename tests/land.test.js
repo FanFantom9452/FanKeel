@@ -245,3 +245,26 @@ test('a repository with master and no main merges the task branch into master @s
     assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'master');
     assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length, 3, 'a merge commit on master');
 });
+
+const LAND = path.join(__dirname, '..', 'scripts', 'land.js');
+function cli(dir, verb) {
+    const r = require('node:child_process').spawnSync(process.execPath, [LAND, verb, '--session', A, '--root', dir],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: CFG }) });
+    return { code: r.status, out: r.stdout + r.stderr };
+}
+
+test('a land-log that cannot be read exits 1 naming the file, and no other error gets that line @slow', () => {
+    const { dir } = started();
+    const file = logOf(dir);
+    fs.mkdirSync(file, { recursive: true });
+    const bad = cli(dir, 'resume');
+    assert.equal(bad.code, 1);
+    assert.ok(bad.out.includes('land.js: cannot read the land-log ' + file), bad.out);
+    fs.rmSync(file, { recursive: true });
+    // A lock path that is a directory fails in takeLock's unlink, a coded fs error that is not a land-log read.
+    fs.mkdirSync(landlog.lockPath(dir), { recursive: true });
+    const other = cli(dir, 'merge');
+    assert.notEqual(other.code, 0);
+    assert.doesNotMatch(other.out, /cannot read the land-log/);
+    assert.match(other.out, /EPERM|EISDIR|EACCES|ENOTEMPTY/);
+});
