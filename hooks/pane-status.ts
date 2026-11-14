@@ -25,8 +25,6 @@ export type Other = { id: string; entry: Entry }
 export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
 export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
 export type Tab = (typeof TABS)[number]
-// The tab under cell column x of a bar `cols` wide, its pills the width of one sixth each (hooks/pane-svg.ts tabsSvg); clamped at both ends.
-export const tabAt = (x: number, cols: number): number => Math.min(TABS.length - 1, Math.max(0, Math.floor((x * TABS.length) / Math.max(1, cols))))
 
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
 export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells'

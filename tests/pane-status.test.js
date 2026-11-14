@@ -98,9 +98,9 @@ test('the route row names the stations in order: those behind green, the current
     const stations = body(rows, 'task').pop().filter((seg) => route.includes(seg.text));
     assert.deepEqual(stations.map((seg) => seg.text), route);
     assert.deepEqual(stations.filter((seg) => seg.bold).map((seg) => seg.text), ['build']);
-    assert.deepEqual(stations.map((seg) => seg.color), ['#87af5f', '#87af5f', undefined, '#767676', '#767676']);
+    assert.deepEqual(stations.map((seg) => seg.color), ['#87af5f', '#87af5f', undefined, '#878787', '#878787']);
     assert.equal(text(rows, 'task').pop(), ' survey › design › build › verify › land');
-    assert.ok(body(rows, 'task').pop().filter((seg) => seg.text === ' › ').every((seg) => seg.color === '#767676'));
+    assert.ok(body(rows, 'task').pop().filter((seg) => seg.text === ' › ').every((seg) => seg.color === '#878787'));
     assert.ok(rows.every((r) => r.block !== 'session' && r.block !== 'quota'));
     // A route that is empty, or has not the stage, draws no row; a narrow pane wraps between stations.
     const rowsOf = (over, cols) => text(status(m, { entry: Object.assign({}, entry, { next: '' }, over), cols }), 'task').length;
@@ -280,9 +280,9 @@ test('six tasks or fewer are listed whole: done, open, and the user\'s own', asy
         [{ text: '▾ 計畫步驟 2/5', color: SECOND, bold: true, press: 'fold', fold: 'tasks' }],
         [{ text: '●', color: '#87af5f' }, { text: ' 1 task 1', color: SECOND }],
         [{ text: '●', color: '#87af5f' }, { text: ' 2 task 2', color: SECOND }],
-        [{ text: '○', color: '#767676' }, { text: ' 3 task 3' }],
+        [{ text: '○', color: '#878787' }, { text: ' 3 task 3' }],
         [{ text: '◐', color: '#d7af5f' }, { text: ' 4 task 4' }, { text: ' · 你的', color: SECOND }],
-        [{ text: '○', color: '#767676' }, { text: ' 5 task 5' }],
+        [{ text: '○', color: '#878787' }, { text: ' 5 task 5' }],
     ]);
     assert.equal(drawn(status(m, { plan: planOf(6, []) }), 'tasks').length, 7);
     assert.deepEqual(text(status(m, { plan: planOf(3, [1, 9]) }), 'tasks')[0], '▌▾ 計畫步驟 1/3');
@@ -294,11 +294,11 @@ test('an agent out on this stage is marked on the first open task that is not th
     const m = await load();
     const out = (inflight, plan) => body(status(m, { entry: Object.assign({}, entry, { inflight }), plan: plan || planOf(5, [1, 2]) }), 'tasks');
     assert.deepEqual(out(busy.inflight)[3], [{ text: '◉', color: '#af87d7' }, { text: ' 3 task 3', bold: true }, { text: ' · 出去 12 分', color: '#af87d7' }]);
-    assert.deepEqual(out(busy.inflight)[4], [{ text: '○', color: '#767676' }, { text: ' 4 task 4' }]);
+    assert.deepEqual(out(busy.inflight)[4], [{ text: '○', color: '#878787' }, { text: ' 4 task 4' }]);
     assert.deepEqual(out({ stage: 'design', at: NOW - 20 * 60000 + 1000 })[3][2], { text: ' · 出去 19 分', color: '#af87d7' });
     assert.deepEqual(out({ stage: 'design', at: NOW - 20 * 60000 })[3][2], { text: ' · 出去 20 分', color: '#d7af5f' });
     assert.deepEqual(out({ stage: 'design' })[3][2], { text: ' · 出去 ? 分', color: '#af87d7' });
-    assert.deepEqual(out({ stage: 'survey', at: NOW - 60000 })[3], [{ text: '○', color: '#767676' }, { text: ' 3 task 3' }]);
+    assert.deepEqual(out({ stage: 'survey', at: NOW - 60000 })[3], [{ text: '○', color: '#878787' }, { text: ' 3 task 3' }]);
     assert.deepEqual(out([{ stage: 'survey', at: NOW - 60000 }, { stage: 'design', at: NOW - 3 * 60000 }])[3][2], { text: ' · 出去 3 分', color: '#af87d7' });
     // Task 3 is the user's: the agent is out on the one after it.
     const mixed = out(busy.inflight, planOf(5, [1, 2], [3]));
@@ -338,7 +338,7 @@ test('more than six tasks fold to the count done, the first open task and the tw
     ]);
     assert.deepEqual(body(status(m, { plan: planOf(13, [1, 2, 3, 4]) }), 'tasks').slice(1).filter((segs) => /完成|還有/.test(segs[1].text)), [
         [{ text: '✓', color: '#87af5f' }, { text: ' 完成 4', color: SECOND }],
-        [{ text: '○', color: '#767676' }, { text: ' 還有 6 個', color: SECOND }],
+        [{ text: '○', color: '#878787' }, { text: ' 還有 6 個', color: SECOND }],
     ]);
     assert.deepEqual(text(status(m, { plan: planOf(7, []) }), 'tasks'), ['▌▾ 計畫步驟 0/7', ' ○ 1 task 1', ' ○ 2 task 2', ' ○ 3 task 3', ' ○ 還有 4 個']);
     // Complete out of order: the window is still the first three that are open.
@@ -738,17 +738,10 @@ const tabAgent = (i, end = null) => ({ id: 'a' + i, title: 'agent number ' + i, 
 const tabShell = (i) => ({ id: 's' + i, command: 'sleep ' + i, description: 'sleeper ' + i, at: NOW - 60000, end: null, code: null });
 const tabAway = { ...entry, leavingAt: NOW - 5 * 60000, preanswered: { design: 1 } };
 
-test('tabAt clamps at both ends and maps the cell borders of a 42-column bar to the right tab', async () => {
+test('the six tabs, in the order the bar draws them (hooks/pane-svg.ts tabAt maps a press back to one)', async () => {
     const m = await load();
     assert.deepEqual(m.TABS, ['overview', 'agents', 'tasks', 'away', 'notes', 'todo']);
-    assert.equal(m.tabAt(-5, 42), 0);
-    assert.equal(m.tabAt(0, 42), 0);
-    assert.equal(m.tabAt(6, 42), 0);
-    assert.equal(m.tabAt(7, 42), 1);
-    assert.equal(m.tabAt(13, 42), 1);
-    assert.equal(m.tabAt(14, 42), 2);
-    assert.equal(m.tabAt(41, 42), 5);
-    assert.equal(m.tabAt(500, 42), 5);
+    assert.equal(m.tabAt, undefined);
 });
 
 test('the overview swaps agents, shells, notes and todo for one count row: nothing at 0, only the non-zero counts otherwise', async () => {

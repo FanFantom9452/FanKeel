@@ -51,9 +51,9 @@ test('each dot of the band\'s route is its own station\'s colour, and the state 
     assert.deepEqual(seen, [
         { state: 'done', colour: RAMP.survey },
         { state: 'here', colour: RAMP.plan },
-        { state: 'ahead', colour: '#767676' },
-        { state: 'ahead', colour: '#767676' },
-        { state: 'ahead', colour: '#767676' },
+        { state: 'ahead', colour: '#878787' },
+        { state: 'ahead', colour: '#878787' },
+        { state: 'ahead', colour: '#878787' },
     ]);
     // The station the task is at is one hollow ring: no filled dot inside it.
     assert.equal((bandRow1Svg(bandInput({ entry: short, tasks: null })).match(/cy="11" r="3\.5"/g) || []).length, 1);
@@ -145,31 +145,92 @@ test('compact.at off leaves no compact point; with no window it is the count alo
     assert.equal(bandRow2Svg(bandInput({ context: null, limits: [], others: [] })), '');
 });
 
-test('the Pane\'s route is a column a station: the minutes from clock, the wait from waited, ahead with no bar', async () => {
+// Route G read back from its Svg: each outer arc (class="stop") as the angles its outer edge runs between, its fill or
+// stroke and the minutes its <title> says; the inner ring's work and wait arcs as spans; the centre and the side text.
+const deg = (x, y) => ((Math.atan2(x - 32, 32 - y) * 180) / Math.PI + 360) % 360;
+function ringOf(source) {
+    const stops = [...source.matchAll(/<path d="M ([\d.]+) ([\d.]+) A 30 30 0 [01] 1 ([\d.]+) ([\d.]+) [^"]*" class="stop" ([^>]*)><title>([^<]*)<\/title>/g)].map((m) => {
+        const a0 = deg(+m[1], +m[2]);
+        const span = (deg(+m[3], +m[4]) - a0 + 360) % 360;
+        const min = /· (\d+)(?:分|m)/.exec(m[6]);
+        return { span, attrs: m[5], min: min ? Number(min[1]) : null, title: m[6] };
+    });
+    const arcSpan = (cls) => {
+        const m = new RegExp(`<path d="M ([\\d.]+) ([\\d.]+) A 19 19 0 ([01]) 1 ([\\d.]+) ([\\d.]+)" fill="none" class="${cls}"`).exec(source);
+        if (!m) return 0;
+        const s = (deg(+m[4], +m[5]) - deg(+m[1], +m[2]) + 360) % 360;
+        return m[3] === '1' && s < 180 ? s + 360 : s;
+    };
+    const centre = /<text x="32" y="37" fill="([^"]+)"[^>]*>(\d+)%<\/text>/.exec(source);
+    const work = /作業 (\d+) 分/.exec(source);
+    const wait = /等 gate (\d+) 分（(\d+)%）/.exec(source);
+    return { stops, work: arcSpan('work'), wait: arcSpan('wait'), centre: centre && { fill: centre[1], pct: Number(centre[2]) }, said: { work: work ? Number(work[1]) : 0, wait: wait ? Number(wait[1]) : 0 } };
+}
+
+test('route G: one outer arc a station, each as long as its minutes but never under 6°, ahead grey, the current one thicker', async () => {
     const { routeSvg } = await load('pane-svg');
-    const source = routeSvg(entry, NOW, 41);
-    assert.match(source, /^<svg [^>]*width="328" height="78"/);
-    // The names, then each visited station's minutes and the minutes its gate waited.
-    assert.deepEqual(words(source), ['survey', 'design', 'plan', 'build', 'verify', 'land', '11分', '37分', '等6', '20分', '等2', '47分', '等4']);
-    // Three done dots, the ring and its dot, two hollow.
-    assert.equal((source.match(/r="4" fill="#87af5f"/g) || []).length, 3);
-    assert.equal((source.match(/r="3\.75" fill="none"/g) || []).length, 2);
-    // The station the task is at is one hollow ring in its own colour.
     const { RAMP } = await load('pane-band');
-    assert.ok(source.includes(`r="6" fill="none" stroke="${RAMP.build}" stroke-width="2.5"`));
-    assert.ok(!/r="2\.5" fill=/.test(source));
-    // Each gate's wait is amber at its bar's end.
-    assert.equal((source.match(/y="38" width="[\d.]+" height="4" rx="1" fill="#d7af5f"/g) || []).length, 3);
+    const source = routeSvg(entry, NOW, 41);
+    assert.match(source, /^<svg [^>]*width="328" height="64"/);
+    const { stops } = ringOf(source);
+    assert.equal(stops.length, entry.route.length);
+    // survey 11, design 37, plan 20, build 47 (to now): the degrees a minute are one figure across the reached stations.
+    assert.deepEqual(stops.slice(0, 4).map((s) => s.min), [11, 37, 20, 47]);
+    const rate = stops[0].span / 11;
+    for (const s of stops.slice(0, 4)) assert.ok(Math.abs(s.span / s.min - rate) < 0.05, `${s.title}: ${s.span}° for ${s.min} min`);
+    assert.deepEqual(stops.slice(0, 4).map((s) => /fill="(#[0-9a-f]{6})"/.exec(s.attrs)[1]), [RAMP.survey, RAMP.design, RAMP.plan, RAMP.build]);
+    assert.ok(stops.slice(4).every((s) => s.attrs.includes('fill="none" stroke="#878787"')));
+    // The station the task is at reaches 2px further in: its inner edge is r 22, the others' 24.
+    assert.equal((source.match(/A 22 22 0 [01] 0 [\d.]+ [\d.]+ Z" class="stop"/g) || []).length, 1);
+    // A station of no minutes still draws 6°, and the others stay proportional.
+    const quick = Object.assign({}, entry, { clock: Object.assign({}, entry.clock, { survey: [NOW - 118 * M, NOW - 118 * M] }) });
+    const q = ringOf(routeSvg(quick, NOW, 41)).stops;
+    assert.ok(Math.abs(q[0].span - 6) < 0.5, String(q[0].span));
+    assert.ok(Math.abs(q[1].span / 37 - q[3].span / 47) < 0.05);
     assert.equal(routeSvg(Object.assign({}, entry, { stage: 'init' }), NOW, 41), '');
 });
 
-test('the clash is the shared files on the left, who holds them on the right, one red line a hold', async () => {
+test('route G: the inner ring is yellow for the wait\'s share, the centre the share of stations done, and the side text adds up to the arcs', async () => {
+    const { routeSvg } = await load('pane-svg');
+    const { GUARD, CONNECTED } = await load('pane-band');
+    const source = routeSvg(entry, NOW, 41);
+    const r = ringOf(source);
+    // 115 minutes in all, 12 of them waiting on gates (design 6, plan 2, build 4).
+    const share = (r.wait + 2) / 360;
+    assert.ok(Math.abs(share - 12 / 115) < 0.01, String(share));
+    assert.ok(source.includes(`class="wait" stroke="${GUARD}"`));
+    // Three of six stations done.
+    assert.deepEqual(r.centre, { fill: CONNECTED, pct: 50 });
+    assert.match(source, />完成 3\/6 站 · build 進行中</);
+    // The self-check: work plus wait on the right is every outer arc's minutes summed.
+    assert.equal(r.said.work + r.said.wait, r.stops.reduce((n, s) => n + (s.min ?? 0), 0));
+    assert.deepEqual(r.said, { work: 103, wait: 12 });
+    assert.match(source, /等 gate 12 分（10%）/);
+});
+
+test('route G: the INK scan line circles the ring in six seconds, slowest at the current station, and stands there under reduced motion', async () => {
+    const { routeSvg } = await load('pane-svg');
+    const { INK } = await load('pane-band');
+    const source = routeSvg(entry, NOW, 41);
+    const spin = /<g class="ro-fx">.*?<line [^>]*stroke="([^"]+)"[^>]*\/><animateTransform [^>]*values="([\d.]+) 32 32;([\d.]+) 32 32"[^>]*calcMode="spline" keySplines="0\.7 0 0\.3 1" dur="6s" repeatCount="indefinite"\/>/.exec(source);
+    assert.ok(spin, 'no scan line');
+    assert.equal(spin[1], INK);
+    assert.equal(Number(spin[3]) - Number(spin[2]), 360);
+    // It sets out from the middle of build's arc, where the spline is slowest, and parks there.
+    const build = ringOf(source).stops[3];
+    const still = /<g class="ro-still" display="none"><g transform="rotate\(([\d.]+) 32 32\)">/.exec(source);
+    assert.equal(still[1], spin[2]);
+    assert.match(source, /@media \(prefers-reduced-motion: reduce\) \{ \.ro-fx \{ display: none; \} \.ro-still \{ display: inline; \} \}/);
+    assert.ok(build.span > 0);
+});
+
+test('the clash is a stack: each shared file on its own row, then a row a session holding it, with its stage colour and age', async () => {
     const { clashSvg } = await load('pane-svg');
     const { RAMP } = await load('pane-band');
     const source = clashSvg(entry, others, NOW, 41);
-    assert.deepEqual(words(source), ['⚑', 'hooks/pane.ts', '⚑', 'hooks/pane-status.ts', 'band 倒數改秒數', 'build · 12m', 'TODO 歸檔', 'verify · 3m']);
-    // pane.ts is held by one neighbour, pane-status.ts by both.
-    assert.equal((source.match(/<path /g) || []).length, 3);
+    assert.deepEqual(words(source), ['⚑', 'hooks/pane.ts', 'band 倒數改秒數', 'build · 12m', '⚑', 'hooks/pane-status.ts', 'band 倒數改秒數', 'build · 12m', 'TODO 歸檔', 'verify · 3m']);
+    // pane.ts is held by one neighbour, pane-status.ts by both: one stem a file, one branch a hold.
+    assert.equal((source.match(/<path d="M 14 [\d.]+ H 22"/g) || []).length, 3);
     assert.ok(source.includes(`r="3.5" fill="${RAMP.build}"`) && source.includes(`r="3.5" fill="${RAMP.verify}"`));
     assert.equal(clashSvg(entry, [], NOW, 41), '');
 });
@@ -292,17 +353,17 @@ test('on Claude Desktop the Pane draws the route and the clash as Svg, and the t
     const rows = plain(term);
     const block = (from, to) => rows.slice(rows.findIndex((t) => t.startsWith(from)), to === undefined ? undefined : rows.findIndex((t) => t.startsWith(to)) - 1).join('\n');
     assert.equal(svgs[0].props.alt, 'survey › design › plan › build › verify\nland');
-    assert.equal(svgs[1].props.alt, block('⚑ hooks/pane.ts', '▾ tasks '));
-    assert.ok(rows.includes('▾ tasks 4/9'));
+    assert.equal(svgs[1].props.alt, block('⚑ 撞檔', '▾ 計畫步驟 '));
+    assert.ok(rows.includes('▾ 計畫步驟 4/9'));
     assert.ok(!rows.some((t) => t.startsWith('context')));
     assert.ok(!svgs.some((n) => n.props.alt.startsWith('context')));
     const hot = await drawn({ tokens: 463000 });
     assert.ok(!plain(await hot.pane('terminal')).some((t) => t.startsWith('context')));
     assert.equal(kids(await hot.pane('desktop')).filter((n) => n.tag === 'Svg').length, 2);
     const words2 = kids(desk).filter((n) => n.tag !== 'Svg').map(textOf);
-    assert.ok(words2.includes('▌Pane 視覺化改版'));
+    assert.ok(words2.includes(' Pane 視覺化改版'));
     assert.ok(words2.some((t) => t.startsWith(' next: task 5')));
-    assert.ok(words2.includes('▌notes'));
+    assert.ok(words2.includes('▌筆記'));
     assert.ok(words2.some((t) => t.startsWith('▌abcdef12 · /fankeel-panel')));
     // The tasks are the terminal's own rows on the desktop too: a row a task.
     assert.ok(words2.includes(' ◉ 5 task 5 · 出去 12 分'), words2.join('\n'));
@@ -502,15 +563,12 @@ test('Remote Control not connected, or not said, draws 遠端 ✗ in the grey te
     assert.deepEqual(words(bandRow1Svg(bandInput({ gateUntil: NOW + 42000, cols: 100 }))).slice(-2), ['遠端', '✗']);
 });
 
-test('nothing the band or the Pane draws is animated, and the route is never drawn interactive', async () => {
+test('nothing the band draws is animated, the route\'s one motion is its scan line, and the route is never drawn interactive', async () => {
     const mod = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     assert.equal(mod.breathing, undefined);
-    const drawn = [
-        mod.bandRow1Svg(bandInput()),
-        mod.routeSvg(entry, NOW, 41),
-    ];
-    for (const source of drawn) assert.ok(!/<animate|fk-br|fk-pulse|class="[^"]*live/.test(source), source.slice(0, 80));
+    assert.ok(!/<animate|fk-br|fk-pulse|class="[^"]*live/.test(mod.bandRow1Svg(bandInput())));
+    assert.equal((mod.routeSvg(entry, NOW, 41).match(/<animate/g) || []).length, 1);
     const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW };
     const route = mod.paneParts(input, statusRows(input)).find((p) => 'source' in p && p.alt.startsWith('survey'));
     assert.ok(route && !route.isInteractive);
@@ -561,7 +619,10 @@ test('under ui.lang en the Desktop band and the route are English, inside their 
     assert.ok(words(gated).includes('gate waiting') && words(gated).includes('42s'));
     assert.ok(words(gated).includes('on you 4 min'));
     assert.ok(rightEdge(gated) <= widthOf(gated), String(rightEdge(gated)));
-    assert.deepEqual(words(routeSvg(entry, NOW, 41, 'en')), ['survey', 'design', 'plan', 'build', 'verify', 'land', '11m', '37m', 'wait 6', '20m', 'wait 2', '47m', 'wait 4']);
+    const en = routeSvg(entry, NOW, 41, 'en');
+    assert.deepEqual(words(en), ['50%', '3/6 done · build in progress']);
+    assert.match(en, />work 103 min<tspan fill="#d7af5f"> · gate wait 12 min \(10%\)<\/tspan>/);
+    assert.doesNotMatch(en, CJK);
     assert.equal(routeSvg(entry, NOW, 41, 'zh'), routeSvg(entry, NOW, 41));
     assert.equal(bandRow1Svg(bandInput({ lang: 'zh' })), bandRow1Svg(bandInput()));
 });
@@ -573,22 +634,58 @@ test('the band\'s head draws the loaded version after the badge, v? when it coul
 });
 
 const tabBar = (tree) => kids(tree)[0];
-const click = (hooks, $, x) => hooks['ui.message']($, { data: { x, y: 1 } }, async () => 'next');
+// A press at the centre of a target, in the cells hooks/pane-tabs.ts posts.
+const centre = (t) => ({ x: Math.floor((t.x + t.w / 2) / 8), y: Math.floor((t.y + t.h / 2) / 16) });
+const press = (hooks, $, id, at) => hooks['ui.message']($, { data: Object.assign({ id }, at) }, async () => 'next');
+const flatten = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(flatten)];
+// Each Client hit layer of a drawing, with the Box it sits in and the Svg it lies over.
+const layers = (tree) => flatten(tree).filter((n) => n.tag === 'Box' && n.children[1] && n.children[1].children && n.children[1].children[0] && n.children[1].children[0].tag === 'Client')
+    .map((box) => {
+        const c = box.children[1].children[0];
+        // The Client's own size beside the props its module is handed.
+        return { box, svg: box.children[0], client: { props: Object.assign({}, c.props, c.props.props) } };
+    });
 
-test('a press on the tab bar switches the Desktop Pane tab: Notes lists the notes, the overview carries one count row', async () => {
+test('a press on the tab bar switches the Desktop Pane tab: Notes lists the notes, the overview carries the count cards', async () => {
     const { pane, hooks, $ } = await drawn({ client: true });
-    const rows = async () => (await pane('desktop')).children.filter((c) => c.tag === 'Box').map((r) => r.children.map((t) => t.children.join('')).join(''));
+    const { tabsSvg } = await load('pane-svg');
+    const texts = async () => (await pane('desktop')).children.filter((c) => c.tag === 'Box').map(textOf);
     const before = await pane('desktop');
     assert.equal(tabBar(before).props.height, 3);
     assert.equal(tabBar(before).children[0].tag, 'Svg');
     assert.equal(tabBar(before).children[1].props.position, 'absolute');
     assert.equal(tabBar(before).children[1].children[0].tag, 'Client');
-    assert.ok(!(await rows()).some((r) => r.includes('終端維持文字')));
-    assert.ok((await rows()).some((r) => r.includes('筆記 1')));
-    assert.equal(await click(hooks, $, 28), 'next');
+    assert.ok(!(await texts()).some((r) => r.includes('終端維持文字')));
+    assert.ok(layers(before).some((l) => l.client.props.id === 'cards' && l.svg.props.alt.includes('筆記 1')));
+    assert.equal(await press(hooks, $, 'tabs', centre(tabsSvg('overview', 41).hits[4])), 'next');
+    const after = await pane('desktop');
+    assert.ok(tabBar(after).children[0].props.alt.includes('▸筆記'));
+    assert.ok((await texts()).some((r) => r.includes('終端維持文字')));
+    assert.ok(!layers(after).some((l) => l.client.props.id === 'cards'));
+});
+
+test('every Client hit layer lies over its Svg row for row, and a press at each target does what the target draws', async () => {
+    const { pane, hooks, $ } = await drawn({ client: true });
+    const tree = await pane('desktop');
+    const found = layers(tree);
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'fold-task', 'fold-route', 'fold-tasks', 'cards', 'foot']);
+    for (const { box, svg, client } of found) {
+        const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
+        // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
+        assert.equal(h, box.props.height * 16, client.props.id);
+        assert.deepEqual([client.props.rows, client.props.height, client.props.columns, client.props.width], [box.props.height, box.props.height, 41, 41], client.props.id);
+        assert.equal(w, 41 * 8);
+        for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
+    }
+    // The task head folds the task block to itself; the overview's notes card opens the notes tab.
+    const head = found.find((l) => l.client.props.id === 'fold-task').client.props.targets[0];
+    await press(hooks, $, 'fold-task', centre(head));
+    assert.ok(!flatten(await pane('desktop')).some((n) => n.tag === 'Text' && String(n.children.join('')).includes('Pane 視覺化改版')));
+    await press(hooks, $, 'fold-task', centre(head));
+    assert.ok(flatten(await pane('desktop')).some((n) => n.tag === 'Text' && String(n.children.join('')).includes('Pane 視覺化改版')));
+    const cards = found.find((l) => l.client.props.id === 'cards').client.props.targets;
+    await press(hooks, $, 'cards', centre(cards.find((t) => t.name.startsWith('筆記'))));
     assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸筆記'));
-    assert.ok((await rows()).some((r) => r.includes('終端維持文字')));
-    assert.ok(!(await rows()).some((r) => r.includes('筆記 1')));
 });
 
 test('a ui.message that is not a numeric {x, y} reaches next and changes no tab', async () => {
@@ -611,16 +708,43 @@ test('the terminal draws no tab bar and no Client, and Desktop without a Client 
     assert.ok(plain.logs.some(([t]) => /no Client/.test(t)));
 });
 
-test('tabsSvg marks the active pill, labels all six tabs in both languages and stays under SVG_MAX', async () => {
-    const { tabsSvg, SVG_MAX, TAB_ROWS } = await load('pane-svg');
-    assert.equal(TAB_ROWS, 3);
+test('tabsSvg marks the active pill in the band palette, labels all six tabs in each language and stays under SVG_MAX', async () => {
+    const { tabsSvg, SVG_MAX } = await load('pane-svg');
+    const { WHERE, INK } = await load('pane-band');
     const zh = tabsSvg('agents', 41);
-    assert.equal(zh.source.split('#d97757').length - 1, 1);
-    assert.equal(zh.source.split('#3a3a3a').length - 1, 5);
+    assert.equal(zh.rows, 3);
+    assert.ok(!/#d97757|#3a3a3a/.test(zh.source));
+    // The active pill filled WHERE with near-black words, the five others a thin outline, every corner 3.
+    assert.equal(zh.source.split(`rx="3" fill="${WHERE}"/>`).length - 1, 1);
+    assert.equal(zh.source.split('rx="3" fill="none" stroke="#585858" stroke-width="1"/>').length - 1, 5);
+    assert.ok(zh.source.includes(`fill="${INK}" font-weight="700">代理<`));
     assert.ok(zh.source.length < SVG_MAX);
     assert.ok(zh.source.includes('height="48"'));
-    for (const word of ['總覽', 'Agents', '任務', '離開', '筆記', 'TODO']) assert.ok(zh.source.includes('>' + word + '<'), word);
-    assert.match(zh.alt, /^總覽 \/ ▸Agents \/ 任務/);
+    for (const word of ['總覽', '代理', '任務', '離開', '筆記', 'TODO']) assert.ok(zh.source.includes('>' + word + '<'), word);
+    assert.match(zh.alt, /^總覽 \/ ▸代理 \/ 任務/);
     assert.ok(tabsSvg('overview', 41, 'en').source.includes('>Overview<'));
-    assert.ok(tabsSvg('todo', 41).source.indexOf('#d97757') > tabsSvg('overview', 41).source.indexOf('#d97757'));
+    const both = tabsSvg('agents', 41, 'both');
+    assert.ok(both.source.includes('>代理(Agents)<'));
+    assert.equal(both.rows, 5);
+    assert.ok(both.source.includes('height="80"'));
+});
+
+test('in both languages the pills take two rows, and tabAt finds each tab across its own pill, not a sixth of the bar', async () => {
+    const { tabsSvg, tabAt } = await load('pane-svg');
+    const { TABS } = await load('pane-status');
+    const { hits } = tabsSvg('overview', 41, 'both');
+    // A pill is as wide as its words: no two rows share one width.
+    assert.ok(new Set(hits.map((p) => Math.round(p.w))).size > 1);
+    hits.forEach((p, i) => {
+        // The first and last cells whose centre lies inside the pill, and one between.
+        const first = Math.ceil((p.x - 4) / 8);
+        const last = Math.floor((p.x + p.w - 4 - 0.01) / 8);
+        const row = Math.floor((p.y + p.h / 2) / 16);
+        for (const x of [first, Math.floor((first + last) / 2), last]) assert.equal(tabAt(x, row, 41, 'both'), i, `${TABS[i]} at cell ${x}, row ${row}`);
+    });
+    assert.ok(hits[3].y > hits[0].y && hits[3].x === hits[0].x);
+    // Below the bar, no tab.
+    assert.equal(tabAt(1, 100, 41, 'both'), null);
+    // A sixth of 41 cells is 6.8: at cell 7 the first pill of both still holds.
+    assert.equal(tabAt(7, Math.floor((hits[0].y + hits[0].h / 2) / 16), 41, 'both'), 0);
 });

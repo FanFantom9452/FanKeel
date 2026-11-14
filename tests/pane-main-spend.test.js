@@ -40,7 +40,7 @@ test('no main, or one with neither a model nor a spend, draws no main row; a mod
 
 test('hooks/pane.ts reads the main transcript with the sidechain left out and hands the Pane its main row', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'hooks', 'pane.ts'), 'utf8');
-    assert.match(src, /agentSpend\(String\(await \$\.fs\.read\(file\)\), true\)/);
+    assert.match(src, /const text = String\(await \$\.fs\.read\(file\)\)\r?\n\s*const value: Main = \{ spend: agentSpend\(text, true\), calls: mainCalls\(text\) \}/);
     assert.match(src, /main: \{ model: seen\.model, effort: seen\.effort, spend: seen\.main \?\? null \}/);
     assert.match(src, /const MAIN_POLL_MS = 3000/);
 });

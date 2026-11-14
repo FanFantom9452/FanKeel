@@ -47,7 +47,7 @@ export const RAMP: Record<string, string> = {
   land: '#5fd7ff',
 }
 // The stations still ahead, and a task not begun.
-export const TODO = '#767676'
+export const TODO = '#878787'
 export const GUARD = '#d7af5f'
 export const FLAG = '#ff5f5f'
 export const WHERE = '#8a8a8a'
