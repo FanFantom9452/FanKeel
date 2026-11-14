@@ -6,7 +6,7 @@ source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.j
 
 # 五支掃描器
 
-fankeel 帶五支掃描器，它們只回報，會改檔案的只有 `residue.js --sweep`（移除用完的 agent worktree 與分支，也刪 `.claude/worktrees/` 下沒登記的 `agent-*` 目錄）和 audit 對這次執行的紀錄（`.fankeel/audit.json`）。它們只回報機械上能判斷的事，不會判斷兩份文件互相矛盾——那要人讀。`/fankeel-audit` 一次跑完五支、讀它們的清單，最後才提議清理。
+fankeel 帶五支掃描器，它們只回報，會改檔案的只有 `residue.js --sweep`（移除用完的 agent worktree 與分支，也刪 `.claude/worktrees/` 下沒登記的 `agent-*` 目錄）和 audit 對這次執行與使用者否決過的提議的紀錄（`.fankeel/audit.json`）。它們只回報機械上能判斷的事，不會判斷兩份文件互相矛盾——那要人讀。`/fankeel-audit` 一次跑完五支、讀它們的清單，最後才提議清理。
 
 `<plugin>` 是插件安裝的目錄；在這個 repo 裡就是 `.`。
 
@@ -21,10 +21,10 @@ node <plugin>/scripts/docs-check.js [--root <專案>]
 ## docs-audit：哪些頁已經不是真的
 
 ```
-node <plugin>/scripts/docs-audit.js [--root <專案>] [--since <天數>] [--quiet] [--batches] [--batch <n>] [--record]
+node <plugin>/scripts/docs-audit.js [--root <專案>] [--since <天數>] [--quiet] [--batches] [--batch <n>] [--record] [--reject <target> --kind <cut|merge|move|rule> [--why <文字>]]
 ```
 
-`--record` 會把結果寫進 `.fankeel/audit.json`。
+`--record` 會把結果寫進 `.fankeel/audit.json`。`--reject` 把一則被使用者否決的提議（同一個 target 加 kind 只記一次；merge 的 target 寫成 `<a>,<b>`，順序不拘）附加進 `audit.json` 的 `rejected`，下一次掃描會把那條 merge、move、cut 候選略過，報告結尾印出 `rejected earlier: <n>`。
 
 大約兩週一次。找出主題改了、文件卻沒跟著改的頁（drift），工作已落地的 plan，索引與實際檔案對不上的地方，以及 mermaid 圖列了一個目錄大半卻漏掉其餘檔案的圖——這四類會讓它失敗。描述同一個原始檔的兩頁、沒人連到的頁、沒歸到任何 bucket 的 markdown 只是線索，不算失敗。
 
