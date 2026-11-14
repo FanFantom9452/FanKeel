@@ -4,7 +4,7 @@
 // "Why is it like this": every page that records a moment — decisions, the
 // archive, plans, reports, judgements, records, TODO — plus the current pages,
 // the ask briefs and git log, newest first, one row per hit with
-// the line above and below it. No model is dispatched; the station's search
+// the line above and below it. --projects runs it in every project on the registry's project list. No model is dispatched; the station's search
 // (lib/docsearch.js) keeps to current pages, this command is the way into the rest.
 
 const fs = require('node:fs');
@@ -14,6 +14,8 @@ const { parseArgs } = require('node:util');
 const docs = require('../lib/docs.js');
 const docsearch = require('../lib/docsearch.js');
 const seen = require('../lib/seen.js');
+const registry = require('../lib/registry.js');
+const projectList = require('../lib/projects.js');
 
 // survey-7: a term that reads as a link — a dotted host, then a path — is
 // matched by lib/seen.js's key, so every way of writing one source hits the
@@ -43,6 +45,7 @@ function lineHits(line, term, key) {
 const OPTIONS = {
     limit: { type: 'string' },
     project: { type: 'string' },
+    projects: { type: 'boolean' },
 };
 
 const ROLES = ['reference', 'decision', 'archive', 'plan', 'report', 'todo'];
@@ -179,6 +182,11 @@ function commitRows(dir, raw, notes) {
     return rows;
 }
 
+// Newest first; on one date a page sits above a commit.
+function newestFirst(a, b) {
+    return a.date === b.date ? Number(b.page) - Number(a.page) : a.date < b.date ? 1 : -1;
+}
+
 function why(dir, raw) {
     const terms = raw.map((t) => String(t).toLowerCase());
     const keys = raw.map((t) => keyOf(String(t)));
@@ -195,7 +203,33 @@ function why(dir, raw) {
     }
     const notes = [];
     rows.push(...commitRows(dir, raw, notes));
-    rows.sort((a, b) => (a.date === b.date ? Number(b.page) - Number(a.page) : a.date < b.date ? 1 : -1));
+    rows.sort(newestFirst);
+    rows.notes = notes;
+    rows.skipped = skipped;
+    return rows;
+}
+
+// why-2: --projects reads the project list beside the registry
+// (lib/projects.js) and runs the same search in every listed project that
+// keeps a .fankeel/docs.json, each row carrying its project's name. With no
+// list it returns null, and main falls back to the one directory as before.
+function whyAcross(registryRoot, raw) {
+    const listed = projectList.readProjects(registryRoot);
+    if (!listed) return null;
+    const rows = [];
+    const notes = [];
+    const skipped = [];
+    for (const p of listed) {
+        if (!fs.existsSync(path.join(p.path, '.fankeel', 'docs.json'))) {
+            skipped.push(p.name + '（沒有 .fankeel/docs.json）');
+            continue;
+        }
+        const got = why(p.path, raw);
+        for (const r of got) rows.push({ ...r, project: p.name });
+        for (const n of got.notes) notes.push(p.name + ' ' + n);
+        for (const k of got.skipped) skipped.push(p.name + ' ' + k);
+    }
+    rows.sort(newestFirst);
     rows.notes = notes;
     rows.skipped = skipped;
     return rows;
@@ -205,7 +239,7 @@ function format(raw, rows, limit) {
     const lines = ['why: ' + raw.join(' ') + ' — 最新在前；現行以外都是當時的紀錄'];
     if (!rows.length) lines.push('沒有命中');
     for (const r of rows.slice(0, limit)) {
-        lines.push([r.date || '----------', r.kind, r.where, r.text].join('  ') + (r.link ? '  ' + r.link : '') + (r.superseded ? '  （已被 ' + r.superseded + ' 修正）' : ''));
+        lines.push([r.date || '----------', r.kind, ...(r.project ? [r.project] : []), r.where, r.text].join('  ') + (r.link ? '  ' + r.link : '') + (r.superseded ? '  （已被 ' + r.superseded + ' 修正）' : ''));
         for (const a of r.around) lines.push('    ' + a);
     }
     if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
@@ -217,14 +251,18 @@ function format(raw, rows, limit) {
 
 function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true, options: OPTIONS });
-    for (const f of Object.keys(OPTIONS)) if (values[f] !== undefined && typeof values[f] !== 'string') fail('--' + f + ' needs a value.');
-    if (!positionals.length) fail('why.js <詞或路徑>... [--limit 20] [--project <dir>]');
+    for (const f of Object.keys(OPTIONS)) {
+        if (OPTIONS[f].type === 'string' && values[f] !== undefined && typeof values[f] !== 'string') fail('--' + f + ' needs a value.');
+    }
+    if (!positionals.length) fail('why.js <詞或路徑>... [--limit 20] [--project <dir>] [--projects]');
     const limit = values.limit === undefined ? LIMIT : Number(values.limit);
     if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number above 0.');
     const dir = path.resolve(values.project || process.cwd());
-    process.stdout.write(format(positionals, why(dir, positionals), limit) + '\n');
+    // record-6's list sits beside the registry; weekly.js:153 finds it the same way.
+    const across = values.projects ? whyAcross(registry.findStateRoot(dir) || dir, positionals) : null;
+    process.stdout.write(format(positionals, across || why(dir, positionals), limit) + '\n');
 }
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { why, format };
+module.exports = { why, whyAcross, format };

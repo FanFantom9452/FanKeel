@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const docsearch = require('../lib/docsearch.js');
-const { why, format } = require('../scripts/why.js');
+const { why, format, whyAcross } = require('../scripts/why.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'why.js');
 const TASK = 'task-20260105T010101';
@@ -203,4 +203,53 @@ test('a link term hits a deeper link under it on any host, not only a github rep
     put(dir, 'docs/decisions/2026-01-08-docs.md', '# Docs\n\nSee http://www.example.com/docs/page for the rule.\n');
     const rows = why(dir, ['https://example.com/docs']).filter((r) => r.page);
     assert.deepEqual(rows.map((r) => r.where), ['docs/decisions/2026-01-08-docs.md:3']);
+});
+
+// why-2: --projects searches every project on the registry's list that keeps
+// a .fankeel/docs.json, and each row names its project.
+function workspace() {
+    const reg = tmp('fankeel-why-reg-');
+    fs.mkdirSync(path.join(reg, '.fankeel', 'sessions'), { recursive: true });
+    const alpha = seed();
+    const beta = tmp('fankeel-why-beta-');
+    put(beta, '.fankeel/docs.json', JSON.stringify({ buckets: [{ path: 'docs/decisions', role: 'decision' }] }));
+    put(beta, 'docs/decisions/2026-02-01-pane.md', '# Beta pane\n\npane-12 came back here.\n');
+    const bare = tmp('fankeel-why-bare-');
+    put(bare, 'docs/notes.md', 'pane-12\n');
+    put(reg, '.fankeel/projects.json', JSON.stringify({ projects: [
+        { name: 'alpha', path: alpha },
+        { name: 'beta', path: beta },
+        { name: 'bare', path: bare },
+    ] }));
+    return { reg, alpha, beta, bare };
+}
+
+test('--projects lists the hits of every listed project with a docs.json, each row naming its project', () => {
+    const { reg } = workspace();
+    const rows = whyAcross(reg, ['pane-12']);
+    assert.ok(rows.some((r) => r.project === 'alpha' && r.where === 'docs/decisions/2026-01-02-pick-colour.md:4'));
+    assert.ok(rows.some((r) => r.project === 'beta' && r.where === 'docs/decisions/2026-02-01-pane.md:3'));
+    assert.ok(rows.every((r) => r.project === 'alpha' || r.project === 'beta'));
+    assert.ok(rows.skipped.includes('bare（沒有 .fankeel/docs.json）'));
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].date >= rows[i].date, 'newest first');
+    const out = format(['pane-12'], rows, 50).split('\n');
+    assert.ok(out.includes('2026-02-01  決策  beta  docs/decisions/2026-02-01-pane.md:3  pane-12 came back here.'), out.join('\n'));
+    assert.match(out[out.length - 1], /bare（沒有 \.fankeel\/docs\.json）/);
+});
+
+test('without --projects, or with no project list, the output is what one project prints', () => {
+    const alpha = seed();
+    fs.mkdirSync(path.join(alpha, '.fankeel', 'sessions'), { recursive: true });
+    const one = execFileSync(process.execPath, [SCRIPT, 'pane-12', '--project', alpha], { encoding: 'utf8' });
+    assert.equal(one, format(['pane-12'], why(alpha, ['pane-12']), 20) + '\n');
+    assert.equal(whyAcross(alpha, ['pane-12']), null);
+    const noList = execFileSync(process.execPath, [SCRIPT, 'pane-12', '--project', alpha, '--projects'], { encoding: 'utf8' });
+    assert.equal(noList, one);
+});
+
+test('the command reads the list beside the registry it finds from --project', () => {
+    const { reg } = workspace();
+    const out = execFileSync(process.execPath, [SCRIPT, 'pane-12', '--project', reg, '--projects'], { encoding: 'utf8' });
+    assert.match(out, /決策 {2}beta {2}docs\/decisions\/2026-02-01-pane\.md:3 {2}pane-12 came back here\./);
+    assert.match(out, /決策 {2}alpha {2}docs\/decisions\/2026-01-02-pick-colour\.md:4 {2}Because of the pane-12 complaint\./);
 });
