@@ -61,7 +61,7 @@ type Seen = {
   // What the main session, its foreground and background subagents and its workflows each spent (hooks/pane-agents.ts
   // spendCats), null until the main transcript has been read.
   spend: SpendCats | null
-  // The machine profile's ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
+  // The machine profile's pane.lang, else ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
   lang: Lang
   // The registry root the entry was found under (findEntry), '' with none: where writePane puts the Pane's file.
   root: string
@@ -551,7 +551,7 @@ async function stationOf($: EngineInterface, entry: Entry | null, logged: Logged
   }
 }
 
-// The machine profile's ui.lang (hooks/pane-lang.ts langAt), under the config
+// The machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt), under the config
 // directory stationOf reads serve.json from: the entry's, else CLAUDE_CONFIG_DIR,
 // else ~/.claude. Read every tick, so a pick on the station shows on the next one.
 async function machineDirOf($: EngineInterface, entry: Entry | null): Promise<string> {
@@ -568,7 +568,7 @@ async function langOf($: EngineInterface, entry: Entry | null, logged: Logged): 
     }
     return await langAt(io, configDir)
   } catch (err) {
-    logOnce($, logged, 'lang', `fankeel pane: ui.lang unreadable, ${String(err)}`)
+    logOnce($, logged, 'lang', `fankeel pane: pane.lang unreadable, ${String(err)}`)
     return 'zh'
   }
 }

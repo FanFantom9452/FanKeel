@@ -1,6 +1,6 @@
 // The words the band and the Pane draw, in the two languages the station
-// offers, and which one this machine picked: lib/profile.js KEYS['ui.lang'],
-// which the station's globe menu writes to the machine profile. No engine call
+// offers, and which one this machine picked: lib/profile.js KEYS['pane.lang']
+// (else KEYS['ui.lang'], which the station's globe menu writes to the machine profile). No engine call
 // here, so tests/pane-lang.test.js runs it under plain node; hooks/pane.ts
 // hands langAt the file reads, as it hands hooks/compact.ts thresholdWith.
 
@@ -58,6 +58,8 @@ const ZH = {
   'status.shells': '  {r} 在跑 · {d} 結束',
   'status.ended': '結束',
   'status.exit': '結束碼 {n}',
+  'status.next': '下一步：',
+  'status.main': '主對話',
   'status.empty': '這個 session 沒有進行中的任務',
   'status.start': '/fankeel 開一個',
   'status.close': '{id} · /fankeel-panel 關閉',
@@ -90,7 +92,7 @@ const ZH = {
   'foot.lang': '換語言：中→EN',
   // hooks/pane.ts, its toast, its command and the command's replies
   'pane.toast': 'station：開不了瀏覽器，也複製不了網址 {url}',
-  'pane.command': 'fankeel 面板：任務、撞檔、tasks、用量額度與 notes',
+  'pane.command': 'fankeel 面板：任務、撞檔、計畫步驟、用量額度與筆記',
   'pane.closed': 'fankeel 面板已關閉。',
   'pane.opened': 'fankeel 面板已開啟。',
   'pane.noSurface': 'fankeel 面板開不了：這裡畫不了面板，請在終端或 Claude Desktop 開。',
@@ -147,6 +149,8 @@ const EN: Record<Word, string> = {
     'status.shells': '  {r} running · {d} ended',
     'status.ended': 'ended',
     'status.exit': 'exit {n}',
+    'status.next': 'next:',
+    'status.main': 'main',
     'status.empty': 'No task in progress in this session',
     'status.start': '/fankeel to start one',
     'status.close': '{id} · /fankeel-panel to close',

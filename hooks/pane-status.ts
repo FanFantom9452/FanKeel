@@ -60,7 +60,7 @@ export type StatusInput = {
   // The project's open TODO entries, Ready first (hooks/pane.ts todosOf), and the station's key for the project.
   todos?: TodoEntry[]
   pkey?: string
-  // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
+  // The words' language, the machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null
@@ -190,9 +190,10 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   if (!open.task) {
     wrap(str(entry.task) || '—', inner).forEach((text) => rows.push(row('task', { text, bold: true })))
     const next = str(entry.next)
-    // 5: the cells of `next:`, which opens the first row.
-    wrap(next ? `next: ${next}` : '', inner).forEach((text, i) => {
-      rows.push(i ? row('task', { text }) : row('task', dim(text.slice(0, 5)), { text: text.slice(5) }))
+    // The label's cells (`next:` / 下一步：), which opens the first row.
+    const label = say(lang, 'status.next')
+    wrap(next ? `${label} ${next}` : '', inner).forEach((text, i) => {
+      rows.push(i ? row('task', { text }) : row('task', dim(text.slice(0, label.length)), { text: text.slice(label.length) }))
     })
   }
   // The stations behind the stage are green, the stage is the terminal's own and bold, those ahead are grey.
@@ -225,15 +226,16 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
 
 // spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
 // in the label an agent row ends with (spendLabel), so the main session and its agents read alike.
-function mainRow(main: StatusInput['main'], inner: number): Row[] {
+function mainRow(main: StatusInput['main'], inner: number, lang?: Lang): Row[] {
   if (!main || (!main.model && !main.spend)) return []
+  const m = say(lang, 'status.main')
   const model = main.model || '?'
   const tail = main.spend ? spendLabel(main.spend) : ''
-  const full = `main · ${model}${main.effort ? ` · ${main.effort}` : ''}${tail}`
+  const full = `${m} · ${model}${main.effort ? ` · ${main.effort}` : ''}${tail}`
   if (width(full) <= inner) return [row('task', dim(full))]
   // Short of room the effort goes, then the model name is cut; `ctx` and `$` in the tail stay. Only a tail wider than the row is itself cut.
-  const bare = `main · ${model}${tail}`
-  const text = width(bare) <= inner ? bare : width(`main · …${tail}`) <= inner ? `main · ${cut(model, inner - width(`main · ${tail}`))}${tail}` : cut(bare, inner)
+  const bare = `${m} · ${model}${tail}`
+  const text = width(bare) <= inner ? bare : width(`${m} · …${tail}`) <= inner ? `${m} · ${cut(model, inner - width(`${m} · ${tail}`))}${tail}` : cut(bare, inner)
   return [row('task', { ...dim(text), title: full })]
 }
 
@@ -516,7 +518,7 @@ export function statusRows(input: StatusInput): Row[] {
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
   const inner = Math.max(4, cols - 1)
   const folded = input.folded ?? {}
-  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(input.main, inner))]]
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(input.main, inner, lang))]]
   const clash = clashBlock(entry, others, inner, now, lang)
   if (clash.length) blocks.push(clash)
   // Away sits under the clash, above the tab's list: what needs the user goes first.

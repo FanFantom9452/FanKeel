@@ -28,7 +28,7 @@ export type BandInput = {
   // The session's model alias and effort; row one ends with them when there is a model.
   model?: string | null
   effort?: string | null
-  // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
+  // The words' language, the machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null

@@ -25,17 +25,17 @@ test('the task block ends with the main row: model, effort and the agent row\'s 
     const { statusRows } = await load('pane-status.ts');
     const spend = { peak: 214000, usd: 2.5, written: 1000000 };
     const rows = statusRows({ ...base, main: { model: 'opus 5.5', effort: 'medium', spend } }).filter((r) => r.block === 'task' && r.segs.length).map(text);
-    assert.ok(rows[rows.length - 1].endsWith('main · opus 5.5 · medium · ctx 214k · $2.50 ♻×4.7'), rows.join('\n'));
+    assert.ok(rows[rows.length - 1].endsWith('主對話 · opus 5.5 · medium · ctx 214k · $2.50 ♻×4.7'), rows.join('\n'));
 });
 
 test('no main, or one with neither a model nor a spend, draws no main row; a model alone draws it bare', async () => {
     const { statusRows } = await load('pane-status.ts');
     for (const main of [undefined, { model: null, effort: 'medium', spend: null }]) {
         const rows = statusRows({ ...base, main }).map(text);
-        assert.ok(!rows.some((r) => r.includes('main ·')), rows.join('\n'));
+        assert.ok(!rows.some((r) => r.includes('主對話 ·')), rows.join('\n'));
     }
     const bare = statusRows({ ...base, main: { model: 'fable 5.2', effort: null, spend: null } }).map(text);
-    assert.ok(bare.some((r) => r.endsWith('main · fable 5.2')), bare.join('\n'));
+    assert.ok(bare.some((r) => r.endsWith('主對話 · fable 5.2')), bare.join('\n'));
 });
 
 test('hooks/pane.ts reads the main transcript with the sidechain left out and hands the Pane its main row', () => {

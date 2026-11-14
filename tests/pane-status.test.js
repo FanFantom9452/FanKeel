@@ -47,8 +47,8 @@ test('the frame is task, clash, notes, foot: a section\'s rail is on its first r
         const rail = row.block === 'task' ? { text: '▌' } : { text: '▌', color: RAIL[row.block] };
         assert.deepEqual(row.segs[0], first || row.block === 'clash' ? rail : { text: ' ' }, line(row));
     });
-    // The task 7 rows (its head, the title and next, the route's head, then the route wrapped to two), the clash 3, notes 3, the foot 3: the session, then the station and language buttons.
-    assert.equal(rows.filter((r) => r.segs.length).map((r) => r.segs[0].text).join(''), '▌      ▌▌▌▌  ▌  ');
+    // The task 8 rows (its head, the title, next wrapped to two, the route's head, then the route wrapped to two), the clash 3, notes 3, the foot 3: the session, then the station and language buttons.
+    assert.equal(rows.filter((r) => r.segs.length).map((r) => r.segs[0].text).join(''), '▌       ▌▌▌▌  ▌  ');
     assert.deepEqual(m.RAILS, RAIL);
 });
 
@@ -66,19 +66,20 @@ test('one blank row sits above every block but the first, and belongs to the blo
 
 test('the task block is the title whole and bold, then next: whole, then the route, with no minutes', async () => {
     const m = await load();
-    assert.deepEqual(body(status(m), 'task').slice(0, 4), [
+    assert.deepEqual(body(status(m), 'task').slice(0, 5), [
         [{ text: '▾ 任務', color: SECOND, bold: true, press: 'fold', fold: 'task' }],
         [{ text: 'fankeel 面板 mod：把任務／階段狀態做成隨', bold: true }],
         [{ text: 'plugin 出貨的 Claude Code mod Pane', bold: true }],
-        [{ text: 'next:', color: SECOND }, { text: ' 畫 mockup，等使用者看過再進 plan' }],
+        [{ text: '下一步：', color: SECOND }, { text: ' 畫 mockup，等使用者看過再進' }],
+        [{ text: 'plan' }],
     ]);
     assert.deepEqual(text(status(m, { cols: 31 }), 'task').slice(0, 6), [
         '▌▾ 任務',
         ' fankeel 面板 mod：把任務／階段',
         ' 狀態做成隨 plugin 出貨的',
         ' Claude Code mod Pane',
-        ' next: 畫 mockup，等使用者看過',
-        ' 再進 plan',
+        ' 下一步： 畫 mockup，等使用者看',
+        ' 過再進 plan',
     ]);
     const seen = text(status(m), 'task').slice(1, 4).join('\n');
     assert.doesNotMatch(seen, /▸|survey|\[design\]|本站|上站|等你/);
@@ -183,12 +184,12 @@ test('no entry draws only the empty block, with no rail', async () => {
 test('with no room notes go first; task, clash and foot never do', async () => {
     const m = await load();
     const rows = (room) => status(m, { others: [other], room });
-    assert.equal(rows(60).length, 19);
-    assert.deepEqual(blocksOf(rows(19)), ['task', 'clash', 'notes', 'foot']);
-    assert.deepEqual(blocksOf(rows(18)), ['task', 'clash', 'foot']);
+    assert.equal(rows(60).length, 20);
+    assert.deepEqual(blocksOf(rows(20)), ['task', 'clash', 'notes', 'foot']);
+    assert.deepEqual(blocksOf(rows(19)), ['task', 'clash', 'foot']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'clash', 'foot']);
-    assert.equal(rows(-9).length, 15);
-    for (const room of [19, 18, 15])assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
+    assert.equal(rows(-9).length, 16);
+    for (const room of [20, 19, 16])assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
 });
 
 test('no row is wider than the pane, and CJK counts two', async () => {
@@ -448,15 +449,15 @@ test('with no room the blocks go in the order notes, the tasks window', async ()
     const m = await load();
     const rows = (room) => status(m, { others: [other], plan: planOf(5, [1, 2]), room });
     const all = ['task', 'clash', 'tasks', 'notes', 'foot'];
-    // 26 rows: the task 7, the clash 3, tasks 6, notes 3, the foot 3, and four blank rows between.
-    assert.equal(rows(60).length, 26);
-    assert.deepEqual(blocksOf(rows(26)), all);
-    assert.deepEqual(blocksOf(rows(25)), ['task', 'clash', 'tasks', 'foot']);
-    assert.equal(drawn(rows(22), 'tasks').length, 6);
-    assert.deepEqual(text(rows(21), 'tasks'), ['▌▾ 計畫步驟 2/5 · 列數不夠']);
+    // 27 rows: the task 8, the clash 3, tasks 6, notes 3, the foot 3, and four blank rows between.
+    assert.equal(rows(60).length, 27);
+    assert.deepEqual(blocksOf(rows(27)), all);
+    assert.deepEqual(blocksOf(rows(26)), ['task', 'clash', 'tasks', 'foot']);
+    assert.equal(drawn(rows(23), 'tasks').length, 6);
+    assert.deepEqual(text(rows(22), 'tasks'), ['▌▾ 計畫步驟 2/5 · 列數不夠']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'clash', 'tasks', 'foot']);
-    assert.equal(rows(-9).length, 17);
-    for (const room of [26, 25, 22, 21, 17]) assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
+    assert.equal(rows(-9).length, 18);
+    for (const room of [27, 26, 23, 22, 18]) assert.ok(rows(room).length <= room, room + ' < ' + rows(room).length);
 });
 
 test('a block the entry lacks is skipped, not removed in its place: with no notes, tasks or clash in a room too small, the task and the foot stay', async () => {
@@ -541,10 +542,10 @@ test('the foot has one station button for this session and one language button, 
 
 test('under zh the Pane draws none of the English the string table now owns: tasks, shells, Ready, notes', async () => {
     const m = await load();
-    const all = { plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], todos: [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'blocked' }, { id: 'c', title: 'c', state: 'watch' }, { id: 'd', title: 'd', state: 'decision' }], pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', cols: 60 };
+    const all = { plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], todos: [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'blocked' }, { id: 'c', title: 'c', state: 'watch' }, { id: 'd', title: 'd', state: 'decision' }], pkey: 'F:/ws', station: 'http://127.0.0.1:28888/', cols: 60, main: { model: 'opus 5.5', effort: null, spend: null } };
     const seen = status(m, all).map(line).join('\n');
-    assert.doesNotMatch(seen, /tasks|shells|Ready|Blocked|Watch|decision|notes|route|agents|todo/i);
-    for (const word of ['計畫步驟', '背景終端', '可做', '卡住', '觀察', '待決定', '筆記', '路線', '代理', '待辦', '任務']) assert.ok(seen.includes(word), word);
+    assert.doesNotMatch(seen, /next:|main|tasks|shells|Ready|Blocked|Watch|decision|notes|route|agents|todo/i);
+    for (const word of ['計畫步驟', '背景終端', '可做', '卡住', '觀察', '待決定', '筆記', '路線', '代理', '待辦', '任務', '下一步', '主對話']) assert.ok(seen.includes(word), word);
     // The overview's count row too.
     const overview = status(m, { ...all, tab: 'overview' });
     assert.doesNotMatch(overview.map(line).join('\n'), /tasks|shells|notes|route|agents|todo/i);
@@ -820,14 +821,14 @@ test('the main row is cut at the model name first: ctx and $ stay, the effort go
     const m = await load();
     const spend = { peak: 214000, usd: 2.5, written: 1000 };
     const main = (model, effort, cols) => drawn(status(m, { entry: { ...entry, route: [], next: '' }, main: { model, effort, spend }, cols }), 'task').pop().segs[1];
-    assert.equal(main('opus 5.5', 'medium', 60).text, 'main · opus 5.5 · medium · ctx 214k · $2.50');
+    assert.equal(main('opus 5.5', 'medium', 60).text, '主對話 · opus 5.5 · medium · ctx 214k · $2.50');
     assert.equal(main('opus 5.5', 'medium', 60).title, undefined);
     // No room for the effort: it goes, the model stays.
-    assert.equal(main('opus 5.5', 'medium', 36).text, 'main · opus 5.5 · ctx 214k · $2.50');
+    assert.equal(main('opus 5.5', 'medium', 38).text, '主對話 · opus 5.5 · ctx 214k · $2.50');
     // No room for the model: it is cut, ctx and $ are not.
-    const cutOne = main('a-very-long-model-name 5.5', 'medium', 36);
-    assert.ok(cutOne.text.includes('…') && cutOne.text.endsWith(' · ctx 214k · $2.50') && m.width(cutOne.text) <= 35, cutOne.text);
-    assert.equal(cutOne.title, 'main · a-very-long-model-name 5.5 · medium · ctx 214k · $2.50');
+    const cutOne = main('a-very-long-model-name 5.5', 'medium', 38);
+    assert.ok(cutOne.text.includes('…') && cutOne.text.endsWith(' · ctx 214k · $2.50') && m.width(cutOne.text) <= 37, cutOne.text);
+    assert.equal(cutOne.title, '主對話 · a-very-long-model-name 5.5 · medium · ctx 214k · $2.50');
 });
 
 test('the overview count row folds to a second row where the counts do not fit, and cuts none', async () => {

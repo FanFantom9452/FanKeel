@@ -429,7 +429,7 @@ test('on Claude Desktop the Pane draws the route and the clash as Svg, and the t
     assert.equal(kids(await hot.pane('desktop')).filter((n) => n.tag === 'Svg').length, 2);
     const words2 = kids(desk).filter((n) => n.tag !== 'Svg').map(textOf);
     assert.ok(words2.includes(' Pane 視覺化改版'));
-    assert.ok(words2.some((t) => t.startsWith(' next: task 5')));
+    assert.ok(words2.some((t) => t.startsWith(' 下一步： task 5')));
     assert.ok(words2.includes('▌筆記'));
     assert.ok(words2.some((t) => t.startsWith('▌abcdef12 · /fankeel-panel')));
     // The tasks are the terminal's own rows on the desktop too: a row a task.

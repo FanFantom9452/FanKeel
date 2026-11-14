@@ -1388,7 +1388,7 @@ function mainRig(t) {
     t.mock.method(Date, 'now', () => rig.clock.at);
     return rig;
 }
-const mainLine = async (hooks, $) => (await drawn(hooks, $)).find((l) => l.includes('main ·'));
+const mainLine = async (hooks, $) => (await drawn(hooks, $)).find((l) => l.includes('主對話 ·'));
 const mainReads = (log) => log.reads.filter((p) => p === MAIN).length;
 
 test('the main row prices the main transcript with the sidechain left out', async (t) => {
@@ -1397,7 +1397,7 @@ test('the main row prices the main transcript with the sidechain left out', asyn
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('main · ? · ctx 100k · $0.50'), String(row));
+    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50'), String(row));
 });
 
 test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
