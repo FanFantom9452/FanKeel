@@ -332,7 +332,8 @@ test('a pane the user opens while a tick reads is not opened again, nor closed w
 
 test('with a gate waiting the band\'s first row carries the badge and the seconds left, and never the question', async () => {
     const hooks = await wired();
-    const files = Object.assign(entryFile(live), { [DIR + '/design-pending.json']: JSON.stringify(gate) });
+    // A gate's at is when it opened; a recent one adds no minute to 等你.
+    const files = Object.assign(entryFile(live), { [DIR + '/design-pending.json']: JSON.stringify(Object.assign({}, gate, { at: Date.now() })) });
     const { $, log } = fake({ files });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
@@ -1580,6 +1581,41 @@ test('the TODO entries are the entry\'s project\'s, keyed root/project, and with
     delete store['C:/cfg/fankeel/serve.json'];
     await log.ticks[0].fn();
     assert.deepEqual((await draw()).map((b) => b.props.key), ['fold-route']);
+});
+
+// lib/station.js pkeyOf: a project the registry's list names is keyed by where the list puts it, not by root/<name>.
+async function todoKeyOf(listRow, project) {
+    const hooks = await wired();
+    const { $, log, store } = todoRig([], { project });
+    const dir = listRow.key;
+    Object.assign(store, todoFiles(dir, [['r-1', 'ready', 'listed']]), { [ROOT + '/.fankeel/projects.json']: JSON.stringify({ projects: [{ name: project, path: listRow.path }] }) });
+    const ran = [];
+    $.process = { run: async (argv) => { ran.push(argv); return { exitCode: 0, stdout: '', stderr: '' }; } };
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
+    const ready = labels.find((b) => b.props.label === 'Ready 1');
+    assert.ok(ready, 'no TODO count drawn at the listed key ' + dir);
+    await ready.props.onPress({ surface: 'terminal' });
+    return ran;
+}
+
+test('a project the list puts outside the root is keyed by its own absolute path, as lib/station.js pkeyOf keys it', async () => {
+    const ran = await todoKeyOf({ key: 'F:/elsewhere/app', path: '../elsewhere/app' }, 'app');
+    assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent('F:/elsewhere/app') + '/todo/state%3Aready']]);
+});
+
+test('a project the list puts under the root at a path other than its name is keyed root/<that path>', async () => {
+    const ran = await todoKeyOf({ key: ROOT + '/packages/application', path: 'packages/application' }, 'app');
+    assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent(ROOT + '/packages/application') + '/todo/state%3Aready']]);
+});
+
+test('a gate the registry entry holds open with no pending file counts into 等你 on the band', async () => {
+    const hooks = await wired();
+    const { $, log } = fake({ files: entryFile(Object.assign({}, live, { gateAt: Date.now() - 5 * 60000 - 1000, waited: { design: 120000 } })) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /等你 7 分/);
 });
 
 test('an entry file is read again only when it moved, and a docs.json that does not parse is no TODO block', async () => {

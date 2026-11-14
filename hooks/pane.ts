@@ -95,6 +95,12 @@ async function readJson($: EngineInterface, file: string): Promise<Entry | null>
   }
 }
 
+// The entry's own gateAt (lib/registry.js gateOpen), counted when no pending file names the open gate.
+function openGateAt(entry: Entry | null): number | null {
+  const at = entry?.gateAt
+  return typeof at === 'number' && Number.isFinite(at) ? at : null
+}
+
 // hooks/compact.ts findEntry, written again: the engine follows $ only into a
 // function of this file, never across an import.
 async function findEntry($: EngineInterface, id: string): Promise<{ entry: Entry; root: string } | null> {
@@ -111,6 +117,43 @@ async function findEntry($: EngineInterface, id: string): Promise<{ entry: Entry
     dir = parentOf(dir)
   }
   return null
+}
+
+const posix = (p: string): string => p.replace(/\\/g, '/')
+
+// path.resolve(root, rel) by hand on forward slashes: `..` and `.` folded, a drive letter or a leading / kept.
+function resolveIn(root: string, rel: string): string {
+  const r = posix(rel.trim())
+  const whole = /^[A-Za-z]:\/|^\//.test(r) ? r : `${root}/${r}`
+  const m = /^([A-Za-z]:)?(\/?)(.*)$/.exec(whole) as RegExpExecArray
+  const out: string[] = []
+  for (const seg of m[3].split('/')) {
+    if (seg === '..') out.pop()
+    else if (seg && seg !== '.') out.push(seg)
+  }
+  return (m[1] ?? '') + '/' + out.join('/')
+}
+
+// lib/station.js pkeyOf, written again: the entry's project NAME resolved through <root>/.fankeel/projects.json
+// (lib/projects.js rowFor) to that row's path — the root itself, root/<rel> under it, the absolute path outside it.
+// A name the list lacks, or a list that is missing or does not parse, keeps root/<project>. The name is matched
+// case-insensitively; paths are compared as written (no drive-letter folding), so a row spelled F:/Proj under F:/proj
+// keys as an outside path.
+async function pkeyOf($: EngineInterface, root: string, entry: Entry): Promise<string> {
+  if (typeof entry.project !== 'string' || !entry.project) return root
+  const name = entry.project
+  let rows: unknown = null
+  try {
+    const file = `${root}/.fankeel/projects.json`
+    if (await $.fs.exists(file)) rows = (JSON.parse(String(await $.fs.read(file)).replace(/^\uFEFF/, '')) as { projects?: unknown }).projects
+  } catch {
+    rows = null
+  }
+  if (!Array.isArray(rows)) return `${root}/${name}`
+  const head = posix(name.trim()).replace(/^\.\//, '').replace(/\/+$/, '').split('/')[0].toLowerCase()
+  const row = rows.find((r) => r && typeof r.name === 'string' && typeof r.path === 'string' && r.name.trim() && r.path.trim() && r.name.trim().toLowerCase() === head)
+  if (!row) return `${root}/${name}`
+  return resolveIn(root, row.path)
 }
 
 // The account this session's readings belong to (hooks/pane-limits.ts accountOf): the
@@ -194,7 +237,7 @@ async function writePane($: EngineInterface, seen: Seen, at: number, logged: Log
   try {
     const input: StatusInput = {
       id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
-      gateAt: seen.pending ? (seen.pending.at ?? at) : null, agents: seen.agents, shells: seen.shells, station: seen.station,
+      gateAt: seen.pending ? (seen.pending.at ?? at) : openGateAt(seen.entry), agents: seen.agents, shells: seen.shells, station: seen.station,
       todos: seen.todos, pkey: seen.pkey, lang: seen.lang,
     }
     await $.fs.write(paneFile(seen.root, seen.id), JSON.stringify(paneRecord(input, at)) + '\n')
@@ -644,7 +687,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const main = await mainOf($, id, cache, logged)
   const station = await stationOf($, entry, logged)
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
-  const pkey = typeof entry.project === 'string' && entry.project ? `${found.root}/${entry.project}` : found.root
+  const pkey = await pkeyOf($, found.root, entry)
   const todos = station ? await todosOf($, pkey, cache, logged) : []
   let model: string | null = null
   try {
@@ -850,7 +893,7 @@ export const register: Register = (on) => {
       entry: seen.entry,
       others: seen.others,
       gateUntil: seen.pending ? seen.pending.until : null,
-      gateAt: seen.pending ? (seen.pending.at ?? now) : null,
+      gateAt: seen.pending ? (seen.pending.at ?? now) : openGateAt(seen.entry),
       context: seen.context,
       limits: seen.limits,
       tasks: plan ? { done: plan.tasks.filter((t) => plan.done.includes(t.n)).length, total: plan.tasks.length } : null,
@@ -902,7 +945,7 @@ export const register: Register = (on) => {
       room,
       now,
       probe: seen.probe,
-      gateAt: seen.pending ? (seen.pending.at ?? now) : null,
+      gateAt: seen.pending ? (seen.pending.at ?? now) : openGateAt(seen.entry),
       agents: seen.agents,
       shells: seen.shells,
       station: seen.station,

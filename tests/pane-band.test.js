@@ -138,6 +138,18 @@ test('tasks N/M is drawn only for a plan with tasks, and never counts past its t
     assert.equal(count(null), null);
 });
 
+test('a gate still open adds the time since gateAt to 等你, from a pending file or the entry alike; none, or a non-finite one, adds nothing', async () => {
+    const m = await load();
+    const wait = (over, e) => after(band(m, Object.assign({ entry: Object.assign({}, entry, e) }, over))[0], '等你');
+    assert.equal(wait({}), '2');
+    assert.equal(wait({ gateAt: NOW - 3 * 60000 }), '5');
+    assert.equal(wait({}, { gateAt: NOW - 3 * 60000 }), '5');
+    assert.equal(wait({ gateAt: NOW + 60000 }), '2');
+    assert.equal(wait({ gateAt: NaN }, { gateAt: Infinity }), '2');
+    assert.equal(wait({}, { gateAt: '1' }), '2');
+    assert.match(line(band(m, { gateAt: NOW - 3 * 60000, gateUntil: NOW + 45000 })[0]), /等你 5 分/);
+});
+
 test('a waiting gate adds the badge and its countdown after tasks, and moves the stage minutes to the end', async () => {
     const m = await load();
     const [first] = band(m, { gateUntil: NOW + 44500 });

@@ -158,7 +158,10 @@ export function bandRows(input: BandInput): Seg[][] | null {
     : [{ text: say(lang, 'band.here'), color: WHERE, gap: 2 }, { text: String(minutes(now - started)), gap: 1 }, { text: say(lang, 'band.min'), color: WHERE, gap: 1 }]
   const waits = (entry.waited && typeof entry.waited === 'object' ? entry.waited : {}) as Record<string, unknown>
   const wait = waits[stage]
-  const waited = typeof wait === 'number' && Number.isFinite(wait) ? minutes(wait) : 0
+  // A gate still open has not reached `waited` yet (gateClose adds it on the answer): its running time counts now.
+  const openAt = [input.gateAt, entry.gateAt].find((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  const open = openAt === undefined ? 0 : Math.max(0, now - openAt)
+  const waited = minutes((typeof wait === 'number' && Number.isFinite(wait) ? wait : 0) + open)
   const gate: Seg[] = gateUntil === null
     ? []
     : [
