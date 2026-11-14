@@ -160,3 +160,36 @@ test('agentTree takes the model and effort from the transcript before the prefix
     const [d] = agentTree([{ ...running, ran: null }], {}, NOW - 60 * M);
     assert.deepEqual([d.model, d.effort], ['?', '?']);
 });
+
+const sp = (usd) => ({ peak: 1, usd, written: 0 });
+const note = (id) => JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: `<task-notification><task-id>t</task-id><tool-use-id>${id}</tool-use-id></task-notification>` });
+const call = (id, name) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name }] } });
+const result = (agentId, isAsync) => JSON.stringify({ type: 'user', toolUseResult: { agentId, isAsync } });
+
+test('mainCalls maps 3 task-notification enqueue lines to 2 Agent calls and 1 Workflow call', async () => {
+    const { mainCalls } = await load();
+    const text = [call('t1', 'Agent'), call('t2', 'Agent'), call('t3', 'Workflow'), result('a1', true), result('a2', false), note('t1'), note('t2'), note('t3')].join('\n');
+    const c = mainCalls(text);
+    assert.deepEqual(c.reports, { agent: 2, workflow: 1 });
+    assert.deepEqual([...c.async], [['a1', true], ['a2', false]]);
+});
+
+test('spendCats: the four dollars sum to the total and the shares to 100', async () => {
+    const { spendCats, mainCalls } = await load();
+    const calls = mainCalls([call('t1', 'Agent'), call('t3', 'Workflow'), result('bg', true), result('fg', false), note('t1'), note('t3')].join('\n'));
+    const c = spendCats(sp(1), [{ id: 'bg', spend: sp(1), workflow: false }, { id: 'fg', spend: sp(1), workflow: false }, { id: 'w', spend: sp(0.5), workflow: true }], calls);
+    const cats = [c.main, c.foreground, c.background, c.workflow];
+    assert.equal(cats.reduce((n, x) => n + x.usd, 0), c.total);
+    assert.equal(c.total, 3.5);
+    assert.equal(cats.reduce((n, x) => n + x.share, 0), 100);
+    assert.deepEqual([c.foreground.reports, c.background.reports, c.workflow.reports], [0, 1, 1]);
+});
+
+test('spendCats: a category with no readable source is null, not 0', async () => {
+    const { spendCats, mainCalls } = await load();
+    const c = spendCats(sp(2), [{ id: 'x', spend: sp(null), workflow: false }], mainCalls(''));
+    assert.equal(c.foreground, null);
+    assert.equal(c.background, null);
+    assert.equal(c.workflow, null);
+    assert.deepEqual(c.main, { usd: 2, share: 100, reports: 0 });
+});

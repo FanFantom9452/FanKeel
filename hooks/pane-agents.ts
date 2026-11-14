@@ -235,3 +235,74 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
   }
   return order(roots)
 }
+
+// spend block: the main transcript's Agent and Workflow calls. `async` maps an agentId to its result's
+// toolUseResult.isAsync (a foreground subagent is false); `reports` counts the task-notification entries
+// of queue-operation enqueue lines, each mapped by its tool-use-id to the call that made it. A foreground
+// subagent has no notification and counts 0.
+export type Calls = { async: Map<string, boolean>; reports: { agent: number; workflow: number } }
+export function mainCalls(text: string): Calls {
+  const named = new Map<string, string>()
+  const async = new Map<string, boolean>()
+  const notes: string[] = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let e: Record<string, unknown>
+    try {
+      e = record(JSON.parse(line))
+    } catch {
+      continue
+    }
+    if (e.type === 'assistant') {
+      const content = record(e.message).content
+      if (Array.isArray(content)) for (const c of content) if (record(c).type === 'tool_use') named.set(str(record(c).id), str(record(c).name))
+    } else if (e.type === 'user') {
+      const r = record(e.toolUseResult)
+      if (str(r.agentId) && typeof r.isAsync === 'boolean') async.set(str(r.agentId), r.isAsync)
+    } else if (e.type === 'queue-operation' && e.operation === 'enqueue') {
+      notes.push(str(e.content))
+    }
+  }
+  const reports = { agent: 0, workflow: 0 }
+  for (const note of notes) {
+    for (const m of note.matchAll(/<task-notification>[\s\S]*?<\/task-notification>/g)) {
+      const id = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(m[0])
+      const name = id ? named.get(id[1]) : ''
+      if (name === 'Agent') reports.agent++
+      else if (name === 'Workflow') reports.workflow++
+    }
+  }
+  return { async, reports }
+}
+
+// usd: dollars; share: whole percent of the four's total, the shares summing to 100; reports: notification count.
+export type SpendCat = { usd: number; share: number; reports: number }
+export type SpendCats = { main: SpendCat | null; foreground: SpendCat | null; background: SpendCat | null; workflow: SpendCat | null; total: number }
+
+// The four categories from the main session's spend, every subagent file's (workflow: true for one under
+// subagents/workflows/<run>/) and mainCalls of the main transcript. A category with no priced source is
+// null, never 0, so the Pane can draw it as no data; the total is the four's sum.
+export function spendCats(main: Spend | null, agents: { id: string; spend: Spend | null; workflow: boolean }[], calls: Calls): SpendCats {
+  const sums = { main: null as number | null, foreground: null as number | null, background: null as number | null, workflow: null as number | null }
+  const add = (k: keyof typeof sums, s: Spend | null): void => {
+    if (s && s.usd !== null) sums[k] = (sums[k] ?? 0) + s.usd
+  }
+  add('main', main)
+  for (const a of agents) add(a.workflow ? 'workflow' : calls.async.get(a.id) === true ? 'background' : 'foreground', a.spend)
+  const keys = Object.keys(sums) as (keyof typeof sums)[]
+  const total = keys.reduce((n, k) => n + (sums[k] ?? 0), 0)
+  // Largest-remainder rounding, so the shares add to exactly 100.
+  const exact = keys.map((k) => (total > 0 && sums[k] !== null ? ((sums[k] as number) / total) * 100 : 0))
+  const share = exact.map(Math.floor)
+  let left = (total > 0 ? 100 : 0) - share.reduce((n, v) => n + v, 0)
+  for (const i of exact.map((_, i) => i).sort((a, b) => exact[b] - share[b] - (exact[a] - share[a]))) {
+    if (left <= 0) break
+    if (sums[keys[i]] !== null) {
+      share[i]++
+      left--
+    }
+  }
+  const reports = { main: 0, foreground: 0, background: calls.reports.agent, workflow: calls.reports.workflow }
+  const cat = (k: keyof typeof sums, i: number): SpendCat | null => (sums[k] === null ? null : { usd: sums[k] as number, share: share[i], reports: reports[k] })
+  return { main: cat('main', 0), foreground: cat('foreground', 1), background: cat('background', 2), workflow: cat('workflow', 3), total: Math.round(total * 1e6) / 1e6 }
+}
