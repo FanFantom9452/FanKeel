@@ -7,8 +7,8 @@
 import { TODO, GUARD, CONNECTED, FLAG, WHERE, CLASH, INK, stageColor, since, clashes, claimsOf } from './pane-band.ts'
 import type { BandInput } from './pane-band.ts'
 import { str, list, kilo, cut, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
-import { ago, DONE } from './pane-status.ts'
-import type { Entry, Other, Row, StatusInput } from './pane-status.ts'
+import { ago, DONE, TABS } from './pane-status.ts'
+import type { Entry, Other, Row, StatusInput, Tab } from './pane-status.ts'
 import { say } from './pane-lang.ts'
 import type { Lang } from './pane-lang.ts'
 
@@ -402,6 +402,23 @@ export function clashSvg(entry: Entry, others: Other[], now: number, cols: numbe
     b += text(RX + 12, whoY(j) + 17, age ? `${stage} · ${age}` : stage)
   })
   return svgDoc(W, h, b)
+}
+
+// The tab bar's height in cells, the Client hit layer over it the same.
+export const TAB_ROWS = 3
+const TAB_H = TAB_ROWS * 16
+
+// The tab pills, one sixth of `cols` each (hooks/pane-status.ts tabAt maps a press back); the active one is Claude's orange.
+export function tabsSvg(active: Tab, cols: number, lang?: Lang): { source: string; alt: string } {
+  const w = paneW(cols)
+  const span = w / TABS.length
+  const body = TABS.map((name, i) => {
+    const on = name === active
+    const label = say(lang, `tab.${name}`)
+    return `<rect x="${r1(i * span + 3)}" y="8" width="${r1(span - 6)}" height="${TAB_H - 16}" rx="16" fill="${on ? '#d97757' : '#3a3a3a'}"/>` +
+      text(i * span + span / 2, TAB_H / 2 + 4, label, { fill: on ? '#fff' : '#bbb', bold: on, anchor: 'middle' })
+  }).join('')
+  return { source: svgDoc(w, TAB_H, body), alt: TABS.map((name) => `${name === active ? '▸' : ''}${say(lang, `tab.${name}`)}`).join(' / ') }
 }
 
 // One piece of the desktop Pane, top to bottom: rows drawn as Text, as the

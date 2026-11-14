@@ -196,7 +196,7 @@ const ROOT = 'F:/proj';
 const PLAN = 'docs/plans/2026-10-14-demo.md';
 const LEDGER = ROOT + '/.fankeel/build/2026-10-14-demo/progress.md';
 const planText = ['# Demo', '', ...Array.from({ length: 9 }, (_, i) => ['## Task ' + (i + 1) + ': task ' + (i + 1), '', '**Dispatch:** ' + (i === 5 ? 'user — look.' : 'implementer, sonnet — code.'), '']).flat(), '## Coverage', ''].join('\n');
-function engine({ profile = null, tokens = 400000, bare = false, svgThrows = false } = {}) {
+function engine({ profile = null, tokens = 400000, bare = false, svgThrows = false, client = false } = {}) {
     const logs = [];
     const T = Date.now();
     const mine = Object.assign({}, entry, {
@@ -243,7 +243,7 @@ function engine({ profile = null, tokens = 400000, bare = false, svgThrows = fal
             panes: async () => [],
             invalidate: () => {},
             log: (text, opts) => { logs.push([text, opts]); },
-            resolve: (e) => (e.surface === 'desktop' ? { Box: 'Box', Text: 'Text', Button: 'Button', get Svg() { if (svgThrows) throw new Error('no Svg'); return 'Svg'; } } : { Box: 'Box', Text: 'Text', Button: 'Button' }),
+            resolve: (e) => (e.surface === 'desktop' ? { Box: 'Box', Text: 'Text', Button: 'Button', get Svg() { if (svgThrows) throw new Error('no Svg'); return 'Svg'; }, ...(client ? { Client: 'Client' } : {}) } : { Box: 'Box', Text: 'Text', Button: 'Button' }),
         },
     };
     return { $, ticks, store, logs };
@@ -257,7 +257,7 @@ async function drawn(over) {
     await ticks[0]();
     const band = (surface) => hooks.band($, { surface, props: { bodyColumns: 80 } }, async () => 'passed');
     const pane = (surface) => hooks['ui.render']($, { surface, props: { bodyColumns: 41, scroll: { offset: 0, bodyRows: 60 } } });
-    return { band, pane, store, logs, tick: ticks[0] };
+    return { band, pane, store, logs, tick: ticks[0], hooks, $ };
 }
 const kids = (tree) => tree.children.filter((c) => c && c.tag);
 const textOf = (node) => (node.tag === 'Text' ? String(node.children.join('')) : node.tag === 'Button' ? String(node.props.label) : (node.children || []).filter((c) => c && c.tag).map(textOf).join(''));
@@ -570,4 +570,57 @@ test('the band\'s head draws the loaded version after the badge, v? when it coul
     const { bandRow1Svg } = await load('pane-svg');
     assert.ok(words(bandRow1Svg(bandInput({ version: '9.9.9' }))).includes('v9.9.9'));
     assert.ok(words(bandRow1Svg(bandInput({ version: null }))).includes('v?'));
+});
+
+const tabBar = (tree) => kids(tree)[0];
+const click = (hooks, $, x) => hooks['ui.message']($, { data: { x, y: 1 } }, async () => 'next');
+
+test('a press on the tab bar switches the Desktop Pane tab: Notes lists the notes, the overview carries one count row', async () => {
+    const { pane, hooks, $ } = await drawn({ client: true });
+    const rows = async () => (await pane('desktop')).children.filter((c) => c.tag === 'Box').map((r) => r.children.map((t) => t.children.join('')).join(''));
+    const before = await pane('desktop');
+    assert.equal(tabBar(before).props.height, 3);
+    assert.equal(tabBar(before).children[0].tag, 'Svg');
+    assert.equal(tabBar(before).children[1].props.position, 'absolute');
+    assert.equal(tabBar(before).children[1].children[0].tag, 'Client');
+    assert.ok(!(await rows()).some((r) => r.includes('終端維持文字')));
+    assert.ok((await rows()).some((r) => r.includes('筆記 1')));
+    assert.equal(await click(hooks, $, 28), 'next');
+    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸筆記'));
+    assert.ok((await rows()).some((r) => r.includes('終端維持文字')));
+    assert.ok(!(await rows()).some((r) => r.includes('筆記 1')));
+});
+
+test('a ui.message that is not a numeric {x, y} reaches next and changes no tab', async () => {
+    const { pane, hooks, $ } = await drawn({ client: true });
+    await pane('desktop');
+    const seen = [];
+    for (const data of [null, 'hi', { x: '28', y: 1 }, { other: 1 }, { x: 28 }]) {
+        seen.push(await hooks['ui.message']($, { data }, async () => 'next'));
+    }
+    assert.deepEqual(seen, ['next', 'next', 'next', 'next', 'next']);
+    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.startsWith('▸總覽'));
+});
+
+test('the terminal draws no tab bar and no Client, and Desktop without a Client draws none either', async () => {
+    const { pane } = await drawn({ client: true });
+    const flat = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(flat)];
+    assert.ok(!flat(await pane('terminal')).some((n) => n.tag === 'Client' || (n.props && n.props.height === 3)));
+    const plain = await drawn();
+    assert.ok(!flat(await plain.pane('desktop')).some((n) => n.tag === 'Client'));
+    assert.ok(plain.logs.some(([t]) => /no Client/.test(t)));
+});
+
+test('tabsSvg marks the active pill, labels all six tabs in both languages and stays under SVG_MAX', async () => {
+    const { tabsSvg, SVG_MAX, TAB_ROWS } = await load('pane-svg');
+    assert.equal(TAB_ROWS, 3);
+    const zh = tabsSvg('agents', 41);
+    assert.equal(zh.source.split('#d97757').length - 1, 1);
+    assert.equal(zh.source.split('#3a3a3a').length - 1, 5);
+    assert.ok(zh.source.length < SVG_MAX);
+    assert.ok(zh.source.includes('height="48"'));
+    for (const word of ['總覽', 'Agents', '任務', '離開', '筆記', 'TODO']) assert.ok(zh.source.includes('>' + word + '<'), word);
+    assert.match(zh.alt, /^總覽 \/ ▸Agents \/ 任務/);
+    assert.ok(tabsSvg('overview', 41, 'en').source.includes('>Overview<'));
+    assert.ok(tabsSvg('todo', 41).source.indexOf('#d97757') > tabsSvg('overview', 41).source.indexOf('#d97757'));
 });

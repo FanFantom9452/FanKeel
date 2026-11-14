@@ -1,7 +1,7 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks } from './pane-status.ts'
-import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, tabAt, TABS } from './pane-status.ts'
+import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
@@ -12,7 +12,7 @@ import type { Ran, Spend } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
 import { bandRows } from './pane-band.ts'
 import type { Seg as BandSeg, BandInput } from './pane-band.ts'
-import { bandRow1Svg, bandRow2Svg, paneParts, altOf, SVG_MAX } from './pane-svg.ts'
+import { bandRow1Svg, bandRow2Svg, paneParts, altOf, tabsSvg, TAB_ROWS, SVG_MAX } from './pane-svg.ts'
 import { say, langAt } from './pane-lang.ts'
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
@@ -765,6 +765,9 @@ type State = {
   // When shellsOf last read the output files, and the tasks directory once found ('' until then).
   shellAt: number
   tasksDir: string
+  // The desktop Pane's tab and the width its bar was drawn at (the cell a press lands in is mapped against it): memory only.
+  tab: Tab
+  tabCols: number
 }
 
 // An unplaced pane (narrow terminal) is registered but not drawn: not open.
@@ -828,7 +831,7 @@ export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
-    folded: {}, shells: [], shellAt: 0, tasksDir: '',
+    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0,
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -927,6 +930,16 @@ export const register: Register = (on) => {
     return h(Box, { flexDirection: 'column' }, ...rows.map((row) => h(Box, { flexDirection: 'row' }, ...row.flatMap(cell))))
   })
 
+  // A press on the tab bar's hit layer (hooks/pane-tabs.ts): {x, y} in cells. Anything else is another plugin's.
+  on('ui.message', async ($, e, next) => {
+    const d = e.data as { x?: unknown; y?: unknown } | null
+    if (d && typeof d.x === 'number' && typeof d.y === 'number' && state.tabCols > 0) {
+      state.tab = TABS[tabAt(d.x, state.tabCols)]
+      $.ui.invalidate('ui.render')
+    }
+    return next(e)
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const seen = state.seen
@@ -936,6 +949,16 @@ export const register: Register = (on) => {
     const room = Math.max(1, props.scroll?.bodyRows ?? (e.viewport?.rows ?? 24) - 4)
     // One reading for the whole drawing, so the status block's minutes are of the same moment.
     const now = Date.now()
+    // The tab bar is drawn on Claude Desktop alone, and only where the engine has both its pieces.
+    let bar = false
+    if (e.surface === 'desktop') {
+      try {
+        const got = $.ui.resolve(e)
+        bar = !!got.Svg && !!got.Client
+        if (!bar && got.Svg) logOnce($, state.logged, 'paneSvg', 'fankeel pane: tab bar not drawn, the engine has no Client')
+      } catch { /* the Svg fall-back below says so */ }
+    }
+    state.tabCols = bar ? cols : 0
     const input: StatusInput = {
       id: seen.id,
       entry: seen.entry,
@@ -955,6 +978,7 @@ export const register: Register = (on) => {
       lang: seen.lang,
       version,
       main: { model: seen.model, effort: seen.effort, spend: seen.main ?? null },
+      tab: bar ? state.tab : undefined,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
@@ -977,8 +1001,11 @@ export const register: Register = (on) => {
     // Claude Desktop draws the route and the clash as Svg; every other surface draws the text.
     if (e.surface === 'desktop') {
       try {
-        const { Svg } = $.ui.resolve(e)
-        return h(Box, { flexDirection: 'column' }, ...paneParts(input, status).flatMap((part) => ('rows' in part ? part.rows.map(line) : [h(Svg, part)])))
+        const { Svg, Client } = $.ui.resolve(e)
+        const tabs = bar ? [h(Box, { key: 'tabs', flexDirection: 'column', width: cols, height: TAB_ROWS },
+          h(Svg, tabsSvg(state.tab, cols, seen.lang)),
+          h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: 'hit', module: './pane-tabs.ts', props: { columns: cols, rows: TAB_ROWS }, width: cols, height: TAB_ROWS })))] : []
+        return h(Box, { flexDirection: 'column' }, ...tabs, ...paneParts(input, status).flatMap((part) => ('rows' in part ? part.rows.map(line) : [h(Svg, part)])))
       } catch (err) {
         logOnce($, state.logged, 'paneSvg', `fankeel pane: Pane Svg not drawn, ${String(err)}`)
       }

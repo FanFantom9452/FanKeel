@@ -708,3 +708,64 @@ test('the foot and the empty Pane name the loaded version, v? when it could not 
     assert.ok(has(status(m, { entry: null, version: null }), 'empty', 'fankeel v?'));
 });
 
+
+// The desktop Pane's tabs (hooks/pane.ts): `tab` absent draws as the terminal does.
+const tabAgent = (i, end = null) => ({ id: 'a' + i, title: 'agent number ' + i, type: '', model: 'opus 5.5', effort: 'high', at: NOW - 60000, end, tokens: null, kids: [] });
+const tabShell = (i) => ({ id: 's' + i, command: 'sleep ' + i, description: 'sleeper ' + i, at: NOW - 60000, end: null, code: null });
+const tabAway = { ...entry, leavingAt: NOW - 5 * 60000, preanswered: { design: 1 } };
+
+test('tabAt clamps at both ends and maps the cell borders of a 42-column bar to the right tab', async () => {
+    const m = await load();
+    assert.deepEqual(m.TABS, ['overview', 'agents', 'tasks', 'away', 'notes', 'todo']);
+    assert.equal(m.tabAt(-5, 42), 0);
+    assert.equal(m.tabAt(0, 42), 0);
+    assert.equal(m.tabAt(6, 42), 0);
+    assert.equal(m.tabAt(7, 42), 1);
+    assert.equal(m.tabAt(13, 42), 1);
+    assert.equal(m.tabAt(14, 42), 2);
+    assert.equal(m.tabAt(41, 42), 5);
+    assert.equal(m.tabAt(500, 42), 5);
+});
+
+test('the overview swaps agents, shells, notes and todo for one count row: nothing at 0, only the non-zero counts otherwise', async () => {
+    const m = await load();
+    const summary = (over) => text(status(m, { tab: 'overview', ...over }), 'summary');
+    const rows = status(m, { tab: 'overview', agents: [tabAgent(1)], shells: [tabShell(1)] });
+    for (const gone of ['agents', 'shells', 'notes', 'todo']) assert.ok(!rows.some((r) => r.block === gone), gone);
+    assert.deepEqual(summary({ entry: { ...entry, notes: [] } }), []);
+    assert.deepEqual(summary({ entry: { ...entry, notes: [] }, agents: [tabAgent(1)] }), ['▌agents 1']);
+    const todos = [{ id: 'a', title: 'a', state: 'ready' }, { id: 'b', title: 'b', state: 'ready' }];
+    assert.deepEqual(summary({ agents: [tabAgent(1), tabAgent(2), tabAgent(3)], shells: [tabShell(1), tabShell(2)], todos, station: 'http://127.0.0.1:28888/', pkey: 'F:/ws' }), ['▌agents 3 · shells 2 · 筆記 2 · todo 2']);
+    assert.deepEqual(summary({ lang: 'en', entry: { ...entry, notes: ['one'] } }), ['▌notes 1']);
+});
+
+test('each tab keeps its own whole block: nine agents all listed on Agents, and the overview lists none of them', async () => {
+    const m = await load();
+    const agents = Array.from({ length: 9 }, (_, i) => tabAgent(i + 1));
+    const names = (tab) => text(status(m, { tab, agents, shells: [tabShell(1)], room: 5 }), 'agents').filter((l) => /agent number/.test(l));
+    assert.equal(names('agents').length, 9);
+    assert.equal(text(status(m, { tab: 'agents', agents, shells: [tabShell(1)], room: 5 }), 'shells').length, 2);
+    assert.equal(names('overview').length, 0);
+    assert.equal(text(status(m, { tab: 'notes' }), 'notes').length, 3);
+    assert.equal(text(status(m, { tab: 'notes', entry: { ...entry, notes: ['1', '2', '3', '4', '5'] } }), 'notes').length, 6);
+    assert.equal(text(status(m, { tab: 'tasks' }), 'agents').length, 0);
+    const todos = [{ id: 'a', title: 'a todo', state: 'ready' }];
+    const withTodo = (tab) => text(status(m, { tab, todos, station: 'http://127.0.0.1:28888/', pkey: 'F:/ws' }), 'todo').length;
+    assert.ok(withTodo('todo') > 0);
+    assert.equal(withTodo('notes'), 0);
+});
+
+test('the away and clash rows and the task and foot are on every tab', async () => {
+    const m = await load();
+    for (const tab of m.TABS) {
+        const rows = status(m, { tab, entry: tabAway, others: [other] });
+        for (const block of ['task', 'clash', 'away', 'foot']) assert.ok(drawn(rows, block).length, tab + ' ' + block);
+    }
+});
+
+test('no tab given draws every block as the terminal does', async () => {
+    const m = await load();
+    const rows = status(m, { agents: [tabAgent(1)] });
+    assert.ok(rows.some((r) => r.block === 'agents'));
+    assert.ok(!rows.some((r) => r.block === 'summary'));
+});

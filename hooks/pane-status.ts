@@ -23,6 +23,11 @@ export type Other = { id: string; entry: Entry }
 // 'fold' folds or opens the block `fold` names, and 'todo' opens the station at the hash `to`.
 export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo'; fold?: Fold; to?: string }
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
+export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
+export type Tab = (typeof TABS)[number]
+// The tab under cell column x of a bar `cols` wide, its pills the width of one sixth each (hooks/pane-svg.ts tabsSvg); clamped at both ends.
+export const tabAt = (x: number, cols: number): number => Math.min(TABS.length - 1, Math.max(0, Math.floor((x * TABS.length) / Math.max(1, cols))))
+
 export type Fold = 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
@@ -63,6 +68,8 @@ export type StatusInput = {
   // spend-7: the main session itself — its model alias and effort as the band has them (hooks/pane.ts), and what its
   // own transcript spent (hooks/pane-agents.ts agentSpend, sidechain left out); absent, or neither a model nor a spend, draws no row.
   main?: { model: string | null; effort: string | null; spend: Spend | null }
+  // The desktop Pane's tab (hooks/pane.ts): absent draws every block as the terminal does; `overview` swaps the lists for one count row.
+  tab?: Tab
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
@@ -407,7 +414,7 @@ const AGENT_KIDS = 3
 // spent where its transcript was there to read. An agent's
 // own agents sit under it behind ├ and └, one level drawn; the counts in the
 // head row include every descendant, drawn or not. Folded, the head row alone.
-function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang): Row[] {
+function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false): Row[] {
   if (!nodes.length) return []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((n) => [n, ...all(n.kids)])
   const every = all(nodes)
@@ -421,14 +428,16 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
   }
   const rows = [row('agents', head('agents', folded, 'agents'), dim(say(lang, 'status.agents', { r: running, d: every.length - running })))]
   if (folded) return rows
-  for (const n of nodes.slice(0, AGENT_ROOTS)) {
+  const roots = whole ? Infinity : AGENT_ROOTS
+  const most = whole ? Infinity : AGENT_KIDS
+  for (const n of nodes.slice(0, roots)) {
     rows.push(one(n, ''))
-    const kids = n.kids.slice(0, AGENT_KIDS)
-    const folded = n.kids.length > AGENT_KIDS
+    const kids = n.kids.slice(0, most)
+    const folded = n.kids.length > most
     kids.forEach((k, i) => rows.push(one(k, i === kids.length - 1 && !folded ? ' └ ' : ' ├ ')))
-    if (folded) rows.push(row('agents', dim(say(lang, 'status.kidsMore', { n: n.kids.length - AGENT_KIDS }))))
+    if (folded) rows.push(row('agents', dim(say(lang, 'status.kidsMore', { n: n.kids.length - most }))))
   }
-  if (nodes.length > AGENT_ROOTS) rows.push(row('agents', dim(say(lang, 'status.rootsMore', { n: nodes.length - AGENT_ROOTS }))))
+  if (nodes.length > roots) rows.push(row('agents', dim(say(lang, 'status.rootsMore', { n: nodes.length - roots }))))
   return rows
 }
 
@@ -493,7 +502,7 @@ export function statusRows(input: StatusInput): Row[] {
   if (clash.length) blocks.push(clash)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
-  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang)
+  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents')
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
   if (shells.length) blocks.push(shells)
@@ -501,12 +510,25 @@ export function statusRows(input: StatusInput): Row[] {
   if (away.length) blocks.push(away)
 
   // The registry keeps the newest note last.
-  const notes = list(entry.notes).slice(-3)
+  const allNotes = list(entry.notes)
+  const notes = input.tab && input.tab !== 'overview' ? allNotes : allNotes.slice(-3)
   if (notes.length) blocks.push([row('notes', title('notes', 'notes')), ...notes.map((note) => row('notes', { text: cut(`· ${note}`, inner) }))])
 
   // With no station up nothing opens a TODO: the foot's `station 未啟動` stands for both.
   const todo = input.station ? todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo) : []
   if (todo.length) blocks.push(todo)
+
+  const tab = input.tab
+  if (tab) {
+    const KEEP = ['task', 'clash', 'away']
+    const VIEW: Record<Tab, string[]> = { overview: ['tasks'], agents: ['agents', 'shells'], tasks: ['tasks'], away: [], notes: ['notes'], todo: ['todo'] }
+    const counts = [['agents', (input.agents ?? []).length], ['shells', (input.shells ?? []).length], ['notes', allNotes.length], ['todo', todo.length ? (input.todos ?? []).length : 0]] as const
+    const kept = blocks.filter((block) => KEEP.includes(block[0].block) || VIEW[tab].includes(block[0].block))
+    blocks.length = 0
+    blocks.push(...kept)
+    const parts = counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))
+    if (tab === 'overview' && parts.length) blocks.push([row('summary', dim(cut(parts.join(' · '), inner)))])
+  }
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
@@ -516,9 +538,10 @@ export function statusRows(input: StatusInput): Row[] {
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)
   // Before any block goes, the agents' own agents do: their rows open with ├ or └.
   const ag = blocks.findIndex((block) => block[0].block === 'agents')
-  if (size() > room && ag >= 0) blocks[ag] = blocks[ag].filter((r) => !/^ [├└] /.test(r.segs[1]?.text ?? ''))
+  const whole = !!tab && tab !== 'overview'
+  if (!whole && size() > room && ag >= 0) blocks[ag] = blocks[ag].filter((r) => !/^ [├└] /.test(r.segs[1]?.text ?? ''))
   for (const name of DROP) {
-    if (size() <= room) break
+    if (whole || size() <= room) break
     const at = blocks.findIndex((block) => block[0].block === name)
     if (at < 0) continue
     if (name === 'notes') blocks.splice(at, 1)
