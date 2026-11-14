@@ -748,3 +748,24 @@ test('in both languages the pills take two rows, and tabAt finds each tab across
     // A sixth of 41 cells is 6.8: at cell 7 the first pill of both still holds.
     assert.equal(tabAt(7, Math.floor((hits[0].y + hits[0].h / 2) / 16), 41, 'both'), 0);
 });
+
+test('spendSvg: a null category is a 尚無資料 card and the head says what is known; a partial one draws its floor', async () => {
+    const { spendSvg } = await load('pane-svg');
+    const cats = { main: { usd: 1, share: 67, reports: 0 }, foreground: { usd: 0.5, share: 33, reports: 2, partial: true }, background: null, workflow: null, total: 1.5 };
+    const s = spendSvg(cats, 41);
+    assert.equal(words(s.source).filter((w) => w === '尚無資料').length, 2);
+    assert.equal(s.head, '已知 $1.50');
+    assert.ok(words(s.source).includes('$0.50') && words(s.source).includes('33%'));
+    assert.doesNotMatch(s.source + s.alt, /NaN|null|undefined/);
+    assert.match(spendSvg(cats, 41, 'both').source, />尚無資料\(No data\)</);
+    assert.match(spendSvg(cats, 41, 'en').alt, /^Spend known \$1\.50：Main session 67% \$1\.00/);
+});
+
+test('spendSvg: a $0 total has no shares, and draws a dash for each, never null% or NaN', async () => {
+    const { spendSvg } = await load('pane-svg');
+    const zero = { usd: 0, share: null, reports: 0 };
+    const s = spendSvg({ main: zero, foreground: zero, background: zero, workflow: zero, total: 0 }, 41);
+    assert.doesNotMatch(s.source + s.alt, /NaN|null|undefined|Infinity/);
+    assert.equal(words(s.source).filter((w) => w === '—').length, 4);
+    assert.equal(s.head, '$0.00');
+});

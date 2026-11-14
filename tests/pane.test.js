@@ -1756,7 +1756,7 @@ test('a background Bash call is listed under shells while its output has no exit
     log.now += 3000;
     await log.ticks[0].fn();
     lines = paneLines(await hooks['ui.render']($, PANE));
-    assert.ok(lines.includes(' ● sleep 30 · 0 分 · exit 1'), lines.join('\n'));
+    assert.ok(lines.includes(' ● sleep 30 · 0 分 · 結束碼 1'), lines.join('\n'));
     assert.ok(lines.includes('▌▾ 背景終端  0 在跑 · 1 結束'), lines.join('\n'));
 });
 
@@ -1839,4 +1839,85 @@ test('the loaded plugin\'s package.json version shows in the band and the Pane, 
         assert.ok(bandLines(await hooks.band($, BAND, passed))[0].includes(want), 'band lacks ' + want);
         assert.ok(paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).join('\n').includes('fankeel ' + want), 'Pane lacks ' + want);
     }
+});
+
+// Claude Desktop with a Client: the Pane's hit layers, each a Box holding its Svg and the Client over it.
+const DESK = { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows: 80 } } };
+const desktop = ($) => { $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }); };
+const nodes = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(nodes)];
+const layer = (tree, id) => nodes(tree).find((n) => n.tag === 'Client' && n.props.props.id === id);
+const LANG_CFG = 'C:/cfg';
+const LANG_FILE = LANG_CFG + '/fankeel/profile.json';
+
+test('the language button writes the machine profile\'s pane.lang: en, then both, then zh, keeping its other keys; the Desktop foot\'s l does the same', async () => {
+    const hooks = await wired();
+    const { $, log, store } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_FILE]: JSON.stringify({ guard: 'deny' }) }) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lang = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).find((b) => b.props.key === 'lang');
+    for (const want of ['en', 'both', 'zh']) {
+        await (await lang()).props.onPress({ surface: 'terminal' });
+        assert.deepEqual(JSON.parse(store[LANG_FILE]), { guard: 'deny', 'pane.lang': want });
+        await log.ticks[0].fn();
+    }
+    desktop($);
+    const foot = layer(await hooks['ui.render']($, DESK), 'foot');
+    const at = foot.props.props.targets.findIndex((t) => t.key === 'l');
+    assert.ok(at >= 0, JSON.stringify(foot.props.props.targets));
+    assert.equal(await hooks['ui.message']($, { data: { id: 'foot', at } }, async () => 'next'), 'next');
+    assert.equal(JSON.parse(store[LANG_FILE])['pane.lang'], 'en');
+});
+
+test('a machine profile that does not parse is left as it is by the language button, and said once', async () => {
+    const hooks = await wired();
+    const { $, log, store } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_FILE]: '{ torn' }) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lang = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).find((b) => b.props.key === 'lang');
+    await lang.props.onPress({ surface: 'terminal' });
+    await lang.props.onPress({ surface: 'terminal' });
+    assert.equal(store[LANG_FILE], '{ torn');
+    assert.equal(log.logs.filter((m) => /pane\.lang not written/.test(m)).length, 1, JSON.stringify(log.logs));
+});
+
+test('the foot\'s hit layer posts its target for s and l, the keys its Client is handed (surface.onKey)', async () => {
+    const { default: Hit } = await import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-tabs.ts')).href);
+    const posted = [];
+    let onKey = null;
+    const surface = { elements: { Box: 'Box', Text: 'Text' }, state: undefined, setState(s) { this.state = s; }, onPointer() {}, onKey(fn) { onKey = fn; }, post: (d) => posted.push(d) };
+    Hit({ id: 'foot', columns: 41, rows: 2, targets: [{ x: 1, y: 0, w: 12, h: 2, name: 'station', key: 's' }, { x: 14, y: 0, w: 12, h: 2, name: 'lang', key: 'l' }] }, surface);
+    onKey({ key: 'l' });
+    onKey({ key: 's' });
+    onKey({ key: 'x' });
+    assert.deepEqual(posted, [{ id: 'foot', at: 1 }, { id: 'foot', at: 0 }]);
+});
+
+test('a press on the Desktop foot\'s station button opens the station on this session\'s page', async () => {
+    const hooks = await wired();
+    const files = Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_CFG + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }) });
+    const { $, log } = fake({ files, env: { OS: 'Windows_NT' } });
+    const ran = [];
+    $.process = { run: async (argv) => { ran.push(argv); return { exitCode: 0, stdout: '', stderr: '' }; } };
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const t = layer(await hooks['ui.render']($, DESK), 'foot').props.props.targets.find((x) => x.key === 's');
+    await hooks['ui.message']($, { data: { id: 'foot', x: t.x + Math.floor(t.w / 2), y: t.y } }, async () => 'next');
+    assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/s/' + ID]]);
+});
+
+test('the spend block counts a workflow run\'s agent under subagents/workflows/<run>/, and its head is the total', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, mtimes } = mainRig(t);
+    const WF = SUBS + '/workflows/run1/agent-w1.jsonl';
+    store[WF] = said('w1', 200000);
+    mtimes[WF] = STARTED + 3000;
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const alts = nodes(await hooks['ui.render']($, DESK)).filter((n) => n.tag === 'Svg').map((n) => n.props.alt);
+    const block = alts.find((a) => /^花費 .*：/.test(a));
+    assert.ok(block, alts.join('\n'));
+    assert.match(block, /workflow 67% \$1\.00/);
+    assert.equal(alts.find((a) => /^花費 [^：]*$/.test(a)), '花費 已知 $1.50');
 });

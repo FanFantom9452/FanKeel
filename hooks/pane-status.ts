@@ -469,7 +469,7 @@ export function shellsBlock(shells: Shell[], inner: number, now: number, folded:
   for (const s of cutShells(shells, now)) {
     const ended = s.end !== null
     const after = ` · ${say(lang, 'status.min', { n: mins((s.end ?? now) - s.at) })}${ended ? ' · ' : ''}`
-    const exit = !ended ? '' : s.code === null ? say(lang, 'status.ended') : `exit ${s.code}`
+    const exit = !ended ? '' : s.code === null ? say(lang, 'status.ended') : say(lang, 'status.exit', { n: s.code })
     const name = cut(shellLabel(s.command, s.description), Math.max(4, inner - 2 - width(after) - width(exit)))
     if (!ended) rows.push(row('shells', { text: '○', color: OUT }, { text: ` ${name}`, bold: true }, dim(after)))
     else rows.push(row('shells', { text: '●', color: DONE }, dim(` ${name}${after}`), s.code === null || s.code === 0 ? dim(exit) : { text: exit, color: FLAG }))

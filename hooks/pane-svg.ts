@@ -333,24 +333,6 @@ export function cellsOf(t: Hit): { x: number; y: number; w: number; h: number; n
   return { x, y, w: Math.max(1, Math.ceil((t.x + t.w) / CELL_PX) - x), h: Math.max(1, Math.ceil((t.y + t.h) / ROW_PX) - y), name: t.name, ...(t.key ? { key: t.key } : {}) }
 }
 
-// The words these drawings add that hooks/pane-lang.ts has no key for; `both` is the Chinese but where the prototype spells a pair.
-const ZH_W = {
-  line1: '完成 {a}/{n} 站 · {s} 進行中', work: '作業 {w} 分', wait: ' · 等 gate {g} 分（{p}%）',
-  run: '{n} 在跑', done: '{n} 完成', ended: '{n} 結束', failed: '{n} 失敗', go: '前往{w}',
-  spend: '花費', main: '主 session', foreground: 'subagent', background: '背景 agent', workflow: 'workflow',
-  rep: '回報 {n} 次', repIn: '收回報 {n} 次', none: '尚無資料', known: '已知 {t}',
-}
-type W = keyof typeof ZH_W
-const EN_W: Record<W, string> = {
-  line1: '{a}/{n} done · {s} in progress', work: 'work {w} min', wait: ' · gate wait {g} min ({p}%)',
-  run: '{n} running', done: '{n} done', ended: '{n} ended', failed: '{n} failed', go: 'Go to {w}',
-  spend: 'Spend', main: 'Main session', foreground: 'Subagent', background: 'Background agent', workflow: 'Workflow',
-  rep: '{n} reports', repIn: '{n} reports in', none: 'No data', known: 'known {t}',
-}
-const BOTH_W: Record<W, string> = { ...ZH_W, spend: '花費(Spend)', none: '尚無資料(No data)' }
-const word = (lang: Lang | undefined, k: W, vars: Record<string, string | number> = {}): string =>
-  (lang === 'en' ? EN_W : lang === 'both' ? BOTH_W : ZH_W)[k].replace(/\{(\w+)\}/g, (m, v: string) => (Object.hasOwn(vars, v) ? String(vars[v]) : m))
-
 // Lucide icons (ISC licence, lucide.dev) on their 24-unit grid, drawn as outlines at 12 to 14px.
 const ICON: Record<string, string> = {
   overview: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
@@ -539,9 +521,9 @@ export function routeSvg(entry: Entry, now: number, cols: number, lang?: Lang): 
   const trail = sector(cx, cy, r0 - 2, R, -28, 0, `fill="${INK}" opacity="0.3"`)
   b += `<g class="ro-fx"><g>${trail}${line}<animateTransform attributeName="transform" type="rotate" values="${mid} ${cx} ${cy};${r1(mid + 360)} ${cx} ${cy}" keyTimes="0;1" calcMode="spline" keySplines="0.7 0 0.3 1" dur="6s" repeatCount="indefinite"/></g></g>`
   b += `<g class="ro-still" display="none"><g transform="rotate(${mid} ${cx} ${cy})">${line}</g></g>`
-  const head = word(lang, 'line1', { a: at, n: stops.length, s: stops[at].name })
+  const head = say(lang, 'route.line1', { a: at, n: stops.length, s: stops[at].name })
   b += text(76, 26, fitPx(head, W - 80), { title: head })
-  b += `<text x="76" y="46" fill="${WHERE}">${esc(word(lang, 'work', { w: work }))}${wait ? `<tspan fill="${GUARD}">${esc(word(lang, 'wait', { g: wait, p: share(wait, tot) }))}</tspan>` : ''}</text>`
+  b += `<text x="76" y="46" fill="${WHERE}">${esc(say(lang, 'route.work', { w: work }))}${wait ? `<tspan fill="${GUARD}">${esc(say(lang, 'route.gate', { g: wait, p: share(wait, tot) }))}</tspan>` : ''}</text>`
   return svgDoc(W, 64, b)
 }
 
@@ -617,14 +599,14 @@ function cardsOf(input: StatusInput): Card[] {
   const agents = all(input.agents ?? [])
   if (agents.length) {
     const run = agents.filter((a) => a.end === null).length
-    cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', word(lang, 'run', { n: run })], [agents.length - run, DONE, 'dot', word(lang, 'done', { n: agents.length - run })]] })
+    cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [agents.length - run, DONE, 'dot', say(lang, 'card.done', { n: agents.length - run })]] })
   }
   const shells = (input.shells ?? []).filter((s) => s.end === null || input.now - s.end < KEEP_MS)
   if (shells.length) {
     const run = shells.filter((s) => s.end === null).length
     const bad = shells.filter((s) => s.end !== null && s.code !== null && s.code !== 0).length
     const ended = shells.length - run - bad
-    cards.push({ k: 'shells', tab: 'agents', n: shells.length, parts: [[run, OUT, 'ring', word(lang, 'run', { n: run })], [ended, DONE, 'dot', word(lang, 'ended', { n: ended })], [bad, FLAG, 'dot', word(lang, 'failed', { n: bad })]] })
+    cards.push({ k: 'shells', tab: 'agents', n: shells.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [ended, DONE, 'dot', say(lang, 'card.ended', { n: ended })], [bad, FLAG, 'dot', say(lang, 'card.failed', { n: bad })]] })
   }
   const notes = input.entry ? list(input.entry.notes) : []
   if (notes.length) cards.push({ k: 'notes', tab: 'notes', n: notes.length, note: notes[notes.length - 1] })
@@ -717,7 +699,7 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang): { source: string; h
         }
       })
       const said = c.parts ? c.parts.filter(([v]) => v).map((p) => p[3]).join(' · ') : `· ${c.note}`
-      const go = word(lang, 'go', { w: say(lang, `tab.${c.tab}` as Word) })
+      const go = say(lang, 'card.go', { w: say(lang, `tab.${c.tab}` as Word) })
       hits.push({ x, y, w: c.cw, h: rh, act: { press: 'tab', tab: c.tab }, name: `${label} ${c.n}：${said}。${go}` })
       x += c.cw + GAP
     }
@@ -730,6 +712,8 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang): { source: string; h
 const SPEND_KEYS = [['main', 'main'], ['foreground', 'agents'], ['background', 'bg'], ['workflow', 'wf']] as const
 const SPEND_INK: Record<string, string> = { main: RAMP.land, foreground: OUT, background: RAMP.audit, workflow: RAMP.design }
 const usd = (v: number): string => `$${v.toFixed(2)}`
+// A $0 total has no shares (hooks/pane-agents.ts spendCats share: null): a dash, never `null%`.
+const pct = (v: SpendCat | null): string => (v && v.share !== null ? `${v.share}%` : '—')
 
 // What each category spent, as one bar of their shares, then four cards two to a row: the share, the dollars and
 // how often it reported back. A category with nothing priced is a dashed card that says it has no data, never a 0.
@@ -761,8 +745,8 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: 
   for (let r = 0; r < 2; r++) {
     const row = SPEND_KEYS.slice(r * 2, r * 2 + 2).map(([k, ic]) => {
       const v = cats[k]
-      const lines = split(word(lang, k)).map((t) => ({ t, fill: v ? WHERE : TODO }))
-      lines.push(v ? { t: k === 'main' ? word(lang, 'repIn', { n: reportsIn }) : word(lang, 'rep', { n: v.reports }), fill: WHERE } : { t: word(lang, 'none'), fill: TODO })
+      const lines = split(say(lang, `spend.${k}` as Word)).map((t) => ({ t, fill: v ? WHERE : TODO }))
+      lines.push(v ? { t: k === 'main' ? say(lang, 'spend.repIn', { n: reportsIn }) : say(lang, 'spend.rep', { n: v.reports }), fill: WHERE } : { t: say(lang, 'spend.none'), fill: TODO })
       return { k, ic, v, lines }
     })
     const rh = 30 + Math.max(...row.map((c) => c.lines.length)) * 18 + 6
@@ -773,17 +757,17 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: 
         ? `<rect x="${r1(x)}" y="${y}" width="${r1(half)}" height="${rh}" rx="3" fill="${WHERE}" fill-opacity="0.12"/><rect x="${r1(x)}" y="${y + 6}" width="3" height="${rh - 12}" fill="${ink}"/>`
         : `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${r1(half - 1)}" height="${rh - 1}" rx="3" fill="none" stroke="${DIM}" stroke-width="1" stroke-dasharray="3 3"/>`
       b += icon(c.ic, x + PADX, y + 10, ink)
-      b += `<text x="${r1(x + PADX + 22)}" y="${y + 26}" fill="${c.v ? WHERE : TODO}" font-size="20" font-weight="700">${c.v ? `${c.v.share}%` : '—'}</text>`
+      b += `<text x="${r1(x + PADX + 22)}" y="${y + 26}" fill="${c.v ? WHERE : TODO}" font-size="20" font-weight="700">${pct(c.v)}</text>`
       if (c.v) b += `<text x="${r1(x + half - PADX)}" y="${y + 24}" fill="${WHERE}" font-size="13" font-weight="700" text-anchor="end">${usd(c.v.usd)}</text>`
       c.lines.forEach((l, li) => {
         b += text(x + PADX, y + 46 + li * 18, l.t, { fill: l.fill })
       })
-      said.push(c.v ? `${word(lang, c.k)} ${c.v.share}% ${usd(c.v.usd)}，${c.lines[c.lines.length - 1].t}` : `${word(lang, c.k)}：${word(lang, 'none')}`)
+      said.push(c.v ? `${say(lang, `spend.${c.k}` as Word)} ${pct(c.v)} ${usd(c.v.usd)}，${c.lines[c.lines.length - 1].t}` : `${say(lang, `spend.${c.k}` as Word)}：${say(lang, 'spend.none')}`)
     })
     y += rh + GAP
   }
-  const head = known.length < SPEND_KEYS.length ? word(lang, 'known', { t: usd(cats.total) }) : usd(cats.total)
-  return { source: svgDoc(W, y - GAP, b), alt: `${word(lang, 'spend')} ${head}：${said.join('；')}`, head }
+  const head = known.length < SPEND_KEYS.length ? say(lang, 'spend.known', { t: usd(cats.total) }) : usd(cats.total)
+  return { source: svgDoc(W, y - GAP, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head }
 }
 
 // The foot's buttons, two rows tall each: the station filled, with a globe and an arrow, the language outlined with
@@ -933,8 +917,8 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     if (!spent && cats && spendBefore.includes(name)) {
       spent = true
       const s = spendSvg(cats, cols, lang)
-      const top = headSvg({ label: word(lang, 'spend'), count: s.head, ink: WHERE, rail: WHERE, folded: null, flag: false }, cols)
-      parts.push({ source: top, alt: `${word(lang, 'spend')} ${s.head}` }, { source: s.source, alt: s.alt })
+      const top = headSvg({ label: say(lang, 'spend.head'), count: s.head, ink: WHERE, rail: WHERE, folded: null, flag: false }, cols)
+      parts.push({ source: top, alt: `${say(lang, 'spend.head')} ${s.head}` }, { source: s.source, alt: s.alt })
       keep([{ block: 'spend', segs: [] }])
     }
     if (!entry) {
