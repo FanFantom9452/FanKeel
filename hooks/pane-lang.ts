@@ -46,10 +46,10 @@ const ZH = {
   'status.start': '/fankeel 開一個',
   'status.close': '{id} · /fankeel-panel 關閉',
   'status.noRoom': ' · 列數不夠',
-  'summary.agents': 'agents {n}',
-  'summary.shells': 'shells {n}',
+  'summary.agents': '代理 {n}',
+  'summary.shells': '背景終端 {n}',
   'summary.notes': '筆記 {n}',
-  'summary.todo': 'todo {n}',
+  'summary.todo': '待辦 {n}',
   'tab.overview': '總覽',
   'tab.agents': '代理',
   'tab.tasks': '任務',
@@ -158,7 +158,7 @@ const EN: Record<Word, string> = {
 
 // `both` is 「中文(English)」 for the labels the Pane puts on tabs, folds and
 // TODO states; the footer's own forms are spelled out, and any other word is
-// the Chinese, as the band and the TUI have no room for two languages.
+// the Chinese (summary.* is one compact line, so it stays Chinese only), as the band and the TUI have no room for two languages.
 const JOINED = /^(tab|fold|todo)\./
 const BOTH_OWN: Partial<Record<Word, string>> = {
   'foot.station': '開啟(Open) station',
@@ -166,7 +166,7 @@ const BOTH_OWN: Partial<Record<Word, string>> = {
   'foot.lang': '換語言(Lang)：雙語→中',
 }
 const BOTH = Object.fromEntries(
-  (Object.keys(ZH) as Word[]).map((k) => [k, BOTH_OWN[k] ?? (JOINED.test(k) ? `${ZH[k]}(${EN[k]})` : ZH[k])]),
+  (Object.keys(ZH) as Word[]).map((k) => [k, BOTH_OWN[k] ?? (JOINED.test(k) && ZH[k] !== EN[k] ? `${ZH[k]}(${EN[k]})` : ZH[k])]),
 ) as Record<Word, string>
 
 export const STRINGS: Record<Lang, Record<Word, string>> = { zh: ZH, en: EN, both: BOTH }

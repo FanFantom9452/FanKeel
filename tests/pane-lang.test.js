@@ -17,7 +17,8 @@ test('every word has both languages, the English carries no CJK, and both carry 
     assert.deepEqual(Object.keys(STRINGS.en).sort(), Object.keys(STRINGS.zh).sort());
     const vars = (s) => (s.match(/\{\w+\}/g) || []).sort();
     for (const k of Object.keys(STRINGS.zh)) {
-        if (k !== 'foot.lang') assert.doesNotMatch(STRINGS.en[k], CJK, k);
+        if (k === 'foot.lang') assert.equal(STRINGS.en[k], 'Lang: EN→雙語');
+        else assert.doesNotMatch(STRINGS.en[k], CJK, k);
         assert.deepEqual(vars(STRINGS.both[k]), vars(STRINGS.zh[k]), k);
         assert.deepEqual(vars(STRINGS.en[k]), vars(STRINGS.zh[k]), k);
     }
@@ -43,6 +44,10 @@ test('say both joins the Chinese and the English label, and the footer forms are
     assert.equal(say('zh', 'foot.lang'), '換語言：中→EN');
     assert.equal(say('en', 'foot.lang'), 'Lang: EN→雙語');
     assert.equal(say('both', 'foot.lang'), '換語言(Lang)：雙語→中');
+    assert.equal(say('both', 'tab.todo'), 'TODO');
+    assert.equal(say('zh', 'summary.agents', { n: 2 }), '代理 2');
+    assert.equal(say('zh', 'summary.shells', { n: 1 }), '背景終端 1');
+    assert.equal(say('zh', 'summary.todo', { n: 3 }), '待辦 3');
     assert.equal(say('both', 'foot.station'), '開啟(Open) station');
     assert.equal(say('both', 'band.here'), '本站');
 });

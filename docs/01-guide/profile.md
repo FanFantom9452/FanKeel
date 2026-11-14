@@ -56,7 +56,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `prompt.all`、`prompt.<站>` | 附在每一站（或某一站）規則最後的一句自訂 prompt | 一行文字 | 需要時才設 |
 | `model.lang` | 站 agent 寫報告與 gate 用的語言；不設就照 brief 的英文（舊名 language） | 一種語言的名稱，例如 繁體中文 | 不設 |
 | `ui.lang` | 監控站頁、面板與 band 的介面語言：zh 中文、en 英文；只讀機器層，在監控站右上角的地球切換；不設時站頁照瀏覽器、面板照中文 | `zh`、`en` | 不設 |
-| `pane.lang` | Pane 自己的語言：zh 中文、en 英文、both 中英並列；只讀機器層，按 Pane 頁尾的語言鈕（快捷鍵 `l`）切換；不設時照 `ui.lang`，`ui.lang` 也不設就是中文 | `zh`、`en`、`both` | 不設 |
+| `pane.lang` | 桌面側欄面板的介面語言：zh 中文、en 英文、both 雙語（中文(English)）；只讀機器層；不設時照 ui.lang | `zh`、`en`、`both` | 不設 |
 | `worktree` | 起任務時開自己的 git worktree（.fankeel/worktrees/<id 前 8 碼>，分支 fk/<id 前 8 碼>；session 已在 `.claude/worktrees/*` 的檢出裡就不開）：true 一律開，bounded 對 bounded 以上，architectural 只對 architectural | `true`、`false`、`bounded`、`architectural`；內建 `false` | 不設，維持內建 |
 | `init.skip` | 跳過首次使用的 init 整理；true 時 task.js start 不再印 onboard: 行 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `sensitive.mode` | commit 帶到 .fankeel/sensitive.txt 的詞時：warn 只提醒、block 擋下 | `warn`、`block`；內建 `warn` | 不設，維持內建 |

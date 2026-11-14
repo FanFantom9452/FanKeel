@@ -275,8 +275,10 @@ export function mainCalls(text: string): Calls {
   return { async, reports }
 }
 
-// usd: dollars; share: whole percent of the four's total, the shares summing to 100; reports: notification count.
-export type SpendCat = { usd: number; share: number; reports: number }
+// usd: dollars; share: whole percent of the four's total, the shares summing to 100, or null when the total is
+// $0 (every priced source cost nothing, so there is no whole to take a percent of); reports: notification count;
+// partial: an agent in the category is unpriced, so usd is a floor.
+export type SpendCat = { usd: number; share: number | null; reports: number; partial?: true }
 export type SpendCats = { main: SpendCat | null; foreground: SpendCat | null; background: SpendCat | null; workflow: SpendCat | null; total: number }
 
 // The four categories from the main session's spend, every subagent file's (workflow: true for one under
@@ -284,8 +286,10 @@ export type SpendCats = { main: SpendCat | null; foreground: SpendCat | null; ba
 // null, never 0, so the Pane can draw it as no data; the total is the four's sum.
 export function spendCats(main: Spend | null, agents: { id: string; spend: Spend | null; workflow: boolean }[], calls: Calls): SpendCats {
   const sums = { main: null as number | null, foreground: null as number | null, background: null as number | null, workflow: null as number | null }
+  const unpriced = new Set<keyof typeof sums>()
   const add = (k: keyof typeof sums, s: Spend | null): void => {
     if (s && s.usd !== null) sums[k] = (sums[k] ?? 0) + s.usd
+    else if (s) unpriced.add(k)
   }
   add('main', main)
   for (const a of agents) add(a.workflow ? 'workflow' : calls.async.get(a.id) === true ? 'background' : 'foreground', a.spend)
@@ -303,6 +307,7 @@ export function spendCats(main: Spend | null, agents: { id: string; spend: Spend
     }
   }
   const reports = { main: 0, foreground: 0, background: calls.reports.agent, workflow: calls.reports.workflow }
-  const cat = (k: keyof typeof sums, i: number): SpendCat | null => (sums[k] === null ? null : { usd: sums[k] as number, share: share[i], reports: reports[k] })
+  const cat = (k: keyof typeof sums, i: number): SpendCat | null =>
+    sums[k] === null ? null : { usd: sums[k] as number, share: total > 0 ? share[i] : null, reports: reports[k], ...(unpriced.has(k) ? { partial: true as const } : {}) }
   return { main: cat('main', 0), foreground: cat('foreground', 1), background: cat('background', 2), workflow: cat('workflow', 3), total: Math.round(total * 1e6) / 1e6 }
 }

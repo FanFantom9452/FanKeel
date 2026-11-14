@@ -163,12 +163,14 @@ test('agentTree takes the model and effort from the transcript before the prefix
 
 const sp = (usd) => ({ peak: 1, usd, written: 0 });
 const note = (id) => JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: `<task-notification><task-id>t</task-id><tool-use-id>${id}</tool-use-id></task-notification>` });
+const removed = (id) => JSON.stringify({ type: 'queue-operation', operation: 'remove', reason: 'absorbed_mid_turn', content: `<task-notification><task-id>t</task-id><tool-use-id>${id}</tool-use-id></task-notification>` });
+const dequeued = JSON.stringify({ type: 'queue-operation', operation: 'dequeue' });
 const call = (id, name) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name }] } });
 const result = (agentId, isAsync) => JSON.stringify({ type: 'user', toolUseResult: { agentId, isAsync } });
 
 test('mainCalls maps 3 task-notification enqueue lines to 2 Agent calls and 1 Workflow call', async () => {
     const { mainCalls } = await load();
-    const text = [call('t1', 'Agent'), call('t2', 'Agent'), call('t3', 'Workflow'), result('a1', true), result('a2', false), note('t1'), note('t2'), note('t3')].join('\n');
+    const text = [call('t1', 'Agent'), call('t2', 'Agent'), call('t3', 'Workflow'), result('a1', true), result('a2', false), note('t1'), note('t2'), note('t3'), removed('t1'), dequeued].join('\n');
     const c = mainCalls(text);
     assert.deepEqual(c.reports, { agent: 2, workflow: 1 });
     assert.deepEqual([...c.async], [['a1', true], ['a2', false]]);
@@ -192,4 +194,19 @@ test('spendCats: a category with no readable source is null, not 0', async () =>
     assert.equal(c.background, null);
     assert.equal(c.workflow, null);
     assert.deepEqual(c.main, { usd: 2, share: 100, reports: 0 });
+});
+
+test('spendCats: a $0 total gives every priced category a null share, not shares that miss 100', async () => {
+    const { spendCats, mainCalls } = await load();
+    const c = spendCats(sp(0), [{ id: 'x', spend: sp(0), workflow: false }], mainCalls(''));
+    assert.equal(c.total, 0);
+    assert.deepEqual([c.main.share, c.foreground.share], [null, null]);
+});
+
+test('spendCats: a category holding an unpriced agent next to priced ones is partial', async () => {
+    const { spendCats, mainCalls } = await load();
+    const c = spendCats(sp(1), [{ id: 'a', spend: sp(1), workflow: false }, { id: 'b', spend: sp(null), workflow: false }], mainCalls(''));
+    assert.equal(c.foreground.partial, true);
+    assert.equal(c.foreground.usd, 1);
+    assert.equal('partial' in c.main, false);
 });
