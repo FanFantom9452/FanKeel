@@ -370,3 +370,94 @@ test('another machine\'s platform without --dry-run or a runner is refused', () 
     assert.equal(r.code, 2);
     assert.match(r.text, /add --dry-run$/);
 });
+
+test('uninstall on win32 that schtasks denies fails and keeps the wrapper', onWindows, () => {
+    const dir = tmp('fankeel-stall-watch-');
+    fs.writeFileSync(path.join(dir, 'watch.cmd'), '@echo off\r\n');
+    const run = () => ({ status: 1, stdout: '', stderr: 'ERROR: Access is denied.\n' });
+    const r = watch('uninstall', { platform: 'win32', dir, run });
+    assert.equal(r.code, 1);
+    assert.match(r.text.split('\n').pop(), /^failed: schtasks \/Delete .* exited 1: ERROR: Access is denied\.$/);
+    assert.equal(fs.existsSync(path.join(dir, 'watch.cmd')), true);
+});
+
+test('uninstall on win32 when the task is gone ("cannot find the file") still removes the wrapper', onWindows, () => {
+    const dir = tmp('fankeel-stall-watch-');
+    fs.writeFileSync(path.join(dir, 'watch.cmd'), '@echo off\r\n');
+    const run = () => ({ status: 1, stdout: '', stderr: 'ERROR: The system cannot find the file specified.\n' });
+    const r = watch('uninstall', { platform: 'win32', dir, run });
+    assert.equal(r.code, 0, r.text);
+    assert.equal(fs.existsSync(path.join(dir, 'watch.cmd')), false);
+});
+
+const plistIn = (home) => path.posix.join(home, 'Library', 'LaunchAgents', 'dev.fankeel.stall.plist');
+
+test('launchd uninstall boots out the label and removes the plist', () => {
+    const home = tmp('fankeel-stall-home-');
+    fs.mkdirSync(path.dirname(plistIn(home)), { recursive: true });
+    fs.writeFileSync(plistIn(home), '<plist/>\n');
+    const run = fakeRun();
+    const r = watch('uninstall', { platform: 'darwin', home, uid: 501, dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.deepEqual(r.text.split('\n'), [
+        'run: launchctl bootout gui/501/dev.fankeel.stall',
+        'remove: ' + plistIn(home),
+        'watch: uninstalled (launchd)',
+    ]);
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args]), [['launchctl', 'bootout', 'gui/501/dev.fankeel.stall']]);
+    assert.equal(fs.existsSync(plistIn(home)), false);
+});
+
+test('launchd uninstall of a label not loaded still removes the plist; any other bootout failure keeps it', () => {
+    const home = tmp('fankeel-stall-home-');
+    fs.mkdirSync(path.dirname(plistIn(home)), { recursive: true });
+    fs.writeFileSync(plistIn(home), '<plist/>\n');
+    const denied = fakeRun({ 'launchctl bootout gui/501/dev.fankeel.stall': { status: 1, stderr: 'Boot-out failed: 1: Operation not permitted\n' } });
+    const bad = watch('uninstall', { platform: 'darwin', home, uid: 501, dir: tmp('fankeel-stall-watch-'), run: denied });
+    assert.equal(bad.code, 1);
+    assert.match(bad.text.split('\n').pop(), /^failed: launchctl bootout .* exited 1: Boot-out failed: 1: Operation not permitted$/);
+    assert.equal(fs.existsSync(plistIn(home)), true);
+
+    const gone = fakeRun({ 'launchctl bootout gui/501/dev.fankeel.stall': { status: 3, stderr: 'Boot-out failed: 3: No such process\n' } });
+    const ok = watch('uninstall', { platform: 'darwin', home, uid: 501, dir: tmp('fankeel-stall-watch-'), run: gone });
+    assert.equal(ok.code, 0, ok.text);
+    assert.equal(fs.existsSync(plistIn(home)), false);
+});
+
+test('launchd uninstall with no uid anywhere is refused', { skip: typeof process.getuid === 'function' }, () => {
+    const r = watch('uninstall', { platform: 'darwin', home: '/Users/u', env: {}, dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.equal(r.code, 1);
+    assert.match(r.text, /^error: no uid for launchctl/);
+});
+
+test('systemd uninstall with no user bus fails and keeps the units; a unit already gone still succeeds', () => {
+    const home = tmp('fankeel-stall-home-');
+    const unit = path.posix.join(home, '.config', 'systemd', 'user', 'fankeel-stall');
+    fs.mkdirSync(path.dirname(unit), { recursive: true });
+    fs.writeFileSync(unit + '.service', '[Service]\n');
+    fs.writeFileSync(unit + '.timer', '[Timer]\n');
+    const noBus = fakeRun({ 'systemctl --user disable --now fankeel-stall.timer': { status: 1, stderr: 'Failed to connect to bus: No medium found\n' } });
+    const bad = watch('uninstall', { platform: 'linux', systemd: true, home, dir: tmp('fankeel-stall-watch-'), run: noBus });
+    assert.equal(bad.code, 1);
+    assert.match(bad.text.split('\n').pop(), /^failed: systemctl --user disable .* exited 1: Failed to connect to bus: No medium found$/);
+    assert.equal(fs.existsSync(unit + '.service'), true);
+    assert.equal(fs.existsSync(unit + '.timer'), true);
+
+    const gone = fakeRun({ 'systemctl --user disable --now fankeel-stall.timer': { status: 1, stderr: 'Failed to disable unit: Unit file fankeel-stall.timer does not exist.\n' } });
+    const ok = watch('uninstall', { platform: 'linux', systemd: true, home, dir: tmp('fankeel-stall-watch-'), run: gone });
+    assert.equal(ok.code, 0, ok.text);
+    assert.equal(fs.existsSync(unit + '.service'), false);
+});
+
+test('the crontab line escapes % for cron and $ ` \\ " for sh inside the quoted repo path', () => {
+    const repo = '/w/50%$HOME`id`\\x"y';
+    const r = watch('install', { dryRun: true, platform: 'linux', systemd: false, home: '/home/u', repo, dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.ok(r.text.includes('snap --repo "/w/50\\%\\$HOME\\`id\\`\\\\x\\"y" # fankeel-stall'), r.text);
+});
+
+test('crontab uninstall with no crontab at all writes nothing', () => {
+    const run = fakeRun({ 'crontab -l': { status: 1, stderr: 'no crontab for u\n' } });
+    const r = watch('uninstall', { platform: 'linux', systemd: false, home: tmp('fankeel-stall-home-'), dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args]), [['crontab', '-l']]);
+});
