@@ -1020,6 +1020,8 @@ is corrected by the next one, not by rewriting this.
 | 95 — 設了 away／交棒之後，session 為什麼還是自己停下？怎樣讓它跑完又不掉品質 | [90-agent/judgements/2026-11-15-away-handover-self-stop.md](90-agent/judgements/2026-11-15-away-handover-self-stop.md) — *judged 2026-11-15, fable 5.2* |
 | 平行化之後，拆解得好不好、品質有沒有掉、成本是升還是降 | [90-agent/judgements/2026-11-15-parallel-split-quality-cost.md](90-agent/judgements/2026-11-15-parallel-split-quality-cost.md) — *judged 2026-11-15, fable 5.2* |
 | 96 — Trovara 的分支管理暴露了 fankeel skill 哪些缺陷 | [90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md](90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md) — *judged 2026-11-15, fable 5.2* |
+| 97 — Lauren Tan〈All Code Is Slop (Except Mine)〉：深度分析他的做法，並設計 fankeel 該取的那一件 | [90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md](90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md) — *judged 2026-11-15, fable 5.2* |
+| 98 — 重問：Lauren Tan〈All Code Is Slop〉每任務檢查聯鎖，帶使用者的回答與影片原檔 | [90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md](90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) — *judged 2026-11-15, fable 5.2* |
 
 ## The five scanners
 
