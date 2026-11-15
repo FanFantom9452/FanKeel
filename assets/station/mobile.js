@@ -30,7 +30,7 @@
             'pair.scan': '掃 QR', 'pair.whereType': '在桌機的 <b>設定</b> › <b>手機遠端</b> 看 8 位配對碼',
             'grp.ask': '等你答', 'grp.run': '在跑', 'grp.idle': '停下來', 'grp.gone': '停了但還在等你答',
             'st.ask': '等你答', 'st.held': '手機接著', 'st.run': '跑中', 'st.bg': '背景跑中 · {n}', 'st.idle': '閒置',
-            'home.go': '去答', 'home.left': '剩 {t}', 'st.away': '離開中', 'sc.away': '離開 {n} 分 · 代答 {s}', 'sc.stop': '停在 {k}：{c}', 'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
+            'home.go': '去答', 'home.left': '剩 {t}', 'st.away': '離開中', 'sc.away': '離開 {n} 分 · 代答 {s}', 'sc.stop': '停在 {k}：{c}', 'sc.stuck': '卡住：{w} · {r}', 'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
             'chat.back': '回 Session 清單', 'chat.log': '對話', 'chat.gone': '這個 session 不在了',
             'who.pc': '電腦', 'who.ph': '手機', 'who.ai': 'Claude',
             'chat.sent': '已送進 session', 'chat.shot': '傳來的圖片', 'chat.queued': '等這回合跑完就送進去', 'chat.work': 'Claude 正在做…',
@@ -118,7 +118,7 @@
             'pair.scan': 'Scan QR', 'pair.whereType': 'The 8-character code is under <b>Settings</b> › <b>Phone remote</b> on the desktop',
             'grp.ask': 'Needs you', 'grp.run': 'Running', 'grp.idle': 'Stopped', 'grp.gone': 'Stopped, still asking',
             'st.ask': 'Needs you', 'st.held': 'On phone', 'st.run': 'Running', 'st.bg': 'Background · {n}', 'st.idle': 'Idle',
-            'home.go': 'Answer', 'home.left': '{t} left', 'st.away': 'away', 'sc.away': 'away {n} min · passed {s}', 'sc.stop': 'stopped at {k}: {c}', 'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
+            'home.go': 'Answer', 'home.left': '{t} left', 'st.away': 'away', 'sc.away': 'away {n} min · passed {s}', 'sc.stop': 'stopped at {k}: {c}', 'sc.stuck': 'stuck: {w} · {r}', 'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
             'chat.back': 'Back to sessions', 'chat.log': 'Conversation', 'chat.gone': 'This session is gone',
             'who.pc': 'Desktop', 'who.ph': 'Phone', 'who.ai': 'Claude',
             'chat.sent': 'Sent to the session', 'chat.shot': 'Photo sent', 'chat.queued': 'Goes in when this turn ends', 'chat.work': 'Claude is working…',
@@ -675,6 +675,11 @@
         if (x.away) {
             more.push('<p class="sm-away">' + ic('clock') + '<span>' + esc(t('sc.away', { n: x.away.minutes, s: x.away.preanswered.length ? x.away.preanswered.join(' ') : '—' }))
                 + (x.away.stopped ? ' · ' + esc(t('sc.stop', { k: x.away.stopped.kind, c: x.away.stopped.command })) : '') + '</span></p>');
+            // away-stuck design §7: the newest stuck the user has not seen, one more line in the same style.
+            if (x.away.stuck) {
+                more.push('<p class="sm-away">' + ic('clock') + '<span>' + esc(t('sc.stuck', { w: x.away.stuck.why, r: x.away.stuck.run || '—' })
+                    + (x.away.stuck.more > 0 ? ' +' + x.away.stuck.more : '')) + '</span></p>');
+            }
         }
         if ((x.background || []).length) more.push(bgList(x.background, at));
         var held = !x.was && (x.state === 'holding' || x.attached) && num(x.holdUntil) && x.holdUntil > at;

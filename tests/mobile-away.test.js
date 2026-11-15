@@ -31,8 +31,49 @@ test('without away the chip is the state\'s own and no away line is drawn', () =
 
 test('both languages carry the three keys, and the stylesheet the two classes', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.js'), 'utf8');
-    for (const key of ['st.away', 'sc.away', 'sc.stop']) assert.equal((src.match(new RegExp("'" + key.replace('.', '\\.') + "':", 'g')) || []).length, 2, key);
+    for (const key of ['st.away', 'sc.away', 'sc.stop', 'sc.stuck']) assert.equal((src.match(new RegExp("'" + key.replace('.', '\\.') + "':", 'g')) || []).length, 2, key);
     const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.css'), 'utf8');
     assert.match(css, /\.st\.away\{/);
     assert.match(css, /\.sm-away\{/);
+});
+
+// away-stuck design §7: a handover alone is away on the phone too, and an
+// unseen stuck is one more sm-away line in the same block.
+const station = require('../lib/station.js');
+const mobile = require('../lib/mobile.js');
+const HANDED = new Date(NOW - 40 * 60e3).toISOString();
+
+test('awayFieldsOf: handoverAt as milliseconds, only the unseen stucks', () => {
+    const got = station.awayFieldsOf({
+        handoverAt: HANDED, preanswered: { 'plan→build': { label: 'Go' } },
+        stuck: [{ at: HANDED, why: '舊的', run: null, by: 'model', seen: HANDED }, { at: HANDED, why: '刪檔不在清單', run: 'git clean -fd', by: 'model' }],
+    });
+    assert.deepEqual(got, { leavingAt: null, handoverAt: NOW - 40 * 60e3, preanswered: ['plan→build'], stopped: null, stuck: [{ why: '刪檔不在清單', run: 'git clean -fd' }] });
+    assert.deepEqual(station.awayFieldsOf({}), { leavingAt: null, handoverAt: null, preanswered: [], stopped: null, stuck: [] });
+});
+
+test('a row with only handoverAt carries away, with the newest stuck and +N', () => {
+    const s = {
+        sessionId: 'h1', task: 't', stage: 'build', route: ['build'], state: 'live', updated: NOW - 60e3, stages: [], pending: null,
+        leavingAt: null, handoverAt: NOW - 40 * 60e3, preanswered: [], stopped: null,
+        stuck: [{ why: '刪檔不在清單', run: 'git clean -fd' }, { why: '推了 3 次沒有進展', run: null }],
+    };
+    const m = mobile.mobileModel({ registries: [{ root: '/w', profiles: {}, sessions: [s] }] }, NOW, 'h', new Set());
+    assert.deepEqual(m.tasks[0].away, { since: NOW - 40 * 60e3, minutes: 40, preanswered: [], stopped: null, stuck: { why: '推了 3 次沒有進展', run: null, more: 1 } });
+    const none = Object.assign({}, s, { stuck: [] });
+    const m2 = mobile.mobileModel({ registries: [{ root: '/w', profiles: {}, sessions: [none] }] }, NOW, 'h', new Set());
+    assert.equal('stuck' in m2.tasks[0].away, false, 'no unseen stuck: no key');
+    const here = Object.assign({}, s, { handoverAt: null });
+    assert.equal(mobile.mobileModel({ registries: [{ root: '/w', profiles: {}, sessions: [here] }] }, NOW, 'h', new Set()).tasks[0].away, null);
+});
+
+test('expanded, the away block has a second sm-away line saying the stuck', () => {
+    const away = { since: NOW - 40 * 60e3, minutes: 40, preanswered: [], stopped: null, stuck: { why: '刪檔不在清單', run: 'git clean -fd', more: 1 } };
+    const html = P.screen(home([task({ away })]), P.parseRoute('#/'), NOW, Object.assign({}, APP, { open: { 'sc:aaaaaaaa-1': true } }));
+    assert.equal((html.match(/class="sm-away"/g) || []).length, 2);
+    assert.match(html, /卡住：刪檔不在清單 · git clean -fd \+1/);
+    const bare = P.screen(home([task({ away: Object.assign({}, away, { stuck: { why: '推了 3 次', run: null, more: 0 } }) })]), P.parseRoute('#/'), NOW, Object.assign({}, APP, { open: { 'sc:aaaaaaaa-1': true } }));
+    assert.match(bare, /卡住：推了 3 次 · —</);
+    const plain = P.screen(home([task()]), P.parseRoute('#/'), NOW, Object.assign({}, APP, { open: { 'sc:aaaaaaaa-1': true } }));
+    assert.equal((plain.match(/class="sm-away"/g) || []).length, 1, 'no stuck: the one line as before');
 });
