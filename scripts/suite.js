@@ -64,6 +64,15 @@
 // minute, it prints `suite: no run at <sha8>` with exit 1. A stage agent that
 // starts the suite in the background blocks on this before it ends its turn,
 // because a background shell does not reliably wake it (2026-11-04).
+//   node scripts/suite.js --task-baseline --plan <f> [--root <dir>] [--tree <dir>]
+//   node scripts/suite.js --task <base>..<sha> --plan <f> --n <n> [--root <dir>] [--tree <dir>]
+// The `task` tier of .fankeel/suite.json (docs/90-agent/plans/2026-11-16-task-check-design.md
+// 做法 1, 3, 4) needs no session and takes no lock: every entry runs to the end
+// under lib/suite.js TASK_TIMEOUT_MS each. --task-baseline records where the
+// build starts; --task runs the entries the range touched, judges them against
+// that, adds lib/lenses.js suppressionsFor's verdict on the range's diff and
+// keeps the Run under <sha> in task-check.json beside the plan's ledger.
+// Exit: pass 0, red 1, usage 2; no task tier prints `task-check: no task tier`, exit 0.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -76,6 +85,9 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { readObject } = require('../lib/json.js');
 const { worktreeOf } = require('../lib/guard.js');
 const release = require('../lib/release.js');
+const { isRange } = require('../lib/ledger.js');
+const { parsePlan } = require('../lib/plantasks.js');
+const { suppressionsFor } = require('../lib/lenses.js');
 
 // The one line a waiting run prints: who holds the lock, where, since when and
 // how long ago its suite last printed — or, stuck, that the lock is dead and
@@ -399,11 +411,106 @@ function baselineRun(values, root, data, tree) {
     return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + red + ' — in ' + file, ok: true };
 }
 
+// --task and --task-baseline. A usage error exits 2, so a caller tells it from a red check.
+const usage = (text) => ({ text: 'suite: ' + text, ok: false, code: 2 });
+
+function gitOut(dir, args) {
+    try {
+        return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 256 * 1024 * 1024 });
+    } catch (e) {
+        return null;
+    }
+}
+
+// The plan, its tree (--tree, else the git top of the plan's directory), the
+// root its ledger is under (scripts/ledger.js's reading of --root), the task
+// tier and the record so far — or { stop }: a usage error, or no task tier.
+function taskSetup(values) {
+    if (typeof values.plan !== 'string' || !values.plan) return { stop: usage('--plan <file> is required with --task and --task-baseline.') };
+    const plan = path.resolve(values.plan);
+    if (!fs.existsSync(plan)) return { stop: usage('--plan ' + values.plan + ' does not exist') };
+    if (values.tree !== undefined && typeof values.tree !== 'string') return { stop: usage('--tree needs a directory.') };
+    if (values.root !== undefined && typeof values.root !== 'string') return { stop: usage('--root needs a directory.') };
+    const tree = values.tree ? path.resolve(values.tree) : (gitOut(path.dirname(plan), ['rev-parse', '--show-toplevel']) || '').trim();
+    if (!tree || !fs.existsSync(tree)) return { stop: usage(values.tree ? '--tree ' + values.tree + ' does not exist' : values.plan + ' is not inside a git repository — pass --tree <dir>') };
+    const decl = suite.declared(tree);
+    if (decl && decl.error) return { stop: usage(decl.error) };
+    if (!decl || !decl.task.length) return { stop: { text: 'task-check: no task tier', ok: true } };
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd() });
+    const rec = suite.readTaskCheck(root, values.plan);
+    if (rec && rec.unreadable) return { stop: usage(rec.unreadable + ' does not parse — delete it and run --task-baseline again') };
+    return { plan: values.plan, tree, root, entries: decl.task, rec };
+}
+
+const exitOf = (e) => (e.timeout ? 'timeout' : String(e.code));
+
+// Every git diff --task reads carries scripts/lenses.js's flags: plain
+// non-ASCII paths, a/ and b/ prefixes whatever diff.noprefix says, no color,
+// no external diff.
+const diffArgs = (range, ...more) => ['-c', 'core.quotepath=false', 'diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', ...more, range];
+
+// 做法 1: every entry once, before the first task's BASE, kept as the baseline.
+function taskBaseline(values) {
+    const s = taskSetup(values);
+    if (s.stop) return s.stop;
+    const sha = commitIn(s.tree, 'HEAD');
+    const timeout = suite.taskTimeout();
+    const entries = s.entries.map((e) => suite.runTaskEntry(s.tree, e, timeout));
+    suite.recordTaskBaseline(s.root, s.plan, { sha, at: new Date().toISOString(), entries });
+    const lines = entries.map((e) => 'baseline ' + e.dir + ': ' + e.run + ' — exit ' + exitOf(e) + ', ' + e.lines + ' lines, ' + e.ms + ' ms');
+    return { text: lines.concat(['task-check baseline: ' + entries.length + ' entries at ' + (sha ? sha.slice(0, 8) : 'no repo')]).join('\n'), ok: true };
+}
+
+// The paths the plan's Task <n> names under Modify and Test, `:a-b` dropped:
+// a check's settings file among them is no `config` block (做法 5). null with no such task.
+function namedFor(planText, n) {
+    const t = parsePlan(planText).tasks.find((x) => x.n === n);
+    return t ? t.modify.concat(t.test).map((p) => p.replace(/:\d+-\d+$/, '')) : null;
+}
+
+const blockLine = (h) => 'block ' + h.file + ':' + h.line + ' ' + h.kind + ' ' + (h.rule || '-') + ' — ' + (h.reason || '-');
+const listLine = (h) => 'list ' + h.file + ':' + h.line + ' ' + h.rule + ' — ' + h.reason;
+
+// 做法 3, 4: the entries <base>..<sha> touched, judged against the baseline,
+// with the diff's suppressions, recorded under the full <sha>.
+function taskCheck(values) {
+    if (typeof values.task !== 'string' || !isRange(values.task)) return usage('--task needs <base>..<sha>, each 7 to 40 hex.');
+    const n = Number(values.n);
+    if (!Number.isInteger(n) || n < 1) return usage('--n <n> is required with --task: the plan task the range is for.');
+    const s = taskSetup(values);
+    if (s.stop) return s.stop;
+    const named = namedFor(fs.readFileSync(path.resolve(s.plan), 'utf8'), n);
+    if (!named) return usage(s.plan + ' has no Task ' + n);
+    const sha = commitIn(s.tree, values.task.split('..')[1]);
+    if (!sha) return usage(values.task + ' is not a range of commits in ' + s.tree);
+    const names = gitOut(s.tree, diffArgs(values.task, '--name-only'));
+    const diff = gitOut(s.tree, diffArgs(values.task));
+    if (names === null || diff === null) return usage('git diff ' + values.task + ' failed in ' + s.tree);
+    const files = names.split(/\r?\n/).filter(Boolean);
+    const sup = suppressionsFor(diff, { named });
+    const run = suite.checkTask(s.tree, s.entries, { range: values.task, n, files, suppressions: sup, baseline: s.rec ? s.rec.baseline : null });
+    suite.recordTaskRun(s.root, s.plan, sha, run);
+    // Nothing applied and nothing to block: one line, the Run still kept.
+    if (run.entries.every((e) => e.verdict === 'skipped') && !sup.block.length) {
+        return { text: 'task-check: nothing to run', ok: true };
+    }
+    const out = run.entries.map((e) => (e.verdict === 'skipped'
+        ? 'skipped ' + e.dir + ': ' + e.run
+        : e.verdict + ' ' + e.dir + ': ' + e.run + ' — exit ' + exitOf(e) + ', ' + e.lines + ' lines' + (e.baseLines === null ? '' : ' (base ' + e.baseLines + ')')));
+    out.push(...sup.block.map(blockLine), ...sup.list.map(listLine));
+    out.push(...run.entries.filter((e) => e.verdict === 'held').map((e) => '起點就紅：' + e.dir + ': ' + e.run + '、' + e.baseLines + ' 行'));
+    out.push('task-check: ' + (run.ok ? 'pass' : 'red'));
+    if (!run.ok) out.push(run.tail);
+    return { text: out.join('\n'), ok: run.ok };
+}
+
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' }, concurrency: { type: 'string' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' }, concurrency: { type: 'string' }, 'task-baseline': { type: 'boolean' }, task: { type: 'string' }, plan: { type: 'string' }, n: { type: 'string' } },
     });
+    if (values['task-baseline']) return taskBaseline(values);
+    if (values.task !== undefined) return taskCheck(values);
     if (values.nightly) return nightly(values);
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
     if (values.tree !== undefined && typeof values.tree !== 'string') return { text: 'suite: --tree needs a directory.', ok: false };
