@@ -26,3 +26,57 @@ test('the band and the Pane say +1 beside the newest stop', async () => {
     const pane = awayBlock(entry, 80, NOW, 'en').map((r) => JSON.stringify(r)).join('\n');
     assert.match(pane, /stopped at push: git push origin main \+1/);
 });
+
+// away-stuck design §7: a handover alone is away too, and an unseen stuck is
+// one more row of the away block — the newest, with +N for the rest.
+const HANDED = new Date(NOW - 30 * 60000).toISOString();
+const STUCKS = [
+    { at: HANDED, why: '舊的', run: null, by: 'model', seen: HANDED },
+    { at: HANDED, why: '刪檔不在清單', run: 'git clean -fd', by: 'model' },
+    { at: HANDED, why: '交棒中推了 3 次沒有進展', run: null, by: 'stop' },
+];
+
+test('awaySince: leavingAt first, then handoverAt, else nothing', async () => {
+    const { awaySince } = await import('../hooks/pane-status.ts');
+    assert.equal(awaySince({ leavingAt: NOW - 1000, handoverAt: HANDED }), NOW - 1000);
+    assert.equal(awaySince({ handoverAt: HANDED }), NOW - 30 * 60000);
+    assert.equal(awaySince({ handoverAt: 'not a date' }), undefined);
+    assert.equal(awaySince({}), undefined);
+});
+
+test('unseenStuck: only the ones without seen, in order', async () => {
+    const { unseenStuck } = await import('../hooks/pane-status.ts');
+    assert.deepEqual(unseenStuck({ stuck: STUCKS }), [{ why: '刪檔不在清單', run: 'git clean -fd' }, { why: '交棒中推了 3 次沒有進展', run: null }]);
+    assert.deepEqual(unseenStuck({}), []);
+    assert.deepEqual(unseenStuck({ stuck: 'x' }), []);
+});
+
+test('a handover alone draws the away block, and the newest unseen stuck its own row', async () => {
+    const { awayBlock } = await import('../hooks/pane-status.ts');
+    const entry = { handoverAt: HANDED, preanswered: {}, stuck: STUCKS };
+    const zh = awayBlock(entry, 80, NOW, 'zh').map((r) => JSON.stringify(r)).join('\n');
+    assert.match(zh, /離開中 30 分/);
+    assert.match(zh, /卡住：交棒中推了 3 次沒有進展 · — \+1/);
+    const en = awayBlock(entry, 80, NOW, 'en').map((r) => JSON.stringify(r)).join('\n');
+    assert.match(en, /stuck: 交棒中推了 3 次沒有進展 · — \+1/);
+    const one = awayBlock({ handoverAt: HANDED, preanswered: {}, stuck: STUCKS.slice(0, 2) }, 80, NOW, 'zh').map((r) => JSON.stringify(r)).join('\n');
+    assert.match(one, /卡住：刪檔不在清單 · git clean -fd"/);
+});
+
+test('every stuck seen, or none at all: no stuck row', async () => {
+    const { awayBlock } = await import('../hooks/pane-status.ts');
+    const seen = awayBlock({ handoverAt: HANDED, preanswered: {}, stuck: STUCKS.slice(0, 1) }, 80, NOW, 'zh');
+    assert.ok(seen.length >= 2, 'the away block is drawn');
+    assert.ok(!seen.some((r) => JSON.stringify(r).includes('卡住')));
+    assert.deepEqual(awayBlock({ preanswered: {}, stuck: STUCKS }, 80, NOW, 'zh'), [], 'not away: no block at all');
+});
+
+test('paneRecord: a handover alone is an away record dated from handoverAt', async () => {
+    globalThis.h = globalThis.h || ((tag, props, ...children) => ({ tag, props: props || {}, children: children.flat() }));
+    const { paneRecord } = await import('../hooks/pane.ts');
+    const entry = { task: 'pane task', stage: 'build', active: true, route: ['plan', 'build', 'land'], started: HANDED, claims: [],
+        handoverAt: HANDED, preanswered: {}, stuck: STUCKS };
+    const rec = paneRecord({ id: 'abcdef12-0000-4000-8000-000000000001', entry, others: [], plan: null, cols: 30, room: 3, now: NOW, folded: {} }, NOW);
+    assert.deepEqual(rec.away, { since: NOW - 30 * 60000, passed: [], stopped: [] });
+    assert.ok(rec.rows.some((r) => r.block === 'away' && r.text.includes('卡住：')), 'the stuck row is in the record');
+});

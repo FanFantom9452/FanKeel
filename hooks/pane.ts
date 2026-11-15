@@ -1,6 +1,6 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks, TABS } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, TABS, awaySince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
@@ -219,9 +219,10 @@ export function paneFile(root: string, id: string): string {
 export function paneRecord(input: StatusInput, at: number): PaneRecord {
   const rows = statusRows({ ...input, cols: PANE_COLS, room: Number.MAX_SAFE_INTEGER, folded: {} })
   const entry = input.entry
-  const since = entry ? entry.leavingAt : undefined
+  // away-stuck design §7: a handover alone is away too (hooks/pane-status.ts awaySince).
+  const since = entry ? awaySince(entry) : undefined
   let away: PaneRecord['away'] = null
-  if (entry && typeof since === 'number' && Number.isFinite(since)) {
+  if (entry && since !== undefined) {
     const pre = entry.preanswered
     const passed = pre && typeof pre === 'object' && !Array.isArray(pre) ? Object.keys(pre as Record<string, unknown>) : []
     // hooks/pane-band.ts lastStopped's reading: a list now, an older record one object.

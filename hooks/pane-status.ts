@@ -489,12 +489,37 @@ const DROP = ['todo', 'notes', 'shells', 'agents', 'tasks']
 // The blocks that are alarms, not sections: every row of one keeps its rail.
 const ALARMS = ['clash', 'away']
 
+// away-stuck design §7: away is leavingAt (the user said 要離開, a number) or
+// handoverAt (option one of the handover gate, an ISO string), leavingAt first.
+export function awaySince(entry: Entry): number | undefined {
+  const left = entry.leavingAt
+  if (typeof left === 'number' && Number.isFinite(left)) return left
+  const handed = typeof entry.handoverAt === 'string' ? Date.parse(entry.handoverAt) : NaN
+  return Number.isFinite(handed) ? handed : undefined
+}
+
+// lib/registry.js unseenStuck's reading, written here because the mod cannot
+// require lib/: the stuck entries with no `seen`, in the order they were added.
+export function unseenStuck(entry: Entry): { why: string; run: string | null }[] {
+  const raw: unknown[] = Array.isArray(entry.stuck) ? entry.stuck : []
+  return raw
+    .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object' && !('seen' in (s as object)) && typeof (s as Record<string, unknown>).why === 'string')
+    .map((s) => ({ why: String(s.why), run: typeof s.run === 'string' && s.run ? s.run : null }))
+}
+
+// The stuck row's words. hooks/pane-lang.ts is not this change's to edit, so
+// the two languages sit here; `both` draws the Chinese, as pane-lang does for
+// every word that is not a tab, fold or TODO state.
+const STUCK_WORDS = { zh: '卡住：{w} · {r}', en: 'stuck: {w} · {r}' }
+const stuckWords = (lang: Lang | undefined, w: string, r: string): string =>
+  (lang === 'en' ? STUCK_WORDS.en : STUCK_WORDS.zh).replace('{w}', () => w).replace('{r}', () => r)
+
 // docs/03-decisions/2026-11-05-away-entrance.md: three rows for someone who just
 // came back — how long they were away, which gates passed on their pre-answers,
 // and the hard stop that waits. An alarm: its rail on every row, never dropped.
 export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang): Row[] {
-  const since = entry.leavingAt
-  if (typeof since !== 'number' || !Number.isFinite(since)) return []
+  const since = awaySince(entry)
+  if (since === undefined) return []
   const marks = Object.keys(record(entry.preanswered))
   const stopped = lastStopped(entry.stopped)
   const rows: Row[] = [row('away', title('away', say(lang, 'status.away', { n: mins(now - since) })))]
@@ -505,6 +530,10 @@ export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang)
   }
   rows.push(row('away', cutRow(`· ${say(lang, 'status.passed', { s: marks.length ? marks.join(' ') : '—' })}`, { color: GUARD })))
   if (stopped && typeof stopped.kind === 'string') rows.push(row('away', cutRow(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') + (stopped.more > 0 ? ` +${stopped.more}` : '') })}`, { color: GUARD, bold: true })))
+  // away-stuck design §7: the newest stuck the user has not seen, +N for the rest.
+  const stuck = unseenStuck(entry)
+  const last = stuck[stuck.length - 1]
+  if (last) rows.push(row('away', cutRow(`· ${stuckWords(lang, last.why, last.run ?? '—')}${stuck.length > 1 ? ` +${stuck.length - 1}` : ''}`, { color: FLAG, bold: true })))
   return rows
 }
 
