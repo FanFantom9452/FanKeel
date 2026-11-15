@@ -598,6 +598,28 @@ test('paneParts passes input.lang to the route graph: en draws no Chinese, zh an
     assert.match(svgOf({}), CJK);
 });
 
+test('paneParts draws the route ring when the main row closes the task block, and keeps the main row as rows under it', async () => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    const main = { model: 'opus 5.5', effort: 'medium', spend: { peak: 78000, usd: 0.5, written: 1000 } };
+    const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, main };
+    const rows = statusRows(input);
+    // hooks/pane-status.ts puts the main row last in the task block, under the route rows.
+    const task = rows.filter((r) => r.block === 'task' && r.segs.length);
+    assert.match(task[task.length - 1].segs.map((s) => s.text).join(''), /主對話 · opus 5\.5/);
+    for (const client of [false, true]) {
+        const parts = paneParts(input, rows, { client });
+        const at = parts.findIndex((p) => 'source' in p && p.alt.startsWith('survey'));
+        assert.ok(at >= 0, `client ${client}: no route ring`);
+        assert.equal(parts[at].alt, 'survey › design › plan › build › verify\nland');
+        // The ring keeps its still scan line for reduced motion.
+        assert.match(parts[at].source, /<g class="ro-still" display="none">/);
+        const next = parts[at + 1];
+        assert.ok(next && 'rows' in next, `client ${client}: nothing under the ring`);
+        assert.match(next.rows[0].segs.map((s) => s.text).join(''), /主對話 · opus 5\.5/);
+    }
+});
+
 test('the band Svg ctx follows the TokenBar tier of the window', async () => {
     const { bandRow2Svg } = await load('pane-svg');
     const row = (ctx) => bandRow2Svg(bandInput({ context: ctx, limits: [], others: [] }));

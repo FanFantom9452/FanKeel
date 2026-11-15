@@ -858,7 +858,7 @@ export function tabAt(x: number, y: number, cols: number, lang?: Lang): number |
 // An Svg with `hits` is `cells` rows tall and carries a Client hit layer named `id` (hooks/pane.ts).
 export type Part = { rows: Row[] } | { source: string; alt: string; isInteractive?: boolean; id?: string; cells?: number; hits?: Hit[] }
 
-// The desktop Pane from the rows statusRows drew for the same input. The route rows and the clash become one Svg
+// The desktop Pane from the rows statusRows drew for the same input. The route rows, wherever they sit in the task block, and the clash become one Svg
 // each, whose alt is those rows' text. Where the engine has a Client (`client`), the heads, the agents, the
 // overview's counts and the foot's buttons are Svg too, those that take a press with their hits, and the spend
 // (`spend`, hooks/pane-agents.ts spendCats) is drawn above the overview's foot and the agents tab's lists. A
@@ -927,13 +927,25 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     }
     const rest = head(body[0], true) ? body.slice(1) : body
     if (name === 'task') {
-      // The route rows end the block: each holds only station names and ` › `.
+      // The route rows sit right under the route's fold head, wherever that head is in the block: the main row
+      // (hooks/pane-status.ts mainRow) comes after them. Each holds only station names and ` › `.
       const route = list(entry.route)
       const isRoute = (r: Row): boolean => r.segs.length > 1 && r.segs.slice(1).every((seg) => route.includes(seg.text) || seg.text === ' › ')
-      let from = rest.length
-      while (from > 0 && isRoute(rest[from - 1])) from--
+      const top = rest.findIndex((r) => r.segs[1]?.press === 'fold' && r.segs[1]?.fold === 'route')
+      let from = top + 1
+      let to = from
+      if (top >= 0) {
+        while (to < rest.length && isRoute(rest[to])) to++
+      } else {
+        // Rows with no route head, as a caller may hand them: the last run of route rows in the block.
+        to = rest.length
+        while (to > 0 && !isRoute(rest[to - 1])) to--
+        from = to
+        while (from > 0 && isRoute(rest[from - 1])) from--
+      }
       for (const r of rest.slice(0, from)) if (!head(r, false)) keep([r])
-      draw(routeSvg(entry, now, cols, lang), rest.slice(from))
+      draw(routeSvg(entry, now, cols, lang), rest.slice(from, to))
+      for (const r of rest.slice(to)) if (!head(r, false)) keep([r])
     } else if (name === 'clash') draw(clashSvg(entry, input.others, now, cols), rest)
     else if (name === 'agents' && client) draw(agentsSvg(rest, cols), rest)
     else if (name === 'summary' && client) {
