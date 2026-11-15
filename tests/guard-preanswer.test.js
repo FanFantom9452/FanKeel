@@ -149,3 +149,70 @@ test('the ask opens with STOP_PREFIX, and nothing is recorded without a pre-answ
     const data = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
     assert.equal(data.stopped, undefined);
 });
+
+// docs/90-agent/plans/2026-11-16-away-stuck-design.md §3: after the handover the
+// deletions the user approved (preanswer.deletes) run; any other one stays queued.
+const HANDED = '2026-11-16T00:00:00.000Z';
+function handed(deletes) {
+    return { handoverAt: HANDED, preanswer: Object.assign({}, PRE.preanswer, { deletes }) };
+}
+
+test('after the handover a listed deletion runs and an unlisted one stays queued', () => {
+    const { preanswerHit } = require('../lib/guard.js');
+    const data = handed(['src/old.js']);
+    assert.equal(preanswerHit(data, 'rm src/old.js'), null);
+    assert.equal(preanswerHit(data, 'rm -f ./src/old.js'), null);
+    assert.equal(preanswerHit(data, 'git rm src/old.js'), null);
+    assert.equal(preanswerHit(data, 'Remove-Item -Force src/old.js'), null);
+    assert.equal(preanswerHit(data, 'rm src/other.js'), 'delete');
+    assert.equal(preanswerHit(data, 'rm -rf src'), 'delete');
+    assert.equal(preanswerHit(data, 'rm src/*.js'), 'delete');
+    assert.equal(preanswerHit(data, 'rm src/old.js.bak'), 'delete');
+    assert.equal(preanswerHit(data, 'rm src/old.js src/other.js'), 'delete');
+    assert.equal(preanswerHit(data, 'rm src/old.js && rm src/other.js'), 'delete');
+    assert.equal(preanswerHit(data, 'rm src/old.js && git push origin main'), 'push');
+});
+
+test('a listed directory covers itself and nothing under it', () => {
+    const { preanswerHit } = require('../lib/guard.js');
+    const data = handed(['src']);
+    assert.equal(preanswerHit(data, 'rm -rf src'), null);
+    assert.equal(preanswerHit(data, 'rm src/old.js'), 'delete');
+});
+
+test('the list is read only while handed over, and a bad entry excuses nothing', () => {
+    const { preanswerHit } = require('../lib/guard.js');
+    const bare = { preanswer: Object.assign({}, PRE.preanswer, { deletes: ['src/old.js'] }) };
+    assert.equal(preanswerHit(bare, 'rm src/old.js'), 'delete');
+    assert.equal(preanswerHit({ handoverAt: HANDED, preanswer: PRE.preanswer }, 'rm src/old.js'), 'delete');
+    assert.equal(preanswerHit(handed('src/old.js'), 'rm src/old.js'), 'delete');
+    const bad = handed(['src/*.js', '../x.js', '/etc/x', '', 7, '.fankeel/sessions/' + MINE + '.json', '.git/index.lock']);
+    assert.equal(preanswerHit(bad, 'rm src/*.js'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm ../x.js'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm /etc/x'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm .fankeel/sessions/' + MINE + '.json'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm .git/index.lock'), 'delete');
+});
+
+test('a stop rule for delete still beats the list', () => {
+    const { preanswerHit } = require('../lib/guard.js');
+    assert.equal(preanswerHit(handed(['src/old.js']), 'rm src/old.js', undefined, ['stop delete old\\.js']), 'delete');
+});
+
+test('preanswer.deletes sits in the session record the rules stop protects', () => {
+    const { preanswerFileStop, HANDOVER_PREFIX } = require('../lib/guard.js');
+    const why = preanswerFileStop(handed(['src/old.js']), path.join('.fankeel', 'sessions', MINE + '.json'));
+    assert.ok(why && why.startsWith(HANDOVER_PREFIX), why);
+    assert.match(why, /`rules`/);
+});
+
+test('through the hook, a listed deletion is not queued and an unlisted one is', () => {
+    const root = seed(handed(['src/old.js']));
+    const listed = shell(root, 'rm src/old.js').hookSpecificOutput || {};
+    assert.notEqual(listed.permissionDecision, 'deny');
+    const record = () => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
+    assert.equal(registry.stoppedOf(record()).length, 0);
+    const other = shell(root, 'rm src/other.js').hookSpecificOutput;
+    assert.equal(other.permissionDecision, 'deny');
+    assert.equal(registry.stoppedOf(record()).slice(-1)[0].kind, 'delete');
+});
