@@ -22,6 +22,7 @@ const ZH = {
   'status.away': '離開中 {n} 分',
   'status.passed': '代答過：{s}',
   'status.stopped': '停在 {k}：{c}',
+  'status.stuck': '卡住：{w} · {r}',
   // hooks/pane-svg.ts, the Desktop band and the Pane's route
   'svg.gate': 'gate 在等',
   'svg.secs': '{n} 秒',
@@ -124,6 +125,7 @@ const EN: Record<Word, string> = {
     'status.away': 'away {n} min',
     'status.passed': 'passed: {s}',
     'status.stopped': 'stopped at {k}: {c}',
+    'status.stuck': 'stuck: {w} · {r}',
     'svg.gate': 'gate waiting',
     'svg.secs': '{n}s',
     'route.min': '{n}m',

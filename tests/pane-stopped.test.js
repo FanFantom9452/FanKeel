@@ -80,3 +80,10 @@ test('paneRecord: a handover alone is an away record dated from handoverAt', asy
     assert.deepEqual(rec.away, { since: NOW - 30 * 60000, passed: [], stopped: [] });
     assert.ok(rec.rows.some((r) => r.block === 'away' && r.text.includes('卡住：')), 'the stuck row is in the record');
 });
+
+test('awaySegs: a handover alone yields the band away group', async () => {
+    const { awaySegs } = await import('../hooks/pane-band.ts');
+    const band = awaySegs({ handoverAt: HANDED, preanswered: {} }, NOW, 'en').map((s) => s.text).join(' ');
+    assert.match(band, /away 30/);
+    assert.deepEqual(awaySegs({ preanswered: {} }, NOW, 'en'), []);
+});

@@ -35,6 +35,14 @@ test('say is Chinese unless the language is en, with {vars} filled', async () =>
     assert.equal(say('en', 'status.close', { id: 'abcdef12' }), 'abcdef12 · /fankeel-panel to close');
 });
 
+test('status.stuck: zh and both say 卡住, en says stuck', async () => {
+    const { say } = await load();
+    const v = { w: 'why', r: 'run' };
+    assert.equal(say('zh', 'status.stuck', v), '卡住：why · run');
+    assert.equal(say('both', 'status.stuck', v), '卡住：why · run');
+    assert.equal(say('en', 'status.stuck', v), 'stuck: why · run');
+});
+
 test('say both joins the Chinese and the English label, and the footer forms are spelled out', async () => {
     const { say } = await load();
     assert.equal(say('both', 'tab.agents'), '代理(Agents)');

@@ -115,9 +115,19 @@ export function lastStopped(v: unknown): { kind?: unknown; command?: unknown; mo
 // (stopped, hooks/guard.js). After the gate group, and the first group dropped
 // when the row does not fit: the Pane and the phone say the same three things.
 const STOPPED_COLS = 40
+
+// away-stuck design §7: away is leavingAt (the user said 要離開, a number) or
+// handoverAt (option one of the handover gate, an ISO string), leavingAt first.
+export function awaySince(entry: Entry): number | undefined {
+  const left = entry.leavingAt
+  if (typeof left === 'number' && Number.isFinite(left)) return left
+  const handed = typeof entry.handoverAt === 'string' ? Date.parse(entry.handoverAt) : NaN
+  return Number.isFinite(handed) ? handed : undefined
+}
+
 export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
-  const since = entry.leavingAt
-  if (typeof since !== 'number' || !Number.isFinite(since)) return []
+  const since = awaySince(entry)
+  if (since === undefined) return []
   const marks = entry.preanswered && typeof entry.preanswered === 'object' ? Object.keys(entry.preanswered as Record<string, unknown>) : []
   const stopped = lastStopped(entry.stopped)
   const segs: Seg[] = [{ text: say(lang, 'band.away', { n: minutes(now - since) }), backgroundColor: GUARD, color: INK, bold: true, gap: 2 }]

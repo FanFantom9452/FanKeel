@@ -3,7 +3,7 @@
 // it under plain node. What each block holds is
 // docs/90-agent/plans/2026-10-12-pane-band-design.md section 3.
 
-import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped } from './pane-band.ts'
+import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped, awaySince } from './pane-band.ts'
 import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
 import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode, Spend } from './pane-agents.ts'
@@ -13,7 +13,7 @@ import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
-export { str, list, width, cut, WIDE }
+export { str, list, width, cut, WIDE, awaySince }
 
 export type Entry = Record<string, unknown>
 export type Other = { id: string; entry: Entry }
@@ -489,15 +489,6 @@ const DROP = ['todo', 'notes', 'shells', 'agents', 'tasks']
 // The blocks that are alarms, not sections: every row of one keeps its rail.
 const ALARMS = ['clash', 'away']
 
-// away-stuck design §7: away is leavingAt (the user said 要離開, a number) or
-// handoverAt (option one of the handover gate, an ISO string), leavingAt first.
-export function awaySince(entry: Entry): number | undefined {
-  const left = entry.leavingAt
-  if (typeof left === 'number' && Number.isFinite(left)) return left
-  const handed = typeof entry.handoverAt === 'string' ? Date.parse(entry.handoverAt) : NaN
-  return Number.isFinite(handed) ? handed : undefined
-}
-
 // lib/registry.js unseenStuck's reading, written here because the mod cannot
 // require lib/: the stuck entries with no `seen`, in the order they were added.
 export function unseenStuck(entry: Entry): { why: string; run: string | null }[] {
@@ -506,13 +497,6 @@ export function unseenStuck(entry: Entry): { why: string; run: string | null }[]
     .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object' && !('seen' in (s as object)) && typeof (s as Record<string, unknown>).why === 'string')
     .map((s) => ({ why: String(s.why), run: typeof s.run === 'string' && s.run ? s.run : null }))
 }
-
-// The stuck row's words. hooks/pane-lang.ts is not this change's to edit, so
-// the two languages sit here; `both` draws the Chinese, as pane-lang does for
-// every word that is not a tab, fold or TODO state.
-const STUCK_WORDS = { zh: '卡住：{w} · {r}', en: 'stuck: {w} · {r}' }
-const stuckWords = (lang: Lang | undefined, w: string, r: string): string =>
-  (lang === 'en' ? STUCK_WORDS.en : STUCK_WORDS.zh).replace('{w}', () => w).replace('{r}', () => r)
 
 // docs/03-decisions/2026-11-05-away-entrance.md: three rows for someone who just
 // came back — how long they were away, which gates passed on their pre-answers,
@@ -533,7 +517,7 @@ export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang)
   // away-stuck design §7: the newest stuck the user has not seen, +N for the rest.
   const stuck = unseenStuck(entry)
   const last = stuck[stuck.length - 1]
-  if (last) rows.push(row('away', cutRow(`· ${stuckWords(lang, last.why, last.run ?? '—')}${stuck.length > 1 ? ` +${stuck.length - 1}` : ''}`, { color: FLAG, bold: true })))
+  if (last) rows.push(row('away', cutRow(`· ${say(lang, 'status.stuck', { w: last.why, r: last.run ?? '—' })}${stuck.length > 1 ? ` +${stuck.length - 1}` : ''}`, { color: FLAG, bold: true })))
   return rows
 }
 
