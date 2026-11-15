@@ -11,6 +11,7 @@ source_of_truth: generated-by scripts/seen.js
 
 | 來源 | 第一次看 | 最近一次看 | 看到哪版 | 結論一句 | 備註 | 紀錄 |
 |---|---|---|---|---|---|---|
+| [talk:all-code-is-slop-lauren-tan-spacexsi](https://github.com/talk:all-code-is-slop-lauren-tan-spacexsi) | 2026-11-15 | 2026-11-15 |  | 候選 A 的改版，只做這一件——「任務交件聯鎖」：專案在 `.fankeel/suite.json` 多宣告一層每任務檢查（lint、型別、邊界測試、自寫的禁用寫法腳本），build 每個任務提交後、派 reviewer 之前由程式跑；紅了不派 reviewer、輸出直接退回 implementer，`ledger.… |  | [2026-11-15](../judgements/2026-11-15-all-code-is-slop-pyramid.md) |
 | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | 2026-11-13 | 2026-11-13 | 4dd9683 | D（混合）— `GoogleChrome/modern-web-guidance` 當「裝在旁邊」的外部知識庫，不抄進來；`openai/codex-security`、`shadcn/improve`、`meta/astryx` 各借具名的小招，不採用成品；`TheAlgorithms/Java` 不理。建議順序：… |  | [2026-11-13](../judgements/2026-11-13-video-five-repos.md) |
 | [h4ckf0r0day/obscura](https://github.com/h4ckf0r0day/obscura) | 2026-11-13 | 2026-11-13 |  | 不換工具：Playwright＋Chromium 照用（E 為底，加 C、D 裡有實測支持的部分）；依序 ①現在就把 fankeel 全套件並行上限設 16，多組 agent 測 Trovara 時排隊 ②fankeel patch：套件減半改看全機、大核心機器給預設上限 ③fankeel minor：全機名額，re… |  | [2026-11-13](../judgements/2026-11-13-playwright-alternatives.md) |
 | [meta/astryx](https://github.com/meta/astryx) | 2026-11-13 | 2026-11-13 | 55e6666 | D（混合）— `GoogleChrome/modern-web-guidance` 當「裝在旁邊」的外部知識庫，不抄進來；`openai/codex-security`、`shadcn/improve`、`meta/astryx` 各借具名的小招，不採用成品；`TheAlgorithms/Java` 不理。建議順序：… |  | [2026-11-13](../judgements/2026-11-13-video-five-repos.md) |
@@ -39,6 +40,7 @@ source_of_truth: generated-by scripts/seen.js
 
 | 來源 | 第一次看 | 最近一次看 | 看到哪版 | 結論一句 | 備註 | 紀錄 |
 |---|---|---|---|---|---|---|
+| [youtube.com/watch?v=O_zcc6Xl12g](https://youtube.com/watch?v=O_zcc6Xl12g) | 2026-11-15 | 2026-11-15 |  | 維持第一份判決的「任務交件聯鎖」，並把兩題定掉。(1) 擋：`.fankeel/suite.json` 的 `task` 層在每個任務提交後、派 reviewer 前由程式跑，只跑 `dir` 被改到的項目；起點是綠、任務後變紅就不派 reviewer、退回 implementer，`ledger.js comple… |  | [2026-11-15](../judgements/2026-11-15-all-code-is-slop-rejudge.md) |
 | [youtube.com/watch?v=ZZ19zhYnDKY](https://youtube.com/watch?v=ZZ19zhYnDKY) | 2026-11-13 | 2026-11-13 |  | 先做「reader 回報的引用由程式逐字核對」——把 `lib/refs.js` 既有的 path:line＋引句比對接到 reader 回報上，並讓每條引用帶讀檔當下的 commit；另兩個缺口（land 步驟紀錄、判決修正記號）開待辦排後。 | 只讀了使用者貼的第三方摘要，沒看原片（AI Engineer Code Summit 2026 直播） | [2026-11-13](../judgements/2026-11-13-ai-engineer-summit-2026.md) |
 | [tiktok.com/@janm_ux/video/7702490324710542614](https://tiktok.com/@janm_ux/video/7702490324710542614) | 2026-11-08 | 2026-11-10 |  | D（混用制）— 專案性質在使用者地圖 `users.md` 宣告一次（`nature:` 取 tool／saas／app／landing，可多個），由 `lib/designtraits.js` 讀；載入＝通用底線（新 `universal.md`，一律載）＋ surface 檔（operate→`operate.m… | 抓取 2026-11-08；一支影片，介紹三個 Claude 設計 skill；短網址 vt.tiktok.com/ZSpN3Uqeb | [2026-11-10](../judgements/2026-11-10-tiktok-ux-by-project-type.md)、[2026-11-08](../judgements/2026-11-08-janm-ux-design-skills.md) |
 | 講座 A〈AI 辅助软体工程与系统架构开发经验分享〉（2026-11-09） | 2026-11-10 | 2026-11-10 |  | A（收窄版）——只借「封存前把這次變動的承諾併回現行文件」這一個動作：`scripts/archive.js` 封存 design 頁之前，每條編號承諾都要指到一份現行頁、一個具名測試，或寫明放棄，否則不封存；動手前先量 20 份封存 design，缺口不到一成就不做。成功準則（可以失敗）：一份缺指標的 design… |  | [2026-11-10](../judgements/2026-11-10-sdlc-lectures-vs-fankeel.md) |
