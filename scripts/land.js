@@ -3,15 +3,20 @@
 
 // Lands a task's own worktree. `merge` joins `fk/<id8>` into the branch the
 // main checkout is on with `--no-ff`: the first line `merge: <task>`, then
-// three trailers, `Fankeel-Task`, `Fankeel-Session` and `Fankeel-Class`. `clean`, run once the
-// suite is green on the merged result, removes the worktree and deletes the
-// task branch with `-d`, then sweeps spent agent worktrees and branches
+// three trailers, `Fankeel-Task`, `Fankeel-Session` and `Fankeel-Class`.
+// `merge --branch <b>`, for a task with no worktree, joins branch <b> of the
+// project repo (the record's `project`, not the state root) into its base
+// branch (lib/branchgap.js baseOf) the same way, and on a conflict aborts and
+// switches back to <b>. `clean`, run once the suite is green on the merged
+// result, removes the worktree and deletes the task branch with `-d`, then
+// sweeps spent agent worktrees and branches in the project repo
 // (`residue.js --sweep`, which uses `git branch -D` only on branches whose
 // commits HEAD already has). It never tags, never pushes and never forces a
 // branch holding commits HEAD lacks.
 // scripts/commit.js is the other layer: it cherry-picks an implementer's
 // agent worktree into the task's checkout, and merges nothing.
-// docs/99-archive/2026-10-02-worktree-habit-design.md §3.
+// docs/99-archive/2026-10-02-worktree-habit-design.md §3;
+// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3 and §5.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,6 +32,7 @@ const { removeScratch } = require('../lib/scratch.js');
 const reap = require('../lib/reap.js');
 const { taskScratch, dirFor } = require('../lib/handoff.js');
 const landlog = require('../lib/landlog.js');
+const { baseOf } = require('../lib/branchgap.js');
 
 const NODE = [process.platform === 'win32' ? 'node.exe' : 'node'];
 const cut = (cmd) => cmd.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -94,6 +100,14 @@ function landTarget(dir) {
     return !has('main') && has('master') ? 'master' : 'main';
 }
 
+// The repository a task's work lives in: the record's `project` under the
+// registry root, found the way closingLines finds it; the registry root itself
+// when the record names none. TODO land-18: the state root may not be a repo.
+function projectRepo(root, data) {
+    const docs = require('../lib/docs.js');
+    return docs.projectRootsFor(root, data && data.project ? [data.project] : [], () => {})[0] || root;
+}
+
 function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
@@ -140,6 +154,52 @@ function merge(root, sessionId) {
     const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
     landlog.done(log, 'merge', { base, sha });
     return { text: base + '..' + sha, code: 0 };
+}
+
+// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3: a task with no
+// worktree that worked on branch <b> of the project repo. Everything that
+// refuses does so before git is moved; on a conflict the merge is aborted and
+// the checkout goes back to <b>.
+function mergeBranch(root, sessionId, branch) {
+    const data = registry.readSession(root, sessionId);
+    if (!data) return { text: 'land.js: no session ' + sessionId + ' under ' + root, code: 1 };
+    const repo = projectRepo(root, data);
+    const status = run(repo, ['status', '--porcelain']);
+    if (status.status !== 0) return { text: 'land.js: cannot read ' + repo + ': ' + oneLine(status.stderr), code: 1 };
+    const left = status.stdout.split(/\r?\n/).filter(Boolean);
+    if (left.length) return { text: 'land.js: uncommitted in ' + repo + ': ' + left.length + ' files — nothing merged', code: 1 };
+    const base = baseOf(repo);
+    if (!base) return { text: 'land.js: no base branch in ' + repo, code: 1 };
+    if (branch === base) return { text: 'land.js: ' + branch + ' is the base branch — nothing to merge', code: 1 };
+    if (run(repo, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + branch]).status !== 0) {
+        return { text: 'land.js: no branch ' + branch + ' in ' + repo, code: 1 };
+    }
+    const subject = 'merge: ' + data.task;
+    const miss = formatMiss(profile.profileFor(root, data).values, subject);
+    if (miss) return { text: 'land.js: ' + miss, code: 1 };
+    const lock = landlog.takeLock(root, sessionId);
+    if (!lock.ok) {
+        const h = lock.holder;
+        return { text: 'land.js: land is locked by ' + h.session.slice(0, 8) + ' (' + (h.task || '?') + ', stage ' + (h.stage || '?') + ') — not waiting', code: 1 };
+    }
+    const switched = run(repo, ['switch', base]);
+    if (switched.status !== 0) return { text: 'land.js: git switch ' + base + ' failed: ' + oneLine(switched.stderr || switched.stdout), code: 1 };
+    const cls = data.class || classForRoute(data.route || []) || 'unknown';
+    const trailers = taskTrailers(data, sessionId) + '\nFankeel-Class: ' + cls;
+    const before = run(repo, ['rev-parse', 'HEAD']).stdout.trim();
+    // One `-m` per paragraph, as the fk/<id8> merge above.
+    const made = run(repo, ['merge', '--no-ff', '--no-edit', '-m', subject, '-m', trailers, branch]);
+    if (made.status !== 0) {
+        const unmerged = run(repo, ['diff', '--name-only', '--diff-filter=U']);
+        const clashed = unmerged.status === 0 ? unmerged.stdout.split(/\r?\n/).filter(Boolean) : [];
+        run(repo, ['merge', '--abort']);
+        run(repo, ['switch', branch]);
+        const back = 'land.js: merge aborted, back on ' + branch;
+        if (clashed.length) return { text: 'conflict ' + clashed.join(' ') + '\n' + back, code: 1 };
+        return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout) + '\n' + back, code: 1 };
+    }
+    const sha = run(repo, ['rev-parse', 'HEAD']).stdout.trim();
+    return { text: before + '..' + sha, code: 0 };
 }
 
 // After a green suite on the merged result. `-d`, never `-D`: a branch git
@@ -223,19 +283,24 @@ function resume(root, sessionId) {
     return { text: lines.join('\n'), code: 0 };
 }
 
+const USAGE = 'land.js: usage: land.js merge [--branch <b>]|clean|resume --session <id> [--root <dir>]';
+
 function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true,
-        options: { session: { type: 'string' }, root: { type: 'string' } } });
+        options: { session: { type: 'string' }, root: { type: 'string' }, branch: { type: 'string' } } });
     const verb = positionals[0];
-    if ((verb !== 'merge' && verb !== 'clean' && verb !== 'resume') || typeof values.session !== 'string') {
-        return { text: 'land.js: usage: land.js merge|clean|resume --session <id> [--root <dir>]', code: 2 };
+    // strict: false hands back `true` for a string flag given no value.
+    const bad = (k) => values[k] !== undefined && typeof values[k] !== 'string';
+    if (!['merge', 'clean', 'resume'].includes(verb) || typeof values.session !== 'string' || bad('branch')) {
+        return { text: USAGE, code: 2 };
     }
     const root = typeof values.root === 'string' ? path.resolve(values.root) : (registry.findStateRoot(process.cwd()) || process.cwd());
-    if (verb === 'merge') return merge(root, values.session);
+    if (verb === 'merge') return typeof values.branch === 'string' ? mergeBranch(root, values.session, values.branch) : merge(root, values.session);
     if (verb === 'resume') return resume(root, values.session);
     const r = clean(root, values.session);
     if (r.code !== 0) return r;
-    const swept = sweepLines(sweep(root));
+    // TODO land-18: the sweep runs in the project repo, not the state root.
+    const swept = sweepLines(sweep(projectRepo(root, registry.readSession(root, values.session))));
     return swept.length ? { ...r, text: r.text + '\n' + swept.join('\n') } : r;
 }
 
