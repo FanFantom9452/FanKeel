@@ -57,6 +57,16 @@ test('stuck lines come after the queued and the later lines', () => {
 test('no stuck leaves the header as it was', () => {
     const f = file();
     assert.match(landLines(f, writeLandList(f, { stopped: [QUEUED] }, () => null)), /（1 條排隊、0 條親手做）/);
+    assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /stuck/);
+});
+
+test('the stuck section is written after the later section', () => {
+    const f = file();
+    writeLandList(f, { later: ['Task 2 — 手機上按一次'], stuck: [STUCK[1]] }, () => null);
+    const text = fs.readFileSync(f, 'utf8');
+    const h = text.indexOf('# h1.');
+    const s = text.indexOf('# s1.');
+    assert.ok(h > 0 && s > h, text);
 });
 
 test('a why or run spanning lines stays one commented line', () => {
