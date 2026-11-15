@@ -96,3 +96,107 @@ test('a judgement\'s question with one (Recommended) is asked, not answered by t
     assert.deepEqual(ask(root, questions), {});
     assert.deepEqual(lib.read(root, new Date().toISOString().slice(0, 10)), []);
 });
+
+// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2: the handover
+// gate's option one lists the plan's Delete: paths; the list is what
+// hooks/resume.js stores as preanswer.deletes, and option one may pass the
+// description cap to carry it.
+const { handoverDeletes, preanswerRule } = require('../lib/stages.js');
+const { stageGate } = require('../lib/stagegate.js');
+const { formatProblems } = require('../lib/handoff.js');
+const RESUME = path.join(__dirname, '..', 'hooks', 'resume.js');
+const TASK_DIR = ['.fankeel', 'build', 'task-20260919T093012'];
+const ROUTE = ['plan', 'build', 'verify', 'land'];
+const HAND_LABELS = ['Go to Build — 交棒，之後全部走 Recommended (Recommended)', 'Go to Build — 每站照問', 'Stay in Plan', '暫停 Plan'];
+const handGate = (desc) => [{ question: 'Plan -> Build | fankeel : t，交棒嗎？', header: 'Plan→Build', multiSelect: false,
+    options: HAND_LABELS.map((label, i) => ({ label, description: i === 0 ? desc : 'd' })) }];
+const entry = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), 'utf8'));
+const today = () => new Date().toISOString().slice(0, 10);
+
+// The stage's report at its handoff path: `first` on its first line, then a
+// json gate block holding `gate`. The profile leaves every stage uncontrolled.
+function writeReport(root, stage, first, gate) {
+    const file = path.join(root, ...TASK_DIR, stage + '.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, first + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: PLAIN, questions: gate, next: 'n' }) + '\n' + TICKS + '\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'survey' }));
+    return file;
+}
+// `files` maps repo-relative paths to their text; the plan report names `first`.
+function planTree(root, first, gate, files) {
+    for (const [rel, text] of Object.entries(files || {})) {
+        fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+        fs.writeFileSync(path.join(root, rel), text);
+    }
+    return writeReport(root, 'plan', first, gate);
+}
+const taskOf = (n, lines) => ['## Task ' + n + ': t' + n, '', '**Files:**', ...lines, '', '**Dispatch:** implementer, sonnet — x.', ''].join('\n');
+const deletePlan = (paths) => '# P\n\n' + taskOf(1, ['- Modify: `src/a.js` — a', ...paths.map((p) => '- Delete: `' + p + '` — gone')]);
+const TWELVE = Array.from({ length: 12 }, (_, i) => 'src/old-' + String(i).padStart(2, '0') + '.js');
+const INDEX_FILES = {
+    'docs/plans/x-index.md': ['# I', '',
+        '| group | plan file | spec sections | owns | est. lines | interface it exposes | depends on |',
+        '|---|---|---|---|---|---|---|',
+        '| A a | [x-a.md](x-a.md) | §1 | `src/a.js` | 10 | none | none |',
+        '| B b | [x-b.md](x-b.md) | §2 | `src/b.js` | 10 | none | A |', ''].join('\n'),
+    'docs/plans/x-a.md': '# A\n\n' + taskOf(1, ['- Modify: `src/a.js` — a', '- Delete: `src/old.js` — gone']),
+    'docs/plans/x-b.md': '# B\n\n' + taskOf(1, ['- Modify: `src/b.js` — b', '- Delete: `src/old.js` — again', '- Delete: `lib\\gone.js` — gone']),
+};
+const planSeed = () => seed({ stage: 'plan', route: ROUTE, handoverAt: undefined, preanswer: undefined });
+function resumeAnswer(root, questions, label) {
+    execFileSync(process.execPath, [RESUME], {
+        input: JSON.stringify({ session_id: SID, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion',
+            tool_input: { questions }, tool_response: { answers: { [questions[0].question]: label } } }),
+        encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    });
+}
+
+test('handoverDeletes reads the plan the report names, and every group plan an index links', () => {
+    const root = planSeed();
+    planTree(root, 'docs/plans/x-index.md — 2 tasks', handGate('a'), INDEX_FILES);
+    assert.deepEqual(handoverDeletes(root, entry(root)), ['src/old.js', 'lib/gone.js']);
+});
+
+test('handoverDeletes: no report is [], a plain plan is read, and design.md stands in for a missing plan.md', () => {
+    const root = planSeed();
+    assert.deepEqual(handoverDeletes(root, entry(root)), []);
+    planTree(root, '`docs/plans/x.md` — 1 tasks', handGate('a'), { 'docs/plans/x.md': deletePlan(['src/old.js']) });
+    assert.deepEqual(handoverDeletes(root, entry(root)), ['src/old.js']);
+    fs.renameSync(path.join(root, ...TASK_DIR, 'plan.md'), path.join(root, ...TASK_DIR, 'design.md'));
+    assert.deepEqual(handoverDeletes(root, entry(root)), ['src/old.js']);
+});
+
+test('formatProblems: rules.roomy lifts the cap on option one whose label it names, and nothing else', () => {
+    const long = '交棒；刪 ' + TWELVE.join('、');
+    assert.ok(Array.from(long).length > 100);
+    const at = (questions, rules) => formatProblems({ questions }, 'build', ROUTE, rules).map((p) => p.at);
+    assert.deepEqual(at(handGate(long)), ['questions[0].options[0].description']);
+    assert.deepEqual(at(handGate(long), { roomy: HAND_LABELS[0] }), []);
+    assert.deepEqual(at(handGate(long), { roomy: HAND_LABELS[1] }), ['questions[0].options[0].description']);
+    assert.deepEqual(at(handGate(long), { roomy: null }), ['questions[0].options[0].description']);
+    const second = handGate('d');
+    second[0].options[1].description = long;
+    assert.deepEqual(at(second, { roomy: HAND_LABELS[0] }), ['questions[0].options[1].description']);
+});
+
+test('stageGate: a stage agent\'s handover gate carries a list past the cap when the plan has Delete: paths, not otherwise', () => {
+    const long = handGate('交棒；刪 ' + TWELVE.join('、'));
+    const capped = (root, file) => {
+        const g = stageGate(root, entry(root), file).gate;
+        return Boolean(g && g.invalid && g.problems.some((p) => p.at === 'questions[0].options[0].description'));
+    };
+    const root = planSeed();
+    const file = planTree(root, 'docs/plans/x.md — 1 tasks', long, { 'docs/plans/x.md': deletePlan(TWELVE) });
+    assert.equal(capped(root, file), false);
+    const none = planSeed();
+    const bare = planTree(none, 'docs/plans/y.md — 1 tasks', long, { 'docs/plans/y.md': deletePlan([]) });
+    assert.equal(capped(none, bare), true);
+});
+
+test('the handover rule tells plan to list every Delete: path on option one', () => {
+    const rule = preanswerRule({ stage: 'plan', route: ROUTE });
+    assert.match(rule, /^This gate is the handover/);
+    assert.match(rule, /Option one's description lists every `Delete:` path in the plan/);
+    assert.ok(rule.includes('不刪任何檔'));
+    assert.match(rule, /a question it cannot take is refused rather than left waiting/);
+});
