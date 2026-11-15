@@ -6,7 +6,7 @@ state: ready
 link: hooks/pane.ts
 ---
 
-來源：task-20261114T160107 的 verify 報告 .fankeel/build/task-20261114T160107/verify.md，對手找到四個輕微問題，另加沒驗過的 Desktop 實機行為。task-20261115T061851 的 B 組 plan（docs/90-agent/plans/2026-11-15-todo-sweep-b-pane-input.md）修掉前四點：
+來源：task-20261114T160107 的 verify 報告 .fankeel/build/task-20261114T160107/verify.md，對手找到四個輕微問題，另加沒驗過的 Desktop 實機行為。task-20261115T061851 的 B 組 plan（docs/99-archive/2026-11-15-todo-sweep-b-pane-input.md）修掉前四點：
 1. 已修：hooks/pane.ts 的 ui.message 核對 e.element 是 `hit-<id>`，別的 Client 的 post 往下傳；註解改成 post 只有本 plugin 看得到。
 2. 已修：hooks/pane-tabs.ts 的 down 只收左鍵（button === 'left'），另送 hover 與 up。
 3. 已修：ui.message 的註解改寫，x、y 都有用到。
