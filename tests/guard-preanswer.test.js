@@ -224,3 +224,38 @@ test('through the hook, a listed deletion is not queued and an unlisted one is',
     assert.equal(other.permissionDecision, 'deny');
     assert.equal(registry.stoppedOf(record()).slice(-1)[0].kind, 'delete');
 });
+
+test('a backslash-escaped cd or a PowerShell location change keeps a listed deletion queued', () => {
+    const { preanswerHit } = require('../lib/guard.js');
+    const data = handed(['src/old.js']);
+    assert.equal(preanswerHit(data, '\\cd x && rm src/old.js'), 'delete');
+    assert.equal(preanswerHit(data, 'Push-Location x; Remove-Item src/old.js'), 'delete');
+    assert.equal(preanswerHit(data, 'Pop-Location; rm src/old.js'), 'delete');
+});
+
+// docs/90-agent/plans/2026-11-16-away-stuck-index.md 共用介面, `stopReason` 的 stuck 出口:
+// the queued reasons end with the one way out; the ask a present user sees does not.
+const STUCK_SENTENCE = 'If every remaining step needs this one, run `node <plugin>/scripts/task.js stuck "<this step>" '
+    + '--run "<the command>" --session <id>` and end the turn.';
+
+test('the away and handover reasons end with the stuck exit, and the ask does not', () => {
+    const { QUEUE_PREFIX, HANDOVER_PREFIX, STOP_PREFIX, preanswerFileStop } = require('../lib/guard.js');
+    const away = preanswerStop({ preanswer: PRE.preanswer, leavingAt: 1 }, 'git push origin main');
+    assert.ok(away.startsWith(QUEUE_PREFIX), away);
+    assert.ok(away.endsWith('in your handoff. ' + STUCK_SENTENCE), away);
+    const after = preanswerStop({ preanswer: PRE.preanswer, handoverAt: '2026-11-16T00:00:00.000Z' }, 'git push origin main');
+    assert.ok(after.startsWith(HANDOVER_PREFIX), after);
+    assert.ok(after.endsWith('in your handoff. ' + STUCK_SENTENCE), after);
+    const file = preanswerFileStop({ preanswer: PRE.preanswer, handoverAt: '2026-11-16T00:00:00.000Z' }, '.fankeel/profile.json');
+    assert.ok(file.endsWith(STUCK_SENTENCE), file);
+    const ask = preanswerStop(PRE, 'git push origin main');
+    assert.ok(ask.startsWith(STOP_PREFIX), ask);
+    assert.ok(!ask.includes('task.js stuck'), ask);
+});
+
+test('the hook\'s queued deny carries the stuck exit', () => {
+    const root = seed({ handoverAt: '2026-11-16T00:00:00.000Z', preanswer: PRE.preanswer });
+    const out = shell(root, 'git push origin main').hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.ok(out.permissionDecisionReason.includes(STUCK_SENTENCE), out.permissionDecisionReason);
+});
