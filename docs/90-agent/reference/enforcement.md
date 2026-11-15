@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-13
-source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js
+source_of_truth: lib/stages.js, hooks/gate.js, hooks/gate-write.js, hooks/resume.js, hooks/guard.js, lib/handoff.js, lib/plain.js, lib/registry.js, lib/queued.js, lib/guard.js, scripts/gate-check.js, scripts/task.js, scripts/ledger.js, lib/plantasks.js, scripts/commit.js, scripts/land.js, lib/suite.js, lib/lenses.js
 ---
 
 # Which injected rule is enforced, and by what
@@ -51,7 +51,7 @@ Not in this table: the `INIT` rules of the `/fankeel` prompt (no stage yet), the
 | plan.5 | Read the fankeel-plan skill on | none — prose only | none | — |
 | plan.6 | Output: one line per task | none — prose only | none | — |
 | build.0 | Do not stop where the | none — prose only | none | — |
-| build.1 | From a plan: node {{LEDGER}} | `scripts/ledger.js` | `scripts/review-check.js` | complete refuses a call with no note, a `--range` that would not read back, and — where `.fankeel/render.json` names, or `kindOf` detects as UI (any .css/.html/.tsx, or a .js with DOM evidence), the files a range touched — a page range without a render review whose first line is `disposition: ship`. Outside render.json, a completion with no range is accepted, and that a reviewer ran first is not checked; review-check prints the mechanical half of the review when the reviewer runs it. |
+| build.1 | From a plan: node {{LEDGER}} | `scripts/ledger.js` | `scripts/review-check.js` | complete refuses a call with no note, a `--range` that would not read back, and — where `.fankeel/render.json` names, or `kindOf` detects as UI (any .css/.html/.tsx, or a .js with DOM evidence), the files a range touched — a page range without a render review whose first line is `disposition: ship`. Where `.fankeel/suite.json` declares a non-empty `task` tier, it also refuses a call with no `--range`, and one whose range's last sha has no passing run in `task-check.json` (see 任務交件聯鎖 below). Outside render.json and a task tier, a completion with no range is accepted, and that a reviewer ran first is not checked; review-check prints the mechanical half of the review when the reviewer runs it. |
 | build.2 | Decide, record Ruling:. Stop where | none — prose only | none | `scripts/ledger.js` ruling records one; nothing requires it, and nothing stops an irreversible step. |
 | build.3 | Every changed line traces to | none — prose only | none | — |
 | build.4 | A new document is the | none — prose only | none | — |
@@ -110,3 +110,17 @@ The order from one stage's last message to the next stage's first, and what hold
 | push, delete, merge, launch, rules | `deny`, queued in `stopped`, the reason opening `fankeel: queued after the plan-gate handover` | `ask`, as before | `deny` and queued, the reason opening `fankeel: queued while you are away`; when both are set, this is the reason given |
 | cleared by | a new task, or `down`; not the user's next message | a new task, or `down` | the user's next message clears `leavingAt` and the queue; the preanswer stays until a new task or `down` |
 | `queued.sh` | written when `task.js stage land` runs, with the `later:` notes, and the land report lists each line; the user's next message also writes it, then empties `stopped` | only the `later:` notes, written when `task.js stage land` runs | written at the user's next message, and when `task.js stage land` runs |
+
+## 任務交件聯鎖
+
+The `task` tier of `.fankeel/suite.json` ([development.md](../../01-guide/development.md), `## The task tier`; why: [2026-11-16 task check](../../03-decisions/2026-11-16-task-check.md)). It is not a `lib/stages.js` rule, so its rows are not keyed: each step of the interlock, what holds it, and what that leaves open.
+
+| step | held by | what it covers, and what it does not |
+|---|---|---|
+| baseline | none — prose only (`skills/fankeel-build/SKILL.md`) | `scripts/suite.js` `--task-baseline` writes `baseline` into `task-check.json`; nothing checks that build ran it. An entry with no baseline counts as red when it is red. |
+| brief | none — prose only (`scripts/ledger.js`) | The brief lists the tier's commands when the tier is non-empty; that the implementer ran them is not checked. |
+| per-task check | none — prose only (`skills/fankeel-build/SKILL.md`) | `scripts/suite.js` `--task` runs the entries the range touched, records a run under the range's last sha, and exits 1 on `red`, `grew` or a blocking comment. `timeout` and `held` are listed and pass. |
+| comments that switch a check off | `lib/lenses.js` | `suppressionsFor` reads only lines the diff adds and blocks whole-file, no-rule, no-reason and unnamed settings changes; a named, reasoned single line is listed. A test's `.skip` is not read. |
+| completion | `scripts/ledger.js` | `complete` refuses no `--range`, and a range whose last sha has no run with `ok: true`. It holds only plan tasks, only where the tier is non-empty; a task with no plan file is not held in the first version. |
+| five red rounds | `scripts/ledger.js` | No ruling passes a red task: the completion refusal above still stands, so the task stays open. That build moves on to tasks not depending on it is prose only. |
+| verify | none — prose only (`skills/fankeel-verify/SKILL.md`) | Verify's "Always run" reads the tier when declared; with no tier it keeps the name convention. |

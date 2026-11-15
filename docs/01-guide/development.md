@@ -99,6 +99,119 @@ lock Windows will not let it move is said instead —
 hand` — and deleting that file lets the run go on. `npm test` run by hand
 takes no lock.
 
+## The `task` tier — the project's own checks, after every build task
+
+A project whose lint, type check or other static check should hold at every
+build task, not only at verify, lists it in `.fankeel/suite.json` under a third
+key, `task`, beside `daily` and `nightly`. An entry is the same `{ dir, run }`
+as a `daily` one, checked the same way, and has no other key in this first
+version. Trovara's first list:
+
+```json
+{
+  "task": [
+    { "dir": "frontend", "run": "npm run lint" },
+    { "dir": "frontend", "run": "npm run typecheck" },
+    { "dir": "frontend", "run": "npm run check:tokens" },
+    { "dir": "backend", "run": "uv run --extra dev ruff check src" },
+    { "dir": "backend", "run": "uv run --extra dev mypy src" }
+  ]
+}
+```
+
+Measured there on 2026-11-16: lint exit 0 (9 s), typecheck 0 (12 s),
+check:tokens 1 (1 s), ruff 1 (80 errors, 1 s), mypy 1 (505 errors, 27 s). The
+last three start red, so for them the rule is "no more than before" rather than
+"green". Trovara's backend also needs `UV_PROJECT_ENVIRONMENT=.venv-uv` in the
+shell that runs `run`; how that is written on Windows is settled in that
+project's own file, not here.
+
+Put no tests in this tier. It runs after every task, takes no machine-wide
+lock, and gives each entry 180 seconds — `TASK_TIMEOUT_MS` in `lib/suite.js`,
+replaced by `FANKEEL_TASK_TIMEOUT_MS` when that is a positive integer of
+milliseconds. An entry past it is stopped and recorded as `timeout`: listed,
+never blocking.
+
+**The baseline.** Build runs, once before the first task records its BASE:
+
+```
+node <plugin>/scripts/suite.js --task-baseline --plan <f>
+```
+
+Every entry runs to the end. Each prints
+`baseline <dir>: <run> — exit <code 或 timeout>, <lines> lines, <ms> ms`, and
+the last line is `task-check baseline: <n> entries at <sha 前 8 碼>`. `lines`
+counts the non-blank lines of stdout and stderr together. The result is kept in
+`.fankeel/build/<plan file name>/task-check.json`, beside the plan's
+`progress.md`.
+
+**After every task.** Once the task is committed, in the step that runs
+`lenses.js` and before any reviewer goes out, build runs:
+
+```
+node <plugin>/scripts/suite.js --task <base>..<sha> --plan <f> --n <n>
+```
+
+Only the entries whose `dir` is `.`, or holds a file `git diff --name-only`
+lists for the range, run; every one of them runs, red or not. When none of them
+does and the diff adds no blocking comment, the run prints
+`task-check: nothing to run` and still records a passing run (`ok: true`)
+under the range's last sha, so the task can be completed. Each entry that runs
+prints `<verdict> <dir>: <run> — exit <code 或 timeout>, <lines> lines`,
+followed by ` (base <baseLines>)` when it has a baseline; one that does not
+run prints only `skipped <dir>: <run>`. The verdicts:
+
+| verdict | when | blocks |
+|---|---|---|
+| `green` | exit 0 | no |
+| `red` | non-zero, and the baseline was green or there is none | yes |
+| `held` | the baseline was red and the line count did not grow | no — printed as `起點就紅：<dir>: <run>、<baseLines> 行` |
+| `grew` | the baseline was red and the line count grew | yes — its line gives the count before the task, `(base <baseLines>)`, and now, `<lines> lines`, and that line goes back to the implementer |
+| `fewer` | the baseline was red and the line count fell | no — the new count becomes the baseline |
+| `timeout` | past the time limit | no |
+| `skipped` | no file under `dir` changed | no |
+
+The same step reads the comments the range's diff adds that switch a check
+off. These block: a whole-file or whole-block switch (`eslint-disable` without
+`-next-line` or `-line`, `@ts-nocheck`, `# ruff: noqa`, `# flake8: noqa`,
+`# mypy: ignore-errors`); one that names no rule (`@ts-ignore`, a bare
+`# noqa`, a bare `# type: ignore`, an `eslint-disable-next-line` with no rule);
+one that names a rule with no reason on the same line; and a change to a check's
+own settings — an eslint, tsconfig, ruff or mypy file, or `.fankeel/suite.json`
+— that the plan's `Files` for this task does not name. A single-line comment
+naming its rule and giving its reason is listed, not blocked, as
+`list <file>:<line> <rule> — <reason>`; the build gate and the reviewer's brief
+both get the list. `node <plugin>/scripts/lenses.js <range>` prints the same
+lines under `## Suppressions`.
+
+The run ends in `task-check: pass` (exit 0) or `task-check: red` (exit 1), the
+red one followed by the last 40 lines of each `red` or `grew` entry and the line
+`修根本原因，不要關掉檢查`. A red run sends no reviewer: the output goes back to
+the same implementer and counts toward the five rounds. Still red after five,
+the task stays open; no ruling passes it, and the build gate shows the red
+output for you to decide.
+
+**What holds it.** With a non-empty `task` tier, `ledger.js complete` refuses a
+call with no `--range`:
+
+```
+fankeel ledger — this project declares a task tier in .fankeel/suite.json, and --range <base>..<head> is what the task check is recorded under.
+```
+
+and one whose range's last sha has no passing run, starting
+`fankeel ledger — task check: red at <sha 前 8 碼>` (or `no run at …`), one
+line per `red` or `grew` entry and per blocking comment, and ending in the
+command to run:
+`Run: node <plugin>/scripts/suite.js --task <range> --plan <f> --n <n>`.
+The implementer's brief ends with the same list of checks, to run before it
+returns.
+
+Verify's "Always run" reads this tier when one is declared. A small task with no
+plan file is not held in this first version: build runs the tier once at its
+end and lists the result. With no `task` key, or an empty one, both
+`suite.js` forms print only `task-check: no task tier` and exit 0, and nothing
+in this section applies.
+
 ## One suite at a time
 
 Run one `npm test` at a time. Land tests what is committed, not the shared folder. A few tests time real work against budgets the
