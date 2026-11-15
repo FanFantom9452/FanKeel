@@ -41,6 +41,7 @@ const { effectiveLines: preanswerRuleLines } = require('../lib/preanswer-rules.j
 const compactWindow = require('./compact-window.js');
 const docs = require('../lib/docs.js');
 const suite = require('../lib/suite.js');
+const branchgap = require('../lib/branchgap.js');
 const { handoffPath, readGate, lapsUsed, contextPath, checkoutFor, baseFor } = require('../lib/handoff.js');
 const { controlRulesFor, rulesLines, SCRIPTS, PLUGIN_MARK, PLUGIN_ROOT, newestPlan, blockSizes, BLOCK_CAP } = require('../lib/render.js');
 const { estimateTokens } = require('./input-check.js');
@@ -70,7 +71,9 @@ const mins = (ms) => {
 
 const GUARDS = ['ask', 'deny', 'off'];
 
-const LAND_VERBS = ['merge', 'pr', 'keep', 'direct'];
+// `stay`: the work stays on the branch it was done on and nothing reaches the
+// base — docs/90-agent/plans/2026-11-16-branch-gap-design.md §3.
+const LAND_VERBS = ['merge', 'pr', 'keep', 'direct', 'stay'];
 
 // A refusal is often two sentences: what was wrong, and what to do instead.
 // Named because it is built into message strings all through this file.
@@ -202,6 +205,8 @@ const STRING_FLAGS = {
     drop: 'drop',
     render: 'render',
     run: 'run',
+    // `land merge --from <branch>`: the branch land.js merge --branch merged.
+    from: 'from',
 };
 
 // `strict: false` keeps an unknown flag silent. A declared flag given no value
@@ -1768,16 +1773,12 @@ function cmdRoute(root, opts) {
 // The branch `dir` is checked out on when that branch is the one work lands
 // on, else null: a named branch, never one of fankeel's own `fk/` branches,
 // and the one origin/HEAD points at — `main` or `master` where the checkout
-// has no such ref.
+// has no such ref (lib/branchgap.js baseOf).
 function onBase(dir) {
-    const git = (args) => {
-        try { return execFileSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
-    };
-    const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+    let branch = null;
+    try { branch = execFileSync('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { windowsHide: true, cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
     if (!branch || branch.startsWith('fk/')) return null;
-    const remote = git(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
-    const base = remote && remote.startsWith('origin/') ? remote.slice('origin/'.length) : remote;
-    return (base ? branch === base : branch === 'main' || branch === 'master') ? branch : null;
+    return branch === branchgap.baseOf(dir) ? branch : null;
 }
 
 // 使用者在 land 選單實際答的（或 profile 已經答的），寫一次進 entry。不動 stage、
@@ -1803,18 +1804,34 @@ function cmdLand(root, opts) {
     // was red at the base suite.js --baseline ran, is said here by name.
     const cmp = rec && rec.ok !== true ? suite.againstBase(rec, projectRoot) : null;
     const asBase = cmp ? NL + 'suite: red at ' + String(rec.sha).slice(0, 8) + ' as at base ' + cmp.base.slice(0, 8) + ' — ' + cmp.inherited.join('; ') : '';
+    // One gap(), measured here, is what the distance line prints and what
+    // d.land.gap holds (branch-gap design §3).
+    const g = branchgap.gap(projectRoot);
+    if (opts.from !== undefined && verb !== 'merge') fail('--from goes with merge only: task.js land merge --from <branch>');
+    const from = opts.from !== undefined ? String(opts.from).trim() : null;
     // A `merge` typed where nothing was merged: no worktree on the entry, none
-    // named by the suite record, and the project root already on its base
-    // branch. Recorded as what happened.
+    // named by the suite record, no --from naming the branch land.js merged.
+    // On the base branch that is recorded as `direct`; anywhere else it is
+    // refused, naming both ways out. No git repo or no base: as before.
     const ownTree = (rec || {}).tree;
-    const landedOn = verb === 'merge' && !worktreeOf(current) && !ownTree ? onBase(projectRoot) : null;
+    const untreed = verb === 'merge' && !from && !worktreeOf(current) && !ownTree;
+    const landedOn = untreed ? onBase(projectRoot) : null;
+    if (untreed && !landedOn && g && g.base) {
+        const b = g.branch || '(detached)';
+        fail(['land: ' + b + ' is not ' + g.base + ' — nothing was merged',
+            branchgap.line(g),
+            'land: run land.js merge --branch ' + b + ' then task.js land merge --from ' + b + ', or task.js land stay'].join(NL));
+    }
     const kind = landedOn ? 'direct' : verb;
 
     let data = null;
     const wrote = registry.update(root, id, (d) => {
         if (d.active !== true) return false;
         const land = { integration: kind, at: now() };
+        if (from) land.from = from;
+        if (kind === 'stay') land.branch = g ? g.branch : null;
         if (opts.push !== undefined) land.push = opts.push;
+        if (g) land.gap = { ahead: g.ahead, behind: g.behind, days: g.days, unpushed: g.unpushed };
         d.land = land;
         data = d;
         return true;
@@ -1845,7 +1862,22 @@ function cmdLand(root, opts) {
         if (waiters.length) waiting = NL + registry.waitersLine(waiters);
     } catch (e) { waiting = NL + 'waiters: not read — ' + e.message; }
 
-    return 'fankeel — land: ' + (landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)' : verb) + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting;
+    // The distance line, and the push question where the branch has been away
+    // too long and holds commits no remote has. Same g as d.land.gap above.
+    let distance = '';
+    if (g) {
+        distance = NL + branchgap.line(g);
+        const values = valuesOfRecord(root, current, opts);
+        const limit = profile.parseBranchLimit(String(values['branch.limit'] || '')) || { days: 3, commits: 100 };
+        const themes = profile.parseBranchTheme(values['branch.theme'] == null ? null : String(values['branch.theme'])) || [];
+        const past = branchgap.over(g, limit, themes);
+        if (past && g.unpushed > 0) distance += NL + 'push: ask — ' + past + '，沒推 ' + g.unpushed;
+    }
+    const said = kind === 'stay' ? 'stay on ' + ((g && g.branch) || '(detached)')
+        : landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)'
+        : from ? 'merge from ' + from
+        : verb;
+    return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting + distance;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
@@ -2040,8 +2072,9 @@ const USAGE = [
     '  profile show|set <key> <value>|unset <key>|suggest|preset <manual|balanced|lean>',
     '                                    the project\'s standing answers; --default writes the',
     '                                    machine file, --project <dir> picks a project under the root; --confirm lets station.remote true through',
-    '  land <merge|pr|keep|direct> [--push|--no-push]',
-    '                                    record the integration this task actually took',
+    '  land <merge|pr|keep|direct|stay> [--from <branch>] [--push|--no-push]',
+    '                                    record the integration this task actually took;',
+    '                                    merge off base with no worktree needs --from, else stay',
     '  preanswer <stage>[=暫停]...       these later gates take their (Recommended) option, or pause;',
     '                                    none marked is asked; push, deletions, land\'s merge and',
     '                                    launching programs still ask',

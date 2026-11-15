@@ -924,7 +924,7 @@ test('land refuses when a .js file changed after the suite record was written', 
 });
 
 // docs/90-agent/plans/2026-10-10-workflow-gaps-design.md §5.
-test('land merge on the base branch with no worktree is recorded as direct, and stays merge anywhere else', () => {
+test('land merge on the base branch with no worktree is recorded as direct, and is refused anywhere else', () => {
   const dir = root();
   const suite = require('../lib/suite.js');
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
@@ -939,8 +939,9 @@ test('land merge on the base branch with no worktree is recorded as direct, and 
 
   git(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop']);
   out = run(dir, ['land', 'merge', '--session', A]);
-  assert.match(out.out, /^fankeel — land: merge$/m, 'origin/HEAD names another branch');
-  assert.equal(entry(dir, A).land.integration, 'merge');
+  assert.equal(out.code, 1, out.out);
+  assert.equal(out.out.split(/\r?\n/)[0], 'land: main is not develop — nothing was merged', 'origin/HEAD names another branch');
+  assert.equal(entry(dir, A).land.integration, 'direct', 'the refusal leaves the last land as it was');
   git(['symbolic-ref', '--delete', 'refs/remotes/origin/HEAD']);
 
   suite.record(dir, entry(dir, A), { sha: null, at: 'now', command: 'node --test', pass: 1, fail: 0, ok: true, tree: dir });
@@ -950,12 +951,14 @@ test('land merge on the base branch with no worktree is recorded as direct, and 
 
   git(['checkout', '-q', '-b', 'fk/x']);
   out = run(dir, ['land', 'merge', '--session', A]);
-  assert.match(out.out, /^fankeel — land: merge$/m, 'an fk/ branch is never base');
-  assert.equal(entry(dir, A).land.integration, 'merge');
+  assert.equal(out.code, 1, out.out);
+  assert.equal(out.out.split(/\r?\n/)[0], 'land: fk/x is not main — nothing was merged', 'an fk/ branch is never base');
+  assert.equal(entry(dir, A).land.integration, 'merge', 'the refusal leaves the last land as it was');
   git(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/fk/x']);
   out = run(dir, ['land', 'merge', '--session', A]);
-  assert.match(out.out, /^fankeel — land: merge$/m, 'origin/HEAD names the fk/ branch HEAD is on');
-  assert.equal(entry(dir, A).land.integration, 'merge');
+  assert.equal(out.code, 1, out.out);
+  assert.match(out.out.split(/\r?\n/)[0], / — nothing was merged$/, 'origin/HEAD names the fk/ branch HEAD is on');
+  assert.equal(entry(dir, A).land.integration, 'merge', 'the refusal leaves the last land as it was');
   git(['symbolic-ref', '--delete', 'refs/remotes/origin/HEAD']);
 
   out = run(dir, ['land', 'direct', '--push', '--session', A]);
