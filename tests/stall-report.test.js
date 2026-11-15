@@ -263,3 +263,21 @@ test('a baseline whose tempWorktrees is null leaves only that row uncompared', (
     assert.equal(advice.includes('fankeel-ab-pin'), false);
     assert.match(advice, /agent-\* worktree（現在 5 個）/);
 });
+
+test('with no baseline record at all the fankeel rows say there is no baseline and get no advice', () => {
+    const dir = tmp('fankeel-stall-report-');
+    write(dir, [rec(NOW - 10 * MIN, 90, { alert: true, fankeel: fk({ station: { count: 3, oldest: NOW - 5 * HOUR } }) })]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const mine = section(out.text, 'fankeel 留下的東西');
+    assert.match(mine, /^- station：3 個（沒有基線快照，無法比較），最老的從 2026-11-15T07:00:00\.000Z 開始$/m);
+    assert.equal(mine.includes('（基線 0）'), false);
+    assert.equal(mine.includes('基線沒有 fankeel 資料'), false);
+    assert.equal(section(out.text, '建議').includes('station'), false);
+});
+
+test('with no baseline record and nothing left over the section says there is no baseline', () => {
+    const dir = tmp('fankeel-stall-report-');
+    write(dir, [rec(NOW - 10 * MIN, 90, { alert: true })]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    assert.match(section(out.text, 'fankeel 留下的東西'), /^沒有基線快照，無法比較。$/m);
+});
