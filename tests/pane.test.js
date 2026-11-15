@@ -1846,6 +1846,19 @@ const DESK = { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows:
 const desktop = ($) => { $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }); };
 const nodes = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(nodes)];
 const layer = (tree, id) => nodes(tree).find((n) => n.tag === 'Client' && n.props.props.id === id);
+test('no two Clients in the Desktop tree share a key, with no task and with a task', async () => {
+    for (const files of [{}, entryFile(live)]) {
+        const hooks = await wired();
+        const { $, log } = fake({ files });
+        desktop($);
+        await hooks['session.start']($, {}, async () => ({}));
+        await log.ticks[0].fn();
+        const keys = nodes(await hooks['ui.render']($, DESK)).filter((n) => n.tag === 'Client').map((n) => n.props.key);
+        assert.ok(keys.length >= 2, JSON.stringify(keys));
+        assert.equal(new Set(keys).size, keys.length, 'duplicate Client keys: ' + JSON.stringify(keys));
+    }
+});
+
 const LANG_CFG = 'C:/cfg';
 const LANG_FILE = LANG_CFG + '/fankeel/profile.json';
 
