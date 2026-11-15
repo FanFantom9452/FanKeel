@@ -797,16 +797,19 @@ test('the terminal draws no tab bar and no Client, and Desktop without a Client 
     assert.ok(plain.logs.some(([t]) => /no Client/.test(t)));
 });
 
-test('tabsSvg marks the active pill in the band palette, labels all six tabs in each language and stays under SVG_MAX', async () => {
+test('tabsSvg: the active pill is an outline with an underline and lit bold words, never filled; the five others a LINE outline; six labels in each language, under SVG_MAX', async () => {
     const { tabsSvg, SVG_MAX } = await load('pane-svg');
-    const { WHERE, INK } = await load('pane-band');
+    const { WHERE } = await load('pane-band');
     const zh = tabsSvg('agents', 41);
     assert.equal(zh.rows, 3);
     assert.ok(!/#d97757|#3a3a3a/.test(zh.source));
-    // The active pill filled WHERE with near-black words, the five others a thin outline, every corner 3.
-    assert.equal(zh.source.split(`rx="3" fill="${WHERE}"/>`).length - 1, 1);
-    assert.equal(zh.source.split('rx="3" fill="none" stroke="#585858" stroke-width="1"/>').length - 1, 5);
-    assert.ok(zh.source.includes(`fill="${INK}" font-weight="700">代理<`));
+    // Open station is the Pane's one solid button: no pill is filled, and no border is the 2.2:1 DIM.
+    assert.equal(zh.source.split(`rx="3" fill="${WHERE}"/>`).length - 1, 0);
+    assert.ok(!zh.source.includes('stroke="#585858"'));
+    assert.equal(zh.source.split('fill-opacity="0" stroke="#7a7a7a" stroke-width="1"/>').length - 1, 5);
+    assert.equal(zh.source.split(`fill-opacity="0.12" stroke="${WHERE}" stroke-width="1.5"/>`).length - 1, 1);
+    assert.equal(zh.source.split(`height="2" rx="1" fill="${WHERE}"/>`).length - 1, 1);
+    assert.ok(zh.source.includes('fill="#e4e4e4" font-weight="700">代理<'));
     assert.ok(zh.source.length < SVG_MAX);
     assert.ok(zh.source.includes('height="48"'));
     for (const word of ['總覽', '代理', '任務', '離開', '筆記', 'TODO']) assert.ok(zh.source.includes('>' + word + '<'), word);
@@ -816,6 +819,119 @@ test('tabsSvg marks the active pill in the band palette, labels all six tabs in 
     assert.ok(both.source.includes('>代理(Agents)<'));
     assert.equal(both.rows, 5);
     assert.ok(both.source.includes('height="80"'));
+});
+
+test('tabsSvg draws the pill a mark names: under the pointer tinted 0.2 and 1px up, held down tinted 0.5 with a lit border and 1px down; another layer\'s mark, or none, changes nothing', async () => {
+    const { tabsSvg } = await load('pane-svg');
+    const plain = tabsSvg('agents', 41).source;
+    const at = (hover, down) => tabsSvg('agents', 41, 'zh', { hover, down }).source;
+    // Pill 0 (總覽) rests at x 3, y 8: its outline is drawn half a pixel in.
+    assert.match(plain, /<rect x="3.5" y="8.5" [^>]*fill-opacity="0" stroke="#7a7a7a" stroke-width="1"\/>/);
+    const hov = at({ id: 'tabs', at: 0 }, null);
+    assert.match(hov, /<rect x="3.5" y="7.5" [^>]*fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1"\/>/);
+    assert.ok(hov.includes('fill="#e4e4e4">總覽<'));
+    assert.match(at({ id: 'tabs', at: 0 }, { id: 'tabs', at: 0 }), /<rect x="3.5" y="9.5" [^>]*fill-opacity="0.5" stroke="#e4e4e4" stroke-width="1"\/>/);
+    assert.equal(at({ id: 'cards', at: 0 }, { id: 'foot', at: 0 }), plain);
+    assert.equal(tabsSvg('agents', 41, undefined, undefined).source, plain);
+    assert.deepEqual(tabsSvg('agents', 41, 'zh', { hover: { id: 'tabs', at: 2 }, down: null }).hits, tabsSvg('agents', 41).hits);
+    // The selected pill under the pointer keeps its 1.5px border and its underline.
+    const onHover = at({ id: 'tabs', at: 1 }, null);
+    assert.match(onHover, /fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1.5"\/>/);
+    assert.equal(onHover.split('height="2" rx="1" fill="#8a8a8a"/>').length - 1, 1);
+});
+
+test('a count card rests tinted with a LINE border, apart from the borderless spend cards; the mark lights it under the pointer and darkens it held down', async () => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, tab: 'overview' };
+    const cards = (mark) => paneParts(input, statusRows(input), { client: true, mark }).find((p) => p.id === 'cards');
+    const rest = cards();
+    assert.ok(rest, 'no cards');
+    assert.match(rest.source, /rx="3" fill="#8a8a8a" fill-opacity="0.12" stroke="#7a7a7a" stroke-width="1"\/>/);
+    const hov = cards({ hover: { id: 'cards', at: 0 }, down: null });
+    assert.match(hov.source, /fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1"\/>/);
+    assert.match(cards({ hover: null, down: { id: 'cards', at: 0 } }).source, /fill-opacity="0.5" stroke="#e4e4e4" stroke-width="1"\/>/);
+    assert.deepEqual(hov.hits, rest.hits);
+});
+
+test('a fold head under the pointer is tinted across its row with lit words, held down darker with its chevron 1px lower; another head\'s mark changes nothing', async () => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW };
+    const route = (mark) => paneParts(input, statusRows(input), { client: true, mark }).find((p) => p.id === 'fold-route').source;
+    const rest = route();
+    assert.ok(!rest.includes('fill-opacity'));
+    const hov = route({ hover: { id: 'fold-route', at: 0 }, down: null });
+    assert.match(hov, /<rect x="0" y="2" width="328" height="28" rx="3" fill="#8a8a8a" fill-opacity="0.2"\/>/);
+    assert.match(hov, /<polyline points="12,14 16,18 20,14" fill="none" stroke="#e4e4e4"/);
+    const down = route({ hover: null, down: { id: 'fold-route', at: 0 } });
+    assert.match(down, /fill-opacity="0.5"\/>/);
+    assert.match(down, /<polyline points="12,15 16,19 20,15"/);
+    assert.equal(route({ hover: { id: 'fold-task', at: 0 }, down: null }), rest);
+});
+
+test('the foot: Open station is the one solid fill, brighter under the pointer and darker held down; opening it reads 開啟中…, darker, no arrow, no hover; the language button is a LINE outline', async () => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    const base = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, station: 'http://127.0.0.1:28888/' };
+    const foot = (over, mark) => {
+        const input = Object.assign({}, base, over);
+        return paneParts(input, statusRows(input), { client: true, mark }).find((p) => p.id === 'foot');
+    };
+    const rest = foot({});
+    assert.match(rest.source, /<rect class="solid" x="8" y="2" [^>]*fill="#8a8a8a"\/>/);
+    assert.match(rest.source, /fill-opacity="0" stroke="#7a7a7a" stroke-width="1"\/>/);
+    assert.ok(!rest.source.includes('stroke="#585858"'));
+    assert.ok(rest.source.includes('<path d="M7 7h10v10"/>'));
+    assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /<rect class="solid" x="8" y="1" [^>]*fill="#a8a8a8"\/>/);
+    assert.match(foot({}, { hover: null, down: { id: 'foot', at: 0 } }).source, /<rect class="solid" x="8" y="3" [^>]*fill="#767676"\/>/);
+    const open = foot({ opening: true }, { hover: { id: 'foot', at: 0 }, down: null });
+    assert.ok(words(open.source).includes('開啟中…'));
+    assert.match(open.source, /<rect class="solid" x="8" y="2" [^>]*fill="#767676"\/>/);
+    assert.ok(!open.source.includes('<path d="M7 7h10v10"/>'), 'the arrow stays while opening');
+    assert.match(foot({}, { hover: { id: 'foot', at: 1 }, down: null }).source, /fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1"\/>/);
+});
+
+// WCAG 2 relative luminance and contrast of two #rrggbb colours.
+const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrast = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (hi + 0.05) / (lo + 0.05);
+};
+
+test('borders are 3:1 and grey words 4.5:1 on the dark and the light Pane ground, the light ground through each Svg\'s own colour-scheme style', async () => {
+    const { tabsSvg, routeSvg, bandRow1Svg, spendSvg } = await load('pane-svg');
+    const DARK = '#1f1e1d';
+    const LIGHT = '#faf9f5';
+    for (const ground of [DARK, LIGHT]) assert.ok(contrast('#7a7a7a', ground) >= 3, 'LINE on ' + ground);
+    assert.ok(contrast('#8a8a8a', DARK) >= 4.5);
+    assert.ok(contrast('#616161', LIGHT) >= 4.5);
+    assert.ok(contrast('#e4e4e4', DARK) >= 4.5 && contrast('#1f1e1d', LIGHT) >= 4.5);
+    // Open station's black words on each of its three fills.
+    for (const fill of ['#8a8a8a', '#a8a8a8', '#767676']) assert.ok(contrast('#000000', fill) >= 4.5, fill);
+    const THEME = '@media (prefers-color-scheme: light) { [fill="#8a8a8a"]:not(.solid) { fill: #616161; }';
+    for (const s of [tabsSvg('overview', 41).source, routeSvg(entry, NOW, 41), bandRow1Svg(bandInput())]) assert.ok(s.includes(THEME));
+    // The empty ("No data") spend card: a LINE dashed border, and its #878787 words 4.63:1 on dark, 3.41:1 on light,
+    // so the style darkens them to #616161 (5.88:1) there.
+    const empty = spendSvg({ main: { usd: 0.5, share: 100, reports: 0 }, foreground: null, background: null, workflow: null, total: 0.5 }, 41).source;
+    assert.match(empty, /fill="none" stroke="#7a7a7a" stroke-width="1" stroke-dasharray="3 3"\/>/);
+    assert.ok(!empty.includes('#585858'), 'the empty card keeps a DIM border or icon');
+    assert.match(empty, /fill="#878787" font-size="20" font-weight="700">/);
+    assert.ok(contrast('#878787', DARK) >= 4.5);
+    assert.ok(contrast('#878787', LIGHT) < 4.5);
+    assert.ok(empty.includes('[fill="#878787"] { fill: #616161; }'));
+});
+
+test('the spend head adds up the cards as drawn: $0.50 and $0.33 head $0.83, not the unrounded total\'s $0.84', async () => {
+    const { spendSvg } = await load('pane-svg');
+    const cats = { main: { usd: 0.504, share: 60, reports: 0 }, foreground: null, background: { usd: 0.334, share: 40, reports: 0 }, workflow: null, total: 0.838 };
+    const s = spendSvg(cats, 41);
+    assert.ok(words(s.source).includes('$0.50') && words(s.source).includes('$0.33'));
+    assert.equal(s.head, '已知 $0.83');
+    assert.match(s.alt, /^花費 已知 \$0\.83：/);
 });
 
 test('in both languages the pills take two rows, and tabAt finds each tab across its own pill, not a sixth of the bar', async () => {

@@ -28,6 +28,32 @@ const px = (s: string, size = 12): number => [...s].reduce((n, ch) => n + (WIDE_
 const r1 = (n: number): number => Math.round(n * 10) / 10
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 
+// The Pane's pressable targets in four states (.fankeel/build/2026-11-15-pane-states/mockup-a.html, the approved look):
+// at rest, under the pointer, held down, and selected. LINE is a target's border: 3.9:1 on the dark Pane ground
+// #1f1e1d and 4.1:1 on the light #faf9f5, where DIM was 2.2:1. LIT is the words and border of a target under the
+// pointer or held down. Open station, the one filled button, is WHERE_HI under the pointer and WHERE_LO held down or opening.
+const LINE = '#7a7a7a'
+const LIT = '#e4e4e4'
+const WHERE_HI = '#a8a8a8'
+const WHERE_LO = '#767676'
+// An Svg is drawn as an image and cannot read the theme's colours, but its own <style> sees the colour scheme: on a
+// light ground the grey words darken to #616161 (5.9:1) and the lit ones to near-black. `.solid` is Open station's fill, kept.
+// TODO (#878787, an empty spend card's words) is 4.6:1 on the dark ground but 3.4:1 on the light, so it darkens too.
+const THEME = `<style>@media (prefers-color-scheme: light) { [fill="${WHERE}"]:not(.solid) { fill: #616161; } [stroke="${WHERE}"] { stroke: #616161; } [fill="${TODO}"] { fill: #616161; } [fill="${LIT}"] { fill: #1f1e1d; } [stroke="${LIT}"] { stroke: #1f1e1d; } }</style>`
+
+// The target the pointer is over and the one held down, each as its hit layer's id ('tabs', 'cards', 'foot',
+// `fold-${fold}`) and its index in that layer's hits (hooks/pane-tabs.ts reports them, hooks/pane.ts keeps them).
+export type Mark = { hover: { id: string; at: number } | null; down: { id: string; at: number } | null }
+type State = 'hover' | 'down' | null
+// Held down wins over under the pointer: the press is what the user is doing.
+const stateOf = (mark: Mark | undefined, id: string, at: number): State =>
+  mark?.down && mark.down.id === id && mark.down.at === at ? 'down' : mark?.hover && mark.hover.id === id && mark.hover.at === at ? 'hover' : null
+// A target's tint over WHERE: `rest` at rest, 0.2 under the pointer, 0.5 held down; its border `rest`, then WHERE, then LIT.
+const tintOf = (state: State, rest: number): number => (state === 'down' ? 0.5 : state === 'hover' ? 0.2 : rest)
+const edgeOf = (state: State, rest: string): string => (state === 'down' ? LIT : state === 'hover' ? WHERE : rest)
+// Under the pointer a button rides 1px higher, held down 1px lower.
+const lift = (state: State): number => (state === 'hover' ? -1 : state === 'down' ? 1 : 0)
+
 // The head of `s` that fits `room` px, ending in an ellipsis when cut.
 function fitPx(s: string, room: number): string {
   if (px(s) <= room) return s
@@ -51,7 +77,7 @@ function tailPx(s: string, room: number): string {
 }
 
 function svgDoc(w: number, h: number, body: string, extra = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r1(w)}" height="${r1(h)}" viewBox="0 0 ${r1(w)} ${r1(h)}" font-family="${FONT}" font-size="12"${extra}>${body}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r1(w)}" height="${r1(h)}" viewBox="0 0 ${r1(w)} ${r1(h)}" font-family="${FONT}" font-size="12"${extra}>${THEME}${body}</svg>`
 }
 
 // Text is grey unless `fill` says otherwise: the Svg is drawn as an image and cannot see the theme.
@@ -362,24 +388,28 @@ const sq = (x: number, y: number, c: string): string => `<rect x="${r1(x)}" y="$
 const HEAD_ROWS = 2
 const HEAD_H = HEAD_ROWS * ROW_PX
 type Head = { label: string; count: string; ink: string; rail: string | null; folded: boolean | null; flag: boolean; fold?: Fold }
-function headSvg(o: Head, cols: number): string {
+// Under the pointer or held down the whole row is the target: a tint across it, the words and chevron LIT, and held
+// down the chevron 1px lower. `state` is only ever set on a fold head, the one head with a hit layer.
+function headSvg(o: Head, cols: number, state: State = null): string {
   const W = paneW(cols)
-  let b = ''
+  let b = state ? `<rect x="0" y="2" width="${W}" height="28" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>` : ''
+  const ink = state ? LIT : o.ink
+  const dy = state === 'down' ? 1 : 0
   if (o.rail) b += `<rect x="0" y="6" width="3" height="20" fill="${o.rail}"/>`
-  if (o.folded !== null) b += `<polyline points="${o.folded ? '14,12 18,16 14,20' : '12,14 16,18 20,14'}" fill="none" stroke="${o.ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
+  if (o.folded !== null) b += `<polyline points="${o.folded ? `14,${12 + dy} 18,${16 + dy} 14,${20 + dy}` : `12,${14 + dy} 16,${18 + dy} 20,${14 + dy}`}" fill="none" stroke="${ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
   let x = o.folded === null ? 10 : 28
   if (o.flag) {
-    b += `<text x="${x}" y="20.5" fill="${o.ink}" font-size="13" font-weight="700">⚑</text>`
+    b += `<text x="${x}" y="20.5" fill="${ink}" font-size="13" font-weight="700">⚑</text>`
     x += 16
   }
   const cw = o.count ? px(o.count) : 0
   const t = fitPx(o.label, (W - 4 - cw - (o.count ? 24 : 0) - x) * (12 / 13))
-  b += `<text x="${r1(x)}" y="20.5" fill="${o.ink}" font-size="13" font-weight="700">${t !== o.label ? `<title>${esc(o.label)}</title>` : ''}${esc(t)}</text>`
+  b += `<text x="${r1(x)}" y="20.5" fill="${ink}" font-size="13" font-weight="700">${t !== o.label ? `<title>${esc(o.label)}</title>` : ''}${esc(t)}</text>`
   if (o.count) {
     const x1 = x + px(t, 13) + 8
     const x2 = W - 4 - cw - 8
     if (x2 - x1 > 8) b += `<line x1="${r1(x1)}" y1="16.5" x2="${r1(x2)}" y2="16.5" stroke="${TODO}" stroke-width="1" stroke-dasharray="1 3"/>`
-    b += text(W - 4, 20, o.count, { fill: o.ink, anchor: 'end' })
+    b += text(W - 4, 20, o.count, { fill: ink, anchor: 'end' })
   }
   return svgDoc(W, HEAD_H, b)
 }
@@ -623,19 +653,19 @@ function cardsOf(input: StatusInput): Card[] {
 
 // The count cards, two to a row and an odd last one the width of the Pane: an icon, the block's name, a big
 // number, a bar of its parts and the parts in words; a press on a card opens its tab.
-function cardsSvg(cards: Card[], cols: number, lang?: Lang): { source: string; hits: Hit[] } | null {
+function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { source: string; hits: Hit[] } | null {
   if (!cards.length) return null
   const W = paneW(cols)
   const X0 = 3
   const GAP = 6
   const PADX = 10
   const half = (W - 2 * X0 - GAP) / 2
-  type Mark = { c: string; shape: 'ring' | 'dot' | 'sq'; t: string; iw: number }
+  type Legend = { c: string; shape: 'ring' | 'dot' | 'sq'; t: string; iw: number }
   const laid = cards.map((c, i) => {
     const cw = i === cards.length - 1 && i % 2 === 0 ? W - 2 * X0 : half
     const room = cw - 2 * PADX
-    const legend: Mark[][] = []
-    let line: Mark[] = []
+    const legend: Legend[][] = []
+    let line: Legend[] = []
     let used = 0
     for (const [v, col, shape, t] of c.parts ?? []) {
       if (!v) continue
@@ -660,11 +690,15 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang): { source: string; h
     let x = X0
     for (const c of row) {
       const label = say(lang, `fold.${c.k}` as Word)
-      b += `<rect x="${r1(x)}" y="${y}" width="${r1(c.cw)}" height="${rh}" rx="3" fill="${WHERE}" fill-opacity="0.12"/>`
-      b += icon(c.k, x + PADX, y + 7, WHERE)
-      b += text(x + PADX + 20, y + 18, label)
-      b += icon('go', x + PADX + 20 + px(label) + 2, y + 8, WHERE, 12)
-      b += `<text x="${r1(x + c.cw - PADX)}" y="${y + 22}" fill="${WHERE}" font-size="20" font-weight="700" text-anchor="end">${c.n}</text>`
+      // A card at rest is tinted with a LINE border, which a spend card (no press) has not; under the pointer it is lit
+      // and its chevron moves 2px right, held down darker. Cards do not move: the first row starts at the Svg's top.
+      const state = stateOf(mark, 'cards', hits.length)
+      const ink = state ? LIT : WHERE
+      b += `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${r1(c.cw - 1)}" height="${rh - 1}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0.12)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"/>`
+      b += icon(c.k, x + PADX, y + 7, ink)
+      b += text(x + PADX + 20, y + 18, label, { fill: ink })
+      b += icon('go', x + PADX + 20 + px(label) + 2 + (state === 'hover' ? 2 : 0), y + 8, ink, 12)
+      b += `<text x="${r1(x + c.cw - PADX)}" y="${y + 22}" fill="${ink}" font-size="20" font-weight="700" text-anchor="end">${c.n}</text>`
       const bx = x + PADX
       const bw = c.cw - 2 * PADX
       const by = y + 29
@@ -752,10 +786,10 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: 
     const rh = 30 + Math.max(...row.map((c) => c.lines.length)) * 18 + 6
     row.forEach((c, j) => {
       const x = X0 + j * (half + GAP)
-      const ink = c.v ? SPEND_INK[c.k] : DIM
+      const ink = c.v ? SPEND_INK[c.k] : LINE
       b += c.v
         ? `<rect x="${r1(x)}" y="${y}" width="${r1(half)}" height="${rh}" rx="3" fill="${WHERE}" fill-opacity="0.12"/><rect x="${r1(x)}" y="${y + 6}" width="3" height="${rh - 12}" fill="${ink}"/>`
-        : `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${r1(half - 1)}" height="${rh - 1}" rx="3" fill="none" stroke="${DIM}" stroke-width="1" stroke-dasharray="3 3"/>`
+        : `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${r1(half - 1)}" height="${rh - 1}" rx="3" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"/>`
       b += icon(c.ic, x + PADX, y + 10, ink)
       b += `<text x="${r1(x + PADX + 22)}" y="${y + 26}" fill="${c.v ? WHERE : TODO}" font-size="20" font-weight="700">${pct(c.v)}</text>`
       if (c.v) b += `<text x="${r1(x + half - PADX)}" y="${y + 24}" fill="${WHERE}" font-size="13" font-weight="700" text-anchor="end">${usd(c.v.usd)}</text>`
@@ -766,14 +800,18 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: 
     })
     y += rh + GAP
   }
-  const head = known.length < SPEND_KEYS.length ? say(lang, 'spend.known', { t: usd(cats.total) }) : usd(cats.total)
+  // The head's total is the cards' dollars added up as drawn, so $0.50 and $0.33 head $0.83, never the unrounded $0.84.
+  const shown = known.reduce((n, [k]) => n + Math.round((cats[k] as SpendCat).usd * 100), 0) / 100
+  const head = known.length < SPEND_KEYS.length ? say(lang, 'spend.known', { t: usd(shown) }) : usd(shown)
   return { source: svgDoc(W, y - GAP, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head }
 }
 
-// The foot's buttons, two rows tall each: the station filled, with a globe and an arrow, the language outlined with
-// its icon, on one row while they fit and one to a row when they do not. With no station up, its grey words stand
-// where the station's button would be.
-function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number): { source: string; hits: Hit[] } {
+// The foot's buttons, two rows tall each: Open station filled — the Pane's one solid button — with a globe and an arrow,
+// the language a LINE outline with its icon, on one row while they fit and one to a row when they do not. Under the
+// pointer a button is lit and 1px higher, held down darker and 1px lower. While the station opens (`opening`) its
+// button is the darker fill with a still bar along its foot in place of the arrow, and shows no hover or press. With no
+// station up, its grey words stand where the station's button would be.
+function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, mark?: Mark, opening = false): { source: string; hits: Hit[] } {
   const W = paneW(cols)
   const H = 2 * ROW_PX
   const t13 = (x: number, y: number, t: string, fill: string): string => `<text x="${r1(x)}" y="${y}" fill="${fill}" font-size="13" font-weight="700">${esc(t)}</text>`
@@ -782,8 +820,12 @@ function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: numb
   let x = 8
   let y = 0
   if (station && station.to !== undefined) {
+    const state = opening ? null : stateOf(mark, 'foot', hits.length)
+    const dy = lift(state)
     const w = 8 + 14 + 6 + px(station.text, 13) + 6 + 12 + 8
-    b += `<rect x="${x}" y="${y + 2}" width="${r1(w)}" height="28" rx="3" fill="${WHERE}"/>` + icon('globe', x + 8, y + 9, INK) + t13(x + 28, y + 21, station.text, INK) + icon('arrow', x + w - 20, y + 10, INK, 12)
+    const fill = opening || state === 'down' ? WHERE_LO : state === 'hover' ? WHERE_HI : WHERE
+    b += `<rect class="solid" x="${x}" y="${y + 2 + dy}" width="${r1(w)}" height="28" rx="3" fill="${fill}"/>` + icon('globe', x + 8, y + 9 + dy, INK) + t13(x + 28, y + 21 + dy, station.text, INK)
+    b += opening ? `<rect x="${x + 4}" y="${y + 26}" width="${r1((w - 8) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>` : icon('arrow', x + w - 20, y + 10 + dy, INK, 12)
     hits.push({ x, y: y + 2, w, h: 28, act: { press: 'station', to: station.to }, name: `${station.text}（s）`, key: 's' })
     x += w + 8
   } else if (idle) {
@@ -796,7 +838,10 @@ function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: numb
       x = 8
       y += H
     }
-    b += `<rect x="${r1(x + 0.5)}" y="${y + 2.5}" width="${r1(w - 1)}" height="27" rx="3" fill="none" stroke="${DIM}" stroke-width="1"/>` + icon('lang', x + 8, y + 9, WHERE) + t13(x + 28, y + 21, next.text, WHERE)
+    const state = stateOf(mark, 'foot', hits.length)
+    const dy = lift(state)
+    const ink = state ? LIT : WHERE
+    b += `<rect x="${r1(x + 0.5)}" y="${y + 2.5 + dy}" width="${r1(w - 1)}" height="27" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"/>` + icon('lang', x + 8, y + 9 + dy, ink) + t13(x + 28, y + 21 + dy, next.text, ink)
     hits.push({ x, y: y + 2, w, h: 28, act: { press: 'lang' }, name: `${next.text}（l）`, key: 'l' })
   }
   return { source: svgDoc(W, y + H, b), hits }
@@ -830,19 +875,25 @@ function tabPills(cols: number, lang?: Lang): { rows: number; pills: { x: number
   return { rows: two ? 5 : 3, pills }
 }
 
-// The tab bar: the active pill filled WHERE with near-black words, the others a thin outline. Its hits are the pills.
-export function tabsSvg(active: Tab, cols: number, lang?: Lang): { source: string; alt: string; rows: number; hits: Hit[] } {
+// The tab bar. A pill at rest is a LINE outline with grey words; the selected one a WHERE outline 1.5px wide, tinted
+// 0.12, with a 2px underline and bold LIT words — never filled, so Open station stays the Pane's one solid button.
+// Under the pointer a pill is tinted 0.2 with a WHERE border and LIT words, 1px higher; held down tinted 0.5 with a
+// LIT border, 1px lower. Its hits are the pills where they rest.
+export function tabsSvg(active: Tab, cols: number, lang?: Lang, mark?: Mark): { source: string; alt: string; rows: number; hits: Hit[] } {
   const { rows, pills } = tabPills(cols, lang)
   let body = ''
   const hits = TABS.map((name, i): Hit => {
     const on = name === active
+    const state = stateOf(mark, 'tabs', i)
     const label = say(lang, `tab.${name}`)
     const p = pills[i]
-    body += `<rect x="${r1(p.x)}" y="${p.y}" width="${r1(p.w)}" height="${p.h}" rx="3" fill="${on ? WHERE : 'none'}"${on ? '' : ` stroke="${DIM}" stroke-width="1"`}/>`
-    const ink = on ? INK : WHERE
+    const y = p.y + lift(state)
+    body += `<rect x="${r1(p.x + 0.5)}" y="${r1(y + 0.5)}" width="${r1(p.w - 1)}" height="${p.h - 1}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, on ? 0.12 : 0)}" stroke="${edgeOf(state, on ? WHERE : LINE)}" stroke-width="${on ? 1.5 : 1}"/>`
+    if (on) body += `<rect x="${r1(p.x + 8)}" y="${y + p.h - 5}" width="${r1(p.w - 16)}" height="2" rx="1" fill="${WHERE}"/>`
+    const ink = on || state ? LIT : WHERE
     const lx = p.x + p.w / 2 - (px(label) + 16) / 2
-    body += icon(name, lx, p.y + p.h / 2 - 6, ink, 12)
-    body += text(lx + 16, p.y + p.h / 2 + 4, label, { fill: ink, bold: on })
+    body += icon(name, lx, y + p.h / 2 - 6, ink, 12)
+    body += text(lx + 16, y + p.h / 2 + 4, label, { fill: ink, bold: on })
     return { ...p, act: { press: 'tab', tab: name }, name: label }
   })
   return { source: svgDoc(paneW(cols), rows * ROW_PX, body), alt: TABS.map((name) => `${name === active ? '▸' : ''}${say(lang, `tab.${name}`)}`).join(' / '), rows, hits }
@@ -863,7 +914,8 @@ export type Part = { rows: Row[] } | { source: string; alt: string; isInteractiv
 // overview's counts and the foot's buttons are Svg too, those that take a press with their hits, and the spend
 // (`spend`, hooks/pane-agents.ts spendCats) is drawn above the overview's foot and the agents tab's lists. A
 // drawing with nothing in it, or one over SVG_MAX, stays rows.
-export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null } = {}): Part[] {
+// more.mark (hooks/pane.ts) draws the target under the pointer and the one held down; absent, none is.
+export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark } = {}): Part[] {
   const parts: Part[] = []
   const { entry, now, cols, lang } = input
   const client = !!more.client
@@ -885,7 +937,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const hd = client ? headOf(r, first, lang) : null
     if (!hd) return false
     const fold = hd.fold
-    draw(headSvg(hd, cols), [r], fold ? { id: `fold-${fold}`, cells: HEAD_ROWS, hits: [{ x: 0, y: 0, w: paneW(cols), h: HEAD_H, act: { press: 'fold', fold }, name: altOf([r.segs]) }] } : {})
+    draw(headSvg(hd, cols, fold ? stateOf(more.mark, `fold-${fold}`, 0) : null), [r], fold ? { id: `fold-${fold}`, cells: HEAD_ROWS, hits: [{ x: 0, y: 0, w: paneW(cols), h: HEAD_H, act: { press: 'fold', fold }, name: altOf([r.segs]) }] } : {})
     return true
   }
   const foot = (rs: Row[]): void => {
@@ -895,7 +947,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const idle = before && !before.press && before.text === say(lang, 'foot.noStation') ? before.text : ''
     const from = idle ? at - 1 : at
     const segs = rs.slice(at).flatMap((r) => r.segs)
-    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols)
+    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, more.mark, !!input.opening)
     keep(rs.slice(0, from))
     draw(f.source, rs.slice(from), { id: 'foot', cells: tall(f.source), hits: f.hits })
   }
@@ -949,7 +1001,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     } else if (name === 'clash') draw(clashSvg(entry, input.others, now, cols), rest)
     else if (name === 'agents' && client) draw(agentsSvg(rest, cols), rest)
     else if (name === 'summary' && client) {
-      const c = cardsSvg(cardsOf(input), cols, lang)
+      const c = cardsSvg(cardsOf(input), cols, lang, more.mark)
       if (c) draw(c.source, rest, { id: 'cards', cells: tall(c.source), hits: c.hits })
       else keep(rest)
     } else if (name === 'foot') foot(rest)
