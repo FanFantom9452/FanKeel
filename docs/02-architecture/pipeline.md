@@ -533,8 +533,9 @@ no root hard-coded here. A **render token**'s value is computed per stage and di
 `hooks/gate.js` checks it;
 `land`'s own rules carry `{{PROFILE_LAND}}` as `Integration — {{PROFILE_LAND}}.`;
 `lib/profile.js`'s `landClause` fills it with `profile: land merge, no push —
-do that, say so, skip the menu` when the profile already answered, or `no
-land answer in the profile: open the menu` when it has not, and
+do that, say so, skip the menu, except off the base branch with no worktree:
+ask` when the profile already answered, or `no land answer in the profile:
+open the menu` when it has not, and
 `lib/render.js`'s `subsFor` fills `{{DESIGN_MOCKUP_CLAUSE}}` from
 `lib/profile.js`'s `mockupClause` the same way, per stage.
 

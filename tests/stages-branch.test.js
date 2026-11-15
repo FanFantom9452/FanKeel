@@ -1,0 +1,51 @@
+'use strict';
+
+// docs/90-agent/plans/2026-11-16-branch-gap-design.md §4: init asks once for the working line and how often
+// it returns to main (written as branch.limit / branch.theme), and survey copies task.js start's distance
+// line into its report and the gate's plain.risk. Both ride blocks that are capped; the caps are asserted
+// where they live (tests/render.test.js, tests/stages.test.js, tests/stage-registry.test.js), and the
+// numbers here are the ones this change was measured against.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { INIT, INIT_TEMPLATE, byName, templateFor } = require('../lib/stages.js');
+const { renderInit, sizeAtReference } = require('../lib/render.js');
+
+const ROOT = path.join(__dirname, '..');
+const MINE = 'aaaaaaaa-1111-2222-3333-444444444444';
+const STATION = { file: 'C:/Users/you/.claude/fankeel/station.html', live: 2, stale: 8, down: 131 };
+
+test('init asks the working line and how often it returns to main, once per project, into branch.limit and branch.theme', () => {
+    const rule = INIT.find((r) => r.includes('branch.limit'));
+    assert.ok(rule, 'no INIT rule names branch.limit');
+    assert.match(rule, /^AskUserQuestion, never prose: project if several, task;/);
+    assert.match(rule, /no `branch\.limit` in `\.fankeel\/profile\.json`/, 'asked only while the project has not answered');
+    assert.match(rule, /working line, how often back to main/);
+    assert.match(rule, /`profile set branch\.limit`\/`branch\.theme`/);
+    assert.ok(!INIT.some((r) => r.includes('the root holds several')), 'the old project rule is still there beside the new one');
+});
+
+test('init stays under its cap with the question, with and without a station line', () => {
+    assert.ok(sizeAtReference(renderInit({ sessionId: MINE })) < 1400);
+    assert.ok(sizeAtReference(renderInit({ sessionId: MINE, station: STATION })) < 1400);
+    assert.match(INIT_TEMPLATE, /^<TODO clusters, or recent commits>$/m);
+});
+
+test('survey copies task.js start\'s branch: line into the report and plain.risk', () => {
+    assert.match(templateFor('survey'), /^branch: <start's branch: line\|none>, also plain\.risk$/m);
+    const lines = templateFor('survey').split('\n');
+    assert.ok(lines.indexOf('branch: <start\'s branch: line|none>, also plain.risk') < lines.indexOf('class: <class> — <why>'), 'the line sits above class:');
+});
+
+test('survey paid for the line inside its own rules: same rule count, same openings, same prompt bytes', () => {
+    const rules = byName('survey').rules;
+    assert.equal(rules.length, 8);
+    assert.ok(rules.includes('Read whatever documents this area; say if code differs.'));
+    assert.ok(rules.some((r) => r.startsWith('Scope from the tree before the first term. Capped scan: `--all`; truncated: `--root`;')));
+    const { buildRegistry } = require('../lib/stage-registry.js');
+    const now = buildRegistry(ROOT).stages.find((s) => s.name === 'survey').prompt_bytes;
+    const was = JSON.parse(fs.readFileSync(path.join(ROOT, 'skills', 'registry.json'), 'utf8')).stages.find((s) => s.name === 'survey').prompt_bytes;
+    assert.equal(now, was, 'survey bytes moved; skills/registry.json would need regenerating');
+});
