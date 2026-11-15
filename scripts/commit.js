@@ -151,7 +151,9 @@ function sleepMs(ms) {
 // kept for the task's re-dispatch. On success the worktree and its branch go;
 // untracked scratch is cleaned first, so only a tracked edit outside the block —
 // or a remove Windows refuses twice — keeps the worktree, and that is said.
-function landWorktree(top, block, run, oneLine) {
+// `lockRetry` is main's (r, again, g, dir) → { r, note }: a stale index.lock in the worktree's
+// own git dir is decided there with this worktree's runner, so the right file is looked at.
+function landWorktree(top, block, run, oneLine, lockRetry = (r) => ({ r, note: '' })) {
     const wt = path.resolve(top, block.worktree);
     let real = null;
     try { real = fs.realpathSync.native(wt); } catch (e) { /* not there */ }
@@ -165,12 +167,16 @@ function landWorktree(top, block, run, oneLine) {
     const staged = renamed.status === 0 ? renamed.stdout.split(/\r?\n/) : [];
     const gone = stagedGone(staged);
     const toAdd = block.paths.filter((p) => !gone.has(p));
-    const add = toAdd.length ? here(['add', '--'].concat(toAdd)) : { status: 0 };
-    if (add.status !== 0) return { error: 'git add failed: ' + oneLine(add.stderr) };
+    const addOnce = () => (toAdd.length ? here(['add', '--'].concat(toAdd)) : { status: 0 });
+    const added = lockRetry(addOnce(), addOnce, here, wt);
+    const add = added.r;
+    if (add.status !== 0) return { error: 'git add failed: ' + oneLine(add.stderr) + added.note };
     if (here(['diff', '--cached', '--quiet', '--'].concat(block.paths)).status === 0) return { error: 'nothing to commit in ' + block.paths.join(', ') };
     const withOld = foldRenames(block.paths, staged);
-    const made = commitPaths(here, wt, withOld, block.message);
-    if (made.status !== 0) return { error: 'git commit failed: ' + oneLine(made.stderr || made.stdout) };
+    const commitOnce = () => commitPaths(here, wt, withOld, block.message);
+    const committed = lockRetry(commitOnce(), commitOnce, here, wt);
+    const made = committed.r;
+    if (made.status !== 0) return { error: 'git commit failed: ' + oneLine(made.stderr || made.stdout) + committed.note };
     const sha = here(['rev-parse', 'HEAD']).stdout.trim();
     // core.autocrlf off for this one call: cherry-pick writes the paths into
     // the working tree fresh, and a global autocrlf=true would checkout what
@@ -404,6 +410,7 @@ function main(argv, cwd, opts = {}) {
         const trailers = taskTrailers(entry, sessionId);
         for (const b of parsed.blocks) b.message = withTrailers(b.message, trailers);
     }
+    const away = awayFor(home, sessionId);
 
     // Each block's base is HEAD before that block, so the ranges chain: the
     // second task's reviewer is pinned to the first task's commit, not to where
@@ -412,10 +419,24 @@ function main(argv, cwd, opts = {}) {
     const many = parsed.blocks.length > 1;
     for (let i = 0; i < parsed.blocks.length; i++) {
         const { paths, message } = parsed.blocks[i];
-        const fail = (why) => ({ text: out.concat('commit.js: ' + (many ? 'block ' + (i + 1) + ': ' : '') + why, notice).join('\n'), code: 1 });
-        const lockNote = (r) => {
-            const hint = staleLockHint(git, topDir, (r.stderr || '') + (r.stdout || ''));
-            return hint ? '\n' + hint : '';
+        // One stale-lock removal per block (design §4). Once it happened it is said whatever
+        // follows: after the range when the block lands, after the failure line when it does not.
+        let removedLine = null;
+        const fail = (why) => ({ text: out.concat('commit.js: ' + (many ? 'block ' + (i + 1) + ': ' : '') + why, removedLine || [], notice).join('\n'), code: 1 });
+        // A failure naming index.lock: unlockStale decides, in `dir` with runner `g` (a worktree
+        // block passes its own). Removed, the same step runs once more; kept, its hint ends the
+        // failure line as before. A second lock in the same block only gets the hint.
+        const lockRetry = (r, again, g = git, dir = topDir) => {
+            const said = (r.stderr || '') + (r.stdout || '');
+            if (r.status === 0 || !/index\.lock/.test(said)) return { r, note: '' };
+            if (removedLine) {
+                const hint = staleLockHint(g, dir, said, opts.now);
+                return { r, note: hint ? '\n' + hint : '' };
+            }
+            const u = unlockStale(g, dir, { away, running: opts.gitRunning, now: opts.now });
+            if (!u.removed) return { r, note: u.text ? '\n' + u.text : '' };
+            removedLine = u.text;
+            return { r: again(), note: '' };
         };
         const base = git(['rev-parse', 'HEAD']).stdout.trim();
         if (parsed.blocks[i].worktree) {
@@ -425,10 +446,11 @@ function main(argv, cwd, opts = {}) {
             if (seen.length && mode === 'block') {
                 return fail('sensitive: ' + sensitive.listed(seen) + ' — words from .fankeel/sensitive.txt, and sensitive.mode is block');
             }
-            const r = landWorktree(topDir, parsed.blocks[i], run, oneLine);
+            const r = landWorktree(topDir, parsed.blocks[i], run, oneLine, lockRetry);
             if (r.error) return fail(r.error);
-            if (r.conflict) return { text: out.concat(label + 'conflict ' + r.conflict.join(' '), notice).join('\n'), code: 1 };
+            if (r.conflict) return { text: out.concat(label + 'conflict ' + r.conflict.join(' '), removedLine || [], notice).join('\n'), code: 1 };
             out.push(label + base + '..' + git(['rev-parse', 'HEAD']).stdout.trim());
+            if (removedLine) out.push(removedLine);
             if (seen.length) out.push('sensitive: ' + sensitive.listed(seen));
             if (r.kept) out.push('kept ' + r.kept);
             continue;
@@ -444,14 +466,19 @@ function main(argv, cwd, opts = {}) {
         const gone = stagedGone(staged);
         // A path recreated on disk needs no add either: commitPaths takes it from the working tree.
         const toAdd = paths.filter((p) => !gone.has(p));
-        const add = toAdd.length ? git(['add', '--'].concat(toAdd)) : { status: 0 };
-        if (add.status !== 0) return fail('git add failed: ' + oneLine(add.stderr) + lockNote(add));
+        const addOnce = () => (toAdd.length ? git(['add', '--'].concat(toAdd)) : { status: 0 });
+        const added = lockRetry(addOnce(), addOnce);
+        const add = added.r;
+        if (add.status !== 0) return fail('git add failed: ' + oneLine(add.stderr) + added.note);
         const withOld = foldRenames(paths, staged);
         // Said here rather than left to `git commit`, whose text for this case depends on the rest of the tree.
         if (git(['diff', '--cached', '--quiet', '--'].concat(paths)).status === 0) return fail('nothing to commit in ' + paths.join(', '));
-        const made = commitPaths(git, topDir, withOld, message);
-        if (made.status !== 0) return fail('git commit failed: ' + oneLine(made.stderr || made.stdout) + lockNote(made));
+        const commitOnce = () => commitPaths(git, topDir, withOld, message);
+        const committed = lockRetry(commitOnce(), commitOnce);
+        const made = committed.r;
+        if (made.status !== 0) return fail('git commit failed: ' + oneLine(made.stderr || made.stdout) + committed.note);
         out.push((many ? paths.join(', ') + ': ' : '') + base + '..' + git(['rev-parse', 'HEAD']).stdout.trim());
+        if (removedLine) out.push(removedLine);
         if (hits.length) out.push('sensitive: ' + sensitive.listed(hits));
     }
     // Every block landed, so the file is renamed out of the way: a

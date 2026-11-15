@@ -153,3 +153,97 @@ test('a commit blocked by a stale lock fails with the Remove-Item line and the l
     assert.ok(fs.existsSync(lock));
     assert.ok(fs.existsSync(file), 'the request file stays for the retry');
 });
+
+test('during a handover with no git running, a commit blocked by a stale lock removes it, retries and lands @slow', () => {
+    const dir = repo();
+    const lock = lockOf(dir, SIX_MIN);
+    handedOver(dir);
+    const file = request('a.txt\n\nfix: a\n');
+    const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => false });
+    assert.equal(r.code, undefined, r.text);
+    const lines = r.text.split('\n');
+    assert.match(lines[0], /^[0-9a-f]{40}\.\.[0-9a-f]{40}$/);
+    assert.equal(lines[1], 'commit.js: removed stale ' + lock + ' (0 bytes, 6 min, no git running)');
+    assert.ok(!fs.existsSync(lock));
+    assert.equal(git(dir, 'log', '-1', '--format=%s'), 'fix: a');
+    assert.ok(!fs.existsSync(file), 'a landed request file is renamed to .done.md');
+});
+
+test('a lock removed before a later step fails is still said after the failure @slow', () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'a1\n');
+    const lock = lockOf(dir, SIX_MIN);
+    handedOver(dir);
+    const file = request('a.txt\n\nfix: a\n');
+    const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => false });
+    assert.equal(r.code, 1);
+    const lines = r.text.split('\n');
+    assert.equal(lines[0], 'commit.js: nothing to commit in a.txt');
+    assert.equal(lines[1], 'commit.js: removed stale ' + lock + ' (0 bytes, 6 min, no git running)');
+    assert.ok(!fs.existsSync(lock));
+    assert.ok(fs.existsSync(file), 'the request file stays for the retry');
+});
+
+test('a running git, or nobody handed over, keeps the lock and the old failure @slow', () => {
+    for (const opts of [{ sessionId: SID, gitRunning: () => true }, { sessionId: null, gitRunning: () => false }]) {
+        const dir = repo();
+        const lock = lockOf(dir, SIX_MIN);
+        handedOver(dir);
+        const file = request('a.txt\n\nfix: a\n');
+        const r = commit.main([file], dir, opts);
+        assert.equal(r.code, 1);
+        assert.match(r.text, /git add failed/);
+        assert.ok(r.text.includes("Remove-Item -Force '" + lock + "'"), r.text);
+        assert.ok(r.text.endsWith(HINT_END), r.text);
+        assert.ok(!r.text.includes('removed stale'), r.text);
+        assert.ok(fs.existsSync(lock));
+        assert.ok(fs.existsSync(file), 'the request file stays for the retry');
+    }
+});
+
+// A worktree of repo() on branch wt1 with a.txt changed there, and a lock at the worktree's own index.
+function worktreeOf(dir) {
+    git(dir, 'commit', '-qam', 'a2');
+    const wt = path.join(tmp('fankeel-commit-lock-wt-'), 'wt');
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt1', wt);
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'a3\n');
+    return wt;
+}
+
+function lockIn(wt, ageMs) {
+    const lock = path.resolve(wt, git(wt, 'rev-parse', '--git-path', 'index.lock'));
+    fs.writeFileSync(lock, '');
+    const at = new Date(Date.now() - ageMs);
+    fs.utimesSync(lock, at, at);
+    return lock;
+}
+
+test('a worktree block blocked by its own stale lock during a handover removes it, retries and lands @slow', () => {
+    const dir = repo();
+    const wt = worktreeOf(dir);
+    const lock = lockIn(wt, SIX_MIN);
+    handedOver(dir);
+    const file = request('worktree ' + wt + '\na.txt\n\nfix: a3\n');
+    const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => false });
+    assert.equal(r.code, undefined, r.text);
+    const lines = r.text.split('\n');
+    assert.match(lines[0], /^[0-9a-f]{40}\.\.[0-9a-f]{40}$/);
+    assert.equal(lines[1], 'commit.js: removed stale ' + lock + ' (0 bytes, 6 min, no git running)');
+    assert.equal(git(dir, 'log', '-1', '--format=%s'), 'fix: a3');
+    assert.equal(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8'), 'a3\n');
+});
+
+test('a worktree block with a running git keeps its lock and its failure ends with the hint @slow', () => {
+    const dir = repo();
+    const wt = worktreeOf(dir);
+    const lock = lockIn(wt, SIX_MIN);
+    handedOver(dir);
+    const file = request('worktree ' + wt + '\na.txt\n\nfix: a3\n');
+    const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => true });
+    assert.equal(r.code, 1);
+    assert.match(r.text, /git add failed/);
+    assert.ok(r.text.includes("Remove-Item -Force '" + lock.replace(/'/g, "''") + "'"), r.text);
+    assert.ok(r.text.endsWith(HINT_END), r.text);
+    assert.ok(fs.existsSync(lock));
+    assert.ok(fs.existsSync(wt), 'the worktree is kept for the resend');
+});
