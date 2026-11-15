@@ -73,7 +73,7 @@ test('on the base branch ahead, behind and days are 0 and line drops the arrow',
 test('line prints the distance with two literal spaces, ? for what is unknown', () => {
     assert.equal(line(gap(forked().dir, NOW)), 'branch: feat/x → main  領先 3、落後 1、離開 8 天、沒推 6');
     assert.equal(line({ branch: 'x', base: null, ahead: 0, behind: 0, days: 0, unpushed: 2, remotes: [] }), 'branch: x → ?  領先 0、落後 0、離開 0 天、沒推 2');
-    assert.equal(line({ branch: null, base: null, ahead: 0, behind: 0, days: 0, unpushed: null, remotes: [] }), 'branch: (detached)  沒推 ?');
+    assert.equal(line({ branch: null, base: null, ahead: 0, behind: 0, days: 0, unpushed: null, remotes: [] }), 'branch: (detached) → ?  領先 0、落後 0、離開 0 天、沒推 ?');
     assert.equal(line(null), '');
 });
 
