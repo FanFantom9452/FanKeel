@@ -237,37 +237,41 @@ function handoverFor(mine, questions) {
     return { label: marked[0], answers: { [q.question]: marked[0] } };
 }
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2. Option one of the
-// handover gate — this stage is handoverLabels' and option one carries its
-// handover label word for word — or null.
-function handoverOne(mine, questions) {
+// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2. Every option, of
+// any question, carrying the handover label word for word while this stage is
+// handoverLabels' — hooks/resume.js hands over on that label whichever
+// option or question it sits on — or [].
+function handoverOptions(mine, questions) {
     const labels = handoverLabels(mine && mine.route);
-    const first = Array.isArray(questions) ? questions[0] : null;
-    const one = first && Array.isArray(first.options) ? first.options[0] : null;
-    return mine && mine.stage === labels.stage && one && one.label === labels.handover ? one : null;
+    if (!mine || mine.stage !== labels.stage || !Array.isArray(questions)) return [];
+    return questions.flatMap((q) => (q && Array.isArray(q.options) ? q.options : [])).filter((o) => o && o.label === labels.handover);
 }
 
 // A path is listed when it stands in the text whole: at the start or after
-// whitespace, a quote, a backtick or list punctuation, and ending the same
-// way — `src` does not list `src/old.js`, nor the other way round.
-const PATH_EDGE = '[\\s`\'"，、,;；:：。()（）「」[\\]]';
+// whitespace, a quote, a backtick, `*` or list punctuation, and followed by
+// no path character — sentence punctuation or emphasis (`.`, `!`, `…`, `**`)
+// may close it, but `src/old.js` is not listed by `src/old.js.bak`, nor
+// `src` by `src/old.js`.
+const PATH_EDGE = '[\\s`\'"，、,;；:：。()（）「」[\\]*]';
+const PATH_CLOSE = '[.!?…—*-]*(?![.!?…—*-]|[A-Za-z0-9_~/])';
 function listedIn(text, p) {
     const esc = String(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('(?:^|' + PATH_EDGE + ')' + esc + '(?=$|' + PATH_EDGE + ')').test(String(text || '').replace(/\\/g, '/'));
+    return new RegExp('(?:^|' + PATH_EDGE + ')' + esc + '(?=' + PATH_CLOSE + ')').test(String(text || '').replace(/\\/g, '/'));
 }
 
-// The refusal for a handover gate whose option one leaves out a `Delete:`
-// path of the plan (lib/stages.js handoverDeletes), or null. Option one is
-// what the user approves and hooks/resume.js stores the same list, so the
-// deletions the guard lets through are the ones the user saw.
+// The refusal for a handover gate an option of which, carrying the handover
+// label, leaves out a `Delete:` path of the plan (lib/stages.js
+// handoverDeletes), or null. hooks/resume.js stores the same list when that
+// option is taken, so the deletions the guard lets through are the ones the
+// user saw.
 function handoverGap(root, mine, questions) {
-    const one = handoverOne(mine, questions);
-    if (!one) return null;
-    const missing = handoverDeletes(root, mine).filter((p) => !listedIn(one.description, p));
+    const options = handoverOptions(mine, questions);
+    if (!options.length) return null;
+    const missing = handoverDeletes(root, mine).filter((p) => options.some((o) => !listedIn(o.description, p)));
     if (!missing.length) return null;
-    return 'fankeel: this handover gate cannot go out — option one\'s description does not list '
+    return 'fankeel: this handover gate cannot go out — the handover option\'s description does not list '
         + missing.map((p) => '`' + p + '`').join(', ') + ', a `Delete:` path in the plan.'
-        + ' Option one is where the user approves the deletions the handover lets run: list every `Delete:` path there,'
+        + ' The handover option is where the user approves the deletions the handover lets run: list every `Delete:` path there,'
         + ' in the report\'s `json gate` block too, and ask again.';
 }
 

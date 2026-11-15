@@ -103,7 +103,7 @@ test('a judgement\'s question with one (Recommended) is asked, not answered by t
 // description cap to carry it.
 const { handoverDeletes, preanswerRule } = require('../lib/stages.js');
 const { stageGate } = require('../lib/stagegate.js');
-const { formatProblems } = require('../lib/handoff.js');
+const { formatProblems, gateProblems } = require('../lib/handoff.js');
 const RESUME = path.join(__dirname, '..', 'hooks', 'resume.js');
 const TASK_DIR = ['.fankeel', 'build', 'task-20260919T093012'];
 const ROUTE = ['plan', 'build', 'verify', 'land'];
@@ -179,6 +179,16 @@ test('formatProblems: rules.roomy lifts the cap on option one whose label it nam
     assert.deepEqual(at(second, { roomy: HAND_LABELS[0] }), ['questions[0].options[1].description']);
 });
 
+test('formatProblems under rules.roomy: only ASCII path tokens are lifted; the prose around them is still read', () => {
+    const at = (desc) => gateProblems({ questions: handGate(desc), next: 'n' }, undefined, ROUTE, { roomy: HAND_LABELS[0] }).map((p) => p.at);
+    const cjk = '交'.repeat(100);
+    assert.deepEqual(at(cjk), ['questions[0].options[0].description'], 'a 200-column sentence with no path');
+    assert.deepEqual(at(cjk.slice(0, 90) + 'src/a.js'), ['questions[0].options[0].description'], 'over-long prose ending in a path');
+    assert.deepEqual(at('交'.repeat(45) + '：' + 'v2.0 approve' + '交'.repeat(40) + '。'), ['questions[0].options[0].description'], 'full-width punctuation and a version are words');
+    assert.deepEqual(at('刪：' + TWELVE.join('，') + '。'), [], 'a long list of only paths');
+    assert.deepEqual(at(TWELVE.join(' ')), []);
+});
+
 test('stageGate: a stage agent\'s handover gate carries a list past the cap when the plan has Delete: paths, not otherwise', () => {
     const long = handGate('交棒；刪 ' + TWELVE.join('、'));
     const capped = (root, file) => {
@@ -231,6 +241,54 @@ test('handover gate, the session\'s own: option one may pass the description cap
     const none = planSeed();
     planTree(none, 'docs/plans/y.md — 1 tasks', long, { 'docs/plans/y.md': deletePlan([]) });
     assert.match(ask(none, long).hookSpecificOutput.permissionDecisionReason, /description is \d+ characters/);
+});
+
+test('handover gate: the handover label on any option or question needs the list; a gate without it, or another stage, is not checked', () => {
+    const files = { 'docs/plans/x.md': deletePlan(['src/old.js']) };
+    const denied = (out) => Boolean(out && out.permissionDecision === 'deny' && /does not list/.test(out.permissionDecisionReason));
+    const third = handGate('d');
+    third[0].options = [HAND_LABELS[1], HAND_LABELS[2], HAND_LABELS[0], HAND_LABELS[3]].map((label) => ({ label, description: 'd' }));
+    const root = planSeed();
+    planTree(root, 'docs/plans/x.md — 1 tasks', third, files);
+    assert.ok(denied(ask(root, third).hookSpecificOutput), 'handover label on option three');
+    const second = [{ question: '先問一件事？', header: 'x', multiSelect: false, options: opts(['a (Recommended)', 'b']) }].concat(handGate('d'));
+    assert.ok(denied(ask(root, second).hookSpecificOutput), 'handover label on the second question');
+
+    const each = handGate('d');
+    each[0].options = [HAND_LABELS[1], 'Back to Design', HAND_LABELS[2], HAND_LABELS[3]].map((label) => ({ label, description: 'd' }));
+    const plain = planSeed();
+    planTree(plain, 'docs/plans/x.md — 1 tasks', each, files);
+    assert.ok(!denied(ask(plain, each).hookSpecificOutput), 'no option carries the handover label');
+
+    const build = seed({ stage: 'build', route: ROUTE, handoverAt: undefined, preanswer: undefined });
+    planTree(build, 'docs/plans/x.md — 1 tasks', handGate('d'), files);
+    assert.ok(!denied(ask(build, handGate('d')).hookSpecificOutput), 'not the handover stage');
+});
+
+test('listedIn: a path followed by sentence punctuation or emphasis is listed; a longer name is not', () => {
+    const files = { 'docs/plans/x.md': deletePlan(['src/old.js']) };
+    const denied = (desc) => {
+        const root = planSeed();
+        planTree(root, 'docs/plans/x.md — 1 tasks', handGate(desc), files);
+        const out = ask(root, handGate(desc)).hookSpecificOutput;
+        return Boolean(out && out.permissionDecision === 'deny' && /does not list/.test(out.permissionDecisionReason));
+    };
+    for (const desc of ['交棒，Deletes src/old.js.', '刪 **src/old.js**', '刪 src/old.js!', '刪 src/old.js…', '刪 src/old.js—之後', '刪 src/old.js?']) {
+        assert.equal(denied(desc), false, desc);
+    }
+    for (const desc of ['刪 src/old.js.bak', '刪 src/old.jsx', '刪 src/old.js-bak', '刪 src/old.js/x']) {
+        assert.equal(denied(desc), true, desc);
+    }
+});
+
+test('away, a pre-answer taking Go to (Recommended) writes no stuck', () => {
+    const root = seed({ stage: 'build', route: ROUTE });
+    writeReport(root, 'build', '# build', STAGE_GATE);
+    const out = ask(root, STAGE_GATE).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'allow');
+    assert.deepEqual(Object.values(out.updatedInput.answers), ['Go to Verify (Recommended)']);
+    const stuck = entry(root).stuck;
+    assert.ok(!stuck || !stuck.length, JSON.stringify(stuck));
 });
 
 test('a plan with no Delete: path hands over with deletes []', () => {
