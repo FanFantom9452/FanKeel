@@ -95,3 +95,37 @@ test('after the handover a stage gate its report cannot pre-answer is refused, n
     assert.equal(out.permissionDecision, 'deny');
     assert.match(out.permissionDecisionReason, /`json gate` block in .*verify\.md/);
 });
+
+test('docs/90-agent/reference/away-stops.md: the 2026-11-16 dispositions — listed deletes, the handover stop hook, stuck, StopFailure', () => {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'away-stops.md'), 'utf8').replace(/\r\n/g, '\n');
+    const front = /^---\nstatus: current\nlast_verified: (\d{4}-\d{2}-\d{2})\n/.exec(text);
+    assert.ok(front, 'frontmatter stays status: current');
+    assert.ok(front[1] >= '2026-11-16', 'last_verified ' + front[1]);
+    const rows = text.split('\n').filter((l) => /^\| (hook|gate|ask) \|/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+    const row = (name) => {
+        const hit = rows.filter((r) => r[1].startsWith('`' + name + '`'));
+        assert.equal(hit.length, 1, name + ' has one row');
+        return hit[0];
+    };
+    const del = row('delete');
+    assert.match(del[4], /清單上的路徑放行/);
+    assert.match(del[4], /其餘.*排隊/);
+    assert.match(del[4], /preanswer\.deletes/);
+    assert.match(del[4], /`Delete:`/);
+    const idle = row('idle-stage');
+    assert.match(idle[4], /交棒中/);
+    assert.match(idle[4], /stop_hook_active/);
+    assert.match(idle[4], /第 3 次/);
+    const stuck = row('stuck');
+    assert.equal(stuck[0], 'hook');
+    assert.match(stuck[4], /task\.js stuck/);
+    assert.match(stuck[4], /收工清單/);
+    const failure = row('StopFailure');
+    assert.equal(failure[0], 'hook');
+    assert.match(failure[4], /hooks\/stop-failure\.js/);
+    assert.match(failure[4], /不叫醒/);
+    for (const r of [stuck, failure]) {
+        assert.match(r[2], /^(\d+|—)$/, r[1] + ' 全部');
+        assert.match(r[3], /^(\d+|—)$/, r[1] + ' 交棒/away');
+    }
+});
