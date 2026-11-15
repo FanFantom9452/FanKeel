@@ -80,6 +80,7 @@ export type StatusInput = {
 export const RAILS: Record<string, string> = {
   clash: FLAG,
   away: GUARD,
+  view: WHERE,
   tasks: WHERE,
   agents: WHERE,
   shells: WHERE,

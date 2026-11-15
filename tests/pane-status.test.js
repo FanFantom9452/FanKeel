@@ -27,7 +27,7 @@ const entry = {
 const other = { id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: { task: '站頁看得到對話全文', stage: 'build', active: true, claims: ['hooks/mod.ts'], updated: '2026-10-10T22:00:00.000Z' } };
 const apart = { id: 'bbbbbbbb-0000-4000-8000-000000000002', entry: { task: 'x', stage: 'plan', active: true, claims: ['lib/x.js'] } };
 const SECOND = '#8a8a8a';
-const RAIL = { clash: '#ff5f5f', away: '#d7af5f', tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
+const RAIL = { clash: '#ff5f5f', away: '#d7af5f', view: SECOND, tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
 // A row as the Pane shows it: its segments touch.
 const line = (row) => row.segs.map((seg) => seg.text).join('');
 const drawn = (rows, block) => rows.filter((r) => r.block === block && r.segs.length);
@@ -860,6 +860,7 @@ test('a tab with nothing of its own draws grey lines saying what fills it; Away 
         assert.ok(m.width(line(r)) <= 41, line(r));
         assert.equal(r.segs[1].color, SECOND);
     }
+    assert.deepEqual(drawn(status(m, { tab: 'away' }), 'view')[0].segs[0], { text: '▌', color: SECOND });
 });
 
 test('the overview count row folds to a second row where the counts do not fit, and cuts none', async () => {
