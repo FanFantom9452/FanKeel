@@ -46,5 +46,5 @@ away-12（2026-11-12 task-20261111T232250 build）：plan gate 已答「交棒�
 
 - 判官 `ask human:` 的題目在交棒中仍等人：`tests/gate-handover.test.js:77-95` 釘住原樣問人，改它不在這批範圍。
 - `docs/90-agent/reference/enforcement.md` 換站順序的 scope 表，away 欄 `in-stage and hands questions` 仍寫 `held`；有預答的 away 現在是作答或拒絕。
-- `docs/01-guide/what-runs.md:35` 與 `docs/02-architecture/layout.md:112` 仍寫交棒或 away 中 wrap_up 帶 ask 會被拒絕「and AskUserQuestion asked for instead」，與現況不符：`hooks/wrap-up.js` 現在說取 `(Recommended)` 選項並記進收工清單（規則 `away-wrap-up`）。
+- `docs/01-guide/what-runs.md:36` 與 `docs/02-architecture/layout.md:112` 仍寫交棒或 away 中 wrap_up 帶 ask 會被拒絕「and AskUserQuestion asked for instead」，與現況不符：`hooks/wrap-up.js` 現在說取 `(Recommended)` 選項並記進收工清單（規則 `away-wrap-up`）。
 - 「當下沒有 git 程序」是否足以保證刪過期鎖安全沒量過：編輯器的 git 整合會短暫起 git 再結束，0 位元組又超過 5 分鐘的鎖在查程序與刪除之間被它重新拿走的機率不知道（design `docs/90-agent/plans/2026-11-16-away-stuck-design.md` 沒驗過一節）。

@@ -282,7 +282,7 @@ then asks this stage's gate.
    **`workflow`**: the group is one Workflow of two stages, implement then
    review, and **nothing commits while it runs**, so
 
-       git diff HEAD -- <the task's declared Modify and Test paths>
+       git diff HEAD -- <the task's declared Modify, Test and Delete paths>
 
    is that task's change and nothing else — a range pinned by path where a
    committed one is pinned by sha.
