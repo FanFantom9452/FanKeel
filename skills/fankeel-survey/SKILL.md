@@ -23,7 +23,7 @@ which is the one thing option two may never be — so the gate is asked once.
 | Looks like a finding | Why it is not |
 |---|---|
 | Code that does not match a `status: design-intent` page | That page describes what the system is meant to become, not what it is — `lib/stages.js:227` lists such pages as `planned but not built`, and code catching up to them later is the page doing its job. |
-| A nonzero `skipped:` count in the scan report | Files with no declaration pattern, over the size cap, or otherwise unreadable are named or counted, never silently dropped — `lib/stages.js:231` (`its counts only reported`). |
+| A nonzero `skipped:` count in the scan report | Files with no declaration pattern, over the size cap, or otherwise unreadable are named or counted, never silently dropped — `lib/stages.js:231` (`counts listed`). |
 | A page dated by git rather than by anyone reading it | An `undeclared` page carries no frontmatter contract, so its date is whatever git last touched, not proof anyone verified it — a whitespace fix moves the date and confirms nothing. |
 
 ## The six steps
@@ -324,7 +324,7 @@ belong to this brief only; `agents/fankeel-reader.md` keeps `EXTRACTED` /
 The entry already exists: `task.js start` ran at `/fankeel`, with the class said
 there — or, when none was said, the profile's `class.default`, or all seven
 stages when there is none — and `start` refuses an active entry
-(`scripts/task.js:590`, `already owns an active task`). What this step writes is
+(`scripts/task.js:596`, `already owns an active task`). What this step writes is
 the class step 5 arrived at, when it differs:
 
 ```

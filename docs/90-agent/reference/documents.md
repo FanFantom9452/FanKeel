@@ -472,7 +472,7 @@ registry root is used (`lib/docs.js:315`, `lib/docs.js:329`, `lib/docs.js:332`, 
 Three more things the tree states about itself:
 
 - `land.archivePlan` takes `cited` besides `true` and `false`
-  (`lib/profile.js:23`, `cited`). `node scripts/archive.js refs <page.md>...` prints one
+  (`lib/profile.js:24`, `cited`). `node scripts/archive.js refs <page.md>...` prints one
   class per page, and `--cited` acts on it (`scripts/archive.js:129-150`): a
   page still cited by code or a `reference` page is `promote`, one cited only by
   a decision, todo or plan page is `archive`, one cited by nothing is `delete`

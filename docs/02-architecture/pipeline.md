@@ -250,7 +250,7 @@ reference root: `tests/resume.test.js:331`, `assert.ok(worst < 2840`. The 43
 characters of headroom are about two more profile keys.
 
 `tests/render.test.js` caps a narrower thing, the seven stage preambles alone,
-under 2,640 — `tests/render.test.js:579`, `assert.ok(size < (stage === 'survey' ? 2660 : 2640)` — and a wider
+under 2,640 — `tests/render.test.js:581`, `assert.ok(size < (stage === 'survey' ? 2660 : stage === 'land' ? 2670 : 2640)` — and a wider
 one, the whole worst-case block those preambles sit inside, five notes, a
 second session, a compacted transcript, none of which a resume answer ever
 carries, is capped separately under 3,100 in the same file:
