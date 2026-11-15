@@ -20,7 +20,7 @@ Desktop Pane 全白：兩層 Client 同用 key hit 被 2.1.325 拒絕
 | design | 2026-11-15 | 1m | — | [design.md](design.md) |
 | build | 2026-11-15 | 8m | 7k tok | [build.md](build.md) |
 | verify | 2026-11-15 | 2h2m | 9k tok | [verify.md](verify.md) |
-| land | 2026-11-15 | 16m | 10k tok | [land.md](land.md) |
+| land | 2026-11-15 | 16m | 15k tok | [land.md](land.md) |
 
 ## 攔截
 
