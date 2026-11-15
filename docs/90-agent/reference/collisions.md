@@ -194,7 +194,7 @@ those apart instead is the four predicates in
 edge — plus the parent staging each task's declared paths, which leaves
 anything written outside them unstaged rather than committed. One of the four
 also fires when one task's `Read:` names a file a neighbour in the same group
-declares `Modify:` or `Test:`, which serializes that pair rather than running
+declares `Modify:`, `Delete:` or `Test:`, which serializes that pair rather than running
 them at once.
 
 ## What the guard does not watch

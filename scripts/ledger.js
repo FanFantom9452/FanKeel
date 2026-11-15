@@ -521,12 +521,12 @@ const planRel = (root, planOpt) => posix(path.relative(root, path.resolve(root, 
 // answer, and in a shared checkout that is whichever neighbour moved last —
 // ledger-1: a group's prefix carried another group's facts. A task names the
 // plan when it claims the file (the session that wrote it) or intends a path
-// the plan modifies or tests (`task.js intends <plan>`); the newest of those
+// the plan modifies, deletes or tests (`task.js intends <plan>`); the newest of those
 // wins. With none naming it, a lone active task is still this one; two or
 // more are not guessed between.
 function taskOfPlan(root, planOpt, tasks) {
     const rel = planRel(root, planOpt);
-    const paths = new Set(tasks.flatMap((t) => t.modify.concat(t.test))
+    const paths = new Set(tasks.flatMap((t) => t.modify.concat(t.delete || [], t.test))
         .map((p) => String(p).replace(/\\/g, '/').replace(/:\d+-\d+$/, '')));
     const active = registry.readActive(root);
     const naming = active.filter((e) => registry.claimsOf(e.data).includes(rel)
@@ -565,7 +565,7 @@ function prefix(root, planOpt, group) {
         // The group's own files are the paths: a build implementer gets the
         // facts on what it will open, build's own, and the unstamped ones.
         const factsLib = require('../lib/facts.js');
-        const paths = groupTasks.flatMap((t) => t.modify.concat(t.test, t.read));
+        const paths = groupTasks.flatMap((t) => t.modify.concat(t.delete || [], t.test, t.read));
         const { kept, dropped } = factsLib.slice(factsLib.readEntries(ctxFile), { stage: 'build', paths });
         const body = kept.map(factsLib.lineOf);
         if (dropped) body.unshift('… and ' + dropped + ' older ' + (dropped === 1 ? 'fact' : 'facts') + ', in ' + ctxFile);
@@ -664,7 +664,7 @@ function writeBrief(root, planOpt, n) {
     }
     // A task whose files moved after the plan's commit: its line numbers may
     // point at the wrong lines now, and the implementer is told before step 1.
-    const files = [...new Set([...task.modify, ...task.test, ...task.read].map(plantasks.barePath))];
+    const files = [...new Set([...task.modify, ...(task.delete || []), ...task.test, ...task.read].map(plantasks.barePath))];
     const sha = plannedAt(header);
     const moved = movedSince(root, sha, files);
     const stale = moved.length

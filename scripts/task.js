@@ -1969,7 +1969,7 @@ function cmdIntends(root, opts) {
         if (text === null) fail('Cannot read ' + file);
         const paths = /-design\.md$/.test(file)
             ? plantasks.filedPaths(text)
-            : plantasks.parsePlan(text).tasks.flatMap((t) => t.modify.concat(t.test));
+            : plantasks.parsePlan(text).tasks.flatMap((t) => t.modify.concat(t.delete, t.test));
         for (const p of paths) if (!listed.includes(p)) listed.push(p);
     }
     const mine = registry.readSession(root, id);
