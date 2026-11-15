@@ -11,8 +11,10 @@
 // result, removes the worktree and deletes the task branch with `-d`, then
 // sweeps spent agent worktrees and branches in the project repo
 // (`residue.js --sweep`, which uses `git branch -D` only on branches whose
-// commits HEAD already has). It never tags, never pushes and never forces a
-// branch holding commits HEAD lacks.
+// commits HEAD already has). `tag` makes an annotated snapshot tag at the
+// base branch's HEAD of the project repo and nowhere else
+// (docs/03-decisions/2026-11-16-snapshot-tag.md); no other verb tags. It never
+// pushes and never forces a branch holding commits HEAD lacks.
 // scripts/commit.js is the other layer: it cherry-picks an implementer's
 // agent worktree into the task's checkout, and merges nothing.
 // docs/99-archive/2026-10-02-worktree-habit-design.md §3;
@@ -203,6 +205,36 @@ function mergeBranch(root, sessionId, branch) {
     return { text: before + '..' + sha, code: 0 };
 }
 
+// docs/03-decisions/2026-11-16-snapshot-tag.md: an annotated tag at the base
+// branch's HEAD, `snap-YYYY-MM-DD` by local date unless named; a taken default
+// gets -2, -3…, a taken given name refuses. Local only: nothing is pushed.
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDay = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+
+function tag(root, sessionId, name) {
+    const data = registry.readSession(root, sessionId);
+    if (!data) return { text: 'land.js: no session ' + sessionId + ' under ' + root, code: 1 };
+    const repo = projectRepo(root, data);
+    const base = baseOf(repo);
+    const on = run(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+    const branch = on.status === 0 ? on.stdout.trim() : '';
+    if (!base || branch !== base) return { text: 'land.js: tag only from ' + (base || '?') + '; now on ' + (branch || '(detached)'), code: 1 };
+    const taken = (n) => run(repo, ['rev-parse', '--verify', '--quiet', 'refs/tags/' + n]).status === 0;
+    let n;
+    if (typeof name === 'string') {
+        if (taken(name)) return { text: 'land.js: tag ' + name + ' already exists', code: 1 };
+        n = name;
+    } else {
+        const day = 'snap-' + localDay(new Date());
+        n = day;
+        for (let i = 2; taken(n); i++) n = day + '-' + i;
+    }
+    const made = run(repo, ['tag', '-a', n, '-m', 'snapshot ' + n]);
+    if (made.status !== 0) return { text: 'land.js: git tag failed: ' + oneLine(made.stderr || made.stdout), code: 1 };
+    const sha = run(repo, ['rev-parse', 'HEAD']).stdout.trim();
+    return { text: 'land.js: tagged ' + n + ' at ' + sha.slice(0, 8), code: 0 };
+}
+
 // After a green suite on the merged result. `-d`, never `-D`: a branch git
 // says is not merged stays, and git's own words are what is printed.
 // Judgement 76, step C: the task's `scratch/` (lib/handoff.js scratchDir)
@@ -284,20 +316,21 @@ function resume(root, sessionId) {
     return { text: lines.join('\n'), code: 0 };
 }
 
-const USAGE = 'land.js: usage: land.js merge [--branch <b>]|clean|resume --session <id> [--root <dir>]';
+const USAGE = 'land.js: usage: land.js merge [--branch <b>]|clean|resume|tag [--name <n>] --session <id> [--root <dir>]';
 
 function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true,
-        options: { session: { type: 'string' }, root: { type: 'string' }, branch: { type: 'string' } } });
+        options: { session: { type: 'string' }, root: { type: 'string' }, branch: { type: 'string' }, name: { type: 'string' } } });
     const verb = positionals[0];
     // strict: false hands back `true` for a string flag given no value.
     const bad = (k) => values[k] !== undefined && typeof values[k] !== 'string';
-    if (!['merge', 'clean', 'resume'].includes(verb) || typeof values.session !== 'string' || bad('branch')) {
+    if (!['merge', 'clean', 'resume', 'tag'].includes(verb) || typeof values.session !== 'string' || bad('branch') || bad('name')) {
         return { text: USAGE, code: 2 };
     }
     const root = typeof values.root === 'string' ? path.resolve(values.root) : (registry.findStateRoot(process.cwd()) || process.cwd());
     if (verb === 'merge') return typeof values.branch === 'string' ? mergeBranch(root, values.session, values.branch) : merge(root, values.session);
     if (verb === 'resume') return resume(root, values.session);
+    if (verb === 'tag') return tag(root, values.session, values.name);
     const r = clean(root, values.session);
     if (r.code !== 0) return r;
     // TODO land-18: the sweep runs in the project repo, not the state root.
