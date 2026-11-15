@@ -170,6 +170,10 @@ test('after the handover a listed deletion runs and an unlisted one stays queued
     assert.equal(preanswerHit(data, 'rm src/old.js.bak'), 'delete');
     assert.equal(preanswerHit(data, 'rm src/old.js src/other.js'), 'delete');
     assert.equal(preanswerHit(data, 'rm src/old.js && rm src/other.js'), 'delete');
+    assert.equal(preanswerHit(data, 'RM src/old.js'), null);
+    assert.equal(preanswerHit(data, 'rm src/OLD.js'), 'delete');
+    assert.equal(preanswerHit(data, 'cd x && rm src/old.js'), 'delete');
+    assert.equal(preanswerHit(data, 'pushd x; rm src/old.js'), 'delete');
     assert.equal(preanswerHit(data, 'rm src/old.js && git push origin main'), 'push');
 });
 
@@ -186,10 +190,14 @@ test('the list is read only while handed over, and a bad entry excuses nothing',
     assert.equal(preanswerHit(bare, 'rm src/old.js'), 'delete');
     assert.equal(preanswerHit({ handoverAt: HANDED, preanswer: PRE.preanswer }, 'rm src/old.js'), 'delete');
     assert.equal(preanswerHit(handed('src/old.js'), 'rm src/old.js'), 'delete');
-    const bad = handed(['src/*.js', '../x.js', '/etc/x', '', 7, '.fankeel/sessions/' + MINE + '.json', '.git/index.lock']);
+    const bad = handed(['src/*.js', '../x.js', '/etc/x', '.', './', '/', '', 7, '.fankeel/sessions/' + MINE + '.json', '.git/index.lock']);
     assert.equal(preanswerHit(bad, 'rm src/*.js'), 'delete');
     assert.equal(preanswerHit(bad, 'rm ../x.js'), 'delete');
     assert.equal(preanswerHit(bad, 'rm /etc/x'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm etc/x'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm -rf .'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm -rf ./'), 'delete');
+    assert.equal(preanswerHit(bad, 'rm -rf /'), 'delete');
     assert.equal(preanswerHit(bad, 'rm .fankeel/sessions/' + MINE + '.json'), 'delete');
     assert.equal(preanswerHit(bad, 'rm .git/index.lock'), 'delete');
 });
