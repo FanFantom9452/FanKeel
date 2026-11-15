@@ -10,7 +10,7 @@ import type { AgentNode, Spend } from './pane-agents.ts'
 import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
 import { say } from './pane-lang.ts'
-import type { Lang } from './pane-lang.ts'
+import type { Lang, Word } from './pane-lang.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
 export { str, list, width, cut, WIDE }
@@ -19,16 +19,15 @@ export type Entry = Record<string, unknown>
 export type Other = { id: string; entry: Entry }
 // `color` is a hex, or absent for the terminal's own. The segments of a row
 // touch: one that wants a space before it carries the space in its text.
-// `press` makes the segment a Button on the Pane (hooks/pane.ts piece): 'station' opens the station's page,
-// 'fold' folds or opens the block `fold` names, and 'todo' opens the station at the hash `to`.
-export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo'; fold?: Fold; to?: string }
+// `press` makes the segment a Button on the Pane (hooks/pane.ts piece): 'station' opens the station at the hash `to`
+// (this session's page), 'fold' folds or opens the block `fold` names, 'todo' opens the station at the hash `to`, and
+// 'lang' takes the next language. `title` is the whole text where `text` was cut to fit.
+export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
 export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
 export type Tab = (typeof TABS)[number]
-// The tab under cell column x of a bar `cols` wide, its pills the width of one sixth each (hooks/pane-svg.ts tabsSvg); clamped at both ends.
-export const tabAt = (x: number, cols: number): number => Math.min(TABS.length - 1, Math.max(0, Math.floor((x * TABS.length) / Math.max(1, cols))))
 
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
-export type Fold ='route' | 'tasks' | 'todo' | 'agents' | 'shells'
+export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
 // One drawn row. No segments is the blank row above a block. `who` is the
@@ -61,7 +60,7 @@ export type StatusInput = {
   // The project's open TODO entries, Ready first (hooks/pane.ts todosOf), and the station's key for the project.
   todos?: TodoEntry[]
   pkey?: string
-  // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
+  // The words' language, the machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null
@@ -77,7 +76,7 @@ export type StatusInput = {
 // no colour: its rail is the terminal's own.
 export const RAILS: Record<string, string> = {
   clash: FLAG,
-  away: FLAG,
+  away: GUARD,
   tasks: WHERE,
   agents: WHERE,
   shells: WHERE,
@@ -185,18 +184,23 @@ export function planTasks(text: string): PlanTask[] {
 }
 
 // `inner` is the cells a row has after its rail.
-function taskBlock(entry: Entry, inner: number, folded: boolean): Row[] {
-  const rows = wrap(str(entry.task) || '—', inner).map((text) => row('task', { text, bold: true }))
-  const next = str(entry.next)
-  // 5: the cells of `next:`, which opens the first row.
-  wrap(next ? `next: ${next}` : '', inner).forEach((text, i) => {
-    rows.push(i ? row('task', { text }) : row('task', dim(text.slice(0, 5)), { text: text.slice(5) }))
-  })
+function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boolean>>, lang?: Lang): Row[] {
+  const folded = !!open.route
+  const rows = [row('task', head('task', !!open.task, say(lang, 'fold.task')))]
+  if (!open.task) {
+    wrap(str(entry.task) || '—', inner).forEach((text) => rows.push(row('task', { text, bold: true })))
+    const next = str(entry.next)
+    // The label's cells (`next:` / 下一步：), which opens the first row.
+    const label = say(lang, 'status.next')
+    wrap(next ? `${label} ${next}` : '', inner).forEach((text, i) => {
+      rows.push(i ? row('task', { text }) : row('task', dim(text.slice(0, label.length)), { text: text.slice(label.length) }))
+    })
+  }
   // The stations behind the stage are green, the stage is the terminal's own and bold, those ahead are grey.
   const route = list(entry.route)
   const at = route.indexOf(str(entry.stage))
   // The route opens with its head row, `▾ route 2/6`; folded, the head alone, with the stage after it.
-  if (at >= 0) rows.push(row('task', head('route', folded, `route ${at + 1}/${route.length}${folded ? ` ${route[at]}` : ''}`)))
+  if (at >= 0) rows.push(row('task', head('route', folded, `${say(lang, 'fold.route')} ${at + 1}/${route.length}${folded ? ` ${route[at]}` : ''}`)))
   if (at >= 0 && !folded) {
     let cur: Seg[] = []
     let used = 0
@@ -222,10 +226,17 @@ function taskBlock(entry: Entry, inner: number, folded: boolean): Row[] {
 
 // spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
 // in the label an agent row ends with (spendLabel), so the main session and its agents read alike.
-function mainRow(main: StatusInput['main'], inner: number): Row[] {
+function mainRow(main: StatusInput['main'], inner: number, lang?: Lang): Row[] {
   if (!main || (!main.model && !main.spend)) return []
-  const text = `main · ${main.model || '?'}${main.effort ? ` · ${main.effort}` : ''}${main.spend ? spendLabel(main.spend) : ''}`
-  return [row('task', dim(cut(text, inner)))]
+  const m = say(lang, 'status.main')
+  const model = main.model || '?'
+  const tail = main.spend ? spendLabel(main.spend) : ''
+  const full = `${m} · ${model}${main.effort ? ` · ${main.effort}` : ''}${tail}`
+  if (width(full) <= inner) return [row('task', dim(full))]
+  // Short of room the effort goes, then the model name is cut; `ctx` and `$` in the tail stay. Only a tail wider than the row is itself cut.
+  const bare = `${m} · ${model}${tail}`
+  const text = width(bare) <= inner ? bare : width(`${m} · …${tail}`) <= inner ? `${m} · ${cut(model, inner - width(`${m} · ${tail}`))}${tail}` : cut(bare, inner)
+  return [row('task', { ...dim(text), title: full })]
 }
 
 // `12m`, `3h`, or '' where `updated` does not parse.
@@ -238,20 +249,24 @@ export function ago(updated: unknown, now: number): string {
 
 // Each file this session holds that a neighbour holds too, then one row a
 // neighbour holding it: its task, its stage, and how long since it moved.
-function clashBlock(entry: Entry, others: Other[], inner: number, now: number): Row[] {
+function clashBlock(entry: Entry, others: Other[], inner: number, now: number, lang?: Lang): Row[] {
   const rows: Row[] = []
   for (const file of claimsOf(entry)) {
     const holders = others.filter((other) => claimsOf(other.entry).includes(file))
     if (!holders.length) continue
     // 2: the cells of `⚑ `, and of the indent under it.
-    rows.push(row('clash', { text: `⚑ ${tail(file, Math.max(4, inner - 2))}`, color: FLAG, bold: true }))
+    const shown = tail(file, Math.max(4, inner - 2))
+    rows.push(row('clash', { text: `⚑ ${shown}`, color: FLAG, bold: true, ...(shown === file ? {} : { title: file }) }))
     for (const other of holders) {
       const age = ago(other.entry.updated, now)
       const meta = ` @ ${str(other.entry.stage) || '?'}${age ? ` · ${age}` : ''}`
-      const name = cut(str(other.entry.task) || other.id.slice(0, 8), Math.max(4, inner - 2 - width(meta)))
-      rows.push({ ...row('clash', { text: `  ${name}` }, dim(meta)), who: other.id })
+      const task = str(other.entry.task) || other.id.slice(0, 8)
+      const name = cut(task, Math.max(4, inner - 2 - width(meta)))
+      rows.push({ ...row('clash', { text: `  ${name}`, ...(name === task ? {} : { title: task }) }, dim(meta)), who: other.id })
     }
   }
+  // The head, in the same style as the other blocks' but in FLAG, keeps its ⚑.
+  if (rows.length) rows.unshift(row('clash', { text: `⚑ ${say(lang, 'fold.files')}`, color: FLAG, bold: true }))
   return rows
 }
 
@@ -333,7 +348,7 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     if (t.user) return row('tasks', { text: '◐', color: GUARD }, { text: name(say(lang, 'status.yours')) }, dim(say(lang, 'status.yours')))
     return row('tasks', { text: '○', color: TODO }, { text: name(by) }, dim(by))
   }
-  const top = row('tasks', head('tasks', folded, `tasks ${count}/${plan.tasks.length}`))
+  const top = row('tasks', head('tasks', folded, `${say(lang, 'fold.tasks')} ${count}/${plan.tasks.length}`))
   if (folded) return [top]
   if (plan.tasks.length <= WHOLE) return [top, ...plan.tasks.map(one)]
   const rows = [top]
@@ -347,21 +362,22 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
   return rows
 }
 
-// The station, the foot's last rows: a button that opens its page alone on
-// its row, a second that opens this session's page, then the whole url in grey
-// beneath them, cut to `inner`; or grey words saying none is up. The buttons sit
-// alone so the url never squeezes them.
+// The station, the foot's last rows: one button that opens this session's page
+// and one that takes the next language, on a row together when they fit `inner`
+// and one to a row when they do not; with no station up, grey words saying so
+// above the language button. No url row: a browser that will not open shows the
+// url in hooks/pane.ts's toast.
 function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang): Row[] {
-  if (!url) return [row('foot', dim(cut(say(lang, 'status.noStation'), inner)))]
-  return [
-    row('foot', { text: say(lang, 'status.open'), press: 'station' }),
-    row('foot', { text: say(lang, 'status.session'), press: 'todo', to: `#/s/${encodeURIComponent(id)}` }),
-    row('foot', dim(cut(url, inner))),
-  ]
+  const station: Seg = { text: say(lang, 'foot.station'), press: 'station', to: `#/s/${encodeURIComponent(id)}` }
+  const next: Seg = { text: say(lang, 'foot.lang'), press: 'lang' }
+  if (!url) return [row('foot', dim(cut(say(lang, 'foot.noStation'), inner))), row('foot', next)]
+  // The terminal draws a Button four cells wider than its label.
+  if (width(station.text) + width(next.text) + 9 <= inner) return [row('foot', station, { text: ' ' }, next)]
+  return [row('foot', station), row('foot', next)]
 }
 
-// lib/todo.js STATES, the four the TODO block has a Button for, in the station panel's order, each with its label.
-export const TODO_STATES: [string, string][] = [['ready', 'Ready'], ['decision', 'Needs a decision'], ['blocked', 'Blocked'], ['watch', 'Watch']]
+// lib/todo.js STATES, the four the TODO block has a Button for, in the station panel's order, each with its word in the string table.
+export const TODO_STATES: [string, Word][] = [['ready', 'todo.ready'], ['decision', 'todo.decide'], ['blocked', 'todo.blocked'], ['watch', 'todo.watch']]
 
 // The project's open TODO entries under a fold head that counts them, then the
 // each state that has entries as a Button with its count, opening the station's
@@ -370,15 +386,15 @@ export const TODO_STATES: [string, string][] = [['ready', 'Ready'], ['decision',
 // drawn. The counts share one row when they fit `inner` and fall to rows of
 // two when they do not; no title is listed, so the block is three rows at most.
 // The terminal draws a Button four cells wider than its label. No entries, no block.
-function todoBlock(todos: TodoEntry[], pkey: string, inner: number, folded: boolean): Row[] {
+function todoBlock(todos: TodoEntry[], pkey: string, inner: number, folded: boolean, lang?: Lang): Row[] {
   if (!todos.length) return []
   const at = `#/p/${encodeURIComponent(pkey)}/todo`
-  const rows = [row('todo', head('todo', folded, `TODO ${todos.length}`))]
+  const rows = [row('todo', head('todo', folded, `${say(lang, 'fold.todo')} ${todos.length}`))]
   if (folded) return rows
   // Only a state with entries is drawn: a grey zero between Buttons reads as a broken Button.
-  const keys = TODO_STATES.flatMap(([state, label]): Seg[] => {
+  const keys = TODO_STATES.flatMap(([state, word]): Seg[] => {
     const n = todos.filter((t) => t.state === state).length
-    return n ? [{ text: `${label} ${n}`, press: 'todo', to: `${at}/${encodeURIComponent(`state:${state}`)}` }] : []
+    return n ? [{ text: `${say(lang, word)} ${n}`, press: 'todo', to: `${at}/${encodeURIComponent(`state:${state}`)}` }] : []
   })
   const gap: Seg = { text: ' ' }
   const spread = (ks: Seg[]): Seg[] => ks.flatMap((k, i) => (i ? [gap, k] : [k]))
@@ -426,7 +442,7 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
     const mark: Seg = n.end === null ? { text: '○', color: OUT } : { text: '●', color: DONE }
     return row('agents', { text: lead }, mark, n.end === null ? { text: ` ${name}`, bold: true } : dim(` ${name}`), dim(after))
   }
-  const rows = [row('agents', head('agents', folded, 'agents'), dim(say(lang, 'status.agents', { r: running, d: every.length - running })))]
+  const rows = [row('agents', head('agents', folded, say(lang, 'fold.agents')), dim(say(lang, 'status.agents', { r: running, d: every.length - running })))]
   if (folded) return rows
   const roots = whole ? Infinity : AGENT_ROOTS
   const most = whole ? Infinity : AGENT_KIDS
@@ -450,12 +466,12 @@ export function shellsBlock(shells: Shell[], inner: number, now: number, folded:
   const shown = shells.filter((s) => s.end === null || now - s.end < KEEP_MS)
   if (!shown.length) return []
   const running = shown.filter((s) => s.end === null).length
-  const rows = [row('shells', head('shells', folded, 'shells'), dim(say(lang, 'status.shells', { r: running, d: shown.length - running })))]
+  const rows = [row('shells', head('shells', folded, say(lang, 'fold.shells')), dim(say(lang, 'status.shells', { r: running, d: shown.length - running })))]
   if (folded) return rows
   for (const s of cutShells(shells, now)) {
     const ended = s.end !== null
     const after = ` · ${say(lang, 'status.min', { n: mins((s.end ?? now) - s.at) })}${ended ? ' · ' : ''}`
-    const exit = !ended ? '' : s.code === null ? say(lang, 'status.ended') : `exit ${s.code}`
+    const exit = !ended ? '' : s.code === null ? say(lang, 'status.ended') : say(lang, 'status.exit', { n: s.code })
     const name = cut(shellLabel(s.command, s.description), Math.max(4, inner - 2 - width(after) - width(exit)))
     if (!ended) rows.push(row('shells', { text: '○', color: OUT }, { text: ` ${name}`, bold: true }, dim(after)))
     else rows.push(row('shells', { text: '●', color: DONE }, dim(` ${name}${after}`), s.code === null || s.code === 0 ? dim(exit) : { text: exit, color: FLAG }))
@@ -478,8 +494,13 @@ export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang)
   const marks = Object.keys(record(entry.preanswered))
   const stopped = lastStopped(entry.stopped)
   const rows: Row[] = [row('away', title('away', say(lang, 'status.away', { n: mins(now - since) })))]
-  rows.push(row('away', { text: cut(`· ${say(lang, 'status.passed', { s: marks.length ? marks.join(' ') : '—' })}`, inner) }))
-  if (stopped && typeof stopped.kind === 'string') rows.push(row('away', { text: cut(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') + (stopped.more > 0 ? ` +${stopped.more}` : '') })}`, inner), color: FLAG, bold: true }))
+  // A row cut to `inner` keeps its whole text in `title`.
+  const cutRow = (whole: string, rest: Partial<Seg> = {}): Seg => {
+    const text = cut(whole, inner)
+    return { text, ...rest, ...(text === whole ? {} : { title: whole }) }
+  }
+  rows.push(row('away', cutRow(`· ${say(lang, 'status.passed', { s: marks.length ? marks.join(' ') : '—' })}`, { color: GUARD })))
+  if (stopped && typeof stopped.kind === 'string') rows.push(row('away', cutRow(`· ${say(lang, 'status.stopped', { k: stopped.kind, c: String(stopped.command ?? '') + (stopped.more > 0 ? ` +${stopped.more}` : '') })}`, { color: GUARD, bold: true })))
   return rows
 }
 
@@ -497,25 +518,26 @@ export function statusRows(input: StatusInput): Row[] {
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
   const inner = Math.max(4, cols - 1)
   const folded = input.folded ?? {}
-  const blocks: Row[][] = [[...taskBlock(entry, inner, !!folded.route), ...mainRow(input.main, inner)]]
-  const clash = clashBlock(entry, others, inner, now)
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(input.main, inner, lang))]]
+  const clash = clashBlock(entry, others, inner, now, lang)
   if (clash.length) blocks.push(clash)
+  // Away sits under the clash, above the tab's list: what needs the user goes first.
+  const away = awayBlock(entry, inner, now, lang)
+  if (away.length) blocks.push(away)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents')
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
   if (shells.length) blocks.push(shells)
-  const away = awayBlock(entry, inner, now, lang)
-  if (away.length) blocks.push(away)
 
   // The registry keeps the newest note last.
   const allNotes = list(entry.notes)
   const notes = input.tab && input.tab !== 'overview' ? allNotes : allNotes.slice(-3)
-  if (notes.length) blocks.push([row('notes', title('notes', 'notes')), ...notes.map((note) => row('notes', { text: cut(`· ${note}`, inner) }))])
+  if (notes.length) blocks.push([row('notes', title('notes', say(lang, 'fold.notes'))), ...notes.map((note) => row('notes', { text: cut(`· ${note}`, inner) }))])
 
   // With no station up nothing opens a TODO: the foot's `station 未啟動` stands for both.
-  const todo = input.station ? todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo) : []
+  const todo = input.station ? todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo, lang) : []
   if (todo.length) blocks.push(todo)
 
   const tab = input.tab
@@ -527,7 +549,16 @@ export function statusRows(input: StatusInput): Row[] {
     blocks.length = 0
     blocks.push(...kept)
     const parts = counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))
-    if (tab === 'overview' && parts.length) blocks.push([row('summary', dim(cut(parts.join(' · '), inner)))])
+    if (tab === 'overview' && parts.length) {
+      // The counts share a row while they fit, and fall to the next row rather than being cut.
+      const lines: string[] = []
+      for (const part of parts) {
+        const last = lines.length - 1
+        if (last >= 0 && width(`${lines[last]} · ${part}`) <= inner) lines[last] += ` · ${part}`
+        else lines.push(part)
+      }
+      blocks.push(lines.map((l) => row('summary', dim(cut(l, inner)))))
+    }
   }
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.

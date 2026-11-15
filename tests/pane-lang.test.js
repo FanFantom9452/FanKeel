@@ -17,7 +17,9 @@ test('every word has both languages, the English carries no CJK, and both carry 
     assert.deepEqual(Object.keys(STRINGS.en).sort(), Object.keys(STRINGS.zh).sort());
     const vars = (s) => (s.match(/\{\w+\}/g) || []).sort();
     for (const k of Object.keys(STRINGS.zh)) {
-        assert.doesNotMatch(STRINGS.en[k], CJK, k);
+        if (k === 'foot.lang') assert.equal(STRINGS.en[k], 'Lang: EN→雙語');
+        else assert.doesNotMatch(STRINGS.en[k], CJK, k);
+        assert.deepEqual(vars(STRINGS.both[k]), vars(STRINGS.zh[k]), k);
         assert.deepEqual(vars(STRINGS.en[k]), vars(STRINGS.zh[k]), k);
     }
 });
@@ -31,6 +33,45 @@ test('say is Chinese unless the language is en, with {vars} filled', async () =>
     assert.equal(say('en', 'band.here'), 'stage');
     assert.equal(say('en', 'status.agents', { r: 1, d: 3 }), '  1 running · 3 done');
     assert.equal(say('en', 'status.close', { id: 'abcdef12' }), 'abcdef12 · /fankeel-panel to close');
+});
+
+test('say both joins the Chinese and the English label, and the footer forms are spelled out', async () => {
+    const { say } = await load();
+    assert.equal(say('both', 'tab.agents'), '代理(Agents)');
+    assert.equal(say('both', 'todo.decide'), '待決定(Needs a decision)');
+    assert.equal(say('both', 'fold.files'), '撞檔(shared files)');
+    assert.equal(say('zh', 'tab.agents'), '代理');
+    assert.equal(say('zh', 'foot.lang'), '換語言：中→EN');
+    assert.equal(say('en', 'foot.lang'), 'Lang: EN→雙語');
+    assert.equal(say('both', 'foot.lang'), '換語言(Lang)：雙語→中');
+    assert.equal(say('both', 'tab.todo'), 'TODO');
+    assert.equal(say('zh', 'summary.agents', { n: 2 }), '代理 2');
+    assert.equal(say('zh', 'summary.shells', { n: 1 }), '背景終端 1');
+    assert.equal(say('zh', 'summary.todo', { n: 3 }), '待辦 3');
+    assert.equal(say('both', 'foot.station'), '開啟(Open) station');
+    assert.equal(say('both', 'band.here'), '本站');
+    assert.equal(say('both', 'spend.head'), '花費(Spend)');
+    assert.equal(say('both', 'spend.main'), '主 session');
+});
+
+test('the route side text, the card and the spend words are the table\'s: hooks/pane-svg.ts keeps no word list of its own', async () => {
+    const { say } = await load();
+    assert.equal(say('zh', 'route.gate', { g: 3, p: 20 }), ' · 等 gate 3 分（20%）');
+    assert.equal(say('en', 'card.go', { w: 'Notes' }), 'Go to Notes');
+    assert.equal(say('en', 'spend.none'), 'No data');
+    const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'hooks', 'pane-svg.ts'), 'utf8');
+    assert.doesNotMatch(src, /\b(ZH|EN|BOTH)_W\b/);
+});
+
+test('langAt reads pane.lang first, then ui.lang, then zh', async () => {
+    const { langAt } = await load();
+    const at = (o) => langAt(io({ [FILE]: JSON.stringify(o) }), 'C:/cfg');
+    assert.equal(await at({ 'pane.lang': 'both' }), 'both');
+    assert.equal(await at({ 'pane.lang': 'both', 'ui.lang': 'en' }), 'both');
+    assert.equal(await at({ 'pane.lang': 'zh', 'ui.lang': 'en' }), 'zh');
+    assert.equal(await at({ 'ui.lang': 'en' }), 'en');
+    assert.equal(await at({ 'pane.lang': 'fr', 'ui.lang': 'en' }), 'en');
+    assert.equal(await at({}), 'zh');
 });
 
 test('langAt reads ui.lang from <configDir>/fankeel/profile.json, and is zh for anything else', async () => {

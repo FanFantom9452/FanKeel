@@ -1,18 +1,19 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks, tabAt, TABS } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, TABS } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
 import { settle, remember, TAIL } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
-import { agentRan, agentStart, agentTree, agentTokens, agentSpend, modelAlias } from './pane-agents.ts'
-import type { Ran, Spend } from './pane-agents.ts'
+import { agentRan, agentStart, agentTree, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
+import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
 import { bandRows } from './pane-band.ts'
 import type { Seg as BandSeg, BandInput } from './pane-band.ts'
-import { bandRow1Svg, bandRow2Svg, paneParts, altOf, tabsSvg, TAB_ROWS, SVG_MAX } from './pane-svg.ts'
+import { bandRow1Svg, bandRow2Svg, paneParts, altOf, tabsSvg, tabAt, hitAt, cellsOf, SVG_MAX } from './pane-svg.ts'
+import type { Act, Hit } from './pane-svg.ts'
 import { say, langAt } from './pane-lang.ts'
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
@@ -57,7 +58,10 @@ type Seen = {
   effort: string | null
   // spend-7: what the main session's own transcript spent (mainOf), null before it has a request or until it is first read; a read that fails keeps the last.
   main?: Spend | null
-  // The machine profile's ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
+  // What the main session, its foreground and background subagents and its workflows each spent (hooks/pane-agents.ts
+  // spendCats), null until the main transcript has been read.
+  spend: SpendCats | null
+  // The machine profile's pane.lang, else ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
   lang: Lang
   // The registry root the entry was found under (findEntry), '' with none: where writePane puts the Pane's file.
   root: string
@@ -69,7 +73,7 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
 type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
@@ -394,15 +398,19 @@ const SUB_RETRY_MS = 10000
 // the stops hooks/agent-end.js wrote. The session's directory is found by its
 // name under projects/ and kept; a meta, prefix or transcript file is read again only
 // when it moved, and the transcript gives the model and effort before the prefix file does. Anything unreadable is no agents.
-async function agentsOf($: EngineInterface, entry: Entry, id: string, root: string, cache: Cache, logged: Logged): Promise<AgentNode[]> {
+// `spent` is every agent's spend for the spend block: the subagents', and one level deeper (hooks/budget.js) each
+// workflow's, under subagents/workflows/<run>/.
+type Agents = { nodes: AgentNode[]; spent: { id: string; spend: Spend | null; workflow: boolean }[] }
+async function agentsOf($: EngineInterface, entry: Entry, id: string, root: string, cache: Cache, logged: Logged): Promise<Agents> {
+  const none: Agents = { nodes: [], spent: [] }
   try {
     const started = Date.parse(String(entry.started))
-    if (!Number.isFinite(started)) return []
+    if (!Number.isFinite(started)) return none
     const key = `subagents:${id}`
     const known = cache.get(key)
     let sub = known && typeof known.value === 'string' ? known.value : ''
     if (!sub) {
-      if (known && Date.now() - Number(known.stamp) < SUB_RETRY_MS) return []
+      if (known && Date.now() - Number(known.stamp) < SUB_RETRY_MS) return none
       const configDir = await configDirOf($, entry)
       const projects = `${configDir}/projects`
       if (configDir && (await $.fs.exists(projects))) {
@@ -418,7 +426,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
         }
       }
       cache.set(key, { stamp: String(Date.now()), value: sub })
-      if (!sub) return []
+      if (!sub) return none
     }
     let listed: Awaited<ReturnType<EngineInterface['fs']['list']>>
     try {
@@ -443,11 +451,9 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
     }
     // The transcript's token count, first timestamp, spend and the model and effort it ran on, kept by its stamp: a running agent's file grows each request.
     type Spent = { tokens: number | null; started: number | null; spend: Spend | null; ran: Ran | null }
-    const none: Spent = { tokens: null, started: null, spend: null, ran: null }
-    const spent = async (name: string): Promise<Spent> => {
-      const stamp = stamps.get(name)
-      if (!stamp) return none
-      const path = `${sub}/${name}`
+    const unread: Spent = { tokens: null, started: null, spend: null, ran: null }
+    const spentAt = async (path: string, stamp: string | undefined): Promise<Spent> => {
+      if (!stamp) return unread
       const hit = cache.get(path)
       if (hit && hit.stamp === stamp && hit.value && typeof hit.value === 'object') return hit.value as Spent
       let text: string
@@ -455,7 +461,7 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
         text = String(await $.fs.read(path))
       } catch {
         // Gone or locked between the listing and the read: nothing this tick, tried again the next.
-        return none
+        return unread
       }
       const value: Spent = { tokens: agentTokens(text), started: agentStart(text), spend: agentSpend(text), ran: agentRan(text) }
       cache.set(path, { stamp, value })
@@ -465,8 +471,19 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
     for (const f of listed) {
       const m = /^agent-(.+)\.meta\.json$/.exec(f.name)
       if (!m || f.mtimeMs < started) continue
-      const { tokens, started: begun, spend, ran } = await spent(`agent-${m[1]}.jsonl`)
+      const { tokens, started: begun, spend, ran } = await spentAt(`${sub}/agent-${m[1]}.jsonl`, stamps.get(`agent-${m[1]}.jsonl`))
       files.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name), prefix: await read(`agent-${m[1]}.prefix.json`), tokens, started: begun, spend, ran })
+    }
+    const spent: Agents['spent'] = files.map((f) => ({ id: f.id, spend: f.spend ?? null, workflow: false }))
+    if (listed.some((f) => f.name === 'workflows' && f.kind === 'directory')) {
+      for (const run of await $.fs.list(`${sub}/workflows`)) {
+        if (run.kind !== 'directory') continue
+        const dir = `${sub}/workflows/${run.name}`
+        for (const f of await $.fs.list(dir)) {
+          const m = /^agent-(.+)\.jsonl$/.exec(f.name)
+          if (m && f.mtimeMs >= started) spent.push({ id: m[1], spend: (await spentAt(`${dir}/${f.name}`, `${f.mtimeMs}:${f.size}`)).spend, workflow: true })
+        }
+      }
     }
     const ends = await readJson($, `${root}/.fankeel/build/agents-${id}.json`)
     const ended: Record<string, number> = {}
@@ -474,10 +491,10 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       for (const [k, v] of Object.entries(ends.ended)) if (typeof v === 'number' && Number.isFinite(v)) ended[k] = v
     }
     logged.agents = ''
-    return agentTree(files, ended, started)
+    return { nodes: agentTree(files, ended, started), spent }
   } catch (err) {
     logOnce($, logged, 'agents', `fankeel pane: agents unreadable, ${String(err)}`)
-    return []
+    return none
   }
 }
 
@@ -485,19 +502,23 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
 // found it (projects/ is listed once per search, not once per reader), priced by hooks/pane-agents.ts
 // agentSpend with the sidechain left out. `$.fs.read` takes a file whole and a long session's transcript
 // runs to megabytes (about 3 ms a megabyte to read and price), so it is read again only when it moved and MAIN_POLL_MS has passed.
+// The same read gives the spend block its Agent and Workflow calls (hooks/pane-agents.ts mainCalls).
 const MAIN_POLL_MS = 3000
-async function mainOf($: EngineInterface, id: string, cache: Cache, logged: Logged): Promise<Spend | null> {
+type Main = { spend: Spend | null; calls: Calls | null }
+async function mainOf($: EngineInterface, id: string, cache: Cache, logged: Logged): Promise<Main> {
+  const unread: Main = { spend: null, calls: null }
   const known = cache.get(`main:${id}`)
   const file = known && typeof known.value === 'string' ? known.value : ''
-  if (!file) return null
+  if (!file) return unread
   const hit = cache.get(file)
-  const last = ((hit && hit.value) as Spend | null) ?? null
+  const last = ((hit && hit.value) as Main | null) ?? unread
   try {
     const stat = await $.fs.stat(file)
     const moved = `${stat.mtimeMs}:${stat.size}`
     const [was, readAt] = hit ? hit.stamp.split('@') : ['', '0']
     if (hit && (was === moved || Date.now() - Number(readAt) < MAIN_POLL_MS)) return last
-    const value = agentSpend(String(await $.fs.read(file)), true)
+    const text = String(await $.fs.read(file))
+    const value: Main = { spend: agentSpend(text, true), calls: mainCalls(text) }
     cache.set(file, { stamp: `${moved}@${Date.now()}`, value })
     logged.main = ''
     return value
@@ -530,13 +551,16 @@ async function stationOf($: EngineInterface, entry: Entry | null, logged: Logged
   }
 }
 
-// The machine profile's ui.lang (hooks/pane-lang.ts langAt), under the config
+// The machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt), under the config
 // directory stationOf reads serve.json from: the entry's, else CLAUDE_CONFIG_DIR,
 // else ~/.claude. Read every tick, so a pick on the station shows on the next one.
+async function machineDirOf($: EngineInterface, entry: Entry | null): Promise<string> {
+  const recorded = !!entry && typeof entry.configDir === 'string' && !!entry.configDir
+  return recorded && entry ? await configDirOf($, entry) : ((await $.env.get('CLAUDE_CONFIG_DIR')) || (await configDirOf($, {}))).replace(/[\\/]+$/, '')
+}
 async function langOf($: EngineInterface, entry: Entry | null, logged: Logged): Promise<Lang> {
   try {
-    const recorded = !!entry && typeof entry.configDir === 'string' && !!entry.configDir
-    const configDir = recorded && entry ? await configDirOf($, entry) : ((await $.env.get('CLAUDE_CONFIG_DIR')) || (await configDirOf($, {}))).replace(/[\\/]+$/, '')
+    const configDir = await machineDirOf($, entry)
     const io = {
       exists: (path: string) => $.fs.exists(path),
       read: async (path: string) => String(await $.fs.read(path)),
@@ -544,9 +568,43 @@ async function langOf($: EngineInterface, entry: Entry | null, logged: Logged): 
     }
     return await langAt(io, configDir)
   } catch (err) {
-    logOnce($, logged, 'lang', `fankeel pane: ui.lang unreadable, ${String(err)}`)
+    logOnce($, logged, 'lang', `fankeel pane: pane.lang unreadable, ${String(err)}`)
     return 'zh'
   }
+}
+
+// The language button (shortcut l): the next of zh → en → both, written to the machine profile's pane.lang
+// (the file langOf reads, as lib/profile.js write writes it) and drawn at once. A profile that does not parse
+// is left as it is, as lib/profile.js leaves it: writing over it would lose every other key in it.
+const NEXT_LANG: Record<Lang, Lang> = { zh: 'en', en: 'both', both: 'zh' }
+async function pressLang($: EngineInterface, state: State): Promise<void> {
+  const next = NEXT_LANG[state.seen.lang] ?? 'en'
+  try {
+    const dir = await machineDirOf($, state.seen.entry)
+    if (!dir) throw new Error('no config directory')
+    const file = `${dir}/fankeel/profile.json`
+    const was = (await $.fs.exists(file)) ? String(await $.fs.read(file)).replace(/^﻿/, '') : ''
+    const obj: unknown = was.trim() ? JSON.parse(was) : {}
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error(`${file} is not a JSON object`)
+    await $.fs.write(file, JSON.stringify({ ...obj, 'pane.lang': next }, null, 2) + '\n')
+    state.seen.lang = next
+    $.ui.invalidate('ui.render')
+  } catch (err) {
+    logOnce($, state.logged, 'lang', `fankeel pane: pane.lang not written, ${String(err)}`)
+  }
+}
+
+// A press on a drawn target (hooks/pane-svg.ts Act): a tab, a fold, the language, or the station at `to`.
+async function pressed($: EngineInterface, state: State, act: Act): Promise<void> {
+  if (act.press === 'lang') return pressLang($, state)
+  if (act.press === 'station') {
+    const url = state.seen.station
+    if (url) await openStation($, url + act.to, 'desktop', state.seen.lang)
+    return
+  }
+  if (act.press === 'tab') state.tab = act.tab
+  else state.folded[act.fold] = !state.folded[act.fold]
+  $.ui.invalidate('ui.render')
 }
 
 // lib/todo.js STATES, the open ones in the order the station's TODO panel files them; any other state but `done` comes after.
@@ -683,8 +741,9 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const plan = await planOf($, found.root, entry, cache, logged)
   const probe = await probeOf($)
   const remote = await remoteOf($, entry, id, cache, logged)
-  const agents = await agentsOf($, entry, id, found.root, cache, logged)
-  const main = await mainOf($, id, cache, logged)
+  const { nodes: agents, spent } = await agentsOf($, entry, id, found.root, cache, logged)
+  const { spend: main, calls } = await mainOf($, id, cache, logged)
+  const spend = calls ? spendCats(main, spent, calls) : null
   const station = await stationOf($, entry, logged)
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
   const pkey = await pkeyOf($, found.root, entry)
@@ -697,7 +756,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, main, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, main, spend, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -765,9 +824,12 @@ type State = {
   // When shellsOf last read the output files, and the tasks directory once found ('' until then).
   shellAt: number
   tasksDir: string
-  // The desktop Pane's tab and the width its bar was drawn at (the cell a press lands in is mapped against it): memory only.
+  // The desktop Pane's tab, and the width and language its bar was drawn at (the cell a press lands in is mapped against them): memory only.
   tab: Tab
   tabCols: number
+  tabLang: Lang
+  // The targets of each Client hit layer the last desktop Pane drew, by the layer's id (hooks/pane-svg.ts paneParts).
+  hits: Map<string, Hit[]>
 }
 
 // An unplaced pane (narrow terminal) is registered but not drawn: not open.
@@ -801,7 +863,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.shells = next.entry ? await shellsOf($, state, next.id, clock) : []
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.remote, next.probe, next.agents, next.main ?? null, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -831,7 +893,7 @@ export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
-    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0,
+    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(),
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -930,12 +992,22 @@ export const register: Register = (on) => {
     return h(Box, { flexDirection: 'column' }, ...rows.map((row) => h(Box, { flexDirection: 'row' }, ...row.flatMap(cell))))
   })
 
-  // A press on the tab bar's hit layer (hooks/pane-tabs.ts): {x, y} in cells. Anything else is another plugin's.
+  // A press on a hit layer (hooks/pane-tabs.ts): {id, x, y} in cells for a pointer, {id, at} for the target the
+  // keyboard pressed. The tab bar maps the cell to its pill (tabAt), any other layer to the target its last
+  // drawing laid there (hitAt). Anything else is another plugin's.
   on('ui.message', async ($, e, next) => {
-    const d = e.data as { x?: unknown; y?: unknown } | null
-    if (d && typeof d.x === 'number' && typeof d.y === 'number' && state.tabCols > 0) {
-      state.tab = TABS[tabAt(d.x, state.tabCols)]
-      $.ui.invalidate('ui.render')
+    const d = e.data as { id?: unknown; x?: unknown; y?: unknown; at?: unknown } | null
+    const hits = d && typeof d.id === 'string' ? state.hits.get(d.id) : undefined
+    if (d && hits) {
+      const x = typeof d.x === 'number' ? d.x : null
+      const y = typeof d.y === 'number' ? d.y : null
+      let act: Act | null = null
+      if (typeof d.at === 'number') act = hits[d.at]?.act ?? null
+      else if (x !== null && y !== null && d.id === 'tabs') {
+        const i = tabAt(x, y, state.tabCols, state.tabLang)
+        act = i === null ? null : { press: 'tab', tab: TABS[i] }
+      } else if (x !== null && y !== null) act = hitAt(hits, x, y)?.act ?? null
+      if (act) await pressed($, state, act)
     }
     return next(e)
   })
@@ -985,7 +1057,8 @@ export const register: Register = (on) => {
     // A row's segments touch: each carries its own colour, and its own space where it wants one.
     const piece = (seg: StatusSeg) => {
       const url = seen.station
-      if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => openStation($, url, press.surface, seen.lang) })
+      if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => openStation($, url + (seg.to ?? ''), press.surface, seen.lang) })
+      if (seg.press === 'lang') return h(Button, { key: 'lang', label: seg.text, hotkey: 'l', onPress: () => pressLang($, state) })
       const to = seg.to
       if (seg.press === 'todo' && to && url) return h(Button, { key: to, label: seg.text, onPress: (press: UiPressArgument) => openStation($, url + to, press.surface, seen.lang) })
       const fold = seg.fold
@@ -998,14 +1071,29 @@ export const register: Register = (on) => {
       return h(Text, { color: seg.color, bold: seg.bold, wrap: 'truncate-end' }, seg.text)
     }
     const line = (row: StatusRow) => (row.segs.length === 0 ? blankRow() : h(Box, { flexDirection: 'row' }, ...row.segs.map(piece)))
-    // Claude Desktop draws the route and the clash as Svg; every other surface draws the text.
+    // Claude Desktop draws the route and the clash as Svg, and with a Client the heads, the counts and the foot's
+    // buttons too, each that takes a press under a transparent Client laid in the rows its Svg is drawn in; every
+    // other surface draws the text.
     if (e.surface === 'desktop') {
       try {
         const { Svg, Client } = $.ui.resolve(e)
-        const tabs = bar ? [h(Box, { key: 'tabs', flexDirection: 'column', width: cols, height: TAB_ROWS },
-          h(Svg, tabsSvg(state.tab, cols, seen.lang)),
-          h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: 'hit', module: './pane-tabs.ts', props: { columns: cols, rows: TAB_ROWS }, width: cols, height: TAB_ROWS })))] : []
-        return h(Box, { flexDirection: 'column' }, ...tabs, ...paneParts(input, status).flatMap((part) => ('rows' in part ? part.rows.map(line) : [h(Svg, part)])))
+        const hits = new Map<string, Hit[]>()
+        const layer = (id: string, source: string, alt: string, rows: number, targets: Hit[]) => {
+          hits.set(id, targets)
+          return h(Box, { key: id, flexDirection: 'column', width: cols, height: rows },
+            h(Svg, { source, alt }),
+            h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: 'hit', module: './pane-tabs.ts', props: { id, columns: cols, rows, targets: targets.map(cellsOf) }, width: cols, height: rows })))
+        }
+        const tabs = bar ? tabsSvg(state.tab, cols, seen.lang) : null
+        state.tabLang = seen.lang
+        const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
+        const parts = paneParts(input, status, { client: bar, spend: seen.spend }).flatMap((part) => {
+          if ('rows' in part) return part.rows.map(line)
+          if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
+          return [h(Svg, { source: part.source, alt: part.alt })]
+        })
+        state.hits = hits
+        return h(Box, { flexDirection: 'column' }, ...head, ...parts)
       } catch (err) {
         logOnce($, state.logged, 'paneSvg', `fankeel pane: Pane Svg not drawn, ${String(err)}`)
       }

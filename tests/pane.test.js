@@ -132,19 +132,21 @@ test('the Pane draws the task block on top, then what is looked up, each block u
     await log.ticks[0].fn();
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     assert.deepEqual(paneLines(tree), [
-        '▌demo task',
-        ' ▾ route 2/3',
+        '▌▾ 任務',
+        ' demo task',
+        ' ▾ 路線 2/3',
         ' survey › design › build',
         ' ',
-        '▌notes',
+        '▌筆記',
         ' · a note',
         ' ',
         '▌abcdef12 · /fankeel-panel 關閉',
         ' fankeel v?',
         ' station 未啟動',
+        ' 換語言：中→EN',
     ]);
     assert.doesNotMatch(paneLines(tree).join('\n'), /touched|▸|本站|2 of 3|bounded|400k|450k/);
-    assert.deepEqual(buttons(tree).map((b) => b.props.label), ['▾ route 2/3']);
+    assert.deepEqual(buttons(tree).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '換語言：中→EN']);
 });
 
 test('the band above the prompt draws the stage, the dots and the minutes, then the context bar, from the registry file', async () => {
@@ -245,7 +247,7 @@ test('neighbours are the other active entries in the same sessions directory, dr
     await hooks['command.run']($, { command: 'fankeel-panel', args: '' });
     await log.ticks[0].fn();
     const seen = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } }));
-    assert.deepEqual(seen.filter((t) => t.startsWith('▌⚑')), ['▌⚑ a.js']);
+    assert.deepEqual(seen.filter((t) => t.startsWith('▌⚑')), ['▌⚑ 撞檔', '▌⚑ a.js']);
     assert.match(seen[seen.indexOf('▌⚑ a.js') + 1], /^▌ {2}someone else @ build · \d+m$/);
     assert.doesNotMatch(seen.join('\n'), /stood down|gone\.js|共用/);
 });
@@ -357,7 +359,7 @@ test('a waiting gate is not the Pane\'s: no gate row or button, no open, no toas
     assert.equal(log.opened.length, opened, 'the gate opened the Pane');
     assert.deepEqual(log.toasts, []);
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
-    assert.deepEqual(buttons(tree).map((b) => b.props.key), ['fold-route']);
+    assert.deepEqual(buttons(tree).map((b) => b.props.key), ['fold-task', 'fold-route', 'lang']);
     assert.doesNotMatch(paneLines(tree).join('\n'), /gate|Go on|Stay/);
     assert.match(bandLines(await hooks.band($, BAND, passed))[0], /gate 在等 {3}還 \d+ 秒/);
 });
@@ -394,7 +396,7 @@ test('the two drawings agree: the band\'s flag counts the sessions the Pane name
     await log.ticks[0].fn();
     const band = bandLines(await hooks.band($, BAND, passed));
     const pane = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    assert.deepEqual(pane.filter((t) => t.startsWith('▌⚑')), ['▌⚑ a.js', '▌⚑ b.js', '▌⚑ c.js']);
+    assert.deepEqual(pane.filter((t) => t.startsWith('▌⚑')), ['▌⚑ 撞檔', '▌⚑ a.js', '▌⚑ b.js', '▌⚑ c.js']);
     // The sessions the Pane names under its files, each once.
     const named = new Set(pane.map((t) => /^▌ {2}(.+) @ build · \d+m$/.exec(t)).filter(Boolean).map((m) => m[1]));
     assert.deepEqual([...named].sort(), ['shares b', 'shares c and a']);
@@ -549,7 +551,7 @@ test('a pending file that is not JSON is logged once and draws no gate, and one 
     await hooks['session.start'](torn.$, {}, async () => ({}));
     for (let i = 0; i < 3; i++) await torn.log.ticks[0].fn();
     assert.deepEqual(torn.log.logs.filter((m) => /pending file/.test(m)), ['fankeel pane: pending file does not parse, ' + PENDING], JSON.stringify(torn.log.logs));
-    assert.deepEqual(buttons(await hooks['ui.render'](torn.$, { viewport: { columns: 44, rows: 40 } })).map((b) => b.props.key), ['fold-route']);
+    assert.deepEqual(buttons(await hooks['ui.render'](torn.$, { viewport: { columns: 44, rows: 40 } })).map((b) => b.props.key), ['fold-task', 'fold-route', 'lang']);
 
     const hooks2 = await wired();
     const old = fake({ files: Object.assign(entryFile(live), { [PENDING]: JSON.stringify(Object.assign({}, gate, { until: Date.now() - 1000 })) }) });
@@ -569,16 +571,16 @@ test('a claimed plan with a build ledger draws its tasks, on the band as a count
     });
     const { $, log, store } = fake({ files });
     const draw = async () => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } }));
-    const tasks = (seen) => seen.slice(seen.indexOf(seen.find((t) => t.startsWith('▌▾ tasks '))), seen.findIndex((t) => t.startsWith('▌abcdef12')) - 1);
+    const tasks = (seen) => seen.slice(seen.indexOf(seen.find((t) => t.startsWith('▌▾ 計畫步驟 '))), seen.findIndex((t) => t.startsWith('▌abcdef12')) - 1);
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.deepEqual(tasks(await draw()), ['▌▾ tasks 1/2', ' ● 1 one · sonnet', ' ◐ 2 two · 你的']);
+    assert.deepEqual(tasks(await draw()), ['▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ◐ 2 two · 你的']);
     assert.match(bandLines(await hooks.band($, BAND, passed))[0], / {2}tasks 1\/2 {2}/);
     const after = log.invalidated;
     store[LEDGER] += 'Task 2: complete — two\n';
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
-    assert.deepEqual(tasks(await draw()), ['▌▾ tasks 2/2', ' ● 1 one · sonnet', ' ● 2 two']);
+    assert.deepEqual(tasks(await draw()), ['▌▾ 計畫步驟 2/2', ' ● 1 one · sonnet', ' ● 2 two']);
     assert.match(bandLines(await hooks.band($, BAND, passed))[0], / {2}tasks 2\/2 {2}/);
     assert.equal(log.reads.filter((p) => p === ROOT + '/' + PLAN).length, 1, 'the plan file was read again though it had not changed');
     store[LEDGER] = HEAD + 'docs/plans/other.md\nTask 1: complete — one\n';
@@ -628,18 +630,18 @@ test('the Pane is laid out in its own body columns and rows, each block under on
     assert.equal(title.join(''), mine.task, 'the title is not drawn whole');
     assert.equal(title.length, 3);
     const heads = (t) => leaves(t).filter((n) => n.props.bold && n.props.color === '#8a8a8a').map((n) => n.children.join(''));
-    assert.deepEqual(heads(tree), ['notes']);
+    assert.deepEqual(heads(tree), ['筆記']);
     const rails = (t) => [...new Set(t.children.filter((row) => row.tag === 'Box').map((row) => row.children[0].props.color))];
     assert.deepEqual(rails(tree), [undefined, '#ff5f5f', '#8a8a8a', '#585858']);
     const clash = leaves(tree).filter((n) => n.children.join('').startsWith('⚑ '));
-    assert.equal(clash.length, 2);
-    assert.deepEqual(clash.map((n) => [n.props.color, n.props.bold]), [['#ff5f5f', true], ['#ff5f5f', true]]);
-    assert.ok(clash[1].children.join('').startsWith('⚑ …') && clash[1].children.join('').endsWith('file.md'));
+    assert.equal(clash.length, 3);
+    assert.deepEqual(clash.map((n) => [n.props.color, n.props.bold]), [['#ff5f5f', true], ['#ff5f5f', true], ['#ff5f5f', true]]);
+    assert.ok(clash[2].children.join('').startsWith('⚑ …') && clash[2].children.join('').endsWith('file.md'));
     assert.equal(paneLines(tree).filter((t) => /… @ build · \d+m$/.test(t)).length, 2);
     const foot = leaves(tree).find((n) => n.children.join('').startsWith('abcdef12'));
     assert.equal(foot.props.color, '#8a8a8a');
     // 16 rows in all: the task 5 (the route's head among them), the clash 4, notes 2, the foot 3 (version, then station row last), and three blank rows between.
-    assert.equal(tree.children.length, 17);
+    assert.equal(tree.children.length, 20);
     assert.deepEqual(heads(await at(14)), [], 'the room is the body rows the surface gave, not the viewport');
 });
 
@@ -914,17 +916,17 @@ test('FANKEEL_PANE_PROBE draws what the engine says the session draws on above t
     const draw = async () => paneLines(await hooks['ui.render']($, { viewport: { columns: 60, rows: 40 } }));
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).slice(-5), [' ', '▌surfaces [terminal, desktop] · surface terminal', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-6), [' ', '▌surfaces [terminal, desktop] · surface terminal', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     const after = log.invalidated;
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after, 'the same surfaces redrew');
     surfaces.length = 0;
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
-    assert.deepEqual((await draw()).slice(-4), ['▌surfaces [] · surface null', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-5), ['▌surfaces [] · surface null', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     $.session.surface = async () => { throw new Error('gone'); };
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).slice(-4), ['▌surfaces ? · Error: gone', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
+    assert.deepEqual((await draw()).slice(-5), ['▌surfaces ? · Error: gone', ' abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
 });
 
 test('with no FANKEEL_PANE_PROBE the Pane draws no probe row and the engine is not asked', async () => {
@@ -1164,7 +1166,7 @@ test('the session button opens the station on this session page', async () => {
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
-    await buttons(tree).find((b) => b.props.label === '在 station 看本 session').props.onPress({ surface: 'terminal' });
+    await buttons(tree).find((b) => b.props.label === '開啟 station').props.onPress({ surface: 'terminal' });
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', url + '#/s/' + ID]]);
 });
 
@@ -1184,12 +1186,13 @@ test('with a station up the Pane carries a button that opens its url, and copies
     const found = stationButtons(tree);
     assert.equal(found.length, 1);
     assert.equal(found[0].props.label, '開啟 station');
-    assert.ok(paneLines(tree).some((l) => l.includes(url)));
+    // No url row: the toast below carries the url when nothing opens.
+    assert.ok(!paneLines(tree).some((l) => l.includes(url)));
     await found[0].props.onPress({ surface: 'terminal' });
-    assert.deepEqual(ran, [['cmd', '/c', 'start', '', url]]);
+    assert.deepEqual(ran, [['cmd', '/c', 'start', '', url + '#/s/' + ID]]);
     $.process.run = async () => { throw new Error('CLI only'); };
     await found[0].props.onPress({ surface: 'terminal' });
-    assert.deepEqual(copied, [{ text: url, surface: 'terminal' }]);
+    assert.deepEqual(copied, [{ text: url + '#/s/' + ID, surface: 'terminal' }]);
     assert.deepEqual(log.toasts, []);
     // Desktop's copy can answer no-clipboard: then a toast carries the url, so the press is never silent.
     $.ui.copy = async () => ({ isCopied: false, reason: 'no-clipboard' });
@@ -1225,7 +1228,7 @@ test('off Windows the button tries open, then xdg-open; a url that is not the lo
     await log.ticks[0].fn();
     const draw = async () => hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     await stationButtons(await draw())[0].props.onPress({ surface: 'terminal' });
-    assert.deepEqual(ran, [['open', url], ['xdg-open', url]]);
+    assert.deepEqual(ran, [['open', url + '#/s/' + ID], ['xdg-open', url + '#/s/' + ID]]);
     // The url is in the redraw key: a station that goes away redraws on the next tick.
     const after = log.invalidated;
     Object.assign(store, serve('https://example.com/'));
@@ -1311,7 +1314,7 @@ test('the agents head folds the agent rows away and opens them again', async () 
     await press();
     assert.equal(log.invalidated, before + 1);
     const folded = await drawn(hooks, $);
-    assert.ok(folded.includes('▌▸ agents  1 在跑 · 1 完成'), folded.join('\n'));
+    assert.ok(folded.includes('▌▸ 代理  1 在跑 · 1 完成'), folded.join('\n'));
     assert.ok(!folded.some((l) => l.includes('building it') || l.includes('checking it')));
     await press();
     assert.ok((await drawn(hooks, $)).some((l) => l.includes('building it')));
@@ -1385,7 +1388,7 @@ function mainRig(t) {
     t.mock.method(Date, 'now', () => rig.clock.at);
     return rig;
 }
-const mainLine = async (hooks, $) => (await drawn(hooks, $)).find((l) => l.includes('main ·'));
+const mainLine = async (hooks, $) => (await drawn(hooks, $)).find((l) => l.includes('主對話 ·'));
 const mainReads = (log) => log.reads.filter((p) => p === MAIN).length;
 
 test('the main row prices the main transcript with the sidechain left out', async (t) => {
@@ -1394,7 +1397,7 @@ test('the main row prices the main transcript with the sidechain left out', asyn
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('main · ? · ctx 100k · $0.50'), String(row));
+    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50'), String(row));
 });
 
 test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
@@ -1491,24 +1494,24 @@ test('a fold head\'s onPress folds its block to that one row and opens it again,
     await log.ticks[0].fn();
     const draw = async (surface) => hooks['ui.render']($, { surface, viewport: { columns: 44, rows: 40 } });
     const press = async (fold) => buttons(await draw()).find((b) => b.props.key === 'fold-' + fold).props.onPress({ surface: 'terminal' });
-    const open = ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▾ tasks 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動'];
+    const open = ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN'];
     assert.deepEqual(paneLines(await draw()), open);
     const before = log.invalidated;
     await press('tasks');
     assert.equal(log.invalidated, before + 1);
-    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▾ route 2/3', ' survey › design › build', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
+    assert.deepEqual(paneLines(await draw()), ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     await press('route');
     assert.equal(log.invalidated, before + 2);
-    assert.deepEqual(paneLines(await draw()), ['▌demo task', ' ▸ route 2/3 design', ' ', '▌▸ tasks 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動']);
+    assert.deepEqual(paneLines(await draw()), ['▌▾ 任務', ' demo task', ' ▸ 路線 2/3 design', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     // Claude Desktop: folded, a block draws no Svg, and its head is the same Button.
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' });
     const svgs = async () => (await draw('desktop')).children.filter((n) => n.tag === 'Svg').length;
     assert.equal(await svgs(), 0);
-    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▸ route 2/3 design', '▸ tasks 1/2']);
+    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▸ 路線 2/3 design', '▸ 計畫步驟 1/2', '換語言：中→EN']);
     await press('route');
     await press('tasks');
     assert.equal(await svgs(), 1);
-    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ route 2/3', '▾ tasks 1/2']);
+    assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '▾ 計畫步驟 1/2', '換語言：中→EN']);
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button' });
     assert.deepEqual(paneLines(await draw()), open);
 });
@@ -1520,11 +1523,11 @@ test('the fold flags live in the module\'s memory: a fresh register starts with 
     await log.ticks[0].fn();
     const draw = async (hooks) => hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     await buttons(await draw(first)).find((b) => b.props.key === 'fold-route').props.onPress({ surface: 'terminal' });
-    assert.deepEqual(buttons(await draw(first)).map((b) => b.props.label), ['▸ route 2/3 design']);
+    assert.deepEqual(buttons(await draw(first)).map((b) => b.props.label), ['▾ 任務', '▸ 路線 2/3 design', '換語言：中→EN']);
     const second = await wired();
     await second['session.start']($, {}, async () => ({}));
     await log.ticks[1].fn();
-    assert.deepEqual(buttons(await draw(second)).map((b) => b.props.label), ['▾ route 2/3']);
+    assert.deepEqual(buttons(await draw(second)).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '換語言：中→EN']);
 });
 
 // A project's docs.json with its todo bucket, and one entry file a TODO.
@@ -1550,22 +1553,22 @@ test('the TODO block is a Button a state with its count; pressing one opens the 
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    const from = (bs) => { const labels = bs.map((b) => b.props.label); return labels.slice(labels.findIndex((l) => /^[▾▸] TODO /.test(l))); };
+    const from = (bs) => { const labels = bs.map((b) => b.props.label); return labels.slice(labels.findIndex((l) => /^[▾▸] 待辦 /.test(l))); };
     const press = async (label) => (await draw()).find((b) => b.props.label === label).props.onPress({ surface: 'terminal' });
-    const counts = ['▾ TODO 8', 'Ready 3', 'Needs a decision 1', 'Blocked 2', 'Watch 2', '開啟 station', '在 station 看本 session'];
+    const counts = ['▾ 待辦 8', '可做 3', '待決定 1', '卡住 2', '觀察 2', '開啟 station', '換語言：中→EN'];
     // Eight open: the done one is not counted; only the counts are drawn.
     assert.deepEqual(from(await draw()), counts);
     const before = log.invalidated;
     const to = (state) => STATION + '#/p/' + encodeURIComponent(ROOT) + '/todo/' + encodeURIComponent('state:' + state);
-    await press('Ready 3');
-    await press('Blocked 2');
+    await press('可做 3');
+    await press('卡住 2');
     // A count opens the station on its state and changes nothing in the Pane.
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', to('ready')], ['cmd', '/c', 'start', '', to('blocked')]]);
     assert.equal(log.invalidated, before);
     assert.deepEqual(from(await draw()), counts);
     // The fold head folds the block to itself.
     await (await draw()).find((b) => b.props.key === 'fold-todo').props.onPress({ surface: 'terminal' });
-    assert.deepEqual(from(await draw()), ['▸ TODO 8', '開啟 station', '在 station 看本 session']);
+    assert.deepEqual(from(await draw()), ['▸ 待辦 8', '開啟 station', '換語言：中→EN']);
 });
 
 test('the TODO entries are the entry\'s project\'s, keyed root/project, and with no station there is no TODO block', async () => {
@@ -1576,11 +1579,11 @@ test('the TODO entries are the entry\'s project\'s, keyed root/project, and with
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    await (await draw()).find((b) => b.props.label === 'Ready 1').props.onPress({ surface: 'terminal' });
+    await (await draw()).find((b) => b.props.label === '可做 1').props.onPress({ surface: 'terminal' });
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent(ROOT + '/app') + '/todo/state%3Aready']]);
     delete store['C:/cfg/fankeel/serve.json'];
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).map((b) => b.props.key), ['fold-route']);
+    assert.deepEqual((await draw()).map((b) => b.props.key), ['fold-task', 'fold-route', 'lang']);
 });
 
 // lib/station.js pkeyOf: a project the registry's list names is keyed by where the list puts it, not by root/<name>.
@@ -1594,7 +1597,7 @@ async function todoKeyOf(listRow, project) {
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    const ready = labels.find((b) => b.props.label === 'Ready 1');
+    const ready = labels.find((b) => b.props.label === '可做 1');
     assert.ok(ready, 'no TODO count drawn at the listed key ' + dir);
     await ready.props.onPress({ surface: 'terminal' });
     return ran;
@@ -1631,7 +1634,7 @@ test('an entry file is read again only when it moved, and a docs.json that does 
     await log.ticks[0].fn();
     assert.equal(log.reads.filter((p) => p === file).length, 2);
     const after = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } })).map((b) => b.props.label);
-    assert.ok(after.includes('Ready 1') && !after.includes('one, renamed'), after.join(' | '));
+    assert.ok(after.includes('可做 1') && !after.includes('one, renamed'), after.join(' | '));
     store[ROOT + '/.fankeel/docs.json'] = '{';
     await log.ticks[0].fn();
     assert.ok(!buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } })).some((b) => b.props.key === 'fold-todo'));
@@ -1652,10 +1655,10 @@ test('the TODO head counts what lib/todo.js counts open in this repository, and 
     await log.ticks[0].fn();
     const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 80 } })).map((b) => b.props.label);
     assert.ok(open > 6, 'the repository has ' + open + ' open entries');
-    assert.ok(labels.includes('▾ TODO ' + open), labels.join(' | '));
-    const want = [['ready', 'Ready'], ['decision', 'Needs a decision'], ['blocked', 'Blocked'], ['watch', 'Watch']]
+    assert.ok(labels.includes('▾ 待辦 ' + open), labels.join(' | '));
+    const want = [['ready', '可做'], ['decision', '待決定'], ['blocked', '卡住'], ['watch', '觀察']]
         .map(([s, l]) => [l, all.filter((e) => e.state === s).length]).filter(([, n]) => n > 0).map(([l, n]) => l + ' ' + n);
-    assert.deepEqual(labels.slice(labels.indexOf('▾ TODO ' + open) + 1, labels.indexOf('開啟 station')), want);
+    assert.deepEqual(labels.slice(labels.indexOf('▾ 待辦 ' + open) + 1, labels.indexOf('開啟 station')), want);
 });
 
 
@@ -1746,15 +1749,15 @@ test('a background Bash call is listed under shells while its output has no exit
     assert.equal(out.result.backgroundTaskId, 'b1');
     await log.ticks[0].fn();
     let lines = paneLines(await hooks['ui.render']($, PANE));
-    assert.ok(lines.includes('▌▾ shells  1 在跑 · 0 結束'), lines.join('\n'));
+    assert.ok(lines.includes('▌▾ 背景終端  1 在跑 · 0 結束'), lines.join('\n'));
     assert.ok(lines.some((l) => l.startsWith(' ○ sleep 30 · ')), lines.join('\n'));
     store[OUTPUT] = 'working\n[exited with code 1]\nShell cwd was reset to F:\\proj\n';
     mtimes[OUTPUT] = 2;
     log.now += 3000;
     await log.ticks[0].fn();
     lines = paneLines(await hooks['ui.render']($, PANE));
-    assert.ok(lines.includes(' ● sleep 30 · 0 分 · exit 1'), lines.join('\n'));
-    assert.ok(lines.includes('▌▾ shells  0 在跑 · 1 結束'), lines.join('\n'));
+    assert.ok(lines.includes(' ● sleep 30 · 0 分 · 結束碼 1'), lines.join('\n'));
+    assert.ok(lines.includes('▌▾ 背景終端  0 在跑 · 1 結束'), lines.join('\n'));
 });
 
 test('a shell whose output file vanishes is listed as ended with no code', async () => {
@@ -1812,7 +1815,7 @@ test('with no tasks directory the shells stay as recorded, said once', async () 
     }
     assert.equal(log.logs.filter((m) => /tasks directory not found/.test(m)).length, 1, JSON.stringify(log.logs));
     const lines = paneLines(await hooks['ui.render']($, PANE));
-    assert.ok(lines.includes('▌▾ shells  1 在跑 · 0 結束'), lines.join('\n'));
+    assert.ok(lines.includes('▌▾ 背景終端  1 在跑 · 0 結束'), lines.join('\n'));
 });
 
 test('a foreground call records nothing, its result comes back as next gave it, and no shells block is drawn', async () => {
@@ -1836,4 +1839,85 @@ test('the loaded plugin\'s package.json version shows in the band and the Pane, 
         assert.ok(bandLines(await hooks.band($, BAND, passed))[0].includes(want), 'band lacks ' + want);
         assert.ok(paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).join('\n').includes('fankeel ' + want), 'Pane lacks ' + want);
     }
+});
+
+// Claude Desktop with a Client: the Pane's hit layers, each a Box holding its Svg and the Client over it.
+const DESK = { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows: 80 } } };
+const desktop = ($) => { $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }); };
+const nodes = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(nodes)];
+const layer = (tree, id) => nodes(tree).find((n) => n.tag === 'Client' && n.props.props.id === id);
+const LANG_CFG = 'C:/cfg';
+const LANG_FILE = LANG_CFG + '/fankeel/profile.json';
+
+test('the language button writes the machine profile\'s pane.lang: en, then both, then zh, keeping its other keys; the Desktop foot\'s l does the same', async () => {
+    const hooks = await wired();
+    const { $, log, store } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_FILE]: JSON.stringify({ guard: 'deny' }) }) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lang = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).find((b) => b.props.key === 'lang');
+    for (const want of ['en', 'both', 'zh']) {
+        await (await lang()).props.onPress({ surface: 'terminal' });
+        assert.deepEqual(JSON.parse(store[LANG_FILE]), { guard: 'deny', 'pane.lang': want });
+        await log.ticks[0].fn();
+    }
+    desktop($);
+    const foot = layer(await hooks['ui.render']($, DESK), 'foot');
+    const at = foot.props.props.targets.findIndex((t) => t.key === 'l');
+    assert.ok(at >= 0, JSON.stringify(foot.props.props.targets));
+    assert.equal(await hooks['ui.message']($, { data: { id: 'foot', at } }, async () => 'next'), 'next');
+    assert.equal(JSON.parse(store[LANG_FILE])['pane.lang'], 'en');
+});
+
+test('a machine profile that does not parse is left as it is by the language button, and said once', async () => {
+    const hooks = await wired();
+    const { $, log, store } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_FILE]: '{ torn' }) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lang = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).find((b) => b.props.key === 'lang');
+    await lang.props.onPress({ surface: 'terminal' });
+    await lang.props.onPress({ surface: 'terminal' });
+    assert.equal(store[LANG_FILE], '{ torn');
+    assert.equal(log.logs.filter((m) => /pane\.lang not written/.test(m)).length, 1, JSON.stringify(log.logs));
+});
+
+test('the foot\'s hit layer posts its target for s and l, the keys its Client is handed (surface.onKey)', async () => {
+    const { default: Hit } = await import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-tabs.ts')).href);
+    const posted = [];
+    let onKey = null;
+    const surface = { elements: { Box: 'Box', Text: 'Text' }, state: undefined, setState(s) { this.state = s; }, onPointer() {}, onKey(fn) { onKey = fn; }, post: (d) => posted.push(d) };
+    Hit({ id: 'foot', columns: 41, rows: 2, targets: [{ x: 1, y: 0, w: 12, h: 2, name: 'station', key: 's' }, { x: 14, y: 0, w: 12, h: 2, name: 'lang', key: 'l' }] }, surface);
+    onKey({ key: 'l' });
+    onKey({ key: 's' });
+    onKey({ key: 'x' });
+    assert.deepEqual(posted, [{ id: 'foot', at: 1 }, { id: 'foot', at: 0 }]);
+});
+
+test('a press on the Desktop foot\'s station button opens the station on this session\'s page', async () => {
+    const hooks = await wired();
+    const files = Object.assign(entryFile(Object.assign({}, live, { configDir: LANG_CFG })), { [LANG_CFG + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }) });
+    const { $, log } = fake({ files, env: { OS: 'Windows_NT' } });
+    const ran = [];
+    $.process = { run: async (argv) => { ran.push(argv); return { exitCode: 0, stdout: '', stderr: '' }; } };
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const t = layer(await hooks['ui.render']($, DESK), 'foot').props.props.targets.find((x) => x.key === 's');
+    await hooks['ui.message']($, { data: { id: 'foot', x: t.x + Math.floor(t.w / 2), y: t.y } }, async () => 'next');
+    assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/s/' + ID]]);
+});
+
+test('the spend block counts a workflow run\'s agent under subagents/workflows/<run>/, and its head is the total', async (t) => {
+    const hooks = await wired();
+    const { $, log, store, mtimes } = mainRig(t);
+    const WF = SUBS + '/workflows/run1/agent-w1.jsonl';
+    store[WF] = said('w1', 200000);
+    mtimes[WF] = STARTED + 3000;
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const alts = nodes(await hooks['ui.render']($, DESK)).filter((n) => n.tag === 'Svg').map((n) => n.props.alt);
+    const block = alts.find((a) => /^花費 .*：/.test(a));
+    assert.ok(block, alts.join('\n'));
+    assert.match(block, /workflow 67% \$1\.00/);
+    assert.equal(alts.find((a) => /^花費 [^：]*$/.test(a)), '花費 已知 $1.50');
 });

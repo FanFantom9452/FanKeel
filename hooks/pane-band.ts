@@ -28,7 +28,7 @@ export type BandInput = {
   // The session's model alias and effort; row one ends with them when there is a model.
   model?: string | null
   effort?: string | null
-  // The words' language, the machine profile's ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
+  // The words' language, the machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
   version?: string | null
@@ -47,7 +47,7 @@ export const RAMP: Record<string, string> = {
   land: '#5fd7ff',
 }
 // The stations still ahead, and a task not begun.
-export const TODO = '#767676'
+export const TODO = '#878787'
 export const GUARD = '#d7af5f'
 export const FLAG = '#ff5f5f'
 export const WHERE = '#8a8a8a'

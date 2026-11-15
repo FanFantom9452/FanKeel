@@ -42,7 +42,7 @@ test('the first row is the rail, the badge, the route as dots, tasks N/M and the
         { text: '▌', color: '#5f87d7' },
         { text: 'FANKEEL BUILD', color: '#5f87d7', bold: true },
         { text: '●●●●', color: '#5f87d7', gap: 2 },
-        { text: '○○○', color: '#767676' },
+        { text: '○○○', color: '#878787' },
         { text: 'tasks', color: '#8a8a8a', gap: 2 },
         { text: '4/5', gap: 1 },
         { text: '本站', color: '#8a8a8a', gap: 2 },
@@ -105,13 +105,13 @@ test('the dots come from the route at every stage, and a stage off the route has
         assert.equal(first[1].color, m.RAMP[stage]);
     }
     const [off] = band(m, { entry: Object.assign({}, entry, { stage: 'init' }) });
-    assert.deepEqual(off.slice(0, 3), [{ text: '▌', color: '#8a8a8a' }, { text: 'FANKEEL INIT', color: '#8a8a8a', bold: true }, { text: '○○○○○○○', color: '#767676', gap: 2 }]);
+    assert.deepEqual(off.slice(0, 3), [{ text: '▌', color: '#8a8a8a' }, { text: 'FANKEEL INIT', color: '#8a8a8a', bold: true }, { text: '○○○○○○○', color: '#878787', gap: 2 }]);
 });
 
 test('the colours are the ones the design lists', async () => {
     const m = await load();
     assert.deepEqual(m.RAMP, { survey: '#5f5f87', design: '#5f5fd7', plan: '#5f87af', build: '#5f87d7', verify: '#5fafff', audit: '#5fd787', land: '#5fd7ff' });
-    assert.deepEqual([m.TODO, m.GUARD, m.FLAG, m.WHERE, m.CLASH, m.INK], ['#767676', '#d7af5f', '#ff5f5f', '#8a8a8a', '#ff0000', '#000000']);
+    assert.deepEqual([m.TODO, m.GUARD, m.FLAG, m.WHERE, m.CLASH, m.INK], ['#878787', '#d7af5f', '#ff5f5f', '#8a8a8a', '#ff0000', '#000000']);
     assert.equal(m.stageColor('verify'), '#5fafff');
     assert.equal(m.stageColor('init'), '#8a8a8a');
     assert.equal(m.stageColor('constructor'), '#8a8a8a');
