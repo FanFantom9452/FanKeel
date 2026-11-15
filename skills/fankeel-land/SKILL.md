@@ -355,6 +355,33 @@ prints the project's standing answer. Where `land.integration` and `land.push`
 are set, do that — the injected rule already said which — and say so in one
 line; the menu below is for a project that has not answered.
 
+**Off the base with no worktree, the profile does not count.** Where step 5
+found no worktree and `git branch --show-current` is not the base,
+`land.integration` and `land.push` answer nothing: ask with AskUserQuestion —
+`併回 <base>`, `留在 <branch>` and the pause. `task.js land merge` refuses here
+anyway, `land: <branch> is not <base> — nothing was merged`. 併回 runs
+`node <plugin>/scripts/land.js merge --branch <branch> --session <id>`
+(`<old>..<new>`), the full suite on `<base>`, then
+`node <plugin>/scripts/task.js land merge --from <branch> --session <id>`; a red
+suite takes step 7's red steps. `land.js: uncommitted in <repo>: <n> files — nothing merged`,
+or `conflict <paths>` and `land.js: merge aborted, back on <branch>`: nothing
+was merged; say which, and ask again. 留在 runs
+`node <plugin>/scripts/task.js land stay --session <id>` (`land: stay on <branch>`);
+step 7 then has only the push.
+
+**Push, by the distance.** `task.js land` prints its `branch:` line every time.
+A `push: ask — <reason>，沒推 <n>` line under it is one AskUserQuestion,
+「推所有遠端？」, whatever `land.push` says; yes runs `git push <remote> HEAD`
+for each name `git remote` prints. No `push: ask` line: say the `branch:` line,
+and `land.push` decides as before.
+
+**A snapshot tag, for a theme line.** When the branch `land.js merge --branch`
+merged is one `branch.theme` declares (`task.js profile show`), ask once,
+「打快照 tag？」, after the suite on `<base>` is green; yes runs
+`node <plugin>/scripts/land.js tag --session <id>`
+(`land.js: tagged <name> at <sha>`). Nothing else asks; a tag the user asks
+for is the same command.
+
 Present exactly these, and wait. Integration is the user's decision.
 
 ```
@@ -373,7 +400,7 @@ removed, and stop there.
 
 **Record the choice.** Once the integration is settled — by this menu, or by
 the profile already answering it — run
-`node <plugin>/scripts/task.js land merge|pr|keep [--push|--no-push]` before
+`node <plugin>/scripts/task.js land merge|pr|keep [--push|--no-push]` (`stay` and `merge --from` are the off-base forms above) before
 step 7 executes it: `merge` for option 1, `pr` for option 2 (which always
 pushes), `keep` for option 3. `profile suggest` counts these across a
 project's past sessions, which is the only way `keep` ever becomes a
@@ -382,7 +409,7 @@ subjects read `Merge pull request`.
 
 **Already on base.** Where the task has no worktree and its commits went
 straight onto the base branch, there is nothing to merge: `task.js land merge`
-records `direct` and prints
+run on the base records `direct` and prints
 `fankeel — land: direct (already on <branch>, nothing to merge)`. `direct` can
 also be typed as the verb. `profile suggest` leaves those records out of
 `land.integration`, which takes `merge`, `pr` or `keep`.

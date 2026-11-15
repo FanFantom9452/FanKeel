@@ -434,6 +434,13 @@ When `task.js start` prints an `onboard:` line, run the fankeel-init skill on
 the project it names first, then survey: a survey over unfiled pages and an
 undescribed tree reads them as the present.
 
+When `task.js start` prints `ask: 切回 <base> 或疊在 <branch> 上` under its
+`branch:` line, ask once with AskUserQuestion before survey: `切回 <base>`,
+`疊在 <branch> 上` and the pause. 切回 switches only on a clean tree —
+`git status --porcelain` empty, then `git switch <base>`; otherwise say
+`<n> 個未提交的檔，沒切` and stay. A `branch:` line with no `ask:` — on the
+base, or a line `branch.theme` declares — is said, not asked.
+
 Stopping after "entry written, shall I start?" spends a turn on a question whose
 answer is always yes, and the badge changes to `[FANKEEL:SURVEY]` at exactly the
 moment nothing has been surveyed.
