@@ -164,7 +164,7 @@ run prints only `skipped <dir>: <run>`. The verdicts:
 | verdict | when | blocks |
 |---|---|---|
 | `green` | exit 0 | no |
-| `red` | non-zero, and the baseline was green or there is none | yes |
+| `red` | non-zero, and the baseline was green, timed out or is none | yes |
 | `held` | the baseline was red and the line count did not grow | no — printed as `起點就紅：<dir>: <run>、<baseLines> 行` |
 | `grew` | the baseline was red and the line count grew | yes — its line gives the count before the task, `(base <baseLines>)`, and now, `<lines> lines`, and that line goes back to the implementer |
 | `fewer` | the baseline was red and the line count fell | no — the new count becomes the baseline |
