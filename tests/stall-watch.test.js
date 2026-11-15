@@ -165,3 +165,208 @@ test('installHint names the plugin\'s own stall.js', () => {
     assert.equal(installHint('win32'), 'node ' + q(path.win32.join(PLUGIN, 'scripts', 'stall.js')) + ' watch install');
     assert.equal(installHint('linux'), 'node ' + q(path.posix.join(PLUGIN, 'scripts', 'stall.js')) + ' watch install');
 });
+
+test('install --dry-run under FANKEEL_STALL_PLATFORM=darwin prints the plist and launchctl lines', () => {
+    const repo = '/Users/u/my repo';
+    const r = watch('install', {
+        dryRun: true,
+        env: { FANKEEL_STALL_PLATFORM: 'darwin', FANKEEL_STALL_HOME: '/Users/u', FANKEEL_STALL_UID: '501' },
+        repo,
+        dir: tmp('fankeel-stall-watch-'),
+        run: never,
+    });
+    const plist = '/Users/u/Library/LaunchAgents/dev.fankeel.stall.plist';
+    const script = path.posix.join(PLUGIN, 'scripts', 'stall.js');
+    assert.equal(r.code, 0, r.text);
+    assert.deepEqual(r.text.split('\n'), [
+        'run: launchctl bootout gui/501/dev.fankeel.stall',
+        'write: ' + plist,
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+        '<plist version="1.0">',
+        '<dict>',
+        '    <key>Label</key>',
+        '    <string>dev.fankeel.stall</string>',
+        '    <key>ProgramArguments</key>',
+        '    <array>',
+        `        <string>${NODE}</string>`,
+        `        <string>${script}</string>`,
+        '        <string>snap</string>',
+        '        <string>--repo</string>',
+        `        <string>${repo}</string>`,
+        '    </array>',
+        '    <key>StartInterval</key>',
+        '    <integer>600</integer>',
+        '    <key>RunAtLoad</key>',
+        '    <true/>',
+        '    <key>StandardOutPath</key>',
+        '    <string>/dev/null</string>',
+        '    <key>StandardErrorPath</key>',
+        '    <string>/dev/null</string>',
+        '</dict>',
+        '</plist>',
+        'run: launchctl bootstrap gui/501 ' + plist,
+        '(dry run — nothing changed)',
+    ]);
+});
+
+test('the plist escapes & and < in a repo path', () => {
+    const r = watch('install', { dryRun: true, platform: 'darwin', home: '/Users/u', uid: 501, repo: '/w/a&b<c', dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.ok(r.text.includes('        <string>/w/a&amp;b&lt;c</string>'), r.text);
+});
+
+test('darwin with no uid anywhere is refused', { skip: typeof process.getuid === 'function' }, () => {
+    const r = watch('install', { dryRun: true, platform: 'darwin', home: '/Users/u', env: {}, dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.equal(r.code, 1);
+    assert.match(r.text, /^error: no uid for launchctl/);
+});
+
+test('install --dry-run under FANKEEL_STALL_PLATFORM=linux with systemd prints the .service, the .timer and systemctl', () => {
+    const repo = '/home/u/r';
+    const r = watch('install', {
+        dryRun: true,
+        env: { FANKEEL_STALL_PLATFORM: 'linux', FANKEEL_STALL_HOME: '/home/u', FANKEEL_STALL_SYSTEMD: '1' },
+        repo,
+        dir: tmp('fankeel-stall-watch-'),
+        run: never,
+    });
+    const unit = '/home/u/.config/systemd/user/fankeel-stall';
+    const script = path.posix.join(PLUGIN, 'scripts', 'stall.js');
+    assert.equal(r.code, 0, r.text);
+    assert.deepEqual(r.text.split('\n'), [
+        'write: ' + unit + '.service',
+        '[Unit]',
+        'Description=fankeel stall snapshot',
+        '',
+        '[Service]',
+        'Type=oneshot',
+        `ExecStart="${NODE}" "${script}" snap --repo "${repo}"`,
+        'write: ' + unit + '.timer',
+        '[Unit]',
+        'Description=fankeel stall snapshot every 10 minutes',
+        '',
+        '[Timer]',
+        'OnActiveSec=1min',
+        'OnUnitActiveSec=10min',
+        '',
+        '[Install]',
+        'WantedBy=timers.target',
+        'run: systemctl --user daemon-reload',
+        'run: systemctl --user enable --now fankeel-stall.timer',
+        '(dry run — nothing changed)',
+    ]);
+});
+
+test('ExecStart doubles % and $ so systemd does not expand them', () => {
+    const r = watch('install', { dryRun: true, platform: 'linux', systemd: true, home: '/home/u', repo: '/w/50%$x', dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.ok(r.text.includes('snap --repo "/w/50%%$$x"'), r.text);
+});
+
+test('install --dry-run on linux without systemd (FANKEEL_STALL_SYSTEMD=0) prints the crontab line', () => {
+    const repo = '/home/u/r';
+    const r = watch('install', {
+        dryRun: true,
+        env: { FANKEEL_STALL_PLATFORM: 'linux', FANKEEL_STALL_HOME: '/home/u', FANKEEL_STALL_SYSTEMD: '0' },
+        repo,
+        dir: tmp('fankeel-stall-watch-'),
+        run: never,
+    });
+    const script = path.posix.join(PLUGIN, 'scripts', 'stall.js');
+    assert.equal(r.code, 0, r.text);
+    assert.deepEqual(r.text.split('\n'), [
+        'run: crontab -l',
+        'write: crontab -',
+        '<entries from crontab -l, minus lines ending "# fankeel-stall">',
+        `*/10 * * * * "${NODE}" "${script}" snap --repo "${repo}" # fankeel-stall`,
+        '(dry run — nothing changed)',
+    ]);
+});
+
+test('crontab install keeps other entries and replaces an old fankeel-stall line', () => {
+    const run = fakeRun({ 'crontab -l': { stdout: 'MAILTO=x\n0 * * * * other\n*/10 * * * * old # fankeel-stall\n' } });
+    const r = watch('install', { platform: 'linux', systemd: false, home: tmp('fankeel-stall-home-'), repo: '/r', dir: tmp('fankeel-stall-watch-'), run });
+    const script = path.posix.join(PLUGIN, 'scripts', 'stall.js');
+    assert.equal(r.code, 0, r.text);
+    assert.equal(r.text.split('\n').pop(), 'watch: installed (crontab)');
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args]), [['crontab', '-l'], ['crontab', '-']]);
+    assert.equal(run.calls[1].input, `MAILTO=x\n0 * * * * other\n*/10 * * * * "${NODE}" "${script}" snap --repo "/r" # fankeel-stall\n`);
+});
+
+test('crontab uninstall drops only the fankeel-stall line', () => {
+    const run = fakeRun({ 'crontab -l': { stdout: '0 * * * * other\n*/10 * * * * x # fankeel-stall\n' } });
+    const r = watch('uninstall', { platform: 'linux', systemd: false, home: tmp('fankeel-stall-home-'), dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.equal(run.calls[1].input, '0 * * * * other\n');
+});
+
+test('crontab install with no crontab yet starts one; another crontab -l failure writes nothing', () => {
+    const fresh = fakeRun({ 'crontab -l': { status: 1, stderr: 'no crontab for u\n' } });
+    const ok = watch('install', { platform: 'linux', systemd: false, home: tmp('fankeel-stall-home-'), repo: '/r', dir: tmp('fankeel-stall-watch-'), run: fresh });
+    assert.equal(ok.code, 0, ok.text);
+    assert.match(fresh.calls[1].input, /^\*\/10 \* \* \* \* .* # fankeel-stall\n$/);
+
+    const denied = fakeRun({ 'crontab -l': { status: 1, stderr: 'crontab: Permission denied\n' } });
+    const bad = watch('install', { platform: 'linux', systemd: false, home: tmp('fankeel-stall-home-'), repo: '/r', dir: tmp('fankeel-stall-watch-'), run: denied });
+    assert.equal(bad.code, 1);
+    assert.match(bad.text.split('\n').pop(), /^failed: crontab -l exited 1: crontab: Permission denied$/);
+    assert.equal(denied.calls.length, 1, 'crontab - never ran');
+});
+
+test('systemd install writes both units under home and enables the timer; uninstall removes them', () => {
+    const home = tmp('fankeel-stall-home-');
+    const unit = path.posix.join(home, '.config', 'systemd', 'user', 'fankeel-stall');
+    const run = fakeRun();
+    const r = watch('install', { platform: 'linux', systemd: true, home, repo: '/r', dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.equal(r.text.split('\n').pop(), 'watch: installed (systemd)');
+    assert.match(fs.readFileSync(unit + '.timer', 'utf8'), /^OnUnitActiveSec=10min$/m);
+    assert.match(fs.readFileSync(unit + '.service', 'utf8'), /^ExecStart=".*" snap --repo "\/r"$/m);
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args]), [
+        ['systemctl', '--user', 'daemon-reload'],
+        ['systemctl', '--user', 'enable', '--now', 'fankeel-stall.timer'],
+    ]);
+
+    const off = fakeRun();
+    const u = watch('uninstall', { platform: 'linux', systemd: true, home, dir: tmp('fankeel-stall-watch-'), run: off });
+    assert.equal(u.code, 0, u.text);
+    assert.equal(fs.existsSync(unit + '.service'), false);
+    assert.equal(fs.existsSync(unit + '.timer'), false);
+    assert.deepEqual(off.calls.map((c) => [c.cmd, ...c.args]), [
+        ['systemctl', '--user', 'disable', '--now', 'fankeel-stall.timer'],
+        ['systemctl', '--user', 'daemon-reload'],
+    ]);
+});
+
+test('launchd install writes the plist under home, boots out then bootstraps', () => {
+    const home = tmp('fankeel-stall-home-');
+    const plist = path.posix.join(home, 'Library', 'LaunchAgents', 'dev.fankeel.stall.plist');
+    const run = fakeRun({ 'launchctl bootout gui/501/dev.fankeel.stall': { status: 5 } });
+    const r = watch('install', { platform: 'darwin', home, uid: 501, repo: '/r', dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.match(fs.readFileSync(plist, 'utf8'), /<integer>600<\/integer>/);
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args]), [
+        ['launchctl', 'bootout', 'gui/501/dev.fankeel.stall'],
+        ['launchctl', 'bootstrap', 'gui/501', plist],
+    ]);
+});
+
+test('status names the linux and macOS schedulers', () => {
+    const dir = tmp('fankeel-stall-watch-');
+    const cron = fakeRun({ 'crontab -l': { stdout: '*/10 * * * * x # fankeel-stall\n' } });
+    assert.equal(watch('status', { platform: 'linux', systemd: false, dir, run: cron, now: NOW }).text.split('\n')[0], 'watch: installed (crontab)');
+    const noCron = fakeRun({ 'crontab -l': { stdout: '0 * * * * other\n' } });
+    assert.equal(watch('status', { platform: 'linux', systemd: false, dir, run: noCron, now: NOW }).text.split('\n')[0], 'watch: not installed');
+    const sd = fakeRun();
+    assert.equal(watch('status', { platform: 'linux', systemd: true, dir, run: sd, now: NOW }).text.split('\n')[0], 'watch: installed (systemd)');
+    assert.deepEqual([sd.calls[0].cmd, ...sd.calls[0].args], ['systemctl', '--user', 'is-enabled', 'fankeel-stall.timer']);
+    const ld = fakeRun();
+    assert.equal(watch('status', { platform: 'darwin', uid: 501, dir, run: ld, now: NOW }).text.split('\n')[0], 'watch: installed (launchd)');
+    assert.deepEqual([ld.calls[0].cmd, ...ld.calls[0].args], ['launchctl', 'print', 'gui/501/dev.fankeel.stall']);
+});
+
+test('another machine\'s platform without --dry-run or a runner is refused', () => {
+    const other = process.platform === 'darwin' ? 'linux' : 'darwin';
+    const r = watch('install', { platform: other, home: tmp('fankeel-stall-home-'), uid: 501, systemd: true, dir: tmp('fankeel-stall-watch-') });
+    assert.equal(r.code, 2);
+    assert.match(r.text, /add --dry-run$/);
+});
