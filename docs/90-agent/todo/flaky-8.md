@@ -13,3 +13,5 @@ link: tests/subprocess-timeout.js
 要變成：suite 紅的時候，能分出「子行程逾時成片」與「真的測試紅」——例如 suite.js 偵測 ETIMEDOUT 占紅燈多數時，在結果行標出 machine stall 並記下當下最吃資源的行程；再查出卡住的元凶（把 suite 的暫存目錄排除在雲端同步／防毒之外試一次）。
 
 完成條件：連跑完整 suite 三次，沒有任何一次出現 10 條以上 ETIMEDOUT；或 suite.js 的紅燈行在 ETIMEDOUT 占多數時明確寫出是機器卡住，並附上當下前三名的行程。
+
+2026-11-15 task-20261115T061851：`scripts/suite.js` 紅燈時從 TAP 數失敗葉子，帶 `ETIMEDOUT` 的超過一半且至少 3 條就在結果行接上 ` — machine stall: <n> of <m> red tests hit a subprocess ETIMEDOUT; busiest now: <前三名行程>`，前三名取自一次 `scripts/stall.js snap`，suite.json 留在 `stall`（`tests/suite-stall.test.js`）。完成條件的後半由此滿足；連跑三次整套的前半在這輪 verify 量。元凶（雲端同步／防毒掃暫存目錄）還沒查。

@@ -18,6 +18,10 @@
 // alone (lib/suite.js retryOnce); if that passes, the record is green, carries
 // `retried`, and the line says `— retried <file> alone, passed: <names>`.
 // Two or more red files still fail.
+// A red run whose failing tests are mostly a subprocess ETIMEDOUT, at least three of
+// them, is a machine stall (flaky-8): the line adds ` — machine stall: <n> of <m> red
+// tests hit a subprocess ETIMEDOUT; busiest now: <three processes>`, from one
+// scripts/stall.js snap, and suite.json keeps it under `stall` { timedOut, red, top, error? }.
 // The command is --command, else that tree's package.json test script.
 // --check runs no test and writes nothing: it asks lib/suite.js's blocker whether
 // the record already made still stands, and prints `suite: record stands @ <sha8>`
@@ -68,7 +72,7 @@ const registry = require('../lib/registry.js');
 const docs = require('../lib/docs.js');
 const suite = require('../lib/suite.js');
 const lock = require('../lib/suitelock.js');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { readObject } = require('../lib/json.js');
 const { worktreeOf } = require('../lib/guard.js');
 const release = require('../lib/release.js');
@@ -114,6 +118,88 @@ function lineOf(result) {
     return head + (result.redAt ? ' — red at ' + result.redAt.dir + ': ' + result.redAt.run : '');
 }
 
+// flaky-8: a red run whose failing tests mostly died on a subprocess ETIMEDOUT
+// — tests/subprocess-timeout.js gives every synchronous child 120 s — is the
+// machine stalling, not the code. STALL_MIN keeps one or two slow children
+// from calling a real red a stall.
+const STALL_MIN = 3;
+const TIMED_OUT = /\bETIMEDOUT\b/;
+const STALL_SNAP_MS = 60000;
+const TOP_N = 3;
+
+// The failing leaves of node --test TAP, each with the yaml block under it, by
+// the leaf rule of lib/suite.js scanLeaves, which that module does not export:
+// a parent prints after its children, so a point shallower than the last is not a leaf.
+function redBlocks(text) {
+    const out = [];
+    let prev = -1;
+    let open = null;
+    for (const line of String(text).split(/\r?\n/)) {
+        const point = /^(\s*)(not )?ok \d+ - (.+)$/.exec(line);
+        if (point) {
+            const indent = point[1].length;
+            open = null;
+            if (point[2] && indent >= prev && !/\s#\s*(TODO|SKIP)\b/i.test(point[3])) {
+                open = { name: point[3], body: '' };
+                out.push(open);
+            }
+            prev = indent;
+            continue;
+        }
+        if (open) open.body += line + '\n';
+    }
+    return out;
+}
+
+// { timedOut, red } where ETIMEDOUT is in more than half the failing leaves and
+// in at least STALL_MIN of them, else null. A green run, a retried-green one and
+// a runner that printed no TAP are never a stall.
+function stallOf(result) {
+    if (!result || result.ok === true || typeof result.stdout !== 'string' || !result.stdout) return null;
+    const red = redBlocks(result.stdout);
+    const timedOut = red.filter((b) => TIMED_OUT.test(b.body)).length;
+    if (timedOut < STALL_MIN || timedOut * 2 <= red.length) return null;
+    return { timedOut, red: red.length };
+}
+
+// The three busiest processes now, from one `scripts/stall.js snap` — two samples
+// 2 s apart, ranked by the cpu spent between them (lib/stall.js busiest) — read
+// back from the record file its line names. { top: [{ name, pid, cpu, mem }], file }
+// or { top: [], error }. run is spawnSync; a test hands in its own.
+function busiestNow(tree, run = spawnSync) {
+    const r = run(process.execPath, [path.join(__dirname, 'stall.js'), 'snap', '--repo', tree], { encoding: 'utf8', windowsHide: true, timeout: STALL_SNAP_MS });
+    if (!r || r.status !== 0) {
+        const why = r && r.error ? (r.error.code || r.error.message) : 'exited ' + (r ? r.status : '?');
+        return { top: [], error: 'stall.js snap ' + why };
+    }
+    const out = String(r.stdout || '').trim();
+    const at = out.lastIndexOf(' — ');
+    const file = at >= 0 ? out.slice(at + 3).trim() : '';
+    let rec = null;
+    try {
+        const lines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+        rec = JSON.parse(lines[lines.length - 1]);
+    } catch (e) {
+        return { top: [], error: 'no snapshot readable at ' + (file || '(no path printed)') };
+    }
+    const top = (Array.isArray(rec.top) ? rec.top : []).slice(0, TOP_N)
+        .map((p) => ({ name: String(p.name || '?'), pid: p.pid, cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0 }));
+    return { top, file };
+}
+
+// ` — machine stall: <n> of <m> red tests hit a subprocess ETIMEDOUT; busiest now:
+// <name> (pid <pid>) <cpu>% cpu, ...`, or '' with no stall. busy is busiestNow's
+// answer or a recorded `stall`, which carries the same top and error.
+function stallLine(stall, busy) {
+    if (!stall) return '';
+    const b = busy || {};
+    const top = Array.isArray(b.top) ? b.top : [];
+    const names = top.length
+        ? top.map((p) => p.name + ' (pid ' + p.pid + ') ' + p.cpu + '% cpu').join(', ')
+        : 'unknown — ' + (b.error || 'no snapshot');
+    return ' — machine stall: ' + stall.timedOut + ' of ' + stall.red + ' red tests hit a subprocess ETIMEDOUT; busiest now: ' + names;
+}
+
 const WAIT_MS = 8.5 * 60 * 1000;
 const WAIT_GRACE_MS = 60 * 1000;
 const WAIT_POLL_MS = 1000;
@@ -145,7 +231,7 @@ function waitForRun(values, root, data, tree) {
         const atSha = Boolean(rec) && typeof rec.sha === 'string' && rec.sha.startsWith(sha);
         if (atSha && !(held && h.session === values.session)) {
             const failed = rec.ok !== true && Array.isArray(rec.failed) && rec.failed.length ? ' — failed: ' + rec.failed.slice(0, 5).join('; ') : '';
-            return { text: lineOf(rec) + failed, ok: rec.ok === true };
+            return { text: lineOf(rec) + stallLine(rec.stall, rec.stall) + failed, ok: rec.ok === true };
         }
         const spent = Date.now() - start;
         if (!held && spent >= Math.min(WAIT_GRACE_MS, max)) {
@@ -389,13 +475,17 @@ function main(argv) {
     // spec §1: --fast over a tier runs daily and still records fast, so land's check is unchanged.
     if (fast || (values.fast && tiered)) result.fast = true;
     if (given) result.tree = given;
+    // flaky-8: sampled before record(), while the stall that made the run red may still be on.
+    const stall = stallOf(result);
+    const busy = stall ? busiestNow(tree) : null;
+    if (stall) result.stall = { ...stall, top: busy.top, ...(busy.error ? { error: busy.error } : {}) };
     const file = suite.record(root, data, result);
     const retried = result.retried ? ' — retried ' + result.retriedFile + ' alone, passed: ' + result.retried.join('; ') : '';
     const noFast = values.fast && !values.command && !fast && !tiered ? ' (no test:fast script — ran the whole suite)' : '';
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
     const many = result.concurrency ? ' — workers: ' + result.concurrency + (others ? ' — halved for ' + others + ' other active session' + (others === 1 ? '' : 's') : '') : '';
-    return { text: ownerLines(root, tree, file, result, values.session, ranIn) + lineOf(result) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
+    return { text: ownerLines(root, tree, file, result, values.session, ranIn) + lineOf(result) + stallLine(stall, busy) + many + retried + noFast + tap + cov + (file ? '' : ' (not recorded: the entry has no started stamp)'), ok: result.ok };
 }
 
 if (require.main === module) {
@@ -404,4 +494,4 @@ if (require.main === module) {
     process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
-module.exports = { main, waitLine, browserProblem };
+module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow };
