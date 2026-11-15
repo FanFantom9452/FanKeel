@@ -18,6 +18,7 @@ const { HANDOVER_PREFIX } = require('../lib/guard.js');
 const { preanswerRule, awayRule } = require('../lib/stages.js');
 const PLAIN = require('./plain-fixture.js');
 const { withPlain } = require('../lib/plain.js');
+const { deletesOf } = require('../lib/plantasks.js');
 
 const HOOKS = path.join(__dirname, '..', 'hooks');
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000e2';
@@ -96,6 +97,83 @@ test('build → land after the handover: every stop is answered or queued, and t
     assert.ok(rows.length >= 7, rows.length + ' rows');
     assert.deepEqual(rows.filter((r) => r.decision === 'ask'), []);
     assert.deepEqual([...new Set(rows.map((r) => r.mode))], ['handover']);
+});
+
+// The first line inject.js says for each unseen stuck (共用介面: inject 的 stuck 第一行).
+const stuckLine = (why, run) => 'fankeel: 你不在時卡在：' + why + '；要你跑：' + (run || '—');
+
+test('after the handover a listed delete runs, an unlisted one is queued, then task.js stuck, the stop hook lets go, the next prompt hears it first', () => {
+    const root = tmp('fankeel-away-stuck-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({
+        task: 't', stage: 'build', route: ROUTE, active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(), configDir: tmp('fankeel-cfg-'),
+    }) + '\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': 'survey' }));
+    // The plan lists one deletion; the build ends up needing another.
+    fs.mkdirSync(DIR(root), { recursive: true });
+    const plan = '# p\n\n## Task 1: drop old\n\n**Files:**\n- Modify: `src/a.js` — x\n- Delete: `src/old.js`\n';
+    fs.writeFileSync(path.join(DIR(root), 'plan.md'), plan);
+    assert.deepEqual(deletesOf(plan), ['src/old.js']);
+    // What hooks/resume.js writes when option one is taken: the listed deletions ride along as the fifth argument.
+    assert.ok(registry.handover(root, SID, registry.awayAnswers(ROUTE, 'plan'), null, deletesOf(plan)));
+    assert.deepEqual(registry.readSession(root, SID).preanswer.deletes, ['src/old.js']);
+    const queuedKinds = () => registry.stoppedOf(registry.readSession(root, SID)).map((s) => s.kind);
+
+    // The listed path runs: not denied, nothing queued.
+    const listed = shell(root, 'rm src/old.js', 'drop the file the plan lists') || {};
+    assert.notEqual(listed.permissionDecision, 'deny', 'a deletion approved at the handover runs');
+    assert.deepEqual(queuedKinds(), [], 'nothing queued for the listed path');
+
+    // The unlisted one is denied and queued, and the deny names the way out.
+    const WHY = '刪 src/other.js 不在交棒核准的清單上';
+    const RUN = 'rm src/other.js';
+    const denied = shell(root, RUN, 'remove the file the refactor emptied');
+    assert.equal(denied.permissionDecision, 'deny');
+    assert.ok(denied.permissionDecisionReason.startsWith(HANDOVER_PREFIX), denied.permissionDecisionReason);
+    assert.match(denied.permissionDecisionReason, /task\.js stuck/, 'the deny names the way to stop out loud');
+    assert.deepEqual(queuedKinds(), ['delete'], 'only the unlisted delete is queued');
+
+    // A turn with nothing in the background: the stop hook reads this transcript.
+    const transcript = path.join(root, 'transcript.jsonl');
+    fs.writeFileSync(transcript, JSON.stringify({
+        type: 'assistant', timestamp: new Date().toISOString(),
+        message: { role: 'assistant', content: [{ type: 'text', text: '剩下的都要先刪這個檔。' }] },
+    }) + '\n');
+    const stop = () => hook(root, 'stop.js', {
+        hook_event_name: 'Stop', stop_hook_active: true, transcript_path: transcript, last_assistant_message: '剩下的都要先刪這個檔。',
+    });
+    assert.equal(stop().decision, 'block', 'before any stuck, the handover stop hook pushes on even with stop_hook_active');
+
+    // Nothing else to do: say so. An empty config dir, so task.js's live-session
+    // check sees no running sessions rather than the ones on this machine.
+    const said = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'task.js'), 'stuck', WHY, '--run', RUN, '--session', SID], {
+        cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, FANKEEL_SERVE: 'off', CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-') }),
+    });
+    assert.match(said, /已記下，結束這個回合/);
+    const stuck = registry.readSession(root, SID).stuck;
+    assert.equal(stuck.length, 1);
+    assert.deepEqual([stuck[0].why, stuck[0].run, stuck[0].by], [WHY, RUN, 'model']);
+
+    assert.equal(stop().decision, undefined, 'an unseen stuck lets the turn end');
+
+    // The user comes back: the first line is the stuck, exactly as the 共用介面 row writes it, and only once.
+    const cfg = tmp('fankeel-cfg-');
+    const back = hook(root, 'inject.js', { prompt: '我回來了' }, { CLAUDE_CONFIG_DIR: cfg }).hookSpecificOutput.additionalContext;
+    assert.equal(back.split('\n')[0], stuckLine(WHY, RUN));
+    assert.equal(back.split('\n').filter((l) => l.startsWith('fankeel: 你不在時卡在：')).length, 1, 'one line per unseen stuck');
+    const again = hook(root, 'inject.js', { prompt: '繼續' }, { CLAUDE_CONFIG_DIR: cfg }).hookSpecificOutput.additionalContext;
+    assert.ok(!again.includes('你不在時卡在'), 'a seen stuck is not said again');
+
+    // land: the 收工清單 lists the queued delete and the stuck, seen or not.
+    setStage(root, 'land');
+    const file = path.join(DIR(root), 'queued.sh');
+    const lines = landLines(file, writeLandList(file, registry.readSession(root, SID), () => null));
+    assert.match(lines, /\d\. delete · /);
+    assert.ok(lines.split('\n').includes('  s1. ' + WHY + ' · ' + RUN), lines);
+
+    const rows = intercepts.read(root, new Date().toISOString().slice(0, 10));
+    assert.deepEqual(rows.filter((r) => r.decision === 'ask'), [], 'nothing waited on a person');
 });
 
 test('the injected rules say a question the hook cannot take is refused, never left waiting', () => {
