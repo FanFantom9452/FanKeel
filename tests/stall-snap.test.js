@@ -282,8 +282,8 @@ test('fankeel counts its own node processes by script, and its worktrees', async
         node(process.pid, `node ${PLUGIN}/scripts/stall.js snap`, 0),
         { ...node(110, `${PLUGIN}/scripts/hook.sh`, 1), name: 'bash' },
     ];
-    const trees = [MAIN, path.join(TEMP, 'fankeel-ab-pin-x1'), path.join(TEMP, 'fankeel-base-y2'),
-        path.join(MAIN, '.claude', 'worktrees', 'agent-a1'), path.join(base, 'tempish', 'z')];
+    const trees = [MAIN, path.join(TEMP, 'fankeel-ab-pin-x1', 'wt'), path.join(TEMP, 'fankeel-base-y2', 'tree'),
+        path.join(TEMP, 'other-tool', 'wt'), path.join(MAIN, '.claude', 'worktrees', 'agent-a1'), path.join(base, 'tempish', 'z')];
     const dir = tmp('fankeel-stall-');
     const probe = fake({ nodeProcs: undefined, sample: async () => rows(extra), roots: () => [ROOT], worktrees: async () => trees, tmpdirs: () => [TEMP] });
     const { rec } = await stall.snap({ dir, repo: MAIN, now: AT, probe });
@@ -349,4 +349,32 @@ test('remote: Chromoting, RustDesk and RDP on each platform', async () => {
     const broke = await snapOn('win32', [host], async () => failed);
     assert.equal(broke.remote, null);
     assert.ok(broke.errors.includes('remote: powershell exited 1'), broke.errors.join('; '));
+});
+
+test('a log file under chrome-remote-desktop is not a running host', async () => {
+    const dir = tmp('fankeel-stall-');
+    const tail = row(501, 0, 'tail -f /home/u/.config/chrome-remote-desktop/x.log');
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ sample: async () => rows([tail]) }) });
+    assert.equal(rec.remote.chromoting.running, false);
+});
+
+test('a worktrees path that is not a directory costs fankeel, not a silent 0', async () => {
+    const repo = tmp('fankeel-stall-repo-');
+    fs.mkdirSync(path.join(repo, '.claude'));
+    fs.writeFileSync(path.join(repo, '.claude', 'worktrees'), '');
+    const { rec } = await stall.snap({ dir: tmp('fankeel-stall-'), repo, now: AT, probe: fake() });
+    assert.equal(rec.fankeel, null);
+    assert.ok(rec.errors.some((e) => e.startsWith('fankeel: ENOTDIR')), rec.errors.join('; '));
+});
+
+test('win32: a remote item PowerShell could not read is unknown, not a quiet false', async () => {
+    const dir = tmp('fankeel-stall-');
+    const host = { pid: 401, ppid: 1, name: 'remoting_host.exe', cpuS: 0, mem: MIB, started: AT - 60000, cmd: 'remoting_host.exe' };
+    const out = { connection: null, port3478: null, rustdesk: null, rdp: null, failed: ['port3478', 'rdp'] };
+    const exec = async () => ok(JSON.stringify(out));
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ platform: 'win32', sample: async () => rows([host]), exec }) });
+    assert.deepEqual(rec.remote, { chromoting: { running: true, connection: null, port3478: null }, rustdesk: false, rdp: false });
+    assert.ok(rec.errors.includes('remote.port3478: unknown'), rec.errors.join('; '));
+    assert.ok(rec.errors.includes('remote.rdp: unknown'), rec.errors.join('; '));
+    assert.ok(!rec.errors.some((e) => e.startsWith('remote.rustdesk')), rec.errors.join('; '));
 });
