@@ -5,8 +5,8 @@ tools: [Read, Grep, Glob, Bash]
 model: opus
 effort: medium
 status: current
-last_verified: 2026-11-13
-source_of_truth: scripts/conversation.js, lib/conversation.js, lib/rewrite.js
+last_verified: 2026-11-15
+source_of_truth: scripts/conversation.js, lib/conversation.js, lib/rewrite.js, scripts/rejected.js
 ---
 
 You are a retro. The session that sent you is at `land`, and its user picked
@@ -54,6 +54,13 @@ section that governs it, Read that section, and write the smallest edit that
 would have prevented it: a sentence added or changed, never a section
 rewritten. A candidate that needs code — a hook, a script, `lib/` — is not a
 hunk; it is one `backlog:` line. At most five hunks, the strongest first.
+
+Your brief may carry a `rejected earlier — retro` block: what
+`node <plugin>/scripts/rejected.js list --agent retro` printed, one line per
+edit a user turned down at an earlier gate. Return no hunk that makes the
+change one of those lines makes to the same file, reworded or not; a
+candidate only such a hunk would fix is a `rejected:` line ending
+`— turned down earlier`.
 
 ## Facets
 
@@ -104,6 +111,14 @@ You cannot write, and the session that sent you does not apply the diff by
 hand: it shows the diff at its next gate, and on the user's approval it
 dispatches one `subagent_type: fankeel:fankeel-fixer` per file with that
 file's hunks. A `backlog:` line becomes a TODO entry only if the user asks.
+
+The session keeps a record of what the user turns down. Before the gate it
+pipes this return through
+`node <plugin>/scripts/rejected.js filter --agent retro`, which drops every
+hunk the record already holds and says `rejected earlier: <n>`; after the
+gate it pipes each hunk the user turned down, with its `---`/`+++` lines, to
+`node <plugin>/scripts/rejected.js add --agent retro`. The next retro's
+brief carries what `rejected.js list --agent retro` prints.
 
 ## Refuse
 

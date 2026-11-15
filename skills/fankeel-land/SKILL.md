@@ -288,11 +288,18 @@ packs this session's transcripts and those it was adopted from, masks
 record; `--commit` files a bundle of 2 MB or less in the records bucket.
 The review follows with no second question: say one
 `subagent_type: fankeel:fankeel-retro`, opus, in the background, prompt
-naming `session <id>`, `bundle <path>` and `<plugin>`. It reads
+naming `session <id>`, `bundle <path>` and `<plugin>` and carrying what
+`node <plugin>/scripts/rejected.js list --agent retro` prints, the
+`rejected earlier — retro` block. It reads
 `scripts/conversation.js --bundle <path> --tools`, returns a unified diff
 for `skills/` or `CLAUDE.md`, one `evidence:` line per hunk, and writes
-nothing. Ask it as its own question headed `改進建議`; an approved hunk
-goes to one `fankeel:fankeel-fixer` per file. Then
+nothing. Pipe its return through
+`node <plugin>/scripts/rejected.js filter --agent retro`, which drops every
+hunk the user turned down before, and ask on what that prints, as its own
+question headed `改進建議`; an approved hunk goes to one
+`fankeel:fankeel-fixer` per file, and every hunk the user turns down, with
+its `---`/`+++` lines, goes on stdin to
+`node <plugin>/scripts/rejected.js add --agent retro`. Then
 `node <plugin>/scripts/record.js retro --session <id> --transcript <session>/subagents/agent-<id>.jsonl`,
 the disposition on stdin, and stand down. A land brain sends it only when
 its brief says the user picked `匯出並回顧`. After `收工`,

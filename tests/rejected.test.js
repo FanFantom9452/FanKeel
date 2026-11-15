@@ -171,3 +171,27 @@ test('init step 7 sends the slimmer with the list, filters before the gate and a
     '`node <plugin>/scripts/rejected.js add --agent slimmer`');
   assert.ok(step.includes('`input:` line\'s offer to slim'), 'the gate offer from the session block is not the same dispatch');
 });
+
+test('the retro reads the rejected earlier block and names the filter and add steps', () => readsTheRecord('retro'));
+
+test('land sends the retro with the list, filters before 改進建議 and adds what was turned down', () => {
+  const text = flat('skills/fankeel-land/SKILL.md');
+  const para = text.slice(text.indexOf('The review follows with no second question'), text.indexOf('and stand down. A land brain'));
+  before(para,
+    '`node <plugin>/scripts/rejected.js list --agent retro`',
+    '`node <plugin>/scripts/rejected.js filter --agent retro`',
+    'headed `改進建議`',
+    '`node <plugin>/scripts/rejected.js add --agent retro`');
+});
+
+test('retro-all sends each retro with the list, filters the report before the gate and adds what was turned down', () => {
+  const text = flat('skills/fankeel-retro-all/SKILL.md');
+  const read = text.slice(text.indexOf('## 2. Read'), text.indexOf('## 3. Rank'));
+  before(read, '`subagent_type: fankeel:fankeel-retro`', '`node <plugin>/scripts/rejected.js list --agent retro`');
+  const gate = text.slice(text.indexOf('## 4. File, then the gate'), text.indexOf('## 5.'));
+  before(gate,
+    '`node <plugin>/scripts/rejected.js filter --agent retro`',
+    '`node <plugin>/scripts/record.js retro --cross`',
+    'Ask with `AskUserQuestion`',
+    '`node <plugin>/scripts/rejected.js add --agent retro`');
+});
