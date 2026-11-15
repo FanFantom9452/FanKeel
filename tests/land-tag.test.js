@@ -89,3 +89,19 @@ test('tag lands in the project repo under a non-git registry root @slow', () => 
     assert.equal(tag(root).code, 0);
     assert.equal(git(proj, 'tag', '-l'), today());
 });
+
+const ROOT = path.join(__dirname, '..');
+
+test('the snapshot-tag decision narrows worktree-habit\'s "no tag" to tags from the base branch', () => {
+    const page = fs.readFileSync(path.join(ROOT, 'docs', '03-decisions', '2026-11-16-snapshot-tag.md'), 'utf8');
+    assert.match(page, /^---\r?\nstatus: decision\r?\n/);
+    assert.match(page, /\(2026-10-02-worktree-habit\.md\)/);
+    assert.match(page, /land\.js tag \[--name <名>\]/);
+    assert.match(page, /hotfix、凍結、release 分支/);
+    const habit = fs.readFileSync(path.join(ROOT, 'docs', '03-decisions', '2026-10-02-worktree-habit.md'), 'utf8');
+    assert.doesNotMatch(habit, /不 push、不打 tag。/);
+    assert.match(habit, /- 不 push。.*\(2026-11-16-snapshot-tag\.md\)/);
+    const head = fs.readFileSync(path.join(ROOT, 'scripts', 'land.js'), 'utf8').split('\nconst fs = ')[0];
+    assert.doesNotMatch(head, /It never tags/);
+    assert.match(head, /`tag` makes an annotated snapshot tag/);
+});

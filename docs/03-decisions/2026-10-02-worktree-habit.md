@@ -1,6 +1,6 @@
 ---
 status: decision
-last_verified: 2026-10-02
+last_verified: 2026-11-16
 ---
 
 # worktree 開發習慣（10-02）：決策紀錄
@@ -25,5 +25,5 @@ Agent isolation 的 worktree 以 `origin/main` 為底，本 repo 從不 push，�
 
 - 不在 guard 加手打 `git commit` 的檢查。
 - 不加 `--into` 參數。
-- 不 push、不打 tag。
+- 不 push。「不打 tag」已由 [2026-11-16 快照 tag](2026-11-16-snapshot-tag.md) 放寬：從基底分支打快照 tag 可以，其餘仍不打。
 - `worktree` profile 預設仍是 `false`。
