@@ -677,7 +677,10 @@ function taskCheckRefusal(root, range, opts, n) {
     const head = range.split('..')[1].toLowerCase();
     const check = suite.readTaskCheck(root, opts.plan);
     const runs = check && check.runs && typeof check.runs === 'object' ? check.runs : {};
-    const key = Object.keys(runs).find((sha) => sha.toLowerCase().startsWith(head));
+    const keys = Object.keys(runs);
+    const exact = keys.find((sha) => sha.toLowerCase() === head);
+    const prefixed = keys.filter((sha) => sha.toLowerCase().startsWith(head));
+    const key = exact || (prefixed.length === 1 ? prefixed[0] : null);
     const found = key ? runs[key] : null;
     if (found && found.ok === true) return null;
     const lines = ['fankeel ledger — task check: ' + (found ? 'red at ' : 'no run at ') + head.slice(0, 8)];

@@ -192,6 +192,24 @@ test('an ok run at the head sha completes, found from a short-sha range too', ()
   assert.match(fs.readFileSync(ledger.ledgerPath(dir, 'p.md'), 'utf8'), /^Task 1: complete \[[0-9a-f]+\.\.[0-9a-f]+\] — checked$/m);
 });
 
+test('a short head matching two stored runs is no run; the full sha of the ok one completes', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const okKey = head;
+  const redKey = head.slice(0, 7) + (head[7] === '0' ? '1' : '0') + head.slice(8);
+  writeCheck(dir, {
+    [redKey]: runAt('x..y', false, [entry('red', RED)]),
+    [okKey]: runAt(range, true, [entry('green', GREEN)]),
+  });
+  const shortRange = range.split('..')[0] + '..' + head.slice(0, 7);
+  const ambiguous = run(dir, '--range', shortRange, 'complete', '1', 'x');
+  assert.equal(ambiguous.code, 1, ambiguous.out);
+  assert.equal(ambiguous.out.split(/\r?\n/)[0], 'fankeel ledger — task check: no run at ' + head.slice(0, 7));
+  assert.equal(recorded(dir), false);
+  const exact = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(exact.code, 0, exact.out);
+  assert.equal(recorded(dir), true);
+});
+
 // Spec 成功條件 1, end to end through group A's `suite.js --task`.
 test('a red check recorded by suite.js --task refuses complete; after it goes green and is rerun, complete succeeds', () => {
   const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
