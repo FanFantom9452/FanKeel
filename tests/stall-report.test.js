@@ -235,3 +235,31 @@ test('nothing worse than the baseline leaves no advice', () => {
     assert.match(section(out.text, 'fankeel 留下的東西'), /沒有比基線多的類別/);
     assert.match(section(out.text, '建議'), /^- 沒有要動的程序或設定：這筆快照沒有比基線差的項目。$/m);
 });
+
+test('a baseline whose fankeel is null is unknown, not 0, and gets no advice', () => {
+    const dir = tmp('fankeel-stall-report-');
+    write(dir, [
+        rec(NOW - 6 * HOUR, 10, { fankeel: null, errors: ['fankeel: sample failed'] }),
+        rec(NOW - 10 * MIN, 90, { alert: true, fankeel: fk({ station: { count: 3, oldest: NOW - 5 * HOUR } }) }),
+    ]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const mine = section(out.text, 'fankeel 留下的東西');
+    assert.match(mine, /^- station：3 個（基線沒有 fankeel 資料，無法比較），最老的從 2026-11-15T07:00:00\.000Z 開始$/m);
+    assert.equal(mine.includes('（基線 0）'), false);
+    assert.equal(section(out.text, '建議').includes('station'), false);
+});
+
+test('a baseline whose tempWorktrees is null leaves only that row uncompared', () => {
+    const dir = tmp('fankeel-stall-report-');
+    write(dir, [
+        rec(NOW - 6 * HOUR, 10, { fankeel: Object.assign(fk({}, 2), { tempWorktrees: null }) }),
+        rec(NOW - 10 * MIN, 90, { alert: true, fankeel: fk({}, 5, 4) }),
+    ]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const mine = section(out.text, 'fankeel 留下的東西');
+    assert.match(mine, /^- 暫存 worktree（fankeel-ab-pin／fankeel-base）：4 個（基線沒有 fankeel 資料，無法比較）$/m);
+    assert.match(mine, /^- \.claude\/worktrees\/agent-\* worktree：5 個（基線 2）$/m);
+    const advice = section(out.text, '建議');
+    assert.equal(advice.includes('fankeel-ab-pin'), false);
+    assert.match(advice, /agent-\* worktree（現在 5 個）/);
+});
