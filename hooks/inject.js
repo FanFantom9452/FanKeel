@@ -275,6 +275,21 @@ function main(raw) {
     // back, so the held question is asked first. A background task notification
     // also fires this hook, and it is not the user: it clears nothing.
     const notice = /^\s*<task-notification>/.test(String(payload.prompt || ''));
+    // away-stuck design §7: the user speaking again. A typed prompt — not a
+    // background task's notification, not the phone's own message (the same
+    // reading as the phone block above) — stamps spokeAt below, and what got
+    // stuck while they were away is the first thing the block says, one line
+    // each, oldest first. A failed read costs the lines, never the injection.
+    const said = String(payload.prompt || '');
+    const spoke = Boolean(said.trim()) && !notice && !said.startsWith('（手機）');
+    let stuckLines = '';
+    if (spoke) {
+        try {
+            stuckLines = registry.unseenStuck(mine)
+                .map((s) => 'fankeel: 你不在時卡在：' + s.why + '；要你跑：' + (s.run || '—') + '\n')
+                .join('');
+        } catch (e) { /* housekeeping */ }
+    }
     const back = !notice && typeof mine.awayAt === 'number';
     const BACK = 'fankeel: the user is back. Before anything else, ask again with AskUserQuestion the question held while they were away.';
 
@@ -355,7 +370,7 @@ function main(raw) {
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: 'UserPromptSubmit',
-            additionalContext: block + (back ? '\n' + BACK : '') + (!notice && registry.gateLeftOpen(mine) ? '\n' + registry.GATE_REOPENED : '') + queued + tune + waiting,
+            additionalContext: stuckLines + block + (back ? '\n' + BACK : '') + (!notice && registry.gateLeftOpen(mine) ? '\n' + registry.GATE_REOPENED : '') + queued + tune + waiting,
         },
     }));
 
@@ -386,6 +401,16 @@ function main(raw) {
         registry.touch(root, sessionId, info && info.used, machine, live.sightOf(payload.transcript_path));
         if (!notice) registry.clearAway(root, sessionId);
     } catch (e) { /* housekeeping */ }
+
+    // Output first: spokeAt and the seen marks are side effects of a prompt
+    // already answered. lib/stop.js reads spokeAt against handoverAt and
+    // leavingAt to tell a user who came back from one still away.
+    if (spoke) {
+        try {
+            registry.update(root, sessionId, (d) => { d.spokeAt = Date.now(); });
+            if (stuckLines) registry.markStuckSeen(root, sessionId);
+        } catch (e) { /* housekeeping */ }
+    }
 
     const cfg = profileLib.configDirOf();
     if (cfg) {
