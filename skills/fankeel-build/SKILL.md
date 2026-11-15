@@ -196,6 +196,14 @@ tasks are done, that session runs them with the user — an edit the guard refus
 to an implementer — commits and reviews each like any other task, and only
 then asks this stage's gate.
 
+**The task tier's baseline comes before the first BASE.** Once per plan file,
+before its first task's BASE, run
+`node <plugin>/scripts/suite.js --task-baseline --plan <plan bucket>/<file>.md`:
+it runs every entry of `.fankeel/suite.json`'s `task` tier once and records
+each one's exit and line count (`task-check baseline: <n> entries at <sha>`).
+`task-check: no task tier` means the project declares none, and nothing
+below about the task check applies.
+
 1. Record `git rev-parse HEAD` as BASE — **immediately before this task's
    commit, not when its group went out.**
 2. Do what the task's `**Dispatch:**` line says. `in-session` means implement it
@@ -424,6 +432,23 @@ then asks this stage's gate.
    (`task.js profile show`), the brief also asks for the `## Sensitive` lens
    over the same range.
 
+   **The task check runs in the same step, before any reviewer.** Beside
+   lenses.js, run
+   `node <plugin>/scripts/suite.js --task <BASE>..<sha> --plan <file> --n <n>`.
+   Its last line decides. `task-check: pass` sends the reviewers, the brief
+   carrying each `list <file>:<line> <rule> — <reason>` line it printed; each
+   `起點就紅：` line goes on the gate. `task-check: nothing to run` and
+   `task-check: no task tier` send the reviewers as `pass` does.
+   `task-check: red` sends no reviewer: the tail it printed, which ends
+   `修根本原因，不要關掉檢查`, goes back to the same implementer as a round
+   of step 6, each `grew <dir>: <run> — exit <code>, M lines (base N)` line
+   written above it as 「任務前 N 行、現在 M 行」, and the check runs again over
+   `<BASE>..<the new sha>`, the range `complete` names. It reads the task's
+   Files and lenses.js does not, so a `block` line counts from it alone.
+   No task tier: lenses.js's `## Suppressions` lines go into the brief and
+   nothing goes back for them. With no plan nothing is checked per row; at
+   the close, run each `task` entry from its `dir` once and list it.
+
    **A task that changes a page gets a second reviewer** in the same response:
    `subagent_type: fankeel:fankeel-render-reviewer`, whose file pins `sonnet`.
    Give it the brief path, the mockup path from the design's `spec:` line, the
@@ -486,6 +511,9 @@ then asks this stage's gate.
 6. Fix rounds are bounded at **five**. A finding you overrule is a ruling, not a
    silence.
 
+   A red task check is a round of its own: its tail is the finding list,
+   with no `## Verify` reviewer before it — a check is not a judgement.
+
    Before a third round, write down the premise the first two rounds shared —
    `ledger.js ruling` — and test that premise before fixing again.
 
@@ -500,6 +528,13 @@ then asks this stage's gate.
    When the fifth round ends with findings still open, record what remains as
    rulings with their cost — `ledger.js ruling` — and mark the task complete
    with them named.
+
+   **A red task check is not a ruling.** When the fifth round ends with
+   `task-check: red`, no ruling clears it and `complete` refuses it anyway
+   (`fankeel ledger — task check: red at <sha>`). Leave the task open, go on
+   with what `ledger.js ready` still lists — the tasks that do not depend on
+   it — and put its tail under the gate's `done: <n> of <m>` line: the user
+   decides.
 
    A finding that is a reference-page correction or a one-line fix with no
    test cycle of its own does not need a fix round at all: dispatch
@@ -717,6 +752,8 @@ that meets the event an `if:` names moves the entry to `## Ready` or
 
 done: <n> of <m> — ledger or file table
 docs-check: clean, or <n> fixed and <n> left
+task-check: pass, or Task <n> red after five rounds, or none declared
+listed: <file>:<line> <rule> — <reason> and 起點就紅：<dir>: <run>、<n> 行 lines, or none
 deferred: <heading> — <TODO entry, or omit this line>
 then AskUserQuestion
 ```
@@ -725,3 +762,5 @@ Under 80 words. The diff is the output; prose is for what a diff cannot show.
 Run in session, build writes this report to `.fankeel/build/task-<started>/build.md`, ending in a ```json gate``` block with the exact questions, before its AskUserQuestion.
 
 `done:` is copied from the `done <n> of <m>` line that `node <plugin>/scripts/ledger.js --plan <plan> show` prints, `<m>` being the plan's own task count — never a count of `progress.md` made by hand. With no plan there is no ledger, and the rows of the file table are the count.
+
+A task the task check left open is not in `<n>`; its tail, as `suite.js --task` last printed it, follows the `done:` line. `listed:` copies every `list` and `起點就紅：` line the task checks printed, one per line; with no plan it carries the close's run, `<dir>: <run> — exit <code>` each.
