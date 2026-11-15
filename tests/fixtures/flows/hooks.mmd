@@ -22,6 +22,9 @@ flowchart TB
   subgraph Stop["Stop"]
     Stop_0["stop.js"]
   end
+  subgraph StopFailure["StopFailure"]
+    StopFailure_0["stop-failure.js"]
+  end
   subgraph PreToolUse["PreToolUse"]
     PreToolUse_0["guard.js<br/>Edit · Write · NotebookEdit"]
     PreToolUse_0 --> PreToolUse_1["gate.js<br/>AskUserQuestion"]
