@@ -51,7 +51,7 @@ test('say both joins the Chinese and the English label, and the footer forms are
     assert.equal(say('both', 'foot.station'), '開啟(Open) station');
     assert.equal(say('both', 'band.here'), '本站');
     assert.equal(say('both', 'spend.head'), '花費(Spend)');
-    assert.equal(say('both', 'spend.main'), '主 session');
+    assert.equal(say('both', 'spend.main'), '主對話');
 });
 
 test('the route side text, the card and the spend words are the table\'s: hooks/pane-svg.ts keeps no word list of its own', async () => {
@@ -87,4 +87,17 @@ test('langAt reads ui.lang from <configDir>/fankeel/profile.json, and is zh for 
     assert.equal(await langAt(bad, 'C:/cfg'), 'zh');
     assert.equal(bad.logs.length, 1);
     assert.match(bad.logs[0], /unreadable profile/);
+});
+
+test('the spend cards and the main row share one naming, and Open station reads 開啟中… while it opens', async () => {
+    const { say } = await load();
+    const keys = ['main', 'foreground', 'background', 'workflow'];
+    assert.equal(say('zh', 'spend.main'), say('zh', 'status.main'));
+    assert.deepEqual(keys.map((k) => say('zh', 'spend.' + k)), ['主對話', '前景 agent', '背景 agent', 'Workflow']);
+    assert.deepEqual(keys.map((k) => say('en', 'spend.' + k)), ['Main session', 'Foreground agent', 'Background agent', 'Workflow']);
+    for (const lang of ['zh', 'en', 'both']) for (const k of keys) assert.doesNotMatch(say(lang, 'spend.' + k), /subagent/i, lang + ' ' + k);
+    assert.equal(say('zh', 'foot.opening'), '開啟中…');
+    assert.equal(say('en', 'foot.opening'), 'Opening…');
+    assert.equal(say('both', 'foot.opening'), '開啟中…');
+    for (const tab of ['agents', 'tasks', 'away', 'notes', 'todo']) assert.ok(say('en', 'view.' + tab).length > 0, tab);
 });

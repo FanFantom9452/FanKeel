@@ -69,6 +69,9 @@ export type StatusInput = {
   main?: { model: string | null; effort: string | null; spend: Spend | null }
   // The desktop Pane's tab (hooks/pane.ts): absent draws every block as the terminal does; `overview` swaps the lists for one count row.
   tab?: Tab
+  // Open station was pressed and the browser has not opened yet (hooks/pane.ts, at most 5 s): the station's button
+  // reads foot.opening, on the terminal's Button and the Desktop foot alike. Absent or false is foot.station.
+  opening?: boolean
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
@@ -367,8 +370,8 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
 // and one to a row when they do not; with no station up, grey words saying so
 // above the language button. No url row: a browser that will not open shows the
 // url in hooks/pane.ts's toast.
-function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang): Row[] {
-  const station: Seg = { text: say(lang, 'foot.station'), press: 'station', to: `#/s/${encodeURIComponent(id)}` }
+function stationRows(url: string | null | undefined, inner: number, id: string, lang?: Lang, opening = false): Row[] {
+  const station: Seg = { text: say(lang, opening ? 'foot.opening' : 'foot.station'), press: 'station', to: `#/s/${encodeURIComponent(id)}` }
   const next: Seg = { text: say(lang, 'foot.lang'), press: 'lang' }
   if (!url) return [row('foot', dim(cut(say(lang, 'foot.noStation'), inner))), row('foot', next)]
   // The terminal draws a Button four cells wider than its label.
@@ -512,7 +515,7 @@ export function statusRows(input: StatusInput): Row[] {
       { block: 'empty', segs: [dim(cut(say(lang, 'status.start'), cols))] },
       ...(input.version === undefined ? [] : [{ block: 'empty', segs: [dim(cut(`fankeel v${input.version ?? '?'}`, cols))] }]),
       // The station rows with their rail left off, as the two above have none.
-      ...stationRows(input.station, cols, id, lang).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
+      ...stationRows(input.station, cols, id, lang, !!input.opening).map((r): Row => ({ block: 'empty', segs: r.segs.slice(1) })),
     ]
   }
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
@@ -548,6 +551,11 @@ export function statusRows(input: StatusInput): Row[] {
     const kept = blocks.filter((block) => KEEP.includes(block[0].block) || VIEW[tab].includes(block[0].block))
     blocks.length = 0
     blocks.push(...kept)
+    // A tab with nothing of its own says what fills it, so a press on it shows it changed. Away's own is the away block.
+    const own = tab === 'away' ? ['away'] : VIEW[tab]
+    if (tab !== 'overview' && !kept.some((block) => own.includes(block[0].block))) {
+      blocks.push(wrap(say(lang, `view.${tab}` as Word), inner).map((t) => row('view', dim(t))))
+    }
     const parts = counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))
     if (tab === 'overview' && parts.length) {
       // The counts share a row while they fit, and fall to the next row rather than being cut.
@@ -563,7 +571,7 @@ export function statusRows(input: StatusInput): Row[] {
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
-  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang)])
+  blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening)])
 
   // Every block but the first costs a blank row above it.
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)

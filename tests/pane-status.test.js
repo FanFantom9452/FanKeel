@@ -831,6 +831,37 @@ test('the main row is cut at the model name first: ctx and $ stay, the effort go
     assert.equal(cutOne.title, '主對話 · a-very-long-model-name 5.5 · medium · ctx 214k · $2.50');
 });
 
+test('opening: the station button reads 開啟中… and keeps its press and page, in the foot and in the no-task view; absent or false it reads 開啟 station', async () => {
+    const m = await load();
+    const url = 'http://127.0.0.1:28888/';
+    const seg = (rows) => rows.flatMap((r) => r.segs).find((s) => s.press === 'station');
+    assert.equal(seg(status(m, { station: url, opening: true })).text, '開啟中…');
+    assert.equal(seg(status(m, { station: url, opening: true })).to, '#/s/' + ID);
+    assert.equal(seg(status(m, { station: url, opening: true, lang: 'en' })).text, 'Opening…');
+    assert.equal(seg(status(m, { station: url, opening: false })).text, '開啟 station');
+    assert.equal(seg(status(m, { station: url })).text, '開啟 station');
+    assert.equal(seg(status(m, { entry: null, station: url, opening: true })).text, '開啟中…');
+});
+
+test('a tab with nothing of its own draws grey lines saying what fills it; Away with an away block, the overview and the terminal draw none', async () => {
+    const m = await load();
+    const view = (over) => text(status(m, over), 'view');
+    const away = view({ tab: 'away' });
+    assert.ok(away.length >= 1 && away.join('').includes('離開'), away.join('|'));
+    assert.deepEqual(view({ tab: 'away', entry: tabAway }), []);
+    assert.deepEqual(view({ tab: 'overview' }), []);
+    // The entry has two notes, so the notes tab has its own block.
+    assert.deepEqual(view({ tab: 'notes' }), []);
+    assert.ok(view({ tab: 'notes', entry: { ...entry, notes: [] } }).length >= 1);
+    assert.ok(view({ tab: 'tasks' }).length >= 1);
+    assert.ok(view({ tab: 'agents', lang: 'en' })[0].startsWith('▌No agents'));
+    assert.deepEqual(view({}), []);
+    for (const r of drawn(status(m, { tab: 'away' }), 'view')) {
+        assert.ok(m.width(line(r)) <= 41, line(r));
+        assert.equal(r.segs[1].color, SECOND);
+    }
+});
+
 test('the overview count row folds to a second row where the counts do not fit, and cuts none', async () => {
     const m = await load();
     const todos = [{ id: 'a', title: 'a', state: 'ready' }];
