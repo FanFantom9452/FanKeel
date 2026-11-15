@@ -7,7 +7,7 @@ last_verified: 2026-11-15
 
 一句話：讀了 87 條分支（21 條人開、66 條 agent 開）與 95 個 session 的 429 次 hook 拒絕，找到 5 條反覆出現的問題，其中 3 條已有 fankeel TODO 修過，新開 2 條 TODO：[land-18](../todo/land-18.md)、[await-25](../todo/await-25.md)。
 
-來源條目：[foreign-2](../todo/foreign-2.md)。專案：F:/ymlab/SBIR/ProjectWorkspace/Trovara，HEAD feat/role-workbench，87 條分支、3492 個 commit，最早 commit 2026-03-19。只用 `git -C` 讀，沒有 checkout。條目寫的是 99 條分支；11-15 讀到的是 87 條，其中 `worktree-agent-*` 66 條。少掉的 12 條已沒有 reflog 檔，查不到是哪幾條。
+來源條目：[foreign-2](../todo/foreign-2.md)。專案：F:/ymlab/SBIR/ProjectWorkspace/Trovara，HEAD feat/role-workbench，87 條分支、3492 個 commit，最早 commit 2026-03-19。只用 `git -C` 讀，沒有 checkout。條目寫的 99 條是 `git branch -a` 的數字，包含 87 條本地分支加 12 條 remote-tracking 分支；11-15 讀的是 87 條本地分支，其中 `worktree-agent-*` 66 條。
 
 ## 量法
 
@@ -85,4 +85,4 @@ Trovara 的 session 都不是在 Trovara 裡開的：transcript slug 是 `F--yml
 - 14 條 feat/ 與 docs/、fix/ 分支 merge 後沒刪：人開的分支，是 Trovara 自己的流程。
 - archive/ 兩條沒 merge：刻意保存，分支名就寫明是封存。
 
-unread: sessions.js 的 slug 是工作區 `F--ymlab-SBIR-ProjectWorkspace`，不是 Trovara 自己的，所以 95 個 session 裡可能混有同一個工作區其他專案的 session，無法照專案分開；agent 分支的內容只抽查 3 條；人開的分支只看了 log 與領先、落後數，沒看 diff；sessions.js 的 backToBuild 69、stoodDown 33、hookErrors 39 沒有逐筆分類；`scripts/land.js` 與 `scripts/residue.js` 沒讀，第 1 條的原因未驗證；plugin 版號只在三天的 transcript 讀得到；條目說的 99 條分支與現在 87 條的差距查不出來。
+unread: sessions.js 的 slug 是工作區 `F--ymlab-SBIR-ProjectWorkspace`，不是 Trovara 自己的，所以 95 個 session 裡可能混有同一個工作區其他專案的 session，無法照專案分開；agent 分支的內容只抽查 3 條；人開的分支只看了 log 與領先、落後數，沒看 diff；sessions.js 的 backToBuild 69、stoodDown 33、hookErrors 39 沒有逐筆分類；`scripts/land.js` 與 `scripts/residue.js` 沒讀，第 1 條的原因未驗證；plugin 版號只在三天的 transcript 讀得到。
