@@ -1,7 +1,7 @@
 'use strict';
-// away-stuck design §7: the user speaking again is a typed prompt — not a
-// background task's notification, not the phone's own message. It stamps
-// spokeAt, and what got stuck while they were away is the first line they read.
+// away-stuck design §7: the user speaking again is any prompt that is not a
+// background task's notification — a phone reply included. It stamps spokeAt,
+// and what got stuck while they were away is the first line they read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -76,13 +76,16 @@ test('a task notification stamps nothing, says nothing and marks nothing', () =>
     assert.equal(e.stuck[0].seen, undefined);
 });
 
-test('the phone\'s own message stamps nothing and marks nothing', () => {
+test('a phone reply stamps spokeAt, opens on the stuck line and marks it seen like a typed prompt', () => {
     const root = tmp('fankeel-stuck-');
     seed(root, { stuck: [STUCK()] });
-    assert.doesNotMatch(run(root, '（手機）先這樣'), /你不在時卡在/);
+    const before = Date.now();
+    const text = run(root, '（手機）先這樣');
+    assert.equal(text.split('\n')[0], 'fankeel: 你不在時卡在：刪檔不在核准清單；要你跑：git clean -fd');
     const e = entry(root);
-    assert.equal(e.spokeAt, undefined);
-    assert.equal(e.stuck[0].seen, undefined);
+    assert.equal(typeof e.spokeAt, 'number');
+    assert.ok(e.spokeAt >= before, 'spokeAt is this prompt');
+    assert.equal(typeof e.stuck[0].seen, 'string');
 });
 
 test('with nothing stuck a typed prompt still stamps spokeAt and adds no line', () => {

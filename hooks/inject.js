@@ -275,13 +275,14 @@ function main(raw) {
     // back, so the held question is asked first. A background task notification
     // also fires this hook, and it is not the user: it clears nothing.
     const notice = /^\s*<task-notification>/.test(String(payload.prompt || ''));
-    // away-stuck design §7: the user speaking again. A typed prompt — not a
-    // background task's notification, not the phone's own message (the same
-    // reading as the phone block above) — stamps spokeAt below, and what got
-    // stuck while they were away is the first thing the block says, one line
-    // each, oldest first. A failed read costs the lines, never the injection.
+    // away-stuck design §7: the user speaking again. Any prompt that is not a
+    // background task's notification — a （手機） phone reply is the user too,
+    // unlike the phone block above, which keeps it off the desktop's line —
+    // stamps spokeAt below, and what got stuck while they were away is the
+    // first thing the block says, one line each, oldest first. A failed read
+    // costs the lines, never the injection.
     const said = String(payload.prompt || '');
-    const spoke = Boolean(said.trim()) && !notice && !said.startsWith('（手機）');
+    const spoke = Boolean(said.trim()) && !notice;
     let stuckLines = '';
     if (spoke) {
         // why comes from a model or an API error and run up to 4000 chars: a
