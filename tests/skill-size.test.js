@@ -18,7 +18,7 @@ const CAPS = {
     'fankeel': 38400, // measured after the 2026-11-08 slim moves (skill-slim-detail-design); raised by the TODO title format line (11-13 todo-gap)
     'fankeel-build': 44600, // raised by the ## 共用介面 table in the split-plan paragraph (11-12 todo-batch C), then the TODO title and description format in the new-ask route (11-13 todo-gap), then design.md handed to the render review (11-14 todo-sweep：設計走查)
     'fankeel-survey': 26600,// raised by the ## Screens kind: bullet in the user map (11-09 screen-jobs), then the do-now title line paragraph (11-10 todo-patrol-3), then the nature: bullet (11-10 design-rules-by-nature), then the why.js line in the history lens (11-10 why-and-followup)
-    'fankeel-land': 28000,// raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit), then the worktree land order (11-13 todo-patrol-three), then the TODO title format line (11-13 todo-gap)
+    'fankeel-land': 28100,// raised by the base-red paragraph (land-14), then the background full suite (neighbour-wait, 2026-11-10), then the land.archivePlan cited sentence (11-10), then the **Processes.** paragraph for land.js clean (11-11 land-close-residue) and its printed lines (audit), then the worktree land order (11-13 todo-patrol-three), then the TODO title format line (11-13 todo-gap), then the tune.js serve kind and the plugin-only left line in **Processes.** (11-15 stall-watch)
     'fankeel-audit': 22000, // 2026-11-10: + `## Moving one bucket` (docs-move.js --bucket); 11-12: + the stale flow regions row (todo-batch I flows); 11-14: + the --reject step and the rejected brief line (todo-sweep B)
     'fankeel-plan': 22800, // raised by the group caps, owns and ## 共用介面 rules in the split section (11-12 todo-batch C), then the **Planned at:** and **Flows:** rules (11-14 todo-sweep：plan 版本章)
     'fankeel-verify': 19500, // raised by one evidence row per design flow (11-14 todo-sweep：設計走查)
@@ -31,6 +31,7 @@ const CAPS = {
     'fankeel-upgrade': 2100,
     'fankeel-phone': 1000,
     'fankeel-station': 1600,
+    'fankeel-stall': 2200, // new skill, measured about 2148 B (11-15 stall-watch)
 };
 
 test('input-check --skills lists every stage skill with its size', () => {

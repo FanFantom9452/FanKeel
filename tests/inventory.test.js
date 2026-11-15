@@ -22,6 +22,7 @@ const SKILLS = [
     'fankeel-phone',
     'fankeel-plan',
     'fankeel-retro-all',
+    'fankeel-stall',
     'fankeel-station',
     'fankeel-survey',
     'fankeel-upgrade',
