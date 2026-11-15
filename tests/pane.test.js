@@ -1931,7 +1931,7 @@ test('the spend block counts a workflow run\'s agent under subagents/workflows/<
     const alts = nodes(await hooks['ui.render']($, DESK)).filter((n) => n.tag === 'Svg').map((n) => n.props.alt);
     const block = alts.find((a) => /^花費 .*：/.test(a));
     assert.ok(block, alts.join('\n'));
-    assert.match(block, /workflow 67% \$1\.00/);
+    assert.match(block, /Workflow 67% \$1\.00/);
     assert.equal(alts.find((a) => /^花費 [^：]*$/.test(a)), '花費 已知 $1.50');
 });
 
@@ -2011,4 +2011,82 @@ test('the Desktop Pane says once that it has no Client and once that its Svg bro
     await hooks['ui.render']($, DESK);
     assert.equal(log.logs.filter((m) => /the engine has no Client/.test(m)).length, 1, JSON.stringify(log.logs));
     assert.equal(log.logs.filter((m) => /Pane Svg not drawn/.test(m)).length, 1, JSON.stringify(log.logs));
+});
+
+// A station on Windows whose browser answers only when the test says so, and timers kept to be fired by hand.
+function openingRig() {
+    const cfg = 'C:/cfg';
+    const files = Object.assign(entryFile(Object.assign({}, live, { configDir: cfg })), { [cfg + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }) });
+    const rig = fake({ files, env: { OS: 'Windows_NT' } });
+    const answers = [];
+    rig.$.process = { run: () => new Promise((resolve) => { answers.push(() => resolve({ exitCode: 0, stdout: '', stderr: '' })); }) };
+    const afters = [];
+    rig.$.clock.after = (ms, fn) => { afters.push({ ms, fn }); return { cancel() {} }; };
+    return Object.assign(rig, { answers, afters });
+}
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('the terminal Pane carries what Desktop gains where text can: 開啟中… on the station Button until the open ends or 5 s, the fold head and the main row read as before, no Spend words', async () => {
+    const hooks = await wired();
+    const { $, log, answers, afters } = openingRig();
+    log.model = 'claude-opus-5-5';
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const draw = async () => hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
+    const station = async () => stationButtons(await draw())[0];
+    assert.equal((await station()).props.label, '開啟 station');
+    // A press says 開啟中… at once, with a 5 s cap, and the browser answering ends it.
+    const before = log.invalidated;
+    const first = (await station()).props.onPress({ surface: 'terminal' });
+    assert.equal(log.invalidated, before + 1);
+    assert.equal((await station()).props.label, '開啟中…');
+    assert.equal((await station()).props.hotkey, 's');
+    assert.deepEqual(afters.map((a) => a.ms), [5000]);
+    await settle();
+    answers.shift()();
+    await first;
+    assert.equal((await station()).props.label, '開啟 station');
+    assert.equal(log.invalidated, before + 2);
+    // A browser that never answers: the cap ends the words, and the first press's timer coming due later changes nothing.
+    const second = (await station()).props.onPress({ surface: 'terminal' });
+    assert.equal((await station()).props.label, '開啟中…');
+    afters[0].fn();
+    assert.equal((await station()).props.label, '開啟中…');
+    afters[1].fn();
+    assert.equal((await station()).props.label, '開啟 station');
+    await settle();
+    answers.shift()();
+    await second;
+    // The terminal draws no tab bar, no Client and no Svg: input.tab is undefined off Desktop.
+    const tree = await draw();
+    assert.ok(!nodes(tree).some((n) => n.tag === 'Client' || n.tag === 'Svg'));
+    // Pressed state reads in text: the task head's arrow turns.
+    await buttons(tree).find((b) => b.props.key === 'fold-task').props.onPress({ surface: 'terminal' });
+    assert.ok(paneLines(await draw()).some((l) => l.startsWith('▌▸ 任務')), paneLines(await draw()).join('\n'));
+    await buttons(await draw()).find((b) => b.props.key === 'fold-task').props.onPress({ surface: 'terminal' });
+    // The renamed words: the main row is 主對話, and the Spend cards' words are Desktop's alone.
+    const lines = paneLines(await draw());
+    assert.ok(lines.some((l) => l.includes('主對話 ·')), lines.join('\n'));
+    assert.ok(!lines.some((l) => /subagent/i.test(l)), lines.join('\n'));
+});
+
+test('a press on the Desktop foot\'s station button draws 開啟中… in the foot until the browser answers', async () => {
+    const hooks = await wired();
+    const { $, log, answers, afters } = openingRig();
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const foot = async () => {
+        const tree = await hooks['ui.render']($, DESK);
+        return nodes(tree).find((n) => n.tag === 'Box' && n.props.key === 'foot').children[0].props;
+    };
+    assert.ok(!(await foot()).alt.includes('開啟中…'));
+    const at = layer(await hooks['ui.render']($, DESK), 'foot').props.props.targets.findIndex((t) => t.key === 's');
+    const going = hooks['ui.message']($, { element: 'hit-foot', data: { id: 'foot', at } }, async () => 'next');
+    assert.ok((await foot()).alt.includes('開啟中…'), (await foot()).alt);
+    assert.deepEqual(afters.map((a) => a.ms), [5000]);
+    await settle();
+    answers.shift()();
+    assert.equal(await going, 'next');
+    assert.ok(!(await foot()).alt.includes('開啟中…'));
 });

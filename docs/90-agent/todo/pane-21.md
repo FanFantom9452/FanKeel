@@ -1,15 +1,15 @@
 ---
 label: pane
-title: Pane tab 選單｜四處瑕疵未驗
-description: 現在：Pane tab 選單已上線，但 Pane 程式有四處註解與程式不符或去重鍵相撞，Desktop 實機行為也沒驗。 缺什麼：四處修正，以及在真 Desktop 點過 tab 切換、縮放對齊與長清單。 不補會怎樣：註解誤導後人，真的 Svg 錯誤可能被 logOnce 吃掉看不到，實機上 tab 可能點了沒換畫面或對不齊。
+title: Pane tab 選單｜Desktop 實機點擊未驗
+description: 現在：四處註解與去重鍵的瑕疵已在 task-20261115T061851 修掉，hit 層也開始送滑過與放開。 缺什麼：在真 Desktop 點過六個 tab、滑過看 hover、不同縮放下格寬對齊與長清單。 不補會怎樣：單元測試只證了訊息與畫法，實機上 move 是否送到透明 hit 層、tab 是否點了就換仍沒人看過。
 state: ready
 link: hooks/pane.ts
 ---
 
-來源：task-20261114T160107 的 verify 報告 .fankeel/build/task-20261114T160107/verify.md，對手找到四個輕微問題，另加沒驗過的 Desktop 實機行為。
-1. hooks/pane.ts:933 一帶的 ui.message 沒檢查 e.element === 'hit'，註解說「別的 plugin 的」不符程式。補檢查，或改註解。
-2. hooks/pane-tabs.ts 註解寫「左鍵」，程式沒檢查按鍵。補檢查，或改註解。
-3. hooks/pane.ts:933 註解提到 y，程式沒用。改註解。
-4. hooks/pane.ts:958 的 logOnce 鍵與 Svg 錯誤共用，之後真錯誤會被去重吃掉。改用各自的鍵。
-5. 沒驗過：真實 Desktop 裡按 tab 後畫面是否換掉、不同縮放下 Client 格寬是否對齊、9 個 agent 或 38 個 tasks 的長清單要不要捲動。
-完成條件：四點修完且測試通過、Desktop 實機點過六個 tab 切換正確。
+來源：task-20261114T160107 的 verify 報告 .fankeel/build/task-20261114T160107/verify.md，對手找到四個輕微問題，另加沒驗過的 Desktop 實機行為。task-20261115T061851 的 B 組 plan（docs/90-agent/plans/2026-11-15-todo-sweep-b-pane-input.md）修掉前四點：
+1. 已修：hooks/pane.ts 的 ui.message 核對 e.element 是 `hit-<id>`，別的 Client 的 post 往下傳；註解改成 post 只有本 plugin 看得到。
+2. 已修：hooks/pane-tabs.ts 的 down 只收左鍵（button === 'left'），另送 hover 與 up。
+3. 已修：ui.message 的註解改寫，x、y 都有用到。
+4. 已修：沒有 Client 的警告改用 paneClient 鍵，Svg 錯誤留在 paneSvg，不再互相蓋掉。
+5. 還沒驗：真實 Desktop 裡按 tab 後畫面是否換掉、滑過時 hover 是否出現（引擎會不會把 move 送到透明 hit 層）、Open station 按下是否顯示開啟中…、不同縮放下 Client 格寬是否對齊、9 個 agent 或 38 個 tasks 的長清單要不要捲動。
+完成條件：Desktop 實機點過六個 tab 切換正確、滑過看得到 hover，由 verify 親手做。

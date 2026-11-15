@@ -599,7 +599,7 @@ async function pressed($: EngineInterface, state: State, act: Act): Promise<void
   if (act.press === 'lang') return pressLang($, state)
   if (act.press === 'station') {
     const url = state.seen.station
-    if (url) await openStation($, url + act.to, 'desktop', state.seen.lang)
+    if (url) await pressStation($, state, url + act.to, 'desktop')
     return
   }
   if (act.press === 'tab') state.tab = act.tab
@@ -674,6 +674,35 @@ async function openStation($: EngineInterface, url: string, surface: UiPressArgu
     // Said by the toast below, the same as a copy the surface declined.
   }
   $.ui.toast(say(lang, 'pane.toast', { url }))
+}
+
+// How long the station button says 開啟中… at most (design F4): a browser that never answers does not leave it saying so.
+const OPENING_MS = 5000
+
+// The station button pressed, on Desktop's foot or the terminal's Button: it says 開啟中… until openStation is done
+// or OPENING_MS has passed, whichever comes first, on both surfaces through the one StatusInput.opening.
+async function pressStation($: EngineInterface, state: State, url: string, surface: UiPressArgument['surface']): Promise<void> {
+  state.openSeq += 1
+  const n = state.openSeq
+  state.opening = n
+  $.ui.invalidate('ui.render')
+  try {
+    $.clock.after(OPENING_MS, () => endOpening($, state, n))
+  } catch {
+    // A timer the host would not set: the end of openStation below still takes the words off.
+  }
+  try {
+    await openStation($, url, surface, state.seen.lang)
+  } finally {
+    endOpening($, state, n)
+  }
+}
+
+// Ends press `n`'s 開啟中…, unless a later press is the one showing.
+function endOpening($: EngineInterface, state: State, n: number): void {
+  if (state.opening !== n) return
+  state.opening = 0
+  $.ui.invalidate('ui.render')
 }
 
 // Everything both drawings show: this session's entry, the other active
@@ -833,6 +862,10 @@ type State = {
   // The target the pointer is over and the one a left press holds down, by hit layer id and index (hooks/pane-tabs.ts
   // posts them), handed to the drawing as hooks/pane-svg.ts Mark: memory only.
   mark: Mark
+  // The station button's press still opening (StatusInput.opening): that press's number, 0 for none; `openSeq` numbers
+  // the presses, so an earlier press's timer coming due during a later one leaves it alone. Memory only.
+  opening: number
+  openSeq: number
 }
 
 // The hover or the press a hit layer posted, kept as the Mark the drawing is handed: a redraw only when it moved to
@@ -905,7 +938,7 @@ export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
-    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(), mark: { hover: null, down: null },
+    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1079,13 +1112,14 @@ export const register: Register = (on) => {
       version,
       main: { model: seen.model, effort: seen.effort, spend: seen.main ?? null },
       tab: bar ? state.tab : undefined,
+      opening: state.opening > 0,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
     // A row's segments touch: each carries its own colour, and its own space where it wants one.
     const piece = (seg: StatusSeg) => {
       const url = seen.station
-      if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => openStation($, url + (seg.to ?? ''), press.surface, seen.lang) })
+      if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => pressStation($, state, url + (seg.to ?? ''), press.surface) })
       if (seg.press === 'lang') return h(Button, { key: 'lang', label: seg.text, hotkey: 'l', onPress: () => pressLang($, state) })
       const to = seg.to
       if (seg.press === 'todo' && to && url) return h(Button, { key: to, label: seg.text, onPress: (press: UiPressArgument) => openStation($, url + to, press.surface, seen.lang) })
