@@ -23,7 +23,7 @@ const live = require('../lib/live.js');
 const { renderResume, PLUGIN_ROOT } = require('../lib/render.js');
 const { pendingNote } = require('../lib/tunenote.js');
 const profileLib = require('../lib/profile.js');
-const { controlling, nextStage, normaliseRoute, FULL_ROUTE, handoverLabels } = require('../lib/stages.js');
+const { controlling, nextStage, normaliseRoute, FULL_ROUTE, handoverLabels, handoverDeletes } = require('../lib/stages.js');
 const { handoffPath, answerPath, writeAnswer, readGate, answersGate, withCheckout, dirFor } = require('../lib/handoff.js');
 const boardEdit = require('../lib/board-edit.js');
 const { run, parse } = require('../lib/hook.js');
@@ -102,7 +102,11 @@ function main(raw) {
         const answers = response && response.answers && typeof response.answers === 'object' ? response.answers : {};
         if (mine.stage === labels.stage && Object.values(answers).map(String).includes(labels.handover)) {
             const rules = profile && profile.values ? profile.values['preanswer.rules'] : null;
-            if (!registry.handover(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage), Array.isArray(rules) ? rules : null)) {
+            // design 2026-11-16 §2: the plan's Delete: paths — the list
+            // hooks/gate.js made option one show — are the deletions approved.
+            let deletes = [];
+            try { deletes = handoverDeletes(root, mine); } catch (e) { /* housekeeping: every deletion stays queued */ }
+            if (!registry.handover(root, sessionId, registry.awayAnswers(normaliseRoute(mine.route), mine.stage), Array.isArray(rules) ? rules : null, deletes)) {
                 handoverFail('the session record could not be written');
             }
         }

@@ -24,7 +24,7 @@ const registry = require('../lib/registry.js');
 const { targetOf } = require('../lib/guard.js');
 const { nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
 const { handoffPath, readGate, patrolEntries, withCheckout } = require('../lib/handoff.js');
-const { gateErrors } = require('../lib/stagegate.js');
+const { gateErrors, roomyFor } = require('../lib/stagegate.js');
 const { run, parse } = require('../lib/hook.js');
 const { todoIds } = require('../lib/plain.js');
 const path = require('node:path');
@@ -69,7 +69,12 @@ function main(raw) {
 
     let result = null;
     try {
-        result = readGate(file, nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE, { pause: true, floor: mine.floor, ids: todoIds(root).ids, patrol: patrolEntries(root, mine) });
+        const rules = { pause: true, floor: mine.floor, ids: todoIds(root).ids, patrol: patrolEntries(root, mine) };
+        // design 2026-11-16 §2: a handover's option one may carry the plan's
+        // whole Delete: list past MAX_DESCRIPTION — the label lib/stagegate.js
+        // roomyFor names, as stageGate hands readGate.
+        try { rules.roomy = roomyFor(root, mine); } catch (e) { /* housekeeping: the cap stands */ }
+        result = readGate(file, nextStage(mine.stage, mine.route), normaliseRoute(mine.route) || FULL_ROUTE, rules);
     } catch (e) { /* housekeeping */ }
     if (!result) return;
     const errors = gateErrors(result, mine, file);

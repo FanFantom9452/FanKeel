@@ -59,8 +59,8 @@ const registry = require('../lib/registry.js');
 const profileLib = require('../lib/profile.js');
 const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
-const { controlling, nextStage, normaliseRoute, FULL_ROUTE } = require('../lib/stages.js');
-const { stageGate, gateErrors } = require('../lib/stagegate.js');
+const { controlling, nextStage, normaliseRoute, FULL_ROUTE, handoverLabels, handoverDeletes } = require('../lib/stages.js');
+const { stageGate, gateErrors, roomyFor } = require('../lib/stagegate.js');
 const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblems, fixGate, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { plainProblem, PLAIN_SHAPE, todoIds, withPlain, stripPlain } = require('../lib/plain.js');
@@ -237,6 +237,49 @@ function handoverFor(mine, questions) {
     return { label: marked[0], answers: { [q.question]: marked[0] } };
 }
 
+// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2. Option one of the
+// handover gate — this stage is handoverLabels' and option one carries its
+// handover label word for word — or null.
+function handoverOne(mine, questions) {
+    const labels = handoverLabels(mine && mine.route);
+    const first = Array.isArray(questions) ? questions[0] : null;
+    const one = first && Array.isArray(first.options) ? first.options[0] : null;
+    return mine && mine.stage === labels.stage && one && one.label === labels.handover ? one : null;
+}
+
+// A path is listed when it stands in the text whole: at the start or after
+// whitespace, a quote, a backtick or list punctuation, and ending the same
+// way — `src` does not list `src/old.js`, nor the other way round.
+const PATH_EDGE = '[\\s`\'"，、,;；:：。()（）「」[\\]]';
+function listedIn(text, p) {
+    const esc = String(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(?:^|' + PATH_EDGE + ')' + esc + '(?=$|' + PATH_EDGE + ')').test(String(text || '').replace(/\\/g, '/'));
+}
+
+// The refusal for a handover gate whose option one leaves out a `Delete:`
+// path of the plan (lib/stages.js handoverDeletes), or null. Option one is
+// what the user approves and hooks/resume.js stores the same list, so the
+// deletions the guard lets through are the ones the user saw.
+function handoverGap(root, mine, questions) {
+    const one = handoverOne(mine, questions);
+    if (!one) return null;
+    const missing = handoverDeletes(root, mine).filter((p) => !listedIn(one.description, p));
+    if (!missing.length) return null;
+    return 'fankeel: this handover gate cannot go out — option one\'s description does not list '
+        + missing.map((p) => '`' + p + '`').join(', ') + ', a `Delete:` path in the plan.'
+        + ' Option one is where the user approves the deletions the handover lets run: list every `Delete:` path there,'
+        + ' in the report\'s `json gate` block too, and ask again.';
+}
+
+// design 2026-11-16 §5: why the gate paused an away run. `backs` is
+// markPreanswered's count of Back to answers at this stage (lib/registry.js),
+// so one already taken makes this the pause a second Back to ends in.
+function pauseWhy(mine) {
+    const done = mine && mine.preanswered && mine.preanswered[mine.stage];
+    const second = Boolean(done && Number.isInteger(done.backs) && done.backs >= 1);
+    return String(mine && mine.stage) + (second ? ' 第二次退回，照規定暫停' : ' 照預答暫停');
+}
+
 // away-12: while the user is away on purpose (lib/guard.js awayInForce) a
 // question nobody answers is a run stopped for nothing. One the pre-answer
 // and the handover could not take is refused with what would let it
@@ -292,6 +335,16 @@ function emit(out, payload, root, mine, values, opts) {
     const base = Array.isArray(o.base) ? o.base : asked;
     let final = base;
     try { final = finalOf(base, o.plain); } catch (e) { /* housekeeping: the questions go out without the plain lines */ }
+    // design 2026-11-16 §2: before any answer — a pre-answer included — a
+    // handover gate whose option one leaves out a Delete: path is sent back.
+    if (!o.judged) {
+        let gap = null;
+        try { gap = handoverGap(root, mine, final); } catch (e) { /* housekeeping: asked as usual */ }
+        if (gap) {
+            refuse(gap, 'handover-deletes');
+            return;
+        }
+    }
     // A pre-answer is read first, so a gate this task already answered is
     // neither held for an away user nor left waiting on the station.
     let pre = null;
@@ -320,6 +373,12 @@ function emit(out, payload, root, mine, values, opts) {
     let answers = pre ? pre.answers : handed ? handed.answers : null;
     if (pre) {
         try { registry.markPreanswered(root, payload.session_id, mine.stage, pre.label); } catch (e) { /* housekeeping */ }
+        // design 2026-11-16 §5: away, a pause taken for the user is a stop
+        // nobody sees — written down as stuck, by the gate, so the stop hook
+        // lets the turn end and the user meets it on return.
+        try {
+            if (PAUSE.test(String(pre.label)) && awayInForce(mine)) registry.addStuck(root, payload.session_id, { why: pauseWhy(mine), by: 'gate' });
+        } catch (e) { /* housekeeping: the answer still goes out */ }
     } else if (!handed) {
         try {
             answers = stationAnswers(root, mine, values, final);
@@ -562,7 +621,12 @@ function main(raw) {
                 // they are the hook's to add (finalOf), and a question carrying
                 // them no longer ends in the ？ the format wants.
                 const bare = [Object.assign({}, base[0], { question: stripPlain(String(base[0].question || '')) })].concat(base.slice(1));
-                for (const bad of formatProblems({ questions: bare }, next, route)) {
+                // design 2026-11-16 §2: a handover's option one may carry the
+                // plan's whole Delete: list past MAX_DESCRIPTION — the label
+                // lib/stagegate.js roomyFor names, as stageGate hands readGate.
+                let roomy = null;
+                try { roomy = roomyFor(root, mine); } catch (e) { /* housekeeping: the cap stands */ }
+                for (const bad of formatProblems({ questions: bare }, next, route, { roomy })) {
                     problems.push({ rule: 'gate19-format', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
                 }
             }

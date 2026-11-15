@@ -200,3 +200,92 @@ test('the handover rule tells plan to list every Delete: path on option one', ()
     assert.ok(rule.includes('不刪任何檔'));
     assert.match(rule, /a question it cannot take is refused rather than left waiting/);
 });
+
+test('handover gate: a Delete: path missing from option one is refused by name; listed, it goes out and is stored', () => {
+    const root = planSeed();
+    planTree(root, 'docs/plans/x-index.md — 2 tasks', handGate('交棒'), INDEX_FILES);
+    const out = ask(root, handGate('交棒，刪 src/old.js')).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /`lib\/gone\.js`/);
+    assert.doesNotMatch(out.permissionDecisionReason, /`src\/old\.js`/);
+    assert.ok(lib.read(root, today()).some((r) => r.rule === 'handover-deletes' && r.decision === 'deny'));
+    const listed = handGate('交棒，刪 src/old.js、lib/gone.js');
+    const ok = ask(root, listed).hookSpecificOutput;
+    assert.ok(!ok || ok.permissionDecision !== 'deny', JSON.stringify(ok));
+    resumeAnswer(root, listed, HAND_LABELS[0]);
+    const e = entry(root);
+    assert.equal(typeof e.handoverAt, 'string');
+    assert.deepEqual(e.preanswer.deletes, ['src/old.js', 'lib/gone.js']);
+});
+
+test('handover gate, the session\'s own: option one may pass the description cap to carry the list; a bare prefix lists nothing', () => {
+    const long = handGate('交棒；刪 ' + TWELVE.join('、'));
+    assert.ok(Array.from(long[0].options[0].description).length > 100);
+    const root = planSeed();
+    planTree(root, 'docs/plans/x.md — 1 tasks', long, { 'docs/plans/x.md': deletePlan(TWELVE) });
+    const out = ask(root, long).hookSpecificOutput;
+    assert.ok(!out || out.permissionDecision !== 'deny', JSON.stringify(out));
+    const prefix = ask(root, handGate('刪 src')).hookSpecificOutput;
+    assert.equal(prefix.permissionDecision, 'deny');
+    assert.match(prefix.permissionDecisionReason, /`src\/old-00\.js`/);
+    const none = planSeed();
+    planTree(none, 'docs/plans/y.md — 1 tasks', long, { 'docs/plans/y.md': deletePlan([]) });
+    assert.match(ask(none, long).hookSpecificOutput.permissionDecisionReason, /description is \d+ characters/);
+});
+
+test('a plan with no Delete: path hands over with deletes []', () => {
+    const root = planSeed();
+    const gate = handGate('交棒，不刪任何檔');
+    planTree(root, 'docs/plans/y.md — 1 tasks', gate, { 'docs/plans/y.md': deletePlan([]) });
+    const out = ask(root, gate).hookSpecificOutput;
+    assert.ok(!out || out.permissionDecision !== 'deny', JSON.stringify(out));
+    resumeAnswer(root, gate, HAND_LABELS[0]);
+    assert.deepEqual(entry(root).preanswer.deletes, []);
+});
+
+// design 2026-11-16 §5: away, a pause the gate takes for the user is a stop
+// nobody sees, so the gate writes it down as stuck.
+const PAUSE_GATE = [{ question: 'Verify -> Build | fankeel : t　退回 build？', header: 'Verify→Build', multiSelect: false,
+    options: opts(['Back to Build', 'Stay in Verify', '暫停 (Recommended)']) }];
+const SECOND = { verify: { label: 'Back to Build (Recommended)', at: 1, backs: 1 } };
+const VERIFY_PRE = { answers: { verify: 'Recommended' }, stops: ['push'], at: 1 };
+
+test('away, a second Back to answered with the pause writes a stuck by the gate; not away, nothing', () => {
+    const root = seed({ stage: 'verify', route: ROUTE, preanswer: VERIFY_PRE, preanswered: SECOND });
+    writeReport(root, 'verify', '# verify', PAUSE_GATE);
+    const out = ask(root, PAUSE_GATE).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'allow');
+    assert.deepEqual(Object.values(out.updatedInput.answers), ['暫停 (Recommended)']);
+    const stuck = entry(root).stuck;
+    assert.equal(stuck.length, 1);
+    assert.deepEqual([stuck[0].by, stuck[0].why, stuck[0].run], ['gate', 'verify 第二次退回，照規定暫停', null]);
+    assert.equal(typeof stuck[0].at, 'string');
+
+    const first = seed({ stage: 'verify', route: ROUTE, preanswer: { answers: { verify: '暫停' }, stops: ['push'], at: 1 } });
+    writeReport(first, 'verify', '# verify', PAUSE_GATE);
+    assert.equal(ask(first, PAUSE_GATE).hookSpecificOutput.permissionDecision, 'allow');
+    assert.deepEqual(entry(first).stuck.map((s) => [s.by, s.why]), [['gate', 'verify 照預答暫停']]);
+
+    const here = seed({ stage: 'verify', route: ROUTE, handoverAt: undefined, preanswer: VERIFY_PRE, preanswered: SECOND });
+    writeReport(here, 'verify', '# verify', PAUSE_GATE);
+    assert.equal(ask(here, PAUSE_GATE).hookSpecificOutput.permissionDecision, 'allow');
+    const none = entry(here).stuck;
+    assert.ok(!none || !none.length, JSON.stringify(none));
+});
+
+// hooks/gate-write.js runs readGate itself the moment a stage agent's Write
+// lands its handoff file; option one's list may pass the cap there too.
+test('gate-write: a stage agent writing the handover gate with a long Delete list is not told to shorten it', () => {
+    const AGENT = 'c8f2e1';
+    const long = handGate('交棒；刪 ' + TWELVE.join('、'));
+    const wrote = (plan) => {
+        const root = seed({ stage: 'plan', route: ROUTE, handoverAt: undefined, preanswer: undefined, inflight: { stage: 'plan', at: 1, agentId: AGENT } });
+        const file = planTree(root, 'docs/plans/x.md — 1 tasks', long, { 'docs/plans/x.md': plan });
+        return execFileSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'gate-write.js')], {
+            input: JSON.stringify({ session_id: SID, cwd: root, hook_event_name: 'PostToolUse', tool_name: 'Write', agent_id: AGENT, tool_input: { file_path: file } }),
+            encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+        });
+    };
+    assert.doesNotMatch(wrote(deletePlan(TWELVE)), /options\[0\]\.description/);
+    assert.match(wrote(deletePlan([])), /questions\[0\]\.options\[0\]\.description/);
+});
