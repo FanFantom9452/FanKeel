@@ -25,6 +25,7 @@ const profile = require('../lib/profile.js');
 const { repoRoot } = require('../lib/tracked.js');
 const registry = require('../lib/registry.js');
 const { envSession } = require('../lib/live.js');
+const { awayInForce } = require('../lib/guard.js');
 
 function parseBlock(text) {
     const at = text.search(/\r?\n[ \t]*\r?\n/);
@@ -222,21 +223,93 @@ function formatMiss(values, subject) {
 }
 
 // commit-5: a 0-byte .git/index.lock left behind (no git running, nothing to finish) stops every
-// add and commit, and the controller's guard will not let it delete the file. When git's own
-// message names index.lock and the lock is empty and older than STALE_LOCK_MS, say the PowerShell
-// line that removes it — the user runs it. Never deleted here: a live git on another worktree or
-// an editor's git integration can hold a young lock, and Windows cannot tell cheaply.
+// add and commit, and the controller's guard will not let it delete the file. A lock that is empty
+// and older than STALE_LOCK_MS is stale. While a handover is in force (lib/guard.js awayInForce)
+// and no git process is running (gitRunning), unlockStale removes it and says so in one line;
+// otherwise the PowerShell line that removes it is said, and the user runs it. Both conditions,
+// because a live git on another worktree or an editor's git integration can hold a young lock and
+// Windows cannot tell cheaply — commit 4e9d85d80 answered "never"; the process list is the half
+// it lacked (docs/90-agent/plans/2026-11-16-away-stuck-design.md §4).
 const STALE_LOCK_MS = 5 * 60 * 1000;
-function staleLockHint(git, dir, text, now = Date.now()) {
-    if (!/index\.lock/.test(text || '')) return null;
+
+// The stale lock git would take in `dir`, as { lock, minutes, mtimeMs }, or null.
+function staleLockAt(git, dir, now) {
     const where = git(['rev-parse', '--git-path', 'index.lock']);
     if (where.status !== 0) return null;
     const lock = path.resolve(dir, where.stdout.trim());
     let stat;
     try { stat = fs.statSync(lock); } catch (e) { return null; }
     if (stat.size !== 0 || now - stat.mtimeMs < STALE_LOCK_MS) return null;
-    const minutes = Math.floor((now - stat.mtimeMs) / 60000);
-    return 'commit.js: ' + lock + ' is 0 bytes and ' + minutes + ' min old; if no git is running, remove it yourself (PowerShell): Remove-Item -Force \'' + lock.replace(/'/g, "''") + '\' — commit.js never deletes it';
+    return { lock, minutes: Math.floor((now - stat.mtimeMs) / 60000), mtimeMs: stat.mtimeMs };
+}
+
+function lockHintText(found) {
+    return 'commit.js: ' + found.lock + ' is 0 bytes and ' + found.minutes + ' min old; if no git is running, remove it yourself (PowerShell): Remove-Item -Force \'' + found.lock.replace(/'/g, "''") + '\' — commit.js removes it itself only during a handover with no git running';
+}
+
+// The hint alone, for a failure whose text names index.lock. It never deletes.
+function staleLockHint(git, dir, text, now = Date.now()) {
+    if (!/index\.lock/.test(text || '')) return null;
+    const found = staleLockAt(git, dir, now);
+    return found ? lockHintText(found) : null;
+}
+
+// True when a git process is running now, or when that cannot be told: the process list is the
+// only evidence that a stale lock is nobody's live one. `spawn` has spawnSync's shape; tests pass
+// their own and never run the real tasklist or pgrep.
+function gitRunning(spawn = spawnSync, platform = process.platform) {
+    let r;
+    try {
+        r = platform === 'win32'
+            ? spawn('tasklist', ['/FI', 'IMAGENAME eq git.exe', '/NH'], { windowsHide: true, encoding: 'utf8' })
+            : spawn('pgrep', ['-x', 'git'], { encoding: 'utf8' });
+    } catch (e) {
+        return true;
+    }
+    if (!r || r.error) return true;
+    // tasklist exits 0 with or without a match and words the no-match line in the system's
+    // language and code page; only the image name is ASCII, so only that is read.
+    if (platform === 'win32') return r.status !== 0 || /\bgit\.exe\b/i.test(String(r.stdout || ''));
+    // pgrep: 0 matched, 1 matched nothing, anything else could not look.
+    return r.status !== 1;
+}
+
+// One stale-lock decision for `dir`: { removed: false, text: null } with no stale lock;
+// { removed: true, text: <the removed line> } when `away` holds and `running()` says no git runs;
+// otherwise { removed: false, text: <the hint> }.
+function unlockStale(git, dir, { away = false, running = gitRunning, now = Date.now() } = {}) {
+    const found = staleLockAt(git, dir, now);
+    if (!found) return { removed: false, text: null };
+    const hint = { removed: false, text: lockHintText(found) };
+    if (!away || running()) return hint;
+    // Looked at again just before the unlink: a git that took the lock since has written it or touched it.
+    let again;
+    try { again = fs.statSync(found.lock); } catch (e) { return { removed: false, text: null }; }
+    if (again.size !== 0 || again.mtimeMs !== found.mtimeMs) return hint;
+    try { fs.unlinkSync(found.lock); } catch (e) { return hint; }
+    return { removed: true, text: 'commit.js: removed stale ' + found.lock + ' (0 bytes, ' + found.minutes + ' min, no git running)' };
+}
+
+// The session this run is for: opts.sessionId when a caller (a test) passes one, else the
+// environment's own (lib/live.js envSession). commit.js takes no --session flag.
+function sessionOf(opts) {
+    return opts && opts.sessionId !== undefined ? opts.sessionId : envSession(profile.configDirOf(), process.env);
+}
+
+// design §4: only a handover may remove a stale lock; a user who is here gets the hint.
+function awayFor(home, sessionId) {
+    const entry = sessionId ? registry.readSession(home, sessionId) : null;
+    return Boolean(entry && entry.active === true && awayInForce(entry));
+}
+
+// --unlock: the same decision a failed add or commit gets, for a git command commit.js did not
+// run (a cherry-pick, a rebase). Exit 0 inside a repository whatever it found, 1 outside one.
+function unlockMain(cwd, opts) {
+    const home = repoRoot(cwd);
+    if (!home) return { text: 'commit.js: not inside a git repository — run --unlock from the repository whose index.lock is stuck', code: 1 };
+    const git = (args) => spawnSync('git', args, { windowsHide: true, cwd: home, encoding: 'utf8' });
+    const u = unlockStale(git, home, { away: awayFor(home, sessionOf(opts)), running: opts.gitRunning, now: opts.now });
+    return { text: u.text || 'commit.js: no stale index.lock' };
 }
 
 // commit-6: `Fankeel-Task` is the key `.fankeel/build/task-*/` and a bundle are filed under, which
@@ -257,8 +330,9 @@ function withTrailers(message, trailers) {
     return message + (inBlock ? '\n' : '\n\n') + fresh;
 }
 
-function main(argv, cwd) {
-    if (argv.length !== 1) return { text: 'commit.js: usage: commit.js <commit file>', code: 2 };
+function main(argv, cwd, opts = {}) {
+    if (argv.length === 1 && argv[0] === '--unlock') return unlockMain(cwd, opts);
+    if (argv.length !== 1) return { text: 'commit.js: usage: commit.js <commit file> | commit.js --unlock', code: 2 };
     let raw;
     try {
         raw = fs.readFileSync(argv[0], 'utf8');
@@ -324,7 +398,7 @@ function main(argv, cwd) {
     // What the controller relays is one bounded line, whatever git printed.
     const oneLine = (text) => text.trim().replace(/\s+/g, ' ').slice(0, 300);
     // On the parsed blocks, so a `worktree <path>` block's cherry-pick carries them too.
-    const sessionId = envSession(profile.configDirOf(), process.env);
+    const sessionId = sessionOf(opts);
     const entry = sessionId ? registry.readSession(home, sessionId) : null;
     if (entry && entry.active === true) {
         const trailers = taskTrailers(entry, sessionId);
@@ -397,4 +471,4 @@ if (require.main === module) {
     if (code) process.exitCode = code;
 }
 
-module.exports = { main, taskTrailers, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint };
+module.exports = { main, taskTrailers, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint, gitRunning, unlockStale };
