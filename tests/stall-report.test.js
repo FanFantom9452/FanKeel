@@ -281,3 +281,22 @@ test('with no baseline record and nothing left over the section says there is no
     const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
     assert.match(section(out.text, 'fankeel 留下的東西'), /^沒有基線快照，無法比較。$/m);
 });
+
+test('with no baseline record the 程序 section lists the cited snapshot\'s processes by cpu, with no baseline numbers', () => {
+    const dir = tmp('fankeel-stall-report-');
+    const top = [P(10, 'msedge.exe', 30), P(11, 'msedge.exe', 15), P(20, 'OneDrive.exe', 50)];
+    write(dir, [rec(NOW - 10 * MIN, 90, { alert: true, top })]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const procs = section(out.text, '程序');
+    const ranked = procs.split('\n').filter((l) => /^\d+\. /.test(l));
+    assert.deepEqual(ranked, ['1. OneDrive.exe 50%（pid 20）', '2. msedge.exe 45%（pid 10, 11）']);
+    assert.equal(procs.includes('基線'), false, procs);
+    assert.equal(procs.includes('+'), false, procs);
+    assert.match(section(out.text, '建議'), /OneDrive\.exe（pid 20）：CPU 可望少約 50%/);
+
+    const bare = tmp('fankeel-stall-report-');
+    write(bare, [rec(NOW - 10 * MIN, 90, { alert: true })]);
+    const empty = section(report({ dir: bare, sinceMs: 2 * HOUR, now: NOW }).text, '程序');
+    assert.equal(empty.includes('基線'), false, empty);
+    assert.match(empty, /^這筆快照沒有程序資料。$/m);
+});
