@@ -213,7 +213,7 @@ node <plugin>/scripts/version.js 0.35.0       set them
 node <plugin>/scripts/version.js --changes    what has landed since the last one
 ```
 
-Eighteen files carry it; `npm test` fails when they disagree; the release
+Nineteen files carry it; `npm test` fails when they disagree; the release
 steps are in [development.md](../../docs/01-guide/development.md).
 
 **Only when the user says this is a release.** The number is a claim about what
