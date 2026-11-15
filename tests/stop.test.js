@@ -225,6 +225,21 @@ test('hook: handed over with a background task in the transcript lets the stop t
   assert.equal(record(p).nudge, undefined);
 });
 
+// judge-12 in the handover branch: a turn the stop lets through still owes the judgement block,
+// once (stop_hook_active), and that block is no nudge.
+test('hook: handed over and let through, a filed judgement unreported is blocked once without a nudge', () => {
+  const stuck = { at: '2026-11-16T02:00:00.000Z', why: 'x', run: 'node x.js', by: 'model' };
+  const p = handedProject({ stuck: [stuck] });
+  const filed = 'fankeel — judgement filed: x.md\n\nreply:\njudged: Which?\nmodel: m\nfiled: x.md\n\n選 b。';
+  fs.writeFileSync(p.tp, [user('/fankeel-ask x'), user([{ type: 'tool_result', tool_use_id: 't', content: filed }])]
+    .map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const out = JSON.parse(fireStop(p, false));
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /judged:|accepted:/);
+  assert.equal(record(p).nudge, undefined);
+  assert.equal(fireStop(p, true), '');
+});
+
 test('hook: handed over with awayAt set lets the stop through untouched', () => {
   const p = handedProject({ awayAt: Date.now() });
   assert.equal(fireStop(p, true), '');

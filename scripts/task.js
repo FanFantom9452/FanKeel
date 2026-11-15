@@ -1171,6 +1171,7 @@ function cmdTask(root, opts) {
         delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
         // Where the last task got stuck is that task's (lib/registry.js addStuck).
         delete d.stuck;
+        delete d.nudge;
         const route = normaliseRoute(d.route) || FULL_ROUTE.slice();
         d.route = route;
         d.stage = route[0];

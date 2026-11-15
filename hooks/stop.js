@@ -104,6 +104,15 @@ function main(raw) {
             }
             try { registry.addStuck(root, sid, { why: NUDGE_WHY, by: 'stop' }); } catch (e) { /* housekeeping */ }
             intercept('idle-stage', 'queued', { digest: NUDGE_WHY });
+        } else if (payload.stop_hook_active !== true) {
+            // judge-12, as below. Not a nudge: stop_hook_active bounds it to one block.
+            let ask = null;
+            try { ask = askReplyReason(payload.transcript_path, payload.last_assistant_message); } catch (e) { /* housekeeping */ }
+            if (ask) {
+                process.stdout.write(JSON.stringify({ decision: 'block', reason: ask }));
+                intercept('judgement-reply', 'block', { digest: ask });
+                return;
+            }
         }
     } else if (payload.stop_hook_active !== true) {
         let reason = refusal(mine, payload.transcript_path, sid);

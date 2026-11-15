@@ -88,3 +88,11 @@ test('the pre-answer and away rules say hard stops are queued after the handover
     assert.ok(land.some((r) => r.startsWith('還剩什麼:') && r.includes('收工清單')));
     assert.match(land[land.length - 1], /^Output:/);
 });
+
+test('the pre-answer and away rules let a delete the handover question listed run', () => {
+    const { awayRule } = require('../lib/stages.js');
+    const listed = /a path the handover question listed under `Delete:` runs; any other delete is still queued/;
+    assert.match(awayRule('task.js', 's1'), listed);
+    const hold = preanswerRule({ stage: 'build', route: ['plan', 'build', 'verify', 'land'], preanswer: { answers: { build: 'Recommended' } } });
+    assert.match(hold, listed);
+});

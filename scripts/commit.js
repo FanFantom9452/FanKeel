@@ -268,7 +268,7 @@ function gitRunning(spawn = spawnSync, platform = process.platform) {
     try {
         r = platform === 'win32'
             ? spawn('tasklist', ['/FI', 'IMAGENAME eq git.exe', '/NH'], { windowsHide: true, encoding: 'utf8' })
-            : spawn('pgrep', ['-x', 'git'], { encoding: 'utf8' });
+            : spawn('pgrep', ['-x', 'git'], { windowsHide: true, encoding: 'utf8' });
     } catch (e) {
         return true;
     }

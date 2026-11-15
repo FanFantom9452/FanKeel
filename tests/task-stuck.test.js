@@ -85,3 +85,12 @@ test('a new task drops the old task\'s stuck list', () => {
     ok(dir, ['task', 'y', '--session', MINE]);
     assert.equal(entry(dir).stuck, undefined);
 });
+
+// A stale count of 2 would release the next task's first nudge (lib/stop.js nudgeStep).
+test('a new task drops the old task\'s nudge count', () => {
+    const dir = started();
+    const file = path.join(dir, '.fankeel', 'sessions', MINE + '.json');
+    fs.writeFileSync(file, JSON.stringify(Object.assign(entry(dir), { nudge: { count: 2, stage: 'plan', head: 'abc' } })));
+    ok(dir, ['task', 'y', '--session', MINE]);
+    assert.equal(entry(dir).nudge, undefined);
+});
