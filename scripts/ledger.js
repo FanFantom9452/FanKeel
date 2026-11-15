@@ -119,13 +119,15 @@ function serialCause(tasks) {
         const [a, b] = [tasks[i], tasks[i + 1]];
         const reason = plantasks.conflict(a, b);
         if (reason === 'interface') edge = true;
+        // A `Delete:` is a write, as `plantasks.conflict` counts it.
+        const writes = (t) => [...t.modify, ...(t.delete || []), ...t.test];
         if (reason === 'files') {
-            const owned = [...b.modify, ...b.test];
-            for (const p of [...a.modify, ...a.test]) if (owned.includes(p)) shared.add(p);
+            const owned = writes(b);
+            for (const p of writes(a)) if (owned.includes(p)) shared.add(p);
         }
         if (reason === 'read') {
-            for (const p of a.read || []) if ([...b.modify, ...b.test].includes(p)) shared.add(p);
-            for (const p of b.read || []) if ([...a.modify, ...a.test].includes(p)) shared.add(p);
+            for (const p of a.read || []) if (writes(b).includes(p)) shared.add(p);
+            for (const p of b.read || []) if (writes(a).includes(p)) shared.add(p);
         }
     }
     if (shared.size) return 'Shared by consecutive tasks: ' + [...shared].join(', ');
@@ -299,7 +301,7 @@ function groupsReport(root, planOpt) {
     // alone and the grouping looks merely unlucky rather than incomplete.
     // Naming it is what makes a missing `**Files:**` block visible at the
     // moment it costs something, rather than a plan rule nobody re-read.
-    const undeclared = tasks.filter((t) => !t.modify.length).map((t) => t.n);
+    const undeclared = tasks.filter((t) => !t.modify.length && !(t.delete || []).length).map((t) => t.n);
     const noInterfaces = plantasks.missingInterfaces(tasks);
     // Every group a singleton means nothing ever runs beside anything, and
     // the disjointness sentence below is then a claim about a pair that does

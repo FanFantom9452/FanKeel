@@ -65,3 +65,71 @@ test('a hand-built task with no delete field still compares', () => {
     const b = { modify: ['lib/y.js'], test: [], read: [], consumes: [], produces: [] };
     assert.equal(conflict(a, b), null);
 });
+
+// Task 2: every reader of "the files a task writes" besides conflict().
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { lint, surfaces } = require('../lib/plantasks.js');
+const detail = require('../lib/detail.js');
+const tmp = require('./tmp.js');
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'ledger.js');
+const designWith = (files) => [
+    '# A design', '', '## File table', '',
+    '| file | change | dispatch |', '|---|---|---|',
+    ...files.map((f) => '| `' + f + '` | something | implementer, sonnet |'), '',
+].join('\n');
+
+test('waitsOf names the deleted file a refused pair shares, for files and for read', () => {
+    const plan = [
+        task(1, ['- Modify: `lib/a.js`']),
+        task(2, ['- Modify: `lib/b.js`', '- Delete: `lib/a.js`']),
+        task(3, ['- Modify: `lib/c.js`', '- Read: `lib/d.js`']),
+        task(4, ['- Delete: `lib/d.js`']),
+    ].join('\n');
+    assert.deepEqual(detail.waitsOf(parseTasks(plan)), [
+        [],
+        [{ n: 1, kind: 'files', file: 'lib/a.js' }],
+        [],
+        [{ n: 3, kind: 'read', file: 'lib/d.js' }],
+    ]);
+});
+
+test('lint counts a design file a task only deletes, and a fence naming a deleted file', () => {
+    const plan = task(1, [
+        '- Modify: `lib/a.js`', '- Delete: `old/x.js`',
+    ]) + '\nIn `old/x.js`, the block that goes:\n\n```js\nx\n```\n';
+    const out = lint(plan, designWith(['lib/a.js', 'old/x.js']));
+    assert.equal(out.filter((l) => /old\/x\.js/.test(l)).length, 0, out.join('\n'));
+});
+
+test('a delete-only task is no reason to keep a group off workflow, and a deleted file counts as written', () => {
+    const three = [
+        task(1, ['- Delete: `old/x.js`']),
+        task(2, ['- Modify: `lib/b.js`']),
+        task(3, ['- Modify: `lib/c.js`']),
+    ].join('\n');
+    assert.deepEqual(surfaces(three).map((g) => g.surface), ['workflow']);
+    const shared = [
+        task(1, ['- Modify: `lib/a.js`']),
+        task(2, ['- Modify: `lib/b.js`', '- Delete: `lib/a.js`']),
+        task(3, ['- Modify: `lib/c.js`', '- Delete: `lib/a.js`']),
+    ].join('\n');
+    assert.ok(lint(shared, designWith([])).some((l) => /^`lib\/a\.js` is written by Tasks 1, 2, 3 /.test(l)));
+});
+
+test('groups does not list a delete-only task as having no Files block, and names the deleted file it shares', () => {
+    process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-delete-cfg-');
+    delete process.env.CLAUDE_PROJECT_DIR;
+    const dir = tmp('fankeel-delete-');
+    const plan = path.join(dir, 'plan.md');
+    fs.writeFileSync(plan, [
+        task(1, ['- Modify: `lib/a.js`']),
+        task(2, ['- Delete: `lib/a.js`']),
+    ].join('\n'));
+    const out = execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', plan, 'groups'], { encoding: 'utf8' });
+    assert.match(out, /2 groups over 2 tasks/);
+    assert.match(out, /Shared by consecutive tasks: lib\/a\.js/);
+    assert.doesNotMatch(out, /No Files block/);
+});
