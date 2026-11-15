@@ -1,6 +1,6 @@
 ---
 label: pane
-title: Pane tab 選單｜Desktop 實機點擊未驗
+title: Pane｜Desktop 實機沒點過
 description: 現在：四處註解與去重鍵的瑕疵已在 task-20261115T061851 修掉，hit 層也開始送滑過與放開。 缺什麼：在真 Desktop 點過六個 tab、滑過看 hover、不同縮放下格寬對齊與長清單。 不補會怎樣：單元測試只證了訊息與畫法，實機上 move 是否送到透明 hit 層、tab 是否點了就換仍沒人看過。
 state: ready
 link: hooks/pane.ts

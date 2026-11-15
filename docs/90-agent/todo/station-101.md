@@ -3,7 +3,7 @@ label: station
 title: station v2｜全套功能還沒移植
 description: 現在：station 前端 v2（React）只做了外殼、⌘K、首頁和 gate 抽屜，其餘頁面都連回舊的 vanilla 頁，Pane 的 Open station 也開舊頁，要等 9.6 MB 的資料每次重算，慢 1 到 1.8 秒。 缺什麼：舊頁每個功能搬到 /v2 做到完全對等，資料改成一頁只載入自己要顯示的部分。 不補會怎樣：舊頁永遠退不了場，Open station 一直慢，兩套前端要一起維護。
 state: ready
-link: docs/03-decisions/2026-11-12-station-react-v2.md
+link: station-ui/src/components/Home.tsx
 ---
 
 來源：docs/03-decisions/2026-11-12-station-react-v2.md 說 v2 第一段只出外殼、⌘K、首頁和 gate 抽屜，其餘頁面「each later」，目前仍連回舊頁 /（station-ui/src/components/Home.tsx:92），沒有任何開著的 TODO 追這件事。Pane 的 Open station 按鈕開舊頁 #/s/<id>（hooks/pane-status.ts:371），慢的原因是 assets/station/index.html:33 卡在 9.6 MB 的 station/station-data.js，scripts/station.js:645-654 每次請求都重算（1 到 1.8 秒），快取只有 2 秒（:473）。調查紀錄見 docs/90-agent/records/task-20261115T061851/survey.md。使用者 2026-11-15 明說：要全部移植、所有 station 功能、不可以做簡單遷移、要全套。
