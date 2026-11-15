@@ -284,9 +284,12 @@ function main(raw) {
     const spoke = Boolean(said.trim()) && !notice && !said.startsWith('（手機）');
     let stuckLines = '';
     if (spoke) {
+        // why comes from a model or an API error and run up to 4000 chars: a
+        // newline in either would start a line that reads as this hook's own.
+        const flat = (v) => String(v).replace(/\s+/g, ' ').trim().slice(0, 300);
         try {
             stuckLines = registry.unseenStuck(mine)
-                .map((s) => 'fankeel: 你不在時卡在：' + s.why + '；要你跑：' + (s.run || '—') + '\n')
+                .map((s) => 'fankeel: 你不在時卡在：' + flat(s.why) + '；要你跑：' + (s.run ? flat(s.run) : '—') + '\n')
                 .join('');
         } catch (e) { /* housekeeping */ }
     }

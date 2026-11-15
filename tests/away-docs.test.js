@@ -21,7 +21,8 @@ test('gate.away says the work goes on to the next decision and compacts there', 
 
 test('layout.md rows describe the hold, the compaction point and both caps', () => {
   const readme = read('docs/02-architecture/layout.md');
-  assert.match(readme, /Eight are not rowed below/);
+  assert.match(readme, /Nine are not rowed below/);
+  assert.match(readme, /stop-failure\.js \(StopFailure:/);
   assert.match(readme, /wrap-up\.js \(PreToolUse on mcp__ccd_turn__wrap_up/);
   assert.match(readme, /relay-cap\.js \(PreToolUse on SendMessage/);
   assert.match(readme, /past 3000 characters is refused once/);
