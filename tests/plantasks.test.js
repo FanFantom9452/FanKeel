@@ -492,6 +492,17 @@ test('requireConflicts reports a same-group require edge with no matching Consum
   assert.deepEqual(found, [{ a: 1, b: 2, group: 1, otherGroup: 1, from: 'lib/a.js', to: 'lib/b.js', line: 2 }]);
 });
 
+test('requireConflicts counts a Delete: file as written', () => {
+  const dir = tmp('fankeel-plantasks-');
+  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'a.js'), "'use strict';\nconst b = require('./b.js');\n");
+  fs.writeFileSync(path.join(dir, 'lib', 'b.js'), "'use strict';\nmodule.exports = {};\n");
+  const deletes = task(2, ['lib/b.js'], [], [], []).replace('- Modify:', '- Delete:');
+  const tasks = plantasks.parseTasks(task(1, ['lib/a.js'], [], [], []) + '\n' + deletes);
+  assert.deepEqual(tasks[1].delete, ['lib/b.js']);
+  assert.deepEqual(plantasks.requireConflicts(tasks, dir), [{ a: 1, b: 2, group: 1, otherGroup: 1, from: 'lib/a.js', to: 'lib/b.js', line: 2 }]);
+});
+
 test('requireConflicts finds nothing when no require edge crosses the group', () => {
   const dir = tmp('fankeel-plantasks-');
   fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
