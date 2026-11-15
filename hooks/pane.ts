@@ -1122,7 +1122,7 @@ export const register: Register = (on) => {
       if (seg.press === 'station' && url) return h(Button, { key: 'station', label: seg.text, hotkey: 's', onPress: (press: UiPressArgument) => pressStation($, state, url + (seg.to ?? ''), press.surface) })
       if (seg.press === 'lang') return h(Button, { key: 'lang', label: seg.text, hotkey: 'l', onPress: () => pressLang($, state) })
       const to = seg.to
-      if (seg.press === 'todo' && to && url) return h(Button, { key: to, label: seg.text, onPress: (press: UiPressArgument) => openStation($, url + to, press.surface, seen.lang) })
+      if (seg.press === 'todo' && to && url) return h(Button, { key: to, label: seg.text, onPress: (press: UiPressArgument) => pressStation($, state, url + to, press.surface) })
       const fold = seg.fold
       if (seg.press === 'fold' && fold) {
         return h(Button, { key: `fold-${fold}`, label: seg.text, onPress: () => {

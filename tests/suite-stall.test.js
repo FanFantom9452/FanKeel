@@ -82,3 +82,42 @@ test('busiestNow: a snap that fails or names no readable file gives no processes
   const gone = path.join(tmp('fankeel-stall-'), 'none.jsonl');
   assert.deepEqual(busiestNow('t', () => ({ status: 0, stdout: 'snap x cpu 1% ok — ' + gone + '\n' })), { top: [], error: 'no snapshot readable at ' + gone });
 });
+
+// main() and --wait through the real entry: the stall line must reach the text the agent reads.
+process.env.FANKEEL_SUITE_LOCK = path.join(tmp('fankeel-suitelock-'), 'suite.lock');
+delete process.env.FANKEEL_SUITE_HELD;
+const { execFileSync } = require('node:child_process');
+const registry = require('../lib/registry.js');
+const suiteLib = require('../lib/suite.js');
+const { main } = require('../scripts/suite.js');
+const DATA = { task: 't', stage: 'build', active: true, started: '2026-11-15T04:21:57.000Z' };
+const git = (dir, args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+function repo(session, tests) {
+  const dir = tmp('fankeel-suite-stall-');
+  git(dir, ['init', '-q']);
+  fs.mkdirSync(path.join(dir, '.fankeel'));
+  fs.writeFileSync(path.join(dir, '.fankeel', '.gitignore'), 'build/\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'node --test' } }));
+  if (tests) fs.writeFileSync(path.join(dir, 'a.test.js'), tests);
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-qm', 'a']);
+  registry.writeSession(dir, session, { ...DATA });
+  return { dir, sha: git(dir, ['rev-parse', 'HEAD']) };
+}
+
+test('main: a red run of three ETIMEDOUT leaves ends its text with the machine stall line @slow', () => {
+  const body = "const t = require('node:test');\n" + [1, 2, 3].map((i) => "t('t" + i + "', () => { throw new Error('spawnSync git ETIMEDOUT'); });").join('\n') + '\n';
+  const { dir } = repo('abcdef0150', body);
+  const r = main(['--session', 'abcdef0150', '--root', dir]);
+  assert.equal(r.ok, false);
+  assert.match(r.text, / — machine stall: 3 of 3 red tests hit a subprocess ETIMEDOUT; busiest now: /);
+});
+
+test('--wait on a record carrying a stall prints the stall line from suite.json', () => {
+  const { dir, sha } = repo('abcdef0151');
+  const top = [{ name: 'hog.exe', pid: 7, cpu: 40, mem: 1 }];
+  suiteLib.record(dir, DATA, { sha, ok: false, pass: 5, fail: 3, failed: ['a'], stall: { timedOut: 3, red: 3, top } });
+  const r = main(['--session', 'abcdef0151', '--root', dir, '--wait', sha]);
+  assert.match(r.text, / — machine stall: 3 of 3 red tests hit a subprocess ETIMEDOUT; busiest now: hog\.exe \(pid 7\) 40% cpu — failed: a$/);
+  assert.equal(r.ok, false);
+});

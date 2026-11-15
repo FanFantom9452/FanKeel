@@ -1562,13 +1562,32 @@ test('the TODO block is a Button a state with its count; pressing one opens the 
     const to = (state) => STATION + '#/p/' + encodeURIComponent(ROOT) + '/todo/' + encodeURIComponent('state:' + state);
     await press('可做 3');
     await press('卡住 2');
-    // A count opens the station on its state and changes nothing in the Pane.
+    // A count opens the station on its state; the station Button says 開啟中… meanwhile, so each press redraws twice, and nothing else changes.
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', to('ready')], ['cmd', '/c', 'start', '', to('blocked')]]);
-    assert.equal(log.invalidated, before);
+    assert.equal(log.invalidated, before + 4);
     assert.deepEqual(from(await draw()), counts);
     // The fold head folds the block to itself.
     await (await draw()).find((b) => b.props.key === 'fold-todo').props.onPress({ surface: 'terminal' });
     assert.deepEqual(from(await draw()), ['▸ 待辦 8', '開啟 station', '換語言：中→EN']);
+});
+
+test('a press on a TODO count says 開啟中… on the station Button like the station Button itself', async () => {
+    const hooks = await wired();
+    const { $, log } = todoRig([['r-1', 'ready', 'one']]);
+    const answers = [];
+    $.process = { run: () => new Promise((resolve) => { answers.push(() => resolve({ exitCode: 0, stdout: '', stderr: '' })); }) };
+    $.clock.after = () => ({ cancel() {} });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
+    const before = log.invalidated;
+    const pressed = (await draw()).find((b) => b.props.label === '可做 1').props.onPress({ surface: 'terminal' });
+    assert.equal(log.invalidated, before + 1);
+    assert.equal((await draw()).find((b) => b.props.key === 'station').props.label, '開啟中…');
+    await settle();
+    answers.shift()();
+    await pressed;
+    assert.equal((await draw()).find((b) => b.props.key === 'station').props.label, '開啟 station');
 });
 
 test('the TODO entries are the entry\'s project\'s, keyed root/project, and with no station there is no TODO block', async () => {
