@@ -1082,7 +1082,7 @@ export const register: Register = (on) => {
           hits.set(id, targets)
           return h(Box, { key: id, flexDirection: 'column', width: cols, height: rows },
             h(Svg, { source, alt }),
-            h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: 'hit', module: './pane-tabs.ts', props: { id, columns: cols, rows, targets: targets.map(cellsOf) }, width: cols, height: rows })))
+            h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: `hit-${id}`, module: './pane-tabs.ts', props: { id, columns: cols, rows, targets: targets.map(cellsOf) }, width: cols, height: rows })))
         }
         const tabs = bar ? tabsSvg(state.tab, cols, seen.lang) : null
         state.tabLang = seen.lang
