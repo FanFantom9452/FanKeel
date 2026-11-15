@@ -170,6 +170,18 @@ const FOOTER = [
     '- Return, and nothing else: a status line (`done`, `partial: <what>` or `blocked: <why>`), the paths you wrote, the `ℹ pass` and `ℹ fail` line, and one line per new test as `<test name> — red when: <the mutation>`. Never a diff, never a summary of the code: every line you return stays in a long-running parent context for the rest of the session.',
 ].join('\n');
 
+// 做法 2 of docs/90-agent/plans/2026-11-16-task-check-design.md: where the
+// project declares a `task` tier, the brief's rules end on those checks, so
+// the implementer runs them before it returns. Appended to FOOTER rather than
+// written into it: a project with no tier keeps the bytes it always had, and
+// the line depends on file content only, so a group's prefix stays identical.
+function taskChecksLine(root, planOpt) {
+    const tier = taskTier(root, planOpt);
+    if (!tier) return '';
+    return '\n- Before you return, run each check below from its directory and fix what it reports at the cause — never switch the check off: '
+        + tier.task.map((e) => '`' + e.dir + '`: `' + e.run + '`').join('; ');
+}
+
 // The paragraph opening with `**Label:**`, to the next blank line: a Goal wraps.
 function paragraph(header, label) {
     const lines = String(header || '').split(/\r?\n/);
@@ -588,7 +600,7 @@ function prefix(root, planOpt, group) {
         ctxText, '',
         '## Group ' + n + ' — Files and Interfaces', '',
         sections.join('\n\n'), '',
-        FOOTER, '',
+        FOOTER + taskChecksLine(root, planOpt), '',
     ].join('\n');
 }
 
@@ -743,7 +755,7 @@ function writeBrief(root, planOpt, n) {
         '',
         produced.length ? produced.join('\n') : 'Nothing consumed from an earlier task.',
         '',
-        FOOTER,
+        FOOTER + taskChecksLine(root, planOpt),
         '',
     ].join('\n');
     const dir = path.dirname(ledger.ledgerPath(root, planOpt));
