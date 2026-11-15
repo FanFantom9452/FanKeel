@@ -122,6 +122,9 @@ test('over: branch.limit by days first, then commits; null under it, on the base
     assert.equal(over({ ...g, branch: 'main' }, limit, [], NOW), null);
     assert.equal(over({ ...g, branch: null }, limit, [], NOW), null);
     assert.equal(over(null, limit, [], NOW), null);
+    assert.equal(over({ ...g, days: 3, ahead: 1 }, limit, [], NOW), '離開 3 天，已達 branch.limit 的 3 天');
+    assert.equal(over({ ...g, days: 2, ahead: 1 }, limit, [], NOW), null);
+    assert.equal(over({ ...g, days: 1, ahead: 100 }, limit, [], NOW), '領先 100 筆，已達 branch.limit 的 100 筆');
 });
 
 test('over: a declared theme line is judged by its due day, never by branch.limit', () => {
