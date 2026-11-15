@@ -33,4 +33,4 @@ last_verified: 2026-11-15
 2026-11-15 起，`land.js clean` 另外關掉指令列帶本任務 build 目錄的 `tune.js serve`。
 只帶外掛根目錄的 node 程序也印成 `left`，不再略過。
 共用的 station 仍然只列不關。
-依據見 [stall-watch design](../90-agent/plans/2026-11-15-stall-watch-design.md) §3。
+依據見 [stall-watch design](../99-archive/2026-11-15-stall-watch-design.md) §3。

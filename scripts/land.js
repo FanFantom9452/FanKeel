@@ -35,7 +35,7 @@ const ago = (ms) => (ms < 3600e3 ? Math.round(ms / 60e3) + 'm' : Math.round(ms /
 // Judgement 2026-11-10-land-close-agent-residue: a node process whose command
 // line names this task's worktree or scratch is this task's and is closed; one
 // that names only the repository may be another session's and is listed.
-// docs/90-agent/plans/2026-11-15-stall-watch-design.md §3: a `tune.js serve`
+// docs/99-archive/2026-11-15-stall-watch-design.md §3: a `tune.js serve`
 // naming this task's build dir is this task's too and is closed. One naming
 // the plugin root is listed, never closed — the shared station runs from there
 // (docs/03-decisions/2026-11-11-land-close-residue.md).

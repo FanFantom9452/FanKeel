@@ -1,8 +1,8 @@
 'use strict';
 // lib/stall-report.js: the stall report
-// (docs/90-agent/plans/2026-11-15-stall-watch-design.md §5). Records are
+// (docs/99-archive/2026-11-15-stall-watch-design.md §5). Records are
 // built field by field from the 快照紀錄 row of
-// docs/90-agent/plans/2026-11-15-stall-watch-index.md and written where the
+// docs/99-archive/2026-11-15-stall-watch-index.md and written where the
 // 快照檔位置 row says, so this file never needs lib/stall.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,6 +1,6 @@
 'use strict';
 // lib/stall-watch.js: install, uninstall and status of the stall watchdog
-// (docs/90-agent/plans/2026-11-15-stall-watch-design.md §2). Nothing here
+// (docs/99-archive/2026-11-15-stall-watch-design.md §2). Nothing here
 // touches the real scheduler: dry-run gets a runner that throws, and every
 // real-path test gets a fake runner and a scratch home and snapshot dir.
 const test = require('node:test');

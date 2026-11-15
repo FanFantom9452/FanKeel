@@ -1,6 +1,6 @@
 'use strict';
 // scripts/stall.js: the routing and the printed lines of the stall-watch
-// index's 共用介面 (docs/90-agent/plans/2026-11-15-stall-watch-index.md).
+// index's 共用介面 (docs/99-archive/2026-11-15-stall-watch-index.md).
 // In-process with every module replaced, for the lines themselves; spawned
 // against the real lib/stall-watch.js and lib/stall-report.js, with a scratch
 // Claude config dir and an empty home, for the empty-report fallback and the

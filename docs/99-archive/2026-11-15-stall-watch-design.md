@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-15
 source_of_truth: scripts/stall.js, lib/stall.js, lib/stall-watch.js, skills/fankeel-stall/SKILL.md, scripts/land.js
 ---

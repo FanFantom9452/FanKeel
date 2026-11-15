@@ -1,5 +1,5 @@
 'use strict';
-// lib/stall.js snap(): docs/90-agent/plans/2026-11-15-stall-watch-design.md
+// lib/stall.js snap(): docs/99-archive/2026-11-15-stall-watch-design.md
 // §1, §3 and §4. Every probe member that would touch the machine is faked,
 // so nothing here lists processes, runs git or opens a socket.
 const test = require('node:test');

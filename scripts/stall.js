@@ -1,6 +1,6 @@
 'use strict';
 // The stall watchdog's command line
-// (docs/90-agent/plans/2026-11-15-stall-watch-design.md §1, §2, §5):
+// (docs/99-archive/2026-11-15-stall-watch-design.md §1, §2, §5):
 //   snap [--repo <dir>]                         one snapshot under localDir('stall')
 //   report [--since 2h]                         the path of the report report() wrote;
 //                                               with no snapshot, watch status, and the

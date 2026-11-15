@@ -1,5 +1,5 @@
 'use strict';
-// skills/fankeel-stall/SKILL.md (docs/90-agent/plans/2026-11-15-stall-watch-design.md §6):
+// skills/fankeel-stall/SKILL.md (docs/99-archive/2026-11-15-stall-watch-design.md §6):
 // the model can reach it — Remote Control may deliver /fankeel-stall as plain
 // text — and it proposes rather than acts. Also the land skill's
 // **Processes.** paragraph naming what land.js clean now closes and lists (§7).
