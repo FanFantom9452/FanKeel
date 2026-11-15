@@ -479,7 +479,7 @@ function taskCheck(values) {
     if (!Number.isInteger(n) || n < 1) return usage('--n <n> is required with --task: the plan task the range is for.');
     const s = taskSetup(values);
     if (s.stop) return s.stop;
-    const named = namedFor(fs.readFileSync(path.resolve(s.plan), 'utf8'), n);
+    const named = namedFor(fs.readFileSync(s.plan, 'utf8'), n);
     if (!named) return usage(s.plan + ' has no Task ' + n);
     const sha = commitIn(s.tree, values.task.split('..')[1]);
     if (!sha) return usage(values.task + ' is not a range of commits in ' + s.tree);

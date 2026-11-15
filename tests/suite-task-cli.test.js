@@ -132,6 +132,17 @@ test('diff.noprefix and a non-ASCII path under a declared dir: the entry runs an
   assert.match(got.text, /\nblock api\/檔案\.js:1 no-rule - — -\n/);
 });
 
+test('diff.noprefix keeps a path that starts with b/ whole', () => {
+  const r = repo([{ dir: 'b/svc', run: OK }], ['b/svc']);
+  execFileSync('git', ['config', 'diff.noprefix', 'true'], { cwd: r.dir });
+  const root = tmp('fankeel-taskroot-');
+  const sha = r.commit({ 'b/svc/x.js': '// @ts-ignore\nconst x = 1;\n' }, 'task');
+  const got = check(r, root, r.base + '..' + sha);
+  const run = suite.readTaskCheck(root, r.plan).runs[sha];
+  assert.deepEqual(run.suppressions.block.map((h) => h.file), ['b/svc/x.js'], got.text);
+  assert.deepEqual(run.entries.map((e) => [e.dir, e.verdict]), [['b/svc', 'green']], got.text);
+});
+
 test('no task tier, nothing to run, and usage errors exit 2', () => {
   const none = repo([], []);
   assert.deepEqual(main(['--task-baseline', ...args(none, tmp('fankeel-taskroot-'))]), { text: 'task-check: no task tier', ok: true });
