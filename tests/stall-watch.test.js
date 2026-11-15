@@ -371,10 +371,13 @@ test('another machine\'s platform without --dry-run or a runner is refused', () 
     assert.match(r.text, /add --dry-run$/);
 });
 
+const DELETE = 'schtasks /Delete /F /TN fankeel-stall';
+const QUERY = 'schtasks /Query /TN fankeel-stall';
+
 test('uninstall on win32 that schtasks denies fails and keeps the wrapper', onWindows, () => {
     const dir = tmp('fankeel-stall-watch-');
     fs.writeFileSync(path.join(dir, 'watch.cmd'), '@echo off\r\n');
-    const run = () => ({ status: 1, stdout: '', stderr: 'ERROR: Access is denied.\n' });
+    const run = fakeRun({ [DELETE]: { status: 1, stderr: 'ERROR: Access is denied.\n' } });
     const r = watch('uninstall', { platform: 'win32', dir, run });
     assert.equal(r.code, 1);
     assert.match(r.text.split('\n').pop(), /^failed: schtasks \/Delete .* exited 1: ERROR: Access is denied\.$/);
@@ -388,6 +391,30 @@ test('uninstall on win32 when the task is gone ("cannot find the file") still re
     const r = watch('uninstall', { platform: 'win32', dir, run });
     assert.equal(r.code, 0, r.text);
     assert.equal(fs.existsSync(path.join(dir, 'watch.cmd')), false);
+});
+
+// stderr is localized (on a Chinese Windows: 錯誤: 系統找不到指定的檔案。), so a
+// failed /Delete is judged by asking /Query whether the task is still there.
+test('uninstall on win32: a denied /Delete while /Query still finds the task fails before the wrapper', () => {
+    const run = fakeRun({ [DELETE]: { status: 1, stderr: 'ERROR: Access is denied.\n' } });
+    const r = watch('uninstall', { platform: 'win32', dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 1);
+    assert.deepEqual(r.text.split('\n'), [
+        'run: ' + DELETE,
+        'failed: ' + DELETE + ' exited 1: ERROR: Access is denied.',
+    ]);
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args].join(' ')), [DELETE, QUERY]);
+    const dry = watch('uninstall', { dryRun: true, platform: 'win32', dir: tmp('fankeel-stall-watch-'), run: never });
+    assert.equal(dry.text.split('\n')[0], 'run: ' + DELETE);
+});
+
+test('uninstall on win32: a /Delete failing in Chinese while /Query finds no task succeeds', () => {
+    const gone = { status: 1, stderr: '錯誤: 系統找不到指定的檔案。\r\n' };
+    const run = fakeRun({ [DELETE]: gone, [QUERY]: gone });
+    const r = watch('uninstall', { platform: 'win32', dir: tmp('fankeel-stall-watch-'), run });
+    assert.equal(r.code, 0, r.text);
+    assert.equal(r.text.split('\n').pop(), 'watch: uninstalled (schtasks)');
+    assert.deepEqual(run.calls.map((c) => [c.cmd, ...c.args].join(' ')), [DELETE, QUERY]);
 });
 
 const plistIn = (home) => path.posix.join(home, 'Library', 'LaunchAgents', 'dev.fankeel.stall.plist');
