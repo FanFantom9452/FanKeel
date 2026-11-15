@@ -99,6 +99,23 @@ test('a conflict is aborted and the checkout goes back to the branch @slow', () 
     assert.equal(fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD')), false);
 });
 
+test('a conflict whose way back is refused does not claim to be back on the branch @slow', () => {
+    const dir = repo(tmp('fankeel-land-branch-'), 'main');
+    session(dir);
+    git(dir, 'switch', '-q', '-c', 'feat/x');
+    commit(dir, 'a.txt', 'one\ntwo\nbranch\n', 'feat: line 3 on the branch');
+    git(dir, 'switch', '-q', 'main');
+    commit(dir, 'a.txt', 'one\ntwo\nmain\n', 'feat: line 3 on main');
+    git(dir, 'switch', '-q', '-c', 'other');
+    // feat/x is checked out in a second worktree, so `switch feat/x` here is refused.
+    git(dir, 'worktree', 'add', '-q', path.join(dir, '.claude', 'worktrees', 'x'), 'feat/x');
+    const res = mergeBranch(dir, 'feat/x');
+    assert.equal(res.code, 1);
+    assert.match(res.text, /^conflict a\.txt\n/);
+    assert.doesNotMatch(res.text, /merge aborted, back on/);
+    assert.match(res.text, /not back on feat\/x/);
+});
+
 test('merge --branch refuses the base branch itself, a repo with no base, and a branch that does not exist @slow', () => {
     const dir = repo(tmp('fankeel-land-branch-'), 'main');
     session(dir);

@@ -192,9 +192,10 @@ function mergeBranch(root, sessionId, branch) {
     if (made.status !== 0) {
         const unmerged = run(repo, ['diff', '--name-only', '--diff-filter=U']);
         const clashed = unmerged.status === 0 ? unmerged.stdout.split(/\r?\n/).filter(Boolean) : [];
-        run(repo, ['merge', '--abort']);
-        run(repo, ['switch', branch]);
-        const back = 'land.js: merge aborted, back on ' + branch;
+        const aborted = run(repo, ['merge', '--abort']);
+        const returned = aborted.status === 0 ? run(repo, ['switch', branch]) : aborted;
+        const back = returned.status === 0 ? 'land.js: merge aborted, back on ' + branch
+            : 'land.js: not back on ' + branch + ': ' + oneLine(returned.stderr || returned.stdout);
         if (clashed.length) return { text: 'conflict ' + clashed.join(' ') + '\n' + back, code: 1 };
         return { text: 'land.js: git merge failed: ' + oneLine(made.stderr || made.stdout) + '\n' + back, code: 1 };
     }
