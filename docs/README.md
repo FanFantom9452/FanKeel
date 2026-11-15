@@ -1012,6 +1012,8 @@ is corrected by the next one, not by rewriting this.
 | record: docs/90-agent/judgements/2026-11-13-analysed-repos-index.md | [90-agent/judgements/2026-11-13-analysed-sources-index.md](90-agent/judgements/2026-11-13-analysed-sources-index.md) — *judged 2026-11-13, fable 5.2* |
 | 90 — playwright-alternatives | [90-agent/judgements/2026-11-13-playwright-alternatives.md](90-agent/judgements/2026-11-13-playwright-alternatives.md) — *judged 2026-11-13, fable 5.2* |
 | 93 — Plan→Build gate 看起來卡住，為什麼 | [90-agent/judgements/2026-11-14-plan-gate-stuck.md](90-agent/judgements/2026-11-14-plan-gate-stuck.md) — *judged 2026-11-14, fable 5.2* |
+| 判官 brief 1：網路上「讓 AI 說人話」的輸出規則，找 10–20 種並排比較 | [90-agent/judgements/2026-11-15-plain-output-rules-compare.md](90-agent/judgements/2026-11-15-plain-output-rules-compare.md) — *judged 2026-11-15, fable 5.2* |
+| 判官 brief 2：使用者決定先保留現在的寫法，之後再比——TODO 該怎麼寫 | [90-agent/judgements/2026-11-15-plain-output-rules-defer.md](90-agent/judgements/2026-11-15-plain-output-rules-defer.md) — *judged 2026-11-15, fable 5.2* |
 
 ## The five scanners
 
