@@ -201,4 +201,4 @@ if (require.main === module) {
     process.exit(r.code);
 }
 
-module.exports = { main, proposals, reject, filter, listLines, readRejected, keyOf, rejectedFile };
+module.exports = { main, proposals, rejectedFile };
