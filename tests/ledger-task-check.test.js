@@ -1,0 +1,218 @@
+'use strict';
+// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 8 and 11: where the
+// project — the git top of the plan's directory — declares a non-empty `task`
+// tier in .fankeel/suite.json, `ledger.js complete` wants --range and a run at
+// the range's head sha whose `ok` is true. A project with no task tier
+// completes exactly as before. Modelled on tests/ledger-render.test.js.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const ledger = require('../lib/ledger.js');
+const tmp = require('./tmp.js');
+
+// rootFor and the profile read the config directory and CLAUDE_PROJECT_DIR.
+process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-ledger-task-cfg-');
+delete process.env.CLAUDE_PROJECT_DIR;
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'ledger.js');
+const SUITE = path.join(__dirname, '..', 'scripts', 'suite.js');
+const PLUGIN = path.resolve(__dirname, '..').replace(/\\/g, '/');
+const RED = 'node -e "process.exit(1)"';
+const GREEN = 'node -e "process.exit(0)"';
+
+const PLAN = [
+  '# P', '', '**Goal:** g.', '**Spec:** d.md', '', '## Global Constraints', '', '- none', '',
+  '## Task 1: one', '', '**Files:**', '- Modify: `src/a.js`', '',
+  '**Interfaces:**', '- Consumes: nothing.', '- Produces: nothing.', '',
+  '**Dispatch:** implementer, sonnet', '',
+].join('\n');
+
+function git(dir, args) {
+  return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+}
+
+function writeSuite(dir, conf) {
+  fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), JSON.stringify(conf));
+}
+
+// A repository whose first commit holds p.md and, when given, the suite.json;
+// its second commit changes src/a.js and is the task's range.
+function repo(conf) {
+  const dir = tmp('fankeel-ledger-task-');
+  git(dir, ['init', '-q']);
+  git(dir, ['config', 'user.email', 'test@example.invalid']);
+  git(dir, ['config', 'user.name', 'test']);
+  git(dir, ['config', 'commit.gpgsign', 'false']);
+  fs.writeFileSync(path.join(dir, 'p.md'), PLAN);
+  if (conf) writeSuite(dir, conf);
+  git(dir, ['add', '-A']);
+  git(dir, ['commit', '-qm', 'base']);
+  const base = git(dir, ['rev-parse', 'HEAD']);
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src', 'a.js'), 'module.exports = 1;\n');
+  git(dir, ['add', '-A']);
+  git(dir, ['commit', '-qm', 'task']);
+  const head = git(dir, ['rev-parse', 'HEAD']);
+  return { dir, base, head, range: base + '..' + head };
+}
+
+const run = (dir, ...args) => {
+  try {
+    return { out: execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', 'p.md', ...args], { cwd: dir, encoding: 'utf8' }), code: 0 };
+  } catch (e) {
+    return { out: String(e.stdout || ''), code: e.status };
+  }
+};
+
+const recorded = (dir) => {
+  const file = ledger.ledgerPath(dir, 'p.md');
+  return fs.existsSync(file) && /^Task 1: complete/m.test(fs.readFileSync(file, 'utf8'));
+};
+
+// task-check.json written directly, in readTaskCheck's shape (index 共用介面).
+function writeCheck(dir, runs) {
+  const file = ledger.taskCheckPath(dir, 'p.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ baseline: null, runs }));
+}
+
+const entry = (verdict, cmd, extra) => Object.assign({
+  dir: '.', run: cmd, code: verdict === 'green' ? 0 : 1, lines: 1, ms: 5, timeout: false, verdict, baseLines: null,
+}, extra);
+
+const runAt = (range, ok, entries, block) => ({
+  range, n: 1, at: '2026-11-16T00:00:00.000Z', ok, entries, suppressions: { block: block || [], list: [] }, tail: '',
+});
+
+const RUN_LINE = (range) => 'Run: node ' + PLUGIN + '/scripts/suite.js --task ' + range + ' --plan p.md --n 1';
+
+test('a project with no suite.json, no task tier or an empty one completes with or without --range, as before', () => {
+  for (const conf of [null, { daily: [{ dir: '.', run: RED }] }, { task: [] }]) {
+    const { dir, range } = repo(conf);
+    const bare = run(dir, 'complete', '1', 'no range');
+    assert.equal(bare.code, 0, bare.out);
+    const ranged = run(dir, '--range', range, 'complete', '2', 'a range');
+    assert.equal(ranged.code, 0, ranged.out);
+    assert.equal(fs.existsSync(ledger.taskCheckPath(dir, 'p.md')), false, 'nothing reads or writes a task check');
+  }
+});
+
+// 做法 10: a bounded or spike route reaches build with no plan file
+// (scripts/ledger.js:785-792); v1 does not hold that small task to the tier.
+test('a declared task tier does not refuse complete when the plan file is not on disk, with or without --range', () => {
+  const { dir, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const missing = (...args) => {
+    try {
+      return { out: execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', 'missing.md', ...args], { cwd: dir, encoding: 'utf8' }), code: 0 };
+    } catch (e) {
+      return { out: String(e.stdout || ''), code: e.status };
+    }
+  };
+  assert.equal(fs.existsSync(path.join(dir, 'missing.md')), false);
+  const bare = missing('complete', '1', 'no plan, no range');
+  assert.equal(bare.code, 0, bare.out);
+  const ranged = missing('--range', range, 'complete', '1', 'no plan, a range');
+  assert.equal(ranged.code, 0, ranged.out);
+  assert.match(fs.readFileSync(ledger.ledgerPath(dir, 'missing.md'), 'utf8'), /^Task 1: complete — no plan, no range$/m);
+});
+
+test('a declared task tier refuses complete with no --range, in one line, and records nothing', () => {
+  const { dir } = repo({ task: [{ dir: '.', run: RED }] });
+  const { out, code } = run(dir, 'complete', '1', 'no range');
+  assert.equal(code, 1, out);
+  assert.equal(out.trim(), 'fankeel ledger — this project declares a task tier in .fankeel/suite.json, and --range <base>..<head> is what the task check is recorded under.');
+  assert.equal(recorded(dir), false);
+});
+
+test('no run at the head sha is refused naming the sha and the command to run; a run at another sha does not count', () => {
+  const { dir, base, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const none = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(none.code, 1, none.out);
+  assert.deepEqual(none.out.trim().split(/\r?\n/), ['fankeel ledger — task check: no run at ' + head.slice(0, 8), RUN_LINE(range)]);
+  assert.equal(recorded(dir), false);
+  writeCheck(dir, { [base]: runAt('x..y', true, [entry('green', GREEN)]) });
+  const elsewhere = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(elsewhere.code, 1, elsewhere.out);
+  assert.equal(elsewhere.out.split(/\r?\n/)[0], 'fankeel ledger — task check: no run at ' + head.slice(0, 8));
+});
+
+test('a task-check.json that does not parse reads as no run', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const file = ledger.taskCheckPath(dir, 'p.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{');
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.equal(out.split(/\r?\n/)[0], 'fankeel ledger — task check: no run at ' + head.slice(0, 8));
+});
+
+test('a run that is not ok is refused listing its red and grew entries and its block hits, and only those', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  writeCheck(dir, {
+    [head]: runAt(range, false, [
+      entry('red', RED),
+      entry('grew', 'npm run lint', { lines: 4, baseLines: 3 }),
+      entry('held', 'npm run typecheck', { lines: 3, baseLines: 3 }),
+      entry('green', GREEN),
+      entry('timeout', 'npm run slow', { code: null, timeout: true }),
+      entry('skipped', 'npm run web'),
+    ], [{ file: 'src/a.js', line: 3, kind: 'whole', rule: null, reason: null }]),
+  });
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.deepEqual(out.trim().split(/\r?\n/), [
+    'fankeel ledger — task check: red at ' + head.slice(0, 8),
+    '  red .: ' + RED,
+    '  grew .: npm run lint',
+    '  block src/a.js:3 whole',
+    RUN_LINE(range),
+  ]);
+  assert.equal(recorded(dir), false);
+});
+
+test('a run whose ok is not exactly true is refused as red', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  writeCheck(dir, { [head]: runAt(range, 'true', [entry('green', GREEN)]) });
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.equal(out.split(/\r?\n/)[0], 'fankeel ledger — task check: red at ' + head.slice(0, 8));
+});
+
+test('an ok run at the head sha completes, found from a short-sha range too', () => {
+  const { dir, base, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  writeCheck(dir, { [head]: runAt(range, true, [entry('held', RED, { lines: 3, baseLines: 3 })]) });
+  const short = base.slice(0, 8) + '..' + head.slice(0, 8);
+  const { out, code } = run(dir, '--range', short, 'complete', '1', 'checked');
+  assert.equal(code, 0, out);
+  assert.match(fs.readFileSync(ledger.ledgerPath(dir, 'p.md'), 'utf8'), /^Task 1: complete \[[0-9a-f]+\.\.[0-9a-f]+\] — checked$/m);
+});
+
+// Spec 成功條件 1, end to end through group A's `suite.js --task`.
+test('a red check recorded by suite.js --task refuses complete; after it goes green and is rerun, complete succeeds', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const check = () => {
+    try {
+      execFileSync(process.execPath, [SUITE, '--task', range, '--plan', 'p.md', '--n', '1', '--root', dir], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      return 0;
+    } catch (e) {
+      return e.status;
+    }
+  };
+  assert.equal(check(), 1);
+  const refused = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(refused.code, 1, refused.out);
+  assert.equal(refused.out.split(/\r?\n/)[0], 'fankeel ledger — task check: red at ' + head.slice(0, 8));
+  assert.ok(refused.out.includes('\n  red .: ' + RED + '\n'), refused.out);
+  assert.ok(refused.out.includes(RUN_LINE(range)), refused.out);
+  assert.equal(recorded(dir), false);
+  writeSuite(dir, { task: [{ dir: '.', run: GREEN }] });
+  assert.equal(check(), 0);
+  const done = run(dir, '--range', range, 'complete', '1', 'green now');
+  assert.equal(done.code, 0, done.out);
+  assert.equal(recorded(dir), true);
+});

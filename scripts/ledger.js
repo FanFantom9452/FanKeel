@@ -39,6 +39,11 @@ const { controlling } = require('../lib/stages.js');
 const { contextPath } = require('../lib/handoff.js');
 const { nearestTargets, pagesReached, renderScope, realPath, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');
 const { posix } = require('../lib/tracked.js');
+const suite = require('../lib/suite.js');
+
+// The repository this script belongs to, as the `<plugin>` a task-check
+// refusal names in the command it prints (2026-11-16-task-check-design.md 做法 8).
+const PLUGIN = posix(path.resolve(__dirname, '..'));
 
 function fail(message) {
     process.stdout.write(message + '\n');
@@ -641,6 +646,53 @@ function renderRefusal(root, range, opts) {
     return verdictRefusal(reached, '--render <file>');
 }
 
+// The project's `task` tier: `.fankeel/suite.json` at the git top of the
+// plan's directory (its nearest existing ancestor, as renderRefusal finds it).
+// null — no repository, no suite.json, one that does not parse, or no `task`
+// entries — is the project as it was before the tier existed: nothing is
+// refused and no brief changes (2026-11-16-task-check-design.md 做法 11).
+function taskTier(root, planOpt) {
+    let cwd = path.dirname(path.resolve(realPath(root), planOpt));
+    while (!fs.existsSync(cwd) && path.dirname(cwd) !== cwd) cwd = path.dirname(cwd);
+    const { top } = renderScope(root, cwd);
+    if (!top) return null;
+    const found = suite.declared(top);
+    if (!found || found.error || !Array.isArray(found.task) || !found.task.length) return null;
+    return { top, task: found.task };
+}
+
+// 做法 8: where the project declares a task tier, `complete` wants --range,
+// and a run recorded at the range's head sha whose `ok` is true. The refusal,
+// or null. Runs are keyed by the full sha; a short head matches by prefix.
+// A record that cannot be read is no run: the command that rewrites it is
+// printed all the same. 做法 10: a task with no plan file on disk — a bounded
+// or spike route, which reaches build with none (the `open` verb above) — is
+// not held to the tier in v1, with or without --range.
+function taskCheckRefusal(root, range, opts, n) {
+    if (!fs.existsSync(path.resolve(root, opts.plan))) return null;
+    if (!taskTier(root, opts.plan)) return null;
+    if (range === undefined) {
+        return 'fankeel ledger — this project declares a task tier in .fankeel/suite.json, and --range <base>..<head> is what the task check is recorded under.';
+    }
+    const head = range.split('..')[1].toLowerCase();
+    const check = suite.readTaskCheck(root, opts.plan);
+    const runs = check && check.runs && typeof check.runs === 'object' ? check.runs : {};
+    const key = Object.keys(runs).find((sha) => sha.toLowerCase().startsWith(head));
+    const found = key ? runs[key] : null;
+    if (found && found.ok === true) return null;
+    const lines = ['fankeel ledger — task check: ' + (found ? 'red at ' : 'no run at ') + head.slice(0, 8)];
+    if (found) {
+        for (const e of found.entries || []) {
+            if (e.verdict === 'red' || e.verdict === 'grew') lines.push('  ' + e.verdict + ' ' + e.dir + ': ' + e.run);
+        }
+        for (const h of (found.suppressions && found.suppressions.block) || []) {
+            lines.push('  block ' + h.file + ':' + h.line + ' ' + h.kind);
+        }
+    }
+    lines.push('Run: node ' + PLUGIN + '/scripts/suite.js --task ' + range + ' --plan ' + opts.plan + ' --n ' + n);
+    return lines.join('\n');
+}
+
 // One task's brief file, written beside the ledger, and its path. `brief <n>`
 // and `workflow --group <N>` both write through here, so the brief a Workflow
 // implementer reads is the one `brief <n>` would have written.
@@ -816,6 +868,9 @@ function main(argv) {
         const suffix = renderNote(root, opts.render);
         const refusal = renderRefusal(root, opts.range, opts);
         if (refusal) fail(refusal);
+        // After the render check, so a page range still names its page first.
+        const unchecked = taskCheckRefusal(root, opts.range, opts, n);
+        if (unchecked) fail(unchecked);
         ledger.append(root, opts.plan, ledger.completionLine(n, note + suffix, opts.range));
         return 'fankeel ledger — Task ' + n + ' complete.';
     }
