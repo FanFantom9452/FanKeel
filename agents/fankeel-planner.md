@@ -31,7 +31,7 @@ step, Coverage. Run `node <plugin>/scripts/ledger.js --plan <your file> lint`
 and fix what it names inside your group.
 
 Your row's `owns` cell is the whole list of paths you may put under
-`Modify:` or `Test:`; every other path is `Read:`. A name you take from
+`Modify:`, `Test:` or `Delete:`; every other path is `Read:`. A name you take from
 another group is one the index's `## 共用介面` table lists — when you need
 one it does not, say so in your return rather than inventing it. A group
 is at most 3 tasks and 800 lines of code in its fences (`TASK_CAP`,

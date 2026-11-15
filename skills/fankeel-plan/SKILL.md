@@ -182,13 +182,14 @@ Every task opens with a heading, and its shape is a contract rather than a style
 ## Task 1: <name>
 ```
 
-Every task carries a **Files** block, in three kinds:
+Every task carries a **Files** block, in four kinds:
 
 ```markdown
 **Files:**
 - Modify: `path` — what changes in it
 - Read: `path` — what it depends on there, and does not change
 - Test: `path`
+- Delete: `path` — a file this task removes
 ```
 
 `Test:` lists the test files this task **writes**. A suite it merely has to keep
@@ -202,6 +203,13 @@ implementer from walking the disk for a definition. A `Read:` of a file a neighb
 `Modify:` or `Test:` **serialises the pair** — a file mid-edit is not a file to
 read — and two tasks reading one file do not conflict. Only the first
 backticked token on the line is the path, as for the other two kinds.
+
+`Delete:` lists the files the task removes, one path per line. `conflict()`
+counts it as it counts `Modify:` — two tasks touching one file are a pair
+whatever the verb — and `deletesOf` (`lib/plantasks.js`) collects every
+`Delete:` in the plan for the handover question, which shows the list so the
+user approves it once before leaving. A deletion the plan does not list is
+refused after handover as it always was, and waits on the 收工清單.
 
 A `Modify:` entry may end in a line range, `path:a-b` — a file over
 `READ_CAP` lines (1500, `lib/plantasks.js`) must be written this way,
