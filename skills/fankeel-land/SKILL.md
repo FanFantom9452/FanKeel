@@ -369,7 +369,7 @@ was merged; say which, and ask again. 留在 runs
 `node <plugin>/scripts/task.js land stay --session <id>` (`land: stay on <branch>`);
 step 7 then has only the push.
 
-**Push, by the distance.** `task.js land` prints its `branch:` line every time.
+**Push, by the distance.** `task.js land` prints its `branch:` line wherever there is a base branch.
 A `push: ask — <reason>，沒推 <n>` line under it is one AskUserQuestion,
 「推所有遠端？」, whatever `land.push` says; yes runs `git push <remote> HEAD`
 for each name `git remote` prints. No `push: ask` line: say the `branch:` line,

@@ -470,6 +470,7 @@ unknown: <needs confirming, or "none">
 skipped: <what, why — not N>
 users: <path, or "none — <why>">
 considerations: stops=<class|none>; away=<y|n>; neighbours=<path|none>
+branch: <start's branch: line|none>, also plain.risk
 class: <class> — <why>
 route: <unchanged, or the task.js route line>
 then AskUserQuestion
