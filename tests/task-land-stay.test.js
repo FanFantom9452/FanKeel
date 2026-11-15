@@ -73,6 +73,16 @@ test('--from on a verb other than merge is refused', () => {
     assert.equal(registry.readSession(dir, A).land, undefined);
 });
 
+test('--from with an empty or blank value is refused, not treated as absent', () => {
+    for (const v of ['', '  ']) {
+        const { dir } = onFeature();
+        const out = run(dir, ['land', 'merge', '--from', v, '--session', A]);
+        assert.equal(out.code, 1, out.out);
+        assert.equal(out.out.trim(), '--from needs a branch name: task.js land merge --from <branch>');
+        assert.equal(registry.readSession(dir, A).land, undefined);
+    }
+});
+
 test('land stay records stay and the branch it stayed on', () => {
     const { dir } = onFeature();
     const out = run(dir, ['land', 'stay', '--session', A]);

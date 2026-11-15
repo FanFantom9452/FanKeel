@@ -1861,6 +1861,7 @@ function cmdLand(root, opts) {
     // d.land.gap holds (branch-gap design §3).
     const g = branchgap.gap(projectRoot);
     if (opts.from !== undefined && verb !== 'merge') fail('--from goes with merge only: task.js land merge --from <branch>');
+    if (opts.from !== undefined && !String(opts.from).trim()) fail('--from needs a branch name: task.js land merge --from <branch>');
     const from = opts.from !== undefined ? String(opts.from).trim() : null;
     // A `merge` typed where nothing was merged: no worktree on the entry, none
     // named by the suite record, no --from naming the branch land.js merged.
