@@ -2,6 +2,9 @@
 // Judgement 2026-11-10-land-close-agent-residue: land.js clean closes the node
 // processes whose command line names this task's worktree or scratch, and only
 // lists one that names the repository alone — it may be another session's.
+// Stall-watch design §3 (2026-11-15): it also closes a `tune.js serve` naming
+// this task's build dir, and lists one naming only the plugin root, such as
+// the shared station, without closing it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,9 +17,10 @@ const CFG = tmp('fankeel-landproc-cfg-');
 process.env.CLAUDE_CONFIG_DIR = CFG;
 const land = require('../scripts/land.js');
 const registry = require('../lib/registry.js');
-const { taskScratch } = require('../lib/handoff.js');
+const { taskScratch, dirFor } = require('../lib/handoff.js');
 
 const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
+const PLUGIN = path.join(__dirname, '..');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
@@ -37,8 +41,8 @@ function started(worktree) {
     return { dir, wt: path.join(dir, '.fankeel', 'worktrees', 'aaaaaaaa') };
 }
 
-// A node process that only waits, with `mark` on its command line.
-const idler = (mark) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', mark], { windowsHide: true, stdio: 'ignore' });
+// A node process that only waits, with `marks` on its command line.
+const idler = (...marks) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', ...marks], { windowsHide: true, stdio: 'ignore' });
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
 const settle = () => new Promise((r) => setTimeout(r, 500));
 const ended = (child) => Promise.race([once(child, 'exit'), new Promise((_, no) => setTimeout(() => no(new Error('pid ' + child.pid + ' is still running')), 5000))]);
@@ -90,6 +94,30 @@ test('clean still closes a task process when its worktree directory is already g
         await ended(mine);
     } finally {
         mine.kill();
+    }
+});
+
+test('clean closes a tune serve of the task build dir and only lists a station run from the plugin @slow', async () => {
+    const { dir } = started('false');
+    const build = dirFor(dir, registry.readSession(dir, A));
+    const tune = idler(path.join(PLUGIN, 'scripts', 'tune.js'), 'serve', path.join(build, 'mockup'));
+    const note = idler(path.join(build, 'report.md'));
+    const station = idler(path.join(PLUGIN, 'scripts', 'station.js'), 'serve');
+    try {
+        await settle();
+        const res = land.main(['clean', '--session', A, '--root', dir]);
+        assert.equal(res.code, 0, res.text);
+        assert.match(res.text, new RegExp('^closed ' + tune.pid + ' ', 'm'));
+        assert.match(res.text, new RegExp('^left ' + note.pid + ' \\d+[mh] ', 'm'));
+        assert.match(res.text, new RegExp('^left ' + station.pid + ' \\d+[mh] .*\\(shared station\\)$', 'm'));
+        assert.equal((res.text.match(/^closed /gm) || []).length, 1, res.text);
+        await ended(tune);
+        assert.equal(alive(note.pid), true);
+        assert.equal(alive(station.pid), true);
+    } finally {
+        tune.kill();
+        note.kill();
+        station.kill();
     }
 });
 
