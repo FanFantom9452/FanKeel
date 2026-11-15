@@ -50,9 +50,9 @@ const SIX_MIN = 6 * 60 * 1000;
 const HINT_END = '— commit.js removes it itself only during a handover with no git running';
 
 // A session record under the repository with a handover in force (lib/guard.js awayInForce).
-function handedOver(dir) {
+function handedOver(dir, active = true) {
     const ok = registry.writeSession(repoRoot(dir), SID, {
-        active: true,
+        active,
         handoverAt: new Date().toISOString(),
         preanswer: { answers: {}, stops: [], at: Date.now(), rules: null },
     });
@@ -119,6 +119,36 @@ test('commit.js --unlock removes the lock during a handover and only hints other
     const outside = commit.main(['--unlock'], tmp('fankeel-commit-lock-out-'), { sessionId: null, gitRunning: () => false });
     assert.equal(outside.code, 1);
     assert.match(outside.text, /^commit\.js: not inside a git repository/);
+});
+
+test('unlockStale keeps a lock a git touched, wrote or removed between the process check and the unlink @slow', () => {
+    const dir = repo();
+    const touch = (lock) => { const at = new Date(); fs.utimesSync(lock, at, at); };
+    // Keeps the old mtime so only the size gives the write away.
+    const write = (lock) => { const was = fs.statSync(lock); fs.writeFileSync(lock, 'x'); fs.utimesSync(lock, was.atime, was.mtime); };
+    for (const change of [touch, write]) {
+        const lock = lockOf(dir, SIX_MIN);
+        const r = commit.unlockStale(runner(dir), dir, { away: true, running: () => { change(lock); return false; } });
+        assert.equal(r.removed, false);
+        assert.ok(r.text.includes("Remove-Item -Force '" + lock + "'"), r.text);
+        assert.ok(r.text.endsWith(HINT_END), r.text);
+        assert.ok(fs.existsSync(lock), 'a lock taken since the first look stays');
+        fs.rmSync(lock);
+    }
+    const lock = lockOf(dir, SIX_MIN);
+    const r = commit.unlockStale(runner(dir), dir, { away: true, running: () => { fs.rmSync(lock); return false; } });
+    assert.deepEqual(r, { removed: false, text: null });
+});
+
+test('commit.js --unlock only hints for a session record that is no longer active, even with a handover on it @slow', () => {
+    const dir = repo();
+    const lock = lockOf(dir, SIX_MIN);
+    handedOver(dir, false);
+    const r = commit.main(['--unlock'], dir, { sessionId: SID, gitRunning: () => false });
+    assert.equal(r.code, undefined);
+    assert.ok(r.text.includes("Remove-Item -Force '" + lock + "'"), r.text);
+    assert.ok(r.text.endsWith(HINT_END), r.text);
+    assert.ok(fs.existsSync(lock), 'an inactive record is nobody away');
 });
 
 test('staleLockHint prints the Remove-Item line for an old empty lock and leaves it in place @slow', () => {
