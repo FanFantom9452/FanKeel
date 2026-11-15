@@ -5,7 +5,10 @@
 // open and nothing in the background will wake the session is refused once,
 // with lib/stop.js's reason. stop_hook_active says this stop already followed
 // a refusal, so it passes — a turn really waiting on the user ends on its
-// second try.
+// second try. Handed over (lib/stop.js inHandover), stop_hook_active is not
+// read: data.nudge counts the pushes at one stage and one HEAD, and the third
+// writes a `by: 'stop'` stuck and lets the stop through
+// (docs/90-agent/plans/2026-11-16-away-stuck-design.md §6).
 //
 // Then the phone (docs/99-archive/2026-10-22-mobile-session-design.md §2):
 // every Stop of a registry session records the turn's reply and its
@@ -23,7 +26,8 @@
 const registry = require('../lib/registry.js');
 const phone = require('../lib/phone.js');
 const { profileFor } = require('../lib/profile.js');
-const { refusal } = require('../lib/stop.js');
+const { refusal, inHandover, nudgeStep, NUDGE_WHY } = require('../lib/stop.js');
+const { headAt } = require('../lib/guard.js');
 const { askReplyReason } = require('../lib/askreply.js');
 const fs = require('node:fs');
 const hookusage = require('../lib/hookusage.js');
@@ -86,8 +90,23 @@ function main(raw) {
         if (!same) phone.append(root, sid, { role: 'assistant', text: reply, at: now });
         phone.writeBackground(root, sid, payload.background_tasks, now);
     } catch (e) { /* housekeeping */ }
-    if (payload.stop_hook_active !== true) {
-        let reason = refusal(mine, payload.transcript_path);
+    if (inHandover(mine)) {
+        let reason = null;
+        try { reason = refusal(mine, payload.transcript_path, sid); } catch (e) { /* let it through */ }
+        if (reason) {
+            const cwd = typeof payload.cwd === 'string' && payload.cwd ? payload.cwd : root;
+            const step = nudgeStep(mine.nudge, mine.stage, headAt(cwd) || '');
+            try { registry.update(root, sid, (d) => { d.nudge = step.nudge; }); } catch (e) { /* housekeeping */ }
+            if (!step.release) {
+                process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+                intercept('idle-stage', 'block', { digest: reason });
+                return;
+            }
+            try { registry.addStuck(root, sid, { why: NUDGE_WHY, by: 'stop' }); } catch (e) { /* housekeeping */ }
+            intercept('idle-stage', 'queued', { digest: NUDGE_WHY });
+        }
+    } else if (payload.stop_hook_active !== true) {
+        let reason = refusal(mine, payload.transcript_path, sid);
         let rule = reason ? 'idle-stage' : null;
         // judge-12: a turn that filed a judgement reports it in record's block.
         if (!reason) {
