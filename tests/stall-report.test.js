@@ -148,3 +148,90 @@ test('a record with no cpu, mem or uptime prints 無資料, and a bad line is sk
     assert.match(out.text, /^略過 1 行無法解析的紀錄$/m);
     assert.equal(out.text.includes('NaN'), false);
 });
+
+test('a dir that exists but is not a directory throws instead of reading as no snapshots', () => {
+    const file = path.join(tmp('fankeel-stall-report-'), 'not-a-dir');
+    fs.writeFileSync(file, 'x');
+    assert.throws(() => report({ dir: file, sinceMs: 2 * HOUR, now: NOW }), { code: 'ENOTDIR' });
+});
+
+function section(text, name) {
+    const start = text.indexOf('\n## ' + name + '\n');
+    assert.ok(start >= 0, 'section ' + name);
+    const rest = text.slice(start + 1);
+    const next = rest.indexOf('\n## ');
+    return next < 0 ? rest : rest.slice(0, next);
+}
+
+function pair(dir) {
+    const calm = rec(NOW - 6 * HOUR, 12.3, {
+        top: [P(10, 'msedge.exe', 10), P(20, 'OneDrive.exe', 1)],
+        fankeel: fk({ station: { count: 1, oldest: NOW - 30 * HOUR } }, 2, 0),
+    });
+    const hot = rec(NOW - 10 * MIN, 91.4, {
+        alert: true,
+        top: [
+            P(20, 'OneDrive.exe', 45, 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe /background'),
+            P(10, 'msedge.exe', 20),
+            P(11, 'msedge.exe', 10),
+            P(30, 'node.exe', 5, 'node F:/p/scripts/tune.js serve'),
+        ],
+        fankeel: fk({
+            station: { count: 1, oldest: NOW - 30 * HOUR },
+            'tune serve': { count: 3, oldest: NOW - 5 * HOUR },
+        }, 14, 0),
+        gitMs: null,
+        gitTimeout: true,
+        netMs: 2400,
+        remote: { chromoting: { running: true, connection: 'relay', port3478: true }, rustdesk: false, rdp: false },
+    });
+    write(dir, [calm, hot]);
+    return { calm, hot };
+}
+
+test('the process whose cpu rose most over the baseline ranks first; fankeel categories are listed apart', () => {
+    const dir = tmp('fankeel-stall-report-');
+    pair(dir);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const ranked = section(out.text, '程序').split('\n').filter((l) => /^\d+\. /.test(l));
+    assert.match(ranked[0], /^1\. OneDrive\.exe \+44%（卡頓時 45%，基線 1%；pid 20）$/);
+    assert.match(ranked[1], /^2\. msedge\.exe \+20%（卡頓時 30%，基線 10%；pid 10, 11）$/);
+    assert.match(ranked[2], /^3\. node\.exe \+5%（卡頓時 5%，基線 不在前幾名；pid 30）$/);
+    assert.equal(section(out.text, '程序').includes('tune serve：'), false);
+    const mine = section(out.text, 'fankeel 留下的東西');
+    assert.match(mine, /^- tune serve：3 個（基線 0），最老的從 2026-11-15T07:00:00\.000Z 開始$/m);
+    assert.match(mine, /^- \.claude\/worktrees\/agent-\* worktree：14 個（基線 2）$/m);
+    assert.equal(mine.includes('station：'), false, 'station did not grow');
+});
+
+test('sections run in the design\'s order, 建議 is last and names each process or setting', () => {
+    const dir = tmp('fankeel-stall-report-');
+    pair(dir);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    const order = ['程序', 'fankeel 留下的東西', 'git', '網路', '遠端桌面', '建議']
+        .map((name) => out.text.indexOf('\n## ' + name + '\n'));
+    assert.ok(order.every((at) => at > 0), 'every section present');
+    assert.deepEqual([...order].sort((a, b) => a - b), order, 'in the design\'s order');
+    assert.match(section(out.text, 'git'), /逾時/);
+    assert.match(section(out.text, '網路'), /2400 ms（基線 30 ms），超過 2000 ms/);
+    assert.match(section(out.text, '遠端桌面'), /relay/);
+    const advice = section(out.text, '建議');
+    assert.match(advice, /OneDrive\.exe（pid 20）/);
+    assert.match(advice, /tune\.js serve/);
+    assert.match(advice, /C:\\work\\repo/);
+    assert.match(advice, /3478/);
+    for (const line of advice.split('\n').filter((l) => l.startsWith('- '))) {
+        assert.match(line, /：/, 'each item says what it touches, then its effect: ' + line);
+    }
+    assert.equal(out.text.trimEnd().split('\n').pop(), '以上建議都沒有執行；要做哪一條，請在對話裡明確說，一次一條。');
+});
+
+test('nothing worse than the baseline leaves no advice', () => {
+    const dir = tmp('fankeel-stall-report-');
+    const top = [P(10, 'msedge.exe', 4)];
+    write(dir, [rec(NOW - 90 * MIN, 10, { top }), rec(NOW - 20 * MIN, 10, { top })]);
+    const out = report({ dir, sinceMs: 2 * HOUR, now: NOW });
+    assert.match(section(out.text, '程序'), /沒有程序的 CPU 比基線多/);
+    assert.match(section(out.text, 'fankeel 留下的東西'), /沒有比基線多的類別/);
+    assert.match(section(out.text, '建議'), /^- 沒有要動的程序或設定：這筆快照沒有比基線差的項目。$/m);
+});
