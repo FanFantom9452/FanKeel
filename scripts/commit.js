@@ -145,10 +145,28 @@ const REMOVE_RETRY_MS = 1000;
 function sleepMs(ms) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
+// design 2026-11-16-branch-gap §5: an implementer that detached HEAD leaves symbolic-ref no
+// name, and its `worktree-agent-<x>` branch stayed behind every landed block. Agent isolation
+// puts that branch in `.claude/worktrees/agent-<x>` — observed, not promised — so the branch
+// is deleted only when it exists and `git cherry HEAD` in `top` (the tree the block was just
+// picked onto; scripts/residue.js sweep's test) prints no `+` line. Null: nothing to say.
+function agentBranch(top, wt, run, oneLine) {
+    const m = /^agent-(.+)$/.exec(path.basename(wt));
+    if (!m) return null;
+    const name = 'worktree-agent-' + m[1];
+    if (run(top, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + name]).status !== 0) return null;
+    const cherry = run(top, ['cherry', 'HEAD', name]);
+    if (cherry.status !== 0 || cherry.stdout.split(/\r?\n/).some((l) => l.startsWith('+'))) {
+        return name + ' — holds commits HEAD lacks';
+    }
+    const gone = run(top, ['branch', '-D', name]);
+    if (gone.status !== 0) return name + ' — git branch -D failed: ' + oneLine(gone.stderr);
+    return null;
+}
 // A `worktree <path>` block: commit its paths in that worktree with `commit -o`,
 // then cherry-pick the commit onto this repository's HEAD. A conflict is
 // aborted, so HEAD and the working tree are as they were, and the worktree is
-// kept for the task's re-dispatch. On success the worktree and its branch go;
+// kept for the task's re-dispatch. On success the worktree and its branch go (a detached one's branch through agentBranch);
 // untracked scratch is cleaned first, so only a tracked edit outside the block —
 // or a remove Windows refuses twice — keeps the worktree, and that is said.
 // `lockRetry` is main's (r, again, g, dir) → { r, note }: a stale index.lock in the worktree's
@@ -214,9 +232,12 @@ function landWorktree(top, block, run, oneLine, lockRetry = (r) => ({ r, note: '
     if (fs.existsSync(wt)) {
         try { fs.rmSync(wt, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* said below */ }
     }
-    if (branch.status === 0 && branch.stdout.trim()) run(top, ['branch', '-D', branch.stdout.trim()]);
-    if (fs.existsSync(wt)) return { kept: block.worktree + ' — unregistered, but its directory is still on disk' };
-    return {};
+    const named = branch.status === 0 ? branch.stdout.trim() : '';
+    if (named) run(top, ['branch', '-D', named]);
+    const branchKept = named ? null : agentBranch(top, wt, run, oneLine);
+    const res = branchKept ? { branchKept } : {};
+    if (fs.existsSync(wt)) return Object.assign(res, { kept: block.worktree + ' — unregistered, but its directory is still on disk' });
+    return res;
 }
 
 // commit-2's check, shared with scripts/land.js: null when `commit.format` is
@@ -453,6 +474,7 @@ function main(argv, cwd, opts = {}) {
             if (removedLine) out.push(removedLine);
             if (seen.length) out.push('sensitive: ' + sensitive.listed(seen));
             if (r.kept) out.push('kept ' + r.kept);
+            if (r.branchKept) out.push('kept ' + r.branchKept);
             continue;
         }
         // Read before `add`: `add` restages `paths` at their current working-tree content, which
