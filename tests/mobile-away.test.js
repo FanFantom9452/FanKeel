@@ -77,3 +77,19 @@ test('expanded, the away block has a second sm-away line saying the stuck', () =
     const plain = P.screen(home([task()]), P.parseRoute('#/'), NOW, Object.assign({}, APP, { open: { 'sc:aaaaaaaa-1': true } }));
     assert.equal((plain.match(/class="sm-away"/g) || []).length, 1, 'no stuck: the one line as before');
 });
+
+test('a 4000-char run and a long why reach the row clipped to 120 with an ellipsis', () => {
+    const run = '/' + 'a'.repeat(3999);
+    const got = station.awayFieldsOf({ handoverAt: HANDED, stuck: [{ at: HANDED, why: 'w'.repeat(500), run, by: 'model' }] }).stuck[0];
+    assert.equal(got.run, '/' + 'a'.repeat(118) + '…');
+    assert.equal(got.why, 'w'.repeat(119) + '…');
+    const edge = station.awayFieldsOf({ stuck: [{ at: HANDED, why: 'x'.repeat(120), run: 'git status', by: 'model' }] }).stuck[0];
+    assert.deepEqual(edge, { why: 'x'.repeat(120), run: 'git status' }, 'at the limit: no ellipsis');
+});
+
+test('the stuck text is HTML-escaped in the card', () => {
+    const away = { since: NOW - 40 * 60e3, minutes: 40, preanswered: [], stopped: null, stuck: { why: '<b>x</b>', run: null, more: 0 } };
+    const html = P.screen(home([task({ away })]), P.parseRoute('#/'), NOW, Object.assign({}, APP, { open: { 'sc:aaaaaaaa-1': true } }));
+    assert.match(html, /&lt;b&gt;x/);
+    assert.doesNotMatch(html, /<b>x/);
+});
