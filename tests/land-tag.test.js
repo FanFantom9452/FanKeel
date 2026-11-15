@@ -70,6 +70,8 @@ test('--name tags under that name and refuses one already taken @slow', () => {
     assert.deepEqual(tag(dir, '--name', 'before-theme'), { text: 'land.js: tag before-theme already exists', code: 1 });
     assert.equal(git(dir, 'tag', '-l'), 'before-theme');
     assert.equal(land.main(['tag', '--name', '--session', A, '--root', dir]).code, 2);
+    assert.equal(land.main(['tag', '--session', A, '--root', dir, '--name']).code, 2);
+    assert.equal(git(dir, 'tag', '-l'), 'before-theme');
 });
 
 test('tag off the base branch refuses and tags nothing @slow', () => {
