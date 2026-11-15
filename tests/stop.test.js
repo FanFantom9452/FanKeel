@@ -211,3 +211,22 @@ test('hook: not handed over, stop_hook_active true still goes through (idle-stag
   const p = handedProject({ preanswer: undefined, handoverAt: undefined });
   assert.equal(fireStop(p, true), '');
 });
+
+test('an unseen stuck on a session not handed over still gets the ordinary idle-stage text', () => {
+  const stuck = { at: '2026-11-16T02:00:00.000Z', why: 'no listed change', run: 'node x.js', by: 'model' };
+  assert.match(refusal({ ...ACTIVE, stuck: [stuck] }, idle(), 'sid-1'), /build is open/);
+});
+
+test('hook: handed over with a background task in the transcript lets the stop through untouched', () => {
+  const p = handedProject();
+  fs.writeFileSync(p.tp, [user('go'), bg('toolu_hb'), user([{ type: 'tool_result', tool_use_id: 'toolu_hb', content: 'Command running in background' }])]
+    .map((e) => JSON.stringify(e)).join('\n') + '\n');
+  assert.equal(fireStop(p, true), '');
+  assert.equal(record(p).nudge, undefined);
+});
+
+test('hook: handed over with awayAt set lets the stop through untouched', () => {
+  const p = handedProject({ awayAt: Date.now() });
+  assert.equal(fireStop(p, true), '');
+  assert.equal(record(p).nudge, undefined);
+});
