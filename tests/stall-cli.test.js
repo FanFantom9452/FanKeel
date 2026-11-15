@@ -88,6 +88,18 @@ test('report prints the path report() wrote; --since reaches report() in ms, 2h 
     assert.equal(seen.length, 2);
 });
 
+test('report --since with a zero span (0m, 0h, 0d) exits 2 with the format message and never calls report()', async () => {
+    const seen = [];
+    const report = (opts) => { seen.push(opts); return { file: 'x', text: '' }; };
+    for (const since of ['0m', '0h', '0d']) {
+        const r = await call(['report', '--since', since], { report });
+        assert.equal(r.code, 2, since);
+        assert.match(r.err, /--since is <n>m, <n>h or <n>d/);
+        assert.equal(r.out, '');
+    }
+    assert.equal(seen.length, 0);
+});
+
 test('report with no snapshot and no watchdog: no snapshots line, watch status, then install: for FANKEEL_STALL_PLATFORM', async () => {
     const asked = [];
     const r = await withPlatform('darwin', () => call(['report'], {

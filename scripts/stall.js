@@ -22,10 +22,13 @@ const ACTIONS = ['install', 'uninstall', 'status'];
 const NOT_INSTALLED = 'watch: not installed';
 const USAGE = 'usage: stall.js snap [--repo <dir>] | report [--since 2h] | watch install|uninstall|status [--dry-run]\n';
 
-// `<n>m`, `<n>h` or `<n>d` in milliseconds; null for anything else.
+// `<n>m`, `<n>h` or `<n>d` in milliseconds; null for anything else. A zero
+// span is null too: lib/stall-report.js reads sinceMs <= 0 as 2h, which the
+// empty line would misreport as "the last 0h".
 function sinceMs(s) {
     const m = /^(\d+)([mhd])$/.exec(String(s).trim());
-    return m ? Number(m[1]) * UNIT[m[2]] : null;
+    const ms = m ? Number(m[1]) * UNIT[m[2]] : 0;
+    return ms > 0 ? ms : null;
 }
 
 // Each module is required on its first call, so `watch` never loads the
