@@ -31,7 +31,7 @@ const CAPS = {
     'fankeel-upgrade': 2100,
     'fankeel-phone': 1000,
     'fankeel-station': 1600,
-    'fankeel-stall': 2200, // new skill, measured about 2148 B (11-15 stall-watch)
+    'fankeel-stall': 2300, // new skill, measured about 2218 B with the how-many sentence (11-15 stall-watch)
 };
 
 test('input-check --skills lists every stage skill with its size', () => {

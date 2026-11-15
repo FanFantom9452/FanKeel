@@ -25,7 +25,8 @@ changes nothing on the machine by itself.
    the report's path, the `<YYYY-MM-DD>.jsonl` snapshot files beside it, and
    the question *which three processes or causes most likely made this
    machine stall, each with the report or snapshot line that shows it*. It
-   returns three culprits, one evidence line each.
+   returns three culprits, one evidence line each. Say how many and on which
+   model in the answer: one reader, sonnet.
 4. Send the report file with `SendUserFile`; where that tool is not offered,
    give its path instead. In the chat write only the watchdog line from
    step 1 when there is one, the three culprits, one line each, and the
