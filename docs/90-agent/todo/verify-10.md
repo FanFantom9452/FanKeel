@@ -1,18 +1,15 @@
 ---
 label: verify
-title: 專案 lint｜verify 前先跑
-description: 現在：fankeel 不檢查使用者專案自己的程式碼規則，只有 commit.format 與敏感字表。缺什麼：profile 宣告一條專案 lint 指令，verify 在 reviewer 之前跑。不補會怎樣：專案禁用的寫法只能靠 reviewer 的模型判斷擋。
-state: watch
-link: skills/fankeel-verify/SKILL.md
-group: 專案 lint 的開放條件
-timing: if: 第一次有專案自訂的程式碼規則（禁用寫法、目錄分離）漏過 reviewer、到 land 後才被發現而重做
-stamp: 2026-11-13
+title: 專案 lint｜併入任務交件聯鎖
+description: 現在：build 的每個任務不跑專案自己的檢查，Trovara 三次到 verify 才發現 tsc、eslint、ruff 沒過，退回 build 重做。 缺什麼：.fankeel/suite.json 的 task 層，每任務提交後跑、起點就紅的不准變多，沒通過時 ledger.js complete 拒絕標完成。 不補會怎樣：專案禁用的寫法與型別錯誤要等 verify 或 reviewer 的模型判斷才擋，每次退回整段 build。
+state: ready
+link: lib/suite.js
 ---
 
 來源：docs/90-agent/judgements/2026-11-13-ai-engineer-summit-2026.md:204,267。研討會 SpaceX SI「逆信任金字塔」第一層：用確定性的硬規則（例：禁用某寫法、目錄強制分離）先擋，模型後判。判官原判「交給各專案自己的 linter」，但這是「交給外部工具」型的判定；依使用者 2026-11-09 定的長期方向（fankeel 長成整套工具），2026-11-13 使用者要求記成待辦。
 
-做法（判官給的形狀）：profile 新增一個鍵（例 verify.lint），值是一條專案自己的 lint 指令；verify 站在派對手審查員之前跑它，非零結束就把輸出列進 brief，不讓 reviewer 重判同一件事。fankeel 不內建規則、不加依賴，只負責「在對的時機跑、把結果交給對的人」。
+2026-11-16 由 watch 轉 ready，併入 task-20261115T200411（參照 Lauren Tan〈All Code Is Slop〉的任務）。原本的觸發條件「漏過 reviewer、到 land 後才被發現而重做」沒有一字不差地發生：Trovara 的三次（task-20261110T005523 tsc 17 個錯、task-20261108T182406 react-refresh 規則、task-20261101T081750 ruff 新增違規）都在 verify 被抓到，退回 build 重做，不是 land 之後。判決 docs/90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md 認為這已是同一種代價，設計定稿時一併轉入。
 
-為何是 watch：目前沒有痛點紀錄（沒有一次因專案規則漏網而重做的事故）。出現第一次就轉 ready。2026-10-29 nightly 判決同型的 fankeel stays out 寫在整套方向之前，重開時一併重看。
+形狀也改了：不是 profile 的 verify.lint 一個鍵、只在 verify 跑，而是 .fankeel/suite.json 的 task 層（條目 {dir, run}，可多目錄多指令），build 開頭記基準，每個任務提交後、派 reviewer 之前跑 suite.js --task；紅、起點就紅卻變多、或新增擋級的跳過檢查註解，就不派 reviewer、退回 implementer，ledger.js complete 拒絕標完成。verify 的 Always run 在有宣告時改讀這一層。
 
-完成條件：在一個設了 verify.lint 的測試專案裡，植入一個違規檔，verify 的 brief 必須在 reviewer 被派出之前就列出該 lint 的失敗輸出並指出檔名；未設 verify.lint 的專案，verify 的行為與現在逐字相同（既有 verify 測試全綠）。
+完成條件：暫存 repo 宣告一條會非零結束的 task 檢查時，ledger.js complete 對改到檔的 range 非零結束並印出該條與該跑的指令（設計成功條件 1）；沒宣告 task 層的專案，tests/suite-tiers.test.js 與 tests/ledger-render.test.js 一字不改仍綠（成功條件 6）；Trovara 一個讓 tsc -b 出錯的任務在 build 標不了完成、reviewer 沒被派（成功條件 7(a)）。
