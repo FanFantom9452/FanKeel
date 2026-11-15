@@ -34,6 +34,8 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `land.integration` | 收尾時怎麼整合：merge、pr 或 keep | `merge`、`pr`、`keep` | `merge` |
 | `land.push` | 收尾時要不要 push | `true`、`false` | `false` |
 | `land.archivePlan` | 計畫落地後的處置：true 直接封存，false 收尾時先問再封存，cited 依誰還引用它刪或封存；預設未設（先問） | `true`、`false`、`cited` | `true` |
+| `branch.limit` | 不在基底分支上的工作線，離開幾天或領先幾筆就算太久：land 時超過且有沒推的 commit 就問要不要推所有遠端；branch.theme 宣告過的主題線改看到期日 | `<天>d,<筆>`，例如 `3d,100`，先到先算；內建 `3d,100` | 不設，維持內建 |
+| `branch.theme` | 刻意開的主題線，與預計回基底分支的日子：起跑在這些分支上不問切回，land 只在過了到期日才問推送 | 逗號分隔的 `<分支>@<YYYY-MM-DD>`，例如 `feat/role-workbench@2026-11-30` | 不設 |
 | `class.default` | 起任務沒指定類別時的預設（spike／bounded／architectural） | `spike`、`bounded`、`architectural` | 不設 |
 | `guard` | 別的 session 佔了檔案時：ask 問、deny 擋、off 只警告 | `ask`、`deny`、`off`；內建 `ask` | `ask` |
 | `dispatch.floor` | 派給實作者與 reader 的最低模型；architectural 類的任務自動抬到至少 `opus`、effort `high` | `sonnet`、`opus`、`fable`、`haiku`；內建 `sonnet` | 不設，維持內建 |

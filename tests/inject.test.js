@@ -519,7 +519,7 @@ test('a project profile reaches the injected rules, never a line of its own', ()
   fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'land.integration': 'merge', 'land.push': false }) + '\n');
   const ctx = context(run({ session_id: MINE, cwd: root }));
   assert.doesNotMatch(ctx, /^profile:/m);
-  assert.match(ctx, /Integration — profile: land merge, no push — do that, say so, skip the menu\./);
+  assert.match(ctx, /Integration — profile: land merge, no push — do that, say so, skip the menu, except off the base branch with no worktree: ask\./);
 });
 
 // The hook, spawned without blocking this process: a station this test serves

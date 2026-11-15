@@ -575,8 +575,9 @@ test('no stage’s rules cost more than a readable preamble', (t) => {
     const out = outs.reduce((a, b) => (sizeAtReference(b) > sizeAtReference(a) ? b : a));
     const size = sizeAtReference(out);
     t.diagnostic(stage.padEnd(7) + size + ' chars at a ' + REFERENCE_ROOT + '-char root  (' + out.length + ' here)');
-    // raised by the considerations row (11-06 patrol)
-    assert.ok(size < (stage === 'survey' ? 2660 : 2640), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
+    // raised by the considerations row (11-06 patrol); land's rule gained the
+    // ", except off the base branch with no worktree: ask" tail (branch-gap)
+    assert.ok(size < (stage === 'survey' ? 2660 : 2670), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
     assert.ok(!/fankeel-judge/.test(out), stage + ' injection still names fankeel-judge');
     assert.ok(!/fankeel-judge/.test(rulesFor(stage).join(' ')), stage + ' rules still name fankeel-judge');
     if (stage === 'survey') assert.match(rulesFor('survey').join(' '), /one workflow, every path:line checked/,
@@ -707,7 +708,7 @@ test('the profile reaches the rules, and never a line of its own', () => {
   const profile = { values: { 'land.integration': 'merge', 'land.push': false, guard: 'ask' }, sources: { 'land.integration': 'project', 'land.push': 'project', guard: 'builtin' }, unreadable: [] };
   const out = render({ mine: entry(MINE, { stage: 'land' }), others: [], now: NOW, profile });
   assert.doesNotMatch(out, /^profile:/m);
-  assert.match(out, /Integration — profile: land merge, no push — do that, say so, skip the menu\./);
+  assert.match(out, /Integration — profile: land merge, no push — do that, say so, skip the menu, except off the base branch with no worktree: ask\./);
   const none = render({ mine: entry(MINE, { stage: 'land' }), others: [], now: NOW });
   assert.doesNotMatch(none, /^profile:/m);
   assert.match(none, /Integration — no land answer in the profile: open the menu\./);
