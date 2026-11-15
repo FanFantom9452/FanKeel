@@ -719,6 +719,24 @@ function cmdStart(root, opts) {
         }
     }
 
+    // §4 of docs/90-agent/plans/2026-11-16-branch-gap-design.md: a task on the
+    // main tree starts knowing which branch it is on and how far that is from
+    // base. A branch declared in branch.theme is a theme line on purpose, so it
+    // gets the distance line and no question.
+    const branchLines = [];
+    if (!data.worktree) {
+        const branchgap = require('../lib/branchgap.js');
+        const g = branchgap.gap(projectRootFor(root, opts));
+        if (g) {
+            data.branch = { name: g.branch, base: g.base, ahead: g.ahead, behind: g.behind };
+            branchLines.push(branchgap.line(g));
+            const themes = profile.parseBranchTheme(prof.values['branch.theme'] == null ? null : String(prof.values['branch.theme'])) || [];
+            if (g.branch && g.base && g.branch !== g.base && !themes.some((t) => t.branch === g.branch)) {
+                branchLines.push('ask: 切回 ' + g.base + ' 或疊在 ' + g.branch + ' 上');
+            }
+        }
+    }
+
     // `replace` rather than `update`: this record was built from scratch a few
     // lines up, so there is nothing of anyone else's in the file to preserve.
     // What the lock buys is that a hook firing on the prompt that ran this
@@ -763,6 +781,7 @@ function cmdStart(root, opts) {
     const hint = modelHint(route);
     if (hint) lines.push(hint);
     lines.push(effortHint(data.class || classForRoute(route), data.stage));
+    for (const l of branchLines) lines.push(l);
     lines.push('');
     for (const line of describe(root, id, data)) lines.push('  ' + line);
     if (worktreeNote) lines.push('  ' + worktreeNote);
@@ -1264,11 +1283,45 @@ function valuesOfRecord(root, data, opts) {
     return profile.read(projectRoot, data.configDir || claudeDir(opts)).values;
 }
 
-// The project a profile belongs to: the registry root, or the directory
-// `--project` names under it, resolved the way the docs lookup resolves it.
+// The project a profile belongs to: the directory `--project` names under the
+// registry root, resolved the way the docs lookup resolves it; with no
+// `--project`, the repository the working directory is in when that repository
+// sits under the root and already has a profile (§7 of
+// docs/90-agent/plans/2026-11-16-branch-gap-design.md); else the root itself.
 function projectRootFor(root, opts) {
+    if (!opts.project) {
+        const here = cwdRepo(root);
+        if (here) return here;
+    }
     const roots = docs.projectRootsFor(root, opts.project ? [opts.project] : [], docs.warnOnce);
     return roots[0] || root;
+}
+
+// The cwd's repository, or null: a linked worktree answers with its main
+// checkout (the directory holding its common `.git`), so a Claude worktree
+// under the root never reads the tracked copy of profile.json inside it. Only
+// a repository strictly under `root` with `.fankeel/profile.json` counts; the
+// root itself is null, so the old answer stands there. Measured once per process.
+const cwdRepoSeen = new Map();
+function cwdRepo(root) {
+    if (cwdRepoSeen.has(root)) return cwdRepoSeen.get(root);
+    const git = (args) => {
+        try { return execFileSync('git', args, { windowsHide: true, cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
+    };
+    let found = null;
+    const top = git(['rev-parse', '--show-toplevel']);
+    if (top) {
+        const common = git(['rev-parse', '--git-common-dir']);
+        const abs = common ? path.resolve(process.cwd(), common) : null;
+        const repo = abs && path.basename(abs) === '.git' ? path.dirname(abs) : top;
+        try {
+            const dir = fs.realpathSync.native(repo);
+            const rel = path.relative(fs.realpathSync.native(root), dir);
+            if (rel && !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(profile.projectFile(dir))) found = dir;
+        } catch (e) { found = null; }
+    }
+    cwdRepoSeen.set(root, found);
+    return found;
 }
 
 // `git worktree add -b fk/<id8> .fankeel/worktrees/<id8>` in the project's
