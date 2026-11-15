@@ -1,11 +1,11 @@
 ---
 status: design-intent
 task: task-20261115T170642
-judgement: docs/90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md
-survey: docs/90-agent/records/task-20261115T170642/survey-2.md
 ---
 
 # 分支離 main 多遠：量、說實話、問（design）
+
+來源：判官 docs/90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md；survey docs/90-agent/records/task-20261115T170642/survey-2.md。
 
 一句話：新增一個量距離的 `lib/branchgap.js`，land、start、station 都讀它；
 land 在「沒 worktree、不在基底分支」時不再記 `merge`，一律問併回或留；
