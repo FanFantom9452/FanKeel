@@ -1,0 +1,1 @@
+- 200 transcripts 11-04..11-15: 3404 background starts, 2313 await.js, tune.js serve 90 with 0 TaskStop, station 190 with 1 — C:/Users/user/.claude/projects/F--ymlab-fankeel/1452cf01-6856-4dc9-a1d7-2ba349b40338.jsonl:65 @ 1507065d7 [survey]
