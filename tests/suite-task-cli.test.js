@@ -159,3 +159,20 @@ test('no task tier, nothing to run, and usage errors exit 2', () => {
   const cli = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'suite.js'), '--task', 'HEAD', '--n', '1', ...args(r, root)], { encoding: 'utf8', windowsHide: true });
   assert.equal(cli.status, 2, cli.stdout + cli.stderr);
 });
+
+// lib/lenses.js counts a removed check config as touched; the task's Delete line names it like Modify does.
+function removalRange(named) {
+  const r = repo([{ dir: 'api', run: OK }], ['api'], { 'tsconfig.json': '{}\n' });
+  if (named) fs.writeFileSync(r.plan, PLAN.replace('\n\n**Dispatch', '\n- Delete: `tsconfig.json`\n\n**Dispatch'));
+  const g = (...a) => execFileSync('git', a, { cwd: r.dir, encoding: 'utf8' });
+  g('rm', '-q', 'tsconfig.json');
+  g('commit', '-q', '--no-verify', '-m', 'rm');
+  return check(r, tmp('fankeel-taskroot-'), r.base + '..' + g('rev-parse', 'HEAD').trim());
+}
+
+test('a removed settings file the task names under Delete is no config block; the same removal unnamed is', () => {
+  const named = removalRange(true);
+  assert.doesNotMatch(named.text, /tsconfig\.json/, named.text);
+  const unnamed = removalRange(false);
+  assert.match(unnamed.text, /block tsconfig\.json:\d+ config/, unnamed.text);
+});

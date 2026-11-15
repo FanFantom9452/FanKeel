@@ -461,11 +461,11 @@ function taskBaseline(values) {
     return { text: lines.concat(['task-check baseline: ' + entries.length + ' entries at ' + (sha ? sha.slice(0, 8) : 'no repo')]).join('\n'), ok: true };
 }
 
-// The paths the plan's Task <n> names under Modify and Test, `:a-b` dropped:
+// The paths the plan's Task <n> names under Modify, Test and Delete, `:a-b` dropped:
 // a check's settings file among them is no `config` block (做法 5). null with no such task.
 function namedFor(planText, n) {
     const t = parsePlan(planText).tasks.find((x) => x.n === n);
-    return t ? t.modify.concat(t.test).map((p) => p.replace(/:\d+-\d+$/, '')) : null;
+    return t ? t.modify.concat(t.test, t.delete).map((p) => p.replace(/:\d+-\d+$/, '')) : null;
 }
 
 const blockLine = (h) => 'block ' + h.file + ':' + h.line + ' ' + h.kind + ' ' + (h.rule || '-') + ' — ' + (h.reason || '-');
