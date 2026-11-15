@@ -620,6 +620,43 @@ test('paneParts draws the route ring when the main row closes the task block, an
     }
 });
 
+test('paneParts with route rows and no route head draws the last run of them as the ring, and keeps the rows before and after as rows', async () => {
+    const { paneParts } = await load('pane-svg');
+    const blank = { block: 'task', segs: [] };
+    const title = { block: 'task', segs: [{ text: '▌' }, { text: 'build the thing' }] };
+    const later = { block: 'task', segs: [{ text: '▌' }, { text: 'next: run the tests' }] };
+    const rows = [
+        blank, title,
+        { block: 'task', segs: [{ text: '▌' }, { text: 'survey' }, { text: ' › ' }, { text: 'design' }] },
+        { block: 'task', segs: [{ text: '▌' }, { text: 'plan' }, { text: ' › ' }, { text: 'build' }] },
+        later,
+    ];
+    const parts = paneParts({ id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW }, rows);
+    assert.equal(parts.length, 3);
+    assert.deepEqual(parts[0], { rows: [blank, title] });
+    assert.equal(parts[1].alt, 'survey › design\nplan › build');
+    assert.match(parts[1].source, /<g class="ro-still" display="none">/);
+    assert.deepEqual(parts[2], { rows: [later] });
+});
+
+test('paneParts on a folded route draws no ring, only its head, and keeps the main row under it as rows', async () => {
+    const { paneParts } = await load('pane-svg');
+    const { statusRows } = await load('pane-status');
+    const main = { model: 'opus 5.5', effort: 'medium', spend: { peak: 78000, usd: 0.5, written: 1000 } };
+    const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, main, folded: { route: true } };
+    const rows = statusRows(input);
+    for (const client of [false, true]) {
+        const parts = paneParts(input, rows, { client });
+        assert.ok(!parts.some((p) => 'source' in p && /ro-still/.test(p.source)), `client ${client}: a folded route drew its ring`);
+        const kept = parts.filter((p) => 'rows' in p).flatMap((p) => p.rows).map((r) => r.segs.map((seg) => seg.text).join(''));
+        const head = client ? parts.findIndex((p) => p.id === 'fold-route') : -1;
+        if (client) assert.ok(head >= 0 && 'source' in parts[head], 'client true: no route head Svg');
+        else assert.ok(kept.some((t) => t.includes('▸') && t.includes('4/6 build')), 'client false: no folded route head row');
+        assert.ok(kept.some((t) => /主對話 · opus 5\.5/.test(t)), `client ${client}: the main row is gone`);
+        assert.ok(!kept.some((t) => t.includes('survey')), `client ${client}: a route row was drawn`);
+    }
+});
+
 test('the band Svg ctx follows the TokenBar tier of the window', async () => {
     const { bandRow2Svg } = await load('pane-svg');
     const row = (ctx) => bandRow2Svg(bandInput({ context: ctx, limits: [], others: [] }));
@@ -932,6 +969,14 @@ test('the spend head adds up the cards as drawn: $0.50 and $0.33 head $0.83, not
     assert.ok(words(s.source).includes('$0.50') && words(s.source).includes('$0.33'));
     assert.equal(s.head, '已知 $0.83');
     assert.match(s.alt, /^花費 已知 \$0\.83：/);
+});
+
+test('the spend head adds up the dollars the cards print: $0.015 and $0.105 print $0.01 and $0.10 and head $0.11', async () => {
+    const { spendSvg } = await load('pane-svg');
+    const cats = { main: { usd: 0.015, share: 13, reports: 0 }, foreground: null, background: { usd: 0.105, share: 87, reports: 0 }, workflow: null, total: 0.12 };
+    const s = spendSvg(cats, 41);
+    assert.ok(words(s.source).includes('$0.01') && words(s.source).includes('$0.10'));
+    assert.equal(s.head, '已知 $0.11');
 });
 
 test('in both languages the pills take two rows, and tabAt finds each tab across its own pill, not a sixth of the bar', async () => {

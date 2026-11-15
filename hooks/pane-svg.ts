@@ -801,7 +801,8 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: 
     y += rh + GAP
   }
   // The head's total is the cards' dollars added up as drawn, so $0.50 and $0.33 head $0.83, never the unrounded $0.84.
-  const shown = known.reduce((n, [k]) => n + Math.round((cats[k] as SpendCat).usd * 100), 0) / 100
+  // The cents come from usd()'s own toFixed: Math.round(0.015 * 100) is 2 where the card prints $0.01.
+  const shown = known.reduce((n, [k]) => n + Math.round(Number((cats[k] as SpendCat).usd.toFixed(2)) * 100), 0) / 100
   const head = known.length < SPEND_KEYS.length ? say(lang, 'spend.known', { t: usd(shown) }) : usd(shown)
   return { source: svgDoc(W, y - GAP, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head }
 }
