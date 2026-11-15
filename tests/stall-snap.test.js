@@ -47,6 +47,10 @@ function fake(over) {
         sample: async () => rows(),
         git: async () => ({ ms: 120 }),
         net: async () => 35,
+        nodeProcs: () => [],
+        roots: () => [],
+        worktrees: async () => [],
+        tmpdirs: () => [],
         ...over,
     };
 }
@@ -244,4 +248,105 @@ test('win32 reads both listings from one PowerShell and never ranks pid 0', asyn
     assert.match(seen[0][1], /Start-Sleep -Milliseconds 2000/);
     assert.ok(seen[0][1].includes('($t2 + $t3 - $t1) / 2'), 'ms runs from mid-query to mid-query');
     assert.deepEqual(rec.top.map((x) => [x.pid, x.name, x.cpu, x.cmd]), [[4, 'node.exe', 50, 'node.exe C:\\x\\a.js']]);
+});
+
+test('a file the cap cannot delete does not stop the next one from going', async () => {
+    const dir = tmp('fankeel-stall-');
+    fs.mkdirSync(path.join(dir, '2026-11-13.jsonl'));
+    fs.writeFileSync(path.join(dir, '2026-11-14.jsonl'), Buffer.alloc(6 * MIB, '\n'));
+    fs.writeFileSync(path.join(dir, '2026-11-15.jsonl'), Buffer.alloc(15 * MIB, '\n'));
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake() });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['2026-11-13.jsonl', '2026-11-15.jsonl']);
+    assert.ok(rec.errors.some((e) => e.startsWith('prune: ')), rec.errors.join('; '));
+});
+
+test('fankeel counts its own node processes by script, and its worktrees', async () => {
+    const PLUGIN = path.join(__dirname, '..');
+    const base = tmp('fankeel-stall-tree-');
+    const MAIN = path.join(base, 'repo');
+    const TEMP = path.join(base, 'temp');
+    const ROOT = path.join(base, 'proj');
+    for (const d of ['agent-a1', 'agent-b2', 'desk']) fs.mkdirSync(path.join(MAIN, '.claude', 'worktrees', d), { recursive: true });
+    fs.writeFileSync(path.join(MAIN, '.claude', 'worktrees', 'agent-c3.txt'), '');
+    const node = (pid, cmd, ageMin) => ({ pid, ppid: 1, name: 'node.exe', cpuS: 0, mem: MIB, started: AT - ageMin * 60000, cmd });
+    const extra = [
+        node(101, `node "${PLUGIN}/scripts/station.js" serve`, 180),
+        node(102, `node ${PLUGIN}/scripts/station.js serve --port 7801`, 60),
+        node(103, `node ${PLUGIN}/scripts/tune.js serve --root ${ROOT}`, 30),
+        node(104, `node ${ROOT}/tests/fixtures/focus-station.js`, 20),
+        node(105, `node ${PLUGIN}/scripts/await.js --pid 3`, 10),
+        node(106, `node ${PLUGIN}/scripts/suite.js --fast`, 5),
+        node(107, `node ${PLUGIN}/scripts/ledger.js ready`, 2),
+        node(108, `node ${PLUGIN}-dist/scripts/station.js serve`, 400),
+        node(109, 'node C:/elsewhere/app.js', 400),
+        node(process.pid, `node ${PLUGIN}/scripts/stall.js snap`, 0),
+        { ...node(110, `${PLUGIN}/scripts/hook.sh`, 1), name: 'bash' },
+    ];
+    const trees = [MAIN, path.join(TEMP, 'fankeel-ab-pin-x1'), path.join(TEMP, 'fankeel-base-y2'),
+        path.join(MAIN, '.claude', 'worktrees', 'agent-a1'), path.join(base, 'tempish', 'z')];
+    const dir = tmp('fankeel-stall-');
+    const probe = fake({ nodeProcs: undefined, sample: async () => rows(extra), roots: () => [ROOT], worktrees: async () => trees, tmpdirs: () => [TEMP] });
+    const { rec } = await stall.snap({ dir, repo: MAIN, now: AT, probe });
+    const min = (m) => AT - m * 60000;
+    assert.deepEqual(rec.fankeel, {
+        procs: {
+            station: { count: 2, oldest: min(180) },
+            'tune serve': { count: 1, oldest: min(30) },
+            fixture: { count: 1, oldest: min(20) },
+            await: { count: 1, oldest: min(10) },
+            suite: { count: 1, oldest: min(5) },
+            other: { count: 1, oldest: min(2) },
+        },
+        agentWorktrees: 2,
+        tempWorktrees: 2,
+    });
+    assert.deepEqual(rec.errors, []);
+});
+
+test('a failed worktree listing costs tempWorktrees only; a failed process listing costs fankeel', async () => {
+    const dir = tmp('fankeel-stall-');
+    const noTrees = fake({ worktrees: async () => { throw new Error('git worktree list exited 128'); } });
+    const a = (await stall.snap({ dir, repo: dir, now: AT, probe: noTrees })).rec;
+    assert.equal(a.fankeel.tempWorktrees, null);
+    assert.equal(a.fankeel.agentWorktrees, 0);
+    assert.equal(a.fankeel.procs.station.count, 0);
+    assert.ok(a.errors.includes('fankeel.tempWorktrees: git worktree list exited 128'), a.errors.join('; '));
+    const noProcs = fake({ nodeProcs: (p, rows, fail) => { fail('powershell exited 1'); return []; } });
+    const b = (await stall.snap({ dir, repo: dir, now: AT, probe: noProcs })).rec;
+    assert.equal(b.fankeel, null);
+    assert.ok(b.errors.includes('fankeel: powershell exited 1'), b.errors.join('; '));
+});
+
+test('remote: Chromoting, RustDesk and RDP on each platform', async () => {
+    const dir = tmp('fankeel-stall-');
+    const snapOn = async (platform, extra, exec) => (await stall.snap({
+        dir, repo: dir, now: AT, probe: fake({ platform, sample: async () => rows(extra), exec }),
+    })).rec;
+    const linux = await snapOn('linux', [
+        row(201, 0, '/usr/bin/python3 /opt/google/chrome-remote-desktop/chrome-remote-desktop --start'),
+        row(202, 0, '/usr/bin/rustdesk --service'),
+        row(203, 0, '/usr/sbin/xrdp --nodaemon'),
+    ]);
+    assert.deepEqual(linux.remote, { chromoting: { running: true, connection: null, port3478: null }, rustdesk: true, rdp: true });
+    const mac = await snapOn('darwin', [
+        row(301, 0, '/Library/PrivilegedHelperTools/ChromeRemoteDesktopHost.app/Contents/MacOS/remoting_me2me_host'),
+        row(302, 0, '/usr/sbin/xrdp'),
+    ]);
+    assert.deepEqual(mac.remote, { chromoting: { running: true, connection: null, port3478: null }, rustdesk: false, rdp: false });
+    const scripts = [];
+    const winOut = (o) => async (cmd, args) => { scripts.push([cmd, args[3]]); return ok(JSON.stringify(o)); };
+    const host = { pid: 401, ppid: 1, name: 'remoting_host.exe', cpuS: 0, mem: MIB, started: AT - 60000,
+        cmd: '"C:\\Program Files (x86)\\Google\\Chrome Remote Desktop\\CurrentVersion\\remoting_host.exe" --type=host' };
+    const win = await snapOn('win32', [host], winOut({ connection: 'relay', port3478: true, rustdesk: false, rdp: true }));
+    assert.deepEqual(win.remote, { chromoting: { running: true, connection: 'relay', port3478: true }, rustdesk: false, rdp: true });
+    assert.equal(scripts[0][0], 'powershell.exe');
+    assert.match(scripts[0][1], /ProviderName = 'chromoting'/);
+    assert.match(scripts[0][1], /-RemotePort 3478/);
+    assert.match(scripts[0][1], /-LocalPort 3389/);
+    const idle = await snapOn('win32', [], winOut({ connection: 'relay', port3478: null, rustdesk: true, rdp: false }));
+    assert.deepEqual(idle.remote, { chromoting: { running: false, connection: null, port3478: null }, rustdesk: true, rdp: false },
+        'a stale relay event does not count while no host runs');
+    const broke = await snapOn('win32', [host], async () => failed);
+    assert.equal(broke.remote, null);
+    assert.ok(broke.errors.includes('remote: powershell exited 1'), broke.errors.join('; '));
 });
