@@ -237,7 +237,7 @@ function handoverFor(mine, questions) {
     return { label: marked[0], answers: { [q.question]: marked[0] } };
 }
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2. Every option, of
+// docs/99-archive/2026-11-16-away-stuck-design.md §2. Every option, of
 // any question, carrying the handover label word for word while this stage is
 // handoverLabels' — hooks/resume.js hands over on that label whichever
 // option or question it sits on — or [].

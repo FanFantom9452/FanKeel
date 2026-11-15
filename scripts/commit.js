@@ -235,7 +235,7 @@ function formatMiss(values, subject) {
 // otherwise the PowerShell line that removes it is said, and the user runs it. Both conditions,
 // because a live git on another worktree or an editor's git integration can hold a young lock and
 // Windows cannot tell cheaply — commit 4e9d85d80 answered "never"; the process list is the half
-// it lacked (docs/90-agent/plans/2026-11-16-away-stuck-design.md §4).
+// it lacked (docs/99-archive/2026-11-16-away-stuck-design.md §4).
 const STALE_LOCK_MS = 5 * 60 * 1000;
 
 // The stale lock git would take in `dir`, as { lock, minutes, mtimeMs }, or null.

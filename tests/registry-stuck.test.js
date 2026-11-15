@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2, §5: the handover's
+// docs/99-archive/2026-11-16-away-stuck-design.md §2, §5: the handover's
 // approved deletions travel as preanswer.deletes, and a task that has nothing
 // left it can do leaves a stuck entry, marked seen once the user is back.
 

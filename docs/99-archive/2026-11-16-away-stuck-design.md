@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stop.js, hooks/stop.js, lib/guard.js, lib/registry.js, lib/plantasks.js, lib/stages.js, hooks/gate.js, hooks/resume.js, hooks/inject.js, scripts/task.js, scripts/commit.js, .claude-plugin/plugin.json
 ---

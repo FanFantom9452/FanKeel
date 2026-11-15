@@ -97,7 +97,7 @@ test('a judgement\'s question with one (Recommended) is asked, not answered by t
     assert.deepEqual(lib.read(root, new Date().toISOString().slice(0, 10)), []);
 });
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §2: the handover
+// docs/99-archive/2026-11-16-away-stuck-design.md §2: the handover
 // gate's option one lists the plan's Delete: paths; the list is what
 // hooks/resume.js stores as preanswer.deletes, and option one may pass the
 // description cap to carry it.

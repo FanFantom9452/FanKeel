@@ -89,7 +89,7 @@ test('no active task, no stage, an away user or an unreadable transcript lets th
   assert.equal(refusal(ACTIVE, path.join(mkTmp('fankeel-stop-'), 'missing.jsonl')), null);
 });
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §6: the handover branch.
+// docs/99-archive/2026-11-16-away-stuck-design.md §6: the handover branch.
 const PRE = { answers: { build: 'Recommended' }, stops: ['push', 'delete', 'merge', 'launch'], at: 1 };
 const HANDED = { active: true, stage: 'build', preanswer: PRE, handoverAt: '2026-11-16T01:00:00.000Z' };
 const idle = () => transcript([user('交棒'), asst({ type: 'text', text: '等人回來' })]);

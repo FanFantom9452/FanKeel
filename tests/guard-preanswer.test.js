@@ -150,7 +150,7 @@ test('the ask opens with STOP_PREFIX, and nothing is recorded without a pre-answ
     assert.equal(data.stopped, undefined);
 });
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §3: after the handover the
+// docs/99-archive/2026-11-16-away-stuck-design.md §3: after the handover the
 // deletions the user approved (preanswer.deletes) run; any other one stays queued.
 const HANDED = '2026-11-16T00:00:00.000Z';
 function handed(deletes) {
@@ -233,7 +233,7 @@ test('a backslash-escaped cd or a PowerShell location change keeps a listed dele
     assert.equal(preanswerHit(data, 'Pop-Location; rm src/old.js'), 'delete');
 });
 
-// docs/90-agent/plans/2026-11-16-away-stuck-index.md 共用介面, `stopReason` 的 stuck 出口:
+// docs/99-archive/2026-11-16-away-stuck-index.md 共用介面, `stopReason` 的 stuck 出口:
 // the queued reasons end with the one way out; the ask a present user sees does not.
 const STUCK_SENTENCE = 'If every remaining step needs this one, run `node <plugin>/scripts/task.js stuck "<this step>" '
     + '--run "<the command>" --session <id>` and end the turn.';

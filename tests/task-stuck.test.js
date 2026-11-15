@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §5: `task.js stuck` is
+// docs/99-archive/2026-11-16-away-stuck-design.md §5: `task.js stuck` is
 // the loud stop — where the task is stuck and the line the user has to type,
 // recorded by: 'model', then the turn ends.
 

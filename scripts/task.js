@@ -1932,7 +1932,7 @@ function cmdAway(root, opts) {
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
 }
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §5: the loud stop. A
+// docs/99-archive/2026-11-16-away-stuck-design.md §5: the loud stop. A
 // task with nothing left it can do records where it is stuck and the line the
 // user has to type (lib/registry.js addStuck, by: 'model'), then ends the turn;
 // hooks/stop.js lets a turn with an unseen one end, and the user's next prompt

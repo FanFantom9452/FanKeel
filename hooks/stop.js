@@ -8,7 +8,7 @@
 // second try. Handed over (lib/stop.js inHandover), stop_hook_active is not
 // read: data.nudge counts the pushes at one stage and one HEAD, and the third
 // writes a `by: 'stop'` stuck and lets the stop through
-// (docs/90-agent/plans/2026-11-16-away-stuck-design.md §6).
+// (docs/99-archive/2026-11-16-away-stuck-design.md §6).
 //
 // Then the phone (docs/99-archive/2026-10-22-mobile-session-design.md §2):
 // every Stop of a registry session records the turn's reply and its

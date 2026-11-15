@@ -2,7 +2,7 @@
 
 // hooks/stop-failure.js: a turn that ended on an API error is only recorded —
 // one stuck with `by: 'StopFailure'` and one intercept row; nothing printed,
-// nothing woken (docs/90-agent/plans/2026-11-16-away-stuck-design.md §8).
+// nothing woken (docs/99-archive/2026-11-16-away-stuck-design.md §8).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

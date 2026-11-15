@@ -6,7 +6,7 @@
 // it cannot block or wake anything; it only records the stop where the user
 // will look — one stuck `{ by: 'StopFailure', why: <payload.error> }` on the
 // session record and one intercept row
-// (docs/90-agent/plans/2026-11-16-away-stuck-design.md §8). No timed wake-up
+// (docs/99-archive/2026-11-16-away-stuck-design.md §8). No timed wake-up
 // and no outside watcher: the user chose "record and notify only".
 //
 // Same rules as every hook here: exit 0 on every path, nothing on stdout, and

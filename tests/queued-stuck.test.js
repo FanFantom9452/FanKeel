@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-away-stuck-design.md §5: land's 收工清單
+// docs/99-archive/2026-11-16-away-stuck-design.md §5: land's 收工清單
 // lists every stuck entry, the seen ones too, after what was queued and what
 // is left for the user's hands.
 
