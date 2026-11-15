@@ -137,6 +137,8 @@ output shape:
 
   done: <n> of <m> — ledger or file table
   docs-check: clean, or <n> fixed and <n> left
+  task-check: pass, or Task <n> red after five rounds, or none declared
+  listed: <file>:<line> <rule> — <reason> and 起點就紅：<dir>: <run>、<n> 行 lines, or none
   deferred: <heading> — <TODO entry, or omit this line>
   then AskUserQuestion
 ```
@@ -222,6 +224,8 @@ output shape:
 
   done: <n> of <m> — ledger or file table
   docs-check: clean, or <n> fixed and <n> left
+  task-check: pass, or Task <n> red after five rounds, or none declared
+  listed: <file>:<line> <rule> — <reason> and 起點就紅：<dir>: <run>、<n> 行 lines, or none
   deferred: <heading> — <TODO entry, or omit this line>
   then AskUserQuestion
 ```
