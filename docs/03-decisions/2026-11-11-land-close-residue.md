@@ -1,6 +1,6 @@
 ---
 status: decision
-last_verified: 2026-11-11
+last_verified: 2026-11-15
 ---
 
 # land clean 關閉本任務留下的 node 程序（11-11）
@@ -27,3 +27,10 @@ last_verified: 2026-11-11
 - land 時強制關掉所有殘留：分不出別的 session 的程序。
 - pid 登記簿或依父程序認：Windows 上父子關係會斷，登記的 pid 也可能不是真正在跑的那個。
 - 排除 land.js 的祖先程序：`processes` 沒有 ppid 欄位，而祖先的指令列不帶 worktree 路徑；代價是假設情境下祖先會被一起關掉，沒有測試。
+
+## 修訂（2026-11-15）
+
+2026-11-15 起，`land.js clean` 另外關掉指令列帶本任務 build 目錄的 `tune.js serve`。
+只帶外掛根目錄的 node 程序也印成 `left`，不再略過。
+共用的 station 仍然只列不關。
+依據見 [stall-watch design](../99-archive/2026-11-15-stall-watch-design.md) §3。

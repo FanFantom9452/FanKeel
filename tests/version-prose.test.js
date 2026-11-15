@@ -14,12 +14,12 @@ const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+
 
 const COUNTED = ['CONTRIBUTING.md', 'docs/01-guide/development.md', 'skills/fankeel-land/SKILL.md'];
 
-test('the version prose counts eighteen files and sixteen skills', () => {
+test('the version prose counts nineteen files and seventeen skills', () => {
   for (const rel of COUNTED) {
     const text = flat(rel);
-    assert.match(text, /eighteen/i, rel);
-    assert.doesNotMatch(text, /seventeen (files|places)/i, rel);
-    assert.doesNotMatch(text, /fifteen skills/i, rel);
+    assert.match(text, /nineteen/i, rel);
+    assert.doesNotMatch(text, /eighteen (files|places)/i, rel);
+    assert.doesNotMatch(text, /sixteen skills/i, rel);
   }
-  assert.match(flat('docs/01-guide/development.md'), /sixteen skills/i);
+  assert.match(flat('docs/01-guide/development.md'), /seventeen skills/i);
 });

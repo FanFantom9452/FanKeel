@@ -25,7 +25,7 @@ const { formatMiss, taskTrailers } = require('./commit.js');
 const { sweep, sweepLines } = require('./residue.js');
 const { removeScratch } = require('../lib/scratch.js');
 const reap = require('../lib/reap.js');
-const { taskScratch } = require('../lib/handoff.js');
+const { taskScratch, dirFor } = require('../lib/handoff.js');
 const landlog = require('../lib/landlog.js');
 
 const NODE = [process.platform === 'win32' ? 'node.exe' : 'node'];
@@ -35,20 +35,32 @@ const ago = (ms) => (ms < 3600e3 ? Math.round(ms / 60e3) + 'm' : Math.round(ms /
 // Judgement 2026-11-10-land-close-agent-residue: a node process whose command
 // line names this task's worktree or scratch is this task's and is closed; one
 // that names only the repository may be another session's and is listed.
+// docs/99-archive/2026-11-15-stall-watch-design.md §3: a `tune.js serve`
+// naming this task's build dir is this task's too and is closed. One naming
+// the plugin root is listed, never closed — the shared station runs from there
+// (docs/03-decisions/2026-11-11-land-close-residue.md).
+const PLUGIN = path.join(__dirname, '..');
+const TUNE_SERVE = /tune\.js"?\s+serve\b/;
+const STATION_SERVE = /station\.js"?\s+serve\b/;
+
 function procLines(root, data, where) {
     let why = null;
     const procs = reap.processes(NODE, (w) => { why = w; }).filter((p) => p.pid !== process.pid);
-    const mine = reap.carrying(procs, [where, taskScratch(root, data)]);
+    const ours = new Set(reap.carrying(procs, [where, taskScratch(root, data)]).map((p) => p.pid));
+    for (const p of reap.carrying(procs, [dirFor(root, data)])) {
+        if (TUNE_SERVE.test(p.cmd)) ours.add(p.pid);
+    }
+    const mine = procs.filter((p) => ours.has(p.pid));
     const stuck = new Set();
     for (const p of mine) {
         try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') stuck.add(p.pid); }
     }
     const shut = new Set(mine.filter((p) => !stuck.has(p.pid)).map((p) => p.pid));
-    const left = reap.carrying(procs, [root]).filter((p) => !shut.has(p.pid) && !stuck.has(p.pid));
+    const left = reap.carrying(procs, [root, PLUGIN]).filter((p) => !shut.has(p.pid) && !stuck.has(p.pid));
     const leftLine = (p, note) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + note;
     return (why ? ['could not list processes: ' + why] : []).concat(mine.filter((p) => shut.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
         .concat(mine.filter((p) => stuck.has(p.pid)).map((p) => leftLine(p, ' (could not close)')))
-        .concat(left.map((p) => leftLine(p, /station\.js"?\s+serve\b/.test(p.cmd) ? ' (shared station)' : ''))));
+        .concat(left.map((p) => leftLine(p, STATION_SERVE.test(p.cmd) ? ' (shared station)' : ''))));
 }
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });

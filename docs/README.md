@@ -6,7 +6,7 @@ source_of_truth: this file is the index; each page below is its own source
 
 # FanKeel documentation
 
-Thirty-six pages, one question each. The front page has install, update and
+Thirty-seven pages, one question each. The front page has install, update and
 uninstall and a short introduction; the detailed design is design.md;
 everything that needs more than a paragraph is here. For a person who is not
 running a session, the station's 文件 page (`#/docs`) turns each project's own
@@ -25,6 +25,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | fankeel 在背景做什麼：每個 hook 何時觸發、每個 agent 做什麼 | [what-runs.md](01-guide/what-runs.md) |
 | 五支掃描器怎麼跑、各自回報什麼 | [scanners.md](01-guide/scanners.md) |
 | `/fankeel` 沒反應、badge 不見、編輯被擋時怎麼辦 | [troubleshooting.md](01-guide/troubleshooting.md) |
+| 電腦卡頓時怎麼查：三個平台怎麼裝看門狗、從手機叫 `/fankeel-stall`、報告怎麼讀 | [stall.md](01-guide/stall.md) |
 | What `/fankeel` asks me, and what each answer does | [pipeline.md](02-architecture/pipeline.md) |
 | What the seven stages are and what each produces | [pipeline.md](02-architecture/pipeline.md) |
 | What the steps inside one stage are, and where it branches | [pipeline.md](02-architecture/pipeline.md) — *inside each stage* |

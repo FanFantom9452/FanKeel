@@ -213,7 +213,7 @@ node <plugin>/scripts/version.js 0.35.0       set them
 node <plugin>/scripts/version.js --changes    what has landed since the last one
 ```
 
-Eighteen files carry it; `npm test` fails when they disagree; the release
+Nineteen files carry it; `npm test` fails when they disagree; the release
 steps are in [development.md](../../docs/01-guide/development.md).
 
 **Only when the user says this is a release.** The number is a claim about what
@@ -418,8 +418,9 @@ touched in two hours, or a branch with commits HEAD lacks. Only what it kept
 gets `git branch -D <name>` by hand.
 
 **Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes every node process whose command
-line names this task's worktree or scratch directory, `closed <pid> <command>`
-each, and lists the others naming the repository as `left <pid> <age> <command>`
+line names this task's worktree or scratch directory, and every `tune.js serve`
+naming its build directory, `closed <pid> <command>` each, and lists the others
+naming the repository or only the plugin as `left <pid> <age> <command>`
 (`(shared station)` on a station) without closing them: they may be another
 session's. `left … (could not close)` is a kill that failed; a line
 `could not list processes: <why>` means nothing was closed. A worktree already
