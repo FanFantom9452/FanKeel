@@ -63,8 +63,8 @@ test('build step 6: a red check is one of the five rounds, and five red rounds a
 test('build ## Output: a task-check: line, a listed: line, and an open task\'s tail under done:', () => {
     const out = read('skills/fankeel-build/SKILL.md').split(/\r?\n## Output\r?\n/)[1];
     assert.ok(out, 'no ## Output section');
-    assert.match(out, /^task-check: pass, or Task <n> red after five rounds, or none declared\r?$/m);
-    assert.match(out, /^listed: <file>:<line> <rule> — <reason> and 起點就紅：<dir>: <run>、<n> 行 lines, or none\r?$/m);
+    assert.match(out, /^task-check: pass, red, or none\r?$/m);
+    assert.match(out, /^listed: list and 起點就紅 lines, or none\r?$/m);
     const t = flat(out);
     assert.match(t, /A task the task check left open is not in `<n>`; its tail, as `suite\.js --task` last printed it, follows the `done:` line\./);
     assert.match(t, /with no plan it carries the close's run, `<dir>: <run> — exit <code>` each\./);

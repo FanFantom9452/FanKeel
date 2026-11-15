@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').s
 
 for (const [rel, line, needle] of [
   ['skills/fankeel/SKILL.md', 300, 'todo.js new'],
-  ['skills/fankeel-build/SKILL.md', 623, 'todo.js new'],
+  ['skills/fankeel-build/SKILL.md', 659, 'todo.js new'],
   ['skills/fankeel-audit/SKILL.md', 217, 'todo.js new'],
 ]) {
   test(rel + ':' + line + ' tells the writer to carry a 完成條件 line', () => {
