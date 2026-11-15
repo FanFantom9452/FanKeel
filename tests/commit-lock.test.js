@@ -263,6 +263,37 @@ test('a worktree block blocked by its own stale lock during a handover removes i
     assert.equal(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8'), 'a3\n');
 });
 
+test('a worktree block whose stale lock was removed and whose cherry-pick then conflicts says the conflict, then the removal @slow', () => {
+    for (const stale of [true, false]) {
+        const dir = repo();
+        const wt = worktreeOf(dir);
+        fs.writeFileSync(path.join(dir, 'a.txt'), 'a4\n');
+        git(dir, 'commit', '-qam', 'a4');
+        const lock = stale ? lockIn(wt, SIX_MIN) : null;
+        handedOver(dir);
+        const file = request('worktree ' + wt + '\na.txt\n\nfix: a3\n');
+        const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => false });
+        assert.equal(r.code, 1);
+        const want = stale ? ['conflict a.txt', 'commit.js: removed stale ' + lock + ' (0 bytes, 6 min, no git running)'] : ['conflict a.txt'];
+        assert.deepEqual(r.text.split('\n'), want);
+    }
+});
+
+test('a lock removed in block 1 is said once, after block 1, and block 2 does not repeat it @slow', () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'b.txt'), 'b1\n');
+    const lock = lockOf(dir, SIX_MIN);
+    handedOver(dir);
+    const file = request('a.txt\n\nfix: a\n\n---\n\nb.txt\n\nfix: b\n');
+    const r = commit.main([file], dir, { sessionId: SID, gitRunning: () => false });
+    assert.equal(r.code, undefined, r.text);
+    const lines = r.text.split('\n');
+    assert.equal(lines.length, 3, r.text);
+    assert.match(lines[0], /^a\.txt: [0-9a-f]{40}\.\.[0-9a-f]{40}$/);
+    assert.equal(lines[1], 'commit.js: removed stale ' + lock + ' (0 bytes, 6 min, no git running)');
+    assert.match(lines[2], /^b\.txt: [0-9a-f]{40}\.\.[0-9a-f]{40}$/);
+});
+
 test('a worktree block with a running git keeps its lock and its failure ends with the hint @slow', () => {
     const dir = repo();
     const wt = worktreeOf(dir);
