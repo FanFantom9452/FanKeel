@@ -13,7 +13,7 @@ import type { AgentFile, AgentNode } from './pane-agents.ts'
 import { bandRows } from './pane-band.ts'
 import type { Seg as BandSeg, BandInput } from './pane-band.ts'
 import { bandRow1Svg, bandRow2Svg, paneParts, altOf, tabsSvg, tabAt, hitAt, cellsOf, SVG_MAX } from './pane-svg.ts'
-import type { Act, Hit } from './pane-svg.ts'
+import type { Act, Hit, Mark } from './pane-svg.ts'
 import { say, langAt } from './pane-lang.ts'
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
@@ -76,7 +76,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
+type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -830,6 +830,18 @@ type State = {
   tabLang: Lang
   // The targets of each Client hit layer the last desktop Pane drew, by the layer's id (hooks/pane-svg.ts paneParts).
   hits: Map<string, Hit[]>
+  // The target the pointer is over and the one a left press holds down, by hit layer id and index (hooks/pane-tabs.ts
+  // posts them), handed to the drawing as hooks/pane-svg.ts Mark: memory only.
+  mark: Mark
+}
+
+// The hover or the press a hit layer posted, kept as the Mark the drawing is handed: a redraw only when it moved to
+// another target, so a pointer gliding inside one pill costs nothing.
+function remark($: EngineInterface, state: State, which: keyof Mark, to: Mark['hover']): void {
+  const was = state.mark[which]
+  if (was === to || (was && to && was.id === to.id && was.at === to.at)) return
+  state.mark = { ...state.mark, [which]: to }
+  $.ui.invalidate('ui.render')
 }
 
 // An unplaced pane (narrow terminal) is registered but not drawn: not open.
@@ -892,8 +904,8 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
-    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(),
+    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
+    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(), mark: { hover: null, down: null },
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -992,21 +1004,37 @@ export const register: Register = (on) => {
     return h(Box, { flexDirection: 'column' }, ...rows.map((row) => h(Box, { flexDirection: 'row' }, ...row.flatMap(cell))))
   })
 
-  // A press on a hit layer (hooks/pane-tabs.ts): {id, x, y} in cells for a pointer, {id, at} for the target the
-  // keyboard pressed. The tab bar maps the cell to its pill (tabAt), any other layer to the target its last
-  // drawing laid there (hitAt). Anything else is another plugin's.
+  // A post from a hit layer (hooks/pane-tabs.ts), the Client keyed `hit-<id>`: {id, hover: at} as the pointer moves
+  // onto another target (-1 off them all), {id, x, y} in cells for a left press, {id, up: true} when it is let go,
+  // and {id, at} for the target the keyboard pressed. A press on the tab bar maps its cell to the pill (tabAt), on
+  // any other layer to the target its last drawing laid there (hitAt). Only this plugin's hooks see its posts
+  // (index.d.ts, Client post): one from a Client that is not that layer's, or naming a layer no drawing laid, goes on
+  // untouched. An event with no element is passed as the layer's: the engine always stamps one, the tests' fakes do not.
   on('ui.message', async ($, e, next) => {
-    const d = e.data as { id?: unknown; x?: unknown; y?: unknown; at?: unknown } | null
-    const hits = d && typeof d.id === 'string' ? state.hits.get(d.id) : undefined
-    if (d && hits) {
+    const d = e.data as { id?: unknown; x?: unknown; y?: unknown; at?: unknown; hover?: unknown; up?: unknown } | null
+    const id = d && typeof d.id === 'string' ? d.id : null
+    const hits = id !== null && (!e.element || e.element === `hit-${id}`) ? state.hits.get(id) : undefined
+    if (d && id !== null && hits) {
       const x = typeof d.x === 'number' ? d.x : null
       const y = typeof d.y === 'number' ? d.y : null
       let act: Act | null = null
-      if (typeof d.at === 'number') act = hits[d.at]?.act ?? null
-      else if (x !== null && y !== null && d.id === 'tabs') {
-        const i = tabAt(x, y, state.tabCols, state.tabLang)
-        act = i === null ? null : { press: 'tab', tab: TABS[i] }
-      } else if (x !== null && y !== null) act = hitAt(hits, x, y)?.act ?? null
+      if (typeof d.hover === 'number') {
+        if (d.hover >= 0 && d.hover < hits.length) remark($, state, 'hover', { id, at: d.hover })
+        else if (state.mark.hover?.id === id) remark($, state, 'hover', null)
+      } else if (d.up === true) remark($, state, 'down', null)
+      else if (typeof d.at === 'number') act = hits[d.at]?.act ?? null
+      else if (x !== null && y !== null) {
+        let at = -1
+        if (id === 'tabs') at = tabAt(x, y, state.tabCols, state.tabLang) ?? -1
+        else {
+          const t = hitAt(hits, x, y)
+          at = t ? hits.indexOf(t) : -1
+        }
+        if (at >= 0) {
+          remark($, state, 'down', { id, at })
+          act = id === 'tabs' ? { press: 'tab', tab: TABS[at] } : hits[at].act
+        }
+      }
       if (act) await pressed($, state, act)
     }
     return next(e)
@@ -1027,7 +1055,7 @@ export const register: Register = (on) => {
       try {
         const got = $.ui.resolve(e)
         bar = !!got.Svg && !!got.Client
-        if (!bar && got.Svg) logOnce($, state.logged, 'paneSvg', 'fankeel pane: tab bar not drawn, the engine has no Client')
+        if (!bar && got.Svg) logOnce($, state.logged, 'paneClient', 'fankeel pane: tab bar not drawn, the engine has no Client')
       } catch { /* the Svg fall-back below says so */ }
     }
     state.tabCols = bar ? cols : 0
@@ -1084,10 +1112,10 @@ export const register: Register = (on) => {
             h(Svg, { source, alt }),
             h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: `hit-${id}`, module: './pane-tabs.ts', props: { id, columns: cols, rows, targets: targets.map(cellsOf) }, width: cols, height: rows })))
         }
-        const tabs = bar ? tabsSvg(state.tab, cols, seen.lang) : null
+        const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark) : null
         state.tabLang = seen.lang
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
-        const parts = paneParts(input, status, { client: bar, spend: seen.spend }).flatMap((part) => {
+        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark }).flatMap((part) => {
           if ('rows' in part) return part.rows.map(line)
           if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
           return [h(Svg, { source: part.source, alt: part.alt })]

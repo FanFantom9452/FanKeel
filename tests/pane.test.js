@@ -1877,7 +1877,7 @@ test('the language button writes the machine profile\'s pane.lang: en, then both
     const foot = layer(await hooks['ui.render']($, DESK), 'foot');
     const at = foot.props.props.targets.findIndex((t) => t.key === 'l');
     assert.ok(at >= 0, JSON.stringify(foot.props.props.targets));
-    assert.equal(await hooks['ui.message']($, { data: { id: 'foot', at } }, async () => 'next'), 'next');
+    assert.equal(await hooks['ui.message']($, { element: 'hit-foot', data: { id: 'foot', at } }, async () => 'next'), 'next');
     assert.equal(JSON.parse(store[LANG_FILE])['pane.lang'], 'en');
 });
 
@@ -1915,7 +1915,7 @@ test('a press on the Desktop foot\'s station button opens the station on this se
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const t = layer(await hooks['ui.render']($, DESK), 'foot').props.props.targets.find((x) => x.key === 's');
-    await hooks['ui.message']($, { data: { id: 'foot', x: t.x + Math.floor(t.w / 2), y: t.y } }, async () => 'next');
+    await hooks['ui.message']($, { element: 'hit-foot', data: { id: 'foot', x: t.x + Math.floor(t.w / 2), y: t.y } }, async () => 'next');
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/s/' + ID]]);
 });
 
@@ -1933,4 +1933,82 @@ test('the spend block counts a workflow run\'s agent under subagents/workflows/<
     assert.ok(block, alts.join('\n'));
     assert.match(block, /workflow 67% \$1\.00/);
     assert.equal(alts.find((a) => /^花費 [^：]*$/.test(a)), '花費 已知 $1.50');
+});
+
+test('the hit layer posts the target under the pointer when it changes, -1 off them all, a press for the left button alone, and the release', async () => {
+    const { default: Hit } = await import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-tabs.ts')).href);
+    const posted = [];
+    let onPointer = null;
+    const surface = { elements: { Box: 'Box', Text: 'Text' }, state: undefined, setState(s) { this.state = s; }, onPointer(fn) { onPointer = fn; }, post: (d) => posted.push(d) };
+    Hit({ id: 'tabs', columns: 41, rows: 3, targets: [{ x: 0, y: 0, w: 6, h: 2, name: 'a' }, { x: 7, y: 0, w: 6, h: 2, name: 'b' }] }, surface);
+    onPointer({ type: 'enter', x: 1, y: 0 });
+    onPointer({ type: 'move', x: 2, y: 1 });
+    onPointer({ type: 'move', x: 8, y: 0 });
+    onPointer({ type: 'move', x: 6, y: 0 });
+    onPointer({ type: 'leave', x: 6, y: 0 });
+    onPointer({ type: 'move', x: 20, y: 2 });
+    onPointer({ type: 'down', x: 8, y: 0, button: 'right' });
+    onPointer({ type: 'down', x: 8, y: 0, button: 'middle' });
+    onPointer({ type: 'down', x: 8, y: 0, button: 'left' });
+    onPointer({ type: 'up', x: 8, y: 0, button: 'left' });
+    assert.deepEqual(posted, [{ id: 'tabs', hover: 0 }, { id: 'tabs', hover: 1 }, { id: 'tabs', hover: -1 }, { id: 'tabs', x: 8, y: 0 }, { id: 'tabs', up: true }]);
+    // A redraw that hands the layer new targets is what the next move is measured against.
+    Hit({ id: 'tabs', columns: 41, rows: 3, targets: [{ x: 20, y: 2, w: 4, h: 1, name: 'c' }] }, surface);
+    onPointer({ type: 'move', x: 21, y: 2 });
+    assert.deepEqual(posted.at(-1), { id: 'tabs', hover: 0 });
+});
+
+test('a hover or a press on a hit layer is the Mark the drawing is handed, redrawn only when it moves; a post from another element does nothing', async () => {
+    const hooks = await wired();
+    const { $, log } = fake({ files: entryFile(live) });
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const send = (element, data) => hooks['ui.message']($, { element, data }, async () => 'next');
+    const bar = async () => nodes(await hooks['ui.render']($, DESK)).find((n) => n.tag === 'Box' && n.props.key === 'tabs').children[0].props.source;
+    const plain = await bar();
+    const at = log.invalidated;
+    assert.equal(await send('hit-tabs', { id: 'tabs', hover: 2 }), 'next');
+    assert.equal(log.invalidated, at + 1);
+    await send('hit-tabs', { id: 'tabs', hover: 2 });
+    assert.equal(log.invalidated, at + 1, 'the same target again is no redraw');
+    const hovered = await bar();
+    assert.notEqual(hovered, plain);
+    // Another layer's pointer leaving it leaves the tab bar's hover alone; an index past the targets is none.
+    await send('hit-foot', { id: 'foot', hover: -1 });
+    assert.equal(log.invalidated, at + 1);
+    await send('hit-tabs', { id: 'tabs', hover: 99 });
+    assert.equal(log.invalidated, at + 2);
+    assert.equal(await bar(), plain);
+    // A left press marks the pill it landed on and switches the tab; the release takes the mark off.
+    const t = layer(await hooks['ui.render']($, DESK), 'tabs').props.props.targets[1];
+    await send('hit-tabs', { id: 'tabs', x: t.x + Math.floor(t.w / 2), y: t.y });
+    const down = await bar();
+    await send('hit-tabs', { id: 'tabs', up: true });
+    const up = await bar();
+    assert.notEqual(up, down);
+    // A post whose element is not the layer's Client is not the layer's: no mark, no press.
+    const before = log.invalidated;
+    assert.equal(await send('other', { id: 'tabs', hover: 0 }), 'next');
+    assert.equal(await send('hit-foot', { id: 'tabs', x: 0, y: 0 }), 'next');
+    assert.equal(log.invalidated, before);
+    assert.equal(await bar(), up);
+});
+
+test('the Desktop Pane says once that it has no Client and once that its Svg broke, each under its own key', async () => {
+    const hooks = await wired();
+    const { $, log } = fake({ files: entryFile(live) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    // Each draw resolves three times: the elements, the Client check, the Svg drawing; the third throws.
+    let calls = 0;
+    $.ui.resolve = () => {
+        calls += 1;
+        if (calls % 3 === 0) throw new Error('svg broke');
+        return { Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' };
+    };
+    await hooks['ui.render']($, DESK);
+    await hooks['ui.render']($, DESK);
+    assert.equal(log.logs.filter((m) => /the engine has no Client/.test(m)).length, 1, JSON.stringify(log.logs));
+    assert.equal(log.logs.filter((m) => /Pane Svg not drawn/.test(m)).length, 1, JSON.stringify(log.logs));
 });
