@@ -24,6 +24,8 @@ const path = require('node:path');
 const http = require('node:http');
 const profile = require('../../lib/profile.js');
 const { serve } = require('../../scripts/station.js');
+const station = require('../../lib/station.js');
+const mobile = require('../../lib/mobile.js');
 
 const argPort = process.argv.indexOf('--port');
 const EMPTY_ASK = process.argv.includes('--empty-ask');
@@ -39,6 +41,19 @@ const min = (m) => Date.now() - m * 60e3;
 const ACCT_A = '904971ae-67f6-40eb-839b-7a71c3008edd';
 const ACCT_B = '1e4feb89-d534-453c-933a-d6fdfabaec86';
 
+// Handed-over rows (render.json m-away, m-away-long) built the way a station builds them: registry
+// data through lib/station.js awayFieldsOf (the clip to 120 chars) then lib/mobile.js rowOf/awayOf.
+function handedRows() {
+    const at = new Date(min(30)).toISOString();
+    const reg = [
+        { sessionId: 'lab-away-1', task: '交棒後跑完 WER 評估', stuck: [{ at, why: 'pip install 要網路，lab 的 proxy 沒回應', run: 'pip install jiwer' }] },
+        { sessionId: 'lab-away-long', task: '交棒後重訓 Whisper small 的 LoRA',
+            stuck: [{ at, why: '找不到評估集的路徑 D:\\lab\\Jussay-ASR\\data\\common_voice_19_zh_tw\\validated_sentences_with_speaker_metadata_and_license_notes.tsv，資料夾在上次整理時被移走，後面的步驟都等這個檔案', run: 'python scripts/evaluate.py --manifest D:\\lab\\Jussay-ASR\\data\\common_voice_19_zh_tw\\validated_sentences_with_speaker_metadata_and_license_notes.tsv --model checkpoints/whisper-small-lora-epoch-12 --batch-size 16 --beam 5' }] },
+    ].map((d) => Object.assign({ state: 'live', project: 'Jussay-ASR', stage: 'build', route: ['survey', 'design', 'plan', 'build'], updated: min(6), account: ACCT_B, handoverAt: new Date(min(42)).toISOString() }, d));
+    const sessions = reg.map((d) => Object.assign({}, d, station.awayFieldsOf(d)));
+    return mobile.mobileModel({ registries: [{ root: 'D:\\lab\\Jussay-ASR', sessions }] }, Date.now(), 'lab').tasks;
+}
+
 const task = (id, o) => Object.assign({ id, root: 'D:\\lab\\proj', task: 'task ' + id, project: 'proj', stage: 'build', route: ['survey', 'build', 'verify'], gate: false, updated: min(3), state: 'running', attached: false, background: [], last: null, holdUntil: null }, o);
 const unreg = (id, o) => Object.assign({ id, cwd: 'D:\\work\\' + id, entrypoint: 'cli', name: '', status: 'idle', bridge: false, started: min(40) }, o);
 
@@ -50,7 +65,7 @@ function labBody() {
         tasks: [
             task('lab-gate-1', Object.assign({}, gate, { gate: !EMPTY_ASK, state: EMPTY_ASK ? 'running' : 'gate', updated: min(4) })),
             task('lab-run-1', { root: 'F:\\ymlab\\SBIR\\ProjectWorkspace', task: '期中報告的實驗數據表重跑', project: 'Trovara', updated: min(2), accountId: null }),
-        ],
+        ].concat(handedRows()),
         stopped: [], done: [],
         unregistered: [unreg('lab-cli-1', { cwd: 'D:\\lab\\notebooks', name: '整理 WER 圖表', status: 'busy', bridge: true, started: min(25), accountId: ACCT_B })],
         rc: {
