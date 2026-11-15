@@ -24,8 +24,10 @@ test('build: the task tier baseline runs once per plan, before the first BASE', 
     assert.ok(t.indexOf('--task-baseline') < t.indexOf('1. Record `git rev-parse HEAD` as BASE'), 'the baseline comes before step 1');
 });
 
-test('build: suite.js --task runs beside lenses.js, and its last line decides before any reviewer', () => {
+test('build: suite.js --task runs beside lenses.js, and its task-check: line decides before any reviewer', () => {
     const t = build();
+    assert.match(t, /Its `task-check:` line decides\. `task-check: pass`/);
+    assert.doesNotMatch(t, /Its last line decides/);
     assert.match(t, /\*\*The task check runs in the same step, before any reviewer\.\*\*/);
     assert.match(t, /`node <plugin>\/scripts\/suite\.js --task <BASE>\.\.<sha> --plan <file> --n <n>`/);
     assert.match(t, /`task-check: pass` sends the reviewers, the brief carrying each `list <file>:<line> <rule> — <reason>` line it printed/);

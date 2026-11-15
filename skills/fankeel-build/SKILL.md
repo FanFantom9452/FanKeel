@@ -435,7 +435,7 @@ below about the task check applies.
    **The task check runs in the same step, before any reviewer.** Beside
    lenses.js, run
    `node <plugin>/scripts/suite.js --task <BASE>..<sha> --plan <file> --n <n>`.
-   Its last line decides. `task-check: pass` sends the reviewers, the brief
+   Its `task-check:` line decides. `task-check: pass` sends the reviewers, the brief
    carrying each `list <file>:<line> <rule> — <reason>` line it printed; each
    `起點就紅：` line goes on the gate. `task-check: nothing to run` and
    `task-check: no task tier` send the reviewers as `pass` does.
