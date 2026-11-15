@@ -5,6 +5,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const net = require('node:net');
+const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const tmp = require('./tmp.js');
 
@@ -107,6 +109,29 @@ test('past 20 MB the oldest files go first, and never the one just written', asy
     assert.deepEqual(fs.readdirSync(dir).sort(), ['2026-11-14.jsonl', '2026-11-15.jsonl']);
 });
 
+test('the record\'s own day file stays even when it alone is past 20 MB', async () => {
+    const lone = tmp('fankeel-stall-');
+    fs.writeFileSync(path.join(lone, '2026-11-14.jsonl'), Buffer.alloc(MIB, '\n'));
+    fs.writeFileSync(path.join(lone, '2026-11-15.jsonl'), Buffer.alloc(21 * MIB, '\n'));
+    await stall.snap({ dir: lone, repo: lone, now: AT, probe: fake() });
+    assert.deepEqual(fs.readdirSync(lone), ['2026-11-15.jsonl']);
+    assert.ok(fs.statSync(path.join(lone, '2026-11-15.jsonl')).size > 21 * MIB, 'the day file was appended to, not recreated');
+    const fits = tmp('fankeel-stall-');
+    fs.writeFileSync(path.join(fits, '2026-11-14.jsonl'), Buffer.alloc(MIB / 2, '\n'));
+    fs.writeFileSync(path.join(fits, '2026-11-15.jsonl'), Buffer.alloc(19 * MIB, '\n'));
+    await stall.snap({ dir: fits, repo: fits, now: AT, probe: fake() });
+    assert.deepEqual(fs.readdirSync(fits).sort(), ['2026-11-14.jsonl', '2026-11-15.jsonl']);
+    assert.ok(fs.statSync(path.join(fits, '2026-11-15.jsonl')).size > 19 * MIB);
+});
+
+test('an old file that cannot be deleted lands in errors and the record is still written', async () => {
+    const dir = tmp('fankeel-stall-');
+    fs.mkdirSync(path.join(dir, '2026-11-12.jsonl'));
+    const { rec, file } = await stall.snap({ dir, repo: dir, now: AT, probe: fake() });
+    assert.ok(rec.errors.some((e) => e.startsWith('prune: ')), rec.errors.join('; '));
+    assert.deepEqual(lines(file), [rec], 'the line on disk carries the prune error');
+});
+
 test('a probe that fails nulls its own field and the record is still written', async () => {
     const dir = tmp('fankeel-stall-');
     const probe = fake({
@@ -121,6 +146,41 @@ test('a probe that fails nulls its own field and the record is still written', a
     assert.equal(rec.cpu, 30, 'the machine-wide figure does not need the process listing');
     for (const e of ['mem: boom', 'top: ps exited 1', 'netMs: timeout 5000 ms']) assert.ok(rec.errors.includes(e), e);
     assert.equal(lines(file).length, 1);
+});
+
+test('a pid whose start moved a few seconds keeps its delta; one moved a minute counts from zero', async () => {
+    const dir = tmp('fankeel-stall-');
+    const p = (pid, cpuS, started) => ({ pid, ppid: 1, name: 'p' + pid, cpuS, mem: 0, started, cmd: 'p' + pid });
+    const sample = async () => ({
+        first: [p(40, 100, AT - 60000), p(41, 100, AT - 120000)],
+        second: [p(40, 100.4, AT - 57000), p(41, 0.2, AT - 60000)],
+        ms: 2000,
+    });
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ sample }) });
+    const cpu = Object.fromEntries(rec.top.map((x) => [x.pid, x.cpu]));
+    assert.equal(cpu[40], 10, 'ps start times jitter by spawn delay and etime flooring');
+    assert.equal(cpu[41], 5, 'a reused pid counts from zero');
+});
+
+test('a connect that times out reads as 5000 ms and alerts', async () => {
+    const dir = tmp('fankeel-stall-');
+    const real = net.connect;
+    let destroyed = false;
+    net.connect = () => {
+        const s = new EventEmitter();
+        s.setTimeout = (ms) => { assert.equal(ms, 5000); setImmediate(() => s.emit('timeout')); };
+        s.destroy = () => { destroyed = true; };
+        return s;
+    };
+    try {
+        const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ net: undefined }) });
+        assert.equal(rec.netMs, 5000);
+        assert.equal(rec.alert, true);
+        assert.equal(destroyed, true);
+        assert.ok(!rec.errors.some((e) => e.startsWith('netMs')), rec.errors.join('; '));
+    } finally {
+        net.connect = real;
+    }
 });
 
 test('a sample that fails at once still reads the cpus a whole window apart', async () => {
@@ -182,5 +242,6 @@ test('win32 reads both listings from one PowerShell and never ranks pid 0', asyn
     const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ platform: 'win32', sample: undefined, exec }) });
     assert.equal(seen[0][0], 'powershell.exe');
     assert.match(seen[0][1], /Start-Sleep -Milliseconds 2000/);
+    assert.ok(seen[0][1].includes('($t2 + $t3 - $t1) / 2'), 'ms runs from mid-query to mid-query');
     assert.deepEqual(rec.top.map((x) => [x.pid, x.name, x.cpu, x.cmd]), [[4, 'node.exe', 50, 'node.exe C:\\x\\a.js']]);
 });
