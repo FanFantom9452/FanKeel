@@ -200,9 +200,9 @@ work that could have run at once.
 `Read:` lists the files the task must open and will not change — the module a
 helper it calls lives in, the fixture it copies. It is what keeps an
 implementer from walking the disk for a definition. A `Read:` of a file a neighbour lists under
-`Modify:` or `Test:` **serialises the pair** — a file mid-edit is not a file to
+`Modify:`, `Delete:` or `Test:` **serialises the pair** — a file mid-edit is not a file to
 read — and two tasks reading one file do not conflict. Only the first
-backticked token on the line is the path, as for the other two kinds.
+backticked token on the line is the path, as for the other kinds.
 
 `Delete:` lists the files the task removes, one path per line. `conflict()`
 counts it as it counts `Modify:` — two tasks touching one file are a pair

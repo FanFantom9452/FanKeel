@@ -465,7 +465,7 @@ computed from the plan rather than judged. A task that declared no
 `Files: Modify` at all conflicts with everything, because nothing declared is
 not the same as nothing shared. Past that, tasks in one group have disjoint
 `Files:` lists, `Modify` and `Test` compared every way round; one task's
-`Read:` colliding with a neighbour's `Modify:` or `Test:` also conflicts —
+`Read:` colliding with a neighbour's `Modify:`, `Delete:` or `Test:` also conflicts —
 serialized rather than run in parallel; and neither's
 `Consumes` names anything the other `Produces` — the half file overlap alone
 cannot see. The two halves fail opposite ways on purpose, and `conflict()` in
@@ -1035,7 +1035,7 @@ section records them.
   with exit 1; the brain re-dispatches that task once on the new HEAD without
   asking, and a second conflict stops the build with the paths in its handoff.
   `ledger.js --plan <f> ready --worktree` is what lets two tasks sharing a
-  `Modify:` or `Test:` file go out together; `groups` counts them too, except under a brain build (`stage.agents` names build), where it applies the same worktree exemption and cuts by dependency depth.
+  `Modify:`, `Delete:` or `Test:` file go out together; `groups` counts them too, except under a brain build (`stage.agents` names build), where it applies the same worktree exemption and cuts by dependency depth.
   Because Agent's `isolation: "worktree"` bases a new worktree on
   `origin/main`, and this repository is never pushed, a worktree's HEAD can
   be stale against what the brain read at dispatch time; before dispatching,
