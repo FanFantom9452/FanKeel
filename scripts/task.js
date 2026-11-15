@@ -201,6 +201,7 @@ const STRING_FLAGS = {
     todo: 'todo',
     drop: 'drop',
     render: 'render',
+    run: 'run',
 };
 
 // `strict: false` keeps an unknown flag silent. A declared flag given no value
@@ -1168,6 +1169,8 @@ function cmdTask(root, opts) {
         delete d.preanswer;
         delete d.preanswered;
         delete d.stopped; delete d.leavingAt; delete d.awayAt; delete d.handoverAt; delete d.gateAnswered;
+        // Where the last task got stuck is that task's (lib/registry.js addStuck).
+        delete d.stuck;
         const route = normaliseRoute(d.route) || FULL_ROUTE.slice();
         d.route = route;
         d.stage = route[0];
@@ -1928,6 +1931,24 @@ function cmdAway(root, opts) {
         + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
 }
 
+// docs/90-agent/plans/2026-11-16-away-stuck-design.md §5: the loud stop. A
+// task with nothing left it can do records where it is stuck and the line the
+// user has to type (lib/registry.js addStuck, by: 'model'), then ends the turn;
+// hooks/stop.js lets a turn with an unseen one end, and the user's next prompt
+// shows it first. Not `park`: lib/handoff.js already calls a stage agent's
+// wait `parked`.
+const STUCK_USAGE = 'Say where it is stuck: stuck "<why>" [--run "<the command>"] --session <id>';
+
+function cmdStuck(root, opts) {
+    const why = opts.positional.join(' ').trim();
+    if (!why) fail(STUCK_USAGE);
+    const id = requireSession(opts);
+    const current = registry.readSession(root, id);
+    if (!current || current.active !== true) fail('No active entry for this session under ' + root);
+    if (!registry.addStuck(root, id, { why, run: opts.run, by: 'model' })) fail('Could not write the entry.');
+    return '已記下，結束這個回合';
+}
+
 // The files this task means to edit, set as `intends` and compared with every
 // live neighbour's effective claims and intends. A plan is read through its
 // Files blocks (Modify and Test); a `-design.md` through its file table. A
@@ -1995,6 +2016,7 @@ const COMMANDS = {
     land: cmdLand,
     preanswer: cmdPreanswer,
     away: cmdAway,
+    stuck: cmdStuck,
     intends: cmdIntends,
     todo: cmdTodo,
 };
@@ -2024,6 +2046,8 @@ const USAGE = [
     '                                    launching programs still ask',
     '  away [<stage>[=暫停]...]          leaving: every gate on the route takes its',
     '                                    (Recommended) option, or the stages given; hard stops still ask',
+    '  stuck "<why>" [--run "<cmd>"]     nothing left this task can do: record where, and the',
+    '                                    line the user has to type; then end the turn',
     '  intends <plan-or-design>...       the files they name become this task\'s intends;',
     '                                    warn/note per live neighbour already in them',
     '  todo --drop <entry-id>            this task no longer closes that TODO entry',
