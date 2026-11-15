@@ -1,0 +1,186 @@
+'use strict';
+// lib/stall.js snap(): docs/90-agent/plans/2026-11-15-stall-watch-design.md
+// §1, §3 and §4. Every probe member that would touch the machine is faked,
+// so nothing here lists processes, runs git or opens a socket.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const tmp = require('./tmp.js');
+
+process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-stall-cfg-');
+const stall = require('../lib/stall.js');
+
+const AT = Date.parse('2026-11-15T12:00:00Z');
+const MIB = 1048576;
+const KEYS = ['at', 'platform', 'repo', 'uptimeS', 'cpu', 'mem', 'top', 'fankeel', 'gitMs', 'gitTimeout', 'netMs', 'remote', 'alert', 'errors'];
+const tick = (busy, idle) => ({ model: 'fake', speed: 1, times: { user: busy, nice: 0, sys: 0, idle, irq: 0 } });
+const row = (pid, cpuS, cmd) => ({ pid, ppid: 1, name: path.basename(cmd.split(' ')[0]), cpuS, mem: pid * MIB, started: AT - 60000, cmd });
+const failed = { code: 1, stdout: '', stderr: '', timedOut: false, error: null };
+const ok = (stdout) => ({ code: 0, stdout, stderr: '', timedOut: false, error: null });
+
+// Thirty processes: pid n spends n * 0.04 cpu-seconds of the 2 s window, which
+// is n % of two cpus. pid 0 is Windows' System Idle Process and must never rank.
+function rows(extra) {
+    const first = [row(0, 0, 'idle')];
+    const second = [row(0, 3, 'idle')];
+    for (let n = 1; n <= 30; n++) {
+        first.push(row(n, 10, 'proc' + n));
+        second.push(row(n, 10 + n * 0.04, 'proc' + n));
+    }
+    return { first, second: second.concat(extra || []), ms: 2000 };
+}
+
+// Two cpus at 30 % between the two os.cpus() reads; 10 of 16 GiB in use.
+function fake(over) {
+    let calls = 0;
+    return {
+        platform: 'linux',
+        now: () => AT,
+        wait: async () => {},
+        cpus: () => (calls++ === 0 ? [tick(1000, 9000), tick(1000, 9000)] : [tick(1300, 9700), tick(1300, 9700)]),
+        mem: () => ({ free: 6 * 1024 * MIB, total: 16 * 1024 * MIB }),
+        uptime: () => 3600.4,
+        exec: async () => failed,
+        sample: async () => rows(),
+        git: async () => ({ ms: 120 }),
+        net: async () => 35,
+        ...over,
+    };
+}
+const lines = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('one snap appends one JSON line holding every field', async () => {
+    const dir = tmp('fankeel-stall-');
+    const { rec, file } = await stall.snap({ dir, repo: dir, now: AT, probe: fake() });
+    assert.equal(file, path.join(dir, '2026-11-15.jsonl'));
+    const got = lines(file);
+    assert.equal(got.length, 1);
+    assert.deepEqual(Object.keys(got[0]), KEYS);
+    assert.deepEqual(got[0], rec);
+    assert.equal(rec.at, AT);
+    assert.equal(rec.platform, 'linux');
+    assert.equal(rec.repo, path.resolve(dir));
+    assert.equal(rec.uptimeS, 3600);
+    assert.equal(rec.cpu, 30);
+    assert.deepEqual(rec.mem, { free: 6 * 1024 * MIB, total: 16 * 1024 * MIB, pct: 62.5 });
+    assert.deepEqual(rec.top[0], { pid: 30, ppid: 1, name: 'proc30', cpu: 30, mem: 30 * MIB, started: AT - 60000, cmd: 'proc30' });
+    assert.deepEqual(rec.top.map((x) => x.pid), [30, 29, 28, 27, 26, 25, 24, 23, 22, 21]);
+    assert.equal(rec.gitMs, 120);
+    assert.equal(rec.gitTimeout, false);
+    assert.equal(rec.netMs, 35);
+    assert.equal(rec.alert, false);
+    assert.deepEqual(rec.errors, []);
+    await stall.snap({ dir, repo: dir, now: AT + 600e3, probe: fake() });
+    assert.equal(lines(file).length, 2, 'the same UTC day appends to the same file');
+});
+
+test('a git timeout, a busy machine or a slow network marks alert and keeps 25', async () => {
+    const dir = tmp('fankeel-stall-');
+    const long = { ...row(31, 0.4, 'long'), cmd: 'long ' + 'x'.repeat(300) };
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ git: async () => ({ timeout: true }), sample: async () => rows([long]) }) });
+    assert.equal(rec.gitMs, null);
+    assert.equal(rec.gitTimeout, true);
+    assert.equal(rec.alert, true);
+    assert.equal(rec.top.length, 25);
+    assert.ok(rec.errors.includes('gitMs: timeout 30000 ms'), rec.errors.join('; '));
+    assert.equal(rec.top.find((x) => x.pid === 31).cmd.length, 200);
+    let n = 0;
+    const busy = fake({ cpus: () => (n++ === 0 ? [tick(0, 1000)] : [tick(900, 1100)]) });
+    assert.equal((await stall.snap({ dir, repo: dir, now: AT, probe: busy })).rec.alert, true, 'cpu 90 alerts');
+    assert.equal((await stall.snap({ dir, repo: dir, now: AT, probe: fake({ net: async () => 2500 }) })).rec.alert, true, 'netMs 2500 alerts');
+});
+
+test('a file whose day ended 48 h before the record is deleted; younger ones and reports stay', async () => {
+    const dir = tmp('fankeel-stall-');
+    for (const f of ['2026-11-12.jsonl', '2026-11-13.jsonl', 'report-20261112T000000Z.md']) fs.writeFileSync(path.join(dir, f), '{}\n');
+    await stall.snap({ dir, repo: dir, now: AT, probe: fake() });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['2026-11-13.jsonl', '2026-11-15.jsonl', 'report-20261112T000000Z.md']);
+});
+
+test('past 20 MB the oldest files go first, and never the one just written', async () => {
+    const dir = tmp('fankeel-stall-');
+    fs.writeFileSync(path.join(dir, '2026-11-13.jsonl'), Buffer.alloc(12 * MIB, '\n'));
+    fs.writeFileSync(path.join(dir, '2026-11-14.jsonl'), Buffer.alloc(6 * MIB, '\n'));
+    fs.writeFileSync(path.join(dir, '2026-11-15.jsonl'), Buffer.alloc(6 * MIB, '\n'));
+    await stall.snap({ dir, repo: dir, now: AT, probe: fake() });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['2026-11-14.jsonl', '2026-11-15.jsonl']);
+});
+
+test('a probe that fails nulls its own field and the record is still written', async () => {
+    const dir = tmp('fankeel-stall-');
+    const probe = fake({
+        mem: () => { throw new Error('boom'); },
+        sample: async () => { throw new Error('ps exited 1'); },
+        net: async () => { throw new Error('timeout 5000 ms'); },
+    });
+    const { rec, file } = await stall.snap({ dir, repo: dir, now: AT, probe });
+    assert.equal(rec.mem, null);
+    assert.deepEqual(rec.top, []);
+    assert.equal(rec.netMs, null);
+    assert.equal(rec.cpu, 30, 'the machine-wide figure does not need the process listing');
+    for (const e of ['mem: boom', 'top: ps exited 1', 'netMs: timeout 5000 ms']) assert.ok(rec.errors.includes(e), e);
+    assert.equal(lines(file).length, 1);
+});
+
+test('a sample that fails at once still reads the cpus a whole window apart', async () => {
+    const dir = tmp('fankeel-stall-');
+    const order = [];
+    let n = 0;
+    const probe = fake({
+        sample: async () => { throw new Error('spawn ps ENOENT'); },
+        // The window only ends a macrotask later, after the rejected sample has settled.
+        wait: async (ms) => { order.push('wait ' + ms); await new Promise((r) => setImmediate(r)); order.push('waited ' + ms); },
+        cpus: () => { order.push('cpus'); return n++ === 0 ? [tick(1000, 9000)] : [tick(1300, 9700)]; },
+    });
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe });
+    assert.deepEqual(order, ['cpus', 'wait 2000', 'waited 2000', 'cpus']);
+    assert.equal(rec.cpu, 30);
+    assert.deepEqual(rec.top, []);
+    assert.ok(rec.errors.includes('top: spawn ps ENOENT'), rec.errors.join('; '));
+});
+
+test('darwin and linux read ps twice, 2 s apart, and parse both time formats', async () => {
+    const cases = {
+        darwin: [['  41     1   0:10.00   2048   05:00 /usr/local/bin/node /x/a.js'],
+            ['  41     1   0:10.40   2048   05:02 /usr/local/bin/node /x/a.js'], 10, 302, 1],
+        linux: [['    2     0 00:00:00     0 2-00:00:00 [kthreadd]', '    7     1 00:01:05 20480 1-02:03:04 /usr/bin/node /x/b.js'],
+            ['    2     0 00:00:00     0 2-00:00:02 [kthreadd]', '    7     1 00:01:07 20480 1-02:03:06 /usr/bin/node /x/b.js'], 50, 93786, 2],
+    };
+    for (const [platform, [one, two, cpu, ageS, count]] of Object.entries(cases)) {
+        const dir = tmp('fankeel-stall-');
+        let t = AT;
+        const calls = [];
+        const exec = async (cmd, args) => {
+            if (cmd !== 'ps') return failed;
+            calls.push(args);
+            return ok((calls.length === 1 ? one : two).join('\n') + '\n');
+        };
+        const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ platform, sample: undefined, now: () => (t += 2000), exec }) });
+        const want = ['-A', '-o', 'pid=,ppid=,time=,rss=,etime=,args='];
+        assert.deepEqual(calls, [want, want], platform);
+        assert.equal(rec.top.length, count, platform);
+        assert.equal(rec.top[0].name, 'node', platform);
+        assert.equal(rec.top[0].cpu, cpu, platform);
+        assert.equal(rec.top[0].started, AT + 4000 - ageS * 1000, platform);
+    }
+});
+
+test('win32 reads both listings from one PowerShell and never ranks pid 0', async () => {
+    const dir = tmp('fankeel-stall-');
+    const out = {
+        a: [{ pid: 0, cpu: 0, started: null }, { pid: 4, cpu: 1e8, started: AT - 9e6 }],
+        b: [{ pid: 0, ppid: 0, name: 'System Idle Process', cpu: 4e7, mem: 8192, started: null, cmd: null },
+            { pid: 4, ppid: 0, name: 'node.exe', cpu: 1e8 + 2e7, mem: 64 * MIB, started: AT - 9e6, cmd: 'node.exe C:\\x\\a.js' }],
+        ms: 2000,
+    };
+    const seen = [];
+    const exec = async (cmd, args) => {
+        seen.push([cmd, args[3]]);
+        return String(args[3]).includes('Win32_Process') ? ok(JSON.stringify(out)) : failed;
+    };
+    const { rec } = await stall.snap({ dir, repo: dir, now: AT, probe: fake({ platform: 'win32', sample: undefined, exec }) });
+    assert.equal(seen[0][0], 'powershell.exe');
+    assert.match(seen[0][1], /Start-Sleep -Milliseconds 2000/);
+    assert.deepEqual(rec.top.map((x) => [x.pid, x.name, x.cpu, x.cmd]), [[4, 'node.exe', 50, 'node.exe C:\\x\\a.js']]);
+});
