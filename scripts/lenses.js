@@ -11,15 +11,25 @@
 //
 // Prints one lens name per line — `silent-failure`, `comment`, both, or
 // neither — then, when a changed file has `verify.blast` or more requirers, a
-// `## Blast radius` block listing them; `none` when nothing fired. Exit 0 whatever it
-// finds; 1 when `git diff` fails; 2 on a usage error.
+// `## Blast radius` block listing them; `none` when nothing fired. After all
+// of that, when the diff adds a comment that switches a check off or touches
+// a check's config, a `## Suppressions` block from `lib/lenses.js`'s
+// `suppressionsFor`: one `block …` or `list …` line per hit (design
+// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 5). This script
+// reads no plan, so no config file counts as named. Exit 0 whatever it finds;
+// 1 when `git diff` fails; 2 on a usage error.
 
 const { execFileSync } = require('node:child_process');
 const util = require('node:util');
-const { lensesFor, blastFor } = require('../lib/lenses.js');
+const { lensesFor, blastFor, suppressionsFor, suppressionLines } = require('../lib/lenses.js');
 const profile = require('../lib/profile.js');
 
 const USAGE = 'usage: lenses.js <range> [--root <dir>]';
+
+// suppressionsFor reads `+++ b/<path>` headers, so the diff is pinned to the
+// a/ and b/ prefixes whatever the user's diff.noprefix or mnemonicPrefix say,
+// with unquoted paths and no colour or external diff driver.
+const DIFF = ['-c', 'core.quotepath=false', 'diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 
 function parseArgs(argv) {
     let parsed;
@@ -43,7 +53,7 @@ function main(argv) {
     }
     let diff;
     try {
-        diff = execFileSync('git', ['diff', args.range], { windowsHide: true, cwd: args.root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+        diff = execFileSync('git', [...DIFF, args.range], { windowsHide: true, cwd: args.root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
         process.stderr.write('git diff ' + args.range + ' failed in ' + args.root + ': ' + String(e.stderr || e.message).trim() + '\n');
         return 1;
@@ -67,7 +77,10 @@ function main(argv) {
             for (const c of b.callers) lines.push('  ' + c);
         }
     }
-    process.stdout.write((lines.length ? lines.join('\n') : 'none') + '\n');
+    if (!lines.length) lines.push('none');
+    const held = suppressionLines(suppressionsFor(diff, { named: [] }));
+    if (held.length) lines.push('## Suppressions', ...held);
+    process.stdout.write(lines.join('\n') + '\n');
     return 0;
 }
 

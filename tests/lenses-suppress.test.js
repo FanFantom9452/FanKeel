@@ -10,7 +10,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { suppressionsFor } = require('../lib/lenses.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync, spawnSync } = require('node:child_process');
+
+const { suppressionsFor, suppressionLines } = require('../lib/lenses.js');
+const tmp = require('./tmp.js');
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'lenses.js');
 
 const SL = '/'.repeat(2);
 const OPEN = '/' + '*';
@@ -203,4 +210,84 @@ test('suppressionsFor never throws: no diff, no options, a bad named, a hunk wit
     for (const [diff, opts] of inputs) assert.doesNotThrow(() => suppressionsFor(diff, opts));
     assert.deepEqual(suppressionsFor(undefined), { block: [], list: [] });
     assert.deepEqual(suppressionsFor('@@ -1,9 +1,9 @@\n+' + SL + ' @ts-ignore'), { block: [], list: [] });
+});
+
+test('suppressionLines: the block and list line shapes of the index, block first', () => {
+    const lines = suppressionLines({
+        block: [
+            { file: 'a.js', line: 3, kind: 'no-rule', rule: null, reason: null },
+            { file: 'tsconfig.json', line: 0, kind: 'config', rule: null, reason: null },
+            { file: 'a.js', line: 5, kind: 'whole', rule: 'no-console', reason: 'x' },
+        ],
+        list: [{ file: 'b.py', line: 1, kind: 'named', rule: 'E501', reason: 'a URL' }],
+    });
+    assert.deepEqual(lines, [
+        'block a.js:3 no-rule - — -',
+        'block tsconfig.json:0 config - — -',
+        'block a.js:5 whole no-console — x',
+        'list b.py:1 E501 — a URL',
+    ]);
+    assert.deepEqual(suppressionLines({ block: [], list: [] }), []);
+});
+
+function git(cwd, ...args) {
+    return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+}
+
+// Two commits — `a.js` alone, then `files` written on top — so every test's
+// range is HEAD~1..HEAD. `config` is extra repository config, set before
+// the second commit.
+function repo(files, config = {}) {
+    const dir = tmp('fankeel-lenses-suppress-');
+    git(dir, 'init', '-q');
+    git(dir, 'config', 'user.email', 'test@example.invalid');
+    git(dir, 'config', 'user.name', 'test');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(dir, 'a.js'), 'module.exports = 1;\n');
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'base');
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+    for (const [key, value] of Object.entries(config)) git(dir, 'config', key, value);
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'change');
+    return dir;
+}
+
+function lenses(dir) {
+    return spawnSync(process.execPath, [SCRIPT, 'HEAD~1..HEAD', '--root', dir], { encoding: 'utf8' });
+}
+
+test('scripts/lenses.js: a ## Suppressions block after the lens lines, block before list @slow', () => {
+    const dir = repo({
+        'a.js': 'module.exports = 1;\n' + SL + ' @ts-ignore\n' + SL + ' eslint-disable-next-line no-console -- prints the result\nconsole.log(1);\n',
+        'tsconfig.json': '{}\n',
+    });
+    const r = lenses(dir);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, [
+        'comment',
+        '## Suppressions',
+        'block a.js:2 no-rule - — -',
+        'block tsconfig.json:0 config - — -',
+        'list a.js:3 no-console — prints the result',
+        '',
+    ].join('\n'));
+});
+
+test('scripts/lenses.js: no lens fired keeps its none line, and the block follows it @slow', () => {
+    const r = lenses(repo({ 'tsconfig.json': '{}\n' }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'none\n## Suppressions\nblock tsconfig.json:0 config - — -\n');
+});
+
+test('scripts/lenses.js: nothing to grade prints exactly what it printed before @slow', () => {
+    const r = lenses(repo({ 'a.js': 'module.exports = 2;\n' }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'none\n');
+});
+
+test('scripts/lenses.js: diff.noprefix and a CJK file name do not change the path printed @slow', () => {
+    const r = lenses(repo({ '測試.ts': SL + ' @ts-ignore\n' }, { 'diff.noprefix': 'true' }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'comment\n## Suppressions\nblock 測試.ts:1 no-rule - — -\n');
 });
