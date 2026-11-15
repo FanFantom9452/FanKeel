@@ -1,0 +1,8 @@
+- Pane 的 layer() 讓每個 Client 都用 key 'hit'；tabs 與 foot 兩層同時畫時 key 重複 — hooks/pane.ts:1085 @ d762091c3 [survey]
+- claude plugin test（2.1.325）desktop 掛載 Pane 失敗：Client "hit" is drawn twice; each takes its own key；terminal 通過 — hooks/pane.ts:1078 @ d762091c3 [survey]
+- 改成 key: `hit-${id}` 後，在 /tmp/fkpane 副本上 desktop 與 terminal 都通過；探針測試在 /tmp/fkpane/hooks/pane-probe.test.ts — hooks/pane.ts:1085 @ d762091c3 [survey]
+- Pane 的 Client 只有 hooks/pane.ts:1085 一處；其他 key（Box 的 id、Button 的 station/lang）不是 Client，各層 id 為 tabs、fold-<fold>、foot、cards — hooks/pane.ts:1085 @ d762091c3 [survey]
+- Pane 的按壓靠 post 帶回的 props.id 找圖層（state.hits.get(d.id)），不靠 Client 的 key — hooks/pane.ts:1000 @ d762091c3 [survey]
+- pane-tabs.ts 每次 post 都帶 props.id，不讀 key — hooks/pane-tabs.ts:13 @ d762091c3 [survey]
+- tests/pane.test.js 用假 h 與假 $.ui.resolve 測 desktop 圖層，按 props.props.id 找 Client，不經過引擎所以抓不到 key 重複 — tests/pane.test.js:1846 @ d762091c3 [survey]
+- repo 裡沒有任何 *.test.ts 或 claude-code/testing；claude plugin test [dir] 跑 dir 下所有 *.test.ts，package.json 的 test 腳本只跑 node --test — package.json:11 @ d762091c3 [survey]
