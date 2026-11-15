@@ -69,3 +69,31 @@ test('build ## Output: a task-check: line, a listed: line, and an open task\'s t
     assert.match(t, /A task the task check left open is not in `<n>`; its tail, as `suite\.js --task` last printed it, follows the `done:` line\./);
     assert.match(t, /with no plan it carries the close's run, `<dir>: <run> — exit <code>` each\./);
 });
+
+// 做法 9 and 11, and the agent halves of 做法 2 and 5: verify reads a declared task tier as its build and lint
+// rows; the implementer runs the brief's checks before it returns; the reviewer judges a listed suppression.
+test('verify: a declared task tier is the build and lint rows; none declared keeps the names', () => {
+    const body = read('skills/fankeel-verify/SKILL.md').split(/\r?\n## Always run: build, test and lint\r?\n/)[1].split(/\r?\n## /)[0];
+    const t = flat(body);
+    assert.match(t, /Where `\.fankeel\/suite\.json` declares a `task` tier, that tier is the build and lint rows instead of the names above/);
+    assert.match(t, /run each entry's `run` from its `dir` and paste each output as its own row\./);
+    assert.match(t, /A project that declares no `task` tier keeps the names above\./);
+    assert.ok(t.indexOf('none declared') < t.indexOf('declares a `task` tier'), 'it follows the none-declared sentence');
+});
+
+test('implementer: the brief\'s checks run before the return, fixed at the cause', () => {
+    const before = read('agents/fankeel-implementer.md').split(/\r?\n## Before you return\r?\n/)[1].split(/\r?\n## /)[0];
+    const t = flat(before);
+    assert.match(t, /ends with `Before you return, run each check below from its directory`, run each one there/);
+    assert.match(t, /fix what it reports at the cause — never a disable comment, a check's config or a narrower command\./);
+    assert.match(t, /a red one comes back to you as a fix round\./);
+    assert.match(t, /Stop every server and background shell you started/, 'the server rule stays');
+});
+
+test('reviewer: a listed suppression\'s reason is judged, an exception inside Never a finding', () => {
+    const never = read('agents/fankeel-reviewer.md').split(/\r?\n## Never a finding\r?\n/)[1].split(/\r?\n## /)[0];
+    const t = flat(never);
+    assert.match(t, /One exception to the silenced line: a suppression the brief lists, as `list <file>:<line> <rule> — <reason>`, is yours to judge\./);
+    assert.match(t, /it is a finding at that `<file>:<line>`\./);
+    assert.ok(t.indexOf('already silences') < t.indexOf('One exception to the silenced line'), 'the exception follows the silenced-line exclusion');
+});

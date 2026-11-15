@@ -90,6 +90,12 @@ Stop every server and background shell you started — a fixture station, a
 pid and why. On 2026-11-11 a build left `focus-station.js --port 28893`
 running and land's full suite went red on that port.
 
+Where your prefix's `## Rules you cannot infer` ends with
+`Before you return, run each check below from its directory`, run each one
+there and fix what it reports at the cause — never a disable comment, a
+check's config or a narrower command. Build runs the same checks over your
+range before any reviewer, and a red one comes back to you as a fix round.
+
 ## Return
 
 The footer at the end of your prefix — `## Rules you cannot infer`, from

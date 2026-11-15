@@ -75,6 +75,11 @@ diff. A lens whose only findings are these reports its empty ending, as one
 that found nothing does: `none`, or `clean` where that is its word; the
 Security lens ends with its three lines and `security: 0 findings.`
 
+One exception to the silenced line: a suppression the brief lists, as
+`list <file>:<line> <rule> — <reason>`, is yours to judge. Where its reason
+does not hold — the code could meet the rule, or the reason names no
+cause — it is a finding at that `<file>:<line>`.
+
 Three more are dismissed before they are written. When every finding is a
 nit, the code is fine: say `clean`, not a list of nits. An assumption — that
 a value can be null, that a call can fail — is a finding only once you trace it to a real caller

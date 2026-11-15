@@ -76,6 +76,11 @@ the same rule as the table above. Find them with
 `grep -E '^(build|test|lint):' Makefile`. A project that declares none of the
 three says so in one line: `none declared`.
 
+Where `.fankeel/suite.json` declares a `task` tier, that tier is the build
+and lint rows instead of the names above: run each entry's `run` from its
+`dir` and paste each output as its own row. A project that declares no
+`task` tier keeps the names above.
+
 The test row is `node <plugin>/scripts/suite.js --session <id> --fast`, and
 the last line it prints is what gets quoted. On red, `owned by` lines before it
 make the red gate Back to Build / Stay in Verify / 暫停 plus `通知鄰座`, as in fankeel-land's red-stops rule. `--fast` runs `package.json`'s
