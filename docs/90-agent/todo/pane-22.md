@@ -2,8 +2,12 @@
 label: pane
 title: Pane 圓盤｜Desktop 沒畫出
 description: 現在：Desktop 的 Pane 在任務區塊最後有主對話那一列時，路線雙環圓盤整個不畫，只剩一行行站名文字。 缺什麼：找路線列時要跟著路線的摺疊標頭走，不論它在區塊哪個位置，圓盤取代那幾列，主對話列留在圓盤下方。 不補會怎樣：使用者在 Desktop 一直看不到 11-15 做好的路線圓盤，以為圓盤功能壞了或從沒上線。
-state: ready
+state: done
 link: hooks/pane-svg.ts
+done:
+  at: 2026-11-15
+  sha: 08a381b55
+  disposition: done
 ---
 
 來源：task-20261115T061851 的 survey。11-14 加入的主對話列接在任務區塊最後，而 Pane 的畫法只從區塊尾端往上找路線列，最後一列不是路線列就一列都找不到，所以 Desktop 從沒畫出圓盤；Pane 畫法的測試都沒給主對話資料，所以沒抓到。

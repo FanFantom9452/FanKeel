@@ -2,8 +2,12 @@
 label: pane
 title: Pane 按鈕｜四種狀態沒畫
 description: 現在：Pane 上的 tab、計數卡、摺疊標頭和兩顆按鈕只有一種樣子，滑過沒反應，按下看不出壓下，選中的 tab 和 Open station 都是實心灰底，外框和灰字在深淺底對比不夠。 缺什麼：照使用者挑定的 mockup A 畫出平常、滑過、按下、按完四種樣子，只留 Open station 一個實心按鈕，外框至少 3:1、灰字至少 4.5:1。 不補會怎樣：使用者按了不確定有沒有按到，分不清哪顆是主要按鈕，視力較弱的人看不清外框和灰字。
-state: ready
+state: done
 link: hooks/pane-svg.ts
+done:
+  at: 2026-11-15
+  sha: c4a37e886
+  disposition: done
 ---
 
 來源：task-20261115T061851 的 design，使用者在盲測裡挑了 mockup A；三張共同的審查問題寫在 .fankeel/build/task-20261115T061851/mockup-review.md。開啟中的文字與空 tab 的文字在同一輪的 pane-23 那個 commit 已進字串表與文字列。
