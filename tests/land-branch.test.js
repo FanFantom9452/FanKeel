@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3 fifth bullet (land.js
+// docs/99-archive/2026-11-16-branch-gap-design.md §3 fifth bullet (land.js
 // merge --branch) and §5 second bullet (land.js clean sweeps the project repo,
 // TODO land-18).
 

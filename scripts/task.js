@@ -72,7 +72,7 @@ const mins = (ms) => {
 const GUARDS = ['ask', 'deny', 'off'];
 
 // `stay`: the work stays on the branch it was done on and nothing reaches the
-// base — docs/90-agent/plans/2026-11-16-branch-gap-design.md §3.
+// base — docs/99-archive/2026-11-16-branch-gap-design.md §3.
 const LAND_VERBS = ['merge', 'pr', 'keep', 'direct', 'stay'];
 
 // A refusal is often two sentences: what was wrong, and what to do instead.
@@ -719,7 +719,7 @@ function cmdStart(root, opts) {
         }
     }
 
-    // §4 of docs/90-agent/plans/2026-11-16-branch-gap-design.md: a task on the
+    // §4 of docs/99-archive/2026-11-16-branch-gap-design.md: a task on the
     // main tree starts knowing which branch it is on and how far that is from
     // base. A branch declared in branch.theme is a theme line on purpose, so it
     // gets the distance line and no question.
@@ -1287,7 +1287,7 @@ function valuesOfRecord(root, data, opts) {
 // registry root, resolved the way the docs lookup resolves it; with no
 // `--project`, the repository the working directory is in when that repository
 // sits under the root and already has a profile (§7 of
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md); else the root itself.
+// docs/99-archive/2026-11-16-branch-gap-design.md); else the root itself.
 function projectRootFor(root, opts) {
     if (!opts.project) {
         const here = cwdRepo(root);

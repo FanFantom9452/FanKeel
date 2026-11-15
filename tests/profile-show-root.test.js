@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §7: `profile show` run
+// docs/99-archive/2026-11-16-branch-gap-design.md §7: `profile show` run
 // inside a repo under the registry root read the root's profile, never the
 // repo's. With no --project it now reads the cwd's repo when that repo has a
 // .fankeel/profile.json, and falls back to the root otherwise.

@@ -18,7 +18,7 @@
 // scripts/commit.js is the other layer: it cherry-picks an implementer's
 // agent worktree into the task's checkout, and merges nothing.
 // docs/99-archive/2026-10-02-worktree-habit-design.md §3;
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3 and §5.
+// docs/99-archive/2026-11-16-branch-gap-design.md §3 and §5.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -158,7 +158,7 @@ function merge(root, sessionId) {
     return { text: base + '..' + sha, code: 0 };
 }
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3: a task with no
+// docs/99-archive/2026-11-16-branch-gap-design.md §3: a task with no
 // worktree that worked on branch <b> of the project repo. Everything that
 // refuses does so before git is moved; on a conflict the merge is aborted and
 // the checkout goes back to <b>.

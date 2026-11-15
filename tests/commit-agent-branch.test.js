@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §5: an implementer that detached HEAD
+// docs/99-archive/2026-11-16-branch-gap-design.md §5: an implementer that detached HEAD
 // leaves symbolic-ref nothing to name; commit.js derives worktree-agent-<x> from the
 // directory agent-<x> and deletes it only when `git cherry HEAD` finds nothing unlanded.
 

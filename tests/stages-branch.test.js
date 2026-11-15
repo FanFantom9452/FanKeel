@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §4: init asks once for the working line and how often
+// docs/99-archive/2026-11-16-branch-gap-design.md §4: init asks once for the working line and how often
 // it returns to main (written as branch.limit / branch.theme), and survey copies task.js start's distance
 // line into its report and the gate's plain.risk. Both ride blocks that are capped; the caps are asserted
 // where they live (tests/render.test.js, tests/stages.test.js, tests/stage-registry.test.js), and the

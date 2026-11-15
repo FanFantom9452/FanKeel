@@ -58,7 +58,7 @@ test('branch.limit defaults to 3d,100 and branch.theme to unset; both are free t
     assert.equal(profile.KEYS['branch.theme'].free, '逗號分隔的 `<分支>@<YYYY-MM-DD>`，例如 `feat/role-workbench@2026-11-30`');
 });
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3: `stay` — left on the
+// docs/99-archive/2026-11-16-branch-gap-design.md §3: `stay` — left on the
 // branch — is what happened, like `direct`, not an answer land.integration holds.
 test('suggest leaves stay land records out of land.integration, like direct', () => {
     const d = tmp('fankeel-profile-branch-');
@@ -81,7 +81,7 @@ test('suggest leaves stay land records out of land.integration, like direct', ()
     assert.ok(six.evidence.includes('land records: 3 keep'), six.evidence.join(' | '));
 });
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3 第六點: off the base
+// docs/99-archive/2026-11-16-branch-gap-design.md §3 第六點: off the base
 // branch with no worktree the profile's land answer does not stand — land asks.
 test('landClause with a land answer still asks off the base branch with no worktree', () => {
     assert.equal(profile.landClause({ 'land.integration': 'merge', 'land.push': false }),

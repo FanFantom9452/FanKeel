@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §8: the card reads d.land.gap, written by
+// docs/99-archive/2026-11-16-branch-gap-design.md §8: the card reads d.land.gap, written by
 // task.js land, and says after the 各站 table how far the branch was from base when the task landed —
 // 領先, 落後, 沒推. An entry from before the field existed says nothing.
 

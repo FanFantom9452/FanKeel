@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §4: task.js start with
+// docs/99-archive/2026-11-16-branch-gap-design.md §4: task.js start with
 // no worktree of its own measures the project root's branch, writes it on the
 // entry, prints the distance line, and asks once when the branch is neither
 // the base nor a declared theme line.

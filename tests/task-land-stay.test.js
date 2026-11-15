@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §3: task.js land on a
+// docs/99-archive/2026-11-16-branch-gap-design.md §3: task.js land on a
 // branch that is not base, with no worktree, no longer records a merge that
 // never happened; `stay` and `merge --from` say what did happen, and every
 // land prints the distance line it writes into d.land.gap, from one gap().

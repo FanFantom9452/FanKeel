@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-branch-gap-design.md §6 first and second
+// docs/99-archive/2026-11-16-branch-gap-design.md §6 first and second
 // bullets: land.js tag (Task 2), and the decision page that permits it (Task 3).
 
 const test = require('node:test');

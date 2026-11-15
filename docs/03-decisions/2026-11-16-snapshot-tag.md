@@ -7,7 +7,7 @@ last_verified: 2026-11-16
 
 一句話：`scripts/land.js tag` 在專案 repo 基底分支的 HEAD 打 annotated tag，預設名 `snap-YYYY-MM-DD`，同名已存在就依序加 `-2`、`-3`；不在基底分支上就拒絕。這一頁推翻 [2026-10-02 worktree 開發習慣](2026-10-02-worktree-habit.md)「沒做的」裡「不打 tag」那半句，但只放寬到「從基底打快照 tag」這一種。
 
-來由：Trovara 的 `feat/role-workbench` 是刻意開的主題線，領先 main 667 筆、落後 13 筆（[判決](../90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md)）。主題線併回 main 時，沒有一個點可以指著說「併回前的 main 在這裡」。設計見 [branch-gap design](../90-agent/plans/2026-11-16-branch-gap-design.md) §6。
+來由：Trovara 的 `feat/role-workbench` 是刻意開的主題線，領先 main 667 筆、落後 13 筆（[判決](../90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md)）。主題線併回 main 時，沒有一個點可以指著說「併回前的 main 在這裡」。設計見 [branch-gap design](../99-archive/2026-11-16-branch-gap-design.md) §6。
 
 ## 決定
 
