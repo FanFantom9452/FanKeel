@@ -3,7 +3,7 @@ name: fankeel-init
 description: First-use onboarding for a project fankeel has not organised — its docs tree, raw data, TODO, directory tree, CLAUDE.md, memory and a sensitive-word list — one question at a time until the onboarding checks pass. Use when `task.js start` prints an `onboard:` line, or for /fankeel-init.
 version: 0.226.0
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-15
 source_of_truth: scripts/onboard.js, lib/onboard.js, agents/fankeel-init-scout.md, scripts/compact-window.js, hooks/compact.ts
 ---
 
@@ -201,6 +201,12 @@ row-by-row approval, into the file `onboard.js` found the tree in — `README.md
 - Put the scout's `scope:`, `contradiction:` and `duplicate:` lines as diffs: a repository's rule moves into its `CLAUDE.md`, a duplicate
   loses one side, a contradiction is the user's to settle. Each file waits for its own approval.
 - Cuts for size go to one `subagent_type: fankeel:fankeel-slimmer`, never here.
+  Its brief carries what `node <plugin>/scripts/rejected.js list --agent slimmer`
+  prints, the `rejected earlier — slimmer` block. Pipe its return through
+  `node <plugin>/scripts/rejected.js filter --agent slimmer` and gate on what
+  that prints; every hunk and `needs approval:` line the user turns down goes
+  on stdin to `node <plugin>/scripts/rejected.js add --agent slimmer`. The
+  `input:` line's offer to slim, at any stage, sends the slimmer the same way.
 
 ## 8. Memory
 
