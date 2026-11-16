@@ -327,6 +327,36 @@ function finalOf(base, plain) {
     return out;
 }
 
+// answered-by-1: beside the stage's answer file, one entry per question this
+// hook answered itself — hooks/resume.js writes the answer file after this
+// hook and from the tool's response, so the mark cannot live inside it. A
+// question that goes to a person takes its entry out: an answer with no
+// entry is the user's.
+function answeredByPath(root, mine) {
+    const file = answerPath(root, mine, mine.stage);
+    return file ? file.replace(/-answer\.md$/, '-answer.by.json') : null;
+}
+function answeredBy(mine) {
+    return registry.handedOver(mine) ? 'handover' : awayInForce(mine) ? 'away' : 'preanswer';
+}
+function markAnswered(root, mine, questions, by, label) {
+    const file = answeredByPath(root, mine);
+    if (!file) return;
+    const asked = (Array.isArray(questions) ? questions : []).map((q) => stripPlain(String((q && q.question) || '')));
+    let list = [];
+    try {
+        const got = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (got && Array.isArray(got.answers)) list = got.answers;
+    } catch (e) { /* none yet */ }
+    const kept = list.filter((a) => a && !asked.includes(a.question));
+    if (by) kept.push(...asked.map((question) => ({ question, answer: String(label), answeredBy: by, at: Date.now() })));
+    if (!kept.length) {
+        try { fs.unlinkSync(file); } catch (e) { /* none there */ }
+        return;
+    }
+    writeAnswer(file, JSON.stringify({ answers: kept }, null, 2) + '\n');
+}
+
 // What this hook has to say, once the station has had its chance. `opts`:
 // `judged`, a judgement's own questions; `base`, the questions to send before
 // the plain lines (the file's own on a controlled stage; `asked` when
@@ -372,6 +402,9 @@ function emit(out, payload, root, mine, values, opts) {
         let miss = null;
         try { miss = awayMiss(mine, final, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
         if (miss) {
+            // answered-by-1: refused, the agent picks the option itself — the
+            // gate's earlier answer to this question no longer stands.
+            try { markAnswered(root, mine, final, null, null); } catch (e) { /* housekeeping */ }
             refuse(miss, 'away-unanswered');
             return;
         }
@@ -399,6 +432,12 @@ function emit(out, payload, root, mine, values, opts) {
             answers = stationAnswers(root, mine, values, final);
         } catch (e) { /* housekeeping: the question goes to the terminal */ }
     }
+    // answered-by-1: the pre-answer or the handover took it — marked; the
+    // station or the terminal is a person — any old entry for it goes.
+    try {
+        const took = pre || handed;
+        markAnswered(root, mine, final, took ? answeredBy(mine) : null, took ? took.label : null);
+    } catch (e) { /* housekeeping: the answer still goes out */ }
     // `gate.away`: past AWAY tokens in play, a hint line, and with `ask` one
     // more question after `final`. Not on a question already answered.
     let sent = final;
