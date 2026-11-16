@@ -346,6 +346,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 從基底分支打快照 tag（11-16）定了什麼：land.js tag 在專案 repo 基底分支的 HEAD 打 annotated tag，預設 snap-YYYY-MM-DD、同名加 -2，不在基底就拒絕；放寬 10-02「不打 tag」；放棄了什麼 | [decisions/2026-11-16-snapshot-tag.md](03-decisions/2026-11-16-snapshot-tag.md) — *decision* |
 | 任務交件聯鎖（11-16）定了什麼：suite.json 加 task 層，build 開頭記基準、每任務提交後跑 suite.js --task，紅、起點就紅卻變多或擋級跳過註解就不派 reviewer，ledger.js complete 沒通過就拒絕；verify 改讀這一層；放棄了什麼 | [decisions/2026-11-16-task-check.md](03-decisions/2026-11-16-task-check.md) — *decision* |
 | 記下 session 真正在用的帳號（11-16）定了什麼：當前帳號先讀 CLAUDE_CODE_ACCOUNT_UUID 再讀 .claude.json，讀數與 registry 記帳號與 login，花費頁顯示 uuid，暱稱寫重置鍵與只屬一個重置的 uuid 鍵；放棄了什麼 | [decisions/2026-11-16-account-record.md](03-decisions/2026-11-16-account-record.md) — *decision* |
+| 交棒中誰的話先算（11-16）定了什麼：人當下的話 > profile > 交棒預答 > hook 預設，交棒硬停的例外只有 land.integration: merge 下的合併與任務自證過的 worktree 清理，land 鎖到 land.js release 才放；修訂 11-11；放棄了什麼 | [decisions/2026-11-16-handover-profile-order.md](03-decisions/2026-11-16-handover-profile-order.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -813,6 +814,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [背景瀏覽器紀錄器（11-14）：每 60 秒讀本機程序表，依 profile 目錄分工具，寫到統一的機器層位置 localDir](03-decisions/2026-11-14-browser-recorder.md)
 - [Pane 改成 tab 選單（11-15）：Svg 畫 tab，空白 Client 疊在上面接點擊，預設 Overview](03-decisions/2026-11-15-pane-tab-menu.md)
 - [任務交件聯鎖（11-16）：suite.json 的 task 層每任務跑，起點就紅不准變多，跳過註解分擋與列，complete 沒通過就拒絕](03-decisions/2026-11-16-task-check.md)
+- [交棒中誰的話先算（11-16）：人當下的話 > profile > 交棒預答 > hook 預設，硬停只放行 land.integration: merge 的合併與自證過的清理](03-decisions/2026-11-16-handover-profile-order.md)
 - [bounded 以上開 worktree、合併後才升版（11-07）：profile worktree bounded，fk/ 分支不先升版，不走 GitHub PR](03-decisions/2026-11-07-worktree-bounded.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
