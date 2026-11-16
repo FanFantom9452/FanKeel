@@ -180,7 +180,7 @@ export function costByStage(d: Detail): Cost {
   return { priced: stages.length > 0, total: sum((g) => g.total), main: sum((g) => g.main), agent: sum((g) => g.agent), estimated, compacts: (d.compacts || []).length, unpriced: d.unpriced || [], stages };
 }
 
-export type AgentView = { id: string; label: string; role: string; model: string | null; stage: string | null; state: AgentState; from: number | null; took: string | null; usd: string | null; unpriced: string[]; steps: Step[]; prompt: string | null; more: number };
+export type AgentView = { id: string; label: string; role: string; model: string | null; stage: string | null; state: AgentState; from: number | null; took: string | null; usd: string | null; unpriced: string[]; steps: Step[]; prompt: string | null; more: number; dropped: Record<string, number> };
 const RANK: Record<AgentState, number> = { running: 0, lost: 1, done: 2 };
 
 /** 派工分頁：一個 agent 一列，在跑的在前，其餘新的在前；狀態是伺服端 statesOf 的讀法，沒有就是 done。 */
@@ -194,7 +194,7 @@ export function agentViews(d: Detail, now: number): AgentView[] {
       stage: stageAt(d.seq, r.from), state, from: r.from,
       took: state === 'running' && num(r.from) ? took(now - r.from) : took(r.durMs),
       usd: r.usd ? money(r.usd) : null, unpriced,
-      steps: st ? st.steps || [] : [], prompt: st && typeof st.prompt === 'string' ? st.prompt : null, more: st ? st.droppedN || 0 : 0,
+      steps: st ? st.steps || [] : [], prompt: st && typeof st.prompt === 'string' ? st.prompt : null, more: st ? st.droppedN || 0 : 0, dropped: (st && st.dropped) || {},
     };
   }).sort((a, b) => RANK[a.state] - RANK[b.state] || (b.from ?? 0) - (a.from ?? 0));
 }

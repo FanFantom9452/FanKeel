@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SessionCost, SessionDispatch, SessionTalk, SessionTimeline } from './SessionTabs';
 import { blankDetail } from '@/lib/detail';
-import type { DayRow, Detail, DetailEvent } from '@/lib/detail';
+import type { DayRow, Detail, DetailEvent, TalkTurn } from '@/lib/detail';
 
 const T0 = new Date(2026, 10, 17, 0, 12).getTime();
 const MIN = 60e3;
@@ -51,6 +51,40 @@ describe('SessionTimeline', () => {
     expect(mid.getAttribute('title')).toBe(text);
     expect(mid.querySelector('.st-mid-t')?.textContent).toBe(text.slice(-10));
   });
+  it('a path is cut at its last slash, 14 characters or fewer stay whole, and a grapheme is never split', () => {
+    const path = '寫 docs/90-agent/plans/2026-11-17-station-v2-plan.md';
+    const emoji = 'a'.repeat(10) + '👍🏽' + 'b'.repeat(9);
+    const { container } = render(<SessionTimeline detail={withEvents([path, 'npm test 跑完', emoji].map((text) => ({ t: T0, kind: 'test' as const, text })))} now={T0} />);
+    const [p, short, e] = container.querySelectorAll('.st-mid');
+    expect(p.querySelector('.st-mid-t')?.textContent).toBe('/2026-11-17-station-v2-plan.md');
+    expect(short.querySelector('.st-mid-t')).toBeNull();
+    expect(short.querySelector('.st-mid-h')?.textContent).toBe('npm test 跑完');
+    expect(e.querySelector('.st-mid-t')?.textContent).toBe('👍🏽' + 'b'.repeat(9));
+  });
+  it('the stage is mono 12px with no chip, and a start or gate row is weight 500 where a prompt row is not', () => {
+    const gate: DetailEvent = { t: T0 + MIN, kind: 'gate', turn: 1, askedAt: T0, qs: [{ q: 'Survey？', a: 'Go', own: false, labels: [] }] };
+    const { container } = render(<SessionTimeline detail={withEvents([stageEv(0), gate, { t: T0 + 2 * MIN, kind: 'prompt', text: '繼續' }])} now={T0} />);
+    const ev = (k: string) => container.querySelector(`tr[data-kind="${k}"]`)!.children[2].className;
+    expect(ev('start')).toContain('font-medium');
+    expect(ev('gate')).toContain('font-medium');
+    expect(ev('prompt')).not.toContain('font-medium');
+    const stage = container.querySelector('tr[data-kind="start"]')!.children[1].firstElementChild!;
+    expect(stage.className).toContain('font-mono');
+    expect(stage.className).toContain('text-xs');
+    expect(stage.className).not.toContain('bg-muted');
+  });
+  it('the pager is a wrapping nav named 經過的分頁 with a button per page, the current one marked', () => {
+    const { container } = render(<SessionTimeline detail={withEvents(Array.from({ length: 300 }, (_, i) => stageEv(i)))} now={T0} />);
+    const nav = container.querySelector('nav[aria-label="經過的分頁"]')!;
+    expect(nav.className).toContain('flex-wrap');
+    const nums = nav.querySelectorAll('[data-action="page"]');
+    expect([...nums].map((b) => b.getAttribute('aria-label'))).toEqual(['第 1 頁', '第 2 頁', '第 3 頁']);
+    expect(nums[0].getAttribute('aria-current')).toBe('page');
+    fireEvent.click(nums[2]);
+    expect(screen.getByText('第 201–300 列，共 300 列')).toBeTruthy();
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(nums[2].getAttribute('aria-current')).toBe('page');
+  });
   it('a missing time and duration are a dash, not blank or zero', () => {
     const { container } = render(<SessionTimeline detail={withEvents([{ t: null, kind: 'test', text: 'x' }])} now={T0} />);
     const cells = container.querySelectorAll('tbody tr td');
@@ -95,6 +129,9 @@ describe('SessionCost', () => {
     const d: Detail = { ...priced(), days: [day('survey', 'main', 1), { ...day('x', 'main', 0.5), stage: null, estimated: true }] };
     const { container } = render(<SessionCost detail={d} />);
     expect(container.querySelector('[data-total]')?.textContent).toBe('$1.50 估');
+    const cells = [...container.querySelectorAll('tbody td:not(:first-child), tfoot td')];
+    expect(cells).toHaveLength(9);
+    for (const c of cells) expect(c.textContent).toMatch(/^\$\d+\.\d\d 估$/);
     expect(container.querySelector('tbody tr td')?.textContent).toBe('第一步之前');
     expect(container.querySelector('[data-block="session-cost"] .sd-scroll > table')).not.toBeNull();
   });
@@ -103,10 +140,11 @@ describe('SessionCost', () => {
 describe('SessionTabs.css', () => {
   const here = import.meta.url;
   const CSS = readFileSync(fileURLToPath(new URL('./SessionTabs.css', here)), 'utf8');
-  it('the middle cut shrinks the head and never the last ten characters', () => {
-    expect(CSS).toMatch(/\.st-mid\s*\{[^}]*display:\s*flex[^}]*min-inline-size:\s*0[^}]*white-space:\s*nowrap/);
-    expect(CSS).toMatch(/\.st-mid-h\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis/);
-    expect(CSS).toMatch(/\.st-mid-t\s*\{[^}]*flex-shrink:\s*0/);
+  it('the middle cut shrinks the head and never the tail, and both halves keep their spaces', () => {
+    expect(CSS).toMatch(/\.st-mid\s*\{[^}]*display:\s*flex[^}]*min-inline-size:\s*0/);
+    expect(CSS).not.toMatch(/nowrap/);
+    expect(CSS).toMatch(/\.st-mid-h\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*pre[;\s]/);
+    expect(CSS).toMatch(/\.st-mid-t\s*\{[^}]*flex-shrink:\s*0[^}]*white-space:\s*pre[;\s]/);
   });
 });
 
@@ -119,7 +157,7 @@ const agent = (i: number): Detail['rows'][number] => ({
 describe('SessionDispatch', () => {
   const many = (): Detail => ({
     ...blankDetail('s1'), rows: Array.from({ length: 38 }, (_, i) => agent(i)), states: { a5: 'running' },
-    steps: { a5: { steps: [{ k: 'read', f: 'lib/detail.js' }, { k: 'cmd', c: 'npm test', p: true }], prompt: '讀 lib/detail.js', droppedN: 3 } },
+    steps: { a5: { steps: [{ k: 'read', f: 'lib/detail.js' }, { k: 'edit', f: 'docs/plan.md', w: true }, { k: 'cmd', c: 'npm test', r: 'ℹ pass 12' }, { k: 'cmd', c: 'npm run check', p: true, r: 'half a line' }], prompt: '讀 lib/detail.js', droppedN: 3, dropped: { read: 2, cmd: 1 } } },
   });
   it('38 agents are 38 rows, the running one first and said in words', () => {
     const { container } = render(<SessionDispatch detail={many()} now={T0 + 9 * MIN} />);
@@ -137,8 +175,12 @@ describe('SessionDispatch', () => {
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const open = container.querySelector('tr[data-steps="a5"]')!;
     expect(open.textContent).toContain('讀 lib/detail.js');
-    expect(open.querySelectorAll('li')).toHaveLength(2);
-    expect(open.textContent).toContain('另有 3 步沒列出');
+    const li = open.querySelectorAll('li');
+    expect(li).toHaveLength(4);
+    expect(li[1].firstElementChild?.textContent).toBe('寫');
+    expect(li[2].textContent).toContain('ℹ pass 12');
+    expect(li[3].textContent).not.toContain('half a line');
+    expect(open.textContent).toContain('另有 3 步沒列出（讀 2、指令 1）');
     fireEvent.click(btn);
     expect(container.querySelector('tr[data-steps]')).toBeNull();
   });
@@ -158,6 +200,18 @@ describe('SessionDispatch', () => {
     expect(cut.getAttribute('title')).toBe(role);
     expect(cut.querySelector('.st-mid-t')?.textContent).toBe(role.slice(-10));
     expect(container.textContent).not.toContain('個在跑');
+  });
+  it('the state word is 12px in its color with a 6px dot: running green, lost red, done muted', () => {
+    const d: Detail = { ...blankDetail('s1'), rows: [agent(0), agent(1), agent(2)], states: { a0: 'running', a1: 'lost' } };
+    const { container } = render(<SessionDispatch detail={d} now={T0 + 9 * MIN} />);
+    const word = (st: string) => container.querySelector(`tbody tr[data-state="${st}"]`)!.children[4].firstElementChild!;
+    expect(word('running').className).toContain('text-[var(--sd-ok)]');
+    expect(word('lost').className).toContain('text-destructive');
+    expect(word('done').className).toContain('text-muted-foreground');
+    for (const st of ['running', 'lost', 'done']) {
+      expect(word(st).className).toContain('text-xs');
+      expect(word(st).firstElementChild!.className).toMatch(/size-1\.5.*bg-current/);
+    }
   });
   it('a missing model and an unpriced cost are dashes with the unknown model in the title; the name button grows to 44px on touch', () => {
     const d: Detail = { ...blankDetail('s1'), rows: [{ ...agent(0), model: null, usd: 0, unpriced: ['claude-new-9'] }] };
@@ -191,13 +245,54 @@ describe('SessionTalk', () => {
   });
   it('a talk page draws its turns and asks for more only while some are left', () => {
     const onMore = vi.fn();
-    const talk = twoTurns;
-    const { container, rerender } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={talk} onMore={onMore} />);
+    const { container, rerender } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={twoTurns} onMore={onMore} />);
     expect(screen.getByText('已顯示 2 / 120 輪')).toBeTruthy();
     fireEvent.click(container.querySelector('[data-action="talk-more"]')!);
     expect(onMore).toHaveBeenCalledTimes(1);
-    rerender(<SessionTalk detail={blankDetail('s1')} now={T0} talk={{ ...talk, total: 2 }} onMore={onMore} />);
+    rerender(<SessionTalk detail={blankDetail('s1')} now={T0} talk={{ ...twoTurns, total: 2 }} onMore={onMore} />);
     expect(container.querySelector('[data-action="talk-more"]')).toBeNull();
+  });
+  it('with turns left but no onMore there is no 再載入 button', () => {
+    const { container } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={twoTurns} />);
+    expect(screen.getByText('已顯示 2 / 120 輪')).toBeTruthy();
+    expect(container.querySelector('[data-action="talk-more"]')).toBeNull();
+    expect(container.textContent).not.toContain('再載入');
+  });
+  it('an act turn is a 工具 n 次 line listing its tools and agents, a compact turn says its context, and no turn is an empty box', () => {
+    const turn = (t: object) => t as TalkTurn;
+    const turns = [
+      turn({ kind: 'act', at: '2026-11-17T00:13:00Z', tools: [{ name: 'Bash', brief: 'npm test' }, { name: 'Grep', brief: 'branch' }, { name: 'Bash', brief: 'git log' }], agents: [{ description: 'map reader', agentType: 'fankeel:fankeel-reader', model: null }] }),
+      turn({ kind: 'compact', at: '2026-11-17T00:14:00Z', text: '', trigger: 'auto', preTokens: 154000 }),
+      turn({ kind: 'act', at: null, tools: [], agents: [{ description: '', agentType: 'fankeel:fankeel-implementer', model: 'sonnet' }] }),
+    ];
+    const { container } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={{ ...twoTurns, total: 3, turns }} />);
+    const [act, compact, solo] = container.querySelectorAll('[data-block="session-talk"] li[data-kind]');
+    expect(act.querySelector('summary')?.textContent).toBe('工具 3 次 · Bash、Grep · 派工 1 個');
+    expect(act.textContent).toContain('npm test');
+    expect(act.textContent).toContain('map reader');
+    expect(compact.textContent).toContain('壓縮前 context 154k');
+    expect(solo.querySelector('summary')?.textContent).toBe('派工 1 個');
+    expect(solo.textContent).toContain('fankeel:fankeel-implementer');
+    for (const li of [act, compact, solo]) {
+      expect(li.className).not.toMatch(/\bborder\b|bg-muted/);
+      expect(li.querySelector('p:empty')).toBeNull();
+    }
+  });
+  it('only your turn is a box; every turn wraps a long token; turns sit 16px apart and a stage is a rule', () => {
+    const long = 'x'.repeat(400);
+    const { container } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={{ ...twoTurns, total: 2, turns: [twoTurns.turns[0], { ...twoTurns.turns[1], text: long }] }} />);
+    const ol = container.querySelector('[data-block="session-talk"] ol')!;
+    expect(ol.className).toContain('gap-4');
+    const [you, claude] = ol.querySelectorAll('li');
+    expect(you.className).toMatch(/px-4/);
+    expect(you.className).toMatch(/py-2/);
+    expect(you.className).toContain('rounded-[10px]');
+    expect(claude.className).not.toMatch(/\bborder\b|bg-muted|\bp-4\b/);
+    for (const li of [you, claude]) for (const c of ['[overflow-wrap:anywhere]', 'min-w-0', 'max-w-full']) expect(li.className).toContain(c);
+    const sep = render(<SessionTalk detail={withEvents([{ ...stageEv(0), t: null }])} now={T0} />).container.querySelector('li[data-kind="sep"]')!;
+    expect(sep.className).toContain('border-t');
+    expect(sep.className).toContain('pt-2');
+    expect(sep.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
   });
   it('your turn sits right with its time in the darker muted ink (a11y 4); a turn with no time is a dash', () => {
     const { container } = render(<SessionTalk detail={blankDetail('s1')} now={T0} talk={{ ...twoTurns, total: 2 }} />);
@@ -208,6 +303,6 @@ describe('SessionTalk', () => {
     expect(stamp.textContent).toMatch(/^\d\d:\d\d$/);
     expect(claude.className).not.toContain('self-end');
     expect(claude.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
-    expect(screen.getByText('使用者 1 輪 · Claude 1 輪 · compact 0 次')).toBeTruthy();
+    expect(container.textContent).not.toContain('使用者 1 輪');
   });
 });
