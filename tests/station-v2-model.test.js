@@ -116,7 +116,7 @@ test('gateOf hands the drawer one session\'s questions, and null for an id with 
     assert.equal(M.gateOf(SESSIONS, 'nope', NOW), null);
 });
 
-test('PAGES keeps v2 on /v2 and sends every other page to the old station', async () => {
+test('PAGES sends every page to a #/ hash inside v2, none to the old station', async () => {
     const M = await load();
-    assert.deepEqual(M.PAGES.map((p) => p.href), ['/v2', '/#/sessions', '/#/days', '/#/docs', '/#/weekly', '/#/settings']);
+    assert.deepEqual(M.PAGES.map((p) => p.href), ['#/', '#/live', '#/sessions', '#/list', '#/spend', '#/projects', '#/docs', '#/weekly', '#/settings']);
 });

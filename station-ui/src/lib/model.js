@@ -171,12 +171,17 @@ export function gateOf(sessions, id, now) {
   };
 }
 
-/** v2 第一段只有「現在」；其餘頁連到舊 station（design §5）。 */
+/** 側欄與 ⌘K 的頁面；href 是 route.ts hrefOf(key) 寫的 hash（route.test.ts 核對），不再連到舊 /#/。
+ * 這個檔由 Node 直接 import（tests/station-v2-model.test.js），所以 PageKey 只在 JSDoc 裡引用。
+ * @type {{ key: import('./route').PageKey, label: string, href: string }[]} */
 export const PAGES = [
-  { key: 'now', label: '現在', href: '/v2' },
-  { key: 'sessions', label: 'Sessions', href: '/#/sessions' },
-  { key: 'spend', label: '花費', href: '/#/days' },
-  { key: 'docs', label: '文件', href: '/#/docs' },
-  { key: 'weekly', label: '週報', href: '/#/weekly' },
-  { key: 'settings', label: '設定', href: '/#/settings' },
+  { key: 'home', label: '現在', href: '#/' },
+  { key: 'live', label: '進行中', href: '#/live' },
+  { key: 'sessions', label: '最近的 session', href: '#/sessions' },
+  { key: 'list', label: '全部清單', href: '#/list' },
+  { key: 'spend', label: '花費', href: '#/spend' },
+  { key: 'projects', label: '專案', href: '#/projects' },
+  { key: 'docs', label: '文件', href: '#/docs' },
+  { key: 'weekly', label: '週報', href: '#/weekly' },
+  { key: 'settings', label: '設定', href: '#/settings' },
 ];
