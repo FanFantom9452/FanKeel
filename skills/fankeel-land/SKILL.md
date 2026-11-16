@@ -433,17 +433,34 @@ not, as step 6 settled it.
 **A task with its own worktree.** `node <plugin>/scripts/task.js show --session <id>`
 prints a `worktree:` line when `task.js start` opened one under
 `.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
-`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release, then `task.js land`, then `npm test` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`merge: main into fk/<id8> before landing`), then run the suite; no script checks it. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`). `land.js merge` merges `fk/<id8>`
+`node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release (`version.js`), then `task.js land`, then `node <plugin>/scripts/land.js release --session <id>` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`merge: main into fk/<id8> before landing`), then run the suite; no script checks it. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`). `land.js merge` merges `fk/<id8>`
 into main (refused if the checkout is not on main) with `--no-ff`, the message
 `merge: <task>`, trailers `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, no
 tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 `commit.format` refuses, or `conflict <paths>` stop it with nothing merged and
-both left in place. `task.js land` reads the worktree's suite record, so it runs before `land.js clean`, and does not check the bump. Then run `npm test` once in the main checkout as the post-merge check; it leaves no suite record and takes no machine lock, so start it when no `suite: waiting` or other suite is running here; only when that is
+both left in place. `task.js land` reads the worktree's suite record, so it runs before `land.js clean`, and does not check the bump. Then run `node <plugin>/scripts/land.js release --session <id>` as the post-merge check: it runs the suite in the main checkout, writes a `test` line to the land-log, and green prints `land.js: released land.lock — suite green at <sha8> in <main>` and lets `.fankeel/land.lock` go; red prints `land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`. Only when it is
 green run `node <plugin>/scripts/land.js clean --session <id>`: it closes this task's
 processes (**Processes.** below), removes the worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as
 above. `scripts/residue.js` lists that worktree as in use, not spent, for as
 long as the task's record is active.
+
+**Handed over.** After the plan-gate handover or `task.js away`, land runs the
+same order with nobody to ask. Under `land.integration: merge` the guard lets
+`land.js merge` and `git merge main` into the branch through at land; under any
+other value, or none, the merge is queued for the 收工清單: run
+`task.js stuck "<why>" --run "<the land.js merge line>"` and end the turn. A
+neighbour holding the lock prints `land.js: <holder id8> (<task>, <stage>) holds .fankeel/land.lock — wait: node <plugin>/scripts/wait.js --for <holder id8> --session <id>, then run the same land.js merge again`;
+do exactly that, as often as it says. `land.js clean --session <id>` on this
+task's own worktree runs once it proves the land, and prints
+`proved: <branch> <tip8> is in <base> at <merge8>, suite green at <sha8>; look back: git log <merge8>^1..<merge8>^2`.
+Short of that it prints `land.js: not cleaning while away — <item>` —
+`merge not done`, `<branch> is not in <base>`,
+`no green test line on <main> after the merge` or
+`<worktree> has uncommitted files` — and is queued: the worktree and branch
+stay, and it is not retried. Other deletes stay queued; do not push. Never tell
+the user that a word from them lets the land go on: speaking does not lift the
+handover, only a new task or `task.js down` does.
 
 **Agent branches.** `node <plugin>/scripts/residue.js` lists spent agent branches
 (`worktree-agent-*`). `node <plugin>/scripts/land.js clean`
