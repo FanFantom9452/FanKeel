@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/lib/answer.js';
 import { parseRoute, type PageProps, type StationData } from '@/lib/route';
 import { Session } from './Session';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// vitest blanks every .css import, ?raw included, so the stylesheet is read from disk.
+const css = readFileSync(resolve(__dirname, 'Session.css'), 'utf8');
 
 const ID = '1f5af144-0c0f-4025-9cec-3eaa2275ed4f', NOW = Date.parse('2026-11-17T01:25:00'), MIN = 60e3;
 const Q = 'Design -> Plan | fankeel : TODO 全表盤點，照這份設計進 plan？';
@@ -48,9 +53,29 @@ describe('Session head', () => {
     render(<Session {...props([{ ...ROW, usd: 0, agentUsd: 0, agents: undefined, stages: [] }])} />);
     expect(head().querySelectorAll('[aria-label="沒有資料"]')).toHaveLength(3);
   });
-  it('an id the station does not list says so', () => {
+  it('an id the station does not list says so and points to the full list', () => {
     render(<Session {...props([], '#/s/deadbeef')} />);
-    expect(document.querySelector('[data-state="empty"]')!.textContent).toContain('沒有 session deadbeef');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
+    expect(head().getAttribute('data-state')).toBe('empty');
+    expect(head().textContent).toContain('registry 裡沒有 deadbeef');
+    expect(head().querySelector('a[href="#/list"]')!.textContent).toBe('到全部清單找這個任務');
+  });
+  it('before the first read the head and the gate card are skeletons', () => {
+    render(<Session {...{ ...props([]), data: null, load: { loading: true, hasData: false, error: null, readAt: null } } as unknown as PageProps} />);
+    expect([head().getAttribute('data-state'), head().getAttribute('aria-busy')]).toEqual(['loading', 'true']);
+    expect([card().getAttribute('data-state'), card().getAttribute('aria-busy')]).toEqual(['loading', 'true']);
+  });
+  it('a failed first read is an alert with a retry on the head and on the gate card', () => {
+    const p = { ...props([]), data: null, load: { loading: false, hasData: false, error: { why: 'station serve 沒有回應', next: '確認 station serve 還在跑' }, readAt: null } } as unknown as PageProps;
+    render(<Session {...p} />);
+    expect(head().getAttribute('data-state')).toBe('error');
+    expect(head().querySelector('[role="alert"]')!.textContent).toContain('讀不到 session 資料');
+    fireEvent.click(head().querySelector('[data-action="retry"]')!);
+    expect(p.reload).toHaveBeenCalledTimes(1);
+    expect(card().getAttribute('data-state')).toBe('error');
+    expect(card().querySelector('[role="alert"]')).not.toBeNull();
+    fireEvent.click(card().querySelector('[data-action="retry"]')!);
+    expect(p.reload).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -88,12 +113,15 @@ describe('Session gate card (F1)', () => {
   });
   it('a refusal puts the form back with why and what to do next', async () => {
     answerStatus = 409;
-    render(<Session {...props()} />);
+    const p = props();
+    render(<Session {...p} />);
     fireEvent.click(answerBtn());
     await hold();
     expect(card().getAttribute('data-phase')).toBe('form');
     expect(screen.getByRole('alert').textContent).toContain('已經不在等了');
     expect(answerBtn().disabled).toBe(false);
+    fireEvent.click(card().querySelector('[data-action="retry"]')!);
+    expect(p.reload).toHaveBeenCalled();
   });
   it('a digit picks that option and Ctrl+Enter answers', () => {
     render(<Session {...props()} />);
@@ -118,7 +146,41 @@ describe('Session gate card (F1)', () => {
   it('a gate with no questions handed to the station points to the terminal', () => {
     render(<Session {...props([{ ...ROW, pending: null }])} />);
     expect(card().getAttribute('data-phase')).toBe('terminal');
-    expect(card().textContent).toContain('到終端回答');
+    expect(card().querySelector('h2')!.textContent).toBe('這個關卡的問題沒有交到 station');
+    for (const t of ['Design -> Plan', '已等 4 分', '的終端回答']) expect(card().textContent).toContain(t);
+  });
+  it('the form card says how long it has waited and the sent card when it was sent', async () => {
+    vi.setSystemTime(NOW);
+    render(<Session {...props()} />);
+    expect(card().textContent).toContain('已等 4 分');
+    fireEvent.click(answerBtn());
+    expect(card().querySelector('.sd-gate-meta')!.textContent).toContain('01:25');
+  });
+  it('an answer on one session does not show on the session the page routes to next', () => {
+    const B = { ...ROW, id: 'b'.repeat(8), task: 'B 任務' };
+    const { rerender } = render(<Session {...props([ROW, B])} />);
+    fireEvent.click(answerBtn());
+    rerender(<Session {...props([ROW, B], '#/s/' + B.id)} />);
+    expect(card().getAttribute('data-phase')).toBe('form');
+    expect(card().textContent).not.toContain('已送出');
+  });
+  it('once the hold has fired 復原 is disabled and says 送出中', async () => {
+    net.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    render(<Session {...props()} />);
+    fireEvent.click(answerBtn());
+    await hold();
+    const undo = card().querySelector<HTMLButtonElement>('[data-action="undo"]')!;
+    expect(undo.disabled).toBe(true);
+    expect(card().textContent).toContain('送出中');
+    expect(card().textContent).not.toContain('秒內可以復原');
+  });
+  it('two questions with the same text keep their own picks', () => {
+    const qs = [['甲', '乙'], ['丙', '丁']].map((ls) => ({ question: '同一題？', header: 'H', options: ls.map((label) => ({ label })) }));
+    render(<Session {...props([{ ...ROW, pending: { questions: qs } }])} />);
+    const radios = () => [...card().querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.checked);
+    expect(radios()).toEqual([true, false, true, false]);
+    fireEvent.click(card().querySelectorAll('input[type="radio"]')[3]);
+    expect(radios()).toEqual([true, false, false, true]);
   });
   it('the sent card stays after the station stops listing the gate', async () => {
     const { rerender } = render(<Session {...props()} />);
@@ -126,5 +188,19 @@ describe('Session gate card (F1)', () => {
     await hold();
     rerender(<Session {...props([{ ...ROW, gateAt: null, pending: null }])} />);
     expect(card().textContent).toContain('已送出「Go to Plan」');
+  });
+});
+
+describe('Session styles', () => {
+  // The last rule for a selector is the one the cascade keeps.
+  const rule = (sel: string) => { const i = css.lastIndexOf('\n' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+  it('under a coarse pointer the send button and both links are at least 44px', () => {
+    const coarse = css.split('@media (pointer: coarse)')[1] ?? '';
+    expect(coarse).toMatch(/\.sd-send[^{]*\.sd-link[^{]*\.sd-link-quiet[^{]*\{[^}]*min-block-size:\s*44px/);
+  });
+  it('the route strip joins its steps with a 24px line, draws the gate as a pill and no gate mark', () => {
+    expect(rule('.sd-step + .sd-step::before')).toMatch(/inline-size:\s*24px/);
+    expect(rule(".sd-step[data-at='gate'] .sd-step-name")).toMatch(/background:\s*var\(--primary\)/);
+    expect(rule('.sd-gate-mark')).toMatch(/display:\s*none/);
   });
 });

@@ -17,13 +17,15 @@
 .sd-figs { display: flex; flex-wrap: wrap; gap: 24px; }
 .sd-figs dt { font-size: 0.75rem; }
 .sd-figs dd { font-size: 1.125rem; font-weight: 600; }
-.sd-route { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.sd-route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
 .sd-step { display: inline-flex; align-items: center; gap: 8px; }
+.sd-step + .sd-step::before { content: ""; inline-size: 24px; block-size: 1px; margin-inline-start: 8px; background: var(--border); }
 .sd-step[data-at='cur'] .sd-step-name { font-weight: 600; }
-.sd-step-mark, .sd-gate-mark { inline-size: 8px; block-size: 8px; border: 2px solid var(--muted-foreground); border-radius: 999px; }
+.sd-step-mark { inline-size: 8px; block-size: 8px; border: 2px solid var(--muted-foreground); border-radius: 999px; }
 .sd-step[data-at='done'] .sd-step-mark { background: var(--muted-foreground); }
 .sd-step[data-at='cur'] .sd-step-mark { border-color: var(--primary); background: var(--primary); }
-.sd-gate-mark { border-color: var(--sd-warn); border-radius: 2px; background: var(--sd-warn); }
+.sd-step[data-at='gate'] .sd-step-name { padding-inline: 8px; border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+.sd-gate-mark { display: none; }
 .sd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 @media (min-width: 1024px) { .sd-grid { grid-template-columns: minmax(0, 1fr) 20rem; } }
 .sd-gate { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); scroll-padding-block-end: 96px; }
@@ -49,4 +51,15 @@
 .sd-gate-foot { position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding-block: 16px; border-block-start: 1px solid var(--border); background: var(--card); }
 .sd-hint { margin-inline-end: auto; font-size: 0.75rem; }
 .sd-send { block-size: auto; min-block-size: 36px; max-inline-size: 100%; white-space: normal; }
-.sd-field-err { font-size: 0.875rem; color: var(--destructive); }
+.sd-p { max-inline-size: 65ch; }
+.sd-sk { display: block; max-inline-size: 100%; border-radius: var(--radius-sm); background: var(--muted); }
+.sd-gate .sd-sk { border-radius: 0; }
+.sd-sk-col { display: flex; flex-direction: column; gap: 8px; }
+.sd-sk-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-sk-end { justify-content: flex-end; }
+.sd-err { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; font-size: 0.875rem; }
+.sd-err-ic { flex-shrink: 0; margin-block-start: 4px; color: var(--destructive); }
+.sd-err-body { flex: 1 1 16rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.sd-err-body b { font-weight: 600; }
+/* Button's pointer-coarse:h-11 loses to .sd-send's unlayered min-block-size, so coarse sizes are set here. */
+@media (pointer: coarse) { .sd-send, .sd-link, .sd-link-quiet { min-block-size: 44px; } }

@@ -2,11 +2,11 @@
 // 關卡在頁內回答：送出先扣 HOLD_MS（answer.js sendHeld），卡片馬上改成「已送出」並可復原，時間到才 POST /answer。
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { ChevronRight, CircleCheck, CirclePause, ExternalLink } from 'lucide-react';
-import { BlockState, Missing } from '@/components/BlockState';
+import { ChevronRight, CircleAlert, CircleCheck, CirclePause, ExternalLink, RefreshCw } from 'lucide-react';
+import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
-import { gateOf, isWaiting, usd, type Gate, type Session as Row } from '@/lib/model.js';
+import { gateOf, isWaiting, usd, waitedLabel, type Gate, type Session as Row } from '@/lib/model.js';
 import { hrefOf, type PageProps } from '@/lib/route';
 import './Session.css';
 
@@ -15,8 +15,9 @@ type SessionRow = Row & {
   route?: string[]; started?: string | null; model?: string | null; effort?: string | null;
   usd?: number; agentUsd?: number; agents?: number; stages?: StageWin[]; hasDetail?: boolean;
 };
-type Phase = { kind: 'form' } | { kind: 'held'; short: string; cancel(): boolean } | { kind: 'sent'; short: string }
-  | { kind: 'refused'; why: string; next: string };
+// posting: the hold has fired and the POST is out, so cancel() can only return false.
+type Phase = { kind: 'form' } | { kind: 'held'; short: string; at: number; posting?: boolean; cancel(): boolean }
+  | { kind: 'sent'; short: string; at: number } | { kind: 'refused'; why: string; next: string };
 type Answer = { key: string; gate: Gate; phase: Phase };
 const FORM: Phase = { kind: 'form' };
 const AT_WORD = { done: '走完', cur: '目前', gate: '等你回答', todo: '還沒到' } as const;
@@ -37,8 +38,19 @@ function stepsOf(route: string[], cur: number, gate: boolean) {
     return i === cur && gate ? [step, { name: '關卡', at: 'gate' as const }] : [step];
   });
 }
-const firstPicks = (qs: Gate['questions']) =>
-  Object.fromEntries(qs.flatMap((q) => optionsOf(q).slice(0, 1).map((o) => [q.question, o.label] as [string, string])));
+const firstPicks = (qs: Gate['questions']) => qs.map((q) => optionsOf(q)[0]?.label ?? '');
+const waitedText = (w: string | null) => (w ? w.replace(/^等了/, '已等') : null);
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const Sk = ({ w, h }: { w: string; h: number }) => <span className="sd-sk" style={{ inlineSize: w, blockSize: h }} />;
+function Err({ title, why, next, retry, onRetry }: { title: string; why: string; next: string; retry: string; onRetry(): void }) {
+  return (
+    <div role="alert" className="sd-err">
+      <CircleAlert className="size-4 sd-err-ic" aria-hidden="true" />
+      <div className="sd-err-body"><p><b>{title}</b>{why}</p>{next && <p className="sd-muted">{next}</p>}</div>
+      <Button variant="outline" size="sm" data-action="retry" onClick={onRetry}><RefreshCw className="size-4" aria-hidden="true" />{retry}</Button>
+    </div>
+  );
+}
 
 function Head({ s, gate }: { s: SessionRow; gate: boolean }) {
   const route = Array.isArray(s.route) ? s.route : [];
@@ -87,12 +99,13 @@ function Head({ s, gate }: { s: SessionRow; gate: boolean }) {
   );
 }
 
-type CardProps = { gate: Gate; phase: Phase; onSend(answers: Record<string, string>, short: string): void; onUndo(): void };
+type CardProps = { gate: Gate; phase: Phase; onSend(answers: Record<string, string>, short: string): void; onUndo(): void; onRetry(): void };
 
-function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
+function GateCard({ gate, phase, onSend, onUndo, onRetry }: CardProps) {
   const qs = gate.questions;
   const lists = qs.map(optionsOf);
-  const [picked, setPicked] = useState<Record<string, string>>(() => firstPicks(qs));
+  // By index: two questions may carry the same text.
+  const [picked, setPicked] = useState<string[]>(() => firstPicks(qs));
   const [left, setLeft] = useState(HOLD_MS / 1000);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -104,11 +117,11 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
   }, [phase.kind]);
   const one = qs.length === 1;
   const multi = qs.some((q) => q.multiSelect);
-  const complete = qs.length > 0 && !multi && qs.every((q) => Boolean(picked[q.question]));
-  const short = one ? (lists[0].find((o) => o.label === picked[qs[0].question])?.short ?? '') : qs.length + ' 個答案';
+  const complete = qs.length > 0 && !multi && qs.every((_, i) => Boolean(picked[i]));
+  const short = one ? (lists[0].find((o) => o.label === picked[0])?.short ?? '') : qs.length + ' 個答案';
   const sendText = multi ? '這題可複選，請到完整報告頁回答'
     : !complete ? '每一題選一個答案才能送出' : one ? '送出「' + short + '」' : '送出 ' + qs.length + ' 個答案';
-  const send = () => complete && onSend(picked, short);
+  const send = () => complete && onSend(Object.fromEntries(qs.map((q, i) => [q.question, picked[i]])), short);
   const onKey = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') return void (e.preventDefault(), send());
     if (e.ctrlKey || e.metaKey || e.altKey || !one || !/^[1-9]$/.test(e.key)) return;
@@ -116,7 +129,7 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
     const o = lists[0][Number(e.key) - 1];
     if (o) {
       e.preventDefault();
-      setPicked({ [qs[0].question]: o.label });
+      setPicked([o.label]);
     }
   };
 
@@ -127,6 +140,7 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
           <div className="sd-gate-meta">
             <span className="sd-badge sd-badge-ok"><CircleCheck className="size-4" aria-hidden="true" />已送出</span>
             {gate.route && <span className="sd-gate-route">{gate.route}</span>}
+            <span className="sd-muted tabular-nums">{hm(phase.at)}</span>
           </div>
           <h2 id="gate-h" ref={heading} tabIndex={-1} className="sd-gate-q" dir="auto">已送出「{phase.short}」</h2>
         </header>
@@ -134,8 +148,8 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
           <p dir="auto">給 {gate.task ?? '這個 session'}。session 收到後會接著跑，這一頁的經過會多一列。</p>
           {phase.kind === 'held' ? (
             <div className="sd-sent-row">
-              <span className="sd-muted tabular-nums">{left} 秒內可以復原</span>
-              <Button variant="outline" size="sm" data-action="undo" onClick={onUndo}>復原這個答案</Button>
+              <span className="sd-muted tabular-nums">{phase.posting ? '送出中' : left + ' 秒內可以復原'}</span>
+              <Button variant="outline" size="sm" data-action="undo" disabled={phase.posting} onClick={onUndo}>復原這個答案</Button>
             </div>
           ) : <p className="sd-muted">session 已收到答案。</p>}
         </div>
@@ -148,23 +162,23 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
         <div className="sd-gate-meta">
           <span className="sd-badge sd-badge-wait"><CirclePause className="size-4" aria-hidden="true" />等你回答</span>
           {gate.route && <span className="sd-gate-route">{gate.route}</span>}
-          {gate.waited && <span className="sd-muted">{gate.waited}</span>}
+          {gate.waited && <span className="sd-muted">{waitedText(gate.waited)}</span>}
           <a className="sd-link" href={hrefOf('gate', gate.id)}>看完整報告<ExternalLink className="size-4" aria-hidden="true" /></a>
         </div>
         <h2 id="gate-h" className="sd-gate-q" dir="auto">{one ? qs[0].question : qs.length + ' 個問題，每題選一個答案'}</h2>
       </header>
-      {phase.kind === 'refused' && <p role="alert" className="sd-field-err"><b>{phase.why}</b>　{phase.next}</p>}
+      {phase.kind === 'refused' && <Err title="沒送到：" why={phase.why} next={phase.next} retry="重新讀取關卡" onRetry={onRetry} />}
       <div className="sd-gate-form">
         {qs.map((q, qi) => (
-          <fieldset key={q.question} className="sd-q" disabled={multi}>
+          <fieldset key={qi}className="sd-q" disabled={multi}>
             <legend className={one ? 'sr-only' : 'sd-q-legend'} dir="auto">
               {one ? '選一個答案' : <><span className="sd-q-head">{q.header}</span>{q.question}</>}
             </legend>
             <div className="sd-opts">
               {lists[qi].map((o) => (
                 <label key={o.label} className="sd-opt">
-                  <input type="radio" name={'q' + qi} value={o.label} checked={picked[q.question] === o.label}
-                    onChange={() => setPicked((p) => ({ ...p, [q.question]: o.label }))} />
+                  <input type="radio" name={'q' + qi} value={o.label} checked={picked[qi] === o.label}
+                    onChange={() => setPicked((p) => p.map((x, j) => (j === qi ? o.label : x)))} />
                   <span className="sd-opt-body">
                     <span className="sd-opt-label" dir="auto">{o.label}</span>
                     {o.description && <span className="sd-opt-desc" dir="auto">{o.description}</span>}
@@ -188,13 +202,70 @@ function GateCard({ gate, phase, onSend, onUndo }: CardProps) {
   );
 }
 
-function TerminalGate({ id }: { id: string }) {
+function TerminalGate({ s, now }: { s: SessionRow; now: number }) {
+  const route = Array.isArray(s.route) ? s.route : [];
+  const cur = s.stage ? route.indexOf(s.stage) : -1;
+  const next = cur >= 0 ? route[cur + 1] : undefined;
+  const waited = typeof s.gateAt === 'number' ? waitedText(waitedLabel(now - s.gateAt)) : null;
   return (
     <section data-block="gate-card" data-phase="terminal" className="sd-gate" aria-labelledby="gate-h">
-      <span className="sd-badge sd-badge-wait"><CirclePause className="size-4" aria-hidden="true" />等你回答</span>
-      <h2 id="gate-h" className="sd-gate-q">這個關卡沒有交到 station，到終端回答</h2>
-      <a className="sd-link" href={hrefOf('gate', id)}>看完整報告<ExternalLink className="size-4" aria-hidden="true" /></a>
+      <header className="sd-gate-head">
+        <div className="sd-gate-meta">
+          <span className="sd-badge sd-badge-wait"><CirclePause className="size-4" aria-hidden="true" />等你回答</span>
+          {s.stage && next && <span className="sd-gate-route">{cap(s.stage) + ' -> ' + cap(next)}</span>}
+          {waited && <span className="sd-muted">{waited}</span>}
+          <a className="sd-link" href={hrefOf('gate', s.id)}>看完整報告<ExternalLink className="size-4" aria-hidden="true" /></a>
+        </div>
+        <h2 id="gate-h" className="sd-gate-q">這個關卡的問題沒有交到 station</h2>
+      </header>
+      <p className="sd-p">hook 沒有把題目握在 station 上，這裡沒有選項可選。請到這個 session 的終端回答；答完之後這張卡會收起來。</p>
     </section>
+  );
+}
+
+function NotFound({ id }: { id: string }) {
+  return (
+    <section data-block="session-head" data-state="empty" className="sd-head" aria-labelledby="sd-title">
+      <h1 id="sd-title" className="sd-h1">找不到這個 session</h1>
+      <p className="sd-muted sd-p">registry 裡沒有 <code className="sd-code">{id.slice(0, 8)}</code>：可能在 30 天前就結束、紀錄已清掉。到 Sessions 的全部清單用任務名稱找。</p>
+      <a className="sd-link" href={hrefOf('list')}>到全部清單找這個任務</a>
+    </section>
+  );
+}
+
+function NoData({ load, reload }: Pick<PageProps, 'load' | 'reload'>) {
+  if (!load.error) {
+    return (
+      <>
+        <section data-block="session-head" data-state="loading" aria-busy="true" className="sd-head">
+          <div className="sd-sk-col">
+            <Sk w="120px" h={12} /><Sk w="360px" h={24} /><Sk w="280px" h={16} />
+            <div className="sd-sk-row">{[0, 1, 2, 3, 4, 5].map((i) => <Sk key={i} w="64px" h={16} />)}</div>
+          </div>
+          <span className="sr-only">讀取中</span>
+        </section>
+        <div className="sd-grid">
+          <section data-block="gate-card" data-state="loading" aria-busy="true" className="sd-gate">
+            <div className="sd-sk-col">
+              <Sk w="200px" h={20} /><Sk w="80%" h={24} /><Sk w="100%" h={56} /><Sk w="100%" h={56} /><Sk w="100%" h={56} />
+              <div className="sd-sk-row sd-sk-end"><Sk w="160px" h={36} /></div>
+            </div>
+          </section>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <section data-block="session-head" data-state="error" className="sd-head">
+        <Err title="讀不到 session 資料：" why={load.error.why} next={load.error.next} retry="重新讀取 session" onRetry={reload} />
+      </section>
+      <div className="sd-grid">
+        <section data-block="gate-card" data-state="error" className="sd-gate">
+          <Err title="讀不到關卡：" why={load.error.why} next="讀到 station 之前，看不出這個 session 有沒有在等你。" retry="重新讀取關卡" onRetry={reload} />
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -204,38 +275,46 @@ export function Session({ data, load, now, route, reload }: PageProps) {
   const s = sessions.find((x) => x.id === id) ?? null;
   const live = s ? gateOf(sessions, id, now) : null;
   const key = live && s ? s.id + '@' + String(s.gateAt) : null;
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  // One answer per session: routing to another session must not carry this one's 已送出, and a hold still
+  // running for the session left behind must not overwrite the one on screen.
+  const [answers, setAnswers] = useState<Record<string, Answer | undefined>>({});
+  const answer = answers[id] ?? null;
   // 同一個 session 停到下一個關卡（gateAt 換了）時，上一張的已送出不再擋著它；扣住中的不清。
   useEffect(() => {
-    if (key) setAnswer((a) => (a && a.key !== key && a.phase.kind !== 'held' ? null : a));
-  }, [key]);
+    if (key) setAnswers((m) => { const a = m[id]; return a && a.key !== key && a.phase.kind !== 'held' ? { ...m, [id]: undefined } : m; });
+  }, [key, id]);
   const pending = answer && (answer.phase.kind === 'held' || answer.phase.kind === 'sent') ? answer : null;
   const gate = pending ? pending.gate : live;
   const terminal = Boolean(s && isWaiting(s) && !live && !pending);
-  const send = (answers: Record<string, string>, short: string) => {
+  const send = (picked: Record<string, string>, short: string) => {
     if (!live || !key) return;
-    const g = live, k = key;
-    const set = (phase: Phase) => setAnswer({ key: k, gate: g, phase });
-    sendHeld({ gate: g, answers, short, nonce: data?.nonce }, {
+    const g = live, k = key, at = Date.now();
+    const set = (phase: Phase) => setAnswers((m) => ({ ...m, [g.id]: { key: k, gate: g, phase } }));
+    const posting = () => setAnswers((m) => {
+      const a = m[g.id];
+      return a && a.phase.kind === 'held' ? { ...m, [g.id]: { ...a, phase: { ...a.phase, posting: true } } } : m;
+    });
+    sendHeld({ gate: g, answers: picked, short, nonce: data?.nonce }, {
       fetchImpl: (url: string, opts: RequestInit) => fetch(url, opts),
-      setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
+      // The hold is the only timer sendHeld sets: once it fires the POST is out and 復原 can no longer win.
+      setTimeout: (f: () => void, ms: number) => window.setTimeout(() => (posting(), f()), ms),
       clearTimeout: (t: number) => window.clearTimeout(t),
       notify(kind: string, p: { cancel?: () => boolean; why?: string; next?: string }) {
-        if (kind === 'held') set({ kind: 'held', short, cancel: p.cancel ?? (() => false) });
-        else if (kind === 'sent') (set({ kind: 'sent', short }), reload());
+        if (kind === 'held') set({ kind: 'held', short, at, cancel: p.cancel ?? (() => false) });
+        else if (kind === 'sent') (set({ kind: 'sent', short, at }), reload());
         else set({ kind: 'refused', why: p.why ?? '沒有送出', next: p.next ?? '' });
       },
     });
   };
   const undo = () => {
-    if (answer && answer.phase.kind === 'held' && answer.phase.cancel()) setAnswer({ ...answer, phase: FORM });
+    const a = answer;
+    if (a && a.phase.kind === 'held' && a.phase.cancel()) setAnswers((m) => ({ ...m, [a.gate.id]: { ...a, phase: FORM } }));
   };
 
   if (!s) {
     return (
       <div data-block="session-detail" className="sd-detail">
-        <BlockState load={load} empty emptyText={'這個 station 上沒有 session ' + id.slice(0, 8) + '；它可能已經清掉了。'}>{null}</BlockState>
-        <a className="sd-link" href={hrefOf('sessions')}>回到 Sessions</a>
+        {load.hasData && !load.error ? <NotFound id={id} /> : <NoData load={load} reload={reload} />}
       </div>
     );
   }
@@ -245,9 +324,9 @@ export function Session({ data, load, now, route, reload }: PageProps) {
       <div className="sd-grid">
         {gate && (
           <GateCard key={pending ? pending.key : (key ?? gate.id)} gate={gate}
-            phase={answer && answer.gate.id === gate.id ? answer.phase : FORM} onSend={send} onUndo={undo} />
+            phase={answer ? answer.phase : FORM} onSend={send} onUndo={undo} onRetry={reload} />
         )}
-        {terminal && <TerminalGate id={s.id} />}
+        {terminal && <TerminalGate s={s} now={now} />}
       </div>
     </div>
   );
