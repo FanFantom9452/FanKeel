@@ -292,3 +292,102 @@ test('handoverAt alone queues git push: deny, fankeel: queued, stopped carries q
     const stopped = JSON.parse(fs.readFileSync(file, 'utf8')).stopped;
     assert.equal(stopped[stopped.length - 1].queued, true);
 });
+
+// docs/90-agent/judgements/2026-11-16-handover-profile-priority.md §4, §5 2-4:
+// the stuck line STUCK_EXIT teaches is a note; land.integration and land.push are
+// the rules stop's to guard; the handover deny names the layer and what lifts it.
+const { stopReason, PROFILE_KEY } = require('../lib/guard.js');
+const HANDED_AT = '2026-11-16T00:00:00.000Z';
+const HANDED_PRE = { handoverAt: HANDED_AT, preanswer: PRE.preanswer };
+const SID = 'aaaaaaaa-0000-4000-8000-000000000001';
+const LANDED = Object.assign({}, HANDED_PRE, {
+    stage: 'land', worktree: { path: '.fankeel/worktrees/aaaaaaaa', branch: 'fk/aaaaaaaa' }, land: { integration: 'merge', at: 1 },
+});
+const STUCK_TAIL = 'in your handoff. If every remaining step needs this one, run `node <plugin>/scripts/task.js stuck "<this step>" '
+    + '--run "<the command>" --session <id>` and end the turn.';
+
+test('task.js stuck carries a merge, a launch or a push in its quoted --run without hitting it', () => {
+    for (const c of ['node scripts/task.js stuck "land: merge main" --run "cd wt && git merge main" --session x',
+        'node F:/ymlab/fankeel-dist/scripts/task.js stuck "open the report" --run "Start-Process report.html" --session x',
+        'node scripts/task.js stuck "push" --run "git push origin main" --session x']) {
+        assert.equal(preanswerHit(HANDED_PRE, c, MAIN), null, c);
+    }
+    assert.equal(preanswerHit(HANDED_PRE, 'node scripts/task.js stuck x && git merge fk/abc12345', MAIN), 'merge');
+    assert.equal(preanswerHit(HANDED_PRE, 'node scripts/task.js stuck "$(git merge fk/abc12345)" --session x', MAIN), 'merge');
+    assert.equal(preanswerHit(HANDED_PRE, 'node scripts/task.js land "git merge main" --session x', MAIN), 'merge');
+});
+
+test('a pre-answered task changing land.integration or land.push is the rules stop', () => {
+    assert.ok(PROFILE_KEY.test('preanswer.rules') && PROFILE_KEY.test('land.integration') && PROFILE_KEY.test('land.push'));
+    assert.ok(!PROFILE_KEY.test('land.archivePlan'));
+    for (const c of ['node scripts/task.js profile set land.integration merge', 'node scripts/task.js profile set land.push true',
+        'node scripts/task.js profile unset land.integration', 'node scripts/task.js profile set preanswer.rules "allow merge x"']) {
+        assert.equal(preanswerHit(HANDED_PRE, c, MAIN), 'rules', c);
+        assert.equal(preanswerHit(PRE, c, MAIN), 'rules', c);
+    }
+    for (const c of ['node scripts/task.js profile show', 'node scripts/task.js profile set land.archivePlan true',
+        'git commit -m "profile set land.push"']) {
+        assert.equal(preanswerHit(HANDED_PRE, c, MAIN), null, c);
+    }
+    const why = preanswerStop(HANDED_PRE, 'node scripts/task.js profile set land.integration merge', MAIN);
+    assert.ok(why.startsWith(HANDOVER_PREFIX), why);
+    assert.match(why, /land\.integration/);
+});
+
+test('after the handover the deny names the layer that stopped it and what lifts it', () => {
+    const why = (data, c, values) => preanswerStop(data, c, MAIN, null, { values, sessionId: SID });
+    const pr = why(LANDED, 'node /p/scripts/land.js merge --session ' + SID, { 'land.integration': 'pr' });
+    assert.ok(pr.startsWith(HANDOVER_PREFIX), pr);
+    assert.match(pr, /Stopped by the profile: land\.integration is `pr`/);
+    assert.match(pr, /does not lift it/);
+    assert.match(why(LANDED, 'git merge main', {}), /land\.integration is not set/);
+    assert.match(why(LANDED, 'git merge main', null), /land\.integration is not set/);
+    const early = why(Object.assign({}, LANDED, { stage: 'build' }), 'node /p/scripts/land.js merge --session ' + SID, { 'land.integration': 'merge' });
+    assert.match(early, /only at land/);
+    assert.match(early, /at build/);
+    const direct = why(LANDED, 'git merge fk/abc12345', { 'land.integration': 'merge' });
+    assert.match(direct, /Stopped by the hook/);
+    assert.match(direct, /land\.js merge --session <id>/);
+    const push = why(LANDED, 'git push origin main', { 'land.integration': 'merge', 'land.push': false });
+    assert.match(push, /Stopped by the profile: land\.push is false/);
+    assert.match(push, /do not retry/);
+    assert.match(why(LANDED, 'git push origin main', { 'land.push': true }), /Stopped by the handover/);
+    const del = stopReason(LANDED, 'delete', { values: {}, sessionId: SID });
+    assert.match(del, /preanswer\.deletes/);
+    assert.match(del, /land\.js clean --session <id>/);
+    assert.match(del, /does not lift it/);
+    assert.match(stopReason(LANDED, 'rules'), /Stopped by the hook/);
+    assert.match(stopReason(LANDED, 'launch', { values: {}, sessionId: SID }), /Stopped by the handover/);
+    for (const s of [pr, early, direct, push, del]) assert.ok(s.endsWith(STUCK_TAIL), s);
+});
+
+test('the away queue and the present-user ask keep their words', () => {
+    const values = { 'land.integration': 'pr', 'land.push': false };
+    const ask = preanswerStop(PRE, 'git push origin main', MAIN, null, { values, sessionId: SID });
+    assert.ok(ask.startsWith(STOP_PREFIX), ask);
+    assert.doesNotMatch(ask, /Stopped by/);
+    const away = preanswerStop({ preanswer: PRE.preanswer, leavingAt: 1 }, 'git push origin main', MAIN, null, { values, sessionId: SID });
+    assert.ok(away.startsWith(QUEUE_PREFIX), away);
+    assert.doesNotMatch(away, /Stopped by/);
+});
+
+test('through the hook, the handover deny reads the profile it was stopped under', () => {
+    const root = tmp('fankeel-guard-layer-');
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    const file = path.join(root, '.fankeel', 'sessions', SID + '.json');
+    fs.writeFileSync(file, JSON.stringify(Object.assign({ task: 't', route: ['plan', 'build', 'verify', 'land'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString(), configDir: tmp('fankeel-cfg-') }, LANDED)) + '\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'land.integration': 'pr', 'land.push': false }));
+    const run = (command) => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'guard.js')], {
+        cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+        input: JSON.stringify({ session_id: SID, cwd: root, tool_name: 'Bash', tool_input: { command, description: 'x' } }),
+    }).stdout).hookSpecificOutput;
+    const merge = run('node /p/scripts/land.js merge --session ' + SID);
+    assert.equal(merge.permissionDecision, 'deny');
+    assert.match(merge.permissionDecisionReason, /land\.integration is `pr`/);
+    const push = run('git push origin main');
+    assert.equal(push.permissionDecision, 'deny');
+    assert.match(push.permissionDecisionReason, /land\.push is false/);
+    const stopped = JSON.parse(fs.readFileSync(file, 'utf8')).stopped;
+    assert.deepEqual(stopped.map((s) => [s.kind, s.queued]), [['merge', true], ['push', true]]);
+});
