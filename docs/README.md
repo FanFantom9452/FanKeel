@@ -1026,6 +1026,9 @@ is corrected by the next one, not by rewriting this.
 | 96 — Trovara 的分支管理暴露了 fankeel skill 哪些缺陷 | [90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md](90-agent/judgements/2026-11-15-trovara-branch-skill-gaps.md) — *judged 2026-11-15, fable 5.2* |
 | 97 — Lauren Tan〈All Code Is Slop (Except Mine)〉：深度分析他的做法，並設計 fankeel 該取的那一件 | [90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md](90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md) — *judged 2026-11-15, fable 5.2* |
 | 98 — 重問：Lauren Tan〈All Code Is Slop〉每任務檢查聯鎖，帶使用者的回答與影片原檔 | [90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md](90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) — *judged 2026-11-15, fable 5.2* |
+| 兩個交棒的 session 為什麼都停在 land | [90-agent/judgements/2026-11-16-handover-land-stall.md](90-agent/judgements/2026-11-16-handover-land-stall.md) — *judged 2026-11-16, fable 5.2* |
+| 交棒後 land 的 merge：照「人 > profile > 交棒預答 > hook 預設」怎麼改 | [90-agent/judgements/2026-11-16-handover-profile-priority.md](90-agent/judgements/2026-11-16-handover-profile-priority.md) — *judged 2026-11-16, fable 5.2* |
+| 交棒任務併完、測過就清掉 worktree 與分支：清掉後怎麼保證還查得到 | [90-agent/judgements/2026-11-16-handover-cleanup-lookback.md](90-agent/judgements/2026-11-16-handover-cleanup-lookback.md) — *judged 2026-11-16, fable 5.2* |
 
 ## The five scanners
 
