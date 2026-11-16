@@ -18,9 +18,9 @@ const APP = { mode: 'app' };
 const task = (over) => Object.assign({
     id: HOLDER, root: '/w', task: HOLDER_TASK, project: 'fankeel', stage: 'land', route: ['build', 'verify', 'land'],
     state: 'running', attached: false, background: [], last: null, holdUntil: null, updated: NOW - 60e3, gate: false, machine: 'h',
-    away: null, waiting: null, waitedBy: 0,
+    away: null, waitFor: null, waitedBy: 0,
 }, over);
-const waiter = (id, name, why) => task({ id, task: name, stage: 'design', waiting: { session: HOLDER, task: HOLDER_TASK, why: why === undefined ? '修 suite 紅燈 tests/x.test.js' : why, since: SINCE } });
+const waiter = (id, name, why) => task({ id, task: name, stage: 'design', waitFor: { session: HOLDER, task: HOLDER_TASK, why: why === undefined ? '修 suite 紅燈 tests/x.test.js' : why, since: SINCE } });
 const home = (tasks) => ({ host: 'h', at: NOW, gates: [], tasks, done: [] });
 const open = (...ids) => Object.assign({}, APP, { open: Object.fromEntries(ids.map((id) => ['sc:' + id, true])) });
 const draw = (tasks, ui) => P.screen(home(tasks), P.parseRoute('#/'), NOW, ui || APP);
@@ -127,7 +127,7 @@ test('both languages carry the keys, and the stylesheet the classes', () => {
     P.setLang('en');
     try {
         const html = draw([task({ task: 'All Code Is Slop', waitedBy: 1 }),
-            task({ id: WAITER, task: 'neighbour wait', waiting: { session: HOLDER, task: 'All Code Is Slop', why: 'suite red', since: SINCE } })], open(HOLDER, WAITER));
+            task({ id: WAITER, task: 'neighbour wait', waitFor: { session: HOLDER, task: 'All Code Is Slop', why: 'suite red', since: SINCE } })], open(HOLDER, WAITER));
         const marks = (html.match(/<p class="sm-away sm-wait"[\s\S]*?<\/p>/g) || []).join('');
         assert.ok(marks.length > 0);
         assert.ok(!/[㐀-鿿＀-￯]/.test(marks), marks);

@@ -17,9 +17,9 @@ const HOLDER = '27982090-7aba-40a1-ac31-890e051253f3';
 const WAITER = '930c6db1-aaba-4641-ba88-02d4b5eaa784';
 const HOLDER_TASK = '參照 Lauren Tan〈All Code Is Slop〉演講';
 const base = (o) => Object.assign({ root: 'F:\\w', project: 'fankeel', pkey: 'F:\\w/fankeel', route: ['design', 'build', 'land'], stage: 'build', state: 'live',
-    started: iso(60), updated: iso(1), usd: 0, agentUsd: 0, model: null, gateAt: null, stages: [], days: null, subagents: [], waiting: null, waitedBy: 0 }, o);
+    started: iso(60), updated: iso(1), usd: 0, agentUsd: 0, model: null, gateAt: null, stages: [], days: null, subagents: [], waitFor: null, waitedBy: 0 }, o);
 const waiter = (id, task, why, over) => base(Object.assign({ id, task, updated: iso(2),
-    waiting: { session: HOLDER, task: HOLDER_TASK, why: why === undefined ? '修 suite 紅燈 tests/x.test.js' : why, since: SINCE } }, over));
+    waitFor: { session: HOLDER, task: HOLDER_TASK, why: why === undefined ? '修 suite 紅燈 tests/x.test.js' : why, since: SINCE } }, over));
 const pair = (why) => [base({ id: HOLDER, task: HOLDER_TASK, waitedBy: 1 }), waiter(WAITER, '鄰座等待', why)];
 const draw = (sessions, lang) => {
     const { win } = page(['tip.js', 'live-page.js'], {});
@@ -107,7 +107,7 @@ test('a mark\'s link scrolls to the other row and focuses it, and the hash stays
 
 test('EN: the marks carry no CJK, and every string has an EN key', () => {
     const html = draw([base({ id: HOLDER, task: 'All Code Is Slop', waitedBy: 1 }),
-        waiter(WAITER, 'neighbour wait', 'suite red', { waiting: { session: HOLDER, task: 'All Code Is Slop', why: 'suite red', since: SINCE } })], 'en');
+        waiter(WAITER, 'neighbour wait', 'suite red', { waitFor: { session: HOLDER, task: 'All Code Is Slop', why: 'suite red', since: SINCE } })], 'en');
     for (const name of ['wait-mark', 'waited-mark']) assert.ok(!/[\u3400-\u9fff\uff00-\uffef]/.test(block(html, name)), block(html, name));
     const { win } = page(['tip.js', 'live-page.js'], {});
     assert.deepEqual(stringsLeft('live-page.js', win.FK_LIVE.EN), []);

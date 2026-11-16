@@ -297,7 +297,7 @@
             + ' aria-label="' + esc(loc('lv.waitJump', '跳到 {task}', { task: label })) + '">' + esc(label) + '</a>';
     }
     function waitMark(s) {
-        var w = s.waiting;
+        var w = s.waitFor;
         if (!w || !w.session) return '';
         var to = w.task || id8(w.session), at = ms(w.since), t = isFinite(at) ? when(at).slice(6) : '';
         var why = w.why ? (t ? loc('lv.waitWhyAt', '（{why}，{t} 起）', { why: w.why, t: t }) : loc('lv.waitWhy', '（{why}）', { why: w.why }))
@@ -308,7 +308,7 @@
     function waitedMark(s, o) {
         var n = s.waitedBy || 0;
         if (!n) return '';
-        var id = String(s.id), list = (o.all || []).filter(function (x) { return x.waiting && x.waiting.session === id; });
+        var id = String(s.id), list = (o.all || []).filter(function (x) { return x.waitFor && x.waitFor.session === id; });
         var shown = list.slice(0, 2), rest = list.length - shown.length;
         return '<div class="lane-subs sx-subs sx-wl" data-block="waited-mark"><div class="sa-h">' + WUSER
             + '<b>' + esc(loc('lv.waitedBy', '有 {n} 個 session 在等你', { n: n })) + '</b>'

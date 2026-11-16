@@ -486,14 +486,14 @@
     // chip, the card waits on a neighbour or has some waiting on it. A broken wait never reaches here:
     // lib/station.js reads it through registry.waitersOn, which drops a wait.js that has gone.
     function waitChip(x) {
-        if (x.waiting && x.waiting.session) return '<span class="st away" data-block="wait-mark">' + ic('hourglass') + t('st.waiting') + '</span>';
+        if (x.waitFor && x.waitFor.session) return '<span class="st away" data-block="wait-mark">' + ic('hourglass') + t('st.waiting') + '</span>';
         return x.waitedBy > 0 ? '<span class="st away" data-block="waited-mark">' + ic('user') + t('st.waited', { n: x.waitedBy }) + '</span>' : '';
     }
-    function waitsOn(x) { return Boolean((x.waiting && x.waiting.session) || x.waitedBy > 0); }
+    function waitsOn(x) { return Boolean((x.waitFor && x.waitFor.session) || x.waitedBy > 0); }
     // The lines at the top of .cr-more: whom this card waits on, why and since when; or how many wait
     // on it, naming the first from the same list. Each name links to the other card.
     function waitLines(x, m) {
-        var out = [], w = x.waiting, toLink = function (id, label) {
+        var out = [], w = x.waitFor, toLink = function (id, label) {
             return '<a class="sm-to" href="#m-' + esc(String(id).slice(0, 8)) + '" data-action="jump-waited">' + esc(label) + '</a>';
         };
         if (w && w.session) {
@@ -503,7 +503,7 @@
                 + toLink(w.session, w.task || String(w.session).slice(0, 8)) + '</span>' + (why ? '<span class="sm-w2">' + esc(why) + '</span>' : '') + '</span></p>');
         }
         if (x.waitedBy > 0) {
-            var id = String(x.id), list = ((m && m.tasks) || []).filter(function (y) { return y.waiting && y.waiting.session === id; });
+            var id = String(x.id), list = ((m && m.tasks) || []).filter(function (y) { return y.waitFor && y.waitFor.session === id; });
             out.push('<p class="sm-away sm-wait" data-block="waited-mark">' + ic('user') + '<span class="sm-w"><span class="sm-w1">' + esc(t('sc.waitedBy', { n: x.waitedBy })) + '</span>'
                 + (list.length ? '<span class="sm-w1 sm-wl">' + toLink(list[0].id, list[0].task || String(list[0].id).slice(0, 8))
                     + (list.length > 1 ? '<span class="more">+' + (list.length - 1) + '</span>' : '') + '</span>' : '') + '</span></p>');

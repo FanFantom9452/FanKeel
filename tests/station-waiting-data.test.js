@@ -1,6 +1,6 @@
 'use strict';
 // station-102 (docs/90-agent/plans/2026-11-16-neighbour-notify-design.md §D):
-// the overview's rows carry who waits on whom — `waiting` on the waiter,
+// the overview's rows carry who waits on whom — `waitFor` on the waiter,
 // `waitedBy` on the one waited on — read through registry.waitersOn, and
 // both are gone once the waiter's waitingFor is cleared.
 const test = require('node:test');
@@ -42,13 +42,13 @@ function three() {
     return root;
 }
 
-test('the waiter row carries waiting, the row waited on carries waitedBy', () => {
+test('the waiter row carries waitFor, the row waited on carries waitedBy', () => {
     const got = rows(three());
-    assert.deepEqual(got[WAITER].waiting, { session: HOLDER, task: HOLDER_TASK, why: WHY, since: SINCE });
+    assert.deepEqual(got[WAITER].waitFor, { session: HOLDER, task: HOLDER_TASK, why: WHY, since: SINCE });
     assert.equal(got[WAITER].waitedBy, 0);
-    assert.equal(got[HOLDER].waiting, null);
+    assert.equal(got[HOLDER].waitFor, null);
     assert.equal(got[HOLDER].waitedBy, 1);
-    assert.equal(got[OTHER].waiting, null);
+    assert.equal(got[OTHER].waitFor, null);
     assert.equal(got[OTHER].waitedBy, 0);
 });
 
@@ -57,7 +57,7 @@ test('once waitingFor is cleared both marks are gone', () => {
     assert.equal(rows(root)[HOLDER].waitedBy, 1);
     seed(root, WAITER, {});
     const got = rows(root);
-    assert.equal(got[WAITER].waiting, null);
+    assert.equal(got[WAITER].waitFor, null);
     assert.equal(got[HOLDER].waitedBy, 0);
 });
 
@@ -66,14 +66,14 @@ test('a wait whose wait.js has gone draws no mark on either row', () => {
     seed(root, HOLDER, { task: HOLDER_TASK });
     seed(root, WAITER, waitingFor({ pid: GONE_PID }));
     const got = rows(root);
-    assert.equal(got[WAITER].waiting, null);
+    assert.equal(got[WAITER].waitFor, null);
     assert.equal(got[HOLDER].waitedBy, 0);
 });
 
 test('a wait on a session this registry does not list keeps an empty task', () => {
     const root = tmp('fankeel-waiting-');
     seed(root, WAITER, waitingFor({ session: ELSEWHERE, why: '' }));
-    assert.deepEqual(rows(root)[WAITER].waiting, { session: ELSEWHERE, task: '', why: '', since: SINCE });
+    assert.deepEqual(rows(root)[WAITER].waitFor, { session: ELSEWHERE, task: '', why: '', since: SINCE });
 });
 
 test('a waitingFor whose pid is no number does not stop the page', () => {
@@ -82,33 +82,33 @@ test('a waitingFor whose pid is no number does not stop the page', () => {
     seed(root, WAITER, waitingFor({ pid: { not: 'a number' } }));
     const got = rows(root);
     assert.equal(got[HOLDER].waitedBy, 0);
-    assert.equal(got[WAITER].waiting, null);
+    assert.equal(got[WAITER].waitFor, null);
 });
 
-test('lib/mobile.js hands waiting and waitedBy from the gather row to the phone task row', () => {
+test('lib/mobile.js hands waitFor and waitedBy from the gather row to the phone task row', () => {
     const w = { session: HOLDER, task: HOLDER_TASK, why: WHY, since: SINCE };
     const model = { registries: [{ root: '/w', sessions: [
-        { sessionId: HOLDER, state: 'live', task: HOLDER_TASK, stage: 'land', waiting: null, waitedBy: 1 },
-        { sessionId: WAITER, state: 'live', task: '鄰座等待', stage: 'design', waiting: w, waitedBy: 0 },
+        { sessionId: HOLDER, state: 'live', task: HOLDER_TASK, stage: 'land', waitFor: null, waitedBy: 1 },
+        { sessionId: WAITER, state: 'live', task: '鄰座等待', stage: 'design', waitFor: w, waitedBy: 0 },
         // A row from before station-102 carries neither field.
         { sessionId: OTHER, state: 'live', task: 'old', stage: 'build' },
     ] }] };
     const by = Object.fromEntries(mobile.mobileModel(model, Date.now(), 'h').tasks.map((r) => [r.id, r]));
-    assert.deepEqual(by[WAITER].waiting, w);
+    assert.deepEqual(by[WAITER].waitFor, w);
     assert.equal(by[WAITER].waitedBy, 0);
-    assert.equal(by[HOLDER].waiting, null);
+    assert.equal(by[HOLDER].waitFor, null);
     assert.equal(by[HOLDER].waitedBy, 1);
-    assert.equal(by[OTHER].waiting, null);
+    assert.equal(by[OTHER].waitFor, null);
     assert.equal(by[OTHER].waitedBy, 0);
 });
 
-test('serialize hands waiting and waitedBy to the page', () => {
+test('serialize hands waitFor and waitedBy to the page', () => {
     const root = three();
     const text = station.serialize(station.gather(opts(root)), {});
     const S = JSON.parse(text.slice('window.STATION = '.length, text.lastIndexOf(';')));
     const by = Object.fromEntries(S.sessions.map((s) => [s.id, s]));
-    assert.deepEqual(by[WAITER].waiting, { session: HOLDER, task: HOLDER_TASK, why: WHY, since: SINCE });
+    assert.deepEqual(by[WAITER].waitFor, { session: HOLDER, task: HOLDER_TASK, why: WHY, since: SINCE });
     assert.equal(by[HOLDER].waitedBy, 1);
-    assert.equal(by[HOLDER].waiting, null);
+    assert.equal(by[HOLDER].waitFor, null);
     assert.equal(by[OTHER].waitedBy, 0);
 });

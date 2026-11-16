@@ -131,7 +131,7 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
 .sx-wl .sa-h{align-items:center;min-width:0;white-space:nowrap;font-size:12px;padding-bottom:0}
 .sx-wl .sa-h>.sx-wl-i{width:13px;height:13px;flex:none;color:var(--muted)}
 .sx-wl .sa-h>b{flex:none}
-.sx-wl-to{flex:0 1 auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule2);text-underline-offset:3px;border-radius:4px}
+.sx-wl-to{padding:4px 0;flex:0 1 auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule2);text-underline-offset:3px;border-radius:4px}
 .sx-wl-to:hover{text-decoration-color:var(--keel-mid)}
 .sx-wl-to:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
 .sx-wl-why{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
