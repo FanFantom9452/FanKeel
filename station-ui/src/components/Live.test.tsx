@@ -164,6 +164,17 @@ describe('Live (F2)', () => {
       expect(container.querySelector('.lv-fold-rows')!.hasAttribute('hidden')).toBe(false);
       expect(focused()).toBe('uuuuuuuu-1');
     });
+    it('a session only in 未登記, hidden by the account pick: the pick clears and the row is scrolled to', () => {
+      const { container } = draw([S({ id: 'aaaaaaaa-1', task: 'A', accountId: 'aaaaaaaa-x', ...W('cccccccc-1') })],
+        { unregistered: [{ id: 'cccccccc-1', cwd: 'F:/x/proj', accountId: 'bbbbbbbb-y' }] });
+      fireEvent.click(container.querySelector('[data-acct-pick="aaaaaaaa"]')!);
+      expect(container.querySelector('#row-cccccccc-unreg')).toBeNull();
+      const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
+      fireEvent.click(container.querySelector('[data-action="jump-waited"]')!);
+      expect(container.querySelector('[data-acct-pick=""]')!.getAttribute('aria-pressed')).toBe('true');
+      expect(spy.mock.contexts.some((el) => (el as Element).id === 'row-cccccccc-unreg')).toBe(true);
+      spy.mockRestore();
+    });
     it('a session that is only in 未登記, or gone, says so', () => {
       const { container } = draw([S({ id: 'aaaaaaaa-1', task: 'A', ...W('cccccccc-1') }), S({ id: 'aaaaaaaa-2', task: 'A2', ...W('dddddddd-1', 'D') })],
         { unregistered: [{ id: 'cccccccc-1', cwd: 'F:/x/proj' }] });

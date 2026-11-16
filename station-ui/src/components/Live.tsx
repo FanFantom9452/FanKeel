@@ -330,9 +330,12 @@ export function Live({ data, load, now, reload }: PageProps) {
     const kind = (['wait', 'run', 'stop'] as const).find((k) => g[k].some(same));
     if (!kind) {
       const un8 = un.find(same);
+      const hidden = Boolean(un8) && !keep(un8!);
       setHint(un8 ? `「${label}」沒有登記在 fankeel，列在下面的未登記。` : `「${label}」已不在進行中；到全部 session 裡找它。`);
-      const row = un8 && document.getElementById(`row-${id8(un8.id)}-unreg`);
-      if (row) row.scrollIntoView({ block: 'center' });
+      if (!un8) return;
+      const rid = `row-${id8(un8.id)}-unreg`;
+      if (hidden) { setPick(''); target.current = rid; setTick((t) => t + 1); return; }
+      document.getElementById(rid)?.scrollIntoView({ block: 'center' });
       return;
     }
     const x = g[kind].find(same)!;
