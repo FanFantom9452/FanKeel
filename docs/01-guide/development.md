@@ -405,17 +405,43 @@ before. These are the eight 0.70.0 went through, in order.
 When the task ran in its own worktree, on branch `fk/<id8>` opened by
 `task.js start` with the profile's `worktree` set, steps 3 to 5 move to after
 `land.js merge` and run on `main`. The suite inside the worktree needs no bump,
-because `lib/release.js` `unbumped` returns null on an `fk/` branch. Then merge, then
-`node scripts/version.js <x.y.z>` and the `chore:` commit on `main`, then
-`task.js land`, then `npm test` from the main checkout, then `land.js clean`. If `main` has moved since the branch forked, first merge it into the task branch inside the worktree (`git merge main`, subject `merge: main into fk/<id8> before landing`). Run the suite there after that merge, so the green record describes what `land.js merge` will produce. Nothing checks that this merge happened: `land.js merge` and `task.js land` both pass a branch that never took `main`, and the green record then describes only the branch tip. task-20261113T134726 landed that way (`2d445bcb3`: twelve `main` commits not on `fk/3e073ad0`, suite record at `f45720ebc`), so the `npm test` on `main` is then the only run of the merged tree. Do all of this while the session's record is still active: `task.js land` stops with `No active entry for this session` on an ended one. A merge left to the user after the session ended lands with no `land` on the record, and `land.js clean` refiles no card.
+because `lib/release.js` `unbumped` returns null on an `fk/` branch. The order is
+`land.js merge`, then `node scripts/version.js <x.y.z>` and the `chore:` commit on
+`main`, then `task.js land`, then `land.js release --session <id>`, then
+`land.js clean`. If `main` has moved since the branch forked, first merge it into the task branch inside the worktree (`git merge main`; under a handover the command carries no `-m`, so git's own default subject is used, otherwise the subject is `merge: main into fk/<id8> before landing`). Run the suite there after that merge, so the green record describes what `land.js merge` will produce. Nothing checks that this merge happened: `land.js merge` and `task.js land` both pass a branch that never took `main`, and the green record then describes only the branch tip. task-20261113T134726 landed that way (`2d445bcb3`: twelve `main` commits not on `fk/3e073ad0`, suite record at `f45720ebc`), so the `land.js release` run on `main` is then the only run of the merged tree. Do all of this while the session's record is still active: `task.js land` stops with `No active entry for this session` on an ended one. A merge left to the user after the session ended lands with no `land` on the record, and `land.js clean` refiles no card.
 `task.js land` reads the worktree's suite record, so it runs before `land.js clean`:
 once the worktree is gone it stops with "is not a worktree any more". `land.js clean`
 first refiles the card and any changed closing records into `docs/90-agent/records/`
 (only after `task.js land` ran), printing `record:` lines before the process lines. `task.js land` does not
-check the bump. The `npm test` run on main records nothing and nothing enforces it;
-it is the post-merge check you make yourself. Two parallel branches
-that each bumped would both rewrite the same nineteen version files and conflict
-on every one of them.
+check the bump. Two parallel branches that each bumped would both rewrite the
+same nineteen version files and conflict on every one of them.
+
+`node scripts/land.js release --session <id>` is the post-merge check, and it
+leaves a record. It refuses unless the land-log shows the `merge` step done, then
+runs the suite in the main checkout — the `--command` it is given, otherwise the
+daily tier of `.fankeel/suite.json`, otherwise the `test` script in
+`package.json` — and writes a `test` line to the task's land-log once the suite
+has run, red or green. When no test command can be found (no `--command`, no
+daily tier, no `test` script) or `suite.json` is invalid, it prints
+`land.js: <error> — land.lock kept`, exits 1 and writes no `test` line.
+Green prints `land.js: released land.lock — suite green at <sha8> in <main>` and
+lets `.fankeel/land.lock` go. Red prints
+`land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`
+and keeps the lock, so no neighbour merges onto a `main` that is red. The check
+is a subcommand of its own because `suite.js --tree` is refused for an entry that
+has its own worktree (`scripts/suite.js:533`), so the suite record cannot
+describe the main checkout; the land-log line is the record instead, and
+`scripts/version.js` no longer lets the lock go when it bumps.
+
+Under a handover, after the plan-gate handover or `task.js away`, and with the
+profile's `land.integration` set to `merge`, the guard lets `land.js merge` (and
+`git merge main` into the branch) and the task's own
+`land.js clean --session <id>` through instead of queueing them. Before it
+removes anything, `land.js clean` proves four things; when one fails it prints
+`land.js: not cleaning while away — <item>`, where the item is `merge not done`,
+`<branch> is not in <base>`, `no green test line on <main> after the merge` or
+`<worktree> has uncommitted files`, leaves the worktree and the branch in place,
+and queues the line for the 收工清單.
 
 ## `skills-check.js` — a fail-closed gate over the skill files
 

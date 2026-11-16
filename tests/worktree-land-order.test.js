@@ -25,10 +25,10 @@ test('land.js merge does not check that main was merged into the branch', () => 
 
 test('land skill: main is merged into fk/<id8> before the worktree suite, and the order runs while the record is active', () => {
     const t = flat('skills/fankeel-land/SKILL.md');
-    assert.match(t, /`merge: main into fk\/<id8> before landing`\), then run the suite; no script checks it\./);
+    assert.match(t, /\(`git merge main`, no `-m` when handed over\), then run the suite; no script checks it\./);
     assert.match(t, /`No active entry for this session`/);
     assert.match(t, /`task\.js land` reads the worktree's suite record, so it runs before `land\.js clean`, and does not check the bump\./);
-    assert.ok(t.indexOf('before landing') < t.indexOf('`land.js merge` merges `fk/<id8>`'), 'the new sentences sit before the merge paragraph');
+    assert.ok(t.indexOf('no script checks it.') < t.indexOf('`land.js merge` merges `fk/<id8>`'), 'the new sentences sit before the merge paragraph');
     assert.match(read('skills/fankeel-land/SKILL.md'), /^last_verified: 2026-11-16$/m);
 });
 
@@ -59,7 +59,7 @@ test('land skill: a red or cut-off land resumes from land.js resume, which runs 
     const t = para.replace(/\s+/g, ' ');
     assert.match(t, /`node <plugin>\/scripts\/land\.js resume --session <id>`/);
     assert.match(t, /runs nothing/);
-    assert.match(t, /`merge`, `version`, `record`, `card` as `done`\/`begun`\/`pending`/);
+    assert.match(t, /`merge`, `version`, `record`, `card`, `test` as `done`\/`begun`\/`pending`/);
     assert.match(t, /run its `next:` line; `next: none` is done, and `no land-log` means land as usual\./);
     assert.doesNotMatch(t, /investigate/);
     const land = read('scripts/land.js');

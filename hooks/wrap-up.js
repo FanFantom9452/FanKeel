@@ -36,6 +36,15 @@ function awayWhy(mine) {
     return null;
 }
 
+// handover-profile-priority §5 item 8: a user who spoke after the handover
+// (spokeAt, hooks/inject.js) is not away, yet handoverAt still holds — only a
+// new task or `task.js down` clears it (docs/03-decisions/2026-11-11-plan-handover.md)
+// — so the words change and the rule does not.
+function spokeSinceHandover(mine) {
+    const at = Date.parse(mine && mine.handoverAt);
+    return Number.isFinite(at) && Number.isFinite(mine.spokeAt) && mine.spokeAt > at;
+}
+
 function asksDecision(input) {
     if (!input || typeof input !== 'object') return false;
     if (typeof input.ask === 'string' && input.ask.trim() !== '') return true;
@@ -52,8 +61,10 @@ function main(raw) {
     let why = null;
     try { why = awayWhy(mine); } catch (e) { /* housekeeping: refused as when the user is here */ }
     if (why) {
-        refuse(HEAD + 'The user is away (' + why + '), so do not ask them, with AskUserQuestion or anywhere else: '
-            + 'take the option you would recommend — the one you would mark (Recommended) — run `node ' + TASK_SCRIPT
+        const lead = why === 'the plan-gate handover' && spokeSinceHandover(mine)
+            ? 'The plan-gate handover is in force — the user has spoken since, and only a new task or `task.js down` lifts it — so do not ask with AskUserQuestion or anywhere else: '
+            : 'The user is away (' + why + '), so do not ask them, with AskUserQuestion or anywhere else: ';
+        refuse(HEAD + lead + 'take the option you would recommend — the one you would mark (Recommended) — run `node ' + TASK_SCRIPT
             + ' note "later: <the question> → <the option taken>" --session ' + payload.session_id
             + '` so it is on the 收工清單, carry on, and call wrap_up again with the recap alone.', 'away-wrap-up');
         return;

@@ -23,6 +23,7 @@ last_verified: 2026-11-11
 - 交棒後的站內題：只有一題、不是多選、恰好一個選項以 `(Recommended)` 結尾時，`hooks/gate.js` 代答，並在攔截日誌記一行 `answered`。零個或多個 `(Recommended)` 照問，judgement 的題也照問。只宣告離開（`leavingAt`）而沒有交棒時，站內題照舊問人。
 - hands 題多一個選項 `晚點做，記到收工清單 (Recommended)`，選了就記一條 TODO 並列進收工清單。
 - 硬停：`handoverAt` 或 `leavingAt` 有值時，push、delete、merge、launch、rules 五類一律 `deny`，記進 `stopped` 並標 `queued: true`。交棒後 reason 是 `fankeel: queued after the plan-gate handover`，離開時是 `fankeel: queued while you are away`，兩者都以 `fankeel: queued` 開頭。兩者都有值時用離開的那句；兩者都沒有值時照舊 `ask`。
+- 例外（11-16）：`land.integration: merge` 下 land 的合併，以及任務自己證明過的 worktree 清理，交棒中不排隊，見 [交棒中誰的話先算](2026-11-16-handover-profile-order.md)。其餘照上一條。
 - 收工清單在 `task.js stage land` 進 land 站時寫成 `queued.sh`（沿用 `lib/queued.js`），land 的報告逐條列出。
 - 換站順序：目前這站的關卡沒有作答紀錄時，`task.js stage <後面的站>` 拒絕，exit 非 0，stage 不變。作答紀錄是 `registry.gateClose` 寫的 `gateAnswered: {stage, at}`。往回（Back to）與 `down` 不受限。
 - 一站結束到下一站開始的完整順序，寫在 [enforcement.md](../90-agent/reference/enforcement.md) 的「換站順序」一節。

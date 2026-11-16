@@ -259,3 +259,135 @@ test('the hook\'s queued deny carries the stuck exit', () => {
     assert.equal(out.permissionDecision, 'deny');
     assert.ok(out.permissionDecisionReason.includes(STUCK_SENTENCE), out.permissionDecisionReason);
 });
+
+// docs/90-agent/judgements/2026-11-16-handover-profile-priority.md §2, §5 1, §6 and
+// 2026-11-16-handover-cleanup-lookback.md §3 改動 1, §4: after the handover, the profile's
+// land.integration `merge` lets land's own merge and this session's own land.js clean
+// through at land; every other merge and deletion stays queued.
+const { landAllows, preanswerHit } = require('../lib/guard.js');
+const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002';
+const LAND = {
+    stage: 'land', handoverAt: HANDED, preanswer: PRE.preanswer,
+    worktree: { path: '.fankeel/worktrees/aaaaaaaa', branch: 'fk/aaaaaaaa' },
+    land: { integration: 'merge', at: 1 },
+};
+const MERGE = { values: { 'land.integration': 'merge', 'land.push': false }, sessionId: MINE };
+const at = (over) => Object.assign({}, LAND, over);
+const OWN_CLEAN = 'node /p/scripts/land.js clean --session ' + MINE;
+const LAND_MERGE_CMD = 'node /p/scripts/land.js merge --session ' + MINE;
+
+test('landAllows answers merge and delete only at land under land.integration merge', () => {
+    assert.equal(landAllows('merge', LAND, MERGE).length, 2);
+    assert.equal(landAllows('delete', LAND, MERGE).length, 1);
+    assert.ok(landAllows('delete', LAND, MERGE)[0].test(OWN_CLEAN));
+    assert.deepEqual(landAllows('push', LAND, MERGE), []);
+    assert.deepEqual(landAllows('launch', LAND, MERGE), []);
+    assert.deepEqual(landAllows('merge', LAND, undefined), []);
+    assert.deepEqual(landAllows('merge', LAND, { values: null, sessionId: MINE }), []);
+    for (const v of ['pr', 'keep', undefined]) {
+        assert.deepEqual(landAllows('merge', LAND, { values: { 'land.integration': v }, sessionId: MINE }), [], String(v));
+        assert.deepEqual(landAllows('delete', LAND, { values: { 'land.integration': v }, sessionId: MINE }), [], String(v));
+    }
+    assert.deepEqual(landAllows('merge', at({ stage: 'build' }), MERGE), []);
+    assert.deepEqual(landAllows('delete', LAND, { values: MERGE.values, sessionId: null }), []);
+    assert.deepEqual(landAllows('delete', at({ handoverAt: undefined }), MERGE), []);
+    assert.deepEqual(landAllows('delete', at({ land: undefined }), MERGE), []);
+    assert.deepEqual(landAllows('delete', at({ worktree: undefined }), MERGE), []);
+});
+
+test('after the handover at land, land.integration merge lets land.js merge and git merge main through', () => {
+    for (const c of [LAND_MERGE_CMD, 'node F:/ymlab/fankeel-dist/scripts/land.js merge --session x',
+        'git merge main --no-edit', 'git merge --no-edit main', 'git merge master',
+        'git -C .fankeel/worktrees/aaaaaaaa merge main --no-edit']) {
+        assert.equal(preanswerHit(LAND, c, undefined, null, MERGE), null, c);
+    }
+});
+
+test('the merge stays queued off land, without merge in the profile, and for any other merge', () => {
+    for (const v of ['pr', 'keep', undefined]) {
+        const extra = { values: { 'land.integration': v }, sessionId: MINE };
+        assert.equal(preanswerHit(LAND, LAND_MERGE_CMD, undefined, null, extra), 'merge', String(v));
+        assert.equal(preanswerHit(LAND, 'git merge main --no-edit', undefined, null, extra), 'merge', String(v));
+    }
+    assert.equal(preanswerHit(at({ stage: 'build' }), LAND_MERGE_CMD, undefined, null, MERGE), 'merge');
+    assert.equal(preanswerHit(LAND, LAND_MERGE_CMD), 'merge');
+    for (const c of ['git merge fk/abc12345', 'gh pr merge 12', 'git merge main fk/abc12345', 'git merge -m "x" main',
+        'node /p/scripts/land.js merge --session x && git merge other']) {
+        assert.equal(preanswerHit(LAND, c, undefined, null, MERGE), 'merge', c);
+    }
+    assert.equal(preanswerHit(LAND, LAND_MERGE_CMD + ' && git push origin main', undefined, null, MERGE), 'push');
+    for (const p of [false, true]) {
+        const extra = { values: { 'land.integration': 'merge', 'land.push': p }, sessionId: MINE };
+        assert.equal(preanswerHit(LAND, 'git push origin main', undefined, null, extra), 'push', String(p));
+    }
+    assert.equal(preanswerHit(LAND, LAND_MERGE_CMD, undefined, ['stop merge land\\.js'], MERGE), 'merge');
+});
+
+test('after the handover at land, this session\'s own land.js clean runs and no other deletion does', () => {
+    assert.equal(preanswerHit(LAND, OWN_CLEAN, undefined, null, MERGE), null);
+    assert.equal(preanswerHit(LAND, 'node F:/ymlab/fankeel-dist/scripts/land.js clean --session ' + MINE + '  ', undefined, null, MERGE), null);
+    assert.equal(preanswerHit(at({ handoverAt: undefined, leavingAt: 1 }), OWN_CLEAN, undefined, null, MERGE), null);
+    const still = [
+        [LAND, 'node /p/scripts/land.js clean --session ' + OTHER, MERGE],
+        [LAND, 'node /p/scripts/land.js clean --session ' + MINE.slice(0, 8), MERGE],
+        [LAND, OWN_CLEAN, { values: { 'land.integration': 'pr' }, sessionId: MINE }],
+        [LAND, OWN_CLEAN, { values: { 'land.integration': 'keep' }, sessionId: MINE }],
+        [LAND, OWN_CLEAN, { values: {}, sessionId: MINE }],
+        [LAND, OWN_CLEAN, undefined],
+        [at({ land: undefined }), OWN_CLEAN, MERGE],
+        [at({ land: { integration: 'pr', at: 1 } }), OWN_CLEAN, MERGE],
+        [at({ worktree: undefined }), OWN_CLEAN, MERGE],
+        [at({ handoverAt: undefined }), OWN_CLEAN, MERGE],
+        [at({ stage: 'verify' }), OWN_CLEAN, MERGE],
+        [LAND, OWN_CLEAN + ' --root F:/x', MERGE],
+        [LAND, OWN_CLEAN + ' && rm -rf x', MERGE],
+        [LAND, 'git branch -d fk/aaaaaaaa', MERGE],
+        [LAND, 'git worktree remove --force .fankeel/worktrees/aaaaaaaa', MERGE],
+    ];
+    for (const [data, c, extra] of still) {
+        assert.equal(preanswerHit(data, c, undefined, null, extra), 'delete', c + ' ' + JSON.stringify(extra && extra.values) + ' ' + data.stage);
+    }
+    assert.equal(preanswerHit(LAND, OWN_CLEAN, undefined, ['stop delete land\\.js'], MERGE), 'delete');
+    const listed = Object.assign({}, LAND, { preanswer: Object.assign({}, PRE.preanswer, { deletes: ['src/old.js'] }) });
+    assert.equal(preanswerHit(listed, 'rm src/old.js', undefined, null, MERGE), null);
+    assert.equal(preanswerHit(listed, 'rm src/other.js', undefined, null, MERGE), 'delete');
+});
+
+function landRoot(profile) {
+    const root = seed(LAND);
+    if (profile) fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify(profile));
+    return root;
+}
+const landRecord = (root) => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), 'utf8'));
+
+test('through the hook, the profile lets land\'s merge and the own clean through after the handover', () => {
+    const root = landRoot({ 'land.integration': 'merge', 'land.push': false });
+    for (const c of [LAND_MERGE_CMD, 'git merge main --no-edit', OWN_CLEAN]) {
+        const out = shell(root, c).hookSpecificOutput || {};
+        assert.notEqual(out.permissionDecision, 'deny', c);
+        assert.notEqual(out.permissionDecision, 'ask', c);
+    }
+    assert.equal(registry.stoppedOf(landRecord(root)).length, 0);
+    assert.equal(shell(root, 'git push origin main').hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(shell(root, 'git merge fk/abc12345').hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(shell(root, 'node /p/scripts/land.js clean --session ' + OTHER).hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(registry.stoppedOf(landRecord(root)).length, 3);
+});
+
+test('through the hook, with land.integration pr, keep or unset the merge and the clean stay queued', () => {
+    for (const profile of [{ 'land.integration': 'pr' }, { 'land.integration': 'keep' }, null]) {
+        const root = landRoot(profile);
+        for (const c of [LAND_MERGE_CMD, 'git merge main --no-edit', OWN_CLEAN]) {
+            assert.equal(shell(root, c).hookSpecificOutput.permissionDecision, 'deny', c + ' ' + JSON.stringify(profile));
+        }
+        assert.equal(registry.stoppedOf(landRecord(root)).slice(-1)[0].queued, true);
+    }
+});
+
+test('a task with no pre-answer is left to the user\'s own rules whatever the profile says', () => {
+    const root = seed({ stage: 'land', worktree: LAND.worktree, land: LAND.land });
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'land.integration': 'merge' }));
+    for (const c of [LAND_MERGE_CMD, 'git merge fk/abc12345', OWN_CLEAN, 'git push origin main']) {
+        assert.equal(shell(root, c).hookSpecificOutput, undefined, c);
+    }
+});

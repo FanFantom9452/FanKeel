@@ -226,7 +226,7 @@ function main(argv, root) {
         };
     }
     if (fresh) landlog.done(land.file, 'version', { from, to: next });
-    if (land) landlog.dropLock(at, land.sid);
+    // profile-priority §3: the land lock is kept past the bump; `land.js release` drops it once main is green.
     // A manifest is code to lib/suite.js's blocker, a SKILL.md is not: a suite record made before the bump is stale.
     const stale = changed.some((f) => MANIFESTS.includes(f));
     return {
