@@ -132,6 +132,106 @@ test('clean before a merge keeps the branch: git branch -d refuses, said as git 
     assert.match(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), /fk\/aaaaaaaa/);
 });
 
+// docs/90-agent/judgements/2026-11-16-handover-cleanup-lookback.md §3 改動 2, §4:
+// handed over, clean proves the work is on main before it removes anything.
+const away = (dir) => assert.ok(registry.handover(dir, A, {}, null, []));
+const release = (dir, cmd) => land.main(['release', '--session', A, '--root', dir, '--command', cmd || 'node -e 0']);
+const queued = (dir) => registry.stoppedOf(registry.readSession(dir, A)).filter((e) => e.kind === 'delete' && e.queued === true);
+const kept = (dir, wt) => {
+    assert.ok(fs.existsSync(wt), 'the worktree is gone');
+    assert.match(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), /fk\/aaaaaaaa/);
+};
+
+test('handed over and not merged, clean touches nothing and queues itself: merge not done @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    away(dir);
+    const res = clean(dir);
+    assert.deepEqual(res, { text: 'land.js: not cleaning while away — merge not done', code: 1 });
+    kept(dir, wt);
+    const q = queued(dir);
+    assert.equal(q.length, 1);
+    assert.match(q[0].command, /land\.js clean --session aaaaaaaa-1111-2222-3333-444444444444$/);
+});
+
+test('handed over and merged with no green test line on main, clean touches nothing @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.equal(merge(dir).code, 0);
+    away(dir);
+    const res = clean(dir);
+    assert.equal(res.code, 1);
+    assert.match(res.text, /^land\.js: not cleaning while away — no green test line on \S.* after the merge$/);
+    kept(dir, wt);
+    assert.equal(queued(dir).length, 1);
+});
+
+test('a test line that is red, on another tree, or from before the merge does not prove the clean @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    const base = git(dir, 'rev-parse', 'HEAD');
+    assert.equal(merge(dir).code, 0);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const top = git(dir, 'rev-parse', '--show-toplevel');
+    const file = logOf(dir);
+    landlog.done(file, 'test', { sha: head, tree: top, ok: false, pass: 0, fail: 1 });
+    landlog.done(file, 'test', { sha: head, tree: path.join(top, 'elsewhere'), ok: true, pass: 1, fail: 0 });
+    landlog.done(file, 'test', { sha: base, tree: top, ok: true, pass: 1, fail: 0 });
+    away(dir);
+    assert.match(clean(dir).text, /^land\.js: not cleaning while away — no green test line on \S.* after the merge$/);
+    kept(dir, wt);
+});
+
+test('handed over, a branch commit made after the merge is not in main, and clean touches nothing @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.equal(merge(dir).code, 0);
+    assert.equal(release(dir).code, 0);
+    edit(wt, 'one\ntwo\nFOUR\n');
+    away(dir);
+    assert.match(clean(dir).text, /^land\.js: not cleaning while away — fk\/aaaaaaaa is not in (main|master)$/);
+    kept(dir, wt);
+});
+
+test('handed over, merged and green, an uncommitted file in the worktree still refuses the clean @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.equal(merge(dir).code, 0);
+    assert.equal(release(dir).code, 0);
+    fs.writeFileSync(path.join(wt, 'loose.txt'), 'x\n');
+    away(dir);
+    assert.deepEqual(clean(dir), { text: 'land.js: not cleaning while away — .fankeel/worktrees/aaaaaaaa has uncommitted files', code: 1 });
+    kept(dir, wt);
+});
+
+test('handed over, merged and green on main, clean removes both and says where to look back @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    const tip = git(wt, 'rev-parse', 'HEAD');
+    assert.equal(merge(dir).code, 0);
+    const m8 = git(dir, 'rev-parse', 'HEAD').slice(0, 8);
+    assert.equal(release(dir).code, 0);
+    away(dir);
+    const res = clean(dir);
+    assert.equal(res.code, 0, res.text);
+    const lines = res.text.split('\n');
+    assert.equal(lines[0], 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
+    assert.match(lines[1], new RegExp('^proved: fk/aaaaaaaa ' + tip.slice(0, 8) + ' is in (main|master) at ' + m8
+        + ', suite green at ' + m8 + '; look back: git log ' + m8 + '\\^1\\.\\.' + m8 + '\\^2$'));
+    assert.equal(fs.existsSync(wt), false);
+    assert.equal(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), '');
+    assert.deepEqual(queued(dir), []);
+});
+
+test('a clean that succeeds drops the land lock it still holds, away or not @slow', () => {
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.equal(merge(dir).code, 0);
+    assert.equal(landlog.readLock(dir).session, A);
+    assert.equal(clean(dir).code, 0);
+    assert.equal(landlog.readLock(dir), null);
+});
+
 test('a task with no worktree has nothing to merge, and a bad call prints usage', () => {
     const { dir } = started({ worktree: 'false' });
     assert.deepEqual(merge(dir), { text: 'no worktree — nothing to merge', code: 0 });
