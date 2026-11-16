@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Palette } from './Palette';
 import { paletteGroups } from '@/lib/palette.js';
 
-const WAIT = [{ id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: '要進 design 嗎？', recommended: null, answerable: true, waitedMs: 1, waited: '等了 1 分', optionCount: 0, stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null }];
+const WAIT = [{ id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: '要進 design 嗎？', answerable: true, waitedMs: 1, waited: '等了 1 分', stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null }];
 const groups = paletteGroups(WAIT, []);
 
 describe('Palette', () => {

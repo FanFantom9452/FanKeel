@@ -9,8 +9,8 @@ const Q = (q: string) => ({ header: 'Survey→Design', question: q, options: [
   { label: 'Go to Design', recommended: true }, { label: 'Stay in Survey', recommended: false }, { label: '收工', recommended: false }] });
 const card = (i: number, answerable = true) => ({
   id: 'aaaaaaa' + i + '-0000', root: 'r', project: 'fankeel', task: '任務 ' + i, route: 'Survey → Design',
-  question: answerable ? '問題 ' + i + '？' : null, recommended: answerable ? 'Go to Design' : null, answerable, waitedMs: 10 - i, waited: '等了 14 分',
-  stage: 'build' as string | null, step: 3 as number | null, steps: 5 as number | null, optionCount: answerable ? 3 : 0,
+  question: answerable ? '問題 ' + i + '？' : null, answerable, waitedMs: 10 - i, waited: '等了 14 分',
+  stage: 'build' as string | null, step: 3 as number | null, steps: 5 as number | null,
   questions: answerable ? [Q('問題 ' + i + '？')] : [], stages: ['survey', 'design', 'build', 'verify', 'land'], cur: 2,
   cost: 4.21 as number | null, account: null as string | null,
 });
@@ -161,7 +161,7 @@ describe('Home', () => {
     const buttons = within(group).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['全部 3', '1e4feb89 2', '帳號不明 1']);
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
-    for (const b of buttons) expect(b.classList.contains('min-h-11')).toBe(true);
+    for (const b of buttons) expect(['min-h-11', 'min-w-11'].every((k) => b.classList.contains(k))).toBe(true);
     fireEvent.click(buttons[2]);
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
     const tasks = () => [...container.querySelectorAll('[data-block="home-waiting"] article')].map((a) => a.getAttribute('aria-label'));

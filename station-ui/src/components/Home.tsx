@@ -1,6 +1,6 @@
 // station-ui/src/components/Home.tsx — 首頁（mockup-home.html 的 home-head 與 home-waiting）：只列「等你回答」（design Gate 決定第二條）。
 // 在跑、可能停了只在 home-head 的計數列給數字，列表在進行中頁（F2）、花費在 F5；標題「現在」是 App.tsx 的 h1。
-// 第一張能回答的卡是實心主按鈕；次要文字用 text-muted-foreground 不用 opacity；每個可點的盒子至少 44px（min-h-11）。
+// 第一張能回答的卡是實心主按鈕；次要文字用 text-muted-foreground 不用 opacity；每個可點的盒子至少 44x44（min-h-11；只有字寬的帳號鈕另加 min-w-11）。
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowRight, CircleAlert, CirclePause } from 'lucide-react';
@@ -133,7 +133,7 @@ function Card({ c, lead, onOpen }: { c: WaitingCard; lead: boolean; onOpen(id: s
   );
 }
 
-const SEG = 'inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground aria-pressed:bg-foreground aria-pressed:font-medium aria-pressed:text-background';
+const SEG = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border px-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground aria-pressed:bg-foreground aria-pressed:font-medium aria-pressed:text-background';
 
 function Head({ waiting, running, stopped, load, pick, onPick }: Pick<Props, 'waiting' | 'running' | 'stopped' | 'load'> & { pick: string; onPick(id: string): void }) {
   const has = load.hasData;

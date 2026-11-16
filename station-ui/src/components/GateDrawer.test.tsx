@@ -146,6 +146,20 @@ describe('HeldToast', () => {
     fireEvent.click(screen.getByRole('button', { name: '復原' }));
     expect(onUndo).toHaveBeenCalled();
   });
+
+  it('lets a long 復原 label wrap inside the toast and keeps both buttons 44px to tap', () => {
+    render(<HeldToast short="x" task="t" seconds={5} onUndo={() => {}} onDismiss={() => {}} />);
+    const undo = screen.getByRole('button', { name: '復原' });
+    const close = screen.getByRole('button', { name: '關閉通知' });
+    // The action row shrinks, but never below its buttons' own minimum (no min-w-0 / min-w-11 override).
+    const actions = undo.parentElement!.className.split(/\s+/);
+    expect(actions).not.toContain('shrink-0');
+    expect(actions).not.toContain('min-w-0');
+    const undoCls = undo.className.split(/\s+/);
+    expect(undoCls).toEqual(expect.arrayContaining(['whitespace-normal', 'h-auto', 'min-h-11', 'break-keep', 'wrap-normal']));
+    expect(undoCls).not.toContain('min-w-11');
+    expect(close.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
+  });
 });
 
 describe('GateToaster', () => {

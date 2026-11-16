@@ -47,11 +47,12 @@ test('the 等你 count equals the old home\'s for the same sessions', async () =
     assert.equal(M.isWaiting({ gateAt: 0, state: 'live' }), false);
 });
 
-test('a 等你 card carries the question, the recommended option without its tag, the route and the wait', async () => {
+test('a 等你 card carries the question, the route and the wait, and no card-level recommended or option count', async () => {
     const M = await load();
     const [first, second] = M.waitingOf(SESSIONS, NOW);
     assert.equal(first.question, '要帶著這份盤點進 design 嗎？');
-    assert.equal(first.recommended, 'Go to Design');
+    // Home reads questions[].options[].recommended; a card-level copy went unread.
+    assert.deepEqual(['recommended', 'optionCount'].filter((k) => k in first), []);
     assert.equal(first.route, 'Survey → Design');
     assert.equal(first.waited, '等了 14 分');
     assert.equal(first.answerable, true);
@@ -60,13 +61,13 @@ test('a 等你 card carries the question, the recommended option without its tag
     assert.equal(second.waited, '等了不到 1 分');
 });
 
-test('a 等你 card carries the stage, its place on the route and how many options the question has', async () => {
+test('a 等你 card carries the stage and its place on the route', async () => {
     const M = await load();
     const at = { id: 'gggggggg-7', root: 'F:\\ws', state: 'live', gateAt: NOW - MIN, stage: 'survey', step: 1, steps: 7, pending: { questions: [Q] } };
     const bare = { id: 'hhhhhhhh-8', root: 'F:\\ws', state: 'live', gateAt: NOW - 2 * MIN, pending: null };
     const [none, card] = M.waitingOf([at, bare], NOW);
-    assert.deepEqual([card.stage, card.step, card.steps, card.optionCount], ['survey', 1, 7, 2]);
-    assert.deepEqual([none.stage, none.step, none.steps, none.optionCount], [null, null, null, 0]);
+    assert.deepEqual([card.stage, card.step, card.steps], ['survey', 1, 7]);
+    assert.deepEqual([none.stage, none.step, none.steps], [null, null, null]);
 });
 
 test('a 等你 card lists every question\'s options in order, bare, with the recommended one marked', async () => {

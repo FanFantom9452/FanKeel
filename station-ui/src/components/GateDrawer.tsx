@@ -192,9 +192,12 @@ export function HeldToast({ short, task, seconds, onUndo, onDismiss }: Held) {
         <span className="font-medium">已送出「{short}」</span>
         <span dir="auto" className="truncate text-sm text-muted-foreground">給 {task ?? '這個 session'}，{seconds} 秒內可以復原</span>
       </span>
-      <span className="ms-auto flex shrink-0 items-center gap-2">
-        <Button size="sm" variant="outline" data-action="undo" onClick={onUndo}>復原</Button>
-        <Button size="icon" variant="ghost" data-action="dismiss" aria-label="關閉通知" onClick={onDismiss}>
+      <span className="ms-auto flex shrink items-center gap-2">
+        {/* A long label wraps at its spaces, never inside a word: sonner's [data-sonner-toast] sets overflow-wrap:anywhere
+            and CJK breaks between any two characters, either of which drops the button's min-content to one glyph, so the
+            row shrank 復原 to 復/原 and, stressed, past the toast edge. Its width floor is that word (46px at 16px root). */}
+        <Button size="sm" variant="outline" data-action="undo" className="h-auto min-h-11 shrink whitespace-normal break-keep wrap-normal" onClick={onUndo}>復原</Button>
+        <Button size="icon" variant="ghost" data-action="dismiss" aria-label="關閉通知" className="min-h-11 min-w-11" onClick={onDismiss}>
           <X aria-hidden="true" />
         </Button>
       </span>

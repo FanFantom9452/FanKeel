@@ -12,7 +12,7 @@
  * @typedef {{ label: string, recommended: boolean }} CardOption
  * @typedef {{ header: string|null, question: string, options: CardOption[] }} CardQuestion
  * @typedef {{ id: string, root: string, project: string|null, task: string|null, route: string|null,
- *   question: string|null, recommended: string|null, optionCount: number, answerable: boolean, waitedMs: number|null,
+ *   question: string|null, answerable: boolean, waitedMs: number|null,
  *   waited: string|null, stage: string|null, step: number|null, steps: number|null,
  *   questions: CardQuestion[], stages: string[], cur: number, cost: number|null, account: string|null }} WaitingCard
  * @typedef {{ id: string, n: number }} AccountCount
@@ -94,8 +94,6 @@ export function waitingOf(sessions, now) {
   return (sessions || []).filter(isWaiting).map((s) => {
     const qs = questionsOf(s);
     const q = qs[0] || null;
-    const opts = q && Array.isArray(q.options) ? q.options : [];
-    const rec = recOf(opts);
     const stages = Array.isArray(s.route) ? s.route.filter((x) => typeof x === 'string') : [];
     const at = toMs(s.gateAt);
     const waitedMs = Number.isFinite(at) ? now - at : null;
@@ -106,8 +104,6 @@ export function waitingOf(sessions, now) {
       task: s.task || null,
       route: routeOf(q),
       question: q ? q.question : null,
-      recommended: rec ? bareLabel(rec.label) : null,
-      optionCount: opts.length,
       answerable: qs.length > 0,
       waitedMs,
       waited: waitedMs === null ? null : waitedLabel(waitedMs),

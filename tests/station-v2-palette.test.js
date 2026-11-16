@@ -7,7 +7,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'station-ui', 'src', 'lib', 'palette.js')).href);
-const WAIT = [{ id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: '要進 design 嗎？', recommended: null, answerable: true, waitedMs: 1, waited: '等了 1 分' }];
+const WAIT = [{ id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: '要進 design 嗎？', answerable: true, waitedMs: 1, waited: '等了 1 分' }];
 const RUN = [{ id: 'dddddddd-4', project: null, task: null, stage: 'build', step: 1, steps: 2, agents: 0, last: '剛剛', at: 1 }];
 
 test('the palette lists 等你, then 執行中, then 頁面, then 動作', async () => {
