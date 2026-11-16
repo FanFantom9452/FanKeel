@@ -193,7 +193,7 @@ export function agentViews(d: Detail, now: number): AgentView[] {
       id: r.id, label: r.label || r.id.slice(0, 8), role: r.agentType || r.surface, model: modelLabel(r.model || r.alias),
       stage: stageAt(d.seq, r.from), state, from: r.from,
       took: state === 'running' && num(r.from) ? took(now - r.from) : took(r.durMs),
-      usd: r.usd || !unpriced.length ? money(r.usd) : null, unpriced,
+      usd: r.usd ? money(r.usd) : null, unpriced,
       steps: st ? st.steps || [] : [], prompt: st && typeof st.prompt === 'string' ? st.prompt : null, more: st ? st.droppedN || 0 : 0,
     };
   }).sort((a, b) => RANK[a.state] - RANK[b.state] || (b.from ?? 0) - (a.from ?? 0));

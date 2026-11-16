@@ -170,7 +170,7 @@ function GateCard({ gate, phase, onSend, onUndo, onRetry }: CardProps) {
       {phase.kind === 'refused' && <Err title="沒送到：" why={phase.why} next={phase.next} retry="重新讀取關卡" onRetry={onRetry} />}
       <div className="sd-gate-form">
         {qs.map((q, qi) => (
-          <fieldset key={qi}className="sd-q" disabled={multi}>
+          <fieldset key={qi} className="sd-q" disabled={multi}>
             <legend className={one ? 'sr-only' : 'sd-q-legend'} dir="auto">
               {one ? '選一個答案' : <><span className="sd-q-head">{q.header}</span>{q.question}</>}
             </legend>
