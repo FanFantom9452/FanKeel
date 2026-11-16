@@ -29,7 +29,7 @@ test('land skill: main is merged into fk/<id8> before the worktree suite, and th
     assert.match(t, /`No active entry for this session`/);
     assert.match(t, /`task\.js land` reads the worktree's suite record, so it runs before `land\.js clean`, and does not check the bump\./);
     assert.ok(t.indexOf('before landing') < t.indexOf('`land.js merge` merges `fk/<id8>`'), 'the new sentences sit before the merge paragraph');
-    assert.match(read('skills/fankeel-land/SKILL.md'), /^last_verified: 2026-11-14$/m);
+    assert.match(read('skills/fankeel-land/SKILL.md'), /^last_verified: 2026-11-16$/m);
 });
 
 test('development guide says the same two things, and that nothing checks the merge', () => {
