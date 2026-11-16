@@ -402,9 +402,9 @@ function emit(out, payload, root, mine, values, opts) {
         let miss = null;
         try { miss = awayMiss(mine, final, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
         if (miss) {
-            // answered-by-1: refused, the agent picks the option itself — the
-            // gate's earlier answer to this question no longer stands.
-            try { markAnswered(root, mine, final, null, null); } catch (e) { /* housekeeping */ }
+            // answered-by-1: no entry is touched — the refused ask is never
+            // answered, so an earlier answer the gate gave this same question
+            // text still stands, and still reads 交棒代答.
             refuse(miss, 'away-unanswered');
             return;
         }

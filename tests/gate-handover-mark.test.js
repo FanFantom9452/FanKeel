@@ -53,12 +53,23 @@ test('away, the same answer is marked away', () => {
 });
 
 test('a question that goes to the person takes its entry out, and leaves no file behind', () => {
-    const root = seed({});
-    ask(root, q(['3000 (Recommended)', '8080']));
-    assert.ok(markOf(root));
+    const root = seed({ handoverAt: undefined, preanswer: undefined });
+    const file = answerPath(root, registry.readSession(root, SID), 'build').replace(/-answer\.md$/, '-answer.by.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ answers: [{ question: '用哪個 port？', answer: '3000 (Recommended)', answeredBy: 'handover', at: 1 }] }) + '\n');
     const out = ask(root, q(['3000', '8080'])).hookSpecificOutput;
     assert.ok(!out || !out.updatedInput || !out.updatedInput.answers, 'asked, not answered');
-    assert.equal(markOf(root), null);
+    assert.equal(fs.existsSync(file), false);
+});
+
+test('a refused ask of the same question leaves the gate\'s earlier answer marked', () => {
+    const root = seed({});
+    ask(root, q(['3000 (Recommended)', '8080']));
+    const out = ask(root, q(['3000', '8080'])).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny', 'no (Recommended) under the handover: refused');
+    const mark = markOf(root);
+    assert.ok(mark, 'the first answer\'s entry stays');
+    assert.deepEqual([mark.answers.length, mark.answers[0].answer, mark.answers[0].answeredBy], [1, '3000 (Recommended)', 'handover']);
 });
 
 test('with no handover and no away, a person\'s answer is never marked', () => {
