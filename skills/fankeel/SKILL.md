@@ -551,7 +551,8 @@ survey, verify or audit stage agent's fan-out reaches you as the await line
 `workflow <path>`, and a judge's as its return `workflow: <path>`. Opening it
 with `Workflow({ scriptPath })` is this skill's text asking for it, which is
 one of the five openings that page lists. Unset or `false`, none of this
-applies and every fan-out stays on the Agent tool.
+applies and every fan-out stays on the Agent tool. In design the main session
+writes and opens its own mockup fan-out, after the first mockup passes.
 
 What the two exceptions and the table below rest on is measured in
 [subagents.md](../../docs/90-agent/reference/subagents.md),
