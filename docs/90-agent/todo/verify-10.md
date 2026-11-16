@@ -1,7 +1,7 @@
 ---
 label: verify
 title: 專案 lint｜併入任務交件聯鎖
-description: 現在：build 的每個任務不跑專案自己的檢查，Trovara 三次到 verify 才發現 tsc、eslint、ruff 沒過，退回 build 重做。 缺什麼：.fankeel/suite.json 的 task 層，每任務提交後跑、起點就紅的不准變多，沒通過時 ledger.js complete 拒絕標完成。 不補會怎樣：專案禁用的寫法與型別錯誤要等 verify 或 reviewer 的模型判斷才擋，每次退回整段 build。
+description: 現在：build 的每個任務不跑專案自己的檢查，Trovara 三次到 verify 才發現 tsc、eslint、ruff 沒過，退回 build 重做。 缺什麼：suite.json 的 task 層，每任務提交後跑、起點就紅的不准變多，沒通過時 ledger.js complete 拒絕標完成。 不補會怎樣：專案禁用的寫法與型別錯誤要等 verify 或 reviewer 的模型判斷才擋，每次退回整段 build。
 state: ready
 link: lib/suite.js
 ---
