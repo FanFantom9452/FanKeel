@@ -12,7 +12,8 @@
 const { parseArgs } = require('node:util');
 
 const fs = require('node:fs');
-const { checkFile } = require('./docs-check.js');
+const path = require('node:path');
+const { checkFile, PATHISH, resolveRef } = require('./docs-check.js');
 const todo = require('../lib/todo.js');
 const { resolveRoot } = require('../lib/registry.js');
 
@@ -31,6 +32,26 @@ function gapRefusal(description) {
     if (order.join(' ') !== todo.GAP_MARKERS.join(' ')) return head + ' — out of order: ' + order.join(' ');
     if (!t.startsWith(todo.GAP_MARKERS[0])) return head + ' — text before ' + todo.GAP_MARKERS[0];
     return head + ' — a part is empty';
+}
+
+// todo-9: tests/source.test.js:228-264 fails the whole suite on a repository
+// path written bare in a frontmatter value nothing reads, and description and
+// title are two of those. The same words, the same PATHISH, the same "only if
+// it resolves", asked before the file exists instead of after a seven-minute
+// run. Words break at whitespace, commas and CJK text or punctuation; a code
+// span is removed whole first and is docs-check's to read.
+const BREAK = /[\s,　-〿＀-￯一-鿿]+/;
+function barePaths(root, value) {
+    const from = path.posix.join(todo.folderOf(root) || '.', 'new.md');
+    const out = [];
+    for (const word of String(value || '').replace(/`[^`]*`/g, ' ').split(BREAK)) {
+        if (word.includes('`')) continue;
+        const ref = word.replace(/^["']+|["'.]+$/g, '').replace(/:\d+(?:-\d+)?$/, '');
+        if (!ref || !PATHISH.test(ref)) continue;
+        if (resolveRef(root, from, ref) === null) continue;
+        if (!out.includes(ref)) out.push(ref);
+    }
+    return out;
 }
 
 const USAGE = [
@@ -78,6 +99,14 @@ function main(argv, now) {
             if (!todo.barTitle(str('title'))) {
                 return { text: 'fankeel todo: --title is 對象｜狀態 — one full-width ｜ with text on both sides, not "'
                     + str('title') + '"', ok: false };
+            }
+            for (const flag of ['title', 'description']) {
+                const bare = barePaths(root, str(flag));
+                if (bare.length) {
+                    return { text: 'fankeel todo: --' + flag + ' names ' + bare.join(', ') + ' bare — a frontmatter'
+                        + ' value nothing reads, which tests/source.test.js fails the suite on. Wrap it in backticks,'
+                        + ' or put it in --link or --body.', ok: false };
+                }
             }
             const made = todo.add(root, {
                 id: str('id'), label: str('label'), title: str('title'), description: str('description'), state,
