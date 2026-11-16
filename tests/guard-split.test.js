@@ -341,7 +341,7 @@ test('after the handover the deny names the layer that stopped it and what lifts
     assert.match(pr, /Stopped by the profile: land\.integration is `pr`/);
     assert.match(pr, /does not lift it/);
     assert.match(why(LANDED, 'git merge main', {}), /land\.integration is not set/);
-    assert.match(why(LANDED, 'git merge main', null), /land\.integration is not set/);
+    assert.match(why(LANDED, 'git merge main', null), /could not be read/);
     const early = why(Object.assign({}, LANDED, { stage: 'build' }), 'node /p/scripts/land.js merge --session ' + SID, { 'land.integration': 'merge' });
     assert.match(early, /only at land/);
     assert.match(early, /at build/);
