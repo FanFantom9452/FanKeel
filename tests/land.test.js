@@ -182,14 +182,17 @@ test('a merge begun and not logged done, whose branch HEAD already has, is marke
     assert.equal(dones.length, 1);
 });
 
-test('another live session holding the land lock refuses the merge, naming its task and stage @slow', () => {
+// profile-priority §3: the refusal is a line to type, not "not waiting".
+test('another live session holding the land lock refuses the merge, naming its task and stage and the wait line @slow', () => {
     const { dir, wt } = started();
     edit(wt, 'one\ntwo\nTHREE\n');
     registry.writeSession(dir, B, { task: 'other work', stage: 'land', active: true, claims: [],
         started: new Date().toISOString(), updated: new Date().toISOString() });
     fs.writeFileSync(landlog.lockPath(dir), JSON.stringify({ session: B, pid: 1, at: new Date().toISOString() }) + '\n');
     const before = git(dir, 'rev-parse', 'HEAD');
-    assert.deepEqual(merge(dir), { text: 'land.js: land is locked by bbbbbbbb (other work, stage land) — not waiting', code: 1 });
+    const scripts = path.join(__dirname, '..', 'scripts').replace(/\\/g, '/');
+    assert.deepEqual(merge(dir), { text: 'land.js: bbbbbbbb (other work, land) holds .fankeel/land.lock — wait: node ' + scripts
+        + '/wait.js --for bbbbbbbb --session ' + A + ', then run the same land.js merge again', code: 1 });
     assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
 });
 
@@ -213,9 +216,9 @@ test('resume prints each step and the next command, runs nothing, and says when 
     assert.equal(merge(dir).code, 0);
     const head = git(dir, 'rev-parse', 'HEAD');
     const lines = resume(dir).text.split('\n');
-    assert.deepEqual(lines.slice(0, 4), ['merge done ' + head, 'version pending', 'record pending', 'card pending']);
-    assert.match(lines[4], /^next: node \S+\/version\.js <x\.y\.z> --session aaaaaaaa-1111-2222-3333-444444444444$/);
-    assert.equal(lines.length, 5);
+    assert.deepEqual(lines.slice(0, 5), ['merge done ' + head, 'version pending', 'record pending', 'card pending', 'test pending']);
+    assert.match(lines[5], /^next: node \S+\/version\.js <x\.y\.z> --session aaaaaaaa-1111-2222-3333-444444444444$/);
+    assert.equal(lines.length, 6);
     const file = logOf(dir);
     landlog.begin(file, 'version', { from: '0.1.0', to: '0.2.0' });
     assert.equal(resume(dir).text.split('\n')[1], 'version begun 0.1.0 -> 0.2.0');
@@ -223,8 +226,15 @@ test('resume prints each step and the next command, runs nothing, and says when 
     landlog.done(file, 'version', { from: '0.1.0', to: '0.2.0' });
     landlog.done(file, 'record', { anchor: 'r-2026-11-14-aaaaaaaa' });
     landlog.done(file, 'card', { slug: 'task-x' });
-    assert.deepEqual(resume(dir).text.split('\n'), ['merge done ' + head, 'version done 0.1.0 -> 0.2.0',
-        'record done r-2026-11-14-aaaaaaaa', 'card done', 'next: none']);
+    const waiting = resume(dir).text.split('\n');
+    assert.deepEqual(waiting.slice(0, 5), ['merge done ' + head, 'version done 0.1.0 -> 0.2.0',
+        'record done r-2026-11-14-aaaaaaaa', 'card done', 'test pending']);
+    assert.match(waiting[5], /^next: node \S+\/land\.js release --session aaaaaaaa-1111-2222-3333-444444444444$/);
+    landlog.done(file, 'test', { sha: head, tree: dir, ok: false, pass: 0, fail: 1 });
+    assert.equal(resume(dir).text.split('\n')[4], 'test red ' + head.slice(0, 8));
+    assert.match(resume(dir).text, /\nnext: node \S+\/land\.js release --session /);
+    landlog.done(file, 'test', { sha: head, tree: dir, ok: true, pass: 1, fail: 0 });
+    assert.deepEqual(resume(dir).text.split('\n').slice(4), ['test done ' + head.slice(0, 8) + ' green', 'next: none']);
     assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
 });
 

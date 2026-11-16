@@ -11,7 +11,11 @@
 // result, removes the worktree and deletes the task branch with `-d`, then
 // sweeps spent agent worktrees and branches in the project repo
 // (`residue.js --sweep`, which uses `git branch -D` only on branches whose
-// commits HEAD already has). `tag` makes an annotated snapshot tag at the
+// commits HEAD already has).
+// `release`, after the merge, runs the tests in the main checkout, logs the
+// run as the land-log's `test` line and drops .fankeel/land.lock only when it
+// is green (docs/90-agent/judgements/2026-11-16-handover-profile-priority.md §3).
+// `tag` makes an annotated snapshot tag at the
 // base branch's HEAD of the project repo and nowhere else
 // (docs/03-decisions/2026-11-16-snapshot-tag.md); no other verb tags. It never
 // pushes and never forces a branch holding commits HEAD lacks.
@@ -110,6 +114,14 @@ function projectRepo(root, data) {
     return docs.projectRootsFor(root, data && data.project ? [data.project] : [], () => {})[0] || root;
 }
 
+// profile-priority §3: a refused land says how to wait for the holder — a
+// line to type, then the same merge again — instead of "not waiting".
+function lockedLine(h, sessionId) {
+    const id8 = h.session.slice(0, 8);
+    return 'land.js: ' + id8 + ' (' + (h.task || '?') + ', ' + (h.stage || '?') + ') holds .fankeel/land.lock — wait: node '
+        + SCRIPTS + '/wait.js --for ' + id8 + ' --session ' + sessionId + ', then run the same land.js merge again';
+}
+
 function merge(root, sessionId) {
     const at = locate(root, sessionId);
     if (at.done) return at.done;
@@ -121,12 +133,9 @@ function merge(root, sessionId) {
     const on = run(at.main, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
     const target = landTarget(at.main);
     if (on !== target) return { text: 'land.js: the main checkout is on ' + (on || '(unknown)') + ', not ' + target + ' — nothing merged', code: 1 };
-    // §2: one land at a time into this checkout; another live session's lock refuses, never waits.
+    // §2: one land at a time into this checkout; another live session's lock refuses with the line to wait on it.
     const lock = landlog.takeLock(root, sessionId);
-    if (!lock.ok) {
-        const h = lock.holder;
-        return { text: 'land.js: land is locked by ' + h.session.slice(0, 8) + ' (' + (h.task || '?') + ', stage ' + (h.stage || '?') + ') — not waiting', code: 1 };
-    }
+    if (!lock.ok) return { text: lockedLine(lock.holder, sessionId), code: 1 };
     // Begun and never logged done: stopped mid-merge. HEAD holding the branch means the merge went in.
     if (was && was.phase === 'begin' && run(at.main, ['merge-base', '--is-ancestor', at.branch, 'HEAD']).status === 0) {
         const sha = run(at.main, ['rev-parse', 'HEAD']).stdout.trim();
@@ -180,10 +189,7 @@ function mergeBranch(root, sessionId, branch) {
     const miss = formatMiss(profile.profileFor(root, data).values, subject);
     if (miss) return { text: 'land.js: ' + miss, code: 1 };
     const lock = landlog.takeLock(root, sessionId);
-    if (!lock.ok) {
-        const h = lock.holder;
-        return { text: 'land.js: land is locked by ' + h.session.slice(0, 8) + ' (' + (h.task || '?') + ', stage ' + (h.stage || '?') + ') — not waiting', code: 1 };
-    }
+    if (!lock.ok) return { text: lockedLine(lock.holder, sessionId), code: 1 };
     const switched = run(repo, ['switch', base]);
     if (switched.status !== 0) return { text: 'land.js: git switch ' + base + ' failed: ' + oneLine(switched.stderr || switched.stdout), code: 1 };
     const cls = data.class || classForRoute(data.route || []) || 'unknown';
@@ -203,6 +209,42 @@ function mergeBranch(root, sessionId, branch) {
     }
     const sha = run(repo, ['rev-parse', 'HEAD']).stdout.trim();
     return { text: before + '..' + sha, code: 0 };
+}
+
+// The tests of the merged main: --command, else .fankeel/suite.json's daily
+// tier, else package.json's `test` — runSuite's shape, or { error }.
+function runTests(tree, command) {
+    const suite = require('../lib/suite.js');
+    if (command) return suite.runSuite(tree, command);
+    const decl = suite.declared(tree);
+    if (decl && decl.error) return { error: decl.error };
+    if (decl && decl.daily.length) return suite.runDeclared(tree, 'daily', decl.daily);
+    const found = suite.testCommand(tree);
+    if (found && found.error) return { error: found.error };
+    if (!found) return { error: 'no test command in ' + tree + ' — pass --command "<cmd>"' };
+    return suite.runSuite(tree, found);
+}
+
+// profile-priority §3: the land lock covers the land until the merged main is
+// green. scripts/suite.js:533 refuses --tree for a task with its own worktree
+// (tests/suite-tree-main.test.js), so the run is logged here as the land-log's
+// `test` line, which `clean` reads while away. Red keeps the lock.
+function release(root, sessionId, command) {
+    const data = registry.readSession(root, sessionId);
+    if (!data) return { text: 'land.js: no session ' + sessionId + ' under ' + root, code: 1 };
+    const log = landlog.fileFor(root, data);
+    const merged = landlog.state(log).merge;
+    if (!merged || merged.phase !== 'done') return { text: 'land.js: no merge done in the land-log — nothing to release', code: 1 };
+    const wt = worktreeOf(data);
+    const repo = projectRepo(root, data);
+    const tree = (wt && mainCheckout(path.resolve(root, wt.path))) || mainCheckout(repo) || path.resolve(repo);
+    const r = runTests(tree, command);
+    if (r.error) return { text: 'land.js: ' + r.error + ' — land.lock kept', code: 1 };
+    landlog.done(log, 'test', { sha: r.sha, tree, ok: r.ok === true, pass: r.pass, fail: r.fail });
+    const sha8 = String(r.sha || '').slice(0, 8);
+    if (r.ok !== true) return { text: 'land.js: suite red at ' + sha8 + ' in ' + tree + ' — land.lock kept; fix it on main, or task.js stuck', code: 1 };
+    landlog.dropLock(root, sessionId);
+    return { text: 'land.js: released land.lock — suite green at ' + sha8 + ' in ' + tree, code: 0 };
 }
 
 // docs/03-decisions/2026-11-16-snapshot-tag.md: an annotated tag at the base
@@ -283,12 +325,14 @@ const NEXT = {
     version: (id, d) => 'node ' + SCRIPTS + '/version.js ' + (d && d.to ? d.to : '<x.y.z>') + ' --session ' + id,
     record: (id) => 'node ' + SCRIPTS + '/record.js write --session ' + id,
     card: (id) => 'node ' + SCRIPTS + '/task.js land <merge|pr|keep> --session ' + id,
+    test: (id) => 'node ' + SCRIPTS + '/land.js release --session ' + id,
 };
 
 function shown(step, d) {
     if (step === 'merge') return d.sha || '';
     if (step === 'version') return d.from && d.to ? d.from + ' -> ' + d.to : '';
     if (step === 'record') return d.anchor || '';
+    if (step === 'test') return d.sha ? String(d.sha).slice(0, 8) + (d.ok === true ? ' green' : '') : '';
     return '';
 }
 
@@ -307,7 +351,8 @@ function resume(root, sessionId) {
     let next = null;
     for (const step of landlog.STEPS) {
         const s = st[step];
-        const phase = !s ? 'pending' : s.phase === 'done' ? 'done' : 'begun';
+        // A red test line is not done: release is still the next thing to run.
+        const phase = !s ? 'pending' : s.phase !== 'done' ? 'begun' : step === 'test' && s.data.ok !== true ? 'red' : 'done';
         const extra = s ? shown(step, s.data || {}) : '';
         lines.push(step + ' ' + phase + (extra ? ' ' + extra : ''));
         if (!next && phase !== 'done') next = NEXT[step](sessionId, s && s.data);
@@ -316,21 +361,22 @@ function resume(root, sessionId) {
     return { text: lines.join('\n'), code: 0 };
 }
 
-const USAGE = 'land.js: usage: land.js merge [--branch <b>]|clean|resume|tag [--name <n>] --session <id> [--root <dir>]';
+const USAGE = 'land.js: usage: land.js merge [--branch <b>]|clean|release [--command "<cmd>"]|resume|tag [--name <n>] --session <id> [--root <dir>]';
 
 function main(argv) {
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true,
-        options: { session: { type: 'string' }, root: { type: 'string' }, branch: { type: 'string' }, name: { type: 'string' } } });
+        options: { session: { type: 'string' }, root: { type: 'string' }, branch: { type: 'string' }, name: { type: 'string' }, command: { type: 'string' } } });
     const verb = positionals[0];
     // strict: false hands back `true` for a string flag given no value.
     const bad = (k) => values[k] !== undefined && typeof values[k] !== 'string';
-    if (!['merge', 'clean', 'resume', 'tag'].includes(verb) || typeof values.session !== 'string' || bad('branch') || bad('name')) {
+    if (!['merge', 'clean', 'release', 'resume', 'tag'].includes(verb) || typeof values.session !== 'string' || bad('branch') || bad('name') || bad('command')) {
         return { text: USAGE, code: 2 };
     }
     const root = typeof values.root === 'string' ? path.resolve(values.root) : (registry.findStateRoot(process.cwd()) || process.cwd());
     if (verb === 'merge') return typeof values.branch === 'string' ? mergeBranch(root, values.session, values.branch) : merge(root, values.session);
     if (verb === 'resume') return resume(root, values.session);
     if (verb === 'tag') return tag(root, values.session, values.name);
+    if (verb === 'release') return release(root, values.session, values.command);
     const r = clean(root, values.session);
     if (r.code !== 0) return r;
     // TODO land-18: the sweep runs in the project repo, not the state root.

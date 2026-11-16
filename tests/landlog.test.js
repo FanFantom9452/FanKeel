@@ -90,6 +90,16 @@ test('a null file is a task with no directory: nothing written, no steps', () =>
     assert.equal(landlog.fileFor('/x', { started: 'not a date' }), null);
 });
 
+// profile-priority §3: the merged main's test run is a land-log step of its own.
+test('a test line is kept, and the latest test run stands where the first done of any other step does', () => {
+    const file = path.join(tmp('fankeel-landlog-'), 'land-log.jsonl');
+    assert.ok(landlog.STEPS.includes('test'));
+    landlog.done(file, 'test', { sha: 's1', tree: '/m', ok: false, pass: 1, fail: 1 });
+    landlog.done(file, 'test', { sha: 's2', tree: '/m', ok: true, pass: 2, fail: 0 });
+    assert.deepEqual(landlog.entries(file).map((r) => r.step + ' ' + r.data.sha), ['test s1', 'test s2']);
+    assert.deepEqual(landlog.state(file).test, { phase: 'done', data: { sha: 's2', tree: '/m', ok: true, pass: 2, fail: 0 } });
+});
+
 test('the land lock: taken when free, kept by its holder, refused to another while the holder lives', () => {
     const root = tmp('fankeel-landlock-');
     registry.ensureLayout(root);
@@ -128,7 +138,8 @@ test('interrupted after merge and version, a rerun bumps once, files one record 
     assert.equal(merged.code, 0, merged.text);
     const bumped = version.main(['0.2.0', '--session', A], dir);
     assert.equal(bumped.code, 0, bumped.text);
-    assert.equal(landlog.readLock(dir), null);
+    // profile-priority §3: the bump no longer drops the land lock; land.js release does.
+    assert.equal(landlog.readLock(dir).session, A);
     // the session stops here; the rerun walks the whole order again
     const head = git(dir, 'rev-parse', 'HEAD');
     assert.deepEqual(land.main(['merge', '--session', A, '--root', dir]), { text: 'already done: merge ' + head, code: 0 });
@@ -151,6 +162,10 @@ test('interrupted after merge and version, a rerun bumps once, files one record 
     const dones = fs.readFileSync(landlog.fileFor(dir, data), 'utf8').trim().split('\n')
         .map((l) => JSON.parse(l)).filter((r) => r.phase === 'done').map((r) => r.step).sort();
     assert.deepEqual(dones, ['card', 'merge', 'record', 'version'], closing.join('\n'));
+    assert.match(land.main(['resume', '--session', A, '--root', dir]).text.split('\n').pop(),
+        /^next: node \S+\/land\.js release --session aaaaaaaa-1111-2222-3333-444444444444$/);
+    assert.equal(land.main(['release', '--session', A, '--root', dir, '--command', 'node -e 0']).code, 0);
+    assert.equal(landlog.readLock(dir), null);
     assert.equal(land.main(['resume', '--session', A, '--root', dir]).text.split('\n').pop(), 'next: none');
 });
 
@@ -160,9 +175,15 @@ test('version.js with no --session finds the landing session by its lock, and a 
     git(wt, 'commit', '-qam', 'feat: in the worktree');
     assert.equal(land.main(['merge', '--session', A, '--root', dir]).code, 0);
     assert.equal(version.main(['0.2.0'], dir).code, 0);
-    assert.equal(landlog.readLock(dir), null);
+    assert.equal(landlog.readLock(dir).session, A);
     assert.deepEqual(landlog.state(landlog.fileFor(dir, registry.readSession(dir, A))).version,
         { phase: 'done', data: { from: '0.1.0', to: '0.2.0' } });
+    // The lock still names A until release, so a second bump is A's and is refused.
+    const held = version.main(['0.3.0'], dir);
+    assert.equal(held.code, 1);
+    assert.equal(held.text, 'fankeel version — the land-log has version done at 0.1.0 -> 0.2.0; 0.3.0 not set.');
+    assert.equal(land.main(['release', '--session', A, '--root', dir, '--command', 'node -e 0']).code, 0);
+    assert.equal(landlog.readLock(dir), null);
     assert.equal(version.main(['0.3.0'], dir).code, 0);
 });
 
