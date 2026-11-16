@@ -1,0 +1,11 @@
+---
+label: profile
+title: profile｜hook不讀profile
+description: 現在：交棒後 lib/guard.js:956 只看 handoverAt 就擋 merge，不讀 land.integration: merge，hook 與 stage 規則和 profile 各說各話。 缺什麼：沒有一張 profile 鍵對應「哪個檔讀它、影響哪條規則或注入文字」的清單。 不補會怎樣：使用者設的 profile 在 hook 被默默蓋掉，優先順序「人當下的話 > profile > 交棒預答 > hook 預設」守不住，hook 變成決定者。
+state: decision
+---
+
+來源：2026-11-16 使用者＋判決 docs/90-agent/judgements/2026-11-16-handover-land-stall.md。
+現況：交棒後 lib/guard.js:956 只看 handoverAt 就擋 merge，不讀 land.integration: merge。使用者定的優先順序是「人當下的話 > profile > 交棒預答 > hook 預設」，hook 只執行、不決定。相關：land-stay-1、down-land-1、handover-hands-1。
+要決定：盤點 task.js profile show 列出的每一個 profile 設定，分別影響哪些 stage 規則、hook 行為與 skill 注入文字（UserPromptSubmit 注入的 stage rules、PostToolUse 注入）；列出 hook／規則不讀 profile 或和 profile 打架的地方，再審查一次，每個打架處判「改 hook 讀 profile」或「改規則」。
+完成條件：一張「profile 鍵 → 讀它的檔:行 → 影響的規則/注入文字」表，每個打架處有判決或修正；加一條測試證明 hook 依 profile 行事（例如交棒中 land.integration=merge 不被 deny）。
