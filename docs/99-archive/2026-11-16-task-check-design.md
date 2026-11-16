@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: 參照 Lauren Tan〈All Code Is Slop〉演講：深度分析並設計 fankeel 該取的高信任做法
 judgements:
   - docs/90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md

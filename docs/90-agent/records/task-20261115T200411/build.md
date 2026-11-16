@@ -23,8 +23,8 @@ deferred: 任務交件聯鎖｜三處防護缺口 — docs/90-agent/todo/entry-6
 - 沒做到：F 組（Trovara 的 suite.json 與成功條件 7 的實地驗收）要使用者在 Trovara 開 Claude Code session 真的跑，已記進收工清單；全程沒有端到端的冒煙測試（臨時 repo 裡真跑一次 build 流程）。
 
 reads:
-docs/90-agent/plans/2026-11-16-task-check-design.md — 成功條件 1 到 7，verify 逐條對
-docs/90-agent/plans/2026-11-16-task-check-index.md — 共用介面表，核對各組的輸出行
+docs/99-archive/2026-11-16-task-check-design.md — 成功條件 1 到 7，verify 逐條對
+docs/99-archive/2026-11-16-task-check-index.md — 共用介面表，核對各組的輸出行
 scripts/suite.js — `--task-baseline` 與 `--task` 的實作與輸出行
 scripts/ledger.js — `complete` 的拒絕與 brief 尾端檢查行
 skills/fankeel-build/SKILL.md — build 的新段落與 Output

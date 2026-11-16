@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 3, 4: the task tier
+// docs/99-archive/2026-11-16-task-check-design.md 做法 3, 4: the task tier
 // of .fankeel/suite.json, each entry run to the end under a time limit, judged
 // against the baseline and kept beside the ledger in task-check.json.
 const test = require('node:test');

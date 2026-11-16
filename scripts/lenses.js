@@ -15,7 +15,7 @@
 // of that, when the diff adds a comment that switches a check off or touches
 // a check's config, a `## Suppressions` block from `lib/lenses.js`'s
 // `suppressionsFor`: one `block …` or `list …` line per hit (design
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 5). This script
+// docs/99-archive/2026-11-16-task-check-design.md 做法 5). This script
 // reads no plan, so no config file counts as named. Exit 0 whatever it finds;
 // 1 when `git diff` fails; 2 on a usage error.
 

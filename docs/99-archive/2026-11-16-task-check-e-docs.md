@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 ---
 
@@ -38,8 +38,8 @@ Index: [2026-11-16-task-check-index.md](2026-11-16-task-check-index.md), row E. 
 **Files:**
 - Modify: `docs/01-guide/development.md` — a new `## The task tier` section before `## One suite at a time`
 - Modify: `docs/90-agent/reference/enforcement.md` — the `build.1` row's last cell, a new `## 任務交件聯鎖` table at the end, `source_of_truth` gains `lib/lenses.js`
-- Read: `docs/90-agent/plans/2026-11-16-task-check-index.md` — the `## 共用介面` table, the only source of quoted commands and lines
-- Read: `docs/90-agent/plans/2026-11-16-task-check-design.md` — 做法 1-11 and the Trovara list
+- Read: `docs/99-archive/2026-11-16-task-check-index.md` — the `## 共用介面` table, the only source of quoted commands and lines
+- Read: `docs/99-archive/2026-11-16-task-check-design.md` — 做法 1-11 and the Trovara list
 - Read: `lib/suite.js` — `TASK_TIMEOUT_MS` and its `FANKEEL_TASK_TIMEOUT_MS` override, as group A wrote them
 - Read: `lib/lenses.js` — the comment forms and settings files `suppressionsFor` blocks, as group B wrote them
 - Read: `tests/enforcement.test.js` — the row parser this page must keep passing
@@ -235,8 +235,8 @@ git commit -m "docs: the task tier in the development guide and the enforcement 
 - Read: `docs/03-decisions/2026-11-16-snapshot-tag.md` — the shape to follow; its README row is the anchor
 - Read: `docs/03-decisions/2026-11-15-pane-tab-menu.md` — its README row and bullet are the fallback anchors
 - Read: `docs/90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md` — §5 (`:176-251`) and §4 (`:154-174`), the why
-- Read: `docs/90-agent/plans/2026-11-16-task-check-design.md` — 做法 and the 不在第一版 sentence (`:68`)
-- Read: `docs/90-agent/plans/2026-11-16-task-check-index.md` — the `## 共用介面` table
+- Read: `docs/99-archive/2026-11-16-task-check-design.md` — 做法 and the 不在第一版 sentence (`:68`)
+- Read: `docs/99-archive/2026-11-16-task-check-index.md` — the `## 共用介面` table
 
 **Interfaces:**
 - Consumes: from group A — `suite.js --task-baseline`, `suite.js --task`, `taskCheckPath`; from group B — `suppressionsFor`; from group C — `ledger.js complete` 的拒絕. As the index's `## 共用介面` table shapes them.
@@ -256,7 +256,7 @@ last_verified: 2026-11-16
 
 一句話：專案在 `.fankeel/suite.json` 的 `daily`、`nightly` 旁邊宣告第三層 `task`，build 開頭記一次基準，每個任務提交後、派 reviewer 之前跑 `suite.js --task <BASE>..<sha>`；紅、起點就紅卻變多、或新增了擋級的跳過檢查註解，就不派 reviewer、退回同一個 implementer，`ledger.js complete` 也拒絕標完成。沒宣告這一層的專案行為不變。
 
-來由：fankeel 的 verify 有「Always run: build, test and lint」，build 的每個任務卻沒有一步跑專案自己的檢查，reviewer 又被告知不報 linter 會抓的。Trovara 因此三次到 verify 才發現檢查沒過，退回 build 重做（tsc 17 個錯、react-refresh 規則、ruff 新增違規）。判決見 [All Code Is Slop 重判](../90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) §5，設計見 [task-check design](../90-agent/plans/2026-11-16-task-check-design.md)。
+來由：fankeel 的 verify 有「Always run: build, test and lint」，build 的每個任務卻沒有一步跑專案自己的檢查，reviewer 又被告知不報 linter 會抓的。Trovara 因此三次到 verify 才發現檢查沒過，退回 build 重做（tsc 17 個錯、react-refresh 規則、ruff 新增違規）。判決見 [All Code Is Slop 重判](../90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) §5，設計見 [task-check design](../99-archive/2026-11-16-task-check-design.md)。
 
 ## 決定
 

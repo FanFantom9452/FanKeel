@@ -48,7 +48,7 @@ docs/90-agent/todo/entry-6.md — 要把缺口 2、3 併進去的 TODO 條目
 .fankeel/build/task-20261115T200411/suite.tap — 7 個失敗的原文
 scripts/suite.js — 缺口 2、3 的位置（438、476-494 行）
 scripts/ledger.js — 缺口 2 的位置（666-674 行）
-docs/90-agent/plans/2026-11-16-task-check-f-trovara.md — 留給使用者的 F 組
+docs/99-archive/2026-11-16-task-check-f-trovara.md — 留給使用者的 F 組
 
 ```json gate
 {

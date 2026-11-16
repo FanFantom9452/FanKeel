@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 ---
 
@@ -65,7 +65,7 @@ last_verified: 2026-11-16
 
    ```js
    'use strict';
-   // docs/90-agent/plans/2026-11-16-task-check-design.md 做法 3, 4: the task tier
+   // docs/99-archive/2026-11-16-task-check-design.md 做法 3, 4: the task tier
    // of .fankeel/suite.json, each entry run to the end under a time limit, judged
    // against the baseline and kept beside the ledger in task-check.json.
    const test = require('node:test');
@@ -221,7 +221,7 @@ last_verified: 2026-11-16
 
    ```js
 
-   // The per-task check's record (docs/90-agent/plans/2026-11-16-task-check-design.md
+   // The per-task check's record (docs/99-archive/2026-11-16-task-check-design.md
    // 做法 3), beside progress.md: keyed by the plan file as the ledger is, because
    // `ledger.js complete` has --root and --plan but no --session.
    function taskCheckPath(root, planFile) {
@@ -278,7 +278,7 @@ last_verified: 2026-11-16
 
    ```js
 
-   // The task tier (docs/90-agent/plans/2026-11-16-task-check-design.md 做法 3, 4):
+   // The task tier (docs/99-archive/2026-11-16-task-check-design.md 做法 3, 4):
    // every entry runs to the end — no stop at the first red — under a time limit
    // of its own and no lib/suitelock.js lock, since the tier holds no tests.
    const TASK_TIMEOUT_MS = 180000;
@@ -507,7 +507,7 @@ last_verified: 2026-11-16
 
    ```js
    'use strict';
-   // docs/90-agent/plans/2026-11-16-task-check-design.md 成功條件 2, 3, 4:
+   // docs/99-archive/2026-11-16-task-check-design.md 成功條件 2, 3, 4:
    // scripts/suite.js --task-baseline and --task on a scratch repository, the
    // record read back through lib/suite.js readTaskCheck.
    const test = require('node:test');
@@ -673,7 +673,7 @@ last_verified: 2026-11-16
    ```js
    //   node scripts/suite.js --task-baseline --plan <f> [--root <dir>] [--tree <dir>]
    //   node scripts/suite.js --task <base>..<sha> --plan <f> --n <n> [--root <dir>] [--tree <dir>]
-   // The `task` tier of .fankeel/suite.json (docs/90-agent/plans/2026-11-16-task-check-design.md
+   // The `task` tier of .fankeel/suite.json (docs/99-archive/2026-11-16-task-check-design.md
    // 做法 1, 3, 4) needs no session and takes no lock: every entry runs to the end
    // under lib/suite.js TASK_TIMEOUT_MS each. --task-baseline records where the
    // build starts; --task runs the entries the range touched, judges them against

@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 ---
 
@@ -74,7 +74,7 @@ In `tests/skill-task-check.test.js`, the whole file:
 ```js
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 1, 6, 7, 10 (the skill half): build takes the task
+// docs/99-archive/2026-11-16-task-check-design.md 做法 1, 6, 7, 10 (the skill half): build takes the task
 // tier's baseline before the first BASE, runs suite.js --task beside lenses.js before any reviewer, sends a red
 // check back to the same implementer inside the five rounds, never rules a red check through, and a plan-less
 // task is checked once at the close. The commands and printed lines are the index's ## 共用介面 shapes.

@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 2 and 11: the brief
+// docs/99-archive/2026-11-16-task-check-design.md 做法 2 and 11: the brief
 // an implementer gets ends, after the fixed rules, on the project's task-tier
 // checks, so it runs them before it returns. A project with no task tier gets
 // the brief it always got, byte for byte.

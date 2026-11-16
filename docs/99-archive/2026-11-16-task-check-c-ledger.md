@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 ---
 
@@ -68,7 +68,7 @@ In `tests/ledger-task-check.test.js`, the whole file:
 
 ```js
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 8 and 11: where the
+// docs/99-archive/2026-11-16-task-check-design.md 做法 8 and 11: where the
 // project — the git top of the plan's directory — declares a non-empty `task`
 // tier in .fankeel/suite.json, `ledger.js complete` wants --range and a run at
 // the range's head sha whose `ok` is true. A project with no task tier
@@ -311,7 +311,7 @@ In `scripts/ledger.js`, in the top require block, directly after `const { posix 
 const suite = require('../lib/suite.js');
 
 // The repository this script belongs to, as the `<plugin>` a task-check
-// refusal names in the command it prints (docs/90-agent/plans/2026-11-16-task-check-design.md 做法 8).
+// refusal names in the command it prints (docs/99-archive/2026-11-16-task-check-design.md 做法 8).
 const PLUGIN = posix(path.resolve(__dirname, '..'));
 ```
 
@@ -422,7 +422,7 @@ In `tests/ledger-brief-task.test.js`, the whole file:
 
 ```js
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 2 and 11: the brief
+// docs/99-archive/2026-11-16-task-check-design.md 做法 2 and 11: the brief
 // an implementer gets ends, after the fixed rules, on the project's task-tier
 // checks, so it runs them before it returns. A project with no task tier gets
 // the brief it always got, byte for byte.
@@ -528,7 +528,7 @@ Expected: 第二條綠（今天 brief 就停在 Return 那條，寫 suite.json �
 In `scripts/ledger.js`, directly after the `].join('\n');` that closes `const FOOTER = [` and before the comment `// The paragraph opening with \`**Label:**\``, add:
 
 ```js
-// 做法 2 of docs/90-agent/plans/2026-11-16-task-check-design.md: where the
+// 做法 2 of docs/99-archive/2026-11-16-task-check-design.md: where the
 // project declares a `task` tier, the brief's rules end on those checks, so
 // the implementer runs them before it returns. Appended to FOOTER rather than
 // written into it: a project with no tier keeps the bytes it always had, and

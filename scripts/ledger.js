@@ -170,7 +170,7 @@ const FOOTER = [
     '- Return, and nothing else: a status line (`done`, `partial: <what>` or `blocked: <why>`), the paths you wrote, the `ℹ pass` and `ℹ fail` line, and one line per new test as `<test name> — red when: <the mutation>`. Never a diff, never a summary of the code: every line you return stays in a long-running parent context for the rest of the session.',
 ].join('\n');
 
-// 做法 2 of docs/90-agent/plans/2026-11-16-task-check-design.md: where the
+// 做法 2 of docs/99-archive/2026-11-16-task-check-design.md: where the
 // project declares a `task` tier, the brief's rules end on those checks, so
 // the implementer runs them before it returns. Appended to FOOTER rather than
 // written into it: a project with no tier keeps the bytes it always had, and

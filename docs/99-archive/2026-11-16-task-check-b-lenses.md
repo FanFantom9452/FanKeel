@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 last_verified: 2026-11-16
 ---
 
@@ -52,7 +52,7 @@ In `tests/lenses-suppress.test.js`, the whole file:
 ```js
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 5 and 成功條件 5:
+// docs/99-archive/2026-11-16-task-check-design.md 做法 5 and 成功條件 5:
 // the comments a diff adds that switch a check off, and the check configs it
 // touches, graded into block or list by lib/lenses.js suppressionsFor.
 //
@@ -271,7 +271,7 @@ Expected: every test fails with `TypeError: suppressionsFor is not a function`.
 In `lib/lenses.js`, between the end of `blastFor` (its closing `}`) and the `module.exports` line, insert:
 
 ```js
-// Suppression comments — docs/90-agent/plans/2026-11-16-task-check-design.md
+// Suppression comments — docs/99-archive/2026-11-16-task-check-design.md
 // 做法 5. suppressionsFor grades every comment a diff adds that switches a
 // check off, and every check config the diff touches:
 //
@@ -665,7 +665,7 @@ In `scripts/lenses.js`, the whole file:
 // of that, when the diff adds a comment that switches a check off or touches
 // a check's config, a `## Suppressions` block from `lib/lenses.js`'s
 // `suppressionsFor`: one `block …` or `list …` line per hit (design
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 5). This script
+// docs/99-archive/2026-11-16-task-check-design.md 做法 5). This script
 // reads no plan, so no config file counts as named. Exit 0 whatever it finds;
 // 1 when `git diff` fails; 2 on a usage error.
 

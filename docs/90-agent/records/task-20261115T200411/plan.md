@@ -1,4 +1,4 @@
-docs/90-agent/plans/2026-11-16-task-check-index.md — 12 tasks（六組）
+docs/99-archive/2026-11-16-task-check-index.md — 12 tasks（六組）
 
 A. 每任務檢查與紀錄（2 個 task）— lib/suite.js, scripts/suite.js, lib/ledger.js, tests/suite-task.test.js, tests/suite-task-cli.test.js
 B. 跳過檢查註解分級（2）— lib/lenses.js, scripts/lenses.js, tests/lenses-suppress.test.js
@@ -22,10 +22,10 @@ reviewer 擊中後修掉的有這幾項。A 組的 `git diff` 沒帶 `core.quote
 還沒查證的有三件。所有計畫裡的程式碼只有 B 組在暫存副本實跑過（15 條測試綠），其他組都沒跑。Trovara 後端 `set UV_PROJECT_ENVIRONMENT=.venv-uv&& uv run …` 的寫法要到 F 組才試。`task.js intends` 對索引與設計都記到 0 個路徑，因為兩份都沒有 task 的 Files，所以鄰座比對沒有結果。鄰座分支管理任務改過的 `tests/skill-size.test.js` 與 `docs/README.md` 已經 commit（`a42cb16ee`、`bfbdf5b6b`），D、E 兩組只要在當時的 HEAD 上重讀再改。
 
 reads:
-docs/90-agent/plans/2026-11-16-task-check-index.md — 共用介面表與 build 順序，每組只照這張表互相引用
-docs/90-agent/plans/2026-11-16-task-check-b-lenses.md — 第一組要跑的計畫
-docs/90-agent/plans/2026-11-16-task-check-a-suite.md — 第二組，依賴 B 的 suppressionsFor
-docs/90-agent/plans/2026-11-16-task-check-design.md — 設計檔，成功條件的出處
+docs/99-archive/2026-11-16-task-check-index.md — 共用介面表與 build 順序，每組只照這張表互相引用
+docs/99-archive/2026-11-16-task-check-b-lenses.md — 第一組要跑的計畫
+docs/99-archive/2026-11-16-task-check-a-suite.md — 第二組，依賴 B 的 suppressionsFor
+docs/99-archive/2026-11-16-task-check-design.md — 設計檔，成功條件的出處
 
 ```json gate
 {

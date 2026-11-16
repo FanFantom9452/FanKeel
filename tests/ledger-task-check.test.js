@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 8 and 11: where the
+// docs/99-archive/2026-11-16-task-check-design.md 做法 8 and 11: where the
 // project — the git top of the plan's directory — declares a non-empty `task`
 // tier in .fankeel/suite.json, `ledger.js complete` wants --range and a run at
 // the range's head sha whose `ok` is true. A project with no task tier

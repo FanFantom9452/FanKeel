@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-16-task-check-design.md 成功條件 2, 3, 4:
+// docs/99-archive/2026-11-16-task-check-design.md 成功條件 2, 3, 4:
 // scripts/suite.js --task-baseline and --task on a scratch repository, the
 // record read back through lib/suite.js readTaskCheck.
 const test = require('node:test');

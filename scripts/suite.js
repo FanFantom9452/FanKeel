@@ -66,7 +66,7 @@
 // because a background shell does not reliably wake it (2026-11-04).
 //   node scripts/suite.js --task-baseline --plan <f> [--root <dir>] [--tree <dir>]
 //   node scripts/suite.js --task <base>..<sha> --plan <f> --n <n> [--root <dir>] [--tree <dir>]
-// The `task` tier of .fankeel/suite.json (docs/90-agent/plans/2026-11-16-task-check-design.md
+// The `task` tier of .fankeel/suite.json (docs/99-archive/2026-11-16-task-check-design.md
 // 做法 1, 3, 4) needs no session and takes no lock: every entry runs to the end
 // under lib/suite.js TASK_TIMEOUT_MS each. --task-baseline records where the
 // build starts; --task runs the entries the range touched, judges them against

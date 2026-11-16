@@ -19,7 +19,7 @@
 - unverified：Trovara 後端在 Windows 下要設 `UV_PROJECT_ENVIRONMENT=.venv-uv`，`run` 字串的寫法還沒跑過。鄰座的分支任務正在改 `skills/`，可能和 build skill 撞檔。
 - mockup：這次沒有改到畫面，所以不畫。
 
-spec: docs/90-agent/plans/2026-11-16-task-check-design.md
+spec: docs/99-archive/2026-11-16-task-check-design.md
 
 ```json gate
 {
@@ -32,7 +32,7 @@ spec: docs/90-agent/plans/2026-11-16-task-check-design.md
   "questions": [
     {
       "header": "Design→Plan",
-      "question": "Design -> Plan | fankeel : 任務交件聯鎖，照 docs/90-agent/plans/2026-11-16-task-check-design.md 進 plan？",
+      "question": "Design -> Plan | fankeel : 任務交件聯鎖，照 docs/99-archive/2026-11-16-task-check-design.md 進 plan？",
       "multiSelect": false,
       "options": [
         {

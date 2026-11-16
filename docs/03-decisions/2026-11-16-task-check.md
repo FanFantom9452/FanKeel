@@ -7,7 +7,7 @@ last_verified: 2026-11-16
 
 一句話：專案在 `.fankeel/suite.json` 的 `daily`、`nightly` 旁邊宣告第三層 `task`，build 開頭記一次基準，每個任務提交後、派 reviewer 之前跑 `suite.js --task <BASE>..<sha>`；紅、起點就紅卻變多、或新增了擋級的跳過檢查註解，就不派 reviewer、退回同一個 implementer，`ledger.js complete` 也拒絕標完成。沒宣告這一層的專案行為不變。
 
-來由：fankeel 的 verify 有「Always run: build, test and lint」，build 的每個任務卻沒有一步跑專案自己的檢查，reviewer 又被告知不報 linter 會抓的。Trovara 因此三次到 verify 才發現檢查沒過，退回 build 重做（tsc 17 個錯、react-refresh 規則、ruff 新增違規）。判決見 [All Code Is Slop 重判](../90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) §5，設計見 [task-check design](../90-agent/plans/2026-11-16-task-check-design.md)。
+來由：fankeel 的 verify 有「Always run: build, test and lint」，build 的每個任務卻沒有一步跑專案自己的檢查，reviewer 又被告知不報 linter 會抓的。Trovara 因此三次到 verify 才發現檢查沒過，退回 build 重做（tsc 17 個錯、react-refresh 規則、ruff 新增違規）。判決見 [All Code Is Slop 重判](../90-agent/judgements/2026-11-15-all-code-is-slop-rejudge.md) §5，設計見 [task-check design](../99-archive/2026-11-16-task-check-design.md)。
 
 ## 決定
 

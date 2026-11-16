@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-16-task-check-design.md 做法 5 and 成功條件 5:
+// docs/99-archive/2026-11-16-task-check-design.md 做法 5 and 成功條件 5:
 // the comments a diff adds that switch a check off, and the check configs it
 // touches, graded into block or list by lib/lenses.js suppressionsFor.
 //
