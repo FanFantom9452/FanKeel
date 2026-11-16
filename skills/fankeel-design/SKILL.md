@@ -114,13 +114,13 @@ agent per screen, each told to copy that page's shell, stylesheet links and
 `data-block` names into `mockup-F<n>.html` beside it and to change nothing
 outside its own screen. The review and the gate then take every file.
 
-With `dispatch.workflow: true`, run `tune.js serve <dir>` yourself in the
-background on the first one's directory, and write each other screen as
+With `dispatch.workflow: true`, run `tune.js serve <dir>` yourself on
+the first one's directory in the background, and write each other screen as
 `{ "label": "F<n>", "prompt", "agentType": "fankeel:fankeel-mockup", "model":
-"opus" }` (the `design.mockup` value if not opus), its prompt carrying
+"opus" }` (the `design.mockup` value if not opus), its prompt has
 `served: <url> (<dir>)`. Pipe the array to `node <plugin>/scripts/fanout.js
-write --stage design --items -`, then `Workflow({ scriptPath })`. Unset or
-`false`, the Agent dispatch above is unchanged.
+write --session <id> --stage design --inflight <dispatch.inflight> --items -`, then `Workflow({ scriptPath })`. Otherwise
+the Agent dispatch stands.
 
 **The mockup is built from the project's own parts** — its stylesheets
 linked, never copied, and the real page's rendered DOM; the agent file says
