@@ -180,14 +180,23 @@ function main(raw) {
         let stop = null;
         let hit = null;
         let rules = null;
+        let values = null;
         try {
             // Only a pre-answered task reads the profile here: the hook stays free for every other shell command.
-            // Its own try: a profile that cannot be read leaves the built-in hard stops standing.
-            if (registry.preanswerOf(mine)) rules = registry.preanswerRules(mine) || profileLib.profileFor(root, mine).values['preanswer.rules'] || null;
-        } catch (e) { rules = null; }
+            // Its own try: a profile that cannot be read leaves the built-in hard stops standing, and the
+            // frozen preanswer.rules (registry.preanswerRules) stand whether or not it reads.
+            if (registry.preanswerOf(mine)) {
+                const frozen = registry.preanswerRules(mine);
+                try { values = profileLib.profileFor(root, mine).values || null; } catch (e) { values = null; }
+                rules = frozen || (values && values['preanswer.rules']) || null;
+            }
+        } catch (e) { rules = null; values = null; }
+        // docs/90-agent/judgements/2026-11-16-handover-profile-priority.md §2: land.integration answers land's
+        // merge; cleanup-lookback §3: the session id names whose land.js clean is this task's own.
+        const extra = { values, sessionId: typeof payload.session_id === 'string' ? payload.session_id : null };
         try {
-            hit = preanswerHit(mine, command, payload.cwd, rules);
-            stop = hit ? preanswerStop(mine, command, payload.cwd, rules) : null;
+            hit = preanswerHit(mine, command, payload.cwd, rules, extra);
+            stop = hit ? preanswerStop(mine, command, payload.cwd, rules, extra) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
         if (!payload.agent_id && AWAIT_CMD.test(command)) {
             let live = null;
