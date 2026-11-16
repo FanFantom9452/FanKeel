@@ -371,11 +371,30 @@ was merged; say which, and ask again. 留在 runs
 `node <plugin>/scripts/task.js land stay --session <id>` (`land: stay on <branch>`);
 step 7 then has only the push.
 
+**Under a stage agent, the stay is run, not asked.** Where `stage.agents`
+names land, the agent holding this skill cannot ask. Off the base with no
+worktree it runs `node <plugin>/scripts/task.js land stay --session <id>`
+itself before it returns — 留在 is what a handover would take; 併回 is put
+on the gate as an option, and after the handover it waits on the 收工清單
+with every other merge — and copies the `branch:` and `push:` lines it
+prints into the report above the gate block, word for word. Anywhere else
+it runs the `task.js land` verb the profile or the menu settled, the same
+way. `hooks/gate.js` refuses the land gate while the session has no land
+record, or while the record has a distance and the report lacks either line.
+A `push: ask` line goes into the gate too: copy it into the `json gate`
+block's `plain.risk`, word for word and in backticks, so 「推所有遠端？」
+is on the gate the user answers. `hooks/gate.js` refuses a gate whose
+report or `plain.risk` lacks the line `task.js land` printed for that
+distance.
+
 **Push, by the distance.** `task.js land` prints its `branch:` line wherever there is a base branch.
 A `push: ask — <reason>，沒推 <n>` line under it is one AskUserQuestion,
 「推所有遠端？」, whatever `land.push` says; yes runs `git push <remote> HEAD`
 for each name `git remote` prints. No `push: ask` line: say the `branch:` line,
 and `land.push` decides as before.
+That case prints `push: land.push — <true|false|unset>`, so a report always
+has a `push:` line to copy. After the handover a push is queued for the
+收工清單 like every push.
 
 **A snapshot tag, for a theme line.** When the branch `land.js merge --branch`
 merged is one `branch.theme` declares (`task.js profile show`), ask once,

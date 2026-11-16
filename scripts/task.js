@@ -1947,7 +1947,10 @@ function cmdLand(root, opts) {
         const limit = profile.parseBranchLimit(String(values['branch.limit'] || '')) || { days: 3, commits: 100 };
         const themes = profile.parseBranchTheme(values['branch.theme'] == null ? null : String(values['branch.theme'])) || [];
         const past = branchgap.over(g, limit, themes);
-        if (past && g.unpushed > 0) distance += NL + 'push: ask — ' + past + '，沒推 ' + g.unpushed;
+        // land-stay-1: a push line always, so a land report always has one
+        // to copy and hooks/gate.js can ask for it.
+        const decides = values['land.push'] === undefined || values['land.push'] === null ? 'unset' : String(values['land.push']);
+        distance += NL + (past && g.unpushed > 0 ? 'push: ask — ' + past + '，沒推 ' + g.unpushed : 'push: land.push — ' + decides);
     }
     const said = kind === 'stay' ? 'stay on ' + ((g && g.branch) || '(detached)')
         : landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)'

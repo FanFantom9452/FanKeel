@@ -528,6 +528,48 @@ function reportMissing(file) {
     return /`{3}json gate/.test(text) ? null : file + ' holds no `json gate` block';
 }
 
+// land-stay-1: why a stage agent's land gate cannot go out yet, or null. The
+// session must hold the land record `task.js land` writes (scripts/task.js
+// cmdLand); where that record measured a distance (`land.gap`), the report
+// must carry the `branch:` and `push:` lines the command printed.
+const GATE_BLOCK = /`{3}json gate\r?\n[\s\S]*?\r?\n`{3}/g;
+const branchgap = require('../lib/branchgap.js');
+// The `push: ask` line `task.js land stay` printed, rebuilt from the record
+// as scripts/task.js cmdLand built it, or null where it printed none. The
+// record keeps no base, and a theme line's reason names it, so a theme
+// branch is matched by the line's opening only.
+function askLine(land, values) {
+    if (land.integration !== 'stay' || typeof land.branch !== 'string' || !land.gap) return null;
+    const v = values || {};
+    const limit = profileLib.parseBranchLimit(String(v['branch.limit'] || '')) || { days: 3, commits: 100 };
+    const themes = profileLib.parseBranchTheme(v['branch.theme'] == null ? null : String(v['branch.theme'])) || [];
+    const past = branchgap.over(Object.assign({ branch: land.branch, base: null }, land.gap), limit, themes);
+    if (!past || !(land.gap.unpushed > 0)) return null;
+    const theme = themes.some((t) => t.branch === land.branch);
+    return { text: theme ? 'push: ask — 主題線 ' + land.branch + ' ' : 'push: ask — ' + past + '，沒推 ' + land.gap.unpushed, exact: !theme };
+}
+function landGap(mine, file, sessionId, values, gate) {
+    if (!mine || mine.stage !== 'land') return null;
+    const land = mine.land && typeof mine.land === 'object' ? mine.land : null;
+    const tail = ' SendMessage the stage agent to run it — `task.js land stay --session ' + sessionId + '` off the base with no worktree, else the verb the profile or the menu settled —'
+        + ' copy the `branch:` and `push:` lines it prints into ' + file + ' above the gate block, and ask again when it returns the path.';
+    if (!land) return 'fankeel: this land gate cannot go out — the session has no land record, so `task.js land` never ran.' + tail;
+    if (!land.gap) return null;
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8').replace(GATE_BLOCK, ''); } catch (e) { /* no report: reportMissing says so */ }
+    const missing = ['branch', 'push'].filter((k) => !new RegExp('^' + k + ': \\S', 'm').test(text));
+    if (missing.length) return 'fankeel: this land gate cannot go out — the report has no ' + missing.map((k) => '`' + k + ':`').join(' or ') + ' line from `task.js land`.' + tail;
+    // Option (b): past branch.limit the push question is on the gate, so
+    // the line is in the report and in plain.risk, word for word.
+    const want = askLine(land, values);
+    if (!want) return null;
+    const has = text.split(/\r?\n/).some((l) => (want.exact ? l.trim() === want.text : l.trim().startsWith(want.text)));
+    if (!has) return 'fankeel: this land gate cannot go out — past branch.limit with unpushed commits, `task.js land` printed `' + want.text.trim() + '`, and the report has a different `push:` line.' + tail;
+    const risk = gate && gate.plain && typeof gate.plain.risk === 'string' ? gate.plain.risk : '';
+    return risk.includes(want.text) ? null : 'fankeel: this land gate cannot go out — `plain.risk` in ' + file + ' does not carry `' + want.text.trim() + '` word for word, so the user would not see 「推所有遠端？」 at this gate.'
+        + ' SendMessage the stage agent to copy it into `plain.risk` in backticks, and ask again when it returns the path.';
+}
+
 // handoff-3: a task with a `.fankeel/worktrees/<id8>` checkout (`mine.worktree`)
 // has its stage agent working there, and it writes its report to the same
 // `.fankeel/build/task-*/` path inside that checkout; the controller, `await.js`
@@ -804,6 +846,15 @@ function main(raw) {
         && answeredAt !== null && answeredAt > before.at) {
         refuse('fankeel: this gate is unchanged since the user answered it (' + answer + '). SendMessage the stage agent to'
             + ' rewrite the gate in ' + file + ', taking out the options that answer settled, then ask again when it returns the path.');
+        return;
+    }
+
+    // land-stay-1: the stage agent's land gate waits on `task.js land`,
+    // pre-answered or not.
+    let unlanded = null;
+    try { unlanded = landGap(mine, file, payload.session_id, values, gate); } catch (e) { /* housekeeping: asked as usual */ }
+    if (unlanded) {
+        refuse(unlanded, 'land-unrecorded');
         return;
     }
 
