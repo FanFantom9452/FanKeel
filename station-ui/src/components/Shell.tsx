@@ -17,7 +17,8 @@ import type { PageKey } from '@/lib/route';
 const ROW = 'flex min-h-11 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-accent active:bg-accent/70';
 const TAB = 'flex min-h-14 flex-col items-center justify-center gap-1 text-xs transition-colors duration-150 active:bg-accent/70 aria-[current=page]:font-medium';
 const CHIP = 'shrink-0 rounded-sm px-1 text-xs';
-const TOOL = 'min-h-11 min-w-11';
+// shrink 蓋掉 Button 的 shrink-0：字被拉長（render.js --stress）時讓字縮成刪節號，不撐出頂列。
+const TOOL = 'min-h-11 min-w-11 shrink';
 
 type Item = { key: PageKey; label: string; icon: LucideIcon; subs?: { key: PageKey; label: string }[]; also?: PageKey[] };
 
@@ -59,11 +60,11 @@ function LiveDot({ load }: { load: Load }) {
   return (
     <span
       role="status"
-      className="hidden items-center gap-2 px-2 text-xs text-muted-foreground sm:inline-flex"
+      className="hidden min-w-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:inline-flex"
       title={load.error ? load.error.why + '；' + load.error.next : '每 3 秒讀一次 station-data.js，變了的地方才重畫'}
     >
-      <span aria-hidden="true" className={cn('size-2 rounded-full', down ? 'bg-destructive' : 'bg-sd-ok motion-safe:animate-pulse [animation-iteration-count:3]')} />
-      {down ? '連線中斷' : '即時'}
+      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', down ? 'bg-destructive' : 'bg-sd-ok motion-safe:animate-pulse [animation-iteration-count:3]')} />
+      <span className="truncate">{down ? '連線中斷' : '即時'}</span>
     </span>
   );
 }
@@ -125,39 +126,40 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex h-14 items-center gap-2 px-2 md:gap-4 md:px-4">
-          <a href={hrefOf('home')} className="inline-flex min-w-11 shrink-0 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
-            <Hexagon className="size-5" aria-hidden="true" />
-            <span className="hidden sm:inline">fankeel</span>
+          <a href={hrefOf('home')} title="fankeel 首頁" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
+            <Hexagon className="size-5 shrink-0" aria-hidden="true" />
+            <span className="hidden truncate sm:inline">fankeel</span>
             <span className="sr-only sm:hidden">fankeel 首頁</span>
           </a>
           <button
             type="button"
             data-action="open-palette"
             onClick={onPalette}
-            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-start text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent active:bg-accent/70 md:max-w-md"
+            title="搜尋 session、任務、頁面或動作（Ctrl K）"
+            className="flex h-11 min-w-11 flex-1 items-center gap-2 rounded-md border px-2 text-start text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent active:bg-accent/70 md:max-w-md"
           >
             <Search className="size-4 shrink-0" aria-hidden="true" />
             <span className="truncate">搜尋 session、任務、頁面或動作</span>
-            <kbd className="ms-auto hidden rounded border px-1 font-mono text-xs md:inline">Ctrl K</kbd>
+            <kbd className="ms-auto hidden min-w-0 truncate rounded border px-1 font-mono text-xs md:inline">Ctrl K</kbd>
           </button>
-          <div className="ms-auto flex shrink-0 items-center gap-2">
+          <div className="ms-auto flex min-w-0 items-center gap-2">
             <LiveDot load={load} />
-            <span data-block="language" className="px-2 text-sm text-muted-foreground" title="介面語言：這一段只有繁體中文">繁中</span>
-            <Button variant="ghost" size="sm" className={TOOL} data-action="theme" onClick={onTheme} aria-label={'外觀：' + next}>
+            <span data-block="language" className="truncate px-2 text-sm text-muted-foreground" title="介面語言：這一段只有繁體中文">繁中</span>
+            <Button variant="ghost" size="sm" className={TOOL} data-action="theme" onClick={onTheme} aria-label={'外觀：' + next} title={'外觀：' + next}>
               {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-              <span className="hidden sm:inline">{next}</span>
+              <span className="hidden truncate sm:inline">{next}</span>
             </Button>
             <Button variant="ghost" size="sm" className={TOOL} asChild>
-              <a href={hrefOf('settings')} aria-label="設定" aria-current={mark(current === 'settings')}>
+              <a href={hrefOf('settings')} aria-label="設定" title="設定" aria-current={mark(current === 'settings')}>
                 <Settings aria-hidden="true" />
-                <span className="hidden sm:inline">設定</span>
+                <span className="hidden truncate sm:inline">設定</span>
               </a>
             </Button>
             {/* 手機的分頁列「等你 N」已經帶這個數字；320px 寬放不下第四個 44px 鈕。 */}
             <Button variant="ghost" size="sm" className={cn(TOOL, 'hidden sm:inline-flex')} asChild>
-              <a href={hrefOf('home')} aria-label={'等你：' + n + ' 個關卡'}>
+              <a href={hrefOf('home')} aria-label={'等你：' + n + ' 個關卡'} title={'等你：' + n + ' 個關卡'}>
                 <Bell aria-hidden="true" />
-                <span className="hidden sm:inline">等你</span>
+                <span className="hidden truncate sm:inline">等你</span>
                 {n > 0 && <span className="rounded-full bg-primary px-2 text-xs tabular-nums text-primary-foreground">{n}</span>}
               </a>
             </Button>

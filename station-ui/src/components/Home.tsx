@@ -47,7 +47,7 @@ function Options({ q }: { q: CardQuestion }) {
         <li key={i} className="flex min-w-0 items-start gap-2 leading-7">
           <kbd className="mt-0.5 min-w-4 shrink-0 rounded-sm border px-1 text-center font-mono text-xs leading-5 text-muted-foreground">{i + 1}</kbd>
           <span dir="auto" className="min-w-0 break-words">{o.label}</span>
-          {o.recommended && <span data-rec className="mt-0.5 shrink-0 px-1 text-xs leading-5 ring-1 ring-inset ring-border">建議</span>}
+          {o.recommended && <span data-rec className="mt-0.5 max-w-[50%] shrink-0 px-1 text-xs leading-5 ring-1 ring-inset ring-border">建議</span>}
         </li>
       ))}
     </ol>
@@ -63,7 +63,7 @@ function Questions({ qs }: { qs: CardQuestion[] }) {
           <li key={i} className="grid gap-1 border-b py-2 text-sm leading-7 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-4">
             <span className="font-mono text-xs leading-7">{q.header}</span>
             <span dir="auto" title={q.question} className="truncate">{q.question}</span>
-            <span className="whitespace-nowrap text-muted-foreground">{q.options.length} 個選項{rec && <> · 建議 {rec.label}</>}</span>
+            <span className="text-muted-foreground">{q.options.length} 個選項{rec && <> · 建議 {rec.label}</>}</span>
           </li>
         );
       })}
@@ -82,6 +82,9 @@ function Account({ id }: { id: string }) {
   return <code data-acct className="font-mono text-xs" title={'帳號：' + id}>{id}</code>;
 }
 
+// Button 預設 nowrap、shrink-0、h-9：字長到一行放不下時（render.js --stress）要能折行，不撐出卡片。
+const FOOT_BTN = 'ms-auto h-auto min-h-11 shrink whitespace-normal';
+
 function Card({ c, lead, onOpen }: { c: WaitingCard; lead: boolean; onOpen(id: string): void }) {
   const qs = c.questions;
   return (
@@ -94,7 +97,7 @@ function Card({ c, lead, onOpen }: { c: WaitingCard; lead: boolean; onOpen(id: s
         {c.project && <span dir="auto" className={'bg-muted ' + CHIP}>{c.project}</span>}
         <code className="font-mono text-muted-foreground">{c.id.slice(0, 8)}</code>
         {c.account && <Account id={c.account} />}
-        <span className="ms-auto whitespace-nowrap text-muted-foreground"><span data-waited className="tabular-nums">{c.waited ?? <Missing />}</span></span>
+        <span className="ms-auto text-muted-foreground"><span data-waited className="tabular-nums">{c.waited ?? <Missing />}</span></span>
       </div>
       <h3 dir="auto" className="text-sm font-medium break-words text-muted-foreground">{c.task ?? '未命名的任務'}</h3>
       {qs.length === 1 ? (
@@ -115,13 +118,13 @@ function Card({ c, lead, onOpen }: { c: WaitingCard; lead: boolean; onOpen(id: s
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t pt-4">
         <Route c={c} />
-        <span data-cost className="whitespace-nowrap text-sm text-muted-foreground">花了 <span className="tabular-nums">{usd(c.cost) ?? <Missing />}</span></span>
+        <span data-cost className="text-sm text-muted-foreground">花了 <span className="tabular-nums">{usd(c.cost) ?? <Missing />}</span></span>
         {c.answerable ? (
-          <Button className="ms-auto min-h-11" variant={lead ? 'default' : 'outline'} data-action="open-gate" onClick={() => onOpen(c.id)}>
+          <Button className={FOOT_BTN} variant={lead ? 'default' : 'outline'} data-action="open-gate" onClick={() => onOpen(c.id)}>
             回答這個關卡<ArrowRight aria-hidden="true" />
           </Button>
         ) : (
-          <Button className="ms-auto min-h-11" variant="outline" asChild>
+          <Button className={FOOT_BTN} variant="outline" asChild>
             <a href={hrefOf('session', c.id)}>打開 session 看它停在哪</a>
           </Button>
         )}
@@ -143,11 +146,13 @@ function Head({ waiting, running, stopped, load, pick, onPick }: Pick<Props, 'wa
   ];
   const accounts = accountsOf(waiting);
   const total = accounts.reduce((n, a) => n + a.n, 0);
+  // -mt-7 收掉 App 那層 gap-8 的大半，計數列貼著 h1（mockup .hm-head-t 的 4px）。
+  // sm 以下計數列自己佔一行、不畫點（折行時點會掛在行尾），帳號篩選排到它下面。
   return (
-    <div data-block="home-head" className="flex flex-wrap items-end gap-x-8 gap-y-4">
-      <p className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
+    <div data-block="home-head" className="-mt-7 flex flex-wrap items-end gap-x-8 gap-y-4">
+      <p className="flex w-full min-w-0 flex-wrap gap-x-4 gap-y-1 text-muted-foreground sm:w-auto sm:flex-1 sm:gap-x-2">
         {parts.map(([n, word], i): ReactNode[] => [
-          i > 0 && <span key={'d' + i} aria-hidden="true">·</span>,
+          i > 0 && <span key={'d' + i} aria-hidden="true" className="hidden sm:inline">·</span>,
           <span key={word}><b className="font-semibold tabular-nums text-foreground">{n ?? <Missing />}</b> {word}</span>,
         ])}
       </p>

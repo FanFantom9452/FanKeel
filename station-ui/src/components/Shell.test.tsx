@@ -143,6 +143,25 @@ describe('Shell layout', () => {
     expect(scroller.contains(foot)).toBe(false);
     expect(has(foot, 'shrink-0')).toBe(true);
   });
+  // render.js --stress lengthens every text to 60 characters at a 20px root: the header row must give way, not spill.
+  const ownText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim() !== '');
+  it('no box in the header row that holds text refuses to shrink', () => {
+    draw();
+    const row = document.querySelector('[data-block="shell-header"]')!.firstElementChild!;
+    const stiff = [...row.querySelectorAll('*')].filter((e) => has(e, 'shrink-0') && e.textContent!.trim() !== '');
+    expect(stiff.map((e) => e.tagName + ':' + e.textContent)).toEqual([]);
+  });
+  it('no text in the header row wraps onto a second line inside the 56px row', () => {
+    draw();
+    const row = document.querySelector('[data-block="shell-header"]')!.firstElementChild!;
+    const loose = [...row.querySelectorAll('*')].filter((e) => ownText(e) && !e.closest('.sr-only') && !e.closest('.truncate, .whitespace-nowrap'));
+    expect(loose.map((e) => e.tagName + ':' + e.textContent)).toEqual([]);
+  });
+  it('every text the shell cuts with an ellipsis sits under a title that reads it whole', () => {
+    draw();
+    const cut = [...document.querySelectorAll('[data-v2-ready] .truncate')].filter((e) => !e.closest('[title]'));
+    expect(cut.map((e) => e.textContent)).toEqual([]);
+  });
 });
 
 describe('Shell nav', () => {

@@ -180,6 +180,28 @@ describe('Home', () => {
     unmount();
     expect(draw().container.querySelector('[data-block="home-head"] [role="group"]')).toBeNull();
   });
+  // render.js --stress: text at 60 characters must wrap inside the card, not run past it.
+  it('no box in a card refuses to wrap, so long text cannot push past the card', () => {
+    const two = { header: '導覽', question: '側欄怎麼分組？', options: [{ label: '兩組', recommended: true }] };
+    const { container } = draw({ waiting: [card(0), { ...card(1), questions: [Q('問題 1？'), two] }, card(2, false)] });
+    const w = container.querySelector('[data-block="home-waiting"]')!;
+    const stiff = [...w.querySelectorAll('.whitespace-nowrap')].filter((e) => !e.classList.contains('truncate'));
+    expect(stiff.map((e) => e.tagName + ':' + e.textContent)).toEqual([]);
+    for (const b of w.querySelectorAll('article a, article button')) expect(b.classList.contains('shrink-0'), b.textContent ?? '').toBe(false);
+    const cut = [...container.querySelectorAll('.truncate')].filter((e) => !e.closest('[title]'));
+    expect(cut.map((e) => e.textContent)).toEqual([]);
+  });
+  it('below sm the counts take their own row with no dot separators, the account filter under them, close under the h1', () => {
+    const { container } = draw({ waiting: [{ ...card(0), account: '1e4feb89' }] });
+    const head = container.querySelector('[data-block="home-head"]')!;
+    expect(head.classList.contains('-mt-7')).toBe(true);
+    const p = head.querySelector('p')!;
+    expect(['w-full', 'sm:w-auto', 'sm:flex-1'].every((c) => p.classList.contains(c))).toBe(true);
+    const dots = [...p.children].filter((e) => e.textContent === '·');
+    expect(dots).toHaveLength(3);
+    for (const d of dots) expect(['hidden', 'sm:inline'].every((c) => d.classList.contains(c))).toBe(true);
+    expect(head.querySelector('[role="group"]')).not.toBeNull();
+  });
   it('a card names its account, 帳號不明 when it could not be read', () => {
     const { container } = draw({ waiting: [{ ...card(0), account: '1e4feb89' }, { ...card(1), account: 'unknown' }] });
     const [a, b] = [...container.querySelectorAll('[data-block="home-waiting"] article')];
