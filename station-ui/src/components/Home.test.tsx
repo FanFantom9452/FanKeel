@@ -1,8 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@number-flow/react', () => ({ default: ({ value }: { value: number }) => <span data-testid="nf">{value}</span> }));
-
 import { Home } from './Home';
 import { BlockState } from './BlockState';
 
@@ -14,7 +12,6 @@ const card = (i: number, answerable = true) => ({
 });
 const RUN = [{ id: 'dddddddd-4', project: 'fankeel', task: '在跑', stage: 'build', step: 4, steps: 7, agents: null, last: '2 分前', at: 1 }];
 const SPEND = { total: 0.42, main: 0.31, agents: 0.11, top: [{ id: 'dddddddd-4', task: '在跑', usd: 0.42 }] };
-const NONE = { total: null, main: null, agents: null, top: [] };
 
 function draw(over: Partial<Parameters<typeof Home>[0]> = {}) {
   const props = { waiting: [card(0), card(1)], running: RUN, stopped: { count: 2, last: '4 天前' }, spend: SPEND, load: OK, onOpen: vi.fn(), ...over };
@@ -57,54 +54,54 @@ describe('Home', () => {
       unmount();
     }
   });
-  it('a gate the station holds no question for says to answer in the terminal and offers no button', () => {
-    const { container } = draw({ waiting: [card(0, false)] });
-    expect(container.querySelector('[data-action="open-gate"]')).toBeNull();
-    expect(screen.getByText(/到終端回答/)).toBeTruthy();
-  });
   it('a gate the station holds no question for draws no stage dots, even with a place on the route', () => {
     const { container } = draw({ waiting: [card(0, false)] });
     expect(container.querySelector('[data-block="home-waiting"] [role="img"]')).toBeNull();
     expect(container.querySelector('[data-block="home-waiting"]')!.textContent).not.toMatch(/\d\/\d/);
-  });
-  it('before the first read every block draws its loading state', () => {
-    const { container } = draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
-    expect(container.querySelectorAll('[data-state="loading"]')).toHaveLength(3);
-  });
-  it('a lost station with no data says why and what to do in every block', () => {
-    const { container } = draw({ load: { loading: false, hasData: false, error: { why: '連不上 station serve', next: '確認它還在跑' }, readAt: null } });
-    expect(container.querySelectorAll('[data-state="error"]')).toHaveLength(3);
-    expect(container.textContent).toContain('確認它還在跑');
   });
   it('a lost station with data keeps the rows and says when they were read', () => {
     const { container } = draw({ load: { ...OK, error: { why: '連不上 station serve', next: '確認它還在跑' } } });
     expect(container.querySelector('[data-block="home-waiting"] [data-state="stale"]')?.textContent).toContain('最後讀到 09:05:07');
     expect(screen.getByText('問題 0？')).toBeTruthy();
   });
-  it('spend with nothing priced says so instead of $0.00, and a missing count is a dash', () => {
-    const { container } = draw({ spend: NONE });
-    expect(container.querySelector('[data-block="home-spend"] [data-state="empty"]')).not.toBeNull();
-    expect(container.querySelector('[data-block="home-running"] [aria-label="沒有資料"]')).not.toBeNull();
-    expect(screen.getByText(/2 個可能停了/)).toBeTruthy();
+  it('home draws only 等你回答: no running list and no spend, even while App still hands them in', () => {
+    const { container } = draw();
+    expect(container.querySelector('[data-block="home-waiting"]')).not.toBeNull();
+    expect(container.querySelector('[data-block="home-running"]')).toBeNull();
+    expect(container.querySelector('[data-block="home-spend"]')).toBeNull();
+    expect(container.textContent).not.toContain('在跑');
+    expect(container.textContent).not.toContain('今天花費');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('等你回答');
   });
-  it('stopped sessions are linked even when nothing is running', () => {
-    const { container } = draw({ running: [] });
-    expect(container.querySelector('[data-block="home-running"] [data-state="empty"]')).not.toBeNull();
-    expect(screen.getByText(/2 個可能停了/)).toBeTruthy();
+  it('the solid button goes to the first card that can be answered, not merely the first card', () => {
+    const { container } = draw({ waiting: [card(0, false), card(1), card(2)] });
+    const open = container.querySelectorAll('[data-action="open-gate"]');
+    expect(open).toHaveLength(2);
+    expect(open[0].textContent).toBe('回答這個關卡');
+    expect(open[0].className).toContain('bg-primary');
+    expect(open[1].className).not.toContain('bg-primary');
   });
-  it('the spend-page link grows to 44px on coarse pointers and answers a press', () => {
-    draw();
-    const cls = screen.getByText('花費頁', { selector: 'a' }).className;
-    expect(cls).toContain('pointer-coarse:min-h-11');
-    expect(cls).toMatch(/(^| )active:/);
+  it('a gate the station holds no question for says to answer in its terminal and links to the session', () => {
+    const { container } = draw({ waiting: [card(0, false)] });
+    expect(container.querySelector('[data-action="open-gate"]')).toBeNull();
+    expect(screen.getByText(/到它的終端回答/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '打開 session 看它停在哪' }).getAttribute('href')).toBe('#/s/aaaaaaa0-0000');
   });
-  it('before the first read the counts are a dash, not 0', () => {
-    const { container } = draw({ waiting: [], running: [], load: { loading: true, hasData: false, error: null, readAt: null } });
-    for (const h of ['#hw-h', '#hr-h']) {
-      const head = container.querySelector(h)!.parentElement!;
-      expect(head.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
-      expect(head.textContent).not.toMatch(/\d/);
-    }
+  it('before the first read the block draws its loading state, and the count is a dash, not 0', () => {
+    const { container } = draw({ waiting: [], load: { loading: true, hasData: false, error: null, readAt: null } });
+    expect(container.querySelectorAll('[data-state="loading"]')).toHaveLength(1);
+    const head = container.querySelector('#hw-h')!.parentElement!;
+    expect(head.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
+    expect(head.textContent).not.toMatch(/\d/);
+  });
+  it('a lost station with no data says why and what to do', () => {
+    const { container } = draw({ load: { loading: false, hasData: false, error: { why: '連不上 station serve', next: '確認它還在跑' }, readAt: null } });
+    expect(container.querySelectorAll('[data-state="error"]')).toHaveLength(1);
+    expect(container.textContent).toContain('確認它還在跑');
+  });
+  it('with nothing waiting it says where gates will appear', () => {
+    const { container } = draw({ waiting: [] });
+    expect(container.querySelector('[data-state="empty"]')?.textContent).toContain('session 停在 gate 時會排在這裡');
   });
   it('loading, error and empty share one height, so loading to error does not jump', () => {
     const LOADING = { loading: true, hasData: false, error: null, readAt: null };
