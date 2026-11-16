@@ -7,7 +7,7 @@
 export type Lang = 'zh' | 'en' | 'both'
 
 const ZH = {
-  // hooks/pane-band.ts, the band's first row as text
+  // the band's first row as text; the band is gone and the Pane overview draws it
   'band.here': '本站',
   'band.min': '分',
   'band.gate': ' gate 在等 ',

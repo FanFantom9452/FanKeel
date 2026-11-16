@@ -12,7 +12,13 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
 
 - Framework and components: the station is built from `station-ui/` (React 19.3.1, Vite 8.3.8, Tailwind 4.3.5, Radix, cmdk, Sonner and Vaul, all `devDependencies` of `station-ui/package.json`) into `assets/station-v2/` by `npm run build` there; nothing under `station-ui/` ships, and the root `package.json` has no `dependencies`. The plain HTML, CSS and JavaScript pages that came before it leave in the 2026-11-17 cutover; until then they still answer `/`, and the React station is at `/v2`.
 - Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — the top bar (brand, search, language, appearance, the bell with the gates waiting) and the side nav; the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`).
-- Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop, with six tabs on Desktop (`TABS` in `hooks/pane-status.ts`). Since 2026-11-17 it is the mod's only drawing: the two rows above the prompt (the Band) are no longer drawn, and what they held is in the Pane's overview, in the order of `lib/overview-fields.json` — the gate with its seconds left, the files another session also holds, away, the task with its route, model and the Remote Control mark (遠端 ✓ / ✗), ctx / 5h / 7d, the counts, the spend, and the foot with the station and language buttons. Remote Control and the mobile app draw no mod (`PLACES` in `hooks/pane.ts`); there the phone page `/m` shows the same overview fields.
+- Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop, with six tabs on Desktop (`TABS` in `hooks/pane-status.ts`). Since 2026-11-17 it is the mod's only drawing.
+  The two rows above the prompt (the Band) are no longer drawn.
+  What they held is in the Pane's overview, in the order of `lib/overview-fields.json`.
+  That order is the gate with its seconds left, the files another session also holds, and away.
+  Next is the task with its route, model and the Remote Control mark (遠端 ✓ / ✗).
+  Then come ctx / 5h / 7d, the counts, the spend, and the foot with the station and language buttons.
+  Remote Control and the mobile app draw no mod (`PLACES` in `hooks/pane.ts`); there the phone page `/m` shows the same overview fields.
 
 ## Roles
 

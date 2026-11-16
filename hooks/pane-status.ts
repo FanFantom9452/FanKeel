@@ -1,7 +1,7 @@
 // The status half of the fankeel Pane: a registry entry and the engine's
 // numbers in, rows out. No engine call here, so tests/pane-status.test.js runs
 // it under plain node. What each block holds is
-// docs/90-agent/plans/2026-10-12-pane-band-design.md section 3.
+// docs/99-archive/2026-10-12-pane-band-design.md section 3.
 
 import { str, list, width, cut, WIDE, DIM, minutes, bar, pct, fivePaint, weekPaint } from './pane-bar.ts'
 import type { Paint } from './pane-bar.ts'

@@ -1,7 +1,6 @@
-// What the band (hooks/pane-band.ts) and the Pane (hooks/pane-status.ts) both
-// draw with: cell widths, the eighths bar, TokenBar's ramp as hex and the colour
+// What the Pane (hooks/pane-status.ts) draws with; the band is gone and the Pane overview draws it now: cell widths, the eighths bar, TokenBar's ramp as hex and the colour
 // rule of each meter. No engine call and no import, so tests/pane-bar.test.js
-// runs it under plain node. docs/90-agent/plans/2026-10-12-pane-band-design.md, section 2.
+// runs it under plain node. docs/99-archive/2026-10-12-pane-band-design.md, section 2.
 
 // The context tokens in play, the count hooks/compact.ts compacts at and the model's context window in tokens, when the engine reports one.
 export type Context = { tokens: number; at: number; window?: number }

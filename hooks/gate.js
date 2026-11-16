@@ -528,10 +528,6 @@ function reportMissing(file) {
     return /`{3}json gate/.test(text) ? null : file + ' holds no `json gate` block';
 }
 
-// land-stay-1: why a stage agent's land gate cannot go out yet, or null. The
-// session must hold the land record `task.js land` writes (scripts/task.js
-// cmdLand); where that record measured a distance (`land.gap`), the report
-// must carry the `branch:` and `push:` lines the command printed.
 const GATE_BLOCK = /`{3}json gate\r?\n[\s\S]*?\r?\n`{3}/g;
 const branchgap = require('../lib/branchgap.js');
 // The `push: ask` line `task.js land stay` printed, rebuilt from the record
@@ -548,6 +544,10 @@ function askLine(land, values) {
     const theme = themes.some((t) => t.branch === land.branch);
     return { text: theme ? 'push: ask — 主題線 ' + land.branch + ' ' : 'push: ask — ' + past + '，沒推 ' + land.gap.unpushed, exact: !theme };
 }
+// land-stay-1: why a stage agent's land gate cannot go out yet, or null. The
+// session must hold the land record `task.js land` writes (scripts/task.js
+// cmdLand); where that record measured a distance (`land.gap`), the report
+// must carry the `branch:` and `push:` lines the command printed.
 function landGap(mine, file, sessionId, values, gate) {
     if (!mine || mine.stage !== 'land') return null;
     const land = mine.land && typeof mine.land === 'object' ? mine.land : null;
