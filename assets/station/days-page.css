@@ -208,3 +208,21 @@
 .fk-tip.ovtip .ot-r .nm{font:12px var(--f-ui);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fk-tip.ovtip .ot-t{margin-top:6px;padding-top:5px;border-top:1px solid color-mix(in srgb,var(--panel) 25%,transparent);font-weight:700}
 .fk-tip.ovtip .ot-0{margin-top:3px;opacity:.75}
+/* the account line (account-record design §3, mockup .fankeel/build/2026-11-16-account-record/mockup.html):
+   each account is its name line over a smaller reset · uuid line */
+.ovsplit{align-items:flex-start;gap:4px 8px}
+.ovsplit>.dot{height:28px;line-height:28px}
+.ovsplit>.ova-acc{display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;white-space:normal;min-width:0;max-width:100%}
+.ova-l1{display:flex;align-items:flex-start;gap:4px;min-width:0;max-width:100%}
+.ova-nm{display:flex;align-items:flex-start;gap:8px;min-width:0;padding-top:4px;line-height:20px;color:var(--ink2)}
+.ova-nm .sw{margin-top:4px;flex-shrink:0}
+.ova-name{min-width:0;overflow-wrap:anywhere}
+.ova-usd{flex-shrink:0;white-space:nowrap;margin-inline-start:4px}
+.ova-l1 .ova-ren{flex-shrink:0;touch-action:manipulation}
+.ova-id{display:block;margin-top:-4px;padding-inline-start:18px;font-size:12px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
+.ova-uid{font-family:var(--f-mono);font-size:12px}
+.ova-editing>.ova-id{margin:0 0 4px}
+.ova-editing .sw{margin-top:8px}
+.ova-keys{display:block;margin-top:4px;padding-inline-start:18px;font-size:12px;line-height:18px;color:var(--muted)}
+@media (pointer:coarse){.ova-in{font-size:16px;height:44px}}
+@media (max-width:720px){.ovsplit>.dot{display:none}.ovsplit{flex-direction:column;gap:4px}}

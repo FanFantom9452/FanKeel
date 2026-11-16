@@ -22,15 +22,32 @@ test('touch sight: the pid follows the latest touch, the account is written once
   assert.equal(read(root).account, 'A');
 });
 
-test('touch sight: a function account is not called once the entry has one, and an empty result writes nothing', () => {
+test('touch sight: the account is looked up on every touch, kept once known, and an empty result writes nothing', () => {
   const root = seeded();
   registry.touch(root, SID, undefined, undefined, { pid: 1, account: () => '' });
   assert.equal(read(root).account, undefined);
+  assert.equal(read(root).accounts, undefined);
   registry.touch(root, SID, undefined, undefined, { account: () => 'A' });
   let called = 0;
   registry.touch(root, SID, undefined, undefined, { account: () => { called++; return 'B'; } });
-  assert.equal(called, 0);
+  assert.equal(called, 1);
   assert.equal(read(root).account, 'A');
+});
+
+test('touch sight: accounts gains [at, uuid] only when the account differs from its last entry, ten at most', () => {
+  const root = seeded();
+  registry.touch(root, SID, undefined, undefined, { account: 'A' });
+  registry.touch(root, SID, undefined, undefined, { account: 'A' });
+  registry.touch(root, SID, undefined, undefined, { account: 'B' });
+  let d = read(root);
+  assert.equal(d.account, 'A');
+  assert.deepEqual(d.accounts.map((p) => p[1]), ['A', 'B']);
+  assert.ok(d.accounts.every((p) => Number.isFinite(Date.parse(p[0]))));
+  for (let i = 0; i < 12; i++) registry.touch(root, SID, undefined, undefined, { account: 'U' + i });
+  d = read(root);
+  assert.equal(d.accounts.length, 10);
+  assert.deepEqual([d.accounts[0][1], d.accounts[9][1]], ['U2', 'U11']);
+  assert.equal(d.account, 'A', 'account stays the first one');
 });
 
 test('touch without sight leaves pid and account alone', () => {
