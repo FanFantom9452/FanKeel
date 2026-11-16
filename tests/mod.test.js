@@ -6,13 +6,13 @@ const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'mod.ts')).href);
 
-test("mod register wires the compact hook, the pane, the band, one turn.complete, the turn.step effort observer, the tool.call shells observer, the dispatch-gate decider, the Pane's ui.message tab press, nothing else", async () => {
+test("mod register wires the compact hook, the pane, one turn.complete, the turn.step effort observer, the tool.call shells observer, the dispatch-gate decider, the Pane's ui.message tab press, nothing else", async () => {
     const { register } = await load();
     const calls = [];
     register((...args) => { calls.push(args); });
-    assert.deepEqual(calls.map((a) => a[0]).sort(), ['agent.spawn', 'command.run', 'session.start', 'tool.call', 'tool.check', 'turn.complete', 'turn.step', 'ui.message', 'ui.render', 'ui.render'],
+    assert.deepEqual(calls.map((a) => a[0]).sort(), ['agent.spawn', 'command.run', 'session.start', 'tool.call', 'tool.check', 'turn.complete', 'turn.step', 'ui.message', 'ui.render'],
         'mod.ts registers a different set: ' + JSON.stringify(calls.map((a) => a[0])));
-    assert.deepEqual(calls.filter((a) => a[0] === 'ui.render').map((a) => a[1].component).sort(), ['AbovePrompt', 'Pane']);
+    assert.deepEqual(calls.filter((a) => a[0] === 'ui.render').map((a) => a[1].component), ['Pane']);
 });
 
 const ID = 'abcdef12-0000-4000-8000-000000000001';

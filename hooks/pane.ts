@@ -2,6 +2,7 @@ import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
 import { statusRows, ledgerDoneIds, planTasks, TABS, awaySince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
+import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
@@ -10,19 +11,17 @@ import type { Shell } from './pane-shell.ts'
 import { agentRan, agentStart, agentTree, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
 import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
-import { bandRows } from './pane-band.ts'
-import type { Seg as BandSeg, BandInput } from './pane-band.ts'
-import { bandRow1Svg, bandRow2Svg, paneParts, altOf, tabsSvg, tabAt, hitAt, cellsOf, SVG_MAX } from './pane-svg.ts'
+import { paneParts, tabsSvg, tabAt, hitAt, cellsOf } from './pane-svg.ts'
 import type { Act, Hit, Mark } from './pane-svg.ts'
 import { say, langAt } from './pane-lang.ts'
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
 import type { Lang } from './pane-lang.ts'
 
-// The fankeel mod's two drawings: two rows above the prompt for what is always
-// wanted, and the Pane for what is looked up. The Pane opens itself when the
-// session starts /fankeel init or owns a task, and is never closed by the mod; /fankeel-panel toggles it. docs/90-agent/plans/2026-10-12-pane-band-design.md
-// is the design. Nothing here runs unless the module was enabled, and nothing
-// outside it depends on it.
+// The fankeel mod's drawing: the Pane, on the terminal and Claude Desktop. It opens itself when the session starts
+// /fankeel init or owns a task, and is never closed by the mod; /fankeel-panel toggles it. Since 2026-11-17 (F12)
+// nothing is drawn above the prompt: what the band held — the gate's seconds, the clash, away, Remote Control and
+// ctx/5h/7d — is in the Pane's overview. docs/90-agent/plans/2026-10-12-pane-band-design.md was the design.
+// Nothing here runs unless the module was enabled, and nothing outside it depends on it.
 export const PANE = 'fankeel'
 export const COMMAND = 'fankeel-panel'
 export const POLL_MS = 250
@@ -61,7 +60,7 @@ type Seen = {
   // What the main session, its foreground and background subagents and its workflows each spent (hooks/pane-agents.ts
   // spendCats), null until the main transcript has been read.
   spend: SpendCats | null
-  // The machine profile's pane.lang, else ui.lang, read each tick (langOf); every word the band and the Pane draw follows it.
+  // The machine profile's pane.lang, else ui.lang, read each tick (langOf); every word the Pane draws follows it.
   lang: Lang
   // The registry root the entry was found under (findEntry), '' with none: where writePane puts the Pane's file.
   root: string
@@ -76,7 +75,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; bandSvg: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
+type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -103,6 +102,15 @@ async function readJson($: EngineInterface, file: string): Promise<Entry | null>
 function openGateAt(entry: Entry | null): number | null {
   const at = entry?.gateAt
   return typeof at === 'number' && Number.isFinite(at) ? at : null
+}
+
+// F12: the overview's ctx, 5h and 7d (hooks/pane-status.ts StatusInput.limits) as whole percents: ctx of the window
+// where the engine reports one, else of the compact threshold, null with neither; 5h and 7d the engine's percentUsed.
+export function overviewLimits(context: Context | null, limits: Limit[]): { ctx: number | null; five: number | null; seven: number | null } {
+  const window = context?.window
+  const whole = !context ? 0 : typeof window === 'number' && Number.isFinite(window) && window > 0 ? window : Number.isFinite(context.at) && context.at > 0 ? context.at : 0
+  const pct = (l: Limit | null): number | null => (l && Number.isFinite(l.percentUsed) ? Math.round(l.percentUsed) : null)
+  return { ctx: context && whole > 0 ? Math.round((context.tokens / whole) * 100) : null, five: pct(limitOf(limits, 'five_hour')), seven: pct(limitOf(limits, 'seven_day')) }
 }
 
 // hooks/compact.ts findEntry, written again: the engine follows $ only into a
@@ -241,7 +249,7 @@ export function paneRecord(input: StatusInput, at: number): PaneRecord {
   if (entry && since !== undefined) {
     const pre = entry.preanswered
     const passed = pre && typeof pre === 'object' && !Array.isArray(pre) ? Object.keys(pre as Record<string, unknown>) : []
-    // hooks/pane-band.ts lastStopped's reading: a list now, an older record one object.
+    // hooks/pane-status.ts lastStopped's reading: a list now, an older record one object.
     const raw: unknown[] = Array.isArray(entry.stopped) ? entry.stopped : entry.stopped && typeof entry.stopped === 'object' ? [entry.stopped] : []
     const stopped = raw
       .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object')
@@ -259,7 +267,7 @@ async function writePane($: EngineInterface, seen: Seen, at: number, logged: Log
     const input: StatusInput = {
       id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
       gateAt: seen.pending ? (seen.pending.at ?? at) : openGateAt(seen.entry), agents: seen.agents, shells: seen.shells, station: seen.station,
-      todos: seen.todos, pkey: seen.pkey, lang: seen.lang,
+      todos: seen.todos, pkey: seen.pkey, lang: seen.lang, limits: overviewLimits(seen.context, seen.limits), remote: seen.remote,
     }
     await $.fs.write(paneFile(seen.root, seen.id), JSON.stringify(paneRecord(input, at)) + '\n')
     logged.paneFile = ''
@@ -726,7 +734,7 @@ function endOpening($: EngineInterface, state: State, n: number): void {
 // entries beside it, the gate hooks/gate.js is holding, the context count and
 // the plan's ledger; the neighbours and the plan file are read again only when
 // their mtimeMs or size changes. The neighbours are read whether or not the
-// Pane is up, because the band's flag needs them. A neighbour the live list says has gone is left out of both.
+// Pane is up, because the Pane file (writePane) records the clash. A neighbour the live list says has gone is left out of both.
 async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<Seen> {
   const id = await $.session.id()
   if (!SESSION_ID.test(id)) return blank(id)
@@ -930,7 +938,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
       // Asked here, after `look`: /fankeel-panel may have opened or closed the pane while it read files.
-      // An init or a task appears: the pane opens, once; a pane the user then closes stays closed, and the mod never closes one: /fankeel-panel does. No toast: the band shows the task.
+      // An init or a task appears: the pane opens, once; a pane the user then closes stays closed, and the mod never closes one: /fankeel-panel does. No toast: the Pane shows the task.
       const here = !!next.entry || next.init
       if (!state.edge.task && here && !(await isOpen($))) await $.ui.open({ id: PANE, title: 'fankeel' })
       state.edge = { task: here }
@@ -954,7 +962,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', bandSvg: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
+    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
     folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
   }
 
@@ -972,7 +980,7 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  // Observe only: the main loop's effort, a level or a budget, is what the band shows.
+  // Observe only: the main loop's effort, a level or a budget, is what the Pane's task block shows.
   on('turn.step', async function* ($, e, next) {
     if (!e.agentId) state.seen.effort = e.effort === undefined ? null : String(e.effort)
     return yield* next(e)
@@ -1005,53 +1013,6 @@ export const register: Register = (on) => {
     const surfaces = await $.session.surfaces()
     if (!surfaces.some((surface) => PLACES.includes(surface))) return { text: say(state.seen.lang, 'pane.noSurface') }
     return { text: opened.reason ? say(state.seen.lang, 'pane.reason', { reason: opened.reason }) : say(state.seen.lang, 'pane.narrow') }
-  })
-
-  // Two rows while the session owns a task; otherwise the band is the next hook's, and with none it is not drawn.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const seen = state.seen
-    const props = (e.props ?? {}) as { hasSurvey?: boolean; bodyColumns?: number }
-    if (props.hasSurvey) return next(e)
-    // 5: the cells the engine keeps at the band's right end, where no surface has measured the body.
-    const cols = Math.max(20, props.bodyColumns ?? (e.viewport?.columns ?? 85) - 5)
-    const plan = seen.plan
-    const now = Date.now()
-    const band: BandInput = {
-      entry: seen.entry,
-      others: seen.others,
-      gateUntil: seen.pending ? seen.pending.until : null,
-      gateAt: seen.pending ? (seen.pending.at ?? now) : openGateAt(seen.entry),
-      context: seen.context,
-      limits: seen.limits,
-      tasks: plan ? { done: plan.tasks.filter((t) => plan.done.includes(t.n)).length, total: plan.tasks.length } : null,
-      remote: seen.remote,
-      model: seen.model,
-      effort: seen.effort,
-      lang: seen.lang,
-      version,
-      cols,
-      now,
-    }
-    const rows = bandRows(band)
-    if (!rows) return next(e)
-    // Claude Desktop draws each row as one Svg, its alt the row as text; every other surface draws the text.
-    // A drawing that throws, or comes back empty or over the engine's limit, falls through to the text rows.
-    if (e.surface === 'desktop') {
-      try {
-        const { Box, Svg } = $.ui.resolve(e)
-        const sources = rows.map((_, i) => (i === 0 ? bandRow1Svg(band) : bandRow2Svg(band)))
-        if (sources.some((source) => !source || source.length > SVG_MAX)) throw new Error('a band row drew empty or over the limit')
-        return h(Box, { flexDirection: 'column' }, ...sources.map((source, i) => h(Svg, { source, alt: altOf([rows[i]]) })))
-      } catch (err) {
-        logOnce($, state.logged, 'bandSvg', `fankeel pane: band Svg not drawn, ${String(err)}`)
-      }
-    }
-    const { Box, Text } = $.ui.resolve(e)
-    const cell = (seg: BandSeg) => {
-      const text = h(Text, { color: seg.color, backgroundColor: seg.backgroundColor, bold: seg.bold, wrap: 'truncate-end' }, seg.text)
-      return seg.gap ? [h(Text, {}, ' '.repeat(seg.gap)), text] : [text]
-    }
-    return h(Box, { flexDirection: 'column' }, ...rows.map((row) => h(Box, { flexDirection: 'row' }, ...row.flatMap(cell))))
   })
 
   // A post from a hit layer (hooks/pane-tabs.ts), the Client keyed `hit-<id>`: {id, hover: at} as the pointer moves
@@ -1130,6 +1091,8 @@ export const register: Register = (on) => {
       main: { model: seen.model, effort: seen.effort, spend: seen.main ?? null },
       tab: bar ? state.tab : undefined,
       opening: state.opening > 0,
+      limits: overviewLimits(seen.context, seen.limits),
+      remote: seen.remote,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
@@ -1166,7 +1129,8 @@ export const register: Register = (on) => {
         const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark) : null
         state.tabLang = seen.lang
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
-        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark }).flatMap((part) => {
+        const gate = seen.pending ? { until: seen.pending.until, at: seen.pending.at ?? now } : null
+        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits }).flatMap((part) => {
           if ('rows' in part) return part.rows.map(line)
           if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
           return [h(Svg, { source: part.source, alt: part.alt })]

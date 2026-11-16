@@ -370,7 +370,7 @@ function engine({ profile = null, tokens = 400000, bare = false, svgThrows = fal
 async function drawn(over) {
     const { register } = await load('pane');
     const hooks = {};
-    register((event, a, b) => { hooks[event === 'ui.render' && a && a.component === 'AbovePrompt' ? 'band' : event] = typeof a === 'function' ? a : b; });
+    register((event, a, b) => { hooks[event] = typeof a === 'function' ? a : b; });
     const { $, ticks, store, logs } = engine(over);
     await hooks['session.start']($, {}, async () => ({}));
     await ticks[0]();
@@ -388,20 +388,22 @@ test('on Claude Desktop the Pane draws the route and the clash as Svg, and the t
     const { pane } = await drawn();
     const desk = await pane('desktop');
     const term = await pane('terminal');
-    const svgs = kids(desk).filter((n) => n.tag === 'Svg');
+    const routeOrClash = (n) => n.tag === 'Svg' && (n.props.alt.startsWith('survey') || n.props.alt.startsWith('⚑'));
+    const svgs = kids(desk).filter(routeOrClash);
     assert.equal(svgs.length, 2);
     for (const n of svgs) assert.ok(n.props.source.startsWith('<svg ') && n.props.source.length <= 131072);
     assert.deepEqual(svgs.map((n) => n.props.isInteractive === true), [false, false]);
     const rows = plain(term);
     const block = (from, to) => rows.slice(rows.findIndex((t) => t.startsWith(from)), to === undefined ? undefined : rows.findIndex((t) => t.startsWith(to)) - 1).join('\n');
     assert.equal(svgs[0].props.alt, 'survey › design › plan › build › verify\nland');
-    assert.equal(svgs[1].props.alt, block('⚑ 撞檔', '▾ 計畫步驟 '));
+    // F12: the overview's meters follow the clash on the terminal; on Claude Desktop they are an Svg of their own.
+    assert.equal(svgs[1].props.alt, block('⚑ 撞檔', 'ctx '));
     assert.ok(rows.includes('▾ 計畫步驟 4/9'));
     assert.ok(!rows.some((t) => t.startsWith('context')));
     assert.ok(!svgs.some((n) => n.props.alt.startsWith('context')));
     const hot = await drawn({ tokens: 463000 });
     assert.ok(!plain(await hot.pane('terminal')).some((t) => t.startsWith('context')));
-    assert.equal(kids(await hot.pane('desktop')).filter((n) => n.tag === 'Svg').length, 2);
+    assert.equal(kids(await hot.pane('desktop')).filter(routeOrClash).length, 2);
     const words2 = kids(desk).filter((n) => n.tag !== 'Svg').map(textOf);
     assert.ok(words2.includes(' Pane 視覺化改版'));
     assert.ok(words2.some((t) => t.startsWith(' 下一步： task 5')));
@@ -865,4 +867,110 @@ test('spendSvg: a $0 total has no shares, and draws a dash for each, never null%
     assert.doesNotMatch(s.source + s.alt, /NaN|null|undefined|Infinity/);
     assert.equal(words(s.source).filter((w) => w === '—').length, 4);
     assert.equal(s.head, '$0.00');
+});
+
+test('F12: the mod draws no band above the prompt; the Pane is its one ui.render', async () => {
+    const { register } = await load('pane');
+    const drawings = [];
+    register((event, a) => { if (event === 'ui.render') drawings.push(a && a.component); });
+    assert.deepEqual(drawings, ['Pane']);
+});
+
+test('overviewLimits: ctx in whole percent of the window, else of the compact threshold, else none; 5h and 7d the engine\'s percentUsed', async () => {
+    const { overviewLimits } = await load('pane');
+    assert.deepEqual(overviewLimits(context, limits), { ctx: 37, five: 46, seven: 64 });
+    assert.deepEqual(overviewLimits({ tokens: 225000, at: 450000 }, []), { ctx: 50, five: null, seven: null });
+    assert.deepEqual(overviewLimits({ tokens: 212000, at: Infinity }, []), { ctx: null, five: null, seven: null });
+    assert.deepEqual(overviewLimits({ tokens: 212000, at: 450000, window: NaN }, []), { ctx: 47, five: null, seven: null });
+    assert.deepEqual(overviewLimits(null, limits), { ctx: null, five: 46, seven: 64 });
+});
+
+test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and the ctx, 5h and 7d meters', async () => {
+    const { pane, store, tick } = await drawn({ client: true });
+    const T = Date.now();
+    store[ROOT + '/.fankeel/build/task-20261010T203351/build-pending.json'] = JSON.stringify({ questions: [{ question: 'Go on?', options: [{ label: 'Yes' }] }], at: T - 30000, until: T + 30000 });
+    await tick();
+    const svgs = flatten(await pane('desktop')).filter((n) => n.tag === 'Svg');
+    const gate = svgs.find((n) => words(n.props.source).includes('gate 在等'));
+    assert.ok(gate, 'no gate Svg');
+    // Half of the 60 seconds left, give or take the second the test took: about half a circle of 40.8.
+    const share = Number(/stroke-dasharray="([\d.]+) 40\.8"/.exec(gate.props.source)[1]) / 40.8;
+    assert.ok(share > 0.45 && share <= 0.53, String(share));
+    const meters = svgs.find((n) => words(n.props.source)[0] === 'ctx');
+    assert.ok(meters, 'no limits Svg');
+    for (const w of ['400k', '5h', '7d']) assert.ok(words(meters.props.source).includes(w), w);
+});
+
+// remoteOf through the Pane, which carries 遠端 now the band is gone, on a fake engine with just what the tick touches.
+const RC_ENTRY = ROOT + '/.fankeel/sessions/' + SID + '.json';
+const rcLive = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'] };
+const rcSession = (bridge) => JSON.stringify({ sessionId: SID, bridgeSessionId: bridge });
+async function remoteRig({ entryData, files = {}, env = {} }) {
+    const { register } = await load('pane');
+    const hooks = {};
+    register((event, a, b) => { hooks[event] = typeof a === 'function' ? a : b; });
+    const store = Object.assign({ [RC_ENTRY]: JSON.stringify(entryData) }, files);
+    const reads = [];
+    const stat = (p) => ({ kind: 'file', size: String(store[p]).length, mtimeMs: 1, isLink: false });
+    const ticks = [];
+    const $ = {
+        plugin: { root: 'F:/plugin', name: 'fankeel' },
+        session: {
+            id: async () => SID, root: async () => ROOT + '/sub', surfaces: async () => ['terminal'], surface: async () => 'terminal',
+            usage: async () => ({ startedAt: 0, context: { tokens: 312400, window: 1000000, percent: 31 }, rateLimits: [] }),
+        },
+        env: { get: async (name) => env[name] },
+        fs: {
+            exists: async (p) => Object.keys(store).some((k) => k === p || k.startsWith(p + '/')),
+            read: async (p) => { reads.push(p); return store[p]; },
+            write: async (p, text) => { store[p] = text; },
+            stat: async (p) => { if (!(p in store)) throw new Error('ENOENT ' + p); return stat(p); },
+            list: async (dir) => Object.keys(store).filter((p) => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/')).map((p) => Object.assign({ name: p.slice(dir.length + 1) }, stat(p))),
+        },
+        clock: { now: async () => Date.parse('2026-10-12T00:00:00.000Z'), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; } },
+        command: { register: async () => ({}) },
+        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button' }) },
+    };
+    await hooks['session.start']($, {}, async () => ({}));
+    const tick = async () => {
+        await ticks[0]();
+        return textOf(await hooks['ui.render']($, { surface: 'terminal', props: { bodyColumns: 60, scroll: { bodyRows: 80 } } }));
+    };
+    return { tick, store, reads };
+}
+
+test('remoteOf finds the file under a configDir ending in / or //, and the Pane says 遠端 ✓', async () => {
+    for (const configDir of ['F:/cfg/', 'F:/cfg//']) {
+        const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir }), files: { 'F:/cfg/sessions/1.json': rcSession('br') } });
+        assert.match(await r.tick(), /遠端 ✓/, configDir);
+    }
+});
+
+test('remoteOf falls back to USERPROFILE/.claude when HOME is unset, and reads ✗ with no configDir, HOME or USERPROFILE', async () => {
+    // The /sessions file is what a missing `if (!configDir) return false` would read.
+    const files = { 'F:/home/.claude/sessions/1.json': rcSession('br'), '/sessions/1.json': rcSession('br') };
+    assert.match(await (await remoteRig({ entryData: rcLive, files, env: { USERPROFILE: 'F:/home' } })).tick(), /遠端 ✓/);
+    assert.match(await (await remoteRig({ entryData: rcLive, files, env: {} })).tick(), /遠端 ✗/);
+});
+
+test('remoteOf: two files of this session with the same mtime read ✓ when either is connected, in either listing order, and ✗ when both are null', async () => {
+    const a = 'F:/cfg/sessions/1.json';
+    const b = 'F:/cfg/sessions/2.json';
+    const cfg = Object.assign({}, rcLive, { configDir: 'F:/cfg' });
+    assert.match(await (await remoteRig({ entryData: cfg, files: { [a]: rcSession(null), [b]: rcSession(null) } })).tick(), /遠端 ✗/);
+    for (const files of [{ [a]: rcSession('br'), [b]: rcSession(null) }, { [a]: rcSession(null), [b]: rcSession('br') }]) {
+        assert.match(await (await remoteRig({ entryData: cfg, files })).tick(), /遠端 ✓/);
+    }
+});
+
+test('remoteOf: a tick on another directory keeps the first directory cache', async () => {
+    const a = 'F:/cfg/sessions/1.json';
+    const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir: 'F:/cfg' }), files: { [a]: rcSession('br'), 'F:/other/sessions/1.json': rcSession(null) } });
+    assert.match(await r.tick(), /遠端 ✓/);
+    r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/other' }));
+    assert.match(await r.tick(), /遠端 ✗/);
+    r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/cfg' }));
+    const before = r.reads.filter((p) => p === a).length;
+    assert.match(await r.tick(), /遠端 ✓/);
+    assert.equal(r.reads.filter((p) => p === a).length, before, 'the first directory was read again');
 });
