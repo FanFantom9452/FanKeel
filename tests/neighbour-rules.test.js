@@ -11,7 +11,7 @@ const { controlFor, NAMES } = require('../lib/stages.js');
 
 const ROOT = path.join(__dirname, '..');
 const skill = (n) => fs.readFileSync(path.join(ROOT, 'skills', n, 'SKILL.md'), 'utf8');
-const PAUSE = 'Neighbour pause: `next` `等 <id8>：<why>`; do what the `wait:` line says.';
+const PAUSE = 'Neighbour pause: `next` `等 <id8>：<why>`; run its `wait:` line.';
 
 test('every controlled stage tells its controller how to pause on a neighbour', () => {
     for (const stage of NAMES) {
