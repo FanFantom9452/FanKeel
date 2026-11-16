@@ -70,6 +70,8 @@
         'q.noteClick': 'Click a task bar for its share of that stretch; click it again or the blank to clear.',
         'q.unknown': 'Sessions with no account are not drawn: {n} bars.',
         'q.renameAcc': 'Rename {name}',
+        'q.uidTip': 'The first eight characters of the account uuid',
+        'q.renameKeys': 'Enter saves · Esc cancels · empty goes back to {name}',
         'q.renameIn': 'Account name ({reset}); Enter saves, Esc cancels, empty goes back to {name}',
         'q.renamed': 'Saved: {name} is the account that resets {reset}; the page uses it from now on.',
         'q.renamedBack': 'Back to the default name {name}.',
@@ -235,7 +237,24 @@
         });
         return out;
     }
-    function customName(key) { var m = accNames(C && C.S); return has(m, key) ? m[key] : ''; }
+    // An account as the page carries it (lib/quota.js quotaOf), and the first eight of
+    // each uuid it was read with: the key 進行中 and the phone name an account by.
+    function accOf(key) {
+        var all = (C && C.S && C.S.quota && C.S.quota.accounts) || [];
+        return all.filter(function (x) { return x.key === key; })[0] || null;
+    }
+    function uid8s(key) {
+        var a = accOf(key);
+        return (a && Array.isArray(a.uuids) ? a.uuids : []).map(function (u) { return String(u).slice(0, 8).toLowerCase(); })
+            .filter(function (u, i, all) { return /^[0-9a-f]{8}$/.test(u) && all.indexOf(u) === i; });
+    }
+    // The reset key's name first, else a name one of its uuids was given (account-record design §3).
+    function customName(key) {
+        var m = accNames(C && C.S);
+        if (has(m, key)) return m[key];
+        var hit = uid8s(key).filter(function (u) { return has(m, u); })[0];
+        return hit ? m[hit] : '';
+    }
     function resetName(a) {
         var wd = loc('q.weekdays', '日,一,二,三,四,五,六').split(',');
         return loc('q.accReset', '週{wd} {hm} 重置', { wd: wd[a.wd] || a.wd, hm: a.hm });
@@ -644,12 +663,31 @@
     function renameBtn(k) {
         if (!C.S.serve || k === 'unknown') return '';
         var label = C.H.esc(loc('q.renameAcc', '重新命名 {name}', { name: accShort(k) }));
-        return '<button type="button" class="ova-ren" data-ren="' + C.H.esc(k) + '" aria-label="' + label + '" title="' + label + '">' + PENCIL + '</button>';
+        return '<button type="button" class="ova-ren" data-ren="' + C.H.esc(k) + '" data-action="rename-account" aria-label="' + label + '" title="' + label + '">' + PENCIL + '</button>';
     }
+    // The small line under an account's name (account-record design §3): its 7d reset,
+    // then the first eight of every uuid it was read with; the reset alone when none.
+    function idLine(k) {
+        var H = C.H, a = accOf(k);
+        if (!a) return '';
+        var tip = H.esc(loc('q.uidTip', '帳號 uuid 的前 8 碼'));
+        var ids = uid8s(k).map(function (u) { return '<span class="ova-uid" title="' + tip + '">' + u + '</span>'; }).join(' / ');
+        return H.esc(resetName(a)) + (ids ? '<span class="ova-sep" aria-hidden="true"> · </span>' + ids : '');
+    }
+    function accHtml(k, color, name, usd) {
+        var id = idLine(k);
+        return '<span class="ova-acc"><span class="ova-l1"><span class="ova-nm"><i class="sw" style="background:' + color + '"></i><span class="ova-name" dir="auto">'
+            + C.H.esc(name) + '</span><span class="ova-usd">' + usd + '</span></span>' + renameBtn(k) + '</span>'
+            + (id ? '<small class="ova-id">' + id + '</small>' : '') + '</span>';
+    }
+    // The rename box keeps its reset · uuid line as a visible label above it (mockup review).
     function renameHtml(k, color) {
-        var H = C.H;
-        return '<span class="ova-edit"><i class="sw" style="background:' + color + '"></i><input class="ova-in" data-ren-in="' + H.esc(k) + '" maxlength="24" value="' + H.esc(renameVal)
-            + '" aria-label="' + H.esc(loc('q.renameIn', '帳號名稱（{reset}）；Enter 存，Esc 取消，清空改回 {name}', { reset: resetOf(k), name: defaultShort(k) })) + '"></span>';
+        var H = C.H, id = idLine(k), inId = 'ova-in-' + String(k).replace(/[^0-9A-Za-z]/g, '');
+        return '<span class="ova-acc ova-editing">' + (id ? '<label class="ova-id" for="' + inId + '">' + id + '</label>' : '')
+            + '<span class="ova-l1 ova-edit"><i class="sw" style="background:' + color + '"></i><input class="ova-in" data-ren-in="' + H.esc(k) + '" maxlength="24" value="' + H.esc(renameVal)
+            + '" id="' + inId + '" enterkeyhint="done" autocomplete="off" aria-describedby="' + inId + '-k" aria-label="'
+            + H.esc(loc('q.renameIn', '帳號名稱（{reset}）；Enter 存，Esc 取消，清空改回 {name}', { reset: resetOf(k), name: defaultShort(k) })) + '"></span>'
+            + '<small class="ova-keys" id="' + inId + '-k">' + H.esc(loc('q.renameKeys', 'Enter 存 · Esc 取消 · 清空改回 {name}', { name: defaultShort(k) })) + '</small></span>';
     }
     function saidHtml() {
         if (!said) return '';
@@ -664,11 +702,13 @@
     // an empty map clears the key (POST /profile unsets on ''). The page shows the
     // name at once and puts the old value back if the write is refused.
     function saveName(k, raw) {
-        var S = C.S, m = accNames(S), before = has(m, k) ? m[k] : '';
+        var S = C.S, m = accNames(S), before = customName(k);
         var name = String(raw || '').replace(/[=;\r\n]/g, ' ').trim().slice(0, 24);
         if (name === defaultShort(k)) name = '';
         if (name === before) { C.draw(); return null; }
-        if (name) m[k] = name; else delete m[k];
+        // Both kinds of key at once (account-record design §3): the reset key for this page,
+        // each uuid's first eight for 進行中 and the phone, so one name reads the same everywhere.
+        [k].concat(uid8s(k)).forEach(function (x) { if (name) m[x] = name; else delete m[x]; });
         var value = Object.keys(m).map(function (x) { return x + '=' + m[x]; }).join(';');
         var mv = S.profiles && S.profiles.machine ? (S.profiles.machine.values || (S.profiles.machine.values = {})) : null;
         var prev = mv ? mv['station.accounts'] : undefined;
@@ -778,7 +818,7 @@
             .map(function (k) {
                 var color = H.colorOf('account', k, keys);
                 if (renaming === k) return renameHtml(k, color);
-                return '<span><i class="sw" style="background:' + color + '"></i>' + H.esc(names[k]) + ' ' + H.usd(sums[k], true) + mark(k) + '</span>' + renameBtn(k);
+                return accHtml(k, color, names[k], H.usd(sums[k], true) + mark(k));
             })
             .join('<span class="dot" aria-hidden="true">·</span>');
         var label = (picked === '30d' || !RG ? loc('q.cost30', '30 天花費') : RG.costLabel()) + ' · ' + (only ? H.esc(accShort(only)) : loc('q.allAcc', '全部帳號'));

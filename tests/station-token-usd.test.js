@@ -146,7 +146,7 @@ test('a renamed account survives a reload: the name read back from the machine p
     assert.equal(profile.write(profile.machineFile(cfg), 'station.accounts', '4 04:00=工作帳號').ok, true);
     const { D, ctx } = boot({ serve: true, profiles: { machine: profile.read(null, cfg), projects: {} } }, { fetch: pending });
     const ov = overview(D.page({ view: 'days', day: null }, ctx));
-    assert.match(ov.match(/<p class="ovsplit">([\s\S]*?)<\/p>/)[1], /<\/i>工作帳號 \$8\.30<\/span>/);
+    assert.match(ov.match(/<p class="ovsplit">([\s\S]*?)<\/p>/)[1], /<span class="ova-name" dir="auto">工作帳號<\/span><span class="ova-usd">\$8\.30<\/span>/);
     assert.match(ov, /data-v="4 04:00" aria-pressed="false">工作帳號<\/button>/);
     assert.match(ov, /data-ren="4 04:00"/);
     assert.match(ov, /data-ren="4 19:00"/);
@@ -168,7 +168,7 @@ test('renaming posts station.accounts with scope=machine, shows it at once, and 
     assert.equal(ctx.S.profiles.machine.values['station.accounts'], '4 19:00=個人');
     assert.ok(draws() >= 2);
     const ov = overview(D.page({ view: 'days', day: null }, ctx));
-    assert.match(ov, /<\/i>個人 \$1\.40<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">個人<\/span><span class="ova-usd">\$1\.40<\/span>/);
     assert.match(ov, /<p class="ova-said" role="status">已記住：<b>個人<\/b>[^<]*<button type="button" data-ren-undo>復原<\/button><\/p>/);
 });
 
@@ -176,7 +176,7 @@ test('every string has English, and the new classes have rules in days-page.css'
     const { D } = boot();
     assert.deepEqual(stringsLeft('days-page.js', D.EN), []);
     const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets', 'station', 'days-page.css'), 'utf8');
-    for (const name of ['.tvu-row', '.tvu-plot', '.tvu-none', '.tvu-empty', '.ova-ren', '.ova-in', '.ova-said', '.fk-tip.ovtip', 'font-variant-numeric:tabular-nums']) {
+    for (const name of ['.tvu-row', '.tvu-plot', '.tvu-none', '.tvu-empty', '.ova-ren', '.ova-in', '.ova-said', '.ova-acc', '.ova-id', '.ova-uid', '.fk-tip.ovtip', 'font-variant-numeric:tabular-nums']) {
         assert.ok(css.includes(name), name);
     }
 });
@@ -270,7 +270,7 @@ test('a refused or failed write puts the old name back and says it was not saved
     await p;
     assert.equal(no.ctx.S.profiles.machine.values['station.accounts'], '4 04:00=工作帳號');
     const ov = overview(no.D.page({ view: 'days', day: null }, no.ctx));
-    assert.match(ov, /<\/i>工作帳號 \$8\.30<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">工作帳號<\/span><span class="ova-usd">\$8\.30<\/span>/);
     assert.match(ov, /<p class="ova-said" role="status">名稱沒有存成功，頁面仍是舊的名字。<\/p>/);
     const down = boot({ serve: true }, { fetch: (url) => (url === 'profile' ? Promise.reject(new Error('down')) : pending()) });
     down.D.page({ view: 'days', day: null }, down.ctx);
@@ -287,7 +287,7 @@ test('the default name clears the account\'s name, and 復原 writes the one it 
     assert.deepEqual(calls, ['']);
     let ov = overview(D.page({ view: 'days', day: null }, ctx));
     assert.match(ov, /已改回預設名稱 <b>19:00 帳號<\/b>。<button type="button" data-ren-undo>復原<\/button>/);
-    assert.match(ov, /<\/i>19:00 帳號 \$1\.40<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">19:00 帳號<\/span><span class="ova-usd">\$1\.40<\/span>/);
     const undo = el();
     mount(doc, win, { '[data-block="tab-overview"]': [el({}, { '[data-ren-undo]': [undo] })] });
     D.arm();
@@ -295,7 +295,7 @@ test('the default name clears the account\'s name, and 復原 writes the one it 
     await tick();
     assert.deepEqual(calls, ['', '4 19:00=個人']);
     ov = overview(D.page({ view: 'days', day: null }, ctx));
-    assert.match(ov, /<\/i>個人 \$1\.40<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">個人<\/span><span class="ova-usd">\$1\.40<\/span>/);
 });
 
 test('days-page.css has no stray Markdown fence, and .tvu is a rule of its own', () => {

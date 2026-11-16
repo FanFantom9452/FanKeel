@@ -55,7 +55,7 @@ test('總覽: each account and the unknown add up to the total with no (x%), and
     const total = Number(head.match(/<div class="ovnum">\$([\d.]+)<\/div>/)[1]);
     assert.equal(total, 6.5);
     const split = head.match(/<p class="ovsplit">([\s\S]*?)<\/p>/)[1];
-    assert.match(split, /04:00 帳號 \$4\.00.*19:00 帳號 \$2\.00.*未知 \$0\.50/);
+    assert.match(split.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /04:00 帳號 \$4\.00.*19:00 帳號 \$2\.00.*未知 \$0\.50/);
     assert.equal([...split.matchAll(/\$([\d.]+)/g)].reduce((n, m) => n + Number(m[1]), 0), total);
     const top = [...html.matchAll(/<td class="task">(?:<a href="[^"]+">|<span title="[^"]+">)([^<]+)<\/(?:a|span)><\/td><td>ws<\/td><td class="r">\$([\d.]+)<\/td>/g)];
     assert.deepEqual(top.map((m) => m[1]), ['beta', 'gamma', 'alpha', 'delta']);
@@ -98,8 +98,8 @@ test('總覽 marks 估 on the total, on the account whose rows are estimated and
     const { D, ctx } = boot(est);
     const ov = between(D.page({ view: 'days', day: null }, ctx), 'data-panel="overview"', 'data-panel="quota7"');
     assert.match(ov, /<div class="ovnum">\$6\.50 估<\/div>/);
-    assert.match(ov, /<\/i>19:00 帳號 \$2\.00 估<\/span>/);
-    assert.match(ov, /<\/i>04:00 帳號 \$4\.00<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">19:00 帳號<\/span><span class="ova-usd">\$2\.00 估<\/span>/);
+    assert.match(ov, /<span class="ova-name" dir="auto">04:00 帳號<\/span><span class="ova-usd">\$4\.00<\/span>/);
     assert.match(ov, /<title>2026-10-30 合計 \$6\.50 估；[^<]*19:00 帳號 \$2\.00 估/);
     const plain = boot();
     assert.doesNotMatch(between(plain.D.page({ view: 'days', day: null }, plain.ctx), 'data-panel="overview"', 'data-panel="quota7"'), /估/);
@@ -125,7 +125,7 @@ test('總覽\'s split under the total gives each account the swatch its bars are
     const { D, ctx } = boot();
     const ov = between(D.page({ view: 'days', day: null }, ctx), 'data-panel="overview"', 'data-panel="quota7"');
     const split = ov.match(/<p class="ovsplit">([\s\S]*?)<\/p>/)[1];
-    const sw = [...split.matchAll(/<span><i class="sw" style="background:([^"]+)"><\/i>([^<]+?) \$/g)].map((m) => [m[2], m[1]]);
+    const sw = [...split.matchAll(/<i class="sw" style="background:([^"]+)"><\/i><span class="ova-name" dir="auto">([^<]+)<\/span>/g)].map((m) => [m[2], m[1]]);
     assert.deepEqual(sw.map((p) => p[0]), ['04:00 帳號', '19:00 帳號', '未知']);
     const bar = ov.match(/<title>2026-10-30 [^<]*<\/title><\/rect><g class="bar">([\s\S]*?)<\/g>/)[1];
     assert.deepEqual(sw.map((p) => p[1]), [...bar.matchAll(/style="fill:([^";]+)/g)].map((m) => m[1]));
@@ -200,7 +200,7 @@ test('總覽 shows no share on its total or its split', () => {
     const { D, ctx } = boot();
     const head = D.page({ view: 'days', day: null }, ctx).match(/<div class="ovtotal">[\s\S]*?<\/p><\/div>/)[0];
     assert.match(head, /<div class="ovnum">\$6\.50<\/div>/);
-    assert.match(head, /04:00 帳號 \$4\.00/);
+    assert.match(head.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /04:00 帳號 \$4\.00/);
     assert.doesNotMatch(head, /%|≈/);
 });
 
