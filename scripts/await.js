@@ -98,7 +98,11 @@ function waitFor(opts, env) {
     // A group mark is re-set when its report hands a workflow over and on every
     // SendMessage delivery, and neither writes an answer file: a report no newer
     // than the mark is the one already handed over.
-    if (group !== undefined && mark && Number.isFinite(mark.at)) since = Math.max(since, mark.at);
+    // dispatch.workflow: a survey, verify or audit report carrying `workflow:`
+    // is the same case. The SendMessage that brings `Workflow returned:` back
+    // re-marks the brain (hooks/brief.js), and an earlier gate's answer file
+    // is older than both, so without the mark the same script went out twice.
+    if ((group !== undefined || workflowOf(handoff)) && mark && Number.isFinite(mark.at)) since = Math.max(since, mark.at);
     const activity = own ? () => (fs.existsSync(own) ? agentFiles(dir) : []) : () => [];
     // `parked`: the agent's own stop (hooks/agent-end.js) came after its mark,
     // it launched background shells and every one has ended. Its last sign of
