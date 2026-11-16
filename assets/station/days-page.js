@@ -705,10 +705,12 @@
         var S = C.S, m = accNames(S), before = customName(k);
         var name = String(raw || '').replace(/[=;\r\n]/g, ' ').trim().slice(0, 24);
         if (name === defaultShort(k)) name = '';
-        if (name === before) { C.draw(); return null; }
+        // A name carried by a uuid8 key alone still has to reach the reset key, so compare each key's own value.
+        var keys = [k].concat(uid8s(k));
+        if (keys.every(function (x) { return (has(m, x) ? m[x] : '') === name; })) { C.draw(); return null; }
         // Both kinds of key at once (account-record design §3): the reset key for this page,
         // each uuid's first eight for 進行中 and the phone, so one name reads the same everywhere.
-        [k].concat(uid8s(k)).forEach(function (x) { if (name) m[x] = name; else delete m[x]; });
+        keys.forEach(function (x) { if (name) m[x] = name; else delete m[x]; });
         var value = Object.keys(m).map(function (x) { return x + '=' + m[x]; }).join(';');
         var mv = S.profiles && S.profiles.machine ? (S.profiles.machine.values || (S.profiles.machine.values = {})) : null;
         var prev = mv ? mv['station.accounts'] : undefined;

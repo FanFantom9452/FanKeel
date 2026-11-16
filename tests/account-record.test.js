@@ -94,3 +94,40 @@ test('進行中 names the session by the name 花費 wrote, found by the uuid', 
         { names: {}, now: NOW, redraw() {} });
     assert.match(html, /<span class="lv-acct-n" dir="auto">我的 Max<\/span>/);
 });
+
+test('the rename box carries the reset · uuid label tied to its input, and the key hint the input points at', () => {
+    const { V, M, doc } = page([], { generatedAt: new Date(NOW).toISOString(), serve: true, sessions: [sess('s1', '5 12:00')], quota: { accounts: ACCOUNTS } }, { fetch: pending });
+    const D = M['days-page.js'], ctx = V.daysCtx();
+    ctx.draw = () => {};
+    D.page({ view: 'days', day: null }, ctx);
+    const pencil = { getAttribute: () => '5 12:00' };
+    const root = { querySelectorAll: (s) => (s === '[data-ren]' ? [pencil] : []), querySelector: () => null };
+    doc.querySelector = () => root;
+    D.arm();
+    pencil.onclick();
+    const ov = overview(D.page({ view: 'days', day: null }, ctx));
+    const id = /<input class="ova-in"[^>]* id="([^"]+)"/.exec(ov);
+    assert.ok(id, ov);
+    assert.match(ov, /<span class="ova-acc ova-editing"><label class="ova-id" for="/);
+    assert.ok(ov.includes('<label class="ova-id" for="' + id[1] + '">週五 12:00 重置'), ov);
+    assert.ok(ov.includes('aria-describedby="' + id[1] + '-k"'), ov);
+    assert.ok(ov.includes('<small class="ova-keys" id="' + id[1] + '-k">Enter 存 · Esc 取消 · 清空改回 '), ov);
+});
+
+test('re-entering a name only a uuid carries writes the reset key too', async () => {
+    const calls = [];
+    const fetch = (url, init) => { if (url !== 'profile') return pending(); calls.push(new URLSearchParams(String(init.body)).get('value')); return Promise.resolve({ ok: true }); };
+    const prof = { machine: { values: { 'station.accounts': '904971ae=工作' }, sources: {}, unreadable: [] }, projects: {} };
+    const { D, ctx } = boot({ serve: true, nonce: 'n1', profiles: prof }, { fetch });
+    D.page({ view: 'days', day: null }, ctx);
+    await D.rename('5 12:00', '工作', ctx);
+    assert.deepEqual(calls, ['904971ae=工作;5 12:00=工作;1e4feb89=工作']);
+});
+
+const dayCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'days-page.css'), 'utf8');
+test('at 720px and narrower the split dot goes and the splits stack', () => {
+    assert.match(dayCss, /@media \(max-width:720px\)\{\.ovsplit>\.dot\{display:none\}\.ovsplit\{flex-direction:column;gap:4px\}\}/);
+});
+test('on touch the rename field is 16px text and 44px tall', () => {
+    assert.match(dayCss, /@media \(pointer:coarse\)\{\.ova-in\{font-size:16px;height:44px\}\}/);
+});
