@@ -143,3 +143,79 @@ describe('Sessions', () => {
     expect(container.querySelector('[data-block="sessions-list"] table')?.parentElement?.className).toBe('sd-scroll');
   });
 });
+
+describe('Sessions compare tray', () => {
+  const tick = (c: HTMLElement, i: number) => fireEvent.click(c.querySelector(`[data-tick="sess000${i}-x"]`)!);
+  const cmp = (c: HTMLElement) => c.querySelector('[data-block="sessions-compare"] [data-action="compare"]') as HTMLButtonElement;
+  it('two ticks enable compare; pressing it lays the two side by side and the button says so', () => {
+    const tokens = { input: 1000, output: 500, cacheRead: 1500000 };
+    const { container } = draw([mk(0, { days: [{ day: '2026-11-17', usd: 1, tokens }] }), mk(1), mk(2)]);
+    expect(cmp(container).disabled).toBe(true);
+    tick(container, 0);
+    tick(container, 1);
+    expect(cmp(container).disabled).toBe(false);
+    expect(cmp(container).textContent).toBe('比較 2 個 session');
+    fireEvent.click(cmp(container));
+    const table = container.querySelector('[data-block="sessions-compare"] table')!;
+    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(2);
+    expect(cmp(container).textContent).toBe('已並排這 2 個');
+    expect(cmp(container).disabled).toBe(true);
+    const row = (label: string) => [...table.querySelectorAll('tbody tr')].find((r) => r.querySelector('th')?.textContent === label)!;
+    expect(row('花費').querySelector('.ssv-top')?.textContent).toContain('多 $1.00');
+    expect(row('token').textContent).toContain('1.5M');
+    expect(document.activeElement?.id).toBe('cmp-h');
+  });
+  it('a third tick after comparing leaves the old table marked stale; 拿掉 down to one closes it', () => {
+    const { container } = draw([mk(0), mk(1), mk(2)]);
+    tick(container, 0);
+    tick(container, 1);
+    fireEvent.click(cmp(container));
+    tick(container, 2);
+    expect(container.querySelector('.ssv-stale table')).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('表上還是之前的 2 個');
+    expect(cmp(container).disabled).toBe(false);
+    expect(cmp(container).textContent).toBe('比較 3 個 session');
+    fireEvent.click(screen.getByRole('button', { name: '拿掉「任務 0」' }));
+    expect(container.querySelector('[data-block="sessions-compare"] table')).toBeNull();
+    expect(container.querySelectorAll('.ssv-pick')).toHaveLength(2);
+    expect(cmp(container).disabled).toBe(false);
+    expect(document.activeElement?.id).toBe('cmp-h');
+  });
+  it('取消勾選 empties the tray and the list ticks', () => {
+    const { container } = draw([mk(0), mk(1)]);
+    tick(container, 0);
+    tick(container, 1);
+    fireEvent.click(screen.getByRole('button', { name: '取消勾選' }));
+    expect(container.querySelectorAll('[data-tick]:checked')).toHaveLength(0);
+    expect(container.querySelector('.ssv-tray-empty')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('cmp-h');
+  });
+  it('before two ticks the tray says why compare waits: empty, one pick beside a 再勾一個 slot, then three heads', () => {
+    const { container } = draw([mk(0), mk(1), mk(2)]);
+    const why = () => container.querySelector('#cmp-why')!.textContent;
+    expect(container.querySelector('.ssv-tray-empty')).not.toBeNull();
+    expect(why()).toBe('勾兩到三列來比較，翻頁也記得。');
+    expect(screen.getByRole('button', { name: '取消勾選' })).toHaveProperty('disabled', true);
+    tick(container, 0);
+    expect(why()).toBe('已勾 1 個，再勾一個才能比較。');
+    expect(cmp(container).disabled).toBe(true);
+    expect(cmp(container).getAttribute('aria-describedby')).toBe('cmp-why');
+    expect(cmp(container).textContent).toBe('比較 2 個 session');
+    expect(container.querySelector('.ssv-pick-slot')?.textContent).toContain('再勾一個');
+    tick(container, 1);
+    tick(container, 2);
+    expect(why()).toBe('已勾 3 個，按「比較 3 個 session」並排。');
+    expect(container.querySelector('.ssv-picks')?.getAttribute('data-n')).toBe('3');
+    expect(container.querySelector('.ssv-pick-slot')).toBeNull();
+    expect(cmp(container).hasAttribute('aria-describedby')).toBe(false);
+  });
+  it('a poll that swaps data keeps the compared table', () => {
+    const { container, rerender } = draw([mk(0), mk(1), mk(2)]);
+    tick(container, 0);
+    tick(container, 1);
+    fireEvent.click(cmp(container));
+    rerender(<Sessions {...propsOf([mk(0), mk(1), mk(2), mk(3)])} />);
+    expect(container.querySelectorAll('[data-block="sessions-compare"] thead th[scope="col"]')).toHaveLength(2);
+    expect(cmp(container).textContent).toBe('已並排這 2 個');
+  });
+});

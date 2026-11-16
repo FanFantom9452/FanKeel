@@ -1,14 +1,14 @@
 // station-ui/src/components/Sessions.tsx — F3 Sessions「最近」（mockup-F3.html）：現在列、四格期間（摘要也是日期篩選）、
 // 篩選加十筆一頁的清單；右邊的比較托盤最多 3 個（data-action="compare"）。篩選、勾選與比較的狀態留在元件裡，
 // 3 秒一次的輪詢換 data 時不會丟；不在資料裡的 id 會被濾掉。
-import { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, Columns2, RotateCcw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BlockState, Missing } from '@/components/BlockState';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
-import { FRESH, PER, PLABEL, QUOTA_TITLE, SORTS, costOf, dur, int, itemsOf, lastOf, midSplit, money, nowCounts, pageOf, pagesShown, placeOf, quotaParts, view, when } from '@/lib/sessions';
-import type { Account, Item, PeriodSum, Query, Sess, SortKey } from '@/lib/sessions';
+import { FRESH, PER, PLABEL, QUOTA_TITLE, SORTS, compareOf, costOf, dur, int, itemsOf, lastOf, midSplit, money, nowCounts, pageOf, pagesShown, placeOf, quotaParts, startOf, view, when } from '@/lib/sessions';
+import type { Account, Item, Line, PeriodSum, Query, Sess, SortKey } from '@/lib/sessions';
 import './Sessions.css';
 
 const titleOf = (s: Sess) => s.task || '（未命名）';
@@ -181,6 +181,124 @@ function SessionList({ all, list, q, set, picked, onTick, accounts, load, now }:
   );
 }
 
+function Cells({ l, list, accounts }: { l: Line; list: Sess[]; accounts: Account[] }) {
+  if (l.kind === 'none') return <td colSpan={list.length}><Missing /></td>;
+  if (l.kind === 'same') return <td colSpan={list.length}><span className="ssv-v tabular-nums">{l.text ?? <Missing />}</span><span className="ssv-eq">{l.n} 個一樣</span></td>;
+  return (
+    <>
+      {l.cells.map((c, i) => (
+        <td key={list[i].id} className={c.top ? 'ssv-top' : undefined}>
+          <span className="ssv-v tabular-nums">{c.text ?? <Missing />}</span>
+          {c.more && <span className="block text-xs text-[var(--sd-muted-ink)]">{c.more}</span>}
+          {l.key && <Quota s={list[i]} accounts={accounts} />}
+        </td>
+      ))}
+    </>
+  );
+}
+
+function Head({ s, onUntick }: { s: Sess; onUntick(id: string): void }) {
+  return (
+    <div className="ssv-cmp-h flex items-start gap-2">
+      <a className="ssv-task" href={hrefOf('session', s.id)} dir="auto">{titleOf(s)}</a>
+      <Button variant="outline" size="sm" className="-my-1" aria-label={'拿掉「' + titleOf(s) + '」'} onClick={() => onUntick(s.id)}><X aria-hidden="true" />拿掉</Button>
+    </div>
+  );
+}
+
+function CmpTable({ list, accounts, onUntick }: { list: Sess[]; accounts: Account[]; onUntick(id: string): void }) {
+  const { lines, stages } = compareOf(list);
+  const n = list.length;
+  return (
+    <>
+      <div className="sd-scroll">
+        <table className="ssv-cmp" data-n={n}>
+          <caption className="sr-only">並排比較 {n} 個 session，每一列較大的值標「多」</caption>
+          <colgroup><col className="ssv-cmp-kcol" />{list.map((s) => <col key={s.id} />)}</colgroup>
+          <thead>
+            <tr><td />{list.map((s) => <th key={s.id} scope="col"><Head s={s} onUntick={onUntick} /><Sub s={s} place={false} /></th>)}</tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">停在</th>{list.map((s) => <td key={s.id}><Result s={s} /></td>)}</tr>
+            {lines.map((l) => <tr key={l.label} className={l.key ? 'ssv-key' : undefined}><th scope="row">{l.label}</th><Cells l={l} list={list} accounts={accounts} /></tr>)}
+            <tr><th scope="row">開始</th>{list.map((s) => <td key={s.id}><span className="ssv-v tabular-nums">{when(startOf(s)) ?? <Missing />}</span></td>)}</tr>
+          </tbody>
+          {stages.length > 0 && (
+            <tbody>
+              <tr><th scope="colgroup" colSpan={n + 1} className="ssv-sec">各站花費</th></tr>
+              {stages.map((r) => (
+                <tr key={r.stage}>
+                  <th scope="row">{r.stage}</th>
+                  {r.cells.map((c, i) => (
+                    <td key={list[i].id} className={c?.top ? 'ssv-top' : undefined}>
+                      {c ? <span className="flex min-w-0 items-center gap-2"><span className="ssv-bar" aria-hidden="true"><i style={{ inlineSize: c.pct + '%' }} /></span><span className="ssv-v ssv-bar-v tabular-nums">{c.usd}</span></span> : <Missing />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </table>
+      </div>
+      <p className="mt-4 mb-0 max-w-[65ch] text-xs leading-[1.7] text-muted-foreground">token 含快取讀寫。花費下的「≈ 週、5H」是估算：API 價格 ÷ 這個帳號每 1% 額度的美元；沒有帳號紀錄的 session 不算。</p>
+    </>
+  );
+}
+
+function Picks({ list, onUntick }: { list: Sess[]; onUntick(id: string): void }) {
+  return (
+    <div className="ssv-picks" data-n={Math.max(2, list.length)}>
+      {list.map((s) => (
+        <div key={s.id} className="ssv-pick">
+          <Head s={s} onUntick={onUntick} />
+          <Sub s={s} place={false} />
+          <span className="ssv-pick-fig"><span className="tabular-nums">{money(costOf(s)) ?? <Missing />}</span><Result s={s} /></span>
+        </div>
+      ))}
+      {list.length === 1 && <div className="ssv-pick ssv-pick-slot"><span className="font-medium">再勾一個</span><span className="text-muted-foreground">在左邊清單勾第二個 session，這一欄就會放它。</span></div>}
+    </div>
+  );
+}
+
+type TrayProps = { picked: Sess[]; compared: Sess[] | null; accounts: Account[]; onCompare(): void; onUntick(id: string): void; onClear(): void };
+
+// 比較過的永遠是勾選的子集（拿掉時兩邊一起拿），所以有表時勾選至少 2 個：同一組是「已並排」，不同是舊表加虛線。
+function CompareTray({ picked, compared, accounts, onCompare, onUntick, onClear }: TrayProps) {
+  const head = useRef<HTMLHeadingElement>(null);
+  const then = (f: () => void) => { f(); head.current?.focus(); };
+  const n = picked.length;
+  const cur = compared !== null && compared.length === n && compared.every((s, i) => s.id === picked[i].id);
+  const sub = compared ? (cur ? '表上就是勾選的這 ' + n + ' 個。每一列較大的值標「多」，點標題開那個 session。'
+    : '勾選改了：表上還是之前的 ' + compared.length + ' 個，按「比較 ' + n + ' 個 session」換成新的。')
+    : !n ? '勾兩到三列來比較，翻頁也記得。' : n < 2 ? '已勾 ' + n + ' 個，再勾一個才能比較。' : '已勾 ' + n + ' 個，按「比較 ' + n + ' 個 session」並排。';
+  const untick = (id: string) => then(() => onUntick(id));
+  return (
+    <section data-block="sessions-compare" className="ssv-tray" aria-labelledby="cmp-h">
+      <header className="ssv-tray-head">
+        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+          <h2 id="cmp-h" ref={head} tabIndex={-1} className="text-base font-semibold">比較</h2>
+          <p id="cmp-why" className="m-0 max-w-[60ch] text-[13px] leading-[1.7] text-muted-foreground" role="status">{sub}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {cur ? (
+            <Button variant="outline" className="ssv-cmp-done" data-action="compare" disabled aria-describedby="cmp-why"><Check aria-hidden="true" />已並排這 {n} 個</Button>
+          ) : (
+            <Button data-action="compare" disabled={n < 2} aria-describedby={n < 2 ? 'cmp-why' : undefined} onClick={() => then(onCompare)}><Columns2 aria-hidden="true" />比較 {Math.max(2, n)} 個 session</Button>
+          )}
+          <Button variant="outline" disabled={!n} onClick={() => then(onClear)}>取消勾選</Button>
+        </div>
+      </header>
+      <div className="min-w-0 px-6 pt-2 pb-6">
+        {compared ? (
+          <div className={cur ? undefined : 'ssv-stale border-t-2 border-dashed pt-2'}><CmpTable list={compared} accounts={accounts} onUntick={untick} /></div>
+        ) : n ? <Picks list={picked} onUntick={untick} /> : (
+          <div className="ssv-tray-empty flex flex-col items-start gap-2 py-6 text-[13px] leading-[1.7] text-muted-foreground"><Columns2 className="size-6" aria-hidden="true" /><p>還沒有勾選。在左邊清單勾兩到三個 session，這裡會把它們並排：花費、用時、派工、等你回答的時間與各站花費，較大的值標「多」。</p></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function Sessions({ data, load, now }: PageProps) {
   const all = useMemo(() => (data?.sessions ?? []) as unknown as Sess[], [data]);
   const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];
@@ -190,7 +308,14 @@ export function Sessions({ data, load, now }: PageProps) {
   const picked = ticked.filter((id) => byId.has(id));
   const v = useMemo(() => view(all, q, now), [all, q, now]);
   const set: SetQ = (over) => setQ((p) => ({ ...p, pg: 0, ...over }));
-  const onTick = (id: string) => setTicked(picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < 3 ? [...picked, id] : picked);
+  const [cmpIds, setCmpIds] = useState<string[] | null>(null);
+  const kept = (cmpIds || []).filter((id) => byId.has(id));
+  const compared = kept.length >= 2 ? kept.map((id) => byId.get(id) as Sess) : null;
+  const untick = (id: string) => {
+    setTicked(picked.filter((x) => x !== id));
+    setCmpIds((c) => { const left = (c || []).filter((x) => x !== id); return left.length >= 2 ? left : null; });
+  };
+  const onTick = (id: string) => (picked.includes(id) ? untick(id) : setTicked(picked.length < 3 ? [...picked, id] : picked));
   return (
     <div data-block="sessions-page" className="flex max-w-[100rem] flex-col gap-6">
       <section data-block="sessions-head" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4" aria-labelledby="ss-title">
@@ -205,6 +330,8 @@ export function Sessions({ data, load, now }: PageProps) {
       </BlockState>
       <div data-block="sessions-work" className="ssv-work">
         <SessionList all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now} />
+        <CompareTray picked={picked.map((id) => byId.get(id) as Sess)} compared={compared} accounts={accounts}
+          onCompare={() => setCmpIds(picked)} onUntick={untick} onClear={() => { setTicked([]); setCmpIds(null); }} />
       </div>
     </div>
   );

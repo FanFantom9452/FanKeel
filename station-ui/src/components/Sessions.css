@@ -59,3 +59,32 @@ th[aria-sort] .ssv-sort { color: var(--foreground); font-weight: 600; }
 @media (max-width: 1359px) { .ssv-work { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1099px) { .ssv-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 639px) { .ssv-pts { grid-template-columns: minmax(0, 1fr); } }
+.ssv-tray { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); }
+.ssv-tray-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; padding: 16px 24px; border-block-end: 1px solid var(--border); }
+.ssv-tray h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.ssv-cmp-done:disabled { opacity: 1; color: var(--muted-foreground); background: transparent; }
+.ssv-cmp { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.5; }
+.ssv-cmp-kcol { inline-size: 7rem; }
+.ssv-cmp th, .ssv-cmp td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; }
+.ssv-cmp :is(td, th) + :is(td, th) { border-inline-start: 1px solid var(--border); }
+.ssv-cmp thead th { padding-block: 16px 8px; font-weight: 400; }
+.ssv-cmp tbody th[scope="row"] { font-size: 12px; font-weight: 400; color: var(--muted-foreground); white-space: nowrap; }
+.ssv-cmp-h .ssv-task { flex: 1; min-inline-size: 0; font-size: 14px; font-weight: 600; }
+.ssv-top { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.ssv-top .ssv-v { color: var(--foreground); font-weight: 600; }
+.ssv-top .ssv-q { color: var(--sd-muted-ink); }
+.ssv-key td .ssv-v { display: block; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.ssv-key td .ssv-q { margin-block-start: 4px; }
+.ssv-eq { margin-inline-start: 8px; padding-inline: 4px; box-shadow: inset 0 0 0 1px var(--border); font-size: 12px; color: var(--muted-foreground); }
+.ssv-cmp .ssv-sec { padding-block: 24px 8px; font-size: 13px; font-weight: 600; color: var(--foreground); }
+.ssv-bar { flex: 1 1 auto; min-inline-size: 24px; block-size: 8px; background: var(--muted); }
+.ssv-bar i { display: block; block-size: 100%; background: color-mix(in oklch, var(--foreground) 55%, transparent); }
+.ssv-bar-v { flex-shrink: 0; min-inline-size: 5em; text-align: end; }
+.ssv-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-block: 16px; }
+.ssv-picks[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ssv-pick { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; padding: 16px; background: var(--muted); }
+.ssv-pick :is(.ssv-sub, .ssv-tag) { color: var(--sd-muted-ink); }
+.ssv-pick-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-block-start: 8px; font-size: 16px; font-weight: 600; }
+.ssv-pick-fig .ssv-res { font-size: 12px; font-weight: 400; }
+.ssv-pick-slot { justify-content: center; background: transparent; box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; line-height: 1.7; }
+.ssv-tray :is(.ssv-tag, .ssv-eq) { border-radius: 0; }
