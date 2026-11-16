@@ -52,3 +52,15 @@ test('a timeout while the agent\'s mark still stands is a timeout with a failure
     assert.ok(out.text.endsWith(' Failure handoff: ' + f.task + '/build-g2-failed.md.'), out.text);
     assert.match(fs.readFileSync(f.task + '/build-g2-failed.md', 'utf8'), /^mode: timeout$/m);
 });
+
+test('a timeout while a subagent file moved during the wait is busy: no failure handoff', async () => {
+    const f = fixture();
+    const config = f.env.CLAUDE_CONFIG_DIR;
+    const pending = awaitCli.main(['--session', SID, '--root', f.root, '--timeout', '0.5'], f.env);
+    // Written after the wait began: the stage agent's own subagents are working.
+    setTimeout(() => at(path.join(config, 'projects', 'F--x', SID, 'subagents', 'agent-a2.jsonl'), Date.now() + 5000), 100);
+    const out = await pending;
+    assert.match(out.text, /^group 2, agent a2: busy a2 — /);
+    assert.match(out.text, /run await again\.$/);
+    assert.equal(fs.existsSync(f.task + '/build-g2-failed.md'), false, 'busy is not a failure');
+});
