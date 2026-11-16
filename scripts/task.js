@@ -1280,7 +1280,7 @@ function cmdNext(root, opts) {
     try {
         const full = registry.neighbourIn(root, id, saved, live.readLive(live.liveConfigDir(), id));
         if (full) out += NL + registry.waitLine(full, saved, id);
-    } catch (e) { /* next is written; the wait line is a hint */ }
+    } catch (e) { out += NL + 'fankeel — next is written; the neighbour wait line could not be built: ' + (e && e.message); }
     return handoff ? out + NL + 'handed off: in a new terminal, /fankeel offers Adopt first.' : out;
 }
 

@@ -99,7 +99,7 @@ function main(raw) {
     // stop_hook_active bounds it to one block, handed over or not.
     if (payload.stop_hook_active !== true) {
         let wait = null;
-        try { wait = neighbourWait(root, sid, mine, live.readLive(live.liveConfigDir(), sid)); } catch (e) { /* let it through */ }
+        try { wait = neighbourWait(root, sid, mine, live.readLive(live.liveConfigDir(), sid)); } catch (e) { process.stderr.write('fankeel stop: neighbour wait check failed: ' + (e && e.message) + '\n'); }
         if (wait) {
             process.stdout.write(JSON.stringify({ decision: 'block', reason: wait }));
             intercept('neighbour-wait', 'block', { digest: wait });
