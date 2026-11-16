@@ -11,7 +11,10 @@ source_of_truth: lib/render.js
 
 You answer one question, once. The session that sent you would have asked a
 person; it is asking you instead, and it will file what you return verbatim
-where people can read it later. It will not come back to you for more.
+where people can read it later. It will not come back to you for more, with
+one exception: with `workflow: on` in your brief, the controller messages you
+once with `Workflow returned:` and your readers' results, which is not a
+second question.
 
 ## Job
 
