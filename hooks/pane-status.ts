@@ -3,7 +3,6 @@
 // it under plain node. What each block holds is
 // docs/90-agent/plans/2026-10-12-pane-band-design.md section 3.
 
-import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped, awaySince } from './pane-band.ts'
 import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
 import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode, Spend } from './pane-agents.ts'
@@ -13,7 +12,91 @@ import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
-export { str, list, width, cut, WIDE, awaySince }
+export { str, list, width, cut, WIDE }
+
+// F12: the names the band and the Pane shared, defined here since the Pane takes the band's place.
+// hooks/pane-band.ts keeps its own copy until it is removed.
+// TokenBar's fankeel ramp (xterm 60 62 67 68 75 78 81), as hex.
+export const RAMP: Record<string, string> = {
+  survey: '#5f5f87',
+  design: '#5f5fd7',
+  plan: '#5f87af',
+  build: '#5f87d7',
+  verify: '#5fafff',
+  audit: '#5fd787',
+  land: '#5fd7ff',
+}
+// The stations still ahead, and a task not begun.
+export const TODO = '#878787'
+export const GUARD = '#d7af5f'
+export const FLAG = '#ff5f5f'
+export const WHERE = '#8a8a8a'
+export const CLASH = '#ff0000'
+export const INK = '#000000'
+// The ✓ of 遠端: the green of a finished task in the Pane.
+export const CONNECTED = '#87af5f'
+
+// A stage off the ramp (init, or one a later version adds) is drawn as secondary text.
+export const stageColor = (stage: string): string => (Object.hasOwn(RAMP, stage) ? RAMP[stage] : WHERE)
+
+export const claimsOf = (entry: Entry): string[] => list(entry.claims ?? entry.scope)
+
+// How many other sessions hold a file this one holds.
+export function clashes(entry: Entry, others: { entry: Entry }[]): number {
+  const mine = claimsOf(entry)
+  return others.filter((other) => claimsOf(other.entry).some((file) => mine.includes(file))).length
+}
+
+// When this visit to `stage` began: the last move into it, else the stage's
+// first clock mark. `clock` keeps one pair a stage, so a route-back reads
+// there as one long visit.
+export function since(entry: Entry, stage: string): number | null {
+  const moves = Array.isArray(entry.moves) ? entry.moves : []
+  for (let i = moves.length - 1; i >= 0; i--) {
+    const move = moves[i]
+    if (Array.isArray(move) && move[0] === stage && typeof move[1] === 'number') return move[1]
+  }
+  const clock = (entry.clock && typeof entry.clock === 'object' ? entry.clock : {}) as Record<string, unknown>
+  const pair = clock[stage]
+  return Array.isArray(pair) && typeof pair[0] === 'number' ? pair[0] : null
+}
+
+// docs/03-decisions/2026-11-06-away-queue.md: `stopped` is a list now, an older
+// record one object; the newest is drawn, with how many more wait behind it.
+// lib/registry.js stoppedOf is the same shape — the mod cannot require it.
+export function lastStopped(v: unknown): { kind?: unknown; command?: unknown; more: number } | null {
+  const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []
+  const last = list[list.length - 1]
+  return last && typeof last === 'object' ? { ...(last as { kind?: unknown; command?: unknown }), more: list.length - 1 } : null
+}
+
+// The most characters of a stopped command awaySegs draws.
+const STOPPED_COLS = 40
+
+// away-stuck design §7: away is leavingAt (the user said 要離開, a number) or
+// handoverAt (option one of the handover gate, an ISO string), leavingAt first.
+export function awaySince(entry: Entry): number | undefined {
+  const left = entry.leavingAt
+  if (typeof left === 'number' && Number.isFinite(left)) return left
+  const handed = typeof entry.handoverAt === 'string' ? Date.parse(entry.handoverAt) : NaN
+  return Number.isFinite(handed) ? handed : undefined
+}
+
+// docs/03-decisions/2026-11-05-away-entrance.md: the away group as one line of
+// segments — how long, which gates passed, the newest stop that waits.
+export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
+  const since = awaySince(entry)
+  if (since === undefined) return []
+  const marks = entry.preanswered && typeof entry.preanswered === 'object' ? Object.keys(entry.preanswered as Record<string, unknown>) : []
+  const stopped = lastStopped(entry.stopped)
+  const segs: Seg[] = [{ text: say(lang, 'band.away', { n: minutes(now - since) }), backgroundColor: GUARD, color: INK, bold: true, gap: 2 }]
+  if (marks.length) segs.push({ text: say(lang, 'band.passed', { s: marks.join(' ') }), color: GUARD, gap: 1 })
+  if (stopped && typeof stopped.kind === 'string') {
+    const c = [...String(stopped.command ?? '')].slice(0, STOPPED_COLS).join('') + (stopped.more > 0 ? ` +${stopped.more}` : '')
+    segs.push({ text: say(lang, 'band.stopped', { k: stopped.kind, c }), color: FLAG, bold: true, gap: 1 })
+  }
+  return segs
+}
 
 export type Entry = Record<string, unknown>
 export type Other = { id: string; entry: Entry }
@@ -22,7 +105,8 @@ export type Other = { id: string; entry: Entry }
 // `press` makes the segment a Button on the Pane (hooks/pane.ts piece): 'station' opens the station at the hash `to`
 // (this session's page), 'fold' folds or opens the block `fold` names, 'todo' opens the station at the hash `to`, and
 // 'lang' takes the next language. `title` is the whole text where `text` was cut to fit.
-export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
+// `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
+export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
 export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
 export type Tab = (typeof TABS)[number]
 
@@ -78,7 +162,7 @@ export type StatusInput = {
 // an alarm (ALARMS) carries it on every row. The task block has
 // no colour: its rail is the terminal's own.
 export const RAILS: Record<string, string> = {
-  clash: FLAG,
+  clash: GUARD,
   away: GUARD,
   view: WHERE,
   tasks: WHERE,
@@ -260,7 +344,7 @@ function clashBlock(entry: Entry, others: Other[], inner: number, now: number, l
     if (!holders.length) continue
     // 2: the cells of `⚑ `, and of the indent under it.
     const shown = tail(file, Math.max(4, inner - 2))
-    rows.push(row('clash', { text: `⚑ ${shown}`, color: FLAG, bold: true, ...(shown === file ? {} : { title: file }) }))
+    rows.push(row('clash', { text: `⚑ ${shown}`, color: GUARD, bold: true, ...(shown === file ? {} : { title: file }) }))
     for (const other of holders) {
       const age = ago(other.entry.updated, now)
       const meta = ` @ ${str(other.entry.stage) || '?'}${age ? ` · ${age}` : ''}`
@@ -269,8 +353,8 @@ function clashBlock(entry: Entry, others: Other[], inner: number, now: number, l
       rows.push({ ...row('clash', { text: `  ${name}`, ...(name === task ? {} : { title: task }) }, dim(meta)), who: other.id })
     }
   }
-  // The head, in the same style as the other blocks' but in FLAG, keeps its ⚑.
-  if (rows.length) rows.unshift(row('clash', { text: `⚑ ${say(lang, 'fold.files')}`, color: FLAG, bold: true }))
+  // The head, in the same style as the other blocks' but in GUARD — a shared file is a warning, not an error — keeps its ⚑.
+  if (rows.length) rows.unshift(row('clash', { text: `⚑ ${say(lang, 'fold.files')}`, color: GUARD, bold: true }))
   return rows
 }
 
