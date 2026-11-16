@@ -49,9 +49,36 @@ describe('sessions lib', () => {
     const b = mk(2, { usd: 1, agentUsd: 1, agents: 3, stages: [{ stage: 'plan', usd: 1 }] });
     const { lines, stages } = compareOf([a, b]);
     const by = Object.fromEntries(lines.map((l) => [l.label, l]));
+    expect(lines.map((l) => l.label)).toEqual(['花費', '主 session', '派工', '派出 agent', '派工 API 請求', 'token', '用時', '等你回答', '退回上一站']);
     expect(by['花費']).toMatchObject({ kind: 'each', key: true, cells: [{ text: '$5.00', top: true, more: '多 $3.00' }, { text: '$2.00', top: false, more: null }] });
     expect(by['派工']).toMatchObject({ kind: 'same', text: '$1.00', n: 2 });
     expect(by['用時'].kind).toBe('none');
     expect(stages).toEqual([{ stage: 'plan', cells: [{ usd: '$2.00', pct: 100, top: true }, { usd: '$1.00', pct: 50, top: false }] }]);
+  });
+  it('compare formats each row with its own formatter, through each and same', () => {
+    const a = mk(1, { clock: 90 * 6e4, requests: 12, waited: 25 * 36e5, backtracks: 2 });
+    const b = mk(2, { clock: 30 * 6e4, requests: 1200, waited: 25 * 36e5, backtracks: 2 });
+    const by = Object.fromEntries(compareOf([a, b]).lines.map((l) => [l.label, l]));
+    expect(by['用時']).toMatchObject({ kind: 'each', cells: [{ text: '1 時 30 分', top: true, more: '多 1 時' }, { text: '30 分', top: false, more: null }] });
+    expect(by['派工 API 請求']).toMatchObject({ kind: 'each', cells: [{ text: '12', top: false, more: null }, { text: '1,200', top: true, more: '多 1,188' }] });
+    expect(by['等你回答']).toMatchObject({ kind: 'same', text: '1 天 1 時', n: 2 });
+    expect(by['退回上一站']).toMatchObject({ kind: 'same', text: '2 次', n: 2 });
+    const three = Object.fromEntries(compareOf([a, b, mk(3, { clock: 5 * 6e4 })]).lines.map((l) => [l.label, l]));
+    expect(three['用時']).toMatchObject({ kind: 'each', cells: [{ text: '1 時 30 分', more: '最多' }, { more: null }, { text: '5 分', more: null }] });
+  });
+  it('period spend adds the days inside each period, rounded, and skips a usd that is not a number', () => {
+    const days = [
+      { day: '2026-11-17', usd: 1.004 }, { day: '2026-11-17', usd: '7' as unknown as number }, { day: '2026-11-12', usd: 2.003 },
+      { day: '2026-11-05', usd: 0.5 }, { day: '2026-10-01', usd: 5 }, { day: null, usd: 9 },
+    ];
+    const v = view([mk(0, { days })], FRESH, NOW);
+    expect(v.periods.map((p) => [p.d, p.usd])).toEqual([['1', 1], ['7', 3.01], ['30', 3.51], ['', null]]);
+  });
+  it('a session on a route with no stage yet counts as midway, in the filter as in the counts', () => {
+    const all = [mk(0), mk(1, { stage: null })];
+    expect(view(all, FRESH, NOW).periods[3]).toMatchObject({ landed: 1, mid: 1 });
+    expect(view(all, { ...FRESH, g: 'mid' }, NOW).list.map((s) => s.id)).toEqual(['id1']);
+    expect(view(all, { ...FRESH, g: 'init' }, NOW).list).toEqual([]);
+    expect(itemsOf('g', all, FRESH, NOW).map((it) => it.v + ':' + it.n)).toEqual([':2', 'land:1', 'mid:1']);
   });
 });

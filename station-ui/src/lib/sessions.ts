@@ -39,7 +39,8 @@ const fin = (n: number) => (Number.isFinite(n) ? n : 0);
 export const lastOf = (s: Sess) => Math.max(fin(toMs(s.updated)), fin(toMs(s.started)));
 export const startOf = (s: Sess) => fin(toMs(s.started));
 export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);
-const stageOf = (s: Sess) => (!(s.route || []).length ? 'init' : s.stage || 'init');
+// A route with no stage yet is midway, not 'init', as the old page's stageOf had it (assets/station/sessions-page.js:131).
+const stageOf = (s: Sess) => (!(s.route || []).length ? 'init' : s.stage || '');
 const landed = (s: Sess) => (s.route || []).length > 0 && s.stage === 'land';
 const midway = (s: Sess) => (s.route || []).length > 0 && !landed(s);
 
