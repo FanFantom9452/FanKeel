@@ -1,14 +1,12 @@
-// The desktop drawings of the band and the Pane: the data hooks/pane-band.ts
-// and hooks/pane-status.ts turn into rows, turned into `<svg>` strings for the
-// engine's Svg element. No engine call here, so tests/pane-svg.test.js runs it
-// under plain node. docs/90-agent/plans/2026-10-14-pane-svg-design.md is the
-// design; the approved drawing is the mockup .fankeel/build/2026-10-14-pane-svg/gen.mjs wrote.
+// The desktop drawings of the Pane: the rows hooks/pane-status.ts draws, turned into `<svg>` strings for the
+// engine's Svg element. No engine call here, so tests/pane-svg.test.js runs it under plain node.
+// docs/90-agent/plans/2026-10-14-pane-svg-design.md is the design; the overview that took in the band's fields
+// (2026-11-17, F12) is .fankeel/build/2026-11-17-station-v2/mockup-F12.html.
 
-import { TODO, GUARD, CONNECTED, FLAG, WHERE, CLASH, INK, RAMP, stageColor, since, clashes, claimsOf } from './pane-band.ts'
-import type { BandInput } from './pane-band.ts'
-import { str, list, kilo, cut, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
-import { ago, DONE, OUT, TABS, RAILS, TODO_STATES } from './pane-status.ts'
+import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, TODO_STATES } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold } from './pane-status.ts'
+import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
+import type { Context, Limit } from './pane-bar.ts'
 import { KEEP_MS } from './pane-shell.ts'
 import type { AgentNode, SpendCat, SpendCats } from './pane-agents.ts'
 import { say } from './pane-lang.ts'
@@ -16,7 +14,7 @@ import type { Lang, Word } from './pane-lang.ts'
 
 // The engine's bound on SvgProps.source, in characters.
 export const SVG_MAX = 131072
-// One terminal cell in CSS pixels: the Pane's 41 cells are 328px, the band's 80 are 640px.
+// One terminal cell in CSS pixels: the Pane's 41 cells are 328px.
 const CELL_PX = 8
 const FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 // The characters a 12px monospace face draws a full em wide: hooks/pane-bar.ts WIDE, and ⚑.
@@ -95,244 +93,91 @@ export function altOf(rows: { text: string; gap?: number }[][]): string {
   return rows.map((segs) => segs.slice(1).map((seg) => ' '.repeat(seg.gap ?? 0) + seg.text).join('')).join('\n')
 }
 
-// The band's rows are this tall, and a row's text sits on y 15.
-const BAND_H = 22
-
-// The band's first row: the badge, the route as dots (done filled in its
-// station's colour, here one hollow ring in it, ahead hollow grey), the tasks as small
-// cells, the gate's countdown ring, the wait and the stage minutes.
-export function bandRow1Svg(input: BandInput): string {
-  const { entry, others, gateUntil, tasks, cols, now } = input
-  if (!entry) return ''
-  const gateAt = input.gateAt ?? null
-  const stage = str(entry.stage)
-  const route = list(entry.route)
-  const at = route.indexOf(stage)
-  const colour = stageColor(stage)
-  let b = `<rect x="0" y="2" width="3" height="18" fill="${clashes(entry, others) ? CLASH : colour}"/>`
-  let x = 10
-  const head = `FANKEEL ${stage.toUpperCase()}`
-  b += text(x, 15, head, { fill: colour, bold: true })
-  x += px(head) + 6
-  if (input.version !== undefined) {
-    const ver = `v${input.version ?? '?'}`
-    b += text(x, 15, ver)
-    x += px(ver) + 6
-  }
-  if (route.length) {
-    const step = 14
-    const x0 = x + 6
-    const rad = (i: number): number => (i === at ? 5.75 : 4)
-    for (let i = 0; i < route.length - 1; i++) {
-      const a = x0 + step * i + rad(i) + 1
-      const z = x0 + step * (i + 1) - rad(i + 1) - 1
-      b += `<line x1="${r1(a)}" y1="11" x2="${r1(z)}" y2="11" stroke="${i < at ? WHERE : TODO}" stroke-width="${i < at ? 1.5 : 1}"/>`
-    }
-    route.forEach((name, i) => {
-      const c = stageColor(name)
-      const cx = r1(x0 + step * i)
-      if (i < at) b += `<circle cx="${cx}" cy="11" r="3.5" fill="${c}"/>`
-      else if (i === at) b += `<circle cx="${cx}" cy="11" r="5" fill="none" stroke="${c}" stroke-width="2"/>`
-      else b += `<circle cx="${cx}" cy="11" r="3.25" fill="none" stroke="${TODO}" stroke-width="1.5"/>`
-    })
-    x = x0 + step * (route.length - 1) + 7 + 12
-  }
-  // The row's words in the machine's ui.lang (hooks/pane-lang.ts), apart so they are written once.
-  const lang = input.lang
-  const word = {
-    gate: say(lang, 'svg.gate'),
-    secs: (n: number): string => say(lang, 'svg.secs', { n }),
-    here: say(lang, 'band.here'),
-    you: say(lang, 'band.you'),
-    min: say(lang, 'band.min'),
-    remote: say(lang, 'band.remote'),
-  }
-  // What follows the route, each drawn at x: `w` px of its own, then `gap` px before the next.
-  type Group = { name: string; w: number; gap: number; draw: (x: number) => string }
-  const full = cols * CELL_PX
-  let count: Group | null = null
-  if (tasks && tasks.total > 0) {
-    const total = tasks.total
-    const done = Math.max(0, Math.min(tasks.done, total))
-    const n = `${done}/${total}`
-    // Six px a cell while a cell a task still reads; past ten, one bar on the 5h meter's track, so the band stops growing with the plan.
-    const cells = total <= 10 ? total * 6 + 4 : WELL + 6
-    count = {
-      name: 'tasks',
-      w: px('tasks') + 6 + cells + px(n),
-      gap: 12,
-      draw: (x0) => {
-        const x = x0 + px('tasks') + 6
-        let s = text(x0, 15, 'tasks')
-        if (total <= 10) {
-          for (let i = 0; i < total; i++) s += `<rect x="${r1(x + i * 6)}" y="7" width="4" height="8" rx="1" fill="${i < done ? DONE : DIM}"/>`
-        } else s += well(x, done / total, DONE)
-        return s + text(x + cells, 15, n, { bold: true })
-      },
-    }
-  }
-  const waits = record(entry.waited)
-  const wait = waits[stage]
-  const waited = typeof wait === 'number' && Number.isFinite(wait) ? minutes(wait) : 0
-  const started = since(entry, stage)
-  const here = started === null ? null : minutes(now - started)
-  const hereText = `${word.here} ${here} ${word.min}`
-  const youText = `${word.you} ${waited} ${word.min}`
-  let gate: Group | null = null
-  if (gateUntil !== null) {
-    const badge = px(word.gate) + 12
-    // The ring is full at the gate's whole wait (gate.station), from `at` to `until`.
-    const left = secondsLeft(gateUntil, now)
-    const whole = gateAt !== null && gateUntil > gateAt ? (gateUntil - gateAt) / 1000 : left
-    const share = whole > 0 ? Math.min(1, left / whole) : 0
-    const r = 6.5
-    const c = 2 * Math.PI * r
-    const secs = word.secs(left)
-    gate = {
-      name: 'gate',
-      w: badge + 10 + 11 + px(secs),
-      gap: 12,
-      draw: (x0) => {
-        const x = x0 + badge + 10
-        return `<rect x="${r1(x0)}" y="2" width="${r1(badge)}" height="18" rx="3" fill="${GUARD}"/>`
-          + text(x0 + 6, 15, word.gate, { fill: INK, bold: true })
-          + `<circle cx="${r1(x)}" cy="11" r="${r}" fill="none" stroke="${DIM}" stroke-width="2.5"/>`
-          + `<circle cx="${r1(x)}" cy="11" r="${r}" fill="none" stroke="${GUARD}" stroke-width="2.5" stroke-dasharray="${r1(c * share)} ${r1(c)}" transform="rotate(-90 ${r1(x)} 11)"/>`
-          + text(x + 11, 15, secs, { fill: GUARD, bold: true })
-      },
-    }
-  }
-  const stay: Group | null = here === null ? null : {
-    name: 'here',
-    w: px(hereText),
-    gap: gate ? 12 : 14,
-    draw: (x) => text(x, 15, word.here) + text(x + px(`${word.here} `), 15, String(here), { bold: true }) + text(x + px(`${word.here} ${here} `), 15, word.min),
-  }
-  const you: Group = {
-    name: 'wait',
-    w: px(youText),
-    gap: 12,
-    draw: (x) => (gate
-      ? text(x, 15, youText, { fill: GUARD })
-      : text(x, 15, word.you) + text(x + px(`${word.you} `), 15, String(waited), { bold: true }) + text(x + px(`${word.you} ${waited} `), 15, word.min)),
-  }
-  const mark = input.remote ? '✓' : '✗'
-  const remote: Group = {
-    name: 'remote',
-    w: px(`${word.remote} ${mark}`),
-    gap: 0,
-    draw: (x) => text(x, 15, word.remote) + text(x + px(`${word.remote} `), 15, mark, input.remote ? { fill: CONNECTED } : {}),
-  }
-  // The order bandRows lays row one out in, and the order it gives groups up
-  // in (it drops the model first, which this row does not draw): 遠端, the
-  // stage minutes, the wait, tasks. The gate's badge never goes.
-  let kept = (gate ? [count, gate, you, stay, remote] : [count, stay, you, remote]).filter((g): g is Group => g !== null)
-  const end = (list: Group[]): number => list.reduce((n, g) => n + g.w + g.gap, x) - (list.length ? list[list.length - 1].gap : 0)
-  for (const name of ['remote', 'here', 'wait', 'tasks']) {
-    if (end(kept) <= full) break
-    kept = kept.filter((g) => g.name !== name)
-  }
-  for (const g of kept) {
-    b += g.draw(x)
-    x += g.w + g.gap
-  }
-  return svgDoc(full, BAND_H, b)
-}
-
-// A meter: a DIM well, the used part in its paint, then any marks over it.
-const WELL = 96
-function well(x0: number, share: number, color: string, marks = ''): string {
-  let s = `<rect x="${r1(x0)}" y="6" width="${WELL}" height="10" rx="2" fill="${DIM}"/>`
-  const fw = Math.max(0, Math.min(1, share)) * (WELL - 2)
-  if (fw > 0) s += `<rect x="${r1(x0 + 1)}" y="7" width="${r1(fw)}" height="8" rx="1.5" fill="${color}"/>`
+// A meter: a DIM well `w` px wide at (x0, y0), the used part in its paint, then any marks over it.
+function well(x0: number, y0: number, w: number, share: number, color: string, marks = ''): string {
+  let s = `<rect x="${r1(x0)}" y="${y0 + 6}" width="${r1(w)}" height="10" rx="2" fill="${DIM}"/>`
+  const fw = Math.max(0, Math.min(1, share)) * (w - 2)
+  if (fw > 0) s += `<rect x="${r1(x0 + 1)}" y="${y0 + 7}" width="${r1(fw)}" height="8" rx="1.5" fill="${color}"/>`
   return s + marks
 }
 
-// The band's second row: ctx, 5h and 7d as meters parted by a grey rule, then ⚑N.
-// The same choices as hooks/pane-band.ts bandRows: ctx is measured against the
-// window where the engine reports one, with a grey line at the compact point
-// inside it, else against the threshold; with neither, the count alone. ''
-// where the row has nothing to draw.
-export function bandRow2Svg(input: BandInput): string {
-  const { entry, others, context, limits, now, cols } = input
-  if (!entry) return ''
-  const flags = clashes(entry, others)
-  const rail = `<rect x="0" y="2" width="3" height="18" fill="${flags ? CLASH : stageColor(str(entry.stage))}"/>`
-  // One pass over the row. `flagFirst` puts ⚑N right after the rail instead of last.
-  const layout = (flagFirst: boolean): { b: string; x: number; drawn: number } => {
-    let b = rail
-    let x = 10
-    let drawn = 0
-    const open = (label: string): void => {
-      if (drawn++) {
-        x += 14
-        b += `<line x1="${r1(x)}" y1="4" x2="${r1(x)}" y2="18" stroke="${DIM}" stroke-width="1"/>`
-        x += 10
-      }
-      b += text(x, 15, label)
-      x += px(label) + 6
+// F12: the gate row that opens the overview, two rows tall, as the band's badge was: a GUARD rail, the countdown
+// ring full at the gate's whole wait (from `at` to `until`, the pending file's), the words, and the seconds left
+// at the right end. The rows under it in the gate block (the question) stay text.
+export function gateSvg(gate: { until: number; at: number | null }, now: number, cols: number, lang?: Lang): string {
+  const W = paneW(cols)
+  const left = secondsLeft(gate.until, now)
+  const whole = gate.at !== null && gate.until > gate.at ? (gate.until - gate.at) / 1000 : left
+  const share = whole > 0 ? Math.min(1, left / whole) : 0
+  const r = 6.5
+  const c = 2 * Math.PI * r
+  let b = `<rect x="0" y="6" width="3" height="20" fill="${GUARD}"/>`
+  b += `<circle cx="18" cy="16" r="${r}" fill="none" stroke="${DIM}" stroke-width="2.5"/>`
+  b += `<circle cx="18" cy="16" r="${r}" fill="none" stroke="${GUARD}" stroke-width="2.5" stroke-dasharray="${r1(c * share)} ${r1(c)}" transform="rotate(-90 18 16)"/>`
+  b += `<text x="32" y="20.5" fill="${GUARD}" font-size="13" font-weight="700">${esc(say(lang, 'svg.gate'))}</text>`
+  const secs = say(lang, 'band.left', { n: left })
+  b += text(W - 4 - px(secs), 20.5, secs, { fill: GUARD, bold: true })
+  return svgDoc(W, 2 * ROW_PX, b)
+}
+
+// F12: ctx, 5h and 7d in the overview, one 22px row a meter — the band's second row moved into the Pane: a label,
+// a well from x 36 that leaves 124px for the figure, then the figure. The band's choices hold: ctx against the
+// window where the engine reports one, a grey line at the compact point inside it, else against the threshold,
+// with neither the count alone; 5h and 7d carry a thin grey tick at the even pace. '' with nothing to draw.
+const LIMIT_ROW = 22
+const LIMIT_X = 36
+export function limitsSvg(context: Context | null, limits: Limit[], now: number, cols: number): string {
+  const W = paneW(cols)
+  const LW = Math.max(40, W - LIMIT_X - 124)
+  let b = ''
+  let y = 0
+  type Said = { s: string; fill?: string; bold?: boolean; gap?: number }
+  const meter = (label: string, share: number | null, color: string, marks: string, said: Said[]): void => {
+    b += text(10, y + 15, label)
+    let x = LIMIT_X
+    if (share !== null) {
+      b += well(x, y, LW, share, color, marks)
+      x += LW + 6
     }
-    const after = (s: string, o: { fill?: string; bold?: boolean } = {}, gap = 0): void => {
-      b += text(x + gap, 15, s, o)
-      x += gap + px(s)
+    for (const p of said) {
+      b += text(x + (p.gap ?? 0), y + 15, p.s, { fill: p.fill, bold: p.bold })
+      x += (p.gap ?? 0) + px(p.s)
     }
-    if (flags && flagFirst) {
-      after(`⚑${flags}`, { fill: FLAG, bold: true })
-      drawn++
-    }
-    if (context) {
-      const window = context.window
-      const sized = typeof window === 'number' && Number.isFinite(window) && window > 0
-      const finite = Number.isFinite(context.at)
-      const paint = sized ? ctxWindowPaint(context.tokens, window as number) : ctxPaint(context.tokens, context.at)
-      const whole = sized ? (window as number) : finite ? context.at : 0
-      open('ctx')
-      if (whole > 0) {
-        const mark = sized && finite && context.at < whole
-          ? `<rect x="${r1(x + 1 + (context.at / whole) * (WELL - 2) - 1)}" y="2" width="2" height="18" rx="1" fill="${WHERE}"/>`
-          : ''
-        b += well(x, context.tokens / whole, paint.color, mark)
-        x += WELL + 6
-      }
-      after(kilo(context.tokens), { bold: true })
-      if (whole > 0) after(`/${kilo(whole)}`)
-      if (paint.mark) after(paint.mark, { fill: paint.color, bold: true }, 6)
-    }
-    const five = limitOf(limits, 'five_hour')
-    if (five) {
-      const paint = fivePaint(five.percentUsed)
-      open('5h')
-      // The even pace: the share of the five hours gone by, the same thin grey tick as 7d.
-      const gone = elapsed(five, now, FIVE_HOURS)
-      const pace = gone === null ? '' : `<rect x="${r1(x + 1 + gone * (WELL - 2) - 0.75)}" y="3" width="1.5" height="16" fill="${WHERE}"/>`
-      b += well(x, five.percentUsed / 100, paint.color, pace)
-      x += WELL + 6
-      after(`${Math.round(five.percentUsed)}%`, { bold: true })
-      if (paint.mark) after(paint.mark, { fill: paint.color, bold: true }, 6)
-    }
-    const week = limitOf(limits, 'seven_day')
-    if (week) {
-      const dev = deviation(week, now)
-      const paint = weekPaint(week.percentUsed, dev)
-      open('7d')
-      // The even pace: the share of the seven days gone by, a thin grey tick.
-      const pace = dev === null
-        ? ''
-        : `<rect x="${r1(x + 1 + (Math.max(0, Math.min(100, week.percentUsed - dev)) / 100) * (WELL - 2) - 0.75)}" y="3" width="1.5" height="16" fill="${WHERE}"/>`
-      b += well(x, week.percentUsed / 100, paint.color, pace)
-      x += WELL + 6
-      after(`${Math.round(week.percentUsed)}%`, { bold: true })
-      if (dev !== null) after(signed(dev), {}, 6)
-      if (paint.mark) after(paint.mark, { fill: paint.color, bold: true }, 6)
-    }
-    if (flags && !flagFirst) after(`⚑${flags}`, { fill: FLAG, bold: true }, drawn ? 14 : 0)
-    return { b, x, drawn }
+    y += LIMIT_ROW
   }
-  // Last first. Only when the row as drawn ends past the Svg's width, and there
-  // is something for the flag to move ahead of, does it go to the front.
-  let row = layout(false)
-  if (flags && row.drawn && row.x > cols * CELL_PX) row = layout(true)
-  return row.drawn || flags ? svgDoc(cols * CELL_PX, BAND_H, row.b) : ''
+  const pace = (share: number): string => `<rect x="${r1(LIMIT_X + 1 + share * (LW - 2) - 0.75)}" y="${y + 3}" width="1.5" height="16" fill="${WHERE}"/>`
+  const warn = (mark: string, color: string): Said[] => (mark ? [{ s: mark, fill: color, bold: true, gap: 6 }] : [])
+  if (context) {
+    const window = context.window
+    const sized = typeof window === 'number' && Number.isFinite(window) && window > 0
+    const finite = Number.isFinite(context.at)
+    const paint = sized ? ctxWindowPaint(context.tokens, window as number) : ctxPaint(context.tokens, context.at)
+    const whole = sized ? (window as number) : finite ? context.at : 0
+    const point = sized && finite && context.at < whole
+      ? `<rect x="${r1(LIMIT_X + 1 + (context.at / whole) * (LW - 2) - 1)}" y="${y + 2}" width="2" height="18" rx="1" fill="${WHERE}"/>`
+      : ''
+    meter('ctx', whole > 0 ? context.tokens / whole : null, paint.color, point, [
+      { s: kilo(context.tokens), bold: true },
+      ...(whole > 0 ? [{ s: `/${kilo(whole)}` }] : []),
+      ...warn(paint.mark, paint.color),
+    ])
+  }
+  const five = limitOf(limits, 'five_hour')
+  if (five) {
+    const paint = fivePaint(five.percentUsed)
+    const gone = elapsed(five, now, FIVE_HOURS)
+    meter('5h', five.percentUsed / 100, paint.color, gone === null ? '' : pace(gone), [{ s: `${Math.round(five.percentUsed)}%`, bold: true }, ...warn(paint.mark, paint.color)])
+  }
+  const week = limitOf(limits, 'seven_day')
+  if (week) {
+    const dev = deviation(week, now)
+    const paint = weekPaint(week.percentUsed, dev)
+    meter('7d', week.percentUsed / 100, paint.color, dev === null ? '' : pace(Math.max(0, Math.min(100, week.percentUsed - dev)) / 100), [
+      { s: `${Math.round(week.percentUsed)}%`, bold: true },
+      ...(dev === null ? [] : [{ s: signed(dev), gap: 6 }, ...warn(paint.mark, paint.color)]),
+    ])
+  }
+  return y ? svgDoc(W, rowsOf(y) * ROW_PX, b) : ''
 }
 
 // The Pane's width in px: one cell is CELL_PX.
@@ -913,10 +758,12 @@ export type Part = { rows: Row[] } | { source: string; alt: string; isInteractiv
 // The desktop Pane from the rows statusRows drew for the same input. The route rows, wherever they sit in the task block, and the clash become one Svg
 // each, whose alt is those rows' text. Where the engine has a Client (`client`), the heads, the agents, the
 // overview's counts and the foot's buttons are Svg too, those that take a press with their hits, and the spend
-// (`spend`, hooks/pane-agents.ts spendCats) is drawn above the overview's foot and the agents tab's lists. A
-// drawing with nothing in it, or one over SVG_MAX, stays rows.
+// (`spend`, hooks/pane-agents.ts spendCats) is drawn above the overview's foot and the agents tab's lists, or in
+// the overview's spend block where statusRows drew one. A drawing with nothing in it, or one over SVG_MAX, stays rows.
 // more.mark (hooks/pane.ts) draws the target under the pointer and the one held down; absent, none is.
-export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark } = {}): Part[] {
+// more.gate is the pending file's until and at (hooks/pane.ts), more.context and more.limits the engine's own
+// readings: the overview's gate row and meters are drawn from them, the rows statusRows drew being their alt.
+export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[] } = {}): Part[] {
   const parts: Part[] = []
   const { entry, now, cols, lang } = input
   const client = !!more.client
@@ -967,11 +814,33 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     keep(lead)
     if (!body.length) continue
     const name = body[0].block
+    const spendTop = (total: string): void => {
+      parts.push({ source: headSvg({ label: say(lang, 'spend.head'), count: total, ink: WHERE, rail: WHERE, folded: null, flag: false }, cols), alt: `${say(lang, 'spend.head')} ${total}` })
+    }
+    // F12: the overview has a spend block of its own; its fold head, where it has one, stays the press, and the
+    // spend is drawn only while it is open.
+    if (name === 'spend' && entry) {
+      spent = true
+      let open = body
+      if (body[0].segs[1]?.press === 'fold') {
+        if (!head(body[0], true)) keep([body[0]])
+        open = body.slice(1)
+      }
+      if (!open.length) continue
+      if (!cats) {
+        keep(open)
+        continue
+      }
+      const s = spendSvg(cats, cols, lang)
+      if (open === body) spendTop(s.head)
+      parts.push({ source: s.source, alt: s.alt })
+      continue
+    }
     if (!spent && cats && spendBefore.includes(name)) {
       spent = true
       const s = spendSvg(cats, cols, lang)
-      const top = headSvg({ label: say(lang, 'spend.head'), count: s.head, ink: WHERE, rail: WHERE, folded: null, flag: false }, cols)
-      parts.push({ source: top, alt: `${say(lang, 'spend.head')} ${s.head}` }, { source: s.source, alt: s.alt })
+      spendTop(s.head)
+      parts.push({ source: s.source, alt: s.alt })
       keep([{ block: 'spend', segs: [] }])
     }
     if (!entry) {
@@ -999,7 +868,11 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       for (const r of rest.slice(0, from)) if (!head(r, false)) keep([r])
       draw(routeSvg(entry, now, cols, lang), rest.slice(from, to))
       for (const r of rest.slice(to)) if (!head(r, false)) keep([r])
-    } else if (name === 'clash') draw(clashSvg(entry, input.others, now, cols), rest)
+    } else if (name === 'gate' && more.gate) {
+      draw(gateSvg(more.gate, now, cols, lang), rest.slice(0, 1))
+      keep(rest.slice(1))
+    } else if (name === 'limits') draw(limitsSvg(more.context ?? null, more.limits ?? [], now, cols), rest)
+    else if (name === 'clash') draw(clashSvg(entry, input.others, now, cols), rest)
     else if (name === 'agents' && client) draw(agentsSvg(rest, cols), rest)
     else if (name === 'summary' && client) {
       const c = cardsSvg(cardsOf(input), cols, lang, more.mark)
