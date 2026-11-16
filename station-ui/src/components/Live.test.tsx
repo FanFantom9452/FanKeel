@@ -1,9 +1,13 @@
 import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Live } from './Live';
 import type { LiveSession } from '@/lib/live';
+import { act, waitFor } from '@testing-library/react';
+import { postForm } from '@/lib/fetch';
+vi.mock('@/lib/fetch', () => ({ postForm: vi.fn() }));
+const post = vi.mocked(postForm);
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Live.css'), 'utf8');
 const NOW = new Date(2026, 10, 17, 10, 0).getTime();
@@ -169,5 +173,72 @@ describe('Live (F2)', () => {
     expect(coarse).toMatch(/\{[^}]*min-block-size: 44px/);
     const { container } = draw([S({ id: 'wwwwwwww-1', gateAt: NOW - 60e3 })]);
     expect(container.querySelector('[data-action="open-gate"]')?.className).toContain('pointer-coarse:h-11');
+  });
+});
+describe('Live clear (F2)', () => {
+  const STALE = S({ id: 'ssssssss-1', task: '舊任務', state: 'stale', root: 'F:/r' });
+  beforeEach(() => post.mockReset());
+  it('clear posts the row, then the row is gone, the status says so and the page reloads', async () => {
+    post.mockResolvedValueOnce({ ok: true, data: '{"ok":true}' });
+    const { container, props } = draw([STALE]);
+    const said = () => container.querySelector('[data-clear-said]')!;
+    expect(said().getAttribute('role')).toBe('status');
+    expect(said().className).toBe('sr-only');
+    const btn = container.querySelector('[data-action="clear"]')!;
+    expect(btn.querySelector('svg')).not.toBeNull();
+    expect(btn.textContent).toBe('清除「舊任務」');
+    await act(async () => { fireEvent.click(btn); });
+    expect(post).toHaveBeenCalledWith('/clear', { root: 'F:/r', id: 'ssssssss-1', nonce: 'n1' });
+    await waitFor(() => expect(rows(container, 'live-stop')).toHaveLength(0));
+    expect(said().textContent).toBe('已清除「舊任務」。它不會再出現在這裡，全部清單裡仍查得到。');
+    expect(said().className).not.toContain('sr-only');
+    expect(props.reload).toHaveBeenCalled();
+  });
+  it('while a clear is out the button says 清除中…, busy and disabled; a forced one says 強制清除中…', async () => {
+    let done!: (v: Awaited<ReturnType<typeof postForm>>) => void;
+    post.mockImplementationOnce(() => new Promise((r) => { done = r; }));
+    const { container } = draw([STALE]);
+    fireEvent.click(container.querySelector('[data-action="clear"]')!);
+    const btn = container.querySelector('[data-action="clear"]') as HTMLButtonElement;
+    expect(btn.textContent).toBe('清除中…「舊任務」');
+    expect(btn.querySelector('svg')).toBeNull();
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-busy')).toBe('true');
+    await act(async () => { done({ ok: false, status: 409, why: '{"ok":false,"why":"not cleared: recent"}' }); });
+    expect(btn.disabled).toBe(false);
+    expect(btn.textContent).toBe('清除「舊任務」');
+    post.mockImplementationOnce(() => new Promise((r) => { done = r; }));
+    fireEvent.click(container.querySelector('[data-action="clear-force"]')!);
+    const force = container.querySelector('[data-action="clear-force"]') as HTMLButtonElement;
+    expect(force.textContent).toBe('強制清除中…「舊任務」');
+    expect(force.disabled).toBe(true);
+    expect(force.getAttribute('aria-busy')).toBe('true');
+    expect(btn.disabled).toBe(true);
+    await act(async () => { done({ ok: true, data: '{"ok":true}' }); });
+  });
+  it('a refusal says why and offers 強制清除, which posts force=1', async () => {
+    post.mockResolvedValueOnce({ ok: false, status: 409, why: '{"ok":false,"why":"not cleared: recent (last seen 3m ago; tick force)"}' });
+    const { container } = draw([STALE]);
+    await act(async () => { fireEvent.click(container.querySelector('[data-action="clear"]')!); });
+    const alert = await waitFor(() => container.querySelector('[data-block="live-stop"] [role="alert"]')!);
+    expect(alert.textContent).toContain('沒清掉「舊任務」：not cleared: recent');
+    expect(alert.textContent).toContain('這只拿掉登記，不會關掉程序');
+    expect(alert.closest('tr')?.className).toBe('lv-err-row');
+    expect(rows(container, 'live-stop')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('data-action')).toBe('clear-force');
+    post.mockResolvedValueOnce({ ok: true, data: '{"ok":true}' });
+    await act(async () => { fireEvent.click(container.querySelector('[data-action="clear-force"]')!); });
+    expect(post).toHaveBeenLastCalledWith('/clear', { root: 'F:/r', id: 'ssssssss-1', nonce: 'n1', force: '1' });
+    await waitFor(() => expect(rows(container, 'live-stop')).toHaveLength(0));
+    expect(container.querySelector('[data-block="live-stop"] [role="alert"]')).toBeNull();
+  });
+  it('a lost station says so and offers no force', async () => {
+    post.mockResolvedValueOnce({ ok: false, status: 0, why: 'network' });
+    const { container } = draw([STALE]);
+    await act(async () => { fireEvent.click(container.querySelector('[data-action="clear"]')!); });
+    const alert = await waitFor(() => container.querySelector('[data-block="live-stop"] [role="alert"]')!);
+    expect(alert.textContent).toContain('連不上 station serve');
+    expect(container.querySelector('[data-action="clear-force"]')).toBeNull();
+    expect(rows(container, 'live-stop')).toHaveLength(1);
   });
 });

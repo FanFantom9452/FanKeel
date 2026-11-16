@@ -3,12 +3,13 @@
 // hover 預覽改成一直顯示在列上；子 agent 收在每列底下可展開；清除被拒時才給「強制清除」（Task 3）。
 import { useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { ArrowRight, Check, ChevronRight, CircleAlert, Hourglass, Smartphone, User } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, CircleAlert, Hourglass, Smartphone, Trash2, User } from 'lucide-react';
 import { BlockState, Missing } from '@/components/BlockState';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { postForm } from '@/lib/fetch';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
-import { accounts, acctNames, agentsOf, ago, byGate, byLast, clock, costOf, dur, entries, groupsOf, idOf, interceptsOf, lastOf, ms, pageOf, places, stamp, unregOf, usdText } from '@/lib/live';
+import { accounts, acctNames, agentsOf, ago, byGate, byLast, clock, costOf, dur, entries, groupsOf, idOf, interceptsOf, lastOf, ms, pageOf, places, stamp, unregOf, usdText, whyOf } from '@/lib/live';
 import type { Kind, LiveSession, Unreg } from '@/lib/live';
 import './Live.css';
 const TITLE = { wait: '等你回答', run: '正在跑', stop: '可能停了', unreg: '未登記' } as const;
@@ -231,10 +232,68 @@ function UnregTable({ list, c }: { list: Unreg[]; c: Ctx }) {
     </div>
   );
 }
-export function Live({ data, load, now }: PageProps) {
+type Refusal = { why: string; force: boolean };
+// 清除：按下就 busy；成功就把列拿掉、念一句、叫頁面重讀；409 說原因並給「強制清除」（這只拿掉登記，不會關掉程序）。
+function useClear(nonce: string, reload: () => void) {
+  const [busy, setBusy] = useState<Record<string, 'clear' | 'force'>>({});
+  const [gone, setGone] = useState<Set<string>>(() => new Set());
+  const [refused, setRefused] = useState<Record<string, Refusal>>({});
+  const [said, setSaid] = useState('');
+  const drop = <T,>(m: Record<string, T>, id: string) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
+  async function run(s: LiveSession, force: boolean) {
+    setBusy((b) => ({ ...b, [s.id]: force ? 'force' : 'clear' }));
+    const fields: Record<string, string> = { root: s.root, id: s.id, nonce };
+    if (force) fields.force = '1';
+    const got = await postForm('/clear', fields);
+    setBusy((b) => drop(b, s.id));
+    if (got.ok) {
+      setGone((g) => new Set(g).add(s.id));
+      setRefused((r) => drop(r, s.id));
+      setSaid(`已清除「${nameOf(s)}」。它不會再出現在這裡，全部清單裡仍查得到。`);
+      reload();
+      return;
+    }
+    const why = got.status === 0 ? '連不上 station serve；確認它還在跑再試一次' : whyOf(got.why);
+    setRefused((r) => ({ ...r, [s.id]: { why, force: got.status === 409 } }));
+  }
+  return { busy, gone, refused, said, run };
+}
+function ClearCell({ s, k }: { s: LiveSession; k: ReturnType<typeof useClear> }) {
+  const busy = k.busy[s.id] === 'clear';
+  return (
+    <Button variant="outline" size="sm" data-action="clear" disabled={Boolean(k.busy[s.id])} aria-busy={busy || undefined} onClick={() => void k.run(s, false)}>
+      {!busy && <Trash2 aria-hidden="true" />}{busy ? '清除中…' : '清除'}<span className="sr-only">「{nameOf(s)}」</span>
+    </Button>
+  );
+}
+function Refused({ s, k }: { s: LiveSession; k: ReturnType<typeof useClear> }) {
+  const r = k.refused[s.id];
+  if (!r) return null;
+  const busy = k.busy[s.id] === 'force';
+  return (
+    <tr className="lv-err-row">
+      <td colSpan={6}>
+        <div role="alert" className="flex flex-wrap items-start gap-2 rounded-lg border border-destructive/40 p-4 text-sm">
+          <CircleAlert className="lv-ic mt-1 text-destructive" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p><b>沒清掉「{nameOf(s)}」：{r.why}</b></p>
+            {r.force && <p className="text-muted-foreground">fankeel 看它像還在用，所以沒拿掉。確定那個視窗已經不用了，就強制清除；這只拿掉登記，不會關掉程序。</p>}
+          </div>
+          {r.force && (
+            <Button variant="outline" size="sm" data-action="clear-force" autoFocus disabled={Boolean(k.busy[s.id])} aria-busy={busy || undefined} onClick={() => void k.run(s, true)}>
+              {busy ? '強制清除中…' : '強制清除'}<span className="sr-only">「{nameOf(s)}」</span>
+            </Button>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+export function Live({ data, load, now, reload }: PageProps) {
   const [pick, setPick] = useState('');
+  const k = useClear(typeof data?.nonce === 'string' ? data.nonce : '', reload);
   const sessions = (data?.sessions ?? []) as LiveSession[];
-  const g = groupsOf(sessions);
+  const g = groupsOf(sessions.filter((x) => !k.gone.has(x.id)));
   const un = unregOf(data);
   const open = [...g.wait, ...g.run, ...g.stop, ...un];
   const badges = open.some((x) => x.accountId);
@@ -250,8 +309,8 @@ export function Live({ data, load, now }: PageProps) {
         <a href={hrefOf('gate', x.id)} data-action="open-gate" className={buttonVariants({ variant: first ? 'default' : 'outline', size: 'sm' })}>
           去回答<span className="sr-only">「{nameOf(x)}」的關卡</span>
         </a>
-      ) : null,
-    after: (x, kind) => (kind === 'run' ? <Under s={x} c={c} /> : null),
+      ) : kind === 'stop' ? <ClearCell s={x} k={k} /> : null,
+    after: (x, kind) => (kind === 'run' ? <Under s={x} c={c} /> : kind === 'stop' ? <Refused s={x} k={k} /> : null),
   };
   const total = open.length;
   return (
@@ -304,6 +363,7 @@ export function Live({ data, load, now }: PageProps) {
       {(['run', 'stop'] as const).map((kind) => (
         <section key={kind} className="lv-sec" data-block={'live-' + kind} aria-labelledby={'h-' + kind}>
           <Head kind={kind} n={(kind === 'run' ? r : s).length}><span className="lv-sec-note text-muted-foreground">{NOTE[kind]}</span></Head>
+          {kind === 'stop' && <p role="status" data-clear-said className={k.said ? 'text-sm text-muted-foreground' : 'sr-only'}>{k.said}</p>}
           <BlockState load={load} empty={false} emptyText={EMPTY[kind]}><Table list={kind === 'run' ? r : s} kind={kind} c={c} /></BlockState>
         </section>
       ))}
