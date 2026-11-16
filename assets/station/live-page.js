@@ -67,6 +67,13 @@
         'lv.icRetry': 'Read the log again',
         'lv.icRetrying': 'Reading again…',
         'lv.icOff': 'serve has stopped; reconnect to read again',
+        'lv.waitOn': 'Waiting on',
+        'lv.waitWhyAt': '({why}, since {t})',
+        'lv.waitWhy': '({why})',
+        'lv.waitAt': '(since {t})',
+        'lv.waitedBy': '{n} session(s) waiting on you',
+        'lv.waitMore': '{n} more waiting',
+        'lv.waitJump': 'Go to {task}',
     };
     function loc(key, zh, vars) {
         var I = w && w.FK_I18N;
@@ -273,6 +280,55 @@
                     + '<span class="sa-for">' + k.mins(now - a.startedAt) + '</span></div>';
             }).join('') + '</div>';
     }
+    // station-102 (neighbour-notify design §D; mockup blocks wait-mark and
+    // waited-mark): one line under a running row, beside live-subagents. The
+    // waiter says whom it waits on, why and since when; the one waited on says
+    // how many, and names the first two from the same sessions. A broken wait
+    // never reaches here: lib/station.js reads it through registry.waitersOn,
+    // which drops a wait.js that has gone.
+    var HOURGLASS = '<svg class="ico sx-wl-i" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"'
+        + ' stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/>'
+        + '<path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>';
+    var WUSER = '<svg class="ico sx-wl-i" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"'
+        + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>';
+    function id8(id) { return String(id || '').slice(0, 8); }
+    function jumpLink(id, label) {
+        return '<a class="sx-wl-to" href="#row-' + esc(id8(id)) + '" data-action="jump-waited" title="' + esc(label) + '"'
+            + ' aria-label="' + esc(loc('lv.waitJump', '跳到 {task}', { task: label })) + '">' + esc(label) + '</a>';
+    }
+    function waitMark(s) {
+        var w = s.waiting;
+        if (!w || !w.session) return '';
+        var to = w.task || id8(w.session), at = ms(w.since), t = isFinite(at) ? when(at).slice(6) : '';
+        var why = w.why ? (t ? loc('lv.waitWhyAt', '（{why}，{t} 起）', { why: w.why, t: t }) : loc('lv.waitWhy', '（{why}）', { why: w.why }))
+            : t ? loc('lv.waitAt', '（{t} 起）', { t: t }) : '';
+        return '<div class="lane-subs sx-subs sx-wl" data-block="wait-mark"><div class="sa-h">' + HOURGLASS + '<b>' + esc(loc('lv.waitOn', '等')) + '</b>'
+            + jumpLink(w.session, to) + (why ? '<span class="sx-wl-why" title="' + esc(why) + '">' + esc(why) + '</span>' : '') + '</div></div>';
+    }
+    function waitedMark(s, o) {
+        var n = s.waitedBy || 0;
+        if (!n) return '';
+        var id = String(s.id), list = (o.all || []).filter(function (x) { return x.waiting && x.waiting.session === id; });
+        var shown = list.slice(0, 2), rest = list.length - shown.length;
+        return '<div class="lane-subs sx-subs sx-wl" data-block="waited-mark"><div class="sa-h">' + WUSER
+            + '<b>' + esc(loc('lv.waitedBy', '有 {n} 個 session 在等你', { n: n })) + '</b>'
+            + (shown.length ? '<span class="sx-wl-list">' + shown.map(function (x) { return jumpLink(x.id, x.task || id8(x.id)); }).join('')
+                + (rest > 0 ? '<span class="more" title="' + esc(loc('lv.waitMore', '另 {n} 個在等', { n: rest })) + '">+' + rest + '</span>' : '') + '</span>' : '')
+            + '</div></div>';
+    }
+    // A mark's link: scroll to the other row and focus it without touching
+    // location.hash — #row-… is no route, and the router would redraw. A row
+    // not on the page (the one waited on may sit under 可能停了) moves nothing.
+    function jump(a, e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        var id = String(a.getAttribute('href') || '').replace(/^#/, '');
+        var box = id && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
+        if (!box) return;
+        var link = typeof box.querySelector === 'function' ? box.querySelector('a.sxr') : null;
+        if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'center' });
+        if (link && typeof link.focus === 'function') link.focus({ preventScroll: true });
+        if (box.classList) { box.classList.remove('sx-land'); void box.offsetWidth; box.classList.add('sx-land'); }
+    }
     function row(s, kind, o) {
         var k = kit(), id8 = esc(String(s.id).slice(0, 8)), c = k.cost(s);
         var a = '<a class="hm-lv sxr' + (kind === 'stop' ? ' gone' : '') + '" href="' + esc(k.sessionHash(s.id)) + '" aria-describedby="pk-' + id8 + '">'
@@ -285,8 +341,9 @@
             + '<div class="sx-pk" id="pk-' + id8 + '" role="tooltip">' + peek(s) + '</div></a>';
         // The clear control sits beside the link, never inside it: a form in an <a> is invalid and a click would follow the link.
         if (kind === 'stop') return o.clear ? '<div class="lv-row">' + a + '<div class="lv-row-clear">' + o.clear(s) + '</div></div>' : a;
-        var sub = subs(s, o.now);
-        return sub ? '<div class="sx-wsubs">' + a + sub + '</div>' : a;
+        var marks = waitMark(s) + waitedMark(s, o), sub = subs(s, o.now) + marks;
+        // Only a row with a mark carries an id: it is what a mark on the other row jumps to.
+        return sub ? '<div class="sx-wsubs"' + (marks ? ' id="row-' + id8 + '"' : '') + '>' + a + sub + '</div>' : a;
     }
     // Which fold is open, by group, so the poll's redraw keeps it open.
     var openUn = {}, bound = false;
@@ -296,6 +353,8 @@
         doc.addEventListener('click', function (e) {
             var t = e.target, sm = t && typeof t.closest === 'function' ? t.closest('summary[data-lv-sum]') : null;
             if (sm && sm.parentNode) openUn[sm.getAttribute('data-lv-sum')] = !sm.parentNode.open;
+            var jw = t && typeof t.closest === 'function' ? t.closest('[data-action="jump-waited"]') : null;
+            if (jw) { jump(jw, e); return; }
             var rb = t && typeof t.closest === 'function' ? t.closest('[data-ic-retry]') : null;
             if (rb) { retrying(rb); return; }
             // The 帳號 seg and 看全部帳號: pick, redraw, and keep the focus on what is picked.
@@ -432,7 +491,7 @@
         acct = pick;
         var keep = function (x) { return !pick || idOf(x) === pick; };
         var opt = { names: o.names || {}, now: isFinite(o.now) ? o.now : Date.now(), clear: o.clear, acctNames: names, badges: known,
-            gates: (S && S.gates) || {}, serve: Boolean(o.serve) };
+            gates: (S && S.gates) || {}, serve: Boolean(o.serve), all: all };
         return '<div class="sxp" data-block="live-page">'
             + '<div class="phead khead sxh" data-block="live-head"><nav class="subtabs" aria-label="Sessions">'
             + '<a href="#/live" aria-current="page">' + loc('lv.live', '進行中') + '<b class="kn">' + n + '</b></a>'
