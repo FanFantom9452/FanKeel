@@ -162,9 +162,9 @@ export type StatusInput = {
   opening?: boolean
   // F12: the context window, the five-hour and the seven-day window, each an integer percent used, 0 to 100
   // (ctx: the context window; five, seven: percentUsed), null where
-  // the engine gave no reading (hooks/pane.ts fills it); absent draws no limits block.
+  // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
   limits?: { ctx: number | null; five: number | null; seven: number | null }
-  // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts fills it).
+  // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts does not pass it yet; group P2 will fill it).
   // absent or null is no reading and draws no 遠端 mark.
   remote?: boolean | null
 }

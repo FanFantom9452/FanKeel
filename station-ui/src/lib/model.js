@@ -171,7 +171,7 @@ export function gateOf(sessions, id, now) {
   };
 }
 
-/** 側欄與 ⌘K 的頁面；href 是 route.ts hrefOf(key) 寫的 hash（route.test.ts 核對），不再連到舊 /#/。
+/** ⌘K 的頁面；href 是 route.ts hrefOf(key) 寫的 hash（Shell.test.tsx 的 "PAGES" describe 核對 href === hrefOf(key)），不再連到舊 /#/。
  * 這個檔由 Node 直接 import（tests/station-v2-model.test.js），所以 PageKey 只在 JSDoc 裡引用。
  * @type {{ key: import('./route').PageKey, label: string, href: string }[]} */
 export const PAGES = [
