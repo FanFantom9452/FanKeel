@@ -420,7 +420,10 @@ same nineteen version files and conflict on every one of them.
 leaves a record. It refuses unless the land-log shows the `merge` step done, then
 runs the suite in the main checkout — the `--command` it is given, otherwise the
 daily tier of `.fankeel/suite.json`, otherwise the `test` script in
-`package.json` — and writes a `test` line to the task's land-log, red or green.
+`package.json` — and writes a `test` line to the task's land-log once the suite
+has run, red or green. When no test command can be found (no `--command`, no
+daily tier, no `test` script) or `suite.json` is invalid, it prints
+`land.js: <error> — land.lock kept`, exits 1 and writes no `test` line.
 Green prints `land.js: released land.lock — suite green at <sha8> in <main>` and
 lets `.fankeel/land.lock` go. Red prints
 `land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`
