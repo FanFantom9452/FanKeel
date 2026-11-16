@@ -141,18 +141,17 @@ function Head({ waiting, running, stopped, load, pick, onPick }: Pick<Props, 'wa
     // 未登記的 session 不在 App 交進來的資料裡：寫缺值，不寫 0。
     [null, '個未登記'],
   ];
-  const shown = parts.filter(([n]) => n !== 0);
   const accounts = accountsOf(waiting);
   const total = accounts.reduce((n, a) => n + a.n, 0);
   return (
     <div data-block="home-head" className="flex flex-wrap items-end gap-x-8 gap-y-4">
       <p className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
-        {shown.map(([n, word], i): ReactNode[] => [
+        {parts.map(([n, word], i): ReactNode[] => [
           i > 0 && <span key={'d' + i} aria-hidden="true">·</span>,
           <span key={word}><b className="font-semibold tabular-nums text-foreground">{n ?? <Missing />}</b> {word}</span>,
         ])}
       </p>
-      {accounts.length >= 2 && (
+      {accounts.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span id="hm-acf-l" className="text-muted-foreground">帳號</span>
           <div role="group" aria-labelledby="hm-acf-l" className="flex flex-wrap gap-2">

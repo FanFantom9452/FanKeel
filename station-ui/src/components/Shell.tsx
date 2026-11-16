@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { footerOf } from '@/lib/model.js';
 import type { Footer, RunningRow, WaitingCard } from '@/lib/model.js';
 import { readAtLabel } from '@/lib/poll.js';
 import type { Load } from '@/lib/poll.js';
@@ -99,9 +100,10 @@ function OpenSessions({ waiting, running, onOpenGate }: Pick<Props, 'waiting' | 
   );
 }
 
-// mockup.html 的 shell-footer；App 沒交進來的事實寫缺值，不編數字。
+// mockup.html 的 shell-footer；App 沒交 footer 就讀 window.STATION，兩邊都沒有的事實寫缺值，不編數字。
 function ShellFooter({ footer, load }: { footer?: Footer; load: Load }) {
-  const f = footer ?? null;
+  const station = typeof window === 'undefined' ? undefined : (window as { STATION?: unknown }).STATION;
+  const f = footer ?? (station === undefined ? null : footerOf(station));
   const v = (x: string | number | null | undefined) => (x === null || x === undefined ? <Missing /> : <span className="tabular-nums">{x}</span>);
   return (
     <footer data-block="shell-footer" className="flex flex-wrap gap-x-4 gap-y-1 border-t p-4 text-xs text-muted-foreground md:px-8">

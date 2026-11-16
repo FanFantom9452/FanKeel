@@ -133,13 +133,20 @@ describe('Home', () => {
       expect(heights).toEqual(['loading:' + want, 'error:' + want, 'empty:' + want]);
     }
   });
-  it('the head counts what waits, runs and may have stopped, a dash for 未登記 it cannot count, and none of 0', () => {
+  it('the head counts what waits, runs and may have stopped, a dash for 未登記 it cannot count, and 0 as 0', () => {
     const { container, unmount } = draw();
     const head = container.querySelector('[data-block="home-head"]')!;
     expect(head.querySelector('p')!.textContent).toBe('2 個關卡等你·1 個在跑·2 個可能停了·— 個未登記');
     unmount();
     const none = draw({ running: [], stopped: { count: 0, last: null } }).container.querySelector('[data-block="home-head"] p')!;
-    expect(none.textContent).toBe('2 個關卡等你·— 個未登記');
+    expect(none.textContent).toBe('2 個關卡等你·0 個在跑·0 個可能停了·— 個未登記');
+  });
+  it('with nothing waiting the head still counts, 0 等你 and the running ones, but lists no running row', () => {
+    const { container } = draw({ waiting: [] });
+    expect(container.querySelector('[data-block="home-head"] p')!.textContent).toBe('0 個關卡等你·1 個在跑·2 個可能停了·— 個未登記');
+    expect(container.querySelector('[data-state="empty"]')).not.toBeNull();
+    expect(container.querySelector('[data-block="home-running"]')).toBeNull();
+    expect(container.querySelector('a[href="#/s/dddddddd-4"]')).toBeNull();
   });
   it('before the first read every count in the head is a dash, not 0', () => {
     const { container } = draw({ waiting: [], load: { loading: true, hasData: false, error: null, readAt: null } });
@@ -162,9 +169,14 @@ describe('Home', () => {
     fireEvent.click(buttons[0]);
     expect(tasks()).toEqual(['任務 0', '任務 1', '任務 2']);
   });
-  it('one account, or cards with none, draw no account filter', () => {
+  it('one account still draws the filter, 全部 and that account, pressed on 全部; cards with none draw no filter', () => {
     const { container, unmount } = draw({ waiting: [{ ...card(0), account: '1e4feb89' }, { ...card(1), account: '1e4feb89' }] });
-    expect(container.querySelector('[data-block="home-head"] [role="group"]')).toBeNull();
+    const group = within(container.querySelector('[data-block="home-head"]') as HTMLElement).getByRole('group', { name: '帳號' });
+    const buttons = within(group).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['全部 2', '1e4feb89 2']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    fireEvent.click(buttons[1]);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     unmount();
     expect(draw().container.querySelector('[data-block="home-head"] [role="group"]')).toBeNull();
   });

@@ -215,6 +215,20 @@ describe('Shell footer', () => {
       'fankeel —', '掃描於 —', '價目表 —', '每 3 秒重讀一次，最後一次 09:05:07', '— 個 registry', '— sessions', 'config dir —']);
     expect(foot().querySelectorAll('[aria-label="沒有資料"]')).toHaveLength(6);
   });
+  it('with no footer prop it reads the facts off window.STATION, and a footer prop still wins', () => {
+    const w = window as unknown as { STATION?: unknown };
+    w.STATION = { fankeel: '0.235.0', generatedAt: new Date(2026, 10, 17, 1, 22).getTime(), pricesVerified: '2026-11-04', projects: [{}], sessions: [{}, {}], configDir: 'C:/Users/u/.claude' };
+    try {
+      draw();
+      expect([...foot().children].map((c) => c.textContent)).toEqual([
+        'fankeel 0.235.0', '掃描於 2026-11-17 01:22', '價目表 2026-11-04', '每 3 秒重讀一次，最後一次 09:05:07', '1 個 registry', '2 sessions', 'config dir .claude']);
+      cleanup();
+      draw({ footer: F });
+      expect(foot().textContent).toContain('fankeel 0.234.0');
+    } finally {
+      delete w.STATION;
+    }
+  });
   it('before the first read the last read says so', () => {
     draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
     expect(foot().textContent).toContain('最後一次 還沒讀到過');
