@@ -470,7 +470,17 @@ test('dispatch.inflight is a whole number from 1 to 20 or unlimited, 8 by defaul
     for (const bad of ['0', '21', 'x', '1.5', 'Unlimited']) assert.match(profile.parseValue('dispatch.inflight', bad).error, /dispatch.inflight is a whole number from 1 to 20, or unlimited/, bad);
     assert.equal(profile.inflightOf({}), 8);
     assert.equal(profile.inflightOf({ 'dispatch.inflight': 4 }), 4);
-    assert.equal(profile.inflightOf({ 'dispatch.inflight': 'unlimited' }), Infinity);
+    assert.equal(profile.inflightOf({ 'dispatch.inflight': 'unlimited' }), 19);
+    assert.equal(profile.inflightOf({ 'dispatch.inflight': 20 }), 19);
+    assert.equal(profile.inflightOf({ 'dispatch.inflight': '20' }), 19);
+    const prior = process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS;
+    process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS = '30';
+    try {
+        assert.equal(profile.inflightOf({ 'dispatch.inflight': 'unlimited' }), 29);
+        assert.equal(profile.inflightOf({ 'dispatch.inflight': 4 }), 4);
+    } finally {
+        if (prior === undefined) delete process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS; else process.env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS = prior;
+    }
     assert.equal(profile.read(dir(), null).values['dispatch.inflight'], 8);
     assert.ok(profile.WIZARD_KEYS['dispatch.inflight'], 'the wizard still gets the key, as a slider');
 });
