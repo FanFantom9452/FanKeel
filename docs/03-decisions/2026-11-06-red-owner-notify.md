@@ -14,7 +14,7 @@ last_verified: 2026-11-06
 - registry entry 多一個 `host` 欄位：`lib/live.js` 的 `liveHostId()` 讀 `CLAUDE_CODE_HOST_SESSION_ID`，必須以 `local_` 開頭。寫入點有三個，`hooks/inject.js` 建 entry、`task.js start`、`task.js adopt`，都和 `configDir` 並排寫。
 - `redOwners` 整個失敗區塊都掃，不只看 stack：斷言類失敗時，被測的檔只出現在 `error:` 的差異行與 `actual:` 區塊，stack 裡只有測試檔和 `node:` 框架。Windows 絕對路徑、`file:///` 路徑都正規化成 claims 的形狀。自己、stale 的、行程已死的 entry 不算。
 - owner 行接在結果行之前，最後一行維持原狀，因為 verify 引用的是最後一行。
-- 「通知鄰座」只送一則 SendMessage，`to` 就是 owner 行的 host；內容是測試名稱、path:line 和錯誤訊息。沒有 host 時用 `list_sessions` 依 cwd 或 title 找，找不到就請使用者轉告。`next` 設成 `等 <id8>（wait.js --for 已在背景）後重跑 suite`，並在背景跑 `wait.js --for <id8>`，它的退出就是叫醒（docs/90-agent/plans/2026-11-13-neighbour-waiter-design.md §5）。invariant 1 不變：絕不替鄰座改它的檔。
+- 「通知鄰座」只送一則 SendMessage，`to` 就是 owner 行的 host；內容是測試名稱、path:line 和錯誤訊息。沒有 host 時用 `list_sessions` 依 cwd 或 title 找，找不到就請使用者轉告。`next` 設成 `等 <id8>（wait.js --for 已在背景）後重跑 suite`，並在背景跑 `wait.js --for <id8>`，它的退出就是叫醒（docs/90-agent/plans/2026-11-13-neighbour-waiter-design.md §5）。invariant 1 不變：絕不替鄰座改它的檔。（11-16 起 `next` 改寫 `等 <id8>：<why>`，見 [neighbour-notify](2026-11-16-neighbour-notify.md)）
 
 ## 為什麼
 

@@ -97,7 +97,7 @@ test('land ends with who waits on it', () => {
     seed(dir, WAITER, waitingOnMine());
     const out = task(dir, ['land', 'keep', '--session', MINE]);
     assert.match(out, /^fankeel — land: keep/);
-    assert.match(out, /\n有 1 個 session 在等你：bbbbbbbb red on main\s*$/);
+    assert.match(out, /\n有 1 個 session 在等你：bbbbbbbb red on main\nnotify: bbbbbbbb 沒有 host — 它的 wait\.js 會自己醒\s*$/);
 });
 
 // A pid no JSON value converts to a number makes waitersOn throw: the one way

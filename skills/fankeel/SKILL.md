@@ -3,7 +3,7 @@ name: fankeel
 description: Task registry and development discipline for long-running projects. Use for /fankeel, starting or pausing a task, asking what this or another session is working on, moving to the next stage, or the station — "show all sessions", "which sessions are still open", "clean up old sessions", "監控站". Runs a task through a route it picks from survey, design, plan, build, verify, audit and land, and warns — optionally blocks — when another live session shares your files.
 version: 0.231.0
 status: current
-last_verified: 2026-11-13
+last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/registry.js, lib/live.js, scripts/task.js, lib/guard.js, docs/90-agent/reference/collisions.md, docs/90-agent/reference/registry.md, docs/90-agent/reference/station.md, docs/90-agent/reference/statusline.md
 ---
 
@@ -186,7 +186,7 @@ The shape is the same every time, so it can be recognised without being read:
 | question | `This -> Next \| project : task，<決定>？` | ~40 characters after it, 20 if CJK |
 | option 1 | `Go to <Next>` — the next stage with only its first letter capital, `Back to <Stage>` sending work back, or `Wrap up — 收工` at the route's end. **Its description is where the approval happens**: say what accepting it accepts. `hooks/gate.js` refuses a gate without it. | ≤100 字 |
 | option 2 | `Stay in <Stage>` or `Back to <Stage>`; on the plan gate whose option one is the handover label, another handover label. It names the decision still open, never unfinished work. **With nothing open it says so**: inventing one makes the gate a treadmill. | ≤100 字 |
-| option 3 | pause. The description says what `next` will be set to. | ≤100 字 |
+| option 3 | pause. The description says what `next` will be set to; on a neighbour, `等 <id8>：<why>`, then run the `wait:` line it prints in the background. | ≤100 字 |
 
 Three is the floor, not a quota — which is why the rule says *at least*. Dropping
 the pause is how a gate stops being one, so nothing goes below three.
@@ -194,8 +194,7 @@ the pause is how a gate stops being one, so nothing goes below three.
 that genuinely has one. A busy or compacted stage gets one: hand off, offered
 whenever the `context:` line has appeared this stage — picking it runs
 `task.js next --handoff --from-gate`, which sets `next` and marks the entry handed off, then a new terminal and `/fankeel` → **Adopt**. Land's gate also carries 匯出並回顧 and 暫停 (fankeel-land). Nothing else ships a
-fourth; `survey` used to for a different reason, asking whether to read
-further, and that is dispatched now rather than asked.
+fourth.
 
 The lengths are there because "one line" was already the rule and a design stage
 still asked a 491-character question: a paragraph with no newline in it is one
@@ -417,7 +416,7 @@ Then ask, with these options and no others:
 | **Carry on** | This session already owns an active task. Nothing to write. |
 | **Start** | Ask for a one-line `task`. Pass `--project` only when the root holds more than one project — the registry root is a legitimate project, and a session opened inside one already implies it. Then `task.js start`. |
 | **Adopt** | When `task.js show` prints `handed off`, this is option one, its label naming the task (`Adopt：<task>`) — still a question, never adopted unasked. `task.js adopt <other-session-id>`, which copies the task over and stands the source down in one run. From a **stale** entry, offer it plainly. From a **live** one, confirm first with the other session named — that is exactly the case this registry exists to make visible. |
-| **Stand down** | `task.js down` (refuses while a live neighbour waits via `wait.js --for`; `--force` overrides). Ask first if any `notes` belong somewhere durable; they die with the task. |
+| **Stand down** | `task.js down` (refuses while a neighbour waits; `--force` overrides, then send each `notify:` line: SendMessage, else `mcp__ccd_session_mgmt__send_message`, else the user). Ask first if any `notes` belong somewhere durable; they die with the task. |
 | **Clear out** | `show --all` with ages, user picks, then `task.js clear <id>` per pick only; unlike `down`, `clear` prints no owner-addressed notes. |
 
 Every one of these ends by saying what changed and offering the next step. Do not

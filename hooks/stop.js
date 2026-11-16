@@ -10,6 +10,10 @@
 // writes a `by: 'stop'` stuck and lets the stop through
 // (docs/99-archive/2026-11-16-away-stuck-design.md §6).
 //
+// Before either: a `next` that waits on a live neighbour (`等 <id8>`, lib/stop.js
+// neighbourWait) with no `waitingFor` is refused once with the wait.js line
+// (docs/90-agent/plans/2026-11-16-neighbour-notify-design.md §A).
+//
 // Then the phone (docs/99-archive/2026-10-22-mobile-session-design.md §2):
 // every Stop of a registry session records the turn's reply and its
 // background_tasks; while the phone has attached the session, the hook holds
@@ -26,7 +30,8 @@
 const registry = require('../lib/registry.js');
 const phone = require('../lib/phone.js');
 const { profileFor } = require('../lib/profile.js');
-const { refusal, inHandover, nudgeStep, NUDGE_WHY } = require('../lib/stop.js');
+const { refusal, inHandover, nudgeStep, NUDGE_WHY, neighbourWait } = require('../lib/stop.js');
+const live = require('../lib/live.js');
 const { headAt } = require('../lib/guard.js');
 const { askReplyReason } = require('../lib/askreply.js');
 const fs = require('node:fs');
@@ -90,6 +95,17 @@ function main(raw) {
         if (!same) phone.append(root, sid, { role: 'assistant', text: reply, at: now });
         phone.writeBackground(root, sid, payload.background_tasks, now);
     } catch (e) { /* housekeeping */ }
+    // neighbour-notify §A: refused once, with the line to run in the background.
+    // stop_hook_active bounds it to one block, handed over or not.
+    if (payload.stop_hook_active !== true) {
+        let wait = null;
+        try { wait = neighbourWait(root, sid, mine, live.readLive(live.liveConfigDir(), sid)); } catch (e) { process.stderr.write('fankeel stop: neighbour wait check failed: ' + (e && e.message) + '\n'); }
+        if (wait) {
+            process.stdout.write(JSON.stringify({ decision: 'block', reason: wait }));
+            intercept('neighbour-wait', 'block', { digest: wait });
+            return;
+        }
+    }
     if (inHandover(mine)) {
         let reason = null;
         try { reason = refusal(mine, payload.transcript_path, sid); } catch (e) { /* let it through */ }

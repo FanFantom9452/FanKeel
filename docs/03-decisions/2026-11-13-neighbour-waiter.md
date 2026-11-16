@@ -1,6 +1,6 @@
 ---
 status: decision
-last_verified: 2026-11-13
+last_verified: 2026-11-16
 ---
 
 # 等鄰座的 session 由 wait.js --for 叫醒，殭屍只在等待與顯示端判定（11-13）
@@ -27,3 +27,5 @@ last_verified: 2026-11-13
 - 在 `isLive` 加 TTL：照使用者在 survey 的要求重看過，因為上面兩個風險而沒做。
 - `--until-green` 旗標：被 `moved` 取代。
 - 讓 `readLive` 的自檢少失敗（`lib/live.js:127`，child-session 標記的終端找不到自己的 pid 檔）才是殭屍最常見的來源，留作後續。
+
+後續：[2026-11-16 neighbour-notify](2026-11-16-neighbour-notify.md) — 任何 gate 暫停等鄰座都登記 `waitingFor`，被等的一方 land 或 stand down 時印 `notify:` 行主動通知，`wait.js` 只認被等者的 commit。

@@ -126,6 +126,21 @@ a.sxr:focus-visible>.sx-pk{display:block;animation:sx-pk-in 0s both}
    indented past the glyph so it reads as the row's own. */
 .sx-wsubs>.sx-subs{margin:0 0 6px 34px;padding:6px 0 2px;border-top:1px dashed var(--grid)}
 .dlist>.sx-wsubs:first-child>.hm-lv{border-top:0}
+/* station-102 (mockup .fankeel/build/2026-11-16-neighbour-notify/mockup.html, blocks wait-mark and
+   waited-mark): who waits on whom, one line under the row beside live-subagents; a jump lands with one short tint. */
+.sx-wl .sa-h{align-items:center;min-width:0;white-space:nowrap;font-size:12px;padding-bottom:0}
+.sx-wl .sa-h>.sx-wl-i{width:13px;height:13px;flex:none;color:var(--muted)}
+.sx-wl .sa-h>b{flex:none}
+.sx-wl-to{padding:4px 0;flex:0 1 auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule2);text-underline-offset:3px;border-radius:4px}
+.sx-wl-to:hover{text-decoration-color:var(--keel-mid)}
+.sx-wl-to:focus-visible{outline:2px solid var(--keel);outline-offset:2px}
+.sx-wl-why{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sx-wl-list{display:flex;gap:10px;flex:1 1 0;min-width:0;overflow:hidden}
+.sx-wl-list .sx-wl-to{max-width:none}
+.sx-wl-list .more{flex:none;color:var(--muted)}
+.sx-wsubs.sx-land>.hm-lv{animation:sx-land .9s ease-out}
+@keyframes sx-land{from{background:color-mix(in srgb,var(--keel) 18%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.sx-wsubs.sx-land>.hm-lv{animation:none;background:color-mix(in srgb,var(--keel) 10%,transparent)}}
 
 .sx-subs .sa{grid-template-columns:minmax(0,196px) minmax(0,170px) minmax(0,1fr) 52px}
 @media (max-width:560px){.sx-subs .sa{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"ty ch fo" "de de de"}.sx-subs .sa>:nth-child(1){grid-area:ty}.sx-subs .sa>:nth-child(2){grid-area:ch}.sx-subs .sa>:nth-child(3){grid-area:de}.sx-subs .sa>:nth-child(4){grid-area:fo}}

@@ -20,7 +20,10 @@
 // waits on the session a red test belongs to. Exit 0 when its entry stands
 // down (`down`), its process is gone (`gone`), or --branch's head moves
 // (`moved`) — a neighbour's fix reaches main only as a commit, so a moved
-// head is the moment to rerun the suite; 3 still waiting at --max; 4 when
+// head is the moment to rerun the suite. A move counts only when one of its
+// commits carries the neighbour's `Fankeel-Session` trailer or none at all
+// (wait-2); a move made only of this session's commits, or a third's, prints
+// `still waiting` and the wait goes on from the new head; 3 still waiting at --max; 4 when
 // live.presumedGone says nobody can tell it is there, which is not a release;
 // 1 when either session is not in the registry. It writes one thing,
 // `waitingFor` on this session's own entry, so the holder sees who waits
@@ -135,6 +138,26 @@ function headOf(root, branch) {
     return r.status === 0 ? r.stdout.trim() : null;
 }
 
+// wait-2: the sessions each commit in from..to names in its `Fankeel-Session`
+// trailer (scripts/commit.js taskTrailers), one array per commit, [] for a
+// commit with none; null when git cannot list the range.
+function sessionsIn(root, from, to) {
+    const r = spawnSync('git', ['-C', root, 'log', '--format=%(trailers:key=Fankeel-Session,valueonly,separator=%x2C)%x1e', from + '..' + to],
+        { encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) return null;
+    return r.stdout.split('\x1e').slice(0, -1).map((rec) => rec.split(/[,\n]/).map((s) => s.trim()).filter(Boolean));
+}
+
+// A move wakes the wait when one of its commits is the waited-on session's, or
+// carries no trailer (made outside commit.js, so nobody can say whose it is).
+// Commits only by this session, or by a third one, are not the neighbour
+// moving. No commits to read (a reset backwards) or no git answer wakes it, as
+// a move always did before.
+function wakes(commits, theirs) {
+    if (!commits || !commits.length) return true;
+    return commits.some((names) => !names.length || names.includes(theirs));
+}
+
 function watch(root, opts, theirs, head) {
     const start = Date.now();
     const id8 = theirs.slice(0, 8);
@@ -158,8 +181,13 @@ function watch(root, opts, theirs, head) {
         }
         const moved = head ? headOf(root, opts.branch) : null;
         if (moved && moved !== head) {
-            say('wait: ' + opts.branch + ' moved ' + head.slice(0, 8) + '..' + moved.slice(0, 8) + ' — rerun the suite');
-            return 0;
+            const span = head.slice(0, 8) + '..' + moved.slice(0, 8);
+            if (wakes(sessionsIn(root, head, moved), theirs)) {
+                say('wait: ' + opts.branch + ' moved ' + span + ' — rerun the suite');
+                return 0;
+            }
+            say('wait: ' + opts.branch + ' moved ' + span + ' with no commit from ' + name + ' — still waiting');
+            head = moved;
         }
         const spent = Date.now() - start;
         if (spent >= opts.max * 1000) {
@@ -193,6 +221,9 @@ function waitFor(root, opts) {
         registry.update(root, opts.session, (d) => {
             if (!d.waitingFor || d.waitingFor.pid !== process.pid) return false;
             delete d.waitingFor;
+            // The pause this wait served: hooks/stop.js refuses a `next` naming a neighbour once, so the
+            // `next` this wait was run for goes with it, or every later turn end is refused again.
+            if (registry.nextOf(d) === opts.why) delete d.next;
         });
     }
 }

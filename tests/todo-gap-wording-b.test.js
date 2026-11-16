@@ -10,7 +10,7 @@ const path = require('node:path');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').split(/\r?\n/);
 
 for (const [rel, line] of [
-  ['skills/fankeel/SKILL.md', 300],
+  ['skills/fankeel/SKILL.md', 299],
   ['skills/fankeel-build/SKILL.md', 660],
   ['skills/fankeel-audit/SKILL.md', 217],
 ]) {

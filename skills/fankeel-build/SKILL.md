@@ -3,7 +3,7 @@ name: fankeel-build
 description: The build stage — run a plan's tasks, or a design's file table where there is no plan, in a loop that does not stop to ask, keeping its place in a ledger and reviewing each task as it lands. Use for the build stage of a fankeel task, implementing an approved plan, resuming build work after a compaction, or when a task loop needs a ledger.
 version: 0.231.0
 status: current
-last_verified: 2026-11-12
+last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/ledger.js, lib/plantasks.js, scripts/ledger.js, scripts/review-check.js
 ---
 
@@ -761,6 +761,7 @@ then AskUserQuestion
 
 Under 80 words. The diff is the output; prose is for what a diff cannot show.
 Run in session, build writes this report to `.fankeel/build/task-<started>/build.md`, ending in a ```json gate``` block with the exact questions, before its AskUserQuestion.
+A pause on a neighbour: `next` `等 <id8>：<why>`, then the `wait:` line in the background (fankeel skill, option 3).
 
 `done:` is copied from the `done <n> of <m>` line that `node <plugin>/scripts/ledger.js --plan <plan> show` prints, `<m>` being the plan's own task count — never a count of `progress.md` made by hand. With no plan there is no ledger, and the rows of the file table are the count.
 
