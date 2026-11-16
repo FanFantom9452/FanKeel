@@ -68,10 +68,53 @@ describe('Sessions', () => {
     expect(box(3).disabled).toBe(true);
     expect(box(3).getAttribute('aria-label')).toContain('最多比 3 個');
   });
-  it('filters that leave nothing say so under the kept heading', () => {
-    const { container } = draw([mk(0, { updated: NOW - 40 * 864e5, started: NOW - 40 * 864e5 })]);
-    expect(container.querySelector('[data-block="sessions-list"] [data-state="empty"]')?.textContent).toContain('沒有符合這些篩選的 session');
+  it('filters that leave nothing name them in a cell under the kept header, and 重設篩選 there brings the rows back', () => {
+    const { container } = draw();
+    fireEvent.change(screen.getByLabelText('專案'), { target: { value: 'r/Trovara' } });
+    fireEvent.change(screen.getByLabelText('花費'), { target: { value: '100' } });
+    const cell = container.querySelector('[data-block="sessions-list"] thead + tbody td[colspan="5"]')!;
+    expect(cell.textContent).toContain('沒有 session 符合「Trovara、花費 ≥ $100、近 30 天」。放寬一個條件，或全部重設。');
     expect(container.querySelector('#ss-cap')).not.toBeNull();
+    fireEvent.click(cell.querySelector('button')!);
+    expect(rows(container)).toHaveLength(10);
+  });
+  it('when only the period leaves nothing the cell names it, and its 重設篩選 widens to 全部時間', () => {
+    const { container } = draw([mk(0, { updated: NOW - 40 * 864e5, started: NOW - 40 * 864e5 })]);
+    expect(container.querySelector('[data-reset]')).toBeNull();
+    const cell = container.querySelector('[data-block="sessions-list"] tbody td[colspan="5"]')!;
+    expect(cell.textContent).toContain('沒有 session 符合「近 30 天」');
+    fireEvent.click(cell.querySelector('button')!);
+    expect(rows(container)).toEqual(['sess0000-x']);
+    expect(container.querySelector('[data-period=""]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+  it('an empty registry keeps the list header and offers no reset, since nothing is filtered away', () => {
+    const { container } = draw([]);
+    const cell = container.querySelector('[data-block="sessions-list"] tbody td[colspan="5"]')!;
+    expect(cell.textContent).toContain('還沒有任何 session');
+    expect(cell.querySelector('button')).toBeNull();
+    expect(container.querySelector('[data-block="sessions-list"] thead')).not.toBeNull();
+  });
+  it('a period whose sessions use only models the price table lacks draws its card disabled and says why', () => {
+    const today = [{ day: '2026-11-17', usd: 0 }];
+    const sessions = [0, 1].map((i) => mk(i, { usd: 0, unpriced: ['claude-x'], days: today }));
+    const { container } = draw(sessions, { data: { sessions, pricesVerified: '2026-11-04' } });
+    const card = container.querySelector('[data-block="sessions-periods"] [data-period="30"]')!;
+    expect(card.tagName).toBe('DIV');
+    expect(card.getAttribute('aria-disabled')).toBe('true');
+    expect(card.querySelector('.ssv-pt-usd [aria-label="沒有資料"]')).not.toBeNull();
+    expect(card.textContent).toContain('2 個 session');
+    expect(container.querySelector('[data-period=""]')?.tagName).toBe('BUTTON');
+    const alert = container.querySelector('[data-block="sessions-periods"] [role="alert"]')!;
+    expect(alert.textContent).toContain('花費算不出來');
+    expect(alert.textContent).toContain('價目表 2026-11-04');
+    expect(alert.querySelector('a')?.getAttribute('href')).toBe('#/settings');
+    fireEvent.click(screen.getByRole('button', { name: /全部時間/ }));
+    expect(container.querySelector('[data-block="sessions-periods"] [role="alert"]')).toBeNull();
+  });
+  it('a period with any priced spend draws its figure and no alert', () => {
+    const { container } = draw([mk(0, { usd: 0, unpriced: ['claude-x'] }), mk(1, { days: [{ day: '2026-11-17', usd: 2 }] })]);
+    expect(container.querySelector('[data-period="30"]')?.textContent).toContain('花費 $2.00');
+    expect(container.querySelector('[data-block="sessions-periods"] [role="alert"]')).toBeNull();
   });
   it('before the first read the periods and the list draw loading, and the counts are dashes', () => {
     const { container } = draw([], { data: null, load: { loading: true, hasData: false, error: null, readAt: null } });
@@ -139,6 +182,10 @@ describe('Sessions', () => {
     expect(narrow.slice(0, narrow.indexOf('}'))).toMatch(/\.ssv-pts \{ grid-template-columns: minmax\(0, 1fr\)/);
     expect(rule('.ssv-task')).toContain('overflow-wrap: anywhere');
     expect(css).not.toMatch(/overflow-x/);
+    expect(narrow.slice(0, narrow.indexOf('\n'))).toMatch(/\.ssv-filters \{ grid-template-columns: minmax\(0, 1fr\)/);
+    expect(rule('.ssv-list')).toMatch(/min-inline-size: \d+rem/);
+    expect(rule('.ssv-list thead th')).toContain('font-weight: 500');
+    expect(rule('.ssv-list thead th')).toContain('white-space: nowrap');
     const { container } = draw();
     expect(container.querySelector('[data-block="sessions-list"] table')?.parentElement?.className).toBe('sd-scroll');
   });
@@ -208,6 +255,18 @@ describe('Sessions compare tray', () => {
     expect(container.querySelector('.ssv-picks')?.getAttribute('data-n')).toBe('3');
     expect(container.querySelector('.ssv-pick-slot')).toBeNull();
     expect(cmp(container).hasAttribute('aria-describedby')).toBe(false);
+  });
+  it('a compared session that a poll drops and brings back after a new tick is not on the table, since it is no longer ticked', () => {
+    const { container, rerender } = draw([mk(0), mk(1), mk(2)]);
+    tick(container, 0);
+    tick(container, 1);
+    fireEvent.click(cmp(container));
+    rerender(<Sessions {...propsOf([mk(0), mk(2)])} />);
+    tick(container, 2);
+    rerender(<Sessions {...propsOf([mk(0), mk(1), mk(2)])} />);
+    expect([...container.querySelectorAll('[data-tick]:checked')].map((b) => b.getAttribute('data-tick'))).toEqual(['sess0000-x', 'sess0002-x']);
+    expect(container.querySelector('[data-block="sessions-compare"] table')).toBeNull();
+    expect([...container.querySelectorAll('.ssv-pick .ssv-task')].map((a) => a.textContent)).toEqual(['任務 0', '任務 2']);
   });
   it('a poll that swaps data keeps the compared table', () => {
     const { container, rerender } = draw([mk(0), mk(1), mk(2)]);

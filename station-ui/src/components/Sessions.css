@@ -24,9 +24,12 @@
 .ssv-sel select:hover { background: var(--muted); }
 .ssv-sel select option { background: var(--popover); color: var(--popover-foreground); }
 .ssv-sel-ic { position: absolute; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 16px; block-size: 16px; pointer-events: none; color: var(--muted-foreground); }
-.ssv-list { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.5; }
+/* The four fixed columns take 360px; below 36rem the task column would shrink to a sliver, so .sd-scroll scrolls instead. */
+.ssv-list { inline-size: 100%; min-inline-size: 36rem; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.5; }
 .ssv-list th, .ssv-list td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; }
-.ssv-list thead th { font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.ssv-list thead th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; }
+.ssv-list .ssv-empty { padding-block: 16px; color: var(--muted-foreground); line-height: 1.7; }
+.ssv-empty p { margin: 0 0 8px; }
 .ssv-list .ssv-num { text-align: end; }
 .ssv-col-ck { inline-size: 48px; }
 .ssv-col-usd { inline-size: 120px; }
@@ -58,7 +61,7 @@ th[aria-sort] .ssv-sort { color: var(--foreground); font-weight: 600; }
 @media (pointer: coarse) { .ssv-now, .ssv-sel select, .ssv-sort { min-block-size: 44px; } .ssv-ck { inline-size: 44px; block-size: 44px; margin-block: -8px; } }
 @media (max-width: 1359px) { .ssv-work { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1099px) { .ssv-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 639px) { .ssv-pts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 639px) { .ssv-pts { grid-template-columns: minmax(0, 1fr); } .ssv-filters { grid-template-columns: minmax(0, 1fr); } .ssv-filters [data-reset] { justify-self: start; } }
 .ssv-tray { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); }
 .ssv-tray-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; padding: 16px 24px; border-block-end: 1px solid var(--border); }
 .ssv-tray h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }

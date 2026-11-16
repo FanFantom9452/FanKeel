@@ -74,6 +74,12 @@ describe('sessions lib', () => {
     const v = view([mk(0, { days })], FRESH, NOW);
     expect(v.periods.map((p) => [p.d, p.usd])).toEqual([['1', 1], ['7', 3.01], ['30', 3.51], ['', null]]);
   });
+  it('a period is unpriced when its spend is 0 and a session in it names a model the price table lacks', () => {
+    const lost = mk(0, { usd: 0, unpriced: ['claude-x'], days: [{ day: '2026-11-17', usd: 0 }] });
+    expect(view([lost, mk(10)], FRESH, NOW).periods.map((p) => p.unpriced)).toEqual([true, true, true, false]);
+    expect(view([lost, mk(1, { updated: NOW, days: [{ day: '2026-11-17', usd: 2 }] })], FRESH, NOW).periods.map((p) => p.unpriced)).toEqual([false, false, false, false]);
+    expect(view([mk(0, { usd: 0 })], FRESH, NOW).periods[0].unpriced).toBe(false);
+  });
   it('a session on a route with no stage yet counts as midway, in the filter as in the counts', () => {
     const all = [mk(0), mk(1, { stage: null })];
     expect(view(all, FRESH, NOW).periods[3]).toMatchObject({ landed: 1, mid: 1 });

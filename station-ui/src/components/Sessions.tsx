@@ -2,7 +2,7 @@
 // 篩選加十筆一頁的清單；右邊的比較托盤最多 3 個（data-action="compare"）。篩選、勾選與比較的狀態留在元件裡，
 // 3 秒一次的輪詢換 data 時不會丟；不在資料裡的 id 會被濾掉。
 import { useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronUp, Columns2, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Columns2, RotateCcw, Settings, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BlockState, Missing } from '@/components/BlockState';
 import { hrefOf } from '@/lib/route';
@@ -52,21 +52,36 @@ function NowStrip({ all, hasData }: { all: Sess[]; hasData: boolean }) {
   );
 }
 
-function Periods({ periods, cur, none, onPick }: { periods: PeriodSum[]; cur: string; none: boolean; onPick(d: Query['d']): void }) {
+function Periods({ periods, cur, none, prices, onPick }: { periods: PeriodSum[]; cur: string; none: boolean; prices: string | null; onPick(d: Query['d']): void }) {
   // An empty registry draws only the pressed card and how to get a first session (mockup-F3 state sheet).
   const shown = none ? periods.filter((p) => p.d === cur) : periods;
+  const lost = periods.some((p) => p.d === cur && p.unpriced);
+  const body = (p: PeriodSum) => (
+    <>
+      <span className="ssv-pt-l">{PLABEL[p.d]}</span>
+      <span className="ssv-pt-usd tabular-nums">{p.unpriced ? <Missing /> : p.usd === null ? '花費只記 30 天' : '花費 ' + (money(p.usd) ?? '$0')}</span>
+      <span className="ssv-pt-n"><b className="tabular-nums">{int(p.n)}</b> 個 session</span>
+      <span className="ssv-pt-f">走到 land <b className="tabular-nums">{int(p.landed)}</b> · 還沒走完 <b className="tabular-nums">{int(p.mid)}</b></span>
+    </>
+  );
   return (
     <div data-block="sessions-periods" className="flex flex-col gap-2" role="group" aria-label="期間：以最後動靜算">
       <div className={'ssv-pts' + (none ? ' ssv-pts-1' : '')}>
-        {shown.map((p) => (
-          <button key={p.d} type="button" className="ssv-pt" data-period={p.d} aria-pressed={p.d === cur} onClick={() => onPick(p.d)}>
-            <span className="ssv-pt-l">{PLABEL[p.d]}</span>
-            <span className="ssv-pt-usd tabular-nums">{p.usd === null ? '花費只記 30 天' : '花費 ' + (money(p.usd) ?? '$0')}</span>
-            <span className="ssv-pt-n"><b className="tabular-nums">{int(p.n)}</b> 個 session</span>
-            <span className="ssv-pt-f">走到 land <b className="tabular-nums">{int(p.landed)}</b> · 還沒走完 <b className="tabular-nums">{int(p.mid)}</b></span>
-          </button>
-        ))}
+        {/* Only the pressed card is disabled: the others stay buttons, so a period with priced spend is one press away. */}
+        {shown.map((p) => (p.d === cur && p.unpriced ? <div key={p.d} className="ssv-pt" data-period={p.d} aria-disabled="true">{body(p)}</div> : (
+          <button key={p.d} type="button" className="ssv-pt" data-period={p.d} aria-pressed={p.d === cur} onClick={() => onPick(p.d)}>{body(p)}</button>
+        )))}
       </div>
+      {lost && (
+        <div role="alert" className="flex items-start gap-2 text-[13px] leading-[1.7]">
+          <CircleAlert className="mt-1 size-4 shrink-0 text-destructive" aria-hidden="true" />
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="m-0"><b className="font-semibold">花費算不出來</b></p>
+            <p className="m-0 text-muted-foreground">有 model 不在價目表裡{prices ? '（價目表 ' + prices + '）' : ''}。數量照算，花費等價目表更新後才有。</p>
+            <span><Button variant="outline" size="sm" asChild><a href={hrefOf('settings')}><Settings aria-hidden="true" />到設定更新價目表</a></Button></span>
+          </div>
+        </div>
+      )}
       {none && <p className="m-0 text-[13px] leading-[1.7] text-muted-foreground">還沒有任何 session。在任何專案的 Claude Code 裡打 <code className="font-mono">/fankeel</code> 開一個任務，這裡就會數到它。</p>}
     </div>
   );
@@ -139,6 +154,14 @@ function Pager({ total, pg, pages, from, to, onPage }: { total: number; pg: numb
   );
 }
 
+const STAGE_SAID: Record<string, string> = { land: '走到 land', mid: '還沒走完', init: '初始化中' };
+// Every condition that can empty the list, the period included: with no filter set it is the period alone.
+function whyEmpty(all: Sess[], q: Query): string {
+  const proj = q.p ? all.find((s) => s.pkey === q.p)?.project || q.p : '';
+  const stage = q.g ? STAGE_SAID[q.g] || '停在 ' + q.g : '';
+  return [proj, stage, q.c ? '花費 ≥ $' + q.c : '', q.d ? PLABEL[q.d] : ''].filter(Boolean).join('、');
+}
+
 type ListProps = { all: Sess[]; list: Sess[]; q: Query; set: SetQ; picked: string[]; onTick(id: string): void; accounts: Account[]; load: PageProps['load']; now: number };
 
 function SessionList({ all, list, q, set, picked, onTick, accounts, load, now }: ListProps) {
@@ -158,7 +181,7 @@ function SessionList({ all, list, q, set, picked, onTick, accounts, load, now }:
           </div>
         )}
       </header>
-      <BlockState load={load} empty={list.length === 0} emptyText="沒有符合這些篩選的 session。換一個期間，或按「重設篩選」。">
+      <BlockState load={load} empty={false} emptyText="">
         <div className="sd-scroll">
           <table className="ssv-list">
             <caption className="sr-only">最近的 session，勾兩到三個來比較</caption>
@@ -172,7 +195,19 @@ function SessionList({ all, list, q, set, picked, onTick, accounts, load, now }:
                 <Th k="ck" label="用時" q={q} onSort={onSort} cls="ssv-num" />
               </tr>
             </thead>
-            <tbody>{page.rows.map((s) => <Row key={s.id} s={s} picked={picked} onTick={onTick} accounts={accounts} />)}</tbody>
+            <tbody>
+              {page.rows.map((s) => <Row key={s.id} s={s} picked={picked} onTick={onTick} accounts={accounts} />)}
+              {list.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="ssv-empty">
+                    {all.length ? <>
+                      <p>沒有 session 符合「{whyEmpty(all, q)}」。放寬一個條件，或全部重設。</p>
+                      <Button variant="outline" size="sm" onClick={() => set({ d: '', p: '', g: '', c: '' })}><RotateCcw aria-hidden="true" />重設篩選</Button>
+                    </> : <p>還沒有任何 session。開一個任務後，這裡會列出來。</p>}
+                  </td>
+                </tr>
+              )}
+            </tbody>
           </table>
         </div>
         <Pager total={list.length} pg={page.pg} pages={page.pages} from={page.from} to={page.to} onPage={(pg) => set({ pg })} />
@@ -309,7 +344,8 @@ export function Sessions({ data, load, now }: PageProps) {
   const v = useMemo(() => view(all, q, now), [all, q, now]);
   const set: SetQ = (over) => setQ((p) => ({ ...p, pg: 0, ...over }));
   const [cmpIds, setCmpIds] = useState<string[] | null>(null);
-  const kept = (cmpIds || []).filter((id) => byId.has(id));
+  // Against picked, not byId: a compared id unticked while a poll had dropped it must not come back with it.
+  const kept = (cmpIds || []).filter((id) => picked.includes(id));
   const compared = kept.length >= 2 ? kept.map((id) => byId.get(id) as Sess) : null;
   const untick = (id: string) => {
     setTicked(picked.filter((x) => x !== id));
@@ -326,7 +362,7 @@ export function Sessions({ data, load, now }: PageProps) {
         <NowStrip all={all} hasData={load.hasData} />
       </section>
       <BlockState load={load} empty={false} emptyText="" rows={1}>
-        <Periods periods={v.periods} cur={q.d} none={all.length === 0} onPick={(d) => set({ d })} />
+        <Periods periods={v.periods} cur={q.d} none={all.length === 0} prices={typeof data?.pricesVerified === 'string' ? data.pricesVerified : null} onPick={(d) => set({ d })} />
       </BlockState>
       <div data-block="sessions-work" className="ssv-work">
         <SessionList all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now} />

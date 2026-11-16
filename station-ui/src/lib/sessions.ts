@@ -8,14 +8,14 @@ export type Sess = {
   id: string; task?: string | null; project?: string; pkey?: string; state?: string; stage?: string | null;
   route?: string[] | null; started?: string | number | null; updated?: string | number | null; gateAt?: number | null;
   usd?: number; agentUsd?: number; agents?: number; requests?: number; clock?: number | null; waited?: number | null;
-  backtracks?: number | null; hasDetail?: boolean; account?: string | null;
+  backtracks?: number | null; hasDetail?: boolean; account?: string | null; unpriced?: string[];
   stages?: { stage: string; usd: number | null }[]; days?: Day[] | null;
 };
 export type Account = { key: string; pp7?: number | null; pp5?: number | null };
 export type Period = '1' | '7' | '30' | '';
 export type SortKey = 'last' | 'usd' | 'ck';
 export type Query = { d: Period; p: string; g: string; c: string; sort: SortKey; dir: 1 | -1; pg: number };
-export type PeriodSum = { d: Period; n: number; landed: number; mid: number; usd: number | null };
+export type PeriodSum = { d: Period; n: number; landed: number; mid: number; usd: number | null; unpriced: boolean };
 export type Item = { v: string; label: string; n: number };
 export type Cell = { text: string | null; top: boolean; more: string | null };
 export type Line =
@@ -80,7 +80,9 @@ export function view(all: Sess[], q: Query, now: number): { list: Sess[]; period
   const periods = PERIODS.map((d) => {
     const L = base.filter((s) => inPeriod(s, d, now));
     const usd = d ? Math.round(L.reduce((n, s) => n + spendIn(s, d, now), 0) * 100) / 100 : null;
-    return { d, n: L.length, landed: L.filter(landed).length, mid: L.filter(midway).length, usd };
+    // lib/station.js gives a session usd 0 when none of its models is priced, so a 0 beside an unpriced model is not a real $0.
+    const unpriced = usd === 0 && L.some((s) => (s.unpriced || []).length > 0);
+    return { d, n: L.length, landed: L.filter(landed).length, mid: L.filter(midway).length, usd, unpriced };
   });
   return { list, periods };
 }
