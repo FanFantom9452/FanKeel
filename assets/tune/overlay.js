@@ -6,6 +6,9 @@
 // then toggles it in or out of the item, and the request takes the nearest
 // data-block around it; 往外一層 goes out to its parents (out only), and
 // the wheel goes both ways; 完成這則 ends it and Esc throws the pick away.
+// Dragging the logo moves the toolbar, which stays where it was let go across
+// reloads; while a note has focus, a click on an element puts @<its block> at
+// the caret and takes the element into that item (tune-10).
 // Each item is one note for one or more elements, and for the marks the
 // pen, a shape or text drew while it was open; 全部送出 in the 修改項
 // panel sends every item as one POST /__live/request with `items`, which
@@ -161,6 +164,34 @@
         }
         return n;
     }
+    // tune-10: where a dragged toolbar sits, kept under SPOT in localStorage
+    // as { x, y } viewport pixels. barAt keeps the whole bar inside the
+    // viewport, in whole pixels; a spot that is not two numbers is none, and
+    // a size it cannot read counts as zero.
+    var SPOT = 'fk-live-bar-at';
+    function barAt(at, size, view) {
+        if (!at || typeof at.x !== 'number' || typeof at.y !== 'number' || !isFinite(at.x) || !isFinite(at.y)) return null;
+        var w = Number(size[0]) || 0;
+        var h = Number(size[1]) || 0;
+        return {
+            x: Math.round(Math.min(Math.max(0, at.x), Math.max(0, view[0] - w))),
+            y: Math.round(Math.min(Math.max(0, at.y), Math.max(0, view[1] - h)))
+        };
+    }
+    // A click on an element while a note is typed in: `@<block>` replaces the
+    // selection [start, end], a space before it unless the text there already
+    // ends in one, and one after it unless whitespace follows. The caret goes
+    // after that space. Null when the note would pass NOTE_MAX.
+    function mentionAt(text, start, end, block) {
+        var s = String(text || '');
+        var a = Math.max(0, Math.min(Number(start) || 0, s.length));
+        var b = Math.max(a, Math.min(Number(end) || 0, s.length));
+        var before = s.slice(0, a);
+        var after = s.slice(b);
+        var token = (before && !/\s$/.test(before) ? ' ' : '') + '@' + block + (/^\s/.test(after) ? '' : ' ');
+        if ((before + token + after).length > NOTE_MAX) return null;
+        return { text: before + token + after, caret: (before + token).length };
+    }
     function weigh(k) { return k.points.length + 4 + (k.text ? k.text.length : 0); }
     function roomFor(drafts, m, d) {
         if (d && d.marks.length >= MARK_MAX) return false;
@@ -176,7 +207,7 @@
         capSay = true;
     }
     if (typeof document === 'undefined') {
-        if (typeof module !== 'undefined') module.exports = { selectorOf: selectorOf, labelOf: labelOf, pathOf: pathOf, toggleIn: toggleIn, itemsOf: itemsOf, SHAPES: SHAPES, toolOfKey: toolOfKey, inkOf: inkOf, stretch: stretch, kept: kept, roomFor: roomFor, bytesOf: bytesOf, NOTE_MAX: NOTE_MAX, BODY_MAX: BODY_MAX };
+        if (typeof module !== 'undefined') module.exports = { selectorOf: selectorOf, labelOf: labelOf, pathOf: pathOf, toggleIn: toggleIn, itemsOf: itemsOf, SHAPES: SHAPES, toolOfKey: toolOfKey, inkOf: inkOf, stretch: stretch, kept: kept, roomFor: roomFor, bytesOf: bytesOf, NOTE_MAX: NOTE_MAX, BODY_MAX: BODY_MAX, SPOT: SPOT, barAt: barAt, mentionAt: mentionAt };
         return;
     }
 
@@ -197,7 +228,7 @@
         '.fk-live-ico-s{width:16px;height:16px}',
         '.fk-live-ico text{font:700 13px ' + UI + ';fill:currentColor;stroke:none}',
         '.fk-live-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483001;display:flex;align-items:center;gap:2px;padding:4px;background:#1d2026;border:1px solid #3a3e46;border-radius:10px;' + LIFT + '}',
-        '.fk-live-glyph{width:40px;height:40px;display:grid;place-items:center}',
+        '.fk-live-glyph{width:40px;height:40px;display:grid;place-items:center;cursor:grab;touch-action:none}',
         '.fk-live-glyph svg,.fk-live-fab svg{width:24px;height:24px;display:block}',
         '.fk-live-gseg{fill:#22b8cf}',
         '.fk-live-gedge{fill:none;stroke:#e8e8e3;stroke-linejoin:round}',
@@ -421,7 +452,7 @@
     box.style.display = anc.style.display = tag.style.display = 'none';
 
     var bar = el('div', 'fk-live-bar',
-        '<span class="fk-live-glyph" aria-hidden="true">' + GLYPH + '</span><span class="fk-live-sep"></span>'
+        '<span class="fk-live-glyph" aria-hidden="true" title="拖動工具列">' + GLYPH + '</span><span class="fk-live-sep"></span>'
         + toolButton('select', '選取元素', 'V') + toolButton('pen', '畫筆', 'P')
         + '<span class="fk-live-pop"><button type="button" class="fk-live-tool fk-live-shape" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" title="形狀 · S"></button>'
         + '<ul class="fk-live-menu" role="menu" aria-label="形狀" hidden>'
@@ -567,6 +598,49 @@
         if (!names.length && opener && opener.block) { d.block = opener.block; d.blocks = [opener.block]; d.opener = opener.selector; }
         return d;
     }
+    // tune-10: the note field of draft i as it is in the page now, or null.
+    function noteArea(i) {
+        return [].slice.call(doc.querySelectorAll('textarea')).filter(function (a) {
+            return a.getAttribute('data-fk-draft') === String(i);
+        })[0] || null;
+    }
+    // The note being typed in: the focused note field, only while it is the
+    // one in the page for its draft (a redraw replaces every field), or null.
+    function typing() {
+        var a = doc.activeElement;
+        if (!a || !a.classList || !a.classList.contains('fk-live-note')) return null;
+        var i = Number(a.getAttribute('data-fk-draft'));
+        return drafts[i] && noteArea(i) === a ? { i: i, area: a } : null;
+    }
+    // A click on `node` while note `t` is typed in: @<its block> at the caret,
+    // the element taken into that item once, and the caret back after the
+    // mention. False when the element names no block, so the click goes on
+    // as a plain pick; true otherwise, a note already full included.
+    function mention(t, node) {
+        var name = blocksOf(node)[0] || (opener && opener.block) || '';
+        if (!name) return false;
+        var a = t.area;
+        var start = typeof a.selectionStart === 'number' ? a.selectionStart : String(a.value).length;
+        var end = typeof a.selectionEnd === 'number' ? a.selectionEnd : start;
+        var got = mentionAt(a.value, start, end, name);
+        if (!got) return true;
+        var d = drafts[t.i];
+        d.note = got.text;
+        if (d.picks.indexOf(node) < 0) d.picks = d.picks.concat([node]);
+        if (seen) seen.set(node, describe(node));
+        draw();
+        var again = noteArea(t.i);
+        if (again) {
+            again.focus();
+            if (again.setSelectionRange) again.setSelectionRange(got.caret, got.caret);
+        }
+        return true;
+    }
+    // With no item open, a press on a block while a note has focus is the
+    // note's: focus stays in the field and the page does not see the press.
+    function noting(ev) {
+        return picking < 0 && !ours(ev.target) && pickable(ev.target) && blocksOf(ev.target).length > 0 && !!typing();
+    }
 
     // The drafts survive the reload a finished request causes: each pick is
     // kept as its selector and found again on the fresh page.
@@ -685,6 +759,8 @@
         area.rows = 2;
         area.maxLength = NOTE_MAX;
         area.value = d.note;
+        area.className = 'fk-live-note';
+        area.setAttribute('data-fk-draft', String(i));
         area.addEventListener('input', function () {
             d.note = area.value;
             area.classList.remove('fk-live-err');
@@ -819,6 +895,7 @@
         drawPins();
         drawInk();
         save();
+        dock();
     }
 
     // A tool button or its letter. With no item open, a tool opens a new one.
@@ -896,6 +973,74 @@
         }
         draw();
     }
+    // tune-10: the logo is the handle. A drag moves the toolbar and the logo
+    // it folds into, and the item card and the 修改項 panel dock to it, above
+    // it in the lower half of the viewport and below it in the upper half.
+    // The release keeps the spot under SPOT; the next load reads it back,
+    // kept inside the viewport. With no spot nothing moves: the CSS centres
+    // everything at the bottom, as before.
+    var spot = null;
+    var dragging = null;
+    function viewSize() {
+        return [doc.documentElement.clientWidth, doc.documentElement.clientHeight];
+    }
+    function readSpot() {
+        try {
+            return JSON.parse(localStorage.getItem(SPOT) || 'null');
+        } catch (e) {
+            return null;
+        }
+    }
+    function dock() {
+        if (!spot) return;
+        var r = (bar.hidden ? fab : bar).getBoundingClientRect();
+        var v = viewSize();
+        [draft, panel].forEach(function (e) {
+            e.style.transform = 'none';
+            e.style.left = Math.max(16, Math.min(r.left, v[0] - (e.offsetWidth || 0) - 16)) + 'px';
+            if (r.top > v[1] / 2) {
+                e.style.top = 'auto';
+                e.style.bottom = (v[1] - r.top + 12) + 'px';
+                e.style.maxHeight = Math.max(160, r.top - 24) + 'px';
+            } else {
+                e.style.bottom = 'auto';
+                e.style.top = (r.top + r.height + 12) + 'px';
+                e.style.maxHeight = Math.max(160, v[1] - r.top - r.height - 24) + 'px';
+            }
+        });
+    }
+    function putBar(at) {
+        spot = at;
+        if (!at) return;
+        [bar, fab].forEach(function (e) {
+            e.style.left = at.x + 'px';
+            e.style.top = at.y + 'px';
+            e.style.bottom = 'auto';
+            e.style.transform = 'none';
+        });
+        dock();
+    }
+    var glyph = bar.querySelector('.fk-live-glyph');
+    glyph.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        var r = bar.getBoundingClientRect();
+        dragging = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
+        if (glyph.setPointerCapture && ev.pointerId !== undefined) glyph.setPointerCapture(ev.pointerId);
+    });
+    window.addEventListener('pointermove', function (ev) {
+        if (!dragging) return;
+        putBar(barAt({ x: ev.clientX - dragging.dx, y: ev.clientY - dragging.dy }, [bar.offsetWidth, bar.offsetHeight], viewSize()));
+    }, true);
+    window.addEventListener('pointerup', function () {
+        if (!dragging) return;
+        dragging = null;
+        try {
+            if (spot) localStorage.setItem(SPOT, JSON.stringify(spot));
+        } catch (e) {
+            return;
+        }
+    }, true);
 
     function sendAll() {
         if (busy || picking >= 0 || !drafts.length) return;
@@ -1068,7 +1213,7 @@
     // document-level listeners.
     ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'auxclick'].forEach(function (type) {
         window.addEventListener(type, function (ev) {
-            if (picking < 0 || (type !== 'auxclick' && ev.button !== 0) || ours(ev.target)) return;
+            if ((picking < 0 && !noting(ev)) || (type !== 'auxclick' && ev.button !== 0) || ours(ev.target)) return;
             if (type === 'mousedown') ev.preventDefault();
             ev.stopImmediatePropagation();
         }, true);
@@ -1080,6 +1225,12 @@
     // preventDefault stops a link from following. With a drawing tool it
     // picks nothing.
     window.addEventListener('click', function (ev) {
+        if (noting(ev)) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            mention(typing(), ev.target);
+            return;
+        }
         if (picking < 0) {
             if (!ours(ev.target) && pickable(ev.target) && blocksOf(ev.target).length) opener = { selector: selectorOf(ev.target, doc.body), block: blocksOf(ev.target)[0] };
             return;
@@ -1090,6 +1241,8 @@
         if (tool !== 'select') return;
         var picked = hover && hover.contains(ev.target) ? hover : ev.target;
         if (!pickable(picked)) return;
+        var note = typing();
+        if (note && mention(note, picked)) return;
         // An element with no block in or around it is shown why, and not
         // taken — unless the click that opened it was on a block.
         if (!blocksOf(picked).length && !(opener && opener.block)) { show(picked); return; }
@@ -1177,7 +1330,11 @@
         drawPins();
     }
     window.addEventListener('scroll', reflow, { passive: true, capture: true });
-    window.addEventListener('resize', function () { reflow(); drawInk(); });
+    window.addEventListener('resize', function () {
+        if (spot) putBar(barAt(spot, [bar.offsetWidth, bar.offsetHeight], viewSize()));
+        reflow();
+        drawInk();
+    });
 
     // The queue count, and a ring on every block `tune.js wait` has handed out
     // and `done` has not settled — read every two seconds, because `wait`
@@ -1256,6 +1413,7 @@
         return undefined;
     };
 
+    putBar(barAt(readSpot(), [bar.offsetWidth, bar.offsetHeight], viewSize()));
     load();
     draw();
     refreshQueue();
