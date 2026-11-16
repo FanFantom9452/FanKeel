@@ -30,7 +30,9 @@
             'pair.scan': '掃 QR', 'pair.whereType': '在桌機的 <b>設定</b> › <b>手機遠端</b> 看 8 位配對碼',
             'grp.ask': '等你答', 'grp.run': '在跑', 'grp.idle': '停下來', 'grp.gone': '停了但還在等你答',
             'st.ask': '等你答', 'st.held': '手機接著', 'st.run': '跑中', 'st.bg': '背景跑中 · {n}', 'st.idle': '閒置',
-            'home.go': '去答', 'home.left': '剩 {t}', 'st.away': '離開中', 'sc.away': '離開 {n} 分 · 代答 {s}', 'sc.stop': '停在 {k}：{c}', 'sc.stuck': '卡住：{w} · {r}', 'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
+            'home.go': '去答', 'home.left': '剩 {t}', 'st.away': '離開中', 'sc.away': '離開 {n} 分 · 代答 {s}', 'sc.stop': '停在 {k}：{c}', 'sc.stuck': '卡住：{w} · {r}',
+            'st.waiting': '等鄰座', 'st.waited': '{n} 在等', 'sc.waitOn': '等', 'sc.waitWhyAt': '（{why}，{t} 起）', 'sc.waitWhy': '（{why}）', 'sc.waitAt': '（{t} 起）', 'sc.waitedBy': '有 {n} 個 session 在等你',
+            'home.more': '+{n} 個', 'home.stopped': '停下來了，沒有在跑的工作',
             'chat.back': '回 Session 清單', 'chat.log': '對話', 'chat.gone': '這個 session 不在了',
             'who.pc': '電腦', 'who.ph': '手機', 'who.ai': 'Claude',
             'chat.sent': '已送進 session', 'chat.shot': '傳來的圖片', 'chat.queued': '等這回合跑完就送進去', 'chat.work': 'Claude 正在做…',
@@ -118,7 +120,9 @@
             'pair.scan': 'Scan QR', 'pair.whereType': 'The 8-character code is under <b>Settings</b> › <b>Phone remote</b> on the desktop',
             'grp.ask': 'Needs you', 'grp.run': 'Running', 'grp.idle': 'Stopped', 'grp.gone': 'Stopped, still asking',
             'st.ask': 'Needs you', 'st.held': 'On phone', 'st.run': 'Running', 'st.bg': 'Background · {n}', 'st.idle': 'Idle',
-            'home.go': 'Answer', 'home.left': '{t} left', 'st.away': 'away', 'sc.away': 'away {n} min · passed {s}', 'sc.stop': 'stopped at {k}: {c}', 'sc.stuck': 'stuck: {w} · {r}', 'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
+            'home.go': 'Answer', 'home.left': '{t} left', 'st.away': 'away', 'sc.away': 'away {n} min · passed {s}', 'sc.stop': 'stopped at {k}: {c}', 'sc.stuck': 'stuck: {w} · {r}',
+            'st.waiting': 'waiting', 'st.waited': '{n} waiting', 'sc.waitOn': 'Waiting on', 'sc.waitWhyAt': '({why}, since {t})', 'sc.waitWhy': '({why})', 'sc.waitAt': '(since {t})', 'sc.waitedBy': '{n} session(s) waiting on you',
+            'home.more': '+{n} more', 'home.stopped': 'Stopped, nothing running',
             'chat.back': 'Back to sessions', 'chat.log': 'Conversation', 'chat.gone': 'This session is gone',
             'who.pc': 'Desktop', 'who.ph': 'Phone', 'who.ai': 'Claude',
             'chat.sent': 'Sent to the session', 'chat.shot': 'Photo sent', 'chat.queued': 'Goes in when this turn ends', 'chat.work': 'Claude is working…',
@@ -478,6 +482,45 @@
     }
     // docs/03-decisions/2026-11-05-away-entrance.md: beside the state chip while the user is away.
     function awayChip(x) { return x.away ? '<span class="st away">' + ic('clock') + t('st.away') + '</span>' : ''; }
+    // station-102 (neighbour-notify design §D; mockup blocks wait-mark and waited-mark): beside the state
+    // chip, the card waits on a neighbour or has some waiting on it. A broken wait never reaches here:
+    // lib/station.js reads it through registry.waitersOn, which drops a wait.js that has gone.
+    function waitChip(x) {
+        if (x.waiting && x.waiting.session) return '<span class="st away" data-block="wait-mark">' + ic('hourglass') + t('st.waiting') + '</span>';
+        return x.waitedBy > 0 ? '<span class="st away" data-block="waited-mark">' + ic('user') + t('st.waited', { n: x.waitedBy }) + '</span>' : '';
+    }
+    function waitsOn(x) { return Boolean((x.waiting && x.waiting.session) || x.waitedBy > 0); }
+    // The lines at the top of .cr-more: whom this card waits on, why and since when; or how many wait
+    // on it, naming the first from the same list. Each name links to the other card.
+    function waitLines(x, m) {
+        var out = [], w = x.waiting, toLink = function (id, label) {
+            return '<a class="sm-to" href="#m-' + esc(String(id).slice(0, 8)) + '" data-action="jump-waited">' + esc(label) + '</a>';
+        };
+        if (w && w.session) {
+            var at = Date.parse(w.since), tm = num(at) ? hm(at) : '';
+            var why = w.why ? (tm ? t('sc.waitWhyAt', { why: w.why, t: tm }) : t('sc.waitWhy', { why: w.why })) : tm ? t('sc.waitAt', { t: tm }) : '';
+            out.push('<p class="sm-away sm-wait" data-block="wait-mark">' + ic('hourglass') + '<span class="sm-w"><span class="sm-w1">' + t('sc.waitOn') + ' '
+                + toLink(w.session, w.task || String(w.session).slice(0, 8)) + '</span>' + (why ? '<span class="sm-w2">' + esc(why) + '</span>' : '') + '</span></p>');
+        }
+        if (x.waitedBy > 0) {
+            var id = String(x.id), list = ((m && m.tasks) || []).filter(function (y) { return y.waiting && y.waiting.session === id; });
+            out.push('<p class="sm-away sm-wait" data-block="waited-mark">' + ic('user') + '<span class="sm-w"><span class="sm-w1">' + esc(t('sc.waitedBy', { n: x.waitedBy })) + '</span>'
+                + (list.length ? '<span class="sm-w1 sm-wl">' + toLink(list[0].id, list[0].task || String(list[0].id).slice(0, 8))
+                    + (list.length > 1 ? '<span class="more">+' + (list.length - 1) + '</span>' : '') + '</span>' : '') + '</span></p>');
+        }
+        return out;
+    }
+    // A wait line's link: scroll to the other card and focus it without touching location.hash —
+    // #m-… is no route, and the router would redraw. False when that card is not on the page.
+    function jumpTo(d, href) {
+        var box = d && d.getElementById ? d.getElementById(String(href || '').replace(/^#/, '')) : null;
+        if (!box) return false;
+        if (box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+        var go = box.querySelector ? box.querySelector('.cr-a') : null;
+        if (go && go.focus) go.focus({ preventScroll: true });
+        if (box.classList) { box.classList.remove('cr-land'); void box.offsetWidth; box.classList.add('cr-land'); }
+        return true;
+    }
 
     // design §2 (docs/99-archive/2026-10-29-mobile-sources.md, Task 4): every row carries the
     // computer it is on; this station's own rows carry m.host. A row from another computer links
@@ -668,7 +711,7 @@
     function card(x, at, u, kind, m) {
         var key = 'sc:' + x.id;
         var open = Boolean(u.open && u.open[key]);
-        var more = [];
+        var more = waitLines(x, m);
         if (x.last && x.last.text) {
             more.push('<p class="sm-last">' + ic('msg') + '<span><b>' + t(x.last.role === 'assistant' ? 'who.ai' : x.last.role === 'phone' ? 'who.ph' : 'who.pc') + '</b>' + esc(x.last.text) + '</span></p>');
         }
@@ -686,9 +729,9 @@
         var when = held ? '<time class="left">' + ic('phone') + t('home.left', { t: clock(x.holdUntil - at) }) + '</time>'
             : x.was && x.last && num(x.last.at) ? '<time>' + ic('clock') + md(x.last.at) + ' ' + hm(x.last.at) + '</time>'
                 : num(x.updated) ? '<time>' + ic('clock') + esc(ago(at - x.updated)) + '</time>' : '';
-        return '<div class="cr' + (kind ? ' ' + kind : '') + (more.length ? '' : ' go') + '" data-row="' + rowKey(m, x) + '"><a class="cr-a" href="' + shash(m, x) + esc(x.id) + '"><span class="cr-b">'
+        return '<div class="cr' + (kind ? ' ' + kind : '') + (more.length ? '' : ' go') + '"' + (waitsOn(x) ? ' id="m-' + esc(String(x.id).slice(0, 8)) + '"' : '') + ' data-row="' + rowKey(m, x) + '"><a class="cr-a" href="' + shash(m, x) + esc(x.id) + '"><span class="cr-b">'
             + '<span class="cr-1"><span class="cr-t">' + esc(x.task) + '</span>' + when + '</span>'
-            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + acctBadge(m, x) + chip(x) + awayChip(x) + mtag(m, x, u) + '</span></span>'
+            + '<span class="cr-2">' + avatar(x.project) + '<span class="pj">' + esc(x.project) + '</span><span class="sep">·</span>' + stwI(x.stage) + acctBadge(m, x) + chip(x) + awayChip(x) + waitChip(x) + mtag(m, x, u) + '</span></span>'
             + (more.length ? '' : '<span class="cr-go" aria-hidden="true">' + ic('chev') + '</span>') + '</a>'
             + (more.length ? '<button type="button" class="cr-x" data-act="fold" data-key="' + esc(key) + '" aria-expanded="' + open + '" aria-label="' + t(open ? 'sc.less' : 'sc.more') + '">' + ic('down') + '</button>'
                 + (open ? '<div class="cr-more">' + more.join('') + '</div>' : '') : '')
@@ -2221,6 +2264,7 @@
                 return;
             }
             var action = el.getAttribute('data-action');
+            if (action === 'jump-waited') { if (e.preventDefault) e.preventDefault(); jumpTo(d, el.getAttribute('href')); return; }
             if (action === 'open-gate') { st.ui.gate = el.getAttribute('data-id'); st.ui.sheet = false; draw(); return; }
             if (action === 'cancel-pair') { stopScan(); st.ui = APP; draw(); load(); return; }
             if (action === 'switch-machine') {
@@ -2412,7 +2456,7 @@
     var api = {
         parseRoute: parseRoute, screen: screen, answersOf: answersOf, collect: collect, codeIn: codeIn, setLang: setLang, STR: STR,
         turnsOf: turnsOf, stepsLine: stepsLine, dur: dur, SCREEN: SCREEN, swipeTo: swipeTo, PANES: PANES,
-        shrink: shrink, fitEdge: fitEdge, focusAt: focusAt, gateForm: gateForm, gateSync: gateSync,
+        shrink: shrink, fitEdge: fitEdge, focusAt: focusAt, gateForm: gateForm, gateSync: gateSync, jumpTo: jumpTo,
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (w) w.FK_M = api;
