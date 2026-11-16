@@ -84,7 +84,11 @@ function waitFor(opts, env) {
     const agentId = mark && typeof mark.agentId === 'string' && mark.agentId ? mark.agentId : null;
     const dir = agentId ? sessionDirOf(transcriptOf(data.configDir || configDirOf(env), opts.session)) : null;
     const own = dir ? path.join(dir, 'subagents', 'agent-' + agentId + '.jsonl') : null;
-    const { lap, kind, group, handoff, commit } = markFiles(root, data, mark, own, newestPlan(root, data.started));
+    // build-19: markFiles takes the plan the brain's own prompt names over
+    // newestPlan; that transcript may not be on disk yet, so the commit
+    // candidates are read again on every check rather than once here.
+    const fallback = newestPlan(root, data.started);
+    const { lap, kind, group, handoff, commit } = markFiles(root, data, mark, own, fallback);
     if (!handoff) return { error: 'session ' + opts.session + ' has no stage or no started time, so no handoff path' };
     let since = 0;
     try {
@@ -118,7 +122,7 @@ function waitFor(opts, env) {
         return { last: Math.max(endedAt, ...shells.map((s) => s.mtimeMs || 0)), shells: shells.map((s) => s.label) };
     };
     return {
-        root, handoff, commit, since, agentId, group, lap, kind, activity,
+        root, handoff, commit: own ? () => markFiles(root, data, mark, own, fallback).commit : commit, since, agentId, group, lap, kind, activity,
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000, parkMs: opts.park * 1000, parked,
         stage: data.stage, session: opts.session, configDir: data.configDir || configDirOf(env),
         waiting: () => (own ? launched(own) : []),

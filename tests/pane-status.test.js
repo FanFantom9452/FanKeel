@@ -27,7 +27,7 @@ const entry = {
 const other = { id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: { task: '站頁看得到對話全文', stage: 'build', active: true, claims: ['hooks/mod.ts'], updated: '2026-10-10T22:00:00.000Z' } };
 const apart = { id: 'bbbbbbbb-0000-4000-8000-000000000002', entry: { task: 'x', stage: 'plan', active: true, claims: ['lib/x.js'] } };
 const SECOND = '#8a8a8a';
-const RAIL = { clash: '#ff5f5f', away: '#d7af5f', view: SECOND, tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
+const RAIL = { clash: '#d7af5f', away: '#d7af5f', view: SECOND, tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
 // A row as the Pane shows it: its segments touch.
 const line = (row) => row.segs.map((seg) => seg.text).join('');
 const drawn = (rows, block) => rows.filter((r) => r.block === block && r.segs.length);
@@ -115,9 +115,9 @@ test('the clash block is each file a neighbour holds too, then that neighbour\'s
     const m = await load();
     const clash = (others, cols) => status(m, { others, cols: cols || 41 });
     assert.deepEqual(drawn(clash([other]), 'clash'), [
-        { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '⚑ 撞檔', color: '#ff5f5f', bold: true }] },
-        { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '⚑ hooks/mod.ts', color: '#ff5f5f', bold: true }] },
-        { block: 'clash', segs: [{ text: '▌', color: '#ff5f5f' }, { text: '  站頁看得到對話全文' }, { text: ' @ build · 2h', color: SECOND }], who: other.id },
+        { block: 'clash', segs: [{ text: '▌', color: '#d7af5f' }, { text: '⚑ 撞檔', color: '#d7af5f', bold: true }] },
+        { block: 'clash', segs: [{ text: '▌', color: '#d7af5f' }, { text: '⚑ hooks/mod.ts', color: '#d7af5f', bold: true }] },
+        { block: 'clash', segs: [{ text: '▌', color: '#d7af5f' }, { text: '  站頁看得到對話全文' }, { text: ' @ build · 2h', color: SECOND }], who: other.id },
     ]);
     const second = { id: 'cccccccc-0000-4000-8000-000000000003', entry: { task: 'y', stage: 'plan', active: true, claims: ['tests/pane.test.js', 'hooks/mod.ts', 'lib/y.js'], updated: new Date(NOW - 12 * 60000).toISOString() } };
     assert.deepEqual(text(clash([other, second]), 'clash'), [
@@ -429,7 +429,7 @@ test('every section of the whole Pane carries one rail, its first row\'s, at any
         assert.ok(under.length > 0, block + ' is one row: nothing under its rail was looked at');
         for (const row of under) assert.deepEqual(row.segs[0], { text: ' ' }, line(row));
     }
-    for (const row of drawn(rows, 'clash')) assert.deepEqual(row.segs[0], { text: '▌', color: '#ff5f5f' }, line(row));
+    for (const row of drawn(rows, 'clash')) assert.deepEqual(row.segs[0], { text: '▌', color: '#d7af5f' }, line(row));
     // A tasks block cut to its title row, and the task block's first row, are still first rows.
     assert.deepEqual(text(whole({ room: -9 }), 'tasks'), ['▌▾ 計畫步驟 2/13 · 列數不夠']);
     for (const cols of [20, 30, 41, 88]) {
@@ -881,4 +881,41 @@ test('a shared file name and a holder\'s task cut to fit keep their whole text i
     assert.equal(holder.segs[1].title, deep.entry.task);
     const [, f2] = drawn(status(m, { others: [other], cols: 41 }), 'clash');
     assert.equal(f2.segs[1].title, undefined);
+});
+
+test('F12: the names the band and the Pane shared are defined in pane-status.ts with the band\'s values, and it imports nothing from pane-band.ts', async () => {
+    const m = await load();
+    const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'hooks', 'pane-status.ts'), 'utf8');
+    assert.doesNotMatch(src, /from '\.\/pane-band\.ts'/);
+    assert.deepEqual(m.RAMP, { survey: '#5f5f87', design: '#5f5fd7', plan: '#5f87af', build: '#5f87d7', verify: '#5fafff', audit: '#5fd787', land: '#5fd7ff' });
+    assert.deepEqual([m.TODO, m.GUARD, m.FLAG, m.WHERE, m.CLASH, m.INK, m.CONNECTED], ['#878787', '#d7af5f', '#ff5f5f', '#8a8a8a', '#ff0000', '#000000', '#87af5f']);
+    assert.equal(m.stageColor('plan'), '#5f87af');
+    assert.equal(m.stageColor('init'), '#8a8a8a');
+    assert.deepEqual(m.claimsOf({ claims: ['b'], scope: ['a'] }), ['b']);
+    assert.deepEqual(m.claimsOf({ scope: ['a'] }), ['a']);
+    assert.equal(m.clashes(entry, [other, apart]), 1);
+    assert.equal(m.since(entry, 'design'), NOW - 38 * 60000 - 5000);
+    assert.equal(m.since({ clock: { plan: [5, null] } }, 'plan'), 5);
+    assert.equal(m.since({}, 'build'), null);
+    assert.deepEqual(m.lastStopped([{ kind: 'a' }, { kind: 'b', command: 'c' }]), { kind: 'b', command: 'c', more: 1 });
+    assert.deepEqual(m.lastStopped({ kind: 'x' }), { kind: 'x', more: 0 });
+    assert.equal(m.lastStopped(null), null);
+    assert.equal(m.awaySince({ leavingAt: 5, handoverAt: '2026-10-11T00:00:00.000Z' }), 5);
+    assert.equal(m.awaySince({ handoverAt: '2026-10-11T00:00:00.000Z' }), NOW);
+    assert.equal(m.awaySince({}), undefined);
+    const left = { ...entry, leavingAt: NOW - 7 * 60000, preanswered: { verify: 1 }, stopped: [{ kind: 'merge', command: 'git merge main' }, { kind: 'push', command: 'git push' }] };
+    assert.deepEqual(m.awaySegs(left, NOW), [
+        { text: ' 離開中 7 分 ', backgroundColor: '#d7af5f', color: '#000000', bold: true, gap: 2 },
+        { text: '代答 verify', color: '#d7af5f', gap: 1 },
+        { text: '停在 push：git push +1', color: '#ff5f5f', bold: true, gap: 1 },
+    ]);
+    assert.deepEqual(m.awaySegs(entry, NOW), []);
+});
+
+test('F12: the clash is a warning, GUARD on every row, not the error red', async () => {
+    const m = await load();
+    const rows = drawn(status(m, { others: [other] }), 'clash');
+    assert.ok(rows.length >= 3);
+    for (const r of rows) assert.ok(r.segs.every((s) => s.color === undefined || s.color === m.GUARD || s.color === SECOND), line(r));
+    assert.equal(m.RAILS.clash, m.GUARD);
 });

@@ -347,6 +347,31 @@ function folderProblems(base, folder, loaded, disk) {
     return out;
 }
 
+// todo-check-root-1: a workspace root that is not itself a repository holds
+// its TODO in a sub-repo, and "no TODO.md here" read as "nothing to check"
+// passed land's todo-check while examining nothing. A sub-repo is a folder
+// holding `.fankeel/docs.json` or `TODO.md`; two levels down is where a
+// workspace keeps its repositories, and nothing is searched inside one found.
+const SKIP_DIRS = new Set(['node_modules']);
+function subRepos(root, depth) {
+    const left = depth === undefined ? 2 : depth;
+    if (left <= 0) return [];
+    let names;
+    try {
+        names = fs.readdirSync(root, { withFileTypes: true });
+    } catch (e) {
+        return [];
+    }
+    const out = [];
+    for (const d of names) {
+        if (!d.isDirectory() || d.name.startsWith('.') || SKIP_DIRS.has(d.name)) continue;
+        const dir = path.join(root, d.name);
+        if (fs.existsSync(path.join(dir, '.fankeel', 'docs.json')) || fs.existsSync(path.join(dir, 'TODO.md'))) out.push(dir);
+        else out.push(...subRepos(dir, left - 1));
+    }
+    return out.sort();
+}
+
 // `target` is a TODO.md path, or a project directory: a directory reads as its
 // own `TODO.md` in hand-written mode, and as its todo folder in folder mode.
 function check(target, now) {
@@ -365,7 +390,7 @@ function check(target, now) {
     try {
         disk = fs.readFileSync(file, 'utf8');
     } catch (e) {
-        if (!folder) return { file, missing: true, problems: [], overdue: [], stale: [] };
+        if (!folder) return { file, missing: true, subRepos: subRepos(base), problems: [], overdue: [], stale: [] };
     }
     let loaded = null;
     if (folder) {
@@ -570,6 +595,12 @@ function check(target, now) {
 
 function report(result) {
     if (result.missing) {
+        const subs = result.subRepos || [];
+        if (subs.length) {
+            return ['fankeel todo-check: no ' + result.file + ', and ' + subs.length + ' sub-repo'
+                + (subs.length === 1 ? '' : 's') + ' below it hold a TODO source — nothing was checked.'
+                + ' Run with --root <one of these>:'].concat(subs.map((s) => '  ' + s)).join('\n');
+        }
         return 'fankeel todo-check: no ' + result.file + '. Nothing to check.';
     }
     // The split is the reason to run this on a clean file: a backlog of thirty is
@@ -772,7 +803,8 @@ function main(argv, now) {
         }
     }
     const result = check(file, now);
-    return { text: head.concat(report(result)).join('\n'), ok: result.missing || !result.problems.length };
+    const ok = result.missing ? !(result.subRepos || []).length : !result.problems.length;
+    return { text: head.concat(report(result)).join('\n'), ok };
 }
 
 if (require.main === module) {
