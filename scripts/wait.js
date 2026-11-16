@@ -221,6 +221,9 @@ function waitFor(root, opts) {
         registry.update(root, opts.session, (d) => {
             if (!d.waitingFor || d.waitingFor.pid !== process.pid) return false;
             delete d.waitingFor;
+            // The pause this wait served: hooks/stop.js refuses a `next` naming a neighbour once, so the
+            // `next` this wait was run for goes with it, or every later turn end is refused again.
+            if (registry.nextOf(d) === opts.why) delete d.next;
         });
     }
 }

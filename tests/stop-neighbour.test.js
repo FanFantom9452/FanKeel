@@ -69,3 +69,25 @@ test('a next naming a stood-down neighbour, or this session itself, is not refus
     assert.doesNotMatch(fire(project({}, { active: false })), /wait\.js --for/);
     assert.doesNotMatch(fire(project({ next: '等 aaaaaaaa：myself' })), /wait\.js --for/);
 });
+
+// A wait that has run out (or woke on the neighbour) is the pause served: the
+// session's next turn end is not refused again for the same `next`.
+test('refused once, then wait.js ran and exited: the next stop is not refused again', () => {
+    const p = project({});
+    assert.equal(JSON.parse(fire(p)).decision, 'block');
+    const WAIT = path.join(__dirname, '..', 'scripts', 'wait.js');
+    const r = require('node:child_process').spawnSync(process.execPath,
+        [WAIT, '--for', B, '--why', NEXT, '--session', A, '--root', p.root, '--max', '1', '--poll', '100'],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-') }) });
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.doesNotMatch(fire(p), /wait\.js --for/);
+});
+
+test('a next set after the wait ended is refused again', () => {
+    const p = project({});
+    const WAIT = path.join(__dirname, '..', 'scripts', 'wait.js');
+    require('node:child_process').spawnSync(process.execPath,
+        [WAIT, '--for', B, '--why', NEXT, '--session', A, '--root', p.root, '--max', '1', '--poll', '100'], { encoding: 'utf8' });
+    seed(p.root, A, { next: NEXT + ' 再等' });
+    assert.equal(JSON.parse(fire(p)).decision, 'block');
+});
