@@ -179,6 +179,21 @@ async function accountFor($: EngineInterface, entry: Entry): Promise<string | nu
   return null
 }
 
+// account-record design §1: the account is CLAUDE_CODE_ACCOUNT_UUID when the engine has it
+// (Claude Desktop sets it), else the .claude.json sign-in accountFor reads; `login` is that
+// sign-in only when it names another account. Either one null when nothing reads.
+async function accountsFor($: EngineInterface, entry: Entry): Promise<{ account: string | null; login: string | null }> {
+  let env = ''
+  try {
+    env = String((await $.env.get('CLAUDE_CODE_ACCOUNT_UUID')) || '')
+  } catch (err) {
+    env = ''
+  }
+  const signIn = await accountFor($, entry)
+  const account = env || signIn
+  return { account: account || null, login: signIn && signIn !== account ? signIn : null }
+}
+
 // hooks/pane-limits.ts decides whether this tick is a new row; this writes it.
 // Only while the session owns a task; a write that fails is said once and the tick goes on.
 // The percentages are account-wide, so the last key is kept per session: a second session's opening row is not deduped away.
@@ -190,8 +205,8 @@ export async function recordLimits($: EngineInterface, root: string, id: string,
     if (!next) return
     const file = `${root}/.fankeel/build/limits/${id}.jsonl`
     const text = (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
-    const account = await accountFor($, entry)
-    await $.fs.write(file, appendRow(text, account ? { ...next.row, account } : next.row))
+    const { account, login } = await accountsFor($, entry)
+    await $.fs.write(file, appendRow(text, { ...next.row, ...(account ? { account } : {}), ...(login ? { login } : {}) }))
     lastLimits.set(id, next.key)
   } catch (err) {
     logOnce($, logged, 'limits', `fankeel pane: limits row not written, ${String(err)}`)
