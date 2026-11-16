@@ -87,6 +87,38 @@ test('jumpTo scrolls to the card and focuses its link; a card not on the page mo
     assert.equal(seen.scrolled, 1);
 });
 
+// The click listener itself: a 等 <task> link must jump, before open-gate and the rest can claim it.
+function bootClick(box) {
+    const on = {};
+    const app = { innerHTML: '' };
+    const doc = {
+        getElementById: (id) => (id === 'app' ? app : id === 'm-27982090' ? box : null), documentElement: {}, body: { insertAdjacentHTML() {} },
+        addEventListener: (type, fn) => { (on[type] = on[type] || []).push(fn); },
+        querySelector: () => null, createElement: () => ({ setAttribute() {}, play() {} }), visibilityState: 'visible',
+    };
+    const win = {
+        document: doc, location: { hash: '' }, navigator: { language: 'zh-TW', userAgent: 'Android Chrome' },
+        localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, setInterval() {}, URLSearchParams,
+        setTimeout() { return 1; }, clearTimeout() {},
+        fetch: () => Promise.resolve({ status: 401, ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve('') }),
+    };
+    require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.js'), 'utf8'), { window: win });
+    return (e) => (on.click || []).forEach((fn) => fn(e));
+}
+
+test('clicking a jump-waited link through the page listener prevents the default and jumps to the card', () => {
+    const seen = { scrolled: 0, focused: 0, prevented: 0, cls: [] };
+    const link = { focus() { seen.focused += 1; } };
+    const box = { offsetWidth: 0, scrollIntoView() { seen.scrolled += 1; }, querySelector: (q) => (q === '.cr-a' ? link : null),
+        classList: { add: (c) => seen.cls.push(c), remove() {} } };
+    const attrs = { 'data-action': 'jump-waited', href: '#m-27982090', 'data-id': 'g1' };
+    const el = { getAttribute: (a) => (a in attrs ? attrs[a] : null) };
+    el.closest = () => el;
+    bootClick(box)({ target: el, preventDefault() { seen.prevented += 1; } });
+    assert.equal(seen.prevented, 1);
+    assert.deepEqual([seen.scrolled, seen.focused, seen.cls], [1, 1, ['cr-land']]);
+});
+
 test('both languages carry the keys, and the stylesheet the classes', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'mobile.js'), 'utf8');
     for (const key of ['st.waiting', 'st.waited', 'sc.waitOn', 'sc.waitWhyAt', 'sc.waitWhy', 'sc.waitAt', 'sc.waitedBy']) {
