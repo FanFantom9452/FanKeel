@@ -33,3 +33,13 @@ test('the fankeel skill names dispatch.workflow: true as the user\'s standing re
     assert.match(t, /Workflow\(\{ scriptPath \}\)/);
     assert.match(t, /Unset or `false`, none of this applies/);
 });
+
+test('design skill sends the mockups after the first through fanout.js, the server opened by the main session', () => {
+    const d = flat('skills/fankeel-design/SKILL.md');
+    assert.match(d, /fanout\.js write/);
+    assert.match(d, /--stage design/);
+    assert.match(d, /served: <url> \(<dir>\)/);
+    const m = flat('agents/fankeel-mockup.md');
+    assert.match(m, /served: <url> \(<dir>\)/);
+    assert.match(m, /opens no server/);
+});
