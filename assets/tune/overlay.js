@@ -614,8 +614,9 @@
     }
     // A click on `node` while note `t` is typed in: @<its block> at the caret,
     // the element taken into that item once, and the caret back after the
-    // mention. False when the element names no block, so the click goes on
-    // as a plain pick; true otherwise, a note already full included.
+    // mention. The block is the element's own, else the open item's opener
+    // block. False only when neither names a block, so the click goes on as a
+    // plain pick; true otherwise, a note already full included.
     function mention(t, node) {
         var name = blocksOf(node)[0] || (opener && opener.block) || '';
         if (!name) return false;

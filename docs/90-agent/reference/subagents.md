@@ -866,8 +866,8 @@ more than `FILE_CAP` of them.
 
 `agents/fankeel-brain.md` pins `model: sonnet`. The controller's dispatch rule
 (`controlRules` in `lib/stages.js`) passes `model: opus` for `survey`, `design` and `plan`, the
-three stages whose product is a judgement, and no model for the other four, so a stage agent
-uses Opus on those three stages and nowhere else (a build implementer runs on the model
+three stages whose product is a judgement, and no model for the other four. A set `stage.model.<stage>` profile key replaces both cases (it puts `model: <value>` on the line). So a stage agent
+uses Opus on those three stages and nowhere else unless that key is set (a build implementer runs on the model
 its task's Dispatch line names, or on the floor model the brief names when that line says in-session; a
 verify, audit or land implementer runs on that floor — `dispatch.floor`, `opus` at least if architectural). Every measurement in this
 repository before 2026-09-22 ran an Opus stage agent; a Sonnet one has not been
