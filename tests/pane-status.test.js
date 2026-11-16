@@ -912,6 +912,16 @@ test('F12: the names the band and the Pane shared are defined in pane-status.ts 
     assert.deepEqual(m.awaySegs(entry, NOW), []);
 });
 
+test('a leaving entry opens with the away group in English: minutes away, the gates passed, the stop that waits', async () => {
+    const m = await load();
+    const left = { ...entry, leavingAt: NOW - 125 * 60000, preanswered: { build: 1, verify: 1 }, stopped: { kind: 'push', command: 'git push origin main' } };
+    assert.deepEqual(m.awaySegs(left, NOW, 'en').map((s) => s.text), [
+        ' away 125 min ',
+        'passed build verify',
+        'stopped at push: git push origin main',
+    ]);
+});
+
 test('F12: the clash is a warning, GUARD on every row, not the error red', async () => {
     const m = await load();
     const rows = drawn(status(m, { others: [other] }), 'clash');
