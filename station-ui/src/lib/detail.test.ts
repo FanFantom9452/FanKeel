@@ -1,6 +1,7 @@
 // station-ui/src/lib/detail.test.ts — Detail 的讀法與四個分頁的列。
 import { describe, expect, it } from 'vitest';
-import { agentViews, blankDetail, clockText, costByStage, detailOf, detailUrl, dollars, modelLabel, talkOutline, timelineRows, took } from './detail';
+import { agentViews, blankDetail, clockText, costByStage, detailOf, detailUrl, dollars, modelLabel, money, talkOutline, timelineRows, took } from './detail';
+import { usd } from './model.js';
 import type { DayRow, Detail, DetailEvent } from './detail';
 
 const T0 = new Date(2026, 10, 17, 0, 12).getTime();
@@ -48,6 +49,7 @@ describe('formats', () => {
     expect(clockText(T0)).toBe('00:12');
     expect(clockText(null)).toBeNull();
     expect(dollars(421)).toBe('$4.21');
+    expect(money).toBe(usd);
     expect(['claude-opus-5-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-20250514', 'claude-haiku-5', 'gpt-x', null].map(modelLabel))
       .toEqual(['opus 5.5', 'haiku 4.5', 'sonnet 4', 'haiku 5', 'gpt-x', null]);
   });
@@ -70,6 +72,15 @@ describe('timelineRows', () => {
     const rows = timelineRows(d, T0 + 6 * MIN);
     expect(rows[1].took).toBe('進行中 4 分');
     expect(rows[5].usd).toBeNull();
+  });
+  it('a stage costs the same cents here as on the cost tab, rounded once per stage', () => {
+    const d = { ...full(), days: [day('survey', 'main', 0.004), day('survey', 'main', 0.004)] };
+    expect(timelineRows(d, T0)[0].usd).toBe(dollars(costByStage(d).stages[0].total));
+    expect(timelineRows(d, T0)[0].usd).toBe('$0.01');
+  });
+  it('a gate answered before it was asked shows no wait, not "等了 null"', () => {
+    const d = { ...full(), events: [{ ...EVENTS[2], askedAt: T0 + 20 * MIN } as DetailEvent] };
+    expect(timelineRows(d, T0)[0].took).toBeNull();
   });
 });
 

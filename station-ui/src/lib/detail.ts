@@ -2,6 +2,8 @@
 // 補的 tasks、states、since、gate、shells。舊頁把它當 window.STATION_DETAIL[id] 讀（assets/station/list-state.js:13,39）。
 // 這裡是型別，與把它算成分頁列的純函式；每個數字在這裡捨入一次，畫面只相加。舊 VERSION 的快取可能少欄位，陣列一律 `|| []`。
 
+import { usd } from './model.js';
+
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number };
 export type DayRow = { day: string | null; stage: string | null; model: string | null; who: 'main' | 'agent' | 'workflow'; type: string | null; task?: string; tokens: Tokens; cost: Tokens | null; usd: number | null; estimated: boolean };
 export type SeqStep = { stage: string; at: number; source: 'cmd' | 'moves' | 'clock' };
@@ -85,7 +87,7 @@ export function took(ms: number | null): string | null {
   return Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '');
 }
 
-export const money = (n: number | null | undefined): string | null => (num(n) ? '$' + n.toFixed(2) : null);
+export const money: (n: number | null | undefined) => string | null = usd;
 export const dollars = (cents: number) => '$' + (cents / 100).toFixed(2);
 
 /** claude-opus-5-5 → opus 5.5；結尾的日期不算版本。 */
@@ -112,11 +114,12 @@ export function timelineRows(d: Detail, now: number): TimelineRow[] {
   const events = d.events || [];
   const lastAt = (d.points || []).reduce<number | null>((m, p) => (num(p.t) && (m === null || p.t > m) ? p.t : m), null);
   const paid = new Set<string>();
+  const cents = stageCents(d);
   const stageUsd = (st: string | null) => {
     if (paid.has(String(st))) return null;
     paid.add(String(st));
-    const cents = (d.days || []).filter((r) => r.stage === st && num(r.usd)).reduce((n, r) => n + Math.round((r.usd as number) * 100), 0);
-    return cents ? dollars(cents) : null;
+    const total = cents.get(st)?.total;
+    return total ? dollars(total) : null;
   };
   return events.map((e, i): TimelineRow => {
     const base = { key: e.kind + '-' + i, kind: KIND[e.kind], time: clockText(e.t), stage: e.kind === 'stage' && e.stage ? e.stage : stageAt(d.seq, e.t), took: null, usd: null };
@@ -137,7 +140,7 @@ export function timelineRows(d: Detail, now: number): TimelineRow[] {
     if (e.kind === 'gate') {
       const q = e.qs[0];
       const text = '關卡' + (q ? '「' + q.q + '」：你選了 ' + (q.a === null ? '（沒有答案）' : q.a) : '') + (e.qs.length > 1 ? '（共 ' + e.qs.length + ' 題）' : '');
-      return { ...base, text, took: num(e.t) && num(e.askedAt) ? '等了 ' + took(e.t - e.askedAt) : null };
+      return { ...base, text, took: num(e.t) && num(e.askedAt) && e.t >= e.askedAt ? '等了 ' + took(e.t - e.askedAt) : null };
     }
     if (e.kind === 'prompt') return { ...base, text: '你：' + e.text };
     if (e.kind === 'commit') return { ...base, text: 'commit ' + e.sha + ' ' + e.text };
@@ -150,25 +153,29 @@ export function timelineRows(d: Detail, now: number): TimelineRow[] {
 export type CostStage = { stage: string | null; main: number; agent: number; total: number };
 export type Cost = { priced: boolean; total: number; main: number; agent: number; estimated: boolean; compacts: number; unpriced: string[]; stages: CostStage[] };
 
-/** 花費分頁：days 依 stage 加總（workflow 算派工），依 route 排，第一步之前在最前；合計是各列相加。 */
-export function costByStage(d: Detail): Cost {
+/** days 依 stage 加總成分（workflow 算派工）：經過與花費兩個分頁的 stage 金額都從這裡來，才不會一邊先捨入一邊後捨入。 */
+function stageCents(d: Detail): Map<string | null, CostStage> {
   const by = new Map<string | null, { main: number; agent: number }>();
-  let estimated = false;
   for (const r of d.days || []) {
     if (!num(r.usd)) continue;
-    if (r.estimated && r.usd) estimated = true;
     const g = by.get(r.stage) ?? { main: 0, agent: 0 };
     if (r.who === 'main') g.main += r.usd;
     else g.agent += r.usd;
     by.set(r.stage, g);
   }
-  const route = d.route || [];
-  const rank = (s: string | null) => (s === null ? -1 : route.indexOf(s) < 0 ? route.length : route.indexOf(s));
-  const stages = [...by.entries()].map(([stage, g]) => {
+  return new Map([...by].map(([stage, g]) => {
     const main = Math.round(g.main * 100);
     const agent = Math.round(g.agent * 100);
-    return { stage, main, agent, total: main + agent };
-  }).sort((a, b) => rank(a.stage) - rank(b.stage));
+    return [stage, { stage, main, agent, total: main + agent }];
+  }));
+}
+
+/** 花費分頁：stageCents 依 route 排，第一步之前在最前；合計是各列相加。 */
+export function costByStage(d: Detail): Cost {
+  const estimated = (d.days || []).some((r) => num(r.usd) && r.usd && r.estimated);
+  const route = d.route || [];
+  const rank = (s: string | null) => (s === null ? -1 : route.indexOf(s) < 0 ? route.length : route.indexOf(s));
+  const stages = [...stageCents(d).values()].sort((a, b) => rank(a.stage) - rank(b.stage));
   const sum = (f: (g: CostStage) => number) => stages.reduce((n, g) => n + f(g), 0);
   return { priced: stages.length > 0, total: sum((g) => g.total), main: sum((g) => g.main), agent: sum((g) => g.agent), estimated, compacts: (d.compacts || []).length, unpriced: d.unpriced || [], stages };
 }
