@@ -1,8 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/lib/answer.js';
 import { parseRoute, type PageProps, type StationData } from '@/lib/route';
 import { Session } from './Session';
+const seen = vi.hoisted(() => ({ onMore: null as null | (() => void) }));
+vi.mock('@/components/SessionTabs', () => ({
+  SessionTimeline: () => '經過分頁', SessionCost: () => '花費分頁', SessionDispatch: () => '派工分頁',
+  SessionTalk: (p: { talk?: { total: number; turns: unknown[] } | null; onMore?(): void }) => {
+    seen.onMore = p.onMore ?? null;
+    return p.talk ? '對話 ' + p.talk.turns.length + '/' + p.talk.total + (p.onMore ? ' 還有' : '') : '對話分頁';
+  },
+}));
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -28,6 +36,8 @@ const answerBtn = () => card().querySelector('[data-action="answer"]') as HTMLBu
 const head = () => document.querySelector('[data-block="session-head"]') as HTMLElement;
 let answerStatus = 201, detailBody: string | null = null, paneBody: object | null = null, talkPages: Record<string, object> = {};
 const net = vi.fn(async (url: string, _opts?: RequestInit) => {
+  // 0: the POST never comes back (the page also reads detail and Pane, so a once-mock would hit those first).
+  if (url === '/answer' && answerStatus === 0) return new Promise<Response>(() => {});
   if (url === '/answer') return new Response(answerStatus === 201 ? '' : 'not waiting', { status: answerStatus });
   if (url.startsWith('/station/detail/') && detailBody !== null) return new Response(detailBody, { status: 200 });
   if (url.startsWith('/station/pane/') && paneBody) return new Response(JSON.stringify(paneBody), { status: 200 });
@@ -165,7 +175,7 @@ describe('Session gate card (F1)', () => {
     expect(card().textContent).not.toContain('已送出');
   });
   it('once the hold has fired 復原 is disabled and says 送出中', async () => {
-    net.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    answerStatus = 0;
     render(<Session {...props()} />);
     fireEvent.click(answerBtn());
     await hold();
@@ -202,5 +212,172 @@ describe('Session styles', () => {
     expect(rule('.sd-step + .sd-step::before')).toMatch(/inline-size:\s*24px/);
     expect(rule(".sd-step[data-at='gate'] .sd-step-name")).toMatch(/background:\s*var\(--primary\)/);
     expect(rule('.sd-gate-mark')).toMatch(/display:\s*none/);
+  });
+});
+
+const DETAIL = { events: [{ t: NOW - 70 * MIN, kind: 'out', text: 'station parity inventory' }] };
+// 細節檔照 lib/station.js:1280-1281 寫兩句：先保證全域物件在，再放這個 id 那一筆。
+const script = (id: string, d: object) =>
+  'window.STATION_DETAIL = window.STATION_DETAIL || {};\nwindow.STATION_DETAIL[' + JSON.stringify(id) + '] = ' + JSON.stringify(d) + ';';
+const withDetail = { ...ROW, hasDetail: true };
+const panel = () => document.querySelector('[role="tabpanel"]') as HTMLElement;
+const aside = () => document.querySelector('[data-block="session-pane"]') as HTMLElement;
+const talkCalls = () => net.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/station/talk/'));
+const paneCalls = () => net.mock.calls.filter(([u]) => u.startsWith('/station/pane/'));
+const TALK = (from: number, n: number) => ({ total: 3, from, counts: { user: 2, claude: 1, compact: 0 }, skipped: {}, turns: Array.from({ length: n }, () => ({ kind: 'user', text: '開始' })) });
+
+describe('Session tabs', () => {
+  beforeEach(() => { vi.useRealTimers(); seen.onMore = null; });
+  it('shows five tabs with 經過 selected, a click or ArrowRight goes to that tab, and no Pane file yet is said', async () => {
+    const p = props();
+    render(<Session {...p} />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['經過', '花費', '派工', '對話', '任務卡']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(tabs[3]);
+    expect(p.go).toHaveBeenCalledWith('#/s/' + ID + '/talk');
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(p.go).toHaveBeenLastCalledWith('#/s/' + ID + '/cost');
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('none'));
+    expect(aside().textContent).toContain('還沒有 Pane 檔');
+  });
+  it('經過 reads the two-statement detail script, mounts SessionTimeline, and keeps 攔截 under it', async () => {
+    detailBody = script(ID, DETAIL);
+    render(<Session {...props([withDetail])} />);
+    await waitFor(() => expect(panel().textContent).toContain('經過分頁'));
+    expect(net.mock.calls.some(([u]) => u === '/station/detail/' + ID + '.js')).toBe(true);
+    expect(panel().querySelector('[data-block="intercepts"]')).not.toBeNull();
+  });
+  it('a detail script that does not carry this id is a failed read with a retry', async () => {
+    detailBody = script('someone-else', DETAIL);
+    render(<Session {...props([withDetail], '#/s/' + ID + '/cost')} />);
+    await screen.findByRole('button', { name: '重新讀取細節' });
+    expect(panel().textContent).toContain('細節檔裡沒有這個 session');
+  });
+  it('no transcript: 花費 says why it is empty', () => {
+    render(<Session {...props([ROW], '#/s/' + ID + '/cost')} />);
+    expect(panel().id).toBe('panel-cost');
+    expect(panel().textContent).toContain('沒有這個 session 的 transcript');
+  });
+  it('a detail that cannot be read says why, and 重新讀取細節 hands the new read to the B2 component', async () => {
+    render(<Session {...props([withDetail], '#/s/' + ID + '/dispatch')} />);
+    const again = await screen.findByRole('button', { name: '重新讀取細節' });
+    detailBody = script(ID, DETAIL);
+    fireEvent.click(again);
+    await waitFor(() => expect(panel().textContent).toBe('派工分頁'));
+  });
+  it('對話 reads the first page of turns, hands it to SessionTalk, and onMore asks from the turns held', async () => {
+    detailBody = script(ID, DETAIL);
+    talkPages = { 0: TALK(0, 2), 2: TALK(2, 1) };
+    render(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
+    await waitFor(() => expect(panel().textContent).toBe('對話 2/3 還有'));
+    act(() => seen.onMore!());
+    await waitFor(() => expect(panel().textContent).toBe('對話 3/3'));
+    expect(talkCalls()).toEqual(['/station/talk/' + ID + '?from=0', '/station/talk/' + ID + '?from=2']);
+  });
+  it('no talk page (404) still draws 對話 from the detail', async () => {
+    detailBody = script(ID, DETAIL);
+    render(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
+    await waitFor(() => expect(panel().textContent).toBe('對話分頁'));
+    expect(talkCalls()).toHaveLength(1);
+  });
+  it('the Pane aside shows the rows hooks/pane.ts wrote', async () => {
+    paneBody = { at: NOW, rows: [{ block: 'stage', text: 'design 2/6 · 等你 4:00' }], away: null };
+    render(<Session {...props()} />);
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('list'));
+    expect(aside().textContent).toContain('design 2/6 · 等你 4:00');
+  });
+  it('任務卡 lists each stage with its gate answer and report, and a dash for a decision not made', () => {
+    const rec = { dir: '.fankeel/build/task-20261117T001200', files: ['survey.md', 'survey-answer.md'], error: null, card: null,
+      answers: { survey: { head: 'Survey -> Design', answer: 'Go to Design (Recommended)', more: 0 } } };
+    render(<Session {...props([{ ...ROW, taskRecord: rec }], '#/s/' + ID + '/card')} />);
+    const rows = panel().querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('Go to Design (Recommended)');
+    expect(rows[0].querySelector('a')!.getAttribute('href')).toBe('/station/page/' + ID + '/.fankeel/build/task-20261117T001200/survey.md');
+    expect(rows[1].textContent).toContain('進行中');
+    expect(panel().querySelector('dd [aria-label="沒有資料"]')).not.toBeNull();
+  });
+  it('攔截 tells an unreadable log from an empty one', () => {
+    const { rerender } = render(<Session {...props([{ ...ROW, intercepts: { error: 'EACCES' } }])} />);
+    expect(document.querySelector('[data-block="intercepts"] [role="alert"]')!.textContent).toContain('EACCES');
+    rerender(<Session {...props([{ ...ROW, intercepts: { total: 0 } }])} />);
+    expect(document.querySelector('[data-block="intercepts"]')!.textContent).toContain('沒有攔截');
+  });
+});
+
+// mockup.html 的 state sheet 與控制項列：分頁鈕的載入與錯誤、Pane 的 loading／empty／error、任務卡的等你回答與 commit 列。
+describe('Session tabs and Pane, the mockup states', () => {
+  beforeEach(() => { vi.useRealTimers(); seen.onMore = null; });
+  it('while the detail is read the panel and the four detail tabs are busy, and a failed read marks them 讀取失敗', async () => {
+    let open!: () => void;
+    net.mockImplementationOnce(() => new Promise<Response>((r) => { open = () => r(new Response('gone', { status: 500 })); }));
+    render(<Session {...props([withDetail], '#/s/' + ID + '/cost')} />);
+    const tabs = () => screen.getAllByRole('tab');
+    expect(panel().querySelector('[aria-busy="true"]')!.textContent).toBe('讀取細節…');
+    expect(tabs().map((t) => t.getAttribute('aria-busy'))).toEqual(['true', 'true', 'true', 'true', null]);
+    open();
+    await screen.findByRole('button', { name: '重新讀取細節' });
+    expect(tabs().map((t) => t.hasAttribute('data-error'))).toEqual([true, true, true, true, false]);
+    expect(tabs()[1].textContent).toBe('花費讀取失敗');
+    expect(tabs()[1].getAttribute('aria-busy')).toBeNull();
+  });
+  it('the Pane aside is a busy skeleton before the first read', () => {
+    net.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    render(<Session {...props()} />);
+    expect([aside().getAttribute('data-state'), aside().getAttribute('aria-busy')]).toEqual(['loading', 'true']);
+    expect(aside().querySelectorAll('.sd-sk').length).toBeGreaterThan(0);
+  });
+  it('a Pane file with no rows says nothing has run yet', async () => {
+    paneBody = { at: NOW, rows: [], away: null };
+    render(<Session {...props()} />);
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('empty'));
+    expect(aside().textContent).toContain('這個 session 還沒派工、也沒開 shell');
+  });
+  it('a Pane read that fails for another reason than 404 is an alert, and 重新讀取 Pane reads again', async () => {
+    net.mockImplementationOnce(async () => new Response('boom', { status: 500 }));
+    render(<Session {...props()} />);
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('error'));
+    expect(aside().querySelector('[role="alert"]')!.textContent).toContain('Pane 讀不到');
+    paneBody = { at: NOW, rows: [{ block: 'stage', text: 'design 2/6' }], away: null };
+    fireEvent.click(screen.getByRole('button', { name: '重新讀取 Pane' }));
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('list'));
+    expect(paneCalls()).toHaveLength(2);
+  });
+  it('the Pane aside lists the gates passed and the commands stopped while away', async () => {
+    paneBody = { at: NOW, rows: [], away: { since: NOW - 30 * MIN, passed: ['survey'], stopped: [{ kind: 'release', command: 'node scripts/release.js' }] } };
+    render(<Session {...props()} />);
+    await waitFor(() => expect(aside().querySelector('[data-block="pane-away"]')).not.toBeNull());
+    const away = aside().querySelector('[data-block="pane-away"]')!;
+    for (const t of ['離開中 · 自 00:55', 'survey', 'release', 'node scripts/release.js']) expect(away.textContent).toContain(t);
+  });
+  it('任務卡 marks the stage stopped at a gate 等你回答 and lists the commits of a card', () => {
+    const rec = { dir: '.fankeel/build/t', files: [], error: null, answers: {},
+      card: { ask: '全表盤點', decide: '照 design 拆 27 組', stops: [], commits: [{ sha: 'c8cd8ed78abc', subject: 'feat: tray' }], files: ['a.ts'] } };
+    render(<Session {...props([{ ...ROW, taskRecord: rec }], '#/s/' + ID + '/card')} />);
+    const rows = panel().querySelectorAll('tbody tr');
+    expect(rows[1].textContent).toContain('等你回答');
+    expect(rows[0].textContent).toContain('19 分');
+    expect(panel().textContent).toContain('照 design 拆 27 組');
+    expect(panel().textContent).toContain('commit 1 · 改了的檔 1');
+    expect(panel().querySelector('ol li')!.textContent).toBe('c8cd8ed feat: tray');
+  });
+  it('攔截 with hits counts them by hook and rule and lists the latest', () => {
+    const m = { total: 3, byRule: [{ hook: 'guard', rule: 'no-stash', n: 3 }], recent: [{ at: '2026-11-17T01:20:00', hook: 'guard', rule: 'no-stash', digest: 'git stash', decision: 'deny' }] };
+    render(<Session {...props([{ ...ROW, intercepts: m }])} />);
+    const ic = document.querySelector('[data-block="intercepts"]')!;
+    expect(ic.querySelector('h3')!.textContent).toBe('攔截 3');
+    expect(ic.querySelector('tbody tr')!.textContent).toBe('guardno-stash3');
+    expect(ic.querySelector('ol li')!.textContent).toContain('01:20 guard · no-stash');
+  });
+});
+
+describe('Session tab styles', () => {
+  const rule = (sel: string) => { const i = css.lastIndexOf('\n' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+  it('a tab has hover, focus, pressed and selected looks, and is 44px under a coarse pointer', () => {
+    expect(css).toMatch(/\.sd-tab:hover[^{]*\{[^}]*color:\s*var\(--foreground\)/);
+    expect(rule('.sd-tab:focus-visible')).toMatch(/outline:\s*2px solid var\(--ring\)/);
+    expect(rule('.sd-tab:active')).toMatch(/background:\s*var\(--accent\)/);
+    expect(rule(".sd-tab[aria-selected='true']")).toMatch(/border-block-end-color:\s*var\(--primary\)/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.sd-tab \{ min-block-size: 44px; \} \}/);
   });
 });

@@ -1,19 +1,26 @@
 // station-ui/src/components/Session.tsx — session 詳情 #/s/<id>（design F1；mockup.html 的 session-head、gate-card）。
 // 關卡在頁內回答：送出先扣 HOLD_MS（answer.js sendHeld），卡片馬上改成「已送出」並可復原，時間到才 POST /answer。
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, CirclePause, ExternalLink, RefreshCw } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
+import { SessionCost, SessionDispatch, SessionTalk, SessionTimeline } from '@/components/SessionTabs';
+import { detailOf, detailUrl, type Detail, type TalkPage } from '@/lib/detail';
+import { getJson, getText, type Got } from '@/lib/fetch';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { gateOf, isWaiting, usd, waitedLabel, type Gate, type Session as Row } from '@/lib/model.js';
 import { hrefOf, type PageProps } from '@/lib/route';
 import './Session.css';
 
 type StageWin = { stage: string; from: number; to: number; usd?: number | null; waited?: number | null };
+type TaskRecord = { dir: string; files: string[]; error: string | null; answers: Record<string, { head: string; answer: string; more: number }>;
+  card: { ask: string; decide: string; stops: { stage: string; mins: number | null; usd: number | null; report: string | null }[]; commits: { sha: string; subject: string }[]; files: string[] } | null };
+type Intercepts = { total?: number; error?: string; byRule?: { hook: string; rule: string; n: number }[]; recent?: { at: string; hook: string; rule: string; digest: string; decision: string }[] };
 type SessionRow = Row & {
   route?: string[]; started?: string | null; model?: string | null; effort?: string | null;
   usd?: number; agentUsd?: number; agents?: number; stages?: StageWin[]; hasDetail?: boolean;
+  taskRecord?: TaskRecord | null; intercepts?: Intercepts | null;
 };
 // posting: the hold has fired and the POST is out, so cancel() can only return false.
 type Phase = { kind: 'form' } | { kind: 'held'; short: string; at: number; posting?: boolean; cancel(): boolean }
@@ -269,7 +276,210 @@ function NoData({ load, reload }: Pick<PageProps, 'load' | 'reload'>) {
   );
 }
 
-export function Session({ data, load, now, route, reload }: PageProps) {
+type PaneRecord = { at: number; rows: { block: string; text: string }[]; away: { since: number; passed: string[]; stopped: { kind: string; command: string }[] } | null };
+const TABS = [['timeline', '經過'], ['cost', '花費'], ['dispatch', '派工'], ['talk', '對話'], ['card', '任務卡']] as const;
+type TabKey = (typeof TABS)[number][0];
+const tabOf = (p: string | undefined): TabKey => TABS.find(([k]) => k === p)?.[0] ?? 'timeline';
+// station-data.js 每 3 秒重讀一次、now 跟著變；2.5 秒的門檻讓 Pane 檔每輪最多讀一次。
+const PANE_MS = 2500;
+const NO_ROW = '細節檔裡沒有這個 session';
+const when = (at: string) => (Number.isFinite(Date.parse(at)) ? hm(Date.parse(at)) : '—');
+
+// 細節檔是兩句（lib/station.js:1280-1281），不能用 getScript：先拿文字，再由 B2 的 detailOf 取出這個 id 那一筆。
+function useDetail(id: string, has: boolean, updated: unknown) {
+  const [got, setGot] = useState<{ id: string; got: Got<Detail> } | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let alive = has;
+    if (has) {
+      void getText(detailUrl(id)).then((r) => {
+        const d = r.ok ? detailOf(r.data, id) : null;
+        const g: Got<Detail> = !r.ok ? r : d ? { ok: true, data: d } : { ok: false, status: 200, why: NO_ROW };
+        if (alive) setGot({ id, got: g });
+      });
+    }
+    return () => { alive = false; };
+  }, [id, has, String(updated), round]);
+  return [has && got && got.id === id ? got.got : null, () => setRound((n) => n + 1)] as const;
+}
+// 對話的每一輪不在細節檔裡：第一次開對話分頁時讀 /station/talk/<id>?from=0（scripts/station.js:751,804），
+// onMore 從已有的輪數接著讀、接在後面。讀不到就留 null，SessionTalk 改從 detail.events 列。
+function useTalk(id: string, on: boolean) {
+  const [held, setHeld] = useState<{ id: string; page: TalkPage } | null>(null);
+  const busy = useRef(false);
+  const page = held && held.id === id ? held.page : null;
+  const load = (from: number) => {
+    if (busy.current) return;
+    busy.current = true;
+    void getJson<TalkPage>('/station/talk/' + encodeURIComponent(id) + '?from=' + from).then((r) => {
+      busy.current = false;
+      if (!r.ok) return;
+      const next = r.data;
+      setHeld((h) => ({ id, page: h && h.id === id && from > 0 ? { ...next, turns: h.page.turns.concat(next.turns) } : next }));
+    });
+  };
+  useEffect(() => {
+    if (on && !page) load(0);
+  }, [id, on]);
+  return [page, page && page.turns.length < page.total ? () => load(page.turns.length) : undefined] as const;
+}
+function usePane(id: string, now: number) {
+  const [got, setGot] = useState<{ id: string; got: Got<PaneRecord> } | null>(null);
+  const [round, setRound] = useState(0);
+  const last = useRef({ id: '', at: -Infinity, round: 0 });
+  useEffect(() => {
+    if (!id || (last.current.id === id && last.current.round === round && now - last.current.at < PANE_MS)) return;
+    last.current = { id, at: now, round };
+    void getJson<PaneRecord>('/station/pane/' + encodeURIComponent(id) + '.json').then((r) => setGot({ id, got: r }));
+  }, [id, now, round]);
+  return [got && got.id === id ? got.got : null, () => setRound((n) => n + 1)] as const;
+}
+
+function InterceptsBlock({ m }: { m: Intercepts | null | undefined }) {
+  return (
+    <section data-block="intercepts" className="sd-sec" aria-labelledby="ic-h">
+      <h3 id="ic-h" className="sd-h3">攔截 <span className="sd-muted tabular-nums">{m && !m.error ? String(m.total ?? 0) : '—'}</span></h3>
+      {!m ? <p className="sd-muted">這份資料還沒帶攔截紀錄。</p>
+        : m.error ? <p role="alert">攔截日誌讀不到（<code className="sd-code">{m.error}</code>）；這段時間的攔截沒有算進來，其他內容照常。</p>
+        : !m.total ? <p className="sd-muted">沒有攔截：hook 每攔下一次 tool call 就記一行，這個 session 到現在一行也沒有。</p>
+        : (
+          <>
+            <div className="sd-scroll">
+              <table className="sd-table">
+                <caption className="sr-only">依 hook 與 rule 的攔截次數</caption>
+                <thead><tr><th scope="col">hook</th><th scope="col">rule</th><th scope="col" className="sd-num">次數</th></tr></thead>
+                <tbody>{(m.byRule ?? []).map((r) => <tr key={r.hook + r.rule}><td>{r.hook}</td><td><code className="sd-code">{r.rule}</code></td><td className="sd-num tabular-nums">{r.n}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <ol className="sd-list" aria-label="最近 10 條，新的在上">
+              {(m.recent ?? []).slice(0, 10).map((r, i) => <li key={i} title={r.digest}><span className="tabular-nums">{when(r.at)}</span> {r.hook} · {r.rule} <code className="sd-code">{r.digest}</code> {r.decision}</li>)}
+            </ol>
+          </>
+        )}
+    </section>
+  );
+}
+
+function CardTab({ s }: { s: SessionRow }) {
+  const rec = s.taskRecord ?? null;
+  if (rec && rec.error) return <p role="alert" className="sd-empty">讀不到這個任務的紀錄（<code className="sd-code">{rec.dir}</code>：{rec.error}）。頁面 3 秒後會自己再讀。</p>;
+  const c = rec ? rec.card : null;
+  const stops = c && c.stops.length ? c.stops.map((x) => ({ ...x, run: false })) : stagesOf(s).map((g) => {
+    const run = s.state === 'live' && g.stage === s.stage;
+    return { stage: g.stage, mins: run ? null : Math.round((g.to - g.from) / 60e3), usd: typeof g.usd === 'number' ? g.usd : null,
+      report: rec && rec.files.includes(g.stage + '.md') ? g.stage + '.md' : null, run };
+  });
+  const href = (f: string | null) => (rec && f ? '/station/page/' + encodeURIComponent(s.id) + '/' + rec.dir + '/' + encodeURIComponent(f) : null);
+  return (
+    <div className="sd-card-tab">
+      <dl className="sd-kv-col">
+        <div><dt>要求</dt><dd dir="auto">{(c && c.ask) || s.task || '（未命名）'}</dd></div>
+        <div><dt>決定</dt><dd>{c && c.decide ? <span dir="auto">{c.decide}</span> : <><Missing /> <span className="sd-muted">design 關卡回答後寫在這裡</span></>}</dd></div>
+      </dl>
+      <div className="sd-scroll">
+        <table className="sd-table">
+          <caption className="sr-only">每一站</caption>
+          <thead><tr><th scope="col">stage</th><th scope="col" className="sd-num">耗時</th><th scope="col">關卡回答</th><th scope="col" className="sd-num">花費</th><th scope="col">報告</th></tr></thead>
+          <tbody>
+            {stops.map((x) => {
+              const a = rec ? rec.answers[x.stage] : undefined;
+              const h = href(x.report);
+              return (
+                <tr key={x.stage}>
+                  <td><span className="sd-stage">{x.stage}</span></td>
+                  <td className="sd-num tabular-nums">{x.run ? '進行中' : x.mins === null ? <Missing /> : spanLabel(x.mins * 60e3)}</td>
+                  <td dir="auto">{a ? a.answer : x.run && isWaiting(s) ? <span className="sd-muted">等你回答</span> : <Missing />}</td>
+                  <td className="sd-num tabular-nums">{x.usd === null ? <Missing /> : usd(x.usd)}</td>
+                  <td>{h ? <a className="sd-link" href={h}>{x.report}</a> : <Missing />}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="sd-muted">commit {c ? c.commits.length : 0} · 改了的檔 {c ? c.files.length : 0}{c && c.commits.length ? '' : '：build 開始提交後，這裡由新到舊列出。'}</p>
+      {c && c.commits.length > 0 && <ol className="sd-list">{c.commits.map((x) => <li key={x.sha}><code className="sd-code">{x.sha.slice(0, 7)}</code> <span dir="auto">{x.subject}</span></li>)}</ol>}
+    </div>
+  );
+}
+
+// 404 是 hooks/pane.ts 還沒寫過這個 session 的 Pane 檔（scripts/station.js:829-833），不算錯；其他失敗才是 error。
+function PaneAside({ id, got, retry }: { id: string; got: Got<PaneRecord> | null; retry(): void }) {
+  const a = got && got.ok ? got.data.away : null;
+  const state = !got ? 'loading' : !got.ok ? (got.status === 404 ? 'none' : 'error') : got.data.rows.length || a ? 'list' : 'empty';
+  const list = (xs: ReactNode[]) => <ul className="sd-list">{xs.length ? xs.map((x, i) => <li key={i} dir="auto">{x}</li>) : <li><Missing /></li>}</ul>;
+  return (
+    <aside data-block="session-pane" className="sd-pane" aria-labelledby="pane-h" data-state={state} aria-busy={state === 'loading' || undefined}>
+      <div className="sd-pane-top">
+        <h2 id="pane-h" className="sd-h2">Pane</h2>
+        {got && got.ok && <span className="sd-muted">更新於 <span className="tabular-nums">{hm(got.data.at)}</span></span>}
+      </div>
+      {!got ? <div className="sd-sk-col"><Sk w="120px" h={16} /><Sk w="100%" h={20} /><Sk w="100%" h={20} /><Sk w="140px" h={16} /></div>
+        : !got.ok ? (got.status === 404
+          ? <p className="sd-muted"><b>還沒有 Pane 檔</b>　這個 session 有任務時，Pane 每次重畫就寫一次。<code className="sd-code">{got.why}</code></p>
+          : <Err title="Pane 讀不到：" why={'/station/pane/' + id.slice(0, 8) + '.json ' + (got.status ? '回 ' + got.status : '沒有回應') + '（' + got.why + '）。'}
+            next="hook 下一次寫 pane 時會補上，也可以現在重讀。" retry="重新讀取 Pane" onRetry={retry} />)
+        : state === 'empty' ? <p className="sd-muted sd-p">這個 session 還沒派工、也沒開 shell。派出第一個 agent 後，誰在跑、跑了多久會列在這裡。</p>
+        : (
+          <>
+            {a && (
+              <div className="sd-sec" data-block="pane-away">
+                <h3 className="sd-h3">離開中 · 自 {hm(a.since)}</h3>
+                <p className="sd-muted">代答過的關卡</p>{list(a.passed)}
+                <p className="sd-muted">停下等你的指令</p>{list(a.stopped.map((x) => <><b>{x.kind}</b> <code className="sd-code">{x.command}</code></>))}
+              </div>
+            )}
+            {got.data.rows.length > 0 && <pre className="sd-pane-rows">{got.data.rows.map((r, i) => <span key={i} data-pane-block={r.block}>{r.text + '\n'}</span>)}</pre>}
+          </>
+        )}
+    </aside>
+  );
+}
+
+type BodyProps = { s: SessionRow; tab: TabKey; detail: Got<Detail> | null; retry(): void; talk: TalkPage | null; onMore?(): void; now: number; go(hash: string): void };
+
+function SessionBody({ s, tab, detail, retry, talk, onMore, now, go }: BodyProps) {
+  const tabs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const open = (i: number) => (go(hrefOf('session', s.id, TABS[i][0])), tabs.current[i]?.focus());
+  const onKey = (e: KeyboardEvent, i: number) => {
+    const n = TABS.length;
+    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j >= 0) (e.preventDefault(), open(j));
+  };
+  const busy = Boolean(s.hasDetail && !detail);
+  const failed = Boolean(s.hasDetail && detail && !detail.ok);
+  const need = (draw: (d: Detail) => ReactNode): ReactNode =>
+    !s.hasDetail ? <p className="sd-empty">這台機器上沒有這個 session 的 transcript，經過、派工、花費與對話讀不到。</p>
+      : !detail ? <p className="sd-empty" role="status" aria-busy="true">讀取細節…</p>
+      : !detail.ok ? (
+        <div role="alert" className="sd-empty">
+          <p>細節讀不到（{detail.why}）。</p>
+          <Button variant="outline" size="sm" data-action="retry-detail" onClick={retry}>重新讀取細節</Button>
+        </div>
+      ) : draw(detail.data);
+  const panel = tab === 'cost' ? need((d) => <SessionCost detail={d} />)
+    : tab === 'dispatch' ? need((d) => <SessionDispatch detail={d} now={now} />)
+    : tab === 'talk' ? need((d) => <SessionTalk detail={d} now={now} talk={talk} onMore={onMore} />)
+    : tab === 'card' ? <CardTab s={s} />
+    : <>{need((d) => <SessionTimeline detail={d} now={now} />)}<InterceptsBlock m={s.intercepts} /></>;
+  return (
+    <section data-block="session-tabs" className="sd-tabs" aria-label="session 的紀錄">
+      <div role="tablist" aria-label="session 的分頁" className="sd-tablist">
+        {TABS.map(([k, label], i) => (
+          <a key={k} ref={(el) => { tabs.current[i] = el; }} role="tab" id={'tab-' + k} aria-controls={'panel-' + k}
+            aria-selected={k === tab} tabIndex={k === tab ? 0 : -1} href={hrefOf('session', s.id, k)} className="sd-tab"
+            aria-busy={(k !== 'card' && busy) || undefined} data-error={k !== 'card' && failed ? '' : undefined}
+            onClick={(e) => (e.preventDefault(), open(i))} onKeyDown={(e) => onKey(e, i)}>
+            {label}{k !== 'card' && failed && <span className="sd-tab-n">讀取失敗</span>}
+          </a>
+        ))}
+      </div>
+      <div role="tabpanel" id={'panel-' + tab} aria-labelledby={'tab-' + tab} data-block={'session-' + tab} className="sd-panel">{panel}</div>
+    </section>
+  );
+}
+
+export function Session({ data, load, now, route, go, reload }: PageProps) {
   const id = route.parts[0] ?? '';
   const sessions = (data?.sessions ?? []) as SessionRow[];
   const s = sessions.find((x) => x.id === id) ?? null;
@@ -310,6 +520,9 @@ export function Session({ data, load, now, route, reload }: PageProps) {
     const a = answer;
     if (a && a.phase.kind === 'held' && a.phase.cancel()) setAnswers((m) => ({ ...m, [a.gate.id]: { ...a, phase: FORM } }));
   };
+  const [detail, retry] = useDetail(id, Boolean(s && s.hasDetail), s ? s.updated : null);
+  const [talk, more] = useTalk(id, Boolean(s && s.hasDetail) && tabOf(route.parts[1]) === 'talk');
+  const [pane, rePane] = usePane(s ? id : '', now);
 
   if (!s) {
     return (
@@ -327,7 +540,9 @@ export function Session({ data, load, now, route, reload }: PageProps) {
             phase={answer ? answer.phase : FORM} onSend={send} onUndo={undo} onRetry={reload} />
         )}
         {terminal && <TerminalGate s={s} now={now} />}
+        <PaneAside id={id} got={pane} retry={rePane} />
       </div>
+      <SessionBody s={s} tab={tabOf(route.parts[1])} detail={detail} retry={retry} talk={talk} onMore={more} now={now} go={go} />
     </div>
   );
 }

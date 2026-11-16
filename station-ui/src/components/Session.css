@@ -63,3 +63,32 @@
 .sd-err-body b { font-weight: 600; }
 /* Button's pointer-coarse:h-11 loses to .sd-send's unlayered min-block-size, so coarse sizes are set here. */
 @media (pointer: coarse) { .sd-send, .sd-link, .sd-link-quiet { min-block-size: 44px; } }
+.sd-pane { display: flex; flex-direction: column; gap: 16px; align-self: start; min-inline-size: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+/* With no gate card on the page the aside still sits in the 20rem rail, not the wide column. */
+.sd-grid > .sd-pane { grid-column: -2 / -1; }
+.sd-pane-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; font-size: 0.875rem; }
+.sd-h2 { font-size: 1rem; font-weight: 600; }
+.sd-h3 { display: flex; gap: 8px; font-size: 0.875rem; font-weight: 600; }
+.sd-sec, .sd-list, .sd-card-tab { display: flex; flex-direction: column; gap: 8px; }
+.sd-list { gap: 4px; font-size: 0.875rem; }
+.sd-pane-rows { margin: 0; font-family: ui-monospace, monospace; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sd-tabs, .sd-panel { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
+.sd-tablist { display: flex; flex-wrap: wrap; gap: 4px; border-block-end: 1px solid var(--border); }
+.sd-tab { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 16px; border-block-end: 2px solid transparent; color: var(--sd-muted-ink); transition: color 150ms, border-color 150ms; }
+.sd-tab:hover, .sd-tab[aria-selected='true'] { color: var(--foreground); }
+.sd-tab:active { background: var(--accent); }
+.sd-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.sd-tab[aria-selected='true'] { border-block-end-color: var(--primary); font-weight: 500; }
+.sd-tab[aria-busy='true'] { cursor: progress; }
+.sd-tab-n { font-size: 0.75rem; font-weight: 400; color: var(--sd-muted-ink); }
+.sd-tab[data-error] .sd-tab-n { color: var(--destructive); }
+@media (pointer: coarse) { .sd-tab { min-block-size: 44px; } }
+.sd-table { inline-size: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.sd-table th, .sd-table td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; }
+.sd-table th, .sd-kv-col dt, .sd-empty { color: var(--sd-muted-ink); }
+.sd-table th { font-weight: 500; }
+.sd-table .sd-num { text-align: end; white-space: nowrap; }
+.sd-stage { white-space: nowrap; }
+.sd-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; min-block-size: 5rem; font-size: 0.875rem; }
+.sd-kv-col { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.sd-kv-col > div { display: contents; }
