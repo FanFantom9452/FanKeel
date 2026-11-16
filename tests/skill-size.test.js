@@ -24,7 +24,7 @@ const CAPS = {
     'fankeel-verify': 19500, // raised by one evidence row per design flow (11-14 todo-sweep：設計走查)
     'fankeel-design': 19400, // raised by the screen kinds and phone-home sentences (11-09 screen-jobs), then the `## Use` block rules (11-12 design-use), then the numbered flow table and first-screen-first rule (11-14 todo-sweep：設計走查)
     'fankeel-init': 14500, // raised by the TODO title format line (11-13 todo-gap), then the rejected.js list/filter/add steps for the slimmer in step 7 (11-15 todo-sweep C retro-2)
-    'fankeel-ask': 9400, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol); + the sources: rule, seen.js find before fetching an account (11-14 todo-sweep：sources: 規則)
+    'fankeel-ask': 9800, // raised by the open-ended-question paragraph in step 1 (11-08 altitude); +station: line (11-09 patrol); + the sources: rule, seen.js find before fetching an account (11-14 todo-sweep：sources: 規則); + the workflow line (11-16 dispatch.workflow)
     'fankeel-explain': 4700,
     'fankeel-weekly': 10900,
     'fankeel-retro-all': 5400, // raised by the rewrite-cause paragraph and report line (11-13 retro-1)
