@@ -9,8 +9,8 @@ import { Shell } from './Shell';
 
 const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 10, 12, 9, 5, 7).getTime() };
 const WAIT = [
-  { id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: 'q？', recommended: null, answerable: true, waitedMs: 1, waited: '等了 14 分', optionCount: 0, stage: null, step: null, steps: null },
-  { id: 'bbbbbbbb-2', root: 'r', project: null, task: null, route: null, question: null, recommended: null, answerable: false, waitedMs: 0, waited: '等了不到 1 分', optionCount: 0, stage: null, step: null, steps: null },
+  { id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: 'q？', recommended: null, answerable: true, waitedMs: 1, waited: '等了 14 分', optionCount: 0, stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
+  { id: 'bbbbbbbb-2', root: 'r', project: null, task: null, route: null, question: null, recommended: null, answerable: false, waitedMs: 0, waited: '等了不到 1 分', optionCount: 0, stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
 ];
 const RUN = [{ id: 'dddddddd-4', project: null, task: '在跑', stage: 'build', step: 4, steps: 7, agents: 3, last: '2 分前', at: 1 }];
 
@@ -75,23 +75,38 @@ describe('Shell', () => {
 
 describe('Shell layout', () => {
   const has = (el: Element | null, cls: string) => el !== null && el.classList.contains(cls);
-  it('the header row is 40px and grows to 44px under a coarse pointer, and the brand link fits the row rather than forcing 44px', () => {
+  it('the header row is 56px at every width, so every control in it can be a 44px target', () => {
     draw();
     const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
     const row = header.firstElementChild;
-    expect(has(row, 'h-10')).toBe(true);
-    expect(has(row, 'pointer-coarse:min-h-11')).toBe(true);
+    expect(has(row, 'h-14')).toBe(true);
+    expect(has(row, 'h-10')).toBe(false);
+    expect(has(row, 'gap-2')).toBe(true);
     const brand = header.querySelector('a[href="#/"]');
     expect(has(brand, 'self-stretch')).toBe(true);
-    expect(has(brand, 'pointer-coarse:min-h-11')).toBe(true);
-    expect(has(brand, 'min-h-11')).toBe(false);
+    expect(has(brand, 'min-w-11')).toBe(true);
+    expect(has(header.querySelector('[data-action="open-palette"]'), 'h-11')).toBe(true);
+    const tools = [header.querySelector('[data-action="theme"]'), within(header).getByRole('link', { name: '設定' }), within(header).getByRole('link', { name: /^等你/ })];
+    for (const t of tools) {
+      expect(has(t, 'min-h-11')).toBe(true);
+      expect(has(t, 'min-w-11')).toBe(true);
+    }
+    expect(has(tools[0]!.parentElement, 'gap-2')).toBe(true);
+    // Under 640px the bell gives way, so the row fits 320px: the phone tab bar carries 等你 N.
+    expect(has(tools[2], 'hidden')).toBe(true);
+    expect(has(tools[2], 'sm:inline-flex')).toBe(true);
+    expect(screen.getByRole('navigation', { name: '分頁' }).textContent).toContain('等你 2');
   });
-  it('from md up the page is one 100dvh frame and only main scrolls', () => {
+  it('from md up the page is one 100dvh frame and only the main column scrolls, the footer at its end', () => {
     draw();
     const root = document.querySelector('[data-v2-ready="1"]');
     expect(has(root, 'md:h-dvh')).toBe(true);
     expect(has(root, 'md:overflow-hidden')).toBe(true);
-    expect(has(document.querySelector('main'), 'md:overflow-y-auto')).toBe(true);
+    const col = document.querySelector('main')!.parentElement;
+    expect(has(col, 'md:overflow-y-auto')).toBe(true);
+    // Positioned, so an sr-only label inside it cannot stretch the document and add a second scrollbar.
+    expect(has(col, 'relative')).toBe(true);
+    expect(col!.lastElementChild!.getAttribute('data-block')).toBe('shell-footer');
   });
   it('the phone tab bar is sticky at the bottom, not fixed, so main needs no bottom padding to clear it', () => {
     draw();
@@ -100,6 +115,33 @@ describe('Shell layout', () => {
     expect(has(tabs, 'bottom-0')).toBe(true);
     expect(has(tabs, 'fixed')).toBe(false);
     expect(document.querySelector('.pb-24')).toBeNull();
+  });
+  it('the phone tabs keep 8px between them and are 56px high', () => {
+    draw();
+    const tabs = screen.getByRole('navigation', { name: '分頁' });
+    expect(has(tabs.querySelector('ul'), 'gap-2')).toBe(true);
+    for (const t of tabs.querySelectorAll('a, button')) expect(has(t, 'min-h-14')).toBe(true);
+  });
+  it('every side nav row and open session is 44px with 8px between rows', () => {
+    draw();
+    const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
+    const rows = nav.querySelectorAll('a, button, summary');
+    expect(rows.length).toBeGreaterThan(10);
+    for (const r of rows) expect(has(r, 'min-h-11'), r.textContent ?? '').toBe(true);
+    for (const ul of nav.querySelectorAll('ul')) expect(has(ul, 'gap-2'), ul.textContent ?? '').toBe(true);
+  });
+  it('the side nav scrolls inside itself, and the host row under it stays in view', () => {
+    draw();
+    const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
+    expect(has(nav, 'overflow-hidden')).toBe(true);
+    const scroller = nav.querySelector('nav')!;
+    expect(has(scroller, 'overflow-y-auto')).toBe(true);
+    expect(has(scroller, 'min-h-0')).toBe(true);
+    expect(has(scroller, 'flex-1')).toBe(true);
+    const foot = nav.lastElementChild as HTMLElement;
+    expect(foot.textContent).toBe('127.0.0.1:28888');
+    expect(scroller.contains(foot)).toBe(false);
+    expect(has(foot, 'shrink-0')).toBe(true);
   });
 });
 
@@ -156,6 +198,26 @@ describe('Shell nav', () => {
     expect(within(open).getByRole('link', { name: '在跑在跑' })).toBeTruthy();
     const theme = screen.getByRole('button', { name: '外觀：切到淺色' });
     expect(theme.textContent).toBe('切到淺色');
+  });
+});
+
+describe('Shell footer', () => {
+  const foot = () => document.querySelector('[data-block="shell-footer"]') as HTMLElement;
+  const F = { version: '0.234.0', scanned: '2026-11-17 01:22', prices: '2026-11-04', registries: 32, sessions: 900, configDir: '.claude' };
+  it('says the mockup.html footer line from the facts it is handed and the last read', () => {
+    draw({ footer: F });
+    expect([...foot().children].map((c) => c.textContent)).toEqual([
+      'fankeel 0.234.0', '掃描於 2026-11-17 01:22', '價目表 2026-11-04', '每 3 秒重讀一次，最後一次 09:05:07', '32 個 registry', '900 sessions', 'config dir .claude']);
+  });
+  it('with no facts handed in, each one is a dash rather than a made-up figure', () => {
+    draw();
+    expect([...foot().children].map((c) => c.textContent)).toEqual([
+      'fankeel —', '掃描於 —', '價目表 —', '每 3 秒重讀一次，最後一次 09:05:07', '— 個 registry', '— sessions', 'config dir —']);
+    expect(foot().querySelectorAll('[aria-label="沒有資料"]')).toHaveLength(6);
+  });
+  it('before the first read the last read says so', () => {
+    draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
+    expect(foot().textContent).toContain('最後一次 還沒讀到過');
   });
 });
 
