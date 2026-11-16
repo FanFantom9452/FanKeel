@@ -21,6 +21,7 @@
 .lv-intercepts { margin-inline-start: auto; display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; }
 .lv-intercepts b { font-size: 16px; font-weight: 600; }
 .lv-sk-n { display: inline-block; inline-size: 32px; block-size: 16px; }
+.lv-sk-c { display: inline-block; inline-size: 24px; block-size: 20px; vertical-align: middle; }
 .lv-table { table-layout: fixed; }
 .lv-col-stage { width: 26rem; }
 .lv-col-time, .lv-col-act { width: 7rem; }

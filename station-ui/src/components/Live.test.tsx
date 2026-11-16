@@ -96,6 +96,85 @@ describe('Live (F2)', () => {
     }
     expect(container.querySelector('.lv-ok')).toBeNull();
   });
+  it('before the first read the count badges and the head line draw skeletons, never 0, and 未登記 draws its loading too', () => {
+    const { container } = draw([], {}, { loading: true, hasData: false, error: null, readAt: null as unknown as number });
+    for (const b of ['live-wait', 'live-run', 'live-stop', 'live-unreg']) {
+      const head = block(container, b).querySelector('.lv-sec-head')!;
+      expect(head.querySelector('.lv-n')).toBeNull();
+      expect(head.querySelector('[data-sk]')).not.toBeNull();
+    }
+    expect(block(container, 'live-unreg').querySelector('h2')?.textContent).toBe('未登記');
+    expect(block(container, 'live-unreg').querySelector('[data-state="loading"][aria-busy="true"]')).not.toBeNull();
+    const top = container.querySelector('.lv-top')!;
+    for (const zero of ['0 個開著', '等你 0', '在跑 0', '可能停了 0', '看全部 0']) expect(top.textContent).not.toContain(zero);
+    expect(top.querySelectorAll('[data-sk]').length).toBeGreaterThanOrEqual(5);
+  });
+  it('a first read that fails draws a dash in every count, and 未登記 draws its heading with the error', () => {
+    const err = { why: '讀不到 station 資料', next: '重開 serve' };
+    const { container } = draw([], {}, { loading: false, hasData: false, error: err, readAt: null as unknown as number } as never);
+    for (const b of ['live-wait', 'live-run', 'live-stop', 'live-unreg']) {
+      const head = block(container, b).querySelector('.lv-sec-head')!;
+      expect(head.querySelector('.lv-n')).toBeNull();
+      expect(head.querySelector('[aria-label="沒有資料"]')?.textContent).toBe('—');
+    }
+    expect(block(container, 'live-unreg').querySelector('h2')?.textContent).toBe('未登記');
+    expect(block(container, 'live-unreg').querySelector('[data-state="error"][role="alert"]')?.textContent).toContain('讀不到 station 資料');
+    expect(block(container, 'today-intercepts')).toBeNull();
+    const top = container.querySelector('.lv-top')!;
+    for (const zero of ['0 個開著', '等你 0', '在跑 0', '可能停了 0', '看全部 0']) expect(top.textContent).not.toContain(zero);
+    expect(top.querySelectorAll('[aria-label="沒有資料"]').length).toBeGreaterThanOrEqual(5);
+  });
+  it('a pick that leaves wait empty while another account has a gate offers every account again', () => {
+    const { container } = draw([S({ id: 'a1', task: 'A', accountId: 'aaaaaaaa-x', gateAt: NOW - 60e3 }), S({ id: 'b1', task: 'B', accountId: 'bbbbbbbb-y' })]);
+    fireEvent.click(container.querySelector('[data-acct-pick="bbbbbbbb"]')!);
+    const wait = block(container, 'live-wait');
+    expect(wait.querySelector('.lv-ok')).toBeNull();
+    expect(wait.textContent).toContain('其他帳號有 1 個');
+    const back = wait.querySelector('.lv-textbtn')!;
+    expect(back.textContent).toBe('看全部帳號');
+    fireEvent.click(back);
+    expect(rows(container, 'live-wait')).toHaveLength(1);
+  });
+  describe('a wait mark reaches a row that is not on screen', () => {
+    const W = (session: string, task = 'B') => ({ waitFor: { session, task, why: '等 plan', since: NOW - 60e3 } });
+    const focused = () => document.activeElement?.closest('tr')?.getAttribute('data-row');
+    it('a row hidden by the account pick: the pick clears and the row gets focus', () => {
+      const { container } = draw([
+        S({ id: 'aaaaaaaa-1', task: 'A', accountId: 'aaaaaaaa-x', ...W('bbbbbbbb-1') }),
+        S({ id: 'bbbbbbbb-1', task: 'B', accountId: 'bbbbbbbb-y', waitedBy: 1, updated: NOW - 9 * 60e3 }),
+      ]);
+      fireEvent.click(container.querySelector('[data-acct-pick="aaaaaaaa"]')!);
+      fireEvent.click(container.querySelector('[data-action="jump-waited"]')!);
+      expect(container.querySelector('[data-acct-pick=""]')!.getAttribute('aria-pressed')).toBe('true');
+      expect(focused()).toBe('bbbbbbbb-1');
+      expect(container.querySelector('[data-jump-said]')?.textContent).toContain('已切回全部帳號');
+    });
+    it('a row past page 1: the section turns to its page', () => {
+      const many = Array.from({ length: 100 }, (_, i) => S({ id: `rrrrrrrr-${i}`, task: `t${i}`, updated: NOW - (i + 1) * 60e3 }));
+      const { container } = draw([S({ id: 'aaaaaaaa-1', task: 'A', updated: NOW, ...W('zzzzzzzz-1') }), ...many,
+        S({ id: 'zzzzzzzz-1', task: 'B', updated: NOW - 999 * 60e3 })]);
+      fireEvent.click(container.querySelector('[data-action="jump-waited"]')!);
+      expect(block(container, 'live-run').textContent).toContain('第 2 / 2 頁');
+      expect(focused()).toBe('zzzzzzzz-1');
+    });
+    it('a row inside the closed unnamed fold: the fold opens', () => {
+      const { container } = draw([S({ id: 'aaaaaaaa-1', task: 'A', ...W('uuuuuuuu-1', '') }), S({ id: 'uuuuuuuu-1', task: null }), S({ id: 'uuuuuuuu-2', task: null })]);
+      fireEvent.click(container.querySelector('[data-action="jump-waited"]')!);
+      expect(container.querySelector('.lv-fold-btn')!.getAttribute('aria-expanded')).toBe('true');
+      expect(container.querySelector('.lv-fold-rows')!.hasAttribute('hidden')).toBe(false);
+      expect(focused()).toBe('uuuuuuuu-1');
+    });
+    it('a session that is only in 未登記, or gone, says so', () => {
+      const { container } = draw([S({ id: 'aaaaaaaa-1', task: 'A', ...W('cccccccc-1') }), S({ id: 'aaaaaaaa-2', task: 'A2', ...W('dddddddd-1', 'D') })],
+        { unregistered: [{ id: 'cccccccc-1', cwd: 'F:/x/proj' }] });
+      const [toUnreg, toGone] = container.querySelectorAll('[data-action="jump-waited"]');
+      const said = () => container.querySelector('[data-jump-said][role="status"]')?.textContent;
+      fireEvent.click(toUnreg);
+      expect(said()).toContain('未登記');
+      fireEvent.click(toGone);
+      expect(said()).toContain('「D」已不在進行中');
+    });
+  });
   it('empty sections: wait says no gate is waiting, run and stop keep their table with the mockup line, unregistered is not drawn', () => {
     const { container } = draw([]);
     expect(block(container, 'live-wait').querySelector('.lv-ok[role="status"]')?.textContent).toBe('沒有 gate 在等你');
@@ -218,7 +297,7 @@ describe('Live clear (F2)', () => {
   });
   it('a refusal says why and offers 強制清除, which posts force=1', async () => {
     post.mockResolvedValueOnce({ ok: false, status: 409, why: '{"ok":false,"why":"not cleared: recent (last seen 3m ago; tick force)"}' });
-    const { container } = draw([STALE]);
+    const { container, props } = draw([STALE]);
     await act(async () => { fireEvent.click(container.querySelector('[data-action="clear"]')!); });
     const alert = await waitFor(() => container.querySelector('[data-block="live-stop"] [role="alert"]')!);
     expect(alert.textContent).toContain('沒清掉「舊任務」：not cleared: recent');
@@ -226,11 +305,29 @@ describe('Live clear (F2)', () => {
     expect(alert.closest('tr')?.className).toBe('lv-err-row');
     expect(rows(container, 'live-stop')).toHaveLength(1);
     expect(document.activeElement?.getAttribute('data-action')).toBe('clear-force');
+    expect(props.reload).not.toHaveBeenCalled();
     post.mockResolvedValueOnce({ ok: true, data: '{"ok":true}' });
     await act(async () => { fireEvent.click(container.querySelector('[data-action="clear-force"]')!); });
     expect(post).toHaveBeenLastCalledWith('/clear', { root: 'F:/r', id: 'ssssssss-1', nonce: 'n1', force: '1' });
     await waitFor(() => expect(rows(container, 'live-stop')).toHaveLength(0));
     expect(container.querySelector('[data-block="live-stop"] [role="alert"]')).toBeNull();
+  });
+  // scripts/station.js /clear: 409 "that session is running" is refused before force is read, so force would re-refuse.
+  it('a 409 for a running session says why, offers no force and reloads', async () => {
+    post.mockResolvedValueOnce({ ok: false, status: 409, why: '{"ok":false,"why":"that session is running; nothing to clear"}' });
+    const { container, props } = draw([STALE]);
+    await act(async () => { fireEvent.click(container.querySelector('[data-action="clear"]')!); });
+    const alert = await waitFor(() => container.querySelector('[data-block="live-stop"] [role="alert"]')!);
+    expect(alert.textContent).toContain('that session is running');
+    expect(container.querySelector('[data-action="clear-force"]')).toBeNull();
+    expect(props.reload).toHaveBeenCalled();
+  });
+  it('a 404 (the session is already gone) reloads so the stale row leaves', async () => {
+    post.mockResolvedValueOnce({ ok: false, status: 404, why: '{"ok":false,"why":"no such session on this page"}' });
+    const { container, props } = draw([STALE]);
+    await act(async () => { fireEvent.click(container.querySelector('[data-action="clear"]')!); });
+    await waitFor(() => expect(props.reload).toHaveBeenCalled());
+    expect(container.querySelector('[data-action="clear-force"]')).toBeNull();
   });
   it('a lost station says so and offers no force', async () => {
     post.mockResolvedValueOnce({ ok: false, status: 0, why: 'network' });
