@@ -87,7 +87,7 @@ the matcher above, not this one, governs them, and refuses the controller's comm
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
 (`hooks/guard.js:250`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
-reason names both directories (`lib/guard.js:995`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
+reason names both directories (`lib/guard.js:1035`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends
@@ -160,7 +160,7 @@ stage carries a rule for it any more: it runs when the user types
 the whole procedure from there. `lib/render.js`'s `renderBrief`, which
 `hooks/brief.js` calls, gives it one line the reader's brief does not carry,
 when `payload.agent_type` is `fankeel-judge`: *answer once; the parent will
-not message you again.* It leaves out two return rules for the judge only. One is "You do not
+not message you again.* When profile `dispatch.workflow` is true, the judge instead pipes its readers as a JSON array to `scripts/fanout.js ask`, returns `workflow: <path>`, and the controller messages it once `Workflow returned:` with the readers' results (`lib/render.js:1005`, `scripts/fanout.js`). It leaves out two return rules for the judge only. One is "You do not
 dispatch subagents of your own" (`RETURN_RULES[2]`), because
 the judge aims for three rounds: it writes a checklist and, in that same
 response, sends as many `fankeel:fankeel-reader` as `dispatch.inflight` allows (the cap is passed in the brief; unlimited means no cap),
@@ -192,7 +192,7 @@ the shape of the question: a reader is asked what a file says, a reviewer
 is asked what a diff, a table or the tree gets wrong — or, when the brief asks
 for cuts, what it could lose — and it returns only what it defeats and those
 cuts. It is one of several dispatches where nobody types a model at all —
-`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:176`, `not typed by hand`,
+`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:181`, `not typed by hand`,
 and it was added on the same branch as this sentence; the stage agent `fankeel-brain` and `fankeel-fixer` type none either —
 so the file's pin is the only floor — the literal `sonnet`, not `dispatch.floor`,
 which no reader or reviewer agent file and no hook reads to pin a model — only the
@@ -597,23 +597,23 @@ when what you want is a second opinion on something you have already decided.
 ## A stage agent, behind `stage.agents`
 
 Everything above holds with the profile's `stage.agents` at its default,
-`false` — nothing is controlled (`lib/profile.js:86`, `'stage.agents': { values: ['false', 'true', 'all'], builtin: 'false',`).
+`false` — nothing is controlled (`lib/profile.js:91`, `'stage.agents': { values: ['false', 'true', 'all'], builtin: 'false',`).
 `parseStageAgents` in `lib/profile.js` reads the key as one of four forms:
 `false` controls no stage (`lib/profile.js:232`, `if (s === 'false' || s === '') return { value: [] };`);
 `true` controls `survey` alone — kept for that one meaning rather than "the
 route's first stage" because every existing doc and the 2026-09-20 A/B
-already mean survey by `true` (`lib/profile.js:233`, `if (s === 'true') return { value: ['survey'] };`);
+already mean survey by `true` (`lib/profile.js:238`, `if (s === 'true') return { value: ['survey'] };`);
 `all` controls every stage in `lib/stages.js`'s `FULL_ROUTE`
-(`lib/profile.js:235`, `if (s === 'all') return { value: canon.slice() };`);
+(`lib/profile.js:240`, `if (s === 'all') return { value: canon.slice() };`);
 and anything else is a comma-separated list of stage names, lowercased,
 deduped and reordered to `FULL_ROUTE`'s own order regardless of what order or
 how many repeats they arrived in, so two profiles naming the same set always
 compare equal — an unknown name in that list is refused with the one message an
 empty list is refused with, in the shape every other bad profile value takes
-(`lib/profile.js:241`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
+(`lib/profile.js:246`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:867`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:870`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -693,7 +693,7 @@ observed, so the switch buys nothing. What 2.1.314 did change is that a
 hook matching `Bash` also runs on a Monitor's shell command and can only
 block or ask: `hooks/guard.js` takes `Monitor` as a shell call for its two
 refusals (a read-only agent's write, and the controller's write in a
-controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:148` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
+controlled stage) and skips its commit scan. This routing is unobserved: it comes from the changelog only, `.claude-plugin/plugin.json:160` still matches `Bash|PowerShell`, and `tests/guard-monitor.test.js` feeds a hand-made Monitor payload. Reopen this if the observation
 above finds that a background Bash exit does not start a controller turn.
 
 A stage agent's or a judge's own readers go the other way: each goes out
@@ -908,7 +908,7 @@ so a task with both set carries two extra rule lines, not one
 (`lib/render.js:140`, `function promptRules(values, stage) {`). `parsePrompt`
 in `lib/profile.js` holds it to one line and 200 characters — trimmed but not
 lowercased, and refused if it is empty, carries a newline, or runs long
-(`lib/profile.js:355`, `key + ' is one line of 1 to ' + PROMPT_MAX + ' characters' };`).
+(`lib/profile.js:360`, `key + ' is one line of 1 to ' + PROMPT_MAX + ' characters' };`).
 `promptRules` is called once, inside `rulesLines`
 (`lib/render.js:246`, `.concat(promptRules(values, data && data.stage))`),
 and by `controlBlock` for a controlled stage's own block
@@ -924,10 +924,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1403`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1412`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1396`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1405`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
