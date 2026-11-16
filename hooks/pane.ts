@@ -160,7 +160,8 @@ async function pkeyOf($: EngineInterface, root: string, entry: Entry): Promise<s
   return resolveIn(root, row.path)
 }
 
-// The account this session's readings belong to (hooks/pane-limits.ts accountOf): the
+// The account this session's readings belong to: CLAUDE_CODE_ACCOUNT_UUID comes first
+// (accountsFor, below); failing that, the sign-in (hooks/pane-limits.ts accountOf) in the
 // .claude.json in its config dir, else the one beside the home directory — where Claude
 // Code keeps it when no CLAUDE_CONFIG_DIR is set. null when neither reads, a `$` with no
 // `env` included: the row is written without an account rather than not at all.
