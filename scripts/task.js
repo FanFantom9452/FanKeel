@@ -1271,7 +1271,16 @@ function cmdNext(root, opts) {
     }
     if (!registry.setNext(root, id, text, handoff ? now() : undefined, sha)) fail('No entry for this session under ' + root);
     if (!text.trim()) return 'fankeel — next cleared.';
-    const out = 'fankeel — next: ' + registry.nextOf(registry.readSession(root, id));
+    const saved = registry.nextOf(registry.readSession(root, id));
+    let out = 'fankeel — next: ' + saved;
+    // neighbour-notify §A: a pause that waits on a live neighbour (`等 <id8>`)
+    // names the wait.js line to run in the background. It is not spawned here:
+    // the harness wakes the session when a background Bash job ends, and a
+    // process task.js started would end with nobody woken.
+    try {
+        const full = registry.neighbourIn(root, id, saved, live.readLive(live.liveConfigDir(), id));
+        if (full) out += NL + registry.waitLine(full, saved, id);
+    } catch (e) { /* next is written; the wait line is a hint */ }
     return handoff ? out + NL + 'handed off: in a new terminal, /fankeel offers Adopt first.' : out;
 }
 
@@ -1495,11 +1504,17 @@ function cmdDown(root, opts) {
     // neighbour-waiter: a holder that stands down mid-fix releases its waiters
     // onto the same red, so standing down while one waits takes --force.
     const before = registry.readSession(root, id);
-    if (before && before.active === true && opts.force !== true) {
-        const waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
-        if (waiters.length) {
-            fail('fankeel — not stood down. ' + registry.waitersLine(waiters) + NL
-                + 'Finish the fix they wait on, or pass --force to stand down anyway.');
+    let waiters = [];
+    if (before && before.active === true) {
+        if (opts.force !== true) {
+            const found = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
+            if (found.length) {
+                fail('fankeel — not stood down. ' + registry.waitersLine(found) + NL
+                    + 'Finish the fix they wait on, or pass --force to stand down anyway.');
+            }
+        } else {
+            // neighbour-notify §B: forced past its waiters, it tells each one.
+            try { waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id)); } catch (e) { waiters = []; }
         }
     }
     let data = null;
@@ -1518,6 +1533,10 @@ function cmdDown(root, opts) {
     hideBadge(opts, id, root);
 
     const lines = ['fankeel — stood down: ' + (data.task || 'untitled')];
+    if (waiters.length) {
+        lines.push(registry.waitersLine(waiters));
+        for (const l of registry.notifyLines(waiters, { sessionId: id, task: data.task }, 'stand down')) lines.push(l);
+    }
     const notes = registry.notesOf(data);
     if (notes.length) {
         lines.push('');
@@ -1913,7 +1932,10 @@ function cmdLand(root, opts) {
     let waiting = '';
     try {
         const waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id));
-        if (waiters.length) waiting = NL + registry.waitersLine(waiters);
+        if (waiters.length) {
+            waiting = NL + registry.waitersLine(waiters)
+                + registry.notifyLines(waiters, { sessionId: id, task: current.task }, 'land').map((l) => NL + l).join('');
+        }
     } catch (e) { waiting = NL + 'waiters: not read — ' + e.message; }
 
     // The distance line, and the push question where the branch has been away
