@@ -50,7 +50,7 @@ test('users.md names station v2 at /v2 and the versions station-ui/package.json 
     assert.ok(t.includes('Vite ' + dev.vite), 'Vite ' + dev.vite);
     assert.match(t, /`assets\/station-v2\/`/);
     assert.match(t, /roles ↔ render\.json: match/);
-    assert.match(read('docs/02-architecture/users.md'), /^last_verified: 2026-11-13$/m);
+    assert.match(read('docs/02-architecture/users.md'), /^last_verified: 2026-11-17$/m);
 });
 
 test('land skill: a red or cut-off land resumes from land.js resume, which runs nothing', () => {

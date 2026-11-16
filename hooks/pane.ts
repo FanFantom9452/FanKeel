@@ -20,7 +20,7 @@ import type { Lang } from './pane-lang.ts'
 // The fankeel mod's drawing: the Pane, on the terminal and Claude Desktop. It opens itself when the session starts
 // /fankeel init or owns a task, and is never closed by the mod; /fankeel-panel toggles it. Since 2026-11-17 (F12)
 // nothing is drawn above the prompt: what the band held — the gate's seconds, the clash, away, Remote Control and
-// ctx/5h/7d — is in the Pane's overview. docs/90-agent/plans/2026-10-12-pane-band-design.md was the design.
+// ctx/5h/7d — is in the Pane's overview. docs/99-archive/2026-10-12-pane-band.md was the design.
 // Nothing here runs unless the module was enabled, and nothing outside it depends on it.
 export const PANE = 'fankeel'
 export const COMMAND = 'fankeel-panel'

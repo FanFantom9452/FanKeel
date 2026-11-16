@@ -16,7 +16,7 @@ import type { Lang, Word } from './pane-lang.ts'
 export { str, list, width, cut, WIDE }
 
 // F12: the names the band and the Pane shared, defined here since the Pane takes the band's place.
-// hooks/pane-band.ts keeps its own copy until it is removed.
+// The band's own copy (hooks/pane-band.ts) is gone.
 // TokenBar's fankeel ramp (xterm 60 62 67 68 75 78 81), as hex.
 export const RAMP: Record<string, string> = {
   survey: '#5f5f87',

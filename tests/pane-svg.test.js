@@ -642,7 +642,7 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const { pane, hooks, $ } = await drawn({ client: true });
     const tree = await pane('desktop');
     const found = layers(tree);
-    // F12: the overview counts the plan steps on the summary card, so its tasks block and that fold head are gone.
+    // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
     assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'fold-task', 'fold-route', 'cards', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
