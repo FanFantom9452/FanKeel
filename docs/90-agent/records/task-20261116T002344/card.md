@@ -4,7 +4,7 @@
 
 ## 要求
 
-鄰座等待：任何 gate 暫停等鄰座都跑 wait.js --for；land/down 主動通知等待者 host
+任何 gate 暫停等鄰座都跑 wait.js --for；land/down 主動通知等待者 host；併做「wait.js｜自己提交也醒」與「總覽｜等鄰座沒顯示」
 
 ## 決定
 
@@ -32,14 +32,16 @@
 
 ## 攔截
 
-- 共 35 次
+- 共 39 次
 - guard read-only-agent：7 次
 - stop idle-stage：7 次
 - guard merge：6 次
 - budget other：5 次
-- gate preanswer：4 次
-- guard delete：3 次
+- gate preanswer：5 次
+- guard delete：4 次
 - wrap-up away-wrap-up：2 次
+- gate no-report：1 次
+- gate plain-shape：1 次
 - guard controlled-stage：1 次
 
 ## Commit
