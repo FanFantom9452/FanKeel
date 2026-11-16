@@ -290,10 +290,21 @@ function pauseWhy(mine) {
 // through, never left waiting. A judgement's question (`ask human:`) is not
 // refused: emit skips this for it, and tests/gate-handover.test.js pins it.
 const TASK_SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js').replace(/\\/g, '/');
+// handover-profile-priority §5 item 8: after the handover a user who has
+// spoken (spokeAt, hooks/inject.js) is not away, yet handoverAt still holds —
+// only a new task or `task.js down` clears it — so the words change and the
+// rule does not.
+function spokeSinceHandover(mine) {
+    const at = Date.parse(mine && mine.handoverAt);
+    return Number.isFinite(at) && Number.isFinite(mine.spokeAt) && mine.spokeAt > at;
+}
 function awayMiss(mine, questions, file, sessionId) {
     if (!awayInForce(mine)) return null;
-    const why = registry.handedOver(mine) ? 'the plan-gate handover' : '`task.js away`';
-    const head = 'fankeel: the user is away (' + why + '), so this question is not asked — nobody would answer it. ';
+    const handed = registry.handedOver(mine);
+    const why = handed ? 'the plan-gate handover' : '`task.js away`';
+    const head = handed && spokeSinceHandover(mine)
+        ? 'fankeel: the plan-gate handover is in force — the user has spoken since, and only a new task or `task.js down` lifts it — so this question is not asked. '
+        : 'fankeel: the user is away (' + why + '), so this question is not asked — nobody would answer it. ';
     if (isGate(mine, questions) || backGate(mine, questions)) {
         return head + 'A stage gate passes only as the last `json gate` block in ' + file
             + ', asked word for word, one question, exactly one option ending in `(Recommended)`; a second Back to at one stage is not taken.'
