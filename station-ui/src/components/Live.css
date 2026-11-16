@@ -1,0 +1,64 @@
+/* station-ui/src/components/Live.css — F2 進行中頁自己的樣式（mockup f2-css.css）；.sd-scroll 與 token 在 index.css。 */
+.lv-page { display: flex; flex-direction: column; gap: 48px; max-inline-size: 88rem; }
+.lv-head-in, .lv-sec { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.lv-top { display: flex; align-items: flex-end; gap: 32px; }
+.lv-top-title { display: flex; flex-direction: column; gap: 8px; flex: 1; min-inline-size: 0; }
+.lv-strong { color: var(--foreground); font-weight: 600; }
+.lv-ic { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
+.lv-filter, .lv-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lv-filter-l, .lv-sec-note, .lv-seg-n, .lv-sub, .lv-init, .lv-route-n { font-size: 12px; color: var(--muted-foreground); }
+.lv-seg button { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding-inline: 8px; font-size: 13px; transition: background-color 150ms ease-out; }
+.lv-seg button + button { border-inline-start: 1px solid var(--border); }
+.lv-seg button:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.lv-seg button:active, .lv-seg button[aria-pressed="true"] { background: var(--muted); }
+.lv-seg button[aria-pressed="true"] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lv-seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lv-seg button[aria-pressed="true"] .lv-seg-n, .lv-seg button:hover .lv-seg-n { color: var(--sd-muted-ink); }
+.lv-n { font-size: 12px; line-height: 20px; padding-inline: 8px; border-radius: 4px; background: var(--muted); }
+.lv-n-wait { background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+.lv-ok, .lv-rc, .lv-busy[data-busy="1"] { color: var(--sd-ok); }
+.lv-ok, .lv-acct, .lv-rc { display: inline-flex; align-items: center; gap: 4px; }
+.lv-intercepts { margin-inline-start: auto; display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.lv-intercepts b { font-size: 16px; font-weight: 600; }
+.lv-sk-n { display: inline-block; inline-size: 32px; block-size: 16px; }
+.lv-table { table-layout: fixed; }
+.lv-col-stage { width: 26rem; }
+.lv-col-time, .lv-col-act { width: 7rem; }
+.lv-col-cost { width: 8rem; }
+.lv-table th { text-align: start; font-weight: 500; font-size: 12px; color: var(--muted-foreground); padding-block: 8px; }
+.lv-table > tbody > tr > td { vertical-align: top; padding-block: 8px; border-block-start: 1px solid var(--border); }
+.lv-table > tbody > .lv-row > td { padding-block: 16px; }
+.lv-table > tbody > .lv-under > td { border-block-start: 0; padding-block: 0 16px; }
+.lv-task, .lv-under-in { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.lv-under-in { gap: 8px; padding-inline-start: 24px; }
+.lv-task-t { display: inline-flex; min-block-size: 24px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+a.lv-task-t:hover, .lv-fold-btn:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lv-un { color: var(--muted-foreground); font-weight: 400; }
+.lv-meta, .lv-mark { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--muted-foreground); }
+.lv-mark { font-size: 13px; color: inherit; }
+.lv-sub { display: block; }
+.lv-c-act { text-align: end; }
+.lv-route { display: flex; align-items: baseline; gap: 8px; min-inline-size: 0; }
+.lv-route-n { flex-shrink: 0; }
+.lv-route-n b { color: var(--foreground); font-weight: 600; }
+.lv-st-list { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; padding: 0; list-style: none; }
+.lv-st { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 12px; line-height: 24px; color: var(--muted-foreground); }
+.lv-st-mark { inline-size: 8px; block-size: 8px; border-radius: 999px; border: 1.5px solid currentColor; box-sizing: border-box; }
+.lv-st[data-at="done"] .lv-st-mark, .lv-st[data-at="gate"] .lv-st-mark { background: currentColor; }
+.lv-st[data-at="cur"] { color: var(--foreground); font-weight: 600; }
+.lv-st[data-at="cur"] .lv-st-mark { background: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 20%, transparent); }
+.lv-st[data-at="gate"] { color: var(--primary-foreground); background: var(--primary); border-radius: 4px; padding-inline: 4px; font-weight: 600; }
+.lv-agents-sum, .lv-fold-btn { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-block-size: 32px; font-size: 13px; cursor: pointer; list-style: none; }
+.lv-fold-btn { font-size: 14px; font-weight: 500; }
+.lv-agents-sum::-webkit-details-marker { display: none; }
+.lv-chev { transition: transform 150ms ease-out; }
+.lv-agents[open] .lv-chev, .lv-fold-btn[aria-expanded="true"] .lv-chev { transform: rotate(90deg); }
+.lv-agent-table { table-layout: fixed; font-size: 12px; }
+.lv-c-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-fold-rows .lv-c-task { padding-inline-start: 32px; }
+.lv-textbtn { min-block-size: 24px; margin-inline-start: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+@media (max-width: 1279px) { .lv-col-stage { width: 20rem; } .lv-col-time, .lv-col-act { width: 6rem; } }
+@media (max-width: 899px) { .lv-top { flex-direction: column; align-items: flex-start; gap: 8px; } .lv-table { min-inline-size: 48rem; } }
+.lv-sec[data-block="live-stop"] .lv-row:not(.lv-fold) .lv-task-t { font-weight: 400; }
+/* buttonVariants carries its own pointer-coarse:h-11; these page controls are plain elements, so their 44px is set here. */
+@media (pointer: coarse) { .lv-seg button, .lv-fold-btn, .lv-agents-sum, .lv-textbtn, .lv-task-t, .lv-jump, .lv-crumb, .lv-all { min-block-size: 44px; align-items: center; } }

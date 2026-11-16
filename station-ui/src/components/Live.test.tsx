@@ -1,0 +1,173 @@
+import { fireEvent, render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Live } from './Live';
+import type { LiveSession } from '@/lib/live';
+// vitest blanks every .css import, so the stylesheet is read from disk.
+const css = readFileSync(resolve(__dirname, 'Live.css'), 'utf8');
+const NOW = new Date(2026, 10, 17, 10, 0).getTime();
+const ROUTE = ['survey', 'design', 'plan', 'build', 'verify', 'land'];
+const S = (o: Partial<LiveSession>): LiveSession => ({
+  id: 'aaaaaaaa-0001', root: 'F:/r', project: 'fankeel', task: '任務', state: 'live', stage: 'build', route: ROUTE,
+  started: NOW - 90 * 60e3, updated: NOW - 5 * 60e3, usd: 1.5, agentUsd: 0.5, ...o,
+});
+const LOAD = { loading: false, hasData: true, error: null, readAt: NOW };
+function draw(sessions: LiveSession[], extra: Record<string, unknown> = {}, load = LOAD) {
+  const props = {
+    data: { sessions, nonce: 'n1', ...extra }, load, now: NOW, route: { page: 'live' as const, parts: [], query: new URLSearchParams() },
+    go: vi.fn(), reload: vi.fn(), openGate: vi.fn(),
+  };
+  return { ...render(<Live {...props} />), props };
+}
+const rows = (c: HTMLElement, block: string) => [...c.querySelectorAll(`[data-block="${block}"] tr.lv-row`)];
+const block = (c: HTMLElement, b: string) => c.querySelector(`[data-block="${b}"]`) as HTMLElement;
+describe('Live (F2)', () => {
+  it('done when: every waiting and running row shows its stage and how long it has been', () => {
+    const { container } = draw([S({ id: 'wwwwwwww-1', gateAt: NOW - 14 * 60e3 }), S({ id: 'rrrrrrrr-1' }), S({ id: 'rrrrrrrr-2', task: '第二' })]);
+    for (const r of [...rows(container, 'live-wait'), ...rows(container, 'live-run')]) {
+      expect(r.querySelector('[data-cell="stage"] [aria-current="step"]')?.textContent).toContain('build');
+      expect(r.querySelector('[data-cell="since"]')?.textContent).toMatch(/\d+ (分|時)/);
+    }
+    expect(rows(container, 'live-run')).toHaveLength(2);
+    expect(rows(container, 'live-wait')[0].querySelector('[data-cell="since"]')?.textContent).toContain('14 分');
+    expect(container.querySelector('[data-block="live-wait"] [data-at="gate"]')).not.toBeNull();
+  });
+  it('the waiting row answers on the gate page, the first button solid; there is no 進行中｜全部 switch, only a link to every session', () => {
+    const { container } = draw([S({ id: 'wwwwwwww-1', gateAt: NOW - 60e3 }), S({ id: 'wwwwwwww-2', task: 'b', gateAt: NOW - 120e3 })]);
+    const open = container.querySelectorAll('[data-action="open-gate"]');
+    expect(open[0].getAttribute('href')).toBe('#/s/wwwwwwww-2/gate');
+    expect(open[0].className).toContain('bg-primary');
+    expect(open[1].className).not.toContain('bg-primary');
+    expect(container.querySelector('.subtabs')).toBeNull();
+    const all = [...container.querySelectorAll('a')].find((a) => a.textContent?.startsWith('看全部'))!;
+    expect(all.getAttribute('href')).toBe('#/sessions');
+    expect(all.textContent).toContain('2 個 session');
+  });
+  it('subagents fold under their row, closed until opened', () => {
+    const sub = { id: 'y', agentType: 'fankeel:fankeel-reviewer', description: '審 Task 2', model: 'sonnet', ranModel: null, effort: null, startedAt: NOW - 60e3 };
+    const { container } = draw([S({ subagents: [sub] })]);
+    const box = container.querySelector('[data-block="live-run"] details.lv-agents') as HTMLDetailsElement;
+    expect(box.open).toBe(false);
+    expect(box.querySelector('summary')?.textContent).toContain('subagent 1 個：fankeel-reviewer 1');
+  });
+  it('two unnamed rows fold into one, opened by its button', () => {
+    const { container } = draw([S({ id: 'u1', task: null }), S({ id: 'u2', task: null })]);
+    const btn = container.querySelector('.lv-fold-btn')!;
+    expect(btn.textContent).toContain('2 個未命名');
+    expect(container.querySelector('.lv-fold-rows')!.hasAttribute('hidden')).toBe(true);
+    fireEvent.click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('.lv-fold-rows')!.hasAttribute('hidden')).toBe(false);
+  });
+  it('with two accounts open the filter shows, and a pick keeps only that account', () => {
+    const { container } = draw([S({ id: 'a1', task: 'A', accountId: 'aaaaaaaa-x' }), S({ id: 'b1', task: 'B', accountId: 'bbbbbbbb-y' })]);
+    fireEvent.click(container.querySelector('[data-acct-pick="bbbbbbbb"]')!);
+    expect(rows(container, 'live-run').map((r) => r.querySelector('.lv-task-t')?.textContent)).toEqual(['B']);
+    expect(container.querySelector('[data-acct-pick="bbbbbbbb"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+  it('a wait mark jumps to the row it waits on without touching the hash', () => {
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const { container } = draw([
+      S({ id: 'aaaaaaaa-1', task: 'A', waitFor: { session: 'bbbbbbbb-1', task: 'B', why: '等 plan', since: NOW - 60e3 } }),
+      S({ id: 'bbbbbbbb-1', task: 'B', waitedBy: 1 }),
+    ]);
+    fireEvent.click(container.querySelector('[data-action="jump-waited"]')!);
+    expect(spy).toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe('B');
+    expect(location.hash).toBe('');
+  });
+  it('before the first read the sections draw their loading state', () => {
+    const { container } = draw([], {}, { loading: true, hasData: false, error: null, readAt: null as unknown as number });
+    expect(container.querySelectorAll('[data-state="loading"]').length).toBeGreaterThanOrEqual(3);
+  });
+  // The mockup's state sheet (mockup-F2.html, "live-* · empty/loading/error") draws each of these.
+  it('a first read that fails draws the error in wait, run and stop, with the reason and the next step', () => {
+    const err = { why: '讀不到 station 資料', next: '重開 serve' };
+    const { container } = draw([], {}, { loading: false, hasData: false, error: err, readAt: null as unknown as number } as never);
+    for (const b of ['live-wait', 'live-run', 'live-stop']) {
+      const e = block(container, b).querySelector('[data-state="error"][role="alert"]');
+      expect(e?.textContent).toContain('讀不到 station 資料');
+      expect(e?.textContent).toContain('重開 serve');
+    }
+    expect(container.querySelector('.lv-ok')).toBeNull();
+  });
+  it('empty sections: wait says no gate is waiting, run and stop keep their table with the mockup line, unregistered is not drawn', () => {
+    const { container } = draw([]);
+    expect(block(container, 'live-wait').querySelector('.lv-ok[role="status"]')?.textContent).toBe('沒有 gate 在等你');
+    expect(block(container, 'live-wait').querySelector('.lv-n')?.textContent).toBe('0');
+    expect(block(container, 'live-wait').querySelector('table')).toBeNull();
+    expect(block(container, 'live-run').querySelector('table td')?.textContent).toBe('沒有 session 在跑。在任何專案打 /fankeel 開一個任務，3 秒內就會出現在這裡。');
+    expect(block(container, 'live-stop').querySelector('table td')?.textContent).toBe('沒有看起來停了的 session。');
+    expect(block(container, 'live-unreg')).toBeNull();
+    expect(container.querySelector('.lv-top')?.textContent).toContain('0 個開著');
+  });
+  it('today\'s intercepts: zero says none today, a count is grouped, an unreadable log says so', () => {
+    const at = (x: Record<string, unknown>) => block(draw([], { gates: x }).container, 'today-intercepts');
+    expect(at({ todayIntercepts: 0 }).textContent).toBe('今日沒有攔截');
+    const n = at({ todayIntercepts: 12345 });
+    expect(n.getAttribute('data-state')).toBe('count');
+    expect(n.textContent).toContain('12,345');
+    const e = at({ interceptsError: 'EBUSY' });
+    expect(e.getAttribute('data-state')).toBe('error');
+    expect(e.getAttribute('role')).toBe('alert');
+    expect(e.textContent).toContain('EBUSY');
+    expect(at({}).getAttribute('data-state')).toBe('loading');
+  });
+  it('a stopped row is listed under 可能停了 with its stage, and a missing start or cost is a dash, never 0', () => {
+    const { container } = draw([S({ id: 'ssssssss-1', state: 'stale', task: '停了', started: null, usd: undefined, agentUsd: undefined })]);
+    const [r] = rows(container, 'live-stop');
+    expect(r.querySelector('[data-cell="stage"] [aria-current="step"]')?.textContent).toContain('build');
+    expect(r.querySelector('[data-cell="since"] [aria-label="沒有資料"]')).not.toBeNull();
+    expect(r.textContent).not.toContain('$0');
+  });
+  it('a stage off the route reads 初始化中, and the unregistered table lists what fankeel does not track', () => {
+    const { container } = draw([S({ stage: null })], { unregistered: [{ id: 'cccccccc-1', cwd: 'F:/x/proj', status: 'busy', entrypoint: 'cli', started: NOW - 30 * 60e3 }] });
+    expect(rows(container, 'live-run')[0].querySelector('[data-cell="stage"]')?.textContent).toBe('初始化中，還沒有路線');
+    const [u] = rows(container, 'live-unreg');
+    expect(u.querySelector('.lv-task-t')?.textContent).toBe('proj');
+    expect(u.textContent).toContain('忙碌');
+    expect(u.textContent).toContain('CLI');
+    expect(u.textContent).toContain('30 分');
+  });
+  it('past 100 rows a section pages, and the next page shows the rest', () => {
+    const many = Array.from({ length: 101 }, (_, i) => S({ id: `rrrrrrrr-${i}`, task: `t${i}`, updated: NOW - i * 60e3 }));
+    const { container } = draw(many);
+    expect(rows(container, 'live-run')).toHaveLength(100);
+    const next = [...block(container, 'live-run').querySelectorAll('[data-action="run-page"]')].find((b) => b.textContent === '下一頁')!;
+    fireEvent.click(next);
+    expect(rows(container, 'live-run')).toHaveLength(1);
+    expect(block(container, 'live-run').textContent).toContain('第 2 / 2 頁');
+    expect(container.querySelector('.lv-top')?.textContent).toContain('101 個開著');
+  });
+  it('a pick that leaves a section empty offers to show every account again', () => {
+    const { container } = draw([S({ id: 'a1', task: 'A', accountId: 'aaaaaaaa-x' }), S({ id: 'b1', task: 'B', accountId: 'bbbbbbbb-y', state: 'stale' })]);
+    fireEvent.click(container.querySelector('[data-acct-pick="bbbbbbbb"]')!);
+    const back = block(container, 'live-run').querySelector('.lv-textbtn')!;
+    expect(back.textContent).toBe('看全部帳號');
+    fireEvent.click(back);
+    expect(rows(container, 'live-run')).toHaveLength(1);
+  });
+  it('a long task name wraps instead of clipping', () => {
+    expect(css).toMatch(/\.lv-task-t \{[^}]*overflow-wrap: anywhere/);
+  });
+  it('at 412px every table scrolls inside .sd-scroll, the head stacks and nothing is clipped', () => {
+    const { container } = draw([S({ subagents: [{ id: 'y', agentType: 'a', description: 'd', model: null, ranModel: null, effort: null, startedAt: NOW }] })],
+      { unregistered: [{ id: 'cccccccc-1', cwd: 'F:/x' }] });
+    const tables = [...container.querySelectorAll('table')];
+    expect(tables.length).toBe(4); // run, its agents, stop (empty), unregistered
+    for (const t of tables) expect(t.parentElement?.classList.contains('sd-scroll')).toBe(true);
+    const narrow = css.split('@media (max-width: 899px)')[1] ?? '';
+    expect(narrow).toMatch(/\.lv-top \{[^}]*flex-direction: column/);
+    expect(narrow).toMatch(/\.lv-table \{[^}]*min-inline-size: 48rem/);
+    expect(css).toMatch(/\.lv-filter, \.lv-sec-head \{[^}]*flex-wrap: wrap/);
+  });
+  it('under a coarse pointer every page control is at least 44px', () => {
+    const coarse = css.split('@media (pointer: coarse)')[1] ?? '';
+    for (const sel of ['.lv-seg button', '.lv-fold-btn', '.lv-agents-sum', '.lv-textbtn', '.lv-task-t', '.lv-jump', '.lv-crumb', '.lv-all'])
+      expect(coarse.slice(0, coarse.indexOf('}'))).toContain(sel);
+    expect(coarse).toMatch(/\{[^}]*min-block-size: 44px/);
+    const { container } = draw([S({ id: 'wwwwwwww-1', gateAt: NOW - 60e3 })]);
+    expect(container.querySelector('[data-action="open-gate"]')?.className).toContain('pointer-coarse:h-11');
+  });
+});
