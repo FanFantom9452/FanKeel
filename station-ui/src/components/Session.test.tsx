@@ -1,0 +1,130 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOLD_MS } from '@/lib/answer.js';
+import { parseRoute, type PageProps, type StationData } from '@/lib/route';
+import { Session } from './Session';
+
+const ID = '1f5af144-0c0f-4025-9cec-3eaa2275ed4f', NOW = Date.parse('2026-11-17T01:25:00'), MIN = 60e3;
+const Q = 'Design -> Plan | fankeel : TODO 全表盤點，照這份設計進 plan？';
+const ROW = {
+  id: ID, root: 'F:\\ymlab\\fankeel', project: 'fankeel', task: 'TODO 全表盤點', state: 'live', stage: 'design',
+  route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], started: '2026-11-17T00:12:00', model: 'opus 5.5', effort: 'high',
+  usd: 3.1, agentUsd: 1.11, agents: 3, running: 1, gateAt: NOW - 4 * MIN, hasDetail: false, updated: NOW,
+  stages: [{ stage: 'survey', from: NOW - 73 * MIN, to: NOW - 54 * MIN, usd: 2.94, waited: 0 }, { stage: 'design', from: NOW - 54 * MIN, to: NOW, usd: 1.27, waited: 4 * MIN }],
+  pending: { questions: [{ question: Q, header: 'Design -> Plan', options: [
+    { label: '再改設計', description: '留在 design' }, { label: 'Go to Plan (Recommended)', description: '照 design.md 拆任務' }, { label: '收工', description: '停在這裡' }] }] },
+};
+const props = (rows: object[] = [ROW], hash = '#/s/' + ID): PageProps => ({
+  data: { sessions: rows, nonce: 'n1' } as unknown as StationData, load: { loading: false, hasData: true, error: null, readAt: NOW },
+  now: NOW, route: parseRoute(hash), go: vi.fn(), reload: vi.fn(), openGate: vi.fn(),
+});
+const card = () => document.querySelector('[data-block="gate-card"]') as HTMLElement;
+const answerBtn = () => card().querySelector('[data-action="answer"]') as HTMLButtonElement;
+const head = () => document.querySelector('[data-block="session-head"]') as HTMLElement;
+let answerStatus = 201, detailBody: string | null = null, paneBody: object | null = null, talkPages: Record<string, object> = {};
+const net = vi.fn(async (url: string, _opts?: RequestInit) => {
+  if (url === '/answer') return new Response(answerStatus === 201 ? '' : 'not waiting', { status: answerStatus });
+  if (url.startsWith('/station/detail/') && detailBody !== null) return new Response(detailBody, { status: 200 });
+  if (url.startsWith('/station/pane/') && paneBody) return new Response(JSON.stringify(paneBody), { status: 200 });
+  const talk = url.startsWith('/station/talk/') ? talkPages[url.split('from=')[1]] : undefined;
+  if (talk) return new Response(JSON.stringify(talk), { status: 200 });
+  return new Response('not found', { status: 404 });
+});
+const posts = () => net.mock.calls.filter(([u]) => u === '/answer');
+const sentAnswers = () => JSON.parse((posts()[0][1]!.body as URLSearchParams).get('answers')!);
+const hold = () => act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+beforeEach(() => { answerStatus = 201; detailBody = null; paneBody = null; talkPages = {}; net.mockClear(); vi.stubGlobal('fetch', net); vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('Session head', () => {
+  it('names the task, project, id, model and figures, and puts 關卡 right after the current stage', () => {
+    render(<Session {...props()} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('TODO 全表盤點');
+    for (const t of ['fankeel', '1f5af144', 'opus 5.5 · high', '1 時 13 分', '$4.21', '3（1 在跑）', 'design 2/6']) expect(head().textContent).toContain(t);
+    expect([...head().querySelectorAll('.sd-step')].map((li) => li.getAttribute('data-at'))).toEqual(['done', 'cur', 'gate', 'todo', 'todo', 'todo', 'todo']);
+    expect(head().querySelector('a[href="#/sessions"]')).not.toBeNull();
+  });
+  it('a missing figure is a dash read as 沒有資料, not a 0', () => {
+    render(<Session {...props([{ ...ROW, usd: 0, agentUsd: 0, agents: undefined, stages: [] }])} />);
+    expect(head().querySelectorAll('[aria-label="沒有資料"]')).toHaveLength(3);
+  });
+  it('an id the station does not list says so', () => {
+    render(<Session {...props([], '#/s/deadbeef')} />);
+    expect(document.querySelector('[data-state="empty"]')!.textContent).toContain('沒有 session deadbeef');
+  });
+});
+
+describe('Session gate card (F1)', () => {
+  it('lists the recommended option first and checked, and the answer button names it', () => {
+    render(<Session {...props()} />);
+    const radios = card().querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect([radios.length, radios[0].value, radios[0].checked]).toEqual([3, 'Go to Plan (Recommended)', true]);
+    expect(answerBtn().textContent).toBe('送出「Go to Plan」');
+    expect(card().querySelector('a[href="#/s/' + ID + '/gate"]')).not.toBeNull();
+  });
+  it('answer shows 已送出 at once, posts only after the hold, then reloads', async () => {
+    const p = props();
+    render(<Session {...p} />);
+    fireEvent.click(answerBtn());
+    expect(card().getAttribute('data-phase')).toBe('held');
+    expect(card().textContent).toContain('已送出「Go to Plan」');
+    expect(posts()).toHaveLength(0);
+    await hold();
+    expect(sentAnswers()).toEqual({ [Q]: 'Go to Plan (Recommended)' });
+    expect((posts()[0][1]!.body as URLSearchParams).get('nonce')).toBe('n1');
+    expect(card().getAttribute('data-phase')).toBe('sent');
+    expect(card().textContent).toContain('session 已收到答案');
+    expect(p.reload).toHaveBeenCalled();
+  });
+  it('復原 inside the hold brings the form back with the same pick and posts nothing', async () => {
+    render(<Session {...props()} />);
+    fireEvent.click(card().querySelectorAll('input[type="radio"]')[2]);
+    fireEvent.click(answerBtn());
+    fireEvent.click(card().querySelector('[data-action="undo"]')!);
+    expect(card().getAttribute('data-phase')).toBe('form');
+    expect(answerBtn().textContent).toBe('送出「收工」');
+    await hold();
+    expect(posts()).toHaveLength(0);
+  });
+  it('a refusal puts the form back with why and what to do next', async () => {
+    answerStatus = 409;
+    render(<Session {...props()} />);
+    fireEvent.click(answerBtn());
+    await hold();
+    expect(card().getAttribute('data-phase')).toBe('form');
+    expect(screen.getByRole('alert').textContent).toContain('已經不在等了');
+    expect(answerBtn().disabled).toBe(false);
+  });
+  it('a digit picks that option and Ctrl+Enter answers', () => {
+    render(<Session {...props()} />);
+    fireEvent.keyDown(card(), { key: '2' });
+    expect(answerBtn().textContent).toBe('送出「再改設計」');
+    fireEvent.keyDown(card(), { key: 'Enter', ctrlKey: true });
+    expect(card().textContent).toContain('已送出「再改設計」');
+  });
+  it('four questions of four options send four answers', async () => {
+    const qs = [1, 2, 3, 4].map((n) => ({ question: '第 ' + n + ' 題', header: 'H' + n, options: ['甲', '乙', '丙', '丁'].map((l) => ({ label: l, description: '說明'.repeat(50) })) }));
+    render(<Session {...props([{ ...ROW, pending: { questions: qs } }])} />);
+    expect(answerBtn().textContent).toBe('送出 4 個答案');
+    fireEvent.click(answerBtn());
+    await hold();
+    expect(Object.keys(sentAnswers())).toHaveLength(4);
+  });
+  it('a multiSelect question cannot be answered here and says where', () => {
+    render(<Session {...props([{ ...ROW, pending: { questions: [{ ...ROW.pending.questions[0], multiSelect: true }] } }])} />);
+    expect(answerBtn().disabled).toBe(true);
+    expect(answerBtn().textContent).toContain('完整報告頁');
+  });
+  it('a gate with no questions handed to the station points to the terminal', () => {
+    render(<Session {...props([{ ...ROW, pending: null }])} />);
+    expect(card().getAttribute('data-phase')).toBe('terminal');
+    expect(card().textContent).toContain('到終端回答');
+  });
+  it('the sent card stays after the station stops listing the gate', async () => {
+    const { rerender } = render(<Session {...props()} />);
+    fireEvent.click(answerBtn());
+    await hold();
+    rerender(<Session {...props([{ ...ROW, gateAt: null, pending: null }])} />);
+    expect(card().textContent).toContain('已送出「Go to Plan」');
+  });
+});
