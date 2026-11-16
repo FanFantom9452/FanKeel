@@ -30,16 +30,17 @@
 
 ## 攔截
 
-- 共 57 次
+- 共 60 次
 - budget other：18 次
 - guard merge：9 次
 - guard one-await：9 次
-- gate preanswer：5 次
+- gate preanswer：6 次
 - guard read-only-agent：5 次
 - guard controlled-stage：2 次
+- guard delete：2 次
 - stop idle-stage：2 次
+- gate plain-shape：1 次
 - guard brain-git：1 次
-- guard delete：1 次
 - guard launch：1 次
 - guard push：1 次
 - guard rules：1 次

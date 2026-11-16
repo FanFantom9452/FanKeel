@@ -38,6 +38,7 @@ function seed() {
 function run(hook, t, payload) {
     const env = Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: t.cfg, CLAUDE_PID: PID, FANKEEL_SERVE: 'off' });
     delete env.CLAUDE_CODE_HOST_SESSION_ID;
+    delete env.CLAUDE_CODE_ACCOUNT_UUID;
     execFileSync(process.execPath, [path.join(HOOKS, hook)], {
         input: JSON.stringify(Object.assign({ session_id: SID, cwd: t.root, transcript_path: t.jsonl }, payload)),
         encoding: 'utf8',

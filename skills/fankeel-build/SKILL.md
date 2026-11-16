@@ -578,7 +578,8 @@ in one response: the fast suite in the background —
 which skips the tests named `@slow`; land runs them — and the one whole-branch
 review. Run docs-check below yourself meanwhile, then block in the foreground on
 `node <plugin>/scripts/suite.js --session <id> --wait <sha>`; on `still running`
-run it again. Take the three returns together before changing anything: tier 1's rewrite and tier 2's round wait for the suite, so no page
+run it again, bare: no `timeout`, no `| tail`. A red blamed on the environment is rerun with it set before the gate.
+Take the three returns together before changing anything: tier 1's rewrite and tier 2's round wait for the suite, so no page
 changes under a running suite. `suite.json` carries each run's `ms`. A red suite is this stage's own — the failing
 test names are in `suite.json`'s `failed` — and so are the review's findings:
 both go into one `fankeel:fankeel-fixer` round with tier 2's. When that round

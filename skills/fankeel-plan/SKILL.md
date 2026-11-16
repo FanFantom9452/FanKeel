@@ -182,7 +182,7 @@ Every task opens with a heading, and its shape is a contract rather than a style
 ## Task 1: <name>
 ```
 
-Every task carries a **Files** block, in four kinds:
+Every task carries a **Files** block, in four kinds (a new file is `Modify:`):
 
 ```markdown
 **Files:**
@@ -245,7 +245,7 @@ keeps its group off `workflow` for exactly that reason:
 
 ```markdown
 **Interfaces:**
-- Consumes: what this uses from earlier tasks — exact signatures
+- Consumes: what this uses from earlier tasks — exact signatures, backticked as in that task's `Produces:`
 - Produces: what later tasks rely on — exact names, parameter and return types
 ```
 
