@@ -6,7 +6,7 @@ import { ChevronRight, CircleAlert, CircleCheck, CirclePause, ExternalLink, Refr
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
 import { SessionCost, SessionDispatch, SessionTalk, SessionTimeline } from '@/components/SessionTabs';
-import { detailOf, detailUrl, type Detail, type TalkPage } from '@/lib/detail';
+import { costByStage, detailOf, detailUrl, dollars, talkOutline, type Detail, type TalkPage } from '@/lib/detail';
 import { getJson, getText, type Got } from '@/lib/fetch';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { gateOf, isWaiting, usd, waitedLabel, type Gate, type Session as Row } from '@/lib/model.js';
@@ -302,26 +302,34 @@ function useDetail(id: string, has: boolean, updated: unknown) {
   }, [id, has, String(updated), round]);
   return [has && got && got.id === id ? got.got : null, () => setRound((n) => n + 1)] as const;
 }
+type TalkFail = { from: number; status: number; why: string };
 // 對話的每一輪不在細節檔裡：第一次開對話分頁時讀 /station/talk/<id>?from=0（scripts/station.js:751,804），
-// onMore 從已有的輪數接著讀、接在後面。讀不到就留 null，SessionTalk 改從 detail.events 列。
+// onMore 從已有的輪數接著讀、接在後面。404 是沒有 transcript：留 null，SessionTalk 改從 detail.events 列；
+// 其他失敗記在 fail（已讀到的輪數照留著），由對話分頁的警示重讀。
 function useTalk(id: string, on: boolean) {
-  const [held, setHeld] = useState<{ id: string; page: TalkPage } | null>(null);
-  const busy = useRef(false);
-  const page = held && held.id === id ? held.page : null;
+  const [held, setHeld] = useState<{ id: string; page: TalkPage | null; fail: TalkFail | null } | null>(null);
+  // The id whose read is out: a read still out for the session left behind must not block or overwrite this one.
+  const busy = useRef<string | null>(null);
+  const mine = held && held.id === id ? held : null;
+  const page = mine ? mine.page : null;
   const load = (from: number) => {
-    if (busy.current) return;
-    busy.current = true;
+    if (busy.current === id) return;
+    busy.current = id;
     void getJson<TalkPage>('/station/talk/' + encodeURIComponent(id) + '?from=' + from).then((r) => {
-      busy.current = false;
-      if (!r.ok) return;
-      const next = r.data;
-      setHeld((h) => ({ id, page: h && h.id === id && from > 0 ? { ...next, turns: h.page.turns.concat(next.turns) } : next }));
+      if (busy.current !== id) return;
+      busy.current = null;
+      setHeld((h) => {
+        const had = h && h.id === id ? h.page : null;
+        if (!r.ok) return { id, page: had, fail: r.status === 404 ? null : { from, status: r.status, why: r.why } };
+        return { id, page: had && from > 0 ? { ...r.data, turns: had.turns.concat(r.data.turns) } : r.data, fail: null };
+      });
     });
   };
   useEffect(() => {
     if (on && !page) load(0);
   }, [id, on]);
-  return [page, page && page.turns.length < page.total ? () => load(page.turns.length) : undefined] as const;
+  const fail = mine ? mine.fail : null;
+  return [page, page && page.turns.length < page.total ? () => load(page.turns.length) : undefined, fail, fail ? () => load(fail.from) : undefined] as const;
 }
 function usePane(id: string, now: number) {
   const [got, setGot] = useState<{ id: string; got: Got<PaneRecord> } | null>(null);
@@ -403,10 +411,21 @@ function CardTab({ s }: { s: SessionRow }) {
   );
 }
 
-// 404 是 hooks/pane.ts 還沒寫過這個 session 的 Pane 檔（scripts/station.js:829-833），不算錯；其他失敗才是 error。
+// The pane route answers every readPane failure as 404 with { error: reason } (scripts/station.js:832-833):
+// bad id, no session, unreadable (bad JSON, wrong shape, id mismatch) and a read error's message such as EACCES.
+// Only 'missing' (ENOENT, lib/panestate.js:40) means hooks/pane.ts has not written this session's file yet.
+const reasonOf = (why: string) => {
+  try {
+    const o: unknown = JSON.parse(why);
+    return o && typeof o === 'object' && typeof (o as { error?: unknown }).error === 'string' ? (o as { error: string }).error : why;
+  } catch {
+    return why;
+  }
+};
 function PaneAside({ id, got, retry }: { id: string; got: Got<PaneRecord> | null; retry(): void }) {
   const a = got && got.ok ? got.data.away : null;
-  const state = !got ? 'loading' : !got.ok ? (got.status === 404 ? 'none' : 'error') : got.data.rows.length || a ? 'list' : 'empty';
+  const why = got && !got.ok ? reasonOf(got.why) : '';
+  const state = !got ? 'loading' : !got.ok ? (got.status === 404 && why === 'missing' ? 'none' : 'error') : got.data.rows.length || a ? 'list' : 'empty';
   const list = (xs: ReactNode[]) => <ul className="sd-list">{xs.length ? xs.map((x, i) => <li key={i} dir="auto">{x}</li>) : <li><Missing /></li>}</ul>;
   return (
     <aside data-block="session-pane" className="sd-pane" aria-labelledby="pane-h" data-state={state} aria-busy={state === 'loading' || undefined}>
@@ -415,9 +434,9 @@ function PaneAside({ id, got, retry }: { id: string; got: Got<PaneRecord> | null
         {got && got.ok && <span className="sd-muted">更新於 <span className="tabular-nums">{hm(got.data.at)}</span></span>}
       </div>
       {!got ? <div className="sd-sk-col"><Sk w="120px" h={16} /><Sk w="100%" h={20} /><Sk w="100%" h={20} /><Sk w="140px" h={16} /></div>
-        : !got.ok ? (got.status === 404
-          ? <p className="sd-muted"><b>還沒有 Pane 檔</b>　這個 session 有任務時，Pane 每次重畫就寫一次。<code className="sd-code">{got.why}</code></p>
-          : <Err title="Pane 讀不到：" why={'/station/pane/' + id.slice(0, 8) + '.json ' + (got.status ? '回 ' + got.status : '沒有回應') + '（' + got.why + '）。'}
+        : !got.ok ? (state === 'none'
+          ? <p className="sd-muted"><b>還沒有 Pane 檔</b>　這個 session 有任務時，Pane 每次重畫就寫一次。</p>
+          : <Err title="Pane 讀不到：" why={'/station/pane/' + id.slice(0, 8) + '.json ' + (got.status ? '回 ' + got.status : '沒有回應') + '（' + why + '）。'}
             next="hook 下一次寫 pane 時會補上，也可以現在重讀。" retry="重新讀取 Pane" onRetry={retry} />)
         : state === 'empty' ? <p className="sd-muted sd-p">這個 session 還沒派工、也沒開 shell。派出第一個 agent 後，誰在跑、跑了多久會列在這裡。</p>
         : (
@@ -436,9 +455,19 @@ function PaneAside({ id, got, retry }: { id: string; got: Got<PaneRecord> | null
   );
 }
 
-type BodyProps = { s: SessionRow; tab: TabKey; detail: Got<Detail> | null; retry(): void; talk: TalkPage | null; onMore?(): void; now: number; go(hash: string): void };
+type BodyProps = { s: SessionRow; tab: TabKey; detail: Got<Detail> | null; retry(): void; talk: TalkPage | null; onMore?(): void;
+  talkFail: TalkFail | null; reTalk?(): void; now: number; go(hash: string): void };
 
-function SessionBody({ s, tab, detail, retry, talk, onMore, now, go }: BodyProps) {
+// mockup.html:429-432: each detail tab carries its count once the detail is read.
+function countOf(k: TabKey, d: Detail, talk: TalkPage | null): ReactNode {
+  if (k === 'timeline') return (d.events || []).length;
+  if (k === 'dispatch') return (d.rows || []).length;
+  if (k === 'talk') return talk ? talk.total : talkOutline(d).length;
+  const c = costByStage(d);
+  return c.priced ? dollars(c.total) : <Missing />;
+}
+
+function SessionBody({ s, tab, detail, retry, talk, onMore, talkFail, reTalk, now, go }: BodyProps) {
   const tabs = useRef<(HTMLAnchorElement | null)[]>([]);
   const open = (i: number) => (go(hrefOf('session', s.id, TABS[i][0])), tabs.current[i]?.focus());
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -459,7 +488,15 @@ function SessionBody({ s, tab, detail, retry, talk, onMore, now, go }: BodyProps
       ) : draw(detail.data);
   const panel = tab === 'cost' ? need((d) => <SessionCost detail={d} />)
     : tab === 'dispatch' ? need((d) => <SessionDispatch detail={d} now={now} />)
-    : tab === 'talk' ? need((d) => <SessionTalk detail={d} now={now} talk={talk} onMore={onMore} />)
+    : tab === 'talk' ? need((d) => (
+      <>
+        {talkFail && reTalk && (
+          <Err title="對話讀不到：" why={'/station/talk/' + s.id.slice(0, 8) + '?from=' + talkFail.from + ' ' + (talkFail.status ? '回 ' + talkFail.status : '沒有回應') + '（' + talkFail.why + '）。'}
+            next={talkFail.from > 0 ? '已讀到的輪數照留著，可以現在重讀。' : '先列細節檔裡的提示與關卡，可以現在重讀。'} retry="重新讀取對話" onRetry={reTalk} />
+        )}
+        <SessionTalk detail={d} now={now} talk={talk} onMore={onMore} />
+      </>
+    ))
     : tab === 'card' ? <CardTab s={s} />
     : <>{need((d) => <SessionTimeline detail={d} now={now} />)}<InterceptsBlock m={s.intercepts} /></>;
   return (
@@ -471,6 +508,7 @@ function SessionBody({ s, tab, detail, retry, talk, onMore, now, go }: BodyProps
             aria-busy={(k !== 'card' && busy) || undefined} data-error={k !== 'card' && failed ? '' : undefined}
             onClick={(e) => (e.preventDefault(), open(i))} onKeyDown={(e) => onKey(e, i)}>
             {label}{k !== 'card' && failed && <span className="sd-tab-n">讀取失敗</span>}
+            {k !== 'card' && detail && detail.ok && <span className="sd-tab-n tabular-nums">{countOf(k, detail.data, talk)}</span>}
           </a>
         ))}
       </div>
@@ -521,7 +559,7 @@ export function Session({ data, load, now, route, go, reload }: PageProps) {
     if (a && a.phase.kind === 'held' && a.phase.cancel()) setAnswers((m) => ({ ...m, [a.gate.id]: { ...a, phase: FORM } }));
   };
   const [detail, retry] = useDetail(id, Boolean(s && s.hasDetail), s ? s.updated : null);
-  const [talk, more] = useTalk(id, Boolean(s && s.hasDetail) && tabOf(route.parts[1]) === 'talk');
+  const [talk, more, talkFail, reTalk] = useTalk(id, Boolean(s && s.hasDetail) && tabOf(route.parts[1]) === 'talk');
   const [pane, rePane] = usePane(s ? id : '', now);
 
   if (!s) {
@@ -542,7 +580,7 @@ export function Session({ data, load, now, route, go, reload }: PageProps) {
         {terminal && <TerminalGate s={s} now={now} />}
         <PaneAside id={id} got={pane} retry={rePane} />
       </div>
-      <SessionBody s={s} tab={tabOf(route.parts[1])} detail={detail} retry={retry} talk={talk} onMore={more} now={now} go={go} />
+      <SessionBody s={s} tab={tabOf(route.parts[1])} detail={detail} retry={retry} talk={talk} onMore={more} talkFail={talkFail} reTalk={reTalk} now={now} go={go} />
     </div>
   );
 }

@@ -35,12 +35,17 @@ const card = () => document.querySelector('[data-block="gate-card"]') as HTMLEle
 const answerBtn = () => card().querySelector('[data-action="answer"]') as HTMLButtonElement;
 const head = () => document.querySelector('[data-block="session-head"]') as HTMLElement;
 let answerStatus = 201, detailBody: string | null = null, paneBody: object | null = null, talkPages: Record<string, object> = {};
+// The pane route answers 404 with readPane's reason as {error} (scripts/station.js:833); 'missing' is the only no-file one.
+let paneMiss = 'missing', talkFail: Record<string, number> = {}, talkHang: string | null = null;
 const net = vi.fn(async (url: string, _opts?: RequestInit) => {
   // 0: the POST never comes back (the page also reads detail and Pane, so a once-mock would hit those first).
   if (url === '/answer' && answerStatus === 0) return new Promise<Response>(() => {});
   if (url === '/answer') return new Response(answerStatus === 201 ? '' : 'not waiting', { status: answerStatus });
   if (url.startsWith('/station/detail/') && detailBody !== null) return new Response(detailBody, { status: 200 });
   if (url.startsWith('/station/pane/') && paneBody) return new Response(JSON.stringify(paneBody), { status: 200 });
+  if (url.startsWith('/station/pane/')) return new Response(JSON.stringify({ error: paneMiss }), { status: 404 });
+  if (talkHang && url.endsWith(talkHang)) return new Promise<Response>(() => {});
+  if (url.startsWith('/station/talk/') && talkFail[url.split('from=')[1]]) return new Response('boom', { status: talkFail[url.split('from=')[1]] });
   const talk = url.startsWith('/station/talk/') ? talkPages[url.split('from=')[1]] : undefined;
   if (talk) return new Response(JSON.stringify(talk), { status: 200 });
   return new Response('not found', { status: 404 });
@@ -48,7 +53,7 @@ const net = vi.fn(async (url: string, _opts?: RequestInit) => {
 const posts = () => net.mock.calls.filter(([u]) => u === '/answer');
 const sentAnswers = () => JSON.parse((posts()[0][1]!.body as URLSearchParams).get('answers')!);
 const hold = () => act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
-beforeEach(() => { answerStatus = 201; detailBody = null; paneBody = null; talkPages = {}; net.mockClear(); vi.stubGlobal('fetch', net); vi.useFakeTimers(); });
+beforeEach(() => { answerStatus = 201; detailBody = null; paneBody = null; talkPages = {}; paneMiss = 'missing'; talkFail = {}; talkHang = null; net.mockClear(); vi.stubGlobal('fetch', net); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Session head', () => {
@@ -280,6 +285,64 @@ describe('Session tabs', () => {
     render(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
     await waitFor(() => expect(panel().textContent).toBe('對話分頁'));
     expect(talkCalls()).toHaveLength(1);
+    expect(panel().querySelector('[role="alert"]')).toBeNull();
+  });
+  it('a talk page that fails for another reason than 404 is an alert, and 重新讀取對話 reads it again', async () => {
+    detailBody = script(ID, DETAIL);
+    talkFail = { 0: 500 };
+    render(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
+    const again = await screen.findByRole('button', { name: '重新讀取對話' });
+    expect(panel().querySelector('[role="alert"]')!.textContent).toContain('對話讀不到');
+    expect(panel().textContent).toContain('對話分頁');
+    talkFail = {};
+    talkPages = { 0: TALK(0, 3) };
+    fireEvent.click(again);
+    await waitFor(() => expect(panel().textContent).toBe('對話 3/3'));
+  });
+  it('a failed 更多 keeps the turns already read and retries from them', async () => {
+    detailBody = script(ID, DETAIL);
+    talkPages = { 0: TALK(0, 2) };
+    talkFail = { 2: 503 };
+    render(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
+    await waitFor(() => expect(panel().textContent).toBe('對話 2/3 還有'));
+    act(() => seen.onMore!());
+    const again = await screen.findByRole('button', { name: '重新讀取對話' });
+    expect(panel().textContent).toContain('對話 2/3 還有');
+    talkFail = {};
+    talkPages[2] = TALK(2, 1);
+    fireEvent.click(again);
+    await waitFor(() => expect(panel().textContent).toBe('對話 3/3'));
+    expect(talkCalls().at(-1)).toBe('/station/talk/' + ID + '?from=2');
+  });
+  it('a talk read still out for one session does not stop the next session reading its own', async () => {
+    talkHang = ID + '?from=0';
+    const B = { ...withDetail, id: 'b'.repeat(8), task: 'B 任務' };
+    const { rerender } = render(<Session {...props([withDetail, B], '#/s/' + ID + '/talk')} />);
+    await waitFor(() => expect(talkCalls()).toHaveLength(1));
+    rerender(<Session {...props([withDetail, B], '#/s/' + B.id + '/talk')} />);
+    await waitFor(() => expect(talkCalls()).toContain('/station/talk/' + B.id + '?from=0'));
+  });
+  it('each detail tab carries its count from the detail, the talk total once read, and none while unread', async () => {
+    const row = (usd: number, who: string) => ({ day: '2026-11-17', stage: 'design', model: null, who, type: null, tokens: {}, cost: null, usd, estimated: false });
+    const d = { ...DETAIL, events: [...DETAIL.events, { t: NOW - 60 * MIN, kind: 'prompt', text: '開始' }],
+      days: [row(3.1, 'main'), row(1.11, 'agent')], rows: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }] };
+    let open!: () => void;
+    net.mockImplementationOnce(() => new Promise<Response>((r) => { open = () => r(new Response(script(ID, d), { status: 200 })); }));
+    const { rerender } = render(<Session {...props([withDetail])} />);
+    const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs()).toEqual(['經過', '花費', '派工', '對話', '任務卡']);
+    open();
+    await waitFor(() => expect(tabs()).toEqual(['經過2', '花費$4.21', '派工3', '對話1', '任務卡']));
+    detailBody = script(ID, d);
+    talkPages = { 0: { ...TALK(0, 2), total: 26 } };
+    rerender(<Session {...props([withDetail], '#/s/' + ID + '/talk')} />);
+    await waitFor(() => expect(tabs()[3]).toBe('對話26'));
+  });
+  it('an unpriced detail draws the 花費 count as a dash', async () => {
+    detailBody = script(ID, DETAIL);
+    render(<Session {...props([withDetail])} />);
+    await waitFor(() => expect(panel().textContent).toContain('經過分頁'));
+    expect(screen.getAllByRole('tab')[1].querySelector('[aria-label="沒有資料"]')).not.toBeNull();
   });
   it('the Pane aside shows the rows hooks/pane.ts wrote', async () => {
     paneBody = { at: NOW, rows: [{ block: 'stage', text: 'design 2/6 · 等你 4:00' }], away: null };
@@ -342,6 +405,16 @@ describe('Session tabs and Pane, the mockup states', () => {
     fireEvent.click(screen.getByRole('button', { name: '重新讀取 Pane' }));
     await waitFor(() => expect(aside().getAttribute('data-state')).toBe('list'));
     expect(paneCalls()).toHaveLength(2);
+  });
+  it('a Pane 404 for an unreadable file is an alert naming the reason, not 還沒有 Pane 檔', async () => {
+    paneMiss = 'unreadable';
+    render(<Session {...props()} />);
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('error'));
+    expect(aside().querySelector('[role="alert"]')!.textContent).toContain('unreadable');
+    expect(aside().textContent).not.toContain('還沒有 Pane 檔');
+    paneMiss = 'missing';
+    fireEvent.click(screen.getByRole('button', { name: '重新讀取 Pane' }));
+    await waitFor(() => expect(aside().getAttribute('data-state')).toBe('none'));
   });
   it('the Pane aside lists the gates passed and the commands stopped while away', async () => {
     paneBody = { at: NOW, rows: [], away: { since: NOW - 30 * MIN, passed: ['survey'], stopped: [{ kind: 'release', command: 'node scripts/release.js' }] } };
