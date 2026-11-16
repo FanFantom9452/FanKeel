@@ -3,7 +3,7 @@ name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
 version: 0.230.0
 status: current
-last_verified: 2026-11-14
+last_verified: 2026-11-16
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
 ---
 
@@ -102,7 +102,7 @@ then `--check`; failing that, `--baseline <sha>` (`git merge-base HEAD main`, el
 Where every red test was red there too, `--check` prints `suite: record stands @ <sha> — red as at base <base>: <names>`, `task.js land` records `suite: red at <sha> as at base <base> — <names>`,
 and that goes on the report's `suite:` line. A test red here and not there is still refused, by name.
 
-Per `owned by <id8> …` line before the last, red adds `通知鄰座`: SendMessage its host (or `mcp__ccd_session_mgmt__list_sessions`, else the user) with test, `path:line`, error; ask a reply. Run `node <plugin>/scripts/wait.js --for <id8> --why "<test>" --session <id>` in Bash `run_in_background`, end turn. Exit 0: rerun suite. 3: run again. 4: ask the user (printed clear cmd). `next`: `等 <id8>（wait.js --for 已在背景）後重跑 suite`. Never edit its files (invariant 1).
+Per `owned by <id8> …` line before the last, red adds `通知鄰座`: SendMessage its host (or `mcp__ccd_session_mgmt__list_sessions`, else the user) with test, `path:line`, error; ask a reply. `next` `等 <id8>：<test>`; run its `wait:` line (`node <plugin>/scripts/wait.js --for <id8> …`) with `run_in_background`, end turn. Exit 0: rerun suite. 3: run again. 4: ask the user (printed clear cmd). Never edit its files (invariant 1).
 `suite.json` keeps the failing tests' names, not why they failed: before
 changing code for one, run the same command with `--test-reporter=tap` into a
 file in the task's build directory and read that test's `not ok` block.
@@ -405,7 +405,7 @@ step 7 executes it: `merge` for option 1, `pr` for option 2 (which always
 pushes), `keep` for option 3. `profile suggest` counts these across a
 project's past sessions, which is the only way `keep` ever becomes a
 suggested answer — git's merge history speaks to `merge`, and to `pr` where
-subjects read `Merge pull request`.
+subjects read `Merge pull request`. Send each `notify:` line `task.js land` prints before the gate: SendMessage, else `mcp__ccd_session_mgmt__send_message`, else the user.
 
 **Already on base.** Where the task has no worktree and its commits went
 straight onto the base branch, there is nothing to merge: `task.js land merge`

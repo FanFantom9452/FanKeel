@@ -26,12 +26,12 @@ test('the commit rule ends at "No gate; wait."', () => {
     assert.ok(rules.some((r) => r.endsWith('what that printed, exactly. No gate; wait.')), rules.join('\n'));
 });
 
-test('the controlled build block with a running mark still fits under 2535 at the reference root', () => {
+test('the controlled build block with a running mark still fits under 2532 at the reference root', () => {
     const on = { values: { 'stage.agents': NAMES.slice() }, sources: {}, unreadable: [] };
     const mine = entry({ inflight: { stage: 'build', at: 1, agentId: 'a3f9c2' } });
     for (const out of [render({ mine, others: [], now: NOW, root: '/r', profile: on }), renderResume({ mine, profile: on, root: '/r' })]) {
         assert.ok(out.includes('Write CJK directly.'), out);
         assert.doesNotMatch(out, /\\u[0-9A-Fa-fX]/);
-        assert.ok(sizeAtReference(out) < 2535, 'a controlled build block with a mark is ' + sizeAtReference(out));
+        assert.ok(sizeAtReference(out) < 2532, 'a controlled build block with a mark is ' + sizeAtReference(out));
     }
 });
