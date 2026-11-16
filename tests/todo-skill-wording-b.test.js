@@ -10,7 +10,7 @@ const path = require('node:path');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').split(/\r?\n/);
 
 test('land:240 and retro-all:77 ask for a 完成條件 line', () => {
-  for (const [rel, line] of [['skills/fankeel-land/SKILL.md', 240], ['skills/fankeel-retro-all/SKILL.md', 77]]) {
+  for (const [rel, line] of [['skills/fankeel-land/SKILL.md', 242], ['skills/fankeel-retro-all/SKILL.md', 77]]) {
     const text = read(rel).slice(line - 2, line + 2).join('\n');
     assert.ok(text.includes('todo.js new'), 'line moved: ' + rel);
     assert.ok(text.includes('「完成條件：」'), rel + ' lacks 「完成條件：」');

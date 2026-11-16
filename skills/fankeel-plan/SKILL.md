@@ -1,7 +1,7 @@
 ---
 name: fankeel-plan
 description: The plan stage — decompose an approved design into tasks someone with no context could execute, with constraints generated from the project rather than remembered. Use for the plan stage of a fankeel task, writing an implementation plan, or breaking a spec into tasks before any code is written.
-version: 0.230.0
+version: 0.230.1
 status: current
 last_verified: 2026-11-12
 source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, lib/planindex.js, scripts/ledger.js
@@ -182,7 +182,7 @@ Every task opens with a heading, and its shape is a contract rather than a style
 ## Task 1: <name>
 ```
 
-Every task carries a **Files** block, in four kinds:
+Every task carries a **Files** block, in four kinds (a new file is `Modify:`):
 
 ```markdown
 **Files:**
@@ -245,7 +245,7 @@ keeps its group off `workflow` for exactly that reason:
 
 ```markdown
 **Interfaces:**
-- Consumes: what this uses from earlier tasks — exact signatures
+- Consumes: what this uses from earlier tasks — exact signatures, backticked as in that task's `Produces:`
 - Produces: what later tasks rely on — exact names, parameter and return types
 ```
 

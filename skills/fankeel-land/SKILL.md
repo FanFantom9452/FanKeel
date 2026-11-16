@@ -1,7 +1,7 @@
 ---
 name: fankeel-land
 description: The land stage — a green suite, the documents closed, the map rewritten, and the integration decision left to the user. Use for the land stage of a fankeel task, finishing a development branch, deciding between merge and PR, or cleaning up a worktree when work is complete.
-version: 0.230.0
+version: 0.230.1
 status: current
 last_verified: 2026-11-14
 source_of_truth: lib/stages.js, scripts/todo-check.js, scripts/map.js, hooks/carry.js, scripts/land.js, lib/suite.js
@@ -92,6 +92,7 @@ refusal rather than a sentence: `task.js land` in step
 has changed since (`lib/suite.js`, `blocker`). Report the failures and
 stop; the menu comes after a green run. A green run earlier in the session
 only proves the tree it ran on, and the record says which.
+A red only in untouched files that pass alone is load: rerun once with `--concurrency 8`, never the same command.
 
 The full run is in a clean temp checkout of HEAD, so a neighbour's uncommitted file cannot redden it; it refuses,
 naming them, while a file you claimed is uncommitted. `"clean": false` in `.fankeel/suite.json` runs in the shared folder.
@@ -215,6 +216,7 @@ node <plugin>/scripts/version.js --changes    what has landed since the last one
 
 Nineteen files carry it; `npm test` fails when they disagree; the release
 steps are in [development.md](../../docs/01-guide/development.md).
+`version.js` bumps the tree it lives in: in the plugin's own source, run that repo's copy.
 
 **Only when the user says this is a release.** The number is a claim about what
 shipped, which is theirs to make; `--changes` is what to show them when asking.
