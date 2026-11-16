@@ -72,11 +72,13 @@ test('a name given on 花費 is written under the reset key and each uuid\'s fir
     assert.deepEqual(calls.slice(1), ['']);
 });
 
-test('a name set under a uuid alone labels its account on 花費 too', () => {
+test('a name set under a uuid alone does not label its account on 花費, only the reset key does', () => {
     const prof = { machine: { values: { 'station.accounts': '904971ae=工作' }, sources: {}, unreadable: [] }, projects: {} };
     const { D, ctx } = boot({ serve: true, profiles: prof });
     const ov = overview(D.page({ view: 'days', day: null }, ctx));
-    assert.match(ov, /<span class="ova-name" dir="auto">工作<\/span>/);
+    assert.doesNotMatch(ov, /工作/);
+    const byReset = boot({ serve: true, profiles: { machine: { values: { 'station.accounts': '5 12:00=工作' }, sources: {}, unreadable: [] }, projects: {} } });
+    assert.match(overview(byReset.D.page({ view: 'days', day: null }, byReset.ctx)), /<span class="ova-name" dir="auto">工作<\/span>/);
 });
 
 test('進行中 names the session by the name 花費 wrote, found by the uuid', async () => {
@@ -114,7 +116,7 @@ test('the rename box carries the reset · uuid label tied to its input, and the 
     assert.ok(ov.includes('<small class="ova-keys" id="' + id[1] + '-k">Enter 存 · Esc 取消 · 清空改回 '), ov);
 });
 
-test('re-entering a name only a uuid carries writes the reset key too', async () => {
+test('a name only a uuid carries does not name the account, so entering it writes the reset key', async () => {
     const calls = [];
     const fetch = (url, init) => { if (url !== 'profile') return pending(); calls.push(new URLSearchParams(String(init.body)).get('value')); return Promise.resolve({ ok: true }); };
     const prof = { machine: { values: { 'station.accounts': '904971ae=工作' }, sources: {}, unreadable: [] }, projects: {} };
@@ -122,6 +124,23 @@ test('re-entering a name only a uuid carries writes the reset key too', async ()
     D.page({ view: 'days', day: null }, ctx);
     await D.rename('5 12:00', '工作', ctx);
     assert.deepEqual(calls, ['904971ae=工作;5 12:00=工作;1e4feb89=工作']);
+});
+
+test('two accounts sharing a uuid: naming one leaves the other unnamed and posts no key for the shared uuid', async () => {
+    const calls = [];
+    const fetch = (url, init) => { if (url !== 'profile') return pending(); calls.push(new URLSearchParams(String(init.body)).get('value')); return Promise.resolve({ ok: true }); };
+    const C = 'c0ffee0011223344';
+    const accounts = [{ key: '5 12:00', wd: 5, hm: '12:00', uuids: [A, C], span: null, forecast: null, steps7: [], windows: [] },
+        { key: '5 03:00', wd: 5, hm: '03:00', uuids: [A], span: null, forecast: null, steps7: [], windows: [] }];
+    const { D, ctx } = boot({ serve: true, nonce: 'n1', quota: { accounts } }, { fetch });
+    D.page({ view: 'days', day: null }, ctx);
+    await D.rename('5 12:00', '甲', ctx);
+    assert.deepEqual(calls, ['5 12:00=甲;c0ffee00=甲']);
+    const ov = overview(D.page({ view: 'days', day: null }, ctx));
+    assert.match(ov, /<span class="ova-name" dir="auto">甲<\/span>/);
+    assert.ok(ov.includes('data-v="5 03:00" aria-pressed="false">週五 03:00 重置<'), '5 03:00 stays unnamed');
+    await D.rename('5 12:00', '', ctx);
+    assert.deepEqual(calls.slice(1), ['']);
 });
 
 const dayCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'days-page.css'), 'utf8');

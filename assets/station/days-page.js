@@ -248,12 +248,17 @@
         return (a && Array.isArray(a.uuids) ? a.uuids : []).map(function (u) { return String(u).slice(0, 8).toLowerCase(); })
             .filter(function (u, i, all) { return /^[0-9a-f]{8}$/.test(u) && all.indexOf(u) === i; });
     }
-    // The reset key's name first, else a name one of its uuids was given (account-record design §3).
+    // Real limits rows can be mislabelled, so one uuid may sit under two reset keys: 花費 names
+    // an account by its reset key alone, and a uuid8 key is written only for a uuid no other account lists.
     function customName(key) {
         var m = accNames(C && C.S);
-        if (has(m, key)) return m[key];
-        var hit = uid8s(key).filter(function (u) { return has(m, u); })[0];
-        return hit ? m[hit] : '';
+        return has(m, key) ? m[key] : '';
+    }
+    function ownUid8s(key) {
+        var all = (C && C.S && C.S.quota && C.S.quota.accounts) || [];
+        return uid8s(key).filter(function (u) {
+            return !all.some(function (x) { return x.key !== key && Array.isArray(x.uuids) && x.uuids.some(function (v) { return String(v).slice(0, 8).toLowerCase() === u; }); });
+        });
     }
     function resetName(a) {
         var wd = loc('q.weekdays', '日,一,二,三,四,五,六').split(',');
@@ -706,7 +711,7 @@
         var name = String(raw || '').replace(/[=;\r\n]/g, ' ').trim().slice(0, 24);
         if (name === defaultShort(k)) name = '';
         // A name carried by a uuid8 key alone still has to reach the reset key, so compare each key's own value.
-        var keys = [k].concat(uid8s(k));
+        var keys = [k].concat(ownUid8s(k));
         if (keys.every(function (x) { return (has(m, x) ? m[x] : '') === name; })) { C.draw(); return null; }
         // Both kinds of key at once (account-record design §3): the reset key for this page,
         // each uuid's first eight for 進行中 and the phone, so one name reads the same everywhere.
