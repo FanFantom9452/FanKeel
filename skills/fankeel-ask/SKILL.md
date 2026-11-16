@@ -33,7 +33,7 @@ So **you do not reach for this on your own.** It runs when the user types it.
 |---|---|
 | The judge answered and the session proceeded without asking the user | That is the shape: a judgement is input the stage acts on; the gate is still at the end of the stage. |
 | The controller asked the user once after the judge answered | `ask human:` is the flow. A gate refusal of a paraphrased question is the check working. |
-| One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. |
+| One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. The one message that is not a question is `Workflow returned:`, when `dispatch.workflow` is on: it hands the judge back the readers it asked for. |
 | No active task, and this refused | `<plugin>/scripts/judge.js` refuses to file against a session with no active entry; the refusal names the session and the registry root. |
 
 ## It interrupts; it does not run alongside
@@ -83,6 +83,14 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    fields, `ask human:` last (`nothing` when it asks none), then a `## 白話`
    of at most 600 characters, then a `## Summary` of any length; `delegated:`
    says which reader read what.
+
+   With `dispatch.workflow: true` in the profile, the judge's brief carries
+   `workflow: on`, and its first return may be one line, `workflow: <path>`,
+   instead of the seven fields. Open it with `Workflow({ scriptPath: "<path>" })`,
+   then SendMessage the same judge `Workflow returned:` and the result,
+   exactly, once. That message hands back the readers the judge asked for; it
+   is not a second question, so one-shot holds. Record from the judge's
+   transcript once it answers, as below.
 3. **Record the answer verbatim:**
 
    ```
