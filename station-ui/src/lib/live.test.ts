@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accounts, acctNames, agentsOf, ago, byLast, costOf, dur, entries, groupsOf, idOf, interceptsOf, pageOf, places, unregOf, whyOf,
+  accounts, acctNames, agentsOf, ago, byGate, byLast, clock, costOf, dur, entries, groupsOf, idOf, interceptsOf, pageOf, places, stamp, unregOf, usdText, whyOf,
 } from './live';
 import type { LiveSession } from './live';
 const NOW = new Date(2026, 10, 17, 10, 0).getTime();
@@ -24,6 +24,13 @@ describe('live', () => {
     expect(costOf(S({ usd: 1.5, agentUsd: 0.5 }))).toEqual({ all: 2, main: 1.5, agents: 0.5 });
     expect(costOf(S({}))).toBeNull();
   });
+  it('waiting rows by the oldest gate first; clock, stamp and dollars read as the old page did', () => {
+    const rows = [S({ id: 'n', gateAt: NOW - 60e3 }), S({ id: 'o', gateAt: NOW - 3600e3 }), S({ id: 'm', gateAt: NOW - 600e3 })];
+    expect(rows.sort(byGate).map((s) => s.id)).toEqual(['o', 'm', 'n']);
+    expect(clock(new Date(2026, 0, 2, 7, 5).getTime())).toBe('07:05');
+    expect([stamp(NOW - 3600e3, NOW), stamp(NOW - 2 * 864e5, NOW)]).toEqual(['09:00', '11-15 10:00']);
+    expect([usdText(1234.5), usdText(0)]).toEqual(['$1,234.50', '$0.00']);
+  });
   it('named rows by last move; one unnamed stays a row, two or more fold into one', () => {
     const a = S({ id: 'a', updated: NOW - 2 }), b = S({ id: 'b', updated: NOW - 1 }), u1 = S({ id: 'u1', task: null }), u2 = S({ id: 'u2', task: null });
     expect(entries([a, b, u1], byLast).map((e) => ('row' in e ? e.row.id : 'fold'))).toEqual(['b', 'a', 'u1']);
@@ -33,8 +40,8 @@ describe('live', () => {
   });
   it('accounts: the first eight of the uuid, most rows first, unknown last; names come from station.accounts', () => {
     expect([idOf({}), idOf({ accountId: null }), idOf({ accountId: 'ABCDEF12-9' })]).toEqual(['none', 'unknown', 'abcdef12']);
-    expect(accounts([{ accountId: null }, { accountId: 'bbbbbbbb-1' }, { accountId: 'aaaaaaaa-1' }, { accountId: 'aaaaaaaa-2' }])).toEqual([
-      { id: 'aaaaaaaa', n: 2 }, { id: 'bbbbbbbb', n: 1 }, { id: 'unknown', n: 1 },
+    expect(accounts([{ accountId: null }, { accountId: null }, { accountId: null }, { accountId: 'bbbbbbbb-1' }, { accountId: 'aaaaaaaa-1' }, { accountId: 'aaaaaaaa-2' }])).toEqual([
+      { id: 'aaaaaaaa', n: 2 }, { id: 'bbbbbbbb', n: 1 }, { id: 'unknown', n: 3 },
     ]);
     expect(acctNames({ profiles: { machine: { values: { 'station.accounts': 'aaaaaaaa=工作;nothex=x' } } } })).toEqual({ aaaaaaaa: '工作' });
   });
