@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// dispatch.workflow (docs/90-agent/plans/2026-11-16-dispatch-workflow-design.md §3):
+// dispatch.workflow (docs/99-archive/2026-11-16-dispatch-workflow-design.md §3):
 // a stage agent or a judge holds no Workflow tool, so it pipes the fan-out it
 // would have sent as Agent calls here. This writes the script beside the
 // task's handoffs and prints the line its report carries; scripts/await.js
