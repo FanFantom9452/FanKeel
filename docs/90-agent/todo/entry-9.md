@@ -2,7 +2,12 @@
 label: 判官
 title: ask｜不開右側面板
 description: 現在：新 session 沒有 fankeel 任務時跑 /fankeel-ask，右側面板不展開 缺什麼：只要用 fankeel skill 跑事就顯示面板，已在任務中則不重開 不補會怎樣：判決只能看文字回覆，要自己找 html 檔
-state: ready
+state: done
+done:
+  at: 2026-11-18
+  sha: fe4ea0a91
+  disposition: done
+  session: 857d9661-8e92-4a05-a400-e6303b65d18e
 ---
 
 使用者 2026-11-17 的原則：**只要用 fankeel 的 skill 在跑事，右側 panel 就要顯示。**
@@ -24,3 +29,11 @@ state: ready
 - station 清單要不要顯示這種 entry，會碰到 station-ui，那部分等 A 收尾。
 
 完成條件：在沒有任務的新 session 跑一次 /fankeel-ask，派出判官時右側面板就展開；record 存檔成功，之後 commit 不會被 controlled-stage guard 擋下。在已有任務的 session 跑一次，面板不會重開。兩種情況都有測試鎖住。
+
+## 完成紀錄
+
+judge.js open 在沒有任務的 session 開 ask entry，Pane 因此展開；正式任務接手它另開一條。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)
+
+- commit cc060756a
+- commit fe4ea0a91
+- commit ee67f5714

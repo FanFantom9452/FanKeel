@@ -2,7 +2,12 @@
 label: await
 title: 舊 await｜已交報告仍喊逾時
 description: 現在：agent 交過報告後被 SendMessage 叫醒，新開的 await 等不到新 handback，30 分鐘後喊 timeout 並寫 failed 檔 缺什麼：await 認得出「早已交報告、叫醒後又停下」的 agent 不補會怎樣：主控收到假失敗，多寫一份 failed 檔
-state: ready
+state: done
+done:
+  at: 2026-11-18
+  sha: e88578685
+  disposition: done
+  session: 857d9661-8e92-4a05-a400-e6303b65d18e
 ---
 
 判決：docs/90-agent/judgements/2026-11-17-six-fixes-design.md（第 5 項 a，已重現）。
@@ -13,3 +18,10 @@ state: ready
 - 沒追的：輸出的「group 28」和檔名 g28 為甚麼對不上 g12；為甚麼沒有先以 lost 結束。
 - 和「等待通知｜主控誤當最終報告」「叫醒的 agent｜第二份報告丟失」合成一個任務，要等 B 進 main。
 完成條件：測試重現「handback 早於 mark、叫醒後又停下、沒有未完成工作」的情況，await 以 returned 類結束、不寫 failed 檔；收到 gate 答案後仍在做事的 brain 照常等待，不會被提早結束。
+
+## 完成紀錄
+
+等待開始前就交回、之後才停下的 agent 不再被喊逾時。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)
+
+- commit 411e52853
+- commit e88578685

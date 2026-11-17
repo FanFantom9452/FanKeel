@@ -2,7 +2,12 @@
 label: render
 title: 測試站｜沒人負責啟動
 description: 現在：render 要連 28890 測試站，但沒有任何一步負責啟動它 缺什麼：render.json 的啟動設定與派工前的連線檢查 不補會怎樣：頁面 task 寫完卻記不了 done，A 卡了 4 小時 25 分
-state: ready
+state: done
+done:
+  at: 2026-11-18
+  sha: 0a96a905f
+  disposition: done
+  session: 857d9661-8e92-4a05-a400-e6303b65d18e
 ---
 
 判決：docs/90-agent/judgements/2026-11-17-two-live-sessions-cause.md（scripts/render.js 只開瀏覽器；.fankeel/render.json 沒有 start 欄位；lib/shots.js:286 沒有 ship 不收；auto-mode classifier 兩次拒絕 node tests/fixtures/focus-station.js）。
@@ -18,3 +23,11 @@ state: ready
 - 不要動 tests/fixtures/focus-station.js，A 有未提交的修改。也要改 skills/fankeel-verify/SKILL.md 和 agents/fankeel-render-reviewer.md。
 
 完成條件：build 開工時，preflight 列出連不上的 origin 和它宣告的啟動指令；使用者在場時，啟動被擋會當場問，不會排進收工清單；`task.js away` 時先跑 preflight，未放行的 server 在離開前就問；preflight 印出對應的 allow 規則；有測試鎖住 preflight 的輸出和 render.json 的 origin 清單解析。
+
+## 完成紀錄
+
+render.js preflight 檢查測試站有沒有起來，離開前會先跑它。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)
+
+- commit 0850a99cf
+- commit 0f6c032d4
+- commit 0a96a905f

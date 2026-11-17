@@ -2,7 +2,12 @@
 label: pane
 title: Pane 計數｜卡住的算 running
 description: 現在：Pane 顯示 191 running，實際只有 1–2 個在跑。缺什麼：沒記到結束的 agent 永遠算 running。不補會怎樣：看不出哪些 agent 真的還在做、哪些早就沒回來。
-state: ready
+state: done
+done:
+  at: 2026-11-18
+  sha: 1e2cec6d8
+  disposition: done
+  session: 857d9661-8e92-4a05-a400-e6303b65d18e
 ---
 
 來源：2026-11-17 在「TODO 全表盤點」這個 task 中，使用者看到 Pane 顯示「Agents 362 · 191 running · 171 done」，但 ListAgents 只顯示一個 brain 在跑。
@@ -18,3 +23,11 @@ state: ready
 - 檔案：lib/agentends.js、hooks/pane-agents.ts、hooks/pane.ts、hooks/pane-status.ts、tests/pane-status.test.js、tests/pane-agents.test.js。不碰 station-ui（station 的數字走 lib/usage.js:278，是另一套）。
 
 完成條件：測試涵蓋超過 200 筆結束紀錄和過期 end-null 兩種情況；這兩種 agent 都不算 running，Pane 的 running 數和真正活著的 agent 一致。
+
+## 完成紀錄
+
+停住的 agent 不再算成在跑，結束紀錄改依時間淘汰。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-857d9661)
+
+- commit 1e2cec6d8
+- commit 68e171a25
+- commit 1b88a3ff7
