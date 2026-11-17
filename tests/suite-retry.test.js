@@ -51,7 +51,7 @@ test('retryOnce: one red file that passes alone makes the run green with retried
   assert.equal(calls[0][1], 'node --test --test-timeout=300000 "' + path.join('tests', 'a.test.js') + '"');
 });
 
-test('retryOnce: a file that is still red alone leaves the run red; two red files are not rerun at all', () => {
+test('retryOnce: a file that is still red alone leaves the run red; two red files are each rerun alone', () => {
   const tree = tmp('fankeel-retry-');
   const a = path.join(tree, 'a.test.js');
   const b = path.join(tree, 'b.test.js');
@@ -60,11 +60,11 @@ test('retryOnce: a file that is still red alone leaves the run red; two red file
   assert.equal(still.retried, undefined);
   let ran = 0;
   const two = suite.retryOnce(tree, red(tree, [{ name: 'x', file: a }, { name: 'y', file: b }]), {}, {}, () => { ran++; return { ok: true, ms: 1, stdout: '' }; });
-  assert.equal(two.ok, false);
-  assert.equal(ran, 0);
+  assert.equal(two.ok, true);
+  assert.equal(ran, 2);
   const other = { ...red(tree, [{ name: 'x', file: a }]), command: 'make test' };
   assert.equal(suite.retryOnce(tree, other, {}, {}, () => { ran++; return { ok: true, ms: 1, stdout: '' }; }).ok, false);
-  assert.equal(ran, 0);
+  assert.equal(ran, 2);
 });
 
 test('retryOnce: trailing quoted globs are stripped from the command before the file is appended', () => {

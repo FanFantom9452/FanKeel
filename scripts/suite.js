@@ -14,10 +14,11 @@
 // suite runs in --tree when given — a worktree the entry does not record, whose
 // path then goes into suite.json as `tree` — else the entry's worktree when it
 // has one, else the project root; the sha is that tree's HEAD.
-// A node --test run red in exactly one test file is run again on that file
-// alone (lib/suite.js retryOnce); if that passes, the record is green, carries
-// `retried`, and the line says `— retried <file> alone, passed: <names>`.
-// Two or more red files still fail.
+// A node --test run red in up to ten test files is run again file by file,
+// each alone (lib/suite.js retryOnce); if every one passes, the record is
+// green, carries `retried` and `flaky`, and the line says `— retried <files>
+// alone, passed: <names>`. A file still red alone keeps the run red, its
+// names alone in `failed`, and is named in `redFiles` and on the line.
 // A red run whose failing tests are mostly a subprocess ETIMEDOUT, at least three of
 // them, is a machine stall (flaky-8): the line adds ` — machine stall: <n> of <m> red
 // tests hit a subprocess ETIMEDOUT; busiest now: <three processes>`, from one
@@ -396,9 +397,12 @@ function baselineRun(values, root, data, tree) {
     const browser = browserProblem(process.env);
     if (browser && browser.error) return { text: 'suite: ' + browser.error, ok: false };
     if (browser) process.stderr.write('suite: ' + browser.warn + '\n');
+    // suite-6: after a run still red in a few files, the base runs only those, each alone.
+    const rec = suite.readRecord(root, data);
+    const only = rec && !rec.unreadable && rec.ok === false && rec.command === command && Array.isArray(rec.redFiles) && rec.redFiles.length ? rec.redFiles : null;
     const ran = inCleanTree(tree, sha, mine ? (dir) => revertMine(dir, values.session, data.started) : null, (base) => withLock({ session: values.session, tree: base, command }, (env, held) => {
         const opts = { lock: held };
-        return suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
+        return only ? suite.runFiles(base, command, only, env, opts) : suite.retryOnce(base, suite.runSuite(base, command, env, opts), env, opts);
     }));
     if (ran.fail) return { text: ran.fail, ok: false };
     const result = ran.value;
@@ -408,7 +412,8 @@ function baselineRun(values, root, data, tree) {
     const names = Array.isArray(result.failed) && !result.retried ? result.failed : [];
     const more = names.length > BASE_NAMES ? ' and ' + (names.length - BASE_NAMES) + ' more' : '';
     const red = names.length ? ' — red at base: ' + names.slice(0, BASE_NAMES).join('; ') + more : '';
-    return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + red + ' — in ' + file, ok: true };
+    const scope = only ? ' — only ' + only.join(', ') : '';
+    return { text: 'suite: baseline ' + lineOf(result).slice('suite: '.length) + scope + red + ' — in ' + file, ok: true };
 }
 
 // --task and --task-baseline. A usage error exits 2, so a caller tells it from a red check.
@@ -587,7 +592,10 @@ function main(argv) {
     const busy = stall ? busiestNow(tree) : null;
     if (stall) result.stall = { ...stall, top: busy.top, ...(busy.error ? { error: busy.error } : {}) };
     const file = suite.record(root, data, result);
-    const retried = result.retried ? ' — retried ' + result.retriedFile + ' alone, passed: ' + result.retried.join('; ') : '';
+    const files = (result.retriedFiles || []).join(', ');
+    const retried = result.retried ? ' — retried ' + files + ' alone, passed: ' + result.retried.join('; ')
+        : result.redFiles ? ' — retried ' + files + ' alone' + (result.flaky.length ? ', passed: ' + result.flaky.join('; ') : '') + '; still red: ' + result.redFiles.join(', ')
+        : '';
     const noFast = values.fast && !values.command && !fast && !tiered ? ' (no test:fast script — ran the whole suite)' : '';
     const tap = file && !result.ok && fs.existsSync(suite.tapPath(file)) ? ' — TAP: ' + suite.tapPath(file) : '';
     const cov = result.coverage ? ' — coverage: ' + Object.keys(result.coverage).length + ' files in ' + file : values.coverage ? ' — coverage: none (no claimed .js, or no table)' : '';
