@@ -7,7 +7,7 @@
 @media (max-width: 640px) {
   .st-tl, .st-tl tbody { display: block; }
   .st-tl-head { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .st-tl tbody tr:not([data-state='empty']) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline; column-gap: 12px; padding-block: 8px; }
+  .st-tl tbody tr:not([data-state='empty']) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline; column-gap: 16px; padding-block: 8px; }
   .st-tl tbody tr:not([data-state='empty']) td { padding: 0; width: auto; }
   .st-tl .st-tl-text { grid-row: 2; grid-column: 1 / -1; max-inline-size: none; padding-block-start: 4px; }
   .st-tl .st-tl-took { grid-column: 3; padding-inline-start: 0; }

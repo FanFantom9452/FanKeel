@@ -47,8 +47,8 @@ export function SessionTimeline({ detail, now }: { detail: Detail; now: number }
           <thead className="st-tl-head text-left text-muted-foreground">
             <tr>
               <th scope="col" className={TH + ' w-16'}>時間</th>
-              <th scope="col" className={TH + ' w-24'}>stage</th>
-              <th scope="col" className={TH}>事件</th>
+              <th scope="col" className={TH + ' w-32 ps-4'}>stage</th>
+              <th scope="col" className={TH + ' ps-4'}>事件</th>
               <th scope="col" className={TH + ' text-right'}>耗時</th>
               <th scope="col" className={TH + ' text-right'}>花費</th>
             </tr>
@@ -62,8 +62,8 @@ export function SessionTimeline({ detail, now }: { detail: Detail; now: number }
               shown.map((r) => (
                 <tr key={r.key} data-kind={r.kind} className="border-t">
                   <td className="st-tl-time py-2 tabular-nums text-muted-foreground">{r.time ?? <Missing />}</td>
-                  <td className="st-tl-stage py-2"><Stage name={r.stage} /></td>
-                  <td className={'st-tl-text w-full max-w-0 py-2' + (r.kind === 'start' || r.kind === 'gate' ? ' font-medium' : '')}><Mid text={r.text} /></td>
+                  <td className="st-tl-stage w-32 py-2 ps-4"><Stage name={r.stage} /></td>
+                  <td className={'st-tl-text w-full max-w-0 py-2 ps-4' + (r.kind === 'start' || r.kind === 'gate' ? ' font-medium' : '')}><Mid text={r.text} /></td>
                   <td className="st-tl-took whitespace-nowrap py-2 ps-4 text-right tabular-nums">{r.took ?? <Missing />}</td>
                   <td className="st-tl-usd py-2 ps-4 text-right tabular-nums">{r.usd ?? ''}</td>
                 </tr>

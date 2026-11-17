@@ -28,6 +28,8 @@
 .sd-gate-mark { display: none; }
 .sd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 @media (min-width: 1024px) { .sd-grid { grid-template-columns: minmax(0, 1fr) 20rem; } }
+/* Below the two-column width the grid's children join .sd-detail's flow so the Pane aside can sort after the tabs. */
+@media (max-width: 1023px) { .sd-grid { display: contents; } .sd-grid > .sd-pane { order: 1; } }
 .sd-gate { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); scroll-padding-block-end: 96px; }
 .sd-badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
 .sd-badge-wait { color: var(--sd-warn); }
@@ -75,6 +77,8 @@
 .sd-tabs, .sd-panel { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
 .sd-tablist { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; border-block-end: 1px solid var(--border); }
 .sd-tab { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 16px; border-block-end: 2px solid transparent; color: var(--sd-muted-ink); transition: color 150ms, border-color 150ms; }
+/* At 412 five tabs overflow one row and the last (任務卡) was cut off behind a scrollbar; wrap them instead. */
+@media (max-width: 640px) { .sd-tablist { flex-wrap: wrap; overflow-x: visible; } }
 .sd-tab:hover, .sd-tab[aria-selected='true'] { color: var(--foreground); }
 .sd-tab:active { background: var(--accent); }
 .sd-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

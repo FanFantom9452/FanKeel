@@ -157,6 +157,16 @@ describe('SessionTabs.css', () => {
     const { container } = render(<SessionTimeline detail={blankDetail('s1')} now={0} />);
     expect(container.querySelector('table.st-tl')).not.toBeNull();
   });
+  it('time, stage and event cells are separated: stage and event carry inline padding, stage a fixed width, stacked rows a 16px gap', () => {
+    const { container } = render(<SessionTimeline detail={withEvents([stageEv(0)])} now={T0} />);
+    expect(container.querySelector('td.st-tl-stage')!.className).toMatch(/\bps-4\b/);
+    expect(container.querySelector('td.st-tl-stage')!.className).toMatch(/\bw-32\b/);
+    expect(container.querySelector('td.st-tl-text')!.className).toMatch(/\bps-4\b/);
+    const heads = [...container.querySelectorAll('thead th')];
+    expect(heads[1].className).toMatch(/\bps-4\b/);
+    expect(heads[2].className).toMatch(/\bps-4\b/);
+    expect(CSS).toMatch(/grid-template-columns: auto auto 1fr auto; align-items: baseline; column-gap: 16px/);
+  });
 });
 
 const agent = (i: number): Detail['rows'][number] => ({

@@ -458,4 +458,10 @@ describe('Session tab styles', () => {
     expect(rule('.sd-tablist')).toMatch(/overflow-x:\s*auto/);
     expect(rule('.sd-tab')).toMatch(/flex-shrink:\s*0/);
   });
+  it('at 640px and under the tab row wraps with no scrollbar', () => {
+    expect(css).toMatch(/@media \(max-width: 640px\) \{ \.sd-tablist \{[^}]*flex-wrap:\s*wrap[^}]*overflow-x:\s*visible/);
+  });
+  it('below 1024px the Pane aside sorts after the tabs: the grid dissolves and the pane takes order 1', () => {
+    expect(css).toMatch(/@media \(max-width: 1023px\) \{ \.sd-grid \{ display: contents; \} \.sd-grid > \.sd-pane \{ order: 1; \} \}/);
+  });
 });
