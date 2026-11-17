@@ -16,6 +16,7 @@ const { execFileSync } = require('node:child_process');
 const ledger = require('../lib/ledger.js');
 const { withScan, SCAN_HEADING } = require('../scripts/ledger.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const root = () => tmp('fankeel-ledger-');
 // `groups` now reads the profile, and the machine profile lives under the
@@ -228,10 +229,7 @@ function commit(dir, name) {
 // rather than asserted.
 test('ranges names a task row that fully contains a fix row, and drops the disjoint claim for it @slow', () => {
   const dir = root();
-  git(dir, ['init', '-q']);
-  git(dir, ['config', 'user.email', 'test@example.invalid']);
-  git(dir, ['config', 'user.name', 'test']);
-  git(dir, ['config', 'commit.gpgsign', 'false']);
+  repos.init(dir);
   const c0 = commit(dir, 'c0.txt');
   const c1 = commit(dir, 'c1.txt');
   const c2 = commit(dir, 'c2.txt');
@@ -249,10 +247,7 @@ test('ranges names a task row that fully contains a fix row, and drops the disjo
 // this itself; kept there unchanged, used here so the next three tests do not
 // triple it.
 function freshRepo(dir) {
-  git(dir, ['init', '-q']);
-  git(dir, ['config', 'user.email', 'test@example.invalid']);
-  git(dir, ['config', 'user.name', 'test']);
-  git(dir, ['config', 'commit.gpgsign', 'false']);
+  repos.init(dir);
 }
 
 // Fix-round finding 1, first half: two ranges over a linear history can cross

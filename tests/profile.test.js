@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const profile = require('../lib/profile.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const dir = () => tmp('fankeel-profile-');
 
@@ -63,8 +64,7 @@ test('write refuses an unknown key and an unknown value, and merges into the fil
 test('suggest reads three local merges and no remote as merge, no push, and writes nothing @slow', () => {
     const d = dir();
     const g = (...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(d, { commit: 'init' });
     for (let i = 0; i < 3; i++) {
         g('checkout', '-q', '-b', 'f' + i);
         g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'work ' + i);
@@ -172,8 +172,7 @@ test('class.default is a class name, and stays out of summary', () => {
 test('suggest also counts this registry\'s own land records for the same project', () => {
     const d = dir();
     const g = (...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(d, { commit: 'init' });
     const sessions = path.join(d, '.fankeel', 'sessions');
     fs.mkdirSync(sessions, { recursive: true });
     const write = (id, integration) => fs.writeFileSync(path.join(sessions, id + '.json'), JSON.stringify({
@@ -193,8 +192,7 @@ test('suggest also counts this registry\'s own land records for the same project
 test('suggest leaves direct land records out of land.integration @slow', () => {
     const d = dir();
     const g = (...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(d, { commit: 'init' });
     const sessions = path.join(d, '.fankeel', 'sessions');
     fs.mkdirSync(sessions, { recursive: true });
     const write = (n, integration) => fs.writeFileSync(path.join(sessions, '11111111-0000-4000-8000-00000000000' + n + '.json'), JSON.stringify({
@@ -639,8 +637,7 @@ test('init.skip, sensitive.mode and sensitive.review are keys, builtin false, wa
 test('suggest offers class.default once three class records agree by a majority, and says what it counted @slow', () => {
     const d = dir();
     const g = (...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(d, { commit: 'init' });
     const sessions = path.join(d, '.fankeel', 'sessions');
     fs.mkdirSync(sessions, { recursive: true });
     const write = (n, cls) => fs.writeFileSync(path.join(sessions, '22222222-0000-4000-8000-00000000000' + n + '.json'), JSON.stringify({
@@ -726,8 +723,7 @@ test('profile preset balanced --project writes land.integration pr from a histor
     fs.mkdirSync(app);
     const who = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
     const g = (...a) => execFileSync('git', a, { cwd: app, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g(...who, 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(app, { commit: 'init' });
     for (let i = 0; i < 3; i++) {
         g('checkout', '-q', '-b', 'f' + i);
         g(...who, 'commit', '-q', '--allow-empty', '-m', 'work ' + i);
@@ -750,8 +746,7 @@ test('profile preset refuses a name that is not a preset, and --default reads no
     const cfg = path.join(d, 'cfg');
     const who = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
     const g = (...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
-    g('init', '-q', '-b', 'main');
-    g(...who, 'commit', '-q', '--allow-empty', '-m', 'init');
+    repos.init(d, { commit: 'init' });
     for (let i = 0; i < 3; i++) {
         g('checkout', '-q', '-b', 'f' + i);
         g(...who, 'commit', '-q', '--allow-empty', '-m', 'work ' + i);

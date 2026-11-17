@@ -16,6 +16,7 @@ const { execFileSync } = require('node:child_process');
 const ledger = require('../lib/ledger.js');
 const { withScan, SCAN_HEADING } = require('../scripts/ledger.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const root = () => tmp('fankeel-ledger-');
 // `groups` now reads the profile, and the machine profile lives under the
@@ -57,10 +58,7 @@ function commit(dir, name) {
 // this itself; kept there unchanged, used here so the next three tests do not
 // triple it.
 function freshRepo(dir) {
-  git(dir, ['init', '-q']);
-  git(dir, ['config', 'user.email', 'test@example.invalid']);
-  git(dir, ['config', 'user.name', 'test']);
-  git(dir, ['config', 'commit.gpgsign', 'false']);
+  repos.init(dir);
 }
 
 // `lib/ledger.js`'s own `init()` only opens the file; it never looks at the

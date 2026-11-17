@@ -16,6 +16,7 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'task.js');
 const registry = require('../lib/registry.js');
 const { PLUGIN_ROOT } = require('../lib/render.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 const { answerGate } = require('./gate-answered.js');
 
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
@@ -774,8 +775,7 @@ test('profile suggest writes nothing and says what the history answers', () => {
 test('profile suggest counts this registry\'s land records back, as the land skill says it does', () => {
   const dir = root();
   const g = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
-  g('init', '-q', '-b', 'main');
-  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+  repos.init(dir, { commit: 'init' });
   const now = new Date().toISOString();
   for (const n of [1, 2, 3]) {
     registry.writeSession(dir, 'cccccccc-1111-2222-3333-44444444444' + n, {
@@ -842,8 +842,7 @@ test('an explicit --class overrides class.default and carries no (profile) tag',
 test('start with no profile.json prints suggest plus a runnable profile set line @slow', () => {
   const dir = root();
   const g = (...a) => require('node:child_process').execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
-  g('init', '-q', '-b', 'main');
-  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+  repos.init(dir, { commit: 'init' });
   for (let i = 0; i < 3; i++) {
     g('checkout', '-q', '-b', 'f' + i);
     g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'work ' + i);
@@ -908,7 +907,7 @@ test('land refuses when a .js file changed after the suite record was written', 
   started(dir, A, 'ship it');
   const suite = require('../lib/suite.js');
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  git(['init', '-q']);
+  repos.init(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
   fs.writeFileSync(path.join(dir, '.gitignore'), '.fankeel/\ncfg/\n');
   git(['add', '.']);
@@ -928,8 +927,7 @@ test('land merge on the base branch with no worktree is recorded as direct, and 
   const dir = root();
   const suite = require('../lib/suite.js');
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  git(['init', '-q', '-b', 'main']);
-  git(['commit', '-q', '--allow-empty', '-m', 'base']);
+  repos.init(dir, { commit: 'base' });
   started(dir, A, 'ship it');
   let out = run(dir, ['land', 'merge', '--no-push', '--session', A]);
   assert.equal(out.code, 0);
@@ -971,8 +969,7 @@ test('land merge with a worktree on the entry is recorded as merge, though HEAD 
   const dir = root();
   const suite = require('../lib/suite.js');
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  git(['init', '-q', '-b', 'main']);
-  git(['commit', '-q', '--allow-empty', '-m', 'base']);
+  repos.init(dir, { commit: 'base' });
   started(dir, A, 'ship it');
   const rel = '.fankeel/worktrees/abcdef01';
   fs.mkdirSync(path.join(dir, rel), { recursive: true });
@@ -990,8 +987,7 @@ test('land merge on main after a red run and a green one is direct, and names th
   const dir = root();
   const suite = require('../lib/suite.js');
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  git(['init', '-q', '-b', 'main']);
-  git(['commit', '-q', '--allow-empty', '-m', 'base']);
+  repos.init(dir, { commit: 'base' });
   started(dir, A, 'ship it');
   suite.record(dir, entry(dir, A), { sha: null, at: 'one', command: 'node --test', pass: 8, fail: 2, failed: ['flaky one'], ok: false });
   suite.record(dir, entry(dir, A), { sha: null, at: 'two', command: 'node --test', pass: 10, fail: 0, failed: [], ok: true });

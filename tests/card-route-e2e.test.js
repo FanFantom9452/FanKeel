@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 const { answerGate } = require('./gate-answered.js');
 const registry = require('../lib/registry.js');
 const { handoffPath, answerPath, contextPath } = require('../lib/handoff.js');
@@ -40,12 +41,7 @@ const answer = (stage) => JSON.stringify({ questions: [{ question: stage + ' 往
 
 test('survey to land: the records directory holds the card, every report and every answer', () => {
     const dir = tmp('fankeel-card-e2e-');
-    git(dir, 'init', '-q');
-    git(dir, 'config', 'user.email', 't@example.com');
-    git(dir, 'config', 'user.name', 't');
-    fs.writeFileSync(path.join(dir, 'README.md'), '# r\n');
-    git(dir, 'add', 'README.md');
-    git(dir, 'commit', '-q', '-m', 'init');
+    repos.init(dir, { commit: 'init', files: { 'README.md': '# r\n' } });
 
     run(TASK, dir, ['start', '--session', A, '--task', '端到端任務卡', '--route', ROUTE.join(',')]);
     for (let i = 0; i + 1 < ROUTE.length; i++) {
@@ -97,12 +93,7 @@ test('survey to land: the records directory holds the card, every report and eve
 
 test('land.js clean files a land report rewritten after task.js land', () => {
     const dir = tmp('fankeel-card-e2e-');
-    git(dir, 'init', '-q');
-    git(dir, 'config', 'user.email', 't@example.com');
-    git(dir, 'config', 'user.name', 't');
-    fs.writeFileSync(path.join(dir, 'README.md'), '# r\n');
-    git(dir, 'add', 'README.md');
-    git(dir, 'commit', '-q', '-m', 'init');
+    repos.init(dir, { commit: 'init', files: { 'README.md': '# r\n' } });
     run(TASK, dir, ['start', '--session', A, '--task', 'x', '--route', 'survey,land']);
     run(TASK, dir, ['stage', 'land', '--session', A]);
     const d = registry.readSession(dir, A);
@@ -117,12 +108,7 @@ test('land.js clean files a land report rewritten after task.js land', () => {
 
 test('land.js clean on a session that never landed files no card', () => {
     const dir = tmp('fankeel-card-e2e-');
-    git(dir, 'init', '-q');
-    git(dir, 'config', 'user.email', 't@example.com');
-    git(dir, 'config', 'user.name', 't');
-    fs.writeFileSync(path.join(dir, 'README.md'), '# r\n');
-    git(dir, 'add', 'README.md');
-    git(dir, 'commit', '-q', '-m', 'init');
+    repos.init(dir, { commit: 'init', files: { 'README.md': '# r\n' } });
     run(TASK, dir, ['start', '--session', A, '--task', 'x', '--route', 'survey,land']);
     run(TASK, dir, ['stage', 'land', '--session', A]);
     const d = registry.readSession(dir, A);

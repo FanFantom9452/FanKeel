@@ -10,6 +10,7 @@ const guard = require('../lib/guard.js');
 const dirty = require('../lib/dirty.js');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 // A loaded machine slows git past the hook's 2.5s; these tests need its answer.
 process.env.FANKEEL_GIT_TIMEOUT = '30000';
@@ -44,10 +45,7 @@ test('an edit inside the worktree is claimed as lib/x.js', () => {
 
 test('git is asked about the worktree, and answers in logical paths @slow', () => {
   const root = tmp('fankeel-wt-dirty-');
-  git(root, ['init', '-q']);
-  git(root, ['config', 'user.email', 'test@example.invalid']);
-  git(root, ['config', 'user.name', 'test']);
-  git(root, ['config', 'commit.gpgsign', 'false']);
+  repos.init(root);
   fs.writeFileSync(path.join(root, 'kept.js'), 'one\n');
   fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
   fs.writeFileSync(path.join(root, '.fankeel', '.gitignore'), 'sessions/\nworktrees/\n');
@@ -80,10 +78,7 @@ test('logicalFile treats an Agent-isolation worktree the same as the main tree',
 
 test('logicalFile maps a linked worktree opened outside the root back to the main tree @slow', () => {
   const root = tmp('fankeel-wt-linked-main-');
-  git(root, ['init', '-q']);
-  git(root, ['config', 'user.email', 'test@example.invalid']);
-  git(root, ['config', 'user.name', 'test']);
-  git(root, ['config', 'commit.gpgsign', 'false']);
+  repos.init(root);
   fs.mkdirSync(path.join(root, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(root, 'lib', 'z.js'), 'one\n');
   git(root, ['add', '-A']);
@@ -96,12 +91,9 @@ test('logicalFile maps a linked worktree opened outside the root back to the mai
 
 test('logicalFile returns null for a file in a worktree belonging to a different repository @slow', () => {
   const root = tmp('fankeel-wt-linked-root-');
-  git(root, ['init', '-q']);
+  repos.init(root);
   const other = tmp('fankeel-wt-other-');
-  git(other, ['init', '-q']);
-  git(other, ['config', 'user.email', 'test@example.invalid']);
-  git(other, ['config', 'user.name', 'test']);
-  git(other, ['config', 'commit.gpgsign', 'false']);
+  repos.init(other);
   fs.writeFileSync(path.join(other, 'a.js'), 'x\n');
   git(other, ['add', '-A']);
   git(other, ['commit', '-qm', 'base']);
