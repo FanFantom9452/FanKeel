@@ -66,3 +66,13 @@ test('retryOnce: a file that is still red alone leaves the run red; two red file
   assert.equal(suite.retryOnce(tree, other, {}, {}, () => { ran++; return { ok: true, ms: 1, stdout: '' }; }).ok, false);
   assert.equal(ran, 0);
 });
+
+test('retryOnce: trailing quoted globs are stripped from the command before the file is appended', () => {
+  const tree = tmp('fankeel-retry-');
+  const a = path.join(tree, 'tests', 'a.test.js');
+  const calls = [];
+  const run = (t, cmd) => { calls.push(cmd); return { ok: true, ms: 1, stdout: '' }; };
+  const globbed = { ...red(tree, [{ name: 'f', file: a }]), command: 'node --test --x "tests/*.test.js" "lib/*.test.js"' };
+  suite.retryOnce(tree, globbed, {}, {}, run);
+  assert.equal(calls[0], 'node --test --x "' + path.join('tests', 'a.test.js') + '"');
+});
