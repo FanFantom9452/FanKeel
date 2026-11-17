@@ -3,7 +3,7 @@
 // A real station (scripts/station.js serve) holding one real registry on fake sessions, for shooting
 // the pages tests/fixtures/mobile-station.js has no session for:
 //
-//   node tests/fixtures/focus-station.js [--port 28890] [--idle 10]    then  node scripts/render.js --config
+//   node tests/fixtures/focus-station.js [--port 28890] [--idle 10] [--rich]  then  node scripts/render.js --config
 //
 // Three sessions in one scratch project, each a real registry entry with real files:
 //   GATE  survey stage, a gate held (survey-pending.json), survey.md with a mermaid flowchart,
@@ -48,6 +48,10 @@ const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28890;
 // Minutes with no request before the fixture exits on its own; --idle 0 never
 // does. One an agent started by hand and forgot held port 28893 into land's
 // suite on 2026-11-11 (judgement 2026-11-10-land-close-agent-residue).
+// --rich: transcripts with usage and a replayable timeline on four sessions, and two archived weekly reports, so
+// the pages that draw cost, compare, the timeline and 週報 have data to draw. Off by default: the tests that start
+// this fixture keep the sessions they were written against.
+const RICH = process.argv.includes('--rich');
 const IDLE_MIN = require('./idle-arg.js').idleMinutes(process.argv);
 const IDS = {
     gate: 'f0c05000-0000-4000-8000-000000000001',
@@ -219,7 +223,56 @@ function seed(base) {
     [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty].forEach((id, i) => {
         fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
+    if (RICH) richSeed(cfg);
     return { cfg, db, schema, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
+}
+
+// --rich: a transcript for four sessions (usage on every request, a stage move, edits, tests, a commit, a
+// dispatch and its return, 12 turns in all), so cost, the compare tray and the timeline table have rows; and
+// two archived weekly reports, the newer one asking two questions, so the report view and its reply editor draw.
+function richSeed(cfg) {
+    const tdir = path.join(cfg, 'projects', SLUG);
+    fs.mkdirSync(tdir, { recursive: true });
+    const stamp = (turn, s) => new Date(Date.parse('2026-10-30T09:10:00.000Z') + (turn * 60 + s) * 1000).toISOString();
+    for (const [n, id] of [IDS.gate, IDS.plan, IDS.verify, IDS.board].entries()) {
+        const out = [];
+        const asst = (turn, rid, content, mult) => out.push({ type: 'assistant', requestId: id.slice(-4) + rid, timestamp: stamp(turn, 1),
+            message: { model: 'claude-opus-5-5', content, usage: { input_tokens: 800 * mult, output_tokens: 300 * mult, cache_read_input_tokens: 24000 * mult,
+                cache_creation_input_tokens: 2500 * mult, cache_creation: { ephemeral_5m_input_tokens: 2500 * mult, ephemeral_1h_input_tokens: 0 } } } });
+        const res = (turn, tid, text) => out.push({ type: 'user', timestamp: stamp(turn, 3), message: { content: [{ type: 'tool_result', tool_use_id: tid, content: text }] } });
+        const use = (tid, name, input) => ({ type: 'tool_use', id: tid, name, input });
+        const m = n + 1;
+        out.push({ type: 'user', timestamp: stamp(0, 0), message: { role: 'user', content: '照圖走，先查現成的，再決定要不要改。' } });
+        asst(0, 'a', [use('t1', 'Bash', { command: 'node scripts/task.js start --task "fixture task"' })], m);
+        res(0, 't1', 'fankeel — started, at survey');
+        asst(1, 'b', [use('t2', 'Read', { file_path: 'lib/a.js' })], m);
+        res(1, 't2', 'file text');
+        asst(2, 'c', [use('t3', 'Bash', { command: 'node scripts/task.js stage design' })], m);
+        res(2, 't3', 'fankeel — survey to design');
+        asst(3, 'd', [use('t4', 'Edit', { file_path: 'lib/a.js', old_string: 'a', new_string: 'b' }), use('t5', 'Edit', { file_path: 'tests/a.test.js', old_string: 'a', new_string: 'b' })], m);
+        res(3, 't4', 'edited');
+        res(3, 't5', 'edited');
+        asst(4, 'e', [use('t6', 'Agent', { description: '讀 lib/a.js', prompt: 'read lib/a.js and say what it exports', subagent_type: 'fankeel:fankeel-reader' })], m);
+        res(5, 't6', 'lib/a.js exports one function');
+        asst(6, 'f', [use('t7', 'Bash', { command: 'node --test tests/a.test.js' })], m);
+        res(6, 't7', 'ℹ tests 12\nℹ pass 12\nℹ fail 0');
+        asst(7, 'g', [use('t8', 'Bash', { command: 'git commit -m "feat: fixture change"' })], m);
+        res(7, 't8', '[main a1b2c3' + n + '] feat: fixture change');
+        for (let k = 8; k < 12; k++) {
+            asst(k, 'h' + k, [use('t' + (10 + k), 'Edit', { file_path: 'docs/page-' + k + '.md', old_string: 'x', new_string: 'y' })], m);
+            res(k, 't' + (10 + k), 'edited');
+        }
+        fs.writeFileSync(path.join(tdir, id + '.jsonl'), out.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    }
+    const wr = require('../../lib/weekly-render.js');
+    const ws = require('../../lib/weekly-store.js');
+    const QS = [{ id: 'q1', repo: 'fixture-app', text: 'Gitea 帳號開好了嗎？' }, { id: 'q2', repo: 'fixture-bench', text: '可以先試跑嗎？', reply: '可以。', repliedAt: '2026-01-10T06:05:00.000Z' }];
+    const page = (title, qs) => '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>body{background:#fff;color:#1a1a1a;font:15px/1.6 system-ui,sans-serif;margin:0}.page{max-width:720px;margin:0 auto;padding:16px}</style></head><body><main class="page">\n<h1>' + title + '</h1>\n'
+        + '<p>這週完成 3 件、進行中 2 件。</p>\n' + (qs ? wr.questionsSection(qs, 6) + '\n' : '') + '<footer class="report-foot" data-block="footer">fixture</footer>\n</main>\n'
+        + '<script>\ndocument.documentElement.classList.add(\'js\');\n</script>\n</body></html>';
+    const archive = (since, until, counts, qs) => Object.assign({ since, until, generated: until, projects: ['fixture-app', 'fixture-bench'], counts, events: [], carry: [], next: [] }, qs ? { questions: qs } : {});
+    ws.save(cfg, '2026-01-09', { json: archive('2026-01-03', '2026-01-09', { done: 3, ongoing: 2 }, QS), html: page('工作週報 2026-01-09', QS) });
+    ws.save(cfg, '2026-01-02', { json: archive('2025-12-27', '2026-01-02', { done: 5, ongoing: 1 }), html: page('工作週報 2026-01-02') });
 }
 
 // SCHEMA and SCHEMA-ERROR: the ERD laid out through lib/gatereport.js itself, so the first shot is not
