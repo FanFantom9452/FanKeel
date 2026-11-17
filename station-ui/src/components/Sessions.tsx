@@ -318,7 +318,7 @@ function CompareTray({ picked, compared, accounts, onCompare, onUntick, onClear 
           {cur ? (
             <Button variant="outline" className="ssv-cmp-done" data-action="compare" disabled aria-describedby="cmp-why"><Check aria-hidden="true" />已並排這 {n} 個</Button>
           ) : (
-            <Button data-action="compare" disabled={n < 2} aria-describedby={n < 2 ? 'cmp-why' : undefined} onClick={() => then(onCompare)}><Columns2 aria-hidden="true" />比較 {Math.max(2, n)} 個 session</Button>
+            <Button data-action="compare" disabled={n < 2} aria-describedby={n < 2 ? 'cmp-why' : undefined} onClick={() => then(onCompare)}><Columns2 aria-hidden="true" />{n < 2 ? '比較（已勾 ' + n + '／最多 3）' : '比較 ' + n + ' 個 session'}</Button>
           )}
           <Button variant="outline" disabled={!n} onClick={() => then(onClear)}>取消勾選</Button>
         </div>
