@@ -251,7 +251,7 @@ function CmpTable({ list, accounts, onUntick }: { list: Sess[]; accounts: Accoun
           <caption className="sr-only">並排比較 {n} 個 session，每一列較大的值標「多」</caption>
           <colgroup><col className="ssv-cmp-kcol" />{list.map((s) => <col key={s.id} />)}</colgroup>
           <thead>
-            <tr><td />{list.map((s) => <th key={s.id} scope="col"><Head s={s} onUntick={onUntick} /><Sub s={s} place={false} /></th>)}</tr>
+            <tr><th scope="col"><span className="sr-only">項目</span></th>{list.map((s) => <th key={s.id} scope="col"><Head s={s} onUntick={onUntick} /><Sub s={s} place={false} /></th>)}</tr>
           </thead>
           <tbody>
             <tr><th scope="row">停在</th>{list.map((s) => <td key={s.id}><Result s={s} /></td>)}</tr>
@@ -323,7 +323,7 @@ function CompareTray({ picked, compared, accounts, onCompare, onUntick, onClear 
           <Button variant="outline" disabled={!n} onClick={() => then(onClear)}>取消勾選</Button>
         </div>
       </header>
-      <div className="min-w-0 px-6 pt-2 pb-6">
+      <div className="ssv-tray-body min-w-0 pt-2 pb-6">
         {compared ? (
           <div className={cur ? undefined : 'ssv-stale border-t-2 border-dashed pt-2'}><CmpTable list={compared} accounts={accounts} onUntick={untick} /></div>
         ) : n ? <Picks list={picked} onUntick={untick} /> : (

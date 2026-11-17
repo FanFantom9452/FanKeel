@@ -207,13 +207,32 @@ describe('Sessions compare tray', () => {
     expect(cmp(container).textContent).toBe('比較 2 個 session');
     fireEvent.click(cmp(container));
     const table = container.querySelector('[data-block="sessions-compare"] table')!;
-    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(2);
+    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(3);
     expect(cmp(container).textContent).toBe('已並排這 2 個');
     expect(cmp(container).disabled).toBe(true);
     const row = (label: string) => [...table.querySelectorAll('tbody tr')].find((r) => r.querySelector('th')?.textContent === label)!;
     expect(row('花費').querySelector('.ssv-top')?.textContent).toContain('多 $1.00');
     expect(row('token').textContent).toContain('1.5M');
     expect(document.activeElement?.id).toBe('cmp-h');
+  });
+  it('the compare table head starts with a labelled column header, not an empty cell', () => {
+    const { container } = draw([mk(0), mk(1)]);
+    tick(container, 0);
+    tick(container, 1);
+    fireEvent.click(cmp(container));
+    const first = container.querySelector('[data-block="sessions-compare"] thead tr')!.firstElementChild!;
+    expect(first.tagName).toBe('TH');
+    expect(first.getAttribute('scope')).toBe('col');
+    expect(first.querySelector('.sr-only')?.textContent).toBe('項目');
+  });
+  it('the compare table keeps a min width so .sd-scroll scrolls at 412 instead of squeezing the columns', () => {
+    expect(css).toMatch(/\.ssv-cmp \{[^}]*min-inline-size: 28rem/);
+  });
+  it('at 639px the tray pads 16px, the key column shrinks to 5rem and picks stack in one column', () => {
+    const m = css.match(/@media \(max-width: 639px\) \{ \.ssv-tray-head[^\n]*/)?.[0] ?? '';
+    expect(m).toMatch(/\.ssv-tray-head, \.ssv-tray-body \{ padding-inline: 16px/);
+    expect(m).toMatch(/\.ssv-cmp-kcol \{ inline-size: 5rem/);
+    expect(m).toMatch(/\.ssv-picks\[data-n="3"\] \{ grid-template-columns: minmax\(0, 1fr\)/);
   });
   it('a third tick after comparing leaves the old table marked stale; 拿掉 down to one closes it', () => {
     const { container } = draw([mk(0), mk(1), mk(2)]);
@@ -277,7 +296,7 @@ describe('Sessions compare tray', () => {
     tick(container, 1);
     fireEvent.click(cmp(container));
     rerender(<Sessions {...propsOf([mk(0), mk(1), mk(2), mk(3)])} />);
-    expect(container.querySelectorAll('[data-block="sessions-compare"] thead th[scope="col"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-block="sessions-compare"] thead th[scope="col"]')).toHaveLength(3);
     expect(cmp(container).textContent).toBe('已並排這 2 個');
   });
 });
