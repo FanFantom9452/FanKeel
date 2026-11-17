@@ -8,7 +8,7 @@ import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
 import { settle, remember, TAIL } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
-import { agentRan, agentStart, agentTree, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
+import { agentRan, agentStart, agentTree, orderAgents, workflowNode, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
 import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
 import { paneParts, tabsSvg, tabAt, hitAt, cellsOf } from './pane-svg.ts'
@@ -462,10 +462,10 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       throw err
     }
     const stamps = new Map(listed.map((f) => [f.name, `${f.mtimeMs}:${f.size}`]))
-    const read = async (name: string): Promise<Record<string, unknown> | null> => {
-      const stamp = stamps.get(name)
+    const read = async (name: string, dir = sub, at = stamps): Promise<Record<string, unknown> | null> => {
+      const stamp = at.get(name)
       if (!stamp) return null
-      const path = `${sub}/${name}`
+      const path = `${dir}/${name}`
       let hit = cache.get(path)
       if (!hit || hit.stamp !== stamp) {
         hit = { stamp, value: await readJson($, path) }
@@ -492,22 +492,35 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       cache.set(path, { stamp, value })
       return value
     }
-    const files: AgentFile[] = []
-    for (const f of listed) {
-      const m = /^agent-(.+)\.meta\.json$/.exec(f.name)
-      if (!m || f.mtimeMs < started) continue
-      const { tokens, started: begun, spend, ran } = await spentAt(`${sub}/agent-${m[1]}.jsonl`, stamps.get(`agent-${m[1]}.jsonl`))
-      files.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name), prefix: await read(`agent-${m[1]}.prefix.json`), tokens, started: begun, spend, ran })
+    // A directory's agent-<id>.meta.json files dispatched at or after the task started, each with its prefix and transcript beside it.
+    const agentFiles = async (dir: string, list: typeof listed): Promise<AgentFile[]> => {
+      const at = new Map(list.map((f) => [f.name, `${f.mtimeMs}:${f.size}`]))
+      const out: AgentFile[] = []
+      for (const f of list) {
+        const m = /^agent-(.+)\.meta\.json$/.exec(f.name)
+        if (!m || f.mtimeMs < started) continue
+        const { tokens, started: begun, spend, ran } = await spentAt(`${dir}/agent-${m[1]}.jsonl`, at.get(`agent-${m[1]}.jsonl`))
+        out.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name, dir, at), prefix: await read(`agent-${m[1]}.prefix.json`, dir, at), tokens, started: begun, spend, ran })
+      }
+      return out
     }
+    const files = await agentFiles(sub, listed)
     const spent: Agents['spent'] = files.map((f) => ({ id: f.id, spend: f.spend ?? null, workflow: false }))
-    if (listed.some((f) => f.name === 'workflows' && f.kind === 'directory')) {
+    // A Workflow run's agents sit one level deeper, under subagents/workflows/<run>/ (hooks/budget.js); the engine's
+    // `kind` for a directory is 'dir'. Each run is drawn as one group node holding its agents.
+    const runs: { name: string; files: AgentFile[] }[] = []
+    if (listed.some((f) => f.name === 'workflows' && f.kind === 'dir')) {
       for (const run of await $.fs.list(`${sub}/workflows`)) {
-        if (run.kind !== 'directory') continue
+        if (run.kind !== 'dir') continue
         const dir = `${sub}/workflows/${run.name}`
-        for (const f of await $.fs.list(dir)) {
+        const inRun = await $.fs.list(dir)
+        // Spend is every transcript's, meta or none; the tree is the agents a meta names.
+        for (const f of inRun) {
           const m = /^agent-(.+)\.jsonl$/.exec(f.name)
           if (m && f.mtimeMs >= started) spent.push({ id: m[1], spend: (await spentAt(`${dir}/${f.name}`, `${f.mtimeMs}:${f.size}`)).spend, workflow: true })
         }
+        const runFiles = await agentFiles(dir, inRun)
+        if (runFiles.length) runs.push({ name: run.name, files: runFiles })
       }
     }
     const ends = await readJson($, `${root}/.fankeel/build/agents-${id}.json`)
@@ -516,7 +529,8 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       for (const [k, v] of Object.entries(ends.ended)) if (typeof v === 'number' && Number.isFinite(v)) ended[k] = v
     }
     logged.agents = ''
-    return { nodes: agentTree(files, ended, started), spent }
+    const groups = runs.map((r) => workflowNode(r.name, agentTree(r.files, ended, started))).filter((n): n is AgentNode => n !== null)
+    return { nodes: orderAgents([...agentTree(files, ended, started), ...groups]), spent }
   } catch (err) {
     logOnce($, logged, 'agents', `fankeel pane: agents unreadable, ${String(err)}`)
     return none

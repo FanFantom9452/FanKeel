@@ -11,7 +11,7 @@
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;
 // started is the transcript's first timestamp, null before its first line.
 export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null }
-export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[] }
+export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[]; group?: boolean }
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -227,13 +227,30 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     if (up) up.node.kids.push(node)
     else roots.push(node)
   }
+  return orderAgents(roots)
+}
+
+// Each list puts first an agent that runs or has one running under it, then the newest.
+export function orderAgents(list: AgentNode[]): AgentNode[] {
   const live = (n: AgentNode): boolean => n.end === null || n.kids.some(live)
-  const order = (list: AgentNode[]): AgentNode[] => {
-    for (const n of list) order(n.kids)
-    list.sort((a, b) => (live(a) !== live(b) ? (live(a) ? -1 : 1) : b.at - a.at))
-    return list
+  for (const n of list) orderAgents(n.kids)
+  list.sort((a, b) => (live(a) !== live(b) ? (live(a) ? -1 : 1) : b.at - a.at))
+  return list
+}
+
+// A Workflow run as one group node over its agents: titled by the run, the models and efforts its agents ran on,
+// from the first agent's start, running while any agent runs, else ended with the last. `group` keeps it out of
+// the agent counts. No agents, no node.
+export function workflowNode(run: string, kids: AgentNode[]): AgentNode | null {
+  if (!kids.length) return null
+  const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
+  const every = all(kids)
+  const join = (xs: string[]): string => [...new Set(xs.filter((x) => x && x !== '?'))].join('/') || '?'
+  const running = every.some((n) => n.end === null)
+  return {
+    id: run, title: `Workflow ${run}`, type: 'workflow', model: join(every.map((n) => n.model)), effort: join(every.map((n) => n.effort)),
+    at: Math.min(...every.map((n) => n.at)), end: running ? null : Math.max(...every.map((n) => n.end as number)), tokens: null, spend: null, kids, group: true,
   }
-  return order(roots)
 }
 
 // spend block: the main transcript's Agent and Workflow calls. `async` maps an agentId to its result's

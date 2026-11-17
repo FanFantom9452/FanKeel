@@ -45,7 +45,7 @@ function fake({ files = {}, placed = true, surfaces = ['terminal'], tokens = 312
                 const below = Object.keys(store).filter((p) => p.startsWith(dir + '/')).map((p) => p.slice(dir.length + 1));
                 // A name with a slash left in it is a directory the files sit under.
                 const dirs = [...new Set(below.filter((n) => n.includes('/')).map((n) => n.split('/')[0]))]
-                    .map((name) => ({ name, kind: 'directory', size: 0, mtimeMs: 1, isLink: false }));
+                    .map((name) => ({ name, kind: 'dir', size: 0, mtimeMs: 1, isLink: false }));
                 return [...below.filter((n) => !n.includes('/')).map((n) => Object.assign({ name: n }, stat(dir + '/' + n))), ...dirs];
             },
         },
@@ -1117,6 +1117,28 @@ test('the Pane lists this session\'s subagents: the running, the stopped, and no
     assert.ok(stop.endsWith('分'), String(stop));
     assert.ok(!lines.some((l) => l.includes('from before')));
     assert.ok(lines.some((l) => l.includes('1 在跑') && l.includes('1 完成')));
+});
+
+test('a Workflow run\'s agents under subagents/workflows/<run>/ are listed under one Workflow row and counted in the totals', async () => {
+    const hooks = await wired();
+    const { $, log, store, mtimes } = agentRig({ stop1: STARTED + 60000, w1: STARTED + 90000 });
+    const RUN = SUBS + '/workflows/wf_run1';
+    store[RUN + '/agent-w1.meta.json'] = JSON.stringify({ agentType: 'fankeel:fankeel-reader', description: 'census', model: 'sonnet' });
+    store[RUN + '/agent-w1.jsonl'] = JSON.stringify({ type: 'assistant', requestId: 'q1', message: { model: 'claude-sonnet-5-5', usage: { input_tokens: 0, cache_creation_input_tokens: 1000, cache_read_input_tokens: 0, output_tokens: 0 } } });
+    store[RUN + '/agent-w2.meta.json'] = JSON.stringify({ agentType: 'fankeel:fankeel-reader', description: 'harness', model: 'sonnet' });
+    store[RUN + '/journal.jsonl'] = JSON.stringify({ type: 'launched' });
+    mtimes[RUN + '/agent-w1.meta.json'] = STARTED + 3000;
+    mtimes[RUN + '/agent-w1.jsonl'] = STARTED + 3000;
+    mtimes[RUN + '/agent-w2.meta.json'] = STARTED + 4000;
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lines = await drawn(hooks, $);
+    const at = lines.findIndex((l) => l.includes('Workflow wf_run1'));
+    assert.ok(at >= 0 && lines[at].includes('○') && lines[at].includes('sonnet'), lines.join('\n'));
+    const kids = lines.slice(at + 1, at + 3);
+    assert.ok(kids.some((l) => /[├└].*○.*harness/.test(l)) && kids.some((l) => /[├└].*●.*census/.test(l)), kids.join('\n'));
+    // run1 and w2 run, stop1 and w1 stopped; the Workflow row itself is not an agent.
+    assert.ok(lines.some((l) => l.includes('2 在跑') && l.includes('2 完成')), lines.join('\n'));
 });
 
 test('a stopped agent\'s minutes run from its transcript\'s first timestamp, since Claude Code rewrites its meta when it stops', async () => {

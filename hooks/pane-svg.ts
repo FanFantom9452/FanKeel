@@ -471,7 +471,7 @@ function cardsOf(input: StatusInput): Card[] {
   const lang = input.lang
   const cards: Card[] = []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
-  const agents = all(input.agents ?? [])
+  const agents = all(input.agents ?? []).filter((a) => !a.group)
   if (agents.length) {
     const run = agents.filter((a) => a.end === null).length
     cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [agents.length - run, DONE, 'dot', say(lang, 'card.done', { n: agents.length - run })]] })

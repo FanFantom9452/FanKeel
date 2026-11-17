@@ -547,7 +547,7 @@ const AGENT_KIDS = 3
 function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false): Row[] {
   if (!nodes.length) return []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((n) => [n, ...all(n.kids)])
-  const every = all(nodes)
+  const every = all(nodes).filter((n) => !n.group)
   const running = every.filter((n) => n.end === null).length
   const one = (n: AgentNode, lead: string): Row => {
     const spent = n.spend ? spendLabel(n.spend) : typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''

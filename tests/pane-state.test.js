@@ -52,7 +52,7 @@ function fake(entry) {
             list: async (dir) => {
                 const below = Object.keys(store).filter((p) => p.startsWith(dir + '/')).map((p) => p.slice(dir.length + 1));
                 const dirs = [...new Set(below.filter((n) => n.includes('/')).map((n) => n.split('/')[0]))]
-                    .map((name) => ({ name, kind: 'directory', size: 0, mtimeMs: 1, isLink: false }));
+                    .map((name) => ({ name, kind: 'dir', size: 0, mtimeMs: 1, isLink: false }));
                 return [...below.filter((n) => !n.includes('/')).map((n) => Object.assign({ name: n }, stat(dir + '/' + n))), ...dirs];
             },
         },
