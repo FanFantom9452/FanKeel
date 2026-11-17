@@ -225,9 +225,9 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/settingsuggest.js:92` 是 `const listed = trackedFiles(projectDir);`
 - `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-audit.js:536` 是 `const listed = trackedFiles(root);`
-- `scripts/docs-check.js:132` 是 `const result = trackedFiles(root);`
-- `scripts/docs-check.js:435` 是 `const result = trackedFiles(root);`
-- `scripts/docs-check.js:606` 是 `const result = trackedFiles(root);`
+- `scripts/docs-check.js:133` 是 `const result = trackedFiles(root);`
+- `scripts/docs-check.js:436` 是 `const result = trackedFiles(root);`
+- `scripts/docs-check.js:623` 是 `const result = trackedFiles(root);`
 - `scripts/docs-health.js:40` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-health.js:84` 是 `const listed = trackedFiles(d.dir);`
 - `scripts/docs-move.js:77` 是 `const listed = trackedFiles(root);`
