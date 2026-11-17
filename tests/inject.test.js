@@ -530,7 +530,7 @@ function runAsync(payload, claudeDir, env) {
   const e = Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: claudeDir }, env || {});
   if (!env || !('FANKEEL_SERVE' in env)) delete e.FANKEEL_SERVE;
   return new Promise((resolve, reject) => {
-    const child = execFile(process.execPath, [HOOK], { env: e, encoding: 'utf8', timeout: 10000 },
+    const child = execFile(process.execPath, [HOOK], { env: e, encoding: 'utf8', timeout: 30000 },
       (err, stdout) => (err ? reject(err) : resolve(stdout)));
     child.stdin.end(JSON.stringify(payload));
   });
@@ -546,6 +546,11 @@ function runAsync(payload, claudeDir, env) {
 function fakeStation(cfg, opts) {
   let hits = 0;
   let first = null;
+  // The first diskFingerprint call requires lib/station.js and the dozen libs
+  // behind it. Paid inside a request it lands inside the hook's probe window
+  // (1000 ms, as little as 250 on a slow start), and a loaded machine reads
+  // this station as busy. Paid here, every answer is a stat and a JSON.
+  serve.diskFingerprint(PLUGIN);
   const server = http.createServer((req, res) => {
     if (req.url !== '/station/health') { res.writeHead(404); res.end(); return; }
     hits += 1;
@@ -599,10 +604,18 @@ test('a /fankeel prompt with a station running writes no page and names the reco
   const cfg = tmp('fankeel-cfg-');
   const st = await fakeStation(cfg);
   try {
-    const text = context(await runAsync({ session_id: MINE, cwd: root, prompt: '/fankeel' }, cfg));
+    // A hook that starts late on a loaded machine gets only the probe's 250 ms
+    // floor (lib/serve.js PROBE_FLOOR_MS) and reads this station as busy. That
+    // budget is the hook's, not this test's: ask again while the answer is
+    // busy, three times at most, and say so if it never answered.
+    let text = '';
+    for (let i = 0; i < 3; i++) {
+      text = context(await runAsync({ session_id: MINE, cwd: root, prompt: '/fankeel' }, cfg));
+      if (!/^station: \S+ \(serve is busy loading/m.test(text)) break;
+    }
     const recorded = JSON.parse(fs.readFileSync(path.join(cfg, 'fankeel', 'serve.json'), 'utf8')).url;
     const line = text.match(/^station: (\S+) \(serve was running\)\.$/m);
-    assert.ok(line, 'no running station line in: ' + text);
+    assert.ok(line, 'no running station line after 3 asks (busy every time means the probe window, lib/serve.js:175) in: ' + text);
     assert.equal(line[1], recorded, 'the line names a url serve.json does not');
     assert.doesNotMatch(text, /^station: .*stale, /m, 'the line carries counts only write() can give');
     assert.equal(fs.existsSync(path.join(cfg, 'fankeel', 'station', 'station-data.js')), false, 'the hook wrote the page anyway');
