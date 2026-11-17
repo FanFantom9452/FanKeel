@@ -19,6 +19,8 @@ const profile = require('../lib/profile.js');
 const gatepage = require('../lib/gatepage.js');
 const { parseModel } = require('../lib/title.js');
 const seen = require('../lib/seen.js');
+const live = require('../lib/live.js');
+const { ASK } = require('../lib/stages.js');
 
 const STATION_CSS = path.join(__dirname, '..', 'assets', 'station', 'station.css');
 
@@ -280,6 +282,27 @@ function record(opts) {
     });
 }
 
+// entry-9: /fankeel-ask opens this before its brief. With no active entry the
+// session gets one of a single stage, `ask`, shaped like hooks/inject.js's init
+// entry: the Pane opens on it and record files against it. An init entry with
+// no task is replaced, as task.js start replaces it; any other active entry is
+// a task already running, and is left exactly as it is.
+function open(opts) {
+    if (!opts.session) fail('--session <id> is required: the entry is this session\'s.');
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
+    const mine = registry.readSession(root, opts.session);
+    const initOnly = Boolean(mine) && mine.stage === 'init' && !mine.task;
+    if (mine && mine.active === true && !initOnly) return 'judge.js: ' + (mine.task || mine.stage) + ' is active — nothing opened';
+    const stamp = new Date().toISOString();
+    const data = {
+        active: true, stage: ASK.stage, class: ASK.class, task: '',
+        configDir: live.liveConfigDir() || undefined, host: live.liveHostId() || undefined,
+        started: stamp, updated: stamp,
+    };
+    if (!registry.replace(root, opts.session, data)) fail('judge.js: could not write the ask entry for ' + opts.session + ' under ' + root);
+    return 'judge.js: opened ask entry for ' + opts.session.slice(0, 8);
+}
+
 // The answers the person gave AskUserQuestion, appended under `## 人類的回答`
 // once. A record that is already answered is never answered again: a second
 // question out of the same judgement is a second judgement (--record on a new one).
@@ -349,7 +372,8 @@ function main(argv) {
     }
     if (verb === 'answered') return answered(opts);
     if (verb === 'followup') return followup(opts);
-    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>');
+    if (verb === 'open') return open(opts);
+    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>\njudge.js open --session <id> [--root <dir>]');
     return record(opts);
 }
 
