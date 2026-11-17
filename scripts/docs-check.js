@@ -22,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs: parseArgv } = require('node:util');
+const { spawnSync } = require('node:child_process');
 
 const docs = require('../lib/docs.js');
 const { section, plural } = require('../lib/report.js');
@@ -575,6 +576,20 @@ function parseArgs(argv) {
     };
 }
 
+// suite-8 (2026-11-18): the tests that read the live docs tree carry @docs
+// and leave suite.js --fast; .fankeel/suite.json's docs tier holds them.
+// Where the tree declares that tier, docs-check runs it through
+// `suite.js --docs` — a child, so it waits on the machine's suite lock like
+// any run — and answers its last line and whether it was green. No tier, or
+// a suite.json that does not parse, runs nothing: null.
+function docsTier(root) {
+    const decl = require('../lib/suite.js').declared(root);
+    if (!decl || decl.error || !decl.docs.length) return null;
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'suite.js'), '--docs', '--tree', root], { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    const line = String(r.stdout || '').trim().split('\n').pop() || 'suite: --docs printed nothing (exit ' + r.status + ')';
+    return { line, ok: r.status === 0 };
+}
+
 function main(argv) {
     if (argv[0] === 'docs-for') {
         const { root, target } = parseDocsForArgs(argv.slice(1));
@@ -583,10 +598,12 @@ function main(argv) {
     }
     const { root, roles, quiet } = parseArgs(argv);
     const result = scan(root, roles);
-    const text = report(result);
-    // Non-zero when something does not resolve, so a stage rule that runs this
-    // cannot pass by not reading the output.
-    const bad = !result || result.findings.length > 0;
+    // suite-8: a --role run asks about those documents only, so it runs no tests.
+    const tier = result && !roles.length ? docsTier(root) : null;
+    const text = report(result) + (tier ? '\n\n' + tier.line : '');
+    // Non-zero when something does not resolve or the docs tier is red, so a
+    // stage rule that runs this cannot pass by not reading the output.
+    const bad = !result || result.findings.length > 0 || (tier !== null && !tier.ok);
     return { text: quiet && !bad ? '' : text, code: bad ? 1 : 0 };
 }
 

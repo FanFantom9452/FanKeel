@@ -3,6 +3,8 @@
 // level of docs/reports/. A row is added by hand, and twice a report sat there
 // without one until somebody counted — docs/archive/2026-09-09-gate-and-controls-design.md
 // §4, and 2026-09-15-waiting-probes.md.
+// suite-8: both tests read the live docs tree, so their names carry @docs —
+// suite.js --fast skips them, land's whole run and suite.js --docs run them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +12,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 
-test('every top-level report has exactly one row in docs/sources.md, and every row links a report that is there', () => {
+test('every top-level report has exactly one row in docs/sources.md, and every row links a report that is there @docs', () => {
     const reports = fs.readdirSync(path.join(ROOT, 'docs', '90-agent', 'reports')).filter((f) => f.endsWith('.md')).sort();
     const text = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'sources.md'), 'utf8');
     const linked = [...text.matchAll(/^\|[^\n]*?\]\(\.\.\/reports\/([^)/]+\.md)\)/gm)].map((m) => m[1]).sort();
@@ -58,7 +60,7 @@ function citablePages(dir, base) {
   return out;
 }
 
-test('every docs/ page that cites a sources.md report is in that row\'s Cited by, and every Cited by path exists', () => {
+test('every docs/ page that cites a sources.md report is in that row\'s Cited by, and every Cited by path exists @docs', () => {
   const rows = reportRows(fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'sources.md'), 'utf8'));
   const pages = citablePages(path.join(ROOT, 'docs'), ROOT);
   const texts = new Map(pages.map((p) => [p, fs.readFileSync(path.join(ROOT, p), 'utf8')]));

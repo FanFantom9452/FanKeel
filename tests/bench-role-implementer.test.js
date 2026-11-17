@@ -9,7 +9,7 @@ const { ROLES, judge, repo } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'implementer');
 
-require('./bench-judge.js').roleShard('implementer', 1, 2);
+require('node:test').describe('roles/implementer shard 1 of 2 @slow', () => require('./bench-judge.js').roleShard('implementer', 1, 2));
 
 test('implementer judge.js: the code blocks byte for byte, nothing beside the Files block, the specs green', () => {
     const JUDGE = path.join(ROLE, 'items', 'judge.js');

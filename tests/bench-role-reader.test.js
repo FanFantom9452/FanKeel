@@ -10,7 +10,7 @@ const { ROLES, judge } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'reader');
 
-require('./bench-judge.js').roleShard('reader', 1, 2);
+require('node:test').describe('roles/reader shard 1 of 2 @slow', () => require('./bench-judge.js').roleShard('reader', 1, 2));
 
 test('reader answers.sh: the exact answer at a line holding it passes, however the path is written; each miss names its class', () => {
     const proj = tmp('fankeel-judge-reader-');

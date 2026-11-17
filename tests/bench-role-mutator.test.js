@@ -9,7 +9,7 @@ const { ROLES, judge, repo } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'mutator');
 
-require('./bench-judge.js').roleShard('mutator', 1, 3);
+require('node:test').describe('roles/mutator shard 1 of 3 @slow', () => require('./bench-judge.js').roleShard('mutator', 1, 3));
 
 test('mutator judge.js: a restored file, a clean tree and both runs pass; each miss names its class', () => {
     const item = tmp('fankeel-judge-mut-item-');

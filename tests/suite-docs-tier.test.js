@@ -72,3 +72,36 @@ test('--docs on a tree with no docs entries says so and runs nothing', () => {
   fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), JSON.stringify({ nightly: [] }));
   assert.deepEqual(main(['--docs', '--tree', dir]), { text: 'suite: .fankeel/suite.json has no docs entries', ok: false });
 });
+
+const { spawnSync } = require('node:child_process');
+const ROOT = path.join(__dirname, '..');
+const DOCS_CHECK = path.join(ROOT, 'scripts', 'docs-check.js');
+
+// docs-check runs as land and the build close run it: a child process, the scratch lock inherited through process.env.
+test('docs-check runs the docs tier: red exits 1 with the suite line, green exits 0, and with no tier it prints no suite line @slow', () => {
+  const dir = project();
+  const check = () => spawnSync(process.execPath, [DOCS_CHECK, '--root', dir], { cwd: dir, encoding: 'utf8', windowsHide: true });
+  const red = check();
+  assert.equal(red.status, 1, red.stdout + red.stderr);
+  assert.match(red.stdout, /^suite: .* — red at \.: node --test tests\/docs\.test\.js \(docs: not recorded\)$/m);
+  assert.doesNotMatch(red.stdout, /no longer resolve/, 'the scan itself found nothing; only the docs tier is red');
+  fs.writeFileSync(path.join(dir, 'tests', 'docs.test.js'), "const test = require('node:test'); test('every report has a row @docs', () => {});\n");
+  const green = check();
+  assert.equal(green.status, 0, green.stdout + green.stderr);
+  assert.match(green.stdout, /^suite: [^\n]*\(docs: not recorded\)$/m);
+  assert.doesNotMatch(green.stdout, /red at/);
+  fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), JSON.stringify({ nightly: [] }));
+  const none = check();
+  assert.equal(none.status, 0, none.stdout + none.stderr);
+  assert.doesNotMatch(none.stdout, /^suite: /m);
+});
+
+test('this repository: the docs tier runs tests/sources-doc.test.js, and every test in it carries @docs', () => {
+  const decl = suite.declared(ROOT);
+  assert.equal(decl.docs.length, 1);
+  assert.match(decl.docs[0].run, /^node --test .*tests\/sources-doc\.test\.js$/);
+  const text = fs.readFileSync(path.join(ROOT, 'tests', 'sources-doc.test.js'), 'utf8');
+  const names = [...text.matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)].map((m) => m[1]);
+  assert.equal(names.length, 2);
+  for (const n of names) assert.match(n, / @docs$/, n);
+});

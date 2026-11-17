@@ -11,7 +11,7 @@ const { ROLES, judge, repo } = require('./bench-judge.js');
 
 const ROLE = path.join(ROLES, 'mover');
 
-require('./bench-judge.js').roleShard('mover', 1, 3);
+require('node:test').describe('roles/mover shard 1 of 3 @slow', () => require('./bench-judge.js').roleShard('mover', 1, 3));
 
 test('mover judge.sh: each clause passes on the move asked for and names its class when it fails', () => {
     const proj = tmp('fankeel-judge-mover-');
