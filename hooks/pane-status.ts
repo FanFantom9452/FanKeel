@@ -108,7 +108,8 @@ export type Other = { id: string; entry: Entry }
 // 'lang' takes the next language. `title` is the whole text where `text` was cut to fit.
 // `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
 export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
-export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
+// design §1: six tabs, each answering one question. Away went into tasks; the TODO is the station's alone.
+export const TABS = ['overview', 'agents', 'shell', 'tasks', 'notes', 'spend'] as const
 export type Tab = (typeof TABS)[number]
 // F12: the overview's blocks, top to bottom (mockup-F12.html). The mod cannot read lib/, so
 // lib/overview-fields.json holds the same list and tests/overview-parity.test.js keeps the two equal.
@@ -124,7 +125,8 @@ export type TodoEntry = { id: string; title: string; state: string }
 export type AgentRow = { id: string; depth: number; kids: number; spend: number; sum: number; folded: boolean; stalled: boolean }
 // One drawn row. No segments is the blank row above a block. `who` is the
 // neighbour a clash row names: hooks/pane.ts counts them against the band's flag.
-export type Row = { block: string; segs: Seg[]; who?: string; agent?: AgentRow }
+// `jump` (the overview alone, design §2): the tab a press on the row opens, or 'gate' for the station's gate page.
+export type Row = { block: string; segs: Seg[]; who?: string; agent?: AgentRow; jump?: Tab | 'gate' }
 // A task of the plan: its number, its heading, whether it is the user's to do, and its
 // first `**Dispatch:**` line up to its ` — ` (`implementer, sonnet`), '' where it has none.
 export type PlanTask = { n: number; name: string; user: boolean; dispatch?: string }
@@ -170,8 +172,8 @@ export type StatusInput = {
   // (ctx: the context window; five, seven: percentUsed), null where
   // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
   limits?: { ctx: number | null; five: number | null; seven: number | null }
-  // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts does not pass it yet; group P2 will fill it).
-  // absent or null is no reading and draws no 遠端 mark.
+  // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts remoteOf).
+  // null is a reading that failed and draws 遠端 不明 (design §4); absent draws no 遠端 mark.
   remote?: boolean | null
 }
 
@@ -185,6 +187,7 @@ export const RAILS: Record<string, string> = {
   spend: WHERE,
   away: GUARD,
   view: WHERE,
+  ask: WHERE,
   tasks: WHERE,
   agents: WHERE,
   shells: WHERE,
@@ -332,9 +335,11 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   return rows
 }
 
-// F12: 遠端 ✓ in CONNECTED while Remote Control is connected, ✗ in grey when not; null or absent draws nothing.
+// F12: 遠端 ✓ in CONNECTED while Remote Control is connected, ✗ in grey when not; design §4: 不明 in grey where
+// the reading failed (null). Absent draws nothing.
 function remoteSegs(remote: boolean | null | undefined, lang?: Lang, lead = ' · '): Seg[] {
-  if (typeof remote !== 'boolean') return []
+  if (remote === undefined) return []
+  if (remote === null) return [dim(`${lead}${say(lang, 'band.remote')} ${say(lang, 'band.remoteUnknown')}`)]
   return [dim(`${lead}${say(lang, 'band.remote')} `), remote ? { text: '✓', color: CONNECTED, bold: true } : dim('✗')]
 }
 
@@ -771,42 +776,48 @@ export function statusRows(input: StatusInput): Row[] {
   if (todo.length) blocks.push(todo)
 
   if (tab) {
-    const KEEP = ['task', 'gate', 'clash', 'away']
-    // F12: the overview's list is the limits; its plan steps, agents, shells, notes and todo are one count row.
-    const VIEW: Record<Tab, string[]> = { overview: ['limits'], agents: ['agents', 'shells'], tasks: ['tasks'], away: [], notes: ['notes'], todo: ['todo'] }
-    const counts = [['agents', (input.agents ?? []).length], ['shells', (input.shells ?? []).length], ['notes', allNotes.length], ['todo', todo.length ? (input.todos ?? []).length : 0]] as const
-    const kept = blocks.filter((block) => KEEP.includes(block[0].block) || VIEW[tab].includes(block[0].block))
+    // design §1: what each tab draws besides the gate and the clash, which every tab keeps. Away went into Tasks,
+    // and the TODO is the station's alone (the terminal, with no tab, still draws its block).
+    const OWN: Record<Tab, string[]> = { overview: [], agents: ['agents'], shell: ['shells'], tasks: ['tasks', 'away'], notes: ['notes'], spend: ['limits', 'spend'] }
+    const VIEW: Record<Tab, string[]> = { ...OWN, overview: ['task', 'away', 'limits'], tasks: ['task', ...OWN.tasks] }
+    const alarm = (block: Row[]): boolean => ['gate', 'clash'].includes(block[0].block)
+    const kept = blocks.filter((block) => alarm(block) || VIEW[tab].includes(block[0].block))
     blocks.length = 0
-    blocks.push(...kept)
-    // A tab with nothing of its own says what fills it, so a press on it shows it changed. Away's own is the away block.
-    const own = tab === 'away' ? ['away'] : VIEW[tab]
-    if (tab !== 'overview' && !kept.some((block) => own.includes(block[0].block))) {
-      blocks.push(wrap(say(lang, `view.${tab}` as Word), inner).map((t) => row('view', dim(t))))
-    }
-    if (tab === 'overview') {
-      const plan = input.plan
-      const steps = plan && plan.tasks.length ? [say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length })] : []
-      const parts = [...steps, ...counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))]
-      // The counts share a row while they fit, and fall to the next row rather than being cut.
-      const lines: string[] = []
-      for (const part of parts) {
-        const last = lines.length - 1
-        if (last >= 0 && width(`${lines[last]} · ${part}`) <= inner) lines[last] += ` · ${part}`
-        else lines.push(part)
-      }
-      if (lines.length) blocks.push(lines.map((l) => row('summary', dim(cut(l, inner)))))
+    // The gate and the clash first, then the tab's own blocks in the order they were made.
+    blocks.push(...kept.filter(alarm), ...kept.filter((block) => !alarm(block)))
+    if (tab === 'overview' || tab === 'spend') {
       const spend = spendBlock(input.main, input.agents ?? [], inner, lang)
       if (spend.length) blocks.push(spend)
+    }
+    // A tab with nothing of its own says what fills it, so a press on it shows it changed.
+    if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(block[0].block))) {
+      blocks.push(wrap(say(lang, `view.${tab}` as Word), inner).map((t) => row('view', dim(t))))
+    }
+    // design §1: the question the tab answers is its first row.
+    if (tab !== 'overview') blocks.unshift(wrap(say(lang, `ask.${tab}` as Word), inner).map((t) => row('ask', dim(t))))
+    if (tab === 'overview') {
+      // design §2: a count row a kind, each a press to its tab; the TODO card is gone.
+      const plan = input.plan
+      const parts: [string, Tab][] = plan && plan.tasks.length ? [[say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length }), 'tasks']] : []
+      const counts: [Word, number, Tab][] = [['summary.agents', (input.agents ?? []).length, 'agents'], ['summary.shells', (input.shells ?? []).length, 'shell'], ['summary.notes', allNotes.length, 'notes']]
+      for (const [word, n, to] of counts) if (n > 0) parts.push([say(lang, word, { n }), to])
+      if (parts.length) blocks.push(parts.map(([t, to]): Row => ({ ...row('summary', dim(cut(t, inner))), jump: to })))
     }
   }
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
   blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening)])
-  // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task.
+  // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
+  // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {
     const at = (block: Row[]): number => (OVERVIEW as readonly string[]).indexOf(block[0].block)
     blocks.sort((a, b) => at(a) - at(b))
+    const JUMP: Record<string, Tab | 'gate'> = { gate: 'gate', task: 'tasks', away: 'tasks', limits: 'spend', spend: 'spend' }
+    blocks.forEach((block, i) => {
+      const to = Object.hasOwn(JUMP, block[0].block) ? JUMP[block[0].block] : undefined
+      if (to) blocks[i] = block.map((r) => ({ ...r, jump: to }))
+    })
   }
 
   // Every block but the first costs a blank row above it.

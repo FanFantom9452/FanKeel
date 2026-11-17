@@ -52,10 +52,10 @@ test('say both joins the Chinese and the English label, and the footer forms are
     assert.equal(say('zh', 'foot.lang'), '換語言：中→EN');
     assert.equal(say('en', 'foot.lang'), 'Lang: EN→雙語');
     assert.equal(say('both', 'foot.lang'), '換語言(Lang)：雙語→中');
-    assert.equal(say('both', 'tab.todo'), 'TODO');
+    assert.equal(say('both', 'tab.spend'), '花費(Spend)');
     assert.equal(say('zh', 'summary.agents', { n: 2 }), '代理 2');
     assert.equal(say('zh', 'summary.shells', { n: 1 }), '背景終端 1');
-    assert.equal(say('zh', 'summary.todo', { n: 3 }), '待辦 3');
+    assert.equal(say('zh', 'summary.notes', { n: 3 }), '筆記 3');
     assert.equal(say('both', 'foot.station'), '開啟(Open) station');
     assert.equal(say('both', 'band.here'), '本站');
     assert.equal(say('both', 'spend.head'), '花費(Spend)');
@@ -107,7 +107,7 @@ test('the spend cards and the main row share one naming, and Open station reads 
     assert.equal(say('zh', 'foot.opening'), '開啟中…');
     assert.equal(say('en', 'foot.opening'), 'Opening…');
     assert.equal(say('both', 'foot.opening'), '開啟中…');
-    for (const tab of ['agents', 'tasks', 'away', 'notes', 'todo']) assert.ok(say('en', 'view.' + tab).length > 0, tab);
+    for (const tab of ['agents', 'shell', 'tasks', 'notes', 'spend']) for (const k of ['view.', 'ask.']) assert.ok(say('en', k + tab).length > 0, k + tab);
 });
 
 test('the agents tree words: stalled, its count beside running and done, and Σ of a folded subtree', async () => {
@@ -118,4 +118,12 @@ test('the agents tree words: stalled, its count beside running and done, and Σ 
     assert.equal(say('en', 'status.stalled'), ' · stalled');
     assert.equal(say('en', 'status.sum', { v: '2.70' }), ' · Σ $2.70');
     assert.deepEqual([say('zh', 'card.stalled'), say('en', 'card.stalled')], ['停住', 'stalled']);
+});
+
+test('the six tab names, and 不明 for a Remote Control that could not be read', async () => {
+    const { say } = await load();
+    assert.deepEqual(['overview', 'agents', 'shell', 'tasks', 'notes', 'spend'].map((t) => say('zh', 'tab.' + t)), ['總覽', '代理', 'Shell', '任務', '筆記', '花費']);
+    assert.equal(say('both', 'tab.shell'), 'Shell');
+    assert.equal(say('zh', 'band.remoteUnknown'), '不明');
+    assert.equal(say('en', 'band.remoteUnknown'), 'unknown');
 });
