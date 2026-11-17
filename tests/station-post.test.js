@@ -271,20 +271,18 @@ async function served(f) {
     return { s, post, nonce };
 }
 
-test('GET /station/station.css answers 404 when the asset cannot be read', async (t) => {
+test('GET /station/flows.json answers 404 when the asset cannot be read', async (t) => {
     const f = fixture();
     const { s } = await served(f);
     try {
-        // `scripts/station.js` reads the asset through the same cached
-        // `node:fs` this file required, at request time, so failing that one
-        // read stands in for an unreadable assets directory without touching
-        // the real one.
+        // `scripts/station.js` reads STATIC files through the same cached `node:fs` this file required,
+        // at request time, so failing that one read stands in for an unreadable assets directory.
         const realRead = fs.readFileSync;
         t.mock.method(fs, 'readFileSync', (p, ...rest) => {
-            if (path.basename(String(p)) === 'station.css') throw new Error('EACCES: permission denied');
+            if (path.basename(String(p)) === 'flows.json') throw new Error('EACCES: permission denied');
             return realRead(p, ...rest);
         });
-        const res = await request(s.url + 'station/station.css', { method: 'GET' });
+        const res = await request(s.url + 'station/flows.json', { method: 'GET' });
         assert.equal(res.status, 404);
         assert.match(res.headers['content-type'], /text\/plain/);
         assert.equal(res.text, 'no such asset\n');

@@ -1,7 +1,7 @@
 'use strict';
 // station-v2 design §4/§6: serve answers GET /v2 with assets/station-v2/index.html, its two relative
 // references pointed at /station-v2/, and the three built files by name; nothing else under
-// /station-v2/ is reachable, and /, /m answer as before. Fixture and request() copied from
+// /station-v2/ is reachable, and / answers what /v2 answers. Fixture and request() copied from
 // tests/station-serve-docs-settings.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,7 +94,7 @@ test('with assets/station-v2/ unreadable, /v2 and its assets are a 404 that says
         return real.call(this, p, ...rest);
     };
     return served(async (get) => {
-        for (const p of ['v2', 'station-v2/app.js']) {
+        for (const p of ['', 'v2', 'm', 'station-v2/app.js']) {
             const r = await get(p);
             assert.equal(r.status, 404, p);
             assert.match(r.text, /not built/, p);
@@ -102,11 +102,13 @@ test('with assets/station-v2/ unreadable, /v2 and its assets are a 404 that says
     }).finally(() => { fs.readFileSync = real; });
 });
 
-test('/ and /m answer as before and name nothing of v2', () => served(async (get) => {
+test('/ answers what /v2 answers, and /m is v2 too', () => served(async (get) => {
     const home = await get('');
     assert.equal(home.status, 200);
-    assert.doesNotMatch(home.text, /station-v2/);
-    assert.equal((await get('m')).status, 200);
+    assert.equal(home.text, (await get('v2')).text);
+    const m = await get('m');
+    assert.equal(m.status, 200);
+    assert.ok(m.text.includes('<div id="root"></div>'));
 }));
 
 test('through the tailnet /v2 is on the open list as / is, and its assets need a paired device', () => {

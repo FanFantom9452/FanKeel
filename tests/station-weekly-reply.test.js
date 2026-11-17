@@ -1,9 +1,8 @@
 'use strict';
 // The station's reply to a weekly report's question
-// (docs/90-agent/plans/2026-10-30-weekly-facets-design.md §3): served from
-// /station/weekly/<until>.html the questions take a reply, saved by POST into
-// <configDir>/fankeel/weekly/<until>.json and redrawn into <until>.html. The
-// archived file never carries the editor.
+// (docs/90-agent/plans/2026-10-30-weekly-facets-design.md §3): the v2 週報 page posts it, saved by POST
+// into <configDir>/fankeel/weekly/<until>.json and redrawn into <until>.html. Since the station-react
+// cutover /station/weekly/<until>.html answers the archived file as it is, with no editor in it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -59,22 +58,27 @@ async function served(fn) {
         s.close();
     }
 }
-const nonceOf = (t) => /data-nonce="([0-9a-f]{32})"/.exec(t)[1];
+const nonceOf = async (s) => /"nonce":"([^"]+)"/.exec((await request(s.url + 'station/station-data.js')).text)[1];
 const files = (cfg, until) => [fs.readFileSync(path.join(cfg, 'fankeel', 'weekly', until + '.json'), 'utf8'), fs.readFileSync(path.join(cfg, 'fankeel', 'weekly', until + '.html'), 'utf8')];
 
-test('a served report with questions carries the editor and a CSP that lets exactly its own scripts run', () => served(async (s, f) => {
+test('a served report with questions is the archived file: no editor, and a CSP that lets exactly its own script run', () => served(async (s, f) => {
     const res = await request(s.url + 'station/weekly/' + WITH + '.html');
     assert.equal(res.status, 200);
-    assert.match(res.text, /<div id="wk-reply" hidden data-until="2026-01-09" data-nonce="[0-9a-f]{32}"><\/div><script>/);
-    assert.ok(res.text.indexOf('id="wk-reply"') < res.text.lastIndexOf('</body>'));
+    assert.doesNotMatch(res.text, /wk-reply/, 'the v2 週報 page carries the reply box; the iframe must not draw a second one');
+    assert.equal(res.text, files(f.cfg, WITH)[1]);
     const csp = res.headers['content-security-policy'];
     assert.match(csp, /^default-src 'none'; style-src 'unsafe-inline'; script-src /);
-    assert.match(csp, /; connect-src 'self'$/);
     const scripts = [...res.text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-    assert.equal(scripts.length, 2, 'the report\'s own script and the editor');
-    for (const body of scripts) assert.ok(csp.includes("'sha256-" + crypto.createHash('sha256').update(body, 'utf8').digest('base64') + "'"));
-    assert.doesNotMatch(files(f.cfg, WITH)[1], /wk-reply/, 'the archived file never carries the editor');
+    assert.equal(scripts.length, 1, 'the report\'s own script only');
+    assert.ok(csp.includes("'sha256-" + crypto.createHash('sha256').update(scripts[0], 'utf8').digest('base64') + "'"));
 }));
+
+// The station no longer calls it. lib/weekly-reply.js is another row's, so the function is removed in a
+// follow-up; until then its shape is held here.
+test('injectEditor still puts the editor right before </body>', () => {
+    const out = reply.injectEditor(plain, { until: WITHOUT, nonce: 'n' });
+    assert.match(out, /<div id="wk-reply" hidden data-until="2026-01-02" data-nonce="n"><\/div><script>[\s\S]*<\/script><\/body><\/html>$/);
+});
 
 test('a report with no questions and no script is served as before: no editor, no script allowed', () => served(async (s) => {
     const res = await request(s.url + 'station/weekly/' + WITHOUT + '.html');
@@ -84,7 +88,7 @@ test('a report with no questions and no script is served as before: no editor, n
 }));
 
 test('POST a reply: the archived JSON and the redrawn HTML both carry it, and the rest of the page is untouched', () => served(async (s, f) => {
-    const nonce = nonceOf((await request(s.url + 'station/weekly/' + WITH + '.html')).text);
+    const nonce = await nonceOf(s);
     const text = '開好了，帳號另外寄。';
     const res = await request(s.url + 'station/weekly/' + WITH + '/reply', new URLSearchParams({ nonce, id: 'q1', reply: text }).toString());
     assert.equal(res.status, 200, res.text);
@@ -102,7 +106,7 @@ test('POST a reply: the archived JSON and the redrawn HTML both carry it, and th
 }));
 
 test('refused, nothing written: a wrong nonce, an unknown report or question, a report with no questions, a reply too long, a foreign Host', () => served(async (s, f) => {
-    const nonce = nonceOf((await request(s.url + 'station/weekly/' + WITH + '.html')).text);
+    const nonce = await nonceOf(s);
     const before = [files(f.cfg, WITH), files(f.cfg, WITHOUT)];
     const post = (until, o, headers) => request(s.url + 'station/weekly/' + until + '/reply', new URLSearchParams(Object.assign({ nonce, id: 'q1', reply: 'x' }, o)).toString(), headers);
     assert.equal((await post(WITH, { nonce: 'wrong' })).status, 403);

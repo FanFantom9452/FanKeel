@@ -102,34 +102,37 @@ test('serve answers the shell and its three siblings', async () => {
         assert.match(data.text, /^window\.STATION = /);
         assert.match(data.text, /"serve":true/);
 
-        assert.equal((await request(s.url + 'station/station.css', { method: 'GET' })).status, 200);
-        assert.equal((await request(s.url + 'station/station.css', { method: 'GET' })).headers['cache-control'], 'no-store');
-        assert.equal((await request(s.url + 'station/station.js', { method: 'GET' })).status, 200);
-        assert.equal((await request(s.url + 'station/station.js', { method: 'GET' })).headers['cache-control'], 'no-store');
+        for (const p of ['station-v2/app.js', 'station-v2/app.css']) {
+            const got = await request(s.url + p, { method: 'GET' });
+            assert.equal(got.status, 200, p);
+            assert.equal(got.headers['cache-control'], 'no-store', p);
+        }
         assert.equal((await request(s.url + 'nothing', { method: 'GET' })).status, 404);
     } finally {
         s.close();
     }
 });
 
-test('GET / answers 404 when the shell cannot be read', async () => {
+test('GET / answers 404 naming the build when assets/station-v2/ cannot be read', async () => {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
-    // `render()` is what the route calls; it is not given a path to fail on,
-    // so this stands in for a missing or unreadable `assets/station/` without
-    // touching the real plugin directory — the same way `station.gather` is
-    // swapped out below to observe a call this file cannot otherwise see.
-    const real = station.render;
-    station.render = () => { throw new Error('ENOENT: no such file or directory'); };
+    // V2_ASSETS is a constant, so a missing build is stood in for by failing reads under it, as
+    // tests/station-v2-serve.test.js does, without touching the real plugin directory.
+    const built = path.join(__dirname, '..', 'assets', 'station-v2');
+    const real = fs.readFileSync;
+    fs.readFileSync = function (p, ...rest) {
+        if (typeof p === 'string' && path.resolve(p).startsWith(built + path.sep)) throw Object.assign(new Error('ENOENT: ' + p), { code: 'ENOENT' });
+        return real.call(this, p, ...rest);
+    };
     let s = null;
     try {
         s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false });
         const res = await request(s.url, { method: 'GET' });
         assert.equal(res.status, 404);
         assert.match(res.headers['content-type'], /text\/plain/);
-        assert.match(res.text, /assets directory/, 'the reason names the directory, not a single file');
+        assert.match(res.text, /station v2 is not built/);
     } finally {
-        station.render = real;
+        fs.readFileSync = real;
         if (s) s.close();
     }
 });
@@ -246,25 +249,16 @@ test('serve hands that budget to the walk on every request, and hands none when 
     }
 });
 
-// The one check neither half had: `station-shell.test.js` reads the shell as a
-// string and `serve answers the shell and its three siblings` hits the routes by
-// name, so the shell could ask for a path the server never answered and both
-// stayed green. It did, for the length of one build: the shell moved to
-// `station/…` and the routes did not, and the served page rendered blank.
-test('every asset the shell references answers from the server', async () => {
+// The one check neither half had: a page that asks for a path the server never answers renders blank
+// while both the page's test and the route's test stay green.
+test('every asset the v2 page references answers from the server', async () => {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
-    const shell = fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', 'index.html'), 'utf8');
-    const refs = [];
-    // The data script is written by `document.write` so the page's own query
-    // string rides along, which means an href/src scan grabs a fragment of that
-    // JavaScript string rather than a path. Every asset lives under `station/`.
-    const re = /station\/[A-Za-z0-9._-]+\.(?:css|js)/g;
-    let m;
-    while ((m = re.exec(shell))) if (refs.indexOf(m[0]) < 0) refs.push(m[0]);
-    assert.ok(refs.length >= 3, 'the shell names only ' + refs.length + ' local assets');
     const s = await serve({ configDir: f.cfg, port: 0, idleMs: 60e3, open: false });
     try {
+        const page = await request(s.url, { method: 'GET' });
+        const refs = [...page.text.matchAll(/(?:src|href)="\/([^"]+)"/g)].map((m) => m[1]);
+        assert.ok(refs.length >= 2, 'the page names only ' + refs.length + ' local assets');
         for (const ref of refs) {
             const got = await request(s.url + ref, { method: 'GET' });
             assert.equal(got.status, 200, ref + ' answered ' + got.status);

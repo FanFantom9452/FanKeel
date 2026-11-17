@@ -66,17 +66,24 @@ const os = require('node:os');
 const mobile = require('../lib/mobile.js');
 const phone = require('../lib/phone.js');
 const contextLib = require('../lib/context.js');
-const view = require('../assets/station/station.js');
+
+// One TODO line, an entry's description or a TODO.md bullet, in the shape todo-check reads: the text,
+// then the link it points at. `POST /todo` writes it. Moved here verbatim from the old page's
+// assets/station/dispatch-table.js when that page went (docs/03-decisions/2026-11-17-station-react-cutover.md).
+function todoEntry(text, link) {
+    const l = String(link || '').trim();
+    const label = l ? (l.split('#')[0].split('/').pop() || l) : '';
+    return String(text || '').replace(/\s+/g, ' ').trim() + (l ? ' — [' + label + '](' + l + ')' : '');
+}
 
 const PLUGIN = path.resolve(__dirname, '..');
 const ASSETS = path.join(PLUGIN, 'assets', 'station');
 
-// The files `serve` answers from ASSETS, by name: the page's own two, the
-// language table, the phone page's two, the flow diagrams scripts/flows.js
-// generates (flows.json, todo-batch index 共用介面) and every module
-// lib/station.js reads off index.html (`station.MODULES`). A list, so nothing
-// else under the plugin directory is reachable by url.
-const SERVED = ['station.js', 'i18n.js', 'station.css', 'mobile.js', 'mobile.css', 'vendor/jsqr.js', 'flows.json', ...station.MODULES];
+// The files `serve` still answers from ASSETS, by name, now that the old page is gone
+// (docs/03-decisions/2026-11-17-station-react-cutover.md): the QR decoder the phone's scanner loads,
+// and the flow diagrams scripts/flows.js generates (flows.json, todo-batch index 共用介面). A list, so
+// nothing else under the plugin directory is reachable by url.
+const SERVED = ['vendor/jsqr.js', 'flows.json'];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 // Station v2 (docs/99-archive/2026-11-12-station-v2-design.md §4): the three files
@@ -84,6 +91,59 @@ const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; char
 // rule as STATIC, so nothing else under the plugin directory is reachable through /station-v2/.
 const V2_ASSETS = path.join(PLUGIN, 'assets', 'station-v2');
 const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css)$/;
+// The v2 page as `/`, `/v2` and `/m` answer it. `v2Shell` points index.html's two relative references
+// at /station-v2/. `v2Phone` inlines them instead: through the tailnet /m is open (lib/remote.js OPEN_GET)
+// and /station-v2/* needs a paired device, yet a phone that has not paired still has to draw the pairing
+// screen. A `</script` inside the bundle is escaped so it cannot close the inline tag early.
+const v2File = (name) => fs.readFileSync(path.join(V2_ASSETS, name), 'utf8');
+function v2Shell() {
+    return v2File('index.html').replace(/(src|href)="app\./g, '$1="/station-v2/app.');
+}
+function v2Phone() {
+    const css = v2File('app.css');
+    const js = v2File('app.js').replace(/<\/script/gi, '<\\/script');
+    return v2File('index.html')
+        .replace('<link rel="stylesheet" href="app.css">', () => '<link rel="manifest" href="/m/manifest.webmanifest">\n'
+            + '<link rel="icon" href="/m/icon.svg" type="image/svg+xml">\n<style>' + css + '</style>')
+        .replace('<script src="app.js"></script>', () => '<script>' + js + '</script>\n'
+            + '<script>if (\'serviceWorker\' in navigator) navigator.serviceWorker.register(\'/sw.js\');</script>');
+}
+const V2_MISSING = 'no such asset: station v2 is not built (npm --prefix station-ui run build)';
+
+// The phone's service worker, served at /sw.js so its scope can be the whole origin
+// (docs/90-agent/plans/2026-10-21-station-remote-design.md §4). It caches the shell only: /m, which
+// carries its script and stylesheet inline, plus the manifest and the icon. It serves those network
+// first and falls back to the cached copy. fankeel-m-2, because fankeel-m-1 held the old page's files.
+const SW = `'use strict';
+var CACHE = 'fankeel-m-2';
+var FILES = ['/m', '/m/manifest.webmanifest', '/m/icon.svg'];
+
+self.addEventListener('install', function (e) {
+    e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('activate', function (e) {
+    e.waitUntil(caches.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf('fankeel-m-') === 0; }).map(function (k) { return caches.delete(k); }));
+    }).then(function () { return self.clients.claim(); }));
+});
+
+self.addEventListener('fetch', function (e) {
+    var req = e.request;
+    if (req.method !== 'GET') return;
+    var u = new URL(req.url);
+    if (u.origin !== self.location.origin || FILES.indexOf(u.pathname) < 0) return;
+    e.respondWith(fetch(req).then(function (res) {
+        if (res.ok) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (c) { return c.put(u.pathname, copy); });
+        }
+        return res;
+    }).catch(function () {
+        return caches.match(u.pathname).then(function (hit) { return hit || Response.error(); });
+    }));
+});
+`;
 const CHARTROOM = /^\/chartroom\/([^/?#]+)(.*)$/;
 const SVG_CSP = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" };
 
@@ -529,6 +589,10 @@ async function serve(opts) {
         const fail = (code, msg) => send(code, 'text/plain', msg + '\n');
         const noStore = { 'cache-control': 'no-store' };
         const redirect = (to) => send(303, null, undefined, { location: to });
+        // The v2 pages post with `Accept: application/json` and read the answer (index 共用介面
+        // 「JSON 端點」); a plain form post keeps its redirect.
+        const wantsJson = /application\/json/.test(String(req.headers.accept || ''));
+        const json = (code, value) => send(code, 'application/json; charset=utf-8', JSON.stringify(value));
         // docs/90-agent/plans/2026-10-21-station-remote-design.md §1, §3: who
         // is asking. Off, only loopback is answered — a DNS-rebinding page's
         // Host is refused here too. Through the tailnet, `remote.policy`
@@ -612,35 +676,22 @@ async function serve(opts) {
             res.on('finish', restart);
             return send(200, 'text/html; charset=utf-8', restartPage(process.pid), noStore);
         }
-        if (req.method === 'GET' && url.pathname === '/') {
-            let html;
-            try {
-                html = station.render();
-            } catch (e) {
-                // Unlike a missing `station.css` or `station.js` below — one
-                // asset gone — a shell that will not read means the plugin's
-                // whole `assets/station/` directory is missing or unreadable,
-                // and the reason says that rather than naming a single file.
-                return fail(404, 'no such asset: this plugin\'s assets directory is missing or unreadable');
-            }
-            return send(200, 'text/html; charset=utf-8', html, noStore);
-        }
-        // Station v2 (station-v2 design §4): `/v2` is index.html with its two relative references
-        // pointed at /station-v2/, so the one file opens from file:// and from here; /station-v2/
-        // answers the three built files by name. Through the tailnet `/v2` follows `/`'s rule: it is on
-        // OPEN_GET, and anything but a paired phone asking `?full=1` goes to /m; the assets need a device.
-        if (req.method === 'GET' && (url.pathname === '/v2' || STATIC_V2.test(url.pathname))) {
+        // Station v2 at the root (docs/03-decisions/2026-11-17-station-react-cutover.md): `/` and `/v2` are
+        // index.html with its two relative references pointed at /station-v2/, so the one file opens from
+        // file:// and from here. /station-v2/ answers the three built files by name. Through the tailnet `/`
+        // went to /m above unless a paired phone asked `?full=1`; `/v2` follows the same rule here, and the
+        // assets need a device.
+        if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/v2' || STATIC_V2.test(url.pathname))) {
             if (kind === 'tailnet' && url.pathname === '/v2'
                 && !(url.searchParams.get('full') === '1' && remote.deviceFor(configDir, remote.tokenOf(req.headers.cookie), Date.now()))) return redirect('/m');
-            const name = url.pathname === '/v2' ? 'index.html' : STATIC_V2.exec(url.pathname)[1];
+            const page = url.pathname === '/' || url.pathname === '/v2';
             let body;
             try {
-                body = fs.readFileSync(path.join(V2_ASSETS, name), 'utf8');
+                body = page ? v2Shell() : v2File(STATIC_V2.exec(url.pathname)[1]);
             } catch (e) {
-                return fail(404, 'no such asset: station v2 is not built (npm --prefix station-ui run build)');
+                return fail(404, V2_MISSING);
             }
-            if (url.pathname === '/v2') body = body.replace(/(src|href)="app\./g, '$1="/station-v2/app.');
-            return send(200, TYPES[path.extname(name)], body, noStore);
+            return send(200, page ? TYPES['.html'] : TYPES[path.extname(url.pathname)], body, noStore);
         }
         if (req.method === 'GET' && url.pathname === '/station/station-data.js') {
             // Per request, which is what keeps the header's promise that a
@@ -724,18 +775,15 @@ async function serve(opts) {
         }
         const wk = /^\/station\/weekly\/(\d{4}-\d{2}-\d{2})\.html$/.exec(url.pathname);
         if (req.method === 'GET' && wk) {
-            // One archived report, with the weekly-nav bar put at the top of
-            // <body>: back to #/weekly, and the neighbouring end dates. Only
-            // this answer carries it — the file on disk is the copy that is
-            // mailed, and a professor has no station to go back to. A report
-            // with questions also gets the reply editor (lib/weekly-reply.js);
-            // the policy lets exactly this answer's inline scripts run, by hash.
+            // One archived report, exactly as it is on disk: the v2 週報 page draws the list, the neighbours
+            // and the reply box around it in an iframe (index 共用介面 「JSON 端點與 `/`、`/m`」), so this
+            // answer carries neither the weekly-nav bar nor the reply editor. The policy lets the report's
+            // own inline script run, by hash.
             const weekly = require('../lib/weekly-store.js');
             const replies = require('../lib/weekly-reply.js');
             const file = weekly.htmlPath(configDir, wk[1]);
             if (!file) return fail(404, 'no weekly report ends on ' + wk[1]);
-            let html = weekly.injectNav(fs.readFileSync(file, 'utf8'), weekly.navBar(weekly.neighbours(configDir, wk[1])));
-            if (html.includes('data-block="questions"')) html = replies.injectEditor(html, { until: wk[1], nonce: kind === 'loopback' ? nonce : '' });
+            const html = fs.readFileSync(file, 'utf8');
             return send(200, 'text/html; charset=utf-8', html, Object.assign({}, replies.cspFor(html), noStore));
         }
         const wkReply = /^\/station\/weekly\/(\d{4}-\d{2}-\d{2})\/reply$/.exec(url.pathname);
@@ -807,16 +855,11 @@ async function serve(opts) {
             talkacts.linkAgents(page.turns, dir, running);
             return send(200, 'application/json; charset=utf-8', JSON.stringify(page), noStore);
         }
-        // docs/90-agent/plans/2026-10-21-station-focus-design.md §1: one
-        // session's plan or gate alone, drawn from a script that holds that
-        // session and nothing else. A tab the focus page does not draw opens
-        // the full station on it.
+        // The focus page went with the old station (docs/03-decisions/2026-11-17-station-react-cutover.md):
+        // every `/f/<id>/<tab>` a hook or an old link printed opens that tab of the v2 session page.
+        // `/station/focus/<id>.js` below still answers the one session's data.
         const focusPage = /^\/f\/([0-9A-Za-z-]+)\/([a-z]+)\/?$/.exec(url.pathname);
-        if (req.method === 'GET' && focusPage) {
-            const html = station.focusShell(focusPage[1], focusPage[2]);
-            if (!html) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);
-            return send(200, 'text/html; charset=utf-8', html, noStore);
-        }
+        if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);
         const focusData = /^\/station\/focus\/([0-9A-Za-z-]+)\.js$/.exec(url.pathname);
         if (req.method === 'GET' && focusData) {
             const root = focusRoot(focusData[1]);
@@ -1045,12 +1088,17 @@ async function serve(opts) {
             // different answer to "what is on disk right now."
             return send(200, 'application/json', JSON.stringify({ station: true, pid: process.pid, started, fingerprint }));
         }
-        // The phone station (lib/mobile.js; assets/station/mobile.js). The
-        // shell, the manifest and the icon are built, not files; the service
-        // worker is assets/station/sw.js served from the root, so its scope
-        // can be the whole origin.
+        // The phone station: /m is station v2 with its assets inlined (v2Phone above), and `App` draws
+        // `Mobile` on this path. The manifest and the icon are built, not files; the service worker is SW
+        // above, served from the root so its scope can be the whole origin.
         if (req.method === 'GET' && url.pathname === '/m') {
-            return send(200, 'text/html; charset=utf-8', mobile.shell(), noStore);
+            let body;
+            try {
+                body = v2Phone();
+            } catch (e) {
+                return fail(404, V2_MISSING);
+            }
+            return send(200, 'text/html; charset=utf-8', body, noStore);
         }
         if (req.method === 'GET' && url.pathname === '/m/manifest.webmanifest') {
             return send(200, 'application/manifest+json', mobile.manifest(), noStore);
@@ -1059,13 +1107,7 @@ async function serve(opts) {
             return send(200, 'image/svg+xml', mobile.icon(), noStore);
         }
         if (req.method === 'GET' && url.pathname === '/sw.js') {
-            let body;
-            try {
-                body = fs.readFileSync(path.join(ASSETS, 'sw.js'), 'utf8');
-            } catch (e) {
-                return fail(404, 'no such asset');
-            }
-            return send(200, 'text/javascript; charset=utf-8', body, Object.assign({ 'service-worker-allowed': '/' }, noStore));
+            return send(200, 'text/javascript; charset=utf-8', SW, Object.assign({ 'service-worker-allowed': '/' }, noStore));
         }
         if (req.method === 'GET' && url.pathname === '/station/mobile.json') {
             // A few kilobytes the phone reads every 5 s — never station-data.js.
@@ -1246,13 +1288,15 @@ async function serve(opts) {
                 return fail(404, 'no such session on this page');
             }
             if (row.state === 'live') {
-                return fail(409, 'that session is running; nothing to clear');
+                const why = 'that session is running; nothing to clear';
+                return wantsJson ? json(409, { ok: false, why }) : fail(409, why);
             }
             const out = clearEntry(reg.root, id, { force: form.get('force') === '1' });
             if (!out.ok && out.reason !== 'inactive') {
-                return fail(409, 'not cleared: ' + out.reason + (out.age ? ' (last seen ' + out.age + ' ago; tick force)' : ''));
+                const why = 'not cleared: ' + out.reason + (out.age ? ' (last seen ' + out.age + ' ago; tick force)' : '');
+                return wantsJson ? json(409, { ok: false, why }) : fail(409, why);
             }
-            return redirect('/');
+            return wantsJson ? json(200, { ok: true }) : redirect('/');
         }
         if (req.method === 'POST' && url.pathname === '/clear-stale') {
             const got = await formAndRegistry();
@@ -1270,6 +1314,7 @@ async function serve(opts) {
                 if (out.ok) cleared += 1;
                 else if (out.reason !== 'inactive') refused.push(s.sessionId + ': ' + out.reason);
             }
+            if (wantsJson) return json(refused.length ? 409 : 200, { cleared, refused });
             if (refused.length) {
                 return fail(409, 'cleared ' + cleared + '; refused ' + refused.length + '\n' + refused.join('\n'));
             }
@@ -1292,7 +1337,7 @@ async function serve(opts) {
             const dir = todoFiles.folderOf(own) || fs.existsSync(path.join(own, 'TODO.md')) ? own : reg.root;
             const out = todoFiles.folderOf(dir)
                 ? addTodoFile(dir, form.get('text') || '', form.get('link') || '', form.get('body') || '')
-                : addTodo(path.join(dir, 'TODO.md'), view.todoEntry(form.get('text') || '', form.get('link') || ''));
+                : addTodo(path.join(dir, 'TODO.md'), todoEntry(form.get('text') || '', form.get('link') || ''));
             return send(out.status, 'text/plain; charset=utf-8', out.text + '\n');
         }
         // A gate hooks/gate.js is holding (`gate.station`): the answer goes to

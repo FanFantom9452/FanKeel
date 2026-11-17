@@ -19,11 +19,9 @@ const { pendingPath } = require('../lib/handoff.js');
 const { serve } = require('../scripts/station.js');
 const tmp = require('./tmp.js');
 
-const ASSETS = path.join(__dirname, '..', 'assets', 'station');
 const NAME = 'ymlab-pc.tail1234.ts.net';
 const ONE = 'ffffffff-8888-4888-8888-888888888881';
 const TWO = 'ffffffff-8888-4888-8888-888888888882';
-const GONE = 'cccccccc-0000-4000-8000-0000000000c3';
 const Q = [{ question: '核准這份 design？', header: 'design', multiSelect: false,
     options: [{ label: '核准，進 plan (Recommended)', description: 'a' }, { label: '暫停', description: 'b' }] }];
 
@@ -101,7 +99,6 @@ function phone(cfg) {
     assert.equal(got.ok, true);
     return { host: NAME, cookie: 'fk_device=' + got.token };
 }
-const file = (name) => fs.readFileSync(path.join(ASSETS, name), 'utf8');
 
 test('through the tailnet `/` goes to /m; from this machine it is still the desktop page', () => served(true, async (s) => {
     const away = await get(s.port, '/', TAILNET);
@@ -109,14 +106,14 @@ test('through the tailnet `/` goes to /m; from this machine it is still the desk
     assert.equal(away.headers.location, '/m');
     const home = await get(s.port, '/');
     assert.equal(home.status, 200);
-    assert.ok(home.text.includes('station/station.js'));
+    assert.ok(home.text.includes('/station-v2/app.js'));
 }));
 
 test('/?full=1 stays the desktop page for a paired phone only; plain / still goes to /m', () => served(true, async (s) => {
     const p = phone(s.cfg);
     const paired = await get(s.port, '/?full=1', p);
     assert.equal(paired.status, 200);
-    assert.ok(paired.text.includes('station/station.js'));
+    assert.ok(paired.text.includes('/station-v2/app.js'));
     const bare = await get(s.port, '/?full=1', TAILNET);
     assert.equal(bare.status, 303);
     assert.equal(bare.headers.location, '/m');
@@ -125,24 +122,24 @@ test('/?full=1 stays the desktop page for a paired phone only; plain / still goe
     assert.equal(plain.headers.location, '/m');
 }));
 
-test('a paired phone link /?full=1 is the full page, every file it loads answers, and its health poll gets an answer, not a redirect (station-58)', () => served(true, async (s) => {
+test('a paired phone link /?full=1 is the v2 page, its two files answer with the cookie, and its health poll gets an answer, not a redirect (station-58)', () => served(true, async (s) => {
     const p = Object.assign({ 'x-forwarded-for': '100.64.0.7', 'tailscale-user-login': 'me@example.com' }, phone(s.cfg));
     const page = await get(s.port, '/?full=1', p);
     assert.equal(page.status, 200);
-    assert.ok(page.text.includes('id="page"'), 'the full shell, not /m');
-    const files = [...page.text.matchAll(/(?:src|href)="(station[/][A-Za-z0-9._-]+)"/g)].map((m) => m[1]);
-    assert.ok(files.length > 10);
+    assert.ok(page.text.includes('<div id="root"></div>'), 'the v2 page, not /m');
+    const files = [...page.text.matchAll(/(?:src|href)="\/(station-v2\/app\.(?:js|css))"/g)].map((m) => m[1]);
+    assert.deepEqual(files.sort(), ['station-v2/app.css', 'station-v2/app.js']);
     for (const f of files) assert.equal((await get(s.port, '/' + f, p)).status, 200, f);
     const health = await get(s.port, '/station/health', p);
-    assert.equal(health.status, 403, 'the page poll sees 403; station.js treats it as the server being up');
+    assert.equal(health.status, 403, 'the page poll sees 403; the page treats it as the server being up');
 }));
 
-test('/m is lib/mobile.js\'s shell, open through the tailnet without a phone paired', () => served(true, async (s) => {
+test('/m is station v2 with its assets inlined, open through the tailnet without a phone paired', () => served(true, async (s) => {
     const page = await get(s.port, '/m', TAILNET);
     assert.equal(page.status, 200);
     assert.match(page.headers['content-type'], /^text\/html/);
-    assert.equal(page.text, mobile.shell());
-    assert.ok(page.text.includes('/station/mobile.js'));
+    assert.ok(page.text.includes('<div id="root"></div>'));
+    assert.doesNotMatch(page.text, /<script src=/, 'an unpaired phone cannot fetch /station-v2/app.js (lib/remote.js: device)');
 }));
 
 test('the manifest, the icon and the service worker that make it installable', () => served(true, async (s) => {
@@ -159,21 +156,13 @@ test('the manifest, the icon and the service worker that make it installable', (
     assert.equal(sw.status, 200);
     assert.match(sw.headers['content-type'], /^text\/javascript/);
     assert.equal(sw.headers['service-worker-allowed'], '/');
-    assert.equal(sw.text, file('sw.js'));
+    assert.match(sw.text, /var CACHE = 'fankeel-m-2'/);
 }));
 
-test('the phone page\'s files and the card\'s module are served byte for byte; the card\'s needs a phone through the tailnet', () => served(true, async (s) => {
-    for (const [name, type] of [['mobile.js', /^text\/javascript/], ['mobile.css', /^text\/css/]]) {
-        const res = await get(s.port, '/station/' + name, TAILNET);
-        assert.equal(res.status, 200, name);
-        assert.match(res.headers['content-type'], type, name);
-        assert.equal(res.text, file(name), name);
+test('the old phone page\'s files and the card\'s module are 404; STATIC is still a list', () => served(true, async (s) => {
+    for (const name of ['mobile.js', 'mobile.css', 'remote-card.js', 'not-a-module.js']) {
+        assert.equal((await get(s.port, '/station/' + name)).status, 404, name);
     }
-    const card = await get(s.port, '/station/remote-card.js');
-    assert.equal(card.status, 200);
-    assert.equal(card.text, file('remote-card.js'));
-    assert.equal((await get(s.port, '/station/remote-card.js', TAILNET)).status, 401);
-    assert.equal((await get(s.port, '/station/not-a-module.js')).status, 404, 'STATIC is still a list');
 }));
 
 test('/station/mobile.json needs a paired phone through the tailnet, and names the machine by its tailnet name', () => served(true, async (s) => {
@@ -192,27 +181,4 @@ test('with remote off, /station/mobile.json from this machine names it by its ho
     const res = await get(s.port, '/station/mobile.json');
     assert.equal(res.status, 200);
     assert.equal(JSON.parse(res.text).host, os.hostname());
-}));
-
-test('the phone home draws one 等你答 chip for each gate /station/mobile.json holds', () => served(true, async (s) => {
-    const json = JSON.parse((await get(s.port, '/station/mobile.json', phone(s.cfg))).text);
-    assert.deepEqual(json.gates.map((g) => g.id), [ONE, TWO]);
-    const P = require('../assets/station/mobile.js');
-    const html = P.screen(json, P.parseRoute('#/'), json.at, { mode: 'app' });
-    assert.equal((html.match(/data-action="open-gate"/g) || []).length, json.gates.length);
-}));
-
-test('a session that stopped while its gate holds is drawn in its own group on the phone home', () => served(true, async (s) => {
-    const data = { task: '手機版測站 stopped', stage: 'plan', route: ['survey', 'plan'], active: true, claims: [],
-        started: '2026-10-21T09:00:00.000Z', updated: new Date().toISOString(), configDir: s.cfg };
-    registry.writeSession(s.r1, GONE, data);
-    const file = pendingPath(s.r1, data, 'plan');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ questions: Q, at: Date.now() - 10e3, until: Date.now() + 300e3 }));
-    const json = JSON.parse((await get(s.port, '/station/mobile.json', phone(s.cfg))).text);
-    assert.deepEqual(json.stopped.map((x) => x.id), [GONE]);
-    const P = require('../assets/station/mobile.js');
-    const html = P.screen(json, P.parseRoute('#/'), json.at, { mode: 'app' });
-    assert.match(html, /data-block="m-home-gone"/);
-    assert.ok(html.includes('data-action="open-gate" data-id="' + GONE + '"'));
 }));

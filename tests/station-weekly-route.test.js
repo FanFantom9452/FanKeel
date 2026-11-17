@@ -2,9 +2,8 @@
 // serve's weekly routes (docs/90-agent/plans/2026-10-27-weekly-skill-design.md,
 // 監控站整合): GET /station/weekly lists the archive under
 // <configDir>/fankeel/weekly/, newest end date first; GET
-// /station/weekly/<until>.html answers one archived report with the
-// weekly-nav bar injected at the top of <body>. The file on disk never
-// carries the bar, so the copy that is mailed has no link into the station.
+// /station/weekly/<until>.html answers one archived report exactly as it is on
+// disk: no weekly-nav and no reply editor (station-react cutover). The v2 週報 page draws both.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -52,12 +51,6 @@ async function served(fn, empty) {
         s.close();
     }
 }
-// The injected bar, cut out of a served page: from its `<nav` to its `</nav>`.
-const navOf = (t) => {
-    const at = t.indexOf('data-block="weekly-nav"');
-    return at < 0 ? '' : t.slice(t.lastIndexOf('<nav', at), t.indexOf('</nav>', at) + 6);
-};
-const hrefs = (html) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
 
 test('the list route answers the archive, newest end date first', () => served(async (s, f) => {
     const res = await get(s.url + 'station/weekly');
@@ -75,30 +68,16 @@ test('with nothing archived the list is empty, not an error', () => served(async
     assert.deepEqual(JSON.parse(res.text), { reports: [] });
 }, true));
 
-test('a report is served with weekly-nav at the top of its body: back to the list, and both neighbours', () => served(async (s, f) => {
+test('a report is served as archived, with no weekly-nav and no reply editor: the v2 週報 page draws both around the iframe', () => served(async (s, f) => {
     const res = await get(s.url + 'station/weekly/2026-01-02.html');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/html/);
     assert.match(res.headers['content-security-policy'], /default-src 'none'/);
-    const t = res.text;
-    assert.ok(t.indexOf('<body class="wk-report">') < t.indexOf('data-block="weekly-nav"'));
-    assert.ok(t.indexOf('data-block="weekly-nav"') < t.indexOf('<h1>工作週報 2026-01-02</h1>'));
-    const nav = navOf(t);
-    assert.ok(nav.includes('回週報列表'));
-    assert.deepEqual(hrefs(nav), ['/#/weekly', '/station/weekly/2025-12-26.html', '/station/weekly/2026-01-09.html']);
-    // The archived file is untouched: the bar exists only in the answer.
+    assert.doesNotMatch(res.text, /weekly-nav/);
+    assert.doesNotMatch(res.text, /wk-reply/);
     const disk = fs.readFileSync(ws.htmlPath(f.cfg, '2026-01-02'), 'utf8');
     assert.equal(disk, page('2026-01-02'));
-    assert.doesNotMatch(disk, /weekly-nav/);
-}));
-
-test('the newest report has no next link and the oldest no previous one', () => served(async (s) => {
-    const newest = navOf((await get(s.url + 'station/weekly/2026-01-09.html')).text);
-    assert.deepEqual(hrefs(newest), ['/#/weekly', '/station/weekly/2026-01-02.html']);
-    assert.ok(newest.includes('下一份'), 'the missing neighbour is still named, as a disabled span');
-    const oldest = navOf((await get(s.url + 'station/weekly/2025-12-26.html')).text);
-    assert.deepEqual(hrefs(oldest), ['/#/weekly', '/station/weekly/2026-01-02.html']);
-    assert.ok(oldest.includes('上一份'));
+    assert.equal(res.text, disk);
 }));
 
 test('an end date with no report, or a name that is not a date, is a 404', () => served(async (s) => {

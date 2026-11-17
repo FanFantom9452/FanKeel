@@ -1,7 +1,5 @@
 'use strict';
-// The focus page as served (docs/90-agent/plans/2026-10-21-station-focus-design.md §1):
-// `/f/<id>/<tab>` is a shell that loads `/station/focus/<id>.js` and never
-// station-data.js, both answered inside 200 ms with no gather() behind them.
+// /station/focus/<id>.js answers one session's data inside 200 ms with no gather() behind it, and /f/<id>/<tab> (the old focus page) opens the v2 session page.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -40,7 +38,7 @@ const get = (url) => new Promise((resolve, reject) => {
     }).on('error', reject);
 });
 
-test('/f/<id>/plan and its focus script answer inside 200 ms, with no station-data.js', async () => {
+test('the focus script answers inside 200 ms with that session alone', async () => {
     const f = fixture();
     const prev = process.cwd();
     process.chdir(f.root);
@@ -48,13 +46,8 @@ test('/f/<id>/plan and its focus script answer inside 200 ms, with no station-da
     try {
         const idle = await control(s.url);
         const t0 = performance.now();
-        const page = await get(s.url + 'f/' + SID + '/plan');
         const data = await get(s.url + 'station/focus/' + SID + '.js');
         const ms = performance.now() - t0;
-        assert.equal(page.status, 200);
-        assert.match(page.type, /^text\/html/);
-        assert.ok(page.text.includes('/station/focus/' + SID + '.js'));
-        assert.doesNotMatch(page.text, /station-data\.js/);
         assert.equal(data.status, 200);
         assert.match(data.type, /^text\/javascript/);
         assert.ok(ms < ceilingFor(idle), 'took ' + Math.round(ms) + ' ms, ceiling ' + Math.round(ceilingFor(idle)) + ' (control ' + Math.round(idle) + ' ms)');
@@ -68,17 +61,18 @@ test('/f/<id>/plan and its focus script answer inside 200 ms, with no station-da
     }
 });
 
-test('a session with no entry is 404; a tab the focus page does not draw opens the full station on it', async () => {
+test('/f/<id>/<tab> opens the v2 session page on that tab; a session with no entry is 404 on its focus script', async () => {
     const f = fixture();
     const prev = process.cwd();
     process.chdir(f.root);
     const s = await serve({ configDir: f.cfg, roots: [f.root], port: 0, idleMs: 60e3, open: false });
     try {
         assert.equal((await get(s.url + 'station/focus/cdcdcdcd-8888-4888-8888-888888888888.js')).status, 404);
-        const other = await get(s.url + 'f/' + SID + '/dispatch');
-        assert.equal(other.status, 303);
-        assert.equal(other.location, '/#/s/' + SID + '/dispatch');
-        assert.equal((await get(s.url + 'f/' + SID + '/gate')).status, 200);
+        for (const tab of ['plan', 'gate', 'dispatch']) {
+            const r = await get(s.url + 'f/' + SID + '/' + tab);
+            assert.equal(r.status, 303, tab);
+            assert.equal(r.location, '/#/s/' + SID + '/' + tab, tab);
+        }
     } finally {
         s.close();
         process.chdir(prev);
