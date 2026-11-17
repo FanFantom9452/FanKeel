@@ -2069,7 +2069,7 @@ function awayPreflight(dir) {
     const r = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, 'render.js'), 'preflight', file],
         { encoding: 'utf8', windowsHide: true, timeout: 60000 });
     const out = String(r.stdout || '').trim();
-    if (!out) return ['preflight: render.js printed nothing (' + (r.error ? r.error.message : 'exit ' + r.status) + ')'];
+    if (!out) return ['preflight: render.js printed nothing (' + (r.error ? r.error.message : 'exit ' + r.status) + ')' + (String(r.stderr || '').trim() ? ' — ' + String(r.stderr || '').trim() : '')];
     const lines = out.split(/\r?\n/);
     const ask = lines.find((l) => l.startsWith('ask: '));
     if (ask && ask !== 'ask: none') {
