@@ -256,6 +256,18 @@ describe('Live (F2)', () => {
     expect(narrow).toMatch(/\.lv-table \{[^}]*min-inline-size: 48rem/);
     expect(css).toMatch(/\.lv-filter, \.lv-sec-head \{[^}]*flex-wrap: wrap/);
   });
+  it('under 640px the wait rows are stacked cards: title keeps 12em, the numbers are labelled, headers align with their columns', () => {
+    const narrow = css.split('@media (max-width: 639px)')[1] ?? '';
+    expect(narrow).toMatch(/\.lv-table\.lv-stack \{[^}]*min-inline-size: 0/);
+    expect(narrow).toMatch(/\.lv-stack > tbody > \.lv-row \{[^}]*display: grid/);
+    expect(narrow).toMatch(/\.lv-stack \.lv-c-task \{[^}]*min-inline-size: 12em/);
+    expect(narrow).toMatch(/\.lv-stack \.lv-c-task, [^{]*\.lv-c-act \{[^}]*grid-column: 1 \/ -1/);
+    expect(narrow).toContain('content: attr(data-label)');
+    expect(css).toMatch(/\.lv-table th\.text-end \{[^}]*text-align: end/);
+    const { container } = draw([S({ id: 'wwwwwwww-1', gateAt: NOW - 60e3 })]);
+    const tds = [...container.querySelectorAll('[data-block="live-wait"] tr.lv-row > td')].map((t) => t.getAttribute('data-label'));
+    expect(tds).toEqual([null, null, '已等', '最後動靜', '花費', null]);
+  });
   it('under a coarse pointer every page control is at least 44px', () => {
     const coarse = css.split('@media (pointer: coarse)')[1] ?? '';
     for (const sel of ['.lv-seg button', '.lv-fold-btn', '.lv-agents-sum', '.lv-textbtn', '.lv-task-t', '.lv-jump', '.lv-crumb', '.lv-all'])

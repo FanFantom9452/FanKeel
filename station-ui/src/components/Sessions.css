@@ -54,7 +54,8 @@
 .ssv-q { display: block; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .ssv-c-at { color: var(--muted-foreground); white-space: nowrap; }
 .ssv-sort { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; margin-inline: -4px; padding-inline: 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 150ms ease-out; }
-.ssv-sort:hover, .ssv-sort:active { background: var(--muted); color: var(--foreground); }
+.ssv-num .ssv-sort { flex-direction: row-reverse; }
+.ssv-sort:hover,.ssv-sort:active { background: var(--muted); color: var(--foreground); }
 th[aria-sort] .ssv-sort { color: var(--foreground); font-weight: 600; }
 .ssv-page[aria-current="page"] { background: var(--foreground); color: var(--background); }
 /* The Button carries its own coarse 44px; these hand-rolled targets need the same. */

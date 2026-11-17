@@ -198,14 +198,20 @@ function GateSheet({ g, error, onClose, onAnswer }: { g: MGate | null; error: st
 }
 
 type Card = { g: MGate; s?: SentState };
+const FIRST_CARDS = 3;
 function Gates({ poll, rows, now, cards, onOpen, onUndo }: { poll: Poll<MobileModel>; rows: number; now: number; cards: Card[]; onOpen(id: string): void; onUndo(id: string): void }) {
+  const [all, setAll] = useState(false);
+  // A sent card stays drawn wherever it sits: its 復原 button has a clock on it.
+  const shown = all ? cards : cards.filter((c, i) => i < FIRST_CARDS || c.s);
+  const hidden = cards.length - shown.length;
   return (
     <section data-block="m-gates" className="m-sec" aria-labelledby="m-gates-h" aria-busy={poll.loading || undefined}>
       <div className="m-sec-head"><h2 id="m-gates-h" className="sd-h2">等你</h2>{poll.data && <span className="text-muted-foreground tabular-nums">{cards.filter((c) => !c.s).length} 個關卡</span>}</div>
       <ReadProblem poll={poll} />
       {poll.loading && <p className="sd-p text-muted-foreground">讀取中…</p>}
       {poll.data && cards.length === 0 && <><p className="sd-p">沒有在等你答的關卡。</p><p className="sd-p text-muted-foreground">有 session 停在 gate 時，卡片會排在這裡，下面的「等你」分頁也會掛數字。</p>{rows > 0 && <a className="sd-link" href="#m-sessions-h">看 {rows} 個開著的 session</a>}</>}
-      {cards.length > 0 && <div className="m-cards">{cards.map(({ g, s }) => <GateCard key={g.id} g={g} now={now} sent={s} onOpen={() => onOpen(g.id)} onUndo={() => onUndo(g.id)} />)}</div>}
+      {cards.length > 0 && <div className="m-cards">{shown.map(({ g, s }) => <GateCard key={g.id} g={g} now={now} sent={s} onOpen={() => onOpen(g.id)} onUndo={() => onUndo(g.id)} />)}
+        {(hidden > 0 || (all && cards.length > FIRST_CARDS)) && <Button variant="outline" className="m-btn m-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '再顯示 ' + hidden + ' 張'}</Button>}</div>}
     </section>
   );
 }

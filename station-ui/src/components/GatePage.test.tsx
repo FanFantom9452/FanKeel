@@ -1,0 +1,359 @@
+// station-ui/src/components/GatePage.test.tsx — F11 關卡整頁：Board 換成假的，只看 GatePage 給它的 props 與它回報的改動；
+// fetch 與計時器都是假的，扣住的 HOLD_MS 一步一步推。
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOLD_MS } from '@/lib/answer.js';
+import type { Session } from '@/lib/model.js';
+import { hrefOf, parseRoute } from '@/lib/route';
+import { GatePage, answersOf, detailFrom, markLine } from './GatePage';
+
+vi.mock('@/components/Board', () => ({
+  Board: (p: { src: string; readOnly: boolean; onChange(c: { node: string; kind: string; text: string }[]): void }) => (
+    <div data-block="board-pane" data-src={p.src} data-readonly={String(p.readOnly)}>
+      <button type="button" onClick={() => p.onChange([{ node: 'pane', kind: 'mark', text: 'Pane 概覽' }, { node: 'v2_gate', kind: 'rename', text: '「關卡」→「關卡整頁」' }])}>假改動</button>
+    </div>
+  ),
+}));
+
+const NOW = Date.parse('2026-11-17T02:00:00Z');
+const ID = '1f5af144-0c0f-4025-9cec-3eaa2275ed4f';
+const Q = 'Design -> Plan | fankeel : TODO 全表盤點，照這份設計進 plan？';
+const OPTS = [
+  { label: '再改設計', description: '留在 design，說哪一塊要改' },
+  { label: 'Go to Plan (Recommended)', description: '照 design.md 拆任務' },
+  { label: '收工', description: '停在這裡' },
+];
+const SESSION: Session & { boards: { name: string }[] } = {
+  id: ID, root: 'F:\\ymlab\\fankeel', project: 'fankeel', task: 'TODO 全表盤點', state: 'live', stage: 'design',
+  gateAt: NOW - 4 * 60e3, pending: { questions: [{ question: Q, header: 'Design -> Plan', options: OPTS }] }, boards: [{ name: 'station-v2' }],
+};
+const LOAD = { loading: false, hasData: true, error: null, readAt: NOW };
+
+let reply = { status: 201, text: '' };
+let other = { status: 404, text: 'not found' };
+const fetchMock = vi.fn(async (url: string, _opts?: RequestInit) => {
+  const r = url === '/answer' ? reply : other;
+  return { status: r.status, ok: r.status < 300, text: async () => r.text };
+});
+const answerCalls = () => fetchMock.mock.calls.filter((c) => c[0] === '/answer');
+const bodyOf = () => new URLSearchParams(String(answerCalls()[0][1]!.body));
+
+class FakeRec {
+  static last: FakeRec | null = null;
+  lang = ''; interimResults = false; continuous = false;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
+  onerror: ((e: { error: string }) => void) | null = null;
+  onend: (() => void) | null = null;
+  start = vi.fn();
+  stop = vi.fn(() => this.onend?.());
+  constructor() { FakeRec.last = this; }
+}
+
+const page = (o: { session?: Partial<Session>; reload?: () => void; sessions?: Session[] } = {}) =>
+  render(<GatePage data={{ sessions: o.sessions ?? [{ ...SESSION, ...o.session }], nonce: 'n1' }} load={LOAD} now={NOW}
+    route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={o.reload ?? (() => {})} openGate={() => {}} />);
+const card = () => document.querySelector('[data-block="gate-card"]') as HTMLElement;
+const board = () => document.querySelector('[data-block="board-pane"]') as HTMLElement;
+const sendBtn = () => card().querySelector('[data-action="answer"]') as HTMLButtonElement | null;
+const freeBox = () => screen.getByLabelText('或寫自己的答案') as HTMLTextAreaElement;
+const hold = () => act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  reply = { status: 201, text: '' };
+  other = { status: 404, text: 'not found' };
+  fetchMock.mockClear();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+});
+
+describe('GatePage F11 回答', () => {
+  it('lists the recommended option first and checked, and hands the board its src, editable while the gate waits', () => {
+    page();
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => r.value)).toEqual(['Go to Plan (Recommended)', '再改設計', '收工']);
+    expect(radios[0].checked).toBe(true);
+    expect(sendBtn()!.textContent).toBe('送出「Go to Plan」');
+    expect(board().getAttribute('data-src')).toBe('/station/board/' + ID + '/station-v2.json');
+    expect(board().getAttribute('data-readonly')).toBe('false');
+  });
+  it('answer holds HOLD_MS with 復原 and a read-only board, then POSTs /answer and reloads', async () => {
+    const reload = vi.fn();
+    page({ reload });
+    fireEvent.click(sendBtn()!);
+    expect(card().textContent).toContain('已送出「Go to Plan」');
+    expect(card().querySelector('[data-action="undo"]')).not.toBeNull();
+    expect(board().getAttribute('data-readonly')).toBe('true');
+    expect(answerCalls()).toHaveLength(0);
+    await hold();
+    expect(answerCalls()).toHaveLength(1);
+    expect(bodyOf().get('nonce')).toBe('n1');
+    expect(bodyOf().get('id')).toBe(ID);
+    expect(JSON.parse(bodyOf().get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)' });
+    expect(reload).toHaveBeenCalled();
+    expect(card().querySelector('[data-action="undo"]')).toBeNull();
+    expect(card().textContent).toContain('session 已收到答案');
+    expect(board().getAttribute('data-readonly')).toBe('true');
+  });
+  it('復原 inside the hold counts down, sends nothing and gives the form and the board back', async () => {
+    page();
+    fireEvent.click(sendBtn()!);
+    expect(card().textContent).toContain(HOLD_MS / 1000 + ' 秒內可以復原');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(card().textContent).toContain(HOLD_MS / 1000 - 1 + ' 秒內可以復原');
+    fireEvent.click(card().querySelector('[data-action="undo"]')!);
+    await hold();
+    expect(answerCalls()).toHaveLength(0);
+    expect(sendBtn()).not.toBeNull();
+    expect(board().getAttribute('data-readonly')).toBe('false');
+  });
+  it('board marks write the 標記 line, the attach line counts every change, and the answer carries the line', async () => {
+    page();
+    expect(card().textContent).toContain('白板沒有改動，只送出答案');
+    fireEvent.click(screen.getByRole('button', { name: '假改動' }));
+    expect(freeBox().value).toBe('標記：pane「Pane 概覽」');
+    expect(card().textContent).toContain('連同 2 個白板改動一起送出');
+    expect(document.querySelector('[data-block="board-changes"]')!.textContent).toContain('v2_gate');
+    fireEvent.click(sendBtn()!);
+    await hold();
+    expect(JSON.parse(bodyOf().get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)\n標記：pane「Pane 概覽」' });
+  });
+  it('a refusal puts the form back with why and next, and the board editable again', async () => {
+    reply = { status: 409, text: 'not waiting' };
+    page();
+    fireEvent.click(sendBtn()!);
+    await hold();
+    expect(card().querySelector('[role="alert"]')!.textContent).toContain('這個關卡已經不在等了');
+    expect(sendBtn()).not.toBeNull();
+    expect(board().getAttribute('data-readonly')).toBe('false');
+  });
+  it('a multiSelect question starts unpicked, and free text alone answers it', () => {
+    page({ session: { pending: { questions: [{ question: Q, options: OPTS, multiSelect: true }] } } });
+    expect(sendBtn()!.disabled).toBe(true);
+    expect(sendBtn()!.textContent).toBe('每一題選一個答案才能送出');
+    fireEvent.change(freeBox(), { target: { value: '先看 Pane' } });
+    expect(sendBtn()!.disabled).toBe(false);
+    expect(sendBtn()!.textContent).toBe('送出「自己的答案」');
+  });
+  it('a digit picks the single question and Ctrl+Enter sends', () => {
+    page();
+    const root = document.querySelector('[data-block="gate-page"]')!;
+    fireEvent.keyDown(root, { key: '2' });
+    expect(sendBtn()!.textContent).toBe('送出「再改設計」');
+    fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true });
+    expect(card().textContent).toContain('已送出「再改設計」');
+  });
+  it('the mic fills the field, reads 錄音中，按一下停止 while on, and never sends', () => {
+    Object.assign(window, { webkitSpeechRecognition: FakeRec });
+    page();
+    const mic = card().querySelector('[data-action="mic"]') as HTMLButtonElement;
+    expect(mic.textContent).toBe('用講的');
+    fireEvent.click(mic);
+    expect(mic.getAttribute('aria-pressed')).toBe('true');
+    expect(mic.textContent).toBe('錄音中，按一下停止');
+    act(() => FakeRec.last!.onresult!({ results: [Object.assign([{ transcript: '先看 Pane' }], { isFinal: true })] }));
+    expect(freeBox().value).toBe('先看 Pane');
+    fireEvent.click(mic);
+    expect(FakeRec.last!.stop).toHaveBeenCalled();
+    expect(mic.getAttribute('aria-pressed')).toBe('false');
+    expect(answerCalls()).toHaveLength(0);
+  });
+  it('a session not at a gate keeps the board read-only and offers no answer; an unlisted id says so', () => {
+    const { unmount } = page({ session: { gateAt: null, pending: null } });
+    expect(board().getAttribute('data-readonly')).toBe('true');
+    expect(sendBtn()).toBeNull();
+    expect(card().textContent).toContain('沒有停在關卡');
+    unmount();
+    page({ sessions: [] });
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('empty');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
+  });
+  it('once the hold fires with the POST still pending, the card says it cannot be taken back and offers no 復原', async () => {
+    page();
+    // 掛上時已經讀過 /station/detail；下一個 fetch 才是 /answer。
+    fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.click(sendBtn()!);
+    await hold();
+    expect(answerCalls()).toHaveLength(1);
+    expect(card().querySelector('[data-action="undo"]')).toBeNull();
+    expect(card().textContent).toContain('已送出，收不回來');
+    expect(card().textContent).not.toContain('秒內可以復原');
+  });
+  it('a mark added while the mic is on survives the next recognizer result and goes out with the answer', async () => {
+    Object.assign(window, { webkitSpeechRecognition: FakeRec });
+    page();
+    fireEvent.click(card().querySelector('[data-action="mic"]')!);
+    fireEvent.click(screen.getByRole('button', { name: '假改動' }));
+    act(() => FakeRec.last!.onresult!({ results: [[{ transcript: '先看 Pane' }]] }));
+    expect(freeBox().value).toBe('先看 Pane\n標記：pane「Pane 概覽」');
+    fireEvent.click(sendBtn()!);
+    await hold();
+    expect(JSON.parse(bodyOf().get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)\n先看 Pane\n標記：pane「Pane 概覽」' });
+  });
+  it('the 已送出 card stays when the next poll clears gateAt', async () => {
+    const { rerender } = page();
+    fireEvent.click(sendBtn()!);
+    await hold();
+    rerender(<GatePage data={{ sessions: [{ ...SESSION, gateAt: null, pending: null }], nonce: 'n1' }} load={LOAD} now={NOW}
+      route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={() => {}} openGate={() => {}} />);
+    expect(card().getAttribute('data-state')).toBe('sent');
+    expect(card().textContent).toContain('session 已收到答案');
+  });
+  it('clicking a radio picks that option alone; checkboxes turn on and off', () => {
+    const { unmount } = page();
+    fireEvent.click(screen.getByRole('radio', { name: /收工/ }));
+    expect(sendBtn()!.textContent).toBe('送出「收工」');
+    expect((screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.checked).map((r) => r.value)).toEqual(['收工']);
+    unmount();
+    page({ session: { pending: { questions: [{ question: Q, options: OPTS, multiSelect: true }] } } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /再改設計/ }));
+    expect(sendBtn()!.textContent).toBe('送出「再改設計」');
+    fireEvent.click(screen.getByRole('checkbox', { name: /收工/ }));
+    expect(sendBtn()!.textContent).toBe('送出「2 個選項」');
+    fireEvent.click(screen.getByRole('checkbox', { name: /再改設計/ }));
+    expect(sendBtn()!.textContent).toBe('送出「收工」');
+  });
+  it('digits typed in the answer field or with the board focused do not pick an option', () => {
+    page();
+    fireEvent.keyDown(freeBox(), { key: '2' });
+    fireEvent.keyDown(screen.getByRole('button', { name: '假改動' }), { key: '3' });
+    expect(sendBtn()!.textContent).toBe('送出「Go to Plan」');
+  });
+  it('a recognizer error says why and the end of that run keeps the message', () => {
+    Object.assign(window, { webkitSpeechRecognition: FakeRec });
+    page();
+    const mic = card().querySelector('[data-action="mic"]') as HTMLButtonElement;
+    const status = () => card().querySelector('[role="status"]')!.textContent;
+    fireEvent.click(mic);
+    act(() => { FakeRec.last!.onerror!({ error: 'not-allowed' }); FakeRec.last!.onend!(); });
+    expect(status()).toBe('沒有麥克風權限：到瀏覽器設定允許');
+    expect(mic.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mic);
+    act(() => { FakeRec.last!.onerror!({ error: 'no-speech' }); FakeRec.last!.onend!(); });
+    expect(status()).toBe('沒聽清楚：再按一次麥克風');
+    fireEvent.click(mic);
+    act(() => FakeRec.last!.onend!());
+    expect(status()).toBe('聽好了：可以改字，按送出才會送');
+  });
+  it('before the first read it shows loading, and a failed read shows why and next', () => {
+    const draw = (load: typeof LOAD | { loading: boolean; hasData: boolean; error: { why: string; next: string } | null; readAt: number | null }) =>
+      render(<GatePage data={null} load={load} now={NOW} route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={() => {}} openGate={() => {}} />);
+    const a = draw({ loading: true, hasData: false, error: null, readAt: null });
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('loading');
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('aria-busy')).toBe('true');
+    a.unmount();
+    draw({ loading: false, hasData: false, error: { why: '連不上 station serve', next: '確認它還在跑' }, readAt: null });
+    expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('error');
+    expect(screen.getByRole('alert').textContent).toBe('連不上 station serve確認它還在跑');
+  });
+});
+
+describe('markLine and answersOf', () => {
+  it('markLine appends, replaces and removes the 標記 line, keeping typed lines', () => {
+    const m = [{ node: 'a', kind: 'mark', text: 'A' }];
+    expect(markLine('先看這裡', m)).toBe('先看這裡\n標記：a「A」');
+    expect(markLine('先看這裡\n標記：old「x」', m)).toBe('先看這裡\n標記：a「A」');
+    expect(markLine('先看這裡\n標記：a「A」', [])).toBe('先看這裡');
+  });
+  it('free text answers an unpicked question, and is added to question 1 when every question is picked', () => {
+    const qs = [{ question: 'A', options: [] }, { question: 'B', options: [] }];
+    expect(answersOf(qs, { 0: ['x'] }, '')).toBeNull();
+    expect(answersOf(qs, { 0: ['x'] }, '我的話')).toEqual({ A: 'x', B: '我的話' });
+    expect(answersOf(qs, { 0: ['x'], 1: ['y'] }, '附註')).toEqual({ A: 'x\n附註', B: 'y' });
+    expect(answersOf(qs, { 0: ['x'] }, '標記：n「N」')).toBeNull();
+  });
+});
+
+const DETAIL = (body: unknown) => 'window.STATION_DETAIL = window.STATION_DETAIL || {};\nwindow.STATION_DETAIL[' + JSON.stringify(ID) + '] = ' + JSON.stringify(body) + ';\n';
+const REPORT = {
+  gate: { stage: 'design', path: '.fankeel/build/task-1/design.md', text: '做法一句話：搬到 React\n規模：換殼', gate: { plain: { done: '畫了 12 頁 mockup', decide: '照這份設計進 plan' }, next: 'plan 拆 24 組' } },
+  shells: [{ id: 'bee6xlceo', state: 'done', code: 0, command: 'await: survey stage agent', startedAt: '2026-11-17T01:00:00Z' }],
+};
+const flush = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
+const report = () => document.querySelector('[data-block="gate-report"]') as HTMLElement;
+const shells = () => document.querySelector('[data-block="gate-shells"]') as HTMLElement;
+
+describe('GatePage 報告與背景工作', () => {
+  it("detailFrom reads this id's line of the two-line script", () => {
+    expect(detailFrom(DETAIL(REPORT), ID)).toEqual(REPORT);
+    expect(detailFrom(DETAIL(REPORT), 'other')).toBeNull();
+    expect(detailFrom('window.STATION = {};', ID)).toBeNull();
+  });
+  it('draws the stage report, its plain rows, the full-text fold and the shells', async () => {
+    other = { status: 200, text: DETAIL(REPORT) };
+    page();
+    await flush();
+    for (const t of ['design 報告', '要你決定', '照這份設計進 plan', 'plan 拆 24 組', '報告全文 2 行']) expect(report().textContent).toContain(t);
+    expect(shells().textContent).toContain('await: survey stage agent');
+    expect(shells().textContent).toContain('exit 0');
+  });
+  it('a failed read says why, and 重新讀取報告 reads again', async () => {
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('error');
+    expect(report().textContent).toContain('station 回了 404');
+    other = { status: 200, text: DETAIL(REPORT) };
+    fireEvent.click(report().querySelector('[data-action="retry"]')!);
+    await flush();
+    expect(fetchMock.mock.calls.filter((c) => c[0] === '/station/detail/' + ID + '.js')).toHaveLength(2);
+    expect(report().textContent).toContain('design 報告');
+  });
+  it('no report and no shells are empty states, and the answer card still answers', async () => {
+    other = { status: 200, text: DETAIL({ gate: null, shells: [] }) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('empty');
+    expect(shells().getAttribute('data-state')).toBe('empty');
+    expect(sendBtn()).not.toBeNull();
+  });
+  it('a report file that is there but cannot be opened names the path and says to check permissions', async () => {
+    other = { status: 200, text: DETAIL({ gate: { stage: 'design', error: 'EACCES', path: '.fankeel/build/task-1/design.md' }, shells: [] }) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('error');
+    expect(report().querySelector('[role="alert"]')!.textContent).toBe('讀不到 .fankeel/build/task-1/design.md：檔案在，但打不開。檢查檔案權限或有沒有被其他程式鎖住，再讀一次。');
+    expect(report().querySelector('[data-action="retry"]')).not.toBeNull();
+  });
+  it("a report whose error is 'none' is the empty state, not an error", async () => {
+    other = { status: 200, text: DETAIL({ gate: { stage: 'design', error: 'none', path: '.fankeel/build/task-1/design.md' }, shells: [] }) };
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('empty');
+    expect(report().textContent).toContain('這一站還沒寫報告');
+    expect(report().querySelector('[role="alert"]')).toBeNull();
+  });
+  it('shows the first five shells, counts the running ones and links the rest to the session', async () => {
+    const list = Array.from({ length: 7 }, (_, i) => ({ id: 'sh' + i, state: i < 2 ? 'running' : 'done', code: i < 2 ? null : 0, command: 'cmd ' + i }));
+    other = { status: 200, text: DETAIL({ gate: null, shells: list }) };
+    page();
+    await flush();
+    const rows = shells().querySelectorAll('li');
+    expect(rows).toHaveLength(5);
+    expect(shells().querySelector('h2')!.textContent).toBe('背景工作 2 在跑 · 5 結束');
+    expect(rows[0].getAttribute('data-state')).toBe('running');
+    expect(rows[0].firstElementChild!.textContent).toBe('在跑');
+    expect(rows[2].firstElementChild!.textContent).toBe('結束 · exit 0');
+    const more = shells().querySelector('a')!;
+    expect(more.textContent).toBe('其餘 2 個在 session 詳情');
+    expect(more.getAttribute('href')).toBe(hrefOf('session', ID));
+  });
+  it('a fetch that never reaches the server says 連不上 station serve', async () => {
+    fetchMock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('error');
+    expect(report().textContent).toContain('讀不到報告：連不上 station serve');
+  });
+  it('a body that breaks off mid-read says 讀取中斷, not that the server is down', async () => {
+    fetchMock.mockImplementationOnce(async () => ({ status: 200, ok: true, text: async (): Promise<string> => { throw new TypeError('network error'); } }));
+    page();
+    await flush();
+    expect(report().getAttribute('data-state')).toBe('error');
+    expect(report().textContent).toContain('讀不到報告：讀取中斷');
+    expect(report().textContent).not.toContain('連不上 station serve');
+  });
+});

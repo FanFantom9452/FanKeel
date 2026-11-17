@@ -186,6 +186,7 @@ describe('Sessions', () => {
     expect(rule('.ssv-list')).toMatch(/min-inline-size: \d+rem/);
     expect(rule('.ssv-list thead th')).toContain('font-weight: 500');
     expect(rule('.ssv-list thead th')).toContain('white-space: nowrap');
+    expect(rule('.ssv-num .ssv-sort')).toContain('row-reverse');
     const { container } = draw();
     expect(container.querySelector('[data-block="sessions-list"] table')?.parentElement?.className).toBe('sd-scroll');
   });
@@ -198,7 +199,9 @@ describe('Sessions compare tray', () => {
     const tokens = { input: 1000, output: 500, cacheRead: 1500000 };
     const { container } = draw([mk(0, { days: [{ day: '2026-11-17', usd: 1, tokens }] }), mk(1), mk(2)]);
     expect(cmp(container).disabled).toBe(true);
+    expect(cmp(container).textContent).toBe('比較（已勾 0／最多 3）');
     tick(container, 0);
+    expect(cmp(container).textContent).toBe('比較（已勾 1／最多 3）');
     tick(container, 1);
     expect(cmp(container).disabled).toBe(false);
     expect(cmp(container).textContent).toBe('比較 2 個 session');
@@ -247,7 +250,7 @@ describe('Sessions compare tray', () => {
     expect(why()).toBe('已勾 1 個，再勾一個才能比較。');
     expect(cmp(container).disabled).toBe(true);
     expect(cmp(container).getAttribute('aria-describedby')).toBe('cmp-why');
-    expect(cmp(container).textContent).toBe('比較 2 個 session');
+    expect(cmp(container).textContent).toBe('比較（已勾 1／最多 3）');
     expect(container.querySelector('.ssv-pick-slot')?.textContent).toContain('再勾一個');
     tick(container, 1);
     tick(container, 2);

@@ -27,6 +27,7 @@
 .lv-col-time, .lv-col-act { width: 7rem; }
 .lv-col-cost { width: 8rem; }
 .lv-table th { text-align: start; font-weight: 500; font-size: 12px; color: var(--muted-foreground); padding-block: 8px; }
+.lv-table th.text-end { text-align: end; }
 .lv-table > tbody > tr > td { vertical-align: top; padding-block: 8px; border-block-start: 1px solid var(--border); }
 .lv-table > tbody > .lv-row > td { padding-block: 16px; }
 .lv-table > tbody > .lv-under > td { border-block-start: 0; padding-block: 0 16px; }
@@ -60,6 +61,21 @@ a.lv-task-t:hover, .lv-fold-btn:hover { text-decoration: underline; text-underli
 .lv-textbtn { min-block-size: 24px; margin-inline-start: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 @media (max-width: 1279px) { .lv-col-stage { width: 20rem; } .lv-col-time, .lv-col-act { width: 6rem; } }
 @media (max-width: 899px) { .lv-top { flex-direction: column; align-items: flex-start; gap: 8px; } .lv-table { min-inline-size: 48rem; } }
+/* Under 640px the wait/run/stop rows become cards: title full width, stage below, then the numbers and the button. */
+@media (max-width: 639px) {
+  .lv-table.lv-stack { min-inline-size: 0; }
+  .lv-stack, .lv-stack > tbody, .lv-stack > tbody > tr, .lv-stack > tbody > tr > td { display: block; }
+  .lv-stack > tbody[hidden] { display: none; }
+  .lv-stack > colgroup, .lv-stack > thead { display: none; }
+  .lv-stack > tbody > .lv-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding-block: 16px; border-block-start: 1px solid var(--border); }
+  .lv-table.lv-stack > tbody > .lv-row > td { padding: 0; border: 0; text-align: start; }
+  .lv-stack > tbody > .lv-row > td:empty { display: none; }
+  .lv-stack .lv-c-task { min-inline-size: 12em; }
+  .lv-stack .lv-c-task, .lv-stack .lv-c-stage, .lv-stack .lv-c-act { grid-column: 1 / -1; }
+  .lv-stack .lv-c-act { order: 1; }
+  .lv-stack > tbody > .lv-row > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted-foreground); }
+  .lv-fold-rows .lv-c-task { padding-inline-start: 16px; }
+}
 .lv-sec[data-block="live-stop"] .lv-row:not(.lv-fold) .lv-task-t { font-weight: 400; }
 /* buttonVariants carries its own pointer-coarse:h-11; these page controls are plain elements, so their 44px is set here. */
 @media (pointer: coarse) { .lv-seg button, .lv-fold-btn, .lv-agents-sum, .lv-textbtn, .lv-task-t, .lv-jump, .lv-crumb, .lv-all { min-block-size: 44px; align-items: center; } }

@@ -73,8 +73,8 @@
 .sd-list { gap: 4px; font-size: 0.875rem; }
 .sd-pane-rows { margin: 0; font-family: ui-monospace, monospace; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sd-tabs, .sd-panel { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
-.sd-tablist { display: flex; flex-wrap: wrap; gap: 4px; border-block-end: 1px solid var(--border); }
-.sd-tab { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 16px; border-block-end: 2px solid transparent; color: var(--sd-muted-ink); transition: color 150ms, border-color 150ms; }
+.sd-tablist { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; border-block-end: 1px solid var(--border); }
+.sd-tab { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 16px; border-block-end: 2px solid transparent; color: var(--sd-muted-ink); transition: color 150ms, border-color 150ms; }
 .sd-tab:hover, .sd-tab[aria-selected='true'] { color: var(--foreground); }
 .sd-tab:active { background: var(--accent); }
 .sd-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

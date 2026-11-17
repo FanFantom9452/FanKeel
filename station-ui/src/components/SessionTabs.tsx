@@ -42,9 +42,9 @@ export function SessionTimeline({ detail, now }: { detail: Detail; now: number }
   return (
     <div data-block="session-timeline" className="flex flex-col gap-4">
       <div className="sd-scroll">
-        <table className="w-full text-sm">
+        <table className="st-tl w-full text-sm">
           <caption className="sr-only">經過：每一站、派工與關卡，依時間排</caption>
-          <thead className="text-left text-muted-foreground">
+          <thead className="st-tl-head text-left text-muted-foreground">
             <tr>
               <th scope="col" className={TH + ' w-16'}>時間</th>
               <th scope="col" className={TH + ' w-24'}>stage</th>
@@ -61,11 +61,11 @@ export function SessionTimeline({ detail, now }: { detail: Detail; now: number }
             ) : (
               shown.map((r) => (
                 <tr key={r.key} data-kind={r.kind} className="border-t">
-                  <td className="py-2 tabular-nums text-muted-foreground">{r.time ?? <Missing />}</td>
-                  <td className="py-2"><Stage name={r.stage} /></td>
-                  <td className={'w-full max-w-0 py-2' + (r.kind === 'start' || r.kind === 'gate' ? ' font-medium' : '')}><Mid text={r.text} /></td>
-                  <td className="whitespace-nowrap py-2 ps-4 text-right tabular-nums">{r.took ?? <Missing />}</td>
-                  <td className="py-2 ps-4 text-right tabular-nums">{r.usd ?? ''}</td>
+                  <td className="st-tl-time py-2 tabular-nums text-muted-foreground">{r.time ?? <Missing />}</td>
+                  <td className="st-tl-stage py-2"><Stage name={r.stage} /></td>
+                  <td className={'st-tl-text w-full max-w-0 py-2' + (r.kind === 'start' || r.kind === 'gate' ? ' font-medium' : '')}><Mid text={r.text} /></td>
+                  <td className="st-tl-took whitespace-nowrap py-2 ps-4 text-right tabular-nums">{r.took ?? <Missing />}</td>
+                  <td className="st-tl-usd py-2 ps-4 text-right tabular-nums">{r.usd ?? ''}</td>
                 </tr>
               ))
             )}
@@ -93,7 +93,8 @@ export function SessionCost({ detail }: { detail: Detail }) {
   const c = costByStage(detail);
   const est = c.estimated ? ' 估' : '';
   const cell = (cents: number) => dollars(cents) + est;
-  const fig = (cents: number) => (c.priced ? cell(cents) : <Missing />);
+  // 沒有任何用量、也沒有不認得的 model：金額就是 0，寫出來，不要一條破折號。
+  const fig = (cents: number) => (c.priced ? cell(cents) : c.unpriced.length ? <Missing /> : dollars(0));
   return (
     <div data-block="session-cost" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-8">

@@ -4,7 +4,7 @@
 .pj-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
 .pj-period { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .pj-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 8px; background: var(--muted); }
-.pj-seg button { min-block-size: 32px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); transition: color 150ms ease-out, background-color 150ms ease-out; }
+.pj-seg button { min-block-size: 44px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); transition: color 150ms ease-out, background-color 150ms ease-out; }
 .pj-seg button:hover { color: var(--foreground); } .pj-seg button:active, .pj-seg button[aria-pressed="true"] { background: var(--background); color: var(--foreground); }
 .pj-seg button:focus-visible, .pp-tab:focus-visible, .pp-todo:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pj-lede, .pj-note { margin: 0; font-size: 13px; } .pj-note { display: flex; align-items: center; gap: 8px; }
@@ -75,3 +75,14 @@
 /* The page controls are plain elements, not buttonVariants (which carries pointer-coarse:h-11), so their 44px is set here. */
 @media (pointer: coarse) { .pj-seg button, .pj-name, .pj-l2, .pj-todo-link, .pp-tab, .pp-link, a.pp-todo, .pp-now, .pp-crumbs a { min-block-size: 44px; align-items: center; }
   .pp-land { min-block-size: 44px; justify-content: center; } }
+/* 412px: the 9-column table does not fit, so each project becomes a card — name first, then labelled values. */
+@media (max-width: 520px) {
+  .pj-table, .pj-table tbody, .pj-table tfoot, .pj-table tr, .pj-table th, .pj-table td { display: block; }
+  .pj-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pj-table tr { padding-block: 8px; border-block-end: 1px solid var(--border); }
+  .pj-table th, .pj-table td { border-block-end: 0; padding: 4px 8px; }
+  .pj-table td { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .pj-table td::before { content: attr(data-label); color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
+  .pj-table td[colspan] { display: none; }
+  .pj-c-name { min-inline-size: 0; }
+}

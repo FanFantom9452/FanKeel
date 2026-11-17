@@ -148,9 +148,9 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
     <Shell>
       <div ref={box} data-block="profile-project" className="relative flex max-w-[44rem] flex-col gap-2">
         <span className="text-sm font-semibold" id="st-proj-l">專案 <span className="tabular-nums text-muted-foreground">{dirs.length} 個</span></span>
-        <button type="button" className="flex min-h-10 min-w-0 items-center gap-4 rounded-md border bg-background pl-4 pr-2 text-start" aria-haspopup="listbox" aria-expanded={open}
+        <button type="button" className="flex min-h-11 min-w-0 items-center gap-4 rounded-md border bg-background pl-4 pr-2 text-start" aria-haspopup="listbox" aria-expanded={open}
           aria-labelledby="st-proj-l st-proj-v" disabled={state === 'busy' || dirs.length < 2} onClick={() => setOpen(!open)}>
-          <span id="st-proj-v" className="flex min-w-0 flex-1 items-baseline gap-4"><b>{baseName(dir)}</b><span className={PATH} title={dir}>{dir}</span></span><ChevronDown className="size-4" aria-hidden="true" /></button>
+          <span id="st-proj-v" className="flex min-w-0 flex-1 flex-col py-1 sm:flex-row sm:items-baseline sm:gap-4"><b className="whitespace-nowrap">{baseName(dir)}</b><span className={PATH} title={dir}>{dir}</span></span><ChevronDown className="size-4" aria-hidden="true" /></button>
         {open ? (
           <div className="absolute inset-x-0 top-full z-20 flex flex-col gap-2 rounded-[10px] border bg-popover p-2 text-popover-foreground">
             <input type="search" className="h-8 rounded-md border bg-background px-2" aria-label="找專案" placeholder="找專案：路徑的任一段" value={pq} onChange={(e) => setPq(e.target.value)} autoFocus />
@@ -161,23 +161,23 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
           </div>
         ) : null}
       </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <nav data-block="profile-steps" className="flex flex-col gap-4 lg:sticky lg:top-[72px]" aria-label="快速設定的五組">
-          <ol className="m-0 flex list-none flex-col gap-2 p-0">{GROUPS.map((x, i) => (
-            <li key={x.id}><button type="button" className="flex w-full items-start gap-4 rounded-md p-2 text-start aria-[current=step]:bg-muted" aria-current={i === g ? 'step' : undefined} onClick={() => setG(i)}>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <nav data-block="profile-steps" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[72px]" aria-label="快速設定的五組">
+          <ol className="m-0 flex list-none gap-2 overflow-x-auto p-0 max-sm:pb-1 sm:flex-col sm:overflow-visible">{GROUPS.map((x, i) => (
+            <li key={x.id} className="max-sm:shrink-0"><button type="button" className="flex w-full items-start gap-4 rounded-md p-2 text-start max-sm:min-h-11 max-sm:items-center max-sm:whitespace-nowrap max-sm:border max-sm:px-4 max-sm:aria-[current=step]:border-primary max-sm:aria-[current=step]:font-semibold aria-[current=step]:bg-muted" aria-current={i === g ? 'step' : undefined} onClick={() => setG(i)}>
               <span className="grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-xs">{i + 1}</span>
               <span className="flex min-w-0 flex-col gap-1"><span className="font-medium">{x.n}</span>
-                <span className="text-[13px] text-[var(--sd-muted-ink)]">{vis.filter((q) => q.b === x.id).map((q) => short(q, ans, inp)).join(' · ')}</span></span></button></li>))}</ol>
+                <span className="text-[13px] text-[var(--sd-muted-ink)] max-sm:hidden">{vis.filter((q) => q.b === x.id).map((q) => short(q, ans, inp)).join(' · ')}</span></span></button></li>))}</ol>
           <p className={MUTED + ' m-0'}>5 組 · 約 1 分鐘。沒問到的設定維持現在的值。</p>
         </nav>
         <div data-block="profile-question" className="flex min-w-0 flex-col gap-8">
           <h3 className="m-0 flex items-center gap-4 text-base font-semibold"><span className="tabular-nums text-muted-foreground">{g + 1} / 5</span>{GROUPS[g].n}</h3>
           {vis.filter((q) => q.b === GROUPS[g].id).map((q) => (
             <Ask key={q.id} q={q} sug={sug} sugErr={sugErr} value={ans[q.id]} typed={inp[q.id] ?? ''} answer={answer} type={(v) => { setInp((t) => ({ ...t, [q.id]: v })); edited(); }} />))}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4"><span className={MUTED}>每題都先選好推薦了：{mine} 題依你的紀錄、{vis.length - mine} 題作者推薦。</span>
-            <Button variant="outline" size="sm" data-action="apply-recs" onClick={() => { setAns(startAnswers(sug)); edited(); }}>全部套用推薦</Button>
-            {g < GROUPS.length - 1 ? <Button variant="outline" size="sm" onClick={() => setG(g + 1)}>下一組：{GROUPS[g + 1].n}<ChevronRight aria-hidden="true" /></Button>
-              : <Button variant="outline" size="sm" onClick={() => document.getElementById('st-write')?.scrollIntoView({ block: 'start' })}>看要寫入的改動<ChevronDown aria-hidden="true" /></Button>}</div>
+          <div data-block="profile-actions" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4"><span className={MUTED}>每題都先選好推薦了：{mine} 題依你的紀錄、{vis.length - mine} 題作者推薦。</span>
+            <Button variant="outline" size="sm" className="min-h-11 h-auto whitespace-normal" data-action="apply-recs" onClick={() => { setAns(startAnswers(sug)); edited(); }}>全部套用推薦</Button>
+            {g < GROUPS.length - 1 ? <Button variant="outline" size="sm" className="min-h-11 h-auto whitespace-normal" onClick={() => setG(g + 1)}>下一組：{GROUPS[g + 1].n}<ChevronRight aria-hidden="true" /></Button>
+              : <Button variant="outline" size="sm" className="min-h-11 h-auto whitespace-normal" onClick={() => document.getElementById('st-write')?.scrollIntoView({ block: 'start' })}>看要寫入的改動<ChevronDown aria-hidden="true" /></Button>}</div>
         </div>
       </div>
       <div data-block="profile-write" id="st-write" className="flex flex-col gap-4 border-t pt-6" aria-labelledby="st-write-h">

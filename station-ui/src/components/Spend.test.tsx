@@ -246,6 +246,9 @@ describe('Spend — styles', () => {
     expect(rule('.sp-empty-plot')).toMatch(/inset-block: 0 40px; inset-inline: 56px 0/);
     expect(css).not.toMatch(/(^|[\s;{])(inset|top|left|right|bottom):/m);
   });
+  it('the empty-chart message sits on an opaque plate so a gridline cannot strike through it', () => {
+    expect(css).toMatch(/\.sp-empty-plot p \{[^}]*background: var\(--card, var\(--background\)\)/);
+  });
   it('at 412px the chart scrolls inside .sd-scroll at a width its axis text can be read at', () => {
     const { container } = draw();
     expect(container.querySelector('.sp-plot')?.parentElement?.classList.contains('sd-scroll')).toBe(true);

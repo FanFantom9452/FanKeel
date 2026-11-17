@@ -121,6 +121,25 @@ describe('ProfileSetup', () => {
     fireEvent.click(screen.getByRole('button', { name: '看要寫入的改動' }));
     expect(seen.map((e) => e.id)).toEqual(['st-write']);
   });
+  it('narrow: the project name never wraps and the steps are a scrollable strip of 44px chips', async () => {
+    serve(QUIET);
+    const { container } = draw();
+    await screen.findByText(/依據：git 本機 merge/);
+    expect(container.querySelector('#st-proj-v b')!.className).toContain('whitespace-nowrap');
+    expect(container.querySelector('[data-block="profile-steps"] ol')!.className).toContain('overflow-x-auto');
+    for (const b of steps(container)) expect(b.className).toContain('max-sm:min-h-11');
+  });
+  it('narrow: the step grid has a shrinkable column and the action row wraps with 44px buttons', async () => {
+    serve(QUIET);
+    const { container } = draw();
+    await screen.findByText(/依據：git 本機 merge/);
+    expect(container.querySelector('[data-block="profile-steps"]')!.parentElement!.className).toContain('grid-cols-[minmax(0,1fr)]');
+    const row = container.querySelector('[data-block="profile-actions"]')!;
+    expect(row.className).toContain('flex-wrap');
+    const btns = row.querySelectorAll('button');
+    expect(btns.length).toBe(2);
+    for (const b of btns) expect(b.className).toContain('min-h-11');
+  });
   it('while a write is in flight a changed answer cannot send a second POST', async () => {
     const h = held();
     serve({ ...QUIET, '/profile': [{ body: 'written\n', gate: h.gate }] });

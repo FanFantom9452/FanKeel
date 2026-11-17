@@ -175,6 +175,15 @@ describe('Docs', () => {
     const asked = f.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/station/doc?'));
     expect(asked).toEqual([OTHER, PK].map((k) => '/station/doc?pkey=' + encodeURIComponent(k) + '&path=' + encodeURIComponent('docs/a.md')));
   });
+  it('the header counts the projects the search covers (the health rows), not the map.md cards; before they load it says 搜全部專案', async () => {
+    serve(undefined, () => json({ ...HEALTH, projects: [HEALTH.projects[0], proj({ pkey: OTHER, name: 'other' }), proj({ pkey: 'F:/ymlab/third', name: 'third' })] }));
+    const go = vi.fn();
+    render(<Docs data={{ sessions: [{}], nonce: 'n1', projects: [], profiles: { projects: {} } } as never} load={{ loading: false, hasData: true, error: null, readAt: 1 }} now={1} route={parseRoute('#/docs')} go={go} reload={() => {}} openGate={() => {}} />);
+    const head = () => document.querySelector('[data-block="docs-head"] p')?.textContent ?? '';
+    expect(head()).toContain('搜全部專案的');
+    await waitFor(() => expect(head()).toContain('搜 3 個專案的'));
+    expect(head()).not.toContain('搜 0');
+  });
   it('a page serve cannot read is the reader error state', async () => {
     serve();
     draw('#/docs?path=docs%2Fgone.md');

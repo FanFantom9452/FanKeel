@@ -49,6 +49,7 @@
 .sp-hit.on { fill: color-mix(in oklch, var(--foreground) 5%, transparent); }
 .sp-hit:focus-visible { stroke: var(--ring); stroke-width: 2; }
 .sp-empty-plot { position: absolute; inset-block: 0 40px; inset-inline: 56px 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: var(--muted-foreground); }
+.sp-empty-plot p { margin: 0; padding: 8px 16px; border-radius: 6px; background: var(--card, var(--background)); }
 .sp-tip { position: absolute; z-index: 10; inset-block-start: 8px; min-inline-size: 13rem; max-inline-size: 20rem; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--popover); color: var(--popover-foreground); font-size: 13px; }
 .sp-tip-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .sp-tip-tot { margin-block-start: 4px; padding-block-start: 4px; border-block-start: 1px solid var(--border); font-weight: 600; }

@@ -401,6 +401,27 @@ describe('Mobile — list, errors, tabs', () => {
     expect(screen.getByText('沒有在等你答的關卡。')).toBeTruthy();
     expect(screen.getByRole('link', { name: '看 9 個開著的 session' }).getAttribute('href')).toBe('#m-sessions-h');
   });
+  it('with 11 waiting gates only 3 cards show; 再顯示 8 張 opens the rest and 收起 folds them again', async () => {
+    const gates = Array.from({ length: 11 }, (_, i) => ({ ...GATE, id: 'g' + i, task: '關卡' + i }));
+    stub({ '/station/mobile.json': json(model({ gates })) });
+    mount();
+    await screen.findAllByText(Q);
+    const cards = () => document.querySelectorAll('[data-block="m-gates"] article[data-gate]');
+    expect(cards()).toHaveLength(3);
+    const more = screen.getByRole('button', { name: '再顯示 8 張' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(css).toMatch(/\.m-more[^}]*min-block-size: 44px/);
+    fireEvent.click(more);
+    expect(cards()).toHaveLength(11);
+    const fold = screen.getByRole('button', { name: '收起' });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fold);
+    expect(cards()).toHaveLength(3);
+  });
+  it('the options line wraps to two lines instead of one ellipsis line', () => {
+    expect(css).toMatch(/\.m-card-opts\s*\{[^}]*-webkit-line-clamp: 2/);
+    expect(css).not.toMatch(/\.m-card-opts[^{]*\{[^}]*white-space: nowrap/);
+  });
   it('the session at the gate is picked first; stopped sessions with a gate come first and read 等你', async () => {
     stub({ '/station/mobile.json': json(model({ gates: [GATE, { ...GATE, id: 'st1', task: '停著等你' }], stopped: [row('st1', '停著等你', 'gate', { gate: true })] })) });
     mount();
