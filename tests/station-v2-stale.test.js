@@ -10,7 +10,6 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const serve = require('../lib/serve.js');
-const station = require('../lib/station.js');
 const tmp = require('./tmp.js');
 
 const PLUGIN = path.join(__dirname, '..');
@@ -62,7 +61,7 @@ test('a /v2 load after a module changed is the restart page, and the fresh stati
         assert.match(unchanged.body, /\/station-v2\/app\.js/);
         assert.doesNotMatch(unchanged.body, /data-fankeel-restart/, 'a station nobody changed restarted on /v2');
 
-        fs.appendFileSync(path.join(plugin, 'assets', 'station', station.MODULES.find((n) => n.endsWith('.css'))), '\n/* station-97 */\n');
+        fs.appendFileSync(path.join(plugin, 'assets', 'station-v2', 'app.css'), '\n/* station-97 */\n');
         const asked = await get(one.url + 'v2');
         assert.equal(asked.status, 200);
         assert.match(asked.body, /data-fankeel-restart/, '/v2 was served by the old station as if nothing had changed');

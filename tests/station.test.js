@@ -299,12 +299,12 @@ test('write returns the counts and both paths, copies the four files into the ca
     assert.ok(fs.readFileSync(path.join(f.r1, '.fankeel', 'station', 'station-data.js'), 'utf8').includes('live one'));
     assert.equal(fs.readFileSync(out.copy, 'utf8'), fs.readFileSync(out.file, 'utf8'));
     const gitignore = () => fs.readFileSync(path.join(f.r1, '.fankeel', '.gitignore'), 'utf8');
-    for (const n of ['index.html', 'station/']) {
+    for (const n of ['index.html', 'app.js', 'app.css', 'station/']) {
         assert.match(gitignore(), new RegExp('^' + n.replace('.', '\\.') + '$', 'm'));
     }
     station.write({ configDir: f.cfg, root: f.r1 });
     const lines = gitignore().split(/\r?\n/);
-    for (const n of ['index.html', 'station/']) {
+    for (const n of ['index.html', 'app.js', 'app.css', 'station/']) {
         assert.equal(lines.filter((l) => l === n).length, 1, 'a second write does not duplicate ' + n);
     }
     // A root with no registry gets no copy and no .fankeel/ — a hook handing
@@ -578,11 +578,14 @@ test('a gone root whose directory was deleted is forgotten', () => {
         'alive keeps its first stamp, not a fresh one from the second call');
 });
 
-test('the page is the shell, byte for byte', () => {
-    const shell = fs.readFileSync(
-        path.join(__dirname, '..', 'assets', 'station', 'index.html'), 'utf8');
-    assert.equal(station.render(), shell,
-        'render() copies the shell; it does not template it');
+test('the page write() leaves is station v2 as built, its two files beside it', () => {
+    const f = fixture();
+    station.write({ configDir: f.cfg, root: f.r1 });
+    const built = (n) => fs.readFileSync(path.join(__dirname, '..', 'assets', 'station-v2', n), 'utf8');
+    for (const n of ['index.html', 'app.js', 'app.css']) {
+        assert.equal(fs.readFileSync(path.join(f.cfg, 'fankeel', n), 'utf8'), built(n), n);
+        assert.equal(fs.readFileSync(path.join(f.r1, '.fankeel', n), 'utf8'), built(n), n + ' in the registry copy');
+    }
 });
 
 test('the shell carries no session text and the data file carries all of it', () => {
@@ -615,7 +618,7 @@ test('a second write with the same model rewrites only station/station-data.js',
     // both writes land inside the same millisecond, so equal mtimes would
     // pass whether or not the file was rewritten.
     const PAST = new Date('2020-01-01T00:00:00Z');
-    const copied = ['index.html', 'station/station.css', 'station/station.js'];
+    const copied = ['index.html', 'app.js', 'app.css', 'station/flows.json'];
     for (const n of copied.concat(['station/station-data.js'])) fs.utimesSync(at(n), PAST, PAST);
     station.write({ configDir: f.cfg, root: f.r1 });
     for (const n of copied) {
@@ -650,35 +653,6 @@ test('serialize carries what only a server knows', () => {
     const onDisk = read({});
     assert.equal(onDisk.serve, false);
     assert.equal(onDisk.nonce, undefined);
-});
-
-// The static shell concatenates the page's query into the data script's src.
-// A crafted query could close the src attribute and inject markup, so only a
-// digits-only `cleared` is passed through — the same rule scripts/station.js
-// already applies at :355, now applied at both ends.
-const INDEX = path.join(__dirname, '..', 'assets', 'station', 'index.html');
-
-function writtenSrc(search) {
-    const html = fs.readFileSync(INDEX, 'utf8');
-    const open = html.lastIndexOf('<script>', html.indexOf('station-data.js'));
-    const inline = html.slice(open + 8, html.indexOf('</script>', open));
-    assert.ok(inline.includes('station-data.js'), 'no inline script writes the data tag');
-    let out = null;
-    vm.runInNewContext(inline, {
-        location: { search },
-        document: { write: (s) => { out = s; } },
-        URLSearchParams,
-    });
-    return out;
-}
-
-test('the data script src takes a digits-only cleared and nothing else', () => {
-    assert.match(writtenSrc('?cleared=3'), /station-data\.js\?cleared=3"/);
-    assert.match(writtenSrc(''), /station-data\.js"/);
-
-    const crafted = writtenSrc('?cleared=1"></' + 'script><script>alert(1)</' + 'script>');
-    assert.ok(!crafted.includes('alert(1)'), 'a crafted query reached the src: ' + crafted);
-    assert.match(crafted, /station-data\.js"/);
 });
 
 // `gather()` is the only producer of the `gates` field `gateSummary()`'s

@@ -115,20 +115,6 @@ test('a project station.hide takes off the phone too, and nothing private rides 
     assert.deepEqual(mobile.mobileModel(null, NOW, null), { host: '', at: NOW, device: null, gates: [], tasks: [], stopped: [], done: [], others: [], unregistered: [], rc: { live: [], ended: [] }, accounts: {}, machines: self('') });
 });
 
-test('the /m shell: the keel look, its manifest and icon, both stylesheets, the phone script', () => {
-    const html = mobile.shell();
-    assert.match(html, /^<!doctype html>/);
-    assert.match(html, /<html lang="zh-Hant" data-style="keel">/);
-    assert.match(html, /<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">/);
-    assert.match(html, /<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#10151d">/);
-    assert.match(html, /<link rel="manifest" href="\/m\/manifest\.webmanifest">/);
-    assert.match(html, /<link rel="icon" href="\/m\/icon\.svg" type="image\/svg\+xml">/);
-    const a = html.indexOf('href="/station/station.css"');
-    assert.ok(a > 0 && a < html.indexOf('href="/station/mobile.css"'), 'station.css first, mobile.css over it');
-    assert.match(html, /<body class="m"><div class="scr" id="app" data-block="app"><\/div>/);
-    assert.match(html, /<script src="\/station\/mobile\.js"><\/script>/);
-});
-
 test('the manifest installs /m standalone with its one svg icon', () => {
     assert.deepEqual(JSON.parse(mobile.manifest()), {
         name: 'fankeel 測站', short_name: 'fankeel', id: '/m', start_url: '/m', scope: '/', display: 'standalone',

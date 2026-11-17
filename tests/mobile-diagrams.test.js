@@ -54,10 +54,3 @@ test('phoneModel carries the held gate\'s report diagrams, and none without a ga
     assert.deepEqual(mobile.phoneModel(model(bare, [held]), SID, NOW, new Set(), null).diagrams, [], 'no report written yet');
     assert.deepEqual(mobile.phoneModel(model('/nowhere/ws', [held]), SID, NOW, new Set(), null).diagrams, [], 'no registry entry');
 });
-
-test('the /m shell loads diagram.css before mobile.css and diagram.js before mobile.js', () => {
-    const html = mobile.shell();
-    const at = (s) => html.indexOf(s);
-    assert.ok(at('href="/station/station.css"') < at('href="/station/diagram.css"') && at('href="/station/diagram.css"') < at('href="/station/mobile.css"'));
-    assert.ok(at('<script src="/station/diagram.js"></script>') > 0 && at('<script src="/station/diagram.js"></script>') < at('<script src="/station/mobile.js"></script>'));
-});

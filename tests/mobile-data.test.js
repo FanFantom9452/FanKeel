@@ -61,10 +61,8 @@ test('snapshot: holdUntil is holding.json\'s until while it is ahead, null after
     assert.equal(phone.snapshot(tmp('fankeel-phone-hold-'), SID, 3000, 0).holdUntil, null);
 });
 
-test('the shell\'s status bar is the page ground in each theme; the manifest takes the dark ground', () => {
-    const html = mobile.shell();
-    assert.ok(html.includes('<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10151d">'));
-    assert.ok(html.includes('<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4f3">'));
-    assert.ok(!html.includes('#2d5bd8"'), 'the brand blue is the icon only');
-    assert.equal(JSON.parse(mobile.manifest()).theme_color, '#10151d');
+test('the manifest takes the dark ground for its theme and the light ground for its background', () => {
+    const man = JSON.parse(mobile.manifest());
+    assert.equal(man.theme_color, '#10151d');
+    assert.equal(man.background_color, '#f2f4f3');
 });

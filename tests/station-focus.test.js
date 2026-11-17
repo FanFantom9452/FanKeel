@@ -2,7 +2,7 @@
 // The focus page's payload (docs/90-agent/plans/2026-10-21-station-focus-design.md §1):
 // lib/station.js `focusOf` reads one session's entry, claimed plan, ledger and
 // handoff — a transcript only for an active session's shells — and holds its answer while those files keep
-// their mtimes. `focusShell` is the page that loads it instead of station-data.js.
+// their mtimes. `serializeFocus` is what /station/focus/<id>.js answers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -78,19 +78,6 @@ test('serializeFocus is one session row and its detail, in the globals the page 
     assert.equal(box.window.STATION.sessions[0].id, SID);
     assert.equal(box.window.STATION.sessions[0].stage, 'plan');
     assert.equal(box.window.STATION_DETAIL[SID].tasks[0].tasks.length, TASKS);
-});
-
-test('focusShell loads the focus script and never station-data.js; any other tab or id is null', () => {
-    const html = station.focusShell(SID, 'plan');
-    assert.ok(html.includes('<script src="/station/focus/' + SID + '.js"></script>'));
-    assert.ok(html.includes('window.STATION_FOCUS = {"id":"' + SID + '","tab":"plan"};'));
-    assert.ok(html.includes('<div id="focus"></div>'));
-    for (const asset of ['/station/station.css', '/station/i18n.js', '/station/station.js']) assert.ok(html.includes(asset), asset);
-    assert.ok(html.indexOf('/station/focus/') < html.indexOf('/station/station.js'), 'the data loads before the page script');
-    assert.doesNotMatch(html, /station-data\.js/);
-    assert.deepEqual(station.FOCUS_TABS, ['plan', 'gate']);
-    assert.equal(station.focusShell(SID, 'dispatch'), null);
-    assert.equal(station.focusShell('</script>', 'plan'), null);
 });
 
 // tests/station-shells.test.js machine(): a config dir holding this session's
