@@ -83,6 +83,20 @@ function run(child) {
   return new Promise((resolve) => child.on('exit', (code) => resolve({ code, out })));
 }
 
+// One repository with a single commit on main, built once per file and copied
+// into each root that needs a branch to watch (test-26): init and the first
+// commit were two git starts per test, a copy is none.
+let repoTemplate = null;
+function withRepo(root) {
+  if (!repoTemplate) {
+    repoTemplate = mkTmp('fankeel-wait-tpl-');
+    const git = (args) => execFileSync('git', ['-C', repoTemplate, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+    git(['init', '-q', '-b', 'main']);
+    git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  }
+  fs.cpSync(repoTemplate, root, { recursive: true, preserveTimestamps: true });
+}
+
 test('--for a live neighbour is still waiting at --max, exit 3, and takes an 8-character prefix', () => {
   const root = mkTmp('fankeel-wait-');
   seed(root, MINE, {});
@@ -118,8 +132,7 @@ test('--for marks waitingFor on its own entry while waiting, ends exit 0 down on
 test('--for ends exit 0 moved when a commit lands on the branch mid-wait', async () => {
   const root = mkTmp('fankeel-wait-');
   const git = (args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
-  git(['init', '-q', '-b', 'main']);
-  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  withRepo(root);
   seed(root, MINE, {});
   seed(root, THEIRS, {});
   const done = run(spawn(process.execPath, forArgs(root, ['--max', '20']), { env: env() }));
@@ -170,9 +183,7 @@ test('--for says so, and keeps waiting, when it cannot record waitingFor on its 
 
 test('--for with a --branch that does not resolve says it will not wake on a move, and keeps waiting', () => {
   const root = mkTmp('fankeel-wait-');
-  const git = (args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
-  git(['init', '-q', '-b', 'main']);
-  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  withRepo(root);
   seed(root, MINE, {});
   seed(root, THEIRS, {});
   const r = spawnSync(process.execPath, forArgs(root, ['--max', '1', '--branch', 'no-such-branch']), { encoding: 'utf8', env: env() });

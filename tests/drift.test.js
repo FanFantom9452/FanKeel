@@ -153,27 +153,33 @@ test('reinject answers only a subagent, every fifth of its calls, with constrain
 });
 
 test('reinject.js as a hook: silent on the relay, the fifth subagent call gets the constraints, bad input exits 0', () => {
+    const reinject = require('../bench/drift/reinject.js');
     const dir = tmp('fankeel-drift-hook-');
     const env = { ...process.env, CLAUDE_PROJECT_DIR: '' };
+    const text = fs.readFileSync(path.join(DRIFT, 'constraints.md'), 'utf8').trim();
     const hook = (payload) => spawnSync(process.execPath, [path.join(DRIFT, 'reinject.js')], { input: payload, encoding: 'utf8', env });
     assert.equal(hook(JSON.stringify({ hook_event_name: 'PostToolUse', cwd: dir })).stdout, '');
-    let last;
-    for (let i = 0; i < 5; i++) last = hook(JSON.stringify({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: dir }));
+    // Calls one to four only bring the count up to four (test-26): decide() is
+    // what the hook runs on each, on the same directory. The fifth is the hook.
+    for (let i = 0; i < 4; i++) reinject.decide({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: dir }, dir, text);
+    const last = hook(JSON.stringify({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: dir }));
     assert.equal(last.status, 0);
-    assert.equal(JSON.parse(last.stdout).hookSpecificOutput.additionalContext, fs.readFileSync(path.join(DRIFT, 'constraints.md'), 'utf8').trim());
+    assert.equal(JSON.parse(last.stdout).hookSpecificOutput.additionalContext, text);
     assert.equal(hook('{not json').status, 0);
 });
 
 test('reinject.js counts and logs under CLAUDE_PROJECT_DIR, not the cwd a payload carries after a cd', () => {
+    const reinject = require('../bench/drift/reinject.js');
     const dir = tmp('fankeel-drift-root-');
     const sub = path.join(dir, 'lib');
     fs.mkdirSync(sub, { recursive: true });
     const env = { ...process.env, CLAUDE_PROJECT_DIR: dir };
+    const text = fs.readFileSync(path.join(DRIFT, 'constraints.md'), 'utf8').trim();
     const hook = (payload) => spawnSync(process.execPath, [path.join(DRIFT, 'reinject.js')], { input: JSON.stringify(payload), encoding: 'utf8', env });
-    let last;
-    for (let i = 0; i < 5; i++) last = hook({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: sub });
+    for (let i = 0; i < 4; i++) reinject.decide({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: sub }, dir, text);
+    const last = hook({ hook_event_name: 'PostToolUse', agent_id: 'a1', cwd: sub });
     assert.equal(last.status, 0);
-    assert.equal(JSON.parse(last.stdout).hookSpecificOutput.additionalContext, fs.readFileSync(path.join(DRIFT, 'constraints.md'), 'utf8').trim());
+    assert.equal(JSON.parse(last.stdout).hookSpecificOutput.additionalContext, text);
     assert.equal(fs.readFileSync(path.join(dir, '.bench', 'reinject.log'), 'utf8').trim().split('\n').length, 1);
     assert.equal(fs.existsSync(path.join(sub, '.bench')), false);
 });
