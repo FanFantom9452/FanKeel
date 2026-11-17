@@ -705,7 +705,7 @@ rules）、`lib/stages.js`、`scripts/task.js`、`lib/registry.js`、`hooks/inje
 **想法**：station 除了看每個 session，也是**回答問題的地方**——會在 gate 問的、可以預答的
 問題做成頁面上的控制項，一次填完；頁面上一個按鈕就能把某個 profile 套到某個專案。
 
-**今天的樣子**：station 是靜態 shell（`assets/station/index.html` + `station.js`）讀
+**今天的樣子**：station 是靜態 shell（assets/station/index.html + station.js）讀
 scan 出來的 JSON；只有 `station.js serve` 才有 server，能 POST 的只有 stale row 的
 `clear`——而 `/clear-stale` 按鈕已經遺失（TODO 既有條目，同一塊程式碼）。
 
@@ -714,6 +714,9 @@ scan 出來的 JSON；只有 `station.js serve` 才有 server，能 POST 的只�
 > `index.html`、其餘三檔收進 `station/`，並補上了這裡說「已經遺失」的
 > `clear N stale` 按鈕。上面的檔名是改名後的，好讓引用解析得到；段落的判斷
 > 不動，它記的是那個時點。
+>
+> **補記（2026-11-17）**：舊頁在 station 換成 React 時刪除，上面兩個舊頁檔名因此拿掉程式碼標記，
+> 只留作當天的紀錄。
 
 > **補記（2026-09-09）**：這個方向也落地在同一份
 > [profile、judge、reader 的決定](../../03-decisions/2026-09-09-profile-judge-reader.md)
@@ -735,7 +738,7 @@ scan 出來的 JSON；只有 `station.js serve` 才有 server，能 POST 的只�
 
 **前置**：4.2 的 profile 格式先定，這裡才有東西可以套。
 
-**會碰的檔**：`assets/station/station.js`、`assets/station/index.html`、
+**會碰的檔**：assets/station/station.js、assets/station/index.html、
 `scripts/station.js`、`lib/station.js`、`docs/90-agent/reference/station.md`。
 
 ---
