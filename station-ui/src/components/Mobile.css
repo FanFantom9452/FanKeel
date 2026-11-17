@@ -35,8 +35,9 @@
 .m-card-task { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .m-card-q { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .m-card-q[data-open] { display: block; overflow: visible; } .m-expand { position: relative; z-index: 1; align-self: flex-start; padding: 0; border: 0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
-.m-card-opts, .m-row-name { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-card-opts { font-size: 13px; } .m-card-foot, .m-sent, .m-sheet-top, .m-sheet-acts, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.m-row-name { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-card-opts { margin: 0; min-inline-size: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 13px; }
+.m-more { inline-size: 100%; min-block-size: 44px; } .m-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } .m-card-foot, .m-sent, .m-sheet-top, .m-sheet-acts, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .m-card-foot { margin-block-start: 8px; }
 .m-sent, .m-sheet-acts { gap: 16px; font-size: 13px; }
 .m-hold, .m-row-name, .m-sheet-top .m-card-meta, :is(.m-phone, .m-sheet) .sd-opt-body, .m-sheet-body { flex: 1; min-inline-size: 0; }
