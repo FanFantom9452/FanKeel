@@ -21,7 +21,7 @@ import { Shell } from '@/components/Shell';
 import { Spend } from '@/components/Spend';
 import { Weekly } from '@/components/Weekly';
 import { HOLD_MS, sendHeld } from '@/lib/answer.js';
-import { gateOf, isWaiting, runningOf, waitingOf } from '@/lib/model.js';
+import { gateOf, isWaiting, runningOf, stoppedOf, waitingOf } from '@/lib/model.js';
 import type { Session } from '@/lib/model.js';
 import { docQuery, paletteGroups } from '@/lib/palette.js';
 import type { DocHit, PaletteItem } from '@/lib/palette.js';
@@ -107,6 +107,7 @@ export default function App() {
   const sessions: Session[] = useMemo(() => state.data?.sessions ?? [], [state.data]);
   const waiting = useMemo(() => waitingOf(sessions.filter((s) => !held.has(heldKey(s))), now), [sessions, now, held]);
   const running = useMemo(() => runningOf(sessions, now), [sessions, now]);
+  const stopped = useMemo(() => stoppedOf(sessions, now), [sessions, now]);
   const gate = gateId ? gateOf(sessions, gateId, now) : null;
   const load = loadOf(state);
 
@@ -212,7 +213,7 @@ export default function App() {
       ) : (
         <div data-block="home" className="flex flex-col gap-8">
           <h1 className="text-xl font-semibold">現在</h1>
-          <Home waiting={waiting} load={load} onOpen={setGateId} />
+          <Home waiting={waiting} running={running} stopped={stopped} load={load} onOpen={setGateId} />
         </div>
       )}
       <GateDrawer gate={gate} open={gate !== null} onOpenChange={(open) => { if (!open) setGateId(null); }} onSubmit={submit} />

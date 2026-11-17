@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { hrefOf, parseRoute } from '@/lib/route';
@@ -230,6 +232,24 @@ describe('App routes location.hash to a page inside the Shell', () => {
     for (const k of KEYS) expect(h.props.has(k)).toBe(false);
   });
 
+  it('Home head counts the running and stopped sessions while the page still draws no 在跑 section', async () => {
+    const t = Date.now();
+    const more = [
+      sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3),
+      { id: 'cccccccc-3', root: 'F:\\ws', project: 'fankeel', task: '任務丙', state: 'live', updated: t - 5e3 },
+      { id: 'dddddddd-4', root: 'F:\\ws', project: 'fankeel', task: '任務丁', state: 'stale', updated: t - 3600e3 },
+      { id: 'eeeeeeee-5', root: 'F:\\ws', project: 'fankeel', task: '任務戊', state: 'stale', updated: t - 7200e3 },
+    ];
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, text: async () => 'window.STATION = ' + JSON.stringify({ nonce: 'n', sessions: more }) + ';\n' }));
+    await at('/#/');
+    const head = document.querySelector('[data-block="home-head"] p')!.textContent!;
+    expect(head).toContain('1 個關卡等你');
+    expect(head).toContain('1 個在跑');
+    expect(head).toContain('2 個可能停了');
+    expect(document.querySelector('[data-block="home"]')!.textContent).not.toContain('任務丙');
+    expect(document.querySelector('[data-block*="running"]')).toBeNull();
+  });
+
   it('a hashchange moves to the next page, and go() is what a page uses to get there', async () => {
     await at('/' + hrefOf('home'));
     hop('#/live');
@@ -280,4 +300,112 @@ describe('App routes location.hash to a page inside the Shell', () => {
     for (const k of ['shell', 'palette', 'live']) expect(h.props.has(k)).toBe(false);
     expect(document.querySelector('[data-v2-ready="1"]')).toBeNull();
   });
+});
+
+// design「proves it done」第二條：flow 表的 data-action 每一個都從 App 進得去——真的頁、真的路由。
+const PKEY = 'F:\\ymlab\\fankeel'; // G：TODO 的 pkey 是專案根目錄
+const DOCPK = 'F:/ymlab/fankeel'; // H2：文件健康與搜尋的 pkey
+function stationOf(t: number) {
+  return {
+    nonce: 'n1',
+    generatedAt: new Date(t).toISOString(),
+    serve: true,
+    plugin: 'P',
+    sessions: [
+      { ...sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3), pkey: PKEY, stage: 'design', route: ['survey', 'design', 'plan'], started: new Date(t - 3600e3).toISOString(), updated: t, hasDetail: false },
+      { id: 'cccccccc-3', root: 'F:\\ws', pkey: PKEY, project: 'fankeel', task: '任務丙', state: 'stale', stage: 'build', route: ['survey', 'build'], updated: t - 30 * 3600e3, usd: 4.21, hasDetail: true },
+      { id: 'dddddddd-4', root: 'F:\\ws', pkey: PKEY, project: 'fankeel', task: '任務丁', state: 'down', stage: 'land', route: ['survey', 'land'], updated: t - 4 * 86400e3, usd: 312.8, hasDetail: true },
+    ],
+    projects: [
+      {
+        root: 'F:\\ws', gone: false, unreadable: 0, build: [], mapAt: null,
+        docs: [{ pkey: DOCPK, buckets: [{ label: 'current', count: 3 }], plannedNotBuilt: [], filing: null }],
+        todos: [{
+          pkey: PKEY, mode: 'folder', folder: 'F:/ymlab/fankeel/docs/90-agent/todo', done: [],
+          open: [{ id: 'station-101', label: 'station-101', title: 'station v2｜全套功能還沒移植', description: '舊頁搬到 v2', state: 'ready', condition: '', stamp: '2026-11-16', body: '來源：survey', gap: '' }],
+        }],
+      },
+    ],
+    profiles: { machine: { values: { 'phone.hold': 600, 'ui.lang': 'zh' } }, projects: { [PKEY]: { values: { worktree: 'false', guard: 'ask' } } } },
+  };
+}
+function mobileOf(t: number) {
+  const gate = { id: 'aaaaaaaa-1', root: 'F:\\ws', task: '任務甲', project: 'fankeel', stage: 'design', route: ['survey', 'design', 'plan'], since: t - 120e3, until: t + 98e3, questions: ASK('甲要進 design 嗎？').questions };
+  const task = { id: 'aaaaaaaa-1', root: 'F:\\ws', task: '任務甲', project: 'fankeel', stage: 'design', route: [], gate: true, state: 'gate', updated: t - 60e3, away: null };
+  return { host: 'sh-pro6000', at: t, gates: [gate], stopped: [], rc: { live: [], ended: [] }, tasks: [task], done: [], machines: [] };
+}
+const REMOTE = { on: true, active: true, url: 'https://desk.tail1234.ts.net/', dnsName: 'desk.tail1234.ts.net', warning: null, code: 'K7Q4MZ2P', until: Date.now() + 600000, pairUrl: null, devices: [] };
+const REPORTS = [{ until: '2026-10-30', since: '2026-10-24', done: 13, ongoing: 0, projects: ['Trovara'], html: true }];
+const QHTML = `<html><body><section class="qs" data-block="questions" aria-labelledby="h-questions"><div class="panel q-list" role="list">
+<div class="q" role="listitem" data-q="q1"><span class="q-who"><span class="proj-chip"><b>Trovara</b></span></span><div class="q-body"><p class="q-text">先補哪一環？</p>
+<div class="q-reply"><span class="k">回覆</span><p class="ans none">尚未回覆</p></div></div></div>
+</div></section></body></html>`;
+const HEALTH = { at: '2026-11-17T01:49:00.000Z', projects: [{ pkey: DOCPK, name: 'fankeel', dir: PKEY, files: 420, index: 'docs/README.md', noTree: false, last: '2026-11-17T01:20:00.000Z',
+  cells: { drift: null, landed: null, index: null, diagram: null, flows: null, broken: null, unfiled: null } }] };
+const json = (obj: unknown) => new Response(JSON.stringify(obj), { status: 200 });
+
+function serve(url: string, t: number) {
+  const p = new URL(url, 'http://station').pathname;
+  if (p === '/station/station-data.js') return new Response('window.STATION = ' + JSON.stringify(stationOf(t)) + ';\n');
+  if (p === '/station/phone.json') return json({ context: { tokens: 50000, at: t, window: 200000 }, limits: { at: t, five: 40, fiveResets: t + 3600e3, seven: 20, sevenResets: t + 86400e3 } });
+  if (p === '/station/mobile.json') return json(mobileOf(t));
+  if (p === '/station/remote') return json(REMOTE);
+  if (p === '/station/weekly') return json({ reports: REPORTS });
+  if (p === '/station/weekly/2026-10-30.html') return new Response(QHTML);
+  if (p === '/station/docs-health') return json(HEALTH);
+  if (p === '/station/search') return json({ q: 'Band', n: 1, hits: [HIT] });
+  if (p === '/station/prose') return json({ text: '', length: 0, suggested: 550, max: 1200, rules: [] });
+  // B1：沒有 detail 時 404，卡片照樣從 station-data 的 pending 畫。
+  return new Response('not found', { status: 404 });
+}
+
+// page: the h.props key that must be the one drawing it — Live also draws clear, Home also draws open-gate.
+type Reach = { flow: string; url: string; page: string; action: string; before?: () => Promise<void> };
+const REACH: Reach[] = [
+  { flow: 'F1', url: '/' + hrefOf('session', 'aaaaaaaa-1'), page: 'session', action: 'answer' },
+  { flow: 'F3', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'compare' },
+  { flow: 'F4', url: '/' + hrefOf('list'), page: 'list', action: 'clear' },
+  { flow: 'F6', url: '/' + hrefOf('project', PKEY), page: 'project', action: 'open-todo' },
+  // H2：結果清單要先搜尋才有 open-doc。
+  { flow: 'F7', url: '/' + hrefOf('docs'), page: 'docs', action: 'open-doc', before: async () => { fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'Band' } }); } },
+  { flow: 'F8', url: '/' + hrefOf('weekly'), page: 'weekly', action: 'reply' },
+  { flow: 'F9', url: '/' + hrefOf('settings'), page: 'settings', action: 'pair' },
+  { flow: 'F10', url: '/m', page: 'mobile', action: 'open-gate' },
+];
+
+describe('every flow action is reachable through App', () => {
+  beforeEach(() => {
+    h.real = true;
+    h.props.clear();
+    const t = Date.now();
+    vi.stubGlobal('fetch', async (url: string) => serve(String(url), t));
+  });
+  afterEach(() => {
+    h.real = false;
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  });
+
+  it.each(REACH)('$flow: [data-action="$action"] on $url', async ({ url, page, action, before }) => {
+    history.replaceState(null, '', url);
+    render(<App />);
+    if (before) await before();
+    await waitFor(() => expect(document.querySelector('[data-action="' + action + '"]')).not.toBeNull());
+    expect(h.props.has(page)).toBe(true);
+  });
+
+  it('F11: #/s/<id>/gate draws the gate page, not the session page', async () => {
+    history.replaceState(null, '', '/' + hrefOf('gate', 'aaaaaaaa-1'));
+    render(<App />);
+    await waitFor(() => expect(h.props.get('gate')).toBeDefined());
+    expect(h.props.has('session')).toBe(false);
+  });
+});
+
+it('the committed app.js carries every flow action and stays a classic script', () => {
+  const js = readFileSync(resolve(__dirname, '../../assets/station-v2/app.js'), 'utf8');
+  for (const { action } of REACH) expect(js).toMatch(new RegExp('["\'`]' + action + '["\'`]'));
+  expect(js).not.toMatch(/import\.meta/);
+  expect(js).not.toMatch(/\bimport\s*\(/);
+  expect(js).not.toMatch(/process\.env/);
 });

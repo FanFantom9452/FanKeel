@@ -50,9 +50,11 @@ test('index.html opened from file:// runs app.js and React draws the page', { sk
     assert.match(domFromFile(), /data-v2-ready="1"/);
 });
 
-test('app.js carries every data-block and data-action the first slice draws', () => {
+test('app.js carries every data-block and data-action the shell, home and pages draw', () => {
     const js = read('app.js');
-    for (const b of ['shell-header', 'side-nav', 'home', 'home-waiting', 'home-running', 'home-spend', 'gate-drawer', 'cmdk-palette', 'toast', 'open-gate', 'send', 'undo']) {
+    const SHELL = ['shell-header', 'side-nav', 'home', 'home-waiting', 'gate-drawer', 'cmdk-palette', 'toast', 'open-gate', 'send', 'undo'];
+    const FLOWS = ['answer', 'compare', 'clear', 'open-todo', 'open-doc', 'reply', 'pair'];
+    for (const b of [...SHELL, ...FLOWS]) {
         assert.match(js, new RegExp('["\'`]' + b + '["\'`]'), b);
     }
 });
