@@ -54,6 +54,39 @@ describe('Composer', () => {
     expect(box().value).toBe('');
   });
 
+  it('a refused send (onSend resolves false) keeps the text and photos and lets it be sent again; an accepted one empties them', async () => {
+    let ok = false;
+    const onSend = vi.fn(async () => ok);
+    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    pickFiles([png('a')]);
+    await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
+    act(() => FakeXhr.all[0].reply(201, 'F:\\ws\\uploads\\1-abcdef.png\n'));
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+    fireEvent.change(box(), { target: { value: '寫了很久' } });
+    fireEvent.click(sendBtn());
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
+    expect(box().value).toBe('寫了很久');
+    expect(document.querySelectorAll('[data-photo]')).toHaveLength(1);
+    ok = true;
+    fireEvent.click(sendBtn());
+    await waitFor(() => expect(box().value).toBe(''));
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(document.querySelectorAll('[data-photo]')).toHaveLength(0);
+  });
+
+  it('while a send is pending 送出 is off, so a double tap sends once', async () => {
+    let done: (v: boolean) => void = () => {};
+    const onSend = vi.fn(() => new Promise<boolean>((r) => { done = r; }));
+    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    fireEvent.change(box(), { target: { value: '一次' } });
+    fireEvent.click(sendBtn());
+    await waitFor(() => expect(sendBtn().disabled).toBe(true));
+    fireEvent.submit(box().closest('form')!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await act(async () => done(true));
+    expect(box().value).toBe('');
+  });
+
   it('photos go up to /phone/upload with the nonce, 送出 waits for them, and each becomes a [圖片] line', async () => {
     const onSend = vi.fn();
     render(<Composer sessionId="s1" root="F:\ws" nonce="n0" onSend={onSend} />);

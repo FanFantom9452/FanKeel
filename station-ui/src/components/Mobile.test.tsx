@@ -775,13 +775,48 @@ describe('Mobile — Composer and pairing', () => {
     const body = new URLSearchParams(hits.find((h) => h.url === '/phone/say')!.init!.body as string);
     expect([body.get('root'), body.get('id'), body.get('text')]).toEqual([GATE.root, GATE.id, '下一句']);
   });
-  it('a refused send keeps the words it did not send readable; an accepted one leaves no note', async () => {
+  const pickRunning = async () => { fireEvent.click(await inSessions().findByRole('button', { name: /合成聲音資料/ })); await act(async () => {}); };
+  const attachBtn = () => document.querySelector('[data-action="attach"]');
+  it('a running session the phone has not attached shows 接上這個 session; an attached or gate one does not', async () => {
+    let attached = false;
+    stub({ '/station/mobile.json': json(model()), '/station/phone.json': () => json({ ...PHONE, attached })() });
+    mount();
+    await screen.findByRole('button', { name: '送出下一句' });
+    expect(attachBtn()).toBeNull();
+    await pickRunning();
+    expect(attachBtn()).not.toBeNull();
+    expect(screen.getByRole('button', { name: '送出下一句' })).toBeTruthy();
+    attached = true;
+    fireEvent.click(inSessions().getByRole('button', { name: /TODO 全表盤點/ }));
+    fireEvent.click(inSessions().getByRole('button', { name: /合成聲音資料/ }));
+    await act(async () => {});
+    expect(attachBtn()).toBeNull();
+  });
+  it('接上這個 session posts /phone/attach with root, id and nonce, then re-reads so the button goes; a refusal is told', async () => {
+    let attached = false;
+    let ok = false;
+    const hits = stub({ '/station/mobile.json': json(model()), '/station/phone.json': () => json({ ...PHONE, attached })(), '/phone/attach': () => { if (ok) attached = true; return ok ? text('attached', 201)() : text('no such session', 404)(); } });
+    mount(() => {}, { sessions: [], nonce: 'n0nce' });
+    await pickRunning();
+    fireEvent.click(attachBtn() as Element);
+    await screen.findByText(/測站找不到這個 session/);
+    expect(attachBtn()).not.toBeNull();
+    ok = true;
+    fireEvent.click(attachBtn() as Element);
+    await act(async () => {});
+    await act(async () => {});
+    const posts = hits.filter((h) => h.url === '/phone/attach');
+    const body = new URLSearchParams(posts[1].init!.body as string);
+    expect([body.get('root'), body.get('id'), body.get('nonce')]).toEqual([GATE.root, '529b3329', 'n0nce']);
+    expect(attachBtn()).toBeNull();
+  });
+  it('a refused send shows only the reason, not the words; an accepted one leaves no note', async () => {
     let refuse = true;
     const hits = stub({ '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE), '/phone/say': () => (refuse ? text('boom', 500)() : text('queued', 201)()) });
     mount(() => {}, { sessions: [], nonce: 'n0nce' });
     fireEvent.click(await screen.findByRole('button', { name: '送出下一句' }));
     const note = await within(document.querySelector('[data-block="m-composer"]') as HTMLElement).findByRole('alert');
-    expect(note.textContent).toMatch(/測站沒收下（500）：boom[\s\S]*沒送出的：下一句/);
+    expect(note.textContent).toBe('測站沒收下（500）：boom');
     expect(new URLSearchParams(hits.find((h) => h.url === '/phone/say')!.init!.body as string).get('nonce')).toBe('n0nce');
     refuse = false;
     fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));

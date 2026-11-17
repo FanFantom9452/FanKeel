@@ -30,8 +30,9 @@ const revoke = (url: string) => {
   if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
 };
 
-export function Composer(props: { sessionId: string; root: string; nonce?: string; onSend(text: string): void }) {
+export function Composer(props: { sessionId: string; root: string; nonce?: string; onSend(text: string): void | Promise<boolean> }) {
   const { sessionId, root, nonce, onSend } = props;
+  const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [over, setOver] = useState(false);
@@ -120,9 +121,9 @@ export function Composer(props: { sessionId: string; root: string; nonce?: strin
     rec.start();
   }
 
-  function send(e: FormEvent) {
+  async function send(e: FormEvent) {
     e.preventDefault();
-    if (!canSend) return;
+    if (!canSend || sending) return;
     const text = bodyOf(draft, photos.map((x) => x.path as string));
     const rec = recRef.current;
     if (rec) {
@@ -130,11 +131,18 @@ export function Composer(props: { sessionId: string; root: string; nonce?: strin
       rec.onresult = null;
       rec.stop();
     }
+    const done = onSend(text);
+    // 沒回東西的 onSend 當作收下；回 Promise 的，被拒（false）就留著字和照片讓人再送。
+    if (done && typeof done.then === 'function') {
+      setSending(true);
+      const ok = await done.catch(() => false);
+      setSending(false);
+      if (!ok) return;
+    }
     photos.forEach((x) => revoke(x.url));
     setDraft('');
     setPhotos([]);
     setNote('');
-    onSend(text);
   }
 
   const boxId = 'cmp-' + sessionId;
@@ -176,7 +184,7 @@ export function Composer(props: { sessionId: string; root: string; nonce?: strin
             onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) pick(files); }} />
           <ImagePlus aria-hidden="true" />
         </label>
-        <button type="submit" className={ROUND + ' bg-primary text-primary-foreground ' + RING} data-action="send" aria-label="送出" disabled={!canSend}><ArrowUp aria-hidden="true" /></button>
+        <button type="submit" className={ROUND + ' bg-primary text-primary-foreground ' + RING} data-action="send" aria-label="送出" disabled={!canSend || sending}><ArrowUp aria-hidden="true" /></button>
       </div>
       <p className="min-h-5 text-xs text-[var(--sd-muted-ink)]" role="status" data-say>{hint}</p>
     </form>

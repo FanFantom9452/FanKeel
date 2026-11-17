@@ -298,7 +298,7 @@ export { codeIn };
 export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '手機');
 const SAY: Record<string, string> = {
   'the message is empty': '訊息是空的，所以沒送出。打幾個字再送。',
-  'the phone has not attached this session': '這支手機還沒接手這個 session，所以沒送出。先在電腦打 /fankeel-phone，這回合結束後再送。',
+  'the phone has not attached this session': '這支手機還沒接手這個 session，所以沒送出。按上面的「接上這個 session」，這回合結束後再送。',
   'a message is already waiting for this turn to end': '上一則還在等這一輪結束才會送進去，所以這則沒收下。等它送進去再送，不用重按。',
   'no such session': '測站找不到這個 session（可能已結束），所以沒送出。回清單重新選一個。',
 };
@@ -480,7 +480,7 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
   const extra = sel ? (extras.find((s) => s.id === sel.id) ?? null) : null;
   const selGate = sel ? (gates.find((g) => g.id === sel.id) ?? null) : null;
   const selSent = Boolean(sel && sent[sel.id] && (!selGate || sentOf(selGate)));
-  const [said, setSaid] = useState<{ id: string; why: string; text: string } | null>(null);
+  const [said, setSaid] = useState<{ id: string; why: string } | null>(null);
   // The URL's pairing code is posted only once mobile.json says 401 (old /m, assets/station/mobile.js:2071), and is
   // dropped once posted. pairOk keeps 首頁's pairing note up after mobile.json turns 200, until 首頁 is left.
   const [pairCode, setPairCode] = useState(() => codeIn(window.location.hash));
@@ -495,7 +495,16 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
   const say = async (r: MRow, text: string) => {
     setSaid(null);
     const got = await postForm('/phone/say', { root: r.root, id: r.id, text, ...(data?.nonce ? { nonce: data.nonce } : {}) });
-    if (!got.ok) setSaid({ id: r.id, why: sayRefusal(got.status, got.why), text });
+    if (!got.ok) setSaid({ id: r.id, why: sayRefusal(got.status, got.why) });
+    return got.ok;
+  };
+  // 舊 /m 的「接上這個 session」（assets/station/mobile.js:1441, :2314）：沒接手的 session 送不出話（409）。
+  const attach = async (r: MRow) => {
+    setSaid(null);
+    const got = await postForm('/phone/attach', { root: r.root, id: r.id, ...(data?.nonce ? { nonce: data.nonce } : {}) });
+    if (!got.ok) return setSaid({ id: r.id, why: sayRefusal(got.status, got.why) });
+    list.retry();
+    phone.retry();
   };
   const drop =(id: string) => setSent((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== id)));
   // When the sheet goes, focus returns to its card: the open-gate on a plain close, the heading after a send (mockup-F10:705, :723).
@@ -539,11 +548,16 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
           {tab === 'home' && <Overview list={list} row={sel} gate={selGate} phone={phone} extra={extra} all={extras} now={now} sent={selSent} />}
           {tab === 'home' && sel && (
             <section data-block="m-composer" className="m-sec" aria-label="給 Claude 的下一句">
-              {/* Composer keeps its own draft and photos, so a new session gets a new one. It empties the draft the moment
-                  it calls onSend, and onSend returns nothing: a refused send cannot put the text back in the box, so it is
-                  shown as a note under it instead, with the words that were not sent. */}
-              <Composer key={sel.id} sessionId={sel.id} root={sel.root} nonce={data?.nonce} onSend={(text) => void say(sel, text)} />
-              {said?.id === sel.id && <p className="m-field-err m-say-err" role="alert">{said.why}<span className="m-say-lost" dir="auto">沒送出的：{said.text}</span></p>}
+              {/* Composer keeps its own draft and photos, so a new session gets a new one. It empties them only once onSend
+                  resolves true, so a refused send leaves the words in the box and the reason is shown under it. */}
+              {(sel.state === 'running' || sel.state === 'background') && phone.data && !phone.data.attached && (
+                <div className="m-att">
+                  <Button variant="outline" className="m-btn" data-action="attach" onClick={() => void attach(sel)}><Smartphone aria-hidden="true" />接上這個 session</Button>
+                  <p className="sd-p text-muted-foreground">{sel.state === 'background' ? '背景跑完、Claude 接著做完那一回合時，改由手機接手。' : '下一回合結束時改由手機接手，電腦會顯示它在手機上。'}</p>
+                </div>
+              )}
+              <Composer key={sel.id} sessionId={sel.id} root={sel.root} nonce={data?.nonce} onSend={(text) => say(sel, text)} />
+              {said?.id === sel.id && <p className="m-field-err m-say-err" role="alert">{said.why}</p>}
             </section>
           )}
           {tab === 'home' && <Sessions poll={list} rows={rows} selected={selected} now={now} onPick={setPicked} />}

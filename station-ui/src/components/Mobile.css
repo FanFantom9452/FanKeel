@@ -94,7 +94,8 @@ button.m-row { cursor: pointer; }
 .m-meter-mark { inline-size: 2px; background: var(--foreground); } .m-crow { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-block-size: 44px; font-size: 13px; }
 .m-crow-v { grid-column: 4; font-weight: 600; }
 /* 輸入框被退回的說明與配對區 */
-.m-say-err { flex-direction: column; overflow-wrap: anywhere; } .m-say-lost { color: var(--muted-foreground); white-space: pre-wrap; }
+.m-say-err { flex-direction: column; overflow-wrap: anywhere; }
+.m-att { display: flex; flex-direction: column; gap: .5rem; }
 .m-pair-type .m-own { inline-size: 100%; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .m-pair-type .m-own[aria-invalid] { border-color: var(--destructive); }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
