@@ -23,7 +23,7 @@ test('the 任務卡 tab cell opens a fixture session on its card tab and waits p
     const p = pages().get('s-card');
     assert.ok(p, 's-card');
     assert.equal(p.url, 'http://127.0.0.1:28890/#/s/f0c05000-0000-4000-8000-000000000006/card');
-    for (const f of ['assets/station/session-page.js', 'assets/station/session-page.css', 'lib/gatepage.js', 'tests/fixtures/focus-station.js']) {
+    for (const f of ['lib/gatepage.js', 'tests/fixtures/focus-station.js']) {
         assert.ok(p.src.includes(f), f);
     }
     assert.equal(p.ready, '[data-block="session-card"]:not([data-state="loading"])');
@@ -35,7 +35,7 @@ test('the flow diagram cell opens pipeline.md in the docs reader and waits for t
     const p = pages().get('docs-flow');
     assert.ok(p, 'docs-flow');
     assert.equal(p.url, 'http://127.0.0.1:28888/#/docs');
-    for (const f of ['assets/station/docs-page.js', 'assets/station/diagram.js', 'assets/station/flows.json', 'docs/02-architecture/pipeline.md']) {
+    for (const f of ['assets/station/flows.json', 'docs/02-architecture/pipeline.md']) {
         assert.ok(p.src.includes(f), f);
     }
     assert.equal(p.ready, '#dq');

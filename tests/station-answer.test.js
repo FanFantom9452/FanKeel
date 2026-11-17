@@ -12,9 +12,6 @@ const station = require('../lib/station.js');
 const { pendingPath, answerPath } = require('../lib/handoff.js');
 const tmp = require('./tmp.js');
 
-global.window = { STATION: { serve: false } };
-const V = require('../assets/station/station.js');
-
 const SID = 'eeeeeeee-7777-4777-8777-777777777777';
 const Q = [{ question: '進 verify 嗎？', header: 'build', multiSelect: false, options: [{ label: '進 verify', description: 'a' }, { label: '暫停', description: 'b' }] }];
 
@@ -59,23 +56,6 @@ test('serialize carries the gate a hook is holding, and drops one whose wait is 
     assert.deepEqual(JSON.parse(JSON.stringify(served(fixture(Date.now() + 60e3)).pending.questions)), Q);
     assert.equal(served(fixture(Date.now() - 1000)).pending, null);
     assert.equal(served(fixture(0)).pending, null);
-});
-
-test('the page shows the held gate: a form when served, a pointer back to the terminal on a file', () => {
-    const s = { id: SID, root: '/r', pending: { questions: Q, until: Date.now() + 30e3 } };
-    const onFile = V.pendingGateHtml(s, {});
-    assert.match(onFile, /data-block="pending-gate"/);
-    assert.match(onFile, /進 verify 嗎？/);
-    assert.match(onFile, /靜態頁不能作答/);
-    assert.equal(V.pendingGateHtml({ id: SID, root: '/r', pending: null }, {}), '');
-    window.STATION.serve = true;
-    try {
-        const form = V.pendingGateHtml(s, { [SID + ':0']: ['暫停'] });
-        assert.match(form, /data-answer/);
-        assert.match(form, /value="暫停" checked>/);
-    } finally {
-        window.STATION.serve = false;
-    }
 });
 
 test('POST /answer writes the answer file the hook reads, and refuses what no held gate asked', async () => {
@@ -125,32 +105,6 @@ test('POST /answer refuses an answer that leaves a question asked unanswered', a
     } finally {
         s.close();
     }
-});
-
-test('the held gate offers 其他 on every question and keeps 送出 off until each has an answer', () => {
-    const s = { id: SID, root: '/r', pending: { questions: Q2, until: Date.now() + 30e3 } };
-    window.STATION.serve = true;
-    try {
-        const none = V.pendingGateHtml(s, {});
-        assert.equal((none.match(/value="__other"/g) || []).length, 2, 'one 其他 per question');
-        assert.equal((none.match(/data-pg-other="\d"/g) || []).length, 2, 'each with its own text box');
-        assert.match(none, /data-answer disabled/);
-        assert.match(none, /已答 <b class="pgn">0 \/ 2<\/b>/);
-        const half = V.pendingGateHtml(s, { [SID + ':0']: ['暫停'] });
-        assert.match(half, /data-answer disabled/);
-        const all = V.pendingGateHtml(s, { [SID + ':0']: ['暫停'], [SID + ':1']: ['__other'], [SID + ':1:other']: '自己打的' });
-        assert.doesNotMatch(all, /data-answer disabled/);
-        assert.match(all, /value="自己打的"/);
-    } finally {
-        window.STATION.serve = false;
-    }
-});
-
-test('pgAnswers takes typed text as the answer, and counts what is missing', () => {
-    assert.deepEqual(V.pgAnswers(Q2, { 0: ['__other'], 1: ['gate', '__other'] }, { 0: '  換個做法 ', 1: 'docs' }),
-        { answers: { [Q2[0].question]: '換個做法', [Q2[1].question]: 'gate, docs' }, missing: 0 });
-    assert.deepEqual(V.pgAnswers(Q2, { 0: ['暫停'], 1: ['__other'] }, { 1: '   ' }),
-        { answers: { [Q2[0].question]: '暫停' }, missing: 1 }, 'a 其他 with nothing typed is no answer');
 });
 
 test('POST /answer with handoff=terminal writes the hand-off the hook stops on, and only while a gate is held', async () => {

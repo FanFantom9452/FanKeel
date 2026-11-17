@@ -348,6 +348,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 記下 session 真正在用的帳號（11-16）定了什麼：當前帳號先讀 CLAUDE_CODE_ACCOUNT_UUID 再讀 .claude.json，讀數與 registry 記帳號與 login，花費頁顯示 uuid，暱稱寫重置鍵與只屬一個重置的 uuid 鍵；放棄了什麼 | [decisions/2026-11-16-account-record.md](03-decisions/2026-11-16-account-record.md) — *decision* |
 | 交棒中誰的話先算（11-16）定了什麼：人當下的話 > profile > 交棒預答 > hook 預設，交棒硬停的例外只有 land.integration: merge 下的合併與任務自證過的 worktree 清理，land 鎖到 land.js release 才放；修訂 11-11；放棄了什麼 | [decisions/2026-11-16-handover-profile-order.md](03-decisions/2026-11-16-handover-profile-order.md) — *decision* |
 | 讀取扇出可以改走 Workflow（11-16）定了什麼：profile 鍵 dispatch.workflow 打開時，survey、verify、audit 與判官的讀取扇出交給 scripts/fanout.js 寫成依 dispatch.inflight 分批的 Workflow script，主對話跑完以 Workflow returned: 交回；放棄了什麼 | [decisions/2026-11-16-dispatch-workflow.md](03-decisions/2026-11-16-dispatch-workflow.md) — *decision* |
+| station 換成 React（11-17）定了什麼：`/` 與 `/m` 改服務 station v2，`/m` 內嵌 app.js 與 app.css，`/clear`、`/clear-stale` 回 JSON，週報路由回原檔、不插導覽也不注入回覆編輯器，舊 vanilla 頁與 MODULES、focus shell 刪除，Band 不再畫；取代 11-12 的「舊頁留在 /」與 10-12、10-15 的 band 條；放棄了什麼 | [decisions/2026-11-17-station-react-cutover.md](03-decisions/2026-11-17-station-react-cutover.md) — *decision* |
 | 外部審查的處理（11-04）定了什麼：不改成 pstack 式自由組合入口，只借薄文字；git timeout、最後一站核准句、inject 走鎖、brain git 封鎖、budget 只在手機接上時寫、dist 排除 archive 與 reports；放棄了什麼 | [decisions/2026-11-04-review-findings.md](03-decisions/2026-11-04-review-findings.md) — *繁體中文* |
 | ilsbench 探針設每週成本上限（10-19）定了什麼：探針可再跑、改用 sonnet、每週 100 美元；放棄了什麼 | [decisions/2026-10-19-ilsbench-probe-cap.md](03-decisions/2026-10-19-ilsbench-probe-cap.md) — *繁體中文* |
 | 任務的圖由 station 畫成 SVG（10-20）定了什麼：任務 build 目錄裡的 .board 由 station 畫成 SVG 掛在卡片上，只複製 Chartroom 的繪圖部分；放棄了什麼 | [decisions/2026-10-20-task-boards-as-svg.md](03-decisions/2026-10-20-task-boards-as-svg.md) — *繁體中文* |
@@ -791,7 +792,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [手機頁直接接上 Claude Code session，取代 Claude mobile（10-22）](03-decisions/2026-10-22-phone-session.md)
 - [station、Pane、band 用同一個介面語言 ui.lang（10-22）](03-decisions/2026-10-22-ui-lang.md)
 - [station 留 vanilla，拆成 classic script 的 FK_* 模組，index.html 是唯一的模組清單（10-24）：被 11-12 的 React v2 取代](03-decisions/2026-10-24-station-vanilla-modules.md)
-- [station 改用 React + Vite，v2 先在 /v2（11-12）](03-decisions/2026-11-12-station-react-v2.md)
+- [station 改用 React + Vite，v2 先在 /v2（11-12）：「舊頁留在 /」被 11-17 的 cutover 取代](03-decisions/2026-11-12-station-react-v2.md)
 - [station 用 pele 畫 Mermaid，Chartroom 留給任務的板（10-26）：反轉 10-07 白板取代 Mermaid 的方向](03-decisions/2026-10-26-station-mermaid-pele.md)
 - [gate 頁上的任務板內嵌、可編輯（10-27）：10-20「卡片用 img」的例外，卡片仍用 img](03-decisions/2026-10-27-gate-board-inline.md)
 - [轉交的站由 controller 填宿主清單，焦點頁每列可展開 plan 文字（10-27）](03-decisions/2026-10-27-controller-host-list.md)
@@ -816,6 +817,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [Pane 改成 tab 選單（11-15）：Svg 畫 tab，空白 Client 疊在上面接點擊，預設 Overview](03-decisions/2026-11-15-pane-tab-menu.md)
 - [任務交件聯鎖（11-16）：suite.json 的 task 層每任務跑，起點就紅不准變多，跳過註解分擋與列，complete 沒通過就拒絕](03-decisions/2026-11-16-task-check.md)
 - [交棒中誰的話先算（11-16）：人當下的話 > profile > 交棒預答 > hook 預設，硬停只放行 land.integration: merge 的合併與自證過的清理](03-decisions/2026-11-16-handover-profile-order.md)
+- [station 換成 React（11-17）：`/` 與 `/m` 改服務 v2，舊頁與 Band 退場，取代 11-12 的「舊頁留在 /」](03-decisions/2026-11-17-station-react-cutover.md)
 - [bounded 以上開 worktree、合併後才升版（11-07）：profile worktree bounded，fk/ 分支不先升版，不走 GitHub PR](03-decisions/2026-11-07-worktree-bounded.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)

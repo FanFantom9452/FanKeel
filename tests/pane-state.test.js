@@ -145,10 +145,9 @@ test('readPane reads back what a tick wrote, and says missing, unreadable and ba
     assert.deepEqual(panestate.readPane(root, '../x'), { ok: false, reason: 'bad id' });
 });
 
-// ---- Task 3: the station serves the file and the session page draws it ----
+// ---- Task 3: the station serves the file the Pane wrote ----
 const http = require('node:http');
 const registry = require('../lib/registry.js');
-const { page, stringsLeft } = require('./station-module.js');
 
 // tests/station-v2-serve.test.js fixture(), served() and request(), on this file's ID.
 function fixture() {
@@ -187,21 +186,6 @@ async function served(f, fn) {
     }
 }
 
-const T1 = Date.parse('2026-11-13T09:00:00.000Z');
-const sessionOf = () => ({ id: ID, root: 'F:\\ws', project: 'fankeel', pkey: 'F:\\ws/fankeel', task: 'pane task', state: 'live', stage: 'build',
-    route: ['build'], started: new Date(T1).toISOString(), usd: 1, agentUsd: 0, hasDetail: true, intercepts: { total: 0, byRule: [], recent: [] },
-    stages: [{ stage: 'build', from: T1, to: T1 + 40 * 60e3, burn: null, usd: 1, waited: null }] });
-const DETAIL = { rows: [], dispatches: [], events: [], tasks: [], compacts: [], points: [{ n: 1, t: T1, y: 1000, model: 'claude-opus-5-5', usd: 0.1 }] };
-function sessionPage(o) {
-    const p = page(['session-page.js'], { sessions: [sessionOf()] });
-    if (o && o.lang) p.win.FK_I18N = { lang: o.lang };
-    return { S: p.M['session-page.js'], esc: p.win.FK_KIT.esc };
-}
-const cardOf = (html) => {
-    const i = html.indexOf('data-block="pane"');
-    return i < 0 ? null : html.slice(i, html.indexOf('</section>', i));
-};
-
 test('GET /station/pane/<id>.json answers the file the Pane wrote, and a 404 with the reason otherwise', async () => {
     const f = fixture();
     await served(f, async (get) => {
@@ -218,41 +202,4 @@ test('GET /station/pane/<id>.json answers the file the Pane wrote, and a 404 wit
         assert.equal(got.headers['cache-control'], 'no-store');
         assert.deepEqual(JSON.parse(got.text), JSON.parse(t.store[PANE_PATH]));
     });
-});
-
-test('every row and every away line the Pane wrote is on the station session page, above the intercept card', async () => {
-    const f = fixture();
-    const t = await ticked(AWAY);
-    fs.mkdirSync(path.join(f.ws, '.fankeel', 'build', 'pane'), { recursive: true });
-    fs.writeFileSync(path.join(f.ws, '.fankeel', 'build', 'pane', ID + '.json'), t.store[PANE_PATH]);
-    let body = null;
-    await served(f, async (get) => { body = JSON.parse((await get('station/pane/' + ID + '.json')).text); });
-    const written = JSON.parse(t.store[PANE_PATH]);
-    const { S, esc } = sessionPage();
-    S.paneFeed(ID, { ok: true, pane: body });
-    const html = S.page(sessionOf(), DETAIL, { tab: 'timeline', names: {}, serve: true });
-    const card = cardOf(html);
-    assert.ok(card, 'no Pane card on 經過');
-    assert.match(card, /data-state="list"/);
-    for (const r of written.rows) assert.ok(card.includes(esc(r.text)), 'row missing on the station: ' + r.text);
-    for (const m of written.away.passed) assert.ok(card.includes(esc(m)), 'passed gate missing: ' + m);
-    for (const s of written.away.stopped) assert.ok(card.includes(esc(s.command)) && card.includes(esc(s.kind)), 'stopped command missing: ' + s.command);
-    assert.ok(html.indexOf('data-block="pane"') < html.indexOf('data-block="intercepts"'), 'the Pane card is not above the intercept card');
-});
-
-test('a static page says the Pane needs a served station; no file says so with its reason', () => {
-    const { S } = sessionPage();
-    const stat = cardOf(S.page(sessionOf(), DETAIL, { tab: 'timeline', names: {}, serve: false }));
-    assert.match(stat, /data-state="static"/);
-    S.paneFeed(ID, { ok: false, reason: 'missing' });
-    const none = cardOf(S.page(sessionOf(), DETAIL, { tab: 'timeline', names: {}, serve: true }));
-    assert.match(none, /data-state="none"/);
-    assert.match(none, /<code>missing<\/code>/);
-});
-
-test('the Pane card speaks English under ui.lang en, and session-page.js has no string left over', () => {
-    const { S } = sessionPage({ lang: 'en' });
-    S.paneFeed(ID, { ok: false, reason: 'missing' });
-    assert.match(cardOf(S.page(sessionOf(), DETAIL, { tab: 'timeline', names: {}, serve: true })), /No Pane file yet/);
-    assert.deepEqual(stringsLeft('session-page.js', S.EN), []);
 });

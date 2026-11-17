@@ -10,9 +10,6 @@ const http = require('node:http');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
 
-global.window = { STATION: { serve: false } };
-const V = require('../assets/station/station.js');
-
 const SID = 'ffffffff-6666-4666-8666-666666666666';
 const TODO = '# TODO\n\n## Ready\n\n- a thing — [station.md](docs/station.md)\n\n'
     + '## Needs a decision\n\n- a question — [station.md](docs/station.md)\n\n## Waiting\n';
@@ -48,30 +45,6 @@ const request = (url, body) => new Promise((resolve, reject) => {
     req.end();
 });
 
-test('todoEntry is the line todo-check reads; the prefilled texts say where they came from', () => {
-    assert.equal(V.todoEntry('  a\n  b ', 'docs/station.md#x'), 'a b — [station.md](docs/station.md#x)');
-    assert.equal(V.todoEntry('a', ''), 'a');
-    const rise = { n: 4, from: 3, dy: 20632, cause: 'in', self: { tok: 1, label: '' }, top: [{ label: 'Read docs/x.md', chars: 14423 }] };
-    assert.equal(V.riseTodo('13ebea34-67f5', rise), '〔station〕13ebea34 回合 3→4 context +21k：Read docs/x.md 14,423 字元');
-    const back = { from: 'verify', to: 'build', at: Date.UTC(2026, 8, 9, 2, 59), since: Date.UTC(2026, 8, 9, 2, 15) };
-    assert.equal(V.backTodo('05de9a54-0910', back), '〔station〕05de9a54 verify→build 倒退（2026-09-09 02:59，verify 待了 44m）：verify 抓到的，build 為什麼沒抓到');
-});
-
-test('the file on disk prints the line to copy; the served page a form carrying the session', () => {
-    global.window.STATION.serve = false;
-    const onDisk = V.todoSpot('x', 'docs/station.md', { root: 'R', id: 'I' });
-    assert.match(onDisk, /<code>- x — \[station\.md\]\(docs\/station\.md\)<\/code>/);
-    assert.doesNotMatch(onDisk, /data-todo|<textarea|送出/, 'the file on disk carries no form that could post');
-    global.window.STATION.serve = true;
-    const form = V.todoSpot('x', 'docs/station.md', { root: 'R', id: 'I' });
-    assert.match(form, /data-todo-root="R" data-todo-id="I"/);
-    assert.match(form, /data-todo>送出/);
-    assert.match(form, /<textarea class="tdbd" rows="5" spellcheck="false"><\/textarea>/);
-    assert.match(form, /body（有 todo 資料夾時必填，至少 200 字元/);
-    assert.match(onDisk, /todo\.js new/, 'the copy line names both modes');
-    global.window.STATION.serve = false;
-});
-
 test('POST /todo writes a clean line under Needs a decision, and refuses with the rule todo-check names @slow', async () => {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
@@ -89,9 +62,9 @@ test('POST /todo writes a clean line under Needs a decision, and refuses with th
         assert.deepEqual([plan.status, plan.text.startsWith('stale citation — docs/plans/p.md is filed as plan')], [400, true]);
         assert.equal(fs.readFileSync(file, 'utf8'), TODO, 'a refused line leaves the file as it was');
         const text = '〔station〕ffffffff 回合 3→4 context +20k：Read x';
-        const ok = await post({ text, link: 'docs/station.md' });
+        const ok = await post({ text: '  ' + text + '\n ', link: 'docs/station.md' });
         assert.equal(ok.status, 201);
-        const line = '- ' + V.todoEntry(text, 'docs/station.md');
+        const line = '- ' + text + ' — [station.md](docs/station.md)';
         assert.equal(ok.text.trim(), line);
         const lines = fs.readFileSync(file, 'utf8').split('\n');
         assert.equal(lines.indexOf(line), lines.indexOf('- a question — [station.md](docs/station.md)') + 1);

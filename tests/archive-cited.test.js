@@ -11,7 +11,6 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { rulesFor } = require('../lib/stages.js');
 const { KEYS } = require('../lib/profile.js');
-const { page, stringsLeft } = require('./station-module.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'archive.js');
 const DOCS_JSON = JSON.stringify({ buckets: [
@@ -104,15 +103,4 @@ test('the profile takes cited, and its page text says unset asks and false asks 
     const row = guide.split('\n').find((l) => l.startsWith('| `land.archivePlan`'));
     assert.match(row, /未設（先問）/);
     assert.match(row, /false 收尾時先問再封存/);
-});
-
-test('the settings step says false asks at land, and offers cited', () => {
-    const p = page(['settings-steps.js']);
-    const T = p.M['settings-steps.js'];
-    const step = JSON.parse(JSON.stringify(T.steps())).find((s) => s.id === 'archive');
-    const byId = Object.fromEntries(step.opts.map((o) => [o.o, o]));
-    assert.match(JSON.stringify(byId.false), /先留著，收尾再問封存/);
-    assert.doesNotMatch(JSON.stringify(step), /plans\//);
-    assert.deepEqual(byId.cited.w, { 'land.archivePlan': 'cited' });
-    assert.deepEqual(stringsLeft('settings-steps.js', JSON.parse(JSON.stringify(T.EN))), []);
 });

@@ -20,14 +20,13 @@ test('classesIn reads selectors only: not comments, strings, urls, numbers or at
     assert.deepEqual(classesIn(css).map((c) => [c.name, c.line]), [['a', 2], ['b', 3], ['c', 3], ['d', 3], ['e', 4]]);
 });
 
-test('on assets/station with the wizard rules put back, .wz is dead and split-bar is not', () => {
+test('on assets/station with the wizard rules put back, .wz is dead', () => {
     const dir = tmp('fankeel-css-dead-');
     fs.cpSync(ASSETS, path.join(dir, 'station'), { recursive: true });
     fs.appendFileSync(path.join(dir, 'station', 'station.css'), '\n.wz{display:grid}\n.wz .wz-scene{opacity:0}\n');
     const dead = scan([dir]).dead.map((d) => d.name);
     assert.ok(dead.includes('wz'), 'wz is not reported dead');
     assert.ok(dead.includes('wz-scene'), 'wz-scene is not reported dead');
-    for (const n of ['split', 'split-h', 'split-bar']) assert.ok(!dead.includes(n), n + ' is reported dead');
 });
 
 test('a class whose prefix is built in a string is maybe, not dead', () => {
