@@ -55,6 +55,11 @@
 // fast: true; --command still wins; a file that does not parse is refused.
 // --nightly runs the `nightly` tier for a CI schedule: no session, no record,
 // in --tree or else the working directory.
+// --fast also skips the tests named @docs (lib/suite.js skipDocs, suite-8):
+// they read the live docs tree, so another session's unfiled report turned
+// everyone's fast run red. --docs runs the `docs` tier of .fankeel/suite.json
+// the way --nightly runs its own — no session, no record — and land's whole
+// run still holds them.
 // --wait <sha> runs nothing: it blocks until this entry's record is at <sha>
 // (a hex prefix, or anything git rev-parse reads in the tree) and no suite.js
 // for this session holds the lock, then prints that record's line and exits 0
@@ -103,7 +108,6 @@ function waitLine(h, file, stuck, now = Date.now()) {
 }
 
 const DAILY = '.fankeel/suite.json daily';
-const NIGHTLY = '.fankeel/suite.json nightly';
 
 // Run fn under lib/suitelock.js's machine-wide lock — unless FANKEEL_SUITE_HELD
 // says the suite that spawned this one holds it — with the env and lock that
@@ -257,25 +261,30 @@ function waitForRun(values, root, data, tree) {
     }
 }
 
-// --nightly: the nightly tier of .fankeel/suite.json, for a CI schedule
-// (the nightly CI template under assets/ci/). It needs no session and writes no record —
-// land judges the daily tier — and runs in --tree, else the working directory.
+// --nightly and --docs: one tier of .fankeel/suite.json — nightly for a CI
+// schedule (the nightly CI template under assets/ci/), docs for the tests that
+// read the live docs tree (suite-8). It needs no session and writes no record —
+// land judges the whole run — and runs in --tree, else the working directory.
 // --command still wins over the file.
-function nightly(values) {
+function declaredOnly(values, tier) {
     if (values.tree !== undefined && typeof values.tree !== 'string') return { text: 'suite: --tree needs a directory.', ok: false };
     const tree = path.resolve(values.tree || process.cwd());
     if (!fs.existsSync(tree)) return { text: 'suite: --tree ' + values.tree + ' does not exist', ok: false };
     let decl = null;
     if (!values.command) {
         decl = suite.declared(tree);
-        if (!decl) return { text: 'suite: --nightly needs .fankeel/suite.json in ' + tree, ok: false };
+        if (!decl) return { text: 'suite: --' + tier + ' needs .fankeel/suite.json in ' + tree, ok: false };
         if (decl.error) return { text: 'suite: ' + decl.error, ok: false };
-        if (!decl.nightly.length) return { text: 'suite: .fankeel/suite.json has no nightly entries', ok: false };
+        if (!decl[tier].length) return { text: 'suite: .fankeel/suite.json has no ' + tier + ' entries', ok: false };
     }
-    const result = withLock({ tree, command: values.command || NIGHTLY }, (env, held) => (decl
-        ? suite.runDeclared(tree, 'nightly', decl.nightly, env, { lock: held })
+    const result = withLock({ tree, command: values.command || '.fankeel/suite.json ' + tier }, (env, held) => (decl
+        ? suite.runDeclared(tree, tier, decl[tier], env, { lock: held })
         : suite.runSuite(tree, values.command, env, { lock: held })));
-    return { text: lineOf(result) + ' (nightly: not recorded)', ok: result.ok };
+    return { text: lineOf(result) + ' (' + tier + ': not recorded)', ok: result.ok };
+}
+
+function nightly(values) {
+    return declaredOnly(values, 'nightly');
 }
 
 // On a red run, one line per live neighbour whose claims hold a path:line the
@@ -512,11 +521,12 @@ function taskCheck(values) {
 function main(argv) {
     const { values } = parseArgs({
         args: argv, strict: false,
-        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, 'no-release': { type: 'boolean' }, concurrency: { type: 'string' }, 'task-baseline': { type: 'boolean' }, task: { type: 'string' }, plan: { type: 'string' }, n: { type: 'string' } },
+        options: { session: { type: 'string' }, command: { type: 'string' }, root: { type: 'string' }, tree: { type: 'string' }, check: { type: 'boolean' }, wait: { type: 'string' }, baseline: { type: 'string' }, max: { type: 'string' }, fast: { type: 'boolean' }, coverage: { type: 'boolean' }, nightly: { type: 'boolean' }, docs: { type: 'boolean' }, 'no-release': { type: 'boolean' }, concurrency: { type: 'string' }, 'task-baseline': { type: 'boolean' }, task: { type: 'string' }, plan: { type: 'string' }, n: { type: 'string' } },
     });
     if (values['task-baseline']) return taskBaseline(values);
     if (values.task !== undefined) return taskCheck(values);
     if (values.nightly) return nightly(values);
+    if (values.docs) return declaredOnly(values, 'docs');
     if (!values.session) return { text: 'suite: --session <id> is required.', ok: false };
     if (values.tree !== undefined && typeof values.tree !== 'string') return { text: 'suite: --tree needs a directory.', ok: false };
     const root = registry.resolveRoot(values.root || undefined);
@@ -552,7 +562,7 @@ function main(argv) {
     const fast = typeof fastCmd === 'string';
     const found = values.command || fast || tiered ? null : suite.testCommand(tree);
     if (found && found.error) return { text: 'suite: ' + found.error + ' — fix it or pass --command "<cmd>".', ok: false };
-    const command = values.command || fastCmd || found;
+    const command = values.command || (fast ? suite.skipDocs(fastCmd) : null) || found;
     if (!command && !tiered) return { text: 'suite: no test command — package.json has no scripts.test; pass --command "<cmd>".', ok: false };
     if (values.concurrency !== undefined && typeof values.concurrency !== 'string') return { text: 'suite: --concurrency needs a number of workers or a share between 0 and 1.', ok: false };
     const workers = values.concurrency !== undefined ? suite.concurrencyFor(values.concurrency) : values.command ? null : suite.concurrencyDeclared(tree);
