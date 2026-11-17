@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/lib/answer.js';
 import type { Session } from '@/lib/model.js';
 import { hrefOf, parseRoute } from '@/lib/route';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { GatePage, answersOf, detailFrom, markLine } from './GatePage';
 
 vi.mock('@/components/Board', () => ({
@@ -355,5 +357,33 @@ describe('GatePage 報告與背景工作', () => {
     expect(report().getAttribute('data-state')).toBe('error');
     expect(report().textContent).toContain('讀不到報告：讀取中斷');
     expect(report().textContent).not.toContain('連不上 station serve');
+  });
+});
+
+describe('GatePage 窄螢幕與觸控', () => {
+  const css = readFileSync(resolve(__dirname, 'GatePage.css'), 'utf8');
+  it('lifts the sticky footer above the bottom tab bar below md', () => {
+    expect(css).toMatch(/@media \(max-width: 767px\) \{ \.gp-foot \{ inset-block-end: calc\(57px \+ env\(safe-area-inset-bottom\)\); \} \}/);
+  });
+  it('gives send, mic and undo a 44px touch height', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRec;
+    page();
+    expect(sendBtn()!.className).toContain('pointer-coarse:min-h-11');
+    expect(card().querySelector('[data-action="mic"]')!.className).toContain('pointer-coarse:min-h-11');
+    fireEvent.click(sendBtn()!);
+    await act(async () => { await Promise.resolve(); });
+    expect(card().querySelector('[data-action="undo"]')!.className).toContain('pointer-coarse:min-h-11');
+  });
+  it('points a failed report to the one above, not to the left', async () => {
+    page();
+    await flush();
+    expect(shells().textContent).toContain('原因寫在上面的報告');
+    expect(shells().textContent).not.toContain('左邊');
+  });
+  it('titles a stageless report without a stray space', async () => {
+    other = { status: 200, text: DETAIL({ gate: { error: 'none' }, shells: [] }) };
+    page();
+    await flush();
+    expect(report().querySelector('h2')!.textContent).toBe('這一站報告');
   });
 });

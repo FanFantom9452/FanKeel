@@ -28,6 +28,8 @@
 .gp-help { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); max-inline-size: 65ch; }
 .gp-mic[aria-pressed="true"] { color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
 .gp-foot { position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding-block-start: 16px; background: var(--card); box-shadow: 0 -8px 16px -12px color-mix(in oklch, var(--foreground) 18%, transparent); }
+/* Shell 的底部分頁列（md 以下顯示，min-h-14 + 1px 上框 + 安全區）蓋在 sticky 的頁尾上：頁尾要讓出它的高度。 */
+@media (max-width: 767px) { .gp-foot { inset-block-end: calc(57px + env(safe-area-inset-bottom)); } }
 .gp-attach { margin: 0; flex-basis: 100%; font-size: 13px; line-height: 1.6; }
 .gp-attach b { font-weight: 600; }
 .gp-refused { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid color-mix(in oklch, var(--destructive) 40%, transparent); font-size: 14px; }

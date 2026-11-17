@@ -122,7 +122,7 @@ const skeleton = (block: string, h: string) => (
 
 function GateReport({ got }: { got: DetailGot }) {
   const g = got.detail?.gate;
-  const title = <h2 id="rp-h" dir="auto" className="text-lg font-semibold">{(g?.stage || '這一站') + ' 報告'}</h2>;
+  const title = <h2 id="rp-h" dir="auto" className="text-lg font-semibold">{g?.stage ? g.stage + ' 報告' : '這一站報告'}</h2>;
   const retry = <Button variant="outline" data-action="retry" className="self-start pointer-coarse:min-h-11" onClick={got.retry}>重新讀取報告</Button>;
   if (got.loading && !got.detail) return skeleton('gate-report', 'h-24');
   if (got.failed || (g && g.error && g.error !== 'none')) {
@@ -181,7 +181,7 @@ function GateShells({ got, id, now }: { got: DetailGot; id: string; now: number 
         背景工作 <span className="text-muted-foreground tabular-nums">{(run ? run + ' 在跑 · ' : '') + (list.length - run) + ' 結束'}</span>
       </h2>
       {list.length === 0 ? (
-        <p className="gp-help">{got.failed ? '讀不到背景工作；原因寫在左邊的報告。' : '沒有背景工作。session 用 run_in_background 開的 shell 會列在這裡，連同 exit code。'}</p>
+        <p className="gp-help">{got.failed ? '讀不到背景工作；原因寫在上面的報告。' : '沒有背景工作。session 用 run_in_background 開的 shell 會列在這裡，連同 exit code。'}</p>
       ) : (
         <ul className="gp-ch-list">
           {list.slice(0, SHOWN).map((x) => {
@@ -393,7 +393,7 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
         <div className="flex items-start gap-4">
           <p id="gq-free-h" className="gp-help flex-1">沒選選項時這段就是答案；選了選項，這段附在它後面。標記節點時「標記：」那一行會自己更新。</p>
           {mic.ok && (
-            <Button type="button" variant="outline" data-action="mic" aria-pressed={mic.on} className="gp-mic" onClick={mic.toggle}>
+            <Button type="button" variant="outline" data-action="mic" aria-pressed={mic.on} className="gp-mic pointer-coarse:min-h-11" onClick={mic.toggle}>
               <Mic aria-hidden="true" />
               <span>{mic.on ? '錄音中，按一下停止' : '用講的'}</span>
             </Button>
@@ -406,7 +406,7 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
           {changes.length ? <>連同 <b className="tabular-nums">{changes.length}</b> 個白板改動一起送出</> : '白板沒有改動，只送出答案'}
         </p>
         <span className="text-xs text-muted-foreground">{single.length ? '1–' + Math.min(9, single.length) + ' 選擇 · ' : ''}Ctrl/⌘+Enter 送出</span>
-        <Button data-action="answer" aria-describedby="gq-attach" disabled={!answers} onClick={send} className="min-w-0 whitespace-normal">
+        <Button data-action="answer" aria-describedby="gq-attach" disabled={!answers} onClick={send} className="min-w-0 whitespace-normal pointer-coarse:min-h-11">
           {!answers ? '每一題選一個答案才能送出' : qs.length === 1 ? '送出「' + short + '」' : '送出 ' + qs.length + ' 個答案'}
         </Button>
       </footer>
@@ -481,7 +481,7 @@ function Sent({ phase, task, changes, left, onUndo }: { phase: Phase; task?: str
         {phase.kind === 'held' && left > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <span className="text-muted-foreground tabular-nums">{left} 秒內可以復原</span>
-            <Button variant="outline" data-action="undo" onClick={onUndo}>復原送出</Button>
+            <Button variant="outline" data-action="undo" className="pointer-coarse:min-h-11" onClick={onUndo}>復原送出</Button>
           </div>
         ) : phase.kind === 'held' ? (
           <p className="text-muted-foreground">已送出，收不回來：答案正在送給 session。</p>
