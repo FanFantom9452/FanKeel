@@ -97,14 +97,43 @@ test('an agent with no in-flight mark (a reader) leaves no line', () => {
 test('stops landing at the same moment are all kept', async () => {
   const root = project(true);
   const lib = path.join(__dirname, '..', 'lib', 'agentends.js');
-  const go = Date.now() + 400;
+  const gate = mkTmp('fankeel-agent-end-gate-');
+  const go = path.join(gate, 'go');
   const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
-  // Each child spins to the same instant, then writes its stop.
-  const code = (id) => 'const a=require(' + JSON.stringify(lib) + ');while(Date.now()<' + go + ');a.markEnded(' + JSON.stringify(root) + ',' + JSON.stringify(SESSION) + ',' + JSON.stringify(id) + ',Date.now())';
-  await Promise.all(ids.map((id) => new Promise((resolve, reject) => {
-    spawn(process.execPath, ['-e', code(id)], { stdio: 'inherit' }).on('exit', (c) => (c === 0 ? resolve() : reject(new Error(id + ' exited ' + c))));
-  })));
-  assert.deepEqual(Object.keys(readEnds(root, SESSION)).sort(), ids);
+  // A fence, not a clock: each child loads the lib, says it is ready, then
+  // polls for `go`. A start time 400 ms ahead was missed by every child a
+  // loaded machine took longer than that to start, and the stops no longer
+  // landed together. Both sides give up after 60 s.
+  const code = (id) => [
+    'const fs=require("node:fs");',
+    'const a=require(' + JSON.stringify(lib) + ');',
+    'fs.writeFileSync(' + JSON.stringify(path.join(gate, id)) + ',"");',
+    'const t=Date.now()+60000;',
+    'while(!fs.existsSync(' + JSON.stringify(go) + ')){if(Date.now()>t)process.exit(3);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,2);}',
+    'a.markEnded(' + JSON.stringify(root) + ',' + JSON.stringify(SESSION) + ',' + JSON.stringify(id) + ',Date.now());',
+  ].join('');
+  const exited = new Set();
+  // stderr is kept for the message: a throw out of markEnded (a rename
+  // lib/registry.js gave up on) and a stop the lock let slip (LOCK_MS in
+  // lib/agentends.js) are different causes, and only this tells them apart.
+  const runs = ids.map((id) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['-e', code(id)], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (c) => {
+      exited.add(id);
+      if (c === 0) resolve(); else reject(new Error(id + ' exited ' + c + ': ' + err.trim()));
+    });
+  }));
+  runs.forEach((p) => p.catch(() => {}));
+  const until = Date.now() + 60000;
+  while (!ids.every((id) => fs.existsSync(path.join(gate, id)))) {
+    if (exited.size || Date.now() > until) break;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  fs.writeFileSync(go, '');
+  await Promise.all(runs);
+  assert.deepEqual(Object.keys(readEnds(root, SESSION)).sort(), ids, 'a stop was dropped: the lock let two writers overlap (lib/agentends.js LOCK_MS)');
 });
 
 // 2026-11-04 (task-20261104T042157): a build close brain started the fast
