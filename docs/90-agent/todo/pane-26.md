@@ -11,4 +11,10 @@ state: ready
 
 要變成什麼：running 只計真正還活著的 agent，用「太久沒回報」的過期門檻，或在能設 end 的地方做存活檢查。每個 agent 那一列顯示已跑多久，很久沒回報的 agent 用不同標記區分。
 
-完成條件：在含有 end 為 null 的過期 agent 的測試中，running 數量與真正活著的 agent（如 ListAgents 所示）一致，過期的 agent 不被算成 running。
+修法（判決 docs/90-agent/judgements/2026-11-17-six-fixes-design.md，第 1 項 b）：
+- 病因是 lib/agentends.js:17 的 KEEP = 200：A 派了 362 個 agent，至少 162 個已結束的被擠出名單，又被算回 running。拿掉這個上限或改成依時間淘汰。
+- end 為 null、而且自己和所有子孫的 transcript 都超過門檻沒寫入的，標成「沒動靜」，不算 running。Pane 已經有每個檔的修改時間（hooks/pane.ts:465），不要每 250 毫秒讀 transcript 尾巴。
+- 門檻沿用 lib/handoff.js:879 的 11 分鐘（BUSY_MS），不要用 10 分鐘，也不要再造第三個數字。
+- 檔案：lib/agentends.js、hooks/pane-agents.ts、hooks/pane.ts、hooks/pane-status.ts、tests/pane-status.test.js、tests/pane-agents.test.js。不碰 station-ui（station 的數字走 lib/usage.js:278，是另一套）。
+
+完成條件：測試涵蓋超過 200 筆結束紀錄和過期 end-null 兩種情況；這兩種 agent 都不算 running，Pane 的 running 數和真正活著的 agent 一致。

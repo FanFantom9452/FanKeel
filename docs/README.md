@@ -1033,6 +1033,8 @@ is corrected by the next one, not by rewriting this.
 | 交棒後 land 的 merge：照「人 > profile > 交棒預答 > hook 預設」怎麼改 | [90-agent/judgements/2026-11-16-handover-profile-priority.md](90-agent/judgements/2026-11-16-handover-profile-priority.md) — *judged 2026-11-16, fable 5.2* |
 | 交棒任務併完、測過就清掉 worktree 與分支：清掉後怎麼保證還查得到 | [90-agent/judgements/2026-11-16-handover-cleanup-lookback.md](90-agent/judgements/2026-11-16-handover-cleanup-lookback.md) — *judged 2026-11-16, fable 5.2* |
 | Brief: plan 站的 planner → reviewer 為甚麼不串成 Workflow pipeline（深度評估） | [90-agent/judgements/2026-11-16-plan-planner-reviewer-workflow.md](90-agent/judgements/2026-11-16-plan-planner-reviewer-workflow.md) — *judged 2026-11-16, fable 5.2* |
+| 99 — 兩個 live session 的異狀，是 fankeel 機制造成的嗎？ | [90-agent/judgements/2026-11-17-two-live-sessions-cause.md](90-agent/judgements/2026-11-17-two-live-sessions-cause.md) — *judged 2026-11-17, fable 5.2* |
+| 100 — 六項修法的方向，各自對不對、先做哪些？ | [90-agent/judgements/2026-11-17-six-fixes-design.md](90-agent/judgements/2026-11-17-six-fixes-design.md) — *judged 2026-11-17, fable 5.2* |
 
 ## The five scanners
 
