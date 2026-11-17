@@ -1,0 +1,417 @@
+# 任務卡：TODO 全表盤點
+
+總耗時：23h43m　拆出任務：67 個
+
+## 要求
+
+把 TODO 全表盤點出的 18 條做完：station 整套搬到 React、Pane 吸收 Band，再加 16 條小修。
+
+## 決定
+
+- survey：Survey -> Design | fankeel : TODO 全表盤點，照「station 整套搬到 React、Pane 與 Band 定角色」進 design？ → Go to Design (Recommended)
+- plan：Plan -> Build | fankeel : TODO 全表盤點，照這 27 組、67 個 task 進 build 嗎？ → Go to Build — 交棒，之後全部走 Recommended (Recommended)
+- build：Build -> Verify | fankeel : TODO 全表盤點，快速套件 37 個失敗已分類，要進 Verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : TODO 全表盤點，三項退回都修好了，進 Verify 嗎？ → Go to Verify (Recommended)
+- build：Build -> Verify | fankeel : TODO 全表盤點，修好的測試與 Delete 清單可以交給 verify 嗎？ → Go to Verify (Recommended)
+- verify：Verify -> Build | fankeel : TODO 全表盤點，10 個 .ts 測試是本任務造成的，退回 build 嗎？ → Back to Build (Recommended)
+- verify：Verify -> Land | fankeel : TODO 全表盤點，帶著 26 個已歸因的紅進 Land 嗎？ → Go to Land (Recommended)
+- verify：Verify -> Land | fankeel : TODO 全表盤點，剩 21 個失敗都有歸屬，可以進 land 嗎？ → Go to Land (Recommended)
+
+## 各站
+
+| 站 | 日期 | 耗時 | 花費 | 報告 |
+|---|---|---|---|---|
+| survey | 2026-11-17 | 19m | 36k tok | [survey.md](survey.md) |
+| design | 2026-11-17 | 1h54m | — | [design.md](design.md) |
+| plan | 2026-11-17 | 1h35m | 37k tok | [plan.md](plan.md) |
+| build | 2026-11-17 | 11h13m | — | [build.md](build.md) |
+| verify | 2026-11-17 | 11m | — | [verify.md](verify.md) |
+| build | 2026-11-17 | 37m | — | [build-2.md](build-2.md) |
+| verify | 2026-11-17 | 8m | — | [verify-2.md](verify-2.md) |
+| land | 2026-11-17 | 6h7m | 99k tok | [land.md](land.md) |
+| build | 2026-11-17 | 33m | — | [build-3.md](build-3.md) |
+| verify | 2026-11-17 | 8m | — | [verify-3.md](verify-3.md) |
+| land | 2026-11-17 | 58m | — | [land-2.md](land-2.md) |
+
+收尾距離：領先 0、落後 0、沒推 2335
+
+## 攔截
+
+- 共 266 次
+- budget other：155 次
+- guard read-only-agent：39 次
+- guard delete：33 次
+- stop idle-stage：11 次
+- gate preanswer：6 次
+- guard launch：5 次
+- guard one-await：4 次
+- guard controlled-stage：3 次
+- guard push：3 次
+- guard rules：2 次
+- gate away-unanswered：1 次
+- gate handover：1 次
+- gate handover-deletes：1 次
+- guard merge：1 次
+- wrap-up away-wrap-up：1 次
+
+## Commit
+
+- `699bbe5ba` docs: task-20261116T163417 plan — station React index and 27 group plans, 67 tasks
+- `c27819601` feat: station-ui route and fetch helpers, vitest takes .test.ts
+- `76a2253fe` feat: pane-status.ts defines the shared names, clash is a warning
+- `39896b4cb` fix: todo-check fails on a workspace root whose TODO lives in a sub-repo
+- `1ab2bb74e` fix: todo.js new refuses bare paths in title and description
+- `bc8e9a7ba` fix: later notes keep 500 characters and mark a cut with an ellipsis
+- `d7548e544` fix: same-second build dirs and per-plan commit file names
+- `5e3fc7921` feat: station shell side nav follows the mockup, PAGES use #/ links
+- `77b5e24fd` feat: station home shows only the gates waiting for an answer
+- `1ce9d4803` feat: pane overview carries the eight band fields
+- `8e6b38851` fix: a handed-back agent ends its await and is not refused the next
+- `0bc1291c5` fix: review findings on the shell, overview and await tasks
+- `c81b29f36` fix: station home and shell follow the mockup after render review
+- `03a198c81` fix: home head keeps its counts and filter, shell footer reads STATION
+- `03254c667` fix: station header and cards shrink under stress, 412 head stacks
+- `16e4eed85` fix: waiting card drops dead fields, held toast wraps its undo button
+- `8a4f14362` feat(station-ui): Detail type and the rows of the session tabs
+- `ab94f898c` feat(station-ui): Session page head and in-page gate card
+- `7b612060d` feat(station-ui): live.ts grouping, ages, route and accounts
+- `825eaa85f` feat(station-ui): sessions.ts periods, filters, sort, pages, compare
+- `e3279a011` fix(gate): mark answers the gate took itself (answered-by-1)
+- `51789e19d` fix(guard): approved deletion survives leading cd links (guard-delete-1)
+- `d3f04bdb1` feat(tune): tray drags, keeps its spot, @ mentions elements (tune-10)
+- `8aea1141d` feat(pane): overview draws gate and limits, band drawings removed
+- `8a1317fec` fix: detail tabs agree on stage cents, no 等了 null, money is usd
+- `c85339acf` fix: session page scopes answers by id, adds loading and error states, 44px touch
+- `58f18f598` test: live accounts keep unknown last, byGate and formatters asserted
+- `9cfb940a9` fix: sessions mid filter keeps a routed session with no stage, tests for spend and compare
+- `634c30838` feat(profile): stage.model.<stage> names the stage agent's model (model-7)
+- `95813489c` fix(land): stage agent's land gate waits on task.js land
+- `9a261889d` feat(pane): Pane fills the overview's gate and limits, Band not drawn
+- `c50fa7742` fix: agent usd of zero draws Missing, fieldset attribute space
+- `d8725b4af` feat(station-ui): timeline and cost tabs of the session page
+- `3bfc0b206` feat(station-ui): Live page with four sections, folds, accounts and paging
+- `9fdafd538` feat(station-ui): Sessions page with periods, filters, list and paging
+- `e3a18acf0` fix(gate): a refused ask keeps the gate's earlier answer marked (answered-by-1)
+- `5ce39390e` feat(pane): delete pane-band.ts and its tests, users.md names the Pane
+- `6d62f14cb` docs: review comment and citation fixes for guard, tune overlay, stage model key
+- `fa08ce2ea` feat(station-ui): dispatch and talk tabs of the session page
+- `1ec00dae7` feat(station-ui): Live clear and force clear over the JSON endpoint
+- `c8cd8ed78` feat(station-ui): Sessions compare tray of up to three
+- `02ee69916` test(pane): the English awaySegs strings are tested again
+- `7326a036f` docs: the Pane overview replaces the Band in guide prose and comments
+- `a26bf2d65` fix: session tabs match the mockup, act turns and steps drawn, estimated marks
+- `ddd26feaf` fix: live counts never draw 0 before a read, jump opens its target, force only after not cleared
+- `ea022f568` fix: sessions empty cell and unpriced period, 412 list scroll, compared set within ticks
+- `10b6394ba` feat(station-ui): session page tabs, task card, intercepts and Pane aside
+- `9901c7f03` fix: session page talk errors, Pane reasons, tab counts, per-id busy
+- `42bcbabd9` fix: live jump to a hidden unregistered row clears the account pick
+- `eeac57ebd` feat(station-ui): list page — groups, filters, compare tray, clear with 8 s undo
+- `4a4a6c5b4` feat(station-ui): spend page — range, kpi, chart, tables, quota, rename
+- `57497ecd0` feat(station-ui): projects page, project page and TODO panel
+- `e95d46af2` feat(station-ui): palette docs group and prose editor
+- `bab1a2311` feat(station-ui): docs page with search, reader and health tab
+- `5d56a6808` feat(station-ui): weekly page with report viewer and reply editor
+- `57c5feec7` feat(station-ui): profile setup — ten questions, changes and one write
+- `9e7dc4d3f` feat(station-ui): settings page — phone, pairing, peers, hold time, language
+- `9a8f8904e` feat(station-ui): mobile media — photo upload, voice and QR scan
+- `2960c4279` feat(station-ui): mobile page — home, overview, composer and pairing
+- `a39d7cbf0` feat(station-ui): board data layer — change rows, batches, zoom and endpoints
+- `aa2aa1414` feat(station-ui): gate board — pane, toolbar, menus and editing
+- `9e4a403cf` feat(station-ui): gate page — answer card, held send, mic, stage report and shells
+- `05944554a` docs(todo): Pane agent 計數卡住的 agent 一直算 running
+- `09b6b1e95` fix(station-ui): live wait rows stack to cards at 412 and headers align
+- `9fe1e0feb` fix(station-ui): sessions compare label states the real tick count
+- `0121a7970` fix(station-ui): session tab row scrolls, timeline stacks at 412, cost shows $0.00
+- `2a82d368b` fix(station-ui): empty spend chart message plate, projects stack at 520px
+- `8507ccbec` fix(station-ui): docs header counts the searched projects
+- `10badbc26` fix(station-ui): profile setup fits 412 with nowrap name, chip strip, shrinkable grid
+- `eccdc5213` fix(station-ui): phone page shows three gate cards then 再顯示 N 張
+- `c44bfbc14` fix(station-ui): timeline cells spaced, tab row wraps at 412, Pane after tabs
+- `e2b3ce448` fix(station-ui): compare table scrolls at 412 and has a labelled first header
+- `88c748ac3` fix(station-ui): weekly report title keeps a basis so it does not collapse at 412
+- `5f7405f00` fix(station-ui): phone dark radios, scan view covers the viewport, countdown in minutes
+- `a1bc8d037` fix(station-ui): gate page foot clears the bottom nav, 44px buttons, wording
+- `2552efd61` fix(station-ui): board toolbar chevron, zoom row at 412 and 44px touch height
+- `8c92990c6` test(fixtures): focus station --rich adds transcripts and weekly reports
+- `49441c4f9` feat(station-ui): App picks the page from the hash, /m draws Mobile, home shows waiting only
+- `7c9fafed6` feat(station-ui): every flow reachable from App, home head counts, bundle test lists the flows
+- `80c21f542` fix(render): render targets name the v2 sources
+- `72a536e5f` docs(reference): repoint the first half of the station page, gate layout and UI guide to v2
+- `850ed99dd` docs(reference): second half of the station page, improvement brief and subagents drop old-page citations
+- `f0354b7b7` feat(station): serve v2 on / and /m, JSON clear, weekly report without the old injection
+- `bcf54f834` feat(station): write() emits station v2; the old shell's names go
+- `a4adbd0c1` fix(station): cutover review fixes - service worker activate test, emitted bound, comments
+- `ecbb6ec24` fix(station): served weekly report drops its questions block
+- `507897fde` docs(station): cutover decision page; mixed tests drop old-page blocks
+- `45a61581c` docs: quota-4 stage-agent spend medians measured
+- `a7e4d6ca7` docs: profile-4 closing note, profile-5 filed for the key-to-rule table
+- `57d737833` docs: test-19 idle-machine check recorded, machine not idle
+- `6f10a4e89` docs: docs/ page count is thirty-eight, lifetime table names app.js and app.css
+- `639d0237a` fix(test): node --test no longer picks up vitest .test.ts
+- `3e331226f` fix(station-ui): phone take-over button, refused send keeps the draft
+- `58c68342b` fix(station-ui): refusal text true for every state, m-attach render page
+- `b85eff6b1` docs(todo): Pane Agents 畫面打不開、樹不能逐層收合
+- `3481d62e5` fix(test): explicit tests glob instead of --no-experimental-strip-types
+- `9a3a33446` fix(test): retarget tests off the retired station pages
+- `b5b3b1020` fix(test): flow 1 waits out the hold instead of a text that goes away
+
+## 檔案
+
+- .fankeel/
+  - `.gitignore`
+  - `render.json`
+  - verify/
+    - `station.md`
+- assets/
+  - tune/
+    - `overlay.js`
+- docs/
+  - 01-guide/
+    - `profile.md`
+    - `station.md`
+    - `tailscale-setup.md`
+  - 02-architecture/
+    - `layout.md`
+    - `users.md`
+  - 03-decisions/
+    - `2026-11-17-station-react-cutover.md`
+  - 90-agent/
+    - plans/
+      - `2026-11-17-station-react-a-shell.md`
+      - `2026-11-17-station-react-b1-session.md`
+      - `2026-11-17-station-react-b2-session-tabs.md`
+      - `2026-11-17-station-react-c-live.md`
+      - `2026-11-17-station-react-d-sessions.md`
+      - `2026-11-17-station-react-e-list.md`
+      - `2026-11-17-station-react-f-spend.md`
+      - `2026-11-17-station-react-g-projects.md`
+      - `2026-11-17-station-react-h-docs.md`
+      - `2026-11-17-station-react-h1-palette.md`
+      - `2026-11-17-station-react-i-weekly.md`
+      - `2026-11-17-station-react-index.md`
+      - `2026-11-17-station-react-j-settings.md`
+      - `2026-11-17-station-react-j2-profile-setup.md`
+      - `2026-11-17-station-react-k1-mobile.md`
+      - `2026-11-17-station-react-k2-mobile-media.md`
+      - `2026-11-17-station-react-l1-gate.md`
+      - `2026-11-17-station-react-l2-board.md`
+      - `2026-11-17-station-react-p1-pane-overview.md`
+      - `2026-11-17-station-react-p2-band.md`
+      - `2026-11-17-station-react-s1-handoff.md`
+      - `2026-11-17-station-react-s2-rules.md`
+      - `2026-11-17-station-react-s3-todo.md`
+      - `2026-11-17-station-react-s4-guard-tune.md`
+      - `2026-11-17-station-react-s5-measure.md`
+      - `2026-11-17-station-react-w-wire.md`
+      - `2026-11-17-station-react-x-cutover.md`
+      - `2026-11-17-station-react-y-docs-refs.md`
+    - reference/
+      - `documents.md`
+      - `gate-layout.md`
+      - `improvement-brief.md`
+      - `registry.md`
+      - `station.md`
+      - `subagents.md`
+      - `ui-guide.md`
+    - todo/
+      - `pane-26.md`
+      - `pane-27.md`
+      - `pane-28.md`
+      - `profile-4.md`
+      - `profile-5.md`
+      - `quota-4.md`
+      - `test-19.md`
+  - `README.md`
+- hooks/
+  - `gate.js`
+  - `guard.js`
+  - `pane-band.ts`
+  - `pane-bar.ts`
+  - `pane-lang.ts`
+  - `pane-status.ts`
+  - `pane-svg.ts`
+  - `pane.ts`
+- lib/
+  - `guard.js`
+  - `handoff.js`
+  - `mobile.js`
+  - `overview-fields.json`
+  - `profile.js`
+  - `registry.js`
+  - `render.js`
+  - `serve.js`
+  - `stages.js`
+  - `station.js`
+  - `suite.js`
+  - `weekly-reply.js`
+- `package.json`
+- scripts/
+  - `await.js`
+  - `station.js`
+  - `task.js`
+  - `todo-check.js`
+  - `todo.js`
+- skills/
+  - fankeel-land/
+    - `SKILL.md`
+- station-ui/
+  - src/
+    - `App.test.tsx`
+    - `App.tsx`
+    - components/
+      - `Board.css`
+      - `Board.test.tsx`
+      - `Board.tsx`
+      - `Docs.css`
+      - `Docs.test.tsx`
+      - `Docs.tsx`
+      - `GateDrawer.test.tsx`
+      - `GateDrawer.tsx`
+      - `GatePage.css`
+      - `GatePage.test.tsx`
+      - `GatePage.tsx`
+      - `Home.test.tsx`
+      - `Home.tsx`
+      - `List.css`
+      - `List.test.tsx`
+      - `List.tsx`
+      - `Live.css`
+      - `Live.test.tsx`
+      - `Live.tsx`
+      - `Mobile.css`
+      - `Mobile.test.tsx`
+      - `Mobile.tsx`
+      - `MobileMedia.test.tsx`
+      - `MobileMedia.tsx`
+      - `Palette.test.tsx`
+      - `Palette.tsx`
+      - `ProfileSetup.test.tsx`
+      - `ProfileSetup.tsx`
+      - `Project.test.tsx`
+      - `Project.tsx`
+      - `Projects.css`
+      - `Projects.test.tsx`
+      - `Projects.tsx`
+      - `Prose.test.tsx`
+      - `Prose.tsx`
+      - `Session.css`
+      - `Session.test.tsx`
+      - `Session.tsx`
+      - `SessionTabs.css`
+      - `SessionTabs.test.tsx`
+      - `SessionTabs.tsx`
+      - `Sessions.css`
+      - `Sessions.test.tsx`
+      - `Sessions.tsx`
+      - `Settings.css`
+      - `Settings.test.tsx`
+      - `Settings.tsx`
+      - `Shell.test.tsx`
+      - `Shell.tsx`
+      - `Spend.css`
+      - `Spend.test.tsx`
+      - `Spend.tsx`
+      - `TodoPanel.test.tsx`
+      - `TodoPanel.tsx`
+      - `Weekly.css`
+      - `Weekly.test.tsx`
+      - `Weekly.tsx`
+    - `index.css`
+    - lib/
+      - `board.test.ts`
+      - `board.ts`
+      - `detail.test.ts`
+      - `detail.ts`
+      - `fetch.test.ts`
+      - `fetch.ts`
+      - `live.test.ts`
+      - `live.ts`
+      - `model.js`
+      - `palette.js`
+      - `profile-setup.test.ts`
+      - `profile-setup.ts`
+      - `route.test.ts`
+      - `route.ts`
+      - `scan.test.ts`
+      - `scan.ts`
+      - `sessions.test.ts`
+      - `sessions.ts`
+      - `settings.test.ts`
+      - `settings.ts`
+      - `spend.test.ts`
+      - `spend.ts`
+  - `vite.config.ts`
+- tests/
+  - `account-record.test.js`
+  - `archive-cited.test.js`
+  - `await-handed-back.test.js`
+  - `away-minutes.test.js`
+  - `band-0108.test.js`
+  - `brief.test.js`
+  - `css-dead.test.js`
+  - `docs-health-flows.test.js`
+  - `erd-neighbours.test.js`
+  - fixtures/
+    - `focus-station.js`
+    - `mobile-station.js`
+  - `gate-handover-mark.test.js`
+  - `gate-layout-doc.test.js`
+  - `gate-redline.test.js`
+  - `guard-delete-cd.test.js`
+  - `handoff-commit-stem.test.js`
+  - `handoff-dir-unique.test.js`
+  - helpers/
+    - `station-flow.js`
+  - `later-note-intact.test.js`
+  - `mobile-data.test.js`
+  - `mobile-diagrams.test.js`
+  - `mobile-model.test.js`
+  - `mod.test.js`
+  - `notify-gone-remote.test.js`
+  - `overview-parity.test.js`
+  - `pane-band.test.js`
+  - `pane-state.test.js`
+  - `pane-status.test.js`
+  - `pane-stopped.test.js`
+  - `pane-svg.test.js`
+  - `pane.test.js`
+  - `plantasks-lint-cap.test.js`
+  - `registry-later.test.js`
+  - `render-gate-plain.test.js`
+  - `render-json-cells.test.js`
+  - `render-json-repo.test.js`
+  - `serve-fingerprint.test.js`
+  - `stage-model-key.test.js`
+  - `station-answer.test.js`
+  - `station-breathe.test.js`
+  - `station-detail.test.js`
+  - `station-doc.test.js`
+  - `station-flow-expect.test.js`
+  - `station-focus-module.test.js`
+  - `station-focus-page.test.js`
+  - `station-focus-route.test.js`
+  - `station-focus.test.js`
+  - `station-mobile-route.test.js`
+  - `station-post.test.js`
+  - `station-remote.test.js`
+  - `station-root.test.js`
+  - `station-serve.test.js`
+  - `station-stale.test.js`
+  - `station-todo.test.js`
+  - `station-v2-bundle.test.js`
+  - `station-v2-model.test.js`
+  - `station-v2-palette.test.js`
+  - `station-v2-serve.test.js`
+  - `station-v2-stale.test.js`
+  - `station-weekly-reply.test.js`
+  - `station-weekly-route.test.js`
+  - `station.test.js`
+  - `suite-retry.test.js`
+  - `suite.test.js`
+  - `task-land-stay.test.js`
+  - `test-timeout.test.js`
+  - `todo-check-subrepo.test.js`
+  - `todo-new-barepath.test.js`
+  - `tune-overlay-drag.test.js`
+  - `ui-guide-page.test.js`
+  - `worktree-land-order.test.js`
