@@ -792,6 +792,19 @@ describe('Mobile — Composer and pairing', () => {
     await act(async () => {});
     expect(attachBtn()).toBeNull();
   });
+  it('the attach button shows for an unattached background session and not for a holding or idle one', async () => {
+    const rows = [row('bg000001', '背景任務', 'background'), row('hold0001', '等待任務', 'holding'), row('idle0001', '閒置任務', 'idle')];
+    stub({ '/station/mobile.json': json(model({ tasks: rows })), '/station/phone.json': json({ ...PHONE, attached: false }) });
+    mount();
+    await screen.findByRole('button', { name: '送出下一句' });
+    const pick = async (name: RegExp) => { fireEvent.click(await inSessions().findByRole('button', { name })); await act(async () => {}); };
+    await pick(/背景任務/);
+    expect(attachBtn()).not.toBeNull();
+    await pick(/等待任務/);
+    expect(attachBtn()).toBeNull();
+    await pick(/閒置任務/);
+    expect(attachBtn()).toBeNull();
+  });
   it('接上這個 session posts /phone/attach with root, id and nonce, then re-reads so the button goes; a refusal is told', async () => {
     let attached = false;
     let ok = false;

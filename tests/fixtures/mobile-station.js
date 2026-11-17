@@ -26,6 +26,8 @@ const profile = require('../../lib/profile.js');
 const { serve } = require('../../scripts/station.js');
 const station = require('../../lib/station.js');
 const mobile = require('../../lib/mobile.js');
+const registry = require('../../lib/registry.js');
+const phone = require('../../lib/phone.js');
 
 const argPort = process.argv.indexOf('--port');
 const EMPTY_ASK = process.argv.includes('--empty-ask');
@@ -106,8 +108,14 @@ async function peerSend(o) {
 function seed(cfg) {
     fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
     fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
-    // An empty roots.json: no first-run drive scan, and no real registry on the page.
-    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), '{}\n');
+    // One local project with one running session the phone has not attached (render.json m-attach): the last
+    // chat line is the desktop's, so lib/phone.js stateOf reads it as running, and /station/phone.json answers 200.
+    const ws = path.join(path.dirname(cfg), 'ws');
+    registry.ensureLayout(ws);
+    registry.writeSession(ws, 'a77ac400', { active: true, task: '本機任務：手機尚未接手', stage: 'build', route: ['survey', 'build', 'verify'], claims: [], started: new Date(min(20)).toISOString(), updated: new Date().toISOString(), configDir: cfg });
+    phone.append(ws, 'a77ac400', { role: 'desktop', text: '跑一次測試', at: min(1) });
+    // roots.json lists only that project: no first-run drive scan, and no real registry on the page.
+    fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(ws)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
     if (!profile.write(profile.machineFile(cfg), 'station.accounts', ACCT_A.slice(0, 8) + '=研究室共用帳號-第一組').ok) throw new Error('station.accounts not written');
     // This config dir's signed-in account, the one every office row runs under.
@@ -118,6 +126,7 @@ function seed(cfg) {
         { sessionId: 'office-desk-1', cwd: 'Z:\\fake\\VoiceLedger', entrypoint: 'claude-desktop', name: '記帳語音輸入的錯字', status: 'busy', bridgeSessionId: 'bridge-1', startedAt: min(15) },
         { sessionId: 'office-cli-1', cwd: 'Z:\\fake\\scratch', entrypoint: 'cli', name: '', status: 'idle', startedAt: min(90) },
         { sessionId: 'office-cli-2', cwd: 'Z:\\fake\\site', entrypoint: 'cli', name: '部落格 RSS 修正', status: 'busy', startedAt: min(8) },
+        { sessionId: 'a77ac400', cwd: ws, entrypoint: 'cli', name: '', status: 'busy', startedAt: min(20) },
     ];
     live.forEach((s, i) => fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify(Object.assign({ pid: process.pid }, s))));
     fs.writeFileSync(path.join(cfg, 'fankeel', 'rc-seen.json'), JSON.stringify({ sessions: [{ id: 'office-rc-old', kind: 'unreg', name: '整理照片', cwd: 'Z:\\fake\\photos', entrypoint: 'claude-desktop', task: '', last: min(180), accountId: ACCT_A }] }));

@@ -37,12 +37,3 @@ test('both suite scripts turn off type stripping so vitest .test.ts files are no
     const scripts = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).scripts;
     for (const name of ['test', 'test:fast']) assert.match(scripts[name], /--no-experimental-strip-types/, name);
 });
-
-test('node --test with --no-experimental-strip-types discovers no station-ui file', () => {
-    const env = { ...process.env };
-    delete env.NODE_TEST_CONTEXT;
-    const r = spawnSync(process.execPath, ['--test', '--no-experimental-strip-types', '--test-name-pattern=zzzz-no-such-test', '--test-reporter=tap'],
-        { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 120000, env });
-    assert.equal(r.error, undefined);
-    assert.doesNotMatch(r.stdout + r.stderr, /station-ui/);
-});

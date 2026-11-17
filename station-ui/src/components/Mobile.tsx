@@ -298,7 +298,7 @@ export { codeIn };
 export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '手機');
 const SAY: Record<string, string> = {
   'the message is empty': '訊息是空的，所以沒送出。打幾個字再送。',
-  'the phone has not attached this session': '這支手機還沒接手這個 session，所以沒送出。按上面的「接上這個 session」，這回合結束後再送。',
+  'the phone has not attached this session': '這支手機還沒接手這個 session，所以沒送出。按上面的「接上這個 session」（有的話）；沒有這個鈕的 session 要先在電腦上交出來。',
   'a message is already waiting for this turn to end': '上一則還在等這一輪結束才會送進去，所以這則沒收下。等它送進去再送，不用重按。',
   'no such session': '測站找不到這個 session（可能已結束），所以沒送出。回清單重新選一個。',
 };
