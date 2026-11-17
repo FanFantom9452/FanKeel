@@ -39,7 +39,6 @@ type Seen = {
   context: Context | null
   limits: Limit[]
   plan: PlanInfo | null
-  // Whether Remote Control is connected, from Claude Code's own session file.
   // Whether Remote Control is connected, from Claude Code's own session file; null where that cannot be read (remoteOf).
   remote: boolean | null
   // What probeOf read, or null while FANKEEL_PANE_PROBE is unset.

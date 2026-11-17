@@ -12,14 +12,22 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
 
 - Framework and components: the station is built from `station-ui/` (React 19.3.1, Vite 8.3.8, Tailwind 4.3.5, Radix, cmdk, Sonner and Vaul, all `devDependencies` of `station-ui/package.json`) into `assets/station-v2/` by `npm run build` there; nothing under `station-ui/` ships, and the root `package.json` has no `dependencies`. The plain HTML, CSS and JavaScript pages that came before it leave in the 2026-11-17 cutover; until then they still answer `/`, and the React station is at `/v2`.
 - Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — the top bar (brand, search, language, appearance, the bell with the gates waiting) and the side nav; the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`).
-- Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop, with six tabs on Desktop (`TABS` in `hooks/pane-status.ts`), each opening with the one question it answers: overview (does this session need me now), agents (who is running, for how long, who sent whom), shell (which background commands still run and how they ended), tasks (what is left on the plan), notes (what was written down), spend (where the money went). The pills carry their counts and never truncate. Since 2026-11-17 it is the mod's only drawing.
+- Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop.
+  Desktop has six tabs (`TABS` in `hooks/pane-status.ts`), each opening with the one question it answers.
+  Overview asks does this session need me now, and agents asks who is running, for how long, who sent whom.
+  Shell asks which background commands still run and how they ended, and tasks asks what is left on the plan.
+  Notes asks what was written down, and spend asks where the money went.
+  The pills carry their counts and never truncate.
+  Since 2026-11-17 it is the mod's only drawing.
   The two rows above the prompt (the Band) are no longer drawn.
   What they held is in the Pane's overview, in the order of `lib/overview-fields.json`.
   That order is the gate with its seconds left, the files another session also holds, and away.
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The foot is one status bar: the model with its effort, the Remote Control chip (已連線 / 未連線 / 不明 where the session file cannot be read), the version, and the station and language buttons.
+  The foot is one status bar.
+  It holds the model with its effort and the Remote Control chip (已連線 / 未連線 / 不明 where the session file cannot be read).
+  It also holds the version, and the station and language buttons.
   Remote Control and the mobile app draw no mod (`PLACES` in `hooks/pane.ts`); there the phone page `/m` shows the same overview fields.
 
 ## Roles
