@@ -3,3 +3,13 @@
 /* 兩半都是 pre：不換行又會收掉空白的寫法，會吞掉頭尾接縫上的空格（mockup.html .sd-mid-h、.sd-mid-t）。 */
 .st-mid-h { flex: 0 1 auto; min-inline-size: 1em; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .st-mid-t { flex-shrink: 0; white-space: pre; }
+/* 經過表五欄在 412 寬會擠到邊：640 以下每列疊成兩行，時間／stage／耗時／花費一行，事件獨占下一行；欄名由每格自己的內容說明，表頭收成只給讀屏。 */
+@media (max-width: 640px) {
+  .st-tl, .st-tl tbody { display: block; }
+  .st-tl-head { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .st-tl tbody tr:not([data-state='empty']) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline; column-gap: 12px; padding-block: 8px; }
+  .st-tl tbody tr:not([data-state='empty']) td { padding: 0; width: auto; }
+  .st-tl .st-tl-text { grid-row: 2; grid-column: 1 / -1; max-inline-size: none; padding-block-start: 4px; }
+  .st-tl .st-tl-took { grid-column: 3; padding-inline-start: 0; }
+  .st-tl .st-tl-usd { grid-column: 4; padding-inline-start: 0; }
+}

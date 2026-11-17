@@ -125,6 +125,11 @@ describe('SessionCost', () => {
     expect(container.querySelector('tfoot')).toBeNull();
     expect(container.textContent).toContain('價目表不認得：claude-new-9');
   });
+  it('with no usage at all the figure reads $0.00 as text, not a bare dash', () => {
+    const { container } = render(<SessionCost detail={blankDetail('s1')} />);
+    expect(container.querySelector('[data-total]')?.textContent).toBe('$0.00');
+    expect(container.querySelector('[data-total] [aria-label="沒有資料"]')).toBeNull();
+  });
   it('an estimated figure says so, and usage before the first stage is named and sorted first', () => {
     const d: Detail = { ...priced(), days: [day('survey', 'main', 1), { ...day('x', 'main', 0.5), stage: null, estimated: true }] };
     const { container } = render(<SessionCost detail={d} />);
@@ -145,6 +150,12 @@ describe('SessionTabs.css', () => {
     expect(CSS).not.toMatch(/nowrap/);
     expect(CSS).toMatch(/\.st-mid-h\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*pre[;\s]/);
     expect(CSS).toMatch(/\.st-mid-t\s*\{[^}]*flex-shrink:\s*0[^}]*white-space:\s*pre[;\s]/);
+  });
+  it('below 640px the timeline rows stack, the event on its own line', () => {
+    expect(CSS).toMatch(/@media \(max-width: 640px\)[\s\S]*\.st-tl tbody tr:not\(\[data-state='empty'\]\)\s*\{[^}]*display:\s*grid/);
+    expect(CSS).toMatch(/\.st-tl \.st-tl-text\s*\{[^}]*grid-column:\s*1 \/ -1/);
+    const { container } = render(<SessionTimeline detail={blankDetail('s1')} now={0} />);
+    expect(container.querySelector('table.st-tl')).not.toBeNull();
   });
 });
 

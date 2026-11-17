@@ -453,4 +453,9 @@ describe('Session tab styles', () => {
     expect(rule(".sd-tab[aria-selected='true']")).toMatch(/border-block-end-color:\s*var\(--primary\)/);
     expect(css).toMatch(/@media \(pointer: coarse\) \{ \.sd-tab \{ min-block-size: 44px; \} \}/);
   });
+  it('the tab row stays one line and scrolls sideways instead of wrapping', () => {
+    expect(rule('.sd-tablist')).toMatch(/flex-wrap:\s*nowrap/);
+    expect(rule('.sd-tablist')).toMatch(/overflow-x:\s*auto/);
+    expect(rule('.sd-tab')).toMatch(/flex-shrink:\s*0/);
+  });
 });
