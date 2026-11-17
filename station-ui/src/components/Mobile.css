@@ -52,6 +52,7 @@
 :is(.m-phone, .m-sheet) .sd-opts { gap: 0; border-block: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt { display: flex; align-items: flex-start; gap: 16px; padding: 8px; min-block-size: 44px; border: 0; border-radius: 0; cursor: pointer; }
 :is(.m-phone, .m-sheet) .sd-opt + .sd-opt { border-block-start: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt:has(input:checked) { background: var(--muted); border-color: var(--border); }
 :is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
+:root.dark :is(.m-phone, .m-sheet) { color-scheme: dark; }
 :is(.m-phone, .m-sheet) .sd-opt input { margin: 4px 0 0; inline-size: 20px; block-size: 20px; accent-color: var(--primary); flex-shrink: 0; }
 :is(.m-phone, .m-sheet) .sd-opt-body { gap: 4px; } :is(.m-phone, .m-sheet) .sd-opt-label, :is(.m-phone, .m-sheet) .sd-opt-desc { overflow-wrap: anywhere; }
 :is(.m-phone, .m-sheet) .sd-opt-label, .m-row-name { font-weight: 500; }

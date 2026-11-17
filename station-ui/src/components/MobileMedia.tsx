@@ -264,7 +264,7 @@ export function ScanQr(props: { onCode(text: string): void; onCancel(): void }) 
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-black text-white" data-block="m-pair-camera">
+    <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-black text-white" data-block="m-pair-camera">
       <button type="button" className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white" data-action="focus" aria-label={FOCUS} onClick={focus}>
         <video ref={video} className="size-full object-cover" playsInline muted />
       </button>

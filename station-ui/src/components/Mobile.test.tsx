@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { HOLD_MS } from '@/lib/answer.js';
 import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, codeIn, deviceName, durOf, kilo, leftOf, paceOf, sayRefusal, tabOf } from './Mobile';
+import { FIELDS, Mobile, answersOf, clashOf, codeIn, deviceName, durOf, kilo, leftOf, leftWords, paceOf, sayRefusal, tabOf } from './Mobile';
 
 // K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
 vi.mock('@/components/MobileMedia', async () => {
@@ -85,6 +85,13 @@ describe('Mobile helpers', () => {
 });
 
 describe('Mobile — F10 手機回 gate', () => {
+  it('the answer-window countdown reads seconds below 100, then minutes, then hours', async () => {
+    expect([99, 100, 720, 5999, 6000, 85_626].map(leftWords)).toEqual(['99 秒', '1 分', '12 分', '99 分', '1 時', '23 時']);
+    stub({ '/station/mobile.json': json(model({ gates: [{ ...GATE, until: T0 + 85_626e3 }] })) });
+    mount();
+    await inGates().findByText(Q);
+    expect(card().textContent).toContain('還 23 時 可以從手機答');
+  });
   it('draws the gate card and the 等你 tab count', async () => {
     stub({ '/station/mobile.json': json(model()) });
     mount();
@@ -950,5 +957,12 @@ describe('Mobile — Composer and pairing', () => {
     const sums = [...ov().querySelectorAll('summary')];
     expect(sums.length).toBe(3);
     expect(sums.every((s) => s.classList.contains('m-fold-h'))).toBe(true);
+  });
+});
+
+describe('Mobile — dark radios', () => {
+  it('sets color-scheme dark on the phone and sheet under .dark so radios keep the conventional look', () => {
+    expect(css).toMatch(/:root\.dark :is\(\.m-phone, \.m-sheet\)\s*\{[^}]*color-scheme: dark/);
+    expect(css).toMatch(/\.sd-opt \{[^}]*min-block-size: 44px/);
   });
 });

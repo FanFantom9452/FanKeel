@@ -54,6 +54,7 @@ export function usePoll<T>(url: string | null, ms: number): Poll<T> {
 }
 
 export const leftOf = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
+export const leftWords = (s: number) => s < 100 ? s.toLocaleString('zh-Hant') + ' 秒' : s < 6000 ? Math.floor(s / 60) + ' 分' : Math.floor(s / 3600) + ' 時';
 export function durOf(ms: number) {
   const m = Math.max(0, Math.round(ms / 60e3));
   if (m < 1) return '不到 1 分';
@@ -130,7 +131,7 @@ function GateCard({ g, now, sent, onOpen, onUndo }: { g: MGate; now: number; sen
       <div className="m-card-foot">
         {left <= 0
           ? <span className="m-hold" id={'gx-' + g.id}>hook 已把這題交回終端，要在電腦上答。</span>
-          : <span className="m-hold text-muted-foreground">還 <span className="tabular-nums">{left.toLocaleString('zh-Hant')} 秒</span> 可以從手機答</span>}
+          : <span className="m-hold text-muted-foreground">還 <span className="tabular-nums">{leftWords(left)}</span> 可以從手機答</span>}
         <Button variant="outline" className="m-btn m-open" data-action="open-gate" disabled={left <= 0} aria-describedby={left <= 0 ? 'gx-' + g.id : undefined} aria-label={left > 0 ? '打開關卡：' + g.task : undefined} onClick={onOpen}>打開關卡<ChevronRight aria-hidden="true" /></Button>
       </div>
     </article>

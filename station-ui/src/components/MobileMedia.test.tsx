@@ -341,6 +341,17 @@ describe('ScanQr', () => {
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true });
   });
 
+  it('covers the viewport above the sticky tab bar so 取消 stays on screen', () => {
+    camera();
+    vi.stubGlobal('BarcodeDetector', class { detect = vi.fn().mockResolvedValue([]); });
+    render(<ScanQr onCode={() => {}} onCancel={() => {}} />);
+    const root = document.querySelector('[data-block="m-pair-camera"]')!;
+    expect(root.classList.contains('fixed')).toBe(true);
+    expect(root.classList.contains('inset-0')).toBe(true);
+    expect(root.classList.contains('z-30')).toBe(true);
+    expect(root.classList.contains('min-h-dvh')).toBe(false);
+  });
+
   it('opens the back camera, skips a QR with no pairing code, and hands back the first that has one', async () => {
     const { track, getUserMedia } = camera();
     const detect = vi.fn().mockResolvedValueOnce([{ rawValue: 'hello' }]).mockResolvedValue([{ rawValue: 'https://pc.ts.net/m#/pair/AB12CD34' }]);
