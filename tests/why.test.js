@@ -77,7 +77,7 @@ test('every term must appear in the page: two terms keep only the page holding b
 
 test('a hit line carries the line above and the line below, and a page kind for each bucket', () => {
     const { rows } = pane12();
-    const decision =row(rows, 'docs/decisions/');
+    const decision = row(rows, 'docs/decisions/');
     assert.equal(decision.kind, '決策');
     assert.equal(decision.text, 'Because of the pane-12 complaint.');
     assert.deepEqual(decision.around, ['We chose warm.', 'It was cheaper.']);
@@ -104,7 +104,7 @@ test('a commit whose message holds the term is a row, linked to its records dire
 
 test('rows run newest first, and a term that is a tracked path reads its git log', () => {
     const { dir, rows } = pane12();
-    const at =(where) => rows.findIndex((r) => r.where.startsWith(where));
+    const at = (where) => rows.findIndex((r) => r.where.startsWith(where));
     assert.ok(at('docs/archive/') < at('docs/judgements/'));
     assert.ok(at('docs/judgements/') < at('docs/decisions/'));
     const byPath = why(dir, ['docs/archive/2026-01-05-pane-plan.md']);
