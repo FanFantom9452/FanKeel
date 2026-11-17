@@ -1,5 +1,5 @@
 'use strict';
-// station-v2 design §5: ⌘K lists 等你, then 執行中, then 頁面, then 動作; a waiting item carries its
+// station-v2 design §5 and F7: ⌘K lists 等你, then 執行中, then 文件, then 頁面, then 動作; a waiting item carries its
 // session id so picking it opens that gate's drawer (station-ui/src/lib/palette.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,4 +44,17 @@ test('a running session id with a reserved character is encoded in its href', as
     const P = await load();
     const [, run] = P.paletteGroups(WAIT, [{ ...RUN[0], id: 'eeee/f#1?x' }]);
     assert.equal(run.items[0].href, '/#/s/eeee%2Ff%231%3Fx');
+});
+
+test('a 文件 group sits between 執行中 and 頁面, holds five hits at most, and nothing points at the old station', async () => {
+    const P = await load();
+    const DOC = { project: 'fankeel', pkey: 'F:/ymlab/fankeel', path: 'docs/a b.md', title: null, role: 'guide', count: 2, before: '', hit: 'Band', after: '' };
+    const g = P.paletteGroups(WAIT, RUN, [DOC]);
+    assert.deepEqual(g.map((x) => x.heading), ['等你', '執行中', '文件', '頁面', '動作']);
+    assert.deepEqual([g[2].items[0].kind, g[2].items[0].href, g[2].items[0].label, g[2].items[0].hint], ['href', '#/docs?path=docs%2Fa%20b.md', 'docs/a b.md', '2 處']);
+    const items = g.flatMap((x) => x.items);
+    assert.equal(items.some((i) => i.hint === '舊版' || i.key === 'a:old'), false);
+    assert.equal(new Set(items.map((i) => i.value)).size, items.length);
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...DOC, path: 'd' + i + '.md' }));
+    assert.equal(P.paletteGroups([], [], many).find((x) => x.heading === '文件').items.length, 5);
 });
