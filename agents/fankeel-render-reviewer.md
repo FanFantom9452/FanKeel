@@ -171,6 +171,8 @@ ask when you leave a rule unraised for that reason. A review that cannot be made
 - No browser on this machine is not a finding of yours: `scripts/render.js`
   says so on stderr and exits non-zero. Return `disposition: recapture` with
   that line.
-- A cell whose error is `page did not load` is a server that is not up, and
-  starting it is not yours: run `node scripts/render.js preflight` and return
-  `disposition: recapture` with its `down:` and `start:` lines.
+- A cell whose error is `page did not load` is usually a server that is not
+  up, and starting it is not yours: run `node scripts/render.js preflight`; if
+  some origin is `down:`, return `disposition: recapture` with its `down:` and
+  `start:` lines, and if every origin is `up:`, return the cell's error text
+  as the recapture reason.

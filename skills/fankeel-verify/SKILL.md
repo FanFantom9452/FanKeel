@@ -275,7 +275,7 @@ line is `disposition: recapture`, `fix` or `ship`. It passes only with a `qualit
 defeated row. The evidence table takes one row per flow in design.md's flow
 table: the `F<n>`, its `done when`, and the reviewer's `walk F<n>: ok` or
 `stuck:` line as the evidence; a `stuck:` row is a defeated row.
-Before it goes out, run `node <plugin>/scripts/render.js preflight` and start each `down:` origin's `start:` in your own background Bash; one refused is asked now with its `allow:` line, never queued.
+Before it goes out, run `node <plugin>/scripts/render.js preflight` and start each `down:` origin's `start:` in your own background Bash (where it reads `start: none declared`, ask now); one refused is asked now with its `allow:` line, never queued.
 Leave it off a change with no screen behind it.
 No `.fankeel/render.json` is not a reason to skip the render reviewer: give it a page path. It has no way past: not a ruling, and never a gate option such as "look manually" or "back to build".
 Its return, saved under `.fankeel/build/task-<started>/`, is the file build
