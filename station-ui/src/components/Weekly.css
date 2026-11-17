@@ -13,7 +13,7 @@
 
 .sd-wk-doc { grid-area: doc; display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .sd-wk-doc-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
-.sd-wk-doc-title { display: flex; flex-direction: column; gap: 4px; flex: 1; min-inline-size: 0; }
+.sd-wk-doc-title { display: flex; flex-direction: column; gap: 4px; flex: 1 1 16rem; min-inline-size: 0; }
 .sd-wk-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; line-height: 1.5; }
 .sd-wk-meta > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .sd-wk-doc-act { display: flex; gap: 8px; flex-shrink: 0; }

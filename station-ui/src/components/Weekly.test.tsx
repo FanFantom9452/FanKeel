@@ -420,4 +420,9 @@ describe('Weekly questions', () => {
     for (const t of c.querySelectorAll('[data-block="weekly-questions"] textarea')) expect(t.className).toContain('focus-visible:ring-[3px]');
     expect(css).toMatch(/\.sd-wk-area \{[^}]*min-block-size: 4\.5rem/);
   });
+
+  it('the report title keeps a 16rem basis so the action group wraps below it at 412', () => {
+    expect(css).toMatch(/\.sd-wk-doc-title \{[^}]*flex: 1 1 16rem/);
+    expect(css).toMatch(/\.sd-wk-doc-bar \{[^}]*flex-wrap: wrap/);
+  });
 });
