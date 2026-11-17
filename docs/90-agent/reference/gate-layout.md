@@ -1,12 +1,12 @@
 ---
 status: current
 last_verified: 2026-11-08
-source_of_truth: assets/station/gate-frame.css, assets/station/gate-frame.js, lib/handoff.js, lib/stages.js
+source_of_truth: station-ui/src/components/GatePage.tsx, lib/handoff.js, lib/stages.js
 ---
 
 # gate 的版面層次
 
-station 的 gate 頁（`/f/<id>/gate`）與 AskUserQuestion 的題目共用同一套層次：人先看到題目，再看到有哪些選項，再讀每個選項的說明。下表是唯一的數字來源；`assets/station/gate-frame.css` 照它排，`tests/station-gate-layout.test.js` 讀它比對。
+station 的 gate 頁（`/#/s/<id>/gate`）與 AskUserQuestion 的題目共用同一套層次：人先看到題目，再看到有哪些選項，再讀每個選項的說明。下表是唯一的數字來源；舊頁的 gate 框照它排，那一頁在 station 換成 React 時刪除，`station-ui/src/components/GatePage.tsx` 還沒有照這張表對過。
 
 ## 層次表
 

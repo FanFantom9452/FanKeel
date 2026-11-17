@@ -23,7 +23,7 @@ const gate = (n, header) => ({
 
 test('the doc is a current reference page with the four-level table', () => {
     assert.match(doc, /^---\nstatus: current\n/);
-    assert.match(doc, /source_of_truth: assets\/station\/gate-frame\.css/);
+    assert.match(doc, /source_of_truth: station-ui\/src\/components\/GatePage\.tsx/);
     const rows = [...doc.matchAll(/^\| L(\d) \| [^|]+ \| `([^`]+)` \| (\d+)px \|/gm)].map((m) => [Number(m[1]), m[2], Number(m[3])]);
     assert.deepEqual(rows.map((r) => r[0]), [1, 2, 3, 4]);
     assert.deepEqual(rows.map((r) => r[1]), ['.gt-q', '.gt-l', '.gt-d', '.gq-cd']);

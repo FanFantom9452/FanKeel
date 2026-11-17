@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-13
-source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, assets/station/station.js, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
+source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, station-ui/src/App.tsx, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
 ---
 
 # The station
@@ -40,7 +40,7 @@ file sorts what comes back three ways.
 
 - **answered** — the response names the record's pid. Its body then has to
   carry a fingerprint matching what is on disk right now — the mtime and size
-  of `lib/station.js`, `assets/station/station.js`, `assets/station/index.html`
+  of `lib/station.js`, `station-ui/src/App.tsx`, `assets/station-v2/index.html`
   and every module that shell loads (`modulesOf` in `lib/station.js`, reading
   the index.html on disk), and `package.json`'s `version`, computed once when
   the station started serving. A
@@ -197,27 +197,27 @@ of them — and the stage sums of `burn`,
 `spend`, `gates` — see [registry.md](registry.md). From `lib/prices.js`: the dollar figure, and the
 date the table was read. The dollar figure shown is one total: `cost(s)` in
 the browser adds the session's own `usd` and its agents' `agentUsd` together
-(`assets/station/station.js:100`, `(s.usd || 0) + (s.agentUsd || 0)`) rather
+(`station-ui/src/App.tsx`) rather
 than printing them side by side — `agentCost` is `usage.subagents`, priced
 the same way as the session's own `usage`. Opening a row appends how many
 agents ran, as a bare count beside the total rather than a request count or a
 wall-clock of its own. `usd()` in the page prints plain dollars and nothing after them. Beside the two
 amounts that belong to one session — the session hero's Cost sub-line
-(`sessionHeadHtml`, `assets/station/session-body.js`) and the cost cell of 全部
-sessions (`rowHtml`, `assets/station/sessions-page.js`) — the page adds that
+(`sessionHeadHtml`, `station-ui/src/components/Session.tsx`) and the cost cell of 全部
+sessions (`rowHtml`, `station-ui/src/components/Sessions.tsx`) — the page adds that
 session's account's share, `≈ 週 x% · 5H y%`, from `quotaParts(n, account)` in
-`assets/station/station.js`, which divides the amount by the account's `pp7` and
+`station-ui/src/App.tsx`, which divides the amount by the account's `pp7` and
 `pp5` (`FK_QSHARE.quotaShare`). Both are API-equivalent estimates, not a reading
 of the quota line, and carry the title 估算：API 價格 ÷ 這個帳號每 1% 額度的美元;
 a session with no account shows none, and a part whose line has not climbed
 `MIN_POINTS` (10) inside one window is left out (both left out, nothing shows). A sum over sessions has no
 single account, so no other figure carries a share.
-`kpiHtml` itself prints no spend readout (`assets/station/chart.js:102`, `function kpiHtml(cur, prev, lead) {`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`assets/station/spend-range.js:74-76`, `rep.prev.sessions`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`assets/station/days-page.js:354-355`, `q.perPoint`).
+`kpiHtml` itself prints no spend readout (`station-ui/src/components/Spend.tsx`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`station-ui/src/components/Spend.tsx`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`station-ui/src/components/Spend.tsx`).
 
 Every row also carries the registry it belongs to, as `root` on its session
 object (`lib/station.js:1192`, `root: s.root`) — the raw path, not the
 shortened label shown on the row — and `match()` filters on that same field
-(`assets/station/station.js:186`, `s.root !== f.project`) rather than a DOM
+(`station-ui/src/App.tsx`) rather than a DOM
 attribute, because every row here is rebuilt from `window.STATION` in the
 browser instead of arriving as markup; see Filtering, and the two views
 below.
@@ -270,14 +270,14 @@ drawn for it.
 
 An opened row's stage strip draws what each stage cost in time, not money:
 every stage gets a segment sized to its own share of the total, via
-`drawDetail()`'s own per-stage `w.to - w.from` — coloured by
+`drawDetail`'s own per-stage `w.to - w.from` — coloured by
 stage and named inline once the segment is wide enough to hold it, with the
 exact stage and its minutes in the tooltip. It draws proportion, not elapsed
 time: every row's strip fills the same width, so a ten-minute session and a
 ten-hour one look the same size — only their segments' own widths differ.
 
 No stages at all draws no strip and no table, just one line —
-`沒有分階段紀錄` (`assets/station/list-page.js:313`, `沒有分階段紀錄`) — a
+`沒有分階段紀錄` (`station-ui/src/components/List.tsx`) — a
 session that has not crossed a stage boundary has nothing to proportion.
 
 Below the strip is the table it is drawn from — one row per stage, with the
@@ -286,7 +286,7 @@ stage's minutes went on a gate rather than on work. Neither carries a dollar
 figure any more; a stage's own cost surfaces in the per-route stage
 ledger on the old project page (the fallback when `project-page.js` is
 missing), and per stage and model inside the old session page's 概覽, under a `<details class="csmore">` element
-(`assets/station/station.js:675`, `'<details class="csmore"><summary>'`) — not on this table's rows.
+(`station-ui/src/App.tsx`) — not on this table's rows.
 
 A stage's dollar figure needs `spend`, which `hooks/leave.js` writes once, at
 session end — a live session does not have it yet, and no session that ended
@@ -302,17 +302,16 @@ combined figure, agents included.
 ### The session page
 
 A session also opens on a page of its own, `#/s/<id>`, drawn by `FK_SESSION`
-(`assets/station/session-page.js`) in four tabs, 經過, 派工, 對話 and 任務卡
-(`assets/station/session-page.js:287`, `var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')], ['card', loc('spage.tabCard', '任務卡')]];`),
-with 派工 and 對話 drawn by `assets/station/session-dispatch.js` and
-`assets/station/session-talk.js`; a 關卡 link joins them only while the
+(`station-ui/src/components/Session.tsx`) in four tabs, 經過, 派工, 對話 and 任務卡
+(`station-ui/src/components/Session.tsx`, `var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')], ['card', loc('spage.tabCard', '任務卡')]];`),
+with 派工 and 對話 drawn by `station-ui/src/components/SessionTabs.tsx`; a 關卡 link joins them only while the
 session's `gateAt` is set, to `/f/<id>/gate` when served. 任務卡
 (`#/s/<id>/card`) draws the session's `taskRecord`, which `taskRecordOf`
 in `lib/gatepage.js` reads from `task-<stamp>/` under the records bucket:
 card.md's sections once it is filed, else the stages the registry timed.
 `#/s/<id>/cost`
 opens 經過. 事件, 計畫 and 關卡 stay on the old page
-(`assets/station/station.js:968`, `var SESSION_TABS = ['timeline', 'cost', 'dispatch', 'talk', 'card'];`),
+(`station-ui/src/App.tsx`),
 which also draws every tab when the module is missing. The rest of this
 section describes that old page. It had six tabs — 概覽,
 派工, 事件, 對話, 計畫 and 關卡 — and `#/s/<id>/<tab>` opens one directly, with `timeline`,
@@ -322,7 +321,7 @@ largest rises, plus the per-stage spend bar and the stage × model table that
 used to be 花費's own tab (see below). An old `#/s/<id>/cost` link still
 parses — `cost` stays a valid `TABS` value in `parseHash` — but now opens
 概覽 rather than a separate tab, since `tabsHtml`'s `TAB_SHOWN`
-(`assets/station/session-body.js:434`, `['timeline', 'dispatch', 'events', 'talk', 'plan', 'gate']`) maps
+(`station-ui/src/components/Session.tsx`) maps
 `cost` back to `timeline`. 派工 gives
 every row its input and output tokens, read from `split`, and its dollars,
 read from `cost`; 事件 is the replay, each gate's row carrying how long it
@@ -445,15 +444,15 @@ agent's return entered the main context.
 
 On the old page, where a stage's dollars live is no longer its own tab: the stage × model
 table sits inside 概覽, under a `<details>` element titled "stage × model
-明細" (`assets/station/station.js:675`, `<details class="csmore">`). Above
+明細" (`station-ui/src/App.tsx`). Above
 it, when the session has a detail loaded, sits the timeline chart, which now
 also tints its background by stage; and above that sits `costShareHtml`
-(`assets/station/session-body.js:331`, `function costShareHtml(L, hi) {`), a bar
+(`station-ui/src/components/Session.tsx`), a bar
 with one segment per stage that has paid, each segment sized by its share of
 the session's total dollars — clicking a segment, or a row of the table under
 it, marks that stage on the timeline below (`data-hist`). 派工 also gets a
 small strip, `dispatchStagesHtml`
-(`assets/station/session-body.js:361`, `function dispatchStagesHtml(L, id, hi) {`),
+(`station-ui/src/components/Session.tsx`),
 linking each stage's agent dollars back to 概覽 with that stage marked. The
 table itself: a stage
 × model table summed from the session's `days`, with input, output,
@@ -472,12 +471,12 @@ per-request series `days` is folded from rather than a new recorded field. A
 stage with no such turn shows the count and a dash rather than a zero dollar
 figure.
 
-經過 also carries `turn-cost`, 每輪成本 (`turnCard` in `assets/station/session-page.js`), under the run card and the landed card: the main session's context and each request's USD on one time axis, the USD as a faint line with a 15-turn median over it, and a vertical mark at every compaction labelled with its tokens before → after, where the label finds room in one of two rows; its dot's tooltip always says it. The data is the detail's own: every point of the context curve whose request carries tokens carries `points[].usd`, its request priced by `costOf` at the model it is billed under, so the points add up to `ownUsd`, except for a request with no timestamp (`noTime`), which has no point; and `compacts`, one `{ n, t, pre, post, trigger }` per `compact_boundary` of the main session (`compactsOf` in `lib/detail.js`, from `spendOf`'s compaction marks, which carry `pre` and `post` from `compactMetadata`). Both arrived with detail cache VERSION 12; a cache kept at 11 after its transcript is gone has no per-turn USD, and the block is not drawn. A compaction with no request after it is marked at the last turn, and one with no `post` takes the context of the first turn after it. The tally says how many compactions, the average drop — the median turn of the 10 before against turns 2–11 after, the first turn after left out because it rebuilds the cache, a compaction with fewer than 3 such turns left out of the average — the costliest turn and the turn count; past 240 points both lines are downsampled keeping each bucket's peak, and a stretch of over 30 minutes with no request breaks the line. The head's third bar, beside 時間 and 花費, is the dispatch bar (`.sv-disp`, `dispBar`): one segment a model family sized by how many agents it ran, the count beside 派工, each agent still listed on 派工. The head wraps instead of running past its card, and on a phone its three bars stack.
+經過 also carries `turn-cost`, 每輪成本 (`turnCard` in `station-ui/src/components/Session.tsx`), under the run card and the landed card: the main session's context and each request's USD on one time axis, the USD as a faint line with a 15-turn median over it, and a vertical mark at every compaction labelled with its tokens before → after, where the label finds room in one of two rows; its dot's tooltip always says it. The data is the detail's own: every point of the context curve whose request carries tokens carries `points[].usd`, its request priced by `costOf` at the model it is billed under, so the points add up to `ownUsd`, except for a request with no timestamp (`noTime`), which has no point; and `compacts`, one `{ n, t, pre, post, trigger }` per `compact_boundary` of the main session (`compactsOf` in `lib/detail.js`, from `spendOf`'s compaction marks, which carry `pre` and `post` from `compactMetadata`). Both arrived with detail cache VERSION 12; a cache kept at 11 after its transcript is gone has no per-turn USD, and the block is not drawn. A compaction with no request after it is marked at the last turn, and one with no `post` takes the context of the first turn after it. The tally says how many compactions, the average drop — the median turn of the 10 before against turns 2–11 after, the first turn after left out because it rebuilds the cache, a compaction with fewer than 3 such turns left out of the average — the costliest turn and the turn count; past 240 points both lines are downsampled keeping each bucket's peak, and a stretch of over 30 minutes with no request breaks the line. The head's third bar, beside 時間 and 花費, is the dispatch bar (`.sv-disp`, `dispBar`): one segment a model family sized by how many agents it ran, the count beside 派工, each agent still listed on 派工. The head wraps instead of running past its card, and on a phone its three bars stack.
 
 ### One session, opened
 
 Opening a row in 清單 fills the side panel with sections that open and close, and which
-start open is the session's state — `openSections()` in the view script: a
+start open is the session's state — `openSections` in the view script: a
 live session opens on 摘要 and claims, who is in which file; one that has
 ended opens on context and 派工, what it cost. 分工 opens by default either
 way, and 過程還原 starts closed either way. Everything below claims is the
@@ -599,7 +598,7 @@ A session with no dispatch yet says so, and under `serve` says the next re-read
 will show one.
 
 **過程還原** is the session's events in time order, in one folding section
-per stage it entered (`segmentsOf` in `assets/station/station.js`: an event
+per stage it entered (`segmentsOf` in `station-ui/src/App.tsx`: an event
 belongs to the last stage entered at or before it, the way `windowsFrom` in
 `lib/registry.js` buckets). Above the sections sit a strip of each stage's
 share of the time, with each gate's wait hatched over it, and of its dollars;
@@ -617,7 +616,7 @@ what it read, edited and ran — from its own transcript, capped at forty with
 edits and commands kept first. Past 300 rows only the gates, stage moves,
 commits and dispatches are kept and the page says how many were dropped.
 Every block the page draws here carries its `data-block` name literally in
-`assets/station/station.js`, so `tune.js`'s live mode can point at it.
+`station-ui/src/App.tsx`, so `tune.js`'s live mode can point at it.
 
 Beside each rise with a cause and each backtrack sits **記成 TODO**: a line
 starting `〔station〕`, prefilled with what the panel just showed, and a link.
@@ -649,9 +648,9 @@ deleted from `usage` when it is written, and why every existing reader still
 sees the shape it always had, is in [registry.md](registry.md).
 
 The page is an `index.html` and a directory. `index.html` is a shell with no session data in it,
-copied byte for byte from `assets/station/index.html`, at the top of
+copied byte for byte from `assets/station-v2/index.html`, at the top of
 `.fankeel/`; its sibling files live under `.fankeel/station/` — `station.css`, `i18n.js`, and
-every module `assets/station/index.html` loads, in its order: `tip`, `live-page`,
+every module `assets/station-v2/index.html` loads, in its order: `tip`, `live-page`,
 `sessions-page`, `projects-page`, `project-page`, `session-page`, `session-dispatch`,
 `session-talk`, `talk-acts`, `diagram`, `docs-page`, `settings-page`, `settings-steps`,
 `settings-detail`, `weekly-page`, `days-page`, `spend-talk`, `spend-kinds`,
@@ -711,7 +710,7 @@ its claimed plans and their ledgers — no `gather()`, and no transcript read
 except the one `shellsNow` does for an active session's shells — and held in
 memory while the mtimes of those files are unchanged; the shells are read
 again on every request, and are empty for an inactive session. The page is
-`FK_FOCUS` (`assets/station/focus-page.js`): `focusBoot` in `station.js`
+`FK_FOCUS` (`station-ui/src/components/GatePage.tsx`): `focusBoot` in `station.js`
 paints its `page()` into `#focus`, and what only `station.js` draws — the
 glyph, the stage, the 關卡 tab's report and the shells — reaches the module
 through `window.FK_KIT`. It draws a 48 px header
@@ -723,7 +722,7 @@ status, grouped as the plan groups them); for gate, `gate-question` (the
 question and its options, the recommended one marked) above `gate-report`
 (the 關卡 tab's report) — but that gate layout is now the fallback: with
 `gate-frame.js` loaded, the whole gate tab is `FK_GATE.frame`
-(`focusPageHtml` in `assets/station/focus-page.js`, `if (gate && w.FK_GATE && typeof w.FK_GATE.frame === 'function') {`):
+(`focusPageHtml` in `station-ui/src/components/GatePage.tsx`, `if (gate && w.FK_GATE && typeof w.FK_GATE.frame === 'function') {`):
 a head with no tabs whose title opens the full station, the question above
 the full-width report the focus page draws, each option showing its label with its description open, a click on the label closing it; a
 pick sends that option's exact label as the answer through the same `POST /answer` the free box uses while the station holds the gate (`gate.station`), and only marks it, saying to answer in Claude Desktop, when it does not. It re-reads its script every five seconds while the
@@ -736,7 +735,7 @@ the 對話 tab, which is in neither: `GET /station/talk/<id>` (under Search and 
 served files) reads the transcript when asked, and no written copy
 holds it.
 
-The Chartroom `.board` task board below is unchanged; a ```mermaid fence is drawn in the browser by `assets/station/diagram.js` (see **文件** under Pages), not by `lib/chartroom/`.
+The Chartroom `.board` task board below is unchanged; a ```mermaid fence is drawn in the browser by `station-ui/src/components/Docs.tsx` (see **文件** under Pages), not by `lib/chartroom/`.
 
 `GET /station/board/<sessionId>/<name>.svg` draws a task's Chartroom board —
 `<name>.board` directly in that session's build directory,
@@ -803,16 +802,15 @@ and `workflow` running from an agent file's own first request to its last.
 
 A held gate can be answered in words as well as by a button. Under the gate's
 buttons the bell panel draws a free-text box, `gfree`
-(`assets/station/float.js:95`, `var id = 'gfree-' + s.id, draft = String(`), and,
+(`station-ui/src/components/GateDrawer.tsx`), and,
 when the browser can listen, a mic button beside it
-(`assets/station/float.js:98`, `data-mic`). A click on the mic starts
-`fkListen` and a second click stops it (`assets/station/station.js:1369`,
-`if (fkRec) { fkRec.stop(); return; }`); what is heard goes into the box and
+(`station-ui/src/components/GateDrawer.tsx`). A click on the mic starts
+`fkListen` and a second click stops it (`station-ui/src/App.tsx`); what is heard goes into the box and
 the status line `gsay`, and nothing is sent until the send button is pressed
-(`assets/station/station.js:1033`, `Voice fills the box and never sends`). The
+(`station-ui/src/App.tsx`). The
 gate page draws the same pair in `freeHtml`
-(`assets/station/gate-frame.js:213`, `function freeHtml(st) {`), toggled by
-`micToggle` (`assets/station/gate-frame.js:132`), which fills the box on
+(`station-ui/src/components/GatePage.tsx`), toggled by
+`micToggle` (`station-ui/src/components/GatePage.tsx`), which fills the box on
 `input` and likewise never sends.
 
 On a phone (under 600px) the bell panel is a bottom sheet: fixed to the bottom
@@ -821,8 +819,7 @@ edge, 85dvh at most, with a grip, `.fkg`, and a 44px close button, `.fkx`
 `assets/station/station.css:1215`, `.fkg,.fkx{display:none}` hides both above
 that width). `fkClose` closes it, and when a gate is still held it sets
 `fk:shut` so the panel stays shut until the gate is gone
-(`assets/station/float.js:287`, `function fkClose() {`;
-`assets/station/float.js:291`, `if (heldNow) K.view().pg['fk:shut'] = true;`).
+(`station-ui/src/components/GateDrawer.tsx`).
 The sheet hides the resize grip (`assets/station/station.css:1217`,
 `.fkr{display:none}`).
 
@@ -831,59 +828,51 @@ with the 24px resize grip `.fkr` at its bottom left
 (`assets/station/station.css:1125`, `width:min(560px,calc(100vw - 32px))`;
 `assets/station/station.css:1129`, `.fkr{position:sticky;bottom:0;display:block;width:24px;height:24px`).
 A size the person dragged to is still kept as `station.fkBox`
-(`assets/station/station.js:998`, `var FK_BOX_KEY = 'station.fkBox';`).
+(`station-ui/src/App.tsx`).
 
 On `/m` the four list screens — Session (`#/`), 等你 (`#/ask`), RC 對話 (`#/rc`) and 完成 (`#/done`) —
 share a bottom tab bar of 64px tabs padded by the home indicator,
 the 等你 tab carrying the number of held gates
-(`assets/station/mobile.js:758`, `function tabbar(view, m) {`;
-`assets/station/mobile.css:382`, `.tabbar{flex:none;display:grid;`);
+(`station-ui/src/components/Mobile.tsx`);
 a session's own screen hides it.
 Each session is a compact `.cr` row: `cr-1` holds its title and time, `cr-2` its project, stage and status chip,
 and a row with more to show (the latest line, the background list) has a `cr-x` expander beside it
-(`assets/station/mobile.js:711`, `function card(x, at, u, kind, m) {`;
-`assets/station/mobile.css:730`, `.cr-x{display:grid;place-items:center;width:48px;`).
+(`station-ui/src/components/Mobile.tsx`).
 A held gate is a one-button card, `open-gate`, with the question in two lines and nothing answered on the list;
 it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
 a close button and 送出答案
-(`assets/station/mobile.js:744`, `function askCard(x, m, at, u) {`;
-`assets/station/mobile.js:820`, `function askSheet(x, g, u) {`).
+(`station-ui/src/components/Mobile.tsx`).
 送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`assets/station/mobile.js:2149`, `var UNDO_S = 5;`).
+(`station-ui/src/components/Mobile.tsx`).
 Every row carries the computer it is on (`machine`);
 while more than one computer is listed, Session and RC 對話 have filter chips under the title,
 全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
 and each row a tag with its computer;
 under 全部 an offline computer's sessions are left out with one line saying so,
 and picking it shows when it was last reached and its rows as last seen
-(`assets/station/mobile.js:654`, `function filterHtml(m, u, view) {`;
-`assets/station/mobile.js:676`, `function offView(m, mc, rows, unreg, at, u) {`).
+(`station-ui/src/components/Mobile.tsx`).
 Unregistered sessions are their own group, `未登記`, each row with Desktop or CLI, an RC dot while Remote Control is attached,
 its cwd and busy or idle
-(`assets/station/mobile.js:634`, `function urCard(m, x, at, u, o) {`).
-Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`assets/station/mobile.js`, `function acctFilter(m, u, rows) {`).
+(`station-ui/src/components/Mobile.tsx`).
+Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`station-ui/src/components/Mobile.tsx`, `function acctFilter(m, u, rows) {`).
 The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
 and says at its foot that only computers running a station are there, with a link to claude.ai/code
-(`assets/station/mobile.js:902`, `function rcHtml(m, at, u) {`).
+(`station-ui/src/components/Mobile.tsx`).
 The host pill in each list screen's header — the machine's name, or `N 台電腦` with how many are offline —
 opens the machine sheet `m-machine-sheet`: 全部, then one `switch-machine` row a computer
 (a tap switches the list to it, and the one being looked at is marked 正在看),
 and a 新增電腦 `repair` button
-(`assets/station/mobile.js:688`, `function hostHtml(m, u) {`;
-`assets/station/mobile.js:935`, `function sheetHtml(m, at, u) {`).
+(`station-ui/src/components/Mobile.tsx`).
 Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
 The list header is `.ab.hd`
-(`assets/station/mobile.css:683`, `body.m .ab.hd{display:flex;align-items:center;gap:8px;min-height:56px;`),
+(`station-ui/src/components/Mobile.tsx`),
 and station.css's desktop `.pg` frame is cleared on the phone
-(`assets/station/mobile.css:369`, `body.m .scr>.pg{flex:1;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none}`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`assets/station/mobile.js:1422`, `function chatHtml(m, id, at, u, P, pane, machine) {`; `assets/station/mobile.js:364`, `function swipeTo(pane, dx, dy) {`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`assets/station/mobile.js:1460`, `function unregHtml(m, r, at, u, P) {`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`assets/station/mobile.js:1761`, `function via(R) {`). A chat
+(`station-ui/src/components/Mobile.tsx`).
+A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`station-ui/src/components/Mobile.tsx`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`station-ui/src/components/Mobile.tsx`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`station-ui/src/components/Mobile.tsx`). A chat
 whose session is at a gate pins the gate's question under the header, with a
-button to the options (`assets/station/mobile.js:1249`, `function gpinHtml(p, at, u) {`;
-`assets/station/mobile.js:1444`, `p.state === 'gate' && p.gate ? gpinHtml(p, at, u)`),
+button to the options (`station-ui/src/components/Mobile.tsx`),
 and the last report message is folded to about six lines until
-`展開完整報告` is pressed (`assets/station/mobile.js:930`,
-`var fold = function (i) { return p.state === 'gate' && i === lastAi …`;
-`assets/station/mobile.css:340`, `body.m .rep .bub{position:relative;max-height:calc(15px * 1.75 * 6 + 24px);overflow:hidden;`).
+`展開完整報告` is pressed (`station-ui/src/components/Mobile.tsx`).
 The pinned question is clamped to two lines and opens on a tap, or on Enter or
 Space (`tabindex="0"`, `role="button"`, `aria-expanded`); a new gate, or the
 gate being answered, closes it again. A turn the harness injected, which the
@@ -894,12 +883,11 @@ session is on screen.
 
 The gate page is always one column: `.gt-frame` is a flex column holding the
 head, then the question, then the report at full width
-(`assets/station/gate-frame.css:5`, `display:flex;flex-direction:column`;
-`assets/station/gate-frame.js:488`, `head(s, stage) + (o.shellsHtml || '') + (held ? ask(g, stage, st, s) : '')`).
+(`station-ui/src/components/GatePage.tsx`).
 `held` is true only when the session has `gateAt` or a `pending` file
-(`assets/station/gate-frame.js:485`, `held = Boolean(s.gateAt || s.pending)`);
+(`station-ui/src/components/GatePage.tsx`);
 without it the question block and the "back to the decision" bar
-(`assets/station/gate-frame.js:486`) are left out and only the head and report
+(`station-ui/src/components/GatePage.tsx`) are left out and only the head and report
 remain. The old `.gt-grid` and `gt-one` classes are gone.
 
 ### Filtering, and the two views

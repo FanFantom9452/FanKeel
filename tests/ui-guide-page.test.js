@@ -10,7 +10,7 @@ const PAGE = path.join(ROOT, 'docs', '90-agent', 'reference', 'ui-guide.md');
 
 test('ui-guide: frontmatter names its status, date and sources', () => {
     const text = fs.readFileSync(PAGE, 'utf8');
-    assert.match(text, /^---\nstatus: current\nlast_verified: \d{4}-\d{2}-\d{2}\nsource_of_truth: [^\n]*assets\/station\/mobile\.css/);
+    assert.match(text, /^---\nstatus: current\nlast_verified: \d{4}-\d{2}-\d{2}\nsource_of_truth: [^\n]*station-ui\/src\/components\/Mobile\.tsx/);
 });
 
 test('ui-guide: the ten leading principles are numbered 1 to 10', () => {

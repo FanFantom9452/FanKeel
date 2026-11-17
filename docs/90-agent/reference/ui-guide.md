@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-07
-source_of_truth: assets/station/mobile.css, assets/station/mobile.js
+source_of_truth: station-ui/src/components/Mobile.tsx
 ---
 
 # @ux_snacks UI/UX 守則（從 183 則圖文貼文的輪播圖整理）
