@@ -96,3 +96,15 @@ test('a date-shaped name with only its json archived and no html file is a 404',
     assert.ok(fs.existsSync(saved.json), 'the json stays');
     assert.equal((await get(s.url + 'station/weekly/' + until + '.html')).status, 404);
 }));
+
+test('the questions block is left out of the served report and stays in the archive', () => served(async (s, f) => {
+    const block = '<section class="qs" data-block="questions"><h2>q</h2>\n<p>one?</p>\n</section>';
+    const html = page('2026-01-09').replace('</body>', block + '</body>');
+    ws.save(f.cfg, '2026-01-09', { json: { since: '2026-01-03', until: '2026-01-09', generated: '2026-01-09T18:00:00.000Z', projects: [], counts: {}, events: [], carry: [], next: [] }, html });
+    const res = await get(s.url + 'station/weekly/2026-01-09.html');
+    assert.doesNotMatch(res.text, /data-block="questions"/);
+    assert.equal(res.text, page('2026-01-09'));
+    assert.match(fs.readFileSync(ws.htmlPath(f.cfg, '2026-01-09'), 'utf8'), /data-block="questions"/);
+    const plain = await get(s.url + 'station/weekly/2026-01-02.html');
+    assert.equal(plain.text, page('2026-01-02'));
+}));

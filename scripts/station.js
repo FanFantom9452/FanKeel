@@ -783,7 +783,8 @@ async function serve(opts) {
             const replies = require('../lib/weekly-reply.js');
             const file = weekly.htmlPath(configDir, wk[1]);
             if (!file) return fail(404, 'no weekly report ends on ' + wk[1]);
-            const html = fs.readFileSync(file, 'utf8');
+            // The questions block is dropped: the v2 page's questions rail already shows them.
+            const html = replies.withoutQuestions(fs.readFileSync(file, 'utf8'));
             return send(200, 'text/html; charset=utf-8', html, Object.assign({}, replies.cspFor(html), noStore));
         }
         const wkReply = /^\/station\/weekly\/(\d{4}-\d{2}-\d{2})\/reply$/.exec(url.pathname);

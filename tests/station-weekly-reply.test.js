@@ -61,11 +61,12 @@ async function served(fn) {
 const nonceOf = async (s) => /"nonce":"([^"]+)"/.exec((await request(s.url + 'station/station-data.js')).text)[1];
 const files = (cfg, until) => [fs.readFileSync(path.join(cfg, 'fankeel', 'weekly', until + '.json'), 'utf8'), fs.readFileSync(path.join(cfg, 'fankeel', 'weekly', until + '.html'), 'utf8')];
 
-test('a served report with questions is the archived file: no editor, and a CSP that lets exactly its own script run', () => served(async (s, f) => {
+test('a served report with questions is the archived file minus its questions block: no editor, and a CSP that lets exactly its own script run', () => served(async (s, f) => {
     const res = await request(s.url + 'station/weekly/' + WITH + '.html');
     assert.equal(res.status, 200);
     assert.doesNotMatch(res.text, /wk-reply/, 'the v2 週報 page carries the reply box; the iframe must not draw a second one');
-    assert.equal(res.text, files(f.cfg, WITH)[1]);
+    assert.equal(res.text, files(f.cfg, WITH)[1].replace(/<section class="qs" data-block="questions"[\s\S]*?\n<\/section>/, ''));
+    assert.doesNotMatch(res.text, /data-block="questions"/);
     const csp = res.headers['content-security-policy'];
     assert.match(csp, /^default-src 'none'; style-src 'unsafe-inline'; script-src /);
     const scripts = [...res.text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
@@ -102,7 +103,7 @@ test('POST a reply: the archived JSON and the redrawn HTML both carry it, and th
     assert.equal(html, pageWith(json.questions), 'only the questions block moved, its number kept');
     assert.ok(html.includes('<p class="ans">' + text + '</p>'));
     assert.doesNotMatch(html, /尚未回覆/);
-    assert.ok((await request(s.url + 'station/weekly/' + WITH + '.html')).text.includes('<p class="ans">' + text + '</p>'), 'the next visit shows it');
+    assert.doesNotMatch((await request(s.url + 'station/weekly/' + WITH + '.html')).text, /data-block="questions"/, 'the served page leaves the block to the rail');
 }));
 
 test('refused, nothing written: a wrong nonce, an unknown report or question, a report with no questions, a reply too long, a foreign Host', () => served(async (s, f) => {
