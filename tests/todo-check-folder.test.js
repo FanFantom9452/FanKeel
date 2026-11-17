@@ -12,6 +12,7 @@ const check = require('../scripts/todo-check.js');
 const lib = require('../lib/todo.js');
 const blame = require('../lib/blame.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const ORIENT = path.join(__dirname, '..', 'scripts', 'orient.js');
 // An open entry's body is at least 200 characters (lib/todo.js MIN_BODY_CHARS).
@@ -161,7 +162,7 @@ test('frontmatter rules land on the entry file', () => {
 test('a committed entry file that is gone is a deleted entry', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready', body: BODY });
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-qm', 'x']);
   fs.unlinkSync(path.join(dir, 'docs', 'todo', 'a-1.md'));
@@ -172,7 +173,7 @@ test('in folder mode Needs a decision is ordered by each file\'s last commit @sl
   const dir = root();
   lib.add(dir, { label: 'a', title: 'old', description: 'old one', state: 'decision', body: BODY });
   lib.add(dir, { label: 'a', title: 'new', description: 'new one', state: 'decision', body: BODY });
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-qm', 'x'], '2026-01-01T00:00:00Z');
   const f = path.join(dir, 'docs', 'todo', 'a-1.md');
@@ -190,7 +191,7 @@ test('orient\'s todo: block in folder mode names the folder and every id it offe
   lib.add(dir, { label: 'r', title: '可做｜ready', description: GAP('ready one'), state: 'ready', body: BODY });
   lib.add(dir, { label: 'q', title: '問題｜待回答', description: GAP('a question'), state: 'decision', body: BODY });
   // A repository, so orient reads dir as the one project rather than docs/ inside it.
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   const out = execFileSync(process.execPath, [ORIENT, '--root', dir], { encoding: 'utf8', cwd: dir });
   assert.match(out, /^todo: docs\/todo\/$/m);
   assert.match(out, /^ {2}Ready 1$/m);
@@ -203,11 +204,11 @@ test('trackedIn: no repository and no commit yet are nothing tracked, a broken r
   const plain = tmp('fankeel-tracked-');
   assert.deepEqual(check.trackedIn(plain, 'docs/todo'), []);
   const fresh = tmp('fankeel-tracked-');
-  git(fresh, ['init', '-q']);
+  repos.init(fresh);
   assert.deepEqual(check.trackedIn(fresh, 'docs/todo'), []);
   const dir = root();
   lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready', body: BODY });
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-qm', 'x']);
   for (const d of fs.readdirSync(path.join(dir, '.git', 'objects'))) {
@@ -252,7 +253,7 @@ test('trackedIn lists only .md files under the folder', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready', body: BODY });
   fs.writeFileSync(path.join(dir, 'docs', 'todo', 'notes.txt'), 'x\n');
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-qm', 'x']);
   assert.deepEqual(check.trackedIn(dir, 'docs/todo'), ['docs/todo/a-1.md']);
@@ -261,7 +262,7 @@ test('trackedIn lists only .md files under the folder', () => {
 test('trackedIn: a deleted tracked entry is still listed and reported as a deleted entry problem', () => {
   const dir = root();
   lib.add(dir, { label: 'a', title: 'one', description: 'first', state: 'ready', body: BODY });
-  git(dir, ['init', '-q']);
+  repos.init(dir);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-qm', 'x']);
   fs.rmSync(path.join(dir, 'docs', 'todo', 'a-1.md'));

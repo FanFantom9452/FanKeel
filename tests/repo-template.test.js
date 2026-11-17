@@ -91,3 +91,16 @@ test('a copy costs under half of building the repository the old way', () => {
   const t2 = process.hrtime.bigint();
   assert.ok((t2 - t1) * 2n < t1 - t0, 'copies ' + (t2 - t1) / 1000000n + ' ms, builds ' + (t1 - t0) / 1000000n + ' ms');
 });
+
+// test-25's control in the other direction: a converted file that goes back
+// to building its own repositories fails here, by name.
+const CONVERTED = ['card-route-e2e', 'docs-check', 'ledger', 'ledger-lint', 'ledger-ranges', 'map',
+  'orient', 'profile', 'survey', 'task-control', 'todo-check-folder', 'worktree-paths'];
+
+test('the converted test files take their repositories from the template, not git init', () => {
+  for (const name of CONVERTED) {
+    const text = fs.readFileSync(path.join(__dirname, name + '.test.js'), 'utf8');
+    assert.doesNotMatch(text, /['"]init['"]\s*,\s*['"]-q/, name + '.test.js still runs git init');
+    assert.match(text, /require\('\.\/helpers\/repo\.js'\)/, name + '.test.js does not require tests/helpers/repo.js');
+  }
+});

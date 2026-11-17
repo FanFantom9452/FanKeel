@@ -20,6 +20,7 @@ const { execFileSync } = require('node:child_process');
 
 const { report, scan, parseArgs, docsFor, parseDocsForArgs, reportDocsFor, declaredSymbols, checkFile } = require('../scripts/docs-check.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const result = (over) => ({
   tree: { preset: 'flat' },
@@ -80,7 +81,7 @@ test('one finding is a reference, not references', () => {
 // run against it. `docs/documents.md:278-280` is the page this follows.
 test('a file outside the doc root gets no role, and no findings, once a tree is declared', () => {
   const root = tmp('fankeel-docscheck-role-');
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs', 'README.md'), '# index\n');
   fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
@@ -132,7 +133,7 @@ test('--root resolves against the registry, not against the project it names', (
 // repository has to have its files added or the scan sees an empty project.
 function repoWith(prefix, files) {
   const root = tmp(prefix);
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
   fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), JSON.stringify({
     preset: 'flat',
@@ -440,7 +441,7 @@ test('checkFile checks one entry not yet tracked, the way todo.js new asks it to
 
 test('a human guide page with a sentence over 160 columns gets long-sentence; an agent page does not', () => {
   const root = tmp('fankeel-docscheck-prose-');
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   fs.mkdirSync(path.join(root, 'docs', 'guide'), { recursive: true });
   fs.mkdirSync(path.join(root, 'docs', 'agent'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs', 'README.md'), '# index\n');

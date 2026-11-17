@@ -12,13 +12,14 @@ const survey = require('../scripts/survey.js');
 const docsCheck = require('../scripts/docs-check.js');
 const docsAudit = require('../scripts/docs-audit.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'survey.js');
 
 // A throwaway repository, because the scanner reads `git ls-files` and there is
 // no point testing it against something that is not one.
 function repo(files) {
   const root = tmp('fankeel-survey-');
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   for (const [name, body] of Object.entries(files)) {
     const full = path.join(root, name);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -306,7 +307,7 @@ test('a repository inside a walked tree is read with git, and the report says so
   fs.writeFileSync(path.join(root, 'plain', 'p.js'), 'function widgetPlain() {}\n');
   const inner = path.join(root, 'tracked');
   fs.mkdirSync(inner);
-  execFileSync('git', ['init', '-q'], { cwd: inner });
+  repos.init(inner);
   fs.writeFileSync(path.join(inner, 't.js'), 'function widgetTracked() {}\n');
   execFileSync('git', ['add', '-A'], { cwd: inner });
   const out = run(root, 'widget');
@@ -328,7 +329,7 @@ test('a parent of several repositories is read through to its children', () => {
   })) {
     const root = path.join(parent, name);
     fs.mkdirSync(root);
-    execFileSync('git', ['init', '-q'], { cwd: root });
+    repos.init(root);
     for (const [f, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
       fs.writeFileSync(path.join(root, f), body);
@@ -352,7 +353,7 @@ test('git’s complaint about a non-repository never reaches the report', () => 
   const parent = tmp('fankeel-multi-');
   const root = path.join(parent, 'alpha');
   fs.mkdirSync(root);
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   fs.writeFileSync(path.join(root, 'a.js'), 'function widgetOne() {}\n');
   execFileSync('git', ['add', '-A'], { cwd: root });
   // stderr is captured here on purpose: inheriting it put `fatal: not a git
@@ -433,7 +434,7 @@ test('a nested repository is counted as a subtree, not as one unknown file', () 
   const root = repo({ 'lib/a.js': 'function widgetFactory() {}\n' });
   const inner = path.join(root, 'inner');
   fs.mkdirSync(inner);
-  execFileSync('git', ['init', '-q'], { cwd: inner });
+  repos.init(inner);
   fs.writeFileSync(path.join(inner, 'deep.js'), 'function widgetBuried() {}\n');
 
   const out = run(root, 'widget');
@@ -454,7 +455,7 @@ test('a submodule listed without a trailing slash is a subtree too', () => {
   const root = repo({ 'lib/a.js': 'function widgetFactory() {}\n' });
   const inner = path.join(root, 'sub');
   fs.mkdirSync(inner);
-  execFileSync('git', ['init', '-q'], { cwd: inner });
+  repos.init(inner);
   fs.writeFileSync(path.join(inner, 'deep.js'), 'function widgetBuried() {}\n');
   execFileSync('git', ['add', '-A'], { cwd: inner });
   // An identity on the call, not in the environment: a gitlink needs a commit
@@ -488,7 +489,7 @@ test('a submodule with a code extension is a subtree in the header and in the tr
   const root = repo({ 'lib/a.js': 'function widgetFactory() {}\n' });
   const inner = path.join(root, 'vendor.js');
   fs.mkdirSync(inner);
-  execFileSync('git', ['init', '-q'], { cwd: inner });
+  repos.init(inner);
   fs.writeFileSync(path.join(inner, 'deep.js'), 'function widgetBuried() {}\n');
   execFileSync('git', ['add', '-A'], { cwd: inner });
   execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'x'], { cwd: inner });
@@ -518,7 +519,7 @@ test('the skips a reader can act on name their paths, and the rest stay counts',
   fs.rmSync(path.join(root, 'lib', 'gone.js'));
   const inner = path.join(root, 'inner');
   fs.mkdirSync(inner);
-  execFileSync('git', ['init', '-q'], { cwd: inner });
+  repos.init(inner);
   fs.writeFileSync(path.join(inner, 'deep.js'), 'function widgetBuried() {}\n');
 
   const out = run(root, 'widget');
@@ -826,12 +827,12 @@ test('the entries spliced in from a nested repository say which of them are file
   fs.mkdirSync(alpha);
   fs.writeFileSync(path.join(alpha, 'a.js'), 'x\n');
   fs.writeFileSync(path.join(alpha, 'README'), 'x\n');
-  execFileSync('git', ['init', '-q'], { cwd: alpha });
+  repos.init(alpha);
 
   const sub = path.join(alpha, 'sub');
   fs.mkdirSync(sub);
   fs.writeFileSync(path.join(sub, 'deep.js'), 'x\n');
-  execFileSync('git', ['init', '-q'], { cwd: sub });
+  repos.init(sub);
   execFileSync('git', ['add', '-A'], { cwd: sub });
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x'], { cwd: sub });
   execFileSync('git', ['add', '-A'], { cwd: alpha, stdio: ['ignore', 'ignore', 'ignore'] });

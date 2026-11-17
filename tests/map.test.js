@@ -14,6 +14,7 @@ const { execFileSync } = require('node:child_process');
 const map = require('../lib/map.js');
 const docs = require('../lib/docs.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 
 const root = () => tmp('fankeel-map-');
 const write = (dir, rel, text) => {
@@ -200,13 +201,7 @@ test('the map declares itself generated so the sweep skips it', () => {
 test('a worktree checked out under a dot-directory is not the project @slow', () => {
   const root = tmp('fankeel-map-git-');
   const git = (args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
-  git(['init', '-q']);
-  git(['config', 'user.email', 't@example.com']);
-  git(['config', 'user.name', 'T']);
-  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'docs', 'real.md'), '# real');
-  git(['add', '-A']);
-  git(['commit', '-qm', 'first']);
+  repos.init(root, { commit: 'first', files: { 'docs/real.md': '# real' } });
 
   // A worktree is a repository of its own, which is why git collapses it to a
   // single entry and never descends. This is the shape that made this project's
@@ -214,7 +209,7 @@ test('a worktree checked out under a dot-directory is not the project @slow', ()
   // being read as the project's own design intent.
   const stale = path.join(root, '.claude', 'worktrees', 'old');
   fs.mkdirSync(path.join(stale, 'docs'), { recursive: true });
-  execFileSync('git', ['init', '-q'], { cwd: stale, stdio: 'ignore' });
+  repos.init(stale);
   fs.writeFileSync(path.join(stale, 'docs', 'ghost.md'), '# ghost');
   fs.writeFileSync(path.join(stale, 'docs', 'ghost2.md'), '# ghost2');
 
@@ -451,12 +446,7 @@ test('the orientation section lists the largest files by line count right after 
 test('buildMap names the commit it was generated at @slow', () => {
   const dir = tmp('fankeel-map-head-');
   const git = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  git(['init', '-q']);
-  git(['config', 'user.email', 't@example.com']);
-  git(['config', 'user.name', 'T']);
-  fs.writeFileSync(path.join(dir, 'a.md'), '# a');
-  git(['add', '-A']);
-  git(['commit', '-qm', 'first']);
+  repos.init(dir, { commit: 'first', files: { 'a.md': '# a' } });
   const hash = git(['rev-parse', '--short', 'HEAD']).trim();
   assert.match(map.buildMap(dir), new RegExp('^generated at HEAD ' + hash + '$', 'm'));
 });

@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 
 const orient = require('../scripts/orient.js');
 const tmp = require('./tmp.js');
+const repos = require('./helpers/repo.js');
 const { human } = require('../lib/report.js');
 const { OVERLAPS } = require('../scripts/orient.js');
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'orient.js');
@@ -271,7 +272,7 @@ test('a project with no commit date sorts last rather than first', () => {
 
 test('a repository with no commits is a repository, not "no git" @slow', () => {
   const root = workspace({ 'solo/a.js': 'x' });
-  execFileSync('git', ['init', '-q'], { cwd: path.join(root, 'solo'), stdio: 'ignore' });
+  repos.init(path.join(root, 'solo'));
 
   // `rev-parse --abbrev-ref HEAD` fails on an unborn branch, and reading that
   // failure as "not a repository" is the wrong half: the directory has a .git,
@@ -352,9 +353,7 @@ test('a real repository reports its branch, and git never speaks on stderr @slow
   const root = workspace({ 'a.js': 'x' });
   const opts = { cwd: root, stdio: ['ignore', 'ignore', 'ignore'] };
   try {
-    execFileSync('git', ['init', '-q'], opts);
-    execFileSync('git', ['config', 'user.email', 't@example.com'], opts);
-    execFileSync('git', ['config', 'user.name', 'test'], opts);
+    repos.init(root);
     execFileSync('git', ['add', '-A'], opts);
     execFileSync('git', ['commit', '-qm', 'init'], opts);
   } catch (e) {
@@ -457,14 +456,14 @@ test('a root of nothing but skipped extensions says how many, not that it is unr
 // where survey read `9`.
 test('the file count matches the one survey puts in its header @slow', () => {
   const root = workspace({ 'a.js': 'x\n', 'b.js': 'x\n', 'c.js': 'x\n' });
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  repos.init(root);
   // Both shapes git reports a nested repository in: a bare name for a submodule,
   // a trailing slash for an untracked one.
   for (const name of ['sub', 'vendor.js']) {
     const inner = path.join(root, name);
     fs.mkdirSync(inner);
     fs.writeFileSync(path.join(inner, 'deep.js'), 'x\n');
-    execFileSync('git', ['init', '-q'], { cwd: inner });
+    repos.init(inner);
     execFileSync('git', ['add', '-A'], { cwd: inner });
     execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x'], { cwd: inner });
   }
@@ -520,12 +519,12 @@ test('a file the walk already identified is not stat-ed again', (t) => {
 test('a project read by git is counted without stat-ing the files git named', (t) => {
   const root = workspace({ 'alpha/a.js': 'x\n', 'alpha/README': 'x\n', 'beta/b.js': 'x\n' });
   const alpha = path.join(root, 'alpha');
-  execFileSync('git', ['init', '-q'], { cwd: alpha });
+  repos.init(alpha);
 
   const sub = path.join(alpha, 'sub');
   fs.mkdirSync(sub);
   fs.writeFileSync(path.join(sub, 'deep.js'), 'x\n');
-  execFileSync('git', ['init', '-q'], { cwd: sub });
+  repos.init(sub);
   execFileSync('git', ['add', '-A'], { cwd: sub });
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x'], { cwd: sub });
   execFileSync('git', ['add', '-A'], { cwd: alpha, stdio: ['ignore', 'ignore', 'ignore'] });
@@ -548,11 +547,8 @@ test('a project read by git is counted without stat-ing the files git named', (t
 // git-blame time, an entry per line rewritten and re-committed so the order is
 // not a coincidence of file position.
 function initGit(dir) {
-  const opts = { cwd: dir, stdio: ['ignore', 'ignore', 'ignore'] };
-  execFileSync('git', ['init', '-q'], opts);
-  execFileSync('git', ['config', 'user.email', 't@example.com'], opts);
-  execFileSync('git', ['config', 'user.name', 'test'], opts);
-  return opts;
+  repos.init(dir);
+  return { cwd: dir, stdio: ['ignore', 'ignore', 'ignore'] };
 }
 
 function commitTodo(dir, opts, body, when) {
