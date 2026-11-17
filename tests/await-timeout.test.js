@@ -57,8 +57,8 @@ test('a timeout while a subagent file moved during the wait is busy: no failure 
     const f = fixture();
     const config = f.env.CLAUDE_CONFIG_DIR;
     const pending = awaitCli.main(['--session', SID, '--root', f.root, '--timeout', '0.5'], f.env);
-    // Written after the wait began: the stage agent's own subagents are working.
-    setTimeout(() => at(path.join(config, 'projects', 'F--x', SID, 'subagents', 'agent-a2.jsonl'), Date.now() + 5000), 100);
+    // Written after the wait began: a subagent the stage agent dispatched is working.
+    setTimeout(() => at(path.join(config, 'projects', 'F--x', SID, 'subagents', 'agent-c7.jsonl'), Date.now() + 5000), 100);
     const out = await pending;
     assert.match(out.text, /^group 2, agent a2: busy a2 — /);
     assert.match(out.text, /run await again\.$/);

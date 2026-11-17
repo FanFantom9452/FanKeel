@@ -201,7 +201,9 @@ function lineFor(state, o, commitFile) {
         + ' stalled a second time: stop it and dispatch a fresh one whose prompt lists the commits since this stage began and the uncommitted worktrees: '
         + ((o.worktrees || []).join(', ') || 'none') + '.';
     if (state === 'busy') {
-        const last = Math.max(0, ...(o.activity ? o.activity() : []).map((f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } }));
+        const mine = o.own ? path.resolve(o.own) : null;
+        const last = Math.max(0, ...(o.activity ? o.activity() : []).filter((f) => path.resolve(f) !== mine)
+            .map((f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } }));
         return tag + 'busy ' + (o.agentId || '?') + ' — its subagents are still writing (last move ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + 's ago); nothing is wrong: run await again.';
     }
     return tag + 'timeout — nothing moved in ' + Math.round(o.timeoutMs / 60000) + ' minutes: run await again.';
