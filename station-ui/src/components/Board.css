@@ -66,6 +66,9 @@ details[open] > .bd-sum .bd-sum-chev { transform: rotate(90deg); }
   .bd-more { position: static; }
   .bd-menu { inset-inline: 0; min-inline-size: 0; }
   .bd-sub { position: static; padding: 0; padding-inline-start: 16px; border: 0; box-shadow: none; }
+  .bd-crumbs, .bd-zoom { flex-basis: 100%; }
+  .bd-vtitle { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
+@media (pointer: coarse), (max-width: 520px) { .bd-tool, .bd-mi, .bd-zoom button { min-block-size: 44px; } }
 /* 這幾個是一般元素，沒有 buttonVariants 的 pointer-coarse:h-11，44px 在這裡給（同 Live.css）。 */
 @media (pointer: coarse) { .bd-crumb, .bd-select, .bd-editor input, .bd-sum { min-block-size: 44px; } }

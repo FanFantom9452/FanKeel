@@ -4,7 +4,7 @@
 // 深色下 Chartroom 的節點顏色寫死，所以畫布放進內縮 16px、底色約 #e1e1e1 的框（Board.css）。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
-import { Check, ChevronRight, CircleCheck, Ellipsis, Lock, MessageSquareDot, MousePointer2, Pencil, Scan, Spline, SquarePlus } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleCheck, Ellipsis, Lock, MessageSquareDot, MousePointer2, Pencil, Scan, Spline, SquarePlus } from 'lucide-react';
 import { Trash2, TriangleAlert, Undo2, Workflow, ZoomIn, ZoomOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -253,7 +253,7 @@ export function Board({ src, readOnly, onChange }: { src: string; readOnly: bool
           disabled={!on || !live} onClick={undo}><Undo2 aria-hidden="true" />復原{live > 0 && <span className="bd-n">{live}</span>}</Button>
         <div className="bd-more" ref={moreRef} onKeyDown={(e) => { if (e.key === 'Escape' && menu) { e.stopPropagation(); setMenu(null); } }}>
           <Button type="button" variant="ghost" size="sm" className="bd-tool" data-action="board-more" aria-haspopup="menu" aria-expanded={menu !== null} aria-pressed={inMenu || undefined}
-            onClick={() => setMenu(menu ? null : 'more')}><Ellipsis aria-hidden="true" />{inMenu ? '更多：' + NAME[tool] : '更多工具'}</Button>
+            onClick={() => setMenu(menu ? null : 'more')}><Ellipsis aria-hidden="true" />{inMenu ? '更多：' + NAME[tool] : '更多工具'}<ChevronDown aria-hidden="true" /></Button>
           {menu && (
             <div role="menu" aria-label="更多白板工具" className="bd-menu">
               <Button type="button" role="menuitem" variant="ghost" size="sm" className="bd-mi" data-action="board-tool" data-tool="add-node" title="新增節點（N）" disabled={!on} onClick={() => pick('add-node')}><SquarePlus aria-hidden="true" />新增節點</Button>

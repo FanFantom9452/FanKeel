@@ -1,9 +1,13 @@
 // station-ui/src/components/Board.test.tsx — Board 的 vitest（lib/board.test.ts 由 vite.config.ts 的 include 自己收，不在這裡 import）。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Board } from '@/components/Board';
 import { stationNonce } from '@/lib/board';
 import type { BoardState, RawChange } from '@/lib/board';
+
+const css = readFileSync(resolve(__dirname, 'Board.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 // stationNonce 把讀到的 nonce 存在模組裡，換不回空的；包一層讓單一測試能讓它讀不到。
 vi.mock('@/lib/board', async (orig) => {
@@ -285,6 +289,21 @@ describe('Board', () => {
     fireEvent.click(svgEl(), { clientX: 5, clientY: 6 });
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(batch(0).ops[0].rec).toMatchObject({ icon: 'fk:store' });
+  });
+
+  it('shows a chevron-down on the 更多工具 button', async () => {
+    await mount();
+    expect(btn('更多工具').querySelector('svg.lucide-chevron-down[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('gives the zoom group its own row and lets the view title wrap at 412', () => {
+    const at412 = css.match(/@media \(max-width: 520px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(at412).toMatch(/\.bd-crumbs, \.bd-zoom \{[^}]*flex-basis: 100%/);
+    expect(at412).toMatch(/\.bd-vtitle \{[^}]*white-space: normal/);
+  });
+
+  it('gives toolbar, menu and zoom buttons a 44px touch height on coarse pointers and at 412', () => {
+    expect(css).toMatch(/@media \(pointer: coarse\), \(max-width: 520px\) \{ \.bd-tool, \.bd-mi, \.bd-zoom button \{ min-block-size: 44px;/);
   });
 
   it('closes the menu on an outside press and on Esc, and Esc in the editor cancels', async () => {
