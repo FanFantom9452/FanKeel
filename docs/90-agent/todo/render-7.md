@@ -12,6 +12,9 @@ state: ready
 - render.js 加一個只做檢查的子指令，放在 build Setup 裡 neighbours 之後執行。它印出哪個 origin 連不上，以及那個 origin 宣告的啟動指令。輪詢重用 lib/pageload.js 的 pollUp。
 - 由主控用自己的背景 Bash 明著跑宣告的啟動指令。被擋就在 skills/fankeel-build/SKILL.md:184 那個提問點當場問使用者，並印出使用者可以自己加的那條窄 allow 規則。fankeel 不寫 settings（docs/90-agent/reference/subagents.md:877）。
 - **render.js 不代為啟動 server**：腳本裡面再啟動的行程 classifier 看不到，等於換一條路去跑它已經拒絕過的指令。判決的翻盤條件是：使用者明說宣告過的 server 由 fankeel 自動開、不要問。那樣才改由 render.js 依 render.json 啟動（先例 lib/serve.js:133），而且啟動指令必須印在 preflight 的輸出上。
+- **使用者離開時（2026-11-17 使用者選定）**：
+  - 用窄的 allow 規則讓啟動自動化，例如 `Bash(node tests/fixtures/focus-station.js:*)`。allow 規則在 classifier 之前就生效，主 session 在使用者不在時也能啟動。preflight 印出每個宣告的啟動指令對應的規則，由使用者加進 settings，或叫主控在他同意後加。
+  - `task.js away`（交棒）那一刻先跑一次 preflight。還沒放行、或連不上的 server，就當成離開前的最後一題當場問，不排進收工清單。
 - 不要動 tests/fixtures/focus-station.js，A 有未提交的修改。也要改 skills/fankeel-verify/SKILL.md 和 agents/fankeel-render-reviewer.md。
 
-完成條件：build 開工時，preflight 列出連不上的 origin 和它宣告的啟動指令；使用者在場時，啟動被擋會當場問，不會排進收工清單；有測試鎖住 preflight 的輸出和 render.json 的 origin 清單解析。
+完成條件：build 開工時，preflight 列出連不上的 origin 和它宣告的啟動指令；使用者在場時，啟動被擋會當場問，不會排進收工清單；`task.js away` 時先跑 preflight，未放行的 server 在離開前就問；preflight 印出對應的 allow 規則；有測試鎖住 preflight 的輸出和 render.json 的 origin 清單解析。
