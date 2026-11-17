@@ -1,0 +1,5 @@
+/* station-ui/src/components/SessionTabs.css — Tailwind 寫不出的一件事：從中間截斷（mockup-review data-extremes 3、4）。 */
+.st-mid { display: flex; min-inline-size: 0; max-inline-size: 100%; }
+/* 兩半都是 pre：不換行又會收掉空白的寫法，會吞掉頭尾接縫上的空格（mockup.html .sd-mid-h、.sd-mid-t）。 */
+.st-mid-h { flex: 0 1 auto; min-inline-size: 1em; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.st-mid-t { flex-shrink: 0; white-space: pre; }

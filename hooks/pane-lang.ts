@@ -7,7 +7,7 @@
 export type Lang = 'zh' | 'en' | 'both'
 
 const ZH = {
-  // hooks/pane-band.ts, the band's first row as text
+  // the band's first row as text; the band is gone and the Pane overview draws it
   'band.here': '本站',
   'band.min': '分',
   'band.gate': ' gate 在等 ',
@@ -23,6 +23,12 @@ const ZH = {
   'status.passed': '代答過：{s}',
   'status.stopped': '停在 {k}：{c}',
   'status.stuck': '卡住：{w} · {r}',
+  // F12: the overview's gate row and its one-row away brief
+  'status.gateWait': 'gate 在等 · 已等 {n} 秒',
+  'status.awayBrief': '離開中 {n} 分：{s}',
+  'status.briefPassed': '代答 {n} 站',
+  'status.briefStopped': '停在 {n} 個',
+  'status.briefStuck': '卡住 {n}',
   // hooks/pane-svg.ts, the Desktop band and the Pane's route
   'svg.gate': 'gate 在等',
   'svg.secs': '{n} 秒',
@@ -46,6 +52,7 @@ const ZH = {
   'spend.repIn': '收回報 {n} 次',
   'spend.none': '尚無資料',
   'spend.known': '已知 {t}',
+  'spend.agents': '代理',
   // hooks/pane-status.ts, the Pane
   'status.min': '{n} 分',
   'status.out': ' · 出去 {n} 分',
@@ -75,6 +82,7 @@ const ZH = {
   'summary.shells': '背景終端 {n}',
   'summary.notes': '筆記 {n}',
   'summary.todo': '待辦 {n}',
+  'summary.tasks': '計畫步驟 {d}/{n}',
   'tab.overview': '總覽',
   'tab.agents': '代理',
   'tab.tasks': '任務',
@@ -126,6 +134,11 @@ const EN: Record<Word, string> = {
     'status.passed': 'passed: {s}',
     'status.stopped': 'stopped at {k}: {c}',
     'status.stuck': 'stuck: {w} · {r}',
+    'status.gateWait': 'gate waiting · {n}s so far',
+    'status.awayBrief': 'away {n} min: {s}',
+    'status.briefPassed': '{n} passed',
+    'status.briefStopped': '{n} stopped',
+    'status.briefStuck': '{n} stuck',
     'svg.gate': 'gate waiting',
     'svg.secs': '{n}s',
     'route.min': '{n}m',
@@ -147,6 +160,7 @@ const EN: Record<Word, string> = {
     'spend.repIn': '{n} reports in',
     'spend.none': 'No data',
     'spend.known': 'known {t}',
+    'spend.agents': 'Agents',
     'status.min': '{n} min',
     'status.out': ' · out {n} min',
     'status.yours': ' · yours',
@@ -174,6 +188,7 @@ const EN: Record<Word, string> = {
     'summary.shells': 'shells {n}',
     'summary.notes': 'notes {n}',
     'summary.todo': 'todo {n}',
+    'summary.tasks': 'tasks {d}/{n}',
     'tab.overview': 'Overview',
     'tab.agents': 'Agents',
     'tab.tasks': 'Tasks',

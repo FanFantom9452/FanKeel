@@ -38,6 +38,9 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-sd-ok: var(--sd-ok);
+    --color-sd-warn: var(--sd-warn);
+    --color-sd-muted-ink: var(--sd-muted-ink);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -80,6 +83,10 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    --sd-ok: oklch(0.5 0.13 155);
+    --sd-warn: oklch(0.52 0.12 70);
+    --sd-muted-ink: oklch(0.46 0 0);
+    --m-warn: oklch(0.52 0.12 70);
 }
 
 .dark {
@@ -114,6 +121,10 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --sd-ok: oklch(0.74 0.09 155);
+    --sd-warn: oklch(0.8 0.1 80);
+    --sd-muted-ink: var(--muted-foreground);
+    --m-warn: oklch(0.8 0.11 80);
 }
 
 @layer base {
@@ -126,4 +137,16 @@
   html {
     @apply font-sans;
     }
+}
+
+/* 共用捲動框：沒有 position 時 absolute 的 sr-only 跑到框外把頁面撐寬（mockup-review.md 共通項）；頁面樣式放 components/<Page>.css。 */
+@layer components {
+  .sd-scroll { position: relative; min-inline-size: 0; overflow-x: auto; }
+  /* route 軌（mockup-home.html .sd-route）：站與站之間一段線，走完的實心、目前的加外圈，關卡跟在目前那站後面。 */
+  .sd-step { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; line-height: 24px; color: var(--muted-foreground); }
+  .sd-step + .sd-step::before { content: ""; inline-size: 24px; block-size: 1px; background: var(--border); margin-inline: 8px 0; }
+  .sd-step-mark { inline-size: 10px; block-size: 10px; border-radius: 999px; border: 1.5px solid var(--muted-foreground); flex-shrink: 0; }
+  .sd-step[data-at="done"] .sd-step-mark { background: var(--muted-foreground); }
+  .sd-step[data-at="cur"] { color: var(--foreground); font-weight: 600; }
+  .sd-step[data-at="cur"] .sd-step-mark { border-color: var(--foreground); background: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 20%, transparent); }
 }

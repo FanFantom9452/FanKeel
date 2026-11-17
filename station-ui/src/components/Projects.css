@@ -1,0 +1,77 @@
+/* station-ui/src/components/Projects.css — F6 三個畫面（專案清單、專案頁、TODO 面板）的樣式，照 mockup-F6 的 f6.css；間距 4/8/16/24/32。 */
+.pj-page, .pp-page { display: flex; flex-direction: column; gap: 32px; max-inline-size: 88rem; min-inline-size: 0; }
+.pj-head { display: flex; flex-direction: column; gap: 8px; } .pp-head { display: flex; flex-direction: column; gap: 16px; }
+.pj-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.pj-period { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.pj-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 8px; background: var(--muted); }
+.pj-seg button { min-block-size: 32px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); transition: color 150ms ease-out, background-color 150ms ease-out; }
+.pj-seg button:hover { color: var(--foreground); } .pj-seg button:active, .pj-seg button[aria-pressed="true"] { background: var(--background); color: var(--foreground); }
+.pj-seg button:focus-visible, .pp-tab:focus-visible, .pp-todo:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.pj-lede, .pj-note { margin: 0; font-size: 13px; } .pj-note { display: flex; align-items: center; gap: 8px; }
+.pj-note svg, .pj-badge svg, .pj-due svg, .pp-todo-due svg, .pp-crumbs svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
+.pj-table { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
+.pj-table th, .pj-table td { padding: 8px; border-block-end: 1px solid var(--border); vertical-align: top; text-align: start; }
+.pj-table thead th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; } .pj-table tbody th { font-weight: 400; }
+.pj-table .pj-num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; } .pj-c-name { min-inline-size: 16rem; }
+.pj-name-col { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; max-inline-size: 32rem; }
+.pj-name { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 24px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pj-path, .pj-stage, .pp-todo-id, .pp-code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.pj-path, .pj-zero, .pj-last, .pj-grp-why, .pp-now-l, .pp-gap dt, .pp-figs dt, .pp-file dt, .pp-sg-v { color: var(--muted-foreground); }
+.pj-l2 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 24px; font-size: 12px; }
+.pj-l2-t, .pp-todo-gap { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-name:hover, .pj-l2:hover .pj-l2-t, .pp-now:hover, .pp-land:hover { text-decoration: underline; text-underline-offset: 4px; }
+.pj-badge { display: inline-flex; align-items: center; gap: 4px; padding-inline: 4px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; white-space: nowrap; }
+.pj-run { color: var(--sd-ok); font-weight: 600; } .pj-due, .pj-due-n, .pj-grp-t, .pp-state, .pp-gap-risk dd { font-weight: 600; }
+.pj-grp th { padding-block-start: 24px; } .pj-grp-t { margin-inline-end: 16px; }
+.pj-usd { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; } .pj-usd > .tabular-nums { min-inline-size: 5.5rem; text-align: end; }
+.pj-key { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 12px; color: var(--muted-foreground); }
+.pj-key i { display: inline-block; inline-size: 8px; block-size: 8px; border-radius: 2px; margin-inline-start: 8px; } .pj-key i:first-child { margin-inline-start: 0; }
+.pj-key-a, .pj-seg-a { background: var(--foreground); } .pj-key-b, .pj-seg-b { background: var(--muted-foreground); }
+.pj-bar { position: relative; display: block; inline-size: 6rem; block-size: 8px; border-radius: 2px; background: var(--muted); overflow: hidden; flex-shrink: 0; }
+.pj-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 100%; transform-origin: 0 50%; transform: translateX(calc(var(--x, 0) * 100%)) scaleX(var(--w, 0)); }
+.pj-todo-link, .pp-link { display: inline-flex; align-items: center; justify-content: flex-end; min-block-size: 24px; min-inline-size: 24px; color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.pp-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--muted-foreground); } .pp-crumbs > span { overflow-wrap: anywhere; color: var(--foreground); }
+.pp-crumbs a { display: inline-flex; align-items: center; min-block-size: 24px; }
+.pp-meta, .pp-now-row { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+.pp-now { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-block-size: 24px; min-inline-size: 0; overflow-wrap: anywhere; }
+.pp-code, .pp-state { background: var(--muted); padding-inline: 4px; }
+.pp-figs { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 16px; } .pp-figs dd { margin: 0; font-size: 18px; font-weight: 600; }
+.pp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 32px; align-items: start; }
+.pp-page[data-view="todo"] .pp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+@media (max-width: 1100px) { .pp-grid, .pp-page[data-view="todo"] .pp-grid { grid-template-columns: minmax(0, 1fr); } }
+.pp-lists, .pp-rail { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; } .pp-rail { position: sticky; inset-block-start: 16px; gap: 24px; }
+.pp-lists-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; font-size: 13px; }
+.pp-tablist { display: flex; flex-wrap: wrap; gap: 4px; border-block-end: 1px solid var(--border); }
+.pp-tab { min-block-size: 32px; padding-inline: 8px; font-size: 13px; border-block-end: 2px solid transparent; transition: background-color 150ms ease-out; }
+.pp-tab:hover, a.pp-todo:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); } .pp-tab:active, a.pp-todo:active, .pp-todo[aria-current="true"] { background: var(--muted); }
+.pp-tab[aria-selected="true"] { border-block-end-color: var(--foreground); font-weight: 600; }
+.pp-tab-n, .pp-todo-id, .pp-todo-gap, .pp-todo-due { color: var(--sd-muted-ink); } .pp-tab-due { margin-inline-start: 4px; font-size: 12px; font-weight: 600; }
+.pp-todos, .pp-weeks, .pp-stages, .pp-landed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pp-todo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "g s"; gap: 4px 16px; padding: 8px; border-block-end: 1px solid var(--border); transition: background-color 150ms ease-out; }
+.pp-todo-title { grid-area: t; font-weight: 500; overflow-wrap: anywhere; } .pp-todo[aria-current="true"] .pp-todo-title { font-weight: 600; }
+.pp-todo-id { grid-area: i; justify-self: end; text-align: end; } .pp-todo-gap { grid-area: g; font-size: 13px; }
+.pp-todo-due { grid-area: s; justify-self: end; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; } .pp-todo-due.is-due { color: var(--foreground); font-weight: 600; }
+.pp-h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.pp-wk, .pp-sg, .pp-land { padding-block: 8px; border-block-end: 1px solid var(--border); font-size: 13px; }
+.pp-wk { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto 4rem; align-items: center; gap: 8px; } .pp-wk .pj-bar, .pp-sg .pj-bar { inline-size: 100%; }
+.pp-sg { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "g n" "b b" "v v"; gap: 4px 8px; } .pp-sg .pj-bar { grid-area: b; } .pp-sg-v { grid-area: v; font-size: 12px; }
+.pp-land { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.pp-panel { position: sticky; inset-block-start: 16px; max-block-size: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; min-inline-size: 0; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; }
+.pp-panel-in { display: flex; flex-direction: column; gap: 24px; padding: 24px 24px 0; } .pp-panel-head, .pp-body { display: flex; flex-direction: column; gap: 8px; }
+.pp-panel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; }
+.pp-panel-nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .pp-panel-pos { margin-inline-end: 8px; white-space: nowrap; }
+.pp-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
+.pp-panel-title { flex: 1 1 20rem; min-inline-size: 0; margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; max-inline-size: 60ch; }
+.pp-panel-title:focus { outline: none; } .pp-panel-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.pp-copy { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.pp-copy-said { font-size: 12px; max-inline-size: 20rem; text-align: end; overflow-wrap: anywhere; } .pp-copy-said:empty { display: none; }
+.pp-cond { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.pp-gap { margin: 0; border-block: 1px solid var(--border); } .pp-gap > div + div { border-block-start: 1px solid var(--border); }
+.pp-gap > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 16px; padding-block: 8px; } .pp-gap dt { font-size: 12px; }
+.pp-gap dd, .pp-desc, .pp-body-text p { margin: 0; line-height: 1.7; max-inline-size: 65ch; overflow-wrap: anywhere; }
+.pp-body-text { display: flex; flex-direction: column; gap: 16px; } .pp-panel-foot { padding-block: 16px 24px; border-block-start: 1px solid var(--border); }
+.pp-file { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; } .pp-file > div { display: flex; gap: 8px; min-inline-size: 0; }
+.pp-file dt { inline-size: 2.5rem; flex-shrink: 0; } .pp-file dd { margin: 0; min-inline-size: 0; }
+/* The page controls are plain elements, not buttonVariants (which carries pointer-coarse:h-11), so their 44px is set here. */
+@media (pointer: coarse) { .pj-seg button, .pj-name, .pj-l2, .pj-todo-link, .pp-tab, .pp-link, a.pp-todo, .pp-now, .pp-crumbs a { min-block-size: 44px; align-items: center; }
+  .pp-land { min-block-size: 44px; justify-content: center; } }

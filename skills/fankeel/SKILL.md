@@ -1,7 +1,7 @@
 ---
 name: fankeel
 description: Task registry and development discipline for long-running projects. Use for /fankeel, starting or pausing a task, asking what this or another session is working on, moving to the next stage, or the station — "show all sessions", "which sessions are still open", "clean up old sessions", "監控站". Runs a task through a route it picks from survey, design, plan, build, verify, audit and land, and warns — optionally blocks — when another live session shares your files.
-version: 0.234.0
+version: 0.235.0
 status: current
 last_verified: 2026-11-16
 source_of_truth: lib/stages.js, lib/registry.js, lib/live.js, scripts/task.js, lib/guard.js, docs/90-agent/reference/collisions.md, docs/90-agent/reference/registry.md, docs/90-agent/reference/station.md, docs/90-agent/reference/statusline.md
@@ -551,7 +551,8 @@ survey, verify or audit stage agent's fan-out reaches you as the await line
 `workflow <path>`, and a judge's as its return `workflow: <path>`. Opening it
 with `Workflow({ scriptPath })` is this skill's text asking for it, which is
 one of the five openings that page lists. Unset or `false`, none of this
-applies and every fan-out stays on the Agent tool.
+applies and every fan-out stays on the Agent tool. In design the main session
+writes and opens its own mockup fan-out, after the first mockup passes.
 
 What the two exceptions and the table below rest on is measured in
 [subagents.md](../../docs/90-agent/reference/subagents.md),

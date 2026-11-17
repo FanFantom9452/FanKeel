@@ -1,10 +1,10 @@
 // The status half of the fankeel Pane: a registry entry and the engine's
 // numbers in, rows out. No engine call here, so tests/pane-status.test.js runs
 // it under plain node. What each block holds is
-// docs/90-agent/plans/2026-10-12-pane-band-design.md section 3.
+// docs/99-archive/2026-10-12-pane-band-design.md section 3.
 
-import { WHERE, FLAG, GUARD, TODO, claimsOf, lastStopped, awaySince } from './pane-band.ts'
-import { str, list, width, cut, WIDE, DIM, minutes } from './pane-bar.ts'
+import { str, list, width, cut, WIDE, DIM, minutes, bar, pct, fivePaint, weekPaint } from './pane-bar.ts'
+import type { Paint } from './pane-bar.ts'
 import { tokenLabel, spendLabel } from './pane-agents.ts'
 import type { AgentNode, Spend } from './pane-agents.ts'
 import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
@@ -13,7 +13,91 @@ import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
-export { str, list, width, cut, WIDE, awaySince }
+export { str, list, width, cut, WIDE }
+
+// F12: the names the band and the Pane shared, defined here since the Pane takes the band's place.
+// The band's own copy (hooks/pane-band.ts) is gone.
+// TokenBar's fankeel ramp (xterm 60 62 67 68 75 78 81), as hex.
+export const RAMP: Record<string, string> = {
+  survey: '#5f5f87',
+  design: '#5f5fd7',
+  plan: '#5f87af',
+  build: '#5f87d7',
+  verify: '#5fafff',
+  audit: '#5fd787',
+  land: '#5fd7ff',
+}
+// The stations still ahead, and a task not begun.
+export const TODO = '#878787'
+export const GUARD = '#d7af5f'
+export const FLAG = '#ff5f5f'
+export const WHERE = '#8a8a8a'
+export const CLASH = '#ff0000'
+export const INK = '#000000'
+// The ✓ of 遠端: the green of a finished task in the Pane.
+export const CONNECTED = '#87af5f'
+
+// A stage off the ramp (init, or one a later version adds) is drawn as secondary text.
+export const stageColor = (stage: string): string => (Object.hasOwn(RAMP, stage) ? RAMP[stage] : WHERE)
+
+export const claimsOf = (entry: Entry): string[] => list(entry.claims ?? entry.scope)
+
+// How many other sessions hold a file this one holds.
+export function clashes(entry: Entry, others: { entry: Entry }[]): number {
+  const mine = claimsOf(entry)
+  return others.filter((other) => claimsOf(other.entry).some((file) => mine.includes(file))).length
+}
+
+// When this visit to `stage` began: the last move into it, else the stage's
+// first clock mark. `clock` keeps one pair a stage, so a route-back reads
+// there as one long visit.
+export function since(entry: Entry, stage: string): number | null {
+  const moves = Array.isArray(entry.moves) ? entry.moves : []
+  for (let i = moves.length - 1; i >= 0; i--) {
+    const move = moves[i]
+    if (Array.isArray(move) && move[0] === stage && typeof move[1] === 'number') return move[1]
+  }
+  const clock = (entry.clock && typeof entry.clock === 'object' ? entry.clock : {}) as Record<string, unknown>
+  const pair = clock[stage]
+  return Array.isArray(pair) && typeof pair[0] === 'number' ? pair[0] : null
+}
+
+// docs/03-decisions/2026-11-06-away-queue.md: `stopped` is a list now, an older
+// record one object; the newest is drawn, with how many more wait behind it.
+// lib/registry.js stoppedOf is the same shape — the mod cannot require it.
+export function lastStopped(v: unknown): { kind?: unknown; command?: unknown; more: number } | null {
+  const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []
+  const last = list[list.length - 1]
+  return last && typeof last === 'object' ? { ...(last as { kind?: unknown; command?: unknown }), more: list.length - 1 } : null
+}
+
+// The most characters of a stopped command awaySegs draws.
+const STOPPED_COLS = 40
+
+// away-stuck design §7: away is leavingAt (the user said 要離開, a number) or
+// handoverAt (option one of the handover gate, an ISO string), leavingAt first.
+export function awaySince(entry: Entry): number | undefined {
+  const left = entry.leavingAt
+  if (typeof left === 'number' && Number.isFinite(left)) return left
+  const handed = typeof entry.handoverAt === 'string' ? Date.parse(entry.handoverAt) : NaN
+  return Number.isFinite(handed) ? handed : undefined
+}
+
+// docs/03-decisions/2026-11-05-away-entrance.md: the away group as one line of
+// segments — how long, which gates passed, the newest stop that waits.
+export function awaySegs(entry: Entry, now: number, lang?: Lang): Seg[] {
+  const since = awaySince(entry)
+  if (since === undefined) return []
+  const marks = entry.preanswered && typeof entry.preanswered === 'object' ? Object.keys(entry.preanswered as Record<string, unknown>) : []
+  const stopped = lastStopped(entry.stopped)
+  const segs: Seg[] = [{ text: say(lang, 'band.away', { n: minutes(now - since) }), backgroundColor: GUARD, color: INK, bold: true, gap: 2 }]
+  if (marks.length) segs.push({ text: say(lang, 'band.passed', { s: marks.join(' ') }), color: GUARD, gap: 1 })
+  if (stopped && typeof stopped.kind === 'string') {
+    const c = [...String(stopped.command ?? '')].slice(0, STOPPED_COLS).join('') + (stopped.more > 0 ? ` +${stopped.more}` : '')
+    segs.push({ text: say(lang, 'band.stopped', { k: stopped.kind, c }), color: FLAG, bold: true, gap: 1 })
+  }
+  return segs
+}
 
 export type Entry = Record<string, unknown>
 export type Other = { id: string; entry: Entry }
@@ -22,9 +106,13 @@ export type Other = { id: string; entry: Entry }
 // `press` makes the segment a Button on the Pane (hooks/pane.ts piece): 'station' opens the station at the hash `to`
 // (this session's page), 'fold' folds or opens the block `fold` names, 'todo' opens the station at the hash `to`, and
 // 'lang' takes the next language. `title` is the whole text where `text` was cut to fit.
-export type Seg = { text: string; color?: string; bold?: boolean; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
+// `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
+export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
 export const TABS = ['overview', 'agents', 'tasks', 'away', 'notes', 'todo'] as const
 export type Tab = (typeof TABS)[number]
+// F12: the overview's blocks, top to bottom (mockup-F12.html). The mod cannot read lib/, so
+// lib/overview-fields.json holds the same list and tests/overview-parity.test.js keeps the two equal.
+export const OVERVIEW = ['gate', 'clash', 'away', 'task', 'limits', 'summary', 'spend', 'foot'] as const
 
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
 export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
@@ -72,13 +160,23 @@ export type StatusInput = {
   // Open station was pressed and the browser has not opened yet (hooks/pane.ts, at most 5 s): the station's button
   // reads foot.opening, on the terminal's Button and the Desktop foot alike. Absent or false is foot.station.
   opening?: boolean
+  // F12: the context window, the five-hour and the seven-day window, each an integer percent used, 0 to 100
+  // (ctx: the context window; five, seven: percentUsed), null where
+  // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
+  limits?: { ctx: number | null; five: number | null; seven: number | null }
+  // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts does not pass it yet; group P2 will fill it).
+  // absent or null is no reading and draws no 遠端 mark.
+  remote?: boolean | null
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
 // an alarm (ALARMS) carries it on every row. The task block has
 // no colour: its rail is the terminal's own.
 export const RAILS: Record<string, string> = {
-  clash: FLAG,
+  clash: GUARD,
+  gate: GUARD,
+  limits: WHERE,
+  spend: WHERE,
   away: GUARD,
   view: WHERE,
   tasks: WHERE,
@@ -228,19 +326,31 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   return rows
 }
 
+// F12: 遠端 ✓ in CONNECTED while Remote Control is connected, ✗ in grey when not; null or absent draws nothing.
+function remoteSegs(remote: boolean | null | undefined, lang?: Lang, lead = ' · '): Seg[] {
+  if (typeof remote !== 'boolean') return []
+  return [dim(`${lead}${say(lang, 'band.remote')} `), remote ? { text: '✓', color: CONNECTED, bold: true } : dim('✗')]
+}
+
 // spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
-// in the label an agent row ends with (spendLabel), so the main session and its agents read alike.
-function mainRow(main: StatusInput['main'], inner: number, lang?: Lang): Row[] {
-  if (!main || (!main.model && !main.spend)) return []
+// in the label an agent row ends with (spendLabel), so the main session and its agents read alike; then, F12, 遠端.
+function mainRow(main: StatusInput['main'], inner: number, lang?: Lang, remote?: boolean | null): Row[] {
+  if (!main || (!main.model && !main.spend)) {
+    const alone = remoteSegs(remote, lang, '')
+    return alone.length ? [row('task', ...alone)] : []
+  }
+  const far = remoteSegs(remote, lang)
+  // The cells the remote mark keeps at the row's end; the main text fits in the rest.
+  const room = Math.max(4, inner - far.reduce((n, s) => n + width(s.text), 0))
   const m = say(lang, 'status.main')
   const model = main.model || '?'
   const tail = main.spend ? spendLabel(main.spend) : ''
   const full = `${m} · ${model}${main.effort ? ` · ${main.effort}` : ''}${tail}`
-  if (width(full) <= inner) return [row('task', dim(full))]
+  if (width(full) <= room) return [row('task', dim(full), ...far)]
   // Short of room the effort goes, then the model name is cut; `ctx` and `$` in the tail stay. Only a tail wider than the row is itself cut.
   const bare = `${m} · ${model}${tail}`
-  const text = width(bare) <= inner ? bare : width(`${m} · …${tail}`) <= inner ? `${m} · ${cut(model, inner - width(`${m} · ${tail}`))}${tail}` : cut(bare, inner)
-  return [row('task', { ...dim(text), title: full })]
+  const text = width(bare) <= room ? bare : width(`${m} · …${tail}`) <= room ? `${m} · ${cut(model, room - width(`${m} · ${tail}`))}${tail}` : cut(bare, room)
+  return [row('task', { ...dim(text), title: full }, ...far)]
 }
 
 // `12m`, `3h`, or '' where `updated` does not parse.
@@ -260,7 +370,7 @@ function clashBlock(entry: Entry, others: Other[], inner: number, now: number, l
     if (!holders.length) continue
     // 2: the cells of `⚑ `, and of the indent under it.
     const shown = tail(file, Math.max(4, inner - 2))
-    rows.push(row('clash', { text: `⚑ ${shown}`, color: FLAG, bold: true, ...(shown === file ? {} : { title: file }) }))
+    rows.push(row('clash', { text: `⚑ ${shown}`, color: GUARD, bold: true, ...(shown === file ? {} : { title: file }) }))
     for (const other of holders) {
       const age = ago(other.entry.updated, now)
       const meta = ` @ ${str(other.entry.stage) || '?'}${age ? ` · ${age}` : ''}`
@@ -269,8 +379,8 @@ function clashBlock(entry: Entry, others: Other[], inner: number, now: number, l
       rows.push({ ...row('clash', { text: `  ${name}`, ...(name === task ? {} : { title: task }) }, dim(meta)), who: other.id })
     }
   }
-  // The head, in the same style as the other blocks' but in FLAG, keeps its ⚑.
-  if (rows.length) rows.unshift(row('clash', { text: `⚑ ${say(lang, 'fold.files')}`, color: FLAG, bold: true }))
+  // The head, in the same style as the other blocks' but in GUARD — a shared file is a warning, not an error — keeps its ⚑.
+  if (rows.length) rows.unshift(row('clash', { text: `⚑ ${say(lang, 'fold.files')}`, color: GUARD, bold: true }))
   return rows
 }
 
@@ -483,11 +593,12 @@ export function shellsBlock(shells: Shell[], inner: number, now: number, folded:
   return rows
 }
 
-// Given up in this order when the rows do not fit, after the agents' own agents: `todo`, `shells`, `agents` and `tasks` keep their head rows.
-// The task, the clash and the foot never go.
-const DROP = ['todo', 'notes', 'shells', 'agents', 'tasks']
+// Given up in this order when the rows do not fit, after the agents' own agents: `spend` and `notes` go whole;
+// `todo`, `shells`, `agents` and `tasks` keep their head rows. The task, the gate, the clash, the away, the limits,
+// the summary and the foot never go.
+const DROP = ['spend', 'todo', 'notes', 'shells', 'agents', 'tasks']
 // The blocks that are alarms, not sections: every row of one keeps its rail.
-const ALARMS = ['clash', 'away']
+const ALARMS = ['gate', 'clash', 'away']
 
 // lib/registry.js unseenStuck's reading, written here because the mod cannot
 // require lib/: the stuck entries with no `seen`, in the order they were added.
@@ -521,6 +632,71 @@ export function awayBlock(entry: Entry, inner: number, now: number, lang?: Lang)
   return rows
 }
 
+// F12: the gate that waits, one GUARD row with the seconds since it went out (gateAt); no gate open, no row.
+function gateBlock(gateAt: number | null | undefined, inner: number, now: number, lang?: Lang): Row[] {
+  if (typeof gateAt !== 'number' || !Number.isFinite(gateAt)) return []
+  const n = Math.max(0, Math.floor((now - gateAt) / 1000))
+  return [row('gate', title('gate', cut(say(lang, 'status.gateWait', { n }), inner)))]
+}
+
+// F12: the away block as the overview draws it, one row — how long, then how many gates passed, stops wait and
+// stuck runs are unseen, a count left out at 0. The Away tab and the terminal keep awayBlock's three rows.
+function awayBrief(entry: Entry, inner: number, now: number, lang?: Lang): Row[] {
+  const since = awaySince(entry)
+  if (since === undefined) return []
+  const passed = Object.keys(record(entry.preanswered)).length
+  const last = lastStopped(entry.stopped)
+  const stopped = last && typeof last.kind === 'string' ? last.more + 1 : 0
+  const stuck = unseenStuck(entry).length
+  const parts = [
+    passed ? say(lang, 'status.briefPassed', { n: passed }) : '',
+    stopped ? say(lang, 'status.briefStopped', { n: stopped }) : '',
+    stuck ? say(lang, 'status.briefStuck', { n: stuck }) : '',
+  ].filter(Boolean)
+  const whole = say(lang, 'status.awayBrief', { n: mins(now - since), s: parts.length ? parts.join(' · ') : '—' })
+  const text = cut(whole, inner)
+  return [row('away', { ...title('away', text), ...(text === whole ? {} : { title: whole }) })]
+}
+
+// F12: what the band's second row drew — ctx, 5h, 7d — a row each: the label, a bar of the percent used, the
+// percent, and ⚠ where the paint has a mark. A reading that is null is not drawn; none at all, no block.
+function limitsBlock(limits: StatusInput['limits'], inner: number): Row[] {
+  if (!limits) return []
+  const meters: [string, number | null, (v: number) => Paint][] = [
+    ['ctx', limits.ctx, fivePaint],
+    ['5h', limits.five, fivePaint],
+    ['7d', limits.seven, (v) => weekPaint(v, null)],
+  ]
+  // 4: the label and its space; 5: a space and the percent (pct pads to four); 2: a space and the ⚠.
+  const cells = Math.max(4, Math.min(10, inner - 4 - 5 - 2))
+  const rows: Row[] = []
+  for (const [label, v, paintOf] of meters) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue
+    const paint = paintOf(v)
+    const { fill, track } = bar(v, 100, cells)
+    const ink = (text: string): Seg => ({ text, color: paint.color, ...(paint.bold ? { bold: true } : {}) })
+    rows.push(row('limits', dim(label.padEnd(4)), ink(fill), { text: track, color: DIM }, ink(` ${pct(v)}`), ...(paint.mark ? [ink(` ${paint.mark}`)] : [])))
+  }
+  return rows
+}
+
+// F12: what this task spent, one row — the whole, the main session, then its agents summed over the tree — from
+// the main session's own spend and each agent's; nothing priced, no row.
+function spendBlock(main: StatusInput['main'], agents: AgentNode[], inner: number, lang?: Lang): Row[] {
+  const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
+  const own = main && main.spend && typeof main.spend.usd === 'number' ? main.spend.usd : null
+  const priced = all(agents).map((a) => (a.spend ? a.spend.usd : null)).filter((u): u is number => typeof u === 'number' && Number.isFinite(u))
+  const theirs = priced.length ? priced.reduce((sum, u) => sum + u, 0) : null
+  if (own === null && theirs === null) return []
+  const usd = (n: number): string => `$${n.toFixed(2)}`
+  const parts = [`${say(lang, 'spend.head')} ${usd((own ?? 0) + (theirs ?? 0))}`]
+  if (own !== null) parts.push(`${say(lang, 'spend.main')} ${usd(own)}`)
+  if (theirs !== null) parts.push(`${say(lang, 'spend.agents')} ${usd(theirs)}`)
+  const whole = parts.join(' · ')
+  const text = cut(whole, inner)
+  return [row('spend', { ...dim(text), ...(text === whole ? {} : { title: whole }) })]
+}
+
 export function statusRows(input: StatusInput): Row[] {
   const { id, entry, others, cols, room, now, lang } = input
   if (!entry) {
@@ -535,12 +711,22 @@ export function statusRows(input: StatusInput): Row[] {
   // 1: the cell every drawn row opens with, its block's rail or the space under it.
   const inner = Math.max(4, cols - 1)
   const folded = input.folded ?? {}
-  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(input.main, inner, lang))]]
+  const tab = input.tab
+  // F12: the overview's spend row carries the main session's spend, and mockup-F12 shows each item once; at 41
+  // columns the spend tail would also push the model and effort off the main row.
+  const main = tab === 'overview' && input.main ? { ...input.main, spend: null } : input.main
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(main, inner, lang, input.remote))]]
+  // F12: an open gate, then the clash, then away, above the tab's list: what needs the user goes first.
+  const gate = gateBlock(input.gateAt, inner, now, lang)
+  if (gate.length) blocks.push(gate)
   const clash = clashBlock(entry, others, inner, now, lang)
   if (clash.length) blocks.push(clash)
-  // Away sits under the clash, above the tab's list: what needs the user goes first.
-  const away = awayBlock(entry, inner, now, lang)
+  // The overview has the away block as one brief row; the Away tab and the terminal have it whole.
+  const away = tab === 'overview' ? awayBrief(entry, inner, now, lang) : awayBlock(entry, inner, now, lang)
   if (away.length) blocks.push(away)
+  // F12: ctx, 5h and 7d, which the band drew; the overview and the terminal keep them, the other tabs do not.
+  const limits = limitsBlock(input.limits, inner)
+  if (limits.length) blocks.push(limits)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents')
@@ -557,10 +743,10 @@ export function statusRows(input: StatusInput): Row[] {
   const todo = input.station ? todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo, lang) : []
   if (todo.length) blocks.push(todo)
 
-  const tab = input.tab
   if (tab) {
-    const KEEP = ['task', 'clash', 'away']
-    const VIEW: Record<Tab, string[]> = { overview: ['tasks'], agents: ['agents', 'shells'], tasks: ['tasks'], away: [], notes: ['notes'], todo: ['todo'] }
+    const KEEP = ['task', 'gate', 'clash', 'away']
+    // F12: the overview's list is the limits; its plan steps, agents, shells, notes and todo are one count row.
+    const VIEW: Record<Tab, string[]> = { overview: ['limits'], agents: ['agents', 'shells'], tasks: ['tasks'], away: [], notes: ['notes'], todo: ['todo'] }
     const counts = [['agents', (input.agents ?? []).length], ['shells', (input.shells ?? []).length], ['notes', allNotes.length], ['todo', todo.length ? (input.todos ?? []).length : 0]] as const
     const kept = blocks.filter((block) => KEEP.includes(block[0].block) || VIEW[tab].includes(block[0].block))
     blocks.length = 0
@@ -570,8 +756,10 @@ export function statusRows(input: StatusInput): Row[] {
     if (tab !== 'overview' && !kept.some((block) => own.includes(block[0].block))) {
       blocks.push(wrap(say(lang, `view.${tab}` as Word), inner).map((t) => row('view', dim(t))))
     }
-    const parts = counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))
-    if (tab === 'overview' && parts.length) {
+    if (tab === 'overview') {
+      const plan = input.plan
+      const steps = plan && plan.tasks.length ? [say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length })] : []
+      const parts = [...steps, ...counts.filter(([, n]) => n > 0).map(([key, n]) => say(lang, `summary.${key}`, { n }))]
       // The counts share a row while they fit, and fall to the next row rather than being cut.
       const lines: string[] = []
       for (const part of parts) {
@@ -579,13 +767,20 @@ export function statusRows(input: StatusInput): Row[] {
         if (last >= 0 && width(`${lines[last]} · ${part}`) <= inner) lines[last] += ` · ${part}`
         else lines.push(part)
       }
-      blocks.push(lines.map((l) => row('summary', dim(cut(l, inner)))))
+      if (lines.length) blocks.push(lines.map((l) => row('summary', dim(cut(l, inner)))))
+      const spend = spendBlock(input.main, input.agents ?? [], inner, lang)
+      if (spend.length) blocks.push(spend)
     }
   }
 
   // The probe is asked for by hand (hooks/pane.ts probeOf): it is drawn whole, in the block that never drops.
   const probed = input.probe ? wrap(input.probe, inner).map((text) => row('foot', dim(text))) : []
   blocks.push([...probed, row('foot', dim(cut(say(lang, 'status.close', { id: id.slice(0, 8) }), inner))), ...(input.version === undefined ? [] : [row('foot', dim(cut(`fankeel v${input.version ?? '?'}`, inner)))]), ...stationRows(input.station, inner, id, lang, !!input.opening)])
+  // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task.
+  if (tab === 'overview') {
+    const at = (block: Row[]): number => (OVERVIEW as readonly string[]).indexOf(block[0].block)
+    blocks.sort((a, b) => at(a) - at(b))
+  }
 
   // Every block but the first costs a blank row above it.
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)
@@ -597,7 +792,7 @@ export function statusRows(input: StatusInput): Row[] {
     if (whole || size() <= room) break
     const at = blocks.findIndex((block) => block[0].block === name)
     if (at < 0) continue
-    if (name === 'notes') blocks.splice(at, 1)
+    if (name === 'notes' || name === 'spend') blocks.splice(at, 1)
     // A head cut down to itself says so: its ▾ is the fold's, and would read as open and empty.
     else if (blocks[at].length > 1) blocks[at] = [{ ...blocks[at][0], segs: [...blocks[at][0].segs, dim(say(lang, 'status.noRoom'))] }]
   }

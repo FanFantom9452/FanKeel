@@ -70,15 +70,13 @@ async function drive(gen) {
     return r.value;
 }
 
-// Two hooks share the event `ui.render`: the Pane's stays under that name, the band's is `band`.
-// The module's one turn.complete is compact.ts's, so the hooks come from mod.ts, which registers both.
+// The module's one turn.complete is compact.ts's, so the hooks come from mod.ts, which registers them all.
 async function wired() {
     const { register } = await import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'mod.ts')).href);
     const hooks = {};
     register((event, a, b) => {
-        const key = event === 'ui.render' && a && a.component === 'AbovePrompt' ? 'band' : event;
-        hooks[key] = typeof a === 'function' ? a : b;
-        hooks[key + ':matcher'] = typeof a === 'function' ? null : a;
+        hooks[event] = typeof a === 'function' ? a : b;
+        hooks[event + ':matcher'] = typeof a === 'function' ? null : a;
     });
     return hooks;
 }
@@ -88,10 +86,16 @@ const texts = (node) => (node.tag === 'Text' ? [String(node.children.join(''))] 
 const stationButtons = (tree) => buttons(tree).filter((b) => b.props.key === 'station');
 const buttons = (node) => (node.tag === 'Button' ? [node] : (node.children || []).filter((c) => c && c.tag).flatMap(buttons));
 const leaves = (node) => (node.tag === 'Text' ? [node] : (node.children || []).filter((c) => c && c.tag).flatMap(leaves));
-const bandLines = (tree) => tree.children.map((row) => leaves(row).map((n) => n.children.join('')).join(''));
-// The Pane row by row, as bandLines reads the band: a row is a Box of Text (and Button) children, or one blank Text.
+// The Pane row by row: a row is a Box of Text (and Button) children, or one blank Text.
 const paneLines = (tree) => tree.children.map((row) => texts(row).join(''));
-const BAND = { props: { bodyColumns: 90 } };
+// The terminal Pane as one string, with rows enough for every block.
+const paneText = async (hooks, $) => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 120 } })).join('\n');
+// F12: the terminal Pane carries the band's ctx row and its 遠端 mark now; the tests that pin the other rows read them without.
+const sansBand = (lines) => {
+    const out = lines.filter((l) => l !== ' 遠端 ✗');
+    const at = out.findIndex((l) => l.startsWith('▌ctx '));
+    return at < 0 ? out : [...out.slice(0, at), ...out.slice(at + 2)];
+};
 const passed = async () => 'passed';
 
 test('the constants the design names', async () => {
@@ -131,7 +135,8 @@ test('the Pane draws the task block on top, then what is looked up, each block u
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
-    assert.deepEqual(paneLines(tree), [
+    assert.ok(paneLines(tree).some((l) => /^▌ctx .* 40%$/.test(l)), paneLines(tree).join('\n'));
+    assert.deepEqual(sansBand(paneLines(tree)), [
         '▌▾ 任務',
         ' demo task',
         ' ▾ 路線 2/3',
@@ -149,27 +154,13 @@ test('the Pane draws the task block on top, then what is looked up, each block u
     assert.deepEqual(buttons(tree).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '換語言：中→EN']);
 });
 
-test('the band above the prompt draws the stage, the dots and the minutes, then the context bar, from the registry file', async () => {
-    const hooks = await wired();
-    assert.deepEqual(hooks['band:matcher'], { component: 'AbovePrompt' });
-    const { $, log } = fake({ files: entryFile(Object.assign({}, live, { next: 'write the plan' })) });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    const tree = await hooks.band($, BAND, passed);
-    assert.deepEqual(bandLines(tree), ['▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗', '▌ctx ███│░░░░░░ 312k/1M']);
-    assert.deepEqual(leaves(tree).filter((n) => n.props.color === '#5f5fd7').map((n) => n.children.join('')), ['▌', 'FANKEEL DESIGN', '●●', '▌']);
-    assert.doesNotMatch(bandLines(tree).join('\n'), /demo task|write the plan|⚿|檔| of /);
-    assert.equal(log.opened.length, 1, 'drawing the band opened a pane beyond the one the task opened');
-});
-
-test('the band and the Pane speak the machine profile\'s ui.lang, and a switch shows on the next tick', async () => {
+test('the Pane speaks the machine profile ui.lang, and a switch shows on the next tick', async () => {
     const hooks = await wired();
     const PROFILE = 'F:/cfg/fankeel/profile.json';
     const files = Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), { [PROFILE]: JSON.stringify({ 'ui.lang': 'en' }) });
     const { $, log, store } = fake({ files });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  on you 0 min  remote ✗');
     const pane = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } }));
     assert.ok(pane.includes('▌abcdef12 · /fankeel-panel to close'), pane.join('\n'));
     assert.ok(pane.includes(' station not running'), pane.join('\n'));
@@ -178,7 +169,7 @@ test('the band and the Pane speak the machine profile\'s ui.lang, and a switch s
     store[PROFILE] = JSON.stringify({ 'ui.lang': 'zh' });
     await log.ticks[0].fn();
     assert.ok(log.invalidated > before, 'the switch redraws on the next tick, with nothing else moved');
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗');
+    assert.ok((await paneText(hooks, $)).includes(' station 未啟動'));
 });
 
 test('no machine profile, or one without ui.lang, draws Chinese', async () => {
@@ -187,7 +178,7 @@ test('no machine profile, or one without ui.lang, draws Chinese', async () => {
     const { $, log } = fake({ files });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[0], '▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗');
+    assert.ok((await paneText(hooks, $)).includes(' station 未啟動'));
 });
 
 test('a session root ending in a backslash still finds the registry file', async () => {
@@ -196,29 +187,17 @@ test('a session root ending in a backslash still finds the registry file', async
     $.session.root = async () => ROOT + '\\';
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/);
     assert.match(texts(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).join('\n'), /abcdef12 · \/fankeel-panel/);
 });
 
-test('with no active entry the Pane draws the empty block and the band is not drawn at all', async () => {
+test('with no active entry the Pane draws the empty block', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(Object.assign({}, live, { active: false })) });
-    assert.equal(await hooks.band($, BAND, passed), 'passed', 'the band drew before any tick had read the registry');
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     assert.match(texts(tree).join('\n'), /\/fankeel/);
     assert.doesNotMatch(texts(tree).join('\n'), /demo task|context|abcdef12/);
-    assert.equal(await hooks.band($, BAND, passed), 'passed');
-});
-
-test('the band yields to a survey holding it', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(live) });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    assert.equal(await hooks.band($, { props: { bodyColumns: 90, hasSurvey: true } }, passed), 'passed');
-    assert.notEqual(await hooks.band($, BAND, passed), 'passed');
 });
 
 test('a tick redraws only when the registry file changed', async () => {
@@ -289,7 +268,7 @@ test('two overlapping ticks read the files once', async () => {
     assert.equal(log.ids, 1);
 });
 
-test('neighbours are read with the pane closed, for the band, and a file that has not changed is read once', async () => {
+test('neighbours are read with the pane closed, for the Pane file, and a file that has not changed is read once', async () => {
     const hooks = await wired();
     const OTHER = ROOT + '/.fankeel/sessions/11111111-0000-4000-8000-000000000002.json';
     const other = { task: 'someone else', stage: 'build', active: true, updated: new Date().toISOString(), claims: ['a.js'] };
@@ -302,14 +281,14 @@ test('neighbours are read with the pane closed, for the band, and a file that ha
     assert.equal(log.opened.length, 1, 'only the pane the task opened, and the user closed');
     assert.equal(log.closed.length, 1);
     assert.equal(log.reads.filter((p) => p === OTHER).length, 1, 'an unchanged neighbour was read again');
-    assert.match(bandLines(await hooks.band($, BAND, passed)).join('\n'), /⚑1/);
+    assert.match(await paneText(hooks, $), /⚑/);
     const before = log.invalidated;
     store[OTHER] = JSON.stringify(Object.assign({}, other, { claims: ['z.js'] }));
     mtimes[OTHER] = 2;
     await log.ticks[0].fn();
     assert.equal(log.reads.filter((p) => p === OTHER).length, 2);
     assert.equal(log.invalidated, before + 1);
-    assert.doesNotMatch(bandLines(await hooks.band($, BAND, passed)).join('\n'), /⚑/);
+    assert.doesNotMatch(await paneText(hooks, $), /⚑/);
 });
 
 // The command is not under `busy`, so it can run while a tick is reading files.
@@ -332,22 +311,7 @@ test('a pane the user opens while a tick reads is not opened again, nor closed w
     assert.deepEqual(log.closed, [], 'the end of the gate closed the pane the user opened');
 });
 
-test('with a gate waiting the band\'s first row carries the badge and the seconds left, and never the question', async () => {
-    const hooks = await wired();
-    // A gate's at is when it opened; a recent one adds no minute to 等你.
-    const files = Object.assign(entryFile(live), { [DIR + '/design-pending.json']: JSON.stringify(Object.assign({}, gate, { at: Date.now() })) });
-    const { $, log } = fake({ files });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    const tree = await hooks.band($, BAND, passed);
-    assert.match(bandLines(tree)[0], /^▌FANKEEL DESIGN v\? {2}●●○ {3}gate 在等 {3}還 \d+ 秒 {2}等你 0 分 {2}遠端 ✗$/);
-    assert.equal(bandLines(tree)[1], '▌ctx ███│░░░░░░ 312k/1M');
-    assert.doesNotMatch(bandLines(tree).join('\n'), /Go on\?/);
-    const badge = leaves(tree).find((n) => n.props.backgroundColor);
-    assert.deepEqual([badge.children.join(''), badge.props.backgroundColor, badge.props.color, badge.props.bold], [' gate 在等 ', '#d7af5f', '#000000', true]);
-});
-
-test('a waiting gate is not the Pane\'s: no gate row or button, no open, no toast, and the band keeps its badge', async () => {
+test('a waiting gate opens no Pane and makes no toast, and the Pane draws no gate button or question', async () => {
     const hooks = await wired();
     const { $, log, store } = fake({ files: entryFile(live), placed: false });
     await hooks['session.start']($, {}, async () => ({}));
@@ -360,29 +324,24 @@ test('a waiting gate is not the Pane\'s: no gate row or button, no open, no toas
     assert.deepEqual(log.toasts, []);
     const tree = await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } });
     assert.deepEqual(buttons(tree).map((b) => b.props.key), ['fold-task', 'fold-route', 'lang']);
-    assert.doesNotMatch(paneLines(tree).join('\n'), /gate|Go on|Stay/);
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /gate 在等 {3}還 \d+ 秒/);
+    assert.doesNotMatch(paneLines(tree).join('\n'), /Go on|Stay/);
 });
 
-test('the band redraws when a gate arrives and when it goes, with the minute unchanged', async () => {
+test('the Pane redraws when a gate arrives and when it goes, with the minute unchanged', async () => {
     const hooks = await wired();
     const { $, log, store } = fake({ files: entryFile(live) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const first = async () => bandLines(await hooks.band($, BAND, passed))[0];
-    assert.doesNotMatch(await first(), /gate 在等/);
     const before = log.invalidated;
     store[DIR + '/design-pending.json'] = JSON.stringify(gate);
     await log.ticks[0].fn();
     assert.equal(log.invalidated, before + 1, 'the arrival of a gate did not redraw');
-    assert.match(await first(), /gate 在等 {3}還 \d+ 秒/);
     delete store[DIR + '/design-pending.json'];
     await log.ticks[0].fn();
     assert.equal(log.invalidated, before + 2, 'the end of a gate did not redraw');
-    assert.doesNotMatch(await first(), /gate 在等/);
 });
 
-test('the two drawings agree: the band\'s flag counts the sessions the Pane names, and the context count is on the band alone', async () => {
+test('the Pane names each session that shares one of its files, once', async () => {
     const hooks = await wired();
     const mine = Object.assign({}, live, { claims: ['a.js', 'b.js', 'c.js', 'd.js'] });
     const peer = (task, claims) => JSON.stringify({ task, stage: 'build', active: true, updated: new Date().toISOString(), claims });
@@ -394,121 +353,48 @@ test('the two drawings agree: the band\'s flag counts the sessions the Pane name
     const { $, log } = fake({ files, tokens: 400000 });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const band = bandLines(await hooks.band($, BAND, passed));
     const pane = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
     assert.deepEqual(pane.filter((t) => t.startsWith('▌⚑')), ['▌⚑ 撞檔', '▌⚑ a.js', '▌⚑ b.js', '▌⚑ c.js']);
     // The sessions the Pane names under its files, each once.
     const named = new Set(pane.map((t) => /^▌ {2}(.+) @ build · \d+m$/.exec(t)).filter(Boolean).map((m) => m[1]));
     assert.deepEqual([...named].sort(), ['shares b', 'shares c and a']);
-    assert.equal(Number(band[1].match(/⚑(\d+)/)[1]), named.size);
-    assert.doesNotMatch(band[0], /⚑/);
     assert.doesNotMatch(pane.join('\n'), /shares nothing/);
-    // The tokens and the threshold are written once, on the band; the Pane has no context block and no figure.
-    // 400k of a 1M window is 40 percent: past four fifths of the compact line, short of the band's first sign.
-    assert.match(band[1], /^▌ctx \S+ 400k\/1M(?! ⚠)/);
-    assert.doesNotMatch(pane.join('\n'), /context|\d+k|█|░|%/);
 });
 
-test('the band is measured against FANKEEL_COMPACT_AT, and a new count redraws', async () => {
+test('a new token count redraws, FANKEEL_COMPACT_AT set', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live), env: { FANKEEL_COMPACT_AT: '300000' } });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M');
     const after = log.invalidated;
     log.tokens = 250000;
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
-    assert.match(bandLines(await hooks.band($, BAND, passed))[1], / 250k\/1M$/);
     log.tokens = 239999;
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[1], / 240k\/1M$/);
-});
-
-test('the band\'s context count is coloured by TokenBar\'s tier of the 1M window, bold from fifty percent', async () => {
-    const hooks = await wired();
-    // The threshold is 100k: the colour must not move with it.
-    const { $, log } = fake({ files: entryFile(live), env: { FANKEEL_COMPACT_AT: '100000' } });
-    await hooks['session.start']($, {}, async () => ({}));
-    const count = async (tokens) => {
-        log.tokens = tokens;
-        await log.ticks[0].fn();
-        const leaf = leaves(await hooks.band($, BAND, passed)).find((n) => n.children.join('') === Math.round(tokens / 1000) + 'k');
-        return [leaf.props.color, leaf.props.bold];
-    };
-    assert.deepEqual(await count(5000), ['#00ff00', undefined]);
-    assert.deepEqual(await count(50000), ['#5fff5f', undefined]);
-    assert.deepEqual(await count(200000), ['#d7ffd7', undefined]);
-    assert.deepEqual(await count(400000), ['#ffff00', undefined]);
-    assert.deepEqual(await count(450000), ['#ffaf00', undefined]);
-    assert.deepEqual(await count(500000), ['#ff0000', true]);
-    assert.deepEqual(await count(700000), ['#ff00d7', true]);
-    assert.deepEqual(await count(750000), ['#ff00ff', true]);
 });
 
 const profileFile = (data) => ({ [ROOT + '/.fankeel/profile.json']: JSON.stringify(data) });
 
-// compact-5: the same source as hooks/compact.ts threshold, so the band and the
-// Pane move with the profile's compact.at.
-test('the band is measured against the profile\'s compact.at', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: Object.assign(entryFile(live), profileFile({ 'compact.at': '350000' })) });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M');
-    // Four fifths of 350k is 280k.
-    log.tokens = 279999;
-    await log.ticks[0].fn();
-    // The band's sign follows the window, not compact.at: 280k of 1M is 28 percent and carries none.
-    assert.ok(!bandLines(await hooks.band($, BAND, passed))[1].endsWith('⚠'), 'the band warned at 28 percent of the window');
-});
-
-test('compact.at off draws the count with no threshold on the band, and the Pane has no context block', async () => {
+test('compact.at off: the Pane has no context block', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: Object.assign(entryFile(live), profileFile({ 'compact.at': 'off' })), tokens: 2000000 });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ██████████ 2M/1M 💀');
     const pane = paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } }));
     assert.doesNotMatch(pane.join('\n'), /context|compact/);
 });
 
-test('with no FANKEEL_COMPACT_AT the threshold is MAIN_AT, and with no token count the band has no second row', async () => {
-    const { MAIN_AT } = await import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'compact.ts')).href);
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(live), env: { FANKEEL_COMPACT_AT: 'soon' } });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M');
-    // The white line is where MAIN_AT falls in the window.
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1].indexOf('│') - '▌ctx '.length, Math.floor((MAIN_AT * 10) / 1000000));
-    // Number('Infinity') is not finite: the same rule as hooks/compact.ts threshold.
-    const inf = fake({ files: entryFile(live), env: { FANKEEL_COMPACT_AT: 'Infinity' } });
-    const infHooks = await wired();
-    await infHooks['session.start'](inf.$, {}, async () => ({}));
-    await inf.log.ticks[0].fn();
-    assert.equal(bandLines(await infHooks.band(inf.$, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M');
-    log.tokens = null;
-    await log.ticks[0].fn();
-    assert.deepEqual(bandLines(await hooks.band($, BAND, passed)), ['▌FANKEEL DESIGN v?  ●●○  等你 0 分  遠端 ✗'], 'a band with no count still drew a second row');
-    $.session.usage = async () => { throw new Error('not yet'); };
-    await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/, 'a usage() that throws took the band with it');
-});
-
-test('a usage() that rejects drops the band\'s count and nothing else of the tick', async () => {
+test('a usage() that rejects stops nothing else of the tick', async () => {
     const hooks = await wired();
     const { $, log, store } = fake({ files: entryFile(live), tokens: 400000 });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[1], / 400k\/1M/);
     $.session.usage = async () => { throw new Error('not yet'); };
     store[ROOT + '/.fankeel/sessions/' + ID + '.json'] = JSON.stringify(Object.assign({}, live, { stage: 'build' }));
     const before = log.invalidated;
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed)).length, 1, 'the band kept a count the engine could not give');
     assert.equal(log.invalidated, before + 1, 'the tick stopped at the usage() that threw');
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL BUILD/);
 });
 
 test('a usage() that rejects on three ticks is logged once', async () => {
@@ -527,10 +413,10 @@ test('a neighbour that first reads as unparsable is read again at the same mtime
     const { $, log, store } = fake({ files: Object.assign(entryFile(live), { [OTHER]: 'x'.repeat(valid.length) }) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.doesNotMatch(bandLines(await hooks.band($, BAND, passed)).join('\n'), /⚑/);
+    assert.doesNotMatch(await paneText(hooks, $), /⚑/);
     store[OTHER] = valid;
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed)).join('\n'), /⚑1/, 'a read that failed was cached');
+    assert.match(await paneText(hooks, $), /⚑/, 'a read that failed was cached');
 });
 
 test('a neighbour registry file that does not read is logged once, and the entry is left out', async () => {
@@ -541,7 +427,6 @@ test('a neighbour registry file that does not read is logged once, and the entry
     for (let i = 0; i < 3; i++) await log.ticks[0].fn();
     const said = log.logs.filter((m) => /neighbour registry file unreadable/.test(m));
     assert.deepEqual(said, ['fankeel pane: neighbour registry file unreadable, ' + OTHER], JSON.stringify(log.logs));
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/);
 });
 
 test('a pending file that is not JSON is logged once and draws no gate, and one that expired is not logged', async () => {
@@ -560,7 +445,7 @@ test('a pending file that is not JSON is logged once and draws no gate, and one 
     assert.deepEqual(old.log.logs.filter((m) => /pending file/.test(m)), [], JSON.stringify(old.log.logs));
 });
 
-test('a claimed plan with a build ledger draws its tasks, on the band as a count, and a line added to the ledger redraws', async () => {
+test('a claimed plan with a build ledger draws its tasks, and a line added to the ledger redraws', async () => {
     const hooks = await wired();
     const PLAN = 'docs/plans/2026-10-12-demo.md';
     const LEDGER = ROOT + '/.fankeel/build/2026-10-12-demo/progress.md';
@@ -575,18 +460,15 @@ test('a claimed plan with a build ledger draws its tasks, on the band as a count
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     assert.deepEqual(tasks(await draw()), ['▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ◐ 2 two · 你的']);
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], / {2}tasks 1\/2 {2}/);
     const after = log.invalidated;
     store[LEDGER] += 'Task 2: complete — two\n';
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
     assert.deepEqual(tasks(await draw()), ['▌▾ 計畫步驟 2/2', ' ● 1 one · sonnet', ' ● 2 two']);
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], / {2}tasks 2\/2 {2}/);
     assert.equal(log.reads.filter((p) => p === ROOT + '/' + PLAN).length, 1, 'the plan file was read again though it had not changed');
     store[LEDGER] = HEAD + 'docs/plans/other.md\nTask 1: complete — one\n';
     await log.ticks[0].fn();
     assert.ok(!(await draw()).some((t) => t.startsWith('▌tasks ')), 'another plan\'s ledger was counted');
-    assert.doesNotMatch(bandLines(await hooks.band($, BAND, passed))[0], /tasks/);
 });
 
 test('a pane that cannot open says what the engine said, or that nothing here draws panes', async () => {
@@ -618,12 +500,12 @@ test('the Pane is laid out in its own body columns and rows, each block under on
     await log.ticks[0].fn();
     const at = (bodyRows) => hooks['ui.render']($, { viewport: { columns: 200, rows: 50 }, props: { bodyColumns: 41, scroll: { offset: 0, bodyRows } } });
     const tree = await at(32);
-    // A row after a blank one, or the first, opens its block; the clash is an alarm and keeps its rail on every row.
+    // A row after a blank one, or the first, opens its block; the clash is a warning (GUARD, F12) and keeps its rail on every row.
     let opens = true;
     for (const row of tree.children) {
         const cells = width(texts(row).join(''));
         assert.ok(cells <= 41, '41 < ' + cells + ': ' + texts(row).join(''));
-        if (row.tag === 'Box') assert.equal(row.children[0].children.join(''), opens || row.children[0].props.color === '#ff5f5f' ? '▌' : ' ', texts(row).join(''));
+        if (row.tag === 'Box') assert.equal(row.children[0].children.join(''), opens || row.children[0].props.color === '#d7af5f' ? '▌' : ' ', texts(row).join(''));
         opens = row.tag !== 'Box';
     }
     const title = leaves(tree).filter((n) => n.props.bold && n.props.color === undefined && n.children.join('') !== 'design').map((n) => n.children.join(''));
@@ -632,58 +514,39 @@ test('the Pane is laid out in its own body columns and rows, each block under on
     const heads = (t) => leaves(t).filter((n) => n.props.bold && n.props.color === '#8a8a8a').map((n) => n.children.join(''));
     assert.deepEqual(heads(tree), ['筆記']);
     const rails = (t) => [...new Set(t.children.filter((row) => row.tag === 'Box').map((row) => row.children[0].props.color))];
-    assert.deepEqual(rails(tree), [undefined, '#ff5f5f', '#8a8a8a', '#585858']);
+    assert.deepEqual(rails(tree), [undefined, '#d7af5f', '#8a8a8a', '#585858']);
     const clash = leaves(tree).filter((n) => n.children.join('').startsWith('⚑ '));
     assert.equal(clash.length, 3);
-    assert.deepEqual(clash.map((n) => [n.props.color, n.props.bold]), [['#ff5f5f', true], ['#ff5f5f', true], ['#ff5f5f', true]]);
+    assert.deepEqual(clash.map((n) => [n.props.color, n.props.bold]), [['#d7af5f', true], ['#d7af5f', true], ['#d7af5f', true]]);
     assert.ok(clash[2].children.join('').startsWith('⚑ …') && clash[2].children.join('').endsWith('file.md'));
     assert.equal(paneLines(tree).filter((t) => /… @ build · \d+m$/.test(t)).length, 2);
     const foot = leaves(tree).find((n) => n.children.join('').startsWith('abcdef12'));
     assert.equal(foot.props.color, '#8a8a8a');
-    // 16 rows in all: the task 5 (the route's head among them), the clash 4, notes 2, the foot 3 (version, then station row last), and three blank rows between.
-    assert.equal(tree.children.length, 20);
+    // 23 rows in all: the task 7 (the route's head among them, then 遠端), the clash 5, ctx 1, notes 2, the foot 4 (the session, the version, the station, the language), and four blank rows between.
+    assert.equal(tree.children.length, 23);
     assert.deepEqual(heads(await at(14)), [], 'the room is the body rows the surface gave, not the viewport');
 });
 
-test('the engine\'s rate limits are bars on the band and no reset time in the Pane, and a new figure redraws', async () => {
+test('a new rate-limit figure redraws', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     // Half a minute over, so the minute a countdown shows does not turn while the test runs: hooks/pane.ts draws against Date.now().
     const soon = (ms) => new Date(Date.now() + ms + 30000).toISOString();
     const limits = [{ kind: 'five_hour', percentUsed: 66, resetsAt: soon(106 * 60000) }, { kind: 'seven_day', percentUsed: 58, resetsAt: soon(60.5 * 3600000) }];
     $.session.usage = async () => ({ startedAt: 0, context: { tokens: log.tokens, window: 1000000, percent: 31 }, rateLimits: limits });
-    const pane = async () => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M  │  5h ██████│░░░  66%  │  7d █████▊│░░░  58%  -6%');
-    assert.doesNotMatch((await pane()).join('\n'), /█|░|%|剩|↻|重置|用量額度/);
     const after = log.invalidated;
     limits[0] = Object.assign({}, limits[0], { percentUsed: 67 });
     await log.ticks[0].fn();
     assert.equal(log.invalidated, after + 1);
-    // A window with no reset is still a bar on the band.
     limits[1] = { kind: 'seven_day', percentUsed: 58 };
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ███│░░░░░░ 312k/1M  │  5h ██████│░░░  67%  │  7d █████▊░░░░  58%');
-    // An engine that reports no limits at all: the band is ctx alone.
     $.session.usage = async () => ({ startedAt: 0, context: { tokens: log.tokens } });
     await log.ticks[0].fn();
-    assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ████████▉░ 312k/350k ⚠');
 });
 
-test('an engine that reports no window, or a window of 0, leaves the band measured against the threshold', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(live) });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    for (const context of [{ tokens: 312000 }, { tokens: 312000, window: 0 }]) {
-        $.session.usage = async () => ({ startedAt: 0, context, rateLimits: [] });
-        await log.ticks[0].fn();
-        assert.equal(bandLines(await hooks.band($, BAND, passed))[1], '▌ctx ████████▉░ 312k/350k ⚠', JSON.stringify(context));
-    }
-});
-
-test('while a gate waits a new second redraws, so the band countdown moves; with none it does not', async () => {
+test('while a gate waits a new second redraws, so the countdown moves; with none it does not', async () => {
     const hooks = await wired();
     const { $, log, store } = fake({ files: entryFile(live) });
     await hooks['session.start']($, {}, async () => ({}));
@@ -702,7 +565,7 @@ test('while a gate waits a new second redraws, so the band countdown moves; with
     assert.equal(log.invalidated, after + 1);
 });
 
-test('a new minute redraws, so the band\'s minutes and the neighbours\' ages move', async () => {
+test('a new minute redraws, so the minutes and the neighbours ages move', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     await hooks['session.start']($, {}, async () => ({}));
@@ -804,14 +667,14 @@ test('a registry file that cannot be read for a tick neither closes nor reopens 
     await log.ticks[0].fn();
     await command(hooks, $);
     assert.equal(log.closed.length, 1);
-    const band = async () => bandLines(await hooks.band($, BAND, passed))[0];
-    assert.match(await band(), /FANKEEL DESIGN/);
+    const shown = async () => paneText(hooks, $);
+    assert.match(await shown(), /demo task/);
     store[SESSION] = '{"task": "demo task", "stag';
     await log.ticks[0].fn();
-    assert.match(await band(), /FANKEEL DESIGN/, 'the band lost the task');
+    assert.match(await shown(), /demo task/, 'the Pane lost the task');
     store[SESSION] = JSON.stringify(live);
     await log.ticks[0].fn();
-    assert.match(await band(), /FANKEEL DESIGN/);
+    assert.match(await shown(), /demo task/);
     assert.equal(log.opened.length, 1, 'the task appeared again after an unreadable tick');
     assert.equal(log.closed.length, 1, 'the unreadable tick ended the task');
 });
@@ -843,13 +706,13 @@ test('an open that rejects on the task edge is tried again on the next tick', as
     assert.equal(log.opened.length, 1);
 });
 
-test('an open that keeps rejecting does not keep the band off the screen', async () => {
+test('an open that keeps rejecting does not keep the task off the screen', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     $.ui.open = async () => { throw new Error('busy'); };
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/, 'the band waited on an open that never went through');
+    assert.match(await paneText(hooks, $), /demo task/, 'the Pane waited on an open that never went through');
     assert.ok(log.invalidated >= 1, 'nothing was invalidated');
     await log.ticks[0].fn();
     await log.ticks[0].fn();
@@ -861,19 +724,19 @@ test('a registry file that stays unreadable is logged once and, after twenty tic
     const { $, log, store } = fake({ files: entryFile(live) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const band = async () => { const drawn = await hooks.band($, BAND, passed); return typeof drawn === 'string' ? drawn : bandLines(drawn)[0]; };
+    const shown = async () => paneText(hooks, $);
     store[SESSION] = '{"task": "demo task", "stag';
     for (let i = 0; i < 19; i++) await log.ticks[0].fn();
-    assert.match(await band(), /FANKEEL DESIGN/, 'the task went before the twentieth tick');
+    assert.match(await shown(), /demo task/, 'the task went before the twentieth tick');
     assert.deepEqual(log.closed, []);
     await log.ticks[0].fn();
-    assert.equal(await band(), 'passed', 'the band still draws a task whose file stayed unreadable');
+    assert.doesNotMatch(await shown(), /demo task/, 'the Pane still draws a task whose file stayed unreadable');
     assert.deepEqual(log.closed, []);
     assert.equal(log.logs.filter((m) => /registry file unreadable/.test(m)).length, 1, JSON.stringify(log.logs));
     assert.equal(log.logs.filter((m) => /tick skipped/.test(m)).length, 0);
     store[SESSION] = JSON.stringify(live);
     await log.ticks[0].fn();
-    assert.match(await band(), /FANKEEL DESIGN/, 'a file that parses again is not a task');
+    assert.match(await shown(), /demo task/, 'a file that parses again is not a task');
 });
 
 test('a readable tick starts the count of unreadable ticks again', async () => {
@@ -888,7 +751,7 @@ test('a readable tick starts the count of unreadable ticks again', async () => {
     await log.ticks[0].fn();
     store[SESSION] = torn;
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /FANKEEL DESIGN/, 'the twentieth unreadable tick overall read as no task');
+    assert.match(await paneText(hooks, $), /demo task/, 'the twentieth unreadable tick overall read as no task');
     assert.deepEqual(log.closed, []);
 });
 
@@ -951,34 +814,31 @@ test('an active neighbour that is not in live.json is no clash, unless its file 
     const B = ROOT + '/.fankeel/sessions/22222222-0000-4000-8000-000000000003.json';
     const peer = (task) => JSON.stringify({ task, stage: 'build', active: true, updated: new Date().toISOString(), claims: ['a.js'] });
     const { $, log, store, mtimes } = fake({ files: Object.assign(entryFile(live), { [A]: peer('still here'), [B]: peer('long gone') }) });
-    const band = async () => { await log.ticks[0].fn(); return bandLines(await hooks.band($, BAND, passed)).join('\n'); };
-    const pane = async () => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } })).join('\n');
+    // The sessions the Pane names under the shared file, after a tick.
+    const named = async () => { await log.ticks[0].fn(); const pane = await paneText(hooks, $); return ['still here', 'long gone'].filter((task) => pane.includes(task + ' @ build')); };
+    const both = ['still here', 'long gone'];
     const list = (ids, at) => JSON.stringify({ at: at === undefined ? 5 : at, ids });
     await hooks['session.start']($, {}, async () => ({}));
     // No list: as it always was.
-    assert.match(await band(), /⚑2/);
-    // Every registry file here has mtimeMs 1, older than the list's `at` of 5.
+    assert.deepEqual(await named(), both);
+    // Every registry file here has mtimeMs 1, older than the list's at of 5.
     store[LIVE] = list(['11111111-0000-4000-8000-000000000002']);
-    assert.match(await band(), /⚑1/);
-    assert.match(await pane(), /still here @ build/);
-    assert.doesNotMatch(await pane(), /long gone/);
+    assert.deepEqual(await named(), ['still here']);
     // A registry file newer than the list is a session that moved after it was written.
     mtimes[B] = 6;
-    assert.match(await band(), /⚑2/);
-    assert.match(await pane(), /long gone @ build/);
+    assert.deepEqual(await named(), both);
     mtimes[B] = 5;
-    assert.match(await band(), /⚑1/, 'a file as old as the list counted as newer');
+    assert.deepEqual(await named(), ['still here'], 'a file as old as the list counted as newer');
     store[LIVE] = list([]);
-    assert.doesNotMatch(await band(), /⚑/);
-    assert.doesNotMatch(await pane(), /⚑|still here/);
-    assert.equal(leaves(await hooks.band($, BAND, passed))[0].props.color, '#5f5fd7', 'the rail stayed red with nobody live in these files');
-    // Cannot tell is not nobody: null ids, a file that does not parse, one with no `at`, and no file.
+    assert.deepEqual(await named(), []);
+    assert.doesNotMatch(await paneText(hooks, $), /⚑/);
+    // Cannot tell is not nobody: null ids, a file that does not parse, one with no at, and no file.
     for (const text of [list(null), '{ not json', JSON.stringify({ ids: [] }), JSON.stringify({ at: 'soon', ids: [] })]) {
         store[LIVE] = text;
-        assert.match(await band(), /⚑2/, text);
+        assert.deepEqual(await named(), both, text);
     }
     delete store[LIVE];
-    assert.match(await band(), /⚑2/);
+    assert.deepEqual(await named(), both);
 });
 
 test('a live.json that exists and does not parse is logged once across ticks, and a missing one is not logged', async () => {
@@ -998,22 +858,21 @@ test('a live.json that exists and does not parse is logged once across ticks, an
 
 // Claude Code's own session files: <configDir>/sessions/<pid>.json.
 const CLAUDE = 'F:/cfg/sessions/';
-async function bandWith(files, over = {}) {
+async function remoteWith(files, over = {}) {
     const hooks = await wired();
     const { $, log } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' }, over)), files) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const tree = await hooks['band']($, { surface: 'terminal', ...BAND }, passed);
-    return { lines: bandLines(tree), log };
+    return { lines: [await paneText(hooks, $)], log };
 }
 
-test('Remote Control: the session file whose sessionId is this session, bridgeSessionId a string, puts 遠端 ✓ on the band', async () => {
-    const on = await bandWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_1' }) });
-    assert.match(on.lines[0], /等你 \d+ 分  遠端 ✓$|遠端 ✓$/);
-    const first = await bandWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: null }) });
-    assert.match(first.lines[0], /遠端 ✓$/);
-    const other = await bandWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
-    assert.match(other.lines[0], /遠端 ✗$/);
+test('Remote Control: the session file whose sessionId is this session, bridgeSessionId a string, puts 遠端 ✓ in the Pane', async () => {
+    const on = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_1' }) });
+    assert.match(on.lines[0], /等你 \d+ 分  遠端 ✓|遠端 ✓/);
+    const first = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: null }) });
+    assert.match(first.lines[0], /遠端 ✓/);
+    const other = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
+    assert.match(other.lines[0], /遠端 ✗/);
 });
 
 test('Remote Control: null, absent, empty, a file that does not parse and no sessions directory read as not connected, 遠端 ✗, and do not throw', async () => {
@@ -1024,9 +883,9 @@ test('Remote Control: null, absent, empty, a file that does not parse and no ses
         { [CLAUDE + '1.json']: '{"sessionId": ' },
         {},
     ]) {
-        const got = await bandWith(files);
+        const got = await remoteWith(files);
         assert.ok(got.lines.length >= 1);
-        assert.match(got.lines[0], /遠端 ✗$/);
+        assert.match(got.lines[0], /遠端 ✗/);
     }
 });
 
@@ -1035,25 +894,19 @@ test('Remote Control: the configDir is the registry entry\'s, else HOME/.claude'
     const { $, log } = fake({ files: Object.assign(entryFile(live), { 'F:/home/.claude/sessions/9.json': JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }), env: { HOME: 'F:/home' } });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks['band']($, { surface: 'terminal', ...BAND }, passed))[0], /遠端 ✓$/);
+    assert.match(await paneText(hooks, $), /遠端 ✓/);
 });
 
-test('Remote Control: switching it off is seen on the next tick, and the Desktop Svg alt carries the same words as the row', async () => {
+test('Remote Control: switching it off is seen on the next tick', async () => {
     const hooks = await wired();
-    const { $, log, store, mtimes } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }), surfaces: ['desktop'] });
-    $.ui.resolve = () => ({ Box: 'Box', Svg: 'Svg', Text: 'Text' });
+    const { $, log, store, mtimes } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const on = await hooks['band']($, { surface: 'desktop', ...BAND }, passed);
-    assert.match(on.children[0].props.alt, /遠端 ✓$/);
-    assert.match(on.children[0].props.source, />遠端<.*>✓</);
+    assert.match(await paneText(hooks, $), /遠端 ✓/);
     store[CLAUDE + '1.json'] = JSON.stringify({ sessionId: ID, bridgeSessionId: null });
     mtimes[CLAUDE + '1.json'] = 99;
     await log.ticks[0].fn();
-    const off = await hooks['band']($, { surface: 'desktop', ...BAND }, passed);
-    assert.match(off.children[0].props.alt, /遠端 ✗$/);
-    assert.match(off.children[0].props.source, />遠端<.*>✗</);
-    assert.doesNotMatch(off.children[0].props.source, />✓</);
+    assert.match(await paneText(hooks, $), /遠端 ✗/);
 });
 
 // Claude Code's session files, driven tick by tick so the cache and the mtimes can be moved.
@@ -1061,7 +914,7 @@ async function remoteRig(files) {
     const hooks = await wired();
     const rig = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), files) });
     await hooks['session.start'](rig.$, {}, async () => ({}));
-    const tick = async () => { await rig.log.ticks[0].fn(); return bandLines(await hooks['band'](rig.$, { surface: 'terminal', ...BAND }, passed))[0]; };
+    const tick = async () => { await rig.log.ticks[0].fn(); return paneText(hooks, rig.$); };
     return { ...rig, tick };
 }
 
@@ -1070,19 +923,19 @@ test('Remote Control: a configDir that ends in a backslash finds the file', asyn
     const { $, log } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg\\' })), { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks['band']($, { surface: 'terminal', ...BAND }, passed))[0], /遠端 ✓$/);
+    assert.match(await paneText(hooks, $), /遠端 ✓/);
 });
 
 test('Remote Control: a connected file whose next read does not parse still shows 遠端 ✓, and is read again after', async () => {
     const f = CLAUDE + '1.json';
     const { tick, store, mtimes } = await remoteRig({ [f]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
-    assert.match(await tick(), /遠端 ✓$/);
+    assert.match(await tick(), /遠端 ✓/);
     store[f] = '{"sessionId": "' + ID + '", "bridge';
     mtimes[f] = 5;
-    assert.match(await tick(), /遠端 ✓$/);
+    assert.match(await tick(), /遠端 ✓/);
     store[f] = JSON.stringify({ sessionId: ID, bridgeSessionId: null });
     mtimes[f] = 6;
-    assert.match(await tick(), /遠端 ✗$/);
+    assert.match(await tick(), /遠端 ✗/);
 });
 
 test('Remote Control: a file gone from the listing is gone from the cache', async () => {
@@ -1108,11 +961,11 @@ test('Remote Control: of several files with this sessionId the newest decides', 
     const old = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
     old.mtimes[a] = 10;
     old.mtimes[b] = 20;
-    assert.match(await old.tick(), /遠端 ✗$/);
+    assert.match(await old.tick(), /遠端 ✗/);
     const fresh = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
     fresh.mtimes[a] = 10;
     fresh.mtimes[b] = 20;
-    assert.match(await fresh.tick(), /遠端 ✓$/);
+    assert.match(await fresh.tick(), /遠端 ✓/);
 });
 
 test('Remote Control: the newest file decides whatever order the listing gives', async () => {
@@ -1121,7 +974,7 @@ test('Remote Control: the newest file decides whatever order the listing gives',
     const rig = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
     rig.mtimes[a] = 20;
     rig.mtimes[b] = 10;
-    assert.match(await rig.tick(), /遠端 ✗$/);
+    assert.match(await rig.tick(), /遠端 ✗/);
 });
 
 test('Remote Control: two files of this session with the same mtime are connected whichever the listing lists first', async () => {
@@ -1133,7 +986,7 @@ test('Remote Control: two files of this session with the same mtime are connecte
         const rig = await remoteRig(files);
         rig.mtimes[a] = 10;
         rig.mtimes[b] = 10;
-        assert.match(await rig.tick(), /遠端 ✓$/);
+        assert.match(await rig.tick(), /遠端 ✓/);
     }
 });
 
@@ -1143,16 +996,6 @@ test('turn.complete is hooked and passes the event on, and turn.start is not hoo
     assert.equal(hooks['turn.start'], undefined);
     assert.equal(typeof hooks['turn.complete'], 'function');
     assert.deepEqual(await hooks['turn.complete']($, { n: 1 }, async (e) => ({ got: e })), { got: { n: 1 } });
-});
-
-test('the band\'s rows are never drawn interactive', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(live), surfaces: ['desktop'] });
-    $.ui.resolve = () => ({ Box: 'Box', Svg: 'Svg', Text: 'Text' });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    const draw = async () => (await hooks['band']($, { surface: 'desktop', ...BAND }, passed)).children;
-    assert.deepEqual((await draw()).map((n) => n.props.isInteractive), [undefined, undefined]);
 });
 
 test('the session button opens the station on this session page', async () => {
@@ -1397,7 +1240,7 @@ test('the main row prices the main transcript with the sidechain left out', asyn
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50'), String(row));
+    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50 · 遠端 ✗'), String(row));
 });
 
 test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
@@ -1455,7 +1298,7 @@ test('a main transcript that cannot be read again keeps the label it had and say
         await log.ticks[0].fn();
     }
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('ctx 100k · $0.50'), String(row));
+    assert.ok(row && row.endsWith('ctx 100k · $0.50 · 遠端 ✗'), String(row));
     assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 1, JSON.stringify(log.logs));
 });
 
@@ -1495,17 +1338,17 @@ test('a fold head\'s onPress folds its block to that one row and opens it again,
     const draw = async (surface) => hooks['ui.render']($, { surface, viewport: { columns: 44, rows: 40 } });
     const press = async (fold) => buttons(await draw()).find((b) => b.props.key === 'fold-' + fold).props.onPress({ surface: 'terminal' });
     const open = ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▾ 計畫步驟 1/2', ' ● 1 one · sonnet', ' ○ 2 two · sonnet', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN'];
-    assert.deepEqual(paneLines(await draw()), open);
+    assert.deepEqual(sansBand(paneLines(await draw())), open);
     const before = log.invalidated;
     await press('tasks');
     assert.equal(log.invalidated, before + 1);
-    assert.deepEqual(paneLines(await draw()), ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▾ 路線 2/3', ' survey › design › build', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     await press('route');
     assert.equal(log.invalidated, before + 2);
-    assert.deepEqual(paneLines(await draw()), ['▌▾ 任務', ' demo task', ' ▸ 路線 2/3 design', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
+    assert.deepEqual(sansBand(paneLines(await draw())), ['▌▾ 任務', ' demo task', ' ▸ 路線 2/3 design', ' ', '▌▸ 計畫步驟 1/2', ' ', '▌abcdef12 · /fankeel-panel 關閉', ' fankeel v?', ' station 未啟動', ' 換語言：中→EN']);
     // Claude Desktop: folded, a block draws no Svg, and its head is the same Button.
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' });
-    const svgs = async () => (await draw('desktop')).children.filter((n) => n.tag === 'Svg').length;
+    const svgs = async () => (await draw('desktop')).children.filter((n) => n.tag === 'Svg' && !String(n.props.alt).startsWith('ctx')).length;
     assert.equal(await svgs(), 0);
     assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▸ 路線 2/3 design', '▸ 計畫步驟 1/2', '換語言：中→EN']);
     await press('route');
@@ -1513,7 +1356,7 @@ test('a fold head\'s onPress folds its block to that one row and opens it again,
     assert.equal(await svgs(), 1);
     assert.deepEqual(buttons(await draw('desktop')).map((b) => b.props.label), ['▾ 任務', '▾ 路線 2/3', '▾ 計畫步驟 1/2', '換語言：中→EN']);
     $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button' });
-    assert.deepEqual(paneLines(await draw()), open);
+    assert.deepEqual(sansBand(paneLines(await draw())), open);
 });
 
 test('the fold flags live in the module\'s memory: a fresh register starts with every block open', async () => {
@@ -1632,14 +1475,6 @@ test('a project the list puts under the root at a path other than its name is ke
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent(ROOT + '/packages/application') + '/todo/state%3Aready']]);
 });
 
-test('a gate the registry entry holds open with no pending file counts into 等你 on the band', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(Object.assign({}, live, { gateAt: Date.now() - 5 * 60000 - 1000, waited: { design: 120000 } })) });
-    await hooks['session.start']($, {}, async () => ({}));
-    await log.ticks[0].fn();
-    assert.match(bandLines(await hooks.band($, BAND, passed))[0], /等你 7 分/);
-});
-
 test('an entry file is read again only when it moved, and a docs.json that does not parse is no TODO block', async () => {
     const hooks = await wired();
     const { $, log, store, mtimes } = todoRig([['r-1', 'ready', 'one']]);
@@ -1690,7 +1525,7 @@ test('with no plan, an inflight mark on this stage draws no agent row in the Pan
     assert.doesNotMatch(paneLines(tree).join(' '), /agent 出去/);
 });
 
-test('the band row ends with the session model and the effort turn.step last carried', async () => {
+test('turn.step passes the step on with the effort it carried', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     log.model = 'claude-sonnet-5-5';
@@ -1700,32 +1535,18 @@ test('the band row ends with the session model and the effort turn.step last car
     assert.equal(out, 'kept');
     assert.equal(passedOn.effort, 'high');
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks['band']($, { surface: 'terminal', props: { bodyColumns: 200 } }, passed))[0], /sonnet 5.5 · high$/);
     await drive(hooks['turn.step']($, { turnId: 't', index: 1, model: 'm', effort: 8000, messageCount: 2 }, async function* (e) { return e; }));
     await log.ticks[0].fn();
-    assert.match(bandLines(await hooks['band']($, { surface: 'terminal', props: { bodyColumns: 200 } }, passed))[0], /sonnet 5.5 · 8000$/);
 });
 
-test('a session.model() that rejects leaves the band without a model and says so once', async () => {
+test('a session.model() that rejects is said once', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     $.session.model = async () => { throw new Error('no model'); };
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     await log.ticks[0].fn();
-    assert.doesNotMatch(bandLines(await hooks['band']($, { surface: 'terminal', props: { bodyColumns: 200 } }, passed))[0], /sonnet|opus|haiku/);
     assert.equal(log.logs.filter((m) => /session model unreadable/.test(m)).length, 1, JSON.stringify(log.logs));
-});
-
-test('a turn.step from an agent leaves the band effort as the main loop set it', async () => {
-    const hooks = await wired();
-    const { $, log } = fake({ files: entryFile(live) });
-    log.model = 'claude-sonnet-5-5';
-    await hooks['session.start']($, {}, async () => ({}));
-    await drive(hooks['turn.step']($, { turnId: 't', index: 0, model: 'm', effort: 'high', messageCount: 1 }, async function* (e) { return e; }));
-    await drive(hooks['turn.step']($, { turnId: 't', index: 0, agentId: 'a1', model: 'm', effort: 'low', messageCount: 1 }, async function* (e) { return e; }));
-    await log.ticks[0].fn();
-    assert.match(bandLines(await hooks['band']($, { surface: 'terminal', props: { bodyColumns: 200 } }, passed))[0], /· high$/);
 });
 
 test('a change of effort alone redraws the Pane', async () => {
@@ -1847,7 +1668,7 @@ test('a foreground call records nothing, its result comes back as next gave it, 
     assert.ok(!paneLines(await hooks['ui.render']($, PANE)).some((l) => l.includes('shells')));
 });
 
-test('the loaded plugin\'s package.json version shows in the band and the Pane, and v? when it cannot be read', async () => {
+test('the loaded plugin package.json version shows in the Pane, and v? when it cannot be read', async () => {
     for (const [pkg, want] of [['{"version":"9.9.9"}', 'v9.9.9'], [undefined, 'v?']]) {
         const hooks = await wired();
         const files = entryFile(live);
@@ -1855,7 +1676,6 @@ test('the loaded plugin\'s package.json version shows in the band and the Pane, 
         const { $, log } = fake({ files });
         await hooks['session.start']($, {}, async () => ({}));
         await log.ticks[0].fn();
-        assert.ok(bandLines(await hooks.band($, BAND, passed))[0].includes(want), 'band lacks ' + want);
         assert.ok(paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 40 } })).join('\n').includes('fankeel ' + want), 'Pane lacks ' + want);
     }
 });

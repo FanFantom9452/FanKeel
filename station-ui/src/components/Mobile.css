@@ -1,0 +1,98 @@
+/* station-ui/src/components/Mobile.css — /m 手機頁（mockup-F10.html）。間距 4/8/16/24/32；外框圓角 10、裡面的徽章 0（mockup-review universal 1）。
+   --sd-ok、--sd-muted-ink 由 index.css（A 組）淺深各定義一次。 */
+.m-frame { display: flex; justify-content: center; min-block-size: 100dvh; background: var(--muted); }
+.m-phone { position: relative; display: flex; flex-direction: column; inline-size: 100%; max-inline-size: 412px; min-block-size: 100dvh; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
+.m-top, .m-tabs { position: sticky; z-index: 20; background: var(--background); }
+.m-top { inset-block-start: 0; display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 16px 8px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
+.m-top h1, :is(.m-phone, .m-sheet) .sd-h2, :is(.m-phone, .m-sheet) .sd-gate-q { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; } .m-live-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--sd-ok); } .m-live-dot[data-off] { background: var(--destructive); }
+:is(.m-phone, .m-sheet) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
+.m-theme-light, :root:not(.dark) .m-theme-dark { display: none; } :root:not(.dark) .m-theme-light { display: inline; }
+.m-main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 16px 16px 32px; min-inline-size: 0; }
+.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+.m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); }
+.m-tab svg { inline-size: 20px; block-size: 20px; } .m-tab[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+.m-tab[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
+.m-tab-n { position: absolute; inset-block-start: 4px; inset-inline-start: calc(50% + 4px); min-inline-size: 20px; padding-inline: 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.m-sec, .m-problem, .m-sheet-head, .m-sheet-foot, :is(.m-phone, .m-sheet) .sd-gate-form, :is(.m-phone, .m-sheet) .sd-opts, :is(.m-phone, .m-sheet) .sd-opt-body, .m-row { display: flex; flex-direction: column; min-inline-size: 0; }
+.m-sec { gap: 16px; } .m-problem { align-items: flex-start; gap: 8px; }
+.m-sec-head { display: flex; align-items: baseline; gap: 8px; }
+.m-sec-head > span, .m-card-meta, .m-hold, .m-row-2, .m-state { font-size: 12px; line-height: 1.5; }
+:is(.m-phone, .m-sheet) .sd-p { margin: 0; max-inline-size: 65ch; }
+:is(.m-phone, .m-sheet) .sd-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+.m-btn, .m-send { min-block-size: 44px; padding-inline: 16px; }
+.m-btn:active, button.m-row:active, .m-send:active, .m-tab:active, :is(.m-phone, .m-sheet) .sd-link:active, .m-opt:active { transform: scale(0.97); transition: transform 120ms ease-out; }
+.m-cards, .m-rows { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; } .m-rows { gap: 4px; }
+:is(.m-phone, .m-sheet) .sd-gate { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; min-inline-size: 0; }
+.m-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-inline-size: 0; }
+.m-card-wait { margin-inline-start: auto; white-space: nowrap; }
+:is(.m-phone, .m-sheet) .sd-gate-route, :is(.m-phone, .m-sheet) .sd-stage { font-family: var(--font-mono); font-size: 12px; }
+:is(.m-phone, .m-sheet) .sd-badge { display: inline-flex; align-items: center; gap: 4px; padding-inline: 8px; font-size: 12px; font-weight: 500; line-height: 24px; white-space: nowrap; }
+:is(.m-phone, .m-sheet) .sd-badge svg { inline-size: 14px; block-size: 14px; } :is(.m-phone, .m-sheet) .sd-badge-wait { background: var(--primary); color: var(--primary-foreground); }
+:is(.m-phone, .m-sheet) .sd-badge-ok, .m-badge-muted { box-shadow: inset 0 0 0 1px currentColor; } :is(.m-phone, .m-sheet) .sd-badge-ok { color: var(--sd-ok); }
+.m-badge-muted, .m-card-task, .m-row-2, :is(.m-phone, .m-sheet) .sd-opt-desc { color: var(--muted-foreground); }
+.m-card-task { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.m-card-q { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.m-card-q[data-open] { display: block; overflow: visible; } .m-expand { position: relative; z-index: 1; align-self: flex-start; padding: 0; border: 0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.m-card-opts, .m-row-name { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-card-opts { font-size: 13px; } .m-card-foot, .m-sent, .m-sheet-top, .m-sheet-acts, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.m-card-foot { margin-block-start: 8px; }
+.m-sent, .m-sheet-acts { gap: 16px; font-size: 13px; }
+.m-hold, .m-row-name, .m-sheet-top .m-card-meta, :is(.m-phone, .m-sheet) .sd-opt-body, .m-sheet-body { flex: 1; min-inline-size: 0; }
+.m-open:not(:disabled)::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.m-sheet { inline-size: 100%; max-inline-size: 412px; max-block-size: 92dvh; margin-inline: auto; border-radius: 10px 10px 0 0; }
+.m-sheet-head { gap: 8px; padding: 8px 16px 16px; border-block-end: 1px solid var(--border); }
+.m-sheet-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+:is(.m-phone, .m-sheet) .sd-gate-form { gap: 32px; }
+:is(.m-phone, .m-sheet) .sd-q { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+:is(.m-phone, .m-sheet) .sd-q-legend { padding: 0; margin-block-end: 8px; font-weight: 500; overflow-wrap: anywhere; }
+/* Session.css (same bundle) boxes each .sd-opt with a gap between; here they are one ruled list (mockup-F10:57-59). */
+:is(.m-phone, .m-sheet) .sd-opts { gap: 0; border-block: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt { display: flex; align-items: flex-start; gap: 16px; padding: 8px; min-block-size: 44px; border: 0; border-radius: 0; cursor: pointer; }
+:is(.m-phone, .m-sheet) .sd-opt + .sd-opt { border-block-start: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt:has(input:checked) { background: var(--muted); border-color: var(--border); }
+:is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
+:is(.m-phone, .m-sheet) .sd-opt input { margin: 4px 0 0; inline-size: 20px; block-size: 20px; accent-color: var(--primary); flex-shrink: 0; }
+:is(.m-phone, .m-sheet) .sd-opt-body { gap: 4px; } :is(.m-phone, .m-sheet) .sd-opt-label, :is(.m-phone, .m-sheet) .sd-opt-desc { overflow-wrap: anywhere; }
+:is(.m-phone, .m-sheet) .sd-opt-label, .m-row-name { font-weight: 500; }
+:is(.m-phone, .m-sheet) .sd-opt:has(input:checked) .sd-opt-desc { color: var(--sd-muted-ink); }
+.m-own { min-block-size: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.m-sheet-foot { gap: 8px; padding: 16px; padding-block-end: max(16px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+.m-send { margin-inline-start: auto; block-size: auto; min-inline-size: 0; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; }
+.m-field-err { margin: 0; display: flex; gap: 4px; font-size: 13px; color: var(--destructive); }
+.m-row { gap: 4px; inline-size: 100%; min-block-size: 56px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; }
+button.m-row { cursor: pointer; }
+.m-row[aria-current] { background: var(--muted); } .m-state { white-space: nowrap; }
+.m-state[data-state="gate"] { padding-inline: 4px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; } .m-state[data-state="run"] { color: var(--sd-ok); }
+.m-cur { margin-inline-start: 8px; color: var(--foreground); }
+/* 總覽：Pane 的總覽分頁（mockup-F12.html），用 v2 token 畫；花費與 foot 在手機上收起 */
+.m-ov-of, .m-cfile, .m-crow-l { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-ov-of, .m-cfile { font-size: 12px; } .m-cfile { padding-block-start: 4px; font-family: var(--font-mono); }
+.m-need { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 6px; background: color-mix(in oklch, var(--m-warn) 12%, transparent); font-size: 13px; line-height: 1.5; min-inline-size: 0; }
+.m-need-h, .m-holder { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.m-need-h svg, .m-crow svg, .m-fold-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
+.m-gate-left, .m-need-c { margin-inline-start: auto; }
+.m-gate-left, .m-warn-ink { font-weight: 600; color: var(--m-warn); }
+.m-bad-ink { color: var(--destructive); font-weight: 600; } .m-ok-ink { color: var(--sd-ok); font-weight: 600; }
+.m-need-c, .m-holder-m, .m-away-sum, .m-meta, .m-fold-c, .m-crow-l { font-size: 12px; color: var(--muted-foreground); }
+.m-need-p, .m-next, .m-ov-task, .m-meta { margin: 0; overflow-wrap: anywhere; }
+.m-holder { align-items: baseline; padding-inline-start: 16px; }
+.m-holder-t, .m-fold-n { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.m-fold { border-block-start: 1px solid var(--border); }
+.m-fold-h { display: flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; font-weight: 600; list-style: none; }
+.m-fold-h::-webkit-details-marker { display: none; }
+.m-fold-i { transition: transform 120ms ease-out; } .m-fold[open] > .m-fold-h .m-fold-i { transform: rotate(90deg); }
+.m-fold-b, .m-meters, .m-crows, .m-pair-type { display: flex; flex-direction: column; gap: 8px; }
+.m-fold-b { padding-block-end: 8px; } .m-ov-task { font-size: 16px; font-weight: 600; line-height: 1.4; }
+:is(.m-phone, .m-sheet) .sd-code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.m-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.m-meter { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; font-size: 13px; }
+.m-meter-bar { position: relative; block-size: 8px; border-radius: 999px; background: var(--muted); overflow: hidden; } .m-meter-fill, .m-meter-mark { position: absolute; inset-block: 0; }
+.m-meter-fill { inset-inline-start: 0; background: var(--sd-ok); }
+.m-meter[data-paint="warn"] .m-meter-fill { background: var(--m-warn); } .m-meter[data-paint="over"] .m-meter-fill { background: var(--destructive); }
+.m-meter-mark { inline-size: 2px; background: var(--foreground); } .m-crow { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-block-size: 44px; font-size: 13px; }
+.m-crow-v { grid-column: 4; font-weight: 600; }
+/* 輸入框被退回的說明與配對區 */
+.m-say-err { flex-direction: column; overflow-wrap: anywhere; } .m-say-lost { color: var(--muted-foreground); white-space: pre-wrap; }
+.m-pair-type .m-own { inline-size: 100%; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.m-pair-type .m-own[aria-invalid] { border-color: var(--destructive); }
+@media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }

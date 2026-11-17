@@ -18,7 +18,7 @@ const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyU
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait, dirFor, scratchDir } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -202,7 +202,9 @@ function main(raw) {
             let live = null;
             try {
                 const data = withCheckout(root, mine, registry.launchRoot(payload));
-                live = liveAwait(root, data, awaitAgent(data, command));
+                const agent = awaitAgent(data, command);
+                // await-25: with the agent's own transcript, a waiter that outlived its hand-back refuses nothing.
+                live = liveAwait(root, data, agent, agentTranscript(payload.transcript_path, agent));
             } catch (e) { /* housekeeping: the await runs and checks for itself */ }
             if (live) {
                 refuse('fankeel: already awaiting ' + (live.agentId || '?') + ' — another await is '

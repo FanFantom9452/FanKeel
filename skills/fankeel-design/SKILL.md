@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.234.0
+version: 0.235.0
 status: current
 last_verified: 2026-11-09
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -113,6 +113,14 @@ Once both are clean, the other screens go out in one response, one mockup
 agent per screen, each told to copy that page's shell, stylesheet links and
 `data-block` names into `mockup-F<n>.html` beside it and to change nothing
 outside its own screen. The review and the gate then take every file.
+
+With `dispatch.workflow: true`, run `tune.js serve <dir>` yourself on
+the first one's directory in the background, and write each other screen as
+`{ "label": "F<n>", "prompt", "agentType": "fankeel:fankeel-mockup", "model":
+"opus" }` (the `design.mockup` value if not opus), its prompt has
+`served: <url> (<dir>)`. Pipe the array to `node <plugin>/scripts/fanout.js
+write --session <id> --stage design --inflight <dispatch.inflight> --items -`, then `Workflow({ scriptPath })`. Otherwise
+the Agent dispatch stands.
 
 **The mockup is built from the project's own parts** — its stylesheets
 linked, never copied, and the real page's rendered DOM; the agent file says

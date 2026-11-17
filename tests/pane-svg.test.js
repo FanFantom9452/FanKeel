@@ -27,14 +27,6 @@ const limits = [
     { kind: 'five_hour', percentUsed: 46, resetsAt: new Date(NOW + 2.4 * 3600e3).toISOString() },
     { kind: 'seven_day', percentUsed: 64, resetsAt: new Date(NOW + 2.8 * 86400e3).toISOString() },
 ];
-const bandInput = (over) => Object.assign({ entry, others, gateUntil: null, gateAt: null, context, limits, tasks: { done: 4, total: 9 }, cols: 80, now: NOW }, over);
-// The route's dots in order, each with its state and its colour: the one hollow ring of r 5 is the station the
-// task is at, and a filled r 5 reads as a done dot, so the state list catches a here-dot that is filled again.
-function dots(source) {
-    return [...source.matchAll(/<circle cx="[\d.]+" cy="11" r="([\d.]+)" fill="(#[0-9a-f]{6}|none)"(?: stroke="(#[0-9a-f]{6})")?/g)]
-        .map((m) => ({ r: m[1], fill: m[2], stroke: m[3] })).filter((c) => c.r !== '6.5')
-        .map((c) => (c.r === '5' && c.fill === 'none' ? { state: 'here', colour: c.stroke } : c.fill === 'none' ? { state: 'ahead', colour: c.stroke } : { state: 'done', colour: c.fill }));
-}
 // The text of every <text> element, in order.
 const words = (source) => [...source.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
 
@@ -43,106 +35,112 @@ test('altOf is the rows as the terminal draws them, without the rail, one line a
     assert.equal(altOf([[{ text: '▌' }, { text: 'FANKEEL PLAN' }, { text: '●●', gap: 2 }], [{ text: ' ' }, { text: 'ctx ' }, { text: '212k' }]]), 'FANKEEL PLAN  ●●\nctx 212k');
 });
 
-test('each dot of the band\'s route is its own station\'s colour, and the state is the shape', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const { RAMP } = await load('pane-band');
-    const short = Object.assign({}, entry, { stage: 'plan', route: ['survey', 'plan', 'build', 'verify', 'land'] });
-    const seen = dots(bandRow1Svg(bandInput({ entry: short, tasks: null })));
-    assert.deepEqual(seen, [
-        { state: 'done', colour: RAMP.survey },
-        { state: 'here', colour: RAMP.plan },
-        { state: 'ahead', colour: '#878787' },
-        { state: 'ahead', colour: '#878787' },
-        { state: 'ahead', colour: '#878787' },
-    ]);
-    // The station the task is at is one hollow ring: no filled dot inside it.
-    assert.equal((bandRow1Svg(bandInput({ entry: short, tasks: null })).match(/cy="11" r="3\.5"/g) || []).length, 1);
-    assert.notEqual(seen[1].colour, RAMP.design);
-    // A stage off the route draws every station hollow.
-    assert.ok(dots(bandRow1Svg(bandInput({ entry: Object.assign({}, entry, { stage: 'init' }) }))).every((d) => d.state === 'ahead'));
+// F12: the band's second row is the overview's limits block, one meter a row.
+const X = { 190: '#d7ff00', 193: '#d7ffaf', 200: '#ff00d7', 201: '#ff00ff', 208: '#ff8700', 214: '#ffaf00', 226: '#ffff00' };
+const meterCtx = (tokens, window) => ({ tokens, at: 450000, window });
+
+test('limitsSvg: ctx, 5h and 7d one meter a row, the compact point in ctx and the even pace in 5h and 7d, inside the Pane', async () => {
+    const { limitsSvg } = await load('pane-svg');
+    const { deviation, signed } = await load('pane-bar');
+    const source = limitsSvg(context, limits, NOW, 41);
+    // Three rows of 22px take 66px: five whole Pane rows.
+    assert.match(source, /^<svg [^>]*width="328" height="80"/);
+    const w = words(source);
+    assert.deepEqual(w.slice(0, 3), ['ctx', '372k', '/1M']);
+    assert.deepEqual(w.slice(w.indexOf('5h'), w.indexOf('5h') + 2), ['5h', '46%']);
+    assert.deepEqual(w.slice(w.indexOf('7d'), w.indexOf('7d') + 3), ['7d', '64%', signed(deviation(limits[1], NOW))]);
+    // The compact point: 450k of the 1M window, on a 168px well that starts at x 36.
+    assert.ok(source.includes('<rect x="110.7" y="2" width="2" height="18" rx="1" fill="#8a8a8a"/>'), 'no compact point');
+    assert.equal((source.match(/width="1\.5" height="16" fill="#8a8a8a"/g) || []).length, 2, 'one pace tick on 5h and one on 7d');
+    assert.ok(rightEdge(source) <= widthOf(source), String(rightEdge(source)));
 });
 
-test('the band\'s tasks are one cell a task with the count beside them, the same count the text row has', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const { bandRows } = await load('pane-band');
-    const source = bandRow1Svg(bandInput());
-    const cells = [...source.matchAll(/<rect x="[\d.]+" y="7" width="[\d.]+" height="8" rx="1" fill="(#[0-9a-f]{6})"\/>/g)].map((m) => m[1]);
-    assert.deepEqual(cells, [...Array(4).fill('#87af5f'), ...Array(5).fill('#585858')]);
-    assert.ok(words(source).includes('4/9'));
-    assert.ok(bandRows(bandInput())[0].some((seg) => seg.text === '4/9'));
-    assert.ok(!bandRow1Svg(bandInput({ tasks: null })).includes('y="7"'), 'cells drawn with no ledger');
-});
-
-test('past ten tasks the band draws one bar as wide as the 5h track, and the band stops growing', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const cells = (source) => (source.match(/<rect x="[\d.]+" y="7" width="[\d.]+" height="8" rx="1" fill="#[0-9a-f]{6}"\/>/g) || []).length;
-    const countAt = (source, n) => Number(new RegExp(`<text x="([\\d.]+)"[^>]*>${n}</text>`).exec(source)[1]);
-    const four = bandRow1Svg(bandInput({ tasks: { done: 2, total: 4 } }));
-    assert.equal(cells(four), 4);
-    const ten = bandRow1Svg(bandInput({ tasks: { done: 3, total: 10 } }));
-    assert.equal(cells(ten), 10);
-    const twenty = bandRow1Svg(bandInput({ tasks: { done: 20, total: 20 } }));
-    assert.equal(cells(twenty), 0);
-    assert.ok(/<rect x="[\d.]+" y="6" width="96" height="10" rx="2"/.test(twenty), 'no 96px track');
-    assert.ok(/<rect x="[\d.]+" y="7" width="94" height="8" rx="1\.5" fill="#87af5f"\/>/.test(twenty), 'the bar is not full at 20/20');
-    assert.ok(words(twenty).includes('20/20'));
-    const eleven = bandRow1Svg(bandInput({ tasks: { done: 0, total: 11 } }));
-    const sixty = bandRow1Svg(bandInput({ tasks: { done: 37, total: 60 } }));
-    const fill = /<rect x="[\d.]+" y="7" width="([\d.]+)" height="8" rx="1\.5" fill="#87af5f"\/>/;
-    assert.equal(Number(fill.exec(sixty)[1]), Math.round(37 / 60 * 94 * 10) / 10);
-    assert.ok(!fill.test(eleven), 'a fill at 0/11');
-    assert.equal(countAt(eleven, '0/11'), countAt(twenty, '20/20'));
-    assert.equal(countAt(sixty, '37/60'), countAt(twenty, '20/20'));
-});
-
-test('a waiting gate is a badge and a ring full at the whole wait, with the seconds left beside it', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const source = bandRow1Svg(bandInput({ gateAt: NOW - 18000, gateUntil: NOW + 42000 }));
-    assert.ok(words(source).includes('gate 在等'));
-    assert.ok(words(source).includes('42 秒'));
-    // 42 of 60 seconds left: seven tenths of a circle of r 6.5.
-    assert.match(source, /stroke-dasharray="28\.6 40\.8"/);
-    // With no `at` the ring is full.
-    assert.match(bandRow1Svg(bandInput({ gateAt: null, gateUntil: NOW + 42000 })), /stroke-dasharray="40\.8 40\.8"/);
-    assert.ok(!bandRow1Svg(bandInput()).includes('stroke-dasharray'));
-});
-
-test('the band\'s second row draws ctx, 5h and 7d as meters, the compact point in ctx, the pace in 7d and ⚑N last', async () => {
-    const { bandRow2Svg } = await load('pane-svg');
-    const { bandRows } = await load('pane-band');
-    const source = bandRow2Svg(bandInput());
-    assert.deepEqual(words(source), ['ctx', '372k', '/1M', '5h', '46%', '7d', '64%', '+4%', '⚑2']);
-    // The text row carries the same count.
-    assert.ok(bandRows(bandInput())[1].some((seg) => seg.text === '372k'));
-    // The compact point: a grey line taller than the well, at 450k of 1M.
-    assert.match(source, /<rect x="[\d.]+" y="2" width="2" height="18" rx="1" fill="#8a8a8a"\/>/);
-    assert.match(source, /<rect x="[\d.]+" y="3" width="1\.5" height="16" fill="#8a8a8a"\/>/);
-    // The pace tick sits in both 5h and 7d: two of them.
-    assert.equal(source.match(/<rect x="[\d.]+" y="3" width="1\.5" height="16" fill="#8a8a8a"\/>/g).length, 2);
-});
-
-test('a narrow band draws ⚑N right after the rail, inside the width, when the row would run past it', async () => {
-    const { bandRow2Svg } = await load('pane-svg');
-    // cols 24 is 192px; ctx, 5h and 7d alone run past it, so the flag moves to the front.
-    const source = bandRow2Svg(bandInput({ cols: 24 }));
-    const got = words(source);
-    assert.ok(got.includes('⚑2'), 'the flag is not drawn: ' + JSON.stringify(got));
-    assert.equal(got[0], '⚑2', 'the flag is not first: ' + JSON.stringify(got));
-    const at = /<text x="([\d.]+)"[^>]*>⚑2<\/text>/.exec(source);
-    assert.ok(at, 'no <text> for ⚑2');
-    // ⚑ is one em (12px) wide and the digit three fifths of one (7.2px): hooks/pane-svg.ts px().
-    assert.ok(Number(at[1]) + 12 + 7.2 <= 192, 'the flag ends at ' + (Number(at[1]) + 19.2) + 'px, past 192');
-});
-
-test('compact.at off leaves no compact point; with no window it is the count alone; with nothing to draw there is no row', async () => {
-    const { bandRow2Svg } = await load('pane-svg');
-    const off = bandRow2Svg(bandInput({ context: { tokens: 212000, at: Infinity, window: 1000000 }, limits: [], others: [] }));
-    assert.deepEqual(words(off), ['ctx', '212k', '/1M']);
-    assert.ok(!off.includes('height="18" rx="1"'), 'a compact point drawn while compact is off');
-    const bare = bandRow2Svg(bandInput({ context: { tokens: 212000, at: Infinity }, limits: [], others: [] }));
+test('limitsSvg: no window is measured against the threshold, compact.at off with no window is the count alone, and nothing is no drawing', async () => {
+    const { limitsSvg } = await load('pane-svg');
+    assert.deepEqual(words(limitsSvg({ tokens: 372000, at: 450000 }, [], NOW, 41)), ['ctx', '372k', '/450k', '⚠']);
+    const bare = limitsSvg({ tokens: 212000, at: Infinity }, [], NOW, 41);
     assert.deepEqual(words(bare), ['ctx', '212k']);
-    assert.ok(!bare.includes('height="10"'), 'a well drawn with nothing to measure against');
-    assert.equal(bandRow2Svg(bandInput({ context: null, limits: [], others: [] })), '');
+    assert.ok(!bare.includes('height="10" rx="2"'), 'a well with nothing to measure against');
+    const off = limitsSvg({ tokens: 212000, at: Infinity, window: 1000000 }, [], NOW, 41);
+    assert.ok(!off.includes('width="2" height="18"'), 'compact.at off still drew its point');
+    assert.equal(limitsSvg(null, [], NOW, 41), '');
+});
+
+test('limitsSvg: the ctx meter follows TokenBar\'s tier of the window, the 💥💥 and 💥💥💥 rungs on 1M, and a NaN, Infinity or negative window reads as none', async () => {
+    const { limitsSvg } = await load('pane-svg');
+    const row = (tokens, window) => limitsSvg(meterCtx(tokens, window), [], NOW, 41);
+    assert.ok(row(250000, 500000).includes(X[214]));
+    assert.ok(row(400000, 800000).includes(X[208]));
+    assert.deepEqual(words(row(400000, 500000)), ['ctx', '400k', '/500k', '⚠']);
+    assert.ok(row(400000, 500000).includes(X[201]));
+    assert.deepEqual(words(row(640000, 800000)), ['ctx', '640k', '/800k', '⚠']);
+    assert.deepEqual(words(row(750000, 1000000)), ['ctx', '750k', '/1M', '💥💥']);
+    assert.deepEqual(words(row(850000, 1000000)), ['ctx', '850k', '/1M', '💥💥💥']);
+    assert.ok(row(100000, 200000).includes('#ffff00'));
+    assert.deepEqual(words(limitsSvg({ tokens: 900000, at: 950000, window: 1000000 }, [], NOW, 41)), ['ctx', '900k', '/1M', '💀']);
+    const unsized = { tokens: 372000, at: 450000 };
+    for (const window of [NaN, Infinity, -1]) assert.equal(limitsSvg(Object.assign({}, unsized, { window }), [], NOW, 41), limitsSvg(unsized, [], NOW, 41), String(window));
+});
+
+test('ctxWindowPaint switches tier one token past 500000 and past 800000, and each 1M rung one token under its edge', async () => {
+    const { ctxWindowPaint } = await load('pane-bar');
+    assert.equal(ctxWindowPaint(250000, 500000).color, X[214]);
+    assert.equal(ctxWindowPaint(250000, 500001).color, X[208]);
+    assert.equal(ctxWindowPaint(400000, 800000).color, X[208]);
+    assert.equal(ctxWindowPaint(400000, 800001).color, X[214]);
+    assert.equal(ctxWindowPaint(640000, 800000).mark, '⚠');
+    assert.equal(ctxWindowPaint(520001, 800001).mark, '💥');
+    assert.equal(ctxWindowPaint(699999, 1000000).color, '#ff00af');
+    for (const [tokens, mark] of [[649999, '⚠'], [749999, '💥'], [849999, '💥💥'], [899999, '💥💥💥']]) assert.equal(ctxWindowPaint(tokens, 1000000).mark, mark, String(tokens));
+});
+
+test('gateSvg: two rows, a GUARD rail, the ring full at the whole wait, the words and the seconds left at the right end', async () => {
+    const { gateSvg } = await load('pane-svg');
+    const source = gateSvg({ until: NOW + 42000, at: NOW - 18000 }, NOW, 41);
+    assert.match(source, /^<svg [^>]*width="328" height="32"/);
+    assert.deepEqual(words(source), ['gate 在等', '還 42 秒']);
+    // 42 of 60 seconds left: 0.7 of a ring of 40.8.
+    assert.match(source, /stroke="#d7af5f" stroke-width="2\.5" stroke-dasharray="28\.6 40\.8"/);
+    assert.match(gateSvg({ until: NOW + 42000, at: null }, NOW, 41), /stroke-dasharray="40\.8 40\.8"/);
+    assert.deepEqual(words(gateSvg({ until: NOW + 42000, at: NOW - 18000 }, NOW, 41, 'en')), ['gate waiting', '42s left']);
+    assert.ok(rightEdge(source) <= widthOf(source));
+});
+
+test('paneParts draws the overview\'s gate head row and limits block as Svg, and keeps them as rows with nothing to draw from', async () => {
+    const { paneParts } = await load('pane-svg');
+    const seg = (text) => ({ text });
+    const gateRows = [{ block: 'gate', segs: [seg('▌'), seg('gate 在等 還 42 秒')] }, { block: 'gate', segs: [seg(' '), seg('Go on?')] }];
+    const limitRows = [{ block: 'limits', segs: [] }, { block: 'limits', segs: [seg('▌'), seg('ctx 37%')] }];
+    const base = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW };
+    const parts = paneParts(base, [...gateRows, ...limitRows], { gate: { until: NOW + 42000, at: NOW - 18000 }, context, limits });
+    assert.equal(parts[0].alt, 'gate 在等 還 42 秒');
+    assert.deepEqual(parts[1], { rows: [gateRows[1], limitRows[0]] });
+    assert.equal(parts[2].alt, 'ctx 37%');
+    assert.ok(words(parts[2].source).includes('46%'));
+    assert.deepEqual(paneParts(base, [...gateRows, ...limitRows]), [{ rows: [...gateRows, ...limitRows] }]);
+});
+
+test('paneParts draws the overview\'s summary block as the cards and its spend block as the spend, once, not again before the foot', async () => {
+    const { paneParts } = await load('pane-svg');
+    const seg = (text) => ({ text });
+    const rows = [
+        { block: 'summary', segs: [seg('▌'), seg('agents 1')] },
+        { block: 'spend', segs: [] }, { block: 'spend', segs: [seg('▌'), seg('花費 $0.50')] },
+        { block: 'foot', segs: [] }, { block: 'foot', segs: [seg('▌'), seg('abcdef12 · /fankeel-panel')] },
+    ];
+    const spend = { main: { usd: 0.5, share: 100, reports: 0 }, foreground: null, background: null, workflow: null, total: 0.5 };
+    const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, tab: 'overview', agents: [{ id: 'a', title: 't', type: 'x', model: 'opus', effort: 'high', at: NOW - M, end: null, kids: [] }] };
+    const parts = paneParts(input, rows, { client: true, spend });
+    assert.equal(parts.filter((p) => p.id === 'cards').length, 1);
+    const spent = parts.filter((p) => 'source' in p && p.alt.startsWith('花費'));
+    assert.equal(spent.length, 2, 'the spend head and its cards, once');
+    assert.ok(parts.findIndex((p) => p === spent[0]) < parts.findIndex((p) => 'rows' in p && p.rows.some((r) => r.block === 'foot')));
+});
+
+test('F12: the band\'s two drawings are gone from pane-svg', async () => {
+    const mod = await load('pane-svg');
+    assert.equal(mod.bandRow1Svg, undefined);
+    assert.equal(mod.bandRow2Svg, undefined);
 });
 
 // Route G read back from its Svg: each outer arc (class="stop") as the angles its outer edge runs between, its fill or
@@ -169,7 +167,7 @@ function ringOf(source) {
 
 test('route G: one outer arc a station, each as long as its minutes but never under 6°, ahead grey, the current one thicker', async () => {
     const { routeSvg } = await load('pane-svg');
-    const { RAMP } = await load('pane-band');
+    const { RAMP } = await load('pane-status');
     const source = routeSvg(entry, NOW, 41);
     assert.match(source, /^<svg [^>]*width="328" height="64"/);
     const { stops } = ringOf(source);
@@ -192,7 +190,7 @@ test('route G: one outer arc a station, each as long as its minutes but never un
 
 test('route G: the inner ring is yellow for the wait\'s share, the centre the share of stations done, and the side text adds up to the arcs', async () => {
     const { routeSvg } = await load('pane-svg');
-    const { GUARD, CONNECTED } = await load('pane-band');
+    const { GUARD, CONNECTED } = await load('pane-status');
     const source = routeSvg(entry, NOW, 41);
     const r = ringOf(source);
     // 115 minutes in all, 12 of them waiting on gates (design 6, plan 2, build 4).
@@ -210,7 +208,7 @@ test('route G: the inner ring is yellow for the wait\'s share, the centre the sh
 
 test('route G: the INK scan line circles the ring in six seconds, slowest at the current station, and stands there under reduced motion', async () => {
     const { routeSvg } = await load('pane-svg');
-    const { INK } = await load('pane-band');
+    const { INK } = await load('pane-status');
     const source = routeSvg(entry, NOW, 41);
     const spin = /<g class="ro-fx">.*?<line [^>]*stroke="([^"]+)"[^>]*\/><animateTransform [^>]*values="([\d.]+) 32 32;([\d.]+) 32 32"[^>]*calcMode="spline" keySplines="0\.7 0 0\.3 1" dur="6s" repeatCount="indefinite"\/>/.exec(source);
     assert.ok(spin, 'no scan line');
@@ -293,7 +291,7 @@ test('tabAt in one row of zh: the pills are 32px tall from y 8, so rows 0 and 1 
 
 test('the clash is a stack: each shared file on its own row, then a row a session holding it, with its stage colour and age', async () => {
     const { clashSvg } = await load('pane-svg');
-    const { RAMP } = await load('pane-band');
+    const { RAMP } = await load('pane-status');
     const source = clashSvg(entry, others, NOW, 41);
     assert.deepEqual(words(source), ['⚑', 'hooks/pane.ts', 'band 倒數改秒數', 'build · 12m', '⚑', 'hooks/pane-status.ts', 'band 倒數改秒數', 'build · 12m', 'TODO 歸檔', 'verify · 3m']);
     // pane.ts is held by one neighbour, pane-status.ts by both: one stem a file, one branch a hold.
@@ -307,13 +305,6 @@ const planOf = (total, done, user = []) => ({
     name: 'demo',
     done: Array.from({ length: done }, (_, i) => i + 1),
     tasks: Array.from({ length: total }, (_, i) => ({ n: i + 1, name: 'task ' + (i + 1), user: user.includes(i + 1) })),
-});
-
-test('the band\'s route starts 12px past its head', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const source = bandRow1Svg(bandInput({ tasks: null }));
-    const cx = Number(source.match(/<circle cx="([\d.]+)" cy="11"/)[1]);
-    assert.equal(cx, 10 + 'FANKEEL BUILD'.length * 12 * 0.6 + 12);
 });
 
 // hooks/pane.ts on a fake engine: the parts of tests/pane.test.js fake() the two drawings read, and `resolve` hands
@@ -379,13 +370,12 @@ function engine({ profile = null, tokens = 400000, bare = false, svgThrows = fal
 async function drawn(over) {
     const { register } = await load('pane');
     const hooks = {};
-    register((event, a, b) => { hooks[event === 'ui.render' && a && a.component === 'AbovePrompt' ? 'band' : event] = typeof a === 'function' ? a : b; });
+    register((event, a, b) => { hooks[event] = typeof a === 'function' ? a : b; });
     const { $, ticks, store, logs } = engine(over);
     await hooks['session.start']($, {}, async () => ({}));
     await ticks[0]();
-    const band = (surface) => hooks.band($, { surface, props: { bodyColumns: 80 } }, async () => 'passed');
     const pane = (surface) => hooks['ui.render']($, { surface, props: { bodyColumns: 41, scroll: { offset: 0, bodyRows: 60 } } });
-    return { band, pane, store, logs, tick: ticks[0], hooks, $ };
+    return { pane, store, logs, tick: ticks[0], hooks, $ };
 }
 const kids = (tree) => tree.children.filter((c) => c && c.tag);
 const textOf = (node) => (node.tag === 'Text' ? String(node.children.join('')) : node.tag === 'Button' ? String(node.props.label) : (node.children || []).filter((c) => c && c.tag).map(textOf).join(''));
@@ -394,39 +384,26 @@ const bare = (tree) => JSON.parse(JSON.stringify(tree));
 // The terminal's rows, without the cell each one opens with.
 const plain = (tree) => kids(tree).map(textOf).map((t) => t.slice(1));
 
-test('on Claude Desktop the band is two Svg rows, each alt the row the terminal draws, with the same numbers', async () => {
-    const { band } = await drawn();
-    const desk = await band('desktop');
-    const term = await band('terminal');
-    assert.deepEqual(kids(desk).map((n) => n.tag), ['Svg', 'Svg']);
-    assert.deepEqual(kids(desk).map((n) => n.props.alt), plain(term));
-    for (const n of kids(desk)) assert.ok(n.props.source.startsWith('<svg ') && n.props.source.length <= 131072);
-    // Nothing on the band is animated, so neither row is drawn interactive.
-    assert.deepEqual(kids(desk).map((n) => n.props.isInteractive), [undefined, undefined]);
-    assert.match(plain(term)[0], /tasks 4\/9/);
-    assert.ok(words(kids(desk)[0].props.source).includes('4/9'));
-    assert.match(plain(term)[1], /400k\/1M/);
-    assert.ok(words(kids(desk)[1].props.source).includes('400k'));
-});
-
 test('on Claude Desktop the Pane draws the route and the clash as Svg, and the tasks and the rest as the terminal does; no context block, at the threshold or past it', async () => {
     const { pane } = await drawn();
     const desk = await pane('desktop');
     const term = await pane('terminal');
-    const svgs = kids(desk).filter((n) => n.tag === 'Svg');
+    const routeOrClash = (n) => n.tag === 'Svg' && (n.props.alt.startsWith('survey') || n.props.alt.startsWith('⚑'));
+    const svgs = kids(desk).filter(routeOrClash);
     assert.equal(svgs.length, 2);
     for (const n of svgs) assert.ok(n.props.source.startsWith('<svg ') && n.props.source.length <= 131072);
     assert.deepEqual(svgs.map((n) => n.props.isInteractive === true), [false, false]);
     const rows = plain(term);
     const block = (from, to) => rows.slice(rows.findIndex((t) => t.startsWith(from)), to === undefined ? undefined : rows.findIndex((t) => t.startsWith(to)) - 1).join('\n');
     assert.equal(svgs[0].props.alt, 'survey › design › plan › build › verify\nland');
-    assert.equal(svgs[1].props.alt, block('⚑ 撞檔', '▾ 計畫步驟 '));
+    // F12: the overview's meters follow the clash on the terminal; on Claude Desktop they are an Svg of their own.
+    assert.equal(svgs[1].props.alt, block('⚑ 撞檔', 'ctx '));
     assert.ok(rows.includes('▾ 計畫步驟 4/9'));
     assert.ok(!rows.some((t) => t.startsWith('context')));
     assert.ok(!svgs.some((n) => n.props.alt.startsWith('context')));
     const hot = await drawn({ tokens: 463000 });
     assert.ok(!plain(await hot.pane('terminal')).some((t) => t.startsWith('context')));
-    assert.equal(kids(await hot.pane('desktop')).filter((n) => n.tag === 'Svg').length, 2);
+    assert.equal(kids(await hot.pane('desktop')).filter(routeOrClash).length, 2);
     const words2 = kids(desk).filter((n) => n.tag !== 'Svg').map(textOf);
     assert.ok(words2.includes(' Pane 視覺化改版'));
     assert.ok(words2.some((t) => t.startsWith(' 下一步： task 5')));
@@ -438,81 +415,21 @@ test('on Claude Desktop the Pane draws the route and the clash as Svg, and the t
 });
 
 test('every surface but the desktop draws the text exactly, and asks the engine for no Svg', async () => {
-    const { band, pane } = await drawn();
-    for (const surface of ['terminal', 'vscode', 'mobile']) {
-        assert.deepEqual(await band(surface), await band(undefined), surface);
-        assert.deepEqual(bare(await pane(surface)), bare(await pane(undefined)), surface);
-    }
+    const { pane } = await drawn();
+    for (const surface of ['terminal', 'vscode', 'mobile']) assert.deepEqual(bare(await pane(surface)), bare(await pane(undefined)), surface);
     const tags = (node) => [node.tag, ...(node.children || []).filter((c) => c && c.tag).flatMap(tags)];
     assert.ok(!tags(await pane('terminal')).includes('Svg'));
 });
 
-test('a gate waiting on Claude Desktop draws its ring from the pending file\'s at to its until', async () => {
-    const { band, store, tick } = await drawn();
-    const T = Date.now();
-    store[ROOT + '/.fankeel/build/task-20261010T203351/build-pending.json'] = JSON.stringify({ questions: [{ question: 'Go on?', options: [{ label: 'Yes' }] }], at: T - 30000, until: T + 30000 });
-    await tick();
-    const row = kids(await band('desktop'))[0];
-    assert.ok(words(row.props.source).includes('gate 在等'));
-    // Half of the 60 seconds left, give or take the second the test took: about half a circle of 40.8.
-    const share = Number(/stroke-dasharray="([\d.]+) 40\.8"/.exec(row.props.source)[1]) / 40.8;
-    assert.ok(share > 0.45 && share <= 0.53, String(share));
-    assert.match(row.props.alt, /gate 在等/);
-});
-
-test('sixty tasks and a long clash stay far under the engine\'s 131072 characters', async () => {
-    const { clashSvg, SVG_MAX } = await load('pane-svg');
+test('a long clash, the gate, the meters and a forty-station route stay far under the engine\'s 131072 characters', async () => {
+    const { clashSvg, gateSvg, limitsSvg, routeSvg, SVG_MAX } = await load('pane-svg');
     const many = Array.from({ length: 20 }, (_, i) => ({ id: 'n' + i, entry: { task: 'y'.repeat(200), stage: 'build', claims: entry.claims } }));
-    const { bandRow1Svg, bandRow2Svg, routeSvg } = await load('pane-svg');
-    const long = Object.assign({}, entry, { task: 'z'.repeat(300), next: 'w'.repeat(300) });
-    const heavy = bandInput({ entry: long, others: many, gateAt: NOW - 18000, gateUntil: NOW + 42000, tasks: { done: 37, total: 60 }, cols: 200 });
     const stages = Array.from({ length: 40 }, (_, i) => 's' + 'x'.repeat(30) + i);
     const longRoute = Object.assign({}, entry, { route: stages, stage: stages[30], clock: Object.fromEntries(stages.slice(0, 31).map((s, i) => [s, [NOW - (40 - i) * M, i === 30 ? null : NOW - (39 - i) * M]])), waited: Object.fromEntries(stages.map((s) => [s, 9 * M])) });
-    for (const source of [clashSvg(entry, many, NOW, 41), bandRow1Svg(heavy), bandRow2Svg(heavy), routeSvg(longRoute, NOW, 200)]) {
+    for (const source of [clashSvg(entry, many, NOW, 41), gateSvg({ until: NOW + 42000, at: NOW - 18000 }, NOW, 200), limitsSvg(context, limits, NOW, 200), routeSvg(longRoute, NOW, 200)]) {
         assert.ok(source.length > 0 && source.length < SVG_MAX / 4, String(source.length));
     }
     assert.equal(SVG_MAX, 131072);
-});
-
-test('the band\'s rail is the clash colour only while a file is shared', async () => {
-    const { bandRow1Svg, bandRow2Svg } = await load('pane-svg');
-    const { CLASH } = await load('pane-band');
-    const rail = (source) => /<rect x="0" y="2" width="3" height="18" fill="(#[0-9a-f]{6})"\/>/.exec(source)[1];
-    const apart = [{ id: 'd1', entry: { task: 'elsewhere', stage: 'build', active: true, claims: ['docs/x.md'], updated: new Date(NOW).toISOString() } }];
-    for (const draw of [bandRow1Svg, bandRow2Svg]) {
-        assert.equal(rail(draw(bandInput())), CLASH);
-        assert.notEqual(rail(draw(bandInput({ others: apart }))), CLASH);
-        assert.notEqual(rail(draw(bandInput({ others: [] }))), CLASH);
-    }
-});
-
-test('the band\'s window and compact.at-off wording are the rows bandRows produces', async () => {
-    const { bandRow2Svg } = await load('pane-svg');
-    const { bandRows } = await load('pane-band');
-    for (const ctx of [{ tokens: 212000, at: 450000, window: 1000000 }, { tokens: 212000, at: Infinity, window: 1000000 }, { tokens: 212000, at: Infinity }, { tokens: 212000, at: 450000 }]) {
-        const input = bandInput({ context: ctx, limits: [], others: [] });
-        const said = bandRows(input)[1].map((s) => s.text.trim()).filter(Boolean);
-        const drawn = words(bandRow2Svg(input));
-        assert.ok(drawn.length >= 2, JSON.stringify(ctx));
-        for (const w of drawn) assert.ok(said.includes(w), `${w} not in ${JSON.stringify(said)} for ${JSON.stringify(ctx)}`);
-        assert.equal(drawn.filter((w) => w[0] === '/').length, said.filter((w) => w[0] === '/').length);
-    }
-});
-
-test('a band with one row on Claude Desktop is one Svg', async () => {
-    const { band } = await drawn({ bare: true });
-    const term = await band('terminal');
-    assert.equal(kids(term).length, 1);
-    assert.deepEqual(kids(await band('desktop')).map((n) => n.tag), ['Svg']);
-});
-
-test('a band drawing that throws on Claude Desktop falls back to the terminal rows, and logs once to debug', async () => {
-    const { band, logs } = await drawn({ svgThrows: true });
-    assert.deepEqual(await band('desktop'), await band('terminal'));
-    assert.deepEqual(await band('desktop'), await band('terminal'));
-    const said = logs.filter(([t]) => /band Svg not drawn/.test(t));
-    assert.equal(said.length, 1);
-    assert.equal(said[0][1].to, 'debug');
 });
 
 test('a Pane drawing that throws on Claude Desktop falls back to the terminal rows, and logs once to debug', async () => {
@@ -522,13 +439,6 @@ test('a Pane drawing that throws on Claude Desktop falls back to the terminal ro
     const said = logs.filter(([t]) => /Pane Svg not drawn/.test(t));
     assert.equal(said.length, 1);
     assert.equal(said[0][1].to, 'debug');
-});
-
-test('the band and the Pane drawings both throwing log once each, not again every render', async () => {
-    const { band, pane, logs } = await drawn({ svgThrows: true });
-    for (let i = 0; i < 3; i++) { await band('desktop'); await pane('desktop'); }
-    assert.equal(logs.filter(([t]) => /band Svg not drawn/.test(t)).length, 1);
-    assert.equal(logs.filter(([t]) => /Pane Svg not drawn/.test(t)).length, 1);
 });
 
 test('paneParts keeps a block as rows when its drawing is empty', async () => {
@@ -657,43 +567,11 @@ test('paneParts on a folded route draws no ring, only its head, and keeps the ma
     }
 });
 
-test('the band Svg ctx follows the TokenBar tier of the window', async () => {
-    const { bandRow2Svg } = await load('pane-svg');
-    const row = (ctx) => bandRow2Svg(bandInput({ context: ctx, limits: [], others: [] }));
-    // 50% of a 200k window is yellow; 22% of the 450k threshold would be green.
-    assert.ok(row({ tokens: 100000, at: 450000, window: 200000 }).includes('#ffff00'));
-    const purple = row({ tokens: 170000, at: 450000, window: 200000 });
-    assert.deepEqual(words(purple), ['ctx', '170k', '/200k', '⚠']);
-    assert.ok(purple.includes('#ff00ff'));
-    assert.deepEqual(words(row({ tokens: 900000, at: 950000, window: 1000000 })), ['ctx', '900k', '/1M', '💀']);
-    // Same tokens, no window: the threshold decides.
-    assert.deepEqual(words(row({ tokens: 372000, at: 450000 })), ['ctx', '372k', '/450k', '⚠']);
-});
-
-test('Remote Control connected draws 遠端 ✓ at the end of the first row, the ✓ green', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const on = bandRow1Svg(bandInput({ remote: true }));
-    assert.deepEqual(words(on).slice(-2), ['遠端', '✓']);
-    assert.match(on, /<text [^>]*fill="#87af5f"[^>]*>✓[<][/]text>/);
-    assert.deepEqual(words(bandRow1Svg(bandInput({ remote: true, gateUntil: NOW + 42000, cols: 100 }))).slice(-2), ['遠端', '✓']);
-});
-
-test('Remote Control not connected, or not said, draws 遠端 ✗ in the grey text colour, never green or red', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    for (const over of [{ remote: false }, {}]) {
-        const off = bandRow1Svg(bandInput(over));
-        assert.deepEqual(words(off).slice(-2), ['遠端', '✗']);
-        assert.match(off, /<text [^>]*fill="#8a8a8a"[^>]*>✗[<][/]text>/);
-        assert.ok(!off.includes('>✓<'));
-    }
-    assert.deepEqual(words(bandRow1Svg(bandInput({ gateUntil: NOW + 42000, cols: 100 }))).slice(-2), ['遠端', '✗']);
-});
-
-test('nothing the band draws is animated, the route\'s one motion is its scan line, and the route is never drawn interactive', async () => {
+test('nothing the gate row or the meters draw is animated, the route\'s one motion is its scan line, and the route is never drawn interactive', async () => {
     const mod = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     assert.equal(mod.breathing, undefined);
-    assert.ok(!/<animate|fk-br|fk-pulse|class="[^"]*live/.test(mod.bandRow1Svg(bandInput())));
+    for (const s of [mod.gateSvg({ until: NOW + 42000, at: NOW - 18000 }, NOW, 41), mod.limitsSvg(context, limits, NOW, 41)]) assert.ok(!/<animate|fk-br|fk-pulse|class="[^"]*live/.test(s));
     assert.equal((mod.routeSvg(entry, NOW, 41).match(/<animate/g) || []).length, 1);
     const input = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW };
     const route = mod.paneParts(input, statusRows(input)).find((p) => 'source' in p && p.alt.startsWith('survey'));
@@ -719,44 +597,14 @@ const rightEdge = (source) => Math.max(...[...source.matchAll(/<text x="([\d.]+)
     .map((m) => Number(m[1]) + [...unesc(m[2])].reduce((n, ch) => n + (WIDE_PX.test(ch) ? 12 : 7.2), 0)));
 const widthOf = (source) => Number(/^<svg [^>]*width="([\d.]+)"/.exec(source)[1]);
 
-test('a waiting gate keeps row one inside its width, giving up 遠端 first and then the stage minutes', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    const gated = (total) => bandRow1Svg(bandInput({ gateAt: NOW - 25000, gateUntil: NOW + 95000, tasks: { done: 4, total } }));
-    for (const total of [9, 20]) {
-        const source = gated(total);
-        assert.ok(rightEdge(source) <= widthOf(source), total + ' tasks: ' + rightEdge(source) + ' > ' + widthOf(source));
-        assert.ok(words(source).includes('gate 在等'), 'the badge never goes');
-        assert.ok(!words(source).includes('遠端'), '遠端 goes first');
-    }
-    assert.ok(words(gated(9)).includes('本站') && words(gated(9)).includes('等你 4 分'), 'at nine tasks only 遠端 had to go');
-    assert.ok(!words(gated(20)).includes('本站') && words(gated(20)).includes('等你 4 分'), 'at twenty the stage minutes go next');
-    const calm = bandRow1Svg(bandInput());
-    assert.ok(words(calm).includes('遠端'), 'with no gate nothing is given up at 80 columns');
-    assert.ok(rightEdge(calm) <= widthOf(calm));
-});
-
-test('under ui.lang en the Desktop band and the route are English, inside their width; unset is Chinese', async () => {
-    const { bandRow1Svg, routeSvg } = await load('pane-svg');
+test('under ui.lang en the route is English; unset is Chinese', async () => {
+    const { routeSvg } = await load('pane-svg');
     const CJK = /[\u3400-\u9fff]/;
-    const calm = bandRow1Svg(bandInput({ lang: 'en' }));
-    for (const w of ['stage', 'min', 'on you', 'remote']) assert.ok(words(calm).includes(w), w);
-    assert.doesNotMatch(words(calm).join(' '), CJK);
-    const gated = bandRow1Svg(bandInput({ lang: 'en', gateAt: NOW - 18000, gateUntil: NOW + 42000 }));
-    assert.ok(words(gated).includes('gate waiting') && words(gated).includes('42s'));
-    assert.ok(words(gated).includes('on you 4 min'));
-    assert.ok(rightEdge(gated) <= widthOf(gated), String(rightEdge(gated)));
     const en = routeSvg(entry, NOW, 41, 'en');
     assert.deepEqual(words(en), ['50%', '3/6 done · build in progress']);
     assert.match(en, />work 103 min<tspan fill="#d7af5f"> · gate wait 12 min \(10%\)<\/tspan>/);
     assert.doesNotMatch(en, CJK);
     assert.equal(routeSvg(entry, NOW, 41, 'zh'), routeSvg(entry, NOW, 41));
-    assert.equal(bandRow1Svg(bandInput({ lang: 'zh' })), bandRow1Svg(bandInput()));
-});
-
-test('the band\'s head draws the loaded version after the badge, v? when it could not be read', async () => {
-    const { bandRow1Svg } = await load('pane-svg');
-    assert.ok(words(bandRow1Svg(bandInput({ version: '9.9.9' }))).includes('v9.9.9'));
-    assert.ok(words(bandRow1Svg(bandInput({ version: null }))).includes('v?'));
 });
 
 const tabBar = (tree) => kids(tree)[0];
@@ -794,7 +642,8 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const { pane, hooks, $ } = await drawn({ client: true });
     const tree = await pane('desktop');
     const found = layers(tree);
-    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'fold-task', 'fold-route', 'fold-tasks', 'cards', 'foot']);
+    // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'fold-task', 'fold-route', 'cards', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
         // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
@@ -836,7 +685,7 @@ test('the terminal draws no tab bar and no Client, and Desktop without a Client 
 
 test('tabsSvg: the active pill is an outline with an underline and lit bold words, never filled; the five others a LINE outline; six labels in each language, under SVG_MAX', async () => {
     const { tabsSvg, SVG_MAX } = await load('pane-svg');
-    const { WHERE } = await load('pane-band');
+    const { WHERE } = await load('pane-status');
     const zh = tabsSvg('agents', 41);
     assert.equal(zh.rows, 3);
     assert.ok(!/#d97757|#3a3a3a/.test(zh.source));
@@ -940,7 +789,7 @@ const contrast = (a, b) => {
 };
 
 test('borders are 3:1 and grey words 4.5:1 on the dark and the light Pane ground, the light ground through each Svg\'s own colour-scheme style', async () => {
-    const { tabsSvg, routeSvg, bandRow1Svg, spendSvg } = await load('pane-svg');
+    const { tabsSvg, routeSvg, limitsSvg, spendSvg } = await load('pane-svg');
     const DARK = '#1f1e1d';
     const LIGHT = '#faf9f5';
     for (const ground of [DARK, LIGHT]) assert.ok(contrast('#7a7a7a', ground) >= 3, 'LINE on ' + ground);
@@ -950,7 +799,7 @@ test('borders are 3:1 and grey words 4.5:1 on the dark and the light Pane ground
     // Open station's black words on each of its three fills.
     for (const fill of ['#8a8a8a', '#a8a8a8', '#767676']) assert.ok(contrast('#000000', fill) >= 4.5, fill);
     const THEME = '@media (prefers-color-scheme: light) { [fill="#8a8a8a"]:not(.solid) { fill: #616161; }';
-    for (const s of [tabsSvg('overview', 41).source, routeSvg(entry, NOW, 41), bandRow1Svg(bandInput())]) assert.ok(s.includes(THEME));
+    for (const s of [tabsSvg('overview', 41).source, routeSvg(entry, NOW, 41), limitsSvg(context, limits, NOW, 41)]) assert.ok(s.includes(THEME));
     // The empty ("No data") spend card: a LINE dashed border, and its #878787 words 4.63:1 on dark, 3.41:1 on light,
     // so the style darkens them to #616161 (5.88:1) there.
     const empty = spendSvg({ main: { usd: 0.5, share: 100, reports: 0 }, foreground: null, background: null, workflow: null, total: 0.5 }, 41).source;
@@ -1018,4 +867,110 @@ test('spendSvg: a $0 total has no shares, and draws a dash for each, never null%
     assert.doesNotMatch(s.source + s.alt, /NaN|null|undefined|Infinity/);
     assert.equal(words(s.source).filter((w) => w === '—').length, 4);
     assert.equal(s.head, '$0.00');
+});
+
+test('F12: the mod draws no band above the prompt; the Pane is its one ui.render', async () => {
+    const { register } = await load('pane');
+    const drawings = [];
+    register((event, a) => { if (event === 'ui.render') drawings.push(a && a.component); });
+    assert.deepEqual(drawings, ['Pane']);
+});
+
+test('overviewLimits: ctx in whole percent of the window, else of the compact threshold, else none; 5h and 7d the engine\'s percentUsed', async () => {
+    const { overviewLimits } = await load('pane');
+    assert.deepEqual(overviewLimits(context, limits), { ctx: 37, five: 46, seven: 64 });
+    assert.deepEqual(overviewLimits({ tokens: 225000, at: 450000 }, []), { ctx: 50, five: null, seven: null });
+    assert.deepEqual(overviewLimits({ tokens: 212000, at: Infinity }, []), { ctx: null, five: null, seven: null });
+    assert.deepEqual(overviewLimits({ tokens: 212000, at: 450000, window: NaN }, []), { ctx: 47, five: null, seven: null });
+    assert.deepEqual(overviewLimits(null, limits), { ctx: null, five: 46, seven: 64 });
+});
+
+test('F12: on Claude Desktop the overview draws the gate ring from the pending file\'s at to its until, and the ctx, 5h and 7d meters', async () => {
+    const { pane, store, tick } = await drawn({ client: true });
+    const T = Date.now();
+    store[ROOT + '/.fankeel/build/task-20261010T203351/build-pending.json'] = JSON.stringify({ questions: [{ question: 'Go on?', options: [{ label: 'Yes' }] }], at: T - 30000, until: T + 30000 });
+    await tick();
+    const svgs = flatten(await pane('desktop')).filter((n) => n.tag === 'Svg');
+    const gate = svgs.find((n) => words(n.props.source).includes('gate 在等'));
+    assert.ok(gate, 'no gate Svg');
+    // Half of the 60 seconds left, give or take the second the test took: about half a circle of 40.8.
+    const share = Number(/stroke-dasharray="([\d.]+) 40\.8"/.exec(gate.props.source)[1]) / 40.8;
+    assert.ok(share > 0.45 && share <= 0.53, String(share));
+    const meters = svgs.find((n) => words(n.props.source)[0] === 'ctx');
+    assert.ok(meters, 'no limits Svg');
+    for (const w of ['400k', '5h', '7d']) assert.ok(words(meters.props.source).includes(w), w);
+});
+
+// remoteOf through the Pane, which carries 遠端 now the band is gone, on a fake engine with just what the tick touches.
+const RC_ENTRY = ROOT + '/.fankeel/sessions/' + SID + '.json';
+const rcLive = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'] };
+const rcSession = (bridge) => JSON.stringify({ sessionId: SID, bridgeSessionId: bridge });
+async function remoteRig({ entryData, files = {}, env = {} }) {
+    const { register } = await load('pane');
+    const hooks = {};
+    register((event, a, b) => { hooks[event] = typeof a === 'function' ? a : b; });
+    const store = Object.assign({ [RC_ENTRY]: JSON.stringify(entryData) }, files);
+    const reads = [];
+    const stat = (p) => ({ kind: 'file', size: String(store[p]).length, mtimeMs: 1, isLink: false });
+    const ticks = [];
+    const $ = {
+        plugin: { root: 'F:/plugin', name: 'fankeel' },
+        session: {
+            id: async () => SID, root: async () => ROOT + '/sub', surfaces: async () => ['terminal'], surface: async () => 'terminal',
+            usage: async () => ({ startedAt: 0, context: { tokens: 312400, window: 1000000, percent: 31 }, rateLimits: [] }),
+        },
+        env: { get: async (name) => env[name] },
+        fs: {
+            exists: async (p) => Object.keys(store).some((k) => k === p || k.startsWith(p + '/')),
+            read: async (p) => { reads.push(p); return store[p]; },
+            write: async (p, text) => { store[p] = text; },
+            stat: async (p) => { if (!(p in store)) throw new Error('ENOENT ' + p); return stat(p); },
+            list: async (dir) => Object.keys(store).filter((p) => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/')).map((p) => Object.assign({ name: p.slice(dir.length + 1) }, stat(p))),
+        },
+        clock: { now: async () => Date.parse('2026-10-12T00:00:00.000Z'), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; } },
+        command: { register: async () => ({}) },
+        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button' }) },
+    };
+    await hooks['session.start']($, {}, async () => ({}));
+    const tick = async () => {
+        await ticks[0]();
+        return textOf(await hooks['ui.render']($, { surface: 'terminal', props: { bodyColumns: 60, scroll: { bodyRows: 80 } } }));
+    };
+    return { tick, store, reads };
+}
+
+test('remoteOf finds the file under a configDir ending in / or //, and the Pane says 遠端 ✓', async () => {
+    for (const configDir of ['F:/cfg/', 'F:/cfg//']) {
+        const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir }), files: { 'F:/cfg/sessions/1.json': rcSession('br') } });
+        assert.match(await r.tick(), /遠端 ✓/, configDir);
+    }
+});
+
+test('remoteOf falls back to USERPROFILE/.claude when HOME is unset, and reads ✗ with no configDir, HOME or USERPROFILE', async () => {
+    // The /sessions file is what a missing `if (!configDir) return false` would read.
+    const files = { 'F:/home/.claude/sessions/1.json': rcSession('br'), '/sessions/1.json': rcSession('br') };
+    assert.match(await (await remoteRig({ entryData: rcLive, files, env: { USERPROFILE: 'F:/home' } })).tick(), /遠端 ✓/);
+    assert.match(await (await remoteRig({ entryData: rcLive, files, env: {} })).tick(), /遠端 ✗/);
+});
+
+test('remoteOf: two files of this session with the same mtime read ✓ when either is connected, in either listing order, and ✗ when both are null', async () => {
+    const a = 'F:/cfg/sessions/1.json';
+    const b = 'F:/cfg/sessions/2.json';
+    const cfg = Object.assign({}, rcLive, { configDir: 'F:/cfg' });
+    assert.match(await (await remoteRig({ entryData: cfg, files: { [a]: rcSession(null), [b]: rcSession(null) } })).tick(), /遠端 ✗/);
+    for (const files of [{ [a]: rcSession('br'), [b]: rcSession(null) }, { [a]: rcSession(null), [b]: rcSession('br') }]) {
+        assert.match(await (await remoteRig({ entryData: cfg, files })).tick(), /遠端 ✓/);
+    }
+});
+
+test('remoteOf: a tick on another directory keeps the first directory cache', async () => {
+    const a = 'F:/cfg/sessions/1.json';
+    const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir: 'F:/cfg' }), files: { [a]: rcSession('br'), 'F:/other/sessions/1.json': rcSession(null) } });
+    assert.match(await r.tick(), /遠端 ✓/);
+    r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/other' }));
+    assert.match(await r.tick(), /遠端 ✗/);
+    r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/cfg' }));
+    const before = r.reads.filter((p) => p === a).length;
+    assert.match(await r.tick(), /遠端 ✓/);
+    assert.equal(r.reads.filter((p) => p === a).length, before, 'the first directory was read again');
 });

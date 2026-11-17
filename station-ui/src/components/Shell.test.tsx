@@ -1,11 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { hrefOf, parseRoute } from '@/lib/route';
+import type { PageKey } from '@/lib/route';
+import { PAGES } from '@/lib/model.js';
 import { describe, expect, it, vi } from 'vitest';
 import { Shell } from './Shell';
 
 const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 10, 12, 9, 5, 7).getTime() };
 const WAIT = [
-  { id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: 'q？', recommended: null, answerable: true, waitedMs: 1, waited: '等了 14 分', optionCount: 0, stage: null, step: null, steps: null },
-  { id: 'bbbbbbbb-2', root: 'r', project: null, task: null, route: null, question: null, recommended: null, answerable: false, waitedMs: 0, waited: '等了不到 1 分', optionCount: 0, stage: null, step: null, steps: null },
+  { id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: 'q？', answerable: true, waitedMs: 1, waited: '等了 14 分', stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
+  { id: 'bbbbbbbb-2', root: 'r', project: null, task: null, route: null, question: null, answerable: false, waitedMs: 0, waited: '等了不到 1 分', stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
 ];
 const RUN = [{ id: 'dddddddd-4', project: null, task: '在跑', stage: 'build', step: 4, steps: 7, agents: 3, last: '2 分前', at: 1 }];
 
@@ -37,7 +42,7 @@ describe('Shell', () => {
     expect(screen.getByRole('link', { name: '等你：2 個關卡' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /等最久/ }));
     expect(p.onOpenGate).toHaveBeenCalledWith('aaaaaaaa-1');
-    expect(screen.getByRole('link', { name: /在跑/ }).getAttribute('href')).toBe('/#/s/dddddddd-4');
+    expect(screen.getByRole('link', { name: /在跑/ }).getAttribute('href')).toBe('#/s/dddddddd-4');
   });
   it('the language switch is not hidden at any width', () => {
     draw();
@@ -70,23 +75,38 @@ describe('Shell', () => {
 
 describe('Shell layout', () => {
   const has = (el: Element | null, cls: string) => el !== null && el.classList.contains(cls);
-  it('the header row is 40px and grows to 44px under a coarse pointer, and the brand link fits the row rather than forcing 44px', () => {
+  it('the header row is 56px at every width, so every control in it can be a 44px target', () => {
     draw();
     const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
     const row = header.firstElementChild;
-    expect(has(row, 'h-10')).toBe(true);
-    expect(has(row, 'pointer-coarse:min-h-11')).toBe(true);
-    const brand = header.querySelector('a[href="/v2"]');
+    expect(has(row, 'h-14')).toBe(true);
+    expect(has(row, 'h-10')).toBe(false);
+    expect(has(row, 'gap-2')).toBe(true);
+    const brand = header.querySelector('a[href="#/"]');
     expect(has(brand, 'self-stretch')).toBe(true);
-    expect(has(brand, 'pointer-coarse:min-h-11')).toBe(true);
-    expect(has(brand, 'min-h-11')).toBe(false);
+    expect(has(brand, 'min-w-11')).toBe(true);
+    expect(has(header.querySelector('[data-action="open-palette"]'), 'h-11')).toBe(true);
+    const tools = [header.querySelector('[data-action="theme"]'), within(header).getByRole('link', { name: '設定' }), within(header).getByRole('link', { name: /^等你/ })];
+    for (const t of tools) {
+      expect(has(t, 'min-h-11')).toBe(true);
+      expect(has(t, 'min-w-11')).toBe(true);
+    }
+    expect(has(tools[0]!.parentElement, 'gap-2')).toBe(true);
+    // Under 640px the bell gives way, so the row fits 320px: the phone tab bar carries 等你 N.
+    expect(has(tools[2], 'hidden')).toBe(true);
+    expect(has(tools[2], 'sm:inline-flex')).toBe(true);
+    expect(screen.getByRole('navigation', { name: '分頁' }).textContent).toContain('等你 2');
   });
-  it('from md up the page is one 100dvh frame and only main scrolls', () => {
+  it('from md up the page is one 100dvh frame and only the main column scrolls, the footer at its end', () => {
     draw();
     const root = document.querySelector('[data-v2-ready="1"]');
     expect(has(root, 'md:h-dvh')).toBe(true);
     expect(has(root, 'md:overflow-hidden')).toBe(true);
-    expect(has(document.querySelector('main'), 'md:overflow-y-auto')).toBe(true);
+    const col = document.querySelector('main')!.parentElement;
+    expect(has(col, 'md:overflow-y-auto')).toBe(true);
+    // Positioned, so an sr-only label inside it cannot stretch the document and add a second scrollbar.
+    expect(has(col, 'relative')).toBe(true);
+    expect(col!.lastElementChild!.getAttribute('data-block')).toBe('shell-footer');
   });
   it('the phone tab bar is sticky at the bottom, not fixed, so main needs no bottom padding to clear it', () => {
     draw();
@@ -95,5 +115,165 @@ describe('Shell layout', () => {
     expect(has(tabs, 'bottom-0')).toBe(true);
     expect(has(tabs, 'fixed')).toBe(false);
     expect(document.querySelector('.pb-24')).toBeNull();
+  });
+  it('the phone tabs keep 8px between them and are 56px high', () => {
+    draw();
+    const tabs = screen.getByRole('navigation', { name: '分頁' });
+    expect(has(tabs.querySelector('ul'), 'gap-2')).toBe(true);
+    for (const t of tabs.querySelectorAll('a, button')) expect(has(t, 'min-h-14')).toBe(true);
+  });
+  it('every side nav row and open session is 44px with 8px between rows', () => {
+    draw();
+    const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
+    const rows = nav.querySelectorAll('a, button, summary');
+    expect(rows.length).toBeGreaterThan(10);
+    for (const r of rows) expect(has(r, 'min-h-11'), r.textContent ?? '').toBe(true);
+    for (const ul of nav.querySelectorAll('ul')) expect(has(ul, 'gap-2'), ul.textContent ?? '').toBe(true);
+  });
+  it('the side nav scrolls inside itself, and the host row under it stays in view', () => {
+    draw();
+    const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
+    expect(has(nav, 'overflow-hidden')).toBe(true);
+    const scroller = nav.querySelector('nav')!;
+    expect(has(scroller, 'overflow-y-auto')).toBe(true);
+    expect(has(scroller, 'min-h-0')).toBe(true);
+    expect(has(scroller, 'flex-1')).toBe(true);
+    const foot = nav.lastElementChild as HTMLElement;
+    expect(foot.textContent).toBe('127.0.0.1:28888');
+    expect(scroller.contains(foot)).toBe(false);
+    expect(has(foot, 'shrink-0')).toBe(true);
+  });
+  // render.js --stress lengthens every text to 60 characters at a 20px root: the header row must give way, not spill.
+  const ownText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim() !== '');
+  it('no box in the header row that holds text refuses to shrink', () => {
+    draw();
+    const row = document.querySelector('[data-block="shell-header"]')!.firstElementChild!;
+    const stiff = [...row.querySelectorAll('*')].filter((e) => has(e, 'shrink-0') && e.textContent!.trim() !== '');
+    expect(stiff.map((e) => e.tagName + ':' + e.textContent)).toEqual([]);
+  });
+  it('no text in the header row wraps onto a second line inside the 56px row', () => {
+    draw();
+    const row = document.querySelector('[data-block="shell-header"]')!.firstElementChild!;
+    const loose = [...row.querySelectorAll('*')].filter((e) => ownText(e) && !e.closest('.sr-only') && !e.closest('.truncate, .whitespace-nowrap'));
+    expect(loose.map((e) => e.tagName + ':' + e.textContent)).toEqual([]);
+  });
+  it('every text the shell cuts with an ellipsis sits under a title that reads it whole', () => {
+    draw();
+    const cut = [...document.querySelectorAll('[data-v2-ready] .truncate')].filter((e) => !e.closest('[title]'));
+    expect(cut.map((e) => e.textContent)).toEqual([]);
+  });
+});
+
+describe('Shell nav', () => {
+  const side = () => document.querySelector('[data-block="side-nav"]') as HTMLElement;
+  it('the side nav follows mockup.html: 現在, Sessions with 進行中 最近 全部清單, 花費 with 近 30 天 依專案, 文件, 週報', () => {
+    draw({ waiting: [] });
+    const rows = [...side().querySelectorAll('nav a')].filter((a) => !a.closest('details')).map((a) => a.textContent);
+    expect(rows).toEqual(['現在', 'Sessions', '進行中', '最近', '全部清單', '花費', '近 30 天', '依專案', '文件', '週報']);
+  });
+  it('every link in the shell is a #/ hash that parseRoute reads back, none to the old /#/ pages or /v2', () => {
+    draw();
+    const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const h of hrefs) {
+      expect(h.startsWith('#/')).toBe(true);
+      expect(h === '#/' || parseRoute(h).page !== 'home').toBe(true);
+    }
+  });
+  it('the 現在 row counts the waiting gates', () => {
+    draw();
+    expect(within(side()).getByRole('link', { name: /^現在/ }).textContent).toBe('現在2 等你');
+  });
+  it('current marks its own row; a row with sub rows marks the sub row and holds the section', () => {
+    draw({ current: 'live' });
+    const marked = side().querySelectorAll('[aria-current="page"]');
+    expect([...marked].map((a) => a.textContent)).toEqual(['進行中']);
+    const sessions = within(side()).getByRole('link', { name: 'Sessions' });
+    expect(sessions.getAttribute('data-in-section')).toBe('1');
+    expect(sessions.hasAttribute('aria-current')).toBe(false);
+  });
+  it('a session page holds the Sessions section and a project page the 花費 section, marking no row', () => {
+    draw({ current: 'session' });
+    expect(within(side()).getByRole('link', { name: 'Sessions' }).getAttribute('data-in-section')).toBe('1');
+    expect(side().querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+    cleanup();
+    draw({ current: 'project' });
+    expect(within(side()).getByRole('link', { name: '花費' }).getAttribute('data-in-section')).toBe('1');
+  });
+  it('settings sits in the header and is marked when current', () => {
+    draw({ current: 'settings' });
+    const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
+    expect(within(header).getByRole('link', { name: '設定' }).getAttribute('aria-current')).toBe('page');
+  });
+  it('with no current nothing is marked', () => {
+    draw();
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+  it('open sessions sit under Sessions with a 等你 or 在跑 chip, and the theme button names its action in words', () => {
+    draw();
+    const open = side().querySelector('details') as HTMLElement;
+    expect(open.closest('li')?.parentElement?.closest('li')?.querySelector('a')?.textContent).toBe('Sessions');
+    expect(within(open).getByRole('button', { name: '等你等最久' })).toBeTruthy();
+    expect(within(open).getByRole('link', { name: '在跑在跑' })).toBeTruthy();
+    const theme = screen.getByRole('button', { name: '外觀：切到淺色' });
+    expect(theme.textContent).toBe('切到淺色');
+  });
+});
+
+describe('Shell footer', () => {
+  const foot = () => document.querySelector('[data-block="shell-footer"]') as HTMLElement;
+  const F = { version: '0.234.0', scanned: '2026-11-17 01:22', prices: '2026-11-04', registries: 32, sessions: 900, configDir: '.claude' };
+  it('says the mockup.html footer line from the facts it is handed and the last read', () => {
+    draw({ footer: F });
+    expect([...foot().children].map((c) => c.textContent)).toEqual([
+      'fankeel 0.234.0', '掃描於 2026-11-17 01:22', '價目表 2026-11-04', '每 3 秒重讀一次，最後一次 09:05:07', '32 個 registry', '900 sessions', 'config dir .claude']);
+  });
+  it('with no facts handed in, each one is a dash rather than a made-up figure', () => {
+    draw();
+    expect([...foot().children].map((c) => c.textContent)).toEqual([
+      'fankeel —', '掃描於 —', '價目表 —', '每 3 秒重讀一次，最後一次 09:05:07', '— 個 registry', '— sessions', 'config dir —']);
+    expect(foot().querySelectorAll('[aria-label="沒有資料"]')).toHaveLength(6);
+  });
+  it('with no footer prop it reads the facts off window.STATION, and a footer prop still wins', () => {
+    const w = window as unknown as { STATION?: unknown };
+    w.STATION = { fankeel: '0.235.0', generatedAt: new Date(2026, 10, 17, 1, 22).getTime(), pricesVerified: '2026-11-04', projects: [{}], sessions: [{}, {}], configDir: 'C:/Users/u/.claude' };
+    try {
+      draw();
+      expect([...foot().children].map((c) => c.textContent)).toEqual([
+        'fankeel 0.235.0', '掃描於 2026-11-17 01:22', '價目表 2026-11-04', '每 3 秒重讀一次，最後一次 09:05:07', '1 個 registry', '2 sessions', 'config dir .claude']);
+      cleanup();
+      draw({ footer: F });
+      expect(foot().textContent).toContain('fankeel 0.234.0');
+    } finally {
+      delete w.STATION;
+    }
+  });
+  it('before the first read the last read says so', () => {
+    draw({ load: { loading: true, hasData: false, error: null, readAt: null } });
+    expect(foot().textContent).toContain('最後一次 還沒讀到過');
+  });
+});
+
+describe('PAGES', () => {
+  it('lists the pages the nav and the palette open, each href the hash hrefOf writes for its key', () => {
+    expect(PAGES.map((p) => p.key)).toEqual(['home', 'live', 'sessions', 'list', 'spend', 'projects', 'docs', 'weekly', 'settings']);
+    for (const p of PAGES) expect(p.href).toBe(hrefOf(p.key as PageKey));
+  });
+});
+
+describe('index.css', () => {
+  // Vite rewrites a literal new URL('…', import.meta.url) into an http://localhost asset URL; through a variable it stays file:.
+  const here = import.meta.url;
+  const CSS = readFileSync(fileURLToPath(new URL('../index.css', here)), 'utf8');
+  const block = (sel: string) => CSS.match(new RegExp('(?:^|\\n)' + sel.replace('.', '\\.') + '\\s*\\{([^}]*)\\}'))?.[1] ?? '';
+  it('defines each mockup token once in light and once in dark', () => {
+    for (const sel of [':root', '.dark']) {
+      for (const t of ['--sd-ok', '--sd-warn', '--sd-muted-ink', '--m-warn']) {
+        expect(block(sel).match(new RegExp('(^|[\\s;])' + t + ':', 'g')), sel + ' ' + t).toHaveLength(1);
+      }
+    }
+  });
+  it('the shared scroll box positions itself, so an sr-only label inside it cannot widen the page', () => {
+    expect(CSS).toContain('.sd-scroll { position: relative; min-inline-size: 0; overflow-x: auto; }');
   });
 });

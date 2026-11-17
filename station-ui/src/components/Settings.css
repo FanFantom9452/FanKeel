@@ -1,0 +1,101 @@
+/* station-ui/src/components/Settings.css — F9 設定頁（mockup-F9.html 的 .st-* 規則）；顏色只用 token，間距 4/8/16/24/32/48。 */
+.st-page { --st-edge: color-mix(in oklch, var(--foreground) 24%, transparent); display: flex; flex-direction: column; gap: 48px; max-inline-size: 72rem; min-inline-size: 0; }
+.st-head, .st-devs, .st-field, .st-sec-title, .st-peer-form, .st-kv { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; margin: 0; }
+.st-pair-body, .st-off { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; margin: 0; }
+.st-off { max-inline-size: 65ch; }
+.st-dev-text, .st-empty { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; margin: 0; }
+.st-sec { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
+.st-sec + .st-sec { padding-block-start: 48px; border-block-start: 1px solid var(--border); }
+.st-h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.st-h2, .st-pair-h { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.st-pair-h { font-size: 18px; line-height: 1.4; }
+.st-h4, .st-legend, .st-legend-h, .st-label { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
+.st-off p, .st-empty p { margin: 0; }
+.st-help, .st-err, .st-saved, .st-note, .st-dev-meta, .st-peer-dns, .st-peers-sub, .st-kv dt { margin: 0; max-inline-size: 65ch; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.st-err { display: flex; align-items: flex-start; gap: 4px; color: var(--destructive); }
+.st-err svg { margin-block-start: 4px; }
+.st-err-h { display: flex; align-items: center; gap: 8px; margin: 0; }
+.st-err-h svg { flex-shrink: 0; color: var(--destructive); }
+.st-saved { display: flex; align-items: center; gap: 4px; min-block-size: 20px; }
+.st-saved svg, .st-done-ic { color: var(--sd-ok); }
+.st-jump, .st-remote, .st-pair-meta, .st-pair-foot, .st-dev-gone, .st-chips, .st-custom, .st-peer-row, .st-sec-head, .st-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; min-inline-size: 0; }
+.st-chips, .st-custom, .st-peer-row { gap: 8px; }
+.st-sec-head { justify-content: space-between; align-items: flex-start; }
+.st-jump a { display: inline-flex; align-items: center; min-block-size: 24px; font-size: 13px; color: var(--muted-foreground); text-underline-offset: 4px; border-radius: 4px; }
+.st-switch { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; font-weight: 500; cursor: pointer; }
+.st-switch:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
+.st-switch input { appearance: none; position: relative; flex-shrink: 0; inline-size: 40px; block-size: 24px; margin: 0; border: 1px solid var(--st-edge); border-radius: 999px; background: var(--muted); cursor: inherit; transition: background-color 150ms ease-out; }
+.st-switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px; border-radius: 999px; background: var(--foreground); transition: transform 150ms ease-out; }
+.st-switch input:checked { background: var(--primary); border-color: var(--primary); }
+.st-switch input:checked::after { background: var(--primary-foreground); transform: translateX(16px); }
+.st-switch input:focus-visible, .st-chip:has(input:focus-visible), .st-input:focus-visible, .st-jump a:focus-visible, .st-peers > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.st-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding-inline: 8px; font-size: 12px; font-weight: 500; line-height: 24px; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--st-edge); }
+.st-badge-ok { color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; }
+.st-badge-wait { color: var(--foreground); }
+.st-badge-bad { color: var(--destructive); box-shadow: inset 0 0 0 1px currentColor; }
+.st-phone-grid { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 32px; align-items: start; }
+.st-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; padding: 24px; min-inline-size: 0; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; }
+.st-pair[data-off] { grid-template-columns: minmax(0, 1fr); }
+.st-pair-meta { font-size: 12px; line-height: 1.5; }
+.st-qr { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; inline-size: 224px; block-size: 224px; background: oklch(0.985 0 0); text-align: center; }
+.st-qr img { display: block; inline-size: 100%; block-size: 100%; }
+.st-qr-done { padding: 16px; color: var(--foreground); background: color-mix(in oklch, var(--sd-ok) 10%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sd-ok) 50%, transparent); }
+.st-qr-done b { font-size: 18px; line-height: 1.4; }
+.st-qr-done span { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.st-done-ic { inline-size: 48px; block-size: 48px; }
+.st-sk { background: var(--muted); }
+.st-sk-row { block-size: 44px; }
+.st-steps, .st-need { margin: 0; padding-inline-start: 24px; line-height: 1.7; max-inline-size: 60ch; }
+.st-kv > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 16px; align-items: center; }
+.st-code { font-family: var(--font-mono); font-size: 24px; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.st-url, .st-input { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.st-url { flex: 1 1 14rem; min-inline-size: 0; }
+.st-pair-foot { padding-block-start: 16px; border-block-start: 1px solid var(--border); }
+.st-dev-list, .st-peer-list { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.st-dev, .st-peer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; padding-block: 8px; border-block-end: 1px solid var(--border); }
+.st-dev { grid-template-columns: auto minmax(0, 1fr); }
+/* 長名字的解除鈕要能換行，所以高度用 min-block-size，不用按鈕自己的固定高度。 */
+.st-dev > .st-dev-btn, .st-dev-gone > button { block-size: auto; min-block-size: 32px; padding-block: 4px; max-inline-size: 100%; white-space: normal; text-align: start; }
+.st-dev > .st-dev-btn, .st-dev > .st-dev-gone { grid-column: 2; justify-self: start; max-inline-size: 100%; }
+.st-dev-ic { margin-block-start: 4px; flex-shrink: 0; color: var(--muted-foreground); }
+.st-dev-name { font-weight: 500; overflow-wrap: anywhere; }
+.st-dev-new { display: inline-block; padding-inline: 4px; border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; }
+.st-dev-gone { font-size: 13px; }
+.st-empty, .st-pad, .st-peers-state { padding-block: 16px; }
+.st-peers-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.st-peers-state .st-sk-row { inline-size: 100%; }
+.st-field { padding: 0; border: 0; }
+.st-chip { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding-inline: 16px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.st-chip:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.st-chip input { margin: 0; inline-size: 16px; block-size: 16px; accent-color: var(--primary); flex-shrink: 0; }
+.st-chip:has(input:checked) { border-color: var(--st-edge); background: var(--muted); font-weight: 500; }
+.st-input { box-sizing: border-box; block-size: 32px; inline-size: 9rem; min-inline-size: 0; padding-inline: 8px; border: 1px solid var(--st-edge); border-radius: 6px; background: var(--background); color: var(--foreground); }
+.st-input:read-only { color: var(--muted-foreground); cursor: progress; }
+.st-input[aria-invalid="true"] { border-color: var(--destructive); }
+.st-peers { border-block: 1px solid var(--border); }
+.st-peers > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-block-size: 44px; font-weight: 500; cursor: pointer; list-style: none; }
+.st-peers > summary::-webkit-details-marker { display: none; }
+.st-peers-chev { flex-shrink: 0; transition: transform 150ms ease-out; }
+.st-peers[open] .st-peers-chev { transform: rotate(90deg); }
+.st-peers-sub { font-weight: 400; }
+.st-peer-end { justify-self: end; }
+/* 手指點的地方至少 44px（觸控裝置）。 */
+@media (pointer: coarse) {
+  .st-switch, .st-chip, .st-jump a, .st-dev > .st-dev-btn, .st-dev-gone > button { min-block-size: 44px; }
+  .st-input { block-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-switch input, .st-switch input::after, .st-peers-chev, .st-chip { transition: none; }
+}
+@media (max-width: 1100px) {
+  .st-phone-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  .st-pair { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
+  .st-qr { inline-size: min(224px, 100%); block-size: auto; aspect-ratio: 1; }
+  .st-qr-done { aspect-ratio: auto; min-block-size: 160px; }
+  .st-kv > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .st-peer { grid-template-columns: auto minmax(0, 1fr); }
+  .st-peer-end { grid-column: 1 / -1; justify-self: start; }
+  .st-input { flex: 1 1 9rem; }
+}

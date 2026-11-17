@@ -47,11 +47,12 @@ test('the 等你 count equals the old home\'s for the same sessions', async () =
     assert.equal(M.isWaiting({ gateAt: 0, state: 'live' }), false);
 });
 
-test('a 等你 card carries the question, the recommended option without its tag, the route and the wait', async () => {
+test('a 等你 card carries the question, the route and the wait, and no card-level recommended or option count', async () => {
     const M = await load();
     const [first, second] = M.waitingOf(SESSIONS, NOW);
     assert.equal(first.question, '要帶著這份盤點進 design 嗎？');
-    assert.equal(first.recommended, 'Go to Design');
+    // Home reads questions[].options[].recommended; a card-level copy went unread.
+    assert.deepEqual(['recommended', 'optionCount'].filter((k) => k in first), []);
     assert.equal(first.route, 'Survey → Design');
     assert.equal(first.waited, '等了 14 分');
     assert.equal(first.answerable, true);
@@ -60,13 +61,61 @@ test('a 等你 card carries the question, the recommended option without its tag
     assert.equal(second.waited, '等了不到 1 分');
 });
 
-test('a 等你 card carries the stage, its place on the route and how many options the question has', async () => {
+test('a 等你 card carries the stage and its place on the route', async () => {
     const M = await load();
     const at = { id: 'gggggggg-7', root: 'F:\\ws', state: 'live', gateAt: NOW - MIN, stage: 'survey', step: 1, steps: 7, pending: { questions: [Q] } };
     const bare = { id: 'hhhhhhhh-8', root: 'F:\\ws', state: 'live', gateAt: NOW - 2 * MIN, pending: null };
     const [none, card] = M.waitingOf([at, bare], NOW);
-    assert.deepEqual([card.stage, card.step, card.steps, card.optionCount], ['survey', 1, 7, 2]);
-    assert.deepEqual([none.stage, none.step, none.steps, none.optionCount], [null, null, null, 0]);
+    assert.deepEqual([card.stage, card.step, card.steps], ['survey', 1, 7]);
+    assert.deepEqual([none.stage, none.step, none.steps], [null, null, null]);
+});
+
+test('a 等你 card lists every question\'s options in order, bare, with the recommended one marked', async () => {
+    const M = await load();
+    const two = { header: 'Pane', question: 'Pane 放哪？', options: [{ label: '右欄' }, { label: '經過分頁' }] };
+    const s = { id: 'iiiiiiii-9', root: 'F:\\ws', state: 'live', gateAt: NOW - MIN, pending: { questions: [Q, two] } };
+    const [card] = M.waitingOf([s], NOW);
+    assert.deepEqual(card.questions, [
+        { header: 'Survey→Design', question: '要帶著這份盤點進 design 嗎？', options: [
+            { label: 'Stay in Survey', recommended: false }, { label: 'Go to Design', recommended: true }] },
+        { header: 'Pane', question: 'Pane 放哪？', options: [{ label: '右欄', recommended: true }, { label: '經過分頁', recommended: false }] },
+    ]);
+    const [bare] = M.waitingOf([{ ...s, pending: null }], NOW);
+    assert.deepEqual(bare.questions, []);
+});
+
+test('a 等你 card carries the whole route with its place, the session\'s cost and its account', async () => {
+    const M = await load();
+    const s = { id: 'jjjjjjjj-a', root: 'F:\\ws', state: 'live', gateAt: NOW - MIN, stage: 'design', step: 2, steps: 4,
+        route: ['survey', 'design', 'plan', 'build'], usd: 3.5, agentUsd: 0.71, accountId: '1E4FEB89-aaaa-bbbb' };
+    const [card] = M.waitingOf([s], NOW);
+    assert.deepEqual(card.stages, ['survey', 'design', 'plan', 'build']);
+    assert.equal(card.cur, 1);
+    assert.ok(Math.abs(card.cost - 4.21) < 1e-9);
+    assert.equal(card.account, '1e4feb89');
+    // serialize writes usd 0 for a session with nothing priced: that is a missing figure, not $0.00.
+    const [none] = M.waitingOf([{ ...s, route: undefined, step: 9, usd: 0, agentUsd: 0, accountId: null }], NOW);
+    assert.deepEqual([none.stages, none.cur, none.cost, none.account], [[], -1, null, 'unknown']);
+    // A file from before station-accounts has no accountId at all: no badge, not 帳號不明.
+    const [old] = M.waitingOf([{ ...s, accountId: undefined, step: 0 }], NOW);
+    assert.deepEqual([old.account, old.cur], [null, -1]);
+});
+
+test('accountsOf counts the cards per account, most first and 帳號不明 last, leaving out cards with none', async () => {
+    const M = await load();
+    const c = (account) => ({ account });
+    assert.deepEqual(M.accountsOf([c('unknown'), c('bbbbbbbb'), c('aaaaaaaa'), c('bbbbbbbb'), c(null), c('unknown'), c('unknown')]), [
+        { id: 'bbbbbbbb', n: 2 }, { id: 'aaaaaaaa', n: 1 }, { id: 'unknown', n: 3 }]);
+    assert.deepEqual(M.accountsOf([]), []);
+});
+
+test('footerOf reads the shell footer\'s facts off STATION, null where the file has none', async () => {
+    const M = await load();
+    const at = new Date(2026, 10, 17, 1, 22, 30).toISOString();
+    const f = M.footerOf({ fankeel: '0.234.0', generatedAt: at, pricesVerified: '2026-11-04', projects: [{}, {}], sessions: [{}, {}, {}], configDir: 'C:\\Users\\u\\.claude' });
+    assert.deepEqual(f, { version: '0.234.0', scanned: '2026-11-17 01:22', prices: '2026-11-04', registries: 2, sessions: 3, configDir: '.claude' });
+    assert.deepEqual(M.footerOf({}), { version: null, scanned: null, prices: null, registries: null, sessions: null, configDir: null });
+    assert.deepEqual(M.footerOf(null), M.footerOf({}));
 });
 
 test('waitedLabel never says 等了 剛剛, and agoLabel says how long ago', async () => {
@@ -116,7 +165,7 @@ test('gateOf hands the drawer one session\'s questions, and null for an id with 
     assert.equal(M.gateOf(SESSIONS, 'nope', NOW), null);
 });
 
-test('PAGES keeps v2 on /v2 and sends every other page to the old station', async () => {
+test('PAGES sends every page to a #/ hash inside v2, none to the old station', async () => {
     const M = await load();
-    assert.deepEqual(M.PAGES.map((p) => p.href), ['/v2', '/#/sessions', '/#/days', '/#/docs', '/#/weekly', '/#/settings']);
+    assert.deepEqual(M.PAGES.map((p) => p.href), ['#/', '#/live', '#/sessions', '#/list', '#/spend', '#/projects', '#/docs', '#/weekly', '#/settings']);
 });

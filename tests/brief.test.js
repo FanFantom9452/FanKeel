@@ -138,7 +138,7 @@ test('a grouped build brain is told to write its own commit file, not the plain 
   seedProfile(root, { 'stage.agents': ['build'] });
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
-  assert.match(text, /build-g1-commit\.md/);
+  assert.match(text, /build-g1-<plan>-commit\.md/);
   assert.equal(text.includes('build-commit.md'), false, 'must not also name the plain, ungrouped commit file');
 });
 
@@ -526,9 +526,9 @@ test('a build brain is told to ask for its commits through a commit file, a veri
     seed(root, { stage, started: '2026-09-19T09:30:12.345Z' });
     return contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
   };
-  const commitFile = /\.fankeel\/build\/task-20260919T093012\/build-g1-commit\.md/;
+  const commitFile = /\.fankeel\/build\/task-20260919T093012\/build-g1-<plan>-commit\.md/;
   const build = brief('build');
-  assert.match(build, /you cannot commit\. Ask only when none of your implementers is still running[^\n]*return `commit \S+` and nothing else\. The controller commits and messages you `<base>\.\.<sha>`/);
+  assert.match(build, /you cannot commit\. `<plan>`: your plan's stem\. Ask when no implementer is running, never per task[^\n]*return `commit \S+` and nothing else\. The controller commits and messages you `<base>\.\.<sha>`/);
   assert.match(build, commitFile);
   assert.match(brainRules(), /You have no Edit\. A task whose Dispatch line says in-session goes to `fankeel:fankeel-implementer` on the floor model your brief names, like any other: send it the task's brief\./);
   assert.match(build, /floor model: `sonnet`/);
@@ -907,8 +907,8 @@ test('a build brain asks for a commit only when none of its implementers is runn
   seedProfile(root, { 'stage.agents': ['build'] });
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const build = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain' })));
-  assert.match(build, /Ask only when none of your implementers is still running, never per task: write that file/);
-  assert.match(build, /one block per task that returned since the last commit — the paths it owns one per line, relative to the git repository root/);
+  assert.match(build, /Ask when no implementer is running, never per task: write that file/);
+  assert.match(build, /one block per task that returned since the last commit — the paths it owns one per line, repo-relative/);
   assert.match(build, /a line `---` between blocks, the file opening `into <path>` when your brief has a `worktree:` line/);
   assert.doesNotMatch(build, /once per group `ledger\.js groups`/);
   assert.doesNotMatch(build, /may share one file/);

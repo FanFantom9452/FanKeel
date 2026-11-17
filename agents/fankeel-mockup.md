@@ -136,7 +136,10 @@ url the user was given — `tune.js serve` on the mockup's own directory —
 answered 404 for every `../../../assets/...` stylesheet, and the page showed
 unstyled.
 
-1. Serve the lowest directory that holds both the page and every stylesheet
+1. A prompt with a line `served: <url> (<dir>)` has a server already: run no
+   `tune.js serve`, and use that url for steps 2-5 (the page's url is it plus
+   the page's path under `<dir>`); this agent opens no server.
+   Otherwise serve the lowest directory that holds both the page and every stylesheet
    it links. For a page under `.fankeel/build/` that links the project's own
    assets, that is the project root. Run
    `node <plugin>/scripts/tune.js serve <dir>` from the project root, in the
@@ -159,8 +162,8 @@ unstyled.
 
 Fix a failure and check again before you return. A page that still fails is
 not returned as done: say which stylesheet answered what, or what the shot
-showed. Leave the server running — the url you return is the one the user
-opens.
+showed. Leave a server you opened running — the url you return is the one the
+user opens.
 
 ## Return
 

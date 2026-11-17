@@ -63,12 +63,12 @@ test('later notes, then 5 more notes after verify: notes keep their five, later 
     assert.deepEqual(landList(data).later, want);
 });
 
-test('a later entry is cut at MAX_LATER_LEN, a repeat is dropped, and a legacy later: note still reaches the 收工清單', () => {
+test('a later entry is cut at MAX_LATER_LEN with …, a repeat is dropped, and a legacy later: note still reaches the 收工清單', () => {
     const root = fresh({ notes: ['later: Task 9 — 舊格式'] });
-    assert.equal(registry.addNote(root, SID, 'later: ' + 'x'.repeat(200)), true);
-    assert.equal(registry.addNote(root, SID, 'later: ' + 'x'.repeat(200)), false);
+    assert.equal(registry.addNote(root, SID, 'later: ' + 'x'.repeat(600)), true);
+    assert.equal(registry.addNote(root, SID, 'later: ' + 'x'.repeat(600)), false);
     const data = read(root);
-    assert.equal(registry.MAX_LATER_LEN, 120);
+    assert.equal(registry.MAX_LATER_LEN, 500);
     assert.equal(registry.laterOf(data)[0].length, registry.MAX_LATER_LEN);
-    assert.deepEqual(landList(data).later, ['Task 9 — 舊格式', 'x'.repeat(120)]);
+    assert.deepEqual(landList(data).later, ['Task 9 — 舊格式', 'x'.repeat(499) + '…']);
 });

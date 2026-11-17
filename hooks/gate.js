@@ -327,6 +327,36 @@ function finalOf(base, plain) {
     return out;
 }
 
+// answered-by-1: beside the stage's answer file, one entry per question this
+// hook answered itself — hooks/resume.js writes the answer file after this
+// hook and from the tool's response, so the mark cannot live inside it. A
+// question that goes to a person takes its entry out: an answer with no
+// entry is the user's.
+function answeredByPath(root, mine) {
+    const file = answerPath(root, mine, mine.stage);
+    return file ? file.replace(/-answer\.md$/, '-answer.by.json') : null;
+}
+function answeredBy(mine) {
+    return registry.handedOver(mine) ? 'handover' : awayInForce(mine) ? 'away' : 'preanswer';
+}
+function markAnswered(root, mine, questions, by, label) {
+    const file = answeredByPath(root, mine);
+    if (!file) return;
+    const asked = (Array.isArray(questions) ? questions : []).map((q) => stripPlain(String((q && q.question) || '')));
+    let list = [];
+    try {
+        const got = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (got && Array.isArray(got.answers)) list = got.answers;
+    } catch (e) { /* none yet */ }
+    const kept = list.filter((a) => a && !asked.includes(a.question));
+    if (by) kept.push(...asked.map((question) => ({ question, answer: String(label), answeredBy: by, at: Date.now() })));
+    if (!kept.length) {
+        try { fs.unlinkSync(file); } catch (e) { /* none there */ }
+        return;
+    }
+    writeAnswer(file, JSON.stringify({ answers: kept }, null, 2) + '\n');
+}
+
 // What this hook has to say, once the station has had its chance. `opts`:
 // `judged`, a judgement's own questions; `base`, the questions to send before
 // the plain lines (the file's own on a controlled stage; `asked` when
@@ -372,6 +402,9 @@ function emit(out, payload, root, mine, values, opts) {
         let miss = null;
         try { miss = awayMiss(mine, final, handoffPath(root, mine, mine.stage), payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
         if (miss) {
+            // answered-by-1: no entry is touched — the refused ask is never
+            // answered, so an earlier answer the gate gave this same question
+            // text still stands, and still reads 交棒代答.
             refuse(miss, 'away-unanswered');
             return;
         }
@@ -399,6 +432,12 @@ function emit(out, payload, root, mine, values, opts) {
             answers = stationAnswers(root, mine, values, final);
         } catch (e) { /* housekeeping: the question goes to the terminal */ }
     }
+    // answered-by-1: the pre-answer or the handover took it — marked; the
+    // station or the terminal is a person — any old entry for it goes.
+    try {
+        const took = pre || handed;
+        markAnswered(root, mine, final, took ? answeredBy(mine) : null, took ? took.label : null);
+    } catch (e) { /* housekeeping: the answer still goes out */ }
     // `gate.away`: past AWAY tokens in play, a hint line, and with `ask` one
     // more question after `final`. Not on a question already answered.
     let sent = final;
@@ -487,6 +526,48 @@ function reportMissing(file) {
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return file + ' does not exist'; }
     return /`{3}json gate/.test(text) ? null : file + ' holds no `json gate` block';
+}
+
+const GATE_BLOCK = /`{3}json gate\r?\n[\s\S]*?\r?\n`{3}/g;
+const branchgap = require('../lib/branchgap.js');
+// The `push: ask` line `task.js land stay` printed, rebuilt from the record
+// as scripts/task.js cmdLand built it, or null where it printed none. The
+// record keeps no base, and a theme line's reason names it, so a theme
+// branch is matched by the line's opening only.
+function askLine(land, values) {
+    if (land.integration !== 'stay' || typeof land.branch !== 'string' || !land.gap) return null;
+    const v = values || {};
+    const limit = profileLib.parseBranchLimit(String(v['branch.limit'] || '')) || { days: 3, commits: 100 };
+    const themes = profileLib.parseBranchTheme(v['branch.theme'] == null ? null : String(v['branch.theme'])) || [];
+    const past = branchgap.over(Object.assign({ branch: land.branch, base: null }, land.gap), limit, themes);
+    if (!past || !(land.gap.unpushed > 0)) return null;
+    const theme = themes.some((t) => t.branch === land.branch);
+    return { text: theme ? 'push: ask — 主題線 ' + land.branch + ' ' : 'push: ask — ' + past + '，沒推 ' + land.gap.unpushed, exact: !theme };
+}
+// land-stay-1: why a stage agent's land gate cannot go out yet, or null. The
+// session must hold the land record `task.js land` writes (scripts/task.js
+// cmdLand); where that record measured a distance (`land.gap`), the report
+// must carry the `branch:` and `push:` lines the command printed.
+function landGap(mine, file, sessionId, values, gate) {
+    if (!mine || mine.stage !== 'land') return null;
+    const land = mine.land && typeof mine.land === 'object' ? mine.land : null;
+    const tail = ' SendMessage the stage agent to run it — `task.js land stay --session ' + sessionId + '` off the base with no worktree, else the verb the profile or the menu settled —'
+        + ' copy the `branch:` and `push:` lines it prints into ' + file + ' above the gate block, and ask again when it returns the path.';
+    if (!land) return 'fankeel: this land gate cannot go out — the session has no land record, so `task.js land` never ran.' + tail;
+    if (!land.gap) return null;
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8').replace(GATE_BLOCK, ''); } catch (e) { /* no report: reportMissing says so */ }
+    const missing = ['branch', 'push'].filter((k) => !new RegExp('^' + k + ': \\S', 'm').test(text));
+    if (missing.length) return 'fankeel: this land gate cannot go out — the report has no ' + missing.map((k) => '`' + k + ':`').join(' or ') + ' line from `task.js land`.' + tail;
+    // Option (b): past branch.limit the push question is on the gate, so
+    // the line is in the report and in plain.risk, word for word.
+    const want = askLine(land, values);
+    if (!want) return null;
+    const has = text.split(/\r?\n/).some((l) => (want.exact ? l.trim() === want.text : l.trim().startsWith(want.text)));
+    if (!has) return 'fankeel: this land gate cannot go out — past branch.limit with unpushed commits, `task.js land` printed `' + want.text.trim() + '`, and the report has a different `push:` line.' + tail;
+    const risk = gate && gate.plain && typeof gate.plain.risk === 'string' ? gate.plain.risk : '';
+    return risk.includes(want.text) ? null : 'fankeel: this land gate cannot go out — `plain.risk` in ' + file + ' does not carry `' + want.text.trim() + '` word for word, so the user would not see 「推所有遠端？」 at this gate.'
+        + ' SendMessage the stage agent to copy it into `plain.risk` in backticks, and ask again when it returns the path.';
 }
 
 // handoff-3: a task with a `.fankeel/worktrees/<id8>` checkout (`mine.worktree`)
@@ -765,6 +846,15 @@ function main(raw) {
         && answeredAt !== null && answeredAt > before.at) {
         refuse('fankeel: this gate is unchanged since the user answered it (' + answer + '). SendMessage the stage agent to'
             + ' rewrite the gate in ' + file + ', taking out the options that answer settled, then ask again when it returns the path.');
+        return;
+    }
+
+    // land-stay-1: the stage agent's land gate waits on `task.js land`,
+    // pre-answered or not.
+    let unlanded = null;
+    try { unlanded = landGap(mine, file, payload.session_id, values, gate); } catch (e) { /* housekeeping: asked as usual */ }
+    if (unlanded) {
+        refuse(unlanded, 'land-unrecorded');
         return;
     }
 

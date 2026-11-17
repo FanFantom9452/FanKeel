@@ -136,3 +136,94 @@ test('outside a git repo land merge is recorded as before, with no gap field', (
     assert.equal('gap' in land, false);
     assert.doesNotMatch(out.out, /^branch: /m);
 });
+
+// land-stay-1: a push line always follows the branch line, so a report
+// always has one to copy; under the limit it says land.push decides.
+test('under branch.limit, land prints push: land.push with the profile\'s value', () => {
+    const { dir } = onFeature();
+    const out = run(dir, ['land', 'stay', '--session', A]);
+    assert.match(out.out, /^push: land\.push — unset$/m);
+    const set = onFeature();
+    assert.equal(run(set.dir, ['profile', 'set', 'land.push', 'false']).code, 0);
+    assert.match(run(set.dir, ['land', 'stay', '--session', A]).out, /^push: land\.push — false$/m);
+});
+
+// land-stay-1: under a stage agent the land gate goes out only once
+// `task.js land` recorded the integration and its lines are in the report.
+const fs = require('node:fs');
+const { handoffPath } = require('../lib/handoff.js');
+const PLAIN = require('./plain-fixture.js');
+const GATE = path.join(__dirname, '..', 'hooks', 'gate.js');
+const LAND_GATE = [{ question: 'Land -> 收工 | fankeel : t，收工？', header: 'Land→收工', multiSelect: false,
+    options: [{ label: 'Wrap up — 收工 (Recommended)', description: 'a' }, { label: 'Stay in Land', description: 'b' }, { label: '暫停', description: 'c' }] }];
+function landSession(land, lines, extra = {}) {
+    const root = tmp('fankeel-land-gate-');
+    const data = { task: 't', stage: 'land', route: ['survey', 'build', 'land'], active: true,
+        started: '2026-09-19T09:30:12.345Z', updated: new Date().toISOString() };
+    if (land) data.land = land;
+    fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.fankeel', 'sessions', A + '.json'), JSON.stringify(data) + '\n');
+    fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify(extra.profile || { 'stage.agents': 'land' }));
+    const file = handoffPath(root, data, 'land');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const TICKS = '`'.repeat(3);
+    fs.writeFileSync(file, '# land\n\n' + lines.join('\n') + '\n\n' + TICKS + 'json gate\n' + JSON.stringify({ plain: extra.plain || PLAIN, questions: LAND_GATE, next: 'n' }) + '\n' + TICKS + '\n');
+    return root;
+}
+function askLand(root) {
+    const out = execFileSync(process.execPath, [GATE], {
+        input: JSON.stringify({ session_id: A, cwd: root, tool_name: 'AskUserQuestion', tool_input: { questions: JSON.parse(JSON.stringify(LAND_GATE)) } }),
+        encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }),
+    }).trim();
+    return out ? JSON.parse(out).hookSpecificOutput || {} : {};
+}
+const GAP = { ahead: 3, behind: 1, days: 0, unpushed: 6 };
+const BRANCH = 'branch: feat/x → main  領先 3、落後 1、離開 0 天、沒推 6';
+
+test('a controlled land gate with no land record is refused, naming task.js land stay', () => {
+    const out = askLand(landSession(null, [BRANCH, 'push: land.push — unset']));
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /no land record/);
+    assert.match(out.permissionDecisionReason, /task\.js land stay --session /);
+});
+
+test('a land record with a distance and a report missing branch: or push: is refused, naming the missing line', () => {
+    const land = { integration: 'stay', branch: 'feat/x', at: '2026-11-17T00:00:00.000Z', gap: GAP };
+    const noPush = askLand(landSession(land, [BRANCH]));
+    assert.equal(noPush.permissionDecision, 'deny');
+    assert.match(noPush.permissionDecisionReason, /no `push:` line/);
+    const neither = askLand(landSession(land, []));
+    assert.match(neither.permissionDecisionReason, /no `branch:` or `push:` line/);
+});
+
+test('a land record with both lines in the report, or one with no distance, lets the gate out', () => {
+    const land = { integration: 'stay', branch: 'feat/x', at: '2026-11-17T00:00:00.000Z', gap: GAP };
+    for (const out of [askLand(landSession(land, [BRANCH, 'push: land.push — unset'])),
+        askLand(landSession({ integration: 'merge', at: '2026-11-17T00:00:00.000Z' }, []))]) {
+        assert.notEqual(out.permissionDecision, 'deny', out.permissionDecisionReason);
+        assert.ok(out.updatedInput && Array.isArray(out.updatedInput.questions), JSON.stringify(out));
+    }
+});
+
+// land-stay-1 option (b): past branch.limit with unpushed commits, the
+// push: ask line land stay printed goes into the report and plain.risk.
+test('past branch.limit, the land gate wants land stay\'s push: ask line in the report and in plain.risk, word for word', () => {
+    const { dir } = onFeature();
+    assert.equal(run(dir, ['profile', 'set', 'branch.limit', '1d,2']).code, 0);
+    const out = run(dir, ['land', 'stay', '--session', A]).out;
+    const ask = (out.match(/^push: ask — .+$/m) || [])[0];
+    assert.equal(ask, 'push: ask — 領先 3 筆，已達 branch.limit 的 2 筆，沒推 6');
+    const branch = out.match(LINE)[0];
+    const land = registry.readSession(dir, A).land;
+    const profile = { 'stage.agents': 'land', 'branch.limit': '1d,2' };
+    const risky = Object.assign({}, PLAIN, { risk: '分支沒有備份，要問推所有遠端：`' + ask + '`' });
+    const other = askLand(landSession(land, [branch, 'push: land.push — unset'], { profile, plain: risky }));
+    assert.equal(other.permissionDecision, 'deny');
+    assert.ok(other.permissionDecisionReason.includes(ask), other.permissionDecisionReason);
+    const bare = askLand(landSession(land, [branch, ask], { profile }));
+    assert.equal(bare.permissionDecision, 'deny');
+    assert.match(bare.permissionDecisionReason, /plain\.risk/);
+    const ok = askLand(landSession(land, [branch, ask], { profile, plain: risky }));
+    assert.notEqual(ok.permissionDecision, 'deny', ok.permissionDecisionReason);
+    assert.ok(ok.updatedInput && Array.isArray(ok.updatedInput.questions), JSON.stringify(ok));
+});
