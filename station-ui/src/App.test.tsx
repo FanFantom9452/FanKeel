@@ -1,6 +1,39 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { hrefOf, parseRoute } from '@/lib/route';
+import type { PageKey, Route } from '@/lib/route';
+
+// Every page module App imports is wrapped: the wrapper records the props App passed under the
+// page's key and draws nothing, unless h.real is on (the reachability describe) or it is always drawn.
+const h = vi.hoisted(() => {
+  const state = { props: new Map<string, Record<string, unknown>>(), real: false };
+  const wrap = async (name: string, key: string, load: () => Promise<Record<string, unknown>>, always = false) => {
+    const m = await load();
+    const { createElement } = await import('react');
+    const Real = m[name];
+    const Wrapped = (p: Record<string, unknown>) => {
+      state.props.set(key, p);
+      return always || state.real ? createElement(Real as never, p as never) : null;
+    };
+    return { ...m, [name]: Wrapped };
+  };
+  return Object.assign(state, { wrap });
+});
+vi.mock('@/components/Shell', (orig) => h.wrap('Shell', 'shell', orig, true));
+vi.mock('@/components/Palette', (orig) => h.wrap('Palette', 'palette', orig, true));
+vi.mock('@/components/Live', (orig) => h.wrap('Live', 'live', orig));
+vi.mock('@/components/Session', (orig) => h.wrap('Session', 'session', orig));
+vi.mock('@/components/GatePage', (orig) => h.wrap('GatePage', 'gate', orig));
+vi.mock('@/components/Sessions', (orig) => h.wrap('Sessions', 'sessions', orig));
+vi.mock('@/components/List', (orig) => h.wrap('List', 'list', orig));
+vi.mock('@/components/Spend', (orig) => h.wrap('Spend', 'spend', orig));
+vi.mock('@/components/Projects', (orig) => h.wrap('Projects', 'projects', orig));
+vi.mock('@/components/Project', (orig) => h.wrap('Project', 'project', orig));
+vi.mock('@/components/Docs', (orig) => h.wrap('Docs', 'docs', orig));
+vi.mock('@/components/Weekly', (orig) => h.wrap('Weekly', 'weekly', orig));
+vi.mock('@/components/Settings', (orig) => h.wrap('Settings', 'settings', orig));
+vi.mock('@/components/Mobile', (orig) => h.wrap('Mobile', 'mobile', orig));
 
 it('draws the ready marker the file:// check looks for', () => {
   const { container } = render(<App />);
@@ -106,5 +139,145 @@ describe('App hold, undo and refusal', () => {
     sessions = [{ ...sessions[0], gateAt: Date.now(), pending: ASK('甲的下一關？') }, sessions[1]];
     await pass(3000);
     expect(cards()).toContain('甲的下一關？');
+  });
+});
+
+type Seen = { route: Route; data: { sessions: unknown[] } | null; now: number; load: unknown; go(hash: string): void; reload(): void; openGate(id: string): void };
+type Pal = { onQuery?(q: string): void; groups: { heading: string; items: { kind: string; href?: string }[] }[] };
+// H2 的 Docs.test.tsx 的 hit()：/station/search 回的一筆。
+const HIT = { project: 'fankeel', pkey: 'F:/ymlab/fankeel', path: 'docs/a.md', title: 'A 頁', role: 'decision', count: 3, before: '… ', hit: 'Band', after: ' 第一列' };
+
+describe('App routes location.hash to a page inside the Shell', () => {
+  let reads: number;
+  let searched: string[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    h.props.clear();
+    reads = 0;
+    searched = [];
+    const t = Date.now();
+    const sessions = [sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3), sessionOf('bbbbbbbb-2', '任務乙', '乙要進 design 嗎？', t - 60e3)];
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (String(url).startsWith('/station/search')) {
+        searched.push(String(url));
+        return new Response(JSON.stringify({ q: 'Band', n: 1, hits: [HIT] }));
+      }
+      reads++;
+      return { ok: true, status: 200, text: async () => 'window.STATION = ' + JSON.stringify({ nonce: 'n', sessions }) + ';\n' };
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    history.replaceState(null, '', '/');
+  });
+
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const at = async (url: string) => {
+    history.replaceState(null, '', url);
+    render(<App />);
+    await pass(0);
+  };
+  const page = (key: string) => h.props.get(key) as unknown as Seen | undefined;
+  const pal = () => h.props.get('palette') as unknown as Pal;
+  const hop = (hash: string) => act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
+  const ROUTES: [string, PageKey][] = [
+    ['#/live', 'live'],
+    ['#/s/aaaaaaaa-1', 'session'],
+    ['#/s/aaaaaaaa-1/talk', 'session'],
+    ['#/s/aaaaaaaa-1/gate', 'gate'],
+    ['#/sessions', 'sessions'],
+    ['#/list', 'list'],
+    ['#/spend', 'spend'],
+    ['#/spend/quota7', 'spend'],
+    ['#/projects', 'projects'],
+    ['#/p/fankeel', 'project'],
+    ['#/p/fankeel/todo/station-101', 'project'],
+    ['#/docs', 'docs'],
+    ['#/docs/prose', 'docs'],
+    ['#/docs?path=docs%2Fa.md', 'docs'],
+    ['#/weekly', 'weekly'],
+    ['#/weekly/2026-11-14', 'weekly'],
+    ['#/settings', 'settings'],
+  ];
+  const KEYS = ['live', 'session', 'gate', 'sessions', 'list', 'spend', 'projects', 'project', 'docs', 'weekly', 'settings', 'mobile'];
+
+  it.each(ROUTES)('%s draws %s with PageProps, the Shell current on it and no Home', async (hash, key) => {
+    await at('/' + hash);
+    const p = page(key);
+    expect(p).toBeDefined();
+    expect(p!.route.page).toBe(key);
+    expect(p!.route.parts).toEqual(parseRoute(hash).parts);
+    expect(p!.route.query.toString()).toBe(parseRoute(hash).query.toString());
+    expect(p!.data?.sessions).toHaveLength(2);
+    expect(typeof p!.now).toBe('number');
+    for (const f of ['go', 'reload', 'openGate'] as const) expect(typeof p![f]).toBe('function');
+    expect(h.props.get('shell')?.current).toBe(key);
+    expect(document.querySelector('[data-v2-ready="1"]')).not.toBeNull();
+    expect(document.querySelector('[data-block="home-waiting"]')).toBeNull();
+    for (const other of KEYS.filter((k) => k !== key)) expect(h.props.has(other)).toBe(false);
+  });
+
+  it.each(['', '#/', '#/nope'])('%j draws Home with only the waiting cards, the Shell current on home', async (hash) => {
+    await at('/' + hash);
+    expect(h.props.get('shell')?.current).toBe('home');
+    expect(document.querySelector('[data-block="home"] [data-block="home-waiting"]')!.textContent).toContain('任務甲');
+    for (const k of KEYS) expect(h.props.has(k)).toBe(false);
+  });
+
+  it('a hashchange moves to the next page, and go() is what a page uses to get there', async () => {
+    await at('/' + hrefOf('home'));
+    hop('#/live');
+    await pass(0);
+    expect(page('live')).toBeDefined();
+    act(() => page('live')!.go('#/sessions'));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await pass(0);
+    expect(location.hash).toBe('#/sessions');
+    expect(page('sessions')?.route.page).toBe('sessions');
+  });
+
+  it('openGate from a page opens the gate drawer on that session', async () => {
+    await at('/#/live');
+    act(() => page('live')!.openGate('aaaaaaaa-1'));
+    await pass(0);
+    expect(document.querySelector('[data-block="gate-drawer"]')!.textContent).toContain('甲要進 design 嗎？');
+  });
+
+  it('reload from a page reads station-data.js again at once', async () => {
+    await at('/#/live');
+    const before = reads;
+    act(() => page('live')!.reload());
+    await pass(0);
+    expect(reads).toBe(before + 1);
+  });
+
+  it('⌘K typing goes through docQuery to /station/search and the hits come back as the 文件 group', async () => {
+    await at('/#/');
+    const ask = pal().onQuery;
+    expect(typeof ask).toBe('function');
+    await pass(3000);
+    expect(pal().onQuery).toBe(ask);
+    act(() => ask!('Band'));
+    await pass(250);
+    expect(searched).toHaveLength(1);
+    expect(searched[0]).toContain('q=Band');
+    const docs = pal().groups.find((g) => g.heading === '文件');
+    expect(docs?.items.map((i) => [i.kind, i.href])).toEqual([['href', '#/docs?path=' + encodeURIComponent('docs/a.md')]]);
+  });
+
+  it.each(['/m', '/m#/live'])('%s draws Mobile with data, load, now and reload, and no Shell', async (url) => {
+    await at(url);
+    const p = h.props.get('mobile')!;
+    expect(p).toBeDefined();
+    expect(Object.keys(p).sort()).toEqual(['data', 'load', 'now', 'reload']);
+    expect((p.data as { sessions: unknown[] }).sessions).toHaveLength(2);
+    for (const k of ['shell', 'palette', 'live']) expect(h.props.has(k)).toBe(false);
+    expect(document.querySelector('[data-v2-ready="1"]')).toBeNull();
   });
 });
