@@ -3,7 +3,7 @@
 // docs/90-agent/plans/2026-10-14-pane-svg-design.md is the design; the overview that took in the band's fields
 // (2026-11-17, F12) is .fankeel/build/2026-11-17-station-v2/mockup-F12.html.
 
-import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, TODO_STATES } from './pane-status.ts'
+import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold } from './pane-status.ts'
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
@@ -104,7 +104,7 @@ function well(x0: number, y0: number, w: number, share: number, color: string, m
 // F12: the gate row that opens the overview, two rows tall, as the band's badge was: a GUARD rail, the countdown
 // ring full at the gate's whole wait (from `at` to `until`, the pending file's), the words, and the seconds left
 // at the right end. The rows under it in the gate block (the question) stay text.
-export function gateSvg(gate: { until: number; at: number | null }, now: number, cols: number, lang?: Lang): string {
+export function gateSvg(gate: { until: number; at: number | null }, now: number, cols: number, lang?: Lang, inset = 0): string {
   const W = paneW(cols)
   const left = secondsLeft(gate.until, now)
   const whole = gate.at !== null && gate.until > gate.at ? (gate.until - gate.at) / 1000 : left
@@ -116,7 +116,7 @@ export function gateSvg(gate: { until: number; at: number | null }, now: number,
   b += `<circle cx="18" cy="16" r="${r}" fill="none" stroke="${GUARD}" stroke-width="2.5" stroke-dasharray="${r1(c * share)} ${r1(c)}" transform="rotate(-90 18 16)"/>`
   b += `<text x="32" y="20.5" fill="${GUARD}" font-size="13" font-weight="700">${esc(say(lang, 'svg.gate'))}</text>`
   const secs = say(lang, 'band.left', { n: left })
-  b += text(W - 4 - px(secs), 20.5, secs, { fill: GUARD, bold: true })
+  b += text(W - 4 - inset - px(secs), 20.5, secs, { fill: GUARD, bold: true })
   return svgDoc(W, 2 * ROW_PX, b)
 }
 
@@ -126,9 +126,9 @@ export function gateSvg(gate: { until: number; at: number | null }, now: number,
 // with neither the count alone; 5h and 7d carry a thin grey tick at the even pace. '' with nothing to draw.
 const LIMIT_ROW = 22
 const LIMIT_X = 36
-export function limitsSvg(context: Context | null, limits: Limit[], now: number, cols: number): string {
+export function limitsSvg(context: Context | null, limits: Limit[], now: number, cols: number, inset = 0): string {
   const W = paneW(cols)
-  const LW = Math.max(40, W - LIMIT_X - 124)
+  const LW = Math.max(40, W - LIMIT_X - 124 - inset)
   let b = ''
   let y = 0
   type Said = { s: string; fill?: string; bold?: boolean; gap?: number }
@@ -212,6 +212,8 @@ const ICON: Record<string, string> = {
   away: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   notes: '<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
   todo: '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  shell: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  spend: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   shells: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
   arrow: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
@@ -464,35 +466,30 @@ function agentsSvg(rows: Row[], cols: number): string {
 // The rows a drawing a hit layer sits over takes: a whole number, its Svg drawn that tall.
 const rowsOf = (h: number): number => Math.max(1, Math.ceil(h / ROW_PX))
 
-type Card = { k: 'agents' | 'shells' | 'notes' | 'todo'; tab: Tab; n: number; parts?: [number, string, 'ring' | 'dot' | 'sq', string][]; note?: string }
-// The overview's counts as cards, from the same input the count row counts: the agents running and stopped,
-// the shells running, ended and failed, the notes with the newest, the TODO entries by state.
+type Card = { k: 'agents' | 'shells' | 'notes'; tab: Tab; n: number; parts?: [number, string, 'ring' | 'dot' | 'sq', string][]; note?: string }
+// The overview's counts as cards, each opening its tab (design §2): the agents running, stalled and done — a stalled
+// one (AgentNode.stalled) is not running —, the shells running, ended and failed, the notes with the newest.
+// The TODO card is gone: TODO lives on the station.
 function cardsOf(input: StatusInput): Card[] {
   const lang = input.lang
   const cards: Card[] = []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
   const agents = all(input.agents ?? []).filter((a) => !a.group)
   if (agents.length) {
-    const run = agents.filter((a) => a.end === null).length
-    cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [agents.length - run, DONE, 'dot', say(lang, 'card.done', { n: agents.length - run })]] })
+    const run = agents.filter((a) => a.end === null && !a.stalled).length
+    const stalled = agents.filter((a) => a.end === null && a.stalled).length
+    const done = agents.length - run - stalled
+    cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [stalled, GUARD, 'ring', `${stalled} ${say(lang, 'card.stalled')}`], [done, DONE, 'dot', say(lang, 'card.done', { n: done })]] })
   }
   const shells = (input.shells ?? []).filter((s) => s.end === null || input.now - s.end < KEEP_MS)
   if (shells.length) {
     const run = shells.filter((s) => s.end === null).length
     const bad = shells.filter((s) => s.end !== null && s.code !== null && s.code !== 0).length
     const ended = shells.length - run - bad
-    cards.push({ k: 'shells', tab: 'agents', n: shells.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [ended, DONE, 'dot', say(lang, 'card.ended', { n: ended })], [bad, FLAG, 'dot', say(lang, 'card.failed', { n: bad })]] })
+    cards.push({ k: 'shells', tab: 'shell', n: shells.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [ended, DONE, 'dot', say(lang, 'card.ended', { n: ended })], [bad, FLAG, 'dot', say(lang, 'card.failed', { n: bad })]] })
   }
   const notes = input.entry ? list(input.entry.notes) : []
   if (notes.length) cards.push({ k: 'notes', tab: 'notes', n: notes.length, note: notes[notes.length - 1] })
-  const todos = input.station ? input.todos ?? [] : []
-  if (todos.length) {
-    const ink: Record<string, string> = { ready: DONE, decision: GUARD, blocked: FLAG, watch: TODO }
-    cards.push({ k: 'todo', tab: 'todo', n: todos.length, parts: TODO_STATES.map(([state, w]): [number, string, 'sq', string] => {
-      const n = todos.filter((t) => t.state === state).length
-      return [n, ink[state], 'sq', `${say(lang, w)} ${n}`]
-    }) })
-  }
   return cards
 }
 
@@ -693,62 +690,152 @@ function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: numb
   return { source: svgDoc(W, y + H, b), hits }
 }
 
-// The tab pills: a 12px icon before each label and 4px each side, each pill as wide as its label and the slack of its row shared
-// among them. Six that do not fit one row split three and three, the bar five rows tall instead of three.
-function tabPills(cols: number, lang?: Lang): { rows: number; pills: { x: number; y: number; w: number; h: number }[] } {
+// What a pill says after its name: the agents running (a stalled one is not, AgentNode.stalled), the shells running,
+// the plan's steps done of all; nothing where the count is 0 or there is no plan.
+export function tabCounts(input: StatusInput): Partial<Record<Tab, string>> {
+  const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
+  const run = all(input.agents ?? []).filter((a) => !a.group && a.end === null && !a.stalled).length
+  const shells = (input.shells ?? []).filter((s) => s.end === null).length
+  const plan = input.plan
+  const out: Partial<Record<Tab, string>> = {}
+  if (run) out.agents = String(run)
+  if (shells) out.shell = String(shells)
+  if (plan && plan.tasks.length) out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
+  return out
+}
+
+type Pill = { x: number; y: number; w: number; h: number; icon: boolean }
+// The tab pills (design §1): each as wide as its label, its count and its 12px icon with 4px each side, the row's
+// slack shared among them. The six stay on one row uncut: short of room the pills with a count drop their icon first,
+// then every pill does; only labels too wide even bare split three and three, the bar five rows tall instead of three.
+function tabPills(cols: number, lang?: Lang, counts: Partial<Record<Tab, string>> = {}): { rows: number; labels: string[]; pills: Pill[] } {
   const W = paneW(cols)
-  const labels = TABS.map((name) => say(lang, `tab.${name}`))
-  const PADX = 24
+  const labels = TABS.map((name) => say(lang, `tab.${name}`) + (counts[name] ? ` ${counts[name]}` : ''))
+  const PADX = 8
+  const ICON_W = 16
   const GAP = 4
   const X0 = 3
-  const whole = labels.reduce((n, l) => n + px(l) + PADX, 0) + GAP * (labels.length - 1)
-  const two = whole > W - 2 * X0
+  const room = W - 2 * X0
+  const span = (idx: number[], icons: boolean[]): number => idx.reduce((n, i) => n + px(labels[i]) + PADX + (icons[i] ? ICON_W : 0), 0) + GAP * (idx.length - 1)
   const all = TABS.map((_, i) => i)
+  const tries = [TABS.map(() => true), TABS.map((name) => !counts[name]), TABS.map(() => false)]
+  const fit = tries.find((icons) => span(all, icons) <= room)
+  const icons = fit ?? tries[0]
   const k = Math.ceil(TABS.length / 2)
-  const lines = two ? [all.slice(0, k), all.slice(k)] : [all]
-  const h = two ? 28 : 32
-  const pills: { x: number; y: number; w: number; h: number }[] = []
+  const lines = fit ? [all] : [all.slice(0, k), all.slice(k)]
+  const h = fit ? 32 : 28
+  const pills: Pill[] = []
   lines.forEach((idx, r) => {
-    const base = idx.reduce((n, i) => n + px(labels[i]) + PADX, 0) + GAP * (idx.length - 1)
-    const slack = (W - 2 * X0 - base) / idx.length
+    const slack = (room - span(idx, icons)) / idx.length
     let x = X0
     for (const i of idx) {
-      const w = px(labels[i]) + PADX + slack
-      pills[i] = { x, y: (two ? 6 : 8) + r * 36, w, h }
+      const w = px(labels[i]) + PADX + (icons[i] ? ICON_W : 0) + slack
+      pills[i] = { x, y: (fit ? 8 : 6) + r * 36, w, h, icon: icons[i] }
       x += w + GAP
     }
   })
-  return { rows: two ? 5 : 3, pills }
+  return { rows: fit ? 3 : 5, labels, pills }
 }
 
 // The tab bar. A pill at rest is a LINE outline with grey words; the selected one a WHERE outline 1.5px wide, tinted
 // 0.12, with a 2px underline and bold LIT words — never filled, so Open station stays the Pane's one solid button.
 // Under the pointer a pill is tinted 0.2 with a WHERE border and LIT words, 1px higher; held down tinted 0.5 with a
-// LIT border, 1px lower. Its hits are the pills where they rest.
-export function tabsSvg(active: Tab, cols: number, lang?: Lang, mark?: Mark): { source: string; alt: string; rows: number; hits: Hit[] } {
-  const { rows, pills } = tabPills(cols, lang)
+// LIT border, 1px lower. Its hits are the pills where they rest; `counts` is tabCounts.
+export function tabsSvg(active: Tab, cols: number, lang?: Lang, mark?: Mark, counts: Partial<Record<Tab, string>> = {}): { source: string; alt: string; rows: number; hits: Hit[] } {
+  const { rows, labels, pills } = tabPills(cols, lang, counts)
   let body = ''
   const hits = TABS.map((name, i): Hit => {
     const on = name === active
     const state = stateOf(mark, 'tabs', i)
-    const label = say(lang, `tab.${name}`)
+    const label = labels[i]
     const p = pills[i]
     const y = p.y + lift(state)
     body += `<rect x="${r1(p.x + 0.5)}" y="${r1(y + 0.5)}" width="${r1(p.w - 1)}" height="${p.h - 1}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, on ? 0.12 : 0)}" stroke="${edgeOf(state, on ? WHERE : LINE)}" stroke-width="${on ? 1.5 : 1}"/>`
     if (on) body += `<rect x="${r1(p.x + 8)}" y="${y + p.h - 5}" width="${r1(p.w - 16)}" height="2" rx="1" fill="${WHERE}"/>`
     const ink = on || state ? LIT : WHERE
-    const lx = p.x + p.w / 2 - (px(label) + 16) / 2
-    body += icon(name, lx, y + p.h / 2 - 6, ink, 12)
-    body += text(lx + 16, y + p.h / 2 + 4, label, { fill: ink, bold: on })
-    return { ...p, act: { press: 'tab', tab: name }, name: label }
+    const lx = p.x + p.w / 2 - (px(label) + (p.icon ? 16 : 0)) / 2
+    if (p.icon) body += icon(name, lx, y + p.h / 2 - 6, ink, 12)
+    body += text(lx + (p.icon ? 16 : 0), y + p.h / 2 + 4, label, { fill: ink, bold: on })
+    return { x: p.x, y: p.y, w: p.w, h: p.h, act: { press: 'tab', tab: name }, name: label }
   })
-  return { source: svgDoc(paneW(cols), rows * ROW_PX, body), alt: TABS.map((name) => `${name === active ? '▸' : ''}${say(lang, `tab.${name}`)}`).join(' / '), rows, hits }
+  return { source: svgDoc(paneW(cols), rows * ROW_PX, body), alt: TABS.map((name, i) => `${name === active ? '▸' : ''}${labels[i]}`).join(' / '), rows, hits }
 }
 
-// The tab whose pill holds cell (x, y) of the bar tabsSvg draws at `cols` in `lang`; null between the pills.
-export function tabAt(x: number, y: number, cols: number, lang?: Lang): number | null {
-  const hit = hitAt(tabsSvg('overview', cols, lang).hits, x, y)
+// The tab whose pill holds cell (x, y) of the bar tabsSvg draws at `cols` in `lang` with `counts`; null between the pills.
+export function tabAt(x: number, y: number, cols: number, lang?: Lang, counts: Partial<Record<Tab, string>> = {}): number | null {
+  const hit = hitAt(tabsSvg('overview', cols, lang, undefined, counts).hits, x, y)
   return hit && hit.act.press === 'tab' ? TABS.indexOf(hit.act.tab) : null
+}
+
+// F2, F5-F8: an overview block that opens a page (Row.jump) keeps GO_PX at its right end for the ›.
+const GO_PX = 14
+const jumpAct = (jump: Tab | 'gate', id: string): Act => (jump === 'gate' ? { press: 'station', to: `#/s/${encodeURIComponent(id)}/gate` } : { press: 'tab', tab: jump })
+
+// `source` (an svgDoc) made a whole number of rows tall: a hit layer is laid in whole rows.
+export function whole(source: string): string {
+  const h = Number(/height="([\d.]+)"/.exec(source)?.[1] ?? 0)
+  const H = rowsOf(h) * ROW_PX
+  return H === h ? source : source.replace(/height="[\d.]+" viewBox="0 0 ([\d.]+) [\d.]+"/, `height="${H}" viewBox="0 0 $1 ${H}"`)
+}
+
+// Drawings svgDoc made, one under another as one; '' when all are.
+function stack(cols: number, sources: string[]): string {
+  let y = 0
+  let b = ''
+  for (const s of sources.filter(Boolean)) {
+    b += `<g transform="translate(0 ${r1(y)})">${s.slice(s.indexOf('</style>') + 8, -6)}</g>`
+    y += Number(/height="([\d.]+)"/.exec(s)?.[1] ?? 0)
+  }
+  return y ? svgDoc(paneW(cols), rowsOf(y) * ROW_PX, b) : ''
+}
+
+// Rows as one drawing, a 16px line each without the rail: each segment in its own colour and weight, the line
+// stopping short of `inset` at the right end; '' with no rows.
+function linesSvg(rows: Row[], cols: number, inset = 0): string {
+  if (!rows.length) return ''
+  const W = paneW(cols)
+  let b = ''
+  rows.forEach((r, i) => {
+    let x = 10
+    for (const s of r.segs.slice(1)) {
+      const room = W - 4 - inset - x
+      if (room <= 8) break
+      const t = fitPx(s.text, room)
+      b += text(x, i * ROW_PX + 12, t, { fill: s.color ?? LIT, bold: s.bold, title: s.title ?? s.text })
+      x += px(t)
+    }
+  })
+  return svgDoc(W, rows.length * ROW_PX, b)
+}
+
+// The › a jumping block always draws at its right end, grey at rest; under the pointer a tint across the whole block
+// and the › LIT, held down darker (the mockup's a.go).
+function goOver(source: string, cols: number, state: State): string {
+  const W = paneW(cols)
+  const h = Number(/height="([\d.]+)"/.exec(source)?.[1] ?? 0)
+  const at = source.indexOf('</style>') + 8
+  const tint = state ? `<rect x="0" y="0" width="${W}" height="${r1(h)}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>` : ''
+  const chev = `<polyline points="${W - 10},${r1(h / 2 - 4)} ${W - 6},${r1(h / 2)} ${W - 10},${r1(h / 2 + 4)}" fill="none" stroke="${state ? LIT : WHERE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
+  return source.slice(0, at) + tint + source.slice(at, -6) + chev + '</svg>'
+}
+
+// The route rows of a task block as [from, to): right under the route's fold head wherever that head is, else the
+// last run of rows that hold only station names and ` › `.
+function routeSpan(rows: Row[], entry: Entry): [number, number] {
+  const route = list(entry.route)
+  const isRoute = (r: Row): boolean => r.segs.length > 1 && r.segs.slice(1).every((seg) => route.includes(seg.text) || seg.text === ' › ')
+  const top = rows.findIndex((r) => r.segs[1]?.press === 'fold' && r.segs[1]?.fold === 'route')
+  let from = top + 1
+  let to = from
+  if (top >= 0) {
+    while (to < rows.length && isRoute(rows[to])) to++
+    return [from, to]
+  }
+  to = rows.length
+  while (to > 0 && !isRoute(rows[to - 1])) to--
+  from = to
+  while (from > 0 && isRoute(rows[from - 1])) from--
+  return [from, to]
 }
 
 // One piece of the desktop Pane, top to bottom: rows drawn as Text, as the terminal draws them, or one Svg.
@@ -800,7 +887,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     draw(f.source, rs.slice(from), { id: 'foot', cells: tall(f.source), hits: f.hits })
   }
   const cats = more.spend && SPEND_KEYS.some(([k]) => more.spend?.[k] !== null) ? more.spend : null
-  const spendBefore = !cats || !entry ? [] : input.tab === 'overview' ? ['foot'] : input.tab === 'agents' ? ['agents', 'shells', 'foot'] : []
+  const spendBefore = !cats || !entry ? [] : input.tab === 'overview' ? ['foot'] : []
   let spent = !spendBefore.length
   // A block opens with the blank row above it, but for the first.
   const blocks: Row[][] = []
@@ -814,6 +901,29 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     keep(lead)
     if (!body.length) continue
     const name = body[0].block
+    if (name === 'spend') spent = true
+    // F2, F5-F8: an overview block that opens a page is one drawing with its › and one target over it all. The cards
+    // carry their own targets; the clash opens nothing, so it has no jump.
+    const jump = client && entry && input.tab === 'overview' && name !== 'summary' ? body.find((r) => r.jump)?.jump : undefined
+    if (jump && entry) {
+      const plain = body.filter((r) => r.segs[1]?.press !== 'fold')
+      let src = ''
+      if (name === 'gate' && more.gate) src = stack(cols, [gateSvg(more.gate, now, cols, lang, GO_PX), linesSvg(plain.slice(1), cols, GO_PX)])
+      else if (name === 'limits') src = limitsSvg(more.context ?? null, more.limits ?? [], now, cols, GO_PX)
+      else if (name === 'spend' && cats) src = spendSvg(cats, cols, lang).source
+      else if (name === 'task') {
+        const [from, to] = routeSpan(plain, entry)
+        src = stack(cols, [linesSvg(plain.slice(0, from), cols, GO_PX), routeSvg(entry, now, cols, lang), linesSvg(plain.slice(to), cols, GO_PX)])
+      } else src = linesSvg(plain, cols, GO_PX)
+      src = src ? whole(src) : ''
+      if (src && src.length < SVG_MAX - 2048) {
+        const id = `jump-${name}`
+        const cells = tall(src)
+        const to = jump === 'gate' ? say(lang, 'svg.gate') : say(lang, 'card.go', { w: say(lang, `tab.${jump}` as Word) })
+        draw(goOver(src, cols, stateOf(more.mark, id, 0)), body, { id, cells, hits: [{ x: 0, y: 0, w: paneW(cols), h: cells * ROW_PX, act: jumpAct(jump, input.id), name: `${altOf([body[0].segs])}。${to}` }] })
+        continue
+      }
+    }
     const spendTop = (total: string): void => {
       parts.push({ source: headSvg({ label: say(lang, 'spend.head'), count: total, ink: WHERE, rail: WHERE, folded: null, flag: false }, cols), alt: `${say(lang, 'spend.head')} ${total}` })
     }
@@ -850,21 +960,8 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const rest = head(body[0], true) ? body.slice(1) : body
     if (name === 'task') {
       // The route rows sit right under the route's fold head, wherever that head is in the block: the main row
-      // (hooks/pane-status.ts mainRow) comes after them. Each holds only station names and ` › `.
-      const route = list(entry.route)
-      const isRoute = (r: Row): boolean => r.segs.length > 1 && r.segs.slice(1).every((seg) => route.includes(seg.text) || seg.text === ' › ')
-      const top = rest.findIndex((r) => r.segs[1]?.press === 'fold' && r.segs[1]?.fold === 'route')
-      let from = top + 1
-      let to = from
-      if (top >= 0) {
-        while (to < rest.length && isRoute(rest[to])) to++
-      } else {
-        // Rows with no route head, as a caller may hand them: the last run of route rows in the block.
-        to = rest.length
-        while (to > 0 && !isRoute(rest[to - 1])) to--
-        from = to
-        while (from > 0 && isRoute(rest[from - 1])) from--
-      }
+      // (hooks/pane-status.ts mainRow) comes after them.
+      const [from, to] = routeSpan(rest, entry)
       for (const r of rest.slice(0, from)) if (!head(r, false)) keep([r])
       draw(routeSvg(entry, now, cols, lang), rest.slice(from, to))
       for (const r of rest.slice(to)) if (!head(r, false)) keep([r])

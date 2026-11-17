@@ -643,7 +643,7 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const tree = await pane('desktop');
     const found = layers(tree);
     // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
-    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'fold-task', 'fold-route', 'cards', 'foot']);
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'jump-task', 'jump-limits', 'cards', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
         // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
@@ -652,12 +652,7 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
         assert.equal(w, 41 * 8);
         for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
     }
-    // The task head folds the task block to itself; the overview's notes card opens the notes tab.
-    const head = found.find((l) => l.client.props.id === 'fold-task').client.props.targets[0];
-    await press(hooks, $, 'fold-task', centre(head));
-    assert.ok(!flatten(await pane('desktop')).some((n) => n.tag === 'Text' && String(n.children.join('')).includes('Pane 視覺化改版')));
-    await press(hooks, $, 'fold-task', centre(head));
-    assert.ok(flatten(await pane('desktop')).some((n) => n.tag === 'Text' && String(n.children.join('')).includes('Pane 視覺化改版')));
+    // The overview's notes card opens the notes tab.
     const cards = found.find((l) => l.client.props.id === 'cards').client.props.targets;
     await press(hooks, $, 'cards', centre(cards.find((t) => t.name.startsWith('筆記'))));
     assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸筆記'));
@@ -698,8 +693,8 @@ test('tabsSvg: the active pill is an outline with an underline and lit bold word
     assert.ok(zh.source.includes('fill="#e4e4e4" font-weight="700">代理<'));
     assert.ok(zh.source.length < SVG_MAX);
     assert.ok(zh.source.includes('height="48"'));
-    for (const word of ['總覽', '代理', '任務', '離開', '筆記', 'TODO']) assert.ok(zh.source.includes('>' + word + '<'), word);
-    assert.match(zh.alt, /^總覽 \/ ▸代理 \/ 任務/);
+    for (const word of ['總覽', '代理', 'Shell', '任務', '筆記', '花費']) assert.ok(zh.source.includes('>' + word + '<'), word);
+    assert.match(zh.alt, /^總覽 \/ ▸代理 \/ Shell \/ 任務/);
     assert.ok(tabsSvg('overview', 41, 'en').source.includes('>Overview<'));
     const both = tabsSvg('agents', 41, 'both');
     assert.ok(both.source.includes('>代理(Agents)<'));
@@ -973,4 +968,75 @@ test('remoteOf: a tick on another directory keeps the first directory cache', as
     const before = r.reads.filter((p) => p === a).length;
     assert.match(await r.tick(), /遠端 ✓/);
     assert.equal(r.reads.filter((p) => p === a).length, before, 'the first directory was read again');
+});
+
+test('§1: six pills stay on one row uncut at 41 cells; short of room the counted pills drop their icon first, then every pill does', async () => {
+    const { tabsSvg } = await load('pane-svg');
+    const icons = (s) => s.split('scale(0.5)').length - 1;
+    const plain = tabsSvg('overview', 41, 'zh');
+    assert.equal(plain.rows, 3);
+    assert.equal(icons(plain.source), 6);
+    assert.equal(icons(tabsSvg('overview', 41, 'zh', undefined, { agents: '4' }).source), 5);
+    for (const counts of [{ agents: '4', shell: '1', tasks: '2/5' }, { agents: '362', shell: '12', tasks: '23/23' }]) {
+        const got = tabsSvg('overview', 41, 'zh', undefined, counts);
+        assert.equal(got.rows, 3, JSON.stringify(counts));
+        assert.equal(icons(got.source), 0);
+        for (const h of got.hits) {
+            assert.ok(h.x >= 2.99 && h.x + h.w <= 41 * 8 - 2.99, JSON.stringify(h));
+            assert.ok(words(got.source).includes(h.name), 'a label was cut: ' + h.name);
+        }
+    }
+});
+
+test('tabCounts: the agents running less the stalled, the shells running, the plan done of all; nothing where it is 0', async () => {
+    const { tabCounts } = await load('pane-svg');
+    const a = (id, end, stalled = false, kids = []) => ({ id, title: id, type: 't', model: 'm', effort: 'e', at: NOW, end, tokens: null, kids, stalled });
+    const agents = [a('r', null, false, [a('k1', null, true), a('k2', NOW)]), a('g', null)];
+    const shells = [{ id: 's1', command: 'npm test', at: NOW, end: null, code: null }, { id: 's2', command: 'x', at: NOW, end: NOW, code: 1 }];
+    const base = { id: 'x', entry, others: [], cols: 41, room: 32, now: NOW };
+    assert.deepEqual(tabCounts(Object.assign({}, base, { agents, shells, plan: planOf(5, 2) })), { agents: '2', shell: '1', tasks: '2/5' });
+    assert.deepEqual(tabCounts(Object.assign({}, base, { plan: null })), {});
+});
+
+test('F2, F5-F8: an overview block with a jump is one drawing with its › and one target, a tab or the gate page; the clash has none', async () => {
+    const { paneParts } = await load('pane-svg');
+    const rail = { text: '▌' };
+    const r = (block, text, jump) => Object.assign({ block, segs: [rail, { text }] }, jump ? { jump } : {});
+    const gap = (block) => ({ block, segs: [] });
+    const stations = ['survey', 'design', 'plan', 'build', 'verify', 'land'].flatMap((s, i) => (i ? [{ text: ' › ' }, { text: s }] : [{ text: s }]));
+    const rows = [r('gate', 'gate 在等', 'gate'), r('gate', '帶這 21 條進 plan？', 'gate'), gap('clash'), r('clash', '⚑ lib/x.js'),
+        gap('away'), r('away', '離開中 12 分', 'tasks'), gap('task'), r('task', 'TODO 全表盤點', 'tasks'), { block: 'task', segs: [rail, ...stations], jump: 'tasks' }];
+    const input = { id: 'abc', entry, others: [], plan: null, cols: 41, room: 32, now: NOW, tab: 'overview' };
+    const parts = paneParts(input, rows, { client: true, gate: { until: NOW + 40000, at: NOW - 20000 } });
+    const by = (id) => parts.find((p) => p.id === id);
+    assert.deepEqual(by('jump-gate').hits[0].act, { press: 'station', to: '#/s/abc/gate' });
+    assert.deepEqual(by('jump-away').hits[0].act, { press: 'tab', tab: 'tasks' });
+    assert.deepEqual(by('jump-task').hits[0].act, { press: 'tab', tab: 'tasks' });
+    assert.ok(by('jump-task').source.includes('class="stop"'), 'the task block draws no route');
+    for (const id of ['jump-gate', 'jump-away', 'jump-task']) {
+        const p = by(id);
+        const h = Number(/height="([\d.]+)"/.exec(p.source)[1]);
+        assert.equal(h, p.cells * 16, id);
+        assert.deepEqual([p.hits[0].x, p.hits[0].y, p.hits[0].w, p.hits[0].h], [0, 0, 328, h], id);
+        assert.ok(p.source.includes('<polyline points="318,'), id + ' draws no ›');
+    }
+    assert.ok(!parts.some((p) => p.id === 'jump-clash'));
+});
+
+test('F5-F8 on the engine: a press on a jumping block opens the tab it names; the overview with the clash and a plan fits 32 rows unscrolled', async () => {
+    const { pane, hooks, $ } = await drawn({ client: true });
+    const tree = await pane('desktop');
+    const tallOf = (n) => (n.tag === 'Box' && n.props.height ? n.props.height : n.tag === 'Svg' ? Math.ceil(Number(/height="([\d.]+)"/.exec(n.props.source)[1]) / 16) : 1);
+    // 33 until the foot is one status bar (P2 task 2 brings it to 32).
+    assert.ok(kids(tree).reduce((n, c) => n + tallOf(c), 0) <= 33,kids(tree).map(tallOf).join(','));
+    const jumps = layers(tree).filter((l) => l.client.props.id.startsWith('jump-') && /前往/.test(l.client.props.targets[0].name));
+    assert.ok(jumps.length >= 2, layers(tree).map((l) => l.client.props.id).join(','));
+    for (const l of jumps) {
+        const t = l.client.props.targets[0];
+        await press(hooks, $, l.client.props.id, { x: t.x + Math.floor(t.w / 2), y: t.y });
+        assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸' + /前往(.+)$/.exec(t.name)[1]), t.name);
+        await hooks['ui.message']($, { data: { id: 'tabs', at: 0 } }, async () => 'next');
+        // The next press needs the overview's layers drawn again: a press reads the hits of the last drawing.
+        await pane('desktop');
+    }
 });
