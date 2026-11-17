@@ -1,0 +1,72 @@
+/* station-ui/src/components/Weekly.css — 週報頁（mockup-F8.html :324-392 的 F8 段）。只定義 sd-wk 開頭的 class；
+   顏色只取 token，間距 4/8/16/24/32/48。 */
+.sd-wk { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; grid-template-areas: "head head" "doc rail"; gap: 24px 32px; align-items: start; max-inline-size: 88rem; }
+@media (max-width: 1100px) { .sd-wk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "doc" "rail"; } }
+.sd-wk-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 48px; min-inline-size: 0; }
+.sd-wk-title { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.sd-wk-copy { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; max-inline-size: 32rem; }
+.sd-wk-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sd-wk-cmd code { font-family: var(--font-mono); font-size: 13px; line-height: 32px; padding-inline: 8px; border-radius: 6px; background: var(--muted); color: var(--foreground); }
+.sd-wk-said { font-size: 12px; color: var(--muted-foreground); }
+.sd-wk-said[data-ok] { color: var(--sd-ok); }
+.sd-wk-hint { margin: 0; font-size: 12px; line-height: 1.7; max-inline-size: 60ch; }
+
+.sd-wk-doc { grid-area: doc; display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.sd-wk-doc-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+.sd-wk-doc-title { display: flex; flex-direction: column; gap: 4px; flex: 1; min-inline-size: 0; }
+.sd-wk-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; line-height: 1.5; }
+.sd-wk-meta > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.sd-wk-doc-act { display: flex; gap: 8px; flex-shrink: 0; }
+.sd-wk-frame { display: block; inline-size: 100%; block-size: max(32rem, calc(100dvh - var(--sd-head-h, 56px) - 12rem)); border: 1px solid var(--border); border-radius: 10px; background: var(--background); box-sizing: border-box; }
+.sd-wk-new { display: inline-block; margin-inline-end: 8px; padding-inline: 4px; border-radius: 4px; background: var(--foreground); color: var(--background); font-size: 12px; line-height: 20px; }
+
+.sd-wk-rail { grid-area: rail; display: flex; flex-direction: column; gap: 48px; min-inline-size: 0; }
+.sd-wk-sec { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.sd-wk-sec-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.sd-wk-lead { margin: 0; font-size: 12px; line-height: 1.7; }
+.sd-wk-empty { margin: 0; color: var(--muted-foreground); line-height: 1.7; max-inline-size: 65ch; }
+
+.sd-wk-form { display: flex; flex-direction: column; gap: 24px; }
+.sd-wk-q { display: flex; flex-direction: column; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--border); min-inline-size: 0; }
+.sd-wk-q-who { margin: 0; display: flex; min-inline-size: 0; }
+.sd-wk-q-text { margin: 0; font-weight: 500; line-height: 1.7; overflow-wrap: anywhere; }
+.sd-wk-label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); line-height: 1.5; }
+.sd-wk-area { display: block; inline-size: 100%; box-sizing: border-box; field-sizing: content; min-block-size: 4.5rem; max-block-size: 16rem; resize: vertical; padding: 8px; border: 1px solid var(--input); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; transition: border-color 150ms ease-out; }
+.sd-wk-area::placeholder { color: var(--muted-foreground); }
+.sd-wk-area:hover { border-color: var(--muted-foreground); }
+.sd-wk-area[aria-invalid="true"] { border-color: var(--destructive); }
+.sd-wk-area:disabled { opacity: 0.55; cursor: not-allowed; }
+.sd-wk-area[aria-busy="true"] { cursor: progress; }
+.sd-wk-st { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.sd-wk-st[data-st="saved"] { color: var(--sd-ok); }
+.sd-wk-st[data-st="dirty"] { color: var(--foreground); font-weight: 500; }
+.sd-wk-st[data-st="err"] { color: var(--destructive); align-items: flex-start; flex-wrap: nowrap; }
+.sd-wk-st[data-st="err"] svg { margin-block-start: 2px; flex-shrink: 0; }
+.sd-wk-st > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.sd-wk-count { margin-inline-start: auto; color: var(--muted-foreground); font-weight: 400; }
+.sd-wk-count[data-over="true"] { color: var(--destructive); font-weight: 500; }
+.sd-wk-qs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block-start: 16px; border-block-start: 1px solid var(--border); }
+
+.sd-wk-scroll { max-block-size: 30rem; overflow-y: auto; border-block-start: 1px solid var(--border); }
+.sd-wk-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.sd-wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px; border-block-end: 1px solid var(--border); font-size: 13px; line-height: 1.5; transition: background-color 150ms ease-out; }
+.sd-wk-row:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.sd-wk-row:active { background: var(--muted); }
+.sd-wk-row:focus-visible, .sd-wk-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.sd-wk-row[aria-current="page"] { background: var(--muted); }
+.sd-wk-rng { font-weight: 500; white-space: nowrap; }
+.sd-wk-row[aria-current="page"] .sd-wk-rng { font-weight: 600; }
+.sd-wk-days { justify-self: end; white-space: nowrap; font-size: 12px; color: var(--muted-foreground); }
+.sd-wk-figs, .sd-wk-proj { grid-column: 1 / -1; font-size: 12px; color: var(--muted-foreground); }
+.sd-wk-proj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-wk-due { color: var(--foreground); font-weight: 500; }
+.sd-wk-row[aria-current="page"] .sd-wk-days, .sd-wk-row[aria-current="page"] .sd-wk-figs, .sd-wk-row[aria-current="page"] .sd-wk-proj { color: var(--sd-muted-ink); }
+.sd-wk-list-foot { margin: 0; padding-block-start: 8px; }
+
+.sd-wk-sk { display: block; border-radius: 6px; background: var(--muted); max-inline-size: 100%; }
+.sd-wk-sk-frame { display: block; inline-size: 100%; block-size: 240px; border-radius: 10px; background: var(--muted); }
+.sd-wk-err { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid color-mix(in oklch, var(--destructive) 40%, transparent); border-radius: 10px; }
+.sd-wk-err p { margin: 0; overflow-wrap: anywhere; }
+/* The rows are plain links, not buttonVariants (which carries pointer-coarse:h-11), so their 44px is set here. */
+@media (pointer: coarse) { .sd-wk-row { min-block-size: 44px; align-content: center; } }
+@media (prefers-reduced-motion: reduce) { .sd-wk-row, .sd-wk-area { transition-duration: 0ms; } }
