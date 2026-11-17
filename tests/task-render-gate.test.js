@@ -8,8 +8,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
+const { answerGate } = require('./gate-answered.js');
 const { A, CONF, run, atBuild, gitIn, pageRepo, commitFile, startAt } = require('./task-render-gate-shared.js');
 
 test('leaving build with no plan, a claimed page with no render verdict is refused, naming both ways through', () => {
@@ -149,4 +151,44 @@ test('a page committed before the task started and not touched since is not refu
     startAt(dir);
     const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
     assert.equal(code, 0, out);
+});
+
+// A session opened inside a `.claude/worktrees/<name>` checkout records no
+// worktree of its own, so the log and status were read in the main tree, which
+// holds other sessions' page commits.
+function runIn(root, cwd, args) {
+    answerGate(root, args);
+    const cfg = path.join(root, 'cfg');
+    try {
+        return { out: execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'task.js'), ...args, '--root', root, '--claude-dir', cfg],
+            { cwd, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg }) }), code: 0 };
+    } catch (e) {
+        return { out: String(e.stdout || ''), code: e.status };
+    }
+}
+
+function inWorktree() {
+    const dir = pageRepo();
+    commitFile(dir, 'base.txt');
+    gitIn(dir, ['add', '-A']);
+    gitIn(dir, ['commit', '-qm', 'base']);
+    const wt = path.join(dir, '.claude', 'worktrees', 'nice-x');
+    gitIn(dir, ['worktree', 'add', '-q', '--detach', wt]);
+    startAt(dir);
+    return { dir, wt };
+}
+
+test('a session in a .claude/worktrees checkout is not refused for the main tree\'s page commits @slow', () => {
+    const { dir, wt } = inWorktree();
+    commitFile(dir, 'site/index.html');
+    const { out, code } = runIn(dir, wt, ['stage', 'verify', '--session', A]);
+    assert.equal(code, 0, out);
+});
+
+test('a session in a .claude/worktrees checkout is still refused for its own page change @slow', () => {
+    const { dir, wt } = inWorktree();
+    fs.mkdirSync(path.join(wt, 'site'), { recursive: true });
+    fs.writeFileSync(path.join(wt, 'site', 'index.html'), 'new\n');
+    const { out, code } = runIn(dir, wt, ['stage', 'verify', '--session', A]);
+    assert.equal(code, 1, out);
 });

@@ -1,7 +1,7 @@
 ---
 name: fankeel-plan
 description: The plan stage — decompose an approved design into tasks someone with no context could execute, with constraints generated from the project rather than remembered. Use for the plan stage of a fankeel task, writing an implementation plan, or breaking a spec into tasks before any code is written.
-version: 0.235.0
+version: 0.236.0
 status: current
 last_verified: 2026-11-12
 source_of_truth: lib/stages.js, scripts/map.js, lib/plantasks.js, lib/planindex.js, scripts/ledger.js
@@ -83,24 +83,21 @@ another row names inside it. A group over either cap is cut again along the
 spec's numbered sections; the number of groups has no cap.
 
 `node <plugin>/scripts/ledger.js --plan <index> lint` checks the written
-group plans, one line each: `group <g>: <n> tasks > 3`;
-`group <g>: est. <n> lines > 800` (the row's number or the fence lines,
-whichever is larger); `<path>: owned by <g1> and <g2>`;
+group plans: `group <g>: <n> tasks > 3`;
+`group <g>: est. <n> lines > 800` (the row's number or fence lines, the larger); `<path>: owned by <g1> and <g2>`;
 `group <g>: <name> from group <g2> is not in 共用介面`.
 
 **Each group has its own writer.** The session holding the plan stage writes
-the index — `## 共用介面` first, every interface cell filled: a signature, a
-file format, a command and the line it prints — then
-dispatches one `fankeel:fankeel-planner` per group — no model, its file pins
-opus — in one response. Its prompt is the index path, its row, its spec sections by
-number and the plan path to write; no conclusion crosses between groups
-except through the interface column and the `## 共用介面` table. It returns one line:
-`<plan path> — <n> tasks — lint: <count, all other-group | the ones it could not fix>`.
-A group's lint lists the other groups' promises, and only those lines may
-stay. A writer stopped at the budget cap leaves a `relay-<id>.md`: a fresh
-writer, the same prompt plus that path.
+the index — `## 共用介面` first, every cell filled: a signature, a file
+format, a command and its printed line — then
+dispatches one `fankeel:fankeel-planner` per group (no model; the file pins opus), at most `dispatch.inflight` per batch (8 by default, never above 19), the rest
+as earlier ones return. Its prompt: index path, its row, spec
+sections by number, plan path; nothing crosses except through the interface column and `## 共用介面`. It returns one line:
+`<plan path> — <n> tasks — lint: <count, all other-group | the ones it could not fix>` (+ ` — notes: <path>`: read it).
+A group's lint lists others' promises; only those may stay. A writer
+stopped at the budget cap leaves `relay-<id>.md`: a fresh one, same prompt plus it.
 
-Then one reviewer per group plan, in one response, the index path added to
+Then one reviewer per group plan, batched the same way, the index path added to
 its brief, and `task.js intends` once, on the design — each call replaces the
 last (`setIntends`, `lib/registry.js`). The gate names the index and the sum
 of the tasks; build takes the group plans in the index's build order.

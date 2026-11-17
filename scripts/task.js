@@ -46,7 +46,7 @@ const { handoffPath, readGate, lapsUsed, contextPath, checkoutFor, baseFor } = r
 const { controlRulesFor, rulesLines, SCRIPTS, PLUGIN_MARK, PLUGIN_ROOT, newestPlan, blockSizes, BLOCK_CAP } = require('../lib/render.js');
 const { estimateTokens } = require('./input-check.js');
 const plantasks = require('../lib/plantasks.js');
-const { nearestTargets, pagesReached, renderScope, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');
+const { nearestTargets, pagesReached, renderScope, realPath, renderFileRefusal, verdictRefusal } = require('../lib/shots.js');
 const { rateFor } = require('../lib/prices.js');
 
 const PLUGIN = path.resolve(__dirname, '..');
@@ -911,7 +911,7 @@ function handsLines(root, data) {
 // alone. A given `--render` was checked before this.
 function renderRefusal(root, data, opts, next) {
     const wt = worktreeOf(data);
-    const tree = wt ? path.resolve(root, wt.path) : docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+    const tree = wt ? path.resolve(root, wt.path) : cwdWorktree(root) || docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     // The default 1 MiB overflowed on a large tree, and the overflow read as
     // "git failed", so the page fell back to the claims unseen.
     const { base, git, top, stop } = renderScope(root, tree, { maxBuffer: 256 * 1024 * 1024 });
@@ -948,6 +948,21 @@ function renderRefusal(root, data, opts, next) {
     if (reached.refusal) return reached.refusal;
     if (opts.render !== undefined) return null;
     return verdictRefusal(reached, '`stage ' + next + ' --render <file>`');
+}
+
+// A session opened inside a `.claude/worktrees/<name>` checkout records no
+// worktree, so its commits and edits are in that checkout, not the main tree
+// (which holds other sessions' page commits): the process's own checkout when
+// it is one, else null.
+function cwdWorktree(root) {
+    let top;
+    try {
+        top = execFileSync('git', ['rev-parse', '--show-toplevel'], { windowsHide: true, cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch (e) {
+        return null;
+    }
+    const rel = top && relPath(realPath(root), realPath(top));
+    return rel && /^\.claude\/worktrees\/[^/]+$/.test(rel) ? top : null;
 }
 
 // A file in a `.fankeel/worktrees/<id8>/` or `.claude/worktrees/agent-<hex>/`

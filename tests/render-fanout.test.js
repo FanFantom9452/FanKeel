@@ -67,7 +67,7 @@ test('on, survey, verify and audit stage agents pipe their fan-out to fanout.js 
         assert.ok(on.includes('`Workflow returned:`'), stage);
         assert.ok(on.includes(AGENT_TAIL), stage + ': a fixer or a single dispatch still goes by Agent');
     }
-    assert.ok(brief('survey', BRAIN, { 'dispatch.workflow': true, 'dispatch.inflight': 'unlimited' }).includes(command('survey', 'unlimited')));
+    assert.ok(brief('survey', BRAIN, { 'dispatch.workflow': true, 'dispatch.inflight': 'unlimited' }).includes(command('survey', 19)));
     const build = brief('build', BRAIN, { 'dispatch.workflow': true });
     assert.ok(!build.includes('scripts/fanout.js'));
     assert.ok(build.includes('  - You cannot run Workflow. Dispatch '));

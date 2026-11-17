@@ -39,7 +39,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `class.default` | 起任務沒指定類別時的預設（spike／bounded／architectural） | `spike`、`bounded`、`architectural` | 不設 |
 | `guard` | 別的 session 佔了檔案時：ask 問、deny 擋、off 只警告 | `ask`、`deny`、`off`；內建 `ask` | `ask` |
 | `dispatch.floor` | 派給實作者與 reader 的最低模型；architectural 類的任務自動抬到至少 `opus`、effort `high` | `sonnet`、`opus`、`fable`、`haiku`；內建 `sonnet` | 不設，維持內建 |
-| `dispatch.inflight` | 同一回應最多同時派幾個 Agent，超過就先問；擋的是 API 用量、主對話 context 與共用 checkout 的檔案衝突，不是 CPU | 1 到 20 的整數，或 `unlimited`（不設上限）；內建 `8` | 不設，維持內建 |
+| `dispatch.inflight` | 同一回應最多同時派幾個 Agent，超過就先問；擋的是 API 用量、主對話 context 與共用 checkout 的檔案衝突，不是 CPU | 1 到 20 的整數，或 `unlimited`（平台上限減一，預設 19）；內建 `8` | 不設，維持內建 |
 | `dispatch.workflow` | 打開時，survey、verify、audit 的站 agent 與判官把 reader 扇出寫成一支 Workflow script 交主對話跑，同時數照 dispatch.inflight 分批；design 第一張之後的 mockup 由主對話自己寫、自己開；false 照舊用 Agent 一次派 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `judge.model` | 判官（/fankeel-ask）用哪個模型 | `sonnet`、`opus`、`fable`、`haiku`；內建 `fable` | 不設，維持內建 |
 | `design.mockup` | 有前端的專案，design 站先做頁面時用哪個模型；auto 前端工作不問就畫、畫完開頁面；false 不做 | `false`、`auto`、`sonnet`、`opus`、`fable`；內建 `false` | 不設，維持內建 |

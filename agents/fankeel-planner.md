@@ -33,11 +33,13 @@ and fix what it names inside your group.
 Your row's `owns` cell is the whole list of paths you may put under
 `Modify:`, `Test:` or `Delete:`; every other path is `Read:`. A name you take from
 another group is one the index's `## 共用介面` table lists — when you need
-one it does not, say so in your return rather than inventing it. A group
+one it does not, write that to `<plan>-notes.md` beside the plan file rather
+than inventing it. A group
 is at most 3 tasks and 800 lines of code in its fences (`TASK_CAP`,
-`LINE_CAP`, `lib/planindex.js`); one that will not fit says so in the
-return, not in a fourth task.
+`LINE_CAP`, `lib/planindex.js`); one that will not fit says why in the same
+notes file, not in a fourth task.
 
 ## Return
 
 One line: `<plan path> — <n> tasks — lint: <count, all other-group | the ones you could not fix>`.
+When you wrote a notes file, append ` — notes: <path>` to that line.

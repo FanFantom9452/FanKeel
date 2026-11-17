@@ -225,7 +225,7 @@ test('as a hook, the limit is the project profile dispatch.inflight; a bad value
     assert.match(run('x', 9, 9), /dispatch\.inflight \(8\)/);
 });
 
-test('with dispatch.inflight unlimited no call is asked, however many are in the response', () => {
+test('with dispatch.inflight unlimited the limit is the platform cap minus one, so call 25 is asked', () => {
     const dir = tmp('fankeel-dispatch-gate-');
     fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
     fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'dispatch.inflight': 'unlimited' }));
@@ -233,8 +233,8 @@ test('with dispatch.inflight unlimited no call is asked, however many are in the
     const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify(payload(transcript(dir, entries), 'toolu_25')), encoding: 'utf8',
         env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
     assert.equal(r.status, 0);
-    assert.equal(r.stdout, '');
-    assert.equal(decideAt(payload(transcript(dir, entries), 'toolu_25'), { data: null, evidenceRoot: path.join(dir, 'none'), limit: Infinity }), null);
+    assert.match(r.stdout, /Agent call 25 in one response, past dispatch\.inflight \(19\)/);
+    assert.equal(decideAt(payload(transcript(dir, entries), 'toolu_19'), { data: null, evidenceRoot: path.join(dir, 'none'), limit: 19 }), null);
 });
 
 test('with neither spend nor a bench report the reason says there is no figure', () => {
