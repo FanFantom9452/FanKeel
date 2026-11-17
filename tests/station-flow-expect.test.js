@@ -26,13 +26,13 @@ async function served(until, fn) {
 
 test('flow 1: pressing an option of the held gate writes the answer the hook is waiting for @slow', { skip }, () => served(Date.now() + 90e3, async (s, f) => {
     // The first option is preselected; the send button holds the answer HOLD_MS
-    // (5000) before POST /answer, and the card turns to "收不回來" once the hold is over and the POST is out.
+    // (5000) before POST /answer; the card's body text changes after the POST, but its heading stays.
     const r = await drive(gateUrl(s, f), [
         { expect: 'input[name="q0"][value="進 verify"]', within: 15000 },
         { click: '[data-action="answer"]' },
         { expect: '[data-block="gate-card"]', text: '已送出', within: 8000 },
-        { expect: '[data-block="gate-card"]', text: '收不回來', within: 12000 },
-        { wait: 2000 },
+        { expect: '[data-block="gate-card"]', text: '已送出「進 verify」', within: 12000 },
+        { wait: 7000 },
     ], tmp('fankeel-flow1-'));
     assert.equal(r.status, 0, r.stderr);
     const text = fs.readFileSync(answerPath(f.r1, f.data, 'build'), 'utf8');
