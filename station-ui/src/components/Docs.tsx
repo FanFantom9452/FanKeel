@@ -399,7 +399,7 @@ export function Docs({ data, route, go }: PageProps) {
   return (
     <div data-block="docs-page" className="dk">
       <header data-block="docs-head" className="dk-head">
-        <div><h1 className="text-xl font-semibold">文件</h1><p className="dk-muted">搜 {num(cards(data).length)} 個專案的 reference、guide、decision 內文；archive、plan、report 不搜。</p></div>
+        <div><h1 className="text-xl font-semibold">文件</h1><p className="dk-muted">搜{health ? ' ' + num(rows.length) + ' 個專案' : '全部專案'}的 reference、guide、decision 內文；archive、plan、report 不搜。</p></div>
         <form role="search" aria-label="搜尋文件" className="dk-find" onSubmit={(e) => e.preventDefault()}>
           <label htmlFor="dk-q" className="text-sm font-medium">搜尋文件內文</label>
           <div className="dk-box"><Search className="size-4" aria-hidden />
