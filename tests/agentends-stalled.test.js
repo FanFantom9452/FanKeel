@@ -2,13 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const mkTmp = require('./tmp.js');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ends = require('../lib/agentends.js');
 
 const NOW = Date.parse('2026-11-18T00:00:00.000Z');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fk-agentends-'));
+const tmp = () => mkTmp('fk-agentends-');
 
 // docs/90-agent/todo/pane-26.md: KEEP = 200 pushed the oldest of 362 stops out, and they read as running again.
 test('362 stops are all kept: none is pushed out and read as running again', () => {

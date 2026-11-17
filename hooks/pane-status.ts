@@ -672,7 +672,7 @@ function gateBlock(gateAt: number | null | undefined, inner: number, now: number
 }
 
 // F12: the away block as the overview draws it, one row — how long, then how many gates passed, stops wait and
-// stuck runs are unseen, a count left out at 0. The Away tab and the terminal keep awayBlock's three rows.
+// stuck runs are unseen, a count left out at 0. The terminal keeps awayBlock's three rows.
 function awayBrief(entry: Entry, inner: number, now: number, lang?: Lang): Row[] {
   const since = awaySince(entry)
   if (since === undefined) return []
@@ -753,7 +753,7 @@ export function statusRows(input: StatusInput): Row[] {
   if (gate.length) blocks.push(gate)
   const clash = clashBlock(entry, others, inner, now, lang)
   if (clash.length) blocks.push(clash)
-  // The overview has the away block as one brief row; the Away tab and the terminal have it whole.
+  // The overview has the away block as one brief row; the terminal has it whole.
   const away = tab === 'overview' ? awayBrief(entry, inner, now, lang) : awayBlock(entry, inner, now, lang)
   if (away.length) blocks.push(away)
   // F12: ctx, 5h and 7d, which the band drew; the overview and the terminal keep them, the other tabs do not.

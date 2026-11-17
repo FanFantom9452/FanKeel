@@ -387,4 +387,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor, stillOut };
+module.exports = { main, already, questionsLine, lineFor };

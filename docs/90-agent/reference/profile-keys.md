@@ -19,7 +19,7 @@ source_of_truth: lib/profile.js
 | `land.archivePlan` | `lib/stages.js:418`、`lib/stages.js:420` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:733` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
-| `class.default` | `scripts/task.js:633` | `task.js start` 沒給類別時用的類別 | 一致 |
+| `class.default` | `scripts/task.js:1294` | `task.js start` 沒給類別時用的類別 | 一致 |
 | `guard` | `scripts/task.js:700`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
 | `dispatch.floor` | `lib/stages.js:293` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
@@ -58,7 +58,7 @@ source_of_truth: lib/profile.js
 | `ui.lang` | `hooks/pane-lang.ts:266` | 面板語言沒設時的後備 | 一致（只讀機器層） |
 | `pane.lang` | `hooks/pane-lang.ts:264`、`hooks/pane.ts:628` | 桌面側欄面板的語言 | 一致（只讀機器層） |
 | `worktree` | `lib/stages.js:905`、`lib/render.js:778` | 起任務時開不開自己的 worktree | 一致 |
-| `init.skip` | `lib/onboard.js:107` | `task.js start` 印不印 `onboard:` 行 | 一致 |
+| `init.skip` | `lib/onboard.js:10` | `task.js start` 印不印 `onboard:` 行 | 一致 |
 | `sensitive.mode` | `hooks/guard.js:99`、`scripts/commit.js:411` | commit 帶到敏感詞時 warn 或 block | 一致 |
 | `sensitive.review` | `skills/fankeel-build/SKILL.md:431`、`agents/fankeel-reviewer.md:223` | reviewer 多跑 Sensitive lens | 一致：skill 文字讀 `task.js profile show` |
 | `verify.blast` | `scripts/lenses.js:67` | verify 簡報的 Blast radius 段 | 一致 |

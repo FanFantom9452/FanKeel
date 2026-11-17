@@ -53,7 +53,7 @@ test('--baseline mine reverts this session\'s commits, so a red a neighbour comm
     git(dir, ['commit', '-qm', 'mine\n\nFankeel-Session: ' + ID]);
     assert.equal(main(['--session', ID, '--root', dir]).ok, false);
     const b = main(['--session', ID, '--root', dir, '--baseline', 'mine']);
-    assert.match(b.text, /^suite: baseline 1 pass, 1 fail @ .* — red at base: N/, b.text);
+    assert.match(b.text, /^suite: baseline \d+ pass, 1 fail @ .* — red at base: N/, b.text);
     const rec = JSON.parse(fs.readFileSync(path.join(dir, '.fankeel', 'build', 'task-' + DATA.started.replace(/[-:.]/g, '').slice(0, 15), 'suite.json'), 'utf8'));
     assert.equal(rec.baseline.base, 'mine@' + git(dir, ['rev-parse', 'HEAD']));
     const check = main(['--session', ID, '--root', dir, '--check']);

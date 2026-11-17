@@ -404,8 +404,9 @@ flowchart TB
     PreToolUse_3 --> PreToolUse_4["title.js<br/>Agent · Task"]
     PreToolUse_4 --> PreToolUse_5["dispatch-gate.js<br/>Agent · Task"]
     PreToolUse_5 --> PreToolUse_6["relay-cap.js<br/>SendMessage · mcp__ccd_session_mgmt__send_message"]
-    PreToolUse_6 --> PreToolUse_7["wrap-up.js<br/>mcp__ccd_turn__wrap_up"]
-    PreToolUse_7 --> PreToolUse_8["budget.js"]
+    PreToolUse_6 --> PreToolUse_7["wake-gate.js<br/>SendMessage · mcp__ccd_session_mgmt__send_message"]
+    PreToolUse_7 --> PreToolUse_8["wrap-up.js<br/>mcp__ccd_turn__wrap_up"]
+    PreToolUse_8 --> PreToolUse_9["budget.js"]
   end
   subgraph SessionEnd["SessionEnd"]
     SessionEnd_0["leave.js"]
