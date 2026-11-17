@@ -72,9 +72,9 @@ function Row({ s, kind, first, c }: { s: LiveSession; kind: Kind; first: boolean
           </div>
         </td>
         <td className="lv-c-stage" data-cell="stage"><Route s={s} gate={kind === 'wait'} /></td>
-        <td className="text-end tabular-nums" data-cell="since">{Number.isFinite(since) ? <>{dur(c.now - since)}<span className="lv-sub">{stamp(since, c.now)} {kind === 'wait' ? '起' : '開始'}</span></> : <Missing />}</td>
-        <td className="text-end tabular-nums">{ago(lastOf(s), c.now)}</td>
-        <td className="text-end tabular-nums"><Cost s={s} /></td>
+        <td className="text-end tabular-nums" data-cell="since" data-label={kind === 'wait' ? '已等' : '經過'}>{Number.isFinite(since) ? <>{dur(c.now - since)}<span className="lv-sub">{stamp(since, c.now)} {kind === 'wait' ? '起' : '開始'}</span></> : <Missing />}</td>
+        <td className="text-end tabular-nums" data-label="最後動靜">{ago(lastOf(s), c.now)}</td>
+        <td className="text-end tabular-nums" data-label="花費"><Cost s={s} /></td>
         <td className="lv-c-act">{c.act(s, kind, first)}</td>
       </tr>
       {c.after(s, kind)}
@@ -151,7 +151,7 @@ function Fold({ un, kind, c }: { un: LiveSession[]; kind: Kind; c: Ctx }) {
             <p className="lv-meta">{projects.size === 1 ? <span dir="auto" className="rounded-sm bg-muted px-2">{un[0].project}</span> : <span>{projects.size} 個專案</span>}<span>沒有任務名的 session，多半是 eval 或沒打 /fankeel 就結束的</span></p>
           </td>
           <td className="lv-c-stage"><span className="lv-init">多半在初始化中</span></td><td />
-          <td className="text-end tabular-nums">{ago(lastOf(un[0]), c.now)}</td><td className="text-end tabular-nums">{usdText(sum)}<span className="lv-sub">合計</span></td><td />
+          <td className="text-end tabular-nums" data-label="最後動靜">{ago(lastOf(un[0]), c.now)}</td><td className="text-end tabular-nums" data-label="花費">{usdText(sum)}<span className="lv-sub">合計</span></td><td />
         </tr></tbody>
       <tbody id={'un-' + kind} className="lv-fold-rows" hidden={!open}>{un.map((s) => <Row key={s.id} s={s} kind={kind} first={false} c={c} />)}</tbody>
     </>
@@ -164,7 +164,7 @@ function Table({ list, kind, c }: { list: LiveSession[]; kind: Kind; c: Ctx }) {
   return (
     <>
       <div className="sd-scroll">
-        <table className="lv-table w-full text-sm">
+        <table className="lv-table lv-stack w-full text-sm">
           <caption className="sr-only">{TITLE[kind]}，依最後動靜排</caption>
           <colgroup><col /><col className="lv-col-stage" /><col className="lv-col-time" /><col className="lv-col-time" /><col className="lv-col-cost" /><col className="lv-col-act" /></colgroup>
           <thead><tr><th scope="col">任務</th><th scope="col">stage</th><th scope="col" className="text-end">{kind === 'wait' ? '已等' : '經過'}</th>
