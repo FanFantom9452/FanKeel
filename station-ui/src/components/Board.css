@@ -1,0 +1,71 @@
+/* station-ui/src/components/Board.css — 白板窗格（mockup-F11 的 gp-board 樣式，改用 bd- 前綴，免得跟 GatePage.css 撞名）。 */
+.bd { --bd-paper: oklch(0.985 0 0); --bd-sheet: var(--bd-paper); --bd-warn: oklch(0.58 0.12 75); display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.dark .bd { --bd-warn: oklch(0.8 0.1 80); --bd-sheet: oklch(0.905 0 0); }
+.bd-head, .bd-viewbar, .bd-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-inline-size: 0; }
+.bd-h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.bd-file, .bd-muted, .bd-keys, .bd-counts, .bd-crumb-sep, .bd-lg-d, .bd-lg-chip { color: var(--muted-foreground); }
+.bd-file, .bd-keys, .bd-counts, .bd-edit, .bd-lg-d { font-size: 12px; }
+.bd-file { min-inline-size: 0; overflow-wrap: anywhere; }
+.bd-edit { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; color: var(--muted-foreground); white-space: nowrap; }
+.bd-edit[data-on] { color: var(--foreground); font-weight: 500; }
+.bd-edit svg { inline-size: 14px; block-size: 14px; }
+.bd-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 4px; border-block: 1px solid var(--border); }
+.bd-tool, .bd-mi { font-weight: 400; }
+.bd-tool[aria-pressed="true"] { background: var(--muted); color: var(--foreground); font-weight: 600; box-shadow: inset 0 0 0 1px var(--foreground); }
+.bd-n { border-radius: 999px; background: var(--primary); color: var(--primary-foreground); padding-inline: 4px; min-inline-size: 20px; font-size: 12px; line-height: 20px; text-align: center; }
+.bd-more { position: relative; }
+.bd-menu { position: absolute; inset-block-start: calc(100% + 4px); inset-inline-start: 0; z-index: 20; display: flex; flex-direction: column; min-inline-size: 14rem; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 24px oklch(0 0 0 / 0.18); }
+.bd-sub { inset-block-start: 0; inset-inline-start: calc(100% + 4px); }
+.bd-mi { justify-content: flex-start; }
+.bd-mi > svg:last-child:not(:first-child) { margin-inline-start: auto; }
+.bd-select, .bd-editor input { block-size: 32px; max-inline-size: 14rem; padding-inline: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; }
+.bd-editor input { inline-size: min(20rem, 100%); max-inline-size: none; }
+.bd-hint-row, .bd-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-block-size: 32px; font-size: 13px; }
+.bd-hint { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.bd-hint b, .bd-counts b, .bd-check b, .bd-sum b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bd-err { margin: 0; font-size: 13px; color: var(--destructive); }
+.bd-crumbs { flex: 1; font-size: 13px; }
+.bd-crumb-list, .bd-crumb-list li { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.bd-crumb-sep { inline-size: 12px; block-size: 12px; }
+.bd-crumb { min-block-size: 24px; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.bd-here { font-weight: 600; }
+.bd-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; min-inline-size: 0; }
+.bd-vtitle { max-inline-size: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-zoom { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.bd-pct { min-inline-size: 56px; font-variant-numeric: tabular-nums; }
+/* 畫布：Chartroom 的顏色寫在節點上，兩種主題都畫在淺色紙上；深色下內縮 16px，框底約 #e1e1e1 */
+.bd-view { position: relative; block-size: clamp(360px, 62vh, 600px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bd-paper); outline: none; touch-action: none; }
+.dark .bd-view { background: var(--muted); }
+.bd-view:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring); }
+.bd-canvas { position: absolute; inset: 0; background: var(--bd-sheet); cursor: grab; }
+.dark .bd-canvas { inset: 16px; box-shadow: 0 0 0 1px var(--border); }
+.bd-canvas > svg { display: block; inline-size: 100%; block-size: 100%; }
+.dark .bd-canvas > svg { filter: brightness(0.9); }
+.bd-view[data-tool="select"] [data-type="node"] { cursor: move; } .bd-view[data-tool="add-node"] .bd-canvas { cursor: crosshair; }
+.bd-view[data-tool="add-edge"] [data-type="node"], .bd-view[data-tool="mark"] [data-type="node"], .bd-canvas [data-badge] { cursor: pointer; }
+.bd-canvas [data-type="node"]:hover .cr-shape { stroke-width: 2; }
+.bd-canvas [data-bd-on] .cr-shape { stroke: oklch(0.25 0 0); stroke-width: 2.5; }
+.bd-check { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; }
+.bd-check[data-ok] { color: var(--muted-foreground); }
+.bd-check[data-ok] svg { color: var(--sd-ok, oklch(0.6 0.12 155)); }
+.bd-check-h { margin: 0; display: flex; align-items: center; gap: 8px; } .bd-check-h svg { color: var(--bd-warn); flex-shrink: 0; }
+.bd-probs { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.bd-probs li { display: grid; grid-template-columns: minmax(12rem, auto) minmax(0, 1fr); gap: 4px 16px; padding-block: 8px; border-block-end: 1px solid var(--border); }
+.bd-prob-m { min-inline-size: 0; overflow-wrap: anywhere; max-inline-size: 72ch; }
+.bd-sum { display: flex; align-items: center; gap: 8px; min-block-size: 32px; font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
+.bd-sum::-webkit-details-marker { display: none; } .bd-sum-chev { transition: transform 150ms ease-out; flex-shrink: 0; }
+details[open] > .bd-sum .bd-sum-chev { transform: rotate(90deg); }
+.bd-lg { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 8px 24px; }
+.bd-lg li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "c n k" "c d d"; column-gap: 8px; font-size: 13px; line-height: 1.7; }
+.bd-lg-chip { grid-area: c; inline-size: 24px; block-size: 24px; } .bd-lg-name { grid-area: n; min-inline-size: 0; } .bd-lg-n { grid-area: k; font-weight: 600; } .bd-lg-d { grid-area: d; }
+.bd-lg-zero .bd-lg-name, .bd-lg-zero .bd-lg-n { color: var(--muted-foreground); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .bd-sum-chev { transition: none; } }
+/* 412px 寬時 14rem 的選單從最後一顆按鈕往右開會出畫面：改成掛在整條工具列下、左右貼齊，子選單攤在選單裡。 */
+@media (max-width: 520px) {
+  .bd-toolbar { position: relative; }
+  .bd-more { position: static; }
+  .bd-menu { inset-inline: 0; min-inline-size: 0; }
+  .bd-sub { position: static; padding: 0; padding-inline-start: 16px; border: 0; box-shadow: none; }
+}
+/* 這幾個是一般元素，沒有 buttonVariants 的 pointer-coarse:h-11，44px 在這裡給（同 Live.css）。 */
+@media (pointer: coarse) { .bd-crumb, .bd-select, .bd-editor input, .bd-sum { min-block-size: 44px; } }
