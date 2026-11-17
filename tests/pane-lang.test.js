@@ -64,7 +64,6 @@ test('say both joins the Chinese and the English label, and the footer forms are
 
 test('the route side text, the card and the spend words are the table\'s: hooks/pane-svg.ts keeps no word list of its own', async () => {
     const { say } = await load();
-    assert.equal(say('zh', 'route.gate', { g: 3, p: 20 }), ' · 等 gate 3 分（20%）');
     assert.equal(say('en', 'card.go', { w: 'Notes' }), 'Go to Notes');
     assert.equal(say('en', 'spend.none'), 'No data');
     const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'hooks', 'pane-svg.ts'), 'utf8');

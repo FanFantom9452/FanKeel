@@ -429,7 +429,7 @@ test('paneParts on a folded route draws no ring, only its head, and keeps the ma
     const rows = statusRows(input);
     for (const client of [false, true]) {
         const parts = paneParts(input, rows, { client });
-        assert.ok(!parts.some((p) => 'source' in p && /ro-still/.test(p.source)), `client ${client}: a folded route drew its ring`);
+        assert.ok(!parts.some((p) => 'source' in p && p.source.includes('class="stop"')), `client ${client}: a folded route drew its timeline`);
         const kept = parts.filter((p) => 'rows' in p).flatMap((p) => p.rows).map((r) => r.segs.map((seg) => seg.text).join(''));
         const head = client ? parts.findIndex((p) => p.id === 'fold-route') : -1;
         if (client) assert.ok(head >= 0 && 'source' in parts[head], 'client true: no route head Svg');
