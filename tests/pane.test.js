@@ -92,7 +92,7 @@ const paneLines = (tree) => tree.children.map((row) => texts(row).join(''));
 const paneText = async (hooks, $) => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 120 } })).join('\n');
 // F12: the terminal Pane carries the band's ctx row and its 遠端 mark now; the tests that pin the other rows read them without.
 const sansBand = (lines) => {
-    const out = lines.filter((l) => l !== ' 遠端 ✗');
+    const out = lines.filter((l) => l !== ' 遠端 ✗' && l !== ' 遠端 不明');
     const at = out.findIndex((l) => l.startsWith('▌ctx '));
     return at < 0 ? out : [...out.slice(0, at), ...out.slice(at + 2)];
 };
@@ -875,18 +875,17 @@ test('Remote Control: the session file whose sessionId is this session, bridgeSe
     assert.match(other.lines[0], /遠端 ✗/);
 });
 
-test('Remote Control: null, absent, empty, a file that does not parse and no sessions directory read as not connected, 遠端 ✗, and do not throw', async () => {
+test('Remote Control: bridgeSessionId null, absent or empty is not connected, 遠端 ✗; a torn file, no file of this session and no sessions directory cannot be told, neither ✓ nor ✗', async () => {
     for (const files of [
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID }) },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: '' }) },
+    ]) assert.match((await remoteWith(files)).lines[0], /遠端 ✗/, JSON.stringify(files));
+    for (const files of [
         { [CLAUDE + '1.json']: '{"sessionId": ' },
+        { [CLAUDE + '1.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br' }) },
         {},
-    ]) {
-        const got = await remoteWith(files);
-        assert.ok(got.lines.length >= 1);
-        assert.match(got.lines[0], /遠端 ✗/);
-    }
+    ]) assert.doesNotMatch((await remoteWith(files)).lines[0], /遠端 [✓✗]/, JSON.stringify(files));
 });
 
 test('Remote Control: the configDir is the registry entry\'s, else HOME/.claude', async () => {
@@ -1099,6 +1098,7 @@ function agentRig(ended) {
     rig.mtimes[SUBS + '/agent-run1.meta.json'] = STARTED + 1000;
     rig.mtimes[SUBS + '/agent-stop1.meta.json'] = STARTED + 2000;
     rig.mtimes[SUBS + '/agent-old1.meta.json'] = STARTED - 5000;
+    rig.mtimes[SUBS + '/agent-run1.jsonl'] = Date.now();
     return rig;
 }
 const drawn = async (hooks, $) => paneLines(await hooks['ui.render']($, { viewport: { columns: 60, rows: 60 } }));
@@ -1117,6 +1117,22 @@ test('the Pane lists this session\'s subagents: the running, the stopped, and no
     assert.ok(stop.endsWith('分'), String(stop));
     assert.ok(!lines.some((l) => l.includes('from before')));
     assert.ok(lines.some((l) => l.includes('1 在跑') && l.includes('1 完成')));
+});
+
+test('停住: agentFiles reads an agent\'s transcript mtime as wrote, so one quiet past STALL_MS is stalled, not running; one with no transcript is never stalled', async () => {
+    const hooks = await wired();
+    const { $, log, store, mtimes } = agentRig();
+    mtimes[SUBS + '/agent-run1.jsonl'] = Date.now() - 11 * 60000;
+    store[SUBS + '/agent-quiet1.meta.json'] = JSON.stringify({ agentType: 'reader', description: 'no transcript yet' });
+    mtimes[SUBS + '/agent-quiet1.meta.json'] = STARTED + 3000;
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const lines = await drawn(hooks, $);
+    const run = lines.find((l) => l.includes('buildi'));
+    const quiet = lines.find((l) => l.includes('no transcript yet'));
+    assert.ok(run && run.includes('停住'), String(run));
+    assert.ok(quiet && quiet.includes('○') && !quiet.includes('停住'), String(quiet));
+    assert.ok(lines.some((l) => l.includes('1 在跑') && l.includes('1 停住')), lines.join('\n'));
 });
 
 test('a Workflow run\'s agents under subagents/workflows/<run>/ are listed under one Workflow row and counted in the totals', async () => {
@@ -1262,7 +1278,7 @@ test('the main row prices the main transcript with the sidechain left out', asyn
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50 · 遠端 ✗'), String(row));
+    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50 · 遠端 不明'), String(row));
 });
 
 test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
@@ -1320,7 +1336,7 @@ test('a main transcript that cannot be read again keeps the label it had and say
         await log.ticks[0].fn();
     }
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('ctx 100k · $0.50 · 遠端 ✗'), String(row));
+    assert.ok(row && row.endsWith('ctx 100k · $0.50 · 遠端 不明'), String(row));
     assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 1, JSON.stringify(log.logs));
 });
 
@@ -1707,6 +1723,64 @@ const DESK = { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows:
 const desktop = ($) => { $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }); };
 const nodes = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(nodes)];
 const layer = (tree, id) => nodes(tree).find((n) => n.tag === 'Client' && n.props.props.id === id);
+test('§4: remoteOf with no config directory to read is null, and the Desktop foot draws 遠端 ?, not ✗', async () => {
+    const hooks = await wired();
+    const { $, log } = fake({ files: entryFile(live) });
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const svg = nodes(await hooks['ui.render']($, DESK)).find((n) => n.tag === 'Svg' && n.props.source.includes('<title>遠端'));
+    assert.ok(svg && svg.props.source.includes('<title>遠端 ?</title>'), svg && svg.props.source);
+});
+
+test('F5: a press on an agent\'s chevron in the Desktop agents tab folds its agents away, and a second press opens them', async () => {
+    const hooks = await wired();
+    const rig = agentRig();
+    rig.store[SUBS + '/agent-kid1.meta.json'] = JSON.stringify({ agentType: 'reader', description: 'kid work', parentAgentId: 'run1' });
+    rig.mtimes[SUBS + '/agent-kid1.meta.json'] = STARTED + 3000;
+    const { $, log } = rig;
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const send = (id, data) => hooks['ui.message']($, { element: 'hit-' + id, data: Object.assign({ id }, data) }, async () => 'next');
+    await hooks['ui.render']($, DESK);
+    await send('tabs', { at: 1 });
+    const kid = async () => nodes(await hooks['ui.render']($, DESK)).some((n) => n.tag === 'Svg' && n.props.alt.includes('kid work'));
+    assert.ok(await kid(), 'the kid is not drawn under its parent');
+    assert.ok(layer(await hooks['ui.render']($, DESK), 'agents'), 'no agents hit layer');
+    await send('agents', { at: 0 });
+    assert.ok(!(await kid()), 'the folded parent still draws its kid');
+    await send('agents', { at: 0 });
+    assert.ok(await kid());
+});
+
+test('§1: the Desktop tab bar carries the counts (tabCounts), and a press on a pill lands on it by hitAt, its width moved by its count', async () => {
+    const hooks = await wired();
+    const { $, log } = fake({ files: entryFile(live) });
+    desktop($);
+    await hooks['session.start']($, {}, async () => ({}));
+    await hooks['tool.call']($, { tool: 'Bash', command: 'npm test' }, async () => ({ result: { backgroundTaskId: 'b1' } }));
+    await log.ticks[0].fn();
+    const bar = async () => nodes(await hooks['ui.render']($, DESK)).find((n) => n.tag === 'Svg' && n.props.alt.includes('總覽'));
+    assert.ok((await bar()).props.alt.includes('Shell 1'), (await bar()).props.alt);
+    const t = layer(await hooks['ui.render']($, DESK), 'tabs').props.props.targets[2];
+    await hooks['ui.message']($, { element: 'hit-tabs', data: { id: 'tabs', x: t.x + Math.floor(t.w / 2), y: t.y } }, async () => 'next');
+    assert.ok((await bar()).props.alt.includes('▸Shell 1'), (await bar()).props.alt);
+});
+
+test('entry-9: an ask entry opens the Pane once with no route drawn; closed, it stays closed, and the task that takes the entry over does not reopen it', async () => {
+    const hooks = await wired();
+    const { $, log, store } = fake({ files: entryFile({ active: true, stage: 'ask', class: 'ask', task: '' }) });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    assert.deepEqual(log.opened.map((p) => p.id), ['fankeel']);
+    assert.ok(!/survey| › /.test(await paneText(hooks, $)));
+    await $.ui.close({ id: 'fankeel' });
+    await log.ticks[0].fn();
+    store[ROOT + '/.fankeel/sessions/' + ID + '.json'] = JSON.stringify(live);
+    await log.ticks[0].fn();
+    assert.equal(log.opened.length, 1);
+});
 test('no two Clients in the Desktop tree share a key, with no task and with a task', async () => {
     for (const files of [{}, entryFile(live)]) {
         const hooks = await wired();
@@ -1789,6 +1863,8 @@ test('the spend block counts a workflow run\'s agent under subagents/workflows/<
     desktop($);
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
+    await hooks['ui.render']($, DESK);
+    await hooks['ui.message']($, { element: 'hit-tabs', data: { id: 'tabs', at: 5 } }, async () => 'next');
     const alts = nodes(await hooks['ui.render']($, DESK)).filter((n) => n.tag === 'Svg').map((n) => n.props.alt);
     const block = alts.find((a) => /^花費 .*：/.test(a));
     assert.ok(block, alts.join('\n'));

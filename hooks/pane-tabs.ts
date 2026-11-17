@@ -1,8 +1,8 @@
 // Surface module of the desktop Pane's hit layers (hooks/pane.ts): a transparent layer over an Svg — the tab pills,
-// a fold head, the count cards, the foot's buttons — that tells hooks/pane.ts ui.message what the pointer does over
+// a fold head, the count cards, an overview block that opens a page (jump-<block>), the agents tree's chevrons, the foot's buttons — that tells hooks/pane.ts ui.message what the pointer does over
 // them, in cells: {id, hover: at} each time the target under it changes (at its index in `targets`, -1 over none or
 // once it leaves), {id, x, y} when the left button goes down (ui.message maps the cell to the target its drawing laid
-// there, pane-svg.ts tabAt, hitAt), and {id, up: true} when a button comes up. Any other button's press posts nothing.
+// there, pane-svg.ts hitAt), and {id, up: true} when a button comes up. Any other button's press posts nothing.
 // `targets` are those targets in cells, each with its name and any shortcut: where the surface hands the layer keys,
 // Tab moves the focus between them, drawn as a line under the focused one, and Enter, Space or a target's shortcut
 // posts {id, at}.

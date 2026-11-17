@@ -1,6 +1,6 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks, TABS, awaySince } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, awaySince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
 import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
@@ -11,7 +11,7 @@ import type { Shell } from './pane-shell.ts'
 import { agentRan, agentStart, agentTree, orderAgents, workflowNode, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
 import type { Ran, Spend, Calls, SpendCats } from './pane-agents.ts'
 import type { AgentFile, AgentNode } from './pane-agents.ts'
-import { paneParts, tabsSvg, tabAt, hitAt, cellsOf } from './pane-svg.ts'
+import { paneParts, tabsSvg, tabCounts, hitAt, cellsOf } from './pane-svg.ts'
 import type { Act, Hit, Mark } from './pane-svg.ts'
 import { say, langAt } from './pane-lang.ts'
 import { limitRow, appendRow, accountOf } from './pane-limits.ts'
@@ -40,7 +40,8 @@ type Seen = {
   limits: Limit[]
   plan: PlanInfo | null
   // Whether Remote Control is connected, from Claude Code's own session file.
-  remote: boolean
+  // Whether Remote Control is connected, from Claude Code's own session file; null where that cannot be read (remoteOf).
+  remote: boolean | null
   // What probeOf read, or null while FANKEEL_PANE_PROBE is unset.
   probe: string | null
   // This task's subagents as a tree, from Claude Code's subagents files (agentsOf).
@@ -72,7 +73,7 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: false, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
 type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
@@ -373,16 +374,16 @@ async function configDirOf($: EngineInterface, entry: Entry): Promise<string> {
 // Whether Remote Control is on for this session: Claude Code writes <configDir>/sessions/<pid>.json with
 // the session's `sessionId`, and a `bridgeSessionId` that is a non-empty string while it is connected
 // (null once switched off, absent if it never was; measured on 2.1.295). The file for this session is
-// found by its sessionId, not by its name. A directory or file that cannot be read counts as not connected.
-async function remoteOf($: EngineInterface, entry: Entry, id: string, cache: Cache, logged: Logged): Promise<boolean> {
+// found by its sessionId, not by its name. null where it cannot be told (design §4): no config directory, no sessions directory, no readable file naming this session, or a read that throws — drawn 不明, never 未連線.
+async function remoteOf($: EngineInterface, entry: Entry, id: string, cache: Cache, logged: Logged): Promise<boolean | null> {
   try {
     const configDir = await configDirOf($, entry)
-    if (!configDir) return false
+    if (!configDir) return null
     const dir = `${configDir}/sessions`
-    if (!(await $.fs.exists(dir))) return false
+    if (!(await $.fs.exists(dir))) return null
     // Several files can name this session (a dead pid leaves its own behind): the newest one is the truth.
     let newest = -Infinity
-    let remote = false
+    let remote: boolean | null = null
     const listed = new Set<string>()
     for (const file of await $.fs.list(dir)) {
       if (!file.name.endsWith('.json')) continue
@@ -402,7 +403,7 @@ async function remoteOf($: EngineInterface, entry: Entry, id: string, cache: Cac
       if (got && got.sessionId === id && file.mtimeMs >= newest) {
         const on = typeof got.bridgeSessionId === 'string' && got.bridgeSessionId !== ''
         // On an equal mtime connected wins, so the answer does not depend on the listing's order.
-        remote = file.mtimeMs === newest ? remote || on : on
+        remote = file.mtimeMs === newest ? remote === true || on : on
         newest = file.mtimeMs
       }
     }
@@ -411,7 +412,7 @@ async function remoteOf($: EngineInterface, entry: Entry, id: string, cache: Cac
     return remote
   } catch (err) {
     logOnce($, logged, 'remote', `fankeel pane: Remote Control state unreadable, ${String(err)}`)
-    return false
+    return null
   }
 }
 
@@ -495,12 +496,15 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
     // A directory's agent-<id>.meta.json files dispatched at or after the task started, each with its prefix and transcript beside it.
     const agentFiles = async (dir: string, list: typeof listed): Promise<AgentFile[]> => {
       const at = new Map(list.map((f) => [f.name, `${f.mtimeMs}:${f.size}`]))
+      const mtime = new Map(list.map((f) => [f.name, f.mtimeMs]))
       const out: AgentFile[] = []
       for (const f of list) {
         const m = /^agent-(.+)\.meta\.json$/.exec(f.name)
         if (!m || f.mtimeMs < started) continue
         const { tokens, started: begun, spend, ran } = await spentAt(`${dir}/agent-${m[1]}.jsonl`, at.get(`agent-${m[1]}.jsonl`))
-        out.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name, dir, at), prefix: await read(`agent-${m[1]}.prefix.json`, dir, at), tokens, started: begun, spend, ran })
+        // wrote: the transcript's mtime, the agent's last report (AgentFile.wrote, P1's stall test); null with no transcript.
+        const wrote = mtime.get(`agent-${m[1]}.jsonl`) ?? null
+        out.push({ id: m[1], at: f.mtimeMs, meta: await read(f.name, dir, at), prefix: await read(`agent-${m[1]}.prefix.json`, dir, at), tokens, started: begun, spend, ran, wrote })
       }
       return out
     }
@@ -529,8 +533,9 @@ async function agentsOf($: EngineInterface, entry: Entry, id: string, root: stri
       for (const [k, v] of Object.entries(ends.ended)) if (typeof v === 'number' && Number.isFinite(v)) ended[k] = v
     }
     logged.agents = ''
-    const groups = runs.map((r) => workflowNode(r.name, agentTree(r.files, ended, started))).filter((n): n is AgentNode => n !== null)
-    return { nodes: orderAgents([...agentTree(files, ended, started), ...groups]), spent }
+    const now = Date.now()
+    const groups = runs.map((r) => workflowNode(r.name, agentTree(r.files, ended, started, now))).filter((n): n is AgentNode => n !== null)
+    return { nodes: orderAgents([...agentTree(files, ended, started, now), ...groups]), spent }
   } catch (err) {
     logOnce($, logged, 'agents', `fankeel pane: agents unreadable, ${String(err)}`)
     return none
@@ -633,7 +638,7 @@ async function pressLang($: EngineInterface, state: State): Promise<void> {
   }
 }
 
-// A press on a drawn target (hooks/pane-svg.ts Act): a tab, a fold, the language, or the station at `to`.
+// A press on a drawn target (hooks/pane-svg.ts Act): a tab, a fold, an agent's fold (F5), the language, or the station at `to`.
 async function pressed($: EngineInterface, state: State, act: Act): Promise<void> {
   if (act.press === 'lang') return pressLang($, state)
   if (act.press === 'station') {
@@ -642,6 +647,7 @@ async function pressed($: EngineInterface, state: State, act: Act): Promise<void
     return
   }
   if (act.press === 'tab') state.tab = act.tab
+  else if (act.press === 'agent') state.collapsed = state.collapsed.includes(act.id) ? state.collapsed.filter((id) => id !== act.id) : [...state.collapsed, act.id]
   else state.folded[act.fold] = !state.folded[act.fold]
   $.ui.invalidate('ui.render')
 }
@@ -753,6 +759,9 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const id = await $.session.id()
   if (!SESSION_ID.test(id)) return blank(id)
   const found = await findEntry($, id)
+  // entry-9: an ask entry (scripts/judge.js open: { active: true, stage: 'ask', class: 'ask', task: '' }) is active —
+  // hooks/compact.ts isActive leaves out only init with no task — so /fankeel-ask with no task opens the Pane as a task
+  // does, once; its stage is on no route, so routeSvg draws nothing. A session already in a task gets no second entry.
   if (!found || !isActive(found.entry)) {
     const init = !!found && found.entry.active === true && found.entry.stage === 'init'
     return { ...blank(id), station: await stationOf($, null, logged), init }
@@ -887,15 +896,15 @@ type State = {
   logged: Logged
   // The blocks folded to their head row: memory only, so a new session starts with every block open.
   folded: Partial<Record<Fold, boolean>>
+  // The agents folded to their own row in the agents tab, by agent id (StatusInput.collapsed): memory only, as `folded` is.
+  collapsed: string[]
   // The background shells the tool.call observer recorded, newest last (hooks/pane-shell.ts remember): memory only.
   shells: Shell[]
   // When shellsOf last read the output files, and the tasks directory once found ('' until then).
   shellAt: number
   tasksDir: string
-  // The desktop Pane's tab, and the width and language its bar was drawn at (the cell a press lands in is mapped against them): memory only.
+  // The desktop Pane's tab: memory only.
   tab: Tab
-  tabCols: number
-  tabLang: Lang
   // The targets of each Client hit layer the last desktop Pane drew, by the layer's id (hooks/pane-svg.ts paneParts).
   hits: Map<string, Hit[]>
   // The target the pointer is over and the one a left press holds down, by hit layer id and index (hooks/pane-tabs.ts
@@ -977,7 +986,7 @@ export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
-    folded: {}, shells: [], shellAt: 0, tasksDir: '', tab: 'overview', tabCols: 0, tabLang: 'zh', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
+    folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1031,8 +1040,8 @@ export const register: Register = (on) => {
 
   // A post from a hit layer (hooks/pane-tabs.ts), the Client keyed `hit-<id>`: {id, hover: at} as the pointer moves
   // onto another target (-1 off them all), {id, x, y} in cells for a left press, {id, up: true} when it is let go,
-  // and {id, at} for the target the keyboard pressed. A press on the tab bar maps its cell to the pill (tabAt), on
-  // any other layer to the target its last drawing laid there (hitAt). Only this plugin's hooks see its posts
+  // and {id, at} for the target the keyboard pressed. A press maps its cell to the target the layer's last drawing
+  // laid there (hitAt), the tab bar's pills included: their widths follow the counts (tabCounts). Only this plugin's hooks see its posts
   // (index.d.ts, Client post): one from a Client that is not that layer's, or naming a layer no drawing laid, goes on
   // untouched. An event with no element is passed as the layer's: the engine always stamps one, the tests' fakes do not.
   on('ui.message', async ($, e, next) => {
@@ -1049,15 +1058,11 @@ export const register: Register = (on) => {
       } else if (d.up === true) remark($, state, 'down', null)
       else if (typeof d.at === 'number') act = hits[d.at]?.act ?? null
       else if (x !== null && y !== null) {
-        let at = -1
-        if (id === 'tabs') at = tabAt(x, y, state.tabCols, state.tabLang) ?? -1
-        else {
-          const t = hitAt(hits, x, y)
-          at = t ? hits.indexOf(t) : -1
-        }
+        const t = hitAt(hits, x, y)
+        const at = t ? hits.indexOf(t) : -1
         if (at >= 0) {
           remark($, state, 'down', { id, at })
-          act = id === 'tabs' ? { press: 'tab', tab: TABS[at] } : hits[at].act
+          act = hits[at].act
         }
       }
       if (act) await pressed($, state, act)
@@ -1083,7 +1088,6 @@ export const register: Register = (on) => {
         if (!bar && got.Svg) logOnce($, state.logged, 'paneClient', 'fankeel pane: tab bar not drawn, the engine has no Client')
       } catch { /* the Svg fall-back below says so */ }
     }
-    state.tabCols = bar ? cols : 0
     const input: StatusInput = {
       id: seen.id,
       entry: seen.entry,
@@ -1098,6 +1102,7 @@ export const register: Register = (on) => {
       shells: seen.shells,
       station: seen.station,
       folded: state.folded,
+      collapsed: state.collapsed,
       todos: seen.todos,
       pkey: seen.pkey,
       lang: seen.lang,
@@ -1140,8 +1145,7 @@ export const register: Register = (on) => {
             h(Svg, { source, alt }),
             h(Box, { position: 'absolute', top: 0, left: 0 }, h(Client, { key: `hit-${id}`, module: './pane-tabs.ts', props: { id, columns: cols, rows, targets: targets.map(cellsOf) }, width: cols, height: rows })))
         }
-        const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark) : null
-        state.tabLang = seen.lang
+        const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark, tabCounts(input)) : null
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
         const gate = seen.pending ? { until: seen.pending.until, at: seen.pending.at ?? now } : null
         const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits }).flatMap((part) => {
