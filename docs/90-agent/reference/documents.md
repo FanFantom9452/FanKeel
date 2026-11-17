@@ -190,7 +190,7 @@ report where a real parser would cost a dependency this plugin does not have.
 | `sessions/<id>.json` | 否 | 一個 session 一筆，永不刪，`active:false` 即結束 |
 | `map.md` | 否 | 每次 `map.js` 重生 |
 | `build/<plan>/`、`build/ask/` | 否 | 一個 task 在跑時各階段寫下的一切——例如 ledger、brief、report、測試輸出、design 的 `mockup.html`、verify 的證據；列出不清理 |
-| `index.html`、`station/` | 否 | 這台機器的 station 副本，每次 prompt 重寫 |
+| `index.html`、`app.js`、`app.css`、`station/` | 否 | 這台機器的 station 副本，每次 prompt 重寫 |
 | `worktrees/<id8>/` | 否 | profile `worktree: true` 時 `task.js start` 為一個 session 開的 git worktree，分支 `fk/<id8>`；land 合併、測試全綠後 `git worktree remove` |
 | `sensitive.txt` | 否 | 敏感詞表，一行一詞；詞表本身就是敏感資料，所以不進版控，每台機器各一份（init 的可見度那一步建立） |
 | `bundles/<day>-<id8>.jsonl.gz` | 否 | land 時答應匯出才由 `record.js session` 寫（已收工的任務加 `--closed` 事後補打，遮蔽相同），`record.js import` 收到 ZIP 時也把附的對話寫進來：這個 session 與它 adopt 來源的全部對話，敏感字已遮蔽；不清理。`--commit` 且 2 MB 以內的改寫到紀錄目錄的 `sessions/` 跟著提交，不在這裡 |
