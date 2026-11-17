@@ -208,6 +208,12 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/relay-cap.js\"",
             "timeout": 5,
             "statusMessage": "Measuring the message..."
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/wake-gate.js\"",
+            "timeout": 5,
+            "statusMessage": "Checking whether the agent has already handed back..."
           }
         ]
       },
