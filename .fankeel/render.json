@@ -64,5 +64,11 @@
     { "name": "v2-answer", "url": "http://127.0.0.1:28890/v2", "src": ["assets/station-v2/**", "scripts/station.js", "tests/fixtures/focus-station.js"], "ready": "button[data-action=\"open-gate\"]", "act": [{ "click": "button[data-action=\"open-gate\"]" }, { "wait": 400 }, { "click": "[data-block=\"gate-drawer\"] [role=\"radio\"]" }, { "click": "[data-block=\"gate-drawer\"] [data-action=\"send\"]" }, { "expect": "[data-block=\"toast\"] [data-action=\"undo\"]" }, { "expect": "[data-block=\"toast\"]" }, { "wait": 300 }] }
   ],
   "untraced": ["scripts/**", "lib/**", "hooks/**"],
-  "roles": [{ "name": "guest" }]
+  "roles": [{ "name": "guest" }],
+  "origins": [
+    { "origin": "http://127.0.0.1:28888", "start": "node scripts/station.js serve --detach" },
+    { "origin": "http://127.0.0.1:28889", "start": "node tests/fixtures/mobile-station.js" },
+    { "origin": "http://127.0.0.1:28890", "start": "node tests/fixtures/focus-station.js" },
+    { "origin": "http://127.0.0.1:28891", "start": "node tests/fixtures/mobile-station.js --port 28891 --empty-ask" }
+  ]
 }
