@@ -6,6 +6,7 @@ const path = require('node:path');
 const { parseTargets, pagesReached } = require('../lib/shots.js');
 
 const root = path.join(__dirname, '..');
+const targets = () => JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
 
 test('the repo render.json parses', () => {
     const t = parseTargets(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
@@ -13,10 +14,35 @@ test('the repo render.json parses', () => {
     assert.ok(t.roles.some((r) => r.name === 'guest'));
 });
 
-test('a station css change reaches pages', () => {
-    const r = pagesReached([path.join(root, 'assets', 'station', 'station.css')], root);
-    assert.ok(!r.refusal, r.refusal);
-    assert.ok(r.pages.length > 0);
+test('a station v2 change reaches the station pages, in its source and in its build', () => {
+    const src = pagesReached([path.join(root, 'station-ui', 'src', 'App.tsx')], root);
+    assert.ok(!src.refusal, src.refusal);
+    assert.ok(src.pages.includes('home'), src.pages.join(', '));
+    const built = pagesReached([path.join(root, 'assets', 'station-v2', 'app.js')], root);
+    assert.ok(!built.refusal, built.refusal);
+    for (const name of ['home', 'v2-home', 'm-home']) assert.ok(built.pages.includes(name), name + ' is not in ' + built.pages.join(', '));
+});
+
+// The old vanilla page went when station v2 took `/` (docs/03-decisions/2026-11-17-station-react-cutover.md).
+// What stays under assets/station/ is what serve still answers or nothing loads: flows.json, the
+// vendored decoders, station.css and quota-share.js.
+const KEPT = ['assets/station/flows.json', 'assets/station/station.css', 'assets/station/quota-share.js'];
+test('no render target names a file of the old station page', () => {
+    for (const p of targets().pages) {
+        for (const s of p.src) {
+            if (!s.startsWith('assets/station/') || KEPT.includes(s) || s.startsWith('assets/station/vendor/')) continue;
+            assert.fail(p.name + ' names ' + s + ', a file of the old page');
+        }
+    }
+});
+
+test('every file a render target names by path is in the tree', () => {
+    for (const p of targets().pages) {
+        for (const s of p.src) {
+            if (s.includes('*')) continue;
+            assert.ok(fs.existsSync(path.join(root, s)), p.name + ' names ' + s + ', which is not there');
+        }
+    }
 });
 
 test('the three rule files say no render.json is not a reason to skip, and name no skip ruling', () => {

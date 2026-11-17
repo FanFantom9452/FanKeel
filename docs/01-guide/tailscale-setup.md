@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-10-29
-source_of_truth: lib/tailscale.js, lib/remote.js, lib/peers.js, scripts/station.js, assets/station/mobile.js, docs/01-guide/station.md, docs/01-guide/profile.md
+source_of_truth: lib/tailscale.js, lib/remote.js, lib/peers.js, scripts/station.js, station-ui/src/components/Mobile.tsx, docs/01-guide/station.md, docs/01-guide/profile.md
 ---
 
 # 用自己的 Tailscale 開手機遠端

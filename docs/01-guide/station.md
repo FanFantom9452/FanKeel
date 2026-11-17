@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-09
-source_of_truth: docs/90-agent/reference/station.md, assets/station/station.js, lib/station.js, lib/desktop.js
+source_of_truth: docs/90-agent/reference/station.md, station-ui/src/App.tsx, lib/station.js, lib/desktop.js
 ---
 
 # 監控站
