@@ -23,31 +23,51 @@ function git(dir, args) {
 }
 
 // One page per kind, a TODO hit only by its file name, an ask brief, and a
-// commit carrying Fankeel-Task with its records directory present.
+// commit carrying Fankeel-Task with its records directory present. Built once
+// per file and copied for each test (test-26): a build was three git starts,
+// a copy is none. The copy keeps mtimes, which order the rows.
+let template = null;
 function seed() {
+    if (!template) {
+        const dir = tmp('fankeel-why-tpl-');
+        put(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [
+            { path: 'docs/reference', role: 'reference' },
+            { path: 'docs/decisions', role: 'decision' },
+            { path: 'docs/archive', role: 'archive' },
+            { path: 'docs/todo', role: 'todo' },
+            { path: 'docs/judgements', role: 'report' },
+            { path: 'docs/records', role: 'report' },
+        ] }));
+        put(dir, 'docs/decisions/2026-01-02-pick-colour.md', '# Pick colour\n\nWe chose warm.\nBecause of the pane-12 complaint.\nIt was cheaper.\n');
+        put(dir, 'docs/archive/2026-01-05-pane-plan.md', '# Pane plan\n\npane-12 is dropped.\n');
+        put(dir, 'docs/todo/pane-12.md', '---\nlabel: pane\ndone:\n  at: 2026-01-06\n  sha: abc1234\n---\n\n# Pane web button\n\nNot doing it.\n');
+        put(dir, 'docs/reference/pane.md', '# Pane\n\nSee pane-12 for history.\n');
+        put(dir, 'docs/judgements/2026-01-03-pane.md', '---\njudged: 2026-01-03T00:00:00.000Z\n---\n\n# Pane judgement\n\nKeep pane-12 out.\n');
+        put(dir, 'docs/records/' + TASK + '/survey.md', '# survey\n\nnothing here\n');
+        put(dir, '.fankeel/build/ask/3-pane-brief.md', '# brief\n\nWhy was pane-12 dropped?\n');
+        git(dir, ['init', '-q']);
+        git(dir, ['add', '-A']);
+        git(dir, ['commit', '-q', '-m', 'docs: drop pane-12\n\nFankeel-Task: ' + TASK]);
+        template = dir;
+    }
     const dir = tmp('fankeel-why-');
-    put(dir, '.fankeel/docs.json', JSON.stringify({ buckets: [
-        { path: 'docs/reference', role: 'reference' },
-        { path: 'docs/decisions', role: 'decision' },
-        { path: 'docs/archive', role: 'archive' },
-        { path: 'docs/todo', role: 'todo' },
-        { path: 'docs/judgements', role: 'report' },
-        { path: 'docs/records', role: 'report' },
-    ] }));
-    put(dir, 'docs/decisions/2026-01-02-pick-colour.md', '# Pick colour\n\nWe chose warm.\nBecause of the pane-12 complaint.\nIt was cheaper.\n');
-    put(dir, 'docs/archive/2026-01-05-pane-plan.md', '# Pane plan\n\npane-12 is dropped.\n');
-    put(dir, 'docs/todo/pane-12.md', '---\nlabel: pane\ndone:\n  at: 2026-01-06\n  sha: abc1234\n---\n\n# Pane web button\n\nNot doing it.\n');
-    put(dir, 'docs/reference/pane.md', '# Pane\n\nSee pane-12 for history.\n');
-    put(dir, 'docs/judgements/2026-01-03-pane.md', '---\njudged: 2026-01-03T00:00:00.000Z\n---\n\n# Pane judgement\n\nKeep pane-12 out.\n');
-    put(dir, 'docs/records/' + TASK + '/survey.md', '# survey\n\nnothing here\n');
-    put(dir, '.fankeel/build/ask/3-pane-brief.md', '# brief\n\nWhy was pane-12 dropped?\n');
-    git(dir, ['init', '-q']);
-    git(dir, ['add', '-A']);
-    git(dir, ['commit', '-q', '-m', 'docs: drop pane-12\n\nFankeel-Task: ' + TASK]);
+    fs.cpSync(template, dir, { recursive: true, preserveTimestamps: true });
     return dir;
 }
 
 const row = (rows, where) => rows.find((r) => r.where.startsWith(where));
+
+// The tests that only read why(seed(), ['pane-12']) share one call: why() starts
+// git twice per call, and these five asked the same question of the same tree.
+// None of them changes the rows or the tree.
+let shared = null;
+function pane12() {
+    if (!shared) {
+        const dir = seed();
+        shared = { dir, rows: why(dir, ['pane-12']) };
+    }
+    return shared;
+}
 
 test('every term must appear in the page: two terms keep only the page holding both', () => {
     const dir = seed();
@@ -56,9 +76,8 @@ test('every term must appear in the page: two terms keep only the page holding b
 });
 
 test('a hit line carries the line above and the line below, and a page kind for each bucket', () => {
-    const dir = seed();
-    const rows = why(dir, ['pane-12']);
-    const decision = row(rows, 'docs/decisions/');
+    const { rows } = pane12();
+    const decision =row(rows, 'docs/decisions/');
     assert.equal(decision.kind, '決策');
     assert.equal(decision.text, 'Because of the pane-12 complaint.');
     assert.deepEqual(decision.around, ['We chose warm.', 'It was cheaper.']);
@@ -69,8 +88,7 @@ test('a hit line carries the line above and the line below, and a page kind for 
 });
 
 test('a page matched only by its path shows line 1 and its title, no context, and a TODO links its done sha', () => {
-    const dir = seed();
-    const todo = row(why(dir, ['pane-12']), 'docs/todo/');
+    const todo = row(pane12().rows, 'docs/todo/');
     assert.equal(todo.where, 'docs/todo/pane-12.md:1');
     assert.equal(todo.text, 'Pane web button');
     assert.deepEqual(todo.around, []);
@@ -78,17 +96,15 @@ test('a page matched only by its path shows line 1 and its title, no context, an
 });
 
 test('a commit whose message holds the term is a row, linked to its records directory', () => {
-    const dir = seed();
-    const commit = why(dir, ['pane-12']).find((r) => r.kind === 'commit');
+    const commit = pane12().rows.find((r) => r.kind === 'commit');
     assert.ok(commit, 'no commit row');
     assert.equal(commit.text, 'docs: drop pane-12');
     assert.equal(commit.link, '→ docs/records/' + TASK + '/');
 });
 
 test('rows run newest first, and a term that is a tracked path reads its git log', () => {
-    const dir = seed();
-    const rows = why(dir, ['pane-12']);
-    const at = (where) => rows.findIndex((r) => r.where.startsWith(where));
+    const { dir, rows } = pane12();
+    const at =(where) => rows.findIndex((r) => r.where.startsWith(where));
     assert.ok(at('docs/archive/') < at('docs/judgements/'));
     assert.ok(at('docs/judgements/') < at('docs/decisions/'));
     const byPath = why(dir, ['docs/archive/2026-01-05-pane-plan.md']);
@@ -96,8 +112,7 @@ test('rows run newest first, and a term that is a tracked path reads its git log
 });
 
 test('format prints the head, the rows with indented context, how many were left out, and what was not read', () => {
-    const dir = seed();
-    const rows = why(dir, ['pane-12']);
+    const { rows } = pane12();
     const out = format(['pane-12'], rows, 2).split('\n');
     assert.equal(out[0], 'why: pane-12 — 最新在前；現行以外都是當時的紀錄');
     assert.ok(out.includes('還有 ' + (rows.length - 2) + ' 筆沒列'));
@@ -157,12 +172,13 @@ test('a term written as a link hits a sources: line and a body link to the same 
     const dir = seed();
     put(dir, 'docs/judgements/2026-01-07-skills.md', '---\njudged: 2026-01-07T00:00:00.000Z\nsources: mattpocock/skills@abc1234\n---\n\n# Skills repo\n\nRead it.\n');
     put(dir, 'docs/decisions/2026-01-08-borrow.md', '# Borrow\n\nFrom https://github.com/MattPocock/skills/tree/main we take one rule.\n');
+    const seen = {};
     for (const term of ['https://github.com/MattPocock/skills.git', 'github.com/mattpocock/skills/', 'github.com/mattpocock/skills']) {
-        const rows = why(dir, [term]).filter((r) => r.page);
-        const wheres = rows.map((r) => r.where.split(':')[0]).sort();
+        seen[term] = why(dir, [term]);
+        const wheres = seen[term].filter((r) => r.page).map((r) => r.where.split(':')[0]).sort();
         assert.deepEqual(wheres, ['docs/decisions/2026-01-08-borrow.md', 'docs/judgements/2026-01-07-skills.md'], term);
     }
-    const judged = why(dir, ['https://github.com/MattPocock/skills.git']).find((r) => r.where.startsWith('docs/judgements/2026-01-07'));
+    const judged = seen['https://github.com/MattPocock/skills.git'].find((r) => r.where.startsWith('docs/judgements/2026-01-07'));
     assert.equal(judged.where, 'docs/judgements/2026-01-07-skills.md:3');
 });
 

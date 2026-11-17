@@ -113,6 +113,22 @@ function request(url, method, body) {
     });
 }
 
+// What `tune.js wait` leaves for a static request — the before-snapshot and
+// the `taken` row, in the state layout scripts/tune.js's header names — and
+// the `done` row `tune.js done` appends. Written directly in the tests where
+// the wait or the done only sets the scene (test-26); every test that checks
+// what wait prints or what done decides still starts the real script.
+const stateOf = (cwd) => path.join(cwd, '.fankeel', 'build', 'tune');
+function take(cwd, id) {
+    const queue = path.join(stateOf(cwd), 'queue.jsonl');
+    const row = queueState(fs.readFileSync(queue, 'utf8')).find((r) => r.id === id);
+    fs.copyFileSync(row.file, path.join(stateOf(cwd), id + '.before.html'));
+    fs.appendFileSync(queue, JSON.stringify({ at: new Date().toISOString(), id, status: 'taken' }) + '\n');
+}
+function settled(cwd, id) {
+    fs.appendFileSync(path.join(stateOf(cwd), 'queue.jsonl'), JSON.stringify({ at: new Date().toISOString(), id, status: 'done', touched: [] }) + '\n');
+}
+
 test('serve injects without touching the file; request, wait and done round-trip; a stray edit is put back', async (t) => {
     const cwd = tmp('fankeel-tune-');
     fs.mkdirSync(path.join(cwd, 'site'));
@@ -159,7 +175,7 @@ test('serve injects without touching the file; request, wait and done round-trip
     assert.match((await request(base + '__live/diff/r-0001', 'GET')).text, /\+ .*build/);
 
     await request(base + '__live/request', 'POST', { page: '/page.html', block: 'now', note: 'again' });
-    spawnSync(process.execPath, [CLI, 'wait', '--timeout', '5'], { cwd, encoding: 'utf8' });
+    take(cwd, 'r-0002');
     fs.writeFileSync(file, PAGE.replace('3 個 session', '3 / 5 session'));
     const ok = spawnSync(process.execPath, [CLI, 'done', 'r-0002'], { cwd, encoding: 'utf8' });
     assert.equal(ok.status, 0, ok.stderr);
@@ -239,21 +255,32 @@ const BUILD = [
     '',
 ].join('\n');
 
+// The live-mode repository is built once per file and copied for each test
+// (test-26): a build was seven git starts and a `node build.js`, a copy is
+// none. The page is what build.js writes, computed here from the same
+// view.js; the identity and line-ending settings sit in .git/config, so every
+// copy and every git call tune.js makes in it keeps them.
+let liveTemplate = null;
 function liveRepo() {
+    if (!liveTemplate) {
+        const dir = tmp('fankeel-tune-tpl-');
+        fs.mkdirSync(path.join(dir, 'src'));
+        fs.mkdirSync(path.join(dir, 'site'));
+        fs.writeFileSync(path.join(dir, 'src', 'view.js'), VIEW);
+        fs.writeFileSync(path.join(dir, 'build.js'), BUILD);
+        fs.writeFileSync(path.join(dir, 'other.txt'), 'untouched\n');
+        fs.writeFileSync(path.join(dir, '.gitignore'), 'site/\n.fankeel/\n');
+        const view = require(path.join(dir, 'src', 'view.js'));
+        fs.writeFileSync(path.join(dir, 'site', 'page.html'), '<!DOCTYPE html><html><body><main data-block="page">' + view(3) + '</main></body></html>\n');
+        git(dir, ['init', '-q']);
+        fs.appendFileSync(path.join(dir, '.git', 'config'),
+            '[user]\n\temail = test@example.invalid\n\tname = test\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n');
+        git(dir, ['add', '-A']);
+        git(dir, ['commit', '-qm', 'base']);
+        liveTemplate = dir;
+    }
     const cwd = tmp('fankeel-tune-live-');
-    fs.mkdirSync(path.join(cwd, 'src'));
-    fs.writeFileSync(path.join(cwd, 'src', 'view.js'), VIEW);
-    fs.writeFileSync(path.join(cwd, 'build.js'), BUILD);
-    fs.writeFileSync(path.join(cwd, 'other.txt'), 'untouched\n');
-    fs.writeFileSync(path.join(cwd, '.gitignore'), 'site/\n.fankeel/\n');
-    git(cwd, ['init', '-q']);
-    git(cwd, ['config', 'user.email', 'test@example.invalid']);
-    git(cwd, ['config', 'user.name', 'test']);
-    git(cwd, ['config', 'commit.gpgsign', 'false']);
-    git(cwd, ['config', 'core.autocrlf', 'false']);
-    git(cwd, ['add', '-A']);
-    git(cwd, ['commit', '-qm', 'base']);
-    execFileSync(process.execPath, ['build.js'], { cwd });
+    fs.cpSync(liveTemplate, cwd, { recursive: true, preserveTimestamps: true });
     return cwd;
 }
 
@@ -500,11 +527,11 @@ test('the queue names the block being edited and which round of it this is', asy
     const queue = async () => JSON.parse((await request(base + '__live/queue', 'GET')).text);
     await request(base + '__live/request', 'POST', { page: '/page.html', block: 'now', note: 'one' });
     assert.deepEqual((await queue()).editing, [], 'queued is not being edited yet');
-    spawnSync(process.execPath, [CLI, 'wait', '--timeout', '5'], { cwd, encoding: 'utf8' });
+    take(cwd, 'r-0001');
     assert.deepEqual((await queue()).editing, [{ id: 'r-0001', block: 'now', round: 1 }]);
-    spawnSync(process.execPath, [CLI, 'done', 'r-0001'], { cwd, encoding: 'utf8' });
+    settled(cwd, 'r-0001');
     await request(base + '__live/request', 'POST', { page: '/page.html', block: 'now', note: 'two' });
-    spawnSync(process.execPath, [CLI, 'wait', '--timeout', '5'], { cwd, encoding: 'utf8' });
+    take(cwd, 'r-0002');
     assert.deepEqual((await queue()).editing, [{ id: 'r-0002', block: 'now', round: 2 }]);
 });
 
@@ -554,7 +581,7 @@ test('a request with items: wait hands out every item, and done holds the edit t
     assert.equal(fs.readFileSync(file, 'utf8'), inside);
 
     await ask();
-    wait();
+    take(cwd, 'r-0002');
     fs.writeFileSync(file, inside.replace('<p>4</p>', '<p>four</p>'));
     const refused = done('r-0002');
     assert.equal(refused.status, 1);
@@ -603,7 +630,7 @@ test('the queue names every block of an items request it is editing', async (t) 
     fs.writeFileSync(path.join(cwd, 'site', 'page.html'), PAGE);
     const base = await startServer(t, cwd);
     await request(base + '__live/request', 'POST', { page: '/page.html', items: [{ note: 'x', block: 'now' }, { note: 'y', block: 'sessions' }] });
-    spawnSync(process.execPath, [CLI, 'wait', '--timeout', '5'], { cwd, encoding: 'utf8' });
+    take(cwd, 'r-0001');
     const q = JSON.parse((await request(base + '__live/queue', 'GET')).text);
     assert.deepEqual(q.editing, [{ id: 'r-0001', block: 'now', round: 1, blocks: ['now', 'sessions'] }]);
 });
