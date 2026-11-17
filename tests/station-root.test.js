@@ -111,6 +111,15 @@ test('/sw.js caches /m, its manifest and its icon under a new cache name, nothin
     assert.doesNotMatch(sw.text, /\/station\//);
 }));
 
+test('/sw.js activate deletes every other fankeel-m- cache, so the rename drops fankeel-m-1 @slow', () => served(false, async ({ get }) => {
+    const sw = await get('sw.js');
+    const activate = sw.text.match(/addEventListener\('activate'[\s\S]*?\n\}\);/);
+    assert.ok(activate, 'an activate listener');
+    assert.match(activate[0], /caches\.keys\(\)/);
+    assert.match(activate[0], /k !== CACHE && k\.indexOf\('fankeel-m-'\) === 0/);
+    assert.match(activate[0], /caches\.delete\(k\)/);
+}));
+
 test('/f/<id>/<tab> opens that tab of the v2 session page @slow', () => served(false, async ({ get }) => {
     for (const tab of ['plan', 'gate', 'dispatch']) {
         const r = await get('f/' + OLD_A + '/' + tab);

@@ -41,8 +41,8 @@ file sorts what comes back three ways.
 - **answered** — the response names the record's pid. Its body then has to
   carry a fingerprint matching what is on disk right now — the mtime and size
   of `lib/station.js`, `station-ui/src/App.tsx`, `assets/station-v2/index.html`
-  and every module that shell loads (`modulesOf` in `lib/station.js`, reading
-  the index.html on disk), and `package.json`'s `version`, computed once when
+  and every built file of v2 (`modulesOf` in `lib/station.js:1433`, a fixed
+  list that ignores its argument), and `package.json`'s `version`, computed once when
   the station started serving. A
   station answering with the old fingerprint is stopped and a fresh one
   started, rather than handing back a page a newer checkout no longer matches.
@@ -697,12 +697,8 @@ cannot be on a served page.
 
 The focus page is one session's 計畫 or 關卡 tab alone, at `GET /f/<id>/plan`
 and `GET /f/<id>/gate` — the URL `scripts/await.js` prints on its `page:`
-line. It answers a small shell (`focusShell` in `lib/station.js`) that loads
-`station.css`, `tip.css`, `diagram.css`, `gate-frame.css`, `board-edit.css`, `GET /station/focus/<id>.js`,
-`i18n.js`, `tip.js`, `fmt.js`, `chart.js`, `detail-html.js`, `gate-tab.js`, `dash.js`, `nav.js`, `float.js`, `diagram.js`, `board-edit.js`, `gate-frame.js`, `focus-page.js` and `station.js` (`FOCUS_NEEDS`, `lib/station.js:1248`)
-and never the full station data file (`lib/station.js:1253-1277`).
-Any other tab name is redirected to `#/s/<id>/<tab>`
-on the full station. The focus script carries `window.STATION` with that one
+line. It is no longer a page of its own: every `/f/<id>/<tab>` is a redirect
+to `#/s/<id>/<tab>` on the v2 page (`scripts/station.js:861-862`). The focus script carries `window.STATION` with that one
 session's row and `window.STATION_DETAIL[<id>]` with its tasks (`tasksOf`),
 its gate report (`gatereport.read`) and its background shells (`shells`),
 built by `focusOf` from the session's registry entry, its handoff directory,

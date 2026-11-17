@@ -58,6 +58,6 @@ test('registry.md counts no station files by hand: EMITTED is the list', () => {
     const text = page('docs', '90-agent', 'reference', 'registry.md');
     for (const stale of [/five files/, /four siblings/, /sixth `EMITTED`/, /excludes all five/, /three assets/]) assert.doesNotMatch(text, stale);
     assert.match(text, /every name in `EMITTED`/);
-    assert.ok(station.EMITTED.length > 6, 'the list the old wording counted has outgrown it');
+    assert.ok(station.EMITTED.length >= 6, 'index.html, app.js, app.css, station-data.js, flows.json and detail all stay emitted');
     assert.ok(station.EMITTED.includes('station/detail'), 'the one directory the detail row names');
 });

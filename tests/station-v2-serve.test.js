@@ -84,7 +84,7 @@ test('a name under /station-v2/ other than the three is a 404', () => served(asy
 }));
 
 // V2_ASSETS is a constant, so a missing build is stood in for by swapping `fs.readFileSync` for
-// reads under it, the way tests/station-serve.test.js swaps `station.render` for a missing assets/station/.
+// reads under it, the way tests/station-serve.test.js stands in for a missing build.
 test('with assets/station-v2/ unreadable, /v2 and its assets are a 404 that says to run the build', () => {
     const real = fs.readFileSync;
     fs.readFileSync = function (p, ...rest) {

@@ -1,6 +1,6 @@
 'use strict';
 // station-52: the focus page (/f/<id>/plan, /f/<id>/gate) is
-// assets/station/focus-page.js (FK_FOCUS), which lib/station.js focusShell
+// assets/station/focus-page.js (FK_FOCUS), which the page
 // loads before station.js; station.js keeps only focusBoot, which paints it.
 const test = require('node:test');
 const assert = require('node:assert/strict');

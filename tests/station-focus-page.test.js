@@ -125,7 +125,7 @@ function focusDom() {
     const win = { STATION_FOCUS: { id: SID, tab: 'plan' }, STATION: { serve: true, pricesVerified: '2026-09-04', sessions: [ROW] },
         STATION_DETAIL: { [SID]: { tasks: [], gate: null } }, location: { hash: '' },
         setInterval: (fn) => ticks.push(fn), setTimeout: (fn, ms) => waits.push(ms), clearTimeout() {}, addEventListener() { listened.push('win'); } };
-    // As focusShell loads them: the focus module, then station.js, in one page.
+    // As the page loads them: the focus module, then station.js, in one page.
     const box = vm.createContext({ window: win, document: doc, URLSearchParams });
     for (const n of ['focus-page.js'].concat(SHELL_MODS, ['station.js'])) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'station', n), 'utf8'), box);
     return { focus, asked, heads, ticks, listened, win, waits, clicks };
