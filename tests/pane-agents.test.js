@@ -210,3 +210,44 @@ test('spendCats: a category holding an unpriced agent next to priced ones is par
     assert.equal(c.foreground.usd, 1);
     assert.equal('partial' in c.main, false);
 });
+
+// design §3, docs/90-agent/todo/pane-26.md: an agent that started and stopped reporting is stalled, not running.
+const quietFile = (id, wrote, parent) => ({ id, at: NOW - 30 * M, wrote, meta: { description: id, ...(parent ? { parentAgentId: parent } : {}) }, prefix: null });
+
+test('an agent with no stop whose transcript went quiet STALL_MS ago is stalled; one still writing under it keeps it running', async () => {
+    const { agentTree, STALL_MS } = await load();
+    const quiet = NOW - STALL_MS - 1;
+    const tree = agentTree([quietFile('q', quiet), quietFile('live', NOW - M), quietFile('unread', null), quietFile('boss', quiet), quietFile('busy', NOW - M, 'boss')], {}, 0, NOW);
+    const by = Object.fromEntries(tree.map((n) => [n.id, n]));
+    assert.equal(by.q.stalled, true);
+    assert.equal(by.live.stalled, false);
+    // No transcript reading: never stalled.
+    assert.equal(by.unread.stalled, false);
+    // A parent waiting on a child that still writes is not stalled.
+    assert.equal(by.boss.stalled, false);
+    assert.equal(by.boss.kids[0].stalled, false);
+    // The running sort first, the stalled one last.
+    assert.equal(tree[tree.length - 1].id, 'q');
+});
+
+test('a stopped agent is never stalled, and a quiet parent whose every child stopped is, however recently they stopped', async () => {
+    const { agentTree, STALL_MS } = await load();
+    const quiet = NOW - STALL_MS - 1;
+    const [boss] = agentTree([quietFile('boss', quiet), quietFile('kid', quiet, 'boss')], { kid: quiet }, 0, NOW);
+    assert.equal(boss.stalled, true);
+    assert.equal(boss.kids[0].stalled, false);
+    // A child that stopped 3 minutes ago, inside STALL_MS, no longer keeps its quiet parent unstalled.
+    const [lately] = agentTree([quietFile('boss', quiet), quietFile('kid', NOW - 3 * M, 'boss')], { kid: NOW - 3 * M }, 0, NOW);
+    assert.equal(lately.stalled, true);
+    assert.equal(lately.kids[0].stalled, false);
+    const [ended] = agentTree([quietFile('e', quiet)], { e: quiet }, 0, NOW);
+    assert.equal(ended.stalled, false);
+});
+
+test('workflowNode is stalled while it runs and every open agent under it is stalled', async () => {
+    const { workflowNode } = await load();
+    const n = (id, end, stalled) => ({ id, title: id, type: '', model: 'm', effort: 'e', at: NOW - M, end, tokens: null, stalled, kids: [] });
+    assert.equal(workflowNode('w', [n('a', null, true), n('b', NOW, false)]).stalled, true);
+    assert.equal(workflowNode('w', [n('a', null, true), n('b', null, false)]).stalled, false);
+    assert.equal(workflowNode('w', [n('a', NOW, false)]).stalled, false);
+});

@@ -10,8 +10,10 @@
 
 // at is the meta's mtime, which Claude Code rewrites when the agent stops;
 // started is the transcript's first timestamp, null before its first line.
-export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null }
-export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[]; group?: boolean }
+// wrote is the transcript's mtime, the agent's last report; absent or null where it was not read.
+export type AgentFile = { id: string; at: number; meta: Record<string, unknown> | null; prefix: Record<string, unknown> | null; tokens?: number | null; started?: number | null; spend?: Spend | null; ran?: Ran | null; wrote?: number | null }
+// stalled: no stop, its own transcript quiet for STALL_MS, and every agent under it stopped or stalled (agentTree).
+export type AgentNode = { id: string; title: string; type: string; model: string; effort: string; at: number; end: number | null; tokens: number | null; spend?: Spend | null; kids: AgentNode[]; group?: boolean; stalled: boolean }
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -200,13 +202,21 @@ export function spendLabel(s: Spend): string {
   return ` · ctx ${ctx}${usd}${times >= REWRITE_AT ? ` ♻×${times.toFixed(1)}` : ''}`
 }
 
+// design §3: an agent with no stop that has not written for this long, every agent under it stopped or stalled, is stalled —
+// counted apart from running. lib/agentends.js STALL_MS is the same number, held equal by
+// tests/agentends-stalled.test.js, since a mod imports only its siblings.
+export const STALL_MS = 600000
+
 // Every subagent dispatched at or after `since`, hung under its parentAgentId;
 // one whose parent is not in the list is a root. The model is the
 // transcript's, else the prefix file's, else the title's, else the meta's,
 // else ?; the effort the transcript's, else the prefix file's, else the
 // title's, else ?. Each list puts first an agent that runs or has one running under it, then the newest.
-export function agentTree(files: AgentFile[], ended: Record<string, number>, since: number): AgentNode[] {
+// Stalled at `now`: no stop, its own transcript read and quiet since now - STALL_MS, and every agent under it
+// stopped (at any time) or stalled itself. One whose transcript was not read is never stalled.
+export function agentTree(files: AgentFile[], ended: Record<string, number>, since: number, now: number = Date.now()): AgentNode[] {
   const nodes = new Map<string, { node: AgentNode; parent: string }>()
+  const wrote = new Map<string, number>()
   for (const f of files) {
     if (!f.meta || !(f.at >= since)) continue
     const description = str(f.meta.description)
@@ -218,7 +228,8 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     const end = typeof ended[f.id] === 'number' && Number.isFinite(ended[f.id]) ? ended[f.id] : null
     const tokens = typeof f.tokens === 'number' && Number.isFinite(f.tokens) ? f.tokens : null
     const at = typeof f.started === 'number' && Number.isFinite(f.started) ? f.started : f.at
-    const node: AgentNode = { id: f.id, title: titled ? titled[3] : description, type: str(f.meta.agentType), model, effort, at, end, tokens, spend: f.spend ?? null, kids: [] }
+    if (typeof f.wrote === 'number' && Number.isFinite(f.wrote)) wrote.set(f.id, f.wrote)
+    const node: AgentNode = { id: f.id, title: titled ? titled[3] : description, type: str(f.meta.agentType), model, effort, at, end, tokens, spend: f.spend ?? null, kids: [], stalled: false }
     nodes.set(f.id, { node, parent: str(f.meta.parentAgentId) })
   }
   const roots: AgentNode[] = []
@@ -227,12 +238,19 @@ export function agentTree(files: AgentFile[], ended: Record<string, number>, sin
     if (up) up.node.kids.push(node)
     else roots.push(node)
   }
+  const before = now - STALL_MS
+  const mark = (n: AgentNode): void => {
+    n.kids.forEach(mark)
+    const w = wrote.get(n.id)
+    n.stalled = n.end === null && w !== undefined && w < before && n.kids.every((k) => k.end !== null || k.stalled)
+  }
+  roots.forEach(mark)
   return orderAgents(roots)
 }
 
-// Each list puts first an agent that runs or has one running under it, then the newest.
+// Each list puts first an agent that runs or has one running under it, then the newest; a stalled one does not run.
 export function orderAgents(list: AgentNode[]): AgentNode[] {
-  const live = (n: AgentNode): boolean => n.end === null || n.kids.some(live)
+  const live = (n: AgentNode): boolean => (n.end === null && !n.stalled) || n.kids.some(live)
   for (const n of list) orderAgents(n.kids)
   list.sort((a, b) => (live(a) !== live(b) ? (live(a) ? -1 : 1) : b.at - a.at))
   return list
@@ -250,6 +268,7 @@ export function workflowNode(run: string, kids: AgentNode[]): AgentNode | null {
   return {
     id: run, title: `Workflow ${run}`, type: 'workflow', model: join(every.map((n) => n.model)), effort: join(every.map((n) => n.effort)),
     at: Math.min(...every.map((n) => n.at)), end: running ? null : Math.max(...every.map((n) => n.end as number)), tokens: null, spend: null, kids, group: true,
+    stalled: running && every.every((n) => n.end !== null || n.stalled),
   }
 }
 
