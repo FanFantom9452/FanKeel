@@ -7,11 +7,22 @@
 //   node scripts/render.js <url-or-file> [--out <dir>] [--size 1600,1000]
 //   node scripts/render.js --config [<render.json>] [--out <dir>] [--size W,H]
 //   node scripts/render.js login <role> <url-or-file> [--out <dir>]
+//   node scripts/render.js preflight [<render.json>] [--wait <seconds>]
 //   node scripts/render.js <url-or-file> --act <steps.json> [--out <dir>] [--size W,H]
 //   node scripts/render.js <url-or-file> [--viewport W,H] [--theme light|dark] [--out <dir>]
 //   node scripts/render.js <url-or-file> [--max <seconds>]   (stops the run after that long; default 540)
 //   node scripts/render.js <url-or-file> [--session <id>]   (accepted and ignored)
 //   node scripts/render.js <url-or-file> --layout [--out <dir>]
+//
+// `preflight` (render-7) checks and starts nothing: each origin render.json's
+// pages are served from is polled once, or for `--wait` seconds, and printed
+// `up:` or `down:` with the `start:` its `origins` declares and the narrow
+// `allow:` rule for it, found or not in .claude/settings.local.json,
+// .claude/settings.json or the config dir's settings.json; last comes `ask:`.
+// It exits 0 whatever is down — the lines are the answer, and `task.js away`
+// reads them. A script that started the server itself would run, out of the
+// classifier's sight, a command it had refused
+// (docs/90-agent/judgements/2026-11-17-six-fixes-design.md item 3).
 //
 // `--layout` shoots through DevTools and writes `<stem>.layout.json` beside the
 // PNG: `overflow`, `clipped` and `overlap` for the page's top-level data-blocks,
@@ -65,7 +76,7 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { parseArgsOrExit } = require('../lib/cli.js');
 const { parseSteps, expectProbe, expectMet, KEYS } = require('../lib/act.js');
-const { parseTargets, cells, NAME } = require('../lib/shots.js');
+const { parseTargets, cells, NAME, originsOf, allowedIn, preflightLines } = require('../lib/shots.js');
 const layout = require('../lib/layout.js');
 const pageload = require('../lib/pageload.js');
 const stable = require('../lib/stable.js');
@@ -98,6 +109,7 @@ const OPTIONS = {
     theme: { type: 'string' },
     layout: { type: 'boolean' },
     max: { type: 'string' },
+    wait: { type: 'string' },
     // Accepted and ignored: some scripts take --session <id>, and a dispatcher
     // passes the same argv to all of them.
     session: { type: 'string' },
@@ -119,6 +131,11 @@ function parseArgs(argv) {
         process.stderr.write('render: --max takes seconds, more than 0\n');
         process.exit(2);
     }
+    const wait = values.wait === undefined ? 0 : Number(values.wait);
+    if (!Number.isFinite(wait) || wait < 0) {
+        process.stderr.write('render: --wait takes seconds, 0 or more\n');
+        process.exit(2);
+    }
     return {
         out: values.out !== undefined ? values.out : null,
         size: values.size !== undefined ? values.size : '1600,1000',
@@ -129,6 +146,7 @@ function parseArgs(argv) {
         layout: values.layout === true,
         probes: PROBES.filter((p) => values[p.flag] === true),
         max,
+        wait,
         positionals,
     };
 }
@@ -348,6 +366,40 @@ function runLogin(args) {
 // WebSocket (22.4 and later, so on the 22.13 floor) carries the DevTools
 // Protocol to the page. No dependency, like everything else here.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function runPreflight(args) {
+    const file = path.resolve(args.positionals[1] || path.join('.fankeel', 'render.json'));
+    let text;
+    try {
+        text = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+        process.stdout.write('preflight: no ' + file + '\nask: none\n');
+        return;
+    }
+    let targets;
+    try {
+        targets = parseTargets(text);
+    } catch (e) {
+        process.stderr.write('render: ' + e.message + '\n');
+        process.exit(2);
+    }
+    const project = path.dirname(path.dirname(file));
+    const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+    const sources = [
+        ['.claude/settings.local.json', path.join(project, '.claude', 'settings.local.json')],
+        ['.claude/settings.json', path.join(project, '.claude', 'settings.json')],
+        [path.join(configDir, 'settings.json'), path.join(configDir, 'settings.json')],
+    ].map(([name, p]) => {
+        try { return { name, text: fs.readFileSync(p, 'utf8') }; } catch (e) { return null; }
+    }).filter(Boolean);
+    const timeoutMs = args.wait * 1000;
+    const rows = await Promise.all(originsOf(targets).map(async (o) => {
+        const up = await pageload.pollUp(o.url, { sleep, timeoutMs });
+        return Object.assign({}, o, { up: up.ok, reason: up.ok ? null : up.reason, allowedBy: o.start === null ? null : allowedIn(o.start, sources) });
+    }));
+    for (const l of preflightLines(rows)) process.stdout.write(l + '\n');
+}
 
 async function devtoolsPort(profileDir, ms, exited) {
     const file = path.join(profileDir, 'DevToolsActivePort');
@@ -597,6 +649,13 @@ function main() {
         process.exit(1);
     }, args.max * 1000).unref();
     if (args.positionals[0] === 'login') return runLogin(args);
+    if (args.positionals[0] === 'preflight') {
+        runPreflight(args).catch((e) => {
+            process.stderr.write('render: ' + e.message + '\n');
+            process.exit(1);
+        });
+        return;
+    }
     let steps = null;
     if (args.act !== null) {
         if (args.config) {

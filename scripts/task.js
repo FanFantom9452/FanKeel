@@ -2053,9 +2053,29 @@ function cmdAway(root, opts) {
     const answers = opts.positional.length
         ? stageAnswers(opts.positional, route, 'away')
         : registry.awayAnswers(route, current.stage);
+    const servers = awayPreflight(path.join(root, registry.projectOf(current)));
     if (!registry.leave(root, id, answers, rulesNow(root, current))) fail('Could not write the entry.');
-    return 'fankeel — away: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' ')
-        + NL + 'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ');
+    return ['fankeel — away: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' '),
+        'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ')].concat(servers).join(NL);
+}
+
+// render-7: the servers `.fankeel/render.json` declares, checked the moment
+// the user leaves (`render.js preflight`, which starts nothing). One that is
+// down, or whose start no allow rule lets through, is the last question
+// before leaving — asked now, not queued to the 收工清單.
+function awayPreflight(dir) {
+    const file = path.join(dir, '.fankeel', 'render.json');
+    if (!fs.existsSync(file)) return [];
+    const r = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, 'render.js'), 'preflight', file],
+        { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+    const out = String(r.stdout || '').trim();
+    if (!out) return ['preflight: render.js printed nothing (' + (r.error ? r.error.message : 'exit ' + r.status) + ')'];
+    const lines = out.split(/\r?\n/);
+    const ask = lines.find((l) => l.startsWith('ask: '));
+    if (ask && ask !== 'ask: none') {
+        lines.push('ask before leaving: ' + ask.slice('ask: '.length) + ' — down, or its start has no allow rule; ask now, as the last question before the user leaves, not on the 收工清單');
+    }
+    return lines;
 }
 
 // docs/99-archive/2026-11-16-away-stuck-design.md §5: the loud stop. A
