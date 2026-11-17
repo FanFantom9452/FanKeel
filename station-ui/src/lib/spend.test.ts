@@ -1,0 +1,113 @@
+// station-ui/src/lib/spend.test.ts — 花費頁的純函式：區間、facts、每一種分段都加回同一個合計。
+import { describe, expect, it } from 'vitest';
+import { accountsOf, cents, factsOf, kindsOf, kpiOf, namesValue, parseNames, pick, quotaRows, rangeOf, seriesOf, stacksOf, topOf, total, typesOf } from './spend';
+import type { Fact } from './spend';
+import type { StationData } from './route';
+
+const NOW = new Date(2026, 10, 17, 9).getTime();
+const five = (cr: number, out: number) => ({ cacheRead: cr, cacheWrite1h: 0, cacheWrite5m: 0, output: out, input: 0 });
+const row = (day: string, who: string, cost: ReturnType<typeof five> | null) =>
+  ({ day, stage: 'build', model: 'claude-opus-5-5', who, type: who === 'main' ? null : 'planner', tokens: cost ? five(1e6, 1e4) : null, cost, usd: cost ? null : 0.4 });
+const DATA = {
+  sessions: [
+    { id: 'a', task: '甲', project: 'p', account: '4 12:00', days: [row('2026-11-17', 'main', five(1.25, 2.5)), row('2026-11-16', 'agent', five(0.5, 0.75)), row('2026-09-01', 'main', five(3, 0))],
+      spans: [{ day: '2026-11-17', stage: 'build', who: 'main', ms: 72e5 }] },
+    { id: 'b', task: null, project: 'q', account: null, days: [row('2026-11-15', 'main', null), row('2026-10-01', 'main', five(10, 0))] },
+  ],
+  quota: { accounts: [{ key: '4 12:00', wd: 4, hm: '12:00', uuids: ['1e4feb89ffff'], forecast: { pct: 100, resets: NOW + 864e5, out: null }, windows: [{ end: NOW - 36e5 }], pp7: 12 },
+    { key: '5 03:00', wd: 5, hm: '03:00', forecast: null }] },
+  profiles: { machine: { values: { 'station.accounts': '4 12:00=實驗室' } } },
+} as unknown as StationData;
+const { facts, spans } = factsOf(DATA);
+const R30 = rangeOf('30', NOW);
+const W = rangeOf('week', NOW);
+const fact = (day: string, usd: number, more: Partial<Fact> = {}): Fact => ({ day, acc: 'a', model: 'm', who: 'main', stage: 's', type: '主 session', task: 't', project: 'p', id: 'i', usd, usdBy: null, tok: null, ...more });
+
+describe('spend', () => {
+  it('rangeOf: 本週 and its prev, a backwards 自訂 is 近 30 天, a forward one its own days', () => {
+    const w = rangeOf('week', NOW);
+    expect([w.days[0], w.days[6], w.prev[0], w.prev[6]]).toEqual(['2026-11-11', '2026-11-17', '2026-11-04', '2026-11-10']);
+    expect([rangeOf('custom', NOW, '2026-11-10', '2026-11-01').kind, R30.days.length, R30.days[0]]).toEqual(['30', 30, '2026-10-19']);
+    expect(rangeOf('custom', NOW, '2026-11-01', '2026-11-03').days).toEqual(['2026-11-01', '2026-11-02', '2026-11-03']);
+  });
+  it('a row with no cost keeps its usd unsplit, and a session with no account is the unknown one', () => {
+    const kept = facts.find((f) => f.id === 'b' && f.day === '2026-11-15')!;
+    expect([kept.usd, kept.usdBy, kept.acc, kept.task]).toEqual([0.4, null, 'unknown', '未命名的任務']);
+    expect(spans).toEqual([{ day: '2026-11-17', acc: '4 12:00', stage: 'build', who: 'main', ms: 72e5 }]);
+  });
+  it('every split adds back to the range total, the unsplit dollars a series of their own under 依成分', () => {
+    const acc = accountsOf(DATA), want = total(pick(facts, R30.days, 'all')).toFixed(9);
+    for (const dim of ['acc', 'model', 'who', 'kind', 'stage', 'type'] as const) {
+      const st = stacksOf({ days: R30.days, acc: 'all', metric: 'usd', dim }, facts, spans, acc);
+      expect([st.total, Object.values(st.sums).reduce((a, b) => a + b, 0)].map((x) => x.toFixed(9))).toEqual([want, want]);
+    }
+    expect(stacksOf({ days: R30.days, acc: 'all', metric: 'usd', dim: 'kind' }, facts, spans, acc).series.map((s) => s.key)).toContain('unsplit');
+    expect(stacksOf({ days: R30.days, acc: 'all', metric: 'time', dim: 'model' }, facts, spans, acc)).toMatchObject({ dim: 'stage', total: 2 });
+  });
+  it('more than six keys draw five and 其他; cents gives the leftover cent to the largest part or the one named', () => {
+    const many = facts.flatMap((f, i) => Array.from({ length: 8 }, (_, j) => ({ ...f, model: 'm' + (i * 8 + j) })));
+    const keys = seriesOf(many, [], 'usd', 'model', []).map((s) => s.key);
+    expect([keys.length, keys[5]]).toEqual([6, 'other']);
+    expect([cents([0.333, 0.333, 0.334], 1), cents([0.333, 0.333, 0.334], 1, 0)]).toEqual([[0.33, 0.33, 0.34], [0.34, 0.33, 0.33]]);
+  });
+  it('kpi compares with the range before when the data reaches it, and says it cannot otherwise', () => {
+    const k = kpiOf(facts, R30, 'all');
+    expect([k.total, k.prev, k.dir, Math.round(k.delta * 100) / 100, k.pct, k.maxDay?.day]).toEqual([5.4, 10, 'down', -4.6, 46, '2026-11-17']);
+    expect(kpiOf(facts.filter((f) => f.day > '2026-10-18'), R30, 'all')).toMatchObject({ prev: null, dir: null, since: '2026-11-15' });
+  });
+  it('a rename writes the reset key and every uuid, an empty name clears them, and quota rows say out or none', () => {
+    const base = parseNames('4 12:00=實驗室;x=y');
+    expect(namesValue(base, ['4 12:00', '1e4feb89'], ' Lab;1 ')).toBe('4 12:00=Lab 1;x=y;1e4feb89=Lab 1');
+    expect(namesValue(base, ['4 12:00'], '')).toBe('x=y');
+    expect(accountsOf(DATA).map((a) => [a.key, a.name, a.reset])).toEqual([['4 12:00', '實驗室', '週四 12:00 重置'], ['5 03:00', '03:00 帳號', '週五 03:00 重置'], ['unknown', '未知帳號', '']]);
+    const twin = { quota: { accounts: [{ key: '1 09:00', wd: 1, hm: '09:00', uuids: ['AAAAAAAA-1', 'bbbbbbbb-2', 'bbbbbbbb-3', 'zz'] }, { key: '2 09:00', wd: 2, hm: '09:00', uuids: ['aaaaaaaa-9'] }] }, sessions: [] } as unknown as StationData;
+    expect(accountsOf(twin).map((x) => x.uuids)).toEqual([['bbbbbbbb'], [], []]);
+    expect(quotaRows(DATA, accountsOf(DATA)).map((x) => [x.name, x.state, x.pct7, x.last5])).toEqual([['實驗室', 'out', 100, NOW - 36e5], ['03:00 帳號', 'none', null, null]]);
+  });
+  it('quota rows carry the uuid8s, and a forecast that runs out is warn, one that does not ok', () => {
+    expect(quotaRows(DATA, accountsOf(DATA)).map((x) => x.uuids)).toEqual([['1e4feb89'], []]);
+    const q = { sessions: [], quota: { accounts: [{ key: 'w', wd: 1, hm: '09:00', forecast: { pct: 50, resets: NOW + 864e5, out: NOW + 36e5 } }, { key: 'o', wd: 2, hm: '09:00', forecast: { pct: 40, resets: NOW + 864e5, out: null } }] } } as unknown as StationData;
+    expect(quotaRows(q, accountsOf(q)).map((x) => x.state)).toEqual(['warn', 'ok']);
+  });
+  it('kpi is up on a rise, flat under a cent, and has no percent against a range that cost nothing', () => {
+    expect(kpiOf([fact('2026-11-04', 1), fact('2026-11-12', 3)], W, 'all')).toMatchObject({ prev: 1, dir: 'up', delta: 2, pct: 200 });
+    expect(kpiOf([fact('2026-11-04', 2), fact('2026-11-12', 2.001)], W, 'all')).toMatchObject({ dir: 'flat', delta: 0, pct: 0 });
+    expect(kpiOf([fact('2026-11-01', 1), fact('2026-11-12', 2)], W, 'all')).toMatchObject({ prev: 0, dir: 'up', pct: null });
+  });
+  it('rangeOf: 上週 is the seven days before this week, and a 自訂 range stops at 400 days', () => {
+    const l = rangeOf('lastweek', NOW);
+    expect([l.kind, l.days.length, l.days[0], l.days[6], l.prev[0]]).toEqual(['lastweek', 7, '2026-11-04', '2026-11-10', '2026-10-28']);
+    const long = rangeOf('custom', NOW, '2020-01-01', '2026-11-17');
+    expect([long.kind, long.days.length, long.days[0]]).toEqual(['custom', 400, '2020-01-01']);
+  });
+  it('token bars add tokens, not dollars, and split by kind with no unsplit series', () => {
+    const acc = accountsOf(DATA);
+    expect(stacksOf({ days: R30.days, acc: 'all', metric: 'tok', dim: 'acc' }, facts, spans, acc).total).toBe(2.02e6);
+    const k = stacksOf({ days: R30.days, acc: 'all', metric: 'tok', dim: 'kind' }, facts, spans, acc);
+    expect([k.series.map((s) => s.key), k.sums.cacheRead, k.sums.output]).toEqual([['cacheRead', 'output'], 2e6, 2e4]);
+  });
+  it('past six models the bars put the rest in 其他 and still add to the total', () => {
+    const many = facts.flatMap((f, i) => Array.from({ length: 8 }, (_, j) => ({ ...f, model: 'm' + (i * 8 + j) })));
+    const st = stacksOf({ days: R30.days, acc: 'all', metric: 'usd', dim: 'model' }, many, [], []);
+    expect([st.series.map((s) => s.key), st.sums.other.toFixed(9), st.total.toFixed(9)]).toEqual([['other'], (43.2).toFixed(9), (43.2).toFixed(9)]);
+  });
+  it('cents with an into past either end gives the cent to the first part, and no parts are no cents', () => {
+    expect([cents([0.333, 0.333, 0.334], 1, 7), cents([0.333, 0.333, 0.334], 1, -1), cents([], 5)]).toEqual([[0.34, 0.33, 0.33], [0.34, 0.33, 0.33], []]);
+  });
+  it('no data and no rows are no facts, a zero kpi and empty accounts at zero', () => {
+    const blank = factsOf({ sessions: [{ id: 'x', days: null, spans: null }] } as unknown as StationData);
+    expect([factsOf(null), blank]).toEqual([{ facts: [], spans: [] }, { facts: [], spans: [] }]);
+    expect(kpiOf([], R30, 'all')).toEqual({ total: 0, prev: null, since: null, delta: 0, dir: null, pct: null, avg: 0, maxDay: null });
+    const st = stacksOf({ days: R30.days, acc: 'all', metric: 'usd', dim: 'acc' }, [], [], accountsOf(DATA));
+    expect([st.total, st.series.map((s) => s.key)]).toEqual([0, ['4 12:00', '5 03:00']]);
+  });
+  it('kinds split main from agent and unsplit from the kinds; types and the top list drop sub-cent rows and break ties by key', () => {
+    const k = kindsOf(pick(facts, R30.days, 'all'));
+    expect([k.usd.cacheRead, k.usd.output, k.unsplit, k.main.toFixed(9), k.agent, k.U.toFixed(9), k.T]).toEqual([1.75, 3.25, 0.4, (4.15).toFixed(9), 1.25, (5.4).toFixed(9), 2.02e6]);
+    const ty = typesOf([...pick(facts, R30.days, 'all'), fact('2026-11-17', 0.004, { type: 'tiny' })]);
+    expect(ty.map((t) => [t.type, t.big])).toEqual([['主 session', 'output'], ['planner', 'output']]);
+    const rows = [fact('2026-11-17', 1, { task: 'b', id: '1' }), fact('2026-11-17', 0.5, { task: 'a', id: '2', acc: 'x' }), fact('2026-11-17', 0.5, { task: 'a', id: '3' }), fact('2026-11-17', 0.004, { task: 'c', id: '4' })];
+    expect(topOf(rows, 'task').map((t) => [t.name, t.n, t.accs])).toEqual([['a', 2, ['x', 'a']], ['b', 1, ['a']]]);
+    expect(topOf(rows, 'session').map((t) => t.key)).toEqual(['1', '2', '3']);
+  });
+});
