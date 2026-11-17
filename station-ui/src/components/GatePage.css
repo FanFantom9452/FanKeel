@@ -1,0 +1,52 @@
+/* station-ui/src/components/GatePage.css — 關卡整頁的版面（mockup-F11.html 的 gp-*）；白板自己的樣式在 Board.css（L2）。
+   間距只用 4/8/16/24/32；卡片裡的內層不帶圓角。 */
+.gp-page { display: flex; flex-direction: column; gap: 32px; max-inline-size: 96rem; }
+.gp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 32px; align-items: start; }
+.gp-work { display: flex; flex-direction: column; gap: 32px; min-inline-size: 0; }
+.gp-rail { position: sticky; inset-block-start: 24px; max-block-size: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-block-end: 96px; display: flex; flex-direction: column; gap: 32px; min-inline-size: 0; padding-block-end: 8px; }
+@media (max-width: 1099px) {
+  .gp-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-rail { position: static; max-block-size: none; overflow: visible; }
+}
+.gp-card { display: flex; flex-direction: column; gap: 24px; padding: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.gp-sec { display: flex; flex-direction: column; gap: 8px; }
+.gp-badge { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding-inline: 8px; font-size: 12px; line-height: 24px; background: var(--muted); color: var(--foreground); }
+.gp-badge-ok { background: transparent; color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; }
+.gp-opt { display: flex; align-items: flex-start; gap: 16px; min-block-size: 44px; padding: 16px; border: 1px solid var(--border); cursor: pointer; transition: background-color 150ms ease-out; }
+.gp-opt:hover { background: var(--accent); }
+.gp-opt:active { background: color-mix(in oklch, var(--accent) 70%, transparent); }
+.gp-opt:has(input:checked) { border-color: var(--primary); }
+.gp-opt:has(input:disabled) { cursor: not-allowed; opacity: 0.5; }
+.gp-opt input { margin-block-start: 4px; }
+.gp-opt span { overflow-wrap: anywhere; }
+.gp-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.gp-page a:not([data-slot="button"]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.gp-kbd { flex-shrink: 0; padding-inline: 4px; border: 1px solid var(--border); font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); }
+.gp-many { margin-inline-start: 8px; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.gp-free-t { box-sizing: border-box; inline-size: 100%; min-block-size: 88px; max-block-size: 240px; field-sizing: content; padding: 8px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font: inherit; font-size: 14px; line-height: 1.7; resize: vertical; }
+.gp-free-t:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.gp-help { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); max-inline-size: 65ch; }
+.gp-mic[aria-pressed="true"] { color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
+.gp-foot { position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding-block-start: 16px; background: var(--card); box-shadow: 0 -8px 16px -12px color-mix(in oklch, var(--foreground) 18%, transparent); }
+.gp-attach { margin: 0; flex-basis: 100%; font-size: 13px; line-height: 1.6; }
+.gp-attach b { font-weight: 600; }
+.gp-refused { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid color-mix(in oklch, var(--destructive) 40%, transparent); font-size: 14px; }
+.gp-ch-list { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.gp-ch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding-block: 8px; border-block-end: 1px solid var(--border); font-size: 13px; line-height: 1.6; }
+.gp-ch-kind { padding-inline: 4px; font-size: 12px; line-height: 20px; white-space: nowrap; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.gp-ch[data-kind="mark"] .gp-ch-kind { color: var(--foreground); background: var(--muted); box-shadow: none; }
+.gp-ch-text { min-inline-size: 0; overflow-wrap: anywhere; }
+/* 這一站的報告與背景工作（mockup 的 gate-report、gate-shells） */
+.gp-report { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; padding-block-start: 32px; border-block-start: 1px solid var(--border); }
+.gp-wrap { min-inline-size: 0; overflow-wrap: anywhere; }
+.gp-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
+.gp-kv div { display: contents; }
+.gp-kv dt { color: var(--muted-foreground); }
+.gp-kv dd { margin: 0; max-inline-size: 65ch; line-height: 1.7; overflow-wrap: anywhere; }
+.gp-sum { display: flex; align-items: center; gap: 8px; min-block-size: 32px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.gp-sum:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) { .gp-sum { min-block-size: 44px; } }
+.gp-pre { margin: 8px 0 0; padding: 16px; max-block-size: 32rem; overflow: auto; border: 1px solid var(--border); font-family: var(--font-mono); font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gp-shell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding-block: 8px; border-block-end: 1px solid var(--border); font-size: 13px; }
+.gp-shell > :last-child { grid-column: 2; }
+.gp-shell[data-state="running"] > :first-child { color: var(--sd-ok); }
