@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-13
-source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, station-ui/src/App.tsx, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
+last_verified: 2026-11-18
+source_of_truth: lib/station.js, scripts/station.js, hooks/leave.js, lib/usage.js, lib/registry.js, lib/prices.js, lib/clear.js, lib/profile.js, lib/serve.js, hooks/inject.js, lib/detail.js, lib/replay.js, station-ui/src/App.tsx, station-ui/src/components, station-ui/src/lib, lib/docsearch.js, lib/desktop.js, lib/mobile.js, lib/hookusage.js, lib/gatepage.js
 ---
 
 # The station
@@ -21,8 +21,7 @@ block's `station:` line — the next section has how. `.fankeel/index.html` in
 the registry you are in is the static copy beside you,
 `node scripts/station.js --open` opens the newest as a file, and
 `node scripts/station.js serve --open` runs the served page by hand, with a
-`clear` button on every stale row. An argument `scripts/station.js` does not
-know exits 2 before anything is written. `/fankeel-station` is a skill for the
+`clear` button on every stale row (`station-ui/src/components/List.tsx:241`, `data-action="clear-row"`). An argument the CLI does not know (`scripts/station.js:174`, `station: unknown argument`) exits 2 before anything is written. `/fankeel-station` is a skill for the
 same `serve --open`, for reopening the station by hand once `/fankeel` has
 started it — it runs that one command and reads back the URL it printed,
 nothing more; the routes, states and fields below stay owned by this page
@@ -33,17 +32,12 @@ rather than copied into the skill.
 The `/fankeel` prompt asks `ensureServe` and, while a station serves, writes
 no page: the station renders every request from its own `gather()`, so the
 page under `<configDir>/fankeel/` is only the `file://` fallback, written when
-nothing serves it. The asking is `ensureServe` in `lib/serve.js`:
+nothing serves it. The asking is `ensureServe` (`lib/serve.js:169`, `function ensureServe(opts) {`):
 `<configDir>/fankeel/serve.json`, then a `GET` of that record's
-`station/health`, which has to answer inside a second. `health()` in the same
-file sorts what comes back three ways.
+`station/health`, which has to answer inside a second. `health()` (`lib/serve.js:102`, `function health(record, timeoutMs) {`) sorts what comes back three ways.
 
 - **answered** — the response names the record's pid. Its body then has to
-  carry a fingerprint matching what is on disk right now — the mtime and size
-  of `lib/station.js`, `station-ui/src/App.tsx`, `assets/station-v2/index.html`
-  and every built file of v2 (`modulesOf` in `lib/station.js:1433`, a fixed
-  list that ignores its argument), and `package.json`'s `version`, computed once when
-  the station started serving. A
+  carry a fingerprint matching what is on disk right now: `diskFingerprint` (`lib/serve.js:59`, `function diskFingerprint(pluginDir) {`) stamps the mtime and size of lib/station.js (`lib/serve.js:69`, `path.join(dir, 'lib', 'station.js')`), the two files the old shell left under `assets/station/` (`station.js` and `index.html`, which now read `missing`), and the three built files of v2 that `modulesOf` names — a fixed list that ignores its argument (`lib/station.js:1433`, `return PAGE.map((n) => '../station-v2/' + n);`), `index.html`, `app.js` and `app.css` — and `package.json`'s `version`, computed once when the station started serving. A
   station answering with the old fingerprint is stopped and a fresh one
   started, rather than handing back a page a newer checkout no longer matches.
 - **busy** — the record's pid is running and the request timed out. A station
@@ -56,7 +50,7 @@ file sorts what comes back three ways.
 The station asks the same question itself on every page load from this
 machine — `GET /` and `GET /f/<id>/<tab>`. When the fingerprint on disk is no
 longer the one it started with, that load is answered with a short page
-(`restartPage` in `scripts/station.js`) that polls `station/health`; the
+(`restartPage`, `scripts/station.js:296`, `function restartPage(pid) {`) that polls `station/health`; the
 station closes its listeners and `serve.json`, and once the port is free it
 starts `scripts/station.js serve --port <the same port>` detached and exits.
 The page reloads when another pid answers. Only the CLI's `serve` does this:
@@ -77,18 +71,17 @@ The line ends one of six ways, and the first three can be followed by a remote t
 | `… remote off: <reason>.` | appended after any of the first three endings when `station.remote` is on and Tailscale did not answer: the first line of `remote.warning` in `serve.json`, at most 100 characters |
 
 The probe and the wait for the record aim at four seconds of the hook
-starting (`SERVE_BUDGET_MS` in `hooks/inject.js`), one short of the five
-`.claude-plugin/plugin.json:31` gives this hook. The page
+starting (`SERVE_BUDGET_MS`, `hooks/inject.js:51`, `const SERVE_BUDGET_MS = 4000;`), one short of the five
+`.claude-plugin/plugin.json:31`, `"timeout": 5,` gives this hook. The page
 write is no longer inside that budget while a station serves: writes measured
 a median of 3.0–3.3s and a max of 4.1s, and with the write the warm run's
 wall-clock max was 5460ms, over the 5 s timeout
 (`docs/90-agent/reports/2026-10-05-inject-cold-start.md`). A busy station is
-not given a second: `serve()` in `scripts/station.js` reads the same three
-answers and joins a busy station as it joins one that answered (under *When
+not given a second: `serve()` (`scripts/station.js:395`, `async function serve(opts) {`) reads the same three answers and joins a busy station as it joins one that answered (under *When
 it is written, and where*). The one misreading is a recycled pid with some
 other program hanging on the recorded port; it costs one prompt that starts
 nothing, and the next asks again. No other prompt asks: an ordinary prompt,
-and every prompt of a session with a task, never loads `lib/serve.js` at all.
+and every prompt of a session with a task, never loads the serve library at all (`hooks/inject.js:198`, `const serveLib = require('../lib/serve.js');` runs only for the one that asks).
 
 The station it starts is a process of its own — detached, with no console and
 no window — so it outlives the hook and the Claude Code session that ran it,
@@ -114,12 +107,12 @@ the set:
 | `<config dir>/sessions/<pid>.json`, its `cwd`, walked up, for every config dir the station reads (below) | every registry a running session is in, whether or not it has started a task |
 | the directory the command runs in, walked up — at `SessionEnd`, the ending session's own launch directory | the registry in front of you, including the one whose session is leaving the running set at that moment |
 | the registry the caller is writing into — a `task.js` verb's own | the one registry a verb can be sure of, whether or not anything else still points at it: `hideBadge` clears the lead before the page is written |
-| the first run, when there is no `roots.json` at all | one walk of every drive, under a five-second budget, on the default form only — `serve`, `--forget` and `--json` return before the check, so a first `serve` or `--json` on a machine sees only what the leads and running sessions point at. What stops it repeating is the file itself: `main()` runs the walk only when `roots.json` is absent, and every `write()` creates it. It runs from `scripts/station.js` only and never from `write()` — `hooks/inject.js` calls `write()` only when no station serves (`FANKEEL_SERVE=off` or a failed start), and a walk this long inside a hook would stall the prompt that triggered it |
+| the first run, when there is no `roots.json` at all | one walk of every drive, under a five-second budget, on the default form only — `serve`, `--forget` and `--json` return before the check, so a first `serve` or `--json` on a machine sees only what the leads and running sessions point at. What stops it repeating is the file itself: `main()` (`scripts/station.js:1645`, `function main() {`) runs the walk only when `roots.json` is absent, and every `write()` creates it. It runs from the CLI only (`scripts/station.js:259`, `function autoScan() {`) and never from `write()` — the hook calls `write()` only when no station serves (`hooks/inject.js:158`, `The page, written only where no station serves it`; `FANKEEL_SERVE=off` or a failed start), and a walk this long inside a hook would stall the prompt that triggered it |
 | `--scan <dir>` | a one-off walk of `<dir>`, eight levels deep, skipping `node_modules`, `.git` and dot-directories, under a sixty-second budget — a directory somebody named gets longer than one nobody asked about. What it finds is remembered, so it is run once per drive |
 | `--root <dir>` | anything else |
 | `--forget <dir>` | a remembered root a person tells the page to stop tracking |
 
-**Every config dir, every account.** One Claude account signs in per config dir, so the station reads more than its own: `gather` takes `configDirsOf(configDir, station.configDirs)` (`lib/station.js`) — its own dir first, then each dir the machine profile's `station.configDirs` names, once each by resolved path — and reads the leads, the running sessions and `roots.json` above from every one of them; the model carries the list as `configDirs`. Each running session gets `account`, the uuid of the Claude account it runs under. A Desktop tab's liveness file names its host id (`hostSessionId`, `local_<id>`), and Claude Desktop files `claude-code-sessions/<accountUuid>/<orgUuid>/local_<id>.json` under `%LOCALAPPDATA%/Claude-Data/claude_*/` or `%LOCALAPPDATA%/Packages/Claude_*/LocalCache/Roaming/Claude/`, so the folder that file sits in is its account (`lib/desktop.js` `index`, by readdir alone, 116 files on 2026-11-06). Any other session is on the account `oauthAccount.accountUuid` in its config dir's `.claude.json` names (`lib/live.js` `accountOf`; the default `~/.claude` falls back to `~/.claude.json`, no other dir does), read once per dir per gather. A registered session keeps the `account` its own hook recorded; one with none recorded gets its config dir's current account while it runs, and is left unlabelled once stopped, since that dir may have signed in to another account since. The data file carries the uuid as `accountId` on every session and unregistered row — `account` there stays the 花費 page's 7d-reset key. Unverified: whether a second account's Desktop tabs write their liveness file into `~/.claude/sessions/`; on 2026-11-06 only one account had running sessions on the machine measured.
+**Every config dir, every account.** One Claude account signs in per config dir, so the station reads more than its own: `gather` takes `configDirsOf(configDir, station.configDirs)` (`lib/station.js:530`, `function configDirsOf(configDir, extra) {`) — its own dir first, then each dir the machine profile's `station.configDirs` names, once each by resolved path — and reads the leads, the running sessions and `roots.json` above from every one of them; the model carries the list as `configDirs`. Each running session gets `account`, the uuid of the Claude account it runs under. A Desktop tab's liveness file names its host id (`hostSessionId`, `local_<id>`), and Claude Desktop files `claude-code-sessions/<accountUuid>/<orgUuid>/local_<id>.json` under `%LOCALAPPDATA%/Claude-Data/claude_*/` or `%LOCALAPPDATA%/Packages/Claude_*/LocalCache/Roaming/Claude/`, so the folder that file sits in is its account (`lib/desktop.js:53`, `function index(roots) {`, by readdir alone, 116 files on 2026-11-06). Any other session is on the account `oauthAccount.accountUuid` in its config dir's `.claude.json` names (`lib/live.js:214`, `function accountOf(configDir, home) {`; the default `~/.claude` falls back to `~/.claude.json`, no other dir does), read once per dir per gather. A registered session keeps the `account` its own hook recorded; one with none recorded gets its config dir's current account while it runs, and is left unlabelled once stopped, since that dir may have signed in to another account since. The data file carries the uuid as `accountId` on every session and unregistered row — `account` there stays the 花費 page's 7d-reset key. Unverified: whether a second account's Desktop tabs write their liveness file into `~/.claude/sessions/`; on 2026-11-06 only one account had running sessions on the machine measured.
 
 A root whose `.fankeel/sessions/` no longer exists is listed as gone rather
 than dropped, and it is never dropped by age: a directory gone for a day and
@@ -131,17 +124,17 @@ forgetting a registry is something a person does with `--forget`.
 **Depth does not bound a walk; a deadline does.** Measured 2026-09-06 on one
 machine: a depth-8 walk of a whole drive took 10.7 seconds over 24,151
 directories, and a home directory did not finish inside 20 seconds at all. So
-`scanRoots` takes a deadline and stops when it is spent, and the depth is the
+`scanRoots` (`lib/station.js:125`, `function scanRoots(dir, depth, opts) {`) takes a deadline and stops when it is spent, and the depth is the
 backstop rather than the control. It counts both kinds of cut, and the page's
 footer carries them — `depth stopped the scan in N places`, and `the scan ran
 out of time` — because a walk that could not reach everything otherwise looks
 exactly like one that found everything.
 
 Those two counts reach the footer by two routes. A `--scan` walk is
-`discover`'s own, and `discover` forwards `opts.deadline` into it, so the
+`discover`'s own, and `discover` (`lib/station.js:153`, `function discover(opts) {`) forwards `opts.deadline` into it, so the
 counts come back in the model it builds. The first-run walk is not
-`discover`'s — `autoScan` in `scripts/station.js` does it before `write()` is
-called at all — so that walk hands its own numbers in as `opts.scanStats`.
+`discover`'s — `autoScan` (`scripts/station.js:259`, `function autoScan() {`) does it before `write()` is
+called at all — so that walk hands its own numbers in as `opts.scanStats` (`lib/station.js:882`, `const handed = opts.scanStats`).
 Both can happen on one call, and then `gather` **adds** them rather than
 choosing: cuts summed, timed-out true if either ran short. They are two walks,
 not two opinions of one, so neither is authoritative over the other — letting
@@ -152,11 +145,13 @@ by hand.
 
 The `scannedAt` key sitting beside the roots in that file is the record of the
 first-run walk, not the guard against a second: it says when the machine was
-swept, how long the walk took (`ms`) and what stopped the sweep. `rememberRoots` owns the root records in
-`roots.json` and carries every other key across untouched, which is what keeps
+swept, how long the walk took (`ms`) and what stopped the sweep. `rememberRoots` (`lib/station.js:86`, `function rememberRoots(configDir, registries, now) {`) owns the root records in `roots.json` and carries every other key across untouched, which is what keeps
 that record alive past the next `/fankeel` prompt.
 
 ## States
+
+The list reads three states off each row, and the words it draws are
+`station-ui/src/components/List.tsx:19`, `const STATE_WORD = { live: '在跑', stale: '停了沒收', down: '已結束' } as const;`.
 
 | state | meaning |
 |---|---|
@@ -164,22 +159,45 @@ that record alive past the next `/fankeel` prompt.
 | `stale` | `active: true` and no process — `/clear`, a closed terminal, a crash |
 | `down` | `active: false` |
 
-Liveness is `lib/live.js`'s answer, asked per config directory. A config
-directory that cannot be read makes its sessions `live?`: the doubt goes to
-the loud side, as it does everywhere in this plugin.
+The three come from one line in `gather()`
+(`lib/station.js:716`, `state: data.active !== true ? 'down' : running ? 'live' : 'stale',`).
+A stale row counts as fresh for twelve hours after its last update
+(`station-ui/src/components/List.tsx:15`, `export const FRESH_MS = 12 * 3600e3;`, the same
+`lib/registry.js:24`, `const STALE_MS = 12 * 60 * 60 * 1000;` the server clears by).
+A fresh stale row's button reads 仍然清掉 and posts `force=1`
+(`station-ui/src/components/List.tsx:403`, `...(j.force ? { force: '1' } : {})`); the server's
+refusal for a row it still counts as running or fresh comes back as the reason
+`whyWord` writes under the row (`station-ui/src/components/List.tsx:111`, `export function whyWord(reason: string) {`).
+Once a clear is sent and the data has not caught up, the list shows that stale
+row as `down` (`station-ui/src/components/List.tsx:50`, `export const stateOf = (r: Row, cleared: Cleared): St =>`).
+Every other value of `state` is drawn as `down` there
+(`station-ui/src/components/List.tsx:40`, `const state: St = s.state === 'live' ? 'live' : s.state === 'stale' ? 'stale' : 'down';`).
+The phone page folds the three into gate, run and idle
+(`station-ui/src/components/Mobile.tsx:79`, `export const stateOf = (r: MRow) =>`), and 進行中 groups by wait, run and stop
+(`station-ui/src/lib/live.ts:23`, `export function groupsOf(sessions: LiveSession[])`).
+
+Liveness is asked per config directory. A config directory that cannot be read
+counts its sessions as running rather than gone
+(`lib/station.js:673`, `const running = ids ? (ids.has(sessionId) || live.keyAlive(theirs, data.pid, data.key)) : true;`)
+and marks the row `unknown`
+(`lib/station.js:717`, `unknown: data.active === true && !ids,`): the doubt goes to the
+loud side, as it does everywhere in this plugin, and 進行中 draws no agents under such a row
+(`station-ui/src/lib/live.ts:96`, `if (s.state !== 'live' || s.unknown) return null;`).
 
 A process is also found by the entry's `pid` (the registry page has it): a
 CLI that writes only `sessions/<pid>.<hash>.key` and no `<pid>.json` counts as
-running while that pid is alive and the key file is there (`keyAlive`).
+running while that pid is alive and the key file is there
+(`lib/live.js:246`, `function keyAlive(configDir, pid, key) {`).
 The entry's `key` is the file name its hook saw beside that pid, and `keyAlive` then
-accepts only that exact file, so a later Claude Code process that reused the pid (its
+accepts only that exact file
+(`lib/live.js:250`, `return key ? names.includes(key) :`), so a later Claude Code process that reused the pid (its
 own `.key` carries another hash) does not keep the row running. An entry with no `key` (its hook found no `.key`
 beside the pid, as when the hook ran before the CLI wrote one, and `touch` then
 drops any earlier `key`) falls back to accepting any `<pid>.*.key`, so that row
 has no pid-reuse guard until its next hook run records one. What remains: a
 crash that left the old `.key` behind, and a reuse of the pid by another Claude Code
 process while that file is still there. No process start time is compared (Node cannot
-read one), the same ceiling `lib/live.js` names for the `<pid>.json` check.
+read one), the same ceiling named at `lib/live.js:35`, `Pid reuse is the ceiling.` for the `<pid>.json` check.
 
 A row's account is the entry's recorded `account`, running or not: the row
 names the account the session was started on, so a config dir that signs in to
@@ -193,446 +211,262 @@ From the entry: `task`, `project`, `stage` on its `route`, `started`,
 `next`, `guard`, the `version` of the plugin that
 started it — `null` on a record written before that field existed, which is most
 of them — and the stage sums of `burn`,
-`clock` and `waited`. From `hooks/leave.js`: `ended`, `model`, `usage`,
-`spend`, `gates` — see [registry.md](registry.md). From `lib/prices.js`: the dollar figure, and the
-date the table was read. The dollar figure shown is one total: `cost(s)` in
-the browser adds the session's own `usd` and its agents' `agentUsd` together
-(`station-ui/src/App.tsx`) rather
-than printing them side by side — `agentCost` is `usage.subagents`, priced
-the same way as the session's own `usage`. Opening a row appends how many
-agents ran, as a bare count beside the total rather than a request count or a
-wall-clock of its own. `usd()` in the page prints plain dollars and nothing after them. Beside the two
-amounts that belong to one session — the session hero's Cost sub-line
-(`sessionHeadHtml`, `station-ui/src/components/Session.tsx`) and the cost cell of 全部
-sessions (`rowHtml`, `station-ui/src/components/Sessions.tsx`) — the page adds that
-session's account's share, `≈ 週 x% · 5H y%`, from `quotaParts(n, account)` in
-`station-ui/src/App.tsx`, which divides the amount by the account's `pp7` and
-`pp5` (`FK_QSHARE.quotaShare`). Both are API-equivalent estimates, not a reading
-of the quota line, and carry the title 估算：API 價格 ÷ 這個帳號每 1% 額度的美元;
-a session with no account shows none, and a part whose line has not climbed
-`MIN_POINTS` (10) inside one window is left out (both left out, nothing shows). A sum over sessions has no
+`clock` and `waited`. From `hooks/leave.js:64`, `const spend = {};` on:
+`ended`, `model`, `usage`,
+`spend`, `gates` — see [registry.md](registry.md). From `lib/prices.js:43`, `const verified = '2026-11-04';`: the dollar figure, and the
+date the table was read.
+
+The serialised session carries two dollar figures, `usd` for its own requests and
+`agentUsd` for its agents' (`agentCost` is `usage.subagents`, priced the same way as its own `usage`), each `0`
+when none of its models is in the price table
+(`lib/station.js:1197`, `usd: s.cost && s.cost.priced.length ? s.cost.usd : 0,`,
+`lib/station.js:1198`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
+How a page shows them is its own choice, and the old page's single `cost(s)` total is gone:
+全部 sessions adds the two (`costOf`, `station-ui/src/lib/sessions.ts:41`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`),
+the session hero adds them too (`station-ui/src/components/Session.tsx:66`, `const cost = (s.usd ?? 0) + (s.agentUsd ?? 0);`),
+進行中 prints the sum with 主 and 派工 under it when there are agents
+(`station-ui/src/components/Live.tsx:59`, `主 {usdText(k.main)} · 派工 {usdText(k.agents)}`), and the
+清單 cost column prints `usd` alone (`station-ui/src/components/List.tsx:235`, `{money(r.usd)}`), which leaves the agents out.
+The old page's `sessionHeadHtml` is now `Head` (`station-ui/src/components/Session.tsx:62`, `function Head({ s, gate }: { s: SessionRow; gate: boolean }) {`),
+and its `rowHtml` is `Row` in `station-ui/src/components/Sessions.tsx:117`, `function Row({ s, picked, onTick, accounts }`.
+An unpriced model is not a zero: the figure is drawn as a dash when there is
+nothing to add (`Missing`, `station-ui/src/components/Sessions.tsx:134`, `{c ? <span className="block font-medium tabular-nums">{c}</span> : <Missing />}`).
+
+Beside the cost cell of 全部 sessions, and nowhere else, the page adds that
+session's account's share, `≈ 週 x% · 5H y%`: `Quota` (`station-ui/src/components/Sessions.tsx:38`, `const c = costOf(s), parts = c > 0 ? quotaParts(c, s.account, accounts) : [];`)
+calls `quotaParts` (`station-ui/src/lib/sessions.ts:154`, `export function quotaParts(usd: number, account: string | null | undefined, accounts: Account[]): string[] {`),
+which divides the amount by the account's `pp7` and `pp5`
+(`station-ui/src/lib/sessions.ts:157`, `const week = pctOf(usd, a.pp7), five = pctOf(usd, a.pp5);`). Those two come from `data.quota.accounts`
+(`station-ui/src/components/Sessions.tsx:339`, `const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];`),
+which the server fills with its share rule
+(`lib/station.js:1140`, `a.pp7 = share.perPoint(a.span, bins);`), whose `MIN_POINTS` of 10
+(`assets/station/quota-share.js:77`, `var MIN_POINTS = 10;`) leaves a part out when its line has not climbed that far inside one window.
+The old page's `FK_QSHARE.quotaShare` is that file's `quotaShare`; the shell no longer loads it, only the server does
+(`assets/station-v2/index.html:11`, `<script src="app.js"></script>`). Both parts are API-equivalent estimates, not a reading
+of the quota line, and carry the title
+`station-ui/src/lib/sessions.ts:35`, `export const QUOTA_TITLE = '估算：API 價格 ÷ 這個帳號每 1% 額度的美元';`;
+a session with no account shows none. A sum over sessions has no
 single account, so no other figure carries a share.
-`kpiHtml` itself prints no spend readout (`station-ui/src/components/Spend.tsx`). 花費's 總覽 shows the range spend split by account, with no ratio. 明細 alone passes a `lead` of two readouts, 全機花費 and session count. Each carries a 前一段 comparison, so 明細 has a spend cell and a delta (`station-ui/src/components/Spend.tsx`). The 7d and 5h 額度 tabs have no range-spend cell and no 前一段 delta. Their readouts are 7d 用量, 5h 用量 and 每 1% 額度 instead (`station-ui/src/components/Spend.tsx`).
+
+The old page's `kpiHtml` is now the `Spend` page (`station-ui/src/components/Spend.tsx:293`, `export function Spend({ data, load, now, route, reload }: PageProps) {`).
+Its readouts are `Kpis` (`station-ui/src/components/Spend.tsx:38`, `function Kpis({ kpi, range, days, note }`): the range total, the 比前一段 delta with the
+previous total beside it, the daily average and the costliest day, all from `kpiOf`
+(`station-ui/src/lib/spend.ts:140`, `export function kpiOf(facts: Fact[], r: Range, acc: string): Kpi {`). The account split is the chart's legend and 分段, not a
+cell of its own, and the old 總覽 and 明細 views are one page with an 區間 control. 額度 is a section of that page, not a tab:
+`Quota` draws one row per account from `quotaRows` (`station-ui/src/lib/spend.ts:174`, `export function quotaRows(data: StationData | null, accounts: Account[]): QuotaRow[] {`)
+with the 7d meter and `每 1% 7d 額度約` (`station-ui/src/components/Spend.tsx:271`, `每 1% 7d 額度約`); `#/spend/quota7` and
+`#/spend/quota5h` scroll to it (`station-ui/src/lib/route.ts:21`, `const SPEND_TABS = new Set(['quota7', 'quota5h']);`), and the stepped 7d and 5h charts did not move
+(`station-ui/src/components/Spend.tsx:262`, `的逐步圖沒有搬到新版`).
 
 Every row also carries the registry it belongs to, as `root` on its session
-object (`lib/station.js:1192`, `root: s.root`) — the raw path, not the
-shortened label shown on the row — and `match()` filters on that same field
-(`station-ui/src/App.tsx`) rather than a DOM
-attribute, because every row here is rebuilt from `window.STATION` in the
+object (`lib/station.js:1191`, `id: s.sessionId, root: s.root, project: s.project, task: s.task,`) — the raw path, not the
+shortened label shown on the row — and 清單's registry filter compares that same field
+(`station-ui/src/components/List.tsx:60`, `if ((f.reg && r.root !== f.reg) || (f.stage && r.stage !== f.stage)) return false;`) rather than a DOM
+attribute, because every row is drawn from the polled `window.STATION` in the
 browser instead of arriving as markup; see Filtering, and the two views
 below.
 
 A project whose profile sets `station.hide: 'true'` produces no row at
 all — not a greyed-out one, an absent one. The check is one function,
-`hiddenPkeys()` (`lib/station.js:917`, `function hiddenPkeys(model) {`),
+`hiddenPkeys()` (`lib/station.js:916`, `function hiddenPkeys(model) {`),
 and every session under a hidden project is dropped before anything else on
 the page is built from it: `flatten()` is where that happens
-(`lib/station.js:976`, `const key = pkeyOf(r, s);`, then `if (hidden.has(key)) continue;`), and
+(`lib/station.js:975`, `const key = pkeyOf(r, s);`, then `if (hidden.has(key)) continue;`), and
 everything the page renders — the facets, the charts, three of the home
 page's four groups — reads `flatten()`'s output rather than the model
 itself, so no view filters a second time. Every aggregation that walks
 `model.registries` instead carries its own check, and a new one has to:
 the live/stale/down counts `write()` returns for the terminal summary
-(`lib/station.js:1387`, `if (hidden.has(pkeyOf(r, s))) continue;`),
+(`lib/station.js:1414`, `if (hidden.has(pkeyOf(r, s))) continue;`),
 the sixth card's gate tally
-(`lib/station.js:954`, `if (hidden.has(pkeyOf(r, s))) continue;`),
+(`lib/station.js:1013`, `if (hidden.has(pkeyOf(r, s))) continue;`),
 the `docs` list `serialize()` hands the page for the 文件 card
-(`lib/station.js:1170`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
+(`lib/station.js:1169`, `docs: (r.docs || []).filter((d) => !hidden.has(d.pkey)),`),
 the profile list `serialize()` hands the page
-(`lib/station.js:1179`, `if (values && values['station.hide'] === true) continue;`) —
+(`lib/station.js:1178`, `if (values && values['station.hide'] === true) continue;`) —
 an inline copy of the predicate rather than a `hiddenPkeys()` call, because
 that loop is keyed by the raw profiles directory rather than by pkey —
-`write()`'s detail-file loop described below, and `--json`'s own pass
+`write()`'s detail-file loop described below
+(`lib/station.js:1491`, `if (hidden.has(pkeyOf(r, s))) continue;`), and `--json`'s own pass
 outside this file
-(`scripts/station.js:1615`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
+(`scripts/station.js:1667`, `r.sessions = r.sessions.filter((s) => !hidden.has(station.pkeyOf(r, s)));`).
 There is no trace on
 the page that a project was left out: no count, no note on the footer. `station.js`'s own text
 summary — not the served page — does print how many projects it excluded
-(`scripts/station.js:1723`, `hidden by station.hide`), but names none of
+(`scripts/station.js:1775`, `hidden by station.hide`), but names none of
 them; the terminal is the only place the fact surfaces at all.
 
 The last thing a row holds is the completion record `scripts/record.js write`
-files at land: six fields — 要求, 做了什麼, 為什麼這樣做, 驗過・沒驗過, 花費,
-還剩什麼 — kept on the registry entry as `s.record` and, for git, in the month's
-file under `docs/90-agent/records`. The page draws it in three places, each a
-block you can name in a mockup: `record` is the card in the opened row,
-`record-page` is the same record at full width on the session page, and
-`list-ask` is the one-line 要求 under a row in the list, drawn for any session
-whose record has a non-empty 要求 (a live session shows it right after
-`record.js write`, before Execute stands the task down). A session with no
-`s.record`: `record` and `record-page` give way to a muted one-line
-`record-none` in the card and `record-page-none` on the session page, reading
-「完成紀錄在 land 時寫。」 for any state other than `down` (a stale session too)
-and 「這個任務沒有完成紀錄。」 only when it is `down`, and `list-ask` is not
-drawn for it.
+files at land (`scripts/record.js:207`, `function write(opts) {`): six fields — 要求, 做了什麼, 為什麼這樣做, 驗過・沒驗過, 花費,
+還剩什麼 — kept on the registry entry as `s.record`
+(`lib/station.js:1218`, `record: s.record || null, card: s.card || null,`) and, for git, in the month's
+file under `docs/90-agent/records`. The old page drew it in three blocks you could name in a mockup:
+`record` was the card in the opened row, `record-page` the same record at full width on the session page, and
+`list-ask` the one-line 要求 under a row in the list; their muted `record-none` and `record-page-none` lines are gone with them.
+Two of the three have a successor. 清單 draws the 要求 under a row for any session
+whose record has a non-empty 要求
+(`station-ui/src/components/List.tsx:39`, `ask = s.record?.fields?.ask`, drawn at
+`station-ui/src/components/List.tsx:226`, `<span className="shrink-0 text-foreground">要求</span>`), a live session
+showing it right after `record.js write`, before Execute stands the task down. The session page's 任務卡 tab draws 要求 and 決定
+from `taskRecord.card` (`station-ui/src/components/Session.tsx:384`, `<div><dt>要求</dt><dd dir="auto">`), which `taskRecordOf`
+(`lib/gatepage.js:209`, `function taskRecordOf(root, started) {`) reads from `task-<stamp>/` under the records bucket; the six-field
+`s.record` itself is drawn by no v2 page beyond that one line.
 
 ### The stage strip
 
-An opened row's stage strip draws what each stage cost in time, not money:
-every stage gets a segment sized to its own share of the total, via
-`drawDetail`'s own per-stage `w.to - w.from` — coloured by
-stage and named inline once the segment is wide enough to hold it, with the
-exact stage and its minutes in the tooltip. It draws proportion, not elapsed
-time: every row's strip fills the same width, so a ten-minute session and a
-ten-hour one look the same size — only their segments' own widths differ.
+The old page's stage strip, drawn in an opened 清單 row with a segment per stage sized by `w.to - w.from`, is gone
+with the opened row: a 清單 row links to the session page and opens nothing
+(`station-ui/src/components/List.tsx:214`, `const on = picked.includes(r.key), fr = 'fr-' + r.id, open = hrefOf('session', r.id);`).
+The route is drawn as steps instead, in two places that share one rule: `places`
+(`station-ui/src/lib/live.ts:52`, `export function places(route: string[] | undefined, stage: string | null | undefined, gate: boolean): Place[] | null {`)
+marks each stop `done`, `cur`, `gate` or `todo`, and `Route` in 進行中
+(`station-ui/src/components/Live.tsx:35`, `const p = places(s.route, s.stage, gate);`) draws it with `n/N` beside the list;
+the session head's rail does the same with `stepsOf`
+(`station-ui/src/components/Session.tsx:42`, `function stepsOf(route: string[], cur: number, gate: boolean) {`) and adds a 關卡 step after the current one while the session waits.
+The strip draws position, not time: a ten-minute session and a ten-hour one look the same.
+A session with no route yet draws 初始化中
+(`station-ui/src/components/Live.tsx:36`, `初始化中，還沒有路線`) there and 還沒排路線 in 清單
+(`station-ui/src/components/List.tsx:232`, `還沒排路線`), where the old strip said `沒有分階段紀錄`; that line is gone.
 
-No stages at all draws no strip and no table, just one line —
-`沒有分階段紀錄` (`station-ui/src/components/List.tsx`) — a
-session that has not crossed a stage boundary has nothing to proportion.
+Time per stage is drawn where it is a row: 經過 gives each stage-start row its 耗時 up to the next stage or the last request
+(`station-ui/src/lib/detail.ts:129`, `took: num(e.t) && num(end) ? took(end - e.t) : null, usd: stageUsd(e.stage)`),
+and the session head's 時間 adds up the `stages` windows
+(`station-ui/src/components/Session.tsx:65`, `const spent = stagesOf(s).reduce((n, g) => n + g.to - g.from, 0);`). The old third column `等你`, the share of a stage's minutes spent at a gate, has no v2 counterpart.
 
-Below the strip is the table it is drawn from — one row per stage, with the
-minutes, the burn distance and a third column, `等你`: how much of that
-stage's minutes went on a gate rather than on work. Neither carries a dollar
-figure any more; a stage's own cost surfaces in the per-route stage
-ledger on the old project page (the fallback when `project-page.js` is
-missing), and per stage and model inside the old session page's 概覽, under a `<details class="csmore">` element
-(`station-ui/src/App.tsx`) — not on this table's rows.
-
-A stage's dollar figure needs `spend`, which `hooks/leave.js` writes once, at
-session end — a live session does not have it yet, and no session that ended
-before this shipped ever will — and even once it exists, a stage whose models
-the price table does not know has no dollar figure, not a figure of zero:
-`costOf` returns `usd: 0` there, and `gather` reads `priced.length` before
+A stage's dollar figure needs `spend`, which the leave hook writes once, at
+session end (`hooks/leave.js:64`, `const spend = {};`) — a live session does not have it yet, and no session that ended
+before this shipped ever will. 花費 does not read `spend`: it sums the detail's `days` rows
+by stage (`station-ui/src/lib/detail.ts:157`, `function stageCents(d: Detail): Map<string | null, CostStage> {`), main and agent each rounded once,
+so a live session has figures too. A stage whose models the price table does not know has no dollar figure,
+not a figure of zero: `costOf` returns `usd: 0` there, and `gather` reads `priced.length` before
 believing it, so an unpriced stage's own `usd` is `null` rather than a silent
-zero (`lib/station.js:762`, `usd: priced ? mine + agents : null`) — the same
+zero (`lib/station.js:762`, `usd: priced ? mine + agents : null,`) — the same
 line that folds the session and its agents together rather than pricing the
-parent alone, which is why the ledger's total already matches `cost(s)`'s own
-combined figure, agents included.
+parent alone, so the stage windows' total matches the session's own `usd` plus `agentUsd`.
 
 ### The session page
 
-A session also opens on a page of its own, `#/s/<id>`, drawn by `FK_SESSION`
-(`station-ui/src/components/Session.tsx`) in four tabs, 經過, 派工, 對話 and 任務卡
-(`station-ui/src/components/Session.tsx`, `var list = [['timeline', loc('spage.tabRun', '經過')], ['dispatch', loc('spage.tabDisp', '派工')], ['talk', loc('spage.tabTalk', '對話')], ['card', loc('spage.tabCard', '任務卡')]];`),
-with 派工 and 對話 drawn by `station-ui/src/components/SessionTabs.tsx`; a 關卡 link joins them only while the
-session's `gateAt` is set, to `/f/<id>/gate` when served. 任務卡
-(`#/s/<id>/card`) draws the session's `taskRecord`, which `taskRecordOf`
-in `lib/gatepage.js` reads from `task-<stamp>/` under the records bucket:
-card.md's sections once it is filed, else the stages the registry timed.
-`#/s/<id>/cost`
-opens 經過. 事件, 計畫 and 關卡 stay on the old page
-(`station-ui/src/App.tsx`),
-which also draws every tab when the module is missing. The rest of this
-section describes that old page. It had six tabs — 概覽,
-派工, 事件, 對話, 計畫 and 關卡 — and `#/s/<id>/<tab>` opens one directly, with `timeline`,
-`dispatch`, `events`, `talk`, `plan` or `gate`. 概覽 is the default and now folds together what were
-separately 時間線 and 花費: the context chart, 任務 and the list of the
-largest rises, plus the per-stage spend bar and the stage × model table that
-used to be 花費's own tab (see below). An old `#/s/<id>/cost` link still
-parses — `cost` stays a valid `TABS` value in `parseHash` — but now opens
-概覽 rather than a separate tab, since `tabsHtml`'s `TAB_SHOWN`
-(`station-ui/src/components/Session.tsx`) maps
-`cost` back to `timeline`. 派工 gives
-every row its input and output tokens, read from `split`, and its dollars,
-read from `cost`; 事件 is the replay, each gate's row carrying how long it
-waited. The side panel in the next section is the other way in, from 清單,
-and keeps its claims.
+A session opens on a page of its own, `#/s/<id>`, drawn by `Session`
+(`station-ui/src/components/Session.tsx:520`, `export function Session({ data, load, now, route, go, reload }: PageProps) {`)
+in five tabs, 經過, 花費, 派工, 對話 and 任務卡
+(`station-ui/src/components/Session.tsx:280`, `const TABS = [['timeline', '經過'], ['cost', '花費'], ['dispatch', '派工'], ['talk', '對話'], ['card', '任務卡']] as const;`).
+`#/s/<id>/<tab>` opens one directly, with `timeline`, `cost`, `dispatch`, `talk` or `card`, and any other word
+opens 經過 (`station-ui/src/components/Session.tsx:282`, `const tabOf = (p: string | undefined): TabKey =>`). The old page's 事件 and 計畫 tabs and its 概覽 are gone;
+`#/s/<id>/events` and `#/s/<id>/plan` land on 經過. The one exception is `gate`, which `parseRoute`
+sends to its own page (`station-ui/src/lib/route.ts:37`, `if (head === 's' && rest[0]) return rest.length === 2 && rest[1] === 'gate'`).
+A held gate is answered on the session page itself, in the `gate-card` above the tabs
+(`station-ui/src/components/Session.tsx:167`, `<section data-block="gate-card" data-phase="form"`): 送出 holds the answer for `HOLD_MS` and
+復原 within it takes it back (`station-ui/src/lib/answer.js:6`, `export const HOLD_MS = 5000;`).
+The head, `data-block="session-head"`, carries 時間, 花費 and 派工 beside the task, and the tabs sit in
+`data-block="session-tabs"` (`station-ui/src/components/Session.tsx:503`, `<section data-block="session-tabs" className="sd-tabs" aria-label="session 的紀錄">`).
+Each tab but 任務卡 shows a count: events, agents, turns or the session's dollars
+(`station-ui/src/components/Session.tsx:462`, `function countOf(k: TabKey, d: Detail, talk: TalkPage | null): ReactNode {`).
 
-計畫 (`#/s/<id>/plan`) draws the newest plan the session claimed, found
-through the project's `role: plan` bucket (`tasksOf` in `lib/detail.js`): its
-dispatch groups as columns, left to right from 980px of tab width and stacked
-below that, each task a card with its 改 and 測 paths, its Dispatch line and
-one 等 line for every earlier task `plantasks.conflict` refuses it beside,
-naming the kind (`files`, `read`, `interface`, `undeclared`) and the path or
-name the two share. No edge is drawn as a line: hovering or focusing a card
-lights the cards it waits for and the cards waiting on it, and Esc clears. A
-legend gives the three kinds by colour and line style. While the session's
-stage is `plan`, a banner puts the gate's question with the counts of tasks,
-groups, dependencies and implementer models, and says the answer is given in
-Claude Desktop; the tab's label carries the task count, and the gate's hatch
-at that stage. Away from the plan stage a head carries the plan's path and its
-task and group counts in place of the banner. No plan, a plan that will not open and a plan with no
-`## Task N:` heading each say so instead. The `page:` line `scripts/await.js`
-prints on a plan handoff, when a station is serving, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the
-session holding the gate to open it in a browser pane first.
+經過 (`SessionTimeline`, `station-ui/src/components/SessionTabs.tsx:36`, `export function SessionTimeline({ detail, now }: { detail: Detail; now: number }) {`)
+is one row per event, in time order, 100 to a page: 時間, stage, 事件, 耗時 and 花費
+(`timelineRows`, `station-ui/src/lib/detail.ts:113`, `export function timelineRows(d: Detail, now: number): TimelineRow[] {`). The rows are stage starts,
+each dispatch out and back, each gate with the answer chosen and how long it waited, prompts, commits, edits and test lines;
+a stage's dollars are written once, on the first row of that stage. Past 300 events only the gates, stage moves, commits and
+dispatches are kept and the tab says how many were dropped
+(`station-ui/src/components/SessionTabs.tsx:87`, `超過 300 列，只留關卡、階段、commit 與派工`). Under the rows 經過 carries 攔截, the hook interceptions
+the session met, from `s.intercepts` (`station-ui/src/components/Session.tsx:346`, `function InterceptsBlock({ m }`).
 
-關卡 (`#/s/<id>/gate`) draws the newest handoff report of the session's
-current stage, read by `lib/gatereport.js` onto the detail's `gate` — the
-plain `<stage>.md` of that lap or a group brain's `-g<N>` file, whichever was
-written last — laid out by stage. `parseReport` reads the report by its
-template, and `derive` adds what the page counts without a template field
-(gate-11, `docs/90-agent/judgements/2026-10-18-gate-report-fields.md`): the
-survey lead split at its `(1)` `(2)` points, `unknown:` and `skipped:` as
-lists with the file count `skipped:` names, and a TODO patrol's `entries:`
-line with each disposition counted; design's `proves it done:` and
-`unverified:` as lists. `read` adds the widest `shot-<width>/render.png`
-beside a design mockup, and at land the task's `suite.json` record
-(`lib/suite.js`) as `run`; `tasksOf` (`lib/detail.js`) counts the ledger's
-`Fix:` and `Ruling:` lines, and each task's fixes by their `task <n>`, and
-`read` counts a build gate's verify → build round trips from the session's
-`moves` as `rounds`. Survey
-draws its conclusion with those points, `path:line` findings, class and route,
-the unverified and unopened counts and the patrol folded under its counts;
-design its approach, file table with each dispatch's model swatch and effort,
-the `spec:` mockup's screenshot and link when it is an HTML page under
-`.fankeel/build/`, and its check lines; build its task cards from the claimed
-plan with each task's fix rounds, the fix, verify-round and ruling totals, and its changed
-files by kind with each kind's line counts; land its 白話 paragraph first, then
-the commit, what shipped, the suite record's pass and fail beside the report's
-`suite:` line, the cost, the main session's time by stage as a bar with a
-legend from the session's `stages`, and what is still open. Verify draws its
-claims, then `parts.redline` and `parts.erd`, then its check lines. The two
-parts are there only when the profile sets `schema.snapshot`: the redline is
-one row per table the task changed since its base (`lib/schema-redline.js`),
-and the ERD is a `lib/erd.js` diagram per schema with those tables lit,
-pending on the first read and kept in `schema-erd.json` beside the report.
-Which test files a
-suite ran is recorded nowhere — `suite.json`'s `tree` is the directory it ran
-in — so the page shows the command and no file list. A line the parser does
-not recognise is kept under 報告其餘. While the session waits at a survey,
-design, plan, build, verify, audit or land gate — the registry's `gateAt` stamp or a pending file with questions — with that
-stage's report, a banner in the 計畫 tab's style carries the gate's question,
-or `det.gateNoQ` where the report has no `json gate` question to read, and the
-tab's label wears the hatch; away from it, a group brain's report mid-build
-included, a head carries the report's path and counts. No report yet, and a
-report that will not open, each say so; a stage with no gate page (any stage
-but survey, design, plan, build, verify, audit and land) gets `det.gateNoPage`
-saying so; all seven stages open with the gate's `plain` four parts (done,
-result, decide, risk) above the report. The `page:` line `scripts/await.js`
-prints on a survey, design, plan, build, verify, audit or land handoff, when a station is serving and not for a group brain's, points at this tab drawn alone on the focus page (`/f/<id>/gate`, below), and `PAGE_OPEN` before it tells the session holding
-the gate to open it in a browser pane first.
+花費 (`SessionCost`, `station-ui/src/components/SessionTabs.tsx:92`, `export function SessionCost({ detail }: { detail: Detail }) {`) is the old
+stage × model table cut down to what `costByStage` keeps
+(`station-ui/src/lib/detail.ts:174`, `export function costByStage(d: Detail): Cost {`): a total, 主 session and 派工 beside it, the
+count of compactions, and one row a stage in route order with 主 session, 派工 and 合計, summed from the detail's `days`
+rows. The model, token and cache-column breakdown and the 主迴圈 row are not drawn. A model the price table does not know
+is named under the table and its usage is left out of the sum; a priced-by-family model marks every figure 估.
 
-對話 (`#/s/<id>/talk`) is what was said, read from the transcript when the
-tab is opened and not from the detail script. It lists the turns in order and
-whole, 100 at a time. The line over them counts the whole conversation: user
-turns, Claude turns and `compact` times, then the transcript lines the read
-left out, by kind (`tool`, `meta`, `notification`, `agent`, `local`,
-`synthetic`, `sidechain`, `unparsed`), biggest first, a kind with none left
-unlisted. Those numbers are the ones `node scripts/conversation.js` prints in
-its file header, because both come from `countsOf` in `lib/conversation.js`.
-Each turn carries a text tag, 使用者 or Claude, not colour alone, and
-`MM-DD HH:MM` in the reader's time zone; its text is shown as typed with the
-line breaks kept, and only a block fenced with three backticks becomes a
-monospace block, the fence lines dropped. An interruption is one line, 中斷. A
-compaction is one break carrying its time, its trigger and the context it
-compacted (`412k`), and the summary right after it is the same block, shut
-until opened. Under the turns `已顯示 N / M 輪` and a `再載入 100 輪` button; the
-button is gone once every turn is in. A 輪 there is any listed turn, so M is
-more than the user and Claude turns together by the interruptions, compactions
-and summaries. The tab's label carries M once the first page is in. What was
-fetched is kept in `TALK[id]` in the page's memory and every redraw is drawn
-from it, so the three-second re-read fetches nothing; turns written after the
-last page come with 再載入, and, once every turn is in, with a reload of the
-page. Where the transcript is not on this machine the tab says so, and a page
-written to a file, which has no server to ask, says it can only be read from
-`serve`.
+派工 (`SessionDispatch`, `station-ui/src/components/SessionTabs.tsx:159`, `export function SessionDispatch({ detail, now }: { detail: Detail; now: number }) {`)
+is one row per agent, running first and then the newest, with its role, model, stage, state, how long it ran and its dollars
+(`agentViews`, `station-ui/src/lib/detail.ts:187`, `export function agentViews(d: Detail, now: number): AgentView[] {`). A row opens into what
+the agent was sent and its steps, capped at forty with the rest counted
+(`station-ui/src/components/SessionTabs.tsx:237`, `上限 40 步，另有 {a.more} 步沒列出`). The old page's per-dispatch bands, workflow phase rows, request
+and peak-context columns and result-size column, and the filter by state, are not drawn.
 
-On the old page, under the title, the session's state and — served — how fresh the page is:
-`即時・剛更新`, then `即時・N 秒前更新`, while the session is live, and
-`已停止更新・最後一次 hh:mm:ss` once it is not. Under that, the route
-as a rail: a stop per stage,
-each one behind the current stage timed by the registry's clock for it, the
-current one ringed and, on a live session under `serve`, counting up from when
-it was entered. The rail replaces the route dots and the route text the line
-used to carry. On 最近 sessions (`#/sessions`) a live row rings the stage it is in,
-names it and its number, and says how many of its agents are `running` this
-moment — `running` on the list data, counted from each agent's state; 清單
-carries the same count beside the state. A row that is not live names its stage
-and counts nothing. The 派工 readout counts the agents running and lost besides
-the total, and the 派工 tab carries a green dot while any agent is running.
+對話 (`SessionTalk`, `station-ui/src/components/SessionTabs.tsx:317`, `export function SessionTalk({ detail, talk = null, onMore }`) is what was said, read from the transcript when the
+tab is first opened through `GET /station/talk/<id>?from=`
+(`station-ui/src/components/Session.tsx:318`, `void getJson<TalkPage>('/station/talk/' + encodeURIComponent(id) + '?from=' + from)`), not from the detail script.
+It lists the turns in order and whole, 100 at a time (`PAGE` in `lib/conversation.js:235`, `const PAGE = 100;`), with `已顯示 N / M 輪` and a `再載入 100 輪`
+button under them (`station-ui/src/components/SessionTabs.tsx:310`, `已顯示 ${shown} / ${talk.total} 輪`), which is gone once every turn is in. A turn is a
+user bubble, a Claude block, 中斷 for an interruption, `compact` with the context it compacted (`412k`, `壓縮前 context`), 摘要 for
+the summary after it, or a folded `act` row naming the tools and agents of that turn; each carries `HH:MM` in the reader's time zone, and
+text is shown as typed with its line breaks kept. The counting line over the old turns, the kind tally of what the read
+left out and the monospace fence are not drawn. Where the transcript is not on this machine the read answers 404 and the tab lists the
+prompts, stage separators and gate answers from the detail instead (`talkOutline`,
+`station-ui/src/lib/detail.ts:205`, `export function talkOutline(d: Detail): TalkItem[] {`); any other failure is told with a button to read again.
 
-時間線 draws the session against real elapsed time: one axis from the first
-step of `seq` to the last request, so a ten-minute session and a ten-hour one
-no longer fill the same width. The stage lane gives each step a segment as wide
-as the time it ran, and every gate in `waits` is a hatched gap across all the
-lanes, labelled with how long the question waited for its answer. Each agent
-and workflow is a bar from its first request to its last — `from` and `to` on
-its dispatch row — carrying its model, tokens and dollars, and a workflow opens
-into its agents. A lane of ticks marks every main-session request in its
-model's colour, and the context line above shares the axis, marked where an
-agent's return entered the main context.
+任務卡 (`CardTab`, `station-ui/src/components/Session.tsx:371`, `function CardTab({ s }: { s: SessionRow }) {`) draws the session's `taskRecord`, which `taskRecordOf`
+reads from `task-<stamp>/` under the records bucket: 要求 and 決定, one row a stage with 耗時, the gate's answer, 花費 and a link to that
+stage's report, then the commits. When card.md is not filed it falls back to the stages the registry timed.
 
-On the old page, where a stage's dollars live is no longer its own tab: the stage × model
-table sits inside 概覽, under a `<details>` element titled "stage × model
-明細" (`station-ui/src/App.tsx`). Above
-it, when the session has a detail loaded, sits the timeline chart, which now
-also tints its background by stage; and above that sits `costShareHtml`
-(`station-ui/src/components/Session.tsx`), a bar
-with one segment per stage that has paid, each segment sized by its share of
-the session's total dollars — clicking a segment, or a row of the table under
-it, marks that stage on the timeline below (`data-hist`). 派工 also gets a
-small strip, `dispatchStagesHtml`
-(`station-ui/src/components/Session.tsx`),
-linking each stage's agent dollars back to 概覽 with that stage marked. The
-table itself: a stage
-× model table summed from the session's `days`, with input, output,
-cache-read and cache-write tokens and dollars in their own columns and a
-subtotal each for the main session and its agents. Its total is the sum of
-`days[].usd` — the figure the home and project
-pages sum too — and a live session has one, because `days` comes from the
-transcript read in `extract()` rather than from `spend`, which `hooks/leave.js`
-still writes only at session end. A model the price table does not know gives
-its rows `cost: null` and `usd: null`: no figure, rather than a zero. Each
-stage also carries a 主迴圈 row: how many of the session's own requests it
-held, how many already carried `BUSY` tokens or more (`lib/context.js`, not
-retyped here), what those turns cost, and their share of the stage's own
-total — from `lib/detail.js`'s `loopsOf()`, computed from the same
-per-request series `days` is folded from rather than a new recorded field. A
-stage with no such turn shows the count and a dash rather than a zero dollar
-figure.
+The old page's 每輪成本 card, `turn-cost`, and its dispatch bar, `.sv-disp`, are not drawn by v2; what they read is
+still in the detail. Every point of the context curve whose request carries tokens carries `points[].usd`, its request priced by `costOf` at
+the model it is billed under, so the points add up to `ownUsd`, except for a request with no timestamp (`noTime`), which has no point; and
+`compacts` holds one `{ n, t, pre, post, trigger }` per `compact_boundary` of the main session
+(`compactsOf`, `lib/detail.js:254`, `function compactsOf(entries, seen) {`). Both arrived with detail cache VERSION 12
+(`lib/detail.js:747`, `const VERSION = 12;`); a cache kept at 11 after its transcript is gone has no per-turn USD. v2 uses only the count of `compacts`, as 壓縮 context on 花費
+(`station-ui/src/components/SessionTabs.tsx:108`, `<dt className="text-muted-foreground">壓縮 context</dt>`). The agent state in 派工 is read by the server, below.
 
-經過 also carries `turn-cost`, 每輪成本 (`turnCard` in `station-ui/src/components/Session.tsx`), under the run card and the landed card: the main session's context and each request's USD on one time axis, the USD as a faint line with a 15-turn median over it, and a vertical mark at every compaction labelled with its tokens before → after, where the label finds room in one of two rows; its dot's tooltip always says it. The data is the detail's own: every point of the context curve whose request carries tokens carries `points[].usd`, its request priced by `costOf` at the model it is billed under, so the points add up to `ownUsd`, except for a request with no timestamp (`noTime`), which has no point; and `compacts`, one `{ n, t, pre, post, trigger }` per `compact_boundary` of the main session (`compactsOf` in `lib/detail.js`, from `spendOf`'s compaction marks, which carry `pre` and `post` from `compactMetadata`). Both arrived with detail cache VERSION 12; a cache kept at 11 after its transcript is gone has no per-turn USD, and the block is not drawn. A compaction with no request after it is marked at the last turn, and one with no `post` takes the context of the first turn after it. The tally says how many compactions, the average drop — the median turn of the 10 before against turns 2–11 after, the first turn after left out because it rebuilds the cache, a compaction with fewer than 3 such turns left out of the average — the costliest turn and the turn count; past 240 points both lines are downsampled keeping each bucket's peak, and a stretch of over 30 minutes with no request breaks the line. The head's third bar, beside 時間 and 花費, is the dispatch bar (`.sv-disp`, `dispBar`): one segment a model family sized by how many agents it ran, the count beside 派工, each agent still listed on 派工. The head wraps instead of running past its card, and on a phone its three bars stack.
+The page's other source is the detail file. `useDetail` reads `GET /station/detail/<id>.js` once per `updated` value
+(`station-ui/src/components/Session.tsx:289`, `function useDetail(id: string, has: boolean, updated: unknown) {`); a session with no transcript here
+says so in every tab but 任務卡
+(`station-ui/src/components/Session.tsx:481`, `這台機器上沒有這個 session 的 transcript`). 關卡 is the gate page, `#/s/<id>/gate`: a 回答 rail with the
+question, the options, a free-text box and 用講的, 送出 held for five seconds, and beside it the board and the gate's report
+(`station-ui/src/components/GatePage.tsx:255`, `export function GatePage({ data, load, now, route, reload }: PageProps) {`). The report is
+the read of the newest handoff report of the session's current stage
+(`lib/gatereport.js:457`, `function read(root, data) {`), delivered in the detail's `gate`.
 
 ### One session, opened
 
-Opening a row in 清單 fills the side panel with sections that open and close, and which
-start open is the session's state — `openSections` in the view script: a
-live session opens on 摘要 and claims, who is in which file; one that has
-ended opens on context and 派工, what it cost. 分工 opens by default either
-way, and 過程還原 starts closed either way. Everything below claims is the
-session's detail, read out of its transcript by `lib/detail.js` and loaded
-the first time the session is opened; a session with no transcript under
-this machine's config directory and no detail cached here has none, and the
-panel says so rather than drawing an empty chart. Where one was cached here
-once, `lib/detail.js:1003` (`if (!transcript) return kept ?`) keeps it and the panel draws that instead — a
+The side panel that opened beside a 清單 row, with its sections that start open or shut by the session's state, is gone: opening a row means
+following its link to the page above. What the panel drew has these successors, and the rest has none.
+The context chart and the five largest rises are not drawn, though the detail still carries `points` and `rises`.
+階段順序 and its backtracks are the stage-start rows of 經過, and `backs` is still in the detail.
+分工 and 任務, the plan tasks and the concurrency judgement, are not drawn by v2; `tasksOf`
+(`lib/detail.js:458`, `function tasksOf(root, data, rows) {`) still fills the detail's `tasks`.
+派工 is the 派工 tab above. 過程還原, the events by stage with the kind filter, is 經過.
+The 記成 TODO link beside a rise or a backtrack is gone with them; `POST /todo` is still answered by the server.
+
+Everything in the detail is read out of the session's transcript by `detailOf` (`lib/detail.js:1025`, `function detailOf(configDir, sessionId, data, opts) {`) and cached; a session with no transcript under
+this machine's config directory and no detail cached here has none. Where one was cached here
+once, `lib/detail.js:1003` keeps it (`lib/detail.js:1003`, `if (!transcript) return kept ? { detail: kept, fresh: false } : null;`) and the pages draw that instead — a
 transcript Claude Code has since deleted leaves the cache as all there is.
 
-**context** is one line. x is time and y the context each request carried —
-input, cache read and both cache writes — taken from `summarise()`'s own
-per-request map, so the tally under it (the points plus the requests with no
-time equal the request count on 摘要) holds by construction and is printed
-anyway. A request with no timestamp is counted, not drawn; past 240 points the
-line keeps each bucket's highest point, so the peak it names is on it. Stage
-moves are vertical lines, at the `task.js` command's own moment where one made
-the move and at the hook's sighting where none did — `touch()` still appends a
-move of its own when a stage change arrives with no command before it, which is
-what an answered gate looks like — dispatches out and back are dots, and the
-five largest rises are numbered and
-listed with their cause: what arrived between the two requests — tool results,
-notifications and prompts, largest first, in characters — or the model's own
-output, when the previous response's output tokens are at least half the rise.
-Thinking is stored as a signature and cannot be counted.
-
-**階段順序** is the stages in the order they were entered, from the `task.js
-start` and `stage` commands the transcript actually ran — one named inside a
-`git commit -m` message or a heredoc is not a command — then from `moves`, and
-last from the clock, which keeps one window per stage and cannot show a return.
-A step to an earlier stage on the route is a backtrack, marked `↩` with how
-long the stage before it lasted. Each backtrack links to the replay rows
-between entering the stage it left and the step back.
-
-**分工** sits third, between 階段順序 and 任務, and opens by default whether
-the session is live or has ended: a short prose account of how the main loop
-divided dispatch. One line per stage, in the order `seq` first entered it —
-a dispatch's stage is its `out` time run through the same rule
-`lib/detail.js:530`'s `stageWhen` uses: the last `seq` entry at or before it,
-or `task 開始前` when there is none. Turn counts come from `x.loops`; a cache
-written before that field existed has none, and the line says so
-(`這份快取沒有逐站回合數（寫於 loops 欄位出現之前）`) instead of printing a
-guessed zero. Concurrent dispatch — two or more `Agent` calls in one response
-— is grouped by `turn`, not counted per call: `同一回應並發 N 回（共 M 個）`.
-A single dispatch (`agent`) whose `out` lands before the previous single's
-`back`, on a different turn, is marked `本可一次發出` once per such overlap —
-the main loop did not wait for the prior result. Each line ends with the
-stage's models, by `family()`. Where the session claimed a plan, one line per
-plan gives its groups in three states: dispatched inside one turn, never
-dispatched, or `本可一次發出` by the group's own `hint`. A page with more than
-one dispatch and no plan gets one line saying the rest cannot be judged
-independent or not.
-
-**任務** is the plan the session claimed — a `<stem>.md` in the plan bucket among its
-claims, not the `-design` one — with its tasks from the plan and each one's
-status from `.fankeel/build/<stem>/progress.md`. A task still open has no
-`Task` line in the ledger and reads `no ledger line`, not a guess. The bands are
-the groups `lib/plantasks.js` would dispatch together; a group whose tasks
-went out over more than one turn is marked `could have gone in one response`.
-A dispatch is tied to a task by `task N` in its label and by nothing else, and
-the ones naming no task are listed under the table.
-
-**派工** is one band per dispatch in turn order, `agent`, `agents` (two or more
-dispatch calls in one response) or `workflow` on it, and one row per agent: its
-state, its wall-clock from its own transcript, its tokens, and its dollars
-priced from its own per-kind counts — `workflow_agent.tokens` is one undivided
-number and cannot be priced — with the price table's `verified` date beside
-them and `unpriced` where the table does not know the model. A model id
-missing from the price table is priced from its family's newest row and marked
-`estimated` (shown as 估 / est.). Two more columns
-follow the dollars: the largest context a single one of its requests carried,
-and how many requests it made — every band and the footer sum the request
-column the way they sum every other, while the peak column takes the largest
-of the group rather than a sum. Every workflow run
-the session made is read, not only the newest. A workflow folds into one row
-per phase until the phase is opened, each phase row carrying a dot per agent
-in its state's colour and how many are in each state. The last column is the
-characters the dispatch's result put into the parent's context: the
-task-notification for a background agent or a workflow, the tool result for a
-foreground one; the acknowledgement a background launch returns at once is not
-counted, and the page says how much it came to. The seconds, thousands and
-cents are each rounded by the largest remainder in `lib/detail.js`, so every
-band and the footer are the sums of the rows under them, and the tally under
-the table sets the rows' dollar sum against `agentsOf()`'s total and the
-workflow rows against the run files' own count.
-
 An agent's state is `running`, `done` or `lost`, read by `statesOf(d, live,
-since)` in `lib/detail.js` from three things: the agent's own transcript —
+since)` (`lib/detail.js:1051`, `function statesOf(d, live, since) {`) from three things: the agent's own transcript —
 `stepsOf`'s `open` and `lastAt`, or, when there are no steps, whether its
 dispatch came back — whether the session is live, and `since`, the session's
 current process's start (`startedAt` in Claude Code's
 `sessions/<pid>.json`). It reads no `.meta.json`; that file links an agent's
-file to its dispatch row (`lib/usage.js:648`).
+file to its dispatch row (`lib/usage.js:648`, `const meta = readJson(path.join(parent, 'agent-' + id + '.meta.json')) || {};`).
 Through `parentAgentId`, the same file also names the stage agent that
-dispatched it — the row the 派工 table indents this row under, one level
-deep. No hook writes any of
+dispatched it. No hook writes any of
 it. It has finished when its last assistant line carries no
 `tool_use`, every `tool_use` it made has its `tool_result`, and that line
 closes a message. Not finished, it is `running` while its session is live and
 the process now running the session was already running when the agent last
 wrote, and `lost` otherwise — the session ended, or came back under the same id
-in a new process, and a row between the dispatches says where that happened. A
-workflow's agents are read the same way. A `running` row names the tool it is
-on and what at — the last `tool_use` with no `tool_result` yet — and how long it
-has been on it; a `lost` row names where it stopped. The page reads `lost` for
-an agent still `running` in a detail once the list says its session is no
-longer live, since that detail is not re-read any more. Above the table a
-filter shows one state at a time, opening a workflow's phases to do it.
+in a new process. A workflow's agents are read the same way. A `running` row names the tool it is
+on and what at, and how long it has been on it; a `lost` row names where it stopped. 派工 labels the three 在跑, 完成 and 中斷
+(`station-ui/src/components/SessionTabs.tsx:155`, `const STATE_LABEL: Record<AgentState, string> = { running: '在跑', done: '完成', lost: '中斷' };`), and counts the running ones in its head.
+The agent's steps are the ones `stepsOf` keeps
+(`lib/replay.js:216`, `function stepsOf(file, cap) {`), with any not yet answered kept out of the forty the cap counts.
 
-A row opens into what the agent was sent — its first user message that is not
-a system reminder, folded to three lines until opened in full, kept up to
-12,000 characters with its whole length beside it — and its steps in order,
-any not yet answered last, in the order they were made — a parallel call can
-leave more than one. Those are kept out of the forty the cap counts (`stepsOf`
-in `lib/replay.js`), so the cap never drops them. A `done` row's foot
-says what it returned: the characters its dispatch put into the parent's
-context, or, for a workflow's agent, that its result went into the workflow's.
-A session with no dispatch yet says so, and under `serve` says the next re-read
-will show one.
-
-**過程還原** is the session's events in time order, in one folding section
-per stage it entered (`segmentsOf` in `station-ui/src/App.tsx`: an event
-belongs to the last stage entered at or before it, the way `windowsFrom` in
-`lib/registry.js` buckets). Above the sections sit a strip of each stage's
-share of the time, with each gate's wait hatched over it, and of its dollars;
-a table of contents by segment listing its gates, dispatches and commits; and
-the kind filter with 全部展開. Each segment's header carries its time, its
-context burn and its dollars, all off the session row's `stages` — the same
-figures the summary table prints — and a line under the strip adds the
-headers' burn up against the session's `burn`, `＝` or `≠`. The rows are
-prompts (their first sixty characters), stage moves, each gate's question
-with the options offered and the answer chosen, each dispatch out and back,
-the files each turn edited (one row per turn, folded to a count), each
-commit's subject and each test run's `ℹ pass` and `ℹ fail` lines. A
-dispatch's row is a card from out to back that opens into its own steps —
-what it read, edited and ran — from its own transcript, capped at forty with
-edits and commands kept first. Past 300 rows only the gates, stage moves,
-commits and dispatches are kept and the page says how many were dropped.
-Every block the page draws here carries its `data-block` name literally in
-`station-ui/src/App.tsx`, so `tune.js`'s live mode can point at it.
-
-Beside each rise with a cause and each backtrack sits **記成 TODO**: a line
-starting `〔station〕`, prefilled with what the panel just showed, and a link.
-Served, it is a form that posts to `/todo` (below); a file on disk cannot post,
-so it prints the line to copy into `## Needs a decision` instead.
+The `data-block` names the pages draw sit literally in their component files, so `tune.js`'s live mode can point at them:
+`station-ui/src/components/Session.tsx:70`, `<section data-block="session-head" className="sd-head" aria-labelledby="sd-title">` is one.
 
 ### Where per-stage spend comes from
 
-`usage` is a whole-session total with no stage in it. `lib/usage.js` reads the
+`usage` is a whole-session total with no stage in it. `summariseTree` (`lib/usage.js:387`, `function summariseTree(transcriptPath, opts) {`) reads the
 transcript whole, once, at the end, deliberately; the one exception is a session
-with no transcript on disk (CLI 2.1.319), where `hooks/stop.js` adds each turn's
-usage as it goes (`lib/hookusage.js`) and the row prices that. The stages are still derived rather than recorded, since hook
+with no transcript on disk (CLI 2.1.319), where the Stop hook adds each turn's
+usage as it goes (`hooks/stop.js:78`, `const got = hasTranscript ? null : hookusage.fromPayload(payload);`, `lib/hookusage.js:33`, `function fromPayload(payload) {`) and the row prices that. The stages are still derived rather than recorded, since hook
 usage carries no stage either: `clock` already holds when each stage was
-entered, `registry.windowsFrom` turns that into windows, and `hooks/leave.js` passes them into the same single pass that was
+entered, `registry.windowsFrom` (`lib/registry.js:710`, `function windowsFrom(clock) {`) turns that into windows, and the leave hook passes them (`hooks/leave.js:123`, `const windows = registry.windowsFrom(mine.clock);`) into the same single pass that was
 already happening — the parent's pass and each agent's alike, since
-`summariseTree` hands the windows to both halves. Which window a request lands
+`summariseTree` (`lib/usage.js:387`, `function summariseTree(transcriptPath, opts) {`) hands the windows to both halves. Which window a request lands
 in is the same tie-break [registry.md](registry.md) states for `spend`, so a
 request whose lines straddle a boundary is decided by one rule and not two.
 
@@ -648,81 +482,66 @@ deleted from `usage` when it is written, and why every existing reader still
 sees the shape it always had, is in [registry.md](registry.md).
 
 The page is an `index.html` and a directory. `index.html` is a shell with no session data in it,
-copied byte for byte from `assets/station-v2/index.html`, at the top of
-`.fankeel/`; its sibling files live under `.fankeel/station/` — `station.css`, `i18n.js`, and
-every module `assets/station-v2/index.html` loads, in its order: `tip`, `live-page`,
-`sessions-page`, `projects-page`, `project-page`, `session-page`, `session-dispatch`,
-`session-talk`, `talk-acts`, `diagram`, `docs-page`, `settings-page`, `settings-steps`,
-`settings-detail`, `weekly-page`, `days-page`, `spend-talk`, `spend-kinds`,
-`spend-range`, `spend-panel`, `quota-share`, `remote-card`, `list-state`, `fmt`, `chart`,
-`session-body`, `detail-html`, `gate-tab`, `dispatch-table`, `dash`, `nav`, `float`,
-`list-page`, `search` and `station` itself, each a `.js` with its `.css` where it has
-one — are copied the same way, and `station-data.js`
+copied byte for byte from the `index.html` under `assets/station-v2/`, at the top of
+`.fankeel/` (`lib/station.js:1404`, `return fs.readFileSync(path.join(V2, 'index.html'), 'utf8');`); it names two files beside it, `app.css` and `app.js`
+(`assets/station-v2/index.html:7`, `<link rel="stylesheet" href="app.css">`), which are what `npm --prefix station-ui run build` left under `assets/station-v2/`,
+copied the same way (`lib/station.js:1402`, `const PAGE = ['index.html', 'app.js', 'app.css'];`). The vanilla modules the old shell loaded are gone from
+`assets/station/`, and `station.css`, still there, is loaded by nothing; what the server still reads from that directory is
+`quota-share.js`, for the figures above, `flows.json`, copied beside the page
+(`lib/station.js:1435`, `const EMITTED = [...PAGE, 'station/station-data.js', 'station/flows.json', 'station/detail'];`), and the QR decoder
+(`scripts/station.js:86`, `const SERVED = ['vendor/jsqr.js', 'flows.json'];`). `station-data.js`
 is the only generated one, and holds `window.STATION` — the scan, and nothing
 else. The shell is copied rather than pointed at, because the plugin directory
 carries its version in its path and the copy under `<root>/.fankeel/` would
-otherwise point outside the repository it sits in.
+otherwise point outside the repository it sits in. When served, `/` and `/v2` answer the same shell with the two
+references pointed at `/station-v2/`
+(`scripts/station.js:100`, `return v2File('index.html').replace(/(src|href)="app\./g, '$1="/station-v2/app.');`).
 
-Before `station-data.js` arrives the shell has nothing to draw, so
-`station.css` alone fills that wait
-(`assets/station/station.css:1010`, `first load`): CSS-only placeholders
-stand in for the nav and the page, with a `計算中…` spinner beside where the
-side panel would sit, and the placeholders hold still rather than animate
-under `prefers-reduced-motion`.
+Before `station-data.js` arrives there is nothing to draw: the shell is an empty `<div id="root">`
+(`assets/station-v2/index.html:10`, `<div id="root"></div>`) and the app polls `/station/station-data.js` every three seconds
+(`station-ui/src/lib/poll.js:11`, `export const POLL_MS = 3000;`), each page drawing its own loading state until the first answer.
+The old `station.css` placeholders and the `計算中…` spinner are gone with the old shell.
 
-`write()` compares the three copied files before writing them, so a prompt that
-changed nothing rewrites `station-data.js` alone. It is written at several
+`write()` compares the copied files before writing them, so a prompt that
+changed nothing rewrites `station-data.js` alone
+(`lib/station.js:1481`, `if (!same(at, text)) fs.writeFileSync(at, text);`). It is written at several
 moments, not only on a prompt — *When it is written, and where*, below —
 which is why that comparison is there.
 
 The directory is `station/detail/`: one file per session whose transcript is
 under this machine's config directory, `station/detail/<id>.js`, holding that
-session's detail panel. `station-data.js` carries whether there is one,
+session's detail. `station-data.js` carries whether there is one,
 the session's peak context, its count of backward steps, and its `days`,
 `spans` and `pkey` — what the home and project pages sum, so neither page
-loads a detail file. `lib/detail.js` reads the detail and caches it at
-`<configDir>/fankeel/station/cache/<session>.json`, keyed on the size and mtime
+loads a detail file. `detailOf` (`lib/detail.js:1025`, `function detailOf(configDir, sessionId, data, opts) {`) reads the detail and caches it at
+`<configDir>/fankeel/station/cache/<session>.json`
+(`lib/detail.js:750`, `return path.join(String(configDir == null ? '' : configDir), 'fankeel', 'station', 'cache', sessionId + '.json');`), keyed on the size and mtime
 of the transcript, its agents' files and its workflow run files: a session is
 read again only when one of them changed, and one that has ended is read once.
-A write spends at most a second and a half reading — the `/fankeel` prompt
+A write spends at most a second and a half reading
+(`lib/station.js:1452`, `const DETAIL_BUDGET_MS = 1500;`) — the `/fankeel` prompt
 writes the page only when no station serves, otherwise the server reads per
 request, and a changed session costs about half a second — and a session reached after that reuses its cache as it
 stands. `node scripts/station.js` reads every changed session however long it
 takes, and `serve` answers the same file at `GET /station/detail/<id>.js`.
 `GET /station/shot/<id>.png` answers the screenshot beside that session's
-design mockup — the path `lib/gatereport.js` put on the gate's
+design mockup (`scripts/station.js:901`, `const shotOf = /^\/station\/shot\/([0-9A-Za-z-]+)\.png$/.exec(url.pathname);`) — the path the gate report put on the gate's
 `parts.mockup.shot`, refused unless it is a `.png` under that root's
-`.fankeel/build/` — for the 關卡 tab's thumbnail, which a `file://` image
-cannot be on a served page.
+`.fankeel/build/`. The old 關卡 tab drew it as a thumbnail, which a `file://` image
+cannot be on a served page; the v2 gate page draws none, so nothing in `station-ui/src` asks for it now.
 
-The focus page is one session's 計畫 or 關卡 tab alone, at `GET /f/<id>/plan`
-and `GET /f/<id>/gate` — the URL `scripts/await.js` prints on its `page:`
-line. It is no longer a page of its own: every `/f/<id>/<tab>` is a redirect
-to `#/s/<id>/<tab>` on the v2 page (`scripts/station.js:861-862`). The focus script carries `window.STATION` with that one
-session's row and `window.STATION_DETAIL[<id>]` with its tasks (`tasksOf`),
-its gate report (`gatereport.read`) and its background shells (`shells`),
-built by `focusOf` from the session's registry entry, its handoff directory,
+The focus page is gone. `GET /f/<id>/plan` and `GET /f/<id>/gate` — the URL the await script prints on its `page:`
+line (`scripts/await.js:234`, `return probe(record).then((up) => (up ? '\npage: ' + record.url + 'f/' + o.session + '/' + tab : ''));`) — are redirects to `#/s/<id>/<tab>` on the v2 page
+(`scripts/station.js:863`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), so `gate` lands on the gate page above and
+`plan` on 經過. `GET /station/focus/<id>.js` still answers one session's data, built by `focusOf`
+(`lib/station.js:1349`, `function focusOf(root, id, opts) {`) from the session's registry entry, its handoff directory,
 its claimed plans and their ledgers — no `gather()`, and no transcript read
 except the one `shellsNow` does for an active session's shells — and held in
 memory while the mtimes of those files are unchanged; the shells are read
-again on every request, and are empty for an inactive session. The page is
-`FK_FOCUS` (`station-ui/src/components/GatePage.tsx`): `focusBoot` in `station.js`
-paints its `page()` into `#focus`, and what only `station.js` draws — the
-glyph, the stage, the 關卡 tab's report and the shells — reaches the module
-through `window.FK_KIT`. It draws a 48 px header
-(`focus-header`: the glyph, the stage with its route dots, the task, the id,
-and 開完整 station linking to `#/s/<id>/<tab>`) over the tab body: for plan,
-`plan-summary` (the counts and one chip per group) and `plan-list` (every
-task with its number, title, files, tests, waits, dispatch model and ledger
-status, grouped as the plan groups them); for gate, `gate-question` (the
-question and its options, the recommended one marked) above `gate-report`
-(the 關卡 tab's report) — but that gate layout is now the fallback: with
-`gate-frame.js` loaded, the whole gate tab is `FK_GATE.frame`
-(`focusPageHtml` in `station-ui/src/components/GatePage.tsx`, `if (gate && w.FK_GATE && typeof w.FK_GATE.frame === 'function') {`):
-a head with no tabs whose title opens the full station, the question above
-the full-width report the focus page draws, each option showing its label with its description open, a click on the label closing it; a
-pick sends that option's exact label as the answer through the same `POST /answer` the free box uses while the station holds the gate (`gate.station`), and only marks it, saying to answer in Claude Desktop, when it does not. It re-reads its script every five seconds while the
-browser tab is visible.
+again on every request, and are empty for an inactive session. The gate page's own read, `/station/detail/<id>.js`,
+falls back to that same focus data for a session at its first gate that has no transcript yet
+(`scripts/station.js:891`, `A session at its first gate may have no transcript yet`).
+The old `FK_FOCUS` and `FK_GATE.frame` layouts, `gate-frame.js` and `focusBoot` went with the old page.
 
 Both the page and the cache sit where git does not look — the registry copy's
 `station/` is ignored and the cache is under the config directory — so the
@@ -731,15 +550,17 @@ the 對話 tab, which is in neither: `GET /station/talk/<id>` (under Search and 
 served files) reads the transcript when asked, and no written copy
 holds it.
 
-The Chartroom `.board` task board below is unchanged; a ```mermaid fence is drawn in the browser by `station-ui/src/components/Docs.tsx` (see **文件** under Pages), not by `lib/chartroom/`.
+The Chartroom `.board` task board below is unchanged, but the v2 docs reader draws every code fence, a mermaid one included,
+as plain code (`station-ui/src/components/Docs.tsx:64`, `blk('pre', a, e + 1, '<code>' +`); the old `lib/chartroom/` page and its
+diagram drawing are not part of it.
 
 `GET /station/board/<sessionId>/<name>.svg` draws a task's Chartroom board —
 `<name>.board` directly in that session's build directory,
 `.fankeel/build/task-<started>/` (`handoff.dirFor`) — to SVG with the render
-code vendored in `lib/chartroom/` (`lib/board.js`), for the session card's
-`AI 畫的圖` block; each session in `station-data.js` lists its boards as
-`boards: [{ name, updated }]`. Like the screenshot it skips the nonce: it is a
-GET that writes nothing. `<name>` must match `^[0-9A-Za-z._-]+$` and resolve
+code vendored in `lib/chartroom/` (`lib/board.js:65`, `function sceneOf(m, doc, viewId) {`). Nothing in v2 draws it any more: the old session card's
+`AI 畫的圖` block is gone, and the gate page draws the board through the `.json` form below. Each session in `station-data.js` still lists its boards as
+`boards: [{ name, updated }]` (`lib/station.js:1223`, `boards: Array.isArray(s.boards) ? s.boards : [],`). Like the screenshot it skips the nonce: it is a
+GET that writes nothing. `<name>` must match `^[0-9A-Za-z._-]+$` (`lib/board.js:19`, `const NAME = /^[0-9A-Za-z._-]+$/;`) and resolve
 inside that directory, or the answer is 404; an unknown session, a name that
 fails `board.NAME`, or a file that cannot be read is also 404
 (`no such board for that session`). A board that does not parse is
@@ -750,44 +571,44 @@ failure to draw (the vendored ESM failing to load, say) answers 500
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, so one
 opened in its own tab runs no script.
 Labels are wrapped and measured by `lib/diagram/` (`wrap.js`, `measure.js`) before the vendored `scene`,
-and `fitBounds` grows the bounds after it (`lib/board.js:65-67`).
+and `fitBounds` grows the bounds after it (`lib/board.js:67`, `return fitBounds(placeLabels(flip.flipScene(sc, flip.axisOf(doc.recs[viewId]))));`).
 A view reads in one of four directions. Chartroom lays it out `LR` or `TB` and
 refuses any other `dir`, so `RL` and `BT` are `dir` plus `"flip": true` — or
-`"dir":"RL"`/`"BT"` written by hand, which `normalize` (`lib/diagram/flip.js`)
-turns into that form before the check — laid out as `LR` or `TB` and mirrored
-on one axis by `flipScene`; `toLayout` mirrors the coordinates stored in the
+`"dir":"RL"`/`"BT"` written by hand, which `normalize` (`lib/diagram/flip.js:35`, `function normalize(doc) {`) turns into that form before the check — laid out as `LR` or `TB` and mirrored
+on one axis by `flipScene` (`lib/diagram/flip.js:74`, `function flipScene(sc, axis) {`); `toLayout` mirrors the coordinates stored in the
 board first, since the editor writes the drawing's own. `checkBoard` takes
 `flip` on a view as a known key.
 
 `GET /station/board/<sessionId>/<name>.json` is what the gate page draws
-inline: `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
+inline (`station-ui/src/components/GatePage.tsx:422`, `<Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'`): `{ svg, check, changes, editable, root, dir, categories }` — the SVG (on a GET, `null`
 when the check has an error; an `edit` answer always carries the freshly rendered
 SVG of the edited board, even when its check still fails, since an edit is
 refused only for problems it adds), `checkBoard`'s result, the board's `<name>.changes.jsonl`,
 whether the session waits at a gate (`gateAt`, or a pending question), and the
 board's root view id, which new nodes and edges go in, its direction (`LR`, `RL`,
 `TB` or `BT`, `board.viewDir`), which the toolbar's 排版方向 select shows and sets
-as one `set` op on that view, and `lib/board-look.js`
-`CATEGORIES` as `[{ id, name }]`, the add-node tool's choice of category.
+as one `set` op on that view, and the board look's
+`CATEGORIES` (`lib/board-look.js:14`, `const CATEGORIES = Object.freeze({`) as `[{ id, name }]`, the add-node tool's choice of category.
 `check` also lists six geometry codes (`node-overlap`, `outside-frame`, `edge-through-node`, `label-overlap`,
-`text-overflow`, `outside-bounds`) at `level: 'warn'`, and `ok` stays true with them (`lib/board.js:167-177`).
+`text-overflow`, `outside-bounds`) at `level: 'warn'`, and `ok` stays true with them (`lib/board.js:179`, `leave it true.`).
 `POST /station/board/<sessionId>/<name>` carries the nonce and `op`: `edit`
 (`batch`, a Chartroom op batch, and `text`, the line shown for it), `mark`
 (`target`, `note`) or `drop` (`at`, the change's index; an edit is undone with
 its inverse). It answers the same JSON; `409` when the session is not at a
 gate, `422 { errors }` when the batch would add a reference problem, and then
-the file is not written (`lib/board-edit.js`,
+the file is not written (`lib/board-edit.js:87`, `const change = append(file, { at: Date.now(), kind: 'edit',`,
 [the 10-27 decision](../../03-decisions/2026-10-27-gate-board-inline.md)).
 A `.svg` that does not parse, or an `edit` or `drop` on a board that does not parse, is
 `422` (`text/plain`) with `checkText`'s lines, and the file is not written.
 
 `days` and `spans` are a second derivation, and they do not replace `spend`.
-`extract()` computes them in the same transcript read that fills the detail
-panel, so a live session has them. A request's stage there is the last step of
+`extract()` computes them in the same transcript read that fills the detail,
+so a live session has them. A request's stage there is the last step of
 `seq` at or before its timestamp — `task.js stage` commands first, `moves` or
 `clock` only when the transcript holds none — and a request older than the
 first step has stage `null` rather than falling into a first window that
-starts at `-Infinity`. Each row is one local calendar day, one stage, one model
+starts at `-Infinity`; the rule is `stageWhen` (`lib/detail.js:533`, `function stageWhen(seq, t) {`), which
+`station-ui/src/lib/detail.ts:101`, `export function stageAt(seq: SeqStep[] | undefined, t: number | null): string | null {` repeats for the rows it draws. Each row is one local calendar day, one stage, one model
 and one of `main`, `agent` or `workflow`, so a session that crosses midnight is
 spent on both days, and the rows' dollars sum to the detail's `usd`. `spans`
 holds the time the same way — `main`, `wait`, `agent` and `workflow` — with
@@ -796,95 +617,69 @@ and `workflow` running from an agent file's own first request to its last.
 
 ### The bell panel, the gate page and `/m` on a held gate
 
-A held gate can be answered in words as well as by a button. Under the gate's
-buttons the bell panel draws a free-text box, `gfree`
-(`station-ui/src/components/GateDrawer.tsx`), and,
-when the browser can listen, a mic button beside it
-(`station-ui/src/components/GateDrawer.tsx`). A click on the mic starts
-`fkListen` and a second click stops it (`station-ui/src/App.tsx`); what is heard goes into the box and
-the status line `gsay`, and nothing is sent until the send button is pressed
-(`station-ui/src/App.tsx`). The
-gate page draws the same pair in `freeHtml`
-(`station-ui/src/components/GatePage.tsx`), toggled by
-`micToggle` (`station-ui/src/components/GatePage.tsx`), which fills the box on
-`input` and likewise never sends.
+A held gate is answered from four places, and they share one rule: the answer is held for
+five seconds with a 復原 before it posts, then `POST /answer`
+(`station-ui/src/lib/answer.js:6`, `export const HOLD_MS = 5000;`). The 等你 cards on the home page, the sidebar, the page's `openGate`
+and ⌘K all open the same drawer
+(`station-ui/src/App.tsx:3`, `// 等你的卡片、側邊列、頁裡的 openGate 與 ⌘K 都開同一個閘門抽屜`), and `App` sends from it with `submit`
+(`station-ui/src/App.tsx:132`, `const submit = (answers: Record<string, string>, short: string) => {`), which keeps the card off the list while the hold runs.
 
-On a phone (under 600px) the bell panel is a bottom sheet: fixed to the bottom
-edge, 85dvh at most, with a grip, `.fkg`, and a 44px close button, `.fkx`
-(`assets/station/station.css:1217`, `@media (max-width:599px){`;
-`assets/station/station.css:1215`, `.fkg,.fkx{display:none}` hides both above
-that width). `fkClose` closes it, and when a gate is still held it sets
-`fk:shut` so the panel stays shut until the gate is gone
-(`station-ui/src/components/GateDrawer.tsx`).
-The sheet hides the resize grip (`assets/station/station.css:1217`,
-`.fkr{display:none}`).
+The old bell panel, with its `gfree` free-text box, its mic button and `fkListen`, its `fk:shut`, `station.fkBox` and
+`.fkg`, `.fkx` and `.fkr` grips and its sizes in `station.css`, is gone, and `GateDrawer` has none of them.
+`GateDrawer` (`station-ui/src/components/GateDrawer.tsx:35`, `export function GateDrawer({ gate, open, onOpenChange, onSubmit }: Props) {`)
+is a right-hand sheet on a desktop and a bottom drawer under 768px
+(`station-ui/src/components/GateDrawer.tsx:15`, `const NARROW = '(max-width: 767px)';`). It lists every option with its
+description and a number key; the first option is already picked, `1`–`9` pick and Ctrl or ⌘ with Enter sends
+(`station-ui/src/components/GateDrawer.tsx:62`, `if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {`). The send button's text is the answer it will send or the reason it cannot:
+a multi-select question is not answered there but on the full report page
+(`station-ui/src/components/GateDrawer.tsx:52`, `? '這題可複選，請到完整報告頁回答'`), and 看完整報告 links to `/f/<id>/gate`
+(`station-ui/src/components/GateDrawer.tsx:90`, `href={'/f/' + encodeURIComponent(gate.id) + '/gate'`). 稍後再答 closes it unanswered.
+The toast after a send, `HeldToast`, says what was sent and to whom and carries 復原
+(`station-ui/src/components/GateDrawer.tsx:188`, `export function HeldToast({ short, task, seconds, onUndo, onDismiss }: Held) {`).
 
-On a desktop the panel opens wider than before, `min(560px, 100vw - 32px)`,
-with the 24px resize grip `.fkr` at its bottom left
-(`assets/station/station.css:1125`, `width:min(560px,calc(100vw - 32px))`;
-`assets/station/station.css:1129`, `.fkr{position:sticky;bottom:0;display:block;width:24px;height:24px`).
-A size the person dragged to is still kept as `station.fkBox`
-(`station-ui/src/App.tsx`).
+The gate page keeps the free-text answer and the mic. Its rail's `useMic`
+(`station-ui/src/components/GatePage.tsx:222`, `function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {`) fills the answer box with what it hears
+and sends nothing until 送出 is pressed; `answersOf` sends the picked option, or the typed words, or both
+(`station-ui/src/components/GatePage.tsx:38`, `export function answersOf(qs: Question[], picks: Picks, free: string): Record<string, string> | null {`), and
+a board mark rides along as a `標記：` line (`station-ui/src/components/GatePage.tsx:27`, `export function markLine(text: string, marks: BoardChange[]): string {`).
+`held`, in the old page's sense, is now whether the session has a question to answer: with none, the rail says the gate is answered in Claude
+Desktop or that the session is not at a gate, and only the second case makes the board read-only
+(`station-ui/src/components/GatePage.tsx:496`, `function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {`). The page is a left column, `gp-work`, of head, board and report, with the
+answer rail beside it (`station-ui/src/components/GatePage.tsx:418`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
 
-On `/m` the four list screens — Session (`#/`), 等你 (`#/ask`), RC 對話 (`#/rc`) and 完成 (`#/done`) —
-share a bottom tab bar of 64px tabs padded by the home indicator,
-the 等你 tab carrying the number of held gates
-(`station-ui/src/components/Mobile.tsx`);
-a session's own screen hides it.
-Each session is a compact `.cr` row: `cr-1` holds its title and time, `cr-2` its project, stage and status chip,
-and a row with more to show (the latest line, the background list) has a `cr-x` expander beside it
-(`station-ui/src/components/Mobile.tsx`).
-A held gate is a one-button card, `open-gate`, with the question in two lines and nothing answered on the list;
-it opens the answer sheet `m-ask-sheet`, which lists every option with its description,
-a close button and 送出答案
-(`station-ui/src/components/Mobile.tsx`).
-送出答案 does not post at once: the toast `m-undo` counts five seconds first, and 復原 within them reopens the sheet with the answers kept
-(`station-ui/src/components/Mobile.tsx`).
-Every row carries the computer it is on (`machine`);
-while more than one computer is listed, Session and RC 對話 have filter chips under the title,
-全部 then one a computer (a `?m=` on the Session or RC hash), an offline one with its icon,
-and each row a tag with its computer;
-under 全部 an offline computer's sessions are left out with one line saying so,
-and picking it shows when it was last reached and its rows as last seen
-(`station-ui/src/components/Mobile.tsx`).
-Unregistered sessions are their own group, `未登記`, each row with Desktop or CLI, an RC dot while Remote Control is attached,
-its cwd and busy or idle
-(`station-ui/src/components/Mobile.tsx`).
-Every 等你, 進行中 and 未登記 row and every row on the RC tab carries its account (the 完成 rows do not), `data-block="m-account-badge"`, the name cut in the middle; with two accounts or more the home head has account chips, `data-block="m-account-filter"` (`?a=<id8>` on the hash, beside `?m=`), each carrying the whole name, a named account with nothing open disabled, the unreadable one in the error colour, the counts marked loading while a paired computer is still in state `wait`; with one account whose name the row cut, the head says the whole name once (`station-ui/src/components/Mobile.tsx`, `function acctFilter(m, u, rows) {`).
-The RC 對話 tab lists every computer's sessions with Remote Control on, attached and ended,
-and says at its foot that only computers running a station are there, with a link to claude.ai/code
-(`station-ui/src/components/Mobile.tsx`).
-The host pill in each list screen's header — the machine's name, or `N 台電腦` with how many are offline —
-opens the machine sheet `m-machine-sheet`: 全部, then one `switch-machine` row a computer
-(a tap switches the list to it, and the one being looked at is marked 正在看),
-and a 新增電腦 `repair` button
-(`station-ui/src/components/Mobile.tsx`).
-Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
-The list header is `.ab.hd`
-(`station-ui/src/components/Mobile.tsx`),
-and station.css's desktop `.pg` frame is cleared on the phone
-(`station-ui/src/components/Mobile.tsx`).
-A session's screen, `#/s/<id>/<pane>`, holds a TokenBar — context against the compact line, the 5h and 7d limits with where the time says each should be, one line of three meters that opens to labelled rows in place without redrawing the composer — and six pane tabs, 對話 概覽 計畫 派工 事件 關卡, which a sideways swipe also moves between (`station-ui/src/components/Mobile.tsx`). 概覽 is the session's stages finished in `done`, 計畫 its route (phone.json carries no plan tasks; the row links the desktop plan page), 派工 its background items, 事件 its tool steps and 關卡 its held questions; every row opens on a tap. An unregistered session's screen, `#/u/<computer>/<id>[/talk|events]`, is read only: its own header (Desktop or CLI, RC, the computer, busy or idle, cwd), the TokenBar, two pane tabs, 對話 and 事件, a line saying why the other four are not there, and a read-only foot that sends nothing, saying so, with a link to https://claude.ai/code when Remote Control is on (`station-ui/src/components/Mobile.tsx`). A session on another computer, `#/m/<computer>/<id>` or `#/u/<computer>/<id>`, is read and acted on through `/station/peer/<computer>/…` (`station-ui/src/components/Mobile.tsx`). A chat
-whose session is at a gate pins the gate's question under the header, with a
-button to the options (`station-ui/src/components/Mobile.tsx`),
-and the last report message is folded to about six lines until
-`展開完整報告` is pressed (`station-ui/src/components/Mobile.tsx`).
-The pinned question is clamped to two lines and opens on a tap, or on Enter or
-Space (`tabindex="0"`, `role="button"`, `aria-expanded`); a new gate, or the
-gate being answered, closes it again. A turn the harness injected, which the
-desktop log holds as user text starting `<agent-message`, `<task-notification`
-or `<system-reminder`, is drawn as a collapsed row (`<details>`) with the report
-only, never as a user bubble; a row the person opened stays open while the same
-session is on screen.
+On `/m` the four tabs are 首頁, 等你, 遠端 and 完成
+(`station-ui/src/components/Mobile.tsx:82`, `{ key: 'home', label: '首頁', href: '#/', Icon: House }, { key: 'ask', label: '等你', href: '#/ask', Icon: CirclePause },`), at `#/`, `#/ask`, `#/rc` and `#/done`
+(`station-ui/src/components/Mobile.tsx:80`, `export const tabOf = (hash: string): Tab =>`), in a bottom bar with the 等你 count on its tab
+(`station-ui/src/components/Mobile.tsx:567`, `<nav data-block="m-tabbar" className="m-tabs" aria-label="分頁">`). 首頁 holds, in order, the held gates, the pairing card when the phone is not paired, the
+總覽 of the selected session, a composer, and the list of open sessions; `App` answers `/m` with `Mobile` and no `Shell`
+(`station-ui/src/App.tsx:194`, `if (location.pathname === '/m') return <Mobile`).
+A held gate is a card with the question, its options and what is left of the time the phone may answer
+(`station-ui/src/components/Mobile.tsx:99`, `function GateCard({ g, now, sent, onOpen, onUndo }`); its button `open-gate`
+(`data-action="open-gate"`, `station-ui/src/components/Mobile.tsx:135`, `data-action="open-gate"`) opens the answer sheet `m-gate-sheet`
+(`station-ui/src/components/Mobile.tsx:162`, `<DrawerContent data-block="m-gate-sheet" className="m-sheet max-h-[92dvh]">`), which lists every option with its description, a box to write the answer yourself
+under each question, a close button and 送出. The old `m-ask-sheet` and `m-undo` toast are gone: 送出 posts through the same five-second hold,
+and the card turns into a 已送出 card carrying the countdown and 復原
+(`station-ui/src/components/Mobile.tsx:106`, `const said = held ? secs + ' 秒內可以復原'`). A gate the hook has handed back to the terminal
+is told as 交回終端 and its button is disabled
+(`station-ui/src/components/Mobile.tsx:133`, `hook 已把這題交回終端，要在電腦上答。`). `answersOf` joins a multi-select answer with `, `
+(`station-ui/src/components/Mobile.tsx:68`, `export function answersOf(qs: MQuestion[], picks: Record<number, string[]>, own: Record<number, string>) {`).
+Gates are read from `GET /station/mobile.json` every five seconds
+(`station-ui/src/components/Mobile.tsx:452`, `const list = usePoll<MobileModel>('/station/mobile.json', 5000);`), the selected session from `GET /station/phone.json` every two.
 
-The gate page is always one column: `.gt-frame` is a flex column holding the
-head, then the question, then the report at full width
-(`station-ui/src/components/GatePage.tsx`).
-`held` is true only when the session has `gateAt` or a `pending` file
-(`station-ui/src/components/GatePage.tsx`);
-without it the question block and the "back to the decision" bar
-(`station-ui/src/components/GatePage.tsx`) are left out and only the head and report
-remain. The old `.gt-grid` and `gt-one` classes are gone.
+The 總覽 is the session's overview, `Overview`
+(`station-ui/src/components/Mobile.tsx:347`, `function Overview({ list, row, gate, phone, extra, all, now, sent }`), its cells in the order
+`lib/overview-fields.json` lists them, the same list the Pane uses
+(`station-ui/src/components/Mobile.tsx:274`, `export const FIELDS: readonly string[] = overviewFields.fields;`): the gate, files two running sessions claim,
+the away note, the task and its next step, the context, 5h and 7d meters, the background counts and notes, the spend, and the version.
+The old per-session screen with its six pane tabs and its read-only unregistered-session screen, the machine and account filter chips,
+the machine sheet and the 新增電腦 button, and the swipe between panes are not in v2's `/m`; a phone pairs through 配對這支手機
+(`station-ui/src/components/Mobile.tsx:406`, `function Pair({ auto, onSpent, onPaired }`), which posts `/station/remote/pair`, and it
+sends the next line to a session with the composer through `POST /phone/say`
+(`station-ui/src/components/Mobile.tsx:497`, `const got = await postForm('/phone/say',`), after 接上這個 session posts `/phone/attach`
+(`station-ui/src/components/Mobile.tsx:504`, `const got = await postForm('/phone/attach',`). Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
+The 遠端 tab lists the sessions with Remote Control on, attached and ended
+(`station-ui/src/components/Mobile.tsx:242`, `function RcList({ poll }: { poll: Poll<MobileModel> }) {`), and 完成 lists what finished in the last 48 hours
+(`station-ui/src/components/Mobile.tsx:262`, `48 小時內完成的`).
 
 ### Filtering, and the two views
 
