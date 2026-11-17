@@ -114,3 +114,14 @@ test('away in a project with no render.json prints no preflight lines', () => {
     const out = task(dir, ['away', '--session', MINE]);
     assert.doesNotMatch(out, /^(ask|preflight|up|down)/m);
 });
+
+test('build names preflight after the neighbours and asks at the hands question; verify and the render reviewer name it too', () => {
+    const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const build = read('skills/fankeel-build/SKILL.md');
+    assert.match(build, /\*\*Then the servers\.\*\* `node <plugin>\/scripts\/render\.js preflight`/);
+    assert.ok(build.indexOf('**Then the neighbours.**') < build.indexOf('**Then the servers.**'), 'servers come after the neighbours');
+    assert.ok(build.indexOf('**Then the servers.**') < build.indexOf('### 2. Open the ledger'), 'servers are in Setup step 1');
+    assert.match(build, /Refused: ask at the hands question with its `allow:` line,\s+not the 收工清單\./);
+    assert.match(read('skills/fankeel-verify/SKILL.md'), /`node <plugin>\/scripts\/render\.js preflight`[^]*?`allow:` line, never queued\./);
+    assert.match(read('agents/fankeel-render-reviewer.md'), /`node scripts\/render\.js preflight`[^]*?`disposition: recapture`/);
+});

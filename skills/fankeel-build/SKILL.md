@@ -50,6 +50,11 @@ neighbour. It blocks nothing. A `warn` names a session already at build or later
 in these files: say it in the first dispatch announcement, before any
 implementer goes out.
 
+**Then the servers.** `node <plugin>/scripts/render.js preflight` prints each
+`down:` origin of `.fankeel/render.json` with its `start:`; run it in your own
+background Bash. Refused: ask at the hands question with its `allow:` line,
+not the 收工清單.
+
 ### 2. Open the ledger
 
 ```
@@ -72,8 +77,8 @@ lists as complete is done — do not redo it. Resume at the first task without a
 completion line. After a compaction, trust the ledger and `git log` over your own
 recollection.
 
-A ledger whose header names a different plan is another plan's progress. Leave it
-where it is; `init` starts your own beside it.
+A ledger naming a different plan is another plan's progress: leave it;
+`init` starts yours beside it.
 
 **A plan that a `<stem>-index.md` beside it links is one group of a split
 plan** (fankeel-plan, `## Splitting a plan that will not fit`). Take its
@@ -622,9 +627,7 @@ decide them, and record the decision:
 node <plugin>/scripts/ledger.js --plan <file> ruling "<what>" "<why>" "<cost if wrong>"
 ```
 
-**With no plan the ruling goes in the response and then the commit message**, by
-the branch in setup step 2 that sends the completion line to the same two places.
-Nothing else in this section changes.
+**With no plan the ruling goes in the response and then the commit message.**
 
 The spec is the binding authority, the plan is its argument, and your judgement
 settles what neither answers.
@@ -733,8 +736,7 @@ one the user dropped is deleted — heading, `if:` line and entries. All of a
 batch's changes land in one commit — the stamps, the lifts and the drops
 together.
 
-A Watch entry also leaves by another door, not through this stage: a session
-that meets the event an `if:` names moves the entry to `## Ready` or
+A session meeting a Watch entry's `if:` event moves it to `## Ready` or
 `## Needs a decision` itself, dropping the `###` and the `if:` line.
 
 ## Common rationalizations
