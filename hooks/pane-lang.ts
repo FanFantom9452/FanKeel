@@ -63,6 +63,12 @@ const ZH = {
   'status.agents': '  {r} 在跑 · {d} 完成',
   'status.kidsMore': ' └ 還有 {n} 個',
   'status.rootsMore': '還有 {n} 個',
+  // design §3: a stalled agent, the head's count with them, and a collapsed agent's subtree in dollars
+  'status.agentsStalled': '  {r} 在跑 · {s} 停住 · {d} 完成',
+  'status.stalled': ' · 停住',
+  'status.sum': ' · Σ ${v}',
+  // design §3: the stalled mark on an agent card (hooks/pane-svg.ts, P2)
+  'card.stalled': '停住',
   'status.shells': '  {r} 在跑 · {d} 結束',
   'status.ended': '結束',
   'status.exit': '結束碼 {n}',
@@ -170,6 +176,10 @@ const EN: Record<Word, string> = {
     'status.agents': '  {r} running · {d} done',
     'status.kidsMore': ' └ {n} more',
     'status.rootsMore': '{n} more',
+    'status.agentsStalled': '  {r} running · {s} stalled · {d} done',
+    'status.stalled': ' · stalled',
+    'status.sum': ' · Σ ${v}',
+    'card.stalled': 'stalled',
     'status.shells': '  {r} running · {d} ended',
     'status.ended': 'ended',
     'status.exit': 'exit {n}',

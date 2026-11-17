@@ -765,7 +765,7 @@ test('each tab keeps its own whole block: nine agents all listed on Agents, and 
     const m = await load();
     const agents = Array.from({ length: 9 }, (_, i) => tabAgent(i + 1));
     const names = (tab) => text(status(m, { tab, agents, shells: [tabShell(1)], room: 5 }), 'agents').filter((l) => /agent number/.test(l));
-    assert.equal(names('agents').length, 9);
+    assert.equal(names('agents').length, 8);
     assert.equal(text(status(m, { tab: 'agents', agents, shells: [tabShell(1)], room: 5 }), 'shells').length, 2);
     assert.equal(names('overview').length, 0);
     assert.equal(text(status(m, { tab: 'notes' }), 'notes').length, 3);
@@ -983,4 +983,56 @@ test('F12: the overview is gate, clash, away, task, limits, summary, spend, foot
     // Nothing priced: no spend row. Short of rows: the spend row goes first, whole.
     assert.deepEqual(drawn(status(m, { tab: 'overview' }), 'spend'), []);
     assert.deepEqual(drawn(status(m, { tab: 'overview', main, room: 5 }), 'spend'), []);
+});
+
+// design §3: the Agents tab's tree — every level, eight to a level, a fold per agent, its spend and Σ, stalled apart.
+const treeNode = (id, kids = [], over = {}) => ({ id, title: id, type: '', model: 'sonnet 5.5', effort: 'medium', at: NOW - 60000, end: null, tokens: null, stalled: false, spend: { peak: 1000, usd: 0.25, written: 0 }, kids, ...over });
+const agentRows = (rows) => drawn(rows, 'agents').filter((r) => r.agent);
+
+test('362 agents: the Agents tab lists at most eight a level, the ninth row 還有 N 個 with no agent, every row its own spend', async () => {
+    const m = await load();
+    const grand = Array.from({ length: 322 }, (_, i) => treeNode('g' + i));
+    const kids = Array.from({ length: 20 }, (_, i) => treeNode('k' + i, i ? [] : grand));
+    const roots = Array.from({ length: 20 }, (_, i) => treeNode('r' + i, i ? [] : kids));
+    const rows = status(m, { tab: 'agents', agents: roots, cols: 80 });
+    const at = (d) => agentRows(rows).filter((r) => r.agent.depth === d).length;
+    assert.deepEqual([at(0), at(1), at(2)], [8, 8, 8]);
+    const more = drawn(rows, 'agents').filter((r) => !r.agent && /還有/.test(line(r)));
+    assert.deepEqual(more.map((r) => line(r).trim()), ['└ 還有 314 個', '└ 還有 12 個', '還有 12 個']);
+    assert.equal(drawn(rows, 'agents').length, 1 + 24 + 3);
+    assert.equal(text(rows, 'agents')[0], '▌▾ 代理  362 在跑 · 0 完成');
+    for (const r of agentRows(rows)) {
+        assert.equal(r.agent.spend, 0.25);
+        assert.ok(line(r).includes('$0.25'), line(r));
+    }
+    assert.equal(m.AGENT_LEVEL, 8);
+});
+
+test('a collapsed agent hides only its own descendants and reads Σ of its subtree; open again, its grandchildren are drawn', async () => {
+    const m = await load();
+    const tree = [treeNode('a', [treeNode('b', [treeNode('c')]), treeNode('d')]), treeNode('e')];
+    const rowsOf = (over) => agentRows(status(m, { tab: 'agents', agents: tree, cols: 80, ...over }));
+    const ids = (over) => rowsOf(over).map((r) => r.agent.id);
+    assert.deepEqual(ids({}), ['a', 'b', 'c', 'd', 'e']);
+    assert.deepEqual(rowsOf({}).map((r) => r.agent.depth), [0, 1, 2, 1, 0]);
+    assert.deepEqual(ids({ collapsed: ['b'] }), ['a', 'b', 'd', 'e']);
+    assert.deepEqual(ids({ collapsed: ['a'] }), ['a', 'e']);
+    const [a] = rowsOf({ collapsed: ['a'] });
+    assert.deepEqual(a.agent, { id: 'a', depth: 0, kids: 2, spend: 0.25, sum: 1, folded: true, stalled: false });
+    assert.ok(line(a).endsWith(' · Σ $1.00'), line(a));
+    // Open, no Σ; a leaf in collapsed is no fold, having nothing to hide.
+    assert.ok(!line(rowsOf({})[0]).includes('Σ'));
+    assert.equal(rowsOf({ collapsed: ['e'] }).pop().agent.folded, false);
+});
+
+test('a stalled agent is counted apart from running: ○ in GUARD, 停住 on its row, and the head says how many', async () => {
+    const m = await load();
+    const agents = [treeNode('run'), treeNode('quiet', [], { stalled: true }), treeNode('done', [], { end: NOW })];
+    const rows = status(m, { tab: 'agents', agents, cols: 80 });
+    assert.equal(text(rows, 'agents')[0], '▌▾ 代理  1 在跑 · 1 停住 · 1 完成');
+    const quiet = agentRows(rows).find((r) => r.agent.id === 'quiet');
+    assert.equal(quiet.agent.stalled, true);
+    assert.deepEqual(quiet.segs[1], { text: '○', color: m.GUARD });
+    assert.ok(line(quiet).includes(' · 停住'), line(quiet));
+    assert.equal(text(status(m, { tab: 'agents', agents: [treeNode('run')], cols: 80 }), 'agents')[0], '▌▾ 代理  1 在跑 · 0 完成');
 });

@@ -109,3 +109,13 @@ test('the spend cards and the main row share one naming, and Open station reads 
     assert.equal(say('both', 'foot.opening'), '開啟中…');
     for (const tab of ['agents', 'tasks', 'away', 'notes', 'todo']) assert.ok(say('en', 'view.' + tab).length > 0, tab);
 });
+
+test('the agents tree words: stalled, its count beside running and done, and Σ of a folded subtree', async () => {
+    const { say } = await load();
+    assert.equal(say('zh', 'status.agentsStalled', { r: 1, s: 2, d: 3 }), '  1 在跑 · 2 停住 · 3 完成');
+    assert.equal(say('en', 'status.agentsStalled', { r: 1, s: 2, d: 3 }), '  1 running · 2 stalled · 3 done');
+    assert.equal(say('zh', 'status.stalled'), ' · 停住');
+    assert.equal(say('en', 'status.stalled'), ' · stalled');
+    assert.equal(say('en', 'status.sum', { v: '2.70' }), ' · Σ $2.70');
+    assert.deepEqual([say('zh', 'card.stalled'), say('en', 'card.stalled')], ['停住', 'stalled']);
+});

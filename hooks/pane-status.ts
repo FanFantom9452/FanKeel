@@ -118,9 +118,13 @@ export const OVERVIEW = ['gate', 'clash', 'away', 'task', 'limits', 'summary', '
 export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
+// design §3: an agents-block row's agent — the tree's id (hooks/pane.ts collapses by it), its level (0 a root),
+// how many agents hang under it, its own dollars and its subtree's (0 where unpriced), whether it is collapsed,
+// and whether it is stalled. The 還有 N 個 row has none.
+export type AgentRow = { id: string; depth: number; kids: number; spend: number; sum: number; folded: boolean; stalled: boolean }
 // One drawn row. No segments is the blank row above a block. `who` is the
 // neighbour a clash row names: hooks/pane.ts counts them against the band's flag.
-export type Row = { block: string; segs: Seg[]; who?: string }
+export type Row = { block: string; segs: Seg[]; who?: string; agent?: AgentRow }
 // A task of the plan: its number, its heading, whether it is the user's to do, and its
 // first `**Dispatch:**` line up to its ` — ` (`implementer, sonnet`), '' where it has none.
 export type PlanTask = { n: number; name: string; user: boolean; dispatch?: string }
@@ -145,6 +149,8 @@ export type StatusInput = {
   station?: string | null
   // The blocks folded to their head row (hooks/pane.ts state); absent is every block open.
   folded?: Partial<Record<Fold, boolean>>
+  // design §3: the agents collapsed to their own row (hooks/pane.ts state, in memory); absent is every agent open.
+  collapsed?: string[]
   // The project's open TODO entries, Ready first (hooks/pane.ts todosOf), and the station's key for the project.
   todos?: TodoEntry[]
   pkey?: string
@@ -440,7 +446,7 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
   const count = plan.tasks.length - open.length
   const live = (t: PlanTask): boolean => {
     const a = agentOf(agents, t.n)
-    return !!a && a.end === null
+    return !!a && runs(a)
   }
   const running = mark && !open.some(live) ? open.find((t) => !t.user) : undefined
   // Numbers right-aligned to the widest one.
@@ -454,7 +460,7 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
     const model = dispatchModel(str(t.dispatch))
     const by = agent ? ` · ${agent.model} · ${say(lang, 'status.min', { n: mins((agent.end ?? now) - agent.at) })}${spent}` : model ? ` · ${model}` : ''
     if (done.has(t.n)) return row('tasks', { text: '●', color: DONE }, dim(name(by) + by))
-    if (agent && agent.end === null) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
+    if (agent && runs(agent)) return row('tasks', { text: '◉', color: OUT }, { text: name(by), bold: true }, { text: by, color: OUT })
     if (t === running) {
       const after = say(lang, 'status.out', { n: out })
       return row('tasks', { text: '◉', color: OUT }, { text: name(after), bold: true }, { text: after, color: late ? GUARD : OUT })
@@ -534,40 +540,61 @@ function fit(r: Row, cols: number): Row {
   return { ...r, segs }
 }
 
-// The most roots the agents block lists, and the most agents under each.
+// The most roots the agents block lists, and the most agents under each, where it shares the Pane with other blocks.
 const AGENT_ROOTS = 6
 const AGENT_KIDS = 3
+// design §3: on the Agents tab each level lists at most this many, the rest one 還有 N 個 row (pane-28: 362 agents).
+export const AGENT_LEVEL = 8
 
-// This task's subagents: a fold head, `▾ agents` with how many run and how many
-// stopped, then a row an agent — ○ running in OUT, ● stopped in DONE — its title, its
-// model, its effort, its minutes, out so far or out in all, and the tokens it
-// spent where its transcript was there to read. An agent's
-// own agents sit under it behind ├ and └, one level drawn; the counts in the
-// head row include every descendant, drawn or not. Folded, the head row alone.
-function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false): Row[] {
+// Running: no stop, and not stalled (hooks/pane-agents.ts agentTree).
+const runs = (n: AgentNode): boolean => n.end === null && !n.stalled
+// An agent's own dollars, 0 where unpriced or unread; and its subtree's, itself included.
+const usdOf = (n: AgentNode): number => (n.spend && typeof n.spend.usd === 'number' && Number.isFinite(n.spend.usd) ? n.spend.usd : 0)
+const sumOf = (n: AgentNode): number => n.kids.reduce((s, k) => s + sumOf(k), usdOf(n))
+
+// This task's subagents: a fold head, `▾ agents` with how many run, how many are
+// stalled (where any are) and how many stopped, then a row an agent — ○ running in OUT,
+// ○ stalled in GUARD, ● stopped in DONE — its title, its model, its effort, its minutes,
+// the spend its transcript showed, 停住 where stalled, and Σ of its subtree where it is
+// collapsed. Every level is drawn, two cells deeper a level behind ├ and └, except under an
+// agent in `collapsed`. On the Agents tab (`whole`) each level lists AGENT_LEVEL, elsewhere
+// AGENT_ROOTS roots and AGENT_KIDS under each; the rest is one 還有 N 個 row. The counts in
+// the head include every descendant, drawn or not. Folded, the head row alone.
+function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false, collapsed: string[] = []): Row[] {
   if (!nodes.length) return []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((n) => [n, ...all(n.kids)])
   const every = all(nodes).filter((n) => !n.group)
-  const running = every.filter((n) => n.end === null).length
-  const one = (n: AgentNode, lead: string): Row => {
+  const running = every.filter(runs).length
+  const stalled = every.filter((n) => n.end === null && n.stalled).length
+  const done = every.length - running - stalled
+  const shut = new Set(collapsed)
+  const one = (n: AgentNode, lead: string, depth: number): Row => {
+    const quiet = n.end === null && !!n.stalled
+    const fold = n.kids.length > 0 && shut.has(n.id)
+    const sum = sumOf(n)
     const spent = n.spend ? spendLabel(n.spend) : typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''
-    const after = ` · ${n.model} · ${n.effort} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${spent}`
+    const after = ` · ${n.model} · ${n.effort} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${spent}${quiet ? say(lang, 'status.stalled') : ''}${fold ? say(lang, 'status.sum', { v: sum.toFixed(2) }) : ''}`
     const name = cut(n.title || n.type || n.id, Math.max(4, inner - width(lead) - 2 - width(after)))
-    const mark: Seg = n.end === null ? { text: '○', color: OUT } : { text: '●', color: DONE }
-    return row('agents', { text: lead }, mark, n.end === null ? { text: ` ${name}`, bold: true } : dim(` ${name}`), dim(after))
+    const mark: Seg = runs(n) ? { text: '○', color: OUT } : quiet ? { text: '○', color: GUARD } : { text: '●', color: DONE }
+    const r = row('agents', { text: lead }, mark, runs(n) ? { text: ` ${name}`, bold: true } : dim(` ${name}`), dim(after))
+    return { ...r, agent: { id: n.id, depth, kids: n.kids.length, spend: usdOf(n), sum, folded: fold, stalled: quiet } }
   }
-  const rows = [row('agents', head('agents', folded, say(lang, 'fold.agents')), dim(say(lang, 'status.agents', { r: running, d: every.length - running })))]
+  const counts = stalled ? say(lang, 'status.agentsStalled', { r: running, s: stalled, d: done }) : say(lang, 'status.agents', { r: running, d: done })
+  const rows = [row('agents', head('agents', folded, say(lang, 'fold.agents')), dim(counts))]
   if (folded) return rows
-  const roots = whole ? Infinity : AGENT_ROOTS
-  const most = whole ? Infinity : AGENT_KIDS
-  for (const n of nodes.slice(0, roots)) {
-    rows.push(one(n, ''))
-    const kids = n.kids.slice(0, most)
-    const folded = n.kids.length > most
-    kids.forEach((k, i) => rows.push(one(k, i === kids.length - 1 && !folded ? ' └ ' : ' ├ ')))
-    if (folded) rows.push(row('agents', dim(say(lang, 'status.kidsMore', { n: n.kids.length - most }))))
+  const walk = (list: AgentNode[], depth: number): void => {
+    const cap = whole ? AGENT_LEVEL : depth ? AGENT_KIDS : AGENT_ROOTS
+    const shown = list.slice(0, cap)
+    const more = list.length - shown.length
+    // Two cells deeper a level below the first.
+    const pad = '  '.repeat(Math.max(0, depth - 1))
+    shown.forEach((n, i) => {
+      rows.push(one(n, depth ? `${pad} ${i === shown.length - 1 && !more ? '└' : '├'} ` : '', depth))
+      if (n.kids.length && !shut.has(n.id)) walk(n.kids, depth + 1)
+    })
+    if (more) rows.push(row('agents', dim(depth ? pad + say(lang, 'status.kidsMore', { n: more }) : say(lang, 'status.rootsMore', { n: more }))))
   }
-  if (nodes.length > roots) rows.push(row('agents', dim(say(lang, 'status.rootsMore', { n: nodes.length - roots }))))
+  walk(nodes, 0)
   return rows
 }
 
@@ -729,7 +756,7 @@ export function statusRows(input: StatusInput): Row[] {
   if (limits.length) blocks.push(limits)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
-  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents')
+  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [])
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
   if (shells.length) blocks.push(shells)
@@ -784,10 +811,10 @@ export function statusRows(input: StatusInput): Row[] {
 
   // Every block but the first costs a blank row above it.
   const size = (): number => blocks.reduce((n, block) => n + block.length, blocks.length - 1)
-  // Before any block goes, the agents' own agents do: their rows open with ├ or └.
+  // Before any block goes, the agents' own agents do: every row below a root, and the 還有 N 個 rows under them.
   const ag = blocks.findIndex((block) => block[0].block === 'agents')
   const whole = !!tab && tab !== 'overview'
-  if (!whole && size() > room && ag >= 0) blocks[ag] = blocks[ag].filter((r) => !/^ [├└] /.test(r.segs[1]?.text ?? ''))
+  if (!whole && size() > room && ag >= 0) blocks[ag] = blocks[ag].filter((r) => (r.agent ? r.agent.depth === 0 : !/^\s*[├└] /.test(r.segs[1]?.text ?? '')))
   for (const name of DROP) {
     if (whole || size() <= room) break
     const at = blocks.findIndex((block) => block[0].block === name)
