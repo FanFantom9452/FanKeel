@@ -23,13 +23,14 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
+const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { configDirOf } = require('../lib/profile.js');
 const { readServeRecord, probe } = require('../lib/serve.js');
 const { readEnds } = require('../lib/agentends.js');
+const { outstanding } = require('../lib/children.js');
 const { allShellsOf, tasksDirOf } = require('../lib/shells.js');
 
 const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--park <seconds>] [--agent <id>]';
@@ -121,6 +122,10 @@ function waitFor(opts, env) {
         if (!shells.length || shells.some((s) => s.state === 'running')) return null;
         return { last: Math.max(endedAt, ...shells.map((s) => s.mtimeMs || 0)), shells: shells.map((s) => s.label) };
     };
+    // await-28: woken by a SendMessage after it had already handed back,
+    // then stopped again with nothing still out (lib/handoff.js wokenAndStopped).
+    const woken = () => Boolean(own && mark && fs.existsSync(own))
+        && wokenAndStopped(own, mark.at, readEnds(root, opts.session)[agentId], outstanding(root, opts.session, agentId, dir + '.jsonl'));
     return {
         root, handoff, commit: own ? () => markFiles(root, data, mark, own, fallback).commit : commit, since, agentId, group, lap, kind, activity,
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000, parkMs: opts.park * 1000, parked,
@@ -134,7 +139,8 @@ function waitFor(opts, env) {
         } : null,
         own,
         // await-26: a hand-back after `after` (the wait's own start) with nothing newer written ends the wait as `returned`.
-        returned: own ? (after) => handedBack(own, Math.max(since, after || 0)) : null,
+        returned: own ? (after) => handedBack(own, Math.max(since, after || 0)) || woken() : null,
+        dir, marks: running,
         workflow: () => Boolean(workflowOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
     };
@@ -284,6 +290,36 @@ function reported(root, sessionId, agentId) {
     return Boolean(rec) && !registry.inflights(rec).some((m) => m.agentId === agentId);
 }
 
+// agent-3: a controller woken by an interim "waiting on its own background
+// work" notification runs await as AWAIT_RULE says and lands here. The line
+// names who is still out — every in-flight mark of this stage, and each one's
+// dispatched agents not back (lib/children.js outstanding()) — with the
+// seconds since its transcript last moved. One whose transcript is not on
+// disk is left off, so with nobody to name the line is as it always was.
+function stillOut(o, now = Date.now()) {
+    if (!o.dir) return [];
+    const out = [];
+    const seen = new Set();
+    const add = (id) => {
+        if (typeof id !== 'string' || !id || seen.has(id)) return;
+        seen.add(id);
+        let at;
+        try { at = fs.statSync(path.join(o.dir, 'subagents', 'agent-' + id + '.jsonl')).mtimeMs; } catch (e) { return; }
+        out.push({ agentId: id, ago: Math.max(0, Math.round((now - at) / 1000)) });
+    };
+    for (const m of o.marks || []) {
+        add(m.agentId);
+        for (const c of outstanding(o.root, o.session, m.agentId, o.dir + '.jsonl', now)) add(c.agentId);
+    }
+    return out;
+}
+
+function outLine(list) {
+    if (!list.length) return '';
+    return ' Still out: ' + list.map((a) => a.agentId + ' (last write ' + a.ago + 's ago)').join(', ')
+        + '. A notification that an agent is "waiting on its own background work" is interim, not a report.';
+}
+
 function main(argv, env) {
     const opts = parseArgs(argv);
     if (!opts) return Promise.resolve({ text: USAGE, code: 2 });
@@ -292,7 +328,7 @@ function main(argv, env) {
     const marker = o.handoff + '.await';
     // await-25: a waiter whose agent already handed back is leaving, not waiting.
     const live = waiterOf(marker, o.agentId, o.own);
-    if (live) return Promise.resolve({ text: 'already awaiting ' + (live.agentId || o.agentId || '?') + ' — another await is waiting on this agent already: end your turn; its line will come.' });
+    if (live) return Promise.resolve({ text: 'already awaiting ' + (live.agentId || o.agentId || '?') + ' — another await is waiting on this agent already: end your turn; its line will come.' + outLine(stillOut(o)) });
     try {
         fs.mkdirSync(path.dirname(marker), { recursive: true });
         fs.writeFileSync(marker, JSON.stringify({ pid: process.pid, agentId: o.agentId }));
@@ -351,4 +387,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor };
+module.exports = { main, already, questionsLine, lineFor, stillOut };
