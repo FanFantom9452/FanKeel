@@ -34,7 +34,7 @@ So **you do not reach for this on your own.** It runs when the user types it.
 | The judge answered and the session proceeded without asking the user | That is the shape: a judgement is input the stage acts on; the gate is still at the end of the stage. |
 | The controller asked the user once after the judge answered | `ask human:` is the flow. A gate refusal of a paraphrased question is the check working. |
 | One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. The one message that is not a question is `Workflow returned:`, when `dispatch.workflow` is on: it hands the judge back the readers it asked for. |
-| No active task, and this refused | `<plugin>/scripts/judge.js` refuses to file against a session with no active entry; the refusal names the session and the registry root. |
+| An `ask` entry with no task on it | Step 1 opened it so the Pane opens and record files; a later task takes it over. |
 
 ## It interrupts; it does not run alongside
 
@@ -46,7 +46,7 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
 
 ## The four steps, in this order
 
-1. **Write the brief first**, to `.fankeel/build/ask/<n>-<slug>-brief.md` —
+1. **Run `node <plugin>/scripts/judge.js open --session <id>`, then write the brief**, to `.fankeel/build/ask/<n>-<slug>-brief.md` —
    `<n>` counting from 1 within this task, `<slug>` lowercase ascii, digits
    and dashes. It holds the question, its options, the background, the paths
    to read, what counts as an answer, and the answer's shape.

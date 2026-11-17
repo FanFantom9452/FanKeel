@@ -128,3 +128,10 @@ test('the same guard does hold a build entry, so the test above can tell', () =>
     const out = guard(root, { session_id: A, cwd: root, tool_name: 'Bash', tool_input: { command: 'sed -i s/a/b/ x.js' } });
     assert.ok(out.includes('build is a controlled stage'), out);
 });
+
+test('/fankeel-ask opens the entry in step 1 and no longer says a missing task is refused', () => {
+    const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8');
+    assert.match(skill, /^1\. \*\*Run `node <plugin>\/scripts\/judge\.js open --session <id>`, then write the brief\*\*/m);
+    assert.match(skill, /^\| An `ask` entry with no task on it \| Step 1 opened it so the Pane opens and record files; a later task takes it over\. \|$/m);
+    assert.doesNotMatch(skill, /refuses to file against a session with no active entry/);
+});
