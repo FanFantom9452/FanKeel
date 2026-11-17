@@ -2,7 +2,12 @@
 label: profile
 title: profile｜hook不讀profile
 description: 現在：交棒後 lib/guard.js:956 只看 handoverAt 就擋 merge，不讀 land.integration: merge，hook 與 stage 規則和 profile 各說各話。 缺什麼：沒有一張 profile 鍵對應「哪個檔讀它、影響哪條規則或注入文字」的清單。 不補會怎樣：使用者設的 profile 在 hook 被默默蓋掉，優先順序「人當下的話 > profile > 交棒預答 > hook 預設」守不住，hook 變成決定者。
-state: decision
+state: done
+done:
+  at: 2026-11-18
+  sha: a7e4d6ca7
+  disposition: done
+  session: 1f5af144-0c0f-4025-9cec-3eaa2275ed4f
 ---
 
 來源：2026-11-16 使用者＋判決 docs/90-agent/judgements/2026-11-16-handover-land-stall.md。
@@ -11,3 +16,9 @@ state: decision
 完成條件：一張「profile 鍵 → 讀它的檔:行 → 影響的規則/注入文字」表，每個打架處有判決或修正；加一條測試證明 hook 依 profile 行事（例如交棒中 land.integration=merge 不被 deny）。
 
 2026-11-17 S5：使用者在 survey 選關掉這條。交棒中 merge 被擋的那一處已修：lib/guard.js:987 的 landAllows 讀 land.integration，值是 merge 時放行 land 的 merge 與本 session 的 land.js clean（1777a3ce5），測試在 tests/guard-preanswer.test.js:279。「profile 鍵 → 讀它的檔:行 → 影響的規則／注入文字」對照表與每個不一致處的測試，另開 profile-5，範圍只有那張表。關閉在 land 做。
+
+## 完成紀錄
+
+land.integration 為 merge 時交棒中的 merge 放行；對照表另開 profile-5. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-17-1f5af144)
+
+- commit a7e4d6ca7
