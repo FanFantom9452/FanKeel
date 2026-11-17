@@ -20,20 +20,21 @@
 | design | 2026-11-17 | 2m | — | [design.md](design.md) |
 | build | 2026-11-17 | 32m | 60k tok | [build.md](build.md) |
 | verify | 2026-11-17 | 18m | 10k tok | [verify.md](verify.md) |
-| land | 2026-11-17 | 42m | 5k tok | [land.md](land.md) |
+| land | 2026-11-17 | 42m | — | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 2215
 
 ## 攔截
 
-- 共 31 次
+- 共 38 次
 - budget other：10 次
 - guard delete：10 次
+- stop idle-stage：6 次
 - guard read-only-agent：5 次
 - gate preanswer：2 次
+- guard merge：2 次
 - guard one-await：2 次
-- guard merge：1 次
-- stop idle-stage：1 次
+- wrap-up away-wrap-up：1 次
 
 ## Commit
 
