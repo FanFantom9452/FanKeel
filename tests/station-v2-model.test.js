@@ -1,12 +1,9 @@
 'use strict';
-// station-v2 design §3/§6: what v2 reads off window.STATION (station-ui/src/lib/model.js). The
-// 等你 count must equal the old home's for the same station-data.js, so the old page's own
-// groups() (assets/station/live-page.js) is called on the same sessions.
+// station-v2 design §3/§6: what v2 reads off window.STATION (station-ui/src/lib/model.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const live = require('../assets/station/live-page.js');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'station-ui', 'src', 'lib', 'model.js')).href);
 
@@ -39,9 +36,8 @@ test('parseStation reads the object station-data.js assigns, and nothing else', 
     assert.equal(M.parseStation('window.STATION = null;'), null);
 });
 
-test('the 等你 count equals the old home\'s for the same sessions', async () => {
+test('the 等你 sessions are the live and stale ones with a question out, and nothing else', async () => {
     const M = await load();
-    assert.equal(M.waitingOf(SESSIONS, NOW).length, live.groups(SESSIONS).wait.length);
     assert.deepEqual(M.waitingOf(SESSIONS, NOW).map((c) => c.id), ['aaaaaaaa-1', 'bbbbbbbb-2']);
     assert.equal(M.isWaiting({ gateAt: NOW, state: 'down' }), false);
     assert.equal(M.isWaiting({ gateAt: 0, state: 'live' }), false);

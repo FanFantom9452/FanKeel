@@ -84,7 +84,7 @@ const get = (url) => new Promise((resolve, reject) => {
     }).on('error', reject);
 });
 
-test('serve answers a session\'s detail script, and 404 for a session with none', async () => {
+test('serve answers a session\'s detail script, and 404 for an id no registry has', async () => {
     const f = fixture();
     const { serve } = require('../scripts/station.js');
     const s = await serve({ configDir: f.cfg, roots: [f.r1], port: 0, idleMs: 60e3, open: false });
@@ -92,7 +92,9 @@ test('serve answers a session\'s detail script, and 404 for a session with none'
         const ok = await get(s.url + 'station/detail/' + SID + '.js');
         assert.equal(ok.status, 200);
         assert.equal(run(ok.text).STATION_DETAIL[SID].requests, 2);
-        assert.equal((await get(s.url + 'station/detail/' + BARE + '.js')).status, 404);
+        // A registered session with no transcript answers from its focus data (the gate page needs it); an id no registry has is 404.
+        assert.equal((await get(s.url + 'station/detail/' + BARE + '.js')).status, 200);
+        assert.equal((await get(s.url + 'station/detail/cdcdcdcd-8888-4888-8888-888888888888.js')).status, 404);
     } finally {
         s.close();
     }

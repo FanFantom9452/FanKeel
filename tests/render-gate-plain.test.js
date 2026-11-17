@@ -1,7 +1,8 @@
 'use strict';
-// The render fixtures hold gates that carry a full `plain` and, for plan, a plan file with decisions,
-// so the cells in .fankeel/render.json draw the AI-decisions block on every stage's gate page and the
-// phone's 關卡 pane. Starts the focus fixture station and shoots those cells; needs FANKEEL_BROWSER.
+// The render fixtures hold gates that carry a full `plain`, so the React gate page's report block
+// (data-block="gate-report") draws the plain parts on every stage's gate page. The phone's gate sheet draws
+// no plain parts, so no m-gate-* cell is checked here. Starts the focus fixture station and shoots those
+// cells; needs FANKEEL_BROWSER.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,14 +17,13 @@ const { findBrowser } = require('../scripts/render.js');
 const skip = findBrowser() ? false : 'no Chromium-family browser on this machine';
 const ROOT = path.join(__dirname, '..');
 const CELLS = {
-    'f-gate': [/class="gv-plain"/],
-    'f-gate-plan': [/class="gv-plain"/, /data-block="gate-plan"/, /the old tab/, /the user dropped it/, /the cap moves/, /opus<\/span> — the tab has to be reasoned about/],
-    'f-gate-verify': [/class="gv-plain"/, /data-block="gate-verify"/, /沒成立/],
-    'f-gate-audit': [/class="gv-plain"/, /data-block="gate-audit"/, /names a file that is gone/],
-    'm-gate-plan': [/data-block="m-gate-plain"/],
+    'f-gate': [/data-block="gate-report"/, />survey 報告</],
+    'f-gate-plan': [/data-block="gate-report"/, />plan 報告</, /gate-plan\.md — 2 tasks/],
+    'f-gate-verify': [/data-block="gate-report"/, />verify 報告</, /the tab draws plan — did not hold/],
+    'f-gate-audit': [/data-block="gate-report"/, />audit 報告</, /names a file that is gone/],
 };
 
-test('the render cells for the plan, verify and audit gates and the phone pane draw the AI-decisions block @slow', { skip }, async () => {
+test('the render cells of the survey, plan, verify and audit gates draw the gate report with the plain parts @slow', { skip }, async () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, '.fankeel', 'render.json'), 'utf8'));
     const pages = cfg.pages.filter((p) => Object.hasOwn(CELLS, p.name));
     assert.deepEqual(pages.map((p) => p.name).sort(), Object.keys(CELLS).sort(), 'render.json declares every cell');

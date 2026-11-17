@@ -123,7 +123,10 @@ test('through the tailnet without a paired cookie: 401 on reads and answers, 403
         assert.equal((await request(s.url + 'station/station-data.js', { headers: { 'tailscale-user-login': 'me@example.com' } })).status, 401, 'rewritten to loopback by tailscale serve');
         assert.equal((await request(s.url + 'station/remote', { headers: { host: NAME } })).status, 403);
         assert.equal((await request(s.url + 'station/health', { headers: { host: NAME } })).status, 403);
-        assert.equal((await request(s.url + 'station/station.css', { headers: { host: NAME } })).status, 200, 'the phone page\'s assets are open');
+        const phone = await request(s.url + 'm', { headers: { host: NAME } });
+        assert.equal(phone.status, 200, 'the phone page is open');
+        assert.doesNotMatch(phone.text, /\/station-v2\/app\./, 'it inlines the v2 app, no asset fetch behind the cookie');
+        assert.equal((await request(s.url + 'station-v2/app.js', { headers: { host: NAME } })).status, 401, 'the v2 files themselves need a paired device');
         assert.equal(fs.existsSync(answerPath(f.r1, f.data, 'build')), false);
         assert.equal((await request(s.url + 'answer', { body: form({ nonce, root: f.r1, id: SID, answers: GOOD }) })).status, 201, 'loopback keeps the nonce');
     } finally {

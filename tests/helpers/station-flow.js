@@ -19,7 +19,7 @@ function fixture(until) {
     fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
     registry.ensureLayout(r1);
     const data = { task: 't', stage: 'build', route: ['survey', 'build'], active: true, claims: [],
-        started: '2026-09-11T10:00:00.000Z', updated: new Date().toISOString(), configDir: cfg };
+        started: '2026-09-11T10:00:00.000Z', updated: new Date().toISOString(), gateAt: Date.now(), configDir: cfg };
     registry.writeSession(r1, SID, data);
     fs.mkdirSync(path.join(cfg, 'fankeel'), { recursive: true });
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(r1)]: '2026-09-11T10:00:00.000Z' }) + '\n');

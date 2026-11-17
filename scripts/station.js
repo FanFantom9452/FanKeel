@@ -888,7 +888,13 @@ async function serve(opts) {
             let hit = find(sharedModel());
             if (!hit || hit.state !== 'down' || !hit.detail) hit = find(modelNow({ details: wanted[1] }));
             if (!hit || !hit.detail) {
-                return fail(404, 'no detail for that session');
+                // A session at its first gate may have no transcript yet, which `detailOf` needs: answer from the
+                // same focus data /station/focus/<id>.js uses, so the gate page still draws its report.
+                const root = focusRoot(wanted[1]);
+                const got = root ? station.focusOf(root, wanted[1], { memo: focusMemo }) : null;
+                if (!got) return fail(404, 'no detail for that session');
+                const d = got.detail;
+                return send(200, 'text/javascript; charset=utf-8', station.serializeDetail({ sessionId: wanted[1], detail: {}, tasks: d.tasks, states: d.states, since: d.since, gate: d.gate, shells: d.shells }), noStore);
             }
             return send(200, 'text/javascript; charset=utf-8', station.serializeDetail(hit), noStore);
         }

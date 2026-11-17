@@ -39,7 +39,7 @@ Every fankeel session on this machine, shown on one page. The page is served fro
 
 ## Gotchas
 
-- A running station serves the code it started with: `lib/station.js` and `assets/station/station.js` are required once, at startup. A `serve` against a config directory whose station is alive joins that station, so an edit stays invisible until the station stops. The isolated `CLAUDE_CONFIG_DIR` under Reach is what keeps you from driving old code. On a `/fankeel` prompt, `ensureServe` in `lib/serve.js` replaces a stale station by comparing `fingerprint`; a hand-typed `serve` does not.
+- A running station serves the code it started with: `lib/station.js` is required once, at startup. A `serve` against a config directory whose station is alive joins that station, so an edit stays invisible until the station stops. The isolated `CLAUDE_CONFIG_DIR` under Reach is what keeps you from driving old code. On a `/fankeel` prompt, `ensureServe` in `lib/serve.js` replaces a stale station by comparing `fingerprint`; a hand-typed `serve` does not.
 - When another program holds port 28888, the default falls back to an ephemeral port and retries 28888 every 30 seconds. It keeps both listeners open, and `serve.json` names whichever one is current. Read the url from `serve.json` or from the printed line.
 - A killed station leaves `serve.json` behind. The next `serve` asks `/station/health` and removes the stale record, so a record on its own does not prove a station is up.
 - Do not use the static form in an isolated config directory. Its first run there, with no `roots.json`, scans every drive under a time budget and finds the user's real projects. `serve` and `--json` with `--root` do not need it.

@@ -9,6 +9,8 @@ const vm = require('node:vm');
 const registry = require('../lib/registry.js');
 const plantasks = require('../lib/plantasks.js');
 const { serve } = require('../scripts/station.js');
+const handoff = require('../lib/handoff.js');
+const PLAIN = require('./plain-fixture.js');
 const tmp = require('./tmp.js');
 const { control, ceilingFor } = require('./timing.js');
 
@@ -73,6 +75,29 @@ test('/f/<id>/<tab> opens the v2 session page on that tab; a session with no ent
             assert.equal(r.status, 303, tab);
             assert.equal(r.location, '/#/s/' + SID + '/' + tab, tab);
         }
+    } finally {
+        s.close();
+        process.chdir(prev);
+    }
+});
+
+test('/station/detail/<id>.js answers a session with no transcript from its focus data, with the filed gate plain parts; an id no registry has is 404', async () => {
+    const f = fixture();
+    const data = registry.readSession(f.root, SID);
+    const dir = handoff.dirFor(f.root, data);
+    fs.mkdirSync(dir, { recursive: true });
+    const questions = [{ header: 'Plan', multiSelect: false, question: 'Plan -> Build?', options: [{ label: 'Go', description: 'go' }, { label: 'Stay', description: 'stay' }] }];
+    fs.writeFileSync(path.join(dir, 'plan.md'), 'report body\n```json gate\n' + JSON.stringify({ questions, next: 'Build', plain: PLAIN }) + '\n```\n');
+    fs.writeFileSync(handoff.pendingPath(f.root, data, 'plan'), JSON.stringify({ questions, until: Date.now() + 3600e3, at: Date.now() }) + '\n');
+    registry.writeSession(f.root, SID, Object.assign(data, { active: true, gateAt: Date.now() }));
+    const prev = process.cwd();
+    process.chdir(f.root);
+    const s = await serve({ configDir: f.cfg, roots: [f.root], port: 0, idleMs: 60e3, open: false });
+    try {
+        const r = await get(s.url + 'station/detail/' + SID + '.js');
+        assert.equal(r.status, 200, r.text);
+        assert.ok(r.text.includes(PLAIN.done) && r.text.includes(PLAIN.risk), 'the plain parts are in the body');
+        assert.equal((await get(s.url + 'station/detail/cdcdcdcd-8888-4888-8888-888888888888.js')).status, 404);
     } finally {
         s.close();
         process.chdir(prev);
