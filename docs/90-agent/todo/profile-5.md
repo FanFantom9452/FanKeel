@@ -1,0 +1,12 @@
+---
+label: profile
+title: profile｜鍵對規則對照表
+description: 現在：profile-4 關掉了，`lib/guard.js:987` 交棒中已讀 land.integration（1777a3ce5），但其餘 profile 鍵有沒有被 hook 或 stage 規則默默蓋掉沒人查過。 缺什麼：一張「profile 鍵 → 讀它的檔:行 → 影響的規則或注入文字」表，以及每個不一致處一條 hook 依 profile 行事的測試。 不補會怎樣：使用者設的 profile 在 hook 被蓋掉時沒人發現，「人當下的話 > profile > 交棒預答 > hook 預設」守不住。
+state: ready
+link: lib/profile.js
+---
+
+來源：2026-11-17 survey，使用者選關掉 profile-4、對照表另開一條窄的（.fankeel/build/task-20261116T163417/survey-answer.md）。
+要做：(1) 列出 node scripts/task.js profile show 印的每一個鍵；(2) 每個鍵 grep lib/、hooks/、scripts/，記下讀它的檔:行，以及它影響的 stage 規則（lib/stages.js）、hook 行為或注入文字（UserPromptSubmit、PostToolUse）；(3) 標出 hook 或規則沒讀該鍵、或和它打架的地方，每處判「改 hook 讀 profile」或「改規則」。
+已有的：tests/guard-preanswer.test.js:279 證明 land.integration=merge 時 landAllows 放行 land 的 merge 與自己的 clean。
+完成條件：表寫進 docs/90-agent/reference/ 下一頁（新頁在 docs/README.md 加一列）；每個不一致處有判決，判「改 hook」的各有一條測試證明 hook 依 profile 行事，測試檔名為 tests/hook-reads-profile.test.js。
