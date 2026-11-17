@@ -24,18 +24,35 @@ async function served(until, fn) {
     }
 }
 
-test('flow 1: pressing an option of the held gate writes the answer the hook is waiting for @slow', { skip }, () => served(Date.now() + 90e3, async (s, f) => {
+// The answer file, polled: the POST leaves the page HOLD_MS (5000) after the
+// click, and on a loaded machine it can land after the step list is over.
+async function answered(file, ms) {
+    const until = Date.now() + ms;
+    for (;;) {
+        try {
+            return fs.readFileSync(file, 'utf8');
+        } catch (e) {
+            if (e.code !== 'ENOENT' || Date.now() > until) throw e;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+    }
+}
+
+test('flow 1: pressing an option of the held gate writes the answer the hook is waiting for @slow', { skip }, () => served(Date.now() + 300e3, async (s, f) => {
     // The first option is preselected; the send button holds the answer HOLD_MS
     // (5000) before POST /answer; the card's body text changes after the POST, but its heading stays.
+    // Bounds, not guesses: the React bundle can take most of lib/act.js's 30 s
+    // cap to paint on a loaded machine, the browser stays four holds past the
+    // heading so the POST goes out before it closes, and the gate outlives all of it.
     const r = await drive(gateUrl(s, f), [
-        { expect: 'input[name="q0"][value="進 verify"]', within: 15000 },
+        { expect: 'input[name="q0"][value="進 verify"]', within: 30000 },
         { click: '[data-action="answer"]' },
-        { expect: '[data-block="gate-card"]', text: '已送出', within: 8000 },
-        { expect: '[data-block="gate-card"]', text: '已送出「進 verify」', within: 12000 },
-        { wait: 7000 },
+        { expect: '[data-block="gate-card"]', text: '已送出', within: 20000 },
+        { expect: '[data-block="gate-card"]', text: '已送出「進 verify」', within: 30000 },
+        { wait: 20000 },
     ], tmp('fankeel-flow1-'));
     assert.equal(r.status, 0, r.stderr);
-    const text = fs.readFileSync(answerPath(f.r1, f.data, 'build'), 'utf8');
+    const text = await answered(answerPath(f.r1, f.data, 'build'), 10000);
     assert.ok(text.includes('進 verify'), text);
 }));
 
@@ -47,7 +64,9 @@ test('flow 1: pressing an option of the held gate writes the answer the hook is 
 // the page has painted, gate or no gate; the wait is a full poll (station.js
 // POLL_MS, 3000) so a gate the first paint missed has been re-read too. Without
 // it, absent passes on an empty DOM.
-const DRAWN = [{ expect: '[data-block="gate-card"]', within: 15000 }, { wait: 3500 }];
+// flaky-9 named flow 2 too, before 9a3a33446 removed it; what it shared with
+// flow 3 is this wait for the first paint, now at lib/act.js's 30 s cap.
+const DRAWN = [{ expect: '[data-block="gate-card"]', within: 30000 }, { wait: 3500 }];
 const OPT = 'input[name="q0"]';
 
 test('flow 3: a gate whose wait is over is not offered, one still waiting is, and a failed expect says so @slow', { skip }, () => served(Date.now() - 1000, async (s, f) => {
