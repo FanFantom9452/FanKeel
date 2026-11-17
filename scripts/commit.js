@@ -517,7 +517,10 @@ function main(argv, cwd, opts = {}) {
 if (require.main === module) {
     const { text, code } = main(process.argv.slice(2));
     process.stdout.write(text + '\n');
-    if (code) process.exitCode = code;
+    // commit-9: the exit is said here and nowhere else: 0 once every block has
+    // landed, whatever a required module or the run left in process.exitCode;
+    // 1 for a refusal, 2 for the usage line.
+    process.exitCode = code || 0;
 }
 
 module.exports = { main, taskTrailers, foldRenames, formatMiss, stagedGone, stagedModes, staleLockHint, gitRunning, unlockStale };
