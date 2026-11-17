@@ -117,16 +117,16 @@ function Row({ r, max, now }: { r: ProjectRow; max: number; now: number }) {
           <Status r={r} />
         </span>
       </th>
-      <td><span className="pj-usd" title={`主 session ${fmtUsd(r.main)} · 派工 ${fmtUsd(r.agent)}`}><Bar a={r.main} b={r.agent} max={max} /><span className={'tabular-nums' + (r.usd ? '' : ' pj-zero')}>{fmtUsd(r.usd)}</span></span></td>
-      <td className="pj-num">{n0(r.landed)}</td>
-      <td className="pj-num">{r.cpl === null ? <Missing /> : fmtUsd(r.cpl)}</td>
-      <td className="pj-num">{r.dtl === null ? <Missing /> : Math.round(r.dtl * 10) / 10 + ' 天'}</td>
-      <td className="pj-num">{r.blockedOldest === null ? <Missing /> : r.blockedOldest + ' 天'}</td>
-      <td className="pj-num">{r.overdue ? <b className="pj-due-n">{r.overdue}</b> : n0(0)}</td>
-      <td className="pj-num">
+      <td data-label="花費"><span className="pj-usd" title={`主 session ${fmtUsd(r.main)} · 派工 ${fmtUsd(r.agent)}`}><Bar a={r.main} b={r.agent} max={max} /><span className={'tabular-nums' + (r.usd ? '' : ' pj-zero')}>{fmtUsd(r.usd)}</span></span></td>
+      <td className="pj-num" data-label="落地">{n0(r.landed)}</td>
+      <td className="pj-num" data-label="每筆落地">{r.cpl === null ? <Missing /> : fmtUsd(r.cpl)}</td>
+      <td className="pj-num" data-label="落地天數">{r.dtl === null ? <Missing /> : Math.round(r.dtl * 10) / 10 + ' 天'}</td>
+      <td className="pj-num" data-label="最久 Blocked">{r.blockedOldest === null ? <Missing /> : r.blockedOldest + ' 天'}</td>
+      <td className="pj-num" data-label="到期">{r.overdue ? <b className="pj-due-n">{r.overdue}</b> : n0(0)}</td>
+      <td className="pj-num" data-label="開著的 TODO">
         {r.todo ? <a className="pj-todo-link" href={hrefOf('project', r.pkey, 'todo')} data-action="open-todo" aria-label={`開 ${r.name} 的 ${r.todo} 條 TODO`}>{r.todo.toLocaleString('en-US')}</a> : n0(0)}
       </td>
-      <td className="pj-num pj-last">{sinceLabel(r.last, now) ?? <Missing />}</td>
+      <td className="pj-num pj-last" data-label="最後動靜">{sinceLabel(r.last, now) ?? <Missing />}</td>
     </tr>
   );
 }
@@ -168,7 +168,7 @@ export function Projects({ data, load, now }: PageProps) {
               {group('需要注意', '有 session 在等你或在跑，或有 Blocked 到期', att)}
               {group('其他', '依花費排', other)}
               <tfoot><tr><th scope="row">合計 <span className="tabular-nums text-muted-foreground">{rows.length} 個專案</span></th>
-                <td><span className="pj-usd"><span className="tabular-nums">{fmtUsd(usd)}</span></span></td><td className="pj-num" data-total-landed>{landed}</td><td colSpan={6} /></tr></tfoot>
+                <td data-label="花費"><span className="pj-usd"><span className="tabular-nums">{fmtUsd(usd)}</span></span></td><td className="pj-num" data-label="落地" data-total-landed>{landed}</td><td colSpan={6} /></tr></tfoot>
             </table>
           </div>
         </BlockState>

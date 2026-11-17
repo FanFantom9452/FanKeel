@@ -94,6 +94,17 @@ describe('Projects', () => {
     for (const sel of ['.pj-seg button', '.pj-name', '.pj-l2', '.pj-todo-link', '.pp-tab', '.pp-link', 'a.pp-todo']) expect(rule).toContain(sel);
     expect(coarse).toMatch(/\{[^}]*min-block-size: 44px; align-items: center;/);
   });
+  it('every value cell carries its column name so the narrow card can label it', () => {
+    const { container } = draw();
+    const cells = [...container.querySelectorAll('tbody tr[data-pkey]')[0].querySelectorAll('td')];
+    expect(cells.map((c) => c.getAttribute('data-label'))).toEqual(['花費', '落地', '每筆落地', '落地天數', '最久 Blocked', '到期', '開著的 TODO', '最後動靜']);
+  });
+  it('below 520px the table stacks into cards that show every value, and the segment buttons are 44px', () => {
+    const narrow = css.split('@media (max-width: 520px)')[1] ?? '';
+    expect(narrow).toMatch(/\.pj-table td::before \{[^}]*content: attr\(data-label\)/);
+    expect(narrow).toMatch(/\.pj-table tr, [^{]*\{ display: block; \}/);
+    expect(css).toMatch(/\.pj-seg button \{ min-block-size: 44px;/);
+  });
   it('no project, and no data yet, draw the empty and the loading state', () => {
     const empty = draw({ sessions: [] }).container;
     expect(empty.querySelector('[data-block="projects-table"] [data-state="empty"]')).not.toBeNull();
