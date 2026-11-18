@@ -68,7 +68,7 @@ test('the station keel tokens and the heat ramp are inlined, keel over base, dar
     assert.match(css, /:root\[data-theme="dark"\]\{color-scheme:dark;/);
     assert.match(css, /@media print\{/);
     const html = await wr.render(data(), events(), opts);
-    assert.ok(html.includes(css));
+    assert.ok(html.includes(wr.tokens()));
     assert.ok(html.includes('.archmap .cr-shape[fill="#9db4ee"]{fill:var(--heat-2)'));
     assert.ok(html.includes('.hrow .cells { display: contents; }'), 'report.css is inlined');
 });
