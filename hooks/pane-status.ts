@@ -34,7 +34,7 @@ export const FLAG = '#ff5f5f'
 export const WHERE = '#8a8a8a'
 export const CLASH = '#ff0000'
 export const INK = '#000000'
-// The ✓ of 遠端: the green of a finished task in the Pane.
+// The dot of the Remote Control chip when connected (pane-svg.ts): the green of a finished task in the Pane.
 export const CONNECTED = '#87af5f'
 
 // A stage off the ramp (init, or one a later version adds) is drawn as secondary text.
@@ -175,7 +175,7 @@ export type StatusInput = {
   // the engine gave no reading (hooks/pane.ts does not pass it yet; group P2 will fill it); absent draws no limits block.
   limits?: { ctx: number | null; five: number | null; seven: number | null }
   // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts remoteOf).
-  // null is a reading that failed and draws 遠端 不明 (design §4); absent draws no 遠端 mark.
+  // statusRows does not read it; only paneParts (pane-svg.ts) does, and there undefined and null both become 'unknown', drawing 遠端 不明 (design §4).
   remote?: boolean | null
 }
 

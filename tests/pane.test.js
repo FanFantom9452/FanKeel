@@ -876,14 +876,14 @@ async function remoteWith(files, over = {}) {
 
 test('Remote Control: the session file whose sessionId is this session, bridgeSessionId a string, puts 遠端 已連 in the Pane', async () => {
     const on = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_1' }) });
-    assert.match(on.lines[0], /等你 \d+ 分  遠端 已連|遠端 已連/);
+    assert.match(on.lines[0], /遠端 已連/);
     const first = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: null }) });
     assert.match(first.lines[0], /遠端 已連/);
     const other = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
     assert.match(other.lines[0], /遠端 未連/);
 });
 
-test('Remote Control: bridgeSessionId null, absent or empty is not connected, 遠端 未連; a torn file, no file of this session and no sessions directory cannot be told, neither ✓ nor ✗', async () => {
+test('Remote Control: bridgeSessionId null, absent or empty is not connected, 遠端 未連; a torn file, no file of this session and no sessions directory cannot be told, the chip reads 遠端 不明', async () => {
     for (const files of [
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID }) },
@@ -893,7 +893,7 @@ test('Remote Control: bridgeSessionId null, absent or empty is not connected, �
         { [CLAUDE + '1.json']: '{"sessionId": ' },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br' }) },
         {},
-    ]) assert.doesNotMatch((await remoteWith(files)).lines[0], /遠端 (已連|未連)/, JSON.stringify(files));
+    ]) assert.match((await remoteWith(files)).lines[0], /遠端 不明/, JSON.stringify(files));
 });
 
 test('Remote Control: the configDir is the registry entry\'s, else HOME/.claude', async () => {
