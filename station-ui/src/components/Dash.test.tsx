@@ -107,4 +107,15 @@ describe('index.css dashboard classes', () => {
     expect(CSS).toMatch(/\.sd-seg \{ display: none; \}/);
     expect(CSS).toMatch(/@media \(max-width: 640px\) \{ \.sd-seg \{ display: flex/);
   });
+  it('cards stack at the same width the segment tabs appear', () => {
+    // Diverging breakpoints left 641-767px with stacked cards and no tab switcher.
+    const stack = CSS.match(/@media ([^{]+) \{ \.sd-cards \{ grid-template-columns: minmax\(0, 1fr\)/);
+    const seg = CSS.match(/@media ([^{]+) \{ \.sd-seg \{ display: flex/);
+    expect(stack?.[1]).toBe('(max-width: 640px)');
+    expect(stack?.[1]).toBe(seg?.[1]);
+  });
+  it('wrapped ask links keep 8px between rows', () => {
+    const gap = CSS.match(/\.sd-ask-t \{[^}]*gap: (\d+)(?:px)? \d+px/);
+    expect(Number(gap?.[1])).toBeGreaterThanOrEqual(8);
+  });
 });
