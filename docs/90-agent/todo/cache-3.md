@@ -5,6 +5,6 @@ description: 現在：stage agent 結束回合等自己的子 agent，harness �
 state: decision
 ---
 
-來源：TODO 全表盤點 plan stage, task-20261118T051205, `lib/children.js:52`；docs/90-agent/plans/2026-11-18-station-rework-c-cache-notes.md 第 1–2 點；docs/90-agent/records/2026-11.md:2374
+來源：TODO 全表盤點 plan stage, task-20261118T051205, `lib/children.js:52`；docs/99-archive/2026-11-18-station-rework-c-cache-notes.md 第 1–2 點；docs/90-agent/records/2026-11.md:2374
 要做成：選一條路讓 stage agent 的逐個子 agent 喚醒過閒置檢查（hook 在喚醒時檢查、改走 scripts/await.js --resume、或判定做不到並改 cache-2 完成條件），規則文字不進 `lib/stages.js` 主控區塊。
 完成條件：conversation.js --rewrites 在改後的 session 上，等子 agent 造成的重寫為 0；或有決定記錄說明做不到並已改寫 cache-2 的完成條件。
