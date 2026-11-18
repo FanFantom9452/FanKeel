@@ -1,7 +1,7 @@
 // station-ui/src/components/GateDrawer.tsx — 閘門抽屜（mockup data-block gate-drawer）與送出後的 toast（toast）。
 // 桌面是 Radix Dialog 的右側 sheet，手機（767px 以下）是 Vaul 的底部抽屜；兩者都由 Radix 給焦點鎖、Esc 與
 // 焦點歸還，關著時內容不在 DOM 裡，所以不在 Tab 順序上。送出鈕固定在底部，文字就是要送的選項或不能送的原因。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,33 @@ export function useNarrow() {
     return () => m.removeEventListener('change', on);
   }, []);
   return narrow;
+}
+
+// F1：關卡整頁送出後扣住的關卡（id@gateAt，與 App 的 heldKey 同一條）。「現在」頁先不列它們，直到被復原、被拒，
+// 或 station 不再以同一個 gateAt 列它。模組層一份，換頁之後還在。
+const held = new Set<string>();
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => {
+  version += 1;
+  listeners.forEach((f) => f());
+};
+export const heldKey = (s: { id: string; gateAt?: unknown }) => s.id + '@' + s.gateAt;
+export function holdGate(key: string) {
+  held.add(key);
+  changed();
+}
+export function releaseGate(key: string) {
+  if (held.delete(key)) changed();
+}
+export function useHeld(): ReadonlySet<string> {
+  useSyncExternalStore((f) => {
+    listeners.add(f);
+    return () => {
+      listeners.delete(f);
+    };
+  }, () => version);
+  return held;
 }
 
 type Props = {

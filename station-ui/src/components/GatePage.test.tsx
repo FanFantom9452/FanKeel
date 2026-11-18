@@ -8,6 +8,15 @@ import { hrefOf, parseRoute } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { GatePage, answersOf, detailFrom, markLine } from './GatePage';
+import type { ReactElement } from 'react';
+import { toast } from 'sonner';
+import { useHeld } from './GateDrawer';
+
+vi.mock('sonner', () => ({ Toaster: () => null, toast: { custom: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+const toastOf = () => vi.mocked(toast.custom).mock.calls[0][0] as unknown as (id: number) => ReactElement;
+function HeldProbe() {
+  return <p data-probe>{[...useHeld()].join(',')}</p>;
+}
 
 vi.mock('@/components/Board', () => ({
   Board: (p: { src: string; readOnly: boolean; onChange(c: { node: string; kind: string; text: string }[]): void }) => (
@@ -51,12 +60,12 @@ class FakeRec {
   constructor() { FakeRec.last = this; }
 }
 
-const page = (o: { session?: Partial<Session>; reload?: () => void; sessions?: Session[] } = {}) =>
+const page = (o: { session?: Partial<Session>; reload?: () => void; go?: (h: string) => void; sessions?: Session[] } = {}) =>
   render(<GatePage data={{ sessions: o.sessions ?? [{ ...SESSION, ...o.session }], nonce: 'n1' }} load={LOAD} now={NOW}
-    route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={o.reload ?? (() => {})} openGate={() => {}} />);
+    route={parseRoute('#/s/' + ID + '/gate')} go={o.go ?? (() => {})} reload={o.reload ?? (() => {})} openGate={() => {}} />);
 const card = () => document.querySelector('[data-block="gate-card"]') as HTMLElement;
 const board = () => document.querySelector('[data-block="board-pane"]') as HTMLElement;
-const sendBtn = () => card().querySelector('[data-action="answer"]') as HTMLButtonElement | null;
+const sendBtn = () => card().querySelector('[data-action="answer-send"]') as HTMLButtonElement | null;
 const freeBox = () => screen.getByLabelText('或寫自己的答案') as HTMLTextAreaElement;
 const hold = () => act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
 
@@ -64,7 +73,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   reply = { status: 201, text: '' };
   other = { status: 404, text: 'not found' };
-  fetchMock.mockClear();
+  vi.clearAllMocks();
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
@@ -83,13 +92,14 @@ describe('GatePage F11 回答', () => {
     expect(board().getAttribute('data-src')).toBe('/station/board/' + ID + '/station-v2.json');
     expect(board().getAttribute('data-readonly')).toBe('false');
   });
-  it('answer holds HOLD_MS with 復原 and a read-only board, then POSTs /answer and reloads', async () => {
-    const reload = vi.fn();
-    page({ reload });
+  it('F1: 送出 goes back to 現在 with a 復原 toast, holds the card there, and POSTs /answer only after HOLD_MS', async () => {
+    const reload = vi.fn(), go = vi.fn();
+    page({ reload, go });
+    const probe = render(<HeldProbe />);
     fireEvent.click(sendBtn()!);
-    expect(card().textContent).toContain('已送出「Go to Plan」');
-    expect(card().querySelector('[data-action="undo"]')).not.toBeNull();
-    expect(board().getAttribute('data-readonly')).toBe('true');
+    expect(go).toHaveBeenCalledWith(hrefOf('now'));
+    expect(probe.container.textContent).toContain(ID + '@' + SESSION.gateAt);
+    expect(render(toastOf()(1)).container.textContent).toContain('已送出「Go to Plan」');
     expect(answerCalls()).toHaveLength(0);
     await hold();
     expect(answerCalls()).toHaveLength(1);
@@ -97,21 +107,29 @@ describe('GatePage F11 回答', () => {
     expect(bodyOf().get('id')).toBe(ID);
     expect(JSON.parse(bodyOf().get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)' });
     expect(reload).toHaveBeenCalled();
-    expect(card().querySelector('[data-action="undo"]')).toBeNull();
-    expect(card().textContent).toContain('session 已收到答案');
-    expect(board().getAttribute('data-readonly')).toBe('true');
+    expect(vi.mocked(toast.success)).toHaveBeenCalled();
   });
-  it('復原 inside the hold counts down, sends nothing and gives the form and the board back', async () => {
-    page();
+  it('復原 on the toast inside the hold sends nothing, releases the card and returns to the gate page', async () => {
+    const go = vi.fn();
+    page({ go });
+    const probe = render(<HeldProbe />);
     fireEvent.click(sendBtn()!);
-    expect(card().textContent).toContain(HOLD_MS / 1000 + ' 秒內可以復原');
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(card().textContent).toContain(HOLD_MS / 1000 - 1 + ' 秒內可以復原');
-    fireEvent.click(card().querySelector('[data-action="undo"]')!);
+    const t = render(toastOf()(1));
+    fireEvent.click(t.container.querySelector('[data-action="undo"]')!);
     await hold();
     expect(answerCalls()).toHaveLength(0);
-    expect(sendBtn()).not.toBeNull();
+    expect(probe.container.textContent).not.toContain(ID + '@');
+    expect(go).toHaveBeenLastCalledWith(hrefOf('gate', ID));
+    expect(sendBtn()!.disabled).toBe(false);
     expect(board().getAttribute('data-readonly')).toBe('false');
+  });
+  it('the crumb starts at 現在, and 取消 goes back there without sending', () => {
+    page();
+    const crumb = document.querySelector('[data-block="gate-head"] nav')!;
+    expect([...crumb.querySelectorAll('a')].map((a) => a.textContent + ' ' + a.getAttribute('href')))
+      .toEqual(['現在 ' + hrefOf('now'), 'TODO 全表盤點 ' + hrefOf('session', ID)]);
+    expect(card().querySelector('[data-action="gate-cancel"]')!.getAttribute('href')).toBe(hrefOf('now'));
+    expect(answerCalls()).toHaveLength(0);
   });
   it('board marks write the 標記 line, the attach line counts every change, and the answer carries the line', async () => {
     page();
@@ -132,6 +150,7 @@ describe('GatePage F11 回答', () => {
     expect(card().querySelector('[role="alert"]')!.textContent).toContain('這個關卡已經不在等了');
     expect(sendBtn()).not.toBeNull();
     expect(board().getAttribute('data-readonly')).toBe('false');
+    expect(vi.mocked(toast.error)).toHaveBeenCalled();
   });
   it('a multiSelect question starts unpicked, and free text alone answers it', () => {
     page({ session: { pending: { questions: [{ question: Q, options: OPTS, multiSelect: true }] } } });
@@ -147,7 +166,7 @@ describe('GatePage F11 回答', () => {
     fireEvent.keyDown(root, { key: '2' });
     expect(sendBtn()!.textContent).toBe('送出「再改設計」');
     fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true });
-    expect(card().textContent).toContain('已送出「再改設計」');
+    expect(render(toastOf()(1)).container.textContent).toContain('已送出「再改設計」');
   });
   it('the mic fills the field, reads 錄音中，按一下停止 while on, and never sends', () => {
     Object.assign(window, { webkitSpeechRecognition: FakeRec });
@@ -174,17 +193,6 @@ describe('GatePage F11 回答', () => {
     expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('empty');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
   });
-  it('once the hold fires with the POST still pending, the card says it cannot be taken back and offers no 復原', async () => {
-    page();
-    // 掛上時已經讀過 /station/detail；下一個 fetch 才是 /answer。
-    fetchMock.mockImplementationOnce(() => new Promise(() => {}));
-    fireEvent.click(sendBtn()!);
-    await hold();
-    expect(answerCalls()).toHaveLength(1);
-    expect(card().querySelector('[data-action="undo"]')).toBeNull();
-    expect(card().textContent).toContain('已送出，收不回來');
-    expect(card().textContent).not.toContain('秒內可以復原');
-  });
   it('a mark added while the mic is on survives the next recognizer result and goes out with the answer', async () => {
     Object.assign(window, { webkitSpeechRecognition: FakeRec });
     page();
@@ -195,15 +203,6 @@ describe('GatePage F11 回答', () => {
     fireEvent.click(sendBtn()!);
     await hold();
     expect(JSON.parse(bodyOf().get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)\n先看 Pane\n標記：pane「Pane 概覽」' });
-  });
-  it('the 已送出 card stays when the next poll clears gateAt', async () => {
-    const { rerender } = page();
-    fireEvent.click(sendBtn()!);
-    await hold();
-    rerender(<GatePage data={{ sessions: [{ ...SESSION, gateAt: null, pending: null }], nonce: 'n1' }} load={LOAD} now={NOW}
-      route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={() => {}} openGate={() => {}} />);
-    expect(card().getAttribute('data-state')).toBe('sent');
-    expect(card().textContent).toContain('session 已收到答案');
   });
   it('clicking a radio picks that option alone; checkboxes turn on and off', () => {
     const { unmount } = page();
@@ -365,14 +364,12 @@ describe('GatePage 窄螢幕與觸控', () => {
   it('lifts the sticky footer above the bottom tab bar below md', () => {
     expect(css).toMatch(/@media \(max-width: 767px\) \{ \.gp-foot \{ inset-block-end: calc\(57px \+ env\(safe-area-inset-bottom\)\); \} \}/);
   });
-  it('gives send, mic and undo a 44px touch height', async () => {
+  it('gives send, mic and 取消 a 44px touch height', () => {
     (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRec;
     page();
     expect(sendBtn()!.className).toContain('pointer-coarse:min-h-11');
     expect(card().querySelector('[data-action="mic"]')!.className).toContain('pointer-coarse:min-h-11');
-    fireEvent.click(sendBtn()!);
-    await act(async () => { await Promise.resolve(); });
-    expect(card().querySelector('[data-action="undo"]')!.className).toContain('pointer-coarse:min-h-11');
+    expect(card().querySelector('[data-action="gate-cancel"]')!.className).toContain('pointer-coarse:min-h-11');
   });
   it('points a failed report to the one above, not to the left', async () => {
     page();

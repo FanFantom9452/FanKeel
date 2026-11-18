@@ -1,12 +1,13 @@
-// station-ui/src/components/GatePage.tsx — 關卡整頁 #/s/<id>/gate（design F11，mockup-F11.html）。左欄是頁首與白板
-// （Board，L2），右欄 sticky 是回答卡，取代舊頁的「回到決定」：每題的選項、自己的答案、用講的、送出。送出照
-// answer.js 的 sendHeld 先扣 HOLD_MS：扣住時白板唯讀、可以復原，時間到才 POST /answer；201 之後 reload()，
-// 被拒就回到表單並寫出原因與下一步。
+// station-ui/src/components/GatePage.tsx — 關卡整頁 #/s/<id>/gate（design F1，mockup.html screen-gate）。左欄是頁首、白板
+// （Board）與報告，右欄 sticky 是回答卡：每題的選項、自己的答案、用講的、取消、送出。送出照 answer.js 的 sendHeld
+// 先扣 HOLD_MS：關卡記進 GateDrawer 的扣住清單、回到「現在」，toast 上可以復原；時間到才 POST /answer，被拒就放回並說原因。
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
-import { ArrowLeft, CircleCheck, CirclePause, Mic } from 'lucide-react';
+import { toast } from 'sonner';
+import { ArrowLeft, CirclePause, Mic } from 'lucide-react';
 import { Board } from '@/components/Board';
 import type { BoardChange } from '@/components/Board';
+import { HeldToast, heldKey, holdGate, releaseGate } from '@/components/GateDrawer';
 import { Button } from '@/components/ui/button';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { gateOf, isWaiting } from '@/lib/model.js';
@@ -17,7 +18,6 @@ import './GatePage.css';
 
 type GateSession = Session & { boards?: { name: string }[] };
 type Picks = Record<number, string[]>;
-type Phase = { kind: 'form' } | { kind: 'held'; short: string; cancel(): boolean } | { kind: 'sent'; short: string };
 
 /** 白板改動裡「標記給 AI」的那一種（L2 的 BoardChange.kind）。 */
 const MARK_KIND = 'mark';
@@ -252,13 +252,13 @@ function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {
   return { ok: Ctor !== null, on, say, toggle };
 }
 
-export function GatePage({ data, load, now, route, reload }: PageProps) {
+export function GatePage({ data, load, now, route, reload, go }: PageProps) {
   const id = route.parts[0] ?? '';
   const s = data?.sessions.find((x) => x.id === id) as GateSession | undefined;
   // hook 收下答案後 gateAt 會清掉；key 留在最後一個 gateAt 上，已送出的卡才不會被重畫掉。
   const last = useRef({ id: '', at: '' });
   if (s && s.gateAt) last.current = { id: s.id, at: String(s.gateAt) };
-  if (s) return <GateScreen key={s.id + '@' + (last.current.id === s.id ? last.current.at : '')} s={s} now={now} nonce={data?.nonce} reload={reload} />;
+  if (s) return <GateScreen key={s.id + '@' + (last.current.id === s.id ? last.current.at : '')} s={s} now={now} nonce={data?.nonce} reload={reload} go={go} />;
   if (!data && load.loading) {
     return (
       <div data-block="gate-page" data-state="loading" aria-busy="true" className="gp-page">
@@ -285,53 +285,58 @@ export function GatePage({ data, load, now, route, reload }: PageProps) {
   );
 }
 
-function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; nonce?: string; reload(): void }) {
+function GateScreen({ s, now, nonce, reload, go }: { s: GateSession; now: number; nonce?: string; reload(): void; go(hash: string): void }) {
   const gate = gateOf([s], s.id, now);
   const qs = gate ? gate.questions : [];
   const waiting = isWaiting(s);
   const [picks, setPicks] = useState<Picks>(() => Object.fromEntries(qs.map((q, i) => [i, q.multiSelect ? [] : optionsOf(q).slice(0, 1).map((o) => o.label)])));
   const [free, setFree] = useState('');
   const [changes, setChanges] = useState<BoardChange[]>([]);
-  const [phase, setPhase] = useState<Phase>({ kind: 'form' });
+  const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<{ why: string; next: string } | null>(null);
-  const [left, setLeft] = useState(HOLD_MS / 1000);
   const mic = useMic(free, setFree);
   const got = useDetail(s.id);
 
   useEffect(() => setFree((f) => markLine(f, changes.filter((c) => c.kind === MARK_KIND))), [changes]);
-  useEffect(() => {
-    if (phase.kind !== 'held') return;
-    setLeft(HOLD_MS / 1000);
-    document.getElementById('gate-h')?.focus();
-    const t = window.setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
-    return () => window.clearInterval(t);
-  }, [phase]);
 
   const answers = answersOf(qs, picks, free);
   const short = shortOf(qs, picks);
   const send = () => {
-    if (!gate || !answers || phase.kind !== 'form') return;
+    if (!gate || !answers || sending) return;
+    const key = heldKey(s);
     setRefusal(null);
+    setSending(true);
     sendHeld({ gate, answers, short, nonce }, {
       fetchImpl: (url: string, opts: RequestInit) => fetch(url, opts),
       setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
       clearTimeout: (t: number) => window.clearTimeout(t),
       notify(kind: string, p: { cancel?: () => boolean; why?: string; next?: string }) {
-        if (kind === 'held') setPhase({ kind: 'held', short, cancel: () => Boolean(p.cancel && p.cancel()) });
-        else if (kind === 'sent') {
-          setPhase({ kind: 'sent', short });
+        if (kind === 'held') {
+          holdGate(key);
+          toast.custom((t) => (
+            <HeldToast short={short} task={s.task ?? null} seconds={HOLD_MS / 1000}
+              onUndo={() => {
+                if (p.cancel && p.cancel()) {
+                  releaseGate(key);
+                  setSending(false);
+                  go(hrefOf('gate', s.id));
+                }
+                toast.dismiss(t);
+              }}
+              onDismiss={() => toast.dismiss(t)} />
+          ), { duration: HOLD_MS });
+          go(hrefOf('now'));
+        } else if (kind === 'sent') {
+          toast.success('「' + short + '」送到了', { description: (s.task || s.id.slice(0, 8)) + ' 會接著做' });
           reload();
         } else {
-          setPhase({ kind: 'form' });
+          releaseGate(key);
+          setSending(false);
           setRefusal({ why: p.why ?? '沒有送出', next: p.next ?? '' });
+          toast.error(p.why ?? '沒有送出', { description: p.next });
         }
       },
     });
-  };
-  const undo = () => {
-    if (phase.kind !== 'held') return;
-    if (phase.cancel()) setPhase({ kind: 'form' });
-    else setLeft(0);
   };
   const pick = (qi: number, label: string, multi: boolean, on: boolean) =>
     setPicks((p) => ({ ...p, [qi]: !multi ? [label] : on ? [...(p[qi] ?? []), label] : (p[qi] ?? []).filter((l) => l !== label) }));
@@ -341,7 +346,7 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
       e.preventDefault();
       return send();
     }
-    if (e.ctrlKey || e.metaKey || e.altKey || !single.length || phase.kind !== 'form') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !single.length || sending) return;
     if ((e.target as HTMLElement).closest('textarea, select, input:not([type=radio]):not([type=checkbox]), [data-block="board-pane"]')) return;
     const o = /^[1-9]$/.test(e.key) ? single[Number(e.key) - 1] : undefined;
     if (o) {
@@ -351,7 +356,7 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
   };
 
   const board = s.boards?.[0]?.name;
-  const readOnly = !waiting || phase.kind !== 'form';
+  const readOnly = !waiting || sending;
   const form = gate && (
     <>
       <header className="flex flex-col gap-2">
@@ -406,9 +411,12 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
           {changes.length ? <>連同 <b className="tabular-nums">{changes.length}</b> 個白板改動一起送出</> : '白板沒有改動，只送出答案'}
         </p>
         <span className="text-xs text-muted-foreground">{single.length ? '1–' + Math.min(9, single.length) + ' 選擇 · ' : ''}Ctrl/⌘+Enter 送出</span>
-        <Button data-action="answer" aria-describedby="gq-attach" disabled={!answers} onClick={send} className="min-w-0 whitespace-normal pointer-coarse:min-h-11">
-          {!answers ? '每一題選一個答案才能送出' : qs.length === 1 ? '送出「' + short + '」' : '送出 ' + qs.length + ' 個答案'}
-        </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" className="pointer-coarse:min-h-11"><a href={hrefOf('now')} data-action="gate-cancel">取消</a></Button>
+          <Button data-action="answer-send" aria-describedby="gq-attach" disabled={!answers || sending} onClick={send} className="min-w-0 whitespace-normal pointer-coarse:min-h-11">
+            {!answers ? '每一題選一個答案才能送出' : qs.length === 1 ? '送出「' + short + '」' : '送出 ' + qs.length + ' 個答案'}
+          </Button>
+        </span>
       </footer>
     </>
   );
@@ -429,10 +437,10 @@ function GateScreen({ s, now, nonce, reload }: { s: GateSession; now: number; no
           <GateReport got={got} />
         </div>
         <aside className="gp-rail" aria-label="回答關卡">
-          <section data-block="gate-card" data-state={phase.kind !== 'form' ? 'sent' : gate ? undefined : waiting ? 'elsewhere' : 'idle'} aria-labelledby="gate-h" className="gp-card">
-            {phase.kind !== 'form' ? <Sent phase={phase} task={s.task} changes={changes.length} left={left} onUndo={undo} /> : form || <NoAnswer waiting={waiting} id={s.id} />}
+          <section data-block="gate-card" data-state={sending ? 'sent' : gate ? undefined : waiting ? 'elsewhere' : 'idle'} aria-labelledby="gate-h" className="gp-card">
+            {form || <NoAnswer waiting={waiting} id={s.id} />}
           </section>
-          <ChangeList changes={changes} sent={phase.kind !== 'form'} />
+          <ChangeList changes={changes} sent={sending} />
           <GateShells got={got} id={s.id} now={now} />
         </aside>
       </div>
@@ -446,8 +454,7 @@ function GateHead({ s, waiting }: { s: GateSession; waiting: boolean }) {
   return (
     <section data-block="gate-head" aria-labelledby="gp-title" className="flex flex-col gap-4">
       <nav aria-label="位置" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <a href={hrefOf('sessions')} className={crumb}>Sessions</a><span aria-hidden="true">›</span>
-        <a href={hrefOf('live')} className={crumb}>進行中</a><span aria-hidden="true">›</span>
+        <a href={hrefOf('now')} className={crumb}>現在</a><span aria-hidden="true">›</span>
         <a href={hrefOf('session', s.id)} dir="auto" className={crumb}>{task}</a><span aria-hidden="true">›</span>
         <span aria-current="page">關卡</span>
       </nav>
@@ -466,30 +473,6 @@ function GateHead({ s, waiting }: { s: GateSession; waiting: boolean }) {
         </div>
       </div>
     </section>
-  );
-}
-
-function Sent({ phase, task, changes, left, onUndo }: { phase: Phase; task?: string | null; changes: number; left: number; onUndo(): void }) {
-  return (
-    <>
-      <header className="flex flex-col gap-2">
-        <span className="gp-badge gp-badge-ok"><CircleCheck aria-hidden="true" className="size-4" />已送出</span>
-        <h2 id="gate-h" tabIndex={-1} dir="auto" className="text-lg font-semibold">已送出「{phase.kind === 'form' ? '' : phase.short}」</h2>
-      </header>
-      <div role="status" className="flex flex-col gap-4 text-sm">
-        <p dir="auto">給 {task || '這個 session'}{changes ? '，連同 ' + changes + ' 個白板改動' : ''}。session 收到後會接著跑，白板回到唯讀。</p>
-        {phase.kind === 'held' && left > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <span className="text-muted-foreground tabular-nums">{left} 秒內可以復原</span>
-            <Button variant="outline" data-action="undo" className="pointer-coarse:min-h-11" onClick={onUndo}>復原送出</Button>
-          </div>
-        ) : phase.kind === 'held' ? (
-          <p className="text-muted-foreground">已送出，收不回來：答案正在送給 session。</p>
-        ) : (
-          <p className="text-muted-foreground">session 已收到答案，正接著跑。</p>
-        )}
-      </div>
-    </>
   );
 }
 
