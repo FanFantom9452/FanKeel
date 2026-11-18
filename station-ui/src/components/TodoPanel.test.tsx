@@ -127,4 +127,23 @@ describe('todo order and tone', () => {
     expect(todoTone(e('r', 'ready'), NOW)).toEqual({ tone: '', text: 'Ready' });
     expect([ageOf(undefined, NOW), ageOf('2026-10-01', NOW)]).toEqual([null, 47]);
   });
+  it('todoTone near misses: one day Blocked, Blocked with no stamp, due with no date, and a due 待決定 is stop', () => {
+    expect(todoTone(e('b1', 'blocked', { stamp: '2026-11-16' }), NOW)).toEqual({ tone: '', text: 'Blocked 1 天' });
+    expect(todoTone(e('b0', 'blocked'), NOW)).toEqual({ tone: '', text: 'Blocked 今天起' });
+    expect(todoTone(e('nd', 'blocked', { stamp: '2026-11-12', due: true, dueAt: null }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
+    expect(todoTone(e('dd', 'decision', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
+  });
+  it('todoOrder keeps two entries due the same day tied, puts an unstamped Blocked last and an unknown state after Watch', () => {
+    const at = new Date(2026, 10, 1).getTime();
+    const a = e('due-a', 'blocked', { due: true, dueAt: at, stamp: '2026-11-10' }), b = e('due-b', 'blocked', { due: true, dueAt: at, stamp: '2026-10-01' });
+    expect([todoOrder(a, b), todoOrder(b, a)]).toEqual([0, 0]);
+    expect([e('b-none', 'blocked'), e('b-stamped', 'blocked', { stamp: '2026-11-15' })].sort(todoOrder).map((x) => x.id)).toEqual(['b-stamped', 'b-none']);
+    expect([e('odd', 'someday'), e('w', 'watch')].sort(todoOrder).map((x) => x.id)).toEqual(['w', 'odd']);
+    expect(todoOrder(e('odd', 'someday'), e('w', 'watch'))).toBe(1);
+  });
+  it('ageOf counts calendar days: a future stamp is 0, yesterday is 1 and today is 0 even late at night', () => {
+    expect(ageOf('2026-11-20', NOW)).toBe(0);
+    const late = new Date(2026, 10, 17, 23, 30).getTime();
+    expect([ageOf('2026-11-16', late), ageOf('2026-11-17', late)]).toEqual([1, 0]);
+  });
 });

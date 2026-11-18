@@ -71,6 +71,14 @@ describe('ProjectTodos', () => {
     }
     expect(container.textContent).toContain('這個狀態沒有條目');
   });
+  it('a key outside ArrowLeft, ArrowRight, Home and End leaves the tab, its focus and the default alone', () => {
+    const { container } = draw(null);
+    const blocked = container.querySelector('[data-td-tab="blocked"]') as HTMLButtonElement;
+    fireEvent.click(blocked);
+    blocked.focus();
+    for (const key of ['ArrowDown', 'Enter', 'a']) expect(fireEvent.keyDown(sel(container), { key })).toBe(true);
+    expect([sel(container).getAttribute('data-td-tab'), document.activeElement]).toEqual(['blocked', blocked]);
+  });
   it('no entries say how to add one, and an id the list no longer holds says so', () => {
     expect(draw(null, []).container.textContent).toContain('這個專案沒有 TODO 條目');
     expect(draw('gone-1').container.querySelector('[data-block="todo-panel"] h2')?.textContent).toBe('找不到 gone-1');
