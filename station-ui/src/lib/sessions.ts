@@ -2,6 +2,9 @@
 // 從 assets/station/sessions-page.js 的 view／itemsOf／compareHtml 搬來；tokensOf 改成把 days[].tokens 的計數物件
 // 逐欄加總：舊頁把物件當數字加，token 一直是「—」（.fankeel/build/task-20261116T163417/mockups.md）。
 import { dayOf } from '@/lib/model.js';
+import { dur, median } from '@/lib/format';
+// 還在用 sessions.ts 的 median 的頁面（Now.tsx）切到 '@/lib/format' 之前，這行讓它照常編譯。
+export { median };
 
 export type Day = { day: string | null; usd: number | null; tokens?: number | Record<string, number | null> | null };
 export type Sess = {
@@ -146,11 +149,6 @@ export function pagesShown(pages: number, pg: number): (number | 'gap')[] {
 
 /** 停了沒收，停最久的在前（mockup-sessions 的 ss-stale「最久的在上」）。 */
 export const staleOf = (all: Sess[]) => all.filter((s) => needOf(s) === 'stop').sort((a, b) => lastOf(a) - lastOf(b));
-export function median(xs: number[]): number | null {
-  if (!xs.length) return null;
-  const v = [...xs].sort((a, b) => a - b), m = v.length >> 1;
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
 const cents = (v: number) => Math.round(v * 100) / 100;
 
 /** Sessions 頁的四格 KPI；series 是 H2 的 14 天計數，還沒有時走勢線是空的。 */
@@ -209,15 +207,8 @@ export const money: Fmt = (v) => (!(v > 0) ? null : v >= 1000 ? '$' + Math.round
 export const int: Fmt = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US') : null);
 export const tok: Fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n));
 export const times: Fmt = (n) => n + ' 次';
-export const dur: Fmt = (ms) => {
-  if (!Number.isFinite(ms)) return null;
-  const m = Math.round(ms / 60000);
-  if (m < 1) return '不到 1 分';
-  if (m < 60) return m + ' 分';
-  const h = Math.floor(m / 60);
-  if (h < 24) return h + ' 時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '');
-  return Math.floor(h / 24) + ' 天' + (h % 24 ? ' ' + (h % 24) + ' 時' : '');
-};
+// 比較表的「用時」「等你回答」：格式同 format.ts 的 dur；讀不到的值是 null（畫「—」）。
+const span: Fmt = (ms) => (Number.isFinite(ms) ? dur(ms) : null);
 export const since: Fmt = (ms) => (!Number.isFinite(ms) || ms < 0 ? null : ms < 36e5 ? Math.max(1, Math.floor(ms / 6e4)) + ' 分'
   : ms < 864e5 ? Math.floor(ms / 36e5) + ' 小時' : Math.floor(ms / 864e5) + ' 天');
 export function when(t: number): string | null {
@@ -250,8 +241,8 @@ export function compareOf(list: Sess[]): { lines: Line[]; stages: StageRow[] } {
     line('派出 agent', list.map((s) => s.agents ?? null), int),
     line('派工 API 請求', list.map((s) => s.requests ?? null), int),
     line('token', list.map(tokensOf), tok),
-    line('用時', list.map((s) => s.clock ?? null), dur),
-    line('等你回答', list.map((s) => s.waited ?? null), dur),
+    line('用時', list.map((s) => s.clock ?? null), span),
+    line('等你回答', list.map((s) => s.waited ?? null), span),
     line('退回上一站', list.map((s) => s.backtracks ?? null), times),
   ];
   const gs = ROUTE.filter((g) => list.some((s) => stageUsd(s, g) > 0));

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as sessions from './sessions';
+import { median as sharedMedian } from './format';
 import { FRESH, NEED_WORD, compareOf, itemsOf, kpisOf, median, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
 import type { Sess } from './sessions';
 
@@ -59,7 +61,7 @@ describe('sessions lib', () => {
     const a = mk(1, { clock: 90 * 6e4, requests: 12, waited: 25 * 36e5, backtracks: 2 });
     const b = mk(2, { clock: 30 * 6e4, requests: 1200, waited: 25 * 36e5, backtracks: 2 });
     const by = Object.fromEntries(compareOf([a, b]).lines.map((l) => [l.label, l]));
-    expect(by['用時']).toMatchObject({ kind: 'each', cells: [{ text: '1 時 30 分', top: true, more: '多 1 時' }, { text: '30 分', top: false, more: null }] });
+    expect(by['用時']).toMatchObject({ kind: 'each', cells: [{ text: '1 時 30 分', top: true, more: '多 1 時 0 分' }, { text: '30 分', top: false, more: null }] });
     expect(by['派工 API 請求']).toMatchObject({ kind: 'each', cells: [{ text: '12', top: false, more: null }, { text: '1,200', top: true, more: '多 1,188' }] });
     expect(by['等你回答']).toMatchObject({ kind: 'same', text: '1 天 1 時', n: 2 });
     expect(by['退回上一站']).toMatchObject({ kind: 'same', text: '2 次', n: 2 });
@@ -105,6 +107,8 @@ describe('sessions page parts', () => {
   it('staleOf puts the longest stopped first; median and since read plainly', () => {
     expect(staleOf([mk(1, { state: 'stale' }), mk(5, { state: 'stale' }), mk(2)]).map((s) => s.id)).toEqual(['id5', 'id1']);
     expect([median([]), median([3, 1, 2]), median([4, 1])]).toEqual([null, 2, 2.5]);
+    expect(median).toBe(sharedMedian);
+    expect(sessions).not.toHaveProperty('dur');
     expect([30e3, 5 * 6e4, 15 * 36e5, 3 * DAY, -1].map(since)).toEqual(['1 分', '5 分', '15 小時', '3 天', null]);
   });
   it('since turns minutes into hours at one hour and hours into days at one day', () => {
