@@ -12,13 +12,14 @@
 // guarded.
 
 const path = require('node:path');
+const fs = require('node:fs');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
 const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyUnder, preanswerStop, preanswerFileStop, preanswerHit, headAt, brainWriteReason, brainGitReason, relPath, awayVerdict } = require('../lib/guard.js');
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir, handoffPath } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -62,6 +63,18 @@ function awaitAgent(data, command) {
     const marks = registry.inflights(data).filter((m) => m.stage === data.stage);
     const newest = marks.reduce((best, m) => (!best || (m.at || 0) >= (best.at || 0) ? m : best), null);
     return newest && newest.agentId ? newest.agentId : null;
+}
+
+// guard-19: `--resume` excuses an await only inside the await.js command itself —
+// from `node` up to the first `&&`, `||`, `;`, `|`, `&` or unescaped newline after
+// it, quoted spans masked — so another command on the line that mentions it does not.
+function awaitResumes(command) {
+    const m = AWAIT_CMD.exec(command);
+    if (!m) return false;
+    const rest = command.slice(m.index);
+    const bare = rest.replace(/"[^"\n]*"|'[^'\n]*'/g, (q) => ' '.repeat(q.length));
+    const cut = /&&|\|\||[;|]|&(?!\d)|(?<!\\)\r?\n/.exec(bare.replace(/\d?>&\d/g, (r) => ' '.repeat(r.length)));
+    return /--resume\b/.test(cut ? rest.slice(0, cut.index) : rest);
 }
 
 // /fankeel-ask's first step is the controller writing its brief, and a judge
@@ -198,8 +211,8 @@ function main(raw) {
             hit = preanswerHit(mine, command, payload.cwd, rules, extra);
             stop = hit ? preanswerStop(mine, command, payload.cwd, rules, extra) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
-        // `await.js --resume` is the lookup run before a new await, not a second one.
-        if (!payload.agent_id && AWAIT_CMD.test(command) && !/--resume\b/.test(command)) {
+        // `await.js --resume` is the lookup run before a new await, not a second one (guard-19: in that command only).
+        if (!payload.agent_id && AWAIT_CMD.test(command) && !awaitResumes(command)) {
             let live = null;
             try {
                 const data = withCheckout(root, mine, registry.launchRoot(payload));
@@ -328,6 +341,11 @@ function main(raw) {
     // A profile that cannot be read lets the dispatch through, as above.
     if (payload.tool_name === 'Agent' || payload.tool_name === 'Task') {
         const type = baseAgent((payload.tool_input && payload.tool_input.subagent_type) || '');
+        if (type === 'fankeel-mockup') {
+            const reason = mockupSituationReason(root, mine, payload);
+            if (reason) refuse(reason);
+            return;
+        }
         if (type !== 'fankeel-brain') return;
         let values;
         try {
@@ -386,6 +404,27 @@ function noteDispatch(root, payload, mine) {
     try {
         registry.queueDispatch(root, payload.session_id, caseOfPrompt(payload.tool_input && payload.tool_input.prompt));
     } catch (e) { /* housekeeping */ }
+}
+
+// Design §6 (task-20261118T051205): a fankeel:fankeel-mockup is dispatched only once
+// this task's design.md has a `## Situation` with its `confirmed:` line, as
+// hooks/gate.js holds a stage gate to its report. lib/situation.js says what is
+// missing; a design.md that cannot be read is one with no section. The module is
+// required here, not at the top, so a missing one lets the dispatch through.
+function mockupSituationReason(root, mine, payload) {
+    let file = null;
+    let text = '';
+    try {
+        file = handoffPath(root, withCheckout(root, mine, registry.launchRoot(payload)), 'design');
+        text = file ? fs.readFileSync(file, 'utf8') : '';
+    } catch (e) { text = ''; }
+    let problem = null;
+    try {
+        problem = require('../lib/situation.js').situationProblem(text);
+    } catch (e) { return null; }
+    if (!problem) return null;
+    return 'fankeel: no fankeel-mockup before the situation is confirmed in ' + (file || 'design.md') + '. '
+        + problem.replace(/^fankeel: /, '');
 }
 
 // Deliberately silent. Whatever went wrong, the edit still has to be allowed

@@ -83,3 +83,16 @@ test('await.js --resume is a lookup before a new await and is let through; the p
     assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js --resume zzzzzzzzzzzzzzzzz --session ' + SID)), null);
     assert.equal(decisionOf(run(root, AWAIT)), 'deny');
 });
+
+// guard-19: --resume counts only inside the await.js command itself, so a
+// second command on the line that mentions it lets no second await through.
+test('guard-19: --resume in another command on the line does not let a second await through', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    assert.equal(decisionOf(run(root, AWAIT + '; echo --resume')), 'deny');
+    assert.equal(decisionOf(run(root, 'echo --resume && ' + AWAIT)), 'deny');
+    assert.equal(decisionOf(run(root, AWAIT + ' | grep -- --resume')), 'deny');
+    assert.equal(decisionOf(run(root, AWAIT + ' && node x.js --resume')), 'deny');
+    assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js --resume zzzzzzzzzzzzzzzzz --session ' + SID + ' 2>&1')), null);
+    assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js \\\n  --resume zzzzzzzzzzzzzzzzz --session ' + SID)), null);
+    assert.equal(decisionOf(run(root, 'node "F:/a b/await.js" --session ' + SID + ' --resume zzzzzzzzzzzzzzzzz')), null);
+});
