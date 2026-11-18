@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Docs, md } from './Docs';
 import { hrefOf, parseRoute } from '@/lib/route';
@@ -23,10 +23,15 @@ const hit = (path: string, title: string) => ({ project: 'fankeel', pkey: PK, pa
 const SEARCH = { q: 'Band', n: 2, hits: [hit('docs/a.md', 'A 頁'), hit('docs/b.md', 'B 頁')] };
 const DOCS: Record<string, string> = { 'docs/a.md': '---\nstatus: current\n---\n\n# A 頁\n\n第一段講 Band。\n\n第二段。\n', 'docs/b.md': '# B 頁\n\n- 一\n- 二\n- 三 Band\n' };
 const json = (x: unknown) => new Response(JSON.stringify(x));
+const REPORTS = [{ until: '2026-10-30', since: '2026-10-24', done: 6, ongoing: 2, projects: ['fankeel'], html: true },
+  { until: '2026-10-23', since: '2026-10-17', done: 10, ongoing: 3, projects: ['fankeel'], html: true }];
+const QHTML = '<section data-block="questions"><div class="q" data-q="q1"><span class="q-who"><b>fankeel</b></span><p class="q-text">分三批上線嗎？</p><div class="q-reply"><p class="ans none">尚未回覆</p></div></div></section>';
 function serve(search: () => Response = () => json(SEARCH), health: () => Response = () => json(HEALTH)) {
   const f = vi.fn(async (url: string, _opts?: RequestInit) => {
     const u = new URL(url, 'http://station');
     if (u.pathname === '/station/docs-health') return health();
+    if (u.pathname === '/station/weekly') return json({ reports: REPORTS });
+    if (u.pathname.startsWith('/station/weekly/')) return new Response(QHTML);
     if (u.pathname === '/station/search') return search();
     const body = DOCS[u.searchParams.get('path') ?? ''];
     return u.searchParams.get('pkey') === PK && body ? new Response(body) : new Response('no such document on this page', { status: 404 });
@@ -113,7 +118,7 @@ describe('Docs', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Band' } });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('搜尋沒有回答'));
     fireEvent.click(screen.getByRole('button', { name: '重試搜尋' }));
-    await waitFor(() => expect(document.querySelectorAll('[data-action="open-doc"]')).toHaveLength(2));
+    await waitFor(() => expect(document.querySelectorAll('[data-block="docs-results"] [data-action="open-doc"]')).toHaveLength(2));
     expect(f.mock.calls.filter((c) => c[0].startsWith('/station/search')).length).toBe(2);
   });
   it('a search with no hits says 0 頁 and 清空搜尋 empties the box', async () => {
@@ -152,20 +157,20 @@ describe('Docs', () => {
     draw('#/docs?path=' + encodeURIComponent('docs/a.md'));
     await waitFor(() => expect(body()).toContain('第一段講'));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Band' } });
-    await waitFor(() => expect(document.querySelectorAll('[data-action="open-doc"]')).toHaveLength(2));
-    const pressed = () => [...document.querySelectorAll('[data-action="open-doc"]')].map((b) => b.getAttribute('aria-pressed'));
+    await waitFor(() => expect(document.querySelectorAll('[data-block="docs-results"] [data-action="open-doc"]')).toHaveLength(2));
+    const pressed = () => [...document.querySelectorAll('[data-block="docs-results"] [data-action="open-doc"]')].map((b) => b.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['false', 'false']);
-    fireEvent.click(document.querySelectorAll('[data-action="open-doc"]')[1]);
+    fireEvent.click(document.querySelectorAll('[data-block="docs-results"] [data-action="open-doc"]')[1]);
     expect(pressed()).toEqual(['false', 'true']);
   });
-  it('the prose hash opens the 寫作風格 tab with the first project; the picker hands Prose another; 搜尋結果 goes back to the docs hash', () => {
+  it('the prose hash draws the 寫作風格 card with the first project; the picker hands Prose another; 回搜尋 goes back', () => {
     serve();
     const go = draw('#/docs/prose');
-    expect(screen.getByRole('tab', { name: '寫作風格' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-block="docs-pane"] [data-block="docs-style"]')).not.toBeNull();
     expect(screen.getByTestId('prose').textContent).toBe('F:\\ymlab\\fankeel|n1');
     fireEvent.change(screen.getByLabelText('專案'), { target: { value: 'F:\\ymlab\\other' } });
     expect(screen.getByTestId('prose').textContent).toBe('F:\\ymlab\\other|n1');
-    fireEvent.click(screen.getByRole('tab', { name: /搜尋結果/ }));
+    fireEvent.click(screen.getByRole('button', { name: '回搜尋' }));
     expect(go).toHaveBeenCalledWith(hrefOf('docs'));
   });
   it('?path= from ⌘K opens that page, trying each project pkey until one has it', async () => {
@@ -175,14 +180,12 @@ describe('Docs', () => {
     const asked = f.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/station/doc?'));
     expect(asked).toEqual([OTHER, PK].map((k) => '/station/doc?pkey=' + encodeURIComponent(k) + '&path=' + encodeURIComponent('docs/a.md')));
   });
-  it('the header counts the projects the search covers (the health rows), not the map.md cards; before they load it says 搜全部專案', async () => {
+  it('the search hint counts the projects the search covers (the health rows); before they load it says 全部專案', async () => {
     serve(undefined, () => json({ ...HEALTH, projects: [HEALTH.projects[0], proj({ pkey: OTHER, name: 'other' }), proj({ pkey: 'F:/ymlab/third', name: 'third' })] }));
-    const go = vi.fn();
-    render(<Docs data={{ sessions: [{}], nonce: 'n1', projects: [], profiles: { projects: {} } } as never} load={{ loading: false, hasData: true, error: null, readAt: 1 }} now={1} route={parseRoute('#/docs')} go={go} reload={() => {}} openGate={() => {}} />);
-    const head = () => document.querySelector('[data-block="docs-head"] p')?.textContent ?? '';
-    expect(head()).toContain('搜全部專案的');
-    await waitFor(() => expect(head()).toContain('搜 3 個專案的'));
-    expect(head()).not.toContain('搜 0');
+    draw();
+    const hint = () => document.querySelector('#dk-q-hint')?.textContent ?? '';
+    expect(hint()).toContain('搜全部專案的');
+    await waitFor(() => expect(hint()).toContain('搜 3 個專案的'));
   });
   it('a page serve cannot read is the reader error state', async () => {
     serve();
@@ -200,8 +203,7 @@ describe('Docs', () => {
   });
   it('the health tab has the 舊流程圖 column; a cell lists its findings and one opens at its line', async () => {
     serve();
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
     expect(document.querySelector('[data-block="docs-findings"]')?.textContent).toContain('流程圖 route 和程式碼畫的不一樣');
     fireEvent.click(screen.getByRole('button', { name: 'fankeel：壞掉的連結 2 條，看清單' }));
@@ -213,8 +215,7 @@ describe('Docs', () => {
   });
   it('the project name opens its map card; 重新檢查 asks for a fresh run', async () => {
     const f = serve();
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     fireEvent.click(await screen.findByRole('button', { name: 'fankeel' }));
     const dlg = await screen.findByRole('dialog');
     expect(dlg.getAttribute('data-block')).toBe('docs-project');
@@ -227,8 +228,7 @@ describe('Docs', () => {
   it('a health check serve does not answer is the error state with 重新檢查, which draws the table once it answers', async () => {
     let n = 0;
     serve(undefined, () => (++n === 1 ? new Response('docs-audit crashed\nstack', { status: 500 }) : json(HEALTH)));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     const panel = () => document.querySelector('[data-block="docs-health"]') as HTMLElement;
     await waitFor(() => expect(panel().getAttribute('data-state')).toBe('error'));
     expect(screen.getByRole('alert').textContent).toContain('docs-audit crashed');
@@ -238,8 +238,7 @@ describe('Docs', () => {
   });
   it('a project with no last edit sorts below one with a date', async () => {
     serve(undefined, () => json({ ...HEALTH, projects: [proj({ pkey: OTHER, name: 'other', last: null }), proj({})] }));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
     expect([...document.querySelectorAll('[data-block="docs-health"] tbody th .dk-mid')].map((x) => x.getAttribute('title'))).toEqual(['fankeel', 'other']);
   });
@@ -249,8 +248,7 @@ describe('Docs', () => {
       proj({ cells: { broken: cell({ tag: 'gone', note: 'links to c.md' }), drift: cell({ docAge: 3, declared: true, target: 'lib/x.js' }) } }),
       proj({ pkey: OTHER, name: 'other', last: '2026-11-16T01:20:00.000Z', cells: { broken: cell({ tag: 'gone', note: 'links to c.md' }) } }),
     ] }));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     fireEvent.click(await screen.findByRole('button', { name: 'fankeel：壞掉的連結 1 條，看清單' }));
     const row = () => document.querySelector('[data-block="docs-findings"] [data-action="open-doc"]') as HTMLElement;
     fireEvent.click(row());
@@ -262,17 +260,15 @@ describe('Docs', () => {
   });
   it('unfiled files are context: they count toward no defect, no tab badge and no default findings', async () => {
     serve(undefined, () => json({ ...HEALTH, projects: [proj({ cells: { unfiled: { n: 3, items: [] } } })] }));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
-    expect(screen.getByRole('tab', { name: /要處理的文件/ }).textContent).toBe('要處理的文件0 個專案');
+    expect(document.querySelector('[data-block="docs-kpi"]')?.textContent).toContain('每個專案都沒問題');
     expect(document.querySelector('.dk-caps')?.textContent).toContain('0 個有缺陷');
     expect(document.querySelector('[data-block="docs-findings"]')).toBeNull();
   });
   it('a health answer without a projects array is the error state', async () => {
     serve(undefined, () => json({ at: HEALTH.at }));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     const panel = () => document.querySelector('[data-block="docs-health"]') as HTMLElement;
     await waitFor(() => expect(panel().getAttribute('data-state')).toBe('error'));
     expect(screen.getByRole('alert').textContent).toContain('回應裡沒有 projects');
@@ -280,8 +276,7 @@ describe('Docs', () => {
   it('a failed 重新檢查 over a drawn table keeps the table and says it is the last result', async () => {
     let n = 0;
     serve(undefined, () => (++n === 1 ? json(HEALTH) : new Response('docs-audit crashed', { status: 500 })));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
     fireEvent.click(screen.getByRole('button', { name: /重新檢查/ }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('這次沒有讀到'));
@@ -290,8 +285,7 @@ describe('Docs', () => {
   });
   it('a project with no declared doc tree shows — in the unfiled column, not a check', async () => {
     serve(undefined, () => json({ ...HEALTH, projects: [proj({}), proj({ pkey: OTHER, name: 'other', noTree: true, last: '2026-11-16T01:20:00.000Z' })] }));
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
     const unfiled = [...document.querySelectorAll('[data-block="docs-health"] tbody tr')].map((tr) => tr.lastElementChild as HTMLElement);
     expect(unfiled[0].querySelector('svg')).not.toBeNull();
@@ -302,8 +296,7 @@ describe('Docs', () => {
   });
   it('the health table controls have focus rings and 44px coarse targets', async () => {
     serve();
-    draw();
-    fireEvent.click(screen.getByRole('tab', { name: /要處理的文件/ }));
+    draw('#/docs?health=1');
     await screen.findByRole('columnheader', { name: '舊流程圖' });
     const rules = (sel: string) => css.split('}').filter((r) => r.split('{')[0].split(',').some((x) => x.trim() === sel)).join('}');
     const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('}')[0].split('{')[1].split(',').map((x) => x.trim());
@@ -314,5 +307,54 @@ describe('Docs', () => {
     }
     const key = document.querySelector('[data-block="docs-health"] details summary') as HTMLElement;
     expect(key.className.split(' ')).toEqual(expect.arrayContaining(['focus-visible:ring-[3px]', 'pointer-coarse:min-h-11']));
+  });
+  it('the page opens with 要你做的事, four KPI tiles, then the 文件｜週報 tabs (design §1)', async () => {
+    serve();
+    draw();
+    const todo = () => document.querySelector('[data-block="docs-todo"]')?.textContent ?? '';
+    await waitFor(() => expect(todo()).toContain('週報 2026-10-24 至 10-30 有 1 題待回覆'));
+    expect(todo()).toContain('3 頁過期要處理');
+    const kpi = document.querySelector('[data-block="docs-kpi"]') as HTMLElement;
+    expect(kpi.children).toHaveLength(4);
+    expect(kpi.textContent).toContain('6 件');
+    expect(kpi.textContent).toContain('前一期 10 件');
+    const blocks = [...document.querySelector('[data-block="docs-page"]')!.querySelectorAll('[data-block]')].map((b) => b.getAttribute('data-block'));
+    expect(blocks.indexOf('docs-todo')).toBeLessThan(blocks.indexOf('docs-kpi'));
+    expect(blocks.indexOf('docs-kpi')).toBeLessThan(blocks.indexOf('docs-tabs'));
+    expect(screen.getByRole('tab', { name: /文件/ }).getAttribute('aria-selected')).toBe('true');
+  });
+  it('the docs pane is search, stale and reader side by side; a stale row opens at its line (F7)', async () => {
+    serve();
+    draw();
+    const pane = document.querySelector('[data-block="docs-pane"]') as HTMLElement;
+    expect([...pane.children].map((c) => c.getAttribute('data-sub-id'))).toEqual(['search', 'stale', 'reader']);
+    await waitFor(() => expect(pane.querySelectorAll('[data-block="docs-stale"] [data-action="open-doc"]')).toHaveLength(3));
+    fireEvent.click(pane.querySelectorAll('[data-block="docs-stale"] [data-action="open-doc"]')[2] as HTMLElement);
+    await waitFor(() => expect(reader().querySelector('.dk-rd-body .hl')?.textContent).toBe('三 Band'));
+    expect(reader().textContent).toContain('3 / 3');
+  });
+  it('?health=1 swaps search and stale for the full table; nothing else changes the reader', async () => {
+    serve();
+    draw('#/docs?health=1');
+    await screen.findByRole('columnheader', { name: '舊流程圖' });
+    expect(document.querySelector('[data-block="docs-search"]')).toBeNull();
+    expect(document.querySelector('[data-block="docs-pane"] [data-block="docs-reader"]')).not.toBeNull();
+  });
+  it('the 週報 tab goes to the weekly hash; on it the weekly pane replaces the docs pane (F8)', async () => {
+    serve();
+    const go = draw();
+    fireEvent.click(screen.getByRole('tab', { name: /週報/ }));
+    expect(go).toHaveBeenCalledWith('#/docs?tab=weekly');
+    cleanup();
+    draw('#/docs?tab=weekly');
+    expect(document.querySelector('[data-block="docs-pane"]')).toBeNull();
+    await waitFor(() => expect(document.querySelectorAll('[data-block="weekly-pane"] [data-block="weekly-questions"] textarea')).toHaveLength(1));
+    expect(document.querySelector('[data-block="weekly-pane"] [data-action="reply"]')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: /週報/ }).getAttribute('aria-selected')).toBe('true');
+  });
+  it('Docs.css lays the KPI tiles four across and the pane in three columns from 1024px', () => {
+    expect(css).toMatch(/\.dk-kpis \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.dk-pane \{ grid-template-columns: minmax\(0, 20rem\) minmax\(0, 18rem\) minmax\(0, 1fr\); \}/);
+    expect(css).not.toContain('.dk-split');
   });
 });

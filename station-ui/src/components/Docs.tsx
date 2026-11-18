@@ -1,12 +1,14 @@
-// station-ui/src/components/Docs.tsx — 文件頁 #/docs、#/docs/prose（mockup-F7 data-block docs-page）。左邊分頁：搜尋結果、要處理的文件
-// （健康表加清單，多「舊流程圖」一欄）、寫作風格（H1 的 Prose，這頁只選專案）；閱讀是右邊固定的一欄（舊頁 assets/station/docs-page.js 是
-// dialog）。資料：GET /station/search、/station/docs-health（?fresh=1 重跑）、/station/doc；專案 map 卡取 station-data 的 projects[].docs。
+// station-ui/src/components/Docs.tsx — 文件頁 #/docs（mockup-docs.html）：要你做的事、四塊 KPI、文件｜週報兩個分頁。
+// 文件分頁是搜尋・過期・閱讀三張卡並排；過期卡的看全部是 #/docs?health=1（每專案每項的矩陣）；#/docs/prose 是寫作風格寬卡。
+// 週報分頁 #/docs?tab=weekly 畫 Weekly.tsx 的 WeeklyPane。資料：GET /station/search、/station/docs-health、/station/doc、/station/weekly。
 // #/docs?path= 是 ⌘K 的文件項目：只帶 path，所以依序試每個專案的 pkey。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { AskBanner, KpiTile, ToolCard } from '@/components/Dash';
 import { Prose } from '@/components/Prose';
+import { WeeklyPane, rangeText, useWeekly, weeklyHref, weeklyUntil } from '@/components/Weekly';
 import { getJson, getText } from '@/lib/fetch';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
@@ -16,9 +18,8 @@ type Hit = { project: string; pkey: string; path: string; title: string | null; 
 type Found = { q: string; n: number; hits: Hit[] };
 type MapCard = { pkey: string; generatedAt?: string; buckets?: { label: string; count: number }[]; plannedNotBuilt?: string[]; filing?: { index: string; rows: { bucket: string; role: string }[] } | null };
 type Entry = { pkey: string | null; proj: string; path: string; line: number; q: string; why: string; role?: string; k?: string };
-type Reader = { from: 'hits' | 'items'; at: number; list: Entry[] };
+type Reader = { from: 'hits' | 'items' | 'stale'; at: number; list: Entry[] };
 type Read = 'loading' | 'error' | { body: string } | null;
-type Side = 'results' | 'health';
 
 const num = (n: number | null | undefined) => Number(n || 0).toLocaleString('en-US');
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -151,6 +152,14 @@ function pickOf(rows: Row[], want: { pkey: string; k: string } | null) {
   for (const p of rows) for (const K of KINDS) if (!K.ctx && p.cells[K.k]?.n) return { row: p, k: K.k };
   return null;
 }
+/** 清單的一條 → 閱讀欄的一份：停在引用的那一行，why 說它是哪一種、為什麼。 */
+function entryOf(row: Row, k: string, it: Item): Entry {
+  const K = kindOf(k);
+  const p = split(it.path);
+  return { pkey: row.pkey, proj: row.name, path: p.file, line: p.line, q: '', k, why: [K.l, it.tag ? TAG[it.tag] ?? it.tag : '', noteOf(k, it), p.line ? `停在第 ${p.line} 行` : ''].filter(Boolean).join(' · ') };
+}
+/** 過期卡：每個專案（最近修改的在前）每一項缺陷（不含 unfiled）的每一條，攤成一張清單。 */
+const staleOf = (rows: Row[]) => rows.flatMap((row) => KINDS.filter((K) => !K.ctx).flatMap((K) => (row.cells[K.k]?.items ?? []).map((it) => entryOf(row, K.k, it))));
 
 function ProjectMap({ row, card }: { row: Row; card: MapCard | null }) {
   const b = card?.buckets ?? [];
@@ -163,7 +172,7 @@ function ProjectMap({ row, card }: { row: Row; card: MapCard | null }) {
       {!card ? <p className="text-sm">這個專案沒有 <code>.fankeel/map.md</code>。在它的根目錄跑 <code>node scripts/map.js</code> 寫一份，這裡就會列出狀態、還沒建的計畫和歸檔位置。</p> : (
         <>
           <h3 className="text-sm font-semibold">狀態 <span className="dk-muted">map 數到 {num(tot)} 份</span></h3>
-          {tot ? <div className="dk-split-bar" role="img" aria-label={b.map((x) => x.label + ' ' + x.count).join('、')}>{b.map((x) => <i key={x.label} className={'dk-sb dk-sb-' + x.label} style={{ flex: `${x.count} 1 0` }} />)}</div>
+          {tot ? <div className="dk-bar" role="img" aria-label={b.map((x) => x.label + ' ' + x.count).join('、')}>{b.map((x) => <i key={x.label} className={'dk-sb dk-sb-' + x.label} style={{ flex: `${x.count} 1 0` }} />)}</div>
             : <p className="dk-muted">這份 map 是舊格式，沒有狀態統計；重跑 node scripts/map.js 會補上。</p>}
           <h3 className="text-sm font-semibold">還沒建 <span className="dk-muted">planned, not built · {planned.length}</span></h3>
           {planned.length ? <ul>{planned.map((x) => <li key={x}><Mid text={x} /></li>)}</ul> : <p className="dk-muted">沒有。</p>}
@@ -180,8 +189,10 @@ function ProjectMap({ row, card }: { row: Row; card: MapCard | null }) {
 
 export function Docs({ data, route, go }: PageProps) {
   const onProse = route.parts[0] === 'prose';
-  const [side, setSide] = useState<Side>('results');
-  const shown = onProse ? 'prose' : side;
+  const full = route.query.get('health') === '1';
+  const tab: 'docs' | 'weekly' = route.query.get('tab') === 'weekly' ? 'weekly' : 'docs';
+  const w = useWeekly(weeklyUntil(route));
+  const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
   const [q, setQ] = useState('');
   const [round, setRound] = useState(0);
   const [res, setRes] = useState<Found | null>(null);
@@ -213,7 +224,6 @@ export function Docs({ data, route, go }: PageProps) {
 
   useEffect(() => {
     if (!path) return;
-    setSide('results');
     setReader({ from: 'hits', at: 0, list: [{ pkey: null, proj: '', path, line: 0, q: '', why: '從 ⌘K 打開；這一頁依序在每個專案裡找這個路徑' }] });
   }, [path]);
 
@@ -248,11 +258,6 @@ export function Docs({ data, route, go }: PageProps) {
 
   const openHit = (s: Found, i: number) =>
     setReader({ from: 'hits', at: i, list: s.hits.map((x) => ({ pkey: x.pkey, proj: x.project, path: x.path, line: 0, q: s.q, role: x.role, why: `含「${s.q}」${num(x.count)} 處，已標出` })) });
-  const choose = (id: Side | 'prose') => {
-    if (id === 'prose') return go(hrefOf('docs', 'prose'));
-    setSide(id);
-    if (onProse) go(hrefOf('docs'));
-  };
   const copy = async () => {
     if (!entry) return;
     const said = (s: 'ok' | 'fail') => (setCopied(s), setTimeout(() => setCopied('idle'), 2000));
@@ -283,19 +288,10 @@ export function Docs({ data, route, go }: PageProps) {
     setHealthErr(null);
   };
   useEffect(() => void loadHealth(false), []);
-  const openItem = (row: Row, k: string, i: number) => {
-    const K = kindOf(k);
-    const list = (row.cells[k]?.items ?? []).map((it) => {
-      const p = split(it.path);
-      return { pkey: row.pkey, proj: row.name, path: p.file, line: p.line, q: '', k, why: [K.l, it.tag ? TAG[it.tag] ?? it.tag : '', noteOf(k, it), p.line ? `停在第 ${p.line} 行` : ''].filter(Boolean).join(' · ') };
-    });
-    setReader({ from: 'items', at: i, list });
-  };
+  const openItem = (row: Row, k: string, i: number) => setReader({ from: 'items', at: i, list: (row.cells[k]?.items ?? []).map((it) => entryOf(row, k, it)) });
   const rows = (health?.projects ?? []).slice().sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''));
   const bad = rows.filter((p) => defects(p) > 0).length;
   const sel = pickOf(rows, want);
-  const TABS: { id: Side | 'prose'; label: string; n: string | null }[] = [{ id: 'results', label: '搜尋結果', n: res ? String(res.hits.length) : null },
-    { id: 'health', label: '要處理的文件', n: health ? bad + ' 個專案' : null }, { id: 'prose', label: '寫作風格', n: null }];
   // 清單的列也比 line 與 kind：同一個檔在兩種檢查、或同一檔的兩行，index 相同不算按下。
   const pressed = (from: Reader['from'], i: number, x: { pkey: string; path: string; line?: number; k?: string }) =>
     reader?.from === from && reader.at === i && entry?.pkey === x.pkey && entry.path === x.path && entry.line === (x.line ?? 0) && entry.k === x.k;
@@ -396,60 +392,105 @@ export function Docs({ data, route, go }: PageProps) {
     </>
   );
 
+  const staleN = rows.reduce((a, p) => a + defects(p), 0);
+  const files = rows.reduce((a, p) => a + (p.files || 0), 0);
+  const stale = staleOf(rows);
+  const top = w.reports[0] ?? null;
+  const prev = w.reports[1] ?? null;
+  const range = top ? rangeText(top.since || top.until, top.until) : '';
+  const todo = [
+    ...(top && w.latest?.open ? [{ text: `週報 ${range} 有 ${w.latest.open} 題待回覆`, href: weeklyHref(top.until), action: 'open-weekly' }] : []),
+    ...(staleN ? [{ text: `${num(staleN)} 頁過期要處理`, href: hrefOf('docs') + '?health=1' }] : []),
+  ];
+  const where = bad > 1 ? `${bad} 個專案` : bad === 1 ? '都在 ' + (rows.find((p) => defects(p) > 0)?.name ?? '') : '每個專案都沒問題';
+  const TOP = [{ id: 'docs' as const, label: '文件', n: health ? num(staleN) : null, href: hrefOf('docs') }, { id: 'weekly' as const, label: '週報', n: w.latest ? String(w.latest.open) : null, href: weeklyHref() }];
+
+  const find = (
+    <form role="search" aria-label="搜尋文件" className="dk-find" onSubmit={(e) => e.preventDefault()}>
+      <label htmlFor="dk-q" className="text-sm font-medium">搜尋文件內文</label>
+      <div className="dk-box"><Search className="size-4" aria-hidden />
+        <input ref={box} id="dk-q" type="search" autoComplete="off" spellCheck={false} value={q} data-action="search-docs" placeholder="例如 remote、ui.lang、compact.at" aria-controls="panel-results" aria-describedby="dk-q-hint" onChange={(e) => setQ(e.target.value)} />
+        <kbd className="dk-kbd">/</kbd></div>
+      <p id="dk-q-hint" className="dk-muted text-xs">搜{health ? ' ' + num(rows.length) + ' 個專案' : '全部專案'}的 reference、guide、decision 內文；archive、plan、report 不搜。打字就搜，<kbd>/</kbd> 從這頁任何地方跳回這格。</p>
+    </form>
+  );
+  const searchCard = (
+    <ToolCard title="搜尋結果" count={res?.hits.length} block="docs-search" scroll>
+      {find}
+      <div id="panel-results" data-block="docs-results" className="dk-panel">{results}</div>
+    </ToolCard>
+  );
+  const staleCard = (
+    <ToolCard title="過期的頁" count={health ? staleN : undefined} more={hrefOf('docs') + '?health=1'} block="docs-stale" scroll>
+      {!health ? (healthErr ? <p role="alert" className="dk-warn">讀不到文件檢查：{healthErr}</p> : <p role="status" aria-busy="true" className="dk-muted">每個專案跑一次 docs-check 與 docs-audit，第一次要幾秒…</p>)
+        : !stale.length ? <p className="dk-muted">每個專案每一項都沒問題。</p>
+        : <ol className="dk-list" aria-label="過期的頁，最近修改的專案在前">{stale.map((x, i) => (
+          <li key={x.pkey + '\0' + x.k + '\0' + x.path + ':' + x.line + '\0' + i}><button type="button" className="dk-row" data-action="open-doc" aria-controls="dk-reader" aria-pressed={pressed('stale', i, { pkey: x.pkey ?? '', path: x.path, line: x.line, k: x.k })} onClick={() => setReader({ from: 'stale', at: i, list: stale })}>
+            <span className="dk-row-top"><Mid text={x.path} />{x.line > 0 && <span className="dk-muted">:{x.line}</span>}</span>
+            <span className="dk-muted" dir="auto">{x.proj} · {x.why}</span>
+          </button></li>))}</ol>}
+      <div className="dk-h-top">{health && <span className="dk-muted text-xs">檢查於 {when(health.at)}</span>}{rerun}</div>
+    </ToolCard>
+  );
+  const back = <Button variant="outline" size="sm" onClick={() => go(hrefOf('docs'))}>回搜尋</Button>;
+  const readerEl = (
+    <article data-block="docs-reader" id="dk-reader" className="dk-reader" aria-labelledby="rd-t" data-state={!entry ? 'empty' : read === 'loading' || read === 'error' ? read : undefined}>
+      {!entry || !reader ? (
+        <><h2 id="rd-t" className="font-semibold">還沒打開文件</h2><p className="dk-muted">從搜尋結果或過期的頁點一份，內容就顯示在這裡，搜的字詞會標出來；← → 換上一份、下一份。</p></>
+      ) : (
+        <>
+          <header className="dk-rd-head">
+            <div className="dk-rd-top"><Mid text={entry.proj || '—'} />{entry.role && <span className="dk-role">{entry.role}</span>}
+              <div className="dk-rd-nav" role="group" aria-label="換一份">
+                <Button variant="ghost" size="sm" aria-label="上一份" title="上一份（←）" disabled={reader.at === 0} onClick={() => step(-1)}><ChevronLeft /></Button>
+                <span className="dk-pos" aria-live="polite">{reader.at + 1} / {reader.list.length}</span>
+                <Button variant="ghost" size="sm" aria-label="下一份" title="下一份（→）" disabled={reader.at >= reader.list.length - 1} onClick={() => step(1)}><ChevronRight /></Button>
+              </div></div>
+            <h2 id="rd-t" className="dk-rd-title" dir="auto">{doc?.title || entry.path.split('/').pop()}</h2>
+            <p className="dk-muted">{entry.why}</p>
+            {doc && (doc.meta.status || doc.meta.last_verified) && <dl className="dk-fm">{['status', 'last_verified'].filter((k) => doc.meta[k]).map((k) => <div key={k}><dt>{k}</dt><dd className="font-mono">{doc.meta[k]}</dd></div>)}</dl>}
+          </header>
+          {read === 'loading' ? <p className="dk-rd-body dk-muted" role="status" aria-busy="true">讀取中…</p>
+            : read === 'error' ? <div className="dk-rd-body dk-warn" role="alert"><p><b>讀不到 {entry.path}</b></p><p>GET /station/doc 沒有給這份：檔案可能在搜尋之後被移走或改名，已經不在 git 追蹤裡。重新搜尋會拿到現在的路徑。</p></div>
+            : <div className="dk-rd-body" tabIndex={0} aria-label="文件內容" dangerouslySetInnerHTML={{ __html: doc?.html || '<p class="dk-muted">這份文件是空的：只有標題，沒有內文。</p>' }} />}
+          <footer ref={foot} className="dk-rd-foot"><Mid text={entry.path + (entry.line ? ':' + entry.line : '')} />
+            <Button variant="outline" size="sm" data-action="copy-path" onClick={() => void copy()}>{copied === 'ok' ? <Check /> : <Copy />}{copied === 'ok' ? '已複製' : copied === 'fail' ? '沒複製到，已選取路徑，按 Ctrl+C' : '複製路徑'}</Button></footer>
+        </>
+      )}
+    </article>
+  );
+
   return (
     <div data-block="docs-page" className="dk">
-      <header data-block="docs-head" className="dk-head">
-        <div><h1 className="text-xl font-semibold">文件</h1><p className="dk-muted">搜{health ? ' ' + num(rows.length) + ' 個專案' : '全部專案'}的 reference、guide、decision 內文；archive、plan、report 不搜。</p></div>
-        <form role="search" aria-label="搜尋文件" className="dk-find" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="dk-q" className="text-sm font-medium">搜尋文件內文</label>
-          <div className="dk-box"><Search className="size-4" aria-hidden />
-            <input ref={box} id="dk-q" type="search" autoComplete="off" spellCheck={false} value={q} placeholder="例如 remote、ui.lang、compact.at" aria-controls="panel-results" aria-describedby="dk-q-hint" onChange={(e) => (setQ(e.target.value), choose('results'))} />
-            <kbd className="dk-kbd">/</kbd></div>
-          <p id="dk-q-hint" className="dk-muted text-xs">打字就搜，不用按 Enter。<kbd>/</kbd> 從這頁任何地方跳回這格；在別頁按 <kbd>Ctrl</kbd>+<kbd>K</kbd> 也搜得到文件。</p>
-        </form>
-      </header>
-      <div className="dk-split">
-        <section data-block="docs-tabs" className="dk-left" aria-label="結果與檢查">
-          <div role="tablist" aria-label="文件頁" className="dk-tabs">
-            {TABS.map((t, i) => (
-              <button key={t.id} type="button" role="tab" id={'tab-' + t.id} aria-controls={'panel-' + t.id} aria-selected={shown === t.id} tabIndex={shown === t.id ? 0 : -1} className="dk-tab" onClick={() => choose(t.id)}
-                onKeyDown={(e) => {
-                  const next = e.key === 'ArrowRight' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowLeft' ? TABS[(i + TABS.length - 1) % TABS.length] : null;
-                  if (next) (e.preventDefault(), choose(next.id), document.getElementById('tab-' + next.id)?.focus());
-                }}>
-                {t.label}{t.n && <span className="dk-tab-n">{t.n}</span>}
-              </button>
-            ))}
-          </div>
-          {shown === 'results' && <div role="tabpanel" id="panel-results" aria-labelledby="tab-results" data-block="docs-results" className="dk-panel">{results}</div>}
-          {shown === 'health' && <div role="tabpanel" id="panel-health" aria-labelledby="tab-health" data-block="docs-health" data-state={health ? undefined : healthErr ? 'error' : 'loading'} className="dk-panel">{healthBody}</div>}
-          {shown === 'prose' && <div role="tabpanel" id="panel-prose" aria-labelledby="tab-prose" className="dk-panel">{prose}</div>}
-        </section>
-        <article data-block="docs-reader" id="dk-reader" className="dk-reader" aria-labelledby="rd-t" data-state={!entry ? 'empty' : read === 'loading' || read === 'error' ? read : undefined}>
-          {!entry || !reader ? (
-            <><h2 id="rd-t" className="font-semibold">還沒打開文件</h2><p className="dk-muted">從左邊的搜尋結果或「要處理的文件」清單點一份，內容就顯示在這裡，搜的字詞會標出來；← → 換上一份、下一份。</p></>
-          ) : (
-            <>
-              <header className="dk-rd-head">
-                <div className="dk-rd-top"><Mid text={entry.proj || '—'} />{entry.role && <span className="dk-role">{entry.role}</span>}
-                  <div className="dk-rd-nav" role="group" aria-label="換一份">
-                    <Button variant="ghost" size="sm" aria-label="上一份" title="上一份（←）" disabled={reader.at === 0} onClick={() => step(-1)}><ChevronLeft /></Button>
-                    <span className="dk-pos" aria-live="polite">{reader.at + 1} / {reader.list.length}</span>
-                    <Button variant="ghost" size="sm" aria-label="下一份" title="下一份（→）" disabled={reader.at >= reader.list.length - 1} onClick={() => step(1)}><ChevronRight /></Button>
-                  </div></div>
-                <h2 id="rd-t" className="dk-rd-title" dir="auto">{doc?.title || entry.path.split('/').pop()}</h2>
-                <p className="dk-muted">{entry.why}</p>
-                {doc && (doc.meta.status || doc.meta.last_verified) && <dl className="dk-fm">{['status', 'last_verified'].filter((k) => doc.meta[k]).map((k) => <div key={k}><dt>{k}</dt><dd className="font-mono">{doc.meta[k]}</dd></div>)}</dl>}
-              </header>
-              {read === 'loading' ? <p className="dk-rd-body dk-muted" role="status" aria-busy="true">讀取中…</p>
-                : read === 'error' ? <div className="dk-rd-body dk-warn" role="alert"><p><b>讀不到 {entry.path}</b></p><p>GET /station/doc 沒有給這份：檔案可能在搜尋之後被移走或改名，已經不在 git 追蹤裡。重新搜尋會拿到現在的路徑。</p></div>
-                : <div className="dk-rd-body" tabIndex={0} aria-label="文件內容" dangerouslySetInnerHTML={{ __html: doc?.html || '<p class="dk-muted">這份文件是空的：只有標題，沒有內文。</p>' }} />}
-              <footer ref={foot} className="dk-rd-foot"><Mid text={entry.path + (entry.line ? ':' + entry.line : '')} />
-                <Button variant="outline" size="sm" onClick={() => void copy()}>{copied === 'ok' ? <Check /> : <Copy />}{copied === 'ok' ? '已複製' : copied === 'fail' ? '沒複製到，已選取路徑，按 Ctrl+C' : '複製路徑'}</Button></footer>
-            </>
-          )}
-        </article>
+      <h1 className="sr-only">文件</h1>
+      <div data-block="docs-todo" className="dk-todo"><AskBanner items={todo} /><a className="dk-style" href={hrefOf('docs', 'prose')}>寫作風格</a></div>
+      <ul data-block="docs-kpi" className="dk-kpis" aria-label="文件頁的四個數字：週報待回覆、過期的頁、最新一期完成、文件">
+        <li><KpiTile label="週報待回覆" value={w.latest ? w.latest.open + ' 題' : '—'} sub={top ? `最新一期 ${range} · 共 ${w.latest?.total ?? 0} 題` : '還沒有週報'} tone={w.latest?.open ? 'warn' : undefined} emphasis={!!w.latest?.open} /></li>
+        <li><KpiTile label="過期的頁" value={health ? num(staleN) + ' 頁' : '—'} sub={health ? where : '檢查中'} tone={!health ? undefined : staleN ? 'bad' : 'ok'} /></li>
+        <li><KpiTile label="最新一期完成" value={top ? num(top.done) + ' 件' : '—'} sub={top ? `進行中 ${num(top.ongoing)}` + (prev ? ` · 前一期 ${num(prev.done)} 件` : '') : '還沒有週報'} spark={w.reports.slice(0, 8).reverse().map((r) => r.done)} /></li>
+        <li><KpiTile label="文件" value={health ? num(files) + ' 份' : '—'} sub="archive、plan、report 不搜" /></li>
+      </ul>
+      <div role="tablist" aria-label="文件頁的分頁" data-block="docs-tabs" className="dk-tabs">
+        {TOP.map((t, i) => (
+          <button key={t.id} type="button" role="tab" id={'tab-' + t.id} aria-controls={'panel-' + t.id} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} className="dk-tab" data-action={t.id === 'weekly' ? 'open-weekly' : undefined} onClick={() => go(t.href)}
+            onKeyDown={(e) => {
+              const next = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? TOP[(i + 1) % TOP.length] : null;
+              if (next) (e.preventDefault(), go(next.href), document.getElementById('tab-' + next.id)?.focus());
+            }}>
+            {t.label}{t.n && <span className="dk-tab-n">{t.n}</span>}
+          </button>
+        ))}
       </div>
+      {tab === 'weekly' ? (
+        <div role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly"><WeeklyPane w={w} nonce={nonce} /></div>
+      ) : (
+        <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" data-block="docs-pane" className="dk-pane">
+          {onProse ? <div className="dk-cell dk-wide" data-sub-id="search"><ToolCard title="寫作風格" block="docs-style">{prose}{back}</ToolCard></div>
+            : full ? <div className="dk-cell dk-wide" data-sub-id="stale"><ToolCard title="要處理的文件" count={health ? bad : undefined} block="docs-stale"><div data-block="docs-health" data-state={health ? undefined : healthErr ? 'error' : 'loading'} className="dk-panel">{healthBody}</div>{back}</ToolCard></div>
+            : <><div className="dk-cell" data-sub-id="search">{searchCard}</div><div className="dk-cell" data-sub-id="stale">{staleCard}</div></>}
+          <div className="dk-cell" data-sub-id="reader">{readerEl}</div>
+        </div>
+      )}
       <Dialog open={mapOf !== null} onOpenChange={(o) => !o && setMapOf(null)}>
         <DialogContent data-block="docs-project">{mapOf && <ProjectMap row={mapOf} card={cards(data).find((c) => c.pkey === mapOf.pkey) ?? null} />}</DialogContent>
       </Dialog>
