@@ -1,3 +1,89 @@
 {
-  "last": "2026-11-18"
+  "last": "2026-11-18",
+  "rejected": [
+    {
+      "target": "lib/weekly-reply.js:59",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/weekly-store.js:90",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/situation.js:31",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/handoff.js:500",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "station-ui/src/components/Weekly.css:23",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "station-ui/src/components/Settings.css:4",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/todo.js:324",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/uidetect.js:30",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/agentfile.js:34",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/migrate-pack.js:29",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/board-look.js:92",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "scripts/flows.js:16",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/detail.js:524",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    },
+    {
+      "target": "lib/browsers.js:101",
+      "kind": "cut",
+      "date": "2026-11-18",
+      "why": "預答 Go to Land，這次不套用"
+    }
+  ]
 }
