@@ -3,7 +3,7 @@ name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
 version: 0.241.0
 status: current
-last_verified: 2026-11-09
+last_verified: 2026-11-18
 source_of_truth: lib/stages.js, lib/plantasks.js
 ---
 
@@ -46,6 +46,18 @@ Purpose, constraints, success criteria. One per message — if a topic needs mor
 break it up. Prefer multiple choice; open-ended is fine when the answer is not a
 menu. For a screen, ask who opens it and in what situation before asking about
 constraints.
+
+**Situation before the mockup.** For a screen, that answer goes into
+design.md as `## Situation` before any mockup is dispatched: who opens it, in
+what situation, and the questions the first screen — then each other screen —
+has to answer, most urgent first, one per line as `Q1. …`, `Q2. …`. Its last
+line is `confirmed: <the answer the user confirmed>`, written only once the user
+confirmed it through AskUserQuestion. hooks/guard.js refuses a
+`fankeel:fankeel-mockup` dispatch while design.md has no `## Situation` or no
+`confirmed:` line in it (`situationProblem`, `lib/situation.js`), and the
+reviewers answer each `Q<n>`. On 2026-11-18 a design that skipped this step
+derived its `## Use` from the pages already there and drew two layouts before
+the user pointed at the situation the screen is opened in.
 
 If the request describes several independent subsystems, say so **before**
 spending questions on the details of one. A project too large for a single design
@@ -136,12 +148,14 @@ agent file pins `opus`, and that is the floor. Pass `model` only when
 Before writing the prompt, run `node <plugin>/scripts/design-traits.js
 --project <dir> [--surface operate|persuade|read|experience] [--motion] [--saas] [--nature <list>]`
 (`--surface` from the approach's mode, `--motion` when it changes motion, `--saas` only where users.md has no `nature:`) and
-copy each line's module path into the prompt, after [design-guide.md](design-guide.md). When the mockup
-returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
-response, each briefed with the mockup path, the served url and that module's
-`## Review` list, returning only the failing checks and the `data-block` each
-fails on; list them in design.md above the gate, and let the user say whether
-they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list or a single name; every entry when the profile sets it (read it
+copy each line's module path into the prompt, after [design-guide.md](design-guide.md).
+The mockup agent dispatches its own reviews (its agent file says how): one `fankeel:fankeel-reviewer` per module
+loaded and the render reviewer, in one response, once its lint is clean, so
+the shots and the reviewing stay out of this session. Write into its prompt
+the module paths, design.md's path and where to save the render review. It
+returns the url, the `data-block` lines, and each review's failing checks with
+the `data-block` each fails on; list them in design.md above the gate, and let
+the user say whether they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list or a single name; every entry when the profile sets it (read it
 from `node <plugin>/scripts/task.js profile show`) and otherwise the ones you judge fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `taste-skill:minimalist-skill`, `frontend-design:frontend-design`,
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide alone
@@ -194,11 +208,16 @@ item's blocks at once. Either way the page reloads — a
 kept edit flashes its blocks, a stray one is put back and the page marks the
 blocks it touched.
 
-**A review before the gate.** Once the mockup's lint is clean, dispatch
-`subagent_type: fankeel:fankeel-render-reviewer` on it — on the first piece
-alone before the rest are drawn, then on every file — with design.md's path, so it walks every flow row; save its return as
-`.fankeel/build/task-<started>/mockup-review.md`. `polish` goes back to the mockup agent once, and so does a `stuck:` line;
-`rework` is asked of the user. The gate carries `quality: <ship|polish|rework> — <file>`.
+**A review before the gate.** Once its page's lint is clean, the mockup agent
+dispatches `subagent_type: fankeel:fankeel-render-reviewer` on it — on the first piece
+alone before the rest are drawn, then each screen's agent on its own file — with design.md's path, so it walks every flow row
+and answers each `## Situation` question with `answer Q<n>: <data-block>` or `missing Q<n>`;
+a `missing Q<n>` counts as a `stuck:` line. The render reviewer has no Write, so
+the mockup agent saves its return as `.fankeel/build/task-<started>/mockup-review.md`
+(`mockup-review-F<n>.md` for each later screen); write that path into its prompt.
+`polish`, a `stuck:` line and a `missing Q<n>` are fixed once inside that agent
+before it returns; `rework` comes back to you and is asked of the user. Only
+the conclusions reach this session. The gate carries `quality: <ship|polish|rework> — <file>`.
 
 Where `render.json` declares no seed, suggest one once; it never blocks build.
 
@@ -291,7 +310,7 @@ is still written as design's gate report, but build reads the newer plan.md.
 3. **Scope** — focused enough for one plan, or does it need decomposing?
 4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
 5. **Against the project** — step 5 again, now against the written text.
-6. **Use** — for front-end work the `## Use` block is filled, every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md, and every `stuck:` row carries a fix or a stated trade-off.
+6. **Use** — for front-end work the `## Use` block is filled, every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md, and every `## Situation` question its `answer Q<n>` or `missing Q<n>` line, and every `stuck:` row carries a fix or a stated trade-off.
 
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
