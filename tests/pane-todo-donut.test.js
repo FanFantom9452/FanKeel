@@ -13,11 +13,16 @@ test('todoCount carries 條 in Chinese and none in English', async () => {
     assert.equal(todoCount(8, 'en'), '8');
 });
 
-test('the new words exist in Chinese and English, and both keeps todos.* Chinese', async () => {
+test('the new words exist in Chinese and English, and both keeps todos.* Chinese; the foot\'s model and effort words are gone', async () => {
     const { say, STRINGS } = await load('pane-lang');
-    for (const k of ['todos.word', 'todos.aside', 'todos.none', 'todos.hint', 'todos.open', 'fold.agRun', 'fold.agDone', 'fold.agWf', 'agents.total', 'spend.aside', 'spend.pick', 'spend.close', 'spend.nobody', 'foot.model', 'foot.think', 'foot.short', 'foot.stationSay', 'foot.idleLong', 'foot.idleShort', 'foot.langShort', 'foot.langSay']) {
+    for (const k of ['todos.word', 'todos.aside', 'todos.none', 'todos.hint', 'todos.open', 'fold.agRun', 'fold.agDone', 'fold.agWf', 'agents.total', 'spend.aside', 'spend.pick', 'spend.close', 'spend.nobody', 'foot.short', 'foot.stationSay', 'foot.idleLong', 'foot.idleShort', 'foot.langShort', 'foot.langSay', 'pend.none', 'pend.on', 'pend.off', 'pend.remoteSay', 'pend.gateSay']) {
         assert.equal(typeof STRINGS.zh[k], 'string', k);
         assert.equal(typeof STRINGS.en[k], 'string', k);
+    }
+    // design §4: the foot no longer draws the model or the effort (Claude Desktop shows both).
+    for (const k of ['foot.model', 'foot.think']) {
+        assert.equal(STRINGS.zh[k], undefined, k);
+        assert.equal(STRINGS.en[k], undefined, k);
     }
     assert.equal(say('both', 'todos.word'), '條');
     assert.equal(say('zh', 'foot.langShort'), 'EN');

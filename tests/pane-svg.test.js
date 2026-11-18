@@ -747,7 +747,7 @@ test('F12: on Claude Desktop the overview draws the gate ring from the pending f
     for (const w of ['400k', '5h', '7d']) assert.ok(words(meters.props.source).includes(w), w);
 });
 
-// remoteOf through the Pane, which carries 遠端 now the band is gone, on a fake engine with just what the tick touches.
+// remoteOf through the Desktop overview's ask row, whose chip carries 遠端 (design §4), on a fake engine with just what the tick touches.
 const RC_ENTRY = ROOT + '/.fankeel/sessions/' + SID + '.json';
 const rcLive = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'] };
 const rcSession = (bridge) => JSON.stringify({ sessionId: SID, bridgeSessionId: bridge });
@@ -775,49 +775,51 @@ async function remoteRig({ entryData, files = {}, env = {} }) {
         },
         clock: { now: async () => Date.parse('2026-10-12T00:00:00.000Z'), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; } },
         command: { register: async () => ({}) },
-        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button' }) },
+        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }) },
     };
     await hooks['session.start']($, {}, async () => ({}));
     const tick = async () => {
         await ticks[0]();
-        return textOf(await hooks['ui.render']($, { surface: 'terminal', props: { bodyColumns: 60, scroll: { bodyRows: 80 } } }));
+        const tree = await hooks['ui.render']($, { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows: 80 } } });
+        const chip = flatten(tree).find((n) => n.tag === 'Svg' && n.props.source.includes('>遠端</text>'));
+        return chip ? words(chip.props.source).join(' ') : '';
     };
     return { tick, store, reads };
 }
 
-test('remoteOf finds the file under a configDir ending in / or //, and the Pane says 遠端 ✓', async () => {
+test('remoteOf finds the file under a configDir ending in / or //, and the Pane says 遠端 已連', async () => {
     for (const configDir of ['F:/cfg/', 'F:/cfg//']) {
         const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir }), files: { 'F:/cfg/sessions/1.json': rcSession('br') } });
-        assert.match(await r.tick(), /遠端 ✓/, configDir);
+        assert.match(await r.tick(), /遠端 已連/, configDir);
     }
 });
 
 test('remoteOf falls back to USERPROFILE/.claude when HOME is unset, and reads ✗ with no configDir, HOME or USERPROFILE', async () => {
     // The /sessions file is what a missing `if (!configDir) return false` would read.
     const files = { 'F:/home/.claude/sessions/1.json': rcSession('br'), '/sessions/1.json': rcSession('br') };
-    assert.match(await (await remoteRig({ entryData: rcLive, files, env: { USERPROFILE: 'F:/home' } })).tick(), /遠端 ✓/);
-    assert.doesNotMatch(await (await remoteRig({ entryData: rcLive, files, env: {} })).tick(), /遠端 ✓/);
+    assert.match(await (await remoteRig({ entryData: rcLive, files, env: { USERPROFILE: 'F:/home' } })).tick(), /遠端 已連/);
+    assert.doesNotMatch(await (await remoteRig({ entryData: rcLive, files, env: {} })).tick(), /遠端 已連/);
 });
 
 test('remoteOf: two files of this session with the same mtime read ✓ when either is connected, in either listing order, and ✗ when both are null', async () => {
     const a = 'F:/cfg/sessions/1.json';
     const b = 'F:/cfg/sessions/2.json';
     const cfg = Object.assign({}, rcLive, { configDir: 'F:/cfg' });
-    assert.match(await (await remoteRig({ entryData: cfg, files: { [a]: rcSession(null), [b]: rcSession(null) } })).tick(), /遠端 ✗/);
+    assert.match(await (await remoteRig({ entryData: cfg, files: { [a]: rcSession(null), [b]: rcSession(null) } })).tick(), /遠端 未連/);
     for (const files of [{ [a]: rcSession('br'), [b]: rcSession(null) }, { [a]: rcSession(null), [b]: rcSession('br') }]) {
-        assert.match(await (await remoteRig({ entryData: cfg, files })).tick(), /遠端 ✓/);
+        assert.match(await (await remoteRig({ entryData: cfg, files })).tick(), /遠端 已連/);
     }
 });
 
 test('remoteOf: a tick on another directory keeps the first directory cache', async () => {
     const a = 'F:/cfg/sessions/1.json';
     const r = await remoteRig({ entryData: Object.assign({}, rcLive, { configDir: 'F:/cfg' }), files: { [a]: rcSession('br'), 'F:/other/sessions/1.json': rcSession(null) } });
-    assert.match(await r.tick(), /遠端 ✓/);
+    assert.match(await r.tick(), /遠端 已連/);
     r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/other' }));
-    assert.match(await r.tick(), /遠端 ✗/);
+    assert.match(await r.tick(), /遠端 未連/);
     r.store[RC_ENTRY] = JSON.stringify(Object.assign({}, rcLive, { configDir: 'F:/cfg' }));
     const before = r.reads.filter((p) => p === a).length;
-    assert.match(await r.tick(), /遠端 ✓/);
+    assert.match(await r.tick(), /遠端 已連/);
     assert.equal(r.reads.filter((p) => p === a).length, before, 'the first directory was read again');
 });
 

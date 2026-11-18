@@ -90,11 +90,10 @@ const leaves = (node) => (node.tag === 'Text' ? [node] : (node.children || []).f
 const paneLines = (tree) => tree.children.map((row) => texts(row).join(''));
 // The terminal Pane as one string, with rows enough for every block.
 const paneText = async (hooks, $) => paneLines(await hooks['ui.render']($, { viewport: { columns: 44, rows: 120 } })).join('\n');
-// F12: the terminal Pane carries the band's ctx row and its 遠端 mark now; the tests that pin the other rows read them without.
+// F12: the terminal Pane carries the band's ctx row; the tests that pin the other rows read them without. Its 遠端 mark went with design §4.
 const sansBand = (lines) => {
-    const out = lines.filter((l) => l !== ' 遠端 ✗' && l !== ' 遠端 不明');
-    const at = out.findIndex((l) => l.startsWith('▌ctx '));
-    return at < 0 ? out : [...out.slice(0, at), ...out.slice(at + 2)];
+    const at = lines.findIndex((l) => l.startsWith('▌ctx '));
+    return at < 0 ? lines : [...lines.slice(0, at), ...lines.slice(at + 2)];
 };
 const passed = async () => 'passed';
 
@@ -522,8 +521,8 @@ test('the Pane is laid out in its own body columns and rows, each block under on
     assert.equal(paneLines(tree).filter((t) => /… @ build · \d+m$/.test(t)).length, 2);
     const foot = leaves(tree).find((n) => n.children.join('').startsWith('abcdef12'));
     assert.equal(foot.props.color, '#8a8a8a');
-    // 23 rows in all: the task 7 (the route's head among them, then 遠端), the clash 5, ctx 1, notes 2, the foot 4 (the session, the version, the station, the language), and four blank rows between.
-    assert.equal(tree.children.length, 23);
+    // 22 rows in all: the task 6 (the route's head among them), the clash 5, ctx 1, notes 2, the foot 4 (the session, the version, the station, the language), and four blank rows between; design §4 took the lone 遠端 row off the task block.
+    assert.equal(tree.children.length, 22);
     assert.deepEqual(heads(await at(14)), [], 'the room is the body rows the surface gave, not the viewport');
 });
 
@@ -857,35 +856,44 @@ test('a live.json that exists and does not parse is logged once across ticks, an
 
 
 // Claude Code's own session files: <configDir>/sessions/<pid>.json.
+// design §4: Remote Control is the Desktop overview ask row's chip (hooks/pane-svg.ts askSvg) — 遠端 then 已連, 未連
+// or 不明 — and no longer a mark in the terminal Pane; the Remote Control tests read the chip's words.
+const chipText = async (hooks, $) => {
+    $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' });
+    const all = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(all)];
+    const tree = await hooks['ui.render']($, { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows: 80 } } });
+    const chip = all(tree).find((n) => n.tag === 'Svg' && n.props.source.includes('>遠端</text>'));
+    return chip ? [...chip.props.source.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join(' ') : '';
+};
 const CLAUDE = 'F:/cfg/sessions/';
 async function remoteWith(files, over = {}) {
     const hooks = await wired();
     const { $, log } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' }, over)), files) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    return { lines: [await paneText(hooks, $)], log };
+    return { lines: [await chipText(hooks, $)], log };
 }
 
-test('Remote Control: the session file whose sessionId is this session, bridgeSessionId a string, puts 遠端 ✓ in the Pane', async () => {
+test('Remote Control: the session file whose sessionId is this session, bridgeSessionId a string, puts 遠端 已連 in the Pane', async () => {
     const on = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_1' }) });
-    assert.match(on.lines[0], /等你 \d+ 分  遠端 ✓|遠端 ✓/);
+    assert.match(on.lines[0], /等你 \d+ 分  遠端 已連|遠端 已連/);
     const first = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: null }) });
-    assert.match(first.lines[0], /遠端 ✓/);
+    assert.match(first.lines[0], /遠端 已連/);
     const other = await remoteWith({ [CLAUDE + '100.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br_x' }), [CLAUDE + '200.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
-    assert.match(other.lines[0], /遠端 ✗/);
+    assert.match(other.lines[0], /遠端 未連/);
 });
 
-test('Remote Control: bridgeSessionId null, absent or empty is not connected, 遠端 ✗; a torn file, no file of this session and no sessions directory cannot be told, neither ✓ nor ✗', async () => {
+test('Remote Control: bridgeSessionId null, absent or empty is not connected, 遠端 未連; a torn file, no file of this session and no sessions directory cannot be told, neither ✓ nor ✗', async () => {
     for (const files of [
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID }) },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: '' }) },
-    ]) assert.match((await remoteWith(files)).lines[0], /遠端 ✗/, JSON.stringify(files));
+    ]) assert.match((await remoteWith(files)).lines[0], /遠端 未連/, JSON.stringify(files));
     for (const files of [
         { [CLAUDE + '1.json']: '{"sessionId": ' },
         { [CLAUDE + '1.json']: JSON.stringify({ sessionId: 'someone-else', bridgeSessionId: 'br' }) },
         {},
-    ]) assert.doesNotMatch((await remoteWith(files)).lines[0], /遠端 [✓✗]/, JSON.stringify(files));
+    ]) assert.doesNotMatch((await remoteWith(files)).lines[0], /遠端 (已連|未連)/, JSON.stringify(files));
 });
 
 test('Remote Control: the configDir is the registry entry\'s, else HOME/.claude', async () => {
@@ -893,7 +901,7 @@ test('Remote Control: the configDir is the registry entry\'s, else HOME/.claude'
     const { $, log } = fake({ files: Object.assign(entryFile(live), { 'F:/home/.claude/sessions/9.json': JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }), env: { HOME: 'F:/home' } });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(await paneText(hooks, $), /遠端 ✓/);
+    assert.match(await chipText(hooks, $), /遠端 已連/);
 });
 
 test('Remote Control: switching it off is seen on the next tick', async () => {
@@ -901,11 +909,11 @@ test('Remote Control: switching it off is seen on the next tick', async () => {
     const { $, log, store, mtimes } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(await paneText(hooks, $), /遠端 ✓/);
+    assert.match(await chipText(hooks, $), /遠端 已連/);
     store[CLAUDE + '1.json'] = JSON.stringify({ sessionId: ID, bridgeSessionId: null });
     mtimes[CLAUDE + '1.json'] = 99;
     await log.ticks[0].fn();
-    assert.match(await paneText(hooks, $), /遠端 ✗/);
+    assert.match(await chipText(hooks, $), /遠端 未連/);
 });
 
 // Claude Code's session files, driven tick by tick so the cache and the mtimes can be moved.
@@ -913,7 +921,7 @@ async function remoteRig(files) {
     const hooks = await wired();
     const rig = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg' })), files) });
     await hooks['session.start'](rig.$, {}, async () => ({}));
-    const tick = async () => { await rig.log.ticks[0].fn(); return paneText(hooks, rig.$); };
+    const tick = async () => { await rig.log.ticks[0].fn(); return chipText(hooks, rig.$); };
     return { ...rig, tick };
 }
 
@@ -922,19 +930,19 @@ test('Remote Control: a configDir that ends in a backslash finds the file', asyn
     const { $, log } = fake({ files: Object.assign(entryFile(Object.assign({}, live, { configDir: 'F:/cfg\\' })), { [CLAUDE + '1.json']: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) }) });
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    assert.match(await paneText(hooks, $), /遠端 ✓/);
+    assert.match(await chipText(hooks, $), /遠端 已連/);
 });
 
-test('Remote Control: a connected file whose next read does not parse still shows 遠端 ✓, and is read again after', async () => {
+test('Remote Control: a connected file whose next read does not parse still shows 遠端 已連, and is read again after', async () => {
     const f = CLAUDE + '1.json';
     const { tick, store, mtimes } = await remoteRig({ [f]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
-    assert.match(await tick(), /遠端 ✓/);
+    assert.match(await tick(), /遠端 已連/);
     store[f] = '{"sessionId": "' + ID + '", "bridge';
     mtimes[f] = 5;
-    assert.match(await tick(), /遠端 ✓/);
+    assert.match(await tick(), /遠端 已連/);
     store[f] = JSON.stringify({ sessionId: ID, bridgeSessionId: null });
     mtimes[f] = 6;
-    assert.match(await tick(), /遠端 ✗/);
+    assert.match(await tick(), /遠端 未連/);
 });
 
 test('Remote Control: a file gone from the listing is gone from the cache', async () => {
@@ -960,11 +968,11 @@ test('Remote Control: of several files with this sessionId the newest decides', 
     const old = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }) });
     old.mtimes[a] = 10;
     old.mtimes[b] = 20;
-    assert.match(await old.tick(), /遠端 ✗/);
+    assert.match(await old.tick(), /遠端 未連/);
     const fresh = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
     fresh.mtimes[a] = 10;
     fresh.mtimes[b] = 20;
-    assert.match(await fresh.tick(), /遠端 ✓/);
+    assert.match(await fresh.tick(), /遠端 已連/);
 });
 
 test('Remote Control: the newest file decides whatever order the listing gives', async () => {
@@ -973,7 +981,7 @@ test('Remote Control: the newest file decides whatever order the listing gives',
     const rig = await remoteRig({ [a]: JSON.stringify({ sessionId: ID, bridgeSessionId: null }), [b]: JSON.stringify({ sessionId: ID, bridgeSessionId: 'br' }) });
     rig.mtimes[a] = 20;
     rig.mtimes[b] = 10;
-    assert.match(await rig.tick(), /遠端 ✗/);
+    assert.match(await rig.tick(), /遠端 未連/);
 });
 
 test('Remote Control: two files of this session with the same mtime are connected whichever the listing lists first', async () => {
@@ -985,7 +993,7 @@ test('Remote Control: two files of this session with the same mtime are connecte
         const rig = await remoteRig(files);
         rig.mtimes[a] = 10;
         rig.mtimes[b] = 10;
-        assert.match(await rig.tick(), /遠端 ✓/);
+        assert.match(await rig.tick(), /遠端 已連/);
     }
 });
 
@@ -1279,7 +1287,7 @@ test('the main row prices the main transcript with the sidechain left out', asyn
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50 · 遠端 不明'), String(row));
+    assert.ok(row && row.endsWith('主對話 · ? · ctx 100k · $0.50'), String(row));
 });
 
 test('the main transcript is found by agentsOf\'s one listing of projects/', async (t) => {
@@ -1337,7 +1345,7 @@ test('a main transcript that cannot be read again keeps the label it had and say
         await log.ticks[0].fn();
     }
     const row = await mainLine(hooks, $);
-    assert.ok(row && row.endsWith('ctx 100k · $0.50 · 遠端 不明'), String(row));
+    assert.ok(row && row.endsWith('ctx 100k · $0.50'), String(row));
     assert.equal(log.logs.filter((m) => /main transcript unreadable, .*EBUSY/.test(m)).length, 1, JSON.stringify(log.logs));
 });
 

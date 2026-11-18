@@ -73,13 +73,14 @@ test('a field with nothing to show is left out, and the ones left keep the order
     assert.deepEqual(seen, ['away', 'task', 'summary', 'todo', 'foot']);
 });
 
-test('the overview carries what the band carried: stage, gate seconds, away, ctx/5h/7d, model · effort, remote and the version', async () => {
+test('the overview carries what the band carried but Remote Control: stage, gate seconds, away, ctx/5h/7d, model · effort and the version', async () => {
     const m = await load();
     const rows = m.statusRows(full);
     assert.ok(text(rows, 'gate')[0].includes('82 秒'));
     assert.ok(text(rows, 'away')[0].includes('離開中 187 分'));
     const task = text(rows, 'task').join('\n');
-    assert.ok(task.includes('build') && task.includes('opus 5.5 · medium') && task.includes('遠端 ✓'), task);
+    // design §4: Remote Control is the Desktop ask row's chip (hooks/pane-svg.ts askSvg), not on the main row.
+    assert.ok(task.includes('build') && task.includes('opus 5.5 · medium') && !task.includes('遠端'), task);
     assert.deepEqual(text(rows, 'limits').map((t) => t.slice(1, 4)), ['ctx', '5h ', '7d ']);
     assert.ok(text(rows, 'foot').some((t) => t.includes('fankeel v0.234.0')));
 });

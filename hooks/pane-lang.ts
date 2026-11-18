@@ -137,8 +137,6 @@ const ZH = {
   'pend.remoteSay': '遠端{s}。按一下開 Remote Control',
   'pend.gateSay': '{w}，還 {n} 秒。打開 station 的關卡頁',
   // hooks/pane-svg.ts footSvg's short labels and what its two buttons say to a reader
-  'foot.model': '模型',
-  'foot.think': '思考',
   'foot.short': '監控站',
   'foot.stationSay': '打開監控站，看所有對話',
   'foot.idleLong': '監控站沒開 · 輸入 /fankeel',
@@ -274,8 +272,6 @@ const EN: Record<Word, string> = {
     'pend.off': 'off',
     'pend.remoteSay': 'Remote {s}. Press to open Remote Control',
     'pend.gateSay': '{w}, {n}s left. Open the gate page in the station',
-    'foot.model': 'model',
-    'foot.think': 'effort',
     'foot.short': 'Station',
     'foot.stationSay': 'Open the station to see every session',
     'foot.idleLong': 'No station · type /fankeel',

@@ -955,18 +955,12 @@ test('F12: limits draw ctx, 5h and 7d a row each on the overview and the termina
     for (const r of drawn(status(m, { limits, cols: 20 }), 'limits')) assert.ok(m.width(line(r)) <= 20, line(r));
 });
 
-test('F12: the main row ends in 遠端 ✓ in green while Remote Control is connected, 遠端 ✗ in grey when not, nothing when unknown', async () => {
+test('design §4: the main row carries no 遠端 — Remote Control is the overview ask row (hooks/pane-svg.ts askSvg)', async () => {
     const m = await load();
     const main = { model: 'opus 5.5', effort: 'medium', spend: null };
     const last = (over) => drawn(status(m, { main, cols: 60, ...over }), 'task').pop();
-    assert.equal(line(last({ remote: true })).slice(1), '主對話 · opus 5.5 · medium · 遠端 ✓');
-    assert.deepEqual(last({ remote: true }).segs.slice(-1), [{ text: '✓', color: m.CONNECTED, bold: true }]);
-    assert.equal(line(last({ remote: false })).slice(1), '主對話 · opus 5.5 · medium · 遠端 ✗');
-    assert.equal(line(last({})).slice(1), '主對話 · opus 5.5 · medium');
-    // design §4: null is a reading that failed — 不明, not 未連線.
-    assert.equal(line(last({ remote: null })).slice(1), '主對話 · opus 5.5 · medium · 遠端 不明');
-    assert.equal(line(last({ main: undefined, remote: null })).slice(1), '遠端 不明');
-    assert.equal(line(last({ main: undefined, remote: true })).slice(1), '遠端 ✓');
+    for (const remote of [true, false, null, undefined]) assert.equal(line(last({ remote })).slice(1), '主對話 · opus 5.5 · medium', String(remote));
+    for (const remote of [true, false, null]) assert.ok(!drawn(status(m, { main: undefined, remote, cols: 60 }), 'task').some((r) => line(r).includes('遠端')), String(remote));
 });
 
 test('F12: the overview is gate, clash, away, task, limits, summary, todo, spend, foot — the plan steps a count, the away one brief row, the spend one row', async () => {

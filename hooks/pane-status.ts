@@ -337,33 +337,21 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
   return rows
 }
 
-// F12: 遠端 ✓ in CONNECTED while Remote Control is connected, ✗ in grey when not; design §4: 不明 in grey where
-// the reading failed (null). Absent draws nothing.
-function remoteSegs(remote: boolean | null | undefined, lang?: Lang, lead = ' · '): Seg[] {
-  if (remote === undefined) return []
-  if (remote === null) return [dim(`${lead}${say(lang, 'band.remote')} ${say(lang, 'band.remoteUnknown')}`)]
-  return [dim(`${lead}${say(lang, 'band.remote')} `), remote ? { text: '✓', color: CONNECTED, bold: true } : dim('✗')]
-}
-
 // spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
-// in the label an agent row ends with (spendLabel), so the main session and its agents read alike; then, F12, 遠端.
-function mainRow(main: StatusInput['main'], inner: number, lang?: Lang, remote?: boolean | null): Row[] {
-  if (!main || (!main.model && !main.spend)) {
-    const alone = remoteSegs(remote, lang, '')
-    return alone.length ? [row('task', ...alone)] : []
-  }
-  const far = remoteSegs(remote, lang)
-  // The cells the remote mark keeps at the row's end; the main text fits in the rest.
-  const room = Math.max(4, inner - far.reduce((n, s) => n + width(s.text), 0))
+// in the label an agent row ends with (spendLabel), so the main session and its agents read alike. Remote Control is
+// not on it (design §4): a Client's overview draws it as the ask row's chip (hooks/pane-svg.ts askSvg).
+function mainRow(main: StatusInput['main'], inner: number, lang?: Lang): Row[] {
+  if (!main || (!main.model && !main.spend)) return []
+  const room = Math.max(4, inner)
   const m = say(lang, 'status.main')
   const model = main.model || '?'
   const tail = main.spend ? spendLabel(main.spend) : ''
   const full = `${m} · ${model}${main.effort ? ` · ${main.effort}` : ''}${tail}`
-  if (width(full) <= room) return [row('task', dim(full), ...far)]
+  if (width(full) <= room) return [row('task', dim(full))]
   // Short of room the effort goes, then the model name is cut; `ctx` and `$` in the tail stay. Only a tail wider than the row is itself cut.
   const bare = `${m} · ${model}${tail}`
   const text = width(bare) <= room ? bare : width(`${m} · …${tail}`) <= room ? `${m} · ${cut(model, room - width(`${m} · ${tail}`))}${tail}` : cut(bare, room)
-  return [row('task', { ...dim(text), title: full }, ...far)]
+  return [row('task', { ...dim(text), title: full })]
 }
 
 // `12m`, `3h`, or '' where `updated` does not parse.
@@ -771,7 +759,7 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview's spend row carries the main session's spend, and mockup-F12 shows each item once; at 41
   // columns the spend tail would also push the model and effort off the main row.
   const main = tab === 'overview' && input.main ? { ...input.main, spend: null } : input.main
-  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(main, inner, lang, input.remote))]]
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(main, inner, lang))]]
   // F12: an open gate, then the clash, then away, above the tab's list: what needs the user goes first.
   const gate = gateBlock(input.gateAt, inner, now, lang)
   if (gate.length) blocks.push(gate)
