@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: medium
 status: current
-last_verified: 2026-11-03
+last_verified: 2026-11-18
 source_of_truth: scripts/render.js, lib/shots.js, lib/layout.js
 ---
 
@@ -34,6 +34,13 @@ The brief also names design.md. Read its flow table — the table right after
 `## Use`, `| # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |`,
 rows `F1`, `F2`… — before any shot: it is what the Walkthrough walks. No
 design.md, or one with no flow table, is said on the top line too.
+
+Read design.md's `## Situation` too, before any shot: who opens the screen,
+in what situation, and its questions, one per line as `Q1. …`, `Q2. …`, most
+urgent first. No `## Situation`, or one with no `Q<n>` line, is said on the
+top line. You have no Write: your return is the whole of what you leave, and
+whoever dispatched you saves it — in design, the mockup agent, as
+mockup-review.md.
 
 Add `--layout` to every shot below. Every role's row of `index.json` then
 carries `layout`, and a single page writes `render.layout.json` beside its
@@ -119,6 +126,17 @@ are fixes naming their block. With no flow table, walk each role's most
 frequent task (the ask or `users.md` names it) the same way, numbered
 `F1`… in the order walked.
 
+## Situation
+
+For each `Q<n>` under design.md's `## Situation`, look at the first screen
+of the page the question is about, from its role's shot, without scrolling or
+opening anything, and write one line: `answer Q<n>: <data-block>` — the block
+where the answer is read at first glance — or `missing Q<n>` when no block on
+that first screen answers it. A `missing Q<n>` is a `stuck:` line: list it
+among the fixes as `stuck: Q<n> — missing: <the question>`, so
+`ledger.js --render` and `task.js stage --render` refuse it as they refuse a
+stuck walk.
+
 ## Return
 
 The first line is `disposition: recapture`, `disposition: fix` or
@@ -129,7 +147,7 @@ rows and its `render.layout.json`), or any probe finding; a mockup's own overflo
 listed as a note, never a reason for `fix` — or any walk ended in a `stuck:` line; `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Layout and probe
 findings decide it only as **Old and new** below says. Then the matrix as
-a markdown table, then the Walkthrough tables, one per flow, each followed by its `walk F<n>: ok` or `stuck:` line, then at most eight fixes, most
+a markdown table, then the Walkthrough tables, one per flow, each followed by its `walk F<n>: ok` or `stuck:` line, then the `answer Q<n>` and `missing Q<n>` lines, one per `## Situation` question, then at most eight fixes, most
 serious first, one line each naming its block and role, then one line
 `keep:` naming what a fix must not dilute, then `notes:`. No praise, no summary: every line
 you return stays in the parent's context for the rest of its session.

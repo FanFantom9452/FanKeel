@@ -97,3 +97,68 @@ test('the design stage rules ask for a confirmed ## Situation and a self-reviewe
     assert.match(rules, /Mockup first: one page at `design\.mockup`'s model, self-reviewed, /);
     assert.match(rules, /Read the fankeel-design skill on entry: user map, spec file, self-review\./);
 });
+
+const front = (rel) => {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    const out = {};
+    for (const line of m[1].split(/\r?\n/)) {
+        const kv = /^([\w-]+):\s*(.*)$/.exec(line);
+        if (kv) out[kv[1]] = kv[2];
+    }
+    return out;
+};
+const tools = (rel) => front(rel).tools.slice(1, -1).split(',').map((s) => s.trim());
+
+test('the mockup agent can dispatch, and still writes only with Edit and Write', () => {
+    const list = tools('agents/fankeel-mockup.md');
+    assert.ok(list.includes('Agent'));
+    assert.ok(list.includes('Edit') && list.includes('Write') && list.includes('Skill'));
+    assert.equal(front('agents/fankeel-mockup.md').model, 'opus');
+});
+
+test('the mockup agent dispatches the render reviewer and one reviewer per module, saves the render review, fixes once', () => {
+    const text = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-mockup.md'), 'utf8');
+    const sec = text.split('\n## Review it yourself\n')[1];
+    assert.ok(sec, 'agents/fankeel-mockup.md has a ## Review it yourself section');
+    const body = sec.split('\n## ')[0].replace(/\s+/g, ' ');
+    assert.ok(body.includes('one `fankeel:fankeel-render-reviewer`'));
+    assert.ok(body.includes('one `fankeel:fankeel-reviewer` per rule module'));
+    assert.ok(body.includes('in one response'));
+    assert.ok(body.includes('it has no Write'));
+    assert.ok(body.includes('`answer Q<n>: <data-block>` or `missing Q<n>`'));
+    assert.ok(body.includes('once, and dispatch no second review'));
+    assert.ok(body.includes('A tuning request dispatches no review'));
+    assert.ok(body.includes('`rework` is not yours to fix'));
+    const at = text.indexOf('\n## Review it yourself\n');
+    assert.ok(at > text.indexOf('\n## Check it served\n') && at < text.indexOf('\n## Return\n'));
+});
+
+test('the mockup agent returns the reviews\' conclusions, not their working', () => {
+    const text = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-mockup.md'), 'utf8');
+    const ret = text.split('\n## Return\n')[1].replace(/\s+/g, ' ');
+    assert.ok(ret.includes('`quality: <ship|polish|rework> — <the saved review\'s path>`'));
+    assert.ok(ret.includes('each `missing Q<n>`'));
+    assert.ok(ret.includes('never a shot, a matrix or a walk table'));
+});
+
+test('the render reviewer answers each ## Situation question, and a missing one is a stuck: line', () => {
+    const text = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-render-reviewer.md'), 'utf8');
+    const sec = text.split('\n## Situation\n')[1];
+    assert.ok(sec, 'agents/fankeel-render-reviewer.md has a ## Situation section');
+    const body = sec.split('\n## ')[0].replace(/\s+/g, ' ');
+    assert.ok(body.includes('`answer Q<n>: <data-block>`'));
+    assert.ok(body.includes('`missing Q<n>`'));
+    assert.ok(body.includes('`stuck: Q<n> — missing: <the question>`'));
+    const ret = text.split('\n## Return\n')[1].replace(/\s+/g, ' ');
+    assert.ok(ret.includes('`answer Q<n>` and `missing Q<n>` lines'));
+    const list = tools('agents/fankeel-render-reviewer.md');
+    for (const banned of ['Edit', 'Write', 'NotebookEdit']) assert.ok(!list.includes(banned), banned);
+    const input = text.split('\n## Input\n')[1].split('\n## ')[0].replace(/\s+/g, ' ');
+    assert.ok(input.includes('whoever dispatched you saves it'));
+});
+
+test('a stuck: Q<n> line is read by the existing stuck: reader', () => {
+    const { stuckLines } = require('../lib/shots.js');
+    const got = stuckLines('disposition: fix\n- stuck: Q2 — missing: 額度今天夠不夠？\n');
+    assert.equal(got.length, 1);
+});

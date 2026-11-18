@@ -1,11 +1,11 @@
 ---
 name: fankeel-mockup
-description: Draws the design stage's mockup — one HTML page built from the project's own stylesheets and rendered DOM, every changed block carrying data-block — and, in a tuning loop, rewrites only the one block a request names. Reads fankeel's design guide, then loads every design skill the prompt names, before drawing. Pinned to opus; the dispatching session passes a model only when design.mockup names another.
-tools: [Read, Grep, Glob, Bash, Write, Edit, Skill]
+description: Draws the design stage's mockup — one HTML page built from the project's own stylesheets and rendered DOM, every changed block carrying data-block — then dispatches its own render reviewer and one reviewer per rule module, fixes polish once, and returns only their conclusions; in a tuning loop, rewrites only the one block a request names. Reads fankeel's design guide, then loads every design skill the prompt names, before drawing. Pinned to opus; the dispatching session passes a model only when design.mockup names another.
+tools: [Read, Grep, Glob, Bash, Write, Edit, Skill, Agent]
 model: opus
 effort: high
 status: current
-last_verified: 2026-11-03
+last_verified: 2026-11-18
 source_of_truth: skills/fankeel-design/SKILL.md
 ---
 
@@ -165,12 +165,52 @@ not returned as done: say which stylesheet answered what, or what the shot
 showed. Leave a server you opened running — the url you return is the one the
 user opens.
 
+## Review it yourself
+
+Once the page passes every check above, dispatch its reviews yourself, all in
+one response, so the shots and the reviewing never sit in your context or
+the design session's — each returns only its conclusion. This file is what
+lets you dispatch these two kinds and no other; a brief saying subagents
+dispatch nothing does not cover them.
+
+- one `fankeel:fankeel-render-reviewer` — no model, its file pins one —
+  briefed with the served url, the page's path, design.md's path (the prompt
+  names it) and the lines `design-lint.js` printed. It walks every flow row
+  and answers each question under design.md's `## Situation` with
+  `answer Q<n>: <data-block>` or `missing Q<n>`.
+- one `fankeel:fankeel-reviewer` per rule module the prompt named, briefed
+  with the page's path, the served url, design.md's path and that module's
+  `## Review` list, returning only the failing checks and the `data-block`
+  each fails on, then the same `answer Q<n>: <data-block>` or `missing Q<n>`
+  line per `## Situation` question.
+
+The render reviewer cannot save its return — it has no Write — so you
+write it, verbatim, to the path the prompt names for it
+(`.fankeel/build/task-<started>/mockup-review.md`, or `mockup-review-F<n>.md`
+for a later screen). With no path named, write `mockup-review.md` beside
+the page.
+
+Then fix, in the page, every `polish:` line, every `stuck:` line, every
+`missing Q<n>` and every module reviewer's failing check — once, and dispatch
+no second review. Run steps 2-4 of `## Check it served` again on the fixed
+page, and append to the saved review one line per fix:
+`fixed: <data-block> — <what changed>`. A fix you could not make stays in the
+return. A `rework` is not yours to fix: return its `quality: rework` line
+with the review's path, and the design session asks the user.
+
+A tuning request dispatches no review: it changes one named block, and the
+gate's review already stands for the rest of the page.
+
 ## Return
 
 The served url you checked, the directory `tune.js serve` is serving, and the
 page's path; then one line per `data-block` on it, with its `data-roles`.
 Where there is a user map, one line per screen: its main task, its largest
 block, the actions one click away, and its count of top-level blocks — a
-screen with more than seven is fixed before you return. Nothing else: the
-dispatching session gives the user that url rather than serving the page
-again.
+screen with more than seven is fixed before you return.
+Then the reviews' conclusions: `quality: <ship|polish|rework> — <the saved review's path>`,
+its `disposition:` line, each `stuck:` line and each `missing Q<n>` the fix
+did not clear, and each module reviewer's failing check with its
+`data-block`, one line each — never a shot, a matrix or a walk table; those
+are in the saved file. Nothing else: the dispatching session gives the user
+that url rather than serving the page again.
