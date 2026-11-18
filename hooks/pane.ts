@@ -647,6 +647,7 @@ async function pressed($: EngineInterface, state: State, act: Act): Promise<void
   }
   if (act.press === 'tab') state.tab = act.tab
   else if (act.press === 'agent') state.collapsed = state.collapsed.includes(act.id) ? state.collapsed.filter((id) => id !== act.id) : [...state.collapsed, act.id]
+  else if (act.press === 'spend') state.spendSel = act.cat === null || act.cat === state.spendSel ? null : act.cat
   else state.folded[act.fold] = !state.folded[act.fold]
   $.ui.invalidate('ui.render')
 }
@@ -819,11 +820,16 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const remote = await remoteOf($, entry, id, cache, logged)
   const { nodes: agents, spent } = await agentsOf($, entry, id, found.root, cache, logged)
   const { spend: main, calls } = await mainOf($, id, cache, logged)
-  const spend = calls ? spendCats(main, spent, calls) : null
+  // The agents' titles by id, so the spend tab's list can name who spent what (hooks/pane-agents.ts spendWho).
+  const titles = new Map<string, string>()
+  const titleAll = (list: AgentNode[]): void => list.forEach((a) => { titles.set(a.id, a.title || a.type || a.id); titleAll(a.kids) })
+  titleAll(agents)
+  const spend = calls ? spendCats(main, spent, calls, titles) : null
   const station = await stationOf($, entry, logged)
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
   const pkey = await pkeyOf($, found.root, entry)
-  const todos = station ? await todosOf($, pkey, cache, logged) : []
+  // F1: the Pane counts the TODO entries whether or not a station is up; with none their counts are words.
+  const todos = await todosOf($, pkey, cache, logged)
   let model: string | null = null
   try {
     const m = await $.session.model()
@@ -913,6 +919,8 @@ type State = {
   // the presses, so an earlier press's timer coming due during a later one leaves it alone. Memory only.
   opening: number
   openSeq: number
+  // The spend category whose list is open on the spend tab (hooks/pane-svg.ts spendSvg sel); null is none.
+  spendSel: string | null
 }
 
 // The hover or the press a hit layer posted, kept as the Mark the drawing is handed: a redraw only when it moved to
@@ -986,6 +994,7 @@ export const register: Register = (on) => {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
+    spendSel: null,
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1147,7 +1156,7 @@ export const register: Register = (on) => {
         const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark, tabCounts(input)) : null
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
         const gate = seen.pending ? { until: seen.pending.until, at: seen.pending.at ?? now } : null
-        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits }).flatMap((part) => {
+        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits, spendSel: state.spendSel }).flatMap((part) => {
           if ('rows' in part) return part.rows.map(line)
           if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
           return [h(Svg, { source: part.source, alt: part.alt })]

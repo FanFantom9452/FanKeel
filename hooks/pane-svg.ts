@@ -3,12 +3,12 @@
 // docs/90-agent/plans/2026-10-14-pane-svg-design.md is the design; the overview that took in the band's fields
 // (2026-11-17, F12) is .fankeel/build/2026-11-17-station-v2/mockup-F12.html.
 
-import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS } from './pane-status.ts'
-import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold } from './pane-status.ts'
+import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES } from './pane-status.ts'
+import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold, TodoEntry } from './pane-status.ts'
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { KEEP_MS } from './pane-shell.ts'
-import type { AgentNode, SpendCat, SpendCats } from './pane-agents.ts'
+import type { AgentNode, SpendCat, SpendCats, SpendWho } from './pane-agents.ts'
 import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
 
@@ -186,7 +186,7 @@ const paneW = (cols: number): number => cols * CELL_PX
 export const ROW_PX = 16
 
 // What a press on a drawn target does (hooks/pane.ts ui.message): the presses a Seg carries, and a tab.
-export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string }
+export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null }
 // A target in its drawing's px, what a reader calls it, and the key that presses it where it has one.
 export type Hit = { x: number; y: number; w: number; h: number; act: Act; name: string; key?: string }
 
@@ -221,6 +221,7 @@ const ICON: Record<string, string> = {
   bg: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   remote: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
   wf: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 }
 const icon = (k: string, x: number, y: number, ink: string, size = 14): string =>
   `<g transform="translate(${r1(x)} ${r1(y)}) scale(${Math.round((size / 24) * 1000) / 1000})" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g>`
@@ -550,69 +551,179 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { sour
   return { source: svgDoc(W, rowsOf(y - GAP) * ROW_PX, b), hits }
 }
 
-// The four spend categories hooks/pane-agents.ts spendCats counts, in the order of their cards, each with its icon and colour.
-const SPEND_KEYS = [['main', 'main'], ['foreground', 'agents'], ['background', 'bg'], ['workflow', 'wf']] as const
+// The donut (gen-pane-foot-todo.js DN_*, the approved mockup): gateSvg's ring — a DIM track, then each part one dash
+// (stroke-dasharray "length circumference") on the same circle, turned to its start with rotate(-90 + start), 2px of
+// track between parts, none shorter than 3px. Each part sweeps in after the one before, its start and end read off
+// an ease-out curve, DN_MS in all. The sweep is only the <style>: at rest every arc is drawn whole, so an Svg that
+// does not animate, or drops the style, shows the static ring, and prefers-reduced-motion draws it at rest.
+// SWEEP false leaves the style out (verify sets it if Claude Desktop's Pane draws the sweep badly).
+export const SWEEP = true
+const DN_R = 34, DN_SW = 11, DN_CX = 40, DN_CY = 48, DN_MS = 800, DN_X0 = 96, DN_TOP = 24, DN_ROW = 18, DN_H = 96
+const DN_CSS = '<style>.dn-arc { stroke-dashoffset: 0; animation: dn-sweep var(--t) linear var(--d) both; } @keyframes dn-sweep { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } } @media (prefers-reduced-motion: reduce) { .dn-arc { animation: none; } }</style>'
+const dnT = (p: number): number => 1 - Math.cbrt(1 - Math.min(1, Math.max(0, p)))
+const dnTrack = (): string => `<circle cx="${DN_CX}" cy="${DN_CY}" r="${DN_R}" stroke-width="${DN_SW}" fill="none" stroke="${DIM}"/>`
+// The arcs of `parts` ([key, value > 0, ink]) by key.
+function dnArcs(parts: [string, number, string][]): Record<string, string> {
+  const C = 2 * Math.PI * DN_R
+  const total = parts.reduce((s, [, v]) => s + v, 0)
+  const gap = parts.length > 1 ? 2 : 0
+  const avail = C - gap * parts.length
+  const ls = parts.map(([, v]) => Math.max(3, (avail * v) / total))
+  ls[ls.indexOf(Math.max(...ls))] -= ls.reduce((s, v) => s + v, 0) - avail
+  const out: Record<string, string> = {}
+  let at = gap / 2
+  parts.forEach(([k, , ink], i) => {
+    const L = r1(ls[i])
+    const t0 = Math.round(DN_MS * dnT(at / C))
+    const t1 = Math.round(DN_MS * dnT((at + ls[i]) / C))
+    out[k] = `<circle cx="${DN_CX}" cy="${DN_CY}" r="${DN_R}" stroke-width="${DN_SW}" fill="none" stroke="${ink}" class="dn-arc" stroke-dasharray="${L} ${r1(C)}" transform="rotate(${r1(-90 + (360 * at) / C)} ${DN_CX} ${DN_CY})" style="--len: ${L}; --d: ${t0}ms; --t: ${Math.max(60, t1 - t0)}ms"/>`
+    at += ls[i] + gap
+  })
+  return out
+}
+// The ring's centre, titled `say`: one figure with a small word under it, or (`over`) the word over a smaller figure.
+function dnCentre(big: string, small: string, say: string, over = false): string {
+  const fig = (y: number, size: number): string => `<text x="${DN_CX}" y="${y}" fill="${LIT}" font-size="${size}" font-weight="700" text-anchor="middle">${esc(big)}</text>`
+  const inner = over ? text(DN_CX, DN_CY - 6, small, { anchor: 'middle' }) + fig(DN_CY + 11, 13) : fig(DN_CY + 3, 16) + (small ? text(DN_CX, DN_CY + 19, small, { anchor: 'middle' }) : '')
+  return `<g><title>${esc(say)}</title>${inner}</g>`
+}
+// A legend row's colour square, or a dashed one where it has nothing.
+const dnSq = (y: number, ink: string): string => sq(DN_X0, y + 5, ink)
+const dnNone = (y: number): string => `<rect x="${DN_X0 + 0.5}" y="${y + 5.5}" width="7" height="7" rx="1.5" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="2 2"/>`
+// A legend row's tint where it is pressed or picked.
+const dnTint = (y: number, W: number, op: number): string => `<rect x="${DN_X0 - 4}" y="${y}" width="${W - DN_X0 + 4}" height="${DN_ROW}" rx="4" fill="${WHERE}" fill-opacity="${op}"/>`
+// The block's head: its name bold at DN_X0 and its aside at the right end where both fit.
+function dnHead(name: string, aside: string, W: number): string {
+  return text(DN_X0, 14, name, { fill: LIT, bold: true }) + (DN_X0 + px(name) + 16 + px(aside) <= W ? text(W, 14, aside, { anchor: 'end' }) : '')
+}
+const dnDoc = (W: number, h: number, b: string): string => svgDoc(W, rowsOf(h) * ROW_PX, (SWEEP ? DN_CSS : '') + b)
+
+// The four TODO states' inks: ready DONE, decision GUARD, blocked FLAG, watch a blue apart from all three.
+const TODO_INK: Record<string, string> = { ready: DONE, decision: GUARD, blocked: FLAG, watch: '#5f87af' }
+// The TODO block (F1): a donut of the four states' counts, the total and 條 in its centre, a legend row a state — its
+// colour, its name, its count in 條. Station up, a state with entries is a press opening that state's group in the
+// station's TODO panel, a › at its row's end; station off, the same rows and one grey line under them. A state with
+// none is a dashed square and no arc. No entries: the grey track, 0 in the centre and one line beside it.
+export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols: number, lang?: Lang, mark?: Mark): { source: string; alt: string; hits: Hit[] } {
+  const W = paneW(cols)
+  const n = (k: string): number => todos.filter((t) => t.state === k).length
+  const total = TODO_STATES.reduce((s, [k]) => s + n(k), 0)
+  const word = say(lang, 'todos.word')
+  const hits: Hit[] = []
+  let b = dnTrack() + dnHead('TODO', say(lang, 'todos.aside'), W)
+  if (!total) {
+    const none = `${todoCount(0, lang)} · ${say(lang, 'todos.none')}`
+    b += dnCentre('0', word, `TODO ${none}`) + text(DN_X0, DN_TOP + 13, fitPx(none, W - DN_X0))
+    return { source: dnDoc(W, DN_H, b), alt: `TODO ${none}`, hits }
+  }
+  const arcs = dnArcs(TODO_STATES.filter(([k]) => n(k) > 0).map(([k]): [string, number, string] => [k, n(k), TODO_INK[k]]))
+  b += dnCentre(total.toLocaleString('en-US'), word, `TODO ${todoCount(total, lang)}`)
+  const said: string[] = []
+  TODO_STATES.forEach(([k, w], i) => {
+    const y = DN_TOP + i * DN_ROW
+    const v = n(k)
+    const press = station && v > 0
+    const state = press ? stateOf(mark, 'todo', hits.length) : null
+    const name = say(lang, w)
+    const count = todoCount(v, lang)
+    let c = (arcs[k] ?? '') + (state ? dnTint(y, W, tintOf(state, 0)) : '')
+    c += v ? dnSq(y, TODO_INK[k]) : dnNone(y)
+    c += text(DN_X0 + 14, y + 13, name, { fill: v ? LIT : WHERE })
+    c += `<text x="${r1(press ? W - 16 : W)}" y="${y + 13}" text-anchor="end"><tspan fill="${v ? LIT : WHERE}" font-weight="700" font-size="13">${v.toLocaleString('en-US')}</tspan><tspan fill="${WHERE}">${word ? ` ${esc(word)}` : ''}</tspan></text>`
+    if (press) c += icon('go', W - 12, y + 3, state ? LIT : WHERE, 12)
+    b += `<g><title>${esc(`${name} ${count}`)}</title>${c}</g>`
+    said.push(`${name} ${count}`)
+    if (press) hits.push({ x: DN_X0 - 4, y, w: W - DN_X0 + 4, h: DN_ROW, act: { press: 'station', to: `#/p/${encodeURIComponent(pkey)}/todo/${encodeURIComponent(`state:${k}`)}` }, name: say(lang, 'todos.open', { w: name, n: count }) })
+  })
+  let h = DN_H
+  if (!station) {
+    b += text(DN_X0, h + 14, fitPx(say(lang, 'todos.hint'), W - DN_X0))
+    h += 20
+  }
+  return { source: dnDoc(W, h, b), alt: `TODO ${todoCount(total, lang)}：${said.join('、')}`, hits }
+}
+
+// The four spend categories hooks/pane-agents.ts spendCats counts, in their legend's order, each with its colour.
+const SPEND_KEYS = [['main'], ['foreground'], ['background'], ['workflow']] as const
 const SPEND_INK: Record<string, string> = { main: RAMP.land, foreground: OUT, background: RAMP.audit, workflow: RAMP.design }
 const usd = (v: number): string => `$${v.toFixed(2)}`
 // A $0 total has no shares (hooks/pane-agents.ts spendCats share: null): a dash, never `null%`.
 const pct = (v: SpendCat | null): string => (v && v.share !== null ? `${v.share}%` : '—')
 
-// What each category spent, as one bar of their shares, then four cards two to a row: the share, the dollars and
-// how often it reported back. A category with nothing priced is a dashed card that says it has no data, never a 0.
-// `head` is the head's count: the total, `known` before it while a category has no data.
-export function spendSvg(cats: SpendCats, cols: number, lang?: Lang): { source: string; alt: string; head: string } {
+// The spend block: the same donut by category, the total in the centre — 已知 over it while a category has no
+// priced source — and a legend row a category: its colour, name, dollars and share (dropped where the row has no
+// room for it). A category with nothing priced is a dashed square and 尚無資料, never $0. With `pick` (the spend
+// tab, a Client) each known category is a press; picked (`sel`), the other rows dim and a list opens under the ring
+// — who that category's dollars went to (`cats.who`, hooks/pane-agents.ts spendWho), largest first, each with its
+// share and a bar of it — with a × that Esc presses too. `head` is the spend head's count: the dollars as the rows
+// print them, added up. The alt keeps the old words, `<name> <share> <dollars>` a category.
+export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?: boolean; sel?: string | null; mark?: Mark } = {}): { source: string; alt: string; head: string; hits: Hit[] } {
   const W = paneW(cols)
-  const X0 = 3
-  const BW = W - 2 * X0
-  const GAP = 6
-  const PADX = 10
-  let b = ''
+  const hits: Hit[] = []
   const known = SPEND_KEYS.filter(([k]) => cats[k] !== null)
-  const live = known.filter(([k]) => (cats[k] as SpendCat).usd > 0)
-  const avail = BW - 2 * (live.length - 1)
-  const ws = live.map(([k]) => Math.max(2, (avail * (cats[k] as SpendCat).usd) / (cats.total || 1)))
-  if (ws.length) ws[ws.indexOf(Math.max(...ws))] -= ws.reduce((n, v) => n + v, 0) - avail
-  let bx = X0
-  live.forEach(([k], i) => {
-    b += `<rect x="${r1(bx)}" y="4" width="${r1(ws[i])}" height="8" rx="1" fill="${SPEND_INK[k]}"/>`
-    bx += ws[i] + 2
-  })
-  let y = 22
-  const half = (BW - GAP) / 2
-  const room = half - 2 * PADX
-  // A name too long for its card breaks before its `(English)`.
-  const split = (s: string): string[] => (px(s) <= room || !s.includes('(') ? [fitPx(s, room)] : [s.slice(0, s.indexOf('(')), s.slice(s.indexOf('('))])
-  const said: string[] = []
-  const reportsIn = (cats.background?.reports ?? 0) + (cats.workflow?.reports ?? 0)
-  for (let r = 0; r < 2; r++) {
-    const row = SPEND_KEYS.slice(r * 2, r * 2 + 2).map(([k, ic]) => {
-      const v = cats[k]
-      const lines = split(say(lang, `spend.${k}` as Word)).map((t) => ({ t, fill: v ? WHERE : TODO }))
-      lines.push(v ? { t: k === 'main' ? say(lang, 'spend.repIn', { n: reportsIn }) : say(lang, 'spend.rep', { n: v.reports }), fill: WHERE } : { t: say(lang, 'spend.none'), fill: TODO })
-      return { k, ic, v, lines }
-    })
-    const rh = 30 + Math.max(...row.map((c) => c.lines.length)) * 18 + 6
-    row.forEach((c, j) => {
-      const x = X0 + j * (half + GAP)
-      const ink = c.v ? SPEND_INK[c.k] : LINE
-      b += c.v
-        ? `<rect x="${r1(x)}" y="${y}" width="${r1(half)}" height="${rh}" rx="3" fill="${WHERE}" fill-opacity="0.12"/><rect x="${r1(x)}" y="${y + 6}" width="3" height="${rh - 12}" fill="${ink}"/>`
-        : `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${r1(half - 1)}" height="${rh - 1}" rx="3" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"/>`
-      b += icon(c.ic, x + PADX, y + 10, ink)
-      b += `<text x="${r1(x + PADX + 22)}" y="${y + 26}" fill="${c.v ? WHERE : TODO}" font-size="20" font-weight="700">${pct(c.v)}</text>`
-      if (c.v) b += `<text x="${r1(x + half - PADX)}" y="${y + 24}" fill="${WHERE}" font-size="13" font-weight="700" text-anchor="end">${usd(c.v.usd)}</text>`
-      c.lines.forEach((l, li) => {
-        b += text(x + PADX, y + 46 + li * 18, l.t, { fill: l.fill })
-      })
-      said.push(c.v ? `${say(lang, `spend.${c.k}` as Word)} ${pct(c.v)} ${usd(c.v.usd)}，${c.lines[c.lines.length - 1].t}` : `${say(lang, `spend.${c.k}` as Word)}：${say(lang, 'spend.none')}`)
-    })
-    y += rh + GAP
-  }
-  // The head's total is the cards' dollars added up as drawn, so $0.50 and $0.33 head $0.83, never the unrounded $0.84.
-  // The cents come from usd()'s own toFixed: Math.round(0.015 * 100) is 2 where the card prints $0.01.
+  // usd()'s own toFixed gives the cents: Math.round(0.015 * 100) is 2 where the row prints $0.01.
   const shown = known.reduce((n, [k]) => n + Math.round(Number((cats[k] as SpendCat).usd.toFixed(2)) * 100), 0) / 100
-  const head = known.length < SPEND_KEYS.length ? say(lang, 'spend.known', { t: usd(shown) }) : usd(shown)
-  return { source: svgDoc(W, y - GAP, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head }
+  const partial = known.length < SPEND_KEYS.length
+  const head = partial ? say(lang, 'spend.known', { t: usd(shown) }) : usd(shown)
+  const sel = o.sel && SPEND_KEYS.some(([k]) => k === o.sel && cats[k] !== null) ? (o.sel as keyof SpendWho) : null
+  let b = dnTrack() + dnHead(say(lang, 'spend.head'), say(lang, 'spend.aside'), W)
+  const live = known.filter(([k]) => (cats[k] as SpendCat).usd > 0)
+  const arcs = live.length ? dnArcs(live.map(([k]): [string, number, string] => [k, (cats[k] as SpendCat).usd, SPEND_INK[k]])) : {}
+  const money = shown >= 1000 ? `$${Math.round(shown).toLocaleString('en-US')}` : usd(shown)
+  b += known.length ? dnCentre(money, partial ? say(lang, 'spend.known', { t: '' }).trim() : '', `${say(lang, 'spend.head')} ${head}`, partial) : dnCentre('—', '', say(lang, 'spend.head'))
+  const word = (k: string): string => say(lang, `spend.${k}` as Word)
+  const wide = Math.max(...SPEND_KEYS.map(([k]) => 14 + px(word(k)) + 8 + (cats[k] ? px(usd((cats[k] as SpendCat).usd), 13) : px(say(lang, 'spend.none')))))
+  const shareCol = wide + 8 + px('100%') <= W - DN_X0
+  const said: string[] = []
+  SPEND_KEYS.forEach(([k], i) => {
+    const y = DN_TOP + i * DN_ROW
+    const v = cats[k]
+    const line = v ? `${word(k)} ${pct(v)} ${usd(v.usd)}` : `${word(k)}：${say(lang, 'spend.none')}`
+    const pick = !!o.pick && !!v
+    const state = pick ? stateOf(o.mark, 'spend', hits.length) : null
+    let c = (arcs[k] ?? '') + (state || sel === k ? dnTint(y, W, tintOf(state, 0.12)) : '')
+    c += v && v.usd > 0 ? dnSq(y, SPEND_INK[k]) : dnNone(y)
+    c += text(DN_X0 + 14, y + 13, word(k), { fill: v ? LIT : WHERE })
+    if (v) {
+      c += `<text x="${r1(shareCol ? W - px('100%') - 8 : W)}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(v.usd)}</text>`
+      if (shareCol) c += text(W, y + 13, pct(v), { anchor: 'end' })
+    } else c += text(W, y + 13, say(lang, 'spend.none'), { anchor: 'end', fill: TODO })
+    b += `<g${sel && sel !== k ? ' opacity="0.35"' : ''}><title>${esc(line)}</title>${c}</g>`
+    said.push(line)
+    if (pick) hits.push({ x: DN_X0 - 4, y, w: W - DN_X0 + 4, h: DN_ROW, act: { press: 'spend', cat: k }, name: line })
+  })
+  let h = DN_H
+  if (o.pick && known.length && !sel) {
+    b += text(0, 112, fitPx(say(lang, 'spend.pick'), W))
+    h = 118
+  } else if (sel) {
+    // The list: a head with the category's dollars and share and a ×, then a 28px row a payer.
+    let y = 104
+    const rows = (cats.who?.[sel] ?? []).slice().sort((x, z) => z.usd - x.usd)
+    const sum = rows.reduce((n, r) => n + r.usd, 0)
+    b += text(0, y + 14, word(sel), { fill: LIT, bold: true })
+    if (rows.length) b += text(W - 28, y + 14, `${usd(sum)} · ${pct(cats[sel])}`, { anchor: 'end' })
+    const xs = stateOf(o.mark, 'spend', hits.length)
+    b += `<rect x="${W - 20}" y="${y + 1}" width="18" height="18" rx="4" fill="${WHERE}" fill-opacity="${tintOf(xs, 0)}" stroke="${edgeOf(xs, LINE)}" stroke-width="1"/>` + icon('x', W - 17, y + 4, xs ? LIT : WHERE, 12)
+    hits.push({ x: W - 22, y, w: 22, h: 22, act: { press: 'spend', cat: null }, name: say(lang, 'spend.close', { w: word(sel) }), key: 'Escape' })
+    y += 28
+    if (!rows.length) {
+      b += text(0, y + 13, say(lang, 'spend.nobody'))
+      y += 24
+    }
+    const barW = W - 64
+    for (const r of rows) {
+      const p = sum > 0 ? (r.usd / sum) * 100 : 0
+      const title = r.title || say(lang, 'spend.main')
+      b += text(0, y + 13, fitPx(title, barW - px('100%') - 8), { fill: LIT, title })
+      b += text(barW, y + 13, p < 1 ? '<1%' : `${Math.round(p)}%`, { anchor: 'end' })
+      b += `<text x="${W}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(r.usd)}</text>`
+      b += `<rect x="0" y="${y + 18}" width="${barW}" height="4" rx="1" fill="${DIM}"/><rect x="0" y="${y + 18}" width="${r1(Math.max(2, (barW * p) / 100))}" height="4" rx="1" fill="${SPEND_INK[sel]}"/>`
+      y += 28
+    }
+    h = y
+  }
+  return { source: dnDoc(W, h, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
 }
 
 // Effort as five steps of a strength bar, low to max; an effort off the scale lights none.
@@ -836,7 +947,7 @@ export type Part = { rows: Row[] } | { source: string; alt: string; isInteractiv
 // more.mark (hooks/pane.ts) draws the target under the pointer and the one held down; absent, none is.
 // more.gate is the pending file's until and at (hooks/pane.ts), more.context and more.limits the engine's own
 // readings: the overview's gate row and meters are drawn from them, the rows statusRows drew being their alt.
-export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[] } = {}): Part[] {
+export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[]; spendSel?: string | null } = {}): Part[] {
   const parts: Part[] = []
   const { entry, now, cols, lang } = input
   const client = !!more.client
@@ -926,9 +1037,9 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
         keep(open)
         continue
       }
-      const s = spendSvg(cats, cols, lang)
+      const s = spendSvg(cats, cols, lang, { pick: client, sel: more.spendSel ?? null, mark: more.mark })
       if (open === body) spendTop(s.head)
-      parts.push({ source: s.source, alt: s.alt })
+      parts.push(s.hits.length ? { source: s.source, alt: s.alt, id: 'spend', cells: tall(s.source), hits: s.hits } : { source: s.source, alt: s.alt })
       continue
     }
     if (!spent && cats && spendBefore.includes(name)) {
@@ -940,6 +1051,12 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     }
     if (!entry) {
       foot(body)
+      continue
+    }
+    // F1: the TODO block is the donut whole, its fold head included; its states carry their own presses.
+    if (name === 'todo' && client) {
+      const t = todoSvg(input.todos ?? [], input.pkey ?? '', !!input.station, cols, lang, more.mark)
+      draw(t.source, body, t.hits.length ? { id: 'todo', cells: tall(t.source), hits: t.hits } : {})
       continue
     }
     const rest = head(body[0], true) ? body.slice(1) : body

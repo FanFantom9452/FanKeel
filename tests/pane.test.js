@@ -1471,7 +1471,7 @@ test('a press on a TODO count says 開啟中… on the station Button like the s
     assert.equal((await draw()).find((b) => b.props.key === 'station').props.label, '開啟 station');
 });
 
-test('the TODO entries are the entry\'s project\'s, keyed root/project, and with no station there is no TODO block', async () => {
+test('the TODO entries are the entry\'s project\'s, keyed root/project, and with no station the TODO block is grey counts with no Button', async () => {
     const hooks = await wired();
     const { $, log, store } = todoRig([['r-1', 'ready', 'in the app']], { project: 'app' });
     const ran = [];
@@ -1483,7 +1483,7 @@ test('the TODO entries are the entry\'s project\'s, keyed root/project, and with
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent(ROOT + '/app') + '/todo/state%3Aready']]);
     delete store['C:/cfg/fankeel/serve.json'];
     await log.ticks[0].fn();
-    assert.deepEqual((await draw()).map((b) => b.props.key), ['fold-task', 'fold-route', 'lang']);
+    assert.deepEqual((await draw()).map((b) => b.props.key), ['fold-task', 'fold-route', 'fold-todo', 'lang']);
 });
 
 // lib/station.js pkeyOf: a project the registry's list names is keyed by where the list puts it, not by root/<name>.

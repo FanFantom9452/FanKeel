@@ -644,12 +644,11 @@ test('borders are 3:1 and grey words 4.5:1 on the dark and the light Pane ground
     for (const fill of ['#8a8a8a', '#a8a8a8', '#767676']) assert.ok(contrast('#000000', fill) >= 4.5, fill);
     const THEME = '@media (prefers-color-scheme: light) { [fill="#8a8a8a"]:not(.solid) { fill: #616161; }';
     for (const s of [tabsSvg('overview', 41).source, routeSvg(entry, NOW, 41), limitsSvg(context, limits, NOW, 41)]) assert.ok(s.includes(THEME));
-    // The empty ("No data") spend card: a LINE dashed border, and its #878787 words 4.63:1 on dark, 3.41:1 on light,
+    // The empty ("No data") spend row: a LINE dashed square, and its #878787 words 4.63:1 on dark, 3.41:1 on light,
     // so the style darkens them to #616161 (5.88:1) there.
     const empty = spendSvg({ main: { usd: 0.5, share: 100, reports: 0 }, foreground: null, background: null, workflow: null, total: 0.5 }, 41).source;
-    assert.match(empty, /fill="none" stroke="#7a7a7a" stroke-width="1" stroke-dasharray="3 3"\/>/);
-    assert.ok(!empty.includes('#585858'), 'the empty card keeps a DIM border or icon');
-    assert.match(empty, /fill="#878787" font-size="20" font-weight="700">/);
+    assert.match(empty, /fill="none" stroke="#7a7a7a" stroke-width="1" stroke-dasharray="2 2"\/>/);
+    assert.match(empty, /fill="#878787"[^>]*>尚無資料</);
     assert.ok(contrast('#878787', DARK) >= 4.5);
     assert.ok(contrast('#878787', LIGHT) < 4.5);
     assert.ok(empty.includes('[fill="#878787"] { fill: #616161; }'));
