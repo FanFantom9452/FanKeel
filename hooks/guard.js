@@ -146,7 +146,7 @@ function main(raw) {
                 + 'to be written.');
             return;
         }
-        const gitReason = payload.agent_id ? brainGitReason(payload.agent_type, command) : null;
+        const gitReason = payload.agent_id ? brainGitReason(payload.agent_type, command, payload.cwd) : null;
         if (gitReason) {
             refuse(gitReason);
             return;

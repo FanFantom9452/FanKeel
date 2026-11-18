@@ -76,3 +76,57 @@ test('brainGitReason carries the refusal for every agent type, and the hook deni
   });
   assert.match(out, /"permissionDecision":\s*"deny"/);
 });
+
+// guard-18 (docs/90-agent/todo/guard-18.md): a subshell or group, a sudo-like
+// prefix, rg --files and a cd earlier on the line do not hide the walk.
+test('guard-18: a subshell, sudo, rg --files and a leading cd do not hide the walk', () => {
+  for (const c of [
+    '(grep -r foo ~/.claude)',
+    '(cd ~/.claude && grep -r foo .)',
+    'echo "$(grep -rl foo ~/.claude/projects)"',
+    '{ rg foo ~/.claude/plugins/cache; }',
+    'sudo grep -r foo ~/.claude',
+    'sudo -u root rg foo ~/.claude/projects',
+    'env LC_ALL=C grep -r foo ~/.claude',
+    'nohup find ~/.claude -name "*.jsonl"',
+    'rg --files ~/.claude/plugins/cache',
+    'rg --files -g "*.md" ~/.claude',
+    'cd ~/.claude && grep -r foo .',
+    'cd ~/.claude/projects; rg foo',
+    'cd ~ && find .claude -name "*.jsonl"',
+    'cd .fankeel && grep -r foo build',
+  ]) {
+    assert.match(recursiveSearchReason(c, REPO) || '', /^fankeel: /, c);
+  }
+});
+
+test('guard-18: the scoped searches and quoted mentions still run', () => {
+  for (const c of [
+    'grep -rn foo --include=*.js lib/',
+    'cd lib && grep -rn foo .',
+    '(cd tests && rg foo)',
+    'rg --files lib',
+    'sudo grep foo ~/.claude/settings.json',
+    'git commit -m "note: (grep -r foo ~/.claude) is refused"',
+    'find lib \\( -name "*.js" -o -name "*.ts" \\)',
+    'grep -rn "foo bar" lib/',
+  ]) {
+    assert.equal(recursiveSearchReason(c, REPO), null, c);
+  }
+});
+
+test('guard-18: the hook resolves a relative walk from the shell\'s own cwd', () => {
+  const root = tmp('fankeel-guard-recursive-cwd-');
+  fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+  const cfg = tmp('fankeel-cfg-');
+  fs.mkdirSync(path.join(cfg, 'projects'), { recursive: true });
+  const out = execFileSync(process.execPath, [HOOK], {
+    input: JSON.stringify({
+      session_id: 'aaaaaaaa-0000-4000-8000-0000000000f2', cwd: cfg, tool_name: 'Bash',
+      agent_type: 'fankeel:fankeel-implementer', agent_id: 'agt_03', tool_input: { command: 'grep -r foo projects' },
+    }),
+    encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: cfg }),
+  });
+  assert.match(out, /"permissionDecision":\s*"deny"/);
+});
