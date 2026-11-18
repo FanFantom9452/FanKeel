@@ -586,12 +586,19 @@ function onboardLine(projectRoot, configDir) {
     return 'onboard: ' + where + ' — ' + r.failing.join('; ') + '; Skill fankeel-init --root ' + where + ' before survey';
 }
 
+// ask-2: an entry with no task on it — the `/fankeel` prompt's init entry or
+// judge.js open's ask entry (lib/stages.js ASK) — is a placeholder that
+// `start` and `adopt` take over rather than a task to stand down.
+function placeholder(entry) {
+    return Boolean(entry) && !entry.task && (entry.stage === 'init' || entry.stage === 'ask');
+}
+
 function cmdStart(root, opts) {
     const id = requireSession(opts);
     const existing = registry.readSession(root, id);
-    // This session's own init entry — written by the `/fankeel` prompt, no task
-    // on it — is not a task to stand down: `start` is what it was waiting for.
-    const initOnly = Boolean(existing) && existing.stage === 'init' && !existing.task;
+    // This session's own placeholder — the init entry the `/fankeel` prompt
+    // writes, or the ask entry judge.js open writes — is what `start` waits for.
+    const initOnly = placeholder(existing);
     if (existing && existing.active === true && !initOnly) {
         fail('This session already owns an active task: ' + (existing.task || 'untitled')
             + '\nCarry on, or stand it down first. Starting again would overwrite it.');
@@ -1532,6 +1539,11 @@ function cmdDown(root, opts) {
             try { waiters = registry.waitersOn(root, id, live.readLive(live.liveConfigDir(), id)); } catch (e) { waiters = []; }
         }
     }
+    // down-land-1: at land on a route that has land, an entry with no `land`
+    // field never ran `task.js land`, and after `down` it cannot (cmdLand
+    // needs an active entry). Said once, never refused.
+    const unlanded = Boolean(before) && before.active === true && before.stage === 'land'
+        && (normaliseRoute(before.route) || FULL_ROUTE).includes('land') && !before.land;
     let data = null;
     let already = false;
     const wrote = registry.update(root, id, (d) => {
@@ -1548,6 +1560,10 @@ function cmdDown(root, opts) {
     hideBadge(opts, id, root);
 
     const lines = ['fankeel — stood down: ' + (data.task || 'untitled')];
+    if (unlanded) {
+        lines.push('land: not recorded — task.js land never ran, so nothing says the branch was merged or pushed;'
+            + ' check git status and git log before you leave');
+    }
     if (waiters.length) {
         lines.push(registry.waitersLine(waiters));
         for (const l of registry.notifyLines(waiters, { sessionId: id, task: data.task }, 'stand down')) lines.push(l);
@@ -1576,10 +1592,10 @@ function cmdAdopt(root, opts) {
     if (!source && require('../lib/shelf.js').restore(root, from)) source = registry.readSession(root, from);
     if (!source) fail('No entry for ' + from + ' under ' + root);
 
-    if (source.stage === 'init' && !source.task) fail(from + ' is still at init: it has no task to adopt.');
+    if (placeholder(source)) fail(from + ' is still at ' + source.stage + ': it has no task to adopt.');
 
     const mine = registry.readSession(root, id);
-    const mineInit = Boolean(mine) && mine.stage === 'init' && !mine.task;
+    const mineInit = placeholder(mine);
     if (mine && mine.active === true && !mineInit) fail('This session already owns an active task. Stand it down first.');
 
     const stamp = now();
