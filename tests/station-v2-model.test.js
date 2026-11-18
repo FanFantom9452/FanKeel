@@ -138,14 +138,8 @@ test('runningOf lists live sessions not waiting, newest move first; stoppedOf co
     assert.deepEqual(M.stoppedOf(SESSIONS, NOW), { count: 1, last: '4 天前' });
 });
 
-test('spendToday splits main from agents, ranks the top three, and is null when nothing is priced', async () => {
+test('usd prints dollars and dayOf is the local day', async () => {
     const M = await load();
-    const s = M.spendToday(SESSIONS, '2026-11-12');
-    assert.ok(Math.abs(s.total - 0.42) < 1e-9);
-    assert.ok(Math.abs(s.main - 0.31) < 1e-9);
-    assert.ok(Math.abs(s.agents - 0.11) < 1e-9);
-    assert.deepEqual(s.top.map((t) => t.id), ['dddddddd-4']);
-    assert.deepEqual(M.spendToday(SESSIONS, '2026-01-01'), { total: null, main: null, agents: null, top: [] });
     assert.equal(M.usd(0.42), '$0.42');
     assert.equal(M.usd(null), null);
     assert.equal(M.dayOf(NOW), '2026-11-12');

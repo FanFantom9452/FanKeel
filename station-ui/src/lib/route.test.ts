@@ -71,15 +71,10 @@ describe('hrefOf', () => {
   it('is the inverse of parseRoute for every new page', () => {
     for (const [hash, page, parts] of CASES) expect(hrefOf(page, ...parts)).toBe(hash);
   });
-  it('an old key still writes a link, and it is the new address', () => {
-    expect(hrefOf('home')).toBe('#/');
-    expect(hrefOf('live')).toBe('#/');
-    expect(hrefOf('list')).toBe('#/sessions');
-    expect(hrefOf('project', 'k', 'todo')).toBe('#/projects/k/todo');
-    expect(hrefOf('weekly')).toBe('#/docs?tab=weekly');
-    expect(hrefOf('weekly', '2026-11-14')).toBe('#/docs?tab=weekly&until=2026-11-14');
-    for (const h of [hrefOf('list'), hrefOf('project', 'k'), hrefOf('weekly', '2026-11-14')]) expect(parseRoute(h).page).not.toBe('now');
-    expect(parseRoute(hrefOf('weekly', '2026-11-14')).query.get('until')).toBe('2026-11-14');
+  it('takes only the new page keys; an old address is parseRoute’s to turn', () => {
+    // @ts-expect-error 舊鍵（home、live、list、project、weekly）不再是 hrefOf 的參數。
+    expect(hrefOf('home')).toBe('#/home');
+    expect(parseRoute('#/weekly/2026-11-14').query.get('until')).toBe('2026-11-14');
   });
   it('encodes each part, so an id with / # or ? comes back whole', () => {
     const h = hrefOf('session', 'eeee/f#1?x');

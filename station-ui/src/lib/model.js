@@ -21,8 +21,6 @@
  * @typedef {{ id: string, project: string|null, task: string|null, stage: string|null, step: number|null,
  *   steps: number|null, agents: number|null, last: string|null, at: number|null }} RunningRow
  * @typedef {{ count: number, last: string|null }} Stopped
- * @typedef {{ total: number|null, main: number|null, agents: number|null,
- *   top: { id: string, task: string|null, usd: number }[] }} SpendToday
  * @typedef {{ id: string, root: string, project: string|null, task: string|null, route: string|null,
  *   waited: string|null, questions: Question[] }} Gate
  */
@@ -161,28 +159,6 @@ export function stoppedOf(sessions, now) {
 export function dayOf(ms) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-
-/** @returns {SpendToday} 今天（day）的花費，主對話與派工分開，前三名 session；一筆有價的都沒有就全是 null。 */
-export function spendToday(sessions, day) {
-  let main = 0;
-  let agents = 0;
-  let priced = false;
-  const per = [];
-  for (const s of sessions || []) {
-    let mine = 0;
-    for (const d of Array.isArray(s.days) ? s.days : []) {
-      if (!d || d.day !== day || typeof d.usd !== 'number') continue;
-      priced = true;
-      mine += d.usd;
-      if (d.who === 'main') main += d.usd;
-      else agents += d.usd;
-    }
-    if (mine > 0) per.push({ id: s.id, task: s.task || null, usd: mine });
-  }
-  if (!priced) return { total: null, main: null, agents: null, top: [] };
-  per.sort((a, b) => b.usd - a.usd);
-  return { total: main + agents, main, agents, top: per.slice(0, 3) };
 }
 
 /** @returns {Footer} 外殼底列（mockup.html shell-footer）要的事實；檔案沒有的欄是 null。 */

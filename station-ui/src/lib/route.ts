@@ -1,10 +1,9 @@
 // station-ui/src/lib/route.ts — station v2 的 hash 路由：#/… 對到 8 個頁面鍵；舊網址（home、live、list、p、weekly）由 parseRoute 轉到新頁。
-// hrefOf 是 parseRoute 的反函式；它也收舊鍵，寫出的是新網址，讓還沒改的頁照樣連得到。各頁元件的 props 也在這裡（PageProps）。
+// hrefOf 是 parseRoute 的反函式，只收新頁鍵；舊網址只由 parseRoute 轉。各頁元件的 props 也在這裡（PageProps）。
 import type { Session } from '@/lib/model.js';
 import type { Load } from '@/lib/poll.js';
 
 export type PageKey = 'now' | 'session' | 'gate' | 'sessions' | 'projects' | 'spend' | 'docs' | 'settings';
-type OldKey = 'home' | 'live' | 'list' | 'project' | 'weekly';
 export type Route = { page: PageKey; parts: string[]; query: URLSearchParams };
 export type StationData = { sessions: Session[]; nonce?: string; [key: string]: unknown };
 export type PageProps = {
@@ -50,12 +49,9 @@ export function parseRoute(hash: string): Route {
 
 const join = (parts: string[]) => parts.map(encodeURIComponent).join('/');
 
-export function hrefOf(page: PageKey | OldKey, ...parts: string[]): string {
-  if (page === 'now' || page === 'home' || page === 'live') return '#/';
+export function hrefOf(page: PageKey, ...parts: string[]): string {
+  if (page === 'now') return '#/';
   if (page === 'session') return '#/s/' + join(parts);
   if (page === 'gate') return '#/s/' + join(parts.slice(0, 1)) + '/gate';
-  if (page === 'list') return '#/sessions';
-  if (page === 'project') return '#/' + join(['projects', ...parts]);
-  if (page === 'weekly') return '#/docs?tab=weekly' + (parts[0] ? '&until=' + encodeURIComponent(parts[0]) : '');
   return '#/' + join([page, ...parts]);
 }
