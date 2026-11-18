@@ -3,6 +3,9 @@
 // docs/90-agent/plans/2026-10-14-pane-svg-design.md is the design; the overview that took in the band's fields
 // (2026-11-17, F12) is .fankeel/build/2026-11-17-station-v2/mockup-F12.html.
 
+// tsc under .claude-plugin/types/tsconfig.json reports TS5097 on each import below: that config lacks
+// allowImportingTsExtensions, and Node's type stripping needs the .ts extension to load these files. It is the
+// config's diagnostic, not this file's; every other diagnostic here is fixed (docs/90-agent/todo/pane-svg-1.md).
 import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold, TodoEntry } from './pane-status.ts'
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
@@ -278,7 +281,7 @@ function headOf(r: Row, first: boolean, lang?: Lang): Head | null {
   if (!first) return null
   if (r.block === 'clash') return { label: s0.text.replace(/^⚑ /, ''), count: rest, ink: FLAG, rail: FLAG, folded: null, flag: true }
   if (r.block === 'away') return { label: s0.text, count: rest, ink: GUARD, rail: GUARD, folded: null, flag: false }
-  if (r.block === 'notes') return { label: s0.text, count: rest, ink: WHERE, rail: RAILS.notes, folded: null, flag: false }
+  if (r.block === 'notes') return { label: s0.text, count: rest, ink: WHERE, rail: RAILS.notes ?? WHERE, folded: null, flag: false }
   return null
 }
 
@@ -317,26 +320,31 @@ export function routeSvg(entry: Entry, now: number, cols: number, lang?: Lang): 
   const Y = 12
   const n = stops.length
   const xs = stops.map((_, i) => (n > 1 ? 12 + (i * (W - 24)) / (n - 1) : W / 2))
+  const xOf = (i: number): number => xs[i] ?? W / 2
   const rad = (i: number): number => (i === at ? 7 : 4)
   const mins = (s: Stop): string => say(lang, 'route.min', { n: s.work + s.wait })
   let b = ''
   for (let i = 0; i + 1 < n; i++) {
-    b += `<line x1="${r1(xs[i] + rad(i) + 2)}" y1="${Y}" x2="${r1(xs[i + 1] - rad(i + 1) - 2)}" y2="${Y}" stroke="${i < at ? DONE : DIM}" stroke-width="2"/>`
+    b += `<line x1="${r1(xOf(i) + rad(i) + 2)}" y1="${Y}" x2="${r1(xOf(i + 1) - rad(i + 1) - 2)}" y2="${Y}" stroke="${i < at ? DONE : DIM}" stroke-width="2"/>`
   }
   stops.forEach((s, i) => {
     const tip = s.state === 'ahead' ? s.name : `${s.name} · ${mins(s)}${s.wait ? ` · ${say(lang, 'route.wait', { n: s.wait })}` : ''}`
     const mark = s.state === 'ahead'
-      ? `<circle cx="${r1(xs[i])}" cy="${Y}" r="4" fill="none" stroke="${TODO}" stroke-width="1.5"/>`
-      : `<circle cx="${r1(xs[i])}" cy="${Y}" r="${rad(i)}" fill="${stageColor(s.name)}"/>`
+      ? `<circle cx="${r1(xOf(i))}" cy="${Y}" r="4" fill="none" stroke="${TODO}" stroke-width="1.5"/>`
+      : `<circle cx="${r1(xOf(i))}" cy="${Y}" r="${rad(i)}" fill="${stageColor(s.name)}"/>`
     b += `<g class="stop"><title>${esc(tip)}</title>${mark}</g>`
   })
-  const here = `${stops[at].name} ${mins(stops[at])}`
-  const hx = Math.max(2, Math.min(W - 2 - px(here), xs[at] - px(here) / 2))
+  const cur = stops[at]
+  if (!cur) return ''
+  const here = `${cur.name} ${mins(cur)}`
+  const hx = Math.max(2, Math.min(W - 2 - px(here), xOf(at) - px(here) / 2))
   let labels = text(hx, 38, here, { fill: LIT, bold: true })
   let left = hx
   for (let i = at - 1; i >= 0; i--) {
-    const t = mins(stops[i])
-    const x = Math.max(2, xs[i] - px(t) / 2)
+    const done = stops[i]
+    if (!done) break
+    const t = mins(done)
+    const x = Math.max(2, xOf(i) - px(t) / 2)
     if (x + px(t) > left - 6) break
     labels = text(x, 38, t) + labels
     left = x
@@ -406,7 +414,7 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark, id = 'agents', lang?:
       hits.push({ x: ox, y, w: 16, h: ROW, act: { press: 'agent', id: a.id }, name: altOf([r.segs]) })
     }
     const m = segs.findIndex((s) => s.text === '○' || s.text === '●')
-    const running = m >= 0 && segs[m].color === OUT && !a.stalled
+    const running = m >= 0 && segs[m]?.color === OUT && !a.stalled
     const mx = ox + 24
     b += a.stalled ? ring(mx, y + 11, GUARD) : running ? ring(mx, y + 11) : dot(mx, y + 11)
     const title = (m >= 0 ? segs[m + 1]?.text ?? '' : words).trim()
@@ -521,11 +529,13 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { sour
         const avail = bw - 2 * (live.length - 1)
         const tot = live.reduce((n, [v]) => n + v, 0) || 1
         const ws = live.map(([v]) => Math.max(3, (avail * v) / tot))
-        if (ws.length) ws[ws.indexOf(Math.max(...ws))] -= ws.reduce((n, v) => n + v, 0) - avail
+        const big = ws.indexOf(Math.max(...ws))
+        if (big >= 0) ws[big] = (ws[big] ?? 0) - (ws.reduce((n, v) => n + v, 0) - avail)
         let x0 = bx
         live.forEach(([, col], j) => {
-          b += `<rect x="${r1(x0)}" y="${by}" width="${r1(ws[j])}" height="5" rx="1" fill="${col}"/>`
-          x0 += ws[j] + 2
+          const wj = ws[j] ?? 0
+          b += `<rect x="${r1(x0)}" y="${by}" width="${r1(wj)}" height="5" rx="1" fill="${col}"/>`
+          x0 += wj + 2
         })
       } else {
         // A tick a note.
@@ -573,15 +583,17 @@ function dnArcs(parts: [string, number, string][]): Record<string, string> {
   const gap = parts.length > 1 ? 2 : 0
   const avail = C - gap * parts.length
   const ls = parts.map(([, v]) => Math.max(3, (avail * v) / total))
-  ls[ls.indexOf(Math.max(...ls))] -= ls.reduce((s, v) => s + v, 0) - avail
+  const big = ls.indexOf(Math.max(...ls))
+  if (big >= 0) ls[big] = (ls[big] ?? 0) - (ls.reduce((s, v) => s + v, 0) - avail)
   const out: Record<string, string> = {}
   let at = gap / 2
   parts.forEach(([k, , ink], i) => {
-    const L = r1(ls[i])
+    const li = ls[i] ?? 0
+    const L = r1(li)
     const t0 = Math.round(DN_MS * dnT(at / C))
-    const t1 = Math.round(DN_MS * dnT((at + ls[i]) / C))
+    const t1 = Math.round(DN_MS * dnT((at + li) / C))
     out[k] = `<circle cx="${DN_CX}" cy="${DN_CY}" r="${DN_R}" stroke-width="${DN_SW}" fill="none" stroke="${ink}" class="dn-arc" stroke-dasharray="${L} ${r1(C)}" transform="rotate(${r1(-90 + (360 * at) / C)} ${DN_CX} ${DN_CY})" style="--len: ${L}; --d: ${t0}ms; --t: ${Math.max(60, t1 - t0)}ms"/>`
-    at += ls[i] + gap
+    at += li + gap
   })
   return out
 }
@@ -607,6 +619,7 @@ const dnDoc = (W: number, h: number, b: string, swept = false): string => svgDoc
 
 // The four TODO states' inks: ready DONE, decision GUARD, blocked FLAG, watch a blue apart from all three.
 const TODO_INK: Record<string, string> = { ready: DONE, decision: GUARD, blocked: FLAG, watch: '#5f87af' }
+const todoInk = (k: string): string => TODO_INK[k] ?? WHERE
 // The TODO block (F1): a donut of the four states' counts, the total and 條 in its centre, a legend row a state — its
 // colour, its name, its count in 條. Station up, a state with entries is a press opening that state's group in the
 // station's TODO panel, a › at its row's end; station off, the same rows and one grey line under them. A state with
@@ -623,7 +636,7 @@ export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols
     b += dnCentre('0', word, `TODO ${none}`) + text(DN_X0, DN_TOP + 13, fitPx(none, W - DN_X0))
     return { source: dnDoc(W, DN_H, b, swept), alt: `TODO ${none}`, hits }
   }
-  const arcs = dnArcs(TODO_STATES.filter(([k]) => n(k) > 0).map(([k]): [string, number, string] => [k, n(k), TODO_INK[k]]))
+  const arcs = dnArcs(TODO_STATES.filter(([k]) => n(k) > 0).map(([k]): [string, number, string] => [k, n(k), todoInk(k)]))
   b += dnCentre(total.toLocaleString('en-US'), word, `TODO ${todoCount(total, lang)}`)
   const said: string[] = []
   TODO_STATES.forEach(([k, w], i) => {
@@ -634,7 +647,7 @@ export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols
     const name = say(lang, w)
     const count = todoCount(v, lang)
     let c = (arcs[k] ?? '') + (state ? dnTint(y, W, tintOf(state, 0)) : '')
-    c += v ? dnSq(y, TODO_INK[k]) : dnNone(y)
+    c += v ? dnSq(y, todoInk(k)) : dnNone(y)
     c += text(DN_X0 + 14, y + 13, name, { fill: v ? LIT : WHERE })
     c += `<text x="${r1(press ? W - 16 : W)}" y="${y + 13}" text-anchor="end"><tspan fill="${v ? LIT : WHERE}" font-weight="700" font-size="13">${v.toLocaleString('en-US')}</tspan><tspan fill="${WHERE}">${word ? ` ${esc(word)}` : ''}</tspan></text>`
     if (press) c += icon('go', W - 12, y + 3, state ? LIT : WHERE, 12)
@@ -652,7 +665,8 @@ export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols
 
 // The four spend categories hooks/pane-agents.ts spendCats counts, in their legend's order, each with its colour.
 const SPEND_KEYS = [['main'], ['foreground'], ['background'], ['workflow']] as const
-const SPEND_INK: Record<string, string> = { main: RAMP.land, foreground: OUT, background: RAMP.audit, workflow: RAMP.design }
+const SPEND_INK: Record<string, string> = { main: RAMP.land ?? WHERE, foreground: OUT, background: RAMP.audit ?? WHERE, workflow: RAMP.design ?? WHERE }
+const spendInk = (k: string): string => SPEND_INK[k] ?? WHERE
 const usd = (v: number): string => `$${v.toFixed(2)}`
 // A $0 total has no shares (hooks/pane-agents.ts spendCats share: null): a dash, never `null%`.
 const pct = (v: SpendCat | null): string => (v && v.share !== null ? `${v.share}%` : '—')
@@ -676,7 +690,7 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
   const sel = o.sel && SPEND_KEYS.some(([k]) => k === o.sel && cats[k] !== null) ? (o.sel as keyof SpendWho) : null
   let b = dnTrack() + dnHead(say(lang, 'spend.head'), say(lang, 'spend.aside'), W)
   const live = known.filter(([k]) => (cats[k] as SpendCat).usd > 0)
-  const arcs = live.length ? dnArcs(live.map(([k]): [string, number, string] => [k, (cats[k] as SpendCat).usd, SPEND_INK[k]])) : {}
+  const arcs = live.length ? dnArcs(live.map(([k]): [string, number, string] => [k, (cats[k] as SpendCat).usd, spendInk(k)])) : {}
   const money = shown >= 1000 ? `$${Math.round(shown).toLocaleString('en-US')}` : usd(shown)
   b += known.length ? dnCentre(money, partial ? say(lang, 'spend.known', { t: '' }).trim() : '', `${say(lang, 'spend.head')} ${head}`, partial) : dnCentre('—', '', say(lang, 'spend.head'))
   const word = (k: string): string => say(lang, `spend.${k}` as Word)
@@ -691,7 +705,7 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
     const pick = !!o.pick && !!v
     const state = pick ? stateOf(o.mark, 'spend', hits.length) : null
     let c = (arcs[k] ?? '') + (state || sel === k ? dnTint(y, W, tintOf(state, 0.12)) : '')
-    c += v && v.usd > 0 ? dnSq(y, SPEND_INK[k]) : dnNone(y)
+    c += v && v.usd > 0 ? dnSq(y, spendInk(k)) : dnNone(y)
     c += text(DN_X0 + 14, y + 13, word(k), { fill: v ? LIT : WHERE })
     if (v) {
       c += `<text x="${r1(shareCol ? W - pw - 8 : W)}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(v.usd)}</text>`
@@ -728,7 +742,7 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
       b += text(0, y + 13, fitPx(title, barW - px('100%') - 8), { fill: LIT, title })
       b += text(barW, y + 13, p < 1 ? '<1%' : `${Math.round(p)}%`, { anchor: 'end' })
       b += `<text x="${W}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(r.usd)}</text>`
-      b += `<rect x="0" y="${y + 18}" width="${barW}" height="4" rx="1" fill="${DIM}"/><rect x="0" y="${y + 18}" width="${r1(Math.max(2, (barW * p) / 100))}" height="4" rx="1" fill="${SPEND_INK[sel]}"/>`
+      b += `<rect x="0" y="${y + 18}" width="${barW}" height="4" rx="1" fill="${DIM}"/><rect x="0" y="${y + 18}" width="${r1(Math.max(2, (barW * p) / 100))}" height="4" rx="1" fill="${spendInk(sel)}"/>`
       y += 28
     }
     h = y
@@ -866,11 +880,11 @@ function tabPills(cols: number, lang?: Lang, counts: Partial<Record<Tab, string>
   const GAP = 4
   const X0 = 3
   const room = W - 2 * X0
-  const span = (idx: number[], icons: boolean[]): number => idx.reduce((n, i) => n + px(labels[i]) + PADX + (icons[i] ? ICON_W : 0), 0) + GAP * (idx.length - 1)
+  const span = (idx: number[], icons: boolean[]): number => idx.reduce((n, i) => n + px(labels[i] ?? '') + PADX + (icons[i] ? ICON_W : 0), 0) + GAP * (idx.length - 1)
   const all = TABS.map((_, i) => i)
   const tries = [TABS.map(() => true), TABS.map((name) => !counts[name]), TABS.map(() => false)]
   const fit = tries.find((icons) => span(all, icons) <= room)
-  const icons = fit ?? tries[0]
+  const icons = fit ?? tries[0] ?? []
   const k = Math.ceil(TABS.length / 2)
   const lines = fit ? [all] : [all.slice(0, k), all.slice(k)]
   const h = fit ? 32 : 28
@@ -879,8 +893,8 @@ function tabPills(cols: number, lang?: Lang, counts: Partial<Record<Tab, string>
     const slack = (room - span(idx, icons)) / idx.length
     let x = X0
     for (const i of idx) {
-      const w = px(labels[i]) + PADX + (icons[i] ? ICON_W : 0) + slack
-      pills[i] = { x, y: (fit ? 8 : 6) + r * 36, w, h, icon: icons[i] }
+      const w = px(labels[i] ?? '') + PADX + (icons[i] ? ICON_W : 0) + slack
+      pills[i] = { x, y: (fit ? 8 : 6) + r * 36, w, h, icon: icons[i] ?? false }
       x += w + GAP
     }
   })
@@ -897,8 +911,8 @@ export function tabsSvg(active: Tab, cols: number, lang?: Lang, mark?: Mark, cou
   const hits = TABS.map((name, i): Hit => {
     const on = name === active
     const state = stateOf(mark, 'tabs', i)
-    const label = labels[i]
-    const p = pills[i]
+    const label = labels[i] ?? name
+    const p = pills[i] ?? { x: 0, y: 0, w: 0, h: 0, icon: false }
     const y = p.y + lift(state)
     body += `<rect x="${r1(p.x + 0.5)}" y="${r1(y + 0.5)}" width="${r1(p.w - 1)}" height="${p.h - 1}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, on ? 0.12 : 0)}" stroke="${edgeOf(state, on ? WHERE : LINE)}" stroke-width="${on ? 1.5 : 1}"/>`
     if (on) body += `<rect x="${r1(p.x + 8)}" y="${y + p.h - 5}" width="${r1(p.w - 16)}" height="2" rx="1" fill="${WHERE}"/>`
@@ -973,7 +987,7 @@ function goOver(source: string, cols: number, state: State): string {
 // last run of rows that hold only station names and ` › `.
 function routeSpan(rows: Row[], entry: Entry): [number, number] {
   const route = list(entry.route)
-  const isRoute = (r: Row): boolean => r.segs.length > 1 && r.segs.slice(1).every((seg) => route.includes(seg.text) || seg.text === ' › ')
+  const isRoute = (r: Row | undefined): boolean => !!r && r.segs.length > 1 && r.segs.slice(1).every((seg) => route.includes(seg.text) || seg.text === ' › ')
   const top = rows.findIndex((r) => r.segs[1]?.press === 'fold' && r.segs[1]?.fold === 'route')
   let from = top + 1
   let to = from
@@ -1030,7 +1044,8 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
   const foot = (rs: Row[]): void => {
     const at = rs.findIndex((r) => r.segs.some((s) => s.press === 'station' || s.press === 'lang'))
     if (!client || at < 0) return keep(rs)
-    const before = at > 0 ? rs[at - 1].segs[rs[at - 1].segs.length - 1] : undefined
+    const prev = at > 0 ? rs[at - 1] : undefined
+    const before = prev ? prev.segs[prev.segs.length - 1] : undefined
     const idle = before && !before.press && before.text === say(lang, 'foot.noStation') ? before.text : ''
     const segs = rs.slice(at).flatMap((r) => r.segs)
     const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening)
@@ -1059,15 +1074,19 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
   // A block opens with the blank row above it, but for the first.
   const blocks: Row[][] = []
   for (const r of rows) {
-    if (!r.segs.length || !blocks.length) blocks.push([r])
-    else blocks[blocks.length - 1].push(r)
+    const last = blocks[blocks.length - 1]
+    if (!r.segs.length || !last) blocks.push([r])
+    else last.push(r)
   }
   for (const block of blocks) {
-    const lead = block[0].segs.length ? [] : [block[0]]
+    const first = block[0]
+    if (!first) continue
+    const lead = first.segs.length ? [] : [first]
     const body = block.slice(lead.length)
     keep(lead)
-    if (!body.length) continue
-    const name = body[0].block
+    const top = body[0]
+    if (!top) continue
+    const name = top.block
     if (overview && name === 'gate') continue
     if (name === 'spend') spent = true
     // F2, F5-F8: an overview block that opens a page is one drawing with its › and one target over it all. The cards
@@ -1088,7 +1107,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
         const id = `jump-${name}`
         const cells = tall(src)
         const to = jump === 'gate' ? say(lang, 'svg.gate') : say(lang, 'card.go', { w: say(lang, `tab.${jump}` as Word) })
-        draw(goOver(src, cols, stateOf(more.mark, id, 0)), body, { id, cells, hits: [{ x: 0, y: 0, w: paneW(cols), h: cells * ROW_PX, act: jumpAct(jump, input.id), name: `${altOf([body[0].segs])}。${to}` }] })
+        draw(goOver(src, cols, stateOf(more.mark, id, 0)), body, { id, cells, hits: [{ x: 0, y: 0, w: paneW(cols), h: cells * ROW_PX, act: jumpAct(jump, input.id), name: `${altOf([top.segs])}。${to}` }] })
         continue
       }
     }
@@ -1100,8 +1119,8 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     if (name === 'spend' && entry) {
       spent = true
       let open = body
-      if (body[0].segs[1]?.press === 'fold') {
-        if (!head(body[0], true)) keep([body[0]])
+      if (top.segs[1]?.press === 'fold') {
+        if (!head(top, true)) keep([top])
         open = body.slice(1)
       }
       if (!open.length) continue
@@ -1131,7 +1150,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       draw(t.source, body, t.hits.length ? { id: 'todo', cells: tall(t.source), hits: t.hits } : {})
       continue
     }
-    const rest = head(body[0], true) ? body.slice(1) : body
+    const rest = head(top, true) ? body.slice(1) : body
     if (name === 'task') {
       // The route rows sit right under the route's fold head, wherever that head is in the block: the main row
       // (hooks/pane-status.ts mainRow) comes after them.
