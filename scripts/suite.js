@@ -386,12 +386,39 @@ function revertMine(dir, session, started) {
     return null;
 }
 
-// Claimed files git sees as changed, untracked or staged but not committed: a clean run cannot see them.
-function uncommittedClaims(tree, data) {
-    const rel = registry.claimsOf(data).map((c) => path.relative(tree, path.resolve(tree, c))).filter((c) => c && c !== '..' && !c.startsWith('..' + path.sep) && !path.isAbsolute(c));
-    if (!rel.length) return [];
-    const st = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', ...rel], { cwd: tree, encoding: 'utf8', windowsHide: true });
-    return st.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3));
+// The index files every session appends a line to — lib/plantasks.js INDEX_FILES,
+// which that module does not export: an uncommitted line there is as likely a
+// neighbour's as this session's.
+const SHARED_INDEX = ['TODO.md', 'docs/README.md'];
+
+// Claimed files git sees as changed, untracked or staged but not committed: a clean
+// run cannot see them. suite-10: git cannot say whose an uncommitted line is, so a
+// file a live neighbour also claims (a directory claim covers what is under it), or a
+// shared index, goes under `shared` — said on stderr, not refused; `mine` is the rest,
+// which refuses. Paths are relative to tree, with forward slashes.
+function uncommittedClaims(tree, data, alive = []) {
+    const relOf = (c) => path.relative(tree, path.resolve(tree, c));
+    const inside = (c) => Boolean(c) && c !== '..' && !c.startsWith('..' + path.sep) && !path.isAbsolute(c);
+    const slash = (c) => c.split(path.sep).join('/').replace(/\/+$/, '');
+    const rel = registry.claimsOf(data).map(relOf).filter(inside);
+    if (!rel.length) return { mine: [], shared: [] };
+    const st = execFileSync('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all', '--', ...rel], { cwd: tree, encoding: 'utf8', windowsHide: true });
+    const theirs = [];
+    for (const o of alive) {
+        const by = String(o.sessionId).slice(0, 8) + ' (' + ((o.data && o.data.task) || '?') + ')';
+        for (const c of registry.claimsOf(o.data)) {
+            const r = relOf(c);
+            if (inside(r)) theirs.push({ at: slash(r), by });
+        }
+    }
+    const out = { mine: [], shared: [] };
+    for (const p of st.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3))) {
+        const hit = theirs.find((t) => p === t.at || p.startsWith(t.at + '/'));
+        const by = hit ? hit.by : SHARED_INDEX.includes(p) ? 'shared index' : null;
+        if (by) out.shared.push({ path: p, by });
+        else out.mine.push(p);
+    }
+    return out;
 }
 
 // --baseline <sha>: this tree's own command — --command, else its package.json
@@ -644,7 +671,8 @@ function main(argv) {
     if (values.concurrency !== undefined && typeof values.concurrency !== 'string') return { text: 'suite: --concurrency needs a number of workers or a share between 0 and 1.', ok: false };
     const workers = values.concurrency !== undefined ? suite.concurrencyFor(values.concurrency) : values.command ? null : suite.concurrencyDeclared(tree);
     if (workers && workers.error) return { text: 'suite: ' + workers.error, ok: false };
-    const others = suite.aliveOthers(root, values.session).length;
+    const alive = suite.aliveOthers(root, values.session);
+    const others = alive.length;
     const asked = workers ? workers.n : null;
     const halved = suite.halveFor(asked, others);
     const coverage = values.coverage ? suite.coverageFiles(registry.claimsOf(data)) : null;
@@ -665,8 +693,12 @@ function main(argv) {
     }
     let result, ranIn = null;
     if (clean) {
-        const dirty = uncommittedClaims(tree, data);
-        if (dirty.length) return { text: 'suite: 先 commit — 這些你認領的檔案還沒提交，clean run 看不到它們: ' + dirty.join('; '), ok: false };
+        const dirty = uncommittedClaims(tree, data, alive);
+        if (dirty.mine.length) return { text: 'suite: 先 commit — 這些你認領的檔案還沒提交，clean run 看不到它們: ' + dirty.mine.join('; '), ok: false };
+        for (const s of dirty.shared) {
+            const whose = s.by === 'shared index' ? '它是共用索引' : '鄰座 ' + s.by + ' 也認領它';
+            process.stderr.write('suite: ' + s.path + ' 有未提交的改動，' + whose + ' — 不擋，clean run 不含這些改動\n');
+        }
         const ran = inCleanTree(tree, head, null, (b) => { ranIn = b; return run(b); });
         if (ran.fail) return { text: ran.fail, ok: false };
         result = ran.value;
@@ -696,4 +728,4 @@ if (require.main === module) {
     process.exit(r.code != null ? r.code : r.ok ? 0 : 1);
 }
 
-module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow };
+module.exports = { main, waitLine, browserProblem, stallOf, stallLine, busiestNow, uncommittedClaims };
