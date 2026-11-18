@@ -189,18 +189,15 @@ async function accountFor($: EngineInterface, entry: Entry): Promise<string | nu
 }
 
 // account-record design §1: the account is CLAUDE_CODE_ACCOUNT_UUID when the engine has it
-// (Claude Desktop sets it), else the .claude.json sign-in accountFor reads; `login` is that
-// sign-in only when it names another account. Either one null when nothing reads.
-async function accountsFor($: EngineInterface, entry: Entry): Promise<{ account: string | null; login: string | null }> {
+// (Claude Desktop sets it), else the .claude.json sign-in accountFor reads; null when neither reads.
+async function rowAccount($: EngineInterface, entry: Entry): Promise<string | null> {
   let env = ''
   try {
     env = String((await $.env.get('CLAUDE_CODE_ACCOUNT_UUID')) || '')
   } catch (err) {
     env = ''
   }
-  const signIn = await accountFor($, entry)
-  const account = env || signIn
-  return { account: account || null, login: signIn && signIn !== account ? signIn : null }
+  return env || (await accountFor($, entry)) || null
 }
 
 // hooks/pane-limits.ts decides whether this tick is a new row; this writes it.
@@ -214,8 +211,8 @@ export async function recordLimits($: EngineInterface, root: string, id: string,
     if (!next) return
     const file = `${root}/.fankeel/build/limits/${id}.jsonl`
     const text = (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
-    const { account, login } = await accountsFor($, entry)
-    await $.fs.write(file, appendRow(text, { ...next.row, ...(account ? { account } : {}), ...(login ? { login } : {}) }))
+    const account = await rowAccount($, entry)
+    await $.fs.write(file, appendRow(text, { ...next.row, ...(account ? { account } : {}) }))
     lastLimits.set(id, next.key)
   } catch (err) {
     logOnce($, logged, 'limits', `fankeel pane: limits row not written, ${String(err)}`)

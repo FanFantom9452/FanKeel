@@ -62,13 +62,13 @@ test('with no env and no .claude.json the row is still written, without an accou
     assert.equal('account' in rowOf(store, 'acct-c'), false);
 });
 
-test('CLAUDE_CODE_ACCOUNT_UUID is the row account, and a different .claude.json sign-in rides along as login', async () => {
+test('CLAUDE_CODE_ACCOUNT_UUID is the row account, and a different .claude.json sign-in writes nothing more', async () => {
     const { recordLimits } = await pane();
     const store = { 'H/.claude.json': claude('acc-1111') };
     await recordLimits(engine(store, { HOME: 'H', CLAUDE_CODE_ACCOUNT_UUID: 'acc-9999' }), 'R', 'acct-d', live, L, {});
     const row = rowOf(store, 'acct-d');
     assert.equal(row.account, 'acc-9999');
-    assert.equal(row.login, 'acc-1111');
+    assert.equal('login' in row, false);
 });
 
 test('the same account in the env and in .claude.json writes no login', async () => {
