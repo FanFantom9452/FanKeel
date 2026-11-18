@@ -35,7 +35,7 @@ export const ROUTE = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'l
 export const SORTS: Record<SortKey, [string, string, string]> = {
   usd: ['依花費排', '高的在前', '低的在前'], last: ['依最後動靜排', '新的在前', '舊的在前'], ck: ['依用時排', '長的在前', '短的在前'],
 };
-export const FRESH: Query = { st: '', d: '30', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };
+export const FRESH: Query = { st: '', d: '7', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };
 export const NEEDS: Need[] = ['run', 'wait', 'stop', 'land', 'done'];
 export const NEED_WORD: Record<Need, string> = { run: '在跑', wait: '等你回答', stop: '停了沒收', land: '走到 land', done: '已結束，沒走完' };
 export const DAYS: Period[] = ['7', '1', '30', ''];
@@ -142,14 +142,6 @@ export function pagesShown(pages: number, pg: number): (number | 'gap')[] {
   for (let i = 0; i < pages; i++) if (i === 0 || i === pages - 1 || Math.abs(i - pg) <= 1 || (pg < 3 && i < 4) || (pg > pages - 4 && i > pages - 5)) show.push(i);
   show.forEach((i, j) => { if (j && i - show[j - 1] > 1) out.push('gap'); out.push(i); });
   return out;
-}
-
-export function nowCounts(all: Sess[]) {
-  return {
-    run: all.filter((s) => s.state === 'live' && !s.gateAt).length,
-    gate: all.filter((s) => s.gateAt && s.state !== 'down').length,
-    stale: all.filter((s) => s.state === 'stale' && !s.gateAt).length,
-  };
 }
 
 /** 停了沒收，停最久的在前（mockup-sessions 的 ss-stale「最久的在上」）。 */

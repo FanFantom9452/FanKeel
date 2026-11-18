@@ -1,14 +1,16 @@
-// station-ui/src/components/Sessions.tsx — F3 Sessions「最近」（mockup-F3.html）：現在列、四格期間（摘要也是日期篩選）、
-// 篩選加十筆一頁的清單；右邊的比較托盤最多 3 個（data-action="compare"）。篩選、勾選與比較的狀態留在元件裡，
-// 3 秒一次的輪詢換 data 時不會丟；不在資料裡的 id 會被濾掉。
-import { useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Columns2, RotateCcw, Settings, X } from 'lucide-react';
+// station-ui/src/components/Sessions.tsx — Sessions（mockup-sessions.html）：舊的「最近」與「全部清單」併成一頁（F3、F4）。
+// 要你做的事、四格 KPI，「最近的 session」卡（篩選、十筆一頁、勾 2–3 個在同一張卡裡並排比較），側欄停了沒收與哪種做法比較貴。
+// 篩選、勾選與比較留在元件裡，3 秒一次的輪詢換 data 時不會丟；不在資料裡的 id 會被濾掉。
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, ArrowLeft, Check, ChevronDown, ChevronUp, CircleStop, Columns2, Hourglass, Pause, RotateCcw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BlockState, Missing } from '@/components/BlockState';
+import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
+import { StaleCard, useStale } from '@/components/List';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
-import { FRESH, PER, PLABEL, QUOTA_TITLE, SORTS, compareOf, costOf, dur, int, itemsOf, lastOf, midSplit, money, nowCounts, pageOf, pagesShown, placeOf, quotaParts, startOf, view, when } from '@/lib/sessions';
-import type { Account, Item, Line, PeriodSum, Query, Sess, SortKey } from '@/lib/sessions';
+import { DAYS, FRESH, NEED_WORD, PER, PLABEL, QUOTA_TITLE, ROUTE, SORTS, compareOf, costOf, int, itemsOf, kpisOf, lastOf, midSplit, money, needOf, pageOf, pagesShown, placeOf, quotaParts, routesOf, since, startOf, view, when } from '@/lib/sessions';
+import type { Account, Item, Line, Need, Query, RouteRow, Sess, Series, SortKey } from '@/lib/sessions';
 import './Sessions.css';
 
 const titleOf = (s: Sess) => s.task || '（未命名）';
@@ -39,67 +41,45 @@ function Quota({ s, accounts }: { s: Sess; accounts: Account[] }) {
   return parts.length ? <span className="ssv-q" title={QUOTA_TITLE}>≈ {parts.join(' · ')}</span> : null;
 }
 
-function NowStrip({ all, hasData }: { all: Sess[]; hasData: boolean }) {
-  const c = nowCounts(all);
-  const n = (v: number) => (hasData ? <b className="tabular-nums">{int(v)}</b> : <Missing />);
-  return (
-    <a data-block="sessions-now" className="ssv-now" href={hrefOf('live')}>
-      <span className="ssv-now-i">{c.run || !hasData ? <>{c.run > 0 && <span className="size-2 rounded-full bg-sd-ok" aria-hidden="true" />}{n(c.run)} 個在跑</> : '沒有 session 在跑'}</span>
-      <span className="ssv-now-i">{c.gate || !hasData ? <>{n(c.gate)} 個 gate 等你回答</> : '沒有 gate 等你回答'}</span>
-      {c.stale > 0 && <span className="ssv-now-i">{n(c.stale)} 個可能已停</span>}
-      <span className="ssv-now-go">到「進行中」看<ArrowRight className="size-4" aria-hidden="true" /></span>
-    </a>
-  );
-}
-
-function Periods({ periods, cur, none, prices, onPick }: { periods: PeriodSum[]; cur: string; none: boolean; prices: string | null; onPick(d: Query['d']): void }) {
-  // An empty registry draws only the pressed card and how to get a first session (mockup-F3 state sheet).
-  const shown = none ? periods.filter((p) => p.d === cur) : periods;
-  const lost = periods.some((p) => p.d === cur && p.unpriced);
-  const body = (p: PeriodSum) => (
-    <>
-      <span className="ssv-pt-l">{PLABEL[p.d]}</span>
-      <span className="ssv-pt-usd tabular-nums">{p.unpriced ? <Missing /> : p.usd === null ? '花費只記 30 天' : '花費 ' + (money(p.usd) ?? '$0')}</span>
-      <span className="ssv-pt-n"><b className="tabular-nums">{int(p.n)}</b> 個 session</span>
-      <span className="ssv-pt-f">走到 land <b className="tabular-nums">{int(p.landed)}</b> · 還沒走完 <b className="tabular-nums">{int(p.mid)}</b></span>
-    </>
-  );
-  return (
-    <div data-block="sessions-periods" className="flex flex-col gap-2" role="group" aria-label="期間：以最後動靜算">
-      <div className={'ssv-pts' + (none ? ' ssv-pts-1' : '')}>
-        {/* Only the pressed card is disabled: the others stay buttons, so a period with priced spend is one press away. */}
-        {shown.map((p) => (p.d === cur && p.unpriced ? <div key={p.d} className="ssv-pt" data-period={p.d} aria-disabled="true">{body(p)}</div> : (
-          <button key={p.d} type="button" className="ssv-pt" data-period={p.d} aria-pressed={p.d === cur} onClick={() => onPick(p.d)}>{body(p)}</button>
-        )))}
-      </div>
-      {lost && (
-        <div role="alert" className="flex items-start gap-2 text-[13px] leading-[1.7]">
-          <CircleAlert className="mt-1 size-4 shrink-0 text-destructive" aria-hidden="true" />
-          <div className="flex min-w-0 flex-col gap-2">
-            <p className="m-0"><b className="font-semibold">花費算不出來</b></p>
-            <p className="m-0 text-muted-foreground">有 model 不在價目表裡{prices ? '（價目表 ' + prices + '）' : ''}。數量照算，花費等價目表更新後才有。</p>
-            <span><Button variant="outline" size="sm" asChild><a href={hrefOf('settings')}><Settings aria-hidden="true" />到設定更新價目表</a></Button></span>
-          </div>
-        </div>
-      )}
-      {none && <p className="m-0 text-[13px] leading-[1.7] text-muted-foreground">還沒有任何 session。在任何專案的 Claude Code 裡打 <code className="font-mono">/fankeel</code> 開一個任務，這裡就會數到它。</p>}
-    </div>
-  );
-}
-
 type SetQ = (over: Partial<Query>) => void;
 
-function Pick({ id, label, k, q, set, items }: { id: string; label: string; k: 'p' | 'g' | 'c'; q: Query; set: SetQ; items: Item[] }) {
+function Pick({ id, label, k, q, set, items }: { id: string; label: string; k: 'st' | 'p' | 'd'; q: Query; set: SetQ; items: Item[] }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
-      <span className="ssv-sel relative flex min-w-0">
-        <select id={id} data-filter={k} value={q[k]} onChange={(e) => set(k === 'p' ? { p: e.target.value } : k === 'g' ? { g: e.target.value } : { c: e.target.value })}>
-          {items.map((it) => <option key={it.v} value={it.v}>{`${it.label}（${int(it.n)}）`}</option>)}
-        </select>
-        <ChevronDown className="ssv-sel-ic" aria-hidden="true" />
-      </span>
-    </div>
+    <span className="ssv-sel relative flex min-w-0">
+      <label htmlFor={id} className="sr-only">{label}</label>
+      <select id={id} data-filter={k} value={q[k]} onChange={(e) => set({ [k]: e.target.value } as Partial<Query>)}>
+        {items.map((it) => <option key={it.v} value={it.v}>{it.n < 0 ? it.label : `${it.label}（${int(it.n)}）`}</option>)}
+      </select>
+      <ChevronDown className="ssv-sel-ic" aria-hidden="true" />
+    </span>
+  );
+}
+const PERIOD_ITEMS: Item[] = DAYS.map((d) => ({ v: d, label: PLABEL[d], n: -1 }));
+const NEED_ICON: Record<Need, typeof Activity> = { run: Activity, wait: Pause, stop: Hourglass, land: Check, done: CircleStop };
+
+function Row({ s, picked, onTick, accounts }: { s: Sess; picked: string[]; onTick(id: string): void; accounts: Account[] }) {
+  const on = picked.includes(s.id), full = picked.length >= 3 && !on;
+  const why = !s.hasDetail ? '沒有 transcript，不能比較' : full ? '最多比 3 個，先取消一個' : '';
+  const need = needOf(s), Icon = NEED_ICON[need], p = placeOf(s), c = money(costOf(s));
+  return (
+    <tr data-row={s.id} data-need={need} className={on ? 'is-on' : undefined}>
+      <td className="ssv-c-ck">
+        <label className="ssv-ck" title={why || undefined}>
+          <input type="checkbox" data-tick={s.id} checked={on} disabled={Boolean(why)} onChange={() => onTick(s.id)}
+            aria-label={'勾選「' + (s.task || '未命名 ' + s.id.slice(0, 8)) + '」來比較' + (why ? '：' + why : '')} />
+        </label>
+      </td>
+      <td className="min-w-0">
+        <span className="ss-tk">
+          <span className="ss-st" title={NEED_WORD[need]}><Icon className="size-4" aria-hidden="true" /><span className="sr-only">{NEED_WORD[need]}：</span></span>
+          <a className={'ssv-task' + (s.task ? '' : ' ssv-un')} href={hrefOf('session', s.id)} dir="auto">{titleOf(s)}</a>
+        </span>
+      </td>
+      <td className="ss-proj"><Mid text={s.project || s.pkey || ''} /></td>
+      <td>{p ? <span className="ss-at"><span className="font-mono">{p.stage}</span><span className="tabular-nums">{p.at}/{p.of}</span></span> : <Missing />}</td>
+      <td className="ssv-num">{c ? <span className="block font-medium tabular-nums">{c}</span> : <Missing />}<Quota s={s} accounts={accounts} /></td>
+      <td className="ssv-num ssv-c-at tabular-nums">{when(lastOf(s)) ?? <Missing />}</td>
+    </tr>
   );
 }
 
@@ -111,30 +91,6 @@ function Th({ k, label, q, onSort, cls }: { k: SortKey; label: string; q: Query;
         {label}<Icon className={'size-3' + (on ? '' : ' opacity-50')} aria-hidden="true" />
       </button>
     </th>
-  );
-}
-
-function Row({ s, picked, onTick, accounts }: { s: Sess; picked: string[]; onTick(id: string): void; accounts: Account[] }) {
-  const on = picked.includes(s.id), full = picked.length >= 3 && !on;
-  const why = !s.hasDetail ? '沒有 transcript，沒有可比的' : full ? '最多比 3 個，先取消一個' : '';
-  const c = money(costOf(s)), ck = dur(s.clock ?? NaN);
-  return (
-    <tr data-row={s.id} className={on ? 'is-on' : undefined}>
-      <td className="ssv-c-ck">
-        <label className="ssv-ck" title={why || undefined}>
-          <input type="checkbox" data-tick={s.id} checked={on} disabled={Boolean(why)} onChange={() => onTick(s.id)}
-            aria-label={'勾選「' + (s.task || '未命名 ' + s.id.slice(0, 8)) + '」來比較' + (why ? '：' + why : '')} />
-        </label>
-      </td>
-      <td className="min-w-0">
-        <a className={'ssv-task' + (s.task ? '' : ' ssv-un')} href={hrefOf('session', s.id)} dir="auto">{titleOf(s)}</a>
-        <Sub s={s} />
-        {!s.hasDetail && <span className="mt-1 block text-xs text-muted-foreground">沒有 transcript，不能比較</span>}
-      </td>
-      <td className="ssv-num">{c ? <span className="block font-medium tabular-nums">{c}</span> : <Missing />}<Quota s={s} accounts={accounts} /></td>
-      <td className="ssv-c-at tabular-nums">{when(lastOf(s)) ?? <Missing />}</td>
-      <td className="ssv-num tabular-nums">{ck ?? <Missing />}</td>
-    </tr>
   );
 }
 
@@ -154,65 +110,63 @@ function Pager({ total, pg, pages, from, to, onPage }: { total: number; pg: numb
   );
 }
 
-const STAGE_SAID: Record<string, string> = { land: '走到 land', mid: '還沒走完', init: '初始化中' };
 // Every condition that can empty the list, the period included: with no filter set it is the period alone.
 function whyEmpty(all: Sess[], q: Query): string {
   const proj = q.p ? all.find((s) => s.pkey === q.p)?.project || q.p : '';
-  const stage = q.g ? STAGE_SAID[q.g] || '停在 ' + q.g : '';
-  return [proj, stage, q.c ? '花費 ≥ $' + q.c : '', q.d ? PLABEL[q.d] : ''].filter(Boolean).join('、');
+  return [q.st ? NEED_WORD[q.st] : '', proj, q.d ? PLABEL[q.d] : ''].filter(Boolean).join('、');
 }
 
-type ListProps = { all: Sess[]; list: Sess[]; q: Query; set: SetQ; picked: string[]; onTick(id: string): void; accounts: Account[]; load: PageProps['load']; now: number };
+type ListProps = { all: Sess[]; list: Sess[]; q: Query; set: SetQ; picked: string[]; onTick(id: string): void; accounts: Account[]; load: PageProps['load']; now: number; onCompare(): void; onUntickAll(): void };
 
-function SessionList({ all, list, q, set, picked, onTick, accounts, load, now }: ListProps) {
-  const page = pageOf(list, q.pg);
-  const [how, hi, lo] = SORTS[q.sort];
+function ListCard({ all, list, q, set, picked, onTick, accounts, load, now, onCompare, onUntickAll }: ListProps) {
+  const page = pageOf(list, q.pg), n = picked.length;
   const onSort = (k: SortKey) => set(k === q.sort ? { dir: q.dir < 0 ? 1 : -1 } : { sort: k, dir: -1 });
+  const say = !n ? '勾 2–3 個來比較（灰掉的沒有 transcript）' : n < 2 ? '已勾 1 個，再勾一個才能比較' : '已勾 ' + n + ' 個';
   return (
-    <section data-block="sessions-list" className="flex min-w-0 flex-col gap-2" aria-labelledby="ss-cap">
-      <header className="flex flex-col gap-4">
-        <h2 id="ss-cap" className="text-base font-semibold">{how} <span className="ms-2 text-xs font-normal text-muted-foreground">{q.dir < 0 ? hi : lo}，一頁 {PER} 筆，{PLABEL[q.d]}</span></h2>
-        {load.hasData && (
-          <div className="ssv-filters" role="group" aria-label="篩選 session">
-            <Pick id="f-proj" label="專案" k="p" q={q} set={set} items={itemsOf('p', all, q, now)} />
-            <Pick id="f-stage" label="停在哪一站" k="g" q={q} set={set} items={itemsOf('g', all, q, now)} />
-            <Pick id="f-cost" label="花費" k="c" q={q} set={set} items={itemsOf('c', all, q, now)} />
-            {(q.p || q.g || q.c) && <Button variant="outline" size="sm" data-reset onClick={() => set({ p: '', g: '', c: '' })}><RotateCcw aria-hidden="true" />重設篩選</Button>}
-          </div>
-        )}
-      </header>
+    <>
+      {load.hasData && (
+        <div className="ss-filters" role="group" aria-label="篩選 session">
+          <Pick id="ss-f-st" label="狀態" k="st" q={q} set={set} items={itemsOf('st', all, q, now)} />
+          <Pick id="ss-f-p" label="專案" k="p" q={q} set={set} items={itemsOf('p', all, q, now)} />
+          <Pick id="ss-f-d" label="期間" k="d" q={q} set={set} items={PERIOD_ITEMS} />
+        </div>
+      )}
       <BlockState load={load} empty={false} emptyText="">
         <div className="sd-scroll">
           <table className="ssv-list">
-            <caption className="sr-only">最近的 session，勾兩到三個來比較</caption>
-            <colgroup><col className="ssv-col-ck" /><col /><col className="ssv-col-usd" /><col className="ssv-col-at" /><col className="ssv-col-at" /></colgroup>
+            <caption className="sr-only">最近的 session，{SORTS[q.sort][0]}，一頁 {PER} 筆；勾兩到三個來比較</caption>
+            <colgroup><col className="ssv-col-ck" /><col /><col className="ss-col-proj" /><col className="ss-col-at" /><col className="ssv-col-usd" /><col className="ssv-col-at" /></colgroup>
             <thead>
               <tr>
                 <th scope="col" className="ssv-c-ck"><span className="sr-only">勾選來比較</span></th>
-                <th scope="col">任務 · 專案 · 停在哪</th>
+                <th scope="col">任務</th><th scope="col">專案</th><th scope="col">停在</th>
                 <Th k="usd" label="花費" q={q} onSort={onSort} cls="ssv-num" />
-                <Th k="last" label="最後動靜" q={q} onSort={onSort} cls="ssv-c-at" />
-                <Th k="ck" label="用時" q={q} onSort={onSort} cls="ssv-num" />
+                <Th k="last" label="最後動靜" q={q} onSort={onSort} cls="ssv-num" />
               </tr>
             </thead>
             <tbody>
               {page.rows.map((s) => <Row key={s.id} s={s} picked={picked} onTick={onTick} accounts={accounts} />)}
               {list.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="ssv-empty">
-                    {all.length ? <>
-                      <p>沒有 session 符合「{whyEmpty(all, q)}」。放寬一個條件，或全部重設。</p>
-                      <Button variant="outline" size="sm" onClick={() => set({ d: '', p: '', g: '', c: '' })}><RotateCcw aria-hidden="true" />重設篩選</Button>
-                    </> : <p>還沒有任何 session。開一個任務後，這裡會列出來。</p>}
-                  </td>
-                </tr>
+                <tr><td colSpan={6} className="ssv-empty">
+                  {all.length ? <>
+                    <p>沒有 session 符合「{whyEmpty(all, q)}」。放寬一個條件，或全部重設。</p>
+                    <Button variant="outline" size="sm" onClick={() => set({ st: '', p: '', d: '' })}><RotateCcw aria-hidden="true" />重設篩選</Button>
+                  </> : <p>還沒有任何 session。在任何專案的 Claude Code 裡打 <code className="font-mono">/fankeel</code> 開一個任務，3 秒內就會列在這裡。</p>}
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
-        <Pager total={list.length} pg={page.pg} pages={page.pages} from={page.from} to={page.to} onPage={(pg) => set({ pg })} />
       </BlockState>
-    </section>
+      <div className="ss-foot">
+        <div className="ss-bulk">
+          <span id="ss-bulk-t" role="status">{say}</span>
+          <Button variant="outline" size="sm" data-action="compare" disabled={n < 2} aria-describedby="ss-bulk-t" onClick={onCompare}><Columns2 aria-hidden="true" />{n < 2 ? '比較' : '比較 ' + n + ' 個'}</Button>
+          {n > 0 && <Button variant="outline" size="sm" data-action="untick-all" onClick={onUntickAll}>取消勾選</Button>}
+        </div>
+        <Pager total={list.length} pg={page.pg} pages={page.pages} from={page.from} to={page.to} onPage={(pg) => set({ pg })} />
+      </div>
+    </>
   );
 }
 
@@ -280,95 +234,126 @@ function CmpTable({ list, accounts, onUntick }: { list: Sess[]; accounts: Accoun
   );
 }
 
-function Picks({ list, onUntick }: { list: Sess[]; onUntick(id: string): void }) {
+function CmpView({ list, accounts, onUntick, onBack }: { list: Sess[]; accounts: Account[]; onUntick(id: string): void; onBack(): void }) {
   return (
-    <div className="ssv-picks" data-n={Math.max(2, list.length)}>
-      {list.map((s) => (
-        <div key={s.id} className="ssv-pick">
-          <Head s={s} onUntick={onUntick} />
-          <Sub s={s} place={false} />
-          <span className="ssv-pick-fig"><span className="tabular-nums">{money(costOf(s)) ?? <Missing />}</span><Result s={s} /></span>
-        </div>
-      ))}
-      {list.length === 1 && <div className="ssv-pick ssv-pick-slot"><span className="font-medium">再勾一個</span><span className="text-muted-foreground">在左邊清單勾第二個 session，這一欄就會放它。</span></div>}
-    </div>
-  );
-}
-
-type TrayProps = { picked: Sess[]; compared: Sess[] | null; accounts: Account[]; onCompare(): void; onUntick(id: string): void; onClear(): void };
-
-// 比較過的永遠是勾選的子集（拿掉時兩邊一起拿），所以有表時勾選至少 2 個：同一組是「已並排」，不同是舊表加虛線。
-function CompareTray({ picked, compared, accounts, onCompare, onUntick, onClear }: TrayProps) {
-  const head = useRef<HTMLHeadingElement>(null);
-  const then = (f: () => void) => { f(); head.current?.focus(); };
-  const n = picked.length;
-  const cur = compared !== null && compared.length === n && compared.every((s, i) => s.id === picked[i].id);
-  const sub = compared ? (cur ? '表上就是勾選的這 ' + n + ' 個。每一列較大的值標「多」，點標題開那個 session。'
-    : '勾選改了：表上還是之前的 ' + compared.length + ' 個，按「比較 ' + n + ' 個 session」換成新的。')
-    : !n ? '勾兩到三列來比較，翻頁也記得。' : n < 2 ? '已勾 ' + n + ' 個，再勾一個才能比較。' : '已勾 ' + n + ' 個，按「比較 ' + n + ' 個 session」並排。';
-  const untick = (id: string) => then(() => onUntick(id));
-  return (
-    <section data-block="sessions-compare" className="ssv-tray" aria-labelledby="cmp-h">
-      <header className="ssv-tray-head">
-        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
-          <h2 id="cmp-h" ref={head} tabIndex={-1} className="text-base font-semibold">比較</h2>
-          <p id="cmp-why" className="m-0 max-w-[60ch] text-[13px] leading-[1.7] text-muted-foreground" role="status">{sub}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {cur ? (
-            <Button variant="outline" className="ssv-cmp-done" data-action="compare" disabled aria-describedby="cmp-why"><Check aria-hidden="true" />已並排這 {n} 個</Button>
-          ) : (
-            <Button data-action="compare" disabled={n < 2} aria-describedby={n < 2 ? 'cmp-why' : undefined} onClick={() => then(onCompare)}><Columns2 aria-hidden="true" />{n < 2 ? '比較（已勾 ' + n + '／最多 3）' : '比較 ' + n + ' 個 session'}</Button>
-          )}
-          <Button variant="outline" disabled={!n} onClick={() => then(onClear)}>取消勾選</Button>
-        </div>
-      </header>
-      <div className="ssv-tray-body min-w-0 pt-2 pb-6">
-        {compared ? (
-          <div className={cur ? undefined : 'ssv-stale border-t-2 border-dashed pt-2'}><CmpTable list={compared} accounts={accounts} onUntick={untick} /></div>
-        ) : n ? <Picks list={picked} onUntick={untick} /> : (
-          <div className="ssv-tray-empty flex flex-col items-start gap-2 py-6 text-[13px] leading-[1.7] text-muted-foreground"><Columns2 className="size-6" aria-hidden="true" /><p>還沒有勾選。在左邊清單勾兩到三個 session，這裡會把它們並排：花費、用時、派工、等你回答的時間與各站花費，較大的值標「多」。</p></div>
-        )}
+    <>
+      <div className="ss-cmp-bar">
+        <span>每一列較大的值標「多」；花費＝主 session＋派工。</span>
+        <Button variant="outline" size="sm" data-action="compare-back" onClick={onBack}><ArrowLeft aria-hidden="true" />回到清單</Button>
       </div>
-    </section>
+      <CmpTable list={list} accounts={accounts} onUntick={onUntick} />
+    </>
   );
 }
 
-export function Sessions({ data, load, now }: PageProps) {
-  const all = useMemo(() => (data?.sessions ?? []) as unknown as Sess[], [data]);
+function RoutesCard({ routes }: { routes: RouteRow[] }) {
+  return (
+    <ToolCard title="哪種做法比較貴" count={routes.reduce((n, r) => n + r.n, 0)} more={hrefOf('spend')} block="ss-routes">
+      {routes.length ? (
+        <table className="ss-rt">
+          <caption className="sr-only">近 30 天走到 land 的任務按路線分組：每件花費的中位與件數，貴的在上面</caption>
+          <thead><tr><th scope="col" colSpan={2}>路線<span className="ss-rt-key">（實心＝走過）</span></th><th scope="col" className="ssv-num">每件中位</th><th scope="col" className="ssv-num">件</th></tr></thead>
+          <tbody>
+            {routes.slice(0, 5).map((r) => {
+              const went = ROUTE.filter((_, i) => r.stops[i]);
+              return (
+                <tr key={r.stops.join('')}>
+                  <th scope="row"><span className="ss-route" role="img" aria-label={`走過 ${went.length} 站：${went.join('、')}`} title={went.join(' → ')}>
+                    {r.stops.map((on, i) => <span key={i} className="ss-rd" data-at={on ? 'done' : 'todo'} />)}
+                  </span></th>
+                  <td><span className="ssv-bar" aria-hidden="true"><i style={{ inlineSize: r.pct + '%' }} /></span></td>
+                  <td className="ssv-num tabular-nums">{money(r.each) ?? '$0'}</td>
+                  <td className="ssv-num tabular-nums">{r.n}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : <p className="ss-p">近 30 天還沒有任務走到 land。走完第一件之後，這裡按路線比每件花費。</p>}
+    </ToolCard>
+  );
+}
+
+// 手機（640px 以下，SegTabs 顯示的寬度）一次只看一張卡；寫法同 GateDrawer.tsx 的 useNarrow。
+const PHONE = '(max-width: 640px)';
+function usePhone() {
+  const [on, setOn] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE);
+    const f = () => setOn(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return on;
+}
+
+export function Sessions(props: PageProps) {
+  const { data, load, now, route } = props;
+  const st = useStale(props);
+  const raw = useMemo(() => (data?.sessions ?? []) as unknown as Sess[], [data]);
+  // 剛按清掉、還在復原期的列，清單與 KPI 也當它已結束：banner、KPI、清單、卡片同一刻變。
+  const all = useMemo(() => raw.map((s) => (st.act.cleared.has(s.id + '|' + s.root) ? { ...s, state: 'down' } : s)), [raw, st.act.cleared]);
   const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];
-  const [q, setQ] = useState<Query>(FRESH);
+  const series = (data?.series ?? null) as Series | null;
+  const want = (route.query.get('st') ?? '') as Query['st'];
+  const [q, setQ] = useState<Query>(() => ({ ...FRESH, st: want }));
+  useEffect(() => { if (want) setQ((p) => ({ ...p, st: want, pg: 0 })); }, [want]);
+  const set: SetQ = (over) => setQ((p) => ({ ...p, pg: 0, ...over }));
   const [ticked, setTicked] = useState<string[]>([]);
+  const [cmpIds, setCmpIds] = useState<string[] | null>(null);
+  const phone = usePhone();
+  const [pane, setPane] = useState('list');
   const byId = useMemo(() => new Map(all.map((s) => [s.id, s])), [all]);
   const picked = ticked.filter((id) => byId.has(id));
-  const v = useMemo(() => view(all, q, now), [all, q, now]);
-  const set: SetQ = (over) => setQ((p) => ({ ...p, pg: 0, ...over }));
-  const [cmpIds, setCmpIds] = useState<string[] | null>(null);
   // Against picked, not byId: a compared id unticked while a poll had dropped it must not come back with it.
   const kept = (cmpIds || []).filter((id) => picked.includes(id));
   const compared = kept.length >= 2 ? kept.map((id) => byId.get(id) as Sess) : null;
+  const v = useMemo(() => view(all, q, now), [all, q, now]);
+  const k = useMemo(() => kpisOf(all, series, now), [all, series, now]);
+  const routes = useMemo(() => routesOf(all, now), [all, now]);
+  const focusTo = useRef('');
+  useEffect(() => { if (focusTo.current) document.querySelector<HTMLElement>(focusTo.current)?.focus(); focusTo.current = ''; });
+  const show = (ids: string[] | null) => { focusTo.current = ids ? '[data-action="compare-back"]' : '[data-action="compare"]'; setCmpIds(ids); };
   const untick = (id: string) => {
     setTicked(picked.filter((x) => x !== id));
-    setCmpIds((c) => { const left = (c || []).filter((x) => x !== id); return left.length >= 2 ? left : null; });
+    const left = kept.filter((x) => x !== id);
+    if (compared) show(left.length >= 2 ? left : null);
   };
   const onTick = (id: string) => (picked.includes(id) ? untick(id) : setTicked(picked.length < 3 ? [...picked, id] : picked));
+  const oldest = since(k.oldest ?? NaN) ?? '—';
+  const need = k.stale ? [{ text: `${k.stale} 個 session 停了沒收，最久的停了 ${oldest}。清掉後移到「已結束」，紀錄都留著。`, href: hrefOf('sessions') + '?st=stop', action: 'show-stale' }] : [];
+  const most = routes[0], least = routes[routes.length - 1];
+  // 手機三張卡用分頁切換（mockup-sessions ?frame=phone）；沒有停了沒收時那一頁不列，選著它就回清單。
+  const tabs = [{ key: 'list', label: '清單', count: v.list.length }, ...(st.stale.length ? [{ key: 'stale', label: '停了', count: st.stale.length }] : []), { key: 'routes', label: '做法' }];
+  const on = tabs.some((t) => t.key === pane) ? pane : 'list';
+  const off = (key: string) => phone && on !== key;
   return (
-    <div data-block="sessions-page" className="flex max-w-[100rem] flex-col gap-6">
-      <section data-block="sessions-head" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4" aria-labelledby="ss-title">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 id="ss-title" className="text-xl font-semibold">最近</h1>
-          <p className="m-0 max-w-[65ch] text-[13px] leading-[1.7] text-muted-foreground">依最後動靜排。勾兩到三個 session，右邊並排比較花費、用時與卡在哪一站。</p>
-        </div>
-        <NowStrip all={all} hasData={load.hasData} />
-      </section>
-      <BlockState load={load} empty={false} emptyText="" rows={1}>
-        <Periods periods={v.periods} cur={q.d} none={all.length === 0} prices={typeof data?.pricesVerified === 'string' ? data.pricesVerified : null} onPick={(d) => set({ d })} />
-      </BlockState>
-      <div data-block="sessions-work" className="ssv-work">
-        <SessionList all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now} />
-        <CompareTray picked={picked.map((id) => byId.get(id) as Sess)} compared={compared} accounts={accounts}
-          onCompare={() => setCmpIds(picked)} onUntick={untick} onClear={() => { setTicked([]); setCmpIds(null); }} />
+    <div data-block="sessions-page" className="ss-page">
+      <h1 className="sr-only">Sessions</h1>
+      <div data-block="ss-need"><AskBanner items={need} /></div>
+      <div data-block="ss-kpi" className="ss-kpis">
+        <KpiTile label="近 7 天" value={int(k.n7) + ' 個 session'} sub={`走到 land ${k.land7} · 在跑 ${k.run}`} spark={k.sparkN} />
+        <KpiTile label="停了沒收" value={k.stale + ' 個'} sub={k.stale ? '最久停了 ' + oldest : '沒有要清的'} tone={k.stale ? 'warn' : 'ok'} emphasis={k.stale > 0} />
+        <KpiTile label="近 7 天花費" value={k.usd7 === null ? '—' : money(k.usd7) ?? '$0'} sub={'每個 session 中位 ' + (k.med7 === null ? '—' : money(k.med7) ?? '$0')} spark={k.sparkUsd} />
+        <KpiTile label="近 30 天每件落地" value={k.each30 === null ? '—' : money(k.each30) ?? '$0'}
+          sub={most ? `最貴的做法 ${money(most.each) ?? '$0'} · 最省 ${money(least.each) ?? '$0'}` : '近 30 天還沒有走到 land'} />
       </div>
+      <SegTabs tabs={tabs} active={on} onPick={setPane} block="ss-tabs" />
+      <div className="ss-grid">
+        <div className="ss-pane" data-pane="list" hidden={off('list')}>
+        <ToolCard title={compared ? `比較 ${compared.length} 個 session` : '最近的 session'} count={compared ? undefined : v.list.length} block="ss-list" scroll>
+          {compared
+            ? <CmpView list={compared} accounts={accounts} onUntick={untick} onBack={() => show(null)} />
+            : <ListCard all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now}
+                onCompare={() => show(picked)} onUntickAll={() => { setTicked([]); setCmpIds(null); }} />}
+        </ToolCard>
+        </div>
+        <div className="ss-side">
+          <div className="ss-pane" data-pane="stale" hidden={off('stale')}><StaleCard s={st} now={now} /></div>
+          <div className="ss-pane" data-pane="routes" hidden={off('routes')}><RoutesCard routes={routes} /></div>
+        </div>
+      </div>
+      {st.act.toast}
     </div>
   );
 }

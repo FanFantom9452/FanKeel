@@ -21,8 +21,8 @@ describe('sessions lib', () => {
     const v = view(all, FRESH, NOW);
     expect(v.periods.map((p) => [p.d, p.n, p.landed, p.mid])).toEqual([['1', 1, 1, 0], ['7', 2, 2, 0], ['30', 3, 3, 0], ['', 4, 3, 1]]);
     expect(v.periods[3].usd).toBeNull();
-    expect(v.list.map((s) => s.id)).toEqual(['id0', 'id3', 'id10']);
-    expect(view(all, { ...FRESH, sort: 'usd' }, NOW).list.map((s) => s.id)).toEqual(['id10', 'id3', 'id0']);
+    expect(v.list.map((s) => s.id)).toEqual(['id0', 'id3']);
+    expect(view(all, { ...FRESH, sort: 'usd' }, NOW).list.map((s) => s.id)).toEqual(['id3', 'id0']);
     expect(view(all, { ...FRESH, p: 'r/Trovara' }, NOW).list.map((s) => s.id)).toEqual(['id3']);
   });
   it('filter items count what the other filters leave, the busiest project first', () => {
@@ -107,6 +107,10 @@ describe('sessions page parts', () => {
     expect([median([]), median([3, 1, 2]), median([4, 1])]).toEqual([null, 2, 2.5]);
     expect([30e3, 5 * 6e4, 15 * 36e5, 3 * DAY, -1].map(since)).toEqual(['1 分', '5 分', '15 小時', '3 天', null]);
   });
+  it('since turns minutes into hours at one hour and hours into days at one day', () => {
+    expect([36e5, DAY, DAY - 1, 0].map(since)).toEqual(['1 小時', '1 天', '23 小時', '1 分']);
+    expect([null as unknown as number, NaN].map(since)).toEqual([null, null]);
+  });
   it('kpisOf counts the last 7 days, the stale, the 7-day spend and median, and the 30-day cost per landing', () => {
     const all = [
       mk(0, { state: 'live', stage: 'build', usd: 2, days: [{ day: '2026-11-17', usd: 2 }] }),
@@ -120,6 +124,11 @@ describe('sessions page parts', () => {
       sparkN: [8, 7, 6, 5, 4, 3, 2], sparkUsd: [2, 3, 4, 5, 6, 7, 8],
     });
     expect(kpisOf([], null, NOW)).toMatchObject({ n7: 0, oldest: null, usd7: null, med7: null, each30: null, sparkN: [], sparkUsd: [] });
+  });
+  it('kpisOf and routesOf keep 6 days in the week, 29 in the month, and leave 7 and 30 out', () => {
+    const all = [mk(6, { usd: 6 }), mk(7, { usd: 7 }), mk(29, { usd: 29 }), mk(30, { usd: 30 })];
+    expect(kpisOf(all, null, NOW)).toMatchObject({ n7: 1, land7: 1, med7: 6, each30: 14 });
+    expect(routesOf(all, NOW)).toEqual([{ stops: [true, false, true, false, false, false, true], each: 7, n: 3, pct: 100 }]);
   });
   it('routesOf groups 30-day landings by the stops they went through, the dearer median first', () => {
     const full = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
