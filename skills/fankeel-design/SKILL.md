@@ -141,8 +141,8 @@ returns, dispatch one `fankeel:fankeel-reviewer` per module loaded, all in one
 response, each briefed with the mockup path, the served url and that module's
 `## Review` list, returning only the failing checks and the `data-block` each
 fails on; list them in design.md above the gate, and let the user say whether
-they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list, and a single name reads as a list of one; every entry when the profile sets it (the injected
-mockup rule names them all) and otherwise the ones you judge fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
+they go to the tune loop as one request. Also name the installed design skills to load: `design.skill` is a list or a single name; every entry when the profile sets it (read it
+from `node <plugin>/scripts/task.js profile show`) and otherwise the ones you judge fit, from `taste-skill:taste-skill`, `taste-skill:soft-skill`,
 `taste-skill:minimalist-skill`, `frontend-design:frontend-design`,
 `ui-ux-pro-max:ui-ux-pro-max` and `impeccable:impeccable`, or none: the guide alone
 is a complete brief. **No profile value reaches a subagent**, so the
