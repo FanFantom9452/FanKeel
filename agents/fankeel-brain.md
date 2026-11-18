@@ -211,7 +211,21 @@ controller's question, each costing a round of SendMessage.
 
 Return once, when the stage is done or blocked, and
 never while an agent you dispatched has not returned — end the turn with `waiting` until it has.
-On a verify stage the adversary and the render review are such agents: the gate is written after both returned, each with
+A fan-out you would wait on is not yours to send: each child that returns
+wakes you, often past the five-minute cache, and that wake writes your whole
+context into the cache again. Pipe its items, a JSON array of
+`{ label, prompt, agentType, model }`, to
+`node <plugin>/scripts/fanout.js write --agents --session <id> --stage <stage> --items -`,
+put the `fanout: <path>` line it prints last in your report, write the report
+and return its path. The controller sends every item at once, each agent
+writing its result to a file, and brings the paths back in one message —
+`Fanout returned:` and one path per line — or dispatches a fresh you whose
+prompt ends `Fanout returned: <paths>.` Read those files: they are the
+results, and the stage goes on from there. With `workflow: on` in your brief,
+the `--inflight` form it names goes first. An agent the items cannot
+describe — one that needs `isolation` or `run_in_background` — you still send
+yourself, and wait on as below.
+On a verify stage the adversary and the render review are such a fan-out: the gate is written after both returned, each with
 its line in it, never with "pending" and never with the question asked
 first. A stage that changed a page may not write its gate without a render verdict: no `.fankeel/render.json` is not a reason to skip the render reviewer (give it a page path), and nothing else is — never a ruling, never a gate option such as "look manually" or "back to build". When you must wait for an
 agent you dispatched, end your turn with the single word `waiting` — no tool

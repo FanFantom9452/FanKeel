@@ -13,6 +13,7 @@ const { dirFor, fanoutOf, workflowOf } = require('../lib/handoff.js');
 const registry = require('../lib/registry.js');
 const tmp = require('./tmp.js');
 
+const ROOT = path.join(__dirname, '..');
 const READER = 'fankeel:fankeel-reader';
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000c3';
 const items = (n) => Array.from({ length: n }, (_, i) => ({ label: 'r' + (i + 1), prompt: 'read ' + (i + 1), agentType: READER, model: 'sonnet' }));
@@ -63,4 +64,24 @@ test('fanoutOf reads the last fanout line outside a fence, and workflowOf does n
     fs.writeFileSync(file, 'report\n\n```\nfanout: /r/quoted.json\n```\n');
     assert.equal(fanoutOf(file), null);
     assert.equal(fanoutOf(file + '.missing'), null);
+});
+
+const { heldReason } = require('../lib/children.js');
+
+test('the stage agent hands a fan-out it would wait on to fanout.js --agents; waiting is for one already out', () => {
+    const ret = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-brain.md'), 'utf8').split('\n## Return\n')[1];
+    const flat = ret.replace(/\s+/g, ' ');
+    assert.match(flat, /`node <plugin>\/scripts\/fanout\.js write --agents --session <id> --stage <stage> --items -`/);
+    assert.match(flat, /`Fanout returned:`/);
+    assert.match(flat, /`isolation`/);
+    assert.match(ret, /end your turn with the single word `waiting`/);
+    assert.match(ret, /never wait by polling/);
+});
+
+test('the held hand-back still says waiting, and names fanout.js --agents for the next fan-out', () => {
+    const r = heldReason([{ agentId: 'c1', subagentType: READER }]);
+    assert.match(r, /^fankeel: not yet — 1 agent you dispatched has not returned: `c1` \(fankeel:fankeel-reader\)\./);
+    assert.match(r, /single word `waiting`/);
+    assert.match(r, /scripts\/fanout\.js write --agents --session <id> --stage <stage> --items -`/);
+    assert.match(r, /`fanout:` line/);
 });
