@@ -231,6 +231,16 @@ describe('專案設定建議', () => {
     expect(calls.filter((c) => c.url.startsWith('/station/suggest')).map((c) => c.url))
       .toEqual(['/station/suggest?project=' + encodeURIComponent('F:\\p'), '/station/suggest?project=' + encodeURIComponent('F:\\q')]);
   });
+  it('全部套用 failing on the second project names what was written, what was not, and still reload()s', async () => {
+    serve({ '/station/suggest': [{ body: MERGE }], '/profile': [{ body: 'written\n' }, { status: 500, body: 'disk full\n' }] });
+    const reload = vi.fn();
+    const { container } = render(<Card data={PQ} reload={reload} />);
+    await screen.findByText('依你的紀錄：git 本機 merge 41 次、PR 0 個');
+    fireEvent.click(container.querySelector('[data-action="apply-all-suggestions"]')!);
+    expect(await screen.findByText('只套用了 p 的 1 項；q 的 1 項沒套用：disk full')).toBeTruthy();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(posts()).toHaveLength(2);
+  });
   it('a failed read says why with 再讀一次建議; nothing to change is the empty line; no data reads nothing', async () => {
     serve({ '/station/suggest': [{ status: 502, body: 'suggest timed out\n' }, { body: MERGE }] });
     const one = { ...PQ, profiles: { machine: { values: {} }, projects: { 'F:\\p': { values: { ...VALS, worktree: 'bounded' } } } } };

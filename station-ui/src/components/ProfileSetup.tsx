@@ -223,7 +223,7 @@ export function suggestRows(p: Profiles, dir: string, sug: Suggest | null): SugR
   });
 }
 
-/** 每個登錄的專案各問一次 GET /station/suggest；套用時一個專案一次 POST /profile scope=project，全寫完才叫 reload()。 */
+/** 每個登錄的專案各問一次 GET /station/suggest；套用時一個專案一次 POST /profile scope=project，全寫完、或中途失敗但已寫進一個以上專案時叫 reload()。 */
 export function useSuggest(data: StationData | null, nonce: string, reload: () => void) {
   const p = useMemo(() => profilesOf(data), [data]);
   const key = Object.keys(p.projects).join('\n');
@@ -256,9 +256,22 @@ export function useSuggest(data: StationData | null, nonce: string, reload: () =
     setBusy(true);
     const by = new Map<string, { k: string; to: string }[]>();
     for (const x of pick) by.set(x.dir, [...(by.get(x.dir) ?? []), ...x.keys]);
+    const done = new Set<string>();
     for (const [dir, keys] of by) {
       const got = await postProfile('project', dir, keys, nonce);
-      if (!got.ok) { setSaid({ ok: false, text: '沒套用：' + got.why }); setBusy(false); return; }
+      if (!got.ok) {
+        setBusy(false);
+        if (!done.size) { setSaid({ ok: false, text: '沒套用：' + got.why }); return; }
+        // 前面的專案已經寫進去了：要 reload，卡片才不會把寫好的列當成還沒套用。
+        const part = (has: boolean) => {
+          const xs = pick.filter((x) => done.has(x.dir) === has);
+          return [...new Set(xs.map((x) => baseName(x.dir)))].join('、') + ' 的 ' + xs.length + ' 項';
+        };
+        setSaid({ ok: false, text: '只套用了 ' + part(true) + '；' + part(false) + '沒套用：' + got.why });
+        reload();
+        return;
+      }
+      done.add(dir);
     }
     setSaid({ ok: true, text: '已套用 ' + pick.length + ' 項，下一個任務照新的跑' });
     setBusy(false);
