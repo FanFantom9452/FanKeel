@@ -121,3 +121,40 @@ test('an ended shell adds no wake line', async () => {
     assert.match(out.text, /^handoff /, out.text);
     assert.doesNotMatch(out.text, /\nwake: /);
 });
+
+// Task 1's fresh line ends `Workflow returned: read <file>`; the brain it
+// starts has to know that file is the message it would have been sent.
+const { renderBrief, sizeAtReference, BRIEF_MAX } = require('../lib/render.js');
+function brief(stage, values, group) {
+    const profile = { values: Object.assign({ 'stage.agents': ['survey', 'build', 'verify'] }, values), sources: {}, unreadable: [] };
+    const data = { task: 't', stage, route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], active: true, started: STARTED, claims: [] };
+    return renderBrief({ mine: { sessionId: SID, data }, agentType: 'fankeel:fankeel-brain', root: tmp('fankeel-await-return-brief-'), profile, group });
+}
+
+test('a fan-out brain with dispatch.workflow on is told a fresh dispatch brings Workflow returned: as a file', () => {
+    const text = brief('survey', { 'dispatch.workflow': true });
+    assert.ok(text.includes('Then write the report afresh, without that line. A fresh dispatch whose prompt ends `Workflow returned: read <file>` gets that message in the file: Read it. A fixer,'), text);
+    assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'survey brief is ' + sizeAtReference(text));
+});
+
+test('a build group brain is told the same beside its workflow script line', () => {
+    const text = brief('build', {}, 2);
+    assert.ok(text.includes('  - workflow script: a `groups` row of three or more goes as one Workflow (`## On a build stage`). A prompt ending `Workflow returned: read <file>`: Read it.'), text);
+    assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'build brief is ' + sizeAtReference(text));
+});
+
+// design.md §5: the mockup agent dispatches its own render reviewer and
+// module reviewers, so its brief must not forbid dispatching (group I notes 1).
+const { RETURN_RULES } = require('../lib/render.js');
+function plainBrief(agentType) {
+    const profile = { values: {}, sources: {}, unreadable: [] };
+    const data = { task: 't', stage: 'design', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], active: true, started: STARTED, claims: [] };
+    return renderBrief({ mine: { sessionId: SID, data }, agentType, root: tmp('fankeel-await-return-brief-'), profile });
+}
+
+test('a mockup brief lacks the no-dispatch rule; a reader brief keeps it', () => {
+    const mockup = plainBrief('fankeel:fankeel-mockup');
+    assert.ok(!mockup.includes(RETURN_RULES[2]), mockup);
+    assert.ok(mockup.includes(RETURN_RULES[0]), 'the mockup keeps the other return rules');
+    assert.ok(plainBrief('fankeel:fankeel-reader').includes('  - ' + RETURN_RULES[2]));
+});
