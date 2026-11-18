@@ -220,7 +220,8 @@ function TopList({ rows, total, accounts }: { rows: Fact[]; total: number; accou
         <thead><tr><th scope="col">{by}</th><th scope="col" className="sp-num">花費</th><th scope="col" className="sp-num">佔比</th></tr></thead>
         <tbody>{five.length ? five.map((x, i) => (
           <tr key={x.key}><td><span className="sp-name">
-            <a href={by === 'task' ? hrefOf('sessions') + '?task=' + encodeURIComponent(x.name) : hrefOf('session', x.id, 'talk')} data-action={by === 'task' ? 'open-task' : 'open-talk'} dir="auto">{x.name}</a>
+            <a href={by === 'task' ? hrefOf('sessions') + '?task=' + encodeURIComponent(x.name) : hrefOf('session', x.id, 'talk')} data-action={by === 'task' ? 'open-task' : 'open-talk'} dir="auto"
+              title={by === 'task' ? `${x.name || '沒有名字的 task'} — 開這個 task 的 session 列表` : `${x.name || x.id.slice(0, 8)} — 開 session ${x.id.slice(0, 8)} 的對話`}>{x.name}</a>
             <span className="sp-meta">{by === 'task' ? `${x.project || '—'} · ${x.n} 個 session${x.accs.length === 1 ? ' · ' + nameOf(x.accs[0]) : ''}` : `${x.id.slice(0, 8)} · ${x.project || '—'} · ${nameOf(x.accs[0])} · 打開看對話`}</span>
           </span></td><td className="sp-num">{usd(u[i])}</td><td className="sp-num">{pct(total ? x.usd / total : 0)}</td></tr>
         )) : <tr><td colSpan={3}>這段期間沒有花到錢的 {by}。換一段區間，或把帳號切回「全部帳號」。</td></tr>}</tbody>

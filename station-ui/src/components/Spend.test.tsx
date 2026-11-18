@@ -100,6 +100,19 @@ describe('Spend — where the money went', () => {
     fireEvent.click(container.querySelector('[data-topby="session"]')!);
     expect(container.querySelector('[data-action="open-talk"]')?.getAttribute('href')).toBe('#/s/aaaaaaaa-1/talk');
   });
+  it('every top-list link carries a title naming the whole name and where it goes', () => {
+    const { container } = draw();
+    const titles = (action: string) => [...container.querySelectorAll(`[data-block="spend-top"] [data-action="${action}"]`)].map((a) => a.getAttribute('title') ?? '');
+    const task = titles('open-task');
+    expect(task.length).toBeGreaterThan(0);
+    expect(task.every((t) => /^.+ — 開這個 task 的 session 列表$/.test(t))).toBe(true);
+    expect(task[0]).toBe('甲任務 — 開這個 task 的 session 列表');
+    fireEvent.click(container.querySelector('[data-topby="session"]')!);
+    const talk = titles('open-talk');
+    expect(talk.length).toBeGreaterThan(0);
+    expect(talk.every((t) => /^.+ — 開 session [\w-]{1,8} 的對話$/.test(t))).toBe(true);
+    expect(talk[0]).toBe('甲任務 — 開 session aaaaaaaa 的對話');
+  });
   it('quota is a summary per account, a spent one flagged, linking the 7d and 5h routes', () => {
     const q = draw({ route: { page: 'spend', parts: ['quota7'], query: new URLSearchParams() } }).container.querySelector('[data-block="spend-quota"]')!;
     expect([q.getAttribute('data-focus'), q.querySelector('[data-q="out"] .sp-flag')?.textContent]).toEqual(['quota7', '已用完']);
