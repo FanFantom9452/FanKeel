@@ -22,7 +22,7 @@ const WIDE_PX = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦⚑]/
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 // The drawn width of `s` at `size` px: a wide character is one em, any other three fifths of one.
-const px = (s: string, size = 12): number => [...s].reduce((n, ch) => n + (WIDE_PX.test(ch) ? size : size * 0.6), 0)
+export const px = (s: string, size = 12): number => [...s].reduce((n, ch) => n + (WIDE_PX.test(ch) ? size : size * 0.6), 0)
 const r1 = (n: number): number => Math.round(n * 10) / 10
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 
@@ -413,8 +413,9 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark, id = 'agents', lang?:
     const meta = (m >= 0 ? segs[m + 2]?.text ?? '' : '').replace(/^ · /, '').replace(a.group ? / · [^·]*\$[\d,.]+$/ : / · \$[\d,.]+$/, '')
     const folded = a.folded && a.kids > 0
     // A Workflow's row reads its steps' total in grey, a subtotal rather than one more charge.
-    b += text(W - 4, y + 15, a.group ? say(lang, 'agents.total', { v: a.sum.toFixed(2) }) : folded ? `Σ ${usd(a.sum)}` : usd(a.spend), { anchor: 'end', fill: a.group ? WHERE : LIT })
-    let right = W - 4 - CW - 6
+    const cost = a.group ? say(lang, 'agents.total', { v: a.sum.toFixed(2) }) : folded ? `Σ ${usd(a.sum)}` : usd(a.spend)
+    b += text(W - 4, y + 15, cost, { anchor: 'end', fill: a.group ? WHERE : LIT })
+    let right = W - 4 - Math.max(CW, px(cost)) - 6
     const shown = meta ? fitPx(meta, Math.max(8, right - mx - 60)) : ''
     if (shown) {
       b += text(right, y + 15, shown, { anchor: 'end', title: meta })
@@ -585,8 +586,10 @@ function dnArcs(parts: [string, number, string][]): Record<string, string> {
   return out
 }
 // The ring's centre, titled `say`: one figure with a small word under it, or (`over`) the word over a smaller figure.
+// The figure shrinks to the hole, 2px clear of the ring each side: $140.33 at 16px spilt over it.
 function dnCentre(big: string, small: string, say: string, over = false): string {
-  const fig = (y: number, size: number): string => `<text x="${DN_CX}" y="${y}" fill="${LIT}" font-size="${size}" font-weight="700" text-anchor="middle">${esc(big)}</text>`
+  const fit = (size: number): number => Math.min(size, Math.floor(((2 * DN_R - DN_SW - 4) / px(big, 1)) * 10) / 10)
+  const fig = (y: number, size: number): string => `<text x="${DN_CX}" y="${y}" fill="${LIT}" font-size="${fit(size)}" font-weight="700" text-anchor="middle">${esc(big)}</text>`
   const inner = over ? text(DN_CX, DN_CY - 6, small, { anchor: 'middle' }) + fig(DN_CY + 11, 13) : fig(DN_CY + 3, 16) + (small ? text(DN_CX, DN_CY + 19, small, { anchor: 'middle' }) : '')
   return `<g><title>${esc(say)}</title>${inner}</g>`
 }
@@ -660,9 +663,10 @@ const pct = (v: SpendCat | null): string => (v && v.share !== null ? `${v.share}
 // tab, a Client) each known category is a press; picked (`sel`), the other rows dim and a list opens under the ring
 // — who that category's dollars went to (`cats.who`, hooks/pane-agents.ts spendWho), largest first, each with its
 // share and a bar of it — with a × that Esc presses too. `head` is the spend head's count: the dollars as the rows
-// print them, added up. The alt keeps the old words, `<name> <share> <dollars>` a category.
-export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?: boolean; sel?: string | null; mark?: Mark; swept?: boolean } = {}): { source: string; alt: string; head: string; hits: Hit[] } {
-  const W = paneW(cols)
+// print them, added up. The alt keeps the old words, `<name> <share> <dollars>` a category. `inset` keeps the legend
+// clear of the overview block's › at the right end.
+export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?: boolean; sel?: string | null; mark?: Mark; swept?: boolean; inset?: number } = {}): { source: string; alt: string; head: string; hits: Hit[] } {
+  const W = paneW(cols) - (o.inset ?? 0)
   const hits: Hit[] = []
   const known = SPEND_KEYS.filter(([k]) => cats[k] !== null)
   // usd()'s own toFixed gives the cents: Math.round(0.015 * 100) is 2 where the row prints $0.01.
@@ -677,7 +681,8 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
   b += known.length ? dnCentre(money, partial ? say(lang, 'spend.known', { t: '' }).trim() : '', `${say(lang, 'spend.head')} ${head}`, partial) : dnCentre('—', '', say(lang, 'spend.head'))
   const word = (k: string): string => say(lang, `spend.${k}` as Word)
   const wide = Math.max(...SPEND_KEYS.map(([k]) => 14 + px(word(k)) + 8 + (cats[k] ? px(usd((cats[k] as SpendCat).usd), 13) : px(say(lang, 'spend.none')))))
-  const shareCol = wide + 8 + px('100%') <= W - DN_X0
+  const pw = Math.max(0, ...known.map(([k]) => px(pct(cats[k]))))
+  const shareCol = wide + 8 + pw <= W - DN_X0
   const said: string[] = []
   SPEND_KEYS.forEach(([k], i) => {
     const y = DN_TOP + i * DN_ROW
@@ -689,7 +694,7 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
     c += v && v.usd > 0 ? dnSq(y, SPEND_INK[k]) : dnNone(y)
     c += text(DN_X0 + 14, y + 13, word(k), { fill: v ? LIT : WHERE })
     if (v) {
-      c += `<text x="${r1(shareCol ? W - px('100%') - 8 : W)}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(v.usd)}</text>`
+      c += `<text x="${r1(shareCol ? W - pw - 8 : W)}" y="${y + 13}" fill="${LIT}" font-size="13" font-weight="700" text-anchor="end">${usd(v.usd)}</text>`
       if (shareCol) c += text(W, y + 13, pct(v), { anchor: 'end' })
     } else c += text(W, y + 13, say(lang, 'spend.none'), { anchor: 'end', fill: TODO })
     b += `<g${sel && sel !== k ? ' opacity="0.35"' : ''}><title>${esc(line)}</title>${c}</g>`
@@ -727,7 +732,7 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
     }
     h = y
   }
-  return { source: dnDoc(W, h, b, !!o.swept), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
+  return { source: dnDoc(paneW(cols), h, b, !!o.swept), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
 }
 
 // design §4, F10 (mockup-pane.html data-block pane-ask): the overview's first row, two rows tall. At the left what
@@ -1072,7 +1077,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       let src = ''
       if (name === 'gate' && more.gate) src = stack(cols, [gateSvg(more.gate, now, cols, lang, GO_PX), linesSvg(plain.slice(1), cols, GO_PX)])
       else if (name === 'limits') src = limitsSvg(more.context ?? null, more.limits ?? [], now, cols, GO_PX)
-      else if (name === 'spend' && cats) src = spendSvg(cats, cols, lang, { swept: !!more.swept }).source
+      else if (name === 'spend' && cats) src = spendSvg(cats, cols, lang, { swept: !!more.swept, inset: GO_PX }).source
       else if (name === 'task') {
         const [from, to] = routeSpan(plain, entry)
         src = stack(cols, [linesSvg(plain.slice(0, from), cols, GO_PX), routeSvg(entry, now, cols, lang), linesSvg(plain.slice(to), cols, GO_PX)])
