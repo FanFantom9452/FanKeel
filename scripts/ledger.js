@@ -673,6 +673,21 @@ function taskTier(root, planOpt) {
     return { top, task: found.task };
 }
 
+// entry-6 (2): an ok run at the head sha is this task's check only when it was
+// kept for Task n over a range starting where this one does — a run kept for
+// another task, or from another base, at the same head is not. Shas of
+// different lengths match when one is a prefix of the other, either way,
+// whatever their case. The mismatch, said in one line, or null.
+function otherTask(found, range, n) {
+    const [from, head] = range.toLowerCase().split('..');
+    const ran = typeof found.range === 'string' ? found.range : '';
+    const ranFrom = ran.split('..')[0].toLowerCase();
+    const sameStart = Boolean(ranFrom) && (ranFrom.startsWith(from) || from.startsWith(ranFrom));
+    if (found.n === n && sameStart) return null;
+    const m = Number.isInteger(found.n) ? found.n : '?';
+    return 'the run at ' + head.slice(0, 8) + ' is for Task ' + m + ' over ' + (ran || 'no range') + ', not Task ' + n + ' over ' + range;
+}
+
 // 做法 8: where the project declares a task tier, `complete` wants --range,
 // and a run recorded at the range's head sha whose `ok` is true. The refusal,
 // or null. Runs are keyed by the full sha; a short head matches by prefix.
@@ -694,7 +709,11 @@ function taskCheckRefusal(root, range, opts, n) {
     const prefixed = keys.filter((sha) => sha.toLowerCase().startsWith(head));
     const key = exact || (prefixed.length === 1 ? prefixed[0] : null);
     const found = key ? runs[key] : null;
-    if (found && found.ok === true) return null;
+    const runLine = 'Run: node ' + PLUGIN + '/scripts/suite.js --task ' + range + ' --plan ' + opts.plan + ' --n ' + n;
+    if (found && found.ok === true) {
+        const other = otherTask(found, range, n);
+        return other ? 'fankeel ledger — task check: ' + other + '\n' + runLine : null;
+    }
     const lines = ['fankeel ledger — task check: ' + (found ? 'red at ' : 'no run at ') + head.slice(0, 8)];
     if (found) {
         for (const e of found.entries || []) {
@@ -704,7 +723,7 @@ function taskCheckRefusal(root, range, opts, n) {
             lines.push('  block ' + h.file + ':' + h.line + ' ' + h.kind);
         }
     }
-    lines.push('Run: node ' + PLUGIN + '/scripts/suite.js --task ' + range + ' --plan ' + opts.plan + ' --n ' + n);
+    lines.push(runLine);
     return lines.join('\n');
 }
 

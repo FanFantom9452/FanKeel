@@ -210,27 +210,73 @@ test('a short head matching two stored runs is no run; the full sha of the ok on
   assert.equal(recorded(dir), true);
 });
 
-// Spec 成功條件 1, end to end through group A's `suite.js --task`.
-test('a red check recorded by suite.js --task refuses complete; after it goes green and is rerun, complete succeeds', () => {
-  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
-  const check = () => {
+// Green when src/a.js exports 2: the range's commit exports 1, so the check
+// goes red there and green only on a later commit of the code.
+const TWO = 'node -e "process.exit(require(\'./src/a.js\') === 2 ? 0 : 1)"';
+
+// Spec 成功條件 1, end to end through `suite.js --task`. The check turns green
+// through the code, in a commit of its own: entry-6 (5) refuses a run over an
+// uncommitted .fankeel/suite.json, and entry-6 (4) a range that changes the tier.
+test('a red check recorded by suite.js --task refuses complete; after the code goes green in a new commit and is rerun, complete succeeds', () => {
+  const { dir, base, head, range } = repo({ task: [{ dir: '.', run: TWO }] });
+  const check = (r) => {
     try {
-      execFileSync(process.execPath, [SUITE, '--task', range, '--plan', 'p.md', '--n', '1', '--root', dir], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      execFileSync(process.execPath, [SUITE, '--task', r, '--plan', 'p.md', '--n', '1', '--root', dir], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       return 0;
     } catch (e) {
       return e.status;
     }
   };
-  assert.equal(check(), 1);
+  assert.equal(check(range), 1);
   const refused = run(dir, '--range', range, 'complete', '1', 'x');
   assert.equal(refused.code, 1, refused.out);
   assert.equal(refused.out.split(/\r?\n/)[0], 'fankeel ledger — task check: red at ' + head.slice(0, 8));
-  assert.ok(refused.out.includes('\n  red .: ' + RED + '\n'), refused.out);
+  assert.ok(refused.out.includes('\n  red .: ' + TWO + '\n'), refused.out);
   assert.ok(refused.out.includes(RUN_LINE(range)), refused.out);
   assert.equal(recorded(dir), false);
-  writeSuite(dir, { task: [{ dir: '.', run: GREEN }] });
-  assert.equal(check(), 0);
-  const done = run(dir, '--range', range, 'complete', '1', 'green now');
+  // Only src/a.js: the record under the root, inside this tree, stays untracked.
+  fs.writeFileSync(path.join(dir, 'src', 'a.js'), 'module.exports = 2;\n');
+  git(dir, ['add', '--', 'src/a.js']);
+  git(dir, ['commit', '-qm', 'green']);
+  const head2 = git(dir, ['rev-parse', 'HEAD']);
+  const range2 = base + '..' + head2;
+  assert.equal(check(range2), 0);
+  const done = run(dir, '--range', range2, 'complete', '1', 'green now');
   assert.equal(done.code, 0, done.out);
+  assert.equal(recorded(dir), true);
+});
+
+// entry-6 (2): an ok run is this task's only when it was kept for Task n over
+// a range starting where this one does.
+test('entry-6 (2): an ok run kept for another task at the head sha is refused, naming both', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  writeCheck(dir, { [head]: Object.assign(runAt(range, true, [entry('green', GREEN)]), { n: 2 }) });
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.deepEqual(out.trim().split(/\r?\n/), [
+    'fankeel ledger — task check: the run at ' + head.slice(0, 8) + ' is for Task 2 over ' + range + ', not Task 1 over ' + range,
+    RUN_LINE(range),
+  ]);
+  assert.equal(recorded(dir), false);
+});
+
+test('entry-6 (2): an ok run at the head sha over another base is refused, naming both ranges', () => {
+  const { dir, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  const other = '0'.repeat(40) + '..' + head;
+  writeCheck(dir, { [head]: runAt(other, true, [entry('green', GREEN)]) });
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.deepEqual(out.trim().split(/\r?\n/), [
+    'fankeel ledger — task check: the run at ' + head.slice(0, 8) + ' is for Task 1 over ' + other + ', not Task 1 over ' + range,
+    RUN_LINE(range),
+  ]);
+  assert.equal(recorded(dir), false);
+});
+
+test('entry-6 (2): a run kept over a short-sha range completes a full-sha range of the same start', () => {
+  const { dir, base, head, range } = repo({ task: [{ dir: '.', run: RED }] });
+  writeCheck(dir, { [head]: runAt(base.slice(0, 8).toUpperCase() + '..' + head.slice(0, 8), true, [entry('green', GREEN)]) });
+  const { out, code } = run(dir, '--range', range, 'complete', '1', 'x');
+  assert.equal(code, 0, out);
   assert.equal(recorded(dir), true);
 });
