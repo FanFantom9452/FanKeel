@@ -222,6 +222,9 @@ describe('專案設定建議', () => {
     const { container } = render(<Card data={PQ} reload={reload} />);
     await screen.findByText('依你的紀錄：git 本機 merge 41 次、PR 0 個');
     expect(screen.getByRole('link', { name: '看全部：專案設定建議' }).getAttribute('href')).toBe('#/settings?view=profile');
+    expect(container.querySelector('.sd-card-n')!.textContent).toBe('2 項，2 個專案');
+    expect(container.querySelector('.sd-card-f [data-action="apply-all-suggestions"]')).not.toBeNull();
+    expect(container.querySelector('.sd-card-b [data-action="apply-all-suggestions"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '套用「開 worktree」到 p' }));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     fireEvent.click(container.querySelector('[data-action="apply-all-suggestions"]')!);
@@ -249,6 +252,7 @@ describe('專案設定建議', () => {
     fireEvent.click(screen.getByRole('button', { name: '再讀一次建議' }));
     await screen.findByText('1 個專案的設定都跟建議一樣。想逐題調整，按看全部。');
     expect(container.querySelector('[data-block="settings-suggest"] [data-state="empty"]')).not.toBeNull();
+    expect(container.querySelector('.sd-card-n')!.textContent).toBe('0 項');
     unmount();
     calls = [];
     const none = render(<Card data={null} reload={vi.fn()} />);

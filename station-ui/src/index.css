@@ -180,6 +180,9 @@
   .sd-card-more svg { inline-size: 16px; block-size: 16px; }
   .sd-card-b { min-block-size: 0; padding: 8px 16px; font-size: 14px; }
   .sd-card-b[data-scroll="1"] { position: relative; flex: 1; overflow-y: auto; }
+  /* 建議卡的列表只露出約兩列半，其餘在卡內捲；全部套用放 sd-card-f，不跟著捲（mockup-settings settings-suggest）。 */
+  [data-block="settings-suggest"] > .sd-card-b { max-block-size: 176px; }
+  .sd-card-f { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding: 8px 16px; border-block-start: 1px solid var(--border); font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
   /* 手機分頁列（SegTabs）：桌機不畫；640px 以下一列分頁切換卡片，不把卡片疊成長條（design §1）。 */
   .sd-seg { display: none; }
   @media (max-width: 640px) { .sd-seg { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 8px; } }

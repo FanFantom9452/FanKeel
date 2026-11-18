@@ -284,8 +284,20 @@ const ROW_BTN = 'min-h-11 h-auto whitespace-normal sm:min-h-10';
 /** mockup-settings settings-suggest：最多 5 列，其餘在「看全部」（#/settings?view=profile 的十題）。 */
 export function SuggestCard({ s }: { s: ReturnType<typeof useSuggest> }) {
   const { rows } = s;
+  const count = !rows ? undefined : rows.length ? rows.length + ' 項，' + new Set(rows.map((x) => x.dir)).size + ' 個專案' : '0 項';
+  const foot = rows?.length || s.said ? (
+    <>
+      {rows?.length ? (
+        <>
+          <span>寫進各專案的 <code>.fankeel/profile.json</code>，下一個任務照新的跑</span>
+          <Button variant="outline" size="sm" className={ROW_BTN + ' ms-auto'} data-action="apply-all-suggestions" disabled={s.busy} onClick={() => void s.apply(rows)}>全部套用 <span className="tabular-nums">{rows.length}</span> 項</Button>
+        </>
+      ) : null}
+      {s.said ? <p className={'m-0 basis-full text-[13px] ' + (s.said.ok ? 'text-[var(--sd-ok)]' : 'text-destructive')} role="status">{s.said.text}</p> : null}
+    </>
+  ) : undefined;
   return (
-    <ToolCard title="專案設定建議" count={rows?.length} more="#/settings?view=profile" block="settings-suggest" scroll>
+    <ToolCard title="專案設定建議" count={count} more="#/settings?view=profile" block="settings-suggest" scroll foot={foot}>
       {s.why ? (
         <div data-state="error" role="alert" className="flex flex-col items-start gap-2">
           <p className="m-0 flex items-center gap-2 font-medium"><CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />讀不到建議：{s.why}</p>
@@ -294,7 +306,6 @@ export function SuggestCard({ s }: { s: ReturnType<typeof useSuggest> }) {
         </div>
       ) : !rows ? <div data-state="loading" aria-busy="true" className="h-11 rounded-md bg-muted"><span className="sr-only">讀取中</span></div>
         : !rows.length ? <p data-state="empty" className={MUTED + ' m-0'}>{s.projects} 個專案的設定都跟建議一樣。想逐題調整，按看全部。</p> : (
-          <>
             <ul className="m-0 flex list-none flex-col divide-y p-0" aria-label="跟建議不同的專案設定">{rows.slice(0, 5).map((x) => (
               <li key={x.dir + ' ' + x.q} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2">
                 <span className="flex min-w-0 flex-col gap-1">
@@ -304,13 +315,7 @@ export function SuggestCard({ s }: { s: ReturnType<typeof useSuggest> }) {
                 </span>
                 <Button variant="outline" size="sm" className={ROW_BTN} data-action="apply-suggestion" disabled={s.busy} onClick={() => void s.apply([x])}>套用<span className="sr-only">「{x.name}」到 {baseName(x.dir)}</span></Button>
               </li>))}</ul>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-2">
-              <span className={MUTED}>寫進各專案的 <code>.fankeel/profile.json</code>，下一個任務照新的跑</span>
-              <Button variant="outline" size="sm" className={ROW_BTN + ' ms-auto'} data-action="apply-all-suggestions" disabled={s.busy} onClick={() => void s.apply(rows)}>全部套用 <span className="tabular-nums">{rows.length}</span> 項</Button>
-            </div>
-          </>
         )}
-      {s.said ? <p className={'m-0 text-[13px] ' + (s.said.ok ? 'text-[var(--sd-ok)]' : 'text-destructive')} role="status">{s.said.text}</p> : null}
     </ToolCard>
   );
 }

@@ -61,6 +61,15 @@ describe('ToolCard', () => {
     expect(container.querySelector('.sd-card-b')!.getAttribute('data-scroll')).toBe('1');
     expect(container.querySelector('.sd-card-n')).toBeNull();
     expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('.sd-card-f')).toBeNull();
+  });
+  it('a text count reads as given; foot sits after the scrolling body, outside it', () => {
+    const { container } = render(<ToolCard title="專案設定建議" count="2 項，1 個專案" block="settings-suggest" scroll foot={<button type="button">全部套用</button>}>rows</ToolCard>);
+    expect(container.querySelector('.sd-card-n')!.textContent).toBe('2 項，1 個專案');
+    const foot = container.querySelector('[data-block="settings-suggest"] > .sd-card-f')!;
+    expect(foot.textContent).toBe('全部套用');
+    expect(foot.previousElementSibling!.className).toBe('sd-card-b');
+    expect(container.querySelector('.sd-card-b')!.textContent).toBe('rows');
   });
 });
 

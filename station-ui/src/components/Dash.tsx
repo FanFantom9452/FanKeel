@@ -54,7 +54,7 @@ export function KpiTile({ label, value, sub, tone, emphasis, spark }: { label: s
   );
 }
 
-export function ToolCard({ title, count, more, block, children, scroll }: { title: string; count?: number; more?: string; block: string; children: ReactNode; scroll?: boolean }) {
+export function ToolCard({ title, count, more, block, children, scroll, foot }: { title: string; count?: number | string; more?: string; block: string; children: ReactNode; scroll?: boolean; foot?: ReactNode }) {
   return (
     <section data-block={block} className="sd-card" aria-label={title}>
       <div className="sd-card-h">
@@ -68,6 +68,7 @@ export function ToolCard({ title, count, more, block, children, scroll }: { titl
         )}
       </div>
       <div className="sd-card-b" data-scroll={scroll ? '1' : undefined}>{children}</div>
+      {foot ? <footer className="sd-card-f">{foot}</footer> : null}
     </section>
   );
 }
