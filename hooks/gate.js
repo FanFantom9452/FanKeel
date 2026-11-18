@@ -467,7 +467,8 @@ function emit(out, payload, root, mine, values, opts) {
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
     const lead = Array.isArray(base) && base[0] ? String(base[0].question || '') : '';
     if (pre || handed) intercept(pre ? 'preanswer' : 'handover', 'answered', { digest: (pre || handed).label + ' ← ' + lead });
-    if (o.pass) intercept('gate-pass', 'pass', { digest: lead, fixed: o.fixed === true });
+    const mended = Array.isArray(o.fixed) ? o.fixed : [];
+    if (o.pass) intercept('gate-pass', 'pass', { digest: lead, fixed: o.fixed === true || mended.length > 0, fields: mended });
 }
 
 // The questions as a user sees them, as a short hash: stored on the record
@@ -691,7 +692,7 @@ function main(raw) {
         // Every stage gate let out writes its pass row (`staged`).
         const typed = payload.tool_input && payload.tool_input.questions;
         let base = typed;
-        let fixed = false;
+        let fixed = [];
         let plain = null;
         let staged = false;
         try {
@@ -703,7 +704,7 @@ function main(raw) {
             if (own && staged) {
                 const mended = fixGate(typed, next, route);
                 base = mended.questions;
-                fixed = mended.fixed.length > 0;
+                fixed = mended.fixed;
             }
             const problems = [];
             const why = values && gated && file ? reportMissing(file) : null;
@@ -723,19 +724,19 @@ function main(raw) {
                 let roomy = null;
                 try { roomy = roomyFor(root, mine); } catch (e) { /* housekeeping: the cap stands */ }
                 for (const bad of formatProblems({ questions: bare }, next, route, { roomy })) {
-                    problems.push({ rule: 'gate19-format', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
+                    problems.push({ rule: 'gate19-format', at: bad.at, text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
                 }
             }
             const filed = own && staged && file && !why ? readGate(file) : null;
             if (filed && !filed.invalid) {
                 const bad = plainProblem(filed.plain, todoIds(root).ids);
                 if (bad && gated) {
-                    problems.push({ rule: 'plain-shape', text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.' });
+                    problems.push({ rule: 'plain-shape', at: bad.at, text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. The block in ' + file + ' needs ' + PLAIN_SHAPE + '. Fix it and ask again.' });
                 }
                 if (!bad) plain = filed.plain;
             }
             if (problems.length) {
-                refuse(problems.map((p) => p.text).join('\n'), problems[0].rule);
+                refuse(problems.map((p) => p.text).join('\n'), problems[0].rule, problems.filter((p) => p.at).map((p) => p.at));
                 return;
             }
         } catch (e) { /* housekeeping */ }
@@ -759,7 +760,7 @@ function main(raw) {
         refuse('fankeel: the gate in ' + handoffPath(root, mine, mine.stage)
             + ' cannot be asked — `' + errors[0].at + '`: ' + errors[0].detail + '.' + rest + ' SendMessage the stage agent to'
             + ' rewrite the gate block at the end of that file (and the report above it) so each of these holds (option one names'
-            + ' the next stage, or a stage on this route to send the work back to), then ask again when it returns the path. Do not write the question yourself.');
+            + ' the next stage, or a stage on this route to send the work back to), then ask again when it returns the path. Do not write the question yourself.', null, errors.map((p) => p.at));
         return;
     }
 
@@ -830,7 +831,7 @@ function main(raw) {
         // draft — is not sent back to be typed again. The file's own
         // `questions` go out in its place, as a match does below: the same
         // gate-2 check, the in-flight mark cleared, the plain lines added.
-        fixed = true;
+        fixed = ['questions'];
     }
 
     // gate-2: the same stage, the same questions, and an answer written since

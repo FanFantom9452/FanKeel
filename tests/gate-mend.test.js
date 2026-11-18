@@ -93,4 +93,17 @@ test('a session\'s own Back to gate gets its header and option one\'s case mende
     assert.equal(sent.header, 'Verify→Build');
     assert.equal(sent.options[0].label, 'Back to Build (Recommended)');
     assert.deepEqual(passes(root).map((r) => r.fixed), [true]);
+    assert.deepEqual(passes(root).map((r) => r.fields), [['questions[0].header', 'questions[0].options[0].label']]);
+});
+
+test('a refused own gate logs the fields it was refused on', () => {
+    const root = project('survey');
+    report(root, 'survey', Q);
+    const asked = clone(Q);
+    asked[0].options[1].label = 'stay in survey';
+    const out = ask(root, asked);
+    assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+    const denied = intercepts.read(root, new Date().toISOString().slice(0, 10)).filter((r) => r.decision === 'deny');
+    assert.equal(denied.length, 1);
+    assert.ok(Array.isArray(denied[0].fields) && denied[0].fields.includes('questions[0].options[1].label'), JSON.stringify(denied[0]));
 });

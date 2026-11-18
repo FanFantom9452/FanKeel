@@ -27,6 +27,18 @@ test('one line per hook and rule, then the total', async () => {
     assert.deepEqual(out.split('\n'), ['guard  delete  2  ask=1,queued=1', 'gate  plain-unprinted  1  deny=1', 'total 3']);
 });
 
+test('a rule whose rows name fields prints them under it, and mended fields under the gate rate', () => {
+    const root = project();
+    const row = (o) => lib.record(root, Object.assign({ at: '2026-11-11T04:00:00.000Z', session: B, task: '', agent: '', stage: 'plan', hook: 'gate', rule: 'gate19-format', decision: 'deny', digest: 'd', mode: 'present' }, o));
+    row({ fields: ['questions[0].options[0].description'] });
+    row({ rule: 'gate-pass', decision: 'pass', fixed: true, fields: ['questions[0].options[0].label'] });
+    const lines = interceptsReport(root, {}).split('\n');
+    const at = lines.indexOf('gate  gate19-format  1  deny=1');
+    assert.ok(at >= 0, lines.join('\n'));
+    assert.equal(lines[at + 1], '    questions[0].options[0].description 1');
+    assert.equal(lines[lines.length - 1], '    mended: questions[0].options[0].label 1');
+});
+
 test('the total equals the line count of the day file', async () => {
     const root = project();
     const text = fs.readFileSync(path.join(lib.dirFor(root), '2026-11-11.jsonl'), 'utf8');

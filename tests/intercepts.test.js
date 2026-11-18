@@ -114,6 +114,31 @@ test('rowOf copies fixed only when it is true', () => {
     assert.equal('fixed' in lib.rowOf(base), false);
 });
 
+// judgement 2026-11-18-ask-refusal-casing-normalize: which field a gate row
+// was refused or mended on, so the log answers "was it casing" by itself.
+test('rowOf copies fields only as a non-empty list of strings', () => {
+    const payload = { session_id: SID, tool_input: { questions: [{ question: 'Plan -> Build | fankeel : t' }] } };
+    const base = { at: '2026-11-11T03:00:00.000Z', payload, data: null, hook: 'gate', rule: 'gate19-format', decision: 'deny' };
+    assert.deepEqual(lib.rowOf(Object.assign({ fields: ['questions[0].header'] }, base)).fields, ['questions[0].header']);
+    assert.equal('fields' in lib.rowOf(Object.assign({ fields: [] }, base)), false);
+    assert.equal('fields' in lib.rowOf(Object.assign({ fields: 'questions' }, base)), false);
+    assert.equal('fields' in lib.rowOf(base), false);
+});
+
+test('summary counts fields per rule, and the fields the hook mended on passes', () => {
+    const root = tmp('fankeel-intercepts-fields-');
+    fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+    const row = (o) => lib.record(root, Object.assign({ at: '2026-11-11T03:00:00.000Z', session: SID, task: '', agent: '', stage: 'plan', hook: 'gate', rule: 'gate19-format', decision: 'deny', digest: 'd', mode: 'present' }, o));
+    row({ fields: ['questions[0].options[1].label', 'questions[0].options[0].description'] });
+    row({ fields: ['questions[0].options[0].description'] });
+    row({});
+    row({ rule: 'gate-pass', decision: 'pass', fixed: true, fields: ['questions[0].header'] });
+    const s = lib.summary(root, {});
+    const g = s.byRule.find((r) => r.rule === 'gate19-format');
+    assert.deepEqual(g.fields, { 'questions[0].options[0].description': 2, 'questions[0].options[1].label': 1 });
+    assert.deepEqual(s.gates.fixed, { 'questions[0].header': 1 });
+});
+
 test('rowOf: task from started, mode from the record, digest one line of 200', () => {
     const payload = { session_id: SID, agent_type: 'fankeel-reader', tool_input: { command: 'rm -rf src\n' + 'x'.repeat(300) } };
     const data = { started: '2026-09-19T09:30:12.345Z', stage: 'build', active: true, preanswer: { answers: { build: 'Recommended' } } };

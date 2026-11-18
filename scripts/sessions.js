@@ -187,10 +187,17 @@ function interceptsReport(root, opts) {
   const g = s.gates && s.gates.n > 0 ? s.gates : null;
   const rate = g ? 'stage gates ' + g.n + ', first try ' + g.firstTry + ' (' + Math.round(100 * g.firstTry / g.n) + '%)' : null;
   if (!s.total) return rate || '沒有攔截';
-  const lines = s.byRule.map((g) => g.hook + '  ' + g.rule + '  ' + g.n + '  '
-    + DECISIONS.filter((d) => g.decisions[d]).map((d) => d + '=' + g.decisions[d]).join(','));
+  // judgement 2026-11-18-ask-refusal-casing-normalize: the fields each rule's rows named, most first.
+  const counts = (m) => Object.entries(m || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([f, n]) => f + ' ' + n);
+  const lines = [];
+  for (const r of s.byRule) {
+    lines.push(r.hook + '  ' + r.rule + '  ' + r.n + '  '
+      + DECISIONS.filter((d) => r.decisions[d]).map((d) => d + '=' + r.decisions[d]).join(','));
+    for (const f of counts(r.fields)) lines.push('    ' + f);
+  }
   lines.push('total ' + s.total);
   if (rate) lines.push(rate);
+  if (g) for (const f of counts(g.fixed)) lines.push('    mended: ' + f);
   return lines.join('\n');
 }
 
