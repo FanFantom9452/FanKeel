@@ -39,16 +39,15 @@ async function answered(file, ms) {
 }
 
 test('flow 1: pressing an option of the held gate writes the answer the hook is waiting for @slow', { skip }, () => served(Date.now() + 300e3, async (s, f) => {
-    // The first option is preselected; the send button holds the answer HOLD_MS
-    // (5000) before POST /answer; the card's body text changes after the POST, but its heading stays.
+    // The first option is preselected; the send button (GatePage.tsx answer-send) holds the answer HOLD_MS
+    // (5000) before POST /answer, leaving for 現在 with the held toast (GateDrawer.tsx HeldToast) on screen.
     // Bounds, not guesses: the React bundle can take most of lib/act.js's 30 s
     // cap to paint on a loaded machine, the browser stays four holds past the
-    // heading so the POST goes out before it closes, and the gate outlives all of it.
+    // toast so the POST goes out before it closes, and the gate outlives all of it.
     const r = await drive(gateUrl(s, f), [
         { expect: 'input[name="q0"][value="進 verify"]', within: 30000 },
-        { click: '[data-action="answer"]' },
-        { expect: '[data-block="gate-card"]', text: '已送出', within: 20000 },
-        { expect: '[data-block="gate-card"]', text: '已送出「進 verify」', within: 30000 },
+        { click: '[data-action="answer-send"]' },
+        { expect: '[data-block="toast"]', text: '已送出「進 verify」', within: 20000 },
         { wait: 20000 },
     ], tmp('fankeel-flow1-'));
     assert.equal(r.status, 0, r.stderr);
