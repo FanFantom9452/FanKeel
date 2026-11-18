@@ -12,7 +12,7 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 .m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
 .m-theme-light, :root:not(.dark) .m-theme-dark { display: none; } :root:not(.dark) .m-theme-light { display: inline; }
 .m-main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 16px 16px 32px; min-inline-size: 0; }
-.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; padding-inline: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
 .m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); }
 .m-tab svg { inline-size: 20px; block-size: 20px; } .m-tab[aria-current="page"] { color: var(--foreground); font-weight: 600; }
 .m-tab[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
@@ -102,6 +102,9 @@ button.m-row { cursor: pointer; }
 .m-att { display: flex; flex-direction: column; gap: .5rem; }
 .m-pair-type .m-own { inline-size: 100%; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .m-pair-type .m-own[aria-invalid] { border-color: var(--destructive); }
+/* 加照片的 file input 用 sr-only 才 tab 得到（MobileMedia.tsx:182-186），但 1x1 的可聚焦框被 a11y 探針當成點擊目標；讓它透明地蓋滿 44px 的 label（label 是 relative），焦點環仍由 label 的 has-focus-visible 畫。蓋滿後它和左右的 textarea、送出鈕成了 44px 對，原本 gap-1 的 4px 拉到 8px。 */
+:is(.m-phone, .m-sheet) input[type="file"][data-action="pick"].sr-only { inset: 0; inline-size: 100%; block-size: 100%; margin: 0; clip: auto; clip-path: none; opacity: 0; cursor: pointer; }
+:is(.m-phone, .m-sheet) div:has(> label > input[data-action="pick"]) { gap: 8px; }
 /* 現在（mockup.html screen-phone）：KPI 磚兩欄兩列、最逾時一列橫跨兩欄、卡你｜額度｜進度的分頁列；一次只顯示一張卡 */
 .m-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-inline-size: 0; }
 .m-over { grid-column: 1 / -1; justify-content: center; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-decoration: none; }
