@@ -75,7 +75,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
+type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -634,9 +634,10 @@ async function pressLang($: EngineInterface, state: State): Promise<void> {
   }
 }
 
-// A press on a drawn target (hooks/pane-svg.ts Act): a tab, a fold, an agent's fold (F5), the language, or the station at `to`.
+// A press on a drawn target (hooks/pane-svg.ts Act): a tab, a fold, an agent's fold (F5), the language, the remote chip (F10), or the station at `to`.
 async function pressed($: EngineInterface, state: State, act: Act): Promise<void> {
   if (act.press === 'lang') return pressLang($, state)
+  if (act.press === 'remote') return pressRemote($, state)
   if (act.press === 'station') {
     const url = state.seen.station
     if (url) await pressStation($, state, url + act.to, 'desktop')
@@ -744,6 +745,39 @@ async function pressStation($: EngineInterface, state: State, url: string, surfa
 function endOpening($: EngineInterface, state: State, n: number): void {
   if (state.opening !== n) return
   state.opening = 0
+  $.ui.invalidate('ui.render')
+}
+
+// design §4 / F10: the remote chip on the overview's first row (hooks/pane-svg.ts askSvg, Act { press: 'remote' }).
+// A press runs Claude Code's /remote-control through $.command.run, connected or not: connected, it shows the link.
+// The chip says 開啟中… (askSvg remote 'opening') until the run settles or OPENING_MS passes; a press meanwhile is dropped.
+const REMOTE_COMMAND = 'remote-control'
+async function pressRemote($: EngineInterface, state: State): Promise<void> {
+  if (state.remoteOpening) return
+  state.remoteSeq += 1
+  const n = state.remoteSeq
+  state.remoteOpening = n
+  $.ui.invalidate('ui.render')
+  try {
+    $.clock.after(OPENING_MS, () => endRemote($, state, n))
+  } catch {
+    // A timer the host would not set: the finally below still ends it.
+  }
+  try {
+    await $.command.run({ command: REMOTE_COMMAND })
+    state.logged.remoteRun = ''
+  } catch (err) {
+    // Rejected inside a hook the turn waits on, or no command.run on this host.
+    logOnce($, state.logged, 'remoteRun', `fankeel pane: Remote Control not opened, ${String(err)}`)
+  } finally {
+    endRemote($, state, n)
+  }
+}
+
+// Ends press `n`'s 開啟中… on the remote chip, unless a later press is the one showing.
+function endRemote($: EngineInterface, state: State, n: number): void {
+  if (state.remoteOpening !== n) return
+  state.remoteOpening = 0
   $.ui.invalidate('ui.render')
 }
 
@@ -918,6 +952,13 @@ type State = {
   openSeq: number
   // The spend category whose list is open on the spend tab (hooks/pane-svg.ts spendSvg sel); null is none.
   spendSel: string | null
+  // The remote chip's press still running (askSvg remote 'opening'): that press's number, 0 for none; `remoteSeq`
+  // numbers the presses as `openSeq` does. Memory only.
+  remoteOpening: number
+  remoteSeq: number
+  // Whether a desktop drawing has carried the donuts' sweep (hooks/pane-svg.ts DN_CSS): after it, paneParts draws
+  // them without (design §4). Memory only, so a new session sweeps once again.
+  swept: boolean
 }
 
 // The hover or the press a hit layer posted, kept as the Mark the drawing is handed: a redraw only when it moved to
@@ -989,9 +1030,9 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
+    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
-    spendSel: null,
+    spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false,
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1153,7 +1194,10 @@ export const register: Register = (on) => {
         const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark, tabCounts(input)) : null
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
         const gate = seen.pending ? { until: seen.pending.until, at: seen.pending.at ?? now } : null
-        const parts = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits, spendSel: state.spendSel }).flatMap((part) => {
+        const drawn = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits, spendSel: state.spendSel, swept: state.swept, remoteOpening: state.remoteOpening > 0 })
+        // design §4: the first drawing whose donut carried the sweep is the one that plays it; later ones leave it out.
+        if (!state.swept && drawn.some((part) => 'source' in part && part.source.includes('dn-sweep'))) state.swept = true
+        const parts = drawn.flatMap((part) => {
           if ('rows' in part) return part.rows.map(line)
           if (part.hits && part.id && part.cells) return [layer(part.id, part.source, part.alt, part.cells, part.hits)]
           return [h(Svg, { source: part.source, alt: part.alt })]
