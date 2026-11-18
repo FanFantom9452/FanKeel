@@ -155,4 +155,28 @@ describe('spend — the overview (F6)', () => {
     expect(dailyOf(facts, W.days, 'all')).toEqual([0, 0, 0, 0, 0.4, 1.25, 3.75]);
     expect(dailyOf(facts, W.days, '4 12:00')).toEqual([0, 0, 0, 0, 0, 1.25, 3.75]);
   });
+  const acc = (key: string, pct: number, more: Record<string, unknown> = {}) => ({ key, wd: 1, hm: '09:00', forecast: { pct, resets: NOW + 864e5, out: null }, windows: [], ...more });
+  const win = (start: number | undefined, end: number, v: number) => ({ ...(start === undefined ? {} : { start }), end, steps: [{ from: end - H, to: end, v }] });
+  const byKey = (accounts: unknown[]) => { const d = { sessions: [], quota: { accounts } } as unknown as StationData; return new Map(quotaRows(d, accountsOf(d), NOW).map((q) => [q.key, q])); };
+  it('100% is spent and 99% is not, on 7d and on 5h; an out5 at now has passed and a window ending at now is over', () => {
+    const m = byKey([acc('p100', 100), acc('p99', 99), acc('u100', 10, { windows: [win(NOW - H, NOW + H, 100)] }), acc('u99', 10, { windows: [win(NOW - H, NOW + H, 99)] }),
+      acc('o0', 10, { out5: NOW }), acc('o1', 10, { out5: NOW + 1 }), acc('end0', 10, { windows: [win(NOW - 5 * H, NOW, 40)] }), acc('start0', 10, { windows: [win(NOW, NOW + 5 * H, 40)] })]);
+    expect([...m.values()].sort((a, b) => (a.key < b.key ? -1 : 1)).map((q) => [q.key, q.tone, q.used5, q.out5, q.resets5])).toEqual([
+      ['end0', 'ok', null, null, null], ['o0', 'ok', null, null, null], ['o1', 'low', null, NOW + 1, null], ['p100', 'out', null, null, null], ['p99', 'ok', null, null, null],
+      ['start0', 'ok', 40, null, NOW + 5 * H], ['u100', 'out', 100, null, NOW + H], ['u99', 'ok', 99, null, NOW + H]]);
+    expect(askOf([m.get('u100')!], null, NOW)).toContain('（5h 用了 100%）');
+  });
+  it('a window with no start began five hours before its end', () => {
+    const m = byKey([acc('w', 10, { windows: [win(undefined, NOW + 6 * H, 70), win(undefined, NOW + 4 * H, 50)] })]);
+    expect([m.get('w')!.used5, m.get('w')!.resets5]).toEqual([50, NOW + 4 * H]);
+  });
+  it('要你做的事 says 7d for a spent 7d with no 5h reading and for a low 7d, and with no 5h reset just says wait', () => {
+    const m = byKey([acc('o', 100), { ...acc('l', 60), wd: 2, forecast: { pct: 60, resets: NOW + 864e5, out: NOW + 2 * H } }]);
+    expect(askOf([...m.values()], null, NOW)).toBe('週一 09:00 重置的帳號 已用完（7d 用了 100%）；週二 09:00 重置的帳號 會在重設前用完：7d 11:00。沒有別的帳號可換，放慢或等重設。');
+  });
+  it('the account in use reads an ISO updated and skips a live session with no account', () => {
+    const s = { sessions: [{ state: 'live', account: 'a', updated: new Date(NOW - H).toISOString() }, { state: 'live', account: 'b', updated: new Date(NOW - 60e3).toISOString() },
+      { state: 'live', account: null, updated: NOW }] } as unknown as StationData;
+    expect(activeOf(s)).toBe('b');
+  });
 });

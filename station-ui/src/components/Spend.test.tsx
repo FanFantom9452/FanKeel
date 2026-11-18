@@ -1,5 +1,5 @@
 // station-ui/src/components/Spend.test.tsx — 花費頁（Flows F5，done when：圖與 KPI 合計一致）。
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -288,6 +288,29 @@ describe('Spend — overview (F6: 頁頂 KPI 與額度表顯示)', () => {
       expect(panes(container)).toEqual([['quota', true], ['top', false], ['types', true], ['kinds', true]]);
     } finally { mm.mockRestore(); }
   });
+  it('the cards turn into tabs when the window narrows past 640px after the page is drawn', () => {
+    let narrow = false, on: (() => void) | null = null;
+    const mm = vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ get matches() { return narrow; }, media: q, onchange: null,
+      addEventListener(_t: string, f: () => void) { on = f; }, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as unknown as MediaQueryList);
+    try {
+      const { container } = draw({ data: LIVE, route: home });
+      const hidden = () => [...container.querySelectorAll<HTMLElement>('.sp-pane')].map((p) => p.hidden);
+      expect(hidden()).toEqual([false, false, false, false]);
+      narrow = true;
+      act(() => on?.());
+      expect(hidden()).toEqual([false, true, true, true]);
+    } finally { mm.mockRestore(); }
+  });
+  it('看全部 opened before the data arrives scrolls to its section once the data is in', () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const route = { page: 'spend' as const, parts: [], query: new URLSearchParams('tab=detail&at=kinds') };
+      const { container, rerender, props } = draw({ data: null, load: { loading: true, hasData: false, error: null, readAt: null }, route });
+      expect(container.querySelector('#sp-kinds-h')).toBeNull();
+      rerender(<Spend {...props} data={LIVE} load={OK} />);
+      expect(scroll.mock.contexts.map((e) => (e as Element).id)).toContain('sp-kinds-h');
+    } finally { scroll.mockRestore(); }
+  });
 });
 
 describe('Spend — styles', () => {
@@ -310,5 +333,15 @@ describe('Spend — styles', () => {
     const { container } = draw();
     expect(container.querySelector('.sp-plot')?.parentElement?.classList.contains('sd-scroll')).toBe(true);
     expect(rule('.sp-plot')).toMatch(/min-inline-size: 48rem/);
+  });
+  it('the overview is four tiles across and a two-by-two card grid, one column below 1100px', () => {
+    expect(rule('.sp-kpis')).toMatch(/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+    expect(rule('.sp-cards')).toMatch(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/@media \(max-width: 1100px\) \{[^\n]*\.sp-cards \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+    expect(css).toMatch(/@media \(max-width: 640px\) \{[^\n]*\.sp-kpis \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  });
+  it('a card row and the back link are 44px under a coarse pointer too', () => {
+    const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('\n')[0];
+    for (const sel of ['.sp-row-t a', '.sp-back']) expect(coarse.slice(0, coarse.indexOf('}'))).toContain(sel);
   });
 });

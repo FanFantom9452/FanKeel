@@ -291,7 +291,7 @@ function Where({ rows, total, data, accounts, acc, focus }: { rows: Fact[]; tota
   );
 }
 
-// ── 總覽（mockup-spend.html）：要你做的事＋篩選、四塊 KPI 磚、四張工具卡，每張最多 4 列，其餘一行，看全部進明細。
+// ── 總覽（mockup-spend.html）：要你做的事＋篩選、四塊 KPI 磚、四張工具卡（額度最多 5 列，其餘三張 4 列），多的一行，看全部進明細。
 const TONE_TEXT: Record<QuotaRow['tone'], string> = { out: '已用完', low: '會在重設前用完', ok: '撐得到重設', none: '還沒有讀數' };
 const TONE_ICON = { out: Ban, low: TriangleAlert, ok: CircleCheck, none: Hourglass } as const;
 const RANGE_WORD: Record<RangeKind, string> = { week: '本週', lastweek: '上週', '30': '近 30 天', custom: '這段期間' };
@@ -419,7 +419,8 @@ export function Spend({ data, load, now, route, reload }: PageProps) {
     const [a, b] = span.split('..');
     void getJson<Machine>(`/station/spend?from=${a}&to=${b}&top=10`).then((got) => setMachine((m) => ({ ...m, [span]: got.ok ? got.data : `這次讀不到（${got.status ? 'serve 回了 ' + got.status : '連不上 serve'}）` })));
   }, [span]);
-  useEffect(() => { if (detail && at && !old) document.getElementById('sp-' + at + '-h')?.scrollIntoView({ block: 'start' }); }, [detail, at, old]);
+  // The heading is drawn only once BlockState has data, so a link opened while loading scrolls when it arrives.
+  useEffect(() => { if (detail && at && !old) document.getElementById('sp-' + at + '-h')?.scrollIntoView({ block: 'start' }); }, [detail, at, old, load.hasData]);
   // 改名寫機器 profile 的 station.accounts（reset key 與 uuid 前 8 碼）；頁面先換，寫不進去就換回來。
   async function rename(a: Account, raw: string, undo = false) {
     const base = names ?? namesOf(data), clean = raw.trim() === a.fallback ? '' : raw, value = namesValue(base, [a.key, ...a.uuids], clean);
