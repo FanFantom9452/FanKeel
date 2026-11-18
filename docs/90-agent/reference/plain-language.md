@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-13
+last_verified: 2026-11-18
 source_of_truth: lib/plain.js, lib/prose.js
 ---
 
@@ -49,6 +49,33 @@ source_of_truth: lib/plain.js, lib/prose.js
 `lib/plain.js` 的 `plainProblem` 檢查第 1、2、4 條能用程式看出來的部分：一個子句最多 60 欄、最多兩個「的」，以及兩份詞表。第 3 條程式查不出來。
 
 `hooks/gate.js` 放行 stage gate 時，從報告檔的 `json gate` 區塊取出 `plain`。它用 `updatedInput` 把四行接在第一題的題目下方，中間空一行，每部分一行。使用者在題目卡片裡看到這四行。題目已經帶著這四行時，程式不會再接一次。`plain` 的格式不對時，gate 會被退回，退件訊息一次列出所有問題。
+
+## 候選寫法的並排比較
+
+2026-11-15 的判決比了 20 種讓 AI 說人話的寫法，挑出「白話文加第一句講結論」。使用者當時決定先保留預設的 `writer`，之後再比。判決檔是 `docs/90-agent/judgements/2026-11-15-plain-output-rules-compare.md`，候選規則在它的第六節。
+
+候選規則全文如下，共 145 字：
+
+> 先講結論：第一句就是結果或要讀者做的事，原因放後面。用讀者平常說的詞；檔名、設定名、指令這類正式名稱第一次出現時，用一句日常話說它是什麼。一句只講一件事，主詞寫出是誰做的。要讀者照做的步驟用編號，一步一個動作。比喻最多一個，後面要接原本的名稱，不拿比喻取代事實。不寫客套開頭，不在結尾重述。
+
+比較照下面四步做：
+
+1. 挑一份使用者讀過的階段報告和它的關卡。原文就是預設寫法的那一版。
+2. 用同一批事實，照候選規則重寫一次。
+3. 兩版放進同一頁並排。頁面不標哪一欄是哪種寫法。
+4. 使用者挑讀起來比較輕鬆的一欄。
+
+2026-11-18 的比較頁取材自 TODO 全表盤點任務的 survey 報告，檔名是 `prose-compare.html`，放在那個任務的 build 目錄。頁上有第三欄，照 `.fankeel/prose.md` 裡較早的英文草稿重寫。這樣不必另外問要不要比那份草稿。
+
+使用者挑完以後，照挑的那一欄做：
+
+- 挑候選規則：把規則存進 `.fankeel/prose.md`，再跑 `task.js profile set prose.style custom`。跑完兩個任務後，再問一次要不要留。
+- 挑較早的草稿：`.fankeel/prose.md` 不動，只跑 `task.js profile set prose.style custom`。
+- 挑預設寫法：設定不動，`prose.style` 維持 `writer`。
+
+三種結果都補在判決檔的末尾。`task.js profile show` 印出的 `prose.style` 要和挑的一致。
+
+這個設定只管三種文字：代跑階段的報告、關卡文字，以及 fankeel-writer 寫的頁面。主對話裡的聊天回覆不受它影響。
 
 ## 完成紀錄
 
