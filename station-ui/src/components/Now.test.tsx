@@ -81,6 +81,17 @@ describe('Now — 卡在你身上 (F1)', () => {
     await act(async () => { fireEvent.click(block(b.container, 'now-card-blocked').querySelector('[data-action="clear-stale"]')!); });
     await waitFor(() => expect(b.container.querySelector('[data-clear-said]')!.textContent).toBe('清掉 0 個，1 個沒清掉：連不上 station serve；確認它還在跑再試一次'));
   });
+  it('a name or path cut short to fit the card keeps its whole text on hover', () => {
+    const long = '非常長的任務名稱 '.repeat(8);
+    const path = 'F:/一個非常長的專案資料夾名稱/packages/very-long-package-name/src';
+    const { container } = draw([S({ id: 'g1', task: long, project: path, gateAt: NOW - MIN, account: 'k1' })],
+      { quota: QUOTA, profiles: { machine: { values: { 'station.accounts': 'k1=' + '很長的帳號名稱'.repeat(5) } } } });
+    const row = block(container, 'now-card-blocked').querySelector('li[data-kind="gate"]')!;
+    expect(row.querySelector(`[title="${long}"]`)).not.toBeNull();
+    expect(row.querySelector(`[title="${path} · build"]`)!.textContent).toBe(`關卡 · ${path} · build`);
+    expect(block(container, 'now-card-quota').querySelector('tbody th [title]')!.getAttribute('title')).toBe('很長的帳號名稱'.repeat(5));
+    expect(block(container, 'now-card-progress').querySelector(`a[title="${long}"]`)).not.toBeNull();
+  });
   it('with nothing on you the card says so', () => {
     expect(block(draw([S({})]).container, 'now-card-blocked').querySelector('[data-state="empty"]')!.textContent).toContain('沒有在等你的');
   });

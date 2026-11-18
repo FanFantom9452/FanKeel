@@ -93,7 +93,7 @@ function Kpis({ has, blocked, use, series, now }: { has: boolean; blocked: Block
   const yest = series && n > 1 ? series.landed[n - 2] : null;
   const none = has ? '讀不到額度' : undefined;
   return (
-    <div data-block="now-kpi" role="group" aria-label="現在的四個數字：等你、5h 額度、7d 額度、今日落地" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div data-block="now-kpi" role="group" aria-label="現在的四個數字：等你、5h 額度、7d 額度、今日落地" className="grid grid-cols-2 gap-4 max-[22rem]:grid-cols-1 xl:grid-cols-4">
       <KpiTile label="等你" value={has ? gates.length + ' 個關卡' : '—'} emphasis={gates.length > 0}
         sub={has ? line(gates.length > 0 && '最久 ' + dur(gates[0].waitedMs), stop !== undefined && '另有 ' + stop.list.length + ' 個停了') : undefined} />
       <KpiTile label="5h 額度" value={use && use.left5 !== null ? '剩 ' + pctText(use.left5) : '—'} tone={toneOf(use ? use.left5 : null)}
@@ -106,8 +106,13 @@ function Kpis({ has, blocked, use, series, now }: { has: boolean; blocked: Block
   );
 }
 
-const ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 border-b py-2 text-sm last:border-b-0';
-const BTN = 'h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11';
+// 手機寬度下按鈕換到第二列，名字才有地方；名字最多兩行，副標一行截斷（長路徑、長專案名）。
+const ROW = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b py-2 text-sm last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]';
+const BTN = 'h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11 max-sm:col-[2/-1] max-sm:justify-self-end';
+const NAME = 'line-clamp-2 [overflow-wrap:anywhere]';
+const SUB = 'truncate text-xs text-muted-foreground';
+// 任務進度表在手機寬度收掉專案欄與路線圓點（站名與第幾站仍在），任務名才不會被擠成一個字寬。
+const WAIT = 'whitespace-nowrap tabular-nums text-muted-foreground';
 
 function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load: PageProps['load']; nonce: string; reload(): void; go(hash: string): void }) {
   const [busy, setBusy] = useState(false);
@@ -137,10 +142,10 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
                 <>
                   <Pause className="size-4" aria-hidden="true" />
                   <span className="flex min-w-0 flex-col">
-                    <span dir="auto" className="break-words font-medium">{r.task}</span>
-                    <span dir="auto" className="text-xs text-muted-foreground">關卡{r.meta && ' · ' + r.meta}</span>
+                    <span dir="auto" title={r.task} className={NAME + ' font-medium'}>{r.task}</span>
+                    <span dir="auto" title={r.meta || undefined} className={SUB}>關卡{r.meta && ' · ' + r.meta}</span>
                   </span>
-                  <span className="tabular-nums text-muted-foreground"><span className="sr-only">等了 </span>{dur(r.waitedMs)}</span>
+                  <span className={WAIT}><span className="sr-only">等了 </span>{dur(r.waitedMs)}</span>
                   <Button size="sm" variant={i === lead ? 'default' : 'outline'} data-action="answer" className={BTN} onClick={() => go(hrefOf('gate', r.id))}>
                     回答<span className="sr-only">「{r.task}」</span>
                   </Button>
@@ -149,10 +154,10 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
                 <>
                   <CircleAlert className="size-4 text-sd-warn" aria-hidden="true" />
                   <span className="flex min-w-0 flex-col">
-                    <span className="break-words"><code dir="ltr" className="font-mono">{r.file}</code> 有不只一個 session 在改</span>
-                    <span dir="auto" className="text-xs text-muted-foreground">撞檔 · {r.holders.map((h) => h.task).join('、')}</span>
+                    <span title={r.file} className={NAME}><code dir="ltr" className="font-mono">{r.file}</code> 有不只一個 session 在改</span>
+                    <span dir="auto" className={SUB}>撞檔 · {r.holders.map((h) => h.task).join('、')}</span>
                   </span>
-                  <span className="tabular-nums text-muted-foreground">{r.holders.length} 個 session</span>
+                  <span className={WAIT}>{r.holders.length} 個 session</span>
                   <Button asChild size="sm" variant="outline" className={BTN}><a href={hrefOf('session', r.holders[0].id)} data-action="open-clash">看是誰在改</a></Button>
                 </>
               ) : (
@@ -160,9 +165,9 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
                   <Hourglass className="size-4 text-sd-warn" aria-hidden="true" />
                   <span className="flex min-w-0 flex-col">
                     <span><span className="tabular-nums">{r.list.length}</span> 個 session 停了沒收</span>
-                    <span dir="auto" className="text-xs text-muted-foreground">停了 · 最久的是 {r.oldest}</span>
+                    <span dir="auto" className={SUB}>停了 · 最久的是 {r.oldest}</span>
                   </span>
-                  <span className="tabular-nums text-muted-foreground"><span className="sr-only">停了 </span>{dur(r.idleMs)}</span>
+                  <span className={WAIT}><span className="sr-only">停了 </span>{dur(r.idleMs)}</span>
                   <Button size="sm" variant="outline" data-action="clear-stale" disabled={busy} aria-busy={busy || undefined} className={BTN} onClick={() => void clear(r.list)}>
                     <Trash2 aria-hidden="true" />{busy ? '清除中…' : '清掉這 ' + r.list.length + ' 個'}
                   </Button>
@@ -237,18 +242,21 @@ function QuotaCard({ qs, use, load, now }: { qs: Quota[]; use: Quota | null; loa
     <ToolCard title="額度 5h" count={qs.length} more={hrefOf('spend')} block="now-card-quota">
       <BlockState load={load} empty={qs.length === 0} emptyText="讀不到額度：還沒有 session 回報 5h 或 7d 的用量。" rows={1}>
         {use && <QuotaPlot q={use} now={now} />}
-        <table className="w-full text-sm">
+        <table className="w-full text-sm min-[25rem]:whitespace-nowrap">
           <caption className="sr-only">各帳號剩下的額度</caption>
           <thead>
-            <tr><th scope="col" className="text-start">帳號</th><th scope="col" className="text-end">5h 剩</th><th scope="col" className="text-end">7d 剩</th><th scope="col" className="ps-4 text-start">照現在速度</th></tr>
+            <tr className="whitespace-nowrap"><th scope="col" className="text-start">帳號</th><th scope="col" className="ps-2 text-end sm:ps-4">5h 剩</th><th scope="col" className="ps-2 text-end sm:ps-4">7d 剩</th><th scope="col" className="ps-2 text-start sm:ps-4">照現在速度</th></tr>
           </thead>
           <tbody>
             {qs.map((q) => (
               <tr key={q.key} data-low={q.left5 !== null && q.left5 < 20 ? '' : undefined}>
-                <th scope="row" className="text-start font-normal">{q.name}{q.key === use?.key && <span className="ms-2 text-xs text-muted-foreground">使用中</span>}</th>
-                <td className="text-end tabular-nums">{q.left5 === null ? <Missing /> : pctText(q.left5)}</td>
-                <td className="text-end tabular-nums">{q.left7 === null ? <Missing /> : pctText(q.left7)}</td>
-                <td className="ps-4">{outText(q)}</td>
+                {/* w-full + max-w-0：名字欄吃掉剩下的寬，長名字截斷而不是把表撐開或折成好幾行；min-w-16 留住最窄時的名字。 */}
+                <th scope="row" className="w-full min-w-16 max-w-0 text-start font-normal">
+                  <span className="flex items-baseline gap-2"><span dir="auto" title={q.name} className="truncate">{q.name}</span>{q.key === use?.key && <span className="shrink-0 text-xs text-muted-foreground">使用中</span>}</span>
+                </th>
+                <td className="whitespace-nowrap ps-2 text-end tabular-nums sm:ps-4">{q.left5 === null ? <Missing /> : pctText(q.left5)}</td>
+                <td className="whitespace-nowrap ps-2 text-end tabular-nums sm:ps-4">{q.left7 === null ? <Missing /> : pctText(q.left7)}</td>
+                <td className="ps-2 sm:ps-4">{outText(q)}</td>
               </tr>
             ))}
           </tbody>
@@ -268,17 +276,17 @@ function ProgressRow({ r }: { r: Progress }) {
   const k = costOf(s);
   return (
     <tr data-need={r.need} data-over={r.over ? '' : undefined} className="border-b last:border-b-0">
-      <td className="py-2 pe-4">
+      <td className="py-2 pe-2 sm:pe-4">
         <span className="flex items-center gap-2">
           <Icon className={'size-4 shrink-0' + (r.need === 'quiet' ? ' text-sd-warn' : '')} aria-hidden="true" /><span className="sr-only">{word}：</span>
-          <a href={hrefOf('session', s.id)} dir="auto" className="min-w-0 break-words hover:underline">{nameOf(s)}</a>
+          <a href={hrefOf('session', s.id)} dir="auto" title={nameOf(s)} className={'min-w-24 hover:underline ' + NAME}>{nameOf(s)}</a>
         </span>
       </td>
-      <td dir="auto" className="pe-4 text-muted-foreground" title={s.project || undefined}>{s.project || <Missing />}</td>
-      <td className="pe-4">
+      <td dir="auto" className="pe-4 text-muted-foreground max-sm:hidden" title={s.project || undefined}><span className="block max-w-48 truncate">{s.project || <Missing />}</span></td>
+      <td className="pe-2 sm:pe-4">
         {p && s.route ? (
-          <span className="inline-flex items-center gap-2">
-            <span data-route role="img" className="inline-flex gap-1"
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <span data-route role="img" className="inline-flex gap-1 max-sm:hidden"
               aria-label={`第 ${at + 1} 站，共 ${p.length} 站：` + s.route.map((n, i) => n + (p[i] === 'done' ? '（完成）' : i === at ? '（目前）' : '')).join('、')}>
               {p.map((x, i) => <span key={i} data-at={x === 'done' ? 'done' : i === at ? 'now' : 'todo'} className={'size-2 rounded-full ' + (x === 'todo' ? 'border border-muted-foreground' : 'bg-foreground')} />)}
             </span>
@@ -286,12 +294,12 @@ function ProgressRow({ r }: { r: Progress }) {
           </span>
         ) : <span className="text-muted-foreground">初始化中，還沒有路線</span>}
       </td>
-      <td className="pe-4 text-end tabular-nums">
+      <td className="pe-2 text-end tabular-nums sm:whitespace-nowrap sm:pe-4">
         {r.over && <><TriangleAlert className="me-1 inline size-4 text-sd-warn" aria-hidden="true" /><span className="sr-only">超過這站的中位，</span></>}
-        <b className="font-medium">{r.spentMs === null ? <Missing /> : dur(r.spentMs)}</b>
-        <span className="text-muted-foreground"> / {r.median === null ? '—' : dur(r.median)}</span>
+        <b className="whitespace-nowrap font-medium">{r.spentMs === null ? <Missing /> : dur(r.spentMs)}</b>{' '}
+        <span className="whitespace-nowrap text-muted-foreground">/ {r.median === null ? '—' : dur(r.median)}</span>
       </td>
-      <td className="text-end tabular-nums">{k ? usdText(k.all) : <Missing />}</td>
+      <td className="whitespace-nowrap text-end tabular-nums">{k ? usdText(k.all) : <Missing />}</td>
     </tr>
   );
 }
@@ -303,8 +311,8 @@ function ProgressCard({ rows, load }: { rows: Progress[]; load: PageProps['load'
         <table className="w-full text-sm">
           <caption className="sr-only">每個進行中的任務走到哪一站、本站耗時與花費，全部列出、在卡片裡捲；超過這站中位的排在最上面</caption>
           <thead>
-            <tr><th scope="col" className="text-start">任務</th><th scope="col" className="text-start">專案</th><th scope="col" className="text-start">路線</th>
-              <th scope="col" className="text-end">本站耗時 / 中位</th><th scope="col" className="text-end">花費</th></tr>
+            <tr><th scope="col" className="text-start">任務</th><th scope="col" className="text-start max-sm:hidden">專案</th><th scope="col" className="text-start">路線</th>
+              <th scope="col" className="text-end sm:whitespace-nowrap">本站耗時 / 中位</th><th scope="col" className="text-end">花費</th></tr>
           </thead>
           <tbody>{rows.map((r) => <ProgressRow key={r.s.id} r={r} />)}</tbody>
         </table>
@@ -320,14 +328,16 @@ export default function Now({ data, load, now, reload, go }: PageProps) {
   const qs = quotaOf(data, now);
   const use = inUseOf(sessions, qs);
   const series = (data?.series as Series | undefined) ?? null;
+  // 桌機整頁不捲（design：1440×900 typical）：頁高封頂在視窗減 Shell 的頁首 57、main 上下 padding 64、頁尾 49，
+  // 卡片格吃掉 KPI 下面剩的高，任務進度在卡內捲。main 不是 flex 容器，h-full 量不到高，只能用 dvh 算。
   return (
-    <div data-block="now-page" className="flex flex-col gap-6">
+    <div data-block="now-page" className="flex min-w-0 flex-col gap-6 xl:max-h-[calc(100dvh-170px)]">
       <h1 className="sr-only">現在</h1>
       <Kpis has={load.hasData} blocked={blocked} use={use} series={series} now={now} />
-      <div data-block="now-cards" className="grid gap-6 xl:grid-cols-2">
+      <div data-block="now-cards" className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-2 xl:grid-rows-[auto_minmax(7rem,1fr)]">
         <BlockedCard rows={blocked} load={load} nonce={typeof data?.nonce === 'string' ? data.nonce : ''} reload={reload} go={go} />
         <QuotaCard qs={qs} use={use} load={load} now={now} />
-        <div className="xl:col-span-2"><ProgressCard rows={progressOf(sessions, now)} load={load} /></div>
+        <div className="flex min-h-0 flex-col *:flex-1 xl:col-span-2"><ProgressCard rows={progressOf(sessions, now)} load={load} /></div>
       </div>
     </div>
   );
