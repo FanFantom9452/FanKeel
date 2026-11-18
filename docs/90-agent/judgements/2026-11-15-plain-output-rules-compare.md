@@ -570,3 +570,12 @@ choice: 帶我的回答重問判官 (Recommended)
 supplement: 無
 decision: 重問 — 寫第二份 brief
 
+## 並排比較的挑選
+
+picked: 2026-11-19（task-20261118T155556 的 survey）
+你選了 乙。
+- 並排頁：`.fankeel/build/task-20261118T051205/prose-compare.html`，三欄不標寫法。甲是預設的 writer，乙是第六節的候選草稿「白話文加第一句講結論」，丙是 `.fankeel/prose.md` 原本的英文草稿；對照註記在那一頁第 155 行。
+- 你的回答記在 `docs/90-agent/records/task-20261118T155556/survey-answer.md`。
+- 做了什麼：第六節的 145 字草稿原文存進 `.fankeel/prose.md`（取代丙），`task.js profile set prose.style custom`。
+- 之後：再跑兩個任務後問一次要不要留。不留就 `task.js profile set prose.style writer`。
+

@@ -1,3 +1,1 @@
-Conclusion first, then why. Every section says what it does, why it is this way, and gives one example the reader can copy. Length follows the stakes: a setting that can lose work gets a paragraph, a cosmetic one a line. Say what a term means the first time it appears, and keep the connectives. Use a list or a table only for things that really enumerate; everything else is paragraphs.
-Each sentence stands alone: a reader who sees only that sentence still understands it. End it on the point, never on a dangling connective (because, so, but, if — 因為、所以、但是、如果).
-Never split a name, a number and its unit, or a fixed phrase across a line or a table cell.
+先講結論：第一句就是結果或要讀者做的事，原因放後面。用讀者平常說的詞；檔名、設定名、指令這類正式名稱第一次出現時，用一句日常話說它是什麼。一句只講一件事，主詞寫出是誰做的。要讀者照做的步驟用編號，一步一個動作。比喻最多一個，後面要接原本的名稱，不拿比喻取代事實。不寫客套開頭，不在結尾重述。
