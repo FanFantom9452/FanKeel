@@ -136,3 +136,15 @@ test('a cd inside a subshell or substitution does not move the shell that follow
   assert.match(recursiveSearchReason('cd ~/.claude && echo $(cd F:/ymlab/fankeel/lib); grep -r foo .', 'F:/ymlab/fankeel') || '', /^fankeel: /);
   assert.equal(recursiveSearchReason('cd lib && grep -rn foo .', REPO), null);
 });
+
+test('a quoted pattern that starts with < or > is not a redirection, so the ~/.claude search is still refused', () => {
+  for (const c of [
+    'grep -rn "<div" ~/.claude/',
+    "grep -rn '<div' ~/.claude/",
+    'grep -rn ">foo" ~/.claude/',
+    "grep -rn '>foo' ~/.claude/",
+    'grep -rn x ~/.claude > out.txt',
+  ]) {
+    assert.match(recursiveSearchReason(c, REPO) || '', /^fankeel: /, c);
+  }
+});

@@ -198,7 +198,8 @@ function main(raw) {
             hit = preanswerHit(mine, command, payload.cwd, rules, extra);
             stop = hit ? preanswerStop(mine, command, payload.cwd, rules, extra) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
-        if (!payload.agent_id && AWAIT_CMD.test(command)) {
+        // `await.js --resume` is the lookup run before a new await, not a second one.
+        if (!payload.agent_id && AWAIT_CMD.test(command) && !/--resume\b/.test(command)) {
             let live = null;
             try {
                 const data = withCheckout(root, mine, registry.launchRoot(payload));

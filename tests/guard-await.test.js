@@ -77,3 +77,9 @@ test('an await whose quoted path has spaces, or with a node flag before the scri
     assert.equal(decisionOf(run(root, 'node --no-warnings F:/x/await.js --session ' + SID)), 'deny');
     assert.equal(decisionOf(run(root, '& node.exe "C:/a b/await.js" --session ' + SID)), 'deny');
 });
+
+test('await.js --resume is a lookup before a new await and is let through; the plain await is still denied', () => {
+    const root = project({ pid: process.pid, agentId: AGENT });
+    assert.equal(decisionOf(run(root, 'node F:/ymlab/fankeel-dist/scripts/await.js --resume zzzzzzzzzzzzzzzzz --session ' + SID)), null);
+    assert.equal(decisionOf(run(root, AWAIT)), 'deny');
+});
