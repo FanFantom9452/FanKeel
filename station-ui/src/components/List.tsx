@@ -12,25 +12,25 @@ import type { Session } from '@/lib/model.js';
 import type { Got } from '@/lib/fetch';
 import './List.css';
 
-export const FRESH_MS = 12 * 3600e3; // lib/registry.js:24 STALE_MS
-export const UNDO_S = 8;
+const FRESH_MS = 12 * 3600e3; // lib/registry.js:24 STALE_MS
+const UNDO_S = 8;
 /** 清掉之後焦點沒有別處可去時，回到清單的狀態篩選（Sessions.tsx 的 Pick id）。 */
-export const HOME = '#ss-f-st';
+const HOME = '#ss-f-st';
 type St = 'live' | 'stale' | 'down';
-export type Row = {
+type Row = {
   key: string; id: string; root: string; reg: string; task: string; stage: string | null; step: number; steps: number;
   burn: number | null; usd: number; state: St; started: number; updated: number; hasDetail: boolean; ask: string; running: number | null;
 };
 /** 按了清掉、station 還沒回報的列：只把 stale 蓋成 down；資料一說 live 或 down 就照資料。 */
-export type Cleared = ReadonlySet<string>;
-export type Act = { cleared: Cleared; errors: ReadonlyMap<string, string>; offline: boolean; clear(keys: string[], force: boolean, bulk: boolean): void; toast: ReactNode };
+type Cleared = ReadonlySet<string>;
+type Act = { cleared: Cleared; errors: ReadonlyMap<string, string>; offline: boolean; clear(keys: string[], force: boolean, bulk: boolean): void; toast: ReactNode };
 
 type Raw = Session & { burn?: unknown; usd?: unknown; started?: unknown; hasDetail?: unknown; running?: unknown; record?: { fields?: { ask?: unknown } } | null };
-export const toMs = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN);
+const toMs = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const tail = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
 
-export function rowsOf(sessions: Session[]): Row[] {
+function rowsOf(sessions: Session[]): Row[] {
   return sessions.map((x) => {
     const s = x as Raw, ask = s.record?.fields?.ask;
     const state: St = s.state === 'live' ? 'live' : s.state === 'stale' ? 'stale' : 'down';
@@ -42,15 +42,15 @@ export function rowsOf(sessions: Session[]): Row[] {
     };
   });
 }
-export const isFresh = (r: Row, now: number) => now - r.updated < FRESH_MS;
-export const stateOf = (r: Row, cleared: Cleared): St => (r.state === 'stale' && cleared.has(r.key) ? 'down' : r.state);
+const isFresh = (r: Row, now: number) => now - r.updated < FRESH_MS;
+const stateOf = (r: Row, cleared: Cleared): St => (r.state === 'stale' && cleared.has(r.key) ? 'down' : r.state);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateLabel = (t: number, now: number) => {
   const d = new Date(t), md = pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   return d.getFullYear() === new Date(now).getFullYear() ? md : d.getFullYear() + '-' + md;
 };
-export function relLabel(t: number, now: number) {
+function relLabel(t: number, now: number) {
   const s = (now - t) / 1000;
   if (s < 0 || s >= 7 * 86400) return dateLabel(t, now);
   if (s < 60) return '剛剛';
@@ -59,7 +59,7 @@ export function relLabel(t: number, now: number) {
 }
 
 /** station 拒絕的原因（scripts/station.js:1249,1253、lib/clear.js 的 reason）→ 畫在那一列下面的話。 */
-export function whyWord(reason: string) {
+function whyWord(reason: string) {
   if (/running|live/.test(reason)) return '沒清掉：它又在跑了。你按下之後，這個 session 的 Claude Code 又回報了一次，station 不清在跑的 session。打開它看看是誰接手。';
   if (/fresh/.test(reason)) return '沒清掉：它 12 小時內還有動作，station 不清。確定那個 Claude Code 已經關了，再按「仍然清掉」。';
   return '沒清掉：' + reason;
@@ -69,14 +69,14 @@ const json = (t: string): { why?: unknown; refused?: unknown } | null => {
 };
 type Outcome = { ok: true } | { ok: false; lost: boolean; why: string };
 /** POST /clear：200 {"ok":true}；409 {"ok":false,"why":…}；status 0 是沒送到。 */
-export function rowOutcome(got: Got<string>): Outcome {
+function rowOutcome(got: Got<string>): Outcome {
   if (got.ok) return { ok: true };
   if (got.status === 0) return { ok: false, lost: true, why: '' };
   const v = json(got.why);
   return { ok: false, lost: false, why: whyWord(typeof v?.why === 'string' ? v.why : got.why) };
 }
 /** POST /clear-stale：被拒的 "<id>: <reason>" → id → reason；讀不懂時 '*' 代表這個 registry 全部；沒送到是 null。 */
-export function staleOutcome(got: Got<string>): Map<string, string> | null {
+function staleOutcome(got: Got<string>): Map<string, string> | null {
   if (!got.ok && got.status === 0) return null;
   const v = json(got.ok ? got.data : got.why), out = new Map<string, string>();
   if (!v || !Array.isArray(v.refused)) return got.ok ? out : out.set('*', 'station 回了 ' + got.status);
@@ -212,7 +212,7 @@ function useClear(rows: Row[], p: PageProps, onCleared: (keys: string[]) => void
   return { cleared, errors, offline, clear, toast };
 }
 
-export type Stale = { stale: Row[]; old: Row[]; act: Act; plugin: string };
+type Stale = { stale: Row[]; old: Row[]; act: Act; plugin: string };
 
 /** Sessions 頁握著清掉的狀態：要你做的事、KPI、清單與這張卡照同一份 cleared 算，按下清掉四處一起變。 */
 export function useStale(p: PageProps): Stale {

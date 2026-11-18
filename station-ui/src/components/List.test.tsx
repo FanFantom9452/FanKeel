@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOME, StaleCard, relLabel, rowOutcome, rowsOf, staleOutcome, useStale, whyWord } from './List';
+import { StaleCard, useStale } from './List';
 import type { PageProps } from '@/lib/route';
 
 let calls: { url: string; form: URLSearchParams }[] = [];
@@ -32,26 +32,14 @@ const ses = (id: string, over: Record<string, unknown> = {}) => ({
   id, root: 'F:\\r1', project: 'fankeel', task: '任務 ' + id, state: 'live', stage: 'build', step: 4, steps: 7,
   updated: NOW - H, started: NOW - 2 * H, burn: 94889, usd: 1.5, hasDetail: true, running: 2, ...over,
 });
-type In = Parameters<typeof rowsOf>[0];
+// List.tsx 的 HOME：清掉後焦點沒處去時回到 Sessions.tsx:140 的狀態篩選。
+const HOME = '#ss-f-st';
+const RUNNING_WHY = '沒清掉：它又在跑了。';
 
-describe('List helpers', () => {
-  it('a session becomes a row keyed by id and registry; an unknown state reads as 已結束', () => {
-    const [a, b] = rowsOf([ses('a1', { record: { fields: { ask: '修 README' } } }), ses('b1', { state: 'x', project: undefined, root: 'F:\\x\\y' })] as In);
-    expect(a).toMatchObject({ key: 'a1|F:\\r1', reg: 'fankeel', ask: '修 README', state: 'live', burn: 94889 });
-    expect(b).toMatchObject({ state: 'down', reg: 'y', ask: '' });
-  });
-  it('relLabel reads the way the mockup prints it', () => {
-    expect([30e3, 3 * H, 50 * H, 8 * 24 * H].map((d) => relLabel(NOW - d, NOW))).toEqual(['剛剛', '3 小時前', '2 天前', '11-09']);
-  });
-  it('a /clear reply is ok, refused in words, or lost; a /clear-stale reply maps refused ids to reasons', () => {
-    expect(rowOutcome({ ok: true, data: '{"ok":true}' })).toEqual({ ok: true });
-    expect(rowOutcome({ ok: false, status: 409, why: '{"ok":false,"why":"that session is running; nothing to clear"}' })).toEqual({ ok: false, lost: false, why: whyWord('running') });
-    expect(rowOutcome({ ok: false, status: 0, why: 'network' })).toMatchObject({ ok: false, lost: true });
-    expect(staleOutcome({ ok: true, data: '{"cleared":3,"refused":[]}' })).toEqual(new Map());
-    expect(staleOutcome({ ok: false, status: 409, why: '{"cleared":1,"refused":["f1: fresh"]}' })).toEqual(new Map([['f1', 'fresh']]));
-    expect(staleOutcome({ ok: false, status: 502, why: 'Bad Gateway' })).toEqual(new Map([['*', 'station 回了 502']]));
-    expect(staleOutcome({ ok: false, status: 0, why: 'network' })).toBeNull();
-    expect(whyWord('running')).toMatch(/^沒清掉：它又在跑了。/);
+describe('List exports', () => {
+  it('only StaleCard and useStale leave the file', async () => {
+    const m = await import('./List');
+    expect(Object.keys(m).sort()).toEqual(['StaleCard', 'useStale']);
   });
 });
 
@@ -245,7 +233,7 @@ describe('List clear', () => {
     bulk(container);
     await tick(8);
     expect([ids(container), toast(container)!.getAttribute('data-state')]).toEqual([['s-old1', 's-new'], 'error']);
-    expect(container.querySelector('.ls-err')!.textContent).toContain(whyWord('running'));
+    expect(container.querySelector('.ls-err')!.textContent).toContain(RUNNING_WHY);
     expect(toast(container)!.textContent).toContain('清掉 1 個，1 個沒清。');
     const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
     fireEvent.click(screen.getByRole('button', { name: '看沒清掉的' }));
