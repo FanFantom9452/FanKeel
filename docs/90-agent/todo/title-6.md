@@ -1,7 +1,7 @@
 ---
 label: title
 title: title 鉤子｜派工送兩次
-description: 現在：hooks/title.js 改寫 Agent 輸入加上前綴後，auto 模式判定器回 no verdict，同一個派工要再送一次。 缺什麼：描述已帶前綴時不改寫，或不改輸入也能交出標題。 不補會怎樣：ec953041 一個 session 白送 23 次，判官的每個 reader 都多一趟。
+description: 現在：title hook 改寫 Agent 輸入加上前綴後，auto 模式判定器回 no verdict，同一個派工要再送一次。 缺什麼：描述已帶前綴時不改寫，或不改輸入也能交出標題。 不補會怎樣：ec953041 一個 session 白送 23 次，判官的每個 reader 都多一趟。
 state: done
 link: hooks/title.js
 done:

@@ -1,7 +1,7 @@
 ---
 label: profile
 title: profile｜hook不讀profile
-description: 現在：交棒後 lib/guard.js:956 只看 handoverAt 就擋 merge，不讀 land.integration: merge，hook 與 stage 規則和 profile 各說各話。 缺什麼：沒有一張 profile 鍵對應「哪個檔讀它、影響哪條規則或注入文字」的清單。 不補會怎樣：使用者設的 profile 在 hook 被默默蓋掉，優先順序「人當下的話 > profile > 交棒預答 > hook 預設」守不住，hook 變成決定者。
+description: 現在：交棒後 guard 的 merge 檢查只看 handoverAt 就擋 merge，不讀 land.integration: merge，hook 與 stage 規則和 profile 各說各話。 缺什麼：沒有一張 profile 鍵對應「哪個檔讀它、影響哪條規則或注入文字」的清單。 不補會怎樣：使用者設的 profile 在 hook 被默默蓋掉，優先順序「人當下的話 > profile > 交棒預答 > hook 預設」守不住，hook 變成決定者。
 state: done
 done:
   at: 2026-11-18

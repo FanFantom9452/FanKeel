@@ -1,7 +1,7 @@
 ---
 label: todo
 title: TODO 說明｜裸路徑紅整套
-description: 現在：todo.js new 接受說明欄裡的裸檔案路徑，之後 tests/source.test.js 讓整套變紅。 缺什麼：寫入前用 source.test 同一套 PATHISH 檢查擋下。 不補會怎樣：一次 land 白跑一整套約 7 分鐘。
+description: 現在：todo.js new 接受說明欄裡的裸檔案路徑，之後 source 測試讓整套變紅。 缺什麼：寫入前用 source.test 同一套 PATHISH 檢查擋下。 不補會怎樣：一次 land 白跑一整套約 7 分鐘。
 state: done
 link: scripts/todo.js
 done:
