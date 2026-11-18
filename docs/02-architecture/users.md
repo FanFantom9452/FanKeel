@@ -28,14 +28,16 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
   The overview's TODO block comes right after the summary rows: a ring split by state with the total in it, drawn whether or not the station runs.
+  A session with no task entry gets no ring (`hooks/pane-svg.ts:1129`).
   With the station up each state's row opens the station's TODO group.
   With it off the rows are plain, and one dim line says 開監控站後，點一類看清單.
   The foot is a status bar two rows high.
   Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
-  The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version sits at the row's right end.
+  The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version follows when it fits.
   Its second row holds the station button, 監控站, or a dashed slot saying 監控站沒開 · 輸入 /fankeel when no station runs.
   The language button, EN, sits beside it.
-  Short of width the labels drop before the values, and a model name too long is cut in its middle.
+  Short of width the version drops first (to row 2's left edge, or away), then the remote icon.
+  Then the model name is cut in its middle before 思考 drops, and again before 模型 drops, which goes last.
   Remote Control and the mobile app draw no mod (`PLACES` in `hooks/pane.ts`); there the phone page `/m` shows the same overview fields.
 
 ## Roles
