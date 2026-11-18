@@ -191,8 +191,9 @@ bucket the record opens with `一句話` (or `In one sentence`) and carries
 `## Given up`): docs-check's `decision-shape` refuses one dated from 2026-10-10
 without them ([plain-language.md](../../docs/90-agent/reference/plain-language.md)).
 Either way the plan is then archived: no question when `land.archivePlan` is
-`true` or `cited` (`cited`: deleted if nothing cites it), **after asking**
-otherwise. An unarchived plan gets read as current.
+`true` or `cited`, **after asking** otherwise. A plan with a `later: Task`
+step stays unarchived, and that step's TODO gains the `archive.js` line below
+in its 完成條件. An unarchived plan gets read as current.
 Archive with the script, the plan and its design together:
 
 node <plugin>/scripts/archive.js <plan bucket>/<plan>.md <plan bucket>/<plan>-design.md
