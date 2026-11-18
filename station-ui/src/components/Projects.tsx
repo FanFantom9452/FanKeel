@@ -6,6 +6,7 @@ import { Clock, Hourglass, Pause } from 'lucide-react';
 import { BlockState, Missing } from '@/components/BlockState';
 import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
 import { Button } from '@/components/ui/button';
+import { dur, median } from '@/lib/format';
 import { dayOf } from '@/lib/model.js';
 import { hrefOf } from '@/lib/route';
 import type { PageProps, StationData } from '@/lib/route';
@@ -30,10 +31,6 @@ const DAY = 864e5;
 const ROUTE = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
 export const msOf = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
 export const r2 = (n: number) => Math.round(n * 100) / 100;
-export function median(xs: number[]): number | null {
-  const s = [...xs].sort((a, b) => a - b), h = s.length >> 1;
-  return !s.length ? null : s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
-}
 const lastOf = (s: Run) => Math.max(msOf(s.updated) || 0, msOf(s.started) || 0);
 const dayStart = (now: number) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
 /** now 往回 n 天的本地日期；用日曆日算，跨日光節約也不錯位。 */
@@ -47,11 +44,6 @@ export function sinceLabel(t: number, now: number): string | null {
   const m = Math.max(0, Math.round((now - t) / 6e4));
   return m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.floor(m / 60) + ' 小時前' : m < 10080 ? Math.floor(m / 1440) + ' 天前' : dayOf(t).slice(5);
 }
-/** 等了多久：分、小時、天。 */
-export const waitOf = (t: number) => {
-  const n = Math.round(t / 6e4), h = Math.floor(n / 60), m = n % 60;
-  return n < 1 ? '剛剛' : n < 60 ? n + ' 分' : h < 24 ? h + ' 小時' + (m ? ' ' + m + ' 分' : '') : Math.floor(h / 24) + ' 天 ' + (h % 24) + ' 小時';
-};
 export const sessionsOf = (data: StationData | null): Run[] => (data?.sessions ?? []) as unknown as Run[];
 /** 每個 registry 的 todos 攤平；同一個 pkey 只取第一份。 */
 export function todoListsOf(data: StationData | null): TodoList[] {
@@ -197,8 +189,8 @@ function Detail({ r, data, now, openGate, pane }: { r: ProjectRow; data: Station
               <li key={g.session} className="pj-row" data-need="wait">
                 <Pause className="pj-ic" aria-hidden="true" />
                 <span className="pj-main"><span className="pj-t" dir="auto">{task}</span>
-                  <span className="pj-meta"><span className="pj-stage">{g.stage}</span><span>{med[g.stage] !== undefined ? '這站中位等 ' + waitOf(med[g.stage]) : '這站還沒有中位'}</span></span></span>
-                <span className="pj-v"><span className="sr-only">等了 </span>{waitOf(g.waitMs)}</span>
+                  <span className="pj-meta"><span className="pj-stage">{g.stage}</span><span>{med[g.stage] !== undefined ? '這站中位等 ' + dur(med[g.stage]) : '這站還沒有中位'}</span></span></span>
+                <span className="pj-v"><span className="sr-only">等了 </span>{dur(g.waitMs)}</span>
                 <Button size="sm" variant={i === 0 ? 'default' : 'outline'} data-action="answer" onClick={() => openGate(g.session)}>回答<span className="sr-only">「{task}」</span></Button>
               </li>
             );
@@ -255,7 +247,7 @@ export function Projects({ data, load, now, route, go, openGate }: PageProps) {
       <div data-block="proj-ask"><AskBanner items={items} empty="沒有要你處理的：沒有關卡在等你，也沒有到期的 TODO。" /></div>
       <div data-block="proj-kpi" className="pj-kpis" aria-label="專案的四個數字：等你的關卡、到期的 TODO、落地件數、每件花費">
         <KpiTile label="等你的關卡" value={k.gates + ' 個'} tone={k.gates ? 'warn' : undefined} emphasis={k.gates > 0}
-          sub={k.gates ? '最久 ' + waitOf(k.gateOldest ?? 0) + ' · 在 ' + k.gateProj + ' 個專案' : '沒有關卡在等你'} />
+          sub={k.gates ? '最久 ' + dur(k.gateOldest ?? 0) + ' · 在 ' + k.gateProj + ' 個專案' : '沒有關卡在等你'} />
         <KpiTile label="到期的 TODO" value={k.overdue + ' 條'} tone={k.overdue ? 'bad' : undefined}
           sub={(k.overdue ? '在 ' + k.dueProj + ' 個專案' : '沒有到期的 TODO') + (k.blockedOldest !== null ? ' · 卡住最久 ' + k.blockedOldest + ' 天' : '')} />
         <KpiTile label={'落地 近 ' + days + ' 天'} value={k.landed + ' 件'} sub={'開始到落地中位 ' + dtl + ' · 線：近 14 天'} spark={k.sparkLand} />

@@ -85,7 +85,7 @@ describe('Projects', () => {
     const k = kpisOf(rowsOf(DATA, 30, NOW), DATA);
     expect([k.gates, k.gateOldest, k.gateProj, k.overdue, k.dueProj, k.landed, k.cpl]).toEqual([2, 72 * 6e4, 1, 2, 2, 1, 7.21]);
     expect([k.sparkLand, k.sparkCpl]).toEqual([[1, 0, 2], [4, 0, 1.5]]);
-    expect(block(draw().container, 'proj-kpi')?.textContent).toContain('1 小時 12 分');
+    expect(block(draw().container, 'proj-kpi')?.textContent).toContain('最久 1 時 12 分');
   });
   it('with no project in the route the top row is open: its gates longest first, each with an answer button', () => {
     const { container, props } = draw();
@@ -96,6 +96,16 @@ describe('Projects', () => {
     expect([rows[0].textContent?.includes('這站中位等 5 分'), rows[1].textContent?.includes('這站還沒有中位')]).toEqual([true, true]);
     fireEvent.click(rows[0].querySelector('[data-action="answer"]')!);
     expect(props.openGate).toHaveBeenCalledWith('aaaa1111-0000');
+  });
+  it('a gate row says how long it waited in the station-wide duration words', () => {
+    const waits = [...draw().container.querySelectorAll('[data-block="proj-gates"] li .pj-v')].map((v) => v.textContent);
+    expect(waits).toEqual(['等了 1 時 12 分', '等了 9 分']);
+    const one = (waitMs: number): StationData => ({
+      sessions: [{ id: 'eeee5555-0000', root: 'r', pkey: FK, task: '剛開的關卡', state: 'live', stage: 'plan', updated: NOW, days: [] }] as unknown as StationData['sessions'],
+      projects: [{ root: 'r', gates: [{ session: 'eeee5555-0000', stage: 'plan', waitMs }] }],
+    });
+    expect(draw('#/projects', one(3e4)).container.querySelector('[data-block="proj-gates"] li .pj-v')?.textContent).toBe('等了 不到 1 分');
+    expect(draw('#/projects', one(26 * 36e5)).container.querySelector('[data-block="proj-gates"] li .pj-v')?.textContent).toBe('等了 1 天 2 時');
   });
   it('the TODO card lists due entries first, each a link to its entry, and 看全部 opens the whole list', () => {
     const { container } = draw();
