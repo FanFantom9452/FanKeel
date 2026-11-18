@@ -1,11 +1,14 @@
-/* station-ui/src/components/Settings.css — F9 設定頁（mockup-F9.html 的 .st-* 規則）；顏色只用 token，間距 4/8/16/24/32/48。 */
-.st-page { --st-edge: color-mix(in oklch, var(--foreground) 24%, transparent); display: flex; flex-direction: column; gap: 48px; max-inline-size: 72rem; min-inline-size: 0; }
+/* station-ui/src/components/Settings.css — 設定頁（mockup-settings.html）卡片裡的 .st-* 規則；卡框、KPI 磚、要你做的事是 Dash.tsx 的 .sd-*。
+   顏色只用 token，間距 4/8/16/24/32/48；桌機 1440×900 整頁不捲，資料多時卡內捲；窄於 640px 四張卡用分頁切換。 */
+.st-page { --st-edge: color-mix(in oklch, var(--foreground) 24%, transparent); display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .st-head, .st-devs, .st-field, .st-sec-title, .st-peer-form, .st-kv { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; margin: 0; }
 .st-pair-body, .st-off { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; margin: 0; }
 .st-off { max-inline-size: 65ch; }
 .st-dev-text, .st-empty { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; margin: 0; }
-.st-sec { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
-.st-sec + .st-sec { padding-block-start: 48px; border-block-start: 1px solid var(--border); }
+.st-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.st-kpi-lang { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.st-seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.st-back { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; font-size: 13px; color: var(--muted-foreground); }
 .st-h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .st-h2, .st-pair-h { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .st-pair-h { font-size: 18px; line-height: 1.4; }
@@ -33,11 +36,13 @@
 .st-badge-ok { color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; }
 .st-badge-wait { color: var(--foreground); }
 .st-badge-bad { color: var(--destructive); box-shadow: inset 0 0 0 1px currentColor; }
-.st-phone-grid { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 32px; align-items: start; }
-.st-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; padding: 24px; min-inline-size: 0; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; }
-.st-pair[data-off] { grid-template-columns: minmax(0, 1fr); }
+.st-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.st-panel { display: flex; min-inline-size: 0; }
+.st-panel > * { flex: 1 1 auto; min-inline-size: 0; }
+.st-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; min-inline-size: 0; }
 .st-pair-meta { font-size: 12px; line-height: 1.5; }
-.st-qr { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; inline-size: 224px; block-size: 224px; background: oklch(0.985 0 0); text-align: center; }
+.st-qr { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; inline-size: 160px; block-size: 160px; background: oklch(0.985 0 0); text-align: center; }
+.st-qr-slot { padding: 16px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); background: var(--muted); }
 .st-qr img { display: block; inline-size: 100%; block-size: 100%; }
 .st-qr-done { padding: 16px; color: var(--foreground); background: color-mix(in oklch, var(--sd-ok) 10%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sd-ok) 50%, transparent); }
 .st-qr-done b { font-size: 18px; line-height: 1.4; }
@@ -72,13 +77,13 @@
 .st-input { box-sizing: border-box; block-size: 32px; inline-size: 9rem; min-inline-size: 0; padding-inline: 8px; border: 1px solid var(--st-edge); border-radius: 6px; background: var(--background); color: var(--foreground); }
 .st-input:read-only { color: var(--muted-foreground); cursor: progress; }
 .st-input[aria-invalid="true"] { border-color: var(--destructive); }
-.st-peers { border-block: 1px solid var(--border); }
-.st-peers > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-block-size: 44px; font-weight: 500; cursor: pointer; list-style: none; }
-.st-peers > summary::-webkit-details-marker { display: none; }
-.st-peers-chev { flex-shrink: 0; transition: transform 150ms ease-out; }
-.st-peers[open] .st-peers-chev { transform: rotate(90deg); }
-.st-peers-sub { font-weight: 400; }
+.st-peers { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
 .st-peer-end { justify-self: end; }
+.st-peer-row { padding-block: 8px; border-block-start: 1px solid var(--border); }
+.st-link { display: inline-flex; align-items: center; min-block-size: 40px; margin-inline-start: auto; padding-inline: 16px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.st-link:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.st-link:focus-visible, .st-back:focus-visible, .st-devs:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) { .st-link, .st-back { min-block-size: 44px; } }
 /* 手指點的地方至少 44px（觸控裝置）。 */
 @media (pointer: coarse) {
   .st-switch, .st-chip, .st-jump a, .st-dev > .st-dev-btn, .st-dev-gone > button { min-block-size: 44px; }
@@ -88,12 +93,15 @@
   .st-switch input, .st-switch input::after, .st-peers-chev, .st-chip { transition: none; }
 }
 @media (max-width: 1100px) {
-  .st-phone-grid { grid-template-columns: minmax(0, 1fr); }
+  .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 639px) {
-  .st-pair { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
-  .st-qr { inline-size: min(224px, 100%); block-size: auto; aspect-ratio: 1; }
-  .st-qr-done { aspect-ratio: auto; min-block-size: 160px; }
+/* 手機 412px：KPI 兩欄兩列，四張卡用分頁一次看一張（mockup-settings 手機框）。 */
+@media (max-width: 640px) {
+  .st-cards { grid-template-columns: minmax(0, 1fr); }
+  .st-panel:not([data-on]) { display: none; }
+  .st-pair { grid-template-columns: minmax(0, 1fr); }
+  .st-qr { inline-size: min(160px, 100%); block-size: auto; aspect-ratio: 1; }
+  .st-qr-done { aspect-ratio: auto; min-block-size: 120px; }
   .st-kv > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .st-peer { grid-template-columns: auto minmax(0, 1fr); }
   .st-peer-end { grid-column: 1 / -1; justify-self: start; }

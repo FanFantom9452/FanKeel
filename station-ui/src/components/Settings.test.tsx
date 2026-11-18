@@ -1,6 +1,6 @@
 // station-ui/src/components/Settings.test.tsx — 設定頁（F9，mockup-settings.html）：要你做的事、KPI、四張卡；配對手機到
 // 「已配對」、解除配對 8 秒可復原、機器設定改了就存、看全部的 view（profile、devices、peers）、這頁沒有 prose 編輯器。
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Settings } from './Settings';
 import { parseRoute } from '@/lib/route';
@@ -405,5 +405,21 @@ describe('Settings', () => {
     fireEvent.click(container.querySelector('[data-action="peer-pair"]')!);
     expect(await screen.findByText('先輸入 lab-pc 手機遠端卡上的代碼。')).toBeTruthy();
     expect(calls.some((c) => c.url === '/station/peers/pair')).toBe(false);
+  });
+  it('narrow: SegTabs settings-tabs carries four tabs, one card on at a time, 配對 first', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }] });
+    const { container } = draw();
+    await screen.findByText('K7Q4MZ2P');
+    const bar = container.querySelector('[data-block="settings-tabs"]') as HTMLElement;
+    expect(bar).not.toBeNull();
+    for (const label of ['配對', '手機', '建議', '其他']) expect(bar.textContent).toContain(label);
+    const on = () => [...container.querySelectorAll('.st-panel[data-on]')].map((p) => p.id);
+    expect(on()).toEqual(['st-panel-pair']);
+    fireEvent.click(within(bar).getByText('建議'));
+    expect(on()).toEqual(['st-panel-suggest']);
+    expect(container.querySelector('#st-panel-suggest [data-block="settings-suggest"]')).not.toBeNull();
+    fireEvent.click(within(bar).getByText('其他'));
+    expect(on()).toEqual(['st-panel-more']);
+    expect(container.querySelectorAll('.st-panel')).toHaveLength(4);
   });
 });

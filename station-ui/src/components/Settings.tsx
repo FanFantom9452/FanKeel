@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { ArrowLeft, Check, CircleAlert, CircleCheck, Clock, Copy, Monitor, QrCode, RefreshCw, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AskBanner, KpiTile, ToolCard } from '@/components/Dash';
+import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
 import { ProfileSetup, SuggestCard, useSuggest } from '@/components/ProfileSetup';
 import { getJson, postForm } from '@/lib/fetch';
 import { agoLabel, dayOf } from '@/lib/model.js';
@@ -391,6 +391,13 @@ function MoreCard({ peers, hold }: { peers: Peer[] | null; hold: ReactNode }) {
   );
 }
 
+// 手機 412px：四張卡用 K 的 SegTabs 一次看一張，預設「配對」（mockup-settings settings-tabs）。寬螢幕 SegTabs 不顯示、四張都在。
+const TABS = [['pair', '配對'], ['devices', '手機'], ['suggest', '建議'], ['more', '其他']] as const;
+type Tab = (typeof TABS)[number][0];
+function Panel({ id, tab, children }: { id: Tab; tab: Tab; children: ReactNode }) {
+  return <div id={'st-panel-' + id} className="st-panel" data-on={id === tab || undefined}>{children}</div>;
+}
+
 export function Settings({ data, now, route, reload }: PageProps) {
   const m = useMemo(() => machineOf(data), [data]);
   const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
@@ -399,6 +406,7 @@ export function Settings({ data, now, route, reload }: PageProps) {
   const root = useRef<HTMLDivElement>(null);
   const ph = usePhone(nonce, root);
   const sg = useSuggest(data, nonce, reload);
+  const [tab, setTab] = useState<Tab>('pair');
   const view = (Object.keys(VIEWS) as View[]).find((k) => k === route.query.get('view')) ?? null;
   const serving = Boolean(ph.r?.on && ph.r.active);
   const [peers, setPeers] = useState<Peer[] | null>(null);
@@ -445,11 +453,13 @@ export function Settings({ data, now, route, reload }: PageProps) {
         <KpiTile label="專案設定建議" value={rows ? rows.length + ' 項' : '—'} tone={rows?.length ? 'warn' : undefined} sub={rows?.length ? '在 ' + where.length + ' 個專案' : undefined} />
       </div>
       {said}
+      <SegTabs block="settings-tabs" active={tab} onPick={(k) => setTab(k as Tab)}
+        tabs={TABS.map(([key, label]) => ({ key, label, count: (key === 'devices' ? devs?.length : key === 'suggest' ? rows?.length : 0) || undefined }))} />
       <div className="st-cards">
-        <PairCard ph={ph} now={now} />
-        <SuggestCard s={sg} />
-        <ToolCard title="已配對的手機" count={devs?.length} more={viewHref('devices')} block="settings-devices" scroll><DevList ph={ph} now={now} /></ToolCard>
-        <MoreCard peers={peers} hold={<Hold value={machine('phone.hold')} say={say['phone.hold']} save={save} />} />
+        <Panel id="pair" tab={tab}><PairCard ph={ph} now={now} /></Panel>
+        <Panel id="suggest" tab={tab}><SuggestCard s={sg} /></Panel>
+        <Panel id="devices" tab={tab}><ToolCard title="已配對的手機" count={devs?.length} more={viewHref('devices')} block="settings-devices" scroll><DevList ph={ph} now={now} /></ToolCard></Panel>
+        <Panel id="more" tab={tab}><MoreCard peers={peers} hold={<Hold value={machine('phone.hold')} say={say['phone.hold']} save={save} />} /></Panel>
       </div>
     </div>
   );
