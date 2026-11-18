@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Missing } from '@/components/BlockState';
 import { agentViews, clockText, costByStage, dollars, talkOutline, timelineRows } from '@/lib/detail';
 import { tok } from '@/lib/sessions';
-import type { AgentState, Detail, TalkPage, TalkTurn } from '@/lib/detail';
+import type { AgentState, Detail, TalkItem, TalkPage, TalkTurn } from '@/lib/detail';
 import './SessionTabs.css';
 
 const GRAPHEMES = new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' });
@@ -314,6 +314,22 @@ function TalkTurns({ talk, onMore }: { talk: TalkPage; onMore?(): void }) {
   );
 }
 
+function OutlineItem({ t }: { t: TalkItem }) {
+  if (t.kind === 'sep') {
+    return (
+      <li data-kind="sep" className={SEP}>
+        <Stage name={t.text} /><span className="tabular-nums">{t.time ?? <Missing />}</span>
+      </li>
+    );
+  }
+  return (
+    <li data-kind={t.kind} className={t.kind === 'you' ? YOU : TURN}>
+      <p dir="auto" className={SAID}>{t.kind === 'gate' ? '關卡：' : ''}{t.text}</p>
+      <span className={STAMP}>{t.time ?? <Missing />}</span>
+    </li>
+  );
+}
+
 export function SessionTalk({ detail, talk = null, onMore }: { detail: Detail; now: number; talk?: TalkPage | null; onMore?(): void }) {
   if (talk) return <TalkTurns talk={talk} onMore={onMore} />;
   const items = talkOutline(detail);
@@ -324,20 +340,59 @@ export function SessionTalk({ detail, talk = null, onMore }: { detail: Detail; n
         <p data-state="empty" className="text-sm text-muted-foreground">這個 session 還沒有提示或關卡。</p>
       ) : (
         <ol className={TALK}>
-          {items.map((t) =>
-            t.kind === 'sep' ? (
-              <li key={t.key} data-kind="sep" className={SEP}>
-                <Stage name={t.text} /><span className="tabular-nums">{t.time ?? <Missing />}</span>
-              </li>
-            ) : (
-              <li key={t.key} data-kind={t.kind} className={t.kind === 'you' ? YOU : TURN}>
-                <p dir="auto" className={SAID}>{t.kind === 'gate' ? '關卡：' : ''}{t.text}</p>
-                <span className={STAMP}>{t.time ?? <Missing />}</span>
-              </li>
-            ),
-          )}
+          {items.map((t) => <OutlineItem key={t.key} t={t} />)}
         </ol>
       )}
     </div>
+  );
+}
+
+// 概要的三張卡（mockup-session.html session-cards）：卡框、標題列與「看全部」在 Session.tsx 的 ToolCard，這裡只畫列。
+const LINE = 'flex min-h-6 items-start gap-2 border-t py-2 text-sm first:border-t-0';
+const EMPTY = 'text-sm text-muted-foreground';
+
+export function TimelineRows({ detail, now, max = 30 }: { detail: Detail; now: number; max?: number }) {
+  const rows = timelineRows(detail, now).reverse().slice(0, max);
+  if (!rows.length) return <p data-state="empty" className={EMPTY}>這個 session 還沒有動靜。它跑第一個工具或派出第一個 agent 後，經過會從新到舊列在這裡。</p>;
+  return (
+    <ul className="flex flex-col" aria-label="這個 session 的經過，新的在上">
+      {rows.map((r) => (
+        <li key={r.key} data-kind={r.kind} className={LINE}>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <Mid text={r.text} />
+            <span className="text-xs text-muted-foreground">{[r.stage, r.time].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className="shrink-0 tabular-nums text-muted-foreground">{r.took ?? <Missing />}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TalkRecent({ detail, n = 8 }: { detail: Detail; n?: number }) {
+  const items = talkOutline(detail).slice(-n);
+  if (!items.length) return <p data-state="empty" className={EMPTY}>這個 session 還沒有提示或關卡。</p>;
+  return <ol className={TALK} aria-label="最近的對話，新的在下">{items.map((t) => <OutlineItem key={t.key} t={t} />)}</ol>;
+}
+
+export function DispatchRows({ detail, now, max = 5 }: { detail: Detail; now: number; max?: number }) {
+  const agents = agentViews(detail, now).slice(0, max);
+  if (!agents.length) return <p data-state="empty" className={EMPTY}>這個 session 還沒派出 agent。派出第一個後，誰在跑、跑了多久、花多少會列在這裡。</p>;
+  return (
+    <ul className="flex flex-col" aria-label="派出去的 agent，在跑的在上，再來是新的">
+      {agents.map((a) => (
+        <li key={a.id} data-state={a.state} className={LINE}>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <Mid text={a.label} />
+            <span className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <code className="font-mono">{a.role}</code><Stage name={a.stage} />
+              <span className={STATE_INK[a.state]}>{STATE_LABEL[a.state]}</span>
+              <span className="tabular-nums">{a.took ?? '—'}</span>
+            </span>
+          </span>
+          <span className="shrink-0 tabular-nums">{a.usd ?? <Missing />}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

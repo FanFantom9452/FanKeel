@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { SessionCost, SessionDispatch, SessionTalk, SessionTimeline } from './SessionTabs';
+import { DispatchRows, SessionCost, SessionDispatch, SessionTalk, SessionTimeline, TalkRecent, TimelineRows } from './SessionTabs';
 import { blankDetail } from '@/lib/detail';
 import type { DayRow, Detail, DetailEvent, TalkTurn } from '@/lib/detail';
 
@@ -325,5 +325,39 @@ describe('SessionTalk', () => {
     expect(claude.className).not.toContain('self-end');
     expect(claude.querySelector('[aria-label="沒有資料"]')).not.toBeNull();
     expect(container.textContent).not.toContain('使用者 1 輪');
+  });
+});
+
+describe('overview cards (mockup-session.html session-cards)', () => {
+  const ev = (i: number, kind: 'test' | 'prompt') => ({ t: T0 + i * MIN, kind, text: 'e' + i } as DetailEvent);
+  it('TimelineRows puts the newest event first and stops at max', () => {
+    const { container } = render(<TimelineRows detail={withEvents(Array.from({ length: 40 }, (_, i) => ev(i, 'test')))} now={T0} />);
+    const rows = container.querySelectorAll('li');
+    expect(rows).toHaveLength(30);
+    expect(rows[0].querySelector('.st-mid')!.getAttribute('title')).toBe('e39');
+  });
+  it('TimelineRows with no events says what will appear', () => {
+    const { container } = render(<TimelineRows detail={withEvents([])} now={T0} />);
+    expect(container.querySelector('[data-state="empty"]')!.textContent).toContain('還沒有動靜');
+  });
+  it('TalkRecent keeps the last eight outline items, newest at the bottom', () => {
+    const { container } = render(<TalkRecent detail={withEvents(Array.from({ length: 10 }, (_, i) => ev(i, 'prompt')))} />);
+    const items = container.querySelectorAll('li');
+    expect(items).toHaveLength(8);
+    expect(items[0].textContent).toContain('e2');
+    expect(items[7].textContent).toContain('e9');
+  });
+  it('DispatchRows lists five agents with the running one first', () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({ id: 'a' + i, label: '審 task ' + i, agentType: 'fankeel-reviewer', from: T0 + i * MIN, durMs: 4 * MIN, usd: 0.01 }));
+    const d = { ...blankDetail('s1'), rows, states: { a0: 'running' } } as unknown as Detail;
+    const { container } = render(<DispatchRows detail={d} now={T0 + 10 * MIN} />);
+    const li = container.querySelectorAll('li');
+    expect(li).toHaveLength(5);
+    expect(li[0].getAttribute('data-state')).toBe('running');
+    expect(li[0].textContent).toContain('fankeel-reviewer');
+  });
+  it('DispatchRows with no agent says so', () => {
+    const { container } = render(<DispatchRows detail={blankDetail('s1')} now={T0} />);
+    expect(container.querySelector('[data-state="empty"]')!.textContent).toContain('還沒派出 agent');
   });
 });
