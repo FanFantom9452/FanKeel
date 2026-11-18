@@ -48,7 +48,7 @@
 :is(.m-phone, .m-sheet) .sd-gate-form { gap: 32px; }
 :is(.m-phone, .m-sheet) .sd-q { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
 :is(.m-phone, .m-sheet) .sd-q-legend { padding: 0; margin-block-end: 8px; font-weight: 500; overflow-wrap: anywhere; }
-/* Session.css (same bundle) boxes each .sd-opt with a gap between; here they are one ruled list (mockup-F10:57-59). */
+/* No other sheet declares a base .sd-opt; these are the only option rules, one ruled list with no gap or box (mockup-F10:57-59). */
 :is(.m-phone, .m-sheet) .sd-opts { gap: 0; border-block: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt { display: flex; align-items: flex-start; gap: 16px; padding: 8px; min-block-size: 44px; border: 0; border-radius: 0; cursor: pointer; }
 :is(.m-phone, .m-sheet) .sd-opt + .sd-opt { border-block-start: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt:has(input:checked) { background: var(--muted); border-color: var(--border); }
 :is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }

@@ -590,7 +590,7 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     expect(selectors.length).toBeGreaterThan(40);
     expect(selectors.filter((s) => /^\.sd-/.test(s))).toEqual([]);
   });
-  it('the sheet options are a ruled list, not Session.css boxes', () => {
+  it('the sheet options are a ruled list, not boxed cards', () => {
     const opt = block(':is(.m-phone, .m-sheet) .sd-opt');
     expect(opt).toMatch(/border:\s*0/);
     expect(opt).toMatch(/border-radius:\s*0/);

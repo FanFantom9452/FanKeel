@@ -72,6 +72,16 @@ describe('Session head and route (F2)', () => {
     const steps = stepViews(ROW as never, stageMedians([ROW] as never, ROW as never));
     expect(steps[1]).toMatchObject({ name: 'design', at: 'now', took: 54 * MIN, med: null, over: false });
   });
+  it('stageMedians counts only this project\'s other runs', () => {
+    const run = (id: string, project: string, mins: number) => ({ ...OTHER, id, project, stages: [{ stage: 'design', from: NOW - mins * MIN, to: NOW }] });
+    const med = stageMedians([ROW, run('a', 'fankeel', 10), run('b', 'elsewhere', 100)] as never, ROW as never);
+    expect(med.get('design')).toBe(10 * MIN);
+  });
+  it('stageMedians over an even number of runs is the mean of the middle two', () => {
+    const run = (id: string, mins: number) => ({ ...OTHER, id, stages: [{ stage: 'design', from: NOW - mins * MIN, to: NOW }] });
+    const med = stageMedians([run('a', 70), run('b', 10), run('c', 40), run('d', 20)] as never, ROW as never);
+    expect(med.get('design')).toBe(30 * MIN);
+  });
   it('an id the station does not list says so and points to Sessions', () => {
     render(<Session {...props([], '#/s/deadbeef')} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
@@ -145,6 +155,33 @@ describe('Session stop (F2)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('that session is not running');
     expect(screen.getByRole('dialog')).not.toBeNull();
+  });
+  it('a stop the network never delivers says station serve did not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, o?: RequestInit) => (url === '/station/stop' ? Promise.reject(new TypeError('Failed to fetch')) : net(url, o))));
+    render(<Session {...props([LIVE])} />);
+    fireEvent.click(stopBtn());
+    fireEvent.click(document.querySelector('[data-action="stop-confirm"]')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('station serve 沒有回應');
+    expect(screen.getByRole('dialog')).not.toBeNull();
+  });
+  it('a click inside the card keeps it open; a click outside closes it', () => {
+    render(<Session {...props([LIVE])} />);
+    fireEvent.click(stopBtn());
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    fireEvent.click(document.body);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(stopBtn().getAttribute('aria-expanded')).toBe('false');
+  });
+  it('after a stop focus moves to the title, and the toast closes on its close button', async () => {
+    render(<Session {...props([LIVE])} />);
+    fireEvent.click(stopBtn());
+    fireEvent.click(document.querySelector('[data-action="stop-confirm"]')!);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+    fireEvent.click(document.querySelector('[data-toast-close]')!);
+    expect(document.querySelector('[data-block="toast-stop"]')).toBeNull();
+    expect(head().textContent).toContain('已停止');
   });
 });
 
