@@ -41,6 +41,34 @@ export function Due({ entry, full = false }: { entry: TodoEntry; full?: boolean 
   return <span className={'pp-todo-due' + (entry.due ? ' is-due' : '')}>{entry.due && <Clock aria-hidden="true" />}<span className="tabular-nums">{full ? d : d.slice(5)}</span> 到期</span>;
 }
 
+/** stamp（YYYY-MM-DD 開頭）到今天幾天，用日曆日算；沒有 stamp 是 null。 */
+export function ageOf(stamp: string | undefined, now: number): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(stamp ?? ''));
+  if (!m) return null;
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((d.getTime() - new Date(+m[1], +m[2] - 1, +m[3]).getTime()) / 864e5));
+}
+
+const RANK: Record<string, number> = { blocked: 1, decision: 2, ready: 3, watch: 4 };
+/** 卡裡與清單裡的順序：到期（先到期的在上）→ Blocked（記下最早的在上）→ 待決定 → Ready → Watch。 */
+export function todoOrder(a: TodoEntry, b: TodoEntry): number {
+  const ra = a.due ? 0 : RANK[a.state] ?? 5, rb = b.due ? 0 : RANK[b.state] ?? 5;
+  if (ra !== rb) return ra - rb;
+  if (a.due && b.due) return (a.dueAt ?? 0) - (b.dueAt ?? 0);
+  return String(a.stamp ?? '9999').localeCompare(String(b.stamp ?? '9999'));
+}
+
+/** 一列右端的字與色調：到期是 stop、待決定是 wait，其餘沒有色調。 */
+export function todoTone(x: TodoEntry, now: number): { tone: 'stop' | 'wait' | ''; text: string } {
+  if (x.due && typeof x.dueAt === 'number') return { tone: 'stop', text: dayOf(x.dueAt).slice(5) + ' 到期' };
+  if (x.state === 'blocked') {
+    const a = ageOf(x.stamp, now);
+    return { tone: '', text: 'Blocked ' + (a ? a + ' 天' : '今天起') };
+  }
+  return { tone: x.state === 'decision' ? 'wait' : '', text: SNAME[x.state] ?? x.state };
+}
+
 type Props = { id: string; entry: TodoEntry | null; folder: string | null; closeHref: string; index: number; count: number; onStep(dir: -1 | 1): void; clipboard?: Pick<Clipboard, 'writeText'> };
 
 export function TodoPanel({ id, entry, folder, closeHref, index, count, onStep, clipboard }: Props) {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Due, TodoPanel, type TodoEntry } from './TodoPanel';
+import { Due, TodoPanel, ageOf, todoOrder, todoTone, type TodoEntry } from './TodoPanel';
 import { dayOf } from '@/lib/model.js';
 
 const ENTRY: TodoEntry = {
@@ -107,5 +107,24 @@ describe('TodoPanel', () => {
     expect(container.querySelector('[data-block="todo-panel"]')?.getAttribute('data-state')).toBe('empty');
     expect(container.querySelector('h2')?.textContent).toBe('找不到 gone-1');
     expect(container.querySelector('a[href="#/p/x"]')?.textContent).toBe('回 TODO 清單');
+  });
+});
+
+describe('todo order and tone', () => {
+  const NOW = new Date(2026, 10, 17, 9).getTime();
+  const e = (id: string, state: string, more: Partial<TodoEntry> = {}): TodoEntry => ({ id, state, title: id, ...more });
+  it('todoOrder puts due first (earliest due on top), then Blocked oldest first, then 待決定, Ready, Watch', () => {
+    const list = [e('w', 'watch'), e('r', 'ready'), e('b-new', 'blocked', { stamp: '2026-11-15' }), e('d', 'decision'),
+      e('b-old', 'blocked', { stamp: '2026-10-01' }), e('due-2', 'blocked', { due: true, dueAt: new Date(2026, 10, 16).getTime() }),
+      e('due-1', 'blocked', { due: true, dueAt: new Date(2026, 10, 1).getTime() })];
+    expect([...list].sort(todoOrder).map((x) => x.id)).toEqual(['due-1', 'due-2', 'b-old', 'b-new', 'd', 'r', 'w']);
+  });
+  it('todoTone says the due day, the Blocked age, and marks 待決定', () => {
+    expect(todoTone(e('a', 'blocked', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
+    expect(todoTone(e('b', 'blocked', { stamp: '2026-11-12' }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
+    expect(todoTone(e('c', 'blocked', { stamp: '2026-11-17' }), NOW)).toEqual({ tone: '', text: 'Blocked 今天起' });
+    expect(todoTone(e('d', 'decision'), NOW)).toEqual({ tone: 'wait', text: '待決定' });
+    expect(todoTone(e('r', 'ready'), NOW)).toEqual({ tone: '', text: 'Ready' });
+    expect([ageOf(undefined, NOW), ageOf('2026-10-01', NOW)]).toEqual([null, 47]);
   });
 });
