@@ -823,6 +823,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 - [任務交件聯鎖（11-16）：suite.json 的 task 層每任務跑，起點就紅不准變多，跳過註解分擋與列，complete 沒通過就拒絕](03-decisions/2026-11-16-task-check.md)
 - [交棒中誰的話先算（11-16）：人當下的話 > profile > 交棒預答 > hook 預設，硬停只放行 land.integration: merge 的合併與自證過的清理](03-decisions/2026-11-16-handover-profile-order.md)
 - [station 換成 React（11-17）：`/` 與 `/m` 改服務 v2，舊頁與 Band 退場，取代 11-12 的「舊頁留在 /」](03-decisions/2026-11-17-station-react-cutover.md)
+- [station 重排（11-18）：五項導覽與 PM 首頁「現在」、Pane foot 一列、情境先行擋點](03-decisions/2026-11-18-station-rework.md)
 - [bounded 以上開 worktree、合併後才升版（11-07）：profile worktree bounded，fk/ 分支不先升版，不走 GitHub PR](03-decisions/2026-11-07-worktree-bounded.md)
 - [Station 顯示 token 組成與每輪成本（11-04）：token 數 vs USD 並排、每輪成本與壓縮標記](03-decisions/2026-11-04-token-composition.md)
 - [Skill 文字瘦身（11-05）：主 skill 只留程序與 gate，敘事搬 reference，樣板單一來源](03-decisions/2026-11-05-skill-slim.md)
@@ -1046,6 +1047,7 @@ is corrected by the next one, not by rewriting this.
 | Would swapping the test runtime or framework — Bun, Vitest, Deno, or a Rust-based runner — speed up fankeel's suite m… | [90-agent/judgements/2026-11-17-suite-speed-runtime.md](90-agent/judgements/2026-11-17-suite-speed-runtime.md) — *judged 2026-11-17, fable 5.2* |
 | Brief 103 — Most recent session trouble is AskUserQuestion refusals; if it is only casing, why not a script that capi… | [90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md](90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md) — *judged 2026-11-18, fable 5.2* |
 | 104 — 前後對照：用什麼統計告訴使用者「裝 fankeel 之前 vs 之後」花多少 | [90-agent/judgements/2026-11-18-before-after-cost-stat.md](90-agent/judgements/2026-11-18-before-after-cost-stat.md) — *judged 2026-11-18, fable 5.2* |
+| 105 — 搜尋範圍：fankeel 要不要、用哪條規則限制 agent 一次開太多檔 | [90-agent/judgements/2026-11-18-search-scope.md](90-agent/judgements/2026-11-18-search-scope.md) — *judged 2026-11-18, fable 5.2* |
 
 ## The five scanners
 
