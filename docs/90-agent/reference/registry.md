@@ -729,9 +729,8 @@ kept. The lookup takes `CLAUDE_CODE_ACCOUNT_UUID` first (Claude Desktop sets
 it), then the Desktop store, then the config dir's `.claude.json`
 (`lib/live.js` `currentAccount`). Each 5h/7d reading in
 `.fankeel/build/limits/<session>.jsonl` carries the same account as
-`account`, and `login` beside it when the `.claude.json` sign-in is another
-account (`hooks/pane.ts` `accountsFor`); either is left out when it cannot be
-read.
+`account` (`hooks/pane.ts` `rowAccount`), left out when it cannot be read; no
+`login` is written beside it (entry-7 removed it, nothing read it).
 
 `land` is `{integration, push, at}`, written once by `task.js land` when the
 integration is chosen — `push` is absent unless `--push` or `--no-push` said

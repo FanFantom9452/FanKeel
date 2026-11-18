@@ -7,6 +7,8 @@ last_verified: 2026-11-16
 
 一句話：當前帳號先讀 Desktop 設的 `CLAUDE_CODE_ACCOUNT_UUID`，沒有才讀 `.claude.json`；5h/7d 讀數與 registry 都記下它，跟 CLI 登入帳號不同時另記 `login`；花費頁在重置時間旁顯示 uuid，暱稱一次全站通用。
 
+> 2026-11-18 補記：entry-7（`docs/90-agent/todo/entry-7.md`，選項 b）取代本頁關於 `login` 的三處（一句話、決定第二條、放棄了什麼第二條）。`login` 寫了沒人讀，limits 讀數與 `lib/live.js` sightOf 都已不再寫它；讀數只帶 `account`（`hooks/pane.ts` rowAccount）。下文保留原決定的原文。
+
 來由：分析這週額度用得快不快時，limits 讀數的 `account` 讀自 `.claude.json`。那是這台機器最後一次 CLI 登入，不是 session 真正跑的帳號。所以週四共用帳號和週五自己的帳號混在一起，結論不可靠。設計見 `.fankeel/build/task-20261116T014749/design.md`，計畫見 [account-record plan](../99-archive/2026-11-16-account-record.md)。
 
 ## 決定

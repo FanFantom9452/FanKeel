@@ -1,7 +1,8 @@
 'use strict';
 // entry-7 (docs/90-agent/todo/entry-7.md), option (b): the limits row's `login` and
 // sightOf().login had no reader (lib/quota.js parses `account` alone, registry.touch
-// records `account` alone); both are gone, and the row's account is what it was.
+// records `account` alone). This file asserts the end state once Tasks 1-2 have both
+// landed: neither carries `login`, and the row's account is what it was.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

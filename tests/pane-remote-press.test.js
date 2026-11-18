@@ -1,7 +1,9 @@
 'use strict';
 // design §4 / F10 (task-20261118T051205): the remote chip on the overview's first row
 // (hooks/pane-svg.ts askSvg) is a press — Act { press: 'remote' } runs Claude Code's
-// /remote-control through $.command.run, connected or not, one run at a time.
+// /remote-control through $.command.run, connected or not. A press while one is opening is dropped
+// until that run settles or OPENING_MS (5 s) passes; after the 5 s a press runs again even if the
+// first run never settled, so a run the host never answers cannot lock the chip.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -23,6 +25,7 @@ async function rig(t, run) {
     const ticks = [];
     const runs = [];
     const logs = [];
+    const afters = [];
     const stat = (p) => ({ kind: 'file', size: String(store[p]).length, mtimeMs: 1, isLink: false });
     const $ = {
         plugin: { root: 'F:/plugin', name: 'fankeel' },
@@ -35,7 +38,7 @@ async function rig(t, run) {
             stat: async (p) => { if (!(p in store)) throw new Error('ENOENT ' + p); return stat(p); },
             list: async (dir) => Object.keys(store).filter((p) => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/')).map((p) => ({ name: p.slice(dir.length + 1), ...stat(p) })),
         },
-        clock: { now: async () => Date.now(), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; }, after: () => ({ cancel() {} }) },
+        clock: { now: async () => Date.now(), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; }, after: (ms, fn) => { afters.push({ ms, fn }); return { cancel() {} }; } },
         command: { register: async () => ({}), run: async (c) => { runs.push(c); return run ? run(c, runs) : {}; } },
         ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log: (text) => { logs.push(String(text)); }, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }) },
     };
@@ -56,7 +59,17 @@ async function rig(t, run) {
         }
         return null;
     };
-    return { $, send, chip, runs, logs };
+    // The Svg drawn under the chip's hit layer: where its state's word is.
+    const chipSvg = async () => {
+        const tree = await hooks['ui.render']($, DESK);
+        for (const n of nodes(tree)) {
+            const svg = (n.children || []).find((c) => c && c.tag === 'Svg');
+            const hit = (n.children || []).flatMap((c) => (c && c.children) || []).find((c) => c && c.tag === 'Client');
+            if (svg && hit && hit.props.props.targets.some((x) => /遠端|remote/i.test(x.name))) return svg.props.source;
+        }
+        return null;
+    };
+    return { $, send, chip, chipSvg, runs, logs, afters };
 }
 
 test('the overview draws the remote chip as a target, and a press runs /remote-control once', async (t) => {
@@ -97,4 +110,38 @@ test('a host with no command.run: logged, nothing thrown', async (t) => {
     const c = await chip();
     await send(c);
     assert.ok(logs.some((l) => /Remote Control not opened/.test(l)));
+});
+
+test('the chip says 開啟中… while a run is open; a run that never settles is let go after 5 s and the next press runs', async (t) => {
+    const ends = [];
+    const { send, chip, chipSvg, runs, afters } = await rig(t, () => new Promise((r) => { ends.push(r); }));
+    const c = await chip();
+    assert.doesNotMatch(await chipSvg(), /開啟中…/, 'at rest the chip reads its state');
+    const first = send(c);
+    await flush();
+    assert.equal(runs.length, 1);
+    assert.match(await chipSvg(), /開啟中…/, 'the chip is drawn opening while the run is pending');
+    assert.deepEqual(afters.map((a) => a.ms), [5000]);
+    await send(c);
+    assert.equal(runs.length, 1, 'a press inside the 5 s is dropped');
+    afters[0].fn();
+    assert.doesNotMatch(await chipSvg(), /開啟中…/, 'the 5 s cap clears the chip though the run never settled');
+    const second = send(c);
+    await flush();
+    assert.equal(runs.length, 2, 'after the cap a press runs again');
+    assert.match(await chipSvg(), /開啟中…/);
+    ends[0]({});
+    await first;
+    assert.match(await chipSvg(), /開啟中…/, 'the first run settling late leaves the second press showing');
+    ends[1]({});
+    await second;
+    assert.doesNotMatch(await chipSvg(), /開啟中…/);
+});
+
+test('a refusal is said once, and said again after a run succeeds in between', async (t) => {
+    const { send, chip, runs, logs } = await rig(t, (c, all) => { if (all.length !== 3) throw new Error('turn is waiting'); return {}; });
+    const c = await chip();
+    for (let i = 0; i < 5; i += 1) await send(c);
+    assert.equal(runs.length, 5);
+    assert.equal(logs.filter((l) => /Remote Control not opened/.test(l)).length, 2);
 });
