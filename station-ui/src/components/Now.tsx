@@ -2,13 +2,13 @@
 // 依急迫程度回答三題：有沒有事卡在我身上（關卡 → 撞檔 → 停了）、額度今天夠不夠、任務進度怎樣。
 // 上面四塊 KPI 磚，下面工具卡；卡在你身上最多 5 列，其餘進「看全部」。
 import { useState } from 'react';
-import { CircleAlert, Hourglass, Pause, Trash2 } from 'lucide-react';
-import { BlockState } from '@/components/BlockState';
+import { Activity, CircleAlert, Hourglass, Pause, Trash2, TriangleAlert } from 'lucide-react';
+import { BlockState, Missing } from '@/components/BlockState';
 import { KpiTile, ToolCard } from '@/components/Dash';
 import { heldKey, useHeld } from '@/components/GateDrawer';
 import { Button } from '@/components/ui/button';
 import { postForm } from '@/lib/fetch';
-import { clock, dur, lastOf, ms, usdText } from '@/lib/live';
+import { clock, costOf, dur, lastOf, ms, places, usdText } from '@/lib/live';
 import type { LiveSession } from '@/lib/live';
 import { isWaiting } from '@/lib/model.js';
 import { hrefOf } from '@/lib/route';
@@ -172,6 +172,146 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
   );
 }
 
+export type Progress = { s: NowSession; need: 'wait' | 'run' | 'quiet'; spentMs: number | null; median: number | null; over: boolean };
+const QUIET = 10 * 60e3;
+const FIVE_H = 5 * 3600e3;
+const mid = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b), h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+};
+
+/** 每一站做事時間的中位：頭尾都有計時的停留，扣掉等你的時間（Project.tsx stageMedians 的同一條）。 */
+export function mediansOf(sessions: NowSession[]): Map<string, number> {
+  const by = new Map<string, number[]>();
+  for (const s of sessions) {
+    for (const x of s.stages ?? []) {
+      if (!x || typeof x.from !== 'number' || typeof x.to !== 'number' || !(x.to > x.from)) continue;
+      by.set(x.stage, [...(by.get(x.stage) ?? []), x.to - x.from - Math.min(Math.max(x.waited ?? 0, 0), x.to - x.from)]);
+    }
+  }
+  return new Map([...by].map(([g, xs]) => [g, mid(xs)]));
+}
+
+/** 任務進度：每個沒結束的 session 一列；本站耗時從這一站最後一次開始算；超過中位的排最上面，同類耗時久的在前。 */
+export function progressOf(sessions: NowSession[], now: number): Progress[] {
+  const med = mediansOf(sessions);
+  return sessions.filter((s) => s.state === 'live' || s.state === 'stale' || isWaiting(s)).map((s): Progress => {
+    const cur = [...(s.stages ?? [])].reverse().find((x) => x && x.stage === s.stage);
+    const spentMs = cur && typeof cur.from === 'number' ? Math.max(0, now - cur.from) : null;
+    const median = s.stage ? med.get(s.stage) ?? null : null;
+    const need = isWaiting(s) ? 'wait' : s.state === 'stale' || now - lastOf(s) > QUIET ? 'quiet' : 'run';
+    return { s, need, spentMs, median, over: spentMs !== null && median !== null && spentMs > median };
+  }).sort((a, b) => Number(b.over) - Number(a.over) || (b.spentMs ?? -1) - (a.spentMs ?? -1));
+}
+
+const outText = (q: Quota) =>
+  q.left5 === null ? '沒有 5h 讀數' : q.left5 <= 0 ? '已用完' + (q.reset5 !== null ? '，' + clock(q.reset5) + ' 重設' : '') : q.out5 !== null ? '約 ' + clock(q.out5) + ' 用完' : '重設前用不完';
+
+/** 使用中帳號這個 5h 窗：已用的階梯線，加照最近 1 小時速度推到 100% 的虛線（H2 的 out5）。 */
+function QuotaPlot({ q, now }: { q: Quota; now: number }) {
+  const lastStep = q.steps5[q.steps5.length - 1];
+  if (q.reset5 === null || q.left5 === null || !lastStep) return null;
+  const end = q.reset5, t0 = end - FIVE_H;
+  const x = (t: number) => ((Math.min(Math.max(t, t0), end) - t0) / FIVE_H) * 300;
+  const y = (v: number) => 100 - Math.min(100, Math.max(0, v));
+  const pts = [...q.steps5.flatMap((p) => [[x(p.from), y(p.v)], [x(p.to), y(p.v)]]), [x(now), y(lastStep.v)]];
+  const used = 100 - q.left5;
+  const label = `${q.name} 這個 5 小時窗已用 ${Math.round(used)}%` + (q.out5 !== null ? `，照最近 1 小時的速度約 ${clock(q.out5)} 用到 100%` : '') + `，${clock(end)} 重設`;
+  return (
+    <figure data-plot className="flex flex-col gap-1">
+      <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label={label} className="h-24 w-full text-foreground">
+        <line x1="0" y1="0" x2="300" y2="0" stroke="currentColor" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
+        <polyline data-used points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        {q.out5 !== null && (
+          <line data-proj x1={x(now)} y1={y(used)} x2={x(q.out5)} y2="0" stroke="currentColor" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" className="text-muted-foreground" />
+        )}
+      </svg>
+      <figcaption className="flex justify-between text-xs text-muted-foreground"><span>{clock(t0)}</span><span>{clock(end)} 重設</span></figcaption>
+    </figure>
+  );
+}
+
+function QuotaCard({ qs, use, load, now }: { qs: Quota[]; use: Quota | null; load: PageProps['load']; now: number }) {
+  return (
+    <ToolCard title="額度 5h" count={qs.length} more={hrefOf('spend')} block="now-card-quota">
+      <BlockState load={load} empty={qs.length === 0} emptyText="讀不到額度：還沒有 session 回報 5h 或 7d 的用量。" rows={1}>
+        {use && <QuotaPlot q={use} now={now} />}
+        <table className="w-full text-sm">
+          <caption className="sr-only">各帳號剩下的額度</caption>
+          <thead>
+            <tr><th scope="col" className="text-start">帳號</th><th scope="col" className="text-end">5h 剩</th><th scope="col" className="text-end">7d 剩</th><th scope="col" className="ps-4 text-start">照現在速度</th></tr>
+          </thead>
+          <tbody>
+            {qs.map((q) => (
+              <tr key={q.key} data-low={q.left5 !== null && q.left5 < 20 ? '' : undefined}>
+                <th scope="row" className="text-start font-normal">{q.name}{q.key === use?.key && <span className="ms-2 text-xs text-muted-foreground">使用中</span>}</th>
+                <td className="text-end tabular-nums">{q.left5 === null ? <Missing /> : pctText(q.left5)}</td>
+                <td className="text-end tabular-nums">{q.left7 === null ? <Missing /> : pctText(q.left7)}</td>
+                <td className="ps-4">{outText(q)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </BlockState>
+    </ToolCard>
+  );
+}
+
+const NEED = { wait: { Icon: Pause, word: '等你回答' }, run: { Icon: Activity, word: '在跑' }, quiet: { Icon: Hourglass, word: '10 分以上沒動靜' } } as const;
+
+function ProgressRow({ r }: { r: Progress }) {
+  const { s } = r;
+  const { Icon, word } = NEED[r.need];
+  const p = places(s.route ?? undefined, s.stage, r.need === 'wait');
+  const at = p ? p.findIndex((x) => x === 'cur' || x === 'gate') : -1;
+  const k = costOf(s);
+  return (
+    <tr data-need={r.need} data-over={r.over ? '' : undefined} className="border-b last:border-b-0">
+      <td className="py-2 pe-4">
+        <span className="flex items-center gap-2">
+          <Icon className={'size-4 shrink-0' + (r.need === 'quiet' ? ' text-sd-warn' : '')} aria-hidden="true" /><span className="sr-only">{word}：</span>
+          <a href={hrefOf('session', s.id)} dir="auto" className="min-w-0 break-words hover:underline">{nameOf(s)}</a>
+        </span>
+      </td>
+      <td dir="auto" className="pe-4 text-muted-foreground" title={s.project || undefined}>{s.project || <Missing />}</td>
+      <td className="pe-4">
+        {p && s.route ? (
+          <span className="inline-flex items-center gap-2">
+            <span data-route role="img" className="inline-flex gap-1"
+              aria-label={`第 ${at + 1} 站，共 ${p.length} 站：` + s.route.map((n, i) => n + (p[i] === 'done' ? '（完成）' : i === at ? '（目前）' : '')).join('、')}>
+              {p.map((x, i) => <span key={i} data-at={x === 'done' ? 'done' : i === at ? 'now' : 'todo'} className={'size-2 rounded-full ' + (x === 'todo' ? 'border border-muted-foreground' : 'bg-foreground')} />)}
+            </span>
+            <span>{s.stage}</span><span className="tabular-nums text-muted-foreground">{at + 1}/{p.length}</span>
+          </span>
+        ) : <span className="text-muted-foreground">初始化中，還沒有路線</span>}
+      </td>
+      <td className="pe-4 text-end tabular-nums">
+        {r.over && <><TriangleAlert className="me-1 inline size-4 text-sd-warn" aria-hidden="true" /><span className="sr-only">超過這站的中位，</span></>}
+        <b className="font-medium">{r.spentMs === null ? <Missing /> : dur(r.spentMs)}</b>
+        <span className="text-muted-foreground"> / {r.median === null ? '—' : dur(r.median)}</span>
+      </td>
+      <td className="text-end tabular-nums">{k ? usdText(k.all) : <Missing />}</td>
+    </tr>
+  );
+}
+
+function ProgressCard({ rows, load }: { rows: Progress[]; load: PageProps['load'] }) {
+  return (
+    <ToolCard title="任務進度" count={rows.length} more={hrefOf('sessions')} block="now-card-progress" scroll>
+      <BlockState load={load} empty={rows.length === 0} emptyText="沒有任務在跑。在任何專案打 /fankeel 開一個任務，3 秒內就會出現在這裡。">
+        <table className="w-full text-sm">
+          <caption className="sr-only">每個進行中的任務走到哪一站、本站耗時與花費，全部列出、在卡片裡捲；超過這站中位的排在最上面</caption>
+          <thead>
+            <tr><th scope="col" className="text-start">任務</th><th scope="col" className="text-start">專案</th><th scope="col" className="text-start">路線</th>
+              <th scope="col" className="text-end">本站耗時 / 中位</th><th scope="col" className="text-end">花費</th></tr>
+          </thead>
+          <tbody>{rows.map((r) => <ProgressRow key={r.s.id} r={r} />)}</tbody>
+        </table>
+      </BlockState>
+    </ToolCard>
+  );
+}
+
 export default function Now({ data, load, now, reload, go }: PageProps) {
   const held = useHeld();
   const sessions = (data?.sessions ?? []) as NowSession[];
@@ -185,6 +325,8 @@ export default function Now({ data, load, now, reload, go }: PageProps) {
       <Kpis has={load.hasData} blocked={blocked} use={use} series={series} now={now} />
       <div data-block="now-cards" className="grid gap-6 xl:grid-cols-2">
         <BlockedCard rows={blocked} load={load} nonce={typeof data?.nonce === 'string' ? data.nonce : ''} reload={reload} go={go} />
+        <QuotaCard qs={qs} use={use} load={load} now={now} />
+        <div className="xl:col-span-2"><ProgressCard rows={progressOf(sessions, now)} load={load} /></div>
       </div>
     </div>
   );

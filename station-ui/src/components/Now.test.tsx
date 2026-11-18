@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { postForm } from '@/lib/fetch';
 import { hrefOf, parseRoute } from '@/lib/route';
 import { heldKey, holdGate, releaseGate } from './GateDrawer';
-import Now, { blockedOf, inUseOf, quotaOf } from './Now';
+import Now, { blockedOf, inUseOf, progressOf, quotaOf } from './Now';
 import type { NowSession } from './Now';
 
 vi.mock('@/lib/fetch', () => ({ postForm: vi.fn() }));
@@ -98,5 +98,40 @@ describe('Now — KPI 四磚', () => {
     expect(qs.map((q) => q.left5)).toEqual([null, 62, 92]);
     expect(qs.map((q) => q.name)).toEqual(['帳號 1', '帳號 2', '帳號 3']);
     expect(inUseOf([], qs)!.key).toBe('k1');
+  });
+});
+
+describe('Now — 額度 5h 與任務進度', () => {
+  it('the quota card lists every account, marks the one in use and draws its projection to 100%', () => {
+    const card = block(draw([S({ account: 'k1' })], { quota: QUOTA }).container, 'now-card-quota');
+    expect([...card.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['帳號 1使用中62%35%約 17:40 用完', '帳號 292%71%重設前用不完']);
+    expect(card.querySelector('svg[role="img"]')!.getAttribute('aria-label')).toBe('帳號 1 這個 5 小時窗已用 38%，照最近 1 小時的速度約 17:40 用到 100%，18:00 重設');
+    expect(card.querySelector('[data-proj]')).not.toBeNull();
+  });
+  it('progressOf: medians come from finished stages; a task over its median goes first', () => {
+    const done = { stage: 'build', from: NOW - 1000 * MIN, to: NOW - 990 * MIN, waited: 0 };
+    const rows = progressOf([
+      S({ id: 'r1', stages: [{ stage: 'build', from: NOW - 3 * MIN }] }),
+      S({ id: 'r2', stages: [done, { stage: 'build', from: NOW - 44 * MIN }] }),
+      S({ id: 'q1', stage: 'plan', updated: NOW - 30 * MIN, started: NOW - 40 * MIN }),
+      S({ id: 'w1', gateAt: NOW - MIN }),
+      S({ id: 'd1', state: 'down' }),
+    ], NOW);
+    expect(rows.map((r) => [r.s.id, r.need, r.over])).toEqual([['r2', 'run', true], ['r1', 'run', false], ['q1', 'quiet', false], ['w1', 'wait', false]]);
+    expect(rows[0]).toMatchObject({ spentMs: 44 * MIN, median: 10 * MIN });
+  });
+  it('the progress card lists every task with no cap: route, time against median, cost; a down session is not a task', () => {
+    const list = Array.from({ length: 15 }, (_, i) => S({ id: 'p' + i, task: 't' + i }));
+    const card = block(draw([...list, S({ id: 'gone', state: 'down' })]).container, 'now-card-progress');
+    expect(card.querySelectorAll('tbody tr')).toHaveLength(15);
+    const first = card.querySelector('tbody tr')!;
+    expect(first.querySelector('[data-route]')!.getAttribute('aria-label')).toBe('第 4 站，共 6 站：survey（完成）、design（完成）、plan（完成）、build（目前）、verify、land');
+    expect(first.textContent).toContain('$2.00');
+    expect(first.querySelector('a')!.getAttribute('href')).toBe(hrefOf('session', 'p0'));
+  });
+  it('an over-median row carries the warning, spoken as well as drawn', () => {
+    const done = { stage: 'build', from: NOW - 1000 * MIN, to: NOW - 990 * MIN };
+    const row = block(draw([S({ stages: [done, { stage: 'build', from: NOW - 44 * MIN }] })]).container, 'now-card-progress').querySelector('tr[data-over]')!;
+    expect(row.textContent).toContain('超過這站的中位，44 分 / 10 分');
   });
 });
