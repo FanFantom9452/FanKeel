@@ -139,7 +139,7 @@ function GateCard({ g, now, sent, onOpen, onUndo }: { g: MGate; now: number; sen
         {left <= 0
           ? <span className="m-hold" id={'gx-' + g.id}>hook 已把這題交回終端，要在電腦上答。</span>
           : <span className="m-hold text-muted-foreground">還 <span className="tabular-nums">{leftWords(left)}</span> 可以從手機答</span>}
-        <Button variant="outline" className="m-btn m-open" data-action="open-gate" disabled={left <= 0} aria-describedby={left <= 0 ? 'gx-' + g.id : undefined} aria-label={left > 0 ? '打開關卡：' + g.task : undefined} onClick={onOpen}>打開關卡<ChevronRight aria-hidden="true" /></Button>
+        <Button variant="outline" className="m-btn m-open" data-action="open-gate" aria-disabled={left <= 0 || undefined} aria-describedby={left <= 0 ? 'gx-' + g.id : undefined} aria-label={left > 0 ? '打開關卡：' + g.task : undefined} onClick={() => { if (left > 0) onOpen(); }}>打開關卡<ChevronRight aria-hidden="true" /></Button>
       </div>
     </article>
   );
@@ -253,11 +253,12 @@ const SPENT = (r: Progress) => '本站 ' + (r.spent === null ? '—' : durOf(r.s
 function NowHead({ k, top, has, now, onOpen }: { k: Kpis; top: Progress | null; has: boolean; now: number; onOpen(id: string): void }) {
   const q = k.quota;
   const none = '電腦連上後才有';
+  const unread = has ? '還沒有額度讀數' : none;
   return (
     <div data-block="now-kpi" className="m-kpis" role="group" aria-label="現在的四個數字：等你、5h 額度、7d 額度、今日落地">
       <KpiTile label="等你" value={k.gates + ' 個關卡'} sub={(k.oldest === null ? '沒有在等的' : '最久 ' + durOf(k.oldest)) + (k.stopped ? ' · 另有 ' + k.stopped + ' 個停了' : '')} tone={k.gates ? 'warn' : 'ok'} emphasis={k.gates > 0} />
-      <KpiTile label="5h 額度" value={q?.left5 == null ? '—' : '剩 ' + q.left5 + '%'} sub={has && q ? outWords(q.out5, now) : none} tone={toneOf(q?.left5 ?? null, q?.out5 ?? null)} />
-      <KpiTile label="7d 額度" value={q?.left7 == null ? '—' : '剩 ' + q.left7 + '%'} sub={has && q ? outWords(q.out7, now) : none} tone={toneOf(q?.left7 ?? null, q?.out7 ?? null)} />
+      <KpiTile label="5h 額度" value={q?.left5 == null ? '—' : '剩 ' + q.left5 + '%'} sub={q ? outWords(q.out5, now) : unread} tone={toneOf(q?.left5 ?? null, q?.out5 ?? null)} />
+      <KpiTile label="7d 額度" value={q?.left7 == null ? '—' : '剩 ' + q.left7 + '%'} sub={q ? outWords(q.out7, now) : unread} tone={toneOf(q?.left7 ?? null, q?.out7 ?? null)} />
       <KpiTile label="今日落地" value={k.landed === null ? '—' : k.landed + ' 件'} sub={has ? '每件 ' + (k.each === null ? '—' : usd(k.each)) : none} spark={k.spark} />
       {top && (
         <a data-block="now-overdue" className="m-row m-over" href="#/progress" title={top.task} onClick={(e) => { e.preventDefault(); onOpen(top.id); }}>

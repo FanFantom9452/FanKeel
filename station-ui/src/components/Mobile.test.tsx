@@ -239,7 +239,10 @@ describe('Mobile — F10 手機回 gate', () => {
     mount();
     await screen.findByText('交回終端');
     const open = card().querySelector('[data-action="open-gate"]') as HTMLButtonElement;
-    expect(open.disabled).toBe(true);
+    // aria-disabled, not disabled: a disabled button takes no focus, so a keyboard never reaches the reason it describes.
+    expect([open.disabled, open.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+    fireEvent.click(open);
+    expect(document.querySelector('[data-block="m-gate-sheet"]')).toBeNull();
     expect(document.getElementById(open.getAttribute('aria-describedby')!)!.textContent).toBe('hook 已把這題交回終端，要在電腦上答。');
   });
 
@@ -1169,6 +1172,14 @@ describe('Mobile 現在 — first screen and the three tabs', () => {
     expect(document.querySelector('[data-block="now-card-progress"]')).toBeNull();
     expect(document.querySelector('[data-block="now-overdue"]')).toBeNull();
     expect(document.querySelector('[data-block="now-kpi"]')!.textContent).toMatch(/5h 額度[\s\S]*—[\s\S]*電腦連上後才有/);
+  });
+  it('paired with null quota, the quota tiles say 還沒有額度讀數, not 電腦連上後才有', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    mount(() => {}, { sessions: [] });
+    await inGates().findByText(Q);
+    const kpi = document.querySelector('[data-block="now-kpi"]')!.textContent!;
+    expect(kpi).toMatch(/5h 額度[\s\S]*—[\s\S]*還沒有額度讀數[\s\S]*7d 額度[\s\S]*—[\s\S]*還沒有額度讀數/);
+    expect(kpi).not.toContain('電腦連上後才有');
   });
   it('the tiles sit two by two, the tab bar is three 44px tabs, and the overdue strip spans both columns', () => {
     expect(css).toMatch(/\.m-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
