@@ -25,11 +25,11 @@ reproduce whatever had been put in front of them, with no needle in the prompt t
 find — a third never launched, and a cell that did not run is not a result
 ([reports/2026-09-04-subagent-brief-probe.md](../reports/2026-09-04-subagent-brief-probe.md)).
 
-## The seventeen agents this plugin defines
+## The eighteen agents this plugin defines
 
-Seventeen subagent types are not just described in prose — they are declared as
+Eighteen subagent types are not just described in prose — they are declared as
 `agents` in `.claude-plugin/plugin.json` and shipped as files under `agents/`:
-`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover`, `fankeel-retro`, `fankeel-researcher` and `fankeel-planner`.
+`fankeel-reader`, `fankeel-judge`, `fankeel-reviewer`, `fankeel-verifier`, `fankeel-fixer`, `fankeel-brain`, `fankeel-render-reviewer`, `fankeel-mockup`, `fankeel-slimmer`, `fankeel-init-scout`, `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator`, `fankeel-mover`, `fankeel-retro`, `fankeel-researcher`, `fankeel-planner` and `fankeel-todo-writer`.
 `fankeel-researcher` is the one that reaches the web: `tools: [WebSearch, WebFetch, Read, Write]`, and its one write is the research file it returns the path of.
 Four of them — `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` and `fankeel-retro` — carry `tools: [Read, Grep, Glob, Bash]`; `fankeel-reader` and `fankeel-reviewer` list those four plus `LSP`, the read-only language-server lookup that finds definitions, references and callers across files where a language-server plugin is installed; `fankeel-judge` lists those four plus `Agent`. Edit, Write and
 NotebookEdit are simply absent from every one of those lists, so calling any of them to change
@@ -62,8 +62,8 @@ The return applies only to a session with no active entry at all, one that never
 sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
 [collisions.md](collisions.md)
-carries what that denylist actually matches, not restated here. Fifteen of
-the seventeen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
+carries what that denylist actually matches, not restated here. Sixteen of
+the eighteen agents hold `Bash`; `fankeel-fixer` and `fankeel-researcher` are the two that do not —
 the fixer because it edits the file itself rather than returning something for the
 parent to run a test against, the researcher because the web and its one file are all it needs. `tests/agents.test.js` names every writer as an
 exemption, each with its argument beside it, rather than dropping the assertion.
@@ -85,9 +85,9 @@ the controller still has to run `scripts/task.js` to dispatch, relay a path
 and ask — and, on `build`, `design`, `plan` and `verify`, `scripts/commit.js` — and those run through `Bash`;
 the matcher above, not this one, governs them, and refuses the controller's command only when it writes.
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
-(`hooks/guard.js:250`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
+(`hooks/guard.js:261`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
-reason names both directories (`lib/guard.js:1287`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
+reason names both directories (`lib/guard.js:1428`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends
@@ -113,6 +113,19 @@ only. The mover runs a `git mv`, a merge or a deletion it is given, with `Read`
 and `Bash` and no `Edit` or `Write`. All four record what they read with
 `context.js add` when the prompt names a session id.
 
+`fankeel-todo-writer` files one problem a stage met as a TODO entry the
+moment it is met. A stage report ends with a `found:` block, one `- ` item
+per problem, and `task.js stage` refuses to leave a stage while an item names
+no TODO id (`foundGaps` in `scripts/record.js`); the refusal names this agent.
+A stage agent or the controller sends one writer per problem, with its
+`path:line` and the project root. It lists the open entries with
+`todo.js list`, returns `dup: <id>` when one already says it, and otherwise
+runs `todo.js new` and returns `filed: <id>`; `refused: <why>` is the third
+answer. It carries `tools: [Read, Grep, Glob, Bash]` at `model: sonnet`,
+effort `low`, and its `Bash` runs those two commands and nothing else. It is
+not on `guard.js`'s read-only list (`READ_ONLY_AGENTS` in `lib/guard.js`),
+because `todo.js new` writes the entry file.
+
 Effort for one dispatch is the call's own `effort` parameter. A probe on
 2026-10-15 sent two `fankeel:fankeel-reader` dispatches on opus, one with
 `effort: "high"`: its `agent-*.prefix.json` carried `effortValue: "high"`,
@@ -127,7 +140,7 @@ that day, with the script that wrote them. A transcript written before then
 still names them, and `baseAgent` in `lib/agentfile.js` still reads such a
 name as its base.
 
-Three of the seventeen are dispatched only by a stage agent: `fankeel-mover`,
+Three of the eighteen are dispatched only by a stage agent: `fankeel-mover`,
 `fankeel-mutator` and `fankeel-writer`. They exist because a stage agent
 cannot `Edit`. A stage run in the session does that work itself: audit and
 land move their own files, verify there has no mutation step, and build and
@@ -599,7 +612,7 @@ when what you want is a second opinion on something you have already decided.
 Everything above holds with the profile's `stage.agents` at its default,
 `false` — nothing is controlled (`lib/profile.js:91`, `'stage.agents': { values: ['false', 'true', 'all'], builtin: 'false',`).
 `parseStageAgents` in `lib/profile.js` reads the key as one of four forms:
-`false` controls no stage (`lib/profile.js:232`, `if (s === 'false' || s === '') return { value: [] };`);
+`false` controls no stage (`lib/profile.js:247`, `if (s === 'false' || s === '') return { value: [] };`);
 `true` controls `survey` alone — kept for that one meaning rather than "the
 route's first stage" because every existing doc and the 2026-09-20 A/B
 already mean survey by `true` (`lib/profile.js:248`, `if (s === 'true') return { value: ['survey'] };`);
@@ -613,7 +626,7 @@ empty list is refused with, in the shape every other bad profile value takes
 (`lib/profile.js:256`, `'stage.agents is one of: false, true, all, or a comma-separated list of: '`).
 `controlling()` and `controlFor()` in `lib/stages.js` read that array
 straight off the profile's `values` rather than off a fixed list only that
-file could change (`lib/stages.js:894`, `const raw = values && values['stage.agents'];`),
+file could change (`lib/stages.js:905`, `const raw = values && values['stage.agents'];`),
 so which stages are controlled is a profile answer, not a constant. Put a
 stage on that list and it is run by a stage agent instead of by the session:
 
@@ -928,10 +941,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1427`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1474`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1420`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1467`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 
