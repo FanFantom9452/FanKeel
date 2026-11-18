@@ -184,14 +184,22 @@ export function Shell({ waiting, load, theme, host, onTheme, onPalette, current,
       </div>
       <nav aria-label="分頁" className="sticky bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid grid-cols-5 gap-2">
-          {NAV.map(({ key, label, icon: Icon }) => (
-            <li key={key}>
-              <a href={hrefOf(key)} title={label} aria-current={mark(key === current)} className={TAB}>
-                <Icon className="size-5" aria-hidden="true" />
-                {key === 'now' && n > 0 ? '等你 ' + n : label}
-              </a>
-            </li>
-          ))}
+          {NAV.map(({ key, label, icon: Icon }) => {
+            const count = key === 'now' && n > 0;
+            return (
+              <li key={key}>
+                <a href={hrefOf(key)} title={label} aria-label={count ? '現在：' + n + ' 個關卡等你' : undefined} aria-current={mark(key === current)} className={TAB}>
+                  <Icon className="size-5" aria-hidden="true" />
+                  {count ? (
+                    <span className="inline-flex items-center gap-1">
+                      {label}
+                      <span data-tone="wait" data-count="now-gates" className="inline-flex items-center rounded-sm bg-primary px-2 text-xs font-medium leading-6 tabular-nums text-primary-foreground">{n}</span>
+                    </span>
+                  ) : label}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </div>

@@ -97,10 +97,10 @@ describe('Shell layout', () => {
       expect(has(t, 'min-w-11')).toBe(true);
     }
     expect(has(tools[0]!.parentElement, 'gap-2')).toBe(true);
-    // Under 640px the bell gives way, so the row fits 320px: the phone tab bar carries 等你 N.
+    // Under 640px the bell gives way, so the row fits 320px: the phone 現在 tab carries the count.
     expect(has(tools[2], 'hidden')).toBe(true);
     expect(has(tools[2], 'sm:inline-flex')).toBe(true);
-    expect(screen.getByRole('navigation', { name: '分頁' }).textContent).toContain('等你 2');
+    expect(within(screen.getByRole('navigation', { name: '分頁' })).getByRole('link', { name: '現在：2 個關卡等你' })).toBeTruthy();
   });
   it('from md up the page is one 100dvh frame and only the main column scrolls, the footer at its end', () => {
     draw();
@@ -178,11 +178,28 @@ describe('Shell nav', () => {
     expect([...side().querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['#/', '#/sessions', '#/projects', '#/spend', '#/docs']);
     expect(side().querySelector('details')).toBeNull();
   });
-  it('the phone tab bar is the same five pages, 現在 carrying 等你 N', () => {
+  it('the phone tab bar is the same five pages, 現在 carrying the gate count', () => {
     draw();
     const tabs = screen.getByRole('navigation', { name: '分頁' });
-    expect([...tabs.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['等你 2', 'Sessions', '專案', '花費', '文件']);
+    expect([...tabs.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['現在2', 'Sessions', '專案', '花費', '文件']);
     expect(tabs.querySelector('ul')!.classList.contains('grid-cols-5')).toBe(true);
+  });
+  it('the phone 現在 tab keeps its label and counts the gates in a wait chip after it', () => {
+    draw();
+    const now = within(screen.getByRole('navigation', { name: '分頁' })).getByRole('link', { name: '現在：2 個關卡等你' });
+    expect(now.textContent).not.toContain('等你');
+    const chip = now.querySelector('[data-count="now-gates"]');
+    expect(chip?.textContent).toBe('2');
+    expect(chip?.getAttribute('data-tone')).toBe('wait');
+    expect(chip?.previousSibling?.textContent).toBe('現在');
+    expect(chip?.classList.contains('bg-primary')).toBe(true);
+    expect(chip?.classList.contains('tabular-nums')).toBe(true);
+  });
+  it('with no gate waiting the phone 現在 tab is plain 現在, no chip and no count label', () => {
+    draw({ waiting: [] });
+    const now = within(screen.getByRole('navigation', { name: '分頁' })).getByRole('link', { name: '現在' });
+    expect(now.querySelector('[data-count]')).toBeNull();
+    expect(now.hasAttribute('aria-label')).toBe(false);
   });
   it('every link in the shell is a #/ hash that parseRoute reads to one of the eight pages', () => {
     draw();
