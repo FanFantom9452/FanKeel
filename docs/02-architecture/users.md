@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-18
-source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json
+source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts
 ---
 
 # Users
@@ -17,6 +17,8 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
   Overview asks does this session need me now, and agents asks who is running, for how long, who sent whom.
   Shell asks which background commands still run and how they ended, and tasks asks what is left on the plan.
   Notes asks what was written down, and spend asks where the money went.
+  On the spend tab the money is a ring split by kind; pressing a kind dims the others and lists that kind's agents under the ring.
+  Each shows its $ and share, largest first, and the ×, Esc or a second press on the kind closes the list.
   The pills carry their counts and never truncate.
   Since 2026-11-17 it is the mod's only drawing.
   The two rows above the prompt (the Band) are no longer drawn.
@@ -25,9 +27,15 @@ fankeel keeps long Claude Code tasks on a route of stages; its front end is the 
   Next is the task with its route as a station timeline, then ctx / 5h / 7d, the counts and the spend.
   Every overview block but the clash carries a › and opens its tab; the gate opens the station's gate page (`#/s/<id>/gate`).
   The agents tab folds each agent's own agents away at its chevron and marks one quiet past ten minutes as stalled.
-  The foot is one status bar.
-  It holds the model with its effort and the Remote Control chip (已連線 / 未連線 / 不明 where the session file cannot be read).
-  It also holds the version, and the station and language buttons.
+  The overview's TODO block comes right after the summary rows: a ring split by state with the total in it, drawn whether or not the station runs.
+  With the station up each state's row opens the station's TODO group.
+  With it off the rows are plain, and one dim line says 開監控站後，點一類看清單.
+  The foot is a status bar two rows high.
+  Its first row holds 模型 with the model, 思考 with the effort as a five-step bar, and 遠端, the Remote Control chip.
+  The chip is a dot when connected, a hollow ring when not, and a dashed ring where the session file cannot be read; the version sits at the row's right end.
+  Its second row holds the station button, 監控站, or a dashed slot saying 監控站沒開 · 輸入 /fankeel when no station runs.
+  The language button, EN, sits beside it.
+  Short of width the labels drop before the values, and a model name too long is cut in its middle.
   Remote Control and the mobile app draw no mod (`PLACES` in `hooks/pane.ts`); there the phone page `/m` shows the same overview fields.
 
 ## Roles
