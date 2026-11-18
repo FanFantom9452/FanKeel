@@ -139,7 +139,7 @@ test('a fan-out brain with dispatch.workflow on is told a fresh dispatch brings 
 
 test('a build group brain is told the same beside its workflow script line', () => {
     const text = brief('build', {}, 2);
-    assert.ok(text.includes('  - workflow script: a `groups` row of three or more goes as one Workflow (`## On a build stage`). A prompt ending `Workflow returned: read <file>`: Read it.'), text);
+    assert.ok(text.includes('  - workflow script: a `groups` row of three or more goes as one Workflow (`## On a build stage`). A prompt ending `Workflow returned: read <file>` is that message: Read it.'), text);
     assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'build brief is ' + sizeAtReference(text));
 });
 
