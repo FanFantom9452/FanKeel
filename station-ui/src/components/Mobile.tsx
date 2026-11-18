@@ -1,10 +1,11 @@
-// station-ui/src/components/Mobile.tsx — /m 手機頁（mockup-F10.html，412px）：等你卡片與回答 sheet、總覽、輸入框、
-// 開著的 session、配對與底部四個分頁。清單每 5 秒讀 /station/mobile.json（lib/mobile.js mobileModel），選中的 session
-// 每 2 秒讀 /station/phone.json；手機上不讀 station-data.js（scripts/station.js:1071），所以 props.data 只在電腦本機
-// 開 /m 時才補上撞檔、下一步、model、花費與版本。回答走 answer.js 的 sendHeld。
+// station-ui/src/components/Mobile.tsx — /m 手機頁（mockup.html screen-phone，412px）：「現在」首屏是 KPI 磚、最逾時一列與
+// 卡你｜額度｜進度三個分頁；等你卡片與回答 sheet、總覽、輸入框、停止、配對與底部四個分頁。清單每 5 秒讀 /station/mobile.json，
+// 選中的 session 每 2 秒讀 /station/phone.json；props.data 是 App 讀的 station-data.js，配對過的手機也讀得到（lib/remote.js
+// policy 'device'），沒配對時是 null，磚上畫「—」。回答走 answer.js 的 sendHeld。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Bot, Check, ChevronRight, CircleAlert, CircleCheck, CircleStop, CirclePause, FileText, Flag, House, Moon, QrCode, Smartphone, SquareTerminal, Sun, X } from 'lucide-react';
+import { Bot, Check, ChevronRight, CircleAlert, CircleCheck, CircleStop, CirclePause, FileText, Flag, House, Moon, QrCode, Smartphone, SquareTerminal, Sun, TriangleAlert, X } from 'lucide-react';
+import { KpiTile } from '@/components/Dash';
 import { Composer, ScanQr } from '@/components/MobileMedia';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -79,8 +80,14 @@ export function answersOf(qs: MQuestion[], picks: Record<number, string[]>, own:
 export const stateOf = (r: MRow) => (r.gate || r.state === 'gate' ? 'gate' : r.state === 'idle' ? 'idle' : 'run');
 export const tabOf = (hash: string): Tab => (hash === '#/ask' ? 'ask' : hash === '#/rc' ? 'rc' : hash === '#/done' ? 'done' : 'home');
 const TABS: { key: Tab; label: string; href: string; Icon: typeof House }[] = [
-  { key: 'home', label: '首頁', href: '#/', Icon: House }, { key: 'ask', label: '等你', href: '#/ask', Icon: CirclePause },
+  { key: 'home', label: '現在', href: '#/', Icon: House }, { key: 'ask', label: '等你', href: '#/ask', Icon: CirclePause },
   { key: 'rc', label: '遠端', href: '#/rc', Icon: Smartphone }, { key: 'done', label: '完成', href: '#/done', Icon: CircleCheck },
+];
+export type Panel = 'blocked' | 'quota' | 'progress';
+/** 「現在」的分頁記在 hash：#/quota、#/progress；其餘（含 #/）是卡你。tabOf 把這兩個都讀成 home。 */
+export const panelOf = (hash: string): Panel => (hash === '#/quota' ? 'quota' : hash === '#/progress' ? 'progress' : 'blocked');
+const PANELS: { key: Panel; label: string; href: string }[] = [
+  { key: 'blocked', label: '卡你', href: '#/' }, { key: 'quota', label: '額度', href: '#/quota' }, { key: 'progress', label: '進度', href: '#/progress' },
 ];
 const STATE_WORD = { gate: '等你', run: '在跑', idle: '停下來' };
 
@@ -210,7 +217,7 @@ function Gates({ poll, rows, now, cards, onOpen, onUndo }: { poll: Poll<MobileMo
       <div className="m-sec-head"><h2 id="m-gates-h" className="sd-h2">等你</h2>{poll.data && <span className="text-muted-foreground tabular-nums">{cards.filter((c) => !c.s).length} 個關卡</span>}</div>
       <ReadProblem poll={poll} />
       {poll.loading && <p className="sd-p text-muted-foreground">讀取中…</p>}
-      {poll.data && cards.length === 0 && <><p className="sd-p">沒有在等你答的關卡。</p><p className="sd-p text-muted-foreground">有 session 停在 gate 時，卡片會排在這裡，下面的「等你」分頁也會掛數字。</p>{rows > 0 && <a className="sd-link" href="#m-sessions-h">看 {rows} 個開著的 session</a>}</>}
+      {poll.data && cards.length === 0 && <><p className="sd-p">沒有在等你答的關卡。</p><p className="sd-p text-muted-foreground">有 session 停在 gate 時，卡片會排在這裡，下面的「等你」分頁也會掛數字。</p>{rows > 0 && <a className="sd-link" href="#/progress">看 {rows} 個開著的 session</a>}</>}
       {cards.length > 0 && <div className="m-cards">{shown.map(({ g, s }) => <GateCard key={g.id} g={g} now={now} sent={s} onOpen={() => onOpen(g.id)} onUndo={() => onUndo(g.id)} />)}
         {(hidden > 0 || (all && cards.length > FIRST_CARDS)) && <Button variant="outline" className="m-btn m-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '再顯示 ' + hidden + ' 張'}</Button>}</div>}
     </section>
@@ -235,6 +242,82 @@ function Sessions({ poll, rows, selected, now, onPick }: { poll: Poll<MobileMode
         })}
       </ul>
       {rows.length > MAX && <Button variant="outline" className="m-btn" data-action="all-sessions" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '只看前 ' + MAX + ' 個' : '再顯示 ' + (rows.length - MAX) + ' 個'}</Button>}
+    </section>
+  );
+}
+
+const toneOf = (left: number | null, out: number | null) => (left === null ? undefined : left <= 10 ? 'bad' : out !== null ? 'warn' : 'ok');
+const ROUTE_POS = (r: Progress) => r.stage + ' ' + (r.route.indexOf(r.stage) + 1) + '/' + r.route.length;
+const SPENT = (r: Progress) => '本站 ' + (r.spent === null ? '—' : durOf(r.spent)) + ' / 中位 ' + (r.median === null ? '—' : durOf(r.median));
+/** 首屏：四塊磚兩欄兩列，加最逾時的一個任務（沒有逾時的就是本站最久的那個，不帶 ⚠）；點它切到進度並選它。 */
+function NowHead({ k, top, has, now, onOpen }: { k: Kpis; top: Progress | null; has: boolean; now: number; onOpen(id: string): void }) {
+  const q = k.quota;
+  const none = '電腦連上後才有';
+  return (
+    <div data-block="now-kpi" className="m-kpis" role="group" aria-label="現在的四個數字：等你、5h 額度、7d 額度、今日落地">
+      <KpiTile label="等你" value={k.gates + ' 個關卡'} sub={(k.oldest === null ? '沒有在等的' : '最久 ' + durOf(k.oldest)) + (k.stopped ? ' · 另有 ' + k.stopped + ' 個停了' : '')} tone={k.gates ? 'warn' : 'ok'} emphasis={k.gates > 0} />
+      <KpiTile label="5h 額度" value={q?.left5 == null ? '—' : '剩 ' + q.left5 + '%'} sub={has && q ? outWords(q.out5, now) : none} tone={toneOf(q?.left5 ?? null, q?.out5 ?? null)} />
+      <KpiTile label="7d 額度" value={q?.left7 == null ? '—' : '剩 ' + q.left7 + '%'} sub={has && q ? outWords(q.out7, now) : none} tone={toneOf(q?.left7 ?? null, q?.out7 ?? null)} />
+      <KpiTile label="今日落地" value={k.landed === null ? '—' : k.landed + ' 件'} sub={has ? '每件 ' + (k.each === null ? '—' : usd(k.each)) : none} spark={k.spark} />
+      {top && (
+        <a data-block="now-overdue" className="m-row m-over" href="#/progress" title={top.task} onClick={(e) => { e.preventDefault(); onOpen(top.id); }}>
+          <span className="m-over-l">{top.over && <TriangleAlert aria-hidden="true" />}{top.over ? '最逾時' : '本站最久'}{top.over && <span className="sr-only">：本站比中位久</span>}</span>
+          <span className="m-row-name" dir="auto">{top.task || '未命名的任務'}</span>
+          <span className="m-row-2 tabular-nums"><span className="sd-stage">{ROUTE_POS(top)}</span> · {SPENT(top)}</span>
+        </a>
+      )}
+    </div>
+  );
+}
+function NowTabs({ panel, counts, onPick }: { panel: Panel; counts: Record<Panel, number>; onPick(p: Panel, focus: boolean): void }) {
+  const keys: Record<string, (i: number) => number> = { ArrowRight: (i) => (i + 1) % PANELS.length, ArrowLeft: (i) => (i - 1 + PANELS.length) % PANELS.length, Home: () => 0, End: () => PANELS.length - 1 };
+  return (
+    <div data-block="now-tabs" className="m-seg" role="tablist" aria-label="現在的三張卡">
+      {PANELS.map((p, i) => (
+        <button key={p.key} type="button" role="tab" id={'m-tab-' + p.key} className="m-seg-tab" aria-controls={'m-panel-' + p.key} aria-selected={panel === p.key} tabIndex={panel === p.key ? 0 : -1}
+          onClick={() => onPick(p.key, false)} onKeyDown={(e) => { const to = keys[e.key]; if (!to) return; e.preventDefault(); onPick(PANELS[to(i)].key, true); }}>
+          {p.label}{counts[p.key] > 0 && <span className="m-seg-n tabular-nums">{counts[p.key]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+/** 卡你的後兩類：撞檔，再來停了沒收（清掉在 Sessions 頁，F3）。關卡在它上面的 Gates。 */
+function Blocked({ clashes, stale }: { clashes: { file: string; tasks: string[] }[]; stale: { count: number; last: string | null } }) {
+  if (!clashes.length && !stale.count) return null;
+  return (
+    <section data-block="now-card-blocked" className="m-sec" aria-labelledby="m-blocked-h">
+      <div className="m-sec-head"><h2 id="m-blocked-h" className="sd-h2">撞檔與停了</h2><span className="text-muted-foreground tabular-nums">{clashes.length + (stale.count ? 1 : 0)} 件</span></div>
+      <ul className="m-rows">
+        {clashes.map((c) => <li key={c.file} className="m-row" data-kind="clash"><span className="m-row-1"><Flag className="m-bad-ink m-over-i" aria-hidden="true" /><code className="m-row-name sd-code" title={c.file}>{c.file}</code></span><span className="m-row-2" dir="auto">{c.tasks.join('、')} 都在改</span></li>)}
+        {stale.count > 0 && <li className="m-row" data-kind="stop"><span className="m-row-1"><span className="m-row-name">{stale.count} 個 session 停了沒收</span></span><span className="m-row-2">最久的 {stale.last ?? '—'} · <a className="sd-link" href="/?full=1#/sessions">到 Sessions 清掉</a></span></li>}
+      </ul>
+    </section>
+  );
+}
+function QuotaCard({ rows, has, now }: { rows: Left[]; has: boolean; now: number }) {
+  return (
+    <section data-block="now-card-quota" className="m-sec" aria-labelledby="m-quota-h">
+      <div className="m-sec-head"><h2 id="m-quota-h" className="sd-h2">額度</h2><span className="text-muted-foreground tabular-nums">{rows.length} 個帳號</span></div>
+      {!rows.length && <p className="sd-p text-muted-foreground">{has ? '還沒有額度讀數：電腦上的 session 跑過一輪就有。' : '手機讀不到額度：配對好這支手機才看得到。'}</p>}
+      <ul className="m-rows">{rows.map((r) => (
+        <li key={r.key} className="m-row" data-account={r.key}>
+          <span className="m-row-1"><span className="m-row-name">{r.name}</span>{r.inUse && <span className="m-state" data-state="run">使用中</span>}</span>
+          <span className="m-row-2 tabular-nums">5h 剩 {r.left5 ?? '—'}% · 7d 剩 {r.left7 ?? '—'}% · {outWords(r.out5, now)}</span>
+        </li>))}</ul>
+      {has && <a className="sd-link" href="/?full=1#/spend">到花費看各帳號</a>}
+    </section>
+  );
+}
+function ProgressCard({ rows, selected, onPick }: { rows: Progress[]; selected: string | null; onPick(id: string): void }) {
+  return (
+    <section data-block="now-card-progress" className="m-sec" aria-labelledby="m-progress-h">
+      <div className="m-sec-head"><h2 id="m-progress-h" className="sd-h2">任務進度</h2><span className="text-muted-foreground tabular-nums">{rows.length} 個任務</span></div>
+      <ul className="m-rows">{rows.map((r) => (
+        <li key={r.id}><button type="button" className="m-row" data-action="show-overview" data-over={r.over ? '' : undefined} aria-current={r.id === selected ? 'true' : undefined} onClick={() => onPick(r.id)}>
+          <span className="m-row-1">{r.over && <><TriangleAlert className="m-over-i" aria-hidden="true" /><span className="sr-only">本站比中位久：</span></>}<span className="m-row-name" dir="auto" title={r.task}>{r.task || '未命名的任務'}</span><span className="m-state" data-state={r.wait ? 'gate' : 'run'}>{r.wait ? '等你' : '在跑'}</span></span>
+          <span className="m-row-2 tabular-nums"><span className="sd-stage">{ROUTE_POS(r)}</span> · {SPENT(r)} · {usd(r.usd) ?? '—'}</span>
+        </button></li>))}</ul>
     </section>
   );
 }
@@ -564,7 +647,18 @@ function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): vo
 export function Mobile({ data, now, reload }: { data: StationData | null; load: Load; now: number; reload(): void }): ReactNode {
   const list = usePoll<MobileModel>('/station/mobile.json', 5000);
   const [tab, setTab] = useState<Tab>(() => tabOf(window.location.hash));
-  useEffect(() => { const on = () => setTab(tabOf(window.location.hash)); window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on); }, []);
+  const [panel, setPanel] = useState<Panel>(() => panelOf(window.location.hash));
+  useEffect(() => {
+    const on = () => { setTab(tabOf(window.location.hash)); setPanel(panelOf(window.location.hash)); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  // 分頁鈕換分頁不走 hashchange：replaceState 改網址，焦點跟著方向鍵走（mockup.html pickTab）。
+  const pickPanel = (p: Panel, focus: boolean) => {
+    setPanel(p);
+    history.replaceState(null, '', PANELS.find((x) => x.key === p)!.href);
+    if (focus) document.getElementById('m-tab-' + p)?.focus();
+  };
   const [sheet, setSheet] = useState<{ id: string; error: string | null } | null>(null);
   const [sent, setSent] = useState<Record<string, SentState>>({});
   const [picked, setPicked] = useState<string | null>(null);
@@ -587,6 +681,12 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
   const sentOf = (g: MGate) => (sent[g.id]?.g.since === g.since ? sent[g.id] : undefined);
   const cards: Card[] = [...gates.map((g) => ({ g, s: sentOf(g) })), ...Object.values(sent).filter((s) => !gates.some((g) => g.id === s.g.id)).map((s) => ({ g: s.g, s }))];
   const waiting = cards.filter((c) => !c.s).length;
+  const progress = progressOf(data, now);
+  const accounts = quotaLeft(data, now);
+  const kpis = kpisOf(data, cards.filter((c) => !c.s).map((c) => c.g), now);
+  const clashes = clashesOf(data);
+  const stale: { count: number; last: string | null } = data ? stoppedOf(data.sessions, now) : { count: 0, last: null };
+  const openTask = (id: string) => { setPicked(id); pickPanel('progress', false); };
   const sel = rows.find((r) => r.id === selected) ?? null;
   const phone = usePoll<MPhone>(tab === 'home' && sel ?'/station/phone.json?id=' + encodeURIComponent(sel.id) : null, 2000);
   const extras = (data?.sessions ?? []) as unknown as Extra[];
@@ -656,25 +756,35 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
           <Button variant="ghost" className="m-icon-btn" data-action="theme" aria-label="切換深淺色" onClick={() => document.documentElement.classList.toggle('dark')}><Sun className="m-theme-light" aria-hidden="true" /><Moon className="m-theme-dark" aria-hidden="true" /></Button>
         </header>
         <main className="m-main">
-          {(tab === 'home' || tab === 'ask') && <Gates poll={list} rows={rows.length} now={now} cards={cards} onOpen={openGate} onUndo={undo} />}
+          {tab === 'home' && <NowHead k={kpis} top={progress[0] ?? null} has={data !== null} now={now} onOpen={openTask} />}
           {tab === 'home' && (unpaired || pairOk) && <Pair auto={pairCode} onSpent={() => setPairCode(null)} onPaired={paired} />}
-          {tab === 'home' && <Overview list={list} row={sel} gate={selGate} phone={phone} extra={extra} all={extras} now={now} sent={selSent} />}
-          {tab === 'home' && sel && (
-            <section data-block="m-composer" className="m-sec" aria-label="給 Claude 的下一句">
-              {/* Composer keeps its own draft and photos, so a new session gets a new one. It empties them only once onSend
-                  resolves true, so a refused send leaves the words in the box and the reason is shown under it. */}
-              {(sel.state === 'running' || sel.state === 'background') && phone.data && !phone.data.attached && (
-                <div className="m-att">
-                  <Button variant="outline" className="m-btn" data-action="attach" onClick={() => void attach(sel)}><Smartphone aria-hidden="true" />接上這個 session</Button>
-                  <p className="sd-p text-muted-foreground">{sel.state === 'background' ? '背景跑完、Claude 接著做完那一回合時，改由手機接手。' : '下一回合結束時改由手機接手，電腦會顯示它在手機上。'}</p>
-                </div>
-              )}
-              <Composer key={sel.id} sessionId={sel.id} root={sel.root} nonce={data?.nonce} onSend={(text) => say(sel, text)} />
-              {said?.id === sel.id && <p className="m-field-err m-say-err" role="alert">{said.why}</p>}
-            </section>
-          )}
-          {tab === 'home' && sel && <Stop row={sel} nonce={data?.nonce} onStopped={() => { list.retry(); reload(); }} />}
-          {tab === 'home' && <Sessions poll={list} rows={rows} selected={selected} now={now} onPick={setPicked} />}
+          {tab === 'home' && <NowTabs panel={panel} counts={{ blocked: waiting + clashes.length + (stale.count ? 1 : 0), quota: 0, progress: progress.length || rows.length }} onPick={pickPanel} />}
+          {tab === 'home' && PANELS.map((p) => (
+            <div key={p.key} role="tabpanel" id={'m-panel-' + p.key} aria-labelledby={'m-tab-' + p.key} className="m-panel" hidden={p.key !== panel}>
+              {p.key === panel && p.key === 'blocked' && <><Gates poll={list} rows={rows.length} now={now} cards={cards} onOpen={openGate} onUndo={undo} /><Blocked clashes={clashes} stale={stale} /></>}
+              {p.key === panel && p.key === 'quota' && <QuotaCard rows={accounts} has={data !== null} now={now} />}
+              {p.key === panel && p.key === 'progress' && <>
+                {progress.length ? <ProgressCard rows={progress} selected={selected} onPick={setPicked} /> : <Sessions poll={list} rows={rows} selected={selected} now={now} onPick={setPicked} />}
+                <Overview list={list} row={sel} gate={selGate} phone={phone} extra={extra} all={extras} now={now} sent={selSent} />
+                {sel && (
+                  <section data-block="m-composer" className="m-sec" aria-label="給 Claude 的下一句">
+                    {/* Composer keeps its own draft and photos, so a new session gets a new one. It empties them only once onSend
+                        resolves true, so a refused send leaves the words in the box and the reason is shown under it. */}
+                    {(sel.state === 'running' || sel.state === 'background') && phone.data && !phone.data.attached && (
+                      <div className="m-att">
+                        <Button variant="outline" className="m-btn" data-action="attach" onClick={() => void attach(sel)}><Smartphone aria-hidden="true" />接上這個 session</Button>
+                        <p className="sd-p text-muted-foreground">{sel.state === 'background' ? '背景跑完、Claude 接著做完那一回合時，改由手機接手。' : '下一回合結束時改由手機接手，電腦會顯示它在手機上。'}</p>
+                      </div>
+                    )}
+                    <Composer key={sel.id} sessionId={sel.id} root={sel.root} nonce={data?.nonce} onSend={(text) => say(sel, text)} />
+                    {said?.id === sel.id && <p className="m-field-err m-say-err" role="alert">{said.why}</p>}
+                  </section>
+                )}
+                {sel && <Stop row={sel} nonce={data?.nonce} onStopped={() => { list.retry(); reload(); }} />}
+              </>}
+            </div>
+          ))}
+          {tab === 'ask' && <Gates poll={list} rows={rows.length} now={now} cards={cards} onOpen={openGate} onUndo={undo} />}
           {tab === 'rc' && <><RcList poll={list} /><Pair auto={null} onPaired={paired} /></>}
           {tab === 'done' && <DoneList poll={list} />}
         </main>

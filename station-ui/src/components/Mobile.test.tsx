@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { HOLD_MS } from '@/lib/answer.js';
 import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, tabOf } from './Mobile';
+import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, panelOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, tabOf } from './Mobile';
 
 // K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
 vi.mock('@/components/MobileMedia', async () => {
@@ -393,9 +393,10 @@ describe('Mobile — F10 手機回 gate', () => {
 });
 
 describe('Mobile — list, errors, tabs', () => {
-  it('lists open sessions, picks one for the overview, and folds past eight', async () => {
+  it('lists open sessions under 進度, picks one for the overview, and folds past eight', async () => {
     const many = Array.from({ length: 9 }, (_, i) => row('s' + i, '第 ' + i + ' 個', i === 0 ? 'idle' : 'running'));
     stub({ '/station/mobile.json': json(model({ gates: [], tasks: many })) });
+    window.location.hash = '#/progress';
     mount();
     await inSessions().findByText('第 0 個');
     expect(document.querySelectorAll('[data-action="show-overview"]')).toHaveLength(8);
@@ -405,8 +406,9 @@ describe('Mobile — list, errors, tabs', () => {
     fireEvent.click(screen.getByRole('button', { name: '再顯示 1 個' }));
     expect(document.querySelectorAll('[data-action="show-overview"]')).toHaveLength(9);
     expect(screen.getByRole('button', { name: '只看前 8 個' }).getAttribute('aria-expanded')).toBe('true');
+    await hash('#/');
     expect(screen.getByText('沒有在等你答的關卡。')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '看 9 個開著的 session' }).getAttribute('href')).toBe('#m-sessions-h');
+    expect(screen.getByRole('link', { name: '看 9 個開著的 session' }).getAttribute('href')).toBe('#/progress');
   });
   it('with 11 waiting gates only 3 cards show; 再顯示 8 張 opens the rest and 收起 folds them again', async () => {
     const gates = Array.from({ length: 11 }, (_, i) => ({ ...GATE, id: 'g' + i, task: '關卡' + i }));
@@ -431,6 +433,7 @@ describe('Mobile — list, errors, tabs', () => {
   });
   it('the session at the gate is picked first; stopped sessions with a gate come first and read 等你', async () => {
     stub({ '/station/mobile.json': json(model({ gates: [GATE, { ...GATE, id: 'st1', task: '停著等你' }], stopped: [row('st1', '停著等你', 'gate', { gate: true })] })) });
+    window.location.hash = '#/progress';
     mount();
     await screen.findAllByText(Q);
     const names = [...document.querySelectorAll('[data-action="show-overview"] .m-row-name')].map((n) => n.textContent);
@@ -445,9 +448,10 @@ describe('Mobile — list, errors, tabs', () => {
     stub({ '/station/mobile.json': json(model({ gates: [], tasks: [] })) });
     mount();
     await screen.findByText('沒有在等你答的關卡。');
-    expect(screen.getByText(/^電腦上沒有開著的 session。/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /個開著的 session/ })).toBeNull();
     expect(screen.getByRole('link', { name: '等你' }).querySelector('.m-tab-n')).toBeNull();
+    await hash('#/progress');
+    expect(screen.getByText(/^電腦上沒有開著的 session。/)).toBeTruthy();
   });
   it('while the first read is out: busy, and no section claims to be empty', async () => {
     stub({ '/station/mobile.json': () => new Promise<Response>(() => {}) });
@@ -455,10 +459,11 @@ describe('Mobile — list, errors, tabs', () => {
     const gates = document.querySelector('[data-block="m-gates"]')!;
     expect(gates.getAttribute('aria-busy')).toBe('true');
     expect(gates.textContent).toContain('讀取中…');
+    expect(screen.queryByText('沒有在等你答的關卡。')).toBeNull();
+    await hash('#/progress');
     const sessions = document.querySelector('[data-block="m-sessions"]')!;
     expect(sessions.getAttribute('aria-busy')).toBe('true');
     expect(sessions.textContent).not.toContain('沒有開著的 session');
-    expect(screen.queryByText('沒有在等你答的關卡。')).toBeNull();
   });
   it('a 500 says when the computer last answered; a 401 says to pair', async () => {
     stub({ '/station/mobile.json': text('boom', 500) });
@@ -538,7 +543,7 @@ describe('Mobile — list, errors, tabs', () => {
     stub({ '/station/mobile.json': json(model({ rc: { live: [{ id: 'r1', task: '連著的', name: '', machine: 'sh-pro6000' }], ended: [{ id: 'r2', task: '', name: '舊的', machine: 'sh-pro6000' }] } })) });
     mount();
     await inGates().findByText(Q);
-    expect(screen.getByRole('link', { name: '首頁' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: '現在' }).getAttribute('aria-current')).toBe('page');
     await hash('#/ask');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('等你');
     expect(screen.getByRole('link', { name: '等你：1 個關卡' }).getAttribute('aria-current')).toBe('page');
@@ -547,8 +552,8 @@ describe('Mobile — list, errors, tabs', () => {
     const rc = document.querySelector('[data-block="m-rc"]')!;
     expect(rc.textContent).toMatch(/連著的[\s\S]*連著[\s\S]*舊的[\s\S]*已結束/);
     expect(document.querySelector('[data-block="m-gates"]')).toBeNull();
-    await hash('#/');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('首頁');
+    await hash('#/progress');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('現在');
     expect(document.querySelector('[data-block="m-sessions"]')).not.toBeNull();
   });
   it('theme toggles the dark class', async () => {
@@ -619,10 +624,10 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     const frame = document.querySelector('.m-frame > [data-block="m-phone"].m-phone')!;
     expect(frame).not.toBeNull();
     expect(sheet()!.classList.contains('m-sheet')).toBe(true);
-    const tap = ['m-btn', 'm-icon-btn', 'm-send', 'm-row', 'm-tab', 'sd-link', 'sd-opt', 'm-own', 'm-fold-h'];
+    const tap = ['m-btn', 'm-icon-btn', 'm-send', 'm-row', 'm-tab', 'sd-link', 'sd-opt', 'm-own', 'm-fold-h', 'm-seg-tab'];
     // The composer is K2's (MobileMedia.test.tsx holds its 44px); here it is a stand-in.
     const controls = [...document.querySelectorAll('button, a[href], textarea, input, label, summary')].filter((el) => (!el.closest('.sd-opt') || el.matches('.sd-opt')) && !el.closest('[data-block="m-composer"]'));
-    expect(controls.length).toBeGreaterThan(20);
+    expect(controls.length).toBeGreaterThan(15);
     expect(controls.filter((el) => !tap.some((c) => el.classList.contains(c))).map((el) => el.outerHTML.slice(0, 80))).toEqual([]);
     expect(within(sheet()!).getByRole('button', { name: '送出「Go to Plan」' }).className).toMatch(/focus-visible:ring/);
   });
@@ -651,6 +656,7 @@ const codeBox = () => within(pairBlock()).getByRole('textbox', { name: '8 位配
 const waitBox = () => screen.findByRole('textbox', { name: '8 位配對碼' });
 
 describe('Mobile 總覽 — lib/overview-fields.json', () => {
+  beforeEach(() => { window.location.hash = '#/progress'; });
   it('FIELDS is the shared list read from lib/overview-fields.json', () => {
     expect(FIELDS).toEqual(overview.fields);
     expect(overview.fields).toEqual(['gate', 'clash', 'away', 'task', 'limits', 'summary', 'spend', 'foot']);
@@ -705,7 +711,7 @@ describe('Mobile 總覽 — lib/overview-fields.json', () => {
     unmount();
     stub({ '/station/mobile.json': json(model()), '/station/phone.json': () => new Promise<Response>(() => {}) });
     mount();
-    await inGates().findByText(Q);
+    await inSessions().findByText('合成聲音資料');
     expect(ov().getAttribute('aria-busy')).toBe('true');
     expect(ov().textContent).toContain('讀取中…');
     expect(order()).toEqual([]);
@@ -722,7 +728,9 @@ describe('Mobile 總覽 — lib/overview-fields.json', () => {
     mount();
     await screen.findByText('412k/800k');
     expect(field('gate')).toContain('gate 在等');
+    await hash('#/');
     await sendGoToPlan();
+    await hash('#/progress');
     expect(field('gate')).toMatch(/已送出[\s\S]*等 session 接手/);
     expect(field('gate')).not.toContain('還 98 秒');
   });
@@ -767,6 +775,7 @@ describe('Mobile 總覽 — lib/overview-fields.json', () => {
 });
 
 describe('Mobile — Composer and pairing', () => {
+  beforeEach(() => { window.location.hash = '#/progress'; });
   it('the composer posts /phone/say for the selected session and says why a refusal happened', async () => {
     const hits = stub({ '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE), '/phone/say': text('a message is already waiting for this turn to end\n', 409) });
     mount();
@@ -898,7 +907,7 @@ describe('Mobile — Composer and pairing', () => {
     // StrictMode runs the mount effect twice; a spent code must still be posted once.
     render(<StrictMode><Mobile data={null} load={LOAD} now={T0} reload={() => {}} /></StrictMode>);
     await screen.findByText('配對好了，這頁會接著讀電腦上的 session');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('首頁');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('現在');
     expect(hits.filter((h) => h.url === '/station/remote/pair')).toHaveLength(1);
     expect(window.location.hash).toBe('#/');
     expect(within(pairBlock()).queryByRole('textbox')).toBeNull();
@@ -907,7 +916,7 @@ describe('Mobile — Composer and pairing', () => {
     const hits = stub({ '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
     window.location.hash = '#/pair/ab12cd34';
     mount();
-    await screen.findByText('412k/800k');
+    await inGates().findByText(Q);
     await act(async () => {});
     expect(hits.some((h) => h.url === '/station/remote/pair')).toBe(false);
     expect(pairBlock()).toBeNull();
@@ -923,7 +932,7 @@ describe('Mobile — Composer and pairing', () => {
     mount();
     await screen.findByText('配對好了，這頁會接著讀電腦上的 session');
     await hash('#/ask');
-    await hash('#/');
+    await hash('#/progress');
     await screen.findByText('412k/800k');
     await act(async () => {});
     expect(hits.filter((h) => h.url === '/station/remote/pair')).toHaveLength(1);
@@ -979,10 +988,13 @@ describe('Mobile — Composer and pairing', () => {
       unmount();
     }
   });
-  it('首頁 on a 401 offers the pairing section right there', async () => {
+  it('現在 on a 401 offers the pairing section right there, under 卡你 and under 進度', async () => {
     stub({ '/station/mobile.json': text('pair this phone first', 401) });
+    window.location.hash = '#/';
     mount();
     await screen.findByText('這支手機還沒配對，或配對失效了。');
+    expect(within(pairBlock()).getByRole('button', { name: '掃桌機測站上的 QR' })).toBeTruthy();
+    await hash('#/progress');
     expect(within(pairBlock()).getByRole('button', { name: '掃桌機測站上的 QR' })).toBeTruthy();
     expect(ov().textContent).not.toContain('沒有 session 開著遠端');
   });
@@ -999,7 +1011,7 @@ describe('Mobile — Composer and pairing', () => {
     expect(controls.length).toBe(3);
     expect(controls.filter((el) => !['m-btn', 'm-own'].some((c) => el.classList.contains(c)))).toEqual([]);
     unmount();
-    window.location.hash = '';
+    window.location.hash = '#/progress';
     mount();
     await screen.findByText('412k/800k');
     const sums = [...ov().querySelectorAll('summary')];
@@ -1093,5 +1105,75 @@ describe('Mobile 現在 — data from station-data', () => {
     await act(async () => {});
     expect(within(stop()).queryByRole('alert')).toBeNull();
     expect(within(stop()).getByRole('button', { name: '停止這個 session' })).toBeTruthy();
+  });
+});
+
+describe('Mobile 現在 — first screen and the three tabs', () => {
+  const now = () => render(<Mobile data={STN} load={LOAD} now={T0} reload={() => {}} />);
+  const tab = (n: RegExp) => screen.getByRole('tab', { name: n });
+  it('panelOf reads the hash; tabOf still reads it as 現在', () => {
+    expect(['', '#/', '#/quota', '#/progress', '#/ask'].map(panelOf)).toEqual(['blocked', 'blocked', 'quota', 'progress', 'blocked']);
+    expect(['#/quota', '#/progress'].map(tabOf)).toEqual(['home', 'home']);
+  });
+  it('first screen: four KPI tiles, the most overdue task with ⚠, 卡你 open with gates, then clashes, then stopped', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    now();
+    await inGates().findByText(Q);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('現在');
+    const kpi = document.querySelector('[data-block="now-kpi"]')!.textContent!;
+    expect(kpi).toMatch(/等你[\s\S]*1 個關卡[\s\S]*最久 4 分 · 另有 1 個停了/);
+    expect(kpi).toMatch(/5h 額度[\s\S]*剩 62%[\s\S]*7d 額度[\s\S]*剩 35%/);
+    expect(kpi).toMatch(/今日落地[\s\S]*3 件[\s\S]*每件 \$9\.40/);
+    const over = document.querySelector('[data-block="now-overdue"]')!;
+    expect(over.textContent).toMatch(/最逾時[\s\S]*發版[\s\S]*design 1\/2[\s\S]*本站 14 分 \/ 中位 8 分/);
+    expect(over.querySelector('svg')).not.toBeNull();
+    expect([tab(/卡你/).getAttribute('aria-selected'), tab(/卡你/).textContent]).toEqual(['true', '卡你3']);
+    expect(document.querySelector('[data-block="now-card-blocked"]')!.textContent).toMatch(/lib\/station\.js[\s\S]*設計、發版 都在改[\s\S]*1 個 session 停了沒收/);
+    expect(document.querySelector('[data-block="m-overview"]')).toBeNull();
+  });
+  it('arrow keys, Home and End move between the tabs and focus follows; one card shows at a time', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    now();
+    await inGates().findByText(Q);
+    fireEvent.keyDown(tab(/卡你/), { key: 'ArrowRight' });
+    expect([tab(/額度/).getAttribute('aria-selected'), document.activeElement]).toEqual(['true', tab(/額度/)]);
+    const quota = document.querySelector('[data-block="now-card-quota"]')!.textContent!;
+    expect(quota).toMatch(/帳號 1[\s\S]*使用中[\s\S]*5h 剩 62% · 7d 剩 35%/);
+    expect(quota).toMatch(/帳號 2[\s\S]*5h 剩 100% · 7d 剩 71% · 重設前用不完/);
+    expect(document.querySelector('[data-block="m-gates"]')).toBeNull();
+    fireEvent.keyDown(tab(/額度/), { key: 'End' });
+    expect(tab(/進度/).getAttribute('aria-selected')).toBe('true');
+    const rows = [...document.querySelectorAll('[data-block="now-card-progress"] [data-action="show-overview"]')];
+    expect(rows.map((r) => [r.querySelector('.m-row-name')!.textContent, r.hasAttribute('data-over')])).toEqual([['發版', true], ['設計', false]]);
+    expect(document.querySelector('[data-block="m-sessions"]')).toBeNull();
+    expect(document.querySelector('[data-block="m-overview"]')).not.toBeNull();
+    fireEvent.keyDown(tab(/進度/), { key: 'ArrowRight' });
+    expect(tab(/卡你/).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tab(/卡你/), { key: 'ArrowLeft' });
+    expect(tab(/進度/).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tab(/進度/), { key: 'Home' });
+    expect([tab(/卡你/).getAttribute('aria-selected'), document.activeElement]).toEqual(['true', tab(/卡你/)]);
+    expect(document.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1);
+  });
+  it('the overdue strip opens 進度 with that task picked; with no station-data the tiles say so and 進度 lists the open sessions', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    const { unmount } = now();
+    await inGates().findByText(Q);
+    fireEvent.click(document.querySelector('[data-block="now-overdue"]')!);
+    expect(tab(/進度/).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-block="now-card-progress"] [aria-current="true"] .m-row-name')!.textContent).toBe('發版');
+    unmount();
+    window.location.hash = '#/progress';
+    mount();
+    await inSessions().findByText('合成聲音資料');
+    expect(document.querySelector('[data-block="now-card-progress"]')).toBeNull();
+    expect(document.querySelector('[data-block="now-overdue"]')).toBeNull();
+    expect(document.querySelector('[data-block="now-kpi"]')!.textContent).toMatch(/5h 額度[\s\S]*—[\s\S]*電腦連上後才有/);
+  });
+  it('the tiles sit two by two, the tab bar is three 44px tabs, and the overdue strip spans both columns', () => {
+    expect(css).toMatch(/\.m-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.m-seg\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.m-seg-tab\s*\{[^}]*min-block-size:\s*44px/);
+    expect(css).toMatch(/\.m-over\s*\{[^}]*grid-column:\s*1 \/ -1/);
   });
 });

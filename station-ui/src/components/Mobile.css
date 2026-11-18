@@ -98,4 +98,15 @@ button.m-row { cursor: pointer; }
 .m-att { display: flex; flex-direction: column; gap: .5rem; }
 .m-pair-type .m-own { inline-size: 100%; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .m-pair-type .m-own[aria-invalid] { border-color: var(--destructive); }
+/* 現在（mockup.html screen-phone）：KPI 磚兩欄兩列、最逾時一列橫跨兩欄、卡你｜額度｜進度的分頁列；一次只顯示一張卡 */
+.m-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-inline-size: 0; }
+.m-over { grid-column: 1 / -1; justify-content: center; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-decoration: none; }
+.m-over-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--m-warn); }
+.m-over-l svg, .m-over-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; color: var(--m-warn); }
+.m-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 10px; background: var(--muted); }
+.m-seg-tab { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 13px; cursor: pointer; }
+.m-seg-tab[aria-selected="true"] { background: var(--background); color: var(--foreground); font-weight: 600; }
+.m-seg-n { min-inline-size: 20px; padding-inline: 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; line-height: 20px; text-align: center; }
+.m-panel { display: flex; flex-direction: column; gap: 32px; min-inline-size: 0; } .m-panel[hidden] { display: none; }
+button.m-row[data-over] .m-row-name { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
