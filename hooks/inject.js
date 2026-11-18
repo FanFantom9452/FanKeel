@@ -25,7 +25,7 @@ const { render, renderInit, renderMachine, PLUGIN_ROOT } = require('../lib/rende
 const { pendingNote } = require('../lib/tunenote.js');
 const { guardMode, sharedWith, headAt } = require('../lib/guard.js');
 const { queuedOf, queuedScript, queuedLine, writeLandList } = require('../lib/queued.js');
-const { positionIn, controlling } = require('../lib/stages.js');
+const { positionIn, controlling, ASK } =require('../lib/stages.js');
 const { claimWrites } = require('../lib/dirty.js');
 const profileLib = require('../lib/profile.js');
 const phone = require('../lib/phone.js');
@@ -113,8 +113,13 @@ function main(raw) {
     // A session that has only run `/fankeel` holds an entry with no task. It is
     // visible to its neighbours and it is not yet in the mode: its prompts stay
     // on the cheap path below, and a second `/fankeel` still gets the init block.
-    const initOnly = Boolean(mine) && mine.active === true && mine.stage === 'init' && !mine.task;
-    if (!mine || mine.active !== true || initOnly) {
+    // ask-3: so does one that has only run `/fankeel-ask` — `judge.js open`
+    // writes `{ active: true, stage: 'ask', class: 'ask', task: '' }`
+    // (lib/stages.js ASK). A judge's question is not a task: no stage rules,
+    // no claims, and hooks/compact.ts `compacts` leaves it out the same way.
+    const noTask = Boolean(mine) && mine.active === true && !mine.task
+        && (mine.stage === 'init' || mine.stage === ASK.stage);
+    if (!mine || mine.active !== true || noTask) {
         const starting = startsFankeel(payload.prompt);
         const dir = profileLib.configDirOf();
 
@@ -180,7 +185,7 @@ function main(raw) {
                     },
                 }));
             }
-            initBadge(dir, sessionId, initOnly ? null : mine, starting, root);
+            initBadge(dir, sessionId, noTask ? null : mine, starting, root);
         };
 
         // Whether a station is serving, asked only on the prompt whose block
