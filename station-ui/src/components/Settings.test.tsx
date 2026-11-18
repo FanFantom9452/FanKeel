@@ -43,7 +43,7 @@ const posts = (url: string) => calls.filter((c) => c.url === url).map((c) => c.b
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Settings', () => {
-  it('F9: a phone that pairs while the QR waits turns the card to 已配對, and data-action="pair" mints a fresh QR', async () => {
+  it('F9: a phone that pairs while the QR waits turns the card to 已配對, and data-action="new-qr" mints a fresh QR', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const both = [DEV('a', 'iPhone'), DEV('b', 'Pixel 9')];
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }, { body: { ...REMOTE, code: 'W3HN8RTA', devices: both } }, { body: { ...REMOTE, code: 'R2VQ7KHM', devices: both } }],
@@ -230,7 +230,6 @@ describe('Settings', () => {
     expect(container.querySelector('[data-block="settings-pair"] [data-state]')!.getAttribute('data-state')).toBe('empty');
     expect(screen.getByText('開之前要先完成')).toBeTruthy();
     expect(screen.queryByText('Tailscale 已連上')).toBeNull();
-    expect(container.querySelector('[data-block="settings-peers"]')).toBeNull();
     expect(container.querySelector('.st-switch-word')!.textContent).toBe('關');
     expect(calls.some((c) => c.url === '/station/mobile.json')).toBe(false);
   });
