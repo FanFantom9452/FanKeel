@@ -990,6 +990,25 @@ function mainTreeFile(base, file) {
     return file;
 }
 
+// todo-10: the stage being left may end its report with a `found:` block —
+// problems seen on the way. Each item names the TODO entry it was filed as
+// before the stage changes, so nothing seen mid-stage lives only in a report
+// (task-20261116T202620 lost five that way). Null when the report has no
+// such block, every item names an entry, or there is no report yet.
+function foundRefusal(root, data, next) {
+    const report = handoffPath(root, data, data.stage);
+    let text = '';
+    try { text = fs.readFileSync(report, 'utf8'); } catch (e) { return null; }
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+    const loose = require('./record.js').foundGaps(text, require('../lib/plain.js').todoIds(projectRoot).ids);
+    if (!loose.length) return null;
+    return ['fankeel — ' + data.stage + ' not left: ' + loose.length + ' found: item' + (loose.length === 1 ? ' names' : 's name') + ' no TODO entry']
+        .concat(loose.map((item) => '  - ' + item))
+        .concat(['File each with `fankeel:fankeel-todo-writer` (or `todo.js new`), put the id it returns on the item in '
+            + posix(report) + ', then run `stage ' + next + '` again.'])
+        .join(NL);
+}
+
 function cmdStage(root, opts) {
     const id = requireSession(opts);
     const name = String(opts.positional[0] || '').toLowerCase();
@@ -999,6 +1018,18 @@ function cmdStage(root, opts) {
     if (opts.render !== undefined) {
         const bad = renderFileRefusal(opts.render);
         if (bad) fail(bad);
+    }
+
+    // todo-10: read outside the lock, which `fail` cannot leave held; one
+    // session runs one command at a time, so the stage read here is current.
+    // Forward moves only, on the same normalised route the gate check uses
+    // below (`forward`): going back is never held, by either check.
+    const pre = registry.readSession(root, id);
+    const preRoute = pre ? (normaliseRoute(pre.route) || FULL_ROUTE) : [];
+    if (pre && pre.active === true && pre.stage && preRoute.includes(pre.stage)
+        && preRoute.indexOf(name) > preRoute.indexOf(pre.stage)) {
+        const loose = foundRefusal(root, pre, name);
+        if (loose) fail(loose);
     }
 
     // Read, checked and written inside the lock, because a claim landing between

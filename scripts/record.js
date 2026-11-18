@@ -79,6 +79,33 @@ function parse(text) {
     return out;
 }
 
+// todo-10: the `found:` block a stage report carries — a line `found:` and
+// the `- ` items under it. Blank lines inside it are skipped; the first other
+// line ends it. `found: none` on its own line is a block with no items.
+function foundItems(text) {
+    const out = [];
+    let inBlock = false;
+    for (const line of String(text || '').split(/\r?\n/)) {
+        if (/^found[:：]\s*$/.test(line.trim())) { inBlock = true; continue; }
+        if (!inBlock) continue;
+        const item = /^\s*- (.+)$/.exec(line);
+        if (item) { out.push(item[1].trim()); continue; }
+        if (!line.trim()) continue;
+        inBlock = false;
+    }
+    return out;
+}
+
+// A TODO id is words joined by `-` ending in a number (`ask-2`,
+// `stage-agents-10`); an item names an entry when one of its ids is in `ids`.
+const TODO_ID = /[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d+/g;
+
+// The items of `text`'s found: block that name no id in `ids`.
+function foundGaps(text, ids) {
+    const known = new Set(ids || []);
+    return foundItems(text).filter((item) => !(item.match(TODO_ID) || []).some((id) => known.has(id)));
+}
+
 function problems(fields, ids) {
     const out = [];
     for (const [name, key] of TYPED) {
@@ -793,4 +820,4 @@ if (require.main === module) {
     }
 }
 
-module.exports = { parse, problems, appendUnder, fileStageReport, fileClosing, homePattern, closeLines };
+module.exports = { parse, problems, foundItems, foundGaps, appendUnder, fileStageReport, fileClosing, homePattern, closeLines };
