@@ -998,9 +998,18 @@ function mainTreeFile(base, file) {
 function foundRefusal(root, data, next) {
     const report = handoffPath(root, data, data.stage);
     let text = '';
-    try { text = fs.readFileSync(report, 'utf8'); } catch (e) { return null; }
+    try { text = fs.readFileSync(report, 'utf8'); } catch (e) {
+        if (e && e.code === 'ENOENT') return null;
+        throw e;
+    }
     const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
-    const loose = require('./record.js').foundGaps(text, require('../lib/plain.js').todoIds(projectRoot).ids);
+    const known = require('../lib/plain.js').todoIds(projectRoot);
+    // With no readable ids every item would read as unfiled: skip the check, say so.
+    if (known.warning) {
+        console.error('fankeel — found: items not checked: ' + known.warning);
+        return null;
+    }
+    const loose = require('./record.js').foundGaps(text, known.ids);
     if (!loose.length) return null;
     return ['fankeel — ' + data.stage + ' not left: ' + loose.length + ' found: item' + (loose.length === 1 ? ' names' : 's name') + ' no TODO entry']
         .concat(loose.map((item) => '  - ' + item))

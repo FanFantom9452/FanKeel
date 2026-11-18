@@ -85,3 +85,21 @@ test('going back to an earlier stage is not held by an unfiled found: item', () 
     task(dir, ['stage', 'survey']);
     assert.equal(registry.readSession(dir, A).stage, 'survey');
 });
+
+test('an unreadable report is an error, not a stage change', () => {
+    const dir = project();
+    const file = handoffPath(dir, registry.readSession(dir, A), 'survey');
+    fs.mkdirSync(file, { recursive: true });
+    assert.throws(() => task(dir, ['stage', 'design']));
+    assert.equal(registry.readSession(dir, A).stage, 'survey');
+});
+
+test('unreadable TODO entries do not make every found: item read as unfiled', () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, '.fankeel', 'docs.json'), JSON.stringify({ buckets: [{ path: 'docs', role: 'reference', depth: 1 }] }));
+    fs.mkdirSync(path.join(dir, 'TODO.md'));
+    report(dir, '# Survey\n\nfound:\n- guard misses a recursive path — demo-1\n');
+    const out = task(dir, ['stage', 'design']);
+    assert.match(out, /^fankeel — survey to design/m);
+    assert.equal(registry.readSession(dir, A).stage, 'design');
+});
