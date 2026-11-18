@@ -855,22 +855,24 @@ rather than `flatten()`'s output, so it skips hidden sessions itself
 (see [registry.md](registry.md)).
 
 **專案**, `#/projects`, is `Projects`
-(`station-ui/src/components/Projects.tsx:136`, `export function Projects({ data, load, now }: PageProps) {`): one head with a 7, 30 or 90 day period that
-drives every figure (`station-ui/src/components/Projects.tsx:99`, `const PERIODS = [7, 30, 90];`), and one row a project, grouped 需要注意
-and 其他 and sorted by spend. The 總覽 | 分析 tabs and the five analysis angles are gone. Beyond 30 days the page says spend is only
-remembered for about that long (`station-ui/src/components/Projects.tsx:160`, `花費只記得近 30 天左右`). A project, `#/p/<pkey>`
-with the key URI-encoded, is `Project`
-(`station-ui/src/components/Project.tsx:101`, `export function Project({ data, load, now, route, go }: PageProps) {`): a head with the running or waiting
-session, six figures for the last 30 days, the TODO list in four tabs, Ready, 待決定, Blocked and Watch
-(`station-ui/src/components/TodoPanel.tsx:14`, `export const STATES = ['ready', 'decision', 'blocked', 'watch'] as const;`), and a rail of weekly spend and landings, each stage's
-median 做事 and 等你, and the recent landings. The rail's 最近落地 is the newest eight
-(`station-ui/src/components/Project.tsx:63`, `.sort((a, b) => msOf(b.updated) - msOf(a.updated)).slice(0, 8);`); the old page's done list, a summary strip over the
-newest three days with 展開全部（N）, is gone, and the page lists open entries only. A delta
-whose previous window holds nothing prints no percentage against zero. `#/p/<pkey>/todo` scrolls the list into view, and
-`#/p/<pkey>/todo/<id>` opens that entry in `TodoPanel`, in the rail's place, with 上一條 and 下一條
-(`station-ui/src/components/Project.tsx:103`, `const todoId = route.parts[1] === 'todo' ? route.parts[2] ?? null : null;`). An open entry whose description
+(`station-ui/src/components/Projects.tsx:230`, `export function Projects({ data, load, now, route, go, openGate }: PageProps) {`): a banner naming up to three
+projects with a gate or a due TODO, four figures (gates waiting, due TODO, landings and cost per landing, the last two with a 14-day line), and one
+table row a project, the most urgent on top: gates, then due TODO, then the oldest Blocked, then spend
+(`station-ui/src/components/Projects.tsx:107`, `export const byNeed = (a: ProjectRow, b: ProjectRow) =>`). A 7, 30 or 90 day period drives the landings and
+spend (`station-ui/src/components/Projects.tsx:141`, `const PERIODS = [7, 30, 90];`); beyond 30 days the page says spend is only remembered for about that long
+(`station-ui/src/components/Projects.tsx:274`, `花費只記得近 30 天左右`). The right column is the picked project, `#/projects/<pkey>` with the key URI-encoded,
+or the top row when none is picked; the old `#/p/<pkey>` parses to the same page
+(`station-ui/src/lib/route.ts:37`, `if (head === 'projects' || (head === 'p' && rest[0])) return to('projects', rest);`). It holds the project's gates, longest wait
+first, each with 回答 that opens the gate, and its open TODO, due first, then Blocked, 待決定, Ready and Watch; there is no separate project page, weekly rail
+or 最近落地 any more. 看全部 opens `#/projects/<pkey>/todo`, which puts the whole list in the right column, in four tabs, Ready, 待決定, Blocked and Watch
+(`station-ui/src/components/Projects.tsx:289`, `<ProjectTodos pkey={sel.pkey} lists={todoListsOf(data).filter((t) => t.pkey === sel.pkey)} todoId={todoId} go={go} />`;
+the tabs are `station-ui/src/components/TodoPanel.tsx:14`, `export const STATES = ['ready', 'decision', 'blocked', 'watch'] as const;`), and
+`#/projects/<pkey>/todo/<id>` opens that entry in `TodoPanel`, in the list's place, with 上一條 and 下一條
+(`station-ui/src/components/Projects.tsx:235`, `const todoId = route.parts[1] === 'todo' ? route.parts[2] ?? null : null;`). At 640px and below one card shows at a
+time behind tabs, and the layout follows the window as it crosses that width
+(`station-ui/src/components/Projects.tsx:144`, `function usePhone() {`). An open entry whose description
 carries 現在：, 缺什麼： and 不補會怎樣： shows them as three `todo-gap` lines
-(`station-ui/src/components/TodoPanel.tsx:102`, `<dl data-block="todo-gap" className="pp-gap">`; the markers come from `lib/todo.js:440`, `function gapOf(description) {`).
+(`station-ui/src/components/TodoPanel.tsx:130`, `<dl data-block="todo-gap" className="pp-gap">`; the markers come from `lib/todo.js:440`, `function gapOf(description) {`).
 
 **文件**, `#/docs`, is `Docs`
 (`station-ui/src/components/Docs.tsx:181`, `export function Docs({ data, route, go }: PageProps) {`). The 找文件 box in `docs-head` asks `/station/search`
@@ -991,8 +993,8 @@ builds the line with `todoEntry` and checks it with todo-check's own `check()` (
 same directory against the same `docs.json`, and a problem the copy has that the file did not is answered `400` with that problem's kind and detail, the file untouched. A clean
 line answers `201`; a wrong nonce is `403`, a session not on the page `404`, and a `TODO.md` with no `## Needs a decision` heading `409`. Where the project keeps entry files — its
 `.fankeel/docs.json` declares a bucket with role `todo` and the folder exists — the same form writes one entry file instead (`addTodoFile`), with no `TODO.md` generated in this mode, and the
-same before-and-after check decides. The v2 pages do not post `/todo`: nothing under `station-ui/src` sends it, and `TodoPanel` only reads an entry. The project page reads each project's
-`todos` rows off the data file (`station-ui/src/components/Project.tsx:105`, `const lists = useMemo(() => todoListsOf(data).filter((t) => t.pkey === pkey), [data, pkey]);`).
+same before-and-after check decides. The v2 pages do not post `/todo`: nothing under `station-ui/src` sends it, and `TodoPanel` only reads an entry. The 專案 page reads each project's
+`todos` rows off the data file, the first list per project key (`station-ui/src/components/Projects.tsx:57`, `export function todoListsOf(data: StationData | null): TodoList[] {`).
 
 Both clear routes call the same `clearEntry`, which writes `active: false` and nothing else, so a session cleared by mistake can be adopted back with its notes and its `next` intact.
 

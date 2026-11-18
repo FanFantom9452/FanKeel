@@ -64,7 +64,7 @@ export function todoTone(x: TodoEntry, now: number): { tone: 'stop' | 'wait' | '
   if (x.due && typeof x.dueAt === 'number') return { tone: 'stop', text: dayOf(x.dueAt).slice(5) + ' 到期' };
   if (x.state === 'blocked') {
     const a = ageOf(x.stamp, now);
-    return { tone: '', text: 'Blocked ' + (a ? a + ' 天' : '今天起') };
+    return { tone: '', text: a ? 'Blocked ' + a + ' 天' : 'Blocked' };
   }
   return { tone: x.state === 'decision' ? 'wait' : '', text: SNAME[x.state] ?? x.state };
 }

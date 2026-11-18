@@ -122,14 +122,14 @@ describe('todo order and tone', () => {
   it('todoTone says the due day, the Blocked age, and marks 待決定', () => {
     expect(todoTone(e('a', 'blocked', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
     expect(todoTone(e('b', 'blocked', { stamp: '2026-11-12' }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
-    expect(todoTone(e('c', 'blocked', { stamp: '2026-11-17' }), NOW)).toEqual({ tone: '', text: 'Blocked 今天起' });
+    expect(todoTone(e('c', 'blocked', { stamp: '2026-11-17' }), NOW)).toEqual({ tone: '', text: 'Blocked' });
     expect(todoTone(e('d', 'decision'), NOW)).toEqual({ tone: 'wait', text: '待決定' });
     expect(todoTone(e('r', 'ready'), NOW)).toEqual({ tone: '', text: 'Ready' });
     expect([ageOf(undefined, NOW), ageOf('2026-10-01', NOW)]).toEqual([null, 47]);
   });
   it('todoTone near misses: one day Blocked, Blocked with no stamp, due with no date, and a due 待決定 is stop', () => {
     expect(todoTone(e('b1', 'blocked', { stamp: '2026-11-16' }), NOW)).toEqual({ tone: '', text: 'Blocked 1 天' });
-    expect(todoTone(e('b0', 'blocked'), NOW)).toEqual({ tone: '', text: 'Blocked 今天起' });
+    expect(todoTone(e('b0', 'blocked'), NOW)).toEqual({ tone: '', text: 'Blocked' });
     expect(todoTone(e('nd', 'blocked', { stamp: '2026-11-12', due: true, dueAt: null }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
     expect(todoTone(e('dd', 'decision', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
   });

@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Projects, byNeed, gatesOf, kpisOf, mid, rowsOf } from './Projects';
 import { hrefOf, parseRoute } from '@/lib/route';
@@ -163,5 +163,27 @@ describe('Projects on a 412px phone', () => {
     expect(shown(draw(hrefOf('projects', FK)).container)).toEqual(['gates']);
     expect(shown(draw(hrefOf('projects', TV)).container)).toEqual(['todos']);
     expect(shown(draw(hrefOf('projects', FK, 'todo')).container)).toEqual(['todos']);
+  });
+});
+
+describe('Projects when the window crosses 640px', () => {
+  const real = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = real;
+  });
+  it('folds to one card when it narrows to a phone, and draws every card again when it widens', () => {
+    const fs = new Set<() => void>();
+    const q = { matches: false, addEventListener: (_: string, f: () => void) => fs.add(f), removeEventListener: (_: string, f: () => void) => fs.delete(f) };
+    window.matchMedia = (() => q) as unknown as typeof window.matchMedia;
+    const { container } = draw();
+    const hidden = () => container.querySelectorAll('[data-pane][hidden]').length;
+    expect(hidden()).toBe(0);
+    q.matches = true;
+    act(() => fs.forEach((f) => f()));
+    expect(container.querySelector('[data-pane="list"]')?.hasAttribute('hidden')).toBe(false);
+    expect(hidden()).toBeGreaterThan(0);
+    q.matches = false;
+    act(() => fs.forEach((f) => f()));
+    expect(hidden()).toBe(0);
   });
 });
