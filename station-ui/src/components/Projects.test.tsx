@@ -127,6 +127,15 @@ describe('Projects', () => {
     const narrow = css.split('@media (max-width: 520px)')[1] ?? '';
     expect(narrow).toMatch(/\.pj-table td::before \{[^}]*content: attr\(data-label\)/);
   });
+  it('the icon grid-area applies only inside .pj-open, so a gate row keeps its four columns', () => {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/(?:^|\})\s*\.pj-ic\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(bare).toContain('inline-size: 16px');
+    expect(bare).not.toContain('grid-area');
+    expect(css).toMatch(/\.pj-open \.pj-ic \{[^}]*grid-area: i/);
+  });
+  it('the ask-bar links break a long project name anywhere instead of widening the page', () => {
+    expect(css).toMatch(/\[data-block="proj-ask"\] \.sd-ask-t a \{[^}]*overflow-wrap: anywhere/);
+  });
   it('under a coarse pointer every page control is at least 44px', () => {
     const coarse = css.split('@media (pointer: coarse)')[1] ?? '';
     const rule = coarse.slice(0, coarse.indexOf('}'));
