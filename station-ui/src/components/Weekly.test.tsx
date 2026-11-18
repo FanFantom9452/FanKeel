@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRoute } from '@/lib/route';
-import { Weekly, WeeklyCopy, WeeklyQuestions, dayAfter, parseQuestions, rangeText, spanDays, stamp, useWeekly, weeklyHref, weeklyUntil } from './Weekly';
+import { WeeklyCopy, WeeklyPane, WeeklyQuestions, dayAfter, parseQuestions, rangeText, spanDays, stamp, useWeekly, weeklyHref, weeklyUntil } from './Weekly';
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Weekly.css'), 'utf8');
@@ -46,10 +46,13 @@ function stubFetch(over: Record<string, () => Response> = {}) {
   }));
   return calls;
 }
-const LOAD = { loading: false, hasData: true, error: null, readAt: 0 };
+// Docs.tsx:194 的接法：路由 → weeklyUntil → useWeekly → WeeklyPane。
+function Page({ hash }: { hash: string }) {
+  const w = useWeekly(weeklyUntil(parseRoute(hash)));
+  return <WeeklyPane w={w} nonce="n0nce" />;
+}
 function draw(hash = '#/docs?tab=weekly') {
-  const props = { data: { sessions: [], nonce: 'n0nce' }, load: LOAD, now: 0, route: parseRoute(hash), go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
-  return render(<Weekly {...props} />);
+  return render(<Page hash={hash} />);
 }
 // 每次 commit 後、effect 之前記下整頁文字：act 會一併跑完 effect，只看最後的 DOM 看不到中間那一次 render。
 function drawSeen(hash: string) {
@@ -57,8 +60,7 @@ function drawSeen(hash: string) {
   function Probe({ h }: { h: string }) {
     const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => { seen.push(box.current!.textContent ?? ''); });
-    const props = { data: { sessions: [], nonce: 'n0nce' }, load: LOAD, now: 0, route: parseRoute(h), go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
-    return <div ref={box}><Weekly {...props} /></div>;
+    return <div ref={box}><Page hash={h} /></div>;
   }
   const r = render(<Probe h={hash} />);
   return { ...r, seen, go: (h: string) => r.rerender(<Probe h={h} />) };
@@ -228,7 +230,7 @@ describe('Weekly controls', () => {
     stubFetch();
     const { container } = draw('#/docs?tab=weekly&until=2026-10-27');
     await waitFor(() => expect(frame(container)).not.toBeNull());
-    const ctrls = [...container.querySelectorAll('[data-block="weekly-page"] button, [data-block="weekly-doc"] a')];
+    const ctrls = [...container.querySelectorAll('[data-block="weekly-pane"] button, [data-block="weekly-doc"] a')];
     expect(ctrls.length).toBeGreaterThanOrEqual(4);
     for (const el of ctrls) {
       expect(el.className).toContain('pointer-coarse:h-11');
@@ -441,6 +443,11 @@ function Latest({ want }: { want: string | null }) {
 }
 
 describe('Weekly pane', () => {
+  it('Weekly.tsx no longer exports the unmounted Weekly page; Docs hosts WeeklyPane', async () => {
+    const m = await import('./Weekly');
+    expect('Weekly' in m).toBe(false);
+    expect(typeof m.WeeklyPane).toBe('function');
+  });
   it('useWeekly counts the newest report’s open questions even while an older one is shown', async () => {
     const calls = stubFetch();
     render(<Latest want="2026-10-27" />);

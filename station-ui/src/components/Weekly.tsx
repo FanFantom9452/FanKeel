@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ToolCard } from '@/components/Dash';
 import { getJson, getText, postForm } from '@/lib/fetch';
 import { hrefOf } from '@/lib/route';
-import type { PageProps, Route } from '@/lib/route';
+import type { Route } from '@/lib/route';
 import './Weekly.css';
 
 export type Report = { until: string; since: string; done: number; ongoing: number; projects: string[]; html: boolean };
@@ -439,10 +439,4 @@ export function WeeklyPane({ w, nonce, sub }: { w: WeeklyState; nonce: string; s
       <div className="sd-wk-cell" data-sub-id="report"><WeeklyDoc list={w.list} until={w.until} reports={w.reports} doc={w.doc} frameKey={w.frameKey} onRetry={w.retry} /></div>
     </div>
   );
-}
-
-/** 單獨畫週報分頁（舊 #/weekly 的元件名留著；文件頁用 WeeklyPane）。 */
-export function Weekly({ data, route }: PageProps) {
-  const w = useWeekly(weeklyUntil(route));
-  return <div data-block="weekly-page" className="sd-wk"><WeeklyPane w={w} nonce={typeof data?.nonce === 'string' ? data.nonce : ''} /></div>;
 }
