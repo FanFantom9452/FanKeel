@@ -17,11 +17,13 @@ export type Stacks = { dim: Dim; series: Series[]; bars: Bar[]; sums: Record<str
 export type View = { days: string[]; acc: string; metric: Metric; dim: Dim };
 export type Account = { key: string; name: string; fallback: string; reset: string; uuids: string[]; unknown: boolean };
 export type Kpi = { total: number; prev: number | null; since: string | null; dir: 'up' | 'down' | 'flat' | null; delta: number; pct: number | null; avg: number; maxDay: { day: string; usd: number } | null };
-export type QuotaRow = { key: string; name: string; uuids: string[]; pct7: number | null; resets: number | null; out: number | null; pp7: number | null; last5: number | null; state: 'none' | 'out' | 'warn' | 'ok' };
+export type QuotaRow = { key: string; name: string; uuids: string[]; pct7: number | null; resets: number | null; out: number | null; pp7: number | null; last5: number | null; state: 'none' | 'out' | 'warn' | 'ok';
+  used5: number | null; out5: number | null; resets5: number | null; spark5: number[]; spark7: number[]; tone: 'out' | 'low' | 'ok' | 'none' };
 export type Top = { key: string; name: string; project: string; id: string; usd: number; n: number; accs: string[] };
 type DayRow = { day: string | null; stage: string | null; model: string | null; who: string; type: string | null; task?: string; tokens: Five | null; cost: Five | null; usd: number | null };
 type Sess = { id: string; task?: string | null; project?: string; account?: string | null; days?: DayRow[] | null; spans?: { day: string; stage: string | null; who: string; ms: number }[] | null };
-type QAcc = { key: string; wd: number; hm: string; uuids?: string[]; pp7?: number | null; windows?: { end: number }[]; forecast?: { pct: number | null; resets: number | null; out: number | null } | null };
+type Step = { from: number; to: number; v: number };
+type QAcc = { key: string; wd: number; hm: string; uuids?: string[]; pp7?: number | null; out5?: number | null; steps7?: Step[]; windows?: { start?: number; end: number; steps?: Step[] }[]; forecast?: { pct: number | null; resets: number | null; out: number | null } | null };
 
 export const KINDS: Kind[] = ['cacheRead', 'cacheWrite1h', 'cacheWrite5m', 'output', 'input'];
 export const KIND_LABEL: Record<Kind, string> = { cacheRead: 'cache read', cacheWrite1h: 'cache write 1h', cacheWrite5m: 'cache write 5m', output: 'output', input: 'input' };
@@ -40,6 +42,11 @@ export function val(m: Metric, x: number): string { return m === 'tok' ? nf0.for
 export function dayAt(day: string, k: number): string { return dayOf(new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + k, 12).getTime()); }
 export const weekday = (day: string) => WD[new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).getDay()];
 export function when(ms: number): string { const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `週${WD[d.getDay()]} ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+/** 今天的時刻只寫 HH:MM，別天加星期：額度卡與要你做的事都用它。 */
+export function clock(ms: number, now: number): string {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0'), hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return dayOf(ms) === dayOf(now) ? hm : `週${WD[d.getDay()]} ${hm}`;
+}
 
 /** 區間與前一段同樣天數（assets/station/spend-range.js rangeOf）；自訂缺一端或倒過來就是近 30 天。 */
 export function rangeOf(kind: RangeKind, now: number, from = '', to = ''): Range {
@@ -172,11 +179,42 @@ export function topOf(rows: Fact[], by: 'task' | 'session'): Top[] {
 }
 /** STATION.prices（lib/prices.js 的表，新的排前面）裡最新的 Opus（spend-kinds.js rates）。 */
 export function opusRate(prices: unknown): Five | null { const p = (prices ?? {}) as Record<string, Five>, id = Object.keys(p).find((k) => k.startsWith('claude-opus-')); return id ? p[id] : null; }
-/** 每個帳號 7d 的最新讀數與照 24 小時速度的用完時間（lib/quota.js forecast），加最近一個 5h 窗口的結束。 */
-export function quotaRows(data: StationData | null, accounts: Account[]): QuotaRow[] {
-  return qAccounts(data).map((a) => {
+const RANK = { out: 0, low: 1, ok: 2, none: 3 } as const;
+/** 每個帳號 7d 的最新讀數與照 24 小時速度的用完時間（lib/quota.js forecast）；5h 是涵蓋 now 的那個窗口的最後一步，
+ *  用完時間是 H2 的 out5（lib/quota.js forecast5h，已過的不算）。tone：out 已用完、low 會在重設前用完；快用完的排前面。 */
+export function quotaRows(data: StationData | null, accounts: Account[], now = NaN): QuotaRow[] {
+  return qAccounts(data).map((a): QuotaRow => {
     const f = a.forecast ?? null, pct7 = f && typeof f.pct === 'number' ? f.pct : null, w = a.windows ?? [];
+    const cur = w.find((x) => (x.start ?? x.end - 5 * 36e5) <= now && now < x.end), st = cur?.steps ?? [];
+    const used5 = st.length ? st[st.length - 1].v : null, out5 = typeof a.out5 === 'number' && a.out5 > now ? a.out5 : null;
+    const tone = (pct7 !== null && pct7 >= 100) || (used5 !== null && used5 >= 100) ? 'out' : f?.out || out5 ? 'low' : pct7 === null && used5 === null ? 'none' : 'ok';
     return { key: a.key, name: accounts.find((x) => x.key === a.key)?.name ?? a.key, uuids: uid8s(a), pct7, resets: f?.resets ?? null, out: f?.out ?? null,
-      pp7: typeof a.pp7 === 'number' ? a.pp7 : null, last5: w.length ? w[w.length - 1].end : null, state: pct7 === null ? 'none' : pct7 >= 100 ? 'out' : f?.out ? 'warn' : 'ok' };
-  });
+      pp7: typeof a.pp7 === 'number' ? a.pp7 : null, last5: w.length ? w[w.length - 1].end : null, state: pct7 === null ? 'none' : pct7 >= 100 ? 'out' : f?.out ? 'warn' : 'ok',
+      used5, out5, resets5: cur ? cur.end : null, spark5: st.map((s) => s.v), spark7: (a.steps7 ?? []).slice(-14).map((s) => s.v), tone };
+  }).sort((x, y) => RANK[x.tone] - RANK[y.tone]);
+}
+type Live = { state?: string; account?: string | null; updated?: unknown };
+/** 使用中的帳號：在跑的 session 裡最近更新那個的帳號（H2 的 sessions[].account）。 */
+export function activeOf(data: StationData | null): string | null {
+  const t = (v: unknown) => (typeof v === 'number' ? v : Date.parse(String(v ?? '')) || 0);
+  let best: Live | null = null;
+  for (const s of (data?.sessions ?? []) as unknown as Live[]) if (s.state === 'live' && s.account && (!best || t(s.updated) > t(best.updated))) best = s;
+  return best?.account ?? null;
+}
+/** 要你做的事：已用完與會在重設前用完的帳號，再說能換到哪個帳號，沒得換就等最早的 5h 重設。全都撐得到重設時是 null。 */
+export function askOf(rows: QuotaRow[], active: string | null, now: number): string | null {
+  const bad = rows.filter((q) => q.tone === 'out' || q.tone === 'low');
+  if (!bad.length) return null;
+  const say = bad.map((q) => q.tone === 'out'
+    ? `${q.name} 已用完（${q.used5 !== null && q.used5 >= 100 ? `5h 用了 ${q.used5}%` : `7d 用了 ${q.pct7}%`}）`
+    : `${q.name} 會在重設前用完：${[q.out5 ? `5h 約 ${clock(q.out5, now)}（估）` : '', q.out ? `7d ${clock(q.out, now)}` : ''].filter(Boolean).join('，')}`);
+  const spare = rows.find((q) => q.tone === 'ok' && q.key !== active);
+  const soon = bad.map((q) => q.resets5).filter((x): x is number => x !== null).sort((a, b) => a - b)[0];
+  return say.join('；') + '。' + (spare ? `可以換到「${spare.name}」` : `沒有別的帳號可換，放慢或等${soon ? ` ${clock(soon, now)} ` : ''}重設`) + '。';
+}
+/** 區間裡每天一個金額（KPI 磚的走勢線與「今天」）。 */
+export function dailyOf(facts: Fact[], days: string[], acc: string): number[] {
+  const at = new Map(days.map((d) => [d, 0]));
+  for (const f of pick(facts, days, acc)) at.set(f.day, (at.get(f.day) ?? 0) + f.usd);
+  return days.map((d) => at.get(d) ?? 0);
 }

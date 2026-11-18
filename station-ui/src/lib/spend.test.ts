@@ -1,6 +1,6 @@
 // station-ui/src/lib/spend.test.ts — 花費頁的純函式：區間、facts、每一種分段都加回同一個合計。
 import { describe, expect, it } from 'vitest';
-import { accountsOf, cents, factsOf, kindsOf, kpiOf, namesValue, parseNames, pick, quotaRows, rangeOf, seriesOf, stacksOf, topOf, total, typesOf } from './spend';
+import { accountsOf, activeOf, askOf, cents, clock, dailyOf, factsOf, kindsOf, kpiOf, namesValue, parseNames, pick, quotaRows, rangeOf, seriesOf, stacksOf, topOf, total, typesOf } from './spend';
 import type { Fact } from './spend';
 import type { StationData } from './route';
 
@@ -114,5 +114,45 @@ describe('spend', () => {
     const rows = [fact('2026-11-17', 1, { task: 'b', id: '1' }), fact('2026-11-17', 0.5, { task: 'a', id: '2', acc: 'x' }), fact('2026-11-17', 0.5, { task: 'a', id: '3' }), fact('2026-11-17', 0.004, { task: 'c', id: '4' })];
     expect(topOf(rows, 'task').map((t) => [t.name, t.n, t.accs])).toEqual([['a', 2, ['x', 'a']], ['b', 1, ['a']]]);
     expect(topOf(rows, 'session').map((t) => t.key)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('spend — the overview (F6)', () => {
+  const H = 36e5;
+  const Q = {
+    sessions: [
+      { id: 'x', state: 'live', account: '1 09:00', updated: NOW - H, days: [] },
+      { id: 'y', state: 'live', account: '2 09:00', updated: NOW - 60e3, days: [] },
+      { id: 'z', state: 'stale', account: '3 09:00', updated: NOW, days: [] },
+    ],
+    quota: { accounts: [
+      { key: '1 09:00', wd: 1, hm: '09:00', forecast: { pct: 30, resets: NOW + 3 * 864e5, out: null }, steps7: [{ from: 0, to: 1, v: 10 }, { from: 1, to: 2, v: 30 }],
+        windows: [{ start: NOW - 2 * H, end: NOW + 3 * H, steps: [{ from: NOW - 2 * H, to: NOW - H, v: 20 }, { from: NOW - H, to: NOW, v: 38 }] }], out5: NOW + 2 * H },
+      { key: '2 09:00', wd: 2, hm: '09:00', forecast: { pct: 50, resets: NOW + 864e5, out: null },
+        windows: [{ start: NOW - 6 * H, end: NOW - H, steps: [{ from: NOW - 6 * H, to: NOW - H, v: 90 }] }], out5: NOW - 2 * H },
+      { key: '3 09:00', wd: 3, hm: '09:00', forecast: { pct: 40, resets: NOW + 864e5, out: null },
+        windows: [{ start: NOW - H, end: NOW + 4 * H, steps: [{ from: NOW - H, to: NOW, v: 104 }] }] },
+    ] },
+  } as unknown as StationData;
+  const rows = quotaRows(Q, accountsOf(Q), NOW);
+  it('5h is the window covering now; a spent one first, a running-out one next, a passed window no reading', () => {
+    expect(rows.map((q) => [q.key, q.tone, q.used5, q.out5, q.resets5, q.spark5, q.spark7])).toEqual([
+      ['3 09:00', 'out', 104, null, NOW + 4 * H, [104], []],
+      ['1 09:00', 'low', 38, NOW + 2 * H, NOW + 3 * H, [20, 38], [10, 30]],
+      ['2 09:00', 'ok', null, null, null, [], []],
+    ]);
+    expect(quotaRows(Q, accountsOf(Q)).map((q) => [q.key, q.used5, q.out5])).toEqual([['1 09:00', null, null], ['2 09:00', null, null], ['3 09:00', null, null]]);
+  });
+  it('the account in use is the newest live session\'s; clock is HH:MM today and 週X HH:MM after', () => {
+    expect([activeOf(Q), activeOf(null), clock(NOW + 2 * H, NOW), clock(NOW + 864e5, NOW)]).toEqual(['2 09:00', null, '11:00', '週三 09:00']);
+  });
+  it('要你做的事 names the spent and the running-out accounts, then where to switch or when to wait', () => {
+    expect(askOf(rows, '2 09:00', NOW)).toBe('週三 09:00 重置的帳號 已用完（5h 用了 104%）；週一 09:00 重置的帳號 會在重設前用完：5h 約 11:00（估）。沒有別的帳號可換，放慢或等 12:00 重設。');
+    expect(askOf(rows, '1 09:00', NOW)).toBe('週三 09:00 重置的帳號 已用完（5h 用了 104%）；週一 09:00 重置的帳號 會在重設前用完：5h 約 11:00（估）。可以換到「週二 09:00 重置的帳號」。');
+    expect(askOf(rows.filter((q) => q.tone === 'ok'), null, NOW)).toBeNull();
+  });
+  it('dailyOf is one amount per day of the range, narrowed to the account', () => {
+    expect(dailyOf(facts, W.days, 'all')).toEqual([0, 0, 0, 0, 0.4, 1.25, 3.75]);
+    expect(dailyOf(facts, W.days, '4 12:00')).toEqual([0, 0, 0, 0, 0, 1.25, 3.75]);
   });
 });
