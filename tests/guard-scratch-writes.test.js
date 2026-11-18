@@ -123,3 +123,40 @@ test('a read-only agent writes scratch paths and text that only contain a cd-fam
         'grep -w sl f > ' + d + '/x.txt',
     ]) assert.equal(guard(root, command, READER), null, command);
 });
+
+// 2026-11-18 follow-up to judgement ask-refusal-casing-normalize: 236
+// read-only-agent refusals in five days, most of them a reader stepping into
+// its own scratch first. A leading `cd <scratch>` and a leading
+// `NAME=<scratch path>` resolve where the later targets land, so they may pass;
+// anything that leaves scratch is still refused.
+test('a read-only agent may cd into its scratch, or name it in a variable, before writing there', () => {
+    const root = project({});
+    const d = scratch(root);
+    for (const command of [
+        'cd ' + d + ' && echo x > probe.txt',
+        'cd "' + d + '" && echo x > a/probe.txt',
+        'mkdir -p ' + d + '; cd ' + d + ' && echo x > probe.txt',
+        'mkdir -p ' + d + '/rv && cd ' + d + '/rv && echo x > probe.txt',
+        'D=' + d + '/items; mkdir -p $D && echo x > $D/a.txt',
+        'D="' + d + '"; echo x > "${D}/a.txt"',
+        'cd ' + d + ' && grep -rn x F:/ymlab > hits.txt',
+    ]) assert.equal(guard(root, command, READER), null, command);
+});
+
+test('a leading cd or variable that leaves scratch, or a second cd, is still refused', () => {
+    const root = project({});
+    const d = scratch(root);
+    for (const command of [
+        'cd ' + d + ' && echo x > ../../a.txt',
+        'cd ' + d + ' && cd .. && echo x > a.txt',
+        'cd ' + d + '/.. && echo x > a.txt',
+        'cd ' + d + ' && echo x > /tmp/a.txt',
+        'cd ' + root + ' && echo x > a.txt',
+        'mkdir -p /tmp/x; cd ' + d + ' && echo x > a.txt',
+        'D=' + d + '; D=/tmp; echo x > $D/a.txt',
+        'D=/tmp; echo x > $D/a.txt',
+        'D=' + d + '; echo x > $E/a.txt',
+        'D=' + d + '/$HOME; echo x > $D/a.txt',
+        'cd ' + d + ' && node - <<\'EOF\'\nrequire("fs").writeFileSync("/tmp/a","x")\nEOF',
+    ]) assert.equal((guard(root, command, READER) || {}).permissionDecision, 'deny', command);
+});

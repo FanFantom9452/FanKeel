@@ -245,3 +245,26 @@ test('hook: handed over with awayAt set lets the stop through untouched', () => 
   assert.equal(fireStop(p, true), '');
   assert.equal(record(p).nudge, undefined);
 });
+
+// 2026-11-18 (judgement ask-refusal-casing-normalize, follow-up): a Workflow
+// launched in the background reports by task-notification like an async Agent.
+test('a background Workflow is pending until its notification', () => {
+  const launch = [
+    asst({ type: 'tool_use', id: 'toolu_wf', name: 'Workflow', input: { scriptPath: 'w.js' } }),
+    user([{ type: 'tool_result', tool_use_id: 'toolu_wf', content: [{ type: 'text', text: 'Workflow launched in background. Task ID: wqjnl44is' }] }]),
+  ];
+  assert.equal(pendingWork(launch), true);
+  assert.equal(pendingWork([...launch, note('toolu_wf')]), false);
+});
+
+// An ask-only entry (judge.js open, no task) whose judgement is already filed
+// has no next step to push: the turn is the user's.
+test('an ask-only entry with a filed judgement lets the stop through; before the record it is still refused', () => {
+  const ASK = { active: true, stage: 'ask', class: 'ask', task: '' };
+  const filed = user([{ type: 'tool_result', tool_use_id: 'toolu_rec', content: 'fankeel — judgement filed: F:/p/docs/judgements/2026-11-18-x.md\nindex row: x' }]);
+  const before = transcript([user('/fankeel-ask q'), asst({ type: 'text', text: '寫 brief' })]);
+  const after = transcript([user('/fankeel-ask q'), filed, asst({ type: 'text', text: '判決已歸檔' })]);
+  assert.match(refusal(ASK, before), /ask is open/);
+  assert.equal(refusal(ASK, after), null);
+  assert.match(refusal(Object.assign({}, ASK, { task: 't' }), after), /ask is open/);
+});
