@@ -74,6 +74,16 @@ mark.dk-mark { background: color-mix(in oklab, var(--sd-warn) 35%, transparent);
 .dk-prose-n:is(.is-warn, .is-over) { color: var(--sd-warn); }
 .dk-prose-n.is-over { font-weight: 600; }
 .dk-prose-foot a { padding: 4px; border-radius: 4px; }
+/* 手機（review fix 2）：640px 以下與 K 的 SegTabs 同一個斷點——分頁在 KPI 之上、KPI 兩欄，搜尋在第一屏；SegTabs 一次露一張卡。 */
+@media (max-width: 640px) {
+  .dk-todo { order: 1; }
+  .dk-tabs { order: 2; }
+  .dk-kpis { order: 3; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dk > [role='tabpanel'] { order: 4; }
+  [data-sub] > [data-sub-id] { display: none; }
+  [data-sub='search'] > [data-sub-id='search'], [data-sub='stale'] > [data-sub-id='stale'], [data-sub='reader'] > [data-sub-id='reader'],
+  [data-sub='questions'] > [data-sub-id='questions'], [data-sub='report'] > [data-sub-id='report'], [data-sub='list'] > [data-sub-id='list'] { display: block; }
+}
 @media (pointer: coarse) {
   .dk-row, .dk-n, .dk-p, .dk-tab, .dk-select, .dk-box, .dk-style, .dk-chip, .dk-prose-foot a { min-block-size: 44px; }
   .dk-prose-foot a { display: inline-flex; align-items: center; }

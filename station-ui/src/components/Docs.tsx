@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { AskBanner, KpiTile, ToolCard } from '@/components/Dash';
+import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
 import { Prose } from '@/components/Prose';
 import { WeeklyPane, rangeText, useWeekly, weeklyHref, weeklyUntil } from '@/components/Weekly';
 import { getJson, getText } from '@/lib/fetch';
@@ -193,6 +193,9 @@ export function Docs({ data, route, go }: PageProps) {
   const tab: 'docs' | 'weekly' = route.query.get('tab') === 'weekly' ? 'weekly' : 'docs';
   const w = useWeekly(weeklyUntil(route));
   const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
+  const [sub, setSub] = useState(full ? 'stale' : 'search');
+  const [wsub, setWsub] = useState('questions');
+  const show = (r: Reader) => (setReader(r), setSub('reader'));
   const [q, setQ] = useState('');
   const [round, setRound] = useState(0);
   const [res, setRes] = useState<Found | null>(null);
@@ -224,7 +227,7 @@ export function Docs({ data, route, go }: PageProps) {
 
   useEffect(() => {
     if (!path) return;
-    setReader({ from: 'hits', at: 0, list: [{ pkey: null, proj: '', path, line: 0, q: '', why: '從 ⌘K 打開；這一頁依序在每個專案裡找這個路徑' }] });
+    show({ from: 'hits', at: 0, list: [{ pkey: null, proj: '', path, line: 0, q: '', why: '從 ⌘K 打開；這一頁依序在每個專案裡找這個路徑' }] });
   }, [path]);
 
   useEffect(() => {
@@ -257,7 +260,7 @@ export function Docs({ data, route, go }: PageProps) {
   }, []);
 
   const openHit = (s: Found, i: number) =>
-    setReader({ from: 'hits', at: i, list: s.hits.map((x) => ({ pkey: x.pkey, proj: x.project, path: x.path, line: 0, q: s.q, role: x.role, why: `含「${s.q}」${num(x.count)} 處，已標出` })) });
+    show({ from: 'hits', at: i, list: s.hits.map((x) => ({ pkey: x.pkey, proj: x.project, path: x.path, line: 0, q: s.q, role: x.role, why: `含「${s.q}」${num(x.count)} 處，已標出` })) });
   const copy = async () => {
     if (!entry) return;
     const said = (s: 'ok' | 'fail') => (setCopied(s), setTimeout(() => setCopied('idle'), 2000));
@@ -288,7 +291,7 @@ export function Docs({ data, route, go }: PageProps) {
     setHealthErr(null);
   };
   useEffect(() => void loadHealth(false), []);
-  const openItem = (row: Row, k: string, i: number) => setReader({ from: 'items', at: i, list: (row.cells[k]?.items ?? []).map((it) => entryOf(row, k, it)) });
+  const openItem = (row: Row, k: string, i: number) => show({ from: 'items', at: i, list: (row.cells[k]?.items ?? []).map((it) => entryOf(row, k, it)) });
   const rows = (health?.projects ?? []).slice().sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''));
   const bad = rows.filter((p) => defects(p) > 0).length;
   const sel = pickOf(rows, want);
@@ -425,7 +428,7 @@ export function Docs({ data, route, go }: PageProps) {
       {!health ? (healthErr ? <p role="alert" className="dk-warn">讀不到文件檢查：{healthErr}</p> : <p role="status" aria-busy="true" className="dk-muted">每個專案跑一次 docs-check 與 docs-audit，第一次要幾秒…</p>)
         : !stale.length ? <p className="dk-muted">每個專案每一項都沒問題。</p>
         : <ol className="dk-list" aria-label="過期的頁，最近修改的專案在前">{stale.map((x, i) => (
-          <li key={x.pkey + '\0' + x.k + '\0' + x.path + ':' + x.line + '\0' + i}><button type="button" className="dk-row" data-action="open-doc" aria-controls="dk-reader" aria-pressed={pressed('stale', i, { pkey: x.pkey ?? '', path: x.path, line: x.line, k: x.k })} onClick={() => setReader({ from: 'stale', at: i, list: stale })}>
+          <li key={x.pkey + '\0' + x.k + '\0' + x.path + ':' + x.line + '\0' + i}><button type="button" className="dk-row" data-action="open-doc" aria-controls="dk-reader" aria-pressed={pressed('stale', i, { pkey: x.pkey ?? '', path: x.path, line: x.line, k: x.k })} onClick={() => show({ from: 'stale', at: i, list: stale })}>
             <span className="dk-row-top"><Mid text={x.path} />{x.line > 0 && <span className="dk-muted">:{x.line}</span>}</span>
             <span className="dk-muted" dir="auto">{x.proj} · {x.why}</span>
           </button></li>))}</ol>}
@@ -482,13 +485,19 @@ export function Docs({ data, route, go }: PageProps) {
         ))}
       </div>
       {tab === 'weekly' ? (
-        <div role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly"><WeeklyPane w={w} nonce={nonce} /></div>
+        <div role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly" className="dk-panel">
+          <SegTabs block="weekly-subtabs" active={wsub} onPick={setWsub} tabs={[{ key: 'questions', label: '問題', count: w.latest?.open }, { key: 'report', label: '報告' }, { key: 'list', label: '歷次', count: w.list.st === 'ok' ? w.reports.length : undefined }]} />
+          <WeeklyPane w={w} nonce={nonce} sub={wsub} />
+        </div>
       ) : (
-        <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" data-block="docs-pane" className="dk-pane">
-          {onProse ? <div className="dk-cell dk-wide" data-sub-id="search"><ToolCard title="寫作風格" block="docs-style">{prose}{back}</ToolCard></div>
-            : full ? <div className="dk-cell dk-wide" data-sub-id="stale"><ToolCard title="要處理的文件" count={health ? bad : undefined} block="docs-stale"><div data-block="docs-health" data-state={health ? undefined : healthErr ? 'error' : 'loading'} className="dk-panel">{healthBody}</div>{back}</ToolCard></div>
-            : <><div className="dk-cell" data-sub-id="search">{searchCard}</div><div className="dk-cell" data-sub-id="stale">{staleCard}</div></>}
-          <div className="dk-cell" data-sub-id="reader">{readerEl}</div>
+        <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" className="dk-panel">
+          <SegTabs block="docs-subtabs" active={sub} onPick={setSub} tabs={[{ key: 'search', label: onProse ? '寫作風格' : '搜尋', count: res && !onProse ? res.hits.length : undefined }, { key: 'stale', label: '過期', count: health ? staleN : undefined }, { key: 'reader', label: '閱讀' }]} />
+          <div data-block="docs-pane" className="dk-pane" data-sub={sub}>
+            {onProse ? <div className="dk-cell dk-wide" data-sub-id="search"><ToolCard title="寫作風格" block="docs-style">{prose}{back}</ToolCard></div>
+              : full ? <div className="dk-cell dk-wide" data-sub-id="stale"><ToolCard title="要處理的文件" count={health ? bad : undefined} block="docs-stale"><div data-block="docs-health" data-state={health ? undefined : healthErr ? 'error' : 'loading'} className="dk-panel">{healthBody}</div>{back}</ToolCard></div>
+              : <><div className="dk-cell" data-sub-id="search">{searchCard}</div><div className="dk-cell" data-sub-id="stale">{staleCard}</div></>}
+            <div className="dk-cell" data-sub-id="reader">{readerEl}</div>
+          </div>
         </div>
       )}
       <Dialog open={mapOf !== null} onOpenChange={(o) => !o && setMapOf(null)}>

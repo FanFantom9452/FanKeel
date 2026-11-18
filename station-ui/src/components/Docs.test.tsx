@@ -357,4 +357,37 @@ describe('Docs', () => {
     expect(css).toMatch(/\.dk-pane \{ grid-template-columns: minmax\(0, 20rem\) minmax\(0, 18rem\) minmax\(0, 1fr\); \}/);
     expect(css).not.toContain('.dk-split');
   });
+  const seg = (block: string) => [...document.querySelector(`[data-block="${block}"]`)!.querySelectorAll('button')];
+  const pickSeg = (block: string, label: string) => fireEvent.click(seg(block).find((b) => b.textContent?.startsWith(label))!);
+  it('phone: the SegTabs docs-subtabs pick one card; opening a doc moves to 閱讀 (review fix 2)', async () => {
+    serve();
+    draw();
+    const pane = () => document.querySelector('[data-block="docs-pane"]') as HTMLElement;
+    expect(pane().getAttribute('data-sub')).toBe('search');
+    pickSeg('docs-subtabs', '過期');
+    expect(pane().getAttribute('data-sub')).toBe('stale');
+    pickSeg('docs-subtabs', '閱讀');
+    expect(pane().getAttribute('data-sub')).toBe('reader');
+    pickSeg('docs-subtabs', '搜尋');
+    expect(pane().getAttribute('data-sub')).toBe('search');
+    await searchAndOpen();
+    expect(pane().getAttribute('data-sub')).toBe('reader');
+  });
+  it('phone: the weekly tab has 問題・報告・歷次 SegTabs, 問題 first', async () => {
+    serve();
+    draw('#/docs?tab=weekly');
+    expect(seg('weekly-subtabs').map((b) => b.textContent?.replace(/\d+$/, '').trim())).toEqual(['問題', '報告', '歷次']);
+    expect(document.querySelector('[data-block="weekly-pane"]')?.getAttribute('data-sub')).toBe('questions');
+    pickSeg('weekly-subtabs', '報告');
+    expect(document.querySelector('[data-block="weekly-pane"]')?.getAttribute('data-sub')).toBe('report');
+  });
+  it('Docs.css up to 640px (the SegTabs breakpoint): the tabs above the KPI tiles, tiles two across, one card at a time; no tab list of its own', () => {
+    const phone = css.split('@media (max-width: 640px)')[1] ?? '';
+    const order = (sel: string) => Number(new RegExp('\\' + sel + ' \\{ order: (-?\\d+)').exec(phone)?.[1]);
+    expect(order('.dk-tabs')).toBeLessThan(order('.dk-kpis'));
+    expect(phone).toContain(".dk > [role='tabpanel'] { order: 4; }");
+    expect(phone).toMatch(/\.dk-kpis \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(phone).toContain('[data-sub] > [data-sub-id] { display: none; }');
+    expect(css).not.toContain('.dk-sub');
+  });
 });
