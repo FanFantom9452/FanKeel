@@ -75,7 +75,7 @@ source_of_truth: lib/plain.js, lib/prose.js
 
 三種結果都補在判決檔的末尾。`task.js profile show` 印出的 `prose.style` 要和挑的一致。
 
-這個設定只管三種文字：代跑階段的報告、關卡文字，以及 fankeel-writer 寫的頁面。主對話裡的聊天回覆不受它影響。
+這個設定只管三種文字：build 階段以外代跑階段的報告、關卡文字，以及 fankeel-writer 寫的頁面。主對話裡的聊天回覆不受它影響。
 
 ## 完成紀錄
 

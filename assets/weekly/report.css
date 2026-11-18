@@ -1,6 +1,6 @@
 /* The weekly report (lib/weekly-render.js inlines this after tokens()).
    Lifted from the approved mockup, .fankeel/build/2026-10-27-weekly-skill/mockup.html;
-   every colour, radius and font is a token from the React station (tokens(), design §3
+   every colour and font is a token from the React station (tokens(), design §3
    of task-20261118T051205) — this sheet sets only the --aud-* colours and the layout. */
 * { box-sizing: border-box; }
 html, body { margin: 0; }
