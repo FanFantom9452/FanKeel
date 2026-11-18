@@ -130,3 +130,9 @@ test('guard-18: the hook resolves a relative walk from the shell\'s own cwd', ()
   });
   assert.match(out, /"permissionDecision":\s*"deny"/);
 });
+
+test('a cd inside a subshell or substitution does not move the shell that follows it', () => {
+  assert.match(recursiveSearchReason('cd ~/.claude && (cd F:/ymlab/fankeel/lib); grep -r foo .', 'F:/ymlab/fankeel') || '', /^fankeel: /);
+  assert.match(recursiveSearchReason('cd ~/.claude && echo $(cd F:/ymlab/fankeel/lib); grep -r foo .', 'F:/ymlab/fankeel') || '', /^fankeel: /);
+  assert.equal(recursiveSearchReason('cd lib && grep -rn foo .', REPO), null);
+});
