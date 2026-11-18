@@ -35,7 +35,7 @@ const path = require('node:path');
 const { readObject } = require('../lib/json.js');
 const http = require('node:http');
 const crypto = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { parseArgsOrExit } = require('../lib/cli.js');
 const station = require('../lib/station.js');
 const registry = require('../lib/registry.js');
@@ -212,6 +212,22 @@ function forget(configDir, dir) {
         .sort();
     process.stdout.write((known ? 'forgot ' + target : target + ' was not remembered') + '\n'
         + (left.length ? left.length + ' remembered: ' + left.join(', ') : '0 remembered') + '\n');
+}
+
+// Ends a session's process and what it started — the CLI's Bash calls and
+// agents die with it (design F2 停止 session). taskkill /T on Windows, as
+// lib/suite.js:755 does for a suite task; SIGTERM to the pid elsewhere.
+function killTree(pid) {
+    if (process.platform === 'win32') {
+        const r = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        return r.status === 0;
+    }
+    try {
+        process.kill(pid, 'SIGTERM');
+        return true;
+    } catch (e) {
+        return false;
+    }
 }
 
 // Five seconds is what a person will wait for a command they typed; anything
@@ -1282,6 +1298,29 @@ async function serve(opts) {
                 return fail(404, 'no such asset');
             }
             return send(200, TYPES[path.extname(file[1])], body, noStore);
+        }
+        // 停止 session (design F2; mockup-session.html session-stop). Form
+        // fields `session` and `nonce`. The pid is the one Claude Code's own
+        // sessions/ file names for the session, else the registry's `pid`; the
+        // entry goes inactive with `stopped` set, so the page reads it as down.
+        if (req.method === 'POST' && url.pathname === '/station/stop') {
+            const form = await formOf();
+            if (!form) return;
+            const id = form.get('session') || '';
+            const reg = modelNow().registries.find((r) => r.sessions.some((s) => s.sessionId === id));
+            const row = reg ? reg.sessions.find((s) => s.sessionId === id) : null;
+            if (!row) return json(409, { ok: false, reason: 'no such session on this page' });
+            if (row.state !== 'live') return json(409, { ok: false, reason: 'that session is not running' });
+            const data = registry.readSession(reg.root, id) || {};
+            const seen = (live.runningSessions(data.configDir || configDir) || []).find((r) => r.sessionId === id);
+            const pid = seen ? seen.pid : Number(data.pid);
+            if (!live.running(pid)) return json(409, { ok: false, reason: 'that session is not running: no live process' });
+            if (!killTree(pid)) return json(409, { ok: false, reason: 'could not end process ' + pid });
+            registry.update(reg.root, id, (d) => {
+                d.active = false;
+                d.stopped = new Date().toISOString();
+            });
+            return json(200, { ok: true });
         }
         if (req.method === 'POST' && url.pathname === '/clear') {
             const got = await formAndRegistry();
