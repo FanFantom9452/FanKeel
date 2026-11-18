@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { HOLD_MS } from '@/lib/answer.js';
 import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, panelOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, stopWhy, tabOf } from './Mobile';
+import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, panelOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, stopWhy, tabOf } from './Mobile';
 
 // K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
 vi.mock('@/components/MobileMedia', async () => {
@@ -76,7 +76,6 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe('Mobile helpers', () => {
   it('seconds left, wait words, tabs, answersOf', () => {
     expect([leftOf(T0 + 98_400, T0), leftOf(T0 - 5, T0)]).toEqual([98, 0]);
-    expect([durOf(20e3), durOf(4 * 60e3), durOf(90 * 60e3), durOf(26 * 3600e3)]).toEqual(['不到 1 分', '4 分', '1 時 30 分', '1 天 2 時']);
     expect(['', '#/ask', '#/rc', '#/done', '#/pair/AB12CD34'].map(tabOf)).toEqual(['home', 'ask', 'rc', 'done', 'home']);
     const qs = [{ question: 'a', options: [] }, { question: 'b', options: [], multiSelect: true }];
     expect(answersOf(qs, { 0: ['x'], 1: ['p', 'q'] }, { 0: ' 自己寫 ', 1: 'r' })).toEqual({ a: '自己寫', b: 'p, q, r' });
@@ -1146,6 +1145,19 @@ describe('Mobile 現在 — first screen and the three tabs', () => {
     expect([tab(/卡你/).getAttribute('aria-selected'), tab(/卡你/).textContent]).toEqual(['true', '卡你3']);
     expect(document.querySelector('[data-block="now-card-blocked"]')!.textContent).toMatch(/lib\/station\.js[\s\S]*設計、發版 都在改[\s\S]*1 個 session 停了沒收/);
     expect(document.querySelector('[data-block="m-overview"]')).toBeNull();
+  });
+  it('5h and 7d tiles take the desktop tone: 62% left is ok, 35% warn, 15% and 10% bad', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    const tones = () => ['5h 額度', '7d 額度'].map((l) => document.querySelector(`[data-block="now-kpi"] [aria-label="${l}"]`)!.getAttribute('data-tone'));
+    const first = render(<Mobile data={STN} load={LOAD} now={T0} reload={() => {}} />);
+    await inGates().findByText(Q);
+    expect(tones()).toEqual(['ok', 'warn']);
+    first.unmount();
+    const [a, b] = (STN as unknown as { quota: { accounts: object[] } }).quota.accounts;
+    const low = { ...STN, quota: { accounts: [{ ...a, windows: [{ end: T0 + 2 * H, steps: [{ v: 85 }] }], forecast: { at: T0, pct: 90, out: T0 + H } }, b] } } as unknown as StationData;
+    render(<Mobile data={low} load={LOAD} now={T0} reload={() => {}} />);
+    await inGates().findByText(Q);
+    expect(tones()).toEqual(['bad', 'bad']);
   });
   it('arrow keys, Home and End move between the tabs and focus follows; one card shows at a time', async () => {
     stub({ '/station/mobile.json': json(model()) });

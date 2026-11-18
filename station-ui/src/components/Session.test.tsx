@@ -109,6 +109,12 @@ describe('Session ask banner and KPI', () => {
     const kpi = document.querySelector('[data-block="session-kpi"]')!;
     for (const t of ['狀態', '本站耗時', '花費', '$4.21', '派工', '3 個 agent']) expect(kpi.textContent).toContain(t);
   });
+  it('durations read the same as every other page: a session that just moved is 不到 1 分, not 0 分', () => {
+    render(<Session {...props([LIVE])} />);
+    const state = document.querySelector('[data-block="session-kpi"] [aria-label="狀態"]')!;
+    expect(state.textContent).toContain('不到 1 分');
+    expect(state.textContent).not.toContain('0 分');
+  });
   it('the overview draws the three cards; a tab in the route draws the tablist instead', () => {
     const { unmount } = render(<Session {...props()} />);
     for (const b of ['session-timeline', 'session-talk', 'session-dispatch']) expect(document.querySelector('[data-block="' + b + '"]')).not.toBeNull();

@@ -14,6 +14,7 @@ import { getJson, postForm } from '@/lib/fetch';
 import { codeIn } from '@/lib/scan';
 import overviewFields from '../../../lib/overview-fields.json';
 import { clock } from '@/lib/live';
+import { dur, median, toneOf } from '@/lib/format';
 import { isWaiting, stoppedOf, usd } from '@/lib/model.js';
 import type { Load } from '@/lib/poll.js';
 import type { StationData } from '@/lib/route';
@@ -56,14 +57,6 @@ export function usePoll<T>(url: string | null, ms: number): Poll<T> {
 
 export const leftOf = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
 export const leftWords = (s: number) => s < 100 ? s.toLocaleString('zh-Hant') + ' 秒' : s < 6000 ? Math.floor(s / 60) + ' 分' : Math.floor(s / 3600) + ' 時';
-export function durOf(ms: number) {
-  const m = Math.max(0, Math.round(ms / 60e3));
-  if (m < 1) return '不到 1 分';
-  if (m < 60) return m + ' 分';
-  if (m < 1440) return Math.floor(m / 60) + ' 時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '');
-  const h = Math.floor((m % 1440) / 60);
-  return Math.floor(m / 1440) + ' 天' + (h ? ' ' + h + ' 時' : '');
-}
 export const hhmm = (at: number | null) => (at === null ? '—' : clock(at));
 /** 舊 /m 的 answersOf（assets/station/mobile.js:381）：單選是自己寫的字、否則選的那個；複選是選的加上自己寫的，用「, 」接。 */
 export function answersOf(qs: MQuestion[], picks: Record<number, string[]>, own: Record<number, string>) {
@@ -129,7 +122,7 @@ function GateCard({ g, now, sent, onOpen, onUndo }: { g: MGate; now: number; sen
       <div className="m-card-meta">
         {left <= 0 ? <span className="sd-badge m-badge-muted"><CircleAlert aria-hidden="true" />交回終端</span> : <span className="sd-badge sd-badge-wait"><CirclePause aria-hidden="true" />等你回答</span>}
         <span className="sd-gate-route">{route}</span>
-        <span className="m-card-wait text-muted-foreground">等 <span className="tabular-nums">{durOf(now - g.since)}</span></span>
+        <span className="m-card-wait text-muted-foreground">等 <span className="tabular-nums">{dur(now - g.since)}</span></span>
       </div>
       <p className="m-card-task" dir="auto">{g.task}</p>
       <h3 id={'gq-' + g.id} className="m-card-q" data-open={open ? '' : undefined} dir="auto">{said}</h3>
@@ -237,7 +230,7 @@ function Sessions({ poll, rows, selected, now, onPick }: { poll: Poll<MobileMode
           const cur = r.id === selected;
           return <li key={r.id}><button type="button" className="m-row" data-action="show-overview" aria-current={cur ? 'true' : undefined} onClick={() => onPick(r.id)}>
             <span className="m-row-1"><span className="m-row-name" dir="auto" title={r.task}>{r.task || '未命名的任務'}</span><span className="m-state" data-state={st}>{STATE_WORD[st]}</span></span>
-            <span className="m-row-2"><span dir="auto">{r.project}</span> · <span className="sd-stage">{r.stage || '—'}</span>{r.updated !== null && <> · {durOf(now - r.updated)}前有動靜</>}{cur && <span className="m-cur">總覽中</span>}</span>
+            <span className="m-row-2"><span dir="auto">{r.project}</span> · <span className="sd-stage">{r.stage || '—'}</span>{r.updated !== null && <> · {dur(now - r.updated)}前有動靜</>}{cur && <span className="m-cur">總覽中</span>}</span>
           </button></li>;
         })}
       </ul>
@@ -246,9 +239,8 @@ function Sessions({ poll, rows, selected, now, onPick }: { poll: Poll<MobileMode
   );
 }
 
-const toneOf = (left: number | null, out: number | null) => (left === null ? undefined : left <= 10 ? 'bad' : out !== null ? 'warn' : 'ok');
 const ROUTE_POS = (r: Progress) => r.stage + ' ' + (r.route.indexOf(r.stage) + 1) + '/' + r.route.length;
-const SPENT = (r: Progress) => '本站 ' + (r.spent === null ? '—' : durOf(r.spent)) + ' / 中位 ' + (r.median === null ? '—' : durOf(r.median));
+const SPENT = (r: Progress) => '本站 ' + (r.spent === null ? '—' : dur(r.spent)) + ' / 中位 ' + (r.median === null ? '—' : dur(r.median));
 /** 首屏：四塊磚兩欄兩列，加最逾時的一個任務（沒有逾時的就是本站最久的那個，不帶 ⚠）；點它切到進度並選它。 */
 function NowHead({ k, top, has, now, onOpen }: { k: Kpis; top: Progress | null; has: boolean; now: number; onOpen(id: string): void }) {
   const q = k.quota;
@@ -256,9 +248,9 @@ function NowHead({ k, top, has, now, onOpen }: { k: Kpis; top: Progress | null; 
   const unread = has ? '還沒有額度讀數' : none;
   return (
     <div data-block="now-kpi" className="m-kpis" role="group" aria-label="現在的四個數字：等你、5h 額度、7d 額度、今日落地">
-      <KpiTile label="等你" value={k.gates + ' 個關卡'} sub={(k.oldest === null ? '沒有在等的' : '最久 ' + durOf(k.oldest)) + (k.stopped ? ' · 另有 ' + k.stopped + ' 個停了' : '')} tone={k.gates ? 'warn' : 'ok'} emphasis={k.gates > 0} />
-      <KpiTile label="5h 額度" value={q?.left5 == null ? '—' : '剩 ' + q.left5 + '%'} sub={q ? outWords(q.out5, now) : unread} tone={toneOf(q?.left5 ?? null, q?.out5 ?? null)} />
-      <KpiTile label="7d 額度" value={q?.left7 == null ? '—' : '剩 ' + q.left7 + '%'} sub={q ? outWords(q.out7, now) : unread} tone={toneOf(q?.left7 ?? null, q?.out7 ?? null)} />
+      <KpiTile label="等你" value={k.gates + ' 個關卡'} sub={(k.oldest === null ? '沒有在等的' : '最久 ' + dur(k.oldest)) + (k.stopped ? ' · 另有 ' + k.stopped + ' 個停了' : '')} tone={k.gates ? 'warn' : 'ok'} emphasis={k.gates > 0} />
+      <KpiTile label="5h 額度" value={q?.left5 == null ? '—' : '剩 ' + q.left5 + '%'} sub={q ? outWords(q.out5, now) : unread} tone={toneOf(q?.left5 ?? null)} />
+      <KpiTile label="7d 額度" value={q?.left7 == null ? '—' : '剩 ' + q.left7 + '%'} sub={q ? outWords(q.out7, now) : unread} tone={toneOf(q?.left7 ?? null)} />
       <KpiTile label="今日落地" value={k.landed === null ? '—' : k.landed + ' 件'} sub={has ? '每件 ' + (k.each === null ? '—' : usd(k.each)) : none} spark={k.spark} />
       {top && (
         <a data-block="now-overdue" className="m-row m-over" href="#/progress" title={top.task} onClick={(e) => { e.preventDefault(); onOpen(top.id); }}>
@@ -417,7 +409,6 @@ export type Left = { key: string; name: string; inUse: boolean; left5: number | 
 export type Kpis = { gates: number; oldest: number | null; stopped: number; quota: Left | null; landed: number | null; each: number | null; spark: number[] };
 const livesOf = (data: StationData | null) => (data?.sessions ?? []) as unknown as Live[];
 const msAt = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
-const mid = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 const remain = (used: number | null | undefined) => (typeof used === 'number' ? Math.max(0, Math.round(100 - used)) : null);
 /** 各站中位（ms）：每個 session 走完的站；在跑的 session 最後一筆、正是它目前那一站的不算。 */
 export function stageMedians(lives: Live[]): Record<string, number> {
@@ -430,7 +421,7 @@ export function stageMedians(lives: Live[]): Record<string, number> {
       (by[w.stage] ??= []).push(w.to - w.from);
     });
   }
-  return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, mid(xs)]));
+  return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, median(xs) ?? 0]));
 }
 /** 進度卡：在跑或等你的任務一列；本站耗時超過該站中位的是 over，排最上面（超出越多越上面），其餘照本站耗時長到短。 */
 export function progressOf(data: StationData | null, now: number): Progress[] {

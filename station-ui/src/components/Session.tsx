@@ -10,6 +10,7 @@ import { DispatchRows, SessionCost, SessionDispatch, SessionTalk, SessionTimelin
 import { costByStage, detailOf, detailUrl, dollars, talkOutline, type Detail, type TalkPage } from '@/lib/detail';
 import { getJson, getText, type Got } from '@/lib/fetch';
 import { isWaiting, usd, waitedLabel, type Session as Row } from '@/lib/model.js';
+import { dur, median } from '@/lib/format';
 import { hrefOf, type PageProps } from '@/lib/route';
 import { stopWhy } from '@/components/Mobile';
 import './Session.css';
@@ -26,21 +27,8 @@ type SessionRow = Row & {
 const AT_WORD = { done: '走完', now: '目前', todo: '還沒到' } as const;
 const pad = (n: number) => String(n).padStart(2, '0');
 const hm = (ms: number) => pad(new Date(ms).getHours()) + ':' + pad(new Date(ms).getMinutes());
-function spanLabel(ms: number) {
-  const m = Math.round(ms / 60e3);
-  const h = Math.floor(m / 60);
-  if (m < 60) return m + ' 分';
-  if (h < 24) return h + ' 時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '');
-  return Math.floor(h / 24) + ' 天' + (h % 24 ? ' ' + (h % 24) + ' 時' : '');
-}
 const stagesOf = (s: SessionRow): StageWin[] =>
   (Array.isArray(s.stages) ? s.stages : []).filter((g) => Number.isFinite(g.from) && Number.isFinite(g.to) && g.to >= g.from);
-function medianOf(xs: number[]): number | null {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
 // 這個專案每一站的中位耗時：同專案其他 session 在那一站的窗加總（mockup-session.html step-med）。
 export function stageMedians(rows: SessionRow[], s: SessionRow): Map<string, number> {
   const by = new Map<string, number[]>();
@@ -50,7 +38,7 @@ export function stageMedians(rows: SessionRow[], s: SessionRow): Map<string, num
     for (const g of stagesOf(r)) per.set(g.stage, (per.get(g.stage) ?? 0) + g.to - g.from);
     for (const [k, v] of per) by.set(k, [...(by.get(k) ?? []), v]);
   }
-  return new Map([...by].map(([k, v]) => [k, medianOf(v) ?? 0]));
+  return new Map([...by].map(([k, v]) => [k, median(v) ?? 0]));
 }
 export type StepView = { name: string; at: keyof typeof AT_WORD; took: number | null; med: number | null; usd: number | null; over: boolean };
 export function stepViews(s: SessionRow, med: Map<string, number>): StepView[] {
@@ -101,7 +89,7 @@ function askOf(s: SessionRow, now: number, step: StepView | undefined, stoppedAt
     return { items: [{ text: (s.stage ?? '') + ' 關卡等你回答' + (w ? '，' + w : ''), href: hrefOf('gate', s.id), action: 'answer' }] };
   }
   if (s.state === 'live' && !stoppedAt && step && step.over && step.took !== null && step.med !== null) {
-    return { items: [{ text: step.name + ' 已 ' + spanLabel(step.took) + '（中位 ' + spanLabel(step.med) + '）：看經過，決定要不要停它', href: hrefOf('session', s.id, 'timeline'), action: 'see-why' }] };
+    return { items: [{ text: step.name + ' 已 ' + dur(step.took) + '（中位 ' + dur(step.med) + '）：看經過，決定要不要停它', href: hrefOf('session', s.id, 'timeline'), action: 'see-why' }] };
   }
   if (stoppedAt || s.state === 'down') return { items: [], empty: '沒有要你處理的：這個 session 已停止，任務留在 ' + whereOf(s) };
   return { items: [] };
@@ -184,8 +172,8 @@ function Head({ s, steps, stoppedAt, nonce, onStopped }: { s: SessionRow; steps:
               <span className="sd-step-name">{st.name}<span className="sr-only">（{AT_WORD[st.at]}）</span></span>
               <span className="sd-step-t tabular-nums">
                 {st.over && <><TriangleAlert className="size-3 sd-warn-ic" aria-hidden="true" /><span className="sr-only">超過中位，</span></>}
-                <b>{st.took === null ? '—' : spanLabel(st.took)}</b>
-                {st.med !== null && <span className="sd-muted">{' / ' + spanLabel(st.med)}</span>}
+                <b>{st.took === null ? '—' : dur(st.took)}</b>
+                {st.med !== null && <span className="sd-muted">{' / ' + dur(st.med)}</span>}
                 {st.usd !== null && <span className="sd-muted">{' · ' + usd(st.usd)}</span>}
               </span>
             </li>
@@ -204,12 +192,12 @@ function Kpis({ s, now, step, down }: { s: SessionRow; now: number; step: StepVi
   const spark = stagesOf(s).map((g) => (run += g.usd ?? 0));
   const state = down ? { value: '已停止', sub: '任務留在 ' + whereOf(s) }
     : isWaiting(s) ? { value: '等你回答', sub: waitedText(typeof s.gateAt === 'number' ? waitedLabel(now - s.gateAt) : null) ?? '' }
-    : { value: quiet !== null ? spanLabel(quiet) : '—', sub: '沒動靜' + (Number.isFinite(upd) ? '：最後一次更新在 ' + hm(upd) : '') };
+    : { value: quiet !== null ? dur(quiet) : '—', sub: '沒動靜' + (Number.isFinite(upd) ? '：最後一次更新在 ' + hm(upd) : '') };
   return (
     <div data-block="session-kpi" className="sd-kpis" aria-label="這個 session 的四個數字：狀態、本站耗時、花費、派工">
       <KpiTile label="狀態" value={state.value} sub={state.sub} tone={!down && isWaiting(s) ? 'warn' : undefined} />
-      <KpiTile label="本站耗時" value={step && step.took !== null ? spanLabel(step.took) : '—'} tone={step?.over ? 'warn' : undefined} emphasis={step?.over}
-        sub={step && step.med !== null ? '中位 ' + spanLabel(step.med) + (step.over && step.took !== null ? '，多 ' + spanLabel(step.took - step.med) : '') : '這個專案還沒有這站的中位'} />
+      <KpiTile label="本站耗時" value={step && step.took !== null ? dur(step.took) : '—'} tone={step?.over ? 'warn' : undefined} emphasis={step?.over}
+        sub={step && step.med !== null ? '中位 ' + dur(step.med) + (step.over && step.took !== null ? '，多 ' + dur(step.took - step.med) : '') : '這個專案還沒有這站的中位'} />
       <KpiTile label="花費" value={(cost > 0 && usd(cost)) || '—'} sub={'主 session ' + usd(s.usd ?? 0) + ' · 派工 ' + usd(s.agentUsd ?? 0)} spark={spark.length > 1 ? spark : undefined} />
       <KpiTile label="派工" value={typeof s.agents === 'number' ? s.agents + ' 個 agent' : '—'} sub={(s.running ?? 0) + ' 在跑'} />
     </div>
@@ -373,7 +361,7 @@ function CardTab({ s }: { s: SessionRow }) {
               return (
                 <tr key={x.stage}>
                   <td><span className="sd-stage">{x.stage}</span></td>
-                  <td className="sd-num tabular-nums">{x.run ? '進行中' : x.mins === null ? <Missing /> : spanLabel(x.mins * 60e3)}</td>
+                  <td className="sd-num tabular-nums">{x.run ? '進行中' : x.mins === null ? <Missing /> : dur(x.mins * 60e3)}</td>
                   <td dir="auto">{a ? a.answer : x.run && isWaiting(s) ? <span className="sd-muted">等你回答</span> : <Missing />}</td>
                   <td className="sd-num tabular-nums">{x.usd === null ? <Missing /> : usd(x.usd)}</td>
                   <td>{h ? <a className="sd-link" href={h}>{x.report}</a> : <Missing />}</td>
