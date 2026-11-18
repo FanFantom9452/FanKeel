@@ -7,6 +7,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { quantile, editCountOf, cutOf, ratioOf, sessionOf, compare, parseRange } = require('../lib/compare.js');
 const tmp = require('./tmp.js');
+const { spawnSync } = require('node:child_process');
+const { format } = require('../lib/compare.js');
+const { verdict } = require('../lib/spend-verdict.js');
 
 // Local wall-clock, the clock parseRange cuts whole days with.
 const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi || 0).toISOString();
@@ -110,4 +113,51 @@ test('compare: one cut from both ranges, three groups with n, quartiles, and one
     assert.equal(b.groups[0].ratio, a.groups[0].ratio, 'one object on both rows');
     assert.equal(a.groups[1].ratio, null, '3 and 1: under 20');
     assert.equal(a.medianUsd, 2, 'the pooled median row is unchanged');
+});
+
+test('format: group rows after the existing ones, the cut in the labels, the sentence last', () => {
+    const out = format(compare(fixture(), parseRange(A), parseRange(B)));
+    assert.match(out, /^sessions\s+25\s+23$/m);
+    assert.match(out, /^no files edited sessions\s+20\s+20$/m);
+    assert.match(out, /^no files edited median usd \(p25-p75\)\s+\$2\.00 \(\$2\.00-\$2\.00\)\s+\$1\.00 \(\$1\.00-\$1\.00\)$/m);
+    assert.match(out, /^no files edited after \/ before\s+0\.50x \(95% 0\.50x-0\.50x\)$/m);
+    assert.match(out, /^small edit \(1-7 files\) sessions\s+3\s+1$/m);
+    assert.match(out, /^small edit \(1-7 files\) after \/ before\s+too few sessions \(1; needs 20 in each\), not compared$/m);
+    assert.match(out, /^large edit \(8\+ files\) sessions\s+2\s+2$/m);
+    assert.match(out, /^large edit \(8\+ files\) median usd \(p25-p75\)\s+\$30\.00 \(\$30\.00-\$30\.00\)\s+\$30\.00 \(\$30\.00-\$30\.00\)$/m);
+    assert.ok(out.indexOf('total usd') < out.indexOf('no files edited sessions'), 'existing rows keep their place; groups come after');
+    assert.match(out, /cannot show that a difference is fankeel's\.$/);
+});
+
+test('format: an interval spanning 1 says no clear difference; a zero before median says no ratio; an empty group shows -', () => {
+    const g = (key, ratio, n) => ({ key, n: n === undefined ? 20 : n, p25: 1, median: 1, p75: 1, usds: [], ratio });
+    const row = (label, groups, cut) => ({
+        label, sessions: 60, usd: 60, tokens: 0, usdPerSession: 1, medianUsd: 1, tokensPerSession: 0,
+        agentShare: 0, write1hShare: 0, models: {}, cut: cut || 4, groups,
+    });
+    const groups = [g('none', { x: 1.1, lo: 0.8, hi: 1.5 }), g('small', null), g('large', { x: 2.21, lo: 1.53, hi: 3.6 })];
+    const out = format([row(A, groups), row(B, groups)]);
+    assert.match(out, /^no files edited after \/ before\s+1\.10x \(95% 0\.80x-1\.50x\), no clear difference$/m);
+    assert.match(out, /^small edit \(1-4 files\) after \/ before\s+before median is \$0\.00, no ratio$/m);
+    assert.match(out, /^large edit \(5\+ files\) after \/ before\s+2\.21x \(95% 1\.53x-3\.60x\)$/m);
+    const empty = [g('none', null), g('small', null), g('large', null, 0)];
+    const one = format([row(A, groups, 1), row(B, empty, 1)]);
+    assert.match(one, /^small edit \(1 file\) sessions\s+20\s+20$/m);
+    assert.match(one, /^large edit \(2\+ files\) median usd \(p25-p75\)\s+\$1\.00 \(\$1\.00-\$1\.00\)\s+-$/m);
+    assert.match(one, /^large edit \(2\+ files\) after \/ before\s+too few sessions \(0; needs 20 in each\), not compared$/m);
+});
+
+test('the subagent-share gate says it is for the 1h cache write share line only', () => {
+    const w = (agentShare) => ({ sessions: 100, usd: 100, agentShare, write1hShare: 0.2 });
+    const v = verdict(w(0.59), w(0.73));
+    assert.equal(v.measurable, false);
+    assert.match(v.reasons.join(';'), /^subagent share 59% vs 73% differs by more than 10 points — this gate is for the 1h cache write share line only/);
+});
+
+test('usage-compare prints the grouped rows and the sentence under the table', () => {
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'usage-compare.js'),
+        '--before', A, '--after', B, '--config-dir', fixture()], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^no files edited sessions\s+20\s+20$/m);
+    assert.match(r.stdout, /cannot show that a difference is fankeel's\.$/m);
 });
