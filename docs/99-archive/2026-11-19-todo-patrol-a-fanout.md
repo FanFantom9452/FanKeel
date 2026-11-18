@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # 等子喚醒改由主控派出 Implementation Plan

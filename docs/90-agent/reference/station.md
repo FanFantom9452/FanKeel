@@ -220,7 +220,7 @@ when none of its models is in the price table
 (`lib/station.js:1279`, `usd: s.cost && s.cost.priced.length ? s.cost.usd : 0,`,
 `lib/station.js:1280`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
 How a page shows them is its own choice, and the old page's single `cost(s)` total is gone:
-全部 sessions adds the two (`costOf`, `station-ui/src/lib/sessions.ts:51`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`),
+全部 sessions adds the two (`costOf`, `station-ui/src/lib/sessions.ts:49`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`),
 the session hero adds them too (`station-ui/src/components/Session.tsx:188`, `const cost = (s.usd ?? 0) + (s.agentUsd ?? 0);`),
 and the phone page's row prints `usd` alone (`station-ui/src/components/Mobile.tsx:312`, `{usd(r.usd) ?? '—'}`), which leaves the agents out.
 The old page's `sessionHeadHtml` is now `Head` (`station-ui/src/components/Session.tsx:142`, `function Head({ s, steps, stoppedAt, nonce, onStopped }`),
@@ -230,9 +230,9 @@ nothing to add (`Missing`, `station-ui/src/components/Sessions.tsx:80`, `{c ? <s
 
 Beside the cost cell of 全部 sessions, and nowhere else, the page adds that
 session's account's share, `≈ 週 x% · 5H y%`: `Quota` (`station-ui/src/components/Sessions.tsx:40`, `const c = costOf(s), parts = c > 0 ? quotaParts(c, s.account, accounts) : [];`)
-calls `quotaParts` (`station-ui/src/lib/sessions.ts:197`, `export function quotaParts(usd: number, account: string | null | undefined, accounts: Account[]): string[] {`),
+calls `quotaParts` (`station-ui/src/lib/sessions.ts:195`, `export function quotaParts(usd: number, account: string | null | undefined, accounts: Account[]): string[] {`),
 which divides the amount by the account's `pp7` and `pp5`
-(`station-ui/src/lib/sessions.ts:200`, `const week = pctOf(usd, a.pp7), five = pctOf(usd, a.pp5);`). Those two come from `data.quota.accounts`
+(`station-ui/src/lib/sessions.ts:198`, `const week = pctOf(usd, a.pp7), five = pctOf(usd, a.pp5);`). Those two come from `data.quota.accounts`
 (`station-ui/src/components/Sessions.tsx:299`, `const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];`),
 which the server fills with its share rule
 (`lib/station.js:1171`, `a.pp7 = share.perPoint(a.span, bins);`), whose `MIN_POINTS` of 10
@@ -240,7 +240,7 @@ which the server fills with its share rule
 The old page's `FK_QSHARE.quotaShare` is that file's `quotaShare`; the shell no longer loads it, only the server does
 (`assets/station-v2/index.html:11`, `<script src="app.js"></script>`). Both parts are API-equivalent estimates, not a reading
 of the quota line, and carry the title
-`station-ui/src/lib/sessions.ts:45`, `export const QUOTA_TITLE = '估算：API 價格 ÷ 這個帳號每 1% 額度的美元';`;
+`station-ui/src/lib/sessions.ts:43`, `export const QUOTA_TITLE = '估算：API 價格 ÷ 這個帳號每 1% 額度的美元';`;
 a session with no account shows none. A sum over sessions has no
 single account, so no other figure carries a share.
 
@@ -310,7 +310,7 @@ The old page's stage strip, drawn in an opened 清單 row with a segment per sta
 with the opened row: a stale-card row links to the session page and opens nothing
 (`station-ui/src/components/List.tsx:241`, `href={hrefOf('session', r.id)}`).
 The route is drawn as steps instead, in two places that share one rule: `places`
-(`station-ui/src/lib/live.ts:24`, `export function places(route: string[] | undefined, stage: string | null | undefined, gate: boolean): Place[] | null {`)
+(`station-ui/src/lib/live.ts:22`, `export function places(route: string[] | undefined, stage: string | null | undefined, gate: boolean): Place[] | null {`)
 marks each stop `done`, `cur`, `gate` or `todo`, and `ProgressRow` on 現在
 (`station-ui/src/components/Now.tsx:273`, `const p = places(s.route ?? undefined, s.stage, r.need === 'wait');`) draws it with `n/N` beside the list;
 the session head's rail does the same with `stepViews`
@@ -719,13 +719,13 @@ The old 進行中 cards 正在跑, 可能停了 and 未登記, its 帳號 seg an
 **Sessions**, `#/sessions`, is `Sessions`
 (`station-ui/src/components/Sessions.tsx:293`, `export function Sessions(props: PageProps) {`), all inside `data-block="sessions-page"`: a banner, `ss-need`, linking to the 停了沒收 rows when there are any,
 four number tiles (近 7 天, 停了沒收, 近 7 天花費 and 近 30 天每件落地), then `ss-list`, a card with its filters in its
-head and ten rows a page (`station-ui/src/lib/sessions.ts:34`, `export const PER = 10;`), with 停了沒收 and 做法 cards beside it.
+head and ten rows a page (`station-ui/src/lib/sessions.ts:32`, `export const PER = 10;`), with 停了沒收 and 做法 cards beside it.
 The filters are 狀態, 專案 and 期間 (今天, 近 7 天, 近 30 天 or 全部時間)
-(`station-ui/src/lib/sessions.ts:36`, `export const PLABEL: Record<Period, string> = { '1': '今天', '7': '近 7 天', '30': '近 30 天', '': '全部時間' };`), AND-ed,
+(`station-ui/src/lib/sessions.ts:34`, `export const PLABEL: Record<Period, string> = { '1': '今天', '7': '近 7 天', '30': '近 30 天', '': '全部時間' };`), AND-ed,
 and the list sorts on 最後動靜, 花費 or 用時, a second click reversing it
-(`station-ui/src/lib/sessions.ts:41`, `export const FRESH: Query = { st: '', d: '7', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };`
+(`station-ui/src/lib/sessions.ts:39`, `export const FRESH: Query = { st: '', d: '7', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };`
 is where it starts: 7 days, newest first). `view` filters with one `match` and counts the periods against everything but the date
-(`station-ui/src/lib/sessions.ts:94`, `export function view(all: Sess[], q: Query, now: number): { list: Sess[]; periods: PeriodSum[] } {`).
+(`station-ui/src/lib/sessions.ts:92`, `export function view(all: Sess[], q: Query, now: number): { list: Sess[]; periods: PeriodSum[] } {`).
 Ticking up to three rows and pressing 比較 puts their cost, time and stage side by side in place of the list
 (`station-ui/src/components/Sessions.tsx:325`, `setTicked(picked.length < 3 ? [...picked, id] : picked)`).
 `recentRows` and the old 最近 list that was drawn "only when that module is missing" went with the old page, and so did 清單 as a page of its own.

@@ -596,6 +596,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份盤點的 plan：索引與十二組（await、hooks、profile、render、ask、suite、樣板倉庫、行程內、負載、station 頁、Pane 資料、Pane 畫面） | `docs/99-archive/2026-11-18-todo-sweep-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-18 第二輪）：Pane 的 TODO 與花費畫成圓環、foot 加標籤、帳號名寫星期，外加十組 26 個任務；白話版待你挑 | [reports/patrols/2026-11-18-todo-patrol.md](90-agent/reports/patrols/2026-11-18-todo-patrol.md) — *繁體中文* |
 | 那份盤點的 plan：索引與十組（task、inject、guard、stages、suite、ledger、docs、白話版、Pane、花費） | `docs/99-archive/2026-11-18-todo-patrol-index.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-19）：等子喚醒改由主控派出並等齊，外加八組 23 個任務做完 19 個；手機重判、兩個刪除與寫法設定留給你 | [reports/patrols/2026-11-19-todo-patrol.md](90-agent/reports/patrols/2026-11-19-todo-patrol.md) — *繁體中文* |
+| 那份盤點的 plan：索引與八組（等子喚醒、共用 helper、三個頁面、死程式碼、UI 小修、專案頁、手機重判、文件） | `docs/99-archive/2026-11-19-todo-patrol-index.md` — *built, 繁體中文* |
 | gate 首次通過率（11-14）：頭 30 個 stage gate 一次過 22 個，8 筆退件逐筆分類，扣掉兩筆非格式退件剛好 24/30 | [reports/2026-11-14-gate-first-try-check.md](90-agent/reports/2026-11-14-gate-first-try-check.md) — *繁體中文* |
 | TODO 全表盤點（11-14 第二輪）：land 紀錄與續跑、land 鎖、audit 被拒紀錄、監控站專案鍵、跨專案 why、重開後重問 gate、等你計入開著的 gate | [reports/2026-11-14-todo-patrol-land-log.md](90-agent/reports/2026-11-14-todo-patrol-land-log.md) — *繁體中文* |
 | TODO 全表盤點（11-15）：Pane 圓盤畫回來、四種狀態、開啟中、suite 標出機器卡住、retro 與 slimmer 被拒不重提、Trovara 分支讀完 | [reports/2026-11-15-todo-sweep.md](90-agent/reports/2026-11-15-todo-sweep.md) — *繁體中文* |
