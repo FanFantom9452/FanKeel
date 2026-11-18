@@ -32,14 +32,15 @@ test('landAllows answers push only at land, and only when land.push is true', ()
 });
 
 test('with land.push true at land, the bare git push runs after the handover', () => {
-    for (const c of ['git push', 'git.exe push', 'git -C .fankeel/worktrees/aaaaaaaa push', 'git push  ']) {
+    for (const c of ['git push', 'git.exe push', 'git push  ']) {
         assert.equal(preanswerHit(LAND, c, undefined, null, push(true)), null, c);
     }
 });
 
 test('a push naming a remote, a branch or a flag, or chained to another, stays queued', () => {
     for (const c of ['git push origin main', 'git push gitea main', 'git push --force', 'git push -f', 'git push --no-verify',
-        'git push -u origin fk/aaaaaaaa', 'git push --all', 'git push --mirror', 'git push --tags', 'git push && git push gitea main']) {
+        'git push -u origin fk/aaaaaaaa', 'git push --all', 'git push --mirror', 'git push --tags', 'git push && git push gitea main',
+        'git -C .fankeel/worktrees/aaaaaaaa push', 'git -C $(id) push', 'git -C `id` push']) {
         assert.equal(preanswerHit(LAND, c, undefined, null, push(true)), 'push', c);
     }
 });
