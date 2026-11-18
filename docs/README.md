@@ -1045,6 +1045,7 @@ is corrected by the next one, not by rewriting this.
 | What do the suite's ~9000 tests actually check, and what is the next lever to make `suite.js` markedly faster — drawi… | [90-agent/judgements/2026-11-17-suite-speed.md](90-agent/judgements/2026-11-17-suite-speed.md) — *judged 2026-11-17, fable 5.2* |
 | Would swapping the test runtime or framework — Bun, Vitest, Deno, or a Rust-based runner — speed up fankeel's suite m… | [90-agent/judgements/2026-11-17-suite-speed-runtime.md](90-agent/judgements/2026-11-17-suite-speed-runtime.md) — *judged 2026-11-17, fable 5.2* |
 | Brief 103 — Most recent session trouble is AskUserQuestion refusals; if it is only casing, why not a script that capi… | [90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md](90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md) — *judged 2026-11-18, fable 5.2* |
+| 104 — 前後對照：用什麼統計告訴使用者「裝 fankeel 之前 vs 之後」花多少 | [90-agent/judgements/2026-11-18-before-after-cost-stat.md](90-agent/judgements/2026-11-18-before-after-cost-stat.md) — *judged 2026-11-18, fable 5.2* |
 
 ## The five scanners
 
