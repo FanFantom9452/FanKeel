@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { List, START, countsOf, filterWords, relLabel, rowOutcome, rowsOf, staleOutcome, tok, viewOf, whyWord } from './List';
-import { hrefOf } from '@/lib/route';
+import { HOME, StaleCard, relLabel, rowOutcome, rowsOf, staleOutcome, useStale, whyWord } from './List';
 import type { PageProps } from '@/lib/route';
 
 let calls: { url: string; form: URLSearchParams }[] = [];
@@ -41,18 +40,7 @@ describe('List helpers', () => {
     expect(a).toMatchObject({ key: 'a1|F:\\r1', reg: 'fankeel', ask: '修 README', state: 'live', burn: 94889 });
     expect(b).toMatchObject({ state: 'down', reg: 'y', ask: '' });
   });
-  it('stale rows are their own group, the rest newest first, and a cleared stale row joins the rest as 已結束', () => {
-    const rows = rowsOf([ses('s1', { state: 'stale', updated: NOW - 20 * H }), ses('l1', { updated: NOW - 3 * H }), ses('d1', { state: 'down', updated: NOW - H })] as In);
-    const none = new Set<string>(), gone = new Set(['s1|F:\\r1']);
-    expect([viewOf(rows, START, none).stale, viewOf(rows, START, none).rest].map((g) => g.map((r) => r.id))).toEqual([['s1'], ['d1', 'l1']]);
-    expect([viewOf(rows, START, gone).stale, viewOf(rows, START, gone).rest].map((g) => g.map((r) => r.id))).toEqual([[], ['d1', 'l1', 's1']]);
-    expect(countsOf(rows, gone)).toMatchObject({ all: 3, live: 1, stale: 0, down: 2 });
-    expect(viewOf(rows, { ...START, state: 'stale' }, none).rest).toEqual([]);
-  });
-  it('the empty message names every filter; numbers and dates read the way the mockup prints them', () => {
-    expect(filterWords({ ...START, q: 'x', state: 'stale', reg: 'F:\\r1', stage: 'plan' }, () => 'fankeel'))
-      .toBe('目前的篩選是搜尋「x」、狀態「停了沒收」、registry「fankeel」、停在「plan」；換個關鍵字，或清掉篩選。');
-    expect([tok(null), tok(940), tok(94889), tok(2_300_000)]).toEqual([null, '940', '95k', '2.3M']);
+  it('relLabel reads the way the mockup prints it', () => {
     expect([30e3, 3 * H, 50 * H, 8 * 24 * H].map((d) => relLabel(NOW - d, NOW))).toEqual(['剛剛', '3 小時前', '2 天前', '11-09']);
   });
   it('a /clear reply is ok, refused in words, or lost; a /clear-stale reply maps refused ids to reasons', () => {
@@ -69,145 +57,54 @@ describe('List helpers', () => {
 
 const OK = { loading: false, hasData: true, error: null, readAt: NOW };
 const STALE = [ses('s-old1', { state: 'stale', updated: NOW - 30 * H }), ses('s-old2', { state: 'stale', updated: NOW - 20 * H, root: 'F:\\r2', project: 'eval' }), ses('s-new', { state: 'stale', updated: NOW - H })];
-const PROJECTS = [{ root: 'F:\\r1', gone: false, unreadable: 2, mapAt: null, build: [{ name: 'task-1', files: 3 }] }, { root: 'F:\\r2', gone: false, unreadable: 0, build: [] }, { root: 'F:\\gone', gone: true }];
 const DATA = (sessions = [...STALE, ses('l1'), ses('d1', { state: 'down', updated: NOW - 5 * H })], over: Record<string, unknown> = {}) =>
-  ({ serve: true, nonce: 'n1', plugin: 'P', projects: PROJECTS, sessions, ...over }) as unknown as PageProps['data'];
-const LIST = { page: 'list' as const, parts: [], query: new URLSearchParams() };
-function draw(over: Partial<PageProps> = {}) {
-  const props: PageProps = { data: DATA(), load: OK, now: NOW, route: LIST, go: vi.fn(), reload: vi.fn(), openGate: vi.fn(), ...over };
-  return { ...render(<List {...props} />), props };
+  ({ serve: true, nonce: 'n1', plugin: 'P', sessions, ...over }) as unknown as PageProps['data'];
+const ROUTE = { page: 'sessions' as const, parts: [], query: new URLSearchParams() };
+// Sessions 頁的接法：卡、toast，與 HOME 那個狀態篩選。
+function Harness(p: PageProps) {
+  const s = useStale(p);
+  return <><select id={HOME.slice(1)} aria-label="狀態" /><StaleCard s={s} now={p.now} />{s.act.toast}</>;
 }
-const ids = (c: HTMLElement, block: string) => [...c.querySelectorAll(`[data-block="${block}"] tr[data-key]`)].map((t) => t.getAttribute('data-key')!.split('|')[0]);
+function draw(over: Partial<PageProps> = {}) {
+  const props: PageProps = { data: DATA(), load: OK, now: NOW, route: ROUTE, go: vi.fn(), reload: vi.fn(), openGate: vi.fn(), ...over };
+  return { ...render(<Harness {...props} />), props };
+}
+const ids = (c: HTMLElement) => [...c.querySelectorAll('[data-block="ss-stale"] li[data-key]')].map((t) => t.getAttribute('data-key')!.split('|')[0]);
 
-describe('List', () => {
-  it('stale rows are pinned above the rest; the bulk button counts only the old ones, the fresh one asks for 仍然清掉; a header sorts', () => {
+describe('Stale card', () => {
+  it('lists the stopped sessions longest first with how long each stopped; the bulk button counts only the old ones', () => {
     const { container } = draw();
-    expect([ids(container, 'list-stale'), ids(container, 'list-rows')]).toEqual([['s-new', 's-old2', 's-old1'], ['l1', 'd1']]);
-    expect(container.querySelector('[data-action="clear"]')!.textContent).toBe('清掉其中 2 個');
-    const fresh = container.querySelector('tr[data-key^="s-new"] [data-action="clear-row"]')!;
+    expect(ids(container)).toEqual(['s-old1', 's-old2', 's-new']);
+    expect([...container.querySelectorAll('.ss-row-v')].map((v) => v.textContent)).toEqual(['停了 1 天', '停了 20 小時', '停了 1 小時']);
+    expect(container.querySelector('[data-action="clear-stale"]')!.textContent).toBe('清掉其中 2 個');
+    const fresh = container.querySelector('li[data-key^="s-new"] [data-action="clear-row"]')!;
     expect([fresh.getAttribute('data-force'), fresh.textContent]).toEqual(['1', '仍然清掉「任務 s-new」']);
     expect(screen.getByText(/1 小時前還有動作/)).toBeTruthy();
-    const on = () => container.querySelector('th[aria-sort]:not([aria-sort="none"])')!;
-    expect(on().textContent).toBe('最後動作');
-    fireEvent.click(screen.getByRole('button', { name: '任務' }));
-    expect([on().getAttribute('aria-sort'), ids(container, 'list-rows')]).toEqual(['ascending', ['d1', 'l1']]);
   });
-  it('clear takes the old stale rows out of 停了沒收 at once and they read 已結束 in the rest', () => {
+  it('no stale session draws no card at all', () => {
+    const { container } = draw({ data: DATA([ses('l1')]) });
+    expect(container.querySelector('[data-block="ss-stale"]')).toBeNull();
+  });
+  it('more than five draws the five longest stopped and says how many wait behind them', () => {
+    const many = Array.from({ length: 7 }, (_, i) => ses('s' + i, { state: 'stale', updated: NOW - (20 + i) * H }));
+    const { container } = draw({ data: DATA(many) });
+    expect(ids(container)).toEqual(['s6', 's5', 's4', 's3', 's2']);
+    expect(container.querySelector('.ss-more')!.textContent).toContain('其餘 2 個');
+    expect(container.querySelector('[data-action="clear-stale"]')!.textContent).toBe('清掉這 7 個');
+  });
+  it('clear takes the old rows off the card at once and leaves the fresh one', () => {
     const { container } = draw();
-    fireEvent.click(container.querySelector('[data-action="clear"]')!);
-    expect([ids(container, 'list-stale'), ids(container, 'list-rows')]).toEqual([['s-new'], ['l1', 'd1', 's-old2', 's-old1']]);
-    expect(container.querySelector('tr[data-key^="s-old1"]')!.getAttribute('data-st')).toBe('down');
-  });
-  it('a search with no match names the filter and one button puts every filter back', () => {
-    const { container } = draw();
-    fireEvent.change(screen.getByLabelText('找 session'), { target: { value: 'zzz' } });
-    expect(container.querySelector('[data-block="list-stale"]')).toBeNull();
-    expect(screen.getByText(/目前的篩選是搜尋「zzz」/)).toBeTruthy();
-    fireEvent.click(screen.getByText('清掉篩選，看全部'));
-    expect(ids(container, 'list-rows')).toEqual(['l1', 'd1']);
-  });
-  it('picking a registry narrows the list and shows its card; a gone registry says how to forget it', () => {
-    const a = draw();
-    fireEvent.click(screen.getByRole('button', { name: /Registry/ }));
-    fireEvent.click(screen.getByRole('option', { name: /fankeel/ }));
-    expect(a.container.querySelector('[data-block="list-registry"]')!.textContent).toContain('解析不了的 session 檔2 個');
-    expect(ids(a.container, 'list-stale')).toEqual(['s-new', 's-old1']);
-    a.unmount();
-    const b = draw({ route: { ...LIST, query: new URLSearchParams({ reg: 'F:\\gone' }) } });
-    expect(b.container.querySelector('[data-block="list-registry"]')!.getAttribute('data-state')).toBe('gone');
-    expect(screen.getByText(/station\.js --forget "F:\\gone"/)).toBeTruthy();
-  });
-  it('ticking rows opens the compare tray, two at most, the oldest tick dropped', () => {
-    const { container } = draw();
-    const box = (id: string) => container.querySelector(`tr[data-key^="${id}"] input[type="checkbox"]`)!;
-    fireEvent.click(box('l1'));
-    expect(screen.getByText('再勾一個才能比較')).toBeTruthy();
-    fireEvent.click(box('d1'));
-    fireEvent.click(box('s-new'));
-    const go = container.querySelector('[data-block="list-selbar"] [data-action="compare"]')!;
-    expect(go.getAttribute('href')).toBe(hrefOf('sessions') + '?cmp=' + encodeURIComponent('d1,s-new'));
-  });
-  it('more than 100 rows page by 100', () => {
-    const { container } = draw({ data: DATA(Array.from({ length: 150 }, (_, i) => ses('r' + i, { updated: NOW - i * 60e3 }))) });
-    expect(ids(container, 'list-rows')).toHaveLength(100);
-    fireEvent.click(screen.getByRole('button', { name: '第 2 頁' }));
-    expect(ids(container, 'list-rows')[0]).toBe('r100');
-    expect(container.querySelector('nav[aria-label="清單的分頁"]')!.textContent).toContain('第 101–150 個，共 150 個');
-  });
-  it('loading, a lost station with nothing read, and no sessions at all each say what they are', () => {
-    const state = (c: HTMLElement) => c.querySelector('[data-block="list-table"]')!.getAttribute('data-state');
-    const a = draw({ data: null, load: { loading: true, hasData: false, error: null, readAt: null } });
-    expect(state(a.container)).toBe('loading');
-    a.unmount();
-    const b = draw({ data: null, load: { loading: false, hasData: false, error: { why: '連不上 station serve', next: '確認它還在跑' }, readAt: null } });
-    fireEvent.click(screen.getByRole('button', { name: '重新讀取清單' }));
-    expect(b.props.reload).toHaveBeenCalled();
-    b.unmount();
-    const c = draw({ data: DATA([]) });
-    expect([state(c.container), screen.getByText('還沒有 session。').tagName]).toEqual(['empty', 'B']);
+    fireEvent.click(container.querySelector('[data-action="clear-stale"]')!);
+    expect(ids(container)).toEqual(['s-new']);
   });
   it('a page saved to disk cannot post: the clear buttons are disabled and the terminal command is offered', () => {
     const { container } = draw({ data: DATA(undefined, { serve: false }) });
-    expect((container.querySelector('[data-action="clear"]') as HTMLButtonElement).disabled).toBe(true);
-    const row = container.querySelector('tr[data-key^="s-old1"] [data-action="clear-row"]') as HTMLButtonElement;
+    expect((container.querySelector('[data-action="clear-stale"]') as HTMLButtonElement).disabled).toBe(true);
+    const row = container.querySelector('li[data-key^="s-new"] [data-action="clear-row"]') as HTMLButtonElement;
     expect(row.disabled).toBe(true);
     fireEvent.click(row);
-    expect([ids(container, 'list-stale'), container.querySelector('[data-block="list-undo"]')]).toEqual([['s-new', 's-old2', 's-old1'], null]);
+    expect([ids(container), container.querySelector('[data-block="toast-undo"]')]).toEqual([['s-old1', 's-old2', 's-new'], null]);
     expect(container.textContent).toContain('node P/scripts/task.js clear <id> --root "<registry>"');
-  });
-  it('the 狀態 chips narrow to one state; 在跑 hides the pinned group', () => {
-    const { container } = draw();
-    fireEvent.click(screen.getByRole('radio', { name: /在跑/ }));
-    expect([ids(container, 'list-stale'), ids(container, 'list-rows')]).toEqual([[], ['l1']]);
-    fireEvent.click(screen.getByRole('radio', { name: /已結束/ }));
-    expect(ids(container, 'list-rows')).toEqual(['d1']);
-  });
-  it('停在哪一站 keeps only the rows stopped at that stage', () => {
-    const { container } = draw({ data: DATA([...STALE, ses('l1'), ses('p1', { stage: 'plan' })]) });
-    fireEvent.click(screen.getByRole('button', { name: /停在哪一站/ }));
-    fireEvent.click(screen.getByRole('option', { name: /^plan/ }));
-    expect([ids(container, 'list-stale'), ids(container, 'list-rows')]).toEqual([[], ['p1']]);
-  });
-  it('a pick list closes on a press outside it and when focus leaves it', () => {
-    draw();
-    const open = () => fireEvent.click(screen.getByRole('button', { name: /Registry/ }));
-    open();
-    fireEvent.pointerDown(screen.getByRole('option', { name: /eval/ }));
-    expect(screen.queryByRole('listbox')).not.toBeNull();
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole('listbox')).toBeNull();
-    open();
-    fireEvent.focusOut(screen.getByRole('button', { name: /Registry/ }), { relatedTarget: screen.getByLabelText('找 session') });
-    expect(screen.queryByRole('listbox')).toBeNull();
-  });
-  it('取消勾選 empties the compare tray', () => {
-    const { container } = draw();
-    fireEvent.click(container.querySelector('tr[data-key^="l1"] input[type="checkbox"]')!);
-    fireEvent.click(screen.getByRole('button', { name: '取消勾選' }));
-    expect([container.querySelector('[data-block="list-selbar"]'), (container.querySelector('tr[data-key^="l1"] input') as HTMLInputElement).checked]).toEqual([null, false]);
-  });
-  it('a ticked row is marked data-picked, not aria-selected', () => {
-    const { container } = draw();
-    fireEvent.click(container.querySelector('tr[data-key^="l1"] input[type="checkbox"]')!);
-    const tr = container.querySelector('tr[data-key^="l1"]')!;
-    expect([tr.hasAttribute('data-picked'), tr.hasAttribute('aria-selected')]).toEqual([true, false]);
-  });
-  it('下一頁 and 上一頁 step one page', () => {
-    const { container } = draw({ data: DATA(Array.from({ length: 150 }, (_, i) => ses('r' + i, { updated: NOW - i * 60e3 }))) });
-    fireEvent.click(screen.getByRole('button', { name: '下一頁' }));
-    expect(ids(container, 'list-rows')[0]).toBe('r100');
-    fireEvent.click(screen.getByRole('button', { name: '上一頁' }));
-    expect(ids(container, 'list-rows')[0]).toBe('r0');
-  });
-  it('the header 清掉篩選 puts the filters back while rows still match', () => {
-    const { container } = draw();
-    fireEvent.change(screen.getByLabelText('找 session'), { target: { value: 'old1' } });
-    fireEvent.click(screen.getByRole('button', { name: '清掉篩選' }));
-    expect([(screen.getByLabelText('找 session') as HTMLInputElement).value, ids(container, 'list-rows')]).toEqual(['', ['l1', 'd1']]);
-  });
-  it('data kept after a failed read says it is old and when it was read', () => {
-    const { container } = draw({ load: { ...OK, error: { why: '連不上 station serve', next: '確認它還在跑' } } });
-    expect(container.querySelector('[data-block="list-table"] p[data-state="stale"]')!.textContent).toMatch(/^連不上 station serve · 最後讀到 .+，下面是那時的資料$/);
   });
   it('複製指令 copies the command; a refused copy says so instead of staying silent', async () => {
     const writeText = vi.fn(() => Promise.resolve());
@@ -226,12 +123,12 @@ describe('List', () => {
 });
 
 describe('List clear', () => {
-  const toast = (c: HTMLElement) => c.querySelector('[data-block="list-undo"]');
+  const toast = (c: HTMLElement) => c.querySelector('[data-block="toast-undo"]');
   it('the bulk clear waits 8 s, posts once per registry with the nonce, ignores the fresh row it did not ask for, and reloads', async () => {
     vi.useFakeTimers();
     reply = (_url, form) => (form.get('root') === 'F:\\r1' ? { status: 409, body: '{"cleared":1,"refused":["s-new: fresh"]}' } : { status: 200, body: '{"cleared":1,"refused":[]}' });
     const { container, props } = draw();
-    fireEvent.click(container.querySelector('[data-action="clear"]')!);
+    fireEvent.click(container.querySelector('[data-action="clear-stale"]')!);
     expect(toast(container)!.textContent).toContain('已清掉 2 個停了沒收的 session，移到「已結束」8 秒內可以復原');
     await tick(7);
     expect(calls).toEqual([]);
@@ -244,10 +141,10 @@ describe('List clear', () => {
   it('復原清除 inside the 8 s puts the rows back and posts nothing', async () => {
     vi.useFakeTimers();
     const { container } = draw();
-    fireEvent.click(container.querySelector('[data-action="clear"]')!);
+    fireEvent.click(container.querySelector('[data-action="clear-stale"]')!);
     await tick(3);
     fireEvent.click(screen.getByRole('button', { name: '復原清除' }));
-    expect(ids(container, 'list-stale')).toEqual(['s-new', 's-old2', 's-old1']);
+    expect(ids(container)).toEqual(['s-old1', 's-old2', 's-new']);
     await tick(10);
     expect([calls, toast(container)]).toEqual([[], null]);
   });
@@ -255,39 +152,29 @@ describe('List clear', () => {
     vi.useFakeTimers();
     reply = () => ({ status: 409, body: '{"ok":false,"why":"that session is running; nothing to clear"}' });
     const { container } = draw();
-    fireEvent.click(container.querySelector('tr[data-key^="s-new"] [data-action="clear-row"]')!);
-    expect(ids(container, 'list-stale')).toEqual(['s-old2', 's-old1']);
+    fireEvent.click(container.querySelector('li[data-key^="s-new"] [data-action="clear-row"]')!);
+    expect(ids(container)).toEqual(['s-old1', 's-old2']);
     await tick(8);
     expect(calls.map((c) => [c.url, c.form.get('id'), c.form.get('force')])).toEqual([['/clear', 's-new', '1']]);
-    expect(ids(container, 'list-stale')[0]).toBe('s-new');
+    expect(ids(container)[0]).toBe('s-new');
     expect(container.querySelector('.ls-err')!.textContent).toContain('沒清掉：它又在跑了。');
     expect(toast(container)!.textContent).toContain('清掉 0 個，1 個沒清。');
-  });
-  it('a filtered bulk clear posts each row, since /clear-stale would also clear the rows the filter hides', async () => {
-    vi.useFakeTimers();
-    const { container } = draw({ data: DATA([...STALE, ses('s-old3', { state: 'stale', updated: NOW - 40 * H })]) });
-    fireEvent.change(screen.getByLabelText('找 session'), { target: { value: 'old1' } });
-    fireEvent.click(container.querySelector('[data-action="clear"]')!);
-    // 沒有別的清掉按鈕，焦點落在 toast 的復原清除上，倒數停住；焦點離開才走。
-    act(() => screen.getByLabelText('找 session').focus());
-    await tick(8);
-    expect(calls.map((c) => [c.url, c.form.get('id'), c.form.get('force')])).toEqual([['/clear', 's-old1', null]]);
   });
   it('a station that does not answer puts every row back and offers 再送一次', async () => {
     vi.useFakeTimers();
     reply = () => ({ status: 0, body: '' });
     const { container } = draw();
-    fireEvent.click(container.querySelector('[data-action="clear"]')!);
+    fireEvent.click(container.querySelector('[data-action="clear-stale"]')!);
     await tick(8);
-    expect([toast(container)!.getAttribute('data-state'), ids(container, 'list-stale')]).toEqual(['error', ['s-new', 's-old2', 's-old1']]);
+    expect([toast(container)!.getAttribute('data-state'), ids(container)]).toEqual(['error', ['s-old1', 's-old2', 's-new']]);
     expect(toast(container)!.textContent).toContain('沒送到 station');
     reply = () => ({ status: 200, body: '{"cleared":1,"refused":[]}' });
     fireEvent.click(screen.getByRole('button', { name: '再送一次' }));
     await tick(8);
     expect(toast(container)!.getAttribute('data-state')).toBe('done');
   });
-  const bulk = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-action="clear"]')!);
-  const rowBtn = (c: HTMLElement, id: string) => c.querySelector(`tr[data-key^="${id}"] [data-action="clear-row"]`) as HTMLElement;
+  const bulk = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-action="clear-stale"]')!);
+  const rowBtn = (c: HTMLElement, id: string) => c.querySelector(`li[data-key^="${id}"] [data-action="clear-row"]`) as HTMLElement;
   it('a pointer or focus on the toast holds the countdown; leaving it lets the countdown run on', async () => {
     vi.useFakeTimers();
     const { container } = draw();
@@ -324,36 +211,29 @@ describe('List clear', () => {
   it('closing the toast mid-countdown sends at once and puts focus on the search box', async () => {
     vi.useFakeTimers();
     const { container } = draw();
-    fireEvent.click(rowBtn(container, 's-old1'));
+    fireEvent.click(rowBtn(container, 's-new'));
     await tick(2);
     fireEvent.click(screen.getByRole('button', { name: '關閉通知' }));
     await tick(0);
-    expect([calls.map((c) => [c.url, c.form.get('id')]), toast(container), document.activeElement?.id]).toEqual([[['/clear', 's-old1']], null, 'list-q']);
+    expect([calls.map((c) => [c.url, c.form.get('id')]), toast(container), document.activeElement?.id]).toEqual([[['/clear', 's-new']], null, HOME.slice(1)]);
   });
-  it('clear moves focus to the next clear button, or to 復原清除 when none is left; undo puts it back on the first row', async () => {
+  it('clear moves focus to the next clear button, or to 復原清除 when none is left; undo puts it back on 清掉', async () => {
     vi.useFakeTimers();
     const a = draw();
     bulk(a.container);
     expect(document.activeElement).toBe(rowBtn(a.container, 's-new'));
     fireEvent.click(screen.getByRole('button', { name: '復原清除' }));
-    expect(document.activeElement).toBe(rowBtn(a.container, 's-old2'));
+    expect(document.activeElement).toBe(a.container.querySelector('[data-action="clear-stale"]'));
     a.unmount();
     const b = draw({ data: DATA([STALE[0], ses('l1')]) });
-    fireEvent.click(rowBtn(b.container, 's-old1'));
+    bulk(b.container);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '復原清除' }));
-  });
-  it('a cleared row leaves the compare tray', () => {
-    const { container } = draw();
-    fireEvent.click(container.querySelector('tr[data-key^="s-old1"] input[type="checkbox"]')!);
-    fireEvent.click(container.querySelector('tr[data-key^="l1"] input[type="checkbox"]')!);
-    bulk(container);
-    expect([container.querySelector('[data-block="list-selbar"] b')!.textContent, (container.querySelector('tr[data-key^="s-old1"] input') as HTMLInputElement).checked]).toEqual(['1', false]);
   });
   it('a row gone from the data before the send posts nothing and never says it was sent', async () => {
     vi.useFakeTimers();
-    const { container, rerender, props } = draw();
-    fireEvent.click(rowBtn(container, 's-old1'));
-    rerender(<List {...props} data={DATA([STALE[1], STALE[2], ses('l1')])} />);
+    const { container, rerender, props } = draw({ data: DATA([STALE[0], STALE[2], ses('l1')]) });
+    bulk(container);
+    rerender(<Harness {...props} data={DATA([STALE[2], ses('l1')])} />);
     await tick(8);
     expect(calls).toEqual([]);
     expect(toast(container)!.textContent).not.toMatch(/一次|已送給/);
@@ -364,7 +244,7 @@ describe('List clear', () => {
     const { container } = draw();
     bulk(container);
     await tick(8);
-    expect([ids(container, 'list-stale'), toast(container)!.getAttribute('data-state')]).toEqual([['s-old1', 's-new'], 'error']);
+    expect([ids(container), toast(container)!.getAttribute('data-state')]).toEqual([['s-old1', 's-new'], 'error']);
     expect(container.querySelector('.ls-err')!.textContent).toContain(whyWord('running'));
     expect(toast(container)!.textContent).toContain('清掉 1 個，1 個沒清。');
     const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
@@ -377,7 +257,7 @@ describe('List clear', () => {
     const { container } = draw();
     bulk(container);
     await tick(8);
-    expect([ids(container, 'list-stale'), container.querySelector('tr[data-key^="s-old2"]')!.getAttribute('data-st')]).toEqual([['s-old1', 's-new'], 'down']);
+    expect([ids(container), container.querySelector('[data-block="ss-stale"] [data-key^="s-old2"]')]).toEqual([['s-old1', 's-new'], null]);
     expect(container.querySelector('.ls-err')!.textContent).toContain('沒清掉：station 回了 502');
   });
   it('a second clear while the first is still sending keeps its own countdown and undo, whatever the first send says', async () => {
