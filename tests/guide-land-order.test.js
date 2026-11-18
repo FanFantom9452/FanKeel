@@ -4,7 +4,7 @@
 // the worktree order land.js merge → version.js and the chore: commit →
 // task.js land → land.js release → land.js clean, says the post-merge check
 // leaves a record (land.js release's land-log `test` line, because
-// scripts/suite.js:533 refuses --tree for an entry with its own worktree), and
+// scripts/suite.js:652 refuses --tree for an entry with its own worktree), and
 // says what a handover lets through under land.integration: merge.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,7 +42,7 @@ test('the post-merge check is land.js release, which leaves a record; "records n
     assert.match(t, /`node scripts\/land\.js release --session <id>` is the post-merge check, and it leaves a record/);
     assert.ok(t.includes('`land.js: released land.lock — suite green at <sha8> in <main>`'), 'the green line');
     assert.ok(t.includes('`land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`'), 'the red line');
-    assert.match(t, /`suite\.js --tree` is refused for an entry that has its own worktree \(`scripts\/suite\.js:533`\)/);
+    assert.match(t, /`suite\.js --tree` is refused for an entry that has its own worktree \(`scripts\/suite\.js:652`\)/);
 });
 
 test('under a handover with land.integration: merge, the guard lets the merge and the own clean through, and clean proves first', () => {
