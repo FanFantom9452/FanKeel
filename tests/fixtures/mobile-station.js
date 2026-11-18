@@ -2,11 +2,13 @@
 'use strict';
 // A real station (scripts/station.js serve) on fake data, for shooting the phone page /m:
 //
-//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask] [--idle 10]    then  node scripts/render.js --config
+//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask] [--no-local] [--idle 10]    then  node scripts/render.js --config
 //
 // --empty-ask: lab holds no gate, so 等你 is empty. render.json's m-ask-empty is served by a second
-// copy of this fixture on its own port: node tests/fixtures/mobile-station.js --port 28891 --empty-ask
-//
+// copy of this fixture on its own port: node tests/fixtures/mobile-station.js --port 28891 --empty-ask --no-local
+// --no-local: this computer holds no local running session (a77ac400 is not seeded), so the 進度 panel's local
+// list is empty and /m#/progress lists the peer rows, the handed-over ones (render.json m-away, m-away-long)
+// among them. That copy is the one on port 28891, shared with m-ask-empty.
 //
 // It exits after --idle minutes with no request (10 by default; 0 never).
 // Ctrl+C stops it and removes its scratch config dir. The default port is not 28888 so it never
@@ -31,6 +33,7 @@ const phone = require('../../lib/phone.js');
 
 const argPort = process.argv.indexOf('--port');
 const EMPTY_ASK = process.argv.includes('--empty-ask');
+const NO_LOCAL = process.argv.includes('--no-local');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
 // Minutes with no request before the fixture exits on its own; --idle 0 never
 // does. One an agent started by hand and forgot held port 28893 into land's
@@ -43,7 +46,7 @@ const min = (m) => Date.now() - m * 60e3;
 const ACCT_A = '904971ae-67f6-40eb-839b-7a71c3008edd';
 const ACCT_B = '1e4feb89-d534-453c-933a-d6fdfabaec86';
 
-// Handed-over rows (render.json m-away, m-away-long) built the way a station builds them: registry
+// Handed-over rows (render.json m-away, m-away-long, on the --no-local copy) built the way a station builds them: registry
 // data through lib/station.js awayFieldsOf (the clip to 120 chars) then lib/mobile.js rowOf/awayOf.
 function handedRows() {
     const at = new Date(min(30)).toISOString();
@@ -112,8 +115,8 @@ function seed(cfg) {
     // chat line is the desktop's, so lib/phone.js stateOf reads it as running, and /station/phone.json answers 200.
     const ws = path.join(path.dirname(cfg), 'ws');
     registry.ensureLayout(ws);
-    registry.writeSession(ws, 'a77ac400', { active: true, task: '本機任務：手機尚未接手', stage: 'build', route: ['survey', 'build', 'verify'], claims: [], started: new Date(min(20)).toISOString(), updated: new Date().toISOString(), configDir: cfg });
-    phone.append(ws, 'a77ac400', { role: 'desktop', text: '跑一次測試', at: min(1) });
+    if (!NO_LOCAL) registry.writeSession(ws, 'a77ac400', { active: true, task: '本機任務：手機尚未接手', stage: 'build', route: ['survey', 'build', 'verify'], claims: [], started: new Date(min(20)).toISOString(), updated: new Date().toISOString(), configDir: cfg });
+    if (!NO_LOCAL) phone.append(ws, 'a77ac400', { role: 'desktop', text: '跑一次測試', at: min(1) });
     // roots.json lists only that project: no first-run drive scan, and no real registry on the page.
     fs.writeFileSync(path.join(cfg, 'fankeel', 'roots.json'), JSON.stringify({ [path.resolve(ws)]: new Date().toISOString() }) + '\n');
     if (!profile.write(profile.machineFile(cfg), 'station.remote', 'true').ok) throw new Error('station.remote not written');
@@ -127,7 +130,7 @@ function seed(cfg) {
         { sessionId: 'office-cli-1', cwd: 'Z:\\fake\\scratch', entrypoint: 'cli', name: '', status: 'idle', startedAt: min(90) },
         { sessionId: 'office-cli-2', cwd: 'Z:\\fake\\site', entrypoint: 'cli', name: '部落格 RSS 修正', status: 'busy', startedAt: min(8) },
         { sessionId: 'a77ac400', cwd: ws, entrypoint: 'cli', name: '', status: 'busy', startedAt: min(20) },
-    ];
+    ].filter((s) => !(NO_LOCAL && s.sessionId === 'a77ac400'));
     live.forEach((s, i) => fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify(Object.assign({ pid: process.pid }, s))));
     fs.writeFileSync(path.join(cfg, 'fankeel', 'rc-seen.json'), JSON.stringify({ sessions: [{ id: 'office-rc-old', kind: 'unreg', name: '整理照片', cwd: 'Z:\\fake\\photos', entrypoint: 'claude-desktop', task: '', last: min(180), accountId: ACCT_A }] }));
     fs.writeFileSync(path.join(cfg, 'fankeel', 'peers.json'), JSON.stringify({ peers: [
