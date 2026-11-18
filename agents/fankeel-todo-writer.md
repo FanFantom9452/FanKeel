@@ -31,7 +31,14 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
    failure — is the answer: return `dup: <id>` and file nothing.
 3. Otherwise file it, every flag filled:
 
-   `node <plugin>/scripts/todo.js new --root <root> --label <one word, the area> --title "<對象>｜<狀態>" --description "現在：<what happens now> 缺什麼：<what is missing> 不補會怎樣：<what breaks if left>" --state <ready|decision> --body "<來源：stage, task, path:line>\n要做成：<the change>\n完成條件：<the test or check that shows it done>"`
+   `node <plugin>/scripts/todo.js new --root <root> --label <one word, the area> --title "<對象>｜<狀態>" --description "現在：<what happens now> 缺什麼：<what is missing> 不補會怎樣：<what breaks if left>" --state <ready|decision> --body "<來源：stage, task, path:line>
+要做成：<the change>
+完成條件：<the test or check that shows it done>"`
+
+   `--body` is one quoted string spanning three lines: press a real line
+   break inside the quotes, and start `完成條件：` at the start of a line.
+   `\n` is not a line break — the shell passes it as a backslash and an n,
+   and `todo.js new` refuses the body.
 
    `ready` when the fix is clear; `decision` when a person has to choose
    between ways to fix it. A path in `--title` or `--description` goes in
