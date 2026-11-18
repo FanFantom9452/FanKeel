@@ -748,13 +748,13 @@ function midPx(s: string, room: number): string {
   return a + '…' + z
 }
 
-// The foot (F2, gen-pane-foot-todo.v2-bar.js footBody): two 32px rows. The first the chips — 模型 and the main
+// The foot (F2, mockup .fankeel/build/2026-11-18-pane-foot-todo/mockup.v2-bar.html): two 32px rows. The first the chips — 模型 and the main
 // session's model, 思考 and its effort as a five-step bar; 遠端 with a CONNECTED dot connected, a hollow ring not,
 // a dashed ring unread (StatusInput.remote null) — and the version at the right end. The second the two buttons at
 // the right end: Open station, the Pane's one solid fill, its globe and 監控站 (開啟中… with a still bar while it
 // opens, `opening`, and no hover), or with no station a dashed slot saying /fankeel opens it; then the language, a
 // LINE outline with its icon and EN. Under the pointer a button is lit and 1px higher, held down darker and 1px lower.
-// Short of room, names drop in this order: the version to the second row (or into the titles), the remote icon;
+// Short of room, names drop in this order: the version to the second row, dropped if it fits neither, the remote icon;
 // then the model name is cut in its middle (to NAME_MIN px at the least) before 思考 drops, and again before 模型
 // does (mockup-review: `思考 <effort>` stays whole); then EN and the slot's 輸入. The effort steps never drop.
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']

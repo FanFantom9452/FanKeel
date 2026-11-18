@@ -589,7 +589,7 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
     const sum = sumOf(n)
     const spent = n.spend ? spendLabel(n.spend) : typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''
     // A Workflow's row: its steps' total in place of its own $0, the subtotal the head and the spend never add again;
-    // no effort (a real one reads ?), so the total fits a 41-cell row.
+    // the effort is dropped so the Workflow total fits 41 cells.
     const after = ` · ${n.model}${n.group ? '' : ` · ${n.effort}`} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${n.group ? ` · ${say(lang, 'agents.total', { v: sum.toFixed(2) })}` : spent}${quiet ? say(lang, 'status.stalled') : ''}${fold ? say(lang, 'status.sum', { v: sum.toFixed(2) }) : ''}`
     const name = cut(n.title || n.type || n.id, Math.max(4, inner - width(lead) - 2 - width(after)))
     const mark: Seg = runs(n) ? { text: '○', color: OUT } : quiet ? { text: '○', color: GUARD } : { text: '●', color: DONE }
