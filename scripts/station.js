@@ -214,9 +214,10 @@ function forget(configDir, dir) {
         + (left.length ? left.length + ' remembered: ' + left.join(', ') : '0 remembered') + '\n');
 }
 
-// Ends a session's process and what it started — the CLI's Bash calls and
-// agents die with it (design F2 停止 session). taskkill /T on Windows, as
-// lib/suite.js:755 does for a suite task; SIGTERM to the pid elsewhere.
+// Ends a session's process (design F2 停止 session). On Windows taskkill /T
+// ends what it started too — the CLI's Bash calls and agents — as
+// lib/suite.js:755 does for a suite task; elsewhere SIGTERM goes to that one
+// pid only.
 function killTree(pid) {
     if (process.platform === 'win32') {
         const r = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
@@ -1310,16 +1311,20 @@ async function serve(opts) {
             const reg = modelNow().registries.find((r) => r.sessions.some((s) => s.sessionId === id));
             const row = reg ? reg.sessions.find((s) => s.sessionId === id) : null;
             if (!row) return json(409, { ok: false, reason: 'no such session on this page' });
-            if (row.state !== 'live') return json(409, { ok: false, reason: 'that session is not running' });
+            if (row.state !== 'live') return json(409, { ok: false, reason: 'that session is not running: its entry is ' + row.state });
             const data = registry.readSession(reg.root, id) || {};
             const seen = (live.runningSessions(data.configDir || configDir) || []).find((r) => r.sessionId === id);
             const pid = seen ? seen.pid : Number(data.pid);
             if (!live.running(pid)) return json(409, { ok: false, reason: 'that session is not running: no live process' });
-            if (!killTree(pid)) return json(409, { ok: false, reason: 'could not end process ' + pid });
-            registry.update(reg.root, id, (d) => {
+            if (pid === process.pid) return json(409, { ok: false, reason: 'that process is the station itself' });
+            // opts.killTree: tests stand in for the kill (tests/station-stop.test.js).
+            if (!(opts.killTree || killTree)(pid)) return json(409, { ok: false, reason: 'could not end process ' + pid });
+            const marked = registry.update(reg.root, id, (d) => {
                 d.active = false;
                 d.stopped = new Date().toISOString();
             });
+            // The process is already ended; an entry left active would show it live.
+            if (!marked) return json(500, { ok: false, reason: 'process ' + pid + ' ended but its entry could not be marked stopped' });
             return json(200, { ok: true });
         }
         if (req.method === 'POST' && url.pathname === '/clear') {
