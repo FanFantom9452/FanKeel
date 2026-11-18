@@ -80,6 +80,9 @@
 // keeps the Run under <sha> in task-check.json beside the plan's ledger.
 // --plan is read under the registry root, as scripts/ledger.js reads it (entry-6 (3)).
 // --task-baseline is refused, exit 2, once task-check.json holds a run (entry-6 (1)).
+// --task is refused, exit 2, when HEAD is not <sha>, when .fankeel/suite.json or a
+// task entry's dir holds uncommitted changes (entry-6 (5)), or when the range
+// changes the task tier, which is judged as it stood at <base> (entry-6 (4)).
 // Exit: pass 0, red 1, usage 2; no task tier prints `task-check: no task tier`, exit 0.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -506,23 +509,75 @@ function namedFor(planText, n) {
 const blockLine = (h) => 'block ' + h.file + ':' + h.line + ' ' + h.kind + ' ' + (h.rule || '-') + ' — ' + (h.reason || '-');
 const listLine = (h) => 'list ' + h.file + ':' + h.line + ' ' + h.rule + ' — ' + h.reason;
 
+const SUITE_JSON = '.fankeel/suite.json';
+
+// entry-6 (4): the task tier at a commit, read from git rather than the working
+// tree, each entry as lib/suite.js declared shapes it ({ dir, run } with run
+// trimmed). No file, or a file with no `task`, is { task: [] }; a file that does
+// not parse is { error }.
+function tierAt(tree, sha) {
+    const text = gitOut(tree, ['show', sha + ':' + SUITE_JSON]);
+    if (text === null) return { task: [] };
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) { return { error: SUITE_JSON + ' does not parse at ' + short(sha) }; }
+    const list = raw && typeof raw === 'object' && Array.isArray(raw.task) ? raw.task : [];
+    return { task: list.map((e) => ({ dir: e && e.dir, run: e && typeof e.run === 'string' ? e.run.trim() : null })) };
+}
+
+// entry-6 (5): what the check would read that the commit does not hold — tracked
+// edits, staged changes and untracked files under .fankeel/suite.json or a task
+// entry's dir — leaving out skipDir, the plan's own ledger directory, where the
+// record is written when the root sits inside the tree. null when git fails.
+function dirtyFor(tree, entries, skipDir) {
+    const scope = [SUITE_JSON, ...entries.map((e) => e.dir)];
+    const out = gitOut(tree, ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all', '--', ...scope]);
+    if (out === null) return null;
+    const rel = path.relative(realPath(tree), realPath(skipDir)).split(path.sep).join('/');
+    const inside = rel && rel !== '..' && !rel.startsWith('../') && !path.isAbsolute(rel);
+    return out.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3))
+        .filter((p) => !(inside && (p === rel || p.startsWith(rel + '/'))));
+}
+
 // 做法 3, 4: the entries <base>..<sha> touched, judged against the baseline,
-// with the diff's suppressions, recorded under the full <sha>.
+// with the diff's suppressions, recorded under the full <sha>. Before anything
+// runs: a tree with no tier now and none at <base> is no task tier, asked
+// nothing else; then HEAD must be <sha> and nothing the check reads may be
+// uncommitted (entry-6 (5)), so the tree the entries run in is the commit the
+// Run is kept under; and a range that changes the task tier is refused, since
+// it is judged by the tier at <base> (entry-6 (4)).
 function taskCheck(values) {
     if (typeof values.task !== 'string' || !isRange(values.task)) return usage('--task needs <base>..<sha>, each 7 to 40 hex.');
     const n = Number(values.n);
     if (!Number.isInteger(n) || n < 1) return usage('--n <n> is required with --task: the plan task the range is for.');
     const s = taskSetup(values);
     if (s.stop) return s.stop;
-    if (s.noTier) return NO_TIER();
-    const named = namedFor(fs.readFileSync(s.file, 'utf8'), n);
-    if (!named) return usage(s.plan + ' has no Task ' + n);
-    const sha = commitIn(s.tree, values.task.split('..')[1]);
+    const [from, to] = values.task.split('..');
+    if (s.noTier) {
+        const was = tierAt(s.tree, from);
+        if (!was.error && !was.task.length) return NO_TIER();
+    }
+    const sha = commitIn(s.tree, to);
     if (!sha) return usage(values.task + ' is not a range of commits in ' + s.tree);
+    const head = commitIn(s.tree, 'HEAD');
+    if (head !== sha) return usage('HEAD in ' + s.tree + ' is ' + short(head) + ', not ' + sha.slice(0, 8) + ' — the check runs on this tree and is recorded under ' + sha.slice(0, 8) + '; check it out there, or pass --tree <a worktree at it>');
+    const dirty = dirtyFor(s.tree, s.entries, path.dirname(taskCheckPath(realPath(s.root), s.plan)));
+    if (dirty === null) return usage('git status failed in ' + s.tree);
+    if (dirty.length) {
+        const more = dirty.length > 5 ? ' and ' + (dirty.length - 5) + ' more' : '';
+        return usage('uncommitted changes under what the check reads: ' + dirty.slice(0, 5).join('; ') + more + ' — ' + sha.slice(0, 8) + ' does not hold them, yet the run would be recorded under it; commit them, or pass --tree <a clean worktree at ' + sha.slice(0, 8) + '>');
+    }
     const names = gitOut(s.tree, diffArgs(values.task, '--name-only'));
     const diff = gitOut(s.tree, diffArgs(values.task));
     if (names === null || diff === null) return usage('git diff ' + values.task + ' failed in ' + s.tree);
     const files = names.split(/\r?\n/).filter(Boolean);
+    if (files.includes(SUITE_JSON)) {
+        const was = tierAt(s.tree, from);
+        if (was.error) return usage(was.error + ' — a range is judged by the task tier at its start');
+        if (JSON.stringify(was.task) !== JSON.stringify(s.entries)) return usage('the range changes the task tier in .fankeel/suite.json — it is judged by the tier at ' + from.slice(0, 8) + '; put that change in a commit outside the task\'s range');
+    }
+    if (s.noTier) return NO_TIER();
+    const named = namedFor(fs.readFileSync(s.file, 'utf8'), n);
+    if (!named) return usage(s.plan + ' has no Task ' + n);
     const sup = suppressionsFor(diff, { named });
     const run = suite.checkTask(s.tree, s.entries, { range: values.task, n, files, suppressions: sup, baseline: s.rec ? s.rec.baseline : null });
     suite.recordTaskRun(s.root, s.plan, sha, run);
