@@ -280,3 +280,53 @@ test('entry-6 (2): a run kept over a short-sha range completes a full-sha range 
   assert.equal(code, 0, out);
   assert.equal(recorded(dir), true);
 });
+
+// entry-6 (4), the ledger.js half: complete judges the tier as it stood at the
+// range's start as well as now, and refuses a suite.json that does not parse,
+// as scripts/suite.js does (exit 2), rather than read it as no tier.
+const commitAll = (dir, files, msg) => {
+  git(dir, ['add', '--', ...files]);
+  git(dir, ['commit', '-qm', msg]);
+  return git(dir, ['rev-parse', 'HEAD']);
+};
+
+test('entry-6 (4): a suite.json that does not parse refuses complete, with or without --range', () => {
+  const { dir, range } = repo({ task: [{ dir: '.', run: RED }] });
+  fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), '{');
+  for (const args of [['complete', '1', 'x'], ['--range', range, 'complete', '1', 'x']]) {
+    const { out, code } = run(dir, ...args);
+    assert.equal(code, 1, out);
+    assert.equal(out.trim(), 'fankeel ledger — .fankeel/suite.json does not parse; the task check cannot be judged');
+  }
+  assert.equal(recorded(dir), false);
+});
+
+test('entry-6 (4): a range whose commit drops the task tier is still held to the tier at its start', () => {
+  const { dir, base } = repo({ task: [{ dir: '.', run: RED }] });
+  writeSuite(dir, {});
+  const head2 = commitAll(dir, ['.fankeel/suite.json'], 'drop');
+  const range2 = base + '..' + head2;
+  const { out, code } = run(dir, '--range', range2, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.deepEqual(out.trim().split(/\r?\n/), ['fankeel ledger — task check: no run at ' + head2.slice(0, 8), RUN_LINE(range2)]);
+  assert.equal(recorded(dir), false);
+});
+
+test('entry-6 (4): a suite.json that did not parse at the range\'s start is refused, naming that commit', () => {
+  const { dir } = repo(null);
+  fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), '{');
+  const broken = commitAll(dir, ['.fankeel/suite.json'], 'broken');
+  writeSuite(dir, {});
+  const fixed = commitAll(dir, ['.fankeel/suite.json'], 'fixed');
+  const { out, code } = run(dir, '--range', broken + '..' + fixed, 'complete', '1', 'x');
+  assert.equal(code, 1, out);
+  assert.equal(out.trim(), 'fankeel ledger — .fankeel/suite.json does not parse at ' + broken.slice(0, 8) + '; the task check cannot be judged');
+});
+
+test('entry-6 (4): a start git cannot read leaves the working tree\'s tier, and no tier there completes', () => {
+  const { dir, head } = repo(null);
+  const { out, code } = run(dir, '--range', 'abcdef1..' + head, 'complete', '1', 'x');
+  assert.equal(code, 0, out);
+  assert.equal(recorded(dir), true);
+});

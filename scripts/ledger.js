@@ -658,19 +658,56 @@ function renderRefusal(root, range, opts) {
     return verdictRefusal(reached, '--render <file>');
 }
 
-// The project's `task` tier: `.fankeel/suite.json` at the git top of the
-// plan's directory (its nearest existing ancestor, as renderRefusal finds it).
-// null — no repository, no suite.json, one that does not parse, or no `task`
-// entries — is the project as it was before the tier existed: nothing is
-// refused and no brief changes (2026-11-16-task-check-design.md 做法 11).
-function taskTier(root, planOpt) {
+// The git top of the plan's directory — its nearest existing ancestor, as
+// renderRefusal finds it — as renderScope gives it: { base, git, top, stop }.
+function planScope(root, planOpt) {
     let cwd = path.dirname(path.resolve(realPath(root), planOpt));
     while (!fs.existsSync(cwd) && path.dirname(cwd) !== cwd) cwd = path.dirname(cwd);
-    const { top } = renderScope(root, cwd);
+    return renderScope(root, cwd);
+}
+
+// The project's `task` tier: `.fankeel/suite.json` at the git top of the
+// plan's directory, in the working tree. null — no repository, no suite.json,
+// one that does not parse, or no `task` entries — is the project as it was
+// before the tier existed: no brief changes (2026-11-16-task-check-design.md
+// 做法 11). `complete` asks completeTier, which is stricter.
+function taskTier(root, planOpt) {
+    const { top } = planScope(root, planOpt);
     if (!top) return null;
     const found = suite.declared(top);
     if (!found || found.error || !Array.isArray(found.task) || !found.task.length) return null;
     return { top, task: found.task };
+}
+
+const SUITE_JSON = '.fankeel/suite.json';
+
+// entry-6 (4): whether .fankeel/suite.json declared a non-empty `task` at the
+// commit `from`, read from git rather than the working tree. No such commit or
+// no file there is { declared: false }; a file that does not parse is { error }.
+function tierAtStart(git, from) {
+    let text;
+    try { text = git(['show', from + ':' + SUITE_JSON]); } catch (e) { return { declared: false }; }
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) { return { error: SUITE_JSON + ' does not parse at ' + from.slice(0, 8) }; }
+    const list = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw.task : undefined;
+    return { declared: Array.isArray(list) && list.length > 0 };
+}
+
+// entry-6 (4): the tier `complete` holds a task to. A working-tree suite.json
+// that lib/suite.js declared refuses is { error }, as scripts/suite.js refuses
+// it with exit 2, never no tier. With no tier now and a --range, the tier at the
+// range's start still counts, so a task commit that drops `task` is checked all
+// the same. null is no tier either way; { top } is a tier.
+function completeTier(root, planOpt, range) {
+    const { top, git } = planScope(root, planOpt);
+    if (!top) return null;
+    const now = suite.declared(top);
+    if (now && now.error) return { error: now.error };
+    if (now && Array.isArray(now.task) && now.task.length) return { top };
+    if (range === undefined) return null;
+    const at = tierAtStart(git, range.split('..')[0]);
+    if (at.error) return { error: at.error };
+    return at.declared ? { top } : null;
 }
 
 // entry-6 (2): an ok run at the head sha is this task's check only when it was
@@ -697,7 +734,9 @@ function otherTask(found, range, n) {
 // not held to the tier in v1, with or without --range.
 function taskCheckRefusal(root, range, opts, n) {
     if (!fs.existsSync(path.resolve(root, opts.plan))) return null;
-    if (!taskTier(root, opts.plan)) return null;
+    const tier = completeTier(root, opts.plan, range);
+    if (!tier) return null;
+    if (tier.error) return 'fankeel ledger — ' + tier.error + '; the task check cannot be judged';
     if (range === undefined) {
         return 'fankeel ledger — this project declares a task tier in .fankeel/suite.json, and --range <base>..<head> is what the task check is recorded under.';
     }
