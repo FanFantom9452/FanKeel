@@ -1,14 +1,14 @@
-// station-ui/src/components/Shell.tsx — 外殼：頂列（shell-header）、側邊導覽（side-nav，照 mockup.html）、手機底部分頁列。
+// station-ui/src/components/Shell.tsx — 外殼：頂列（shell-header，品牌是舊版六段蜂巢環＋「測站」）、側邊導覽五項（side-nav，照 mockup.html shell-nav）、手機底部分頁列同五項。
 // 每個可點的盒子至少 44x44、相鄰的隔 8px（render.js --a11y 量實際盒子，不分 pointer）；呼吸燈只閃 3 次；只用邏輯屬性，使用者文字 dir="auto"。
-// 每個連結都是 hrefOf(key) 寫的 #/… hash；current 是現在這頁，有子項的列把 aria-current 交給子項、自己標 data-in-section。
+// 每個連結都是 hrefOf(key) 寫的 #/… hash；current 是現在這頁，session 與關卡整頁算在 Sessions 一區（data-in-section），週報在文件裡、設定在頂列。
 import type { ReactNode } from 'react';
-import { Activity, Bell, Calendar, ChevronRight, DollarSign, FileText, Hexagon, List, Moon, Radio, Search, Settings, Sun } from 'lucide-react';
+import { Bell, DollarSign, FileText, Folder, LayoutList, Moon, Radio, Settings, Sun, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { footerOf } from '@/lib/model.js';
-import type { Footer, RunningRow, WaitingCard } from '@/lib/model.js';
+import type { Footer, WaitingCard } from '@/lib/model.js';
 import { readAtLabel } from '@/lib/poll.js';
 import type { Load } from '@/lib/poll.js';
 import { hrefOf } from '@/lib/route';
@@ -16,40 +16,50 @@ import type { PageKey } from '@/lib/route';
 
 const ROW = 'flex min-h-11 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-accent active:bg-accent/70';
 const TAB = 'flex min-h-14 flex-col items-center justify-center gap-1 text-xs transition-colors duration-150 active:bg-accent/70 aria-[current=page]:font-medium';
-const CHIP = 'shrink-0 rounded-sm px-1 text-xs';
 // shrink 蓋掉 Button 的 shrink-0：字被拉長（render.js --stress）時讓字縮成刪節號，不撐出頂列。
 const TOOL = 'min-h-11 min-w-11 shrink';
 
-type Item = { key: PageKey; label: string; icon: LucideIcon; subs?: { key: PageKey; label: string }[]; also?: PageKey[] };
+type Item = { key: PageKey; label: string; icon: LucideIcon; also?: PageKey[] };
 
-// also：沒有自己一列、但算在這一區的頁——session 詳情與關卡整頁在 Sessions 下，專案頁在花費下。
+// also：沒有自己一列、但算在這一區的頁——session 詳情與關卡整頁在 Sessions 下。
 const NAV: Item[] = [
-  { key: 'home', label: '現在', icon: Radio },
-  { key: 'sessions', label: 'Sessions', icon: List, subs: [{ key: 'live', label: '進行中' }, { key: 'sessions', label: '最近' }, { key: 'list', label: '全部清單' }], also: ['session', 'gate'] },
-  { key: 'spend', label: '花費', icon: DollarSign, subs: [{ key: 'spend', label: '近 30 天' }, { key: 'projects', label: '依專案' }], also: ['project'] },
+  { key: 'now', label: '現在', icon: Radio },
+  { key: 'sessions', label: 'Sessions', icon: LayoutList, also: ['session', 'gate'] },
+  { key: 'projects', label: '專案', icon: Folder },
+  { key: 'spend', label: '花費', icon: DollarSign },
   { key: 'docs', label: '文件', icon: FileText },
-  { key: 'weekly', label: '週報', icon: Calendar },
-];
-
-const TABS: { key: PageKey; label: string; icon: LucideIcon }[] = [
-  { key: 'home', label: '現在', icon: Radio },
-  { key: 'live', label: '進行中', icon: Activity },
-  { key: 'sessions', label: 'Sessions', icon: List },
 ];
 
 const mark = (on: boolean) => (on ? ('page' as const) : undefined);
-const inSection = (item: Item, current?: PageKey) =>
-  current !== undefined && (item.key === current || Boolean(item.subs?.some((s) => s.key === current)) || Boolean(item.also?.includes(current)));
+const inSection = (item: Item, current?: PageKey) => current !== undefined && (item.key === current || Boolean(item.also?.includes(current)));
+
+// 舊版 assets/station/index.html:23（a76361f4f 之前）的六段蜂巢環：六段外環、一圈外框、中心實心六角。
+const SEGS = [
+  'M56.50 107.98L20.20 87.02L36.65 77.52L56.50 88.98Z',
+  'M16.70 80.96L16.70 39.04L33.15 48.54L33.15 71.46Z',
+  'M20.20 32.98L56.50 12.02L56.50 31.02L36.65 42.48Z',
+  'M63.50 12.02L99.80 32.98L83.35 42.48L63.50 31.02Z',
+  'M103.30 39.04L103.30 80.96L86.85 71.46L86.85 48.54Z',
+  'M99.80 87.02L63.50 107.98L63.50 88.98L83.35 77.52Z',
+];
+
+function Glyph() {
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden="true" data-glyph="hex6" className="size-6 shrink-0">
+      {SEGS.map((d) => <path key={d} d={d} data-seg="" className="fill-muted-foreground" />)}
+      <path d="M60.00 10.00L103.30 35.00L103.30 85.00L60.00 110.00L16.70 85.00L16.70 35.00Z" strokeWidth={8} strokeLinejoin="round" className="fill-none stroke-foreground" />
+      <path d="M60.00 39.00L78.19 49.50L78.19 70.50L60.00 81.00L41.81 70.50L41.81 49.50Z" className="fill-foreground" />
+    </svg>
+  );
+}
 
 type Props = {
   waiting: WaitingCard[];
-  running: RunningRow[];
   load: Load;
   theme: 'dark' | 'light';
   host: string;
   onTheme(): void;
   onPalette(): void;
-  onOpenGate(id: string): void;
   current?: PageKey;
   footer?: Footer;
   children: ReactNode;
@@ -66,38 +76,6 @@ function LiveDot({ load }: { load: Load }) {
       <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', down ? 'bg-destructive' : 'bg-sd-ok motion-safe:animate-pulse [animation-iteration-count:3]')} />
       <span className="truncate">{down ? '連線中斷' : '即時'}</span>
     </span>
-  );
-}
-
-function OpenSessions({ waiting, running, onOpenGate }: Pick<Props, 'waiting' | 'running' | 'onOpenGate'>) {
-  const shown = waiting.slice(0, 8);
-  const others = running.slice(0, 8 - shown.length);
-  return (
-    <details open className="group">
-      <summary className={cn(ROW, 'cursor-pointer list-none text-muted-foreground [&::-webkit-details-marker]:hidden')}>
-        <ChevronRight className="size-4 transition-transform duration-150 group-open:rotate-90" aria-hidden="true" />
-        <span>開著的 session</span>
-        <span className="ms-auto tabular-nums">{waiting.length + running.length}</span>
-      </summary>
-      <ul className="flex flex-col gap-2 ps-2">
-        {shown.map((c) => (
-          <li key={c.id}>
-            <button type="button" onClick={() => onOpenGate(c.id)} className={cn(ROW, 'w-full text-start')} title={c.task ?? c.id}>
-              <span className={cn(CHIP, 'bg-primary text-primary-foreground')}>等你</span>
-              <span dir="auto" className="truncate">{c.task ?? c.id.slice(0, 8)}</span>
-            </button>
-          </li>
-        ))}
-        {others.map((r) => (
-          <li key={r.id}>
-            <a href={hrefOf('session', r.id)} className={ROW} title={r.task ?? r.id}>
-              <span className={cn(CHIP, 'text-sd-ok ring-1 ring-inset ring-current')}>在跑</span>
-              <span dir="auto" className="truncate">{r.task ?? r.id.slice(0, 8)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 
@@ -119,17 +97,17 @@ function ShellFooter({ footer, load }: { footer?: Footer; load: Load }) {
   );
 }
 
-export function Shell({ waiting, running, load, theme, host, onTheme, onPalette, onOpenGate, current, footer, children }: Props) {
+export function Shell({ waiting, load, theme, host, onTheme, onPalette, current, footer, children }: Props) {
   const n = waiting.length;
   const next = theme === 'dark' ? '切到淺色' : '切到深色';
   return (
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex h-14 items-center gap-2 px-2 md:gap-4 md:px-4">
-          <a href={hrefOf('home')} title="fankeel 首頁" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
-            <Hexagon className="size-5 shrink-0" aria-hidden="true" />
-            <span className="hidden truncate sm:inline">fankeel</span>
-            <span className="sr-only sm:hidden">fankeel 首頁</span>
+          <a data-block="shell-brand" href={hrefOf('now')} title="fankeel 測站：回到「現在」" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
+            <Glyph />
+            <span className="hidden truncate sm:inline">測站</span>
+            <span className="sr-only sm:hidden">fankeel 測站 首頁</span>
           </a>
           <button
             type="button"
@@ -157,7 +135,7 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
             </Button>
             {/* 手機的分頁列「等你 N」已經帶這個數字；320px 寬放不下第四個 44px 鈕。 */}
             <Button variant="ghost" size="sm" className={cn(TOOL, 'hidden sm:inline-flex')} asChild>
-              <a href={hrefOf('home')} aria-label={'等你：' + n + ' 個關卡'} title={'等你：' + n + ' 個關卡'}>
+              <a href={hrefOf('now')} aria-label={'等你：' + n + ' 個關卡'} title={'等你：' + n + ' 個關卡'}>
                 <Bell aria-hidden="true" />
                 <span className="hidden truncate sm:inline">等你</span>
                 {n > 0 && <span className="rounded-full bg-primary px-2 text-xs tabular-nums text-primary-foreground">{n}</span>}
@@ -180,34 +158,18 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
                 const Icon = item.icon;
                 const on = inSection(item, current);
                 return (
-                  <li key={item.key} className="flex flex-col gap-2">
+                  <li key={item.key}>
                     <a
                       href={hrefOf(item.key)}
                       title={item.label}
-                      aria-current={mark(!item.subs && item.key === current)}
+                      aria-current={mark(item.key === current)}
                       data-in-section={on ? '1' : undefined}
                       className={cn(ROW, on && 'bg-accent font-medium')}
                     >
                       <Icon className="size-4" aria-hidden="true" />
                       {item.label}
-                      {item.key === 'home' && n > 0 && <span className="ms-auto text-xs tabular-nums text-primary">{n} 等你</span>}
+                      {item.key === 'now' && n > 0 && <span className="ms-auto text-xs tabular-nums text-primary">{n} 等你</span>}
                     </a>
-                    {item.subs && (
-                      <ul className="flex flex-col gap-2 ps-6">
-                        {item.subs.map((s) => (
-                          <li key={s.key}>
-                            <a href={hrefOf(s.key)} aria-current={mark(s.key === current)} className={cn(ROW, 'text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground')}>
-                              {s.label}
-                            </a>
-                          </li>
-                        ))}
-                        {item.key === 'sessions' && (
-                          <li>
-                            <OpenSessions waiting={waiting} running={running} onOpenGate={onOpenGate} />
-                          </li>
-                        )}
-                      </ul>
-                    )}
                   </li>
                 );
               })}
@@ -221,21 +183,15 @@ export function Shell({ waiting, running, load, theme, host, onTheme, onPalette,
         </div>
       </div>
       <nav aria-label="分頁" className="sticky bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
-        <ul className="grid grid-cols-4 gap-2">
-          {TABS.map(({ key, label, icon: Icon }) => (
+        <ul className="grid grid-cols-5 gap-2">
+          {NAV.map(({ key, label, icon: Icon }) => (
             <li key={key}>
-              <a href={hrefOf(key)} aria-current={mark(key === current)} className={TAB}>
+              <a href={hrefOf(key)} title={label} aria-current={mark(key === current)} className={TAB}>
                 <Icon className="size-5" aria-hidden="true" />
-                {key === 'home' && n > 0 ? '等你 ' + n : label}
+                {key === 'now' && n > 0 ? '等你 ' + n : label}
               </a>
             </li>
           ))}
-          <li>
-            <button type="button" onClick={onPalette} className={cn(TAB, 'w-full')}>
-              <Search className="size-5" aria-hidden="true" />
-              搜尋
-            </button>
-          </li>
         </ul>
       </nav>
     </div>

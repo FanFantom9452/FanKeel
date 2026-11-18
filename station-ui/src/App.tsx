@@ -1,27 +1,23 @@
-// station-ui/src/App.tsx — v2 的整頁：每 3 秒讀 station-data.js；location.hash 經 parseRoute 選頁，
-// 每頁都吃 PageProps，首頁只畫「等你」；/m 畫 Mobile，不包 Shell。⌘K 打字經 docQuery 找文件。
-// 等你的卡片、側邊列、頁裡的 openGate 與 ⌘K 都開同一個閘門抽屜；送出先扣 5 秒（toast 上有復原），時間到才 POST /answer。
+// station-ui/src/App.tsx — v2 的整頁：每 3 秒讀 station-data.js；location.hash 經 parseRoute 選八頁之一，每頁都吃 PageProps；
+// 「現在」是 Now（合併了舊 home 與 live）；/m 畫 Mobile，不包 Shell。⌘K 打字經 docQuery 找文件。
+// 頁裡的 openGate 與 ⌘K 都開同一個閘門抽屜；送出先扣 5 秒（toast 上有復原），時間到才 POST /answer；扣住的關卡記在 GateDrawer 的 store，「現在」讀同一份。
 import { useEffect, useMemo, useState } from 'react';
 import type { ComponentType } from 'react';
 import { toast } from 'sonner';
 import { Docs } from '@/components/Docs';
-import { GateDrawer, GateToaster, HeldToast } from '@/components/GateDrawer';
+import { GateDrawer, GateToaster, HeldToast, heldKey, holdGate, releaseGate, useHeld } from '@/components/GateDrawer';
 import { GatePage } from '@/components/GatePage';
-import { Home } from '@/components/Home';
-import { List } from '@/components/List';
-import { Live } from '@/components/Live';
 import { Mobile } from '@/components/Mobile';
+import Now from '@/components/Now';
 import { Palette } from '@/components/Palette';
-import { Project } from '@/components/Project';
 import { Projects } from '@/components/Projects';
 import { Session as SessionPage } from '@/components/Session';
 import { Sessions } from '@/components/Sessions';
 import { Settings } from '@/components/Settings';
 import { Shell } from '@/components/Shell';
 import { Spend } from '@/components/Spend';
-import { Weekly } from '@/components/Weekly';
 import { HOLD_MS, sendHeld } from '@/lib/answer.js';
-import { gateOf, isWaiting, runningOf, stoppedOf, waitingOf } from '@/lib/model.js';
+import { gateOf, isWaiting, runningOf, waitingOf } from '@/lib/model.js';
 import type { Session } from '@/lib/model.js';
 import { docQuery, paletteGroups } from '@/lib/palette.js';
 import type { DocHit, PaletteItem } from '@/lib/palette.js';
@@ -29,23 +25,17 @@ import { POLL_MS, START, loadOf, readOnce, step } from '@/lib/poll.js';
 import { parseRoute } from '@/lib/route';
 import type { PageKey, PageProps, StationData } from '@/lib/route';
 
-// One component per PageKey but home; home is the waiting cards, drawn below.
-const ROUTED: Record<Exclude<PageKey, 'home'>, ComponentType<PageProps>> = {
-  live: Live,
+// 一個 PageKey 一個頁元件；專案細節（#/projects/<name>）與週報分頁（#/docs?tab=weekly&until=…）由 Projects、Docs 自己看 route 分。
+const ROUTED: Record<PageKey, ComponentType<PageProps>> = {
+  now: Now,
   session: SessionPage,
   gate: GatePage,
   sessions: Sessions,
-  list: List,
-  spend: Spend,
   projects: Projects,
-  project: Project,
+  spend: Spend,
   docs: Docs,
-  weekly: Weekly,
   settings: Settings,
 };
-
-// A session that answers one gate and stops at the next keeps its id; gateAt tells the two gates apart.
-const heldKey = (s: Session) => s.id + '@' + s.gateAt;
 
 function useStation() {
   const [state, setState] = useState(START);
@@ -99,24 +89,22 @@ export default function App() {
   // ⌘K 的「文件」組：docQuery 自己去抖 200 ms，所以只做一個，輪詢重畫時不重設。
   const [docHits, setDocHits] = useState<DocHit[]>([]);
   const ask = useMemo(() => docQuery(setDocHits), []);
-  // 送出後到 station 不再列它為止，這張卡不畫，免得扣住的 5 秒與 hook 收答案之間又冒出來。
-  const [held, setHeld] = useState<Set<string>>(() => new Set());
+  // 送出後到 station 不再列它為止，這張卡不畫；扣住清單是 GateDrawer 的模組層 store，「現在」的「卡在你身上」讀同一份。
+  const held = useHeld();
 
   const now = state.readAt ?? Date.now();
   const data = state.data as StationData | null;
   const sessions: Session[] = useMemo(() => state.data?.sessions ?? [], [state.data]);
-  const waiting = useMemo(() => waitingOf(sessions.filter((s) => !held.has(heldKey(s))), now), [sessions, now, held]);
+  // store 是同一個 Set 原地改，useMemo 的依賴看不到它變，所以每次重畫都算。
+  const waiting = waitingOf(sessions.filter((s) => !held.has(heldKey(s))), now);
   const running = useMemo(() => runningOf(sessions, now), [sessions, now]);
-  const stopped = useMemo(() => stoppedOf(sessions, now), [sessions, now]);
   const gate = gateId ? gateOf(sessions, gateId, now) : null;
   const load = loadOf(state);
 
+  // station 不再以同一個 gateAt 列它（答案收到了、或到了下一關），就放掉；關卡整頁扣住的也一起修。
   useEffect(() => {
-    setHeld((prev) => {
-      const still = new Set([...prev].filter((k) => sessions.some((s) => isWaiting(s) && heldKey(s) === k)));
-      return still.size === prev.size ? prev : still;
-    });
-  }, [sessions]);
+    for (const k of [...held]) if (!sessions.some((s) => isWaiting(s) && heldKey(s) === k)) releaseGate(k);
+  }, [sessions, held]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -135,13 +123,8 @@ export default function App() {
     const g = gate;
     const key = heldKey(s);
     setGateId(null);
-    setHeld((prev) => new Set(prev).add(key));
-    const release = () =>
-      setHeld((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
+    holdGate(key);
+    const release = () => releaseGate(key);
     sendHeld(
       { gate: g, answers, short, nonce: state.data?.nonce },
       {
@@ -193,29 +176,20 @@ export default function App() {
   // /m is the phone page: its own layout, no Shell, no drawer (Mobile answers gates itself).
   if (location.pathname === '/m') return <Mobile data={data} load={load} now={now} reload={reload} />;
 
-  const Page = route.page === 'home' ? null : ROUTED[route.page];
+  const Page = ROUTED[route.page];
   const props: PageProps = { data, load, now, route, go, reload, openGate: setGateId };
 
   return (
     <Shell
       waiting={waiting}
-      running={running}
       load={load}
       theme={theme}
       host={location.host || 'file://'}
       current={route.page}
       onTheme={toggleTheme}
       onPalette={() => setPalette(true)}
-      onOpenGate={setGateId}
     >
-      {Page ? (
-        <Page {...props} />
-      ) : (
-        <div data-block="home" className="flex flex-col gap-8">
-          <h1 className="text-xl font-semibold">現在</h1>
-          <Home waiting={waiting} running={running} stopped={stopped} load={load} onOpen={setGateId} />
-        </div>
-      )}
+      <Page {...props} />
       <GateDrawer gate={gate} open={gate !== null} onOpenChange={(open) => { if (!open) setGateId(null); }} onSubmit={submit} />
       <Palette open={palette} onOpenChange={setPalette} onQuery={ask} groups={paletteGroups(waiting, running, docHits)} onPick={pick} />
       <GateToaster />

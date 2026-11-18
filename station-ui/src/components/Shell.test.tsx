@@ -12,17 +12,15 @@ const WAIT = [
   { id: 'aaaaaaaa-1', root: 'r', project: 'fankeel', task: '等最久', route: null, question: 'q？', answerable: true, waitedMs: 1, waited: '等了 14 分', stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
   { id: 'bbbbbbbb-2', root: 'r', project: null, task: null, route: null, question: null, answerable: false, waitedMs: 0, waited: '等了不到 1 分', stage: null, step: null, steps: null, questions: [], stages: [], cur: -1, cost: null, account: null },
 ];
-const RUN = [{ id: 'dddddddd-4', project: null, task: '在跑', stage: 'build', step: 4, steps: 7, agents: 3, last: '2 分前', at: 1 }];
-
 function draw(over: Partial<Parameters<typeof Shell>[0]> = {}) {
-  const props = { waiting: WAIT, running: RUN, load: OK, theme: 'dark' as const, host: '127.0.0.1:28888', onTheme: vi.fn(), onPalette: vi.fn(), onOpenGate: vi.fn(), ...over };
+  const props = { waiting: WAIT, load: OK, theme: 'dark' as const, host: '127.0.0.1:28888', onTheme: vi.fn(), onPalette: vi.fn(), ...over };
   render(<Shell {...props}><h1>現在</h1></Shell>);
   return props;
 }
 
 describe('Shell', () => {
   it('draws the header and the side nav blocks under the ready marker', () => {
-    const { container } = render(<Shell waiting={WAIT} running={RUN} load={OK} theme="dark" host="h" onTheme={() => {}} onPalette={() => {}} onOpenGate={() => {}}>x</Shell>);
+    const { container } = render(<Shell waiting={WAIT} load={OK} theme="dark" host="h" onTheme={() => {}} onPalette={() => {}}>x</Shell>);
     const root = container.querySelector('[data-v2-ready="1"]');
     expect(root?.querySelector('[data-block="shell-header"]')).not.toBeNull();
     expect(root?.querySelector('[data-block="side-nav"]')).not.toBeNull();
@@ -37,12 +35,19 @@ describe('Shell', () => {
     fireEvent.click(theme);
     expect(p.onTheme).toHaveBeenCalled();
   });
-  it('the bell names how many gates wait, and the side nav opens a waiting gate by id', () => {
-    const p = draw();
-    expect(screen.getByRole('link', { name: '等你：2 個關卡' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /等最久/ }));
-    expect(p.onOpenGate).toHaveBeenCalledWith('aaaaaaaa-1');
-    expect(screen.getByRole('link', { name: /在跑/ }).getAttribute('href')).toBe('#/s/dddddddd-4');
+  it('the bell names how many gates wait and goes to 現在', () => {
+    draw();
+    const bell = screen.getByRole('link', { name: '等你：2 個關卡' });
+    expect(bell.getAttribute('href')).toBe('#/');
+  });
+  it('the brand is the six-segment hexagon ring and 測站, not the lucide hexagon', () => {
+    draw();
+    const brand = document.querySelector('[data-block="shell-brand"]') as HTMLElement;
+    expect(brand.getAttribute('href')).toBe('#/');
+    expect(brand.querySelectorAll('svg[data-glyph="hex6"] path[data-seg]')).toHaveLength(6);
+    expect(brand.querySelectorAll('svg[data-glyph="hex6"] path')).toHaveLength(8);
+    expect(brand.textContent).toContain('測站');
+    expect(document.querySelector('.lucide-hexagon')).toBeNull();
   });
   it('the language switch is not hidden at any width', () => {
     draw();
@@ -126,7 +131,7 @@ describe('Shell layout', () => {
     draw();
     const nav = document.querySelector('[data-block="side-nav"]') as HTMLElement;
     const rows = nav.querySelectorAll('a, button, summary');
-    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.length).toBe(5);
     for (const r of rows) expect(has(r, 'min-h-11'), r.textContent ?? '').toBe(true);
     for (const ul of nav.querySelectorAll('ul')) expect(has(ul, 'gap-2'), ul.textContent ?? '').toBe(true);
   });
@@ -166,57 +171,55 @@ describe('Shell layout', () => {
 
 describe('Shell nav', () => {
   const side = () => document.querySelector('[data-block="side-nav"]') as HTMLElement;
-  it('the side nav follows mockup.html: 現在, Sessions with 進行中 最近 全部清單, 花費 with 近 30 天 依專案, 文件, 週報', () => {
+  const KEYS: PageKey[] = ['now', 'session', 'gate', 'sessions', 'projects', 'spend', 'docs', 'settings'];
+  it('the side nav is five rows: 現在, Sessions, 專案, 花費, 文件 — 週報 lives in 文件, 設定 in the header', () => {
     draw({ waiting: [] });
-    const rows = [...side().querySelectorAll('nav a')].filter((a) => !a.closest('details')).map((a) => a.textContent);
-    expect(rows).toEqual(['現在', 'Sessions', '進行中', '最近', '全部清單', '花費', '近 30 天', '依專案', '文件', '週報']);
+    expect([...side().querySelectorAll('nav a')].map((a) => a.textContent)).toEqual(['現在', 'Sessions', '專案', '花費', '文件']);
+    expect([...side().querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['#/', '#/sessions', '#/projects', '#/spend', '#/docs']);
+    expect(side().querySelector('details')).toBeNull();
   });
-  it('every link in the shell is a #/ hash that parseRoute reads back, none to the old /#/ pages or /v2', () => {
+  it('the phone tab bar is the same five pages, 現在 carrying 等你 N', () => {
+    draw();
+    const tabs = screen.getByRole('navigation', { name: '分頁' });
+    expect([...tabs.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['等你 2', 'Sessions', '專案', '花費', '文件']);
+    expect(tabs.querySelector('ul')!.classList.contains('grid-cols-5')).toBe(true);
+  });
+  it('every link in the shell is a #/ hash that parseRoute reads to one of the eight pages', () => {
     draw();
     const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs.length).toBeGreaterThan(10);
+    expect(hrefs.length).toBeGreaterThan(8);
     for (const h of hrefs) {
       expect(h.startsWith('#/')).toBe(true);
-      expect(h === '#/' || parseRoute(h).page !== 'home').toBe(true);
+      expect(KEYS).toContain(parseRoute(h).page);
     }
   });
   it('the 現在 row counts the waiting gates', () => {
     draw();
     expect(within(side()).getByRole('link', { name: /^現在/ }).textContent).toBe('現在2 等你');
   });
-  it('current marks its own row; a row with sub rows marks the sub row and holds the section', () => {
-    draw({ current: 'live' });
-    const marked = side().querySelectorAll('[aria-current="page"]');
-    expect([...marked].map((a) => a.textContent)).toEqual(['進行中']);
-    const sessions = within(side()).getByRole('link', { name: 'Sessions' });
-    expect(sessions.getAttribute('data-in-section')).toBe('1');
-    expect(sessions.hasAttribute('aria-current')).toBe(false);
+  it('current marks its own row in the side nav and in the tab bar', () => {
+    draw({ current: 'projects' });
+    expect([...side().querySelectorAll('[aria-current="page"]')].map((a) => a.textContent)).toEqual(['專案']);
+    const tabs = screen.getByRole('navigation', { name: '分頁' });
+    expect([...tabs.querySelectorAll('[aria-current="page"]')].map((a) => a.textContent)).toEqual(['專案']);
   });
-  it('a session page holds the Sessions section and a project page the 花費 section, marking no row', () => {
-    draw({ current: 'session' });
-    expect(within(side()).getByRole('link', { name: 'Sessions' }).getAttribute('data-in-section')).toBe('1');
-    expect(side().querySelectorAll('[aria-current="page"]')).toHaveLength(0);
-    cleanup();
-    draw({ current: 'project' });
-    expect(within(side()).getByRole('link', { name: '花費' }).getAttribute('data-in-section')).toBe('1');
+  it('a session or gate page holds the Sessions section, marking no row', () => {
+    for (const current of ['session', 'gate'] as const) {
+      draw({ current });
+      expect(within(side()).getByRole('link', { name: 'Sessions' }).getAttribute('data-in-section')).toBe('1');
+      expect(side().querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+      cleanup();
+    }
   });
   it('settings sits in the header and is marked when current', () => {
     draw({ current: 'settings' });
     const header = document.querySelector('[data-block="shell-header"]') as HTMLElement;
     expect(within(header).getByRole('link', { name: '設定' }).getAttribute('aria-current')).toBe('page');
   });
-  it('with no current nothing is marked', () => {
+  it('with no current nothing is marked, and the theme button names its action in words', () => {
     draw();
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
-  });
-  it('open sessions sit under Sessions with a 等你 or 在跑 chip, and the theme button names its action in words', () => {
-    draw();
-    const open = side().querySelector('details') as HTMLElement;
-    expect(open.closest('li')?.parentElement?.closest('li')?.querySelector('a')?.textContent).toBe('Sessions');
-    expect(within(open).getByRole('button', { name: '等你等最久' })).toBeTruthy();
-    expect(within(open).getByRole('link', { name: '在跑在跑' })).toBeTruthy();
-    const theme = screen.getByRole('button', { name: '外觀：切到淺色' });
-    expect(theme.textContent).toBe('切到淺色');
+    expect(screen.getByRole('button', { name: '外觀：切到淺色' }).textContent).toBe('切到淺色');
   });
 });
 
@@ -255,8 +258,9 @@ describe('Shell footer', () => {
 });
 
 describe('PAGES', () => {
-  it('lists the pages the nav and the palette open, each href the hash hrefOf writes for its key', () => {
-    expect(PAGES.map((p) => p.key)).toEqual(['home', 'live', 'sessions', 'list', 'spend', 'projects', 'docs', 'weekly', 'settings']);
+  it('the palette pages are the five nav pages and 設定, each href the hash hrefOf writes for its key', () => {
+    expect(PAGES.map((p) => p.key)).toEqual(['now', 'sessions', 'projects', 'spend', 'docs', 'settings']);
+    expect(PAGES.map((p) => p.label)).toEqual(['現在', 'Sessions', '專案', '花費', '文件', '設定']);
     for (const p of PAGES) expect(p.href).toBe(hrefOf(p.key as PageKey));
   });
 });

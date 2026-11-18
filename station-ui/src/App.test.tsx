@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { useHeld } from '@/components/GateDrawer';
 import { hrefOf, parseRoute } from '@/lib/route';
 import type { PageKey, Route } from '@/lib/route';
 
@@ -24,16 +25,13 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/components/Shell', (orig) => h.wrap('Shell', 'shell', orig, true));
 vi.mock('@/components/Palette', (orig) => h.wrap('Palette', 'palette', orig, true));
-vi.mock('@/components/Live', (orig) => h.wrap('Live', 'live', orig));
+vi.mock('@/components/Now', (orig) => h.wrap('default', 'now', orig));
 vi.mock('@/components/Session', (orig) => h.wrap('Session', 'session', orig));
 vi.mock('@/components/GatePage', (orig) => h.wrap('GatePage', 'gate', orig));
 vi.mock('@/components/Sessions', (orig) => h.wrap('Sessions', 'sessions', orig));
-vi.mock('@/components/List', (orig) => h.wrap('List', 'list', orig));
 vi.mock('@/components/Spend', (orig) => h.wrap('Spend', 'spend', orig));
 vi.mock('@/components/Projects', (orig) => h.wrap('Projects', 'projects', orig));
-vi.mock('@/components/Project', (orig) => h.wrap('Project', 'project', orig));
 vi.mock('@/components/Docs', (orig) => h.wrap('Docs', 'docs', orig));
-vi.mock('@/components/Weekly', (orig) => h.wrap('Weekly', 'weekly', orig));
 vi.mock('@/components/Settings', (orig) => h.wrap('Settings', 'settings', orig));
 vi.mock('@/components/Mobile', (orig) => h.wrap('Mobile', 'mobile', orig));
 
@@ -70,14 +68,14 @@ describe('App hold, undo and refusal', () => {
   });
 
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-  const cards = () => document.querySelector('[data-block="home-waiting"]')!.textContent!;
+  type Card = { task: string | null; question: string | null };
+  const cards = () => ((h.props.get('shell')?.waiting ?? []) as Card[]).map((c) => c.task + '：' + c.question).join('\n');
   const drawer = () => document.querySelector('[data-block="gate-drawer"]')?.textContent ?? null;
-  const open = (task: string) => {
-    const card = [...document.querySelectorAll('[data-block="home-waiting"] article')].find((a) => a.textContent!.includes(task))!;
-    fireEvent.click(card.querySelector('[data-action="open-gate"]')!);
-  };
+  const ID: Record<string, string> = { 任務甲: 'aaaaaaaa-1', 任務乙: 'bbbbbbbb-2' };
+  const open = (task: string) => act(() => (h.props.get('now') as unknown as { openGate(id: string): void }).openGate(ID[task]));
   const send = () => fireEvent.click(document.querySelector('[data-block="gate-drawer"] [data-action="send"]')!);
   async function ready() {
+    h.props.clear();
     render(<App />);
     await pass(0);
     expect(cards()).toContain('任務甲');
@@ -142,6 +140,23 @@ describe('App hold, undo and refusal', () => {
     await pass(3000);
     expect(cards()).toContain('甲的下一關？');
   });
+
+  it('a gate sent from the drawer is held in the GateDrawer store that 現在 reads, and undo lets it go', async () => {
+    let seen: ReadonlySet<string> = new Set();
+    function Probe() {
+      seen = useHeld();
+      return null;
+    }
+    render(<Probe />);
+    await ready();
+    open('任務甲');
+    send();
+    await pass(1000);
+    expect([...seen].filter((k) => k.startsWith('aaaaaaaa-1@'))).toHaveLength(1);
+    fireEvent.click(document.querySelector('[data-block="toast"] [data-action="undo"]')!);
+    await pass(0);
+    expect([...seen].some((k) => k.startsWith('aaaaaaaa-1@'))).toBe(false);
+  });
 });
 
 type Seen = { route: Route; data: { sessions: unknown[] } | null; now: number; load: unknown; go(hash: string): void; reload(): void; openGate(id: string): void };
@@ -189,27 +204,30 @@ describe('App routes location.hash to a page inside the Shell', () => {
   });
 
   const ROUTES: [string, PageKey][] = [
-    ['#/live', 'live'],
+    ['', 'now'],
+    ['#/', 'now'],
+    ['#/live', 'now'],
+    ['#/nope', 'now'],
     ['#/s/aaaaaaaa-1', 'session'],
     ['#/s/aaaaaaaa-1/talk', 'session'],
     ['#/s/aaaaaaaa-1/gate', 'gate'],
     ['#/sessions', 'sessions'],
-    ['#/list', 'list'],
+    ['#/list', 'sessions'],
     ['#/spend', 'spend'],
     ['#/spend/quota7', 'spend'],
     ['#/projects', 'projects'],
-    ['#/p/fankeel', 'project'],
-    ['#/p/fankeel/todo/station-101', 'project'],
+    ['#/projects/fankeel', 'projects'],
+    ['#/p/fankeel/todo/station-101', 'projects'],
     ['#/docs', 'docs'],
     ['#/docs/prose', 'docs'],
     ['#/docs?path=docs%2Fa.md', 'docs'],
-    ['#/weekly', 'weekly'],
-    ['#/weekly/2026-11-14', 'weekly'],
+    ['#/docs?tab=weekly&until=2026-11-14', 'docs'],
+    ['#/weekly/2026-11-14', 'docs'],
     ['#/settings', 'settings'],
   ];
-  const KEYS = ['live', 'session', 'gate', 'sessions', 'list', 'spend', 'projects', 'project', 'docs', 'weekly', 'settings', 'mobile'];
+  const KEYS = ['now', 'session', 'gate', 'sessions', 'spend', 'projects', 'docs', 'settings', 'mobile'];
 
-  it.each(ROUTES)('%s draws %s with PageProps, the Shell current on it and no Home', async (hash, key) => {
+  it.each(ROUTES)('%j draws %s with PageProps, the Shell current on it and no old Home', async (hash, key) => {
     await at('/' + hash);
     const p = page(key);
     expect(p).toBeDefined();
@@ -221,58 +239,40 @@ describe('App routes location.hash to a page inside the Shell', () => {
     for (const f of ['go', 'reload', 'openGate'] as const) expect(typeof p![f]).toBe('function');
     expect(h.props.get('shell')?.current).toBe(key);
     expect(document.querySelector('[data-v2-ready="1"]')).not.toBeNull();
-    expect(document.querySelector('[data-block="home-waiting"]')).toBeNull();
+    expect(document.querySelector('[data-block="home"]')).toBeNull();
     for (const other of KEYS.filter((k) => k !== key)) expect(h.props.has(other)).toBe(false);
   });
 
-  it.each(['', '#/', '#/nope'])('%j draws Home with only the waiting cards, the Shell current on home', async (hash) => {
-    await at('/' + hash);
-    expect(h.props.get('shell')?.current).toBe('home');
-    expect(document.querySelector('[data-block="home"] [data-block="home-waiting"]')!.textContent).toContain('任務甲');
-    for (const k of KEYS) expect(h.props.has(k)).toBe(false);
-  });
-
-  it('Home head counts the running and stopped sessions while the page still draws no 在跑 section', async () => {
-    const t = Date.now();
-    const more = [
-      sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3),
-      { id: 'cccccccc-3', root: 'F:\\ws', project: 'fankeel', task: '任務丙', state: 'live', updated: t - 5e3 },
-      { id: 'dddddddd-4', root: 'F:\\ws', project: 'fankeel', task: '任務丁', state: 'stale', updated: t - 3600e3 },
-      { id: 'eeeeeeee-5', root: 'F:\\ws', project: 'fankeel', task: '任務戊', state: 'stale', updated: t - 7200e3 },
-    ];
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, text: async () => 'window.STATION = ' + JSON.stringify({ nonce: 'n', sessions: more }) + ';\n' }));
-    await at('/#/');
-    const head = document.querySelector('[data-block="home-head"] p')!.textContent!;
-    expect(head).toContain('1 個關卡等你');
-    expect(head).toContain('1 個在跑');
-    expect(head).toContain('2 個可能停了');
-    expect(document.querySelector('[data-block="home"]')!.textContent).not.toContain('任務丙');
-    expect(document.querySelector('[data-block*="running"]')).toBeNull();
+  it('the old #/weekly/<until> hands Docs the weekly tab and that issue in the query', async () => {
+    await at('/#/weekly/2026-11-14');
+    const q = page('docs')!.route.query;
+    expect([q.get('tab'), q.get('until')]).toEqual(['weekly', '2026-11-14']);
   });
 
   it('a hashchange moves to the next page, and go() is what a page uses to get there', async () => {
-    await at('/' + hrefOf('home'));
-    hop('#/live');
+    await at('/' + hrefOf('now'));
+    expect(page('now')).toBeDefined();
+    hop('#/sessions');
     await pass(0);
-    expect(page('live')).toBeDefined();
-    act(() => page('live')!.go('#/sessions'));
+    expect(page('sessions')).toBeDefined();
+    act(() => page('sessions')!.go('#/spend'));
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await pass(0);
-    expect(location.hash).toBe('#/sessions');
-    expect(page('sessions')?.route.page).toBe('sessions');
+    expect(location.hash).toBe('#/spend');
+    expect(page('spend')?.route.page).toBe('spend');
   });
 
   it('openGate from a page opens the gate drawer on that session', async () => {
-    await at('/#/live');
-    act(() => page('live')!.openGate('aaaaaaaa-1'));
+    await at('/#/');
+    act(() => page('now')!.openGate('aaaaaaaa-1'));
     await pass(0);
     expect(document.querySelector('[data-block="gate-drawer"]')!.textContent).toContain('甲要進 design 嗎？');
   });
 
   it('reload from a page reads station-data.js again at once', async () => {
-    await at('/#/live');
+    await at('/#/');
     const before = reads;
-    act(() => page('live')!.reload());
+    act(() => page('now')!.reload());
     await pass(0);
     expect(reads).toBe(before + 1);
   });
@@ -297,7 +297,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(p).toBeDefined();
     expect(Object.keys(p).sort()).toEqual(['data', 'load', 'now', 'reload']);
     expect((p.data as { sessions: unknown[] }).sessions).toHaveLength(2);
-    for (const k of ['shell', 'palette', 'live']) expect(h.props.has(k)).toBe(false);
+    for (const k of ['shell', 'palette', 'now']) expect(h.props.has(k)).toBe(false);
     expect(document.querySelector('[data-v2-ready="1"]')).toBeNull();
   });
 });
@@ -334,7 +334,7 @@ function mobileOf(t: number) {
   const task = { id: 'aaaaaaaa-1', root: 'F:\\ws', task: '任務甲', project: 'fankeel', stage: 'design', route: [], gate: true, state: 'gate', updated: t - 60e3, away: null };
   return { host: 'sh-pro6000', at: t, gates: [gate], stopped: [], rc: { live: [], ended: [] }, tasks: [task], done: [], machines: [] };
 }
-const REMOTE = { on: true, active: true, url: 'https://desk.tail1234.ts.net/', dnsName: 'desk.tail1234.ts.net', warning: null, code: 'K7Q4MZ2P', until: Date.now() + 600000, pairUrl: null, devices: [] };
+const REMOTE = { on: true, active: true, url: 'https://desk.tail1234.ts.net/', dnsName: 'desk.tail1234.ts.net', warning: null, code: null, until: null, pairUrl: null, devices: [] };
 const REPORTS = [{ until: '2026-10-30', since: '2026-10-24', done: 13, ongoing: 0, projects: ['Trovara'], html: true }];
 const QHTML = `<html><body><section class="qs" data-block="questions" aria-labelledby="h-questions"><div class="panel q-list" role="list">
 <div class="q" role="listitem" data-q="q1"><span class="q-who"><span class="proj-chip"><b>Trovara</b></span></span><div class="q-body"><p class="q-text">先補哪一環？</p>
@@ -359,17 +359,18 @@ function serve(url: string, t: number) {
   return new Response('not found', { status: 404 });
 }
 
-// page: the h.props key that must be the one drawing it — Live also draws clear, Home also draws open-gate.
+// page: the h.props key that must be the one drawing it.
 type Reach = { flow: string; url: string; page: string; action: string; before?: () => Promise<void> };
 const REACH: Reach[] = [
-  { flow: 'F1', url: '/' + hrefOf('session', 'aaaaaaaa-1'), page: 'session', action: 'answer' },
-  { flow: 'F3', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'compare' },
-  { flow: 'F4', url: '/' + hrefOf('list'), page: 'list', action: 'clear' },
-  { flow: 'F6', url: '/' + hrefOf('project', PKEY), page: 'project', action: 'open-todo' },
+  { flow: 'F1', url: '/' + hrefOf('now'), page: 'now', action: 'answer' },
+  { flow: 'F2', url: '/' + hrefOf('session', 'aaaaaaaa-1'), page: 'session', action: 'answer' },
+  { flow: 'F3', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'clear-stale' },
+  { flow: 'F4', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'compare' },
+  { flow: 'F5', url: '/' + hrefOf('projects'), page: 'projects', action: 'open-todo' },
   // H2：結果清單要先搜尋才有 open-doc。
   { flow: 'F7', url: '/' + hrefOf('docs'), page: 'docs', action: 'open-doc', before: async () => { fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'Band' } }); } },
-  { flow: 'F8', url: '/' + hrefOf('weekly'), page: 'weekly', action: 'reply' },
-  { flow: 'F9', url: '/' + hrefOf('settings'), page: 'settings', action: 'pair' },
+  { flow: 'F8', url: '/' + hrefOf('docs') + '?tab=weekly', page: 'docs', action: 'reply' },
+  { flow: 'F9', url: '/' + hrefOf('settings'), page: 'settings', action: 'pair-phone' },
   { flow: 'F10', url: '/m', page: 'mobile', action: 'open-gate' },
 ];
 
