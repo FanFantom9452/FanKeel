@@ -32,16 +32,17 @@
 
 ## 攔截
 
-- 共 43 次
-- guard delete：15 次
+- 共 46 次
+- guard delete：16 次
+- gate preanswer：5 次
 - guard read-only-agent：5 次
 - guard rules：5 次
-- gate preanswer：4 次
 - budget other：3 次
 - gate gate19-format：2 次
 - gate handover：2 次
 - guard launch：2 次
 - guard other：2 次
+- gate away-unanswered：1 次
 - guard controlled-stage：1 次
 - stop idle-stage：1 次
 - wrap-up away-wrap-up：1 次
