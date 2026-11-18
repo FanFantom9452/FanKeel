@@ -429,7 +429,7 @@ lets `.fankeel/land.lock` go. Red prints
 `land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`
 and keeps the lock, so no neighbour merges onto a `main` that is red. The check
 is a subcommand of its own because `suite.js --tree` is refused for an entry that
-has its own worktree (`scripts/suite.js:533`), so the suite record cannot
+has its own worktree (`scripts/suite.js:652`), so the suite record cannot
 describe the main checkout; the land-log line is the record instead, and
 `scripts/version.js` no longer lets the lock go when it bumps.
 

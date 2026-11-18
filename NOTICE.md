@@ -13,13 +13,6 @@ are inlined in:
 - `lib/board-look.js` — the board's category glyphs: step is
   circle-arrow-right (Feather-derived), gate is user-check; ui, service and
   store are drawn after monitor, server and database (Feather-derived)
-- `assets/station/board-edit.css`
-- `assets/station/board-edit.js`
-- `assets/station/days-page.js`
-- `assets/station/mobile.css`
-- `assets/station/mobile.js`
-- `assets/station/nav.js`
-- `assets/station/remote-card.js`
 - `assets/tune/overlay.js`
 
 Lucide's licence, as published at

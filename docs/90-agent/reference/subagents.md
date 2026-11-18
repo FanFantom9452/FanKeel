@@ -55,7 +55,7 @@ matcher `Bash|PowerShell`, and it denies a command that writes files —
 `fankeel-reader`, `fankeel-reviewer`, `fankeel-judge`, `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` or `fankeel-retro`; it also denies the main thread's writing command (no `agent_id`) while the task's stage is a controlled one. The id is the half that
 says this is a subagent at all: the main thread of a session started with
 `--agent` carries the type without it and must be able to write, so the id is
-checked in the same condition as the type (`hooks/guard.js:155`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:129`).
+checked in the same condition as the type (`hooks/guard.js:155`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:142`).
 Before any of that, `hooks/guard.js` stops unless the dispatching session has an
 active registry entry (`hooks/guard.js:169`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
 The return applies only to a session with no active entry at all, one that never
@@ -75,7 +75,7 @@ load the design skill its prompt names.
 just described: when `agent_id` is absent — the main thread, read the same
 way the `Bash|PowerShell` matcher above reads it — and the task's own stage
 is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
-controller is denied outright (`hooks/guard.js:259`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
+controller is denied outright (`hooks/guard.js:294`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
 (`hooks/guard.js:361`, `if (!guardMode(mine)) return;`), so a controller set
@@ -85,7 +85,7 @@ the controller still has to run `scripts/task.js` to dispatch, relay a path
 and ask — and, on `build`, `design`, `plan` and `verify`, `scripts/commit.js` — and those run through `Bash`;
 the matcher above, not this one, governs them, and refuses the controller's command only when it writes.
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
-(`hooks/guard.js:262`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
+(`hooks/guard.js:275`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
 reason names both directories (`lib/guard.js:1473`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
@@ -788,8 +788,7 @@ naming its `parentAgentId` at `spawnDepth` 2 — so `agentFiles()` in
 2026-09-20: one stage agent and five readers in one directory).
 
 The station reads the same directory to say which of them are running now
-(`runningAgents` in `lib/usage.js`; the `live-subagents` row is drawn by the
-`#/live` page in `station-ui/src/components/Live.tsx`). A subagent is finished when the last assistant or user line of its `agent-<id>.jsonl` is an assistant line with text and no tool_use — `agent-<id>.meta.json` is written once, at spawn, and carries no end, so the end is read off the transcript; measured 2026-09-27 on 290 finished agents in one project, 288 ending `end_turn` and 2 ending `stop_reason: null` with text alone. A file that has not moved in 20 minutes is a stopped agent and is dropped. Only a live row is read: `gather()` leaves `subagents` empty otherwise.
+(`runningAgents` in `lib/usage.js`; the `live-subagents` row is gone with the deleted `Live.tsx` — no component in `station-ui/src` draws subagent rows now, only `agentsOf` in `station-ui/src/lib/live.ts:98` still reads `subagents`). A subagent is finished when the last assistant or user line of its `agent-<id>.jsonl` is an assistant line with text and no tool_use — `agent-<id>.meta.json` is written once, at spawn, and carries no end, so the end is read off the transcript; measured 2026-09-27 on 290 finished agents in one project, 288 ending `end_turn` and 2 ending `stop_reason: null` with text alone. A file that has not moved in 20 minutes is a stopped agent and is dropped. Only a live row is read: `gather()` leaves `subagents` empty otherwise.
 
 `survey` was the only stage this had been run for when the builtin was left at
 `false` rather than moved to `true` or `all`, for three checkable reasons (five
