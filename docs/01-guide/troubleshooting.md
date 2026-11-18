@@ -41,13 +41,13 @@ badge 由 [TokenBar](https://github.com/FanFantom9452/ClaudeCodeCLI-TokenBar) �
 
 一次只跑一個 `npm test`：兩套同時跑會互搶 CPU，把計時的測試弄紅；在記憶體不夠的 Windows 上會出現 `VirtualAlloc failed` 或 `0xC000012D`，那是系統配置不到記憶體，不是測試錯。見 [development.md](development.md)。
 
-## 兩條計時測試偶爾紅
+## 整套跑時兩條計時測試會紅
 
 整套跑的時候，下面兩條會紅，單獨重跑是綠的：
 
 - `tests/render-max.test.js` 的「--max 1 stops a single-page screenshot」要在 3 秒內結束。這 3 秒包含啟動 node、開瀏覽器和收掉瀏覽器，機器忙時會超過，失敗訊息是 `took <毫秒> ms`。
 - `tests/fixture-start.test.js` 的「a held port rejects well inside 60s」要在 20 秒內被拒絕。這段時間是啟動一個 node 子行程，機器忙時會拖長，失敗訊息是 `rejected after <毫秒>ms`。
 
-2026-11-19 在整套負載下跑三次，兩條三次都紅，而且只紅在上面兩種訊息：render-max 是 `took 5000 ms`、`5215 ms`、`5121 ms`，fixture-start 是 `rejected after 33197ms`、`32772ms`、`30886ms`。同一台機器單獨跑，兩條都綠，整個測試花 2.3 秒與 1.5 秒。所以整套跑時常常紅，不只是偶爾。
+2026-11-19 在整套負載下跑三次，兩條三次都紅；每次整套跑完都是 3 條失敗，第三條是 `this project's own TODO.md is an index`，那是 station-108.md 引用 Weekly.tsx:445 的舊引用，和計時無關。兩條計時測試的訊息是：render-max 是 `took 5000 ms`、`5215 ms`、`5121 ms`，fixture-start 是 `rejected after 33197ms`、`32772ms`、`30886ms`。同一台機器單獨跑，兩條都綠，整個測試花 2.3 秒與 1.5 秒。所以整套跑時常常紅，不只是偶爾。
 
 看到這兩種訊息，先單獨重跑那一個檔，例如 `node --test tests/render-max.test.js`。單獨跑是綠的，就是負載造成，不是程式錯。訊息不是這兩種，才要當成真的錯來查：例如 render-max 的 exit code 不是 1、沒有 `stopped after 1 s (--max)`、測完還留著瀏覽器，或 fixture-start 的錯誤訊息裡沒有 `EADDRINUSE`。
