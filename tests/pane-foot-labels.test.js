@@ -19,40 +19,26 @@ const parts = async (over) => {
 const foot = async (over) => (await parts(over)).find((p) => p.id === 'foot');
 const node = (i, end, extra) => Object.assign({ id: 'a' + i, title: 'agent ' + i, type: 'fankeel-reader', model: 'sonnet', effort: 'medium', at: NOW - 30 * M, end, tokens: null, kids: [], stalled: false }, extra);
 
-test('the foot is two rows: 模型 思考 遠端 and the version, then 監控站 and EN, its hits on the second row', async () => {
+test('design §4: the foot is one row, 監控站 and EN, its hits on it; no 模型, 思考, 遠端 or version', async () => {
     const f = await foot({});
-    assert.match(f.source, /^<svg [^>]*height="64"/);
-    assert.equal(f.cells, 4);
-    for (const w of ['模型', 'opus 5.5', '思考', '遠端', 'v0.240.0', '監控站', 'EN']) assert.ok(words(f.source).includes(w), w);
-    assert.deepEqual(f.hits.map((h) => [h.key, h.y, h.h]), [['s', 32, 32], ['l', 32, 32]]);
-    assert.equal(f.source.split('class="lv on"').length - 1, 2);
-    assert.ok(f.source.includes('<title>遠端 ✓</title>'));
+    assert.match(f.source, /^<svg [^>]*height="32"/);
+    assert.equal(f.cells, 2);
+    for (const w of ['監控站', 'EN']) assert.ok(words(f.source).includes(w), w);
+    for (const w of ['模型', 'opus 5.5', '思考', '遠端', 'v0.240.0']) assert.ok(!words(f.source).includes(w), w);
+    assert.deepEqual(f.hits.map((h) => [h.key, h.y, h.h]), [['s', 0, 32], ['l', 0, 32]]);
+    assert.ok(!f.source.includes('class="lv'));
 });
 
-test('not connected is a hollow ring; unknown a dashed one; no station a dashed slot that says /fankeel', async () => {
-    assert.match((await foot({ remote: false })).source, /<circle [^>]*r="3" fill="none" stroke="#8a8a8a" stroke-width="1.5"\/>/);
-    assert.match((await foot({ remote: null })).source, /stroke-dasharray="1.5 1.5"/);
+test('no station is a dashed slot that says /fankeel', async () => {
     const off = await foot({ station: null });
     assert.deepEqual(off.hits.map((h) => h.key), ['l']);
     assert.ok(words(off.source).includes('/fankeel'));
 });
 
-test('at 232px a long model name keeps all five effort steps and EN', async () => {
+test('at 232px a long model name changes nothing in the foot: EN stays and no width is negative', async () => {
     const f = await foot({ cols: 29, main: { model: 'claude-opus-5-5[1m]', effort: 'xhigh', spend: null } });
-    assert.equal(f.source.split('class="lv').length - 1, 5);
-    assert.equal(f.source.split('class="lv on"').length - 1, 4);
     assert.ok(words(f.source).includes('EN'));
     assert.ok(!/width="-/.test(f.source));
-});
-
-test('at 232px a long model name is cut in its middle before 思考 drops: 模型 and 思考 stay, the name keeps both ends', async () => {
-    const long = { model: 'claude-opus-5-5[1m]', effort: 'xhigh', spend: null };
-    const w = words((await foot({ cols: 29, main: long })).source);
-    assert.ok(w.includes('模型') && w.includes('思考'), w.join(' | '));
-    const name = w.find((t) => t.includes('…'));
-    assert.ok(name && name.startsWith('cl') && name.endsWith('[1m]'), w.join(' | '));
-    // With room the name is whole.
-    assert.ok(words((await foot({ cols: 60, main: long })).source).includes('claude-opus-5-5[1m]'));
 });
 
 test('the overview draws the Agents and Shell boxes even with no shells, 0 在跑 on the empty one', async () => {

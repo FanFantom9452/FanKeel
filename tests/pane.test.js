@@ -1725,14 +1725,14 @@ const DESK = { surface: 'desktop', props: { bodyColumns: 41, scroll: { bodyRows:
 const desktop = ($) => { $.ui.resolve = () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }); };
 const nodes = (n) => [n, ...(n.children || []).filter((c) => c && c.tag).flatMap(nodes)];
 const layer = (tree, id) => nodes(tree).find((n) => n.tag === 'Client' && n.props.props.id === id);
-test('§4: remoteOf with no config directory to read is null, and the Desktop foot draws 遠端 ?, not ✗', async () => {
+test('§4: remoteOf with no config directory to read is null, and the Desktop ask row\'s chip reads 遠端 不明, not 未連', async () => {
     const hooks = await wired();
     const { $, log } = fake({ files: entryFile(live) });
     desktop($);
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
-    const svg = nodes(await hooks['ui.render']($, DESK)).find((n) => n.tag === 'Svg' && n.props.source.includes('<title>遠端'));
-    assert.ok(svg && svg.props.source.includes('<title>遠端 ?</title>'), svg && svg.props.source);
+    const svg = nodes(await hooks['ui.render']($, DESK)).find((n) => n.tag === 'Svg' && n.props.source.includes('>遠端</text>'));
+    assert.ok(svg && svg.props.source.includes('>不明</text>') && !svg.props.source.includes('>未連</text>'), svg && svg.props.source);
 });
 
 test('F5: a press on an agent\'s chevron in the Desktop agents tab folds its agents away, and a second press opens them', async () => {

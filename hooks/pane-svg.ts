@@ -186,7 +186,7 @@ const paneW = (cols: number): number => cols * CELL_PX
 export const ROW_PX = 16
 
 // What a press on a drawn target does (hooks/pane.ts ui.message): the presses a Seg carries, and a tab.
-export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null }
+export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null } | { press: 'remote' }
 // A target in its drawing's px, what a reader calls it, and the key that presses it where it has one.
 export type Hit = { x: number; y: number; w: number; h: number; act: Act; name: string; key?: string }
 
@@ -599,7 +599,8 @@ const dnTint = (y: number, W: number, op: number): string => `<rect x="${DN_X0 -
 function dnHead(name: string, aside: string, W: number): string {
   return text(DN_X0, 14, name, { fill: LIT, bold: true }) + (DN_X0 + px(name) + 16 + px(aside) <= W ? text(W, 14, aside, { anchor: 'end' }) : '')
 }
-const dnDoc = (W: number, h: number, b: string): string => svgDoc(W, rowsOf(h) * ROW_PX, (SWEEP ? DN_CSS : '') + b)
+// `swept` (hooks/pane.ts remembers a donut it has drawn) leaves the sweep out: the arcs are drawn at rest.
+const dnDoc = (W: number, h: number, b: string, swept = false): string => svgDoc(W, rowsOf(h) * ROW_PX, (SWEEP && !swept ? DN_CSS : '') + b)
 
 // The four TODO states' inks: ready DONE, decision GUARD, blocked FLAG, watch a blue apart from all three.
 const TODO_INK: Record<string, string> = { ready: DONE, decision: GUARD, blocked: FLAG, watch: '#5f87af' }
@@ -607,7 +608,7 @@ const TODO_INK: Record<string, string> = { ready: DONE, decision: GUARD, blocked
 // colour, its name, its count in 條. Station up, a state with entries is a press opening that state's group in the
 // station's TODO panel, a › at its row's end; station off, the same rows and one grey line under them. A state with
 // none is a dashed square and no arc. No entries: the grey track, 0 in the centre and one line beside it.
-export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols: number, lang?: Lang, mark?: Mark): { source: string; alt: string; hits: Hit[] } {
+export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols: number, lang?: Lang, mark?: Mark, swept = false): { source: string; alt: string; hits: Hit[] } {
   const W = paneW(cols)
   const n = (k: string): number => todos.filter((t) => t.state === k).length
   const total = TODO_STATES.reduce((s, [k]) => s + n(k), 0)
@@ -617,7 +618,7 @@ export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols
   if (!total) {
     const none = `${todoCount(0, lang)} · ${say(lang, 'todos.none')}`
     b += dnCentre('0', word, `TODO ${none}`) + text(DN_X0, DN_TOP + 13, fitPx(none, W - DN_X0))
-    return { source: dnDoc(W, DN_H, b), alt: `TODO ${none}`, hits }
+    return { source: dnDoc(W, DN_H, b, swept), alt: `TODO ${none}`, hits }
   }
   const arcs = dnArcs(TODO_STATES.filter(([k]) => n(k) > 0).map(([k]): [string, number, string] => [k, n(k), TODO_INK[k]]))
   b += dnCentre(total.toLocaleString('en-US'), word, `TODO ${todoCount(total, lang)}`)
@@ -643,7 +644,7 @@ export function todoSvg(todos: TodoEntry[], pkey: string, station: boolean, cols
     b += text(DN_X0, h + 14, fitPx(say(lang, 'todos.hint'), W - DN_X0))
     h += 20
   }
-  return { source: dnDoc(W, h, b), alt: `TODO ${todoCount(total, lang)}：${said.join('、')}`, hits }
+  return { source: dnDoc(W, h, b, swept), alt: `TODO ${todoCount(total, lang)}：${said.join('、')}`, hits }
 }
 
 // The four spend categories hooks/pane-agents.ts spendCats counts, in their legend's order, each with its colour.
@@ -660,7 +661,7 @@ const pct = (v: SpendCat | null): string => (v && v.share !== null ? `${v.share}
 // — who that category's dollars went to (`cats.who`, hooks/pane-agents.ts spendWho), largest first, each with its
 // share and a bar of it — with a × that Esc presses too. `head` is the spend head's count: the dollars as the rows
 // print them, added up. The alt keeps the old words, `<name> <share> <dollars>` a category.
-export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?: boolean; sel?: string | null; mark?: Mark } = {}): { source: string; alt: string; head: string; hits: Hit[] } {
+export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?: boolean; sel?: string | null; mark?: Mark; swept?: boolean } = {}): { source: string; alt: string; head: string; hits: Hit[] } {
   const W = paneW(cols)
   const hits: Hit[] = []
   const known = SPEND_KEYS.filter(([k]) => cats[k] !== null)
@@ -726,141 +727,111 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
     }
     h = y
   }
-  return { source: dnDoc(W, h, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
+  return { source: dnDoc(W, h, b, !!o.swept), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
 }
 
-// `s` cut in its middle to fit `room` px, an ellipsis between its two ends: a model name is told apart by both.
-function midPx(s: string, room: number): string {
-  if (px(s) <= room) return s
-  const cs = [...s]
-  let a = ''
-  let z = ''
-  let i = 0
-  let j = cs.length - 1
-  let left = true
-  while (i <= j) {
-    const next = left ? a + cs[i] + '…' + z : a + '…' + cs[j] + z
-    if (px(next) > room) break
-    if (left) a += cs[i++]
-    else z = cs[j--] + z
-    left = !left
-  }
-  return a + '…' + z
+// design §4, F10 (mockup-pane.html data-block pane-ask): the overview's first row, two rows tall. At the left what
+// is on you: the gate — a GUARD rail, gateSvg's ring (full where the whole wait is unknown), the words, the seconds
+// left (none where `secs` is below 0, the wait unread) and a › since a press opens its station page — or
+// 沒有要你處理的 in grey. At the right end the Remote Control chip, a press: its icon, 遠端, a CONNECTED dot while
+// connected, a hollow ring not or while opening, a dashed ring unread, and the state's word. `o.mark` lights the
+// targets of the `remote` hit layer (the engine's element hit-remote): the chip at 0, the gate at 1.
+export type AskIn = { gate: { label: string; secs: number; whole?: number } | null; remote: 'on' | 'off' | 'unknown' | 'opening' }
+const ASK_H = 2 * ROW_PX
+// The chip's place at the right end of `w` px and its state's word.
+function askBox(a: AskIn, w: number, lang?: Lang): { chipX: number; chipW: number; word: string } {
+  const word = a.remote === 'opening' ? say(lang, 'foot.opening') : a.remote === 'unknown' ? say(lang, 'band.remoteUnknown') : say(lang, a.remote === 'on' ? 'pend.on' : 'pend.off')
+  const chipW = 8 + 16 + px(say(lang, 'band.remote')) + 6 + 6 + 4 + px(word) + 8
+  return { chipX: w - chipW, chipW, word }
+}
+export function askSvg(a: AskIn, w: number, o: { lang?: Lang; mark?: Mark } = {}): string {
+  const { lang, mark } = o
+  const { chipX, chipW, word } = askBox(a, w, lang)
+  const room = chipX - 8
+  let b = ''
+  const g = a.gate
+  if (g) {
+    const gs = stateOf(mark, 'remote', 1)
+    if (gs) b += `<rect x="0" y="2" width="${r1(room)}" height="28" rx="3" fill="${WHERE}" fill-opacity="${tintOf(gs, 0)}"/>`
+    const share = g.whole !== undefined && g.whole > 0 && g.secs >= 0 ? Math.min(1, g.secs / g.whole) : 1
+    const r = 6.5
+    const c = 2 * Math.PI * r
+    b += `<rect x="0" y="6" width="3" height="20" fill="${GUARD}"/>`
+    b += `<circle cx="18" cy="16" r="${r}" fill="none" stroke="${DIM}" stroke-width="2.5"/>`
+    b += `<circle cx="18" cy="16" r="${r}" fill="none" stroke="${GUARD}" stroke-width="2.5" stroke-dasharray="${r1(c * share)} ${r1(c)}" transform="rotate(-90 18 16)"/>`
+    const end = room - GO_PX
+    const secs = g.secs >= 0 ? say(lang, 'band.left', { n: g.secs }) : ''
+    const label = fitPx(g.label, Math.max(12, (end - 32) * (12 / 13)))
+    b += `<text x="32" y="20.5" fill="${GUARD}" font-size="13" font-weight="700">${label !== g.label ? `<title>${esc(g.label)}</title>` : ''}${esc(label)}</text>`
+    if (secs && 32 + px(label, 13) + 8 + px(secs) <= end) b += text(end - px(secs), 20.5, secs, { fill: GUARD, bold: true })
+    b += `<polyline points="${r1(room - 10)},12 ${r1(room - 6)},16 ${r1(room - 10)},20" fill="none" stroke="${gs ? LIT : WHERE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
+  } else b += text(10, 20.5, fitPx(say(lang, 'pend.none'), Math.max(12, room - 10)))
+  const rs = stateOf(mark, 'remote', 0)
+  const dy = lift(rs)
+  const ink = rs ? LIT : WHERE
+  b += `<rect x="${r1(chipX + 0.5)}" y="${4.5 + dy}" width="${r1(chipW - 1)}" height="23" rx="3.5" fill="${WHERE}" fill-opacity="${tintOf(rs, 0)}" stroke="${edgeOf(rs, LINE)}" stroke-width="1"/>`
+  let x = chipX + 8
+  b += icon('remote', x, 10 + dy, ink, 12)
+  x += 16
+  const wR = say(lang, 'band.remote')
+  b += text(x, 20.5 + dy, wR, { fill: ink })
+  x += px(wR) + 6
+  const cy = 16 + dy
+  b += a.remote === 'on'
+    ? `<circle cx="${r1(x + 3)}" cy="${cy}" r="3" fill="${CONNECTED}"/>`
+    : a.remote === 'unknown'
+      ? `<circle cx="${r1(x + 3)}" cy="${cy}" r="3" fill="none" stroke="${WHERE}" stroke-width="1" stroke-dasharray="1.5 1.5"/>`
+      : `<circle cx="${r1(x + 3)}" cy="${cy}" r="3" fill="none" stroke="${WHERE}" stroke-width="1.5"/>`
+  x += 10
+  b += text(x, 20.5 + dy, word, { fill: a.remote === 'on' || rs ? LIT : WHERE })
+  return svgDoc(w, ASK_H, b)
 }
 
-// The foot (F2, mockup .fankeel/build/2026-11-18-pane-foot-todo/mockup.v2-bar.html): two 32px rows. The first the chips — 模型 and the main
-// session's model, 思考 and its effort as a five-step bar; 遠端 with a CONNECTED dot connected, a hollow ring not,
-// a dashed ring unread (StatusInput.remote null) — and the version at the right end. The second the two buttons at
-// the right end: Open station, the Pane's one solid fill, its globe and 監控站 (開啟中… with a still bar while it
-// opens, `opening`, and no hover), or with no station a dashed slot saying /fankeel opens it; then the language, a
-// LINE outline with its icon and EN. Under the pointer a button is lit and 1px higher, held down darker and 1px lower.
-// Short of room, names drop in this order: the version to the second row, dropped if it fits neither, the remote icon;
-// then the model name is cut in its middle (to NAME_MIN px at the least) before 思考 drops, and again before 模型
-// does (mockup-review: `思考 <effort>` stays whole); then EN and the slot's 輸入. The effort steps never drop.
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
-type FootIn = { model: string | null; effort: string | null; remote: boolean | null | undefined; version: string | null | undefined }
-function footSvg(info: FootIn, station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false): { source: string; hits: Hit[] } {
+// The foot (design §4, mockup-pane.html data-block pane-foot): one 32px row, the two buttons at the right end — Open
+// station, the Pane's one solid fill, its globe and 監控站 (開啟中… with a still bar while it opens, `opening`, and no
+// hover), or with no station a dashed slot saying /fankeel opens it; then the language, a LINE outline with its icon
+// and EN. Model, effort and version are not drawn (Claude Desktop shows the model and effort); Remote Control is the
+// ask row's chip. Under the pointer a button is lit and 1px higher, held down darker and 1px lower. Short of room EN
+// drops, then the slot's 輸入.
+export function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false): { source: string; hits: Hit[] } {
   const W = paneW(cols)
   const hits: Hit[] = []
-  const model = info.model ?? ''
-  const lv = EFFORTS.indexOf(info.effort ?? '') + 1
-  const ver = info.version === undefined ? '' : `v${info.version ?? '?'}`
-  const wM = say(lang, 'foot.model')
-  const wT = say(lang, 'foot.think')
-  const wR = say(lang, 'band.remote')
-  type Keep = { ver: boolean; ricon: boolean; think: boolean; model: boolean }
-  const chipW = (f: Keep, name: string): number => (model ? 8 + (f.model ? px(wM) + 6 : 0) + px(name) + 8 + (f.think ? px(wT) + 4 : 0) + 19 + 8 : 0)
-  const remoteW = (f: Keep): number => (info.remote === undefined ? 0 : 8 + (f.ricon ? 16 : 0) + px(wR) + 6 + 6 + 8)
-  const line1 = (f: Keep, name: string): number => chipW(f, name) + (model ? 8 : 0) + remoteW(f) + (f.ver && ver ? 8 + px(ver) : 0)
-  const steps: Keep[] = [
-    { ver: true, ricon: true, think: true, model: true },
-    { ver: false, ricon: true, think: true, model: true },
-    { ver: false, ricon: false, think: true, model: true },
-    { ver: false, ricon: false, think: false, model: true },
-    { ver: false, ricon: false, think: false, model: false },
-  ]
-  // A step fits with the whole name, or (`cut`) with it cut to no less than NAME_MIN px: the name is cut before a
-  // word drops. line1(s, '') is the row without the name.
-  const NAME_MIN = 48
-  const fits = (s: Keep, cut: boolean): boolean => line1(s, '') + (cut ? Math.min(px(model), NAME_MIN) : px(model)) <= W
-  const order: [Keep, boolean][] = [[steps[0], false], [steps[1], false], [steps[2], false], [steps[2], true], [steps[3], false], [steps[3], true], [steps[4], false]]
-  const f = (order.find(([s, cut]) => fits(s, cut)) ?? [steps[4], true])[0]
-  const name = line1(f, model) > W ? midPx(model, Math.max(12, W - line1(f, ''))) : model
-  // Row 2's widths: the station button or its slot, then the language button.
   const live = !!station && station.to !== undefined
   const stWord = say(lang, opening ? 'foot.opening' : 'foot.short')
   const btnW = 2 + 7 + 14 + 4 + px(stWord) + 8 + 2
   const hintW = (full: boolean): number => 2 + 7 + 14 + 6 + px(say(lang, full ? 'foot.idleLong' : 'foot.idleShort')) + 8 + 2
   const langW = (en: boolean): number => (en ? 2 + 7 + 14 + 4 + px(say(lang, 'foot.langShort')) + 7 + 2 : 32)
   const opts = live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]
-  const leftW = (g: { full: boolean }): number => (live ? btnW : idle ? hintW(g.full) : 0)
-  const rightW = (g: { en: boolean }): number => (next ? langW(g.en) : 0)
-  const g = opts.find((o) => leftW(o) + 4 + rightW(o) <= W) ?? opts[opts.length - 1]
-  const chipBox = (x: number, w: number): string => `<rect x="${r1(x + 0.5)}" y="6.5" width="${r1(w - 1)}" height="19" rx="3.5" fill="none" stroke="${LINE}" stroke-width="1"/>`
-  let b = ''
-  let x = 0
-  if (model) {
-    const cw = chipW(f, name)
-    let cx = 8
-    let c = chipBox(0, cw)
-    if (f.model) {
-      c += text(cx, 20, wM)
-      cx += px(wM) + 6
-    }
-    c += text(cx, 20, name, { fill: LIT })
-    cx += px(name) + 8
-    if (f.think) {
-      c += text(cx, 20, wT)
-      cx += px(wT) + 4
-    }
-    c += EFFORTS.map((_, i) => `<rect class="lv${i < lv ? ' on' : ''}" x="${r1(cx + i * 4)}" y="${20 - (i + 1) * 2}" width="3" height="${(i + 1) * 2}" rx="0.5" fill="${i < lv ? LIT : DIM}"/>`).join('')
-    b += `<g><title>${esc(`${say(lang, 'status.main')} · ${model}${info.effort ? ` · ${info.effort}` : ''}`)}</title>${c}</g>`
-    x = cw + 8
-  }
-  if (info.remote !== undefined) {
-    const on = info.remote
-    const rw = remoteW(f)
-    let cx = x + 8
-    let c = chipBox(x, rw)
-    if (f.ricon) {
-      c += icon('remote', cx, 10, WHERE, 12)
-      cx += 16
-    }
-    c += text(cx, 20, wR)
-    cx += px(wR) + 6
-    c += on === null
-      ? `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="none" stroke="${WHERE}" stroke-width="1" stroke-dasharray="1.5 1.5"/>`
-      : on ? `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="${CONNECTED}"/>` : `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="none" stroke="${WHERE}" stroke-width="1.5"/>`
-    b += `<g><title>${esc(`${wR} ${on === null ? '?' : on ? '✓' : '✗'}`)}</title>${c}</g>`
-  }
+  const leftW = (o: { full: boolean }): number => (live ? btnW : idle ? hintW(o.full) : 0)
+  const rightW = (o: { en: boolean }): number => (next ? langW(o.en) : 0)
+  const g = opts.find((o) => leftW(o) + 4 + rightW(o) <= W) ?? { en: false, full: false }
   const lw = rightW(g)
   const lx = W - lw
   const sx = lx - (next ? 4 : 0) - leftW(g)
-  if (ver && f.ver) b += text(W, 20, ver, { anchor: 'end' })
-  else if (ver && px(ver) + 8 <= sx) b += text(0, 52, ver)
+  let b = ''
   if (live && station) {
     const state = opening ? null : stateOf(mark, 'foot', hits.length)
     const dy = lift(state)
     const fill = opening || state === 'down' ? WHERE_LO : state === 'hover' ? WHERE_HI : WHERE
-    b += `<rect class="solid" x="${r1(sx + 2)}" y="${34 + dy}" width="${r1(btnW - 4)}" height="28" rx="5" fill="${fill}"><title>${esc(station.text)}</title></rect>`
-    b += icon('globe', sx + 9, 41 + dy, INK) + text(sx + 27, 52 + dy, stWord, { fill: INK, bold: true })
-    if (opening) b += `<rect x="${r1(sx + 6)}" y="58" width="${r1((btnW - 12) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>`
-    hits.push({ x: sx, y: 32, w: btnW, h: 32, act: { press: 'station', to: station.to as string }, name: `${say(lang, 'foot.stationSay')}（s）`, key: 's' })
+    b += `<rect class="solid" x="${r1(sx + 2)}" y="${2 + dy}" width="${r1(btnW - 4)}" height="28" rx="5" fill="${fill}"><title>${esc(station.text)}</title></rect>`
+    b += icon('globe', sx + 9, 9 + dy, INK) + text(sx + 27, 20 + dy, stWord, { fill: INK, bold: true })
+    if (opening) b += `<rect x="${r1(sx + 6)}" y="26" width="${r1((btnW - 12) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>`
+    hits.push({ x: sx, y: 0, w: btnW, h: 32, act: { press: 'station', to: station.to as string }, name: `${say(lang, 'foot.stationSay')}（s）`, key: 's' })
   } else if (idle) {
     const t = say(lang, g.full ? 'foot.idleLong' : 'foot.idleShort')
     const at = t.indexOf('/fankeel')
-    b += `<g><title>${esc(idle)}</title><rect x="${r1(sx + 2.5)}" y="34.5" width="${r1(hintW(g.full) - 5)}" height="27" rx="4.5" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"/>`
-      + icon('globe', sx + 9, 41, DIM) + text(sx + 29, 52, t.slice(0, at)) + text(sx + 29 + px(t.slice(0, at)), 52, t.slice(at), { fill: LIT }) + '</g>'
+    b += `<g><title>${esc(idle)}</title><rect x="${r1(sx + 2.5)}" y="2.5" width="${r1(hintW(g.full) - 5)}" height="27" rx="4.5" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"/>`
+      + icon('globe', sx + 9, 9, DIM) + text(sx + 29, 20, t.slice(0, at)) + text(sx + 29 + px(t.slice(0, at)), 20, t.slice(at), { fill: LIT }) + '</g>'
   }
   if (next) {
     const state = stateOf(mark, 'foot', hits.length)
     const dy = lift(state)
     const ink = state ? LIT : WHERE
-    b += `<rect x="${r1(lx + 2.5)}" y="${34.5 + dy}" width="${r1(lw - 5)}" height="27" rx="4.5" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"><title>${esc(next.text)}</title></rect>` + icon('lang', lx + 9, 41 + dy, ink)
-    if (g.en) b += text(lx + 27, 52 + dy, say(lang, 'foot.langShort'), { fill: ink, bold: true })
-    hits.push({ x: lx, y: 32, w: lw, h: 32, act: { press: 'lang' }, name: `${say(lang, 'foot.langSay')}（l）`, key: 'l' })
+    b += `<rect x="${r1(lx + 2.5)}" y="${2.5 + dy}" width="${r1(lw - 5)}" height="27" rx="4.5" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"><title>${esc(next.text)}</title></rect>` + icon('lang', lx + 9, 9 + dy, ink)
+    if (g.en) b += text(lx + 27, 20 + dy, say(lang, 'foot.langShort'), { fill: ink, bold: true })
+    hits.push({ x: lx, y: 0, w: lw, h: 32, act: { press: 'lang' }, name: `${say(lang, 'foot.langSay')}（l）`, key: 'l' })
   }
-  return { source: svgDoc(W, 4 * ROW_PX, b), hits }
+  return { source: svgDoc(W, 2 * ROW_PX, b), hits }
 }
 
 // What a pill says after its name: the agents running (a stalled one is not, AgentNode.stalled), the shells running,
@@ -1023,7 +994,9 @@ export type Part = { rows: Row[] } | { source: string; alt: string; isInteractiv
 // more.mark (hooks/pane.ts) draws the target under the pointer and the one held down; absent, none is.
 // more.gate is the pending file's until and at (hooks/pane.ts), more.context and more.limits the engine's own
 // readings: the overview's gate row and meters are drawn from them, the rows statusRows drew being their alt.
-export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[]; spendSel?: string | null } = {}): Part[] {
+// more.swept (hooks/pane.ts) draws every donut at rest, its sweep already played; more.remoteOpening reads the
+// remote chip 開啟中… while a press on it is opening Remote Control.
+export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[]; spendSel?: string | null; swept?: boolean; remoteOpening?: boolean } = {}): Part[] {
   const parts: Part[] = []
   const { entry, now, cols, lang } = input
   const client = !!more.client
@@ -1054,11 +1027,27 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const before = at > 0 ? rs[at - 1].segs[rs[at - 1].segs.length - 1] : undefined
     const idle = before && !before.press && before.text === say(lang, 'foot.noStation') ? before.text : ''
     const segs = rs.slice(at).flatMap((r) => r.segs)
-    const main = input.main
-    const f = footSvg({ model: main?.model ?? null, effort: main?.effort ?? null, remote: input.remote, version: input.version }, segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening)
+    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening)
     draw(f.source, rs, { id: 'foot', cells: tall(f.source), hits: f.hits })
   }
   const cats = more.spend && SPEND_KEYS.some(([k]) => more.spend?.[k] !== null) ? more.spend : null
+  // design §4, F10: on a Client's overview the first part is the ask row. Its hit layer is `remote`: the chip at 0,
+  // the gate at 1. The gate block's rows are its alt and are not drawn again below.
+  const overview = client && !!entry && input.tab === 'overview'
+  if (overview) {
+    const gateRows = rows.filter((r) => r.block === 'gate' && r.segs.length)
+    const g = more.gate
+      ? { label: say(lang, 'svg.gate'), secs: secondsLeft(more.gate.until, now), ...(more.gate.at !== null && more.gate.until > more.gate.at ? { whole: Math.round((more.gate.until - more.gate.at) / 1000) } : {}) }
+      : gateRows.length ? { label: say(lang, 'svg.gate'), secs: -1 } : null
+    const a: AskIn = { gate: g, remote: more.remoteOpening ? 'opening' : input.remote === true ? 'on' : input.remote === false ? 'off' : 'unknown' }
+    const W = paneW(cols)
+    const box = askBox(a, W, lang)
+    const chip: Hit = { x: box.chipX, y: 0, w: box.chipW, h: ASK_H, act: { press: 'remote' }, name: say(lang, 'pend.remoteSay', { s: box.word }) }
+    const hits: Hit[] = [chip]
+    if (g) hits.push({ x: 0, y: 0, w: box.chipX - 8, h: ASK_H, act: jumpAct('gate', input.id), name: g.secs >= 0 ? say(lang, 'pend.gateSay', { w: g.label, n: g.secs }) : g.label })
+    const said = gateRows.length ? altOf(gateRows.map((r) => r.segs)) : say(lang, 'pend.none')
+    parts.push({ source: askSvg(a, W, { lang, mark: more.mark }), alt: `${said}\n${chip.name}`, id: 'remote', cells: ASK_H / ROW_PX, hits })
+  }
   const spendBefore = !cats || !entry ? [] : input.tab === 'overview' ? ['foot'] : []
   let spent = !spendBefore.length
   // A block opens with the blank row above it, but for the first.
@@ -1073,6 +1062,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     keep(lead)
     if (!body.length) continue
     const name = body[0].block
+    if (overview && name === 'gate') continue
     if (name === 'spend') spent = true
     // F2, F5-F8: an overview block that opens a page is one drawing with its › and one target over it all. The cards
     // carry their own targets; the clash opens nothing, so it has no jump.
@@ -1082,7 +1072,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       let src = ''
       if (name === 'gate' && more.gate) src = stack(cols, [gateSvg(more.gate, now, cols, lang, GO_PX), linesSvg(plain.slice(1), cols, GO_PX)])
       else if (name === 'limits') src = limitsSvg(more.context ?? null, more.limits ?? [], now, cols, GO_PX)
-      else if (name === 'spend' && cats) src = spendSvg(cats, cols, lang).source
+      else if (name === 'spend' && cats) src = spendSvg(cats, cols, lang, { swept: !!more.swept }).source
       else if (name === 'task') {
         const [from, to] = routeSpan(plain, entry)
         src = stack(cols, [linesSvg(plain.slice(0, from), cols, GO_PX), routeSvg(entry, now, cols, lang), linesSvg(plain.slice(to), cols, GO_PX)])
@@ -1113,14 +1103,14 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
         keep(open)
         continue
       }
-      const s = spendSvg(cats, cols, lang, { pick: client, sel: more.spendSel ?? null, mark: more.mark })
+      const s = spendSvg(cats, cols, lang, { pick: client, sel: more.spendSel ?? null, mark: more.mark, swept: !!more.swept })
       if (open === body) spendTop(s.head)
       parts.push(s.hits.length ? { source: s.source, alt: s.alt, id: 'spend', cells: tall(s.source), hits: s.hits } : { source: s.source, alt: s.alt })
       continue
     }
     if (!spent && cats && spendBefore.includes(name)) {
       spent = true
-      const s = spendSvg(cats, cols, lang)
+      const s = spendSvg(cats, cols, lang, { swept: !!more.swept })
       spendTop(s.head)
       parts.push({ source: s.source, alt: s.alt })
       keep([{ block: 'spend', segs: [] }])
@@ -1131,7 +1121,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     }
     // F1: the TODO block is the donut whole, its fold head included; its states carry their own presses.
     if (name === 'todo' && client) {
-      const t = todoSvg(input.todos ?? [], input.pkey ?? '', !!input.station, cols, lang, more.mark)
+      const t = todoSvg(input.todos ?? [], input.pkey ?? '', !!input.station, cols, lang, more.mark, !!more.swept)
       draw(t.source, body, t.hits.length ? { id: 'todo', cells: tall(t.source), hits: t.hits } : {})
       continue
     }

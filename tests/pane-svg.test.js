@@ -514,7 +514,8 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     const tree = await pane('desktop');
     const found = layers(tree);
     // F12: the overview counts the plan steps in the summary row, so its tasks block and that fold head are gone.
-    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'jump-task', 'jump-limits', 'cards', 'foot']);
+    // design §4: the ask row, hit layer remote, is the overview's first part, under the tab bar.
+    assert.deepEqual(found.map((l) => l.client.props.id), ['tabs', 'remote', 'jump-task', 'jump-limits', 'cards', 'foot']);
     for (const { box, svg, client } of found) {
         const [, w, h] = /^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg.props.source).map(Number);
         // The Svg is as many 16px rows tall as the Box and its Client, and the Pane's 41 cells wide.
@@ -848,7 +849,7 @@ test('tabCounts: the agents running less the stalled, the shells running, the pl
     assert.deepEqual(tabCounts(Object.assign({}, base, { plan: null })), {});
 });
 
-test('F2, F5-F8: an overview block with a jump is one drawing with its › and one target, a tab or the gate page; the clash has none', async () => {
+test('F2, F5-F8: an overview block with a jump is one drawing with its › and one target, a tab; on a Client the gate is the ask row\'s second target; the clash has none', async () => {
     const { paneParts } = await load('pane-svg');
     const rail = { text: '▌' };
     const r = (block, text, jump) => Object.assign({ block, segs: [rail, { text }] }, jump ? { jump } : {});
@@ -859,11 +860,12 @@ test('F2, F5-F8: an overview block with a jump is one drawing with its › and o
     const input = { id: 'abc', entry, others: [], plan: null, cols: 41, room: 32, now: NOW, tab: 'overview' };
     const parts = paneParts(input, rows, { client: true, gate: { until: NOW + 40000, at: NOW - 20000 } });
     const by = (id) => parts.find((p) => p.id === id);
-    assert.deepEqual(by('jump-gate').hits[0].act, { press: 'station', to: '#/s/abc/gate' });
+    assert.deepEqual(by('remote').hits[1].act, { press: 'station', to: '#/s/abc/gate' });
+    assert.ok(!by('jump-gate'), 'a Client overview draws the gate in the ask row only');
     assert.deepEqual(by('jump-away').hits[0].act, { press: 'tab', tab: 'tasks' });
     assert.deepEqual(by('jump-task').hits[0].act, { press: 'tab', tab: 'tasks' });
     assert.ok(by('jump-task').source.includes('class="stop"'), 'the task block draws no route');
-    for (const id of ['jump-gate', 'jump-away', 'jump-task']) {
+    for (const id of ['jump-away', 'jump-task']) {
         const p = by(id);
         const h = Number(/height="([\d.]+)"/.exec(p.source)[1]);
         assert.equal(h, p.cells * 16, id);
@@ -931,7 +933,7 @@ test('§4 timeline: a dot a station on one line, the current one large with its 
     assert.ok(words(routeSvg(long, NOW, 41)).includes('verify 1234分'));
 });
 
-test('§4 foot: two rows — the model chip with a five-step effort bar, the remote chip and the version, then the two buttons', async () => {
+test('§4 foot: one row — the two buttons only; no model chip, effort bar, remote chip or version', async () => {
     const { paneParts } = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     const base = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, station: 'http://127.0.0.1:28888/', version: '0.238.2', main: { model: 'opus 5.5', effort: 'medium', spend: null }, remote: true };
@@ -940,17 +942,14 @@ test('§4 foot: two rows — the model chip with a five-step effort bar, the rem
         return paneParts(input, statusRows(input), { client: true, mark }).find((p) => p.id === 'foot');
     };
     const rest = foot({});
-    assert.match(rest.source, /^<svg [^>]*height="64"/);
-    assert.deepEqual(rest.hits.map((h) => h.key), ['s', 'l']);
-    assert.equal(rest.source.split('class="lv on"').length - 1, 2);
-    assert.equal(rest.source.split('class="lv"').length - 1, 3);
-    assert.ok(words(rest.source).includes('v0.238.2'));
+    assert.match(rest.source, /^<svg [^>]*height="32"/);
+    assert.deepEqual(rest.hits.map((h) => [h.key, h.y]), [['s', 0], ['l', 0]]);
+    assert.ok(!rest.source.includes('class="lv'));
+    assert.ok(!words(rest.source).includes('v0.238.2'));
+    assert.ok(!rest.source.includes('<title>遠端'));
     assert.equal(rest.source.split('class="solid"').length - 1, 1);
-    assert.ok(rest.source.includes('<title>遠端 ✓</title>'));
-    assert.ok(foot({ remote: false }).source.includes('<title>遠端 ✗</title>'));
-    assert.ok(foot({ remote: null }).source.includes('<title>遠端 ?</title>'));
-    assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="33" [^>]*fill="#a8a8a8"/);
-    assert.match(foot({}, { hover: null, down: { id: 'foot', at: 0 } }).source, /class="solid" x="[\d.]+" y="35" [^>]*fill="#767676"/);
-    assert.match(foot({ opening: true }, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="34" [^>]*fill="#767676"/);
+    assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="1" [^>]*fill="#a8a8a8"/);
+    assert.match(foot({}, { hover: null, down: { id: 'foot', at: 0 } }).source, /class="solid" x="[\d.]+" y="3" [^>]*fill="#767676"/);
+    assert.match(foot({ opening: true }, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="2" [^>]*fill="#767676"/);
     assert.match(foot({}, { hover: { id: 'foot', at: 1 }, down: null }).source, /fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1"/);
 });
