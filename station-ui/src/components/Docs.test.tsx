@@ -4,9 +4,12 @@ import { Docs, md } from './Docs';
 import { hrefOf, parseRoute } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Docs.css'), 'utf8');
+// css-dead.js 的 scan()：與 audit 跑的是同一支，只看 Docs.css 的那幾條。
+const { scan } = createRequire(import.meta.url)('../../../scripts/css-dead.js') as { scan: (dirs: string[]) => { dead: { file: string; line: number; name: string }[] } };
 
 vi.mock('@/components/Prose', () => ({
   Prose: ({ project, nonce }: { project: string; nonce?: string }) => <div data-testid="prose">{project + '|' + (nonce ?? '')}</div>,
@@ -293,6 +296,14 @@ describe('Docs', () => {
     expect(unfiled[1].querySelector('svg')).toBeNull();
     expect(unfiled[1].querySelector('[title]')?.getAttribute('title')).toBe('other 沒宣告文件樹，不分歸檔');
     expect(unfiled[1].textContent).toBe('—沒宣告文件樹');
+  });
+  it('the search box draws its ring when #dk-q has keyboard focus, and Docs.css has no dead class', () => {
+    serve();
+    draw();
+    const rules = (sel: string) => css.split('}').filter((r) => r.split('{')[0].split(',').some((x) => x.trim() === sel)).join('}');
+    expect(rules('.dk-box:has(input:focus-visible)')).toMatch(/outline:\s*3px solid/);
+    expect(document.querySelector('#dk-q')?.parentElement?.className).toBe('dk-box');
+    expect(scan([resolve(__dirname, '..')]).dead.filter((d) => /Docs\.css$/.test(d.file))).toEqual([]);
   });
   it('the health table controls have focus rings and 44px coarse targets', async () => {
     serve();

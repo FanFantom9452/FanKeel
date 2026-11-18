@@ -1,12 +1,12 @@
 /* station-ui/src/components/Docs.css — 文件頁（mockup-F7）；間距只用 4/8/16，灰字 --sd-muted-ink，警告 --sd-warn。Prose 裡面的樣式歸 H1。 */
-.dk, .dk-left, .dk-panel, .dk-findings, .dk-field, .dk-find { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.dk, .dk-panel, .dk-findings, .dk-field, .dk-find { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
 .dk { gap: 16px; }
-.dk-head, .dk-h-top, .dk-count { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.dk-h-top, .dk-count { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .dk-find { gap: 4px; min-inline-size: min(100%, 24rem); }
 .dk-box { display: flex; align-items: center; gap: 8px; min-block-size: 36px; padding-inline: 8px; border: 1px solid var(--border); border-radius: 6px; }
 .dk-box input { flex: 1; min-inline-size: 0; background: transparent; outline: none; }
-.dk-box:focus-within, .dk-tab:focus-visible, .dk-row:focus-visible, .dk-n:focus-visible, .dk-p:focus-visible, .dk-select:focus-visible,
-.dk-chip:focus-visible, .dk-ta:focus-visible, .dk-prose-foot a:focus-visible, .dk-rd-body:focus-visible, .dk-style:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+.dk-box:has(input:focus-visible), .dk-tab:focus-visible, .dk-row:focus-visible, .dk-n:focus-visible, .dk-p:focus-visible, .dk-select:focus-visible,
+.dk-chip:focus-visible, .dk-ta:focus-visible, .dk-prose-foot a:focus-visible, .dk-rd-body:focus-visible, .dk-style:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); /* 搜尋框的環畫在外框 .dk-box 上（input 自己 outline: none），跟著 input 的 :focus-visible 走（todo station-ui-1） */ }
 .dk-muted, .dk-ctx, .dk-n-ctx, .dk-tab-n, .dk-fm dt { color: var(--sd-muted-ink); }
 .dk-warn { color: var(--sd-warn); display: flex; flex-direction: column; gap: 8px; }
 .dk-ok { display: inline-flex; gap: 4px; align-items: center; }
