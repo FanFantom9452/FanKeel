@@ -686,11 +686,18 @@ const SUITE_JSON = '.fankeel/suite.json';
 // no file there is { declared: false }; a file that does not parse is { error }.
 function tierAtStart(git, from) {
     let text;
-    try { text = git(['show', from + ':' + SUITE_JSON]); } catch (e) { return { declared: false }; }
+    try { text = git(['show', from + ':' + SUITE_JSON]); } catch (e) {
+        // Only git's own exit — no such path, no such commit — is no tier; a git that never ran is not an answer.
+        if (typeof e.status === 'number') return { declared: false };
+        return { error: 'git could not read ' + SUITE_JSON + ' at ' + from.slice(0, 8) + ': ' + (e.code || e.message) };
+    }
     let raw;
     try { raw = JSON.parse(text); } catch (e) { return { error: SUITE_JSON + ' does not parse at ' + from.slice(0, 8) }; }
-    const list = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw.task : undefined;
-    return { declared: Array.isArray(list) && list.length > 0 };
+    // The shape rules lib/suite.js declared() holds the working tree to, for the one tier read here.
+    const at = ' at ' + from.slice(0, 8);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: SUITE_JSON + ' is not an object' + at };
+    if (raw.task !== undefined && !Array.isArray(raw.task)) return { error: SUITE_JSON + ': task is not an array' + at };
+    return { declared: Array.isArray(raw.task) && raw.task.length > 0 };
 }
 
 // entry-6 (4): the tier `complete` holds a task to. A working-tree suite.json
@@ -1129,4 +1136,4 @@ if (require.main === module) {
     process.stdout.write(main(process.argv.slice(2)) + '\n');
 }
 
-module.exports = { withScan, SCAN_HEADING, prefix };
+module.exports = { withScan, SCAN_HEADING, prefix, tierAtStart };

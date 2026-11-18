@@ -324,6 +324,29 @@ test('entry-6 (4): a suite.json that did not parse at the range\'s start is refu
   assert.equal(out.trim(), 'fankeel ledger — .fankeel/suite.json does not parse at ' + broken.slice(0, 8) + '; the task check cannot be judged');
 });
 
+test('entry-6 (4): a start whose suite.json is not an object, or whose task is not an array, is refused as the working tree\'s is', () => {
+  for (const [text, what] of [['[]', 'is not an object'], ['{"task":"x"}', 'task is not an array']]) {
+    const { dir } = repo(null);
+    fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.fankeel', 'suite.json'), text);
+    const odd = commitAll(dir, ['.fankeel/suite.json'], 'odd');
+    writeSuite(dir, {});
+    const fixed = commitAll(dir, ['.fankeel/suite.json'], 'fixed');
+    const { out, code } = run(dir, '--range', odd + '..' + fixed, 'complete', '1', 'x');
+    assert.equal(code, 1, out);
+    assert.ok(out.includes(what) && out.includes('at ' + odd.slice(0, 8)), out);
+    assert.equal(recorded(dir), false);
+  }
+});
+
+test('entry-6 (4): a git that cannot run is an error at the start, not no tier; a git exit is no tier', () => {
+  const { tierAtStart } = require('../scripts/ledger.js');
+  const spawn = () => { throw Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT', status: null }); };
+  assert.match(tierAtStart(spawn, 'abcdef123').error, /git/);
+  const exit = () => { throw Object.assign(new Error('exit 128'), { status: 128 }); };
+  assert.deepEqual(tierAtStart(exit, 'abcdef123'), { declared: false });
+});
+
 test('entry-6 (4): a start git cannot read leaves the working tree\'s tier, and no tier there completes', () => {
   const { dir, head } = repo(null);
   const { out, code } = run(dir, '--range', 'abcdef1..' + head, 'complete', '1', 'x');
