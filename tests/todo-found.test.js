@@ -103,3 +103,11 @@ test('unreadable TODO entries do not make every found: item read as unfiled', ()
     assert.match(out, /^fankeel — survey to design/m);
     assert.equal(registry.readSession(dir, A).stage, 'design');
 });
+
+test("a record with no task directory has no report to check, so stage still changes", () => {
+    const dir = project();
+    const data = registry.readSession(dir, A);
+    data.started = "not a stamp";
+    registry.writeSession(dir, A, data);
+    assert.match(task(dir, ["stage", "design"]), /^fankeel — survey to design/m);
+});

@@ -997,6 +997,7 @@ function mainTreeFile(base, file) {
 // such block, every item names an entry, or there is no report yet.
 function foundRefusal(root, data, next) {
     const report = handoffPath(root, data, data.stage);
+    if (!report) return null;
     let text = '';
     try { text = fs.readFileSync(report, 'utf8'); } catch (e) {
         if (e && e.code === 'ENOENT') return null;

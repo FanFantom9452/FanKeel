@@ -437,4 +437,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor, resumeVerdict };
+module.exports = { main, already, questionsLine, lineFor };
