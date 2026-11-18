@@ -149,4 +149,41 @@
   .sd-step[data-at="done"] .sd-step-mark { background: var(--muted-foreground); }
   .sd-step[data-at="cur"] { color: var(--foreground); font-weight: 600; }
   .sd-step[data-at="cur"] .sd-step-mark { border-color: var(--foreground); background: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 20%, transparent); }
+  /* dashboard 一套元件（components/Dash.tsx，mockup.html .kt/.card/.spark）：字級只有四種——KPI 數字 32、卡標題 16、列文字 14、說明 12。 */
+  /* 要你做的事：每頁同一個有框、帶 icon 的長相（design Review fixes 第一條）；篩選與按鈕放旁邊，不取代它。 */
+  .sd-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-block-size: 48px; padding: 4px 8px 4px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: color-mix(in oklch, var(--muted) 60%, transparent); font-size: 14px; line-height: 1.7; }
+  .sd-ask-s { display: inline-flex; flex-shrink: 0; color: var(--sd-warn); }
+  .sd-ask-s svg { inline-size: 16px; block-size: 16px; }
+  .sd-ask[data-none="1"] .sd-ask-s { color: var(--sd-ok); }
+  .sd-ask-l { font-weight: 600; }
+  .sd-ask-t { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 16px; min-inline-size: 0; margin: 0; padding: 0; list-style: none; }
+  .sd-ask-t a { display: inline-flex; align-items: center; min-block-size: 44px; text-decoration: underline; text-underline-offset: 3px; }
+  .sd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
+  .sd-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-inline-size: 0; }
+  @media (width < 64rem) { .sd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+  @media (width < 48rem) { .sd-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+  .sd-kt { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--card-foreground); }
+  .sd-kt-l { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
+  .sd-kt-n { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sd-kt-m { margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+  .sd-kt[data-emphasis="1"] { border-color: var(--foreground); }
+  .sd-kt[data-tone="ok"] .sd-kt-n { color: var(--sd-ok); }
+  .sd-kt[data-tone="warn"] .sd-kt-n { color: var(--sd-warn); }
+  .sd-kt[data-tone="bad"] .sd-kt-n { color: var(--destructive); }
+  .sd-spark { display: block; inline-size: 100%; block-size: 32px; color: var(--muted-foreground); overflow: visible; }
+  .sd-card { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--card-foreground); }
+  .sd-card-h { display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 16px 8px; border-block-end: 1px solid var(--border); }
+  .sd-card-h h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
+  .sd-card-n { font-size: 14px; line-height: 1.4; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .sd-card-more { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; margin-inline-start: auto; padding-inline: 8px; border-radius: var(--radius-md); font-size: 14px; color: var(--muted-foreground); transition: background-color 150ms; }
+  .sd-card-more:hover { background: var(--accent); color: var(--foreground); }
+  .sd-card-more svg { inline-size: 16px; block-size: 16px; }
+  .sd-card-b { min-block-size: 0; padding: 8px 16px; font-size: 14px; }
+  .sd-card-b[data-scroll="1"] { position: relative; flex: 1; overflow-y: auto; }
+  /* 手機分頁列（SegTabs）：桌機不畫；640px 以下一列分頁切換卡片，不把卡片疊成長條（design §1）。 */
+  .sd-seg { display: none; }
+  @media (max-width: 640px) { .sd-seg { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 8px; } }
+  .sd-seg-t { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: 14px; }
+  .sd-seg-t[aria-selected="true"] { border-color: var(--foreground); font-weight: 600; }
+  .sd-seg-n { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 }
