@@ -59,10 +59,15 @@ describe('spend', () => {
     const base = parseNames('4 12:00=實驗室;x=y');
     expect(namesValue(base, ['4 12:00', '1e4feb89'], ' Lab;1 ')).toBe('4 12:00=Lab 1;x=y;1e4feb89=Lab 1');
     expect(namesValue(base, ['4 12:00'], '')).toBe('x=y');
-    expect(accountsOf(DATA).map((a) => [a.key, a.name, a.reset])).toEqual([['4 12:00', '實驗室', '週四 12:00 重置'], ['5 03:00', '03:00 帳號', '週五 03:00 重置'], ['unknown', '未知帳號', '']]);
+    expect(accountsOf(DATA).map((a) => [a.key, a.name, a.reset])).toEqual([['4 12:00', '實驗室', '週四 12:00 重置'], ['5 03:00', '週五 03:00 重置的帳號', '週五 03:00 重置'], ['unknown', '未知帳號', '']]);
     const twin = { quota: { accounts: [{ key: '1 09:00', wd: 1, hm: '09:00', uuids: ['AAAAAAAA-1', 'bbbbbbbb-2', 'bbbbbbbb-3', 'zz'] }, { key: '2 09:00', wd: 2, hm: '09:00', uuids: ['aaaaaaaa-9'] }] }, sessions: [] } as unknown as StationData;
     expect(accountsOf(twin).map((x) => x.uuids)).toEqual([['bbbbbbbb'], [], []]);
-    expect(quotaRows(DATA, accountsOf(DATA)).map((x) => [x.name, x.state, x.pct7, x.last5])).toEqual([['實驗室', 'out', 100, NOW - 36e5], ['03:00 帳號', 'none', null, null]]);
+    expect(quotaRows(DATA, accountsOf(DATA)).map((x) => [x.name, x.state, x.pct7, x.last5])).toEqual([['實驗室', 'out', 100, NOW - 36e5], ['週五 03:00 重置的帳號', 'none', null, null]]);
+  });
+  it('an account nobody named is called by its reset weekday and time; a given name and 未知帳號 stay', () => {
+    const one = { sessions: [], quota: { accounts: [{ key: '4 12:00', wd: 4, hm: '12:00' }, { key: '9 08:00', wd: 9, hm: '08:00' }] } } as unknown as StationData;
+    expect(accountsOf(one).map((a) => [a.name, a.fallback])).toEqual([['週四 12:00 重置的帳號', '週四 12:00 重置的帳號'], ['週9 08:00 重置的帳號', '週9 08:00 重置的帳號'], ['未知帳號', '未知帳號']]);
+    expect(accountsOf(one, { '4 12:00': '實驗室' }).map((a) => [a.name, a.fallback])[0]).toEqual(['實驗室', '週四 12:00 重置的帳號']);
   });
   it('quota rows carry the uuid8s, and a forecast that runs out is warn, one that does not ok', () => {
     expect(quotaRows(DATA, accountsOf(DATA)).map((x) => x.uuids)).toEqual([['1e4feb89'], []]);

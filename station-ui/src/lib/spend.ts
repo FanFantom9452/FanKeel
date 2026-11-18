@@ -70,9 +70,11 @@ const uid8s = (a: QAcc) => [...new Set((a.uuids ?? []).map((u) => String(u).slic
 // Limits rows can be mislabelled so one uuid sits under two reset keys (days-page.js ownUid8s): a rename writes
 // a uuid8 key only for a uuid no other account lists, or it would rename both.
 const ownUid8s = (a: QAcc, all: QAcc[]) => uid8s(a).filter((u) => !all.some((x) => x.key !== a.key && uid8s(x).includes(u)));
+/** 沒取名的帳號叫它幾時重置：`週四 12:00 重置的帳號`，與 `reset` 欄位同一個 WD。 */
+const unnamedOf = (a: QAcc) => `週${WD[a.wd] ?? a.wd} ${a.hm} 重置的帳號`;
 export function accountsOf(data: StationData | null, names = namesOf(data)): Account[] {
   const all = qAccounts(data);
-  return [...all.map((a) => ({ key: a.key, name: names[a.key] || a.hm + ' 帳號', fallback: a.hm + ' 帳號', reset: `週${WD[a.wd] ?? a.wd} ${a.hm} 重置`, uuids: ownUid8s(a, all), unknown: false })),
+  return [...all.map((a) => ({ key: a.key, name: names[a.key] || unnamedOf(a), fallback: unnamedOf(a), reset: `週${WD[a.wd] ?? a.wd} ${a.hm} 重置`, uuids: ownUid8s(a, all), unknown: false })),
     { key: UNKNOWN, name: '未知帳號', fallback: '未知帳號', reset: '', uuids: [], unknown: true }];
 }
 
