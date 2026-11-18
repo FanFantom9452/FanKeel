@@ -60,6 +60,7 @@ source_of_truth: generated-by scripts/seen.js
 
 | 來源 | 第一次看 | 最近一次看 | 看到哪版 | 結論一句 | 備註 | 紀錄 |
 |---|---|---|---|---|---|---|
+| [aiposthub.com/pydantic-ai-type-safe-python-agent-framework-guide/@2026-11-18](https://aiposthub.com/pydantic-ai-type-safe-python-agent-framework-guide/@2026-11-18) | 2026-11-18 | 2026-11-18 |  | 選項 3＋4——不寫大小寫腳本：hook 從 0.218.0（2026-11-13 15:05）起已靜默改好標頭與第一個選項的大小寫，之後大小寫退件 0 件；現在只補一件事，讓攔截紀錄寫下被退與被改的欄位，使 sessions.js --intercepts 能按欄位統計。 |  | [2026-11-18](../judgements/2026-11-18-ask-refusal-casing-normalize.md) |
 | Felix Rieseberg, How to be more ambitious: A tutorial for humans with models（2026-10-13） | 2026-11-08 | 2026-11-08 |  | A — 在 survey「確認一行 ask」那一步多問一層「然後呢」：步驟式的 ask（修這個 crash、加一個欄位）先改寫成它服務的結果（這類 crash 不再出現），寫進 survey.md 的 `class:` 理由並 `context.js add` 帶進 design，當 design 成功準則表的第一列… |  | [2026-11-08](../judgements/2026-11-08-ambition-articles-borrow.md) |
 | Sam Altman, How To Be Successful | 2026-11-08 | 2026-11-08 |  | A — 在 survey「確認一行 ask」那一步多問一層「然後呢」：步驟式的 ask（修這個 crash、加一個欄位）先改寫成它服務的結果（這類 crash 不再出現），寫進 survey.md 的 `class:` 理由並 `context.js add` 帶進 design，當 design 成功準則表的第一列… |  | [2026-11-08](../judgements/2026-11-08-ambition-articles-borrow.md) |
 | [zed.dev/blog/delta-public-beta](https://zed.dev/blog/delta-public-beta) | 2026-11-08 | 2026-11-08 |  | B — 只借兩件有自家證據的小東西，其餘已有或刻意不同：(1) `scripts/commit.js` 的一般 commit 補上 `land.js` 已有的 `Fankeel-Task:` trailer（Delta「agent 紀錄綁 commit」的無伺服器版，第一個具體修改）；(2) TODO：verify … |  | [2026-11-08](../judgements/2026-11-08-zed-delta-vs-fankeel.md) |
