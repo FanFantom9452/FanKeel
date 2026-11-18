@@ -52,7 +52,7 @@ export function answersOf(qs: Question[], picks: Picks, free: string): Record<st
   return out;
 }
 
-/** 送出鈕與已送出卡上的名字：一題一個選項是那個選項（去掉 Recommended），其餘照數量說。 */
+/** 送出鈕與送出後 toast 上的名字：一題一個選項是那個選項（去掉 Recommended），其餘照數量說。 */
 export function shortOf(qs: Question[], picks: Picks): string {
   if (qs.length > 1) return qs.length + ' 個答案';
   const got = picks[0] ?? [];
@@ -255,7 +255,7 @@ function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {
 export function GatePage({ data, load, now, route, reload, go }: PageProps) {
   const id = route.parts[0] ?? '';
   const s = data?.sessions.find((x) => x.id === id) as GateSession | undefined;
-  // hook 收下答案後 gateAt 會清掉；key 留在最後一個 gateAt 上，已送出的卡才不會被重畫掉。
+  // hook 收下答案後 gateAt 會清掉；key 留在最後一個 gateAt 上，扣住中的送出與復原後的回答卡才不會被換掉重來。
   const last = useRef({ id: '', at: '' });
   if (s && s.gateAt) last.current = { id: s.id, at: String(s.gateAt) };
   if (s) return <GateScreen key={s.id + '@' + (last.current.id === s.id ? last.current.at : '')} s={s} now={now} nonce={data?.nonce} reload={reload} go={go} />;
@@ -320,7 +320,7 @@ function GateScreen({ s, now, nonce, reload, go }: { s: GateSession; now: number
                   releaseGate(key);
                   setSending(false);
                   go(hrefOf('gate', s.id));
-                }
+                } else toast.info('「' + short + '」已經送出，收不回來', { description: '扣住的 ' + HOLD_MS / 1000 + ' 秒已過；送到或被拒會再通知' });
                 toast.dismiss(t);
               }}
               onDismiss={() => toast.dismiss(t)} />

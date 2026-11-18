@@ -70,6 +70,17 @@ describe('Now — 卡在你身上 (F1)', () => {
     await waitFor(() => expect(container.querySelector('[data-clear-said]')!.textContent).toBe('清掉 2 個停了的 session；全部清單裡仍查得到。'));
     expect(props.reload).toHaveBeenCalled();
   });
+  it('a refused clear says why the first one failed, and a lost connection says station serve is unreachable', async () => {
+    post.mockResolvedValueOnce({ ok: true, data: '{"ok":true}' }).mockResolvedValueOnce({ ok: false, status: 409, why: 'session 還在跑' });
+    const a = draw([S({ id: 's1', state: 'stale' }), S({ id: 's2', state: 'stale' })]);
+    await act(async () => { fireEvent.click(block(a.container, 'now-card-blocked').querySelector('[data-action="clear-stale"]')!); });
+    await waitFor(() => expect(a.container.querySelector('[data-clear-said]')!.textContent).toBe('清掉 1 個，1 個沒清掉：session 還在跑'));
+    a.unmount();
+    post.mockResolvedValueOnce({ ok: false, status: 0, why: 'network' });
+    const b = draw([S({ id: 's3', state: 'stale' })]);
+    await act(async () => { fireEvent.click(block(b.container, 'now-card-blocked').querySelector('[data-action="clear-stale"]')!); });
+    await waitFor(() => expect(b.container.querySelector('[data-clear-said]')!.textContent).toBe('清掉 0 個，1 個沒清掉：連不上 station serve；確認它還在跑再試一次'));
+  });
   it('with nothing on you the card says so', () => {
     expect(block(draw([S({})]).container, 'now-card-blocked').querySelector('[data-state="empty"]')!.textContent).toContain('沒有在等你的');
   });

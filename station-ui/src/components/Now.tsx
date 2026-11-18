@@ -11,6 +11,7 @@ import { postForm } from '@/lib/fetch';
 import { clock, costOf, dur, lastOf, ms, places, usdText } from '@/lib/live';
 import type { LiveSession } from '@/lib/live';
 import { isWaiting } from '@/lib/model.js';
+import { median } from '@/lib/sessions';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 
@@ -39,7 +40,6 @@ export const when = (t: number, now: number) =>
 const pctText = (n: number) => Math.round(n) + '%';
 const toneOf = (left: number | null): 'ok' | 'warn' | 'bad' | undefined => (left === null ? undefined : left < 20 ? 'bad' : left < 50 ? 'warn' : 'ok');
 const line = (...xs: (string | false | null)[]) => xs.filter(Boolean).join(' · ') || undefined;
-const lastIn = <T,>(xs: T[] | undefined): T | undefined => (xs && xs.length ? xs[xs.length - 1] : undefined);
 
 /** 卡在你身上：關卡（等最久的在前）→ 兩個以上在跑的 session 宣告同一個檔 → 停了沒收（併成一列）。held 裡的關卡剛送出，先不列。 */
 export function blockedOf(sessions: NowSession[], now: number, held: ReadonlySet<string>): Blocked[] {
@@ -66,9 +66,9 @@ export function quotaOf(data: PageProps['data'], now: number): Quota[] {
   const names = namesOf(data);
   const list = (data?.quota as { accounts?: QAcc[] } | undefined)?.accounts ?? [];
   return list.map((a, i) => {
-    const w = lastIn(a.windows);
+    const w = a.windows?.at(-1);
     const open = w && w.end > now ? w : undefined;
-    const last = lastIn(open?.steps);
+    const last = open?.steps?.at(-1);
     const f = a.forecast ?? null;
     return {
       key: a.key, name: names[a.key] || '帳號 ' + (i + 1),
@@ -113,13 +113,18 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
   const lead = rows.findIndex((r) => r.kind === 'gate');
-  // 一個一個清（scripts/station.js 的 /clear 一次一個）；被拒的不強制，留給 Sessions 頁說原因。
+  // 一個一個清（scripts/station.js 的 /clear 一次一個）；被拒的不強制，第一個原因寫在卡底。
   async function clear(list: NowSession[]) {
     setBusy(true);
     let done = 0;
-    for (const s of list) if ((await postForm('/clear', { root: s.root, id: s.id, nonce })).ok) done += 1;
+    let why = '';
+    for (const s of list) {
+      const r = await postForm('/clear', { root: s.root, id: s.id, nonce });
+      if (r.ok) done += 1;
+      else why ||= r.status === 0 ? '連不上 station serve；確認它還在跑再試一次' : r.why;
+    }
     setBusy(false);
-    setSaid(done === list.length ? `清掉 ${done} 個停了的 session；全部清單裡仍查得到。` : `清掉 ${done} 個，${list.length - done} 個沒清掉：到 Sessions 看原因。`);
+    setSaid(done === list.length ? `清掉 ${done} 個停了的 session；全部清單裡仍查得到。` : `清掉 ${done} 個，${list.length - done} 個沒清掉：${why}`);
     reload();
   }
   return (
@@ -175,12 +180,8 @@ function BlockedCard({ rows, load, nonce, reload, go }: { rows: Blocked[]; load:
 export type Progress = { s: NowSession; need: 'wait' | 'run' | 'quiet'; spentMs: number | null; median: number | null; over: boolean };
 const QUIET = 10 * 60e3;
 const FIVE_H = 5 * 3600e3;
-const mid = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b), h = s.length >> 1;
-  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
-};
 
-/** 每一站做事時間的中位：頭尾都有計時的停留，扣掉等你的時間（Project.tsx stageMedians 的同一條）。 */
+/** 每一站做事時間的中位：頭尾都有計時的停留，扣掉等你的時間。 */
 export function mediansOf(sessions: NowSession[]): Map<string, number> {
   const by = new Map<string, number[]>();
   for (const s of sessions) {
@@ -189,7 +190,7 @@ export function mediansOf(sessions: NowSession[]): Map<string, number> {
       by.set(x.stage, [...(by.get(x.stage) ?? []), x.to - x.from - Math.min(Math.max(x.waited ?? 0, 0), x.to - x.from)]);
     }
   }
-  return new Map([...by].map(([g, xs]) => [g, mid(xs)]));
+  return new Map([...by].map(([g, xs]) => [g, median(xs) ?? 0]));
 }
 
 /** 任務進度：每個沒結束的 session 一列；本站耗時從這一站最後一次開始算；超過中位的排最上面，同類耗時久的在前。 */

@@ -25,8 +25,8 @@ export function useNarrow() {
   return narrow;
 }
 
-// F1：關卡整頁送出後扣住的關卡（id@gateAt，與 App 的 heldKey 同一條）。「現在」頁先不列它們，直到被復原、被拒，
-// 或 station 不再以同一個 gateAt 列它。模組層一份，換頁之後還在。
+// F1：關卡整頁送出後扣住的關卡（id@gateAt，與 App 的 heldKey 同一條）。「現在」頁先不列它們，直到被復原或被拒；
+// 送到之後不刪，下一個關卡帶新的 gateAt，key 不同就不再被藏。模組層一份，換頁之後還在。
 const held = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;

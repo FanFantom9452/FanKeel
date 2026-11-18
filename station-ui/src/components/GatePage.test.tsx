@@ -12,7 +12,7 @@ import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
 
-vi.mock('sonner', () => ({ Toaster: () => null, toast: { custom: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock('sonner', () => ({ Toaster: () => null, toast: { custom: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
 const toastOf = () => vi.mocked(toast.custom).mock.calls[0][0] as unknown as (id: number) => ReactElement;
 function HeldProbe() {
   return <p data-probe>{[...useHeld()].join(',')}</p>;
@@ -122,6 +122,21 @@ describe('GatePage F11 回答', () => {
     expect(go).toHaveBeenLastCalledWith(hrefOf('gate', ID));
     expect(sendBtn()!.disabled).toBe(false);
     expect(board().getAttribute('data-readonly')).toBe('false');
+    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(1);
+  });
+  it('復原 after the hold fired says the answer already went out, keeps the card held and stays on 現在', async () => {
+    const go = vi.fn();
+    page({ go });
+    const probe = render(<HeldProbe />);
+    fireEvent.click(sendBtn()!);
+    const t = render(toastOf()(1));
+    await hold();
+    fireEvent.click(t.container.querySelector('[data-action="undo"]')!);
+    expect(answerCalls()).toHaveLength(1);
+    expect(String(vi.mocked(toast.info).mock.calls[0]?.[0])).toContain('已經送出');
+    expect(go).toHaveBeenLastCalledWith(hrefOf('now'));
+    expect(probe.container.textContent).toContain(ID + '@' + SESSION.gateAt);
+    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(1);
   });
   it('the crumb starts at 現在, and 取消 goes back there without sending', () => {
     page();
@@ -145,8 +160,11 @@ describe('GatePage F11 回答', () => {
   it('a refusal puts the form back with why and next, and the board editable again', async () => {
     reply = { status: 409, text: 'not waiting' };
     page();
+    const probe = render(<HeldProbe />);
     fireEvent.click(sendBtn()!);
+    expect(probe.container.textContent).toContain(ID + '@' + SESSION.gateAt);
     await hold();
+    expect(probe.container.textContent).not.toContain(ID + '@');
     expect(card().querySelector('[role="alert"]')!.textContent).toContain('這個關卡已經不在等了');
     expect(sendBtn()).not.toBeNull();
     expect(board().getAttribute('data-readonly')).toBe('false');
