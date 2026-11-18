@@ -15,7 +15,7 @@ source_of_truth: lib/profile.js
 | key | 讀它的檔:行 | 影響的規則、hook 或注入文字 | 判決 |
 |---|---|---|---|
 | `land.integration` | `lib/guard.js:1032`、`lib/stages.js:678` | 交棒後 land 放行 `land.js merge`、`git merge main` 與自己的 `land.js clean`（`landAllows`）；land 規則的整合句 | 一致（`tests/guard-preanswer.test.js:279` 證明） |
-| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2023` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
+| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2024` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:733` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
