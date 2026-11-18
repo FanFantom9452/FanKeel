@@ -148,3 +148,29 @@ test('a quoted pattern that starts with < or > is not a redirection, so the ~/.c
     assert.match(recursiveSearchReason(c, REPO) || '', /^fankeel: /, c);
   }
 });
+
+// docs/90-agent/judgements/2026-11-18-search-scope.md pick (1) and (2), read
+// on recursiveSearchReason itself; tests/guard-search-scope.test.js feeds the
+// same rules through the hook.
+test('search-scope pick 1: a grep from the repository top is refused; rg, find and a subdirectory still run', () => {
+  for (const c of [
+    'grep -rn foo .',
+    'grep -rn --include=*.js foo .',
+    'cd lib && grep -r foo ..',
+    'grep -r foo .claude/worktrees',
+    'find .fankeel/tmp -name x',
+  ]) {
+    assert.match(recursiveSearchReason(c, REPO) || '', /^fankeel: /, c);
+  }
+  for (const c of ['rg foo .', 'find . -name "*.js"', 'grep -rn foo lib', 'git grep -n foo']) {
+    assert.equal(recursiveSearchReason(c, REPO), null, c);
+  }
+});
+
+test('search-scope pick 2: an interval bound over 1000 is refused, after a pipe too; 1000 runs', () => {
+  assert.match(recursiveSearchReason("grep -o 'x.\\{0,2600\\}'", REPO) || '', /cut -c1-2600/);
+  assert.match(recursiveSearchReason('cat lib/guard.js | rg -o "x.{0,1001}"', REPO) || '', /cut -c1-1001/);
+  assert.match(recursiveSearchReason('grep -e "a\\{2000\\}" lib/guard.js', REPO) || '', /cut -c1-2000/);
+  assert.equal(recursiveSearchReason("grep -o 'x.\\{0,1000\\}' lib/guard.js", REPO), null);
+  assert.equal(recursiveSearchReason('grep -E "a{2,5}" lib/guard.js', REPO), null);
+});
