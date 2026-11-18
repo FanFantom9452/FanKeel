@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Projects.css'), 'utf8');
+const src = readFileSync(resolve(__dirname, 'Projects.tsx'), 'utf8');
 
 const NOW = new Date(2026, 10, 17, 1, 25).getTime();
 const DAY = 864e5;
@@ -58,6 +59,20 @@ describe('Projects', () => {
   it('the most urgent project is on top: gates, then due TODO, then the oldest Blocked, then cost', () => {
     expect(rowsOf(DATA, 30, NOW).sort(byNeed).map((r) => r.pkey)).toEqual([FK, DUE, TV]);
     expect(trs(draw().container).map((t) => t.getAttribute('data-pkey'))).toEqual([FK, DUE, TV]);
+  });
+  it('the stuck chip and every other line on the page are Chinese: 卡住 N 天, 今天起卡住, never Blocked', () => {
+    const c = draw().container;
+    const need = (pkey: string) => trs(c).find((t) => t.getAttribute('data-pkey') === pkey)!.querySelector('td[data-label="要你處理"]')!.textContent;
+    expect(need(FK)).toContain('卡住 47 天');
+    expect(need(DUE)).toContain('卡住 7 天');
+    expect(block(c, 'proj-kpi')?.textContent).toContain('卡住最久 47 天');
+    expect(c.querySelector('caption')?.textContent).toContain('（關卡、到期、卡住）');
+    expect(c.textContent).not.toContain('Blocked');
+    const today: StationData = { sessions: [], projects: [{ root: 'r', todos: [{ pkey: FK, mode: 'folder', folder: null, open: [{ id: 'b-0', state: 'blocked', title: '今天卡的', stamp: dayOf(NOW) }] }] }] };
+    const row = trs(draw('#/projects', today).container)[0];
+    expect(row.querySelector('td[data-label="要你處理"]')?.textContent).toBe('今天起卡住');
+    expect(row.querySelector('.sr-only')?.textContent).toBe('有卡住的 TODO：');
+    expect(src).not.toContain('Blocked');
   });
   it('the ask banner names each project with a gate or a due TODO, and says so when there is none', () => {
     const ask = block(draw().container, 'proj-ask')!;

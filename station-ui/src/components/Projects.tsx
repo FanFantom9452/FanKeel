@@ -103,7 +103,7 @@ export function rowsOf(data: StationData | null, days: number, now: number): Pro
   return [...by.values()].map((r) => ({ ...r, usd: r2(r.usd), cpl: r.landed ? r2(r.usd / r.landed) : null, dtl: median(r.toLand) }));
 }
 
-/** 最急的在上面：關卡數 → 到期數 → 最久 Blocked → 花費（mockup-projects.html sorted）。 */
+/** 最急的在上面：關卡數 → 到期數 → 卡住最久 → 花費（mockup-projects.html sorted）。 */
 export const byNeed = (a: ProjectRow, b: ProjectRow) =>
   b.gates.length - a.gates.length || b.overdue - a.overdue || (b.blockedOldest ?? -1) - (a.blockedOldest ?? -1) || b.usd - a.usd;
 
@@ -156,13 +156,13 @@ function Need({ r }: { r: ProjectRow }) {
   const c = [];
   if (r.gates.length) c.push(<span key="g" className="pj-chip" data-tone="wait">{r.gates.length} 個關卡</span>);
   if (r.overdue) c.push(<span key="d" className="pj-chip" data-tone="stop">{r.overdue} 條到期</span>);
-  if (r.blockedOldest !== null) c.push(<span key="b" className="pj-chip">Blocked {r.blockedOldest ? r.blockedOldest + ' 天' : '今天起'}</span>);
+  if (r.blockedOldest !== null) c.push(<span key="b" className="pj-chip">{r.blockedOldest ? '卡住 ' + r.blockedOldest + ' 天' : '今天起卡住'}</span>);
   return c.length ? <span className="pj-need">{c}</span> : <span className="pj-zero">沒有</span>;
 }
 
 function ListRow({ r, on }: { r: ProjectRow; on: boolean }) {
   const Icon = r.gates.length ? Pause : r.overdue ? Clock : r.blockedOldest !== null ? Hourglass : null;
-  const why = r.gates.length ? '有關卡等你：' : r.overdue ? '有 TODO 到期：' : r.blockedOldest !== null ? '有 Blocked 的 TODO：' : '沒有要你處理的：';
+  const why = r.gates.length ? '有關卡等你：' : r.overdue ? '有 TODO 到期：' : r.blockedOldest !== null ? '有卡住的 TODO：' : '沒有要你處理的：';
   return (
     <tr data-pkey={r.pkey} data-need={r.gates.length ? 'wait' : r.overdue ? 'stop' : undefined} aria-current={on ? 'true' : undefined}>
       <th scope="row" className="pj-c-name">
@@ -209,7 +209,7 @@ function Detail({ r, data, now, openGate, pane }: { r: ProjectRow; data: Station
       </ToolCard></div>
       <div data-pane="todos" hidden={pane !== null && pane !== 'todos'}><ToolCard title="TODO" block="proj-todos" count={r.todo} more={hrefOf('projects', r.pkey, 'todo')} scroll>
         {todos.length ? (
-          <ul className="pj-rows" aria-label="這個專案開著的 TODO：到期的在前，再來是 Blocked、待決定、Ready、Watch">{todos.slice(0, 5).map((x, i) => {
+          <ul className="pj-rows" aria-label="這個專案開著的 TODO：到期的在前，再來是卡住、待決定、Ready、Watch">{todos.slice(0, 5).map((x, i) => {
             const t = todoTone(x, now);
             return (
               <li key={x.id ?? i} className="pj-row pj-row-todo" data-need={t.tone || undefined}>
@@ -257,7 +257,7 @@ export function Projects({ data, load, now, route, go, openGate }: PageProps) {
         <KpiTile label="等你的關卡" value={k.gates + ' 個'} tone={k.gates ? 'warn' : undefined} emphasis={k.gates > 0}
           sub={k.gates ? '最久 ' + waitOf(k.gateOldest ?? 0) + ' · 在 ' + k.gateProj + ' 個專案' : '沒有關卡在等你'} />
         <KpiTile label="到期的 TODO" value={k.overdue + ' 條'} tone={k.overdue ? 'bad' : undefined}
-          sub={(k.overdue ? '在 ' + k.dueProj + ' 個專案' : '沒有到期的 TODO') + (k.blockedOldest !== null ? ' · Blocked 最久 ' + k.blockedOldest + ' 天' : '')} />
+          sub={(k.overdue ? '在 ' + k.dueProj + ' 個專案' : '沒有到期的 TODO') + (k.blockedOldest !== null ? ' · 卡住最久 ' + k.blockedOldest + ' 天' : '')} />
         <KpiTile label={'落地 近 ' + days + ' 天'} value={k.landed + ' 件'} sub={'開始到落地中位 ' + dtl + ' · 線：近 14 天'} spark={k.sparkLand} />
         <KpiTile label={'每件花費 近 ' + days + ' 天'} value={k.cpl === null ? '—' : fmtUsd(k.cpl)} sub={'共 ' + fmtUsd(k.usd) + ' · 線：近 14 天'} spark={k.sparkCpl} />
       </div>
@@ -274,7 +274,7 @@ export function Projects({ data, load, now, route, go, openGate }: PageProps) {
           {days > 30 && <p className="pj-note" data-note90>花費只記得近 30 天左右：更早的算不到花費，落地照算。</p>}
           <BlockState load={load} empty={rows.length === 0} emptyText="還沒有專案有 session 或 TODO。在任一個專案資料夾開 Claude Code 跑 /fankeel，那個專案就會出現在這裡。">
             <table className="pj-table">
-              <caption className="sr-only">每個專案要你處理的事（關卡、到期、Blocked）與近 {days} 天的落地、落地天數（開始到落地的中位）與每件花費；最急的排在最上面，點專案名在右欄看它的關卡與 TODO</caption>
+              <caption className="sr-only">每個專案要你處理的事（關卡、到期、卡住）與近 {days} 天的落地、落地天數（開始到落地的中位）與每件花費；最急的排在最上面，點專案名在右欄看它的關卡與 TODO</caption>
               <thead><tr><th scope="col">專案</th><th scope="col">要你處理</th><th scope="col" className="pj-num">落地</th><th scope="col" className="pj-num">落地天數</th><th scope="col" className="pj-num">每件</th></tr></thead>
               <tbody>{rows.map((r) => <ListRow key={r.pkey} r={r} on={r.pkey === sel?.pkey} />)}</tbody>
             </table>
