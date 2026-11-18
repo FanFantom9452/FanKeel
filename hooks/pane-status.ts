@@ -504,29 +504,36 @@ function stationRows(url: string | null | undefined, inner: number, id: string, 
 // lib/todo.js STATES, the four the TODO block has a Button for, in the station panel's order, each with its word in the string table.
 export const TODO_STATES: [string, Word][] = [['ready', 'todo.ready'], ['decision', 'todo.decide'], ['blocked', 'todo.blocked'], ['watch', 'todo.watch']]
 
-// The project's open TODO entries under a fold head that counts them, then the
-// each state that has entries as a Button with its count, opening the station's
-// TODO panel on that state's group (`todo/state:<state>`, the id
-// assets/station/station.js gives the group's heading); a state with none is not
-// drawn. The counts share one row when they fit `inner` and fall to rows of
-// two when they do not; no title is listed, so the block is three rows at most.
-// The terminal draws a Button four cells wider than its label. No entries, no block.
-function todoBlock(todos: TodoEntry[], pkey: string, inner: number, folded: boolean, lang?: Lang): Row[] {
-  if (!todos.length) return []
+// A count of TODO entries with its unit: `8 條`, in English `8`.
+export function todoCount(n: number, lang?: Lang): string {
+  const w = say(lang, 'todos.word')
+  return `${n.toLocaleString('en-US')}${w ? ` ${w}` : ''}`
+}
+
+// The project's open TODO entries under a fold head that counts them in 條, then each state that has entries with
+// its count: with a station up a Button opening the station's TODO panel on that state's group
+// (`todo/state:<state>`, the id assets/station/station.js gives the group's heading), with none grey words and one
+// grey row saying the station opens them. A state with none is not drawn. The counts share one row when they fit
+// `inner` and fall to rows of two when they do not. No entries, no block, but where `empty` (the overview, whose
+// Desktop drawing is the empty ring) the head alone.
+function todoBlock(todos: TodoEntry[], pkey: string, inner: number, folded: boolean, lang: Lang | undefined, station: boolean, empty: boolean): Row[] {
+  if (!todos.length && !empty) return []
   const at = `#/p/${encodeURIComponent(pkey)}/todo`
-  const rows = [row('todo', head('todo', folded, `${say(lang, 'fold.todo')} ${todos.length}`))]
-  if (folded) return rows
+  const rows = [row('todo', head('todo', folded, `${say(lang, 'fold.todo')} ${todoCount(todos.length, lang)}`))]
+  if (folded || !todos.length) return rows
   // Only a state with entries is drawn: a grey zero between Buttons reads as a broken Button.
   const keys = TODO_STATES.flatMap(([state, word]): Seg[] => {
     const n = todos.filter((t) => t.state === state).length
-    return n ? [{ text: `${say(lang, word)} ${n}`, press: 'todo', to: `${at}/${encodeURIComponent(`state:${state}`)}` }] : []
+    const text = `${say(lang, word)} ${todoCount(n, lang)}`
+    return n ? [station ? { text, press: 'todo', to: `${at}/${encodeURIComponent(`state:${state}`)}` } : dim(text)] : []
   })
   const gap: Seg = { text: ' ' }
   const spread = (ks: Seg[]): Seg[] => ks.flatMap((k, i) => (i ? [gap, k] : [k]))
   // The terminal draws a Button four cells wider than its label.
-  const cells = keys.reduce((sum, k) => sum + width(k.text) + 4, 0) + keys.length - 1
+  const cells = keys.reduce((sum, k) => sum + width(k.text) + (k.press ? 4 : 0), 0) + keys.length - 1
   if (cells <= inner) rows.push(row('todo', ...spread(keys)))
   else for (let i = 0; i < keys.length; i += 2) rows.push(row('todo', ...spread(keys.slice(i, i + 2))))
+  if (!station) rows.push(row('todo', dim(cut(say(lang, 'todos.hint'), inner))))
   return rows
 }
 
@@ -771,8 +778,8 @@ export function statusRows(input: StatusInput): Row[] {
   const notes = input.tab && input.tab !== 'overview' ? allNotes : allNotes.slice(-3)
   if (notes.length) blocks.push([row('notes', title('notes', say(lang, 'fold.notes'))), ...notes.map((note) => row('notes', { text: cut(`· ${note}`, inner) }))])
 
-  // With no station up nothing opens a TODO: the foot's `station 未啟動` stands for both.
-  const todo = input.station ? todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo, lang) : []
+  // The TODO block whatever the station: with none up its counts are words. The overview makes it at 0 too.
+  const todo = todoBlock(input.todos ?? [], input.pkey ?? '', inner, !!folded.todo, lang, !!input.station, tab === 'overview')
   if (todo.length) blocks.push(todo)
 
   if (tab) {

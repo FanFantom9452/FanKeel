@@ -1436,20 +1436,20 @@ test('the TODO block is a Button a state with its count; pressing one opens the 
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
     const from = (bs) => { const labels = bs.map((b) => b.props.label); return labels.slice(labels.findIndex((l) => /^[▾▸] 待辦 /.test(l))); };
     const press = async (label) => (await draw()).find((b) => b.props.label === label).props.onPress({ surface: 'terminal' });
-    const counts = ['▾ 待辦 8', '可做 3', '待決定 1', '卡住 2', '觀察 2', '開啟 station', '換語言：中→EN'];
+    const counts = ['▾ 待辦 8 條', '可做 3 條', '待決定 1 條', '卡住 2 條', '觀察 2 條', '開啟 station', '換語言：中→EN'];
     // Eight open: the done one is not counted; only the counts are drawn.
     assert.deepEqual(from(await draw()), counts);
     const before = log.invalidated;
     const to = (state) => STATION + '#/p/' + encodeURIComponent(ROOT) + '/todo/' + encodeURIComponent('state:' + state);
-    await press('可做 3');
-    await press('卡住 2');
+    await press('可做 3 條');
+    await press('卡住 2 條');
     // A count opens the station on its state; the station Button says 開啟中… meanwhile, so each press redraws twice, and nothing else changes.
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', to('ready')], ['cmd', '/c', 'start', '', to('blocked')]]);
     assert.equal(log.invalidated, before + 4);
     assert.deepEqual(from(await draw()), counts);
     // The fold head folds the block to itself.
     await (await draw()).find((b) => b.props.key === 'fold-todo').props.onPress({ surface: 'terminal' });
-    assert.deepEqual(from(await draw()), ['▸ 待辦 8', '開啟 station', '換語言：中→EN']);
+    assert.deepEqual(from(await draw()), ['▸ 待辦 8 條', '開啟 station', '換語言：中→EN']);
 });
 
 test('a press on a TODO count says 開啟中… on the station Button like the station Button itself', async () => {
@@ -1462,7 +1462,7 @@ test('a press on a TODO count says 開啟中… on the station Button like the s
     await log.ticks[0].fn();
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
     const before = log.invalidated;
-    const pressed = (await draw()).find((b) => b.props.label === '可做 1').props.onPress({ surface: 'terminal' });
+    const pressed = (await draw()).find((b) => b.props.label === '可做 1 條').props.onPress({ surface: 'terminal' });
     assert.equal(log.invalidated, before + 1);
     assert.equal((await draw()).find((b) => b.props.key === 'station').props.label, '開啟中…');
     await settle();
@@ -1479,7 +1479,7 @@ test('the TODO entries are the entry\'s project\'s, keyed root/project, and with
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const draw = async () => buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    await (await draw()).find((b) => b.props.label === '可做 1').props.onPress({ surface: 'terminal' });
+    await (await draw()).find((b) => b.props.label === '可做 1 條').props.onPress({ surface: 'terminal' });
     assert.deepEqual(ran, [['cmd', '/c', 'start', '', STATION + '#/p/' + encodeURIComponent(ROOT + '/app') + '/todo/state%3Aready']]);
     delete store['C:/cfg/fankeel/serve.json'];
     await log.ticks[0].fn();
@@ -1497,7 +1497,7 @@ async function todoKeyOf(listRow, project) {
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } }));
-    const ready = labels.find((b) => b.props.label === '可做 1');
+    const ready = labels.find((b) => b.props.label === '可做 1 條');
     assert.ok(ready, 'no TODO count drawn at the listed key ' + dir);
     await ready.props.onPress({ surface: 'terminal' });
     return ran;
@@ -1526,7 +1526,7 @@ test('an entry file is read again only when it moved, and a docs.json that does 
     await log.ticks[0].fn();
     assert.equal(log.reads.filter((p) => p === file).length, 2);
     const after = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } })).map((b) => b.props.label);
-    assert.ok(after.includes('可做 1') && !after.includes('one, renamed'), after.join(' | '));
+    assert.ok(after.includes('可做 1 條') && !after.includes('one, renamed'), after.join(' | '));
     store[ROOT + '/.fankeel/docs.json'] = '{';
     await log.ticks[0].fn();
     assert.ok(!buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 60 } })).some((b) => b.props.key === 'fold-todo'));
@@ -1547,10 +1547,11 @@ test('the TODO head counts what lib/todo.js counts open in this repository, and 
     await log.ticks[0].fn();
     const labels = buttons(await hooks['ui.render']($, { viewport: { columns: 44, rows: 80 } })).map((b) => b.props.label);
     assert.ok(open > 6, 'the repository has ' + open + ' open entries');
-    assert.ok(labels.includes('▾ 待辦 ' + open), labels.join(' | '));
+    const head = '▾ 待辦 ' + open.toLocaleString('en-US') + ' 條';
+    assert.ok(labels.includes(head), labels.join(' | '));
     const want = [['ready', '可做'], ['decision', '待決定'], ['blocked', '卡住'], ['watch', '觀察']]
-        .map(([s, l]) => [l, all.filter((e) => e.state === s).length]).filter(([, n]) => n > 0).map(([l, n]) => l + ' ' + n);
-    assert.deepEqual(labels.slice(labels.indexOf('▾ 待辦 ' + open) + 1, labels.indexOf('開啟 station')), want);
+        .map(([s, l]) => [l, all.filter((e) => e.state === s).length]).filter(([, n]) => n > 0).map(([l, n]) => l + ' ' + n.toLocaleString('en-US') + ' 條');
+    assert.deepEqual(labels.slice(labels.indexOf(head) + 1, labels.indexOf('開啟 station')), want);
 });
 
 

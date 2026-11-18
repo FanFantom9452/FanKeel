@@ -572,7 +572,7 @@ test('route and tasks open under a ▾ head and fold to it under ▸, the route 
     assert.deepEqual(heads(status(m, { entry: Object.assign({}, entry, { stage: 'nowhere' }) })), [['task', '▾ 任務']]);
 });
 
-test('the TODO block is a fold head counting the open entries, then a Button for each state that has entries, opening the station on that state; a state with none is not drawn and no title is listed', async () => {
+test('the TODO block is a fold head counting the open entries in 條, then each state that has entries: with a station a Button opening the station on that state, with none grey words and one hint row; no title is listed', async () => {
     const m = await load();
     const url = 'http://127.0.0.1:28888/';
     const pkey = 'F:/ws/app';
@@ -581,25 +581,26 @@ test('the TODO block is a fold head counting the open entries, then a Button for
     const at = '#/p/F%3A%2Fws%2Fapp/todo/';
     const sp = { text: ' ' };
     const keys = [
-        { text: '可做 8', press: 'todo', to: at + 'state%3Aready' },
-        { text: '卡住 1', press: 'todo', to: at + 'state%3Ablocked' },
-        { text: '觀察 1', press: 'todo', to: at + 'state%3Awatch' },
+        { text: '可做 8 條', press: 'todo', to: at + 'state%3Aready' },
+        { text: '卡住 1 條', press: 'todo', to: at + 'state%3Ablocked' },
+        { text: '觀察 1 條', press: 'todo', to: at + 'state%3Awatch' },
     ];
-    const head = { text: '▾ 待辦 10', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
+    const head = { text: '▾ 待辦 10 條', color: SECOND, bold: true, press: 'fold', fold: 'todo' };
     // Wide: the three counts share one row, and `Needs a decision 0` is not drawn. Narrow: rows of two.
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 100 }), 'todo'), [[head], [keys[0], sp, keys[1], sp, keys[2]]]);
     assert.deepEqual(body(status(m, { station: url, todos, pkey, cols: 30 }), 'todo'), [[head], [keys[0], sp, keys[1]], [keys[2]]]);
     assert.ok(!text(status(m, { station: url, todos, pkey, cols: 100 }), 'todo').join('\n').includes('待決定'));
-    // Never more than the head and two count rows, and never a title, at any width or with any entries.
     for (const cols of [20, 30, 41, 60, 100]) {
         const rows = status(m, { station: url, todos, pkey, cols });
         assert.ok(drawn(rows, 'todo').length <= 3, cols + ': ' + text(rows, 'todo').join(' | '));
         assert.ok(!text(rows, 'todo').join('\n').includes('ready 1'));
         assert.ok(!rows.flatMap((r) => r.segs).some((s) => s.press === 'todoState'));
     }
-    // Folded: the head alone. No station, or no entries: no block.
-    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ 待辦 10']);
-    assert.deepEqual(drawn(status(m, { station: null, todos, pkey }), 'todo'), []);
+    // Folded: the head alone. No station: grey counts and one hint row, no count pressed. No entries: no block.
+    assert.deepEqual(text(status(m, { station: url, todos, pkey, folded: { todo: true } }), 'todo'), ['▌▸ 待辦 10 條']);
+    const off = status(m, { station: null, todos, pkey });
+    assert.deepEqual(text(off, 'todo'), ['▌▾ 待辦 10 條', ' 可做 8 條 卡住 1 條 觀察 1 條', ' 開監控站後，點一類看清單']);
+    assert.ok(!off.flatMap((r) => r.segs).some((s) => s.press === 'todo'));
     assert.deepEqual(drawn(status(m, { station: url, todos: [], pkey }), 'todo'), []);
     assert.deepEqual(m.TODO_STATES.map((s) => s[0]), ['ready', 'decision', 'blocked', 'watch']);
 });
@@ -611,7 +612,7 @@ test('with no room the TODO block goes first, down to its head row', async () =>
     const full = rows(60).length;
     // Only `ready` has entries, so the block is its head and one row of counts.
     assert.equal(drawn(rows(full), 'todo').length, 2);
-    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ 待辦 3 · 列數不夠']);
+    assert.deepEqual(text(rows(full - 1), 'todo'), ['▌▾ 待辦 3 條 · 列數不夠']);
     assert.deepEqual(blocksOf(rows(full - 1)), ['task', 'notes', 'todo', 'foot']);
     assert.deepEqual(blocksOf(rows(-9)), ['task', 'todo', 'foot']);
 });
@@ -640,7 +641,7 @@ test('a head cut down by the room says 列數不夠; a head folded by hand does 
     assert.deepEqual(body(tight, 'todo')[0].slice(-1), [{ text: ' · 列數不夠', color: SECOND }]);
     const folded = rows({ room: -9, folded: { agents: true, todo: true } });
     assert.deepEqual(text(folded, 'agents'), ['▌▸ 代理  1 在跑 · 0 完成']);
-    assert.deepEqual(text(folded, 'todo'), ['▌▸ 待辦 1']);
+    assert.deepEqual(text(folded, 'todo'), ['▌▸ 待辦 1 條']);
 });
 
 test('agentOf prefers the implementer: a newer reviewer whose title names the task does not cover its row', async () => {
