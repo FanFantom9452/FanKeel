@@ -47,8 +47,9 @@ const merge = (dir) => land.main(['merge', '--session', A, '--root', dir]);
 const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
 // suite-10: land.js clean lists, as `left <pid> ...`, every node process whose command
 // line names the plugin root (scripts/land.js procLines) — and under
-// `suite.js --tree <a copy>` that is the suite.js running this file. No test here
-// starts such a process, so the clean lines are compared without those.
+// `suite.js --tree <a copy>` that is the suite.js running this file. The filter
+// drops `left` lines from processes the test did not start; the test that spawns
+// one on purpose (further down) checks the listing itself.
 const own = (text) => text.split('\n').filter((l) => !/^left \d+ /.test(l)).join('\n');
 
 const landlog = require('../lib/landlog.js');

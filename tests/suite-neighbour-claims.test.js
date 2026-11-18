@@ -44,7 +44,7 @@ function repo(claims, otherClaims) {
     return dir;
 }
 
-test('a claimed file whose uncommitted change a live neighbour also claims does not refuse the clean run', () => {
+test('a claimed file whose uncommitted change a live neighbour also claims does not refuse the clean run @slow', () => {
     const dir = repo(['shared.md'], ['shared.md']);
     fs.appendFileSync(path.join(dir, 'shared.md'), 'their line\n');
     const r = main(['--session', ID, '--root', dir]);
@@ -53,7 +53,7 @@ test('a claimed file whose uncommitted change a live neighbour also claims does 
     assert.equal(worktrees(dir), 1);
 });
 
-test('an uncommitted line in docs/README.md, a shared index, does not refuse the clean run', () => {
+test('an uncommitted line in docs/README.md, a shared index, does not refuse the clean run @slow', () => {
     const dir = repo(['docs/README.md']);
     fs.appendFileSync(path.join(dir, 'docs', 'README.md'), '- a neighbour\'s judgement\n');
     const r = main(['--session', ID, '--root', dir]);
@@ -61,7 +61,7 @@ test('an uncommitted line in docs/README.md, a shared index, does not refuse the
     assert.equal(worktrees(dir), 1);
 });
 
-test('this session\'s own uncommitted file still refuses, named alone beside the neighbour\'s', () => {
+test('this session\'s own uncommitted file still refuses, named alone beside the neighbour\'s @slow', () => {
     const dir = repo(['shared.md', 'wip.js'], ['shared.md']);
     fs.appendFileSync(path.join(dir, 'shared.md'), 'their line\n');
     fs.writeFileSync(path.join(dir, 'wip.js'), 'module.exports = 1;\n');
