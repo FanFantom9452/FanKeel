@@ -23,7 +23,7 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
+const { answerPath, handoffPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
@@ -33,8 +33,14 @@ const { readEnds } = require('../lib/agentends.js');
 const { outstanding } = require('../lib/children.js');
 const { allShellsOf, tasksDirOf } = require('../lib/shells.js');
 
-const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--park <seconds>] [--agent <id>]';
+const USAGE = 'await.js: usage: await.js --session <id> [--root <dir>] [--since <file>] [--idle <seconds>] [--timeout <seconds>] [--park <seconds>] [--agent <id>] | await.js --resume <agent id> --session <id> [--root <dir>]';
 const COMMIT_SCRIPT = path.join(__dirname, 'commit.js').replace(/\\/g, '/');
+const AWAIT_SCRIPT = path.join(__dirname, 'await.js').replace(/\\/g, '/');
+// cache-1 (survey 2026-11-18): the prompt cache lives five minutes. A
+// SendMessage to an agent idle longer writes its whole context into the
+// cache again — bae6cf91 had ten agents do it, up to 2.7 times over — so past
+// this a fresh dispatch with the handoff path is the cheaper resume.
+const FRESH_AFTER_MS = 5 * 60 * 1000;
 
 // The flags in USAGE only. Null for anything else, which prints the usage line.
 function parseArgs(argv) {
@@ -52,7 +58,7 @@ function parseArgs(argv) {
         ({ values } = util.parseArgs({
             args: argv,
             strict: true,
-            options: { session: { type: 'string' }, root: { type: 'string' }, since: { type: 'string' }, agent: { type: 'string' }, idle: { type: 'string' }, timeout: { type: 'string' }, park: { type: 'string' } },
+            options: { session: { type: 'string' }, root: { type: 'string' }, since: { type: 'string' }, agent: { type: 'string' }, idle: { type: 'string' }, timeout: { type: 'string' }, park: { type: 'string' }, resume: { type: 'string' } },
         }));
     } catch {
         return null;
@@ -203,7 +209,10 @@ function lineFor(state, o, commitFile) {
     if (state === 'returned') return tag + 'returned ' + (o.agentId || '?') + ' — it handed back with no newer report or commit file: its Agent result is the reply, so act on that; no failure handoff, and no further await for it.';
     if (state === 'lost') return tag + 'lost ' + o.agentId + ' — the stage agent stopped with neither file written: dispatch a fresh one with the same line.';
     if (state === 'stalled') return tag + 'stalled ' + (o.agentId || '?') + ' — it launched ' + (o.waiting || []).join(', ')
-        + ' and says it waits, but nothing was written for ' + Math.round(o.idleMs / 60000) + ' minutes. SendMessage it once to resume and run await again;'
+        + ' and says it waits, but nothing was written for ' + Math.round(o.idleMs / 60000) + ' minutes.'
+        // cache-1: the agent has been quiet for minutes, so the same cache question as a gate's answer.
+        + ' Run `node ' + AWAIT_SCRIPT + ' --resume ' + (o.agentId || '?') + ' --session ' + o.session + '` first: on `send`, SendMessage it once to resume and run await again;'
+        + ' on `fresh`, stop it and dispatch the fresh one it names, its prompt also listing the commits since this stage began and the uncommitted worktrees below;'
         + ' stalled a second time: stop it and dispatch a fresh one whose prompt lists the commits since this stage began and the uncommitted worktrees: '
         + ((o.worktrees || []).join(', ') || 'none') + '.';
     if (state === 'busy') {
@@ -320,9 +329,50 @@ function outLine(list) {
         + '. A notification that an agent is "waiting on its own background work" is interim, not a report.';
 }
 
+// cache-1: `--resume <id>`, run by the controller before it SendMessages an
+// agent a gate's answer. The agent's own transcript is its last sign of life;
+// the mark is not read, because hooks/gate.js clears it once the gate is
+// asked. Inside FRESH_AFTER_MS: `send`. Past it: `fresh`, the mark cleared so
+// the controller's rules let it dispatch another, and the line names the
+// last report and the answer file the fresh brain is to read.
+function resumeVerdict(opts, env, now = Date.now()) {
+    const root = opts.root ? registry.resolveRoot(opts.root) : registry.rootFor({ cwd: process.cwd() });
+    const data = withCheckout(root, registry.readSession(root, opts.session), registry.launchRoot());
+    if (!data) return { text: 'await.js: no session ' + opts.session + ' under ' + root, code: 1 };
+    const id = opts.resume;
+    const dir = sessionDirOf(transcriptOf(data.configDir || configDirOf(env), opts.session));
+    let last = null;
+    if (dir) {
+        try { last = fs.statSync(path.join(dir, 'subagents', 'agent-' + id + '.jsonl')).mtimeMs; } catch (e) { /* not on disk */ }
+    }
+    if (last === null) return { text: 'send ' + id + ' — its transcript is not on disk, so how long it has idled is unknown: SendMessage it as your rules say.' };
+    const idle = Math.max(0, Math.round((now - last) / 1000));
+    if (now - last < FRESH_AFTER_MS) return { text: 'send ' + id + ' — idle ' + idle + 's, inside the 5-minute cache: SendMessage it as your rules say.' };
+    registry.clearInflight(root, opts.session, id);
+    const posix = (p) => String(p).replace(/\\/g, '/');
+    // A stalled agent (lineFor) has no gate answer and may have no report yet.
+    const report = handoffPath(root, data, data.stage);
+    const answer = answerPath(root, data, data.stage);
+    return {
+        text: 'fresh ' + id + ' — idle ' + idle + 's, past the 5-minute cache: a SendMessage would write its whole context into the cache again.'
+            + ' Do not SendMessage it; dispatch a fresh `fankeel:fankeel-brain`, prompt `' + data.stage + '` plus `Your last report: '
+            + (fs.existsSync(report) ? posix(report) : 'none written yet') + '.'
+            + (fs.existsSync(answer) ? ' The user\'s answer is in ' + posix(answer) + '.' : '') + '`, then run await as your rules say.',
+    };
+}
+
+// cache-1: the gate's answer may come long after this line, so the line says
+// now how that agent is to be resumed then. A group brain's report or a
+// workflow hand-over asks no gate; an agent nobody can name gets nothing.
+function resumeLine(o) {
+    if (!o.agentId || Number.isInteger(o.group) || workflowOf(o.handoff)) return '';
+    return '\nresume: before any SendMessage to ' + o.agentId + ' after this gate, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` and do what its line says.';
+}
+
 function main(argv, env) {
     const opts = parseArgs(argv);
     if (!opts) return Promise.resolve({ text: USAGE, code: 2 });
+    if (opts.resume) return Promise.resolve(resumeVerdict(opts, env || process.env));
     const o = waitFor(opts, env || process.env);
     if (o.error) return Promise.resolve({ text: 'await.js: ' + o.error, code: 1 });
     const marker = o.handoff + '.await';
@@ -372,7 +422,7 @@ function main(argv, env) {
         if (state === 'handoff' && already(o.root, opts.session, o.handoff)) return { text: 'stale ' + o.handoff + ' — already asked; nothing to do, end the turn without a reply.' };
         if (state !== 'handoff') return { text: line };
         return Promise.all([questionsLine(o), pageLine(o)]).then(([questions, page]) => ({
-            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page ? PAGE_OPEN : '') + page + questions,
+            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page ? PAGE_OPEN : '') + page + questions + resumeLine(o),
         }));
     }, (e) => {
         release();
@@ -387,4 +437,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor };
+module.exports = { main, already, questionsLine, lineFor, resumeVerdict };
