@@ -1,15 +1,16 @@
-// station-ui/src/components/Settings.test.tsx — F9 設定頁：配對手機到「已配對」、解除配對有 8 秒可復原、
-// 機器的設定改了就存、另一台電腦用代碼配對、這頁沒有 prose 編輯器、專案設定段交給 J2 的 ProfileSetup。
+// station-ui/src/components/Settings.test.tsx — 設定頁（F9，mockup-settings.html）：要你做的事、KPI、四張卡；配對手機到
+// 「已配對」、解除配對 8 秒可復原、機器設定改了就存、看全部的 view（profile、devices、peers）、這頁沒有 prose 編輯器。
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Settings } from './Settings';
 import { parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 
-// J2 的 ProfileSetup 換成替身：本組只斷言它拿到 data、nonce、reload，並放在手機段與語言段之間。
-vi.mock('@/components/ProfileSetup', async () => {
+// ProfileSetup（十題）換成替身；同檔的 SuggestCard、useSuggest 用真的。
+vi.mock('@/components/ProfileSetup', async (importOriginal) => {
   const { createElement: h } = await import('react');
   return {
+    ...(await importOriginal<typeof import('./ProfileSetup')>()),
     ProfileSetup: (p: { data: { nonce?: string } | null; nonce?: string; reload(): void }) =>
       h('div', { 'data-block': 'profile-stub', id: 'st-profile' }, h('span', null, 'nonce=' + p.nonce + ' data=' + (p.data?.nonce ?? 'none')), h('button', { type: 'button', onClick: p.reload }, 'stub-reload')),
   };
@@ -35,6 +36,9 @@ function serve(table: Record<string, Reply[]>, hang: string[] = []) {
   }));
 }
 const draw = (over: Partial<PageProps> = {}) => render(<Settings data={DATA} load={LOAD} now={Date.now()} route={parseRoute('#/settings')} go={vi.fn()} reload={vi.fn()} openGate={vi.fn()} {...over} />);
+const at = (view: string, over: Partial<PageProps> = {}) => draw({ route: parseRoute('#/settings?view=' + view), ...over });
+const atPeers = () => at('peers');
+const stateOf = (c: HTMLElement, block: string) => c.querySelector('[data-block="' + block + '"] [data-state]')?.getAttribute('data-state');
 const posts = (url: string) => calls.filter((c) => c.url === url).map((c) => c.body!);
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -46,11 +50,11 @@ describe('Settings', () => {
       '/station/remote/code': [{ status: 201, body: { code: 'R2VQ7KHM', until: 1 } }] });
     const { container } = draw();
     await screen.findByText('K7Q4MZ2P');
-    expect(container.querySelector('[data-block="phone-qr"] img')?.getAttribute('src')).toBe('/station/remote/qr.svg?c=K7Q4MZ2P');
+    expect(container.querySelector('[data-block="settings-pair"] img')?.getAttribute('src')).toBe('/station/remote/qr.svg?c=K7Q4MZ2P');
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(await screen.findByText('Pixel 9 已配對，可以在手機開 /m')).toBeTruthy();
-    expect(container.querySelector('[data-block="phone-qr"]')!.textContent).toContain('已配對');
-    fireEvent.click(container.querySelector('[data-action="pair"]')!);
+    expect(container.querySelector('[data-block="settings-pair"]')!.textContent).toContain('已配對');
+    fireEvent.click(container.querySelector('[data-action="new-qr"]')!);
     expect(await screen.findByText('R2VQ7KHM')).toBeTruthy();
     expect(calls.find((c) => c.url === '/station/remote/code')?.body?.get('nonce')).toBe('n1');
   });
@@ -104,18 +108,18 @@ describe('Settings', () => {
   it('another computer pairs by its code through /station/peers/pair; a refused code says what to do next', async () => {
     serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ body: { machines: [{ me: true, name: 'desk', url: null }, { name: 'lab-pc', url: 'https://lab-pc.tail1234.ts.net/m', state: 'unpaired' }] } }],
       '/station/peers/pair': [{ status: 403, body: 'wrong pairing code\n' }, { status: 201, body: { name: 'lab-pc' } }] });
-    const { container } = draw();
+    const { container } = atPeers();
     fireEvent.change(await screen.findByLabelText('lab-pc 手機遠端卡上的代碼'), { target: { value: 'k7q4mz2b' } });
     fireEvent.click(container.querySelector('[data-action="peer-pair"]')!);
     await screen.findByText(/代碼不對或已過期/);
     fireEvent.click(container.querySelector('[data-action="peer-pair"]')!);
-    await waitFor(() => expect(container.querySelector('[data-block="phone-peers"] [data-paired]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-block="settings-peers"] [data-paired]')).not.toBeNull());
     expect(calls.filter((c) => c.url === '/station/peers/pair').map((c) => c.body!.get('dnsName') + ' ' + c.body!.get('code'))).toEqual(['lab-pc.tail1234.ts.net K7Q4MZ2B', 'lab-pc.tail1234.ts.net K7Q4MZ2B']);
   });
   it('another computer that cannot be reached says so with the why, not that the code is wrong', async () => {
     serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ body: { machines: [{ name: 'lab-pc', url: 'https://lab-pc.tail1234.ts.net/m', state: 'unpaired' }] } }],
       '/station/peers/pair': [{ status: 502, body: 'lab-pc did not answer\n' }, { body: new TypeError('Failed to fetch') }] });
-    const { container } = draw();
+    const { container } = atPeers();
     fireEvent.change(await screen.findByLabelText('lab-pc 手機遠端卡上的代碼'), { target: { value: 'K7Q4MZ2B' } });
     fireEvent.click(container.querySelector('[data-action="peer-pair"]')!);
     const err = await screen.findByText(/連不到 lab-pc 的監控站，或那台不肯配對（lab-pc did not answer）/);
@@ -124,17 +128,73 @@ describe('Settings', () => {
     await screen.findByText(/連不到 lab-pc 的監控站，或那台不肯配對（network）/);
     expect(screen.queryByText(/代碼不對/)).toBeNull();
   });
-  it('the project section is J2 ProfileSetup with data, nonce and reload, between the phone and the language sections', async () => {
+  it('the page is the ask line, four KPI tiles and four cards in the mockup order, with no ProfileSetup on it', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }] });
+    const { container } = draw();
+    await screen.findByText('K7Q4MZ2P');
+    const order = [...container.querySelectorAll('[data-block="settings-todo"], [data-block="settings-kpi"], [data-block="settings-pair"], [data-block="settings-suggest"], [data-block="settings-devices"], [data-block="settings-phone-more"]')].map((e) => e.getAttribute('data-block'));
+    expect(order).toEqual(['settings-todo', 'settings-kpi', 'settings-pair', 'settings-suggest', 'settings-devices', 'settings-phone-more']);
+    expect(container.querySelector('[data-block="profile-stub"]')).toBeNull();
+    await waitFor(() => expect(container.querySelector('[data-block="settings-todo"]')!.textContent).toContain('沒有要你處理的。手機遠端開著、已配對 1 支；0 個專案的設定都跟建議一樣。'));
+    const kpi = container.querySelector('[data-block="settings-kpi"]')!;
+    expect([...kpi.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['手機遠端', '已配對的手機', '介面語言', '專案設定建議']);
+    await waitFor(() => expect(kpi.textContent).toContain('已連上 Tailscale · tailnet 上 1 台電腦'));
+    expect(screen.getByRole('link', { name: '看全部：已配對的手機' }).getAttribute('href')).toBe('#/settings?view=devices');
+    expect(container.querySelector('[data-action="open-peers"]')!.getAttribute('href')).toBe('#/settings?view=peers');
+  });
+  it('suggestions waiting put a line in 要你做的事 and a count on the KPI tile', async () => {
+    const data = { ...DATA, profiles: { ...DATA.profiles, projects: { 'F:\\p': { values: { worktree: 'false' } } } } };
+    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/station/suggest': [{ body: { front: false, recs: {}, commitFormat: null } }] });
+    const { container } = draw({ data });
+    await waitFor(() => expect(container.querySelector('[data-block="settings-todo"]')!.textContent).toContain('7 項專案設定建議等你套用，在 p'));
+    expect(container.querySelector('[data-block="settings-kpi"]')!.textContent).toContain('7 項');
+  });
+  it('看全部 at view=profile is J2 ProfileSetup with data, nonce and reload, a link back, and no cards', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }] });
     const reload = vi.fn();
-    const { container } = draw({ reload });
+    const { container } = at('profile', { reload });
     expect(screen.getByText('nonce=n1 data=n1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'stub-reload' }));
     expect(reload).toHaveBeenCalledTimes(1);
-    const order = [...container.querySelectorAll('[data-block="settings-phone"], [data-block="profile-stub"], [data-block="settings-lang"]')].map((e) => e.getAttribute('data-block'));
-    expect(order).toEqual(['settings-phone', 'profile-stub', 'settings-lang']);
-    expect(container.querySelectorAll('#st-profile')).toHaveLength(1);
-    expect(container.querySelector('a[href^="#/settings/"]')).toBeNull();
+    expect(screen.getByRole('link', { name: '回設定' }).getAttribute('href')).toBe('#/settings');
+    expect(container.querySelector('[data-block="settings-pair"], [data-block="settings-kpi"]')).toBeNull();
+  });
+  it('the devices card lists five phones; 看全部 at view=devices lists every one', async () => {
+    const seven = Array.from({ length: 7 }, (_, i) => DEV('d' + i, 'Phone ' + i));
+    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, devices: seven } }] });
+    const { container, unmount } = draw();
+    await screen.findByRole('button', { name: /解除配對「Phone 0」/ });
+    expect(container.querySelectorAll('[data-block="settings-devices"] .st-dev')).toHaveLength(5);
+    unmount();
+    const all = at('devices');
+    await screen.findByRole('button', { name: /解除配對「Phone 6」/ });
+    expect(all.container.querySelectorAll('[data-block="settings-devices"] .st-dev')).toHaveLength(7);
+  });
+  it('no paired phone draws the empty list with 0 支', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, devices: [] } }] });
+    const { container } = draw();
+    await screen.findByText('還沒有配對的手機。');
+    expect(stateOf(container, 'settings-devices')).toBe('empty');
+    expect(container.querySelector('[data-block="settings-kpi"]')!.textContent).toContain('0 支');
+  });
+  it('a QR past its until goes back to 產生配對 QR and says when the old one ran out', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, until: Date.now() - 1000 } }] });
+    const { container } = draw();
+    await screen.findByText(/失效了/);
+    expect(stateOf(container, 'settings-pair')).toBe('idle');
+    expect(screen.queryByText('K7Q4MZ2P')).toBeNull();
+    expect(container.querySelector('[data-action="pair-phone"]')).not.toBeNull();
+  });
+  it('F9: with no code the card waits on 產生配對 QR; data-action="pair-phone" mints one and the QR appears', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, code: null } }, { body: REMOTE }], '/station/remote/code': [{ status: 201, body: {} }] });
+    const { container } = draw();
+    await screen.findByText('還沒有產生 QR');
+    expect(container.querySelector('[data-block="settings-pair"] img')).toBeNull();
+    fireEvent.click(container.querySelector('[data-action="pair-phone"]')!);
+    await screen.findByText('K7Q4MZ2P');
+    expect(container.querySelector('[data-block="settings-pair"] img')?.getAttribute('src')).toBe('/station/remote/qr.svg?c=K7Q4MZ2P');
+    expect(posts('/station/remote/code').map((b) => b.get('nonce'))).toEqual(['n1']);
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('new-qr'));
   });
   it('a station that cannot be read says so with a retry, and the page holds no prose editor (that is the docs page)', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ status: 500, body: 'boom\n' }, { body: REMOTE }] });
@@ -150,15 +210,15 @@ describe('Settings', () => {
   it('while /station/remote is still answering, the QR card and the phone list draw loading, and the switch waits', async () => {
     serve({ ...NOPEERS }, ['/station/remote']);
     const { container } = draw();
-    expect(container.querySelector('[data-block="phone-qr"]')!.getAttribute('data-state')).toBe('loading');
-    expect(container.querySelector('[data-block="phone-devices"] [data-state="loading"]')).not.toBeNull();
+    expect(container.querySelector('[data-block="settings-pair"] [data-state]')!.getAttribute('data-state')).toBe('loading');
+    expect(container.querySelector('[data-block="settings-devices"] [data-state="loading"]')).not.toBeNull();
     expect((container.querySelector('[data-action="remote-switch"]') as HTMLInputElement).disabled).toBe(true);
   });
   it('a failed read draws the phone list error with its own retry, which reads /station/remote again', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ status: 500, body: 'boom\n' }, { body: REMOTE }] });
     const { container } = draw();
     const btn = await screen.findByRole('button', { name: '重新讀取已配對的手機' });
-    expect(container.querySelector('[data-block="phone-devices"] [data-state="error"]')!.textContent).toContain('讀不到已配對的手機');
+    expect(container.querySelector('[data-block="settings-devices"] [data-state="error"]')!.textContent).toContain('讀不到已配對的手機');
     fireEvent.click(btn);
     expect(await screen.findByRole('button', { name: /解除配對「iPhone」/ })).toBeTruthy();
     expect(calls.filter((c) => c.url === '/station/remote')).toHaveLength(2);
@@ -167,10 +227,10 @@ describe('Settings', () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, on: false, active: false, code: null, devices: [] } }] });
     const { container } = draw();
     await screen.findByText('手機遠端關著');
-    expect(container.querySelector('[data-block="phone-qr"]')!.getAttribute('data-state')).toBe('empty');
+    expect(container.querySelector('[data-block="settings-pair"] [data-state]')!.getAttribute('data-state')).toBe('empty');
     expect(screen.getByText('開之前要先完成')).toBeTruthy();
     expect(screen.queryByText('Tailscale 已連上')).toBeNull();
-    expect(container.querySelector('[data-block="phone-peers"]')).toBeNull();
+    expect(container.querySelector('[data-block="settings-peers"]')).toBeNull();
     expect(container.querySelector('.st-switch-word')!.textContent).toBe('關');
     expect(calls.some((c) => c.url === '/station/mobile.json')).toBe(false);
   });
@@ -179,30 +239,10 @@ describe('Settings', () => {
     const { container } = draw();
     await screen.findByText('Tailscale 沒有替監控站開門');
     expect(screen.getByText('tailscale serve 沒有指到 127.0.0.1:28888')).toBeTruthy();
-    expect(container.querySelector('[data-block="phone-qr"]')!.getAttribute('data-state')).toBe('error');
+    expect(container.querySelector('[data-block="settings-pair"] [data-state]')!.getAttribute('data-state')).toBe('error');
     fireEvent.click(screen.getByRole('button', { name: '重新檢查 Tailscale' }));
     await screen.findByText('K7Q4MZ2P');
     expect(screen.getByText('Tailscale 已連上')).toBeTruthy();
-  });
-  it('no paired phone draws the empty list with 0 支', async () => {
-    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, devices: [] } }] });
-    const { container } = draw();
-    await screen.findByText('還沒有配對的手機。');
-    expect(container.querySelector('[data-block="phone-devices"] h3')!.textContent).toContain('0 支');
-  });
-  it('a QR past its until says 已過期 instead of 等手機掃描', async () => {
-    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, until: Date.now() - 1000 } }] });
-    draw();
-    await screen.findByText('K7Q4MZ2P');
-    expect(screen.getByText('已過期')).toBeTruthy();
-    expect(screen.queryByText('等手機掃描')).toBeNull();
-  });
-  it('an answer without a code draws no QR image, only the button that mints one', async () => {
-    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, code: null } }] });
-    const { container } = draw();
-    await screen.findByText('目前沒有可用的配對代碼。');
-    expect(container.querySelector('[data-block="phone-qr"] img')).toBeNull();
-    expect(container.querySelector('[data-block="phone-qr"] [data-action="pair"]')).not.toBeNull();
   });
   it('the freshly paired phone is marked 剛配好 in the list', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -218,15 +258,15 @@ describe('Settings', () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }, { body: { ...REMOTE, code: 'R2VQ7KHM' } }], '/station/remote/code': [{ status: 201, body: {} }] });
     const { container } = draw();
     await screen.findByText('K7Q4MZ2P');
-    fireEvent.click(container.querySelector('[data-action="pair"]')!);
+    fireEvent.click(container.querySelector('[data-action="new-qr"]')!);
     await screen.findByText('R2VQ7KHM');
-    await waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('pair'));
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('new-qr'));
   });
   it('a refused 換一個 QR says why', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/station/remote/code': [{ status: 409, body: 'remote is off\n' }] });
     const { container } = draw();
     await screen.findByText('K7Q4MZ2P');
-    fireEvent.click(container.querySelector('[data-action="pair"]')!);
+    fireEvent.click(container.querySelector('[data-action="new-qr"]')!);
     expect(await screen.findByText('沒換成新的 QR：remote is off')).toBeTruthy();
   });
   it('a refused switch says why and stays where the station is', async () => {
@@ -293,13 +333,13 @@ describe('Settings', () => {
     await waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('undo-revoke'));
     await act(() => vi.advanceTimersByTimeAsync(8000));
     await screen.findByText('還沒有配對的手機。');
-    expect(document.activeElement).toBe(container.querySelector('[data-block="phone-devices"] h3'));
+    expect(document.activeElement).toBe(container.querySelector('[data-block="settings-devices"] [data-focus]'));
   });
   it('the off card says 概覽, as the mockup does', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, on: false, active: false, code: null, devices: [] } }] });
     const { container } = draw();
     await screen.findByText('手機遠端關著');
-    expect(container.querySelector('[data-block="phone-qr"]')!.textContent).toContain('在外面看概覽、回 gate');
+    expect(container.querySelector('[data-block="settings-pair"]')!.textContent).toContain('在外面看概覽、回 gate');
   });
   it('the hold chips save 600 and unset, and 自訂秒數 puts the cursor in the seconds box', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/profile': [{ body: 'written\n' }] });
@@ -340,45 +380,31 @@ describe('Settings', () => {
   it('不設 unsets ui.lang on this machine', async () => {
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/profile': [{ body: 'written\n' }] });
     draw();
-    fireEvent.click(screen.getByLabelText('不設：站頁照瀏覽器，面板中文'));
-    await screen.findByText('已存進這台機器：不設：站頁照瀏覽器，面板中文');
+    fireEvent.click(screen.getByLabelText('跟瀏覽器'));
+    await screen.findByText('已存進這台機器：跟瀏覽器');
     expect(posts('/profile').map((b) => [b.get('scope'), b.get('key'), b.get('value')])).toEqual([['machine', 'ui.lang', '']]);
   });
   it('other computers: loading, then a failed read with retry, then the empty list', async () => {
     serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ status: 502, body: 'tailscale status timed out\n' }, { body: { machines: [{ me: true, name: 'desk', url: null }] } }] });
-    const { container } = draw();
-    await screen.findByText('K7Q4MZ2P');
+    const { container } = atPeers();
     await screen.findByText('讀不到 tailnet 上的監控站：tailscale status timed out');
     fireEvent.click(screen.getByRole('button', { name: '再讀一次 tailnet 的監控站' }));
     await screen.findByText(/tailnet 上沒有別台開著監控站的電腦/);
-    expect(container.querySelector('[data-block="phone-peers"] [data-state="empty"]')).not.toBeNull();
+    expect(container.querySelector('[data-block="settings-peers"] [data-state="empty"]')).not.toBeNull();
   });
   it('other computers still loading draw a busy row', async () => {
     serve({ '/station/remote': [{ body: REMOTE }] }, ['/station/mobile.json']);
-    const { container } = draw();
-    await screen.findByText('K7Q4MZ2P');
-    expect(container.querySelector('[data-block="phone-peers"] [data-state="loading"]')).not.toBeNull();
+    const { container } = atPeers();
+    expect(container.querySelector('[data-block="settings-peers"] [data-state="loading"]')).not.toBeNull();
   });
   it('an already paired computer shows 已配對 with no code box; an empty code is not sent', async () => {
     serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ body: { machines: [{ name: 'home-nas', url: 'https://home-nas.tail1234.ts.net/m', state: 'paired' }, { name: 'lab-pc', url: 'https://lab-pc.tail1234.ts.net/m', state: 'unpaired' }] } }] });
-    const { container } = draw();
+    const { container } = atPeers();
     await screen.findByLabelText('lab-pc 手機遠端卡上的代碼');
     expect(screen.queryByLabelText('home-nas 手機遠端卡上的代碼')).toBeNull();
-    expect(container.querySelectorAll('[data-block="phone-peers"] [data-paired]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-block="settings-peers"] [data-paired]')).toHaveLength(1);
     fireEvent.click(container.querySelector('[data-action="peer-pair"]')!);
     expect(await screen.findByText('先輸入 lab-pc 手機遠端卡上的代碼。')).toBeTruthy();
     expect(calls.some((c) => c.url === '/station/peers/pair')).toBe(false);
-  });
-  it('the section links scroll to their section without changing the route', async () => {
-    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }] });
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    window.location.hash = '#/settings';
-    draw();
-    // fireEvent 回 false 就是預設動作（把 hash 換成 #st-…）被擋下了。
-    const followed = ['手機 /m', '專案設定', '介面語言'].map((name) => fireEvent.click(screen.getByRole('link', { name })));
-    expect(followed).toEqual([false, false, false]);
-    expect(scroll.mock.contexts.map((el) => (el as HTMLElement).id)).toEqual(['st-phone', 'st-profile', 'st-lang']);
-    expect(window.location.hash).toBe('#/settings');
   });
 });
