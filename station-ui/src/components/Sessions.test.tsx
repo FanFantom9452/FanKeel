@@ -211,4 +211,26 @@ describe('Sessions', () => {
     const { container } = draw();
     expect(container.querySelector('[data-block="ss-list"] table')?.parentElement?.className).toBe('sd-scroll');
   });
+  it('a long project name is clipped inside its cell and kept whole on hover', () => {
+    const long = 'ymlab-research-notes-2026-autumn-semester-archive';
+    const { container } = draw([mk(0, { project: long, pkey: 'r/' + long })]);
+    expect(container.querySelector('[data-row="sess0000-x"] .ss-proj [title]')?.getAttribute('title')).toBe(long);
+    const cell = css.match(/\.ss-proj \{[^}]*\}/)![0];
+    for (const d of ['overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap']) expect(cell).toContain(d);
+    expect(css).toMatch(/\.ss-proj \.ssv-mid \{ max-inline-size: 100%; \}/);
+  });
+  it('the tick bar and the pager sit in the card foot, outside the body that scrolls', () => {
+    const { container } = draw();
+    const card = block(container, 'ss-list')!;
+    const foot = card.querySelector(':scope > footer.sd-card-f')!;
+    expect(foot.querySelector('nav[aria-label="清單的分頁"]')).not.toBeNull();
+    expect(foot.querySelector('[data-action="compare"]')).not.toBeNull();
+    expect(card.querySelector('[data-scroll="1"] nav, [data-scroll="1"] [data-action="compare"]')).toBeNull();
+  });
+  it('styles: from 1360px the grid is the viewport less the 424px around it, and the cards scroll inside', () => {
+    const wide = css.slice(css.indexOf('@media (min-width: 1360px)'));
+    expect(wide).toMatch(/^@media \(min-width: 1360px\) \{\n  \.ss-grid \{ block-size: max\(28rem, calc\(100dvh - 424px\)\); grid-template-rows: minmax\(0, 1fr\);/);
+    expect(wide).toMatch(/\.ss-side \.sd-card-b \{ overflow-y: auto;/);
+    expect(wide).toMatch(/\.ss-grid > \.ss-pane > \.sd-card \{ flex: 1; \}/);
+  });
 });

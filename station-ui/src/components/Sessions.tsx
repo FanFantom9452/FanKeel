@@ -122,8 +122,19 @@ function ListCard({ all, list, q, set, picked, onTick, accounts, load, now, onCo
   const page = pageOf(list, q.pg), n = picked.length;
   const onSort = (k: SortKey) => set(k === q.sort ? { dir: q.dir < 0 ? 1 : -1 } : { sort: k, dir: -1 });
   const say = !n ? '勾 2–3 個來比較（灰掉的沒有 transcript）' : n < 2 ? '已勾 1 個，再勾一個才能比較' : '已勾 ' + n + ' 個';
+  const foot = (
+    <div className="ss-foot">
+      <div className="ss-bulk">
+        <span id="ss-bulk-t" role="status">{say}</span>
+        <Button variant="outline" size="sm" data-action="compare" disabled={n < 2} aria-describedby="ss-bulk-t" onClick={onCompare}><Columns2 aria-hidden="true" />{n < 2 ? '比較' : '比較 ' + n + ' 個'}</Button>
+        {n > 0 && <Button variant="outline" size="sm" data-action="untick-all" onClick={onUntickAll}>取消勾選</Button>}
+      </div>
+      <Pager total={list.length} pg={page.pg} pages={page.pages} from={page.from} to={page.to} onPage={(pg) => set({ pg })} />
+    </div>
+  );
+  // The bulk bar and pager sit in the card foot, outside the scrolling body, so they stay on screen while the rows scroll.
   return (
-    <>
+    <ToolCard title="最近的 session" count={list.length} block="ss-list" scroll foot={foot}>
       {load.hasData && (
         <div className="ss-filters" role="group" aria-label="篩選 session">
           <Pick id="ss-f-st" label="狀態" k="st" q={q} set={set} items={itemsOf('st', all, q, now)} />
@@ -158,15 +169,7 @@ function ListCard({ all, list, q, set, picked, onTick, accounts, load, now, onCo
           </table>
         </div>
       </BlockState>
-      <div className="ss-foot">
-        <div className="ss-bulk">
-          <span id="ss-bulk-t" role="status">{say}</span>
-          <Button variant="outline" size="sm" data-action="compare" disabled={n < 2} aria-describedby="ss-bulk-t" onClick={onCompare}><Columns2 aria-hidden="true" />{n < 2 ? '比較' : '比較 ' + n + ' 個'}</Button>
-          {n > 0 && <Button variant="outline" size="sm" data-action="untick-all" onClick={onUntickAll}>取消勾選</Button>}
-        </div>
-        <Pager total={list.length} pg={page.pg} pages={page.pages} from={page.from} to={page.to} onPage={(pg) => set({ pg })} />
-      </div>
-    </>
+    </ToolCard>
   );
 }
 
@@ -341,12 +344,10 @@ export function Sessions(props: PageProps) {
       <SegTabs tabs={tabs} active={on} onPick={setPane} block="ss-tabs" />
       <div className="ss-grid">
         <div className="ss-pane" data-pane="list" hidden={off('list')}>
-        <ToolCard title={compared ? `比較 ${compared.length} 個 session` : '最近的 session'} count={compared ? undefined : v.list.length} block="ss-list" scroll>
-          {compared
-            ? <CmpView list={compared} accounts={accounts} onUntick={untick} onBack={() => show(null)} />
-            : <ListCard all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now}
-                onCompare={() => show(picked)} onUntickAll={() => { setTicked([]); setCmpIds(null); }} />}
-        </ToolCard>
+        {compared
+          ? <ToolCard title={`比較 ${compared.length} 個 session`} block="ss-list" scroll><CmpView list={compared} accounts={accounts} onUntick={untick} onBack={() => show(null)} /></ToolCard>
+          : <ListCard all={all} list={v.list} q={q} set={set} picked={picked} onTick={onTick} accounts={accounts} load={load} now={now}
+              onCompare={() => show(picked)} onUntickAll={() => { setTicked([]); setCmpIds(null); }} />}
         </div>
         <div className="ss-side">
           <div className="ss-pane" data-pane="stale" hidden={off('stale')}><StaleCard s={st} now={now} /></div>

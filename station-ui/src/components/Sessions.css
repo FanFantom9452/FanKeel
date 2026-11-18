@@ -68,12 +68,14 @@ th[aria-sort] .ssv-sort { color: var(--foreground); font-weight: 600; }
 .ss-st { display: inline-flex; flex-shrink: 0; padding-block-start: 4px; color: var(--muted-foreground); }
 tr[data-need="run"] .ss-st { color: var(--sd-ok); }
 tr[data-need="stop"] .ss-st, tr[data-need="wait"] .ss-st { color: var(--sd-warn); }
-.ss-proj { font-size: 12px; color: var(--muted-foreground); }
+.ss-proj { overflow: hidden; font-size: 12px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+/* Mid's own 12rem cap is wider than the 8rem column, so a long project ran under 停在; held to the cell, its middle ellipsis keeps the name's tail. */
+.ss-proj .ssv-mid { max-inline-size: 100%; }
 .ss-at { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; }
 .ss-at > :last-child { color: var(--muted-foreground); }
 .ss-col-proj { inline-size: 8rem; }
 .ss-col-at { inline-size: 6rem; }
-.ss-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
+.ss-foot { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .ss-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-foreground); }
 .ss-cmp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block-end: 8px; font-size: 12px; color: var(--muted-foreground); }
 .ss-rt { inline-size: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
@@ -86,6 +88,17 @@ tr[data-need="stop"] .ss-st, tr[data-need="wait"] .ss-st { color: var(--sd-warn)
 .ss-rd[data-at="done"] { background: var(--foreground); box-shadow: none; }
 .ss-p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); }
 @media (max-width: 1359px) { .ss-grid { grid-template-columns: minmax(0, 1fr); } }
+/* 1440×900 整頁不捲（design §1）：格子高＝視窗減掉格子外的 424px（頂列 57、主區上下 64、要你做的事 54、KPI 168、兩個間隔 32、頁尾 49）；
+   清單卡撐滿、內部捲，頁尾的勾選與分頁留在畫面上；側欄停了沒收縮短後卡內捲，做法比較不縮。矮視窗至少留 28rem，寧可整頁捲。 */
+@media (min-width: 1360px) {
+  .ss-grid { block-size: max(28rem, calc(100dvh - 424px)); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .ss-grid > .ss-pane, .ss-side, .ss-side > .ss-pane { display: flex; flex-direction: column; min-block-size: 0; }
+  .ss-grid > .ss-pane > .sd-card { flex: 1; }
+  .ss-side > .ss-pane:last-child { flex-shrink: 0; }
+  .ss-side .sd-card-b { overflow-y: auto; overscroll-behavior: contain; }
+  /* Beside the side nav the list column at 1440 is 656px once the card's own scrollbar is in; at 42rem its last column was cut. */
+  .ssv-list { min-inline-size: 40rem; }
+}
 @media (max-width: 1099px) { .ss-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ss-pane { min-inline-size: 0; }
 .ss-pane:empty, .ss-pane[hidden] { display: none; }
