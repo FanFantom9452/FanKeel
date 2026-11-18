@@ -23,7 +23,7 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { answerPath, handoffPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles } = require('../lib/handoff.js');
+const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles, scratchDir } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
@@ -149,6 +149,8 @@ function waitFor(opts, env) {
         dir, marks: running,
         workflow: () => Boolean(workflowOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
+        // cache-2: the background shells the agent launched, for the `wake:` line.
+        shells: () => (own && tasksDir && fs.existsSync(own) ? allShellsOf(own, tasksDir) : []),
     };
 }
 
@@ -330,9 +332,9 @@ function outLine(list) {
 }
 
 // cache-1: `--resume <id>`, run by the controller before it SendMessages an
-// agent a gate's answer. The agent's own transcript is its last sign of life;
-// the mark is not read, because hooks/gate.js clears it once the gate is
-// asked. Inside FRESH_AFTER_MS: `send`. Past it: `fresh`, the mark cleared so
+// agent a gate's answer. The agent's own transcript is its last sign of life,
+// not the mark, because hooks/gate.js clears that once the gate is asked; the
+// mark, when there is one, says only which group or close it was. Inside FRESH_AFTER_MS: `send`. Past it: `fresh`, the mark cleared so
 // the controller's rules let it dispatch another, and the line names the
 // last report and the answer file the fresh brain is to read.
 function resumeVerdict(opts, env, now = Date.now()) {
@@ -348,25 +350,57 @@ function resumeVerdict(opts, env, now = Date.now()) {
     if (last === null) return { text: 'send ' + id + ' — its transcript is not on disk, so how long it has idled is unknown: SendMessage it as your rules say.' };
     const idle = Math.max(0, Math.round((now - last) / 1000));
     if (now - last < FRESH_AFTER_MS) return { text: 'send ' + id + ' — idle ' + idle + 's, inside the 5-minute cache: SendMessage it as your rules say.' };
+    // cache-2: the mark is read before it is cleared, as waitFor reads it: a
+    // group brain's report and prompt are its group's, and a close mark that
+    // carries a group is not one.
+    const mark = registry.inflights(data).find((m) => m.agentId === id) || null;
+    const { kind, group, handoff: report } = markFiles(root, data, mark, path.join(dir, 'subagents', 'agent-' + id + '.jsonl'));
+    const prompt = kind === 'close' ? data.stage + ' close' : group !== undefined ? data.stage + ' group ' + group : data.stage;
     registry.clearInflight(root, opts.session, id);
     const posix = (p) => String(p).replace(/\\/g, '/');
     // A stalled agent (lineFor) has no gate answer and may have no report yet.
-    const report = handoffPath(root, data, data.stage);
     const answer = answerPath(root, data, data.stage);
+    const head = 'fresh ' + id + ' — idle ' + idle + 's, past the 5-minute cache: a SendMessage would write its whole context into the cache again.';
+    // cache-2: a workflow hand-over — the run's result goes into a file the
+    // controller may write, and the fresh brain reads it as that message.
+    if (fs.existsSync(report) && workflowOf(report)) {
+        const scratch = scratchDir(root, data, opts.session);
+        const result = posix(scratch ? path.join(scratch, 'workflow-result-' + id + '.md') : report.replace(/\.md$/, '-workflow-result.md'));
+        return {
+            text: head + ' Do not SendMessage it; Write `Workflow returned:` and the run\'s result, exactly, to ' + result
+                + ', then dispatch a fresh `fankeel:fankeel-brain`, prompt `' + prompt + '` plus `Your last report: ' + posix(report)
+                + '. Workflow returned: read ' + result + '.`, then run await as your rules say.',
+        };
+    }
     return {
-        text: 'fresh ' + id + ' — idle ' + idle + 's, past the 5-minute cache: a SendMessage would write its whole context into the cache again.'
-            + ' Do not SendMessage it; dispatch a fresh `fankeel:fankeel-brain`, prompt `' + data.stage + '` plus `Your last report: '
+        text: head + ' Do not SendMessage it; dispatch a fresh `fankeel:fankeel-brain`, prompt `' + prompt + '` plus `Your last report: '
             + (fs.existsSync(report) ? posix(report) : 'none written yet') + '.'
             + (fs.existsSync(answer) ? ' The user\'s answer is in ' + posix(answer) + '.' : '') + '`, then run await as your rules say.',
     };
 }
 
 // cache-1: the gate's answer may come long after this line, so the line says
-// now how that agent is to be resumed then. A group brain's report or a
-// workflow hand-over asks no gate; an agent nobody can name gets nothing.
+// now how that agent is to be resumed then. A group brain's report asks no
+// gate; an agent nobody can name gets nothing.
 function resumeLine(o) {
-    if (!o.agentId || Number.isInteger(o.group) || workflowOf(o.handoff)) return '';
+    if (!o.agentId) return '';
+    // cache-2: a workflow run can outlast the cache too, so the SendMessage
+    // that carries `Workflow returned:` asks the same question first.
+    if (workflowOf(o.handoff)) return '\nresume: when the run returns, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` before that SendMessage and do what its line says.';
+    if (Number.isInteger(o.group)) return '';
     return '\nresume: before any SendMessage to ' + o.agentId + ' after this gate, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` and do what its line says.';
+}
+
+// cache-2: a background shell an agent leaves running after its report wakes
+// it when it ends, and that request writes its whole context into the cache
+// again (eba3464c agent-a6ae and others: 等背景指令 after SubagentHandback).
+function wakeLine(o) {
+    const running = (o.shells ? o.shells() : []).filter((s) => s.state === 'running');
+    if (!o.agentId || !running.length) return '';
+    const one = running.length === 1;
+    return '\nwake: ' + o.agentId + ' left ' + running.map((s) => '`' + s.label + '`').join(', ') + ' running in the background; when '
+        + (one ? 'it ends' : 'they end') + ' the agent wakes and writes its whole context into the cache again. Stop it now unless its report says it waits on '
+        + (one ? 'that shell' : 'them') + '; a later SendMessage still goes through `--resume`.';
 }
 
 function main(argv, env) {
@@ -402,7 +436,7 @@ function main(argv, env) {
         const handedOver = state === 'handoff' && Number.isInteger(o.group) && Boolean(workflowOf(o.handoff));
         if (handedOver) registry.markInflight(o.root, opts.session, 'build', o.agentId, o.lap, o.group, o.kind);
         else if (state === 'lost' || state === 'parked' || state === 'returned' || (state === 'handoff' && o.kind !== 'close' && Number.isInteger(o.group))) registry.clearInflight(o.root, opts.session, o.agentId);
-        if (state === 'returned') return { text: lineFor(state, o) };
+        if (state === 'returned') return { text: lineFor(state, o) + wakeLine(o) };
         // An old waiter outliving an agent that already reported: nothing is
         // stuck, so no failure handoff is written and none is pointed at.
         if (state === 'timeout' && reported(o.root, opts.session, o.agentId)) {
@@ -422,7 +456,7 @@ function main(argv, env) {
         if (state === 'handoff' && already(o.root, opts.session, o.handoff)) return { text: 'stale ' + o.handoff + ' — already asked; nothing to do, end the turn without a reply.' };
         if (state !== 'handoff') return { text: line };
         return Promise.all([questionsLine(o), pageLine(o)]).then(([questions, page]) => ({
-            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page ? PAGE_OPEN : '') + page + questions + resumeLine(o),
+            text: line + (questions.startsWith('\nquestions: ') ? QUESTIONS_SAID : '') + (page ? PAGE_OPEN : '') + page + questions + resumeLine(o) + wakeLine(o),
         }));
     }, (e) => {
         release();
