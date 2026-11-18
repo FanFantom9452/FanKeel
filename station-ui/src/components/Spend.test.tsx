@@ -311,6 +311,17 @@ describe('Spend — overview (F6: 頁頂 KPI 與額度表顯示)', () => {
       expect(scroll.mock.contexts.map((e) => (e as Element).id)).toContain('sp-kinds-h');
     } finally { scroll.mockRestore(); }
   });
+  it('a poll that swaps in new data while hasData stays true does not scroll to the section again', () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const route = { page: 'spend' as const, parts: [], query: new URLSearchParams('tab=detail&at=kinds') };
+      const { rerender, props } = draw({ data: LIVE, route });
+      const hits = () => scroll.mock.contexts.filter((e) => (e as Element).id === 'sp-kinds-h').length;
+      expect(hits()).toBe(1);
+      rerender(<Spend {...props} data={{ ...LIVE, nonce: 'n2' } as StationData} load={{ ...OK, readAt: NOW + 5000 }} />);
+      expect(hits()).toBe(1);
+    } finally { scroll.mockRestore(); }
+  });
 });
 
 describe('Spend — styles', () => {
