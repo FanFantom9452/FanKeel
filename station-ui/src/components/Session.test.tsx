@@ -220,6 +220,26 @@ describe('Session styles', () => {
     expect(css).toMatch(/\.sd-stop-pop \{[^}]*position:\s*absolute/);
     expect(css).toMatch(/@media \(min-width: 1024px\) \{ \.sd-cards \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \} \}/);
   });
+  it('from 1024px a card body stops at the viewport and scrolls inside, so typical fits 1440x900', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{ \[data-block="session-cards"\] \.sd-card-b \{[^}]*max-block-size:[^;]*100dvh[^}]*overflow-y:\s*auto/);
+  });
+  it('at 640px and under the stop card sits in the flow under its button, not anchored off the left edge', () => {
+    expect(css).toMatch(/@media \(max-width: 640px\) \{[^@]*\.sd-stop-pop \{[^}]*position:\s*static[^}]*inline-size:\s*auto/);
+  });
+  it('at 640px and under a KPI value wraps at 24px instead of truncating', () => {
+    expect(css).toMatch(/@media \(max-width: 640px\) \{ \[data-block="session-kpi"\] \.sd-kt-n \{[^}]*font-size:\s*24px[^}]*white-space:\s*normal/);
+  });
+  it('a stage keeps its time and cost whole, and at 640px the route goes two a row', () => {
+    expect(css).toMatch(/\.sd-step-t > :is\(b, span\) \{ white-space: nowrap; \}/);
+    expect(css).toMatch(/@media \(max-width: 640px\) \{ \.sd-route \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);
+  });
+  it('the route drops the home rail look: own font, start-aligned, no joiner before a stage', () => {
+    expect(css).toMatch(/\n\.sd-step \{[^}]*align-items:\s*flex-start[^}]*font-family:\s*inherit/);
+    expect(css).toMatch(/\.sd-route \.sd-step::before \{ content: none; \}/);
+  });
+  it('已停止 is sized like the stop button, not stretched to the title block', () => {
+    expect(css).toMatch(/\.sd-chip\[data-tone='stop'\] \{[^}]*align-self:\s*flex-start[^}]*min-block-size:\s*36px/);
+  });
 });
 
 const DETAIL = { events: [{ t: NOW - 70 * MIN, kind: 'out', text: 'station parity inventory' }] };

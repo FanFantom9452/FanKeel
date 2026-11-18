@@ -56,18 +56,30 @@
 .sd-stop-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .sd-stop-go, .sd-stop-err { color: var(--destructive); }
 .sd-stop-err { display: flex; align-items: flex-start; gap: 4px; }
-.sd-chip[data-tone='stop'] { display: inline-flex; align-items: center; gap: 4px; padding-block: 4px; color: var(--sd-muted-ink); }
+.sd-chip[data-tone='stop'] { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; min-block-size: 36px; padding-inline: 16px; color: var(--sd-muted-ink); }
 .sd-route { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 8px; }
-.sd-step { display: flex; flex-direction: column; gap: 4px; padding-block-start: 8px; border-block-start: 2px solid var(--border); font-size: 0.875rem; }
+/* index.css .sd-step is the home route rail (mono, centred, a 24px joiner before each stop); none of it belongs in this grid. */
+.sd-step { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-block-start: 8px; border-block-start: 2px solid var(--border); font-family: inherit; font-size: 0.875rem; line-height: 1.5; }
+.sd-route .sd-step::before { content: none; }
 .sd-step[data-at='done'] { border-block-start-color: var(--muted-foreground); }
 .sd-step[data-at='now'] { border-block-start-color: var(--primary); }
 .sd-step[data-at='now'] .sd-step-name { font-weight: 600; }
 .sd-step-t { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 0.75rem; }
+/* At 412 three stages a row left '· $0.40' alone on a line: each part keeps whole, and the strip goes two a row. */
+.sd-step-t > :is(b, span) { white-space: nowrap; }
+@media (max-width: 640px) { .sd-route { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sd-step[data-over] .sd-step-t b, .sd-warn-ic { color: var(--sd-warn); }
 .sd-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (min-width: 1024px) { .sd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .sd-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 1024px) { .sd-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* design.md 少捲動: typical at 1440x900 must not scroll the page, so a long timeline or talk scrolls inside its card.
+   43rem is what stands above and below the card bodies in the shell: header, padding, ask, head, route, KPI, card header, footer. */
+@media (min-width: 1024px) { [data-block="session-cards"] .sd-card-b { max-block-size: max(12rem, calc(100dvh - 43rem)); overflow-y: auto; overscroll-behavior: contain; } }
+/* At 412 a 32px value in a two-across tile cut to '3 個 ag…'; smaller, and it wraps rather than truncates. */
+@media (max-width: 640px) { [data-block="session-kpi"] .sd-kt-n { font-size: 24px; white-space: normal; overflow-wrap: anywhere; } }
+/* At 412 the button sits at the left, so a right-anchored card ran off the left edge and over the route: it drops into the flow under the button instead. */
+@media (max-width: 640px) { .sd-stop { flex-basis: 100%; } .sd-stop-pop { position: static; inline-size: auto; margin-block-start: 8px; } }
 .sd-toast { position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 30; display: flex; align-items: flex-start; gap: 8px; max-inline-size: min(28rem, calc(100vw - 48px)); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font-size: 0.875rem; }
 .sd-toast-t { display: flex; flex: 1; flex-direction: column; gap: 4px; }
 .sd-toast-x { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; border-radius: var(--radius-sm); }
