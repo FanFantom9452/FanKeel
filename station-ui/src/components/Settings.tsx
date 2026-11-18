@@ -377,14 +377,15 @@ function LangTile({ value, say, save }: { value: string; say?: Say; save: Save }
   );
 }
 
-function MoreCard({ peers, hold }: { peers: Peer[] | null; hold: ReactNode }) {
+function MoreCard({ peers, why, hold }: { peers: Peer[] | null; why: string; hold: ReactNode }) {
   return (
     <ToolCard title="手機接上之後" count={2} more={viewHref('peers')} block="settings-phone-more">
       {hold}
       <div className="st-peer-row">
         <Monitor className="size-4 st-dev-ic" aria-hidden="true" />
         <span className="st-dev-text"><span className="st-dev-name">另一台電腦的監控站</span>
-          <span className="st-dev-meta">{peers ? 'tailnet 上 ' + peers.length + ' 台 · ' + peers.filter((x) => x.paired).length + ' 台已配對' : '手機遠端打開、Tailscale 連上之後才找得到'}</span></span>
+          {why ? <span className="st-err">讀不到 tailnet 上的監控站：{why}</span>
+            : <span className="st-dev-meta">{peers ? 'tailnet 上 ' + peers.length + ' 台 · ' + peers.filter((x) => x.paired).length + ' 台已配對' : '手機遠端打開、Tailscale 連上之後才找得到'}</span>}</span>
         <a href={viewHref('peers')} data-action="open-peers" className="st-link">配對另一台</a>
       </div>
     </ToolCard>
@@ -410,12 +411,18 @@ export function Settings({ data, now, route, reload }: PageProps) {
   const view = (Object.keys(VIEWS) as View[]).find((k) => k === route.query.get('view')) ?? null;
   const serving = Boolean(ph.r?.on && ph.r.active);
   const [peers, setPeers] = useState<Peer[] | null>(null);
+  const [peerWhy, setPeerWhy] = useState('');
   // 卡上「另一台電腦的監控站」只要台數；完整清單與配對在 view=peers，那裡的 Peers 自己讀。
   useEffect(() => {
     setPeers(null);
+    setPeerWhy('');
     if (view || !serving) return;
     let live = true;
-    void getJson<unknown>('/station/mobile.json').then((g) => { if (live && g.ok) setPeers(peersOf(g.data)); });
+    void getJson<unknown>('/station/mobile.json').then((g) => {
+      if (!live) return;
+      if (g.ok) setPeers(peersOf(g.data));
+      else setPeerWhy(g.why);
+    });
     return () => { live = false; };
   }, [view, serving]);
   const said = ph.said ? <p className="st-err" role="alert"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />{ph.said}</p> : null;
@@ -437,6 +444,7 @@ export function Settings({ data, now, route, reload }: PageProps) {
   const rows = sg.rows;
   const where = rows ? [...new Set(rows.map((x) => baseName(x.dir)))] : [];
   const items = [
+    ...(ph.why ? [{ text: '讀不到手機遠端的狀態：' + ph.why }] : []),
     ...(r?.on && !r.active ? [{ text: 'Tailscale 沒有替監控站開門，手機連不進來' }] : []),
     ...(rows?.length ? [{ text: rows.length + ' 項專案設定建議等你套用，在 ' + where.join('、'), href: viewHref('profile') }] : []),
   ];
@@ -459,7 +467,7 @@ export function Settings({ data, now, route, reload }: PageProps) {
         <Panel id="pair" tab={tab}><PairCard ph={ph} now={now} /></Panel>
         <Panel id="suggest" tab={tab}><SuggestCard s={sg} /></Panel>
         <Panel id="devices" tab={tab}><ToolCard title="已配對的手機" count={devs?.length} more={viewHref('devices')} block="settings-devices" scroll><DevList ph={ph} now={now} /></ToolCard></Panel>
-        <Panel id="more" tab={tab}><MoreCard peers={peers} hold={<Hold value={machine('phone.hold')} say={say['phone.hold']} save={save} />} /></Panel>
+        <Panel id="more" tab={tab}><MoreCard peers={peers} why={peerWhy} hold={<Hold value={machine('phone.hold')} say={say['phone.hold']} save={save} />} /></Panel>
       </div>
     </div>
   );

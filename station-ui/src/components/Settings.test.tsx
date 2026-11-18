@@ -243,6 +243,37 @@ describe('Settings', () => {
     await screen.findByText('K7Q4MZ2P');
     expect(screen.getByText('Tailscale 已連上')).toBeTruthy();
   });
+  it('remote on but Tailscale not serving puts it in 要你做的事 and the 手機遠端 tile reads warn', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: { ...REMOTE, active: false } }] });
+    const { container } = draw();
+    await screen.findByText('Tailscale 沒有替監控站開門');
+    const ask = container.querySelector('[data-block="settings-todo"] [data-block="ask"]')!;
+    expect(ask.hasAttribute('data-none')).toBe(false);
+    expect(within(ask as HTMLElement).getByText('Tailscale 沒有替監控站開門，手機連不進來')).toBeTruthy();
+    expect(screen.getByRole('group', { name: '手機遠端' }).getAttribute('data-tone')).toBe('warn');
+  });
+  it('a /station/remote that cannot be read is in 要你做的事, not 沒有要你處理的', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ status: 500, body: 'boom\n' }] });
+    const { container } = draw();
+    await screen.findByRole('button', { name: '再讀一次手機遠端' });
+    const ask = container.querySelector('[data-block="settings-todo"] [data-block="ask"]')!;
+    expect(ask.hasAttribute('data-none')).toBe(false);
+    expect(ask.textContent).toContain('讀不到手機遠端的狀態：boom');
+    expect(ask.textContent).not.toContain('沒有要你處理的');
+  });
+  it('the 手機接上之後 card counts the computers on the tailnet and the paired ones', async () => {
+    serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ body: { machines: [{ me: true, name: 'desk', url: null },
+      { name: 'lab-pc', url: 'https://lab-pc.tail1234.ts.net/m', state: 'paired' }, { name: 'nas', url: 'https://nas.tail1234.ts.net/m', state: 'unpaired' }] } }] });
+    const { container } = draw();
+    await waitFor(() => expect(container.querySelector('[data-block="settings-phone-more"]')!.textContent).toContain('tailnet 上 2 台 · 1 台已配對'));
+  });
+  it('a failed /station/mobile.json read says why on the 手機接上之後 card, not to turn the remote on', async () => {
+    serve({ '/station/remote': [{ body: REMOTE }], '/station/mobile.json': [{ status: 502, body: 'tailscale status timed out\n' }] });
+    const { container } = draw();
+    const card = container.querySelector('[data-block="settings-phone-more"]')!;
+    await waitFor(() => expect(card.textContent).toContain('讀不到 tailnet 上的監控站：tailscale status timed out'));
+    expect(card.textContent).not.toContain('手機遠端打開、Tailscale 連上之後才找得到');
+  });
   it('the freshly paired phone is marked 剛配好 in the list', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }, { body: { ...REMOTE, devices: [DEV('a', 'iPhone'), DEV('b', 'Pixel 9')] } }] });
