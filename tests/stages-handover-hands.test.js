@@ -7,9 +7,9 @@
 //
 // todo-10 (survey 2026-11-18, index 共用介面): every stage's rules say a
 // problem met on the way goes in the report's `found:` block — said once at
-// stage entry beside the report path for a stage the session runs, and in
-// the brain's rules for a controlled one; never in the per-prompt block,
-// which sits at tests/render.test.js's cap.
+// stage entry (gateReportRule) beside the report path for a stage the
+// session runs; a controlled stage's brain does not carry it; never in the
+// per-prompt block, which sits at tests/render.test.js's cap.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
