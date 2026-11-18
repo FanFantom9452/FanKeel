@@ -70,7 +70,7 @@ test('one snap appends one JSON line holding every field', async () => {
     assert.equal(rec.uptimeS, 3600);
     assert.equal(rec.cpu, 30);
     assert.deepEqual(rec.mem, { free: 6 * 1024 * MIB, total: 16 * 1024 * MIB, pct: 62.5 });
-    assert.deepEqual(rec.top[0], { pid: 30, ppid: 1, name: 'proc30', cpu: 30, mem: 30 * MIB, started: AT - 60000, cmd: 'proc30' });
+    assert.deepEqual(rec.top[0], { pid: 30, ppid: 1, name: 'proc30', cpu: 30, mem: 30 * MIB, started: AT - 60000, cmd: 'proc30', parent: { name: 'proc1', cmd: 'proc1' } });
     assert.deepEqual(rec.top.map((x) => x.pid), [30, 29, 28, 27, 26, 25, 24, 23, 22, 21]);
     assert.equal(rec.gitMs, 120);
     assert.equal(rec.gitTimeout, false);
