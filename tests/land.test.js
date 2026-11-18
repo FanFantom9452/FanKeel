@@ -45,6 +45,11 @@ function edit(wt, text) {
 
 const merge = (dir) => land.main(['merge', '--session', A, '--root', dir]);
 const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
+// suite-10: land.js clean lists, as `left <pid> ...`, every node process whose command
+// line names the plugin root (scripts/land.js procLines) — and under
+// `suite.js --tree <a copy>` that is the suite.js running this file. No test here
+// starts such a process, so the clean lines are compared without those.
+const own = (text) => text.split('\n').filter((l) => !/^left \d+ /.test(l)).join('\n');
 
 const landlog = require('../lib/landlog.js');
 const registry = require('../lib/registry.js');
@@ -108,7 +113,7 @@ test('clean after a merge removes the worktree and deletes the branch @slow', ()
     assert.equal(merge(dir).code, 0);
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(res.text, 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
     assert.equal(fs.existsSync(wt), false);
     assert.equal(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), '');
 });
@@ -120,7 +125,7 @@ test('clean appends the sweep lines after a successful clean @slow', () => {
     git(dir, 'branch', 'worktree-agent-spent');
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(res.text, 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\nswept 1 spent agent branch(es): worktree-agent-spent');
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\nswept 1 spent agent branch(es): worktree-agent-spent');
 });
 
 test('clean before a merge keeps the branch: git branch -d refuses, said as git said it, never -D', () => {
@@ -214,7 +219,7 @@ test('handed over, merged and green on main, clean removes both and says where t
     away(dir);
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    const lines = res.text.split('\n');
+    const lines = own(res.text).split('\n');
     assert.equal(lines[0], 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
     assert.match(lines[1], new RegExp('^proved: fk/aaaaaaaa ' + tip.slice(0, 8) + ' is in (main|master) at ' + m8
         + ', suite green at ' + m8 + '; look back: git log ' + m8 + '\\^1\\.\\.' + m8 + '\\^2$'));
@@ -249,10 +254,24 @@ test('clean removes the task\'s scratch directory and keeps its reports', () => 
     fs.writeFileSync(path.join(scratch, '..', 'survey.md'), 'report');
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(res.text, 'no worktree — nothing to clean\nremoved scratch ' + scratch + ' (1 files)');
+    assert.equal(own(res.text), 'no worktree — nothing to clean\nremoved scratch ' + scratch + ' (1 files)');
     assert.equal(fs.existsSync(scratch), false);
     assert.equal(fs.existsSync(path.join(scratch, '..', 'survey.md')), true);
-    assert.equal(clean(dir).text, 'no worktree — nothing to clean');
+    assert.equal(own(clean(dir).text), 'no worktree — nothing to clean');
+});
+
+test('a node process naming the plugin root is listed as left and leaves the clean lines as they were @slow', (t) => {
+    const plugin = path.join(__dirname, '..');
+    const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', plugin], { stdio: 'ignore', windowsHide: true });
+    t.after(() => { try { child.kill(); } catch (e) { /* already gone */ } });
+    const { dir, wt } = started();
+    edit(wt, 'one\ntwo\nTHREE\n');
+    assert.equal(merge(dir).code, 0);
+    const res = clean(dir);
+    assert.equal(res.code, 0, res.text);
+    assert.ok(res.text.split('\n').some((l) => l.startsWith('left ' + child.pid + ' ')), res.text);
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
+    assert.ok(fs.existsSync(wt) === false);
 });
 
 // docs/99-archive/2026-11-14-land-log-design.md §1-2.
