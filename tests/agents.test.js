@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---/;
-const NAMES = ['fankeel-reader', 'fankeel-judge', 'fankeel-reviewer', 'fankeel-verifier', 'fankeel-fixer', 'fankeel-brain', 'fankeel-render-reviewer', 'fankeel-mockup', 'fankeel-slimmer', 'fankeel-init-scout', 'fankeel-writer', 'fankeel-implementer', 'fankeel-mutator', 'fankeel-mover', 'fankeel-retro', 'fankeel-researcher', 'fankeel-planner'];
+const NAMES = ['fankeel-reader', 'fankeel-judge', 'fankeel-reviewer', 'fankeel-verifier', 'fankeel-fixer', 'fankeel-brain', 'fankeel-render-reviewer', 'fankeel-mockup', 'fankeel-slimmer', 'fankeel-init-scout', 'fankeel-writer', 'fankeel-implementer', 'fankeel-mutator', 'fankeel-mover', 'fankeel-retro', 'fankeel-researcher', 'fankeel-planner', 'fankeel-todo-writer'];
 
 // `fankeel-verifier` is the one named exception: it writes evidence rows to a
 // file for the Workflow join, and `Write` is what that takes. It is not less
@@ -279,6 +279,7 @@ const EFFORT = {
     'fankeel-brain': 'medium', 'fankeel-mockup': 'high', 'fankeel-slimmer': 'low', 'fankeel-init-scout': 'medium',
     'fankeel-writer': 'medium', 'fankeel-implementer': 'medium',
     'fankeel-mutator': 'low', 'fankeel-mover': 'low', 'fankeel-retro': 'medium', 'fankeel-researcher': 'medium', 'fankeel-planner': 'medium',
+    'fankeel-todo-writer': 'low',
 };
 test('every agent names its effort, and none of them is max', () => {
     for (const name of NAMES) {
@@ -658,4 +659,17 @@ test('the researcher carries its five-point contract', () => {
     assert.match(body, /`official`.*`primary`.*`secondary`/);
     assert.match(body, /### Patterns.*### Conflicts.*### Borrow.*### Gaps/);
     assert.match(body, /return only the conclusion and the file's path/i);
+});
+
+// docs/90-agent/todo/todo-10.md: a problem met mid-stage is filed the moment
+// it is met; task.js stage refuses a found: item with no id (foundGaps).
+test('fankeel-todo-writer checks for a duplicate, files with todo.js new, and returns one line', () => {
+    const file = path.join(ROOT, 'agents', 'fankeel-todo-writer.md');
+    const f = front(file);
+    assert.equal(f.tools, '[Read, Grep, Glob, Bash]');
+    assert.equal(f.model, 'sonnet');
+    const flat = fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
+    assert.match(flat, /node <plugin>\/scripts\/todo\.js list --root <root>/);
+    assert.match(flat, /node <plugin>\/scripts\/todo\.js new --root <root>/);
+    for (const word of ['`filed: <id>`', '`dup: <id>`', '`refused: <why>`', '`found:`', '`foundGaps`']) assert.ok(flat.includes(word), word);
 });
