@@ -106,6 +106,14 @@ describe('Now — KPI 四磚', () => {
     const k = block(draw([S({ account: 'k1' })], { quota: QUOTA }).container, 'now-kpi').textContent;
     for (const t of ['剩 62%', '約 17:40 用完', '18:00 重設', '剩 35%', '約週四 22:00 用完', '週六 09:00 重設']) expect(k).toContain(t);
   });
+  it('5h and 7d tiles take the desktop tone: 62% left is ok, 35% warn, 15% and 10% bad', () => {
+    const tones = (c: HTMLElement) => ['5h 額度', '7d 額度'].map((l) => block(c, 'now-kpi').querySelector(`[aria-label="${l}"]`)!.getAttribute('data-tone'));
+    const a = draw([S({ account: 'k1' })], { quota: QUOTA });
+    expect(tones(a.container)).toEqual(['ok', 'warn']);
+    a.unmount();
+    const low = { accounts: [{ ...QUOTA.accounts[0], windows: [{ end: at(18, 18), steps: [{ from: at(18, 13), to: NOW, v: 85 }] }], forecast: { pct: 90, resets: at(21, 9), out: at(19, 22) } }] };
+    expect(tones(draw([S({ account: 'k1' })], { quota: low }).container)).toEqual(['bad', 'bad']);
+  });
   it("今日落地 is today's count, its cost per landing and yesterday's", () => {
     const series = { days: ['2026-11-17', '2026-11-18'], landed: [5, 3], usd: [40, 28.2], sessions: [9, 6] };
     expect(block(draw([], { series }).container, 'now-kpi').textContent).toMatch(/3 件.*每件 \$9\.40.*昨天 5 件/);

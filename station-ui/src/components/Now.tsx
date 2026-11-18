@@ -8,10 +8,10 @@ import { KpiTile, ToolCard } from '@/components/Dash';
 import { heldKey, useHeld } from '@/components/GateDrawer';
 import { Button } from '@/components/ui/button';
 import { postForm } from '@/lib/fetch';
-import { clock, costOf, dur, lastOf, ms, places, usdText } from '@/lib/live';
+import { clock, costOf, lastOf, ms, places, usdText } from '@/lib/live';
+import { dur, median, toneOf } from '@/lib/format';
 import type { LiveSession } from '@/lib/live';
 import { isWaiting } from '@/lib/model.js';
-import { median } from '@/lib/sessions';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 
@@ -38,7 +38,6 @@ export const nameOf = (s: NowSession) => s.task || s.id.slice(0, 8);
 export const when = (t: number, now: number) =>
   (new Date(t).toDateString() === new Date(now).toDateString() ? '今天 ' : '週' + WD[new Date(t).getDay()] + ' ') + clock(t);
 const pctText = (n: number) => Math.round(n) + '%';
-const toneOf = (left: number | null): 'ok' | 'warn' | 'bad' | undefined => (left === null ? undefined : left < 20 ? 'bad' : left < 50 ? 'warn' : 'ok');
 const line = (...xs: (string | false | null)[]) => xs.filter(Boolean).join(' · ') || undefined;
 
 /** 卡在你身上：關卡（等最久的在前）→ 兩個以上在跑的 session 宣告同一個檔 → 停了沒收（併成一列）。held 裡的關卡剛送出，先不列。 */
