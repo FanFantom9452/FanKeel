@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { HOLD_MS } from '@/lib/answer.js';
 import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, codeIn, deviceName, durOf, kilo, leftOf, leftWords, paceOf, sayRefusal, tabOf } from './Mobile';
+import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, tabOf } from './Mobile';
 
 // K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
 vi.mock('@/components/MobileMedia', async () => {
@@ -1012,5 +1012,86 @@ describe('Mobile — dark radios', () => {
   it('sets color-scheme dark on the phone and sheet under .dark so radios keep the conventional look', () => {
     expect(css).toMatch(/:root\.dark :is\(\.m-phone, \.m-sheet\)\s*\{[^}]*color-scheme: dark/);
     expect(css).toMatch(/\.sd-opt \{[^}]*min-block-size: 44px/);
+  });
+});
+
+// 現在頁（mockup.html screen-phone）讀的 station-data：兩個在跑的任務都在 design，舊的那個走完 design 用了 8 分，
+// 所以 design 的中位是 8 分；發版在本站 14 分（逾時），設計 3 分。帳號 1 是使用中的，帳號 2 的 5h 窗已重設。
+const H = 3600e3;
+const M = 60e3;
+const STN = {
+  nonce: 'n0',
+  series: { days: ['2026-11-17', '2026-11-18'], landed: [5, 3], usd: [40, 28.2], sessions: [9, 7] },
+  quota: { accounts: [
+    { key: '4 12:00', windows: [{ end: T0 + 2 * H, steps: [{ v: 20 }, { v: 38 }] }], forecast: { at: T0, pct: 65, out: T0 + 30 * H }, out5: T0 + 3 * H },
+    { key: '5 03:00', windows: [{ end: T0 - H, steps: [{ v: 90 }] }], forecast: { at: T0 - H, pct: 29, out: null }, out5: null },
+  ] },
+  sessions: [
+    { id: GATE.id, state: 'live', task: '設計', project: 'fankeel', stage: 'design', route: ['survey', 'design', 'plan'], usd: 3, agentUsd: 0.42, account: '4 12:00', updated: T0, claims: ['lib/station.js'],
+      stages: [{ stage: 'survey', from: T0 - 50 * M, to: T0 - 40 * M }, { stage: 'design', from: T0 - 3 * M, to: T0 }] },
+    { id: '529b3329', state: 'live', task: '發版', project: 'fankeel-dist', stage: 'design', route: ['design', 'build'], usd: 1, agentUsd: 0, account: '5 03:00', updated: T0 - H, claims: ['lib/station.js'],
+      stages: [{ stage: 'design', from: T0 - 14 * M, to: T0 }] },
+    { id: 'c0', state: 'ended', task: '舊的', stage: 'land', route: ['design', 'land'], stages: [{ stage: 'design', from: T0 - 10 * H, to: T0 - 10 * H + 8 * M }] },
+    { id: 'd0', state: 'stale', task: '停了', stage: 'build', route: ['build'], updated: T0 - 3 * H, stages: [] },
+  ],
+} as unknown as StationData;
+
+describe('Mobile 現在 — data from station-data', () => {
+  it('stage medians count finished stages only; progress puts the overdue task first', () => {
+    expect(stageMedians(STN.sessions as never)).toEqual({ survey: 10 * M, design: 8 * M });
+    const rows = progressOf(STN, T0);
+    expect(rows.map((r) => [r.task, r.stage, r.spent, r.median, r.over])).toEqual([['發版', 'design', 14 * M, 8 * M, true], ['設計', 'design', 3 * M, 8 * M, false]]);
+    expect(rows[1].usd).toBeCloseTo(3.42);
+    expect(progressOf(null, T0)).toEqual([]);
+  });
+  it('quota left: the account in use first, a 5h window past its end reads full, 7d from the forecast', () => {
+    expect(quotaLeft(STN, T0).map((a) => [a.name, a.inUse, a.left5, a.left7, a.out5, a.out7])).toEqual([
+      ['帳號 1', true, 62, 35, T0 + 3 * H, T0 + 30 * H],
+      ['帳號 2', false, 100, 71, null, null],
+    ]);
+    expect(quotaLeft(null, T0)).toEqual([]);
+  });
+  it('kpis: gates and the oldest wait, stopped sessions, the account in use, today landed and per landing', () => {
+    const k = kpisOf(STN, [GATE], T0);
+    expect([k.gates, k.oldest, k.stopped, k.quota?.left5, k.landed, k.spark]).toEqual([1, 4 * M, 1, 62, 3, [5, 3]]);
+    expect(k.each).toBeCloseTo(9.4);
+    expect(kpisOf(null, [], T0)).toEqual({ gates: 0, oldest: null, stopped: 0, quota: null, landed: null, each: null, spark: [] });
+  });
+  it('clashes are files two live sessions claim; out words say the time, the weekday when not today, or that it lasts', () => {
+    expect(clashesOf(STN)).toEqual([{ file: 'lib/station.js', tasks: ['設計', '發版'] }]);
+    const noon = new Date(2026, 10, 18, 12, 0).getTime();
+    expect([outWords(noon + 3 * H, noon), outWords(new Date(2026, 10, 19, 22, 0).getTime(), noon), outWords(null, noon)]).toEqual(['約 15:00 用完', '約 週四 22:00 用完', '重設前用不完']);
+  });
+  it('stopSession posts session and nonce; a 409 says why, a 403 says to reload', async () => {
+    const hits = stub({ '/station/stop': text(JSON.stringify({ ok: false, reason: 'session already stopped' }), 409) });
+    expect(await stopSession('s1', 'n0')).toEqual({ ok: false, why: '停不了：session already stopped' });
+    const body = new URLSearchParams(hits[0].init!.body as string);
+    expect([body.get('session'), body.get('nonce')]).toEqual(['s1', 'n0']);
+    stub({ '/station/stop': text('bad nonce', 403) });
+    expect(await stopSession('s1', undefined)).toEqual({ ok: false, why: '測站不收這一頁的要求（403）：重新整理再按一次。' });
+    stub({ '/station/stop': json({ ok: true }) });
+    expect(await stopSession('s1', 'n0')).toEqual({ ok: true });
+  });
+  it('停止 asks once more, posts /station/stop for the picked session with the page nonce, and tells a refusal', async () => {
+    let code = 409;
+    const hits = stub({
+      '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE),
+      '/station/stop': () => (code === 200 ? json({ ok: true })() : text(JSON.stringify({ ok: false, reason: 'session already stopped' }), code)()),
+    });
+    window.location.hash = '#/progress';
+    mount(() => {}, { sessions: [], nonce: 'n0nce' });
+    const stop = () => document.querySelector('[data-block="m-stop"]') as HTMLElement;
+    fireEvent.click(await screen.findByRole('button', { name: '停止這個 session' }));
+    expect(hits.some((h) => h.url === '/station/stop')).toBe(false);
+    fireEvent.click(within(stop()).getByRole('button', { name: '確定停止' }));
+    expect((await within(stop()).findByRole('alert')).textContent).toBe('停不了：session already stopped');
+    const body = new URLSearchParams(hits.find((h) => h.url === '/station/stop')!.init!.body as string);
+    expect([body.get('session'), body.get('nonce')]).toEqual([GATE.id, 'n0nce']);
+    code = 200;
+    fireEvent.click(within(stop()).getByRole('button', { name: '停止這個 session' }));
+    fireEvent.click(within(stop()).getByRole('button', { name: '確定停止' }));
+    await act(async () => {});
+    expect(within(stop()).queryByRole('alert')).toBeNull();
+    expect(within(stop()).getByRole('button', { name: '停止這個 session' })).toBeTruthy();
   });
 });

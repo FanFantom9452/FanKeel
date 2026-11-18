@@ -4,7 +4,7 @@
 // 開 /m 時才補上撞檔、下一步、model、花費與版本。回答走 answer.js 的 sendHeld。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Bot, Check, ChevronRight, CircleAlert, CircleCheck, CirclePause, FileText, Flag, House, Moon, QrCode, Smartphone, SquareTerminal, Sun, X } from 'lucide-react';
+import { Bot, Check, ChevronRight, CircleAlert, CircleCheck, CircleStop, CirclePause, FileText, Flag, House, Moon, QrCode, Smartphone, SquareTerminal, Sun, X } from 'lucide-react';
 import { Composer, ScanQr } from '@/components/MobileMedia';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -13,7 +13,7 @@ import { getJson, postForm } from '@/lib/fetch';
 import { codeIn } from '@/lib/scan';
 import overviewFields from '../../../lib/overview-fields.json';
 import { clock } from '@/lib/live';
-import { usd } from '@/lib/model.js';
+import { isWaiting, stoppedOf, usd } from '@/lib/model.js';
 import type { Load } from '@/lib/poll.js';
 import type { StationData } from '@/lib/route';
 import './Mobile.css';
@@ -309,6 +309,119 @@ export function sayRefusal(status: number, why: string) {
   return status === 0 ? '送不到 station serve：確認電腦醒著，再送一次。' : (SAY[why] ?? '測站沒收下（' + status + '）：' + why);
 }
 
+/** 現在頁（mockup.html screen-phone）讀 station-data 的部分：各站中位、進度列、各帳號剩多少、KPI 磚、撞檔。手機沒配對時 data 是 null。 */
+type Stage = { stage: string; from: number; to: number };
+type Live = {
+  id: string; task?: string | null; project?: string | null; stage?: string | null; route?: string[] | null; state?: string; updated?: string | number | null;
+  usd?: number; agentUsd?: number; account?: string | null; claims?: string[]; stages?: Stage[] | null; gateAt?: number | null;
+};
+type QAcc = { key: string; windows?: { end: number; steps?: { v: number }[] }[]; forecast?: { at?: number; pct: number | null; out: number | null } | null; out5?: number | null };
+type Series = { days: string[]; landed: number[]; usd: number[]; sessions: number[] };
+export type Progress = { id: string; task: string; project: string; stage: string; route: string[]; spent: number | null; median: number | null; over: boolean; usd: number; wait: boolean };
+export type Left = { key: string; name: string; inUse: boolean; left5: number | null; left7: number | null; out5: number | null; out7: number | null };
+export type Kpis = { gates: number; oldest: number | null; stopped: number; quota: Left | null; landed: number | null; each: number | null; spark: number[] };
+const livesOf = (data: StationData | null) => (data?.sessions ?? []) as unknown as Live[];
+const msAt = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
+const mid = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+const remain = (used: number | null | undefined) => (typeof used === 'number' ? Math.max(0, Math.round(100 - used)) : null);
+/** 各站中位（ms）：每個 session 走完的站；在跑的 session 最後一筆、正是它目前那一站的不算。 */
+export function stageMedians(lives: Live[]): Record<string, number> {
+  const by: Record<string, number[]> = {};
+  for (const s of lives) {
+    const list = Array.isArray(s.stages) ? s.stages : [];
+    list.forEach((w, i) => {
+      const open = s.state === 'live' && i === list.length - 1 && w.stage === s.stage;
+      if (open || !Number.isFinite(w.from) || !Number.isFinite(w.to) || w.to < w.from) return;
+      (by[w.stage] ??= []).push(w.to - w.from);
+    });
+  }
+  return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, mid(xs)]));
+}
+/** 進度卡：在跑或等你的任務一列；本站耗時超過該站中位的是 over，排最上面（超出越多越上面），其餘照本站耗時長到短。 */
+export function progressOf(data: StationData | null, now: number): Progress[] {
+  const lives = livesOf(data);
+  const med = stageMedians(lives);
+  const rows = lives.filter((s) => (s.state === 'live' || isWaiting(s)) && Array.isArray(s.route) && s.route.length > 0).map((s): Progress => {
+    const stage = s.stage || '';
+    const cur = [...(s.stages ?? [])].reverse().find((w) => w.stage === stage);
+    const spent = cur && Number.isFinite(cur.from) ? Math.max(0, now - cur.from) : null;
+    const median = med[stage] ?? null;
+    return { id: s.id, task: s.task || '', project: s.project || '', stage, route: s.route as string[], spent, median,
+      over: spent !== null && median !== null && spent > median, usd: (s.usd ?? 0) + (s.agentUsd ?? 0), wait: isWaiting(s) };
+  });
+  const ratio = (r: Progress) => (r.over ? r.spent! / r.median! : 0);
+  return rows.sort((a, b) => Number(b.over) - Number(a.over) || ratio(b) - ratio(a) || (b.spent ?? -1) - (a.spent ?? -1));
+}
+/** 各帳號 5h／7d 剩多少與照現在速度的用完時刻；使用中的是最近有動靜、在跑的 session 用的那個（sessions[].account），排第一。 */
+export function quotaLeft(data: StationData | null, now: number): Left[] {
+  const accs = (data?.quota as { accounts?: QAcc[] } | undefined)?.accounts ?? [];
+  const live = livesOf(data).filter((s) => s.state === 'live' && s.account).sort((a, b) => (msAt(b.updated) || 0) - (msAt(a.updated) || 0))[0];
+  return accs.map((a, i): Left => {
+    const w = (a.windows ?? []).at(-1);
+    const used5 = !w ? null : w.end <= now ? 0 : ((w.steps ?? []).at(-1)?.v ?? null);
+    return { key: a.key, name: '帳號 ' + (i + 1), inUse: a.key === live?.account, left5: remain(used5), left7: remain(a.forecast?.pct), out5: a.out5 ?? null, out7: a.forecast?.out ?? null };
+  }).sort((x, y) => Number(y.inUse) - Number(x.inUse));
+}
+/** 首屏四塊磚：等你（最久等多久、另有幾個停了）、使用中帳號的 5h／7d、今日落地與每件花費（series 的最後一天）。 */
+export function kpisOf(data: StationData | null, gates: MGate[], now: number): Kpis {
+  const series = data?.series as Series | undefined;
+  const n = series && series.days.length ? series.days.length - 1 : -1;
+  const landed = n >= 0 ? series!.landed[n] : null;
+  const spent = n >= 0 ? series!.usd[n] : null;
+  return {
+    gates: gates.length,
+    oldest: gates.length ? now - Math.min(...gates.map((g) => g.since)) : null,
+    stopped: data ? stoppedOf(data.sessions, now).count : 0,
+    quota: quotaLeft(data, now)[0] ?? null,
+    landed, each: landed && spent !== null ? spent / landed : null,
+    spark: series ? series.landed : [],
+  };
+}
+/** 撞檔：兩個以上在跑的 session 認領的檔，跟著是誰在改。 */
+export function clashesOf(data: StationData | null): { file: string; tasks: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const s of livesOf(data)) if (s.state === 'live') for (const f of s.claims ?? []) by.set(f, [...(by.get(f) ?? []), s.task || s.id.slice(0, 8)]);
+  return [...by].filter(([, t]) => t.length > 1).map(([file, tasks]) => ({ file, tasks }));
+}
+const WEEK = '日一二三四五六';
+/** 用完時刻：今天寫 HH:MM，不是今天加週幾；null 是照現在速度重設前用不完。 */
+export const outWords = (at: number | null, now: number) =>
+  at === null ? '重設前用不完' : '約 ' + (new Date(at).toDateString() === new Date(now).toDateString() ? '' : '週' + WEEK[new Date(at).getDay()] + ' ') + clock(at) + ' 用完';
+/** POST /station/stop（N 組）：200 是停了；409 帶 reason 說為什麼停不了；403 是這一頁的 nonce 不對。 */
+export async function stopSession(id: string, nonce: string | undefined): Promise<{ ok: true } | { ok: false; why: string }> {
+  const r = await postForm('/station/stop', { session: id, nonce: nonce ?? '' });
+  if (r.ok) return { ok: true };
+  if (r.status === 403) return { ok: false, why: '測站不收這一頁的要求（403）：重新整理再按一次。' };
+  let reason = r.why;
+  try { reason = (JSON.parse(r.why) as { reason?: string }).reason ?? r.why; } catch { /* 純文字的回應照原樣 */ }
+  return { ok: false, why: r.status === 409 ? '停不了：' + reason : sayRefusal(r.status, r.why) };
+}
+
+/** 停止這個 session：按一次問「確定停止」，第二次才送；停不了的原因寫在下面。 */
+function Stop({ row, nonce, onStopped }: { row: MRow; nonce?: string; onStopped(): void }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  useEffect(() => { setAsk(false); setWhy(null); }, [row.id]);
+  const go = async () => {
+    setBusy(true);
+    const r = await stopSession(row.id, nonce);
+    setBusy(false);
+    setAsk(false);
+    if (r.ok) { setWhy(null); onStopped(); } else setWhy(r.why);
+  };
+  return (
+    <section data-block="m-stop" className="m-sec" aria-label="停止 session">
+      {ask
+        ? <div className="m-sheet-acts"><span className="m-hold" dir="auto">停掉「{row.task || row.id.slice(0, 8)}」？</span>
+            <Button variant="outline" className="m-btn" data-action="stop-cancel" onClick={() => setAsk(false)}>取消</Button>
+            <Button variant="destructive" className="m-btn" data-action="stop" disabled={busy} onClick={() => void go()}>確定停止</Button></div>
+        : <Button variant="outline" className="m-btn" data-action="stop-ask" onClick={() => setAsk(true)}><CircleStop aria-hidden="true" />停止這個 session</Button>}
+      {why && <p className="m-field-err" role="alert">{why}</p>}
+    </section>
+  );
+}
+
 function Meter({ label, title, pct, mark, value, paint }: { label: string; title: string; pct: number; mark: number | null; value: string; paint: string }) {
   return <div className="m-meter" data-paint={paint} title={title}><span>{label}</span>
     <span className="m-meter-bar" role="img" aria-label={title}><span className="m-meter-fill" style={{ inlineSize: clamp(pct) }} />{mark !== null && <span className="m-meter-mark" style={{ insetInlineStart: clamp(mark) }} />}</span>
@@ -560,6 +673,7 @@ export function Mobile({ data, now, reload }: { data: StationData | null; load: 
               {said?.id === sel.id && <p className="m-field-err m-say-err" role="alert">{said.why}</p>}
             </section>
           )}
+          {tab === 'home' && sel && <Stop row={sel} nonce={data?.nonce} onStopped={() => { list.retry(); reload(); }} />}
           {tab === 'home' && <Sessions poll={list} rows={rows} selected={selected} now={now} onPick={setPicked} />}
           {tab === 'rc' && <><RcList poll={list} /><Pair auto={null} onPaired={paired} /></>}
           {tab === 'done' && <DoneList poll={list} />}
