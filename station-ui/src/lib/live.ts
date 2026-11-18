@@ -11,8 +11,6 @@ export type LiveSession = Session & {
 };
 export type Place = 'done' | 'cur' | 'gate' | 'todo';
 export type Entry<T> = { row: T } | { fold: T[] };
-// 還在用 live.ts 的 dur 的頁面（Now.tsx）切到 '@/lib/format' 之前，這行讓它照常編譯。
-export { dur } from '@/lib/format';
 const two = (n: number) => String(n).padStart(2, '0');
 export const ms = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN);
 export const lastOf = (s: LiveSession): number => Math.max(...[ms(s.updated), ms(s.started)].map((t) => (Number.isFinite(t) ? t : 0)));

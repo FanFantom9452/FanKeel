@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { accounts, clock, costOf, dur, entries, idOf, lastOf, pageOf, places, stamp, usdText, whyOf } from './live';
+import { accounts, clock, costOf, entries, idOf, lastOf, pageOf, places, stamp, usdText, whyOf } from './live';
 import * as live from './live';
-import { dur as sharedDur } from './format';
 import type { LiveSession } from './live';
 const NOW = new Date(2026, 10, 17, 10, 0).getTime();
 const S = (o: Partial<LiveSession>): LiveSession => ({ id: 'aaaaaaaa-1', root: 'r', state: 'live', task: 't', updated: NOW, ...o });
 describe('live', () => {
-  it('dur is the shared one from format.ts, kept here until every page imports it from there', () => {
-    expect(dur).toBe(sharedDur);
-  });
   it('the dead exports left over from the rework are gone', () => {
     for (const name of ['groupsOf', 'ago', 'byLast', 'byGate', 'acctNames', 'agentsOf', 'unregOf', 'interceptsOf']) expect(live).not.toHaveProperty(name);
   });

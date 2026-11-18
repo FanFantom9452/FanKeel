@@ -3,8 +3,6 @@
 // 逐欄加總：舊頁把物件當數字加，token 一直是「—」（.fankeel/build/task-20261116T163417/mockups.md）。
 import { dayOf } from '@/lib/model.js';
 import { dur, median } from '@/lib/format';
-// 還在用 sessions.ts 的 median 的頁面（Now.tsx）切到 '@/lib/format' 之前，這行讓它照常編譯。
-export { median };
 
 export type Day = { day: string | null; usd: number | null; tokens?: number | Record<string, number | null> | null };
 export type Sess = {

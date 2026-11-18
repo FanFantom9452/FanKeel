@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as sessions from './sessions';
-import { median as sharedMedian } from './format';
-import { FRESH, NEED_WORD, compareOf, itemsOf, kpisOf, median, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
+import { median } from '@/lib/format';
+import { FRESH, NEED_WORD, compareOf, itemsOf, kpisOf, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
 import type { Sess } from './sessions';
 
 const NOW = new Date(2026, 10, 17, 12, 0, 0).getTime();
@@ -107,7 +107,6 @@ describe('sessions page parts', () => {
   it('staleOf puts the longest stopped first; median and since read plainly', () => {
     expect(staleOf([mk(1, { state: 'stale' }), mk(5, { state: 'stale' }), mk(2)]).map((s) => s.id)).toEqual(['id5', 'id1']);
     expect([median([]), median([3, 1, 2]), median([4, 1])]).toEqual([null, 2, 2.5]);
-    expect(median).toBe(sharedMedian);
     expect(sessions).not.toHaveProperty('dur');
     expect([30e3, 5 * 6e4, 15 * 36e5, 3 * DAY, -1].map(since)).toEqual(['1 分', '5 分', '15 小時', '3 天', null]);
   });
