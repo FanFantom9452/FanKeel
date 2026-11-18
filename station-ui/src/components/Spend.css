@@ -116,6 +116,8 @@
 .sp-row:not(:has(> .sp-meta)):not(:has(.sp-meter)) { grid-template-columns: minmax(0, 1fr) 4rem 5.5rem; }
 .sp-row-t { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-row-t a, .sp-back { display: inline-flex; align-items: center; min-block-size: 24px; text-decoration: underline; text-underline-offset: 4px; }
+/* A flex box cannot show text-overflow, so the row link is a block that clips its own text; the full name rides in its title. */
+.sp-row-t a { display: block; align-content: center; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-row-t a:active, .sp-back:active { color: var(--sd-muted-ink); }
 .sp-row-t code { font-size: 12px; }
 .sp-rest-line { margin: 0; padding-block-start: 8px; }

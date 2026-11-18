@@ -384,7 +384,7 @@ function Overview({ data, now, rows, acc, facts, r, kpi, filters }: { data: Stat
       <div className="sp-cards">
         <div className="sp-pane" data-pane="quota" hidden={off('quota')}><QuotaCard rows={rows} active={active} now={now} /></div>
         <div className="sp-pane" data-pane="top" hidden={off('top')}><RowsCard title="最貴的任務" block="spend-top" more={hrefOf('sessions') + '?sort=cost'} unit="個" total={kpi.total} empty="這段期間沒有花到錢的任務。換一段區間，或把帳號切回「全部帳號」。"
-          list={topOf(mine, 'task').map((x) => ({ key: x.key, usd: x.usd, meta: x.project || '—', name: <a href={hrefOf('sessions') + '?task=' + encodeURIComponent(x.name)} data-action="open-task" dir="auto">{x.name}</a> }))} /></div>
+          list={topOf(mine, 'task').map((x) => ({ key: x.key, usd: x.usd, meta: x.project || '—', name: <a href={hrefOf('sessions') + '?task=' + encodeURIComponent(x.name)} data-action="open-task" dir="auto" title={x.name}>{x.name}</a> }))} /></div>
         <div className="sp-pane" data-pane="types" hidden={off('types')}><RowsCard title="依 agent 類型" block="spend-types" more={detailAt('types')} unit="種" total={kpi.total} empty="這段期間主 session 與 agent 都沒有花費。"
           list={typesOf(mine).map((x) => ({ key: x.type, usd: x.usd, name: <code dir="auto">{x.type}</code> }))} /></div>
         <div className="sp-pane" data-pane="kinds" hidden={off('kinds')}><RowsCard title="錢花在哪種用量" block="spend-kinds" more={detailAt('kinds')} unit="種" total={k.U} empty="這段期間沒有用量。"

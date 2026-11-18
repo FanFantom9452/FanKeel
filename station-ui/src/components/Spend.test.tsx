@@ -259,6 +259,11 @@ describe('Spend — overview (F6: 頁頂 KPI 與額度表顯示)', () => {
     expect([card('spend-top'), card('spend-types'), card('spend-kinds')]).toEqual([[4, '其餘 3 個 · $6.34', '28.78'], [4, '其餘 3 種 · $6.34', '28.78'], [1, undefined, '28.78']]);
     expect(block(container, 'spend-top').querySelector('[data-action="open-task"]')?.getAttribute('href')).toBe('#/sessions?task=' + encodeURIComponent('任務0'));
   });
+  it('a top-list task name too long for its row keeps the whole name in its title', () => {
+    const { container } = draw({ route: home });
+    const a = block(container, 'spend-top').querySelector('[data-action="open-task"]');
+    expect([a?.textContent, a?.getAttribute('title')]).toEqual(['甲任務', '甲任務']);
+  });
   it('with every account lasting to its reset the banner says nothing is waiting', () => {
     const calm = { ...LIVE, quota: { accounts: [acc2] } } as unknown as StationData;
     expect(block(draw({ data: calm, route: home }).container, 'spend-head').textContent).toContain('沒有要你處理的：每個帳號照現在的速度都撐得到重設。');
@@ -354,5 +359,8 @@ describe('Spend — styles', () => {
   it('a card row and the back link are 44px under a coarse pointer too', () => {
     const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('\n')[0];
     for (const sel of ['.sp-row-t a', '.sp-back']) expect(coarse.slice(0, coarse.indexOf('}'))).toContain(sel);
+  });
+  it('a card row link clips with an ellipsis, not a hard cut', () => {
+    expect(css).toMatch(/\.sp-row-t a \{ display: block;[^}]*overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/);
   });
 });
