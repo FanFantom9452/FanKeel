@@ -23,7 +23,7 @@ const util = require('node:util');
 const { stageGate } = require('../lib/stagegate.js');
 const { readObject } = require('../lib/json.js');
 const registry = require('../lib/registry.js');
-const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, readGate, withCheckout, markFiles, scratchDir } = require('../lib/handoff.js');
+const { answerPath, awaitHandoff, newestCommit, launched, waiterOf, handedBack, wokenAndStopped, workflowOf, fanoutOf, readGate, withCheckout, markFiles, scratchDir } = require('../lib/handoff.js');
 const { newestPlan } = require('../lib/render.js');
 const { transcriptOf } = require('../lib/detail.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
@@ -41,6 +41,42 @@ const AWAIT_SCRIPT = path.join(__dirname, 'await.js').replace(/\\/g, '/');
 // cache again — bae6cf91 had ten agents do it, up to 2.7 times over — so past
 // this a fresh dispatch with the handoff path is the cheaper resume.
 const FRESH_AFTER_MS = 5 * 60 * 1000;
+
+// cache-3 (task-20261118T155556 design): a report carrying `fanout: <file>`
+// hands its controller the agents it would otherwise wait on itself, each
+// woken past the cache. Every item's agent writes its result to
+// `fanout-result-<stage>-<n>-<k>.md` (k from 1, in item order) in the task's
+// scratch — the one directory lib/guard.js lets a read-only agent's Bash
+// write into — so both ways of resuming carry paths and nothing else.
+function fanoutItems(file) {
+    try {
+        const items = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return Array.isArray(items) ? items : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function fanoutResults(scratch, file, count) {
+    const stem = path.basename(file).replace(/^fanout-/, '').replace(/\.json$/, '');
+    const dir = scratch || path.dirname(file);
+    return Array.from({ length: count }, (_, i) => path.join(dir, 'fanout-result-' + stem + '-' + (i + 1) + '.md').replace(/\\/g, '/'));
+}
+
+const RESULT_SAID = (file) => '\n\nWrite your whole result to ' + file + ' (Write, or a Bash heredoc if you have no Write tool) and return only that path.';
+
+// One ready Agent call per item, its prompt ending in where the result goes,
+// so the controller reads no file and types nothing of its own to send them.
+function fanoutSaid(fan, o) {
+    const items = fanoutItems(fan);
+    if (!items.length) return 'fanout ' + fan + ' — it holds no items that parse: SendMessage agent ' + (o.agentId || '?') + ' that its fanout file could not be read, so it sends them itself.';
+    const results = fanoutResults(o.scratch, fan, items.length);
+    return 'fanout ' + fan + ' — send the ' + items.length + ' `agent` lines below as ' + items.length + ' Agent calls in one response, each line\'s JSON as that call\'s input exactly;'
+        + ' each agent writes its result to the file its prompt names and returns only that path.'
+        + items.map((it, i) => '\nagent ' + (i + 1) + '/' + items.length + ': ' + JSON.stringify({
+            description: String(it.label), subagent_type: it.agentType, model: it.model, prompt: String(it.prompt) + RESULT_SAID(results[i]),
+        })).join('');
+}
 
 // The flags in USAGE only. Null for anything else, which prints the usage line.
 function parseArgs(argv) {
@@ -113,7 +149,8 @@ function waitFor(opts, env) {
     // is the same case. The SendMessage that brings `Workflow returned:` back
     // re-marks the brain (hooks/brief.js), and an earlier gate's answer file
     // is older than both, so without the mark the same script went out twice.
-    if ((group !== undefined || workflowOf(handoff)) && mark && Number.isFinite(mark.at)) since = Math.max(since, mark.at);
+    // cache-3: a `fanout:` report is the same case — the brain is waiting on its items' results.
+    if ((group !== undefined || workflowOf(handoff) || fanoutOf(handoff)) && mark && Number.isFinite(mark.at)) since = Math.max(since, mark.at);
     const activity = own ? () => (fs.existsSync(own) ? agentFiles(dir) : []) : () => [];
     // `parked`: the agent's own stop (hooks/agent-end.js) came after its mark,
     // it launched background shells and every one has ended. Its last sign of
@@ -136,6 +173,8 @@ function waitFor(opts, env) {
         root, handoff, commit: own ? () => markFiles(root, data, mark, own, fallback).commit : commit, since, agentId, group, lap, kind, activity,
         idleMs: opts.idle * 1000, timeoutMs: opts.timeout * 1000, parkMs: opts.park * 1000, parked,
         stage: data.stage, session: opts.session, configDir: data.configDir || configDirOf(env),
+        // cache-3: where a fanout item's agent writes its result.
+        scratch: scratchDir(root, data, opts.session),
         waiting: () => (own ? launched(own) : []),
         // A hand-back counts only after the report was last written: an earlier turn's is not this one.
         handedBack: own ? () => {
@@ -147,7 +186,7 @@ function waitFor(opts, env) {
         // await-26: a hand-back after `after` (the wait's own start) with nothing newer written ends the wait as `returned`.
         returned: own ? (after) => handedBack(own, Math.max(since, after || 0)) || woken() : null,
         dir, marks: running,
-        workflow: () => Boolean(workflowOf(handoff)),
+        workflow: () => Boolean(workflowOf(handoff) || fanoutOf(handoff)),
         worktrees: () => (own ? launched(own) : []).map((id) => path.join(root, '.claude', 'worktrees', 'agent-' + id)).filter((p) => fs.existsSync(p)),
         // cache-2: the background shells the agent launched, for the `wake:` line.
         shells: () => (own && tasksDir && fs.existsSync(own) ? allShellsOf(own, tasksDir) : []),
@@ -198,6 +237,8 @@ function lineFor(state, o, commitFile) {
     if (state === 'handoff') {
         const script = workflowOf(o.handoff);
         if (script) return tag + 'workflow ' + script + ' — open it with `Workflow({ scriptPath: "' + script + '" })`, then SendMessage agent ' + (o.agentId || '?') + ' `Workflow returned:` and the result, exactly.';
+        const fan = fanoutOf(o.handoff);
+        if (fan) return tag + fanoutSaid(fan, o);
         return tag + 'handoff ' + o.handoff + ' — print this path and ask its gate as your rules say, unless you already asked it and the file has not changed since.';
     }
     if (state === 'commit') return tag + 'commit ' + commitFile + ' — run `node ' + COMMIT_SCRIPT + ' "' + commitFile + '"` from inside the repository its paths belong to and SendMessage the agent what it printed, exactly. After a `commit.js:` line, run await again with `--since "' + commitFile + '"` added.';
@@ -238,7 +279,7 @@ const PAGE_TAB = { survey: 'gate', design: 'gate', plan: 'gate', build: 'gate', 
 const PAGE_OPEN = ' Open its `page:` line below in a browser pane first, if you have one.';
 function pageLine(o) {
     const tab = PAGE_TAB[o.stage];
-    if (!tab || Number.isInteger(o.group) || workflowOf(o.handoff)) return Promise.resolve('');
+    if (!tab || Number.isInteger(o.group) || workflowOf(o.handoff) || fanoutOf(o.handoff)) return Promise.resolve('');
     const record = readServeRecord(o.configDir);
     // probe resolves false for no record or a url that is not a string, and
     // never rejects; a recorded url ends in `/` (scripts/station.js).
@@ -273,7 +314,7 @@ function gateOf(o) {
     return mine && mine.stage ? stageGate(o.root, mine, o.handoff).gate : readGate(o.handoff);
 }
 function questionsLine(o, settleMs = GATE_SETTLE_MS) {
-    if (Number.isInteger(o.group) || workflowOf(o.handoff)) return Promise.resolve('');
+    if (Number.isInteger(o.group) || workflowOf(o.handoff) || fanoutOf(o.handoff)) return Promise.resolve('');
     const first = gateOf(o);
     if (first && !first.invalid) return Promise.resolve(questionsSaid(first));
     return new Promise((resolve) => setTimeout(() => resolve(questionsSaid(gateOf(o))), settleMs));
@@ -349,22 +390,38 @@ function resumeVerdict(opts, env, now = Date.now()) {
     }
     if (last === null) return { text: 'send ' + id + ' — its transcript is not on disk, so how long it has idled is unknown: SendMessage it as your rules say.' };
     const idle = Math.max(0, Math.round((now - last) / 1000));
-    if (now - last < FRESH_AFTER_MS) return { text: 'send ' + id + ' — idle ' + idle + 's, inside the 5-minute cache: SendMessage it as your rules say.' };
     // cache-2: the mark is read before it is cleared, as waitFor reads it: a
     // group brain's report and prompt are its group's, and a close mark that
-    // carries a group is not one.
+    // carries a group is not one. markFiles only reads.
     const mark = registry.inflights(data).find((m) => m.agentId === id) || null;
     const { kind, group, handoff: report } = markFiles(root, data, mark, path.join(dir, 'subagents', 'agent-' + id + '.jsonl'));
+    const posix = (p) => String(p).replace(/\\/g, '/');
+    const scratch = scratchDir(root, data, opts.session);
+    // cache-3: a fanout hand-over — every item's agent wrote its result to a
+    // file, so either way of resuming carries the paths and nothing else. A
+    // workflow line in the same report wins, as it does in lineFor.
+    const fan = fs.existsSync(report) && !workflowOf(report) ? fanoutOf(report) : null;
+    const results = fan ? fanoutResults(scratch, fan, fanoutItems(fan).length) : [];
+    const missing = results.filter((f) => !fs.existsSync(f));
+    const gap = missing.length ? ' Not written: ' + missing.join(', ') + ' — its agent returned without writing it: add that agent\'s returned text after its path.' : '';
+    if (now - last < FRESH_AFTER_MS) {
+        if (fan) return { text: 'send ' + id + ' — idle ' + idle + 's, inside the 5-minute cache: SendMessage it `Fanout returned:` and these paths, one per line, exactly: ' + results.join(', ') + '.' + gap };
+        return { text: 'send ' + id + ' — idle ' + idle + 's, inside the 5-minute cache: SendMessage it as your rules say.' };
+    }
     const prompt = kind === 'close' ? data.stage + ' close' : group !== undefined ? data.stage + ' group ' + group : data.stage;
     registry.clearInflight(root, opts.session, id);
-    const posix = (p) => String(p).replace(/\\/g, '/');
     // A stalled agent (lineFor) has no gate answer and may have no report yet.
     const answer = answerPath(root, data, data.stage);
     const head = 'fresh ' + id + ' — idle ' + idle + 's, past the 5-minute cache: a SendMessage would write its whole context into the cache again.';
+    if (fan) {
+        return {
+            text: head + ' Do not SendMessage it; dispatch a fresh `fankeel:fankeel-brain`, prompt `' + prompt + '` plus `Your last report: ' + posix(report)
+                + '. Fanout returned: ' + results.join(', ') + '.`, then run await as your rules say.' + gap,
+        };
+    }
     // cache-2: a workflow hand-over — the run's result goes into a file the
     // controller may write, and the fresh brain reads it as that message.
     if (fs.existsSync(report) && workflowOf(report)) {
-        const scratch = scratchDir(root, data, opts.session);
         const result = posix(scratch ? path.join(scratch, 'workflow-result-' + id + '.md') : report.replace(/\.md$/, '-workflow-result.md'));
         return {
             text: head + ' Do not SendMessage it; Write `Workflow returned:` and the run\'s result, exactly, to ' + result
@@ -386,6 +443,9 @@ function resumeLine(o) {
     if (!o.agentId) return '';
     // cache-2: a workflow run can outlast the cache too, so the SendMessage
     // that carries `Workflow returned:` asks the same question first.
+    // cache-3: the items go out from the controller and come back together;
+    // the brain is asked the cache question once, after the last one.
+    if (fanoutOf(o.handoff)) return '\nresume: when every agent above has returned, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` before any SendMessage to ' + o.agentId + ' and do what its line says.';
     if (workflowOf(o.handoff)) return '\nresume: when the run returns, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` before that SendMessage and do what its line says.';
     if (Number.isInteger(o.group)) return '';
     return '\nresume: before any SendMessage to ' + o.agentId + ' after this gate, run `node ' + AWAIT_SCRIPT + ' --resume ' + o.agentId + ' --session ' + o.session + '` and do what its line says.';
@@ -433,7 +493,7 @@ function main(argv, env) {
         // still reads build-g<N>.md rather than build.md, and it is re-marked
         // now, so that await waits for a report newer than this one instead of
         // handing the same script over twice. A SendMessage writes no answer file.
-        const handedOver = state === 'handoff' && Number.isInteger(o.group) && Boolean(workflowOf(o.handoff));
+        const handedOver = state === 'handoff' && Number.isInteger(o.group) && Boolean(workflowOf(o.handoff) || fanoutOf(o.handoff));
         if (handedOver) registry.markInflight(o.root, opts.session, 'build', o.agentId, o.lap, o.group, o.kind);
         else if (state === 'lost' || state === 'parked' || state === 'returned' || (state === 'handoff' && o.kind !== 'close' && Number.isInteger(o.group))) registry.clearInflight(o.root, opts.session, o.agentId);
         if (state === 'returned') return { text: lineFor(state, o) + wakeLine(o) };
