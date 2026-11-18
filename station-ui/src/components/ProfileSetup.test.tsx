@@ -2,7 +2,8 @@
 // 「寫入 N 項改動」一次 POST /profile、寫不進去時選擇都還在、換專案另問推薦、不連到詳細設定。
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProfileSetup } from './ProfileSetup';
+import { ProfileSetup, SuggestCard, suggestRows, useSuggest } from './ProfileSetup';
+import { profilesOf } from '@/lib/profile-setup';
 
 const DATA = { sessions: [], nonce: 'd1', profiles: { machine: { values: {} },
   projects: { 'F:\\p': { values: { worktree: 'false', 'land.integration': 'merge', guard: 'ask', 'dispatch.inflight': 8, 'design.mockup': 'opus', 'dispatch.floor': 'sonnet', 'judge.model': 'fable' } } } } };
@@ -196,5 +197,52 @@ describe('ProfileSetup', () => {
     none.unmount();
     const wait = draw(null);
     expect(wait.container.querySelector('[data-block="profile-project"][data-state="loading"]')).not.toBeNull();
+  });
+});
+
+// 設定頁的「專案設定建議」卡（mockup-settings settings-suggest）：一題一列，套用寫那一題會變的每個鍵。
+const VALS = { worktree: 'false', 'land.integration': 'merge', 'land.push': 'false', guard: 'ask', 'dispatch.inflight': 8, 'stage.agents': 'survey,build,verify', 'dispatch.floor': 'sonnet', 'judge.model': 'fable', 'gate.station': 'off', 'gate.away': 'hint' };
+const PQ = { ...DATA, profiles: { machine: { values: {} }, projects: { 'F:\\p': { values: VALS }, 'F:\\q': { values: { ...VALS, worktree: 'bounded', 'land.push': '' } } } } };
+const MERGE = { front: false, recs: { main: { o: 'merge', src: 'rec', v: { local: 41, pr: 0 } } }, commitFormat: null };
+function Card({ data, reload }: { data: unknown; reload(): void }) {
+  return <SuggestCard s={useSuggest(data as never, 'n1', reload)} />;
+}
+describe('專案設定建議', () => {
+  it('suggestRows: one row per question that moves, named by its first moving key, carrying every moving key of it', () => {
+    const got = suggestRows(profilesOf(DATA as never), 'F:\\p', SUG as never);
+    expect(got.map((r) => r.name)).toEqual(['開 worktree', '推不推遠端', '交出去的站', 'gate 頁等你']);
+    expect(got[0]).toMatchObject({ dir: 'F:\\p', q: 'main', src: '依你的紀錄：git 本機 merge 41 次、PR 0 個', from: '不開', to: 'bounded 以上', keys: [{ k: 'worktree', to: 'bounded' }] });
+    expect(got[1].src).toBe('作者推薦：commit 留在本機');
+    expect(got[3].keys).toEqual([{ k: 'gate.station', to: 'off' }, { k: 'gate.away', to: 'hint' }]);
+    expect(suggestRows(profilesOf(PQ as never), 'F:\\p', MERGE as never).map((r) => r.name)).toEqual(['開 worktree']);
+  });
+  it('the card lists them; 套用 writes one question to its project, 全部套用 one POST per project, each then reload()', async () => {
+    serve({ '/station/suggest': [{ body: MERGE }], '/profile': [{ body: 'written\n' }] });
+    const reload = vi.fn();
+    const { container } = render(<Card data={PQ} reload={reload} />);
+    await screen.findByText('依你的紀錄：git 本機 merge 41 次、PR 0 個');
+    expect(screen.getByRole('link', { name: '看全部：專案設定建議' }).getAttribute('href')).toBe('#/settings?view=profile');
+    fireEvent.click(screen.getByRole('button', { name: '套用「開 worktree」到 p' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    fireEvent.click(container.querySelector('[data-action="apply-all-suggestions"]')!);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
+    expect(posts().map((c) => [c.body!.get('scope'), c.body!.get('project'), c.body!.getAll('key').join(','), c.body!.getAll('value').join(',')]))
+      .toEqual([['project', 'F:\\p', 'worktree', 'bounded'], ['project', 'F:\\p', 'worktree', 'bounded'], ['project', 'F:\\q', 'land.push', 'false']]);
+    expect(calls.filter((c) => c.url.startsWith('/station/suggest')).map((c) => c.url))
+      .toEqual(['/station/suggest?project=' + encodeURIComponent('F:\\p'), '/station/suggest?project=' + encodeURIComponent('F:\\q')]);
+  });
+  it('a failed read says why with 再讀一次建議; nothing to change is the empty line; no data reads nothing', async () => {
+    serve({ '/station/suggest': [{ status: 502, body: 'suggest timed out\n' }, { body: MERGE }] });
+    const one = { ...PQ, profiles: { machine: { values: {} }, projects: { 'F:\\p': { values: { ...VALS, worktree: 'bounded' } } } } };
+    const { container, unmount } = render(<Card data={one} reload={vi.fn()} />);
+    await screen.findByText('讀不到建議：suggest timed out');
+    fireEvent.click(screen.getByRole('button', { name: '再讀一次建議' }));
+    await screen.findByText('1 個專案的設定都跟建議一樣。想逐題調整，按看全部。');
+    expect(container.querySelector('[data-block="settings-suggest"] [data-state="empty"]')).not.toBeNull();
+    unmount();
+    calls = [];
+    const none = render(<Card data={null} reload={vi.fn()} />);
+    expect(none.container.querySelector('[data-block="settings-suggest"] [data-state="loading"]')).not.toBeNull();
+    expect(calls).toHaveLength(0);
   });
 });

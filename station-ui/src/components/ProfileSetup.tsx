@@ -1,13 +1,14 @@
-// station-ui/src/components/ProfileSetup.tsx — F9 設定頁的「專案設定」段（mockup-F9.html settings-profile）。
-// 一次設一個專案的十題；推薦來自 GET /station/suggest，改動累積成「寫入 N 項改動」一次 POST /profile scope=project。
-// 逐題的詳細設定在 v2 沒有頁面（索引「目前沒有組的功能」），所以這裡不連過去。樣式用 Tailwind，本組沒有 CSS 檔。
-import { useEffect, useRef, useState } from 'react';
+// station-ui/src/components/ProfileSetup.tsx — 設定頁的專案設定：#/settings?view=profile 的十題（一次一個專案，
+// 「寫入 N 項改動」一次 POST /profile scope=project），與首頁那張「專案設定建議」卡（每個專案跟推薦不同的題，一題一列）。
+// 推薦都來自 GET /station/suggest；樣式用 Tailwind，本檔沒有 CSS 檔。
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Check, ChevronDown, ChevronRight, CircleCheck, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ToolCard } from '@/components/Dash';
 import { getJson } from '@/lib/fetch';
 import type { StationData } from '@/lib/route';
-import { AUTHOR, GROUPS, NAMES, QUESTIONS, baseName, changes, evidence, lab, postProfile, profilesOf, projectFile, recOf, short, startAnswers, visible } from '@/lib/profile-setup';
+import { AUTHOR, GROUPS, NAMES, QUESTIONS, baseName, changes, cur, evidence, lab, postProfile, profilesOf, projectFile, recOf, short, startAnswers, visible } from '@/lib/profile-setup';
 import type { Profiles, Question, Suggest } from '@/lib/profile-setup';
 
 const MUTED = 'text-[13px] leading-relaxed text-muted-foreground';
@@ -204,5 +205,99 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
             aria-describedby={state === 'error' ? 'st-write-err' : undefined} onClick={() => void write()}>{btn}</Button></div>
       </div>
     </Shell>
+  );
+}
+
+export type SugRow = { dir: string; q: string; name: string; src: string; from: string; to: string; risk?: string; keys: { k: string; to: string }[] };
+/** 一個專案跟推薦不同的題：一題一列，名字與前後值取這題第一個會變的鍵；套用時這題會變的鍵一起寫，設定才不會拆得不一致。 */
+export function suggestRows(p: Profiles, dir: string, sug: Suggest | null): SugRow[] {
+  const ans = startAnswers(sug);
+  return visible(ans, sug).flatMap((q) => {
+    const a = q.opts.find((x) => x.o === ans[q.id]);
+    const keys = a && !a.input ? Object.entries(a.w).filter(([k, v]) => cur(p, dir, k) !== v).map(([k, to]) => ({ k, to })) : [];
+    if (!a || !keys.length) return [];
+    const r = recOf(q, sug);
+    const src = r.src === 'rec' ? evidence(q, r).trim().replace(/^依據：(紀錄：)?/, '依你的紀錄：').replace(/。$/, '') : '作者推薦：' + a.e;
+    const k = keys[0].k;
+    return [{ dir, q: q.id, name: NAMES[k] ?? k, src, from: lab(k, cur(p, dir, k)), to: lab(k, keys[0].to), risk: a.risk, keys }];
+  });
+}
+
+/** 每個登錄的專案各問一次 GET /station/suggest；套用時一個專案一次 POST /profile scope=project，全寫完才叫 reload()。 */
+export function useSuggest(data: StationData | null, nonce: string, reload: () => void) {
+  const p = useMemo(() => profilesOf(data), [data]);
+  const key = Object.keys(p.projects).join('\n');
+  const ready = data != null;
+  const [sugs, setSugs] = useState<Record<string, Suggest> | null>(null);
+  const [why, setWhy] = useState('');
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const dirs = key ? key.split('\n') : [];
+    let live = true;
+    setSugs(null);
+    setWhy('');
+    void Promise.all(dirs.map((d) => getJson<Suggest>('/station/suggest?project=' + encodeURIComponent(d)))).then((got) => {
+      if (!live) return;
+      const out: Record<string, Suggest> = {};
+      for (const [i, g] of got.entries()) {
+        if (!g.ok) { setWhy(g.why); return; }
+        out[dirs[i]] = g.data;
+      }
+      setSugs(out);
+    });
+    return () => { live = false; };
+  }, [ready, key, tick]);
+  const rows = useMemo(() => (sugs ? Object.keys(sugs).flatMap((d) => suggestRows(p, d, sugs[d])) : null), [p, sugs]);
+  const apply = async (pick: SugRow[]) => {
+    if (!nonce || busy || !pick.length) return;
+    setBusy(true);
+    const by = new Map<string, { k: string; to: string }[]>();
+    for (const x of pick) by.set(x.dir, [...(by.get(x.dir) ?? []), ...x.keys]);
+    for (const [dir, keys] of by) {
+      const got = await postProfile('project', dir, keys, nonce);
+      if (!got.ok) { setSaid({ ok: false, text: '沒套用：' + got.why }); setBusy(false); return; }
+    }
+    setSaid({ ok: true, text: '已套用 ' + pick.length + ' 項，下一個任務照新的跑' });
+    setBusy(false);
+    reload();
+  };
+  return { rows, why, busy, said, projects: key ? key.split('\n').length : 0, apply, retry: () => setTick((t) => t + 1) };
+}
+
+const ROW_BTN = 'min-h-11 h-auto whitespace-normal sm:min-h-10';
+/** mockup-settings settings-suggest：最多 5 列，其餘在「看全部」（#/settings?view=profile 的十題）。 */
+export function SuggestCard({ s }: { s: ReturnType<typeof useSuggest> }) {
+  const { rows } = s;
+  return (
+    <ToolCard title="專案設定建議" count={rows?.length} more="#/settings?view=profile" block="settings-suggest" scroll>
+      {s.why ? (
+        <div data-state="error" role="alert" className="flex flex-col items-start gap-2">
+          <p className="m-0 flex items-center gap-2 font-medium"><CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />讀不到建議：{s.why}</p>
+          <p className={MUTED + ' m-0'}>專案設定還是能逐題改，只是每題先選作者推薦。再讀一次，或按看全部逐題設定。</p>
+          <Button variant="outline" size="sm" className={ROW_BTN} data-action="retry" onClick={s.retry}><RefreshCw aria-hidden="true" />再讀一次建議</Button>
+        </div>
+      ) : !rows ? <div data-state="loading" aria-busy="true" className="h-11 rounded-md bg-muted"><span className="sr-only">讀取中</span></div>
+        : !rows.length ? <p data-state="empty" className={MUTED + ' m-0'}>{s.projects} 個專案的設定都跟建議一樣。想逐題調整，按看全部。</p> : (
+          <>
+            <ul className="m-0 flex list-none flex-col divide-y p-0" aria-label="跟建議不同的專案設定">{rows.slice(0, 5).map((x) => (
+              <li key={x.dir + ' ' + x.q} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2">
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="flex flex-wrap items-center gap-2"><bdi className="font-medium">{x.name}</bdi>{x.risk ? <span className={TAG}><TriangleAlert aria-hidden="true" />{x.risk}</span> : null}</span>
+                  <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground"><span dir="auto" className="[overflow-wrap:anywhere]">{baseName(x.dir)}</span><span>{x.src}</span></span>
+                  <span className="text-[13px]"><span className="text-muted-foreground">{x.from}</span><span aria-hidden="true"> → </span><span className="sr-only">改成</span><b>{x.to}</b></span>
+                </span>
+                <Button variant="outline" size="sm" className={ROW_BTN} data-action="apply-suggestion" disabled={s.busy} onClick={() => void s.apply([x])}>套用<span className="sr-only">「{x.name}」到 {baseName(x.dir)}</span></Button>
+              </li>))}</ul>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-2">
+              <span className={MUTED}>寫進各專案的 <code>.fankeel/profile.json</code>，下一個任務照新的跑</span>
+              <Button variant="outline" size="sm" className={ROW_BTN + ' ms-auto'} data-action="apply-all-suggestions" disabled={s.busy} onClick={() => void s.apply(rows)}>全部套用 <span className="tabular-nums">{rows.length}</span> 項</Button>
+            </div>
+          </>
+        )}
+      {s.said ? <p className={'m-0 text-[13px] ' + (s.said.ok ? 'text-[var(--sd-ok)]' : 'text-destructive')} role="status">{s.said.text}</p> : null}
+    </ToolCard>
   );
 }
