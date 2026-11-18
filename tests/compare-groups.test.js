@@ -24,9 +24,12 @@ const request = (requestId, timestamp, usd, uses, extra) => line(Object.assign({
 const A = '2026-09-01..2026-09-07';
 const B = '2026-09-15..2026-09-21';
 
-// 25 sessions before and 21 after: 20 and 20 that edit nothing ($2 before,
-// $1 after), three before and one after that edit 2 files ($5), two before
-// that edit 10 ($30). The cut is the median of 2,2,2,2,10,10: 2.
+// 25 sessions before and 23 after: 20 and 20 that edit nothing ($2 before,
+// $1 after), three before that edit 2 files and one after that edits 4 ($5),
+// two before that edit 10 and two after that edit 10 and 40 ($30). The pooled
+// cut is the median of 2,2,2,4,10,10,10,40: 7. Either range alone cuts
+// elsewhere — before at 2 (its 2,2,2,10,10), after at 10 (its 4,10,40) — so a
+// cut from one range moves a session between small and large.
 function fixture() {
     const cfg = tmp('fankeel-groups-');
     const dir = path.join(cfg, 'projects', 'p');
@@ -37,7 +40,9 @@ function fixture() {
     for (let i = 0; i < 3; i++) put('a-small-' + i, 3, i, 5, 2);
     for (let i = 0; i < 2; i++) put('a-large-' + i, 4, i, 30, 10);
     for (let i = 0; i < 20; i++) put('b-none-' + i, 16, i, 1, 0);
-    put('b-small-0', 17, 0, 5, 2);
+    put('b-small-0', 17, 0, 5, 4);
+    put('b-large-0', 18, 0, 30, 10);
+    put('b-large-1', 18, 1, 30, 40);
     return cfg;
 }
 
@@ -92,10 +97,12 @@ test('ratioOf: null under 20 in either range, else after over before with a seed
 
 test('compare: one cut from both ranges, three groups with n, quartiles, and one shared ratio', () => {
     const [a, b] = compare(fixture(), parseRange(A), parseRange(B));
-    assert.equal(a.cut, 2, 'median of 2,2,2,2,10,10');
-    assert.equal(b.cut, 2);
+    assert.equal(a.cut, 7, 'median of 2,2,2,4,10,10,10,40 over both ranges, not 2 (before alone) or 10 (after alone)');
+    assert.equal(b.cut, 7);
+    // At before's own cut of 2 the 4-file session would be large; at after's
+    // own 10 the two 10-file sessions before would be small.
     assert.deepEqual(a.groups.map((g) => [g.key, g.n]), [['none', 20], ['small', 3], ['large', 2]]);
-    assert.deepEqual(b.groups.map((g) => [g.key, g.n]), [['none', 20], ['small', 1], ['large', 0]]);
+    assert.deepEqual(b.groups.map((g) => [g.key, g.n]), [['none', 20], ['small', 1], ['large', 2]]);
     assert.equal(a.groups[0].median, 2);
     assert.equal(b.groups[0].median, 1);
     assert.equal(a.groups[2].p75, 30);
