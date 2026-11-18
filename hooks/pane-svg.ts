@@ -720,7 +720,8 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
       b += text(0, y + 13, say(lang, 'spend.nobody'))
       y += 24
     }
-    const barW = W - 64
+    // The dollar column is as wide as the widest payer's dollars: a fixed 64px let $10000.00 and up print over the %.
+    const barW = W - Math.max(64, ...rows.map((r) => px(usd(r.usd), 13) + 16))
     for (const r of rows) {
       const p = sum > 0 ? (r.usd / sum) * 100 : 0
       const title = r.title || say(lang, 'spend.main')

@@ -73,3 +73,15 @@ test('the overview spend legend: each % (6/2/25/67) ends left of the block\'s â€
         assert.ok(span(px, usd)[1] < l, `${usd.s} ends at ${span(px, usd)[1]}, ${p} starts at ${l}`);
     }
 });
+
+test('the spend tab\'s payer list: a $12345.67 payer\'s dollars start right of its % column, never over it', async () => {
+    const { px, spendSvg } = await load('pane-svg');
+    const who = { main: [], foreground: [], background: [], workflow: [{ title: 'big', usd: 12345.67 }, { title: 'small', usd: 500 }] };
+    const svg = spendSvg(Object.assign({}, SPEND, { who }), 41, 'en', { pick: true, sel: 'workflow' }).source;
+    const all = texts(svg);
+    const usd = all.find((t) => t.s === '$12345.67');
+    assert.ok(usd, 'the list draws $12345.67');
+    const share = all.find((t) => t.y === usd.y && /%$/.test(t.s));
+    assert.ok(share, 'the row draws its %');
+    assert.ok(span(px, share)[1] < span(px, usd)[0], `${share.s} ends at ${span(px, share)[1]}, ${usd.s} starts at ${span(px, usd)[0]}`);
+});
