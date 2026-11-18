@@ -72,7 +72,16 @@ test('a ruling that is not 一致 links a TODO entry that is on disk', () => {
         assert.ok(link, key + ': a 改 ruling links ../todo/<id>.md');
         assert.ok(fs.existsSync(path.join(TODO, link[1] + '.md')), key + ': ' + link[1] + ' is not on disk');
     }
-    assert.ok(open >= 1, 'the 2026-11-18 survey found two; a page with none was rewritten without them');
+    // The 2026-11-18 survey found two, profile-6 (land.push) and profile-7
+    // (design.skill), and the 11-18 TODO patrol fixed both. With none left open,
+    // those two rows must still be here, say 一致 and name the test that proves
+    // it, so a page rewritten without them still fails.
+    if (open > 0) return;
+    const table = rows();
+    for (const [key, proof] of [['land.push', 'guard-push-profile'], ['design.skill', 'design-skill-inject']]) {
+        assert.ok(table.has(key), key + ': the fixed row is gone');
+        assert.match(table.get(key)[2], new RegExp('^一致.*`tests/' + proof + '\\.test\\.js`'), key + ': the fixed row names its proof');
+    }
 });
 
 test('the stage.agents section names the value it set and the measurement it rests on', () => {
