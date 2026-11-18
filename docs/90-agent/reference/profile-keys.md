@@ -26,7 +26,7 @@ source_of_truth: lib/profile.js
 | `dispatch.workflow` | `lib/render.js:686`、`lib/render.js:1007` | 站 agent 與判官的 brief 改寫 Workflow 扇出 | 一致：只影響注入文字，沒有 hook 該讀它 |
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
 | `design.mockup` | `lib/stages.js:269`、`lib/stages.js:626` | design 規則的 mockup 句 | 一致 |
-| `design.skill` | `skills/fankeel-design/SKILL.md:144` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
+| `design.skill` | `skills/fankeel-design/SKILL.md:158` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1671` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |
