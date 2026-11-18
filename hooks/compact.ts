@@ -22,11 +22,20 @@ export function parentOf(dir: string): string | null {
   return trimmed.slice(0, cut)
 }
 
-// hooks/inject.js:106-107: active is exactly true, and an entry that only ran
-// /fankeel (stage init, no task) is not in the mode yet.
+// hooks/inject.js noTask: active is exactly true, and an entry that only ran
+// /fankeel (stage init, no task) is not in the mode yet. hooks/pane.ts opens
+// the Pane on every entry this keeps, the ask entry among them (entry-9).
 export function isActive(entry: Entry | null): boolean {
   if (!entry || entry.active !== true) return false
   return !(entry.stage === 'init' && !entry.task)
+}
+
+// ask-3: scripts/judge.js open writes { active: true, stage: 'ask', class: 'ask',
+// task: '' } for a /fankeel-ask with no task (lib/stages.js ASK). It keeps the
+// Pane, but a judge's question is no task to compact for, away or not.
+export function compacts(entry: Entry | null): boolean {
+  if (!entry || !isActive(entry)) return false
+  return !(entry.stage === 'ask' && !entry.task)
 }
 
 export function instructionsFor(id: string, entry: Entry, pluginRoot: string): string {
@@ -164,7 +173,7 @@ export const register: Register = (on) => {
         },
         found,
       )
-      if (!found || !isActive(found.entry)) return out
+      if (!found || !compacts(found.entry)) return out
       // hooks/gate.js sets awayAt when it holds a question back from a user who answered 要離開 (gate.away): compact now, whatever compact.at says.
       // Only an awayAt newer than the last one acted on: nothing here clears it, inject.js does on the user's next prompt.
       const awayAt = found.entry.awayAt
