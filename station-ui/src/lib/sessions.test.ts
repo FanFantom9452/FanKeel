@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRESH, compareOf, itemsOf, pageOf, pagesShown, quotaParts, tokensOf, view } from './sessions';
+import { FRESH, NEED_WORD, compareOf, itemsOf, kpisOf, median, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
 import type { Sess } from './sessions';
 
 const NOW = new Date(2026, 10, 17, 12, 0, 0).getTime();
@@ -86,5 +86,47 @@ describe('sessions lib', () => {
     expect(view(all, { ...FRESH, g: 'mid' }, NOW).list.map((s) => s.id)).toEqual(['id1']);
     expect(view(all, { ...FRESH, g: 'init' }, NOW).list).toEqual([]);
     expect(itemsOf('g', all, FRESH, NOW).map((it) => it.v + ':' + it.n)).toEqual([':2', 'land:1', 'mid:1']);
+  });
+});
+
+describe('sessions page parts', () => {
+  it('needOf reads stale before a gate, then gate, live, land and the rest', () => {
+    expect([
+      mk(0, { state: 'stale', gateAt: NOW }), mk(1, { state: 'live', gateAt: NOW }), mk(2, { state: 'live' }),
+      mk(3), mk(4, { stage: 'plan' }),
+    ].map(needOf)).toEqual(['stop', 'wait', 'run', 'land', 'done']);
+    expect(NEED_WORD.done).toBe('已結束，沒走完');
+  });
+  it('the state filter keeps one kind and its items count each kind', () => {
+    const all = [mk(0, { state: 'stale' }), mk(1, { state: 'live' }), mk(2)];
+    expect(view(all, { ...FRESH, st: 'stop' }, NOW).list.map((s) => s.id)).toEqual(['id0']);
+    expect(itemsOf('st', all, FRESH, NOW).map((it) => it.v + ':' + it.n)).toEqual([':3', 'run:1', 'wait:0', 'stop:1', 'land:1', 'done:0']);
+  });
+  it('staleOf puts the longest stopped first; median and since read plainly', () => {
+    expect(staleOf([mk(1, { state: 'stale' }), mk(5, { state: 'stale' }), mk(2)]).map((s) => s.id)).toEqual(['id5', 'id1']);
+    expect([median([]), median([3, 1, 2]), median([4, 1])]).toEqual([null, 2, 2.5]);
+    expect([30e3, 5 * 6e4, 15 * 36e5, 3 * DAY, -1].map(since)).toEqual(['1 分', '5 分', '15 小時', '3 天', null]);
+  });
+  it('kpisOf counts the last 7 days, the stale, the 7-day spend and median, and the 30-day cost per landing', () => {
+    const all = [
+      mk(0, { state: 'live', stage: 'build', usd: 2, days: [{ day: '2026-11-17', usd: 2 }] }),
+      mk(1, { usd: 4, days: [{ day: '2026-11-16', usd: 4 }] }),
+      mk(3, { state: 'stale', stage: 'plan', usd: 0 }),
+      mk(20, { usd: 10 }),
+    ];
+    const series = { days: [], landed: [], usd: [1, 2, 3, 4, 5, 6, 7, 8], sessions: [9, 8, 7, 6, 5, 4, 3, 2] };
+    expect(kpisOf(all, series, NOW)).toEqual({
+      n7: 3, land7: 1, run: 1, stale: 1, oldest: 3 * DAY, usd7: 6, med7: 3, each30: 7,
+      sparkN: [8, 7, 6, 5, 4, 3, 2], sparkUsd: [2, 3, 4, 5, 6, 7, 8],
+    });
+    expect(kpisOf([], null, NOW)).toMatchObject({ n7: 0, oldest: null, usd7: null, med7: null, each30: null, sparkN: [], sparkUsd: [] });
+  });
+  it('routesOf groups 30-day landings by the stops they went through, the dearer median first', () => {
+    const full = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
+    const all = [mk(0, { usd: 2 }), mk(1, { usd: 6 }), mk(2, { usd: 8, route: full }), mk(3, { stage: 'plan', usd: 50 }), mk(40, { usd: 99 })];
+    expect(routesOf(all, NOW)).toEqual([
+      { stops: [true, true, true, true, true, true, true], each: 8, n: 1, pct: 100 },
+      { stops: [true, false, true, false, false, false, true], each: 4, n: 2, pct: 50 },
+    ]);
   });
 });

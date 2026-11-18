@@ -5,7 +5,7 @@ import { dayOf } from '@/lib/model.js';
 
 export type Day = { day: string | null; usd: number | null; tokens?: number | Record<string, number | null> | null };
 export type Sess = {
-  id: string; task?: string | null; project?: string; pkey?: string; state?: string; stage?: string | null;
+  id: string; root?: string; task?: string | null; project?: string; pkey?: string; state?: string; stage?: string | null;
   route?: string[] | null; started?: string | number | null; updated?: string | number | null; gateAt?: number | null;
   usd?: number; agentUsd?: number; agents?: number; requests?: number; clock?: number | null; waited?: number | null;
   backtracks?: number | null; hasDetail?: boolean; account?: string | null; unpriced?: string[];
@@ -14,7 +14,11 @@ export type Sess = {
 export type Account = { key: string; pp7?: number | null; pp5?: number | null };
 export type Period = '1' | '7' | '30' | '';
 export type SortKey = 'last' | 'usd' | 'ck';
-export type Query = { d: Period; p: string; g: string; c: string; sort: SortKey; dir: 1 | -1; pg: number };
+export type Need = 'run' | 'wait' | 'stop' | 'land' | 'done';
+export type Query = { st: '' | Need; d: Period; p: string; g: string; c: string; sort: SortKey; dir: 1 | -1; pg: number };
+export type Series = { days: string[]; landed: number[]; usd: number[]; sessions: number[] };
+export type Kpis = { n7: number; land7: number; run: number; stale: number; oldest: number | null; usd7: number | null; med7: number | null; each30: number | null; sparkN: number[]; sparkUsd: number[] };
+export type RouteRow = { stops: boolean[]; each: number; n: number; pct: number };
 export type PeriodSum = { d: Period; n: number; landed: number; mid: number; usd: number | null; unpriced: boolean };
 export type Item = { v: string; label: string; n: number };
 export type Cell = { text: string | null; top: boolean; more: string | null };
@@ -31,7 +35,10 @@ export const ROUTE = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'l
 export const SORTS: Record<SortKey, [string, string, string]> = {
   usd: ['依花費排', '高的在前', '低的在前'], last: ['依最後動靜排', '新的在前', '舊的在前'], ck: ['依用時排', '長的在前', '短的在前'],
 };
-export const FRESH: Query = { d: '30', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };
+export const FRESH: Query = { st: '', d: '30', p: '', g: '', c: '', sort: 'last', dir: -1, pg: 0 };
+export const NEEDS: Need[] = ['run', 'wait', 'stop', 'land', 'done'];
+export const NEED_WORD: Record<Need, string> = { run: '在跑', wait: '等你回答', stop: '停了沒收', land: '走到 land', done: '已結束，沒走完' };
+export const DAYS: Period[] = ['7', '1', '30', ''];
 export const QUOTA_TITLE = '估算：API 價格 ÷ 這個帳號每 1% 額度的美元';
 
 const toMs = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
@@ -43,6 +50,13 @@ export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);
 const stageOf = (s: Sess) => (!(s.route || []).length ? 'init' : s.stage || '');
 const landed = (s: Sess) => (s.route || []).length > 0 && s.stage === 'land';
 const midway = (s: Sess) => (s.route || []).length > 0 && !landed(s);
+// 停了沒收先看：登記還開著卻沒有 Claude Code，關卡也沒人回得了（List.tsx 的 stateOf 一樣只看 state）。
+export function needOf(s: Sess): Need {
+  if (s.state === 'stale') return 'stop';
+  if (s.gateAt && s.state !== 'down') return 'wait';
+  if (s.state === 'live') return 'run';
+  return landed(s) ? 'land' : 'done';
+}
 
 export function placeOf(s: Sess): { stage: string; at: number; of: number } | null {
   const r = s.route || [];
@@ -61,7 +75,8 @@ function spendIn(s: Sess, d: Period, now: number): number {
   return (s.days || []).reduce((n, x) => n + (x && x.day && x.day >= from && typeof x.usd === 'number' ? x.usd : 0), 0);
 }
 
-function match(s: Sess, q: Query, skip: '' | 'p' | 'g' | 'c' | 'd', now: number): boolean {
+function match(s: Sess, q: Query, skip: '' | 'st' | 'p' | 'g' | 'c' | 'd', now: number): boolean {
+  if (skip !== 'st' && q.st && needOf(s) !== q.st) return false;
   if (skip !== 'p' && q.p && s.pkey !== q.p) return false;
   if (skip !== 'g' && q.g) {
     const g = stageOf(s);
@@ -87,8 +102,9 @@ export function view(all: Sess[], q: Query, now: number): { list: Sess[]; period
   return { list, periods };
 }
 
-export function itemsOf(key: 'p' | 'g' | 'c', all: Sess[], q: Query, now: number): Item[] {
+export function itemsOf(key: 'st' | 'p' | 'g' | 'c', all: Sess[], q: Query, now: number): Item[] {
   const base = all.filter((s) => match(s, q, key, now));
+  if (key === 'st') return [{ v: '', label: '全部狀態', n: base.length }, ...NEEDS.map((k) => ({ v: k, label: NEED_WORD[k], n: base.filter((s) => needOf(s) === k).length }))];
   if (key === 'p') {
     const by = new Map<string, Item>();
     for (const s of base) {
@@ -136,6 +152,43 @@ export function nowCounts(all: Sess[]) {
   };
 }
 
+/** 停了沒收，停最久的在前（mockup-sessions 的 ss-stale「最久的在上」）。 */
+export const staleOf = (all: Sess[]) => all.filter((s) => needOf(s) === 'stop').sort((a, b) => lastOf(a) - lastOf(b));
+export function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const v = [...xs].sort((a, b) => a - b), m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+const cents = (v: number) => Math.round(v * 100) / 100;
+
+/** Sessions 頁的四格 KPI；series 是 H2 的 14 天計數，還沒有時走勢線是空的。 */
+export function kpisOf(all: Sess[], series: Series | null, now: number): Kpis {
+  const in7 = all.filter((s) => inPeriod(s, '7', now));
+  const land30 = all.filter((s) => landed(s) && inPeriod(s, '30', now));
+  const stale = staleOf(all);
+  return {
+    n7: in7.length, land7: in7.filter(landed).length, run: all.filter((s) => needOf(s) === 'run').length,
+    stale: stale.length, oldest: stale.length ? now - lastOf(stale[0]) : null,
+    usd7: in7.length ? cents(in7.reduce((n, s) => n + spendIn(s, '7', now), 0)) : null,
+    med7: median(in7.map(costOf).filter((v) => v > 0)),
+    each30: land30.length ? cents(land30.reduce((n, s) => n + costOf(s), 0) / land30.length) : null,
+    sparkN: (series?.sessions ?? []).slice(-7), sparkUsd: (series?.usd ?? []).slice(-7),
+  };
+}
+
+/** 近 30 天走到 land 的，按走過哪幾站分組：每件花費的中位，貴的在前。 */
+export function routesOf(all: Sess[], now: number): RouteRow[] {
+  const by = new Map<string, number[]>();
+  for (const s of all) {
+    if (!landed(s) || !inPeriod(s, '30', now)) continue;
+    const k = ROUTE.map((g) => ((s.route || []).includes(g) ? '1' : '0')).join('');
+    by.set(k, [...(by.get(k) ?? []), costOf(s)]);
+  }
+  const rows = [...by].map(([k, v]) => ({ stops: [...k].map((c) => c === '1'), each: cents(median(v) ?? 0), n: v.length, pct: 0 }));
+  const top = Math.max(0, ...rows.map((r) => r.each));
+  return rows.map((r) => ({ ...r, pct: top > 0 ? Math.max(1, Math.round((r.each / top) * 100)) : 0 })).sort((a, b) => b.each - a.each || b.n - a.n);
+}
+
 export function tokensOf(s: Sess): number | null {
   let t: number | null = null;
   for (const x of s.days || []) {
@@ -173,6 +226,8 @@ export const dur: Fmt = (ms) => {
   if (h < 24) return h + ' 時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '');
   return Math.floor(h / 24) + ' 天' + (h % 24 ? ' ' + (h % 24) + ' 時' : '');
 };
+export const since: Fmt = (ms) => (!Number.isFinite(ms) || ms < 0 ? null : ms < 36e5 ? Math.max(1, Math.floor(ms / 6e4)) + ' 分'
+  : ms < 864e5 ? Math.floor(ms / 36e5) + ' 小時' : Math.floor(ms / 864e5) + ' 天');
 export function when(t: number): string | null {
   if (!t) return null;
   const d = new Date(t), p = (n: number) => String(n).padStart(2, '0');
