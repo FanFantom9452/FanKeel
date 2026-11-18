@@ -21,7 +21,7 @@ block's `station:` line — the next section has how. `.fankeel/index.html` in
 the registry you are in is the static copy beside you,
 `node scripts/station.js --open` opens the newest as a file, and
 `node scripts/station.js serve --open` runs the served page by hand, with a
-`clear` button on every stale row (`station-ui/src/components/List.tsx:248`, `data-action="clear-row"`). An argument the CLI does not know (`scripts/station.js:174`, `station: unknown argument`) exits 2 before anything is written. `/fankeel-station` is a skill for the
+`仍然清掉` button on each fresh stale row only (`station-ui/src/components/List.tsx:247`, `{fresh && (`; its button is `data-action="clear-row"`), and, for the rows idle past twelve hours, `data-action="clear-stale"` (`station-ui/src/components/List.tsx:258`, `<Button data-action="clear-stale" disabled={act.offline} aria-describedby={act.offline ? 'ro-why' : undefined}`), 清掉這 N 個. An argument the CLI does not know (`scripts/station.js:174`, `station: unknown argument`) exits 2 before anything is written. `/fankeel-station` is a skill for the
 same `serve --open`, for reopening the station by hand once `/fankeel` has
 started it — it runs that one command and reads back the URL it printed,
 nothing more; the routes, states and fields below stay owned by this page
@@ -349,7 +349,7 @@ sends to its own page (`station-ui/src/lib/route.ts:35`, `if (head === 's' && re
 A held gate is answered on the gate page, in the `gate-card`
 (`station-ui/src/components/GatePage.tsx:440`, `<section data-block="gate-card"`): 送出 holds the answer for `HOLD_MS` and
 復原 within it takes it back (`station-ui/src/lib/answer.js:6`, `export const HOLD_MS = 5000;`).
-The head, `data-block="session-head"`, carries 時間, 花費 and 派工 beside the task, and the tabs sit in
+The head, `data-block="session-head"`, holds the crumbs, the task title, the project, id, model and account chips, the start time, the stop control and the route steps; 狀態, 本站耗時, 花費 and 派工 are four tiles of a separate block, `data-block="session-kpi"` (`station-ui/src/components/Session.tsx:197`, `<div data-block="session-kpi" className="sd-kpis" aria-label="這個 session 的四個數字：狀態、本站耗時、花費、派工">`). The tabs sit in
 `data-block="session-tabs"` (`station-ui/src/components/Session.tsx:431`, `<section data-block="session-tabs" className="sd-tabs" aria-label="session 的紀錄">`).
 Each tab but 任務卡 shows a count: events, agents, turns or the session's dollars
 (`station-ui/src/components/Session.tsx:384`, `function countOf(k: TabKey, d: Detail, talk: TalkPage | null): ReactNode {`).
@@ -642,8 +642,7 @@ answer rail beside it (`station-ui/src/components/GatePage.tsx:426`, `<div class
 On `/m` the four tabs are 現在, 等你, 遠端 and 完成
 (`station-ui/src/components/Mobile.tsx:76`, `{ key: 'home', label: '現在', href: '#/', Icon: House }, { key: 'ask', label: '等你', href: '#/ask', Icon: CirclePause },`), at `#/`, `#/ask`, `#/rc` and `#/done`
 (`station-ui/src/components/Mobile.tsx:74`, `export const tabOf = (hash: string): Tab =>`), in a bottom bar with the 等你 count on its tab
-(`station-ui/src/components/Mobile.tsx:793`, `<nav data-block="m-tabbar" className="m-tabs" aria-label="分頁">`). 首頁 holds, in order, the held gates, the pairing card when the phone is not paired, the
-總覽 of the selected session, a composer, and the list of open sessions; `App` answers `/m` with `Mobile` and no `Shell`
+(`station-ui/src/components/Mobile.tsx:793`, `<nav data-block="m-tabbar" className="m-tabs" aria-label="分頁">`). 現在 (key `home`) opens with the four `now-kpi` tiles from `NowHead` (`station-ui/src/components/Mobile.tsx:761`, `{tab === 'home' && <NowHead k={kpis}`), then the pairing card only when the phone is unpaired (`station-ui/src/components/Mobile.tsx:762`, `{tab === 'home' && (unpaired || pairOk) && <Pair`), then `NowTabs` (`station-ui/src/components/Mobile.tsx:763`, `{tab === 'home' && <NowTabs panel={panel}`). Its three panels are picked by the hash: `#/quota` is 額度, `#/progress` is 進度 and anything else is the first, labelled 卡你 on the tab and called 卡在你身上 elsewhere on this page (`station-ui/src/components/Mobile.tsx:81`, `export const panelOf = (hash: string): Panel =>`). The held gates and the `Blocked` clashes and 停了沒收 row sit in the first panel only (`station-ui/src/components/Mobile.tsx:766`, `{p.key === panel && p.key === 'blocked' && <><Gates poll={list}`); 額度 draws `QuotaCard`; the 總覽 of the selected session, the composer, the attach button and Stop are in 進度 only (`station-ui/src/components/Mobile.tsx:770`, `<Overview list={list} row={sel}`, and `station-ui/src/components/Mobile.tsx:785`, `{sel && <Stop row={sel}`). The 等你 tab shows the gates alone (`station-ui/src/components/Mobile.tsx:789`, `{tab === 'ask' && <Gates poll={list}`); `App` answers `/m` with `Mobile` and no `Shell`
 (`station-ui/src/App.tsx:177`, `if (location.pathname === '/m') return <Mobile`).
 A held gate is a card with the question, its options and what is left of the time the phone may answer
 (`station-ui/src/components/Mobile.tsx:99`, `function GateCard({ g, now, sent, onOpen, onUndo }`); its button `open-gate`
@@ -731,7 +730,7 @@ Ticking up to three rows and pressing 比較 puts their cost, time and stage sid
 (`station-ui/src/components/Sessions.tsx:325`, `setTicked(picked.length < 3 ? [...picked, id] : picked)`).
 `recentRows` and the old 最近 list that was drawn "only when that module is missing" went with the old page, and so did 清單 as a page of its own.
 
-Clearing is the one write the Sessions page makes. 清掉 on a `stale` row, or 清掉這 N 個 on the batch, moves the rows out at once
+Clearing is the one write the Sessions page makes, from the 停了沒收 card, which lists at most five rows, the longest-stopped first, and says how many more wait (`station-ui/src/components/List.tsx:255`, `{stale.length > 5 && <p className="ss-more">`). A row has no plain 清掉 button: only a fresh row has one, 仍然清掉, and the rows idle past twelve hours are cleared by 清掉這 N 個 on the batch. Either way the rows move out at once
 and holds the post for eight seconds with 復原清除
 (`station-ui/src/components/List.tsx:16`, `const UNDO_S = 8;`); after that it posts `/clear` for a row, and
 `/clear-stale` once per registry for a whole batch
