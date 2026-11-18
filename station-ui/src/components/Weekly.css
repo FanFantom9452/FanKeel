@@ -1,26 +1,25 @@
 /* station-ui/src/components/Weekly.css — 週報頁（mockup-F8.html :324-392 的 F8 段）。只定義 sd-wk 開頭的 class；
    顏色只取 token，間距 4/8/16/24/32/48。 */
-.sd-wk { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; grid-template-areas: "head head" "doc rail"; gap: 24px 32px; align-items: start; max-inline-size: 88rem; }
-@media (max-width: 1100px) { .sd-wk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "doc" "rail"; } }
-.sd-wk-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 48px; min-inline-size: 0; }
-.sd-wk-title { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
-.sd-wk-copy { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; max-inline-size: 32rem; }
+.sd-wk { min-inline-size: 0; }
+.sd-wk-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-inline-size: 0; }
+.sd-wk-cell { min-inline-size: 0; }
+@media (min-width: 1024px) { .sd-wk-pane { grid-template-columns: minmax(0, 17rem) minmax(0, 22rem) minmax(0, 1fr); } }
+.sd-wk-copy { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
 .sd-wk-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sd-wk-cmd code { font-family: var(--font-mono); font-size: 13px; line-height: 32px; padding-inline: 8px; border-radius: 6px; background: var(--muted); color: var(--foreground); }
 .sd-wk-said { font-size: 12px; color: var(--muted-foreground); }
 .sd-wk-said[data-ok] { color: var(--sd-ok); }
 .sd-wk-hint { margin: 0; font-size: 12px; line-height: 1.7; max-inline-size: 60ch; }
 
-.sd-wk-doc { grid-area: doc; display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.sd-wk-doc { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .sd-wk-doc-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
 .sd-wk-doc-title { display: flex; flex-direction: column; gap: 4px; flex: 1 1 16rem; min-inline-size: 0; }
 .sd-wk-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; line-height: 1.5; }
 .sd-wk-meta > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .sd-wk-doc-act { display: flex; gap: 8px; flex-shrink: 0; }
-.sd-wk-frame { display: block; inline-size: 100%; block-size: max(32rem, calc(100dvh - var(--sd-head-h, 56px) - 12rem)); border: 1px solid var(--border); border-radius: 10px; background: var(--background); box-sizing: border-box; }
+.sd-wk-frame { display: block; inline-size: 100%; block-size: max(20rem, calc(100dvh - 30rem)); border: 1px solid var(--border); border-radius: 8px; background: var(--background); box-sizing: border-box; }
 .sd-wk-new { display: inline-block; margin-inline-end: 8px; padding-inline: 4px; border-radius: 4px; background: var(--foreground); color: var(--background); font-size: 12px; line-height: 20px; }
 
-.sd-wk-rail { grid-area: rail; display: flex; flex-direction: column; gap: 48px; min-inline-size: 0; }
 .sd-wk-sec { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .sd-wk-sec-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
 .sd-wk-lead { margin: 0; font-size: 12px; line-height: 1.7; }
@@ -47,7 +46,7 @@
 .sd-wk-count[data-over="true"] { color: var(--destructive); font-weight: 500; }
 .sd-wk-qs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block-start: 16px; border-block-start: 1px solid var(--border); }
 
-.sd-wk-scroll { max-block-size: 30rem; overflow-y: auto; border-block-start: 1px solid var(--border); }
+.sd-wk-scroll { max-block-size: max(10rem, calc(100dvh - 34rem)); overflow-y: auto; border-block-start: 1px solid var(--border); }
 .sd-wk-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .sd-wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px; border-block-end: 1px solid var(--border); font-size: 13px; line-height: 1.5; transition: background-color 150ms ease-out; }
 .sd-wk-row:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }

@@ -1,13 +1,14 @@
-// station-ui/src/components/Weekly.tsx — 週報頁 #/weekly、#/weekly/<until>（mockup-F8.html：weekly-head、weekly-copy、
-// weekly-doc、weekly-rail）。清單讀 GET /station/weekly（scripts/station.js:717）；那份週報放進 iframe，讀 X 組的
-// GET /station/weekly/<until>.html（不含 weekly-nav）。iframe 跟系統深淺色走，不跟站內切換，所以不傳 theme 進去。
+// station-ui/src/components/Weekly.tsx — 文件頁的週報分頁 #/docs?tab=weekly[&until=]（mockup-docs.html weekly-pane：
+// weekly-list、weekly-questions、weekly-doc 三張卡）。清單讀 GET /station/weekly（scripts/station.js:717）；那份週報放進
+// iframe，讀 GET /station/weekly/<until>.html，配色來自 lib/weekly-render.js tokens()（J 組改讀 station token）。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, ExternalLink, Pencil } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { ToolCard } from '@/components/Dash';
 import { getJson, getText, postForm } from '@/lib/fetch';
 import { hrefOf } from '@/lib/route';
-import type { PageProps } from '@/lib/route';
+import type { PageProps, Route } from '@/lib/route';
 import './Weekly.css';
 
 export type Report = { until: string; since: string; done: number; ongoing: number; projects: string[]; html: boolean };
@@ -21,7 +22,6 @@ export const LIST_URL = '/station/weekly';
 export const htmlUrl = (until: string) => '/station/weekly/' + encodeURIComponent(until) + '.html';
 export const H2 = 'm-0 text-base font-semibold leading-snug';
 export const CODE = 'font-mono text-xs [overflow-wrap:anywhere]';
-const H1 = 'm-0 text-xl font-semibold leading-snug [overflow-wrap:anywhere]';
 const DAY = 86400000;
 const utc = (d: string) => Date.parse(d + 'T00:00:00Z');
 const num = (n: number) => Number(n || 0).toLocaleString('en-US');
@@ -30,6 +30,15 @@ const num = (n: number) => Number(n || 0).toLocaleString('en-US');
 export function dayAfter(d: string): string { return new Date(utc(d) + DAY).toISOString().slice(0, 10); }
 export function spanDays(a: string, b: string): number { return Math.round((utc(b) - utc(a)) / DAY) + 1; }
 export function rangeText(a: string, b: string): string { return a + ' 至 ' + (a.slice(0, 4) === b.slice(0, 4) ? b.slice(5) : b); }
+
+/** 週報分頁的網址。舊的 #/weekly/<until> 由 route.ts 轉到 docs，until 可能留在 parts。 */
+export const weeklyHref = (until?: string) => hrefOf('docs') + '?tab=weekly' + (until ? '&until=' + encodeURIComponent(until) : '');
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export function weeklyUntil(route: Route): string | null {
+  const q = route.query.get('until');
+  if (q && DATE.test(q)) return q;
+  return route.parts.find((p) => DATE.test(p)) ?? null;
+}
 
 /** 週報 HTML 裡 lib/weekly-render.js questionsSection（:437-451）畫的題目：id、專案、題目、已存的回覆與時間。 */
 export function parseQuestions(html: string): Question[] {
@@ -73,7 +82,7 @@ export function WeeklyCopy({ latest, read }: { latest: Report | null; read: bool
   }
   return (
     <section data-block="weekly-copy" className="sd-wk-copy" aria-labelledby="wk-copy-h">
-      <h2 id="wk-copy-h" className="m-0 text-sm font-semibold leading-snug">產生新一份週報</h2>
+      <h3 id="wk-copy-h" className="m-0 text-sm font-semibold leading-snug">寫下一期：貼到 session</h3>
       <div className="sd-wk-cmd">
         <code ref={code} id="wk-cmd">{CMD}</code>
         <Button type="button" variant="outline" size="sm" data-action="copy-weekly" aria-describedby="wk-range" onClick={() => void copy()}>
@@ -94,7 +103,7 @@ export function WeeklyCopy({ latest, read }: { latest: Report | null; read: bool
 function Step({ to, label, older, why }: { to: Report | undefined; label: string; older: boolean; why: string }) {
   const inner = older ? <><ChevronLeft aria-hidden="true" />{label}</> : <>{label}<ChevronRight aria-hidden="true" /></>;
   if (!to) return <Button type="button" variant="outline" size="sm" disabled title={why}>{inner}</Button>;
-  return <a href={hrefOf('weekly', to.until)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>{inner}</a>;
+  return <a href={weeklyHref(to.until)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>{inner}</a>;
 }
 
 function docWhy(until: string, d: { status: number; why: string }): string {
@@ -121,7 +130,7 @@ export function WeeklyDoc({ list, until, reports, doc, frameKey, onRetry }: DocP
       <article data-block="weekly-doc" data-state={list.st === 'error' ? 'error' : 'empty'} className="sd-wk-doc" aria-labelledby="wk-doc-h">
         <h2 id="wk-doc-h" className={H2}>週報內容</h2>
         {list.st === 'error'
-          ? <p className="sd-wk-empty">讀不到週報歸檔；右邊的「歷次週報」寫了原因，可以從那裡重新讀取。</p>
+          ? <p className="sd-wk-empty">讀不到週報歸檔；「歷次週報」卡寫了原因，可以從那裡重新讀取。</p>
           : <p className="sd-wk-empty">還沒有週報。用上面的「複製指令」把 <code className={CODE}>/fankeel-weekly</code> 貼到 Claude Code 執行，寫好的那份會在這裡打開。</p>}
       </article>
     );
@@ -173,7 +182,7 @@ function Row({ r, first, current, due }: { r: Report; first: boolean; current: b
   const proj = r.projects.join('、');
   return (
     <li>
-      <a className="sd-wk-row" href={hrefOf('weekly', r.until)} aria-current={current ? 'page' : undefined}>
+      <a className="sd-wk-row" href={weeklyHref(r.until)} data-action="open-issue" aria-current={current ? 'page' : undefined}>
         <span className="sd-wk-rng tabular-nums">{rangeText(since, r.until)}</span>
         <span className="sd-wk-days">{first && <span className="sd-wk-new">最新</span>}<span className="tabular-nums">{spanDays(since, r.until)}</span> 天</span>
         <span className="sd-wk-figs">
@@ -188,7 +197,7 @@ function Row({ r, first, current, due }: { r: Report; first: boolean; current: b
   );
 }
 
-export function WeeklyList({ list, until, due, onRetry }: { list: ListState; until: string | null; due?: Due; onRetry(): void }) {
+export function WeeklyList({ list, until, due, latest, onRetry }: { list: ListState; until: string | null; due?: Due; latest: Report | null; onRetry(): void }) {
   let body: ReactNode;
   if (list.st === 'loading') {
     body = (
@@ -214,7 +223,7 @@ export function WeeklyList({ list, until, due, onRetry }: { list: ListState; unt
     body = <p data-state="empty" className="sd-wk-empty">還沒有週報。用上面的「複製指令」把 <code className={CODE}>/fankeel-weekly</code> 貼到 Claude Code 執行，寫好的那份會列在這裡。</p>;
   } else {
     body = (
-      <div className="sd-wk-scroll sd-scroll" tabIndex={0} role="region" aria-labelledby="wk-list-h">
+      <div className="sd-wk-scroll sd-scroll" tabIndex={0} role="region" aria-label="歷次週報">
         <ol className="sd-wk-rows">
           {list.reports.map((r, i) => (
             <Row key={r.until} r={r} first={i === 0} current={r.until === until} due={due && due.until === r.until ? due : undefined} />
@@ -225,13 +234,10 @@ export function WeeklyList({ list, until, due, onRetry }: { list: ListState; unt
     );
   }
   return (
-    <section data-block="weekly-list" className="sd-wk-sec" aria-labelledby="wk-list-h">
-      <div className="sd-wk-sec-h">
-        <h2 id="wk-list-h" className={H2}>歷次週報</h2>
-        <span className="text-xs text-muted-foreground">依迄日，新的在前</span>
-      </div>
+    <ToolCard title="歷次週報" count={list.st === 'ok' ? list.reports.length : undefined} block="weekly-list">
       {body}
-    </section>
+      <WeeklyCopy latest={latest} read={list.st === 'ok'} />
+    </ToolCard>
   );
 }
 
@@ -264,7 +270,7 @@ function Status({ q, val, note, id }: { q: Question; val: string; note?: Note; i
   if (note?.st === 'err' && val !== q.reply) { st = 'err'; body = <><CircleAlert aria-hidden="true" className="size-3.5" /><span>沒存成：{note.why}。文字還留在框裡，再按一次儲存。</span></>; }
   else if (val !== q.reply) { st = 'dirty'; body = <><Pencil aria-hidden="true" className="size-3.5" /><span>有未儲存的修改</span></>; }
   else if (note?.st === 'cleared') body = <span>已清除回覆</span>;
-  else if (q.reply) { st = 'saved'; body = <><Check aria-hidden="true" className="size-3.5" /><span>已存 <span className="tabular-nums">{q.at}</span>{note?.st === 'saved' ? ' · 左邊的週報已更新' : ''}</span></>; }
+  else if (q.reply) { st = 'saved'; body = <><Check aria-hidden="true" className="size-3.5" /><span>已存 <span className="tabular-nums">{q.at}</span>{note?.st === 'saved' ? ' · 旁邊的週報已更新' : ''}</span></>; }
   return <p className="sd-wk-st" id={id} data-st={st} aria-live="polite">{body}{count}</p>;
 }
 
@@ -322,7 +328,7 @@ export function WeeklyQuestions({ until, doc, nonce, onSaved }: QuestionsProps) 
       </div>
     );
   } else if (doc.st === 'error') {
-    body = <p data-state="error" className="sd-wk-empty">這份週報讀不到，題目也讀不到；左邊寫了原因，可以從那裡重新讀取。</p>;
+    body = <p data-state="error" className="sd-wk-empty">這份週報讀不到，題目也讀不到；報告卡寫了原因，可以從那裡重新讀取。</p>;
   } else if (!qs.length) {
     body = <p data-state="empty" className="sd-wk-empty">這份週報沒有想請教的問題。下次跑 <code className={CODE}>/fankeel-weekly</code> 時把要問老師的事說出來，它會列在這裡，可以直接回覆。</p>;
   } else {
@@ -363,24 +369,25 @@ export function WeeklyQuestions({ until, doc, nonce, onSaved }: QuestionsProps) 
     );
   }
   return (
-    <section data-block="weekly-questions" className="sd-wk-sec" aria-labelledby="wk-qs-h">
-      <div className="sd-wk-sec-h">
-        <h2 id="wk-qs-h" className={H2}>想請教的問題</h2>
-        {doc.st === 'ok' && <span data-wk-qn className="text-xs tabular-nums text-muted-foreground">{qs.length ? qs.length + ' 題 · ' + done + ' 已回覆' : '0 題'}</span>}
-      </div>
-      <p className="sd-wk-lead text-muted-foreground">回覆寫進這份週報檔，左邊的內容跟著更新；寄給老師的就是這份。</p>
+    <ToolCard title="要你回的問題" count={doc.st === 'ok' ? qs.length - done : undefined} block="weekly-questions" scroll>
+      {doc.st === 'ok' && <span data-wk-qn className="text-xs tabular-nums text-muted-foreground">{qs.length ? qs.length + ' 題 · ' + done + ' 已回覆' : '0 題'}</span>}
+      <p className="sd-wk-lead text-muted-foreground">回覆寫進這份週報檔，旁邊的報告跟著更新；寄給老師的就是這份。</p>
       {body}
-    </section>
+    </ToolCard>
   );
 }
 
-export function Weekly({ data, route }: PageProps) {
+export type WeeklyState = { list: ListState; reports: Report[]; until: string | null; doc: DocState; frameKey: number; latest: Due | null; retry(): void; saved(questions: Question[]): void };
+
+/** 週報分頁的資料：清單、看的那一份與它的題目、最新一期待回覆的題數（要你做的事與 KPI 用）。 */
+export function useWeekly(want: string | null): WeeklyState {
   const [list, setList] = useState<ListState>({ st: 'loading' });
   const [listTick, setListTick] = useState(0);
   // 帶著它讀的是哪一份：換路由的那一次 render，effect 還沒把 doc 重設，不比對 until 會拿上一份的題目或錯誤來畫。
   const [read, setRead] = useState<{ until: string; doc: DocState } | null>(null);
   const [docTick, setDocTick] = useState(0);
   const [frameKey, setFrameKey] = useState(0);
+  const [head, setHead] = useState<{ until: string; questions: Question[] } | null>(null);
   useEffect(() => {
     let live = true;
     setList({ st: 'loading' });
@@ -392,7 +399,8 @@ export function Weekly({ data, route }: PageProps) {
     return () => { live = false; };
   }, [listTick]);
   const reports = list.st === 'ok' ? list.reports : [];
-  const until = route.parts[0] ?? reports[0]?.until ?? null;
+  const until = want ?? reports[0]?.until ?? null;
+  const newest = reports[0]?.until ?? null;
   useEffect(() => {
     if (!until) return;
     let live = true;
@@ -402,29 +410,39 @@ export function Weekly({ data, route }: PageProps) {
     });
     return () => { live = false; };
   }, [until, docTick]);
+  // 看的不是最新一期時另讀最新一期：要你做的事數的是最新一期還沒回的題。
+  useEffect(() => {
+    if (!newest || newest === until) return;
+    let live = true;
+    getText(htmlUrl(newest)).then((g) => { if (live && g.ok) setHead({ until: newest, questions: parseQuestions(g.data) }); });
+    return () => { live = false; };
+  }, [newest, until, listTick]);
   const doc: DocState = read && read.until === until ? read.doc : { st: 'loading' };
   const retry = () => { setListTick((n) => n + 1); setDocTick((n) => n + 1); setFrameKey((n) => n + 1); };
-  const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
-  // 存好的回覆換進題目，iframe 換 key 重載，左邊的週報跟著更新（mockup-F8.html:697）。
+  // 存好的回覆換進題目，iframe 換 key 重載，旁邊的週報跟著更新。
   const saved = (questions: Question[]) => {
     if (until) setRead({ until, doc: { st: 'ok', questions } });
     setFrameKey((n) => n + 1);
   };
-  const due = until && doc.st === 'ok' ? { until, open: doc.questions.filter((q) => !q.reply).length, total: doc.questions.length } : undefined;
+  const qs = !newest ? null : newest === until ? (doc.st === 'ok' ? doc.questions : null) : head?.until === newest ? head.questions : null;
+  const latest = newest && qs ? { until: newest, open: qs.filter((q) => !q.reply).length, total: qs.length } : null;
+  return { list, reports, until, doc, frameKey, latest, retry, saved };
+}
+
+/** 週報分頁的三張卡：歷次（含寫下一期）、要你回的問題、報告本體。sub 是手機上只露哪一張（Docs.css 依 data-sub 藏其餘）。 */
+export function WeeklyPane({ w, nonce, sub }: { w: WeeklyState; nonce: string; sub?: string }) {
+  const due = w.until && w.doc.st === 'ok' ? { until: w.until, open: w.doc.questions.filter((q) => !q.reply).length, total: w.doc.questions.length } : undefined;
   return (
-    <div data-block="weekly-page" className="sd-wk">
-      <header data-block="weekly-head" className="sd-wk-head">
-        <div className="sd-wk-title">
-          <h1 className={H1}>週報</h1>
-          <p className="sd-wk-hint text-muted-foreground">給教授的工作週報；檔案在 config dir 的 <code className={CODE}>fankeel/weekly/</code>，不進任何 repo</p>
-        </div>
-        <WeeklyCopy latest={reports[0] ?? null} read={list.st === 'ok'} />
-      </header>
-      <WeeklyDoc list={list} until={until} reports={reports} doc={doc} frameKey={frameKey} onRetry={retry} />
-      <div data-block="weekly-rail" className="sd-wk-rail">
-        {(until || list.st === 'loading') && <WeeklyQuestions until={until} doc={doc} nonce={nonce} onSaved={saved} />}
-        <WeeklyList list={list} until={until} due={due} onRetry={retry} />
-      </div>
+    <div data-block="weekly-pane" className="sd-wk-pane" data-sub={sub}>
+      <div className="sd-wk-cell" data-sub-id="list"><WeeklyList list={w.list} until={w.until} due={due} latest={w.reports[0] ?? null} onRetry={w.retry} /></div>
+      <div className="sd-wk-cell" data-sub-id="questions">{(w.until || w.list.st === 'loading') && <WeeklyQuestions until={w.until} doc={w.doc} nonce={nonce} onSaved={w.saved} />}</div>
+      <div className="sd-wk-cell" data-sub-id="report"><WeeklyDoc list={w.list} until={w.until} reports={w.reports} doc={w.doc} frameKey={w.frameKey} onRetry={w.retry} /></div>
     </div>
   );
+}
+
+/** 單獨畫週報分頁（舊 #/weekly 的元件名留著；文件頁用 WeeklyPane）。 */
+export function Weekly({ data, route }: PageProps) {
+  const w = useWeekly(weeklyUntil(route));
+  return <div data-block="weekly-page" className="sd-wk"><WeeklyPane w={w} nonce={typeof data?.nonce === 'string' ? data.nonce : ''} /></div>;
 }

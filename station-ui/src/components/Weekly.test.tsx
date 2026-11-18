@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hrefOf, parseRoute } from '@/lib/route';
-import { Weekly, WeeklyCopy, WeeklyQuestions, dayAfter, parseQuestions, rangeText, spanDays, stamp } from './Weekly';
+import { parseRoute } from '@/lib/route';
+import { Weekly, WeeklyCopy, WeeklyQuestions, dayAfter, parseQuestions, rangeText, spanDays, stamp, useWeekly, weeklyHref, weeklyUntil } from './Weekly';
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Weekly.css'), 'utf8');
@@ -47,7 +47,7 @@ function stubFetch(over: Record<string, () => Response> = {}) {
   return calls;
 }
 const LOAD = { loading: false, hasData: true, error: null, readAt: 0 };
-function draw(hash = '#/weekly') {
+function draw(hash = '#/docs?tab=weekly') {
   const props = { data: { sessions: [], nonce: 'n0nce' }, load: LOAD, now: 0, route: parseRoute(hash), go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
   return render(<Weekly {...props} />);
 }
@@ -85,6 +85,14 @@ describe('Weekly helpers', () => {
     ]);
     expect(parseQuestions('<p>沒有</p>')).toEqual([]);
   });
+  it('weeklyHref is the docs page on its weekly tab; weeklyUntil reads ?until= first, then a date in the parts', () => {
+    expect(weeklyHref()).toBe('#/docs?tab=weekly');
+    expect(weeklyHref('2026-10-30')).toBe('#/docs?tab=weekly&until=2026-10-30');
+    expect(weeklyUntil(parseRoute('#/docs?tab=weekly&until=2026-10-27'))).toBe('2026-10-27');
+    expect(weeklyUntil({ page: 'docs', parts: ['2026-10-20'], query: new URLSearchParams('tab=weekly') })).toBe('2026-10-20');
+    expect(weeklyUntil(parseRoute('#/docs?tab=weekly&until=nope'))).toBeNull();
+    expect(weeklyUntil(parseRoute('#/docs?tab=weekly'))).toBeNull();
+  });
 });
 
 describe('Weekly page', () => {
@@ -96,7 +104,7 @@ describe('Weekly page', () => {
     expect(frame(container)!.title).toBe('週報內容：2026-10-24 至 10-30');
     expect(rows(container)).toHaveLength(2);
     expect(rows(container)[0].getAttribute('aria-current')).toBe('page');
-    expect(rows(container)[0].getAttribute('href')).toBe(hrefOf('weekly', '2026-10-30'));
+    expect(rows(container)[0].getAttribute('href')).toBe(weeklyHref('2026-10-30'));
     expect(rows(container)[0].textContent).toContain('最新');
     await waitFor(() => expect(rows(container)[0].textContent).toContain('1 題待回覆'));
     expect(container.querySelector('[data-block="weekly-list"]')!.textContent).toContain('共 2 份');
@@ -104,7 +112,7 @@ describe('Weekly page', () => {
   });
   it('#/weekly/<until> opens that report, with 上一份 and 下一份 by end date', async () => {
     stubFetch();
-    const { container } = draw('#/weekly/2026-10-27');
+    const { container } = draw('#/docs?tab=weekly&until=2026-10-27');
     await waitFor(() => expect(frame(container)).not.toBeNull());
     expect(frame(container)!.getAttribute('src')).toBe('/station/weekly/2026-10-27.html');
     expect(rows(container)[1].getAttribute('aria-current')).toBe('page');
@@ -112,7 +120,7 @@ describe('Weekly page', () => {
     const older = screen.getByRole('button', { name: '上一份' }) as HTMLButtonElement;
     expect(older.disabled).toBe(true);
     expect(older.title).toBe('這已是最早的一份');
-    expect(screen.getByRole('link', { name: '下一份' }).getAttribute('href')).toBe(hrefOf('weekly', '2026-10-30'));
+    expect(screen.getByRole('link', { name: '下一份' }).getAttribute('href')).toBe(weeklyHref('2026-10-30'));
     expect(screen.getByRole('link', { name: '開新分頁' }).getAttribute('href')).toBe('/station/weekly/2026-10-27.html');
     expect(container.querySelector('[data-block="weekly-doc"]')!.textContent).toContain('完成 15');
   });
@@ -120,7 +128,7 @@ describe('Weekly page', () => {
     stubFetch();
     const { container } = draw();
     await waitFor(() => expect(frame(container)).not.toBeNull());
-    expect(screen.getByRole('link', { name: '上一份' }).getAttribute('href')).toBe(hrefOf('weekly', '2026-10-27'));
+    expect(screen.getByRole('link', { name: '上一份' }).getAttribute('href')).toBe(weeklyHref('2026-10-27'));
     expect((screen.getByRole('button', { name: '下一份' }) as HTMLButtonElement).disabled).toBe(true);
   });
   it('a report whose questions are all answered says 問題已回覆; one with no questions says nothing', async () => {
@@ -129,27 +137,27 @@ describe('Weekly page', () => {
     await waitFor(() => expect(rows(a.container)[0].textContent).toContain('問題已回覆'));
     expect(rows(a.container)[0].textContent).not.toContain('待回覆');
     a.unmount();
-    const b = draw('#/weekly/2026-10-27');
+    const b = draw('#/docs?tab=weekly&until=2026-10-27');
     await waitFor(() => expect(frame(b.container)).not.toBeNull());
     await act(async () => {});
     expect(b.container.querySelector('[data-block="weekly-list"]')!.textContent).not.toContain('問題已回覆');
   });
   it('moving to another report never shows the previous report’s open questions against it', async () => {
     stubFetch();
-    const v = drawSeen('#/weekly/2026-10-30');
+    const v = drawSeen('#/docs?tab=weekly&until=2026-10-30');
     await waitFor(() => expect(rows(v.container)[0].textContent).toContain('1 題待回覆'));
     const from = v.seen.length;
-    act(() => v.go('#/weekly/2026-10-27'));
+    act(() => v.go('#/docs?tab=weekly&until=2026-10-27'));
     await waitFor(() => expect(frame(v.container)!.getAttribute('src')).toBe('/station/weekly/2026-10-27.html'));
     await act(async () => {});
     expect(v.seen.slice(from).filter((t) => t.includes('待回覆'))).toEqual([]);
   });
   it('moving off a report that failed to load never flashes that failure on the next one', async () => {
     stubFetch({ '/station/weekly/2026-10-30.html': () => res(404, 'gone') });
-    const v = drawSeen('#/weekly/2026-10-30');
+    const v = drawSeen('#/docs?tab=weekly&until=2026-10-30');
     await waitFor(() => expect(v.container.querySelector('[data-block="weekly-doc"][data-state="error"]')).not.toBeNull());
     const from = v.seen.length;
-    act(() => v.go('#/weekly/2026-10-27'));
+    act(() => v.go('#/docs?tab=weekly&until=2026-10-27'));
     await waitFor(() => expect(frame(v.container)).not.toBeNull());
     expect(v.seen.slice(from).filter((t) => t.includes('讀不到'))).toEqual([]);
   });
@@ -190,7 +198,7 @@ describe('Weekly page', () => {
   });
   it('a report the server does not have says which file is missing and offers to read again', async () => {
     const calls = stubFetch({ '/station/weekly/2026-10-30.html': () => res(404, 'no weekly report ends on 2026-10-30') });
-    const { container } = draw('#/weekly/2026-10-30');
+    const { container } = draw('#/docs?tab=weekly&until=2026-10-30');
     await waitFor(() => expect(container.querySelector('[data-block="weekly-doc"][data-state="error"]')).not.toBeNull());
     const doc = container.querySelector('[data-block="weekly-doc"]')!;
     expect(doc.textContent).toContain('讀不到 2026-10-30 這份週報');
@@ -218,7 +226,7 @@ describe('Weekly page', () => {
 describe('Weekly controls', () => {
   it('every button and button-like link is 44px under a coarse pointer and rings on keyboard focus', async () => {
     stubFetch();
-    const { container } = draw('#/weekly/2026-10-27');
+    const { container } = draw('#/docs?tab=weekly&until=2026-10-27');
     await waitFor(() => expect(frame(container)).not.toBeNull());
     const ctrls = [...container.querySelectorAll('[data-block="weekly-page"] button, [data-block="weekly-doc"] a')];
     expect(ctrls.length).toBeGreaterThanOrEqual(4);
@@ -241,7 +249,7 @@ describe('Weekly questions', () => {
   const send = (c: HTMLElement) => c.querySelector('[data-block="weekly-questions"] [data-action="reply"]') as HTMLButtonElement;
   const posts = (calls: { url: string; init?: RequestInit }[]) =>
     calls.filter((c) => c.url === '/station/weekly/2026-10-30/reply').map((c) => Object.fromEntries(new URLSearchParams(String(c.init?.body))));
-  async function ready(hash = '#/weekly') {
+  async function ready(hash = '#/docs?tab=weekly') {
     const out = draw(hash);
     await waitFor(() => expect(out.container.querySelectorAll('[data-block="weekly-questions"] textarea')).toHaveLength(2));
     return out.container;
@@ -266,7 +274,7 @@ describe('Weekly questions', () => {
     expect(send(c).textContent).toBe('儲存 1 則回覆');
     const before = frame(c);
     fireEvent.click(send(c));
-    await waitFor(() => expect(st(c, 'q2')).toMatch(/^已存 \d+\/\d+ \d\d:\d\d · 左邊的週報已更新$/));
+    await waitFor(() => expect(st(c, 'q2')).toMatch(/^已存 \d+\/\d+ \d\d:\d\d · 旁邊的週報已更新$/));
     const sent = calls.find((x) => x.url === '/station/weekly/2026-10-30/reply')!;
     expect(sent.init?.method).toBe('POST');
     expect(posts(calls)).toEqual([{ nonce: 'n0nce', id: 'q2', reply: '先停掉' }]);
@@ -391,7 +399,7 @@ describe('Weekly questions', () => {
   });
   it('a report with no questions says how to get some', async () => {
     stubFetch();
-    const { container } = draw('#/weekly/2026-10-27');
+    const { container } = draw('#/docs?tab=weekly&until=2026-10-27');
     await waitFor(() => expect(container.querySelector('[data-block="weekly-questions"] [data-state="empty"]')).not.toBeNull());
     expect(container.querySelector('[data-wk-qn]')!.textContent).toBe('0 題');
     expect(container.querySelector('[data-block="weekly-questions"]')!.textContent).toContain('這份週報沒有想請教的問題');
@@ -399,11 +407,11 @@ describe('Weekly questions', () => {
   it('a save that lands after moving to another report leaves that report alone', async () => {
     let land: (r: Response) => void = () => {};
     stubFetch({ '/station/weekly/2026-10-30/reply': () => new Promise<Response>((ok) => { land = ok; }) as unknown as Response });
-    const v = drawSeen('#/weekly/2026-10-30');
+    const v = drawSeen('#/docs?tab=weekly&until=2026-10-30');
     await waitFor(() => expect(v.container.querySelectorAll('[data-block="weekly-questions"] textarea')).toHaveLength(2));
     fireEvent.change(area(v.container, 'q2'), { target: { value: '先停掉' } });
     fireEvent.click(send(v.container));
-    act(() => v.go('#/weekly/2026-10-27'));
+    act(() => v.go('#/docs?tab=weekly&until=2026-10-27'));
     const empty = () => v.container.querySelector('[data-block="weekly-questions"] [data-state="empty"]');
     await waitFor(() => expect(empty()).not.toBeNull());
     await act(async () => { land(res(200, JSON.stringify({ ok: true, id: 'q2', repliedAt: '2026-11-17T01:02:00.000Z' }))); });
@@ -424,5 +432,39 @@ describe('Weekly questions', () => {
   it('the report title keeps a 16rem basis so the action group wraps below it at 412', () => {
     expect(css).toMatch(/\.sd-wk-doc-title \{[^}]*flex: 1 1 16rem/);
     expect(css).toMatch(/\.sd-wk-doc-bar \{[^}]*flex-wrap: wrap/);
+  });
+});
+
+function Latest({ want }: { want: string | null }) {
+  const w = useWeekly(want);
+  return <output data-testid="latest">{JSON.stringify(w.latest)}</output>;
+}
+
+describe('Weekly pane', () => {
+  it('useWeekly counts the newest report’s open questions even while an older one is shown', async () => {
+    const calls = stubFetch();
+    render(<Latest want="2026-10-27" />);
+    await waitFor(() => expect(screen.getByTestId('latest').textContent).toBe(JSON.stringify({ until: '2026-10-30', open: 1, total: 2 })));
+    expect(calls.filter((c) => c.url === '/station/weekly/2026-10-30.html')).toHaveLength(1);
+  });
+  it('on the newest report it reads that report once, not twice', async () => {
+    const calls = stubFetch();
+    render(<Latest want={null} />);
+    await waitFor(() => expect(screen.getByTestId('latest').textContent).toBe(JSON.stringify({ until: '2026-10-30', open: 1, total: 2 })));
+    expect(calls.filter((c) => c.url === '/station/weekly/2026-10-30.html')).toHaveLength(1);
+  });
+  it('the pane holds list, questions and report cells in that order, and the copy command sits under the list', async () => {
+    stubFetch();
+    const { container } = draw();
+    await waitFor(() => expect(frame(container)).not.toBeNull());
+    const pane = container.querySelector('[data-block="weekly-pane"]')!;
+    expect([...pane.children].map((c) => c.getAttribute('data-sub-id'))).toEqual(['list', 'questions', 'report']);
+    expect(pane.querySelector('[data-sub-id="list"] [data-block="weekly-list"] [data-action="copy-weekly"]')).not.toBeNull();
+    expect(pane.querySelector('[data-sub-id="report"] [data-block="weekly-doc"]')).not.toBeNull();
+  });
+  it('three columns from 1024px; the report frame and the list scroller size to the viewport', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{ \.sd-wk-pane \{ grid-template-columns: minmax\(0, 17rem\) minmax\(0, 22rem\) minmax\(0, 1fr\);/);
+    expect(css).toMatch(/\.sd-wk-frame \{[^}]*block-size: max\(20rem, calc\(100dvh - 30rem\)\)/);
+    expect(css).not.toMatch(/\.sd-wk-rail|\.sd-wk-head/);
   });
 });
