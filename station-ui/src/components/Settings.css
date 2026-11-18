@@ -20,7 +20,7 @@
 .st-h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .st-pair-h { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .st-pair-h { font-size: 18px; line-height: 1.4; }
-.st-h4, .st-legend,.st-label { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
+.st-h4, .st-legend, .st-label { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
 .st-off p, .st-empty p { margin: 0; }
 .st-help, .st-err, .st-saved, .st-note, .st-dev-meta, .st-peer-dns, .st-kv dt { margin: 0; max-inline-size: 65ch; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .st-err { display: flex; align-items: flex-start; gap: 4px; color: var(--destructive); }
