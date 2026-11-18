@@ -1,79 +1,32 @@
 /* station-ui/src/components/Session.css — session 詳情（mockup.html 的 sd-* 區塊）；token 來自 index.css（A 組）。 */
 .sd-detail { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
-.sd-crumbs, .sd-meta, .sd-gate-meta, .sd-route-row, .sd-sent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 0.875rem; }
+.sd-crumbs, .sd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 0.875rem; }
 .sd-crumbs { gap: 4px; }
 .sd-link, .sd-link-quiet { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; color: var(--primary); }
-.sd-link-quiet, .sd-meta, .sd-route-label, .sd-muted, .sd-q-head, .sd-hint, .sd-opt-desc, .sd-kbd, .sd-figs dt, .sd-step[data-at='todo'] { color: var(--sd-muted-ink); }
+.sd-link-quiet, .sd-meta, .sd-muted, .sd-step[data-at='todo'] { color: var(--sd-muted-ink); }
 .sd-link:hover, .sd-link-quiet:hover { text-decoration: underline; text-underline-offset: 4px; }
 .sd-link:active, .sd-link-quiet:active { opacity: 0.8; }
-.sd-link:focus-visible, .sd-link-quiet:focus-visible, .sd-gate-q:focus-visible, .sd-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sd-link:focus-visible, .sd-link-quiet:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .sd-crumb-sep { color: var(--muted-foreground); }
-.sd-head, .sd-head-title, .sd-sent { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.sd-head, .sd-head-title { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .sd-head-title { flex: 1 1 24rem; gap: 8px; }
 .sd-head-main { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
 .sd-h1 { font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
 .sd-chip { border-radius: var(--radius-sm); background: var(--muted); padding: 0 8px; }
-.sd-code, .sd-kbd { font-family: ui-monospace, monospace; font-size: 0.75rem; }
-.sd-figs { display: flex; flex-wrap: wrap; gap: 24px; }
-.sd-figs dt { font-size: 0.75rem; }
-.sd-figs dd { font-size: 1.125rem; font-weight: 600; }
-.sd-route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
-.sd-step { display: inline-flex; align-items: center; gap: 8px; }
-.sd-step + .sd-step::before { content: ""; inline-size: 24px; block-size: 1px; margin-inline-start: 8px; background: var(--border); }
-.sd-step[data-at='cur'] .sd-step-name { font-weight: 600; }
-.sd-step-mark { inline-size: 8px; block-size: 8px; border: 2px solid var(--muted-foreground); border-radius: 999px; }
-.sd-step[data-at='done'] .sd-step-mark { background: var(--muted-foreground); }
-.sd-step[data-at='cur'] .sd-step-mark { border-color: var(--primary); background: var(--primary); }
-.sd-step[data-at='gate'] .sd-step-name { padding-inline: 8px; border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
-.sd-gate-mark { display: none; }
-.sd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-@media (min-width: 1024px) { .sd-grid { grid-template-columns: minmax(0, 1fr) 20rem; } }
-/* Below the two-column width the grid's children join .sd-detail's flow so the Pane aside can sort after the tabs. */
-@media (max-width: 1023px) { .sd-grid { display: contents; } .sd-grid > .sd-pane { order: 1; } }
-.sd-gate { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); scroll-padding-block-end: 96px; }
-.sd-badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
-.sd-badge-wait { color: var(--sd-warn); }
-.sd-badge-ok { color: var(--sd-ok); }
-.sd-gate-q { margin-block-start: 8px; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
-.sd-gate-form { display: flex; flex-direction: column; gap: 32px; }
-.sd-q, .sd-opts, .sd-opt-body { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
-.sd-q:disabled { opacity: 0.6; }
-.sd-q-legend { margin-block-end: 8px; font-weight: 500; }
-.sd-q-head { margin-inline-end: 8px; }
-.sd-opt { display: flex; align-items: flex-start; gap: 16px; min-block-size: 44px; padding: 16px; border: 1px solid var(--border); border-radius: 0; cursor: pointer; transition: background-color 150ms; }
-.sd-opt:hover { background: var(--accent); }
-.sd-opt:active { background: color-mix(in oklab, var(--accent) 70%, transparent); }
-.sd-opt:has(input:checked) { border-color: var(--primary); }
-.sd-opt:has(input:disabled) { cursor: not-allowed; }
-.sd-opt input { margin-block-start: 4px; }
-.sd-opt-body { flex: 1; gap: 4px; overflow-wrap: anywhere; }
-.sd-opt-label { font-weight: 500; }
-.sd-opt-desc { font-size: 0.875rem; }
-.sd-kbd { padding: 0 4px; border: 1px solid var(--border); border-radius: 0; }
-.sd-gate-foot { position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding-block: 16px; border-block-start: 1px solid var(--border); background: var(--card); }
-.sd-hint { margin-inline-end: auto; font-size: 0.75rem; }
-.sd-send { block-size: auto; min-block-size: 36px; max-inline-size: 100%; white-space: normal; }
+.sd-code { font-family: ui-monospace, monospace; font-size: 0.75rem; }
 .sd-p { max-inline-size: 65ch; }
 .sd-sk { display: block; max-inline-size: 100%; border-radius: var(--radius-sm); background: var(--muted); }
-.sd-gate .sd-sk { border-radius: 0; }
 .sd-sk-col { display: flex; flex-direction: column; gap: 8px; }
 .sd-sk-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.sd-sk-end { justify-content: flex-end; }
 .sd-err { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; font-size: 0.875rem; }
 .sd-err-ic { flex-shrink: 0; margin-block-start: 4px; color: var(--destructive); }
 .sd-err-body { flex: 1 1 16rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .sd-err-body b { font-weight: 600; }
-/* Button's pointer-coarse:h-11 loses to .sd-send's unlayered min-block-size, so coarse sizes are set here. */
-@media (pointer: coarse) { .sd-send, .sd-link, .sd-link-quiet { min-block-size: 44px; } }
-.sd-pane { display: flex; flex-direction: column; gap: 16px; align-self: start; min-inline-size: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); }
-/* With no gate card on the page the aside still sits in the 20rem rail, not the wide column. */
-.sd-grid > .sd-pane { grid-column: -2 / -1; }
-.sd-pane-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; font-size: 0.875rem; }
+@media (pointer: coarse) { .sd-link, .sd-link-quiet { min-block-size: 44px; } }
 .sd-h2 { font-size: 1rem; font-weight: 600; }
 .sd-h3 { display: flex; gap: 8px; font-size: 0.875rem; font-weight: 600; }
 .sd-sec, .sd-list, .sd-card-tab { display: flex; flex-direction: column; gap: 8px; }
 .sd-list { gap: 4px; font-size: 0.875rem; }
-.sd-pane-rows { margin: 0; font-family: ui-monospace, monospace; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sd-tabs, .sd-panel { display: flex; flex-direction: column; gap: 24px; min-inline-size: 0; }
 .sd-tablist { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; border-block-end: 1px solid var(--border); }
 .sd-tab { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 16px; border-block-end: 2px solid transparent; color: var(--sd-muted-ink); transition: color 150ms, border-color 150ms; }
@@ -96,3 +49,28 @@
 .sd-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; min-block-size: 5rem; font-size: 0.875rem; }
 .sd-kv-col { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
 .sd-kv-col > div { display: contents; }
+/* session 詳情的概要（mockup-session.html session-head, session-stop, session-route, session-kpi, session-cards, toast-stop）。 */
+.sd-stop { position: relative; flex-shrink: 0; }
+.sd-stop-pop { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; inline-size: min(22rem, 90vw); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font-size: 0.875rem; }
+.sd-stop-h { font-weight: 600; overflow-wrap: anywhere; }
+.sd-stop-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.sd-stop-go, .sd-stop-err { color: var(--destructive); }
+.sd-stop-err { display: flex; align-items: flex-start; gap: 4px; }
+.sd-chip[data-tone='stop'] { display: inline-flex; align-items: center; gap: 4px; padding-block: 4px; color: var(--sd-muted-ink); }
+.sd-route { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 8px; }
+.sd-step { display: flex; flex-direction: column; gap: 4px; padding-block-start: 8px; border-block-start: 2px solid var(--border); font-size: 0.875rem; }
+.sd-step[data-at='done'] { border-block-start-color: var(--muted-foreground); }
+.sd-step[data-at='now'] { border-block-start-color: var(--primary); }
+.sd-step[data-at='now'] .sd-step-name { font-weight: 600; }
+.sd-step-t { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 0.75rem; }
+.sd-step[data-over] .sd-step-t b, .sd-warn-ic { color: var(--sd-warn); }
+.sd-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 1024px) { .sd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sd-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 1024px) { .sd-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.sd-toast { position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 30; display: flex; align-items: flex-start; gap: 8px; max-inline-size: min(28rem, calc(100vw - 48px)); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font-size: 0.875rem; }
+.sd-toast-t { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+.sd-toast-x { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; border-radius: var(--radius-sm); }
+.sd-toast-x:hover { background: var(--accent); }
+.sd-toast-x:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) { .sd-toast-x { min-inline-size: 44px; min-block-size: 44px; } }

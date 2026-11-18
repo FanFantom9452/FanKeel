@@ -347,6 +347,10 @@ describe('overview cards (mockup-session.html session-cards)', () => {
     expect(items[0].textContent).toContain('e2');
     expect(items[7].textContent).toContain('e9');
   });
+  it('TalkRecent with no prompt or gate says so', () => {
+    const { container } = render(<TalkRecent detail={withEvents([])} />);
+    expect(container.querySelector('p[data-state="empty"]')!.textContent).toContain('還沒有提示或關卡');
+  });
   it('DispatchRows lists five agents with the running one first', () => {
     const rows = Array.from({ length: 7 }, (_, i) => ({ id: 'a' + i, label: '審 task ' + i, agentType: 'fankeel-reviewer', from: T0 + i * MIN, durMs: 4 * MIN, usd: 0.01 }));
     const d = { ...blankDetail('s1'), rows, states: { a0: 'running' } } as unknown as Detail;

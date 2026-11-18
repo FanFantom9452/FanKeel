@@ -347,7 +347,7 @@ export function SessionTalk({ detail, talk = null, onMore }: { detail: Detail; n
   );
 }
 
-// 概要的三張卡（mockup-session.html session-cards）：卡框、標題列與「看全部」在 Session.tsx 的 ToolCard，這裡只畫列。
+// 概要的三張卡（mockup-session.html session-cards）：卡框、標題列與「看全部」是 Dash.tsx 的 ToolCard，由 Session.tsx 畫；這裡只畫列。
 const LINE = 'flex min-h-6 items-start gap-2 border-t py-2 text-sm first:border-t-0';
 const EMPTY = 'text-sm text-muted-foreground';
 
