@@ -307,7 +307,7 @@ test('sightOf: pid from CLAUDE_PID, NaN when unset; account reads the config dir
   }
 });
 
-test('sightOf: CLAUDE_CODE_ACCOUNT_UUID is the account, and a different config dir sign-in is the login', () => {
+test('sightOf: CLAUDE_CODE_ACCOUNT_UUID is the account, else the config dir sign-in', () => {
   const keys = ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_ACCOUNT_UUID'];
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   const dir = tmp('fankeel-sight-env-');
@@ -317,16 +317,11 @@ test('sightOf: CLAUDE_CODE_ACCOUNT_UUID is the account, and a different config d
     process.env.CLAUDE_CONFIG_DIR = dir;
     process.env.CLAUDE_CODE_ACCOUNT_UUID = 'acct-env';
     assert.equal(live.sightOf().account(), 'acct-env');
-    assert.equal(live.sightOf().login(), 'acct-cli');
-    process.env.CLAUDE_CODE_ACCOUNT_UUID = 'acct-cli';
-    assert.equal(live.sightOf().login(), null, 'the same account is not a login of its own');
     delete process.env.CLAUDE_CODE_ACCOUNT_UUID;
     assert.equal(live.sightOf().account(), 'acct-cli');
-    assert.equal(live.sightOf().login(), null);
     fs.rmSync(path.join(dir, '.claude.json'));
     process.env.CLAUDE_CODE_ACCOUNT_UUID = 'acct-env';
     assert.equal(live.sightOf().account(), 'acct-env', 'no .claude.json still leaves the env account');
-    assert.equal(live.sightOf().login(), null);
   } finally {
     for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
   }

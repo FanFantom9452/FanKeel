@@ -51,3 +51,15 @@ test('no env account: the .claude.json sign-in is the row account, as before', a
 test('the login field is named nowhere in hooks/pane.ts (entry-7 done condition)', () => {
     assert.doesNotMatch(named('hooks/pane.ts'), /\blogin\b/);
 });
+
+test('sightOf hands touch pid, key, transcript and account, and nothing named login', () => {
+    const live = require('../lib/live.js');
+    const sight = live.sightOf('t.jsonl');
+    assert.deepEqual(Object.keys(sight).sort(), ['account', 'key', 'pid', 'transcript']);
+    assert.equal(typeof sight.account, 'function');
+    assert.equal(sight.transcript, 't.jsonl');
+});
+
+test('the login field is named nowhere in lib/live.js (entry-7 done condition)', () => {
+    assert.doesNotMatch(named('lib/live.js'), /\blogin\b/);
+});
