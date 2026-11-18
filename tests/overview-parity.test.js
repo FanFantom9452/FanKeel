@@ -57,7 +57,10 @@ test('lib/overview-fields.json is the eight overview fields of mockup-F12, in it
 test('the Pane overview blocks equal lib/overview-fields.json, and OVERVIEW is the same list', async () => {
     const m = await load();
     const rows = m.statusRows(full);
-    assert.deepEqual([...new Set(rows.map((r) => r.block))], FIELDS.fields);
+    // The TODO block is no overview field (OVERVIEW stays the mirror): the rest equal the fields, it right after the summary.
+    const blocks = [...new Set(rows.map((r) => r.block))];
+    assert.deepEqual(blocks.filter((b) => b !== 'todo'), FIELDS.fields);
+    assert.equal(blocks.indexOf('todo'), blocks.indexOf('summary') + 1);
     assert.deepEqual([...m.OVERVIEW], FIELDS.fields);
 });
 
@@ -65,8 +68,9 @@ test('a field with nothing to show is left out, and the ones left keep the order
     const m = await load();
     const bare = m.statusRows({ ...full, others: [], gateAt: null, limits: undefined, main: undefined, agents: [] });
     const seen = [...new Set(bare.map((r) => r.block))];
-    assert.deepEqual(seen, FIELDS.fields.filter((f) => seen.includes(f)));
-    assert.deepEqual(seen, ['away', 'task', 'summary', 'foot']);
+    const fields = seen.filter((b) => b !== 'todo');
+    assert.deepEqual(fields, FIELDS.fields.filter((f) => fields.includes(f)));
+    assert.deepEqual(seen, ['away', 'task', 'summary', 'todo', 'foot']);
 });
 
 test('the overview carries what the band carried: stage, gate seconds, away, ctx/5h/7d, model · effort, remote and the version', async () => {

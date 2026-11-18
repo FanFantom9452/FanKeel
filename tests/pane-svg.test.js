@@ -525,7 +525,9 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
     }
     // The overview's notes card opens the notes tab.
     const cards = found.find((l) => l.client.props.id === 'cards').client.props.targets;
-    await press(hooks, $, 'cards', centre(cards.find((t) => t.name.startsWith('筆記'))));
+    // Targets are in cells (centre takes px): with the Agents and Shell boxes always drawn, the notes card is not at 0,0.
+    const note = cards.find((t) => t.name.startsWith('筆記'));
+    await press(hooks, $, 'cards', { x: note.x + Math.floor(note.w / 2), y: note.y + Math.floor(note.h / 2) });
     assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸筆記'));
 });
 
@@ -871,11 +873,12 @@ test('F2, F5-F8: an overview block with a jump is one drawing with its › and o
     assert.ok(!parts.some((p) => p.id === 'jump-clash'));
 });
 
-test('F5-F8 on the engine: a press on a jumping block opens the tab it names; the overview with the clash and a plan fits 32 rows unscrolled', async () => {
+test('F5-F8 on the engine: a press on a jumping block opens the tab it names; the overview with the clash and a plan fits 44 rows unscrolled', async () => {
     const { pane, hooks, $ } = await drawn({ client: true });
     const tree = await pane('desktop');
     const tallOf = (n) => (n.tag === 'Box' && n.props.height ? n.props.height : n.tag === 'Svg' ? Math.ceil(Number(/height="([\d.]+)"/.exec(n.props.source)[1]) / 16) : 1);
-    assert.ok(kids(tree).reduce((n, c) => n + tallOf(c), 0) <= 32, kids(tree).map(tallOf).join(','));
+    // 30 rows before the approved mockup, which adds the foot's second row (2), the TODO ring and its blank row (7) and a second row of boxes (4).
+    assert.ok(kids(tree).reduce((n, c) => n + tallOf(c), 0) <= 44, kids(tree).map(tallOf).join(','));
     const jumps = layers(tree).filter((l) => l.client.props.id.startsWith('jump-') && /前往/.test(l.client.props.targets[0].name));
     assert.ok(jumps.length >= 2, layers(tree).map((l) => l.client.props.id).join(','));
     for (const l of jumps) {
@@ -888,7 +891,7 @@ test('F5-F8 on the engine: a press on a jumping block opens the tab it names; th
     }
 });
 
-test('362 agents: at most 8 rows a level, a spend on every agent row, and a folded second level draws no rows under it and Σ its subtree', async () => {
+test('362 agents: at most 20 rows a level, a spend on every agent row, and a folded second level draws no rows under it and Σ its subtree', async () => {
     const { paneParts } = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     const node = (id, kids = [], end = null) => ({ id, title: 'agent ' + id, type: 'fankeel-reader', model: 'sonnet 5.5', effort: 'medium', at: NOW - 5 * M, end, tokens: 1000, spend: { peak: 1000, usd: 0.01, written: 10 }, kids, stalled: false });
@@ -904,7 +907,7 @@ test('362 agents: at most 8 rows a level, a spend on every agent row, and a fold
     for (const r of open.rows) {
         level.length = r.agent.depth + 1;
         level[r.agent.depth] = (level[r.agent.depth] || 0) + 1;
-        assert.ok(level[r.agent.depth] <= 8, `more than 8 rows under one parent at depth ${r.agent.depth}`);
+        assert.ok(level[r.agent.depth] <= 20, `more than 20 rows under one parent at depth ${r.agent.depth}`);
     }
     assert.equal(words(open.part.source).filter((w) => /^(Σ )?\$\d/.test(w)).length, open.rows.length);
     assert.ok(open.part.hits.some((h) => h.act.press === 'agent' && h.act.id === 'r0'));
@@ -928,7 +931,7 @@ test('§4 timeline: a dot a station on one line, the current one large with its 
     assert.ok(words(routeSvg(long, NOW, 41)).includes('verify 1234分'));
 });
 
-test('§4 foot: one status bar of the model chip with a five-step effort bar, the remote chip, the version and two icon buttons', async () => {
+test('§4 foot: two rows — the model chip with a five-step effort bar, the remote chip and the version, then the two buttons', async () => {
     const { paneParts } = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     const base = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, station: 'http://127.0.0.1:28888/', version: '0.238.2', main: { model: 'opus 5.5', effort: 'medium', spend: null }, remote: true };
@@ -937,7 +940,7 @@ test('§4 foot: one status bar of the model chip with a five-step effort bar, th
         return paneParts(input, statusRows(input), { client: true, mark }).find((p) => p.id === 'foot');
     };
     const rest = foot({});
-    assert.match(rest.source, /^<svg [^>]*height="32"/);
+    assert.match(rest.source, /^<svg [^>]*height="64"/);
     assert.deepEqual(rest.hits.map((h) => h.key), ['s', 'l']);
     assert.equal(rest.source.split('class="lv on"').length - 1, 2);
     assert.equal(rest.source.split('class="lv"').length - 1, 3);
@@ -946,8 +949,8 @@ test('§4 foot: one status bar of the model chip with a five-step effort bar, th
     assert.ok(rest.source.includes('<title>遠端 ✓</title>'));
     assert.ok(foot({ remote: false }).source.includes('<title>遠端 ✗</title>'));
     assert.ok(foot({ remote: null }).source.includes('<title>遠端 ?</title>'));
-    assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="1" [^>]*fill="#a8a8a8"/);
-    assert.match(foot({}, { hover: null, down: { id: 'foot', at: 0 } }).source, /class="solid" x="[\d.]+" y="3" [^>]*fill="#767676"/);
-    assert.match(foot({ opening: true }, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="2" [^>]*fill="#767676"/);
+    assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="33" [^>]*fill="#a8a8a8"/);
+    assert.match(foot({}, { hover: null, down: { id: 'foot', at: 0 } }).source, /class="solid" x="[\d.]+" y="35" [^>]*fill="#767676"/);
+    assert.match(foot({ opening: true }, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="34" [^>]*fill="#767676"/);
     assert.match(foot({}, { hover: { id: 'foot', at: 1 }, down: null }).source, /fill-opacity="0.2" stroke="#8a8a8a" stroke-width="1"/);
 });

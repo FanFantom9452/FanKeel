@@ -108,7 +108,7 @@ export type Other = { id: string; entry: Entry }
 // 'lang' takes the next language. `title` is the whole text where `text` was cut to fit.
 // `backgroundColor` and `gap` are the band's (awaySegs): a badge's ground, and the cells of space before a segment.
 export type Seg = { text: string; color?: string; backgroundColor?: string; bold?: boolean; gap?: number; press?: 'station' | 'fold' | 'todo' | 'lang'; fold?: Fold; to?: string; title?: string }
-// design §1: six tabs, each answering one question. Away went into tasks; the TODO is the station's alone.
+// design §1: six tabs, each answering one question. Away went into tasks; the TODO into the overview.
 export const TABS = ['overview', 'agents', 'shell', 'tasks', 'notes', 'spend'] as const
 export type Tab = (typeof TABS)[number]
 // F12: the overview's blocks, top to bottom (mockup-F12.html). The mod cannot read lib/, so
@@ -116,13 +116,15 @@ export type Tab = (typeof TABS)[number]
 export const OVERVIEW = ['gate', 'clash', 'away', 'task', 'limits', 'summary', 'spend', 'foot'] as const
 
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
-export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells'
+// agRun, agDone, agWf: the Agents tab's three folds (running, done, workflow steps), .fankeel/build/2026-11-18-pane-foot-todo/mockup.html.
+export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells' | 'agRun' | 'agDone' | 'agWf'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
 // design §3: an agents-block row's agent — the tree's id (hooks/pane.ts collapses by it), its level (0 a root),
 // how many agents hang under it, its own dollars and its subtree's (0 where unpriced), whether it is collapsed,
 // and whether it is stalled. The 還有 N 個 row has none.
-export type AgentRow = { id: string; depth: number; kids: number; spend: number; sum: number; folded: boolean; stalled: boolean }
+// group: a Workflow's row, whose own dollars are always $0 (its script runs no model): it reads its steps' total.
+export type AgentRow = { id: string; depth: number; kids: number; spend: number; sum: number; folded: boolean; stalled: boolean; group?: boolean }
 // One drawn row. No segments is the blank row above a block. `who` is the
 // neighbour a clash row names: hooks/pane.ts counts them against the band's flag.
 // `jump` (the overview alone, design §2): the tab a press on the row opens, or 'gate' for the station's gate page.
@@ -555,8 +557,9 @@ function fit(r: Row, cols: number): Row {
 // The most roots the agents block lists, and the most agents under each, where it shares the Pane with other blocks.
 const AGENT_ROOTS = 6
 const AGENT_KIDS = 3
-// design §3: on the Agents tab each level lists at most this many, the rest one 還有 N 個 row (pane-28: 362 agents).
-export const AGENT_LEVEL = 8
+// design §3: on the Agents tab each level lists at most this many, the rest one 還有 N 個 row. The approved mockup
+// lists all 17 of a task's agents; an agent row is about 400 characters of Svg, so 20 keeps a 222-row tree under SVG_MAX.
+export const AGENT_LEVEL = 20
 
 // Running: no stop, and not stalled (hooks/pane-agents.ts agentTree).
 const runs = (n: AgentNode): boolean => n.end === null && !n.stalled
@@ -572,7 +575,7 @@ const sumOf = (n: AgentNode): number => n.kids.reduce((s, k) => s + sumOf(k), us
 // agent in `collapsed`. On the Agents tab (`whole`) each level lists AGENT_LEVEL, elsewhere
 // AGENT_ROOTS roots and AGENT_KIDS under each; the rest is one 還有 N 個 row. The counts in
 // the head include every descendant, drawn or not. Folded, the head row alone.
-function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false, collapsed: string[] = []): Row[] {
+function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang, whole = false, collapsed: string[] = [], sections: Partial<Record<Fold, boolean>> = {}): Row[] {
   if (!nodes.length) return []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((n) => [n, ...all(n.kids)])
   const every = all(nodes).filter((n) => !n.group)
@@ -585,11 +588,13 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
     const fold = n.kids.length > 0 && shut.has(n.id)
     const sum = sumOf(n)
     const spent = n.spend ? spendLabel(n.spend) : typeof n.tokens === 'number' ? ` · ${tokenLabel(n.tokens)}` : ''
-    const after = ` · ${n.model} · ${n.effort} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${spent}${quiet ? say(lang, 'status.stalled') : ''}${fold ? say(lang, 'status.sum', { v: sum.toFixed(2) }) : ''}`
+    // A Workflow's row: its steps' total in place of its own $0, the subtotal the head and the spend never add again;
+    // no effort (a real one reads ?), so the total fits a 41-cell row.
+    const after = ` · ${n.model}${n.group ? '' : ` · ${n.effort}`} · ${say(lang, 'status.min', { n: mins((n.end ?? now) - n.at) })}${n.group ? ` · ${say(lang, 'agents.total', { v: sum.toFixed(2) })}` : spent}${quiet ? say(lang, 'status.stalled') : ''}${fold ? say(lang, 'status.sum', { v: sum.toFixed(2) }) : ''}`
     const name = cut(n.title || n.type || n.id, Math.max(4, inner - width(lead) - 2 - width(after)))
     const mark: Seg = runs(n) ? { text: '○', color: OUT } : quiet ? { text: '○', color: GUARD } : { text: '●', color: DONE }
     const r = row('agents', { text: lead }, mark, runs(n) ? { text: ` ${name}`, bold: true } : dim(` ${name}`), dim(after))
-    return { ...r, agent: { id: n.id, depth, kids: n.kids.length, spend: usdOf(n), sum, folded: fold, stalled: quiet } }
+    return { ...r, agent: { id: n.id, depth, kids: n.kids.length, spend: usdOf(n), sum, folded: fold, stalled: quiet, group: !!n.group } }
   }
   const counts = stalled ? say(lang, 'status.agentsStalled', { r: running, s: stalled, d: done }) : say(lang, 'status.agents', { r: running, d: done })
   const rows = [row('agents', head('agents', folded, say(lang, 'fold.agents')), dim(counts))]
@@ -605,6 +610,18 @@ function agentsBlock(nodes: AgentNode[], inner: number, now: number, folded: boo
       if (n.kids.length && !shut.has(n.id)) walk(n.kids, depth + 1)
     })
     if (more) rows.push(row('agents', dim(depth ? pad + say(lang, 'status.kidsMore', { n: more }) : say(lang, 'status.rootsMore', { n: more }))))
+  }
+  // The Agents tab: three folds, running, done and the workflows with their steps, each counting every agent under it.
+  if (whole) {
+    const sec = (fold: Fold, list: AgentNode[]): void => {
+      if (!list.length) return
+      rows.push(row('agents', head(fold, !!sections[fold], `${say(lang, `fold.${fold}` as Word)} ${all(list).filter((n) => !n.group).length}`)))
+      if (!sections[fold]) walk(list, 0)
+    }
+    sec('agRun', nodes.filter((n) => !n.group && n.end === null))
+    sec('agDone', nodes.filter((n) => !n.group && n.end !== null))
+    sec('agWf', nodes.filter((n) => n.group))
+    return rows
   }
   walk(nodes, 0)
   return rows
@@ -768,7 +785,7 @@ export function statusRows(input: StatusInput): Row[] {
   if (limits.length) blocks.push(limits)
   const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
-  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [])
+  const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [], folded)
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
   if (shells.length) blocks.push(shells)
@@ -784,9 +801,9 @@ export function statusRows(input: StatusInput): Row[] {
 
   if (tab) {
     // design §1: what each tab draws besides the gate and the clash, which every tab keeps. Away went into Tasks,
-    // and the TODO is the station's alone (the terminal, with no tab, still draws its block).
+    // and the TODO is the overview's (the terminal, with no tab, still draws its block).
     const OWN: Record<Tab, string[]> = { overview: [], agents: ['agents'], shell: ['shells'], tasks: ['tasks', 'away'], notes: ['notes'], spend: ['limits', 'spend'] }
-    const VIEW: Record<Tab, string[]> = { ...OWN, overview: ['task', 'away', 'limits'], tasks: ['task', ...OWN.tasks] }
+    const VIEW: Record<Tab, string[]> = { ...OWN, overview: ['task', 'away', 'limits', 'todo'], tasks: ['task', ...OWN.tasks] }
     const alarm = (block: Row[]): boolean => ['gate', 'clash'].includes(block[0].block)
     const kept = blocks.filter((block) => alarm(block) || VIEW[tab].includes(block[0].block))
     blocks.length = 0
@@ -818,7 +835,8 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview in OVERVIEW's order — the gate, the clash and away above the task. design §2: every block
   // but the clash and the foot is a press — the gate to the station's gate page, the rest to the tab that answers it.
   if (tab === 'overview') {
-    const at = (block: Row[]): number => (OVERVIEW as readonly string[]).indexOf(block[0].block)
+    // The TODO block is not in OVERVIEW (lib/overview-fields.json mirrors it): it sits after the summary cards.
+    const at = (block: Row[]): number => (block[0].block === 'todo' ? (OVERVIEW as readonly string[]).indexOf('summary') + 0.5 : (OVERVIEW as readonly string[]).indexOf(block[0].block))
     blocks.sort((a, b) => at(a) - at(b))
     const JUMP: Record<string, Tab | 'gate'> = { gate: 'gate', task: 'tasks', away: 'tasks', limits: 'spend', spend: 'spend' }
     blocks.forEach((block, i) => {

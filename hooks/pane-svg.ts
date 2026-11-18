@@ -379,7 +379,7 @@ export function clashSvg(entry: Entry, others: Other[], now: number, cols: numbe
 // a ring while it runs, a GUARD ring once it stalled, a dot once it ended; its title, its model, effort and minutes,
 // and at the right end its own spend — folded, Σ and its subtree's sum, with its agent count boxed. A row with no
 // agent (P1's 還有 N 個) is its words, at the level above it. Under the pointer a chevron is tinted, held down darker.
-function agentsSvg(rows: Row[], cols: number, mark?: Mark): { source: string; hits: Hit[] } {
+function agentsSvg(rows: Row[], cols: number, mark?: Mark, id = 'agents', lang?: Lang): { source: string; hits: Hit[] } {
   const W = paneW(cols)
   const ROW = 22
   const IND = 10
@@ -399,7 +399,7 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark): { source: string; hi
     const ox = 4 + a.depth * IND
     if (a.depth > 0) b += `<path d="M ${ox - IND + 24} ${y} V ${y + 11} H ${ox + 18}" fill="none" stroke="${DIM}" stroke-width="1"/>`
     if (a.kids > 0) {
-      const state = stateOf(mark, 'agents', hits.length)
+      const state = stateOf(mark, id, hits.length)
       if (state) b += `<rect x="${ox}" y="${y + 2}" width="16" height="18" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>`
       const pts = a.folded ? `${ox + 6},${y + 7} ${ox + 10},${y + 11} ${ox + 6},${y + 15}` : `${ox + 4},${y + 9} ${ox + 8},${y + 13} ${ox + 12},${y + 9}`
       b += `<polyline points="${pts}" fill="none" stroke="${state ? LIT : WHERE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -410,9 +410,10 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark): { source: string; hi
     const mx = ox + 24
     b += a.stalled ? ring(mx, y + 11, GUARD) : running ? ring(mx, y + 11) : dot(mx, y + 11)
     const title = (m >= 0 ? segs[m + 1]?.text ?? '' : words).trim()
-    const meta = (m >= 0 ? segs[m + 2]?.text ?? '' : '').replace(/^ · /, '').replace(/ · \$[\d,.]+$/, '')
+    const meta = (m >= 0 ? segs[m + 2]?.text ?? '' : '').replace(/^ · /, '').replace(a.group ? / · [^·]*\$[\d,.]+$/ : / · \$[\d,.]+$/, '')
     const folded = a.folded && a.kids > 0
-    b += text(W - 4, y + 15, folded ? `Σ ${usd(a.sum)}` : usd(a.spend), { anchor: 'end', fill: LIT })
+    // A Workflow's row reads its steps' total in grey, a subtotal rather than one more charge.
+    b += text(W - 4, y + 15, a.group ? say(lang, 'agents.total', { v: a.sum.toFixed(2) }) : folded ? `Σ ${usd(a.sum)}` : usd(a.spend), { anchor: 'end', fill: a.group ? WHERE : LIT })
     let right = W - 4 - CW - 6
     const shown = meta ? fitPx(meta, Math.max(8, right - mx - 60)) : ''
     if (shown) {
@@ -434,22 +435,22 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark): { source: string; hi
 const rowsOf = (h: number): number => Math.max(1, Math.ceil(h / ROW_PX))
 
 type Card = { k: 'agents' | 'shells' | 'notes'; tab: Tab; n: number; parts?: [number, string, 'ring' | 'dot' | 'sq', string][]; note?: string }
-// The overview's counts as cards, each opening its tab (design §2): the agents running, stalled and done — a stalled
-// one (AgentNode.stalled) is not running —, the shells running, ended and failed, the notes with the newest.
-// The TODO card is gone: TODO lives on the station.
+// The overview's counts as cards, each opening its tab (design §2, the approved mockup's two boxes): Agents and Shell
+// always, 0 a grey bar — the agents running, stalled and done (a stalled one, AgentNode.stalled, is not running), the
+// shells running, ended and failed; the notes with the newest.
 function cardsOf(input: StatusInput): Card[] {
   const lang = input.lang
   const cards: Card[] = []
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
   const agents = all(input.agents ?? []).filter((a) => !a.group)
-  if (agents.length) {
+  {
     const run = agents.filter((a) => a.end === null && !a.stalled).length
     const stalled = agents.filter((a) => a.end === null && a.stalled).length
     const done = agents.length - run - stalled
     cards.push({ k: 'agents', tab: 'agents', n: agents.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [stalled, GUARD, 'ring', `${stalled} ${say(lang, 'card.stalled')}`], [done, DONE, 'dot', say(lang, 'card.done', { n: done })]] })
   }
   const shells = (input.shells ?? []).filter((s) => s.end === null || input.now - s.end < KEEP_MS)
-  if (shells.length) {
+  {
     const run = shells.filter((s) => s.end === null).length
     const bad = shells.filter((s) => s.end !== null && s.code !== null && s.code !== 0).length
     const ended = shells.length - run - bad
@@ -477,7 +478,8 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { sour
     let line: Legend[] = []
     let used = 0
     for (const [v, col, shape, t] of c.parts ?? []) {
-      if (!v) continue
+      // All at 0: each state's 0 stays, so the box reads 0 在跑 rather than nothing.
+      if (!v && (c.parts ?? []).some(([n]) => n)) continue
       const iw = 12 + px(t)
       if (line.length && used + 12 + iw > room) {
         legend.push(line)
@@ -514,6 +516,7 @@ function cardsSvg(cards: Card[], cols: number, lang?: Lang, mark?: Mark): { sour
       if (c.parts) {
         // Each part as wide as its share, 3px at least.
         const live = c.parts.filter(([v]) => v)
+        if (!live.length) b += `<rect x="${r1(bx)}" y="${by}" width="${r1(bw)}" height="5" rx="1" fill="${DIM}"/>`
         const avail = bw - 2 * (live.length - 1)
         const tot = live.reduce((n, [v]) => n + v, 0) || 1
         const ws = live.map(([v]) => Math.max(3, (avail * v) / tot))
@@ -726,65 +729,138 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
   return { source: dnDoc(W, h, b), alt: `${say(lang, 'spend.head')} ${head}：${said.join('；')}`, head, hits }
 }
 
-// Effort as five steps of a strength bar, low to max; an effort off the scale lights none.
+// `s` cut in its middle to fit `room` px, an ellipsis between its two ends: a model name is told apart by both.
+function midPx(s: string, room: number): string {
+  if (px(s) <= room) return s
+  const cs = [...s]
+  let a = ''
+  let z = ''
+  let i = 0
+  let j = cs.length - 1
+  let left = true
+  while (i <= j) {
+    const next = left ? a + cs[i] + '…' + z : a + '…' + cs[j] + z
+    if (px(next) > room) break
+    if (left) a += cs[i++]
+    else z = cs[j--] + z
+    left = !left
+  }
+  return a + '…' + z
+}
+
+// The foot (F2, gen-pane-foot-todo.v2-bar.js footBody): two 32px rows. The first the chips — 模型 and the main
+// session's model, 思考 and its effort as a five-step bar; 遠端 with a CONNECTED dot connected, a hollow ring not,
+// a dashed ring unread (StatusInput.remote null) — and the version at the right end. The second the two buttons at
+// the right end: Open station, the Pane's one solid fill, its globe and 監控站 (開啟中… with a still bar while it
+// opens, `opening`, and no hover), or with no station a dashed slot saying /fankeel opens it; then the language, a
+// LINE outline with its icon and EN. Under the pointer a button is lit and 1px higher, held down darker and 1px lower.
+// Short of room, names drop in this order: the version to the second row (or into the titles), the remote icon;
+// then the model name is cut in its middle (to NAME_MIN px at the least) before 思考 drops, and again before 模型
+// does (mockup-review: `思考 <effort>` stays whole); then EN and the slot's 輸入. The effort steps never drop.
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 type FootIn = { model: string | null; effort: string | null; remote: boolean | null | undefined; version: string | null | undefined }
-// The foot as one app-style status bar, two rows tall (design §4): the model chip — the main session's model and its
-// effort as a five-step bar —, the remote chip — a CONNECTED dot while Remote Control is connected, a DIM one when it
-// is not, a dashed ring when it could not be read (StatusInput.remote null) —, the version, and at the right end two
-// icon buttons: Open station, the Pane's one solid fill, and the language, a LINE outline. Under the pointer a button
-// is lit and 1px higher, held down darker and 1px lower; while the station opens (`opening`) its button is the darker
-// fill with a still bar along its foot and shows no hover. With no station up its place is a dashed outline that says
-// `idle`. A chip that does not fit is left off; each carries its words in a <title>.
 function footSvg(info: FootIn, station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false): { source: string; hits: Hit[] } {
   const W = paneW(cols)
-  const BTN = 28
-  let b = ''
   const hits: Hit[] = []
+  const model = info.model ?? ''
+  const lv = EFFORTS.indexOf(info.effort ?? '') + 1
+  const ver = info.version === undefined ? '' : `v${info.version ?? '?'}`
+  const wM = say(lang, 'foot.model')
+  const wT = say(lang, 'foot.think')
+  const wR = say(lang, 'band.remote')
+  type Keep = { ver: boolean; ricon: boolean; think: boolean; model: boolean }
+  const chipW = (f: Keep, name: string): number => (model ? 8 + (f.model ? px(wM) + 6 : 0) + px(name) + 8 + (f.think ? px(wT) + 4 : 0) + 19 + 8 : 0)
+  const remoteW = (f: Keep): number => (info.remote === undefined ? 0 : 8 + (f.ricon ? 16 : 0) + px(wR) + 6 + 6 + 8)
+  const line1 = (f: Keep, name: string): number => chipW(f, name) + (model ? 8 : 0) + remoteW(f) + (f.ver && ver ? 8 + px(ver) : 0)
+  const steps: Keep[] = [
+    { ver: true, ricon: true, think: true, model: true },
+    { ver: false, ricon: true, think: true, model: true },
+    { ver: false, ricon: false, think: true, model: true },
+    { ver: false, ricon: false, think: false, model: true },
+    { ver: false, ricon: false, think: false, model: false },
+  ]
+  // A step fits with the whole name, or (`cut`) with it cut to no less than NAME_MIN px: the name is cut before a
+  // word drops. line1(s, '') is the row without the name.
+  const NAME_MIN = 48
+  const fits = (s: Keep, cut: boolean): boolean => line1(s, '') + (cut ? Math.min(px(model), NAME_MIN) : px(model)) <= W
+  const order: [Keep, boolean][] = [[steps[0], false], [steps[1], false], [steps[2], false], [steps[2], true], [steps[3], false], [steps[3], true], [steps[4], false]]
+  const f = (order.find(([s, cut]) => fits(s, cut)) ?? [steps[4], true])[0]
+  const name = line1(f, model) > W ? midPx(model, Math.max(12, W - line1(f, ''))) : model
+  // Row 2's widths: the station button or its slot, then the language button.
   const live = !!station && station.to !== undefined
-  const langX = W - 4 - (next ? BTN : 0)
-  const stationX = langX - (live || idle ? BTN + 6 : 0)
+  const stWord = say(lang, opening ? 'foot.opening' : 'foot.short')
+  const btnW = 2 + 7 + 14 + 4 + px(stWord) + 8 + 2
+  const hintW = (full: boolean): number => 2 + 7 + 14 + 6 + px(say(lang, full ? 'foot.idleLong' : 'foot.idleShort')) + 8 + 2
+  const langW = (en: boolean): number => (en ? 2 + 7 + 14 + 4 + px(say(lang, 'foot.langShort')) + 7 + 2 : 32)
+  const opts = live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]
+  const leftW = (g: { full: boolean }): number => (live ? btnW : idle ? hintW(g.full) : 0)
+  const rightW = (g: { en: boolean }): number => (next ? langW(g.en) : 0)
+  const g = opts.find((o) => leftW(o) + 4 + rightW(o) <= W) ?? opts[opts.length - 1]
+  const chipBox = (x: number, w: number): string => `<rect x="${r1(x + 0.5)}" y="6.5" width="${r1(w - 1)}" height="19" rx="3.5" fill="none" stroke="${LINE}" stroke-width="1"/>`
+  let b = ''
+  let x = 0
+  if (model) {
+    const cw = chipW(f, name)
+    let cx = 8
+    let c = chipBox(0, cw)
+    if (f.model) {
+      c += text(cx, 20, wM)
+      cx += px(wM) + 6
+    }
+    c += text(cx, 20, name, { fill: LIT })
+    cx += px(name) + 8
+    if (f.think) {
+      c += text(cx, 20, wT)
+      cx += px(wT) + 4
+    }
+    c += EFFORTS.map((_, i) => `<rect class="lv${i < lv ? ' on' : ''}" x="${r1(cx + i * 4)}" y="${20 - (i + 1) * 2}" width="3" height="${(i + 1) * 2}" rx="0.5" fill="${i < lv ? LIT : DIM}"/>`).join('')
+    b += `<g><title>${esc(`${say(lang, 'status.main')} · ${model}${info.effort ? ` · ${info.effort}` : ''}`)}</title>${c}</g>`
+    x = cw + 8
+  }
+  if (info.remote !== undefined) {
+    const on = info.remote
+    const rw = remoteW(f)
+    let cx = x + 8
+    let c = chipBox(x, rw)
+    if (f.ricon) {
+      c += icon('remote', cx, 10, WHERE, 12)
+      cx += 16
+    }
+    c += text(cx, 20, wR)
+    cx += px(wR) + 6
+    c += on === null
+      ? `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="none" stroke="${WHERE}" stroke-width="1" stroke-dasharray="1.5 1.5"/>`
+      : on ? `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="${CONNECTED}"/>` : `<circle cx="${r1(cx + 3)}" cy="16" r="3" fill="none" stroke="${WHERE}" stroke-width="1.5"/>`
+    b += `<g><title>${esc(`${wR} ${on === null ? '?' : on ? '✓' : '✗'}`)}</title>${c}</g>`
+  }
+  const lw = rightW(g)
+  const lx = W - lw
+  const sx = lx - (next ? 4 : 0) - leftW(g)
+  if (ver && f.ver) b += text(W, 20, ver, { anchor: 'end' })
+  else if (ver && px(ver) + 8 <= sx) b += text(0, 52, ver)
   if (live && station) {
     const state = opening ? null : stateOf(mark, 'foot', hits.length)
     const dy = lift(state)
     const fill = opening || state === 'down' ? WHERE_LO : state === 'hover' ? WHERE_HI : WHERE
-    b += `<rect class="solid" x="${r1(stationX)}" y="${2 + dy}" width="${BTN}" height="28" rx="3" fill="${fill}"><title>${esc(station.text)}</title></rect>` + icon('globe', stationX + 7, 9 + dy, INK)
-    if (opening) b += `<rect x="${r1(stationX + 4)}" y="26" width="${r1((BTN - 8) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>`
-    hits.push({ x: stationX, y: 2, w: BTN, h: 28, act: { press: 'station', to: station.to as string }, name: `${station.text}（s）`, key: 's' })
+    b += `<rect class="solid" x="${r1(sx + 2)}" y="${34 + dy}" width="${r1(btnW - 4)}" height="28" rx="5" fill="${fill}"><title>${esc(station.text)}</title></rect>`
+    b += icon('globe', sx + 9, 41 + dy, INK) + text(sx + 27, 52 + dy, stWord, { fill: INK, bold: true })
+    if (opening) b += `<rect x="${r1(sx + 6)}" y="58" width="${r1((btnW - 12) * 0.4)}" height="2" fill="${INK}" opacity="0.6"/>`
+    hits.push({ x: sx, y: 32, w: btnW, h: 32, act: { press: 'station', to: station.to as string }, name: `${say(lang, 'foot.stationSay')}（s）`, key: 's' })
   } else if (idle) {
-    b += `<rect x="${r1(stationX + 0.5)}" y="2.5" width="${BTN - 1}" height="27" rx="3" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"><title>${esc(idle)}</title></rect>` + icon('globe', stationX + 7, 9, DIM)
+    const t = say(lang, g.full ? 'foot.idleLong' : 'foot.idleShort')
+    const at = t.indexOf('/fankeel')
+    b += `<g><title>${esc(idle)}</title><rect x="${r1(sx + 2.5)}" y="34.5" width="${r1(hintW(g.full) - 5)}" height="27" rx="4.5" fill="none" stroke="${LINE}" stroke-width="1" stroke-dasharray="3 3"/>`
+      + icon('globe', sx + 9, 41, DIM) + text(sx + 29, 52, t.slice(0, at)) + text(sx + 29 + px(t.slice(0, at)), 52, t.slice(at), { fill: LIT }) + '</g>'
   }
   if (next) {
     const state = stateOf(mark, 'foot', hits.length)
     const dy = lift(state)
-    b += `<rect x="${r1(langX + 0.5)}" y="${2.5 + dy}" width="${BTN - 1}" height="27" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"><title>${esc(next.text)}</title></rect>` + icon('lang', langX + 7, 9 + dy, state ? LIT : WHERE)
-    hits.push({ x: langX, y: 2, w: BTN, h: 28, act: { press: 'lang' }, name: `${next.text}（l）`, key: 'l' })
+    const ink = state ? LIT : WHERE
+    b += `<rect x="${r1(lx + 2.5)}" y="${34.5 + dy}" width="${r1(lw - 5)}" height="27" rx="4.5" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}" stroke="${edgeOf(state, LINE)}" stroke-width="1"><title>${esc(next.text)}</title></rect>` + icon('lang', lx + 9, 41 + dy, ink)
+    if (g.en) b += text(lx + 27, 52 + dy, say(lang, 'foot.langShort'), { fill: ink, bold: true })
+    hits.push({ x: lx, y: 32, w: lw, h: 32, act: { press: 'lang' }, name: `${say(lang, 'foot.langSay')}（l）`, key: 'l' })
   }
-  const stop = stationX - 6
-  let x = 4
-  const chip = (w: number, title: string, inner: (x0: number) => string): void => {
-    if (x + w > stop) return
-    b += `<g><title>${esc(title)}</title><rect x="${r1(x + 0.5)}" y="6.5" width="${r1(w - 1)}" height="19" rx="3" fill="none" stroke="${LINE}" stroke-width="1"/>${inner(x)}</g>`
-    x += w + 6
-  }
-  if (info.model) {
-    const model = info.model
-    const lv = EFFORTS.indexOf(info.effort ?? '') + 1
-    const mw = px(model)
-    chip(8 + mw + 6 + 5 * 4 + 4, `${say(lang, 'status.main')} · ${model}${info.effort ? ` · ${info.effort}` : ''}`, (x0) =>
-      text(x0 + 8, 20, model, { fill: LIT }) + EFFORTS.map((_, i) => `<rect class="lv${i < lv ? ' on' : ''}" x="${r1(x0 + 8 + mw + 6 + i * 4)}" y="${20 - (i + 1) * 2}" width="3" height="${(i + 1) * 2}" rx="0.5" fill="${i < lv ? LIT : DIM}"/>`).join(''))
-  }
-  if (info.remote !== undefined) {
-    const on = info.remote
-    const sign = on === null ? '?' : on ? '✓' : '✗'
-    chip(34, `${say(lang, 'band.remote')} ${sign}`, (x0) => icon('remote', x0 + 6, 10, WHERE, 12) +
-      (on === null ? `<circle cx="${r1(x0 + 25)}" cy="16" r="3" fill="none" stroke="${WHERE}" stroke-width="1" stroke-dasharray="1.5 1.5"/>` : `<circle cx="${r1(x0 + 25)}" cy="16" r="3" fill="${on ? CONNECTED : DIM}"/>`))
-  }
-  if (info.version !== undefined) {
-    const v = `v${info.version ?? '?'}`
-    if (x + px(v) <= stop) b += text(x, 20, v)
-  }
-  return { source: svgDoc(W, 2 * ROW_PX, b), hits }
+  return { source: svgDoc(W, 4 * ROW_PX, b), hits }
 }
 
 // What a pill says after its name: the agents running (a stalled one is not, AgentNode.stalled), the shells running,
@@ -1073,8 +1149,24 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     } else if (name === 'limits') draw(limitsSvg(more.context ?? null, more.limits ?? [], now, cols), rest)
     else if (name === 'clash') draw(clashSvg(entry, input.others, now, cols), rest)
     else if (name === 'agents' && client) {
-      const a = agentsSvg(rest, cols, more.mark)
-      draw(a.source, rest, a.hits.length ? { id: 'agents', cells: tall(a.source), hits: a.hits } : {})
+      // The Agents tab's fold heads (agRun, agDone, agWf) are heads of their own; the agents between two are one tree drawing.
+      let run: Row[] = []
+      let n = 0
+      const flush = (): void => {
+        if (!run.length) return
+        const id = n ? `agents-${n}` : 'agents'
+        n++
+        const a = agentsSvg(run, cols, more.mark, id, lang)
+        draw(a.source, run, a.hits.length ? { id, cells: tall(a.source), hits: a.hits } : {})
+        run = []
+      }
+      for (const r of rest) {
+        if (r.segs[1]?.press === 'fold' && r.segs[1]?.fold) {
+          flush()
+          if (!head(r, false)) keep([r])
+        } else run.push(r)
+      }
+      flush()
     }
     else if (name === 'summary' && client) {
       const c = cardsSvg(cardsOf(input), cols, lang, more.mark)

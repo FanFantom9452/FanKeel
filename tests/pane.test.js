@@ -1149,8 +1149,9 @@ test('a Workflow run\'s agents under subagents/workflows/<run>/ are listed under
     await hooks['session.start']($, {}, async () => ({}));
     await log.ticks[0].fn();
     const lines = await drawn(hooks, $);
-    const at = lines.findIndex((l) => l.includes('Workflow wf_run1'));
-    assert.ok(at >= 0 && lines[at].includes('○') && lines[at].includes('sonnet'), lines.join('\n'));
+    // The row's steps' total (共 $…) takes the room the run id's tail had.
+    const at = lines.findIndex((l) => l.includes('Workflow wf_'));
+    assert.ok(at >= 0 && lines[at].includes('○') && lines[at].includes('sonnet') && lines[at].includes('共 $0.00'), lines.join('\n'));
     const kids = lines.slice(at + 1, at + 3);
     assert.ok(kids.some((l) => /[├└].*○.*harness/.test(l)) && kids.some((l) => /[├└].*●.*census/.test(l)), kids.join('\n'));
     // run1 and w2 run, stop1 and w1 stopped; the Workflow row itself is not an agent.
