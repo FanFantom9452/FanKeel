@@ -19,23 +19,35 @@
 @media (min-width: 1024px) {
   .dk-pane { grid-template-columns: minmax(0, 20rem) minmax(0, 18rem) minmax(0, 1fr); }
   .dk-wide { grid-column: 1 / 3; }
-  .dk-reader { max-block-size: calc(100dvh - 26rem); min-block-size: 20rem; }
+  .dk-reader { max-block-size: calc(100dvh - 30rem); min-block-size: 20rem; }
+  /* design.md 少捲動 (render-docs-r1 #3): at 1440x900 every column stops where the reader does, so the page does not scroll
+     and a long list scrolls inside its card. 30rem is what stands above and below the pane: header, padding, ask, KPI,
+     tabs, padding, shell footer. The weekly pane is Weekly's, bounded here only where Docs hosts it. */
+  [data-block="docs-search"], .dk-cell:not(.dk-wide) > [data-block="docs-stale"],
+  #panel-weekly :is([data-block="weekly-list"], [data-block="weekly-questions"], [data-block="weekly-doc"]) { max-block-size: calc(100dvh - 30rem); min-block-size: 20rem; }
+  #panel-weekly [data-block="weekly-list"] > .sd-card-b { overflow-y: auto; overscroll-behavior: contain; }
+  #panel-weekly .sd-wk-scroll { max-block-size: none; }
+  #panel-weekly [data-block="weekly-doc"] { block-size: calc(100dvh - 30rem); }
+  #panel-weekly .sd-wk-frame { flex: 1; block-size: auto; min-block-size: 8rem; }
 }
 .dk-tabs { display: flex; gap: 4px; border-block-end: 1px solid var(--border); }
 .dk-tab { display: inline-flex; gap: 8px; align-items: center; min-block-size: 36px; padding-inline: 8px; border-block-end: 2px solid transparent; }
 .dk-tab[aria-selected='true'] { border-block-end-color: var(--foreground); font-weight: 600; }
 .dk-list { display: flex; flex-direction: column; gap: 4px; }
-.dk-row { display: flex; flex-direction: column; gap: 4px; inline-size: 100%; padding: 8px; text-align: start; border-radius: 6px; }
+.dk-row { display: flex; flex-direction: column; gap: 4px; inline-size: 100%; padding: 8px; text-align: start; border-radius: 6px; overflow-wrap: anywhere; }
 .dk-row:hover, .dk-row[aria-pressed='true'], .dk-mx tr.is-on { background: var(--accent); }
 .dk-row:active { background: color-mix(in oklab, var(--accent) 70%, transparent); }
 .dk-row[aria-pressed='true'] { box-shadow: inset 4px 0 0 var(--foreground); }
 .dk-row-top { display: flex; gap: 8px; align-items: baseline; min-inline-size: 0; }
+.dk-row-top > .dk-muted { flex: none; white-space: nowrap; }
 .dk-hit-t, .dk-mid-h { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-hit-t { flex: 1; font-weight: 600; }
 .dk-snip { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .dk-role { flex: none; font-size: 12px; padding-inline: 4px; border: 1px solid var(--border); border-radius: 4px; }
-.dk-mid { display: inline-flex; min-inline-size: 0; max-inline-size: 100%; }
-.dk-mid-t { flex: none; white-space: nowrap; }
+/* The head gives way first (its shrink weight dwarfs the tail's); a tail longer than the box then ellipsizes too rather than run past the card (render-docs-r1 #1). */
+.dk-mid { display: inline-flex; min-inline-size: 0; max-inline-size: 100%; overflow: hidden; }
+.dk-mid-h { flex-shrink: 10000; }
+.dk-mid-t { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 mark.dk-mark { background: color-mix(in oklab, var(--sd-warn) 35%, transparent); color: inherit; padding: 0; }
 .dk-caps { display: flex; gap: 16px; }
 .dk-mx { border-collapse: collapse; font-size: 13px; }
@@ -84,7 +96,8 @@ mark.dk-mark { background: color-mix(in oklab, var(--sd-warn) 35%, transparent);
   [data-sub='search'] > [data-sub-id='search'], [data-sub='stale'] > [data-sub-id='stale'], [data-sub='reader'] > [data-sub-id='reader'],
   [data-sub='questions'] > [data-sub-id='questions'], [data-sub='report'] > [data-sub-id='report'], [data-sub='list'] > [data-sub-id='list'] { display: block; }
 }
-@media (pointer: coarse) {
+/* render.js shoots 412 with a fine pointer, and a phone browser in desktop mode reports one too: 640px and under gets the 44px targets as well (render-docs-r1 #4). */
+@media (pointer: coarse), (max-width: 640px) {
   .dk-row, .dk-n, .dk-p, .dk-tab, .dk-select, .dk-box, .dk-style, .dk-chip, .dk-prose-foot a { min-block-size: 44px; }
   .dk-prose-foot a { display: inline-flex; align-items: center; }
 }
