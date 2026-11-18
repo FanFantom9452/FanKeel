@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -160,6 +160,44 @@ describe('Sessions', () => {
     expect(shown()).toEqual([false, true, false]);
     fireEvent.click(within(tabs).getByRole('tab', { name: /做法/ }));
     expect(shown()).toEqual([false, false, true]);
+  });
+  it('a window narrowed past 640px after load folds the cards into tabs', () => {
+    let narrow = false;
+    const fs = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (q: string) => ({ get matches() { return narrow; }, media: q, onchange: null,
+      addEventListener: (_: string, f: () => void) => fs.add(f), removeEventListener: (_: string, f: () => void) => fs.delete(f) }));
+    const { container } = draw();
+    const hidden = () => ['list', 'stale', 'routes'].map((k) => (container.querySelector(`[data-pane="${k}"]`) as HTMLElement).hidden);
+    expect(hidden()).toEqual([false, false, false]);
+    narrow = true;
+    act(() => fs.forEach((f) => f()));
+    expect(hidden()).toEqual([false, true, true]);
+  });
+  it('on the phone, clearing the stale rows while their tab is open drops the tab and shows the list again', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 640px)', media: q, onchange: null, addEventListener() {}, removeEventListener() {} }));
+    const { container } = draw();
+    const tabs = block(container, 'ss-tabs') as HTMLElement;
+    fireEvent.click(within(tabs).getByRole('tab', { name: /停了/ }));
+    fireEvent.click(screen.getByRole('button', { name: '清掉這 2 個' }));
+    expect(within(tabs).queryByRole('tab', { name: /停了/ })).toBeNull();
+    expect((container.querySelector('[data-pane="list"]') as HTMLElement).hidden).toBe(false);
+    expect(within(tabs).getByRole('tab', { name: /清單/ }).getAttribute('aria-selected')).toBe('true');
+  });
+  it('a later ?st=stop in the route moves the state filter to the stale rows', () => {
+    const { container, rerender } = draw();
+    expect(rows(container)).toHaveLength(10);
+    rerender(<Sessions {...propsOf(TWELVE, {}, 'st=stop')} />);
+    expect(rows(container)).toEqual(['sess0010-x', 'sess0011-x']);
+    expect((screen.getByLabelText('狀態') as HTMLSelectElement).value).toBe('stop');
+  });
+  it('取消勾選 clears every compare tick', () => {
+    const { container } = draw([mk(0), mk(1), mk(2)]);
+    [0, 1, 2].forEach((i) => tick(container, i));
+    expect(container.querySelectorAll('[data-tick]:checked')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: '取消勾選' }));
+    expect(container.querySelectorAll('[data-tick]:checked')).toHaveLength(0);
+    expect(cmp(container).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: '取消勾選' })).toBeNull();
   });
   it('on a desktop no card is hidden', () => {
     const { container } = draw();
