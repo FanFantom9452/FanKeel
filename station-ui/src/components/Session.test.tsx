@@ -146,23 +146,34 @@ describe('Session stop (F2)', () => {
     expect(head().textContent).toContain('已停止');
     expect(p.reload).toHaveBeenCalled();
   });
-  it('a refused stop keeps the card open and says why', async () => {
+  it('a refused stop keeps the card open and says why in Chinese, never the English reason', async () => {
     stopStatus = 409;
-    stopBody = { ok: false, reason: 'that session is not running' };
+    stopBody = { ok: false, reason: 'that session is not running: no live process' };
     render(<Session {...props([LIVE])} />);
     fireEvent.click(stopBtn());
     fireEvent.click(document.querySelector('[data-action="stop-confirm"]')!);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('that session is not running');
+    expect(alert.textContent).toBe('沒停下來：這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。');
+    expect(alert.textContent).not.toContain('not running');
     expect(screen.getByRole('dialog')).not.toBeNull();
   });
-  it('a stop the network never delivers says station serve did not answer', async () => {
+  it('a 403 says the page is out of date and to reload, not just the status code', async () => {
+    stopStatus = 403;
+    stopBody = 'wrong nonce: open the page this server printed and try again' as unknown as object;
+    render(<Session {...props([LIVE])} />);
+    fireEvent.click(stopBtn());
+    fireEvent.click(document.querySelector('[data-action="stop-confirm"]')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('沒停下來：測站不收這一頁的要求（403）：這一頁帶的通行碼（nonce）對不上，多半是 station 重開過。重新整理再按一次。');
+    expect(alert.textContent).not.toContain('wrong nonce');
+  });
+  it('a stop the network never delivers says station serve cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, o?: RequestInit) => (url === '/station/stop' ? Promise.reject(new TypeError('Failed to fetch')) : net(url, o))));
     render(<Session {...props([LIVE])} />);
     fireEvent.click(stopBtn());
     fireEvent.click(document.querySelector('[data-action="stop-confirm"]')!);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('station serve 沒有回應');
+    expect(alert.textContent).toContain('送不到 station serve');
     expect(screen.getByRole('dialog')).not.toBeNull();
   });
   it('a click inside the card keeps it open; a click outside closes it', () => {

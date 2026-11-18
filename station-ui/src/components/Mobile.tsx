@@ -392,6 +392,17 @@ export function sayRefusal(status: number, why: string) {
   if (m) return '訊息超過 ' + m[1] + ' 個字，所以沒送出。刪短或拆成兩則再送。';
   return status === 0 ? '送不到 station serve：確認電腦醒著，再送一次。' : (SAY[why] ?? '測站沒收下（' + status + '）：' + why);
 }
+/** /station/stop（scripts/station.js:1307-1328）用英文回的原因，換成發生什麼、為什麼、下一步；認不得的寫通用句，不把英文原樣搬上畫面。 */
+export function stopWhy(status: number, reason: string): string {
+  if (status === 0) return '送不到 station serve：確認電腦醒著、station 還開著，再按一次。';
+  if (status === 403) return '測站不收這一頁的要求（403）：這一頁帶的通行碼（nonce）對不上，多半是 station 重開過。重新整理再按一次。';
+  if (reason === 'no such session on this page') return '測站這一頁找不到這個 session，可能已經結束。重新整理看它還在不在。';
+  if (/^that session is not running/.test(reason)) return '這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。';
+  if (reason === 'that process is the station itself') return '這個 session 的程序就是 station 本身，停了測站也會關，所以沒停。到那個終端自己結束它。';
+  if (/^could not end process \d+$/.test(reason)) return '測站結束不了這個 session 的程序，可能權限不夠。到那個終端按 Ctrl+C 或關掉視窗。';
+  if (/ended but its entry could not be marked stopped$/.test(reason)) return '程序已經停了，但紀錄沒改成已停止，頁面可能還顯示在跑。重新整理；還在的話到 Sessions 清掉。';
+  return '測站沒停下它（' + status + '）。重新整理再試一次；一直這樣，到那個終端自己結束它。';
+}
 
 /** 現在頁（mockup.html screen-phone）讀 station-data 的部分：各站中位、進度列、各帳號剩多少、KPI 磚、撞檔。手機沒配對時 data 是 null。 */
 type Stage = { stage: string; from: number; to: number };
@@ -471,14 +482,13 @@ const WEEK = '日一二三四五六';
 /** 用完時刻：今天寫 HH:MM，不是今天加週幾；null 是照現在速度重設前用不完。 */
 export const outWords = (at: number | null, now: number) =>
   at === null ? '重設前用不完' : '約 ' + (new Date(at).toDateString() === new Date(now).toDateString() ? '' : '週' + WEEK[new Date(at).getDay()] + ' ') + clock(at) + ' 用完';
-/** POST /station/stop（N 組）：200 是停了；409 帶 reason 說為什麼停不了；403 是這一頁的 nonce 不對。 */
+/** POST /station/stop（N 組）：200 是停了；其餘（409 帶 reason、403 是 nonce 不對、0 是斷線）都由 stopWhy 說成中文。 */
 export async function stopSession(id: string, nonce: string | undefined): Promise<{ ok: true } | { ok: false; why: string }> {
   const r = await postForm('/station/stop', { session: id, nonce: nonce ?? '' });
   if (r.ok) return { ok: true };
-  if (r.status === 403) return { ok: false, why: '測站不收這一頁的要求（403）：重新整理再按一次。' };
   let reason = r.why;
   try { reason = (JSON.parse(r.why) as { reason?: string }).reason ?? r.why; } catch { /* 純文字的回應照原樣 */ }
-  return { ok: false, why: r.status === 409 ? '停不了：' + reason : sayRefusal(r.status, r.why) };
+  return { ok: false, why: stopWhy(r.status, reason) };
 }
 
 /** 停止這個 session：按一次問「確定停止」，第二次才送；停不了的原因寫在下面。 */

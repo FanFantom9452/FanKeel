@@ -11,6 +11,7 @@ import { costByStage, detailOf, detailUrl, dollars, talkOutline, type Detail, ty
 import { getJson, getText, type Got } from '@/lib/fetch';
 import { isWaiting, usd, waitedLabel, type Session as Row } from '@/lib/model.js';
 import { hrefOf, type PageProps } from '@/lib/route';
+import { stopWhy } from '@/components/Mobile';
 import './Session.css';
 
 type StageWin = { stage: string; from: number; to: number; usd?: number | null; waited?: number | null };
@@ -127,7 +128,7 @@ function StopControl({ s, nonce, onStopped }: { s: SessionRow; nonce?: string; o
       body: new URLSearchParams({ session: s.id, nonce: nonce ?? '' }) }).catch(() => null);
     const body = r ? ((await r.json().catch(() => null)) as { ok?: boolean; reason?: string } | null) : null;
     if (r && r.ok && body && body.ok) return void (setSt({ kind: 'idle' }), onStopped(Date.now()));
-    setSt({ kind: 'refused', why: body?.reason ?? (r ? '回 ' + r.status : 'station serve 沒有回應') });
+    setSt({ kind: 'refused', why: stopWhy(r ? r.status : 0, body?.reason ?? '') });
   };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && open && st.kind !== 'busy') (e.preventDefault(), close()); };
   return (

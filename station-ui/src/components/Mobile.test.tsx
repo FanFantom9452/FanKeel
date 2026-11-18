@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { HOLD_MS } from '@/lib/answer.js';
 import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, panelOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, tabOf } from './Mobile';
+import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, durOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, panelOf, progressOf, quotaLeft, sayRefusal, stageMedians, stopSession, stopWhy, tabOf } from './Mobile';
 
 // K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
 vi.mock('@/components/MobileMedia', async () => {
@@ -1077,21 +1077,34 @@ describe('Mobile 現在 — data from station-data', () => {
     const noon = new Date(2026, 10, 18, 12, 0).getTime();
     expect([outWords(noon + 3 * H, noon), outWords(new Date(2026, 10, 19, 22, 0).getTime(), noon), outWords(null, noon)]).toEqual(['約 15:00 用完', '約 週四 22:00 用完', '重設前用不完']);
   });
-  it('stopSession posts session and nonce; a 409 says why, a 403 says to reload', async () => {
-    const hits = stub({ '/station/stop': text(JSON.stringify({ ok: false, reason: 'session already stopped' }), 409) });
-    expect(await stopSession('s1', 'n0')).toEqual({ ok: false, why: '停不了：session already stopped' });
+  it('stopSession posts session and nonce; a refusal comes back in Chinese, a 403 says why and to reload', async () => {
+    const hits = stub({ '/station/stop': text(JSON.stringify({ ok: false, reason: 'that session is not running: its entry is down' }), 409) });
+    expect(await stopSession('s1', 'n0')).toEqual({ ok: false, why: '這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。' });
     const body = new URLSearchParams(hits[0].init!.body as string);
     expect([body.get('session'), body.get('nonce')]).toEqual(['s1', 'n0']);
-    stub({ '/station/stop': text('bad nonce', 403) });
-    expect(await stopSession('s1', undefined)).toEqual({ ok: false, why: '測站不收這一頁的要求（403）：重新整理再按一次。' });
+    stub({ '/station/stop': text('wrong nonce: open the page this server printed and try again', 403) });
+    expect(await stopSession('s1', undefined)).toEqual({ ok: false, why: '測站不收這一頁的要求（403）：這一頁帶的通行碼（nonce）對不上，多半是 station 重開過。重新整理再按一次。' });
     stub({ '/station/stop': json({ ok: true }) });
     expect(await stopSession('s1', 'n0')).toEqual({ ok: true });
+  });
+  it('stopWhy: every reason /station/stop sends reads in Chinese; an unknown one is never shown raw', () => {
+    const reasons: [number, string][] = [
+      [409, 'no such session on this page'], [409, 'that session is not running: no live process'], [409, 'that process is the station itself'],
+      [409, 'could not end process 4242'], [500, 'process 4242 ended but its entry could not be marked stopped'],
+      [403, 'wrong nonce: open the page this server printed and try again'], [0, 'network'], [418, 'something new'],
+    ];
+    for (const [status, why] of reasons) {
+      const said = stopWhy(status, why);
+      expect(said).not.toContain(why);
+      expect(said).toMatch(/[\u4e00-\u9fff]/);
+    }
+    expect(stopWhy(418, 'something new')).toBe('測站沒停下它（418）。重新整理再試一次；一直這樣，到那個終端自己結束它。');
   });
   it('停止 asks once more, posts /station/stop for the picked session with the page nonce, and tells a refusal', async () => {
     let code = 409;
     const hits = stub({
       '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE),
-      '/station/stop': () => (code === 200 ? json({ ok: true })() : text(JSON.stringify({ ok: false, reason: 'session already stopped' }), code)()),
+      '/station/stop': () => (code === 200 ? json({ ok: true })() : text(JSON.stringify({ ok: false, reason: 'that session is not running: its entry is down' }), code)()),
     });
     window.location.hash = '#/progress';
     mount(() => {}, { sessions: [], nonce: 'n0nce' });
@@ -1099,7 +1112,7 @@ describe('Mobile 現在 — data from station-data', () => {
     fireEvent.click(await screen.findByRole('button', { name: '停止這個 session' }));
     expect(hits.some((h) => h.url === '/station/stop')).toBe(false);
     fireEvent.click(within(stop()).getByRole('button', { name: '確定停止' }));
-    expect((await within(stop()).findByRole('alert')).textContent).toBe('停不了：session already stopped');
+    expect((await within(stop()).findByRole('alert')).textContent).toBe('這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。');
     const body = new URLSearchParams(hits.find((h) => h.url === '/station/stop')!.init!.body as string);
     expect([body.get('session'), body.get('nonce')]).toEqual([GATE.id, 'n0nce']);
     code = 200;
