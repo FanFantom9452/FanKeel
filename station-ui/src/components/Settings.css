@@ -1,7 +1,7 @@
 /* station-ui/src/components/Settings.css — 設定頁（mockup-settings.html）卡片裡的 .st-* 規則；卡框、KPI 磚、要你做的事是 Dash.tsx 的 .sd-*。
    顏色只用 token，間距 4/8/16/24/32/48；桌機 1440×900 整頁不捲，資料多時卡內捲；窄於 640px 四張卡用分頁切換。 */
 .st-page { --st-edge: color-mix(in oklch, var(--foreground) 24%, transparent); display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
-.st-head, .st-devs, .st-field, .st-sec-title, .st-peer-form, .st-kv { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; margin: 0; }
+.st-devs, .st-field, .st-peer-form, .st-kv { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; margin: 0; }
 .st-pair-body, .st-off { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; margin: 0; }
 .st-off { max-inline-size: 65ch; }
 .st-dev-text, .st-empty { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; margin: 0; }
@@ -18,9 +18,9 @@
 .st-seg > .st-chip:has(input:checked) { background: var(--background); color: var(--foreground); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
 .st-back { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; font-size: 13px; color: var(--muted-foreground); }
 .st-h1 { margin: 0; font-size: 20px; font-weight: 600; }
-.st-h2, .st-pair-h { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.st-pair-h { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .st-pair-h { font-size: 18px; line-height: 1.4; }
-.st-h4, .st-legend, .st-legend-h, .st-label { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
+.st-h4, .st-legend,.st-label { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
 .st-off p, .st-empty p { margin: 0; }
 .st-help, .st-err, .st-saved, .st-note, .st-dev-meta, .st-peer-dns, .st-kv dt { margin: 0; max-inline-size: 65ch; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .st-err { display: flex; align-items: flex-start; gap: 4px; color: var(--destructive); }
@@ -29,21 +29,18 @@
 .st-err-h svg { flex-shrink: 0; color: var(--destructive); }
 .st-saved { display: flex; align-items: center; gap: 4px; min-block-size: 20px; }
 .st-saved svg, .st-done-ic { color: var(--sd-ok); }
-.st-jump, .st-remote, .st-pair-meta, .st-pair-foot, .st-dev-gone, .st-chips, .st-custom, .st-peer-row, .st-sec-head, .st-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; min-inline-size: 0; }
+.st-remote, .st-pair-meta, .st-pair-foot, .st-dev-gone, .st-chips, .st-custom, .st-peer-row, .st-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; min-inline-size: 0; }
 .st-chips, .st-custom, .st-peer-row { gap: 8px; }
-.st-sec-head { justify-content: space-between; align-items: flex-start; }
-.st-jump a { display: inline-flex; align-items: center; min-block-size: 24px; font-size: 13px; color: var(--muted-foreground); text-underline-offset: 4px; border-radius: 4px; }
 .st-switch { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; font-weight: 500; cursor: pointer; }
 .st-switch:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
 .st-switch input { appearance: none; position: relative; flex-shrink: 0; inline-size: 40px; block-size: 24px; margin: 0; border: 1px solid var(--st-edge); border-radius: 999px; background: var(--muted); cursor: inherit; transition: background-color 150ms ease-out; }
 .st-switch input::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px; border-radius: 999px; background: var(--foreground); transition: transform 150ms ease-out; }
 .st-switch input:checked { background: var(--primary); border-color: var(--primary); }
 .st-switch input:checked::after { background: var(--primary-foreground); transform: translateX(16px); }
-.st-switch input:focus-visible, .st-chip:has(input:focus-visible), .st-input:focus-visible, .st-jump a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.st-switch input:focus-visible, .st-chip:has(input:focus-visible), .st-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .st-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding-inline: 8px; font-size: 12px; font-weight: 500; line-height: 24px; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--st-edge); }
 .st-badge-ok { color: var(--sd-ok); box-shadow: inset 0 0 0 1px currentColor; }
 .st-badge-wait { color: var(--foreground); }
-.st-badge-bad { color: var(--destructive); box-shadow: inset 0 0 0 1px currentColor; }
 .st-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .st-panel { display: flex; min-inline-size: 0; }
 .st-panel > * { flex: 1 1 auto; min-inline-size: 0; }
@@ -58,7 +55,7 @@
 .st-done-ic { inline-size: 48px; block-size: 48px; }
 .st-sk { background: var(--muted); }
 .st-sk-row { block-size: 44px; }
-.st-steps, .st-need { margin: 0; padding-inline-start: 24px; line-height: 1.7; max-inline-size: 60ch; }
+.st-need { margin: 0; padding-inline-start: 24px; line-height: 1.7; max-inline-size: 60ch; }
 .st-kv > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 16px; align-items: center; }
 .st-code { font-family: var(--font-mono); font-size: 24px; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 .st-url, .st-input { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
@@ -96,7 +93,7 @@
 @media (pointer: coarse) { .st-link, .st-back { min-block-size: 44px; } }
 /* 手指點的地方至少 44px（觸控裝置）。 */
 @media (pointer: coarse) {
-  .st-switch, .st-chip, .st-seg > .st-chip, .st-jump a, .st-dev > .st-dev-btn, .st-dev-gone > button { min-block-size: 44px; }
+  .st-switch, .st-chip, .st-seg > .st-chip, .st-dev > .st-dev-btn, .st-dev-gone > button { min-block-size: 44px; }
   .st-input { block-size: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
