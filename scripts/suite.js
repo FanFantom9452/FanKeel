@@ -78,6 +78,8 @@
 // build starts; --task runs the entries the range touched, judges them against
 // that, adds lib/lenses.js suppressionsFor's verdict on the range's diff and
 // keeps the Run under <sha> in task-check.json beside the plan's ledger.
+// --plan is read under the registry root, as scripts/ledger.js reads it (entry-6 (3)).
+// --task-baseline is refused, exit 2, once task-check.json holds a run (entry-6 (1)).
 // Exit: pass 0, red 1, usage 2; no task tier prints `task-check: no task tier`, exit 0.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -91,7 +93,8 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { readObject } = require('../lib/json.js');
 const { worktreeOf } = require('../lib/guard.js');
 const release = require('../lib/release.js');
-const { isRange } = require('../lib/ledger.js');
+const { isRange, taskCheckPath } = require('../lib/ledger.js');
+const { realPath } = require('../lib/shots.js');
 const { parsePlan } = require('../lib/plantasks.js');
 const { suppressionsFor } = require('../lib/lenses.js');
 
@@ -438,23 +441,31 @@ function gitOut(dir, args) {
 
 // The plan, its tree (--tree, else the git top of the plan's directory), the
 // root its ledger is under (scripts/ledger.js's reading of --root), the task
-// tier and the record so far — or { stop }: a usage error, or no task tier.
+// tier and the record so far — or { stop }, a usage error. entry-6 (3): --plan
+// is resolved against that root, as scripts/ledger.js taskTier resolves it
+// (`path.resolve(realPath(root), plan)`), not the working directory, so both
+// scripts read one plan, one tree's suite.json and one task-check.json for the
+// same --plan string. `file` is the plan on disk, `plan` the string records are
+// keyed by; `noTier` says the tree declares no task tier, and the caller decides.
 function taskSetup(values) {
     if (typeof values.plan !== 'string' || !values.plan) return { stop: usage('--plan <file> is required with --task and --task-baseline.') };
-    const plan = path.resolve(values.plan);
-    if (!fs.existsSync(plan)) return { stop: usage('--plan ' + values.plan + ' does not exist') };
     if (values.tree !== undefined && typeof values.tree !== 'string') return { stop: usage('--tree needs a directory.') };
     if (values.root !== undefined && typeof values.root !== 'string') return { stop: usage('--root needs a directory.') };
-    const tree = values.tree ? path.resolve(values.tree) : (gitOut(path.dirname(plan), ['rev-parse', '--show-toplevel']) || '').trim();
+    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd() });
+    const file = path.resolve(realPath(root), values.plan);
+    if (!fs.existsSync(file)) return { stop: usage('--plan ' + values.plan + ' does not exist under ' + root) };
+    const tree = values.tree ? path.resolve(values.tree) : (gitOut(path.dirname(file), ['rev-parse', '--show-toplevel']) || '').trim();
     if (!tree || !fs.existsSync(tree)) return { stop: usage(values.tree ? '--tree ' + values.tree + ' does not exist' : values.plan + ' is not inside a git repository — pass --tree <dir>') };
     const decl = suite.declared(tree);
     if (decl && decl.error) return { stop: usage(decl.error) };
-    if (!decl || !decl.task.length) return { stop: { text: 'task-check: no task tier', ok: true } };
-    const root = values.root ? registry.resolveRoot(values.root) : registry.rootFor({ cwd: process.cwd() });
-    const rec = suite.readTaskCheck(root, values.plan);
+    const entries = decl ? decl.task : [];
+    const rec = entries.length ? suite.readTaskCheck(root, values.plan) : null;
     if (rec && rec.unreadable) return { stop: usage(rec.unreadable + ' does not parse — delete it and run --task-baseline again') };
-    return { plan: values.plan, tree, root, entries: decl.task, rec };
+    return { plan: values.plan, file, tree, root, entries, rec, noTier: !entries.length };
 }
+
+const NO_TIER = () => ({ text: 'task-check: no task tier', ok: true });
+const short = (sha) => (typeof sha === 'string' && sha ? sha.slice(0, 8) : 'none');
 
 const exitOf = (e) => (e.timeout ? 'timeout' : String(e.code));
 
@@ -464,15 +475,25 @@ const exitOf = (e) => (e.timeout ? 'timeout' : String(e.code));
 const diffArgs = (range, ...more) => ['-c', 'core.quotepath=false', 'diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', ...more, range];
 
 // 做法 1: every entry once, before the first task's BASE, kept as the baseline.
+// entry-6 (1): refused once a run is kept — those runs were judged against the
+// start already recorded, and a second baseline would move it under them. One
+// that no run has used yet is replaced, and the output says so.
 function taskBaseline(values) {
     const s = taskSetup(values);
     if (s.stop) return s.stop;
+    if (s.noTier) return NO_TIER();
+    const runs = s.rec ? Object.keys(s.rec.runs) : [];
+    if (runs.length) {
+        const against = s.rec.baseline ? 'the baseline at ' + short(s.rec.baseline.sha) : 'no baseline';
+        return { text: 'task-check baseline: refused — ' + taskCheckPath(s.root, s.plan) + ' already holds ' + runs.length + ' run' + (runs.length === 1 ? '' : 's') + ' judged against ' + against + '; delete that file to start the build over', ok: false, code: 2 };
+    }
     const sha = commitIn(s.tree, 'HEAD');
     const timeout = suite.taskTimeout();
     const entries = s.entries.map((e) => suite.runTaskEntry(s.tree, e, timeout));
     suite.recordTaskBaseline(s.root, s.plan, { sha, at: new Date().toISOString(), entries });
     const lines = entries.map((e) => 'baseline ' + e.dir + ': ' + e.run + ' — exit ' + exitOf(e) + ', ' + e.lines + ' lines, ' + e.ms + ' ms');
-    return { text: lines.concat(['task-check baseline: ' + entries.length + ' entries at ' + (sha ? sha.slice(0, 8) : 'no repo')]).join('\n'), ok: true };
+    const replaced = s.rec && s.rec.baseline ? ['task-check baseline: replaced the one at ' + short(s.rec.baseline.sha) + ', which no run had used'] : [];
+    return { text: lines.concat(replaced, ['task-check baseline: ' + entries.length + ' entries at ' + (sha ? sha.slice(0, 8) : 'no repo')]).join('\n'), ok: true };
 }
 
 // The paths the plan's Task <n> names under Modify, Test and Delete, `:a-b` dropped:
@@ -493,7 +514,8 @@ function taskCheck(values) {
     if (!Number.isInteger(n) || n < 1) return usage('--n <n> is required with --task: the plan task the range is for.');
     const s = taskSetup(values);
     if (s.stop) return s.stop;
-    const named = namedFor(fs.readFileSync(s.plan, 'utf8'), n);
+    if (s.noTier) return NO_TIER();
+    const named = namedFor(fs.readFileSync(s.file, 'utf8'), n);
     if (!named) return usage(s.plan + ' has no Task ' + n);
     const sha = commitIn(s.tree, values.task.split('..')[1]);
     if (!sha) return usage(values.task + ' is not a range of commits in ' + s.tree);
