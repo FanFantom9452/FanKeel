@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { PAGES } from '@/lib/model.js';
-import { PAGE_KEYS, parseRoute } from '@/lib/route';
+import { PAGE_KEYS, hrefOf, parseRoute } from '@/lib/route';
 import { About, PrefsNav, Shell } from './Shell';
 
 const OK = { loading: false, hasData: true, error: null, readAt: new Date(2026, 10, 12, 9, 5, 7).getTime() };
@@ -59,7 +59,20 @@ describe('Shell V4 top bar', () => {
     fireEvent.change(sel, { target: { value: '' } });
     expect(vi.mocked(p.onProject).mock.calls).toEqual([['F:/ymlab/trovara'], [null]]);
   });
-  it('the bell says N 個在等你 and opens the longest-waiting gate; ⌘K opens the palette', () => {
+  it('project names in the switch read in their own direction', () => {
+    draw({ project: 'F:/ymlab/fankeel' });
+    const sel = header().querySelector('[data-action="switch-project"]') as HTMLSelectElement;
+    expect([sel, ...sel.options].map((o) => o.getAttribute('dir'))).toEqual(['auto', 'auto', 'auto', 'auto']);
+  });
+  it('a project the list does not have says so, and the switch keeps its pkey instead of claiming all projects', () => {
+    draw({ project: 'F:/gone' });
+    const sel = header().querySelector('[data-action="switch-project"]') as HTMLSelectElement;
+    expect(sel.value).toBe('F:/gone');
+    expect(sel.selectedOptions[0]?.textContent).toBe('找不到的專案');
+    expect(header().querySelector('[data-block="project-switch"]')!.getAttribute('title')).toBe('切換專案：找不到的專案');
+    expect(tabs().querySelector('a')!.getAttribute('href')).toBe('#/?project=F%3A%2Fgone');
+  });
+  it('the bell says N 個在等你 and hands its click to onWaiting; ⌘K opens the palette', () => {
     const p = draw();
     fireEvent.click(within(header()).getByRole('button', { name: '2 個在等你' }));
     expect(p.onWaiting).toHaveBeenCalled();
@@ -158,8 +171,12 @@ describe('偏好 › 關於 holds the old footer facts', () => {
 });
 
 describe('PAGES', () => {
-  it('every palette page is a hash parseRoute lands on one of the five pages', () => {
-    for (const p of PAGES) expect(PAGE_KEYS).toContain(parseRoute(p.href).page);
+  it('every palette page is hrefOf its key, and parseRoute reads that hash back to the same page', () => {
+    expect(PAGES.map((p) => p.key)).toEqual([...PAGE_KEYS]);
+    for (const p of PAGES) {
+      expect(p.href, p.key).toBe(hrefOf(p.key));
+      expect(parseRoute(p.href).page, p.key).toBe(p.key);
+    }
   });
 });
 

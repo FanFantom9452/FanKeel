@@ -1,6 +1,6 @@
 // station-ui/src/components/Shell.tsx — V4 外框（spec §1；sidebar.html V4、synthesis.html 的 header.s-top）：滿寬頂列＝專案切換、四分頁 現在／工作／檔案／回顧（目前那頁底線 2px）、即時燈、鈴鐺「N 個在等你」、⌘K、偏好齒輪；沒有左側導覽欄。
 // 舊頁腳（版本、掃描、價目、registry、config dir）搬到 偏好 › 關於（About）；PrefsNav 是偏好頁頂的 設定／關於 切換與外觀鈕。
-// 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。只用邏輯屬性。
+// 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。左右只用邏輯屬性（ms-、inset-x）；上下（top-0、border-b、pt-）照實體寫，頁面不直書。
 import type { ReactNode } from 'react';
 import { Bell, Clock3, FolderCode, FolderGit2, HistoryIcon, Moon, Search, Settings, SquareTerminal, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -23,7 +23,7 @@ export const TABS: Tab[] = [
   { key: 'review', label: '回顧', icon: HistoryIcon },
 ];
 
-// self-stretch：分頁撐滿 56px 頂列，底線貼在頂列下緣（.v4-tab[aria-current]::after）。
+// self-stretch：分頁撐滿 56px 頂列，底線（after: 那組）貼在頂列下緣，只有 aria-current 那頁看得見。
 const TAB = 'relative inline-flex min-w-11 self-stretch items-center justify-center gap-2 px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100';
 // shrink 蓋掉 Button 的 shrink-0：字被拉長（render.js --stress）時讓字縮成刪節號，不撐出頂列。
 const TOOL = 'min-h-11 min-w-11 shrink';
@@ -120,7 +120,10 @@ export function PrefsNav({ tab, theme, onTheme }: { tab?: string; theme: 'dark' 
 export function Shell({ waiting, load, current, projects, project, onProject, onWaiting, onPalette, children }: Props) {
   const n = waiting.length;
   const wait = n + ' 個在等你';
-  const here = projects.find((p) => p.pkey === project)?.label ?? '全部專案';
+  const known = projects.find((p) => p.pkey === project);
+  // 網址裡的 ?project 不在清單上（專案搬走、舊連結）：照實說找不到，不說成全部專案，因為分頁連結仍帶著它在篩。
+  const lost = project !== null && known === undefined;
+  const here = project === null ? '全部專案' : (known?.label ?? '找不到的專案');
   const search = '⌘K 搜尋 session、檔案、文件';
   return (
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
@@ -128,9 +131,10 @@ export function Shell({ waiting, load, current, projects, project, onProject, on
         <div className="flex h-14 items-center gap-2 px-2 md:px-4">
           <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md px-2 text-sm hover:bg-accent sm:inline-flex">
             <FolderGit2 className="size-4 shrink-0" aria-hidden="true" />
-            <select data-action="switch-project" aria-label="切換專案" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 truncate bg-transparent">
-              <option value="">全部專案</option>
-              {projects.map((p) => <option key={p.pkey} value={p.pkey}>{p.label}</option>)}
+            <select data-action="switch-project" aria-label="切換專案" dir="auto" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 truncate bg-transparent">
+              <option value="" dir="auto">全部專案</option>
+              {lost && <option value={project} dir="auto">找不到的專案</option>}
+              {projects.map((p) => <option key={p.pkey} value={p.pkey} dir="auto">{p.label}</option>)}
             </select>
           </label>
           <nav aria-label="主導覽" data-block="top-tabs" className="flex self-stretch gap-2">
