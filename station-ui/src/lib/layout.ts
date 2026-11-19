@@ -111,8 +111,10 @@ export function useLayoutSync(data: StationData | null): void {
     if (seeded) return;
     seeded = true;
     const values = machineValues(data);
-    // 機器層在但沒有 ui.panels 是「被清掉了」：也要蓋過鏡像，不然下一次移動會把舊的整張送回去。
-    if (!values || timer) return;
+    // 機器層檔讀得到卻沒有 ui.panels 是「被清掉了」：也要蓋過鏡像，不然下一次移動會把舊的整張送回去。
+    // 檔壞了伺服器一樣回 values {}（lib/profile.js read 把路徑放進 unreadable），那時留著鏡像。
+    const unreadable = (data.profiles as { machine?: { unreadable?: unknown } } | undefined)?.machine?.unreadable;
+    if (!values || timer || (Array.isArray(unreadable) && unreadable.length > 0)) return;
     panels = saved = clean(values['ui.panels']);
     mirror();
     emit();

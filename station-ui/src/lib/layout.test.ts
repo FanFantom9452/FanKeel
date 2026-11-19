@@ -66,6 +66,14 @@ describe('usePanel', () => {
     expect(result.current.side).toBe('right');
     expect(JSON.parse(localStorage.getItem('fk.panels')!)).toEqual({});
   });
+  it('leaves a stale mirror in place when the first poll says the machine profile file is unreadable', () => {
+    localStorage.setItem('fk.panels', JSON.stringify({ changes: 'bottom' }));
+    resetLayoutForTest(post);
+    renderHook(() => useLayoutSync({ sessions: [], nonce: 'n1', profiles: { machine: { values: {}, sources: {}, unreadable: ['C:/cfg/profile.json'] } } }));
+    const { result } = renderHook(() => usePanel('changes', 'right'));
+    expect(result.current.side).toBe('bottom');
+    expect(JSON.parse(localStorage.getItem('fk.panels')!)).toEqual({ changes: 'bottom' });
+  });
   it('keeps the width in localStorage only, clamped to 160–720', () => {
     const { result } = renderHook(() => usePanel('changes', 'right'));
     act(() => result.current.setWidth(1000));
