@@ -88,6 +88,23 @@ test('route recomputes the tier and keeps the other measure keys; a preset route
   assert.equal(entry(dir).class, undefined);
 });
 
+test('route keeps a todo-bearing task patrol, from todo', () => {
+  const dir = root();
+  start(dir, ['--route', 'build,land', '--todo', 'a-1']);
+  const r = run(dir, ['route', 'build,verify,land', '--session', A]);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(entry(dir).measure, { tier: 'patrol', tierFrom: 'todo' });
+});
+
+test('adopt derives patrol, from todo, for a todo-bearing source written before measure existed', () => {
+  const dir = root();
+  start(dir, ['--route', 'build,land', '--todo', 'a-1'], B);
+  assert.ok(registry.update(dir, B, (d) => { delete d.measure; }));
+  const r = run(dir, ['adopt', B, '--session', A]);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(entry(dir).measure, { tier: 'patrol', tierFrom: 'todo' });
+});
+
 test('adopt carries the source measure whole', () => {
   const dir = root();
   start(dir, ['--class', 'spike'], B);

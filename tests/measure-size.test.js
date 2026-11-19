@@ -53,8 +53,8 @@ test('intends counts a plan\'s tasks once per path, and a design adds no count',
   assert.equal(registry.readSession(dir, A).measure.tierFrom, 'route', 'the tier keys survive');
 });
 
-test('land after a logged merge counts the files that merge changed', () => {
-  const dir = tmp('fankeel-measure-size-');
+// A repo whose HEAD commit changed three files: { git, base, sha }.
+function repo(dir) {
   const git = (args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
     { cwd: dir, encoding: 'utf8' }).trim();
   git(['init', '-q', '-b', 'main']);
@@ -67,14 +67,57 @@ test('land after a logged merge counts the files that merge changed', () => {
   fs.writeFileSync(path.join(dir, 'c.txt'), 'c\n');
   git(['add', 'a.txt', 'b.txt', 'c.txt']);
   git(['commit', '-q', '-m', 'merged']);
-  const sha = git(['rev-parse', 'HEAD']);
+  return { git, base, sha: git(['rev-parse', 'HEAD']) };
+}
+
+// Started with two claims and a merge record `ends` logged as `phase`; the
+// measure `land merge` leaves.
+function landed(dir, phase, ends) {
   started(dir);
-  assert.ok(landlog.done(landlog.fileFor(dir, registry.readSession(dir, A)), 'merge', { base, sha }));
+  assert.ok(registry.update(dir, A, (d) => { d.claims = ['lib/a.js', 'lib/b.js']; }));
+  assert.ok(landlog[phase](landlog.fileFor(dir, registry.readSession(dir, A)), 'merge', ends));
   const r = run(dir, ['land', 'merge', '--session', A]);
   assert.equal(r.code, 0, r.out);
-  const m = registry.readSession(dir, A).measure;
+  return registry.readSession(dir, A).measure;
+}
+
+test('land after a logged merge counts the files that merge changed', () => {
+  const dir = tmp('fankeel-measure-size-');
+  const { base, sha } = repo(dir);
+  const m = landed(dir, 'done', { base, sha });
   assert.equal(m.files, 3);
   assert.equal(m.filesFrom, 'merge');
+});
+
+test('land with a merge record only begun counts the claims', () => {
+  const dir = tmp('fankeel-measure-size-');
+  const { base, sha } = repo(dir);
+  const m = landed(dir, 'begin', { base, sha });
+  assert.equal(m.files, 2);
+  assert.equal(m.filesFrom, 'claims');
+});
+
+test('land with a merge record missing base or sha counts the claims', () => {
+  for (const drop of ['base', 'sha']) {
+    const dir = tmp('fankeel-measure-size-');
+    const { git, base, sha } = repo(dir);
+    const ends = { base, sha };
+    // A ref named `undefined` makes String(undefined) something git can diff,
+    // so only the missing-key check keeps this off the merge count.
+    git(['branch', 'undefined', drop === 'base' ? base : sha]);
+    delete ends[drop];
+    const m = landed(dir, 'done', ends);
+    assert.equal(m.files, 2, drop);
+    assert.equal(m.filesFrom, 'claims', drop);
+  }
+});
+
+test('land where git diff fails on the merge record counts the claims', () => {
+  const dir = tmp('fankeel-measure-size-');
+  const { base } = repo(dir);
+  const m = landed(dir, 'done', { base, sha: 'f'.repeat(40) });
+  assert.equal(m.files, 2);
+  assert.equal(m.filesFrom, 'claims');
 });
 
 test('land with no merge record counts the claims, and says they are the source', () => {
