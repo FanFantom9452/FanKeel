@@ -81,14 +81,14 @@ test('paneParts: the chip lights under the pointer and 1px up; another tab, or n
     assert.ok(!(await parts({}, { client: false })).some((p) => p.id === 'remote'));
 });
 
-test('footSvg: one row — Open station and EN only; no model, effort, remote or version', async () => {
+test('footSvg: one row — the version, Open station and EN; no model, effort or remote', async () => {
     const foot = (await parts()).find((p) => p.id === 'foot');
     assert.match(foot.source, /^<svg [^>]*height="32"/);
     assert.equal(foot.cells, 2);
     assert.deepEqual(foot.hits.map((h) => [h.key, h.y, h.h]), [['s', 0, 32], ['l', 0, 32]]);
     assert.ok(!foot.source.includes('class="lv'));
     assert.ok(!foot.source.includes('<title>遠端'));
-    assert.ok(!words(foot.source).includes('v0.238.2'));
+    assert.equal(words(foot.source)[0], 'v0.238.2');
     assert.equal(foot.source.split('class="solid"').length - 1, 1);
     const at = async (mark, over = {}) => (await parts(over, { mark })).find((p) => p.id === 'foot').source;
     assert.match(await at({ hover: { id: 'foot', at: 0 }, down: null }), /class="solid" x="[\d.]+" y="1" [^>]*fill="#a8a8a8"/);
@@ -98,6 +98,29 @@ test('footSvg: one row — Open station and EN only; no model, effort, remote or
     const idle = footSvg(null, { text: '換語言：中→EN', press: 'lang' }, 'station 未啟動', 41);
     assert.deepEqual(idle.hits.map((h) => h.key), ['l']);
     assert.ok(words(idle.source).includes('/fankeel'));
+});
+
+test('footSvg: the version sits left in grey, says v? for null, is absent for undefined, and drops before EN', async () => {
+    const { footSvg } = await load('pane-svg');
+    const st = { text: '開啟 station', press: 'station', to: '#/s/x' };
+    const ln = { text: '換語言：中→EN', press: 'lang' };
+    const hitsOf = (f) => f.hits.map((h) => [h.key, h.x, h.w]);
+    const bare = footSvg(st, ln, '', 41);
+    const v = footSvg(st, ln, '', 41, undefined, undefined, false, '0.245.0');
+    assert.match(v.source, /<text x="10" y="20" fill="#8a8a8a">v0\.245\.0<\/text>/);
+    assert.deepEqual(hitsOf(v), hitsOf(bare));
+    assert.ok(!words(bare.source).some((w) => w.startsWith('v')));
+    assert.ok(words(footSvg(st, ln, '', 41, undefined, undefined, false, null).source).includes('v?'));
+    // Narrow: no room for the version beside both buttons, so it goes and EN stays.
+    let cols = 41;
+    while (cols > 10 && words(footSvg(st, ln, '', cols, undefined, undefined, false, '0.245.0').source).includes('v0.245.0')) cols--;
+    const narrow = footSvg(st, ln, '', cols, undefined, undefined, false, '0.245.0');
+    assert.ok(words(narrow.source).includes('EN'));
+    assert.deepEqual(hitsOf(narrow), hitsOf(footSvg(st, ln, '', cols)));
+    // The idle slot's long words fill 41 columns, so the version gives way to them there and shows at 50.
+    const idle = (c) => words(footSvg(null, ln, 'station 未啟動', c, undefined, undefined, false, '0.245.0').source);
+    assert.deepEqual(idle(41).filter((w) => w.startsWith('v') || w === '/fankeel' || w === 'EN'), ['/fankeel', 'EN']);
+    assert.equal(idle(50)[0], 'v0.245.0');
 });
 
 test('swept: a donut drawn once more carries no sweep style, through todoSvg, spendSvg and paneParts', async () => {

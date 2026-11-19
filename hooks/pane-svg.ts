@@ -810,10 +810,11 @@ export function askSvg(a: AskIn, w: number, o: { lang?: Lang; mark?: Mark } = {}
 // The foot (design §4, mockup-pane.html data-block pane-foot): one 32px row, the two buttons at the right end — Open
 // station, the Pane's one solid fill, its globe and 監控站 (開啟中… with a still bar while it opens, `opening`, and no
 // hover), or with no station a dashed slot saying /fankeel opens it; then the language, a LINE outline with its icon
-// and EN. Model, effort and version are not drawn (Claude Desktop shows the model and effort); Remote Control is the
-// ask row's chip. Under the pointer a button is lit and 1px higher, held down darker and 1px lower. Short of room EN
-// drops, then the slot's 輸入.
-export function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false): { source: string; hits: Hit[] } {
+// and EN. At the left end, in grey, the plugin's version (`v?` where it is null, nothing where it is undefined): Claude
+// Desktop shows the model and effort, so those are not drawn, but nothing else shows fankeel's version. Remote Control
+// is the ask row's chip. Under the pointer a button is lit and 1px higher, held down darker and 1px lower. Short of
+// room the version drops first, then EN, then the slot's 輸入.
+export function footSvg(station: Seg | null, next: Seg | null, idle: string, cols: number, lang?: Lang, mark?: Mark, opening = false, version?: string | null): { source: string; hits: Hit[] } {
   const W = paneW(cols)
   const hits: Hit[] = []
   const live = !!station && station.to !== undefined
@@ -821,14 +822,17 @@ export function footSvg(station: Seg | null, next: Seg | null, idle: string, col
   const btnW = 2 + 7 + 14 + 4 + px(stWord) + 8 + 2
   const hintW = (full: boolean): number => 2 + 7 + 14 + 6 + px(say(lang, full ? 'foot.idleLong' : 'foot.idleShort')) + 8 + 2
   const langW = (en: boolean): number => (en ? 2 + 7 + 14 + 4 + px(say(lang, 'foot.langShort')) + 7 + 2 : 32)
-  const opts = live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]
+  const ver = version === undefined ? '' : `v${version ?? '?'}`
+  const verW = ver ? 10 + px(ver) + 8 : 0
+  const opts = (live ? [{ en: true, full: true }, { en: false, full: true }] : [{ en: true, full: true }, { en: false, full: true }, { en: false, full: false }]).map((o) => ({ ...o, ver: false }))
+  if (ver) opts.unshift({ ...opts[0], ver: true })
   const leftW = (o: { full: boolean }): number => (live ? btnW : idle ? hintW(o.full) : 0)
   const rightW = (o: { en: boolean }): number => (next ? langW(o.en) : 0)
-  const g = opts.find((o) => leftW(o) + 4 + rightW(o) <= W) ?? { en: false, full: false }
+  const g = opts.find((o) => (o.ver ? verW : 0) + leftW(o) + 4 + rightW(o) <= W) ?? { en: false, full: false, ver: false }
   const lw = rightW(g)
   const lx = W - lw
   const sx = lx - (next ? 4 : 0) - leftW(g)
-  let b = ''
+  let b = g.ver ? text(10, 20, ver) : ''
   if (live && station) {
     const state = opening ? null : stateOf(mark, 'foot', hits.length)
     const dy = lift(state)
@@ -1048,7 +1052,7 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const before = prev ? prev.segs[prev.segs.length - 1] : undefined
     const idle = before && !before.press && before.text === say(lang, 'foot.noStation') ? before.text : ''
     const segs = rs.slice(at).flatMap((r) => r.segs)
-    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening)
+    const f = footSvg(segs.find((s) => s.press === 'station') ?? null, segs.find((s) => s.press === 'lang') ?? null, idle, cols, lang, more.mark, !!input.opening, input.version)
     draw(f.source, rs, { id: 'foot', cells: tall(f.source), hits: f.hits })
   }
   const cats = more.spend && SPEND_KEYS.some(([k]) => more.spend?.[k] !== null) ? more.spend : null

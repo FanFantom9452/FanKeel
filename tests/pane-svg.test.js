@@ -935,7 +935,7 @@ test('§4 timeline: a dot a station on one line, the current one large with its 
     assert.ok(words(routeSvg(long, NOW, 41)).includes('verify 1234分'));
 });
 
-test('§4 foot: one row — the two buttons only; no model chip, effort bar, remote chip or version', async () => {
+test('§4 foot: one row — the two buttons and the version; no model chip, effort bar or remote chip', async () => {
     const { paneParts } = await load('pane-svg');
     const { statusRows } = await load('pane-status');
     const base = { id: 'x', entry, others: [], plan: null, cols: 41, room: 60, now: NOW, station: 'http://127.0.0.1:28888/', version: '0.238.2', main: { model: 'opus 5.5', effort: 'medium', spend: null }, remote: true };
@@ -947,7 +947,7 @@ test('§4 foot: one row — the two buttons only; no model chip, effort bar, rem
     assert.match(rest.source, /^<svg [^>]*height="32"/);
     assert.deepEqual(rest.hits.map((h) => [h.key, h.y]), [['s', 0], ['l', 0]]);
     assert.ok(!rest.source.includes('class="lv'));
-    assert.ok(!words(rest.source).includes('v0.238.2'));
+    assert.equal(words(rest.source)[0], 'v0.238.2');
     assert.ok(!rest.source.includes('<title>遠端'));
     assert.equal(rest.source.split('class="solid"').length - 1, 1);
     assert.match(foot({}, { hover: { id: 'foot', at: 0 }, down: null }).source, /class="solid" x="[\d.]+" y="1" [^>]*fill="#a8a8a8"/);
