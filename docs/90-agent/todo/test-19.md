@@ -6,7 +6,7 @@ state: blocked
 link: tests/bench-projects.test.js
 group: 整套變快
 timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
-stamp: 2026-11-14
+stamp: 2026-11-19
 ---
 
 來源：[docs/90-agent/judgements/2026-11-03-suite-parallel.md](../judgements/2026-11-03-suite-parallel.md)
@@ -23,3 +23,5 @@ stamp: 2026-11-14
 2026-11-09 重新擋住：bench-projects 仍在，單跑 5.6 秒（12 條）；tests/brief.test.js 在主目錄單跑 83 條全綠，三條紅只在 .claude/worktrees 路徑下出現，BRIEF_MAX（lib/render.js:840）要不要扣路徑長度是待決定，不是待實作；整套牆鐘 4 分鐘以下與連續三次全綠都要在無其他 session 的機器上量，今天機器上有 20 個 node 行程，上三次是 39、63、86 個。等機器閒了在主目錄跑 npm test 三次記牆鐘再結案。
 
 2026-11-17 S5 重量：機器不閒，開跑前 node.exe 20 個（門檻個位數），沒有量。等 node.exe 降到 9 以下再在主目錄跑 npm test 三次。
+
+2026-11-19 第二輪盤點：開跑前 node.exe 14 個，條目要降到 9 以下，機器不閒，沒有量；重蓋日期，等機器閒時在主目錄跑 npm test 三次。

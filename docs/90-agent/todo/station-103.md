@@ -5,7 +5,7 @@ description: 現在：使用者覺得 station 又變得很難用；全站已是 
 state: blocked
 group: station 版面重新設計
 timing: after: station 版面重新設計的任務開出並做完
-stamp: 2026-11-18
+stamp: 2026-11-19
 ---
 
 來源：2026-11-18 TODO 全表盤點 design 站，使用者原話「我現在覺得整個 STATION 又變得好難用，已經全部都遷移到 REACT 了嗎？可以更新局部的這樣？」使用者還沒說哪個部分難用。
@@ -19,3 +19,5 @@ stamp: 2026-11-18
 2026-11-18 TODO 全表盤點 survey 的決定：使用者在四個選項裡選了重新設計版面，要另開一個任務做，不在盤點裡改。條目由 decision 改為 blocked，等 station 版面重新設計的任務開出；那個任務先請使用者指出哪幾頁、哪個動作難用（慢、找不到、點不到），再決定版面怎麼重排，以及要不要順便改成分區抓取或 SSE、加 memo。
 
 完成條件：使用者指出的難用點各有一個可重現的量測或操作步驟，且版面重新設計的任務落地後該量測或步驟通過。
+
+2026-11-19 第二輪盤點：registry 裡仍沒有 station 版面重新設計的任務（show --all 只對到 09-08 的 .fankeel/ 版面瘦身，無關），這條繼續等它開出；重蓋日期。使用者 11-19 原話「station mobile 版本非常難用」。判決 [2026-11-19-patrol-user-feedback](../judgements/2026-11-19-patrol-user-feedback.md) 第 3 條找到兩個原因：UX 規則只在 design 畫 mockup 時載入，build 與 render reviewer 都不讀；`app.md` 要 users.md 有 `nature: app` 才載入（lib/designtraits.js:67），fankeel 的 users.md 沒有這一行。重新設計從手機 /m 開始，要走 design 站，survey 時問使用者 `nature:` 要不要含 app。
