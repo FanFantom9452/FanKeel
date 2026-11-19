@@ -14,6 +14,7 @@ import { gateOf, isWaiting } from '@/lib/model.js';
 import type { Question, Session } from '@/lib/model.js';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
+import { registerWorkTab } from '@/lib/worktabs';
 import './GatePage.css';
 
 type GateSession = Session & { boards?: { name: string }[] };
@@ -199,8 +200,8 @@ function GateShells({ got, id, now }: { got: DetailGot; id: string; now: number 
         </ul>
       )}
       {list.length > SHOWN && (
-        <a href={hrefOf('session', id)} className="inline-flex min-h-6 items-center self-start text-sm text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
-          其餘 {list.length - SHOWN} 個在 session 詳情
+        <a href={hrefOf('work', id, 'trail')} className="inline-flex min-h-6 items-center self-start text-sm text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+          其餘 {list.length - SHOWN} 個在「經過」分頁
         </a>
       )}
     </section>
@@ -252,13 +253,21 @@ function useMic(free: string, setFree: Dispatch<SetStateAction<string>>) {
   return { ok: Ctor !== null, on, say, toggle };
 }
 
-export function GatePage({ data, load, now, route, reload, go }: PageProps) {
-  const id = route.parts[0] ?? '';
-  const s = data?.sessions.find((x) => x.id === id) as GateSession | undefined;
+/** 工作 › Gate 分頁（spec §3）：站報告、選項 1–9、自由輸入＋麥克風、Ctrl+Enter、送出可復原、背景工作、白板。
+ *  head 只給舊的整頁 GatePage 用：分頁上面已經有 F1 的任務卡，不再畫麵包屑與標題。 */
+export function GateTab({ s, p, head = false }: { s: Session; p: PageProps; head?: boolean }) {
+  const g = s as GateSession;
   // hook 收下答案後 gateAt 會清掉；key 留在最後一個 gateAt 上，扣住中的送出與復原後的回答卡才不會被換掉重來。
   const last = useRef({ id: '', at: '' });
-  if (s && s.gateAt) last.current = { id: s.id, at: String(s.gateAt) };
-  if (s) return <GateScreen key={s.id + '@' + (last.current.id === s.id ? last.current.at : '')} s={s} now={now} nonce={data?.nonce} reload={reload} go={go} />;
+  if (g.gateAt) last.current = { id: g.id, at: String(g.gateAt) };
+  return <GateScreen key={g.id + '@' + (last.current.id === g.id ? last.current.at : '')} s={g} now={p.now} nonce={p.data?.nonce} reload={p.reload} go={p.go} head={head} />;
+}
+
+export function GatePage(p: PageProps) {
+  const { data, load, route } = p;
+  const id = route.parts[0] ?? '';
+  const s = data?.sessions.find((x) => x.id === id);
+  if (s) return <GateTab s={s} p={p} head />;
   if (!data && load.loading) {
     return (
       <div data-block="gate-page" data-state="loading" aria-busy="true" className="gp-page">
@@ -279,13 +288,13 @@ export function GatePage({ data, load, now, route, reload, go }: PageProps) {
     <div data-block="gate-page" data-state="empty" className="gp-page">
       <h1 className="text-xl font-semibold">找不到這個 session</h1>
       <p className="text-sm text-muted-foreground">
-        registry 裡沒有 {id.slice(0, 8)}；可能已經清掉了。回 <a className="text-primary underline-offset-4 hover:underline" href={hrefOf('sessions')}>Sessions</a> 找最近的。
+        registry 裡沒有 {id.slice(0, 8)}；可能已經清掉了。回 <a className="text-primary underline-offset-4 hover:underline" href={hrefOf('work')}>工作</a> 的 Sessions 找最近的。
       </p>
     </div>
   );
 }
 
-function GateScreen({ s, now, nonce, reload, go }: { s: GateSession; now: number; nonce?: string; reload(): void; go(hash: string): void }) {
+function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: number; nonce?: string; reload(): void; go(hash: string): void; head: boolean }) {
   const gate = gateOf([s], s.id, now);
   const qs = gate ? gate.questions : [];
   const waiting = isWaiting(s);
@@ -319,7 +328,7 @@ function GateScreen({ s, now, nonce, reload, go }: { s: GateSession; now: number
                 if (p.cancel && p.cancel()) {
                   releaseGate(key);
                   setSending(false);
-                  go(hrefOf('gate', s.id));
+                  go(hrefOf('work', s.id, 'gate'));
                 } else toast.info('「' + short + '」已經送出，收不回來', { description: '扣住的 ' + HOLD_MS / 1000 + ' 秒已過；送到或被拒會再通知' });
                 toast.dismiss(t);
               }}
@@ -425,7 +434,7 @@ function GateScreen({ s, now, nonce, reload, go }: { s: GateSession; now: number
     <div data-block="gate-page" className="gp-page" onKeyDown={onKey}>
       <div className="gp-grid">
         <div className="gp-work">
-          <GateHead s={s} waiting={waiting} />
+          {head && <GateHead s={s} waiting={waiting} />}
           {board ? (
             <Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'} readOnly={readOnly} onChange={setChanges} />
           ) : (
@@ -455,7 +464,7 @@ function GateHead({ s, waiting }: { s: GateSession; waiting: boolean }) {
     <section data-block="gate-head" aria-labelledby="gp-title" className="flex flex-col gap-4">
       <nav aria-label="位置" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <a href={hrefOf('now')} className={crumb}>現在</a><span aria-hidden="true">›</span>
-        <a href={hrefOf('session', s.id)} dir="auto" className={crumb}>{task}</a><span aria-hidden="true">›</span>
+        <a href={hrefOf('work', s.id)} dir="auto" className={crumb}>{task}</a><span aria-hidden="true">›</span>
         <span aria-current="page">關卡</span>
       </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -468,8 +477,8 @@ function GateHead({ s, waiting }: { s: GateSession; waiting: boolean }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline"><a href={hrefOf('session', s.id)}><ArrowLeft aria-hidden="true" />回 session 詳情</a></Button>
-          <Button asChild variant="ghost"><a href={hrefOf('session', s.id, 'talk')}>看對話</a></Button>
+          <Button asChild variant="outline"><a href={hrefOf('work', s.id)}><ArrowLeft aria-hidden="true" />回工作</a></Button>
+          <Button asChild variant="ghost"><a href={hrefOf('work', s.id, 'chat')}>看對話</a></Button>
         </div>
       </div>
     </section>
@@ -489,7 +498,7 @@ function NoAnswer({ waiting, id }: { waiting: boolean; id: string }) {
   return (
     <>
       <h2 id="gate-h" className="text-lg font-semibold">這個 session 現在沒有停在關卡</h2>
-      <p className="gp-help">白板是唯讀的。回 <a className="text-primary underline-offset-4 hover:underline" href={hrefOf('session', id)}>session 詳情</a> 看它在做什麼。</p>
+      <p className="gp-help">白板是唯讀的。看 <a className="text-primary underline-offset-4 hover:underline" href={hrefOf('work', id, 'trail')}>經過</a> 它在做什麼。</p>
     </>
   );
 }
@@ -515,3 +524,5 @@ function ChangeList({ changes, sent }: { changes: BoardChange[]; sent: boolean }
     </section>
   );
 }
+
+registerWorkTab({ key: 'gate', icon: CirclePause, label: 'Gate', render: (s, p) => <GateTab s={s} p={p} /> });

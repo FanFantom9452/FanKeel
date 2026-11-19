@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/lib/answer.js';
 import type { Session } from '@/lib/model.js';
 import { hrefOf, parseRoute } from '@/lib/route';
+import type { PageProps } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { GatePage, answersOf, detailFrom, markLine } from './GatePage';
@@ -18,7 +19,10 @@ function HeldProbe() {
   return <p data-probe>{[...useHeld()].join(',')}</p>;
 }
 
-vi.mock('@/components/Board', () => ({
+const reg = vi.hoisted(() => [] as { key: string; label: string; icon: unknown; render(s: Session, p: PageProps): unknown }[]);
+vi.mock('@/lib/worktabs', () => ({ registerWorkTab: (t: (typeof reg)[number]) => { reg.push(t); } }));
+
+vi.mock('@/components/Board',() => ({
   Board: (p: { src: string; readOnly: boolean; onChange(c: { node: string; kind: string; text: string }[]): void }) => (
     <div data-block="board-pane" data-src={p.src} data-readonly={String(p.readOnly)}>
       <button type="button" onClick={() => p.onChange([{ node: 'pane', kind: 'mark', text: 'Pane 概覽' }, { node: 'v2_gate', kind: 'rename', text: '「關卡」→「關卡整頁」' }])}>假改動</button>
@@ -39,6 +43,7 @@ const SESSION: Session & { boards: { name: string }[] } = {
   gateAt: NOW - 4 * 60e3, pending: { questions: [{ question: Q, header: 'Design -> Plan', options: OPTS }] }, boards: [{ name: 'station-v2' }],
 };
 const LOAD = { loading: false, hasData: true, error: null, readAt: NOW };
+const ROUTE = parseRoute('#/work/' + ID + '/gate');
 
 let reply = { status: 201, text: '' };
 let other = { status: 404, text: 'not found' };
@@ -119,7 +124,7 @@ describe('GatePage F11 回答', () => {
     await hold();
     expect(answerCalls()).toHaveLength(0);
     expect(probe.container.textContent).not.toContain(ID + '@');
-    expect(go).toHaveBeenLastCalledWith(hrefOf('gate', ID));
+    expect(go).toHaveBeenLastCalledWith(hrefOf('work', ID, 'gate'));
     expect(sendBtn()!.disabled).toBe(false);
     expect(board().getAttribute('data-readonly')).toBe('false');
     expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(1);
@@ -142,7 +147,7 @@ describe('GatePage F11 回答', () => {
     page();
     const crumb = document.querySelector('[data-block="gate-head"] nav')!;
     expect([...crumb.querySelectorAll('a')].map((a) => a.textContent + ' ' + a.getAttribute('href')))
-      .toEqual(['現在 ' + hrefOf('now'), 'TODO 全表盤點 ' + hrefOf('session', ID)]);
+      .toEqual(['現在 ' + hrefOf('now'), 'TODO 全表盤點 ' + hrefOf('work', ID)]);
     expect(card().querySelector('[data-action="gate-cancel"]')!.getAttribute('href')).toBe(hrefOf('now'));
     expect(answerCalls()).toHaveLength(0);
   });
@@ -357,8 +362,8 @@ describe('GatePage 報告與背景工作', () => {
     expect(rows[0].firstElementChild!.textContent).toBe('在跑');
     expect(rows[2].firstElementChild!.textContent).toBe('結束 · exit 0');
     const more = shells().querySelector('a')!;
-    expect(more.textContent).toBe('其餘 2 個在 session 詳情');
-    expect(more.getAttribute('href')).toBe(hrefOf('session', ID));
+    expect(more.textContent).toBe('其餘 2 個在「經過」分頁');
+    expect(more.getAttribute('href')).toBe(hrefOf('work', ID, 'trail'));
   });
   it('a fetch that never reaches the server says 連不上 station serve', async () => {
     fetchMock.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
@@ -400,5 +405,45 @@ describe('GatePage 窄螢幕與觸控', () => {
     page();
     await flush();
     expect(report().querySelector('h2')!.textContent).toBe('這一站報告');
+  });
+});
+
+describe('Gate 分頁（工作 › Gate，spec §3）', () => {
+  const props = (go: (h: string) => void = vi.fn()): PageProps =>
+    ({ data: { sessions: [SESSION], nonce: 'n1' }, load: LOAD, now: NOW, route: ROUTE, go, reload: () => {}, openGate: () => {} });
+  const gateTab = () => reg.find((t) => t.key === 'gate')!;
+  it('registers one tab: key gate, labelled Gate, with an icon', () => {
+    expect(reg.map((t) => [t.key, t.label])).toEqual([['gate', 'Gate']]);
+    expect(gateTab().icon).toBeTruthy();
+  });
+  it('the tab draws the answer card, the board, the report and the shells, but no page crumb', () => {
+    render(gateTab().render(SESSION, props()) as ReactElement);
+    expect(card()).not.toBeNull();
+    expect(board().getAttribute('data-readonly')).toBe('false');
+    expect(document.querySelector('[data-block="gate-report"]')).not.toBeNull();
+    expect(document.querySelector('[data-block="gate-shells"]')).not.toBeNull();
+    expect(document.querySelector('[data-block="gate-head"]')).toBeNull();
+  });
+  it('a digit picks and Ctrl+Enter sends from inside the tab', () => {
+    render(gateTab().render(SESSION, props()) as ReactElement);
+    const root = document.querySelector('[data-block="gate-page"]')!;
+    fireEvent.keyDown(root, { key: '3' });
+    expect(sendBtn()!.textContent).toBe('送出「收工」');
+    fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true });
+    expect(render(toastOf()(1)).container.textContent).toContain('已送出「收工」');
+  });
+  it('送出 from the tab goes to 現在 and holds; 復原 sends nothing and comes back to the Gate tab', async () => {
+    const go = vi.fn();
+    render(gateTab().render(SESSION, props(go)) as ReactElement);
+    fireEvent.click(sendBtn()!);
+    expect(go).toHaveBeenCalledWith(hrefOf('now'));
+    fireEvent.click(render(toastOf()(1)).container.querySelector('[data-action="undo"]')!);
+    await hold();
+    expect(answerCalls()).toHaveLength(0);
+    expect(go).toHaveBeenLastCalledWith(hrefOf('work', ID, 'gate'));
+  });
+  it('not at a gate, the tab points to 經過 instead of the old session page', () => {
+    render(gateTab().render({ ...SESSION, gateAt: null, pending: null }, props()) as ReactElement);
+    expect(card().querySelector('a')!.getAttribute('href')).toBe(hrefOf('work', ID, 'trail'));
   });
 });
