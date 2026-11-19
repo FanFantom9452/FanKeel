@@ -723,7 +723,7 @@ flowchart TD
     A0{"several independent<br/>subsystems in the ask?"}
     A1["say so first. Decompose, and give<br/>each piece its own cycle"]
     G0{"design.mockup is not false,<br/>and this task touches a screen?"}
-    GA["<b>gate A · three questions, one ask</b><br/>畫面草圖 · 手機版 · 草圖粗細<br/><i>the answers become the mockup: line</i>"]
+    GA["<b>gate A · three questions<br/>(two when the task is itself a phone screen), one ask</b><br/>畫面草圖 · 手機版 · 草圖粗細<br/><i>the answers become the mockup: line</i>"]
     S["<b>four direction sketches</b><br/>layout only, static, no reviewer;<br/>the last keeps the current structure"]
     GB["<b>gate B · 挑方向</b><br/>none fits, a mix or one more screen go in Other<br/><i>the pick becomes the direction: line</i>"]
     B["<b>2 · one approach</b><br/>trade-offs, lead with it and say why<br/><i>no abstraction for single-use code,<br/>no error handling for impossible states</i>"]
@@ -775,7 +775,8 @@ longer skips the gate. Whether the task touches a screen is the
 session's call, said aloud so the user can overturn it.
 
 Gate A goes out once a task, after `confirmed:` is written and before the
-approach. It is three questions in one `AskUserQuestion`: `畫面草圖`
+approach. It is three questions (two when the task is itself a phone
+screen) in one `AskUserQuestion`: `畫面草圖`
 (four directions first, one full page, or none), `手機版` (desktop only,
 or a phone frame too) and `草圖粗細` (layout only, or one more screen for
 the main operation). The session decides only which option goes first
@@ -787,7 +788,8 @@ for example `mockup: sketches 4 layout · phone no — 使用者：「先看四�
 Four directions sends four `fankeel:fankeel-mockup` in one response, each
 prompt opening `direction sketch: <letter> <name> — <what it is organised
 around>`. A sketch reads only the layout layer that `## Sketch reading`
-in `direction.md` lists. It draws the first screen, static, runs lint and
+in `direction.md` lists. It draws the first screen, static (plus the main-operation screen at
+`grain: detail`), runs lint and
 one render shot, and gets no reviewer and no tune. Three of the four are
 organised around different things; the last keeps the current structure.
 Gate B then asks one question, `挑方向`, with the four sketches as its
