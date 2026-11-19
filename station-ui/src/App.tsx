@@ -19,7 +19,7 @@ import { About, PrefsNav, Shell } from '@/components/Shell';
 import type { ProjectOpt } from '@/components/Shell';
 import { HOLD_MS, sendHeld } from '@/lib/answer.js';
 import { useLazy } from '@/lib/lazy';
-import { gateOf, isWaiting, runningOf, waitingOf } from '@/lib/model.js';
+import { footerOf, gateOf, isWaiting, runningOf, waitingOf } from '@/lib/model.js';
 import type { Session } from '@/lib/model.js';
 import { pageOf, registerPage } from '@/lib/pages';
 import { docQuery, paletteGroups } from '@/lib/palette.js';
@@ -223,7 +223,7 @@ export default function App() {
     route.page === 'prefs' ? (
       <div className="p-4 md:p-8">
         <PrefsNav tab={route.tab} theme={theme} onTheme={toggleTheme} />
-        {route.tab === 'about' ? <About load={load} host={host} /> : <Settings {...props} />}
+        {route.tab === 'about' ? <About load={load} host={host} footer={footerOf(data)} /> : <Settings {...props} />}
       </div>
     ) : Page ? (
       <Page {...props} />

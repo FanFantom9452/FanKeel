@@ -284,6 +284,15 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(document.querySelector('[data-block="about"]')?.textContent).toContain('每 3 秒重讀一次');
   });
 
+  it('偏好 › 關於 shows the footer facts from station-data.js, not —', async () => {
+    const station = { nonce: 'n', sessions, fankeel: '0.321.0', generatedAt: new Date(2026, 10, 20, 9, 5).toISOString(), pricesVerified: '2026-11-01', projects: [{}, {}, {}], configDir: 'C:\\Users\\u\\.claude' };
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, text: async () => 'window.STATION = ' + JSON.stringify(station) + ';\n' }));
+    await at('/#/prefs/about');
+    const facts = [...document.querySelectorAll('[data-block="about-facts"] > span')].map((s) => s.textContent);
+    expect(facts).toEqual(expect.arrayContaining(['fankeel 0.321.0', '掃描於 2026-11-20 09:05', '價目表 2026-11-01', '3 個 registry', '2 sessions', 'config dir .claude']));
+    expect(document.querySelector('[data-block="about-facts"] [aria-label="沒有資料"]')).toBeNull();
+  });
+
   it('a review.js that cannot be read says so in words, and keeps the URL only in the strip title', async () => {
     h.pages.set('review', h.registered.get('review'));
     h.lazy = { mod: null, error: new Error('讀不到 http://127.0.0.1:28999/station-v2/review.js') };
