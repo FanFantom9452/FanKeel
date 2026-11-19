@@ -55,6 +55,17 @@ describe('usePanel', () => {
     sync.rerender({ d: data({ sessions: 'bottom' }) });
     expect(result.current.side).toBe('right');
   });
+  it('adopts a first poll whose machine profile has no ui.panels over a stale mirror, but leaves the mirror when there is no machine profile', () => {
+    localStorage.setItem('fk.panels', JSON.stringify({ changes: 'bottom' }));
+    resetLayoutForTest(post);
+    renderHook(() => useLayoutSync({ sessions: [], nonce: 'n1' }));
+    const { result } = renderHook(() => usePanel('changes', 'right'));
+    expect(result.current.side).toBe('bottom');
+    resetLayoutForTest(post);
+    renderHook(() => useLayoutSync({ sessions: [], nonce: 'n1', profiles: { machine: { values: {} } } }));
+    expect(result.current.side).toBe('right');
+    expect(JSON.parse(localStorage.getItem('fk.panels')!)).toEqual({});
+  });
   it('keeps the width in localStorage only, clamped to 160–720', () => {
     const { result } = renderHook(() => usePanel('changes', 'right'));
     act(() => result.current.setWidth(1000));

@@ -63,9 +63,10 @@ export function resetLayoutForTest(fake?: typeof postForm): void {
 /** ui.panels 寫成 POST /profile 收的字串（lib/profile.js parsePanels）；空字串是清除。 */
 export const panelsText = (p: Panels): string => Object.entries(p).map(([k, s]) => k + ':' + s).join(',');
 
-/** station-data 的 profiles.machine.values。 */
-const valuesOf = (data: StationData | null): Record<string, unknown> =>
-  (data?.profiles as { machine?: { values?: Record<string, unknown> } } | undefined)?.machine?.values ?? {};
+/** station-data 的 profiles.machine.values；沒有機器層是 undefined。 */
+const machineValues = (data: StationData | null): Record<string, unknown> | undefined =>
+  (data?.profiles as { machine?: { values?: Record<string, unknown> } } | undefined)?.machine?.values;
+const valuesOf = (data: StationData | null): Record<string, unknown> => machineValues(data) ?? {};
 /** 機器層的 ui.*（F0）；不認得的值退回內建。 */
 export function machineUi(data: StationData | null): { panels: Panels; filesMode: FilesMode; landing: Landing } {
   const v = valuesOf(data), m = v['ui.files.mode'] as FilesMode, l = v['ui.landing'] as Landing;
@@ -109,9 +110,10 @@ export function useLayoutSync(data: StationData | null): void {
     if (typeof data.nonce === 'string') nonce = data.nonce;
     if (seeded) return;
     seeded = true;
-    const v = valuesOf(data)['ui.panels'];
-    if (v === undefined || timer) return;
-    panels = saved = clean(v);
+    const values = machineValues(data);
+    // 機器層在但沒有 ui.panels 是「被清掉了」：也要蓋過鏡像，不然下一次移動會把舊的整張送回去。
+    if (!values || timer) return;
+    panels = saved = clean(values['ui.panels']);
     mirror();
     emit();
   }, [data]);
