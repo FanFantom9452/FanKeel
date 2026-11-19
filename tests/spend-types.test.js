@@ -1,0 +1,114 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const usage = require('../lib/usage.js');
+const { costOf } = require('../lib/prices.js');
+const tmp = require('./tmp.js');
+
+// spend-types (design 2026-11-19 §6): what each agent type and each
+// dispatch cost, per stage window, so the figure outlives the transcript.
+const WINDOWS = [
+    { stage: 'survey', from: -Infinity, to: 3000 },
+    { stage: 'build', from: 3000, to: Infinity },
+];
+
+const line = (requestId, at, model, u) => JSON.stringify({
+    type: 'assistant', isSidechain: true, requestId, timestamp: new Date(at).toISOString(), message: { model, usage: u },
+}) + '\n';
+
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, a + ' != ' + b);
+
+// One session directory: an implementer (Agent tool, meta says
+// `fankeel:fankeel-implementer`) in survey; in build another implementer
+// (meta says bare `implementer`), an agent with no meta at all, and a
+// Workflow reviewer whose type is only in the run file.
+function session() {
+    const base = tmp('fankeel-spend-types-');
+    const transcript = path.join(base, 't.jsonl');
+    fs.writeFileSync(transcript, JSON.stringify({
+        type: 'assistant', requestId: 'p1', timestamp: new Date(1000).toISOString(),
+        message: { model: 'claude-sonnet-5', usage: { input_tokens: 1, output_tokens: 1 } },
+    }) + '\n');
+    const sub = path.join(base, 't', 'subagents');
+    fs.mkdirSync(path.join(sub, 'workflows', 'run1'), { recursive: true });
+    fs.mkdirSync(path.join(base, 't', 'workflows'), { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-aaaa.jsonl'), [
+        line('a1', 1500, 'claude-opus-5', { input_tokens: 100, output_tokens: 200,
+            cache_creation: { ephemeral_5m_input_tokens: 10, ephemeral_1h_input_tokens: 5 } }),
+        line('a2', 1600, 'claude-opus-5', { input_tokens: 1, output_tokens: 1 }),
+    ].join(''));
+    fs.writeFileSync(path.join(sub, 'agent-aaaa.meta.json'), JSON.stringify({ agentType: 'fankeel:fankeel-implementer' }));
+    fs.writeFileSync(path.join(sub, 'agent-bbbb.jsonl'), line('b1', 3500, 'claude-opus-5', { input_tokens: 10, output_tokens: 10 }));
+    fs.writeFileSync(path.join(sub, 'agent-bbbb.meta.json'), JSON.stringify({ agentType: 'implementer' }));
+    fs.writeFileSync(path.join(sub, 'agent-cccc.jsonl'), line('c1', 3600, 'claude-opus-5', { input_tokens: 1, output_tokens: 1 }));
+    fs.writeFileSync(path.join(sub, 'workflows', 'run1', 'agent-dddd.jsonl'),
+        line('d1', 3700, 'claude-sonnet-5', { input_tokens: 1000, output_tokens: 1000 }));
+    fs.writeFileSync(path.join(base, 't', 'workflows', 'run1.json'), JSON.stringify({
+        runId: 'run1', workflowName: 'w',
+        workflowProgress: [{ type: 'workflow_agent', agentId: 'dddd', agentType: 'fankeel-reviewer', model: 'sonnet' }],
+    }));
+    return { base, transcript };
+}
+
+test('each stage bucket carries the cost of every agent type that ran in it', () => {
+    const { transcript } = session();
+    const out = usage.agentsOf(transcript, { stages: WINDOWS });
+    const survey = out.stages.survey;
+    assert.deepEqual(Object.keys(survey.types), ['implementer'], 'fankeel:fankeel-implementer is normalised by agentTypeKey');
+    assert.equal(survey.types.implementer.n, 1);
+    assert.deepEqual(survey.types.implementer.models,
+        { 'claude-opus-5': { input: 101, output: 201, cacheRead: 0, cacheWrite: 15 } },
+        'cacheWrite is the 5m and 1h writes summed');
+    close(survey.types.implementer.usd, costOf(survey.models).usd);
+
+    const build = out.stages.build;
+    assert.deepEqual(Object.keys(build.types).sort(), ['implementer', 'reviewer', 'unknown'],
+        'a workflow agent reads its type off the run file; no meta at all is unknown');
+    assert.equal(build.types.implementer.n, 1);
+    const sum = Object.values(build.types).reduce((n, t) => n + t.usd, 0);
+    close(sum, costOf(build.models).usd);
+});
+
+test('each stage bucket lists its dispatches dearest first', () => {
+    const { transcript } = session();
+    const out = usage.agentsOf(transcript, { stages: WINDOWS });
+    assert.deepEqual(out.stages.build.dispatches.map((d) => d.type), ['reviewer', 'implementer', 'unknown']);
+    const [first] = out.stages.build.dispatches;
+    assert.equal(first.model, 'claude-sonnet-5');
+    assert.equal(first.ms, 0, 'a one-line agent spans no time');
+    const [only] = out.stages.survey.dispatches;
+    assert.deepEqual(Object.keys(only).sort(), ['model', 'ms', 'type', 'usd']);
+    assert.equal(only.type, 'implementer');
+    assert.equal(only.ms, 100);
+    close(only.usd, out.stages.survey.types.implementer.usd);
+});
+
+test('dispatches stop at DISPATCH_CAP while types still count every agent', () => {
+    const base = tmp('fankeel-spend-types-');
+    const transcript = path.join(base, 't.jsonl');
+    fs.writeFileSync(transcript, '');
+    const sub = path.join(base, 't', 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    const many = usage.DISPATCH_CAP + 1;
+    for (let i = 0; i < many; i++) {
+        const id = (0x100 + i).toString(16);
+        fs.writeFileSync(path.join(sub, 'agent-' + id + '.jsonl'),
+            line('r' + id, 3500 + i, 'claude-opus-5', { input_tokens: 10 + i, output_tokens: 1 }));
+        fs.writeFileSync(path.join(sub, 'agent-' + id + '.meta.json'), JSON.stringify({ agentType: 'fankeel-implementer' }));
+    }
+    const build = usage.agentsOf(transcript, { stages: WINDOWS }).stages.build;
+    assert.equal(usage.DISPATCH_CAP, 40);
+    assert.equal(build.dispatches.length, 40);
+    assert.equal(build.types.implementer.n, many);
+    for (let i = 1; i < build.dispatches.length; i++) {
+        assert.ok(build.dispatches[i - 1].usd >= build.dispatches[i].usd, 'sorted by usd, largest first');
+    }
+});
+
+test('without stage windows agentsOf keeps the shape it always had', () => {
+    const { transcript } = session();
+    const out = usage.agentsOf(transcript);
+    assert.deepEqual(Object.keys(out).sort(), ['agents', 'models', 'requests', 'wallMs']);
+});
