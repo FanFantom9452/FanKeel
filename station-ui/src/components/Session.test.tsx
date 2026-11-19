@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hrefOf, parseRoute, type PageProps, type StationData } from '@/lib/route';
 import { Session, stageMedians, stepViews } from './Session';
 const seen = vi.hoisted(() => ({ onMore: null as null | (() => void) }));
+const reg = vi.hoisted(() => [] as { key: string; label: string; icon: unknown; render(s: never, p: PageProps): unknown }[]);
+vi.mock('@/lib/worktabs', () => ({ registerWorkTab: (t: (typeof reg)[number]) => { reg.push(t); } }));
+vi.mock('@/components/GatePage', () => ({}));
 vi.mock('@/components/SessionTabs', () => ({
   SessionTimeline: () => '經過分頁', SessionCost: () => '花費分頁', SessionDispatch: () => '派工分頁',
   TimelineRows: () => '經過卡', TalkRecent: () => '對話卡', DispatchRows: () => '派工卡',
@@ -85,7 +89,7 @@ describe('Session head and route (F2)', () => {
   it('an id the station does not list says so and points to Sessions', () => {
     render(<Session {...props([], '#/s/deadbeef')} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
-    expect(head().querySelector('a[href="' + hrefOf('sessions') + '"]')).not.toBeNull();
+    expect(head().querySelector('a[href="' + hrefOf('work') + '"]')).not.toBeNull();
   });
 });
 
@@ -93,7 +97,7 @@ describe('Session ask banner and KPI', () => {
   it('a waiting gate is the one thing asked, linking to the gate page', () => {
     render(<Session {...props()} />);
     expect(ask().textContent).toContain('design 關卡等你回答');
-    expect(ask().querySelector('a[href="' + hrefOf('gate', ID) + '"]')).not.toBeNull();
+    expect(ask().querySelector('a[href="' + hrefOf('work', ID, 'gate') + '"]')).not.toBeNull();
   });
   it('a live stage over its median asks you to look and decide whether to stop it', () => {
     render(<Session {...props([LIVE, OTHER])} />);
@@ -450,5 +454,67 @@ describe('Session tab styles', () => {
   });
   it('at 640px and under the tab row wraps with no scrollbar', () => {
     expect(css).toMatch(/@media \(max-width: 640px\) \{ \.sd-tablist \{[^}]*flex-wrap:\s*wrap[^}]*overflow-x:\s*visible/);
+  });
+});
+
+describe('工作頁的中央分頁（spec §3）', () => {
+  beforeEach(() => { vi.useRealTimers(); seen.onMore = null; });
+  const tab = (key: string) => reg.find((t) => t.key === key)!;
+  const draw = (key: string, row: object) => render(tab(key).render(row as never, props([row])) as ReactElement);
+  const block = (b: string) => document.querySelector('[data-block="' + b + '"]') as HTMLElement;
+  it('registers 派工, 經過 and 對話 in that order, each with an icon', () => {
+    expect(reg.map((t) => [t.key, t.label])).toEqual([['dispatch', '派工'], ['trail', '經過'], ['chat', '對話']]);
+    for (const t of reg) expect(t.icon).toBeTruthy();
+  });
+  it('the cards on the old page link to the work tabs by WorkTab key', () => {
+    render(<Session {...props([ROW], '#/s/' + ID)} />);
+    for (const k of ['trail', 'chat', 'dispatch']) expect(document.querySelector('a[href="' + hrefOf('work', ID, k) + '"]')).not.toBeNull();
+  });
+  it('經過 reads the detail, draws the timeline, and keeps 攔截 under it', async () => {
+    detailBody = script(ID, DETAIL);
+    draw('trail', { ...withDetail, intercepts: { total: 0 } });
+    await waitFor(() => expect(block('work-trail').textContent).toContain('經過分頁'));
+    expect(net.mock.calls.some(([u]) => u === '/station/detail/' + ID + '.js')).toBe(true);
+    expect(block('work-trail').querySelector('[data-block="intercepts"]')!.textContent).toContain('沒有攔截');
+  });
+  it('派工 mounts SessionDispatch once the detail is read, and says why with no transcript', async () => {
+    detailBody = script(ID, DETAIL);
+    const { unmount } = draw('dispatch', withDetail);
+    await waitFor(() => expect(block('work-dispatch').textContent).toBe('派工分頁'));
+    unmount();
+    draw('dispatch', ROW);
+    expect(block('work-dispatch').textContent).toContain('沒有這個 session 的 transcript');
+  });
+  it('a detail that cannot be read is an alert with 重新讀取細節 in the tab', async () => {
+    draw('dispatch', withDetail);
+    const again = await screen.findByRole('button', { name: '重新讀取細節' });
+    detailBody = script(ID, DETAIL);
+    fireEvent.click(again);
+    await waitFor(() => expect(block('work-dispatch').textContent).toBe('派工分頁'));
+  });
+  it('對話 reads the first page of turns as the tab opens, and onMore asks from the turns held', async () => {
+    detailBody = script(ID, DETAIL);
+    talkPages = { 0: TALK(0, 2), 2: TALK(2, 1) };
+    draw('chat', withDetail);
+    await waitFor(() => expect(block('work-chat').textContent).toBe('對話 2/3 還有'));
+    act(() => seen.onMore!());
+    await waitFor(() => expect(block('work-chat').textContent).toBe('對話 3/3'));
+    expect(talkCalls()).toEqual(['/station/talk/' + ID + '?from=0', '/station/talk/' + ID + '?from=2']);
+  });
+  it('對話 that fails for another reason than 404 keeps the outline and offers 重新讀取對話', async () => {
+    detailBody = script(ID, DETAIL);
+    talkFail = { 0: 500 };
+    draw('chat', withDetail);
+    const again = await screen.findByRole('button', { name: '重新讀取對話' });
+    expect(block('work-chat').textContent).toContain('對話分頁');
+    talkFail = {};
+    talkPages = { 0: TALK(0, 3) };
+    fireEvent.click(again);
+    await waitFor(() => expect(block('work-chat').textContent).toBe('對話 3/3'));
+  });
+  it('對話 never reads /station/talk for a session with no transcript', () => {
+    draw('chat', ROW);
+    expect(talkCalls()).toHaveLength(0);
+    expect(block('work-chat').textContent).toContain('沒有這個 session 的 transcript');
   });
 });

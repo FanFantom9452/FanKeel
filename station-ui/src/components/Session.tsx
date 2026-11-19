@@ -2,11 +2,13 @@
 // 關卡不在這頁回答（F1 在關卡頁）；這頁說這個任務做到哪、為什麼停、花多少，並可停掉它（POST /station/stop）。#/s/<id>/<tab> 畫分頁全文。
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, RefreshCw, Square, TriangleAlert, X } from 'lucide-react';
+import { Bot, ChevronRight, CircleAlert, CircleCheck, History, MessagesSquare, RefreshCw, Square, TriangleAlert, X } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
 import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
 import { DispatchRows, SessionCost, SessionDispatch, SessionTalk, SessionTimeline, TalkRecent, TimelineRows } from '@/components/SessionTabs';
+import '@/components/GatePage';
+import { registerWorkTab } from '@/lib/worktabs';
 import { costByStage, detailOf, detailUrl, dollars, talkOutline, type Detail, type TalkPage } from '@/lib/detail';
 import { getJson, getText, type Got } from '@/lib/fetch';
 import { isWaiting, usd, waitedLabel, type Session as Row } from '@/lib/model.js';
@@ -86,10 +88,10 @@ type Ask = { items: { text: string; href?: string; action?: string }[]; empty?: 
 function askOf(s: SessionRow, now: number, step: StepView | undefined, stoppedAt: number | null): Ask {
   if (isWaiting(s)) {
     const w = typeof s.gateAt === 'number' ? waitedLabel(now - s.gateAt) : null;
-    return { items: [{ text: (s.stage ?? '') + ' 關卡等你回答' + (w ? '，' + w : ''), href: hrefOf('gate', s.id), action: 'answer' }] };
+    return { items: [{ text: (s.stage ?? '') + ' 關卡等你回答' + (w ? '，' + w : ''), href: hrefOf('work', s.id, 'gate'), action: 'answer' }] };
   }
   if (s.state === 'live' && !stoppedAt && step && step.over && step.took !== null && step.med !== null) {
-    return { items: [{ text: step.name + ' 已 ' + dur(step.took) + '（中位 ' + dur(step.med) + '）：看經過，決定要不要停它', href: hrefOf('session', s.id, 'timeline'), action: 'see-why' }] };
+    return { items: [{ text: step.name + ' 已 ' + dur(step.took) + '（中位 ' + dur(step.med) + '）：看經過，決定要不要停它', href: hrefOf('work', s.id, 'trail'), action: 'see-why' }] };
   }
   if (stoppedAt || s.state === 'down') return { items: [], empty: '沒有要你處理的：這個 session 已停止，任務留在 ' + whereOf(s) };
   return { items: [] };
@@ -210,17 +212,17 @@ function Cards({ s, detail, retry, now, off }: { s: SessionRow; detail: Got<Deta
   return (
     <div data-block="session-cards" className="sd-cards">
       <div data-pane="timeline" id="sd-pane-timeline" hidden={off('timeline')}>
-        <ToolCard title="經過" block="session-timeline" count={d ? (d.events || []).length : undefined} more={hrefOf('session', s.id, 'timeline')} scroll>
+        <ToolCard title="經過" block="session-timeline" count={d ? (d.events || []).length : undefined} more={hrefOf('work', s.id, 'trail')} scroll>
           {body((x) => <TimelineRows detail={x} now={now} />)}
         </ToolCard>
       </div>
       <div data-pane="talk" id="sd-pane-talk" hidden={off('talk')}>
-        <ToolCard title="對話" block="session-talk" count={d ? talkOutline(d).length : undefined} more={hrefOf('session', s.id, 'talk')} scroll>
+        <ToolCard title="對話" block="session-talk" count={d ? talkOutline(d).length : undefined} more={hrefOf('work', s.id, 'chat')} scroll>
           {body((x) => <TalkRecent detail={x} />)}
         </ToolCard>
       </div>
       <div data-pane="dispatch" id="sd-pane-dispatch" hidden={off('dispatch')}>
-        <ToolCard title="派工" block="session-dispatch" count={d ? (d.rows || []).length : undefined} more={hrefOf('session', s.id, 'dispatch')}>
+        <ToolCard title="派工" block="session-dispatch" count={d ? (d.rows || []).length : undefined} more={hrefOf('work', s.id, 'dispatch')}>
           {body((x) => <DispatchRows detail={x} now={now} />)}
         </ToolCard>
       </div>
@@ -232,8 +234,8 @@ function NotFound({ id }: { id: string }) {
   return (
     <section data-block="session-head" data-state="empty" className="sd-head" aria-labelledby="sd-title">
       <h1 id="sd-title" className="sd-h1">找不到這個 session</h1>
-      <p className="sd-muted sd-p">registry 裡沒有 <code className="sd-code">{id.slice(0, 8)}</code>：可能在 30 天前就結束、紀錄已清掉。到 Sessions 的全部清單用任務名稱找。</p>
-      <a className="sd-link" href={hrefOf('sessions')}>到 Sessions 找</a>
+      <p className="sd-muted sd-p">registry 裡沒有 <code className="sd-code">{id.slice(0, 8)}</code>：可能在 30 天前就結束、紀錄已清掉。到工作頁的 Sessions 用任務名稱找。</p>
+      <a className="sd-link" href={hrefOf('work')}>到工作頁找</a>
     </section>
   );
 }
@@ -308,6 +310,18 @@ function useTalk(id: string, on: boolean) {
   }, [id, on]);
   const fail = mine ? mine.fail : null;
   return [page, page && page.turns.length < page.total ? () => load(page.turns.length) : undefined, fail, fail ? () => load(fail.from) : undefined] as const;
+}
+/** 對話的全文與讀取失敗的警示：舊頁的對話分頁與工作頁的對話分頁共用。 */
+function TalkPanel({ s, d, now, talk, onMore, talkFail, reTalk }: { s: SessionRow; d: Detail; now: number; talk: TalkPage | null; onMore?(): void; talkFail: TalkFail | null; reTalk?(): void }) {
+  return (
+    <>
+      {talkFail && reTalk && (
+        <Err title="對話讀不到：" why={'/station/talk/' + s.id.slice(0, 8) + '?from=' + talkFail.from + ' ' + (talkFail.status ? '回 ' + talkFail.status : '沒有回應') + '（' + talkFail.why + '）。'}
+          next={talkFail.from > 0 ? '已讀到的輪數照留著，可以現在重讀。' : '先列細節檔裡的提示與關卡，可以現在重讀。'} retry="重新讀取對話" onRetry={reTalk} />
+      )}
+      <SessionTalk detail={d} now={now} talk={talk} onMore={onMore} />
+    </>
+  );
 }
 function InterceptsBlock({ m }: { m: Intercepts | null | undefined }) {
   return (
@@ -416,15 +430,7 @@ function SessionBody({ s, tab, detail, retry, talk, onMore, talkFail, reTalk, no
   const need = (draw: (d: Detail) => ReactNode) => needDetail(s, detail, retry, draw);
   const panel = tab === 'cost' ? need((d) => <SessionCost detail={d} />)
     : tab === 'dispatch' ? need((d) => <SessionDispatch detail={d} now={now} />)
-    : tab === 'talk' ? need((d) => (
-      <>
-        {talkFail && reTalk && (
-          <Err title="對話讀不到：" why={'/station/talk/' + s.id.slice(0, 8) + '?from=' + talkFail.from + ' ' + (talkFail.status ? '回 ' + talkFail.status : '沒有回應') + '（' + talkFail.why + '）。'}
-            next={talkFail.from > 0 ? '已讀到的輪數照留著，可以現在重讀。' : '先列細節檔裡的提示與關卡，可以現在重讀。'} retry="重新讀取對話" onRetry={reTalk} />
-        )}
-        <SessionTalk detail={d} now={now} talk={talk} onMore={onMore} />
-      </>
-    ))
+    : tab === 'talk' ? need((d) => <TalkPanel s={s} d={d} now={now} talk={talk} onMore={onMore} talkFail={talkFail} reTalk={reTalk} />)
     : tab === 'card' ? <CardTab s={s} />
     : <>{need((d) => <SessionTimeline detail={d} now={now} />)}<InterceptsBlock m={s.intercepts} /></>;
   return (
@@ -502,3 +508,42 @@ export function Session({ data, load, now, route, go, reload }: PageProps) {
     </div>
   );
 }
+
+type TabArgs = { s: Row; p: PageProps };
+
+/** 工作 › 經過（spec §3）：時間軸，下面是攔截。 */
+export function TrailTab({ s, p }: TabArgs) {
+  const r = s as SessionRow;
+  const [detail, retry] = useDetail(r.id, Boolean(r.hasDetail), r.updated);
+  return (
+    <div data-block="work-trail" className="sd-panel">
+      {needDetail(r, detail, retry, (d) => <SessionTimeline detail={d} now={p.now} />)}
+      <InterceptsBlock m={r.intercepts} />
+    </div>
+  );
+}
+
+/** 工作 › 派工：依花費排、最貴標亮，點一列看 prompt 與步驟（SessionDispatch）。 */
+export function DispatchTab({ s, p }: TabArgs) {
+  const r = s as SessionRow;
+  const [detail, retry] = useDetail(r.id, Boolean(r.hasDetail), r.updated);
+  return <div data-block="work-dispatch" className="sd-panel">{needDetail(r, detail, retry, (d) => <SessionDispatch detail={d} now={p.now} />)}</div>;
+}
+
+/** 工作 › 對話：分頁開了才讀 /station/talk/<id>；404（沒有 transcript 的全文）就從細節檔列提示與關卡。 */
+export function ChatTab({ s, p }: TabArgs) {
+  const r = s as SessionRow;
+  const has = Boolean(r.hasDetail);
+  const [detail, retry] = useDetail(r.id, has, r.updated);
+  const [talk, more, talkFail, reTalk] = useTalk(r.id, has);
+  return (
+    <div data-block="work-chat" className="sd-panel">
+      {needDetail(r, detail, retry, (d) => <TalkPanel s={r} d={d} now={p.now} talk={talk} onMore={more} talkFail={talkFail} reTalk={reTalk} />)}
+    </div>
+  );
+}
+
+// 工作頁中央分頁照註冊的順序排（spec §3：diff、Gate、派工、經過、對話）；Gate 由上面的 GatePage import 先註冊。
+registerWorkTab({ key: 'dispatch', icon: Bot, label: '派工', render: (s, p) => <DispatchTab s={s} p={p} /> });
+registerWorkTab({ key: 'trail', icon: History, label: '經過', render: (s, p) => <TrailTab s={s} p={p} /> });
+registerWorkTab({ key: 'chat', icon: MessagesSquare, label: '對話', render: (s, p) => <ChatTab s={s} p={p} /> });
