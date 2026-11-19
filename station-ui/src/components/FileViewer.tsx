@@ -1,0 +1,198 @@
+// station-ui/src/components/FileViewer.tsx — 檔案內容欄（spec §4、§8；mockup station-desktop #f-content…#f-big）。
+// 只經 src/lazy/editor.tsx 進延後載入的 editor.js：app.js 不得靜態 import 這個檔（CodeMirror 跟著它走）。
+// 一次抓一個檔：content 讀 /station/files/read，diff 讀 /station/files/diff；readOnly 時沒有「編輯」（手機 J2 用）。
+// 存檔前若檔被另一個在跑的 session 宣告，先問（#f-warn）。存檔帶 station-data 的 nonce。樣式在 Files.css 的 fv-*（由 Files.tsx 載入）。
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Copy, Download, Lock, PencilLine, X } from 'lucide-react';
+import { EditorState } from '@codemirror/state';
+import { Decoration, EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { javascript } from '@codemirror/lang-javascript';
+import { markdown } from '@codemirror/lang-markdown';
+import { json } from '@codemirror/lang-json';
+import { css } from '@codemirror/lang-css';
+import { Button } from '@/components/ui/button';
+import { downloadHref, fetchDiff, fetchRead, writeFile, type FileDiff, type FileText } from '@/lib/files';
+
+export type Read = FileText;
+export type Diff = FileDiff;
+export type Mark = { label: string; cls: '' | 'add' | 'del' | 'hunk' };
+export type Editor = { text(): string; destroy(): void };
+export type EditorOpts = { parent: HTMLElement; doc: string; path: string; editable: boolean; marks?: Mark[]; line?: number; onChange(): void };
+export type MakeEditor = (o: EditorOpts) => Promise<Editor>;
+type St = { st: 'loading' } | { st: 'error'; why: string } | { st: 'read'; r: Read } | { st: 'diff'; d: Diff };
+
+/** diff 攤成一份文件：每行去掉首字；行號照新檔，刪掉的行照舊檔；首字決定底色。 */
+export function diffDoc(d: Diff): { doc: string; marks: Mark[] } {
+  const lines: string[] = [], marks: Mark[] = [];
+  for (const h of d.hunks) {
+    let o = h.oldStart, n = h.newStart;
+    lines.push(`@@ -${o} +${n} @@`);
+    marks.push({ label: '', cls: 'hunk' });
+    for (const l of h.lines) {
+      // git 的「\ No newline at end of file」不是檔裡的一行，算進去會讓之後的行號全錯一號。
+      if (l[0] === '\\') continue;
+      lines.push(l.slice(1));
+      if (l[0] === '+') marks.push({ label: String(n++), cls: 'add' });
+      else if (l[0] === '-') marks.push({ label: String(o++), cls: 'del' });
+      else { marks.push({ label: String(n++), cls: '' }); o++; }
+    }
+  }
+  return { doc: lines.join('\n'), marks };
+}
+export function changedLines(a: string, b: string): number {
+  const x = a.split('\n'), y = b.split('\n');
+  let n = 0;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) n++;
+  return n;
+}
+export const sizeText = (b: number): string => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB');
+const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+
+/** CodeMirror 6：語法依副檔名；diff 的 marks 給行號與每行底色。 */
+export const cmEditor: MakeEditor = async (o) => {
+  const ext = o.path.split('.').pop()?.toLowerCase() ?? '';
+  const syntax = /^(js|mjs|cjs|jsx|ts|tsx)$/.test(ext) ? javascript({ typescript: ext.startsWith('ts'), jsx: ext.endsWith('x') })
+    : ext === 'md' ? markdown() : ext === 'json' ? json() : ext === 'css' ? css() : [];
+  const marks = o.marks;
+  const view = new EditorView({
+    parent: o.parent,
+    state: EditorState.create({
+      doc: o.doc,
+      extensions: [
+        lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
+        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntax, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+        EditorView.editable.of(o.editable), EditorState.readOnly.of(!o.editable),
+        EditorView.updateListener.of((u) => { if (u.docChanged) o.onChange(); }),
+        marks ? EditorView.decorations.of((ev) => Decoration.set(marks.flatMap((m, i) => (m.cls && i < ev.state.doc.lines ? [Decoration.line({ class: 'fv-' + m.cls }).range(ev.state.doc.line(i + 1).from)] : [])))) : [],
+      ],
+    }),
+  });
+  if (o.line) {
+    const pos = view.state.doc.line(Math.min(Math.max(o.line, 1), view.state.doc.lines)).from;
+    view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+  }
+  return { text: () => view.state.doc.toString(), destroy: () => view.destroy() };
+};
+
+type Props = { project: string; path: string; mode: 'content' | 'diff'; readOnly?: boolean; nonce?: string; scope?: string; line?: number; tools?: ReactNode; who?(id: string): string; editor?: MakeEditor };
+
+export function FileViewer({ project, path, mode, readOnly = false, nonce = '', scope = 'worktree', line, tools, who = (id) => id, editor = cmEditor }: Props) {
+  const [got, setGot] = useState<St>({ st: 'loading' });
+  const [round, setRound] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(0);
+  const [warn, setWarn] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const ed = useRef<Editor | null>(null);
+  const base = useRef('');
+  // 存成功的文字：結束編輯會重建編輯器，沒有它會畫回抓來時的舊內容。
+  const kept = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setGot({ st: 'loading' }); setEditing(false); setDirty(0); setWarn(null); setSaid('');
+    kept.current = null;
+    void (async () => {
+      if (mode === 'diff') {
+        const g = await fetchDiff({ project, path, scope });
+        if (alive) setGot(g.ok ? { st: 'diff', d: g.data } : { st: 'error', why: g.why });
+      } else {
+        const g = await fetchRead({ project, path });
+        if (alive) setGot(g.ok ? { st: 'read', r: g.data } : { st: 'error', why: g.why });
+      }
+    })();
+    return () => { alive = false; };
+  }, [project, path, mode, scope, round]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el || got.st === 'loading' || got.st === 'error' || (got.st === 'read' && got.r.text === null)) return;
+    const src = got.st === 'diff' ? diffDoc(got.d) : { doc: kept.current ?? (got.r.text as string), marks: undefined };
+    base.current = src.doc;
+    let alive = true;
+    let made: Editor | null = null;
+    const onChange = () => { setDirty(changedLines(base.current, ed.current?.text() ?? base.current)); setSaid(''); };
+    void editor({ parent: el, doc: src.doc, path, editable: editing, marks: src.marks, line, onChange }).then((e) => {
+      if (!alive) return e.destroy();
+      made = e;
+      ed.current = e;
+    });
+    return () => { alive = false; made?.destroy(); ed.current = null; el.replaceChildren(); };
+  }, [got, editing, line]);
+
+  const r = got.st === 'read' ? got.r : null;
+  const save = async (force: boolean) => {
+    if (!ed.current || !r || !editing) return;
+    if (r.claimedBy && !force) return setWarn(r.claimedBy);
+    setWarn(null);
+    const text = ed.current.text();
+    const g = await writeFile({ nonce, project, path, text, force: force || undefined });
+    if (!g.ok) return setSaid('沒存成：' + g.why);
+    if (g.data.ok) {
+      base.current = text;
+      kept.current = text;
+      setDirty(0);
+      return setSaid('已存 ' + hhmm(g.data.savedAt));
+    }
+    if (g.data.reason === 'claimed') return setWarn(g.data.by);
+    setSaid('沒存成：這台不能寫這個檔');
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+    e.preventDefault();
+    void save(false);
+  };
+  const end = () => {
+    if (dirty && !window.confirm(`放棄還沒存的 ${dirty} 行？`)) return;
+    setEditing(false); setDirty(0); setSaid('');
+  };
+  const name = path.split('/').pop() ?? path;
+  const crumbs = path.split('/');
+  const shown = kept.current ?? r?.text ?? null;
+  const lines = shown !== null ? shown.split('\n').length : null;
+  const body = got.st === 'loading' ? <p className="fv-empty" role="status" aria-busy="true">讀取中…</p>
+    : got.st === 'error' ? <div className="fv-empty" role="alert"><p>讀不到 {path}：{got.why}</p><Button variant="outline" onClick={() => setRound((n) => n + 1)}>重試</Button></div>
+    : r && r.text === null ? (
+      <div className="fv-empty" data-state="big">
+        <p className="font-semibold">{r.binary ? '二進位檔，不在這裡顯示' : '太大，不在這裡顯示'}</p>
+        <p className="fv-muted">只顯示 2 MB 以下的文字檔；其他請下載。</p>
+        <a className="fv-dl" href={downloadHref(project, path)} aria-label={`下載 ${name}，${sizeText(r.size)}`}><Download aria-hidden className="size-4" /><span className="tabular-nums">{sizeText(r.size)}</span></a>
+      </div>)
+    : got.st === 'diff' && !got.d.hunks.length ? <p className="fv-empty">和比較的那一版一樣，沒有改動。</p>
+    : <div ref={box} className="fv-code" data-mode={mode} aria-label={(editing ? '編輯 ' : '') + path} />;
+
+  return (
+    <section data-block="d-viewer" className="fv" aria-label="檔案內容" onKeyDown={onKey}>
+      <header className="fv-head">
+        <nav className="fv-crumbs" aria-label="路徑">{crumbs.map((c, i) => <span key={i} className={i === crumbs.length - 1 ? 'fv-leaf' : undefined} dir="auto">{c}</span>)}</nav>
+        <div className="fv-facts">
+          {r?.claimedBy && <span className="fv-claim"><Lock aria-hidden className="size-4" /><span className="sr-only">正在改這個檔的 session：</span>{who(r.claimedBy)}</span>}
+          {r && <span className="fv-muted tabular-nums">{lines !== null ? lines + ' 行 · ' : ''}{sizeText(r.size)}</span>}
+        </div>
+        <div className="fv-tools">
+          {tools}
+          {editing && <span className="fv-muted" role="status">{said || (dirty ? `改了 ${dirty} 行，還沒存` : '')}</span>}
+          {!readOnly && mode === 'content' && r?.text != null && (editing ? (
+            <>
+              <Button size="sm" data-action="save" disabled={!dirty} onClick={() => void save(false)}>存檔</Button>
+              <Button variant="ghost" size="icon" data-action="end-edit" aria-label="結束編輯" title="結束編輯" onClick={end}><X /></Button>
+            </>
+          ) : <Button variant="ghost" size="icon" data-action="edit" aria-label="編輯" title="編輯" onClick={() => setEditing(true)}><PencilLine /></Button>)}
+          <Button variant="ghost" size="icon" data-action="copy-path" aria-label={'複製路徑 ' + path} title="複製路徑" onClick={() => void navigator.clipboard?.writeText(path).catch(() => {})}><Copy /></Button>
+          <a className="fv-icon" data-action="download" href={downloadHref(project, path)} aria-label={'下載 ' + name} title="下載"><Download aria-hidden className="size-4" /></a>
+        </div>
+      </header>
+      {warn && (
+        <div data-block="d-save-warn" className="fv-warn" role="alertdialog" aria-labelledby="fv-warn-t">
+          <p id="fv-warn-t" className="font-semibold">「{who(warn)}」也在改 <code dir="auto">{path}</code></p>
+          <p className="fv-muted">它還在跑，下次寫這個檔可能蓋掉你改的 {dirty} 行。</p>
+          <div className="fv-acts"><Button variant="outline" data-action="save-cancel" onClick={() => setWarn(null)}>取消</Button><Button data-action="save-anyway" onClick={() => void save(true)}>仍要存</Button></div>
+        </div>)}
+      {body}
+    </section>
+  );
+}
