@@ -73,17 +73,18 @@ test('a route with design and no plan or audit is bounded; one with neither is s
   assert.deepEqual(entry(two).measure, { tier: 'spike', tierFrom: 'route' });
 });
 
-test('route recomputes the tier; a preset route sets class and tierFrom class', () => {
+test('route recomputes the tier and keeps the other measure keys; a preset route sets class and tierFrom class', () => {
   const dir = root();
   start(dir, ['--route', 'survey,design,plan,build']);
   assert.deepEqual(entry(dir).measure, { tier: 'architectural', tierFrom: 'route' });
+  assert.ok(registry.update(dir, A, (d) => { d.measure.planTasks = { 'p.md': 2 }; }));
   let r = run(dir, ['route', 'survey,build', '--session', A]);
   assert.equal(r.code, 0, r.out);
-  assert.deepEqual(entry(dir).measure, { tier: 'spike', tierFrom: 'class' });
+  assert.deepEqual(entry(dir).measure, { tier: 'spike', tierFrom: 'class', planTasks: { 'p.md': 2 } });
   assert.equal(entry(dir).class, 'spike');
   r = run(dir, ['route', 'survey,design,build', '--session', A]);
   assert.equal(r.code, 0, r.out);
-  assert.deepEqual(entry(dir).measure, { tier: 'bounded', tierFrom: 'route' });
+  assert.deepEqual(entry(dir).measure, { tier: 'bounded', tierFrom: 'route', planTasks: { 'p.md': 2 } });
   assert.equal(entry(dir).class, undefined);
 });
 
