@@ -2,7 +2,7 @@
 // 舊頁腳（版本、掃描、價目、registry、config dir）搬到 偏好 › 關於（About）；PrefsNav 是偏好頁頂的 設定／關於 切換與外觀鈕。
 // 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。左右只用邏輯屬性（ms-、inset-x）；上下（top-0、border-b、pt-）照實體寫，頁面不直書。
 import type { ReactNode } from 'react';
-import { Bell, Clock3, FolderCode, FolderGit2, HistoryIcon, Moon, Search, Settings, SquareTerminal, Sun } from 'lucide-react';
+import { Bell, ChevronDown, Clock3, FolderCode, FolderGit2, HistoryIcon, Moon, Search, Settings, SquareTerminal, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
@@ -129,13 +129,14 @@ export function Shell({ waiting, load, current, projects, project, onProject, on
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex h-14 items-center gap-2 px-2 md:px-4">
-          <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md px-2 text-sm hover:bg-accent sm:inline-flex">
+          <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 sm:inline-flex">
             <FolderGit2 className="size-4 shrink-0" aria-hidden="true" />
-            <select data-action="switch-project" aria-label="切換專案" dir="auto" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 truncate bg-transparent">
+            <select data-action="switch-project" aria-label="切換專案" dir="auto" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 appearance-none truncate bg-transparent outline-none field-sizing-content">
               <option value="" dir="auto">全部專案</option>
               {lost && <option value={project} dir="auto">找不到的專案</option>}
               {projects.map((p) => <option key={p.pkey} value={p.pkey} dir="auto">{p.label}</option>)}
             </select>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </label>
           <nav aria-label="主導覽" data-block="top-tabs" className="flex self-stretch gap-2">
             {TABS.map(({ key, label, icon: Icon }) => (
@@ -149,11 +150,11 @@ export function Shell({ waiting, load, current, projects, project, onProject, on
           </nav>
           <div className="ms-auto flex min-w-0 items-center gap-2">
             <LiveDot load={load} />
-            <Button variant="ghost" size="sm" data-action="open-gate" onClick={onWaiting} aria-label={wait} title={wait} className={cn(TOOL, 'hidden sm:inline-flex')}>
-              <Bell aria-hidden="true" />
+            <Button variant="outline" size="sm" data-action="open-gate" onClick={onWaiting} aria-label={wait} title={wait} className={cn(TOOL, 'hidden sm:inline-flex', n > 0 && 'border-sd-warn/50')}>
+              <Bell aria-hidden="true" className={n > 0 ? 'text-sd-warn' : undefined} />
               <span className="truncate tabular-nums">{n}<span className="hidden md:inline"> 個在等你</span></span>
             </Button>
-            <Button variant="ghost" size="sm" data-action="open-palette" onClick={onPalette} aria-label={search} title={search} className={cn(TOOL, 'hidden sm:inline-flex')}>
+            <Button variant="outline" size="sm" data-action="open-palette" onClick={onPalette} aria-label={search} title={search} className={cn(TOOL, 'hidden sm:inline-flex')}>
               <Search aria-hidden="true" />
               <kbd className="hidden truncate font-mono text-xs md:inline">⌘K</kbd>
             </Button>

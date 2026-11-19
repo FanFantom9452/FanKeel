@@ -135,8 +135,16 @@ describe('ProfileSetup', () => {
     const { container } = draw();
     await screen.findByText(/依據：git 本機 merge/);
     const ol = container.querySelector('[data-block="profile-steps"] ol')!;
-    expect(ol.className).toContain('overflow-x-auto');
-    expect(ol.className).toContain('[scrollbar-width:none]');
+    const cls = ol.className.split(/\s+/);
+    for (const c of ['overflow-x-auto', '[scrollbar-width:none]', 'max-sm:pb-1']) expect(cls, c).toContain(c);
+  });
+  it('draws no heading of its own: the settings view h1 already names it 專案設定', async () => {
+    serve(QUIET);
+    const { container } = draw();
+    await screen.findByText(/依據：git 本機 merge/);
+    const sec = container.querySelector('[data-block="settings-profile"]')!;
+    expect(sec.getAttribute('aria-label')).toBe('專案設定');
+    expect([...container.querySelectorAll('h1, h2')].map((h) => h.textContent)).toEqual([]);
   });
   it('while the suggestion is on its way it says 讀取推薦中…, and one that fails says 推薦取不到 and why', async () => {
     const h = held();

@@ -55,13 +55,11 @@ function Ask({ q, sug, sugErr, value, typed, answer, type }: AskProps) {
   );
 }
 
+// 標題由設定頁 view 的 h1「專案設定」給，這裡再印一次就是同一個字兩層標題。
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <section data-block="settings-profile" id="st-profile" className="flex min-w-0 flex-col gap-6" aria-labelledby="st-profile-h">
-      <div className="flex min-w-0 flex-col gap-2">
-        <h2 id="st-profile-h" className="m-0 text-base font-semibold">專案設定</h2>
-        <p className={MUTED + ' m-0 max-w-[65ch]'}>十一題快速設定，每題都先選好推薦：有紀錄的照你的紀錄，沒有的用作者推薦。</p>
-      </div>
+    <section data-block="settings-profile" id="st-profile" className="flex min-w-0 flex-col gap-6" aria-label="專案設定">
+      <p className={MUTED + ' m-0 max-w-[65ch]'}>十一題快速設定，每題都先選好推薦：有紀錄的照你的紀錄，沒有的用作者推薦。</p>
       {children}
     </section>
   );
@@ -166,7 +164,7 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
         : !sug ? <p data-block="profile-suggest" role="status" className={MUTED + ' m-0'}>讀取推薦中…</p> : null}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav data-block="profile-steps" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[72px]" aria-label="快速設定的五組">
-          <ol className="m-0 flex list-none gap-2 overflow-x-auto p-0 [scrollbar-width:none]max-sm:pb-1 sm:flex-col sm:overflow-visible">{GROUPS.map((x, i) => (
+          <ol className="m-0 flex list-none gap-2 overflow-x-auto p-0 [scrollbar-width:none] max-sm:pb-1 sm:flex-col sm:overflow-visible">{GROUPS.map((x, i) => (
             <li key={x.id} className="max-sm:shrink-0"><button type="button" className="flex w-full items-start gap-4 rounded-md p-2 text-start max-sm:min-h-11 max-sm:items-center max-sm:whitespace-nowrap max-sm:border max-sm:px-4 max-sm:aria-[current=step]:border-primary max-sm:aria-[current=step]:font-semibold aria-[current=step]:bg-muted" aria-current={i === g ? 'step' : undefined} onClick={() => setG(i)}>
               <span className="grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-xs">{i + 1}</span>
               <span className="flex min-w-0 flex-col gap-1"><span className="font-medium">{x.n}</span>

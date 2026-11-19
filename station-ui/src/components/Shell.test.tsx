@@ -79,6 +79,26 @@ describe('Shell V4 top bar', () => {
     fireEvent.click(header().querySelector('[data-action="open-palette"]')!);
     expect(p.onPalette).toHaveBeenCalled();
   });
+  it('the project switch is a bordered chip as wide as its label, its chevron right beside the name', () => {
+    draw({ project: 'F:/ymlab/fankeel' });
+    const chip = header().querySelector('[data-block="project-switch"]');
+    expect(has(chip, 'border') && has(chip, 'rounded-md') && has(chip, 'font-semibold')).toBe(true);
+    const sel = chip!.querySelector('[data-action="switch-project"]');
+    expect(has(sel, 'field-sizing-content') && has(sel, 'appearance-none')).toBe(true);
+    const next = sel!.nextElementSibling;
+    expect(next?.matches('svg.lucide-chevron-down[aria-hidden="true"]')).toBe(true);
+  });
+  it('the bell and ⌘K are bordered buttons like the gear, and the bell is warn-tinted only while someone waits', () => {
+    draw();
+    for (const sel of ['[data-action="open-gate"]', '[data-action="open-palette"]', '[data-action="nav-prefs"]']) expect(has(header().querySelector(sel), 'border'), sel).toBe(true);
+    expect(has(header().querySelector('[data-action="open-gate"]'), 'border-sd-warn/50')).toBe(true);
+    expect(has(header().querySelector('[data-action="open-gate"] svg'), 'text-sd-warn')).toBe(true);
+  });
+  it('with nobody waiting the bell keeps the plain border', () => {
+    draw({ waiting: [] });
+    const bell = header().querySelector('[data-action="open-gate"]');
+    expect(has(bell, 'border') && !has(bell, 'border-sd-warn/50')).toBe(true);
+  });
   it('under 640px only the four tabs and the gear stay, and 現在 carries the gate count', () => {
     draw();
     for (const sel of ['[data-block="project-switch"]', '[data-action="open-gate"]', '[data-action="open-palette"]']) {
