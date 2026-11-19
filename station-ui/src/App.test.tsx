@@ -1,16 +1,24 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { useHeld } from '@/components/GateDrawer';
 import { hrefOf, parseRoute } from '@/lib/route';
-import type { PageKey, Route } from '@/lib/route';
+import type { LegacyKey, PageKey, Route } from '@/lib/route';
 
 // Every page module App imports is wrapped: the wrapper records the props App passed under the
 // page's key and draws nothing, unless h.real is on (the reachability describe) or it is always drawn.
+// pages and lazy are stubbed so the test does not depend on which groups have landed their page.
 const h = vi.hoisted(() => {
-  const state = { props: new Map<string, Record<string, unknown>>(), real: false };
+  const state = {
+    props: new Map<string, Record<string, unknown>>(),
+    real: false,
+    pages: new Map<string, unknown>(),
+    registered: new Map<string, unknown>(),
+    lazy: { mod: null, error: null } as { mod: Record<string, unknown> | null; error: Error | null },
+  };
   const wrap = async (name: string, key: string, load: () => Promise<Record<string, unknown>>, always = false) => {
     const m = await load();
     const { createElement } = await import('react');
@@ -23,13 +31,14 @@ const h = vi.hoisted(() => {
   };
   return Object.assign(state, { wrap });
 });
+vi.mock('@/lib/pages', () => ({ registerPage: (k: string, r: unknown) => { h.registered.set(k, r); }, pageOf: (k: string) => h.pages.get(k) ?? null }));
+vi.mock('@/lib/lazy', () => ({ useLazy: () => h.lazy }));
 vi.mock('@/components/Shell', (orig) => h.wrap('Shell', 'shell', orig, true));
 vi.mock('@/components/Palette', (orig) => h.wrap('Palette', 'palette', orig, true));
 vi.mock('@/components/Now', (orig) => h.wrap('default', 'now', orig));
 vi.mock('@/components/Session', (orig) => h.wrap('Session', 'session', orig));
 vi.mock('@/components/GatePage', (orig) => h.wrap('GatePage', 'gate', orig));
 vi.mock('@/components/Sessions', (orig) => h.wrap('Sessions', 'sessions', orig));
-vi.mock('@/components/Spend', (orig) => h.wrap('Spend', 'spend', orig));
 vi.mock('@/components/Projects', (orig) => h.wrap('Projects', 'projects', orig));
 vi.mock('@/components/Docs', (orig) => h.wrap('Docs', 'docs', orig));
 vi.mock('@/components/Settings', (orig) => h.wrap('Settings', 'settings', orig));
@@ -203,44 +212,85 @@ describe('App routes location.hash to a page inside the Shell', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
 
-  const ROUTES: [string, PageKey][] = [
-    ['', 'now'],
-    ['#/', 'now'],
-    ['#/live', 'now'],
-    ['#/nope', 'now'],
-    ['#/s/aaaaaaaa-1', 'session'],
-    ['#/s/aaaaaaaa-1/talk', 'session'],
-    ['#/s/aaaaaaaa-1/gate', 'gate'],
-    ['#/sessions', 'sessions'],
-    ['#/list', 'sessions'],
-    ['#/spend', 'spend'],
-    ['#/spend/quota7', 'spend'],
-    ['#/projects', 'projects'],
-    ['#/projects/fankeel', 'projects'],
-    ['#/p/fankeel/todo/station-101', 'projects'],
-    ['#/docs', 'docs'],
-    ['#/docs/prose', 'docs'],
-    ['#/docs?path=docs%2Fa.md', 'docs'],
-    ['#/docs?tab=weekly&until=2026-11-14', 'docs'],
-    ['#/weekly/2026-11-14', 'docs'],
-    ['#/settings', 'settings'],
+  // [hash, the page the Shell marks, the old page that draws it under a 尚未完成 strip until that page registers]
+  const ROUTES: [string, PageKey, LegacyKey][] = [
+    ['', 'now', 'now'], ['#/', 'now', 'now'], ['#/live', 'now', 'now'], ['#/nope', 'now', 'now'],
+    ['#/s/aaaaaaaa-1', 'work', 'session'], ['#/work/aaaaaaaa-1/chat', 'work', 'session'],
+    ['#/s/aaaaaaaa-1/gate', 'work', 'gate'], ['#/work/aaaaaaaa-1/gate', 'work', 'gate'],
+    ['#/sessions', 'work', 'sessions'], ['#/work', 'work', 'sessions'],
+    ['#/projects/fankeel', 'work', 'projects'], ['#/work?left=todo', 'work', 'projects'],
+    ['#/docs', 'files', 'docs'], ['#/files?path=docs%2Fa.md', 'files', 'docs'],
+    ['#/weekly/2026-11-14', 'review', 'docs'], ['#/review/weekly', 'review', 'docs'],
   ];
-  const KEYS = ['now', 'session', 'gate', 'sessions', 'spend', 'projects', 'docs', 'settings', 'mobile'];
+  const KEYS = ['now', 'session', 'gate', 'sessions', 'projects', 'docs', 'settings', 'mobile'];
 
-  it.each(ROUTES)('%j draws %s with PageProps, the Shell current on it and no old Home', async (hash, key) => {
+  it.each(ROUTES)('%j is %s in the Shell, drawn by the old %s under a 尚未完成 strip while nothing registers it', async (hash, page, legacy) => {
     await at('/' + hash);
-    const p = page(key);
+    const p = h.props.get(legacy) as unknown as Seen | undefined;
     expect(p).toBeDefined();
-    expect(p!.route.page).toBe(key);
-    expect(p!.route.parts).toEqual(parseRoute(hash).parts);
-    expect(p!.route.query.toString()).toBe(parseRoute(hash).query.toString());
+    const want = parseRoute(hash);
+    expect([p!.route.page, p!.route.legacy, p!.route.parts, p!.route.query.toString()]).toEqual([page, legacy, want.parts, want.query.toString()]);
     expect(p!.data?.sessions).toHaveLength(2);
-    expect(typeof p!.now).toBe('number');
     for (const f of ['go', 'reload', 'openGate'] as const) expect(typeof p![f]).toBe('function');
-    expect(h.props.get('shell')?.current).toBe(key);
-    expect(document.querySelector('[data-v2-ready="1"]')).not.toBeNull();
-    expect(document.querySelector('[data-block="home"]')).toBeNull();
-    for (const other of KEYS.filter((k) => k !== key)) expect(h.props.has(other)).toBe(false);
+    expect(h.props.get('shell')?.current).toBe(page);
+    expect(document.querySelector('[data-block="page-pending"]')).not.toBeNull();
+    for (const other of KEYS.filter((k) => k !== legacy)) expect(h.props.has(other)).toBe(false);
+  });
+
+  it('a registered page draws instead of the old page, with no 尚未完成 strip', async () => {
+    h.pages.set('work', (p: Record<string, unknown>) => { h.props.set('work', p); return null; });
+    try {
+      await at('/#/work/aaaaaaaa-1/gate');
+      expect((h.props.get('work') as unknown as Seen).route.id).toBe('aaaaaaaa-1');
+      expect(h.props.has('gate')).toBe(false);
+      expect(document.querySelector('[data-block="page-pending"]')).toBeNull();
+    } finally {
+      h.pages.clear();
+    }
+  });
+
+  it.each(['#/spend/quota7', '#/review', '#/review/explore'])('%j is 回顧 with only the 尚未完成 strip while review.js has not registered', async (hash) => {
+    await at('/' + hash);
+    expect(h.props.get('shell')?.current).toBe('review');
+    expect(document.querySelector('[data-block="page-pending"]')).not.toBeNull();
+    for (const k of KEYS) expect(h.props.has(k)).toBe(false);
+  });
+
+  const REVIEW: [string, typeof h.lazy, string][] = [
+    ['still loading', { mod: null, error: null }, 'lazy-loading'],
+    ['unable to load', { mod: null, error: new Error('讀不到 /station-v2/review.js') }, 'page-pending'],
+    ['loaded', { mod: { Review: () => createElement('div', { 'data-block': 'review-page' }) }, error: null }, 'review-page'],
+  ];
+  it.each(REVIEW)('回顧 is the shell App registers over review.js: %s draws %s', async (_, lazy, block) => {
+    h.pages.set('review', h.registered.get('review'));
+    h.lazy = lazy;
+    try {
+      await at('/#/review');
+      expect(document.querySelector('[data-block="' + block + '"]')).not.toBeNull();
+    } finally {
+      h.pages.clear();
+      h.lazy = { mod: null, error: null };
+    }
+  });
+
+  it('偏好 is Settings with no strip, and 偏好 › 關於 is the old footer', async () => {
+    await at('/#/settings');
+    expect(h.props.has('settings')).toBe(true);
+    expect(document.querySelector('[data-block="page-pending"]')).toBeNull();
+    expect(document.querySelector('[data-block="prefs-nav"]')).not.toBeNull();
+    hop('#/prefs/about');
+    await pass(0);
+    expect(document.querySelector('[data-block="about"]')?.textContent).toContain('每 3 秒重讀一次');
+  });
+
+  it('the project switch puts ?project on the hash, and the bell opens the longest-waiting gate', async () => {
+    await at('/#/work');
+    const shell = h.props.get('shell') as unknown as { onProject(p: string | null): void; onWaiting(): void };
+    act(() => shell.onProject('F:/fk'));
+    expect(location.hash).toBe('#/work?project=F%3A%2Ffk');
+    act(() => shell.onWaiting());
+    await pass(0);
+    expect(document.querySelector('[data-block="gate-drawer"]')!.textContent).toContain('甲要進 design 嗎？');
   });
 
   it('the old #/weekly/<until> hands Docs the weekly tab and that issue in the query', async () => {
@@ -259,7 +309,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await pass(0);
     expect(location.hash).toBe('#/spend');
-    expect(page('spend')?.route.page).toBe('spend');
+    expect(h.props.get('shell')?.current).toBe('review');
   });
 
   it('openGate from a page opens the gate drawer on that session', async () => {
