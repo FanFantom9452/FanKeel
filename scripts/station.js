@@ -665,9 +665,17 @@ async function serve(opts) {
         // Every POST carries the nonce this server printed, or — through the
         // tailnet, where the nonce is no key — a paired device's cookie, checked
         // above. One with neither is refused before its form is read further;
-        // null tells the route to stop.
-        const formOf = async () => {
-            const form = new URLSearchParams(await readBody(req));
+        // null tells the route to stop. With no `max` the body is cut at readBody's 64 KB, which
+        // every form but a file save fits in. A route that passes `max` gets the body whole or
+        // none of it: past `max` it answers the save's refusal, because a kept prefix posted to
+        // /station/files/write once overwrote a file with its first 64 KB and answered ok.
+        const formOf = async (max) => {
+            const raw = await readBody(req, max === undefined ? undefined : { max: max + 1 });
+            if (max !== undefined && raw.length > max) {
+                send(200, 'application/json; charset=utf-8', JSON.stringify({ ok: false, reason: 'refused' }), noStore);
+                return null;
+            }
+            const form = new URLSearchParams(raw);
             if (device || form.get('nonce') === nonce) return form;
             fail(403, 'wrong nonce: open the page this server printed and try again');
             return null;
@@ -758,7 +766,8 @@ async function serve(opts) {
             const files = require('../lib/files.js');
             const op = filesHit[1];
             if (req.method !== (op === 'write' ? 'POST' : 'GET')) return fail(405, op === 'write' ? 'POST only' : 'GET only');
-            const q = op === 'write' ? await formOf() : url.searchParams;
+            // urlencoding writes a byte as up to three characters; 64 KB more is the other fields.
+            const q = op === 'write' ? await formOf(3 * files.FILE_MAX + 65536) : url.searchParams;
             if (!q) return;
             const model = sharedModel();
             const proj = docsearch.searchDirs(model).find((x) => x.pkey === (q.get('project') || ''));
@@ -793,6 +802,7 @@ async function serve(opts) {
             } catch (e) {
                 // writeAtomic throws once its rename retries run out (EPERM/EBUSY: a file another
                 // program holds open on Windows); the page reads the shape it expects, not a dropped request.
+                process.stderr.write('station: /station/files/write could not save ' + rel + ' — ' + (e && e.message || e) + '\n');
                 saved = { ok: false, reason: 'refused' };
             }
             return answer(saved);

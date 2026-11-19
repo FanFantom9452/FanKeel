@@ -9,6 +9,9 @@ const path = require('node:path');
 const http = require('node:http');
 const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
+const profile = require('../lib/profile.js');
+const remote = require('../lib/remote.js');
+const { FILE_MAX } = require('../lib/files.js');
 const station = require('../lib/station.js');
 const docsearch = require('../lib/docsearch.js');
 const { reviewData } = require('../lib/review.js');
@@ -32,8 +35,8 @@ function fixture() {
     fs.writeFileSync(path.join(dir, 'src', 'a.js'), 'one\nTWO\n');
     return { cfg, dir, sha };
 }
-const req = (method, url, body) => new Promise((resolve, reject) => {
-    const r = http.request(url, { method, headers: body ? { 'content-type': 'application/x-www-form-urlencoded' } : {} }, (res) => {
+const req = (method, url, body, headers) => new Promise((resolve, reject) => {
+    const r = http.request(url, { method, headers: Object.assign(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}, headers) }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
         res.on('end', () => { const buf = Buffer.concat(chunks); resolve({ status: res.statusCode, headers: res.headers, buf, text: buf.toString('utf8') }); });
@@ -43,9 +46,31 @@ const req = (method, url, body) => new Promise((resolve, reject) => {
     r.setTimeout(10e3, () => r.destroy(new Error('no answer from ' + url)));
     r.end(body ? new URLSearchParams(body).toString() : undefined);
 });
-async function served(fn) {
+// A fake tailscale CLI, as tests/station-mobile-route.test.js has it: Running as NAME, the proxy
+// whatever `serve --bg <port>` asked for.
+const NAME = 'ymlab-pc.tail1234.ts.net';
+function fakeTailscale() {
+    let proxy = null;
+    return (args) => {
+        const a = args.join(' ');
+        if (a === 'status --json') return { status: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: NAME + '.' } }), stderr: '' };
+        if (a === 'serve status --json') return { status: 0, stdout: proxy ? JSON.stringify({ Web: { [NAME + ':443']: { Handlers: { '/': { Proxy: proxy } } } } }) : '{}', stderr: '' };
+        const bg = /^serve --bg (\d+)$/.exec(a);
+        if (bg) {
+            proxy = 'http://127.0.0.1:' + bg[1];
+            return { status: 0, stdout: '', stderr: '' };
+        }
+        if (a === 'serve --https=443 --set-path=/ off') {
+            proxy = null;
+            return { status: 0, stdout: '', stderr: '' };
+        }
+        return { status: 1, stdout: '', stderr: 'unexpected: ' + a };
+    };
+}
+async function served(fn, tailnet) {
     const f = fixture();
-    const s = await serve({ configDir: f.cfg, roots: [f.dir], port: 0, idleMs: 60e3, open: false });
+    if (tailnet) assert.equal(profile.write(profile.machineFile(f.cfg), 'station.remote', 'true').ok, true);
+    const s = await serve({ configDir: f.cfg, roots: [f.dir], port: 0, idleMs: 60e3, open: false, tailscaleRun: tailnet ? fakeTailscale() : undefined });
     const model = station.gather({ configDir: f.cfg, roots: [f.dir], scan: [], cwd: f.dir });
     const pkey = (docsearch.searchDirs(model)[0] || {}).pkey;
     const roots = model.registries.filter((r) => !r.gone).map((r) => r.root);
@@ -144,9 +169,68 @@ test('write: a save that throws is refused with a 200, and the server keeps answ
     // lib/registry.js writeAtomic writes `<file>.<pid>.tmp` first; a folder there makes that write
     // throw, as a file an editor holds open does on Windows. serve runs in this process.
     fs.mkdirSync(path.join(f.dir, 'src', 'b.js.' + process.pid + '.tmp'));
-    const res = await req('POST', s.url + 'station/files/write', { nonce, project: pkey, path: 'src/b.js', text: 'z\n' });
+    const said = [];
+    const write = process.stderr.write;
+    process.stderr.write = (chunk, ...rest) => { said.push(String(chunk)); return true; };
+    let res;
+    try {
+        res = await req('POST', s.url + 'station/files/write', { nonce, project: pkey, path: 'src/b.js', text: 'secret-body\n' });
+    } finally {
+        process.stderr.write = write;
+    }
     assert.equal(res.status, 200);
     assert.deepEqual(JSON.parse(res.text), { ok: false, reason: 'refused' });
+    const logged = said.filter((l) => l.includes('/station/files/write'));
+    assert.equal(logged.length, 1, 'the disk refusal is logged once, with the route');
+    assert.doesNotMatch(logged[0], /secret-body/, 'the log carries the error, never the file content');
     assert.equal(fs.readFileSync(path.join(f.dir, 'src', 'b.js'), 'utf8'), 'bee\n');
     assert.equal((await req('GET', s.url + 'station/review.json')).status, 200);
+}));
+
+test('write: a 1.5 MB ASCII text and a 600 KB multi-byte text save byte for byte', () => served(async ({ s, f, pkey, nonce }) => {
+    const url = s.url + 'station/files/write';
+    const ascii = ('abcdefghij'.repeat(9) + '\n').repeat(Math.ceil(1.5e6 / 91));
+    const wide = '中😀\n'.repeat(75000);
+    assert.ok(Buffer.byteLength(wide) >= 600e3 && wide.length < Buffer.byteLength(wide));
+    for (const text of [ascii, wide]) {
+        const res = await req('POST', url, { nonce, project: pkey, path: 'src/b.js', text });
+        assert.deepEqual([res.status, JSON.parse(res.text).ok], [200, true]);
+        assert.ok(fs.readFileSync(path.join(f.dir, 'src', 'b.js')).equals(Buffer.from(text, 'utf8')), 'read back byte for byte');
+    }
+}));
+
+test('write: a body over 3 x FILE_MAX plus 64 KB is refused whole and the file is untouched', () => served(async ({ s, f, pkey, nonce }) => {
+    const url = s.url + 'station/files/write';
+    const over = 3 * FILE_MAX + 65536 + 1;
+    // The text last, as the page posts it, and a small text with the excess after it: a kept
+    // prefix of either would be a save the user never made.
+    for (const body of [{ nonce, project: pkey, path: 'src/b.js', text: 'x'.repeat(over) }, { nonce, project: pkey, path: 'src/b.js', text: 'small\n', pad: 'x'.repeat(over) }]) {
+        const res = await req('POST', url, body);
+        assert.equal(res.status, 200);
+        assert.deepEqual(JSON.parse(res.text), { ok: false, reason: 'refused' });
+        assert.equal(fs.readFileSync(path.join(f.dir, 'src', 'b.js'), 'utf8'), 'bee\n');
+    }
+}));
+
+test('through the tailnet a paired phone with the nonce and the right origin gets 403 from write and 200 from read', () => served(async ({ s, f, pkey, nonce, q }) => {
+    const now = Date.now();
+    const got = remote.pair(f.cfg, remote.newCode(f.cfg, now).value, 'S24', now);
+    assert.equal(got.ok, true);
+    const phone = { host: NAME, origin: 'https://' + NAME, cookie: 'fk_device=' + got.token, 'x-forwarded-for': '100.64.0.7', 'tailscale-user-login': 'me@example.com' };
+    const res = await req('POST', s.url + 'station/files/write', { nonce, project: pkey, path: 'src/b.js', text: 'phone\n' }, phone);
+    assert.equal(res.status, 403);
+    assert.equal(fs.readFileSync(path.join(f.dir, 'src', 'b.js'), 'utf8'), 'bee\n');
+    const read = await req('GET', s.url + 'station/files/read?' + q({ path: 'src/b.js' }), undefined, phone);
+    assert.equal(read.status, 200);
+    assert.equal(JSON.parse(read.text).text, 'bee\n');
+}, true));
+
+test('download keeps a binary file\'s every byte, as an octet-stream attachment', () => served(async ({ s, f, q }) => {
+    const bytes = Buffer.from([...Array(256).keys(), 0xff, 0xfe, 0x00, 0xc3, 0x28, 0x0d, 0x0a]);
+    fs.writeFileSync(path.join(f.dir, 'src', 'blob.bin'), bytes);
+    const res = await req('GET', s.url + 'station/files/download?' + q({ path: 'src/blob.bin' }));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'application/octet-stream');
+    assert.equal(res.headers['content-disposition'], "attachment; filename*=UTF-8''blob.bin");
+    assert.ok(res.buf.equals(bytes), 'the same bytes, not a utf8 round trip');
 }));
