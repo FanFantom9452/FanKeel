@@ -22,7 +22,7 @@ function HeldProbe() {
 const reg = vi.hoisted(() => [] as { key: string; label: string; icon: unknown; render(s: Session, p: PageProps): unknown }[]);
 vi.mock('@/lib/worktabs', () => ({ registerWorkTab: (t: (typeof reg)[number]) => { reg.push(t); } }));
 
-vi.mock('@/components/Board',() => ({
+vi.mock('@/components/Board', () => ({
   Board: (p: { src: string; readOnly: boolean; onChange(c: { node: string; kind: string; text: string }[]): void }) => (
     <div data-block="board-pane" data-src={p.src} data-readonly={String(p.readOnly)}>
       <button type="button" onClick={() => p.onChange([{ node: 'pane', kind: 'mark', text: 'Pane 概覽' }, { node: 'v2_gate', kind: 'rename', text: '「關卡」→「關卡整頁」' }])}>假改動</button>
@@ -151,6 +151,11 @@ describe('GatePage F11 回答', () => {
     expect(card().querySelector('[data-action="gate-cancel"]')!.getAttribute('href')).toBe(hrefOf('now'));
     expect(answerCalls()).toHaveLength(0);
   });
+  it('回工作 opens the work page and 看對話 its chat tab', () => {
+    page();
+    expect(screen.getByRole('link', { name: '回工作' }).getAttribute('href')).toBe(hrefOf('work', ID));
+    expect(screen.getByRole('link', { name: '看對話' }).getAttribute('href')).toBe(hrefOf('work', ID, 'chat'));
+  });
   it('board marks write the 標記 line, the attach line counts every change, and the answer carries the line', async () => {
     page();
     expect(card().textContent).toContain('白板沒有改動，只送出答案');
@@ -215,6 +220,7 @@ describe('GatePage F11 回答', () => {
     page({ sessions: [] });
     expect(document.querySelector('[data-block="gate-page"]')!.getAttribute('data-state')).toBe('empty');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('找不到這個 session');
+    expect(screen.getByRole('link', { name: '工作' }).getAttribute('href')).toBe(hrefOf('work'));
   });
   it('a mark added while the mic is on survives the next recognizer result and goes out with the answer', async () => {
     Object.assign(window, { webkitSpeechRecognition: FakeRec });
