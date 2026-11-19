@@ -2,6 +2,7 @@ import * as React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, fromScript, loadLazy, useLazy } from './lazy';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -151,4 +152,44 @@ describe('lazyConfig', () => {
       fs.rmSync(src, { recursive: true, force: true });
     }
   });
+});
+
+// 真的跑一次 vite build：設定檔複製到 station-ui 底下的暫存資料夾（node_modules 往上一層找得到），
+// 放兩層深，lazyConfig 預設的 ../assets/station-v2 也落在暫存資料夾裡。另開 node 跑 CLI，不在 jsdom
+// 裡跑 vite；NODE_ENV=production，不然 plugin-react 產出的 react/jsx-dev-runtime 不在 external 裡。
+describe('npm run build with a lazy entry', () => {
+  const UI = path.resolve(__dirname, '..', '..');
+  let tmp = '';
+  afterEach(() => {
+    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+    tmp = '';
+  });
+  it('writes review.js and review.css beside app.js, app.css and index.html, a classic script reading React off __fkShared', () => {
+    tmp = fs.mkdtempSync(path.join(UI, '.lazy-build-'));
+    const root = path.join(tmp, 'station-ui');
+    const out = path.join(tmp, 'out');
+    fs.mkdirSync(path.join(root, 'src', 'lazy'), { recursive: true });
+    fs.copyFileSync(path.join(UI, 'vite.config.ts'), path.join(root, 'vite.config.ts'));
+    fs.writeFileSync(path.join(root, 'src', 'main.tsx'), "import './main.css';\ndocument.title = 'fk-main';\n");
+    fs.writeFileSync(path.join(root, 'src', 'main.css'), 'body { margin: 0; }\n');
+    fs.writeFileSync(path.join(root, 'src', 'lazy', 'review.css'), '.fk-review { color: red; }\n');
+    fs.writeFileSync(
+      path.join(root, 'src', 'lazy', 'review.tsx'),
+      "import './review.css';\nimport * as React from 'react';\nimport { createPortal } from 'react-dom';\n" +
+        'export function Review() { return <div className="fk-review">{React.version}{typeof createPortal}</div>; }\n',
+    );
+    const vite = path.join(UI, 'node_modules', 'vite', 'bin', 'vite.js');
+    execFileSync(process.execPath, [vite, 'build', '--config', path.join(root, 'vite.config.ts'), '--outDir', out, '--logLevel', 'error'], {
+      cwd: root,
+      env: { ...process.env, NODE_ENV: 'production' },
+      stdio: 'pipe',
+    });
+    expect(fs.readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html', 'review.css', 'review.js']);
+    expect(fs.readFileSync(path.join(out, 'app.js'), 'utf8')).toContain('fk-main');
+    const js = fs.readFileSync(path.join(out, 'review.js'), 'utf8');
+    expect(js).not.toContain('import(');
+    expect(js).not.toContain('import.meta');
+    for (const g of ['__fkShared.React', '__fkShared.ReactDOM', '__fkShared.jsx']) expect(js).toContain(g);
+    expect(fs.readFileSync(path.join(out, 'review.css'), 'utf8')).toContain('.fk-review');
+  }, 120_000);
 });
