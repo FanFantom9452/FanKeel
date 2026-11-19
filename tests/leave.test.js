@@ -298,7 +298,7 @@ test('leave writes gates from the transcript\'s AskUserQuestion calls, with the 
     const out = run({ session_id: SID, transcript_path: f.transcript, cwd: f.root, reason: 'clear', hook_event_name: 'SessionEnd' }, f.cfg);
     assert.equal(out, '');
     const d = registry.readSession(f.root, SID);
-    assert.deepEqual(d.gates, [{ at: askedAt, stage: 'design', header: 'survey', question: 'Which way?', labels: ['進 design', '留在 survey'], descriptions: ['', ''], picked: '進 design' }]);
+    assert.deepEqual(d.gates, [{ at: askedAt, stage: 'design', header: 'survey', question: 'Which way?', labels: ['進 design', '留在 survey'], descriptions: ['', ''], picked: '進 design', outcome: 'other' }]);
 });
 
 // Mutation that reddens this: append `.reverse()` to the `.map(...)` that
