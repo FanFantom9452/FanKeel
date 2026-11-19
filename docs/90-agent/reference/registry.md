@@ -421,8 +421,8 @@ a session's dispatch efficacy judgement could not answer without it. It adds key
   carries both `base` and `sha`, it is the number of lines
   `git diff --name-only <base> <sha>` prints, and `filesFrom` is `merge`.
   The merge route needs that entry to be `phase: done` with both `base` and
-  `sha`. When it is missing, not done, or `git diff` fails — a `stay` is
-  one case — it is the length of `claims`, and `filesFrom` is `claims`. That one is a lower
+  `sha`. When it is missing, not done, or `git diff` fails (a `stay`
+  normally has no merge entry, so it usually lands here), it is the length of `claims`, and `filesFrom` is `claims`. That one is a lower
   bound: `claims` stops at sixty (`lib/registry.js:63`) and holds no write
   made through Bash.
 
