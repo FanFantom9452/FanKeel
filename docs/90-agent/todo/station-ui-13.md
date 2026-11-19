@@ -1,7 +1,7 @@
 ---
 label: station-ui
 title: 設定頁｜design.phone 沒得改
-description: 現在：新的 design.phone 鍵未設時 design 問一次並寫回。 缺什麼：station 設定頁沒有它的標籤與開關。 不補會怎樣：使用者想重開手機版面只能手改設定檔。
+description: 現在：新的 design.phone 鍵只決定 design 關卡 A 題 2 哪一項當建議項，每次都會問。 缺什麼：station 設定頁沒有它的標籤與開關。 不補會怎樣：使用者想重開手機版面只能手改設定檔。
 state: ready
 ---
 
