@@ -189,7 +189,7 @@ export function SessionDispatch({ detail, now }: { detail: Detail; now: number }
               <th scope="col" className={TH}>stage</th>
               <th scope="col" className={TH}>狀態</th>
               <th scope="col" className={TH + ' text-right'}>做了多久</th>
-              <th scope="col" className={TH + ' text-right'}>花費</th>
+              <th scope="col" className={TH + ' pe-4 text-right'}>花費</th>
             </tr>
           </thead>
           <tbody>
@@ -203,13 +203,14 @@ export function SessionDispatch({ detail, now }: { detail: Detail; now: number }
                 return (
                   <Fragment key={a.id}>
                     <tr data-state={a.state} data-top={a.id === top ? '' : undefined} className={'border-t' + (a.id === top ? ' bg-accent/40' : '')}>
-                      <td className="w-full max-w-0 py-2">
+                      {/* Without the 10rem floor the six other columns squeeze this one to ~14px at 412 (render b6-2). */}
+                      <td className="w-full min-w-40 max-w-0 py-2">
                         <button
                           type="button"
                           data-action="agent-steps"
                           aria-expanded={on}
                           onClick={() => setOpen(on ? null : a.id)}
-                          className="flex min-h-6 w-full items-center rounded-sm text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/70 pointer-coarse:min-h-11"
+                          className="flex min-h-11 w-full items-center rounded-sm text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/70"
                         >
                           <Mid text={a.label} />
                         </button>
@@ -221,7 +222,7 @@ export function SessionDispatch({ detail, now }: { detail: Detail; now: number }
                         <span className={'inline-flex items-center gap-1 text-xs ' + STATE_INK[a.state]}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{STATE_LABEL[a.state]}</span>
                       </td>
                       <td className="whitespace-nowrap py-2 ps-4 text-right tabular-nums">{a.took ?? <Missing />}</td>
-                      <td className="py-2 ps-4 text-right tabular-nums" title={a.unpriced.length ? '價目表不認得：' + a.unpriced.join('、') : undefined}>
+                      <td className="py-2 ps-4 pe-4 text-right tabular-nums" title={a.unpriced.length ? '價目表不認得：' + a.unpriced.join('、') : undefined}>
                         {a.id === top && <><Coins aria-hidden="true" className="me-1 inline size-3.5 align-[-2px]" /><span className="sr-only">花最多</span></>}
                         {a.usd ?? <Missing />}
                       </td>

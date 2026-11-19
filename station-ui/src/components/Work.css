@@ -72,7 +72,7 @@
   .wk-split { display: none; }
   .wk-handle { width: auto; flex: 0 0 44px; color: var(--muted-foreground); background: var(--muted); cursor: pointer; }
   .wk-handle::after { content: '叫回 Sessions 面板'; }
-  .wk-tabs { overflow-x: auto; }
+  .wk-tabs { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
   .wk-tabs a, .wk-tab-file { flex: none; white-space: nowrap; }
 }
 /* 門檻是 lib/probes/a11y.js 的 44×44、隔 8px，render 審查在 412 和 1280 都量，所以不放進 @media；

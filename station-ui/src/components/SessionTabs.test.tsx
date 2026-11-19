@@ -234,7 +234,7 @@ describe('SessionDispatch', () => {
       expect(word(st).firstElementChild!.className).toMatch(/size-1\.5.*bg-current/);
     }
   });
-  it('a missing model and an unpriced cost are dashes with the unknown model in the title; the name button grows to 44px on touch', () => {
+  it('a missing model and an unpriced cost are dashes with the unknown model in the title; the name button is 44px high at every pointer', () => {
     const d: Detail = { ...blankDetail('s1'), rows: [{ ...agent(0), model: null, usd: 0, unpriced: ['claude-new-9'] }] };
     const { container } = render(<SessionDispatch detail={d} now={T0} />);
     const cells = container.querySelectorAll('tbody tr[data-state] td');
@@ -242,9 +242,18 @@ describe('SessionDispatch', () => {
     expect(cells[6].querySelector('[aria-label="沒有資料"]')).not.toBeNull();
     expect(cells[6].getAttribute('title')).toContain('claude-new-9');
     const cls = container.querySelector('[data-action="agent-steps"]')!.className;
-    expect(cls).toContain('pointer-coarse:min-h-11');
+    // render's a11y probe runs with a fine pointer, so a pointer-coarse: height never reaches it.
+    expect(cls.split(' ')).toContain('min-h-11');
+    expect(cls).not.toMatch(/min-h-6|pointer-coarse:/);
     expect(cls).toMatch(/active:/);
     expect(container.querySelector('[data-block="session-dispatch"] .sd-scroll > table')).not.toBeNull();
+  });
+  it('at 412 the label column keeps 10rem and the table scrolls instead; the cost column keeps 16px off the right edge', () => {
+    const { container } = render(<SessionDispatch detail={{ ...blankDetail('s1'), rows: [agent(0)] }} now={T0} />);
+    const label = container.querySelector('tbody tr[data-state] td')!.className.split(' ');
+    expect(label).toEqual(expect.arrayContaining(['w-full', 'max-w-0', 'min-w-40']));
+    expect(container.querySelector('thead th:last-child')!.className.split(' ')).toContain('pe-4');
+    expect(container.querySelector('tbody tr[data-state] td:last-child')!.className.split(' ')).toContain('pe-4');
   });
 });
 
