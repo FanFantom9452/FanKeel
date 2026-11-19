@@ -73,9 +73,11 @@ describe('Now — 在跑與今日花費占比', () => {
     S({ id: 'q1', updated: NOW - 30 * MIN, started: NOW - 40 * MIN }),
     S({ id: 'w1', gateAt: NOW - MIN }),
     S({ id: 'd1', state: 'down' }),
+    S({ id: 'x1', state: 'stale', days: [{ day: DAY, usd: 3 }] }),
+    S({ id: 'x2', state: 'stale', gateAt: NOW - 2 * MIN }),
   ], NOW);
-  it("runsOf: gates first, then by today's spend; files are the distinct claims; a down session is not running", () => {
-    expect(rows.map((r) => [r.s.id, r.need, r.today, r.files])).toEqual([['w1', 'gate', 0, 0], ['r2', 'run', 7.5, 2], ['r1', 'run', 2, 0], ['q1', 'quiet', 0, 0]]);
+  it("runsOf: gates first, then by today's spend; files are the distinct claims; a down or stopped session is not running", () => {
+    expect(rows.map((r) => [r.s.id, r.need, r.today, r.files])).toEqual([['w1', 'gate', 0, 0], ['x2', 'gate', 0, 0], ['r2', 'run', 7.5, 2], ['r1', 'run', 2, 0], ['q1', 'quiet', 0, 0]]);
   });
   it("shareOf: only today's spenders, biggest first, each with its percent", () => {
     const { total, segs } = shareOf(rows);
@@ -252,6 +254,12 @@ describe('Now — 畫面', () => {
     expect(rows[0].querySelector('[data-action="open-session"]')!.getAttribute('href')).toBe(hrefOf('work', 'r2'));
     expect(rows[0].querySelector('[data-action="open-files"]')!.getAttribute('href')).toBe(hrefOf('work', 'r2', 'diff'));
     expect(rows[0].querySelector('[data-action="open-spend"]')!.getAttribute('href')).toBe(hrefOf('review', undefined, 'spend'));
+  });
+  it('a stopped session sits only in 停了沒收: not a running row, not in the 在跑 count', () => {
+    const { container } = draw([S({ id: 'r1' }), S({ id: 's1', state: 'stale' }), S({ id: 's2', state: 'stale' })]);
+    expect(block(container, 'now-stale').querySelector('[data-action="list-stale"]')!.textContent).toBe('2 個停了沒收');
+    expect([...block(container, 'now-runs').querySelectorAll('li')].map((li) => li.querySelector('[data-action="open-session"]')!.getAttribute('href'))).toEqual([hrefOf('work', 'r1')]);
+    expect(container.querySelector('[data-action="list-sessions"]')!.textContent).toBe('1');
   });
   it('a ring that runs out before reset is coloured; clicking the 5h ring opens its projection line', () => {
     const { container } = draw([], { quota: QUOTA });

@@ -111,6 +111,23 @@
 @media (max-width: 640px) {
   .now { padding: 16px; gap: 24px; }
   .now-row { grid-template-columns: 20px minmax(0, 1fr) 80px 16px; }
-  .now-row .now-route, .now-row .now-files { display: none; }
+  /* 初始化中的列沒有站別點，Dots 直接回一個 .now-stage，不藏就擠進 80px 欄、把花費與箭頭推到第二行。 */
+  .now-row .now-route, .now-row > .now-stage, .now-row .now-files { display: none; }
   .now-gate-f { flex-wrap: wrap; }
+  /* 手機的點擊目標至少 44px（render 審查以 412 寬、fine pointer 量，所以用寬度不用 pointer: coarse）。 */
+  .now-count, .now-cost, .now-share-t { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
+  .now-row-t, .now-gate-t { display: block; min-block-size: 44px; line-height: 44px; }
+  .now-ib { inline-size: 44px; block-size: 44px; }
+  /* 單字選項（「是」）或還沒讀數的「—」不到 44 寬。 */
+  .now-chip, .now-spend-i, .now-landed { min-block-size: 44px; min-inline-size: 44px; }
+  .now-chip { justify-content: center; }
+  .now-send, .now-also-b, .now-also-m > a { min-block-size: 44px; }
+  .now-also-m > a { display: inline-flex; align-items: center; gap: 4px; }
+  /* 色段只有 12px 高：::after 上下各撐 16px 成 44px。條的 overflow: hidden 會把它切掉，改由頭尾兩段自己畫圓角。
+     寬照花費比例，條裡排不下每段 44 寬；至少 24（a11y 規則的不合格線）。 */
+  .now-share-bar { overflow: visible; }
+  .now-seg { position: relative; min-inline-size: 24px; }
+  .now-seg::after { content: ""; position: absolute; inset: -16px 0; }
+  .now-seg:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
+  .now-seg:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
 }

@@ -74,12 +74,12 @@ export function staleOf(sessions: NowSession[], now: number): Stop | null {
   return list.length ? { list, oldest: nameOf(list[0]), idleMs: Math.max(0, now - lastOf(list[0])) } : null;
 }
 const todayUsd = (s: NowSession, day: string) => (s.days ?? []).reduce((a, d) => a + (d && d.day === day && typeof d.usd === 'number' ? d.usd : 0), 0);
-/** 在跑：沒結束的 session 一行一個；等你的在前，其餘照今天的花費。改的檔數是宣告的檔（去重）。 */
+/** 在跑：live 與等你的 session 一行一個（停了的只在「停了沒收」）；等你的在前，其餘照今天的花費。改的檔數是宣告的檔（去重）。 */
 export function runsOf(sessions: NowSession[], now: number): Run[] {
   const day = dayOf(now);
-  return sessions.filter((s) => s.state === 'live' || s.state === 'stale' || isWaiting(s)).map((s): Run => ({
+  return sessions.filter((s) => s.state === 'live' || isWaiting(s)).map((s): Run => ({
     s,
-    need: isWaiting(s) ? 'gate' : s.state === 'stale' || now - lastOf(s) > QUIET ? 'quiet' : 'run',
+    need: isWaiting(s) ? 'gate' : now - lastOf(s) > QUIET ? 'quiet' : 'run',
     today: todayUsd(s, day),
     files: new Set(s.claims ?? []).size,
   })).sort((a, b) => RANK[a.need] - RANK[b.need] || b.today - a.today);
