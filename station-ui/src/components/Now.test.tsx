@@ -193,7 +193,7 @@ describe('Now — 畫面', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
     await vi.waitFor(() => expect(props.reload).toHaveBeenCalled());
     expect(post.mock.calls).toEqual([['/clear', { root: 'F:/r', id: 's1', nonce: 'n1' }], ['/clear', { root: 'F:/q', id: 's2', nonce: 'n1' }]]);
-    expect(T.success).toHaveBeenCalledWith('清掉 2 個停了的 session', { description: '全部清單裡仍查得到。' });
+    expect(T.success).toHaveBeenCalledWith('清掉 2 個停了的 session', { description: '工作頁的 session 清單裡仍查得到。' });
     expect(props.reload).toHaveBeenCalled();
   });
   it('復原 on the clear toast sends nothing; a refused clear says why', async () => {
@@ -203,12 +203,41 @@ describe('Now — 畫面', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
     expect(post).not.toHaveBeenCalled();
     a.unmount();
-    post.mockResolvedValueOnce({ ok: false, status: 409, why: 'session 還在跑' });
+    // postForm sends Accept: application/json, so a 409 from scripts/station.js /clear is this JSON body.
+    post.mockResolvedValueOnce({ ok: false, status: 409, why: '{"ok":false,"why":"not cleared: fresh (last seen 3m ago; tick force)"}' });
     const b = draw([S({ id: 's2', state: 'stale' })]);
     fireEvent.click(block(b.container, 'now-stale').querySelector('[data-action="clear-stale"]')!);
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
     await vi.waitFor(() => expect(T.error).toHaveBeenCalled());
-    expect(T.error).toHaveBeenCalledWith('清掉 0 個，1 個沒清掉', { description: 'session 還在跑' });
+    expect(T.error).toHaveBeenCalledWith('清掉 0 個，1 個沒清掉', { description: '沒清掉：它 12 小時內還有動作，station 不清。到工作頁的 session 清單確認那個 Claude Code 已經關了，再按「仍然清掉」。' });
+  });
+  it('a clear refused as running says so in Chinese, not the server JSON', async () => {
+    post.mockResolvedValueOnce({ ok: false, status: 409, why: '{"ok":false,"why":"that session is running; nothing to clear"}' });
+    const { container } = draw([S({ id: 's3', state: 'stale' })]);
+    fireEvent.click(block(container, 'now-stale').querySelector('[data-action="clear-stale"]')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    await vi.waitFor(() => expect(T.error).toHaveBeenCalled());
+    const why = (T.error.mock.calls[0][1] as { description: string }).description;
+    expect(why).toMatch(/^沒清掉：它又在跑了/);
+    expect(why).not.toMatch(/[{"]|running/);
+  });
+  it('leaving 現在 and coming back during the hold cannot start a second clear of the same sessions', async () => {
+    post.mockResolvedValue({ ok: true, data: '{"ok":true}' });
+    const ss = [S({ id: 'p1', state: 'stale' })];
+    const a = draw(ss);
+    fireEvent.click(block(a.container, 'now-stale').querySelector('[data-action="clear-stale"]')!);
+    a.unmount();
+    const b = draw(ss);
+    const again = block(b.container, 'now-stale').querySelector<HTMLButtonElement>('[data-action="clear-stale"]')!;
+    expect(again.disabled).toBe(true);
+    fireEvent.click(again);
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2); });
+    await vi.waitFor(() => expect(T.success).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(T).toHaveBeenCalledTimes(1);
+    b.unmount();
+    const c = draw(ss);
+    expect(block(c.container, 'now-stale').querySelector<HTMLButtonElement>('[data-action="clear-stale"]')!.disabled).toBe(false);
   });
   it("running rows: one per session, today's share bar, every number a link", () => {
     const { container } = draw([

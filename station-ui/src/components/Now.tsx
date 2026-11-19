@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Activity, ChevronRight, CircleAlert, Coins, Eye, FileDiff, Hand, Hourglass, LoaderCircle, Maximize2, PackageCheck, RotateCcw, Send, Star, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { HeldToast, heldKey, holdGate, releaseGate, useHeld } from '@/components/GateDrawer';
+import { rowOutcome, whyWord } from '@/components/List';
 import { HOLD_MS, hold, optionsOf, sendHeld } from '@/lib/answer.js';
 import { postForm } from '@/lib/fetch';
 import { dur } from '@/lib/format';
@@ -208,27 +209,40 @@ function GateView({ g, nonce, reload }: { g: GateCard; nonce: string; reload(): 
     </article>
   );
 }
+// 扣住或正在清的 session id。模組層一份：離開「現在」再回來會重掛 Also，per-mount 的 busy 擋不住第二次扣住、兩邊都 POST /clear。
+const clearing = new Set<string>();
+// 「仍然清掉」在工作頁的 session 清單上，「現在」沒有這顆鈕。
+const clearWord = (reason: string) => (/fresh/.test(reason)
+  ? '沒清掉：它 12 小時內還有動作，station 不清。到工作頁的 session 清單確認那個 Claude Code 已經關了，再按「仍然清掉」。'
+  : whyWord(reason));
 function Also({ clashes, stop, nonce, reload }: { clashes: Clash[]; stop: Stop | null; nonce: string; reload(): void }) {
-  const [busy, setBusy] = useState(false);
+  const [, setBusy] = useState(false);
+  const busy = !!stop && stop.list.some((s) => clearing.has(s.id));
+  const release = (list: NowSession[]) => { for (const s of list) clearing.delete(s.id); setBusy(false); };
   // 清掉收不回來，所以先扣 HOLD_MS；toast 的「復原」在時間到前取消。一個一個清，被拒的第一個原因寫在 toast。
   const clear = (list: NowSession[]) => {
+    if (list.some((s) => clearing.has(s.id))) return;
+    for (const s of list) clearing.add(s.id);
     setBusy(true);
     const h = hold(async () => {
       let done = 0;
       let why = '';
-      for (const s of list) {
-        const r = await postForm('/clear', { root: s.root, id: s.id, nonce });
-        if (r.ok) done += 1;
-        else why ||= r.status === 0 ? '連不上 station serve；確認它還在跑再試一次' : r.why;
+      try {
+        for (const s of list) {
+          const r = rowOutcome(await postForm('/clear', { root: s.root, id: s.id, nonce }), clearWord);
+          if (r.ok) done += 1;
+          else why ||= r.lost ? '連不上 station serve；確認它還在跑再試一次' : r.why;
+        }
+      } finally {
+        release(list);
       }
-      setBusy(false);
-      if (done === list.length) toast.success('清掉 ' + done + ' 個停了的 session', { description: '全部清單裡仍查得到。' });
+      if (done === list.length) toast.success('清掉 ' + done + ' 個停了的 session', { description: '工作頁的 session 清單裡仍查得到。' });
       else toast.error('清掉 ' + done + ' 個，' + (list.length - done) + ' 個沒清掉', { description: why });
       reload();
     }, HOLD_MS, timers);
     toast('要清掉 ' + list.length + ' 個停了的 session', {
       description: HOLD_MS / 1000 + ' 秒內可以復原', duration: HOLD_MS,
-      action: { label: '復原', onClick: () => { if (h.cancel()) setBusy(false); } },
+      action: { label: '復原', onClick: () => { if (h.cancel()) release(list); } },
     });
   };
   if (clashes.length === 0 && !stop) return null;

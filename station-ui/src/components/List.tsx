@@ -59,7 +59,7 @@ function relLabel(t: number, now: number) {
 }
 
 /** station 拒絕的原因（scripts/station.js:1249,1253、lib/clear.js 的 reason）→ 畫在那一列下面的話。 */
-function whyWord(reason: string) {
+export function whyWord(reason: string) {
   if (/running|live/.test(reason)) return '沒清掉：它又在跑了。你按下之後，這個 session 的 Claude Code 又回報了一次，station 不清在跑的 session。打開它看看是誰接手。';
   if (/fresh/.test(reason)) return '沒清掉：它 12 小時內還有動作，station 不清。確定那個 Claude Code 已經關了，再按「仍然清掉」。';
   return '沒清掉：' + reason;
@@ -69,11 +69,11 @@ const json = (t: string): { why?: unknown; refused?: unknown } | null => {
 };
 type Outcome = { ok: true } | { ok: false; lost: boolean; why: string };
 /** POST /clear：200 {"ok":true}；409 {"ok":false,"why":…}；status 0 是沒送到。 */
-function rowOutcome(got: Got<string>): Outcome {
+export function rowOutcome(got: Got<string>, word = whyWord): Outcome {
   if (got.ok) return { ok: true };
   if (got.status === 0) return { ok: false, lost: true, why: '' };
   const v = json(got.why);
-  return { ok: false, lost: false, why: whyWord(typeof v?.why === 'string' ? v.why : got.why) };
+  return { ok: false, lost: false, why: word(typeof v?.why === 'string' ? v.why : got.why) };
 }
 /** POST /clear-stale：被拒的 "<id>: <reason>" → id → reason；讀不懂時 '*' 代表這個 registry 全部；沒送到是 null。 */
 function staleOutcome(got: Got<string>): Map<string, string> | null {
