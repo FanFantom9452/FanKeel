@@ -1,5 +1,5 @@
 // station-ui/src/components/Project.tsx — F5 專案頁右欄的「全部 TODO」（mockup-projects.html proj-todos 的「看全部」）：
-// #/projects/<pkey>/todo 分頁列出 Ready、待決定、Blocked、Watch；#/projects/<pkey>/todo/<id> 時 TodoPanel 取代清單。
+// #/projects/<pkey>/todo 分頁列出 Ready、待決定、卡住、Watch；#/projects/<pkey>/todo/<id> 時 TodoPanel 取代清單。
 // 只吃 props，不讀 station 資料，也不 import Projects.tsx——Projects.tsx 引這個檔，反過來會成環。
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft } from 'lucide-react';
@@ -61,7 +61,7 @@ export function ProjectTodos({ pkey, lists, todoId, go }: Props) {
       {todoId ? (
         <TodoPanel id={todoId} entry={cur} folder={folder} closeHref={listHref} index={at + 1} count={ids.length} onStep={step} />
       ) : !open.length ? (
-        <p className="pj-empty">這個專案沒有 TODO 條目。在專案裡用 node scripts/todo.js new 記第一條，這裡就會分 Ready、待決定、Blocked、Watch 列出。</p>
+        <p className="pj-empty">這個專案沒有 TODO 條目。在專案裡用 node scripts/todo.js new 記第一條，這裡就會分 Ready、待決定、卡住、Watch 列出。</p>
       ) : (
         <>
           <div role="tablist" aria-label="TODO 狀態" className="pp-tablist">

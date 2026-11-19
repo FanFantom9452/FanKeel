@@ -12,7 +12,7 @@ export type TodoEntry = {
 };
 
 export const STATES = ['ready', 'decision', 'blocked', 'watch'] as const;
-export const SNAME: Record<string, string> = { ready: 'Ready', decision: '待決定', blocked: 'Blocked', watch: 'Watch' };
+export const SNAME: Record<string, string> = { ready: 'Ready', decision: '待決定', blocked: '卡住', watch: 'Watch' };
 export const plain = (s?: string | null) => String(s ?? '').split('**').join('');
 
 /** `code` 與 [字](網址) 畫成 code，其餘照字面。 */
@@ -34,7 +34,7 @@ function Body({ text }: { text: string }) {
   );
 }
 
-/** Blocked 條目到期的日子；到了就加粗並帶時鐘。 */
+/** 卡住的條目到期的日子；到了就加粗並帶時鐘。 */
 export function Due({ entry, full = false }: { entry: TodoEntry; full?: boolean }) {
   if (typeof entry.dueAt !== 'number') return null;
   const d = dayOf(entry.dueAt);
@@ -51,7 +51,7 @@ export function ageOf(stamp: string | undefined, now: number): number | null {
 }
 
 const RANK: Record<string, number> = { blocked: 1, decision: 2, ready: 3, watch: 4 };
-/** 卡裡與清單裡的順序：到期（先到期的在上）→ Blocked（記下最早的在上）→ 待決定 → Ready → Watch。 */
+/** 卡裡與清單裡的順序：到期（先到期的在上）→ 卡住（記下最早的在上）→ 待決定 → Ready → Watch。 */
 export function todoOrder(a: TodoEntry, b: TodoEntry): number {
   const ra = a.due ? 0 : RANK[a.state] ?? 5, rb = b.due ? 0 : RANK[b.state] ?? 5;
   if (ra !== rb) return ra - rb;
@@ -64,7 +64,7 @@ export function todoTone(x: TodoEntry, now: number): { tone: 'stop' | 'wait' | '
   if (x.due && typeof x.dueAt === 'number') return { tone: 'stop', text: dayOf(x.dueAt).slice(5) + ' 到期' };
   if (x.state === 'blocked') {
     const a = ageOf(x.stamp, now);
-    return { tone: '', text: a ? 'Blocked ' + a + ' 天' : 'Blocked' };
+    return { tone: '', text: a === null ? '卡住' : a ? '卡住 ' + a + ' 天' : '今天起卡住' };
   }
   return { tone: x.state === 'decision' ? 'wait' : '', text: SNAME[x.state] ?? x.state };
 }

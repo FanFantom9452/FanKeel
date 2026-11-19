@@ -2,6 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Due, TodoPanel, ageOf, todoOrder, todoTone, type TodoEntry } from './TodoPanel';
 import { dayOf } from '@/lib/model.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// vitest 讀不到原始碼字串，直接從磁碟讀：TodoPanel 的字、註解都不該再有英文 Blocked。
+const src = readFileSync(resolve(__dirname, 'TodoPanel.tsx'), 'utf8');
 
 const ENTRY: TodoEntry = {
   id: 'station-101', label: 'station', title: 'station v2｜**全套**功能還沒移植', description: '一行說明', state: 'ready',
@@ -119,19 +124,26 @@ describe('todo order and tone', () => {
       e('due-1', 'blocked', { due: true, dueAt: new Date(2026, 10, 1).getTime() })];
     expect([...list].sort(todoOrder).map((x) => x.id)).toEqual(['due-1', 'due-2', 'b-old', 'b-new', 'd', 'r', 'w']);
   });
-  it('todoTone says the due day, the Blocked age, and marks 待決定', () => {
+  it('todoTone says the due day, the stuck age in Chinese, and marks 待決定', () => {
     expect(todoTone(e('a', 'blocked', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
-    expect(todoTone(e('b', 'blocked', { stamp: '2026-11-12' }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
-    expect(todoTone(e('c', 'blocked', { stamp: '2026-11-17' }), NOW)).toEqual({ tone: '', text: 'Blocked' });
+    expect(todoTone(e('b', 'blocked', { stamp: '2026-11-12' }), NOW)).toEqual({ tone: '', text: '卡住 5 天' });
+    expect(todoTone(e('c', 'blocked', { stamp: '2026-11-17' }), NOW)).toEqual({ tone: '', text: '今天起卡住' });
     expect(todoTone(e('d', 'decision'), NOW)).toEqual({ tone: 'wait', text: '待決定' });
     expect(todoTone(e('r', 'ready'), NOW)).toEqual({ tone: '', text: 'Ready' });
     expect([ageOf(undefined, NOW), ageOf('2026-10-01', NOW)]).toEqual([null, 47]);
   });
-  it('todoTone near misses: one day Blocked, Blocked with no stamp, due with no date, and a due 待決定 is stop', () => {
-    expect(todoTone(e('b1', 'blocked', { stamp: '2026-11-16' }), NOW)).toEqual({ tone: '', text: 'Blocked 1 天' });
-    expect(todoTone(e('b0', 'blocked'), NOW)).toEqual({ tone: '', text: 'Blocked' });
-    expect(todoTone(e('nd', 'blocked', { stamp: '2026-11-12', due: true, dueAt: null }), NOW)).toEqual({ tone: '', text: 'Blocked 5 天' });
+  it('todoTone near misses: one day stuck, stuck with no stamp, due with no date, and a due 待決定 is stop', () => {
+    expect(todoTone(e('b1', 'blocked', { stamp: '2026-11-16' }), NOW)).toEqual({ tone: '', text: '卡住 1 天' });
+    expect(todoTone(e('b0', 'blocked'), NOW)).toEqual({ tone: '', text: '卡住' });
+    expect(todoTone(e('bf', 'blocked', { stamp: '2026-11-20' }), NOW)).toEqual({ tone: '', text: '今天起卡住' });
+    expect(todoTone(e('nd', 'blocked', { stamp: '2026-11-12', due: true, dueAt: null }), NOW)).toEqual({ tone: '', text: '卡住 5 天' });
     expect(todoTone(e('dd', 'decision', { due: true, dueAt: new Date(2026, 10, 15).getTime() }), NOW)).toEqual({ tone: 'stop', text: '11-15 到期' });
+  });
+  it('the panel names a stuck entry 卡住 and the source has no English Blocked left', () => {
+    const { container } = draw({ entry: { ...ENTRY, state: 'blocked' } });
+    expect(container.querySelector('.pp-state')?.textContent).toBe('卡住');
+    expect(container.textContent).not.toContain('Blocked');
+    expect(src).not.toContain('Blocked');
   });
   it('todoOrder keeps two entries due the same day tied, puts an unstamped Blocked last and an unknown state after Watch', () => {
     const at = new Date(2026, 10, 1).getTime();
@@ -146,4 +158,8 @@ describe('todo order and tone', () => {
     const late = new Date(2026, 10, 17, 23, 30).getTime();
     expect([ageOf('2026-11-16', late), ageOf('2026-11-17', late)]).toEqual([1, 0]);
   });
+});
+
+it('Project.tsx has no English Blocked left', () => {
+  expect(readFileSync(resolve(__dirname, 'Project.tsx'), 'utf8')).not.toContain('Blocked');
 });
