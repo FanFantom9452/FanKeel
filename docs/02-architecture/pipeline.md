@@ -719,12 +719,16 @@ paths diverge only at step 7.
 <!-- flow:hand -->
 ```mermaid
 flowchart TD
-    A["<b>1 · one question at a time</b><br/>purpose, constraints, success criteria"]
+    A["<b>1 · one question at a time</b><br/>purpose, constraints, success criteria;<br/>a screen gets its Situation confirmed first"]
     A0{"several independent<br/>subsystems in the ask?"}
     A1["say so first. Decompose, and give<br/>each piece its own cycle"]
+    G0{"design.mockup is not false,<br/>and this task touches a screen?"}
+    GA["<b>gate A · three questions, one ask</b><br/>畫面草圖 · 手機版 · 草圖粗細<br/><i>the answers become the mockup: line</i>"]
+    S["<b>four direction sketches</b><br/>layout only, static, no reviewer;<br/>the last keeps the current structure"]
+    GB["<b>gate B · 挑方向</b><br/>none fits, a mix or one more screen go in Other<br/><i>the pick becomes the direction: line</i>"]
     B["<b>2 · one approach</b><br/>trade-offs, lead with it and say why<br/><i>no abstraction for single-use code,<br/>no error handling for impossible states</i>"]
-    B0{"design.mockup names a model,<br/>and this task touches a screen?"}
-    B1["<b>3 · the mockup</b><br/>one page at the model the key names,<br/>under .fankeel/build/, at the date-topic stem the ledger takes later<br/><i>the gate approves the page, not the paragraph</i>"]
+    B0{"mockup: one,<br/>or a direction picked?"}
+    B1["<b>3 · the mockup</b><br/>one full page, reviewed and tuned,<br/>under .fankeel/build/, at the date-topic stem the ledger takes later<br/><i>the gate approves the page, not the paragraph</i>"]
     C["<b>4 · the success criterion</b><br/>the test that fails now and passes<br/>after. 'Make it work' is not one"]
     D["<b>5 · check against the map</b><br/>does this contradict a page<br/>the map lists as current?"]
     E["<b>6 · present in sections</b><br/>architecture, components, data flow,<br/>errors, testing — approve each"]
@@ -736,7 +740,14 @@ flowchart TD
 
     A --> A0
     A0 -- yes --> A1
-    A0 -- no --> B
+    A0 -- no --> G0
+    G0 -- no --> B
+    G0 -- yes --> GA
+    GA -- sketches --> S
+    S --> GB
+    GB -- none fits --> A
+    GB -- picked --> B
+    GA -- one or none --> B
     B --> B0
     B0 -- no --> C
     B0 -- yes --> B1
@@ -753,13 +764,54 @@ Step 5 has no counterpart anywhere else either. A self-review checks a document
 against itself; only this step checks it against the project. A design that
 quietly contradicts a page marked current is a contradiction that ships.
 
-The diamond before step 3 is a profile key. `design.mockup` — `false` by
-default — names a model for a frontend project that wants one;
-naming it switches on a `when` rule that gets a mockup built first: one page
-at the model the key names, saved under `.fankeel/build/`, its path on the
-same `spec:` line the rest of this stage's output already carries. The gate
-then approves the page, not the paragraph. Left `false`, the rule holds no
-text at all, so a project with no frontend pays nothing for it.
+The diamond before gate A is a profile key and a judgement.
+`design.mockup` — `false` by default — switches the branch off: no
+question, no sketch, no mockup. Left `false`, the rule holds no text at
+all, so a project with no frontend pays nothing for it. Any other value
+turns it on. A model name is the model the sketches and the mockup run
+at. `auto` keeps two things, no further question once the gate is
+answered and the page opening by itself, and since 2026-11-19 it no
+longer skips the gate. Whether the task touches a screen is the
+session's call, said aloud so the user can overturn it.
+
+Gate A goes out once a task, after `confirmed:` is written and before the
+approach. It is three questions in one `AskUserQuestion`: `畫面草圖`
+(four directions first, one full page, or none), `手機版` (desktop only,
+or a phone frame too) and `草圖粗細` (layout only, or one more screen for
+the main operation). The session decides only which option goes first
+and carries `(Recommended)`. The wording, that order and the token
+figures live in `skills/fankeel-design/direction.md`. The answers become
+one line under `confirmed:` in the last `## Situation` of `design.md`,
+for example `mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」`.
+
+Four directions sends four `fankeel:fankeel-mockup` in one response, each
+prompt opening `direction sketch: <letter> <name> — <what it is organised
+around>`. A sketch reads only the layout layer that `## Sketch reading`
+in `direction.md` lists. It draws the first screen, static, runs lint and
+one render shot, and gets no reviewer and no tune. Three of the four are
+organised around different things; the last keeps the current structure.
+Gate B then asks one question, `挑方向`, with the four sketches as its
+options. None fits, a mix, or one more screen go in Other; none fits goes
+back to the Situation, once. The pick becomes a `direction:` line under
+`mockup:`, and the full mockup is drawn from it, reviewed and tuned as
+before.
+
+`hooks/guard.js` holds the session to those lines. Once the Situation is
+confirmed, a `fankeel:fankeel-mockup` dispatch is refused in four cases.
+There is no `mockup:` line. The line says `none`. It says `sketches`, and
+the prompt neither opens `direction sketch:` nor has a `direction:` line
+behind it. It says `phone no`, and the prompt asks to `also draw a phone
+frame`. Both lines are read from the last `## Situation`.
+
+A phone frame is the user's answer, not the project's. A page 480 wide or
+narrower in `.fankeel/render.json` once counted as the project declaring
+a phone, and nobody was asked. It now supplies only the frame's width:
+the narrowest such page, or 390. `scripts/design-traits.js --phone` loads
+the mobile-web module once the `mockup:` line says `phone <width>` (the
+user picked `加畫手機版`, or the task is itself a phone screen), and
+`design.phone` decides only which of the two goes first. Why the gate is
+asked every time is in
+[the 11-19 decision](../03-decisions/2026-11-19-design-entry-gate.md).
 
 Before the mockup, a project with a user map gets its flows first —
 flow before screens: each role's most frequent task in steps from its entry
