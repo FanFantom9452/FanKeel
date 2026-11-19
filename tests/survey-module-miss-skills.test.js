@@ -23,3 +23,17 @@ test('the audit skill quotes survey.js --miss as printed', () => {
 test('the design skill writes added at gate: for a file the user\'s answer brought in', () => {
     assert.match(flat('skills/fankeel-design/SKILL.md'), /`added at gate: <path>`/);
 });
+
+test('the design skill reads a gap itself and writes read at design:, never added at gate:', () => {
+    const s = flat('skills/fankeel-design/SKILL.md');
+    assert.match(s, /`not found:`, `unknown:` and `skipped:`/);
+    assert.match(s, /dispatch one `fankeel:fankeel-reader`/);
+    assert.match(s, /`read at design: <path>` — never `added at gate:`/);
+    assert.ok(s.indexOf('`read at design: <path>`') < s.indexOf('`added at gate: <path>`'), 'the gap paragraph comes before the gate paragraph');
+});
+
+test('the audit skill names the read at design: line and keeps those paths in the count', () => {
+    const a = flat('skills/fankeel-audit/SKILL.md');
+    assert.match(a, /`of which read at design: <n> — <path, …>`/);
+    assert.match(a, /A `read at design:` path stays in the count/);
+});

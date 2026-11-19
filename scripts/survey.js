@@ -713,7 +713,9 @@ function recordedRanges(root, data, dir) {
 // The files this task changed — its claims, and what the ranges its build
 // ledger recorded actually landed, because claims miss files written by Bash
 // or by a worktree implementer — that existed when it started, that no `- `
-// line of its survey names, and that design.md did not add at its gate.
+// line of its survey names, and that design.md did not add at its gate. A
+// `read at design:` path stays in the count — design caught it, the survey
+// still missed it — and a second line names those.
 // Prints only; audit quotes the line.
 function missReport(root, sessionId) {
     if (!sessionId) return 'fankeel survey: --miss needs --session <id>.';
@@ -723,9 +725,12 @@ function missReport(root, sessionId) {
     const survey = dir ? stageReports(dir, 'survey') : '';
     if (!survey) return 'survey-miss: no survey report in ' + (dir || root) + ' — nothing to count against';
     const listed = survey.split(/\r?\n/).filter((l) => l.startsWith('- '));
-    const atGate = stageReports(dir, 'design').split(/\r?\n/)
-        .map((l) => /^added at gate:(.*)$/.exec(l.trim())).filter(Boolean)
+    const design = stageReports(dir, 'design').split(/\r?\n/);
+    const pathsOn = (label) => design
+        .map((l) => new RegExp('^' + label + ':(.*)$').exec(l.trim())).filter(Boolean)
         .flatMap((m) => m[1].replace(/`/g, '').split(/[,\s]+/)).filter(Boolean);
+    const atGate = pathsOn('added at gate');
+    const atDesign = pathsOn('read at design');
     const changed = new Set(claimsOf(data));
     const unreadable = [];
     for (const range of recordedRanges(root, data, dir)) {
@@ -748,8 +753,10 @@ function missReport(root, sessionId) {
         // Dropping every file git could not date would print 0, which reads as a clean survey.
         return 'survey-miss: unknown — git could not read history';
     }
+    const caught = missed.filter((p) => atDesign.includes(p));
     // A range git cannot read is named: dropped silently, the count would read as complete.
     return 'survey-miss: ' + missed.length + (missed.length ? ' — ' + missed.join(', ') : '')
+        + (caught.length ? '\nof which read at design: ' + caught.length + ' — ' + caught.join(', ') : '')
         + (unreadable.length ? '\nnot counted, git could not read: ' + unreadable.join(', ') : '');
 }
 

@@ -152,3 +152,19 @@ test('a root git cannot read history in prints survey-miss: unknown, not a count
     const out = execFileSync(process.execPath, [SCRIPT, '--root', root, '--miss', '--session', SID], { encoding: 'utf8', env: Object.assign({}, process.env, { GIT_CEILING_DIRECTORIES: path.dirname(root) }) }).trim();
     assert.equal(out, 'survey-miss: unknown — git could not read history');
 });
+
+test('a read at design: path still counts, and a second line says design read it', () => {
+    const root = fixture(SILENT, GATE + 'read at design: `skills/fankeel-land/SKILL.md`\n');
+    assert.equal(miss(root), 'survey-miss: 1 — skills/fankeel-land/SKILL.md\nof which read at design: 1 — skills/fankeel-land/SKILL.md');
+});
+
+test('a read at design: path the task never changed prints no second line', () => {
+    const root = fixture(SILENT, GATE + 'read at design: lib/c.js\n');
+    assert.equal(miss(root), 'survey-miss: 1 — skills/fankeel-land/SKILL.md');
+});
+
+test('the read at design: line sits between the count and the not counted line', () => {
+    const bad = 'a'.repeat(40) + '..' + 'b'.repeat(40);
+    const root = fixture(SILENT, GATE + 'read at design: lib/b.js, lib/c.js\n', { ranged: true, ledger: true, claimPlan: true, badRange: bad });
+    assert.equal(miss(root), 'survey-miss: 2 — skills/fankeel-land/SKILL.md, lib/b.js\nof which read at design: 1 — lib/b.js\nnot counted, git could not read: ' + bad);
+});

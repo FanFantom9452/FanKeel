@@ -305,13 +305,15 @@ rewrites its row in `.fankeel/docs.json`. The preset stays; a new shape is
 ## The survey's miss
 
 Run `node <plugin>/scripts/survey.js --miss --session <id>` and quote its
-`survey-miss:` line, and any `not counted` line under it, above the findings,
-as printed: `survey-miss: <n> — <path, …>`. The script can also
+`survey-miss:` line, and any `of which read at design:` or `not counted` line
+under it, above the findings, as printed: `survey-miss: <n> — <path, …>`. The script can also
 print `survey-miss: unknown — git could not read history` and a second line
 `not counted, git could not read: <range>`. It counts
 the files this task changed that existed when it started and that its survey
 named nowhere, less `tests/`, `docs/90-agent/`, `docs/99-archive/`, `.fankeel/`
-and every `added at gate:` path in design.md. It blocks nothing. It is the
+and every `added at gate:` path in design.md. A `read at design:` path stays in
+the count; `of which read at design: <n> — <path, …>` names the ones design read
+itself before build. It blocks nothing. It is the
 measure of the survey's `modules:` check: if two or more of the next eight
 audits print a number above 0, the check is not working and needs another
 approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).

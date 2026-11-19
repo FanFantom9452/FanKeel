@@ -303,6 +303,19 @@ report, but build reads the newer plan.md.
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
 
+**A gap found while talking is read here, not sent back to survey.** On entry,
+read the survey report's `not found:`, `unknown:` and `skipped:` lines before
+the first question: they are what it knows it did not read. When the talk turns
+up something the survey did not read and you can name its paths, or a grep that
+answers it, dispatch one `fankeel:fankeel-reader` on just that and take back
+only the lines that decide it. Write one line per existing file it read into
+design.md, above its gate block: `read at design: <path>` — never
+`added at gate:`, which is for scope the user widened. Audit's `survey.js --miss`
+still counts these files as the survey's miss and names them on a line of their
+own. A fact a later stage needs goes in with `node <plugin>/scripts/context.js
+add "<fact>" --at <path:line> --session <id>`. `Back to Survey` stays for the
+gap with no path to name: what the project does was read wrong as a whole.
+
 When the user's answer at the gate widens the scope to a file that already
 exists, write one line per such file into design.md, above its gate block:
 `added at gate: <path>`. Audit's `survey.js --miss` leaves them out of its
