@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { situationProblem, situationQuestions } = require('../lib/situation.js');
+const { situationProblem, situationQuestions, entryLines, entryProblem } = require('../lib/situation.js');
 
 const ROOT = path.join(__dirname, '..');
 const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+/g, ' ');
@@ -68,6 +68,87 @@ test('a heading with words after Situation still counts; empty or missing text i
 test('situationQuestions lists the Q<n> lines in order', () => {
     assert.deepEqual(situationQuestions(CONFIRMED), ['Q1. 有沒有事卡在我身上？', 'Q2. 額度今天夠不夠？']);
     assert.deepEqual(situationQuestions('# design\n'), []);
+});
+
+// design §2 and §5 (task-20261119T094337): the entry gate's two lines sit in
+// the last `## Situation`, after `confirmed:`; entryLines reads them and
+// entryProblem is what hooks/guard.js refuses a mockup with.
+const ENTRY = (lines) => CONFIRMED.replace('confirmed: 首頁依急迫程度回答三題', ['confirmed: 首頁依急迫程度回答三題'].concat(lines).join('\n'));
+
+test('entryLines reads the mockup: line in each of its kinds', () => {
+    assert.deepEqual(entryLines(ENTRY(['mockup: one · phone no — 使用者：「直接畫一張」'])).mockup,
+        { kind: 'one', count: null, grain: null, phone: 'no' });
+    assert.deepEqual(entryLines(ENTRY(['mockup: sketches 4 layout · phone 412 — 使用者：「先看四個方向」 離開中，照建議'])).mockup,
+        { kind: 'sketches', count: 4, grain: 'layout', phone: 412 });
+    assert.deepEqual(entryLines(ENTRY(['mockup: sketches 4 detail ・ phone no — 使用者：「多一個主要操作畫面」'])).mockup,
+        { kind: 'sketches', count: 4, grain: 'detail', phone: 'no' });
+    assert.deepEqual(entryLines(ENTRY(['mockup: none · phone no — 使用者：「這次不畫」'])).mockup,
+        { kind: 'none', count: null, grain: null, phone: 'no' });
+    assert.deepEqual(entryLines(ENTRY(['mockup: none — 使用者：「這次不畫」'])).mockup,
+        { kind: 'none', count: null, grain: null, phone: 'no' });
+});
+
+test('no mockup: line, a malformed one, or one outside the Situation reads as null', () => {
+    assert.deepEqual(entryLines(CONFIRMED), { mockup: null, direction: null });
+    assert.equal(entryLines(ENTRY(['mockup: one — 使用者：「直接畫一張」'])).mockup, null);
+    assert.equal(entryLines(ENTRY(['mockup: sketches layout · phone no'])).mockup, null);
+    assert.equal(entryLines(ENTRY(['mockup: maybe · phone no'])).mockup, null);
+    assert.equal(entryLines(CONFIRMED + '\nmockup: one · phone no\n').mockup, null);
+    assert.deepEqual(entryLines(''), { mockup: null, direction: null });
+    assert.deepEqual(entryLines(undefined), { mockup: null, direction: null });
+});
+
+test('entryLines reads the direction: line after mockup:, and the last of each wins', () => {
+    const text = ENTRY([
+        'mockup: sketches 4 layout · phone no — 使用者：「先看四個方向」',
+        'direction: B 待辦清單，加 D 的頂欄 — 使用者：「B 加 D 的頂欄」（sketch-b.html）',
+    ]);
+    assert.equal(entryLines(text).direction, 'B 待辦清單，加 D 的頂欄 — 使用者：「B 加 D 的頂欄」（sketch-b.html）');
+    assert.equal(entryLines(ENTRY(['direction:   '])).direction, null);
+    const twice = ENTRY(['mockup: one · phone no', 'mockup: sketches 4 layout · phone no']);
+    assert.equal(entryLines(twice).mockup.kind, 'sketches');
+});
+
+test('with two ## Situation sections, the last one is read', () => {
+    const first = ENTRY(['mockup: one · phone no — 使用者：「直接畫一張」']);
+    const second = first + '\n\n## Situation\n\n誰：同一位 PM，重新確認。\nQ1. 現在卡在哪？\nconfirmed: 重新確認\nmockup: sketches 4 layout · phone no — 使用者：「先看四個方向」\n';
+    assert.equal(entryLines(second).mockup.kind, 'sketches');
+    assert.deepEqual(situationQuestions(second), ['Q1. 現在卡在哪？']);
+    assert.match(situationProblem(first + '\n\n## Situation\n\n誰：同一位 PM。\n'), /no `confirmed:` line/);
+});
+
+test('with two direction: lines, the second is read', () => {
+    const text = ENTRY(['mockup: sketches 4 layout · phone no', 'direction: A 時間軸 — 使用者：「A」', 'direction: C 看板 — 使用者：「改 C」']);
+    assert.equal(entryLines(text).direction, 'C 看板 — 使用者：「改 C」');
+});
+
+test('a phone width with letters after it is not a well-formed mockup: line', () => {
+    assert.equal(entryLines(ENTRY(['mockup: one · phone 412px'])).mockup, null);
+    assert.equal(entryLines(ENTRY(['mockup: one · phone nope'])).mockup, null);
+});
+
+test('direction sketch: counts only at the start of the prompt', () => {
+    const sketches = ENTRY(['mockup: sketches 4 layout · phone no']);
+    assert.match(entryProblem(sketches, 'Draw the full page. direction sketch: x'), /`direction sketch:/);
+});
+
+test('entryProblem: no line asks gate A, none refuses, sketches wait for direction:, phone no refuses a phone frame', () => {
+    const missing = entryProblem(CONFIRMED, 'draw the now page');
+    assert.match(missing, /^fankeel: /);
+    for (const s of ['`畫面草圖`', '`手機版`', '`草圖粗細`', '`mockup: <none|one|sketches 4 <layout|detail>> · phone <no|<width>>']) {
+        assert.ok(missing.includes(s), s);
+    }
+    assert.match(entryProblem(ENTRY(['mockup: none · phone no']), 'draw'), /`mockup: none`/);
+    const sketches = ENTRY(['mockup: sketches 4 layout · phone no']);
+    assert.match(entryProblem(sketches, 'draw the full page'), /`direction sketch:/);
+    assert.equal(entryProblem(sketches, '  direction sketch: A 時間軸 — 繞著時刻組織\n## Situation …'), null);
+    const picked = ENTRY(['mockup: sketches 4 layout · phone no', 'direction: A 時間軸 — 使用者：「A」（sketch-a.html）']);
+    assert.equal(entryProblem(picked, 'draw the full page'), null);
+    const desktop = ENTRY(['mockup: one · phone no']);
+    assert.match(entryProblem(desktop, 'Draw it. Also Draw A Phone Frame at 390.'), /`phone no`/);
+    assert.equal(entryProblem(desktop, 'draw it'), null);
+    assert.equal(entryProblem(desktop, undefined), null);
+    assert.equal(entryProblem(ENTRY(['mockup: one · phone 390']), 'Draw it. Also draw a phone frame at 390.'), null);
 });
 
 test('design SKILL.md step 1 writes ## Situation, numbered Q<n>, ending in confirmed:', () => {

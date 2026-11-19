@@ -15,7 +15,7 @@ test('survey writes kind: per screen', () => {
 test('design names the kinds and the phone-home frame', () => {
     const s = read('skills', 'fankeel-design', 'SKILL.md');
     assert.match(s, /Screen kinds are `dashboard`, `pricing`, `sign-in`, `sign-up`, `onboarding`, `integrations` and `phone-home`/);
-    assert.match(s, /where its user map has `kind: phone-home`, the session writes `true` itself/);
+    assert.match(s, /`design\.phone` decides only which of its two options is Recommended,\s+as a user map's `kind: phone-home` does \(it Recommends `加畫手機版`\)/);
 });
 
 test('the guide points operate screens at the module', () => {

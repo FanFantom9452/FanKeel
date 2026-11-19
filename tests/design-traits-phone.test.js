@@ -1,15 +1,20 @@
 'use strict';
-// judgement 2026-11-19-patrol-user-feedback, 第 4 條: design.phone true loads
-// mobile-web without a phone page in render.json, and the design skill
-// settles the width in order — declared phone, then the key, then one question.
+// design-entry-gate §6 and Success 2 (docs/99-archive/2026-11-19-design-entry-gate-design.md):
+// mobile-web loads only when the session passes --phone, its record of the
+// user's answer to 關卡 A 題 2. A narrow render.json page (Trovara: one wide
+// page and a 412 twin) and design.phone no longer answer for the user;
+// design.phone only picks which option of that question is recommended.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { traits } = require('../lib/designtraits.js');
 
 const ROOT = path.join(__dirname, '..');
+const SCRIPT = path.join(ROOT, 'scripts', 'design-traits.js');
+const ALWAYS = ['universal', 'a11y', 'data-extremes'];
 
 function project(files) {
     const dir = tmp('traits-phone-');
@@ -19,40 +24,61 @@ function project(files) {
     }
     return dir;
 }
-const phone = JSON.stringify({ pages: [{ name: 'm', url: 'http://127.0.0.1:9/m', viewport: '390,844' }], roles: [{ name: 'guest' }] });
+const trovara = JSON.stringify({
+    pages: [
+        { name: 'home', url: 'http://127.0.0.1:9/', viewport: '1600,1000' },
+        { name: 'home-412', url: 'http://127.0.0.1:9/', viewport: '412,900' },
+    ],
+    roles: [{ name: 'guest' }],
+});
 const key = (v) => JSON.stringify({ 'design.phone': v });
 const names = (list) => list.map((t) => t.name);
+// Run from an empty directory: from the repository, whose own users.md loads
+// operate, a script that ignored --root would still print what the test expects.
+const elsewhere = tmp('traits-cwd-');
+const run = (args) => execFileSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', cwd: elsewhere }).trim().split('\n').map((l) => l.split('\t'));
 
-test('design.phone true loads mobile-web with no phone page in render.json', () => {
-    const got = traits(project({ '.fankeel/profile.json': key(true) }), {});
-    assert.deepEqual(names(got), ['mobile-web', 'universal', 'a11y', 'data-extremes']);
-    assert.equal(got.find((t) => t.name === 'mobile-web').why, 'design.phone: true');
+test('a wide page plus a 412 twin, design.phone unset, no --phone: no mobile-web', () => {
+    const dir = project({ '.fankeel/render.json': trovara });
+    assert.deepEqual(names(traits(dir, {})), ALWAYS);
+    assert.deepEqual(run(['--root', dir]).map((l) => l[0]), ALWAYS);
 });
 
-test('design.phone false or unset loads no mobile-web, and a phone in render.json still does', () => {
-    assert.deepEqual(names(traits(project({ '.fankeel/profile.json': key(false) }), {})), ['universal', 'a11y', 'data-extremes']);
-    assert.deepEqual(names(traits(project({}), {})), ['universal', 'a11y', 'data-extremes']);
-    const got = traits(project({ '.fankeel/render.json': phone, '.fankeel/profile.json': key(false) }), {});
-    assert.deepEqual(names(got), ['mobile-web', 'universal', 'a11y', 'data-extremes']);
-    assert.equal(got.find((t) => t.name === 'mobile-web').why, '.fankeel/render.json declares a phone');
+test('the same project with --phone lists mobile-web, its module path and --phone as the reason', () => {
+    const dir = project({ '.fankeel/render.json': trovara });
+    const got = traits(dir, { phone: true });
+    assert.deepEqual(names(got), ['mobile-web', ...ALWAYS]);
+    assert.equal(got[0].why, '--phone');
+    const lines = run(['--root', dir, '--phone']);
+    assert.deepEqual(lines.map((l) => l[0]), ['mobile-web', ...ALWAYS]);
+    assert.match(lines[0][1], /rules[\\/]mobile-web\.md$/);
+    assert.equal(lines[0][2], '--phone');
 });
 
-test('the design skill takes a declared phone first, then design.phone, then asks once and writes it back', () => {
+test('design.phone true or false loads nothing by itself; --phone loads mobile-web under either', () => {
+    for (const v of [true, false]) {
+        const dir = project({ '.fankeel/profile.json': key(v) });
+        assert.deepEqual(names(traits(dir, {})), ALWAYS, 'design.phone ' + v);
+        assert.deepEqual(names(traits(dir, { phone: true })), ['mobile-web', ...ALWAYS], 'design.phone ' + v + ' with --phone');
+    }
+});
+
+test('--root and --project both name the project directory', () => {
+    const dir = project({ 'docs/01-guide/users.md': '# users\n' });
+    assert.deepEqual(run(['--root', dir]).map((l) => l[0]), ['operate', ...ALWAYS]);
+    assert.deepEqual(run(['--project', dir]).map((l) => l[0]), ['operate', ...ALWAYS]);
+});
+
+test('lib/designtraits.js no longer requires shots.js or profile.js', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'lib', 'designtraits.js'), 'utf8');
+    assert.doesNotMatch(src, /require\('\.\/shots\.js'\)/);
+    assert.doesNotMatch(src, /require\('\.\/profile\.js'\)/);
+});
+
+test('the design skill settles the phone at 關卡 A 題 2, with design.phone on that line, and passes --phone', () => {
     const text = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
-    const flat = text.replace(/\s+/g, ' ');
-    const at = flat.indexOf('**Widths follow the project.**');
-    const block = flat.slice(at, flat.indexOf('The path goes on the `spec:` line', at));
-    const keyAt = block.indexOf('`design.phone`');
-    assert.ok(keyAt > 0, 'the Widths block names design.phone');
-    assert.ok(block.indexOf('mobileDeclared') < keyAt, 'render.json is read before the key');
-    assert.ok(block.indexOf('`kind: phone-home`') < keyAt, 'kind: phone-home is read before the key');
-    assert.match(block, /ask the user once/);
-    assert.match(block, /`node <plugin>\/scripts\/task\.js profile set design\.phone <true\|false>`/);
-});
-
-test('the lines profile-keys.md cites for design.phone still name it', () => {
-    assert.match(fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8').split(/\r?\n/)[179], /`design\.phone`/);
-    assert.match(fs.readFileSync(path.join(ROOT, 'lib', 'designtraits.js'), 'utf8').split(/\r?\n/)[64], /'design\.phone'/);
-    assert.match(fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'profile-keys.md'), 'utf8'),
-        /^\| `design\.phone` \| `lib\/designtraits\.js:65`、`skills\/fankeel-design\/SKILL\.md:180` \|/m);
+    const at = text.split(/\r?\n/).filter((l) => l.includes('關卡 A 題 2'));
+    assert.equal(at.length, 1, 'exactly one line names 關卡 A 題 2');
+    assert.match(at[0], /`design\.phone`/);
+    assert.match(text, /--phone/);
 });

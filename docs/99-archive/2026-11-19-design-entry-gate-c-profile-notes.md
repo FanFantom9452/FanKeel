@@ -1,0 +1,4 @@
+# C profile — notes
+
+- `station-ui/src/lib/profile-setup.ts:57-58` (the station wizard's `screen` question) still describes `design.mockup: auto` as `有，直接畫` / `不問就畫，畫完打開頁面`, and `opus` as `前端工作先問要不要畫 mockup`. After §7 both values send gate A, so that wording is wrong too. The path is in no row's `owns`, and the index's `## 共用介面` says nothing about it. Group C did not plan it. The session holding the plan stage can add it to a row (C or F), or leave it for a follow-up TODO.
+- Measured at e2d4bfa37 (`sizeAtReference`, the entry shape from `tests/render.test.js`): the bounded design block with `design.mockup: auto` was already 2662, which is over `BLOCK_CAP` 2640. No current test covers it, because `tests/render.test.js:962-971` measures `opus` only. Task 1's 43-character head brings it to 2631. That leaves 9 characters of headroom, so any other group that adds to the design rules would break the new test. Under the spec, `lib/stages.js` is in no group.

@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-12
-source_of_truth: lib/stages.js, lib/plantasks.js, lib/profile.js, docs/02-architecture/pipeline.md
+last_verified: 2026-11-19
+source_of_truth: lib/stages.js, lib/plantasks.js, lib/profile.js, docs/02-architecture/pipeline.md, skills/fankeel-design/direction.md, hooks/guard.js
 ---
 
 # 詳細設計：一件任務怎麼走完七段
@@ -80,15 +80,22 @@ flowchart TD
 <!-- flow:hand -->
 ```mermaid
 flowchart TD
-    A["一次問一題<br/>目的 · 限制 · 成功標準"] --> B["一個做法 + 取捨<br/>不需要？已經有？標準庫？平台？依賴？<br/>都沒有才寫最少的程式"]
-    B --> C{"會出現在畫面上？<br/>（說出判斷，可推翻）"}
-    C -- 會 --> D["fankeel-mockup（opus）<br/>用專案自己的 CSS 畫一頁"]
-    C -- 不會 --> E
+    A["一次問一題<br/>目的 · 限制 · 成功標準<br/>有畫面先寫情境，確認了才往下"] --> C{"會出現在畫面上？<br/>（說出判斷，可推翻）"}
+    C -- 會 --> GA["關卡 A：一次問三題<br/>畫面草圖 · 手機版 · 草圖粗細<br/>答案寫成 mockup: 一行"]
+    C -- 不會 --> B["一個做法 + 取捨<br/>不需要？已經有？標準庫？平台？依賴？<br/>都沒有才寫最少的程式"]
+    GA -- 先看四個方向 --> S["四張草圖（fankeel-mockup）<br/>只排版 · 靜態 · 不派 review<br/>最後一張維持現狀"]
+    S --> GB["關卡 B：挑方向<br/>都不對 · 混搭 · 加畫寫在 Other<br/>挑定寫成 direction: 一行"]
+    GB -- 都不對 --> A
+    GB -- 挑定 --> B
+    GA -- 直接畫一張或這次不畫 --> B
+    B --> M{"要畫完整一張？<br/>（直接畫一張，或已挑定方向）"}
+    M -- 要 --> D["fankeel-mockup<br/>用專案自己的 CSS 畫完整一張<br/>畫完派 review"]
+    M -- 不要 --> E
     D --> E["檔案表<br/>每檔改什麼 · 誰做 · 哪個模型"]
     E --> F["對照 .fankeel/map.md<br/>碰到哪頁文件、有無矛盾"]
-    F --> G{"architectural？"}
-    G -- 是 --> H["寫 spec 進計畫目錄"]
-    G -- 否 --> I["只在對話裡講"]
+    F --> K{"architectural？"}
+    K -- 是 --> H["寫 spec 進計畫目錄"]
+    K -- 否 --> I["只在對話裡講"]
     H --> J["關卡：選項一核准的是具名的做法"]
     I --> J
 ```
@@ -96,18 +103,42 @@ flowchart TD
 
 | 步驟 | 做什麼 | 產出 |
 |---|---|---|
-| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項。若有畫面，第一題先問誰會打開它、在什麼情境下打開，再問限制 | 需求釐清 |
-| 2. 一個做法 | 只提一個、附取捨；依序問：不需要？專案已有？標準庫？平台？現有依賴？都沒有才寫最少的程式 | 一句話的做法 |
-| 3. mockup（只限前端） | 先說出「會不會上畫面」的判斷；會就派 `fankeel-mockup`（opus）用專案 CSS 畫一頁，關卡核准的是這一頁；mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡。設計有畫面時，design.md 開頭要有 `## Use` 區塊，每個畫面一行，格式為 `When <situation>, <who> wants to <verb>, so that <outcome>`；派工的 session 把這個區塊原文交給 `fankeel-mockup`，mockup 的提示若沒帶它，只會回一行要求補上，不畫任何東西 | mockup.html |
-| 4. 檔案表 | 每個檔案改什麼、交給誰（implementer＋模型，或在 session 裡做並說理由） | file 表 |
-| 5. 對照地圖 | 查 `.fankeel/map.md`：碰到哪頁、有無矛盾 | against the map |
-| 6. spec | architectural 寫進計畫目錄；bounded 只在對話裡 | spec 檔 |
-| 7. 關卡 | 選項一核准的是寫明內容的做法，不只是「進下一站」 | 核准的設計 |
+| 1. 一次問一題 | 目的、限制、成功標準；能給選項就給選項。若有畫面，第一題先問誰會打開它、在什麼情境下打開，寫成 `## Situation` 並請使用者確認 | 需求釐清、確認過的情境 |
+| 2. 畫面關卡（只限前端） | 先說出「會不會上畫面」的判斷。會的話，在情境確認後、寫做法前送關卡 A，一次問三題。題 1 畫面草圖：先看四個方向、直接畫一張、這次不畫。題 2 手機版：只畫桌面、加畫手機版。題 3 草圖粗細：只看排版、多一個主要操作畫面。AI 只決定哪一項排第一，答案寫成 `mockup:` 一行。`design.mockup` 是 `false` 時不問也不畫 | `mockup:` 一行 |
+| 3. 四張草圖與挑方向 | 選了先看四個方向，就在同一則回應派四個 `fankeel-mockup`，各畫一張只排版的靜態草圖，最後一張維持現狀，不派 review。草圖回來後送關卡 B 挑方向；都不對、混搭或加畫寫在 Other。都不對就回情境重新確認，最多再畫一輪。挑定的那張寫成 `direction:` 一行 | 四張草圖、`direction:` 一行 |
+| 4. 一個做法 | 只提一個、附取捨；依序問：不需要？專案已有？標準庫？平台？現有依賴？都沒有才寫最少的程式。四張草圖是問題，不是第二個做法 | 一句話的做法 |
+| 5. mockup（只限前端） | 選了直接畫一張，或已挑定方向，就派 `fankeel-mockup` 用專案 CSS 畫完整一張，關卡核准的是這一頁。手機框只在 `mockup:` 行寫 `phone <寬度>` 時才畫（題 2 選了加畫手機版，或任務本身是手機畫面），寬度取 `.fankeel/render.json` 最窄且不超過 480 的頁，沒有就 390。mockup 回來後再派 `fankeel-render-reviewer` 看它，回傳存成 `mockup-review.md`，其 `quality:` 一行帶進關卡。設計有畫面時，design.md 開頭要有 `## Use` 區塊，每個畫面一行，格式為 `When <situation>, <who> wants to <verb>, so that <outcome>`。派工的 session 把這個區塊原文交給 `fankeel-mockup`；提示若沒帶它，mockup 只會回一行要求補上，不畫任何東西 | mockup.html |
+| 6. 檔案表與對照地圖 | 每個檔案改什麼、交給誰（implementer＋模型，或在 session 裡做並說理由）；再查 `.fankeel/map.md`：碰到哪頁、有無矛盾 | file 表、against the map |
+| 7. spec 與關卡 | architectural 寫進計畫目錄，bounded 只在對話裡。關卡選項一核准的是寫明內容的做法，不只是「進下一站」 | spec 檔、核准的設計 |
+
+**關卡 A 與 B 做什麼、為什麼這樣排。**
+關卡 A 問的是「要花多少 token 畫、畫到多細、要不要手機版」，這三件事使用者答了，AI 才動筆；
+舊流程由 AI 自己決定畫一頁，方向錯了要整張重畫，而一張完整 mockup 約 18 到 29 萬 token（`direction.md` 記的單次估計）。
+四張草圖是在額外花一筆：先前量到的四張合計約 31 萬 token，那幾張帶了腳本，只排版的靜態草圖還沒量過，應該更少；挑定方向後仍要再畫一張完整 mockup（約 18 到 29 萬），這一步省下的是方向錯了整張重畫。
+關卡 B 只問一題「挑方向」，四個選項各對一張草圖，選項一是讓情境裡的人最少步驟做完第一件事的那張。
+第二次都不對時不再畫草圖，題 1 只剩直接畫一張和這次不畫。
+
+**手機版怎麼決定。**
+`design.phone` 只決定題 2 哪一項標為建議（`true` 是加畫手機版，`false` 或沒設是只畫桌面），不再替使用者決定要不要畫；`render.json` 裡有窄頁也不代表要畫，那是 build 站拿來檢查跑版的。
+選了加畫手機版，或任務本身就是手機畫面，design 站跑 `design-traits.js` 時要多帶 `--phone`，手機版畫法（`mobile-web` 這份規則）才會載入；沒帶就不載。
+
+**怎麼確保不跳過。**
+`hooks/guard.js` 在派 `fankeel-mockup` 前讀這件任務的 design.md，最後一個 `## Situation` 底下有以下四種情形就拒絕派工（情境沒確認時也拒絕）：
+沒有格式正確的 `mockup:` 行；`mockup:` 寫 `none`；寫了 `sketches` 卻沒有 `direction:` 行，且提示第一行不是草圖提示；寫 `phone no` 卻在提示裡要求「also draw a phone frame」。
+拒絕訊息會說明缺哪一行、怎麼補，所以派工的 session 照訊息補上就能再派。
+離開中的任務每題取選項一，並在該行末尾註明「離開中，照建議」。
+
+可以複製的範例，這是兩行寫進 design.md 的答案，接在 `confirmed:` 下面：
+
+```text
+mockup: sketches 4 layout · phone no — 使用者：「先看四個方向；只畫桌面；只看排版」
+direction: B 工作台為主，加 A 的「現在」首頁 — 使用者：「B，首頁用 A 的」（sketch-B.html）
+```
 
 **白板任務的 DESIGN**：做法一句話——監控站在驗 nonce 之前，把 `/board/<專案>/` 的請求轉交給對方的 handler。
 survey 留下的三件不知道各給一筆裁定：白板檔固定放在專案的 `.fankeel/` 底下並提交；這條路徑不驗 nonce，
 改由對方的 Host、Origin、JSON 檢查把關；build 產物直接引用對方的安裝路徑，不加 build 步驟。
-檔案表 6 列；完成標準是一個新測試、驗五件事；判斷不畫 mockup（畫面上只多一條連結）。
+檔案表 6 列；完成標準是一個新測試、驗五件事；判斷不畫 mockup（畫面上只多一條連結）。照 11-19 起的流程，這種情形仍會送關卡 A，由使用者決定畫不畫，使用者選「這次不畫」就寫成 `mockup: none`。
 關卡給 4 個選項，第 4 個是「改其中一筆裁定」。約 19 分鐘，其中 16 分鐘在等使用者。
 
 ## 3. PLAN — 拆成任務

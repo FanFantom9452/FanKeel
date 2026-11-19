@@ -19,15 +19,15 @@ source_of_truth: lib/profile.js
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:752` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
-| `class.default` | `scripts/task.js:656` | `task.js start` 沒給類別時用的類別 | 一致 |
+| `class.default` | `scripts/task.js:1366` | `task.js start` 沒給類別時用的類別 | 一致 |
 | `guard` | `scripts/task.js:700`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
 | `dispatch.floor` | `lib/stages.js:293`、`hooks/guard.js` `modelReason` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
 | `dispatch.workflow` | `lib/render.js:686`、`lib/render.js:1007` | 站 agent 與判官的 brief 改寫 Workflow 扇出 | 一致：只影響注入文字，沒有 hook 該讀它 |
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
-| `design.mockup` | `lib/stages.js:269`、`lib/stages.js:626` | design 規則的 mockup 句 | 一致 |
+| `design.mockup` | `lib/stages.js:274`、`lib/profile.js:856` | design 規則的 mockup 句；`auto` 照樣送關卡 A，只省掉之後的追問並在畫完開頁面（`mockupClause`） | 一致 |
 | `design.skill` | `skills/fankeel-design/SKILL.md:159` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
-| `design.phone` | `lib/designtraits.js:65`、`skills/fankeel-design/SKILL.md:180` | design 的手機版面：mockup 加不加畫手機框、載不載 mobile-web 規則；未設時 design 問一次並寫回 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀、未設才問，`lib/designtraits.js` 照它載入 mobile-web；沒有 hook 該讀它（`tests/design-traits-phone.test.js` 證明） |
+| `design.phone` | `skills/fankeel-design/SKILL.md:175`、`skills/fankeel-design/SKILL.md:159` | design 關卡 A 題 2（手機版）哪一項當建議項：true 時「加畫手機版」，false 或未設時「只畫桌面」；手機題每件前端工作照樣問 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀它定建議項；mobile-web 由關卡 A 的答案經 `design-traits.js --phone` 載入，`lib/designtraits.js` 不再看這個鍵；沒有 hook 該讀它（`tests/design-traits-phone.test.js`、`tests/profile-design-phone.test.js` 證明） |
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1671` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |
@@ -80,4 +80,6 @@ source_of_truth: lib/profile.js
 
 依據是 TODO quota-4 在 2026-11-17 的量測（`.fankeel/sessions` 的 spend，plan 52 筆、audit 23 筆、survey 78 筆，美元用 `fankeel-dist/lib/prices.js` 的 `costOf`）：plan 站中位總花費 $6.26，門檻同比例調整後是 ≤ $2.70，沒過；plan 主對話花費 $0.73（≤ $0.69）、回合 15（≤ 11）也沒過；audit 總花費 $0.58（≤ $0.83）、回合 6（≤ 7）過。plan 站總花費超過門檻，依 quota-4 的驗收規則退回。使用者在 2026-11-17 的 survey gate 選了退回。
 
-改完之後 plan、audit 兩站在主對話跑，`hooks/guard.js:369` 會擋這兩站的 fankeel-brain。確認方式：`node scripts/task.js profile show` 的 `stage.agents` 那行印 `survey,build,verify`，來源是 `project`。
+改完之後 plan、audit 兩站在主對話跑，`hooks/guard.js:369` 會擋這兩站的 fankeel-brain。
+
+確認方式：`node scripts/task.js profile show` 的 `stage.agents` 那行印 `survey,build,verify`，來源是 `project`。

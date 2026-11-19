@@ -1,6 +1,8 @@
 'use strict';
-// judgement 2026-11-19-patrol-user-feedback, 第 4 條: whether a project wants
-// a phone layout is asked once and kept in design.phone; unset means ask.
+// judgement 2026-11-19-patrol-user-feedback, 第 4 條, then
+// docs/99-archive/2026-11-19-design-entry-gate-design.md §7: design.phone
+// no longer makes the phone question go away; it only picks which option of
+// gate A question 2 comes first.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +10,7 @@ const path = require('node:path');
 const profile = require('../lib/profile.js');
 const tmp = require('./tmp.js');
 
-test('design.phone is true or false, and unset by default so design asks once', () => {
+test('design.phone is true or false, and unset by default', () => {
     assert.deepEqual(profile.KEYS['design.phone'].values, ['true', 'false']);
     assert.equal(profile.KEYS['design.phone'].builtin, null);
     assert.deepEqual(profile.parseValue('design.phone', 'true'), { value: true });
@@ -29,4 +31,23 @@ test('profile set design.phone writes the project file, and the answer reads bac
     const got = profile.read(d, null);
     assert.equal(got.values['design.phone'], true);
     assert.equal(got.sources['design.phone'], 'project');
+});
+
+test('design.phone only picks gate A question 2\'s recommended option, and never says the question is skipped', () => {
+    const desc = profile.KEYS['design.phone'].desc;
+    assert.match(desc, /關卡 A 題 2/);
+    assert.match(desc, /建議項/);
+    assert.doesNotMatch(desc, /寫回|問一次/);
+});
+
+test('profile-keys.md cites the SKILL.md line that holds the 關卡 A 題 2 sentence', () => {
+    const ROOT = path.join(__dirname, '..');
+    const skill = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const hits = skill.map((l, i) => (l.includes('關卡 A 題 2') ? i + 1 : 0)).filter(Boolean);
+    assert.equal(hits.length, 1, 'SKILL.md holds the 關卡 A 題 2 sentence once: ' + hits.join(', '));
+    const page = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'profile-keys.md'), 'utf8');
+    const row = page.split(/\r?\n/).find((l) => l.startsWith('| `design.phone` |'));
+    assert.ok(row, 'profile-keys.md has no design.phone row');
+    assert.ok(row.includes('`skills/fankeel-design/SKILL.md:' + hits[0] + '`'), 'the row cites SKILL.md:' + hits[0] + ': ' + row);
+    assert.doesNotMatch(row, /問一次並寫回/);
 });

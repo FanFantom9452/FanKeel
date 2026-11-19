@@ -6,7 +6,7 @@ source_of_truth: distilled on 2026-09-26 from taste-skill 1.0.0 (taste-skill, so
 
 # fankeel design guide
 
-Read by every mockup `fankeel-mockup` draws, before the rule modules in rules/ and any skill the prompt names; those are more specific and win where they disagree, said in one line —
+Read by every full mockup `fankeel-mockup` draws (a direction sketch reads only what direction.md `## Sketch reading` lists), before the rule modules in rules/ and any skill the prompt names; those are more specific and win where they disagree, said in one line —
 except that this guide's Type rules for CJK text win over every rule module and every named skill.
 Each rule ends with where it came from:
 [taste], [frontend-design], [ui-ux-pro-max], [impeccable], [designer] for

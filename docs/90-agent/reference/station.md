@@ -230,10 +230,10 @@ nothing to add (`Missing`, `station-ui/src/components/Sessions.tsx:80`, `{c ? <s
 
 Beside the cost cell of 全部 sessions, and nowhere else, the page adds that
 session's account's share, `≈ 週 x% · 5H y%`: `Quota` (`station-ui/src/components/Sessions.tsx:40`, `const c = costOf(s), parts = c > 0 ? quotaParts(c, s.account, accounts) : [];`)
-calls `quotaParts` (`station-ui/src/lib/sessions.ts:195`, `export function quotaParts(usd: number, account: string | null | undefined, accounts: Account[]): string[] {`),
+calls `quotaParts` (`station-ui/src/lib/sessions.ts:201`, `export function quotaParts(usd: number, account: string | null | undefined, accounts: Account[]): string[] {`),
 which divides the amount by the account's `pp7` and `pp5`
-(`station-ui/src/lib/sessions.ts:198`, `const week = pctOf(usd, a.pp7), five = pctOf(usd, a.pp5);`). Those two come from `data.quota.accounts`
-(`station-ui/src/components/Sessions.tsx:299`, `const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];`),
+(`station-ui/src/lib/sessions.ts:204`, `const week = pctOf(usd, a.pp7), five = pctOf(usd, a.pp5);`). Those two come from `data.quota.accounts`
+(`station-ui/src/components/Sessions.tsx:301`, `const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];`),
 which the server fills with its share rule
 (`lib/station.js:1171`, `a.pp7 = share.perPoint(a.span, bins);`), whose `MIN_POINTS` of 10
 (`assets/station/quota-share.js:77`, `var MIN_POINTS = 10;`) leaves a part out when its line has not climbed that far inside one window.
@@ -727,7 +727,7 @@ and the list sorts on 最後動靜, 花費 or 用時, a second click reversing i
 is where it starts: 7 days, newest first). `view` filters with one `match` and counts the periods against everything but the date
 (`station-ui/src/lib/sessions.ts:92`, `export function view(all: Sess[], q: Query, now: number): { list: Sess[]; periods: PeriodSum[] } {`).
 Ticking up to three rows and pressing 比較 puts their cost, time and stage side by side in place of the list
-(`station-ui/src/components/Sessions.tsx:325`, `setTicked(picked.length < 3 ? [...picked, id] : picked)`).
+(`station-ui/src/components/Sessions.tsx:327`, `setTicked(picked.length < 3 ? [...picked, id] : picked)`).
 `recentRows` and the old 最近 list that was drawn "only when that module is missing" went with the old page, and so did 清單 as a page of its own.
 
 Clearing is the one write the Sessions page makes, from the 停了沒收 card, which lists at most five rows, the longest-stopped first, and says how many more wait (`station-ui/src/components/List.tsx:255`, `{stale.length > 5 && <p className="ss-more">`). A row has no plain 清掉 button: only a fresh row has one, 仍然清掉, and the rows idle past twelve hours are cleared by 清掉這 N 個 on the batch. Either way the rows move out at once
@@ -1118,7 +1118,7 @@ or null. It carries `others`, a list of `{ name, url }` for the other online com
 (`unregOf`, `lib/mobile.js:108`, `function unregOf(model, hidden, host) {`: `id`, `cwd`, `entrypoint`, `name`, `status`, `bridge`, `started`, `machine`), `rc` (`live`: registry sessions still running with `bridge` and
 unregistered ones with it; `ended`: the ones the rc-seen module saw in the last 48 hours that no longer run, kept in rc-seen.json in the config dir, at most 40, `lib/rcseen.js:26`, `function note(configDir, live, now) {`), `machines`
 (this computer first, `me: true`, then each computer the peers poller knows, with `state` `on`, `off`, `wait` or `unpaired`, `seen`, `paired`, `refused` and `n`) and `accounts`, the names `station.accounts` gives by uuid prefix
-(`accountLabels`, `lib/profile.js:491`, `function accountLabels(raw) {`) — this computer's names first, a paired computer's filling the rest. The shell's `theme-color` is the page ground per theme (`#10151d` dark, `#f2f4f3` light).
+(`accountLabels`, `lib/profile.js:492`, `function accountLabels(raw) {`) — this computer's names first, a paired computer's filling the rest. The shell's `theme-color` is the page ground per theme (`#10151d` dark, `#f2f4f3` light).
 
 `GET /station/phone.json?id=<session>` is one session's conversation screen: `state` (`gate`, `holding`, `running`, `background`, `idle`), `attached`, `waiting`, the last 50 `chat` lines, the held `gate`, the `diagrams` of the
 gate's report (`{ line, code }` for each mermaid fence, `[]` with no gate; `diagramsOf`, `lib/mobile.js:275`, `function diagramsOf(text) {`), the `background` items, `holdUntil`, `context` (`tokens` from `inspect` of the transcript,

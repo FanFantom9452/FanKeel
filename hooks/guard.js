@@ -441,9 +441,11 @@ function modelReason(root, mine) {
 
 // Design §6 (task-20261118T051205): a fankeel:fankeel-mockup is dispatched only once
 // this task's design.md has a `## Situation` with its `confirmed:` line, as
-// hooks/gate.js holds a stage gate to its report. lib/situation.js says what is
-// missing; a design.md that cannot be read is one with no section. The module is
-// required here, not at the top, so a missing one lets the dispatch through.
+// hooks/gate.js holds a stage gate to its report. Design §5 (task-20261119T094337):
+// then the entry gate's `mockup:` / `direction:` lines in the last Situation
+// decide it — lib/situation.js entryProblem. A design.md that cannot be read is
+// one with no section. The module is required here, not at the top, so a
+// missing one lets the dispatch through.
 function mockupSituationReason(root, mine, payload) {
     let file = null;
     let text = '';
@@ -451,12 +453,19 @@ function mockupSituationReason(root, mine, payload) {
         file = handoffPath(root, withCheckout(root, mine, registry.launchRoot(payload)), 'design');
         text = file ? fs.readFileSync(file, 'utf8') : '';
     } catch (e) { text = ''; }
+    const where = file || 'design.md';
     let problem = null;
     try {
-        problem = require('../lib/situation.js').situationProblem(text);
+        const situation = require('../lib/situation.js');
+        problem = situation.situationProblem(text);
+        if (problem) {
+            return 'fankeel: no fankeel-mockup before the situation is confirmed in ' + where + '. '
+                + problem.replace(/^fankeel: /, '');
+        }
+        problem = situation.entryProblem(text, (payload.tool_input || {}).prompt);
     } catch (e) { return null; }
     if (!problem) return null;
-    return 'fankeel: no fankeel-mockup before the situation is confirmed in ' + (file || 'design.md') + '. '
+    return 'fankeel: no fankeel-mockup past the entry gate in ' + where + '. '
         + problem.replace(/^fankeel: /, '');
 }
 
