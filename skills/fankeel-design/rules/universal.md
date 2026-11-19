@@ -6,7 +6,7 @@ source_of_truth: distilled on 2026-11-10 from the TikTok accounts @ux_snacks, @u
 
 # universal — rules every screen keeps
 
-Loaded by a mockup when `scripts/design-traits.js` returns `universal`, which it always does, after the guide. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
+Loaded by a mockup when `scripts/design-traits.js` returns `universal`, which it always does (a direction sketch skips it; see skills/fankeel-design/direction.md `## Sketch reading`), after the guide. The guide's Type rules for CJK text win over every line here; this module sets no line-height, letter-spacing or font size.
 These rules come from short-form posts; where one disagrees with another loaded module, the older module wins.
 
 ## Draw

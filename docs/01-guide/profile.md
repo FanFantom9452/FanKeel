@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-02
+last_verified: 2026-11-19
 source_of_truth: lib/profile.js, docs/90-agent/reference/station.md, docs/90-agent/reference/registry.md, scripts/task.js
 ---
 

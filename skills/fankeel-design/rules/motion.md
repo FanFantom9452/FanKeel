@@ -6,7 +6,7 @@ source_of_truth: distilled on 2026-11-04 from emilkowalski animate, emil-design-
 
 # motion — rules for a page whose approach changes motion
 
-Loaded by a mockup when `scripts/design-traits.js` returns `motion`, after the guide. The guide's Motion section stands: UI feedback 150 to 250ms; this module adds the one exception, a modal, drawer or sheet at 200 to 500ms.
+Loaded by a full mockup when `scripts/design-traits.js` returns `motion` (a direction sketch skips it; see skills/fankeel-design/direction.md `## Sketch reading`), after the guide. The guide's Motion section stands: UI feedback 150 to 250ms; this module adds the one exception, a modal, drawer or sheet at 200 to 500ms.
 
 ## Draw
 
