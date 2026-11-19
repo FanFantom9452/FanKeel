@@ -26,6 +26,7 @@ async function rig(t, run) {
     const runs = [];
     const logs = [];
     const afters = [];
+    const toasts = [];
     const stat = (p) => ({ kind: 'file', size: String(store[p]).length, mtimeMs: 1, isLink: false });
     const $ = {
         plugin: { root: 'F:/plugin', name: 'fankeel' },
@@ -40,7 +41,7 @@ async function rig(t, run) {
         },
         clock: { now: async () => Date.now(), every: (ms, fn) => { ticks.push(fn); return { cancel() {} }; }, after: (ms, fn) => { afters.push({ ms, fn }); return { cancel() {} }; } },
         command: { register: async () => ({}), run: async (c) => { runs.push(c); return run ? run(c, runs) : {}; } },
-        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast() {}, invalidate() {}, log: (text) => { logs.push(String(text)); }, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }) },
+        ui: { open: async () => ({ isPlaced: true }), close: async () => {}, panes: async () => [], toast: (text) => { toasts.push(String(text)); }, invalidate() {}, log: (text) => { logs.push(String(text)); }, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg', Client: 'Client' }) },
     };
     t.mock.method(Date, 'now', () => Date.parse('2026-11-18T06:00:00.000Z'));
     const { register } = await load('pane');
@@ -69,7 +70,7 @@ async function rig(t, run) {
         }
         return null;
     };
-    return { $, send, chip, chipSvg, runs, logs, afters };
+    return { $, send, chip, chipSvg, runs, logs, afters, toasts };
 }
 
 test('the overview draws the remote chip as a target, and a press runs /remote-control once', async (t) => {
@@ -144,4 +145,40 @@ test('a refusal is said once, and said again after a run succeeds in between', a
     for (let i = 0; i < 5; i += 1) await send(c);
     assert.equal(runs.length, 5);
     assert.equal(logs.filter((l) => /Remote Control not opened/.test(l)).length, 2);
+});
+
+test('pane-30: a refused run says why on the screen at every press, while the debug log says it once', async (t) => {
+    const { send, chip, logs, toasts } = await rig(t, () => { throw new Error('turn is waiting'); });
+    const c = await chip();
+    await send(c);
+    await send(c);
+    assert.equal(toasts.length, 2, 'one toast per press');
+    for (const s of toasts) assert.match(s, /遠端沒打開：session 在跑，等它停下或打 \/remote-control/);
+    assert.equal(logs.filter((l) => /Remote Control not opened/.test(l)).length, 1);
+});
+
+test('pane-30: a host with no command.run says to type /remote-control', async (t) => {
+    const { $, send, chip, toasts } = await rig(t);
+    delete $.command.run;
+    const c = await chip();
+    await send(c);
+    assert.equal(toasts.length, 1);
+    assert.match(toasts[0], /遠端沒打開：這裡不能代打指令，請打 \/remote-control/);
+});
+
+test('pane-30: a run that goes through shows no toast', async (t) => {
+    const { send, chip, runs, toasts } = await rig(t);
+    const c = await chip();
+    await send(c);
+    assert.equal(runs.length, 1);
+    assert.deepEqual(toasts, []);
+});
+
+test('pane-30: a toast the host refuses leaves the press settled, and the next press runs', async (t) => {
+    const { $, send, chip, runs } = await rig(t, () => { throw new Error('turn is waiting'); });
+    $.ui.toast = () => { throw new Error('no toast here'); };
+    const c = await chip();
+    await send(c);
+    await send(c);
+    assert.equal(runs.length, 2);
 });

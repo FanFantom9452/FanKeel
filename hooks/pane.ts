@@ -752,6 +752,18 @@ function endOpening($: EngineInterface, state: State, n: number): void {
 // A press runs Claude Code's /remote-control through $.command.run, connected or not: connected, it shows the link.
 // The chip says 開啟中… (askSvg remote 'opening') until the run settles or OPENING_MS passes; a press meanwhile is dropped.
 const REMOTE_COMMAND = 'remote-control'
+// pane-30: why a press opened nothing, on the screen at every press as well as once in the debug log. The chip has no
+// state of its own for it (hooks/pane-svg.ts askSvg), so a toast says it, as openStation's does.
+const REMOTE_BUSY: Record<Lang, string> = {
+  zh: '遠端沒打開：session 在跑，等它停下或打 /remote-control',
+  en: 'Remote Control not opened: the session is busy. Wait for it to stop, or type /remote-control',
+  both: '遠端沒打開(Remote Control not opened)：session 在跑，等它停下或打 /remote-control',
+}
+const REMOTE_NONE: Record<Lang, string> = {
+  zh: '遠端沒打開：這裡不能代打指令，請打 /remote-control',
+  en: 'Remote Control not opened: this surface cannot run the command. Type /remote-control',
+  both: '遠端沒打開(Remote Control not opened)：這裡不能代打指令，請打 /remote-control',
+}
 async function pressRemote($: EngineInterface, state: State): Promise<void> {
   if (state.remoteOpening) return
   state.remoteSeq += 1
@@ -763,12 +775,19 @@ async function pressRemote($: EngineInterface, state: State): Promise<void> {
   } catch {
     // A timer the host would not set: the finally below still ends it.
   }
+  // No command.run on this host is its own reason: the user has to type the command, not wait.
+  const none = typeof $.command.run !== 'function'
   try {
     await $.command.run({ command: REMOTE_COMMAND })
     state.logged.remoteRun = ''
   } catch (err) {
     // Rejected inside a hook the turn waits on, or no command.run on this host.
     logOnce($, state.logged, 'remoteRun', `fankeel pane: Remote Control not opened, ${String(err)}`)
+    try {
+      $.ui.toast((none ? REMOTE_NONE : REMOTE_BUSY)[state.seen.lang] ?? REMOTE_BUSY.zh)
+    } catch {
+      // A surface with no toast: the debug log line above is what is left.
+    }
   } finally {
     endRemote($, state, n)
   }
