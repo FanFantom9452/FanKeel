@@ -19,11 +19,12 @@ judgement: docs/90-agent/judgements/2026-11-19-session-dispatch-efficacy.md
 
 - `task.js start`、`route`、`adopt` 寫入 `measure.tier` 與 `measure.tierFrom`，每個任務都有，不論怎麼起。
 - `tierFrom: "class"`：有人說了類別（`--class` 或 `class.default`），`tier` 就等於那個類別。
-- `tierFrom: "route"`：沒說類別時從路線推，取路線上最重的一站。
+- `tierFrom: "todo"`：沒說類別、但帶 TODO 清單起的任務（`--todo`，巡查走這條），`tier` 記 `patrol`，分析時自成一桶。使用者 2026-11-19 在 design 選的。
+- `tierFrom: "route"`：沒說類別也沒帶 TODO 時從路線推，取路線上最重的一站。
   - 有 `plan` 或 `audit` 就是 `architectural`。
   - 有 `design` 就是 `bounded`。
   - 其餘是 `spike`。
-- `class` 本身不動。`lib/render.js:694` 的 `dispatchFor` 讀 `class` 決定實作者的最低模型（architectural 會抬到 opus）。推出來的難度若寫進 `class`，巡查路線 survey→plan→build→verify→land 會被抬到 opus，等於改了派工，這不是量測該做的事。
+- `class` 本身不動。`lib/render.js:694` 的 `dispatchFor` 讀 `class` 決定實作者的最低模型（architectural 會抬到 opus）。推出來的難度若寫進 `class`，巡查任務會被抬到 opus，等於改了派工，這不是量測該做的事。
 - `route` 指令改路線時重算 `measure.tier`。新路線是預設路線時，`class` 照舊被設上，`tierFrom` 變成 `"class"`。
 
 ## 2. Gate 結果：`outcome` 與 `reason`
@@ -71,6 +72,7 @@ judgement: docs/90-agent/judgements/2026-11-19-session-dispatch-efficacy.md
 
 - `tests/measure-tier.test.js`：
   - 用 `--route survey,plan,build,verify,land` 起的任務有 `measure.tier: architectural`、`tierFrom: route`，而且沒有 `class`。
+  - 帶 `--todo` 起、沒說類別的任務有 `tier: patrol`、`tierFrom: todo`。
   - 用 `--class bounded` 起的任務有 `tier: bounded`、`tierFrom: class`。
 - `tests/gates-outcome.test.js`：五種 `outcome` 各一筆；`typed` 的 `reason` 等於打的字；`back` 的 `reason` 等於該選項的 description；`Go to Design (Recommended)` 判成 `go`。
 - `tests/measure-size.test.js`：
