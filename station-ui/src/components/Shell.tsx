@@ -1,8 +1,8 @@
-// station-ui/src/components/Shell.tsx — 外殼：頂列（shell-header，品牌是舊版六段蜂巢環＋「Fankeel」）、側邊導覽五項（side-nav，照 mockup.html shell-nav）、手機底部分頁列同五項。
-// 每個可點的盒子至少 44x44、相鄰的隔 8px（render.js --a11y 量實際盒子，不分 pointer）；呼吸燈只閃 3 次；只用邏輯屬性，使用者文字 dir="auto"。
-// 每個連結都是 hrefOf(key) 寫的 #/… hash；current 是現在這頁，session 與關卡整頁算在 Sessions 一區（data-in-section），週報在文件裡、設定在頂列。
+// station-ui/src/components/Shell.tsx — V4 外框（spec §1；sidebar.html V4、synthesis.html 的 header.s-top）：滿寬頂列＝專案切換、四分頁 現在／工作／檔案／回顧（目前那頁底線 2px）、即時燈、鈴鐺「N 個在等你」、⌘K、偏好齒輪；沒有左側導覽欄。
+// 舊頁腳（版本、掃描、價目、registry、config dir）搬到 偏好 › 關於（About）；PrefsNav 是偏好頁頂的 設定／關於 切換與外觀鈕。
+// 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。只用邏輯屬性。
 import type { ReactNode } from 'react';
-import { Bell, DollarSign, FileText, Folder, LayoutList, Moon, Radio, Settings, Sun, Search } from 'lucide-react';
+import { Bell, Clock3, FolderCode, FolderGit2, HistoryIcon, Moon, Search, Settings, SquareTerminal, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Missing } from '@/components/BlockState';
 import { Button } from '@/components/ui/button';
@@ -11,27 +11,23 @@ import { footerOf } from '@/lib/model.js';
 import type { Footer, WaitingCard } from '@/lib/model.js';
 import { readAtLabel } from '@/lib/poll.js';
 import type { Load } from '@/lib/poll.js';
-import { hrefOf } from '@/lib/route';
+import { hrefOf, withQuery } from '@/lib/route';
 import type { PageKey } from '@/lib/route';
 
-const ROW = 'flex min-h-11 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-accent active:bg-accent/70';
-const TAB = 'flex min-h-14 flex-col items-center justify-center gap-1 text-xs transition-colors duration-150 active:bg-accent/70 aria-[current=page]:font-medium';
-// shrink 蓋掉 Button 的 shrink-0：字被拉長（render.js --stress）時讓字縮成刪節號，不撐出頂列。
-const TOOL = 'min-h-11 min-w-11 shrink';
-
-type Item = { key: PageKey; label: string; icon: LucideIcon; also?: PageKey[] };
-
-// also：沒有自己一列、但算在這一區的頁——session 詳情與關卡整頁在 Sessions 下。
-const NAV: Item[] = [
-  { key: 'now', label: '現在', icon: Radio },
-  { key: 'sessions', label: 'Sessions', icon: LayoutList, also: ['session', 'gate'] },
-  { key: 'projects', label: '專案', icon: Folder },
-  { key: 'spend', label: '花費', icon: DollarSign },
-  { key: 'docs', label: '文件', icon: FileText },
+export type ProjectOpt = { pkey: string; label: string };
+type Tab = { key: Exclude<PageKey, 'prefs'>; label: string; icon: LucideIcon };
+export const TABS: Tab[] = [
+  { key: 'now', label: '現在', icon: Clock3 },
+  { key: 'work', label: '工作', icon: SquareTerminal },
+  { key: 'files', label: '檔案', icon: FolderCode },
+  { key: 'review', label: '回顧', icon: HistoryIcon },
 ];
 
+// self-stretch：分頁撐滿 56px 頂列，底線貼在頂列下緣（.v4-tab[aria-current]::after）。
+const TAB = 'relative inline-flex min-w-11 self-stretch items-center justify-center gap-2 px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100';
+// shrink 蓋掉 Button 的 shrink-0：字被拉長（render.js --stress）時讓字縮成刪節號，不撐出頂列。
+const TOOL = 'min-h-11 min-w-11 shrink';
 const mark = (on: boolean) => (on ? ('page' as const) : undefined);
-const inSection = (item: Item, current?: PageKey) => current !== undefined && (item.key === current || Boolean(item.also?.includes(current)));
 
 // 舊版 assets/station/index.html:23（a76361f4f 之前）的六段蜂巢環：六段外環、一圈外框、中心實心六角。
 const SEGS = [
@@ -56,12 +52,12 @@ function Glyph() {
 type Props = {
   waiting: WaitingCard[];
   load: Load;
-  theme: 'dark' | 'light';
-  host: string;
-  onTheme(): void;
-  onPalette(): void;
   current?: PageKey;
-  footer?: Footer;
+  projects: ProjectOpt[];
+  project: string | null;
+  onProject(pkey: string | null): void;
+  onWaiting(): void;
+  onPalette(): void;
   children: ReactNode;
 };
 
@@ -79,66 +75,87 @@ function LiveDot({ load }: { load: Load }) {
   );
 }
 
-// mockup.html 的 shell-footer；App 沒交 footer 就讀 window.STATION，兩邊都沒有的事實寫缺值，不編數字。
-function ShellFooter({ footer, load }: { footer?: Footer; load: Load }) {
+// 偏好 › 關於：舊外框頁腳的事實（missing-features.md 第 18 列）。App 沒交 footer 就讀 window.STATION，兩邊都沒有的寫缺值，不編數字。
+export function About({ load, host, footer }: { load: Load; host: string; footer?: Footer }) {
   const station = typeof window === 'undefined' ? undefined : (window as { STATION?: unknown }).STATION;
   const f = footer ?? (station === undefined ? null : footerOf(station));
   const v = (x: string | number | null | undefined) => (x === null || x === undefined ? <Missing /> : <span className="tabular-nums">{x}</span>);
   return (
-    <footer data-block="shell-footer" className="flex flex-wrap gap-x-4 gap-y-1 border-t p-4 text-xs text-muted-foreground md:px-8">
-      <span>fankeel {v(f?.version)}</span>
-      <span>掃描於 {v(f?.scanned)}</span>
-      <span>價目表 {v(f?.prices)}</span>
-      <span>每 3 秒重讀一次，最後一次 <span className="tabular-nums">{readAtLabel(load.readAt)}</span></span>
-      <span>{v(f?.registries)} 個 registry</span>
-      <span>{v(f?.sessions)} sessions</span>
-      <span>config dir {f?.configDir ? <code className="font-mono">{f.configDir}</code> : <Missing />}</span>
-    </footer>
+    <section data-block="about" aria-labelledby="about-h" className="flex max-w-2xl flex-col gap-4">
+      <h2 id="about-h" className="flex items-center gap-2 text-base font-semibold"><Glyph />Fankeel</h2>
+      <div data-block="about-facts" className="flex flex-col gap-2 text-sm text-muted-foreground">
+        <span>fankeel {v(f?.version)}</span>
+        <span>掃描於 {v(f?.scanned)}</span>
+        <span>價目表 {v(f?.prices)}</span>
+        <span>每 3 秒重讀一次，最後一次 <span className="tabular-nums">{readAtLabel(load.readAt)}</span></span>
+        <span>{v(f?.registries)} 個 registry</span>
+        <span>{v(f?.sessions)} sessions</span>
+        <span>config dir {f?.configDir ? <code className="font-mono">{f.configDir}</code> : <Missing />}</span>
+        <span>主機 <code className="font-mono">{host}</code></span>
+        <span>介面語言 繁中</span>
+      </div>
+    </section>
   );
 }
 
-export function Shell({ waiting, load, theme, host, onTheme, onPalette, current, footer, children }: Props) {
-  const n = waiting.length;
+// 偏好頁頂：設定（照舊的 Settings 頁）／關於，加外觀切換（頂列不再放它）。
+export function PrefsNav({ tab, theme, onTheme }: { tab?: string; theme: 'dark' | 'light'; onTheme(): void }) {
   const next = theme === 'dark' ? '切到淺色' : '切到深色';
+  const items: { tab?: string; label: string }[] = [{ label: '設定' }, { tab: 'about', label: '關於' }];
+  return (
+    <nav aria-label="偏好" data-block="prefs-nav" className="mb-4 flex flex-wrap items-center gap-2 border-b pb-2">
+      {items.map((it) => (
+        <a key={it.label} href={hrefOf('prefs', undefined, it.tab)} aria-current={mark(tab === it.tab)} className="inline-flex min-h-11 min-w-11 items-center px-3 text-sm hover:bg-accent aria-[current=page]:font-semibold">
+          {it.label}
+        </a>
+      ))}
+      <Button variant="ghost" size="sm" className={cn(TOOL, 'ms-auto')} data-action="theme" onClick={onTheme} aria-label={'外觀：' + next} title={'外觀：' + next}>
+        {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        <span className="truncate">{next}</span>
+      </Button>
+    </nav>
+  );
+}
+
+export function Shell({ waiting, load, current, projects, project, onProject, onWaiting, onPalette, children }: Props) {
+  const n = waiting.length;
+  const wait = n + ' 個在等你';
+  const here = projects.find((p) => p.pkey === project)?.label ?? '全部專案';
+  const search = '⌘K 搜尋 session、檔案、文件';
   return (
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="flex h-14 items-center gap-2 px-2 md:gap-4 md:px-4">
-          <a data-block="shell-brand" href={hrefOf('now')} title="Fankeel：回到「現在」" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
-            <Glyph />
-            <span className="hidden truncate sm:inline">Fankeel</span>
-            <span className="sr-only sm:hidden">Fankeel 首頁</span>
-          </a>
-          <button
-            type="button"
-            data-action="open-palette"
-            onClick={onPalette}
-            title="搜尋 session、任務、頁面或動作（Ctrl K）"
-            className="flex h-11 min-w-11 flex-1 items-center gap-2 rounded-md border px-2 text-start text-sm text-muted-foreground transition-colors duration-150 hover:bg-accent active:bg-accent/70 md:max-w-md"
-          >
-            <Search className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">搜尋 session、任務、頁面或動作</span>
-            <kbd className="ms-auto hidden min-w-0 truncate rounded border px-1 font-mono text-xs md:inline">Ctrl K</kbd>
-          </button>
+        <div className="flex h-14 items-center gap-2 px-2 md:px-4">
+          <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md px-2 text-sm hover:bg-accent sm:inline-flex">
+            <FolderGit2 className="size-4 shrink-0" aria-hidden="true" />
+            <select data-action="switch-project" aria-label="切換專案" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 truncate bg-transparent">
+              <option value="">全部專案</option>
+              {projects.map((p) => <option key={p.pkey} value={p.pkey}>{p.label}</option>)}
+            </select>
+          </label>
+          <nav aria-label="主導覽" data-block="top-tabs" className="flex self-stretch gap-2">
+            {TABS.map(({ key, label, icon: Icon }) => (
+              <a key={key} href={withQuery(hrefOf(key), 'project', project)} data-action={'nav-' + key} title={label} aria-current={mark(key === current)} className={TAB}>
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="hidden truncate sm:inline">{label}</span>
+                <span className="sr-only sm:hidden">{label}</span>
+                {key === 'now' && n > 0 && <span data-count="now-gates" data-tone="wait" className="whitespace-nowrap rounded-sm bg-primary px-1 text-xs tabular-nums text-primary-foreground sm:hidden">{n}</span>}
+              </a>
+            ))}
+          </nav>
           <div className="ms-auto flex min-w-0 items-center gap-2">
             <LiveDot load={load} />
-            <span data-block="language" className="truncate px-2 text-sm text-muted-foreground" title="介面語言：這一段只有繁體中文">繁中</span>
-            <Button variant="ghost" size="sm" className={TOOL} data-action="theme" onClick={onTheme} aria-label={'外觀：' + next} title={'外觀：' + next}>
-              {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-              <span className="hidden truncate sm:inline">{next}</span>
+            <Button variant="ghost" size="sm" data-action="open-gate" onClick={onWaiting} aria-label={wait} title={wait} className={cn(TOOL, 'hidden sm:inline-flex')}>
+              <Bell aria-hidden="true" />
+              <span className="truncate tabular-nums">{n}<span className="hidden md:inline"> 個在等你</span></span>
             </Button>
-            <Button variant="ghost" size="sm" className={TOOL} asChild>
-              <a href={hrefOf('settings')} aria-label="設定" title="設定" aria-current={mark(current === 'settings')}>
+            <Button variant="ghost" size="sm" data-action="open-palette" onClick={onPalette} aria-label={search} title={search} className={cn(TOOL, 'hidden sm:inline-flex')}>
+              <Search aria-hidden="true" />
+              <kbd className="hidden truncate font-mono text-xs md:inline">⌘K</kbd>
+            </Button>
+            <Button variant="outline" size="sm" className={TOOL} asChild>
+              <a href={hrefOf('prefs')} data-action="nav-prefs" aria-label="偏好" title="偏好" aria-current={mark(current === 'prefs')}>
                 <Settings aria-hidden="true" />
-                <span className="hidden truncate sm:inline">設定</span>
-              </a>
-            </Button>
-            {/* 手機的分頁列「等你 N」已經帶這個數字；320px 寬放不下第四個 44px 鈕。 */}
-            <Button variant="ghost" size="sm" className={cn(TOOL, 'hidden sm:inline-flex')} asChild>
-              <a href={hrefOf('now')} aria-label={'等你：' + n + ' 個關卡'} title={'等你：' + n + ' 個關卡'}>
-                <Bell aria-hidden="true" />
-                <span className="hidden truncate sm:inline">等你</span>
-                {n > 0 && <span className="rounded-full bg-primary px-2 text-xs tabular-nums text-primary-foreground">{n}</span>}
               </a>
             </Button>
           </div>
@@ -149,59 +166,9 @@ export function Shell({ waiting, load, theme, host, onTheme, onPalette, current,
           </div>
         )}
       </header>
-      <div className="flex min-h-0 flex-1">
-        <aside data-block="side-nav" aria-label="主要導覽" className="hidden w-60 shrink-0 flex-col overflow-hidden border-e md:flex">
-          {/* 開著的 session 多時只有這一段捲，底下的 host 列留在畫面上。 */}
-          <nav aria-label="頁面" className="relative min-h-0 flex-1 overflow-y-auto p-4 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]">
-            <ul className="flex flex-col gap-2">
-              {NAV.map((item) => {
-                const Icon = item.icon;
-                const on = inSection(item, current);
-                return (
-                  <li key={item.key}>
-                    <a
-                      href={hrefOf(item.key)}
-                      title={item.label}
-                      aria-current={mark(item.key === current)}
-                      data-in-section={on ? '1' : undefined}
-                      className={cn(ROW, on && 'bg-accent font-medium')}
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                      {item.label}
-                      {item.key === 'now' && n > 0 && <span className="ms-auto text-xs tabular-nums text-primary">{n} 等你</span>}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-          <span className="shrink-0 border-t px-6 py-4 font-mono text-xs text-muted-foreground">{host}</span>
-        </aside>
-        <div className="relative flex min-w-0 flex-1 flex-col md:overflow-y-auto">
-          <main className="flex-1 p-4 md:p-8">{children}</main>
-          <ShellFooter footer={footer} load={load} />
-        </div>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col md:overflow-y-auto">
+        <main data-page={current} className="flex min-h-0 flex-1 flex-col">{children}</main>
       </div>
-      <nav aria-label="分頁" className="sticky bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
-        <ul className="grid grid-cols-5 gap-2">
-          {NAV.map(({ key, label, icon: Icon }) => {
-            const count = key === 'now' && n > 0;
-            return (
-              <li key={key}>
-                <a href={hrefOf(key)} title={label} aria-label={count ? '現在：' + n + ' 個關卡等你' : undefined} aria-current={mark(key === current)} className={TAB}>
-                  <Icon className="size-5" aria-hidden="true" />
-                  {count ? (
-                    <span className="inline-flex items-center gap-1">
-                      {label}
-                      <span data-tone="wait" data-count="now-gates" className="inline-flex items-center rounded-sm bg-primary px-2 text-xs font-medium leading-6 tabular-nums text-primary-foreground">{n}</span>
-                    </span>
-                  ) : label}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
     </div>
   );
 }
