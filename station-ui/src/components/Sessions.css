@@ -1,21 +1,21 @@
 /* station-ui/src/components/Sessions.css — F3 裡 Tailwind 寫不短的 .ssv-*（mockup-F3.html）；顏色只用 index.css 的 token，間距 4/8/16/24/32。 */
 :is(.ssv-sel select, .ssv-task, .ssv-sort):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ssv-sel select { appearance: none; block-size: 32px; inline-size: 100%; min-inline-size: 0; padding-inline: 8px 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; text-overflow: ellipsis; cursor: pointer; transition: background-color 150ms ease-out; }
+.ssv-sel select { appearance: none; block-size: 44px; inline-size: 100%; min-inline-size: 0; padding-inline: 8px 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; text-overflow: ellipsis; cursor: pointer; transition: background-color 150ms ease-out; }
 .ssv-sel select:hover { background: var(--muted); }
 .ssv-sel select option { background: var(--popover); color: var(--popover-foreground); }
-.ssv-sel-ic { position: absolute; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 16px; block-size: 16px; pointer-events: none; color: var(--muted-foreground); }
-/* The five fixed columns take 488px; below 42rem the task column would shrink to a sliver, so .sd-scroll scrolls instead. */
+.ssv-sel-ic { position: absolute; inset-inline-end: 8px; inset-block-start: 14px; inline-size: 16px; block-size: 16px; pointer-events: none; color: var(--muted-foreground); }
+/* The five fixed columns take 496px; below 42rem the task column would shrink to a sliver, so .sd-scroll scrolls instead. */
 .ssv-list { inline-size: 100%; min-inline-size: 42rem; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.5; }
 .ssv-list th, .ssv-list td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; }
 .ssv-list thead th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; }
 .ssv-list .ssv-empty { padding-block: 16px; color: var(--muted-foreground); line-height: 1.7; }
 .ssv-empty p { margin: 0 0 8px; }
 .ssv-list .ssv-num { text-align: end; }
-.ssv-col-ck { inline-size: 48px; }
+.ssv-col-ck { inline-size: 56px; }
 .ssv-col-usd { inline-size: 120px; }
 .ssv-col-at { inline-size: 96px; }
 .ssv-list .ssv-c-ck { padding-inline: 4px; }
-.ssv-ck { display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; margin-block: -4px; border-radius: 6px; cursor: pointer; transition: background-color 150ms ease-out; }
+.ssv-ck { display: inline-flex; align-items: center; justify-content: center; inline-size: 44px; block-size: 44px; margin-block: -8px; border-radius: 6px; cursor: pointer; transition: background-color 150ms ease-out; }
 .ssv-ck:hover { background: var(--muted); }
 .ssv-ck:has(input:focus-visible) { outline: 2px solid var(--ring); }
 .ssv-ck:has(input:disabled) { cursor: not-allowed; background: transparent; }
@@ -23,7 +23,7 @@
 .ssv-ck input:disabled { opacity: 0.5; }
 .ssv-list tr.is-on td { background: color-mix(in oklch, var(--muted) 70%, transparent); }
 .ssv-list tr.is-on :is(.ssv-sub, .ssv-c-at, .ssv-q, .ssv-tag) { color: var(--sd-muted-ink); }
-.ssv-task { display: block; min-block-size: 24px; padding-block: 2px; color: var(--foreground); font-weight: 500; overflow-wrap: anywhere; text-underline-offset: 4px; }
+.ssv-task { display: flex; align-items: center; min-block-size: 44px; padding-block: 2px; color: var(--foreground); font-weight: 500; overflow-wrap: anywhere; text-underline-offset: 4px; }
 .ssv-task:hover { text-decoration: underline; }
 .ssv-un { color: var(--muted-foreground); font-weight: 400; }
 .ssv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block-start: 4px; min-inline-size: 0; font-size: 12px; color: var(--muted-foreground); }
@@ -33,13 +33,17 @@
 .ssv-tag-stale { color: var(--foreground); }
 .ssv-q { display: block; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .ssv-c-at { color: var(--muted-foreground); white-space: nowrap; }
-.ssv-sort { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; margin-inline: -4px; padding-inline: 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 150ms ease-out; }
+.ssv-sort { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; margin-inline: -4px; padding-inline: 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 150ms ease-out; }
 .ssv-num .ssv-sort { flex-direction: row-reverse; }
 .ssv-sort:hover,.ssv-sort:active { background: var(--muted); color: var(--foreground); }
 th[aria-sort] .ssv-sort { color: var(--foreground); font-weight: 600; }
 .ssv-page[aria-current="page"] { background: var(--foreground); color: var(--background); }
 /* The Button carries its own coarse 44px; these hand-rolled targets need the same. */
 @media (pointer: coarse) { .ssv-sel select, .ssv-sort { min-block-size: 44px; } .ssv-ck { inline-size: 44px; block-size: 44px; margin-block: -8px; } }
+/* station-ui-8: render shoots with a fine pointer, so every pointer gets 44px. Button size="sm" is h-8 (ui/button.tsx:26) and the Pager's
+   gap-1 is 4px (Sessions.tsx:102); both live in Sessions.tsx, so these unlayered rules beat the Tailwind utilities instead. */
+.ss-page [data-slot="button"] { min-block-size: 44px; min-inline-size: 44px; }
+.ss-foot nav > div { gap: 8px; }
 .ssv-cmp { inline-size: 100%; min-inline-size: 28rem; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.5; }
 .ssv-cmp-kcol { inline-size: 7rem; }
 .ssv-cmp th, .ssv-cmp td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; }

@@ -8,8 +8,8 @@
 .pj-md [hidden], .pj-md[hidden] { display: none; }
 @media (max-width: 1100px) { .pj-md { grid-template-columns: minmax(0, 1fr); } .pj-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pj-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
-.pj-period { display: inline-flex; gap: 4px; padding: 4px; border-radius: 8px; background: var(--muted); }
-.pj-period button { min-block-size: 32px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); transition: color 150ms ease-out, background-color 150ms ease-out; }
+.pj-period { display: inline-flex; gap: 8px; padding: 4px; border-radius: 8px; background: var(--muted); }
+.pj-period button { min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; border-radius: 6px; color: var(--muted-foreground); transition: color 150ms ease-out, background-color 150ms ease-out; }
 .pj-period button:hover { color: var(--foreground); } .pj-period button[aria-pressed="true"] { background: var(--background); color: var(--foreground); }
 .pj-period button:focus-visible, .pj-open:focus-visible, a.pj-t:focus-visible, .pp-tab:focus-visible, .pp-todo:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pj-note, .pj-empty { margin: 0; font-size: 13px; color: var(--muted-foreground); }
@@ -18,7 +18,7 @@
 .pj-table thead th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; } .pj-table tbody th { font-weight: 400; }
 .pj-table .pj-num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pj-table tr[aria-current="true"] { background: var(--muted); }
-.pj-open { display: grid; grid-template-columns: 16px minmax(0, 1fr); grid-template-areas: "i n" ". p"; gap: 0 8px; min-block-size: 24px; min-inline-size: 0; }
+.pj-open { display: grid; grid-template-columns: 16px minmax(0, 1fr); grid-template-areas: "i n" ". p"; align-content: center; gap: 0 8px; min-block-size: 44px; min-inline-size: 0; }
 .pj-open:hover .pj-name, a.pj-t:hover { text-decoration: underline; text-underline-offset: 4px; }
 .pj-ic { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
 /* Scoped: .pj-row puts the same .pj-ic first in a four-column grid with no areas, where grid-area: i adds an implicit track and squeezes the title into 16px. */
@@ -37,22 +37,22 @@
 .pj-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding-block: 8px; border-block-end: 1px solid var(--border); font-size: 13px; }
 .pj-row-todo { grid-template-columns: minmax(0, 1fr) auto auto; } .pj-row:last-child { border-block-end: 0; }
 .pj-main { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
-.pj-t { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } a.pj-t { display: block; min-block-size: 24px; line-height: 24px; }
+.pj-t { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } a.pj-t { display: block; min-block-size: 44px; line-height: 44px; }
 .pj-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; }
 .pj-v { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pj-row[data-need="wait"] .pj-v { color: var(--foreground); font-weight: 600; } .pj-row[data-need="stop"] .pj-v { color: var(--destructive); font-weight: 600; }
 /* A project name has no break points (one long folder name), so the ask link must break anywhere or it widens the page at 412px. */
 [data-block="proj-ask"] .sd-ask-t a { overflow-wrap: anywhere; min-inline-size: 0; }
 .pp-lists-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; font-size: 13px; }
-.pp-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.pp-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .pp-link svg, .pp-todo-due svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
-.pp-tablist { display: flex; flex-wrap: wrap; gap: 4px; border-block-end: 1px solid var(--border); }
-.pp-tab { min-block-size: 32px; padding-inline: 8px; font-size: 13px; border-block-end: 2px solid transparent; transition: background-color 150ms ease-out; }
+.pp-tablist { display: flex; flex-wrap: wrap; gap: 8px; border-block-end: 1px solid var(--border); }
+.pp-tab { min-block-size: 44px; min-inline-size: 44px; padding-inline: 8px; font-size: 13px; border-block-end: 2px solid transparent; transition: background-color 150ms ease-out; }
 .pp-tab:hover, a.pp-todo:hover { background: color-mix(in oklch, var(--muted) 60%, transparent); } .pp-tab:active, a.pp-todo:active { background: var(--muted); }
 .pp-tab[aria-selected="true"] { border-block-end-color: var(--foreground); font-weight: 600; }
 .pp-tab-n, .pp-todo-id, .pp-todo-gap, .pp-todo-due { color: var(--sd-muted-ink); } .pp-tab-due { margin-inline-start: 4px; font-size: 12px; font-weight: 600; }
 .pp-scroll { max-block-size: calc(100dvh - 24rem); overflow-y: auto; overscroll-behavior: contain; }
-.pp-todos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pp-todos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pp-todo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "g s"; gap: 4px 16px; padding: 8px; border-block-end: 1px solid var(--border); transition: background-color 150ms ease-out; }
 .pp-todo-title { grid-area: t; font-weight: 500; overflow-wrap: anywhere; }
 .pp-todo-id { grid-area: i; justify-self: end; text-align: end; } .pp-todo-gap { grid-area: g; font-size: 13px; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -61,7 +61,7 @@
 .pp-panel { max-block-size: calc(100dvh - 20rem); overflow-y: auto; overscroll-behavior: contain; min-inline-size: 0; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; }
 .pp-panel-in { display: flex; flex-direction: column; gap: 24px; padding: 24px 24px 0; } .pp-panel-head, .pp-body { display: flex; flex-direction: column; gap: 8px; }
 .pp-panel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; }
-.pp-panel-nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .pp-panel-pos { margin-inline-end: 8px; white-space: nowrap; }
+.pp-panel-nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pp-panel-pos { margin-inline-end: 8px; white-space: nowrap; }
 .pp-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
 .pp-panel-title { flex: 1 1 20rem; min-inline-size: 0; margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; max-inline-size: 60ch; }
 .pp-panel-title:focus { outline: none; } .pp-panel-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
@@ -74,8 +74,11 @@
 .pp-body-text { display: flex; flex-direction: column; gap: 16px; } .pp-panel-foot { padding-block: 16px 24px; border-block-start: 1px solid var(--border); }
 .pp-file { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; } .pp-file > div { display: flex; gap: 8px; min-inline-size: 0; }
 .pp-file dt { inline-size: 2.5rem; flex-shrink: 0; } .pp-file dd { margin: 0; min-inline-size: 0; }
-/* The page controls are plain elements, not buttonVariants (which carries pointer-coarse:h-11), so their 44px is set here. */
+/* The page controls are plain elements, not buttonVariants (which carries pointer-coarse:h-11), so their 44px is set here.
+   station-ui-8: render shoots with a fine pointer, so the rules above give 44px to every pointer; this coarse rule stays for the align-items it adds. */
 @media (pointer: coarse) { .pj-period button, .pj-open, a.pj-t, .pp-tab, .pp-link, a.pp-todo { min-block-size: 44px; align-items: center; } }
+/* station-ui-8: Button size="sm" is h-8 (ui/button.tsx:26) — 回答 in Projects.tsx, 上一條／下一條／關閉面板 in TodoPanel.tsx. Unlayered, this beats the Tailwind utility. */
+.pj-page [data-slot="button"] { min-block-size: 44px; min-inline-size: 44px; }
 /* 412px: the 5-column table does not fit, so each project becomes a card — name first, then labelled values. */
 @media (max-width: 520px) {
   .pj-table, .pj-table tbody, .pj-table tr, .pj-table th, .pj-table td { display: block; }
