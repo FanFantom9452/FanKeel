@@ -37,8 +37,10 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 
 // docs/90-agent/plans/2026-11-19-dispatch-measures-design.md §4: the subagent
 // types that run on the main session's model when the call names none — opus,
-// in a session on opus. `fork` ignores `model` and every agent file pins its
-// own, so only these are asked. Read after `baseAgent`; '' is a missing type.
+// in a session on opus. `fork` ignores `model` and fankeel's agent files pin
+// their own. The built-ins `Plan` and `Explore` have no agent file and inherit
+// too (lib/title.js readAgent); they pass by the spec's choice, so only these
+// are asked. Read after `baseAgent`; '' is a missing type.
 const MODEL_LESS = new Set(['', 'general-purpose', 'claude']);
 
 // gate-27: a stage's handoff file (`<stage>[-<lap>][-g<N>].md` in this session's
@@ -340,17 +342,22 @@ function main(raw) {
     }
 
     // A fourth matcher, `Agent|Task` — both names, because which one the host
-    // sends for the subagent tool was not verified when this was added. A
-    // `fankeel-brain` dispatched for a stage `stage.agents` does not name has no
-    // gate hooks/gate.js will substitute, so the user would be asked the
-    // controller's placeholder (2026-09-23, design). Denied before it starts.
-    // A profile that cannot be read lets the dispatch through, as above.
+    // sends for the subagent tool was not verified when this was added. It
+    // denies two dispatches before they start. A model-less MODEL_LESS one
+    // while a task is in progress (design §4). And a `fankeel-brain` dispatched
+    // for a stage `stage.agents` does not name: it has no gate hooks/gate.js
+    // will substitute, so the user would be asked the controller's placeholder
+    // (2026-09-23, design). A profile that cannot be read lets that one through.
     if (payload.tool_name === 'Agent' || payload.tool_name === 'Task') {
         const type = baseAgent((payload.tool_input && payload.tool_input.subagent_type) || '');
-        // Design §4: only reached with an active task (the `mine.active` return
-        // above). Denied, never rewritten: auto mode denies a call whose input a
-        // hook rewrote (hooks/title.js:22), so a rewrite would not take there.
-        if (MODEL_LESS.has(type) && typeof (payload.tool_input || {}).model !== 'string') {
+        // The `mine.active` return above is not enough: /fankeel-ask and
+        // /fankeel init write an active placeholder with no task (hooks/inject.js).
+        // '' and 'inherit' name no model, as lib/title.js prefixFor reads them.
+        // Denied, never rewritten: auto mode denies a call whose input a hook
+        // rewrote (hooks/title.js:22), so a rewrite would not take there.
+        const model = (payload.tool_input || {}).model;
+        const named = typeof model === 'string' && model !== '' && model !== 'inherit';
+        if (MODEL_LESS.has(type) && typeof mine.task === 'string' && mine.task && !named) {
             refuse(modelReason(root, mine));
             return;
         }

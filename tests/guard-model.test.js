@@ -17,12 +17,12 @@ const HOOK = path.join(__dirname, '..', 'hooks', 'guard.js');
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000f7';
 const STARTED = '2026-11-19T07:10:43.000Z';
 
-function project({ task = true, active = true, floor = null } = {}) {
+function project({ task = true, active = true, floor = null, entry = {} } = {}) {
     const root = tmp('fankeel-guard-model-');
     fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
     if (task) {
         fs.writeFileSync(path.join(root, '.fankeel', 'sessions', SID + '.json'), JSON.stringify({
-            task: 'x', claims: [], stage: 'build', active, started: STARTED, updated: STARTED,
+            task: 'x', claims: [], stage: 'build', active, started: STARTED, updated: STARTED, ...entry,
         }));
     }
     if (floor) fs.writeFileSync(path.join(root, '.fankeel', 'profile.json'), JSON.stringify({ 'dispatch.floor': floor }));
@@ -51,6 +51,18 @@ test('during a task, a model-less general-purpose, claude or untyped dispatch is
         assert.equal(h.permissionDecisionReason, reasonFor('sonnet'), JSON.stringify(input));
         assert.equal(h.updatedInput, undefined, 'denied, never rewritten');
     }
+});
+
+test('an empty or inherit model is no model: denied mid-task', () => {
+    for (const model of ['', 'inherit']) {
+        const h = dispatch(project(), { subagent_type: 'general-purpose', model });
+        assert.ok(h, model);
+        assert.equal(h.permissionDecision, 'deny', model);
+    }
+});
+
+test('an active placeholder with no task (/fankeel-ask, /fankeel init) lets a model-less dispatch through', () => {
+    assert.equal(dispatch(project({ entry: { task: '', stage: 'ask', class: 'ask' } }), { subagent_type: 'general-purpose' }), null);
 });
 
 test('the Task tool name and a dispatch from inside a subagent are denied the same way', () => {

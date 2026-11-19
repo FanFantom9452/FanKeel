@@ -123,6 +123,15 @@ test('adopt derives a tier for a source written before measure existed', () => {
   assert.deepEqual(entry(dir).measure, { tier: 'bounded', tierFrom: 'route' });
 });
 
+test('adopt counts a source class that matches its route as said, for a source written before measure existed', () => {
+  const dir = root();
+  start(dir, ['--class', 'bounded'], B);
+  assert.ok(registry.update(dir, B, (d) => { delete d.measure; delete d.floor; }));
+  const r = run(dir, ['adopt', B, '--session', A]);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(entry(dir).measure, { tier: 'bounded', tierFrom: 'class' });
+});
+
 test('task "next" replaces the measure: the todo is gone, so the tier is from the route, and no planTasks', () => {
   const dir = root();
   start(dir, ['--route', 'build,land', '--todo', 'a-1']);

@@ -1676,9 +1676,11 @@ function cmdAdopt(root, opts) {
         // session sideways.
         class: classForRoute(adoptedRoute) || undefined,
         // §1: the source's measure crosses over whole, planTasks with it; a
-        // source written before measure existed gets one derived here.
+        // source written before measure existed gets one derived here. A class
+        // still matching the route counts as said, as start counts class.default.
         measure: plainMap(source.measure).tier ? Object.assign({}, source.measure)
-            : tierFor({ cls: source.floor, todo: registry.todosOf(source), route: adoptedRoute }),
+            : tierFor({ cls: source.floor || (classForRoute(adoptedRoute) === source.class ? source.class : null),
+                todo: registry.todosOf(source), route: adoptedRoute }),
         stage: source.stage || 'survey',
         // This session's, not the source's. The task moves between sessions and
         // the directory belongs to the session — the one giving it up may
