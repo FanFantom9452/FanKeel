@@ -322,7 +322,7 @@ pair (join-pair) went the other way, cheaper and faster for dispatch, and
 Six things that fail silently when missed: several dispatches must be in **one
 response** to run concurrently; the **model must be passed explicitly**, since an
 omitted one inherits the parent's, unless the `subagent_type` is an agent file
-that pins its own — inside a Workflow script too, where every
+that pins its own (while a fankeel task runs, `hooks/guard.js` denies a general-purpose, `claude` or untyped one sent without it, so mid-task this one is no longer silent) — inside a Workflow script too, where every
 `agent` call carries `model` and the floor the brief names (`dispatch.floor`, `opus` at least if architectural) is the floor,
 and the authoring
 reference's omit-and-inherit is the host's default, not this plugin's — and

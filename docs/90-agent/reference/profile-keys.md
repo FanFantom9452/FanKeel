@@ -15,13 +15,13 @@ source_of_truth: lib/profile.js
 | key | 讀它的檔:行 | 影響的規則、hook 或注入文字 | 判決 |
 |---|---|---|---|
 | `land.integration` | `lib/guard.js:1032`、`lib/stages.js:678` | 交棒後 land 放行 `land.js merge`、`git merge main` 與自己的 `land.js clean`（`landAllows`）；land 規則的整合句 | 一致（`tests/guard-preanswer.test.js:279` 證明） |
-| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2026` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
+| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2081` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
-| `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:733` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
-| `class.default` | `scripts/task.js:1342` | `task.js start` 沒給類別時用的類別 | 一致 |
+| `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:752` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
+| `class.default` | `scripts/task.js:656` | `task.js start` 沒給類別時用的類別 | 一致 |
 | `guard` | `scripts/task.js:700`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
-| `dispatch.floor` | `lib/stages.js:293` | plan 規則的 Dispatch 下限 | 一致 |
+| `dispatch.floor` | `lib/stages.js:293`、`hooks/guard.js` `modelReason` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
 | `dispatch.workflow` | `lib/render.js:686`、`lib/render.js:1007` | 站 agent 與判官的 brief 改寫 Workflow 扇出 | 一致：只影響注入文字，沒有 hook 該讀它 |
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
@@ -77,4 +77,4 @@ source_of_truth: lib/profile.js
 
 依據是 TODO quota-4 在 2026-11-17 的量測（`.fankeel/sessions` 的 spend，plan 52 筆、audit 23 筆、survey 78 筆，美元用 `fankeel-dist/lib/prices.js` 的 `costOf`）：plan 站中位總花費 $6.26，門檻同比例調整後是 ≤ $2.70，沒過；plan 主對話花費 $0.73（≤ $0.69）、回合 15（≤ 11）也沒過；audit 總花費 $0.58（≤ $0.83）、回合 6（≤ 7）過。plan 站總花費超過門檻，依 quota-4 的驗收規則退回。使用者在 2026-11-17 的 survey gate 選了退回。
 
-改完之後 plan、audit 兩站在主對話跑，`hooks/guard.js:338` 會擋這兩站的 fankeel-brain。確認方式：`node scripts/task.js profile show` 的 `stage.agents` 那行印 `survey,build,verify`，來源是 `project`。
+改完之後 plan、audit 兩站在主對話跑，`hooks/guard.js:369` 會擋這兩站的 fankeel-brain。確認方式：`node scripts/task.js profile show` 的 `stage.agents` 那行印 `survey,build,verify`，來源是 `project`。
