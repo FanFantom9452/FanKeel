@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Copy, FileDiff, FolderOpen, ListTodo, PanelRight, X } from 'lucide-react';
 import { clockText, costByStage, detailOf, detailUrl, dollars, stageAt, took, type Detail } from '@/lib/detail';
-import { getText } from '@/lib/fetch';
-import { fetchDiff, fetchTree } from '@/lib/files';
+import { getText, type Got } from '@/lib/fetch';
+import { fetchDiff, fetchTree, type Hunk, type TreeEntry } from '@/lib/files';
 import { PanelMenu, usePanel, useLayoutSync, type Place, type Side } from '@/lib/layout';
 import { dayOf, usd } from '@/lib/model.js';
 import type { Session } from '@/lib/model.js';
@@ -20,8 +20,8 @@ import './Work.css';
 
 import '@/components/Session';
 
-type Entry = { path: string; kind: 'file' | 'dir'; status: 'M' | 'A' | 'D' | 'R' | null; add: number | null; del: number | null; claimedBy: string | null };
-export type Hunk = { oldStart: number; newStart: number; lines: string[] };
+/** 讀到的清單；字串是讀不到的原因（whyOf），null 是還在讀。 */
+type Files = TreeEntry[] | string | null;
 export type DiffRow = { kind: 'ctx' | 'add' | 'del'; old: number | null; new: number | null; text: string };
 export type HistRow = { stage: string; took: string | null; answer: string | null; usd: string | null };
 type TodoList = { pkey: string; folder: string | null; open: TodoEntry[] };
@@ -33,6 +33,13 @@ const MARK: Record<DiffRow['kind'], string> = { ctx: ' ', add: '+', del: '−' }
 const Delta = ({ add, del }: { add: number | null; del: number | null }) => <span className="num"><span className="wk-add">+{add ?? 0}</span> <span className="wk-del">−{del ?? 0}</span></span>;
 const base = (p: string) => p.split('/').pop() || p;
 const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
+const countOf = (f: Files) => (Array.isArray(f) ? f.length : f === null ? '…' : '—');
+/** fetch.ts 的 why 換成人話：network、not json、HTTP n 是它自己的字；其他是 station 回應的第一行，接在狀態碼後面。 */
+function whyOf(g: Extract<Got<unknown>, { ok: false }>): string {
+  if (g.why === 'network') return '連不上 station serve';
+  if (g.why === 'not json') return 'station 回的不是 JSON';
+  return 'station 回了 ' + g.status + (/^HTTP \d+$/.test(g.why) ? '' : '：' + g.why);
+}
 /** 在 hrefOf 的結果後面接 query：set 裡 null 是拿掉。 */
 function withQuery(href: string, q: URLSearchParams, set: Record<string, string | null>): string {
   const next = new URLSearchParams(q);
@@ -77,26 +84,29 @@ function todosOf(data: StationData | null): TodoList[] {
 }
 
 // 抽屜讀到的改動檔，diff 分頁拿來切上一個、下一個；以 session id 為鍵。
-const changed = new Map<string, Entry[]>();
-function useChanged(s: Sess | null): Entry[] | null {
-  const [files, setFiles] = useState<Entry[] | null>(null);
+const changed = new Map<string, TreeEntry[]>();
+function useChanged(s: Sess | null): Files {
+  const [files, setFiles] = useState<Files>(null);
   useEffect(() => {
     if (!s?.pkey) return void setFiles(null);
     let alive = true;
     setFiles(changed.get(s.id) ?? null);
     void fetchTree({ project: s.pkey, mode: 'changes', scope: 'session:' + s.id }).then((g) => {
-      const list = alive && g.ok ? (g.data.entries as Entry[]).filter((e) => e.kind === 'file') : null;
-      if (list) { changed.set(s.id, list); setFiles(list); }
+      if (!alive) return;
+      if (!g.ok) return setFiles(whyOf(g));
+      const list = g.data.entries.filter((e) => e.kind === 'file');
+      changed.set(s.id, list); setFiles(list);
     });
     return () => { alive = false; };
   }, [s?.id, s?.pkey, String(s?.updated ?? '')]);
   return files;
 }
-function useDetail(id: string, updated: unknown): Detail | null {
-  const [d, setD] = useState<Detail | null>(null);
+/** 字串是讀不到的原因。 */
+function useDetail(id: string, updated: unknown): Detail | string | null {
+  const [d, setD] = useState<Detail | string | null>(null);
   useEffect(() => {
     let alive = true; setD(null);
-    void getText(detailUrl(id)).then((r) => { if (alive && r.ok) setD(detailOf(r.data, id)); });
+    void getText(detailUrl(id)).then((r) => { if (alive) setD(r.ok ? detailOf(r.data, id) ?? 'station 回的內容讀不懂' : whyOf(r)); });
     return () => { alive = false; };
   }, [id, String(updated ?? '')]);
   return d;
@@ -159,16 +169,16 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
   );
 }
 
-function Changes({ s, p, files }: { s: Sess; p: PageProps; files: Entry[] | null }) {
+function Changes({ s, p, files }: { s: Sess; p: PageProps; files: Files }) {
   const cur = p.route.query.get('path');
   return (
     <div data-block="d-changes" className="wk-changes">
       <header className="wk-ph">
-        <span className="wk-ph-t">改的檔 <span className="num">{files?.length ?? '…'}</span></span>
+        <span className="wk-ph-t">改的檔 <span className="num">{countOf(files)}</span></span>
         <a className="wk-link" href={withQuery(hrefOf('files'), new URLSearchParams(), { project: s.pkey ?? null, scope: 'session:' + s.id, mode: 'diff' })}><FolderOpen aria-hidden="true" />到檔案頁</a>
         <PanelMenu id="changes" label="改的檔" />
       </header>
-      {files === null ? <p className="wk-empty">讀取中…</p> : !files.length ? <p className="wk-empty">這個 session 還沒有改到檔案。</p> : (
+      {files === null ? <p className="wk-empty">讀取中…</p> : typeof files === 'string' ? <p className="wk-empty">讀不到改的檔：{files}</p> : !files.length ? <p className="wk-empty">這個 session 還沒有改到檔案。</p> : (
         <ul className="wk-files">{files.map((f) => (
           <li key={f.path} aria-current={f.path === cur || undefined}><a data-action="open-diff" href={withQuery(hrefOf('work', s.id, 'diff'), p.route.query, { path: f.path })} title={f.claimedBy ? f.claimedBy + ' 也在改這個檔' : f.path}>
             <span className="wk-dir">{dirOf(f.path)}</span>{base(f.path)}</a><Delta add={f.add} del={f.del} /></li>))}</ul>
@@ -186,7 +196,7 @@ function DiffPane({ s, p }: { s: Sess; p: PageProps }) {
     let alive = true;
     setHunks(null); setWhy('');
     void fetchDiff({ project: s.pkey, path, scope: 'session:' + s.id }).then((g) => {
-      if (alive) { if (g.ok) setHunks(g.data.hunks as Hunk[]); else setWhy(g.why); }
+      if (alive) { if (g.ok) setHunks(g.data.hunks); else setWhy(whyOf(g)); }
     });
     return () => { alive = false; };
   }, [s.id, s.pkey, path]);
@@ -204,7 +214,7 @@ function DiffPane({ s, p }: { s: Sess; p: PageProps }) {
           <button type="button" aria-label="下一個檔" disabled={i >= files.length - 1} onClick={() => step(1)}><ChevronDown aria-hidden="true" /></button></span>}
         <a className="wk-link" href={withQuery(hrefOf('files'), new URLSearchParams(), { project: s.pkey ?? null, path })}>在檔案頁看全文</a>
       </header>
-      {hunks === null ? <p className="wk-empty">{why ? '讀不到 diff：' + why : '讀取中…'}</p> : (
+      {hunks === null ? <p className="wk-empty">{why ? '讀不到 diff：' + why : '讀取中…'}</p> : !hunks.length ? <p className="wk-empty">沒有可顯示的差異（二進位檔或已經一樣）</p> : (
         <div className="wk-dbody">{hunks.map((h, k) => (
           <table key={k} className="wk-hunk"><tbody><tr className="wk-d-head"><td colSpan={3}>@@ −{h.oldStart} +{h.newStart} @@</td></tr>
             {diffRows(h).map((r, j) => <tr key={j} className={ROW[r.kind]}><td className="num">{r.old ?? ''}</td><td className="num">{r.new ?? ''}</td><td><pre>{MARK[r.kind]}{r.text}</pre></td></tr>)}
@@ -218,16 +228,20 @@ registerWorkTab({ key: 'diff', icon: FileDiff, label: 'diff', render: (s, p) => 
 function Bar({ pct, label, fact }: { pct: number | null; label: string; fact: string }) {
   return <span className="wk-mini" data-fact={fact}>{label} <span className="wk-mini-bar"><span style={{ width: (pct ?? 0) + '%' }} /></span> <span className="num">{pct === null ? '—' : pct + '%'}</span></span>;
 }
-function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all: Sess[]; files: Entry[] | null; openFiles(): void }) {
+function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all: Sess[]; files: Files; openFiles(): void }) {
   const d = useDetail(s.id, s.updated);
   const [said, setSaid] = useState('');
   const route = s.route ?? [];
   const at = s.stage ? route.indexOf(s.stage) : -1;
   const need = needOf(s);
-  const add = (files ?? []).reduce((n, f) => n + (f.add ?? 0), 0), del = (files ?? []).reduce((n, f) => n + (f.del ?? 0), 0);
+  const list = Array.isArray(files) ? files : [];
+  const add = list.reduce((n, f) => n + (f.add ?? 0), 0), del = list.reduce((n, f) => n + (f.del ?? 0), 0);
   const resume = 'claude --resume ' + s.id;
-  const copy = () => void navigator.clipboard?.writeText(resume).then(() => setSaid('已複製：' + resume), () => setSaid('瀏覽器擋下剪貼簿：' + resume));
-  const rows = d ? historyOf(d, p.now) : [];
+  // 走 http 的區網、手機網址不是安全來源，navigator.clipboard 不存在。
+  const copy = () => navigator.clipboard
+    ? void navigator.clipboard.writeText(resume).then(() => setSaid('已複製：' + resume), () => setSaid('瀏覽器擋下剪貼簿，請手動複製：' + resume))
+    : setSaid('這個網址不能用剪貼簿，請手動複製：' + resume);
+  const rows = d && typeof d !== 'string' ? historyOf(d, p.now) : [];
   return (
     <article data-block="task-card" className="wk-card">
       <header data-block="card-head" className="wk-card-head">
@@ -236,7 +250,7 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
           {route.map((r, i) => <span key={r + i} className="wk-dot" data-at={i < at ? 'done' : i === at ? 'now' : undefined} />)}
           <span className="wk-stage">{s.stage}</span>
         </span>
-        <button type="button" className="wk-desk" title={'複製 ' + resume + '，在 Desktop 或終端機接著這段對話'} onClick={copy}><Copy aria-hidden="true" />在 Desktop 開對話</button>
+        <button type="button" className="wk-desk" title={'複製 ' + resume + '，在 Desktop 或終端機接著這段對話'} onClick={copy}><Copy aria-hidden="true" />複製接續指令</button>
         <span role="status" aria-live="polite" className="wk-said">{said}</span>
       </header>
       <div data-block="card-wait" className="wk-wait" data-need={need}>
@@ -247,13 +261,13 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
         <div><dt>經過</dt><dd className="num">{took(p.now - startOf(s)) ?? '—'}</dd></div>
         <div data-fact="usd"><dt>這個任務花了</dt><dd className="num">{usd(costOf(s)) ?? '—'}</dd>
           <dd className="wk-shares"><Bar pct={shareOf(all, s, lastDays(p.now, 1))} label="今天" fact="today" /><Bar pct={shareOf(all, s, lastDays(p.now, 7))} label="本週" fact="week" /></dd></div>
-        <div data-fact="files"><dt>改的檔</dt><dd><button type="button" className="wk-link num" onClick={openFiles}>{files?.length ?? '…'}</button> <Delta add={add} del={del} /></dd></div>
+        <div data-fact="files"><dt>改的檔</dt><dd><button type="button" className="wk-link num" onClick={openFiles}>{countOf(files)}</button> <Delta add={add} del={del} /></dd></div>
       </dl>
       <table data-block="card-history" className="wk-hist">
         <caption>關卡紀錄</caption>
         <thead><tr><th>站</th><th>耗時</th><th>關卡回答</th><th>花費</th></tr></thead>
         <tbody>{rows.length ? rows.map((r, i) => <tr key={i}><td>{r.stage}</td><td className="num">{r.took ?? '—'}</td><td dir="auto">{r.answer ?? '—'}</td><td className="num">{r.usd ?? '—'}</td></tr>)
-          : <tr><td colSpan={4} className="wk-empty">{d ? '還沒有走過任何一站。' : '讀取中…'}</td></tr>}</tbody>
+          : <tr><td colSpan={4} className="wk-empty">{typeof d === 'string' ? '讀不到關卡紀錄：' + d : d ? '還沒有走過任何一站。' : '讀取中…'}</td></tr>}</tbody>
       </table>
     </article>
   );
@@ -288,7 +302,8 @@ export function Work(p: PageProps) {
     body = <TodoPanel id={todoId} entry={open[ti] ?? null} folder={todos.find((t) => t.open.includes(open[ti]))?.folder ?? null} closeHref={withQuery(hrefOf('work', sel?.id, p.route.tab), q, { todo: null })}
       index={ti + 1} count={open.length} onStep={(d) => open[ti + d]?.id && p.go(withQuery(hrefOf('work', sel?.id, p.route.tab), q, { todo: open[ti + d].id }))} />;
   } else if (!sel) {
-    body = <p className="wk-empty">{p.data ? '還沒有 session。在任一個專案資料夾開 Claude Code 跑 /fankeel，就會出現在這裡。' : '讀取中…'}</p>;
+    body = <p className="wk-empty">{!p.data ? '讀取中…' : p.route.id ? '找不到這個 session（連結可能過期了）。' + (all.length ? '從左邊的 Sessions 列表挑一個。' : '')
+      : '還沒有 session。在任一個專案資料夾開 Claude Code 跑 /fankeel，就會出現在這裡。'}</p>;
   } else if (tab === 'card') {
     body = <TaskCard s={sel} p={p} all={all} files={files} openFiles={openFiles} />;
   } else {

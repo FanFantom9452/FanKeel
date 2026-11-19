@@ -98,6 +98,52 @@ describe('Work', () => {
     fireEvent.click(screen.getByRole('button', { name: '打開改的檔面板' }));
     expect(container.querySelector('[data-panel="changes"]')).toBeTruthy();
   });
+
+  it('says why the changed files could not be read, in the drawer and on the card', async () => {
+    vi.mocked(fetchTree).mockResolvedValue({ ok: false, status: 0, why: 'network' });
+    const { container } = render(<Work {...props({ id: 'aaaa1111' })} />);
+    await waitFor(() => expect(container.querySelector('[data-block="d-changes"]')?.textContent).toContain('讀不到改的檔：連不上 station serve'));
+    expect(container.querySelector('[data-fact="files"] button')?.textContent).toBe('—');
+  });
+
+  it('says why the history could not be read instead of loading forever', async () => {
+    const { container } = render(<Work {...props({ id: 'aaaa1111' })} />);
+    await waitFor(() => expect(container.querySelector('[data-block="card-history"]')?.textContent).toContain('讀不到關卡紀錄：station 回了 404：x'));
+  });
+
+  it('copies the resume command, and shows it to copy by hand when there is no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    render(<Work {...props({ id: 'aaaa1111' })} />);
+    fireEvent.click(screen.getByRole('button', { name: '複製接續指令' }));
+    expect(screen.getByRole('status').textContent).toBe('這個網址不能用剪貼簿，請手動複製：claude --resume aaaa1111');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: '複製接續指令' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('已複製：claude --resume aaaa1111'));
+    expect(writeText).toHaveBeenCalledWith('claude --resume aaaa1111');
+  });
+
+  it('says there is nothing to show when the diff has no hunks', async () => {
+    vi.mocked(fetchDiff).mockResolvedValue({ ok: true, data: { path: 'hooks/pane.ts', hunks: [] } });
+    render(<Work {...props({ id: 'aaaa1111', tab: 'diff', q: 'path=hooks%2Fpane.ts' })} />);
+    expect(await screen.findByText('沒有可顯示的差異（二進位檔或已經一樣）')).toBeTruthy();
+  });
+
+  it('puts a failed diff read in words, not the raw reason', async () => {
+    vi.mocked(fetchDiff).mockResolvedValue({ ok: false, status: 404, why: 'HTTP 404' });
+    const { unmount } = render(<Work {...props({ id: 'aaaa1111', tab: 'diff', q: 'path=hooks%2Fpane.ts' })} />);
+    expect(await screen.findByText('讀不到 diff：station 回了 404')).toBeTruthy();
+    unmount();
+    vi.mocked(fetchDiff).mockResolvedValue({ ok: false, status: 200, why: 'not json' });
+    render(<Work {...props({ id: 'aaaa1111', tab: 'diff', q: 'path=hooks%2Fpane.ts' })} />);
+    expect(await screen.findByText('讀不到 diff：station 回的不是 JSON')).toBeTruthy();
+  });
+
+  it('says a stale session link is not found while the list still shows the others', () => {
+    const { container } = render(<Work {...props({ id: 'gone0000' })} />);
+    expect(container.querySelector('.wk-pane')?.textContent).toBe('找不到這個 session（連結可能過期了）。從左邊的 Sessions 列表挑一個。');
+    expect(container.querySelectorAll('[data-block="work-list"] [data-row]')).toHaveLength(2);
+  });
 });
 
 describe('pure parts', () => {
