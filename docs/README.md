@@ -1053,6 +1053,12 @@ is corrected by the next one, not by rewriting this.
 | 104 — 前後對照：用什麼統計告訴使用者「裝 fankeel 之前 vs 之後」花多少 | [90-agent/judgements/2026-11-18-before-after-cost-stat.md](90-agent/judgements/2026-11-18-before-after-cost-stat.md) — *judged 2026-11-18, fable 5.2* |
 | 105 — 搜尋範圍：fankeel 要不要、用哪條規則限制 agent 一次開太多檔 | [90-agent/judgements/2026-11-18-search-scope.md](90-agent/judgements/2026-11-18-search-scope.md) — *judged 2026-11-18, fable 5.2* |
 | Brief — 盤點中途收到的四條使用者回饋，各該怎麼改、放進哪裡 | [90-agent/judgements/2026-11-19-patrol-user-feedback.md](90-agent/judgements/2026-11-19-patrol-user-feedback.md) — *judged 2026-11-19, fable 5.2* |
+| 判官 brief — 桌面 station 的資訊架構怎麼整個重排 | [90-agent/judgements/2026-11-19-station-desktop-ia.md](90-agent/judgements/2026-11-19-station-desktop-ia.md) — *judged 2026-11-19, fable 5.2* |
+| 判官 brief — station 的 profile 是「偏好設定」：它管什麼、怎麼存、怎麼改變四頁 | [90-agent/judgements/2026-11-19-station-profile-prefs.md](90-agent/judgements/2026-11-19-station-profile-prefs.md) — *judged 2026-11-19, fable* |
+| 1 — design 階段該不該先問「要不要發散」，再收斂 | [90-agent/judgements/2026-11-19-design-diverge-first.md](90-agent/judgements/2026-11-19-design-diverge-first.md) — *judged 2026-11-19, fable 5.2* |
+| 近 200 個 session 的平行化 × 多模型派工：成效值不值這個價 | [90-agent/judgements/2026-11-19-session-dispatch-efficacy.md](90-agent/judgements/2026-11-19-session-dispatch-efficacy.md) — *judged 2026-11-19, fable 5.2* |
+| 2 — design 的「畫面入口關卡」：使用者要求每次前端工作都強制問 | [90-agent/judgements/2026-11-19-design-entry-gate.md](90-agent/judgements/2026-11-19-design-entry-gate.md) — *judged 2026-11-19, fable 5.2* |
+| 3 — design 畫面關卡的定稿：題目、選項、草圖粗細 | [90-agent/judgements/2026-11-19-design-gate-wording.md](90-agent/judgements/2026-11-19-design-gate-wording.md) — *judged 2026-11-19, fable 5.2* |
 
 ## The five scanners
 
