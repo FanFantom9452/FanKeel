@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-13
-source_of_truth: lib/registry.js, lib/station.js, lib/render.js, lib/context.js, lib/dirty.js, lib/live.js, lib/usage.js, lib/profile.js, lib/spend.js, scripts/task.js, scripts/spend.js, hooks/touch.js, hooks/inject.js, hooks/carry.js, hooks/gate.js, hooks/resume.js, hooks/leave.js, hooks/stop.js, lib/hookusage.js
+last_verified: 2026-11-19
+source_of_truth: lib/registry.js, lib/station.js, lib/render.js, lib/context.js, lib/dirty.js, lib/live.js, lib/usage.js, lib/profile.js, lib/spend.js, lib/gates.js, scripts/task.js, scripts/spend.js, hooks/touch.js, hooks/inject.js, hooks/carry.js, hooks/gate.js, hooks/resume.js, hooks/leave.js, hooks/stop.js, lib/hookusage.js
 ---
 
 # The registry, and what it remembers
@@ -29,7 +29,7 @@ workspace/                     <- Claude Code opened here
 
 | Path | In version control | Written by |
 |---|---|---|
-| `.fankeel/sessions/{session_id}.json` | No — `.fankeel/.gitignore` excludes it | `task.js`; `start` and `adopt` for `version`, the plugin's own `package.json` version at the moment either ran — `task` (the rename) leaves it, and an entry written before this field existed reads as unknown rather than being backfilled; `start` for `guard`, read from the effective profile whenever it is not the builtin default `ask` — a `guard` set later by hand overwrites it the same way any other write does; `start` for `floor`, the class said on its own command line and only then — `adopt` copies it, `task` (the rename) leaves it, and `task.js route` refuses a route that drops a stage of that class's route; `start` for `profile`, a snapshot of every other `lib/profile.js` `KEYS` value whose source is not `builtin`, taken the same way and keyed by profile key — absent entirely when every other key is still at its builtin default; `task.js stage`, `task.js start` and `task.js task` for `clock` and `moves`, stamped at the command that made the change; `inject.js` / `resume.js` for `updated`, and for `clock` and `moves` where no command preceded them — an answered gate alone, now that a rename stamps its own opening entry rather than leaving one for the next sighting; `inject.js` for `burn`; `start` for `worktree` (`{ path, branch }`) when the profile's `worktree` is `true` — `adopt` copies it; `task.js intends` for `intends`, replaced whole on each call and capped at sixty; `touch.js` for `claims`, and `task.js release` for taking named paths off another session's `claims`; `inject.js` for `seen`, what git saw written since `started`; `gate.js` and `resume.js` for `gateAt` and `waited`; `resume.js` for `leavingAt` (`setLeaving` in `lib/registry.js`, when the user answered the gate's `離開` question 要離開 and the work goes on) and `gate.js` for `awayAt` (`setAway`, when it holds the next question back from that user), both cleared by `inject.js` on the user's next prompt, never on a task notification (`clearAway`), `awayAt` read by `hooks/compact.ts`; `brief.js` for `inflight`, which `gate.js` deletes whole and `scripts/await.js` deletes one mark at a time, and which `lib/render.js` reads through `liveMarks` in `lib/handoff.js`, leaving out a build group mark whose group handoff landed after it; `leave.js` for `ended`, `model`, `usage`, `spend` and `gates`, once, at `SessionEnd`; `stop.js` for `usage` alone, once per turn, only while the transcript path it was told has no file (`lib/hookusage.js`: `source: 'hook'`, the last fifty request ids in `ids`) — `leave.js` replaces it whole when a transcript is there; `task.js preanswer` for `preanswer` (`{answers, stops, at}`, `setPreanswer` in `lib/registry.js`) and `hooks/gate.js` for `preanswered` (`{stage: {label, at}}`, `markPreanswered`), `task` (the rename) clearing both and `down` clearing `preanswer` (`docs/03-decisions/2026-11-03-preanswered-gate.md`); `task.js away` and the 離開 question's third answer (`hooks/resume.js`) for `leavingAt` and `preanswer` together (`leave` in `lib/registry.js`); `hooks/guard.js` for `stopped` (`{kind, command, at}`, `setStopped`), cleared with the away marks (`docs/03-decisions/2026-11-05-away-entrance.md`); `scripts/wait.js --for` for `waitingFor` (`{session, why, since, pid}`), written on the waiter's own entry, removed by the same script when the wait ends, and read by `waitersOn` in `lib/registry.js`; `task.js land` for `land`, once per invocation — first seen from the hooks 2026-09-01 (a `gateAt`, in a neighbouring project's registry) and 2026-09-02 (a `waited`, here), both in processes started after the manifest carried `gate.js` |
+| `.fankeel/sessions/{session_id}.json` | No — `.fankeel/.gitignore` excludes it | `task.js`; `start` and `adopt` for `version`, the plugin's own `package.json` version at the moment either ran — `task` (the rename) leaves it, and an entry written before this field existed reads as unknown rather than being backfilled; `start` for `guard`, read from the effective profile whenever it is not the builtin default `ask` — a `guard` set later by hand overwrites it the same way any other write does; `start` for `floor`, the class said on its own command line and only then — `adopt` copies it, `task` (the rename) leaves it, and `task.js route` refuses a route that drops a stage of that class's route; `start` for `profile`, a snapshot of every other `lib/profile.js` `KEYS` value whose source is not `builtin`, taken the same way and keyed by profile key — absent entirely when every other key is still at its builtin default; `task.js stage`, `task.js start` and `task.js task` for `clock` and `moves`, stamped at the command that made the change; `inject.js` / `resume.js` for `updated`, and for `clock` and `moves` where no command preceded them — an answered gate alone, now that a rename stamps its own opening entry rather than leaving one for the next sighting; `inject.js` for `burn`; `start` for `worktree` (`{ path, branch }`) when the profile's `worktree` is `true` — `adopt` copies it; `task.js intends` for `intends`, replaced whole on each call and capped at sixty; `touch.js` for `claims`, and `task.js release` for taking named paths off another session's `claims`; `inject.js` for `seen`, what git saw written since `started`; `gate.js` and `resume.js` for `gateAt` and `waited`; `resume.js` for `leavingAt` (`setLeaving` in `lib/registry.js`, when the user answered the gate's `離開` question 要離開 and the work goes on) and `gate.js` for `awayAt` (`setAway`, when it holds the next question back from that user), both cleared by `inject.js` on the user's next prompt, never on a task notification (`clearAway`), `awayAt` read by `hooks/compact.ts`; `brief.js` for `inflight`, which `gate.js` deletes whole and `scripts/await.js` deletes one mark at a time, and which `lib/render.js` reads through `liveMarks` in `lib/handoff.js`, leaving out a build group mark whose group handoff landed after it; `leave.js` for `ended`, `model`, `usage`, `spend` and `gates`, once, at `SessionEnd`; `stop.js` for `usage` alone, once per turn, only while the transcript path it was told has no file (`lib/hookusage.js`: `source: 'hook'`, the last fifty request ids in `ids`) — `leave.js` replaces it whole when a transcript is there; `task.js preanswer` for `preanswer` (`{answers, stops, at}`, `setPreanswer` in `lib/registry.js`) and `hooks/gate.js` for `preanswered` (`{stage: {label, at}}`, `markPreanswered`), `task` (the rename) clearing both and `down` clearing `preanswer` (`docs/03-decisions/2026-11-03-preanswered-gate.md`); `task.js away` and the 離開 question's third answer (`hooks/resume.js`) for `leavingAt` and `preanswer` together (`leave` in `lib/registry.js`); `hooks/guard.js` for `stopped` (`{kind, command, at}`, `setStopped`), cleared with the away marks (`docs/03-decisions/2026-11-05-away-entrance.md`); `scripts/wait.js --for` for `waitingFor` (`{session, why, since, pid}`), written on the waiter's own entry, removed by the same script when the wait ends, and read by `waitersOn` in `lib/registry.js`; `task.js start`, `task.js route` and `task.js adopt` for `measure.tier` and `measure.tierFrom`, `task.js intends` for `measure.planTasks`, and `task.js land` for `measure.files` and `measure.filesFrom` — **What a task measured** below has the shape; `task.js land` for `land`, once per invocation — first seen from the hooks 2026-09-01 (a `gateAt`, in a neighbouring project's registry) and 2026-09-02 (a `waited`, here), both in processes started after the manifest carried `gate.js` |
 | `.fankeel/sessions/{session_id}.json`, its `stuck` | No — same line covers it | `lib/registry.js:973` `addStuck` writes it: an array of `{at, why, run, by, seen?}`, newest last and the newest fifty kept, on an active entry only — `task.js stuck` with `by: 'model'` (`scripts/task.js:2151`), `hooks/gate.js:428` with `gate`, `hooks/stop.js:121` with `stop` and `hooks/stop-failure.js:28` with `StopFailure`; `lib/registry.js:990` `markStuckSeen` stamps `seen`, which `hooks/inject.js:420` calls on the user's next typed prompt; `scripts/task.js:1260` (`delete d.stuck`) drops it when `task` renames the task. Read by `hooks/inject.js:291` (the first line of the block), the pane (`hooks/pane-status.ts:662` and `hooks/pane-status.ts:685`), the phone (`lib/station.js:484`, then `lib/mobile.js:84`), `lib/queued.js:62` (land's 收工清單, seen or not) and `lib/stop.js:159` |
 | `.fankeel/sessions/{session_id}.json`, its `spokeAt` | No — same line covers it | `hooks/inject.js:419`, `Date.now()` on a typed prompt, after the output is written; read by `lib/stop.js:131` (`spokeAt >= since`, in `inHandover`), since being the later of handoverAt and leavingAt |
 | `.fankeel/sessions/{session_id}.json`, its `nudge` | No — same line covers it | `hooks/stop.js:115` alone (`d.nudge = step.nudge`), `{count, stage, head}` from `lib/stop.js:137` (`nudgeStep`), read back by the same hook at `hooks/stop.js:114` (`nudgeStep(mine.nudge`): the pushes at one stage and one HEAD, reset to zero on the push that writes a `stop` stuck |
@@ -336,7 +336,7 @@ nothing else:
   machine holds, while every session with a transcript can be priced from
   `days`.
 - `gates` — an array of `{ at, stage, header, question, labels, descriptions,
-  picked }`, one entry per `AskUserQuestion` `lib/gates.js` finds in the
+  picked, outcome, reason? }`, one entry per `AskUserQuestion` `lib/gates.js` finds in the
   transcript: `stage` is read off `moves` at that point, `question` is the
   question text itself, capped at `QUESTION_LEN` (200) characters, `labels`
   is every option's text in the order `AskUserQuestion` declared them — each
@@ -362,6 +362,64 @@ nothing else:
   `gateSummary()` reads `labels` back from here instead — that is why they
   are stored: without them the `swapped` card's denominator would quietly
   shrink as transcripts age, with nothing on the page to show it.
+
+  `outcome` and `reason` were added on 2026-11-19 by `gatesFrom`
+  (`lib/gates.js`); entries written before then are not migrated, and
+  `lib/station.js` and `lib/taskcard.js` read only the keys above, so the
+  extra keys change nothing for them. `outcome` is what the answer did:
+  `go` for a `Go to …` or `Wrap up …` label, `back` for `Back to …`, `stay`
+  for `Stay in …`, `other` for any other listed option — pause, hand off,
+  export and review — `typed` when `picked` matches no label, which is the
+  user typing their own answer, and `null` when the question was never
+  answered. A trailing `(Recommended)` or `(建議)` marker, in half- or
+  full-width brackets, is taken off before `picked` is
+  compared with the labels, so `Go to Design (Recommended)` is `go`.
+  `reason` is `picked` verbatim on a `typed` entry and the picked option's
+  description, clipped at `DESCRIPTION_LEN` (200), on a `back` or `stay`
+  one; `go`, `other` and `null` entries carry none. A `back` entry is one whose
+  `picked` equals a `Back to …` label; a typed answer that merely begins
+  `Back to` is `typed`.
+
+# What a task measured
+
+One field, `measure`, written by `scripts/task.js` and read by nothing in
+the plugin yet. It is there so that a later judgement can say whether an
+opus implementer, or an opus mockup, paid for itself — the question
+a session's dispatch efficacy judgement could not answer without it. It adds keys and changes the meaning of none.
+
+```json
+"measure": { "tier": "architectural", "tierFrom": "route",
+             "planTasks": { "docs/90-agent/plans/2026-11-19-dispatch-measures-a-measure.md": 3 },
+             "files": 7, "filesFrom": "merge" }
+```
+
+- `tier` — `spike`, `bounded`, `architectural` or `patrol`, written by
+  `task.js start`, `task.js route` and `task.js adopt` on every task,
+  however it began. `tierFrom` says where it came from:
+  - `class` — a class was said, by `--class` or the profile's
+    `class.default`, and `tier` is that class.
+  - `todo` — no class was said but the task began with `--todo`, as a
+    patrol does; `tier` is `patrol`, a bucket of its own.
+  - `route` — neither; the heaviest stage on the route decides. A `plan`
+    or `audit` stage makes it `architectural`, a `design` stage
+    `bounded`, anything else `spike`.
+- `class` itself is not written from `tier`. `dispatchFor`
+  (`lib/render.js:694`) reads `class` for the implementer's model floor,
+  and `architectural` raises it to opus; a derived tier written there would
+  move every patrol to opus, which is a change of dispatch rather than a
+  measurement. `task.js route` recomputes `tier` when the route changes; a
+  new route that is a class's default route sets `class` as before, and
+  `tierFrom` becomes `class`.
+- `planTasks` — `{ <plan path>: <task count> }`, one key per plan file
+  `task.js intends` reads. Keyed by path, so a plan read twice is counted
+  once; a design file is not counted.
+- `files` — written by `task.js land`. When the land log's merge entry
+  carries both `base` and `sha`, it is the number of lines
+  `git diff --name-only <base> <sha>` prints, and `filesFrom` is `merge`.
+  With no merge entry — work done on the base branch, a `stay` — it is the
+  length of `claims`, and `filesFrom` is `claims`. That one is a lower
+  bound: `claims` stops at sixty (`lib/registry.js:63`) and holds no write
+  made through Bash.
 
 # Reading it from outside
 
@@ -699,11 +757,12 @@ edit to `lib/badge.js` claims `lib/badge.js` and not `lib`. Sixty at most.
 knows whose tree applies. Ask for it only when the root holds more than one, and never
 ask for a file list — there is nothing to declare and nothing to get wrong.
 
-Fifteen more are written without anyone typing them. Five of those —
+Sixteen more are written without anyone typing them. Five of those —
 `ended`, `model`, `usage`, `spend` and `gates` — arrive once, from
 `hooks/leave.js` when the session ends, and
 **What ending records** above has their shape; the ten below
-are the ones every session carries. `route` and `class` come from
+are the ones every session carries, and `measure`, which every task
+carries too, has its shape under **What a task measured** above. `route` and `class` come from
 the class picked at `start`, `configDir` records which config directory this
 session runs under, `host` is `CLAUDE_CODE_HOST_SESSION_ID` when it begins
 `local_` (written next to `configDir` by `hooks/inject.js` and `task.js`
@@ -753,7 +812,7 @@ visits. Sixty at most, oldest dropped. When each part is stamped, why `burn`
 records nothing for a stage that ends in a gate while `clock` does, and what
 measures the wait, are under **What a stage cost** above.
 
-A sixteenth and seventeenth, `gateAt` and `inflight`, are transient and
+A seventeenth and eighteenth, `gateAt` and `inflight`, are transient and
 deliberately not below: `gateAt` exists only between a question going out and
 its answer arriving — a record that lacks it when the answer arrives is what the
 `gate:` line under **While the mode is on** reports — and `inflight` only while a
@@ -771,6 +830,8 @@ stage agent runs.
   "active": true,
   "burn": { "survey": [120000, 342000] },
   "clock": { "survey": [1756659679797, 1756660399797] },
+  "measure": { "tier": "bounded", "tierFrom": "class",
+               "planTasks": { "docs/90-agent/plans/2026-08-21-deviation-ramp.md": 2 } },
   "notes": ["ANSI 256 has no true mid green; the 46→83→120 run is the only clean path"],
   "next": "wire the badge word into TokenBar",
   "guard": "ask",
