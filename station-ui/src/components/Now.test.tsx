@@ -1,7 +1,24 @@
-// station-ui/src/components/Now.test.tsx — 「現在」（spec §2；synthesis.html 的 now-*）：資料函式。
-import { describe, expect, it } from 'vitest';
-import { clashesOf, dayOf, gatesOf, mid, pctLabel, quotaOf, ringsOf, runsOf, shareOf, staleOf, tallyOf } from './Now';
+// station-ui/src/components/Now.test.tsx — 「現在」（spec §2；synthesis.html 的 now-*）：資料函式與畫面。
+import { act, fireEvent, render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { HOLD_MS } from '@/lib/answer.js';
+import { postForm } from '@/lib/fetch';
+import { registerPage } from '@/lib/pages';
+import { hrefOf, parseRoute } from '@/lib/route';
+import Now, { clashesOf, dayOf, gatesOf, mid, pctLabel, quotaOf, ringsOf, runsOf, shareOf, staleOf, tallyOf } from './Now';
 import type { NowSession } from './Now';
+vi.mock('@/lib/fetch', () => ({ postForm: vi.fn() }));
+vi.mock('@/lib/pages', () => ({ registerPage: vi.fn() }));
+vi.mock('sonner', async (importOriginal) => {
+  const real = await importOriginal<typeof import('sonner')>();
+  return { ...real, toast: Object.assign(vi.fn(), { custom: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }) };
+});
+const post = vi.mocked(postForm);
+const T = vi.mocked(toast);
+// Now.tsx registers at import, before any test, and the call log is cleared between tests: read it now.
+const registered = vi.mocked(registerPage).mock.calls.map(([k]) => k);
 const MIN = 60e3;
 const NOW = new Date(2026, 10, 18, 14, 2).getTime();
 const DAY = dayOf(NOW);
@@ -91,4 +108,142 @@ describe('Now — 額度環與今日落地', () => {
   });
   it('dayOf is the local day (lib/detail.js:524): 00:30 and 23:30 local are the same day whatever the time zone', () => {
     expect([dayOf(new Date(2026, 10, 18, 0, 30).getTime()), dayOf(new Date(2026, 10, 18, 23, 30).getTime())]).toEqual(['2026-11-18', '2026-11-18']); });
+});
+type L = { loading: boolean; hasData: boolean; error: null; readAt: number | null };
+const LOAD: L = { loading: false, hasData: true, error: null, readAt: NOW };
+function draw(sessions: NowSession[], extra: Record<string, unknown> = {}, load: L = LOAD) {
+  const props = { data: { sessions, nonce: 'n1', ...extra }, load, now: NOW, route: parseRoute('#/'), go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
+  return { ...render(<Now {...props} />), props };
+}
+const block = (c: HTMLElement, b: string) => c.querySelector(`[data-block="${b}"]`) as HTMLElement;
+const SERIES = { days: ['2026-11-17', '2026-11-18'], landed: [5, 3], usd: [40, 28.2], sessions: [9, 6] };
+const fetchMock = vi.fn();
+describe('Now — 畫面', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    post.mockReset();
+    for (const f of [T, T.custom, T.success, T.error, T.dismiss]) f.mockReset();
+    fetchMock.mockReset().mockResolvedValue({ status: 201, text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('registers itself as the now page', () => {
+    expect(registered).toContain('now');
+  });
+  it('top to bottom: gates, clash, stopped, running, quota rings, landed today', () => {
+    const { container } = draw([
+      S({ id: 'g1', gateAt: NOW - MIN, pending: ASK('q', ['a']) }),
+      S({ id: 'c1', claims: ['x.js'] }), S({ id: 'c2', claims: ['x.js'] }),
+      S({ id: 's1', state: 'stale' }),
+    ], { quota: QUOTA, series: SERIES });
+    const want = ['now-gates', 'now-clash', 'now-stale', 'now-runs', 'now-quota', 'now-landed'];
+    const order = [...container.querySelectorAll('[data-block]')].map((e) => e.getAttribute('data-block')!).filter((b) => want.includes(b));
+    expect(order).toEqual(want);
+  });
+  it('a gate option goes straight from the card: held five seconds with 復原, then POST /answer', async () => {
+    const { container } = draw([S({ id: 'gs1', task: '送出測試', gateAt: NOW - MIN, pending: ASK('要不要進 build？', ['先改', '進 build (Recommended)']) })]);
+    const card = block(container, 'now-gates');
+    const chips = card.querySelectorAll('input[data-action="pick"]');
+    expect([...chips].map((c) => c.parentElement!.textContent)).toEqual(['進 build', '先改']);
+    fireEvent.click(chips[1]);
+    fireEvent.click(card.querySelector('[data-action="send"]')!);
+    expect(T.custom).toHaveBeenCalledTimes(1);
+    expect(block(container, 'now-gates')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    await vi.waitFor(() => expect(T.success).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe('/answer');
+    expect((opts.body as URLSearchParams).get('answers')).toBe(JSON.stringify({ '要不要進 build？': '先改' }));
+    expect(T.success).toHaveBeenCalledWith('「先改」送到了', { description: '送出測試 會接著做' });
+  });
+  it('復原 on the held toast cancels the send and brings the card back', async () => {
+    const { container } = draw([S({ id: 'gu1', gateAt: NOW - MIN, pending: ASK('q', ['a', 'b']) })]);
+    fireEvent.click(block(container, 'now-gates').querySelector('[data-action="send"]')!);
+    const toastEl = render(T.custom.mock.calls[0][0]('t1') as ReactElement);
+    fireEvent.click(toastEl.container.querySelector('[data-action="undo"]')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(block(container, 'now-gates')).not.toBeNull();
+  });
+  it('a gate with more than one question, or multi-select, only expands into 工作 › Gate', () => {
+    const { container } = draw([S({ id: 'gm1', gateAt: NOW - MIN, pending: { questions: [...ASK('a', ['x']).questions, ...ASK('b', ['y']).questions] } })]);
+    const card = block(container, 'now-gates');
+    expect(card.querySelector('[data-action="send"]')).toBeNull();
+    expect([...card.querySelectorAll('[data-action="expand-gate"]')].map((a) => a.getAttribute('href'))).toEqual([hrefOf('work', 'gm1', 'gate'), hrefOf('work', 'gm1', 'gate')]);
+  });
+  it('撞檔 names the file and its holders and links to the first holder in 工作', () => {
+    const { container } = draw([S({ id: 'c1', task: 'A', claims: ['lib/station.js'] }), S({ id: 'c2', task: 'B', claims: ['lib/station.js'] })]);
+    const row = block(container, 'now-clash').querySelector('li')!;
+    expect(row.querySelector('code')!.getAttribute('title')).toBe('lib/station.js');
+    expect(row.textContent).toContain('A、B');
+    expect(row.querySelector('[data-action="open-clash"]')!.getAttribute('href')).toBe(hrefOf('work', 'c1'));
+  });
+  it('清掉 N 個 waits five seconds with 復原, then posts /clear for each and reloads', async () => {
+    post.mockResolvedValue({ ok: true, data: '{"ok":true}' });
+    const { container, props } = draw([S({ id: 's1', state: 'stale' }), S({ id: 's2', state: 'stale', root: 'F:/q' })]);
+    const btn = block(container, 'now-stale').querySelector('[data-action="clear-stale"]')!;
+    expect(btn.textContent).toBe('清掉 2 個');
+    fireEvent.click(btn);
+    expect(T).toHaveBeenCalledWith('要清掉 2 個停了的 session', expect.objectContaining({ duration: HOLD_MS, action: expect.objectContaining({ label: '復原' }) }));
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    await vi.waitFor(() => expect(props.reload).toHaveBeenCalled());
+    expect(post.mock.calls).toEqual([['/clear', { root: 'F:/r', id: 's1', nonce: 'n1' }], ['/clear', { root: 'F:/q', id: 's2', nonce: 'n1' }]]);
+    expect(T.success).toHaveBeenCalledWith('清掉 2 個停了的 session', { description: '全部清單裡仍查得到。' });
+    expect(props.reload).toHaveBeenCalled();
+  });
+  it('復原 on the clear toast sends nothing; a refused clear says why', async () => {
+    const a = draw([S({ id: 's1', state: 'stale' })]);
+    fireEvent.click(block(a.container, 'now-stale').querySelector('[data-action="clear-stale"]')!);
+    act(() => { (T.mock.calls[0][1] as unknown as { action: { onClick(): void } }).action.onClick(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    expect(post).not.toHaveBeenCalled();
+    a.unmount();
+    post.mockResolvedValueOnce({ ok: false, status: 409, why: 'session 還在跑' });
+    const b = draw([S({ id: 's2', state: 'stale' })]);
+    fireEvent.click(block(b.container, 'now-stale').querySelector('[data-action="clear-stale"]')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS); });
+    await vi.waitFor(() => expect(T.error).toHaveBeenCalled());
+    expect(T.error).toHaveBeenCalledWith('清掉 0 個，1 個沒清掉', { description: 'session 還在跑' });
+  });
+  it("running rows: one per session, today's share bar, every number a link", () => {
+    const { container } = draw([
+      S({ id: 'r1', task: '甲', days: [{ day: DAY, usd: 2 }] }),
+      S({ id: 'r2', task: '乙', days: [{ day: DAY, usd: 6 }], claims: ['a.js', 'b.js'] }),
+    ]);
+    const bar = block(container, 'now-spend');
+    expect([...bar.querySelectorAll('[role="listitem"]')].map((s) => s.getAttribute('aria-label'))).toEqual(['乙：$6.00，75%', '甲：$2.00，25%']);
+    expect(bar.querySelector('[data-action="open-spend"]:not([role])')!.textContent).toBe('$8.00');
+    const rows = block(container, 'now-runs').querySelectorAll('li');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelector('[data-action="open-session"]')!.getAttribute('href')).toBe(hrefOf('work', 'r2'));
+    expect(rows[0].querySelector('[data-action="open-files"]')!.getAttribute('href')).toBe(hrefOf('work', 'r2', 'diff'));
+    expect(rows[0].querySelector('[data-action="open-spend"]')!.getAttribute('href')).toBe(hrefOf('review', undefined, 'spend'));
+  });
+  it('a ring that runs out before reset is coloured; clicking the 5h ring opens its projection line', () => {
+    const { container } = draw([], { quota: QUOTA });
+    const side = block(container, 'now-quota');
+    const rings = side.querySelectorAll('[data-action="open-quota"]');
+    expect([...rings].map((r) => r.hasAttribute('data-warn'))).toEqual([true, true, false, false]);
+    fireEvent.click(rings[0]);
+    const detail = block(container, 'now-quota-detail');
+    expect(detail.querySelector('svg[role="img"]')!.getAttribute('aria-label')).toBe('帳號 1 這個 5 小時窗已用 38%，照最近 1 小時的速度約 17:40 用到 100%，18:00 重設');
+    expect(detail.querySelector('[data-proj]')).not.toBeNull();
+    fireEvent.click(rings[0]);
+    expect(block(container, 'now-quota-detail')).toBeNull();
+  });
+  it("今日落地 shows today's count and cost each, and opens 回顧", () => {
+    const landed = block(draw([], { series: SERIES }).container, 'now-landed');
+    expect(landed.getAttribute('href')).toBe(hrefOf('review'));
+    expect(landed.textContent).toMatch(/3\s*件.*\$9\.40 \/ 件/);
+  });
+  it('before the first read the counts are dashes, never 0', () => {
+    const c = draw([], {}, { loading: true, hasData: false, error: null, readAt: null }).container;
+    expect([...c.querySelectorAll('[data-count]')].map((e) => e.textContent)).toEqual(['—', '—']);
+    expect(block(c, 'now-landed').textContent).toContain('—');
+  });
 });

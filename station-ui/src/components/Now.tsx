@@ -15,6 +15,7 @@ import type { Gate } from '@/lib/model.js';
 import { registerPage } from '@/lib/pages';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
+import './Now.css';
 type Stage = { stage: string; from: number; to?: number | null; waited?: number | null };
 export type NowSession = LiveSession & { claims?: string[]; stages?: Stage[] | null; account?: string | null };
 export type Series = { days: string[]; landed: number[]; usd: number[]; sessions: number[] };
@@ -126,3 +127,308 @@ export function tallyOf(series: Series | null): Tally {
   const week = Math.round(series.usd.slice(-7).reduce((a, v) => a + (v || 0), 0) * 100) / 100;
   return { landed, per: landed > 0 ? Math.round((today / landed) * 100) / 100 : null, today, week };
 }
+const FIVE_H = 5 * 3600e3;
+const WD = '日一二三四五六';
+// 回顧 › 花費（D 的 hrefOf 第三個參數是子分頁）。
+const SPEND = hrefOf('review', undefined, 'spend');
+/** 今天的寫「17:40」，其他天寫「週四 22:00」。 */
+const when = (t: number, now: number) =>
+  (new Date(t).toDateString() === new Date(now).toDateString() ? '' : '週' + WD[new Date(t).getDay()] + ' ') + clock(t);
+const timers = {
+  setTimeout: (f: () => void, t: number) => window.setTimeout(f, t),
+  clearTimeout: (t: number) => window.clearTimeout(t),
+};
+/** 站別點：完成實心、目前大一圈、還沒到空心。 */
+function Dots({ route, stage, gate }: { route: string[]; stage: string | null; gate: boolean }) {
+  const p = places(route, stage, gate);
+  if (!p) return <span className="now-stage">初始化中</span>;
+  const at = p.findIndex((x) => x === 'cur' || x === 'gate');
+  return (
+    <span className="now-route" role="img" aria-label={`第 ${at + 1} 站，共 ${p.length} 站：${stage}`}>
+      <span className="now-dots">{p.map((x, i) => <span key={i} className="now-dot" data-at={x === 'done' ? 'done' : i === at ? 'now' : 'todo'} />)}</span>
+      <span className="now-stage">{stage}</span>
+    </span>
+  );
+}
+function GateView({ g, nonce, reload }: { g: GateCard; nonce: string; reload(): void }) {
+  const [pick, setPick] = useState(0);
+  const expand = hrefOf('work', g.id, 'gate');
+  // 送出照 GateDrawer 那條：扣住 HOLD_MS、toast 上有復原，時間到才 POST /answer。
+  const send = () => {
+    const o = g.options[pick];
+    if (!g.gate || !o || g.question === null) return;
+    holdGate(g.key);
+    sendHeld({ gate: g.gate, answers: { [g.question]: o.label }, short: o.short, nonce }, {
+      fetchImpl: (url: string, opts: RequestInit) => fetch(url, opts),
+      ...timers,
+      notify(kind: string, p: { cancel?: () => boolean; why?: string; next?: string }) {
+        if (kind === 'held') {
+          toast.custom((t) => (
+            <HeldToast short={o.short} task={g.task} seconds={HOLD_MS / 1000}
+              onUndo={() => { if (p.cancel?.()) releaseGate(g.key); toast.dismiss(t); }}
+              onDismiss={() => toast.dismiss(t)} />
+          ), { duration: HOLD_MS });
+        } else if (kind === 'sent') {
+          toast.success('「' + o.short + '」送到了', { description: g.task + ' 會接著做' });
+          reload();
+        } else {
+          releaseGate(g.key);
+          toast.error(p.why ?? '沒有送出', { description: p.next });
+        }
+      },
+    });
+  };
+  return (
+    <article className="now-gate" data-gate={g.id}>
+      <header className="now-gate-h">
+        <Hand className="now-hand" aria-label="等你決定" />
+        <a className="now-gate-t" dir="auto" href={hrefOf('work', g.id)} data-action="open-session" title={g.task}>{g.task}</a>
+        <Dots route={g.route} stage={g.stage} gate />
+        <span className="now-wait"><span className="sr-only">等了 </span>{dur(g.waitedMs)}</span>
+        <a className="now-ib" href={expand} data-action="expand-gate" aria-label={'展開關卡：' + g.task} title="展開成 Gate 分頁"><Maximize2 aria-hidden="true" /></a>
+      </header>
+      <p className="now-q" dir="auto">{g.question ?? '這個關卡沒有問題可答'}</p>
+      {g.direct ? (
+        <div className="now-gate-f">
+          <fieldset className="now-chips">
+            <legend className="sr-only">{g.question}</legend>
+            {g.options.map((o, i) => (
+              <label key={o.label} className="now-chip">
+                <input type="radio" name={'gate-' + g.id} checked={pick === i} onChange={() => setPick(i)} data-action="pick" />
+                <span dir="auto">{o.short}</span>
+                {o.recommended && <Star className="now-rec" aria-label="建議" />}
+              </label>
+            ))}
+          </fieldset>
+          <button type="button" className="now-send" data-action="send" onClick={send}><Send aria-hidden="true" /><span>送出回答</span></button>
+        </div>
+      ) : (
+        <a className="now-send" href={expand} data-action="expand-gate">展開回答</a>
+      )}
+    </article>
+  );
+}
+function Also({ clashes, stop, nonce, reload }: { clashes: Clash[]; stop: Stop | null; nonce: string; reload(): void }) {
+  const [busy, setBusy] = useState(false);
+  // 清掉收不回來，所以先扣 HOLD_MS；toast 的「復原」在時間到前取消。一個一個清，被拒的第一個原因寫在 toast。
+  const clear = (list: NowSession[]) => {
+    setBusy(true);
+    const h = hold(async () => {
+      let done = 0;
+      let why = '';
+      for (const s of list) {
+        const r = await postForm('/clear', { root: s.root, id: s.id, nonce });
+        if (r.ok) done += 1;
+        else why ||= r.status === 0 ? '連不上 station serve；確認它還在跑再試一次' : r.why;
+      }
+      setBusy(false);
+      if (done === list.length) toast.success('清掉 ' + done + ' 個停了的 session', { description: '全部清單裡仍查得到。' });
+      else toast.error('清掉 ' + done + ' 個，' + (list.length - done) + ' 個沒清掉', { description: why });
+      reload();
+    }, HOLD_MS, timers);
+    toast('要清掉 ' + list.length + ' 個停了的 session', {
+      description: HOLD_MS / 1000 + ' 秒內可以復原', duration: HOLD_MS,
+      action: { label: '復原', onClick: () => { if (h.cancel()) setBusy(false); } },
+    });
+  };
+  if (clashes.length === 0 && !stop) return null;
+  return (
+    <div className="now-also" aria-label="其他卡在你身上的事">
+      {clashes.length > 0 && (
+        <ul className="now-also-l" data-block="now-clash" aria-label="撞檔：不只一個 session 在改同一個檔">
+          {clashes.map((c) => {
+            const who = c.holders.map((x) => x.task).join('、');
+            return (
+              <li key={c.file} className="now-also-r">
+                <CircleAlert className="now-warn" aria-label="撞檔" />
+                <span className="now-also-m">
+                  <code className="now-also-p" dir="ltr" title={c.file}>{mid(c.file, 52)}</code>
+                  <span className="now-also-s" dir="auto" title={who}><Users aria-hidden="true" /><span className="tabular-nums">{c.holders.length}</span><span className="now-also-st">{who}</span></span>
+                </span>
+                <a className="now-also-b" href={hrefOf('work', c.holders[0].id)} data-action="open-clash"><Eye aria-hidden="true" /><span>看是誰在改</span></a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {stop && (
+        <div className="now-also-r" data-block="now-stale">
+          <Hourglass className="now-warn" aria-label="停了沒收" />
+          <span className="now-also-m">
+            <a href={hrefOf('work')} data-action="list-stale"><b className="tabular-nums">{stop.list.length}</b> 個停了沒收</a>
+            <span className="now-also-s" dir="auto" title={stop.oldest}><span className="now-also-st">最久 {stop.oldest}</span><span className="tabular-nums">{dur(stop.idleMs)}</span></span>
+          </span>
+          <button type="button" className="now-also-b" data-action="clear-stale" disabled={busy} aria-busy={busy || undefined} onClick={() => clear(stop.list)}>
+            <Trash2 aria-hidden="true" /><span>{busy ? '清除中…' : '清掉 ' + stop.list.length + ' 個'}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+const ST = {
+  gate: { Icon: Hand, word: '等你回答', cls: 'now-st now-st-gate' },
+  run: { Icon: LoaderCircle, word: '在跑', cls: 'now-st now-st-run' },
+  quiet: { Icon: Hourglass, word: '10 分以上沒動靜', cls: 'now-st now-st-quiet' },
+} as const;
+function Runs({ runs, has }: { runs: Run[]; has: boolean }) {
+  const [hot, setHot] = useState<string | null>(null);
+  const { total, segs } = shareOf(runs);
+  return (
+    <section className="now-sec" aria-labelledby="now-h-runs">
+      <div className="now-runs-h">
+        <h2 id="now-h-runs" className="now-h">
+          <Activity aria-hidden="true" /><span>在跑</span>
+          <a className="now-count" href={hrefOf('work')} data-action="list-sessions" data-count>{has ? runs.length : '—'}</a>
+        </h2>
+        {segs.length > 0 && (
+          <div className="now-share" data-block="now-spend">
+            <span className="now-share-bar" role="list" aria-label="今天每個任務占的花費">
+              {segs.map((g, i) => (
+                <a key={g.id} role="listitem" className="now-seg" data-tone={i % 4} data-hot={hot === g.id ? '' : undefined} style={{ flexGrow: g.usd }}
+                  href={SPEND} data-action="open-spend" aria-label={`${g.task}：${usdText(g.usd)}，${pctLabel(g.pct)}`} title={`${g.task} · ${usdText(g.usd)} · ${pctLabel(g.pct)}`}
+                  onMouseEnter={() => setHot(g.id)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(g.id)} onBlur={() => setHot(null)} />
+              ))}
+            </span>
+            <a className="now-share-t" href={SPEND} data-action="open-spend" title="今天花了多少">{usdText(total)}</a>
+          </div>
+        )}
+      </div>
+      {runs.length === 0 ? (
+        <p className="now-empty">{has ? '沒有任務在跑。在任何專案打 /fankeel 開一個任務，3 秒內就會出現在這裡。' : '讀取中…'}</p>
+      ) : (
+        <ul className="now-rows" data-block="now-runs">
+          {runs.map((r) => {
+            const st = ST[r.need];
+            return (
+              <li key={r.s.id} className="now-row" data-need={r.need} data-hot={hot === r.s.id ? '' : undefined}>
+                <st.Icon className={st.cls} aria-label={st.word} />
+                <a className="now-row-t" dir="auto" href={hrefOf('work', r.s.id)} data-action="open-session" title={nameOf(r.s)}>{nameOf(r.s)}</a>
+                <Dots route={r.s.route ?? []} stage={r.s.stage ?? null} gate={r.need === 'gate'} />
+                {r.files > 0
+                  ? <a className="now-files" href={hrefOf('work', r.s.id, 'diff')} data-action="open-files" title={'宣告了 ' + r.files + ' 個檔'}><FileDiff aria-hidden="true" /><span className="tabular-nums">{r.files}</span></a>
+                  : <span className="now-files" />}
+                <a className="now-cost" href={SPEND} data-action="open-spend" title="這個 session 今天的花費">{usdText(r.today)}</a>
+                <ChevronRight className="now-go" aria-hidden="true" />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+/** 使用中帳號這個 5h 窗：已用的階梯線，加照最近 1 小時速度推到 100% 的虛線（out5）。 */
+function QuotaPlot({ q, now }: { q: Quota; now: number }) {
+  const lastStep = q.steps5[q.steps5.length - 1];
+  if (q.reset5 === null || q.left5 === null || !lastStep) return null;
+  const end = q.reset5, t0 = end - FIVE_H;
+  const x = (t: number) => ((Math.min(Math.max(t, t0), end) - t0) / FIVE_H) * 300;
+  const y = (v: number) => 100 - Math.min(100, Math.max(0, v));
+  const pts = [...q.steps5.flatMap((p) => [[x(p.from), y(p.v)], [x(p.to), y(p.v)]]), [x(now), y(lastStep.v)]];
+  const used = 100 - q.left5;
+  const label = `${q.name} 這個 5 小時窗已用 ${Math.round(used)}%` + (q.out5 !== null ? `，照最近 1 小時的速度約 ${clock(q.out5)} 用到 100%` : '') + `，${clock(end)} 重設`;
+  return (
+    <figure className="now-plot">
+      <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label={label} className="now-plot-svg">
+        <line x1="0" y1="0" x2="300" y2="0" stroke="currentColor" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
+        <polyline data-used points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        {q.out5 !== null && <line data-proj x1={x(now)} y1={y(used)} x2={x(q.out5)} y2="0" stroke="currentColor" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <figcaption className="now-plot-c"><span>{clock(t0)}</span><span>{clock(end)} 重設</span></figcaption>
+    </figure>
+  );
+}
+function RingView({ r, now, open, onToggle }: { r: Ring; now: number; open: boolean; onToggle(): void }) {
+  const C = 2 * Math.PI * 26;
+  const out = r.left !== null && r.left <= 0 ? '已用完' : r.out !== null ? '約 ' + when(r.out, now) + ' 用完' : '';
+  const label = (r.left === null ? r.win + ' 沒有讀數' : `${r.win} 剩 ${Math.round(r.left)}%`) + (r.reset !== null ? `，${when(r.reset, now)} 重置` : '') + (r.warn && out ? '，' + out : '');
+  return (
+    <button type="button" className="now-ring" data-warn={r.warn ? '' : undefined} aria-expanded={open} aria-label={label} title={label} data-action="open-quota" onClick={onToggle}>
+      <svg className="now-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle className="now-ring-bg" cx="32" cy="32" r="26" />
+        {r.left !== null && <circle className="now-ring-fg" cx="32" cy="32" r="26" strokeDasharray={`${((C * Math.min(100, Math.max(0, r.left))) / 100).toFixed(2)} ${C.toFixed(2)}`} transform="rotate(-90 32 32)" />}
+      </svg>
+      <span className="now-ring-n">{r.left === null ? '—' : Math.round(r.left)}{r.left !== null && <small>%</small>}</span>
+      <span className="now-ring-w">{r.win}</span>
+      <span className="now-ring-r">
+        {r.warn ? <><TriangleAlert aria-hidden="true" />{r.left !== null && r.left <= 0 ? '已用完' : r.out !== null ? when(r.out, now) : ''}</>
+          : r.reset !== null ? <><RotateCcw aria-hidden="true" />{when(r.reset, now)}</> : null}
+      </span>
+    </button>
+  );
+}
+function Side({ qs, tally, has, now }: { qs: Quota[]; tally: Tally; has: boolean; now: number }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const money = (v: number | null) => (v === null ? '—' : usdText(v));
+  return (
+    <aside className="now-side" data-block="now-quota" aria-labelledby="now-h-quota">
+      <h2 id="now-h-quota" className="now-h">額度</h2>
+      {qs.length === 0 && <p className="now-empty">{has ? '讀不到額度：還沒有 session 回報 5h 或 7d 的用量。' : '讀取中…'}</p>}
+      {qs.map((q) => {
+        const rings = ringsOf(q);
+        const shown = rings.find((r) => open === q.key + ':' + r.win);
+        return (
+          <div key={q.key} className="now-acct">
+            <span className="now-acct-n" dir="auto" title={q.name}>{q.name}</span>
+            <div className="now-rings">
+              {rings.map((r) => {
+                const id = q.key + ':' + r.win;
+                return <RingView key={r.win} r={r} now={now} open={open === id} onToggle={() => setOpen((o) => (o === id ? null : id))} />;
+              })}
+            </div>
+            {shown && (
+              <div className="now-qd" data-block="now-quota-detail">
+                {shown.win === '5h' && <QuotaPlot q={q} now={now} />}
+                <p className="now-qd-t">
+                  {shown.out !== null ? '照現在速度約 ' + when(shown.out, now) + ' 用完' : '重設前用不完'}
+                  {shown.reset !== null && ' · ' + when(shown.reset, now) + ' 重設'}
+                </p>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="now-spend">
+        <Coins aria-label="花費" />
+        <a className="now-spend-i" href={SPEND} data-action="open-spend" title="今天花了多少"><span className="now-spend-l">今天</span><span className="now-big">{money(tally.today)}</span></a>
+        <a className="now-spend-i" href={SPEND} data-action="open-spend" title="這週花了多少"><span className="now-spend-l">本週</span><span className="now-big">{money(tally.week)}</span></a>
+      </div>
+      <a className="now-landed" href={hrefOf('review')} data-block="now-landed" data-action="open-review" title="今天落地幾件、每件花多少；點進回顧">
+        <PackageCheck aria-hidden="true" />
+        <span className="now-spend-l">今日落地</span>
+        <span className="now-landed-v"><span className="now-big">{tally.landed === null ? '—' : tally.landed}</span><span className="now-landed-u">件</span></span>
+        <span className="now-landed-p">{money(tally.per)} / 件</span>
+        <ChevronRight className="now-go" aria-hidden="true" />
+      </a>
+    </aside>
+  );
+}
+export function Now({ data, load, now, reload }: PageProps) {
+  const held = useHeld();
+  const sessions = (data?.sessions ?? []) as NowSession[];
+  const gates = gatesOf(sessions, now, held);
+  const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
+  const has = load.hasData;
+  return (
+    <div data-block="now-page" className="now">
+      <h1 className="sr-only">現在</h1>
+      <div className="now-l">
+        <section className="now-sec" aria-labelledby="now-h-gates">
+          <h2 id="now-h-gates" className="now-h">
+            <Hand aria-hidden="true" /><span>等你決定</span>
+            <a className="now-count" href={hrefOf('work')} data-action="list-gates" data-count>{has ? gates.length : '—'}</a>
+          </h2>
+          {gates.length > 0
+            ? <div className="now-gates" data-block="now-gates">{gates.map((g) => <GateView key={g.key} g={g} nonce={nonce} reload={reload} />)}</div>
+            : <p className="now-empty">{has ? '沒有在等你的關卡。' : '讀取中…'}</p>}
+          <Also clashes={clashesOf(sessions)} stop={staleOf(sessions, now)} nonce={nonce} reload={reload} />
+        </section>
+        <Runs runs={runsOf(sessions, now)} has={has} />
+      </div>
+      <Side qs={quotaOf(data, now)} tally={tallyOf((data?.series as Series | undefined) ?? null)} has={has} now={now} />
+    </div>
+  );
+}
+export default Now;
+registerPage('now', (p) => <Now {...p} />);
