@@ -19,12 +19,12 @@ const parts = async (over) => {
 const foot = async (over) => (await parts(over)).find((p) => p.id === 'foot');
 const node = (i, end, extra) => Object.assign({ id: 'a' + i, title: 'agent ' + i, type: 'fankeel-reader', model: 'sonnet', effort: 'medium', at: NOW - 30 * M, end, tokens: null, kids: [], stalled: false }, extra);
 
-test('design §4: the foot is one row, 監控站 and EN, its hits on it; no 模型, 思考, 遠端 or version', async () => {
+test('design §4: the foot is one row, 監控站 and EN, its hits on it, the version at the left; no 模型, 思考 or 遠端', async () => {
     const f = await foot({});
     assert.match(f.source, /^<svg [^>]*height="32"/);
     assert.equal(f.cells, 2);
-    for (const w of ['監控站', 'EN']) assert.ok(words(f.source).includes(w), w);
-    for (const w of ['模型', 'opus 5.5', '思考', '遠端', 'v0.240.0']) assert.ok(!words(f.source).includes(w), w);
+    for (const w of ['監控站', 'EN', 'v0.240.0']) assert.ok(words(f.source).includes(w), w);
+    for (const w of ['模型', 'opus 5.5', '思考', '遠端']) assert.ok(!words(f.source).includes(w), w);
     assert.deepEqual(f.hits.map((h) => [h.key, h.y, h.h]), [['s', 0, 32], ['l', 0, 32]]);
     assert.ok(!f.source.includes('class="lv'));
 });
