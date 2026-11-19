@@ -35,6 +35,12 @@ const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 // below do.
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 
+// docs/90-agent/plans/2026-11-19-dispatch-measures-design.md §4: the subagent
+// types that run on the main session's model when the call names none — opus,
+// in a session on opus. `fork` ignores `model` and every agent file pins its
+// own, so only these are asked. Read after `baseAgent`; '' is a missing type.
+const MODEL_LESS = new Set(['', 'general-purpose', 'claude']);
+
 // gate-27: a stage's handoff file (`<stage>[-<lap>][-g<N>].md` in this session's
 // task directory) belongs to the stage brain. A researcher once wrote its source
 // table into survey.md and erased the report and gate there. `agentId` is set only
@@ -341,6 +347,13 @@ function main(raw) {
     // A profile that cannot be read lets the dispatch through, as above.
     if (payload.tool_name === 'Agent' || payload.tool_name === 'Task') {
         const type = baseAgent((payload.tool_input && payload.tool_input.subagent_type) || '');
+        // Design §4: only reached with an active task (the `mine.active` return
+        // above). Denied, never rewritten: auto mode denies a call whose input a
+        // hook rewrote (hooks/title.js:22), so a rewrite would not take there.
+        if (MODEL_LESS.has(type) && typeof (payload.tool_input || {}).model !== 'string') {
+            refuse(modelReason(root, mine));
+            return;
+        }
         if (type === 'fankeel-mockup') {
             const reason = mockupSituationReason(root, mine, payload);
             if (reason) refuse(reason);
@@ -404,6 +417,16 @@ function noteDispatch(root, payload, mine) {
     try {
         registry.queueDispatch(root, payload.session_id, caseOfPrompt(payload.tool_input && payload.tool_input.prompt));
     } catch (e) { /* housekeeping */ }
+}
+
+// Design §4: the refusal names the floor this task's profile sets, as
+// lib/profile.js resolves it; a profile that cannot be read names the builtin.
+function modelReason(root, mine) {
+    let floor = profileLib.KEYS['dispatch.floor'].builtin;
+    try {
+        floor = profileLib.profileFor(root, mine).values['dispatch.floor'] || floor;
+    } catch (e) { /* the builtin floor */ }
+    return 'fankeel: 帶 model 重派 — 批次與讀檔用 sonnet，要下判斷的用 opus（dispatch.floor ' + floor + '）';
 }
 
 // Design §6 (task-20261118T051205): a fankeel:fankeel-mockup is dispatched only once
