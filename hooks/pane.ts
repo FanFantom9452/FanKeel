@@ -775,13 +775,12 @@ async function pressRemote($: EngineInterface, state: State): Promise<void> {
   } catch {
     // A timer the host would not set: the finally below still ends it.
   }
-  // No command.run on this host is its own reason: the user has to type the command, not wait.
-  const none = typeof $.command.run !== 'function'
   try {
     await $.command.run({ command: REMOTE_COMMAND })
     state.logged.remoteRun = ''
   } catch (err) {
-    // Rejected inside a hook the turn waits on, or no command.run on this host.
+    // Rejected inside a hook the turn waits on; a TypeError means this host has no command.run.
+    const none = err instanceof TypeError
     logOnce($, state.logged, 'remoteRun', `fankeel pane: Remote Control not opened, ${String(err)}`)
     try {
       $.ui.toast((none ? REMOTE_NONE : REMOTE_BUSY)[state.seen.lang] ?? REMOTE_BUSY.zh)
