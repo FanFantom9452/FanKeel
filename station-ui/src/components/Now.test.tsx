@@ -76,7 +76,7 @@ describe('Now — 在跑與今日花費占比', () => {
     S({ id: 'x1', state: 'stale', days: [{ day: DAY, usd: 3 }] }),
     S({ id: 'x2', state: 'stale', gateAt: NOW - 2 * MIN }),
   ], NOW);
-  it("runsOf: gates first, then by today's spend; files are the distinct claims; a down or stopped session is not running", () => {
+  it("runsOf: waiting on you, then running, then quiet, each by today's spend; files are the distinct claims; down or stopped is out unless a gate waits", () => {
     expect(rows.map((r) => [r.s.id, r.need, r.today, r.files])).toEqual([['w1', 'gate', 0, 0], ['x2', 'gate', 0, 0], ['r2', 'run', 7.5, 2], ['r1', 'run', 2, 0], ['q1', 'quiet', 0, 0]]);
   });
   it("shareOf: only today's spenders, biggest first, each with its percent", () => {
@@ -108,8 +108,20 @@ describe('Now — 額度環與今日落地', () => {
   it('mid shortens a long path in the middle and leaves a short one alone', () => {
     expect([mid('abcdefghij', 6), mid('abc', 6)]).toEqual(['ab…hij', 'abc']);
   });
-  it('dayOf is the local day (lib/detail.js:524): 00:30 and 23:30 local are the same day whatever the time zone', () => {
-    expect([dayOf(new Date(2026, 10, 18, 0, 30).getTime()), dayOf(new Date(2026, 10, 18, 23, 30).getTime())]).toEqual(['2026-11-18', '2026-11-18']); });
+  // Pinned zones: under UTC the local day and the UTC day agree, so a toISOString day would pass unseen.
+  it('dayOf is the local day (lib/detail.js:524): 00:30 and 23:30 local are the same day east and west of UTC', () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    try {
+      for (const tz of ['Asia/Taipei', 'America/Los_Angeles']) {
+        vi.stubEnv('TZ', tz);
+        expect([tz, dayOf(new Date(2026, 10, 18, 0, 30).getTime()), dayOf(new Date(2026, 10, 18, 23, 30).getTime())]).toEqual([tz, '2026-11-18', '2026-11-18']);
+      }
+    } finally {
+      // Unsetting TZ alone left Node on the last pinned zone and the clock tests below read 01:40 for 17:40: restore the starting zone first.
+      vi.stubEnv('TZ', zone);
+      vi.unstubAllEnvs();
+    }
+  });
 });
 type L = { loading: boolean; hasData: boolean; error: null; readAt: number | null };
 const LOAD: L = { loading: false, hasData: true, error: null, readAt: NOW };

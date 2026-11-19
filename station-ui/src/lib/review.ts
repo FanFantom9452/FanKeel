@@ -81,13 +81,13 @@ export function groupBy(tasks: ReviewTask[], metric: ReviewMetric, split: Split 
   if (split === 'stage') return out.sort((a, b) => byRoute(a.key, b.key));
   return out.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 }
-/** 2–3 件任務逐站並排（舊 Sessions 比較，Sessions.tsx:176）：站照路線順序，沒走的站是 null。 */
+/** 2–3 件任務逐站並排（舊 Sessions 比較，lib/sessions.ts:240 compareOf 的 stages）：站照路線順序，沒走的站是 null。 */
 export function compareTasks(list: ReviewTask[]): CmpRow[] {
   const names = [...new Set(list.flatMap((t) => t.stages.map((s) => s.stage)))].sort(byRoute);
   const at = (t: ReviewTask, stage: string) => t.stages.find((s) => s.stage === stage);
   return names.map((stage) => ({ stage, usd: list.map((t) => at(t, stage)?.usd ?? null), ms: list.map((t) => at(t, stage)?.ms ?? null) }));
 }
-/** 哪種做法比較貴（Sessions.tsx:252 搬來）：走到 land 而且量到花費而且已結束的任務，按走過哪幾站分組，每件花費取中位，貴的在前。 */
+/** 哪種做法比較貴（lib/sessions.ts:174 routesOf 搬來）：走到 land 而且量到花費而且已結束的任務，按走過哪幾站分組，每件花費取中位，貴的在前。 */
 export function routeCost(tasks: ReviewTask[]): RouteCost[] {
   const by = new Map<string, number[]>();
   for (const t of tasks) {

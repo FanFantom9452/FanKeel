@@ -160,6 +160,25 @@ describe('FileViewer', () => {
     expect(area(container).value).toBe('b');
     expect(container.textContent).not.toContain('已存');
   });
+  it.each([
+    ['an HTTP failure', { ok: false, status: 500, why: 'HTTP 500' }, 'a.js 沒存成：HTTP 500'],
+    ['refused', { ok: true, data: { ok: false, reason: 'refused' } }, 'a.js 沒存成：這台不能寫這個檔'],
+    ['claimed', { ok: true, data: { ok: false, reason: 'claimed', by: 's2' } }, 'a.js 沒存成：「任務 s2」也在改這個檔'],
+  ] as const)('a save that fails (%s) after the file switched still says so, naming the old file', async (_, got, said) => {
+    vi.mocked(files.fetchRead).mockImplementation(async (q) => ({ ok: true, data: { path: q.path, size: 1, binary: false, tooBig: false, text: q.path === 'b.js' ? 'b' : 'a', claimedBy: null } }));
+    let done!: (v: Awaited<ReturnType<typeof files.writeFile>>) => void;
+    vi.mocked(files.writeFile).mockImplementation(() => new Promise((r) => (done = r)));
+    const { container, rerender } = draw({ path: 'a.js' });
+    await editing(container);
+    fireEvent.input(area(container), { target: { value: 'x' } });
+    fireEvent.keyDown(area(container), { key: 's', ctrlKey: true });
+    rerender(<FileViewer project="pk" path="b.js" mode="content" nonce="n0" editor={fake} who={(id) => '任務 ' + id} />);
+    await waitFor(() => expect(area(container)?.value).toBe('b'));
+    await act(async () => { done(got as Awaited<ReturnType<typeof files.writeFile>>); });
+    expect(container.querySelector('.fv-tools')!.textContent).toContain(said);
+    expect(area(container).value).toBe('b');
+    expect(container.querySelector('[data-block="d-save-warn"]')).toBeNull();
+  });
   it('typing during a save keeps the later edits counted: 已存 names only what was saved and 結束編輯 still asks', async () => {
     read();
     let done!: (v: Awaited<ReturnType<typeof files.writeFile>>) => void;

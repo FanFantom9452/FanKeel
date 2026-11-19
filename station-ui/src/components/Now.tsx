@@ -74,7 +74,7 @@ export function staleOf(sessions: NowSession[], now: number): Stop | null {
   return list.length ? { list, oldest: nameOf(list[0]), idleMs: Math.max(0, now - lastOf(list[0])) } : null;
 }
 const todayUsd = (s: NowSession, day: string) => (s.days ?? []).reduce((a, d) => a + (d && d.day === day && typeof d.usd === 'number' ? d.usd : 0), 0);
-/** 在跑：live 與等你的 session 一行一個（停了的只在「停了沒收」）；等你的在前，其餘照今天的花費。改的檔數是宣告的檔（去重）。 */
+/** 在跑：live 與等你的 session 一行一個；停了但有 gate 在等的也在這（同時有 gate 卡），其他停了的只在「停了沒收」。排序先分等你、在跑、10 分鐘沒動靜，同一類照今天的花費。改的檔數是宣告的檔（去重）。 */
 export function runsOf(sessions: NowSession[], now: number): Run[] {
   const day = dayOf(now);
   return sessions.filter((s) => s.state === 'live' || isWaiting(s)).map((s): Run => ({

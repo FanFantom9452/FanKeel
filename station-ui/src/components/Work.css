@@ -17,12 +17,12 @@
 .wk-seg a[aria-current], .wk-tabs [aria-current] { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--foreground); }
 .wk-seg svg, .wk-tabs svg, .wk-link svg, .wk-desk svg, .wk-dnav svg, .pm-btn svg, .pm-item svg { width: 14px; height: 14px; }
 .wk-list, .wk-files { list-style: none; margin: 0; padding: 4px 0; }
-.wk-list li, .wk-files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; }
+.wk-list li, .wk-files li { display: flex; justify-content: space-between; gap: 8px; }
+.wk-files li { padding: 4px 8px; }
 .wk-list li[aria-current], .wk-files li[aria-current] { background: var(--accent); }
 .wk-list li[data-need="wait"] .wk-tone, .wk-list li[data-need="stop"] .wk-tone { color: var(--destructive); }
 .wk-files a, .wk-list a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 一列一個連結，title 一行、tone 第二行：長清單每列一樣高，整列都點得到。 */
-.wk-list li { padding: 0; }
 .wk-list a { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; padding: 4px 8px; }
 .wk-tone, .wk-dir, .wk-said, .wk-empty, .wk-stage, .wk-facts dt, .pm-note { color: var(--muted-foreground); font-size: 12px; } .wk-empty { padding: 12px; }
 .wk-add { color: #3fb950; } .wk-del { color: #f85149; }

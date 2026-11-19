@@ -136,17 +136,18 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
     const text = ed.current.text();
     const was = at.current;
     const g = await writeFile({ nonce, project, path, text, force: force || undefined });
-    if (at.current !== was) return;
-    if (!g.ok) return setSaid('沒存成：' + g.why);
-    if (g.data.ok) {
-      base.current = text;
-      kept.current = text;
-      const left = changedLines(text, ed.current?.text() ?? text);
-      setDirty(left);
-      return setSaid('已存 ' + hhmm(g.data.savedAt) + (left ? `，之後改的 ${left} 行還沒存` : ''));
+    const fail = !g.ok ? g.why : g.data.ok ? null : g.data.reason === 'claimed' ? `「${who(g.data.by)}」也在改這個檔` : '這台不能寫這個檔';
+    if (at.current !== was) {
+      // 已換檔：結果不寫進新檔，但沒存成仍要說，舊檔改的內容已隨換檔丟了。
+      if (fail !== null) setSaid(path + ' 沒存成：' + fail);
+      return;
     }
-    if (g.data.reason === 'claimed') return setWarn(g.data.by);
-    setSaid('沒存成：這台不能寫這個檔');
+    if (!g.ok || !g.data.ok) return g.ok && !g.data.ok && g.data.reason === 'claimed' ? setWarn(g.data.by) : setSaid('沒存成：' + fail);
+    base.current = text;
+    kept.current = text;
+    const left = changedLines(text, ed.current?.text() ?? text);
+    setDirty(left);
+    setSaid('已存 ' + hhmm(g.data.savedAt) + (left ? `，之後改的 ${left} 行還沒存` : ''));
   };
   const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
@@ -192,7 +193,7 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
         </div>
         <div className="fv-tools">
           {tools}
-          {editing && <span className="fv-muted" role="status">{said || (dirty ? `改了 ${dirty} 行，還沒存` : '')}</span>}
+          {(editing || said) && <span className="fv-muted" role="status">{said || (dirty ? `改了 ${dirty} 行，還沒存` : '')}</span>}
           {!readOnly && mode === 'content' && r?.text != null && (editing ? (
             <>
               <Button size="sm" data-action="save" disabled={!dirty} onClick={() => void save(false)}>存檔</Button>

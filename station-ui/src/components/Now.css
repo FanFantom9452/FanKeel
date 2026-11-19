@@ -50,11 +50,11 @@
 .now-runs-h { display: flex; align-items: center; gap: 16px; }
 .now-share { display: flex; align-items: center; gap: 12px; flex: 1; min-inline-size: 0; }
 .now-share-bar { display: flex; gap: 2px; flex: 1; block-size: 12px; min-inline-size: 0; border-radius: 6px; overflow: hidden; }
-.now-seg { flex-basis: 0; min-inline-size: 4px; block-size: 12px; border-radius: 2px; transition: opacity 150ms ease-out; }
-.now-seg[data-tone="0"] { background: color-mix(in oklch, var(--foreground) 88%, var(--background)); }
-.now-seg[data-tone="1"] { background: color-mix(in oklch, var(--foreground) 66%, var(--background)); }
-.now-seg[data-tone="2"] { background: color-mix(in oklch, var(--foreground) 50%, var(--background)); }
-.now-seg[data-tone="3"] { background: color-mix(in oklch, var(--foreground) 38%, var(--background)); }
+.now-seg { flex-basis: 0; min-inline-size: 4px; block-size: 12px; border-radius: 2px; background: var(--seg); transition: opacity 150ms ease-out; }
+.now-seg[data-tone="0"] { --seg: color-mix(in oklch, var(--foreground) 88%, var(--background)); }
+.now-seg[data-tone="1"] { --seg: color-mix(in oklch, var(--foreground) 66%, var(--background)); }
+.now-seg[data-tone="2"] { --seg: color-mix(in oklch, var(--foreground) 50%, var(--background)); }
+.now-seg[data-tone="3"] { --seg: color-mix(in oklch, var(--foreground) 38%, var(--background)); }
 .now-share-bar:has([data-hot]) .now-seg:not([data-hot]) { opacity: .35; }
 .now-share-t { flex-shrink: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .now-rows { margin: 0; padding: 0; list-style: none; }
@@ -123,11 +123,12 @@
   .now-chip { justify-content: center; }
   .now-send, .now-also-b, .now-also-m > a { min-block-size: 44px; }
   .now-also-m > a { display: inline-flex; align-items: center; gap: 4px; }
-  /* 色段只有 12px 高：::after 上下各撐 16px 成 44px。條的 overflow: hidden 會把它切掉，改由頭尾兩段自己畫圓角。
-     寬照花費比例，條裡排不下每段 44 寬；至少 24（a11y 規則的不合格線）。 */
-  .now-share-bar { overflow: visible; }
-  .now-seg { position: relative; min-inline-size: 24px; }
-  .now-seg::after { content: ""; position: absolute; inset: -16px 0; }
-  .now-seg:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
-  .now-seg:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
+  /* render 的 a11y 探針量元素本身的框（44×44、彼此隔 8px，lib/probes/a11y.js TAP、GAP），偽元素撐的熱區不算。
+     所以每段本身是 44×44、段間 8px，看得到的 12px 色條改由 ::before 畫在框中間、往段間各伸 3px，條看起來仍是段間 2px。
+     排不下就換行，不擠出條外。 */
+  .now-share-bar { block-size: auto; overflow: visible; flex-wrap: wrap; gap: 8px; }
+  .now-seg { position: relative; min-inline-size: 44px; block-size: 44px; background: none; border-radius: 0; }
+  .now-seg::before { content: ""; position: absolute; inset: 16px -3px; border-radius: 2px; background: var(--seg); }
+  .now-seg:first-child::before { inset-inline-start: 0; border-start-start-radius: 6px; border-end-start-radius: 6px; }
+  .now-seg:last-child::before { inset-inline-end: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; }
 }
