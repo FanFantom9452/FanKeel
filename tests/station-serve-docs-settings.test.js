@@ -97,7 +97,7 @@ test('GET /station/suggest answers a project on this page and 404 for any other 
     const r = await get('station/suggest?project=' + encodeURIComponent(f.r1));
     assert.equal(r.status, 200);
     const body = JSON.parse(r.text);
-    assert.deepEqual(Object.keys(body.recs).sort(), ['ctx', 'floor', 'gates', 'inflight', 'lang', 'main', 'push', 'screen', 'sessions', 'where']);
+    assert.deepEqual(Object.keys(body.recs).sort(), ['ctx', 'floor', 'gates', 'inflight', 'lang', 'main', 'phone', 'push', 'screen', 'sessions', 'where']);
     assert.equal(body.recs.main.o, 'merge');
     assert.equal((await get('station/suggest?project=' + encodeURIComponent(path.join(f.r1, 'elsewhere')))).status, 404);
 }));

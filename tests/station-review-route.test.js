@@ -70,17 +70,23 @@ function fakeTailscale() {
 async function served(fn, tailnet) {
     const f = fixture();
     if (tailnet) assert.equal(profile.write(profile.machineFile(f.cfg), 'station.remote', 'true').ok, true);
-    const s = await serve({ configDir: f.cfg, roots: [f.dir], port: 0, idleMs: 60e3, open: false, tailscaleRun: tailnet ? fakeTailscale() : undefined });
-    const model = station.gather({ configDir: f.cfg, roots: [f.dir], scan: [], cwd: f.dir });
-    const pkey = (docsearch.searchDirs(model)[0] || {}).pkey;
-    const roots = model.registries.filter((r) => !r.gone).map((r) => r.root);
-    const data = await req('GET', s.url + 'station/station-data.js');
-    const nonce = (/"nonce":"([0-9a-f]+)"/.exec(data.text) || [])[1];
-    const q = (o) => new URLSearchParams(Object.assign({ project: pkey }, o)).toString();
+    // serve() gathers from process.cwd(); left at the repo root each request walks the whole
+    // checkout, and under the full suite station-data.js outran the 10 s request timeout.
+    const prev = process.cwd();
+    process.chdir(f.dir);
+    let s = null;
     try {
+        s = await serve({ configDir: f.cfg, roots: [f.dir], port: 0, idleMs: 60e3, open: false, tailscaleRun: tailnet ? fakeTailscale() : undefined });
+        const model = station.gather({ configDir: f.cfg, roots: [f.dir], scan: [], cwd: f.dir });
+        const pkey = (docsearch.searchDirs(model)[0] || {}).pkey;
+        const roots = model.registries.filter((r) => !r.gone).map((r) => r.root);
+        const data = await req('GET', s.url + 'station/station-data.js');
+        const nonce = (/"nonce":"([0-9a-f]+)"/.exec(data.text) || [])[1];
+        const q = (o) => new URLSearchParams(Object.assign({ project: pkey }, o)).toString();
         await fn({ s, f, pkey, roots, nonce, q });
     } finally {
-        s.close();
+        if (s) s.close();
+        process.chdir(prev);
     }
 }
 
