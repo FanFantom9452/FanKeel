@@ -151,6 +151,18 @@ test('the newest of the plain report and its group files is read, and a lap read
     assert.equal(lap.path, TASK + '/build-2.md', 'an earlier lap\'s file is no candidate, however new');
 });
 
+test('a group report that carries its plan stem is read, and the commit and failure files beside it are not (build-20)', () => {
+    const { r, dir } = root();
+    put(path.join(dir, 'build.md'), 'done: 1 of 2\n', 9000);
+    put(path.join(dir, 'build-g1-2026-11-10-patrol-a-guard.md'), '- lib/a.js +1/-0 — a\n', 5000);
+    put(path.join(dir, 'build-g1-2026-11-10-patrol-a-guard-commit.md'), 'fix: a\n', 0);
+    put(path.join(dir, 'build-g1-failed.md'), 'failed\n', 0);
+    put(path.join(dir, 'build-g1-answer.md'), 'answer\n', 0);
+    const got = read(r, { stage: 'build', started: STARTED, moves: [['build', 1]] });
+    assert.equal(got.path, TASK + '/build-g1-2026-11-10-patrol-a-guard.md');
+    assert.equal(got.parts.files.length, 1);
+});
+
 test('no stage or no start reads as null; no file and a file that will not open each say so', () => {
     const { r, dir } = root();
     const data = { stage: 'design', started: STARTED, moves: [['design', 1]] };

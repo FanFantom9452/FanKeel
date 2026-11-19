@@ -49,7 +49,7 @@ test('eight groups sent one after another are each briefed and marked with their
   for (let n = 1; n <= 8; n++) {
     assert.equal(dispatch(root, 'build group ' + n + ': tasks ' + n + '.'), '', 'the dispatch goes ahead');
     const brief = start(root, 'g' + n);
-    assert.match(brief, new RegExp('build-g' + n + '\\.md instead of'), 'group ' + n);
+    assert.match(brief, new RegExp('build-g' + n + '-<plan>\\.md instead of'), 'group ' + n);
     const mark = marks(root).find((m) => m.agentId === 'g' + n);
     assert.deepEqual([mark.group, mark.kind], [n, 'group']);
     registry.clearInflight(root, SESSION, 'g' + n); // scripts/await.js, once the group's handoff lands
