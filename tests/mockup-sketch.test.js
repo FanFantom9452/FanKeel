@@ -1,6 +1,6 @@
 'use strict';
 
-// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §8: a prompt
+// docs/99-archive/2026-11-19-design-entry-gate-design.md §8: a prompt
 // opening `direction sketch:` gets the sketch branch of the mockup agent —
 // only the layout layer that direction.md's `## Sketch reading` lists, drawn
 // without `## Use`, static, one lint and one render shot, no reviewer, and

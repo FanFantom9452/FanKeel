@@ -1,5 +1,5 @@
 'use strict';
-// design-entry-gate §6 and Success 2 (docs/90-agent/plans/2026-11-19-design-entry-gate-design.md):
+// design-entry-gate §6 and Success 2 (docs/99-archive/2026-11-19-design-entry-gate-design.md):
 // mobile-web loads only when the session passes --phone, its record of the
 // user's answer to 關卡 A 題 2. A narrow render.json page (Trovara: one wide
 // page and a 412 twin) and design.phone no longer answer for the user;

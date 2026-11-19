@@ -1,7 +1,7 @@
 ---
 status: current
 last_verified: 2026-11-19
-source_of_truth: docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §1-§4, from the three 2026-11-19 judgements (design-diverge-first, design-entry-gate, design-gate-wording)
+source_of_truth: docs/99-archive/2026-11-19-design-entry-gate-design.md §1-§4, from the three 2026-11-19 judgements (design-diverge-first, design-entry-gate, design-gate-wording)
 ---
 
 # Direction: gate A, the four sketches, gate B

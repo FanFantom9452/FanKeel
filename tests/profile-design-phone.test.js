@@ -1,6 +1,6 @@
 'use strict';
 // judgement 2026-11-19-patrol-user-feedback, 第 4 條, then
-// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §7: design.phone
+// docs/99-archive/2026-11-19-design-entry-gate-design.md §7: design.phone
 // no longer makes the phone question go away; it only picks which option of
 // gate A question 2 comes first.
 const test = require('node:test');

@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md, Success 4:
+// docs/99-archive/2026-11-19-design-entry-gate-design.md, Success 4:
 // skills/fankeel-design/direction.md holds gate A's three questions and gate
 // B's one, inside AskUserQuestion's caps, and the sketch reading list.
 const test = require('node:test');

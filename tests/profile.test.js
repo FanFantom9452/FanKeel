@@ -612,7 +612,7 @@ test('design.mockup takes auto, and design.skill takes a list — a string still
     assert.deepEqual(got.values['design.skill'], ['frontend-design:frontend-design', 'impeccable:impeccable']);
 });
 
-// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §7: auto still
+// docs/99-archive/2026-11-19-design-entry-gate-design.md §7: auto still
 // asks gate A; it only skips the questions after it and opens the page.
 test('the mockup clause names every listed skill, and auto still goes through gate A before it opens the page', () => {
     assert.equal(profile.mockupClause({ 'design.skill': ['frontend-design:frontend-design', 'impeccable:impeccable'] }),

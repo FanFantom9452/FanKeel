@@ -7,7 +7,7 @@ last_verified: 2026-11-19
 
 一句話：每件會動到畫面的工作，design 在情境確認後、寫做法前固定問關卡 A 三題（畫面草圖、手機版、草圖粗細）；選了發散就先畫四張只排版的草圖，再問關卡 B 挑方向。答案寫成 `mockup:` 與 `direction:` 兩行，由 guard 把關。
 
-設計見 [design](../90-agent/plans/2026-11-19-design-entry-gate-design.md)，計畫索引見 [index](../90-agent/plans/2026-11-19-design-entry-gate-index.md)。三份判決依序是 [先發散](../90-agent/judgements/2026-11-19-design-diverge-first.md)、[入口關卡](../90-agent/judgements/2026-11-19-design-entry-gate.md)、[關卡定稿](../90-agent/judgements/2026-11-19-design-gate-wording.md)。
+設計見 [design](../99-archive/2026-11-19-design-entry-gate-design.md)，計畫索引見 [index](../99-archive/2026-11-19-design-entry-gate-index.md)。三份判決依序是 [先發散](../90-agent/judgements/2026-11-19-design-diverge-first.md)、[入口關卡](../90-agent/judgements/2026-11-19-design-entry-gate.md)、[關卡定稿](../90-agent/judgements/2026-11-19-design-gate-wording.md)。
 
 ## 決定
 

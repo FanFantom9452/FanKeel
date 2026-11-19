@@ -1,5 +1,5 @@
 'use strict';
-// design-entry-gate §6 (docs/90-agent/plans/2026-11-19-design-entry-gate-design.md):
+// design-entry-gate §6 (docs/99-archive/2026-11-19-design-entry-gate-design.md):
 // mobileDeclared(root) reads <root>/.fankeel/render.json and returns the
 // narrowest page width that is 480 or less, or null. It is the width the
 // phone question offers, never the answer to it: Trovara's 412 twin is a

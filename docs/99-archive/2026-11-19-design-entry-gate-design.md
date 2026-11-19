@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 task: task-20261119T094337
 judgements:
   - docs/90-agent/judgements/2026-11-19-design-diverge-first.md

@@ -47,7 +47,7 @@ test('the guide carries the 2026-10-27 picks, and the mockup agent uses the cata
     assert.match(agent, /scripts\/design-lint\.js/);
 });
 
-// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §6 and §9: the
+// docs/99-archive/2026-11-19-design-entry-gate-design.md §6 and §9: the
 // skill points at direction.md, gate A question 2 decides the phone, and
 // render.json no longer answers it.
 test('the design skill sends gate A through direction.md and lets question 2 decide the phone', () => {
