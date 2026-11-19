@@ -31,9 +31,10 @@ test('nature: saas loads operate then saas; a persuade surface swaps both for la
     assert.deepEqual(names(traits(dir, { surface: 'persuade' })), ['landing', 'universal', 'a11y', 'data-extremes']);
 });
 
-test('nature: app with a phone in render.json loads app and mobile-web', () => {
+test('nature: app with --phone loads app and mobile-web; a phone in render.json alone does not', () => {
     const dir = project({ ...map('nature: app'), '.fankeel/render.json': phone });
-    assert.deepEqual(names(traits(dir, {})), ['operate', 'mobile-web', 'app', 'universal', 'a11y', 'data-extremes']);
+    assert.deepEqual(names(traits(dir, { phone: true })), ['operate', 'mobile-web', 'app', 'universal', 'a11y', 'data-extremes']);
+    assert.deepEqual(names(traits(dir, {})), ['operate', 'app', 'universal', 'a11y', 'data-extremes']);
 });
 
 test('a mixed nature defaults to operate and names the line as the reason', () => {

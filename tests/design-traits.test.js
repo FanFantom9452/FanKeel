@@ -19,9 +19,10 @@ function project(files) {
 const phone = JSON.stringify({ pages: [{ name: 'm', url: 'http://127.0.0.1:9/m', viewport: '390,844' }], roles: [{ name: 'guest' }] });
 const names = (list) => list.map((t) => t.name);
 
-test('a phone in render.json and an operate surface load operate, mobile-web and the always-on modules', () => {
+test('--phone and an operate surface load operate, mobile-web and the always-on modules; a phone page in render.json alone does not', () => {
     const dir = project({ '.fankeel/render.json': phone });
-    assert.deepEqual(names(traits(dir, { surface: 'operate' })), ['operate', 'mobile-web', 'universal', 'a11y', 'data-extremes']);
+    assert.deepEqual(names(traits(dir, { surface: 'operate', phone: true })), ['operate', 'mobile-web', 'universal', 'a11y', 'data-extremes']);
+    assert.deepEqual(names(traits(dir, { surface: 'operate' })), ['operate', 'universal', 'a11y', 'data-extremes']);
 });
 
 test('a bare project loads only the always-on modules', () => {

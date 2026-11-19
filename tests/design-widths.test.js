@@ -7,17 +7,16 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const flat = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\s+/g, ' ');
 
-// design-4: not every project has a phone screen; the design stage draws one
-// only where .fankeel/render.json declares a phone width.
-test('the design skill decides the width per project from render.json', () => {
+// design-entry-gate §6: the phone is the user's answer to 關卡 A 題 2. The old
+// three steps — render.json first, then design.phone, then ask once — are gone,
+// and so is the skill's mobileDeclared call on render.json's text, which since
+// mobileDeclared(root) would read that text as a directory and print null.
+test('the design skill no longer lets render.json answer the phone question', () => {
     const design = flat('skills/fankeel-design/SKILL.md');
-    assert.match(design, /\*\*Widths follow the project\.\*\*/);
-    assert.match(design, /\.fankeel\/render\.json/);
-    assert.match(design, /mobileDeclared/);
-    assert.match(design, /480/);
-    assert.match(design, /desktop width alone/);
-    assert.match(design, /writes the answer into the prompt/);
-    assert.doesNotMatch(design, /方向/);
+    assert.match(design, /關卡 A 題 2/);
+    assert.doesNotMatch(design, /mobileDeclared\(fs\.readFileSync/);
+    assert.doesNotMatch(design, /The project declared a phone, and nobody is asked/);
+    assert.doesNotMatch(design, /ask the user once, through AskUserQuestion, whether this project needs a phone layout/);
     assert.doesNotMatch(design, /逐塊/);
 });
 
