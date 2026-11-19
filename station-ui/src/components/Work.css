@@ -20,7 +20,10 @@
 .wk-list li, .wk-files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; }
 .wk-list li[aria-current], .wk-files li[aria-current] { background: var(--accent); }
 .wk-list li[data-need="wait"] .wk-tone, .wk-list li[data-need="stop"] .wk-tone { color: var(--destructive); }
-.wk-list a, .wk-files a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-files a, .wk-list a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 一列一個連結，title 一行、tone 第二行：長清單每列一樣高，整列都點得到。 */
+.wk-list li { padding: 0; }
+.wk-list a { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; padding: 4px 8px; }
 .wk-tone, .wk-dir, .wk-said, .wk-empty, .wk-stage, .wk-facts dt, .pm-note { color: var(--muted-foreground); font-size: 12px; } .wk-empty { padding: 12px; }
 .wk-add { color: #3fb950; } .wk-del { color: #f85149; }
 .wk-link, .wk-ib, .wk-dnav button, .pm-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 0; background: none; cursor: pointer; }
@@ -54,3 +57,33 @@
 .pm-item:hover:not(:disabled) { background: var(--accent); } .pm-item:disabled { opacity: 0.5; cursor: default; }
 .pm-gap { display: inline-block; width: 14px; }
 .pm-note { margin: 4px 8px 2px; font-size: 11px; }
+/* 900px 以下：三欄並排時中間只剩幾十 px。改成整頁直排捲動，中間先、改的檔其次、Sessions 最後，兩個面板都是全寬區塊。
+   欄位拆掉（display: contents），面板不管被移到哪一欄都照 data-panel 排；拖寬度在這裡沒有意義，拖把手收掉，
+   !important 蓋過 Dock 拖過以後寫在 style 上的 width／height。收起的 Sessions 留一條 44px 的「叫回」橫條，
+   不然直排時那 4px 的把手等於不見。區塊之間隔 8px，上下兩個點擊區才不會貼在一起。 */
+@media (max-width: 899px) {
+  .wk { flex-direction: column; gap: 8px; overflow: auto; }
+  .wk-mid, .wk-slot { display: contents; }
+  .wk-centre, .wk-pane, .wk-dock-in { flex: none; overflow: visible; }
+  .wk-dock[data-panel="changes"] { order: 1; }
+  .wk-dock[data-panel="sessions"], .wk-handle { order: 2; }
+  .wk-dock { flex: none; flex-direction: column; width: auto !important; height: auto !important; min-width: 0; min-height: 0; max-width: none; border-top: 1px solid var(--border); }
+  .wk-dock[data-side="bottom"] .wk-files { columns: auto; }
+  .wk-split { display: none; }
+  .wk-handle { width: auto; flex: 0 0 44px; color: var(--muted-foreground); background: var(--muted); cursor: pointer; }
+  .wk-handle::after { content: '叫回 Sessions 面板'; }
+  .wk-ph, .wk-dbar { flex-wrap: wrap; }
+  .wk-tabs { overflow-x: auto; }
+  .wk-tabs a, .wk-tab-file { flex: none; white-space: nowrap; }
+}
+/* render.js 用細指標拍 412，桌面瀏覽器開窄也是細指標：寬度也算進來（同 Docs.css）。門檻是 lib/probes/a11y.js 的 44×44、隔 8px；
+   shadcn Button 細指標下看得到的只有 32px（可點區是 ::before，probe 量不到），這裡撐到 44。 */
+@media (pointer: coarse), (max-width: 899px) {
+  .wk-seg a, .wk-tabs a, .wk-link, .wk-ib, .wk-desk, .wk-dnav button, .pm-btn, .pm-item, .wk-files a, .wk-list a, .wk [data-slot="button"] { min-block-size: 44px; min-inline-size: 44px; }
+  .wk-ib, .wk-dnav button, .pm-btn, .wk-tab-file a[aria-label] { justify-content: center; }
+  .wk-files a { line-height: 44px; }
+  .wk-list a { align-content: center; }
+  .wk-seg, .wk-tabs, .wk-tab-file, .wk-dnav, .wk-wait { gap: 8px; }
+  .wk-list li + li, .wk-files li + li, .pm-item + .pm-item { margin-block-start: 8px; }
+  .wk-wait { display: flex; flex-wrap: wrap; align-items: center; }
+}

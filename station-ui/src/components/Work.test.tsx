@@ -1,4 +1,6 @@
 // station-ui/src/components/Work.test.tsx — 工作頁：左欄、任務卡、抽屜、diff 分頁、面板移動、Gate 分頁收起抽屜、純函式。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FileDiff } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +24,23 @@ const A = { id: 'aaaa1111', pkey: 'fankeel', task: 'Pane 遠端 chip 被拒時�
 const B = { id: 'bbbb2222', pkey: 'fankeel', task: '週報頁加匯出 PDF', stage: 'build', route: A.route, started: NOW - 9e6, updated: NOW - 6e5, state: 'up', usd: 10, days: [{ day: TODAY, usd: 18.6 }] };
 const TODO = { id: 'station-9', title: '**白板**縮放', state: 'ready', stamp: '2026-11-10', body: '要做：縮放' };
 const ENTRIES = [{ path: 'hooks/pane.ts', kind: 'file', status: 'M', add: 61, del: 15, claimedBy: null }, { path: 'hooks/pane-chip.css', kind: 'file', status: 'A', add: 12, del: 0, claimedBy: null }, { path: 'hooks', kind: 'dir', status: null, add: null, del: null, claimedBy: null }];
+
+// vitest blanks every .css import, so the stylesheet is read from disk; one @media block's rules, looked up by selector.
+const css = readFileSync(resolve(__dirname, 'Work.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+function mediaOf(head: string): string {
+  const at = css.indexOf(head + ' {');
+  expect(at, head).toBeGreaterThan(-1);
+  let i = css.indexOf('{', at) + 1, depth = 1;
+  const from = i;
+  for (; depth; i++) depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0;
+  return css.slice(from, i - 1);
+}
+function ruleOf(block: string) {
+  const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(/,(?![^()[\]]*[)\]])/).map((x) => x.trim()), body: m[2] }));
+  return (sel: string) => rules.filter((r) => r.sel.includes(sel)).map((r) => r.body).join(';');
+}
+// `block-size` must not match inside `min-block-size`, nor `44px` inside `144px`.
+const has = (prop: string, v: string) => new RegExp(`(?<![-\\w])${prop}:\\s*${v}(?![\\w%])`);
 
 function props(hash: { id?: string; tab?: string; q?: string } = {}): PageProps {
   const go = vi.fn();
@@ -55,6 +74,84 @@ describe('Work', () => {
     expect(card.querySelector('[data-fact="today"]')?.textContent).toContain('19%');
     await waitFor(() => expect(card.querySelector('[data-fact="files"]')?.textContent).toContain('2'));
     expect(fetchTree).toHaveBeenCalledWith({ project: 'fankeel', mode: 'changes', scope: 'session:aaaa1111' });
+  });
+
+  it('keeps each session row one link, title over tone, and scrolls the selected row into view only while the list scrolls itself', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const tall = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(0);
+    try {
+      // Stacked below 900px the list does not scroll on its own: scrolling it into view would drag the whole page to the bottom.
+      const first = render(<Work {...props({ id: 'bbbb2222' })} />);
+      expect(scroll).not.toHaveBeenCalled();
+      first.unmount();
+      tall.mockReturnValue(900);
+      const { container } = render(<Work {...props({ id: 'bbbb2222' })} />);
+      const row = container.querySelector('[data-block="work-list"] [data-row="bbbb2222"]')!;
+      expect(row.querySelectorAll('a')).toHaveLength(1);
+      expect([...row.querySelector('a')!.children].map((c) => c.textContent)).toEqual(['週報頁加匯出 PDF', 'build · 已結束，沒走完']);
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scroll.mock.contexts[0]).toBe(row);
+    } finally {
+      tall.mockRestore();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it('makes 回答 and 展開 shared Buttons with the 44px hit area', () => {
+    const p = props({ id: 'aaaa1111' });
+    render(<Work {...p} />);
+    const answer = screen.getByRole('button', { name: '回答' });
+    const expand = screen.getByRole('link', { name: '展開' });
+    for (const el of [answer, expand]) {
+      expect(el.getAttribute('data-slot')).toBe('button');
+      expect(el.className).toContain('before:min-h-11');
+    }
+    expect(expand.getAttribute('href')).toBe('#/work/aaaa1111/gate');
+    fireEvent.click(answer);
+    expect(p.openGate).toHaveBeenCalledWith('aaaa1111');
+  });
+
+  it('below 900px stacks the centre, then 改的檔, then Sessions, wherever the panels sit, and lets no dragged size through', () => {
+    const { container } = render(<Work {...props({ id: 'aaaa1111' })} />);
+    const sep = container.querySelector('[data-panel="changes"] [role="separator"]')!;
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect((container.querySelector('[data-panel="changes"]') as HTMLElement).style.width).not.toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Sessions 面板選單' }));
+    act(() => { fireEvent.click(screen.getByRole('menuitemradio', { name: '隱藏' })); });
+    expect(container.querySelector('.wk-handle')).toBeTruthy();
+    const rule = ruleOf(mediaOf('@media (max-width: 899px)'));
+    expect(rule('.wk')).toMatch(/flex-direction:\s*column/);
+    expect(rule('.wk')).toMatch(has('gap', '8px'));
+    for (const sel of ['.wk-mid', '.wk-slot']) expect(rule(sel), sel).toMatch(/display:\s*contents/);
+    expect(rule('.wk-dock[data-panel="changes"]')).toMatch(/order:\s*1/);
+    for (const sel of ['.wk-dock[data-panel="sessions"]', '.wk-handle']) expect(rule(sel), sel).toMatch(/order:\s*2/);
+    expect(rule('.wk-dock')).toMatch(/(?<![-\w])width:\s*auto !important/);
+    expect(rule('.wk-dock')).toMatch(/(?<![-\w])height:\s*auto !important/);
+    expect(rule('.wk-dock')).toMatch(/flex-direction:\s*column/);
+    expect(rule('.wk-split')).toMatch(/display:\s*none/);
+    expect(rule('.wk-handle')).toMatch(/flex:\s*0 0 44px/);
+    expect(rule('.wk-handle::after')).toMatch(/content:\s*'叫回 Sessions 面板'/);
+  });
+
+  it('below 900px or on a coarse pointer gives every control on the page 44x44 and 8px apart', async () => {
+    registerWorkTab({ key: 'gate', icon: FileDiff, label: 'Gate', render: () => null });
+    // The diff tab, the Gate tab (drawer tucked, so its open button shows) and the card between them hold every control.
+    render(<Work {...props({ id: 'aaaa1111', tab: 'diff', q: 'path=hooks%2Fpane.ts' })} />);
+    await screen.findByText('1 / 2');
+    fireEvent.click(screen.getByRole('button', { name: '改的檔 面板選單' }));
+    render(<Work {...props({ id: 'aaaa1111', tab: 'gate' })} />);
+    render(<Work {...props({ id: 'aaaa1111' })} />);
+    const rule = ruleOf(mediaOf('@media (pointer: coarse), (max-width: 899px)'));
+    const targets = ['.wk-seg a', '.wk-tabs a', '.wk-link', '.wk-ib', '.wk-desk', '.wk-dnav button', '.pm-btn', '.pm-item', '.wk-files a', '.wk-list a', '.wk [data-slot="button"]'];
+    for (const sel of targets) {
+      expect(document.querySelector(sel), sel).not.toBeNull();
+      expect(rule(sel), sel).toMatch(has('min-block-size', '44px'));
+      expect(rule(sel), sel).toMatch(has('min-inline-size', '44px'));
+    }
+    for (const sel of ['.wk-seg', '.wk-tabs', '.wk-tab-file', '.wk-dnav', '.wk-wait']) expect(rule(sel), sel).toMatch(has('gap', '8px'));
+    for (const sel of ['.wk-list li + li', '.wk-files li + li', '.pm-item + .pm-item']) expect(rule(sel), sel).toMatch(has('margin-block-start', '8px'));
+    expect(rule('.wk-wait')).toMatch(/display:\s*flex/);
   });
 
   it('switches the left column to this project TODO and opens one in the centre', () => {

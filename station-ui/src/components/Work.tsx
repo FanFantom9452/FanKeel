@@ -1,7 +1,7 @@
 // station-ui/src/components/Work.tsx — 工作頁（spec §3；synthesis.html ①③④⑦、mockup-F6.html）：左欄 Sessions／TODO、中間任務卡與分頁、
 // 改的檔抽屜（預設在右，面板選單可移）。路由 #/work/<id>/<tab>?path=<檔>&left=todo&todo=<id>。分頁從 lib/worktabs.ts 來：
 // gate、派工、經過、對話由 F2 在 Session.tsx 頂層註冊（下面的副作用 import 載入它；還沒註冊時就沒有那幾個分頁），diff 在這裡註冊、排第一。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Copy, FileDiff, FolderOpen, ListTodo, PanelRight, X } from 'lucide-react';
 import { clockText, costByStage, detailOf, detailUrl, dollars, stageAt, took, type Detail } from '@/lib/detail';
@@ -15,6 +15,7 @@ import { hrefOf } from '@/lib/route';
 import type { PageProps, StationData } from '@/lib/route';
 import { NEED_WORD, costOf, lastOf, needOf, startOf, type Sess } from '@/lib/sessions';
 import { registerWorkTab, workTab, workTabs } from '@/lib/worktabs';
+import { Button } from '@/components/ui/button';
 import { TodoPanel, plain, todoOrder, todoTone, type TodoEntry } from './TodoPanel';
 import './Work.css';
 
@@ -146,6 +147,12 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
   const todo = q.get('left') === 'todo';
   const here = hrefOf('work', sel?.id, p.route.tab);
   const todos = todosOf(p.data).filter((t) => !sel?.pkey || t.pkey === sel.pkey).flatMap((t) => t.open).sort(todoOrder);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = list.current?.querySelector('[aria-current]'), box = list.current?.closest('.wk-dock-in');
+    // 900px 以下整頁直排、清單不自己捲：這時 scrollIntoView 會把整頁捲到最下面的 Sessions，離開中間的任務卡。
+    if (row && box && box.scrollHeight > box.clientHeight) row.scrollIntoView({ block: 'nearest' });
+  }, [sel?.id, todo]);
   return (
     <>
       <header className="wk-ph">
@@ -158,12 +165,12 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
       {todo ? (
         <ul data-block="work-todo" className="wk-list">{todos.map((x, i) => {
           const t = todoTone(x, p.now);
-          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })} dir="auto">{plain(x.title)}</a><span className="wk-tone">{t.text}</span></li>;
+          return <li key={x.id ?? i} data-need={t.tone || undefined}><a href={withQuery(here, q, { todo: x.id })}><span dir="auto">{plain(x.title)}</span><span className="wk-tone">{t.text}</span></a></li>;
         })}</ul>
       ) : (
-        <ul data-block="work-list" className="wk-list">{all.map((s) => (
-          <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })} dir="auto">{s.task ?? s.id.slice(0, 8)}</a>
-            <span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></li>))}</ul>
+        <ul ref={list} data-block="work-list" className="wk-list">{all.map((s) => (
+          <li key={s.id} data-row={s.id} data-need={needOf(s)} aria-current={s.id === sel?.id || undefined}><a href={withQuery(hrefOf('work', s.id), q, { path: null, todo: null })}>
+            <span dir="auto">{s.task ?? s.id.slice(0, 8)}</span><span className="wk-tone">{s.stage ?? ''} · {NEED_WORD[needOf(s)]}</span></a></li>))}</ul>
       )}
     </>
   );
@@ -254,7 +261,7 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
         <span role="status" aria-live="polite" className="wk-said">{said}</span>
       </header>
       <div data-block="card-wait" className="wk-wait" data-need={need}>
-        {need === 'wait' ? <>卡在 {s.stage}，等你回答 <button type="button" onClick={() => p.openGate(s.id)}>回答</button> <a href={hrefOf('work', s.id, 'gate')}>展開</a></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
+        {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
       </div>
       <dl data-block="card-facts" className="wk-facts">
         <div><dt>開始</dt><dd className="num">{clockText(startOf(s) || null) ?? '—'}</dd></div>
