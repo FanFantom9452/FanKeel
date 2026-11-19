@@ -19,7 +19,7 @@ const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyU
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir, handoffPath } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir, handoffPath, NOT_REPORT } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -59,7 +59,7 @@ function handoffWriteReason({ agentType, agentId, root, file, mine }) {
     // build-20: a group report carries its plan's stem (`build-g1-<stem>.md`); the
     // commit, failure and answer files beside it are not the stage's report.
     const named = new RegExp('^' + stage + '(?:-\\d+)?(?:-g\\d+(?:-(.+))?)?\\.md$').exec(name);
-    if (!named || (named[1] && /(?:^|-)(?:commit|failed|answer)$/.test(named[1]))) return null;
+    if (!named || (named[1] && NOT_REPORT.test(named[1]))) return null;
     return 'fankeel: ' + name + ' is the ' + stage + ' stage\'s handoff file, and only the stage\'s fankeel-brain writes it. '
         + 'A ' + baseAgent(agentType) + ' returns its findings to whoever dispatched it, or writes them to a file of its own name.';
 }

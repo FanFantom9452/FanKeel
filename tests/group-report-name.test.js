@@ -128,3 +128,9 @@ test('another agent may not overwrite a group report that carries a plan stem; i
   assert.equal(guardWrite('build-g1-failed.md'), 'allow');
   assert.equal(guardWrite('build-sources.md'), 'allow');
 });
+
+test('a group answer file, a backup of a group report and another stage\'s group file are not the build report', () => {
+  assert.equal(guardWrite('build-g1-x-answer.md'), 'allow');
+  assert.equal(guardWrite('build-g1-x.md.bak'), 'allow');
+  assert.equal(guardWrite('survey-g1-x.md'), 'allow');
+});
