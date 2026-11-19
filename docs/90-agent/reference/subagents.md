@@ -55,9 +55,9 @@ matcher `Bash|PowerShell`, and it denies a command that writes files —
 `fankeel-reader`, `fankeel-reviewer`, `fankeel-judge`, `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` or `fankeel-retro`; it also denies the main thread's writing command (no `agent_id`) while the task's stage is a controlled one. The id is the half that
 says this is a subagent at all: the main thread of a session started with
 `--agent` carries the type without it and must be able to write, so the id is
-checked in the same condition as the type (`hooks/guard.js:155`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:142`).
+checked in the same condition as the type (`hooks/guard.js:161`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:148`).
 Before any of that, `hooks/guard.js` stops unless the dispatching session has an
-active registry entry (`hooks/guard.js:169`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
+active registry entry (`hooks/guard.js:175`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
 The return applies only to a session with no active entry at all, one that never
 sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
@@ -75,31 +75,35 @@ load the design skill its prompt names.
 just described: when `agent_id` is absent — the main thread, read the same
 way the `Bash|PowerShell` matcher above reads it — and the task's own stage
 is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
-controller is denied outright (`hooks/guard.js:294`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
+controller is denied outright (`hooks/guard.js:300`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
-(`hooks/guard.js:361`, `if (!guardMode(mine)) return;`), so a controller set
+(`hooks/guard.js:374`, `if (!guardMode(mine)) return;`), so a controller set
 to `guard: off` is not exempt from it. `Bash` and `PowerShell` are
 deliberately left out of the set it tests, since a read-only command must pass (`hooks/guard.js:30`, `const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);`):
 the controller still has to run `scripts/task.js` to dispatch, relay a path
 and ask — and, on `build`, `design`, `plan` and `verify`, `scripts/commit.js` — and those run through `Bash`;
 the matcher above, not this one, governs them, and refuses the controller's command only when it writes.
 A `fankeel-brain` `Write` or `Edit` under `.fankeel/build/task-*/` is checked too
-(`hooks/guard.js:275`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
+(`hooks/guard.js:281`, `if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {`): when the task directory it targets is not the
 one `handoff.dirFor` gives for its own session's record, it is denied, and the
 reason names both directories (`lib/guard.js:1473`, `return 'fankeel: a fankeel-brain writes only under its own session\'s task directory. '`).
 
 A fourth entry, matcher `Agent|Task` — both names, because which one the
 host sends for the subagent tool was not verified when it was added — sends
 every subagent dispatch through `hooks/guard.js`
-as well. It denies one kind: a `fankeel-brain` (with or without the
+as well. It denies two kinds. One is a dispatch with no string `model` whose type is
+`general-purpose`, `claude` or none at all (`MODEL_LESS`, `hooks/guard.js:42`;
+the check is at `hooks/guard.js:353`), during an active task: such a call runs
+on the session's own model. The other is a `fankeel-brain` (with or without the
 `fankeel:` prefix) dispatched while the task's own stage is not on
 `stage.agents`'s list. A stage agent run for a stage nobody handed to one
 writes a gate the running session never reads: that session is not the
 controller for the stage, so it never opens the handoff file at all and asks
 its own question directly instead — what happened at `design` on 2026-09-23.
 The reason it gives names the stage and the list and says to do the stage in
-this session. Every other subagent type passes, and a profile that cannot be
+this session. Every other subagent type passes (a `fankeel-mockup` is checked
+for its own situation), and a profile that cannot be
 read lets the dispatch through.
 
 `fankeel-writer`, `fankeel-implementer`, `fankeel-mutator` and `fankeel-mover`
