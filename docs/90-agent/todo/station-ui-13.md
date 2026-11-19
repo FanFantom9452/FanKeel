@@ -6,5 +6,5 @@ state: ready
 ---
 
 來源：land stage, task-20261119T011018，判決 docs/90-agent/judgements/2026-11-19-patrol-user-feedback.md 第 4 條（使用者要「之後要做可以再打開」）；鍵在 lib/profile.js:46，設定頁在 station-ui/src/components/Settings.tsx 與 station-ui/src/lib/settings.ts。
-要做成：設定頁列出 design.phone，標籤「這個專案要不要手機版面」，三態開關（未設／要／不要）。
+要做成：設定頁列出 design.phone，標籤「關卡 A 題 2 預設建議加畫手機版」，三態開關（未設／要／不要）。
 完成條件：設定頁顯示 design.phone 與標籤；切換會寫回專案設定；settings 測試涵蓋。

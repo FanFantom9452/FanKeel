@@ -62,7 +62,8 @@ test('the design skill sends gate A through direction.md and lets question 2 dec
     assert.match(design, /`--phone` whenever the `mockup:` line says `phone <width>`/);
     assert.match(design, /`design\.mockup: auto`\*\* still sends gate A/);
     for (const gone of ['mobileDeclared(fs.readFileSync', 'The project declared a phone, and nobody is asked',
-        'ask the user once, through AskUserQuestion, whether this project needs a phone layout', 'dispatch the mockup without asking']) {
+        'ask the user once, through AskUserQuestion, whether this project needs a phone layout', 'dispatch the mockup without asking',
+        'the session writes `true` itself']) {
         assert.ok(!design.includes(gone), 'still says: ' + gone);
     }
     assert.ok(fs.existsSync(path.join(ROOT, 'skills', 'fankeel-design', 'direction.md')), 'the link has a target');

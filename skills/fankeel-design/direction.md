@@ -119,6 +119,8 @@ write: .fankeel/build/<date>-<topic>/sketch-<letter>.html
 <design-traits.js's module paths>
 ```
 
+The session leaves `rules/mobile-web.md` out of a sketch prompt's paths unless the task is itself a
+phone screen: `--phone` follows the `mockup:` line, and the mockup agent reads that path as a phone task.
 `grain:` copies the `mockup:` line's word; `layout` draws the first screen only, `detail`
 adds one screen: the one the user reaches by doing the Situation's first job. No `## Use`
 block. Every sketch: static (no script), the project's width and stylesheet, the same

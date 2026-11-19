@@ -173,10 +173,10 @@ before drawing, and the mockup's url opens in the browser (`start` on Windows, `
 **Widths follow the project.** The mockup is drawn at desktop width alone unless the
 `mockup:` line says `phone <width>`: the narrowest `.fankeel/render.json` page of 480 or less
 (`mobileDeclared`), else 390. 關卡 A 題 2 decides the phone; `design.phone` decides only which of its two options is Recommended,
-and where its user map has `kind: phone-home`, the session writes `true` itself for that choice.
+as a user map's `kind: phone-home` does (it Recommends `加畫手機版`).
 A narrow page in `render.json` is build's check, not an answer. The session writes the answer into the prompt:
 `phone <width>` becomes "also draw a phone frame at <width> pixels wide" on the full mockup; a sketch
-draws one only when the task is itself a phone screen; `phone no` becomes "desktop only; draw no phone frame". Say at the gate in one sentence which
+draws one, and the session puts `rules/mobile-web.md` in its prompt's paths, only when the task is itself a phone screen; `phone no` becomes "desktop only; draw no phone frame". Say at the gate which
 way it went. `phone <width>` with no phone page in `render.json`: the plan adds one, so build's and
 verify's render reviewer can shoot it.
 

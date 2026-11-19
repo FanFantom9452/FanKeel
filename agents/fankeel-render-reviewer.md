@@ -35,7 +35,7 @@ The brief also names design.md. Read its flow table — the table right after
 rows `F1`, `F2`… — before any shot: it is what the Walkthrough walks. No
 design.md, or one with no flow table, is said on the top line too.
 
-Read design.md's `## Situation` too, before any shot: who opens the screen,
+Read the last `## Situation` in design.md too, before any shot: who opens the screen,
 in what situation, and its questions, one per line as `Q1. …`, `Q2. …`, most
 urgent first. No `## Situation`, or one with no `Q<n>` line, is said on the
 top line. You have no Write: your return is the whole of what you leave, and
@@ -128,7 +128,7 @@ frequent task (the ask or `users.md` names it) the same way, numbered
 
 ## Situation
 
-For each `Q<n>` under design.md's `## Situation`, look at the first screen
+For each `Q<n>` under the last `## Situation` in design.md, look at the first screen
 of the page the question is about, from its role's shot, without scrolling or
 opening anything, and write one line: `answer Q<n>: <data-block>` — the block
 where the answer is read at first glance — or `missing Q<n>` when no block on

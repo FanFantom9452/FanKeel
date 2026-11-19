@@ -58,3 +58,13 @@ test('## Sketch reading is one table of sources, and names what a sketch does no
     }
     assert.match(s.split('\n').find((l) => l.startsWith('| `rules/mobile-web.md`')), /only when the task is itself a phone screen/);
 });
+
+// Whole-branch review: --phone follows the mockup: line, and the mockup agent
+// reads rules/mobile-web.md in a prompt's paths as "the task is a phone screen",
+// so a sketch for 加畫手機版 on a desktop task would draw a phone frame.
+test('a sketch prompt leaves rules/mobile-web.md out unless the task is itself a phone screen', () => {
+    const flat = (t) => t.replace(/\s+/g, ' ');
+    assert.ok(flat(text()).includes("The session leaves `rules/mobile-web.md` out of a sketch prompt's paths unless the task is itself a phone screen"));
+    const skill = flat(fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8'));
+    assert.ok(skill.includes("a sketch draws one, and the session puts `rules/mobile-web.md` in its prompt's paths, only when the task is itself a phone screen"));
+});
