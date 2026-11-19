@@ -196,15 +196,14 @@ export function gateOf(sessions, id, now) {
   };
 }
 
-/** ⌘K 的頁面：側欄五項加設定；週報在文件裡、session 與關卡整頁從列表進，不另列。
- * href 是 route.ts hrefOf(key) 寫的 hash（Shell.test.tsx 的 "PAGES" describe 核對 href === hrefOf(key)）。
+/** ⌘K 的頁面：頂列四分頁加偏好（2026-11-19 spec §1）；session 與關卡從工作進，週報、文件健康在回顧裡，不另列。
+ * href 是 route.ts hrefOf(key) 寫的 hash（Shell.test.tsx 的 "PAGES" describe 核對 parseRoute(href) 落在五頁之一）。
  * 這個檔由 Node 直接 import（tests/station-v2-model.test.js），所以 PageKey 只在 JSDoc 裡引用。
  * @type {{ key: import('./route').PageKey, label: string, href: string }[]} */
 export const PAGES = [
   { key: 'now', label: '現在', href: '#/' },
-  { key: 'sessions', label: 'Sessions', href: '#/sessions' },
-  { key: 'projects', label: '專案', href: '#/projects' },
-  { key: 'spend', label: '花費', href: '#/spend' },
-  { key: 'docs', label: '文件', href: '#/docs' },
-  { key: 'settings', label: '設定', href: '#/settings' },
+  { key: 'work', label: '工作', href: '#/work' },
+  { key: 'files', label: '檔案', href: '#/files' },
+  { key: 'review', label: '回顧', href: '#/review' },
+  { key: 'prefs', label: '偏好', href: '#/prefs' },
 ];

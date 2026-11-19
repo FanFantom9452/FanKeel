@@ -91,7 +91,7 @@ describe('Weekly helpers', () => {
     expect(weeklyHref()).toBe('#/docs?tab=weekly');
     expect(weeklyHref('2026-10-30')).toBe('#/docs?tab=weekly&until=2026-10-30');
     expect(weeklyUntil(parseRoute('#/docs?tab=weekly&until=2026-10-27'))).toBe('2026-10-27');
-    expect(weeklyUntil({ page: 'docs', parts: ['2026-10-20'], query: new URLSearchParams('tab=weekly') })).toBe('2026-10-20');
+    expect(weeklyUntil({ page: 'review', tab: 'weekly', legacy: 'docs', parts: ['2026-10-20'], query: new URLSearchParams('tab=weekly') })).toBe('2026-10-20');
     expect(weeklyUntil(parseRoute('#/docs?tab=weekly&until=nope'))).toBeNull();
     expect(weeklyUntil(parseRoute('#/docs?tab=weekly'))).toBeNull();
   });
