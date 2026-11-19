@@ -5,11 +5,11 @@ import { CircleCheck, Hourglass, Trash2, X } from 'lucide-react';
 import { postForm } from '@/lib/fetch';
 import { Button } from '@/components/ui/button';
 import { ToolCard } from '@/components/Dash';
+import { rowOutcome, staleOutcome, whyWord } from '@/lib/outcome';
 import { hrefOf } from '@/lib/route';
 import { since } from '@/lib/sessions';
 import type { PageProps } from '@/lib/route';
 import type { Session } from '@/lib/model.js';
-import type { Got } from '@/lib/fetch';
 import './List.css';
 
 const FRESH_MS = 12 * 3600e3; // lib/registry.js:24 STALE_MS
@@ -56,35 +56,6 @@ function relLabel(t: number, now: number) {
   if (s < 60) return '剛剛';
   if (s < 3600) return Math.floor(s / 60) + ' 分前';
   return s < 86400 ? Math.floor(s / 3600) + ' 小時前' : Math.floor(s / 86400) + ' 天前';
-}
-
-/** station 拒絕的原因（scripts/station.js:1249,1253、lib/clear.js 的 reason）→ 畫在那一列下面的話。 */
-export function whyWord(reason: string) {
-  if (/running|live/.test(reason)) return '沒清掉：它又在跑了。你按下之後，這個 session 的 Claude Code 又回報了一次，station 不清在跑的 session。打開它看看是誰接手。';
-  if (/fresh/.test(reason)) return '沒清掉：它 12 小時內還有動作，station 不清。確定那個 Claude Code 已經關了，再按「仍然清掉」。';
-  return '沒清掉：' + reason;
-}
-const json = (t: string): { why?: unknown; refused?: unknown } | null => {
-  try { const v = JSON.parse(t); return v && typeof v === 'object' ? v : null; } catch { return null; }
-};
-type Outcome = { ok: true } | { ok: false; lost: boolean; why: string };
-/** POST /clear：200 {"ok":true}；409 {"ok":false,"why":…}；status 0 是沒送到。 */
-export function rowOutcome(got: Got<string>, word = whyWord): Outcome {
-  if (got.ok) return { ok: true };
-  if (got.status === 0) return { ok: false, lost: true, why: '' };
-  const v = json(got.why);
-  return { ok: false, lost: false, why: word(typeof v?.why === 'string' ? v.why : got.why) };
-}
-/** POST /clear-stale：被拒的 "<id>: <reason>" → id → reason；讀不懂時 '*' 代表這個 registry 全部；沒送到是 null。 */
-function staleOutcome(got: Got<string>): Map<string, string> | null {
-  if (!got.ok && got.status === 0) return null;
-  const v = json(got.ok ? got.data : got.why), out = new Map<string, string>();
-  if (!v || !Array.isArray(v.refused)) return got.ok ? out : out.set('*', 'station 回了 ' + got.status);
-  for (const line of v.refused) {
-    const s = String(line), at = s.indexOf(': ');
-    if (at > 0) out.set(s.slice(0, at), s.slice(at + 2));
-  }
-  return out;
 }
 
 const CODE = 'font-mono text-xs [overflow-wrap:anywhere]';
