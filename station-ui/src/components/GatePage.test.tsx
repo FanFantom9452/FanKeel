@@ -448,6 +448,13 @@ describe('Gate 分頁（工作 › Gate，spec §3）', () => {
     expect(answerCalls()).toHaveLength(0);
     expect(go).toHaveBeenLastCalledWith(hrefOf('work', ID, 'gate'));
   });
+  it('inside Work the tab pads its own sides; the full page leaves that to the page shell', () => {
+    render(gateTab().render(SESSION, props()) as ReactElement);
+    expect(document.querySelector('[data-block="gate-page"]')!.classList).toContain('px-4');
+    document.body.innerHTML = '';
+    page();
+    expect(document.querySelector('[data-block="gate-page"]')!.classList).not.toContain('px-4');
+  });
   it('not at a gate, the tab points to 經過 instead of the old session page', () => {
     render(gateTab().render({ ...SESSION, gateAt: null, pending: null }, props()) as ReactElement);
     expect(card().querySelector('a')!.getAttribute('href')).toBe(hrefOf('work', ID, 'trail'));

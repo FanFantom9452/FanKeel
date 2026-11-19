@@ -431,7 +431,8 @@ function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: 
   );
 
   return (
-    <div data-block="gate-page" className="gp-page" onKeyDown={onKey}>
+    // 整頁靠 App 外殼的 p-4 md:p-8 留邊；工作 › Gate 分頁的容器沒有內距，邊要自己留。
+    <div data-block="gate-page" className={head ? 'gp-page' : 'gp-page px-4'} onKeyDown={onKey}>
       <div className="gp-grid">
         <div className="gp-work">
           {head && <GateHead s={s} waiting={waiting} />}
