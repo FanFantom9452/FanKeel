@@ -134,7 +134,7 @@ describe('Work', () => {
     expect(rule('.wk-handle::after')).toMatch(/content:\s*'叫回 Sessions 面板'/);
   });
 
-  it('below 900px or on a coarse pointer gives every control on the page 44x44 and 8px apart', async () => {
+  it('at every width gives every control on the page 44x44 and 8px apart, the first row 8px below the top bar', async () => {
     registerWorkTab({ key: 'gate', icon: FileDiff, label: 'Gate', render: () => null });
     // The diff tab, the Gate tab (drawer tucked, so its open button shows) and the card between them hold every control.
     render(<Work {...props({ id: 'aaaa1111', tab: 'diff', q: 'path=hooks%2Fpane.ts' })} />);
@@ -142,7 +142,8 @@ describe('Work', () => {
     fireEvent.click(screen.getByRole('button', { name: '改的檔 面板選單' }));
     render(<Work {...props({ id: 'aaaa1111', tab: 'gate' })} />);
     render(<Work {...props({ id: 'aaaa1111' })} />);
-    const rule = ruleOf(mediaOf('@media (pointer: coarse), (max-width: 899px)'));
+    // render's a11y probe measures at 1280 too, so these rules sit outside any @media.
+    const rule = ruleOf(css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''));
     const targets = ['.wk-seg a', '.wk-tabs a', '.wk-link', '.wk-ib', '.wk-desk', '.wk-dnav button', '.pm-btn', '.pm-item', '.wk-files a', '.wk-list a', '.wk [data-slot="button"]'];
     for (const sel of targets) {
       expect(document.querySelector(sel), sel).not.toBeNull();
@@ -152,6 +153,8 @@ describe('Work', () => {
     for (const sel of ['.wk-seg', '.wk-tabs', '.wk-tab-file', '.wk-dnav', '.wk-wait']) expect(rule(sel), sel).toMatch(has('gap', '8px'));
     for (const sel of ['.wk-list li + li', '.wk-files li + li', '.pm-item + .pm-item']) expect(rule(sel), sel).toMatch(has('margin-block-start', '8px'));
     expect(rule('.wk-wait')).toMatch(/display:\s*flex/);
+    expect(rule('.wk')).toMatch(has('padding-block-start', '8px'));
+    expect(rule('.wk-ph')).toMatch(/flex-wrap:\s*wrap/);
   });
 
   it('switches the left column to this project TODO and opens one in the centre', () => {

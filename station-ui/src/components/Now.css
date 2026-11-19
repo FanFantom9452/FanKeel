@@ -58,7 +58,7 @@
 .now-share-bar:has([data-hot]) .now-seg:not([data-hot]) { opacity: .35; }
 .now-share-t { flex-shrink: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .now-rows { margin: 0; padding: 0; list-style: none; }
-.now-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 140px 64px 80px 16px; align-items: center; gap: 16px; min-block-size: 48px; padding: 0 12px; border-block-end: 1px solid var(--border); transition: background-color 150ms ease-out; }
+.now-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 140px 64px 80px 16px; align-items: center; gap: 16px; min-block-size: 48px; padding: 4px 12px; border-block-end: 1px solid var(--border); transition: background-color 150ms ease-out; }
 .now-row:hover, .now-row[data-hot] { background: color-mix(in oklch, var(--muted) 70%, transparent); }
 .now-row-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.4; }
 .now-st { inline-size: 18px; block-size: 18px; }
@@ -103,6 +103,22 @@
 .now-landed > svg:first-child { inline-size: 16px; block-size: 16px; color: var(--sd-muted-ink); }
 .now-landed-v { display: inline-flex; align-items: baseline; gap: 4px; justify-self: end; }
 .now-landed-u, .now-landed-p { color: var(--sd-muted-ink); font-size: 13px; white-space: nowrap; }
+/* 點擊目標至少 44px、彼此隔 8px（lib/probes/a11y.js TAP、GAP）：render 審查在 412 和 1280 都量，所以不放進 @media。 */
+.now-count, .now-cost, .now-share-t, .now-files { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
+.now-row-t, .now-gate-t { display: block; min-block-size: 44px; line-height: 44px; }
+.now-ib { inline-size: 44px; block-size: 44px; }
+/* 單字選項（「是」）或還沒讀數的「—」不到 44 寬。 */
+.now-chip, .now-spend-i, .now-landed { min-block-size: 44px; min-inline-size: 44px; }
+.now-chip { justify-content: center; }
+.now-send, .now-also-b, .now-also-m > a { min-block-size: 44px; }
+.now-also-m > a { display: inline-flex; align-items: center; gap: 4px; }
+/* 探針量元素本身的框，偽元素撐的熱區不算。所以每段本身是 44×44、段間 8px，看得到的 12px 色條改由 ::before 畫在框中間、
+   往段間各伸 3px，條看起來仍是段間 2px。排不下就換行，不擠出條外。 */
+.now-share-bar { block-size: auto; overflow: visible; flex-wrap: wrap; gap: 8px; }
+.now-seg { position: relative; min-inline-size: 44px; block-size: 44px; background: none; border-radius: 0; }
+.now-seg::before { content: ""; position: absolute; inset: 16px -3px; border-radius: 2px; background: var(--seg); }
+.now-seg:first-child::before { inset-inline-start: 0; border-start-start-radius: 6px; border-end-start-radius: 6px; }
+.now-seg:last-child::before { inset-inline-end: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; }
 /* 窄寬：收成一欄，gate 卡一欄，在跑列收掉站別與檔數 */
 @media (max-width: 1100px) {
   .now { grid-template-columns: minmax(0, 1fr); }
@@ -114,21 +130,4 @@
   /* 初始化中的列沒有站別點，Dots 直接回一個 .now-stage，不藏就擠進 80px 欄、把花費與箭頭推到第二行。 */
   .now-row .now-route, .now-row > .now-stage, .now-row .now-files { display: none; }
   .now-gate-f { flex-wrap: wrap; }
-  /* 手機的點擊目標至少 44px（render 審查以 412 寬、fine pointer 量，所以用寬度不用 pointer: coarse）。 */
-  .now-count, .now-cost, .now-share-t { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
-  .now-row-t, .now-gate-t { display: block; min-block-size: 44px; line-height: 44px; }
-  .now-ib { inline-size: 44px; block-size: 44px; }
-  /* 單字選項（「是」）或還沒讀數的「—」不到 44 寬。 */
-  .now-chip, .now-spend-i, .now-landed { min-block-size: 44px; min-inline-size: 44px; }
-  .now-chip { justify-content: center; }
-  .now-send, .now-also-b, .now-also-m > a { min-block-size: 44px; }
-  .now-also-m > a { display: inline-flex; align-items: center; gap: 4px; }
-  /* render 的 a11y 探針量元素本身的框（44×44、彼此隔 8px，lib/probes/a11y.js TAP、GAP），偽元素撐的熱區不算。
-     所以每段本身是 44×44、段間 8px，看得到的 12px 色條改由 ::before 畫在框中間、往段間各伸 3px，條看起來仍是段間 2px。
-     排不下就換行，不擠出條外。 */
-  .now-share-bar { block-size: auto; overflow: visible; flex-wrap: wrap; gap: 8px; }
-  .now-seg { position: relative; min-inline-size: 44px; block-size: 44px; background: none; border-radius: 0; }
-  .now-seg::before { content: ""; position: absolute; inset: 16px -3px; border-radius: 2px; background: var(--seg); }
-  .now-seg:first-child::before { inset-inline-start: 0; border-start-start-radius: 6px; border-end-start-radius: 6px; }
-  .now-seg:last-child::before { inset-inline-end: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; }
 }

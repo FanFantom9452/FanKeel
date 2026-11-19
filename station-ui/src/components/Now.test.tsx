@@ -1,4 +1,6 @@
 // station-ui/src/components/Now.test.tsx — 「現在」（spec §2；synthesis.html 的 now-*）：資料函式與畫面。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -294,5 +296,29 @@ describe('Now — 畫面', () => {
     const c = draw([], {}, { loading: true, hasData: false, error: null, readAt: null }).container;
     expect([...c.querySelectorAll('[data-count]')].map((e) => e.textContent)).toEqual(['—', '—']);
     expect(block(c, 'now-landed').textContent).toContain('—');
+  });
+});
+
+// vitest blanks every .css import, so the stylesheet is read from disk; comments and @media blocks go, leaving the rules every width gets.
+const nowCss = readFileSync(resolve(__dirname, 'Now.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+const nowRules = [...nowCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(/,(?![^()[\]]*[)\]])/).map((x) => x.trim()), body: m[2] }));
+const nowRule = (sel: string) => nowRules.filter((r) => r.sel.includes(sel)).map((r) => r.body).join(';');
+// `block-size` must not match inside `min-block-size`, nor `44px` inside `144px`.
+const has = (prop: string, v: string) => new RegExp(`(?<![-\\w])${prop}:\\s*${v}(?![\\w%])`);
+// render's a11y probe (lib/probes/a11y.js:11-12, TAP 44, GAP 8) measures at 1280 as well as 412, so the 44px boxes sit outside @media.
+describe('Now.css — 44px targets 8px apart at every width', () => {
+  it('every link and button on the page is a 44px box', () => {
+    for (const sel of ['.now-count', '.now-cost', '.now-share-t', '.now-files', '.now-chip', '.now-spend-i', '.now-landed']) {
+      expect(nowRule(sel), sel).toMatch(has('min-block-size', '44px'));
+      expect(nowRule(sel), sel).toMatch(has('min-inline-size', '44px'));
+    }
+    for (const sel of ['.now-row-t', '.now-gate-t', '.now-send', '.now-also-b', '.now-also-m > a']) expect(nowRule(sel), sel).toMatch(has('min-block-size', '44px'));
+    expect(nowRule('.now-ib')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
+    expect(nowRule('.now-seg')).toMatch(has('min-inline-size', '44px'));
+    expect(nowRule('.now-seg')).toMatch(/(?<![-\w])block-size:\s*44px/);
+  });
+  it('stacked rows pad their 44px targets 4px each side of the 1px rule, and segments sit 8px apart', () => {
+    for (const sel of ['.now-row', '.now-also-r']) expect(nowRule(sel), sel).toMatch(/(?<![-\w])padding:\s*4px 12px/);
+    expect(nowRule('.now-share-bar')).toMatch(has('gap', '8px'));
   });
 });
