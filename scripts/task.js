@@ -1957,6 +1957,24 @@ function onBase(dir) {
     return branch === branchgap.baseOf(dir) ? branch : null;
 }
 
+// docs/90-agent/plans/2026-11-19-dispatch-measures-design.md §3: how many
+// files the merge changed, from the land log's merge record (scripts/land.js
+// writes `done merge { base, sha }`). Null when there is no such record or git
+// cannot answer; cmdLand then counts the claims, which are capped at
+// registry.MAX_CLAIMS and blind to Bash writes — a floor, not a count.
+function mergedFiles(root, data, projectRoot) {
+    const landlog = require('../lib/landlog.js');
+    let merge = null;
+    try { merge = landlog.state(landlog.fileFor(root, data)).merge; } catch (e) { return null; }
+    const ends = merge && merge.phase === 'done' ? merge.data : null;
+    if (!ends || !ends.base || !ends.sha) return null;
+    try {
+        const out = execFileSync('git', ['diff', '--name-only', String(ends.base), String(ends.sha)],
+            { windowsHide: true, cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        return { files: out.split(/\r?\n/).filter((l) => l.trim()).length, filesFrom: 'merge' };
+    } catch (e) { return null; }
+}
+
 // 使用者在 land 選單實際答的（或 profile 已經答的），寫一次進 entry。不動 stage、
 // 不動 badge——land 這個時間點通常已經在往 down 走，不是 collision 相關的欄位。
 // `profile.suggest` 讀回這裡的紀錄，是 `keep` 唯一能被建議出來的路徑：
@@ -2001,6 +2019,9 @@ function cmdLand(root, opts) {
     }
     const kind = landedOn ? 'direct' : verb;
 
+    // §3: read outside the lock — git runs here, and the update below only
+    // copies the answer in.
+    const merged = mergedFiles(root, current, projectRoot);
     let data = null;
     const wrote = registry.update(root, id, (d) => {
         if (d.active !== true) return false;
@@ -2010,6 +2031,8 @@ function cmdLand(root, opts) {
         if (opts.push !== undefined) land.push = opts.push;
         if (g) land.gap = { ahead: g.ahead, behind: g.behind, days: g.days, unpushed: g.unpushed };
         d.land = land;
+        d.measure = Object.assign({}, plainMap(d.measure),
+            merged || { files: registry.claimsOf(d).length, filesFrom: 'claims' });
         data = d;
         return true;
     });
@@ -2197,15 +2220,22 @@ function cmdIntends(root, opts) {
     const given = opts.positional;
     if (!given.length) fail('Give the plan or design file: intends <file>... --session <id>');
     const listed = [];
+    // §3: each plan's task count, keyed by its path from the root, so the
+    // same plan read twice replaces its count rather than adding to it. A
+    // design has no tasks and is not counted.
+    const counts = {};
     for (const file of given) {
         let text = null;
         try {
             text = fs.readFileSync(path.resolve(file), 'utf8');
         } catch (e) { /* named below */ }
         if (text === null) fail('Cannot read ' + file);
-        const paths = /-design\.md$/.test(file)
+        const isDesign = /-design\.md$/.test(file);
+        const tasks = isDesign ? null : plantasks.parsePlan(text).tasks;
+        if (tasks) counts[posix(path.relative(root, path.resolve(file)))] = tasks.length;
+        const paths = isDesign
             ? plantasks.filedPaths(text)
-            : plantasks.parsePlan(text).tasks.flatMap((t) => t.modify.concat(t.delete, t.test));
+            : tasks.flatMap((t) => t.modify.concat(t.delete, t.test));
         for (const p of paths) if (!listed.includes(p)) listed.push(p);
     }
     const mine = registry.readSession(root, id);
@@ -2213,6 +2243,10 @@ function cmdIntends(root, opts) {
 
     const sub = registry.projectOf(mine).replace(/\\/g, '/').replace(/\/+$/, '');
     if (!registry.setIntends(root, id, listed.map((p) => (sub ? sub + '/' + p : p)))) fail('Could not write the entry.');
+    if (Object.keys(counts).length && !registry.update(root, id, (d) => {
+        const m = plainMap(d.measure);
+        d.measure = Object.assign({}, m, { planTasks: Object.assign({}, plainMap(m.planTasks), counts) });
+    })) fail('Could not write the entry.');
     const data = registry.readSession(root, id) || mine;
 
     const liveState = live.readLive(live.liveConfigDir(), id);
