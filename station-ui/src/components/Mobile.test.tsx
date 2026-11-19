@@ -588,6 +588,19 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     expect(block('.m-icon-btn')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
     for (const sel of ['.m-tab', '.m-row']) expect(block(sel), sel).toMatch(/min-block-size:\s*56px/);
   });
+  it('the option input is a 44px box with its 20px mark inside, and the seg tabs sit 8px apart (todo station-ui-9, station-ui-4)', () => {
+    const input = block(':is(.m-phone, .m-sheet) .sd-opt input');
+    expect(input).toMatch(/appearance:\s*none/);
+    expect(input).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
+    expect(input).not.toMatch(/inline-size:\s*20px/);
+    expect(block(':is(.m-phone, .m-sheet) .sd-opt input::before')).toMatch(/inline-size:\s*20px;\s*block-size:\s*20px/);
+    expect(block(':is(.m-phone, .m-sheet) .sd-opt input[type="radio"]::before')).toMatch(/border-radius:\s*999px/);
+    expect(block(':is(.m-phone, .m-sheet) .sd-opt input:checked::before')).toMatch(/border-color:\s*var\(--primary\)/);
+    // Two stacked 44px inputs need GAP = 8 between them (lib/probes/a11y.js:12): 12px padding makes a one-line option 52px.
+    expect(block(':is(.m-phone, .m-sheet) .sd-opt')).toMatch(/padding:\s*12px 8px/);
+    expect(block('.m-seg')).toMatch(/(?<![-\w])gap:\s*8px/);
+    expect(block('.m-seg')).not.toMatch(/(?<![-\w])gap:\s*4px/);
+  });
   it('keyboard focus draws a ring in the phone and in the portalled sheet', () => {
     expect(block(':is(.m-phone, .m-sheet) :focus-visible')).toMatch(/outline:\s*2px solid var\(--ring\)/);
     expect(block(':is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible)')).toMatch(/outline:\s*2px solid/);

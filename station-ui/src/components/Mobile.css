@@ -53,11 +53,15 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 :is(.m-phone, .m-sheet) .sd-q { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
 :is(.m-phone, .m-sheet) .sd-q-legend { padding: 0; margin-block-end: 8px; font-weight: 500; overflow-wrap: anywhere; }
 /* No other sheet declares a base .sd-opt; these are the only option rules, one ruled list with no gap or box (mockup-F10:57-59). */
-:is(.m-phone, .m-sheet) .sd-opts { gap: 0; border-block: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt { display: flex; align-items: flex-start; gap: 16px; padding: 8px; min-block-size: 44px; border: 0; border-radius: 0; cursor: pointer; }
+:is(.m-phone, .m-sheet) .sd-opts { gap: 0; border-block: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt { display: flex; align-items: flex-start; gap: 16px; padding: 12px 8px; min-block-size: 44px; border: 0; border-radius: 0; cursor: pointer; }
 :is(.m-phone, .m-sheet) .sd-opt + .sd-opt { border-block-start: 1px solid var(--border); } :is(.m-phone, .m-sheet) .sd-opt:has(input:checked) { background: var(--muted); border-color: var(--border); }
 :is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
 :root.dark :is(.m-phone, .m-sheet) { color-scheme: dark; }
-:is(.m-phone, .m-sheet) .sd-opt input { margin: 4px 0 0; inline-size: 20px; block-size: 20px; accent-color: var(--primary); flex-shrink: 0; }
+:is(.m-phone, .m-sheet) .sd-opt input { appearance: none; display: grid; place-content: center; box-sizing: border-box; inline-size: 44px; block-size: 44px; margin: -12px -12px -4px; padding: 0; border: 0; background: transparent; cursor: pointer; flex-shrink: 0; }
+:is(.m-phone, .m-sheet) .sd-opt input::before { content: ""; box-sizing: border-box; inline-size: 20px; block-size: 20px; border: 2px solid var(--muted-foreground); border-radius: 4px; background: var(--background); }
+:is(.m-phone, .m-sheet) .sd-opt input[type="radio"]::before { border-radius: 999px; }
+:is(.m-phone, .m-sheet) .sd-opt input:checked::before { border-color: var(--primary); background: radial-gradient(circle, var(--primary) 0 4px, transparent 4.5px); }
+:is(.m-phone, .m-sheet) .sd-opt input[type="checkbox"]:checked::before { background: var(--primary); box-shadow: inset 0 0 0 3px var(--background); }
 :is(.m-phone, .m-sheet) .sd-opt-body { gap: 4px; } :is(.m-phone, .m-sheet) .sd-opt-label, :is(.m-phone, .m-sheet) .sd-opt-desc { overflow-wrap: anywhere; }
 :is(.m-phone, .m-sheet) .sd-opt-label, .m-row-name { font-weight: 500; }
 :is(.m-phone, .m-sheet) .sd-opt:has(input:checked) .sd-opt-desc { color: var(--sd-muted-ink); }
@@ -110,7 +114,7 @@ button.m-row { cursor: pointer; }
 .m-over { grid-column: 1 / -1; justify-content: center; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-decoration: none; }
 .m-over-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--m-warn); }
 .m-over-l svg, .m-over-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; color: var(--m-warn); }
-.m-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 10px; background: var(--muted); }
+.m-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px; border-radius: 10px; background: var(--muted); }
 .m-seg-tab { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 13px; cursor: pointer; }
 .m-seg-tab[aria-selected="true"] { background: var(--background); color: var(--foreground); font-weight: 600; }
 .m-seg-n { min-inline-size: 20px; padding-inline: 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; line-height: 20px; text-align: center; }
