@@ -40,13 +40,16 @@ describe('Shell', () => {
     const bell = screen.getByRole('link', { name: '等你：2 個關卡' });
     expect(bell.getAttribute('href')).toBe('#/');
   });
-  it('the brand is the six-segment hexagon ring and 測站, not the lucide hexagon', () => {
+  it('the brand is the six-segment hexagon ring and Fankeel, not the lucide hexagon', () => {
     draw();
     const brand = document.querySelector('[data-block="shell-brand"]') as HTMLElement;
     expect(brand.getAttribute('href')).toBe('#/');
+    expect(brand.getAttribute('title')).toBe('Fankeel：回到「現在」');
     expect(brand.querySelectorAll('svg[data-glyph="hex6"] path[data-seg]')).toHaveLength(6);
     expect(brand.querySelectorAll('svg[data-glyph="hex6"] path')).toHaveLength(8);
-    expect(brand.textContent).toContain('測站');
+    expect(brand.textContent).toContain('Fankeel');
+    expect(brand.textContent).toContain('Fankeel 首頁');
+    expect(brand.textContent).not.toContain('測站');
     expect(document.querySelector('.lucide-hexagon')).toBeNull();
   });
   it('the language switch is not hidden at any width', () => {

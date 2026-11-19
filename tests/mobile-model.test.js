@@ -117,7 +117,7 @@ test('a project station.hide takes off the phone too, and nothing private rides 
 
 test('the manifest installs /m standalone with its one svg icon', () => {
     assert.deepEqual(JSON.parse(mobile.manifest()), {
-        name: 'fankeel 測站', short_name: 'fankeel', id: '/m', start_url: '/m', scope: '/', display: 'standalone',
+        name: 'Fankeel', short_name: 'fankeel', id: '/m', start_url: '/m', scope: '/', display: 'standalone',
         background_color: '#f2f4f3', theme_color: '#10151d', icons: [{ src: '/m/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
     });
 });

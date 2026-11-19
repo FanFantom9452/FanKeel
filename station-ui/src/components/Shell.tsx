@@ -1,4 +1,4 @@
-// station-ui/src/components/Shell.tsx — 外殼：頂列（shell-header，品牌是舊版六段蜂巢環＋「測站」）、側邊導覽五項（side-nav，照 mockup.html shell-nav）、手機底部分頁列同五項。
+// station-ui/src/components/Shell.tsx — 外殼：頂列（shell-header，品牌是舊版六段蜂巢環＋「Fankeel」）、側邊導覽五項（side-nav，照 mockup.html shell-nav）、手機底部分頁列同五項。
 // 每個可點的盒子至少 44x44、相鄰的隔 8px（render.js --a11y 量實際盒子，不分 pointer）；呼吸燈只閃 3 次；只用邏輯屬性，使用者文字 dir="auto"。
 // 每個連結都是 hrefOf(key) 寫的 #/… hash；current 是現在這頁，session 與關卡整頁算在 Sessions 一區（data-in-section），週報在文件裡、設定在頂列。
 import type { ReactNode } from 'react';
@@ -104,10 +104,10 @@ export function Shell({ waiting, load, theme, host, onTheme, onPalette, current,
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex h-14 items-center gap-2 px-2 md:gap-4 md:px-4">
-          <a data-block="shell-brand" href={hrefOf('now')} title="fankeel 測站：回到「現在」" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
+          <a data-block="shell-brand" href={hrefOf('now')} title="Fankeel：回到「現在」" className="inline-flex min-w-11 self-stretch items-center justify-center gap-2 font-semibold sm:justify-start">
             <Glyph />
-            <span className="hidden truncate sm:inline">測站</span>
-            <span className="sr-only sm:hidden">fankeel 測站 首頁</span>
+            <span className="hidden truncate sm:inline">Fankeel</span>
+            <span className="sr-only sm:hidden">Fankeel 首頁</span>
           </a>
           <button
             type="button"
