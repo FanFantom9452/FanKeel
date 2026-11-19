@@ -593,6 +593,22 @@ function placeholder(entry) {
     return Boolean(entry) && !entry.task && (entry.stage === 'init' || entry.stage === 'ask');
 }
 
+// docs/90-agent/plans/2026-11-19-dispatch-measures-design.md §1: how hard a
+// task is, for analysis only. A class someone said (--class, class.default,
+// or a preset route) is the tier; a task started on a TODO list is a patrol,
+// its own bucket; anything else is read off the heaviest stage on the route.
+// Never written into `class`: lib/render.js dispatchFor reads that to raise
+// the implementer's floor, and a derived tier there would change dispatch.
+function tierFor({ cls, todo, route }) {
+    const said = String(cls || '').trim().toLowerCase();
+    if (said && CLASSES[said]) return { tier: said, tierFrom: 'class' };
+    if (Array.isArray(todo) && todo.length) return { tier: 'patrol', tierFrom: 'todo' };
+    const stages = normaliseRoute(route) || FULL_ROUTE;
+    if (stages.includes('plan') || stages.includes('audit')) return { tier: 'architectural', tierFrom: 'route' };
+    if (stages.includes('design')) return { tier: 'bounded', tierFrom: 'route' };
+    return { tier: 'spike', tierFrom: 'route' };
+}
+
 function cmdStart(root, opts) {
     const id = requireSession(opts);
     const existing = registry.readSession(root, id);
@@ -672,6 +688,9 @@ function cmdStart(root, opts) {
         // later `route` may add to and never drop below. A profile default or a
         // hand-written route is not a decision anyone said, so it sets none.
         floor: opts.class ? String(opts.class).trim().toLowerCase() : undefined,
+        // §1: every task has a tier, however it started; `class` above is
+        // left exactly as it was.
+        measure: tierFor({ cls, todo: opts.todo, route }),
         // Which registry answers "is that session still running". Only this
         // session knows, and a reader under a different CLAUDE_CONFIG_DIR has no
         // way to guess it — without this it judged a running neighbour dead.
@@ -1261,6 +1280,11 @@ function cmdTask(root, opts) {
         delete d.nudge;
         const route = normaliseRoute(d.route) || FULL_ROUTE.slice();
         d.route = route;
+        // §1: a new task gets a new measure, not a merge — the old task's
+        // planTasks and files are not this one's, and `d.todo` was dropped
+        // above, so a patrol tier from it would be stale. `class` is kept,
+        // so a said class stays the tier; otherwise the kept route decides.
+        d.measure = tierFor({ cls: d.class, todo: undefined, route });
         d.stage = route[0];
         registry.stampEntry(d, route[0], Date.parse(stamp));
         data = d;
@@ -1651,6 +1675,10 @@ function cmdAdopt(root, opts) {
         // can name a route the record does not have, which is this defect one
         // session sideways.
         class: classForRoute(adoptedRoute) || undefined,
+        // §1: the source's measure crosses over whole, planTasks with it; a
+        // source written before measure existed gets one derived here.
+        measure: plainMap(source.measure).tier ? Object.assign({}, source.measure)
+            : tierFor({ cls: source.floor, todo: registry.todosOf(source), route: adoptedRoute }),
         stage: source.stage || 'survey',
         // This session's, not the source's. The task moves between sessions and
         // the directory belongs to the session — the one giving it up may
@@ -1898,6 +1926,10 @@ function cmdRoute(root, opts) {
         const cls = classForRoute(given);
         if (cls) d.class = cls;
         else delete d.class;
+        // §1: the tier follows the new route. A preset route set `class` just
+        // above, so it reads as said (`tierFrom: 'class'`); the other keys of
+        // measure (planTasks, files) are kept.
+        d.measure = Object.assign({}, plainMap(d.measure), tierFor({ cls, todo: registry.todosOf(d), route: given }));
         data = d;
     });
     if (!wrote) fail('Could not write the entry.');
