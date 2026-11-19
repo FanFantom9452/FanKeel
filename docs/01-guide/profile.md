@@ -80,6 +80,9 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `preanswer.rules` | 預答時硬停的自訂規則：allow 放行某類硬停裡符合的指令片段，stop 加一條額外要停的樣式（stop 優先於 allow）；不設就只有內建四類 | 每行一條 `allow|stop <push|delete|merge|launch> <正規式>` | 不設 |
 | `schema.snapshot` | schema 快照（JSON Lines，一行一欄）的路徑；verify gate 據此列出任務改了哪些表與欄；不設則整個紅線功能靜默，全程不連資料庫 | 專案內的相對路徑，例如 db/schema.jsonl；內建為空 | 不設，維持內建 |
 | `schema.migrations` | migration 目錄；它最新一筆 commit 晚於 schema 快照時，紅線標「落後」 | 專案內的相對目錄，例如 alembic/versions；內建 `migrations` | 不設，維持內建 |
+| `ui.panels` | 監控站各面板放在哪一邊，面板選單一改就自動記住；只讀機器層；不設照各頁預設 | 逗號分隔的 面板:位置，位置是 left、right、bottom 或 hidden | 不設 |
+| `ui.files.mode` | 檔案頁左側先列什麼：changes 改動、flat 只看檔案、path 路徑、tree 完整樹；只讀機器層 | `changes`、`flat`、`path`、`tree`；內建 `changes` | 不設，維持內建 |
+| `ui.landing` | 打開監控站、網址沒指定頁時先到哪一頁；只讀機器層 | `now`、`work`、`files`、`review`、`prefs`；內建 `now` | 不設，維持內建 |
 <!-- PROFILE_TABLE:END -->
 
 `preanswer.rules` 讓你自己調整預答（`task.js preanswer`、`task.js away`）時的硬停。每行一條，寫成 `allow <類別> <正規式>` 或 `stop <類別> <正規式>`，類別是 `push`、`delete`、`merge`、`launch` 之一，正規式不分大小寫、整行 200 字內、最多 30 行。`allow` 只放行「內建樣式攔下、而且你的正規式也符合」的那一段指令（以 `&&`、`||`、`;`、`|`、換行切段，所以 `ruff.exe check; notepad.exe` 不會因為放行 ruff 而放行 notepad）；`stop` 在整條指令上比對，符合就停，優先於 `allow`。例：`task.js profile set preanswer.rules "allow launch ruff\.exe"`，之後 `.venv/Scripts/ruff.exe check` 在預答下不再詢問；沒設的專案維持內建四類。預答期間改 `preanswer.rules`（`profile set/unset`，或直接寫 `.fankeel/profile.json`）本身就是硬停，任何 `allow` 都放行不了。規則在 `task.js preanswer` 或 `task.js away` 開始時就凍結，預答期間改 profile 要到下一次預答才生效，`profile show` 看到的是現行 profile，不是凍結的那份。目前生效的規則用 `task.js profile show` 看。
