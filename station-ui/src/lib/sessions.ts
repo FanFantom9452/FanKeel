@@ -149,6 +149,12 @@ export function pagesShown(pages: number, pg: number): (number | 'gap')[] {
 export const staleOf = (all: Sess[]) => all.filter((s) => needOf(s) === 'stop').sort((a, b) => lastOf(a) - lastOf(b));
 const cents = (v: number) => Math.round(v * 100) / 100;
 
+/** 頁面用的「現在」：時鐘落在資料最新的動靜之前（render 把 Date 凍在 2026-01-01，lib/stable.js:6；或裝置時鐘慢），
+ *  就墊到那個動靜，停了多久才不會是負數、畫成「—」。時鐘正常時原樣回傳。 */
+export function clockOf(all: Sess[], now: number): number {
+  return all.reduce((t, s) => Math.max(t, lastOf(s)), now);
+}
+
 /** Sessions 頁的四格 KPI；series 是 H2 的 14 天計數，還沒有時走勢線是空的。 */
 export function kpisOf(all: Sess[], series: Series | null, now: number): Kpis {
   const in7 = all.filter((s) => inPeriod(s, '7', now));

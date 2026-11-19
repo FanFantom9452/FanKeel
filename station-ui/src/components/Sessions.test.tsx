@@ -47,6 +47,14 @@ describe('Sessions', () => {
     fireEvent.click(screen.getByRole('button', { name: '第 2 頁' }));
     expect(rows(container)).toEqual(['sess0010-x', 'sess0011-x']);
   });
+  it('a clock behind the data (render freezes Date at 2026-01-01) still says how long the stale ones stopped', () => {
+    const FROZEN = Date.UTC(2026, 0, 1, 12);
+    const { container } = draw(TWELVE, { now: FROZEN, load: { ...OK, readAt: FROZEN } });
+    expect(block(container, 'ss-kpi')?.textContent).toContain('最久停了 1 天');
+    expect(block(container, 'ss-need')?.textContent).toContain('最久的停了 1 天');
+    expect([...container.querySelectorAll('[data-block="ss-stale"] .ss-row-v')].map((v) => v.textContent)).toEqual(['停了 1 天', '停了 1 天']);
+    expect(container.textContent).not.toContain('停了 —');
+  });
   it('a row reads its state, project and stop; sorting by cost flips on a second press', () => {
     const { container } = draw();
     const first = container.querySelector('[data-row="sess0000-x"]')!;

@@ -9,7 +9,7 @@ import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
 import { StaleCard, useStale } from '@/components/List';
 import { hrefOf } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
-import { DAYS, FRESH, NEED_WORD, PER, PLABEL, QUOTA_TITLE, ROUTE, SORTS, compareOf, costOf, int, itemsOf, kpisOf, lastOf, midSplit, money, needOf, pageOf, pagesShown, placeOf, quotaParts, routesOf, since, startOf, view, when } from '@/lib/sessions';
+import { DAYS, FRESH, NEED_WORD, PER, PLABEL, QUOTA_TITLE, ROUTE, SORTS, clockOf, compareOf, costOf, int, itemsOf, kpisOf, lastOf, midSplit, money, needOf, pageOf, pagesShown, placeOf, quotaParts, routesOf, since, startOf, view, when } from '@/lib/sessions';
 import type { Account, Item, Line, Need, Query, RouteRow, Sess, Series, SortKey } from '@/lib/sessions';
 import './Sessions.css';
 
@@ -291,9 +291,11 @@ function usePhone() {
 }
 
 export function Sessions(props: PageProps) {
-  const { data, load, now, route } = props;
-  const st = useStale(props);
+  const { data, load, route } = props;
   const raw = useMemo(() => (data?.sessions ?? []) as unknown as Sess[], [data]);
+  // 時鐘落後資料（render 凍住 Date）時用最新動靜當現在；KPI、要你做的事、清單與停了沒收卡（StaleCard 的 now）同一個基準。
+  const now = clockOf(raw, props.now);
+  const st = useStale({ ...props, now });
   // 剛按清掉、還在復原期的列，清單與 KPI 也當它已結束：banner、KPI、清單、卡片同一刻變。
   const all = useMemo(() => raw.map((s) => (st.act.cleared.has(s.id + '|' + s.root) ? { ...s, state: 'down' } : s)), [raw, st.act.cleared]);
   const accounts = (data?.quota as { accounts?: Account[] } | undefined)?.accounts ?? [];

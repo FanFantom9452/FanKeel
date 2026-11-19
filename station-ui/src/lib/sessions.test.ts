@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as sessions from './sessions';
 import { median } from '@/lib/format';
-import { FRESH, NEED_WORD, compareOf, itemsOf, kpisOf, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
+import { FRESH, NEED_WORD, clockOf, compareOf, itemsOf, kpisOf, needOf, pageOf, pagesShown, quotaParts, routesOf, since, staleOf, tokensOf, view } from './sessions';
 import type { Sess } from './sessions';
 
 const NOW = new Date(2026, 10, 17, 12, 0, 0).getTime();
@@ -127,6 +127,20 @@ describe('sessions page parts', () => {
       sparkN: [8, 7, 6, 5, 4, 3, 2], sparkUsd: [2, 3, 4, 5, 6, 7, 8],
     });
     expect(kpisOf([], null, NOW)).toMatchObject({ n7: 0, oldest: null, usd7: null, med7: null, each30: null, sparkN: [], sparkUsd: [] });
+  });
+  it('a clock behind the data makes the stale age negative and since null; clockOf lifts it to the newest move', () => {
+    const FROZEN = Date.UTC(2026, 0, 1, 12);
+    const all = [mk(0, { updated: NOW }), mk(1, { state: 'stale' })];
+    expect(kpisOf(all, null, FROZEN).oldest).toBeLessThan(0);
+    expect(since(kpisOf(all, null, FROZEN).oldest as number)).toBeNull();
+    expect(clockOf(all, FROZEN)).toBe(NOW);
+    expect(since(kpisOf(all, null, clockOf(all, FROZEN)).oldest as number)).toBe('1 天');
+  });
+  it('clockOf leaves a clock ahead of the data alone, and a list with no usable time too', () => {
+    const FROZEN = Date.UTC(2026, 0, 1, 12);
+    expect(clockOf([mk(0, { updated: NOW })], NOW + DAY)).toBe(NOW + DAY);
+    expect(clockOf([], FROZEN)).toBe(FROZEN);
+    expect(clockOf([mk(2, { updated: null, started: 'x' })], FROZEN)).toBe(FROZEN);
   });
   it('kpisOf and routesOf keep 6 days in the week, 29 in the month, and leave 7 and 30 out', () => {
     const all = [mk(6, { usd: 6 }), mk(7, { usd: 7 }), mk(29, { usd: 29 }), mk(30, { usd: 30 })];
