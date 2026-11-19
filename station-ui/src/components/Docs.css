@@ -48,6 +48,10 @@
 .dk-mid { display: inline-flex; min-inline-size: 0; max-inline-size: 100%; overflow: hidden; }
 .dk-mid-h { flex-shrink: 10000; }
 .dk-mid-t { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* station-ui-5：搜尋結果列（Docs.tsx:321）是專案名、路徑兩個 Mid 相鄰；專案名不再跟路徑一起縮成「f…」：它照原寬、最多 40%，路徑吃剩下的並先縮。
+   只有一個 Mid 的列（:340、:432）沒有 + .dk-mid，不受影響。 */
+.dk-row-top > .dk-mid:has(+ .dk-mid) { flex: 0 0 auto; max-inline-size: 40%; }
+.dk-row-top > .dk-mid:has(+ .dk-mid) + .dk-mid { flex: 1 1 0; }
 mark.dk-mark { background: color-mix(in oklab, var(--sd-warn) 35%, transparent); color: inherit; padding: 0; }
 .dk-caps { display: flex; gap: 16px; }
 .dk-mx { border-collapse: collapse; font-size: 13px; }

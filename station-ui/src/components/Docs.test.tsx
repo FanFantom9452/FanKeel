@@ -204,6 +204,11 @@ describe('Docs', () => {
     expect(coarse.split('}')[0]).toContain('min-block-size: 44px');
     expect(rules('.dk-prose-foot a')).toMatch(/padding/);
   });
+  it('in a search row the project name keeps its width up to 40% and the path gives way first (todo station-ui-5)', () => {
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(flat).toMatch(/\.dk-row-top > \.dk-mid:has\(\+ \.dk-mid\)\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-inline-size:\s*40%/);
+    expect(flat).toMatch(/\.dk-row-top > \.dk-mid:has\(\+ \.dk-mid\) \+ \.dk-mid\s*\{[^}]*flex:\s*1 1 0/);
+  });
   it('the health tab has the 舊流程圖 column; a cell lists its findings and one opens at its line', async () => {
     serve();
     draw('#/docs?health=1');
