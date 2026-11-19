@@ -173,3 +173,80 @@ test('a tracked symlink is neither read nor written', (t) => {
     t.mock.restoreAll();
     assert.equal(fs.readFileSync(link, 'utf8'), 'hello\n');
 });
+
+test('a file of exactly FILE_MAX bytes is read, downloaded and saved; one byte more is too big', () => {
+    const { dir } = repo();
+    fs.writeFileSync(path.join(dir, 'edge.txt'), 'a'.repeat(files.FILE_MAX));
+    fs.writeFileSync(path.join(dir, 'over.txt'), 'a'.repeat(files.FILE_MAX + 1));
+    const edge = files.readFile(dir, 'edge.txt', []);
+    assert.equal(edge.tooBig, false);
+    assert.equal(edge.text.length, files.FILE_MAX);
+    assert.equal(files.readRaw(dir, 'edge.txt').length, files.FILE_MAX);
+    assert.equal(files.readFile(dir, 'over.txt', []).tooBig, true);
+    assert.deepEqual(files.saveFile(dir, 'README.md', 'b'.repeat(files.FILE_MAX), { claims: [], now: 1 }), { ok: true, savedAt: 1 });
+});
+
+test('save counts UTF-8 bytes, not characters', () => {
+    const { dir } = repo();
+    const text = 'é'.repeat(files.FILE_MAX / 2 + 1);
+    assert.ok(text.length < files.FILE_MAX);
+    assert.deepEqual(files.saveFile(dir, 'README.md', text, { claims: [] }), { ok: false, reason: 'refused' });
+    assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), 'hello\n');
+});
+
+test('save refuses a file already over the cap, even with short text', () => {
+    const { dir } = repo();
+    const huge = path.join(dir, 'huge.txt');
+    fs.writeFileSync(huge, 'a'.repeat(3 * 1024 * 1024));
+    assert.deepEqual(files.saveFile(dir, 'huge.txt', 'x\n', { claims: [] }), { ok: false, reason: 'refused' });
+    assert.equal(fs.statSync(huge).size, 3 * 1024 * 1024);
+});
+
+// tree and a commit's diff take the path rule alone, with no tracked list behind it.
+test('the path rule alone refuses .., NUL, a leading /, a drive and an empty segment', () => {
+    const { dir, sha } = repo();
+    const C = { kind: 'commit', sha };
+    for (const bad of ['a/../b', 'a\0b', '/abs', 'C:/x', 'a//b', 'src/']) {
+        assert.equal(files.tree(dir, { mode: 'tree', scope: W, path: bad, claims: [] }), null, JSON.stringify(bad));
+        assert.equal(files.diffOf(dir, bad, C), null, JSON.stringify(bad));
+    }
+    // A path is never URL-decoded here, so `%2e%2e` is a name no file has, not a step up.
+    assert.deepEqual(files.tree(dir, { mode: 'tree', scope: W, path: '%2e%2e', claims: [] }), { entries: [] });
+    assert.deepEqual(files.diffOf(dir, '%2e%2e', C), { path: '%2e%2e', hunks: [] });
+});
+
+test('a claim matches the file whatever its case on Windows', { skip: process.platform !== 'win32' }, () => {
+    const { dir } = repo();
+    const claims = [{ id: 's1', abs: path.join(dir.toUpperCase(), 'SRC') }];
+    assert.equal(files.readFile(dir, 'src/a.js', claims).claimedBy, 's1');
+});
+
+test('two live sessions claim one file: the first claim wins', () => {
+    const { dir } = repo();
+    const model = { registries: [{ root: dir, sessions: [
+        { sessionId: 's1', state: 'live', claims: ['src/a.js'] },
+        { sessionId: 's2', state: 'live', claims: ['src'] },
+    ] }] };
+    assert.equal(files.readFile(dir, 'src/a.js', files.claimList(model)).claimedBy, 's1');
+});
+
+test('binary is a NUL within the first 8000 bytes', () => {
+    const { dir } = repo();
+    fs.writeFileSync(path.join(dir, 'early.dat'), Buffer.concat([Buffer.alloc(7999, 'a'), Buffer.from([0])]));
+    fs.writeFileSync(path.join(dir, 'late.txt'), Buffer.concat([Buffer.alloc(8000, 'a'), Buffer.from([0])]));
+    assert.equal(files.readFile(dir, 'early.dat', []).binary, true);
+    assert.equal(files.readFile(dir, 'late.txt', []).binary, false);
+});
+
+test('an empty untracked file has no hunks', () => {
+    const { dir } = repo();
+    fs.writeFileSync(path.join(dir, 'empty.txt'), '');
+    assert.deepEqual(files.diffOf(dir, 'empty.txt', W), { path: 'empty.txt', hunks: [] });
+});
+
+test('an unknown commit is null from tree and diff, not an empty commit', () => {
+    const { dir } = repo();
+    const C = { kind: 'commit', sha: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' };
+    assert.equal(files.tree(dir, { mode: 'changes', scope: C, path: '', claims: [] }), null);
+    assert.equal(files.diffOf(dir, 'README.md', C), null);
+});
