@@ -19,7 +19,7 @@ The evidence is a design studio's own captions: it says what was shown, not that
 | `sign-up` | `act` | |
 | `onboarding` | `act` | one step per screen |
 | `integrations` | `find` | |
-| `phone-home` | `first`, `act` | the primary action sits where a thumb reaches; borrowed from rules/mobile-web.md (which loads when `render.json` declares a phone or `design.phone` is true; read it for this kind), not from the corpus |
+| `phone-home` | `first`, `act` | the primary action sits where a thumb reaches; borrowed from rules/mobile-web.md (which loads when design-traits.js runs with `--phone`, that is when the `mockup:` line says `phone <width>`; read it for this kind), not from the corpus |
 
 Mark each job's block with `data-job` and `data-block` on the same element, and each screen's frame with `data-kind`. A `data-job` inside another `data-job` is not supported: the lint reads a job from its element's opening tag to its closing tag, so a nested job's marks count in both.
 

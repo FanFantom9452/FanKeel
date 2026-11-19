@@ -46,3 +46,31 @@ test('the guide carries the 2026-10-27 picks, and the mockup agent uses the cata
     assert.match(agent, /`check` is `review`/);
     assert.match(agent, /scripts\/design-lint\.js/);
 });
+
+// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §6 and §9: the
+// skill points at direction.md, gate A question 2 decides the phone, and
+// render.json no longer answers it.
+test('the design skill sends gate A through direction.md and lets question 2 decide the phone', () => {
+    const raw = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'SKILL.md'), 'utf8');
+    const design = raw.replace(/\s+/g, ' ');
+    assert.match(design, /gate A in \[direction\.md\]\(direction\.md\) follows `confirmed:` and comes before the approach/);
+    assert.match(design, /gate A's four sketches are a question put to the user, not a second approach/);
+    const gate = raw.split(/\r?\n/).filter((l) => l.includes('關卡 A 題 2'));
+    assert.equal(gate.length, 1, 'one line carries 關卡 A 題 2');
+    assert.match(gate[0], /`design\.phone` decides only which of its two options is Recommended/);
+    assert.match(design, /\[--nature <list>\] \[--phone\]`/);
+    assert.match(design, /`--phone` whenever the `mockup:` line says `phone <width>`/);
+    assert.match(design, /`design\.mockup: auto`\*\* still sends gate A/);
+    for (const gone of ['mobileDeclared(fs.readFileSync', 'The project declared a phone, and nobody is asked',
+        'ask the user once, through AskUserQuestion, whether this project needs a phone layout', 'dispatch the mockup without asking']) {
+        assert.ok(!design.includes(gone), 'still says: ' + gone);
+    }
+    assert.ok(fs.existsSync(path.join(ROOT, 'skills', 'fankeel-design', 'direction.md')), 'the link has a target');
+});
+
+test('screen-jobs no longer says render.json loads mobile-web', () => {
+    const jobs = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'rules', 'screen-jobs.md'), 'utf8');
+    const row = jobs.split('\n').find((l) => l.startsWith('| `phone-home`'));
+    assert.match(row, /rules\/mobile-web\.md \(which loads when design-traits\.js runs with `--phone`/);
+    assert.doesNotMatch(row, /render\.json/);
+});
