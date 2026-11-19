@@ -97,6 +97,19 @@ describe('useLazy over a built bundle', () => {
     await act(() => loadLazy('editor'));
     expect(result.current.mod).toEqual({ Review: 1 });
   });
+  it('a bundle that fails after useLazy moved to another name does not overwrite the new one with its error', async () => {
+    const { loadLazy, useLazy } = await fresh();
+    const { result, rerender } = renderHook(({ name }: { name: 'editor' | 'review' }) => useLazy(name), { initialProps: { name: 'editor' } });
+    rerender({ name: 'review' });
+    land('review', { Review: 1 });
+    await waitFor(() => expect(result.current.mod).toEqual({ Review: 1 }));
+    const stale = loadLazy('editor');
+    act(() => {
+      document.head.querySelector('script[src$="editor.js"]')!.dispatchEvent(new Event('error'));
+    });
+    await act(() => stale.catch(() => {}));
+    expect(result.current).toEqual({ mod: { Review: 1 }, error: null });
+  });
   it('a rejection that is not an Error still reaches useLazy as an Error', async () => {
     const { useLazy } = await fresh();
     const make = document.createElement.bind(document);
