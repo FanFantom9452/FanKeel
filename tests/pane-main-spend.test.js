@@ -38,9 +38,26 @@ test('no main, or one with neither a model nor a spend, draws no main row; a mod
     assert.ok(bare.some((r) => r.endsWith('主對話 · fable 5.2')), bare.join('\n'));
 });
 
-test('hooks/pane.ts reads the main transcript with the sidechain left out and hands the Pane its main row', () => {
+test('pane-29: on Claude Desktop the task block has no main row; the terminal keeps it, and the overview spend row still counts the main session', async () => {
+    const { statusRows } = await load('pane-status.ts');
+    const spend = { peak: 214000, usd: 2.5, written: 1000000 };
+    const main = { model: 'opus 5.5', effort: 'medium', spend };
+    for (const tab of [undefined, 'overview', 'agents']) {
+        const rows = statusRows({ ...base, main, tab, desktop: true }).filter((r) => r.block === 'task').map(text);
+        assert.ok(!rows.some((r) => r.includes('主對話 ·')), String(tab) + '\n' + rows.join('\n'));
+    }
+    const cli = statusRows({ ...base, main }).filter((r) => r.block === 'task').map(text);
+    assert.ok(cli.some((r) => r.includes('主對話 · opus 5.5 · medium')), cli.join('\n'));
+    const cliFalse = statusRows({ ...base, main, desktop: false }).filter((r) => r.block === 'task').map(text);
+    assert.ok(cliFalse.some((r) => r.includes('主對話 · opus 5.5 · medium')), cliFalse.join('\n'));
+    const spendRows = statusRows({ ...base, main, tab: 'overview', desktop: true }).filter((r) => r.block === 'spend').map(text);
+    assert.ok(spendRows.some((r) => r.includes('主對話 $2.50')), spendRows.join('\n'));
+});
+
+test('hooks/pane.ts reads the main transcript with the sidechain left out and hands the Pane its main row, and says when the surface is Desktop', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'hooks', 'pane.ts'), 'utf8');
     assert.match(src, /const text = String\(await \$\.fs\.read\(file\)\)\r?\n\s*const value: Main = \{ spend: agentSpend\(text, true\), calls: mainCalls\(text\) \}/);
     assert.match(src, /main: \{ model: seen\.model, effort: seen\.effort, spend: seen\.main \?\? null \}/);
     assert.match(src, /const MAIN_POLL_MS = 3000/);
+    assert.match(src, /desktop: e\.surface === 'desktop',/);
 });

@@ -1154,6 +1154,7 @@ export const register: Register = (on) => {
       lang: seen.lang,
       version,
       main: { model: seen.model, effort: seen.effort, spend: seen.main ?? null },
+      desktop: e.surface === 'desktop',
       tab: bar ? state.tab : undefined,
       opening: state.opening > 0,
       limits: overviewLimits(seen.context, seen.limits),

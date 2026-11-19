@@ -177,6 +177,9 @@ export type StatusInput = {
   // F12: whether Remote Control is connected (Claude Code's session file, bridgeSessionId; hooks/pane.ts remoteOf).
   // statusRows does not read it; only paneParts (pane-svg.ts) does, and there undefined and null both become 'unknown', drawing 遠端 不明 (design §4).
   remote?: boolean | null
+  // pane-29: Claude Desktop draws this Pane (hooks/pane.ts, e.surface). Its chat already shows the model and effort, so
+  // the task block has no main row there; the terminal keeps it. The overview's spend row still reads `main`. Absent or false draws it.
+  desktop?: boolean
 }
 
 // Each block's rail, a fixed colour whatever the stage, on its first drawn row;
@@ -339,7 +342,8 @@ function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boole
 
 // spend-7: the main session's row, last in the task block — `main · opus 5.5 · medium · ctx 214k · $2.50` — ending
 // in the label an agent row ends with (spendLabel), so the main session and its agents read alike. Remote Control is
-// not on it (design §4): a Client's overview draws it as the ask row's chip (hooks/pane-svg.ts askSvg).
+// not on it (design §4): a Client's overview draws it as the ask row's chip (hooks/pane-svg.ts askSvg). pane-29: the
+// terminal alone draws it; on Claude Desktop (StatusInput.desktop) statusRows leaves it out.
 function mainRow(main: StatusInput['main'], inner: number, lang?: Lang): Row[] {
   if (!main || (!main.model && !main.spend)) return []
   const room = Math.max(4, inner)
@@ -759,7 +763,7 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview's spend row carries the main session's spend, and mockup-F12 shows each item once; at 41
   // columns the spend tail would also push the model and effort off the main row.
   const main = tab === 'overview' && input.main ? { ...input.main, spend: null } : input.main
-  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task ? [] : mainRow(main, inner, lang))]]
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task || input.desktop ? [] : mainRow(main, inner, lang))]]
   // F12: an open gate, then the clash, then away, above the tab's list: what needs the user goes first.
   const gate = gateBlock(input.gateAt, inner, now, lang)
   if (gate.length) blocks.push(gate)
