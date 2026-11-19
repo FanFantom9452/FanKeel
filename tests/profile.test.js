@@ -611,12 +611,42 @@ test('design.mockup takes auto, and design.skill takes a list — a string still
     assert.deepEqual(got.values['design.skill'], ['frontend-design:frontend-design', 'impeccable:impeccable']);
 });
 
-test('the mockup clause names every listed skill, and auto says it draws unasked and opens the page', () => {
+// docs/90-agent/plans/2026-11-19-design-entry-gate-design.md §7: auto still
+// asks gate A; it only skips the questions after it and opens the page.
+test('the mockup clause names every listed skill, and auto still goes through gate A before it opens the page', () => {
     assert.equal(profile.mockupClause({ 'design.skill': ['frontend-design:frontend-design', 'impeccable:impeccable'] }),
         'naming `frontend-design:frontend-design`, `impeccable:impeccable`, under `.fankeel/build/`, path on `spec:`.');
     assert.equal(profile.mockupClause({ 'design.mockup': 'auto' }),
-        'front-end work only, unasked, then `tune.js serve` opened in the browser; under `.fankeel/build/`, path on `spec:`.');
+        'after gate A, then `tune.js serve` opened; under `.fankeel/build/`, path on `spec:`.');
+    assert.equal(profile.mockupClause({ 'design.mockup': 'auto', 'design.skill': ['impeccable:impeccable'] }),
+        'after gate A, then `tune.js serve` opened; naming `impeccable:impeccable`, under `.fankeel/build/`, path on `spec:`.');
+    for (const values of [{ 'design.mockup': 'auto' }, { 'design.mockup': 'auto', 'design.skill': ['impeccable:impeccable'] }]) {
+        assert.equal(/unasked/.test(profile.mockupClause(values)), false, 'auto no longer skips the entry gate');
+    }
     assert.equal(profile.mockupClause({}), 'under `.fankeel/build/`, path on `spec:` — the gate approves the page, not the paragraph.');
+    assert.doesNotMatch(profile.KEYS['design.mockup'].desc, /不問就畫/);
+    assert.match(profile.KEYS['design.mockup'].desc, /關卡 A/);
+});
+
+// Same spec, Success criteria 3. Measured at e2d4bfa37: bounded design with
+// auto was 2662, over BLOCK_CAP; the shorter head brings it to 2631.
+test('a design block with design.mockup auto has no unasked and stays under BLOCK_CAP, bounded and architectural', () => {
+    const { render, sizeAtReference, BLOCK_CAP } = require('../lib/render.js');
+    const NOW = Date.parse('2026-08-21T12:00:00.000Z');
+    const ago = (ms) => new Date(NOW - ms).toISOString();
+    const values = { 'land.integration': 'merge', 'land.push': false, 'land.archivePlan': true, guard: 'ask', 'dispatch.floor': 'sonnet', 'judge.model': 'fable', 'design.mockup': 'auto' };
+    const routes = {
+        bounded: ['survey', 'design', 'build', 'verify', 'land'],
+        architectural: ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'],
+    };
+    for (const [cls, route] of Object.entries(routes)) {
+        const mine = { sessionId: 'aaaaaaaa-0000-4000-8000-000000000001', data: { task: 'rework the colour ramp', claims: ['statusline.ps1', 'statusline.sh'], stage: 'design', class: cls, route, active: true, started: ago(2 * 3600e3), updated: ago(60e3) } };
+        const out = render({ mine, others: [], now: NOW, profile: { values, sources: {}, unreadable: [] } });
+        assert.ok(out.includes(profile.mockupClause(values)), cls + ': the auto clause is in the block being measured');
+        assert.equal(/unasked/.test(out), false, cls + ': the design block still says unasked');
+        const size = sizeAtReference(out);
+        assert.ok(size < BLOCK_CAP, cls + ' design block with design.mockup auto is ' + size + ' chars, cap ' + BLOCK_CAP);
+    }
 });
 
 // docs/90-agent/plans/2026-09-30-init-design.md §2c and §3.
