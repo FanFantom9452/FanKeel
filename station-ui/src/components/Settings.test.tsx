@@ -6,12 +6,14 @@ import { Settings } from './Settings';
 import { parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 
-// ProfileSetup（十一題）換成替身；同檔的 SuggestCard、useSuggest 用真的。
+// ProfileSetup（十一題）換成替身；同檔的 SuggestCard、useSuggest 用真的。real.on 時換回真的，好數它自己的 /station/suggest。
+const real = vi.hoisted(() => ({ on: false }));
 vi.mock('@/components/ProfileSetup', async (importOriginal) => {
   const { createElement: h } = await import('react');
+  const orig = await importOriginal<typeof import('./ProfileSetup')>();
   return {
-    ...(await importOriginal<typeof import('./ProfileSetup')>()),
-    ProfileSetup: (p: { data: { nonce?: string } | null; nonce?: string; reload(): void }) =>
+    ...orig,
+    ProfileSetup: (p: Parameters<typeof orig.ProfileSetup>[0]) => real.on ? h(orig.ProfileSetup, p) :
       h('div', { 'data-block': 'profile-stub', id: 'st-profile' }, h('span', null, 'nonce=' + p.nonce + ' data=' + (p.data?.nonce ?? 'none')), h('button', { type: 'button', onClick: p.reload }, 'stub-reload')),
   };
 });
@@ -39,8 +41,12 @@ const draw = (over: Partial<PageProps> = {}) => render(<Settings data={DATA} loa
 const at = (view: string, over: Partial<PageProps> = {}) => draw({ route: parseRoute('#/settings?view=' + view), ...over });
 const atPeers = () => at('peers');
 const stateOf = (c: HTMLElement, block: string) => c.querySelector('[data-block="' + block + '"] [data-state]')?.getAttribute('data-state');
-const posts = (url: string) => calls.filter((c) => c.url === url).map((c) => c.body!);
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+const DIRS = ['F:\\a', 'F:\\b', 'F:\\c'];
+const THREE = { ...DATA, profiles: { ...DATA.profiles, projects: Object.fromEntries(DIRS.map((d) => [d, { values: {} }])) } };
+const sugUrl = (d: string) => '/station/suggest?project=' + encodeURIComponent(d);
+const asked = () => calls.filter((c) => c.url.startsWith('/station/suggest')).map((c) => c.url);
+const posts = (url: string) =>calls.filter((c) => c.url === url).map((c) => c.body!);
+afterEach(() => { real.on = false; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Settings', () => {
   it('F9: a phone that pairs while the QR waits turns the card to 已配對, and data-action="new-qr" mints a fresh QR', async () => {
@@ -158,6 +164,19 @@ describe('Settings', () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: '回設定' }).getAttribute('href')).toBe('#/settings');
     expect(container.querySelector('[data-block="settings-pair"], [data-block="settings-kpi"]')).toBeNull();
+  });
+  it('view=profile asks /station/suggest only for the project ProfileSetup shows, not once per project', async () => {
+    real.on = true;
+    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/station/suggest': [{ body: { front: true, recs: {}, commitFormat: null } }] });
+    at('profile', { data: THREE });
+    await waitFor(() => expect(asked().length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(asked()).toEqual([sugUrl(DIRS[0])]);
+  });
+  it('the settings page itself still asks /station/suggest for every project', async () => {
+    serve({ ...NOPEERS, '/station/remote': [{ body: REMOTE }], '/station/suggest': [{ body: { front: false, recs: {}, commitFormat: null } }] });
+    draw({ data: THREE });
+    await waitFor(() => expect(asked().sort()).toEqual(DIRS.map(sugUrl).sort()));
   });
   it('the devices card lists five phones; 看全部 at view=devices lists every one', async () => {
     const seven = Array.from({ length: 7 }, (_, i) => DEV('d' + i, 'Phone ' + i));

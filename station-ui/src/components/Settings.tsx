@@ -406,9 +406,10 @@ export function Settings({ data, now, route, reload }: PageProps) {
   const machine = (k: MachineKey) => held[k] ?? mval(m, k);
   const root = useRef<HTMLDivElement>(null);
   const ph = usePhone(nonce, root);
-  const sg = useSuggest(data, nonce, reload);
   const [tab, setTab] = useState<Tab>('pair');
   const view = (Object.keys(VIEWS) as View[]).find((k) => k === route.query.get('view')) ?? null;
+  // 只有卡片頁用得到每個專案的建議；view 頁同時發幾十個 /station/suggest 會佔滿瀏覽器的連線，ProfileSetup 自己那一個要等上一分多鐘。
+  const sg = useSuggest(view ? null : data, nonce, reload);
   const serving = Boolean(ph.r?.on && ph.r.active);
   const [peers, setPeers] = useState<Peer[] | null>(null);
   const [peerWhy, setPeerWhy] = useState('');
