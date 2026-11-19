@@ -1,0 +1,56 @@
+/* station-ui/src/components/Work.css — 工作頁版面（synthesis.html ①③④⑦）與 PanelMenu（lib/layout.ts 的 pm-*）。 */
+.wk { display: flex; height: 100%; min-height: 0; }
+.wk-mid, .wk-centre { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.wk-slot { display: flex; min-width: 0; }
+.wk-slot[data-slot="bottom"] { flex-direction: column; border-top: 1px solid var(--border); }
+.wk-dock { position: relative; display: flex; width: 280px; min-width: 160px; max-width: 720px; }
+.wk-dock[data-side="bottom"] { width: auto; height: 220px; min-height: 120px; flex-direction: column; }
+.wk-dock-in, .wk-pane { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.wk-dock[data-side="bottom"] .wk-files { columns: 3; }
+.wk-split, .wk-handle { flex: 0 0 4px; width: 4px; border: 0; cursor: col-resize; background: var(--border); }
+.wk-dock[data-side="bottom"] .wk-split { width: auto; height: 4px; cursor: row-resize; }
+.wk-split:hover, .wk-split:focus-visible, .wk-handle:hover { background: var(--ring); outline: none; }
+.wk-ph, .wk-dbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.wk-ph-t, .wk-hist caption { font-weight: 600; }
+.wk-seg { display: flex; gap: 4px; flex: 1; } .wk-tabs-sp { flex: 1; }
+.wk-seg a, .wk-tabs a { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; color: var(--muted-foreground); }
+.wk-seg a[aria-current], .wk-tabs [aria-current] { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--foreground); }
+.wk-seg svg, .wk-tabs svg, .wk-link svg, .wk-desk svg, .wk-dnav svg, .pm-btn svg, .pm-item svg { width: 14px; height: 14px; }
+.wk-list, .wk-files { list-style: none; margin: 0; padding: 4px 0; }
+.wk-list li, .wk-files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; }
+.wk-list li[aria-current], .wk-files li[aria-current] { background: var(--accent); }
+.wk-list li[data-need="wait"] .wk-tone, .wk-list li[data-need="stop"] .wk-tone { color: var(--destructive); }
+.wk-list a, .wk-files a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-tone, .wk-dir, .wk-said, .wk-empty, .wk-stage, .wk-facts dt, .pm-note { color: var(--muted-foreground); font-size: 12px; } .wk-empty { padding: 12px; }
+.wk-add { color: #3fb950; } .wk-del { color: #f85149; }
+.wk-link, .wk-ib, .wk-dnav button, .pm-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 0; background: none; cursor: pointer; }
+.wk-link { color: var(--primary); } .wk-ib, .pm-btn { color: var(--muted-foreground); }
+.wk-tabs { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--border); }
+.wk-tab-file, .wk-route, .wk-dnav, .wk-mini { display: inline-flex; align-items: center; gap: 4px; }
+.wk-card { display: grid; gap: 16px; padding: 16px; }
+.wk-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wk-card-head h2 { flex: 1 1 100%; margin: 0; font-size: 18px; }
+.wk-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted-foreground); }
+.wk-dot[data-at="done"] { background: var(--muted-foreground); } .wk-dot[data-at="now"] { background: var(--primary); border-color: var(--primary); }
+.wk-desk { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+.wk-wait { padding: 8px 12px; border-radius: 8px; background: var(--muted); }
+.wk-wait[data-need="wait"] { background: color-mix(in oklab, var(--destructive) 15%, transparent); }
+.wk-facts { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; } .wk-facts dd { margin: 0; }
+.wk-shares { display: flex; gap: 12px; font-size: 12px; }
+.wk-mini-bar { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--muted); overflow: hidden; }
+.wk-mini-bar span { display: block; height: 100%; background: var(--primary); }
+.wk-hist, .wk-hunk { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wk-hist caption { text-align: left; padding-bottom: 4px; }
+.wk-hist th, .wk-hist td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.wk-diff { display: flex; flex-direction: column; height: 100%; }
+.wk-dbody { flex: 1; overflow: auto; font-family: var(--font-mono, monospace); font-size: 12px; }
+.wk-hunk td { padding: 0 6px; vertical-align: top; } .wk-hunk pre { margin: 0; white-space: pre-wrap; }
+.wk-hunk td.num { width: 1%; color: var(--muted-foreground); text-align: right; user-select: none; }
+.wk-d-head td { color: var(--muted-foreground); background: var(--muted); }
+.wk-d-add { background: color-mix(in oklab, #3fb950 15%, transparent); } .wk-d-del { background: color-mix(in oklab, #f85149 15%, transparent); }
+.pm { position: relative; margin-left: auto; }
+.pm-menu { position: absolute; right: 0; z-index: 30; min-width: 160px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
+.pm-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
+.pm-item:hover:not(:disabled) { background: var(--accent); } .pm-item:disabled { opacity: 0.5; cursor: default; }
+.pm-gap { display: inline-block; width: 14px; }
+.pm-note { margin: 4px 8px 2px; font-size: 11px; }
