@@ -1,11 +1,12 @@
 // station-ui/src/components/SessionTabs.tsx — session 詳情的分頁內容（mockup.html session-timeline、session-cost、
 // session-dispatch、session-talk）。只吃 props；分頁列、讀資料、載入與錯誤狀態在 Session.tsx（B1）。
 import { Fragment, useState } from 'react';
+import { Coins } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Missing } from '@/components/BlockState';
 import { agentViews, clockText, costByStage, dollars, talkOutline, timelineRows } from '@/lib/detail';
 import { tok } from '@/lib/sessions';
-import type { AgentState, Detail, TalkItem, TalkPage, TalkTurn } from '@/lib/detail';
+import type { AgentState, AgentView, Detail, TalkItem, TalkPage, TalkTurn } from '@/lib/detail';
 import './SessionTabs.css';
 
 const GRAPHEMES = new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' });
@@ -156,14 +157,25 @@ const STATE_LABEL: Record<AgentState, string> = { running: '在跑', done: '完�
 const STATE_INK: Record<AgentState, string> = { running: 'text-[var(--sd-ok)]', done: 'text-muted-foreground', lost: 'text-destructive' };
 const STEP_LABEL: Record<string, string> = { read: '讀', edit: '改', cmd: '指令', find: '搜', other: '其他' };
 
+/** 派工分頁的排法（synthesis.html session-dispatch）：花最多的在上；同價照 agentViews 的序（在跑的先、再新到舊）。
+ *  top 是要標亮的那一列：至少兩個 agent、最貴的那個真的花了錢才標。total 單位是分。 */
+export function byCost(detail: Detail, now: number): { agents: AgentView[]; top: string | null; total: number } {
+  const cents = new Map((detail.rows || []).map((r) => [r.id, Math.round((r.usd || 0) * 100)]));
+  const agents = agentViews(detail, now).sort((a, b) => (cents.get(b.id) ?? 0) - (cents.get(a.id) ?? 0));
+  const total = [...cents.values()].reduce((n, c) => n + c, 0);
+  const top = agents.length > 1 && (cents.get(agents[0].id) ?? 0) > 0 ? agents[0].id : null;
+  return { agents, top, total };
+}
+
 export function SessionDispatch({ detail, now }: { detail: Detail; now: number }) {
-  const agents = agentViews(detail, now);
+  const { agents, top, total } = byCost(detail, now);
   const [open, setOpen] = useState<string | null>(null);
   const run = agents.filter((a) => a.state === 'running').length;
   return (
     <div data-block="session-dispatch" className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        <span className="tabular-nums">{agents.length}</span> 個 agent · <span className="tabular-nums">{(detail.dispatches || []).length}</span> 次派工
+        <b data-total className="font-medium text-foreground tabular-nums">{dollars(total)}</b>
+        {' · '}<span className="tabular-nums">{agents.length}</span> 個 agent · <span className="tabular-nums">{(detail.dispatches || []).length}</span> 次派工
         {run > 0 && <> · <span className="tabular-nums">{run}</span> 個在跑</>}
       </p>
       <div className="sd-scroll">
@@ -190,7 +202,7 @@ export function SessionDispatch({ detail, now }: { detail: Detail; now: number }
                 const on = open === a.id;
                 return (
                   <Fragment key={a.id}>
-                    <tr data-state={a.state} className="border-t">
+                    <tr data-state={a.state} data-top={a.id === top ? '' : undefined} className={'border-t' + (a.id === top ? ' bg-accent/40' : '')}>
                       <td className="w-full max-w-0 py-2">
                         <button
                           type="button"
@@ -209,7 +221,10 @@ export function SessionDispatch({ detail, now }: { detail: Detail; now: number }
                         <span className={'inline-flex items-center gap-1 text-xs ' + STATE_INK[a.state]}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{STATE_LABEL[a.state]}</span>
                       </td>
                       <td className="whitespace-nowrap py-2 ps-4 text-right tabular-nums">{a.took ?? <Missing />}</td>
-                      <td className="py-2 ps-4 text-right tabular-nums" title={a.unpriced.length ? '價目表不認得：' + a.unpriced.join('、') : undefined}>{a.usd ?? <Missing />}</td>
+                      <td className="py-2 ps-4 text-right tabular-nums" title={a.unpriced.length ? '價目表不認得：' + a.unpriced.join('、') : undefined}>
+                        {a.id === top && <><Coins aria-hidden="true" className="me-1 inline size-3.5 align-[-2px]" /><span className="sr-only">花最多</span></>}
+                        {a.usd ?? <Missing />}
+                      </td>
                     </tr>
                     {on && (
                       <tr data-steps={a.id}>

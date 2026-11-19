@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DispatchRows, SessionCost, SessionDispatch, SessionTalk, SessionTimeline, TalkRecent, TimelineRows } from './SessionTabs';
+import { DispatchRows, SessionCost, SessionDispatch, SessionTalk, SessionTimeline, TalkRecent, TimelineRows, byCost } from './SessionTabs';
 import { blankDetail } from '@/lib/detail';
 import type { DayRow, Detail, DetailEvent, TalkTurn } from '@/lib/detail';
 
@@ -245,6 +245,36 @@ describe('SessionDispatch', () => {
     expect(cls).toContain('pointer-coarse:min-h-11');
     expect(cls).toMatch(/active:/);
     expect(container.querySelector('[data-block="session-dispatch"] .sd-scroll > table')).not.toBeNull();
+  });
+});
+
+describe('SessionDispatch by cost (synthesis.html session-dispatch)', () => {
+  const priced = (): Detail => ({ ...blankDetail('s1'), rows: [{ ...agent(0), usd: 0.2 }, { ...agent(1), usd: 1.5 }, { ...agent(2), usd: 0.05 }], states: { a2: 'running' } });
+  it('rows go by cost, most first, and only the most expensive is marked 花最多', () => {
+    const { container } = render(<SessionDispatch detail={priced()} now={T0 + 9 * MIN} />);
+    const rows = [...container.querySelectorAll('tbody tr[data-state]')];
+    expect(rows.map((r) => r.querySelector('.st-mid')!.getAttribute('title'))).toEqual(['agent 1', 'agent 0', 'agent 2']);
+    expect(rows.map((r) => r.hasAttribute('data-top'))).toEqual([true, false, false]);
+    expect(rows[0].children[6].querySelector('.sr-only')!.textContent).toBe('花最多');
+    expect(rows[1].children[6].querySelector('.sr-only')).toBeNull();
+  });
+  it('the summary leads with the total of every agent', () => {
+    const { container } = render(<SessionDispatch detail={priced()} now={T0 + 9 * MIN} />);
+    expect(container.querySelector('[data-block="session-dispatch"] [data-total]')!.textContent).toBe('$1.75');
+    expect(container.textContent).toContain('3 個 agent');
+  });
+  it('one agent, or agents that cost nothing, mark no row', () => {
+    const one = render(<SessionDispatch detail={{ ...blankDetail('s1'), rows: [{ ...agent(0), usd: 3 }] }} now={T0} />);
+    expect(one.container.querySelector('[data-top]')).toBeNull();
+    one.unmount();
+    const { container } = render(<SessionDispatch detail={{ ...blankDetail('s1'), rows: [{ ...agent(0), usd: 0 }, { ...agent(1), usd: 0 }] }} now={T0} />);
+    expect(container.querySelector('[data-top]')).toBeNull();
+  });
+  it('byCost keeps the agentViews order among equal costs, the running one first', () => {
+    const { agents, top, total } = byCost({ ...blankDetail('s1'), rows: [agent(0), agent(1)], states: { a0: 'running' } }, T0);
+    expect(agents.map((a) => a.id)).toEqual(['a0', 'a1']);
+    expect(top).toBe('a0');
+    expect(total).toBe(20);
   });
 });
 
