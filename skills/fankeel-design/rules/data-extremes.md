@@ -4,9 +4,9 @@ last_verified: 2026-11-04
 source_of_truth: distilled on 2026-11-04 from emilkowalski break-ui and its CATALOG.md, and impeccable reference/harden.md and onboard.md; see docs/90-agent/judgements/2026-11-04-design-skills-survey.md and docs/90-agent/plans/2026-11-04-design-rule-modules-design.md
 ---
 
-# data-extremes — the worst data a page must survive, loaded for every mockup
+# data-extremes — the worst data a page must survive, loaded for every full mockup
 
-Loaded by every mockup, after the guide. It extends the guide's Operate line on longest and shortest values; the guide's Type rules for CJK text win over every line here.
+Loaded by every full mockup (a direction sketch skips it; see skills/fankeel-design/direction.md `## Sketch reading`), after the guide. It extends the guide's Operate line on longest and shortest values; the guide's Type rules for CJK text win over every line here.
 
 ## Draw
 
