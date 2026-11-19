@@ -1,4 +1,4 @@
-// station-ui/src/components/ProfileSetup.tsx — 設定頁的專案設定：#/settings?view=profile 的十題（一次一個專案，
+// station-ui/src/components/ProfileSetup.tsx — 設定頁的專案設定：#/settings?view=profile 的十一題（一次一個專案，
 // 「寫入 N 項改動」一次 POST /profile scope=project），與首頁那張「專案設定建議」卡（每個專案跟推薦不同的題，一題一列）。
 // 推薦都來自 GET /station/suggest；樣式用 Tailwind，本檔沒有 CSS 檔。
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -60,7 +60,7 @@ function Shell({ children }: { children: ReactNode }) {
     <section data-block="settings-profile" id="st-profile" className="flex min-w-0 flex-col gap-6" aria-labelledby="st-profile-h">
       <div className="flex min-w-0 flex-col gap-2">
         <h2 id="st-profile-h" className="m-0 text-base font-semibold">專案設定</h2>
-        <p className={MUTED + ' m-0 max-w-[65ch]'}>十題快速設定，每題都先選好推薦：有紀錄的照你的紀錄，沒有的用作者推薦。</p>
+        <p className={MUTED + ' m-0 max-w-[65ch]'}>十一題快速設定，每題都先選好推薦：有紀錄的照你的紀錄，沒有的用作者推薦。</p>
       </div>
       {children}
     </section>
@@ -281,7 +281,7 @@ export function useSuggest(data: StationData | null, nonce: string, reload: () =
 }
 
 const ROW_BTN = 'min-h-11 h-auto whitespace-normal sm:min-h-10';
-/** mockup-settings settings-suggest：最多 5 列，其餘在「看全部」（#/settings?view=profile 的十題）。 */
+/** mockup-settings settings-suggest：最多 5 列，其餘在「看全部」（#/settings?view=profile 的十一題）。 */
 export function SuggestCard({ s }: { s: ReturnType<typeof useSuggest> }) {
   const { rows } = s;
   const count = !rows ? undefined : rows.length ? rows.length + ' 項，' + new Set(rows.map((x) => x.dir)).size + ' 個專案' : '0 項';

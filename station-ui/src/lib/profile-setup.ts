@@ -1,5 +1,5 @@
-// station-ui/src/lib/profile-setup.ts — F9 專案設定的純函式（mockup-F9.html settings-profile）。五組十題照
-// assets/station/settings-page.js questions() 搬來；現值、推薦、要寫的改動，與 POST /profile 的一次寫入。
+// station-ui/src/lib/profile-setup.ts — F9 專案設定的純函式（mockup-F9.html settings-profile）。五組十一題：前十題照
+// assets/station/settings-page.js questions() 搬來，第十一題是 design.phone（TODO station-ui-13）；現值、推薦、要寫的改動，與 POST /profile 的一次寫入。
 // POST /profile 的 key/value 成對重複，fetch.ts 的 postForm 收的是 Record、鍵不能重複，所以這裡自己送。
 import type { Got } from '@/lib/fetch';
 import type { StationData } from '@/lib/route';
@@ -12,7 +12,7 @@ export const GROUPS: { id: GroupId; n: string }[] = [
   { id: 'land', n: '改動怎麼收' }, { id: 'parallel', n: '同時跑多少' }, { id: 'ctx', n: '主對話與報告' },
   { id: 'verify', n: '驗證與成本' }, { id: 'away', n: '離開電腦時' },
 ];
-export const AUTHOR: Record<string, string> = { main: 'merge', push: 'false', sessions: 'some', inflight: '8', ctx: 'rw', lang: 'en', gates: 'survey', floor: 'sonnet', screen: 'opus', where: 'term' };
+export const AUTHOR: Record<string, string> = { main: 'merge', push: 'false', sessions: 'some', inflight: '8', ctx: 'rw', lang: 'en', gates: 'survey', floor: 'sonnet', screen: 'opus', phone: 'ask', where: 'term' };
 const ZH = '繁體中文';
 const PUSH = '推到遠端';
 const O = (o: string, t: string, e: string, s: string | null, w: Record<string, string>, x: Partial<Opt> = {}): Opt => ({ o, t, e, s: s ?? t, w, ...x });
@@ -56,6 +56,10 @@ export const QUESTIONS: Question[] = [
     O('false', '沒有／不用畫', 'design 站不畫頁面', '不畫', { 'design.mockup': 'false' }),
     O('opus', '有，每次先問我', '前端工作先問要不要畫 mockup', '先問再畫', { 'design.mockup': 'opus' }, { cost: true }),
     O('auto', '有，直接畫', '不問就畫，畫完打開頁面', '直接畫', { 'design.mockup': 'auto' }, { cost: true })] },
+  { id: 'phone', b: 'verify', cond: 'front', title: '這個專案要手機版面嗎？', why: '定 design 畫 mockup 時要不要加畫手機框、載入手機規則。不設時 design 第一次遇到前端工作會問一次，答案寫回這裡。', tip: 'design.phone 已經是 {phone}', opts: [
+    O('ask', '還沒決定，到時再問', '不設；design 第一次遇到前端工作時問你', '未設', { 'design.phone': '' }),
+    O('true', '要', 'mockup 加畫手機框，載入手機規則', null, { 'design.phone': 'true' }),
+    O('false', '不要，只畫桌面', '不畫手機框', '不要', { 'design.phone': 'false' })] },
   { id: 'where', b: 'away', title: 'gate 等你的時候，你多半在哪？', why: '大多只是摩擦。選「常離開」時，手機遠端在上面「手機 /m」打開。', tip: '{from} 已經這樣設', opts: [
     O('term', '就在 terminal 前', '直接在 terminal 問', 'terminal 前', { 'gate.station': 'off', 'gate.away': 'hint' }),
     O('station', '旁邊開著監控站', 'gate 先在監控站等你 2 分鐘', '開著監控站', { 'gate.station': '120', 'gate.away': 'hint' }),
@@ -65,7 +69,7 @@ export const QUESTIONS: Question[] = [
 export const NAMES: Record<string, string> = {
   'land.integration': '怎麼進 main', 'land.push': '推不推遠端', 'land.archivePlan': '計畫封存', 'commit.format': 'commit 格式', worktree: '開 worktree', guard: '撞檔時',
   'dispatch.inflight': '一次派幾個', 'class.default': '過幾關', 'dispatch.floor': '子代理模型', 'judge.model': '判官模型', 'stage.agents': '交出去的站', 'model.lang': '報告語言',
-  'gate.station': 'gate 頁等你', 'gate.away': '離開前', 'design.mockup': '畫 mockup',
+  'gate.station': 'gate 頁等你', 'gate.away': '離開前', 'design.mockup': '畫 mockup', 'design.phone': '手機版面',
 };
 const X: Record<string, Record<string, string>> = {
   'land.integration': { merge: '本機 merge', pr: '發 PR', keep: '分支留著' }, worktree: { false: '不開', bounded: 'bounded 以上', true: '一律' },

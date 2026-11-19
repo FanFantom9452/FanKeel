@@ -1,6 +1,6 @@
-// station-ui/src/lib/profile-setup.test.ts — F9 專案設定的純函式：十題、現值、推薦、改動、POST /profile。
+// station-ui/src/lib/profile-setup.test.ts — F9 專案設定的純函式：十一題、現值、推薦、改動、POST /profile。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { QUESTIONS, applies, baseName, changes, cur, evidence, lab, postProfile, profilesOf, projectFile, recOf, short, startAnswers } from './profile-setup';
+import { NAMES, QUESTIONS, applies, baseName, changes, cur, evidence, lab, postProfile, profilesOf, projectFile, recOf, short, startAnswers } from './profile-setup';
 import type { Suggest } from './profile-setup';
 
 const P = profilesOf({ sessions: [], profiles: { machine: { values: { 'phone.hold': 600 } }, projects: { 'F:\\p': { values: { worktree: 'false', 'land.integration': 'merge', guard: 'ask', 'dispatch.inflight': 8 } } } } });
@@ -9,9 +9,27 @@ const SUG: Suggest = { front: true, recs: { main: { o: 'pr', src: 'rec', v: { lo
 
 describe('profile-setup', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('ten questions in the five groups, in the old page order', () => {
-    expect(QUESTIONS.map((q) => q.id)).toEqual(['main', 'push', 'sessions', 'inflight', 'ctx', 'lang', 'gates', 'floor', 'screen', 'where']);
+  it('eleven questions in the five groups, design.phone right after the screen question', () => {
+    expect(QUESTIONS.map((q) => q.id)).toEqual(['main', 'push', 'sessions', 'inflight', 'ctx', 'lang', 'gates', 'floor', 'screen', 'phone', 'where']);
     expect(Q('inflight').opts.map((a) => a.o).slice(-2)).toEqual(['20', 'unlimited']);
+  });
+  it('design.phone is asked once a front end was found, unset by default, and each answer writes only that key', () => {
+    expect([applies(Q('phone'), {}, null), applies(Q('phone'), {}, SUG)]).toEqual([false, true]);
+    expect(Q('phone').opts.map((a) => [a.o, a.w])).toEqual([['ask', { 'design.phone': '' }], ['true', { 'design.phone': 'true' }], ['false', { 'design.phone': 'false' }]]);
+    expect([Q('phone').b, startAnswers(null).phone, NAMES['design.phone']]).toEqual(['verify', 'ask', '手機版面']);
+  });
+  it('design.phone writes true or false, clears a set value on 未設, and leaves an unset one alone', () => {
+    const on = profilesOf({ sessions: [], profiles: { projects: { 'F:\\ph': { values: { 'design.phone': true } } } } });
+    const base = startAnswers(SUG);
+    const pick = (p: typeof P, o: string) => changes(p, 'F:\\ph', { ...base, phone: o }, {}, SUG, false).find((c) => c.k === 'design.phone');
+    expect(pick(on, 'true')).toBeUndefined();
+    expect(pick(on, 'false')).toEqual({ k: 'design.phone', from: 'true', to: 'false' });
+    expect(pick(on, 'ask')).toEqual({ k: 'design.phone', from: 'true', to: '' });
+    expect(pick(P, 'ask')).toBeUndefined();
+    expect(pick(P, 'true')).toEqual({ k: 'design.phone', from: '', to: 'true' });
+  });
+  it('names design.phone values the way the rail shows them', () => {
+    expect([lab('design.phone', ''), lab('design.phone', 'true'), lab('design.phone', 'false')]).toEqual(['未設', '要', '不要']);
   });
   it('reads each project and the machine, values as strings', () => {
     expect([cur(P, 'F:\\p', 'dispatch.inflight'), cur(P, null, 'phone.hold'), cur(P, 'F:\\p', 'land.push')]).toEqual(['8', '600', '']);

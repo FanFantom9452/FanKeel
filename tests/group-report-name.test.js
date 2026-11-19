@@ -101,3 +101,30 @@ test('a group brain\'s brief names a report file that carries its plan\'s stem',
   const brief = JSON.parse(out).hookSpecificOutput.additionalContext;
   assert.match(brief, /^ {2}- group report: \S*\/build-g1-<plan>\.md instead of \S*\/build\.md — /m);
 });
+
+const GUARD = path.join(__dirname, '..', 'hooks', 'guard.js');
+const MINE = 'aaaaaaaa-0000-4000-8000-000000000045';
+const STARTED = '2026-09-29T13:50:57.123Z';
+
+// What guard.js says to a researcher writing <name> into this build's task directory.
+function guardWrite(name) {
+  const root = tmp('fankeel-group-report-guard-');
+  fs.mkdirSync(path.join(root, '.fankeel', 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.fankeel', 'sessions', MINE + '.json'), JSON.stringify({ task: 't', stage: 'build', active: true, started: STARTED, updated: STARTED }) + '\n');
+  const file = path.join(root, '.fankeel', 'build', 'task-20260929T135057', name);
+  const out = execFileSync(process.execPath, [GUARD], {
+    input: JSON.stringify({ session_id: MINE, cwd: root, agent_type: 'fankeel:fankeel-researcher', agent_id: 'a1', tool_name: 'Write', tool_input: { file_path: file, content: 'x' } }),
+    encoding: 'utf8',
+    env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-group-report-cfg-') }),
+  });
+  return out ? JSON.parse(out).hookSpecificOutput.permissionDecision : 'allow';
+}
+
+test('another agent may not overwrite a group report that carries a plan stem; its commit and failure files stay writable', () => {
+  assert.equal(guardWrite('build-g1-2026-11-10-patrol-a-guard.md'), 'deny');
+  assert.equal(guardWrite('build-2-g3-2026-11-10-patrol-b-render.md'), 'deny');
+  assert.equal(guardWrite('build-g1.md'), 'deny');
+  assert.equal(guardWrite('build-g1-2026-11-10-patrol-a-guard-commit.md'), 'allow');
+  assert.equal(guardWrite('build-g1-failed.md'), 'allow');
+  assert.equal(guardWrite('build-sources.md'), 'allow');
+});
