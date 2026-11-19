@@ -2,6 +2,10 @@ import * as React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, fromScript, loadLazy, useLazy } from './lazy';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { LAZY, lazyConfig, lazyEntries } from '../../vite.config';
 
 afterEach(() => {
   document.head.querySelectorAll('script[src*="/station-v2/"], link[data-lazy]').forEach((n) => n.remove());
@@ -120,5 +124,31 @@ describe('useLazy over a built bundle', () => {
     const { result } = renderHook(() => useLazy('review'));
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
     expect(result.current.error!.message).toBe('boom');
+  });
+});
+
+describe('lazyConfig', () => {
+  it('each lazy bundle is one IIFE named after it with its css beside it, reading React off window.__fkShared', () => {
+    expect(LAZY).toEqual(['editor', 'review']);
+    const c = lazyConfig('review', '/out');
+    const lib = c.build!.lib as { entry: string; formats: string[]; fileName: () => string; cssFileName: string };
+    expect(lib.entry.replace(/\\/g, '/')).toMatch(/station-ui\/src\/lazy\/review\.tsx$/);
+    expect([lib.formats, lib.fileName(), lib.cssFileName]).toEqual([['iife'], 'review.js', 'review']);
+    expect([c.build!.outDir, c.build!.emptyOutDir, c.configFile]).toEqual(['/out', false, false]);
+    const ro = c.build!.rollupOptions as { external: string[]; output: { globals: Record<string, string> } };
+    expect(ro.external).toEqual(['react', 'react-dom', 'react/jsx-runtime']);
+    expect(ro.output.globals).toEqual({ react: '__fkShared.React', 'react-dom': '__fkShared.ReactDOM', 'react/jsx-runtime': '__fkShared.jsx' });
+    expect(c.define).toEqual({ 'process.env.NODE_ENV': '"production"' });
+  });
+  it('an entry file not written yet is skipped', () => {
+    const src = fs.mkdtempSync(path.join(os.tmpdir(), 'fk-lazy-'));
+    try {
+      expect(lazyEntries(src)).toEqual([]);
+      fs.mkdirSync(path.join(src, 'lazy'));
+      fs.writeFileSync(path.join(src, 'lazy', 'review.tsx'), '');
+      expect(lazyEntries(src)).toEqual(['review']);
+    } finally {
+      fs.rmSync(src, { recursive: true, force: true });
+    }
   });
 });
