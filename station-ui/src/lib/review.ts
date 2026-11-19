@@ -87,7 +87,7 @@ export function compareTasks(list: ReviewTask[]): CmpRow[] {
   const at = (t: ReviewTask, stage: string) => t.stages.find((s) => s.stage === stage);
   return names.map((stage) => ({ stage, usd: list.map((t) => at(t, stage)?.usd ?? null), ms: list.map((t) => at(t, stage)?.ms ?? null) }));
 }
-/** 哪種做法比較貴（Sessions.tsx:252 搬來）：走到 land 而且量到花費的任務，按走過哪幾站分組，每件花費取中位，貴的在前。 */
+/** 哪種做法比較貴（Sessions.tsx:252 搬來）：走到 land 而且量到花費而且已結束的任務，按走過哪幾站分組，每件花費取中位，貴的在前。 */
 export function routeCost(tasks: ReviewTask[]): RouteCost[] {
   const by = new Map<string, number[]>();
   for (const t of tasks) {
@@ -99,7 +99,7 @@ export function routeCost(tasks: ReviewTask[]): RouteCost[] {
   const top = Math.max(0, ...rows.map((r) => r.each));
   return rows.map((r) => ({ ...r, pct: top > 0 ? Math.max(1, Math.round((r.each / top) * 100)) : 0 })).sort((a, b) => b.each - a.each || b.n - a.n);
 }
-/** 組成往下點：沒給 task 是每件任務（大的在前）；給 task 是它的各站（路線順序）；再給 stage 是主 session 與各 agent 類型。 */
+/** 組成往下點：沒給 task 是有量到花費、超過半分錢的任務（大的在前）；給 task 是它的各站（路線順序）；再給 stage 是主 session 與各 agent 類型。 */
 export function partsOf(tasks: ReviewTask[], task?: ReviewTask, stage?: string): Part[] {
   if (!task) return tasks.filter((t) => t.priced && t.usd > 0.005).map((t) => ({ key: taskKey(t), label: t.task, usd: t.usd, main: sumOf(t, 'mainUsd'), agent: sumOf(t, 'agentUsd') })).sort((a, b) => b.usd - a.usd);
   if (stage === undefined) return task.stages.map((s) => ({ key: s.stage, label: s.stage, usd: s.usd, main: s.mainUsd, agent: s.agentUsd })).sort((a, b) => byRoute(a.key, b.key));

@@ -49,6 +49,30 @@ describe('review', () => {
     expect(partsOf(TASKS, TASKS[0]).map((p) => p.label)).toEqual(['plan', 'build']);
     expect(partsOf(TASKS, TASKS[0], 'build').map((p) => [p.label, p.usd])).toEqual([['主 session', 2.5], ['implementer', 2.5]]);
   });
+  it('prevRange leaves the version band behind; mainUsd and agentUsd add up the stages; a non-finite field has no value', () => {
+    expect(prevRange({ ...R, versions: ['0.245.0', '0.246.0'] })).toEqual({ from: D0 - 30 * DAY - 1, to: D0 - 1 });
+    expect([valueOf(TASKS[0], 'mainUsd'), valueOf(TASKS[0], 'agentUsd'), valueOf(TASKS[3], 'agentUsd'), valueOf(task('庚', null, 1, 1, { backs: NaN }), 'backs')]).toEqual([7.5, 2.5, null, null]);
+  });
+  it('a task counts once per group: an agent type in two stages adds up, and an unpriced task still has its time by 站', () => {
+    const two = task('庚', '0.246.0', 8, 5, { stages: [st('build', 4, { implementer: 2 }), st('plan', 4, { implementer: 1 })] });
+    expect(groupBy([two], USD, 'type').map((g) => [g.key, g.value, g.n])).toEqual([['implementer', 3, 1]]);
+    expect(groupBy(TASKS, { key: 'ms', label: '耗時', agg: 'median', unit: 'ms' }, 'stage').map((g) => [g.key, g.n])).toEqual([['plan', 4], ['build', 4]]);
+  });
+  it('by 類別 or 路線 the larger value comes first, a missing tier is （沒有）', () => {
+    const ts = [task('甲', null, 10, 1), task('乙', null, 30, 2, { tier: null, route: ['build', 'land'] })];
+    expect(groupBy(ts, USD, 'tier').map((g) => [g.key, g.value])).toEqual([['（沒有）', 30], ['bounded', 10]]);
+    expect(groupBy(ts, USD, 'route').map((g) => g.key)).toEqual(['build→land', 'plan→build→land']);
+  });
+  it('routeCost leaves out a task that never reached land and scales each route against the dearest, at least 1%', () => {
+    const ts = [task('辛', null, 5, 1, { route: ['build', 'land'] }), task('甲', null, 10, 2), task('乙', null, 30, 3), task('壬', null, 50, 4, { route: ['plan', 'build'] }), task('癸', null, 0.05, 5, { route: ['land'] })];
+    expect(routeCost(ts).map((r) => [r.stops.map(Number).join(''), r.each, r.n, r.pct])).toEqual([['0011001', 20, 2, 100], ['0001001', 5, 1, 25], ['0000001', 0.05, 1, 1]]);
+  });
+  it('partsOf leaves out a task under half a cent, splits each task into main and agent, and puts the dearest agent type first', () => {
+    expect(partsOf([...TASKS, task('癸', null, 0.004, 5)]).map((p) => [p.label, p.main, p.agent])).toEqual([['乙', 22.5, 7.5], ['甲', 7.5, 2.5], ['丙', 6, 2]]);
+    const t = task('庚', null, 8, 5, { stages: [st('build', 6, { implementer: 1, reviewer: 3 })] });
+    expect(partsOf([t], t, 'build').map((p) => [p.label, p.usd])).toEqual([['主 session', 2], ['reviewer', 3], ['implementer', 1]]);
+    expect(partsOf([t], t, 'land')).toEqual([]);
+  });
   it('fetchReview reads /station/review.json', async () => {
     const f = vi.fn(async (_url: string) => ({ ok: true, status: 200, text: async () => '{"tasks":[],"versions":[],"metrics":[],"missing":[]}' }) as unknown as Response);
     expect(await fetchReview(f as unknown as typeof fetch)).toEqual({ ok: true, data: { tasks: [], versions: [], metrics: [], missing: [] } });
