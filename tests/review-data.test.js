@@ -165,6 +165,39 @@ test('a task with no spend, or only models with no price, is unpriced: usd 0 and
     }
 });
 
+test('ended comes from the newest session when every session in the task has ended', () => {
+    const r = tmp('fankeel-review-');
+    registry.writeSession(r, A, {
+        task: 't4', stage: 'build', route: ['build'], active: false,
+        started: iso(S), updated: iso(S + 100_000), ended: { at: iso(S + 110_000), reason: 'clear' },
+    });
+    registry.writeSession(r, B, {
+        task: 't4', stage: 'build', route: ['build'], active: false,
+        started: iso(S), updated: iso(S + 500_000), ended: { at: iso(S + 400_000), reason: 'clear' },
+    });
+    assert.equal(review.reviewData([r], { now: S + 600_000 }).tasks[0].ended, S + 400_000);
+});
+
+test('a task with one unpriced session and one priced session is priced at the priced cost', () => {
+    const r = tmp('fankeel-review-');
+    const UNPRICED = { 'mystery-model': { input: 1_000_000 } };
+    // 兩種順序各一件：不論 readAll 先讀到哪一筆，沒價的 session 都會有一次排在後面。
+    const pairs = [['mixed 1', [A, UNPRICED], [B, SONNET_1M_IN]], ['mixed 2', [C, SONNET_1M_IN], [D, UNPRICED]]];
+    for (const [task, ...sessions] of pairs) {
+        for (const [id, models] of sessions) {
+            registry.writeSession(r, id, {
+                task, stage: 'build', route: ['build'], active: false, started: iso(S), updated: iso(S),
+                spend: { build: { requests: 1, models } },
+            });
+        }
+    }
+    const byName = new Map(review.reviewData([r], { now: S + 600_000 }).tasks.map((t) => [t.task, t]));
+    for (const name of ['mixed 1', 'mixed 2']) {
+        assert.equal(byName.get(name).priced, true, name);
+        assert.equal(byName.get(name).usd, 2, name);
+    }
+});
+
 test('gateWaitMs is null when the newest session has no waited record, 0 when it has one with no wait', () => {
     const r = tmp('fankeel-review-');
     registry.writeSession(r, C, { task: 'never measured', stage: 'build', active: false, started: iso(S), updated: iso(S) });
