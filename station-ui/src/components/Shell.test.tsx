@@ -160,6 +160,13 @@ describe('偏好 › 關於 holds the old footer facts', () => {
       delete w.STATION;
     }
   });
+  it('the current prefs item is set apart on screen like the current tab, not only by aria-current', () => {
+    render(<PrefsNav tab="about" theme="dark" onTheme={vi.fn()} />);
+    const nav = screen.getByRole('navigation', { name: '偏好' });
+    const [set, about] = [...nav.querySelectorAll('a')];
+    expect(about.getAttribute('aria-current')).toBe('page');
+    for (const c of ['text-muted-foreground', 'aria-[current=page]:text-foreground', 'after:h-0.5', 'aria-[current=page]:after:opacity-100']) expect([has(set, c), has(about, c)]).toEqual([true, true]);
+  });
   it('the prefs strip switches 設定 and 關於 and says in words what the theme button switches to', () => {
     const onTheme = vi.fn();
     render(<PrefsNav tab="about" theme="dark" onTheme={onTheme} />);

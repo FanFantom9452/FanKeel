@@ -284,6 +284,21 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(document.querySelector('[data-block="about"]')?.textContent).toContain('每 3 秒重讀一次');
   });
 
+  it('a review.js that cannot be read says so in words, and keeps the URL only in the strip title', async () => {
+    h.pages.set('review', h.registered.get('review'));
+    h.lazy = { mod: null, error: new Error('讀不到 http://127.0.0.1:28999/station-v2/review.js') };
+    try {
+      await at('/#/review');
+      const strip = document.querySelector('[data-block="page-pending"]') as HTMLElement;
+      expect(strip.textContent).toContain('回顧圖表沒載入，重新整理再試一次。');
+      expect(strip.textContent).not.toContain('review.js');
+      expect(strip.getAttribute('title')).toBe('讀不到 http://127.0.0.1:28999/station-v2/review.js');
+    } finally {
+      h.pages.clear();
+      h.lazy = { mod: null, error: null };
+    }
+  });
+
   it('a review.js with no Review export names that in the 尚未完成 strip', async () => {
     h.pages.set('review', h.registered.get('review'));
     h.lazy = { mod: {}, error: null };

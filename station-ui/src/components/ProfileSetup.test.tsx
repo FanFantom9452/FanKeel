@@ -130,6 +130,27 @@ describe('ProfileSetup', () => {
     expect(container.querySelector('[data-block="profile-steps"] ol')!.className).toContain('overflow-x-auto');
     for (const b of steps(container)) expect(b.className).toContain('max-sm:min-h-11');
   });
+  it('narrow: the step strip scrolls sideways without drawing a native scrollbar', async () => {
+    serve(QUIET);
+    const { container } = draw();
+    await screen.findByText(/依據：git 本機 merge/);
+    const ol = container.querySelector('[data-block="profile-steps"] ol')!;
+    expect(ol.className).toContain('overflow-x-auto');
+    expect(ol.className).toContain('[scrollbar-width:none]');
+  });
+  it('while the suggestion is on its way it says 讀取推薦中…, and one that fails says 推薦取不到 and why', async () => {
+    const h = held();
+    serve({ '/station/suggest': [{ body: SUG, gate: h.gate }] });
+    const { container, unmount } = draw();
+    expect(container.querySelector('[data-block="profile-suggest"]')!.textContent).toBe('讀取推薦中…');
+    h.open();
+    await screen.findByText(/依據：git 本機 merge 41 次/);
+    expect(container.querySelector('[data-block="profile-suggest"]')).toBeNull();
+    unmount();
+    serve({ '/station/suggest': [{ status: 502, body: 'suggest timed out\n' }] });
+    const bad = draw();
+    await waitFor(() => expect(bad.container.querySelector('[data-block="profile-suggest"]')!.textContent).toContain('推薦取不到：suggest timed out'));
+  });
   it('narrow: the step grid has a shrinkable column and the action row wraps with 44px buttons', async () => {
     serve(QUIET);
     const { container } = draw();

@@ -105,7 +105,7 @@ export function PrefsNav({ tab, theme, onTheme }: { tab?: string; theme: 'dark' 
   return (
     <nav aria-label="偏好" data-block="prefs-nav" className="mb-4 flex flex-wrap items-center gap-2 border-b pb-2">
       {items.map((it) => (
-        <a key={it.label} href={hrefOf('prefs', undefined, it.tab)} aria-current={mark(tab === it.tab)} className="inline-flex min-h-11 min-w-11 items-center px-3 text-sm hover:bg-accent aria-[current=page]:font-semibold">
+        <a key={it.label} href={hrefOf('prefs', undefined, it.tab)} aria-current={mark(tab === it.tab)} className="relative inline-flex min-h-11 min-w-11 items-center px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground after:absolute after:inset-x-2 after:-bottom-2 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100">
           {it.label}
         </a>
       ))}

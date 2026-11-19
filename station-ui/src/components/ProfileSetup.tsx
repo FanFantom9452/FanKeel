@@ -77,7 +77,7 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
   const [open, setOpen] = useState(false);
   const [pq, setPq] = useState('');
   const [sug, setSug] = useState<Suggest | null>(null);
-  const [sugErr, setSugErr] = useState(false);
+  const [sugErr, setSugErr] = useState('');
   const [ans, setAns] = useState(() => startAnswers(null));
   const [inp, setInp] = useState<Record<string, string>>({});
   const [g, setG] = useState(0);
@@ -86,12 +86,12 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
   const [why, setWhy] = useState('');
   const [wrote, setWrote] = useState<{ n: number; vals: Record<string, string> }>({ n: 0, vals: {} });
   useEffect(() => {
-    setSug(null); setSugErr(false); setAns(startAnswers(null)); setInp({}); setCf(false); setState(''); setWrote({ n: 0, vals: {} });
+    setSug(null); setSugErr(''); setAns(startAnswers(null)); setInp({}); setCf(false); setState(''); setWrote({ n: 0, vals: {} });
     if (!dir) return;
     let live = true;
     void getJson<Suggest>('/station/suggest?project=' + encodeURIComponent(dir)).then((r) => {
       if (!live) return;
-      if (!r.ok) { setSugErr(true); return; }
+      if (!r.ok) { setSugErr(r.why); return; }
       setSug(r.data);
       // 推薦晚到時只換還停在作者推薦的題；你已經改過的不動（settings-page.js ask()）。
       setAns((a) => ({ ...a, ...Object.fromEntries(QUESTIONS.filter((q) => a[q.id] === AUTHOR[q.id]).map((q) => [q.id, recOf(q, r.data).o])) }));
@@ -162,9 +162,11 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
           </div>
         ) : null}
       </div>
+      {sugErr ? <p data-block="profile-suggest" role="status" className="m-0 text-[13px] text-destructive">{'推薦取不到：' + sugErr + '。每題先選作者推薦，照樣能寫入。'}</p>
+        : !sug ? <p data-block="profile-suggest" role="status" className={MUTED + ' m-0'}>讀取推薦中…</p> : null}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav data-block="profile-steps" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[72px]" aria-label="快速設定的五組">
-          <ol className="m-0 flex list-none gap-2 overflow-x-auto p-0 max-sm:pb-1 sm:flex-col sm:overflow-visible">{GROUPS.map((x, i) => (
+          <ol className="m-0 flex list-none gap-2 overflow-x-auto p-0 [scrollbar-width:none]max-sm:pb-1 sm:flex-col sm:overflow-visible">{GROUPS.map((x, i) => (
             <li key={x.id} className="max-sm:shrink-0"><button type="button" className="flex w-full items-start gap-4 rounded-md p-2 text-start max-sm:min-h-11 max-sm:items-center max-sm:whitespace-nowrap max-sm:border max-sm:px-4 max-sm:aria-[current=step]:border-primary max-sm:aria-[current=step]:font-semibold aria-[current=step]:bg-muted" aria-current={i === g ? 'step' : undefined} onClick={() => setG(i)}>
               <span className="grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-xs">{i + 1}</span>
               <span className="flex min-w-0 flex-col gap-1"><span className="font-medium">{x.n}</span>
@@ -174,7 +176,7 @@ export function ProfileSetup({ data, nonce, reload }: { data: StationData | null
         <div data-block="profile-question" className="flex min-w-0 flex-col gap-8">
           <h3 className="m-0 flex items-center gap-4 text-base font-semibold"><span className="tabular-nums text-muted-foreground">{g + 1} / 5</span>{GROUPS[g].n}</h3>
           {vis.filter((q) => q.b === GROUPS[g].id).map((q) => (
-            <Ask key={q.id} q={q} sug={sug} sugErr={sugErr} value={ans[q.id]} typed={inp[q.id] ?? ''} answer={answer} type={(v) => { setInp((t) => ({ ...t, [q.id]: v })); edited(); }} />))}
+            <Ask key={q.id} q={q} sug={sug} sugErr={Boolean(sugErr)} value={ans[q.id]} typed={inp[q.id] ?? ''} answer={answer} type={(v) => { setInp((t) => ({ ...t, [q.id]: v })); edited(); }} />))}
           <div data-block="profile-actions" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4"><span className={MUTED}>每題都先選好推薦了：{mine} 題依你的紀錄、{vis.length - mine} 題作者推薦。</span>
             <Button variant="outline" size="sm" className="min-h-11 h-auto whitespace-normal" data-action="apply-recs" onClick={() => { setAns(startAnswers(sug)); edited(); }}>全部套用推薦</Button>
             {g < GROUPS.length - 1 ? <Button variant="outline" size="sm" className="min-h-11 h-auto whitespace-normal" onClick={() => setG(g + 1)}>下一組：{GROUPS[g + 1].n}<ChevronRight aria-hidden="true" /></Button>

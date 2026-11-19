@@ -43,11 +43,11 @@ const LEGACY: Partial<Record<LegacyKey, ComponentType<PageProps>>> = {
 };
 const LABEL: Record<PageKey, string> = { now: '現在', work: '工作', files: '檔案', review: '回顧', prefs: '偏好' };
 
-function Fallback({ note, ...p }: PageProps & { note?: string }) {
+function Fallback({ note, detail, ...p }: PageProps & { note?: string; detail?: string }) {
   const Legacy = p.route.legacy ? LEGACY[p.route.legacy] : undefined;
   return (
     <div className="p-4 md:p-8">
-      <p data-block="page-pending" className="mb-4 rounded-md border border-dashed px-4 py-2 text-sm text-muted-foreground">
+      <p data-block="page-pending" title={detail} className="mb-4 rounded-md border border-dashed px-4 py-2 text-sm text-muted-foreground">
         「{LABEL[p.route.page]}」新版尚未完成{Legacy ? '，先用舊頁。' : '。'}{note}
       </p>
       {Legacy && <Legacy {...p} />}
@@ -60,7 +60,8 @@ function ReviewPage(p: PageProps) {
   const { mod, error } = useLazy('review');
   const Review = mod?.Review as ComponentType<PageProps> | undefined;
   if (Review) return <Review {...p} />;
-  if (error) return <Fallback {...p} note={error.message} />;
+  // 讀不到的網址只放 title：條上是一句白話，網址留給要查的人。
+  if (error) return <Fallback {...p} note="回顧圖表沒載入，重新整理再試一次。" detail={error.message} />;
   if (mod) return <Fallback {...p} note="review.js 沒有匯出 Review" />;
   return <p data-block="lazy-loading" className="p-4 text-sm text-muted-foreground md:p-8">載入回顧…</p>;
 }
