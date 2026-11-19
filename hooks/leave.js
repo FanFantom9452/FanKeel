@@ -188,4 +188,6 @@ function main(raw) {
 }
 
 // Deliberately silent: whatever went wrong, the session is already over.
-run(main);
+if (require.main === module) run(main);
+
+module.exports = { stageSpend };

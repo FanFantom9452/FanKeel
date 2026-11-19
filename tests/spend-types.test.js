@@ -8,6 +8,7 @@ const { costOf } = require('../lib/prices.js');
 const tmp = require('./tmp.js');
 const { execFileSync } = require('node:child_process');
 const registry = require('../lib/registry.js');
+const { stageSpend } = require('../hooks/leave.js');
 
 const HOOK = path.join(__dirname, '..', 'hooks', 'leave.js');
 const SID = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -171,7 +172,27 @@ test('leave writes types and dispatches into spend and keeps every older field',
         { 'claude-opus-5': { input: 101, output: 201, cacheRead: 0, cacheWrite5m: 10, cacheWrite1h: 5 } });
     const sum = Object.values(build.types).reduce((n, t) => n + t.usd, 0);
     close(sum, costOf(build.models).usd);
+    const survey = d.spend.survey.subagents;
+    assert.deepEqual(Object.keys(survey.types), ['implementer'], 'survey keeps its own types, not those of build');
+    assert.equal(survey.types.implementer.n, 1);
+    assert.equal(survey.dispatches.length, 1);
 
     assert.ok(registry.spendOf(d, 'build'), 'spendOf still finds the stage');
     assert.equal(d.usage.subagents.stages, undefined, 'the buckets are still cleared from usage');
+});
+
+// Called directly rather than through the hook: JSON.stringify drops a key set
+// to undefined, so the file text cannot tell an absent `types` from a guard
+// that wrote `types: undefined`.
+test('stageSpend gives a parent-only stage no subagents and an old-shape bucket no types or dispatches', () => {
+    const models = { 'claude-opus-5': { input: 1, output: 1, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 } };
+    const spend = stageSpend({
+        stages: { plan: { requests: 2, models }, build: { requests: 1, models } },
+        subagents: { stages: { build: { requests: 4, models } } },
+    }, {});
+    assert.equal('subagents' in spend.plan, false, 'no agents ran in plan');
+    assert.deepEqual(Object.keys(spend.build.subagents).sort(), ['models', 'requests'],
+        'a bucket written before spend-types carries neither key');
+    assert.equal(spend.build.subagents.requests, 4);
+    assert.equal(spend.build.subagents.models, models);
 });
