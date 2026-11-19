@@ -1,8 +1,11 @@
 ---
 label: prose
-title: 報告寫法｜白話版待並排比較
-description: 現在：階段報告和關卡文字照預設寫法 writer 寫；判決挑出的候選「白話文加第一句講結論」只有 20 段示範，使用者看完決定先保留原本的寫法，之後再比。缺什麼：拿同一份真的報告，用兩種寫法各寫一次，並排給使用者挑。不補會怎樣：候選規則一直躺在判決檔裡沒人試，換了會不會比較好懂永遠沒有答案。
-state: ready
+title: 報告寫法｜乙版試用兩個任務
+description: 現在：並排比較已做完，使用者選了乙版「白話文加第一句講結論」，草稿已存進 `.fankeel/prose.md`，prose.style（選報告寫法的設定）是 custom。 缺什麼：要再跑兩個任務，讓使用者讀過兩份用乙版寫的報告，再問一次要不要留。 不補會怎樣：試用沒有收尾，乙版可能一直留著卻沒人確認它真的比較好懂，或者早該換回預設寫法卻沒人問。
+state: blocked
+group: 報告寫法試用
+timing: after: prose.style 設成 custom 之後再跑完兩個任務
+stamp: 2026-11-19
 link: docs/90-agent/reference/plain-language.md
 ---
 
@@ -13,3 +16,5 @@ link: docs/90-agent/reference/plain-language.md
 完成條件：使用者在並排頁上挑了一邊，挑選結果寫進判決檔；而且 profile show 印出的 prose.style 和他挑的一致，挑候選時是 custom、`.fankeel/prose.md` 的內容是候選草稿，挑預設時是writer。
 
 判決：docs/90-agent/judgements/2026-11-15-plain-output-rules-compare.md（原本放在 link，todo-check 不接受判決當 link，改記在這裡）。
+
+2026-11-19 TODO 全表盤點（第二輪）survey：判決檔末尾的「並排比較的挑選」記著使用者在 task-20261118T155556 的 survey 選了乙，草稿已存進 `.fankeel/prose.md`，.fankeel/profile.json 的 prose.style 已是 custom（這個改動當天還沒 commit）。條目由 ready 改為 blocked，等再跑完兩個任務後問使用者要不要留：留就把結果補在判決檔末尾並關檔，不留就跑 node scripts/task.js profile set prose.style writer 再補記。
