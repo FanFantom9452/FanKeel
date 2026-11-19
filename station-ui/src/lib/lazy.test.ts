@@ -1,11 +1,13 @@
 import * as React from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, fromScript, loadLazy, useLazy } from './lazy';
 
 afterEach(() => {
   document.head.querySelectorAll('script[src*="/station-v2/"], link[data-lazy]').forEach((n) => n.remove());
   delete window.__fkLazy;
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe('lazy', () => {
@@ -56,5 +58,54 @@ describe('loadLazy, useLazy', () => {
     expect(result.current).toEqual({ mod: null, error: null });
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
     expect(result.current.mod).toBeNull();
+  });
+});
+
+// 走 build 的路（<script> 插進來、掛上 window.__fkLazy）；每個測試重新 import，lazy.ts 的快取才是空的。
+describe('useLazy over a built bundle', () => {
+  async function fresh() {
+    vi.stubEnv('MODE', 'production');
+    vi.resetModules();
+    return import('./lazy');
+  }
+  function land(name: 'editor' | 'review', mod: Record<string, unknown>) {
+    window.__fkLazy = { ...window.__fkLazy, [name]: mod };
+    act(() => {
+      document.head.querySelector('script[src$="' + name + '.js"]')!.dispatchEvent(new Event('load'));
+    });
+  }
+  it('useLazy hands back the module once its bundle lands', async () => {
+    const { useLazy } = await fresh();
+    const { result } = renderHook(() => useLazy('editor'));
+    land('editor', { FileViewer: 1 });
+    await waitFor(() => expect(result.current).toEqual({ mod: { FileViewer: 1 }, error: null }));
+  });
+  it('useLazy loads the new bundle when its name changes', async () => {
+    const { useLazy } = await fresh();
+    const { result, rerender } = renderHook(({ name }: { name: 'editor' | 'review' }) => useLazy(name), { initialProps: { name: 'editor' } });
+    rerender({ name: 'review' });
+    land('review', { Review: 1 });
+    await waitFor(() => expect(result.current.mod).toEqual({ Review: 1 }));
+  });
+  it('a bundle that lands after useLazy moved to another name does not overwrite the new one', async () => {
+    const { loadLazy, useLazy } = await fresh();
+    const { result, rerender } = renderHook(({ name }: { name: 'editor' | 'review' }) => useLazy(name), { initialProps: { name: 'editor' } });
+    rerender({ name: 'review' });
+    land('review', { Review: 1 });
+    await waitFor(() => expect(result.current.mod).toEqual({ Review: 1 }));
+    land('editor', { FileViewer: 1 });
+    await act(() => loadLazy('editor'));
+    expect(result.current.mod).toEqual({ Review: 1 });
+  });
+  it('a rejection that is not an Error still reaches useLazy as an Error', async () => {
+    const { useLazy } = await fresh();
+    const make = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string, o?: ElementCreationOptions) => {
+      if (tag === 'script') throw 'boom';
+      return make(tag, o);
+    });
+    const { result } = renderHook(() => useLazy('review'));
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.error!.message).toBe('boom');
   });
 });
