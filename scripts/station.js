@@ -86,11 +86,14 @@ const ASSETS = path.join(PLUGIN, 'assets', 'station');
 const SERVED = ['vendor/jsqr.js', 'flows.json'];
 const STATIC = new RegExp('^/station/(' + SERVED.map((n) => n.replace(/\./g, '\\.')).join('|') + ')$');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8' };
-// Station v2 (docs/99-archive/2026-11-12-station-v2-design.md §4): the three files
+// Station v2 (docs/99-archive/2026-11-12-station-v2-design.md §4): the files
 // `npm --prefix station-ui run build` writes into assets/station-v2/, by name, the same closed-list
 // rule as STATIC, so nothing else under the plugin directory is reachable through /station-v2/.
+// editor.js and review.js are the 檔案 and 回顧 pages' deferred bundles, editor.css and review.css
+// their styles when the build splits them out (station redesign design §8); like app.js they need
+// a paired device through the tailnet, and the unpaired /m never loads them.
 const V2_ASSETS = path.join(PLUGIN, 'assets', 'station-v2');
-const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css)$/;
+const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css|editor\.js|review\.js|editor\.css|review\.css)$/;
 // The v2 page as `/`, `/v2` and `/m` answer it. `v2Shell` points index.html's two relative references
 // at /station-v2/. `v2Phone` inlines them instead: through the tailnet /m is open (lib/remote.js OPEN_GET)
 // and /station-v2/* needs a paired device, yet a phone that has not paired still has to draw the pairing
@@ -739,6 +742,60 @@ async function serve(opts) {
             const text = require('./docs-health.js').readDoc(docsearch.searchDirs(sharedModel()), url.searchParams.get('pkey') || '', url.searchParams.get('path') || '');
             if (text === null) return fail(404, 'no such document on this page');
             return send(200, 'text/markdown; charset=utf-8', text, noStore);
+        }
+        if (req.method === 'GET' && url.pathname === '/station/review.json') {
+            // 回顧 (station redesign design §5): one row per task across every registry root
+            // (lib/review.js). Asked once a visit, never in the three-second station-data poll.
+            const roots = sharedModel().registries.filter((r) => !r.gone).map((r) => r.root);
+            return send(200, 'application/json; charset=utf-8', JSON.stringify(require('../lib/review.js').reviewData(roots)), noStore);
+        }
+        // 檔案 (station redesign design §4): one project of this page — `project` is its pkey, as
+        // `/station/doc` takes it — one request at a time and never in station-data. lib/files.js
+        // holds the rules. `write` is in lib/remote.js LOCAL, so through the tailnet it was refused
+        // with a 403 above; here it still needs the nonce like every POST.
+        const filesHit = /^\/station\/files\/(tree|read|diff|download|search|write)$/.exec(url.pathname);
+        if (filesHit) {
+            const files = require('../lib/files.js');
+            const op = filesHit[1];
+            if (req.method !== (op === 'write' ? 'POST' : 'GET')) return fail(405, op === 'write' ? 'POST only' : 'GET only');
+            const q = op === 'write' ? await formOf() : url.searchParams;
+            if (!q) return;
+            const model = sharedModel();
+            const proj = docsearch.searchDirs(model).find((x) => x.pkey === (q.get('project') || ''));
+            if (!proj) return fail(404, 'no such project on this page');
+            const claims = files.claimList(model);
+            const rel = q.get('path') || '';
+            const answer = (out) => send(200, 'application/json; charset=utf-8', JSON.stringify(out), noStore);
+            if (op === 'tree' || op === 'diff') {
+                const scope = files.parseScope(q.get('scope') || 'worktree', model);
+                if (!scope) return fail(400, 'scope is worktree, session:<id> or commit:<sha>');
+                // Both are null for a commit git cannot show, refused rather than read as an empty one.
+                if (op === 'tree') {
+                    const out = files.tree(proj.dir, { mode: q.get('mode') || 'tree', scope, path: rel, claims });
+                    return out ? answer(out) : fail(400, 'mode is changes, flat, path or tree, path is posix with no .., and a commit is one git knows');
+                }
+                const out = files.diffOf(proj.dir, rel, scope);
+                return out ? answer(out) : fail(404, 'no such file on this page');
+            }
+            if (op === 'read') {
+                const out = files.readFile(proj.dir, rel, claims);
+                return out ? answer(out) : fail(404, 'no such file on this page');
+            }
+            if (op === 'download') {
+                const buf = files.readRaw(proj.dir, rel);
+                if (!buf) return fail(404, 'no such file on this page, or over ' + files.FILE_MAX + ' bytes');
+                return send(200, 'application/octet-stream', buf, Object.assign({ 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(path.posix.basename(rel)) }, noStore));
+            }
+            if (op === 'search') return answer(files.search(proj.dir, q.get('q') || '', q.get('kind') === 'text' ? 'text' : 'name'));
+            let saved;
+            try {
+                saved = files.saveFile(proj.dir, rel, q.get('text') ?? '', { claims, force: q.get('force') === '1' });
+            } catch (e) {
+                // writeAtomic throws once its rename retries run out (EPERM/EBUSY: a file another
+                // program holds open on Windows); the page reads the shape it expects, not a dropped request.
+                saved = { ok: false, reason: 'refused' };
+            }
+            return answer(saved);
         }
         if (req.method === 'GET' && url.pathname === '/station/suggest') {
             // station-39: the quick setup's preselected answers, for a project
