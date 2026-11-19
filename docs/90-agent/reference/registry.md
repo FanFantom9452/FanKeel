@@ -310,9 +310,20 @@ nothing else:
   from the same single pass over the
   transcript that produces `usage` above: a request lands in the window
   holding its **last** line's timestamp, the same rule that already
-  de-duplicates a `requestId`. `subagents` is `{ requests, models }` too, and
-  is present when the session's agents ran in that window — the same windows
-  bucket their transcripts, so a stage's real cost is the two added. A stage
+  de-duplicates a `requestId`. `subagents` is `{ requests, models, types,
+  dispatches }` and is present when the session's agents ran in that window —
+  the same windows bucket their transcripts, so a stage's real cost is the two
+  added. `types` is `{ <agentType>: { usd, n, models: { <id>: { input,
+  output, cacheRead, cacheWrite } } } }`: the type normalised by
+  `agentTypeKey` (`lib/usage.js`; `unknown` when neither the agent's
+  `.meta.json` nor its workflow run file names one), `n` the agents of that
+  type with a request in the window, `usd` priced by `lib/prices.js`
+  `costOf`, and `cacheWrite` the 5m and 1h writes summed. `dispatches` is one
+  `{ type, model, usd, ms }` per agent per window, dearest first and cut at
+  `DISPATCH_CAP` (40); `ms` is that agent's whole first-to-last span. Both
+  are written by `lib/usage.js` `agentsOf` in the same pass as `models`, so
+  `types` sums to what `models` prices to. Entries written before
+  2026-11-19 have neither. A stage
   where only agents ran carries a zero parent so that the entry exists at all.
   Both halves are deleted from `usage` before that field is written, so every
   existing reader of `usage` still sees the shape it always had.

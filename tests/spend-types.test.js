@@ -6,6 +6,19 @@ const path = require('node:path');
 const usage = require('../lib/usage.js');
 const { costOf } = require('../lib/prices.js');
 const tmp = require('./tmp.js');
+const { execFileSync } = require('node:child_process');
+const registry = require('../lib/registry.js');
+
+const HOOK = path.join(__dirname, '..', 'hooks', 'leave.js');
+const SID = 'bbbbbbbb-2222-4222-8222-222222222222';
+
+function runLeave(payload, claudeDir) {
+    return execFileSync(process.execPath, [HOOK], {
+        input: JSON.stringify(payload),
+        env: { ...process.env, CLAUDE_CONFIG_DIR: claudeDir },
+        encoding: 'utf8',
+    });
+}
 
 // spend-types (design 2026-11-19 §6): what each agent type and each
 // dispatch cost, per stage window, so the figure outlives the transcript.
@@ -135,4 +148,30 @@ test('an agent spanning two stage windows is a row in each, priced by its own sh
         close(dispatches, types);
     }
     assert.ok(stages.survey.dispatches[0].usd < stages.build.dispatches[0].usd, 'the two shares differ');
+});
+
+test('leave writes types and dispatches into spend and keeps every older field', () => {
+    const { base, transcript } = session();
+    const cfg = path.join(base, 'cfg');
+    const root = path.join(base, 'ws');
+    fs.mkdirSync(path.join(cfg, 'sessions'), { recursive: true });
+    registry.ensureLayout(root);
+    registry.writeSession(root, SID, { task: 'types', stage: 'build', route: ['survey', 'build'], active: true,
+        claims: [], started: new Date().toISOString(), updated: new Date().toISOString(), configDir: cfg,
+        clock: { survey: [1000, 2000], build: [3000, 4000] } });
+    const out = runLeave({ session_id: SID, transcript_path: transcript, cwd: root, reason: 'clear', hook_event_name: 'SessionEnd' }, cfg);
+    assert.equal(out, '', 'a SessionEnd hook says nothing');
+    const d = registry.readSession(root, SID);
+
+    const build = d.spend.build.subagents;
+    assert.deepEqual(Object.keys(build.types).sort(), ['implementer', 'reviewer', 'unknown']);
+    assert.deepEqual(build.dispatches.map((x) => x.type), ['reviewer', 'implementer', 'unknown']);
+    assert.equal(build.requests, 3, 'requests and models are what they were');
+    assert.deepEqual(d.spend.survey.subagents.models,
+        { 'claude-opus-5': { input: 101, output: 201, cacheRead: 0, cacheWrite5m: 10, cacheWrite1h: 5 } });
+    const sum = Object.values(build.types).reduce((n, t) => n + t.usd, 0);
+    close(sum, costOf(build.models).usd);
+
+    assert.ok(registry.spendOf(d, 'build'), 'spendOf still finds the stage');
+    assert.equal(d.usage.subagents.stages, undefined, 'the buckets are still cleared from usage');
 });
