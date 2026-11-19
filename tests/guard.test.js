@@ -718,7 +718,7 @@ test('any other subagent is let through on a stage nobody controls', () => {
   seed(root, MINE, { stage: 'design', claims: [] });
   agentsOn(root, 'survey');
   assert.equal(run(root, dispatch(root, 'fankeel:fankeel-reader')), '');
-  assert.equal(run(root, dispatch(root, 'general-purpose')), '');
+  assert.equal(run(root, Object.assign(dispatch(root, 'general-purpose'), { tool_input: { subagent_type: 'general-purpose', model: 'sonnet', description: 'stage agent', prompt: 'design' } })), '');
 });
 
 test('a profile read that throws lets the dispatch through', () => {

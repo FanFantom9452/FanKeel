@@ -24,7 +24,7 @@ source_of_truth: .claude-plugin/plugin.json, hooks/mod.ts, hooks/pane.ts
 
 | hook | 觸發 | 做什麼 |
 |---|---|---|
-| `guard.js` | 寫檔、shell、派 subagent 前 | scope guard：別的 live session 動過的檔，預設先問你；`git commit` 前掃 `.fankeel/sensitive.txt` 的字 |
+| `guard.js` | 寫檔、shell、派 subagent 前 | scope guard：別的 live session 動過的檔，預設先問你；任務進行中派 general-purpose 沒帶 model 就拒絕；`git commit` 前掃 `.fankeel/sensitive.txt` 的字 |
 | `touch.js` | Edit、Write、NotebookEdit 之後 | 把動過的檔記進這個 task 的 `claims` |
 | `title.js` | 派 Agent 前 | 在 subagent 標題前加上模型、版本與 effort |
 | `dispatch-gate.js` | 同一則訊息派的 Agent 超過 profile 的 dispatch.inflight（預設 8）時 | 先問你，附上花費估計 |

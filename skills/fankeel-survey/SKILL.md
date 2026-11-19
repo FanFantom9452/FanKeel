@@ -324,14 +324,14 @@ belong to this brief only; `agents/fankeel-reader.md` keeps `EXTRACTED` /
 The entry already exists: `task.js start` ran at `/fankeel`, with the class said
 there — or, when none was said, the profile's `class.default`, or all seven
 stages when there is none — and `start` refuses an active entry
-(`scripts/task.js:603`, `already owns an active task`). What this step writes is
+(`scripts/task.js:619`, `already owns an active task`). What this step writes is
 the class step 5 arrived at, when it differs:
 
 ```
 node <plugin>/scripts/task.js route "survey,design,build,verify,land" --session <id>
 ```
 
-`route` takes the stages and derives the class from them (`scripts/task.js:1898`, `classForRoute(given)`);
+`route` takes the stages and derives the class from them (`scripts/task.js:1928`, `classForRoute(given)`);
 the stage the task is in has to be on the new route. Quote its output on the
 `route:` line of the report, or write `unchanged`. Up is always allowed. Down is
 allowed only from the seven-stage default nobody said — a class someone said at
