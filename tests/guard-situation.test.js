@@ -50,7 +50,7 @@ test('a mockup dispatch with no design.md, no ## Situation or no confirmed: line
         const h = dispatch(project(design), MOCKUP);
         assert.ok(h && h.permissionDecision === 'deny', String(design));
         assert.match(h.permissionDecisionReason, /^fankeel: .*fankeel-mockup/);
-        assert.match(h.permissionDecisionReason, /situation/i);
+        assert.match(h.permissionDecisionReason, /before the situation is confirmed/);
     }
 });
 
@@ -63,6 +63,13 @@ test('a confirmed ## Situation with no mockup: line is refused, and the refusal 
     assert.equal(h.permissionDecision, 'deny');
     assert.match(h.permissionDecisionReason, /^fankeel: no fankeel-mockup/);
     assert.match(h.permissionDecisionReason, /`mockup:/);
+});
+
+test('a last ## Situation with a mockup: line but no confirmed: line is refused before the entry gate is read', () => {
+    const h = dispatch(project(UNCONFIRMED.replace('\n\n## Use', '\nmockup: one · phone no — 使用者：「直接畫一張」\n\n## Use')), MOCKUP);
+    assert.ok(h && h.permissionDecision === 'deny');
+    assert.match(h.permissionDecisionReason, /before the situation is confirmed/);
+    assert.match(h.permissionDecisionReason, /no `confirmed:` line/);
 });
 
 test('the Task tool name and a dispatch from inside a subagent are checked the same way', () => {

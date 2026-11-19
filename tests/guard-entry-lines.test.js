@@ -84,15 +84,5 @@ test('with two ## Situation sections the last one is read', () => {
     const now = situation(['mockup: none · phone no — 使用者：「這次不畫」']);
     denied(dispatch(design(old, now), 'draw the now page'), /`mockup: none`/);
     assert.equal(dispatch(design(now, old), 'draw the now page'), null);
-    denied(dispatch(design(old, '## Situation\n\n誰：重新確認中。'), 'draw the now page'), /situation/i);
-});
-
-test('the Task tool name is checked the same way', () => {
-    const root = project(design(situation(['mockup: none · phone no'])));
-    const out = execFileSync(process.execPath, [HOOK], {
-        input: JSON.stringify({ session_id: SID, cwd: root, tool_name: 'Task', tool_input: { subagent_type: MOCKUP, prompt: 'draw' } }),
-        encoding: 'utf8',
-        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root, CLAUDE_CONFIG_DIR: tmp('fankeel-guard-entry-cfg-') }),
-    });
-    assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, 'deny');
+    denied(dispatch(design(old, '## Situation\n\n誰：重新確認中。'), 'draw the now page'), /before the situation is confirmed/);
 });
