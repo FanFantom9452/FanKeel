@@ -33,9 +33,9 @@ const { run, parse } = require('../lib/hook.js');
 
 // `spend[stage]` carries the parent's own `{requests, models}` — and its
 // `effort` where the transcript said one (spend-7) — and, when agents
-// ran in that stage, a `subagents` sub-object of that same pair — the two fields
-// pricing needs, and not the `agents` count or the `wallMs` that
-// `usage.subagents` also carries for the whole session. The two are kept apart rather
+// ran in that stage, a `subagents` sub-object of that same pair plus
+// `types` and `dispatches` (spend-types) — not the `agents` count or the
+// `wallMs` that `usage.subagents` also carries for the whole session. The two are kept apart rather
 // than summed because the station's row prints them apart, as `$X + $Y (N
 // agents)`; `lib/station.js` prices both for the curve, so the curve totals
 // what that cell totals.
@@ -68,6 +68,12 @@ function stageSpend(usage, efforts) {
     for (const [stage, bucket] of Object.entries(theirs || {})) {
         const at = spend[stage] || (spend[stage] = { requests: 0, models: {} });
         at.subagents = { requests: bucket.requests, models: bucket.models };
+        // spend-types (design 2026-11-19 §6): what each agent type and each
+        // dispatch cost in this window, priced by lib/usage.js `agentsOf`.
+        // The transcript is gone after a while; these are what the
+        // station's review compares across versions and tasks.
+        if (bucket.types) at.subagents.types = bucket.types;
+        if (bucket.dispatches) at.subagents.dispatches = bucket.dispatches;
     }
     // spend-7: the main session's effort in that stage, beside its models,
     // so scripts/spend.js --main can group ended tasks by model and effort.
@@ -182,4 +188,6 @@ function main(raw) {
 }
 
 // Deliberately silent: whatever went wrong, the session is already over.
-run(main);
+if (require.main === module) run(main);
+
+module.exports = { stageSpend };

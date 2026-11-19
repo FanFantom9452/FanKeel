@@ -35,7 +35,7 @@ test('with no record every question carries the author default', () => {
     assert.equal(out.commitFormat, null);
     assert.deepEqual(flat(out.recs), {
         main: 'merge/author', push: 'false/author', sessions: 'some/author', inflight: '8/author', ctx: 'rw/author',
-        lang: 'en/author', gates: 'survey/author', floor: 'sonnet/author', screen: 'false/author', where: 'term/author',
+        lang: 'en/author', gates: 'survey/author', floor: 'sonnet/author', screen: 'false/author', phone: 'ask/author', where: 'term/author',
     });
 });
 
@@ -87,6 +87,15 @@ test('a front end with no mockup setting preselects 有，每次先問我 from t
     const out = suggestFor(dir, dir, cfg, NOW);
     assert.equal(out.front, true);
     assert.equal(flat(out.recs).screen, 'opus/author');
+});
+
+test('a set design.phone is recommended as itself, so 全部套用推薦 keeps a deliberate answer', () => {
+    for (const v of ['true', 'false']) {
+        const { dir, cfg } = place();
+        fs.writeFileSync(path.join(dir, 'app.css'), 'p{}\n');
+        assert.ok(profile.write(profile.projectFile(dir), 'design.phone', v).ok, v);
+        assert.equal(flat(suggestFor(dir, dir, cfg, NOW).recs).phone, v + '/rec', v);
+    }
 });
 
 test('the commit format offered adds merge to the types the log used; no remote means no push', () => {

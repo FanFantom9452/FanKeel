@@ -6,7 +6,7 @@ import { Settings } from './Settings';
 import { parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 
-// ProfileSetup（十題）換成替身；同檔的 SuggestCard、useSuggest 用真的。
+// ProfileSetup（十一題）換成替身；同檔的 SuggestCard、useSuggest 用真的。
 vi.mock('@/components/ProfileSetup', async (importOriginal) => {
   const { createElement: h } = await import('react');
   return {

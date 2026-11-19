@@ -128,7 +128,7 @@ test('a build brain\'s brief names its group and the file a group writes instead
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const text = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
   assert.match(brainRules(), /On a build stage whose prompt names a group \(task numbers\) rather than `build close`, you do only those tasks/);
-  assert.match(text, /group report: \S*build-g1\.md instead of \S*build\.md/);
+  assert.match(text, /group report: \S*build-g1-<plan>\.md instead of \S*build\.md/);
   assert.match(brainRules(), /only `build close` runs the fast suite \(`suite\.js --fast`\) first, then writes the gate, once every implementer you sent has returned/);
   assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'brain brief is ' + sizeAtReference(text) + ' chars at the reference root');
 });
@@ -148,8 +148,8 @@ test('two brains dispatched together for build get distinct groups, and both mar
   seed(root, { stage: 'build', started: '2026-09-19T09:30:12.345Z' });
   const first = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a1' })));
   const second = contextOf(run(root, start(root, { agent_type: 'fankeel:fankeel-brain', agent_id: 'a2' })));
-  assert.match(first, /build-g1\.md/);
-  assert.match(second, /build-g2\.md/);
+  assert.match(first, /build-g1-<plan>\.md/);
+  assert.match(second, /build-g2-<plan>\.md/);
   const mark = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'sessions', SESSION + '.json'), 'utf8')).inflight;
   assert.equal(Array.isArray(mark), true);
   assert.deepEqual(mark.map((m) => m.group).sort(), [1, 2]);

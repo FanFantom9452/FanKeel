@@ -80,6 +80,9 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `preanswer.rules` | 預答時硬停的自訂規則：allow 放行某類硬停裡符合的指令片段，stop 加一條額外要停的樣式（stop 優先於 allow）；不設就只有內建四類 | 每行一條 `allow|stop <push|delete|merge|launch> <正規式>` | 不設 |
 | `schema.snapshot` | schema 快照（JSON Lines，一行一欄）的路徑；verify gate 據此列出任務改了哪些表與欄；不設則整個紅線功能靜默，全程不連資料庫 | 專案內的相對路徑，例如 db/schema.jsonl；內建為空 | 不設，維持內建 |
 | `schema.migrations` | migration 目錄；它最新一筆 commit 晚於 schema 快照時，紅線標「落後」 | 專案內的相對目錄，例如 alembic/versions；內建 `migrations` | 不設，維持內建 |
+| `ui.panels` | 監控站各面板放在哪一邊，面板選單一改就自動記住；只讀機器層；不設照各頁預設 | 逗號分隔的 面板:位置，位置是 left、right、bottom 或 hidden | 不設 |
+| `ui.files.mode` | 檔案頁左側先列什麼：changes 改動、flat 只看檔案、path 路徑、tree 完整樹；只讀機器層 | `changes`、`flat`、`path`、`tree`；內建 `changes` | 不設，維持內建 |
+| `ui.landing` | 打開監控站、網址沒指定頁時先到哪一頁；只讀機器層 | `now`、`work`、`files`、`review`、`prefs`；內建 `now` | 不設，維持內建 |
 <!-- PROFILE_TABLE:END -->
 
 `preanswer.rules` 讓你自己調整預答（`task.js preanswer`、`task.js away`）時的硬停。每行一條，寫成 `allow <類別> <正規式>` 或 `stop <類別> <正規式>`，類別是 `push`、`delete`、`merge`、`launch` 之一，正規式不分大小寫、整行 200 字內、最多 30 行。`allow` 只放行「內建樣式攔下、而且你的正規式也符合」的那一段指令（以 `&&`、`||`、`;`、`|`、換行切段，所以 `ruff.exe check; notepad.exe` 不會因為放行 ruff 而放行 notepad）；`stop` 在整條指令上比對，符合就停，優先於 `allow`。例：`task.js profile set preanswer.rules "allow launch ruff\.exe"`，之後 `.venv/Scripts/ruff.exe check` 在預答下不再詢問；沒設的專案維持內建四類。預答期間改 `preanswer.rules`（`profile set/unset`，或直接寫 `.fankeel/profile.json`）本身就是硬停，任何 `allow` 都放行不了。規則在 `task.js preanswer` 或 `task.js away` 開始時就凍結，預答期間改 profile 要到下一次預答才生效，`profile show` 看到的是現行 profile，不是凍結的那份。目前生效的規則用 `task.js profile show` 看。
@@ -123,7 +126,7 @@ node <plugin>/scripts/task.js profile set prose.style custom
 
 站頁有兩個設定頁，第一次設、或想把常用習慣一次對好時用它們，省得你逐個 key 去對可選值。兩頁都一次只對一個專案（頁面知道不只一個專案時，上面有下拉選單可換）和這台機器的 profile 寫；寫入走監控站自己的伺服器，所以要從 station 開的頁面才寫得進去。
 
-**快速設定**在 `#/settings`（點左側的「設定」就到），共十題，分五塊：改動怎麼收、同時跑多少、主對話與報告、驗證與成本、離開電腦時。每一題一打開就已經選好答案，旁邊標著這個答案的來源。「依你的紀錄」是 fankeel 讀了這個專案的 git 歷史、過去 session 的重疊情形、有沒有前端之後推的。「作者推薦」是紀錄推不出來、或伺服器還沒回答時的預設（`station-ui/src/components/ProfileSetup.tsx` 匯入的 `AUTHOR`）。推薦由 `lib/settingsuggest.js` 的 `suggestFor` 經 `GET /station/suggest` 給。這樣設計，是讓你多半只要看過、改幾題，而不是從空白開始填。「全部套用推薦」一鍵把所有題目退回推薦的答案。最後一頁列出每個會變的 key，格式是舊值 → 新值，分成「專案」和「這台機器」兩組；跟現在一樣的值不會重寫，所以重按一次不會動到檔案。`commit.format` 是這一頁另外給的一個不勾選的選項，內容是 git 紀錄推出的格式。「常離開」會多一張機器卡（`station.remote`），要另外按確認才寫進機器層。不是從 station 開的頁面（例如直接開檔案）不能寫入，最後一頁只會顯示一行說明，不會替你印指令；那種情形請用下面的指令。
+**快速設定**在 `#/settings`（點左側的「設定」就到），共十一題，分五塊：改動怎麼收、同時跑多少、主對話與報告、驗證與成本、離開電腦時。「驗證與成本」裡的「手機版面」寫 `design.phone`，只在專案裡找到前端時才問：選「要」，design 畫 mockup 時加畫手機框、載入手機規則；選「不要」只畫桌面；選「還沒決定」就不設，design 第一次遇到前端工作時再問你。已經設過的值會被當成推薦，所以「全部套用推薦」不會把它清掉。每一題一打開就已經選好答案，旁邊標著這個答案的來源。「依你的紀錄」是 fankeel 讀了這個專案的 git 歷史、過去 session 的重疊情形、有沒有前端之後推的。「作者推薦」是紀錄推不出來、或伺服器還沒回答時的預設（`station-ui/src/components/ProfileSetup.tsx` 匯入的 `AUTHOR`）。推薦由 `lib/settingsuggest.js` 的 `suggestFor` 經 `GET /station/suggest` 給。這樣設計，是讓你多半只要看過、改幾題，而不是從空白開始填。「全部套用推薦」一鍵把所有題目退回推薦的答案。最後一頁列出每個會變的 key，格式是舊值 → 新值，分成「專案」和「這台機器」兩組；跟現在一樣的值不會重寫，所以重按一次不會動到檔案。`commit.format` 是這一頁另外給的一個不勾選的選項，內容是 git 紀錄推出的格式。「常離開」會多一張機器卡（`station.remote`），要另外按確認才寫進機器層。不是從 station 開的頁面（例如直接開檔案）不能寫入，最後一頁只會顯示一行說明，不會替你印指令；那種情形請用下面的指令。
 
 **詳細設定**在 `#/settings/detail`，也可以直接進某一步：`#/settings/detail/<step>`。它一次問一題，分十章（快速設定、整合收尾、平行與隔離、驗證與流程、成本與模型、Context 與自主、離開電腦時、報告與文字、安全、其他）。左邊的目錄標出每一步做完了沒、現在在哪；每章結束可選「到這裡就好」或「繼續」。要逐項調、或要設快速設定沒問的 key 時用它。`prompt.*` 那一步標著「進階・不建議」，因為它每一輪都被注入、要付 token，又會蓋過站的規則、難除錯。agents 那一步是一張表，每個 plugin agent 一列，各有模型與 effort 兩個選單，選「預設」就是不設；改過的寫成 `agent.<name>.model` 與 `agent.<name>.effort`。
 

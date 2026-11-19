@@ -25,7 +25,7 @@ const TWELVE = Array.from({ length: 12 }, (_, i) => mk(i, i < 10 ? {} : { state:
 function propsOf(sessions: unknown[], over: Record<string, unknown> = {}, query = '') {
   return {
     data: { sessions, serve: true, nonce: 'n1', plugin: 'P' }, load: OK, now: NOW,
-    route: { page: 'sessions', parts: [], query: new URLSearchParams(query) },
+    route: { page: 'work', legacy: 'sessions', parts: [], query: new URLSearchParams(query) },
     go: vi.fn(), reload: vi.fn(), openGate: vi.fn(), ...over,
   } as unknown as PageProps;
 }

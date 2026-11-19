@@ -44,7 +44,7 @@ const trs = (c: HTMLElement) => [...c.querySelectorAll('tbody tr[data-pkey]')];
 
 describe('Projects', () => {
   it('a project, its TODO list and one entry round-trip through the route', () => {
-    for (const parts of [[FK], [FK, 'todo'], [FK, 'todo', 'test-19']]) expect(parseRoute(hrefOf('projects', ...parts))).toMatchObject({ page: 'projects', parts });
+    for (const parts of [[FK], [FK, 'todo'], [FK, 'todo', 'test-19']]) expect(parseRoute(hrefOf('projects', ...parts))).toMatchObject({ page: 'work', legacy: 'projects', parts });
   });
   it('rowsOf counts cost in the period, landings, every gate, TODO and the oldest Blocked', () => {
     const fk = rowsOf(DATA, 30, NOW).find((r) => r.pkey === FK)!;

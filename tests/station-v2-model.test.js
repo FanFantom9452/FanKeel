@@ -155,7 +155,7 @@ test('gateOf hands the drawer one session\'s questions, and null for an id with 
     assert.equal(M.gateOf(SESSIONS, 'nope', NOW), null);
 });
 
-test('PAGES sends every page to a #/ hash inside v2: the five nav pages and 設定', async () => {
+test('PAGES sends every page to a #/ hash inside v2: the four top-bar tabs and 偏好', async () => {
     const M = await load();
-    assert.deepEqual(M.PAGES.map((p) => p.href), ['#/', '#/sessions', '#/projects', '#/spend', '#/docs', '#/settings']);
+    assert.deepEqual(M.PAGES.map((p) => p.href), ['#/', '#/work', '#/files', '#/review', '#/prefs']);
 });

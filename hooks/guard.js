@@ -19,7 +19,7 @@ const { decide, guardMode, targetOf, readOnlyAgentType, writesFiles, writesOnlyU
 const profileLib = require('../lib/profile.js');
 const { controlling } = require('../lib/stages.js');
 const { baseAgent } = require('../lib/agentfile.js');
-const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir, handoffPath } = require('../lib/handoff.js');
+const { caseOfPrompt, withCheckout, liveAwait, agentTranscript, dirFor, scratchDir, handoffPath, NOT_REPORT } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { isCommit, commitVerdict } = require('../lib/sensitive.js');
 
@@ -43,7 +43,7 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 // are asked. Read after `baseAgent`; '' is a missing type.
 const MODEL_LESS = new Set(['', 'general-purpose', 'claude']);
 
-// gate-27: a stage's handoff file (`<stage>[-<lap>][-g<N>].md` in this session's
+// gate-27: a stage's handoff file (`<stage>[-<lap>][-g<N>[-<plan stem>]].md` in this session's
 // task directory) belongs to the stage brain. A researcher once wrote its source
 // table into survey.md and erased the report and gate there. `agentId` is set only
 // inside a subagent; the main thread (no agent_id) writes it freely.
@@ -56,7 +56,10 @@ function handoffWriteReason({ agentType, agentId, root, file, mine }) {
     const ownRel = own ? relPath(root, own) : null;
     if (!rel || !ownRel || !rel.startsWith(ownRel + '/')) return null;
     const name = rel.slice(ownRel.length + 1);
-    if (!new RegExp('^' + stage + '(?:-\\d+)?(?:-g\\d+)?\\.md$').test(name)) return null;
+    // build-20: a group report carries its plan's stem (`build-g1-<stem>.md`); the
+    // commit, failure and answer files beside it are not the stage's report.
+    const named = new RegExp('^' + stage + '(?:-\\d+)?(?:-g\\d+(?:-(.+))?)?\\.md$').exec(name);
+    if (!named || (named[1] && NOT_REPORT.test(named[1]))) return null;
     return 'fankeel: ' + name + ' is the ' + stage + ' stage\'s handoff file, and only the stage\'s fankeel-brain writes it. '
         + 'A ' + baseAgent(agentType) + ' returns its findings to whoever dispatched it, or writes them to a file of its own name.';
 }

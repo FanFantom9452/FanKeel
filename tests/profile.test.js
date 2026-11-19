@@ -526,9 +526,10 @@ test('the station wizard gets every key that offers a choice: not the prompts, n
     const wizard = Object.keys(profile.WIZARD_KEYS);
     assert.ok(!wizard.some((k) => k.startsWith('prompt.')));
     assert.ok(!wizard.includes('security.local'));
-    // `prose.style` offers a choice but is added after the literal, off the
-    // wizard: `task.js profile set` prints what its rules cost, and the wizard cannot.
-    assert.deepEqual(wizard, Object.keys(profile.KEYS).filter((k) => (profile.KEYS[k].values.length > 0 || profile.KEYS[k].slider) && k !== 'prose.style'));
+    // `prose.style`, `ui.files.mode` and `ui.landing` offer a choice but are added
+    // after the literal, off the wizard: `task.js profile set` prints what
+    // prose.style's rules cost, and the station picks the two ui keys itself.
+    assert.deepEqual(wizard, Object.keys(profile.KEYS).filter((k) => (profile.KEYS[k].values.length > 0 || profile.KEYS[k].slider) && !['prose.style', 'ui.files.mode', 'ui.landing'].includes(k)));
 });
 
 // docs/plans/2026-09-24-todo-clear.md, "起草時查到": the printed N is

@@ -47,7 +47,7 @@ const OK = { loading: false, hasData: true, error: null, readAt: NOW };
 const STALE = [ses('s-old1', { state: 'stale', updated: NOW - 30 * H }), ses('s-old2', { state: 'stale', updated: NOW - 20 * H, root: 'F:\\r2', project: 'eval' }), ses('s-new', { state: 'stale', updated: NOW - H })];
 const DATA = (sessions = [...STALE, ses('l1'), ses('d1', { state: 'down', updated: NOW - 5 * H })], over: Record<string, unknown> = {}) =>
   ({ serve: true, nonce: 'n1', plugin: 'P', sessions, ...over }) as unknown as PageProps['data'];
-const ROUTE = { page: 'sessions' as const, parts: [], query: new URLSearchParams() };
+const ROUTE = { page: 'work' as const, legacy: 'sessions' as const, parts: [], query: new URLSearchParams() };
 // Sessions 頁的接法：卡、toast，與 HOME 那個狀態篩選。
 function Harness(p: PageProps) {
   const s = useStale(p);
