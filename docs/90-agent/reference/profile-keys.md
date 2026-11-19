@@ -27,7 +27,7 @@ source_of_truth: lib/profile.js
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
 | `design.mockup` | `lib/stages.js:269`、`lib/stages.js:626` | design 規則的 mockup 句 | 一致 |
 | `design.skill` | `skills/fankeel-design/SKILL.md:159` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
-| `design.phone` | `lib/profile.js:46` | design 的手機版面：mockup 加不加畫手機框、載不載 mobile-web 規則 | 一致 |
+| `design.phone` | `lib/designtraits.js:65`、`skills/fankeel-design/SKILL.md:180` | design 的手機版面：mockup 加不加畫手機框、載不載 mobile-web 規則；未設時 design 問一次並寫回 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀、未設才問，`lib/designtraits.js` 照它載入 mobile-web；沒有 hook 該讀它（`tests/design-traits-phone.test.js` 證明） |
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1671` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |

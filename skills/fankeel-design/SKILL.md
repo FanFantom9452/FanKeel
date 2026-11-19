@@ -170,13 +170,23 @@ of your own on the mockup's directory.
 **`design.mockup: auto`**: when you judge the task to be frontend work,
 dispatch the mockup without asking, then open its url in the browser (`start` on Windows, `open` on macOS, `xdg-open` elsewhere). Work that puts nothing on a screen draws nothing, whatever the value.
 
-**Widths follow the project.** The mockup is drawn at desktop width alone unless the project declared a
-phone: `.fankeel/render.json` holds a page whose `viewport` is 480 pixels
-wide or less. Ask once, before writing the prompt:
-`node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
-and writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
-viewport width", `false` "desktop only; draw no phone frame". A
-project with no `render.json` answers `false`; where its user map has `kind: phone-home`, the session writes `true` itself. A task about the phone
+**Widths follow the project.** The mockup is drawn at desktop width alone unless the project wants a
+phone. Settle it once, before writing the prompt, at the first step that answers:
+
+1. The project declared a phone, and nobody is asked: `.fankeel/render.json` holds a page whose
+   `viewport` is 480 pixels wide or less —
+   `node -e "const f='.fankeel/render.json',fs=require('fs');console.log(fs.existsSync(f)&&require('<plugin>/lib/shots.js').mobileDeclared(fs.readFileSync(f,'utf8')))"`
+   prints `true` — or, where its user map has `kind: phone-home`, the session writes `true` itself.
+2. `design.phone` in `node <plugin>/scripts/task.js profile show`: `true` or `false` as set.
+3. Unset: ask the user once, through AskUserQuestion, whether this project needs a phone layout,
+   then `node <plugin>/scripts/task.js profile set design.phone <true|false>`; no later task asks
+   again. To turn it back on, the same command with `true`, or the user says so at any gate and the
+   session runs it.
+
+The session writes the answer into the prompt: `true` becomes "also draw a phone frame at the declared
+viewport width" (390 when only `design.phone` asked for it), `false` "desktop only; draw no phone frame".
+Say at the gate in one sentence which way it went. `true` with no phone page in `render.json`: the plan
+adds one, so build's and verify's render reviewer can shoot it. A task about the phone
 screen itself is the exception only when the user says so at the gate; say which way you decided, as for `class`.
 
 The path goes on the `spec:` line; option one's description points at the page.
