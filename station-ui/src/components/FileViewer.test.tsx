@@ -35,6 +35,11 @@ describe('FileViewer helpers', () => {
     expect(d.doc).toBe('@@ -3 +3 @@\na\nb\nB\nc');
     expect(d.marks).toEqual([{ label: '', cls: 'hunk' }, { label: '3', cls: '' }, { label: '4', cls: 'del' }, { label: '4', cls: 'add' }, { label: '5', cls: '' }]);
   });
+  it('diffDoc drops git\'s 「\\ No newline at end of file」 so the lines after it keep their numbers', () => {
+    const d = diffDoc({ path: 'x', hunks: [{ oldStart: 1, newStart: 1, lines: ['-a', '\\ No newline at end of file', '+a', ' b'] }] });
+    expect(d.doc).toBe('@@ -1 +1 @@\na\na\nb');
+    expect(d.marks.map((m) => m.label)).toEqual(['', '1', '1', '2']);
+  });
   it('changedLines counts differing lines; sizeText says KB or MB', () => {
     expect(changedLines('a\nb\nc', 'a\nB\nc')).toBe(1);
     expect(changedLines('a', 'a\nb')).toBe(1);
@@ -111,6 +116,91 @@ describe('FileViewer', () => {
     expect(container.querySelector('[data-block="d-save-warn"]')!.textContent).toContain('任務 s2');
     await act(async () => { fireEvent.click(container.querySelector('[data-action="save-anyway"]')!); });
     expect(container.textContent).toContain('沒存成：這台不能寫這個檔');
+  });
+  it('a failed save says 沒存成 with the reason and never 已存', async () => {
+    read();
+    vi.mocked(files.writeFile).mockResolvedValue({ ok: false, status: 500, why: 'HTTP 500' });
+    const { container } = draw();
+    await editing(container);
+    fireEvent.input(area(container), { target: { value: 'x' } });
+    await act(async () => { fireEvent.keyDown(area(container), { key: 's', ctrlKey: true }); });
+    expect(container.textContent).toContain('沒存成：HTTP 500');
+    expect(container.textContent).not.toContain('已存');
+  });
+  it('結束編輯 after a save draws the saved text, not the text first read', async () => {
+    read();
+    vi.mocked(files.writeFile).mockResolvedValue({ ok: true, data: { ok: true, savedAt: Date.now() } });
+    const { container } = draw();
+    await editing(container);
+    fireEvent.input(area(container), { target: { value: 'a\nB\nc' } });
+    await act(async () => { fireEvent.keyDown(area(container), { key: 's', ctrlKey: true }); });
+    fireEvent.click(container.querySelector('[data-action="end-edit"]')!);
+    await waitFor(() => expect(area(container).readOnly).toBe(true));
+    expect(area(container).value).toBe('a\nB\nc');
+  });
+  it('a changed file with no hunks says there is no text diff, with a download, never 沒有改動', async () => {
+    vi.mocked(files.fetchDiff).mockResolvedValue({ ok: true, data: { path: 'x', hunks: [] } });
+    const { container } = draw({ mode: 'diff' });
+    await waitFor(() => expect(container.textContent).toContain('沒有文字差異可以顯示'));
+    expect(container.textContent).not.toContain('沒有改動');
+    expect(container.querySelector('.fv-empty a[href="/station/files/download?project=pk&path=lib/remote.js"]')).not.toBeNull();
+  });
+  it('a save that resolves after the file switched is dropped: the new file keeps its own text', async () => {
+    vi.mocked(files.fetchRead).mockImplementation(async (q) => ({ ok: true, data: { path: q.path, size: 1, binary: false, tooBig: false, text: q.path === 'b.js' ? 'b' : 'a', claimedBy: null } }));
+    let done!: (v: Awaited<ReturnType<typeof files.writeFile>>) => void;
+    vi.mocked(files.writeFile).mockImplementation(() => new Promise((r) => (done = r)));
+    const { container, rerender } = draw({ path: 'a.js' });
+    await editing(container);
+    fireEvent.input(area(container), { target: { value: 'x' } });
+    fireEvent.keyDown(area(container), { key: 's', ctrlKey: true });
+    rerender(<FileViewer project="pk" path="b.js" mode="content" nonce="n0" editor={fake} />);
+    await waitFor(() => expect(area(container)?.value).toBe('b'));
+    await act(async () => { done({ ok: true, data: { ok: true, savedAt: Date.now() } }); });
+    await editing(container);
+    expect(area(container).value).toBe('b');
+    expect(container.textContent).not.toContain('已存');
+  });
+  it('typing during a save keeps the later edits counted: 已存 names only what was saved and 結束編輯 still asks', async () => {
+    read();
+    let done!: (v: Awaited<ReturnType<typeof files.writeFile>>) => void;
+    vi.mocked(files.writeFile).mockImplementation(() => new Promise((r) => (done = r)));
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { container } = draw();
+    await editing(container);
+    fireEvent.input(area(container), { target: { value: 'a\nB\nc' } });
+    fireEvent.keyDown(area(container), { key: 's', ctrlKey: true });
+    fireEvent.input(area(container), { target: { value: 'a\nB\nC' } });
+    await act(async () => { done({ ok: true, data: { ok: true, savedAt: new Date(2026, 10, 19, 14, 32).getTime() } }); });
+    expect(container.textContent).toContain('已存 14:32，之後改的 1 行還沒存');
+    fireEvent.click(container.querySelector('[data-action="end-edit"]')!);
+    expect(ask).toHaveBeenCalledWith('放棄還沒存的 1 行？');
+    ask.mockRestore();
+  });
+  it('複製路徑 says 已複製 once the clipboard took it, 複製失敗 on a refusal or no clipboard', async () => {
+    const had = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const clip = (writeText?: () => Promise<void>) => Object.defineProperty(navigator, 'clipboard', { value: writeText ? { writeText } : undefined, configurable: true });
+    read();
+    const { container } = draw();
+    await waitFor(() => expect(area(container)).not.toBeNull());
+    const btn = () => container.querySelector('[data-action="copy-path"]')!;
+    const fail = '複製失敗（這個網址不能用剪貼簿）';
+    try {
+      clip();
+      await act(async () => { fireEvent.click(btn()); });
+      expect(container.textContent).toContain(fail);
+      const write = vi.fn(() => Promise.resolve());
+      clip(write);
+      await act(async () => { fireEvent.click(btn()); });
+      expect(write).toHaveBeenCalledWith('lib/remote.js');
+      expect(container.textContent).toContain('已複製');
+      expect(container.textContent).not.toContain(fail);
+      clip(() => Promise.reject(new Error('denied')));
+      await act(async () => { fireEvent.click(btn()); });
+      expect(container.textContent).toContain(fail);
+      expect(container.textContent).not.toContain('已複製');
+    } finally {
+      if (had) Object.defineProperty(navigator, 'clipboard', had); else delete (navigator as { clipboard?: unknown }).clipboard;
+    }
   });
   it('the real editor draws the text with line numbers', async () => {
     Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;

@@ -86,16 +86,20 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
   const [dirty, setDirty] = useState(0);
   const [warn, setWarn] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const [copied, setCopied] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const ed = useRef<Editor | null>(null);
   const base = useRef('');
   // 存成功的文字：結束編輯會重建編輯器，沒有它會畫回抓來時的舊內容。
   const kept = useRef<string | null>(null);
+  // 現在畫的是哪個檔哪一輪：存檔回來時已換檔，結果不能寫進新檔的 kept 與狀態。
+  const at = useRef('');
 
   useEffect(() => {
     let alive = true;
-    setGot({ st: 'loading' }); setEditing(false); setDirty(0); setWarn(null); setSaid('');
+    setGot({ st: 'loading' }); setEditing(false); setDirty(0); setWarn(null); setSaid(''); setCopied('');
     kept.current = null;
+    at.current = project + '|' + path + '|' + round;
     void (async () => {
       if (mode === 'diff') {
         const g = await fetchDiff({ project, path, scope });
@@ -130,13 +134,16 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
     if (r.claimedBy && !force) return setWarn(r.claimedBy);
     setWarn(null);
     const text = ed.current.text();
+    const was = at.current;
     const g = await writeFile({ nonce, project, path, text, force: force || undefined });
+    if (at.current !== was) return;
     if (!g.ok) return setSaid('沒存成：' + g.why);
     if (g.data.ok) {
       base.current = text;
       kept.current = text;
-      setDirty(0);
-      return setSaid('已存 ' + hhmm(g.data.savedAt));
+      const left = changedLines(text, ed.current?.text() ?? text);
+      setDirty(left);
+      return setSaid('已存 ' + hhmm(g.data.savedAt) + (left ? `，之後改的 ${left} 行還沒存` : ''));
     }
     if (g.data.reason === 'claimed') return setWarn(g.data.by);
     setSaid('沒存成：這台不能寫這個檔');
@@ -150,6 +157,12 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
     if (dirty && !window.confirm(`放棄還沒存的 ${dirty} 行？`)) return;
     setEditing(false); setDirty(0); setSaid('');
   };
+  const copy = () => {
+    const fail = () => setCopied('複製失敗（這個網址不能用剪貼簿）');
+    const c = navigator.clipboard;
+    if (!c) return fail();
+    c.writeText(path).then(() => setCopied('已複製'), fail);
+  };
   const name = path.split('/').pop() ?? path;
   const crumbs = path.split('/');
   const shown = kept.current ?? r?.text ?? null;
@@ -162,7 +175,11 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
         <p className="fv-muted">只顯示 2 MB 以下的文字檔；其他請下載。</p>
         <a className="fv-dl" href={downloadHref(project, path)} aria-label={`下載 ${name}，${sizeText(r.size)}`}><Download aria-hidden className="size-4" /><span className="tabular-nums">{sizeText(r.size)}</span></a>
       </div>)
-    : got.st === 'diff' && !got.d.hunks.length ? <p className="fv-empty">和比較的那一版一樣，沒有改動。</p>
+    : got.st === 'diff' && !got.d.hunks.length ? (
+      <div className="fv-empty">
+        <p>這個檔有改動，但沒有文字差異可以顯示（二進位檔、太大，或只改了權限）。</p>
+        <a className="fv-dl" href={downloadHref(project, path)} aria-label={'下載 ' + name}><Download aria-hidden className="size-4" /><span>下載</span></a>
+      </div>)
     : <div ref={box} className="fv-code" data-mode={mode} aria-label={(editing ? '編輯 ' : '') + path} />;
 
   return (
@@ -182,7 +199,8 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
               <Button variant="ghost" size="icon" data-action="end-edit" aria-label="結束編輯" title="結束編輯" onClick={end}><X /></Button>
             </>
           ) : <Button variant="ghost" size="icon" data-action="edit" aria-label="編輯" title="編輯" onClick={() => setEditing(true)}><PencilLine /></Button>)}
-          <Button variant="ghost" size="icon" data-action="copy-path" aria-label={'複製路徑 ' + path} title="複製路徑" onClick={() => void navigator.clipboard?.writeText(path).catch(() => {})}><Copy /></Button>
+          {copied && <span className="fv-muted" role="status">{copied}</span>}
+          <Button variant="ghost" size="icon" data-action="copy-path" aria-label={'複製路徑 ' + path} title="複製路徑" onClick={copy}><Copy /></Button>
           <a className="fv-icon" data-action="download" href={downloadHref(project, path)} aria-label={'下載 ' + name} title="下載"><Download aria-hidden className="size-4" /></a>
         </div>
       </header>
