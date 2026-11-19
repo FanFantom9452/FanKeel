@@ -215,7 +215,7 @@ dispatch nothing does not cover them.
 - one `fankeel:fankeel-render-reviewer` — no model, its file pins one —
   briefed with the served url, the page's path, design.md's path (the prompt
   names it) and the lines `design-lint.js` printed. It walks every flow row
-  and answers each question under design.md's `## Situation` with
+  and answers each question under design.md's last `## Situation` with
   `answer Q<n>: <data-block>` or `missing Q<n>`.
 - one `fankeel:fankeel-reviewer` per rule module the prompt named, briefed
   with the page's path, the served url, design.md's path and that module's
