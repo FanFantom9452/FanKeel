@@ -117,6 +117,21 @@ test('with two ## Situation sections, the last one is read', () => {
     assert.match(situationProblem(first + '\n\n## Situation\n\n誰：同一位 PM。\n'), /no `confirmed:` line/);
 });
 
+test('with two direction: lines, the second is read', () => {
+    const text = ENTRY(['mockup: sketches 4 layout · phone no', 'direction: A 時間軸 — 使用者：「A」', 'direction: C 看板 — 使用者：「改 C」']);
+    assert.equal(entryLines(text).direction, 'C 看板 — 使用者：「改 C」');
+});
+
+test('a phone width with letters after it is not a well-formed mockup: line', () => {
+    assert.equal(entryLines(ENTRY(['mockup: one · phone 412px'])).mockup, null);
+    assert.equal(entryLines(ENTRY(['mockup: one · phone nope'])).mockup, null);
+});
+
+test('direction sketch: counts only at the start of the prompt', () => {
+    const sketches = ENTRY(['mockup: sketches 4 layout · phone no']);
+    assert.match(entryProblem(sketches, 'Draw the full page. direction sketch: x'), /`direction sketch:/);
+});
+
 test('entryProblem: no line asks gate A, none refuses, sketches wait for direction:, phone no refuses a phone frame', () => {
     const missing = entryProblem(CONFIRMED, 'draw the now page');
     assert.match(missing, /^fankeel: /);
