@@ -112,3 +112,27 @@ test('without stage windows agentsOf keeps the shape it always had', () => {
     const out = usage.agentsOf(transcript);
     assert.deepEqual(Object.keys(out).sort(), ['agents', 'models', 'requests', 'wallMs']);
 });
+
+test('an agent spanning two stage windows is a row in each, priced by its own share', () => {
+    const base = tmp('fankeel-spend-types-');
+    const transcript = path.join(base, 't.jsonl');
+    fs.writeFileSync(transcript, '');
+    const sub = path.join(base, 't', 'subagents');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'agent-eeee.jsonl'), [
+        line('e1', 2000, 'claude-opus-5', { input_tokens: 100, output_tokens: 10 }),
+        line('e2', 4000, 'claude-opus-5', { input_tokens: 5000, output_tokens: 3000 }),
+    ].join(''));
+    fs.writeFileSync(path.join(sub, 'agent-eeee.meta.json'), JSON.stringify({ agentType: 'fankeel-implementer' }));
+    const { stages } = usage.agentsOf(transcript, { stages: WINDOWS });
+    for (const name of ['survey', 'build']) {
+        const s = stages[name];
+        assert.equal(s.dispatches.length, 1, name + ' has its own row');
+        assert.equal(s.types.implementer.n, 1);
+        close(s.dispatches[0].usd, costOf(s.models).usd);
+        const types = Object.values(s.types).reduce((n, t) => n + t.usd, 0);
+        const dispatches = s.dispatches.reduce((n, d) => n + d.usd, 0);
+        close(dispatches, types);
+    }
+    assert.ok(stages.survey.dispatches[0].usd < stages.build.dispatches[0].usd, 'the two shares differ');
+});
