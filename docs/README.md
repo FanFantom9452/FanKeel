@@ -598,6 +598,8 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | 那份盤點的 plan：索引與十組（task、inject、guard、stages、suite、ledger、docs、白話版、Pane、花費） | `docs/99-archive/2026-11-18-todo-patrol-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-19）：等子喚醒改由主控派出並等齊，外加八組 23 個任務做完 19 個；手機重判、兩個刪除與寫法設定留給你 | [reports/patrols/2026-11-19-todo-patrol.md](90-agent/reports/patrols/2026-11-19-todo-patrol.md) — *繁體中文* |
 | 那份盤點的 plan：索引與八組（等子喚醒、共用 helper、三個頁面、死程式碼、UI 小修、專案頁、手機重判、文件） | `docs/99-archive/2026-11-19-todo-patrol-index.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-19 第二輪）：Pane 拿掉 main 列、遠端 chip 跳原因，station 點擊區與標題 Fankeel，design 手機版面只問一次；畫面重拍留給你 | [reports/patrols/2026-11-19-todo-patrol-2.md](90-agent/reports/patrols/2026-11-19-todo-patrol-2.md) — *繁體中文* |
+| 那份盤點的 plan：索引與七組（Pane、station CSS、station 邏輯、TODO、等待改期、標題、design） | `docs/99-archive/2026-11-19-todo-patrol-2-index.md` — *built, 繁體中文* |
 | gate 首次通過率（11-14）：頭 30 個 stage gate 一次過 22 個，8 筆退件逐筆分類，扣掉兩筆非格式退件剛好 24/30 | [reports/2026-11-14-gate-first-try-check.md](90-agent/reports/2026-11-14-gate-first-try-check.md) — *繁體中文* |
 | TODO 全表盤點（11-14 第二輪）：land 紀錄與續跑、land 鎖、audit 被拒紀錄、監控站專案鍵、跨專案 why、重開後重問 gate、等你計入開著的 gate | [reports/2026-11-14-todo-patrol-land-log.md](90-agent/reports/2026-11-14-todo-patrol-land-log.md) — *繁體中文* |
 | TODO 全表盤點（11-15）：Pane 圓盤畫回來、四種狀態、開啟中、suite 標出機器卡住、retro 與 slimmer 被拒不重提、Trovara 分支讀完 | [reports/2026-11-15-todo-sweep.md](90-agent/reports/2026-11-15-todo-sweep.md) — *繁體中文* |
@@ -1050,6 +1052,7 @@ is corrected by the next one, not by rewriting this.
 | Brief 103 — Most recent session trouble is AskUserQuestion refusals; if it is only casing, why not a script that capi… | [90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md](90-agent/judgements/2026-11-18-ask-refusal-casing-normalize.md) — *judged 2026-11-18, fable 5.2* |
 | 104 — 前後對照：用什麼統計告訴使用者「裝 fankeel 之前 vs 之後」花多少 | [90-agent/judgements/2026-11-18-before-after-cost-stat.md](90-agent/judgements/2026-11-18-before-after-cost-stat.md) — *judged 2026-11-18, fable 5.2* |
 | 105 — 搜尋範圍：fankeel 要不要、用哪條規則限制 agent 一次開太多檔 | [90-agent/judgements/2026-11-18-search-scope.md](90-agent/judgements/2026-11-18-search-scope.md) — *judged 2026-11-18, fable 5.2* |
+| Brief — 盤點中途收到的四條使用者回饋，各該怎麼改、放進哪裡 | [90-agent/judgements/2026-11-19-patrol-user-feedback.md](90-agent/judgements/2026-11-19-patrol-user-feedback.md) — *judged 2026-11-19, fable 5.2* |
 
 ## The five scanners
 
