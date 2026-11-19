@@ -176,6 +176,7 @@ const HIT = { project: 'fankeel', pkey: 'F:/ymlab/fankeel', path: 'docs/a.md', t
 describe('App routes location.hash to a page inside the Shell', () => {
   let reads: number;
   let searched: string[];
+  let sessions: (ReturnType<typeof sessionOf> & { pkey: string })[];
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -183,7 +184,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
     reads = 0;
     searched = [];
     const t = Date.now();
-    const sessions = [sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3), sessionOf('bbbbbbbb-2', '任務乙', '乙要進 design 嗎？', t - 60e3)];
+    sessions = [sessionOf('aaaaaaaa-1', '任務甲', '甲要進 design 嗎？', t - 120e3), sessionOf('bbbbbbbb-2', '任務乙', '乙要進 design 嗎？', t - 60e3)].map((x) => ({ ...x, pkey: 'F:/fk' }));
     vi.stubGlobal('fetch', async (url: string) => {
       if (String(url).startsWith('/station/search')) {
         searched.push(String(url));
@@ -283,14 +284,42 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(document.querySelector('[data-block="about"]')?.textContent).toContain('每 3 秒重讀一次');
   });
 
+  it('a review.js with no Review export names that in the 尚未完成 strip', async () => {
+    h.pages.set('review', h.registered.get('review'));
+    h.lazy = { mod: {}, error: null };
+    try {
+      await at('/#/review');
+      expect(document.querySelector('[data-block="page-pending"]')?.textContent).toContain('review.js 沒有匯出 Review');
+    } finally {
+      h.pages.clear();
+      h.lazy = { mod: null, error: null };
+    }
+  });
+
+  it('the 外觀 button on 偏好 flips fk-v2-theme', async () => {
+    await at('/#/prefs');
+    const before = localStorage.getItem('fk-v2-theme');
+    fireEvent.click(document.querySelector('[data-block="prefs-nav"] [data-action="theme"]')!);
+    await pass(0);
+    expect(localStorage.getItem('fk-v2-theme')).toBe(before === 'light' ? 'dark' : 'light');
+  });
+
   it('the project switch puts ?project on the hash, and the bell opens the longest-waiting gate', async () => {
     await at('/#/work');
-    const shell = h.props.get('shell') as unknown as { onProject(p: string | null): void; onWaiting(): void };
-    act(() => shell.onProject('F:/fk'));
+    fireEvent.change(document.querySelector('[data-action="switch-project"]')!, { target: { value: 'F:/fk' } });
     expect(location.hash).toBe('#/work?project=F%3A%2Ffk');
-    act(() => shell.onWaiting());
+    fireEvent.click(document.querySelector('[data-action="open-gate"]')!);
     await pass(0);
     expect(document.querySelector('[data-block="gate-drawer"]')!.textContent).toContain('甲要進 design 嗎？');
+  });
+
+  it('the bell goes to 現在 when nothing is waiting', async () => {
+    sessions = [];
+    await at('/#/work');
+    fireEvent.click(document.querySelector('[data-action="open-gate"]')!);
+    await pass(0);
+    expect(location.hash).toBe(hrefOf('now'));
+    expect(document.querySelector('[data-block="gate-drawer"]')).toBeNull();
   });
 
   it('the old #/weekly/<until> hands Docs the weekly tab and that issue in the query', async () => {

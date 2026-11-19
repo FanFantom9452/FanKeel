@@ -61,6 +61,7 @@ function ReviewPage(p: PageProps) {
   const Review = mod?.Review as ComponentType<PageProps> | undefined;
   if (Review) return <Review {...p} />;
   if (error) return <Fallback {...p} note={error.message} />;
+  if (mod) return <Fallback {...p} note="review.js 沒有匯出 Review" />;
   return <p data-block="lazy-loading" className="p-4 text-sm text-muted-foreground md:p-8">載入回顧…</p>;
 }
 registerPage('review', ReviewPage);
