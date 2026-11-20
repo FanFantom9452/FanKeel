@@ -1,0 +1,134 @@
+// station-ui/src/components/Review.test.tsx — 回顧頁（spec §5）：共用期間／版本段、總覽的指標與重點、子分頁掛載。
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewData, ReviewTask } from '@/lib/review';
+import type { PageProps } from '@/lib/route';
+
+vi.mock('@/components/Explore', () => ({ Explore: (p: { range: { from: number; versions?: string[] } }) => <div data-testid="explore">{p.range.from + '|' + (p.range.versions ?? []).join('..')}</div> }));
+vi.mock('@/components/Spend', () => ({ SpendTab: (p: { page?: PageProps }) => <div data-testid="spend">{p.page?.now ? 'page' : ''}</div> }));
+vi.mock('@/components/Weekly', () => ({ useWeekly: (u: string | null) => ({ until: u }), WeeklyPane: (p: { w: { until: string | null } }) => <div data-testid="weekly">{String(p.w.until)}</div> }));
+vi.mock('@/components/Docs', () => ({ Docs: (p: PageProps) => <div data-testid="docs">{p.route.query.get('health')}</div> }));
+
+import { Review, bandOf, cmpVer, landed, rangeOf, aggOf, stat, METRICS, insights, reviewHref } from './Review';
+
+const css = readFileSync(resolve(__dirname, 'Review.css'), 'utf8');
+const NOW = new Date(2026, 10, 19, 12).getTime();
+const DAY = 864e5;
+const T = (k: number, usd: number, version: string, extra: Partial<ReviewTask> = {}): ReviewTask => ({
+  task: '任務' + k, project: 'fankeel', tier: null, route: ['build'], version, started: NOW - k * DAY - 36e5, ended: NOW - k * DAY,
+  usd, priced: true, ms: 36e5 * (k + 1), gateWaitMs: 6e5, backs: k % 3 === 0 ? 1 : 0, sessions: ['s' + k],
+  stages: [{ stage: 'build', ms: 36e5, usd, mainUsd: usd / 2, agentUsd: usd / 2, types: { implementer: usd / 2 } }], ...extra,
+});
+const DATA: ReviewData = {
+  tasks: [T(1, 10, '0.246.0'), T(2, 20, '0.241.0'), T(3, 30, '0.235.0'), T(4, 40, '0.231.0'), T(40, 99, '0.200.0'), { ...T(5, 5, '0.246.0'), ended: null }, T(6, 0, '0.246.0', { priced: false })],
+  versions: [{ version: '0.231.0', date: NOW - 10 * DAY }, { version: '0.241.0', date: NOW - 3 * DAY }, { version: '0.246.0', date: NOW - 1.5 * DAY }],
+  metrics: [], missing: ['verify 失敗'],
+};
+const route = (tab: string, q = '') => ({ page: 'review', tab, query: new URLSearchParams(q) }) as unknown as PageProps['route'];
+const props = (tab: string, q = ''): PageProps => ({ data: { sessions: [], nonce: 'n1' }, load: {} as PageProps['load'], now: NOW, route: route(tab, q), go: vi.fn(), reload: vi.fn(), openGate: vi.fn() });
+const stub = (body: () => Response) => { const f = vi.fn(async () => body()); vi.stubGlobal('fetch', f); return f; };
+const ok = (j: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) }) as unknown as Response;
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe('篩選與指標', () => {
+  it('the lazy entry hangs Review on window.__fkLazy', async () => {
+    await import('../lazy/review');
+    expect((window as unknown as { __fkLazy: { review: { Review: unknown } } }).__fkLazy.review.Review).toBe(Review);
+  });
+  it('keeps unpriced tasks and missing gate waits out of the medians', () => {
+    const ts = [T(1, 10, '0.24'), T(2, 30, '0.24'), T(3, 0, '0.24', { priced: false, gateWaitMs: null })];
+    expect(stat(METRICS[0], ts, 'median')).toEqual({ v: 20, n: 2 });
+    expect(stat(METRICS[2], ts, 'median').n).toBe(2);
+  });
+  it('bands ten minors into one line and compares versions numerically', () => {
+    expect(bandOf('0.246.0')).toBe('0.24x');
+    expect(bandOf('0.30.1')).toBe('0.3x');
+    expect(cmpVer('0.24', '0.3')).toBeGreaterThan(0);
+  });
+  it('turns p, from/to and v into one range', () => {
+    const r7 = rangeOf(new URLSearchParams('p=7d'), DATA.versions, NOW);
+    expect(r7.to - r7.from + 1).toBe(7 * DAY);
+    const c = rangeOf(new URLSearchParams('p=custom&from=2026-11-01&to=2026-11-02'), DATA.versions, NOW);
+    expect(c.from).toBe(new Date(2026, 10, 1).getTime());
+    expect(rangeOf(new URLSearchParams('v=0.24x,0.23x'), DATA.versions, NOW).versions).toEqual(['0.231.0', '0.246.0']);
+  });
+  it('keeps landed tasks inside the window and the version span', () => {
+    const r = rangeOf(new URLSearchParams('v=0.24x'), DATA.versions, NOW);
+    expect(landed(DATA.tasks, r).map((t) => t.task)).toEqual(['任務1', '任務2', '任務6']);
+  });
+  it('uses the metric list\'s algorithm, median when it is not listed', () => {
+    const ts = DATA.tasks.slice(0, 3);
+    expect(stat(METRICS[0], ts, aggOf(DATA, 'usd')).v).toBe(20);
+    const mean = { ...DATA, metrics: [{ key: 'usd', label: '$/任務', agg: 'mean' as const, unit: 'usd' as const }] };
+    expect(stat(METRICS[0], [T(1, 10, '0.24'), T(2, 20, '0.24'), T(3, 60, '0.24')], aggOf(mean, 'usd')).v).toBe(30);
+  });
+  it('every insight carries a count and an evidence link that keeps the period', () => {
+    const r = rangeOf(new URLSearchParams('p=30d'), DATA.versions, NOW);
+    const xs = insights(METRICS[0], DATA, r);
+    expect(xs.length).toBeGreaterThan(2);
+    for (const x of xs) { expect(x.n).toMatch(/^n=\d/); expect(x.to).toBeTruthy(); }
+    expect(reviewHref('dashboard', new URLSearchParams('p=7d&junk=1'), { focus: 'pn-cost-task' })).toMatch(/p=7d&focus=pn-cost-task$/);
+  });
+});
+
+describe('Review', () => {
+  it('shows the metric row with the median and the not-collected tile', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('overview')} />);
+    expect((await screen.findByRole('button', { name: /\$\/任務/ })).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /\$\/任務/ }).textContent).toContain('$25.00');
+    expect(screen.getByText('未收集')).toBeTruthy();
+    expect(document.querySelectorAll('[data-block="rv-chart"] circle.rv-dot').length).toBe(4);
+  });
+  it('sub-tab links carry the shared period and versions, and Explore gets the same range', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('overview', 'p=7d&v=0.24x')} />);
+    const link = await screen.findByRole('link', { name: '探索' });
+    expect(link.getAttribute('href')).toContain('p=7d&v=0.24x');
+    cleanup();
+    render(<Review {...props('explore', 'v=0.24x')} />);
+    expect((await screen.findByTestId('explore')).textContent).toMatch(/\|0\.241\.0\.\.0\.246\.0$/);
+  });
+  it('marks every sub-tab ready under the review root and hands SpendTab the page', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('spend')} />);
+    expect((await screen.findByTestId('spend')).textContent).toBe('page');
+    expect(document.querySelector('[data-block="review"] [data-block="rv-spend"]')).toBeTruthy();
+    // 就緒 block 逐個寫全名：拼字串的 rv- 前綴會讓 css-dead 把所有 rv-* class 當成有人用。
+    for (const [tab, block] of [['overview', 'rv-overview'], ['explore', 'rv-explore'], ['weekly', 'rv-weekly'], ['health', 'rv-health']]) {
+      cleanup();
+      render(<Review {...props(tab)} />);
+      await waitFor(() => expect(document.querySelector('[data-block="review"] [data-block="' + block + '"]')).toBeTruthy());
+    }
+  });
+  it('mounts weekly and docs health without the shared filter', () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('weekly', 'until=2026-10-30')} />);
+    expect(screen.getByTestId('weekly').textContent).toBe('2026-10-30');
+    expect(screen.queryByRole('group', { name: /期間/ })).toBeNull();
+    cleanup();
+    render(<Review {...props('health')} />);
+    expect(screen.getByTestId('docs').textContent).toBe('1');
+  });
+  it('says why when review.json fails, and reads again', async () => {
+    const f = stub(() => ({ ok: false, status: 500, text: async () => 'boom' }) as unknown as Response);
+    render(<Review {...props('overview')} />);
+    fireEvent.click(await screen.findByRole('button', { name: /重新讀取紀錄/ }));
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('alert').textContent).toContain('500');
+  });
+  it('first use points to the work page', async () => {
+    stub(() => ok({ ...DATA, tasks: [] }));
+    render(<Review {...props('overview')} />);
+    expect((await screen.findByRole('link', { name: /去工作頁/ })).getAttribute('href')).toBeTruthy();
+  });
+  it('Review.css has no class nothing names', () => {
+    const { scan } = createRequire(import.meta.url)('../../../scripts/css-dead.js') as { scan: (d: string[]) => { dead: Array<{ file: string; name: string }> } };
+    expect(css.length).toBeGreaterThan(0);
+    expect(scan([resolve(__dirname, '..')]).dead.filter((d) => d.file.replace(/\\/g, '/').endsWith('/Review.css')).map((d) => d.name)).toEqual([]);
+  });
+});
