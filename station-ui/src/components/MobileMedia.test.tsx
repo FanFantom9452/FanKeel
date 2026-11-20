@@ -109,6 +109,13 @@ describe('Composer', () => {
     expect(document.querySelectorAll('[data-photo]')).toHaveLength(0);
   });
 
+  it('on another computer\'s session a photo goes up through /station/peer/<machine>/phone/upload (lib/peers.js FORWARD)', async () => {
+    render(<Composer sessionId="s9" root="F:\ws" base="/station/peer/lab-pc" onSend={vi.fn()} />);
+    pickFiles([png('a')]);
+    await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
+    expect(FakeXhr.all[0].url).toBe('/station/peer/lab-pc/phone/upload?root=F%3A%5Cws&id=s9&ext=png');
+  });
+
   it('a fifth photo is not added and the hint says why; the add button goes', async () => {
     render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
     pickFiles(['a', 'b', 'c', 'd', 'e'].map(png));

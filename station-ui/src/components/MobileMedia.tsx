@@ -30,7 +30,7 @@ const revoke = (url: string) => {
   if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
 };
 
-export function Composer(props: { sessionId: string; root: string; nonce?: string; onSend(text: string): void | Promise<boolean> }) {
+export function Composer(props: { sessionId: string; root: string; nonce?: string; base?: string; onSend(text: string): void | Promise<boolean> }) {
   const { sessionId, root, nonce, onSend } = props;
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
@@ -69,7 +69,7 @@ export function Composer(props: { sessionId: string; root: string; nonce?: strin
       const key = 'ph' + ++seq.current;
       setPhotos((list) => [...list, { key, url: objectUrl(file), pct: 0, path: null }]);
       void shrink(file)
-        .then((blob) => upload(blob, { root, id: sessionId, nonce }, (f) => patch(key, { pct: Math.min(99, Math.round(f * 100)) })))
+        .then((blob) => upload(blob, { root, id: sessionId, nonce, base: props.base }, (f) => patch(key, { pct: Math.min(99, Math.round(f * 100)) })))
         .then((got) => {
           if (got.ok) patch(key, { path: got.data, pct: 100 });
           else {

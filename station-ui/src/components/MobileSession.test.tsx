@@ -11,9 +11,9 @@ const media = vi.hoisted(() => ({ mounts: 0, results: [] as unknown[] }));
 vi.mock('@/components/MobileMedia', async () => {
   const { useState } = await import('react');
   return {
-    Composer: (p: { sessionId: string; onSend(text: string): unknown }) => {
+    Composer: (p: { sessionId: string; base?: string; onSend(text: string): unknown }) => {
       const [n] = useState(() => ++media.mounts);
-      return <form data-block="m-detail-att" data-session={p.sessionId} data-mount={n}><button type="button" onClick={() => { media.results.push(p.onSend('下一句')); }}>送出下一句</button></form>;
+      return <form data-block="m-detail-att" data-session={p.sessionId} data-base={p.base} data-mount={n}><button type="button" onClick={() => { media.results.push(p.onSend('下一句')); }}>送出下一句</button></form>;
     },
   };
 });
@@ -177,6 +177,17 @@ describe('MobileSession', () => {
     expect(await screen.findByText('兩處一起改。')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(phoneHits(hits)).toBe(2);
+  });
+
+  it('this station\'s own 401 or 403 is a failed read, not 這支手機還沒配對', async () => {
+    for (const status of [401, 403]) {
+      stub({ '/station/phone.json': () => new Response('no', { status }) });
+      const r = mount();
+      expect((await screen.findByRole('alert')).textContent).toContain('讀不到對話：電腦沒回應。');
+      expect(screen.queryByText('這支手機還沒配對')).toBeNull();
+      expect(screen.queryByText(/被拒絕/)).toBeNull();
+      r.unmount();
+    }
   });
 
   it('a 200 that is not JSON, or is JSON null, says so, not a blank log', async () => {
@@ -445,6 +456,19 @@ describe('MobileSession gate pin, edges', () => {
     expect(posted(hits)).toBe(false);
   });
 
+  it('the pin counts down on the station\'s clock (phone.json at): a phone an hour ahead still shows the options, and the composer answers', async () => {
+    const at = T0 - 3600e3;
+    const hits = stub({ '/station/phone.json': json(view({ at, gate: { ...GATE, since: at - 60e3, until: at + 98e3 } })), '/answer': created, '/phone/say': created });
+    mount();
+    await screen.findByRole('button', GO);
+    expect(pin().getAttribute('data-state')).toBeNull();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    expect(sentAnswers(hits)).toEqual([{ [Q]: '下一句' }]);
+    expect(hits.some((h) => h.url === '/phone/say')).toBe(false);
+  });
+
   it('a two-question gate takes one pick per question, then sends both', async () => {
     vi.useFakeTimers();
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE2 })), '/answer': created });
@@ -622,14 +646,36 @@ describe('MobileSession on another computer', () => {
     expect([s.get('id'), s.get('text'), s.get('nonce')]).toEqual(['s9', '下一句', null]);
   });
 
-  it('a phone this station has not paired (403) says so and links to 遠端與配對, never 已經結束', async () => {
-    stub({ [P + '/station/phone.json']: plain('only a paired phone reads another computer through this station', 403) });
+  it('a phone this station has not paired (401) says so and links to 遠端與配對, never 已經結束', async () => {
+    stub({ [P + '/station/phone.json']: plain('pair this phone first: scan the QR on the station\'s 手機遠端 card', 401) });
     peer();
     const h = await screen.findByRole('heading', { level: 1 });
     expect(h.textContent).toBe('這支手機還沒配對');
     expect(document.querySelector('[data-block="m-session"]')!.textContent).toContain('lab-pc');
     expect(screen.getByRole('link', { name: '到「遠端與配對」配對這支手機' }).getAttribute('href')).toBe('#/remote');
     expect(screen.queryByText('這個 session 已經結束了')).toBeNull();
+  });
+
+  it('a 403 on the way (this station on loopback, or the other computer refusing) says 連 <machine> 被拒絕, not 還沒配對', async () => {
+    stub({ [P + '/station/phone.json']: plain('only a paired phone reads another computer through this station', 403) });
+    peer();
+    const h = await screen.findByRole('heading', { level: 1 });
+    expect(h.textContent).toBe('連 lab-pc 被拒絕');
+    expect(document.querySelector('[data-block="m-session"]')!.getAttribute('data-state')).toBe('refused');
+    expect(document.querySelector('[data-block="m-session"]')!.textContent).not.toContain('還沒配對');
+    expect(screen.queryByRole('link', { name: '到「遠端與配對」配對這支手機' })).toBeNull();
+    expect(screen.queryByText('這個 session 已經結束了')).toBeNull();
+  });
+
+  it('a photo from another computer\'s session goes through its /station/peer/<machine>/ prefix; this station\'s goes straight', async () => {
+    stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), '/station/phone.json': json(view()) });
+    const first = peer();
+    await screen.findByText('兩處一起改。');
+    expect(document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-base')).toBe(P);
+    first.unmount();
+    mount();
+    await screen.findByText('兩處一起改。');
+    expect(document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-base')).toBeNull();
   });
 
   it('a computer this station is not paired with (404 no paired computer, or a refused token) says 這台電腦還沒和 <machine> 配對', async () => {

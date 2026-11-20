@@ -134,15 +134,17 @@ function GateCard({ g, now, host }: { g: MGate; now: number; host: string | unde
   );
 }
 
+// until and updated are the station's clock, so times against them run on it: the station's at plus the time since that read
+// (both on this browser's clock). A phone clock off by days (lib/stable.js freezes the render browser at
+// 2026-01-01) would otherwise read 「7747 時」 for 22 minutes.
+const thereOf = (poll: Poll<MobileModel>, now: number) => (poll.data && poll.at !== null ? poll.data.at + Math.max(0, now - poll.at) : now);
+
 const FIRST_CARDS = 3;
 /** 現在最上面：等你的 gate 卡，點了進那個 session 的頁回答（mockup m-gates）。 */
 function Gates({ poll, now }: { poll: Poll<MobileModel>; now: number }) {
   const [all, setAll] = useState(false);
   const gates = poll.data ? poll.data.gates : [];
-  // until is the station's clock, so the countdown runs on it: the station's at plus the time since that read
-  // (both on this browser's clock). A phone clock off by days (lib/stable.js freezes the render browser at
-  // 2026-01-01) would otherwise read 「7747 時」 for 22 minutes.
-  const there = poll.data && poll.at !== null ? poll.data.at + Math.max(0, now - poll.at) : now;
+  const there = thereOf(poll, now);
   const head = poll.loading ? <h2 id="mg-h" className="sr-only">等你：讀取中…</h2>
     : !poll.data ? <h2 id="mg-h" className="sr-only">等你</h2>
     : gates.length ? <h2 id="mg-h" className="mg-count">{gates.length} 個 session 在等你</h2>
@@ -162,6 +164,7 @@ const MAX_ROWS = 8;
 /** 開著的 session：一列一個連結，整列點進 session 頁；不原地展開、沒有 ⋮（mockup m-sessions）。 */
 function Sessions({ poll, rows, now }: { poll: Poll<MobileModel>; rows: MRow[]; now: number }) {
   const [all, setAll] = useState(false);
+  const there = thereOf(poll, now);
   return (
     <section data-block="m-sessions" className="m-sec" aria-labelledby="ms-h" aria-busy={poll.loading || undefined}>
       <div className="m-sec-head"><h2 id="ms-h" className="sd-h2">開著的 session</h2>{poll.data && <span className="text-muted-foreground tabular-nums">{rows.length} 個</span>}</div>
@@ -173,7 +176,7 @@ function Sessions({ poll, rows, now }: { poll: Poll<MobileModel>; rows: MRow[]; 
       {rows.length > 0 && <ul className="msx-list">{(all ? rows : rows.slice(0, MAX_ROWS)).map((r) => {
         const st = stateOf(r);
         const name = r.task || '未命名的任務';
-        const ago = r.updated === null ? '' : '，' + dur(now - r.updated) + '前有動靜';
+        const ago = r.updated === null ? '' : '，' + dur(there - r.updated) + '前有動靜';
         const away = r.away ? '，' + awayWords(r.away) : '';
         return <li key={r.id} className="msx-item" data-state={st}><a className="msx-row" href={sessionHref(r.id, peerOf(r, poll.data?.host))} data-action="open-session" aria-label={name + '：' + STATE_WORD[st] + '，' + whereOf(r.route, r.stage) + ago + away + '。點開看對話'}>
           <StateIcon st={st} /><span className="msx-main"><span className="ms-name" dir="auto">{name}</span><Dots route={r.route} stage={r.stage} />{r.away && <span className="m-away-sum" dir="auto">{awayWords(r.away)}</span>}</span><ChevronRight className="ic-flip msx-go" aria-hidden="true" />

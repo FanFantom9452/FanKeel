@@ -32,13 +32,14 @@ export async function shrink(file: Blob, win: Window = window): Promise<Blob> {
   return new Promise((ok) => c.toBlob((b) => ok(b || file), 'image/jpeg', PH_Q));
 }
 
-export type Target = { root: string; id: string; nonce?: string };
+// base: another computer's session goes through /station/peer/<machine> (lib/peers.js FORWARD passes /phone/upload on).
+export type Target = { root: string; id: string; nonce?: string; base?: string };
 
 export function uploadUrl(to: Target, type: string): string {
   const ext = (String(type || '').split('/')[1] || 'png').replace(/[^a-z0-9]/g, '') || 'png';
   const q = new URLSearchParams({ root: to.root, id: to.id, ext });
   if (to.nonce) q.set('nonce', to.nonce);
-  return '/phone/upload?' + q.toString().replace(/\+/g, '%20');
+  return (to.base ?? '') + '/phone/upload?' + q.toString().replace(/\+/g, '%20');
 }
 
 type Progress = { lengthComputable: boolean; loaded: number; total: number };

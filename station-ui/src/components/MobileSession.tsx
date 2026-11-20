@@ -13,7 +13,7 @@ import type { StationData } from '@/lib/route';
 
 export type Line = { role: 'desktop' | 'phone' | 'assistant' | 'tool' | 'tool-end'; text?: string; tool?: string; label?: string; at?: number };
 export type PQuestion = { question: string; header?: string; options: { label: string; description?: string }[]; multiSelect?: boolean };
-export type PhoneView = { id: string; root: string; task: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; gate: { questions: PQuestion[]; since: number; until: number } | null };
+export type PhoneView = { id: string; root: string; task: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; gate: { questions: PQuestion[]; since: number; until: number } | null; at?: number };
 export type Item = { kind: 'say'; who: 'user' | 'ai'; text: string; key: number } | { kind: 'tools'; tools: { tool: string; label: string }[]; key: number };
 type Row = { id: string; root?: string; pkey?: string; task?: string | null };
 const ARM_MS = 4000;
@@ -52,15 +52,17 @@ const reasonOf = (why: string) => {
   try { return (JSON.parse(why) as { reason?: string }).reason ?? why; } catch { return why; }
 };
 
-type Status = 'wait' | 'ok' | 'gone' | 'fail' | 'unpaired' | 'unlinked';
-/** 別台電腦的 session 經 /station/peer/<machine>/ 讀（scripts/station.js、lib/peers.js forward）：401/403 是這支手機沒配對這台 station，
+type Status = 'wait' | 'ok' | 'gone' | 'fail' | 'unpaired' | 'refused' | 'unlinked';
+/** 別台電腦的 session 經 /station/peer/<machine>/ 讀（scripts/station.js、lib/peers.js forward）：401 是這支手機沒配對這台 station；
+ *  403 不是沒配對（沒配對的 tailnet 手機先拿到 401），是這台只在 loopback 時擋下轉送，或那台自己的 403 被原樣轉回來；
  *  「no paired computer」的 404 與被拒的 token（502 refused）是這台沒和那台配對；其餘 502 是那台連不上，照讀不到處理、繼續讀。 */
 const peerStatus = (status: number, why: string): Status | null =>
-  status === 401 || status === 403 ? 'unpaired' : (status === 404 && why.startsWith('no paired computer')) || (status === 502 && why.includes('refused this station')) ? 'unlinked' : null;
+  status === 401 ? 'unpaired' : status === 403 ? 'refused' : (status === 404 && why.startsWith('no paired computer')) || (status === 502 && why.includes('refused this station')) ? 'unlinked' : null;
 
 /** 這個 session 的 phone.json，每 2 秒；讀不到時留著上一次的。wait 是還沒回過，gone 是 404（session 不在了）。base 是別台電腦的轉送前綴。 */
 function usePhone(id: string, base: string) {
-  const [got, setGot] = useState<{ view: PhoneView | null; status: Status }>({ view: null, status: 'wait' });
+  // read: this browser's Date.now() when view arrived, so its station-clock at can be carried forward.
+  const [got, setGot] = useState<{ view: PhoneView | null; read: number | null; status: Status }>({ view: null, read: null, status: 'wait' });
   const [round, setRound] = useState(0);
   // retry runs from closures made before the end (an answer or stop still out), so it reads this ref, not got.status.
   const ended = useRef(false);
@@ -70,12 +72,12 @@ function usePhone(id: string, base: string) {
       const r = await getJson<PhoneView | null>(base + '/station/phone.json?id=' + encodeURIComponent(id));
       if (!live) return;
       // A 200 that is not JSON comes back !ok with status 200 (fetch.ts getJson); a JSON null is ok but no view.
-      if (r.ok && r.data && typeof r.data === 'object') return setGot({ view: r.data, status: 'ok' });
+      if (r.ok && r.data && typeof r.data === 'object') return setGot({ view: r.data, read: Date.now(), status: 'ok' });
       const peer = !r.ok && base ? peerStatus(r.status, r.why) : null;
       const gone = !r.ok && !peer && r.status === 404;
       // An ended session stays ended: a later 200 must not flip the page back to the chat.
       if (gone) { ended.current = true; live = false; window.clearInterval(t); }
-      setGot((p) => ({ view: p.view, status: peer ?? (gone ? 'gone' : 'fail') }));
+      setGot((p) => ({ ...p, status: peer ?? (gone ? 'gone' : 'fail') }));
     };
     const t = window.setInterval(() => void once(), 2000);
     void once();
@@ -94,7 +96,7 @@ const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 
 const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
 /** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選用「, 」接，同 Mobile.tsx answersOf）；過期的交回終端。 */
-function GatePin({ id, gate, held, now, error, local, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; local: boolean; now: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
+function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; local: boolean; now: number; there: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
   const [picks, setPicks] = useState<Record<number, string[]>>({});
   const box = 'max-h-[50dvh] overflow-auto border-b p-3';
   if (held) {
@@ -107,7 +109,7 @@ function GatePin({ id, gate, held, now, error, local, onAnswer, onUndo }: { id: 
       </div>
     );
   }
-  if (leftSecs(gate.until, now) <= 0) return <div data-block="m-gate-pin" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
+  if (leftSecs(gate.until, there) <= 0) return <div data-block="m-gate-pin" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
   const qs = gate.questions;
   const one = qs.length === 1;
   const tap = one && !qs[0].multiSelect;
@@ -165,6 +167,8 @@ function SessionPage({ id, machine, data, back }: Props) {
   const [held, setHeld] = useState<Held | null>(null);
   const [gateErr, setGateErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // gate.until is the station's clock: count from phone.json's at plus the time since that read, as Mobile.tsx Gates does.
+  const there = v?.at !== undefined && phone.read !== null ? v.at + Math.max(0, now - phone.read) : now;
   const sending = useRef<Send | null>(null);
   const gateOn = Boolean(v?.gate);
   const since = v?.gate?.since;
@@ -258,6 +262,15 @@ function SessionPage({ id, machine, data, back }: Props) {
       </div>
     );
   }
+  if (phone.status === 'refused') {
+    return (
+      <div data-block="m-session" data-state="refused" className="flex h-dvh flex-col">
+        <header data-block="m-session-head" data-state="empty" className="m-top"><Back onBack={back} />
+          <div className="min-w-0 flex-1"><h1>{'連 ' + machine + ' 被拒絕'}</h1></div></header>
+        <p className="p-4 [overflow-wrap:anywhere]">{'這個 session 在 ' + machine + ' 上。這台電腦代為連過去時被擋下了，讀不到對話；可以到 ' + machine + ' 的桌機上看。'}</p>
+      </div>
+    );
+  }
   if (phone.status === 'unpaired' || phone.status === 'unlinked') {
     const phoneSide = phone.status === 'unpaired';
     return (
@@ -304,7 +317,7 @@ function SessionPage({ id, machine, data, back }: Props) {
       </ol>
       {/* The bar draws the one rule above it; the Composer's own border-t would be a second one. */}
       <div data-block="m-session-bar" data-state={armed ? 'armed' : said ? 'error' : undefined} className="border-t [&>form]:border-t-0">
-        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} error={gateErr} local={!machine} onAnswer={answer} onUndo={undo} />}
+        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} there={there} error={gateErr} local={!machine} onAnswer={answer} onUndo={undo} />}
         {/* gap-2, not the plan's gap-1: adjacent 44px targets need 8px between them (Now.css:106 audit). pt-2: the chat log ends at
             the bar's 1px rule, so 4px left the log and these buttons 5px apart (render a11y, 412 and 305). */}
         <div className="flex items-center gap-2 px-2 pt-2">
@@ -323,8 +336,8 @@ function SessionPage({ id, machine, data, back }: Props) {
         {gateErr && !v?.gate && <p className="m-field-err px-3 pt-2" role="alert">{gateErr}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
         {/* One Composer for both: a swapped key would remount it and drop the draft. */}
-        <Composer sessionId={id} root={root} nonce={mine}
-          onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, now) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : say} />
+        <Composer sessionId={id} root={root} nonce={mine} base={base || undefined}
+          onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, there) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : say} />
       </div>
     </div>
   );

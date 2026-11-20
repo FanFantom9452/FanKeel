@@ -176,6 +176,13 @@ describe('Mobile — 現在／完成（2026-11-19 m-redesign）', () => {
     expect(card.querySelector('.mg-left')!.textContent).toBe('22 分');
     expect(card.getAttribute('aria-label')).toContain('還 22 分 可以從手機答');
   });
+  it('a session row\'s 前有動靜 is on the station\'s clock too: a browser 322 days behind still reads 3 分, not a negative', async () => {
+    const ahead = T0 + 322 * 24 * H + 18 * H;
+    stub({ '/station/mobile.json': json(model({ at: ahead, gates: [], tasks: [row('s0', '第 0 個', 'running', { updated: ahead - 3 * M })] })) });
+    mount();
+    const link = await inSessions().findByRole('link', { name: /^第 0 個：/ });
+    expect(link.getAttribute('aria-label')).toContain('，3 分前有動靜');
+  });
   it('with no station-data yet the session page says 讀取中… and links back', async () => {
     stub({ '/station/mobile.json': json(model()) });
     window.location.hash = '#/s/' + GATE.id;
