@@ -12,4 +12,4 @@ link: hooks/pane.ts
 3. 已修：ui.message 的註解改寫，x、y 都有用到。
 4. 已修：沒有 Client 的警告改用 paneClient 鍵，Svg 錯誤留在 paneSvg，不再互相蓋掉。
 5. 還沒驗：真實 Desktop 裡按 tab 後畫面是否換掉、滑過時 hover 是否出現（引擎會不會把 move 送到透明 hit 層）、Open station 按下是否顯示開啟中…、不同縮放下 Client 格寬是否對齊、9 個 agent 或 38 個 tasks 的長清單要不要捲動。
-完成條件：Desktop 實機點過六個 tab 切換正確、滑過看得到 hover，由 verify 親手做。
+完成條件：Desktop 實機點過六個 tab 切換正確、滑過看得到 hover，由 verify 親手做；做完後跑 `node scripts/archive.js docs/90-agent/plans/2026-11-19-station-redesign-l-bundle.md docs/90-agent/plans/2026-11-19-station-redesign-l-bundle-notes.md`（task-20261119T031644 的 l-bundle Task 3 就是這一步）。
