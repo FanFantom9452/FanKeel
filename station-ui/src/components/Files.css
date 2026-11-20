@@ -58,3 +58,6 @@
 .df-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
 .df-doc { overflow: auto; padding: 16px 24px; }
 .df-show { align-self: start; }
+.df-side .dk-select { min-block-size: 44px; }
+.df-err { margin: 0; padding: 8px; border-radius: 6px; background: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); font-size: 12px; }
+.df-retry { padding-inline: 12px; border: 1px solid var(--border); color: var(--foreground); }

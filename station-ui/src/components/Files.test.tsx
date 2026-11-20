@@ -1,5 +1,5 @@
-// station-ui/src/components/Files.test.tsx — 檔案頁（spec §4、§8；mockup station-desktop #f-mode-*、#f-from-work、#f-search）。
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+// station-ui/src/components/Files.test.tsx — 檔案頁（spec §4、§8；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html 的 #f-mode-*、#f-from-work、#f-search）。
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -142,5 +142,108 @@ describe('Files page', () => {
     expect(css).toMatch(/\.df-row \{[^}]*block-size: 36px/);
     expect(css).toMatch(/\.df-row:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--ring\)/);
     expect(css).toMatch(/\.df-icon \{[^}]*min-block-size: 44px; min-inline-size: 44px/);
+  });
+});
+
+const BAD = { ok: false as const, status: 500, why: 'boom' };
+const deferred = <T,>() => { let res!: (v: T) => void; const p = new Promise<T>((r) => (res = r)); return { p, res }; };
+const two = () => ({ ...data('tree'), sessions: [...data().sessions, { id: 's2', root: '/q', pkey: 'pk2', task: '別的', stage: 'plan', step: 1, steps: 7, updated: 1 }] });
+type Tree = Awaited<ReturnType<typeof files.fetchTree>>;
+
+describe('Files page, when a read fails', () => {
+  it('the editor bundle failing to load says so and retries', async () => {
+    vi.mocked(loadLazy).mockRejectedValueOnce(new Error('讀不到 editor.js'));
+    const { container } = render(<Files {...props('#/files?project=pk&path=a.js')} />);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('檢視器載入失敗'));
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    await waitFor(() => expect(screen.getByTestId('viewer')).not.toBeNull());
+    expect(container.textContent).not.toContain('載入檢視器');
+  });
+  it('a failed change list is an error line, not 0 個檔', async () => {
+    vi.mocked(files.fetchTree).mockResolvedValue(BAD);
+    const { container } = render(<Files {...props('#/files')} />);
+    await waitFor(() => expect(container.querySelector('[data-block="d-tree"] [role="alert"]')?.textContent).toContain('boom'));
+    expect(container.querySelector('[data-block="d-tree"]')!.textContent).not.toContain('0 個檔');
+  });
+  it('a folder that fails to open says so', async () => {
+    const ok = vi.mocked(files.fetchTree).getMockImplementation()!;
+    vi.mocked(files.fetchTree).mockImplementation(async (q) => (q.path === 'lib' ? BAD : ok(q)));
+    const { container } = render(<Files {...props('#/files', data('tree'))} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^lib/ })).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /^lib/ }));
+    await waitFor(() => expect(container.querySelector('[data-block="d-tree"] [role="alert"]')?.textContent).toContain('lib'));
+  });
+  it('a failed path chain says so', async () => {
+    const ok = vi.mocked(files.fetchTree).getMockImplementation()!;
+    vi.mocked(files.fetchTree).mockImplementation(async (q) => (q.mode === 'path' ? BAD : ok(q)));
+    const { container } = render(<Files {...props('#/files?project=pk&path=a.js', data('path'))} />);
+    await waitFor(() => expect(container.querySelector('[data-block="d-tree"] [role="alert"]')?.textContent).toContain('boom'));
+  });
+  it('a failed search says so', async () => {
+    vi.mocked(files.searchFiles).mockResolvedValue(BAD);
+    const { container } = render(<Files {...props('#/files')} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'LOCAL' } });
+    await waitFor(() => expect(container.querySelector('[data-block="d-tree"] [role="alert"]')?.textContent).toContain('搜尋'), { timeout: 1000 });
+  });
+  it('a bad commit sha says why and goes nowhere', () => {
+    const go = vi.fn();
+    const { container } = render(<Files {...props('#/files', data(), go)} />);
+    fireEvent.change(screen.getByPlaceholderText('commit sha'), { target: { value: 'xyz' } });
+    fireEvent.click(container.querySelector('[data-action="commit-scope"]')!);
+    expect(go).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('請輸入 4 到 40 位十六進位的 commit sha');
+  });
+  it('a mode the profile refuses to store is put back, with the reason', async () => {
+    vi.mocked(fetch.postForm).mockResolvedValueOnce({ ok: false, status: 403, why: 'bad nonce' });
+    const { container } = render(<Files {...props('#/files')} />);
+    fireEvent.click(container.querySelector('[data-tm-to="tree"]')!);
+    await waitFor(() => expect(container.querySelector('[data-tm-to="changes"]')!.getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByRole('alert').textContent).toContain('bad nonce');
+  });
+});
+
+describe('Files page, keys, scrolling and late answers', () => {
+  it('/ focuses the search box, but not while typing in a field', () => {
+    render(<Files {...props('#/files')} />);
+    const q = screen.getByRole('searchbox'), sha = screen.getByPlaceholderText('commit sha');
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })));
+    expect(document.activeElement).toBe(q);
+    sha.focus();
+    act(() => void sha.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })));
+    expect(document.activeElement).toBe(sha);
+  });
+  it('scrolling the 5000-row list draws the rows scrolled to', async () => {
+    vi.mocked(files.fetchTree).mockResolvedValue({ ok: true, data: { entries: Array.from({ length: 5000 }, (_, i) => E('f' + i + '.js')) } });
+    const { container } = render(<Files {...props('#/files', data('tree'))} />);
+    await waitFor(() => expect(container.textContent).toContain('f0.js'));
+    const el = container.querySelector('.df-scroll') as HTMLElement;
+    Object.defineProperty(el, 'scrollTop', { configurable: true, value: 36 * 3000 });
+    fireEvent.scroll(el);
+    await waitFor(() => expect(container.textContent).toContain('f3000.js'));
+    expect(container.textContent).not.toContain('f0.js');
+    expect(container.querySelectorAll('[data-block="d-tree"] li').length).toBeLessThan(60);
+  });
+  it('switching project mid-load drops the old project late tree', async () => {
+    const late = deferred<Tree>();
+    vi.mocked(files.fetchTree).mockImplementation((q) => (q.project === 'pk' ? late.p : Promise.resolve({ ok: true, data: { entries: [E('B.md')] } })));
+    const { container, rerender } = render(<Files {...props('#/files?project=pk', two())} />);
+    rerender(<Files {...props('#/files?project=pk2', two())} />);
+    await waitFor(() => expect(container.textContent).toContain('B.md'));
+    await act(async () => late.res({ ok: true, data: { entries: [E('A.md')] } }));
+    expect(container.textContent).not.toContain('A.md');
+  });
+  it('switching project mid-load drops the old project late path chain', async () => {
+    const late = deferred<Tree>();
+    vi.mocked(files.fetchTree).mockImplementation((q) => (q.project === 'pk' && q.mode === 'path' ? late.p
+      : Promise.resolve({ ok: true, data: { entries: q.mode === 'path' ? [E('newdir', 'dir'), E('a.js')] : [] } })));
+    const d = { ...two(), profiles: { machine: { values: { 'ui.files.mode': 'path' } } } };
+    const { container, rerender } = render(<Files {...props('#/files?project=pk&path=a.js', d)} />);
+    rerender(<Files {...props('#/files?project=pk2&path=a.js', d)} />);
+    await waitFor(() => expect(container.textContent).toContain('newdir'));
+    await act(async () => late.res({ ok: true, data: { entries: [E('olddir', 'dir'), E('a.js')] } }));
+    expect(container.textContent).not.toContain('olddir');
+  });
+  it('the side selects are 44px tall', () => {
+    expect(css).toMatch(/\.df-side \.dk-select \{[^}]*min-block-size: 44px/);
   });
 });

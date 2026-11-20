@@ -1,4 +1,4 @@
-// station-ui/src/components/Files.tsx — 檔案頁 #/files（spec §4；mockup station-desktop/mockup.html）。左：四種列法（改動／只看檔案／路徑／完整樹）＋搜尋；右：FileViewer。
+// station-ui/src/components/Files.tsx — 檔案頁 #/files（spec §4；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html）。左：四種列法（改動／只看檔案／路徑／完整樹）＋搜尋；右：FileViewer。
 // 網址 #/files?project=<pkey>&path=<rel>&mode=content|diff|doc&scope=worktree|session:<id>|commit:<sha>&line=<n>；工作頁帶 scope=session:<id>&mode=diff 進來（#f-from-work）；改動列法可貼 commit sha。
 // FileViewer 與 CodeMirror 在 editor.js：只 import type，值由 loadLazy('editor') 給。列法記在 ui.files.mode（預設改動）；長清單 36px 虛擬捲動（spec §8）。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -105,41 +105,69 @@ export function Files({ data, route, go }: PageProps) {
   const [text, setText] = useState('');
   const [sha, setSha] = useState('');
   const [hits, setHits] = useState<{ path: string; lines: Hit[] }[] | null>(null);
+  // 讀失敗要看得出來，不能長得像「0 個檔」：每個來源各記一句，畫在它那一區。
+  const [errs, setErrs] = useState<Partial<Record<'changes' | 'tree' | 'path' | 'search' | 'mode' | 'viewer', string>>>({});
+  const [lazyTry, setLazyTry] = useState(0);
+  const [shaErr, setShaErr] = useState('');
   const box = useRef<HTMLInputElement>(null);
+  const cur = useRef(project);
+  const note = (k: keyof typeof errs, msg: string | null) => setErrs((e) => ({ ...e, [k]: msg ?? undefined }));
   const href = (o: { path: string; mode?: View; line?: number }) => filesHref({ project, scope: scope === 'worktree' ? undefined : scope, mode: 'content', ...o });
   const openFile = (p: string, v: View = 'content', l?: number) => (setRecent(pushRecent(project, p)), go(href({ path: p, mode: v, line: l })));
 
   useEffect(() => {
     if (!path || view === 'doc' || Viewer) return;
     let alive = true;
-    void loadLazy('editor').then((m) => alive && setViewer(() => (m as unknown as { FileViewer: Viewer }).FileViewer));
+    loadLazy('editor').then(
+      (m) => alive && (note('viewer', null), setViewer(() => (m as unknown as { FileViewer: Viewer }).FileViewer)),
+      (e: unknown) => alive && note('viewer', e instanceof Error ? e.message : String(e)),
+    );
     return () => void (alive = false);
-  }, [path, view, Viewer]);
+  }, [path, view, Viewer, lazyTry]);
   useEffect(() => {
     if (!project) return;
     let alive = true;
-    void fetchTree({ project, mode: 'changes', scope }).then((g) => alive && setChanges(g.ok ? g.data.entries : []));
+    void fetchTree({ project, mode: 'changes', scope }).then((g) => {
+      if (!alive) return;
+      setChanges(g.ok ? g.data.entries : []);
+      note('changes', g.ok ? null : `讀不到改動清單：${g.why}`);
+    });
     return () => void (alive = false);
   }, [project, scope]);
+  // 換專案後，舊專案晚到的回應不能寫進新專案的樹：cur 是現在的專案，回來時不一樣就丟掉。
   const loadDir = async (dir: string) => {
-    const g = await fetchTree({ project, mode: 'tree', scope: 'worktree', path: dir });
+    const p = project;
+    const g = await fetchTree({ project: p, mode: 'tree', scope: 'worktree', path: dir });
+    if (cur.current !== p) return;
     if (g.ok) setKids((k) => ({ ...k, [dir]: g.data.entries }));
+    note('tree', g.ok ? null : `讀不到 ${dir || '專案根目錄'}：${g.why}`);
   };
   useEffect(() => {
-    setKids({}); setOpen(new Set()); setRecent(project ? recentOf(project) : []);
+    cur.current = project;
+    setKids({}); setOpen(new Set()); setRecent(project ? recentOf(project) : []); note('tree', null);
     if (project) void loadDir('');
   }, [project]);
   useEffect(() => {
+    note('path', null);
     if (mode !== 'path' || !path) return setChain([]);
-    void fetchTree({ project, mode: 'path', scope: 'worktree', path }).then((g) => setChain(g.ok ? g.data.entries : []));
+    let alive = true;
+    void fetchTree({ project, mode: 'path', scope: 'worktree', path }).then((g) => {
+      if (!alive) return;
+      setChain(g.ok ? g.data.entries : []);
+      note('path', g.ok ? null : `讀不到 ${path} 上面的資料夾：${g.why}`);
+    });
+    return () => void (alive = false);
   }, [mode, project, path]);
   useEffect(() => {
     const t = text.trim();
+    note('search', null);
     if (!t) return setHits(null);
     let alive = true;
     const id = setTimeout(async () => {
       const [a, b] = await Promise.all([searchFiles({ project, q: t, kind: 'name' }), searchFiles({ project, q: t, kind: 'text' })]);
       if (!alive) return;
+      const bad = [a, b].find((g) => !g.ok);
+      note('search', bad && !bad.ok ? `搜尋失敗：${bad.why}` : null);
       const by = new Map<string, Hit[]>();
       for (const h of [...(a.ok ? a.data.hits : []), ...(b.ok ? b.data.hits : [])]) by.set(h.path, [...(by.get(h.path) ?? []), ...(h.line != null ? [h] : [])]);
       setHits([...by].map(([p, lines]) => ({ path: p, lines })));
@@ -152,7 +180,20 @@ export function Files({ data, route, go }: PageProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const setMode = (m: Mode) => (setPicked(m), void postForm('/profile', { nonce, scope: 'machine', key: 'ui.files.mode', value: m }));
+  const setMode = async (m: Mode) => {
+    const was = picked;
+    setPicked(m);
+    const g = await postForm('/profile', { nonce, scope: 'machine', key: 'ui.files.mode', value: m });
+    // 沒存起來就退回原本的列法；這之間又點了別的，就不蓋掉那一次。
+    if (!g.ok) setPicked((c) => (c === m ? was : c));
+    note('mode', g.ok ? null : `列法沒存起來：${g.why}`);
+  };
+  const submitSha = () => {
+    const s = sha.trim();
+    if (!/^[0-9a-f]{4,40}$/i.test(s)) return setShaErr('請輸入 4 到 40 位十六進位的 commit sha');
+    setShaErr('');
+    go(filesHref({ project, scope: 'commit:' + s }));
+  };
   const toggle = (dir: string) => {
     setOpen((o) => { const n = new Set(o); if (n.has(dir)) n.delete(dir); else n.add(dir); return n; });
     if (!kids[dir]) void loadDir(dir);
@@ -179,8 +220,10 @@ export function Files({ data, route, go }: PageProps) {
   );
   const scopes = [{ v: 'worktree', l: '工作區：還沒提交的，對 HEAD' }, ...sessions.filter((s) => s.pkey === project).map((s) => ({ v: 'session:' + s.id, l: s.task ?? s.id })), ...(scope.startsWith('commit:') ? [{ v: scope, l: scope.slice(7, 14) }] : [])];
 
+  const alert = (k: keyof typeof errs) => errs[k] && <p className="df-err" role="alert">{errs[k]}</p>;
   const list = hits ? (
     <div className="df-res">
+      {alert('search')}
       <p className="df-sum"><span><b className="tabular-nums">{hits.length}</b> 檔 · <b className="tabular-nums">{hits.reduce((a, h) => a + h.lines.length, 0)}</b> 行</span>
         <button type="button" className="df-icon" aria-label="清除搜尋" title="清除搜尋" onClick={() => setText('')}><X aria-hidden className="size-4" /></button></p>
       <ul className="df-list" aria-label="搜尋結果">{hits.map((h) => (
@@ -194,12 +237,13 @@ export function Files({ data, route, go }: PageProps) {
         <label className="sr-only" htmlFor="df-scope">比較哪一次的修改</label>
         <select id="df-scope" className="dk-select" data-action="change-scope" value={scope} onChange={(e) => go(filesHref({ project, scope: e.target.value === 'worktree' ? undefined : e.target.value }))}>
           {scopes.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select>
-        <form className="df-find" onSubmit={(e) => (e.preventDefault(), /^[0-9a-f]{4,40}$/i.test(sha.trim()) && go(filesHref({ project, scope: 'commit:' + sha.trim() })))}>
+        <form className="df-find" onSubmit={(e) => (e.preventDefault(), submitSha())}>
           <label className="sr-only" htmlFor="df-sha">比較某個 commit：貼上它的 sha</label>
-          <input id="df-sha" autoComplete="off" spellCheck={false} value={sha} placeholder="commit sha" onChange={(e) => setSha(e.target.value)} />
+          <input id="df-sha" autoComplete="off" spellCheck={false} value={sha} placeholder="commit sha" aria-invalid={!!shaErr} aria-describedby={shaErr ? 'df-sha-err' : undefined} onChange={(e) => (setSha(e.target.value), setShaErr(''))} />
           <button type="submit" className="df-icon" data-action="commit-scope" aria-label="比較這個 commit" title="比較這個 commit"><ChevronRight aria-hidden className="size-4" /></button>
         </form>
-        <p className="df-sum"><b className="tabular-nums">{changed.length} 個檔</b><span className="df-add tabular-nums">+{add}</span><span className="df-del tabular-nums">−{del}</span></p>
+        {shaErr && <p id="df-sha-err" className="df-err" role="alert">{shaErr}</p>}
+        {alert('changes') || <p className="df-sum"><b className="tabular-nums">{changed.length} 個檔</b><span className="df-add tabular-nums">+{add}</span><span className="df-del tabular-nums">−{del}</span></p>}
       </header>
       <VList items={groupChanges(changes)} label={`改動的檔（${changed.length} 個）`} row={(x) => ('dir' in x ? <p className="df-row df-group"><span className="df-name" dir="auto">{x.dir || '/'}</span><span className="df-muted">{x.n}</span></p> : fileRow(x.e, 1, base(x.e.path), 'diff'))} />
     </>
@@ -209,10 +253,10 @@ export function Files({ data, route, go }: PageProps) {
       <VList items={recent} label={`最近開過的檔（${recent.length} 個）`} row={(p) => fileRow({ ...bare(p), claimedBy: changes.find((e) => e.path === p)?.claimedBy ?? null }, 0, base(p) + '  ' + dirOf(p))} />
     </>
   ) : mode === 'path' ? (
-    path ? <VList items={chain} label={`${path} 和它上面的資料夾`} row={(e, i) => (e.kind === 'dir' ? dirRow(e, i, () => (setMode('tree'), setOpen((o) => new Set([...o, e.path])), kids[e.path] || void loadDir(e.path))) : fileRow(e, i))} />
+    path ? <>{alert('path')}<VList items={chain} label={`${path} 和它上面的資料夾`} row={(e, i) => (e.kind === 'dir' ? dirRow(e, i, () => (void setMode('tree'), setOpen((o) => new Set([...o, e.path])), kids[e.path] || void loadDir(e.path))) : fileRow(e, i))} /></>
       : <p className="df-head df-muted">還沒打開檔；從完整樹或搜尋打開一個，這裡就列出它和上面的資料夾。</p>
   ) : (
-    <VList items={treeRows} label={`${base(project)} 的檔案`} row={({ e, d }) => (e.kind === 'dir' ? dirRow(e, d, () => toggle(e.path), open.has(e.path)) : fileRow(e, d))} />
+    <>{alert('tree')}<VList items={treeRows} label={`${base(project)} 的檔案`} row={({ e, d }) => (e.kind === 'dir' ? dirRow(e, d, () => toggle(e.path), open.has(e.path)) : fileRow(e, d))} /></>
   );
 
   const step = view === 'doc' ? 'content' : view;
@@ -241,9 +285,10 @@ export function Files({ data, route, go }: PageProps) {
         <PanelMenu id="files.side" />
       </div>
       <div className="df-seg" role="group" aria-label="左邊列出" data-block="d-mode">
-        {MODES.map((m) => <button key={m.k} type="button" className="df-icon" data-action="tree-mode" data-tm-to={m.k} aria-pressed={mode === m.k} aria-label={m.tip} title={m.tip} onClick={() => setMode(m.k)}>
+        {MODES.map((m) => <button key={m.k} type="button" className="df-icon" data-action="tree-mode" data-tm-to={m.k} aria-pressed={mode === m.k} aria-label={m.tip} title={m.tip} onClick={() => void setMode(m.k)}>
           <m.icon aria-hidden className="size-4" />{m.k === 'changes' && <span className="df-n tabular-nums">{changed.length}</span>}</button>)}
       </div>
+      {alert('mode')}
       <form role="search" className="df-find" data-block="d-search" onSubmit={(e) => e.preventDefault()}>
         <label className="sr-only" htmlFor="df-q">搜尋這個專案的檔名或內容</label>
         <Search aria-hidden className="size-4" />
@@ -261,6 +306,7 @@ export function Files({ data, route, go }: PageProps) {
       {side.side === 'hidden' ? <button type="button" className="df-icon df-show" aria-label="顯示檔案清單" title="顯示檔案清單" onClick={() => side.setSide('left')}><PanelLeftOpen aria-hidden className="size-4" /></button> : aside}
       {!path ? pane(<p className="fv-empty"><b>沒選檔</b>從左邊點一個檔，內容顯示在這裡；按 / 搜尋檔名或內容。</p>)
         : view === 'doc' ? pane(<><header className="fv-head"><span className="fv-leaf" dir="auto">{path}</span><div className="fv-tools">{tools}</div></header><Rendered project={project} path={path} /></>)
+        : errs.viewer ? pane(<div className="fv-empty" role="alert"><p>檢視器載入失敗：{errs.viewer}</p><button type="button" className="df-icon df-retry" onClick={() => (note('viewer', null), setLazyTry((n) => n + 1))}>重試</button></div>)
         : !Viewer ? pane(<p className="fv-empty" role="status" aria-busy="true">載入檢視器…</p>)
         : <Viewer key={project + '\0' + path} project={project} path={path} mode={view} scope={scope} line={line} nonce={nonce} tools={tools} who={who} />}
     </div>
