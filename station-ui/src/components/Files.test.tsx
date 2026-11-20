@@ -279,15 +279,33 @@ describe('Files page, keys, scrolling and late answers', () => {
     expect(m![1]).toMatch(/\.df\[data-side\] > \.df-side \{[^}]*order: 0/);
     expect(m![1]).toMatch(/\.df-side \{[^}]*max-block-size: [^;]+;[^}]*overflow: auto/);
   });
-  it('rows are 44px on touch or narrow screens, and the virtual list steps by that height', async () => {
+  it('rows are 44px on touch or narrow screens, the virtual list steps by that height and follows a media change until unmount', async () => {
     expect(css).toMatch(/@media \(pointer: coarse\), \(max-width: 640px\) \{\s*\.df-row \{[^}]*block-size: 44px/);
+    const TOUCH = '(pointer: coarse), (max-width: 640px)';
     const real = window.matchMedia;
-    window.matchMedia = ((query: string) => ({ matches: query === '(pointer: coarse), (max-width: 640px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    // 螢幕從桌面變成觸控／窄螢幕時，change 要讓列高跟著換；卸載後不再聽。
+    let touch = false;
+    const heard = new Set<() => void>();
+    const remove = vi.fn((_: string, f: () => void) => heard.delete(f));
+    window.matchMedia = ((query: string) => ({
+      get matches() { return query === TOUCH && touch; },
+      media: query,
+      addEventListener: (_: string, f: () => void) => { if (query === TOUCH) heard.add(f); },
+      removeEventListener: remove,
+    })) as unknown as typeof window.matchMedia;
     try {
       vi.mocked(files.fetchTree).mockResolvedValue({ ok: true, data: { entries: Array.from({ length: 100 }, (_, i) => E('f' + i + '.js')) } });
-      const { container } = render(<Files {...props('#/files', data('tree'))} />);
+      const { container, unmount } = render(<Files {...props('#/files', data('tree'))} />);
       await waitFor(() => expect(container.textContent).toContain('f0.js'));
-      expect((container.querySelector('[data-block="d-tree"] ul') as HTMLElement).style.blockSize).toBe('4400px');
+      const ul = () => (container.querySelector('[data-block="d-tree"] ul') as HTMLElement).style.blockSize;
+      expect(ul()).toBe('3600px');
+      touch = true;
+      act(() => heard.forEach((f) => f()));
+      expect(ul()).toBe('4400px');
+      expect(heard.size).toBeGreaterThan(0);
+      unmount();
+      expect(remove).toHaveBeenCalledWith('change', expect.any(Function));
+      expect(heard.size).toBe(0);
     } finally { window.matchMedia = real; }
   });
   it('tells the viewer whether the open file is in this scope\'s changes, and nothing until the list is in', async () => {
