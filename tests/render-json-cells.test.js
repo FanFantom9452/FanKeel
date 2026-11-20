@@ -5,7 +5,9 @@
 // §1) took #/s/<id>/<tab> and the #/docs reader away: a session lives under 工作 (#/work/<id>/<tab>)
 // and the docs open in 檔案. The 工作 tabs stand where s-card stood, and each lists the file that draws
 // the block it waits for, so a change there reaches the cell. The React gate page draws no ERD
-// (GatePage.tsx shows the report, not the schema redline), so the ERD 只看改到的表 cells went too.
+// (GatePage.tsx shows the report, not the schema redline), so every f-gate-verify-schema* cell went
+// too: each shot the same page as f-gate-verify. The settings-archive cells went for the same reason:
+// #/settings/detail/archive lands on the plain 偏好 page (route.ts 'settings'), the settings cell's shot.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +23,6 @@ const WORK = [
     ['work-dispatch', 'dispatch', 'station-ui/src/components/Session.tsx', '[data-block="work-dispatch"]'],
     ['work-trail', 'trail', 'station-ui/src/components/Session.tsx', '[data-block="work-trail"]'],
 ];
-const ERD = ['f-gate-verify-schema-only', 'f-gate-verify-schema-only-light', 'f-gate-verify-schema-only-412'];
 
 const text = () => fs.readFileSync(FILE, 'utf8');
 const pages = () => new Map(JSON.parse(text()).pages.map((p) => [p.name, p]));
@@ -44,13 +45,16 @@ test('the cells of the pages the redesign took away are gone', () => {
     for (const n of ['s-card', 'docs-flow', 'spend', 'v2-answer']) assert.ok(!names.has(n), n + ' is still declared');
 });
 
-test('the ERD 只看改到的表 cells are gone with the ERD the gate page no longer draws', () => {
-    const names = new Set(JSON.parse(text()).pages.map((p) => p.name));
-    for (const n of ERD) assert.ok(!names.has(n), n + ' is still declared');
+test('the schema cells are gone with the ERD the gate page no longer draws', () => {
     for (const p of JSON.parse(text()).pages) {
+        assert.ok(!p.name.startsWith('f-gate-verify-schema'), p.name + ' is still declared');
         const sels = [p.ready, ...(p.act || []).flatMap((s) => [s.click, s.expect, s.type, s.drag])].filter((s) => typeof s === 'string');
-        for (const sel of sels) assert.doesNotMatch(sel, /.se-/, p.name + ': ' + sel);
+        for (const sel of sels) assert.doesNotMatch(sel, /\.se-/, p.name + ': ' + sel);
     }
+});
+
+test('the settings-archive cells are gone with the archive step the 偏好 page does not have', () => {
+    for (const p of JSON.parse(text()).pages) assert.ok(!p.name.startsWith('settings-archive'), p.name + ' is still declared');
 });
 
 test('render.json parses with the three 工作 tab cells', () => {

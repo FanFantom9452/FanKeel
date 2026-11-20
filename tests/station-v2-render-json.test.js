@@ -35,13 +35,15 @@ const PAGES = [
     ['review', LIVE + '#/review', '[data-block="review"] [data-block="rv-overview"]'],
     ...REVIEW_TABS.map((t) => ['review-' + t, LIVE + '#/review/' + t, '[data-block="review"] [data-block="rv-' + t + '"]']),
 ];
-const OLD = ['#/projects', '#/p/', '#/sessions', '#/docs', '#/spend', '#/s/', '#/live', '#/days', '#/weekly'];
+// '#/settings/': every path under it lands on the plain 偏好 page (route.ts 'settings'), the shot the settings cell already takes.
+const OLD = ['#/projects', '#/p/', '#/sessions', '#/docs', '#/spend', '#/s/', '#/live', '#/days', '#/weekly', '#/settings/'];
 
 const text = () => fs.readFileSync(FILE, 'utf8');
 const list = () => JSON.parse(text()).pages;
 const pages = () => new Map(list().map((p) => [p.name, p]));
 const clicks = (p) => (p.act || []).filter((s) => s.click).map((s) => s.click);
 const expects = (p) => (p.act || []).filter((s) => s.expect).map((s) => s.expect);
+const shipsIn = (bundle, name) => new RegExp(String.raw`(^|[^\w-])` + name + String.raw`([^\w-]|$)`).test(bundle);
 
 test('render.json shoots 現在, 工作, 檔案 and 回顧 at their real hashes and waits for each page', () => {
     const byName = pages();
@@ -116,7 +118,6 @@ test('every data-block and data-action a station-v2 page waits on or clicks ship
 // other data-* attribute and class a cell names has to ship too, or the cell only times out at verify.
 test('every data-* attribute and class a station-v2 cell waits on or clicks ships in the bundle', () => {
     const bundle = fs.readdirSync(DIR).filter((n) => /\.(js|css)$/.test(n)).map((n) => fs.readFileSync(path.join(DIR, n), 'utf8')).join('\n');
-    const ships = (name) => new RegExp('(^|[^\w-])' + name + '([^\w-]|$)').test(bundle);
     const missing = [];
     for (const p of list()) {
         if (!p.src || !p.src.includes('assets/station-v2/**')) continue;
@@ -124,8 +125,15 @@ test('every data-* attribute and class a station-v2 cell waits on or clicks ship
         for (const sel of sels) {
             const bare = sel.replace(/"[^"]*"|'[^']*'/g, '""');
             const names = [...bare.matchAll(/\[(data-[\w-]+)/g), ...bare.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]);
-            for (const n of names) if (!ships(n)) missing.push(p.name + ': ' + n);
+            for (const n of names) if (!shipsIn(bundle, n)) missing.push(p.name + ': ' + n);
         }
     }
     assert.deepEqual(missing, [], 'render.json waits on names the bundle does not ship');
+});
+
+test('a name counts as shipped only whole, not as the prefix or suffix of a longer one', () => {
+    const bundle = '.mg-none{}[data-rv-tab]{}';
+    assert.ok(shipsIn(bundle, 'mg-none'));
+    assert.ok(shipsIn(bundle, 'data-rv-tab'));
+    for (const part of ['mg-no', 'data-rv-ta', 'mg', 'data-rv', 'none']) assert.ok(!shipsIn(bundle, part), part);
 });
