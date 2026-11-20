@@ -126,9 +126,85 @@ describe('Review', () => {
     render(<Review {...props('overview')} />);
     expect((await screen.findByRole('link', { name: /去工作頁/ })).getAttribute('href')).toBeTruthy();
   });
+  it('an insight link keeps a custom period and marks its origin with ins', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('overview', 'p=custom&from=2026-11-01&to=2026-11-19')} />);
+    const a = (await screen.findAllByRole('link', { name: /^看依據/ }))[0];
+    const q = new URLSearchParams(a.getAttribute('href')!.split('?')[1]);
+    expect([q.get('p'), q.get('from'), q.get('to'), q.get('ins')]).toEqual(['custom', '2026-11-01', '2026-11-19', a.closest('li')!.getAttribute('data-ins')]);
+    cleanup();
+    render(<Review {...props('overview', 'ins=ms-0')} />);
+    expect((await screen.findByRole('button', { name: /時長/ })).getAttribute('aria-pressed')).toBe('true');
+    expect([...document.querySelectorAll('[data-hot]')].map((e) => e.getAttribute('data-ins'))).toEqual(['ms-0']);
+  });
   it('Review.css has no class nothing names', () => {
     const { scan } = createRequire(import.meta.url)('../../../scripts/css-dead.js') as { scan: (d: string[]) => { dead: Array<{ file: string; name: string }> } };
     expect(css.length).toBeGreaterThan(0);
     expect(scan([resolve(__dirname, '..')]).dead.filter((d) => d.file.replace(/\\/g, '/').endsWith('/Review.css')).map((d) => d.name)).toEqual([]);
+  });
+});
+
+describe('SubNav', () => {
+  const lastQ = (p: PageProps) => new URLSearchParams(String((p.go as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0]).split('?')[1]);
+  it('marks only the active sub-tab with aria-current', () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('spend')} />);
+    expect(screen.getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual(['花費']);
+  });
+  it('a preset period drops a custom from and to, and keeps v', () => {
+    stub(() => ok(DATA));
+    const p = props('explore', 'p=custom&from=2026-11-01&to=2026-11-02&v=0.24x');
+    render(<Review {...p} />);
+    expect(screen.getByRole('button', { name: '自訂期間' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(lastQ(p).toString()).toBe('p=7d&v=0.24x');
+  });
+  it('the version list joins picked lines with a comma and clears back to all', async () => {
+    stub(() => ok(DATA));
+    const p = props('overview', 'v=0.24x');
+    render(<Review {...p} />);
+    await screen.findByText(/明細涵蓋/);
+    fireEvent.click(document.getElementById('rv-ver-btn')!);
+    fireEvent.click(screen.getByRole('option', { name: '0.23x' }));
+    expect(lastQ(p).get('v')).toBe('0.24x,0.23x');
+    fireEvent.click(screen.getByRole('option', { name: '0.24x' }));
+    expect(lastQ(p).has('v')).toBe(false);
+  });
+  it('the custom form writes p=custom with its dates and closes', () => {
+    stub(() => ok(DATA));
+    const p = props('overview');
+    render(<Review {...p} />);
+    fireEvent.click(screen.getByRole('button', { name: '自訂期間' }));
+    fireEvent.change(screen.getByLabelText('從'), { target: { value: '2026-11-03' } });
+    fireEvent.change(screen.getByLabelText('到'), { target: { value: '2026-11-09' } });
+    fireEvent.click(screen.getByRole('button', { name: '套用' }));
+    expect(lastQ(p).toString()).toBe('p=custom&from=2026-11-03&to=2026-11-09');
+    expect(document.querySelector('form.rv-cal')).toBeNull();
+  });
+  it('Escape closes a popup and puts focus back on its button', () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('overview')} />);
+    for (const id of ['rv-ver-btn', 'rv-cal-btn']) {
+      fireEvent.click(document.getElementById(id)!);
+      expect(document.getElementById(id)!.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(document.getElementById(id)!.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement?.id).toBe(id);
+    }
+  });
+  it('tap targets are 44px at every width, 8px apart, and the bar pins only on wide screens', () => {
+    // render 審查在 412 與 1280 都量且 mobile:false（lib/probes/a11y.js），pointer: coarse 從不中。
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const top = flat.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+    const body = (sel: string) => [...top.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+    for (const sel of ['.rv-tab', '.rv-chip', '.rv-seg button', '.rv-opt']) expect(body(sel), sel).toMatch(/min-block-size:\s*44px/);
+    expect(body('.rv-seg button')).toMatch(/min-inline-size:\s*44px/);
+    expect(body('.rv-ev')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
+    for (const sel of ['.rv-tabs', '.rv-seg', '.rv-pop']) expect(body(sel), sel).toMatch(/(^|;)\s*gap:\s*8px/);
+    expect(body('.rv-tabs')).toMatch(/overflow-x:\s*auto/);
+    expect(body('.rv-tab')).toMatch(/flex:\s*none/);
+    expect(body('.rv-sub')).not.toMatch(/sticky/);
+    expect(flat).toMatch(/@media \(min-width: 640px\) \{\s*\.rv-sub \{[^}]*position: sticky/);
+    expect(flat).not.toMatch(/pointer:\s*coarse/);
   });
 });

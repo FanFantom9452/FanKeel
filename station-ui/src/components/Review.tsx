@@ -152,7 +152,7 @@ export function insights(m: Metric, data: ReviewData, r: Range): Insight[] {
   return out;
 }
 
-/** 子分頁的網址：只帶共用的篩選鍵，加上這次要的（focus、drill、from、ins）。 */
+/** 子分頁的網址：只帶共用的篩選鍵，加上這次要的（focus、drill、ins）。 */
 export function reviewHref(tab: TabKey, q: URLSearchParams, extra: Record<string, string> = {}): string {
   const out = new URLSearchParams();
   for (const k of SHARED) { const v = q.get(k); if (v) out.set(k, v); }
@@ -161,7 +161,7 @@ export function reviewHref(tab: TabKey, q: URLSearchParams, extra: Record<string
   return hrefOf('review', undefined, tab) + (s ? '?' + s : '');
 }
 
-type Load = { st: 'loading' } | { st: 'error'; why: string; at: number | null } | { st: 'ok'; data: ReviewData; at: number };
+type Load = { st: 'loading' } | { st: 'error'; why: string } | { st: 'ok'; data: ReviewData };
 function useReview() {
   const [s, setS] = useState<Load>({ st: 'loading' });
   const [tick, setTick] = useState(0);
@@ -169,18 +169,14 @@ function useReview() {
     let live = true;
     void fetchReview().then((g) => {
       if (!live) return;
-      setS((prev) => {
-        if (g.ok && Array.isArray(g.data?.tasks)) return { st: 'ok', data: g.data, at: Date.now() };
-        const why = g.ok ? '回應裡沒有 tasks' : g.status ? 'station 回了 ' + g.status + '（' + g.why + '）' : '連不上 station serve';
-        return { st: 'error', why, at: prev.st === 'loading' ? null : prev.at };
-      });
+      if (g.ok && Array.isArray(g.data?.tasks)) setS({ st: 'ok', data: g.data });
+      else setS({ st: 'error', why: g.ok ? '回應裡沒有 tasks' : g.status ? 'station 回了 ' + g.status + '（' + g.why + '）' : '連不上 station serve' });
     });
     return () => { live = false; };
   }, [tick]);
   return [s, () => setTick((n) => n + 1)] as const;
 }
 
-const stamp = (t: number) => { const d = new Date(t), z = (n: number) => String(n).padStart(2, '0'); return z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
 const COV = '依 agent 類型的花費只在 transcript 還在時拆得出來；其餘任務只剩每站的合計。';
 
 function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: ReviewData | null; go(h: string): void }) {
@@ -243,7 +239,7 @@ function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: R
 function Status({ s, retry }: { s: Exclude<Load, { st: 'ok' }>; retry(): void }) {
   if (s.st === 'loading') return <div className="rv-state" data-state="loading" aria-busy="true"><span className="rv-skel" /><span className="sr-only">讀取回顧紀錄</span></div>;
   return (
-    <div className="rv-state" data-state="error" role="alert"><TriangleAlert aria-hidden="true" /><span>讀不到回顧紀錄：{s.why}。{s.at ? '圖停在 ' + stamp(s.at) + '；' : ''}確認 station serve 在跑，再讀一次。</span><button type="button" className="rv-chip" data-action="retry" onClick={retry}><RefreshCw aria-hidden="true" />重新讀取紀錄</button></div>
+    <div className="rv-state" data-state="error" role="alert"><TriangleAlert aria-hidden="true" /><span>讀不到回顧紀錄：{s.why}。確認 station serve 在跑，再讀一次。</span><button type="button" className="rv-chip" data-action="retry" onClick={retry}><RefreshCw aria-hidden="true" />重新讀取紀錄</button></div>
   );
 }
 
@@ -304,7 +300,7 @@ function Overview({ data, range, q }: { data: ReviewData; range: Range; q: URLSe
               {list.map((x) => (
                 <li key={x.key} data-ins={x.key} data-tone={x.tone} data-hot={x.key === hot ? '' : undefined}>
                   <span className="rv-in-t">{x.text}<span className="rv-in-n tabular-nums">{x.n}</span></span>
-                  <a className="rv-ev" data-action="open-insight" title="看依據" aria-label={'看依據：' + x.text} href={reviewHref(x.to.tab, q, { ...(x.to.focus ? { focus: x.to.focus } : {}), ...(x.to.drill ? { drill: x.to.drill } : {}), from: x.key })}><ArrowUpRight aria-hidden="true" /></a>
+                  <a className="rv-ev" data-action="open-insight" title="看依據" aria-label={'看依據：' + x.text} href={reviewHref(x.to.tab, q, { ...(x.to.focus ? { focus: x.to.focus } : {}), ...(x.to.drill ? { drill: x.to.drill } : {}), ins: x.key })}><ArrowUpRight aria-hidden="true" /></a>
                 </li>
               ))}
             </ul>
