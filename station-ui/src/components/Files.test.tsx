@@ -200,6 +200,27 @@ describe('Files page, when a read fails', () => {
     await waitFor(() => expect(container.querySelector('[data-tm-to="changes"]')!.getAttribute('aria-pressed')).toBe('true'));
     expect(screen.getByRole('alert').textContent).toContain('bad nonce');
   });
+  it('editing a refused commit sha clears its error and aria-invalid', () => {
+    const { container } = render(<Files {...props('#/files')} />);
+    const sha = screen.getByPlaceholderText('commit sha');
+    fireEvent.change(sha, { target: { value: 'xyz' } });
+    fireEvent.click(container.querySelector('[data-action="commit-scope"]')!);
+    expect(sha.getAttribute('aria-invalid')).toBe('true');
+    expect(container.textContent).toContain('請輸入 4 到 40 位十六進位的 commit sha');
+    fireEvent.change(sha, { target: { value: 'abc' } });
+    expect(sha.getAttribute('aria-invalid')).toBe('false');
+    expect(container.textContent).not.toContain('請輸入 4 到 40 位十六進位的 commit sha');
+  });
+  it('a refused first mode does not undo a second mode picked while it was saving', async () => {
+    let fail!: () => void;
+    vi.mocked(fetch.postForm).mockImplementationOnce(() => new Promise((r) => { fail = () => r({ ok: false, status: 403, why: 'bad nonce' }); }));
+    const { container } = render(<Files {...props('#/files')} />);
+    fireEvent.click(container.querySelector('[data-tm-to="tree"]')!);
+    fireEvent.click(container.querySelector('[data-tm-to="flat"]')!);
+    await act(async () => fail());
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('bad nonce'));
+    expect(container.querySelector('[data-tm-to="flat"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
 });
 
 describe('Files page, keys, scrolling and late answers', () => {

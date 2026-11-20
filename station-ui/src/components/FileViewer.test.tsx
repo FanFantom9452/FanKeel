@@ -1,4 +1,4 @@
-// station-ui/src/components/FileViewer.test.tsx — 檔案內容欄（spec §4；mockup station-desktop #f-content、#f-diff、#f-edit、#f-warn、#f-saved、#f-big）。
+// station-ui/src/components/FileViewer.test.tsx — 檔案內容欄（spec §4；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html 的 #f-content、#f-diff、#f-edit、#f-warn、#f-saved、#f-big）。
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as files from '@/lib/files';

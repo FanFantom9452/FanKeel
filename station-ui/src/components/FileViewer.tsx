@@ -1,4 +1,4 @@
-// station-ui/src/components/FileViewer.tsx — 檔案內容欄（spec §4、§8；mockup station-desktop #f-content…#f-big）。
+// station-ui/src/components/FileViewer.tsx — 檔案內容欄（spec §4、§8；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html 的 #f-content…#f-big）。
 // 只經 src/lazy/editor.tsx 進延後載入的 editor.js：app.js 不得靜態 import 這個檔（CodeMirror 跟著它走）。
 // 一次抓一個檔：content 讀 /station/files/read，diff 讀 /station/files/diff；readOnly 時沒有「編輯」（手機 J2 用）。
 // 存檔前若檔被另一個在跑的 session 宣告，先問（#f-warn）。存檔帶 station-data 的 nonce。樣式在 Files.css 的 fv-*（由 Files.tsx 載入）。
