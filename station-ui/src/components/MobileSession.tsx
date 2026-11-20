@@ -52,28 +52,35 @@ const reasonOf = (why: string) => {
   try { return (JSON.parse(why) as { reason?: string }).reason ?? why; } catch { return why; }
 };
 
-/** 這個 session 的 phone.json，每 2 秒；讀不到時留著上一次的。wait 是還沒回過，gone 是 404（session 不在了）。 */
-function usePhone(id: string) {
-  const [got, setGot] = useState<{ view: PhoneView | null; status: 'wait' | 'ok' | 'gone' | 'fail' }>({ view: null, status: 'wait' });
+type Status = 'wait' | 'ok' | 'gone' | 'fail' | 'unpaired' | 'unlinked';
+/** 別台電腦的 session 經 /station/peer/<machine>/ 讀（scripts/station.js、lib/peers.js forward）：401/403 是這支手機沒配對這台 station，
+ *  「no paired computer」的 404 與被拒的 token（502 refused）是這台沒和那台配對；其餘 502 是那台連不上，照讀不到處理、繼續讀。 */
+const peerStatus = (status: number, why: string): Status | null =>
+  status === 401 || status === 403 ? 'unpaired' : (status === 404 && why.startsWith('no paired computer')) || (status === 502 && why.includes('refused this station')) ? 'unlinked' : null;
+
+/** 這個 session 的 phone.json，每 2 秒；讀不到時留著上一次的。wait 是還沒回過，gone 是 404（session 不在了）。base 是別台電腦的轉送前綴。 */
+function usePhone(id: string, base: string) {
+  const [got, setGot] = useState<{ view: PhoneView | null; status: Status }>({ view: null, status: 'wait' });
   const [round, setRound] = useState(0);
   // retry runs from closures made before the end (an answer or stop still out), so it reads this ref, not got.status.
   const ended = useRef(false);
   useEffect(() => {
     let live = true;
     const once = async () => {
-      const r = await getJson<PhoneView | null>('/station/phone.json?id=' + encodeURIComponent(id));
+      const r = await getJson<PhoneView | null>(base + '/station/phone.json?id=' + encodeURIComponent(id));
       if (!live) return;
       // A 200 that is not JSON comes back !ok with status 200 (fetch.ts getJson); a JSON null is ok but no view.
       if (r.ok && r.data && typeof r.data === 'object') return setGot({ view: r.data, status: 'ok' });
-      const gone = !r.ok && r.status === 404;
+      const peer = !r.ok && base ? peerStatus(r.status, r.why) : null;
+      const gone = !r.ok && !peer && r.status === 404;
       // An ended session stays ended: a later 200 must not flip the page back to the chat.
       if (gone) { ended.current = true; live = false; window.clearInterval(t); }
-      setGot((p) => ({ view: p.view, status: gone ? 'gone' : 'fail' }));
+      setGot((p) => ({ view: p.view, status: peer ?? (gone ? 'gone' : 'fail') }));
     };
     const t = window.setInterval(() => void once(), 2000);
     void once();
     return () => { live = false; window.clearInterval(t); };
-  }, [id, round]);
+  }, [id, base, round]);
   return { ...got, retry: () => { if (!ended.current) setRound((n) => n + 1); } };
 }
 
@@ -87,7 +94,7 @@ const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 
 const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
 /** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選用「, 」接，同 Mobile.tsx answersOf）；過期的交回終端。 */
-function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; now: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
+function GatePin({ id, gate, held, now, error, local, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; local: boolean; now: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
   const [picks, setPicks] = useState<Record<number, string[]>>({});
   const box = 'max-h-[50dvh] overflow-auto border-b p-3';
   if (held) {
@@ -127,7 +134,8 @@ function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string;
       ))}
       {!tap && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={send}>{all ? (one ? '送出答案' : '送出 ' + qs.length + ' 個答案') : one ? '先選一個以上' : '每一題都要有答案'}</button>}
       {error && <p className="m-field-err" role="alert">{error}</p>}
-      <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>
+      {/* /f/ is this station's page; another computer's gate report is not passed on (lib/peers.js FORWARD). */}
+      {local && <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
     </div>
   );
 }
@@ -136,16 +144,19 @@ function Back({ onBack }: { onBack(): void }) {
   return <button type="button" className="m-icon-btn" data-action="back" aria-label="回到現在" title="回到現在" onClick={onBack}><ChevronLeft aria-hidden="true" /></button>;
 }
 
-type Props = { id: string; data: StationData; back(): void };
+/** machine：別台電腦的 session（Mobile.tsx 的 #/s/<id>?m=<machine>）；沒給就是這台的。 */
+type Props = { id: string; machine?: string; data: StationData; back(): void };
 /** 換 session 就整頁重來：上一個的對話、root、按到一半的停止都不帶到新的 id。 */
 export function MobileSession(p: Props) {
-  return <SessionPage key={p.id} {...p} />;
+  return <SessionPage key={p.id + '@' + (p.machine ?? '')} {...p} />;
 }
 
-function SessionPage({ id, data, back }: Props) {
-  const phone = usePhone(id);
+function SessionPage({ id, machine, data, back }: Props) {
+  const base = machine ? '/station/peer/' + encodeURIComponent(machine) : '';
+  const phone = usePhone(id, base);
   const v = phone.view;
-  const row = ((data?.sessions ?? []) as unknown as Row[]).find((s) => s.id === id) ?? null;
+  // station-data is this computer's: another one's session has no row, so no project and no changed files here.
+  const row = machine ? null : ((data?.sessions ?? []) as unknown as Row[]).find((s) => s.id === id) ?? null;
   const project = row?.pkey ?? '';
   const changed = useChanged(project, id);
   const [files, setFiles] = useState(false);
@@ -188,12 +199,14 @@ function SessionPage({ id, data, back }: Props) {
     return () => window.clearTimeout(t);
   }, [armed]);
   useEffect(() => { if (stopping && v && v !== stopping.from && v.state === 'idle') setStopping(null); }, [v, stopping]);
-  const nonce: Record<string, string> = data?.nonce ? { nonce: data.nonce } : {};
+  // This station's nonce stays here: a post passed on to another computer goes with that computer's token.
+  const mine = machine ? undefined : data?.nonce;
+  const nonce: Record<string, string> = mine ? { nonce: mine } : {};
   const root = v?.root ?? row?.root ?? '';
   const task = v?.task || row?.task || '未命名的任務';
   const say = async (text: string) => {
     setSaid(null);
-    const r = await postForm('/phone/say', { root, id, text, ...nonce });
+    const r = await postForm(base + '/phone/say', { root, id, text, ...nonce });
     if (!r.ok) setSaid(sayWhy(r.status, r.why));
     return r.ok;
   };
@@ -202,8 +215,8 @@ function SessionPage({ id, data, back }: Props) {
     setGateErr(null);
     const me: Send = { cancel: () => false, done };
     sending.current = me;
-    sendHeld({ gate: { id, root }, answers, short, nonce: data?.nonce }, {
-      fetchImpl: (u: string, i: RequestInit) => fetch(u, i),
+    sendHeld({ gate: { id, root }, answers, short, nonce: mine }, {
+      fetchImpl: (u: string, i: RequestInit) => fetch(base + u, i),
       setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
       clearTimeout: (t: number) => window.clearTimeout(t),
       notify(kind: string, d: { cancel?: () => boolean; why?: string; next?: string }) {
@@ -225,8 +238,9 @@ function SessionPage({ id, data, back }: Props) {
     else setHeld((h) => (h && h.phase === 'held' ? { ...h, phase: 'late' } : h));
   };
   const attach = async () => {
+    if (v?.attached) return;
     setSaid(null);
-    const r = await postForm('/phone/attach', { root, id, ...nonce });
+    const r = await postForm(base + '/phone/attach', { root, id, ...nonce });
     if (r.ok) phone.retry(); else setSaid(sayWhy(r.status, r.why));
   };
   const stop = async () => {
@@ -244,6 +258,21 @@ function SessionPage({ id, data, back }: Props) {
       </div>
     );
   }
+  if (phone.status === 'unpaired' || phone.status === 'unlinked') {
+    const phoneSide = phone.status === 'unpaired';
+    return (
+      <div data-block="m-session" data-state={phone.status} className="flex h-dvh flex-col">
+        <header data-block="m-session-head" data-state="empty" className="m-top"><Back onBack={back} />
+          <div className="min-w-0 flex-1"><h1>{phoneSide ? '這支手機還沒配對' : '這台電腦還沒和 ' + machine + ' 配對'}</h1></div></header>
+        <div className="flex flex-col items-start gap-2 p-4">
+          <p className="[overflow-wrap:anywhere]">{phoneSide
+            ? '這個 session 在 ' + machine + ' 上。別台電腦的 session 由這台轉過去，只有配對過的手機讀得到。'
+            : '這個 session 在 ' + machine + ' 上，這台的 station 還沒和它配對，或配對失效了，轉不過去。到桌機 設定 › 另一台電腦的監控站 配對 ' + machine + '。'}</p>
+          {phoneSide && <a className="sd-link" href="#/remote">到「遠端與配對」配對這支手機</a>}
+        </div>
+      </div>
+    );
+  }
   const route = v?.route ?? [];
   const at = route.indexOf(v?.stage ?? '');
   const st = STATE[v?.gate ? 'gate' : v?.state === 'idle' ? 'idle' : 'run'];
@@ -257,6 +286,7 @@ function SessionPage({ id, data, back }: Props) {
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="flex gap-0.5" aria-hidden="true">{route.map((r, i) => <span key={r} data-d={i < at ? 'done' : i === at ? 'cur' : 'next'} className={'size-1.5 rounded-full bg-current' + (i > at ? ' opacity-30' : '')} />)}</span>
             <span>{posOf(v?.stage ?? '', route)}</span>
+            {machine && <span className="min-w-0 truncate" title={'在 ' + machine + ' 上'}>{machine}</span>}
           </span>
         </div>
         <span className="inline-flex size-11 items-center justify-center" role="img" aria-label={posOf(v?.stage ?? '', route) + '，' + st.word} title={st.word}><st.Icon aria-hidden="true" /></span>
@@ -264,7 +294,7 @@ function SessionPage({ id, data, back }: Props) {
       <ol ref={log} data-block="m-chat" role="log" tabIndex={0} aria-label={'和「' + task + '」的對話'} className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3">
         {phone.status === 'wait' && <li className="text-muted-foreground">讀取中…</li>}
         {phone.status === 'fail' && (
-          <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">讀不到對話：電腦沒回應。</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<button type="button" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</button></li>
+          <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">{machine ? '讀不到對話：連不到 ' + machine + '，那台電腦睡著了，或它的 station 關了。' : '讀不到對話：電腦沒回應。'}</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<button type="button" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</button></li>
         )}
         {v && !items.length && <li className="text-muted-foreground">還沒有對話</li>}
         {items.map((it) => (it.kind === 'tools'
@@ -274,23 +304,26 @@ function SessionPage({ id, data, back }: Props) {
       </ol>
       {/* The bar draws the one rule above it; the Composer's own border-t would be a second one. */}
       <div data-block="m-session-bar" data-state={armed ? 'armed' : said ? 'error' : undefined} className="border-t [&>form]:border-t-0">
-        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} error={gateErr} onAnswer={answer} onUndo={undo} />}
-        {/* gap-2, not the plan's gap-1: adjacent 44px targets need 8px between them (Now.css:106 audit). */}
-        <div className="flex items-center gap-2 px-2 pt-1">
-          <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v || v.attached} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
-          <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
+        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} error={gateErr} local={!machine} onAnswer={answer} onUndo={undo} />}
+        {/* gap-2, not the plan's gap-1: adjacent 44px targets need 8px between them (Now.css:106 audit). pt-2: the chat log ends at
+            the bar's 1px rule, so 4px left the log and these buttons 5px apart (render a11y, 412 and 305). */}
+        <div className="flex items-center gap-2 px-2 pt-2">
+          {/* Attached is aria-disabled, not disabled: it stays in the tab order, so its state is read and its focus ring drawn. */}
+          <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v} aria-disabled={v?.attached || undefined} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
+          {/* Stop and the changed-files tree are this station's routes; lib/peers.js FORWARD passes neither on to another computer. */}
+          {!machine && <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
             <Files aria-hidden="true" />{count !== null && <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] text-primary-foreground tabular-nums" aria-hidden="true">{count}</span>}
-          </Button>
-          <Button variant={armed ? 'destructive' : 'outline'} className={armed ? 'm-btn ms-auto' : 'm-icon-btn ms-auto'} data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} aria-busy={Boolean(stopping) || undefined} aria-label={stopping ? '正在停止「' + task + '」' : armed ? '再按一次停止「' + task + '」' : '停止這個 session：按兩次才停'} title="停止" onClick={() => void stop()}>
+          </Button>}
+          {!machine && <Button variant={armed ? 'destructive' : 'outline'} className={armed ? 'm-btn ms-auto' : 'm-icon-btn ms-auto'} data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} aria-busy={Boolean(stopping) || undefined} aria-label={stopping ? '正在停止「' + task + '」' : armed ? '再按一次停止「' + task + '」' : '停止這個 session：按兩次才停'} title="停止" onClick={() => void stop()}>
             <CircleStop aria-hidden="true" />{armed && <span aria-hidden="true">再按一次停止</span>}
-          </Button>
+          </Button>}
         </div>
         {said && <p className="m-field-err px-3 pt-2" role="alert">{said}</p>}
         {/* With its gate gone there is no pin to carry the refusal. */}
         {gateErr && !v?.gate && <p className="m-field-err px-3 pt-2" role="alert">{gateErr}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
         {/* One Composer for both: a swapped key would remount it and drop the draft. */}
-        <Composer sessionId={id} root={root} nonce={data?.nonce}
+        <Composer sessionId={id} root={root} nonce={mine}
           onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, now) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : say} />
       </div>
     </div>

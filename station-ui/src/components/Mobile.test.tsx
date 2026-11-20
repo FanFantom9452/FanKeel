@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { StationData } from '@/lib/route';
-import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
+import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, machineOf, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
 import { hrefOf } from '@/lib/route';
 
 vi.mock('@/components/MobileMedia', () => ({
@@ -17,7 +17,7 @@ vi.mock('@/components/MobileMedia', () => ({
 
 // J2's session page; here only which id it was handed and its back.
 vi.mock('@/components/MobileSession', () => ({
-  MobileSession: (p: { id: string; back(): void }) => <div data-block="m-session" data-id={p.id}><button type="button" onClick={p.back}>返回現在</button></div>,
+  MobileSession: (p: { id: string; machine?: string; back(): void }) => <div data-block="m-session" data-id={p.id} data-machine={p.machine}><button type="button" onClick={p.back}>返回現在</button></div>,
 }));
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
@@ -134,6 +134,47 @@ describe('Mobile — 現在／完成（2026-11-19 m-redesign）', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
     await screen.findByRole('heading', { level: 1, name: '現在' });
     expect(window.location.hash).toBe('#/');
+  });
+  it('a session hash may carry ?m=<machine>; the plain #/s/<id> stays this computer\'s', () => {
+    expect(['#/s/abc?m=lab', '#/s/abc/gate?m=lab', '#/s/abc?x=1'].map(tabOf)).toEqual(['session', 'session', 'home']);
+    expect([sessionOf('#/s/a%2Fb?m=lab-pc'), machineOf('#/s/a%2Fb?m=lab-pc'), machineOf('#/s/abc'), machineOf('#/done')]).toEqual(['a/b', 'lab-pc', null, null]);
+    expect([sessionHref('a/b', 'lab-pc'), sessionHref('a/b', undefined)]).toEqual(['#/s/a%2Fb?m=lab-pc', '#/s/a%2Fb']);
+  });
+  it('a gate card or a row on another computer links #/s/<id>?m=<machine>; one stamped with this host stays #/s/<id>', async () => {
+    const theirs = { ...GATE, id: 'lab-gate-1', task: '別台的', machine: 'lab' };
+    stub({ '/station/mobile.json': json(model({ gates: [{ ...GATE, machine: 'sh-pro6000' }, theirs], tasks: [row('lab-run-1', '別台在跑', 'running', { machine: 'lab' }), row('mine', '本機在跑', 'running', { machine: 'sh-pro6000' })] })) });
+    mount();
+    await inSessions().findByText('別台在跑');
+    expect([...document.querySelectorAll('[data-block="m-gates"] a.mg-card')].map((a) => a.getAttribute('href'))).toEqual(['#/s/' + GATE.id, '#/s/lab-gate-1?m=lab']);
+    expect([...document.querySelectorAll('[data-block="m-sessions"] a.msx-row')].map((a) => a.getAttribute('href'))).toEqual(['#/s/lab-run-1?m=lab', '#/s/mine']);
+  });
+  it('#/s/<id>?m=<machine> hands the machine to MobileSession; #/s/<id> hands none', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    rich();
+    await inGates().findByText(Q);
+    await hash('#/s/lab-gate-1?m=lab');
+    const s = () => document.querySelector('[data-block="m-session"]')!;
+    expect([s().getAttribute('data-id'), s().getAttribute('data-machine')]).toEqual(['lab-gate-1', 'lab']);
+    await hash('#/s/' + GATE.id);
+    expect([s().getAttribute('data-id'), s().getAttribute('data-machine')]).toEqual([GATE.id, null]);
+  });
+  it('#/remote opens 遠端與配對 (the session page links there when the phone is not paired); 關閉 goes back to #/', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    window.location.hash = '#/remote';
+    mount();
+    expect(await screen.findByRole('heading', { name: '遠端與配對' })).toBeTruthy();
+    fireEvent.click(within(document.querySelector('[data-block="m-remote-sheet"]') as HTMLElement).getByRole('button', { name: '關閉' }));
+    expect(document.querySelector('[data-block="m-remote-sheet"]')).toBeNull();
+    expect(window.location.hash).toBe('#/');
+  });
+  it('the card counts down on the station\'s clock: a browser clock 322 days behind still reads 22 分, not 7747 時', async () => {
+    // lib/stable.js freezes the render browser's Date at 2026-01-01T12:00Z while the fixture station runs on the real clock.
+    const ahead = T0 + 322 * 24 * H + 18 * H;
+    stub({ '/station/mobile.json': json(model({ at: ahead, gates: [{ ...GATE, since: ahead - 4 * M, until: ahead + 22 * M }] })) });
+    mount();
+    const card = await inGates().findByRole('link', { name: /^打開「TODO 全表盤點」的對話/ });
+    expect(card.querySelector('.mg-left')!.textContent).toBe('22 分');
+    expect(card.getAttribute('aria-label')).toContain('還 22 分 可以從手機答');
   });
   it('with no station-data yet the session page says 讀取中… and links back', async () => {
     stub({ '/station/mobile.json': json(model()) });
@@ -633,6 +674,21 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     expect(within(sheet()).getByRole('link', { name: '到桌機 回顧 › 花費 看各帳號' }).getAttribute('href')).toBe('/?full=1' + hrefOf('review', undefined, 'spend'));
     fireEvent.click(within(sheet()).getByRole('button', { name: '關閉' }));
     expect(sheet()).toBeNull();
+  });
+  it('a populated account (the render fixture has none): gauge 38%, both windows used, left, reset and run-out in the sheet', async () => {
+    const at7 = T0 + 50 * H;
+    stub({ '/station/mobile.json': json(model()) });
+    page(withAcc1({ forecast: { ...ACC1.forecast, resets: at7 } }));
+    await inGates().findByText(Q);
+    expect([btn().textContent, btn().getAttribute('data-paint')]).toEqual(['38%', 'ok']);
+    fireEvent.click(btn());
+    const acc = within(sheet()).getByRole('region', { name: '帳號 1' });
+    const rows = [...acc.querySelectorAll('.mqs-win')].map((w) => [w.querySelector('.mqs-name')!.textContent, w.querySelector('.mqs-v')!.textContent, w.querySelector('.mqs-sub')!.textContent]);
+    expect(rows).toEqual([
+      ['5 小時', '用了 38%', '剩 62% · ' + resetWords(T0 + 2 * H, T0, false) + ' · 照現在速度' + outWords(T0 + 3 * H, T0)],
+      ['7 天', '用了 65%', '剩 35% · ' + resetWords(at7, T0, true) + ' · 照現在速度' + outWords(T0 + 30 * H, T0)],
+    ]);
+    expect([...acc.querySelectorAll('.m-meter-fill')].map((f) => (f as HTMLElement).style.inlineSize)).toEqual(['38%', '65%']);
   });
   it('over 95% the gauge turns over and carries an alert mark', async () => {
     const [a, b] = (STN as unknown as { quota: { accounts: object[] } }).quota.accounts;

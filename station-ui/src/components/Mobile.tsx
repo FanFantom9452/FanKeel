@@ -73,11 +73,14 @@ export function answersOf(qs: MQuestion[], picks: Record<number, string[]>, own:
 type St = 'gate' | 'run' | 'idle' | 'stuck';
 /** 卡住：離開中被停在某個指令，或 away 說它卡住了。 */
 export const stateOf = (r: MRow): St => (r.gate || r.state === 'gate' ? 'gate' : r.away?.stuck || r.away?.stopped ? 'stuck' : r.state === 'idle' ? 'idle' : 'run');
-/** #/done 是完成；#/s/<id> 與 #/s/<id>/gate（lib/render.js:299 印給手機的 gate 連結）都是那個 session 的頁；其餘（含舊的 #/ask、#/rc、#/quota、#/progress、#/pair/<碼>）都是現在。 */
-const SESSION_HASH = /^#\/s\/([^/]+)(?:\/gate)?$/;
+/** #/done 是完成；#/s/<id> 與 #/s/<id>/gate（lib/render.js:299 印給手機的 gate 連結）都是那個 session 的頁，後面可帶 ?m=<別台電腦>；其餘（含舊的 #/ask、#/rc、#/quota、#/progress、#/pair/<碼>、#/remote）都是現在。 */
+const SESSION_HASH = /^#\/s\/([^/?]+)(?:\/gate)?(?:\?m=([^/?&]+))?$/;
 export const tabOf = (hash: string): Tab => (hash === '#/done' ? 'done' : SESSION_HASH.test(hash) ? 'session' : 'home');
 export const sessionOf = (hash: string): string | null => { const m = SESSION_HASH.exec(hash); return m ? decodeURIComponent(m[1]) : null; };
-export const sessionHref = (id: string) => '#/s/' + encodeURIComponent(id);
+export const machineOf = (hash: string): string | null => { const m = SESSION_HASH.exec(hash); return m?.[2] ? decodeURIComponent(m[2]) : null; };
+export const sessionHref = (id: string, machine?: string) => '#/s/' + encodeURIComponent(id) + (machine ? '?m=' + encodeURIComponent(machine) : '');
+/** mobile.json 每一列都蓋了 machine，這台的也是（lib/mobile.js mobileModel 的 stamp）；只有別台的要帶進網址。 */
+const peerOf = (x: { machine?: string }, host: string | undefined) => (x.machine && x.machine !== host ? x.machine : undefined);
 const TABS: { key: 'home' | 'done'; label: string; href: string; Icon: typeof House }[] = [
   { key: 'home', label: '現在', href: '#/', Icon: House }, { key: 'done', label: '完成', href: '#/done', Icon: CircleCheck },
 ];
@@ -115,13 +118,13 @@ function ReadProblem({ poll }: { poll: Poll<MobileModel> }) {
     : <Problem why={'連不到電腦：' + host + ' 上次回應在 ' + hhmm(poll.at) + '。'} next={'電腦睡著了，或 station 關了；醒來後這頁會自己接上，卡片照 ' + hhmm(poll.at) + ' 的樣子留著。'} act="重新連到電腦" onRetry={poll.retry} />;
 }
 
-function GateCard({ g, now }: { g: MGate; now: number }) {
+function GateCard({ g, now, host }: { g: MGate; now: number; host: string | undefined }) {
   const left = leftOf(g.until, now);
   const n = g.questions.length;
   const said = g.questions[0]?.question ?? '這個關卡沒有問題可答';
   const when = left > 0 ? '還 ' + leftWords(left) + ' 可以從手機答' : '已交回終端，要在電腦上答';
   return (
-    <li><a className="sd-gate m-card mg-card" href={sessionHref(g.id)} data-action="open-session" data-gate={g.id}
+    <li><a className="sd-gate m-card mg-card" href={sessionHref(g.id, peerOf(g, host))} data-action="open-session" data-gate={g.id}
       aria-label={'打開「' + g.task + '」的對話：' + said + '（' + whereOf(g.route, g.stage) + (n > 1 ? '，' + n + ' 題' : '') + '，' + when + '）'}>
       <span className="mg-top"><StateIcon st="gate" /><span className="mg-task" dir="auto">{g.task}</span>
         <span className="mg-left">{left > 0 ? <Timer aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}<span className="tabular-nums">{left > 0 ? leftWords(left) : '交回終端'}</span></span></span>
@@ -136,6 +139,10 @@ const FIRST_CARDS = 3;
 function Gates({ poll, now }: { poll: Poll<MobileModel>; now: number }) {
   const [all, setAll] = useState(false);
   const gates = poll.data ? poll.data.gates : [];
+  // until is the station's clock, so the countdown runs on it: the station's at plus the time since that read
+  // (both on this browser's clock). A phone clock off by days (lib/stable.js freezes the render browser at
+  // 2026-01-01) would otherwise read 「7747 時」 for 22 minutes.
+  const there = poll.data && poll.at !== null ? poll.data.at + Math.max(0, now - poll.at) : now;
   const head = poll.loading ? <h2 id="mg-h" className="sr-only">等你：讀取中…</h2>
     : !poll.data ? <h2 id="mg-h" className="sr-only">等你</h2>
     : gates.length ? <h2 id="mg-h" className="mg-count">{gates.length} 個 session 在等你</h2>
@@ -145,7 +152,7 @@ function Gates({ poll, now }: { poll: Poll<MobileModel>; now: number }) {
       {head}
       <ReadProblem poll={poll} />
       {poll.loading && <><span className="m-sk m-sk-q" /><span className="m-sk m-sk-card" /></>}
-      {gates.length > 0 && <ul className="mg-list">{(all ? gates : gates.slice(0, FIRST_CARDS)).map((g) => <GateCard key={g.id} g={g} now={now} />)}</ul>}
+      {gates.length > 0 && <ul className="mg-list">{(all ? gates : gates.slice(0, FIRST_CARDS)).map((g) => <GateCard key={g.id} g={g} now={there} host={poll.data?.host} />)}</ul>}
       {gates.length > FIRST_CARDS && <Button variant="outline" className="m-btn m-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '再顯示 ' + (gates.length - FIRST_CARDS) + ' 張'}</Button>}
     </section>
   );
@@ -168,7 +175,7 @@ function Sessions({ poll, rows, now }: { poll: Poll<MobileModel>; rows: MRow[]; 
         const name = r.task || '未命名的任務';
         const ago = r.updated === null ? '' : '，' + dur(now - r.updated) + '前有動靜';
         const away = r.away ? '，' + awayWords(r.away) : '';
-        return <li key={r.id} className="msx-item" data-state={st}><a className="msx-row" href={sessionHref(r.id)} data-action="open-session" aria-label={name + '：' + STATE_WORD[st] + '，' + whereOf(r.route, r.stage) + ago + away + '。點開看對話'}>
+        return <li key={r.id} className="msx-item" data-state={st}><a className="msx-row" href={sessionHref(r.id, peerOf(r, poll.data?.host))} data-action="open-session" aria-label={name + '：' + STATE_WORD[st] + '，' + whereOf(r.route, r.stage) + ago + away + '。點開看對話'}>
           <StateIcon st={st} /><span className="msx-main"><span className="ms-name" dir="auto">{name}</span><Dots route={r.route} stage={r.stage} />{r.away && <span className="m-away-sum" dir="auto">{awayWords(r.away)}</span>}</span><ChevronRight className="ic-flip msx-go" aria-hidden="true" />
         </a></li>;
       })}</ul>}
@@ -422,7 +429,10 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
   const go = (h: string) => { window.location.hash = h; };
   // session 頁的資料由 MobileSession 自己讀；回到現在時 usePoll 還留著上一次的清單，不會閃讀取中。
   const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);
+  // #/remote is MobileSession's link here for a phone that cannot read another computer yet.
   const [remote, setRemote] = useState(false);
+  useEffect(() => { if (hash === '#/remote') setRemote(true); }, [hash]);
+  const closeRemote = () => { setRemote(false); if (window.location.hash === '#/remote') go('#/'); };
   const [quota, setQuota] = useState(false);
   const accounts = quotaLeft(data, now);
   // 網址帶的配對碼只在 mobile.json 回 401 時送一次（舊 /m，assets/station/mobile.js:2071），送過就丟；pairOk 讓「配對好了」留到離開現在為止。
@@ -455,7 +465,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
   if (tab === 'session' && sid) return (
     <div className="m-frame">
       <div data-block="m-phone" className="m-phone">
-        {data ? <MobileSession id={sid} data={data} back={() => go('#/')} /> : (
+        {data ? <MobileSession id={sid} machine={machineOf(hash) ?? undefined} data={data} back={() => go('#/')} /> : (
           <main className="m-main">
             <p className="sd-p text-muted-foreground" role="status">{load.error ? '讀不到這個 session：電腦連不上，或這支手機還沒配對。' : '讀取中…'}</p>
             <a className="sd-link" href="#/">回到現在</a>
@@ -487,7 +497,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
           {TABS.map(({ key, label, href, Icon }) => <a key={key} className="m-tab" href={href} data-action={'tab-' + key} aria-current={tab === key ? 'page' : undefined} aria-label={key === 'home' && waiting ? '現在：' + waiting + ' 個在等你' : undefined}>
             <Icon aria-hidden="true" />{label}{key === 'home' && waiting > 0 && <span className="m-tab-n" aria-hidden="true">{waiting}</span>}</a>)}
         </nav>
-        {remote && <RemoteSheet poll={list} onClose={() => setRemote(false)} onPaired={() => { list.retry(); reload(); }} />}
+        {remote && <RemoteSheet poll={list} onClose={closeRemote} onPaired={() => { list.retry(); reload(); }} />}
         {quota && <QuotaSheet rows={accounts} load={load} now={now} onClose={() => setQuota(false)} onRetry={reload} />}
       </div>
     </div>

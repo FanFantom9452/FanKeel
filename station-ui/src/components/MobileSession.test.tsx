@@ -218,11 +218,16 @@ describe('MobileSession', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('an attached session shows 接上遠端 pressed and disabled', async () => {
-    stub({ '/station/phone.json': json(view({ attached: true })) });
+  it('an attached session shows 接上遠端 pressed and aria-disabled: still focusable, so its state is read and its focus ring drawn; a press posts nothing', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ attached: true })), '/phone/attach': () => new Response('ok', { status: 200 }) });
     mount();
     const b = (await screen.findByRole('button', { name: '手機已接上這個 session' })) as HTMLButtonElement;
-    expect([b.getAttribute('aria-pressed'), b.disabled]).toEqual(['true', true]);
+    expect([b.getAttribute('aria-pressed'), b.getAttribute('aria-disabled'), b.disabled]).toEqual(['true', 'true', false]);
+    b.focus();
+    expect(document.activeElement).toBe(b);
+    fireEvent.click(b);
+    await act(async () => {});
+    expect(hits.some((h) => h.url === '/phone/attach')).toBe(false);
   });
 
   it('an attach that went through reads phone.json again at once', async () => {
@@ -519,6 +524,15 @@ describe('MobileSession gate pin, edges', () => {
     for (const a of ['remote', 'files', 'stop']) expect(bar.querySelector('[data-action="' + a + '"]')!.className.split(' ')).toContain('m-icon-btn');
   });
 
+  it('the icon row sits 8px under the chat log: the bar rule is 1px, so the row pads 8 (pt-2), not 4', async () => {
+    stub({ '/station/phone.json': json(view()) });
+    mount();
+    await screen.findByText('兩處一起改。');
+    const row = document.querySelector('[data-block="m-session-bar"] [data-action="remote"]')!.parentElement!;
+    expect(row.className.split(' ')).toContain('pt-2');
+    expect(row.className.split(' ')).not.toContain('pt-1');
+  });
+
   it('an answer still out when the session ends stays ended once it lands: its 收到了 does not read phone.json again', async () => {
     vi.useFakeTimers();
     let cur: () => Response = json(view({ gate: GATE }));
@@ -569,5 +583,80 @@ describe('MobileSession gate pin, edges', () => {
     await tick(4000);
     expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
     expect(phoneHits(hits)).toBe(1);
+  });
+});
+
+// A session on another computer (Mobile.tsx #/s/<id>?m=<machine>): scripts/station.js passes phone.json, /answer,
+// /phone/say and /phone/attach on through /station/peer/<machine>/ (lib/peers.js FORWARD), with that computer's token.
+describe('MobileSession on another computer', () => {
+  const P = '/station/peer/lab-pc';
+  const peer = () => render(<MobileSession id="s9" machine="lab-pc" data={DATA} back={() => {}} />);
+  const plain = (t: string, status: number) => () => new Response(t, { status });
+
+  it('reads, says, attaches and answers through /station/peer/<machine>/ without this station\'s nonce; stop, files and the /f/ report are not drawn', async () => {
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9', gate: GATE })), [P + '/phone/attach']: created, [P + '/answer']: created });
+    peer();
+    const go = await screen.findByRole('button', GO);
+    expect(hits[0].url).toBe(P + '/station/phone.json?id=s9');
+    expect(document.querySelector('[data-block="m-session-head"]')!.textContent).toContain('lab-pc');
+    const bar = document.querySelector('[data-block="m-session-bar"]')!;
+    expect([bar.querySelector('[data-action="stop"]'), bar.querySelector('[data-action="files"]'), screen.queryByRole('link', { name: '看完整報告' })]).toEqual([null, null, null]);
+    fireEvent.click(screen.getByRole('button', { name: '接上遠端：下一回合結束時改由手機接手' }));
+    await waitFor(() => expect(hits.some((h) => h.url === P + '/phone/attach')).toBe(true));
+    expect([bodyOf(hits, P + '/phone/attach').get('id'), bodyOf(hits, P + '/phone/attach').get('nonce')]).toEqual(['s9', null]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(go);
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    const b = bodyOf(hits, P + '/answer');
+    expect([b.get('id'), b.get('nonce')]).toEqual(['s9', '']);
+    expect(hits.filter((h) => !h.url.startsWith(P + '/'))).toEqual([]);
+  });
+
+  it('a line goes to the other computer\'s /phone/say', async () => {
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), [P + '/phone/say']: created });
+    peer();
+    await screen.findByText('兩處一起改。');
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await waitFor(() => expect(hits.some((h) => h.url === P + '/phone/say')).toBe(true));
+    const s = bodyOf(hits, P + '/phone/say');
+    expect([s.get('id'), s.get('text'), s.get('nonce')]).toEqual(['s9', '下一句', null]);
+  });
+
+  it('a phone this station has not paired (403) says so and links to 遠端與配對, never 已經結束', async () => {
+    stub({ [P + '/station/phone.json']: plain('only a paired phone reads another computer through this station', 403) });
+    peer();
+    const h = await screen.findByRole('heading', { level: 1 });
+    expect(h.textContent).toBe('這支手機還沒配對');
+    expect(document.querySelector('[data-block="m-session"]')!.textContent).toContain('lab-pc');
+    expect(screen.getByRole('link', { name: '到「遠端與配對」配對這支手機' }).getAttribute('href')).toBe('#/remote');
+    expect(screen.queryByText('這個 session 已經結束了')).toBeNull();
+  });
+
+  it('a computer this station is not paired with (404 no paired computer, or a refused token) says 這台電腦還沒和 <machine> 配對', async () => {
+    stub({ [P + '/station/phone.json']: plain('no paired computer named lab-pc', 404) });
+    const first = peer();
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('這台電腦還沒和 lab-pc 配對');
+    first.unmount();
+    stub({ [P + '/station/phone.json']: plain('lab-pc refused this station\'s token: pair it again from the 測站 sheet', 502) });
+    peer();
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('這台電腦還沒和 lab-pc 配對');
+  });
+
+  it('an offline computer (502 cannot reach) says that computer is unreachable, keeps reading, and is not called ended', async () => {
+    let up = false;
+    stub({ [P + '/station/phone.json']: () => (up ? json(view({ id: 's9' }))() : plain('cannot reach lab-pc: connect ETIMEDOUT', 502)()) });
+    peer();
+    const a = await screen.findByRole('alert');
+    expect(a.textContent).toContain('連不到 lab-pc');
+    expect(screen.queryByText('這個 session 已經結束了')).toBeNull();
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: '重新讀取對話' }));
+    expect(await screen.findByText('兩處一起改。')).toBeTruthy();
+  });
+
+  it('a peer session that really ended (its own 404) still reads 已經結束', async () => {
+    stub({ [P + '/station/phone.json']: plain('no such session on this station', 404) });
+    peer();
+    expect(await screen.findByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
   });
 });
