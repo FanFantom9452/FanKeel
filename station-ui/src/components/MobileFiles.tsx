@@ -1,19 +1,16 @@
 // station-ui/src/components/MobileFiles.tsx — /m 一個 session 改過的檔（mockup-D6.html m-files、m-file-view、m-file-blocked）：整頁清單 →
 // 全螢幕唯讀看檔（內容／改動、行號由 FileViewer 畫、下載）；看不了的檔（二進位、超過 2 MB）只給下載。手機只能看，沒有編輯。
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode, TouchEvent } from 'react';
+import type { ReactNode, Ref, TouchEvent } from 'react';
 import { ChevronLeft, Download, FileCode, FileDiff, FileImage, Files, Lock } from 'lucide-react';
 import { downloadHref, fetchRead, fetchTree } from '@/lib/files';
 import type { FileText, TreeEntry } from '@/lib/files';
 import { loadLazy } from '@/lib/lazy';
 
-type Entry = TreeEntry;
-type Read = FileText;
-export type Changed = { session: string; files: Entry[] | null; error: boolean; retry(): void };
+export type Changed = { session: string; files: TreeEntry[] | null; error: boolean; retry(): void };
 type Viewer = (p: { project: string; path: string; mode: 'content' | 'diff'; scope?: string; readOnly?: boolean }) => ReactNode;
-let editor: Promise<Viewer> | null = null;
-/** FileViewer 只從延後載入的 editor.js 拿（CodeMirror 不進 app.js）；載不到就清掉快取，下次重試。 */
-const viewerOf = () => (editor ??= loadLazy('editor').then((m) => (m as unknown as { FileViewer: Viewer }).FileViewer, (e: unknown) => { editor = null; throw e; }));
+/** FileViewer 只從延後載入的 editor.js 拿（CodeMirror 不進 app.js）；loadLazy 自己快取，載不到會忘掉、下次重試。 */
+const viewerOf = () => loadLazy('editor').then((m) => (m as unknown as { FileViewer: Viewer }).FileViewer);
 const EDGE = 24;
 const SWIPE = 80;
 const LOCKED = '只能看；要改，回電腦開 station 的「檔案」頁';
@@ -25,22 +22,23 @@ export const sizeWords = (n: number) => (n < 1024 ? n + ' B' : n < 1048576 ? Mat
 
 /** 這個 session 改過的檔（changes 模式、scope session:<id>）；資料夾不算檔數。project 是 station-data 的 pkey，空的就不讀。 */
 export function useChanged(project: string, session: string): Changed {
-  const [files, setFiles] = useState<Entry[] | null>(null);
-  const [error, setError] = useState(false);
+  // 結果記著是哪個 project/session 的：換了 session，舊清單在新的讀回來之前就不算數。
+  const key = project + '\n' + session;
+  const [got, setGot] = useState<{ key: string; files: TreeEntry[] | null; error: boolean } | null>(null);
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (!project) return undefined;
     let live = true;
-    setError(false);
+    setGot((g) => (g && !g.error ? g : null));
     // files.ts 不丟例外：失敗是 ok: false 的 Got（fetch.ts:3）。
     void fetchTree({ project, mode: 'changes', scope: 'session:' + session }).then((r) => {
       if (!live) return;
-      if (r.ok) setFiles(r.data.entries.filter((e) => e.kind === 'file'));
-      else setError(true);
+      setGot(r.ok ? { key, files: r.data.entries.filter((e) => e.kind === 'file'), error: false } : { key, files: null, error: true });
     });
     return () => { live = false; };
-  }, [project, session, round]);
-  return { session, files, error, retry: () => setRound((n) => n + 1) };
+  }, [project, session, key, round]);
+  const mine = got && got.key === key ? got : null;
+  return { session, files: mine ? mine.files : null, error: mine ? mine.error : false, retry: () => setRound((n) => n + 1) };
 }
 
 /** 從左邊緣（24px 內）往右滑 80px 以上、上下沒怎麼動：回上一層（mockup-D6「從左邊緣往右滑回」）。 */
@@ -57,10 +55,10 @@ export function useEdgeSwipe(back: () => void) {
   };
 }
 
-function Top({ label, title, sub, id, onBack }: { label: string; title: string; sub?: string; id?: string; onBack(): void }) {
+function Top({ label, title, sub, id, onBack, backRef }: { label: string; title: string; sub?: string; id?: string; onBack(): void; backRef?: Ref<HTMLButtonElement> }) {
   return (
     <header className="m-top pt-[max(0.5rem,env(safe-area-inset-top))]">
-      <button type="button" className="m-icon-btn min-h-11 min-w-11" data-action="back" aria-label={label} title={label} onClick={onBack}><ChevronLeft aria-hidden="true" /></button>
+      <button ref={backRef} type="button" className="m-icon-btn min-h-11 min-w-11" data-action="back" aria-label={label} title={label} onClick={onBack}><ChevronLeft aria-hidden="true" /></button>
       <div className="min-w-0 flex-1">
         <h1 id={id} className="truncate" dir="auto" title={title}>{title}</h1>
         {sub && <span className="block truncate text-xs text-muted-foreground" dir="auto" title={sub}>{sub}</span>}
@@ -73,30 +71,41 @@ function Problem({ why, act, onRetry }: { why: string; act: string; onRetry(): v
   return <div className="flex flex-col items-start gap-2 p-4" role="alert"><p className="font-medium">{why}</p><button type="button" className="m-btn min-h-11" data-action="retry" onClick={onRetry}>{act}</button></div>;
 }
 
+/** 讀檔失敗的原因：404、403 說是哪種，只有連不上（status 0）才是電腦沒回應。 */
+const readWhy = (status: number, why: string) =>
+  status === 0 ? '讀不到這個檔：電腦沒回應。'
+    : status === 404 ? '讀不到這個檔：電腦上找不到它，可能已經刪掉或改名。'
+      : status === 403 ? '讀不到這個檔：station 不讓這支手機讀（' + why + '）。'
+        : '讀不到這個檔：' + why + '。';
+
 const Locked = () => <span className="inline-flex size-11 items-center justify-center" title={LOCKED}><Lock aria-hidden="true" /><span className="sr-only">{LOCKED}</span></span>;
 
 /** 看一個檔：先讀 meta 判斷二進位／太大；看得了的交給 FileViewer（唯讀、改動只看這個 session），刪掉的檔直接看改動。 */
-export function FileView({ project, session, entry, onBack }: { project: string; session: string; entry: Entry; onBack(): void }) {
+export function FileView({ project, session, entry, onBack }: { project: string; session: string; entry: TreeEntry; onBack(): void }) {
   const { path } = entry;
-  const [meta, setMeta] = useState<Read | null>(null);
-  const [error, setError] = useState(false);
+  // 刪掉的檔在工作區不存在：/station/files/read 與下載都是 404，只有改動看得到。
+  const gone = entry.status === 'D';
+  const [meta, setMeta] = useState<FileText | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const [mode, setMode] = useState<'content' | 'diff'>(entry.status === 'D' ? 'diff' : 'content');
+  const [mode, setMode] = useState<'content' | 'diff'>(gone ? 'diff' : 'content');
   const [View, setView] = useState<Viewer | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => { back.current?.focus(); }, []);
   useEffect(() => {
     let live = true;
     setMeta(null);
-    setError(false);
-    void fetchRead({ project, path }).then((r) => { if (!live) return; if (r.ok) setMeta(r.data); else setError(true); });
-    viewerOf().then((V) => { if (live) setView(() => V); }, () => { if (live) setError(true); });
+    setError(null);
+    if (!gone) void fetchRead({ project, path }).then((r) => { if (!live) return; if (r.ok) setMeta(r.data); else setError(readWhy(r.status, r.why)); });
+    viewerOf().then((V) => { if (live) setView(() => V); }, () => { if (live) setError((w) => w ?? '看檔元件（editor.js）載不到，再試一次。'); });
     return () => { live = false; };
-  }, [project, path, round]);
+  }, [project, path, gone, round]);
   const swipe = useEdgeSwipe(onBack);
   const name = nameOf(path);
   const href = downloadHref(project, path);
   const frame = 'fixed inset-0 z-20 flex flex-col bg-background';
-  const top = <Top label="返回改過的檔" title={name} sub={dirOf(path)} onBack={onBack} />;
-  if (meta && entry.status !== 'D' && (meta.binary || meta.tooBig)) {
+  const top = <Top label="返回改過的檔" title={name} sub={dirOf(path)} onBack={onBack} backRef={back} />;
+  if (meta && (meta.binary || meta.tooBig)) {
     return (
       <section data-block="m-file-blocked" data-variant={meta.binary ? 'binary' : 'too-big'} className={frame} aria-labelledby="fb-h" {...swipe}>
         {top}
@@ -113,9 +122,9 @@ export function FileView({ project, session, entry, onBack }: { project: string;
     );
   }
   let body: ReactNode;
-  if (error) body = <Problem why="讀不到這個檔：電腦沒回應。" act="重新讀取" onRetry={() => setRound((n) => n + 1)} />;
-  else if (!meta || !View) body = <p className="p-4 text-muted-foreground" aria-busy="true">讀取中…</p>;
-  else if (meta.size === 0 && mode === 'content') body = <p className="p-4 text-muted-foreground">這個檔是空的</p>;
+  if (error) body = <Problem why={error} act="重新讀取" onRetry={() => setRound((n) => n + 1)} />;
+  else if (!View || (!gone && !meta)) body = <p className="p-4 text-muted-foreground" aria-busy="true">讀取中…</p>;
+  else if (meta && meta.size === 0 && mode === 'content') body = <p className="p-4 text-muted-foreground">這個檔是空的</p>;
   else body = <View project={project} path={path} mode={mode} scope={'session:' + session} readOnly />;
   const tool = 'inline-flex size-11 items-center justify-center rounded-md aria-pressed:bg-muted';
   return (
@@ -123,10 +132,10 @@ export function FileView({ project, session, entry, onBack }: { project: string;
       {top}
       <div className="min-h-0 flex-1 overflow-auto" tabIndex={0} aria-label="檔案內容，可捲動">{body}</div>
       <nav className={'flex items-center justify-around border-t pt-1 ' + SAFE} aria-label="看檔工具">
-        <button type="button" className={tool} data-action="mode-content" aria-pressed={mode === 'content'} aria-label="看內容" title="內容" onClick={() => setMode('content')}><FileCode aria-hidden="true" /></button>
+        <button type="button" className={tool} data-action="mode-content" aria-pressed={mode === 'content'} disabled={gone} aria-label={gone ? '看內容（檔已刪除）' : '看內容'} title="內容" onClick={() => setMode('content')}><FileCode aria-hidden="true" /></button>
         <button type="button" className={tool} data-action="mode-diff" aria-pressed={mode === 'diff'} aria-label="看改動" title="改動" onClick={() => setMode('diff')}><FileDiff aria-hidden="true" /></button>
         <Locked />
-        <a className={tool} href={href} download={name} data-action="download" aria-label={'下載 ' + name} title="下載"><Download aria-hidden="true" /></a>
+        {!gone && <a className={tool} href={href} download={name} data-action="download" aria-label={'下載 ' + name} title="下載"><Download aria-hidden="true" /></a>}
       </nav>
     </section>
   );
@@ -134,7 +143,10 @@ export function FileView({ project, session, entry, onBack }: { project: string;
 
 /** 改過的檔整頁：一列一個檔（檔名一行、資料夾灰字、+/−）；看檔蓋在上面，清單留著，回來停在原來的位置。 */
 export function MobileFiles({ changed, project, task, onBack }: { changed: Changed; project: string; task: string; onBack(): void }) {
-  const [open, setOpen] = useState<Entry | null>(null);
+  const [open, setOpen] = useState<TreeEntry | null>(null);
+  // 看檔時清單是 inert，焦點留在列上會掉到 body；關掉看檔（inert 拿掉之後）才還給那一列。
+  const row = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { if (!open) row.current?.focus(); }, [open]);
   const swipe = useEdgeSwipe(onBack);
   const list = changed.files;
   const add = (list ?? []).reduce((n, e) => n + (e.add ?? 0), 0);
@@ -151,10 +163,13 @@ export function MobileFiles({ changed, project, task, onBack }: { changed: Chang
           <p className="flex items-center gap-2 px-4 py-2 tabular-nums" data-count><Files className="size-4" aria-hidden="true" /><b>{list.length}</b><span className="sr-only"> 個檔</span><span className="text-[var(--sd-ok)]">+{add.toLocaleString()}</span><span className="text-[var(--sd-bad)]">−{del.toLocaleString()}</span></p>
           <ul className="flex flex-col gap-2">{list.map((e) => (
             <li key={e.path}>
-              <button type="button" className="m-row flex min-h-11 w-full items-center gap-3 text-start" data-action="open-file" aria-label={'打開 ' + e.path + (e.add === null ? '' : '：+' + e.add + ' −' + (e.del ?? 0))} onClick={() => setOpen(e)}>
+              <button type="button" className="m-row" data-action="open-file" aria-label={'打開 ' + e.path + (e.add === null ? '' : '：+' + e.add + ' −' + (e.del ?? 0))} onClick={(ev) => { row.current = ev.currentTarget; setOpen(e); }}>
+                {/* .m-row 是直排（Mobile.css 未分層，蓋過 Tailwind 的 flex-row）：圖示、檔名、+/− 要包進橫排的 .m-row-1。 */}
+                <span className="m-row-1">
                 {e.add === null ? <FileImage className="size-5 shrink-0" aria-hidden="true" /> : <FileCode className="size-5 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 flex-1"><span className="block truncate" dir="auto">{nameOf(e.path)}</span><span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]" dir="auto">{dirOf(e.path)}</span></span>
                 {e.add !== null && <span className="shrink-0 text-xs tabular-nums" aria-hidden="true"><span className="text-[var(--sd-ok)]">+{e.add}</span> <span className="text-[var(--sd-bad)]">−{e.del ?? 0}</span></span>}
+                </span>
               </button>
             </li>
           ))}</ul>
