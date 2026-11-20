@@ -300,7 +300,7 @@ function QuotaButton({ acc, load, has, onOpen }: { acc: Left | null; load: Load;
   if (load.error) return <button type="button" data-block="m-quota" className="mqb" data-state="error" data-paint="over" data-action="quota" aria-label="額度讀不到，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-alert"><CircleAlert aria-hidden="true" /></span></button>;
   const u5 = usedOf(acc?.left5 ?? null);
   const u7 = usedOf(acc?.left7 ?? null);
-  if (!acc || u5 === null) return <button type="button" data-block="m-quota" className="mqb" data-state="empty" data-action="quota" aria-label="額度：還沒有讀數，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-v">–</span></button>;
+  if (!acc || u5 === null) return <button type="button" data-block="m-quota" className="mqb" data-state="empty" data-action="quota" aria-label="額度：還沒有讀數，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-v">—%</span></button>;
   const p = paintOf(Math.max(u5, u7 ?? 0));
   return (
     <button type="button" data-block="m-quota" className="mqb" data-paint={p} data-action="quota" aria-label={'額度（' + acc.name + '）：5 小時用了 ' + u5 + '%，' + (u7 === null ? '7 天還沒有讀數' : '7 天用了 ' + u7 + '%') + '。點開看何時重置'} title="額度" onClick={onOpen}>

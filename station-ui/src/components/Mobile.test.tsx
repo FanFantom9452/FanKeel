@@ -712,7 +712,7 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     first.unmount();
     const second = page({ sessions: [] } as unknown as StationData);
     await inGates().findByText(Q);
-    expect([btn().getAttribute('data-state'), btn().textContent]).toEqual(['empty', '–']);
+    expect([btn().getAttribute('data-state'), btn().textContent]).toEqual(['empty', '—%']);
     fireEvent.click(btn());
     expect(sheet().textContent).toContain('還沒有讀數。');
     second.unmount();
@@ -723,6 +723,32 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     fireEvent.click(btn());
     fireEvent.click(within(sheet()).getByRole('button', { name: '重新讀取額度' }));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it("with no reading the gauge reads —% in the number's slot, not a lone dash beside the icon, and says 還沒有讀數", async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    page({ sessions: [] } as unknown as StationData);
+    await inGates().findByText(Q);
+    expect([btn().querySelector('svg') !== null, btn().querySelector('.mqb-v')!.textContent, btn().getAttribute('aria-label')]).toEqual([true, '—%', '額度：還沒有讀數，點開看原因']);
+  });
+  it('a sheet taller than 305x568 scrolls its body to the last line: header fixed, body flexes down to 0 and scrolls', () => {
+    expect(rule('.m-sheet')).toMatch(/max-block-size:\s*92dvh/);
+    const body = rule('.m-sheet-body');
+    expect(body).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(body).toMatch(/(?<![-\w])min-block-size:\s*0/);
+    expect(body).toMatch(/overflow-y:\s*auto/);
+  });
+  it("the sheet body's last line clears the home indicator (viewport-fit=cover)", () => {
+    expect(rule('.m-sheet-body')).toMatch(/padding-block-end:\s*max\(16px, env\(safe-area-inset-bottom\)\)/);
+  });
+  it('while a sheet is open the page behind is hidden from screen readers and takes no taps', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    page(STN);
+    await inGates().findByText(Q);
+    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
+    const phone = document.querySelector('[data-block="m-phone"]') as HTMLElement;
+    expect([phone.closest('[aria-hidden="true"]') !== null, document.body.style.pointerEvents]).toEqual([true, 'none']);
+    fireEvent.click(within(document.querySelector('[data-block="m-remote-sheet"]') as HTMLElement).getByRole('button', { name: '關閉' }));
+    expect(phone.closest('[aria-hidden="true"]')).toBeNull();
   });
   it('a session away from the desk carries one more line saying what happened while away', async () => {
     const away = { since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm-run-a-very-long-command-name-with-no-spaces-at-all' } };

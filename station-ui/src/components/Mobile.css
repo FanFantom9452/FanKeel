@@ -36,7 +36,7 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 .m-more { inline-size: 100%; min-block-size: 44px; } .m-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } .m-sheet-top, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .m-sheet { inline-size: 100%; max-inline-size: 412px; max-block-size: 92dvh; margin-inline: auto; border-radius: 10px 10px 0 0; }
 .m-sheet-head { gap: 8px; padding: 8px 16px 16px; border-block-end: 1px solid var(--border); }
-.m-sheet-body { flex: 1; min-block-size: 0; min-inline-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+.m-sheet-body { flex: 1; min-block-size: 0; min-inline-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; padding-block-end: max(16px, env(safe-area-inset-bottom)); }
 :root.dark :is(.m-phone, .m-sheet) { color-scheme: dark; }
 .m-own { min-block-size: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
 .m-field-err { margin: 0; display: flex; gap: 4px; font-size: 13px; color: var(--destructive); }
