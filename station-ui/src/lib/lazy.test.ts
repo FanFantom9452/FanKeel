@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BASE, fromScript, loadLazy, useLazy } from './lazy';
+import { BASE, fromScript, loadLazy, useLazy, type LazyName } from './lazy';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -52,14 +52,24 @@ describe('lazy', () => {
   });
 });
 
+// editor.tsx 與 review.tsx 都寫好了：沒有入口檔的情形要用一個 src/lazy/ 底下沒有檔案的名字。
+const ABSENT = 'absent' as LazyName;
+
 describe('loadLazy, useLazy', () => {
   it('under vitest an entry file that is not written yet rejects, and the next call tries again', async () => {
-    const a = loadLazy('editor');
+    const a = loadLazy(ABSENT);
     await expect(a).rejects.toBeInstanceOf(Error);
-    expect(loadLazy('editor')).not.toBe(a);
+    const b = loadLazy(ABSENT);
+    expect(b).not.toBe(a);
+    await expect(b).rejects.toBeInstanceOf(Error);
+  });
+  it('under vitest a written entry file loads its module, and the next call reuses it', async () => {
+    const a = loadLazy('review');
+    await expect(a).resolves.toEqual({ Review: expect.any(Function) });
+    expect(loadLazy('review')).toBe(a);
   });
   it('useLazy starts empty, then hands back the Error it could not load past', async () => {
-    const { result } = renderHook(() => useLazy('review'));
+    const { result } = renderHook(() => useLazy(ABSENT));
     expect(result.current).toEqual({ mod: null, error: null });
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
     expect(result.current.mod).toBeNull();
@@ -139,7 +149,8 @@ describe('lazyConfig', () => {
     const ro = c.build!.rollupOptions as { external: string[]; output: { globals: Record<string, string> } };
     expect(ro.external).toEqual(['react', 'react-dom', 'react/jsx-runtime']);
     expect(ro.output.globals).toEqual({ react: '__fkShared.React', 'react-dom': '__fkShared.ReactDOM', 'react/jsx-runtime': '__fkShared.jsx' });
-    expect(c.define).toEqual({ 'process.env.NODE_ENV': '"production"' });
+    // @lezer 讀 process.env.LOG：除了 NODE_ENV，process.env 本身也要換掉，延後 bundle 才是不碰 process 的 classic script。
+    expect(c.define).toEqual({ 'process.env.NODE_ENV': '"production"', 'process.env': '{}' });
   });
   it('an entry file not written yet is skipped', () => {
     const src = fs.mkdtempSync(path.join(os.tmpdir(), 'fk-lazy-'));

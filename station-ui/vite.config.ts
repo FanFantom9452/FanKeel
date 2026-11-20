@@ -28,7 +28,8 @@ export function lazyConfig(name: string, outDir = OUT): InlineConfig {
     logLevel: 'warn',
     plugins: [react()],
     resolve: { alias: { '@': SRC } },
-    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    // @lezer（editor.js）讀 `typeof process<'u'&&process.env&&…process.env.LOG`：只換 NODE_ENV 會留下 process.env。
+    define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'process.env': '{}' },
     publicDir: false,
     build: {
       outDir,

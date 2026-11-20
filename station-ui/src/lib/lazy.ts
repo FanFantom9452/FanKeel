@@ -35,16 +35,18 @@ function addCss(name: LazyName): void {
   document.head.appendChild(l);
 }
 
+// 入口檔不 export，模組掛在 window.__fkLazy 上：build 的 <script> 與 vitest 的 import 都從這裡拿。
+function hung(name: LazyName): Promise<LazyModule> {
+  const m = window.__fkLazy?.[name];
+  return m ? Promise.resolve(m) : Promise.reject(new Error(name + '.js 載完了，但沒有掛上 window.__fkLazy.' + name));
+}
+
 export function fromScript(name: LazyName): Promise<LazyModule> {
   addCss(name);
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = BASE + name + '.js';
-    s.onload = () => {
-      const m = window.__fkLazy?.[name];
-      if (m) resolve(m);
-      else reject(new Error(name + '.js 載完了，但沒有掛上 window.__fkLazy.' + name));
-    };
+    s.onload = () => resolve(hung(name));
     s.onerror = () => reject(new Error('讀不到 ' + BASE + name + '.js'));
     document.head.appendChild(s);
   });
@@ -54,7 +56,7 @@ export function loadLazy(name: LazyName): Promise<LazyModule> {
   let p = cache.get(name);
   if (!p) {
     const path = '../lazy/' + name + '.tsx';
-    p = import.meta.env.MODE === 'test' ? (import(/* @vite-ignore */ path) as Promise<LazyModule>) : fromScript(name);
+    p = import.meta.env.MODE === 'test' ? import(/* @vite-ignore */ path).then(() => hung(name)) : fromScript(name);
     // 載不到就忘掉，下次進這頁再試一次。
     p.catch(() => cache.delete(name));
     cache.set(name, p);

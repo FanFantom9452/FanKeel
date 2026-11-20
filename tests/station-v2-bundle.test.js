@@ -1,10 +1,11 @@
 'use strict';
-// station-v2 design §2: `npm --prefix station-ui run build` writes exactly three files into
-// assets/station-v2/; index.html loads app.js as a classic script by a relative path, so the same
-// file opens from file:// and from `serve`; app.js is an IIFE with no import/export, no
-// import.meta and no import(). The file:// tests open the page in a real browser.
-// 2026-11-18 station rework: the shell is five rows plus 設定, home/live merged into 現在, and old
-// hashes (#/home, #/live, #/list, #/p/<name>, #/weekly[/<date>]) land on the new pages.
+// station-v2 design §2: `npm --prefix station-ui run build` writes the bundle into assets/station-v2/;
+// index.html loads app.js as a classic script by a relative path, so the same file opens from file://
+// and from `serve`. 2026-11-19 station redesign (docs/90-agent/plans/2026-11-19-station-redesign-design.md
+// §1, §8): the folder also holds editor.js and review.js, loaded only by 檔案 and 回顧, plus
+// editor.css / review.css when those carry CSS — five to seven files; all three scripts are IIFEs with
+// no import/export, no import.meta and no import(). The shell is a top bar of four tabs (現在、工作、
+// 檔案、回顧) and a gear for 偏好, and every old hash lands on one of them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,6 +19,9 @@ const tmp = require('./tmp.js');
 const DIR = path.join(__dirname, '..', 'assets', 'station-v2');
 const read = (name) => fs.readFileSync(path.join(DIR, name), 'utf8');
 const NO_BROWSER = !findBrowser() && 'no Chromium-family browser (set FANKEEL_BROWSER)';
+const CORE = ['app.css', 'app.js', 'editor.js', 'index.html', 'review.js'];
+const LAZY_CSS = ['editor.css', 'review.css'];
+const SCRIPTS = ['app.js', 'editor.js', 'review.js'];
 
 // The DOM a headless Chromium holds after running the page from file:// (plus `hash`) for three virtual seconds.
 function domFromFile(hash = '') {
@@ -30,43 +34,67 @@ function domFromFile(hash = '') {
     return r.stdout;
 }
 
-// The distinct hrefs of the links the shell marks aria-current="page" (side nav, tab bar, header 設定).
-const markedHrefs = (dom) => [...new Set([...dom.matchAll(/<a\b[^>]*aria-current="page"[^>]*>/g)]
-    .map((m) => (m[0].match(/href="([^"]*)"/) || [])[1]))];
+// The distinct hrefs of the top-bar links (data-action="nav-<key>": the four tabs and the 偏好 gear)
+// marked aria-current="page". 回顧's own sub-tab links carry aria-current too and are not counted.
+const markedHrefs = (dom) => [...new Set([...dom.matchAll(/<a\b[^>]*>/g)].map((m) => m[0])
+    .filter((a) => a.includes('aria-current="page"') && a.includes('data-action="nav-'))
+    .map((a) => (a.match(/href="([^"]*)"/) || [])[1]))];
 
-test('assets/station-v2 holds exactly index.html, app.js and app.css', () => {
-    assert.deepEqual(fs.readdirSync(DIR).sort(), ['app.css', 'app.js', 'index.html']);
+test('assets/station-v2 holds the five bundle files, plus editor.css and review.css only', () => {
+    const got = fs.readdirSync(DIR).sort();
+    for (const n of CORE) assert.ok(got.includes(n), n + ' is not built');
+    assert.deepEqual(got.filter((n) => !CORE.includes(n) && !LAZY_CSS.includes(n)), [], 'the build wrote files the station does not serve');
+    assert.ok(got.length >= 5 && got.length <= 7, got.join(', '));
 });
 
-test('index.html loads app.css and app.js by relative path, app.js as a classic script', () => {
+test('index.html loads app.css and app.js by relative path, app.js as a classic script, and nothing else', () => {
     const html = read('index.html');
     assert.match(html, /<link rel="stylesheet" href="app\.css">/);
     assert.match(html, /<script src="app\.js"><\/script>/);
     assert.doesNotMatch(html, /type="module"/);
+    assert.deepEqual([...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]).sort(), ['app.css', 'app.js'], 'editor and review load on demand, not from index.html');
 });
 
-test('app.js is a classic script: no import/export, no import.meta, no import(), no process.env', () => {
-    const js = read('app.js');
-    assert.doesNotThrow(() => new vm.Script(js, { filename: 'app.js' }), 'app.js does not parse as a classic script');
-    assert.doesNotMatch(js, /import\.meta/);
-    assert.doesNotMatch(js, /\bimport\s*\(/);
-    assert.doesNotMatch(js, /process\.env/);
+for (const name of SCRIPTS) {
+    test(name + ' is a classic script: no import/export, no import.meta, no import(), no process.env', () => {
+        const js = read(name);
+        assert.doesNotThrow(() => new vm.Script(js, { filename: name }), name + ' does not parse as a classic script');
+        assert.doesNotMatch(js, /import\.meta/);
+        assert.doesNotMatch(js, /\bimport\s*\(/);
+        assert.doesNotMatch(js, /process\.env/);
+    });
+}
+
+test('editor.js and review.js take React from app.js and register themselves on window.__fkLazy', () => {
+    for (const name of ['editor.js', 'review.js']) {
+        const js = read(name);
+        assert.match(js, /__fkShared/, name + ' does not read React from window.__fkShared');
+        assert.match(js, /__fkLazy/, name + ' does not register on window.__fkLazy');
+    }
+    assert.match(read('app.js'), /__fkShared/, 'app.js does not hand React to the lazy bundles');
+});
+
+test('a lazy stylesheet, when built, is plain CSS with no Tailwind directive left in it', () => {
+    for (const name of LAZY_CSS) {
+        if (!fs.existsSync(path.join(DIR, name))) continue;
+        assert.doesNotMatch(read(name), /@apply|@tailwind/, name);
+    }
 });
 
 test('index.html opened from file:// runs app.js and React draws the page', { skip: NO_BROWSER }, () => {
     assert.match(domFromFile(), /data-v2-ready="1"/);
 });
 
-test('app.js carries every data-block and data-action the shell, 現在 and pages draw', () => {
+test('app.js carries every data-block and data-action the top bar, 現在 and the shared flows draw', () => {
     const js = read('app.js');
-    const SHELL = ['shell-header', 'shell-brand', 'hex6', 'side-nav', 'gate-drawer', 'cmdk-palette', 'toast', 'open-gate', 'send', 'undo'];
-    const NOW = ['now-page', 'now-kpi', 'now-card-blocked'];
-    const FLOWS = ['answer', 'compare', 'clear-stale', 'open-todo', 'open-doc', 'reply', 'pair'];
+    const SHELL = ['shell-header', 'project-switch', 'switch-project', 'top-tabs', 'nav-prefs', 'open-gate', 'open-palette', 'gate-drawer', 'cmdk-palette', 'send', 'undo', 'page-pending', 'lazy-loading', 'prefs-nav', 'theme', 'about', 'hex6'];
+    const NOW = ['now-page', 'now-gates', 'list-gates', 'now-runs', 'now-quota', 'now-landed', 'open-review'];
+    const FLOWS = ['answer', 'clear-stale', 'pair'];
     for (const b of [...SHELL, ...NOW, ...FLOWS]) {
         assert.match(js, new RegExp('["\'`]' + b + '["\'`]'), b);
     }
-    // Home and List are gone: their blocks must not ship any more.
-    for (const b of ['home', 'home-waiting']) {
+    // The side rail, the footer and the old home went with the redesign: their blocks must not ship any more.
+    for (const b of ['home', 'home-waiting', 'side-nav', 'shell-footer']) {
         assert.doesNotMatch(js, new RegExp('data-block["\'`]?\\s*[:=]\\s*["\'`]' + b + '["\'`]'), b + ' still ships');
     }
 });
@@ -81,22 +109,24 @@ test('NOTICE.md names the v2 bundle and every package built into it', () => {
     for (const n of shipped) assert.ok(notice.includes('`' + n + '`'), n + ' is bundled but not in NOTICE.md');
 });
 
-test('index.html opened from file:// draws the shell with the hexagon brand and says the station cannot be read', { skip: NO_BROWSER }, () => {
+test('index.html opened from file:// draws the four-tab top bar and says the station cannot be read', { skip: NO_BROWSER }, () => {
     const dom = domFromFile();
     assert.match(dom, /data-block="shell-header"/);
-    assert.match(dom, /data-block="shell-brand"[\s\S]*?data-glyph="hex6"/);
-    assert.match(dom, /data-block="now-card-blocked"[\s\S]*data-state="error"/);
+    const tabs = [...dom.matchAll(/<a\b[^>]*data-action="nav-(now|work|files|review)"[^>]*>/g)].map((m) => m[1]);
+    assert.deepEqual(tabs, ['now', 'work', 'files', 'review']);
+    assert.match(dom, /data-block="shell-header"[\s\S]*?role="alert"/);
 });
 
-// [hash opened, href of the one page the shell marks]
+// [hash opened, href of the one top-bar link the shell marks] — spec §1 and D's parseRoute.
 const HOPS = [
-    ['', '#/'], ['#/home', '#/'], ['#/live', '#/'],
-    ['#/list', '#/sessions'], ['#/p/fankeel', '#/projects'],
-    ['#/weekly', '#/docs'], ['#/weekly/2026-11-14', '#/docs'],
-    ['#/settings', '#/settings'],
+    ['', '#/'], ['#/live', '#/'],
+    ['#/work', '#/work'], ['#/s/1f5af144', '#/work'], ['#/sessions', '#/work'], ['#/projects', '#/work'],
+    ['#/files', '#/files'], ['#/docs', '#/files'],
+    ['#/review', '#/review'], ['#/spend', '#/review'], ['#/weekly/2026-11-14', '#/review'],
+    ['#/settings', '#/prefs'],
 ];
 
-test('old hashes land on the new pages: the built shell marks exactly that page', { skip: NO_BROWSER }, () => {
+test('old and new hashes land on the four-page shell: the built top bar marks exactly that page', { skip: NO_BROWSER, timeout: 600000 }, () => {
     for (const [hash, want] of HOPS) {
         const marked = markedHrefs(domFromFile(hash));
         assert.deepEqual(marked, [want], (hash || '(none)') + ' marks ' + JSON.stringify(marked));

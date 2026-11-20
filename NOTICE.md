@@ -65,7 +65,7 @@ https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE
 
 ## CodeMirror 6
 
-The file viewer (`assets/station-v2/editor.js`, from `station-ui/src/lazy/editor.tsx`) bundles @codemirror/state 6.7.6, view 6.43.15, language 6.13.1, commands 6.11.1, lang-javascript 6.2.5, lang-markdown 6.5.2, lang-json 6.0.2 and lang-css 6.3.1, with their @lezer/*, style-mod, w3c-keyname and crelt dependencies; all MIT. Licence, as shipped in `@codemirror/view/LICENSE` (fetched 2026-11-20):
+The file viewer (`assets/station-v2/editor.js`, from `station-ui/src/lazy/editor.tsx`) bundles `@codemirror/state` 6.7.6, `@codemirror/view` 6.43.15, `@codemirror/language` 6.13.1, `@codemirror/commands` 6.11.1, `@codemirror/lang-javascript` 6.2.5, `@codemirror/lang-markdown` 6.5.2, `@codemirror/lang-json` 6.0.2 and `@codemirror/lang-css` 6.3.1, with their @lezer/*, style-mod, w3c-keyname and crelt dependencies; all MIT. Licence, as shipped in `@codemirror/view/LICENSE` (fetched 2026-11-20):
 
     MIT License
 
