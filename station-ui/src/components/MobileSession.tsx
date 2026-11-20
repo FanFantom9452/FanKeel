@@ -267,7 +267,10 @@ function SessionPage({ id, machine, data, back }: Props) {
       <div data-block="m-session" data-state="refused" className="flex h-dvh flex-col">
         <header data-block="m-session-head" data-state="empty" className="m-top"><Back onBack={back} />
           <div className="min-w-0 flex-1"><h1>{'連 ' + machine + ' 被拒絕'}</h1></div></header>
-        <p className="p-4 [overflow-wrap:anywhere]">{'這個 session 在 ' + machine + ' 上。這台電腦代為連過去時被擋下了，讀不到對話；可以到 ' + machine + ' 的桌機上看。'}</p>
+        <div className="flex flex-col items-start gap-2 p-4">
+          <p className="[overflow-wrap:anywhere]">{'這個 session 在 ' + machine + ' 上。連過去時 ' + machine + ' 沒有接受，讀不到對話；確認它開著、已配對，再試一次，或到 ' + machine + ' 的桌機上看。'}</p>
+          <button type="button" className="m-btn" data-action="retry" onClick={phone.retry}>再試一次</button>
+        </div>
       </div>
     );
   }

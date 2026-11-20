@@ -667,6 +667,20 @@ describe('MobileSession on another computer', () => {
     expect(screen.queryByText('這個 session 已經結束了')).toBeNull();
   });
 
+  it('a refused page is not a dead end: 再試一次 reads again and opens the chat once the other computer accepts', async () => {
+    let up = false;
+    const hits = stub({ [P + '/station/phone.json']: () => (up ? json(view({ id: 's9' }))() : plain('only a paired phone reads another computer through this station', 403)()) });
+    peer();
+    await screen.findByRole('heading', { level: 1, name: '連 lab-pc 被拒絕' });
+    expect(document.querySelector('[data-block="m-session"]')!.textContent).not.toContain('代為');
+    const reads = () => hits.filter((h) => h.url.startsWith(P + '/station/phone.json')).length;
+    expect(reads()).toBe(1);
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: '再試一次' }));
+    expect(await screen.findByText('兩處一起改。')).toBeTruthy();
+    expect(reads()).toBe(2);
+  });
+
   it('a photo from another computer\'s session goes through its /station/peer/<machine>/ prefix; this station\'s goes straight', async () => {
     stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), '/station/phone.json': json(view()) });
     const first = peer();
