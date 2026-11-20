@@ -50,6 +50,12 @@ export function changedLines(a: string, b: string): number {
 export const sizeText = (b: number): string => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB');
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
+// CodeMirror 的 base theme 只有淺色（行號欄 #f5f5f5、游標黑）：深色頁上是一條白欄。改吃頁面的 token，深淺都跟著 html.dark。
+const pageTheme = EditorView.theme({
+  '.cm-gutters': { backgroundColor: 'var(--card)', color: 'var(--muted-foreground)', borderColor: 'var(--border)' },
+  '.cm-content': { caretColor: 'var(--foreground)' },
+});
+
 /** CodeMirror 6：語法依副檔名；diff 的 marks 給行號與每行底色。 */
 export const cmEditor: MakeEditor = async (o) => {
   const ext = o.path.split('.').pop()?.toLowerCase() ?? '';
@@ -61,7 +67,7 @@ export const cmEditor: MakeEditor = async (o) => {
     state: EditorState.create({
       doc: o.doc,
       extensions: [
-        lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
+        pageTheme, lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         syntax, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorView.editable.of(o.editable), EditorState.readOnly.of(!o.editable),

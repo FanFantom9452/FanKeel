@@ -17,10 +17,16 @@ test('the repo render.json parses', () => {
 test('a station v2 change reaches the station pages, in its source and in its build', () => {
     const src = pagesReached([path.join(root, 'station-ui', 'src', 'App.tsx')], root);
     assert.ok(!src.refusal, src.refusal);
-    assert.ok(src.pages.includes('home'), src.pages.join(', '));
+    assert.ok(src.pages.includes('now'), src.pages.join(', '));
     const built = pagesReached([path.join(root, 'assets', 'station-v2', 'app.js')], root);
     assert.ok(!built.refusal, built.refusal);
-    for (const name of ['home', 'v2-home', 'm-home']) assert.ok(built.pages.includes(name), name + ' is not in ' + built.pages.join(', '));
+    for (const name of ['now', 'work-gate', 'files', 'review', 'm-home']) assert.ok(built.pages.includes(name), name + ' is not in ' + built.pages.join(', '));
+    // The lazy bundles sit in the same folder, so a rebuilt editor.js reshoots 檔案.
+    const lazy = pagesReached([path.join(root, 'assets', 'station-v2', 'editor.js')], root);
+    assert.ok(lazy.pages.includes('files'), lazy.pages.join(', '));
+    // work-dispatch and work-trail wait on blocks Session.tsx draws (index 共用介面).
+    const session = pagesReached([path.join(root, 'station-ui', 'src', 'components', 'Session.tsx')], root);
+    for (const name of ['work-dispatch', 'work-trail']) assert.ok(session.pages.includes(name), name + ' is not in ' + session.pages.join(', '));
 });
 
 // The old vanilla page went when station v2 took `/` (docs/03-decisions/2026-11-17-station-react-cutover.md).

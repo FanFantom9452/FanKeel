@@ -25,25 +25,33 @@ describe('lazy', () => {
     expect(BASE).toBe('/station-v2/');
   });
   it('a lazy bundle is one script tag and one stylesheet, and once it hangs its module on window.__fkLazy the promise has it', async () => {
-    const p = fromScript('editor');
-    const s = document.head.querySelector('script[src$="editor.js"]') as HTMLScriptElement;
-    expect(s.src).toMatch(/\/station-v2\/editor\.js$/);
-    const l = document.head.querySelector('link[data-lazy="editor"]') as HTMLLinkElement;
-    expect([l.rel, l.getAttribute('href')]).toEqual(['stylesheet', '/station-v2/editor.css']);
-    window.__fkLazy = { editor: { FileViewer: 1 } };
-    s.dispatchEvent(new Event('load'));
-    await expect(p).resolves.toEqual({ FileViewer: 1 });
-  });
-  it('a bundle with no css of its own drops the stylesheet that failed, and a second load adds no second one', async () => {
     const p = fromScript('review');
-    const l = document.head.querySelector('link[data-lazy="review"]')!;
-    l.dispatchEvent(new Event('error'));
+    const s = document.head.querySelector('script[src$="review.js"]') as HTMLScriptElement;
+    expect(s.src).toMatch(/\/station-v2\/review\.js$/);
+    const l = document.head.querySelector('link[data-lazy="review"]') as HTMLLinkElement;
+    expect([l.rel, l.getAttribute('href')]).toEqual(['stylesheet', '/station-v2/review.css']);
+    window.__fkLazy = { review: { Review: 1 } };
+    s.dispatchEvent(new Event('load'));
+    await expect(p).resolves.toEqual({ Review: 1 });
+  });
+  // The files page asked for /station-v2/editor.css and got a 404 on every open: editor.js has no css.
+  it('a stylesheet is asked for only where the shipped bundle has one', () => {
+    const dir = path.resolve(__dirname, '..', '..', '..', 'assets', 'station-v2');
+    for (const name of LAZY) {
+      fromScript(name);
+      const asked = document.head.querySelector('link[data-lazy="' + name + '"]')?.getAttribute('href') ?? null;
+      expect(asked, name).toBe(fs.existsSync(path.join(dir, name + '.css')) ? '/station-v2/' + name + '.css' : null);
+    }
+  });
+  it('a stylesheet that fails is dropped, and a second load adds no second one', async () => {
+    const p = fromScript('review');
+    document.head.querySelector('link[data-lazy="review"]')!.dispatchEvent(new Event('error'));
     expect(document.head.querySelector('link[data-lazy="review"]')).toBeNull();
-    fromScript('editor');
-    fromScript('editor');
-    expect(document.head.querySelectorAll('link[data-lazy="editor"]')).toHaveLength(1);
     document.head.querySelector('script[src$="review.js"]')!.dispatchEvent(new Event('load'));
     await expect(p).rejects.toThrow('window.__fkLazy.review');
+    fromScript('review');
+    fromScript('review');
+    expect(document.head.querySelectorAll('link[data-lazy="review"]')).toHaveLength(1);
   });
   it('a script that cannot be fetched says which file', async () => {
     const p = fromScript('review');

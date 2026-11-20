@@ -242,6 +242,21 @@ describe('FileViewer', () => {
     await waitFor(() => expect(container.querySelector('.cm-content')?.textContent).toBe('const x = 1;'));
     expect(container.querySelector('.cm-lineNumbers')).not.toBeNull();
   });
+  // CodeMirror's base theme is light-only (#f5f5f5 gutter): on the dark page the line numbers sat in a white strip.
+  it('the real editor paints its gutter and caret from the page tokens, not a fixed light colour', async () => {
+    Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+    read({ text: 'x' });
+    const { container } = render(<FileViewer project="pk" path="a.js" mode="content" readOnly />);
+    await waitFor(() => expect(container.querySelector('.cm-gutters')).not.toBeNull());
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n')
+      + [...(document.adoptedStyleSheets ?? [])].flatMap((s) => [...s.cssRules].map((r) => r.cssText)).join('\n');
+    const rule = (sel: string) => css.match(new RegExp('\\s' + sel.replace('.', '\\.') + '\\s*\\{[^}]*var\\(--[^}]*\\}'))?.[0] ?? '';
+    expect(rule('.cm-gutters')).toMatch(/background-color:\s*var\(--card\)/);
+    expect(rule('.cm-gutters')).toMatch(/color:\s*var\(--muted-foreground\)/);
+    expect(rule('.cm-gutters')).toMatch(/border-color:\s*var\(--border\)/);
+    expect(rule('.cm-content')).toMatch(/caret-color:\s*var\(--foreground\)/);
+  });
 });
 describe('editor.js entry and fv styles', () => {
   it('the lazy entry hangs FileViewer on window.__fkLazy.editor, on its last line', async () => {
