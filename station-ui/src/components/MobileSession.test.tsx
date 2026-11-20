@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StationData } from '@/lib/route';
-import { MobileSession, itemsOf, posOf, sayWhy, toolSum } from './MobileSession';
+import { HOLD_MS } from '@/lib/answer.js';
+import { MobileSession, itemsOf, leftSecs, posOf, sayWhy, toolSum } from './MobileSession';
 import type { Line } from './MobileSession';
 
 vi.mock('@/components/MobileMedia', () => ({
@@ -246,5 +247,64 @@ describe('MobileSession', () => {
     fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
     await waitFor(() => expect(hits.some((h) => h.url === '/phone/say')).toBe(true));
     expect([bodyOf(hits, '/phone/say').get('root'), bodyOf(hits, '/phone/say').get('id')]).toEqual([ROOT2, 's2']);
+  });
+});
+
+const Q = 'Design -> Plan | fankeel : 照這份設計進 plan？';
+const GATE = { questions: [{ header: 'Design -> Plan', question: Q, options: [{ label: '再改設計' }, { label: 'Go to Plan (Recommended)' }] }], since: T0 - 60e3, until: T0 + 98e3 };
+const posted = (hits: { url: string }[]) => hits.some((h) => h.url === '/answer');
+
+describe('MobileSession gate pin', () => {
+  it('seconds left', () => {
+    expect([leftSecs(T0 + 98_400, T0), leftSecs(T0 - 5, T0)]).toEqual([98, 0]);
+  });
+
+  it('a tapped option is held five seconds, then posted to /answer', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': () => new Response('', { status: 201 }) });
+    render(<MobileSession id="s1" data={DATA} back={() => {}} />);
+    const go = await screen.findByRole('button', { name: 'Go to Plan' });
+    expect(document.querySelector('[data-block="m-gate-pin"]')!.textContent).toContain(Q);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(go);
+    expect(screen.getByRole('status').textContent).toContain('秒內可以復原');
+    expect(posted(hits)).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    const b = bodyOf(hits, '/answer');
+    expect(JSON.parse(b.get('answers')!)).toEqual({ [Q]: 'Go to Plan (Recommended)' });
+    expect([b.get('id'), b.get('root'), b.get('nonce')]).toEqual(['s1', 'F:\\ymlab\\fankeel', 'n1']);
+  });
+
+  it('復原答案 inside the hold cancels the post and brings the options back', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': () => new Response('', { status: 201 }) });
+    render(<MobileSession id="s1" data={DATA} back={() => {}} />);
+    const go = await screen.findByRole('button', { name: 'Go to Plan' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(go);
+    fireEvent.click(screen.getByRole('button', { name: '復原答案' }));
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    expect(posted(hits)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Go to Plan' })).toBeTruthy();
+  });
+
+  it('on a one-question gate the composer sends its words as the answer, not as a line', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': () => new Response('', { status: 201 }) });
+    render(<MobileSession id="s1" data={DATA} back={() => {}} />);
+    await screen.findByRole('button', { name: 'Go to Plan' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    expect(JSON.parse(bodyOf(hits, '/answer').get('answers')!)).toEqual({ [Q]: '下一句' });
+    expect(hits.some((h) => h.url === '/phone/say')).toBe(false);
+  });
+
+  it('a refused answer reopens the options with the reason', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': () => new Response('gone', { status: 409 }) });
+    render(<MobileSession id="s1" data={DATA} back={() => {}} />);
+    const go = await screen.findByRole('button', { name: 'Go to Plan' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(go);
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    expect(screen.getByRole('alert').textContent).toContain('沒送到');
+    expect(screen.getByRole('button', { name: 'Go to Plan' })).toBeTruthy();
   });
 });

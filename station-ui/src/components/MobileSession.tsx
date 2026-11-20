@@ -1,5 +1,5 @@
 // station-ui/src/components/MobileSession.tsx — /m 的 session 頁（mockup.html screen-session）：頂部返回、任務、route 點點；中間對話
-// （/station/phone.json 每 2 秒）；底下一排圖示：接上遠端、改過的檔（角上檔數）、停止（按兩次）；說一句話用 MobileMedia 的 Composer（含麥克風）。
+// （/station/phone.json 每 2 秒）；gate 開著時釘在底部（screen-session-gate）；底下一排圖示：接上遠端、改過的檔（角上檔數）、停止（按兩次）；說一句話用 MobileMedia 的 Composer（含麥克風）。
 // 「改過的檔」整頁換成 MobileFiles。不 import Mobile.tsx：它 import 這裡。
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, CirclePause, CircleStop, Files, Moon, Play, Smartphone, Wrench } from 'lucide-react';
@@ -7,6 +7,7 @@ import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm } from '@/lib/fetch';
+import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
 import type { StationData } from '@/lib/route';
 
@@ -71,6 +72,48 @@ function usePhone(id: string) {
   return { ...got, retry: () => setRound((n) => n + 1) };
 }
 
+type Held = { short: string; at: number; phase: 'held' | 'sent'; cancel(): boolean };
+export const leftSecs = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
+/** 答案在按鈕與「已送出」上的短字：太長的切到 20 個字（照碼點切，不把 emoji 切半）。 */
+const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 ? cs.slice(0, 20).join('') + '…' : text; };
+
+/** gate 釘在底部（mockup.html screen-session-gate）：單題點選項就送（5 秒內可復原）；多題每題選一個再送；過期的交回終端。 */
+function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; now: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
+  const [picks, setPicks] = useState<Record<number, string>>({});
+  const box = 'max-h-[50dvh] overflow-auto border-b p-3';
+  if (held) {
+    const secs = Math.ceil((held.at + HOLD_MS - Math.max(now, held.at)) / 1000);
+    const can = held.phase === 'held' && secs > 0;
+    return (
+      <div data-block="m-gate-pin" data-state="sent" className={box}>
+        <p role="status" dir="auto">已送出「{held.short}」{can ? <> · <span className="tabular-nums">{secs}</span> 秒內可以復原</> : held.phase === 'sent' ? ' · session 收到了' : ' · 來不及復原，答案已經在送了'}</p>
+        {can && <div className="mt-2"><button type="button" className="m-btn" data-action="undo" onClick={onUndo}>復原答案</button></div>}
+      </div>
+    );
+  }
+  if (leftSecs(gate.until, now) <= 0) return <div data-block="m-gate-pin" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
+  const qs = gate.questions;
+  const one = qs.length === 1;
+  const all = qs.every((_, i) => picks[i]);
+  return (
+    <div data-block="m-gate-pin" className={box}>
+      {qs.map((q, qi) => (
+        <fieldset key={q.question} className="mb-2 min-w-0">
+          <legend dir="auto" className="mb-1 font-medium [overflow-wrap:anywhere]">{q.question}</legend>
+          {/* gap-2: adjacent 44px targets need 8px between them (Now.css:106 audit). */}
+          <div className="flex flex-col gap-2">{optionsOf(q).map((o) => (
+            <button key={o.label} type="button" className="m-btn" dir="auto" data-action={one ? 'send' : 'pick'} aria-pressed={one ? undefined : picks[qi] === o.label}
+              onClick={() => (one ? onAnswer({ [q.question]: o.label }, o.short) : setPicks((p) => ({ ...p, [qi]: o.label })))}>{o.short}</button>
+          ))}</div>
+        </fieldset>
+      ))}
+      {qs.length > 1 && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={() => onAnswer(Object.fromEntries(qs.map((q, i) => [q.question, picks[i]])), qs.length + ' 個答案')}>{all ? '送出 ' + qs.length + ' 個答案' : '每一題都要有答案'}</button>}
+      {error && <p className="m-field-err" role="alert">{error}</p>}
+      <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>
+    </div>
+  );
+}
+
 function Back({ onBack }: { onBack(): void }) {
   return <button type="button" className="m-icon-btn" data-action="back" aria-label="回到現在" title="回到現在" onClick={onBack}><ChevronLeft aria-hidden="true" /></button>;
 }
@@ -90,6 +133,17 @@ function SessionPage({ id, data, back }: Props) {
   const [files, setFiles] = useState(false);
   const [armed, setArmed] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
+  const [gateErr, setGateErr] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const gateOn = Boolean(v?.gate);
+  useEffect(() => {
+    if (!gateOn && !held) return undefined;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [gateOn, Boolean(held)]);
+  // 同一個 session 的下一個 gate（since 變了）重新開始；送出後 gate 消失時也收掉。
+  useEffect(() => { setHeld((h) => (h && h.phase === 'sent' ? null : h)); setGateErr(null); }, [v?.gate?.since]);
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
@@ -110,6 +164,20 @@ function SessionPage({ id, data, back }: Props) {
     if (!r.ok) setSaid(sayWhy(r.status, r.why));
     return r.ok;
   };
+  const answer = (answers: Record<string, string>, short: string) => {
+    setGateErr(null);
+    sendHeld({ gate: { id, root }, answers, short, nonce: data?.nonce }, {
+      fetchImpl: (u: string, i: RequestInit) => fetch(u, i),
+      setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
+      clearTimeout: (t: number) => window.clearTimeout(t),
+      notify(kind: string, d: { cancel?: () => boolean; why?: string; next?: string }) {
+        if (kind === 'held') setHeld({ short, at: Date.now(), phase: 'held', cancel: d.cancel ?? (() => false) });
+        else if (kind === 'sent') { setHeld((h) => (h ? { ...h, phase: 'sent' } : h)); phone.retry(); }
+        else { setHeld(null); setGateErr('沒送到：' + d.why + '。' + d.next); }
+      },
+    });
+  };
+  const undo = () => { if (held?.cancel()) setHeld(null); };
   const attach = async () => {
     setSaid(null);
     const r = await postForm('/phone/attach', { root, id, ...nonce });
@@ -160,6 +228,7 @@ function SessionPage({ id, data, back }: Props) {
       </ol>
       {/* The bar draws the one rule above it; the Composer's own border-t would be a second one. */}
       <div data-block="m-session-bar" data-state={armed ? 'armed' : said ? 'error' : undefined} className="border-t [&>form]:border-t-0">
+        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} error={gateErr} onAnswer={answer} onUndo={undo} />}
         {/* gap-2, not the plan's gap-1: adjacent 44px targets need 8px between them (Now.css:106 audit). */}
         <div className="flex items-center gap-2 px-2 pt-1">
           <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v || v.attached} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
@@ -172,7 +241,9 @@ function SessionPage({ id, data, back }: Props) {
         </div>
         {said && <p className="m-field-err px-3 pt-2" role="alert">{said}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
-        <Composer key={id} sessionId={id} root={root} nonce={data?.nonce} onSend={say} />
+        {v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, now) > 0
+          ? <Composer key={id + ':gate'} sessionId={id} root={root} nonce={data?.nonce} onSend={(text) => { answer({ [v.gate!.questions[0].question]: text }, shortOf(text)); }} />
+          : <Composer key={id} sessionId={id} root={root} nonce={data?.nonce} onSend={say} />}
       </div>
     </div>
   );
