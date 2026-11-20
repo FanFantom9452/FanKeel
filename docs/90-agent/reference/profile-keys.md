@@ -70,9 +70,9 @@ source_of_truth: lib/profile.js
 | `preanswer.rules` | `hooks/guard.js:193`、`hooks/resume.js:104` | 預答硬停的 allow 與 stop | 一致 |
 | `schema.snapshot` | `lib/gatereport.js:377`、`lib/schema-redline.js:99` | verify gate 列出改到的表與欄 | 一致 |
 | `schema.migrations` | `lib/schema-redline.js:115` | 紅線標「落後」 | 一致 |
-| `ui.panels` | `lib/profile.js:923`、`station-ui/src/lib/layout.ts:71` | 監控站各面板放在哪一邊 | 一致：`machineUi` 讀、`flush` 寫 |
-| `ui.files.mode` | `lib/profile.js:924`、`station-ui/src/components/Files.tsx:109` | 檔案頁左側先列什麼 | 一致：檔案頁經 `machineUi` 讀，切換時寫回 |
-| `ui.landing` | `lib/profile.js:925` | 網址沒指定頁時先到哪一頁 | 一致：站頁的 layout 解析它，但沒有元件用 `landing`，仍然沒有讀者，只有機器層存值 |
+| `ui.panels` | `lib/profile.js:925`、`station-ui/src/lib/layout.ts:71` | 監控站各面板放在哪一邊 | 一致：`machineUi` 讀、`flush` 寫 |
+| `ui.files.mode` | `lib/profile.js:926`、`station-ui/src/components/Files.tsx:109` | 檔案頁左側先列什麼 | 一致：檔案頁經 `machineUi` 讀，切換時寫回 |
+| `ui.landing` | `lib/profile.js:927` | 網址沒指定頁時先到哪一頁 | 一致：站頁的 layout 解析它，但沒有元件用 `landing`，仍然沒有讀者，只有機器層存值 |
 
 ## 2026-11-18：`stage.agents` 退回 survey、build、verify
 
