@@ -242,6 +242,22 @@ describe('FileViewer', () => {
     await waitFor(() => expect(container.querySelector('.cm-content')?.textContent).toBe('const x = 1;'));
     expect(container.querySelector('.cm-lineNumbers')).not.toBeNull();
   });
+  // CodeMirror joins lines with \n unless told otherwise: saving a CRLF file untouched rewrote every line ending.
+  it('the real editor saves a CRLF file untouched as the same CRLF bytes, and an LF file as LF', async () => {
+    Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+    vi.mocked(files.writeFile).mockResolvedValue({ ok: true, data: { ok: true, savedAt: Date.now() } });
+    for (const text of ['a\r\nb\r\n\r\nc\r\n', 'a\nb\n']) {
+      read({ text });
+      const { container, unmount } = render(<FileViewer project="pk" path="a.txt" mode="content" nonce="n0" />);
+      await waitFor(() => expect(container.querySelector('[data-action="edit"]')).not.toBeNull());
+      fireEvent.click(container.querySelector('[data-action="edit"]')!);
+      await waitFor(() => expect(container.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('true'));
+      await act(async () => { fireEvent.keyDown(container.querySelector('.cm-content')!, { key: 's', ctrlKey: true }); });
+      expect(vi.mocked(files.writeFile).mock.lastCall?.[0].text).toBe(text);
+      unmount();
+    }
+  });
   // CodeMirror's base theme is light-only (#f5f5f5 gutter): on the dark page the line numbers sat in a white strip.
   it('the real editor paints its gutter and caret from the page tokens, not a fixed light colour', async () => {
     Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;

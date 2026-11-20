@@ -1075,6 +1075,19 @@ test('writeAtomic replaces the file whole and leaves no temp file beside it', ()
   assert.deepEqual(fs.readdirSync(dir), ['x.json']);
 });
 
+// The station's file save writes through this into the user's project: a
+// `<file>.<pid>.tmp` left there by a failed rename lands in their git status.
+test('writeAtomic removes its temp file when the rename fails, and throws the rename error', (t) => {
+  const dir = tmp('fankeel-atomic-');
+  const file = path.join(dir, 'x.json');
+  fs.writeFileSync(file, 'old');
+  const err = Object.assign(new Error('simulated failure'), { code: 'EACCES' });
+  t.mock.method(fs, 'renameSync', () => { throw err; });
+  assert.throws(() => registry.writeAtomic(file, 'new\n'), (e) => e === err);
+  assert.deepEqual(fs.readdirSync(dir), ['x.json']);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'old');
+});
+
 // scripts/station.js's TODO write relies on the directory being there already,
 // so creating it is each caller's call, not this function's.
 test('writeAtomic does not create the directory', () => {

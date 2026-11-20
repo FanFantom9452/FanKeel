@@ -70,6 +70,8 @@ export const cmEditor: MakeEditor = async (o) => {
         pageTheme, lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         syntax, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+        // 不設時 CodeMirror 存回一律用 \n：沒改的 CRLF 檔存檔也會整檔換行改掉。
+        EditorState.lineSeparator.of(o.doc.includes('\r\n') ? '\r\n' : '\n'),
         EditorView.editable.of(o.editable), EditorState.readOnly.of(!o.editable),
         EditorView.updateListener.of((u) => { if (u.docChanged) o.onChange(); }),
         marks ? EditorView.decorations.of((ev) => Decoration.set(marks.flatMap((m, i) => (m.cls && i < ev.state.doc.lines ? [Decoration.line({ class: 'fv-' + m.cls }).range(ev.state.doc.line(i + 1).from)] : [])))) : [],
@@ -80,7 +82,8 @@ export const cmEditor: MakeEditor = async (o) => {
     const pos = view.state.doc.line(Math.min(Math.max(o.line, 1), view.state.doc.lines)).from;
     view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
   }
-  return { text: () => view.state.doc.toString(), destroy: () => view.destroy() };
+  // doc.toString() 永遠用 \n 接行；sliceDoc() 才照 lineSeparator。
+  return { text: () => view.state.sliceDoc(), destroy: () => view.destroy() };
 };
 
 // changed：這個檔在不在 scope 的改動清單裡；呼叫端不知道就不給，diff 沒有段落時才不會說錯有沒有改。

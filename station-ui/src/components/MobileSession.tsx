@@ -95,7 +95,7 @@ export const leftSecs = (until: number, now: number) => Math.max(0, Math.floor((
 const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 ? cs.slice(0, 20).join('') + '…' : text; };
 const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
-/** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選用「, 」接，同 Mobile.tsx answersOf）；過期的交回終端。 */
+/** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選的幾個選項用「, 」接成一個答案）；過期的交回終端。 */
 function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; local: boolean; now: number; there: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
   const [picks, setPicks] = useState<Record<number, string[]>>({});
   const box = 'max-h-[50dvh] overflow-auto border-b p-3';

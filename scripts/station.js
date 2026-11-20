@@ -669,7 +669,26 @@ async function serve(opts) {
         // every form but a file save fits in. A route that passes `max` gets the body whole or
         // none of it: past `max` it answers the save's refusal, because a kept prefix posted to
         // /station/files/write once overwrote a file with its first 64 KB and answered ok.
+        // On loopback the nonce alone is no proof of this page: /station/station-data.js hands it
+        // to any website that loads it as a <script>, and a no-cors form then carries it. The
+        // browser's own word on where a post came from is refused when it names another origin;
+        // a client that sends neither header (curl, node) is no browser page. The tailnet has its
+        // own Origin check above.
+        const foreign = () => {
+            if (kind !== 'loopback') return false;
+            if (req.headers['sec-fetch-site'] === 'cross-site') return true;
+            if (req.headers.origin === undefined) return false;
+            try {
+                return new URL(req.headers.origin).host !== String(req.headers.host || '').toLowerCase();
+            } catch (e) {
+                return true;
+            }
+        };
         const formOf = async (max) => {
+            if (foreign()) {
+                fail(403, 'cross-site post refused: open the page this server printed and try again');
+                return null;
+            }
             const raw = await readBody(req, max === undefined ? undefined : { max: max + 1 });
             if (max !== undefined && raw.length > max) {
                 send(200, 'application/json; charset=utf-8', JSON.stringify({ ok: false, reason: 'refused' }), noStore);

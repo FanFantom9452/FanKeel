@@ -1,7 +1,8 @@
 'use strict';
 // design §3 / F3: an account nobody named reads `週<wd> <hm> 重置的帳號`. accountsOf itself is checked by
 // station-ui/src/lib/spend.test.ts (vitest); this checks the source dropped the old name and that the
-// committed bundle assets/station-v2/app.js — what the station actually serves — was rebuilt after it.
+// committed bundle the station serves it from was rebuilt after it. Since the redesign the Spend page is
+// the 回顧 page's spend tab (Review.tsx → SpendTab), which src/lazy/review.tsx puts in review.js, not app.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,7 +19,7 @@ test('spend.ts names an unnamed account by the weekday and time it resets', () =
 });
 
 test('the committed station bundle carries the new name, not the old one', () => {
-    const js = read('assets/station-v2/app.js');
+    const js = read('assets/station-v2/review.js');
     assert.match(js, /\.hm\} 重置的帳號`/, 'rebuild with: npm --prefix station-ui run build');
-    assert.doesNotMatch(js, /\.hm\+` 帳號`/, 'app.js still names an account `HH:MM 帳號`; rebuild it');
+    assert.doesNotMatch(js, /\.hm\+` 帳號`/, 'review.js still names an account `HH:MM 帳號`; rebuild it');
 });

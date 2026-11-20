@@ -171,6 +171,24 @@ test('write: needs the nonce, saves, and warns on a live session claim until for
     assert.deepEqual(JSON.parse((await req('POST', url, { nonce, project: pkey, path: '../x', text: 'y' })).text), { ok: false, reason: 'refused' });
 }));
 
+// /station/station-data.js hands the nonce to any page that loads it as a <script>, so a
+// cross-site no-cors form could carry a good nonce and overwrite a file.
+test('write: a cross-site post with the right nonce is refused; same-origin and header-less still save', () => served(async ({ s, f, pkey, nonce }) => {
+    const url = s.url + 'station/files/write';
+    const own = new URL(s.url);
+    const file = path.join(f.dir, 'src', 'b.js');
+    const post = (text, headers) => req('POST', url, { nonce, project: pkey, path: 'src/b.js', text }, headers);
+    assert.equal((await post('x1\n', { 'sec-fetch-site': 'cross-site' })).status, 403);
+    assert.equal((await post('x2\n', { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await post('x3\n', { origin: 'null' })).status, 403, 'a sandboxed or file:// page');
+    assert.equal((await post('x4\n', { origin: 'http://' + own.hostname + ':1' })).status, 403, 'another port is another origin');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'bee\n', 'a refused post wrote nothing');
+    assert.equal(JSON.parse((await post('ok1\n', { origin: own.origin, 'sec-fetch-site': 'same-origin' })).text).ok, true);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'ok1\n');
+    assert.equal(JSON.parse((await post('ok2\n')).text).ok, true);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'ok2\n');
+}));
+
 test('write: a save that throws is refused with a 200, and the server keeps answering', () => served(async ({ s, f, pkey, nonce }) => {
     // lib/registry.js writeAtomic writes `<file>.<pid>.tmp` first; a folder there makes that write
     // throw, as a file an editor holds open does on Windows. serve runs in this process.

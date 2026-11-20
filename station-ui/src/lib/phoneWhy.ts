@@ -1,5 +1,5 @@
 // station-ui/src/lib/phoneWhy.ts — /phone/say 與 /station/stop 用英文回的原因，換成發生什麼、為什麼、下一步。
-// 從 Mobile.tsx 搬來（SAY、sayRefusal、stopWhy）；Mobile.tsx 只是轉出 sayRefusal、stopWhy，改這裡就好。
+// Mobile.tsx、MobileSession.tsx、Session.tsx 都從這裡 import sayRefusal、stopWhy，改這裡就好。
 const SAY: Record<string, string> = {
   'the message is empty': '訊息是空的，所以沒送出。打幾個字再送。',
   'the phone has not attached this session': '這支手機還沒接手這個 session，所以沒送出。按上面的「接上這個 session」（有的話）；沒有這個鈕的 session 要先在電腦上交出來。',
