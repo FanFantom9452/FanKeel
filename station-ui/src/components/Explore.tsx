@@ -21,7 +21,7 @@ const CHARTS: [Chart, string, typeof ChartColumn][] = [['bar', '長條', ChartCo
 const CMPS: [Cmp, string][] = [['none', '不比'], ['prev', '前一期'], ['ab', 'A 對 B']];
 // 44px 不加 pointer-coarse:：render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），coarse 從不中。相鄰的鈕隔 gap-2（8px）。
 const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] min-h-11';
-const OPT = 'min-h-11 min-w-11 px-3text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
+const OPT = 'min-h-11 min-w-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
 const C1 = 'var(--sp-1, #2a78d6)', C0 = 'var(--sp-0, #999)';
 // content-center, not inline-flex: a flex box drops truncate's ellipsis.
 const NAME = 'min-w-0 flex-1 truncate min-h-11 content-center';

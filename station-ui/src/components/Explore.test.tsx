@@ -101,6 +101,10 @@ describe('Explore', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);
     for (const b of container.querySelectorAll('[aria-label="拆開看"] button')) expect(b.getAttribute('class')!.split(/\s+/), b.textContent!).toContain('min-w-11');
   });
+  it('every option chip carries px-3 and text-[13px] as separate class tokens', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    for (const b of container.querySelectorAll('[aria-label="拆開看"] button, [aria-label="任務"] button, [aria-label="比較"] button, [data-action="set-metric"], [data-action="load-report"]')) for (const t of ['px-3', 'text-[13px]']) expect([...b.classList], b.textContent!).toContain(t);
+  });
   it('a hundred versions on a 900px chart label the x axis 40px or more apart, the first and the last drawn', () => {
     const many: ReviewData = { ...DATA, tasks: Array.from({ length: 100 }, (_, i) => task('t' + i, '0.' + (100 + i) + '.0', 5 + i, 1 + (i % 20))) };
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, x: 0, y: 0, width: 900, height: 300, right: 900, bottom: 300, toJSON() {} } as DOMRect);

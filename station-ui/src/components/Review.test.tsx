@@ -33,6 +33,19 @@ const stub = (body: () => Response) => { const f = vi.fn(async () => body()); vi
 const ok = (j: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(j) }) as unknown as Response;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+// jsdom lays nothing out: give the sub-tab row its box and its last tab's end, in content coordinates, at a scroll offset.
+const tabs = (nav: HTMLElement, scrollWidth: number, clientWidth: number, end: number, scrollLeft: number) => {
+  Object.defineProperties(nav, { scrollWidth: { configurable: true, value: scrollWidth }, clientWidth: { configurable: true, value: clientWidth }, clientLeft: { configurable: true, value: 0 }, scrollLeft: { configurable: true, value: scrollLeft } });
+  const rect = (left: number, right: number) => () => ({ left, right, x: left, y: 0, top: 0, bottom: 44, width: right - left, height: 44, toJSON() {} }) as DOMRect;
+  nav.getBoundingClientRect = rect(0, clientWidth);
+  (nav.lastElementChild as HTMLElement).getBoundingClientRect = rect(end - scrollLeft - 80, end - scrollLeft);
+};
+// jsdom has no ResizeObserver: a stub whose callbacks the test fires.
+const installRO = () => {
+  const cbs: (() => void)[] = [];
+  vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { cbs.push(cb); } observe() {} disconnect() {} });
+  return () => { for (const cb of cbs) cb(); };
+};
 
 describe('篩選與指標', () => {
   it('the lazy entry hangs Review on window.__fkLazy', async () => {
@@ -476,11 +489,35 @@ describe('render 審查 h-fix1：軸字、分頁列、總覽大圖', () => {
     stub(() => ok(DATA));
     render(<Review {...props('overview')} />);
     const nav = document.querySelector('.rv-tabs') as HTMLElement;
-    const at = (left: number) => { Object.defineProperties(nav, { scrollWidth: { configurable: true, value: 600 }, clientWidth: { configurable: true, value: 380 }, scrollLeft: { configurable: true, value: left } }); fireEvent.scroll(nav); };
     expect(nav.getAttribute('data-more')).toBe(null);
-    at(0);
+    // 600px of content in a 380px row: the 32px chevron sits after the last tab, so the tabs end at 568.
+    tabs(nav, 600, 380, 568, 0);
+    fireEvent.scroll(nav);
     expect(nav.getAttribute('data-more')).toBe('');
-    at(220);
+    tabs(nav, 600, 380, 568, 220);
+    fireEvent.scroll(nav);
+    expect(nav.getAttribute('data-more')).toBe(null);
+  });
+  it('a sub-tab row whose tabs just fit shows no chevron, though the chevron itself makes it scroll', () => {
+    const fire = installRO();
+    stub(() => ok(DATA));
+    render(<Review {...props('overview')} />);
+    const nav = document.querySelector('.rv-tabs') as HTMLElement;
+    tabs(nav, 412, 380, 380, 0);
+    act(() => fire());
+    expect(nav.getAttribute('data-more')).toBe(null);
+  });
+  it('the sub-tab row re-measures when it is resized, without a scroll', () => {
+    const fire = installRO();
+    stub(() => ok(DATA));
+    render(<Review {...props('overview')} />);
+    const nav = document.querySelector('.rv-tabs') as HTMLElement;
+    expect(nav.getAttribute('data-more')).toBe(null);
+    tabs(nav, 600, 380, 568, 0);
+    act(() => fire());
+    expect(nav.getAttribute('data-more')).toBe('');
+    tabs(nav, 600, 700, 568, 0);
+    act(() => fire());
     expect(nav.getAttribute('data-more')).toBe(null);
   });
 });

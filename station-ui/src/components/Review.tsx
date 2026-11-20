@@ -180,7 +180,8 @@ function useReview() {
 
 const COV = '依 agent 類型的花費只在 transcript 還在時拆得出來；其餘任務只剩每站的合計。';
 
-const hasMore = (el: HTMLElement) => el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+// 量最後一個分頁的右緣，不用 scrollWidth：窄螢幕的 › 本身是 32px 的 flex 項，分頁剛好放得下時它也會讓列捲動，› 就在什麼都沒藏時出現。
+const hasMore = (el: HTMLElement) => { const t = el.lastElementChild; return !!t && t.getBoundingClientRect().right > el.getBoundingClientRect().left + el.clientLeft + el.clientWidth + 1; };
 
 function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: ReviewData | null; go(h: string): void }) {
   const [open, setOpen] = useState<'ver' | 'cal' | null>(null);
