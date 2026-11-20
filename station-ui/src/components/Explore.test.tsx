@@ -113,13 +113,54 @@ describe('Explore', () => {
       const keys = rows(container).map((r) => r[0]);
       const svg = container.querySelector('[data-block="q-chart"] svg[role="group"]')!;
       const px = 900 / Number(svg.getAttribute('viewBox')!.split(' ')[2]);
-      const labels = [...svg.querySelectorAll('text[text-anchor="middle"]')];
+      const labels = [...svg.querySelectorAll('text[y="224"]')];
       const xs = labels.map((t) => Number(t.getAttribute('x')) * px);
       expect(labels.length).toBeGreaterThan(1);
       expect(labels.length).toBeLessThan(keys.length);
       expect(labels[0].textContent).toBe(keys[0]);
       expect(labels.at(-1)!.textContent).toBe(keys.at(-1));
       expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThanOrEqual(40);
+    } finally { spy.mockRestore(); }
+  });
+  it('a hundred versions at 1280: no x label runs past either edge of the plot, the last one ends at the right edge', () => {
+    const many: ReviewData = { ...DATA, tasks: Array.from({ length: 100 }, (_, i) => task('t' + i, '0.' + (100 + i) + '.0', 5 + i, 1 + (i % 20))) };
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, x: 0, y: 0, width: 936, height: 300, right: 936, bottom: 300, toJSON() {} } as DOMRect);
+    try {
+      const { container } = render(<Explore data={many} range={RANGE} />);
+      const svg = container.querySelector('[data-block="q-chart"] svg[role="group"]')!;
+      const W = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+      const labels = [...svg.querySelectorAll('text[y="224"]')];
+      // 12px 字：ASCII 一字約 7 個 viewBox 單位，跟 Plot 估 wide 的算法一樣。
+      const span = (t: Element) => { const x = Number(t.getAttribute('x')), w = t.textContent!.length * 7, a = t.getAttribute('text-anchor');
+        return a === 'end' ? [x - w, x] : a === 'start' ? [x, x + w] : [x - w / 2, x + w / 2]; };
+      for (const t of labels) { const [l, r] = span(t); expect(l, t.textContent!).toBeGreaterThanOrEqual(0); expect(r, t.textContent!).toBeLessThanOrEqual(W); }
+      expect(labels.at(-1)!.getAttribute('text-anchor')).toBe('end');
+    } finally { spy.mockRestore(); }
+  });
+  it('a long first category starts at the left edge instead of running off it', () => {
+    const tiers: ReviewData = { ...DATA, tasks: Array.from({ length: 40 }, (_, i) => ({ ...task('t' + i, '0.245.0', 50 - i, 1), tier: i ? 'c' + i : 'architectural-cross-cutting-refactor' })) };
+    const { container } = render(<Explore data={tiers} range={RANGE} />);
+    fireEvent.click(container.querySelector('[aria-label="拆開看"] [data-v="tier"]')!);
+    const first = container.querySelector('[data-block="q-chart"] svg[role="group"] text[y="224"]')!;
+    expect(first.textContent).toBe('architectural-cross-cutting-refactor');
+    expect([first.getAttribute('text-anchor'), first.getAttribute('x')]).toEqual(['start', '0']);
+  });
+  it('at 412 the open drawer cannot widen the chart: a long task name truncates instead of sizing the shared grid column', () => {
+    // jsdom 不排版：338px 是 412 減掉兩邊 padding 的圖寬；量不到真的寬，就鎖住撐寬的原因——單欄 grid 的 auto 欄取每個子項的 min-content，
+    // 抽屜裡 truncate（nowrap）的任務名 min-content 是整行字寬，子項沒有 min-w-0 時欄就被撐到 600px 以上，w-full 的圖跟著變寬。
+    const long = { ...task('TODO 全表盤點 + station 版面重新設計（從手機 /m 開始）之後再補的一長串說明文字', '0.245.0', 9, 4), tier: 'architectural-cross-cutting-refactor' };
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, x: 0, y: 0, width: 338, height: 300, right: 338, bottom: 300, toJSON() {} } as DOMRect);
+    try {
+      const { container } = render(<Explore data={{ ...DATA, tasks: [...DATA.tasks, long] }} range={RANGE} />);
+      fireEvent.click(container.querySelector('[data-action="set-metric"][data-v="gateWaitMs"]')!);
+      fireEvent.click(container.querySelector('[aria-label="拆開看"] [data-v="tier"]')!);
+      fireEvent.click(container.querySelector('rect[data-g="architectural-cross-cutting-refactor"]')!);
+      const svg = container.querySelector('[data-block="q-chart"] svg[role="group"]')!;
+      expect(svg.getBoundingClientRect().width).toBeLessThanOrEqual(338);
+      expect(svg.getAttribute('width')).toBeNull();
+      const grid = container.querySelector('[data-block="q-chart"]')!.parentElement!;
+      expect(grid.querySelector(':scope > [data-block="q-drill"]')).not.toBeNull();
+      for (const c of grid.children) expect([...c.classList], c.getAttribute('data-block')!).toContain('min-w-0');
     } finally { spy.mockRestore(); }
   });
   it('the grey 前一期 bar lets a tap through to the hit area under it', () => {

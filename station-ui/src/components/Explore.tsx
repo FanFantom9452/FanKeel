@@ -40,6 +40,12 @@ function Pill<T extends string>({ label, items, value, onPick, off }: { label: s
   return <div role="group" aria-label={label} className="inline-flex flex-wrap gap-2 rounded-md border p-1">{items.map(([k, t]) => <button key={k} type="button" data-v={k} aria-pressed={k === value} disabled={off?.(k)} className={OPT} onClick={() => onPick(k)}>{t}</button>)}</div>;
 }
 
+// 頭尾的組置中標會跑出 viewBox 被裁掉（1280 一百個版本時最後的 0.111 只剩一半）：會出界就改靠邊對齊。
+function XLabel({ x, w, y, max, children }: { x: number; w: number; y: number; max: number; children: string }) {
+  const [at, anchor] = x + w / 2 > max ? [max, 'end' as const] : x - w / 2 < 0 ? [0, 'start' as const] : [x, 'middle' as const];
+  return <text x={at} y={y} textAnchor={anchor} fontSize={12} fill="var(--muted-foreground)">{children}</text>;
+}
+
 function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<string, number | null> | null; m: ReviewMetric; chart: Chart; onPick(k: string): void }) {
   const W = 720, H = 240, L = 64, T = 16, B = 40, ih = H - T - B, band = (W - L) / Math.max(rows.length, 1);
   const max = Math.max(0, ...rows.map((g) => g.value ?? 0), ...[...(prev?.values() ?? [])].map((v) => v ?? 0)) || 1;
@@ -55,7 +61,7 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const wide = Math.max(0, ...rows.map((g) => [...g.key].reduce((s, c) => s + (c.charCodeAt(0) > 255 ? 12 : 7), 0)));
+  const len = (k: string) => [...k].reduce((s, c) => s + (c.charCodeAt(0) > 255 ? 12 : 7), 0), wide = Math.max(0, ...rows.map((g) => len(g.key)));
   const step = Math.ceil(Math.max((40 * W) / px, wide + 8) / band), last = rows.length - 1;
   const shown = (i: number) => i === last || (i % step === 0 && last - i >= step);
   return (
@@ -71,7 +77,7 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
             <rect aria-hidden="true" data-coarse-hit x={L + band * i} y={T} width={band} height={ih} fill="transparent" className="hidden pointer-coarse:inline" onClick={() => onPick(g.key)} />
             {chart === 'bar' && was !== null && <rect x={cx(i) - w} y={y(was)} width={w - 2} height={T + ih - y(was)} fill={C0} pointerEvents="none"><title>前一期 {fmt(m, was)}</title></rect>}
             {chart === 'bar' ? <rect {...hit} x={was !== null ? cx(i) : cx(i) - w / 2} y={y(v)} width={w} height={T + ih - y(v)} fill={C1} /> : <circle {...hit} cx={cx(i)} cy={y(v)} r={6} fill={C1} />}
-            {shown(i) && <text x={cx(i)} y={H - 16} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{g.key}</text>}
+            {shown(i) && <XLabel x={cx(i)} w={len(g.key)} y={H - 16} max={W}>{g.key}</XLabel>}
           </g>
         );
       })}
@@ -94,8 +100,9 @@ function Results({ rows, prev, m, onPick }: { rows: Group[]; prev: Map<string, n
 function Drawer({ g, m, picked, onTick, onClose }: { g: Group; m: ReviewMetric; picked: ReviewTask[]; onTick(t: ReviewTask): void; onClose(): void }) {
   const list = [...g.tasks].sort((a, b) => (valueOf(b, m.key) ?? 0) - (valueOf(a, m.key) ?? 0));
   return (
-    <aside data-block="q-drill" aria-label="背後的任務" className="flex flex-col gap-2 border-s ps-4">
-      <div className="flex items-center gap-2"><h3 className="flex-1 text-sm font-semibold" dir="auto">{g.key} · {g.n} 件</h3><Button variant="ghost" size="icon" className="size-11" aria-label="關掉" data-action="close-drill" onClick={onClose}><X aria-hidden="true" /></Button></div>
+    // min-w-0：在 412 抽屜跟圖疊成一欄 grid，沒有它 nowrap 任務名的整行字寬會撐寬整欄，w-full 的圖跟著跑出畫面。
+    <aside data-block="q-drill" aria-label="背後的任務" className="flex min-w-0 flex-col gap-2 border-s ps-4">
+      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 break-words text-sm font-semibold" dir="auto">{g.key} · {g.n} 件</h3><Button variant="ghost" size="icon" className="size-11" aria-label="關掉" data-action="close-drill" onClick={onClose}><X aria-hidden="true" /></Button></div>
       <p className="text-xs text-muted-foreground">勾 2–3 件逐站並排</p>
       <ol className="flex flex-col gap-2">{list.map((t) => { const on = picked.includes(t); return (
         <li key={t.task + t.started} className="flex min-h-11 items-center gap-2 border-b text-[13px]">
