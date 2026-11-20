@@ -5,9 +5,17 @@ import { HOLD_MS } from '@/lib/answer.js';
 import { MobileSession, itemsOf, leftSecs, posOf, sayWhy, toolSum } from './MobileSession';
 import type { Line } from './MobileSession';
 
-vi.mock('@/components/MobileMedia', () => ({
-  Composer: (p: { sessionId: string; onSend(text: string): unknown }) => <form data-block="m-detail-att" data-session={p.sessionId}><button type="button" onClick={() => void p.onSend('下一句')}>送出下一句</button></form>,
-}));
+// mounts counts Composer instances (a remount drops a draft); results keeps what each onSend returned.
+const media = vi.hoisted(() => ({ mounts: 0, results: [] as unknown[] }));
+vi.mock('@/components/MobileMedia', async () => {
+  const { useState } = await import('react');
+  return {
+    Composer: (p: { sessionId: string; onSend(text: string): unknown }) => {
+      const [n] = useState(() => ++media.mounts);
+      return <form data-block="m-detail-att" data-session={p.sessionId} data-mount={n}><button type="button" onClick={() => { media.results.push(p.onSend('下一句')); }}>送出下一句</button></form>;
+    },
+  };
+});
 vi.mock('@/components/MobileFiles', () => ({
   useChanged: () => ({ files: [{ path: 'lib/a.js' }, { path: 'lib/b.js' }], error: false, retry: () => {} }),
   MobileFiles: (p: { project: string; onBack(): void }) => <section data-block="m-files" data-project={p.project}><button type="button" onClick={p.onBack}>回 session</button></section>,
@@ -306,5 +314,220 @@ describe('MobileSession gate pin', () => {
     await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
     expect(screen.getByRole('alert').textContent).toContain('沒送到');
     expect(screen.getByRole('button', { name: 'Go to Plan' })).toBeTruthy();
+  });
+});
+
+const GATE2 = { questions: [{ question: 'Q1？', options: [{ label: 'a1' }, { label: 'a2' }] }, { question: 'Q2？', options: [{ label: 'b1' }, { label: 'b2' }] }], since: T0 - 60e3, until: T0 + 98e3 };
+const MULTI = { questions: [{ question: 'M？', multiSelect: true, options: [{ label: 'x' }, { label: 'y' }, { label: 'z' }] }], since: T0 - 60e3, until: T0 + 98e3 };
+const sentAnswers = (hits: Hit[]) => hits.filter((h) => h.url === '/answer').map((h) => JSON.parse(new URLSearchParams(h.init!.body as URLSearchParams).get('answers')!));
+const pin = () => document.querySelector('[data-block="m-gate-pin"]')!;
+const status = () => screen.getByRole('status').textContent;
+const GO = { name: 'Go to Plan' };
+const created = () => new Response('', { status: 201 });
+// An /answer that never comes back: the hold has fired, the post is still out.
+const pending = () => new Promise<Response>(() => {}) as unknown as Response;
+
+describe('MobileSession gate pin, edges', () => {
+  it('counts the hold down each second', async () => {
+    vi.useFakeTimers();
+    stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': pending });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    expect(status()).toContain('5 秒內可以復原');
+    await tick(1000);
+    expect(status()).toContain('4 秒內可以復原');
+  });
+
+  it('says session 收到了 once the answer lands', async () => {
+    vi.useFakeTimers();
+    stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    await tick(HOLD_MS + 10);
+    expect(status()).toContain('已送出「Go to Plan」 · session 收到了');
+  });
+
+  it('an undo that loses the race says 來不及復原', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': pending });
+    mount();
+    const go = await screen.findByRole('button', GO);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(go);
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS));
+    expect(posted(hits)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '復原答案' }));
+    expect(status()).toContain('來不及復原');
+    expect(screen.queryByRole('button', { name: '復原答案' })).toBeNull();
+  });
+
+  it('a held answer whose gate goes away is not sent, and says so', async () => {
+    vi.useFakeTimers();
+    let cur = view({ gate: GATE });
+    const hits = stub({ '/station/phone.json': () => json(cur)(), '/answer': created });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    cur = view();
+    await tick(2000);
+    expect(screen.getByRole('alert').textContent).toContain('已經在終端答了');
+    await tick(HOLD_MS);
+    expect(posted(hits)).toBe(false);
+  });
+
+  it('a refusal stays on screen after its gate goes away', async () => {
+    vi.useFakeTimers();
+    let cur = view({ gate: GATE });
+    stub({ '/station/phone.json': () => json(cur)(), '/answer': () => new Response('no gate is waiting on the station for this session', { status: 409 }) });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    await tick(HOLD_MS + 10);
+    expect(screen.getByRole('alert').textContent).toContain('可能已經在終端答了');
+    cur = view();
+    await tick(2000);
+    expect(screen.getByRole('alert').textContent).toContain('可能已經在終端答了');
+  });
+
+  it('leaving the page inside the hold does not send the answer', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
+    const { rerender } = mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    rerender(<MobileSession id="s2" data={DATA} back={() => {}} />);
+    await tick(HOLD_MS + 10);
+    expect(posted(hits)).toBe(false);
+  });
+
+  it('a new gate while an answer is held drops it and shows the new options', async () => {
+    vi.useFakeTimers();
+    let cur = view({ gate: GATE });
+    const hits = stub({ '/station/phone.json': () => json(cur)(), '/answer': created });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    cur = view({ gate: { ...GATE, since: T0 } });
+    await tick(2000);
+    expect(screen.getByRole('button', GO)).toBeTruthy();
+    expect(pin().getAttribute('data-state')).toBeNull();
+    await tick(HOLD_MS);
+    expect(posted(hits)).toBe(false);
+  });
+
+  it('a double tap inside the hold posts once', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
+    mount();
+    await tick();
+    const go = screen.getByRole('button', GO);
+    fireEvent.click(go);
+    fireEvent.click(go);
+    await tick(HOLD_MS + 10);
+    expect(sentAnswers(hits)).toHaveLength(1);
+  });
+
+  it('a gate past its time is handed back to the terminal, and the composer talks again', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: { ...GATE, until: T0 - 1000 } })), '/phone/say': created });
+    mount();
+    await waitFor(() => { if (!document.querySelector('[data-block="m-gate-pin"][data-state="gone"]')) throw new Error('no gone pin yet'); });
+    expect(pin().textContent).toContain('hook 已把這題交回終端');
+    expect(screen.queryByRole('button', GO)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await waitFor(() => expect(hits.some((h) => h.url === '/phone/say')).toBe(true));
+    expect(posted(hits)).toBe(false);
+  });
+
+  it('a two-question gate takes one pick per question, then sends both', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE2 })), '/answer': created });
+    mount();
+    await tick();
+    const send = () => pin().querySelector('[data-action="send"]') as HTMLButtonElement;
+    expect([send().textContent, send().disabled]).toEqual(['每一題都要有答案', true]);
+    fireEvent.click(screen.getByRole('button', { name: 'a2' }));
+    expect(screen.getByRole('button', { name: 'a2' }).getAttribute('aria-pressed')).toBe('true');
+    expect(send().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'b1' }));
+    expect([send().textContent, send().disabled]).toEqual(['送出 2 個答案', false]);
+    expect(posted(hits)).toBe(false);
+    fireEvent.click(send());
+    await tick(HOLD_MS + 10);
+    expect(sentAnswers(hits)).toEqual([{ 'Q1？': 'a2', 'Q2？': 'b1' }]);
+  });
+
+  it('on a two-question gate the composer still says a line', async () => {
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE2 })), '/phone/say': created, '/answer': created });
+    mount();
+    await screen.findByRole('button', { name: 'a1' });
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await waitFor(() => expect(hits.some((h) => h.url === '/phone/say')).toBe(true));
+    expect(posted(hits)).toBe(false);
+  });
+
+  it('a one-question multiSelect gate takes several picks, then one 送出 joined with ", "', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: MULTI })), '/answer': created });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: 'x' }));
+    fireEvent.click(screen.getByRole('button', { name: 'z' }));
+    expect(screen.getByRole('button', { name: 'x' }).getAttribute('aria-pressed')).toBe('true');
+    await tick(HOLD_MS + 10);
+    expect(posted(hits)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '送出答案' }));
+    await tick(HOLD_MS + 10);
+    expect(sentAnswers(hits)).toEqual([{ 'M？': 'x, z' }]);
+  });
+
+  it('keeps one composer while a gate comes and is answered', async () => {
+    vi.useFakeTimers();
+    let cur = view();
+    stub({ '/station/phone.json': () => json(cur)(), '/answer': pending });
+    mount();
+    await tick();
+    const n = () => document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-mount');
+    const first = n();
+    cur = view({ gate: GATE });
+    await tick(2000);
+    expect(screen.getByRole('button', GO)).toBeTruthy();
+    expect(n()).toBe(first);
+    fireEvent.click(screen.getByRole('button', GO));
+    expect(n()).toBe(first);
+  });
+
+  it('a refused composer answer hands back false, so the composer keeps the words', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': () => new Response('gone', { status: 409 }) });
+    mount();
+    await screen.findByRole('button', GO);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    media.results.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
+    await expect(media.results[0]).resolves.toBe(false);
+  });
+
+  it('the bar draws one rule and 44px icon buttons 8px apart', async () => {
+    stub({ '/station/phone.json': json(view()) });
+    mount();
+    await screen.findByText('兩處一起改。');
+    const bar = document.querySelector('[data-block="m-session-bar"]')!;
+    expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['border-t', '[&>form]:border-t-0']));
+    expect(bar.querySelector('[data-action="remote"]')!.parentElement!.className.split(' ')).toContain('gap-2');
+    for (const a of ['remote', 'files', 'stop']) expect(bar.querySelector('[data-action="' + a + '"]')!.className.split(' ')).toContain('m-icon-btn');
+  });
+
+  it('an ended session stays ended: phone.json is not read again', async () => {
+    vi.useFakeTimers();
+    let up = false;
+    const hits = stub({ '/station/phone.json': () => (up ? json(view())() : new Response('no such session on this station', { status: 404 })) });
+    mount();
+    await tick();
+    expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+    up = true;
+    await tick(4000);
+    expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+    expect(phoneHits(hits)).toBe(1);
   });
 });

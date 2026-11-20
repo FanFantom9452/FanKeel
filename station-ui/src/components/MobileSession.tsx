@@ -62,24 +62,31 @@ function usePhone(id: string) {
       const r = await getJson<PhoneView | null>('/station/phone.json?id=' + encodeURIComponent(id));
       if (!live) return;
       // A 200 that is not JSON comes back !ok with status 200 (fetch.ts getJson); a JSON null is ok but no view.
-      if (r.ok && r.data && typeof r.data === 'object') setGot({ view: r.data, status: 'ok' });
-      else setGot((p) => ({ view: p.view, status: !r.ok && r.status === 404 ? 'gone' : 'fail' }));
+      if (r.ok && r.data && typeof r.data === 'object') return setGot({ view: r.data, status: 'ok' });
+      const gone = !r.ok && r.status === 404;
+      // An ended session stays ended: a later 200 must not flip the page back to the chat.
+      if (gone) { live = false; window.clearInterval(t); }
+      setGot((p) => ({ view: p.view, status: gone ? 'gone' : 'fail' }));
     };
-    void once();
     const t = window.setInterval(() => void once(), 2000);
+    void once();
     return () => { live = false; window.clearInterval(t); };
   }, [id, round]);
   return { ...got, retry: () => setRound((n) => n + 1) };
 }
 
-type Held = { short: string; at: number; phase: 'held' | 'sent'; cancel(): boolean };
+/** late：按了復原但計時已經到了（cancel 回 false），答案已經在送。 */
+type Held = { short: string; at: number; phase: 'held' | 'late' | 'sent' };
+/** 一次送出：cancel 在 HOLD_MS 內回 true；done 讓 Composer 知道收下（true）或留字（false）。 */
+type Send = { cancel(): boolean; done(ok: boolean): void };
 export const leftSecs = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
 /** 答案在按鈕與「已送出」上的短字：太長的切到 20 個字（照碼點切，不把 emoji 切半）。 */
 const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 ? cs.slice(0, 20).join('') + '…' : text; };
+const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
-/** gate 釘在底部（mockup.html screen-session-gate）：單題點選項就送（5 秒內可復原）；多題每題選一個再送；過期的交回終端。 */
+/** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選用「, 」接，同 Mobile.tsx answersOf）；過期的交回終端。 */
 function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; now: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
-  const [picks, setPicks] = useState<Record<number, string>>({});
+  const [picks, setPicks] = useState<Record<number, string[]>>({});
   const box = 'max-h-[50dvh] overflow-auto border-b p-3';
   if (held) {
     const secs = Math.ceil((held.at + HOLD_MS - Math.max(now, held.at)) / 1000);
@@ -94,7 +101,16 @@ function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string;
   if (leftSecs(gate.until, now) <= 0) return <div data-block="m-gate-pin" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
   const qs = gate.questions;
   const one = qs.length === 1;
-  const all = qs.every((_, i) => picks[i]);
+  const tap = one && !qs[0].multiSelect;
+  const all = qs.every((_, i) => picks[i]?.length);
+  const pick = (qi: number, label: string, multi?: boolean) => setPicks((p) => {
+    const had = p[qi] ?? [];
+    return { ...p, [qi]: !multi ? [label] : had.includes(label) ? had.filter((l) => l !== label) : [...had, label] };
+  });
+  const send = () => {
+    const short = one ? shortOf(optionsOf(qs[0]).filter((o) => picks[0].includes(o.label)).map((o) => o.short).join(', ')) : qs.length + ' 個答案';
+    onAnswer(Object.fromEntries(qs.map((q, i) => [q.question, picks[i].join(', ')])), short);
+  };
   return (
     <div data-block="m-gate-pin" className={box}>
       {qs.map((q, qi) => (
@@ -102,12 +118,12 @@ function GatePin({ id, gate, held, now, error, onAnswer, onUndo }: { id: string;
           <legend dir="auto" className="mb-1 font-medium [overflow-wrap:anywhere]">{q.question}</legend>
           {/* gap-2: adjacent 44px targets need 8px between them (Now.css:106 audit). */}
           <div className="flex flex-col gap-2">{optionsOf(q).map((o) => (
-            <button key={o.label} type="button" className="m-btn" dir="auto" data-action={one ? 'send' : 'pick'} aria-pressed={one ? undefined : picks[qi] === o.label}
-              onClick={() => (one ? onAnswer({ [q.question]: o.label }, o.short) : setPicks((p) => ({ ...p, [qi]: o.label })))}>{o.short}</button>
+            <button key={o.label} type="button" className="m-btn" dir="auto" data-action={tap ? 'send' : 'pick'} aria-pressed={tap ? undefined : Boolean(picks[qi]?.includes(o.label))}
+              onClick={() => (tap ? onAnswer({ [q.question]: o.label }, o.short) : pick(qi, o.label, q.multiSelect))}>{o.short}</button>
           ))}</div>
         </fieldset>
       ))}
-      {qs.length > 1 && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={() => onAnswer(Object.fromEntries(qs.map((q, i) => [q.question, picks[i]])), qs.length + ' 個答案')}>{all ? '送出 ' + qs.length + ' 個答案' : '每一題都要有答案'}</button>}
+      {!tap && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={send}>{all ? (one ? '送出答案' : '送出 ' + qs.length + ' 個答案') : one ? '先選一個以上' : '每一題都要有答案'}</button>}
       {error && <p className="m-field-err" role="alert">{error}</p>}
       <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>
     </div>
@@ -136,14 +152,29 @@ function SessionPage({ id, data, back }: Props) {
   const [held, setHeld] = useState<Held | null>(null);
   const [gateErr, setGateErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const sending = useRef<Send | null>(null);
   const gateOn = Boolean(v?.gate);
+  const since = v?.gate?.since;
+  // Restarted on each hold so the ticks land on its whole seconds, not up to 1 s behind them.
   useEffect(() => {
     if (!gateOn && !held) return undefined;
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
-  }, [gateOn, Boolean(held)]);
-  // 同一個 session 的下一個 gate（since 變了）重新開始；送出後 gate 消失時也收掉。
-  useEffect(() => { setHeld((h) => (h && h.phase === 'sent' ? null : h)); setGateErr(null); }, [v?.gate?.since]);
+  }, [gateOn, held?.at]);
+  // since 變了（下一個 gate，或 gate 不在了）：扣著的答案是給上一個 gate 的，一律收回不送。
+  // 下一個 gate 不聽舊答案的回音；gate 只是不在了時，已經送出去的那筆被拒還要看得到。
+  useEffect(() => {
+    const s = sending.current;
+    const stopped = Boolean(s?.cancel());
+    if (stopped) s!.done(false);
+    if (stopped || since !== undefined) sending.current = null;
+    setHeld(null);
+    if (since !== undefined) setGateErr(null);
+    else if (stopped) setGateErr(GONE_WHY);
+  }, [since]);
+  // The user left (Back, or another id remounts the page): a held answer is not sent.
+  useEffect(() => () => { const s = sending.current; if (s?.cancel()) s.done(false); }, []);
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
@@ -164,20 +195,33 @@ function SessionPage({ id, data, back }: Props) {
     if (!r.ok) setSaid(sayWhy(r.status, r.why));
     return r.ok;
   };
-  const answer = (answers: Record<string, string>, short: string) => {
+  /** 送一個答案；回的 Promise 在收下時是 true，被拒、復原或收回時是 false（Composer 靠它留字）。 */
+  const answer = (answers: Record<string, string>, short: string) => new Promise<boolean>((done) => {
     setGateErr(null);
+    const me: Send = { cancel: () => false, done };
+    sending.current = me;
     sendHeld({ gate: { id, root }, answers, short, nonce: data?.nonce }, {
       fetchImpl: (u: string, i: RequestInit) => fetch(u, i),
       setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
       clearTimeout: (t: number) => window.clearTimeout(t),
       notify(kind: string, d: { cancel?: () => boolean; why?: string; next?: string }) {
-        if (kind === 'held') setHeld({ short, at: Date.now(), phase: 'held', cancel: d.cancel ?? (() => false) });
-        else if (kind === 'sent') { setHeld((h) => (h ? { ...h, phase: 'sent' } : h)); phone.retry(); }
+        if (kind === 'held') {
+          if (d.cancel) me.cancel = d.cancel;
+          setHeld({ short, at: Date.now(), phase: 'held' });
+          return;
+        }
+        done(kind === 'sent');
+        if (sending.current !== me) return;
+        if (kind === 'sent') { setHeld((h) => (h ? { ...h, phase: 'sent' } : h)); phone.retry(); }
         else { setHeld(null); setGateErr('沒送到：' + d.why + '。' + d.next); }
       },
     });
+  });
+  const undo = () => {
+    const s = sending.current;
+    if (s?.cancel()) { sending.current = null; s.done(false); setHeld(null); }
+    else setHeld((h) => (h && h.phase === 'held' ? { ...h, phase: 'late' } : h));
   };
-  const undo = () => { if (held?.cancel()) setHeld(null); };
   const attach = async () => {
     setSaid(null);
     const r = await postForm('/phone/attach', { root, id, ...nonce });
@@ -240,10 +284,12 @@ function SessionPage({ id, data, back }: Props) {
           </Button>
         </div>
         {said && <p className="m-field-err px-3 pt-2" role="alert">{said}</p>}
+        {/* With its gate gone there is no pin to carry the refusal. */}
+        {gateErr && !v?.gate && <p className="m-field-err px-3 pt-2" role="alert">{gateErr}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
-        {v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, now) > 0
-          ? <Composer key={id + ':gate'} sessionId={id} root={root} nonce={data?.nonce} onSend={(text) => { answer({ [v.gate!.questions[0].question]: text }, shortOf(text)); }} />
-          : <Composer key={id} sessionId={id} root={root} nonce={data?.nonce} onSend={say} />}
+        {/* One Composer for both: a swapped key would remount it and drop the draft. */}
+        <Composer sessionId={id} root={root} nonce={data?.nonce}
+          onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, now) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : say} />
       </div>
     </div>
   );
