@@ -253,8 +253,10 @@ function byFact(rows: Fact[], by: Exclude<By, 'task'>): Row[] {
 function Drill({ tasks, rows }: { tasks: ReviewTask[]; rows: Fact[] }) {
   const [by, setBy] = useState<By>('task');
   const [at, setAt] = useState<{ task: ReviewTask; stage?: string } | null>(null);
+  // 換了期間，點進去的任務不在新的範圍裡：回到全部那層，不留著舊任務。
+  if (at && !tasks.some((x) => taskKey(x) === taskKey(at.task))) setAt(null);
   const list: Row[] = at ? partsOf(tasks, at.task, at.stage) : by === 'task' ? partsOf(tasks) : byFact(rows, by);
-  const max = Math.max(0, ...list.map((p) => p.usd)), rest = list.slice(10), total = list.reduce((n, p) => n + p.usd, 0);
+  const max = Math.max(0, ...list.map((p) => p.usd)), hot = list.findIndex((p) => p.usd === max), rest = list.slice(10), total = list.reduce((n, p) => n + p.usd, 0);
   const down = (p: Row): (() => void) | null => {
     if (!at) { const t = by === 'task' ? tasks.find((x) => taskKey(x) === p.key) : undefined; return t ? () => setAt({ task: t }) : null; }
     return at.stage === undefined ? () => setAt({ task: at.task, stage: p.key }) : null;
@@ -273,7 +275,7 @@ function Drill({ tasks, rows }: { tasks: ReviewTask[]; rows: Fact[] }) {
       <ol className="sp-drows" aria-label="大的在前">
         {list.slice(0, 10).map((p, i) => {
           const go = down(p);
-          const body = <><span className="sp-hot">{i === 0 && <Flame aria-hidden="true" />}</span><span className="sp-drow-t" dir="auto" title={p.label}>{p.label}</span><TwoBar p={p} max={max} />
+          const body = <><span className="sp-hot">{i === hot && <Flame aria-hidden="true" />}</span><span className="sp-drow-t" dir="auto" title={p.label}>{p.label}</span><TwoBar p={p} max={max} />
             <span className="sp-num">{usd(p.usd)}</span><span className="sp-num sp-meta" title="agent 佔這列">{p.usd > 0 ? pct(p.agent / p.usd) : '—'}</span><span>{go && <ChevronRight aria-hidden="true" />}</span></>;
           return <li key={p.key} className="sp-drow">{go ? <button type="button" data-action={at ? 'drill-stage' : 'drill-task'} onClick={go}>{body}</button> : p.href ? <a href={p.href} data-action="open-talk">{body}</a> : <div>{body}</div>}</li>;
         })}

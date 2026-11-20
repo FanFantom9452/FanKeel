@@ -41,10 +41,10 @@ const rt = (task: string, usd: number, k: number): ReviewTask => ({ task, projec
   usd, priced: true, ms: 72e5, gateWaitMs: null, backs: 0, sessions: ['s-' + task.slice(0, 1)],
   stages: [{ stage: 'build', ms: 36e5, usd: usd / 2, mainUsd: usd / 4, agentUsd: usd / 4, types: { implementer: usd / 4 } }, { stage: 'plan', ms: 36e5, usd: usd / 2, mainUsd: usd / 2, agentUsd: 0, types: {} }] });
 const REVIEW: ReviewData = { tasks: [rt('甲任務', 10, -1), rt('乙任務', 30, -2)], versions: [], metrics: [], missing: [] };
-function draw(over: { view?: string; data?: StationData | null; load?: PageProps['load']; range?: Range } = {}) {
+function draw(over: { view?: string; data?: StationData | null; load?: PageProps['load']; range?: Range; review?: ReviewData } = {}) {
   const props: PageProps = { data: over.data === undefined ? DATA : over.data, load: over.load ?? OK, now: NOW, route: { page: 'review', tab: 'spend', query: new URLSearchParams('view=' + (over.view ?? 'day')), legacy: 'spend', parts: [] },
     go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
-  return { ...render(<SpendTab data={REVIEW} range={over.range ?? RANGE} page={props} />), props };
+  return { ...render(<SpendTab data={over.review ?? REVIEW} range={over.range ?? RANGE} page={props} />), props };
 }
 const sums = (c: HTMLElement) => [...c.querySelectorAll('[data-sum]')].map((e) => e.getAttribute('data-sum'));
 
@@ -230,6 +230,23 @@ describe('SpendTab — 組成、檢視與路線', () => {
     expect(container.querySelector('[data-action="open-dispatch"]')?.getAttribute('href')).toBe(hrefOf('work', 's-乙', 'dispatch'));
     fireEvent.click(screen.getByRole('button', { name: '全部' }));
     expect(names(container)).toEqual(['乙任務', '甲任務']);
+  });
+  it('the flame marks the dearest stage, not the first in route order', () => {
+    const t = rt('丙任務', 10, -1);
+    t.stages = [{ ...t.stages[0], usd: 8, mainUsd: 4, agentUsd: 4 }, { ...t.stages[1], usd: 2, mainUsd: 2 }];
+    const { container } = draw({ view: 'comp', review: { ...REVIEW, tasks: [t] } });
+    fireEvent.click(container.querySelector('[data-action="drill-task"]')!);
+    const hot = [...container.querySelectorAll('[data-block="drill-all"] .sp-drow')].filter((r) => r.querySelector('.sp-hot svg'));
+    expect([names(container), hot.map((r) => r.querySelector('.sp-drow-t')?.textContent)]).toEqual([['plan', 'build'], ['build']]);
+  });
+  it('a range that drops the drilled task goes back to every task', () => {
+    const { container, props, rerender } = draw({ view: 'comp' });
+    fireEvent.click(container.querySelector('[data-action="drill-task"]')!);
+    expect(names(container)).toEqual(['plan', 'build']);
+    rerender(<SpendTab data={REVIEW} range={{ from: local(d(-1)), to: NOW }} page={props} />);
+    expect(names(container)).toEqual(['甲任務']);
+    expect(screen.queryByText('乙任務')).toBeNull();
+    expect(screen.queryByRole('button', { name: '全部' })).toBeNull();
   });
   it('the session view links each row to its conversation in 工作', () => {
     const { container } = draw({ view: 'comp' });
