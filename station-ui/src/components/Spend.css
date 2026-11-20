@@ -2,13 +2,11 @@
 :root { --sp-1: #2a78d6; --sp-2: #eb6834; --sp-3: #1baf7a; --sp-4: #eda100; --sp-5: #e87ba4; --sp-6: #008300; --sp-0: oklch(0.72 0 0); --sp-warn: oklch(0.5 0.12 70); --sp-warn-mark: oklch(0.72 0.15 75); }
 .dark { --sp-1: #3987e5; --sp-2: #d95926; --sp-3: #199e70; --sp-4: #c98500; --sp-5: #d55181; --sp-6: #0ca30c; --sp-0: oklch(0.5 0 0); --sp-warn: oklch(0.82 0.13 80); --sp-warn-mark: oklch(0.78 0.14 75); }
 .sp { display: flex; flex-direction: column; gap: 48px; max-inline-size: 88rem; }
-.sp-sec, .sp-head, .sp-kpi { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
-.sp-sec-head, .sp-title, .sp-ctls, .sp-dates { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
-.sp-title { align-items: baseline; justify-content: flex-start; }
-.sp-sub, .sp-meta, .sp-fig-sub, .sp-note, .sp-ctl-label, .sp-read { font-size: 12px; font-weight: 400; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.sp-sec, .sp-kpi { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.sp-sec-head, .sp-ctls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+.sp-sub, .sp-meta, .sp-fig-sub, .sp-note, .sp-ctl-label { font-size: 12px; font-weight: 400; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .sp-note { margin: 0; max-inline-size: 75ch; line-height: 1.7; }
-.sp-read { margin-inline-start: auto; }
-.sp-ctl, .sp-field { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.sp-ctl { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .sp-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; max-inline-size: 100%; }
 .sp-seg button { min-block-size: 32px; padding: 4px 16px; border: 0; background: transparent; color: var(--muted-foreground); font-size: 13px; cursor: pointer; text-align: start; max-inline-size: 18rem; overflow-wrap: anywhere; transition: background-color 150ms ease-out; }
 .sp-seg button + button { border-inline-start: 1px solid var(--border); }
@@ -18,7 +16,6 @@
 .sp-seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .sp-input { min-block-size: 32px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font-size: 13px; }
 .sp-input[aria-invalid="true"] { border-color: var(--destructive); }
-.sp-field-err { margin: 0; font-size: 12px; color: var(--destructive); }
 .sp-figs { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px 32px; align-items: end; }
 .sp-figs div { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .sp-figs dt { font-size: 13px; color: var(--muted-foreground); }
@@ -76,51 +73,37 @@
 .sp-notes { margin: 0; display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 8px 16px; }
 .sp-notes div { display: contents; }
 .sp-notes dd { margin: 0; max-inline-size: 65ch; line-height: 1.7; color: var(--muted-foreground); }
-.sp-name { display: flex; flex-direction: column; min-inline-size: 0; }
-.sp-name a, .sp-links a { display: inline-flex; align-items: center; min-block-size: 24px; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 4px; }
-.sp-name a:active, .sp-links a:active { color: var(--sd-muted-ink); }
-.sp-rest th, .sp-rest td { color: var(--muted-foreground); }
 .sp-q, .sp-q-acc { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sp-q { gap: 24px; }
-.sp-q-top, .sp-links { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.sp-q-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .sp-q-name, .sp-flag { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; overflow-wrap: anywhere; }
 .sp-q-pct { font-size: 20px; font-weight: 600; white-space: nowrap; }
 .sp-q-line { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
 .sp-flag { font-size: 12px; font-weight: 500; white-space: nowrap; }
 .sp-flag svg { inline-size: 14px; block-size: 14px; }
-/* 總覽（mockup-spend.html）：要你做的事一列、四塊 KPI 磚、2×2 工具卡；1440×900 不捲動，卡內最多 5 列。 */
-.sp-dash { gap: 24px; max-inline-size: none; }
-.sp-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-inline-size: 0; }
-.sp-ask > :first-child { flex: 1 1 24rem; min-inline-size: 0; }
-.sp-ask-ctl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; min-inline-size: 0; }
-.sp-ask-ctl select.sp-input { max-inline-size: 12rem; }
-.sp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.sp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-.sp-pane { display: flex; flex-direction: column; min-inline-size: 0; }
+.sp-pane { display: flex; flex-direction: column; gap: 48px; min-inline-size: 0; }
 .sp-pane > * { flex: 1 1 auto; }
 .sp-pane[hidden] { display: none; }
-@media (max-width: 1100px) { .sp-cards { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .sp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.sp-qa { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
-.sp-qa th, .sp-qa td { padding: 8px; border-block-end: 1px solid var(--border); text-align: start; vertical-align: top; font-weight: 400; }
-.sp-qa thead th { color: var(--muted-foreground); font-size: 12px; }
-.sp-qa td b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sp-qa td .sp-meta { display: block; }
-.sp-qa-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
-.sp-qa-id svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; color: var(--muted-foreground); }
-.sp-qa tr[data-tone="low"] .sp-qa-id svg { color: var(--sp-warn); }
-.sp-qa tr[data-tone="out"] .sp-qa-id svg { color: var(--destructive); }
-.sp-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.sp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 4rem 5.5rem; align-items: center; gap: 4px 12px; min-block-size: 40px; padding-block: 4px; border-block-end: 1px solid var(--border); font-size: 13px; }
-.sp-row:has(.sp-meter) { grid-template-columns: minmax(0, 1fr) minmax(48px, 6rem) 4rem 5.5rem; }
-.sp-row:not(:has(> .sp-meta)):not(:has(.sp-meter)) { grid-template-columns: minmax(0, 1fr) 4rem 5.5rem; }
-.sp-row-t { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-row-t a, .sp-back { display: inline-flex; align-items: center; min-block-size: 24px; text-decoration: underline; text-underline-offset: 4px; }
-/* A flex box cannot show text-overflow, so the row link is a block that clips its own text; the full name rides in its title. */
-.sp-row-t a { display: block; align-content: center; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-row-t a:active, .sp-back:active { color: var(--sd-muted-ink); }
-.sp-row-t code { font-size: 12px; }
-.sp-rest-line { margin: 0; padding-block-start: 8px; }
-.sp-back { font-size: 13px; color: var(--muted-foreground); }
+/* 回顧 › 花費（review-final.html f4）：檢視列旁的 7d chip、組成往下點的麵包屑與列（藍＝主 session、橘＝agent）、路線點。 */
+.sp-qchip { display: inline-flex; align-items: center; gap: 4px; min-block-size: 36px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.sp-qchip svg, .sp-drow svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
+.sp-qchip[data-tone="low"] svg { color: var(--sp-warn); }
+.sp-qchip[data-tone="out"] svg { color: var(--destructive); }
+.sp-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.sp-crumbs li + li::before { content: "›"; margin-inline-end: 4px; color: var(--muted-foreground); }
+.sp-crumbs button { min-block-size: 32px; text-decoration: underline; text-underline-offset: 4px; }
+.sp-drows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.sp-drow > * { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(64px, 12rem) 5.5rem 4rem 16px; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 40px; padding-block: 4px; border-block-end: 1px solid var(--border); font-size: 13px; text-align: start; }
+.sp-drow > button:hover, .sp-drow > a:hover { background: color-mix(in oklch, var(--muted) 70%, transparent); }
+.sp-drow > button:focus-visible, .sp-drow > a:focus-visible, .sp-crumbs button:focus-visible, .sp-qchip:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
+.sp-hot { color: var(--sp-2); }
+.sp-drow-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-two { display: flex; block-size: 8px; border-radius: 2px; background: var(--muted); overflow: hidden; }
+.sp-two i { display: block; block-size: 100%; }
+.sp-two-m { background: var(--sp-1); }
+.sp-two-a { background: var(--sp-2); }
+.sp-route { display: inline-flex; gap: 4px; }
+.sp-route i { inline-size: 8px; block-size: 8px; border-radius: 50%; border: 1px solid var(--foreground); }
+.sp-route i[data-at="done"] { background: var(--foreground); }
 /* buttonVariants carries its own pointer-coarse:h-11; these hand-rolled controls get their 44px here. */
-@media (pointer: coarse) { .sp-seg button, .sp-input, .sp-more summary, .sp-name a, .sp-links a, .sp-row-t a, .sp-back { min-block-size: 44px; } .sp-icon-btn { inline-size: 44px; block-size: 44px; } }
+@media (pointer: coarse) { .sp-seg button, .sp-input, .sp-more summary, .sp-drow > button, .sp-drow > a, .sp-crumbs button, .sp-qchip { min-block-size: 44px; } .sp-icon-btn { inline-size: 44px; block-size: 44px; } }

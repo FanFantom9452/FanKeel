@@ -1,22 +1,23 @@
-// station-ui/src/components/Spend.tsx — 花費頁（mockup-spend.html，Flows F6）：總覽是要你做的事、四塊 KPI 磚與四張工具卡，?tab=detail 是圖表與明細表。
-// 數字全從 lib/spend.ts 的同一份 facts 算，所以 KPI、圖例、數字表與下方各表的 data-sum 是同一個數（done when：圖與 KPI 合計一致）。
+// station-ui/src/components/Spend.tsx — 回顧 › 花費（review-final.html f4、spend.html）：三個檢視。組成＝全部 › 任務 › 站 › agent 往下點加「哪種做法比較貴」；
+// 每天＝舊花費頁的 KPI、堆疊長條、圖例（帳號改名）與數字表；用量與額度＝五種用量與各帳號額度。期間來自回顧共用的 range；只由 H 的 lazy/review.tsx 引入。
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Ban, CircleCheck, Hourglass, Pencil, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
+import type { KeyboardEvent } from 'react';
+import { Ban, ChevronRight, Flame, Gauge, Pencil, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
 import { BlockState, Missing } from '@/components/BlockState';
-import { AskBanner, KpiTile, SegTabs, ToolCard } from '@/components/Dash';
+import { ToolCard } from '@/components/Dash';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm } from '@/lib/fetch';
 import { dayOf } from '@/lib/model.js';
-import { readAtLabel } from '@/lib/poll.js';
+import { inRange, partsOf, routeCost, taskKey } from '@/lib/review';
+import type { Part, Range, ReviewData, ReviewTask, RouteCost } from '@/lib/review';
 import { hrefOf } from '@/lib/route';
-import type { PageProps, StationData } from '@/lib/route';
-import { accountsOf, activeOf, askOf, cents, clock, dailyOf, factsOf, KIND_LABEL, KINDS, kindsOf, kpiOf, namesOf, namesValue, opusRate, parseNames, pct, pick, quotaRows, rangeOf, stacksOf, TIME_DIMS, tokShort, topOf, typesOf, UNKNOWN, UNSPLIT, usd, val, weekday, when } from '@/lib/spend';
-import type { Account, Bar, Dim, Fact, Five, Kind, Kpi, Metric, QuotaRow, Range, RangeKind, Stacks } from '@/lib/spend';
+import type { PageProps } from '@/lib/route';
+import { ROUTE } from '@/lib/sessions';
+import { accountsOf, activeOf, cents, factsOf, KIND_LABEL, KINDS, kindsOf, kpiOf, namesOf, namesValue, opusRate, parseNames, pct, pick, quotaRows, rangeOf, stacksOf, TIME_DIMS, tokShort, UNKNOWN, UNSPLIT, usd, val, weekday, when } from '@/lib/spend';
+import type { Account, Bar, Dim, Fact, Five, Kind, Kpi, Metric, QuotaRow, RangeKind, Stacks } from '@/lib/spend';
 import './Spend.css';
 
 type Machine = { usd: number; sessions: number };
-const RANGES: [RangeKind, string][] = [['week', '本週'], ['lastweek', '上週'], ['30', '近 30 天'], ['custom', '自訂']];
 const METRICS: [Metric, string][] = [['usd', '花費'], ['tok', 'token'], ['time', '時間']];
 const DIMS: [Dim, string][] = [['acc', '依帳號'], ['model', '依 model'], ['who', '主 session 對 agent'], ['kind', '依成分'], ['stage', '依 stage'], ['type', '依 agent 類型']];
 const TITLE: Record<Metric, string> = { usd: '每天花多少', tok: '每天用多少 token', time: '每天跑多久' };
@@ -162,15 +163,6 @@ const NOTES: [string, string][] = [
   ['output', '模型產出：回覆、思考、工具呼叫參數，Write／Edit 的整段檔案內容也算。單價最高，量少。'],
   ['input', '最後一小段沒落在快取的輸入，通常接近 0。'],
 ];
-// 「其餘」與「合計」兩列：各份用 cents() 拆，剩下的分落在「其餘」（有的話），合計格帶 data-sum。
-function Foot({ rest, restUsd, total, label, span, at }: { rest: number; restUsd: number; total: number; label: string; span: number; at: number }) {
-  return (
-    <tfoot>
-      {rest > 0 && <tr className="sp-rest"><th scope="row" colSpan={span}>{label}</th><td className="sp-num">{usd(at)}</td><td className="sp-num">{pct(restUsd / total)}</td></tr>}
-      <tr><th scope="row" colSpan={span}>合計</th><td className="sp-num" data-sum={total.toFixed(2)}>{usd(total)}</td><td className="sp-num">100%</td></tr>
-    </tfoot>
-  );
-}
 
 function Kinds({ rows, rate, verified }: { rows: Fact[]; rate: Five | null; verified: string }) {
   const k = kindsOf(rows), u = cents([...KINDS.map((x) => k.usd[x]), k.unsplit], k.U), ma = cents([k.main, k.agent], k.U, 1);
@@ -207,47 +199,6 @@ function Kinds({ rows, rate, verified }: { rows: Fact[]; rate: Five | null; veri
   );
 }
 
-function TopList({ rows, total, accounts }: { rows: Fact[]; total: number; accounts: Account[] }) {
-  const [by, setBy] = useState<'task' | 'session'>('task');
-  const list = topOf(rows, by), five = list.slice(0, 5), rest = list.slice(5), restUsd = rest.reduce((n, x) => n + x.usd, 0);
-  const u = cents([...five.map((x) => x.usd), restUsd], total, rest.length ? 5 : undefined), nameOf = (key: string) => accounts.find((a) => a.key === key)?.name ?? key;
-  return (
-    <section data-block="spend-top" className="sp-sec" aria-labelledby="sp-top-h">
-      <div className="sp-sec-head"><h2 id="sp-top-h" className="text-base font-semibold">最貴的 5 個</h2>
-        <div className="sp-seg" role="group" aria-label="依 task 或依 session 排">{(['task', 'session'] as const).map((k) => <button key={k} type="button" data-topby={k} aria-pressed={by === k} onClick={() => setBy(k)}>{k}</button>)}</div></div>
-      <div className="sd-scroll"><table className="sp-t">
-        <caption className="sr-only">最貴的 5 個 {by}</caption>
-        <thead><tr><th scope="col">{by}</th><th scope="col" className="sp-num">花費</th><th scope="col" className="sp-num">佔比</th></tr></thead>
-        <tbody>{five.length ? five.map((x, i) => (
-          <tr key={x.key}><td><span className="sp-name">
-            <a href={by === 'task' ? hrefOf('sessions') + '?task=' + encodeURIComponent(x.name) : hrefOf('session', x.id, 'talk')} data-action={by === 'task' ? 'open-task' : 'open-talk'} dir="auto"
-              title={by === 'task' ? `${x.name || '沒有名字的 task'} — 開這個 task 的 session 列表` : `${x.name || x.id.slice(0, 8)} — 開 session ${x.id.slice(0, 8)} 的對話`}>{x.name}</a>
-            <span className="sp-meta">{by === 'task' ? `${x.project || '—'} · ${x.n} 個 session${x.accs.length === 1 ? ' · ' + nameOf(x.accs[0]) : ''}` : `${x.id.slice(0, 8)} · ${x.project || '—'} · ${nameOf(x.accs[0])} · 打開看對話`}</span>
-          </span></td><td className="sp-num">{usd(u[i])}</td><td className="sp-num">{pct(total ? x.usd / total : 0)}</td></tr>
-        )) : <tr><td colSpan={3}>這段期間沒有花到錢的 {by}。換一段區間，或把帳號切回「全部帳號」。</td></tr>}</tbody>
-        <Foot rest={rest.length} restUsd={restUsd} total={total} label={`其餘 ${rest.length} 個 ${by}`} span={1} at={u[5]} />
-      </table></div>
-    </section>
-  );
-}
-
-function Types({ rows, total }: { rows: Fact[]; total: number }) {
-  const list = typesOf(rows), six = list.slice(0, 6), rest = list.slice(6), restUsd = rest.reduce((n, x) => n + x.usd, 0);
-  const u = cents([...six.map((x) => x.usd), restUsd], total, rest.length ? 6 : undefined);
-  return (
-    <section data-block="spend-types" className="sp-sec" aria-labelledby="sp-types-h">
-      <h2 id="sp-types-h" className="text-base font-semibold">依 agent 類型 <span className="sp-sub">主 session 與各類 agent，大的在前</span></h2>
-      <div className="sd-scroll"><table className="sp-t">
-        <caption className="sr-only">依 agent 類型的花費</caption>
-        <thead><tr><th scope="col">類型</th><th scope="col">最大的成分</th><th scope="col" className="sp-num">花費</th><th scope="col" className="sp-num">佔比</th></tr></thead>
-        <tbody>{six.length ? six.map((x, i) => <tr key={x.type}><th scope="row"><code dir="auto">{x.type}</code></th><td className="sp-meta">{x.kinds[x.big] > 0 ? KIND_LABEL[x.big] + ' ' + pct(x.kinds[x.big] / x.usd) : <Missing />}</td>
-          <td className="sp-num">{usd(u[i])}</td><td className="sp-num">{pct(total ? x.usd / total : 0)}</td></tr>) : <tr><td colSpan={4}>這段期間主 session 與 agent 都沒有花費。</td></tr>}</tbody>
-        <Foot rest={rest.length} restUsd={restUsd} total={total} label={`其餘 ${rest.length} 種：${rest.map((x) => x.type).join('、')}`} span={2} at={u[6]} />
-      </table></div>
-    </section>
-  );
-}
-
 function line7(q: QuotaRow): string {
   if (q.state === 'none') return '還沒有 7d 讀數：這個帳號的 session 跑起來，pane 才會寫。';
   if (q.state === 'out') return `已經用完，${q.resets ? when(q.resets) + ' 重置' : '重置時間不明'}。`;
@@ -255,13 +206,10 @@ function line7(q: QuotaRow): string {
   if (!q.resets) return (q.state === 'warn' ? pace : pace + '用不完') + '。重置時間不明。';
   return q.state === 'warn' ? `${pace}，比${when(q.resets)} 重置早。` : `${pace}${when(q.resets)} 重置前用不完。`;
 }
-// 舊頁的 7d／5h 額度分頁改成這份摘要（mockups.md）；#/spend/quota7、#/spend/quota5h 捲到這裡。
-function Quota({ rows, unknown, focus }: { rows: QuotaRow[]; unknown: number; focus: string | null }) {
-  useEffect(() => { if (focus) document.getElementById('sp-quota-h')?.scrollIntoView({ block: 'start' }); }, [focus]);
+function Quota({ rows, unknown }: { rows: QuotaRow[]; unknown: number }) {
   return (
-    <section data-block="spend-quota" className="sp-sec" aria-labelledby="sp-quota-h" data-focus={focus ?? undefined}>
+    <section data-block="spend-quota" className="sp-sec" aria-labelledby="sp-quota-h">
       <h2 id="sp-quota-h" className="text-base font-semibold">額度 <span className="sp-sub">每個帳號 7d 與 5h 的最新讀數</span></h2>
-      {focus && <p className="sp-note">{focus === 'quota7' ? '7d' : '5h'} 額度的逐步圖沒有搬到新版；這裡是每個帳號的最新讀數。</p>}
       <ul className="sp-q">
         {rows.map((q) => <li key={q.key} className="sp-q-acc" data-q={q.state}>
           <div className="sp-q-top"><span className="sp-q-name"><span dir="auto">{q.name}</span>
@@ -275,144 +223,97 @@ function Quota({ rows, unknown, focus }: { rows: QuotaRow[]; unknown: number; fo
         {unknown > 0.005 && <li className="sp-q-acc"><p className="sp-q-line">這段期間 <span className="tabular-nums">{usd(unknown)}</span> 花在沒記到帳號的 session，不在任何一個帳號的額度裡。</p></li>}
         {!rows.length && !(unknown > 0.005) && <li className="sp-q-line">這個帳號沒有額度讀數。</li>}
       </ul>
-      <div className="sp-links"><a href={hrefOf('spend', 'quota7')}>看 7d 額度圖</a><a href={hrefOf('spend', 'quota5h')}>看 5h 額度圖</a></div>
     </section>
   );
 }
 
-function Where({ rows, total, data, accounts, acc, focus }: { rows: Fact[]; total: number; data: StationData | null; accounts: Account[]; acc: string; focus: string | null }) {
-  const unknown = rows.filter((f) => f.acc === UNKNOWN).reduce((n, f) => n + f.usd, 0);
+type View = 'comp' | 'day' | 'use';
+type By = 'task' | 'session' | 'model' | 'type';
+type Row = Part & { href?: string };
+const VIEWS: [View, string][] = [['comp', '組成'], ['day', '每天'], ['use', '用量與額度']];
+const BY: [By, string][] = [['task', '任務'], ['session', 'session'], ['model', 'model'], ['type', 'agent 類型']];
+
+function TwoBar({ p, max }: { p: Part; max: number }) {
+  const w = (x: number) => ({ inlineSize: (max > 0 ? (x / max) * 100 : 0) + '%' });
+  return <span className="sp-two" aria-hidden="true"><i className="sp-two-m" style={w(p.main)} /><i className="sp-two-a" style={w(p.agent)} /></span>;
+}
+/** 全部那層依 session、model、agent 類型分：從 station-data 的每天 facts 算（ReviewTask 沒有這三種拆法）。 */
+function byFact(rows: Fact[], by: Exclude<By, 'task'>): Row[] {
+  const m = new Map<string, Row>();
+  for (const f of rows) {
+    const key = by === 'session' ? f.id : by === 'model' ? f.model : f.type;
+    const p = m.get(key) ?? { key, label: by === 'session' ? `${f.task} · ${f.id.slice(0, 8)}` : key, usd: 0, main: 0, agent: 0, href: by === 'session' ? hrefOf('work', f.id, 'chat') : undefined };
+    p.usd += f.usd;
+    if (f.who === 'main') p.main += f.usd; else p.agent += f.usd;
+    m.set(key, p);
+  }
+  return [...m.values()].filter((p) => p.usd > 0.005).sort((a, b) => b.usd - a.usd);
+}
+// 組成往下點（spend.html drill）：一層一個問題，最貴的一列標火焰；藍是主 session、橘是 agent。
+function Drill({ tasks, rows }: { tasks: ReviewTask[]; rows: Fact[] }) {
+  const [by, setBy] = useState<By>('task');
+  const [at, setAt] = useState<{ task: ReviewTask; stage?: string } | null>(null);
+  const list: Row[] = at ? partsOf(tasks, at.task, at.stage) : by === 'task' ? partsOf(tasks) : byFact(rows, by);
+  const max = Math.max(0, ...list.map((p) => p.usd)), rest = list.slice(10), total = list.reduce((n, p) => n + p.usd, 0);
+  const down = (p: Row): (() => void) | null => {
+    if (!at) { const t = by === 'task' ? tasks.find((x) => taskKey(x) === p.key) : undefined; return t ? () => setAt({ task: t }) : null; }
+    return at.stage === undefined ? () => setAt({ task: at.task, stage: p.key }) : null;
+  };
+  const crumbs: { label: string; go: (() => void) | null }[] = [{ label: '全部', go: at ? () => setAt(null) : null }];
+  if (at) crumbs.push({ label: at.task.task, go: at.stage !== undefined ? () => setAt({ task: at.task }) : null });
+  if (at?.stage !== undefined) crumbs.push({ label: at.stage, go: null });
   return (
-    <div data-block="spend-where" className="sp-where">
-      <Kinds rows={rows} rate={opusRate(data?.prices)} verified={String(data?.pricesVerified ?? '—')} />
-      <TopList rows={rows} total={total} accounts={accounts} />
-      <Types rows={rows} total={total} />
-      <Quota rows={quotaRows(data, accounts).filter((q) => acc === 'all' || q.key === acc)} unknown={unknown} focus={focus} />
-    </div>
+    <section data-block="drill-all" className="sp-sec" aria-labelledby="sp-drill-h">
+      <div className="sp-sec-head">
+        <h3 id="sp-drill-h" className="sr-only">組成：最貴的是哪一塊</h3>
+        <nav aria-label="組成的位置"><ol className="sp-crumbs">{crumbs.map((c, i) => <li key={i}>{c.go ? <button type="button" data-action="drill-up" onClick={c.go}>{c.label}</button> : <span aria-current="location" dir="auto">{c.label}</span>}</li>)}</ol></nav>
+        <span className="sp-key-val tabular-nums" data-total={total.toFixed(2)}>{usd(total)}</span>
+        {!at && <Seg<By> label="依什麼分" attr="by" items={BY} value={by} onPick={setBy} />}
+      </div>
+      <ol className="sp-drows" aria-label="大的在前">
+        {list.slice(0, 10).map((p, i) => {
+          const go = down(p);
+          const body = <><span className="sp-hot">{i === 0 && <Flame aria-hidden="true" />}</span><span className="sp-drow-t" dir="auto" title={p.label}>{p.label}</span><TwoBar p={p} max={max} />
+            <span className="sp-num">{usd(p.usd)}</span><span className="sp-num sp-meta" title="agent 佔這列">{p.usd > 0 ? pct(p.agent / p.usd) : '—'}</span><span>{go && <ChevronRight aria-hidden="true" />}</span></>;
+          return <li key={p.key} className="sp-drow">{go ? <button type="button" data-action={at ? 'drill-stage' : 'drill-task'} onClick={go}>{body}</button> : p.href ? <a href={p.href} data-action="open-talk">{body}</a> : <div>{body}</div>}</li>;
+        })}
+        {rest.length > 0 && <li className="sp-drow sp-meta"><div><span /><span>其餘 {rest.length} 個</span><span /><span className="sp-num">{usd(rest.reduce((n, p) => n + p.usd, 0))}</span><span /><span /></div></li>}
+        {!list.length && <li className="sp-meta">這段期間沒有花費。換一段期間，或把帳號切回「全部帳號」。</li>}
+      </ol>
+      {at?.stage !== undefined && at.task.sessions[0] && <a className="sp-meta" href={hrefOf('work', at.task.sessions[0], 'dispatch')} data-action="open-dispatch">每次派工的花費在 工作 › 派工</a>}
+    </section>
   );
 }
-
-// ── 總覽（mockup-spend.html）：要你做的事＋篩選、四塊 KPI 磚、四張工具卡（額度最多 5 列，其餘三張 4 列），多的一行，看全部進明細。
-const TONE_TEXT: Record<QuotaRow['tone'], string> = { out: '已用完', low: '會在重設前用完', ok: '撐得到重設', none: '還沒有讀數' };
-const TONE_ICON = { out: Ban, low: TriangleAlert, ok: CircleCheck, none: Hourglass } as const;
-const RANGE_WORD: Record<RangeKind, string> = { week: '本週', lastweek: '上週', '30': '近 30 天', custom: '這段期間' };
-const left = (used: number | null) => (used === null ? '—' : `剩 ${Math.max(0, 100 - used)}%`);
-const tileTone = (q: QuotaRow | undefined) => (!q || q.tone === 'none' ? undefined : q.tone === 'out' ? 'bad' as const : q.tone === 'low' ? 'warn' as const : 'ok' as const);
-const detailAt = (at: string) => hrefOf('spend') + '?tab=detail&at=' + at;
-// 手機（窄於 640px）：四張卡用 K 的 SegTabs 切，一次一張；寬螢幕四張都在，不帶 hidden。
-const PANES = [['quota', '額度'], ['top', '最貴的任務'], ['types', 'agent 類型'], ['kinds', '用量種類']] as const;
-type Pane = (typeof PANES)[number][0];
-const PHONE = '(max-width: 640px)';
-function useNarrow(): boolean {
-  const [n, setN] = useState(() => window.matchMedia(PHONE).matches);
-  useEffect(() => { const m = window.matchMedia(PHONE), on = () => setN(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
-  return n;
-}
-function p5(q: QuotaRow, now: number): string {
-  if (q.used5 === null) return q.tone === 'none' ? '還沒有讀數：這個帳號的 session 跑起來才會有' : '已重設，還沒有新讀數';
-  if (q.used5 >= 100) return `用了 ${q.used5}%` + (q.resets5 ? `，${clock(q.resets5, now)} 重設` : '');
-  return (q.out5 ? `約 ${clock(q.out5, now)} 用完（估）` : '重設前用不完（估）') + (q.resets5 ? ` · ${clock(q.resets5, now)} 重設` : '');
-}
-function p7(q: QuotaRow, now: number): string {
-  if (q.pct7 === null) return '還沒有 7d 讀數';
-  if (q.pct7 >= 100) return `已用完，${q.resets ? clock(q.resets, now) + ' 重設' : '重設時間不明'}`;
-  return (q.out ? `${clock(q.out, now)} 用完` : '重設前用不完') + (q.resets ? ` · ${clock(q.resets, now)} 重設` : '');
-}
-
-function QuotaCard({ rows, active, now }: { rows: QuotaRow[]; active: string | null; now: number }) {
-  const low = rows.filter((q) => q.tone === 'out' || q.tone === 'low').length;
+// 哪種做法比較貴（舊 Sessions 卡，Sessions.tsx:252）：這段期間走到 land 的任務按路線分。
+function RoutesCard({ rows }: { rows: RouteCost[] }) {
   return (
-    <ToolCard title="額度" count={rows.length} more={detailAt('quota')} block="spend-quota">
-      {rows.length ? <table className="sp-qa">
-        <caption className="sr-only">每個帳號 5h 與 7d 剩下的額度，和照現在速度幾點用完；快用完的在上面</caption>
-        <thead><tr><th scope="col">帳號</th><th scope="col">5h · 照最近 1 小時的速度估</th><th scope="col">7d · 照近 24 小時的速度</th></tr></thead>
-        <tbody>{rows.slice(0, 5).map((q) => { const Icon = TONE_ICON[q.tone]; return (
-          <tr key={q.key} data-tone={q.tone}>
-            <th scope="row"><span className="sp-qa-id"><Icon aria-hidden="true" /><span className="sr-only">{TONE_TEXT[q.tone]}：</span><span dir="auto">{q.name}</span><span className="sp-meta">{q.key === active ? '使用中' : '沒在用'}</span></span></th>
-            <td><b className="tabular-nums">{left(q.used5)}</b> <span className="sp-meta" data-source="lib/quota.js forecast5h">{p5(q, now)}</span></td>
-            <td><b className="tabular-nums">{left(q.pct7)}</b> <span className="sp-meta" data-source="lib/quota.js forecast">{p7(q, now)}</span></td>
-          </tr>); })}</tbody>
-      </table> : <p className="sp-meta">還沒有帳號的額度讀數。任何帳號的 session 跑起來、pane 寫下讀數後，各帳號 5h 與 7d 剩多少會出現在這裡。</p>}
-      {low > 0 && <p className="sp-meta sp-rest-line">{low} 個已用完或會在重設前用完</p>}
+    <ToolCard title="哪種做法比較貴" count={rows.reduce((n, r) => n + r.n, 0)} block="spend-routes">
+      {rows.length ? <table className="sp-t"><caption className="sr-only">這段期間走到 land 的任務按路線分組：每件花費的中位與件數，貴的在上面</caption>
+        <thead><tr><th scope="col" colSpan={2}>路線（實心＝走過）</th><th scope="col" className="sp-num">每件中位</th><th scope="col" className="sp-num">件</th></tr></thead>
+        <tbody>{rows.slice(0, 5).map((r) => { const went = ROUTE.filter((_, i) => r.stops[i]); return (
+          <tr key={r.stops.map(Number).join('')}><th scope="row"><span className="sp-route" role="img" aria-label={`走過 ${went.length} 站：${went.join('、')}`} title={went.join(' → ')}>{r.stops.map((on, i) => <i key={i} data-at={on ? 'done' : 'todo'} />)}</span></th>
+            <td><span className="sp-meter" aria-hidden="true"><i style={{ inlineSize: r.pct + '%' }} /></span></td><td className="sp-num">{usd(r.each)}</td><td className="sp-num">{r.n}</td></tr>); })}</tbody></table>
+        : <p className="sp-meta">這段期間還沒有任務走到 land。</p>}
     </ToolCard>
   );
 }
 
-type Line = { key: string; name: ReactNode; meta?: string; usd: number; bar?: number };
-function RowsCard({ title, block, more, unit, list, total, empty }: { title: string; block: string; more: string; unit: string; list: Line[]; total: number; empty: string }) {
-  const four = list.slice(0, 4), rest = list.slice(4), restUsd = rest.reduce((n, x) => n + x.usd, 0);
-  const u = cents([...four.map((x) => x.usd), restUsd], total, rest.length ? 4 : undefined);
-  return (
-    <ToolCard title={title} count={list.length} more={more} block={block}>
-      {four.length ? <ul className="sp-rows" data-sum={total.toFixed(2)} aria-label={`${title}，大的在前`}>
-        {four.map((x, i) => <li key={x.key} className="sp-row">
-          <span className="sp-row-t">{x.name}</span>
-          {x.meta !== undefined && <span className="sp-meta" dir="auto">{x.meta}</span>}
-          {x.bar !== undefined && <span className="sp-meter" aria-hidden="true"><i style={{ inlineSize: x.bar * 100 + '%' }} /></span>}
-          <span className="sp-num">{pct(total ? x.usd / total : 0)}</span>
-          <span className="sp-num">{usd(u[i])}</span>
-        </li>)}
-      </ul> : <p className="sp-meta">{empty}</p>}
-      {rest.length > 0 && <p className="sp-meta sp-rest-line">其餘 {rest.length} {unit} · <span className="tabular-nums">{usd(u[4])}</span></p>}
-    </ToolCard>
-  );
-}
-
-function Overview({ data, now, rows, acc, facts, r, kpi, filters }: { data: StationData | null; now: number; rows: QuotaRow[]; acc: string; facts: Fact[]; r: Range; kpi: Kpi; filters: ReactNode }) {
-  const active = activeOf(data), q = rows.find((x) => x.key === (acc !== 'all' ? acc : active)) ?? rows[0];
-  const ask = askOf(rows, active, now), mine = pick(facts, r.days, acc), k = kindsOf(mine), who = q ? ' · ' + q.name : '';
-  const today = dailyOf(facts, [dayOf(now)], acc)[0];
-  const delta = kpi.prev === null ? '資料不夠早，往前比不了' : `比${PREV[r.kind]}${kpi.dir === 'up' ? '多' : kpi.dir === 'down' ? '少' : '一樣'} ${usd(Math.abs(kpi.delta))}${kpi.pct !== null ? `（${kpi.dir === 'down' ? '−' : '+'}${kpi.pct}%）` : ''}`;
-  const kinds: Line[] = [...KINDS.map((x) => ({ key: x, name: KIND_LABEL[x], usd: k.usd[x] })), ...(k.unsplit > 0 ? [{ key: UNSPLIT, name: '沒有分成分', usd: k.unsplit }] : [])]
-    .filter((x) => x.usd > 0.005).sort((a, b) => b.usd - a.usd);
-  const top = kinds[0]?.usd ?? 0;
-  const narrow = useNarrow(), [pane, setPane] = useState<Pane>('quota');
-  const off = (k: Pane) => narrow && k !== pane;
-  return (
-    <div data-block="spend" className="sp sp-dash">
-      <h1 className="sr-only">花費</h1>
-      <div data-block="spend-head" className="sp-ask">
-        <AskBanner items={ask ? [{ text: ask, href: detailAt('quota') }] : []} empty="沒有要你處理的：每個帳號照現在的速度都撐得到重設。" />
-        <div data-block="spend-filter" className="sp-ask-ctl">{filters}</div>
-      </div>
-      <div data-block="spend-kpi" className="sp-kpis" data-sum={kpi.total.toFixed(2)}>
-        <KpiTile label={'5h 額度' + who} value={q ? left(q.used5) : '—'} sub={q ? p5(q, now) : '還沒有讀數'} tone={tileTone(q)} emphasis spark={q?.spark5} />
-        <KpiTile label={'7d 額度' + who} value={q ? left(q.pct7) : '—'} sub={q ? p7(q, now) : '還沒有讀數'} tone={tileTone(q)} spark={q?.spark7} />
-        <KpiTile label={RANGE_WORD[r.kind] + '花了'} value={usd(kpi.total)} sub={delta} spark={dailyOf(facts, r.days, acc)} />
-        <KpiTile label="今天" value={usd(today)} sub={`每天平均 ${usd(kpi.avg)}` + (kpi.maxDay ? ` · 最貴 ${md(kpi.maxDay.day)} ${usd(kpi.maxDay.usd)}` : '')} />
-      </div>
-      <SegTabs block="spend-tabs" tabs={PANES.map(([key, label]) => ({ key, label }))} active={pane} onPick={(k) => setPane(k as Pane)} />
-      <div className="sp-cards">
-        <div className="sp-pane" data-pane="quota" hidden={off('quota')}><QuotaCard rows={rows} active={active} now={now} /></div>
-        <div className="sp-pane" data-pane="top" hidden={off('top')}><RowsCard title="最貴的任務" block="spend-top" more={hrefOf('sessions') + '?sort=cost'} unit="個" total={kpi.total} empty="這段期間沒有花到錢的任務。換一段區間，或把帳號切回「全部帳號」。"
-          list={topOf(mine, 'task').map((x) => ({ key: x.key, usd: x.usd, meta: x.project || '—', name: <a href={hrefOf('sessions') + '?task=' + encodeURIComponent(x.name)} data-action="open-task" dir="auto" title={x.name}>{x.name}</a> }))} /></div>
-        <div className="sp-pane" data-pane="types" hidden={off('types')}><RowsCard title="依 agent 類型" block="spend-types" more={detailAt('types')} unit="種" total={kpi.total} empty="這段期間主 session 與 agent 都沒有花費。"
-          list={typesOf(mine).map((x) => ({ key: x.type, usd: x.usd, name: <code dir="auto">{x.type}</code> }))} /></div>
-        <div className="sp-pane" data-pane="kinds" hidden={off('kinds')}><RowsCard title="錢花在哪種用量" block="spend-kinds" more={detailAt('kinds')} unit="種" total={k.U} empty="這段期間沒有用量。"
-          list={kinds.map((x) => ({ ...x, bar: top ? x.usd / top : 0 }))} /></div>
-      </div>
-    </div>
-  );
-}
-
-export function Spend({ data, load, now, route, reload }: PageProps) {
-  const [range, setRange] = useState<RangeKind>('30');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+export function SpendTab({ data: review, range, page }: { data: ReviewData; range: Range; page: PageProps }) {
+  const { data, load, now, reload, route } = page;
+  const want = route.query.get('view');
+  const [view, setView] = useState<View>(VIEWS.some(([k]) => k === want) ? (want as View) : 'comp');
   const [acc, setAcc] = useState('all');
   const [metric, setMetric] = useState<Metric>('usd');
   const [dim, setDim] = useState<Dim>('acc');
   const [names, setNames] = useState<Record<string, string> | null>(null);
   const [said, setSaid] = useState<{ text: string; undo?: [string, string] } | null>(null);
   const [machine, setMachine] = useState<Record<string, Machine | string>>({});
-  const r = rangeOf(range, now, from, to), span = r.days[0] + '..' + r.days[r.days.length - 1];
+  const r = rangeOf('custom', now, dayOf(range.from), dayOf(range.to)), span = r.days[0] + '..' + r.days[r.days.length - 1];
   const { facts, spans } = useMemo(() => factsOf(data), [data]);
   const accounts = useMemo(() => accountsOf(data, names ?? namesOf(data)), [data, names]);
-  // 舊網址 #/spend/quota7、#/spend/quota5h 與 ?tab=detail 是明細；at= 捲到那一節（#sp-<at>-h）。
-  const old = route.parts[0] === 'quota7' || route.parts[0] === 'quota5h' ? route.parts[0] : null;
-  const detail = old !== null || route.query.get('tab') === 'detail', at = old ? 'quota' : route.query.get('at');
-  const st = stacksOf({ days: r.days, acc, metric, dim }, facts, spans, accounts), kpi = kpiOf(facts, r, acc);
-  const bad = range === 'custom' && from !== '' && to !== '' && from > to;
+  const tasks = useMemo(() => inRange(review.tasks, range), [review, range]);
+  const st = stacksOf({ days: r.days, acc, metric, dim }, facts, spans, accounts), kpi = kpiOf(facts, r, acc), rows = pick(facts, r.days, acc);
+  const qs = quotaRows(data, accounts, now), q = qs.find((x) => x.key === (acc !== 'all' ? acc : activeOf(data))) ?? qs[0];
   // 全機 transcript 的同一段（GET /station/spend，lib/spendrange.js）：每段只問一次，只當註記，不併進合計。
   useEffect(() => {
     if (machine[span] !== undefined) return;
@@ -420,8 +321,6 @@ export function Spend({ data, load, now, route, reload }: PageProps) {
     const [a, b] = span.split('..');
     void getJson<Machine>(`/station/spend?from=${a}&to=${b}&top=10`).then((got) => setMachine((m) => ({ ...m, [span]: got.ok ? got.data : `這次讀不到（${got.status ? 'serve 回了 ' + got.status : '連不上 serve'}）` })));
   }, [span]);
-  // The heading is drawn only once BlockState has data, so a link opened while loading scrolls when it arrives.
-  useEffect(() => { if (detail && at && !old) document.getElementById('sp-' + at + '-h')?.scrollIntoView({ block: 'start' }); }, [detail, at, old, load.hasData]);
   // 改名寫機器 profile 的 station.accounts（reset key 與 uuid 前 8 碼）；頁面先換，寫不進去就換回來。
   async function rename(a: Account, raw: string, undo = false) {
     const base = names ?? namesOf(data), clean = raw.trim() === a.fallback ? '' : raw, value = namesValue(base, [a.key, ...a.uuids], clean);
@@ -432,41 +331,21 @@ export function Spend({ data, load, now, route, reload }: PageProps) {
     setSaid(undo ? { text: `已改回 ${shown}。` } : { text: `已記住：${shown} 是${a.reset.replace(' 重置', '')}重置的帳號，之後都用這個名字。`, undo: [a.key, a.name] });
     reload();
   }
-  const pickRange = (k: RangeKind) => { if (k === 'custom' && !from) { setFrom(r.days[0]); setTo(r.days[r.days.length - 1]); } setRange(k); };
   const undoName = () => { const a = said?.undo && accounts.find((x) => x.key === said.undo![0]); if (a && said?.undo) void rename(a, said.undo[1], true); };
-  const dates = range === 'custom' && <div className="sp-dates">
-    <div className="sp-field"><label className="sp-ctl-label" htmlFor="sp-from">從</label><input id="sp-from" className="sp-input tabular-nums" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-    <div className="sp-field"><label className="sp-ctl-label" htmlFor="sp-to">到</label><input id="sp-to" className="sp-input tabular-nums" type="date" value={to} aria-invalid={bad || undefined} aria-describedby="sp-date-err" onChange={(e) => setTo(e.target.value)} /></div>
-    {bad && <p id="sp-date-err" className="sp-field-err" role="alert">「到」早於「從」：把「到」改成 {md(from)} 或之後。</p>}
-  </div>;
-  if (!detail) return (
-    <BlockState load={load} empty={false} emptyText="" rows={2}>
-      <Overview data={data} now={now} rows={quotaRows(data, accounts, now)} acc={acc} facts={facts} r={r} kpi={kpi} filters={<>
-        <Seg label="區間" attr="range" action="set-range" items={RANGES} value={range} onPick={pickRange} />
-        {dates}
+  return (
+    <div data-block="spend" className="sp">
+      <section data-block="spend-head" className="sp-sec-head" aria-label="花費">
+        <h2 className="text-2xl font-semibold">花費</h2>
+        <Seg<View> label="檢視" attr="view" action="set-view" items={VIEWS} value={view} onPick={setView} />
+        {q && q.pct7 !== null && <button type="button" className="sp-qchip" data-action="open-quota" data-tone={q.tone} aria-label={`${q.name} 7d 額度用了 ${q.pct7}%`} title={`${q.name} 7d 用了 ${q.pct7}%`} onClick={() => setView('use')}>
+          {q.tone === 'ok' ? <Gauge aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}<span className="tabular-nums">{q.pct7}%</span><span className="sp-meta">7d</span></button>}
         <div className="sp-ctl"><label className="sp-ctl-label" htmlFor="sp-acc">帳號</label>
           <select id="sp-acc" className="sp-input" data-action="set-account" value={acc} onChange={(e) => setAcc(e.target.value)}>
             <option value="all">全部帳號</option>{accounts.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
           </select></div>
-      </>} />
-    </BlockState>
-  );
-  return (
-    <div data-block="spend" className="sp">
-      <section data-block="spend-head" className="sp-head" aria-labelledby="sp-title">
-        <div className="sp-title">
-          <a className="sp-back" href={hrefOf('spend')}>花費總覽</a>
-          <h1 id="sp-title" className="text-2xl font-semibold">花費明細</h1>
-          <span className="sp-sub tabular-nums">{md(r.days[0])} — {md(r.days[r.days.length - 1])} · {r.days.length} 天</span>
-          <span className="sp-read">資料讀於 <span className="tabular-nums">{readAtLabel(load.readAt)}</span> · 每 3 秒重讀</span>
-        </div>
-        <div className="sp-ctls">
-          <Seg label="區間" attr="range" action="set-range" items={RANGES} value={range} onPick={pickRange} />
-          {dates}
-          <Seg label="帳號" attr="acc" action="set-account" items={[['all', '全部帳號'], ...accounts.map((a): [string, string] => [a.key, a.name])]} value={acc} onPick={setAcc} />
-        </div>
       </section>
-      <BlockState load={load} empty={false} emptyText="" rows={2}>
+      <div className="sp-pane" data-pane="comp" hidden={view !== 'comp'}><Drill tasks={tasks} rows={rows} /><RoutesCard rows={routeCost(tasks)} /></div>
+      <div className="sp-pane" data-pane="day" hidden={view !== 'day'}><BlockState load={load} empty={false} emptyText="" rows={2}>
         <Kpis kpi={kpi} range={r.kind} days={r.days.length} note={acc === 'all' ? machine[span] : undefined} />
         <section data-block="spend-chart" className="sp-sec" aria-labelledby="sp-chart-h">
           <div className="sp-sec-head">
@@ -484,8 +363,14 @@ export function Spend({ data, load, now, route, reload }: PageProps) {
           <Plot st={st} metric={metric} today={dayOf(now)} />
           <DayTable st={st} metric={metric} />
         </section>
-        <Where rows={pick(facts, r.days, acc)} total={kpi.total} data={data} accounts={accounts} acc={acc} focus={old} />
-      </BlockState>
+      </BlockState></div>
+      <div className="sp-pane" data-pane="use" hidden={view !== 'use'}><BlockState load={load} empty={false} emptyText="" rows={2}>
+        <div data-block="spend-where" className="sp-where">
+          <Kinds rows={rows} rate={opusRate(data?.prices)} verified={String(data?.pricesVerified ?? '—')} />
+          <Quota rows={qs.filter((x) => acc === 'all' || x.key === acc)} unknown={rows.filter((f) => f.acc === UNKNOWN).reduce((n, f) => n + f.usd, 0)} />
+        </div>
+      </BlockState></div>
     </div>
   );
 }
+

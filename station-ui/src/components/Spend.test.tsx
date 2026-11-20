@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Spend } from './Spend';
+import { SpendTab } from './Spend';
 import { dayAt, when } from '@/lib/spend';
+import { hrefOf } from '@/lib/route';
 import type { PageProps, StationData } from '@/lib/route';
+import type { Range, ReviewData, ReviewTask } from '@/lib/review';
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Spend.css'), 'utf8');
@@ -33,16 +35,23 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (down && url
   : { ok: true, status: 200, text: async (): Promise<string> => reply(url), json: async (): Promise<unknown> => JSON.parse(reply(url)) }));
 beforeEach(() => { down = ''; fetchMock.mockClear(); vi.stubGlobal('fetch', fetchMock); });
 afterEach(() => vi.unstubAllGlobals());
-function draw(over: Partial<PageProps> = {}) {
-  const props: PageProps = { data: DATA, load: OK, now: NOW, route: { page: 'spend', parts: [], query: new URLSearchParams('tab=detail') }, go: vi.fn(), reload: vi.fn(), openGate: vi.fn(), ...over };
-  return { ...render(<Spend {...props} />), props };
+const local = (day: string) => new Date(day + 'T00:00:00').getTime();
+const RANGE: Range = { from: local(d(-29)), to: NOW };
+const rt = (task: string, usd: number, k: number): ReviewTask => ({ task, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version: '0.246.0', started: local(d(k)) + 36e6, ended: local(d(k)) + 43e6,
+  usd, priced: true, ms: 72e5, gateWaitMs: null, backs: 0, sessions: ['s-' + task.slice(0, 1)],
+  stages: [{ stage: 'build', ms: 36e5, usd: usd / 2, mainUsd: usd / 4, agentUsd: usd / 4, types: { implementer: usd / 4 } }, { stage: 'plan', ms: 36e5, usd: usd / 2, mainUsd: usd / 2, agentUsd: 0, types: {} }] });
+const REVIEW: ReviewData = { tasks: [rt('甲任務', 10, -1), rt('乙任務', 30, -2)], versions: [], metrics: [], missing: [] };
+function draw(over: { view?: string; data?: StationData | null; load?: PageProps['load']; range?: Range } = {}) {
+  const props: PageProps = { data: over.data === undefined ? DATA : over.data, load: over.load ?? OK, now: NOW, route: { page: 'review', tab: 'spend', query: new URLSearchParams('view=' + (over.view ?? 'day')), legacy: 'spend', parts: [] },
+    go: vi.fn(), reload: vi.fn(), openGate: vi.fn() };
+  return { ...render(<SpendTab data={REVIEW} range={over.range ?? RANGE} page={props} />), props };
 }
 const sums = (c: HTMLElement) => [...c.querySelectorAll('[data-sum]')].map((e) => e.getAttribute('data-sum'));
 
 describe('Spend', () => {
   it('the KPI, the legend and the day table add up to one total', () => {
     const { container } = draw();
-    expect(sums(container)).toEqual(['6.07', '6.07', '6.07', '6.07', '6.07', '6.07']);
+    expect(sums(container)).toEqual(['6.07', '6.07', '6.07', '6.07']);
     const parts = [...container.querySelectorAll('.sp-legend .sp-key-val')].map((e) => Number(e.textContent!.replace(/[$,]/g, '')));
     expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(6.07, 2);
   });
@@ -51,14 +60,6 @@ describe('Spend', () => {
     const delta = container.querySelector('.sp-delta')!;
     expect([delta.getAttribute('data-dir'), delta.textContent, Boolean(delta.querySelector('svg'))]).toEqual(['down', '少花 $3.93', true]);
     expect(await screen.findByText('$9.50')).toBeTruthy();
-  });
-  it('上週 with nothing spent draws the empty plot, and the range buttons carry set-range', () => {
-    const { container } = draw();
-    const btns = container.querySelectorAll('[data-action="set-range"]');
-    expect(btns).toHaveLength(4);
-    fireEvent.click(btns[1]);
-    expect([btns[1].getAttribute('aria-pressed'), sums(container)[0]]).toEqual(['true', '0.00']);
-    expect(container.querySelector('.sp-empty-plot')?.textContent).toContain('沒有花費');
   });
   it('time as bar height disables the splits time has none of and retitles the chart', () => {
     const { container } = draw();
@@ -91,54 +92,18 @@ describe('Spend', () => {
 describe('Spend — where the money went', () => {
   it('every table under the chart closes on the KPI total (圖與 KPI 合計一致)', () => {
     const { container } = draw();
-    expect([sums(container).length, [...new Set(sums(container))]]).toEqual([6, ['6.07']]);
+    expect([sums(container).length, [...new Set(sums(container))]]).toEqual([4, ['6.07']]);
     expect(container.querySelector('[data-block="spend-kinds"] [data-kind="unsplit"]')?.textContent).toContain('$0.40');
   });
-  it('the top list goes by task or by session, a session opening its conversation', () => {
-    const { container } = draw();
-    expect(container.querySelector('[data-action="open-task"]')?.getAttribute('href')).toBe('#/sessions?task=' + encodeURIComponent('甲任務'));
-    fireEvent.click(container.querySelector('[data-topby="session"]')!);
-    expect(container.querySelector('[data-action="open-talk"]')?.getAttribute('href')).toBe('#/s/aaaaaaaa-1/talk');
+  it('用量與額度 sums up each account, a spent one flagged, with no links to the old quota pages', () => {
+    const q = draw({ view: 'use' }).container.querySelector('[data-block="spend-quota"]')!;
+    expect([q.querySelector('[data-q="out"] .sp-flag')?.textContent, q.querySelector('a')]).toEqual(['已用完', null]);
   });
-  it('every top-list link carries a title naming the whole name and where it goes', () => {
-    const { container } = draw();
-    const titles = (action: string) => [...container.querySelectorAll(`[data-block="spend-top"] [data-action="${action}"]`)].map((a) => a.getAttribute('title') ?? '');
-    const task = titles('open-task');
-    expect(task.length).toBeGreaterThan(0);
-    expect(task.every((t) => /^.+ — 開這個 task 的 session 列表$/.test(t))).toBe(true);
-    expect(task[0]).toBe('甲任務 — 開這個 task 的 session 列表');
-    fireEvent.click(container.querySelector('[data-topby="session"]')!);
-    const talk = titles('open-talk');
-    expect(talk.length).toBeGreaterThan(0);
-    expect(talk.every((t) => /^.+ — 開 session [\w-]{1,8} 的對話$/.test(t))).toBe(true);
-    expect(talk[0]).toBe('甲任務 — 開 session aaaaaaaa 的對話');
-  });
-  it('quota is a summary per account, a spent one flagged, linking the 7d and 5h routes', () => {
-    const q = draw({ route: { page: 'spend', parts: ['quota7'], query: new URLSearchParams() } }).container.querySelector('[data-block="spend-quota"]')!;
-    expect([q.getAttribute('data-focus'), q.querySelector('[data-q="out"] .sp-flag')?.textContent]).toEqual(['quota7', '已用完']);
-    expect([...q.querySelectorAll('.sp-links a')].map((a) => a.getAttribute('href'))).toEqual(['#/spend/quota7', '#/spend/quota5h']);
-  });
-  // Seven tasks of seven agent types at x.111 each: the rounded parts fall a cent short, so the cent lands on 其餘.
-  const many = { ...DATA, sessions: Array.from({ length: 7 }, (_, i) => ({ id: `m${i}`, task: `任務${i}`, project: 'p', account: '4 12:00', days: [row(0, 'agent', `t${i}`, five(7 - i + 0.111, 0))] })) } as unknown as StationData;
-  const money = (c: HTMLElement, block: string) => {
-    const t = c.querySelector(`[data-block="${block}"]`)!, amt = (r: Element) => r.querySelector('.sp-num')!.textContent!;
-    const sum = [...t.querySelectorAll('tbody tr, .sp-rest')].reduce((n, r) => n + Number(amt(r).replace(/[$,]/g, '')), 0);
-    return [t.querySelector('.sp-rest th')?.textContent, t.querySelector('.sp-rest') && amt(t.querySelector('.sp-rest')!), sum.toFixed(2), t.querySelector('[data-sum]')?.getAttribute('data-sum')];
-  };
-  it('past five tasks or six types the rest is one 其餘 row, and the amounts still add up to data-sum', () => {
-    const { container } = draw({ data: many });
-    expect(money(container, 'spend-top')).toEqual(['其餘 2 個 task', '$3.23', '28.78', '28.78']);
-    expect(money(container, 'spend-types')).toEqual(['其餘 1 種：t6', '$1.12', '28.78', '28.78']);
-    fireEvent.click(container.querySelector('[data-topby="session"]')!);
-    expect(money(container, 'spend-top')).toEqual(['其餘 2 個 session', '$3.23', '28.78', '28.78']);
-  });
-  it('the top list toggle says which is on, and a session row says it opens the conversation', () => {
-    const { container } = draw();
-    const on = () => ['task', 'session'].map((k) => container.querySelector(`[data-topby="${k}"]`)!.getAttribute('aria-pressed'));
-    const meta = () => container.querySelector('[data-block="spend-top"] tbody .sp-meta')?.textContent;
-    expect([on(), meta()]).toEqual([['true', 'false'], 'fankeel · 1 個 session · 實驗室']);
-    fireEvent.click(container.querySelector('[data-topby="session"]')!);
-    expect([on(), meta()]).toEqual([['false', 'true'], 'aaaaaaaa · fankeel · 實驗室 · 打開看對話']);
+  it('a range with nothing spent draws the empty plot, every 合計 at $0.00 and the kinds table says so', () => {
+    const { container } = draw({ range: { from: local(d(-13)), to: local(d(-7)) } });
+    expect(sums(container)).toEqual(Array(4).fill('0.00'));
+    expect(container.querySelector('.sp-empty-plot')?.textContent).toContain('沒有花費');
+    expect(container.querySelector('[data-block="spend-kinds"] tbody td')?.textContent).toBe('這段期間沒有用量，五種成分都是 0。換一段有 session 跑過的區間。');
   });
   const qa = (k: number, forecast: { pct: number; resets: number | null; out: number | null } | null) => ({ key: `${k} 09:00`, wd: k, hm: '09:00', uuids: [], forecast, windows: [], pp7: null });
   const lines = (data: StationData) => [...draw({ data }).container.querySelectorAll('[data-block="spend-quota"] li[data-q]')]
@@ -157,22 +122,14 @@ describe('Spend — where the money went', () => {
     expect(lines(data).map((x) => x[2])).toEqual([`照近 24 小時的速度，${when(NOW + day)} 用完。重置時間不明。`, '照近 24 小時的速度，用不完。重置時間不明。']);
   });
   it('the quota narrows to the picked account, the unaccounted spend shown only under 全部帳號 or 未知帳號', () => {
-    const { container } = draw();
+    const { container } = draw({ view: 'use' });
     const shown = () => [...container.querySelectorAll('[data-block="spend-quota"] li')].map((li) => li.getAttribute('data-q') ?? li.textContent);
     const unknown = '這段期間 $0.40 花在沒記到帳號的 session，不在任何一個帳號的額度裡。';
     expect(shown()).toEqual(['out', 'ok', unknown]);
-    fireEvent.click(container.querySelector('[data-action="set-account"][data-acc="4 12:00"]')!);
+    fireEvent.change(container.querySelector('#sp-acc')!, { target: { value: '4 12:00' } });
     expect(shown()).toEqual(['out']);
-    fireEvent.click(container.querySelector('[data-action="set-account"][data-acc="unknown"]')!);
+    fireEvent.change(container.querySelector('#sp-acc')!, { target: { value: 'unknown' } });
     expect(shown()).toEqual([unknown]);
-  });
-  it('a range with nothing spent says so in each table, every 合計 still there at $0.00', () => {
-    const { container } = draw();
-    fireEvent.click(container.querySelector('[data-range="lastweek"]')!);
-    const cell = (b: string) => container.querySelector(`[data-block="${b}"] tbody td`)?.textContent;
-    expect([cell('spend-kinds'), cell('spend-top'), cell('spend-types')]).toEqual(['這段期間沒有用量，五種成分都是 0。換一段有 session 跑過的區間。',
-      '這段期間沒有花到錢的 task。換一段區間，或把帳號切回「全部帳號」。', '這段期間主 session 與 agent 都沒有花費。']);
-    expect(sums(container)).toEqual(Array(6).fill('0.00'));
   });
 });
 
@@ -187,8 +144,8 @@ describe('Spend — controls', () => {
   it('picking one account narrows every total to it and drops the machine-wide note', async () => {
     const { container } = draw();
     expect(await screen.findByText('$9.50')).toBeTruthy();
-    fireEvent.click(container.querySelector('[data-action="set-account"][data-acc="4 12:00"]')!);
-    expect(sums(container)).toEqual(['5.00', '5.00', '5.00', '5.00', '5.00', '5.00']);
+    fireEvent.change(container.querySelector('#sp-acc')!, { target: { value: '4 12:00' } });
+    expect(sums(container)).toEqual(['5.00', '5.00', '5.00', '5.00']);
     expect(container.querySelector('[data-block="spend-kpi"] .sp-note')).toBeNull();
   });
   it('復原 after a rename writes the old name back and says so', async () => {
@@ -214,14 +171,6 @@ describe('Spend — controls', () => {
     expect([container.querySelector('#sp-ren'), shownName(container)]).toEqual([null, '實驗室']);
     expect(fetchMock.mock.calls.some(([u]) => u === '/profile')).toBe(false);
   });
-  it('自訂 starts from the range on screen, and a 到 before 從 is an alert', () => {
-    const { container } = draw();
-    fireEvent.click(container.querySelector('[data-range="custom"]')!);
-    const from = container.querySelector('#sp-from') as HTMLInputElement, to = container.querySelector('#sp-to') as HTMLInputElement;
-    expect([from.value, to.value, screen.queryByRole('alert')]).toEqual([d(-29), d(0), null]);
-    fireEvent.change(to, { target: { value: d(-31) } });
-    expect([screen.getByRole('alert').textContent, to.getAttribute('aria-invalid')]).toEqual([`「到」早於「從」：把「到」改成 ${d(-29).slice(5)} 或之後。`, 'true']);
-  });
   it('the chart walks day by day on arrows, Home and End, and Esc puts the tooltip away', () => {
     const { container } = draw();
     const hits = [...container.querySelectorAll<SVGRectElement>('.sp-hit')];
@@ -246,108 +195,12 @@ describe('Spend — controls', () => {
   });
 });
 
-describe('Spend — overview (F6: 頁頂 KPI 與額度表顯示)', () => {
-  const H = 36e5;
-  const home = { page: 'spend' as const, parts: [], query: new URLSearchParams() };
-  const acc1 = { key: '4 12:00', wd: 4, hm: '12:00', uuids: [], pp7: null, forecast: { pct: 65, resets: NOW + 2 * 864e5, out: NOW + 864e5 }, steps7: [{ from: 0, to: 1, v: 50 }, { from: 1, to: 2, v: 65 }],
-    windows: [{ start: NOW - 2 * H, end: NOW + 3 * H, steps: [{ from: NOW - 2 * H, to: NOW - H, v: 20 }, { from: NOW - H, to: NOW, v: 38 }] }], out5: NOW + 2 * H };
-  const acc2 = { key: '5 03:00', wd: 5, hm: '03:00', uuids: [], pp7: null, forecast: { pct: 40, resets: NOW + 3 * 864e5, out: null }, windows: [] };
-  const sessions = (DATA.sessions as unknown as Record<string, unknown>[]).map((s, i) => ({ ...s, state: i === 0 ? 'live' : 'stale', updated: NOW - i * H }));
-  const LIVE = { ...DATA, sessions, quota: { accounts: [acc1, acc2] } } as unknown as StationData;
-  const block = (c: HTMLElement, b: string) => c.querySelector(`[data-block="${b}"]`)!;
-  it('opens on 要你做的事, four KPI tiles that close on the range total, and the quota table', () => {
-    const { container } = draw({ data: LIVE, route: home });
-    expect(block(container, 'spend-head').textContent).toContain('實驗室 會在重設前用完：5h 約 11:00（估），7d 週三 09:00。可以換到「週五 03:00 重置的帳號」。');
-    const kpi = block(container, 'spend-kpi');
-    expect(kpi.getAttribute('data-sum')).toBe('6.07');
-    for (const s of ['剩 62%', '約 11:00 用完（估） · 12:00 重設', '剩 35%', '週三 09:00 用完 · 週四 09:00 重設', '$6.07', '$3.75']) expect(kpi.textContent).toContain(s);
-    const trs = [...block(container, 'spend-quota').querySelectorAll('tbody tr')];
-    expect([trs.map((tr) => tr.getAttribute('data-tone')), trs[0].textContent?.includes('使用中'), trs[1].textContent?.includes('沒在用')]).toEqual([['low', 'ok'], true, true]);
-    expect(block(container, 'spend-chart')).toBeNull();
-  });
-  it('a card shows four rows and folds the rest into one line, its amounts adding to the total', () => {
-    const crowd = { ...LIVE, sessions: Array.from({ length: 7 }, (_, i) => ({ id: `m${i}`, task: `任務${i}`, project: 'p', account: '4 12:00', days: [row(0, 'agent', `t${i}`, five(7 - i + 0.111, 0))] })) } as unknown as StationData;
-    const { container } = draw({ data: crowd, route: home });
-    const card = (b: string) => [block(container, b).querySelectorAll('.sp-row').length, block(container, b).querySelector('.sp-rest-line')?.textContent, block(container, b).querySelector('[data-sum]')?.getAttribute('data-sum')];
-    expect([card('spend-top'), card('spend-types'), card('spend-kinds')]).toEqual([[4, '其餘 3 個 · $6.34', '28.78'], [4, '其餘 3 種 · $6.34', '28.78'], [1, undefined, '28.78']]);
-    expect(block(container, 'spend-top').querySelector('[data-action="open-task"]')?.getAttribute('href')).toBe('#/sessions?task=' + encodeURIComponent('任務0'));
-  });
-  it('a top-list task name too long for its row keeps the whole name in its title', () => {
-    const { container } = draw({ route: home });
-    const a = block(container, 'spend-top').querySelector('[data-action="open-task"]');
-    expect([a?.textContent, a?.getAttribute('title')]).toEqual(['甲任務', '甲任務']);
-  });
-  it('with every account lasting to its reset the banner says nothing is waiting', () => {
-    const calm = { ...LIVE, quota: { accounts: [acc2] } } as unknown as StationData;
-    expect(block(draw({ data: calm, route: home }).container, 'spend-head').textContent).toContain('沒有要你處理的：每個帳號照現在的速度都撐得到重設。');
-  });
-  it('the account select narrows the tiles to that account', () => {
-    const { container } = draw({ data: LIVE, route: home });
-    fireEvent.change(container.querySelector('#sp-acc')!, { target: { value: '5 03:00' } });
-    const kpi = block(container, 'spend-kpi');
-    expect([kpi.getAttribute('data-sum'), kpi.textContent?.includes('剩 60%'), kpi.textContent?.includes('5h 額度 · 週五 03:00 重置的帳號')]).toEqual(['0.67', true, true]);
-  });
-  it('看全部 is the detail view: the chart and the tables, a way back, and the section it was opened at', () => {
-    const { container } = draw({ data: LIVE, route: { page: 'spend', parts: [], query: new URLSearchParams('tab=detail&at=kinds') } });
-    expect([Boolean(block(container, 'spend-chart')), Boolean(container.querySelector('#sp-kinds-h')), container.querySelector('.sp-back')?.getAttribute('href')]).toEqual([true, true, '#/spend']);
-  });
-  it('at 412px the cards are tabs (spend-tabs): only the picked card shows, the others carry hidden; wide, none is hidden', () => {
-    const panes = (c: HTMLElement) => [...c.querySelectorAll('.sp-pane')].map((p) => [p.getAttribute('data-pane'), (p as HTMLElement).hidden]);
-    expect(panes(draw({ data: LIVE, route: home }).container).every(([, h]) => h === false)).toBe(true);
-    cleanup();
-    const mm = vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: /max-width: 640px/.test(q) ? 412 <= 640 : false, media: q, onchange: null,
-      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as unknown as MediaQueryList);
-    try {
-      const { container } = draw({ data: LIVE, route: home });
-      expect(block(container, 'spend-tabs')).not.toBeNull();
-      expect(panes(container)).toEqual([['quota', false], ['top', true], ['types', true], ['kinds', true]]);
-      const tab = [...block(container, 'spend-tabs').querySelectorAll<HTMLElement>('button, [role="tab"]')].find((b) => b.textContent?.startsWith('最貴的任務'))!;
-      fireEvent.click(tab);
-      expect(panes(container)).toEqual([['quota', true], ['top', false], ['types', true], ['kinds', true]]);
-    } finally { mm.mockRestore(); }
-  });
-  it('the cards turn into tabs when the window narrows past 640px after the page is drawn', () => {
-    let narrow = false, on: (() => void) | null = null;
-    const mm = vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ get matches() { return narrow; }, media: q, onchange: null,
-      addEventListener(_t: string, f: () => void) { on = f; }, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as unknown as MediaQueryList);
-    try {
-      const { container } = draw({ data: LIVE, route: home });
-      const hidden = () => [...container.querySelectorAll<HTMLElement>('.sp-pane')].map((p) => p.hidden);
-      expect(hidden()).toEqual([false, false, false, false]);
-      narrow = true;
-      act(() => on?.());
-      expect(hidden()).toEqual([false, true, true, true]);
-    } finally { mm.mockRestore(); }
-  });
-  it('看全部 opened before the data arrives scrolls to its section once the data is in', () => {
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
-    try {
-      const route = { page: 'spend' as const, parts: [], query: new URLSearchParams('tab=detail&at=kinds') };
-      const { container, rerender, props } = draw({ data: null, load: { loading: true, hasData: false, error: null, readAt: null }, route });
-      expect(container.querySelector('#sp-kinds-h')).toBeNull();
-      rerender(<Spend {...props} data={LIVE} load={OK} />);
-      expect(scroll.mock.contexts.map((e) => (e as Element).id)).toContain('sp-kinds-h');
-    } finally { scroll.mockRestore(); }
-  });
-  it('a poll that swaps in new data while hasData stays true does not scroll to the section again', () => {
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
-    try {
-      const route = { page: 'spend' as const, parts: [], query: new URLSearchParams('tab=detail&at=kinds') };
-      const { rerender, props } = draw({ data: LIVE, route });
-      const hits = () => scroll.mock.contexts.filter((e) => (e as Element).id === 'sp-kinds-h').length;
-      expect(hits()).toBe(1);
-      rerender(<Spend {...props} data={{ ...LIVE, nonce: 'n2' } as StationData} load={{ ...OK, readAt: NOW + 5000 }} />);
-      expect(hits()).toBe(1);
-    } finally { scroll.mockRestore(); }
-  });
-});
-
 describe('Spend — styles', () => {
   const rule = (sel: string) => { const at = css.indexOf(sel + ' {'); return at < 0 ? '' : css.slice(at, css.indexOf('}', at)); };
   it('under a coarse pointer every hand-rolled control is at least 44px', () => {
     const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('\n')[0];
     const tall = coarse.slice(0, coarse.indexOf('}'));
-    for (const sel of ['.sp-seg button', '.sp-input', '.sp-more summary', '.sp-name a', '.sp-links a']) expect(tall).toContain(sel);
+    for (const sel of ['.sp-seg button', '.sp-input', '.sp-more summary', '.sp-drow > button', '.sp-drow > a', '.sp-crumbs button', '.sp-qchip']) expect(tall).toContain(sel);
     expect(tall).toContain('min-block-size: 44px');
     expect(coarse).toMatch(/\.sp-icon-btn \{ inline-size: 44px; block-size: 44px; \}/);
   });
@@ -363,17 +216,37 @@ describe('Spend — styles', () => {
     expect(container.querySelector('.sp-plot')?.parentElement?.classList.contains('sd-scroll')).toBe(true);
     expect(rule('.sp-plot')).toMatch(/min-inline-size: 48rem/);
   });
-  it('the overview is four tiles across and a two-by-two card grid, one column below 1100px', () => {
-    expect(rule('.sp-kpis')).toMatch(/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-    expect(rule('.sp-cards')).toMatch(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-    expect(css).toMatch(/@media \(max-width: 1100px\) \{[^\n]*\.sp-cards \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-    expect(css).toMatch(/@media \(max-width: 640px\) \{[^\n]*\.sp-kpis \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+});
+
+describe('SpendTab — 組成、檢視與路線', () => {
+  const names = (c: HTMLElement) => [...c.querySelectorAll('[data-block="drill-all"] .sp-drow-t')].map((e) => e.textContent);
+  it('組成 opens on every task, dearest first; a task opens its stages in route order, a stage its agent types, and 全部 goes back', () => {
+    const { container } = draw({ view: 'comp' });
+    expect(names(container)).toEqual(['乙任務', '甲任務']);
+    fireEvent.click(container.querySelector('[data-action="drill-task"]')!);
+    expect(names(container)).toEqual(['plan', 'build']);
+    fireEvent.click(container.querySelectorAll('[data-action="drill-stage"]')[1]);
+    expect(names(container)).toEqual(['主 session', 'implementer']);
+    expect(container.querySelector('[data-action="open-dispatch"]')?.getAttribute('href')).toBe(hrefOf('work', 's-乙', 'dispatch'));
+    fireEvent.click(screen.getByRole('button', { name: '全部' }));
+    expect(names(container)).toEqual(['乙任務', '甲任務']);
   });
-  it('a card row and the back link are 44px under a coarse pointer too', () => {
-    const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('\n')[0];
-    for (const sel of ['.sp-row-t a', '.sp-back']) expect(coarse.slice(0, coarse.indexOf('}'))).toContain(sel);
+  it('the session view links each row to its conversation in 工作', () => {
+    const { container } = draw({ view: 'comp' });
+    fireEvent.click(container.querySelector('[data-by="session"]')!);
+    expect(container.querySelector('[data-block="drill-all"] [data-action="open-talk"]')?.getAttribute('href')).toBe(hrefOf('work', 'aaaaaaaa-1', 'chat'));
   });
-  it('a card row link clips with an ellipsis, not a hard cut', () => {
-    expect(css).toMatch(/\.sp-row-t a \{ display: block;[^}]*overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/);
+  it('哪種做法比較貴 groups the landed tasks by route, the median per task', () => {
+    const row = draw({ view: 'comp' }).container.querySelector('[data-block="spend-routes"] tbody tr')!;
+    expect([...row.querySelectorAll('.sp-num')].map((e) => e.textContent)).toEqual(['$20.00', '2']);
+  });
+  it('the views switch panes, and the 7d chip opens 用量與額度', () => {
+    const { container } = draw({ view: 'comp' });
+    const shown = () => [...container.querySelectorAll<HTMLElement>('.sp-pane')].filter((p) => !p.hidden).map((p) => p.dataset.pane);
+    expect(shown()).toEqual(['comp']);
+    fireEvent.click(container.querySelector('[data-view="day"]')!);
+    expect(shown()).toEqual(['day']);
+    fireEvent.click(container.querySelector('[data-action="open-quota"]')!);
+    expect(shown()).toEqual(['use']);
   });
 });
