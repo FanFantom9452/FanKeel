@@ -85,6 +85,11 @@ describe('SessionTimeline', () => {
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     expect(nums[2].getAttribute('aria-current')).toBe('page');
   });
+  it('the 花費 column keeps 16px off the right edge, header and cells', () => {
+    const { container } = render(<SessionTimeline detail={withEvents([stageEv(0)])} now={T0} />);
+    expect(container.querySelector('thead th:last-child')!.className.split(' ')).toContain('pe-4');
+    expect(container.querySelector('tbody tr[data-kind] td:last-child')!.className.split(' ')).toContain('pe-4');
+  });
   it('a missing time and duration are a dash, not blank or zero', () => {
     const { container } = render(<SessionTimeline detail={withEvents([{ t: null, kind: 'test', text: 'x' }])} now={T0} />);
     const cells = container.querySelectorAll('tbody tr td');

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hrefOf, parseRoute, type PageProps, type StationData } from '@/lib/route';
@@ -511,6 +511,16 @@ describe('工作頁的中央分頁（spec §3）', () => {
     talkPages = { 0: TALK(0, 3) };
     fireEvent.click(again);
     await waitFor(() => expect(block('work-chat').textContent).toBe('對話 3/3'));
+  });
+  it('at 412 經過 and 派工 sit 16px in from the edge like 對話; 對話 is not padded twice', () => {
+    draw('trail', ROW);
+    expect(block('work-trail').className.split(' ')).toContain('max-sm:px-4');
+    cleanup();
+    draw('dispatch', ROW);
+    expect(block('work-dispatch').className.split(' ')).toContain('max-sm:px-4');
+    cleanup();
+    draw('chat', ROW);
+    expect(block('work-chat').className).not.toMatch(/px-4/);
   });
   it('對話 never reads /station/talk for a session with no transcript', () => {
     draw('chat', ROW);

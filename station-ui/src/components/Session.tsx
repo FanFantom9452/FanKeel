@@ -516,7 +516,7 @@ export function TrailTab({ s, p }: TabArgs) {
   const r = s as SessionRow;
   const [detail, retry] = useDetail(r.id, Boolean(r.hasDetail), r.updated);
   return (
-    <div data-block="work-trail" className="sd-panel">
+    <div data-block="work-trail" className="sd-panel max-sm:px-4">
       {needDetail(r, detail, retry, (d) => <SessionTimeline detail={d} now={p.now} />)}
       <InterceptsBlock m={r.intercepts} />
     </div>
@@ -527,7 +527,7 @@ export function TrailTab({ s, p }: TabArgs) {
 export function DispatchTab({ s, p }: TabArgs) {
   const r = s as SessionRow;
   const [detail, retry] = useDetail(r.id, Boolean(r.hasDetail), r.updated);
-  return <div data-block="work-dispatch" className="sd-panel">{needDetail(r, detail, retry, (d) => <SessionDispatch detail={d} now={p.now} />)}</div>;
+  return <div data-block="work-dispatch" className="sd-panel max-sm:px-4">{needDetail(r, detail, retry, (d) => <SessionDispatch detail={d} now={p.now} />)}</div>;
 }
 
 /** 工作 › 對話：分頁開了才讀 /station/talk/<id>；404（沒有 transcript 的全文）就從細節檔列提示與關卡。 */
