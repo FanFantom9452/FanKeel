@@ -55,4 +55,34 @@ describe('Explore', () => {
     fireEvent.click(screen.getByRole('button', { name: '哪種 agent 最貴' }));
     expect(rows(container)).toEqual([['implementer', '$2.50', '3']]);
   });
+  it('saving under a preset name leaves one button of that name, now and after a reload', () => {
+    const { container, unmount } = render(<Explore data={DATA} range={RANGE} />);
+    const named = (n: string) => [...container.querySelectorAll('[data-action="load-report"]')].filter((b) => b.textContent === n).length;
+    fireEvent.change(container.querySelector('#q-name')!, { target: { value: '版本對花費' } });
+    fireEvent.click(container.querySelector('[data-action="save-report"]')!);
+    expect(named('版本對花費')).toBe(1);
+    unmount();
+    const again = render(<Explore data={DATA} range={RANGE} />);
+    expect([...again.container.querySelectorAll('[data-action="load-report"]')].filter((b) => b.textContent === '版本對花費')).toHaveLength(1);
+  });
+  it('changing the split drops the ticked tasks, so 逐站並排 goes away', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('rect[data-g="0.245.0"]')!);
+    for (const box of container.querySelectorAll('[data-block="q-drill"] input[type="checkbox"]')) fireEvent.click(box);
+    expect(container.querySelector('[data-block="q-compare"]')).not.toBeNull();
+    fireEvent.click(container.querySelector('[aria-label="拆開看"] [data-v="tier"]')!);
+    expect(container.querySelector('[data-block="q-compare"]')).toBeNull();
+  });
+  it('every control grows to 44px on a coarse pointer', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('rect[data-g="0.245.0"]')!);
+    const cls = (sel: string) => container.querySelector(sel)?.getAttribute('class') ?? '';
+    const tall = ['[data-action="set-metric"]', '[aria-label="拆開看"] button', '[data-action="load-report"]', '[data-action="set-project"]', '#q-name', '[data-action="open-drill"]', '[data-block="q-drill"] li'];
+    for (const sel of tall) expect(cls(sel), sel).toContain('pointer-coarse:min-h-11');
+    expect(cls('[data-action="set-chart"]')).toContain('pointer-coarse:size-11');
+    expect(cls('[data-block="q-drill"] label:has(input[type="checkbox"])')).toContain('pointer-coarse:size-11');
+    expect(cls('rect[data-coarse-hit]')).toContain('pointer-coarse:inline');
+    fireEvent.click(container.querySelector('[data-action="set-chart"][data-v="line"]')!);
+    expect(container.querySelectorAll('circle[data-g]').length).toBe(container.querySelectorAll('rect[data-coarse-hit]').length);
+  });
 });

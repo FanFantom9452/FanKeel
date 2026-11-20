@@ -19,8 +19,8 @@ export const PRESETS: Query[] = [{ ...BASE, name: '版本對花費', metric: 'us
 const AGG = { median: '每件中位數', mean: '每件平均', sum: '合計' } as const;
 const CHARTS: [Chart, string, typeof ChartColumn][] = [['bar', '長條', ChartColumn], ['line', '折線', ChartLine], ['table', '只看表', Table2]];
 const CMPS: [Cmp, string][] = [['none', '不比'], ['prev', '前一期'], ['ab', 'A 對 B']];
-const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px]';
-const OPT = 'min-h-9 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
+const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] pointer-coarse:min-h-11';
+const OPT = 'min-h-9 pointer-coarse:min-h-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
 const C1 = 'var(--sp-1, #2a78d6)', C0 = 'var(--sp-0, #999)';
 
 export function fmt(m: ReviewMetric, v: number | null): string {
@@ -30,6 +30,8 @@ export function fmt(m: ReviewMetric, v: number | null): string {
   return String(Math.round(v * 10) / 10);
 }
 function saved(): Query[] { try { const v: unknown = JSON.parse(localStorage.getItem(STORE) ?? '[]'); return Array.isArray(v) ? (v as Query[]) : []; } catch { return []; } }
+// 存成跟內建同名的報表蓋掉內建那顆，不然兩顆同名按鈕、同一個 React key。
+const withPresets = (mine: Query[]) => [...PRESETS.filter((p) => !mine.some((r) => r.name === p.name)), ...mine];
 
 function Pill<T extends string>({ label, items, value, onPick, off }: { label: string; items: [T, string][]; value: T; onPick(v: T): void; off?(v: T): boolean }) {
   return <div role="group" aria-label={label} className="inline-flex flex-wrap rounded-md border">{items.map(([k, t]) => <button key={k} type="button" data-v={k} aria-pressed={k === value} disabled={off?.(k)} className={OPT} onClick={() => onPick(k)}>{t}</button>)}</div>;
@@ -49,6 +51,7 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
           onClick: () => onPick(g.key), onKeyDown: (e: KeyboardEvent<SVGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(g.key); } } };
         return (
           <g key={g.key}>
+            <rect aria-hidden="true" data-coarse-hit x={L + band * i} y={T} width={band} height={ih} fill="transparent" className="hidden pointer-coarse:inline" onClick={() => onPick(g.key)} />
             {chart === 'bar' && was !== null && <rect x={cx(i) - w} y={y(was)} width={w - 2} height={T + ih - y(was)} fill={C0}><title>前一期 {fmt(m, was)}</title></rect>}
             {chart === 'bar' ? <rect {...hit} x={was !== null ? cx(i) : cx(i) - w / 2} y={y(v)} width={w} height={T + ih - y(v)} fill={C1} /> : <circle {...hit} cx={cx(i)} cy={y(v)} r={6} fill={C1} />}
             <text x={cx(i)} y={H - 16} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{g.key}</text>
@@ -65,7 +68,7 @@ function Results({ rows, prev, m, onPick }: { rows: Group[]; prev: Map<string, n
     <table data-block="q-table" className="w-full text-[13px]"><caption className="sr-only">結果表：每組的值、前一期與件數</caption>
       <thead><tr className="text-muted-foreground"><th scope="col" className="p-2 text-start">組</th><th scope="col" className="p-2 text-end">{m.label}（{AGG[m.agg]}）</th>{prev && <th scope="col" className="p-2 text-end">前一期</th>}<th scope="col" className="p-2 text-end">件</th></tr></thead>
       <tbody>{rows.map((g) => <tr key={g.key} data-g={g.key} className="border-b">
-        <th scope="row" className="p-2 text-start font-normal"><button type="button" data-action="open-drill" className="underline underline-offset-4" dir="auto" onClick={() => onPick(g.key)}>{g.key}</button></th>
+        <th scope="row" className="p-2 text-start font-normal"><button type="button" data-action="open-drill" className="underline underline-offset-4 pointer-coarse:min-h-11" dir="auto" onClick={() => onPick(g.key)}>{g.key}</button></th>
         <td className={td}>{fmt(m, g.value)}</td>{prev && <td className={td}>{fmt(m, prev.get(g.key) ?? null)}</td>}<td className={td}>{g.n}</td></tr>)}</tbody>
     </table>
   );
@@ -78,8 +81,8 @@ function Drawer({ g, m, picked, onTick, onClose }: { g: Group; m: ReviewMetric; 
       <div className="flex items-center gap-2"><h3 className="flex-1 text-sm font-semibold" dir="auto">{g.key} · {g.n} 件</h3><Button variant="ghost" size="icon" aria-label="關掉" data-action="close-drill" onClick={onClose}><X aria-hidden="true" /></Button></div>
       <p className="text-xs text-muted-foreground">勾 2–3 件逐站並排</p>
       <ol className="flex flex-col">{list.map((t) => { const on = picked.includes(t); return (
-        <li key={t.task + t.started} className="flex min-h-9 items-center gap-2 border-b text-[13px]">
-          <input type="checkbox" aria-label={`比較「${t.task}」`} checked={on} disabled={!on && picked.length >= 3} onChange={() => onTick(t)} />
+        <li key={t.task + t.started} className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 border-b text-[13px]">
+          <label className="inline-grid place-items-center pointer-coarse:size-11"><input type="checkbox" aria-label={`比較「${t.task}」`} checked={on} disabled={!on && picked.length >= 3} onChange={() => onTick(t)} /></label>
           {t.sessions[0] ? <a href={hrefOf('work', t.sessions[0])} dir="auto" title={t.task} className="min-w-0 flex-1 truncate underline underline-offset-4">{t.task}</a> : <span dir="auto" className="min-w-0 flex-1 truncate">{t.task}</span>}
           <span className="tabular-nums">{fmt(m, valueOf(t, m.key))}</span></li>); })}</ol>
     </aside>
@@ -101,19 +104,19 @@ function Compare({ list, onClear }: { list: ReviewTask[]; onClear(): void }) {
 
 export function Explore({ data, range }: { data: ReviewData; range: Range }) {
   const [q, setQ] = useState<Query>({ ...BASE, name: '未命名查詢', metric: data.metrics[0]?.key ?? 'usd', split: 'version' });
-  const [reports, setReports] = useState<Query[]>(() => [...PRESETS, ...saved()]);
+  const [reports, setReports] = useState<Query[]>(() => withPresets(saved()));
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReviewTask[]>([]);
   const m = data.metrics.find((x) => x.key === q.metric) ?? data.metrics[0];
   if (!m) return <p className="text-sm text-muted-foreground">review.json 沒有任何指標。</p>;
-  const set = (over: Partial<Query>) => { setQ((p) => ({ ...p, ...over })); setOpen(null); };
+  const set = (over: Partial<Query>) => { setQ((p) => ({ ...p, ...over })); setOpen(null); setPicked([]); };
   const keep = (ts: ReviewTask[]) => ts.filter((t) => (!q.project || t.project === q.project) && (!q.tier || (t.tier ?? NONE) === q.tier) && (!q.done || t.ended !== null));
   const all = groupBy(keep(inRange(data.tasks, range)), m, q.split);
   const rows = q.cmp === 'ab' && q.split ? all.filter((g) => g.key === q.a || g.key === q.b) : all;
   const prev = q.cmp === 'prev' ? new Map(groupBy(keep(inRange(data.tasks, prevRange(range))), m, q.split).map((g) => [g.key, g.value])) : null;
   const g = open === null ? null : rows.find((x) => x.key === open) ?? null;
   const projects = [...new Set(data.tasks.map((t) => t.project).filter(Boolean))].sort(), tiers = [...new Set(data.tasks.map((t) => t.tier ?? NONE))].sort();
-  const save = () => { const mine = [...saved().filter((r) => r.name !== q.name), q]; localStorage.setItem(STORE, JSON.stringify(mine)); setReports([...PRESETS, ...mine]); };
+  const save = () => { const mine = [...saved().filter((r) => r.name !== q.name), q]; localStorage.setItem(STORE, JSON.stringify(mine)); setReports(withPresets(mine)); };
   const tick = (t: ReviewTask) => setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : p.length < 3 ? [...p, t] : p));
   const load = (r: Query) => { setQ(data.metrics.some((x) => x.key === r.metric) ? r : { ...r, metric: m.key }); setOpen(null); setPicked([]); };
   return (
@@ -148,7 +151,7 @@ export function Explore({ data, range }: { data: ReviewData; range: Range }) {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex-1 text-base font-semibold">{m.label} · {AGG[m.agg]}{q.split ? ' · 依' + (SPLITS.find(([k]) => k === q.split)?.[1] ?? '') : ''}</h2>
               <div role="group" aria-label="圖的種類" className="inline-flex rounded-md border">{CHARTS.map(([k, t, Icon]) => <button key={k} type="button" data-action="set-chart" data-v={k} aria-pressed={q.chart === k} aria-label={t} title={t}
-                className="grid size-9 place-items-center aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-foreground" onClick={() => setQ({ ...q, chart: k })}><Icon aria-hidden="true" className="size-4" /></button>)}</div>
+                className="grid size-9 pointer-coarse:size-11 place-items-center aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-foreground" onClick={() => setQ({ ...q, chart: k })}><Icon aria-hidden="true" className="size-4" /></button>)}</div>
             </div>
             {rows.length ? <>{q.chart !== 'table' && <Plot rows={rows} prev={prev} m={m} chart={q.chart} onPick={setOpen} />}<Results rows={rows} prev={prev} m={m} onPick={setOpen} /></>
               : <p className="text-sm text-muted-foreground">這段期間沒有符合的任務。放寬篩選，或換一段期間。</p>}
