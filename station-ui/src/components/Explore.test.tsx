@@ -1,0 +1,58 @@
+// station-ui/src/components/Explore.test.tsx — 回顧 › 探索（review-final.html f3）：指標×拆開看、未收集、前一期、抽屜與逐站並排、存成報表。
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Explore, STORE } from './Explore';
+import type { ReviewData, ReviewStage, ReviewTask } from '@/lib/review';
+
+const H = 36e5, DAY = 864e5, D0 = new Date(2026, 10, 1).getTime();
+const st = (stage: string, usd: number, impl = 0): ReviewStage => ({ stage, ms: H, usd, mainUsd: usd - impl, agentUsd: impl, types: impl ? { implementer: impl } : {} });
+const task = (name: string, version: string, usd: number, day: number): ReviewTask => ({ task: name, project: 'fankeel', tier: 'bounded', route: ['plan', 'build', 'land'], version,
+  started: D0 + day * DAY, ended: D0 + day * DAY + H, usd, priced: true, ms: 2 * H, gateWaitMs: H, backs: 0, sessions: ['s-' + name], stages: [st('plan', usd / 2), st('build', usd / 2, usd / 4)] });
+const DATA: ReviewData = {
+  tasks: [task('甲', '0.245.0', 10, 1), task('乙', '0.245.0', 30, 2), task('丙', '0.246.0', 8, 3), task('戊', '0.245.0', 4, -5)],
+  versions: [{ version: '0.245.0', date: D0 }, { version: '0.246.0', date: D0 + 3 * DAY }],
+  metrics: [{ key: 'usd', label: '$/任務', agg: 'median', unit: 'usd' }, { key: 'gateWaitMs', label: 'gate 等待', agg: 'median', unit: 'ms' }],
+  missing: ['改檔數'],
+};
+const RANGE = { from: D0, to: D0 + 30 * DAY };
+const rows = (c: HTMLElement) => [...c.querySelectorAll('[data-block="q-table"] tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent));
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+
+describe('Explore', () => {
+  it('opens on the first metric by version: one row per version, its median and n, newest first; 未收集 cannot be picked', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    expect(rows(container)).toEqual([['0.246.0', '$8.00', '1'], ['0.245.0', '$20.00', '2']]);
+    const off = container.querySelector('button[disabled][title^="session 紀錄"]');
+    expect(off?.textContent).toContain('改檔數');
+  });
+  it('gate 等待 cannot be split by 站 or agent 類型', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('[data-action="set-metric"][data-v="gateWaitMs"]')!);
+    const chip = (v: string) => (container.querySelector(`[aria-label="拆開看"] [data-v="${v}"]`) as HTMLButtonElement).disabled;
+    expect([chip('stage'), chip('type'), chip('tier')]).toEqual([true, true, false]);
+    expect(rows(container)[0]).toEqual(['0.246.0', '1.0 時', '1']);
+  });
+  it('前一期 adds the range before as a column', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('[aria-label="比較"] [data-v="prev"]')!);
+    expect(rows(container)).toEqual([['0.246.0', '$8.00', '—', '1'], ['0.245.0', '$20.00', '$4.00', '2']]);
+  });
+  it('a bar opens the tasks behind it, dearest first; ticking two lays them side by side by stage', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('rect[data-g="0.245.0"]')!);
+    const drill = container.querySelector('[data-block="q-drill"]')!;
+    expect([...drill.querySelectorAll('li a')].map((a) => a.textContent)).toEqual(['乙', '甲']);
+    for (const box of drill.querySelectorAll('input[type="checkbox"]')) fireEvent.click(box);
+    const cmp = container.querySelector('[data-block="q-compare"] tbody')!;
+    expect([...cmp.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['plan', 'build', '合計']);
+  });
+  it('存成報表 keeps the query in localStorage, and a preset switches the split', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.change(container.querySelector('#q-name')!, { target: { value: '我的' } });
+    fireEvent.click(container.querySelector('[data-action="save-report"]')!);
+    expect(JSON.parse(localStorage.getItem(STORE)!)[0]).toMatchObject({ name: '我的', metric: 'usd', split: 'version' });
+    fireEvent.click(screen.getByRole('button', { name: '哪種 agent 最貴' }));
+    expect(rows(container)).toEqual([['implementer', '$2.50', '3']]);
+  });
+});
