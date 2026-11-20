@@ -143,6 +143,11 @@ describe('Files page', () => {
     expect(css).toMatch(/\.df-row:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--ring\)/);
     expect(css).toMatch(/\.df-icon \{[^}]*min-block-size: 44px; min-inline-size: 44px/);
   });
+  it('the search and sha inputs draw their own focus ring', () => {
+    expect(css).toMatch(/\.df-find input:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--ring\)/);
+    const src = readFileSync(resolve(__dirname, 'Files.tsx'), 'utf8');
+    for (const id of ['df-q', 'df-sha']) expect(src).toMatch(new RegExp(`<form [^>]*className="df-find"[^>]*>(?:(?!</form>)[\\s\\S])*<input [^>]*id="${id}"`));
+  });
 });
 
 const BAD = { ok: false as const, status: 500, why: 'boom' };

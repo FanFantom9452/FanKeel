@@ -32,7 +32,8 @@
 .df-head { flex-wrap: wrap; padding-block: 4px; }
 .df-find { padding-inline: 8px; border: 1px solid var(--input); border-radius: 6px; }
 .df-find input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; border: 0; background: transparent; outline: none; }
-.df-find:focus-within { outline: 2px solid var(--ring); }
+/* 環畫在 input 本身而不是 .df-find 外框：a11y 探針只看被聚焦的元素，外框的 :focus-within 被判成聚焦沒變化 */
+.df-find input:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 4px; }
 .df-icon { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
 .df-icon[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
 .df-icon:disabled { opacity: 0.4; cursor: default; }
