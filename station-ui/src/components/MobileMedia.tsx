@@ -177,7 +177,7 @@ export function Composer(props: { sessionId: string; root: string; nonce?: strin
       <div className="flex items-end gap-1">
         {SR && <button type="button" className={ROUND + ' ' + RING + (listening ? ' bg-[var(--sd-ok)] text-white ring-2 ring-[var(--sd-ok)]' : '')} data-action="mic" aria-pressed={listening} aria-label={listening ? '錄音中，按一下停止' : '用講的輸入'} onClick={listen}><Mic aria-hidden="true" /></button>}
         <label className="sr-only" htmlFor={boxId}>給 Claude 的下一句</label>
-        <textarea id={boxId} name="text" rows={1} className={'field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-md border bg-transparent px-3 py-2 ' + RING + (interim ? ' italic' : '')} placeholder="給 Claude 的下一句…" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <textarea id={boxId} name="text" rows={1} className={'field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-md border bg-transparent px-3 py-2 ' + RING + (interim ? ' italic' : '')} placeholder="說點什麼…" value={draft} onChange={(e) => setDraft(e.target.value)} />
         {/* input 用 sr-only 不用 hidden，鍵盤才 tab 得到；label 要 relative，sr-only 的 absolute 才不會撐寬頁面。 */}
         <label className={ROUND + ' relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2'} aria-label="加照片，一次可選多張">
           <input ref={fileRef} type="file" accept="image/*" multiple className="sr-only" data-action="pick"

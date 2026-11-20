@@ -269,7 +269,7 @@ function SessionPage({ id, machine, data, back }: Props) {
           <div className="min-w-0 flex-1"><h1>{'連 ' + machine + ' 被拒絕'}</h1></div></header>
         <div className="flex flex-col items-start gap-2 p-4">
           <p className="[overflow-wrap:anywhere]">{'這個 session 在 ' + machine + ' 上。連過去被拒絕了，讀不到對話；可以再試一次，或到 ' + machine + ' 的桌機上看。'}</p>
-          <button type="button" className="m-btn" data-action="retry" onClick={phone.retry}>再試一次</button>
+          <Button type="button" variant="outline" className="m-btn" data-action="retry" onClick={phone.retry}>再試一次</Button>
         </div>
       </div>
     );
@@ -310,7 +310,7 @@ function SessionPage({ id, machine, data, back }: Props) {
       <ol ref={log} data-block="m-chat" role="log" tabIndex={0} aria-label={'和「' + task + '」的對話'} className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3">
         {phone.status === 'wait' && <li className="text-muted-foreground">讀取中…</li>}
         {phone.status === 'fail' && (
-          <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">{machine ? '讀不到對話：連不到 ' + machine + '，那台電腦睡著了，或它的 station 關了。' : '讀不到對話：電腦沒回應。'}</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<button type="button" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</button></li>
+          <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">{machine ? '讀不到對話：連不到 ' + machine + '，那台電腦睡著了，或它的 station 關了。' : '讀不到對話：電腦沒回應。'}</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<Button type="button" variant="outline" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</Button></li>
         )}
         {v && !items.length && <li className="text-muted-foreground">還沒有對話</li>}
         {items.map((it) => (it.kind === 'tools'

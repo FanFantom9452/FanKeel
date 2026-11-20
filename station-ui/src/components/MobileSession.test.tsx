@@ -681,6 +681,20 @@ describe('MobileSession on another computer', () => {
     expect(reads()).toBe(2);
   });
 
+  it('再試一次 and 重新讀取對話 are drawn as outlined buttons, not bare text', async () => {
+    stub({ [P + '/station/phone.json']: plain('only a paired phone reads another computer through this station', 403) });
+    const first = peer();
+    const again = await screen.findByRole('button', { name: '再試一次' });
+    expect([again.getAttribute('data-slot'), again.getAttribute('type')]).toEqual(['button', 'button']);
+    expect(again.className).toMatch(/(^|\s)border(\s|$)/);
+    first.unmount();
+    stub({ [P + '/station/phone.json']: plain('cannot reach lab-pc: connect ETIMEDOUT', 502) });
+    peer();
+    const reread = await screen.findByRole('button', { name: '重新讀取對話' });
+    expect([reread.getAttribute('data-slot'), reread.getAttribute('type')]).toEqual(['button', 'button']);
+    expect(reread.className).toMatch(/(^|\s)border(\s|$)/);
+  });
+
   it('a photo from another computer\'s session goes through its /station/peer/<machine>/ prefix; this station\'s goes straight', async () => {
     stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), '/station/phone.json': json(view()) });
     const first = peer();
