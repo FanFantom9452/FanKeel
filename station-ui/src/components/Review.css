@@ -2,7 +2,7 @@
 .rv-page { display: flex; flex-direction: column; min-block-size: 0; }
 .rv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-block-size: 52px; padding: 8px 24px; border-block-end: 1px solid var(--border); background: var(--background); }
 /* 412 寬放不下六個分頁：分頁列自己橫捲，不撐破子分頁列。捲動容器會裁掉超出的焦點框（offset 2px），padding 4px 留給它。 */
-.rv-tabs { display: flex; gap: 8px; min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; padding: 4px; }
+.rv-tabs { display: flex; gap: 8px; min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; padding: 4px; scrollbar-width: none; }
 /* 點擊目標 44px、間隔 8px 不放進 pointer: coarse：render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），那條 @media 從不中。 */
 .rv-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; white-space: nowrap; padding: 0 12px; border-radius: 6px; color: var(--sd-muted-ink); font-size: 14px; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .rv-tab svg, .rv-chip svg, .rv-cov svg, .rv-seg svg, .rv-state svg, .rv-m-l svg, .rv-delta svg, .rv-ev svg, .rv-pn-h svg, .rv-from svg { inline-size: 16px; block-size: 16px; flex: none; }
@@ -40,7 +40,7 @@
 .rv-delta { display: inline-flex; align-items: center; gap: 4px; }
 .rv-delta[data-tone="good"] { color: var(--chart-2); }
 .rv-delta[data-tone="bad"] { color: var(--destructive); }
-.rv-hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
+.rv-hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; gap: 16px; }
 .rv-chart, .rv-ins { padding: 16px; border: 1px solid var(--border); border-radius: 10px; }
 .rv-svg { display: block; inline-size: 100%; block-size: auto; }
 .rv-band { fill: var(--muted); opacity: .5; }
@@ -111,7 +111,14 @@
   .rv-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rv-pn[data-span="4"], .rv-pn[data-span="6"], .rv-pn[data-span="8"], .rv-gaps[data-span="4"] { grid-column: 1 / -1; }
 }
-@media (max-width: 639px) { .rv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 手機上子分頁列收成三行（分頁、版本與期間、涵蓋）。分頁列沒有捲軸，右緣淡出表示還有；末端留 24px，捲到底最後一個分頁不被淡掉。 */
+@media (max-width: 639px) {
+  .rv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rv-sub { padding: 8px 16px; }
+  .rv-tabs { flex: 1 0 100%; padding-inline-end: 24px; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .rv-sp { display: none; }
+  .rv-cov { min-block-size: 0; padding: 0; border: 0; font-size: 12px; }
+}
 /* 窄螢幕上子分頁列會折成兩三行，釘住就吃掉 100–150px，所以只在寬螢幕釘住。 */
 @media (min-width: 640px) { .rv-sub { position: sticky; inset-block-start: 0; z-index: 20; } }
 @media (prefers-reduced-motion: reduce) { .rv-tab { transition: none; } }

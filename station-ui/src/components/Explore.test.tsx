@@ -23,8 +23,10 @@ describe('Explore', () => {
   it('opens on the first metric by version: one row per version, its median and n, newest first; 未收集 cannot be picked', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);
     expect(rows(container)).toEqual([['0.246.0', '$8.00', '1'], ['0.245.0', '$20.00', '2']]);
-    const off = container.querySelector('button[disabled][title^="session 紀錄"]');
+    // 不是控制項：停用的 button 收不到焦點，a11y 量焦點框時每一顆都算沒有。
+    const off = container.querySelector('[title^="session 紀錄"]');
     expect(off?.textContent).toContain('改檔數');
+    expect(off?.matches('button, input, select, a[href], [tabindex]')).toBe(false);
   });
   it('gate 等待 cannot be split by 站 or agent 類型', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);
@@ -73,19 +75,27 @@ describe('Explore', () => {
     fireEvent.click(container.querySelector('[aria-label="拆開看"] [data-v="tier"]')!);
     expect(container.querySelector('[data-block="q-compare"]')).toBeNull();
   });
-  it('every control grows to 44px on a coarse pointer', () => {
+  it('every control is 44px at every width and 8px from the next', () => {
+    // render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），pointer-coarse: 從不中。
     const { container } = render(<Explore data={DATA} range={RANGE} />);
     fireEvent.click(container.querySelector('rect[data-g="0.245.0"]')!);
-    const cls = (sel: string) => container.querySelector(sel)?.getAttribute('class') ?? '';
+    fireEvent.click(container.querySelector('[data-block="q-drill"] input[type="checkbox"]')!);
+    fireEvent.click(container.querySelectorAll('[data-block="q-drill"] input[type="checkbox"]')[1]);
+    const cls = (sel: string) => (container.querySelector(sel)?.getAttribute('class') ?? '').split(/\s+/);
     const tall = ['[data-action="set-metric"]', '[aria-label="拆開看"] button', '[data-action="load-report"]', '[data-action="set-project"]', '#q-name', '[data-action="open-drill"]', '[data-block="q-drill"] li', '[data-block="q-drill"] li a', '[data-action="set-tier"]'];
-    for (const sel of tall) expect(cls(sel), sel).toContain('pointer-coarse:min-h-11');
-    expect(cls('[data-action="set-chart"]')).toContain('pointer-coarse:size-11');
-    expect(cls('[data-block="q-drill"] label:has(input[type="checkbox"])')).toContain('pointer-coarse:size-11');
+    for (const sel of tall) expect(cls(sel), sel).toContain('min-h-11');
+    expect(cls('[data-action="open-drill"]')).toContain('min-w-11');
+    for (const sel of ['[data-action="save-report"]', '[data-action="compare-clear"]']) expect(cls(sel), sel).toContain('h-11');
+    for (const sel of ['[data-action="set-chart"]', '[data-action="close-drill"]', '[data-block="q-drill"] label:has(input[type="checkbox"])']) expect(cls(sel), sel).toContain('size-11');
+    // 相鄰的鈕至少隔 8px：分段、指標清單、報表列、抽屜的任務列。
+    for (const sel of ['[aria-label="拆開看"]', '[aria-label="圖的種類"]', '[aria-label="存好的報表"]', '[data-block="q-builder"] section:first-child > div', '[data-block="q-drill"] ol']) expect(cls(sel), sel).toContain('gap-2');
+    // shadcn 的 Button 自己帶 pointer-coarse:（ui/button.tsx），上面已用 h-11、size-11 蓋過；手寫的控制項不該再靠它。
+    expect([...container.querySelectorAll('[class*="pointer-coarse:min-h-11"], [class*="pointer-coarse:size-11"]')].filter((e) => e.getAttribute('data-slot') !== 'button')).toEqual([]);
     expect(cls('rect[data-coarse-hit]')).toContain('pointer-coarse:inline');
     fireEvent.click(container.querySelector('[data-action="set-chart"][data-v="line"]')!);
     expect(container.querySelectorAll('circle[data-g]').length).toBe(container.querySelectorAll('rect[data-coarse-hit]').length);
     fireEvent.click(container.querySelector('[aria-label="比較"] [data-v="ab"]')!);
-    for (const sel of ['[data-action="set-a"]', '[data-action="set-b"]']) expect(cls(sel), sel).toContain('pointer-coarse:min-h-11');
+    for (const sel of ['[data-action="set-a"]', '[data-action="set-b"]']) expect(cls(sel), sel).toContain('min-h-11');
   });
   it('the grey 前一期 bar lets a tap through to the hit area under it', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);

@@ -188,6 +188,8 @@ function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: R
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open]);
+  // 412 寬分頁列橫捲：週報、文件健康在畫面外，進到那頁時把它捲進來。
+  useEffect(() => { document.querySelector('.rv-tab[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [tab]);
   const p = q.get('p') ?? '30d';
   const picked = (q.get('v') ?? '').split(',').filter(Boolean);
   const bands = data ? [...new Set(data.versions.map((x) => bandOf(x.version)))].sort(bandCmp).reverse() : [];
@@ -270,10 +272,13 @@ function Hero({ m, a, tasks, versions, range }: { m: Metric; a: Agg; tasks: Revi
   const top = m.rate ? 1 : Math.max((vals[Math.floor(vals.length * 0.95)] ?? 1) * 1.1, 1e-9);
   const y = (v: number) => H - B - ((H - B - TP) * Math.min(v, top)) / top;
   const bands = bandsOf(versions, range);
+  // 同儀表板：日期字約 30px 寬，隔 7、14… 天標一次，相鄰兩個至少 40px。
+  const days = Math.round(span / DAY), every = 7 * Math.max(1, Math.ceil((40 * days) / (7 * (W - L - R))));
   return (
     <svg ref={ref} className="rv-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={m.label + '，每個點一個落地任務，橫線是每條版本線的' + AGG_WORD[a] + '，豎線是發版'}>
       {bands.map((b, i) => <rect key={'b' + b.band} className="rv-band" data-alt={i % 2 ? '' : undefined} x={x(b.start)} y={TP} width={x(b.end) - x(b.start)} height={H - B - TP} />)}
-      {[0, 1, 2, 3, 4].map((i) => { const v = (top * i) / 4; return <g key={'g' + i}><line className="rv-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text className="rv-ax" x={L - 8} y={y(v) + 4} textAnchor="end">{fmt(m, v)}</text></g>; })}
+      {[0, 1, 2, 3, 4].map((i) => { const v = (top * i) / 4; return <g key={'g' + i}><line className="rv-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />{(m.rate || vals.some((z) => z > 0)) && <text className="rv-ax" x={L - 8} y={y(v) + 4} textAnchor="end">{fmt(m, v)}</text>}</g>; })}
+      {Array.from({ length: Math.ceil(days / every) }, (_, k) => range.from + k * every * DAY).map((t) => <text key={'x' + t} className="rv-ax" x={x(t + DAY / 2)} y={H - 8} textAnchor="middle">{md(t)}</text>)}
       {bands.map((b) => <g key={'r' + b.band}><line className="rv-rel" x1={x(b.start)} x2={x(b.start)} y1={TP - 6} y2={H - B} />{x(b.end) - x(b.start) >= 40 && <text className="rv-ax" x={x(b.start) + 4} y={TP - 10}>{b.band}</text>}</g>)}
       {!m.rate && pts.map((t, i) => <circle key={'d' + i} className="rv-dot" cx={x(t.ended!)} cy={y(val(t))} r={4}><title>{t.task + ' · ' + (t.version ?? '沒有版本') + ' · ' + fmt(m, val(t))}</title></circle>)}
       {bands.map((b) => {
@@ -370,7 +375,10 @@ function DayChart({ days, layers, fy, at, pin, hover, live, marks, label, fw, h 
   // 日期字約 30px 寬：天數多、圖窄時隔 14、21… 天標一次，字才不疊在一起。
   const step = 7 * Math.max(1, Math.ceil(40 / (7 * bw)));
   const vals = layers.flatMap((l) => (l.kind === 'stack' ? days.map((_, i) => l.layers.reduce((s, v) => s + v[i], 0)) : l.kind === 'band' ? l.hi : l.v)).filter((v): v is number => v != null);
-  const top = niceMax(Math.max(0, ...vals)), base = h - CB;
+  const peak = Math.max(0, ...vals), top = niceMax(peak), base = h - CB;
+  // 版本字約 30px 寬：發版擠在一起時從最新的往回，離上一個標字不到 40px 的只畫豎線。
+  const named = new Set<number>();
+  for (let k = marks.length - 1, last = Infinity; k >= 0; k--) if (marks[k].label && last - x(marks[k].i) >= 40) { named.add(k); last = x(marks[k].i); }
   const y = (v: number) => CT + (base - CT) * (1 - Math.min(v, top) / top);
   const path = (v: Series) => v.map((z, i) => (z == null ? '' : (i && v[i - 1] != null ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(z).toFixed(1))).join('');
   const bar = (i: number, a: number, b: number, cls: string, k: string) => <rect key={k} className={cls} x={x(i) - bw * 0.31} y={y(b)} width={Math.max(2, bw * 0.62)} height={Math.max(0.5, y(a) - y(b))} rx={1.5} />;
@@ -380,9 +388,9 @@ function DayChart({ days, layers, fy, at, pin, hover, live, marks, label, fw, h 
       onPointerMove={(e) => hover(dayAt(e))} onPointerLeave={() => hover(null)}
       onClick={(e) => { const i = dayAt(e); if (i != null) { hover(null); pin(i); } }}
       onKeyDown={(e) => { const i = ({ ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: n - 1, Escape: n - 1 } as Record<string, number | undefined>)[e.key]; if (typeof i === 'number') { e.preventDefault(); hover(null); pin(clamp(i)); } }}>
-      {[0, 1, 2, 3, 4].map((k) => <g key={'g' + k}><line className="rv-grid" x1={CL} x2={w - CR} y1={y((top * k) / 4)} y2={y((top * k) / 4)} /><text className="rv-ax" x={CL - 6} y={y((top * k) / 4) + 4} textAnchor="end">{fy((top * k) / 4)}</text></g>)}
+      {[0, 1, 2, 3, 4].map((k) => <g key={'g' + k}><line className="rv-grid" x1={CL} x2={w - CR} y1={y((top * k) / 4)} y2={y((top * k) / 4)} />{peak > 0 && <text className="rv-ax" x={CL - 6} y={y((top * k) / 4) + 4} textAnchor="end">{fy((top * k) / 4)}</text>}</g>)}
       {days.map((t, i) => (i % step ? null : <text key={'x' + i} className="rv-ax" x={x(i)} y={h - 6} textAnchor="middle">{md(t)}</text>))}
-      {marks.map((m, k) => <g key={'r' + k}><line className={m.label ? 'rv-rel' : 'rv-tick'} x1={x(m.i)} x2={x(m.i)} y1={m.label ? CT - 4 : base - 6} y2={base} />{m.label && <text className="rv-ax" x={x(m.i)} y={CT - 7} textAnchor="middle">{m.label}</text>}</g>)}
+      {marks.map((m, k) => <g key={'r' + k}><line className={m.label ? 'rv-rel' : 'rv-tick'} x1={x(m.i)} x2={x(m.i)} y1={m.label ? CT - 4 : base - 6} y2={base} />{m.label && named.has(k) && <text className="rv-ax" x={x(m.i)} y={CT - 7} textAnchor="middle">{m.label}</text>}</g>)}
       {layers.map((l, k) => {
         if (l.kind === 'stack') return <g key={k}>{days.map((_, i) => { let s = 0; return l.layers.map((v, j) => { const a = s; s += v[i]; return v[i] > 0 ? bar(i, a, s, STACK[j % 5], i + '-' + j) : null; }); })}</g>;
         if (l.kind === 'band') return <g key={k}>{l.lo.map((v, i) => (v == null || l.hi[i] == null ? null : bar(i, v, l.hi[i]!, 'rv-bd', 'd' + i)))}</g>;

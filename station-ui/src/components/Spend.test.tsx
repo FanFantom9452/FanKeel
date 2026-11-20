@@ -151,7 +151,9 @@ describe('Spend — controls', () => {
   it('復原 after a rename writes the old name back and says so', async () => {
     const { container, props } = draw();
     rename(container, 'Enter');
-    fireEvent.click(await screen.findByRole('button', { name: '復原' }));
+    // 44px at every width, like the hand-rolled controls: the shadcn sm size is 32px unless the pointer is coarse.
+    expect((await screen.findByRole('button', { name: '復原' })).className.split(' ')).toContain('h-11');
+    fireEvent.click(screen.getByRole('button', { name: '復原' }));
     await waitFor(() => expect(props.reload).toHaveBeenCalledTimes(2));
     const last = fetchMock.mock.calls.filter(([u]) => u === '/profile').at(-1)!;
     expect(new URLSearchParams(String(last[1]!.body)).get('value')).toBe('4 12:00=實驗室;1e4feb89=實驗室');
@@ -197,12 +199,28 @@ describe('Spend — controls', () => {
 
 describe('Spend — styles', () => {
   const rule = (sel: string) => { const at = css.indexOf(sel + ' {'); return at < 0 ? '' : css.slice(at, css.indexOf('}', at)); };
-  it('under a coarse pointer every hand-rolled control is at least 44px', () => {
-    const coarse = (css.split('@media (pointer: coarse)')[1] ?? '').split('\n')[0];
-    const tall = coarse.slice(0, coarse.indexOf('}'));
-    for (const sel of ['.sp-seg button', '.sp-input', '.sp-more summary', '.sp-drow > button', '.sp-drow > a', '.sp-crumbs button', '.sp-qchip']) expect(tall).toContain(sel);
-    expect(tall).toContain('min-block-size: 44px');
-    expect(coarse).toMatch(/\.sp-icon-btn \{ inline-size: 44px; block-size: 44px; \}/);
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const top = flat.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+  const body = (sel: string, src = top) => [...src.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+  it('every hand-rolled control is 44px at every width and 8px from the next', () => {
+    // render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），pointer: coarse 從不中。
+    for (const sel of ['.sp-seg button', '.sp-input', '.sp-more summary', '.sp-drow > *', '.sp-crumbs button', '.sp-qchip']) expect(body(sel), sel).toMatch(/min-block-size:\s*44px/);
+    expect(body('.sp-icon-btn')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
+    for (const sel of ['.sp-seg', '.sp-drows']) expect(body(sel), sel).toMatch(/(^|;)\s*gap:\s*8px/);
+    expect(flat).not.toMatch(/pointer:\s*coarse/);
+  });
+  it('under 640px a 組成 row puts its name on a line of its own and fits the 320px reflow check', () => {
+    const narrow = /@media \(max-width: 639px\) \{((?:[^{}]*\{[^}]*\})*)\s*\}/.exec(flat)?.[1] ?? '';
+    const row = body('.sp-drow > *', narrow);
+    const cols = /grid-template-columns:\s*([^;]+)/.exec(row)?.[1] ?? '';
+    const least = (t: string) => { const m = /^minmax\(([^,]+),/.exec(t); const v = m ? m[1] : t; return v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v) || 0; };
+    const tracks = cols.match(/minmax\([^)]*\)|\S+/g) ?? [];
+    const gap = Number(/column-gap:\s*(\d+)px/.exec(row)?.[1] ?? 12);
+    // a11y 在寬 320 量橫捲（捲軸佔 15px，剩 305）；回顧內文左右各 24px。
+    expect(tracks.length).toBe(5);
+    expect(tracks.reduce((s, t) => s + least(t), 0) + gap * (tracks.length - 1)).toBeLessThanOrEqual(305 - 48);
+    expect(body('.sp-drow > * > :nth-child(2)', narrow)).toMatch(/grid-area:\s*1 \/ 2 \/ 2 \/ 5/);
+    expect(body('.sp-drow > * > :nth-child(3)', narrow)).toMatch(/grid-area:\s*2 \/ 2/);
   });
   it('the empty chart and every overlay sit on logical insets only', () => {
     expect(rule('.sp-empty-plot')).toMatch(/inset-block: 0 40px; inset-inline: 56px 0/);

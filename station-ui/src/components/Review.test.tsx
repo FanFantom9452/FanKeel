@@ -388,3 +388,81 @@ describe('儀表板', () => {
     } finally { spy.mockRestore(); }
   });
 });
+
+describe('render 審查 h-fix1：軸字、分頁列、總覽大圖', () => {
+  const box = (width: number) => ({ left: 0, top: 0, x: 0, y: 0, width, height: 196, right: width, bottom: 196, toJSON() {} }) as DOMRect;
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const top = flat.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+  const body = (sel: string, src = top) => [...src.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+  const narrow = /@media \(max-width: 639px\) \{((?:[^{}]*\{[^}]*\})*)\s*\}/.exec(flat)?.[1] ?? '';
+  const xs = (ts: Element[]) => ts.map((t) => Number(t.getAttribute('x')));
+  const gaps = (v: number[]) => v.slice(1).map((x, i) => x - v[i]);
+  async function at338(tab: string, q: string, sel: string) {
+    stub(() => ok(DATA));
+    render(<Review {...props(tab, q)} />);
+    await waitFor(() => expect(document.querySelector(sel)).toBeTruthy());
+    return document.querySelector(sel)!;
+  }
+  it('dashboard date labels on a 338px chart over 90 days sit 40px or more apart, the first day labelled', async () => {
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box(338));
+    try {
+      const svg = await at338('dashboard', 'p=90d', '#pn-cost-task svg.rv-svg');
+      const days = [...svg.querySelectorAll('text.rv-ax')].filter((t) => t.getAttribute('y') === '190');
+      expect(days[0].textContent).toBe('8/22');
+      expect(xs(days)[0]).toBeCloseTo(44 + 0.5 * (284 / 90), 5);
+      expect(Math.min(...gaps(xs(days)))).toBeGreaterThanOrEqual(40);
+    } finally { spy.mockRestore(); }
+  });
+  it('release labels that crowd keep the newest and drop any within 40px, the release lines stay', async () => {
+    const versions = [...DATA.versions, { version: '0.251.0', date: NOW - 2 * DAY }, { version: '0.261.0', date: NOW - DAY }];
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box(338));
+    try {
+      stub(() => ok({ ...DATA, versions }));
+      render(<Review {...props('dashboard', 'p=30d')} />);
+      const svg = await screen.findByRole('img', { name: /每天落地任務的花費/ });
+      const labels = [...svg.querySelectorAll('text.rv-ax')].filter((t) => /x$/.test(t.textContent!));
+      expect(labels.map((t) => t.textContent)).toEqual(['0.23x', '0.26x']);
+      expect(Math.min(...gaps(xs(labels)))).toBeGreaterThanOrEqual(40);
+      expect(svg.querySelectorAll('.rv-rel').length).toBe(4);
+    } finally { spy.mockRestore(); }
+  });
+  it('a plot with nothing to show draws no y-axis labels, a plot with values keeps them', async () => {
+    stub(() => ok({ ...DATA, tasks: DATA.tasks.map((t) => ({ ...t, gateWaitMs: null })) }));
+    render(<Review {...props('dashboard')} />);
+    await screen.findByRole('heading', { name: 'gate 等你' });
+    const yAxis = (sel: string) => document.querySelectorAll(sel + ' text.rv-ax[text-anchor="end"]').length;
+    expect(yAxis('#pn-gate-wait')).toBe(0);
+    expect(yAxis('#pn-cost-task')).toBe(5);
+    cleanup();
+    render(<Review {...props('overview', 'ins=gateWaitMs-0')} />);
+    await waitFor(() => expect(document.querySelector('[data-block="rv-chart"] svg')).toBeTruthy());
+    expect(yAxis('[data-block="rv-chart"]')).toBe(0);
+  });
+  it('the overview chart labels its x axis with dates 40px or more apart, the first day first', async () => {
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box(338));
+    try {
+      const svg = await at338('overview', 'p=30d', '[data-block="rv-chart"] svg.rv-svg');
+      const days = [...svg.querySelectorAll('text.rv-ax')].filter((t) => /^\d+\/\d+$/.test(t.textContent!));
+      expect(days.length).toBeGreaterThan(1);
+      expect(days[0].textContent).toBe('10/21');
+      expect(Math.min(...gaps(xs(days)))).toBeGreaterThanOrEqual(40);
+      expect(body('.rv-hero')).toMatch(/align-items:\s*start/);
+    } finally { spy.mockRestore(); }
+  });
+  it('the sub-tab row hides its scrollbar, fades its end on a phone, and scrolls the current tab into view', () => {
+    expect(body('.rv-tabs')).toMatch(/scrollbar-width:\s*none/);
+    expect(body('.rv-tabs', narrow)).toMatch(/mask-image:\s*linear-gradient\(to right, #000 calc\(100% - 24px\), transparent\)/);
+    expect(body('.rv-tabs', narrow)).toMatch(/padding-inline-end:\s*24px/);
+    // 412 寬的子分頁列收成三行：分頁一行、版本與期間一行、涵蓋一行小字。
+    expect(body('.rv-sp', narrow)).toMatch(/display:\s*none/);
+    expect(body('.rv-cov', narrow)).toMatch(/min-block-size:\s*0/);
+    const seen: Element[] = [];
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this); };
+    try {
+      stub(() => ok(DATA));
+      render(<Review {...props('health')} />);
+      expect(seen.map((e) => e.textContent)).toContain('文件健康');
+    } finally { Element.prototype.scrollIntoView = had; }
+  });
+});

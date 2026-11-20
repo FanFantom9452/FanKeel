@@ -19,11 +19,12 @@ export const PRESETS: Query[] = [{ ...BASE, name: '版本對花費', metric: 'us
 const AGG = { median: '每件中位數', mean: '每件平均', sum: '合計' } as const;
 const CHARTS: [Chart, string, typeof ChartColumn][] = [['bar', '長條', ChartColumn], ['line', '折線', ChartLine], ['table', '只看表', Table2]];
 const CMPS: [Cmp, string][] = [['none', '不比'], ['prev', '前一期'], ['ab', 'A 對 B']];
-const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] pointer-coarse:min-h-11';
-const OPT = 'min-h-9 pointer-coarse:min-h-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
+// 44px 不加 pointer-coarse:：render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），coarse 從不中。相鄰的鈕隔 gap-2（8px）。
+const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] min-h-11';
+const OPT = 'min-h-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
 const C1 = 'var(--sp-1, #2a78d6)', C0 = 'var(--sp-0, #999)';
 // content-center, not inline-flex: a flex box drops truncate's ellipsis.
-const NAME = 'min-w-0 flex-1 truncate pointer-coarse:min-h-11 pointer-coarse:content-center';
+const NAME = 'min-w-0 flex-1 truncate min-h-11 content-center';
 
 export function fmt(m: ReviewMetric, v: number | null): string {
   if (v === null) return '—';
@@ -36,7 +37,7 @@ function saved(): Query[] { try { const v: unknown = JSON.parse(localStorage.get
 const withPresets = (mine: Query[]) => [...PRESETS.filter((p) => !mine.some((r) => r.name === p.name)), ...mine];
 
 function Pill<T extends string>({ label, items, value, onPick, off }: { label: string; items: [T, string][]; value: T; onPick(v: T): void; off?(v: T): boolean }) {
-  return <div role="group" aria-label={label} className="inline-flex flex-wrap rounded-md border">{items.map(([k, t]) => <button key={k} type="button" data-v={k} aria-pressed={k === value} disabled={off?.(k)} className={OPT} onClick={() => onPick(k)}>{t}</button>)}</div>;
+  return <div role="group" aria-label={label} className="inline-flex flex-wrap gap-2 rounded-md border p-1">{items.map(([k, t]) => <button key={k} type="button" data-v={k} aria-pressed={k === value} disabled={off?.(k)} className={OPT} onClick={() => onPick(k)}>{t}</button>)}</div>;
 }
 
 function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<string, number | null> | null; m: ReviewMetric; chart: Chart; onPick(k: string): void }) {
@@ -70,7 +71,7 @@ function Results({ rows, prev, m, onPick }: { rows: Group[]; prev: Map<string, n
     <table data-block="q-table" className="w-full text-[13px]"><caption className="sr-only">結果表：每組的值、前一期與件數</caption>
       <thead><tr className="text-muted-foreground"><th scope="col" className="p-2 text-start">組</th><th scope="col" className="p-2 text-end">{m.label}（{AGG[m.agg]}）</th>{prev && <th scope="col" className="p-2 text-end">前一期</th>}<th scope="col" className="p-2 text-end">件</th></tr></thead>
       <tbody>{rows.map((g) => <tr key={g.key} data-g={g.key} className="border-b">
-        <th scope="row" className="p-2 text-start font-normal"><button type="button" data-action="open-drill" className="underline underline-offset-4 pointer-coarse:min-h-11" dir="auto" onClick={() => onPick(g.key)}>{g.key}</button></th>
+        <th scope="row" className="p-2 text-start font-normal"><button type="button" data-action="open-drill" className="min-h-11 min-w-11 text-start underline underline-offset-4" dir="auto" onClick={() => onPick(g.key)}>{g.key}</button></th>
         <td className={td}>{fmt(m, g.value)}</td>{prev && <td className={td}>{fmt(m, prev.get(g.key) ?? null)}</td>}<td className={td}>{g.n}</td></tr>)}</tbody>
     </table>
   );
@@ -80,11 +81,11 @@ function Drawer({ g, m, picked, onTick, onClose }: { g: Group; m: ReviewMetric; 
   const list = [...g.tasks].sort((a, b) => (valueOf(b, m.key) ?? 0) - (valueOf(a, m.key) ?? 0));
   return (
     <aside data-block="q-drill" aria-label="背後的任務" className="flex flex-col gap-2 border-s ps-4">
-      <div className="flex items-center gap-2"><h3 className="flex-1 text-sm font-semibold" dir="auto">{g.key} · {g.n} 件</h3><Button variant="ghost" size="icon" aria-label="關掉" data-action="close-drill" onClick={onClose}><X aria-hidden="true" /></Button></div>
+      <div className="flex items-center gap-2"><h3 className="flex-1 text-sm font-semibold" dir="auto">{g.key} · {g.n} 件</h3><Button variant="ghost" size="icon" className="size-11" aria-label="關掉" data-action="close-drill" onClick={onClose}><X aria-hidden="true" /></Button></div>
       <p className="text-xs text-muted-foreground">勾 2–3 件逐站並排</p>
-      <ol className="flex flex-col">{list.map((t) => { const on = picked.includes(t); return (
-        <li key={t.task + t.started} className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 border-b text-[13px]">
-          <label className="inline-grid place-items-center pointer-coarse:size-11"><input type="checkbox" aria-label={`比較「${t.task}」`} checked={on} disabled={!on && picked.length >= 3} onChange={() => onTick(t)} /></label>
+      <ol className="flex flex-col gap-2">{list.map((t) => { const on = picked.includes(t); return (
+        <li key={t.task + t.started} className="flex min-h-11 items-center gap-2 border-b text-[13px]">
+          <label className="inline-grid size-11 place-items-center"><input type="checkbox" aria-label={`比較「${t.task}」`} checked={on} disabled={!on && picked.length >= 3} onChange={() => onTick(t)} /></label>
           {t.sessions[0] ? <a href={hrefOf('work', t.sessions[0])} dir="auto" title={t.task} className={NAME + ' underline underline-offset-4'}>{t.task}</a> : <span dir="auto" className={NAME}>{t.task}</span>}
           <span className="tabular-nums">{fmt(m, valueOf(t, m.key))}</span></li>); })}</ol>
     </aside>
@@ -95,7 +96,7 @@ function Compare({ list, onClear }: { list: ReviewTask[]; onClear(): void }) {
   const mins = (v: number | null) => (v === null ? '—' : Math.round(v / 6e4) + ' 分'), td = 'p-2 text-end tabular-nums';
   return (
     <section data-block="q-compare" aria-label="逐站並排" className="flex flex-col gap-2">
-      <div className="flex items-center gap-2"><h3 className="text-sm font-semibold">逐站並排 {list.length} 件</h3><Button variant="outline" size="sm" data-action="compare-clear" onClick={onClear}>清掉</Button></div>
+      <div className="flex items-center gap-2"><h3 className="text-sm font-semibold">逐站並排 {list.length} 件</h3><Button variant="outline" size="sm" className="h-11" data-action="compare-clear" onClick={onClear}>清掉</Button></div>
       <div className="overflow-x-auto"><table className="w-full text-[13px]"><caption className="sr-only">每一站的花費與耗時，每件一欄</caption>
         <thead><tr><th scope="col" className="p-2 text-start">站</th>{list.map((t) => <th key={t.task + t.started} scope="col" className="p-2 text-end" dir="auto">{t.task}</th>)}</tr></thead>
         <tbody>{compareTasks(list).map((r) => <tr key={r.stage} className="border-b"><th scope="row" className="p-2 text-start font-normal">{r.stage}</th>{r.usd.map((u, i) => <td key={i} className={td}>{u === null ? '—' : `${usd(u)} · ${mins(r.ms[i])}`}</td>)}</tr>)}
@@ -124,10 +125,11 @@ export function Explore({ data, range }: { data: ReviewData; range: Range }) {
   return (
     <div data-block="explore" className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside data-block="q-builder" aria-label="查詢" className="flex flex-col gap-4 text-[13px]">
-        <section><h3 className="mb-2 font-semibold">指標</h3><div className="flex flex-col">
+        <section><h3 className="mb-2 font-semibold">指標</h3><div className="flex flex-col gap-2">
           {data.metrics.map((x) => <button key={x.key} type="button" data-action="set-metric" data-v={x.key} aria-pressed={x.key === m.key} title={`${x.label}：${AGG[x.agg]}`} className={OPT + ' rounded-md text-start'}
             onClick={() => set({ metric: x.key, split: splittable(x.key, q.split) ? q.split : null })}>{x.label}</button>)}
-          {data.missing.map((x) => <button key={x} type="button" disabled title="session 紀錄沒有這個欄位，等量測補上才能選" className={OPT + ' text-start'}>{x} <em className="text-xs not-italic">未收集</em></button>)}
+          {/* 不是 disabled 的 button：它收不到焦點，a11y 量焦點框時算成沒有。 */}
+          {data.missing.map((x) => <p key={x} title="session 紀錄沒有這個欄位，等量測補上才能選" className="min-h-11 content-center px-3 text-muted-foreground">{x} <em className="text-xs not-italic">未收集</em></p>)}
         </div></section>
         <section className="flex flex-col gap-2"><h3 className="font-semibold">拆開看</h3>
           <Pill<Split | 'all'> label="拆開看" items={[['all', '不拆'], ...SPLITS]} value={q.split ?? 'all'} off={(k) => k !== 'all' && !splittable(m.key, k)} onPick={(k) => set({ split: k === 'all' ? null : k, cmp: 'none', a: '', b: '' })} />
@@ -145,15 +147,15 @@ export function Explore({ data, range }: { data: ReviewData; range: Range }) {
         <div data-block="q-head" className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="q-name">報表名稱</label>
           <input id="q-name" className={SEL} value={q.name} maxLength={40} onChange={(e) => setQ({ ...q, name: e.target.value })} />
-          <Button variant="outline" size="sm" data-action="save-report" disabled={!q.name.trim()} onClick={save}><Save aria-hidden="true" />存成報表</Button>
-          <nav aria-label="存好的報表" className="flex flex-wrap gap-1">{reports.map((r) => <button key={r.name} type="button" data-action="load-report" className={OPT + ' rounded-md border'} onClick={() => load(r)}>{r.name}</button>)}</nav>
+          <Button variant="outline" size="sm" className="h-11" data-action="save-report" disabled={!q.name.trim()} onClick={save}><Save aria-hidden="true" />存成報表</Button>
+          <nav aria-label="存好的報表" className="flex flex-wrap gap-2">{reports.map((r) => <button key={r.name} type="button" data-action="load-report" className={OPT + ' rounded-md border'} onClick={() => load(r)}>{r.name}</button>)}</nav>
         </div>
         <div className={g ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
           <section data-block="q-chart" aria-label="圖" className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex-1 text-base font-semibold">{m.label} · {AGG[m.agg]}{q.split ? ' · 依' + (SPLITS.find(([k]) => k === q.split)?.[1] ?? '') : ''}</h2>
-              <div role="group" aria-label="圖的種類" className="inline-flex rounded-md border">{CHARTS.map(([k, t, Icon]) => <button key={k} type="button" data-action="set-chart" data-v={k} aria-pressed={q.chart === k} aria-label={t} title={t}
-                className="grid size-9 pointer-coarse:size-11 place-items-center aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-foreground" onClick={() => setQ({ ...q, chart: k })}><Icon aria-hidden="true" className="size-4" /></button>)}</div>
+              <div role="group" aria-label="圖的種類" className="inline-flex gap-2 rounded-md border p-1">{CHARTS.map(([k, t, Icon]) => <button key={k} type="button" data-action="set-chart" data-v={k} aria-pressed={q.chart === k} aria-label={t} title={t}
+                className="grid size-11 place-items-center aria-pressed:bg-muted focus-visible:outline-2 focus-visible:outline-foreground" onClick={() => setQ({ ...q, chart: k })}><Icon aria-hidden="true" className="size-4" /></button>)}</div>
             </div>
             {rows.length ? <>{q.chart !== 'table' && <Plot rows={rows} prev={prev} m={m} chart={q.chart} onPick={setOpen} />}<Results rows={rows} prev={prev} m={m} onPick={setOpen} /></>
               : <p className="text-sm text-muted-foreground">這段期間沒有符合的任務。放寬篩選，或換一段期間。</p>}

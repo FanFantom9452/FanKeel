@@ -361,7 +361,7 @@ export function SpendTab({ data: review, range, page }: { data: ReviewData; rang
             </div>
           </div>
           <Legend st={st} metric={metric} accounts={accounts} canRename={Boolean(data?.nonce)} onRename={(a, n) => void rename(a, n)} />
-          {said && <p className="sp-said" role="status"><span>{said.text}</span>{said.undo && <Button variant="outline" size="sm" data-action="rename-undo" onClick={undoName}>復原</Button>}</p>}
+          {said && <p className="sp-said" role="status"><span>{said.text}</span>{said.undo && <Button variant="outline" size="sm" className="h-11" data-action="rename-undo" onClick={undoName}>復原</Button>}</p>}
           <Plot st={st} metric={metric} today={dayOf(now)} />
           <DayTable st={st} metric={metric} />
         </section>
