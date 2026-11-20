@@ -98,6 +98,8 @@ describe('MobileFiles', () => {
     fireEvent.click(await screen.findByRole('button', { name: '打開 lib/old.js：+0 −40' }));
     const v = await screen.findByTestId('viewer');
     expect([v.dataset.path, v.dataset.mode]).toEqual(['lib/old.js', 'diff']);
+    const content = screen.getByRole('button', { name: '看內容（檔已刪除）' }) as HTMLButtonElement;
+    expect([content.disabled, content.getAttribute('aria-pressed')]).toEqual([true, 'false']);
     expect(files.fetchRead).not.toHaveBeenCalledWith(expect.objectContaining({ path: 'lib/old.js' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('link', { name: /下載/ })).toBeNull();

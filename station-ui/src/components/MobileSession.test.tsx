@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StationData } from '@/lib/route';
 import { MobileSession, itemsOf, posOf, sayWhy, toolSum } from './MobileSession';
@@ -20,10 +20,11 @@ const CHAT: Line[] = [
   { role: 'tool', tool: 'Read', label: 'lib/handoff.js', at: T0 }, { role: 'tool-end', at: T0 }, { role: 'tool', tool: 'Read', label: 'lib/render.js', at: T0 },
   { role: 'tool', tool: 'Grep', label: 'handoffPath', at: T0 }, { role: 'assistant', text: '兩處一起改。', at: T0 },
 ];
-export const view = (more: object = {}) => ({ id: 's1', root: ROOT, task: TASK, stage: 'build', route: ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'], state: 'running', attached: false, gate: null, chat: CHAT, ...more });
-export const DATA = { sessions: [{ id: 's1', pkey: ROOT, root: ROOT, task: TASK }], nonce: 'n1' } as unknown as StationData;
+const ROOT2 = 'F:\\ymlab\\other';
+const view = (more: object = {}) => ({ id: 's1', root: ROOT, task: TASK, stage: 'build', route: ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'], state: 'running', attached: false, gate: null, chat: CHAT, ...more });
+const DATA = { sessions: [{ id: 's1', pkey: ROOT, root: ROOT, task: TASK }, { id: 's2', pkey: ROOT2, root: ROOT2, task: '另一個任務' }], nonce: 'n1' } as unknown as StationData;
 type Hit = { url: string; init?: RequestInit };
-export function stub(routes: Record<string, () => Response>) {
+function stub(routes: Record<string, () => Response>) {
   const hits: Hit[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     hits.push({ url, init });
@@ -32,9 +33,14 @@ export function stub(routes: Record<string, () => Response>) {
   }));
   return hits;
 }
-export const json = (v: unknown, status = 200) => () => new Response(JSON.stringify(v), { status });
-export const bodyOf = (hits: Hit[], url: string) => new URLSearchParams(hits.find((h) => h.url === url)!.init!.body as URLSearchParams);
+const json = (v: unknown, status = 200) => () => new Response(JSON.stringify(v), { status });
+const bodyOf = (hits: Hit[], url: string) => new URLSearchParams(hits.find((h) => h.url === url)!.init!.body as URLSearchParams);
 const mount = (back = () => {}) => render(<MobileSession id="s1" data={DATA} back={back} />);
+const phoneHits = (hits: Hit[]) => hits.filter((h) => h.url.startsWith('/station/phone.json')).length;
+// Under fake timers findBy/waitFor never tick, so time and the fetch promises are flushed by hand.
+const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const IDLE = '停止這個 session：按兩次才停';
+const ARMED = '再按一次停止「' + TASK + '」';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -45,6 +51,8 @@ describe('MobileSession helpers', () => {
     expect([posOf('build', view().route), posOf('', [])]).toEqual(['build 4/7', '—']);
     expect(sayWhy(0, 'network')).toContain('送不到電腦');
     expect(sayWhy(409, 'the phone has not attached this session')).toContain('接上遠端');
+    expect(sayWhy(404, 'no such session')).toContain('找不到這個 session');
+    expect(sayWhy(400, 'a message is at most 4000 characters')).toContain('超過 4000 個字');
   });
 });
 
@@ -79,7 +87,11 @@ describe('MobileSession', () => {
     mount();
     await screen.findByText('兩處一起改。');
     fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('接上遠端');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('接上遠端');
+    const bar = document.querySelector('[data-block="m-session-bar"]')!;
+    expect(bar.contains(alert)).toBe(true);
+    expect(alert.compareDocumentPosition(bar.querySelector('form')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const b = bodyOf(hits, '/phone/say');
     expect([b.get('root'), b.get('id'), b.get('text'), b.get('nonce')]).toEqual([ROOT, 's1', '下一句', 'n1']);
   });
@@ -101,5 +113,138 @@ describe('MobileSession', () => {
     expect(screen.getByRole('link', { name: '在「完成」看它做了什麼' }).getAttribute('href')).toBe('#/done');
     fireEvent.click(screen.getByRole('button', { name: '回到現在' }));
     expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('an armed 停止 is filled destructive and disarms after 4 s without posting', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view()) });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    expect(screen.getByRole('button', { name: ARMED }).className).toContain('bg-destructive');
+    await tick(3999);
+    expect(screen.getByRole('button', { name: ARMED })).toBeTruthy();
+    await tick(1);
+    expect(screen.getByRole('button', { name: IDLE })).toBeTruthy();
+    expect(hits.some((h) => h.url === '/station/stop')).toBe(false);
+  });
+
+  it('a refused stop says why in Chinese, not the server English', async () => {
+    stub({ '/station/phone.json': json(view()), '/station/stop': json({ ok: false, reason: 'that session is not running: no live process' }, 409) });
+    mount();
+    await screen.findByText('兩處一起改。');
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    fireEvent.click(screen.getByRole('button', { name: ARMED }));
+    const a = await screen.findByRole('alert');
+    expect(a.textContent).toContain('已經沒在跑了');
+    expect(a.textContent).not.toContain('not running');
+  });
+
+  it('a stop that went through says so until phone.json reads it idle', async () => {
+    vi.useFakeTimers();
+    let cur = view();
+    stub({ '/station/phone.json': () => json(cur)(), '/station/stop': json({ ok: true }) });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    fireEvent.click(screen.getByRole('button', { name: ARMED }));
+    await tick();
+    expect(screen.getByRole('status').textContent).toContain('已送出停止');
+    expect((screen.getByRole('button', { name: '正在停止「' + TASK + '」' }) as HTMLButtonElement).disabled).toBe(true);
+    cur = view({ state: 'idle' });
+    await tick(2000);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: IDLE })).toBeTruthy();
+  });
+
+  it('a poll that fails says so, and 重新讀取對話 asks again', async () => {
+    let up = false;
+    const hits = stub({ '/station/phone.json': () => (up ? json(view())() : new Response('boom', { status: 500 })) });
+    mount();
+    expect((await screen.findByRole('alert')).textContent).toContain('電腦沒回應');
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: '重新讀取對話' }));
+    expect(await screen.findByText('兩處一起改。')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(phoneHits(hits)).toBe(2);
+  });
+
+  it('a 200 that is not JSON, or is JSON null, says so, not a blank log', async () => {
+    stub({ '/station/phone.json': () => new Response('<html>login</html>', { status: 200 }) });
+    const first = mount();
+    expect((await screen.findByRole('alert')).textContent).toContain('電腦沒回應');
+    first.unmount();
+    stub({ '/station/phone.json': json(null) });
+    mount();
+    expect((await screen.findByRole('alert')).textContent).toContain('電腦沒回應');
+  });
+
+  it('reads phone.json every 2 s and stops when unmounted', async () => {
+    vi.useFakeTimers();
+    let cur = view();
+    const hits = stub({ '/station/phone.json': () => json(cur)() });
+    const { unmount } = mount();
+    await tick();
+    expect(phoneHits(hits)).toBe(1);
+    cur = view({ chat: [...CHAT, { role: 'assistant', text: '測試過了。' }] });
+    await tick(2000);
+    expect(phoneHits(hits)).toBe(2);
+    expect(screen.getByText('測試過了。')).toBeTruthy();
+    unmount();
+    await tick(6000);
+    expect(phoneHits(hits)).toBe(2);
+  });
+
+  it('a session that ends while open shows the ended state, not 電腦沒回應', async () => {
+    vi.useFakeTimers();
+    let gone = false;
+    stub({ '/station/phone.json': () => (gone ? new Response('no such session on this station', { status: 404 }) : json(view())()) });
+    mount();
+    await tick();
+    expect(screen.getByText('兩處一起改。')).toBeTruthy();
+    gone = true;
+    await tick(2000);
+    expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('an attached session shows 接上遠端 pressed and disabled', async () => {
+    stub({ '/station/phone.json': json(view({ attached: true })) });
+    mount();
+    const b = (await screen.findByRole('button', { name: '手機已接上這個 session' })) as HTMLButtonElement;
+    expect([b.getAttribute('aria-pressed'), b.disabled]).toEqual(['true', true]);
+  });
+
+  it('an attach that went through reads phone.json again at once', async () => {
+    let cur = view();
+    const hits = stub({ '/station/phone.json': () => json(cur)(), '/phone/attach': () => new Response('attached', { status: 201 }) });
+    mount();
+    await screen.findByText('兩處一起改。');
+    cur = view({ attached: true });
+    fireEvent.click(screen.getByRole('button', { name: '接上遠端：下一回合結束時改由手機接手' }));
+    expect(await screen.findByRole('button', { name: '手機已接上這個 session' })).toBeTruthy();
+    expect(phoneHits(hits)).toBe(2);
+  });
+
+  it('idle and gate draw their own state icon', async () => {
+    stub({ '/station/phone.json': json(view({ state: 'idle' })) });
+    const first = mount();
+    expect((await screen.findByRole('img', { name: 'build 4/7，停下來' })).getAttribute('title')).toBe('停下來');
+    first.unmount();
+    stub({ '/station/phone.json': json(view({ gate: { questions: [], since: T0, until: T0 } })) });
+    mount();
+    expect((await screen.findByRole('img', { name: 'build 4/7，等你' })).getAttribute('title')).toBe('等你');
+  });
+
+  it('switching to another session drops the old chat and posts to the new root', async () => {
+    const hits = stub({ '/station/phone.json?id=s1': json(view()), '/station/phone.json?id=s2': () => new Response('boom', { status: 500 }), '/phone/say': () => new Response('ok', { status: 201 }) });
+    const { rerender } = mount();
+    await screen.findByText('兩處一起改。');
+    rerender(<MobileSession id="s2" data={DATA} back={() => {}} />);
+    expect(screen.queryByText('兩處一起改。')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('另一個任務');
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await waitFor(() => expect(hits.some((h) => h.url === '/phone/say')).toBe(true));
+    expect([bodyOf(hits, '/phone/say').get('root'), bodyOf(hits, '/phone/say').get('id')]).toEqual([ROOT2, 's2']);
   });
 });
