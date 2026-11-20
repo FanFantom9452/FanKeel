@@ -2,7 +2,7 @@
 // 現在：gate 卡在最上面、撞檔與停了收成一行、開著的 session 一列一個；點卡或點列進 #/s/<id>，畫 J2 的 MobileSession（對話、回 gate、
 // 說一句話、停止都在那一頁）。清單每 5 秒讀 /station/mobile.json；props.data 是 App 讀的 station-data.js，沒配對時是 null。
 // 配對與遠端對話清單收在頂列的「遠端與配對」面板（missing-features.md 第 19 列）。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, TouchEvent } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, Flag, House, Moon, QrCode, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { MobileSession } from '@/components/MobileSession';
@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { getJson, postForm } from '@/lib/fetch';
 import { codeIn } from '@/lib/scan';
-import overviewFields from '../../../lib/overview-fields.json';
 import { clock } from '@/lib/live';
 import { dur, median } from '@/lib/format';
-import { isWaiting, stoppedOf, usd } from '@/lib/model.js';
+import { stoppedOf, usd } from '@/lib/model.js';
 import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
 import type { Load } from '@/lib/poll.js';
 import { hrefOf } from '@/lib/route';
@@ -160,6 +159,9 @@ function Sessions({ poll, rows, now }: { poll: Poll<MobileModel>; rows: MRow[]; 
     <section data-block="m-sessions" className="m-sec" aria-labelledby="ms-h" aria-busy={poll.loading || undefined}>
       <div className="m-sec-head"><h2 id="ms-h" className="sd-h2">開著的 session</h2>{poll.data && <span className="text-muted-foreground tabular-nums">{rows.length} 個</span>}</div>
       {poll.loading && <><span className="m-sk" /><span className="m-sk m-sk-short" /><span className="m-sk" /></>}
+      {poll.error && !poll.data && (poll.error.status === 401
+        ? <Problem why="讀不到 session 清單：這支手機還沒配對。" next="在上面的「配對這支手機」掃 QR 或打 8 位配對碼；配對好這裡會自己列出來。" act="重新讀取清單" onRetry={poll.retry} />
+        : <Problem why="讀不到 session 清單：/station/mobile.json 沒回應。" next="電腦睡著了，或 station 關了；醒來後這裡會自己列出來。" act="重新讀取清單" onRetry={poll.retry} />)}
       {poll.data && rows.length === 0 && <><p className="sd-p">沒有 session 開著。</p><p className="sd-p text-muted-foreground">在電腦開 Claude Code、打 /fankeel 開一個任務，這裡就會列出來。</p></>}
       {rows.length > 0 && <ul className="msx-list">{(all ? rows : rows.slice(0, MAX_ROWS)).map((r) => {
         const st = stateOf(r);
@@ -220,40 +222,18 @@ function DoneList({ poll }: { poll: Poll<MobileModel> }) {
   );
 }
 
-/** 總覽欄位的唯一清單：lib/overview-fields.json，Pane（hooks/pane-status.ts）與 /m 共用。 */
-export const FIELDS: readonly string[] = overviewFields.fields;
-export type MPhone = {
-  id: string; root: string; task: string; project: string; stage: string; route: string[]; state: string; attached: boolean;
-  gate: { questions: MQuestion[]; since: number; until: number } | null;
-  background: { id: string; type: string; status: string; description: string; command: string; since: number }[];
-  context: { tokens: number; at: number | null; window: number | null } | null;
-  limits: { at: number; five: number | null; fiveResets: number | null; seven: number | null; sevenResets: number | null } | null;
-};
-/** station-data.js 一個 session 裡總覽用得到的欄位（lib/station.js:1191-1225）；手機上沒有這份。 */
-type Extra = { id: string; state?: string; task?: string | null; stage?: string | null; claims?: string[]; notes?: string[]; next?: string | null; model?: string | null; effort?: string | null; bridge?: boolean; version?: string | null; usd?: number; agentUsd?: number };
-/** 一個在 resets 重置、長 span 的窗已經過了幾 %（舊 /m paceOf，assets/station/mobile.js:330）。 */
-export const paceOf = (resets: number | null, span: number, now: number) => (resets === null ? null : Math.max(0, Math.min(100, Math.round((1 - (resets - now) / span) * 100))));
-export const kilo = (n: number) => (n >= 1e6 ? Math.round(n / 1e5) / 10 + 'M' : Math.round(n / 1e3) + 'k');
-/** 撞檔：這個 session 認領的檔也被別的在跑的 session 認領。 */
-export function clashOf(me: Extra | null, all: Extra[]) {
-  if (!me) return [];
-  return (me.claims ?? []).map((file) => ({ file, holders: all.filter((s) => s.id !== me.id && s.state === 'live' && (s.claims ?? []).includes(file)) })).filter((c) => c.holders.length > 0);
-}
 export { codeIn };
 export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '手機');
 export { sayRefusal, stopWhy };
 
-/** 現在頁（mockup.html screen-phone）讀 station-data 的部分：各站中位、進度列、各帳號剩多少、KPI 磚、撞檔。手機沒配對時 data 是 null。 */
+/** 現在頁讀 station-data 的部分：各站中位、各帳號剩多少、撞檔。手機沒配對時 data 是 null。 */
 type Stage = { stage: string; from: number; to: number };
 type Live = {
   id: string; task?: string | null; project?: string | null; stage?: string | null; route?: string[] | null; state?: string; updated?: string | number | null;
   usd?: number; agentUsd?: number; account?: string | null; claims?: string[]; stages?: Stage[] | null; gateAt?: number | null;
 };
 type QAcc = { key: string; windows?: { end: number; steps?: { v: number }[] }[]; forecast?: { at?: number; pct: number | null; out: number | null } | null; out5?: number | null };
-type Series = { days: string[]; landed: number[]; usd: number[]; sessions: number[] };
-export type Progress = { id: string; task: string; project: string; stage: string; route: string[]; spent: number | null; median: number | null; over: boolean; usd: number; wait: boolean };
 export type Left = { key: string; name: string; inUse: boolean; left5: number | null; left7: number | null; out5: number | null; out7: number | null };
-export type Kpis = { gates: number; oldest: number | null; stopped: number; quota: Left | null; landed: number | null; each: number | null; spark: number[] };
 const livesOf = (data: StationData | null) => (data?.sessions ?? []) as unknown as Live[];
 const msAt = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
 const remain = (used: number | null | undefined) => (typeof used === 'number' ? Math.max(0, Math.round(100 - used)) : null);
@@ -270,21 +250,6 @@ export function stageMedians(lives: Live[]): Record<string, number> {
   }
   return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, median(xs) ?? 0]));
 }
-/** 進度卡：在跑或等你的任務一列；本站耗時超過該站中位的是 over，排最上面（超出越多越上面），其餘照本站耗時長到短。 */
-export function progressOf(data: StationData | null, now: number): Progress[] {
-  const lives = livesOf(data);
-  const med = stageMedians(lives);
-  const rows = lives.filter((s) => (s.state === 'live' || isWaiting(s)) && Array.isArray(s.route) && s.route.length > 0).map((s): Progress => {
-    const stage = s.stage || '';
-    const cur = [...(s.stages ?? [])].reverse().find((w) => w.stage === stage);
-    const spent = cur && Number.isFinite(cur.from) ? Math.max(0, now - cur.from) : null;
-    const median = med[stage] ?? null;
-    return { id: s.id, task: s.task || '', project: s.project || '', stage, route: s.route as string[], spent, median,
-      over: spent !== null && median !== null && spent > median, usd: (s.usd ?? 0) + (s.agentUsd ?? 0), wait: isWaiting(s) };
-  });
-  const ratio = (r: Progress) => (r.over ? r.spent! / r.median! : 0);
-  return rows.sort((a, b) => Number(b.over) - Number(a.over) || ratio(b) - ratio(a) || (b.spent ?? -1) - (a.spent ?? -1));
-}
 /** 各帳號 5h／7d 剩多少與照現在速度的用完時刻；使用中的是最近有動靜、在跑的 session 用的那個（sessions[].account），排第一。 */
 export function quotaLeft(data: StationData | null, now: number): Left[] {
   const accs = (data?.quota as { accounts?: QAcc[] } | undefined)?.accounts ?? [];
@@ -294,21 +259,6 @@ export function quotaLeft(data: StationData | null, now: number): Left[] {
     const used5 = !w ? null : w.end <= now ? 0 : ((w.steps ?? []).at(-1)?.v ?? null);
     return { key: a.key, name: '帳號 ' + (i + 1), inUse: a.key === live?.account, left5: remain(used5), left7: remain(a.forecast?.pct), out5: a.out5 ?? null, out7: a.forecast?.out ?? null };
   }).sort((x, y) => Number(y.inUse) - Number(x.inUse));
-}
-/** 首屏四塊磚：等你（最久等多久、另有幾個停了）、使用中帳號的 5h／7d、今日落地與每件花費（series 的最後一天）。 */
-export function kpisOf(data: StationData | null, gates: MGate[], now: number): Kpis {
-  const series = data?.series as Series | undefined;
-  const n = series && series.days.length ? series.days.length - 1 : -1;
-  const landed = n >= 0 ? series!.landed[n] : null;
-  const spent = n >= 0 ? series!.usd[n] : null;
-  return {
-    gates: gates.length,
-    oldest: gates.length ? now - Math.min(...gates.map((g) => g.since)) : null,
-    stopped: data ? stoppedOf(data.sessions, now).count : 0,
-    quota: quotaLeft(data, now)[0] ?? null,
-    landed, each: landed && spent !== null ? spent / landed : null,
-    spark: series ? series.landed : [],
-  };
 }
 /** 撞檔：兩個以上在跑的 session 認領的檔，跟著是誰在改。 */
 export function clashesOf(data: StationData | null): { file: string; tasks: string[] }[] {
@@ -340,6 +290,8 @@ function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): vo
   // A pairing code is spent on its first use, so a second effect run (StrictMode) must not post it again; onSpent has
   // Mobile drop it too, since changing tabs remounts Pair with a fresh ref.
   const tried = useRef<string | null>(null);
+  // Unpaired with 遠端與配對 open, two Pairs are mounted at once.
+  const id = useId();
   const pair = async (text: string) => {
     setScan(false);
     const code = codeIn(text);
@@ -357,15 +309,15 @@ function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): vo
   useEffect(() => { if (!scan && refocus.current) { refocus.current = false; box.current?.focus(); } }, [scan]);
   const cancel = () => { refocus.current = true; setScan(false); setSaid({ text: '沒用相機：打桌機 設定 › 手機遠端 上的 8 位配對碼', kind: 'note' }); };
   const loud = said?.kind === 'bad' || said?.kind === 'field';
-  const note = said && <p id="m-pair-said" ref={okNote} className={loud ? 'm-field-err' : 'sd-p'} role={loud ? 'alert' : 'status'} tabIndex={said.kind === 'ok' ? -1 : undefined}>{said.text}</p>;
+  const note = said && <p id={id + 'said'} ref={okNote} className={loud ? 'm-field-err' : 'sd-p'} role={loud ? 'alert' : 'status'} tabIndex={said.kind === 'ok' ? -1 : undefined}>{said.text}</p>;
   return (
-    <section data-block="m-pair" className="m-sec" aria-labelledby="m-pair-h">
-      <h2 id="m-pair-h" className="sd-h2">配對這支手機</h2>
+    <section data-block="m-pair" className="m-sec" aria-labelledby={id + 'h'}>
+      <h2 id={id + 'h'} className="sd-h2">配對這支手機</h2>
       {said?.kind === 'ok' ? note : scan ? <ScanQr onCode={(t) => void pair(t)} onCancel={cancel} /> : <>
         <Button variant="outline" className="m-btn" data-action="scan" onClick={() => setScan(true)}><QrCode aria-hidden="true" />掃桌機測站上的 QR</Button>
         <form className="m-pair-type" onSubmit={(e) => { e.preventDefault(); void pair(typed); }}>
           <input ref={box} className="m-own" aria-label="8 位配對碼" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="8 位配對碼" value={typed}
-            aria-invalid={said?.kind === 'field' || undefined} aria-describedby={said?.kind === 'field' ? 'm-pair-said' : undefined} onChange={(e) => setTyped(e.target.value)} />
+            aria-invalid={said?.kind === 'field' || undefined} aria-describedby={said?.kind === 'field' ? id + 'said' : undefined} onChange={(e) => setTyped(e.target.value)} />
           <Button type="submit" variant="outline" className="m-btn" data-action="pair" disabled={said?.kind === 'busy'}>配對這支手機</Button>
         </form>
         <p className="sd-p text-muted-foreground">QR 與 8 位配對碼在桌機的 設定 › 手機遠端。</p>
@@ -430,7 +382,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
     if (to === 'next' && tab === 'home') go('#/done');
     if (to === 'prev' && tab === 'done') go('#/');
   };
-  // Inside .m-phone: the shared sd-link, m-top and m-btn rules that give MobileSession its 44px targets are scoped to it.
+  // Inside .m-phone: its 412px frame, focus ring and the shared sd-link rule that gives MobileSession's links a 44px target are scoped to it.
   if (tab === 'session' && sid) return (
     <div className="m-frame">
       <div data-block="m-phone" className="m-phone">

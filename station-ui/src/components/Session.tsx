@@ -14,7 +14,7 @@ import { getJson, getText, type Got } from '@/lib/fetch';
 import { isWaiting, usd, waitedLabel, type Session as Row } from '@/lib/model.js';
 import { dur, median } from '@/lib/format';
 import { hrefOf, type PageProps } from '@/lib/route';
-import { stopWhy } from '@/components/Mobile';
+import { stopWhy } from '@/lib/phoneWhy';
 import './Session.css';
 
 type StageWin = { stage: string; from: number; to: number; usd?: number | null; waited?: number | null };

@@ -3,28 +3,16 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import overview from '../../../lib/overview-fields.json';
 import type { StationData } from '@/lib/route';
-import { FIELDS, Mobile, answersOf, clashOf, clashesOf, codeIn, deviceName, dotsOf, kilo, kpisOf, leftOf, leftWords, outWords, paceOf, progressOf, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf } from './Mobile';
+import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf } from './Mobile';
 import { hrefOf } from '@/lib/route';
 
-// K2's Composer keeps its own draft, so the stand-in does too: a remount (key={sessionId}) is what empties it.
-vi.mock('@/components/MobileMedia', async () => {
-  const { useState } = await import('react');
-  return {
-    Composer: (p: { sessionId: string; onSend(text: string): void }) => {
-      const [draft, setDraft] = useState('');
-      return <form data-block="m-detail-att" data-session={p.sessionId}>
-        <input aria-label="草稿" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button type="button" onClick={() => p.onSend('下一句')}>送出下一句</button>
-      </form>;
-    },
-    ScanQr: (p: { onCode(text: string): void; onCancel(): void }) => <div data-block="m-pair-camera">
-      <button type="button" onClick={() => p.onCode('https://pc.tail.ts.net/m#/pair/ab12cd34')}>掃到了</button>
-      <button type="button" onClick={() => p.onCancel()}>取消</button>
-    </div>,
-  };
-});
+vi.mock('@/components/MobileMedia', () => ({
+  ScanQr: (p: { onCode(text: string): void; onCancel(): void }) => <div data-block="m-pair-camera">
+    <button type="button" onClick={() => p.onCode('https://pc.tail.ts.net/m#/pair/ab12cd34')}>掃到了</button>
+    <button type="button" onClick={() => p.onCancel()}>取消</button>
+  </div>,
+}));
 
 // J2's session page; here only which id it was handed and its back.
 vi.mock('@/components/MobileSession', () => ({
@@ -61,7 +49,7 @@ const text = (t: string, status: number) => () => new Response(t, { status });
 const LOAD = { loading: false, hasData: false, error: null, readAt: null };
 const mount = (reload = () => {}, data: { sessions: never[]; nonce?: string } | null = null) => render(<Mobile data={data} load={LOAD} now={T0} reload={reload} />);
 const hash = (h: string) => act(() => { window.location.hash = h; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-// The overview repeats the gate's question and the picked session's name, so list assertions read their own block.
+// A waiting gate is also a session row, and a failed read speaks in both lists, so list assertions read their own block.
 const inGates = () => within(document.querySelector('[data-block="m-gates"]') as HTMLElement);
 const inSessions = () => within(document.querySelector('[data-block="m-sessions"]') as HTMLElement);
 
@@ -196,6 +184,19 @@ describe('Mobile — 現在／完成（2026-11-19 m-redesign）', () => {
     expect(screen.queryByText('沒有人在等你')).toBeNull();
     expect(document.querySelector('[data-block="m-sessions"]')!.textContent).not.toContain('沒有 session 開著');
   });
+  it('when the first read fails, 開著的 session says why instead of standing empty, and its retry reads again', async () => {
+    const hits = stub({ '/station/mobile.json': text('boom', 500) });
+    const { unmount } = mount();
+    const alert = await inSessions().findByRole('alert');
+    expect(alert.textContent).toContain('讀不到 session 清單');
+    fireEvent.click(within(alert).getByRole('button', { name: '重新讀取清單' }));
+    await act(async () => {});
+    expect(hits.filter((h) => h.url === '/station/mobile.json')).toHaveLength(2);
+    unmount();
+    stub({ '/station/mobile.json': text('pair this phone first', 401) });
+    mount();
+    expect((await inSessions().findByRole('alert')).textContent).toContain('這支手機還沒配對');
+  });
   it('nothing waiting and nothing open: 沒有人在等你, 沒有 session 開著, and no count on 現在', async () => {
     stub({ '/station/mobile.json': json(model({ gates: [], tasks: [] })) });
     mount();
@@ -206,19 +207,15 @@ describe('Mobile — 現在／完成（2026-11-19 m-redesign）', () => {
 });
 
 describe('Mobile — list, errors, tabs', () => {
-  it('the options line wraps to two lines instead of one ellipsis line', () => {
-    expect(css).toMatch(/\.m-card-opts\s*\{[^}]*-webkit-line-clamp: 2/);
-    expect(css).not.toMatch(/\.m-card-opts[^{]*\{[^}]*white-space: nowrap/);
-  });
   it('a 500 says when the computer last answered; a 401 says to pair', async () => {
     stub({ '/station/mobile.json': text('boom', 500) });
     const { unmount } = mount();
-    expect((await screen.findByRole('alert')).textContent).toContain('連不到電腦：station 上次回應在 —。');
+    expect((await inGates().findByRole('alert')).textContent).toContain('連不到電腦：station 上次回應在 —。');
     expect(document.querySelector('[data-block="m-topbar"]')!.textContent).toContain('連不到電腦');
     unmount();
     stub({ '/station/mobile.json': text('pair this phone first', 401) });
     mount();
-    expect((await screen.findByRole('alert')).textContent).toContain('這支手機還沒配對');
+    expect((await inGates().findByRole('alert')).textContent).toContain('這支手機還沒配對');
   });
   it('re-reads every 5 seconds; a failed read keeps the cards, and retry reconnects', async () => {
     let down = false;
@@ -301,41 +298,19 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     expect(block('.m-tabs')).toMatch(/grid-template-columns:\s*repeat\(2,/);
   });
   it('every tap target class is at least 44px tall', () => {
-    for (const sel of ['.m-btn', '.m-send', '.m-own', ':is(.m-phone, .m-sheet) .sd-link', ':is(.m-phone, .m-sheet) .sd-opt']) expect(block(sel), sel).toMatch(/min-block-size:\s*44px/);
+    for (const sel of ['.m-btn', '.m-own', ':is(.m-phone, .m-sheet) .sd-link']) expect(block(sel), sel).toMatch(/min-block-size:\s*44px/);
     expect(block('.m-icon-btn')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
     for (const sel of ['.m-tab', '.m-row', '.msx-row']) expect(block(sel), sel).toMatch(/min-block-size:\s*56px/);
   });
-  it('the option input is a 44px box with its 20px mark inside (todo station-ui-9)', () => {
-    const input = block(':is(.m-phone, .m-sheet) .sd-opt input');
-    expect(input).toMatch(/appearance:\s*none/);
-    expect(input).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
-    expect(input).not.toMatch(/inline-size:\s*20px/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt input::before')).toMatch(/inline-size:\s*20px;\s*block-size:\s*20px/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt input[type="radio"]::before')).toMatch(/border-radius:\s*999px/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt input:checked::before')).toMatch(/border-color:\s*var\(--primary\)/);
-    // Two stacked 44px inputs need GAP = 8 between them (lib/probes/a11y.js:12): 12px padding makes a one-line option 52px.
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt')).toMatch(/padding:\s*12px 8px/);
-  });
   it('keyboard focus draws a ring in the phone and in the portalled sheet', () => {
     expect(block(':is(.m-phone, .m-sheet) :focus-visible')).toMatch(/outline:\s*2px solid var\(--ring\)/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt:has(input:focus-visible)')).toMatch(/outline:\s*2px solid/);
   });
   it('no shared sd- rule leaks out of the phone page', () => {
     const selectors = rules.flatMap((r) => r.sel);
     expect(selectors.length).toBeGreaterThan(40);
     expect(selectors.filter((s) => /^\.sd-/.test(s))).toEqual([]);
   });
-  it('the sheet options are a ruled list, not boxed cards', () => {
-    const opt = block(':is(.m-phone, .m-sheet) .sd-opt');
-    expect(opt).toMatch(/border:\s*0/);
-    expect(opt).toMatch(/border-radius:\s*0/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opts')).toMatch(/gap:\s*0/);
-    expect(block(':is(.m-phone, .m-sheet) .sd-opt:has(input:checked)')).toMatch(/border-color:\s*var\(--border\)/);
-  });
-  it('gate chip is filled primary, the active tab has a bar, inert rows do not press', () => {
-    const gate = block('.m-state[data-state="gate"]');
-    expect(gate).toMatch(/background:\s*var\(--primary\)/);
-    expect(gate).toMatch(/color:\s*var\(--primary-foreground\)/);
+  it('the active tab has a bar, inert rows do not press', () => {
     const bar = block('.m-tab[aria-current="page"]::before');
     expect(bar).toMatch(/content:\s*""/);
     expect(bar).toMatch(/block-size:\s*2px/);
@@ -359,48 +334,25 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
   });
 });
 
-const FIVE = 5 * 3600e3;
-const SEVEN = 7 * 864e5;
-const PHONE = {
-  id: GATE.id, root: GATE.root, task: GATE.task, project: 'fankeel', stage: 'design', route: GATE.route, state: 'gate', attached: false,
-  gate: { questions: GATE.questions, since: GATE.since, until: GATE.until },
-  background: [{ id: 'a1', type: 'local_agent', status: 'running', description: 'reviewer', command: '', since: T0 }, { id: 'b1', type: 'local_bash', status: 'running', description: '', command: 'npm test', since: T0 }],
-  context: { tokens: 412000, at: 800000, window: null },
-  limits: { at: T0, five: 38, fiveResets: T0 + 0.48 * FIVE, seven: 61, sevenResets: T0 + 0.47 * SEVEN },
-};
-const DATA = { sessions: [
-  { id: GATE.id, state: 'live', task: 'TODO 全表盤點', stage: 'design', claims: ['station-ui/src/App.tsx', 'lib/mobile.js'], notes: ['design：Band 拿掉'], next: '等你回答 design 的關卡', model: 'opus 5.5', effort: 'high', bridge: true, version: '0.234.0', usd: 2.57, agentUsd: 1.64 },
-  { id: '529b3329', state: 'live', task: '合成聲音資料', stage: 'build', claims: ['station-ui/src/App.tsx'] },
-] } as unknown as StationData;
 const pairBlock = () => document.querySelector('[data-block="m-pair"]') as HTMLElement;
 const codeBox = () => within(pairBlock()).getByRole('textbox', { name: '8 位配對碼' }) as HTMLInputElement;
 const waitBox = () => screen.findByRole('textbox', { name: '8 位配對碼' });
 
-describe('Mobile helpers — overview fields, pace, kilo, clash, pairing code, refusals', () => {
-  it('FIELDS is the shared list read from lib/overview-fields.json', () => {
-    expect(FIELDS).toEqual(overview.fields);
-    expect(overview.fields).toEqual(['gate', 'clash', 'away', 'task', 'limits', 'summary', 'spend', 'foot']);
-  });
-  it('helpers: window pace, kilo, clash, pairing code, say refusals', () => {
-    expect([paceOf(T0 + 0.48 * FIVE, FIVE, T0), paceOf(null, FIVE, T0)]).toEqual([52, null]);
-    expect([kilo(412000), kilo(1_250_000)]).toEqual(['412k', '1.3M']);
-    const all = DATA.sessions as unknown as Parameters<typeof clashOf>[1];
-    expect(clashOf(all[0], all)).toEqual([{ file: 'station-ui/src/App.tsx', holders: [all[1]] }]);
+describe('Mobile helpers — pairing code, device names, refusals', () => {
+  it('helpers: pairing code, say refusals', () => {
     expect([codeIn('https://x/m#/pair/ab12cd34'), codeIn(' zz99yy88 '), codeIn('short')]).toEqual(['AB12CD34', 'ZZ99YY88', null]);
     expect(sayRefusal(400, 'a message is at most 4000 characters')).toBe('訊息超過 4000 個字，所以沒送出。刪短或拆成兩則再送。');
   });
-  it('helpers: device names, refusals with no known reason, an ended holder is no clash', () => {
+  it('helpers: device names, refusals with no known reason', () => {
     expect(['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', 'Mozilla/5.0 (iPad; CPU OS 18_0)', 'Mozilla/5.0 (Linux; Android 15)', 'curl/8'].map(deviceName)).toEqual(['iPhone', 'iPad', 'Android', '手機']);
     expect(sayRefusal(0, 'network')).toBe('送不到 station serve：確認電腦醒著，再送一次。');
     expect(sayRefusal(500, 'boom')).toBe('測站沒收下（500）：boom');
-    const lone = [{ id: 'x', state: 'live', claims: ['a'] }, { id: 'y', state: 'ended', claims: ['a'] }];
-    expect(clashOf(lone[0], lone)).toEqual([]);
   });
 });
 
-describe('Mobile — Composer and pairing', () => {
+describe('Mobile — pairing', () => {
   const openRemote = async () => { mount(); fireEvent.click(await screen.findByRole('button', { name: '遠端與配對' })); };
-  it('the 遠端 tab scans a QR and pairs with its code', async () => {
+  it('the 遠端與配對 sheet scans a QR and pairs with its code', async () => {
     const hits = stub({ '/station/mobile.json': json(model()), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
     await openRemote();
     fireEvent.click(await screen.findByRole('button', { name: '掃桌機測站上的 QR' }));
@@ -447,7 +399,7 @@ describe('Mobile — Composer and pairing', () => {
     fireEvent.submit(codeBox().closest('form')!);
     expect((await within(pairBlock()).findByRole('alert')).textContent).toBe('配對沒成功（403）：code expired。到桌機 設定 › 手機遠端 拿新的碼再試。');
   });
-  it('opening /m#/pair/<code> on an unpaired phone pairs once on 首頁 and leaves the pairing hash', async () => {
+  it('opening /m#/pair/<code> on an unpaired phone pairs once on 現在 and leaves the pairing hash', async () => {
     let paired = false;
     const hits = stub({
       '/station/mobile.json': () => (paired ? json(model())() : text('pair this phone first', 401)()),
@@ -463,7 +415,7 @@ describe('Mobile — Composer and pairing', () => {
     expect(within(pairBlock()).queryByRole('textbox')).toBeNull();
   });
   it('an already-paired phone opening a pairing URL does not post the code', async () => {
-    const hits = stub({ '/station/mobile.json': json(model()), '/station/phone.json': json(PHONE), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
+    const hits = stub({ '/station/mobile.json': json(model()), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
     window.location.hash = '#/pair/ab12cd34';
     mount();
     await inGates().findByText(Q);
@@ -486,7 +438,7 @@ describe('Mobile — Composer and pairing', () => {
     expect(hits.filter((h) => h.url === '/station/remote/pair')).toHaveLength(1);
     expect(pairBlock()).toBeNull();
   });
-  it('a refused pairing URL is spent: leaving 首頁 and coming back still unpaired does not post it again', async () => {
+  it('a refused pairing URL is spent: leaving 現在 and coming back still unpaired does not post it again', async () => {
     const hits = stub({ '/station/mobile.json': text('pair this phone first', 401), '/station/remote/pair': text('code expired', 403) });
     window.location.hash = '#/pair/ab12cd34';
     mount();
@@ -531,22 +483,41 @@ describe('Mobile — Composer and pairing', () => {
     await hash('#/');
     expect(within(pairBlock()).getByRole('button', { name: '掃桌機測站上的 QR' })).toBeTruthy();
   });
+  it('unpaired with 遠端與配對 open, the two pairing sections share no id and each points at its own heading and note', async () => {
+    stub({ '/station/mobile.json': text('pair this phone first', 401) });
+    mount();
+    await screen.findByText('這支手機還沒配對，或配對失效了。');
+    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
+    await screen.findByRole('heading', { name: 'RC 對話' });
+    const blocks = () => [...document.querySelectorAll('[data-block="m-pair"]')] as HTMLElement[];
+    expect(blocks()).toHaveLength(2);
+    // The open drawer hides the page behind it from the accessibility tree, so the inline copy is reached by selector.
+    for (const b of blocks()) {
+      fireEvent.change(b.querySelector('input')!, { target: { value: 'short' } });
+      fireEvent.click(b.querySelector('[data-action="pair"]')!);
+    }
+    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    for (const b of blocks()) {
+      expect(document.getElementById(b.getAttribute('aria-labelledby')!)!.closest('[data-block="m-pair"]')).toBe(b);
+      const box = b.querySelector('input')!;
+      expect(document.getElementById(box.getAttribute('aria-describedby')!)!.closest('[data-block="m-pair"]')).toBe(b);
+    }
+  });
 });
 
-describe('Mobile — dark radios', () => {
-  it('sets color-scheme dark on the phone and sheet under .dark so radios keep the conventional look', () => {
+describe('Mobile — dark form controls', () => {
+  it('sets color-scheme dark on the phone and sheet under .dark so native controls follow it', () => {
     expect(css).toMatch(/:root\.dark :is\(\.m-phone, \.m-sheet\)\s*\{[^}]*color-scheme: dark/);
-    expect(css).toMatch(/\.sd-opt \{[^}]*min-block-size: 44px/);
   });
 });
 
 // 現在頁（mockup.html screen-phone）讀的 station-data：兩個在跑的任務都在 design，舊的那個走完 design 用了 8 分，
-// 所以 design 的中位是 8 分；發版在本站 14 分（逾時），設計 3 分。帳號 1 是使用中的，帳號 2 的 5h 窗已重設。
+// 所以 design 的中位是 8 分；兩個在跑的還在 design，不算。帳號 1 是使用中的，帳號 2 的 5h 窗已重設。
 const H = 3600e3;
 const M = 60e3;
 const STN = {
   nonce: 'n0',
-  series: { days: ['2026-11-17', '2026-11-18'], landed: [5, 3], usd: [40, 28.2], sessions: [9, 7] },
   quota: { accounts: [
     { key: '4 12:00', windows: [{ end: T0 + 2 * H, steps: [{ v: 20 }, { v: 38 }] }], forecast: { at: T0, pct: 65, out: T0 + 30 * H }, out5: T0 + 3 * H },
     { key: '5 03:00', windows: [{ end: T0 - H, steps: [{ v: 90 }] }], forecast: { at: T0 - H, pct: 29, out: null }, out5: null },
@@ -562,12 +533,8 @@ const STN = {
 } as unknown as StationData;
 
 describe('Mobile 現在 — data from station-data', () => {
-  it('stage medians count finished stages only; progress puts the overdue task first', () => {
+  it('stage medians count finished stages only', () => {
     expect(stageMedians(STN.sessions as never)).toEqual({ survey: 10 * M, design: 8 * M });
-    const rows = progressOf(STN, T0);
-    expect(rows.map((r) => [r.task, r.stage, r.spent, r.median, r.over])).toEqual([['發版', 'design', 14 * M, 8 * M, true], ['設計', 'design', 3 * M, 8 * M, false]]);
-    expect(rows[1].usd).toBeCloseTo(3.42);
-    expect(progressOf(null, T0)).toEqual([]);
   });
   it('quota left: the account in use first, a 5h window past its end reads full, 7d from the forecast', () => {
     expect(quotaLeft(STN, T0).map((a) => [a.name, a.inUse, a.left5, a.left7, a.out5, a.out7])).toEqual([
@@ -575,12 +542,6 @@ describe('Mobile 現在 — data from station-data', () => {
       ['帳號 2', false, 100, 71, null, null],
     ]);
     expect(quotaLeft(null, T0)).toEqual([]);
-  });
-  it('kpis: gates and the oldest wait, stopped sessions, the account in use, today landed and per landing', () => {
-    const k = kpisOf(STN, [GATE], T0);
-    expect([k.gates, k.oldest, k.stopped, k.quota?.left5, k.landed, k.spark]).toEqual([1, 4 * M, 1, 62, 3, [5, 3]]);
-    expect(k.each).toBeCloseTo(9.4);
-    expect(kpisOf(null, [], T0)).toEqual({ gates: 0, oldest: null, stopped: 0, quota: null, landed: null, each: null, spark: [] });
   });
   it('clashes are files two live sessions claim; out words say the time, the weekday when not today, or that it lasts', () => {
     expect(clashesOf(STN)).toEqual([{ file: 'lib/station.js', tasks: ['設計', '發版'] }]);
