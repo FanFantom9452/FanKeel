@@ -1,6 +1,6 @@
 // station-ui/src/components/Review.tsx — 回顧頁（spec §5，review-final.html）：子分頁 總覽／儀表板／探索／花費共用期間與版本段，
 // 週報、文件健康也在這頁。篩選放在 hash 的 query（p、from、to、v），換子分頁時跟著走；資料經 fetchReview 讀 GET /station/review.json，不進 3 秒輪詢。
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, Bot, Calendar, Check, ChevronDown, CircleDashed, Coins, CornerDownLeft, Cpu, Database, HeartPulse, Hourglass, Inbox, LayoutDashboard, LayoutGrid, Maximize2, Minus, Newspaper, PackageCheck, RefreshCw, SquareTerminal, Tag, Telescope, Timer, TrendingDown, TrendingUp, TriangleAlert, Undo2 } from 'lucide-react';
 import { Docs } from '@/components/Docs';
@@ -244,8 +244,25 @@ function Status({ s, retry }: { s: Exclude<Load, { st: 'ok' }>; retry(): void })
   );
 }
 
-const W = 960, H = 300, L = 56, R = 12, TP = 30, B = 28;
+/** 圖照自己在畫面上的寬度畫（viewBox 寬 = 像素寬）：固定寬的 viewBox 在 412 寬會縮到一半以下，11px 的軸字只剩 5px。量不到（還沒排版、jsdom）時用 fallback。 */
+function useBoxWidth(fallback: number) {
+  const [w, setW] = useState(0);
+  // callback ref：單一面板的圖會在換期間後才出現（先是空狀態），一次性的 effect 量不到它。
+  const ref = useCallback((el: SVGSVGElement | null) => {
+    if (!el) return;
+    const m = () => setW(Math.round(el.getBoundingClientRect().width));
+    m();
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(m);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return [ref, w || fallback] as const;
+}
+
+const H = 300, L = 56, R = 12, TP = 30, B = 28;
 function Hero({ m, a, tasks, versions, range }: { m: Metric; a: Agg; tasks: ReviewTask[]; versions: ReviewData['versions']; range: Range }) {
+  const [ref, W] = useBoxWidth(960);
   const span = range.to - range.from || 1;
   const x = (t: number) => L + ((W - L - R) * (Math.min(Math.max(t, range.from), range.to) - range.from)) / span;
   const pts = tasks.filter((t) => valueOf(m, t) != null), val = (t: ReviewTask) => valueOf(m, t)!;
@@ -254,7 +271,7 @@ function Hero({ m, a, tasks, versions, range }: { m: Metric; a: Agg; tasks: Revi
   const y = (v: number) => H - B - ((H - B - TP) * Math.min(v, top)) / top;
   const bands = bandsOf(versions, range);
   return (
-    <svg className="rv-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={m.label + '，每個點一個落地任務，橫線是每條版本線的' + AGG_WORD[a] + '，豎線是發版'}>
+    <svg ref={ref} className="rv-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={m.label + '，每個點一個落地任務，橫線是每條版本線的' + AGG_WORD[a] + '，豎線是發版'}>
       {bands.map((b, i) => <rect key={'b' + b.band} className="rv-band" data-alt={i % 2 ? '' : undefined} x={x(b.start)} y={TP} width={x(b.end) - x(b.start)} height={H - B - TP} />)}
       {[0, 1, 2, 3, 4].map((i) => { const v = (top * i) / 4; return <g key={'g' + i}><line className="rv-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text className="rv-ax" x={L - 8} y={y(v) + 4} textAnchor="end">{fmt(m, v)}</text></g>; })}
       {bands.map((b) => <g key={'r' + b.band}><line className="rv-rel" x1={x(b.start)} x2={x(b.start)} y1={TP - 6} y2={H - B} />{x(b.end) - x(b.start) >= 40 && <text className="rv-ax" x={x(b.start) + 4} y={TP - 10}>{b.band}</text>}</g>)}
@@ -313,19 +330,21 @@ function Overview({ data, range, q }: { data: ReviewData; range: Range; q: URLSe
 }
 
 // ---- 儀表板（review-R1.html）：統計磚、面板一格一題、共用準星、豎線是發版；一個面板可放滿寬依版本線拆 ----
+export const MAX_DAYS = 120;
 export function daysOf(tasks: ReviewTask[], r: Range): Array<{ t: number; ts: ReviewTask[] }> {
-  const out: Array<{ t: number; ts: ReviewTask[] }> = [];
-  for (let t = r.from; t <= r.to && out.length < 120; t += DAY) out.push({ t, ts: [] });
+  // 一格一天最多 120 格：期間更長時只畫最後 120 天，更早落地的不進圖（統計磚照算整段）。
+  const all = Math.max(0, Math.floor((r.to - r.from) / DAY) + 1), n = Math.min(all, MAX_DAYS), s = r.from + (all - n) * DAY;
+  const out = Array.from({ length: n }, (_, i) => ({ t: s + i * DAY, ts: [] as ReviewTask[] }));
   // inRange 看 started，期間後才落地的任務放進最後一天。
-  for (const k of tasks) { const i = Math.min(out.length - 1, Math.floor((k.ended! - r.from) / DAY)); if (out[i]) out[i].ts.push(k); }
+  for (const k of tasks) { const i = Math.floor((k.ended! - s) / DAY); if (i >= 0 && n) out[Math.min(n - 1, i)].ts.push(k); }
   return out;
 }
 const q90 = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.9))] : null; };
 const MAIN = '主 session';
-/** 每種 agent 類型（含主 session）在這些任務花了多少：次數是用到它的任務數，p50／p90 是每個任務的花費。 */
+/** 每種 agent 類型（含主 session）在這些任務花了多少：次數是用到它的任務數，p50／p90 是每個任務的花費。沒量到花費（priced: false）的任務不算，同總覽。 */
 export function byType(ts: ReviewTask[]) {
   const m = new Map<string, Array<{ usd: number; task: string }>>();
-  for (const t of ts) {
+  for (const t of ts.filter((x) => x.priced)) {
     const per = new Map<string, number>();
     for (const s of t.stages) { per.set(MAIN, (per.get(MAIN) ?? 0) + s.mainUsd); for (const [k, u] of Object.entries(s.types)) per.set(k, (per.get(k) ?? 0) + u); }
     for (const [k, u] of per) if (u > 0) { if (!m.has(k)) m.set(k, []); m.get(k)!.push({ usd: u, task: t.task }); }
@@ -342,19 +361,27 @@ const CL = 44, CR = 10, CT = 18, CB = 26;
 const STACK = ['rv-br rv-s1', 'rv-br rv-s2', 'rv-br rv-s3', 'rv-br rv-s4', 'rv-br rv-s5'];
 const SWATCH = ['rv-sw rv-s1', 'rv-sw rv-s2', 'rv-sw rv-s3', 'rv-sw rv-s4', 'rv-sw rv-s5'];
 
-function DayChart({ days, layers, fy, pin, setPin, marks, label, w, h }: { days: number[]; layers: Layer[]; fy(v: number): string; pin: number; setPin(i: number): void; marks: Array<{ i: number; label: string | null }>; label: string; w: number; h: number }) {
+const KEYS_ID = 'rv-dc-keys';
+function DayChart({ days, layers, fy, at, pin, hover, live, marks, label, fw, h }: { days: number[]; layers: Layer[]; fy(v: number): string; at: number; pin(i: number): void; hover(i: number | null): void; live(on: boolean): void; marks: Array<{ i: number; label: string | null }>; label: string; fw: number; h: number }) {
+  const [ref, w] = useBoxWidth(fw);
   const n = days.length, bw = (w - CL - CR) / n, x = (i: number) => CL + (i + 0.5) * bw;
+  const clamp = (i: number) => Math.max(0, Math.min(n - 1, i));
+  const dayAt = (e: { currentTarget: Element; clientX: number }) => { const r = e.currentTarget.getBoundingClientRect(); return r.width ? clamp(Math.floor((((e.clientX - r.left) / r.width) * w - CL) / bw)) : null; };
+  // 日期字約 30px 寬：天數多、圖窄時隔 14、21… 天標一次，字才不疊在一起。
+  const step = 7 * Math.max(1, Math.ceil(40 / (7 * bw)));
   const vals = layers.flatMap((l) => (l.kind === 'stack' ? days.map((_, i) => l.layers.reduce((s, v) => s + v[i], 0)) : l.kind === 'band' ? l.hi : l.v)).filter((v): v is number => v != null);
   const top = niceMax(Math.max(0, ...vals)), base = h - CB;
   const y = (v: number) => CT + (base - CT) * (1 - Math.min(v, top) / top);
   const path = (v: Series) => v.map((z, i) => (z == null ? '' : (i && v[i - 1] != null ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(z).toFixed(1))).join('');
   const bar = (i: number, a: number, b: number, cls: string, k: string) => <rect key={k} className={cls} x={x(i) - bw * 0.31} y={y(b)} width={Math.max(2, bw * 0.62)} height={Math.max(0.5, y(a) - y(b))} rx={1.5} />;
   return (
-    <svg className="rv-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} tabIndex={0}
-      onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); if (r.width) setPin(Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - r.left) / r.width) * w - CL) / bw)))); }}
-      onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setPin(Math.max(0, Math.min(n - 1, pin + (e.key === 'ArrowLeft' ? -1 : 1)))); } }}>
+    <svg ref={ref} className="rv-svg rv-dc" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} tabIndex={0} aria-describedby={KEYS_ID} aria-keyshortcuts="ArrowLeft ArrowRight Home End Escape"
+      onFocus={() => live(true)} onBlur={() => live(false)}
+      onPointerMove={(e) => hover(dayAt(e))} onPointerLeave={() => hover(null)}
+      onClick={(e) => { const i = dayAt(e); if (i != null) { hover(null); pin(i); } }}
+      onKeyDown={(e) => { const i = ({ ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: n - 1, Escape: n - 1 } as Record<string, number | undefined>)[e.key]; if (typeof i === 'number') { e.preventDefault(); hover(null); pin(clamp(i)); } }}>
       {[0, 1, 2, 3, 4].map((k) => <g key={'g' + k}><line className="rv-grid" x1={CL} x2={w - CR} y1={y((top * k) / 4)} y2={y((top * k) / 4)} /><text className="rv-ax" x={CL - 6} y={y((top * k) / 4) + 4} textAnchor="end">{fy((top * k) / 4)}</text></g>)}
-      {days.map((t, i) => (i % 7 ? null : <text key={'x' + i} className="rv-ax" x={x(i)} y={h - 6} textAnchor="middle">{md(t)}</text>))}
+      {days.map((t, i) => (i % step ? null : <text key={'x' + i} className="rv-ax" x={x(i)} y={h - 6} textAnchor="middle">{md(t)}</text>))}
       {marks.map((m, k) => <g key={'r' + k}><line className={m.label ? 'rv-rel' : 'rv-tick'} x1={x(m.i)} x2={x(m.i)} y1={m.label ? CT - 4 : base - 6} y2={base} />{m.label && <text className="rv-ax" x={x(m.i)} y={CT - 7} textAnchor="middle">{m.label}</text>}</g>)}
       {layers.map((l, k) => {
         if (l.kind === 'stack') return <g key={k}>{days.map((_, i) => { let s = 0; return l.layers.map((v, j) => { const a = s; s += v[i]; return v[i] > 0 ? bar(i, a, s, STACK[j % 5], i + '-' + j) : null; }); })}</g>;
@@ -363,7 +390,7 @@ function DayChart({ days, layers, fy, pin, setPin, marks, label, w, h }: { days:
         if (l.kind === 'line') return <g key={k}><path className="rv-ln" d={path(l.v)} />{l.v.map((v, i) => (v == null ? null : <circle key={i} className="rv-pt" cx={x(i)} cy={y(v)} r={2.5} />))}</g>;
         return <g key={k}>{l.v.map((v, i) => (v ? bar(i, 0, v, 'rv-br', 'b' + i) : null))}</g>;
       })}
-      <line className="rv-xh" x1={x(pin)} x2={x(pin)} y1={CT} y2={base} />
+      <line className="rv-xh" x1={x(at)} x2={x(at)} y1={CT} y2={base} />
     </svg>
   );
 }
@@ -377,6 +404,9 @@ function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLS
   const [pinAt, setPin] = useState(D.length - 1);
   // 換成較短的期間時元件不重掛，準星會停在新期間沒有的那一天。
   const pin = Math.min(pinAt, D.length - 1);
+  // 指標滑過是預覽，離開回到釘住的那天（review-R1.html）；讀出只在有焦點的那張圖是 live，方向鍵一按不會念六次。
+  const [hover, setHover] = useState<number | null>(null), [live, setLive] = useState<string | null>(null);
+  const at = Math.min(hover ?? pin, D.length - 1);
   const focus = q.get('focus'), ins = q.get('ins'), drill = METRICS.find((m) => m.key === q.get('drill') && !m.rate);
   useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView?.({ block: 'start' }); }, [focus]);
   // 出處是總覽證據連結帶的 ins；from 是自訂期間的起日，拿來標出處會蓋掉期間。
@@ -385,10 +415,10 @@ function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLS
 
   const M = Object.fromEntries(METRICS.map((m) => [m.key, m])) as Record<Metric['key'], Metric>;
   const of = (days: typeof D, m: Metric) => days.map((d) => (d.ts.length ? stat(m, d.ts, aggOf(data, m.key)).v : null));
-  const types = byType(cur), names = types.slice(0, 5).map((t) => t.type);
+  const types = byType(cur), names = types.slice(0, 5).map((t) => t.type), paid = D.map((d) => d.ts.filter((t) => t.priced));
   const share = (t: ReviewTask, k: string) => t.stages.reduce((s, x) => s + (k === MAIN ? x.mainUsd : x.types[k] ?? 0), 0);
-  const stack = [...names.map((k) => D.map((d) => d.ts.reduce((s, t) => s + share(t, k), 0))), D.map((d) => d.ts.reduce((s, t) => s + t.usd - names.reduce((z, k) => z + share(t, k), 0), 0))];
-  const marks = data.versions.filter((v) => v.date >= range.from && v.date <= range.to).map((v, i, xs) => ({ i: Math.floor((v.date - range.from) / DAY), label: !i || bandOf(xs[i - 1].version) !== bandOf(v.version) ? bandOf(v.version) : null }));
+  const stack = [...names.map((k) => paid.map((ts) => ts.reduce((s, t) => s + share(t, k), 0))), paid.map((ts) => ts.reduce((s, t) => s + t.usd - names.reduce((z, k) => z + share(t, k), 0), 0))];
+  const marks = data.versions.filter((v) => v.date >= D[0].t && v.date <= range.to).map((v, i, xs) => ({ i: Math.min(D.length - 1, Math.floor((v.date - D[0].t) / DAY)), label: !i || bandOf(xs[i - 1].version) !== bandOf(v.version) ? bandOf(v.version) : null }));
   const day = (i: number) => md(D[i].t) + ' · ' + D[i].ts.length + ' 個';
   const line = (m: Metric): Layer[] => [{ kind: 'ghost', v: of(P, m) }, { kind: m.rate ? 'bars' : 'line', v: of(D, m) }];
   const word = (m: Metric) => AGG_WORD[aggOf(data, m.key)];
@@ -401,7 +431,7 @@ function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLS
     { id: 'pn-back-rate', title: '退回前一站', unit: '% 的任務', icon: Undo2, span: 4, layers: line(M.backs), fy: (v) => Math.round(v * 100) + '%', tip: (i) => day(i) + ' · ' + fmt(M.backs, of(D, M.backs)[i]) },
     { id: 'pn-landed', title: '落地的任務', unit: '個 / 天', icon: PackageCheck, span: 4, layers: [{ kind: 'bars', v: D.map((d) => d.ts.length) }, { kind: 'ghost', v: P.map((d) => d.ts.length) }], fy: (v) => String(Math.round(v)), tip: (i) => day(i) + ' · 前期 ' + (P[i]?.ts.length ?? 0) + ' 個' },
   ];
-  const usdOf = (ts: ReviewTask[]) => '$' + Math.round(ts.reduce((s, t) => s + t.usd, 0)).toLocaleString('en-US');
+  const usdOf = (ts: ReviewTask[]) => '$' + Math.round(ts.reduce((s, t) => s + (t.priced ? t.usd : 0), 0)).toLocaleString('en-US');
   const tiles = [
     { id: 'pn-agent-cost', icon: Coins, label: '總花費', v: usdOf(cur), d: '前期 ' + usdOf(prev), tone: 'flat' },
     { id: 'pn-landed', icon: PackageCheck, label: '落地', v: String(cur.length), d: '前期 ' + prev.length, tone: 'flat' },
@@ -417,6 +447,8 @@ function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLS
       <div className="rv-stats" data-block="rv-stats">
         {tiles.map((t) => <a key={t.label} className="rv-st" href={reviewHref('dashboard', q, { focus: t.id })}><span className="rv-m-l"><t.icon aria-hidden="true" />{t.label}</span><span className="rv-m-v tabular-nums">{t.v}</span><span className="rv-delta" data-tone={t.tone}>{t.d}</span></a>)}
       </div>
+      {D[0].t > range.from && <p className="rv-cut">期間超過 {MAX_DAYS} 天，圖只畫最後 {MAX_DAYS} 天；統計磚算整段。</p>}
+      <p id={KEYS_ID} className="sr-only">左右鍵換一天，Home、End 到第一天、最後一天，Esc 回到最後一天；點一下圖釘住那一天。</p>
       {/* rv-grid 已是圖裡格線的 class，面板格用 rv-pgrid；就緒 block 仍叫 rv-grid。 */}
       <div className="rv-pgrid" data-block="rv-grid">
         {panels.map((p) => card(p.id, p.span,
@@ -424,8 +456,8 @@ function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLS
             {p.drill && <a className="rv-ev" data-action="view-panel" href={reviewHref('dashboard', q, { drill: p.drill })} aria-label={p.title + '：放滿寬，依版本線拆'} title="放滿寬，依版本線拆"><Maximize2 aria-hidden="true" /></a>}</header>,
           <>
             {p.legend && <p className="rv-lgs">{p.legend.map((k, j) => <span key={k} className="rv-lg"><span className={SWATCH[j % 5]} aria-hidden="true" />{k}</span>)}</p>}
-            <DayChart days={D.map((d) => d.t)} layers={p.layers} fy={p.fy} pin={pin} setPin={setPin} marks={marks} label={'每天' + p.title.replace(/^每個/, '')} w={p.span * 90} h={196} />
-            <p className="rv-tip" role="status">{p.tip(pin)}</p>
+            <DayChart days={D.map((d) => d.t)} layers={p.layers} fy={p.fy} at={at} pin={setPin} hover={setHover} live={(on) => setLive(on ? p.id : null)} marks={marks} label={'每天' + p.title.replace(/^每個/, '')} fw={p.span * 90} h={196} />
+            <p className="rv-tip" aria-live={live === p.id ? 'polite' : 'off'}>{p.tip(at)}</p>
           </>))}
         {card('pn-dispatch', 8, <header className="rv-pn-h"><Bot aria-hidden="true" /><h3 id="pn-dispatch-t">每種 agent 花多少</h3><span className="rv-pn-u">$ · 每個任務的 p50／p90</span></header>,
           <div className="rv-dt-wrap" tabIndex={0} role="region" aria-label="每種 agent 花多少，可橫捲">
@@ -449,7 +481,7 @@ function Drill({ data, m, tasks: all, range, q, back }: { data: ReviewData; m: M
     const ts = tasks.filter((t) => keyOf(t) === b).sort((p, r) => p.ended! - r.ended!), v = ts.map(val);
     return { b, ts, min: Math.min(...v), mid: agg(a, v), max: Math.max(...v), last: v[v.length - 1] };
   });
-  const DW = 1200, DH = 380, span = range.to - range.from || 1;
+  const [ref, DW] = useBoxWidth(1200), DH = 380, span = range.to - range.from || 1;
   const top = niceMax(Math.max(0, ...rows.map((r) => r.max)));
   const x = (t: number) => CL + ((DW - CL - CR) * (Math.min(t, range.to) - range.from)) / span, y = (v: number) => CT + (DH - CT - CB) * (1 - v / top);
   const k = (i: number) => (rows.length > 1 ? 1 - i / (rows.length - 1) : 1);
@@ -458,20 +490,20 @@ function Drill({ data, m, tasks: all, range, q, back }: { data: ReviewData; m: M
       <div className="rv-pn-h"><a className="rv-ev" href={reviewHref('dashboard', q)} aria-label="回到儀表板" title="回到儀表板"><ArrowLeft aria-hidden="true" /></a><h2 className="rv-h2">{m.label}，依版本線拆</h2><span className="rv-pn-u">{AGG_WORD[a]}</span></div>
       <section className="rv-pn" data-target={back ? '' : undefined} aria-label={m.label + '依版本線拆'}>
         {back}
-        <svg className="rv-svg" viewBox={`0 0 ${DW} ${DH}`} role="img" aria-label={'每個落地任務的' + m.label + '，依版本線拆成 ' + rows.length + ' 條'}>
+        {rows.length ? <svg ref={ref} className="rv-svg" viewBox={`0 0 ${DW} ${DH}`} role="img" aria-label={'每個落地任務的' + m.label + '，依版本線拆成 ' + rows.length + ' 條'}>
           {[0, 1, 2, 3, 4].map((i) => <g key={'g' + i}><line className="rv-grid" x1={CL} x2={DW - CR} y1={y((top * i) / 4)} y2={y((top * i) / 4)} /><text className="rv-ax" x={CL - 6} y={y((top * i) / 4) + 4} textAnchor="end">{fmt(m, (top * i) / 4)}</text></g>)}
           {rows.map((r, i) => <g key={r.b} className="rv-trg" style={{ '--k': k(i) } as CSSProperties}>
             {r.ts.length > 1 && <path className="rv-tln" d={'M' + r.ts.map((t) => x(t.ended!).toFixed(1) + ' ' + y(val(t)).toFixed(1)).join('L')} />}
             {r.ts.map((t, j) => <circle key={j} className="rv-tdot" cx={x(t.ended!)} cy={y(val(t))} r={3.5}><title>{t.task + ' · ' + (t.version ?? '') + ' · ' + fmt(m, val(t))}</title></circle>)}
           </g>)}
-        </svg>
+        </svg> : <p className="rv-state" data-state="empty"><Inbox aria-hidden="true" />這段期間沒有落地任務量到「{m.label}」，沒有東西可拆。把期間拉長，或把版本切回全部。</p>}
       </section>
-      <div className="rv-dt-wrap" tabIndex={0} role="region" aria-label={m.label + '依版本線，可橫捲'}>
+      {rows.length > 0 && <div className="rv-dt-wrap" tabIndex={0} role="region" aria-label={m.label + '依版本線，可橫捲'}>
         <table className="rv-dt">
           <thead><tr><th scope="col">版本線</th><th scope="col">任務</th><th scope="col">min</th><th scope="col">{AGG_WORD[a]}</th><th scope="col">max</th><th scope="col">最後一個</th></tr></thead>
           <tbody>{rows.map((r, i) => <tr key={r.b}><th scope="row"><span className="rv-sw rv-trg" style={{ '--k': k(i) } as CSSProperties} aria-hidden="true" />{r.b}</th><td className="tabular-nums">{r.ts.length}</td><td className="tabular-nums">{fmt(m, r.min)}</td><td className="tabular-nums">{fmt(m, r.mid)}</td><td className="tabular-nums">{fmt(m, r.max)}</td><td className="tabular-nums">{fmt(m, r.last)}</td></tr>)}</tbody>
         </table>
-      </div>
+      </div>}
     </div>
   );
 }

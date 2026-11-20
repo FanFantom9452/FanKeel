@@ -78,7 +78,9 @@
 .rv-lgs { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; font-size: 12px; color: var(--sd-muted-ink); }
 .rv-lg { display: inline-flex; align-items: center; gap: 4px; }
 .rv-sw { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 2px; margin-inline-end: 4px; }
-.rv-tip { margin: 0; min-block-size: 20px; color: var(--sd-muted-ink); font-size: 12px; }
+.rv-tip, .rv-cut { margin: 0; min-block-size: 20px; color: var(--sd-muted-ink); font-size: 12px; }
+/* 手機上每張圖都滿寬：none 會讓整頁在圖上滑不動，pan-y 留直向捲動，橫向拖曳仍送 pointermove 給準星。 */
+.rv-dc { touch-action: pan-y; }
 .rv-gh { fill: none; stroke: var(--sd-muted-ink); stroke-dasharray: 4 3; opacity: .6; }
 .rv-ln { fill: none; stroke: var(--chart-1); stroke-width: 2; }
 .rv-pt { fill: var(--chart-1); }

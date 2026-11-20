@@ -1,5 +1,5 @@
 // station-ui/src/components/Review.test.tsx — 回顧頁（spec §5）：共用期間／版本段、總覽的指標與重點、子分頁掛載。
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -258,14 +258,14 @@ describe('儀表板', () => {
     expect(document.getElementById('pn-cost-task')!.hasAttribute('data-target')).toBe(true);
     expect(screen.getByRole('link', { name: /回到總覽/ }).getAttribute('href')).toMatch(/p=30d&ins=usd-1$/);
   });
-  it('opens one panel full width, split by version line', async () => {
-    stub(() => ok(DATA));
+  it('opens one panel full width, split by version line, newest line first', async () => {
+    stub(() => ok({ ...DATA, tasks: [...DATA.tasks, T(8, 5, '', { version: null })] }));
     render(<Review {...props('dashboard', 'drill=usd')} />);
     const rows = await screen.findAllByRole('row');
-    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(expect.arrayContaining(['0.24x', '0.23x']));
+    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(['版本線', '0.24x', '0.23x', '沒有版本']);
     expect(screen.getByRole('link', { name: '回到儀表板' })).toBeTruthy();
   });
-  it('dashboard targets are 44px, 8px apart, and nothing is wider than 412', () => {
+  it('dashboard CSS: 44px targets, 12px tile gap, wrapping panel headers, scrolling tables, two tiles a row under 640px', () => {
     const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const top = flat.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
     const body = (sel: string) => [...top.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
@@ -275,5 +275,116 @@ describe('儀表板', () => {
     expect(body('.rv-pn-h')).toMatch(/flex-wrap:\s*wrap/);
     expect(body('.rv-dt-wrap')).toMatch(/overflow-x:\s*auto/);
     expect(flat).toMatch(/@media \(max-width: 639px\) \{\s*\.rv-stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  });
+  const tip = (id: string) => document.querySelector('#' + id + ' .rv-tip')!.textContent;
+  const rect = (width: number) => ({ left: 0, top: 0, x: 0, y: 0, width, height: 196, right: width, bottom: 196, toJSON() {} }) as DOMRect;
+  it('the spend tile, the agent stack and the type table count only priced tasks, like the overview', async () => {
+    const data = { ...DATA, tasks: [...DATA.tasks, T(0, 50, '0.246.0', { priced: false })] };
+    stub(() => ok(data));
+    render(<Review {...props('dashboard')} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    const ov = insights(METRICS[0], data, rangeOf(new URLSearchParams(), data.versions, NOW));
+    const main = ov.find((x) => x.text.startsWith('主 session'))!;
+    const tile = [...document.querySelectorAll('[data-block="rv-stats"] a')].find((a) => a.textContent!.includes('總花費'))!;
+    expect(tile.querySelector('.rv-m-v')!.textContent).toBe(/\$[\d,]+$/.exec(main.n)![0]);
+    const tot = (type: string) => Number([...document.querySelectorAll('#pn-dispatch tbody tr')].find((tr) => tr.querySelector('th')!.textContent === type)!.querySelectorAll('td')[1].textContent!.slice(1));
+    expect([tot('主 session'), tot('implementer')]).toEqual([50, 50]);
+    expect(main.text).toBe('主 session 自己佔 ' + Math.round((100 * tot('主 session')) / (tot('主 session') + tot('implementer'))) + '%');
+    // 準星預設在最後一天，那天只有沒量到花費的任務 0。
+    expect(tip('pn-agent-cost')).toBe('11/19 · 主 session $0.00 · implementer $0.00 · 其他 $0.00');
+  });
+  it('the gate tile and the gate band leave out tasks with no gate wait', async () => {
+    stub(() => ok({ ...DATA, tasks: [T(1, 10, '0.246.0'), T(0, 10, '0.246.0', { gateWaitMs: null }), T(2, 10, '0.241.0', { gateWaitMs: null })] }));
+    render(<Review {...props('dashboard')} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    const tile = [...document.querySelectorAll('[data-block="rv-stats"] a')].find((a) => a.textContent!.includes('gate 等你'))!;
+    expect(tile.querySelector('.rv-m-v')!.textContent).toBe('10 分');
+    expect(tip('pn-gate-wait')).toBe('11/19 · 1 個 · — · p90 —');
+  });
+  it('draws release marks on the day of the release', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'p=7d')} />);
+    const svg = await screen.findByRole('img', { name: /每天落地任務的花費/ });
+    const w = Number(svg.getAttribute('viewBox')!.split(' ')[2]), x = (i: number) => (44 + (i + 0.5) * ((w - 54) / 7)).toFixed(1);
+    // 0.241.0 在 11/16（第 3 天）開 0.24x 這條線；0.246.0 在 11/17 晚上（第 5 天）同一條線，只畫短刻度。
+    const at = (sel: string) => [...svg.querySelectorAll(sel)].map((l) => Number(l.getAttribute('x1')).toFixed(1));
+    expect(at('.rv-rel')).toEqual([x(3)]);
+    expect(at('.rv-tick')).toEqual([x(5)]);
+    expect([...svg.querySelectorAll('text')].some((t) => t.textContent === '0.24x' && Number(t.getAttribute('x')).toFixed(1) === x(3))).toBe(true);
+  });
+  it('a period longer than 120 days draws its last 120 days, says so, and keeps release marks inside the plot', async () => {
+    const q = 'p=custom&from=2026-05-03&to=2026-11-19';
+    const d = daysOf([T(150, 1, '0.2'), T(0, 1, '0.2')], rangeOf(new URLSearchParams(q), DATA.versions, NOW));
+    expect(d.length).toBe(120);
+    expect(d[119].t).toBe(new Date(2026, 10, 19).getTime());
+    expect(d.flatMap((x) => x.ts.map((t) => t.task))).toEqual(['任務0']);
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', q)} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    expect(screen.getByText(/只畫最後 120 天/)).toBeTruthy();
+    const marks = [...document.querySelectorAll('.rv-pgrid svg')].flatMap((s) => [...s.querySelectorAll('.rv-rel, .rv-tick')].map((l) => [Number(l.getAttribute('x1')), Number(s.getAttribute('viewBox')!.split(' ')[2])]));
+    expect(marks.length).toBeGreaterThan(0);
+    for (const [x, w] of marks) { expect(x).toBeGreaterThanOrEqual(44); expect(x).toBeLessThanOrEqual(w - 10); }
+  });
+  it('a drill with nothing to split says so instead of an empty chart and a header-only table', async () => {
+    stub(() => ok({ ...DATA, tasks: DATA.tasks.map((t) => ({ ...t, gateWaitMs: null })) }));
+    render(<Review {...props('dashboard', 'drill=gateWaitMs')} />);
+    await screen.findByRole('link', { name: '回到儀表板' });
+    expect(document.querySelector('[data-view="drill"] [data-state="empty"]')!.textContent).toContain('gate 等你');
+    expect(document.querySelector('[data-view="drill"] svg.rv-svg')).toBeNull();
+    expect(document.querySelector('[data-view="drill"] table')).toBeNull();
+  });
+  it('only the focused chart\'s readout is a live region', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'p=7d')} />);
+    const svg = await screen.findByRole('img', { name: /每天落地任務的時長/ });
+    act(() => (svg as unknown as HTMLElement).focus());
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect([...document.querySelectorAll('.rv-pgrid .rv-tip')].filter((p) => p.getAttribute('aria-live') !== 'off').map((p) => [p.closest('section')!.id, p.getAttribute('aria-live')])).toEqual([['pn-duration', 'polite']]);
+    expect(document.querySelector('.rv-pgrid [role="status"]')).toBeNull();
+  });
+  it('a chart names its keys, and Home, End and Escape move the crosshair', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'p=7d')} />);
+    const svg = await screen.findByRole('img', { name: /每天落地任務的時長/ });
+    expect(svg.getAttribute('aria-keyshortcuts')).toBe('ArrowLeft ArrowRight Home End Escape');
+    expect(document.getElementById(svg.getAttribute('aria-describedby')!)!.textContent).toMatch(/Home.*End.*Esc/);
+    fireEvent.keyDown(svg, { key: 'Home' });
+    expect(tip('pn-duration')).toMatch(/^11\/13 · /);
+    fireEvent.keyDown(svg, { key: 'End' });
+    expect(tip('pn-duration')).toMatch(/^11\/19 · /);
+    fireEvent.keyDown(svg, { key: 'Home' });
+    fireEvent.keyDown(svg, { key: 'Escape' });
+    expect(tip('pn-duration')).toMatch(/^11\/19 · /);
+  });
+  it('the pointer previews a day, leaving goes back to the pinned day, and a click or tap pins it', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'p=7d')} />);
+    const svg = await screen.findByRole('img', { name: /每天落地任務的花費/ });
+    const w = Number(svg.getAttribute('viewBox')!.split(' ')[2]), at = (i: number) => 44 + (i + 0.5) * ((w - 54) / 7);
+    svg.getBoundingClientRect = () => rect(w);
+    fireEvent.pointerMove(svg, { clientX: at(1) });
+    expect(tip('pn-duration')).toMatch(/^11\/14 · /);
+    fireEvent.pointerLeave(svg);
+    expect(tip('pn-duration')).toMatch(/^11\/19 · /);
+    fireEvent.click(svg, { clientX: at(2) });
+    fireEvent.pointerLeave(svg);
+    expect(tip('pn-duration')).toMatch(/^11\/15 · /);
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(/\.rv-dc \{[^}]*touch-action: pan-y/);
+  });
+  it('axis labels stay 10px or more on screen: .rv-ax is at least 10px and every chart draws at its own pixel width', async () => {
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(Number(/\.rv-ax \{[^}]*font-size: (\d+)px/.exec(flat)![1])).toBeGreaterThanOrEqual(10);
+    expect([...flat.matchAll(/@media[^{]*\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)].some((m) => m[1].includes('.rv-ax'))).toBe(false);
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(338));
+    try {
+      stub(() => ok(DATA));
+      for (const [tab, q, sel] of [['dashboard', '', '.rv-pgrid svg.rv-svg'], ['dashboard', 'drill=usd', '[data-view="drill"] svg.rv-svg'], ['overview', '', '[data-block="rv-chart"] svg.rv-svg']]) {
+        cleanup();
+        render(<Review {...props(tab, q)} />);
+        await waitFor(() => expect(document.querySelector(sel)).toBeTruthy());
+        expect(new Set([...document.querySelectorAll(sel)].map((s) => s.getAttribute('viewBox')!.split(' ')[2])), tab + q).toEqual(new Set(['338']));
+      }
+    } finally { spy.mockRestore(); }
   });
 });
