@@ -77,12 +77,21 @@ describe('Explore', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);
     fireEvent.click(container.querySelector('rect[data-g="0.245.0"]')!);
     const cls = (sel: string) => container.querySelector(sel)?.getAttribute('class') ?? '';
-    const tall = ['[data-action="set-metric"]', '[aria-label="拆開看"] button', '[data-action="load-report"]', '[data-action="set-project"]', '#q-name', '[data-action="open-drill"]', '[data-block="q-drill"] li'];
+    const tall = ['[data-action="set-metric"]', '[aria-label="拆開看"] button', '[data-action="load-report"]', '[data-action="set-project"]', '#q-name', '[data-action="open-drill"]', '[data-block="q-drill"] li', '[data-block="q-drill"] li a', '[data-action="set-tier"]'];
     for (const sel of tall) expect(cls(sel), sel).toContain('pointer-coarse:min-h-11');
     expect(cls('[data-action="set-chart"]')).toContain('pointer-coarse:size-11');
     expect(cls('[data-block="q-drill"] label:has(input[type="checkbox"])')).toContain('pointer-coarse:size-11');
     expect(cls('rect[data-coarse-hit]')).toContain('pointer-coarse:inline');
     fireEvent.click(container.querySelector('[data-action="set-chart"][data-v="line"]')!);
     expect(container.querySelectorAll('circle[data-g]').length).toBe(container.querySelectorAll('rect[data-coarse-hit]').length);
+    fireEvent.click(container.querySelector('[aria-label="比較"] [data-v="ab"]')!);
+    for (const sel of ['[data-action="set-a"]', '[data-action="set-b"]']) expect(cls(sel), sel).toContain('pointer-coarse:min-h-11');
+  });
+  it('the grey 前一期 bar lets a tap through to the hit area under it', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    fireEvent.click(container.querySelector('[aria-label="比較"] [data-v="prev"]')!);
+    const grey = container.querySelectorAll('rect:has(> title)');
+    expect(grey.length).toBe(1);
+    expect(grey[0].getAttribute('pointer-events')).toBe('none');
   });
 });

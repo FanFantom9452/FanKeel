@@ -22,6 +22,8 @@ const CMPS: [Cmp, string][] = [['none', '不比'], ['prev', '前一期'], ['ab',
 const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] pointer-coarse:min-h-11';
 const OPT = 'min-h-9 pointer-coarse:min-h-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
 const C1 = 'var(--sp-1, #2a78d6)', C0 = 'var(--sp-0, #999)';
+// content-center, not inline-flex: a flex box drops truncate's ellipsis.
+const NAME = 'min-w-0 flex-1 truncate pointer-coarse:min-h-11 pointer-coarse:content-center';
 
 export function fmt(m: ReviewMetric, v: number | null): string {
   if (v === null) return '—';
@@ -52,7 +54,7 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
         return (
           <g key={g.key}>
             <rect aria-hidden="true" data-coarse-hit x={L + band * i} y={T} width={band} height={ih} fill="transparent" className="hidden pointer-coarse:inline" onClick={() => onPick(g.key)} />
-            {chart === 'bar' && was !== null && <rect x={cx(i) - w} y={y(was)} width={w - 2} height={T + ih - y(was)} fill={C0}><title>前一期 {fmt(m, was)}</title></rect>}
+            {chart === 'bar' && was !== null && <rect x={cx(i) - w} y={y(was)} width={w - 2} height={T + ih - y(was)} fill={C0} pointerEvents="none"><title>前一期 {fmt(m, was)}</title></rect>}
             {chart === 'bar' ? <rect {...hit} x={was !== null ? cx(i) : cx(i) - w / 2} y={y(v)} width={w} height={T + ih - y(v)} fill={C1} /> : <circle {...hit} cx={cx(i)} cy={y(v)} r={6} fill={C1} />}
             <text x={cx(i)} y={H - 16} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{g.key}</text>
           </g>
@@ -83,7 +85,7 @@ function Drawer({ g, m, picked, onTick, onClose }: { g: Group; m: ReviewMetric; 
       <ol className="flex flex-col">{list.map((t) => { const on = picked.includes(t); return (
         <li key={t.task + t.started} className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 border-b text-[13px]">
           <label className="inline-grid place-items-center pointer-coarse:size-11"><input type="checkbox" aria-label={`比較「${t.task}」`} checked={on} disabled={!on && picked.length >= 3} onChange={() => onTick(t)} /></label>
-          {t.sessions[0] ? <a href={hrefOf('work', t.sessions[0])} dir="auto" title={t.task} className="min-w-0 flex-1 truncate underline underline-offset-4">{t.task}</a> : <span dir="auto" className="min-w-0 flex-1 truncate">{t.task}</span>}
+          {t.sessions[0] ? <a href={hrefOf('work', t.sessions[0])} dir="auto" title={t.task} className={NAME + ' underline underline-offset-4'}>{t.task}</a> : <span dir="auto" className={NAME}>{t.task}</span>}
           <span className="tabular-nums">{fmt(m, valueOf(t, m.key))}</span></li>); })}</ol>
     </aside>
   );
