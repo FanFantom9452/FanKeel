@@ -140,10 +140,23 @@ describe('FileViewer', () => {
   });
   it('a changed file with no hunks says there is no text diff, with a download, never 沒有改動', async () => {
     vi.mocked(files.fetchDiff).mockResolvedValue({ ok: true, data: { path: 'x', hunks: [] } });
+    const { container } = draw({ mode: 'diff', changed: true });
+    await waitFor(() => expect(container.textContent).toContain('這個檔有改動，但沒有文字差異可以顯示'));
+    expect(container.textContent).not.toContain('沒有這個檔的改動');
+    expect(container.querySelector('.fv-empty a[href="/station/files/download?project=pk&path=lib/remote.js"]')).not.toBeNull();
+  });
+  it('a file not in this scope’s changes says so, not 這個檔有改動', async () => {
+    vi.mocked(files.fetchDiff).mockResolvedValue({ ok: true, data: { path: 'x', hunks: [] } });
+    const { container } = draw({ mode: 'diff', changed: false });
+    await waitFor(() => expect(container.textContent).toContain('這個範圍沒有這個檔的改動'));
+    expect(container.textContent).not.toContain('這個檔有改動');
+  });
+  it('when the caller does not know, no hunks claims neither 有改動 nor 沒有改動', async () => {
+    vi.mocked(files.fetchDiff).mockResolvedValue({ ok: true, data: { path: 'x', hunks: [] } });
     const { container } = draw({ mode: 'diff' });
     await waitFor(() => expect(container.textContent).toContain('沒有文字差異可以顯示'));
-    expect(container.textContent).not.toContain('沒有改動');
-    expect(container.querySelector('.fv-empty a[href="/station/files/download?project=pk&path=lib/remote.js"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('這個檔有改動');
+    expect(container.textContent).not.toContain('沒有這個檔的改動');
   });
   it('a save that resolves after the file switched is dropped: the new file keeps its own text', async () => {
     vi.mocked(files.fetchRead).mockImplementation(async (q) => ({ ok: true, data: { path: q.path, size: 1, binary: false, tooBig: false, text: q.path === 'b.js' ? 'b' : 'a', claimedBy: null } }));

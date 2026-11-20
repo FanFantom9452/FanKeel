@@ -1,6 +1,6 @@
 // station-ui/src/components/Files.tsx — 檔案頁 #/files（spec §4；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html）。左：四種列法（改動／只看檔案／路徑／完整樹）＋搜尋；右：FileViewer。
 // 網址 #/files?project=<pkey>&path=<rel>&mode=content|diff|doc&scope=worktree|session:<id>|commit:<sha>&line=<n>；工作頁帶 scope=session:<id>&mode=diff 進來（#f-from-work）；改動列法可貼 commit sha。
-// FileViewer 與 CodeMirror 在 editor.js：只 import type，值由 loadLazy('editor') 給。列法記在 ui.files.mode（預設改動）；長清單 36px 虛擬捲動（spec §8）。
+// FileViewer 與 CodeMirror 在 editor.js：只 import type，值由 loadLazy('editor') 給。列法記在 ui.files.mode（預設改動）；長清單固定列高虛擬捲動（36px，觸控 44px；spec §8）。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, ChevronUp, FileCode, FileDiff, GitCompare, List, ListTree, PanelLeftOpen, Route, Search, X } from 'lucide-react';
 import type * as FV from '@/components/FileViewer';
@@ -25,7 +25,18 @@ const MODES: { k: Mode; icon: typeof List; tip: string }[] = [
   { k: 'path', icon: Route, tip: '路徑：打開的檔和它上面的資料夾' },
   { k: 'tree', icon: ListTree, tip: '完整樹：每個資料夾和檔' },
 ];
-const ROW = 36;
+// 列高要跟 Files.css 的 .df-row 一樣：觸控或窄螢幕 44px，其他照 mockup 36px；虛擬捲動用它算位置。
+const TOUCH = '(pointer: coarse), (max-width: 640px)';
+function useRowHeight() {
+  const [touch, setTouch] = useState(() => window.matchMedia(TOUCH).matches);
+  useEffect(() => {
+    const m = window.matchMedia(TOUCH);
+    const on = () => setTouch(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return touch ? 44 : 36;
+}
 const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const bare = (path: string): Entry => ({ path, kind: 'file', status: null, add: null, del: null, claimedBy: null });
@@ -55,6 +66,7 @@ export function pushRecent(project: string, path: string): string[] {
 export function VList<T>({ items, label, row }: { items: T[]; label: string; row(x: T, i: number): ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
+  const ROW = useRowHeight();
   const h = el.current?.clientHeight || 640;
   const from = Math.max(0, Math.floor(top / ROW) - 10), to = Math.min(items.length, Math.ceil((top + h) / ROW) + 10);
   return (
@@ -98,6 +110,8 @@ export function Files({ data, route, go }: PageProps) {
   const side = usePanel('files.side', 'left');
   const [Viewer, setViewer] = useState<Viewer | null>(null);
   const [changes, setChanges] = useState<Entry[]>([]);
+  // 改動清單是哪個專案、哪個 scope 的：還沒回來前，不能跟檢視器說這個檔沒改。
+  const [changesFor, setChangesFor] = useState<{ project: string; scope: string } | null>(null);
   const [kids, setKids] = useState<Record<string, Entry[]>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [chain, setChain] = useState<Entry[]>([]);
@@ -130,6 +144,7 @@ export function Files({ data, route, go }: PageProps) {
     void fetchTree({ project, mode: 'changes', scope }).then((g) => {
       if (!alive) return;
       setChanges(g.ok ? g.data.entries : []);
+      setChangesFor(g.ok ? { project, scope } : null);
       note('changes', g.ok ? null : `讀不到改動清單：${g.why}`);
     });
     return () => void (alive = false);
@@ -208,6 +223,7 @@ export function Files({ data, route, go }: PageProps) {
   // 上／下一處照左欄畫出的順序走（資料夾排序後），不是伺服器回的順序。
   const changed = groupChanges(changes).flatMap((x) => ('e' in x ? [x.e.path] : []));
   const at = changed.indexOf(path);
+  const known = changesFor?.project === project && changesFor.scope === scope;
   const add = changes.reduce((a, e) => a + (e.add ?? 0), 0), del = changes.reduce((a, e) => a + (e.del ?? 0), 0);
   const fileRow = (e: Entry, d: number, label = base(e.path), v: View = 'content') => (
     <a className="df-row" style={{ ['--d' as string]: d }} href={href({ path: e.path, mode: v })} data-action={v === 'diff' ? 'open-diff' : 'open-file'} aria-current={e.path === path ? 'page' : undefined}
@@ -308,7 +324,7 @@ export function Files({ data, route, go }: PageProps) {
         : view === 'doc' ? pane(<><header className="fv-head"><span className="fv-leaf" dir="auto">{path}</span><div className="fv-tools">{tools}</div></header><Rendered project={project} path={path} /></>)
         : errs.viewer ? pane(<div className="fv-empty" role="alert"><p>檢視器載入失敗：{errs.viewer}</p><button type="button" className="df-icon df-retry" onClick={() => (note('viewer', null), setLazyTry((n) => n + 1))}>重試</button></div>)
         : !Viewer ? pane(<p className="fv-empty" role="status" aria-busy="true">載入檢視器…</p>)
-        : <Viewer key={project + '\0' + path} project={project} path={path} mode={view} scope={scope} line={line} nonce={nonce} tools={tools} who={who} />}
+        : <Viewer key={project + '\0' + path} project={project} path={path} mode={view} scope={scope} line={line} changed={known ? at >= 0 : undefined} nonce={nonce} tools={tools} who={who} />}
     </div>
   );
 }

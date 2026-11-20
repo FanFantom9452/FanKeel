@@ -11,8 +11,8 @@ import { registerPage } from '@/lib/pages';
 import { parseRoute, type PageProps } from '@/lib/route';
 import { Files, filesHref, groupChanges, pushRecent, recentOf } from './Files';
 
-const Viewer = (p: { path: string; mode: string; line?: number; scope?: string; nonce?: string; tools?: ReactNode }) =>
-  <div data-testid="viewer" data-path={p.path} data-mode={p.mode} data-line={p.line ?? ''} data-scope={p.scope} data-nonce={p.nonce}>{p.tools}</div>;
+const Viewer = (p: { path: string; mode: string; line?: number; scope?: string; nonce?: string; changed?: boolean; tools?: ReactNode }) =>
+  <div data-testid="viewer" data-path={p.path} data-mode={p.mode} data-line={p.line ?? ''} data-scope={p.scope} data-nonce={p.nonce} data-changed={String(p.changed)}>{p.tools}</div>;
 const lay = vi.hoisted(() => ({ width: 320 as number | null, sync: vi.fn() }));
 vi.mock('@/lib/files', () => ({ fetchTree: vi.fn(), fetchRead: vi.fn(), searchFiles: vi.fn(), downloadHref: () => '#' }));
 vi.mock('@/lib/pages', () => ({ registerPage: vi.fn() }));
@@ -266,5 +266,40 @@ describe('Files page, keys, scrolling and late answers', () => {
   });
   it('the side selects are 44px tall', () => {
     expect(css).toMatch(/\.df-side \.dk-select \{[^}]*min-block-size: 44px/);
+  });
+  it('the side selects shrink to the side; the scope select and the sha form take the same full width', () => {
+    expect(css).toMatch(/\.df-side \.dk-select \{[^}]*min-inline-size: 0; max-inline-size: 100%/);
+    expect(css).toMatch(/\.df-head > \.dk-select, \.df-head > \.df-find \{[^}]*flex: 1 1 100%/);
+    expect(css).toMatch(/\.df-find input \{[^}]*min-inline-size: 0/);
+  });
+  it('at 900px and narrower the side list stacks above the viewer and scrolls on its own', () => {
+    const m = css.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/);
+    expect(m).not.toBeNull();
+    expect(m![1]).toMatch(/\.df, \.df\[data-side\] \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(m![1]).toMatch(/\.df\[data-side\] > \.df-side \{[^}]*order: 0/);
+    expect(m![1]).toMatch(/\.df-side \{[^}]*max-block-size: [^;]+;[^}]*overflow: auto/);
+  });
+  it('rows are 44px on touch or narrow screens, and the virtual list steps by that height', async () => {
+    expect(css).toMatch(/@media \(pointer: coarse\), \(max-width: 640px\) \{\s*\.df-row \{[^}]*block-size: 44px/);
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query === '(pointer: coarse), (max-width: 640px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      vi.mocked(files.fetchTree).mockResolvedValue({ ok: true, data: { entries: Array.from({ length: 100 }, (_, i) => E('f' + i + '.js')) } });
+      const { container } = render(<Files {...props('#/files', data('tree'))} />);
+      await waitFor(() => expect(container.textContent).toContain('f0.js'));
+      expect((container.querySelector('[data-block="d-tree"] ul') as HTMLElement).style.blockSize).toBe('4400px');
+    } finally { window.matchMedia = real; }
+  });
+  it('tells the viewer whether the open file is in this scope\'s changes, and nothing until the list is in', async () => {
+    let done!: () => void;
+    vi.mocked(files.fetchTree).mockImplementation((q) => (q.mode === 'changes' ? new Promise((r) => (done = () => r({ ok: true, data: { entries: CHANGES } }))) : Promise.resolve({ ok: true, data: { entries: [] } })));
+    const a = render(<Files {...props('#/files?project=pk&path=README.md&mode=diff')} />);
+    await waitFor(() => expect(screen.getByTestId('viewer').dataset.changed).toBe('undefined'));
+    await act(async () => done());
+    expect(screen.getByTestId('viewer').dataset.changed).toBe('false');
+    a.unmount();
+    vi.mocked(files.fetchTree).mockResolvedValue({ ok: true, data: { entries: CHANGES } });
+    render(<Files {...props('#/files?project=pk&path=lib/remote.js&mode=diff')} />);
+    await waitFor(() => expect(screen.getByTestId('viewer').dataset.changed).toBe('true'));
   });
 });

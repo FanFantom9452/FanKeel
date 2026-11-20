@@ -31,7 +31,7 @@
 .df-proj, .df-seg, .df-nav, .df-find, .df-sum, .df-head { display: flex; align-items: center; gap: 8px; }
 .df-head { flex-wrap: wrap; padding-block: 4px; }
 .df-find { padding-inline: 8px; border: 1px solid var(--input); border-radius: 6px; }
-.df-find input { flex: 1 1 auto; min-block-size: 44px; border: 0; background: transparent; outline: none; }
+.df-find input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; border: 0; background: transparent; outline: none; }
 .df-find:focus-within { outline: 2px solid var(--ring); }
 .df-icon { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; min-inline-size: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
 .df-icon[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
@@ -58,6 +58,18 @@
 .df-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
 .df-doc { overflow: auto; padding: 16px 24px; }
 .df-show { align-self: start; }
-.df-side .dk-select { min-block-size: 44px; }
+.df-side .dk-select { min-block-size: 44px; min-inline-size: 0; max-inline-size: 100%; }
+.df-head > .dk-select, .df-head > .df-find { flex: 1 1 100%; box-sizing: border-box; }
 .df-err { margin: 0; padding: 8px; border-radius: 6px; background: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); font-size: 12px; }
 .df-retry { padding-inline: 12px; border: 1px solid var(--border); color: var(--foreground); }
+/* 觸控或窄螢幕：列高 44px（點擊區），Files.tsx 的 useRowHeight 用同一條 media 算虛擬捲動。 */
+@media (pointer: coarse), (max-width: 640px) {
+  .df-row { block-size: 44px; }
+}
+/* 900px 以下放不下 320px 的清單加內容：清單疊在內容上面，自己捲，內容拿剩下的高度。 */
+@media (max-width: 900px) {
+  .df, .df[data-side] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .df[data-side] > .df-side { order: 0; }
+  .df-side { max-block-size: 45dvh; overflow: auto; }
+  .df-tree { min-block-size: 176px; }
+}

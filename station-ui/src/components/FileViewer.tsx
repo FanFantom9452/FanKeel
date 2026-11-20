@@ -77,9 +77,10 @@ export const cmEditor: MakeEditor = async (o) => {
   return { text: () => view.state.doc.toString(), destroy: () => view.destroy() };
 };
 
-type Props = { project: string; path: string; mode: 'content' | 'diff'; readOnly?: boolean; nonce?: string; scope?: string; line?: number; tools?: ReactNode; who?(id: string): string; editor?: MakeEditor };
+// changed：這個檔在不在 scope 的改動清單裡；呼叫端不知道就不給，diff 沒有段落時才不會說錯有沒有改。
+type Props = { project: string; path: string; mode: 'content' | 'diff'; readOnly?: boolean; nonce?: string; scope?: string; line?: number; changed?: boolean; tools?: ReactNode; who?(id: string): string; editor?: MakeEditor };
 
-export function FileViewer({ project, path, mode, readOnly = false, nonce = '', scope = 'worktree', line, tools, who = (id) => id, editor = cmEditor }: Props) {
+export function FileViewer({ project, path, mode, readOnly = false, nonce = '', scope = 'worktree', line, changed, tools, who = (id) => id, editor = cmEditor }: Props) {
   const [got, setGot] = useState<St>({ st: 'loading' });
   const [round, setRound] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -177,10 +178,11 @@ export function FileViewer({ project, path, mode, readOnly = false, nonce = '', 
         <a className="fv-dl" href={downloadHref(project, path)} aria-label={`下載 ${name}，${sizeText(r.size)}`}><Download aria-hidden className="size-4" /><span className="tabular-nums">{sizeText(r.size)}</span></a>
       </div>)
     : got.st === 'diff' && !got.d.hunks.length ? (
+      changed === false ? <p className="fv-empty">這個範圍沒有這個檔的改動。</p> : (
       <div className="fv-empty">
-        <p>這個檔有改動，但沒有文字差異可以顯示（二進位檔、太大，或只改了權限）。</p>
+        <p>{changed ? '這個檔有改動，但沒有文字差異可以顯示（二進位檔、太大，或只改了權限）。' : '沒有文字差異可以顯示：可能是二進位檔、太大、只改了權限，或這個範圍沒改到它。'}</p>
         <a className="fv-dl" href={downloadHref(project, path)} aria-label={'下載 ' + name}><Download aria-hidden className="size-4" /><span>下載</span></a>
-      </div>)
+      </div>))
     : <div ref={box} className="fv-code" data-mode={mode} aria-label={(editing ? '編輯 ' : '') + path} />;
 
   return (
