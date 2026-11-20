@@ -12,7 +12,7 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 .m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
 .m-theme-light, :root:not(.dark) .m-theme-dark { display: none; } :root:not(.dark) .m-theme-light { display: inline; }
 .m-main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 16px 16px 32px; min-inline-size: 0; }
-.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; padding-inline: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; padding-inline: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
 .m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); }
 .m-tab svg { inline-size: 20px; block-size: 20px; } .m-tab[aria-current="page"] { color: var(--foreground); font-weight: 600; }
 .m-tab[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
@@ -109,15 +109,50 @@ button.m-row { cursor: pointer; }
 /* 加照片的 file input 用 sr-only 才 tab 得到（MobileMedia.tsx:182-186），但 1x1 的可聚焦框被 a11y 探針當成點擊目標；讓它透明地蓋滿 44px 的 label（label 是 relative），焦點環仍由 label 的 has-focus-visible 畫。蓋滿後它和左右的 textarea、送出鈕成了 44px 對，原本 gap-1 的 4px 拉到 8px。 */
 :is(.m-phone, .m-sheet) input[type="file"][data-action="pick"].sr-only { inset: 0; inline-size: 100%; block-size: 100%; margin: 0; clip: auto; clip-path: none; opacity: 0; cursor: pointer; }
 :is(.m-phone, .m-sheet) div:has(> label > input[data-action="pick"]) { gap: 8px; }
-/* 現在（mockup.html screen-phone）：KPI 磚兩欄兩列、最逾時一列橫跨兩欄、卡你｜額度｜進度的分頁列；一次只顯示一張卡 */
-.m-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-inline-size: 0; }
-.m-over { grid-column: 1 / -1; justify-content: center; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-decoration: none; }
-.m-over-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--m-warn); }
-.m-over-l svg, .m-over-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; color: var(--m-warn); }
-.m-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px; border-radius: 10px; background: var(--muted); }
-.m-seg-tab { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 13px; cursor: pointer; }
-.m-seg-tab[aria-selected="true"] { background: var(--background); color: var(--foreground); font-weight: 600; }
-.m-seg-n { min-inline-size: 20px; padding-inline: 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; line-height: 20px; text-align: center; }
-.m-panel { display: flex; flex-direction: column; gap: 32px; min-inline-size: 0; } .m-panel[hidden] { display: none; }
-button.m-row[data-over] .m-row-name { font-weight: 600; }
+/* 現在（2026-11-19-m-redesign/mockup.html）：兩個分頁可以左右滑；gate 卡整張是連到 session 頁的連結；session 列一列一個連結，不展開 */
+.m-main.m-swipe { touch-action: pan-y; }
+.m-tab .m-tab-n { inset-inline-start: calc(50% + 8px); }
+.mg-count { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.mg-none { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.mg-none svg { inline-size: 20px; block-size: 20px; color: var(--sd-ok); }
+.mg-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+a.mg-card { gap: 8px; color: inherit; text-decoration: none; touch-action: manipulation; user-select: none; }
+a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out; }
+.mg-top, .mg-foot { display: flex; align-items: flex-start; gap: 8px; min-inline-size: 0; }
+.mg-foot { align-items: center; }
+.mg-task { flex: 1; min-inline-size: 0; font-size: 13px; line-height: 24px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.mg-left { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-block: 4px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); white-space: nowrap; }
+.mg-left svg { inline-size: 14px; block-size: 14px; }
+.m-card-q.mg-q { -webkit-line-clamp: 3; line-clamp: 3; }
+.mg-stage { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.mg-n { padding-inline: 4px; border-radius: 6px; background: var(--muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.mg-go, .msx-go { inline-size: 20px; block-size: 20px; flex-shrink: 0; color: var(--muted-foreground); }
+.mg-go { margin-inline-start: auto; }
+.ic-flip:dir(rtl) { transform: scaleX(-1); }
+.msx-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.msx-item { padding-block: 4px; border-block-end: 1px solid var(--border); min-inline-size: 0; }
+.msx-row { display: flex; align-items: center; gap: 8px; min-block-size: 56px; padding: 8px 4px; border-radius: 6px; color: inherit; text-decoration: none; touch-action: manipulation; user-select: none; }
+.msx-row:active { transform: scale(0.97); transition: transform 120ms ease-out; }
+@media (hover: hover) and (pointer: fine) { .msx-row:hover { background: var(--muted); } a.mg-card:hover { background: color-mix(in oklch, var(--foreground) 6%, var(--card)); } }
+.msx-st { display: inline-grid; place-items: center; flex-shrink: 0; inline-size: 24px; block-size: 24px; border-radius: 6px; }
+.msx-st svg { inline-size: 20px; block-size: 20px; }
+.msx-st[data-state="gate"] { background: var(--primary); color: var(--primary-foreground); }
+.msx-st[data-state="gate"] svg { inline-size: 16px; block-size: 16px; }
+.msx-st[data-state="run"] { color: var(--sd-ok); }
+.msx-st[data-state="stuck"] { color: var(--destructive); }
+.msx-st[data-state="idle"] { color: var(--muted-foreground); }
+.msx-main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.ms-name { font-size: 14px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.msx-dots { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-block-size: 16px; }
+.msx-dots > span { inline-size: 8px; block-size: 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--muted-foreground); }
+.msx-dots > [data-d="done"] { background: var(--muted-foreground); box-shadow: none; }
+.msx-dots > [data-d="cur"] { inline-size: 16px; background: var(--foreground); box-shadow: none; }
+[data-state="stuck"] .msx-dots > [data-d="cur"] { background: var(--destructive); }
+:is([data-state="gate"], .mg-card) .msx-dots > [data-d="cur"] { background: var(--primary); }
+.msx-more { inline-size: 100%; }
+/* 讀取中：最後的版面、灰塊代替值，不轉圈（mockup screen-states） */
+.m-sk { display: block; block-size: 16px; border-radius: 6px; background: var(--muted); }
+.m-sk-short { inline-size: 70%; } .m-sk-q { block-size: 24px; inline-size: 60%; } .m-sk-card { block-size: 136px; border-radius: 10px; }
+.m-sheet-h { flex: 1; min-inline-size: 0; text-align: start; }
+.m-remote { display: flex; flex-direction: column; gap: 32px; }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
