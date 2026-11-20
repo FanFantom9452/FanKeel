@@ -167,7 +167,7 @@ A stale row counts as fresh for twelve hours after its last update
 A fresh stale row's button reads 仍然清掉 and posts `force=1`
 (`station-ui/src/components/List.tsx:149`, `...(j.force ? { force: '1' } : {})`); the server's
 refusal for a row it still counts as running or fresh comes back as the reason
-`whyWord` writes under the row (`station-ui/src/components/List.tsx:62`, `function whyWord(reason: string) {`).
+`whyWord` writes under the row (`station-ui/src/lib/outcome.ts:5`, `export function whyWord(reason: string) {`).
 Once a clear is sent and the data has not caught up, the list shows that stale
 row as `down` (`station-ui/src/components/List.tsx:46`, `const stateOf = (r: Row, cleared: Cleared): St =>`).
 Every other value of `state` is drawn as `down` there
@@ -734,7 +734,7 @@ Clearing is the one write the Sessions page makes, from the 停了沒收 card, w
 and holds the post for eight seconds with 復原清除
 (`station-ui/src/components/List.tsx:16`, `const UNDO_S = 8;`); after that it posts `/clear` for a row, and
 `/clear-stale` once per registry for a whole batch
-(`station-ui/src/components/List.tsx:142`, `const out = staleOutcome(await postForm('/clear-stale', { root, nonce }));`).
+(`station-ui/src/components/List.tsx:113`, `const out = staleOutcome(await postForm('/clear-stale', { root, nonce }));`; `staleOutcome` is defined at `station-ui/src/lib/outcome.ts:22`, `export function staleOutcome(got: Got<string>): Map<string, string> | null {`).
 A row touched in the last twelve hours is "fresh" and its button reads 仍然清掉 and sends `force`
 (`station-ui/src/components/List.tsx:15`, `const FRESH_MS = 12 * 3600e3;`). A page not served by a station, where
 `data.serve` is not true, cannot post, so the buttons are disabled and the page prints the `task.js clear`
@@ -1015,8 +1015,8 @@ scanner loads, and `flows.json`, served as `application/json; charset=utf-8` (`s
 
 `GET /v2` is station v2's page (`docs/99-archive/2026-11-12-station-v2-design.md` §4): `assets/station-v2/index.html:11`, `<script src="app.js"></script>`, which `npm --prefix station-ui run build` writes, with its two relative references,
 `app.css` and `app.js`, pointed at `/station-v2/`. `/station-v2/index.html`, `/station-v2/app.js` and `/station-v2/app.css` (`STATIC_V2`,
-`scripts/station.js:93`, `const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css)$/;`) are the three files by name; any other name under `/station-v2/` is a 404, and a missing build is a 404 that says to run
-the build. Through the tailnet `/v2` follows `/`'s rule: it is on `OPEN_GET` (`lib/remote.js:29`, `const OPEN_GET = new Set(`), and every request but a paired phone's `?full=1` is sent to `/m`; the three files need a
+`scripts/station.js:96`, `const STATIC_V2 = /^\/station-v2\/(index\.html|app\.js|app\.css|editor\.js|review\.js|editor\.css|review\.css)$/;`) are the seven files by name (the three main-bundle files plus the editor and review lazy bundles); any other name under `/station-v2/` is a 404, and a missing build is a 404 that says to run
+the build. Through the tailnet `/v2` follows `/`'s rule: it is on `OPEN_GET` (`lib/remote.js:29`, `const OPEN_GET = new Set(`), and every request but a paired phone's `?full=1` is sent to `/m`; the seven files need a
 paired device. v2's strings are zh-TW only for now: the top bar shows a fixed 繁中 label and `ui.lang` is not read on `/v2`. `/` answers what `/v2` answers, `/m` is the same page with `app.css` and
 `app.js` inlined, and `/f/<id>/<tab>` is a 303 to `/#/s/<id>/<tab>` (`scripts/station.js:880`, `if (req.method === 'GET' && focusPage) return redirect('/#/s/' + focusPage[1] + '/' + focusPage[2]);`), the v2 session page on that tab.
 

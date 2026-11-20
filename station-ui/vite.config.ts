@@ -17,7 +17,7 @@ const SRC = path.resolve(ROOT, 'src');
 export const LAZY = ['editor', 'review'] as const;
 const SHARED: Record<string, string> = { react: '__fkShared.React', 'react-dom': '__fkShared.ReactDOM', 'react/jsx-runtime': '__fkShared.jsx' };
 
-// 入口檔已寫好的那幾個延後 bundle；G、H 還沒落地時是空的，build 只出主 bundle 的三個檔。
+// 只收入口檔真的存在的延後 bundle；今天是 editor、review 兩個，入口檔還沒寫的名字不進清單，build 也不出它的檔。
 export function lazyEntries(src = SRC): string[] {
   return LAZY.filter((name) => fs.existsSync(path.join(src, 'lazy', name + '.tsx')));
 }
