@@ -50,7 +50,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `phone.hold` | 手機接上 session 時，每回合結束後 Stop hook 等手機下一句最多幾秒；逾時把 session 交還電腦 | 1 到 1800 的秒數；內建 `1800` | 不設，維持內建 |
 | `station.link` | 哪幾站的主控只印交接路徑與 station 頁連結（page:），不印報告全文；station 沒開、沒有 page: 行時照樣印報告 | `false`，或逗號分隔的站名清單；內建 `survey,design,plan,build,verify,land` | 不設，維持內建 |
 | `station.remote` | 監控站要不要經這台機器的 Tailscale（tailscale serve）讓手機連進來；只讀機器層 profile，預設關，關著時只有 127.0.0.1 連得到；這是進階功能，從 CLI 設成 true 要帶 `--confirm` | `true` 或 `false`；內建 `false` | 不設，維持內建 |
-| `station.accounts` | 監控站每個帳號顯示的名稱：花費頁以帳號的 7d 重置時間為鍵，進行中頁與手機的帳號標記以帳號 uuid 前 8 碼為鍵；只讀機器層 profile，頁面也寫在機器層 | 分號分隔的 `<星期> HH:MM=名稱` 或 `<帳號 uuid 前 8 碼>=名稱`，如 `4 12:00=工作;1e4feb89=研究室` | 不設 |
+| `station.accounts` | 監控站每個帳號顯示的名稱：花費頁以帳號的 7d 重置時間為鍵，現在頁的帳號標記以帳號 uuid 前 8 碼為鍵（手機只顯示「帳號 N」）；只讀機器層 profile，頁面也寫在機器層 | 分號分隔的 `<星期> HH:MM=名稱` 或 `<帳號 uuid 前 8 碼>=名稱`，如 `4 12:00=工作;1e4feb89=研究室` | 不設 |
 | `station.configDirs` | 監控站除了自己的 Claude 設定目錄，另外掃描哪些設定目錄裡的 session；只讀機器層 profile | 分號分隔的絕對路徑，例如另一個帳號的 CLAUDE_CONFIG_DIR | 不設 |
 | `local.dir` | fankeel 放只屬於這台機器的資料（例如背景瀏覽器紀錄）的資料夾；不設時是 Claude 設定目錄下的 fankeel/；只讀機器層 profile | 一個絕對路徑，例如 D:/fankeel-local | 不設 |
 | `gate.away` | context 超過 200k 時，gate 對要離開的人怎麼辦：off 不管、hint 提示先 /compact、ask 多問一題，答要離開就繼續做到下一個要你決定的地方，在那裡先壓縮再停；答「要離開，後面的站自己過」就把路線上每一站都預答（同 task.js away），硬停在人不在時被拒絕並排隊 | `off`、`hint`、`ask`；內建 `hint` | 不設，維持內建 |
@@ -66,7 +66,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `security.local` | verify 的 security lens 先交給哪個本地 ollama 模型篩候選；沒設照原流程 | 一個 ollama 模型名稱 | 不設 |
 | `prompt.all`、`prompt.<站>` | 附在每一站（或某一站）規則最後的一句自訂 prompt | 一行文字 | 需要時才設 |
 | `model.lang` | 站 agent 寫報告與 gate 用的語言；不設就照 brief 的英文（舊名 language） | 一種語言的名稱，例如 繁體中文 | 不設 |
-| `ui.lang` | 監控站頁、面板與 band 的介面語言：zh 中文、en 英文；只讀機器層，在監控站右上角的地球切換；不設時站頁照瀏覽器、面板照中文 | `zh`、`en` | 不設 |
+| `ui.lang` | 監控站頁、面板與 band 的介面語言：zh 中文、en 英文；只讀機器層，在監控站偏好的「介面語言」選；不設時站頁照瀏覽器、面板照中文 | `zh`、`en` | 不設 |
 | `pane.lang` | 桌面側欄面板的介面語言：zh 中文、en 英文、both 雙語（中文(English)）；只讀機器層；不設時照 ui.lang | `zh`、`en`、`both` | 不設 |
 | `worktree` | 起任務時開自己的 git worktree（.fankeel/worktrees/<id 前 8 碼>，分支 fk/<id 前 8 碼>；session 已在 `.claude/worktrees/*` 的檢出裡就不開）：true 一律開，bounded 對 bounded 以上，architectural 只對 architectural | `true`、`false`、`bounded`、`architectural`；內建 `false` | 不設，維持內建 |
 | `init.skip` | 跳過首次使用的 init 整理；true 時 task.js start 不再印 onboard: 行 | `true`、`false`；內建 `false` | 不設，維持內建 |
@@ -109,7 +109,7 @@ node <plugin>/scripts/task.js profile set commit.format '^(feat|fix|docs)(\([^)]
 node <plugin>/scripts/task.js profile set model.lang 繁體中文
 ```
 
-`model.lang` 在 2026-10-22 以前叫 `language`。檔案裡還寫著 `language`、沒寫 `model.lang` 的，照樣讀成 `model.lang`；`profile set language` 會被拒絕，並告訴你改用 `model.lang`。`ui.lang` 是監控站頁、面板與 band 的介面語言，只讀機器層：在監控站右上角的地球選語言，就會寫進機器層 profile，面板和 band 在下一次更新就換過去，不用重開。
+`model.lang` 在 2026-10-22 以前叫 `language`。檔案裡還寫著 `language`、沒寫 `model.lang` 的，照樣讀成 `model.lang`；`profile set language` 會被拒絕，並告訴你改用 `model.lang`。`ui.lang` 是監控站頁、面板與 band 的介面語言，只讀機器層：在監控站偏好（頂端列的齒輪）的「介面語言」選，就會寫進機器層 profile，面板和 band 在下一次更新就換過去，不用重開。
 
 `prose.style` 決定站 agent 和 writer 寫給人看的文字用哪種風格，內建 `writer`。`writer` 先講結論再講原因，每一節附一個可以照抄的例子。`plain` 是[中文受控規則](../90-agent/reference/plain-language.md)的白話短句。`sepia` 讓長句和短句交錯，規則改寫自 sepia 外掛的專業文體檢查。三種都不合用時，設成 `custom`，再把自己的規則寫進專案的 `.fankeel/prose.md`，整個檔案就是規則。設定時，指令會印出規則有幾個字、約多少 token，並和建議的 550 字比較；超過只警告。超過 1200 字的上限時，brief 改用 `writer`，檔案不存在時也一樣。build 站的 agent 不注入風格，因為它的 brief 已經貼近 10,000 字元的上限；它派出去的 writer 仍然照風格寫。不論選哪一種，句子不超過 160 欄和不用裸代號這兩項檢查都照舊擋 gate。例：
 
@@ -118,19 +118,19 @@ node <plugin>/scripts/task.js profile set prose.style sepia
 node <plugin>/scripts/task.js profile set prose.style custom
 ```
 
-`.fankeel/prose.md` 也可以在監控站裡編。到「設定」→「逐步設定」→「報告與文字」→「文字風格」，選 custom，下面就會出現這個檔案的內容。上方是一排建議規則，點一下把那條規則加進文字，再點一下拿掉。規則取自三種內建風格，另加兩條從字幕斷句借來的：「每句單獨看也懂」和「不拆名稱與數字單位」。框下的字數超過建議的 550 字會變色提醒，超過 1200 字就存不進去。按「存 prose.md」只寫這個檔案；要讓 custom 生效，還要走到最後一頁按「寫入」。這樣分開，是因為規則可以先寫好、放著不用，等確定了再切換。
+`.fankeel/prose.md` 目前在監控站裡沒有編輯頁：沒有任何路由畫出寫作風格的編輯器，請直接編輯專案的 `.fankeel/prose.md`。要讓 custom 生效，仍要用 `profile set prose.style custom`，或在偏好的「專案設定」寫入。字數建議 550 字、超過 1200 字的上限時 brief 改用 `writer`，同上。
 
-金額旁的額度佔比不用設定。2026-10-31 起，監控站從每個帳號自己的 5h／7d 額度讀數，算出每 1% 週額度、每 1% 5H 額度各值多少美元（API 價格換算）。只在屬於單一 session 的金額旁標「≈ 週 x% · 5H y%」：session 頁的花費列、全部 sessions 表的花費格、週報的製作成本。跨 session 加總的金額沒有單一帳號，不標。帳號的線在一個窗口裡還沒漲到 10 個百分點時量不到，就不顯示。以前的 `quota.week`、`quota.calibrated` 兩個 key 與校準腳本已經刪掉；機器層 profile 檔裡留著的這兩個值不再讀，可以留著，也可以刪。
+金額旁的額度佔比不用設定。2026-10-31 起，監控站從每個帳號自己的 5h／7d 額度讀數，算出每 1% 週額度、每 1% 5H 額度各值多少美元（API 價格換算）。這個「≈ 週 x% · 5H y%」只算在屬於單一 session 的金額上；目前四頁外殼裡沒有畫 session 頁的花費列，也沒有畫全部 sessions 表，所以站頁現在不顯示它。跨 session 加總的金額沒有單一帳號，不標。帳號的線在一個窗口裡還沒漲到 10 個百分點時量不到，就不顯示。以前的 `quota.week`、`quota.calibrated` 兩個 key 與校準腳本已經刪掉；機器層 profile 檔裡留著的這兩個值不再讀，可以留著，也可以刪。
 
 另外有一類不在表裡的 key：`agent.<name>.model` 與 `agent.<name>.effort`，`<name>` 是 plugin 裡某個 agent 的名字，用來單獨調那個 agent 的模型與思考力道。模型的可選值同 `dispatch.floor`，effort 是 Claude Code 接受的五級。設下去時指令會順便把覆寫檔寫到 `.claude/agents/`（加 `--default` 則寫到機器層的 `agents/`）。
 
 ## 在站頁精靈怎麼套
 
-站頁有兩個設定頁，第一次設、或想把常用習慣一次對好時用它們，省得你逐個 key 去對可選值。兩頁都一次只對一個專案（頁面知道不只一個專案時，上面有下拉選單可換）和這台機器的 profile 寫；寫入走監控站自己的伺服器，所以要從 station 開的頁面才寫得進去。
+站頁有一個設定精靈，第一次設、或想把常用習慣一次對好時用它，省得你逐個 key 去對可選值。它一次只對一個專案（頁面知道不只一個專案時，上面有下拉選單可換）和這台機器的 profile 寫；寫入走監控站自己的伺服器，所以要從 station 開的頁面才寫得進去。
 
-**快速設定**在 `#/settings`（點左側的「設定」就到），共十一題，分五塊：改動怎麼收、同時跑多少、主對話與報告、驗證與成本、離開電腦時。「驗證與成本」裡的「手機版面」寫 `design.phone`，只在專案裡找到前端時才問：選「要」，design 畫 mockup 時加畫手機框、載入手機規則；選「不要」只畫桌面；選「還沒決定」就不設，design 第一次遇到前端工作時再問你。已經設過的值會被當成推薦，所以「全部套用推薦」不會把它清掉。每一題一打開就已經選好答案，旁邊標著這個答案的來源。「依你的紀錄」是 fankeel 讀了這個專案的 git 歷史、過去 session 的重疊情形、有沒有前端之後推的。「作者推薦」是紀錄推不出來、或伺服器還沒回答時的預設（`station-ui/src/components/ProfileSetup.tsx` 匯入的 `AUTHOR`）。推薦由 `lib/settingsuggest.js` 的 `suggestFor` 經 `GET /station/suggest` 給。這樣設計，是讓你多半只要看過、改幾題，而不是從空白開始填。「全部套用推薦」一鍵把所有題目退回推薦的答案。最後一頁列出每個會變的 key，格式是舊值 → 新值，分成「專案」和「這台機器」兩組；跟現在一樣的值不會重寫，所以重按一次不會動到檔案。`commit.format` 是這一頁另外給的一個不勾選的選項，內容是 git 紀錄推出的格式。「常離開」會多一張機器卡（`station.remote`），要另外按確認才寫進機器層。不是從 station 開的頁面（例如直接開檔案）不能寫入，最後一頁只會顯示一行說明，不會替你印指令；那種情形請用下面的指令。
+**快速設定**在 偏好（頂端列的齒輪，`#/prefs`）裡的「專案設定」，共十一題，分五塊：改動怎麼收、同時跑多少、主對話與報告、驗證與成本、離開電腦時。「驗證與成本」裡的「手機版面」寫 `design.phone`，只在專案裡找到前端時才問：選「要」，design 畫 mockup 時加畫手機框、載入手機規則；選「不要」只畫桌面；選「還沒決定」就不設，design 第一次遇到前端工作時再問你。已經設過的值會被當成推薦，所以「全部套用推薦」不會把它清掉。每一題一打開就已經選好答案，旁邊標著這個答案的來源。「依你的紀錄」是 fankeel 讀了這個專案的 git 歷史、過去 session 的重疊情形、有沒有前端之後推的。「作者推薦」是紀錄推不出來、或伺服器還沒回答時的預設（`station-ui/src/components/ProfileSetup.tsx` 匯入的 `AUTHOR`）。推薦由 `lib/settingsuggest.js` 的 `suggestFor` 經 `GET /station/suggest` 給。這樣設計，是讓你多半只要看過、改幾題，而不是從空白開始填。「全部套用推薦」一鍵把所有題目退回推薦的答案。最後一頁列出每個會變的 key，格式是舊值 → 新值，分成「專案」和「這台機器」兩組；跟現在一樣的值不會重寫，所以重按一次不會動到檔案。`commit.format` 是這一頁另外給的一個不勾選的選項，內容是 git 紀錄推出的格式。「常離開」會多一張機器卡（`station.remote`），要另外按確認才寫進機器層。不是從 station 開的頁面（例如直接開檔案）不能寫入，最後一頁只會顯示一行說明，不會替你印指令；那種情形請用下面的指令。
 
-**詳細設定**在 `#/settings/detail`，也可以直接進某一步：`#/settings/detail/<step>`。它一次問一題，分十章（快速設定、整合收尾、平行與隔離、驗證與流程、成本與模型、Context 與自主、離開電腦時、報告與文字、安全、其他）。左邊的目錄標出每一步做完了沒、現在在哪；每章結束可選「到這裡就好」或「繼續」。要逐項調、或要設快速設定沒問的 key 時用它。`prompt.*` 那一步標著「進階・不建議」，因為它每一輪都被注入、要付 token，又會蓋過站的規則、難除錯。agents 那一步是一張表，每個 plugin agent 一列，各有模型與 effort 兩個選單，選「預設」就是不設；改過的寫成 `agent.<name>.model` 與 `agent.<name>.effort`。
+以前的「詳細設定」（`#/settings/detail`，逐題問、分十章）已經不在站頁上，`#/settings/…` 一律進偏好。要逐項調、或要設快速設定沒問的 key（例如 `prompt.*`、`agent.<name>.model` 與 `agent.<name>.effort`），用下面的指令。
 
 不開站頁也可以直接設：
 

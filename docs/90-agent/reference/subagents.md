@@ -55,9 +55,9 @@ matcher `Bash|PowerShell`, and it denies a command that writes files —
 `fankeel-reader`, `fankeel-reviewer`, `fankeel-judge`, `fankeel-render-reviewer`, `fankeel-slimmer`, `fankeel-init-scout` or `fankeel-retro`; it also denies the main thread's writing command (no `agent_id`) while the task's stage is a controlled one. The id is the half that
 says this is a subagent at all: the main thread of a session started with
 `--agent` carries the type without it and must be able to write, so the id is
-checked in the same condition as the type (`hooks/guard.js:163`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:150`).
+checked in the same condition as the type (`hooks/guard.js:166`, `if (payload.agent_id && readOnlyAgentType(payload.agent_type) && writesFiles(command) && !scratchOnly(command)) {`); a command that writes only under the subagent's own scratch directory is allowed (`hooks/guard.js:150`).
 Before any of that, `hooks/guard.js` stops unless the dispatching session has an
-active registry entry (`hooks/guard.js:177`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
+active registry entry (`hooks/guard.js:180`, `if (!mine || mine.active !== true) {`; the block only lets a commit through).
 The return applies only to a session with no active entry at all, one that never
 sent `/fankeel`; a session that has sent it has an active `init` entry
 (`hooks/inject.js` writes it), so its read-only subagents are denied.
@@ -78,7 +78,7 @@ is on `stage.agents`'s list, an `Edit`, `Write` or `NotebookEdit` from the
 controller is denied outright (`hooks/guard.js:302`, `if (!payload.agent_id && WRITE_TOOLS.has(payload.tool_name) && !asksBrief(root, targetOf(payload)) && !inScratch(root, scratch, targetOf(payload))) {`),
 ahead of both `guard` mode and the collision guard below it. That ordering is
 deliberate: the check runs before `guardMode(mine)` is even read
-(`hooks/guard.js:381`, `if (!guardMode(mine)) return;`), so a controller set
+(`hooks/guard.js:384`, `if (!guardMode(mine)) return;`), so a controller set
 to `guard: off` is not exempt from it. `Bash` and `PowerShell` are
 deliberately left out of the set it tests, since a read-only command must pass (`hooks/guard.js:30`, `const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);`):
 the controller still has to run `scripts/task.js` to dispatch, relay a path
