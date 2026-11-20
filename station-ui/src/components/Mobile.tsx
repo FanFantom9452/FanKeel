@@ -4,7 +4,7 @@
 // 配對與遠端對話清單收在頂列的「遠端與配對」面板（missing-features.md 第 19 列）。
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, TouchEvent } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, Flag, House, Moon, QrCode, Smartphone, Sun, Timer, X } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, Clock, Flag, Gauge, House, Moon, QrCode, RotateCw, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { MobileSession } from '@/components/MobileSession';
 import { ScanQr } from '@/components/MobileMedia';
 import { Button } from '@/components/ui/button';
@@ -167,8 +167,9 @@ function Sessions({ poll, rows, now }: { poll: Poll<MobileModel>; rows: MRow[]; 
         const st = stateOf(r);
         const name = r.task || '未命名的任務';
         const ago = r.updated === null ? '' : '，' + dur(now - r.updated) + '前有動靜';
-        return <li key={r.id} className="msx-item" data-state={st}><a className="msx-row" href={sessionHref(r.id)} data-action="open-session" aria-label={name + '：' + STATE_WORD[st] + '，' + whereOf(r.route, r.stage) + ago + '。點開看對話'}>
-          <StateIcon st={st} /><span className="msx-main"><span className="ms-name" dir="auto">{name}</span><Dots route={r.route} stage={r.stage} /></span><ChevronRight className="ic-flip msx-go" aria-hidden="true" />
+        const away = r.away ? '，' + awayWords(r.away) : '';
+        return <li key={r.id} className="msx-item" data-state={st}><a className="msx-row" href={sessionHref(r.id)} data-action="open-session" aria-label={name + '：' + STATE_WORD[st] + '，' + whereOf(r.route, r.stage) + ago + away + '。點開看對話'}>
+          <StateIcon st={st} /><span className="msx-main"><span className="ms-name" dir="auto">{name}</span><Dots route={r.route} stage={r.stage} />{r.away && <span className="m-away-sum" dir="auto">{awayWords(r.away)}</span>}</span><ChevronRight className="ic-flip msx-go" aria-hidden="true" />
         </a></li>;
       })}</ul>}
       {rows.length > MAX_ROWS && <Button variant="outline" className="m-btn msx-more" data-action="all-sessions" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '只看前 ' + MAX_ROWS + ' 個' : '再顯示 ' + (rows.length - MAX_ROWS) + ' 個'}</Button>}
@@ -232,8 +233,8 @@ type Live = {
   id: string; task?: string | null; project?: string | null; stage?: string | null; route?: string[] | null; state?: string; updated?: string | number | null;
   usd?: number; agentUsd?: number; account?: string | null; claims?: string[]; stages?: Stage[] | null; gateAt?: number | null;
 };
-type QAcc = { key: string; windows?: { end: number; steps?: { v: number }[] }[]; forecast?: { at?: number; pct: number | null; out: number | null } | null; out5?: number | null };
-export type Left = { key: string; name: string; inUse: boolean; left5: number | null; left7: number | null; out5: number | null; out7: number | null };
+type QAcc = { key: string; windows?: { end: number; steps?: { v: number }[] }[]; forecast?: { at?: number; pct: number | null; out: number | null; resets?: number | null } | null; out5?: number | null };
+export type Left = { key: string; name: string; inUse: boolean; left5: number | null; left7: number | null; out5: number | null; out7: number | null; reset5: number | null; reset7: number | null };
 const livesOf = (data: StationData | null) => (data?.sessions ?? []) as unknown as Live[];
 const msAt = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
 const remain = (used: number | null | undefined) => (typeof used === 'number' ? Math.max(0, Math.round(100 - used)) : null);
@@ -257,7 +258,8 @@ export function quotaLeft(data: StationData | null, now: number): Left[] {
   return accs.map((a, i): Left => {
     const w = (a.windows ?? []).at(-1);
     const used5 = !w ? null : w.end <= now ? 0 : ((w.steps ?? []).at(-1)?.v ?? null);
-    return { key: a.key, name: '帳號 ' + (i + 1), inUse: a.key === live?.account, left5: remain(used5), left7: remain(a.forecast?.pct), out5: a.out5 ?? null, out7: a.forecast?.out ?? null };
+    return { key: a.key, name: '帳號 ' + (i + 1), inUse: a.key === live?.account, left5: remain(used5), left7: remain(a.forecast?.pct), out5: a.out5 ?? null, out7: a.forecast?.out ?? null,
+      reset5: w && w.end > now ? w.end : null, reset7: a.forecast?.resets ?? null };
   }).sort((x, y) => Number(y.inUse) - Number(x.inUse));
 }
 /** 撞檔：兩個以上在跑的 session 認領的檔，跟著是誰在改。 */
@@ -270,6 +272,69 @@ const WEEK = '日一二三四五六';
 /** 用完時刻：今天寫 HH:MM，不是今天加週幾；null 是照現在速度重設前用不完。 */
 export const outWords = (at: number | null, now: number) =>
   at === null ? '重設前用不完' : '約 ' + (new Date(at).toDateString() === new Date(now).toDateString() ? '' : '週' + WEEK[new Date(at).getDay()] + ' ') + clock(at) + ' 用完';
+/** 用掉的百分比塗色：95 以上 over、80 以上 warn（與 Pane 的量表同一條線）。 */
+export const paintOf = (used: number | null) => (used === null ? 'none' : used >= 95 ? 'over' : used >= 80 ? 'warn' : 'ok');
+export const usedOf = (left: number | null) => (left === null ? null : 100 - left);
+/** 重置時刻：5 小時窗寫「還多久後重置」，7 天寫「週X HH:MM 重置」。 */
+export const resetWords = (at: number | null, now: number, week: boolean) =>
+  at === null ? '重置時間未知' : week ? '週' + WEEK[new Date(at).getDay()] + ' ' + clock(at) + ' 重置' : dur(Math.max(0, at - now)) + '後重置';
+/** 離開中的 session 在列上多一行：離開多久、代答幾站、停在哪個指令、卡在哪（舊總覽的 away 欄）。 */
+export const awayWords = (a: MAway) => ['離開中 ' + a.minutes + ' 分', '代答 ' + a.preanswered.length + ' 站',
+  a.stopped ? '停在 ' + a.stopped.kind + '：' + a.stopped.command : '', a.stuck ? '卡住：' + a.stuck.why + (a.stuck.more ? '（另 ' + a.stuck.more + ' 個）' : '') : ''].filter(Boolean).join(' · ');
+
+/** 頂列的額度鈕（mockup m-quota）：數字是使用中帳號 5 小時用掉的；塗色看 5h 與 7d 較高的那個。 */
+function QuotaButton({ acc, load, has, onOpen }: { acc: Left | null; load: Load; has: boolean; onOpen(): void }) {
+  if (load.loading && !has) return <span data-block="m-quota" className="mqb" data-state="loading" aria-busy="true" aria-label="額度讀取中"><span className="m-sk m-sk-ib" /></span>;
+  if (load.error) return <button type="button" data-block="m-quota" className="mqb" data-state="error" data-paint="over" data-action="quota" aria-label="額度讀不到，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-alert"><CircleAlert aria-hidden="true" /></span></button>;
+  const u5 = usedOf(acc?.left5 ?? null);
+  const u7 = usedOf(acc?.left7 ?? null);
+  if (u5 === null) return <button type="button" data-block="m-quota" className="mqb" data-state="empty" data-action="quota" aria-label="額度：還沒有讀數，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-v">–</span></button>;
+  const p = paintOf(Math.max(u5, u7 ?? 0));
+  return (
+    <button type="button" data-block="m-quota" className="mqb" data-paint={p} data-action="quota" aria-label={'額度：5 小時用了 ' + u5 + '%，7 天用了 ' + (u7 ?? '—') + '%。點開看何時重置'} title="額度" onClick={onOpen}>
+      <Gauge aria-hidden="true" /><span className="mqb-v tabular-nums">{u5}%</span>{p === 'over' && <span className="mqb-alert"><CircleAlert aria-hidden="true" /></span>}
+    </button>
+  );
+}
+function QuotaWin({ name, used, reset, out }: { name: string; used: number | null; reset: string; out: string | null }) {
+  const p = paintOf(used);
+  return (
+    <div className="mqs-win">
+      <p className="mqs-row"><span className="mqs-name">{name}</span><span className="mqs-v tabular-nums" data-paint={p}>{p === 'over' && <CircleAlert aria-hidden="true" />}{used === null ? '—' : '用了 ' + used + '%'}</span></p>
+      <span className="m-meter mqs-meter" data-paint={p}><span className="m-meter-bar" aria-hidden="true"><span className="m-meter-fill" style={{ inlineSize: Math.min(100, used ?? 0) + '%' }} /></span></span>
+      <p className="mqs-sub"><Clock aria-hidden="true" /><span>{used === null ? '還沒有讀數' : '剩 ' + (100 - used) + '% · ' + reset + (out ? ' · ' + out : '')}</span></p>
+    </div>
+  );
+}
+/** 額度面板（mockup m-quota-sheet）：每個帳號的 5 小時與 7 天，剩多少、何時重置、照現在速度何時用完。 */
+function QuotaSheet({ rows, load, now, onClose, onRetry }: { rows: Left[]; load: Load; now: number; onClose(): void; onRetry(): void }) {
+  const state = load.error ? 'error' : rows.length ? undefined : load.loading ? 'loading' : 'empty';
+  return (
+    <Drawer open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DrawerContent data-block="m-quota-sheet" data-state={state} className="m-sheet">
+        <DrawerHeader className="m-sheet-head text-start">
+          <div className="m-sheet-top"><Gauge className="mqs-ic" aria-hidden="true" /><DrawerTitle className="sd-h2 m-sheet-h">額度</DrawerTitle>
+            <Button variant="outline" className="m-icon-btn" data-action="close-sheet" aria-label="關閉" onClick={onClose}><X aria-hidden="true" /></Button></div>
+          <DrawerDescription className="sr-only">每個帳號 5 小時與 7 天的額度、何時重置</DrawerDescription>
+        </DrawerHeader>
+        <div className="m-sheet-body mqs" aria-busy={state === 'loading' || undefined}>
+          {state === 'error' && <div className="m-problem" role="alert"><p className="sd-p font-medium">額度讀不到：上次讀到是 {hhmm(load.readAt)}。</p><p className="sd-p text-muted-foreground">數字可能已經變了；電腦醒著時再讀一次。</p>
+            <Button variant="outline" className="m-btn" data-action="retry" onClick={onRetry}><RotateCw aria-hidden="true" />重新讀取額度</Button></div>}
+          {state === 'loading' && <><span className="m-sk m-sk-q" /><span className="m-sk" /><span className="m-sk m-sk-short" /></>}
+          {state === 'empty' && <><p className="sd-p">還沒有讀數。</p><p className="sd-p text-muted-foreground">電腦上的 session 跑過一輪，這裡就有 5 小時與 7 天的數字。</p></>}
+          {rows.map((a) => (
+            <section key={a.key} className="mqs-acc-b" aria-label={a.name}>
+              <p className="mqs-acc">{a.name}{a.inUse && <span className="m-state" data-state="run">使用中</span>}</p>
+              <QuotaWin name="5 小時" used={usedOf(a.left5)} reset={resetWords(a.reset5, now, false)} out={a.out5 === null ? '照現在速度重置前用不完' : '照現在速度' + outWords(a.out5, now)} />
+              <QuotaWin name="7 天" used={usedOf(a.left7)} reset={resetWords(a.reset7, now, true)} out={a.out7 === null ? null : '照現在速度' + outWords(a.out7, now)} />
+            </section>
+          ))}
+          {rows.length > 0 && <a className="sd-link" href={'/?full=1' + hrefOf('review', undefined, 'spend')}>到桌機 回顧 › 花費 看各帳號</a>}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}
 /** POST /station/stop（N 組）：200 是停了；其餘（409 帶 reason、403 是 nonce 不對、0 是斷線）都由 stopWhy 說成中文。 */
 export async function stopSession(id: string, nonce: string | undefined): Promise<{ ok: true } | { ok: false; why: string }> {
   const r = await postForm('/station/stop', { session: id, nonce: nonce ?? '' });
@@ -356,6 +421,8 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
   // session 頁的資料由 MobileSession 自己讀；回到現在時 usePoll 還留著上一次的清單，不會閃讀取中。
   const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);
   const [remote, setRemote] = useState(false);
+  const [quota, setQuota] = useState(false);
+  const accounts = quotaLeft(data, now);
   // 網址帶的配對碼只在 mobile.json 回 401 時送一次（舊 /m，assets/station/mobile.js:2071），送過就丟；pairOk 讓「配對好了」留到離開現在為止。
   const [pairCode, setPairCode] = useState(() => codeIn(window.location.hash));
   const [pairOk, setPairOk] = useState(false);
@@ -401,6 +468,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
         <header data-block="m-topbar" className="m-top">
           <h1>{tab === 'done' ? '完成' : '現在'}</h1>
           <span className="m-live" role="status">{list.error ? <><span className="m-live-dot" data-off="" aria-hidden="true" />連不到電腦</> : <><span className="m-live-dot" aria-hidden="true" />電腦連著</>}</span>
+          <QuotaButton acc={accounts[0] ?? null} load={load} has={data !== null} onOpen={() => setQuota(true)} />
           <Button variant="ghost" className="m-icon-btn" data-action="remote" aria-label="遠端與配對" title="遠端與配對" onClick={() => setRemote(true)}><Smartphone aria-hidden="true" /></Button>
           <Button variant="ghost" className="m-icon-btn" data-action="theme" aria-label="切換深淺色" onClick={() => document.documentElement.classList.toggle('dark')}><Sun className="m-theme-light" aria-hidden="true" /><Moon className="m-theme-dark" aria-hidden="true" /></Button>
         </header>
@@ -418,6 +486,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
             <Icon aria-hidden="true" />{label}{key === 'home' && waiting > 0 && <span className="m-tab-n" aria-hidden="true">{waiting}</span>}</a>)}
         </nav>
         {remote && <RemoteSheet poll={list} onClose={() => setRemote(false)} onPaired={() => { list.retry(); reload(); }} />}
+        {quota && <QuotaSheet rows={accounts} load={load} now={now} onClose={() => setQuota(false)} onRetry={reload} />}
       </div>
     </div>
   );

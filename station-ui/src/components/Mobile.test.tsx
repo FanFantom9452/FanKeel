@@ -1,10 +1,11 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { dur } from '@/lib/format';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { StationData } from '@/lib/route';
-import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf } from './Mobile';
+import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
 import { hrefOf } from '@/lib/route';
 
 vi.mock('@/components/MobileMedia', () => ({
@@ -570,5 +571,92 @@ describe('Mobile 現在 — data from station-data', () => {
       expect(said).toMatch(/[\u4e00-\u9fff]/);
     }
     expect(stopWhy(418, 'something new')).toBe('測站沒停下它（418）。重新整理再試一次；一直這樣，到那個終端自己結束它。');
+  });
+});
+
+describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-sheet）', () => {
+  const page = (data: StationData | null, load = LOAD) => render(<Mobile data={data} load={load} now={T0} reload={() => {}} />);
+  const btn = () => document.querySelector('[data-block="m-topbar"] [data-block="m-quota"]') as HTMLElement;
+  const sheet = () => document.querySelector('[data-block="m-quota-sheet"]') as HTMLElement;
+  it('helpers: paint lines at 80 and 95, used from left, reset words', () => {
+    expect([null, 0, 79, 80, 94, 95].map(paintOf)).toEqual(['none', 'ok', 'ok', 'warn', 'warn', 'over']);
+    expect([usedOf(62), usedOf(null)]).toEqual([38, null]);
+    const noon = new Date(2026, 10, 18, 12, 0).getTime();
+    expect([resetWords(noon + 2 * H, noon, false), resetWords(new Date(2026, 10, 20, 9, 0).getTime(), noon, true), resetWords(null, noon, true)]).toEqual([dur(2 * H) + '後重置', '週五 09:00 重置', '重置時間未知']);
+    expect(awayWords({ since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm test' }, stuck: { why: 'lint', run: null, more: 2 } })).toBe('離開中 37 分 · 代答 1 站 · 停在 verify：npm test · 卡住：lint（另 2 個）');
+  });
+  it('the top bar gauge reads the account in use: 5h used as the number, painted by the higher of 5h and 7d', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    page(STN);
+    await inGates().findByText(Q);
+    expect([btn().textContent, btn().getAttribute('data-paint'), btn().getAttribute('aria-label')]).toEqual(['38%', 'ok', '額度：5 小時用了 38%，7 天用了 65%。點開看何時重置']);
+  });
+  it('tapping it opens the sheet: each account, 5 小時 and 7 天, what is left, when it resets, when it runs out', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    page(STN);
+    await inGates().findByText(Q);
+    fireEvent.click(btn());
+    const text = sheet().textContent!;
+    expect(text).toMatch(/帳號 1[\s\S]*使用中[\s\S]*5 小時[\s\S]*用了 38%/);
+    expect(text).toContain('剩 62% · ' + dur(2 * H) + '後重置 · 照現在速度' + outWords(T0 + 3 * H, T0));
+    expect(text).toMatch(/7 天[\s\S]*用了 65%[\s\S]*剩 35% · 重置時間未知 · 照現在速度/);
+    expect(text).toMatch(/帳號 2[\s\S]*剩 100% · 重置時間未知 · 照現在速度重置前用不完/);
+    expect(within(sheet()).getByRole('link', { name: '到桌機 回顧 › 花費 看各帳號' }).getAttribute('href')).toBe('/?full=1' + hrefOf('review', undefined, 'spend'));
+    fireEvent.click(within(sheet()).getByRole('button', { name: '關閉' }));
+    expect(sheet()).toBeNull();
+  });
+  it('over 95% the gauge turns over and carries an alert mark', async () => {
+    const [a, b] = (STN as unknown as { quota: { accounts: object[] } }).quota.accounts;
+    const hot = { ...STN, quota: { accounts: [{ ...a, windows: [{ end: T0 + 2 * H, steps: [{ v: 97 }] }] }, b] } } as unknown as StationData;
+    stub({ '/station/mobile.json': json(model()) });
+    page(hot);
+    await inGates().findByText(Q);
+    expect([btn().getAttribute('data-paint'), btn().querySelector('.mqb-alert')]).toEqual(['over', expect.anything()]);
+  });
+  it('loading, empty and error: a busy placeholder, a dash that opens 還沒有讀數, an alert that opens 重新讀取額度', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    const first = page(null, { ...LOAD, loading: true });
+    expect([btn().getAttribute('data-state'), btn().getAttribute('aria-busy')]).toEqual(['loading', 'true']);
+    first.unmount();
+    const second = page({ sessions: [] } as unknown as StationData);
+    await inGates().findByText(Q);
+    expect([btn().getAttribute('data-state'), btn().textContent]).toEqual(['empty', '–']);
+    fireEvent.click(btn());
+    expect(sheet().textContent).toContain('還沒有讀數。');
+    second.unmount();
+    const reload = vi.fn();
+    render(<Mobile data={null} load={{ ...LOAD, error: { why: 'boom', next: 'x' } }} now={T0} reload={reload} />);
+    await inGates().findByText(Q);
+    expect([btn().getAttribute('data-state'), btn().getAttribute('aria-label')]).toEqual(['error', '額度讀不到，點開看原因']);
+    fireEvent.click(btn());
+    fireEvent.click(within(sheet()).getByRole('button', { name: '重新讀取額度' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('a session away from the desk carries one more line saying what happened while away', async () => {
+    const away = { since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm-run-a-very-long-command-name-with-no-spaces-at-all' } };
+    stub({ '/station/mobile.json': json(model({ gates: [], tasks: [row('a1', '離開中的', 'running', { away })] })) });
+    mount();
+    const line = await screen.findByText(/^離開中 37 分/);
+    expect([line.className, line.closest('a')!.getAttribute('aria-label')]).toEqual(['m-away-sum', expect.stringContaining('離開中 37 分 · 代答 1 站 · 停在 verify：npm-run-a-very-long')]);
+  });
+  it('rows sit 16px apart, the away line wraps at 305px instead of overflowing, the gauge is a 44px target', () => {
+    const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+    expect(rule('.m-rows')).toMatch(/(?<![-\w])gap:\s*16px/);
+    expect(rule('.m-rows')).not.toMatch(/(?<![-\w])gap:\s*4px/);
+    expect(rule('.m-away-sum')).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule('.m-away-sum')).toMatch(/min-inline-size:\s*0/);
+    expect(rule('.mqb')).toMatch(/min-inline-size:\s*44px;[\s\S]*block-size:\s*44px/);
+  });
+  it('J2 ships no CSS: its session page and file screens are styled here by data-block (mockup screen-session, mockup-D6)', () => {
+    const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()));
+    for (const b of ['m-session', 'm-session-head', 'm-chat', 'm-session-bar', 'm-gate-pin', 'm-files', 'm-file-view', 'm-file-blocked']) expect(sels.some((x) => x.includes('[data-block="' + b + '"]')), b).toBe(true);
+    const body = (needle: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(needle)).map((m) => m[2]).join(';');
+    expect(body('[data-block="m-session"]')).toMatch(/max-inline-size:\s*412px/);
+    expect(body('[data-action="stop"][data-armed]')).toMatch(/background:\s*var\(--destructive\)/);
+    expect(body('[data-action="stop"][data-armed]')).toMatch(/min-block-size:\s*44px/);
+    expect(body('[data-who="user"]')).toMatch(/align-self:\s*flex-end/);
+    expect(body('[data-block="m-gate-pin"]')).toMatch(/overflow-y:\s*auto/);
+    expect(body('[data-block="m-session-head"] [data-d="cur"]')).toMatch(/inline-size:\s*16px/);
+    expect(sels.filter((x) => /^\.sd-/.test(x))).toEqual([]);
   });
 });

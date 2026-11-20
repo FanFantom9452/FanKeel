@@ -25,7 +25,7 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 :is(.m-phone, .m-sheet) .sd-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
 .m-btn { min-block-size: 44px; padding-inline: 16px; }
 .m-btn:active, button.m-row:active, .m-tab:active, :is(.m-phone, .m-sheet) .sd-link:active { transform: scale(0.97); transition: transform 120ms ease-out; }
-.m-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.m-rows { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
 :is(.m-phone, .m-sheet) .sd-gate { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; min-inline-size: 0; }
 .m-row-2 { margin: 0; overflow-wrap: anywhere; color: var(--muted-foreground); }
 .m-card-q { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
@@ -43,7 +43,8 @@ button.m-row { cursor: pointer; }
 .m-state[data-state="run"] { color: var(--sd-ok); }
 .m-fold-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; transition: transform 120ms ease-out; }
 .m-bad-ink { color: var(--destructive); font-weight: 600; }
-.m-away-sum { font-size: 12px; color: var(--muted-foreground); }
+/* 離開中那一行：指令常是一長串沒有空白的字，305px 寬時要能在任何地方斷行 */
+.m-away-sum { display: block; min-inline-size: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .m-fold-n { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .m-fold { border-block-start: 1px solid var(--border); }
 .m-fold-h { display: flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; font-weight: 600; list-style: none; }
@@ -106,4 +107,48 @@ a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out;
 .m-sk-short { inline-size: 70%; } .m-sk-q { block-size: 24px; inline-size: 60%; } .m-sk-card { block-size: 136px; border-radius: 10px; }
 .m-sheet-h { flex: 1; min-inline-size: 0; text-align: start; }
 .m-remote { display: flex; flex-direction: column; gap: 32px; }
+/* 額度（mockup m-quota、m-quota-sheet）：頂列一個量表鈕，點開底部面板看每個帳號的 5 小時與 7 天 */
+.mqb { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-inline-size: 44px; block-size: 44px; padding-inline: 8px; flex-shrink: 0; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; }
+.mqb svg { inline-size: 20px; block-size: 20px; } .mqb .mqb-alert svg { inline-size: 16px; block-size: 16px; }
+.mqb:active { transform: scale(0.97); transition: transform 120ms ease-out; }
+.mqb-v { min-inline-size: 3ch; text-align: start; } .mqb-alert { display: inline-flex; }
+.mqb[data-paint="warn"] { color: var(--m-warn); } .mqb[data-paint="over"] { color: var(--destructive); } .mqb[data-state="empty"] { color: var(--muted-foreground); }
+.m-sk-ib { inline-size: 48px; block-size: 24px; }
+.mqs { display: flex; flex-direction: column; gap: 24px; } .mqs-ic { color: var(--muted-foreground); }
+.mqs-acc-b { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.mqs-win { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.mqs-acc { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.mqs-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; }
+.mqs-name { font-size: 14px; font-weight: 500; }
+.mqs-v { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.mqs-v svg, .mqs-sub svg { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
+.mqs-v[data-paint="warn"] { color: var(--m-warn); } .mqs-v[data-paint="over"] { color: var(--destructive); }
+.m-meter.mqs-meter { grid-template-columns: minmax(0, 1fr); }
+.mqs-sub { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.mqs-sub > svg { margin-block-start: 4px; } .mqs-sub > span { min-inline-size: 0; }
+/* session 頁與看檔（J2 的 MobileSession、MobileFiles 沒有 CSS 檔；mockup.html screen-session、screen-session-gate，mockup-D6）。只蓋 mockup 定了的屬性，版面其餘是 J2 的 Tailwind 類 */
+:is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) { inline-size: 100%; max-inline-size: 412px; margin-inline: auto; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
+:is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+[data-block="m-session-head"] { gap: 8px; min-block-size: 60px; padding-inline: 4px 16px; }
+[data-block="m-session-head"] h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+[data-block="m-session-head"] [data-d] { inline-size: 8px; block-size: 8px; border-radius: 999px; background: transparent; opacity: 1; box-shadow: inset 0 0 0 1px var(--muted-foreground); }
+[data-block="m-session-head"] [data-d="done"] { background: var(--muted-foreground); box-shadow: none; }
+[data-block="m-session-head"] [data-d="cur"] { inline-size: 16px; background: var(--foreground); box-shadow: none; }
+[data-block="m-chat"] { gap: 8px; padding: 16px; overscroll-behavior: contain; margin: 0; list-style: none; }
+[data-block="m-chat"] > :first-child { margin-block-start: auto; }
+[data-block="m-chat"] [data-who] { max-inline-size: 85%; min-inline-size: 0; padding: 8px 16px; border-radius: 10px; }
+[data-block="m-chat"] [data-who="user"] { align-self: flex-end; border-end-end-radius: 4px; background: color-mix(in oklch, var(--foreground) 14%, var(--background)); }
+[data-block="m-chat"] [data-who="ai"] { align-self: flex-start; border-end-start-radius: 4px; background: color-mix(in oklch, var(--foreground) 6%, var(--background)); }
+[data-block="m-session-bar"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); background: var(--background); }
+[data-block="m-session-bar"] [data-action="stop"]:not([data-armed]) { color: var(--muted-foreground); }
+[data-block="m-session-bar"] [data-action="stop"][data-armed] { min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--destructive); color: var(--background); font-weight: 600; }
+@media (pointer: coarse) { [data-block="m-session-bar"] .m-icon-btn { inline-size: 48px; block-size: 48px; } }
+[data-block="m-gate-pin"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; max-block-size: 64dvh; overflow-y: auto; overscroll-behavior: contain; padding: 16px; border-block-start: 1px solid var(--border); border-radius: 10px 10px 0 0; background: var(--card); color: var(--card-foreground); }
+[data-block="m-gate-pin"] .m-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--foreground); font-weight: 600; }
+[data-block="m-gate-pin"] legend, [data-block="m-gate-pin"] .m-btn { overflow-wrap: anywhere; white-space: normal; block-size: auto; }
+[data-block="m-files"] .m-row { min-block-size: 56px; }
+[data-block="m-file-view"] [aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
+[data-block="m-file-view"] nav, [data-block="m-file-blocked"] > div:last-child { padding-block-end: max(8px, env(safe-area-inset-bottom)); }
+/* Only the big file-type icon: the lock and the download button's icon keep their own ink. */
+[data-block="m-file-blocked"][data-variant] > div:first-of-type > svg { color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
