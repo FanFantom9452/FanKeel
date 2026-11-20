@@ -1,8 +1,8 @@
 // station-ui/src/components/Review.tsx — 回顧頁（spec §5，review-final.html）：子分頁 總覽／儀表板／探索／花費共用期間與版本段，
 // 週報、文件健康也在這頁。篩選放在 hash 的 query（p、from、to、v），換子分頁時跟著走；資料經 fetchReview 讀 GET /station/review.json，不進 3 秒輪詢。
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { ArrowUpRight, Calendar, Check, ChevronDown, CircleDashed, Coins, Database, HeartPulse, Hourglass, Inbox, LayoutDashboard, Minus, Newspaper, RefreshCw, SquareTerminal, Tag, Telescope, Timer, TrendingDown, TrendingUp, TriangleAlert, Undo2 } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
+import { ArrowLeft, ArrowUpRight, Bot, Calendar, Check, ChevronDown, CircleDashed, Coins, CornerDownLeft, Cpu, Database, HeartPulse, Hourglass, Inbox, LayoutDashboard, LayoutGrid, Maximize2, Minus, Newspaper, PackageCheck, RefreshCw, SquareTerminal, Tag, Telescope, Timer, TrendingDown, TrendingUp, TriangleAlert, Undo2 } from 'lucide-react';
 import { Docs } from '@/components/Docs';
 import { Explore } from '@/components/Explore';
 import { SpendTab } from '@/components/Spend';
@@ -23,6 +23,7 @@ const SHARED = ['p', 'from', 'to', 'v'];
 // shared：用共用的期間與版本段。週報、文件健康不吃篩選，列在最後。
 export const TABS: Tab[] = [
   { key: 'overview', label: '總覽', icon: LayoutDashboard, shared: true },
+  { key: 'dashboard', label: '儀表板', icon: LayoutGrid, shared: true },
   { key: 'explore', label: '探索', icon: Telescope, shared: true },
   { key: 'spend', label: '花費', icon: Coins, shared: true },
   { key: 'weekly', label: '週報', icon: Newspaper, shared: false },
@@ -311,6 +312,170 @@ function Overview({ data, range, q }: { data: ReviewData; range: Range; q: URLSe
   );
 }
 
+// ---- 儀表板（review-R1.html）：統計磚、面板一格一題、共用準星、豎線是發版；一個面板可放滿寬依版本線拆 ----
+export function daysOf(tasks: ReviewTask[], r: Range): Array<{ t: number; ts: ReviewTask[] }> {
+  const out: Array<{ t: number; ts: ReviewTask[] }> = [];
+  for (let t = r.from; t <= r.to && out.length < 120; t += DAY) out.push({ t, ts: [] });
+  // inRange 看 started，期間後才落地的任務放進最後一天。
+  for (const k of tasks) { const i = Math.min(out.length - 1, Math.floor((k.ended! - r.from) / DAY)); if (out[i]) out[i].ts.push(k); }
+  return out;
+}
+const q90 = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.9))] : null; };
+const MAIN = '主 session';
+/** 每種 agent 類型（含主 session）在這些任務花了多少：次數是用到它的任務數，p50／p90 是每個任務的花費。 */
+export function byType(ts: ReviewTask[]) {
+  const m = new Map<string, Array<{ usd: number; task: string }>>();
+  for (const t of ts) {
+    const per = new Map<string, number>();
+    for (const s of t.stages) { per.set(MAIN, (per.get(MAIN) ?? 0) + s.mainUsd); for (const [k, u] of Object.entries(s.types)) per.set(k, (per.get(k) ?? 0) + u); }
+    for (const [k, u] of per) if (u > 0) { if (!m.has(k)) m.set(k, []); m.get(k)!.push({ usd: u, task: t.task }); }
+  }
+  return [...m].map(([type, xs]) => ({ type, n: xs.length, tot: xs.reduce((s, x) => s + x.usd, 0), p50: median(xs.map((x) => x.usd))!, p90: q90(xs.map((x) => x.usd))!, max: xs.reduce((a, b) => (b.usd > a.usd ? b : a)) })).sort((a, b) => b.tot - a.tot);
+}
+
+type Series = Array<number | null>;
+type Layer = { kind: 'line' | 'ghost' | 'bars'; v: Series } | { kind: 'band'; lo: Series; hi: Series } | { kind: 'stack'; layers: number[][] };
+const niceMax = (v: number) => { if (v <= 0) return 1; const e = 10 ** Math.floor(Math.log10(v)); for (const k of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * e >= v) return k * e; return 10 * e; };
+const md = (t: number) => { const d = new Date(t); return d.getMonth() + 1 + '/' + d.getDate(); };
+const CL = 44, CR = 10, CT = 18, CB = 26;
+// 色票逐個寫全名：拼字串的 rv- 前綴會讓 css-dead 把所有 rv-* class 當成有人用。
+const STACK = ['rv-br rv-s1', 'rv-br rv-s2', 'rv-br rv-s3', 'rv-br rv-s4', 'rv-br rv-s5'];
+const SWATCH = ['rv-sw rv-s1', 'rv-sw rv-s2', 'rv-sw rv-s3', 'rv-sw rv-s4', 'rv-sw rv-s5'];
+
+function DayChart({ days, layers, fy, pin, setPin, marks, label, w, h }: { days: number[]; layers: Layer[]; fy(v: number): string; pin: number; setPin(i: number): void; marks: Array<{ i: number; label: string | null }>; label: string; w: number; h: number }) {
+  const n = days.length, bw = (w - CL - CR) / n, x = (i: number) => CL + (i + 0.5) * bw;
+  const vals = layers.flatMap((l) => (l.kind === 'stack' ? days.map((_, i) => l.layers.reduce((s, v) => s + v[i], 0)) : l.kind === 'band' ? l.hi : l.v)).filter((v): v is number => v != null);
+  const top = niceMax(Math.max(0, ...vals)), base = h - CB;
+  const y = (v: number) => CT + (base - CT) * (1 - Math.min(v, top) / top);
+  const path = (v: Series) => v.map((z, i) => (z == null ? '' : (i && v[i - 1] != null ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(z).toFixed(1))).join('');
+  const bar = (i: number, a: number, b: number, cls: string, k: string) => <rect key={k} className={cls} x={x(i) - bw * 0.31} y={y(b)} width={Math.max(2, bw * 0.62)} height={Math.max(0.5, y(a) - y(b))} rx={1.5} />;
+  return (
+    <svg className="rv-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} tabIndex={0}
+      onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); if (r.width) setPin(Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - r.left) / r.width) * w - CL) / bw)))); }}
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setPin(Math.max(0, Math.min(n - 1, pin + (e.key === 'ArrowLeft' ? -1 : 1)))); } }}>
+      {[0, 1, 2, 3, 4].map((k) => <g key={'g' + k}><line className="rv-grid" x1={CL} x2={w - CR} y1={y((top * k) / 4)} y2={y((top * k) / 4)} /><text className="rv-ax" x={CL - 6} y={y((top * k) / 4) + 4} textAnchor="end">{fy((top * k) / 4)}</text></g>)}
+      {days.map((t, i) => (i % 7 ? null : <text key={'x' + i} className="rv-ax" x={x(i)} y={h - 6} textAnchor="middle">{md(t)}</text>))}
+      {marks.map((m, k) => <g key={'r' + k}><line className={m.label ? 'rv-rel' : 'rv-tick'} x1={x(m.i)} x2={x(m.i)} y1={m.label ? CT - 4 : base - 6} y2={base} />{m.label && <text className="rv-ax" x={x(m.i)} y={CT - 7} textAnchor="middle">{m.label}</text>}</g>)}
+      {layers.map((l, k) => {
+        if (l.kind === 'stack') return <g key={k}>{days.map((_, i) => { let s = 0; return l.layers.map((v, j) => { const a = s; s += v[i]; return v[i] > 0 ? bar(i, a, s, STACK[j % 5], i + '-' + j) : null; }); })}</g>;
+        if (l.kind === 'band') return <g key={k}>{l.lo.map((v, i) => (v == null || l.hi[i] == null ? null : bar(i, v, l.hi[i]!, 'rv-bd', 'd' + i)))}</g>;
+        if (l.kind === 'ghost') return <path key={k} className="rv-gh" d={path(l.v)} />;
+        if (l.kind === 'line') return <g key={k}><path className="rv-ln" d={path(l.v)} />{l.v.map((v, i) => (v == null ? null : <circle key={i} className="rv-pt" cx={x(i)} cy={y(v)} r={2.5} />))}</g>;
+        return <g key={k}>{l.v.map((v, i) => (v ? bar(i, 0, v, 'rv-br', 'b' + i) : null))}</g>;
+      })}
+      <line className="rv-xh" x1={x(pin)} x2={x(pin)} y1={CT} y2={base} />
+    </svg>
+  );
+}
+
+type PanelDef = { id: string; title: string; unit: string; icon: typeof Coins; span: 4 | 6 | 8; layers: Layer[]; fy(v: number): string; tip(i: number): string; legend?: string[]; drill?: Metric['key'] };
+
+function Dashboard({ data, range, q }: { data: ReviewData; range: Range; q: URLSearchParams }) {
+  const prevR = before(range);
+  const cur = landed(data.tasks, range), prev = landed(data.tasks, prevR);
+  const D = daysOf(cur, range), P = daysOf(prev, prevR);
+  const [pinAt, setPin] = useState(D.length - 1);
+  // 換成較短的期間時元件不重掛，準星會停在新期間沒有的那一天。
+  const pin = Math.min(pinAt, D.length - 1);
+  const focus = q.get('focus'), ins = q.get('ins'), drill = METRICS.find((m) => m.key === q.get('drill') && !m.rate);
+  useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView?.({ block: 'start' }); }, [focus]);
+  // 出處是總覽證據連結帶的 ins；from 是自訂期間的起日，拿來標出處會蓋掉期間。
+  const back = ins ? <a className="rv-from" data-action="back-to-insight" href={reviewHref('overview', q, { ins })}><CornerDownLeft aria-hidden="true" />回到總覽這一句</a> : null;
+  if (drill) return <Drill data={data} m={drill} tasks={cur} range={range} q={q} back={back} />;
+
+  const M = Object.fromEntries(METRICS.map((m) => [m.key, m])) as Record<Metric['key'], Metric>;
+  const of = (days: typeof D, m: Metric) => days.map((d) => (d.ts.length ? stat(m, d.ts, aggOf(data, m.key)).v : null));
+  const types = byType(cur), names = types.slice(0, 5).map((t) => t.type);
+  const share = (t: ReviewTask, k: string) => t.stages.reduce((s, x) => s + (k === MAIN ? x.mainUsd : x.types[k] ?? 0), 0);
+  const stack = [...names.map((k) => D.map((d) => d.ts.reduce((s, t) => s + share(t, k), 0))), D.map((d) => d.ts.reduce((s, t) => s + t.usd - names.reduce((z, k) => z + share(t, k), 0), 0))];
+  const marks = data.versions.filter((v) => v.date >= range.from && v.date <= range.to).map((v, i, xs) => ({ i: Math.floor((v.date - range.from) / DAY), label: !i || bandOf(xs[i - 1].version) !== bandOf(v.version) ? bandOf(v.version) : null }));
+  const day = (i: number) => md(D[i].t) + ' · ' + D[i].ts.length + ' 個';
+  const line = (m: Metric): Layer[] => [{ kind: 'ghost', v: of(P, m) }, { kind: m.rate ? 'bars' : 'line', v: of(D, m) }];
+  const word = (m: Metric) => AGG_WORD[aggOf(data, m.key)];
+  const gate90 = (d: (typeof D)[number]) => q90(d.ts.flatMap((t) => (t.gateWaitMs == null ? [] : [t.gateWaitMs])));
+  const panels: PanelDef[] = [
+    { id: 'pn-cost-task', title: '每個落地任務的花費', unit: '$ · ' + word(M.usd), icon: Coins, span: 6, layers: line(M.usd), fy: (v) => '$' + Math.round(v), tip: (i) => day(i) + ' · ' + fmt(M.usd, of(D, M.usd)[i]) + ' · 前期 ' + fmt(M.usd, of(P, M.usd)[i]), drill: 'usd' },
+    { id: 'pn-duration', title: '每個落地任務的時長', unit: '小時 · ' + word(M.ms), icon: Timer, span: 6, layers: line(M.ms), fy: (v) => Math.round(v / 36e5) + 'h', tip: (i) => day(i) + ' · ' + fmt(M.ms, of(D, M.ms)[i]) + ' · 前期 ' + fmt(M.ms, of(P, M.ms)[i]), drill: 'ms' },
+    { id: 'pn-agent-cost', title: '花費 · 依 agent 類型', unit: '$ / 天 · 疊加', icon: Bot, span: 8, layers: [{ kind: 'stack', layers: stack }], fy: (v) => '$' + Math.round(v), legend: [...names, '其他'], tip: (i) => md(D[i].t) + ' · ' + [...names, '其他'].map((k, j) => k + ' $' + stack[j][i].toFixed(2)).join(' · ') },
+    { id: 'pn-gate-wait', title: 'gate 等你', unit: '小時 / 任務 · ' + word(M.gateWaitMs) + '–p90', icon: Hourglass, span: 4, layers: [{ kind: 'band', lo: of(D, M.gateWaitMs), hi: D.map(gate90) }, ...line(M.gateWaitMs)], fy: (v) => (v / 36e5).toFixed(1) + 'h', tip: (i) => day(i) + ' · ' + fmt(M.gateWaitMs, of(D, M.gateWaitMs)[i]) + ' · p90 ' + fmt(M.gateWaitMs, gate90(D[i])), drill: 'gateWaitMs' },
+    { id: 'pn-back-rate', title: '退回前一站', unit: '% 的任務', icon: Undo2, span: 4, layers: line(M.backs), fy: (v) => Math.round(v * 100) + '%', tip: (i) => day(i) + ' · ' + fmt(M.backs, of(D, M.backs)[i]) },
+    { id: 'pn-landed', title: '落地的任務', unit: '個 / 天', icon: PackageCheck, span: 4, layers: [{ kind: 'bars', v: D.map((d) => d.ts.length) }, { kind: 'ghost', v: P.map((d) => d.ts.length) }], fy: (v) => String(Math.round(v)), tip: (i) => day(i) + ' · 前期 ' + (P[i]?.ts.length ?? 0) + ' 個' },
+  ];
+  const usdOf = (ts: ReviewTask[]) => '$' + Math.round(ts.reduce((s, t) => s + t.usd, 0)).toLocaleString('en-US');
+  const tiles = [
+    { id: 'pn-agent-cost', icon: Coins, label: '總花費', v: usdOf(cur), d: '前期 ' + usdOf(prev), tone: 'flat' },
+    { id: 'pn-landed', icon: PackageCheck, label: '落地', v: String(cur.length), d: '前期 ' + prev.length, tone: 'flat' },
+    ...METRICS.map((m) => { const a = aggOf(data, m.key), c = stat(m, cur, a).v, b = stat(m, prev, a).v, d = delta(m, c, b); return { id: PANEL_OF[m.key], icon: m.icon, label: m.label, v: fmt(m, c), d: (d == null ? '' : deltaText(m, d) + ' · ') + '前期 ' + fmt(m, b), tone: toneOfDelta(d) }; }),
+  ];
+  const card = (id: string, span: number, head: ReactNode, body: ReactNode) => (
+    <section key={id} id={id} className="rv-pn" data-span={span} data-block={id} data-target={focus === id ? '' : undefined} aria-labelledby={id + '-t'}>
+      {focus === id && back}{head}{body}
+    </section>
+  );
+  return (
+    <div className="rv-dash" data-block="rv-dashboard">
+      <div className="rv-stats" data-block="rv-stats">
+        {tiles.map((t) => <a key={t.label} className="rv-st" href={reviewHref('dashboard', q, { focus: t.id })}><span className="rv-m-l"><t.icon aria-hidden="true" />{t.label}</span><span className="rv-m-v tabular-nums">{t.v}</span><span className="rv-delta" data-tone={t.tone}>{t.d}</span></a>)}
+      </div>
+      {/* rv-grid 已是圖裡格線的 class，面板格用 rv-pgrid；就緒 block 仍叫 rv-grid。 */}
+      <div className="rv-pgrid" data-block="rv-grid">
+        {panels.map((p) => card(p.id, p.span,
+          <header className="rv-pn-h"><p.icon aria-hidden="true" /><h3 id={p.id + '-t'}>{p.title}</h3><span className="rv-pn-u">{p.unit}</span><span className="rv-sp" />
+            {p.drill && <a className="rv-ev" data-action="view-panel" href={reviewHref('dashboard', q, { drill: p.drill })} aria-label={p.title + '：放滿寬，依版本線拆'} title="放滿寬，依版本線拆"><Maximize2 aria-hidden="true" /></a>}</header>,
+          <>
+            {p.legend && <p className="rv-lgs">{p.legend.map((k, j) => <span key={k} className="rv-lg"><span className={SWATCH[j % 5]} aria-hidden="true" />{k}</span>)}</p>}
+            <DayChart days={D.map((d) => d.t)} layers={p.layers} fy={p.fy} pin={pin} setPin={setPin} marks={marks} label={'每天' + p.title.replace(/^每個/, '')} w={p.span * 90} h={196} />
+            <p className="rv-tip" role="status">{p.tip(pin)}</p>
+          </>))}
+        {card('pn-dispatch', 8, <header className="rv-pn-h"><Bot aria-hidden="true" /><h3 id="pn-dispatch-t">每種 agent 花多少</h3><span className="rv-pn-u">$ · 每個任務的 p50／p90</span></header>,
+          <div className="rv-dt-wrap" tabIndex={0} role="region" aria-label="每種 agent 花多少，可橫捲">
+            <table className="rv-dt"><thead><tr><th scope="col">類型</th><th scope="col">任務數</th><th scope="col">總計</th><th scope="col">p50</th><th scope="col">p90</th><th scope="col">最貴一筆</th></tr></thead>
+              <tbody>{types.slice(0, 9).map((r) => <tr key={r.type}><th scope="row">{r.type}</th><td className="tabular-nums">{r.n}</td><td className="tabular-nums">${r.tot.toFixed(2)}</td><td className="tabular-nums">${r.p50.toFixed(2)}</td><td className="tabular-nums">${r.p90.toFixed(2)}</td><td className="rv-dt-max">${r.max.usd.toFixed(2)} {r.max.task}</td></tr>)}</tbody></table>
+          </div>)}
+        <div className="rv-gaps" data-span={4}>
+          {card('pn-model-cost', 4, <header className="rv-pn-h"><Cpu aria-hidden="true" /><h3 id="pn-model-cost-t">花費 · 依模型</h3><span className="rv-sp" /><span className="rv-tag">未收集</span></header>, <p className="rv-gap-why">回顧資料只有每站主 session 與各 agent 類型的合計，沒有依模型拆。</p>)}
+          {data.missing.map((k, i) => card('pn-gap-' + i, 4, <header className="rv-pn-h"><CircleDashed aria-hidden="true" /><h3 id={'pn-gap-' + i + '-t'}>{k}</h3><span className="rv-sp" /><span className="rv-tag">未收集</span></header>, <p className="rv-gap-why">{k} 沒有寫進 session 紀錄，畫不出來。</p>))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Drill({ data, m, tasks: all, range, q, back }: { data: ReviewData; m: Metric; tasks: ReviewTask[]; range: Range; q: URLSearchParams; back: ReactNode }) {
+  const a = aggOf(data, m.key);
+  const tasks = all.filter((t) => valueOf(m, t) != null), val = (t: ReviewTask) => valueOf(m, t)!;
+  const keyOf = (t: ReviewTask) => (t.version ? bandOf(t.version) : '沒有版本');
+  const rows = [...new Set(tasks.map(keyOf))].sort((p, r) => bandCmp(r, p)).map((b) => {
+    const ts = tasks.filter((t) => keyOf(t) === b).sort((p, r) => p.ended! - r.ended!), v = ts.map(val);
+    return { b, ts, min: Math.min(...v), mid: agg(a, v), max: Math.max(...v), last: v[v.length - 1] };
+  });
+  const DW = 1200, DH = 380, span = range.to - range.from || 1;
+  const top = niceMax(Math.max(0, ...rows.map((r) => r.max)));
+  const x = (t: number) => CL + ((DW - CL - CR) * (Math.min(t, range.to) - range.from)) / span, y = (v: number) => CT + (DH - CT - CB) * (1 - v / top);
+  const k = (i: number) => (rows.length > 1 ? 1 - i / (rows.length - 1) : 1);
+  return (
+    <div className="rv-dash" data-block="rv-dashboard" data-view="drill">
+      <div className="rv-pn-h"><a className="rv-ev" href={reviewHref('dashboard', q)} aria-label="回到儀表板" title="回到儀表板"><ArrowLeft aria-hidden="true" /></a><h2 className="rv-h2">{m.label}，依版本線拆</h2><span className="rv-pn-u">{AGG_WORD[a]}</span></div>
+      <section className="rv-pn" data-target={back ? '' : undefined} aria-label={m.label + '依版本線拆'}>
+        {back}
+        <svg className="rv-svg" viewBox={`0 0 ${DW} ${DH}`} role="img" aria-label={'每個落地任務的' + m.label + '，依版本線拆成 ' + rows.length + ' 條'}>
+          {[0, 1, 2, 3, 4].map((i) => <g key={'g' + i}><line className="rv-grid" x1={CL} x2={DW - CR} y1={y((top * i) / 4)} y2={y((top * i) / 4)} /><text className="rv-ax" x={CL - 6} y={y((top * i) / 4) + 4} textAnchor="end">{fmt(m, (top * i) / 4)}</text></g>)}
+          {rows.map((r, i) => <g key={r.b} className="rv-trg" style={{ '--k': k(i) } as CSSProperties}>
+            {r.ts.length > 1 && <path className="rv-tln" d={'M' + r.ts.map((t) => x(t.ended!).toFixed(1) + ' ' + y(val(t)).toFixed(1)).join('L')} />}
+            {r.ts.map((t, j) => <circle key={j} className="rv-tdot" cx={x(t.ended!)} cy={y(val(t))} r={3.5}><title>{t.task + ' · ' + (t.version ?? '') + ' · ' + fmt(m, val(t))}</title></circle>)}
+          </g>)}
+        </svg>
+      </section>
+      <div className="rv-dt-wrap" tabIndex={0} role="region" aria-label={m.label + '依版本線，可橫捲'}>
+        <table className="rv-dt">
+          <thead><tr><th scope="col">版本線</th><th scope="col">任務</th><th scope="col">min</th><th scope="col">{AGG_WORD[a]}</th><th scope="col">max</th><th scope="col">最後一個</th></tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={r.b}><th scope="row"><span className="rv-sw rv-trg" style={{ '--k': k(i) } as CSSProperties} aria-hidden="true" />{r.b}</th><td className="tabular-nums">{r.ts.length}</td><td className="tabular-nums">{fmt(m, r.min)}</td><td className="tabular-nums">{fmt(m, r.mid)}</td><td className="tabular-nums">{fmt(m, r.max)}</td><td className="tabular-nums">{fmt(m, r.last)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function WeeklyTab({ p }: { p: PageProps }) {
   const w = useWeekly(p.route.query.get('until'));
   return <WeeklyPane w={w} nonce={typeof p.data?.nonce === 'string' ? p.data.nonce : ''} />;
@@ -327,6 +492,7 @@ function pane(tab: TabKey, s: Load, retry: () => void, range: Range, p: PageProp
   if (!s.data.tasks.some((t) => t.ended != null)) {
     return <div className="rv-state" data-state="empty" data-block={tab === 'dashboard' ? 'rv-dashboard' : 'rv-overview'}><CircleDashed aria-hidden="true" /><span>還沒有任務走到 land。完成第一個任務後，這裡會畫出它。</span><a className="rv-chip" href={hrefOf('work')} data-action="open-work"><SquareTerminal aria-hidden="true" />去工作頁開一個任務</a></div>;
   }
+  if (tab === 'dashboard') return <Dashboard data={s.data} range={range} q={p.route.query} />;
   return <Overview data={s.data} range={range} q={p.route.query} />;
 }
 

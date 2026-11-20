@@ -12,7 +12,7 @@ vi.mock('@/components/Spend', () => ({ SpendTab: (p: { page?: PageProps }) => <d
 vi.mock('@/components/Weekly', () => ({ useWeekly: (u: string | null) => ({ until: u }), WeeklyPane: (p: { w: { until: string | null } }) => <div data-testid="weekly">{String(p.w.until)}</div> }));
 vi.mock('@/components/Docs', () => ({ Docs: (p: PageProps) => <div data-testid="docs">{p.route.query.get('health')}</div> }));
 
-import { Review, bandOf, cmpVer, landed, rangeOf, aggOf, stat, METRICS, insights, reviewHref } from './Review';
+import { Review, bandOf, cmpVer, landed, rangeOf, aggOf, stat, METRICS, insights, reviewHref, daysOf, byType } from './Review';
 
 const css = readFileSync(resolve(__dirname, 'Review.css'), 'utf8');
 const NOW = new Date(2026, 10, 19, 12).getTime();
@@ -201,10 +201,79 @@ describe('SubNav', () => {
     expect(body('.rv-seg button')).toMatch(/min-inline-size:\s*44px/);
     expect(body('.rv-ev')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
     for (const sel of ['.rv-tabs', '.rv-seg', '.rv-pop']) expect(body(sel), sel).toMatch(/(^|;)\s*gap:\s*8px/);
+    expect(body('.rv-cal input')).toMatch(/min-block-size:\s*44px/);
     expect(body('.rv-tabs')).toMatch(/overflow-x:\s*auto/);
+    expect(body('.rv-tabs')).toMatch(/min-inline-size:\s*0/);
+    expect(body('.rv-tabs')).toMatch(/max-inline-size:\s*100%/);
+    // 分頁和容器一樣高、又是捲動容器：沒有這圈 padding，焦點框（offset 2px）會被裁掉。
+    expect(body('.rv-tabs')).toMatch(/(^|;)\s*padding:\s*4px/);
     expect(body('.rv-tab')).toMatch(/flex:\s*none/);
     expect(body('.rv-sub')).not.toMatch(/sticky/);
     expect(flat).toMatch(/@media \(min-width: 640px\) \{\s*\.rv-sub \{[^}]*position: sticky/);
     expect(flat).not.toMatch(/pointer:\s*coarse/);
+  });
+});
+
+describe('儀表板', () => {
+  it('buckets landed tasks by day', () => {
+    const r = { from: NOW - 3 * DAY, to: NOW };
+    const d = daysOf(DATA.tasks.filter((t) => t.ended != null && t.ended >= r.from), r);
+    expect(d.length).toBe(4);
+    expect(d.reduce((s, x) => s + x.ts.length, 0)).toBe(3);
+  });
+  it('splits spend into the main session and each agent type', () => {
+    const rows = byType(DATA.tasks.slice(0, 2));
+    expect(rows.map((r) => r.type).sort()).toEqual(['implementer', '主 session']);
+    expect(rows.find((r) => r.type === 'implementer')!.tot).toBe(15);
+  });
+  it('draws the tiles, the panels and the not-collected gaps', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard')} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    expect(document.querySelector('[data-block="review"] [data-block="rv-dashboard"]')).toBeTruthy();
+    expect(document.querySelectorAll('[data-block="rv-stats"] a').length).toBe(6);
+    for (const id of ['pn-cost-task', 'pn-duration', 'pn-agent-cost', 'pn-gate-wait', 'pn-back-rate', 'pn-landed', 'pn-dispatch', 'pn-model-cost']) expect(document.getElementById(id)).toBeTruthy();
+    expect(screen.getAllByText('未收集').length).toBeGreaterThanOrEqual(2);
+  });
+  it('moves one crosshair across every panel with the arrow keys', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'p=7d')} />);
+    const svg = (await screen.findByRole('img', { name: /每天落地任務的花費/ }));
+    const before = document.querySelector('#pn-duration .rv-tip')!.textContent;
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(document.querySelector('#pn-duration .rv-tip')!.textContent).not.toBe(before);
+  });
+  it('keeps the crosshair on a day that exists when the period gets shorter', async () => {
+    stub(() => ok(DATA));
+    const { rerender } = render(<Review {...props('dashboard', 'p=30d')} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    rerender(<Review {...props('dashboard', 'p=7d')} />);
+    expect(document.querySelector('#pn-duration .rv-tip')!.textContent).toMatch(/^11\/19 · /);
+  });
+  it('lands an insight on its panel with a way back to the sentence', async () => {
+    stub(() => ok(DATA));
+    // 總覽的證據連結用 ins 標出處（from 是自訂期間的鍵），回到總覽也帶 ins。
+    render(<Review {...props('dashboard', 'p=30d&focus=pn-cost-task&ins=usd-1')} />);
+    await screen.findByRole('heading', { name: '每個落地任務的花費' });
+    expect(document.getElementById('pn-cost-task')!.hasAttribute('data-target')).toBe(true);
+    expect(screen.getByRole('link', { name: /回到總覽/ }).getAttribute('href')).toMatch(/p=30d&ins=usd-1$/);
+  });
+  it('opens one panel full width, split by version line', async () => {
+    stub(() => ok(DATA));
+    render(<Review {...props('dashboard', 'drill=usd')} />);
+    const rows = await screen.findAllByRole('row');
+    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(expect.arrayContaining(['0.24x', '0.23x']));
+    expect(screen.getByRole('link', { name: '回到儀表板' })).toBeTruthy();
+  });
+  it('dashboard targets are 44px, 8px apart, and nothing is wider than 412', () => {
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const top = flat.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+    const body = (sel: string) => [...top.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+    for (const sel of ['.rv-st', '.rv-from']) expect(body(sel), sel).toMatch(/min-block-size:\s*44px/);
+    expect(body('.rv-from')).not.toMatch(/position:\s*absolute/);
+    expect(body('.rv-stats')).toMatch(/(^|;)\s*gap:\s*12px/);
+    expect(body('.rv-pn-h')).toMatch(/flex-wrap:\s*wrap/);
+    expect(body('.rv-dt-wrap')).toMatch(/overflow-x:\s*auto/);
+    expect(flat).toMatch(/@media \(max-width: 639px\) \{\s*\.rv-stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   });
 });
