@@ -8,6 +8,9 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 .m-top { inset-block-start: 0; display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 16px 8px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
 .m-top h1, :is(.m-phone, .m-sheet) .sd-h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
 .m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; } .m-live-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--sd-ok); } .m-live-dot[data-off] { background: var(--destructive); }
+/* 305px 寬時頂列放不下：padding 24 + 4 個 gap 32 + 現在 32 + 連不到電腦 76 + 額度鈕最多 88 + 兩個 44px 鈕 = 340。窄於 360px 只畫點，字留給讀屏。 */
+[data-block="m-topbar"] > h1 { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 359px) { .m-live-t { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 :is(.m-phone, .m-sheet) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
 .m-theme-light, :root:not(.dark) .m-theme-dark { display: none; } :root:not(.dark) .m-theme-light { display: inline; }
@@ -126,7 +129,8 @@ a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out;
 .m-meter.mqs-meter { grid-template-columns: minmax(0, 1fr); }
 .mqs-sub { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .mqs-sub > svg { margin-block-start: 4px; } .mqs-sub > span { min-inline-size: 0; }
-/* session 頁與看檔（J2 的 MobileSession、MobileFiles 沒有 CSS 檔；mockup.html screen-session、screen-session-gate，mockup-D6）。只蓋 mockup 定了的屬性，版面其餘是 J2 的 Tailwind 類 */
+/* session 頁與看檔（J2 的 MobileSession、MobileFiles 沒有 CSS 檔；mockup.html screen-session、screen-session-gate，mockup-D6）。這裡的規則沒分層，同一個元素上蓋過 J2 的 Tailwind 類：
+   補 mockup 定了而 J2 沒寫的屬性，也照 mockup 改掉 J2 的幾個值（對話與 gate 的 p-3 換 16px、泡泡的 px-1／px-3、route 點點的 size-1.5 與 opacity-30）；其餘版面是 J2 的類。 */
 :is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) { inline-size: 100%; max-inline-size: 412px; margin-inline: auto; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
 :is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 [data-block="m-session-head"] { gap: 8px; min-block-size: 60px; padding-inline: 4px 16px; }
@@ -137,16 +141,16 @@ a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out;
 [data-block="m-chat"] { gap: 8px; padding: 16px; overscroll-behavior: contain; margin: 0; list-style: none; }
 [data-block="m-chat"] > :first-child { margin-block-start: auto; }
 [data-block="m-chat"] [data-who] { max-inline-size: 85%; min-inline-size: 0; padding: 8px 16px; border-radius: 10px; }
-[data-block="m-chat"] [data-who="user"] { align-self: flex-end; border-end-end-radius: 4px; background: color-mix(in oklch, var(--foreground) 14%, var(--background)); }
+[data-block="m-chat"] [data-who="user"] { border-end-end-radius: 4px; background: color-mix(in oklch, var(--foreground) 14%, var(--background)); }
 [data-block="m-chat"] [data-who="ai"] { align-self: flex-start; border-end-start-radius: 4px; background: color-mix(in oklch, var(--foreground) 6%, var(--background)); }
 [data-block="m-session-bar"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); background: var(--background); }
 [data-block="m-session-bar"] [data-action="stop"]:not([data-armed]) { color: var(--muted-foreground); }
 [data-block="m-session-bar"] [data-action="stop"][data-armed] { min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--destructive); color: var(--background); font-weight: 600; }
 @media (pointer: coarse) { [data-block="m-session-bar"] .m-icon-btn { inline-size: 48px; block-size: 48px; } }
-[data-block="m-gate-pin"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; max-block-size: 64dvh; overflow-y: auto; overscroll-behavior: contain; padding: 16px; border-block-start: 1px solid var(--border); border-radius: 10px 10px 0 0; background: var(--card); color: var(--card-foreground); }
+/* The bar above draws the rule and J2's max-h-[50dvh] caps the pin, so the chat stays usable at 305x568. */
+[data-block="m-gate-pin"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: var(--card); color: var(--card-foreground); }
 [data-block="m-gate-pin"] .m-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--foreground); font-weight: 600; }
 [data-block="m-gate-pin"] legend, [data-block="m-gate-pin"] .m-btn { overflow-wrap: anywhere; white-space: normal; block-size: auto; }
-[data-block="m-files"] .m-row { min-block-size: 56px; }
 [data-block="m-file-view"] [aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
 [data-block="m-file-view"] nav, [data-block="m-file-blocked"] > div:last-child { padding-block-end: max(8px, env(safe-area-inset-bottom)); }
 /* Only the big file-type icon: the lock and the download button's icon keep their own ink. */

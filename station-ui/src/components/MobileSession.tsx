@@ -56,6 +56,8 @@ const reasonOf = (why: string) => {
 function usePhone(id: string) {
   const [got, setGot] = useState<{ view: PhoneView | null; status: 'wait' | 'ok' | 'gone' | 'fail' }>({ view: null, status: 'wait' });
   const [round, setRound] = useState(0);
+  // retry runs from closures made before the end (an answer or stop still out), so it reads this ref, not got.status.
+  const ended = useRef(false);
   useEffect(() => {
     let live = true;
     const once = async () => {
@@ -65,14 +67,14 @@ function usePhone(id: string) {
       if (r.ok && r.data && typeof r.data === 'object') return setGot({ view: r.data, status: 'ok' });
       const gone = !r.ok && r.status === 404;
       // An ended session stays ended: a later 200 must not flip the page back to the chat.
-      if (gone) { live = false; window.clearInterval(t); }
+      if (gone) { ended.current = true; live = false; window.clearInterval(t); }
       setGot((p) => ({ view: p.view, status: gone ? 'gone' : 'fail' }));
     };
     const t = window.setInterval(() => void once(), 2000);
     void once();
     return () => { live = false; window.clearInterval(t); };
   }, [id, round]);
-  return { ...got, retry: () => setRound((n) => n + 1) };
+  return { ...got, retry: () => { if (!ended.current) setRound((n) => n + 1); } };
 }
 
 /** late：按了復原但計時已經到了（cancel 回 false），答案已經在送。 */

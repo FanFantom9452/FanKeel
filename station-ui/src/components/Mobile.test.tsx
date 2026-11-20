@@ -22,6 +22,8 @@ vi.mock('@/components/MobileSession', () => ({
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
 const css = readFileSync(resolve(__dirname, 'Mobile.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every declaration of the rules that list sel as one of their selectors. */
+const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
 const T0 = Date.now();
 const Q = 'Design -> Plan | fankeel : TODO 全表盤點，照這份設計進 plan？';
 const GATE = {
@@ -585,11 +587,38 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     expect([resetWords(noon + 2 * H, noon, false), resetWords(new Date(2026, 10, 20, 9, 0).getTime(), noon, true), resetWords(null, noon, true)]).toEqual([dur(2 * H) + '後重置', '週五 09:00 重置', '重置時間未知']);
     expect(awayWords({ since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm test' }, stuck: { why: 'lint', run: null, more: 2 } })).toBe('離開中 37 分 · 代答 1 站 · 停在 verify：npm test · 卡住：lint（另 2 個）');
   });
-  it('the top bar gauge reads the account in use: 5h used as the number, painted by the higher of 5h and 7d', async () => {
+  const [ACC1, ACC2] = (STN as unknown as { quota: { accounts: { forecast: object }[] } }).quota.accounts;
+  const withAcc1 = (more: object, sessions?: object[]) => ({ ...STN, ...(sessions && { sessions }), quota: { accounts: [{ ...ACC1, ...more }, ACC2] } }) as unknown as StationData;
+  it('the top bar gauge reads the account in use and names it: 5h used as the number, painted by the higher of 5h and 7d', async () => {
     stub({ '/station/mobile.json': json(model()) });
-    page(STN);
+    const first = page(STN);
     await inGates().findByText(Q);
-    expect([btn().textContent, btn().getAttribute('data-paint'), btn().getAttribute('aria-label')]).toEqual(['38%', 'ok', '額度：5 小時用了 38%，7 天用了 65%。點開看何時重置']);
+    expect([btn().textContent, btn().getAttribute('data-paint'), btn().getAttribute('aria-label')]).toEqual(['38%', 'ok', '額度（帳號 1）：5 小時用了 38%，7 天用了 65%。點開看何時重置']);
+    first.unmount();
+    page(withAcc1({ forecast: { ...ACC1.forecast, pct: 85 } }));
+    await inGates().findByText(Q);
+    expect([btn().textContent, btn().getAttribute('data-paint')]).toEqual(['38%', 'warn']);
+  });
+  it('with no live session carrying an account the gauge is the first account, named; an unknown 7d says it has no reading', async () => {
+    stub({ '/station/mobile.json': json(model()) });
+    page(withAcc1({ forecast: null }, []));
+    await inGates().findByText(Q);
+    expect(btn().getAttribute('aria-label')).toBe('額度（帳號 1）：5 小時用了 38%，7 天還沒有讀數。點開看何時重置');
+  });
+  it('the 7d reset comes from the forecast and reads 週X HH:MM 重置; one already past reads unknown', async () => {
+    const at = T0 + 50 * H;
+    expect([quotaLeft(withAcc1({ forecast: { ...ACC1.forecast, resets: at } }), T0)[0].reset7, quotaLeft(withAcc1({ forecast: { ...ACC1.forecast, resets: T0 - H } }), T0)[0].reset7]).toEqual([at, null]);
+    stub({ '/station/mobile.json': json(model()) });
+    const first = page(withAcc1({ forecast: { ...ACC1.forecast, resets: at } }));
+    await inGates().findByText(Q);
+    fireEvent.click(btn());
+    expect(sheet().textContent).toMatch(/7 天[\s\S]*剩 35% · 週[日一二三四五六] \d\d:\d\d 重置 · 照現在速度/);
+    expect(sheet().textContent).toContain('剩 35% · ' + resetWords(at, T0, true));
+    first.unmount();
+    page(withAcc1({ forecast: { ...ACC1.forecast, resets: T0 - H } }));
+    await inGates().findByText(Q);
+    fireEvent.click(btn());
+    expect(sheet().textContent).toContain('剩 35% · 重置時間未知');
   });
   it('tapping it opens the sheet: each account, 5 小時 and 7 天, what is left, when it resets, when it runs out', async () => {
     stub({ '/station/mobile.json': json(model()) });
@@ -639,8 +668,22 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     const line = await screen.findByText(/^離開中 37 分/);
     expect([line.className, line.closest('a')!.getAttribute('aria-label')]).toEqual(['m-away-sum', expect.stringContaining('離開中 37 分 · 代答 1 站 · 停在 verify：npm-run-a-very-long')]);
   });
+  it('at 305px the top bar fits: 現在 never wraps per character, and below 360px the live text is read but not drawn', async () => {
+    // 24 padding + 4 gaps of 8 + h1 32 + 連不到電腦 76 + gauge up to 88 + two 44px buttons = 340 > 305; the dot alone is 8.
+    expect(rule('[data-block="m-topbar"] > h1')).toMatch(/white-space:\s*nowrap/);
+    expect(rule('[data-block="m-topbar"] > h1')).toMatch(/flex-shrink:\s*0/);
+    expect(css).toMatch(/@media \(max-width: 359px\)\s*\{\s*\.m-live-t\s*\{[^}]*position:\s*absolute;[^}]*clip-path:\s*inset\(50%\)/);
+    stub({ '/station/mobile.json': json(model()) });
+    mount();
+    await inGates().findByText(Q);
+    expect(document.querySelector('[data-block="m-topbar"] .m-live[role="status"] > .m-live-t')!.textContent).toBe('電腦連著');
+  });
+  it('the gate pin sits under the bar\'s one rule: no top border or radius of its own, J2\'s 50dvh cap kept, the mockup\'s 16px padding', () => {
+    const pin = rule('[data-block="m-gate-pin"]');
+    expect(pin).not.toMatch(/border-block-start|border-radius|max-block-size/);
+    expect(pin).toMatch(/(?<![-\w])padding:\s*16px/);
+  });
   it('rows sit 16px apart, the away line wraps at 305px instead of overflowing, the gauge is a 44px target', () => {
-    const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
     expect(rule('.m-rows')).toMatch(/(?<![-\w])gap:\s*16px/);
     expect(rule('.m-rows')).not.toMatch(/(?<![-\w])gap:\s*4px/);
     expect(rule('.m-away-sum')).toMatch(/overflow-wrap:\s*anywhere/);
@@ -649,13 +692,18 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
   });
   it('J2 ships no CSS: its session page and file screens are styled here by data-block (mockup screen-session, mockup-D6)', () => {
     const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()));
-    for (const b of ['m-session', 'm-session-head', 'm-chat', 'm-session-bar', 'm-gate-pin', 'm-files', 'm-file-view', 'm-file-blocked']) expect(sels.some((x) => x.includes('[data-block="' + b + '"]')), b).toBe(true);
     const body = (needle: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(needle)).map((m) => m[2]).join(';');
-    expect(body('[data-block="m-session"]')).toMatch(/max-inline-size:\s*412px/);
+    // A property each block really gets, so a leftover rule that restates J2's own value cannot stand in for it.
+    const frame = /max-inline-size:\s*412px/;
+    const real: Record<string, RegExp> = {
+      'm-session': frame, 'm-files': frame, 'm-file-view': frame, 'm-file-blocked': frame, 'm-session-head': /min-block-size:\s*60px/,
+      'm-chat': /overscroll-behavior:\s*contain/, 'm-session-bar': /padding-block-end:\s*max\(8px, env\(safe-area-inset-bottom\)\)/, 'm-gate-pin': /overflow-y:\s*auto/,
+    };
+    for (const [b, want] of Object.entries(real)) expect(body('[data-block="' + b + '"]'), b).toMatch(want);
     expect(body('[data-action="stop"][data-armed]')).toMatch(/background:\s*var\(--destructive\)/);
     expect(body('[data-action="stop"][data-armed]')).toMatch(/min-block-size:\s*44px/);
-    expect(body('[data-who="user"]')).toMatch(/align-self:\s*flex-end/);
-    expect(body('[data-block="m-gate-pin"]')).toMatch(/overflow-y:\s*auto/);
+    expect(body('[data-who="user"]')).toMatch(/background:\s*color-mix/);
+    expect(body('[data-who="ai"]')).toMatch(/align-self:\s*flex-start/);
     expect(body('[data-block="m-session-head"] [data-d="cur"]')).toMatch(/inline-size:\s*16px/);
     expect(sels.filter((x) => /^\.sd-/.test(x))).toEqual([]);
   });

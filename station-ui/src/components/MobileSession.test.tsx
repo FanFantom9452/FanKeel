@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StationData } from '@/lib/route';
@@ -516,6 +517,45 @@ describe('MobileSession gate pin, edges', () => {
     expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['border-t', '[&>form]:border-t-0']));
     expect(bar.querySelector('[data-action="remote"]')!.parentElement!.className.split(' ')).toContain('gap-2');
     for (const a of ['remote', 'files', 'stop']) expect(bar.querySelector('[data-action="' + a + '"]')!.className.split(' ')).toContain('m-icon-btn');
+  });
+
+  it('an answer still out when the session ends stays ended once it lands: its 收到了 does not read phone.json again', async () => {
+    vi.useFakeTimers();
+    let cur: () => Response = json(view({ gate: GATE }));
+    let land!: (r: Response) => void;
+    const hits = stub({ '/station/phone.json': () => cur(), '/answer': () => new Promise<Response>((r) => { land = r; }) as unknown as Response });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    await tick(HOLD_MS);
+    expect(posted(hits)).toBe(true);
+    cur = () => new Response('no such session on this station', { status: 404 });
+    await tick(2000);
+    expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+    const seen = phoneHits(hits);
+    cur = json(view());
+    land(created());
+    await tick(4000);
+    expect(screen.getByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+    expect(phoneHits(hits)).toBe(seen);
+  });
+
+  it('under StrictMode the dev double-mount leaves a held answer alone; a real unmount still drops it', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
+    const strict = () => render(<StrictMode><MobileSession id="s1" data={DATA} back={() => {}} /></StrictMode>);
+    const first = strict();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    await tick(HOLD_MS + 10);
+    expect(sentAnswers(hits)).toHaveLength(1);
+    first.unmount();
+    const second = strict();
+    await tick();
+    fireEvent.click(screen.getByRole('button', GO));
+    second.unmount();
+    await tick(HOLD_MS + 10);
+    expect(sentAnswers(hits)).toHaveLength(1);
   });
 
   it('an ended session stays ended: phone.json is not read again', async () => {

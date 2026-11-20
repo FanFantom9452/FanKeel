@@ -258,8 +258,10 @@ export function quotaLeft(data: StationData | null, now: number): Left[] {
   return accs.map((a, i): Left => {
     const w = (a.windows ?? []).at(-1);
     const used5 = !w ? null : w.end <= now ? 0 : ((w.steps ?? []).at(-1)?.v ?? null);
+    // lib/quota.js forecast() can carry a 7d reset that has already gone by.
+    const r7 = a.forecast?.resets ?? null;
     return { key: a.key, name: '帳號 ' + (i + 1), inUse: a.key === live?.account, left5: remain(used5), left7: remain(a.forecast?.pct), out5: a.out5 ?? null, out7: a.forecast?.out ?? null,
-      reset5: w && w.end > now ? w.end : null, reset7: a.forecast?.resets ?? null };
+      reset5: w && w.end > now ? w.end : null, reset7: r7 !== null && r7 > now ? r7 : null };
   }).sort((x, y) => Number(y.inUse) - Number(x.inUse));
 }
 /** 撞檔：兩個以上在跑的 session 認領的檔，跟著是誰在改。 */
@@ -282,16 +284,16 @@ export const resetWords = (at: number | null, now: number, week: boolean) =>
 export const awayWords = (a: MAway) => ['離開中 ' + a.minutes + ' 分', '代答 ' + a.preanswered.length + ' 站',
   a.stopped ? '停在 ' + a.stopped.kind + '：' + a.stopped.command : '', a.stuck ? '卡住：' + a.stuck.why + (a.stuck.more ? '（另 ' + a.stuck.more + ' 個）' : '') : ''].filter(Boolean).join(' · ');
 
-/** 頂列的額度鈕（mockup m-quota）：數字是使用中帳號 5 小時用掉的；塗色看 5h 與 7d 較高的那個。 */
+/** 頂列的額度鈕（mockup m-quota）：數字是 quotaLeft 排第一的帳號（使用中的；沒有在跑的 session 帶帳號時就是帳號 1）5 小時用掉的，標籤說是哪個帳號；塗色看 5h 與 7d 較高的那個。 */
 function QuotaButton({ acc, load, has, onOpen }: { acc: Left | null; load: Load; has: boolean; onOpen(): void }) {
   if (load.loading && !has) return <span data-block="m-quota" className="mqb" data-state="loading" aria-busy="true" aria-label="額度讀取中"><span className="m-sk m-sk-ib" /></span>;
   if (load.error) return <button type="button" data-block="m-quota" className="mqb" data-state="error" data-paint="over" data-action="quota" aria-label="額度讀不到，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-alert"><CircleAlert aria-hidden="true" /></span></button>;
   const u5 = usedOf(acc?.left5 ?? null);
   const u7 = usedOf(acc?.left7 ?? null);
-  if (u5 === null) return <button type="button" data-block="m-quota" className="mqb" data-state="empty" data-action="quota" aria-label="額度：還沒有讀數，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-v">–</span></button>;
+  if (!acc || u5 === null) return <button type="button" data-block="m-quota" className="mqb" data-state="empty" data-action="quota" aria-label="額度：還沒有讀數，點開看原因" title="額度" onClick={onOpen}><Gauge aria-hidden="true" /><span className="mqb-v">–</span></button>;
   const p = paintOf(Math.max(u5, u7 ?? 0));
   return (
-    <button type="button" data-block="m-quota" className="mqb" data-paint={p} data-action="quota" aria-label={'額度：5 小時用了 ' + u5 + '%，7 天用了 ' + (u7 ?? '—') + '%。點開看何時重置'} title="額度" onClick={onOpen}>
+    <button type="button" data-block="m-quota" className="mqb" data-paint={p} data-action="quota" aria-label={'額度（' + acc.name + '）：5 小時用了 ' + u5 + '%，' + (u7 === null ? '7 天還沒有讀數' : '7 天用了 ' + u7 + '%') + '。點開看何時重置'} title="額度" onClick={onOpen}>
       <Gauge aria-hidden="true" /><span className="mqb-v tabular-nums">{u5}%</span>{p === 'over' && <span className="mqb-alert"><CircleAlert aria-hidden="true" /></span>}
     </button>
   );
@@ -467,7 +469,7 @@ export function Mobile({ data, load, now, reload }: { data: StationData | null; 
       <div data-block="m-phone" className="m-phone">
         <header data-block="m-topbar" className="m-top">
           <h1>{tab === 'done' ? '完成' : '現在'}</h1>
-          <span className="m-live" role="status">{list.error ? <><span className="m-live-dot" data-off="" aria-hidden="true" />連不到電腦</> : <><span className="m-live-dot" aria-hidden="true" />電腦連著</>}</span>
+          <span className="m-live" role="status">{list.error ? <><span className="m-live-dot" data-off="" aria-hidden="true" /><span className="m-live-t">連不到電腦</span></> : <><span className="m-live-dot" aria-hidden="true" /><span className="m-live-t">電腦連著</span></>}</span>
           <QuotaButton acc={accounts[0] ?? null} load={load} has={data !== null} onOpen={() => setQuota(true)} />
           <Button variant="ghost" className="m-icon-btn" data-action="remote" aria-label="遠端與配對" title="遠端與配對" onClick={() => setRemote(true)}><Smartphone aria-hidden="true" /></Button>
           <Button variant="ghost" className="m-icon-btn" data-action="theme" aria-label="切換深淺色" onClick={() => document.documentElement.classList.toggle('dark')}><Sun className="m-theme-light" aria-hidden="true" /><Moon className="m-theme-dark" aria-hidden="true" /></Button>
