@@ -88,7 +88,7 @@
 .sp-qchip svg, .sp-drow svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
 .sp-qchip[data-tone="low"] svg { color: var(--sp-warn); }
 .sp-qchip[data-tone="out"] svg { color: var(--destructive); }
-.sp-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.sp-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .sp-crumbs li + li::before { content: "›"; margin-inline-end: 4px; color: var(--muted-foreground); }
 .sp-crumbs button { min-block-size: 44px; text-decoration: underline; text-underline-offset: 4px; }
 .sp-drows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }

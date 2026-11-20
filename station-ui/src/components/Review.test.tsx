@@ -449,12 +449,10 @@ describe('render 審查 h-fix1：軸字、分頁列、總覽大圖', () => {
       expect(body('.rv-hero')).toMatch(/align-items:\s*start/);
     } finally { spy.mockRestore(); }
   });
-  it('the sub-tab row hides its scrollbar, fades its end on a phone, and scrolls the current tab into view', () => {
+  it('the sub-tab row hides its scrollbar and scrolls the current tab into view', () => {
     expect(body('.rv-tabs')).toMatch(/scrollbar-width:\s*none/);
-    expect(body('.rv-tabs', narrow)).toMatch(/mask-image:\s*linear-gradient\(to right, #000 calc\(100% - 24px\), transparent\)/);
-    expect(body('.rv-tabs', narrow)).toMatch(/padding-inline-end:\s*24px/);
     // 412 寬的子分頁列收成三行：分頁一行、版本與期間一行、涵蓋一行小字。
-    expect(body('.rv-sp', narrow)).toMatch(/display:\s*none/);
+    expect(body('.rv-sub .rv-sp', narrow)).toMatch(/display:\s*none/);
     expect(body('.rv-cov', narrow)).toMatch(/min-block-size:\s*0/);
     const seen: Element[] = [];
     const had = Element.prototype.scrollIntoView;
@@ -464,5 +462,25 @@ describe('render 審查 h-fix1：軸字、分頁列、總覽大圖', () => {
       render(<Review {...props('health')} />);
       expect(seen.map((e) => e.textContent)).toContain('文件健康');
     } finally { Element.prototype.scrollIntoView = had; }
+  });
+  it('on a phone the panel headers keep their spacer: only the sub-tab row drops it', () => {
+    expect(body('.rv-sp', narrow)).toBe('');
+    expect(body('.rv-sub .rv-sp', narrow)).toMatch(/display:\s*none/);
+  });
+  it('on a phone the sub-tab row shows a chevron at its end while more tabs sit past the edge, and none at the end', () => {
+    expect(body('.rv-tabs::after', narrow)).toMatch(/position:\s*sticky/);
+    expect(body('.rv-tabs::after', narrow)).toMatch(/inset-inline-end:\s*0/);
+    expect(body('.rv-tabs::after', narrow)).toMatch(/pointer-events:\s*none/);
+    expect(body('.rv-tabs::after', narrow)).toMatch(/opacity:\s*0/);
+    expect(body('.rv-tabs[data-more]::after', narrow)).toMatch(/opacity:\s*1/);
+    stub(() => ok(DATA));
+    render(<Review {...props('overview')} />);
+    const nav = document.querySelector('.rv-tabs') as HTMLElement;
+    const at = (left: number) => { Object.defineProperties(nav, { scrollWidth: { configurable: true, value: 600 }, clientWidth: { configurable: true, value: 380 }, scrollLeft: { configurable: true, value: left } }); fireEvent.scroll(nav); };
+    expect(nav.getAttribute('data-more')).toBe(null);
+    at(0);
+    expect(nav.getAttribute('data-more')).toBe('');
+    at(220);
+    expect(nav.getAttribute('data-more')).toBe(null);
   });
 });

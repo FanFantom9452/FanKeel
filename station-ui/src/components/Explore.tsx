@@ -1,7 +1,7 @@
 // station-ui/src/components/Explore.tsx — 回顧 › 探索（review-final.html f3）：左邊組查詢（指標、拆開看、篩選、比較），右邊手寫 SVG 圖與結果表；
 // 點一組開抽屜看背後的任務，勾 2–3 件逐站並排（舊 Sessions 比較，Sessions.tsx:176）；查詢存成報表（localStorage fk.review.reports）。
 // 只由 H 的 lazy/review.tsx 引入，進延後載入的 review.js。
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ChartColumn, ChartLine, Save, Table2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ const CHARTS: [Chart, string, typeof ChartColumn][] = [['bar', '長條', ChartCo
 const CMPS: [Cmp, string][] = [['none', '不比'], ['prev', '前一期'], ['ab', 'A 對 B']];
 // 44px 不加 pointer-coarse:：render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），coarse 從不中。相鄰的鈕隔 gap-2（8px）。
 const SEL = 'rounded-md border bg-background px-2 py-1 text-[13px] min-h-11';
-const OPT = 'min-h-11 px-3 text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
+const OPT = 'min-h-11 min-w-11 px-3text-[13px] aria-pressed:bg-muted aria-pressed:font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-foreground';
 const C1 = 'var(--sp-1, #2a78d6)', C0 = 'var(--sp-0, #999)';
 // content-center, not inline-flex: a flex box drops truncate's ellipsis.
 const NAME = 'min-w-0 flex-1 truncate min-h-11 content-center';
@@ -44,8 +44,22 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
   const W = 720, H = 240, L = 64, T = 16, B = 40, ih = H - T - B, band = (W - L) / Math.max(rows.length, 1);
   const max = Math.max(0, ...rows.map((g) => g.value ?? 0), ...[...(prev?.values() ?? [])].map((v) => v ?? 0)) || 1;
   const y = (v: number) => T + ih - (v / max) * ih, cx = (i: number) => L + band * i + band / 2;
+  // 一百條版本線在 1280 寬每組只剩 8px，字疊成一團：依畫出來的寬度隔 n 組標一次，相鄰至少 40px、也不短於最長的字，頭尾都標。
+  const [px, setPx] = useState(W);
+  const ref = useCallback((el: SVGSVGElement | null) => {
+    if (!el) return;
+    const m = () => setPx(el.getBoundingClientRect().width || W);
+    m();
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(m);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  const wide = Math.max(0, ...rows.map((g) => [...g.key].reduce((s, c) => s + (c.charCodeAt(0) > 255 ? 12 : 7), 0)));
+  const step = Math.ceil(Math.max((40 * W) / px, wide + 8) / band), last = rows.length - 1;
+  const shown = (i: number) => i === last || (i % step === 0 && last - i >= step);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="group" aria-label={`${m.label}，${AGG[m.agg]}，一組一個；Enter 開背後的任務`}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="block w-full" role="group" aria-label={`${m.label}，${AGG[m.agg]}，一組一個；Enter 開背後的任務`}>
       {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="var(--border)" /><text x={L - 8} y={y(max * f) + 4} textAnchor="end" fontSize={12} fill="var(--muted-foreground)">{fmt(m, max * f)}</text></g>)}
       {chart === 'line' && <polyline fill="none" stroke={C1} strokeWidth={2} points={rows.map((g, i) => `${cx(i)},${y(g.value ?? 0)}`).join(' ')} />}
       {rows.map((g, i) => {
@@ -57,7 +71,7 @@ function Plot({ rows, prev, m, chart, onPick }: { rows: Group[]; prev: Map<strin
             <rect aria-hidden="true" data-coarse-hit x={L + band * i} y={T} width={band} height={ih} fill="transparent" className="hidden pointer-coarse:inline" onClick={() => onPick(g.key)} />
             {chart === 'bar' && was !== null && <rect x={cx(i) - w} y={y(was)} width={w - 2} height={T + ih - y(was)} fill={C0} pointerEvents="none"><title>前一期 {fmt(m, was)}</title></rect>}
             {chart === 'bar' ? <rect {...hit} x={was !== null ? cx(i) : cx(i) - w / 2} y={y(v)} width={w} height={T + ih - y(v)} fill={C1} /> : <circle {...hit} cx={cx(i)} cy={y(v)} r={6} fill={C1} />}
-            <text x={cx(i)} y={H - 16} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{g.key}</text>
+            {shown(i) && <text x={cx(i)} y={H - 16} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{g.key}</text>}
           </g>
         );
       })}

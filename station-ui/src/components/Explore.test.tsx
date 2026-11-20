@@ -1,6 +1,6 @@
 // station-ui/src/components/Explore.test.tsx — 回顧 › 探索（review-final.html f3）：指標×拆開看、未收集、前一期、抽屜與逐站並排、存成報表。
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Explore, STORE } from './Explore';
 import type { ReviewData, ReviewStage, ReviewTask } from '@/lib/review';
 
@@ -96,6 +96,27 @@ describe('Explore', () => {
     expect(container.querySelectorAll('circle[data-g]').length).toBe(container.querySelectorAll('rect[data-coarse-hit]').length);
     fireEvent.click(container.querySelector('[aria-label="比較"] [data-v="ab"]')!);
     for (const sel of ['[data-action="set-a"]', '[data-action="set-b"]']) expect(cls(sel), sel).toContain('min-h-11');
+  });
+  it('a one-character 拆開看 chip such as 站 is 44px wide too', () => {
+    const { container } = render(<Explore data={DATA} range={RANGE} />);
+    for (const b of container.querySelectorAll('[aria-label="拆開看"] button')) expect(b.getAttribute('class')!.split(/\s+/), b.textContent!).toContain('min-w-11');
+  });
+  it('a hundred versions on a 900px chart label the x axis 40px or more apart, the first and the last drawn', () => {
+    const many: ReviewData = { ...DATA, tasks: Array.from({ length: 100 }, (_, i) => task('t' + i, '0.' + (100 + i) + '.0', 5 + i, 1 + (i % 20))) };
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, x: 0, y: 0, width: 900, height: 300, right: 900, bottom: 300, toJSON() {} } as DOMRect);
+    try {
+      const { container } = render(<Explore data={many} range={RANGE} />);
+      const keys = rows(container).map((r) => r[0]);
+      const svg = container.querySelector('[data-block="q-chart"] svg[role="group"]')!;
+      const px = 900 / Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+      const labels = [...svg.querySelectorAll('text[text-anchor="middle"]')];
+      const xs = labels.map((t) => Number(t.getAttribute('x')) * px);
+      expect(labels.length).toBeGreaterThan(1);
+      expect(labels.length).toBeLessThan(keys.length);
+      expect(labels[0].textContent).toBe(keys[0]);
+      expect(labels.at(-1)!.textContent).toBe(keys.at(-1));
+      expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThanOrEqual(40);
+    } finally { spy.mockRestore(); }
   });
   it('the grey 前一期 bar lets a tap through to the hit area under it', () => {
     const { container } = render(<Explore data={DATA} range={RANGE} />);

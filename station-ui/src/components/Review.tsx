@@ -180,6 +180,8 @@ function useReview() {
 
 const COV = '依 agent 類型的花費只在 transcript 還在時拆得出來；其餘任務只剩每站的合計。';
 
+const hasMore = (el: HTMLElement) => el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+
 function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: ReviewData | null; go(h: string): void }) {
   const [open, setOpen] = useState<'ver' | 'cal' | null>(null);
   useEffect(() => {
@@ -190,6 +192,16 @@ function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: R
   }, [open]);
   // 412 寬分頁列橫捲：週報、文件健康在畫面外，進到那頁時把它捲進來。
   useEffect(() => { document.querySelector('.rv-tab[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [tab]);
+  // 右緣的 › 只在還有分頁捲在畫面外時出現（Review.css 窄螢幕段）。
+  const [more, setMore] = useState(false);
+  const tabsRef = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    setMore(hasMore(el));
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(() => setMore(hasMore(el)));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
   const p = q.get('p') ?? '30d';
   const picked = (q.get('v') ?? '').split(',').filter(Boolean);
   const bands = data ? [...new Set(data.versions.map((x) => bandOf(x.version)))].sort(bandCmp).reverse() : [];
@@ -204,7 +216,7 @@ function SubNav({ tab, q, data, go }: { tab: TabKey; q: URLSearchParams; data: R
   const shared = TABS.find((t) => t.key === tab)?.shared;
   return (
     <div className="rv-sub" data-block="rv-subnav">
-      <nav className="rv-tabs" aria-label="回顧的子分頁">
+      <nav ref={tabsRef} className="rv-tabs" aria-label="回顧的子分頁" data-more={more ? '' : undefined} onScroll={(e) => setMore(hasMore(e.currentTarget))}>
         {TABS.map((t) => <a key={t.key} className="rv-tab" data-action="sub-tab" href={reviewHref(t.key, q)} aria-current={t.key === tab ? 'page' : undefined}><t.icon aria-hidden="true" /><span>{t.label}</span></a>)}
       </nav>
       <span className="rv-sp" />

@@ -206,7 +206,7 @@ describe('Spend — styles', () => {
     // render 審查在 412 和 1280 都以 mobile:false 量（lib/probes/a11y.js），pointer: coarse 從不中。
     for (const sel of ['.sp-seg button', '.sp-input', '.sp-more summary', '.sp-drow > *', '.sp-crumbs button', '.sp-qchip']) expect(body(sel), sel).toMatch(/min-block-size:\s*44px/);
     expect(body('.sp-icon-btn')).toMatch(/inline-size:\s*44px;\s*block-size:\s*44px/);
-    for (const sel of ['.sp-seg', '.sp-drows']) expect(body(sel), sel).toMatch(/(^|;)\s*gap:\s*8px/);
+    for (const sel of ['.sp-seg', '.sp-drows', '.sp-crumbs']) expect(body(sel), sel).toMatch(/(^|;)\s*gap:\s*8px/);
     expect(flat).not.toMatch(/pointer:\s*coarse/);
   });
   it('under 640px a 組成 row puts its name on a line of its own and fits the 320px reflow check', () => {
