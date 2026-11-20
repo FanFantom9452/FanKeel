@@ -230,3 +230,21 @@ describe('FileViewer', () => {
     expect(container.querySelector('.cm-lineNumbers')).not.toBeNull();
   });
 });
+describe('editor.js entry and fv styles', () => {
+  it('the lazy entry hangs FileViewer on window.__fkLazy.editor, on its last line', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    await import('@/lazy/editor');
+    expect((window as unknown as { __fkLazy: { editor: { FileViewer: unknown } } }).__fkLazy.editor.FileViewer).toBe(FileViewer);
+    const src = readFileSync(resolve(__dirname, '../lazy/editor.tsx'), 'utf8').trim().split('\n');
+    expect(src[src.length - 1]).toBe('(window.__fkLazy ??= {}).editor = { FileViewer };');
+  });
+  it('every fv control is 44px and the download keeps a focus ring', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(__dirname, 'Files.css'), 'utf8');
+    expect(css).toMatch(/\.fv-tools \[data-slot="button"\][^{]*\{[^}]*min-block-size: 44px; min-inline-size: 44px/);
+    expect(css).toMatch(/\.fv-icon:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--ring\)/);
+    expect(css).toMatch(/\.fv-add \{/);
+  });
+});

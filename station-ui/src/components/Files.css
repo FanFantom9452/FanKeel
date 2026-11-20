@@ -1,0 +1,24 @@
+/* station-ui/src/components/Files.css — 檔案頁（df-*，Task 3）與內容欄 FileViewer（fv-*）；值照 mockup station-desktop/mockup.html。由 Files.tsx 載入，在 app.css 裡。 */
+.fv { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.fv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-block-end: 1px solid var(--border); }
+.fv-crumbs { display: flex; min-inline-size: 0; gap: 4px; font-size: 13px; color: var(--muted-foreground); }
+.fv-crumbs > span + span::before { content: '/'; margin-inline-end: 4px; }
+.fv-leaf { color: var(--foreground); font-weight: 600; }
+.fv-facts { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.fv-claim { display: inline-flex; align-items: center; gap: 4px; color: var(--chart-4, #d97706); }
+.fv-muted { color: var(--muted-foreground); font-size: 12px; }
+.fv-tools { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.fv-tools [data-slot="button"], .fv-acts [data-slot="button"], .fv-icon, .fv-dl { min-block-size: 44px; min-inline-size: 44px; }
+.fv-icon, .fv-dl { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; color: inherit; }
+.fv-icon:focus-visible, .fv-dl:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.fv-dl { padding-inline: 12px; border: 1px solid var(--border); }
+.fv-warn { display: grid; gap: 8px; margin: 8px 12px; padding: 12px; border: 1px solid var(--chart-4, #d97706); border-radius: 8px; }
+.fv-acts { display: flex; gap: 8px; }
+.fv-empty { display: grid; justify-items: start; gap: 8px; padding: 24px; }
+.fv-code { flex: 1 1 auto; min-block-size: 0; overflow: auto; font-size: 13px; }
+.fv-code .cm-editor { block-size: 100%; }
+.fv-code .cm-editor.cm-focused { outline: 2px solid var(--ring); }
+/* 這三個由 FileViewer 的 diff 行裝飾以 'fv-' + cls 拼出來。 */
+.fv-add { background: color-mix(in oklab, var(--chart-2, #16a34a) 18%, transparent); }
+.fv-del { background: color-mix(in oklab, var(--destructive) 18%, transparent); }
+.fv-hunk { color: var(--muted-foreground); background: var(--muted); }
