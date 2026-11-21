@@ -77,6 +77,9 @@ const ZH = {
   'status.start': '/fankeel 開一個',
   'status.close': '{id} · /fankeel-panel 關閉',
   'status.noRoom': ' · 列數不夠',
+  // pane-31: the tasks block of an index-plus-groups build, its bar's word and its total row's
+  'status.build': 'build',
+  'status.total': '總計',
   // hooks/pane-status.ts statusRows: a tab with nothing of its own to list says what fills it
   'view.agents': '目前沒有代理。派出代理後，這裡會列出來。',
   'view.shell': '目前沒有背景終端。開背景指令後，這裡會列出來。',
@@ -222,6 +225,8 @@ const EN: Record<Word, string> = {
     'status.start': '/fankeel to start one',
     'status.close': '{id} · /fankeel-panel to close',
     'status.noRoom': ' · out of rows',
+    'status.build': 'build',
+    'status.total': 'total',
     'view.agents': 'No agents yet. They are listed here once one is sent.',
     'view.shell': 'No background shells yet. They are listed here once one is started.',
     'view.tasks': 'No plan steps yet. Once the plan stage writes a plan, each step and who works on it is listed here.',

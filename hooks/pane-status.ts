@@ -488,6 +488,34 @@ function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], in
   return rows
 }
 
+// pane-31: an index-plus-groups build as the tasks block — the head with every group's tasks done of all, a bar of
+// the same, one row a group (● every task done, ◉ an agent of it still runs, ○ else) with its minutes, tokens and
+// dollars, `?` where one is not known and nothing where no agent names the group, then the total row.
+function groupsBlock(groups: PlanGroup[], total: GroupTotal, inner: number, now: number, folded: boolean, lang?: Lang): Row[] {
+  const top = row('tasks', head('tasks', folded, `${say(lang, 'fold.tasks')} ${total.done}/${total.total}`))
+  if (folded) return [top]
+  const tok = (n: number | null): string => `${n === null ? '?' : tokenLabel(n)} tok`
+  const usd = (n: number | null): string => (n === null ? '$?' : `$${n.toFixed(2)}`)
+  const word = `${say(lang, 'status.build')} `
+  const tail = ` ${total.done} / ${total.total}`
+  const { fill, track } = bar(total.done, total.total, Math.max(4, Math.min(20, inner - width(word) - width(tail))))
+  const rows = [top, row('tasks', dim(word), { text: fill, color: DONE }, { text: track, color: DIM }, dim(tail))]
+  for (const g of groups) {
+    const known = g.at !== null || g.tokens !== null || g.usd !== null
+    const ms = g.at === null ? null : (g.end ?? now) - g.at
+    const spent = known ? ` · ${say(lang, 'status.min', { n: mins(ms) })} · ${tok(g.tokens)} · ${usd(g.usd)}` : ''
+    // 1: the mark the row opens with.
+    const text = cut(` ${g.label} ${g.done}/${g.total}${spent}`, inner - 1)
+    if (g.total > 0 && g.done >= g.total) rows.push(row('tasks', { text: '●', color: DONE }, dim(text)))
+    else if (g.at !== null && g.end === null) rows.push(row('tasks', { text: '◉', color: OUT }, { text, bold: true }))
+    else rows.push(row('tasks', { text: '○', color: TODO }, { text }))
+  }
+  const m = total.ms === null ? null : minutes(total.ms)
+  const hm = m === null ? '?' : `${Math.floor(m / 60)}h${m % 60}m`
+  rows.push(row('tasks', dim(cut(`${say(lang, 'status.total')} ${hm} · ${tok(total.tokens)} · ${usd(total.usd)}`, inner))))
+  return rows
+}
+
 // The station, the foot's last rows: one button that opens this session's page
 // and one that takes the next language, on a row together when they fit `inner`
 // and one to a row when they do not; with no station up, grey words saying so
@@ -782,7 +810,8 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: ctx, 5h and 7d, which the band drew; the overview and the terminal keep them, the other tabs do not.
   const limits = limitsBlock(input.limits, inner)
   if (limits.length) blocks.push(limits)
-  const tasks = tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
+  const many = !!input.groups && input.groups.length >= 2 && !!input.total
+  const tasks = many ? groupsBlock(input.groups as PlanGroup[], input.total as GroupTotal, inner, now, !!folded.tasks, lang) : tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [], folded)
   if (agents.length) blocks.push(agents)
@@ -821,7 +850,8 @@ export function statusRows(input: StatusInput): Row[] {
     if (tab === 'overview') {
       // design §2: a count row a kind, each a press to its tab; the TODO card is gone.
       const plan = input.plan
-      const parts: [string, Tab][] = plan && plan.tasks.length ? [[say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length }), 'tasks']] : []
+      const sum = many ? (input.total as GroupTotal) : null
+      const parts: [string, Tab][] = sum ? [[say(lang, 'summary.tasks', { d: sum.done, n: sum.total }), 'tasks']] : plan && plan.tasks.length ? [[say(lang, 'summary.tasks', { d: plan.tasks.filter((t) => plan.done.includes(t.n)).length, n: plan.tasks.length }), 'tasks']] : []
       const counts: [Word, number, Tab][] = [['summary.agents', (input.agents ?? []).length, 'agents'], ['summary.shells', (input.shells ?? []).length, 'shell'], ['summary.notes', allNotes.length, 'notes']]
       for (const [word, n, to] of counts) if (n > 0) parts.push([say(lang, word, { n }), to])
       if (parts.length) blocks.push(parts.map(([t, to]): Row => ({ ...row('summary', dim(cut(t, inner))), jump: to })))
