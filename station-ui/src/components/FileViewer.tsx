@@ -52,7 +52,7 @@ export const sizeText = (b: number): string => (b >= 1048576 ? (b / 1048576).toF
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
 // CodeMirror 的 base theme 只有淺色（行號欄 #f5f5f5、游標黑）：深色頁上是一條白欄。改吃頁面的 token，深淺都跟著 html.dark。
-// 行號字用 --sd-muted-ink：淺色頁的 --muted-foreground 在白底不到 4.5:1；深色頁它就是 --muted-foreground。
+// 行號字用 --sd-muted-ink：淺色頁用比 --muted-foreground 更深的一階，留較多餘裕、也和註解字色一致；深色頁它就是 --muted-foreground。
 const pageTheme = EditorView.theme({
   '.cm-gutters': { backgroundColor: 'var(--card)', color: 'var(--sd-muted-ink)', borderColor: 'var(--border)' },
   '.cm-content': { caretColor: 'var(--foreground)' },
