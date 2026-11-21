@@ -6,14 +6,13 @@ import { createElement as h, useEffect, useState, useSyncExternalStore } from 'r
 import type { ReactNode } from 'react';
 import { Check, Ellipsis } from 'lucide-react';
 import { toast } from 'sonner';
-import { postForm, type Got } from '@/lib/fetch';
-import { PAGE_KEYS, type PageKey, type StationData } from '@/lib/route';
+import { postForm } from '@/lib/fetch';
+import type { StationData } from '@/lib/route';
 
 export type Side = 'left' | 'right' | 'bottom';
 export type Place = Side | 'hidden';
 export type Panels = Record<string, Place>;
 export type FilesMode = 'changes' | 'flat' | 'path' | 'tree';
-export type Landing = PageKey;
 const MODES: FilesMode[] = ['changes', 'flat', 'path', 'tree'];
 
 const MIRROR = 'fk.panels';
@@ -68,13 +67,10 @@ const machineValues = (data: StationData | null): Record<string, unknown> | unde
   (data?.profiles as { machine?: { values?: Record<string, unknown> } } | undefined)?.machine?.values;
 const valuesOf = (data: StationData | null): Record<string, unknown> => machineValues(data) ?? {};
 /** 機器層的 ui.*（F0）；不認得的值退回內建。 */
-export function machineUi(data: StationData | null): { panels: Panels; filesMode: FilesMode; landing: Landing } {
-  const v = valuesOf(data), m = v['ui.files.mode'] as FilesMode, l = v['ui.landing'] as Landing;
-  return { panels: clean(v['ui.panels']), filesMode: MODES.includes(m) ? m : 'changes', landing: PAGE_KEYS.includes(l) ? l : 'now' };
+export function machineUi(data: StationData | null): { panels: Panels; filesMode: FilesMode } {
+  const v = valuesOf(data), m = v['ui.files.mode'] as FilesMode;
+  return { panels: clean(v['ui.panels']), filesMode: MODES.includes(m) ? m : 'changes' };
 }
-/** 寫一個機器層 ui.* 鍵（G 的檔案頁列法、J1 的起始頁）；不丟例外，回 postForm 的 Got。 */
-export const saveUi = (key: 'ui.files.mode' | 'ui.landing', value: string, nonce: string): Promise<Got<string>> =>
-  post('/profile', { nonce, scope: 'machine', key, value });
 
 async function flush(): Promise<void> {
   const want = panels;

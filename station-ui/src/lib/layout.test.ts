@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { FileDiff } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { toast } from 'sonner';
-import { PanelMenu, machineUi, resetLayoutForTest, saveUi, useLayoutSync, usePanel } from './layout';
+import { PanelMenu, machineUi, resetLayoutForTest, useLayoutSync, usePanel } from './layout';
 import { registerWorkTab, workTab, workTabs } from './worktabs';
 import type { StationData } from './route';
 import type { postForm } from './fetch';
@@ -91,14 +91,14 @@ describe('usePanel', () => {
   });
 });
 
-describe('machineUi and saveUi', () => {
+describe('machineUi', () => {
   it('reads the machine ui.* values, falling back to the builtins', () => {
-    expect(machineUi(data({ changes: 'left', x: 'top' }))).toEqual({ panels: { changes: 'left' }, filesMode: 'tree', landing: 'now' });
-    expect(machineUi(null)).toEqual({ panels: {}, filesMode: 'changes', landing: 'now' });
+    expect(machineUi(data({ changes: 'left', x: 'top' }))).toEqual({ panels: { changes: 'left' }, filesMode: 'tree' });
+    expect(machineUi(null)).toEqual({ panels: {}, filesMode: 'changes' });
   });
-  it('posts one machine key with the nonce it is given', async () => {
-    expect(await saveUi('ui.landing', 'work', 'n9')).toEqual({ ok: true, data: '' });
-    expect(post).toHaveBeenCalledWith('/profile', { nonce: 'n9', scope: 'machine', key: 'ui.landing', value: 'work' });
+  it('does not read a ui.landing left in the machine profile', () => {
+    const stale: StationData = { sessions: [], nonce: 'n1', profiles: { machine: { values: { 'ui.landing': 'work' } } } };
+    expect(machineUi(stale)).toEqual({ panels: {}, filesMode: 'changes' });
   });
 });
 
