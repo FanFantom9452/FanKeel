@@ -11,6 +11,9 @@ import { cutShells, shellLabel, KEEP_MS } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
 import { say } from './pane-lang.ts'
 import type { Lang, Word } from './pane-lang.ts'
+// pane-31: the groups of an index-plus-groups build, as hooks/pane.ts groupsOf and groupTotals make them. A type
+// import only: node strips it at load, so this file still loads (and tests) without hooks/pane.ts.
+import type { PlanGroup, GroupTotal } from './pane.ts'
 
 // Kept as exports of this file: hooks/pane.ts imports them from here.
 export { str, list, width, cut, WIDE }
@@ -139,6 +142,10 @@ export type StatusInput = {
   entry: Entry | null
   others: Other[]
   plan: PlanInfo | null
+  // pane-31: the groups of the index this task builds from (hooks/pane.ts groupsOf) and their total (groupTotals);
+  // two or more draw the tasks block as a bar, a row a group and a total row in place of the plan's tasks.
+  groups?: PlanGroup[] | null
+  total?: GroupTotal | null
   cols: number
   room: number
   now: number

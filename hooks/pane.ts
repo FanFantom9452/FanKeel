@@ -39,6 +39,8 @@ type Seen = {
   context: Context | null
   limits: Limit[]
   plan: PlanInfo | null
+  // pane-31: the groups of an index-plus-groups build this task runs (groupsOf), null where it runs fewer than two.
+  groups: PlanGroup[] | null
   // Whether Remote Control is connected, from Claude Code's own session file; null where that cannot be read (remoteOf).
   remote: boolean | null
   // What probeOf read, or null while FANKEEL_PANE_PROBE is unset.
@@ -72,7 +74,7 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
 type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
@@ -262,7 +264,7 @@ async function writePane($: EngineInterface, seen: Seen, at: number, logged: Log
   if (!seen.entry || !seen.root) return
   try {
     const input: StatusInput = {
-      id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
+      id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, groups: seen.groups, total: seen.groups ? groupTotals(seen.groups, at) : null, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
       gateAt: seen.pending ? (seen.pending.at ?? at) : openGateAt(seen.entry), agents: seen.agents, shells: seen.shells, station: seen.station,
       todos: seen.todos, pkey: seen.pkey, lang: seen.lang, limits: overviewLimits(seen.context, seen.limits), remote: seen.remote,
     }
@@ -340,6 +342,154 @@ async function planOf($: EngineInterface, root: string, entry: Entry, cache: Cac
     return tasks.length > 0 ? { name, done, tasks } : null
   }
   return null
+}
+
+// pane-31: one group of an index-plus-groups build (skills/fankeel-plan, "Splitting a plan that will not fit"): its
+// plan's basename, the label after the index's stem (`a-pane-replay`), its tasks done and in all, and what the agents
+// whose title names it spent — from the first one's `at` to the last one's `end`, `end` null while one still runs;
+// all four null where no agent names it.
+export type PlanGroup = { name: string; label: string; done: number; total: number; at: number | null; end: number | null; tokens: number | null; usd: number | null }
+// The build whole: tasks done and in all, from the first group's start to the last one's end (now while one runs), tokens and dollars summed.
+export type GroupTotal = { done: number; total: number; ms: number | null; tokens: number | null; usd: number | null }
+
+// lib/ledger.js HEADER_PREFIX.
+const LEDGER_HEAD = '# fankeel build ledger — plan: '
+const baseOf = (p: string): string => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1)
+const dirOf = (p: string): string => p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1)
+
+// Where a group plan's index could be: `<dir>/<prefix>-index.md` for each shorter prefix of its basename, longest
+// first. An index is its own.
+export function indexCandidates(plan: string): string[] {
+  const base = baseOf(plan).replace(/\.md$/, '')
+  if (base.endsWith('-index')) return [plan]
+  const parts = base.split('-')
+  const out: string[] = []
+  for (let i = parts.length - 1; i >= 1; i--) out.push(`${dirOf(plan)}${parts.slice(0, i).join('-')}-index.md`)
+  return out
+}
+
+// The group plans an index's groups table links, in its order, as paths beside the index: a table row whose second
+// cell is nothing but `[..](<file>.md)`.
+export function indexGroups(index: string, text: string): string[] {
+  const out: string[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line.startsWith('|')) continue
+    const m = /^\[[^\]]*\]\(([^()/\\\s]+\.md)\)$/.exec((line.split('|')[2] ?? '').trim())
+    const plan = m ? dirOf(index) + m[1] : ''
+    if (plan && plan !== index && !out.includes(plan)) out.push(plan)
+  }
+  return out
+}
+
+// A group's label: its plan's basename after the index's stem and a dash; the whole basename where it does not start so.
+export function labelOf(index: string, plan: string): string {
+  const stem = baseOf(index).replace(/-index\.md$/, '')
+  const base = baseOf(plan).replace(/\.md$/, '')
+  return base.startsWith(`${stem}-`) ? base.slice(stem.length + 1) : base
+}
+
+// What the agents whose title names a group spent: a title holding its label, or `group <letter>` for the label's
+// first part; a workflow's group node is passed over, its agents are not.
+export function groupSpend(label: string, agents: AgentNode[]): Pick<PlanGroup, 'at' | 'end' | 'tokens' | 'usd'> {
+  const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
+  const want = label.toLowerCase()
+  const letter = want.split('-')[0].replace(/[^a-z0-9]/g, '')
+  const byLetter = letter ? new RegExp(`\\bgroup\\s+${letter}\\b`, 'i') : null
+  const mine = all(agents).filter((a) => !a.group && (String(a.title).toLowerCase().includes(want) || (!!byLetter && byLetter.test(String(a.title)))))
+  if (!mine.length) return { at: null, end: null, tokens: null, usd: null }
+  const toks = mine.map((a) => a.tokens).filter((t): t is number => typeof t === 'number' && Number.isFinite(t))
+  const usds = mine.map((a) => (a.spend ? a.spend.usd : null)).filter((u): u is number => typeof u === 'number' && Number.isFinite(u))
+  return {
+    at: Math.min(...mine.map((a) => a.at)),
+    end: mine.some((a) => a.end === null) ? null : Math.max(...mine.map((a) => a.end as number)),
+    tokens: toks.length ? toks.reduce((s, t) => s + t, 0) : null,
+    usd: usds.length ? usds.reduce((s, u) => s + u, 0) : null,
+  }
+}
+
+// The build whole, for the total row.
+export function groupTotals(groups: PlanGroup[], now: number): GroupTotal {
+  const sum = (xs: (number | null)[]): number | null => {
+    const got = xs.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+    return got.length ? got.reduce((s, x) => s + x, 0) : null
+  }
+  const begun = groups.filter((g) => g.at !== null)
+  const ms = begun.length ? Math.max(...begun.map((g) => g.end ?? now)) - Math.min(...begun.map((g) => g.at as number)) : null
+  return { done: groups.reduce((s, g) => s + g.done, 0), total: groups.reduce((s, g) => s + g.total, 0), ms, tokens: sum(groups.map((g) => g.tokens)), usd: sum(groups.map((g) => g.usd)) }
+}
+
+// A file's text, read again only when its time or size moved. Keyed `text:<file>`, apart from planOf's parsed tasks.
+async function readCached($: EngineInterface, file: string, cache: Cache): Promise<string> {
+  const stat = await $.fs.stat(file)
+  const stamp = `${stat.mtimeMs}:${stat.size}`
+  const key = `text:${file}`
+  const hit = cache.get(key)
+  if (hit && hit.stamp === stamp && typeof hit.value === 'string') return hit.value
+  const text = String(await $.fs.read(file))
+  cache.set(key, { stamp, value: text })
+  return text
+}
+
+// The index this task builds from: the newest claimed `-index.md`; else, for a task with a start, the index beside
+// the plan of the newest ledger written since — .fankeel/build/ listed for directories that moved at or after the
+// start, so a plan git does not track is found too. Kept once found; while none is, listed again every SUB_RETRY_MS.
+async function indexFor($: EngineInterface, root: string, entry: Entry, cache: Cache): Promise<string> {
+  const claims = Array.isArray(entry.claims) ? entry.claims.filter((c): c is string => typeof c === 'string') : []
+  const claimed = [...claims].reverse().find((c) => c.endsWith('-index.md'))
+  if (claimed) return claimed
+  const started = Date.parse(String(entry.started))
+  if (!Number.isFinite(started)) return ''
+  const key = `groups-index:${started}`
+  const known = cache.get(key)
+  if (known && typeof known.value === 'string' && known.value) return known.value
+  if (known && Date.now() - Number(known.stamp) < SUB_RETRY_MS) return ''
+  let index = ''
+  const build = `${root}/.fankeel/build`
+  if (await $.fs.exists(build)) {
+    const dirs = (await $.fs.list(build)).filter((f) => f.kind === 'dir' && f.mtimeMs >= started).sort((a, b) => b.mtimeMs - a.mtimeMs)
+    for (const d of dirs) {
+      const ledger = `${build}/${d.name}/progress.md`
+      if (!(await $.fs.exists(ledger))) continue
+      const first = String(await $.fs.read(ledger)).split(/\r?\n/)[0]
+      if (!first.startsWith(LEDGER_HEAD)) continue
+      for (const c of indexCandidates(first.slice(LEDGER_HEAD.length))) {
+        if (await $.fs.exists(`${root}/${c}`)) {
+          index = c
+          break
+        }
+      }
+      if (index) break
+    }
+  }
+  cache.set(key, { stamp: String(Date.now()), value: index })
+  return index
+}
+
+// pane-31: each group of the index this task builds from, in the index's order: its tasks from its plan file (none
+// where the file is not there yet), its done from its own ledger (ledgerDoneIds; none before it has one), and what
+// its agents spent. Fewer than two groups is null: planOf draws a lone plan as it always did.
+export async function groupsOf($: EngineInterface, root: string, entry: Entry, agents: AgentNode[], cache: Cache, logged: Logged): Promise<PlanGroup[] | null> {
+  try {
+    const index = await indexFor($, root, entry, cache)
+    if (!index) return null
+    const plans = indexGroups(index, await readCached($, `${root}/${index}`, cache))
+    if (plans.length < 2) return null
+    const out: PlanGroup[] = []
+    for (const plan of plans) {
+      const name = baseOf(plan).replace(/\.md$/, '')
+      const label = labelOf(index, plan)
+      const planFile = `${root}/${plan}`
+      const tasks: PlanTask[] = (await $.fs.exists(planFile)) ? planTasks(await readCached($, planFile, cache)) : []
+      const ledger = `${root}/.fankeel/build/${name}/progress.md`
+      const done = (await $.fs.exists(ledger)) ? (ledgerDoneIds(await readCached($, ledger, cache), plan) ?? []) : []
+      out.push({ name, label, done: done.filter((n) => tasks.some((t) => t.n === n)).length, total: tasks.length, ...groupSpend(label, agents) })
+    }
+    return out
+  } catch (err) {
+    logOnce($, logged, 'plan', `fankeel pane: plan groups unreadable, ${String(err)}`)
+    return null
+  }
 }
 
 // The neighbours hooks/inject.js found running at this session's last prompt
@@ -868,6 +1018,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   const probe = await probeOf($)
   const remote = await remoteOf($, entry, id, cache, logged)
   const { nodes: agents, spent } = await agentsOf($, entry, id, found.root, cache, logged)
+  const groups = await groupsOf($, found.root, entry, agents, cache, logged)
   const { spend: main, calls } = await mainOf($, id, cache, logged)
   // The agents' titles by id, so the spend tab's list can name who spent what (hooks/pane-agents.ts spendWho).
   const titles = new Map<string, string>()
@@ -887,7 +1038,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, remote, probe, agents, main, spend, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -1019,7 +1170,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.shells = next.entry ? await shellsOf($, state, next.id, clock) : []
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -1157,6 +1308,8 @@ export const register: Register = (on) => {
       entry: seen.entry,
       others: seen.others,
       plan: seen.plan,
+      groups: seen.groups,
+      total: seen.groups ? groupTotals(seen.groups, now) : null,
       cols,
       room,
       now,
