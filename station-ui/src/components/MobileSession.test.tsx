@@ -617,14 +617,14 @@ describe('MobileSession on another computer', () => {
   const peer = () => render(<MobileSession id="s9" machine="lab-pc" data={DATA} back={() => {}} />);
   const plain = (t: string, status: number) => () => new Response(t, { status });
 
-  it('reads, says, attaches and answers through /station/peer/<machine>/ without this station\'s nonce; stop, files and the /f/ report are not drawn', async () => {
+  it('reads, says, attaches and answers through /station/peer/<machine>/ without this station\'s nonce; stop and files are drawn, the /f/ report is not', async () => {
     const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9', gate: GATE })), [P + '/phone/attach']: created, [P + '/answer']: created });
     peer();
     const go = await screen.findByRole('button', GO);
     expect(hits[0].url).toBe(P + '/station/phone.json?id=s9');
     expect(document.querySelector('[data-block="m-session-head"]')!.textContent).toContain('lab-pc');
     const bar = document.querySelector('[data-block="m-session-bar"]')!;
-    expect([bar.querySelector('[data-action="stop"]'), bar.querySelector('[data-action="files"]'), screen.queryByRole('link', { name: '看完整報告' })]).toEqual([null, null, null]);
+    expect([Boolean(bar.querySelector('[data-action="stop"]')), Boolean(bar.querySelector('[data-action="files"]')), screen.queryByRole('link', { name: '看完整報告' })]).toEqual([true, true, null]);
     fireEvent.click(screen.getByRole('button', { name: '接上遠端：下一回合結束時改由手機接手' }));
     await waitFor(() => expect(hits.some((h) => h.url === P + '/phone/attach')).toBe(true));
     expect([bodyOf(hits, P + '/phone/attach').get('id'), bodyOf(hits, P + '/phone/attach').get('nonce')]).toEqual(['s9', null]);
@@ -732,5 +732,34 @@ describe('MobileSession on another computer', () => {
     stub({ [P + '/station/phone.json']: plain('no such session on this station', 404) });
     peer();
     expect(await screen.findByRole('heading', { name: '這個 session 已經結束了' })).toBeTruthy();
+  });
+
+  it('停止 goes to the other computer\'s /station/stop with the session and without this station\'s nonce', async () => {
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), [P + '/station/stop']: json({ ok: true }) });
+    peer();
+    await screen.findByText('兩處一起改。');
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    expect(hits.some((h) => h.url === P + '/station/stop')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: ARMED }));
+    await waitFor(() => expect(hits.some((h) => h.url === P + '/station/stop')).toBe(true));
+    const b = bodyOf(hits, P + '/station/stop');
+    expect([b.get('session'), b.get('nonce')]).toEqual(['s9', null]);
+    expect(hits.some((h) => h.url === '/station/stop')).toBe(false);
+    expect(await screen.findByRole('status')).toBeTruthy();
+  });
+
+  it('改過的檔 counts the other computer\'s changes for this session through its /station/files/tree, and opens the list', async () => {
+    const entry = (path: string, kind: 'file' | 'dir') => ({ path, kind, status: kind === 'file' ? 'M' : null, add: kind === 'file' ? 1 : null, del: kind === 'file' ? 0 : null, claimedBy: null });
+    const tree = { entries: [entry('lib', 'dir'), entry('lib/a.js', 'file'), entry('lib/b.js', 'file'), entry('lib/c.js', 'file')] };
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), [P + '/station/files/tree']: json(tree) });
+    peer();
+    // 3, not the mocked useChanged's 2: the count is the other computer's, read through the prefix.
+    const b = await screen.findByRole('button', { name: '改過的檔：3 個' });
+    const asked = hits.find((h) => h.url.startsWith(P + '/station/files/tree'))!;
+    const q = new URL(asked.url, 'http://x').searchParams;
+    expect([q.get('project'), q.get('mode'), q.get('scope')]).toEqual([ROOT, 'changes', 'session:s9']);
+    expect(hits.some((h) => h.url.startsWith('/station/files/'))).toBe(false);
+    fireEvent.click(b);
+    expect(document.querySelector('[data-block="m-files"]')!.getAttribute('data-project')).toBe(ROOT);
   });
 });

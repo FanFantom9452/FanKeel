@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, CirclePause, CircleStop, Files, Moon, Play, Smartphone, Wrench } from 'lucide-react';
 import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
+import type { Changed } from '@/components/MobileFiles';
+import { fetchTree } from '@/lib/files';
+import type { TreeEntry } from '@/lib/files';
 import { Button } from '@/components/ui/button';
 import { getJson, postForm } from '@/lib/fetch';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
@@ -86,6 +89,25 @@ function usePhone(id: string, base: string) {
   return { ...got, retry: () => { if (!ended.current) setRound((n) => n + 1); } };
 }
 
+/** 別台電腦的 session 改過的檔：和 MobileFiles 的 useChanged 同一個 changes 查詢（scope session:<id>），經 base（/station/peer/<machine>）轉送
+ *  （lib/peers.js FORWARD）。base 或 project 空的就不讀：這台的 session 由 useChanged 讀。project 是那台的 root：phone.json 沒帶 pkey。 */
+function usePeerChanged(base: string, project: string, session: string): Changed {
+  const key = base + '\n' + project + '\n' + session;
+  const [got, setGot] = useState<{ key: string; files: TreeEntry[] | null; error: boolean } | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!base || !project) return undefined;
+    let live = true;
+    void fetchTree({ project, mode: 'changes', scope: 'session:' + session }, (u, i) => fetch(base + String(u), i)).then((r) => {
+      if (!live) return;
+      setGot(r.ok ? { key, files: r.data.entries.filter((e) => e.kind === 'file'), error: false } : { key, files: null, error: true });
+    });
+    return () => { live = false; };
+  }, [base, project, session, key, round]);
+  const mine = got && got.key === key ? got : null;
+  return { session, files: mine ? mine.files : null, error: mine ? mine.error : false, retry: () => setRound((n) => n + 1) };
+}
+
 /** late：按了復原但計時已經到了（cancel 回 false），答案已經在送。 */
 type Held = { short: string; at: number; phase: 'held' | 'late' | 'sent' };
 /** 一次送出：cancel 在 HOLD_MS 內回 true；done 讓 Composer 知道收下（true）或留字（false）。 */
@@ -136,7 +158,7 @@ function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }:
       ))}
       {!tap && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={send}>{all ? (one ? '送出答案' : '送出 ' + qs.length + ' 個答案') : one ? '先選一個以上' : '每一題都要有答案'}</button>}
       {error && <p className="m-field-err" role="alert">{error}</p>}
-      {/* /f/ is this station's page; another computer's gate report is not passed on (lib/peers.js FORWARD). */}
+      {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): nothing there to pass on, so another computer's gate is answered here and its report read on that computer. */}
       {local && <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
     </div>
   );
@@ -157,10 +179,13 @@ function SessionPage({ id, machine, data, back }: Props) {
   const base = machine ? '/station/peer/' + encodeURIComponent(machine) : '';
   const phone = usePhone(id, base);
   const v = phone.view;
-  // station-data is this computer's: another one's session has no row, so no project and no changed files here.
+  // station-data is this computer's: another one's session has no row, so its project is the root its phone.json names
+  // and its changed files come through /station/peer/<machine>/ (usePeerChanged). Both hooks run every time; one reads.
   const row = machine ? null : ((data?.sessions ?? []) as unknown as Row[]).find((s) => s.id === id) ?? null;
-  const project = row?.pkey ?? '';
-  const changed = useChanged(project, id);
+  const project = machine ? (v?.root ?? '') : row?.pkey ?? '';
+  const localChanged = useChanged(machine ? '' : project, id);
+  const peerChanged = usePeerChanged(base, machine ? project : '', id);
+  const changed = machine ? peerChanged : localChanged;
   const [files, setFiles] = useState(false);
   const [armed, setArmed] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -250,7 +275,8 @@ function SessionPage({ id, machine, data, back }: Props) {
   const stop = async () => {
     if (!armed) return setArmed(true);
     setArmed(false);
-    const r = await postForm('/station/stop', { session: id, nonce: data?.nonce ?? '' });
+    // Another computer's session stops on that computer, with this station's token for it and no nonce of ours.
+    const r = await postForm(base + '/station/stop', { session: id, ...nonce });
     if (r.ok) { setStopping({ from: v }); phone.retry(); } else setSaid(stopWhy(r.status, reasonOf(r.why)));
   };
   if (files) return <MobileFiles changed={changed} project={project} task={task} onBack={() => setFiles(false)} />;
@@ -326,13 +352,13 @@ function SessionPage({ id, machine, data, back }: Props) {
         <div className="flex items-center gap-2 px-2 pt-2">
           {/* Attached is aria-disabled, not disabled: it stays in the tab order, so its state is read and its focus ring drawn. */}
           <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v} aria-disabled={v?.attached || undefined} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
-          {/* Stop and the changed-files tree are this station's routes; lib/peers.js FORWARD passes neither on to another computer. */}
-          {!machine && <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
+          {/* Stop and the changed-files tree go to the session's own computer: another one's through /station/peer/<machine>/ (lib/peers.js FORWARD). */}
+          <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
             <Files aria-hidden="true" />{count !== null && <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] text-primary-foreground tabular-nums" aria-hidden="true">{count}</span>}
-          </Button>}
-          {!machine && <Button variant={armed ? 'destructive' : 'outline'} className={armed ? 'm-btn ms-auto' : 'm-icon-btn ms-auto'} data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} aria-busy={Boolean(stopping) || undefined} aria-label={stopping ? '正在停止「' + task + '」' : armed ? '再按一次停止「' + task + '」' : '停止這個 session：按兩次才停'} title="停止" onClick={() => void stop()}>
+          </Button>
+          <Button variant={armed ? 'destructive' : 'outline'} className={armed ? 'm-btn ms-auto' : 'm-icon-btn ms-auto'} data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} aria-busy={Boolean(stopping) || undefined} aria-label={stopping ? '正在停止「' + task + '」' : armed ? '再按一次停止「' + task + '」' : '停止這個 session：按兩次才停'} title="停止" onClick={() => void stop()}>
             <CircleStop aria-hidden="true" />{armed && <span aria-hidden="true">再按一次停止</span>}
-          </Button>}
+          </Button>
         </div>
         {said && <p className="m-field-err px-3 pt-2" role="alert">{said}</p>}
         {/* With its gate gone there is no pin to carry the refusal. */}
