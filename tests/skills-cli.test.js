@@ -150,3 +150,27 @@ test('the phrase without its bold is still named', () => {
 test('no SKILL.md in this repository carries its own <plugin> rules', () => {
   assert.deepEqual(run(ROOT).findings.filter((f) => f.tag === 'one-path'), []);
 });
+
+// scripts/render.js adds one boolean option per probe at runtime, so its source
+// never spells `--a11y`; the flag lives in lib/probes/<name>.js as `flag: '<name>'`.
+function renderFixture(skillLine) {
+  const dir = tmp('fankeel-skillscli-');
+  nameEveryCoreScript(dir);
+  fs.writeFileSync(path.join(dir, 'scripts', 'render.js'), "// '--json' prints JSON.\n");
+  fs.mkdirSync(path.join(dir, 'lib', 'probes'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'probes', 'a11y.js'), "module.exports = { key: 'a11y', flag: 'a11y' };\n");
+  writeSkill(dir, 'r', [skillLine]);
+  return dir;
+}
+
+test('a render.js flag declared by a lib/probes file is accepted', () => {
+  const dir = renderFixture('Run `<plugin>/scripts/render.js --json --a11y`.');
+  assert.deepEqual(run(dir).findings.filter((f) => f.tag === 'unknown-flag'), []);
+});
+
+test('a render.js flag no probe declares is still unknown-flag', () => {
+  const dir = renderFixture('Run `<plugin>/scripts/render.js --json --nonsense`.');
+  const found = run(dir).findings.filter((f) => f.tag === 'unknown-flag');
+  assert.equal(found.length, 1);
+  assert.match(found[0].what, /--nonsense/);
+});

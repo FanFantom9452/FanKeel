@@ -148,6 +148,20 @@ function run(root) {
     for (const name of present) {
         accepted.set(name, acceptedFlags(fs.readFileSync(path.join(scriptsDir, name), 'utf8')));
     }
+    // render.js adds one boolean option per probe at runtime, so its source never spells them.
+    if (accepted.has('render.js')) {
+        const probesDir = path.join(root, 'lib', 'probes');
+        let probes = [];
+        try {
+            probes = fs.readdirSync(probesDir).filter((n) => n.endsWith('.js'));
+        } catch (e) {
+            probes = [];
+        }
+        for (const n of probes) {
+            const m = fs.readFileSync(path.join(probesDir, n), 'utf8').match(/\bflag:\s*'([a-z][a-z0-9-]*)'/);
+            if (m) accepted.get('render.js').add('--' + m[1]);
+        }
+    }
 
     const findings = classify({ refs, present, accepted, core: REQUIRED_CORE })
         .concat(onePath, missingPages(pages, (p) => fs.existsSync(path.join(root, p))));
