@@ -1,7 +1,7 @@
 ---
 status: design-intent
 task: task-20261119T071043
-judgement: docs/90-agent/judgements/2026-11-19-session-dispatch-efficacy.md
+judgement: `docs/90-agent/judgements/2026-11-19-session-dispatch-efficacy.md`
 ---
 
 # 派工量測：難度、gate 結果、規模、派工帶 model
