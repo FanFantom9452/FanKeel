@@ -6,5 +6,5 @@ state: ready
 ---
 
 來源：plan, task-20261120T223132 (TODO patrol), `lib/station.js:1182`
-要做成：把 `lib/station.js:1182`、`station-ui/src/lib/review.ts:84`、`station-ui/src/lib/phoneWhy.ts:23` 的舊頁名改成現在四頁外殼的頁名與檔案；`lib/serve.js:51` 附近一併查有無舊說法，沒有就略過。
+要做成：`lib/station.js` 的 seriesOf 註解與 `station-ui/src/lib/phoneWhy.ts` 的停止訊息已在 c4a1bdaac 改好（TODO 全表盤點第二輪 N 組）；剩 `station-ui/src/lib/review.ts:84` 的「舊 Sessions 比較」，改成說它比的是哪一頁的並排，或拿掉「舊 Sessions」幾個字。
 完成條件：grep 這幾個檔案找不到 Sessions.tsx、Projects.tsx 或「到 Sessions」字樣，且 phoneWhy 的測試仍過。
