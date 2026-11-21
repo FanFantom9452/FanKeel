@@ -4,9 +4,10 @@
 // 存檔前若檔被另一個在跑的 session 宣告，先問（#f-warn）。存檔帶 station-data 的 nonce。樣式在 Files.css 的 fv-*（由 Files.tsx 載入）。
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Copy, Download, Lock, PencilLine, X } from 'lucide-react';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, keymap, lineNumbers } from '@codemirror/view';
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { markdown } from '@codemirror/lang-markdown';
@@ -51,10 +52,36 @@ export const sizeText = (b: number): string => (b >= 1048576 ? (b / 1048576).toF
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
 // CodeMirror 的 base theme 只有淺色（行號欄 #f5f5f5、游標黑）：深色頁上是一條白欄。改吃頁面的 token，深淺都跟著 html.dark。
+// 行號字用 --sd-muted-ink：淺色頁的 --muted-foreground 在白底不到 4.5:1；深色頁它就是 --muted-foreground。
 const pageTheme = EditorView.theme({
-  '.cm-gutters': { backgroundColor: 'var(--card)', color: 'var(--muted-foreground)', borderColor: 'var(--border)' },
+  '.cm-gutters': { backgroundColor: 'var(--card)', color: 'var(--sd-muted-ink)', borderColor: 'var(--border)' },
   '.cm-content': { caretColor: 'var(--foreground)' },
 });
+
+// 語法色兩套（mockup .fankeel/build/task-20261120T223132/mockup-syntax.html 的 opt-a，使用者選的）：
+// 淺色取頁面色相的深一階，深色照 oneDark 的分工、頁面的色相；變數、屬性、運算子沿用一般字色。每種字在底色與改的行上都 ≥4.5:1（FileViewer.test.tsx 量）。
+export type Palette = { keyword: string; name: string; string: string; literal: string; comment: string };
+export const SYNTAX: Record<'light' | 'dark', Palette> = {
+  light: { keyword: 'oklch(0.47 0.17 305)', name: 'oklch(0.47 0.15 255)', string: 'oklch(0.47 0.12 155)', literal: 'oklch(0.49 0.12 60)', comment: 'var(--sd-muted-ink)' },
+  dark: { keyword: 'oklch(0.76 0.13 310)', name: 'oklch(0.76 0.11 250)', string: 'oklch(0.79 0.11 145)', literal: 'oklch(0.82 0.1 75)', comment: 'var(--muted-foreground)' },
+};
+const styleOf = (p: Palette) => HighlightStyle.define([
+  { tag: t.keyword, color: p.keyword },
+  { tag: [t.definition(t.variableName), t.function(t.variableName)], color: p.name },
+  { tag: [t.string, t.special(t.string), t.regexp], color: p.string },
+  { tag: [t.number, t.bool, t.null, t.atom], color: p.literal },
+  { tag: t.comment, color: p.comment, fontStyle: 'italic' },
+  // markdown：只用字形，不另配顏色。
+  { tag: t.heading, fontWeight: 'bold' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, textDecoration: 'underline' },
+]);
+export const lightSyntax = styleOf(SYNTAX.light);
+export const darkSyntax = styleOf(SYNTAX.dark);
+export const syntaxFor = (dark: boolean): Extension => syntaxHighlighting(dark ? darkSyntax : lightSyntax);
+const pageDark = () => document.documentElement.classList.contains('dark');
 
 /** CodeMirror 6：語法依副檔名；diff 的 marks 給行號與每行底色。 */
 export const cmEditor: MakeEditor = async (o) => {
@@ -62,13 +89,15 @@ export const cmEditor: MakeEditor = async (o) => {
   const syntax = /^(js|mjs|cjs|jsx|ts|tsx)$/.test(ext) ? javascript({ typescript: ext.startsWith('ts'), jsx: ext.endsWith('x') })
     : ext === 'md' ? markdown() : ext === 'json' ? json() : ext === 'css' ? css() : [];
   const marks = o.marks;
+  // 頁面切深淺（App.tsx 的 theme、手機的切換鈕）只改 html 的 class：看著它換語法色那一套。
+  const hl = new Compartment();
   const view = new EditorView({
     parent: o.parent,
     state: EditorState.create({
       doc: o.doc,
       extensions: [
         pageTheme, lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        hl.of(syntaxFor(pageDark())),
         syntax, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
         // 不設時 CodeMirror 存回一律用 \n：沒改的 CRLF 檔存檔也會整檔換行改掉。
         EditorState.lineSeparator.of(o.doc.includes('\r\n') ? '\r\n' : '\n'),
@@ -82,8 +111,10 @@ export const cmEditor: MakeEditor = async (o) => {
     const pos = view.state.doc.line(Math.min(Math.max(o.line, 1), view.state.doc.lines)).from;
     view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
   }
+  const watch = new MutationObserver(() => view.dispatch({ effects: hl.reconfigure(syntaxFor(pageDark())) }));
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   // doc.toString() 永遠用 \n 接行；sliceDoc() 才照 lineSeparator。
-  return { text: () => view.state.sliceDoc(), destroy: () => view.destroy() };
+  return { text: () => view.state.sliceDoc(), destroy: () => { watch.disconnect(); view.destroy(); } };
 };
 
 // changed：這個檔在不在 scope 的改動清單裡；呼叫端不知道就不給，diff 沒有段落時才不會說錯有沒有改。

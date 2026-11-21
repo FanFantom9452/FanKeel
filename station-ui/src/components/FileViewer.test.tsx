@@ -1,8 +1,11 @@
 // station-ui/src/components/FileViewer.test.tsx — 檔案內容欄（spec §4；mockup .fankeel/build/2026-11-19-station-desktop/mockup.html 的 #f-content、#f-diff、#f-edit、#f-warn、#f-saved、#f-big）。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { tags as t } from '@lezer/highlight';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as files from '@/lib/files';
-import { FileViewer, changedLines, diffDoc, sizeText, type MakeEditor } from './FileViewer';
+import { FileViewer, SYNTAX, changedLines, darkSyntax, diffDoc, lightSyntax, sizeText, type MakeEditor } from './FileViewer';
 
 vi.mock('@/lib/files', () => ({
   fetchRead: vi.fn(), fetchDiff: vi.fn(), writeFile: vi.fn(),
@@ -26,6 +29,36 @@ async function editing(c: HTMLElement) {
   fireEvent.click(c.querySelector('[data-action="edit"]')!);
   await waitFor(() => expect(area(c).readOnly).toBe(false));
 }
+// 對比：oklch → sRGB（CSS Color 4 的 OKLab 矩陣，超出色域就夾住），WCAG 2 相對亮度。
+// color-mix(in oklab, X 16%, transparent) 疊在底上，等於在 sRGB 裡 16% 的 X 蓋在底上。
+function rgbOf(s: string): number[] {
+  const m = s.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/);
+  if (!m) throw new Error('not an oklch() colour: ' + s);
+  const [L, C, H] = m.slice(1).map(Number);
+  const a = C * Math.cos((H * Math.PI) / 180), b = C * Math.sin((H * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, ss = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * ss, -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * ss, -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * ss];
+  return lin.map((v) => { const c = Math.min(1, Math.max(0, v)); return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055; });
+}
+const lum = (c: number[]) => { const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (x: number[], y: number[]) => { const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p); return (hi + 0.05) / (lo + 0.05); };
+const over = (fg: number[], a: number, bg: number[]) => fg.map((v, i) => a * v + (1 - a) * bg[i]);
+const cssFile = (f: string) => readFileSync(resolve(__dirname, f), 'utf8');
+// index.css 的 :root（淺）或 .dark（深）色票；var(--x) 往下解一層。
+function tokensOf(sel: ':root' | '.dark'): (name: string) => string {
+  const css = cssFile('../index.css'), at = css.indexOf('\n' + sel + ' {'), body = css.slice(at, css.indexOf('}', at));
+  const get = (n: string): string => {
+    const v = body.match(new RegExp('--' + n + ':\\s*([^;]+);'))?.[1].trim();
+    if (!v) throw new Error(sel + ' has no --' + n);
+    return v.startsWith('var(--') ? get(v.slice(6, -1)) : v;
+  };
+  return (v) => (v.startsWith('var(--') ? get(v.slice(6, -1)) : get(v));
+}
+const darkInk = () => cssFile('Files.css').match(/\.dark \.fv-code \.cm-content \{ color: (oklch\([^)]+\)); \}/)?.[1] ?? 'missing';
+const realEditor = () => {
+  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+};
 
 afterEach(() => vi.clearAllMocks());
 
@@ -269,9 +302,44 @@ describe('FileViewer', () => {
       + [...(document.adoptedStyleSheets ?? [])].flatMap((s) => [...s.cssRules].map((r) => r.cssText)).join('\n');
     const rule = (sel: string) => css.match(new RegExp('\\s' + sel.replace('.', '\\.') + '\\s*\\{[^}]*var\\(--[^}]*\\}'))?.[0] ?? '';
     expect(rule('.cm-gutters')).toMatch(/background-color:\s*var\(--card\)/);
-    expect(rule('.cm-gutters')).toMatch(/color:\s*var\(--muted-foreground\)/);
+    expect(rule('.cm-gutters')).toMatch(/[^-]color:\s*var\(--sd-muted-ink\)/);
     expect(rule('.cm-gutters')).toMatch(/border-color:\s*var\(--border\)/);
     expect(rule('.cm-content')).toMatch(/caret-color:\s*var\(--foreground\)/);
+  });
+});
+
+describe('syntax colours (station-ui-17, mockup-syntax.html opt-a)', () => {
+  it.each([['light', ':root'], ['dark', '.dark']] as const)('every %s syntax colour, the text and the line numbers reach 4.5:1 on the page', (theme, sel) => {
+    const tok = tokensOf(sel), bg = rgbOf(tok('background')), card = rgbOf(tok('card'));
+    const text = theme === 'dark' ? darkInk() : tok('foreground');
+    for (const [name, v] of [...Object.entries(SYNTAX[theme]), ['text', text]]) {
+      expect(ratio(rgbOf(v.startsWith('var(') ? tok(v) : v), bg), theme + ' ' + name).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(ratio(rgbOf(tok('sd-muted-ink')), card), theme + ' gutter').toBeGreaterThanOrEqual(4.5);
+  });
+  it('the two styles carry the mockup colours and FileViewer no longer uses defaultHighlightStyle', () => {
+    expect(lightSyntax.module!.getRules()).toContain('oklch(0.47 0.17 305)');
+    expect(darkSyntax.module!.getRules()).toContain('oklch(0.76 0.13 310)');
+    expect(darkSyntax.module!.getRules()).toContain('italic');
+    expect(cssFile('FileViewer.tsx')).not.toMatch(/defaultHighlightStyle/);
+    expect(darkInk()).toBe('oklch(0.93 0 0)');
+  });
+  it('the real editor colours code with the dark style under html.dark and switches when the page theme flips', async () => {
+    realEditor();
+    const root = document.documentElement;
+    root.classList.add('dark');
+    try {
+      read({ text: 'const x = 1;' });
+      const { container } = render(<FileViewer project="pk" path="a.js" mode="content" readOnly />);
+      const kw = () => [...container.querySelectorAll('.cm-content span')].find((s) => s.textContent === 'const');
+      const dark = darkSyntax.style([t.definitionKeyword])!, light = lightSyntax.style([t.definitionKeyword])!;
+      expect(dark).not.toBe(light);
+      await waitFor(() => expect(kw()?.className).toBe(dark));
+      root.classList.remove('dark');
+      await waitFor(() => expect(kw()?.className).toBe(light));
+    } finally {
+      root.classList.remove('dark');
+    }
   });
 });
 describe('editor.js entry and fv styles', () => {
