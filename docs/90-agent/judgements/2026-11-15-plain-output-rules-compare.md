@@ -579,3 +579,11 @@ picked: 2026-11-19（task-20261118T155556 的 survey）
 - 做了什麼：第六節的 145 字草稿原文存進 `.fankeel/prose.md`（取代丙）。鍵 `prose.style=custom` 還沒設：交接後有 hook 擋 profile.json 的改動，要你自己跑 `node scripts/task.js profile set prose.style custom`；在那之前 `lib/prose.js` 仍用 writer 寫法。
 - 之後：再跑兩個任務後問一次要不要留。不留就 `task.js profile set prose.style writer`。
 
+## 試用後的去留
+
+decided: 2026-11-21（task-20261121T050038 的 survey）
+你選了 留著 custom。
+- 試用：`prose.style` 改成 custom 之後跑完三個任務（task-20261119T031644、task-20261119T094337、task-20261120T223132），比條目要的兩個多一個。
+- 你的回答記在 `docs/90-agent/records/task-20261121T050038/survey-answer.md`。
+- 做了什麼：`.fankeel/profile.json` 裡 `"prose.style": "custom"` 這一行提交進 git；同一個檔在工作樹上還有 `stage.agents` 等別的改動，不屬於這次，沒有一起提交。`.fankeel/prose.md` 仍是第六節的 145 字草稿。
+- 之後：想換回預設，跑 `node scripts/task.js profile set prose.style writer`。
