@@ -56,7 +56,7 @@ const costOf = (line) => {
 
 test('every point carries its own request\'s USD, and they add up to the main session\'s USD', () => {
     const d = read(LINES);
-    assert.equal(d.v, 12);
+    assert.equal(d.v, 13);
     const want = [LINES[1], LINES[2], LINES[6], LINES[7]].map(costOf);
     assert.equal(d.points.length, 4);
     d.points.forEach((p, i) => assert.ok(Math.abs(p.usd - want[i]) < 1e-12, 'point ' + p.n + ': ' + p.usd + ' vs ' + want[i]));
