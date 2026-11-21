@@ -55,7 +55,7 @@ export const QUESTIONS: Question[] = [
   { id: 'screen', b: 'verify', cond: 'front', title: '這個 repo 有畫面嗎？', why: '偵測到前端才問。mockup 固定用 opus 以上畫。', tip: 'design.mockup 已經是 {mockup}', opts: [
     O('false', '沒有／不用畫', 'design 站不畫頁面', '不畫', { 'design.mockup': 'false' }),
     O('opus', '有，每次先問我', '前端工作先問要不要畫 mockup', '先問再畫', { 'design.mockup': 'opus' }, { cost: true }),
-    O('auto', '有，直接畫', '不問就畫，畫完打開頁面', '直接畫', { 'design.mockup': 'auto' }, { cost: true })] },
+    O('auto', '有，直接畫', '照樣先問關卡 A，答完不再多問，畫完打開頁面', '直接畫', { 'design.mockup': 'auto' }, { cost: true })] },
   { id: 'phone', b: 'verify', cond: 'front', title: '這個專案要手機版面嗎？', why: '定 design 畫 mockup 時要不要加畫手機框、載入手機規則。不設時 design 第一次遇到前端工作會問一次，答案寫回這裡。', tip: 'design.phone 已經是 {phone}', opts: [
     O('ask', '還沒決定，到時再問', '不設；design 第一次遇到前端工作時問你', '未設', { 'design.phone': '' }),
     O('true', '要', 'mockup 加畫手機框，載入手機規則', null, { 'design.phone': 'true' }),

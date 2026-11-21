@@ -49,6 +49,12 @@ describe('profile-setup', () => {
     expect([applies(Q('push'), { main: 'pr' }, null), applies(Q('push'), { main: 'direct' }, null)]).toEqual([false, true]);
     expect([applies(Q('screen'), {}, null), applies(Q('screen'), {}, SUG)]).toEqual([false, true]);
   });
+  it('the screen question says auto still asks gate A, as lib/profile.js design.mockup does', () => {
+    const auto = Q('screen').opts.find((a) => a.o === 'auto')!;
+    expect(auto.e).toMatch(/關卡 A/);
+    expect(auto.e).not.toMatch(/不問就畫/);
+    expect(auto.w).toEqual({ 'design.mockup': 'auto' });
+  });
   it('changes lists only keys whose value moves, typed text and the commit format included', () => {
     const ans = startAnswers(null);
     expect(changes(P, 'F:\\p', ans, {}, null, false).map((c) => c.k)).toEqual(['worktree', 'land.push', 'stage.agents', 'dispatch.floor', 'judge.model', 'gate.station', 'gate.away']);
