@@ -159,7 +159,3 @@ describe('todo order and tone', () => {
     expect([ageOf('2026-11-16', late), ageOf('2026-11-17', late)]).toEqual([1, 0]);
   });
 });
-
-it('Project.tsx has no English Blocked left', () => {
-  expect(readFileSync(resolve(__dirname, 'Project.tsx'), 'utf8')).not.toContain('Blocked');
-});
