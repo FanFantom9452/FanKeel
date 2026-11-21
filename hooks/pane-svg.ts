@@ -860,19 +860,19 @@ export function footSvg(station: Seg | null, next: Seg | null, idle: string, col
 
 // What a pill says after its name: the agents running (a stalled one is not, AgentNode.stalled), the shells running,
 // the plan's steps done of all; nothing where the count is 0 or there is no plan. pane-32: a build of two or more
-// groups (input.groups) claims no plan, so the tasks pill reads input.total there, as the tab's total row does.
+// groups (input.groups) with a total claims no plan, so the tasks pill reads input.total there, as the tab's total row does.
 export function tabCounts(input: StatusInput): Partial<Record<Tab, string>> {
   const all = (list: AgentNode[]): AgentNode[] => list.flatMap((a) => [a, ...all(a.kids)])
   const run = all(input.agents ?? []).filter((a) => !a.group && a.end === null && !a.stalled).length
   const shells = (input.shells ?? []).filter((s) => s.end === null).length
   const plan = input.plan
-  const many = (input.groups ?? []).length >= 2
   const total = input.total ?? null
+  const many = (input.groups ?? []).length >= 2 && !!total
   const out: Partial<Record<Tab, string>> = {}
   if (run) out.agents = String(run)
   if (shells) out.shell = String(shells)
   if (many) {
-    if (total && total.total) out.tasks = `${total.done}/${total.total}`
+    if (total!.total) out.tasks = `${total.done}/${total.total}`
   } else if (plan && plan.tasks.length) out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
   return out
 }

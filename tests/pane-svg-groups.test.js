@@ -33,5 +33,6 @@ test('tabCounts: one group, or groups with no total or a total of 0, keep to the
     assert.deepEqual(tabCounts(Object.assign({}, base, { plan: planOf(4, 2), groups: [group('a', 1, 3)], total: totalOf(1, 3) })), { tasks: '2/4' });
     assert.deepEqual(tabCounts(Object.assign({}, base, { plan: null, groups: GROUPS, total: null })), {});
     assert.deepEqual(tabCounts(Object.assign({}, base, { plan: null, groups: GROUPS, total: totalOf(0, 0) })), {});
+    assert.deepEqual(tabCounts(Object.assign({}, base, { plan: planOf(4, 2), groups: GROUPS, total: null })), { tasks: '2/4' });
     assert.deepEqual(tabCounts(Object.assign({}, base, { plan: planOf(4, 2), groups: null, total: null })), { tasks: '2/4' });
 });
