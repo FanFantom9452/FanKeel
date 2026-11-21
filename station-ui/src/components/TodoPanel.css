@@ -1,0 +1,28 @@
+/* station-ui/src/components/TodoPanel.css — 工作頁 TODO 欄打開的 TODO 面板（TodoPanel.tsx，mockup-F6.html ?view=todo）：
+   從 Projects.css 搬來面板畫得到的 .pp-*（todo station-ui-19：專案頁拿掉後那份檔沒人 import）；顏色只用 index.css 的 token，間距 4/8/16/24/32。 */
+.pp-code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.pp-gap dt, .pp-file dt { color: var(--muted-foreground); }
+.pp-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.pp-link svg, .pp-todo-due svg { inline-size: 14px; block-size: 14px; flex-shrink: 0; }
+.pp-todo-due { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--sd-muted-ink); } .pp-todo-due.is-due { color: var(--foreground); font-weight: 600; }
+.pp-code, .pp-state { background: var(--muted); padding-inline: 4px; } .pp-state, .pp-gap-risk dd { font-weight: 600; }
+.pp-panel { max-block-size: calc(100dvh - 20rem); overflow-y: auto; overscroll-behavior: contain; min-inline-size: 0; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; }
+.pp-panel-in { display: flex; flex-direction: column; gap: 24px; padding: 24px 24px 0; } .pp-panel-head, .pp-body { display: flex; flex-direction: column; gap: 8px; }
+.pp-panel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; }
+.pp-panel-nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pp-panel-pos { margin-inline-end: 8px; white-space: nowrap; }
+.pp-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
+.pp-panel-title { flex: 1 1 20rem; min-inline-size: 0; margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; max-inline-size: 60ch; }
+.pp-panel-title:focus { outline: none; } .pp-panel-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.pp-copy { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.pp-copy-said { font-size: 12px; max-inline-size: 20rem; text-align: end; overflow-wrap: anywhere; } .pp-copy-said:empty { display: none; }
+.pp-cond { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.pp-gap { margin: 0; border-block: 1px solid var(--border); } .pp-gap > div + div { border-block-start: 1px solid var(--border); }
+.pp-gap > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 16px; padding-block: 8px; } .pp-gap dt { font-size: 12px; }
+.pp-gap dd, .pp-desc, .pp-body-text p { margin: 0; line-height: 1.7; max-inline-size: 65ch; overflow-wrap: anywhere; }
+.pp-body-text { display: flex; flex-direction: column; gap: 16px; } .pp-panel-foot { padding-block: 16px 24px; border-block-start: 1px solid var(--border); }
+.pp-file { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; } .pp-file > div { display: flex; gap: 8px; min-inline-size: 0; }
+.pp-file dt { inline-size: 2.5rem; flex-shrink: 0; } .pp-file dd { margin: 0; min-inline-size: 0; }
+/* station-ui-8: Button size="sm" is h-8 (ui/button.tsx:26) — 上一條／下一條／關閉面板. Unlayered, this beats the Tailwind utility; on the old 專案 page .pj-page gave them the same. */
+.pp-panel-nav [data-slot="button"] { min-block-size: 44px; min-inline-size: 44px; }
+/* render shoots with a fine pointer, so the rules above give 44px to every pointer; this coarse rule stays for the align-items it adds. */
+@media (pointer: coarse) { .pp-link { min-block-size: 44px; align-items: center; } }

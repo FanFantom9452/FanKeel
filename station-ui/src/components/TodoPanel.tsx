@@ -1,9 +1,9 @@
-// station-ui/src/components/TodoPanel.tsx — F6 的 TODO 面板（mockup-F6.html ?view=todo，data-block todo-panel）：專案頁開一條 TODO 時
-// 取代右欄，畫該條全文、上一條／下一條、關閉與「複製標題與 id」。只吃 props，不自己讀資料；檔案路徑是 folder + '/' + id + '.md'。
+// station-ui/src/components/TodoPanel.tsx — F6 的 TODO 面板（mockup-F6.html ?view=todo，data-block todo-panel）：工作頁 TODO 欄開一條時取代右欄，畫該條全文、上一條／下一條、關閉與「複製標題與 id」；只吃 props，不自己讀資料，檔案路徑是 folder + '/' + id + '.md'，樣式在 TodoPanel.css。
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, Copy, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { dayOf } from '@/lib/model.js';
+import './TodoPanel.css';
 
 /** lib/station.js todoOf 的一條 open entry。 */
 export type TodoEntry = {
