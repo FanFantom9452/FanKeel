@@ -14,7 +14,8 @@ excludes what is per-machine or regenerated, `sessions/` and `map.md` and
 `station/`, and this is the one it deliberately leaves in. One
 per repository, found from the task's `project` and the files it has claimed; see
 [registry.md](registry.md#the-registry-field-by-field).
-Each bucket is a path and a **role**,
+Each bucket is a path — a directory, or one file such as a tool's own
+`PRODUCT.md` at the root — and a **role**,
 and the role says how long a document is meant to stay true:
 
 | Role | | Allowed to be out of date |
@@ -218,7 +219,7 @@ report where a real parser would cost a dependency this plugin does not have.
 在一行的兩個引用等於兩個都沒有引文，而被硬換行拆開的引文等於沒寫。
 
 - `lib/tracked.js:31` 是 `const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];`
-- `lib/docs.js:259` 是 `const listed = require('./tracked.js').trackedFiles(root);`
+- `lib/docs.js:261` 是 `const listed = require('./tracked.js').trackedFiles(root);`
 - `lib/files.js:39` 是 `const got = trackedFiles(dir);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
