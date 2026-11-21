@@ -1,8 +1,8 @@
 // station-ui/src/components/MobileSession.tsx — /m 的 session 頁（mockup.html screen-session）：頂部返回、任務、route 點點；中間對話
-// （/station/phone.json 每 2 秒）；gate 開著時釘在底部（screen-session-gate）；底下一排圖示：接上遠端、改過的檔（角上檔數）、停止（按兩次）；說一句話用 MobileMedia 的 Composer（含麥克風）。
+// （/station/phone.json 每 2 秒）；gate 開著時釘在底部（screen-session-gate）；底下一排圖示：接上遠端（接上後多一顆交還電腦）、改過的檔（角上檔數）、停止（按兩次）；說一句話用 MobileMedia 的 Composer（含麥克風）。
 // 「改過的檔」整頁換成 MobileFiles。不 import Mobile.tsx：它 import 這裡。
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, CirclePause, CircleStop, Files, Moon, Play, Smartphone, Wrench } from 'lucide-react';
+import { ChevronLeft, CirclePause, CircleStop, Files, Laptop, Moon, Play, Smartphone, Wrench } from 'lucide-react';
 import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
 import type { Changed } from '@/components/MobileFiles';
@@ -272,6 +272,12 @@ function SessionPage({ id, machine, data, back }: Props) {
     const r = await postForm(base + '/phone/attach', { root, id, ...nonce });
     if (r.ok) phone.retry(); else setSaid(sayWhy(r.status, r.why));
   };
+  /** 交還電腦（station-113）：POST /phone/detach，別台電腦的經 base 轉過去；收下就馬上再讀 phone.json，attached 變回 false。 */
+  const detach = async () => {
+    setSaid(null);
+    const r = await postForm(base + '/phone/detach', { root, id, ...nonce });
+    if (r.ok) phone.retry(); else setSaid(sayWhy(r.status, r.why));
+  };
   const stop = async () => {
     if (!armed) return setArmed(true);
     setArmed(false);
@@ -352,6 +358,8 @@ function SessionPage({ id, machine, data, back }: Props) {
         <div className="flex items-center gap-2 px-2 pt-2">
           {/* Attached is aria-disabled, not disabled: it stays in the tab order, so its state is read and its focus ring drawn. */}
           <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v} aria-disabled={v?.attached || undefined} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
+          {/* Only while attached: the remote button above is aria-disabled then, and this is the way back to the computer. */}
+          {v?.attached && <Button variant="outline" className="m-icon-btn" data-action="detach" aria-label="交還電腦：改回由電腦接手這個 session" title="交還電腦" onClick={() => void detach()}><Laptop aria-hidden="true" /></Button>}
           {/* Stop and the changed-files tree go to the session's own computer: another one's through /station/peer/<machine>/ (lib/peers.js FORWARD). */}
           <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
             <Files aria-hidden="true" />{count !== null && <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] text-primary-foreground tabular-nums" aria-hidden="true">{count}</span>}

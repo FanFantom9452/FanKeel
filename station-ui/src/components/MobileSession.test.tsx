@@ -763,3 +763,55 @@ describe('MobileSession on another computer', () => {
     expect(document.querySelector('[data-block="m-files"]')!.getAttribute('data-project')).toBe(ROOT);
   });
 });
+
+// station-113: once the phone has attached, 交還電腦 hands the session back through POST /phone/detach (scripts/station.js).
+describe('MobileSession 交還電腦', () => {
+  const BACK = /交還電腦/;
+  const done = () => new Response('detached\n', { status: 200 });
+
+  it('an attached session shows 交還電腦 as a 44px icon button; a press posts /phone/detach with root, id and the nonce, then reads phone.json again', async () => {
+    let cur = view({ attached: true });
+    const hits = stub({ '/station/phone.json': () => json(cur)(), '/phone/detach': done });
+    mount();
+    const b = await screen.findByRole('button', { name: BACK });
+    expect([b.getAttribute('title'), b.getAttribute('data-action')]).toEqual(['交還電腦', 'detach']);
+    expect(b.className.split(' ')).toContain('m-icon-btn');
+    expect(b.parentElement!.className.split(' ')).toContain('gap-2');
+    cur = view();
+    fireEvent.click(b);
+    await waitFor(() => expect(hits.some((h) => h.url === '/phone/detach')).toBe(true));
+    const f = bodyOf(hits, '/phone/detach');
+    expect([f.get('root'), f.get('id'), f.get('nonce')]).toEqual([ROOT, 's1', 'n1']);
+    expect(await screen.findByRole('button', { name: '接上遠端：下一回合結束時改由手機接手' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: BACK })).toBeNull();
+    expect(phoneHits(hits)).toBe(2);
+  });
+
+  it('a session the phone has not attached draws no 交還電腦', async () => {
+    stub({ '/station/phone.json': json(view()) });
+    mount();
+    await screen.findByText('兩處一起改。');
+    expect(screen.queryByRole('button', { name: BACK })).toBeNull();
+    expect(document.querySelector('[data-action="detach"]')).toBeNull();
+  });
+
+  it('a refused 交還電腦 says why under the bar, in Chinese', async () => {
+    stub({ '/station/phone.json': json(view({ attached: true })), '/phone/detach': () => new Response('no such session on this station', { status: 404 }) });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: BACK }));
+    const a = await screen.findByRole('alert');
+    expect(a.textContent).toContain('測站沒收下（404）');
+    expect(document.querySelector('[data-block="m-session-bar"]')!.contains(a)).toBe(true);
+  });
+
+  it('on another computer 交還電腦 posts that computer\'s /phone/detach without this station\'s nonce', async () => {
+    const P = '/station/peer/lab-pc';
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9', attached: true })), [P + '/phone/detach']: done });
+    render(<MobileSession id="s9" machine="lab-pc" data={DATA} back={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: BACK }));
+    await waitFor(() => expect(hits.some((h) => h.url === P + '/phone/detach')).toBe(true));
+    const f = bodyOf(hits, P + '/phone/detach');
+    expect([f.get('id'), f.get('nonce')]).toEqual(['s9', null]);
+    expect(hits.some((h) => h.url === '/phone/detach')).toBe(false);
+  });
+});
