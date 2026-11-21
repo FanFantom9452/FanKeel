@@ -230,7 +230,7 @@ function serve(dir, port, live, upstream) {
                 here = null;
             }
             const editing = rows.filter((r) => r.status === 'taken' && (!here || !r.page || pageKey(r.page) === here))
-                .map((r) => Object.assign({ id: r.id, block: r.block, round: rows.filter((x) => x.block === r.block && x.id <= r.id).length }, r.blocks ? { blocks: r.blocks } : {}));
+                .map((r) => Object.assign({ id: r.id, block: r.block, round: rows.filter((x) => x.block === r.block && parseInt(x.id.slice(2), 10) <= parseInt(r.id.slice(2), 10)).length }, r.blocks ? { blocks: r.blocks } : {}));
             return send(res, 200, TYPES['.json'], JSON.stringify({ pending, editing }));
         }
         const diff = /^\/__live\/diff\/(r-\d+)$/.exec(pathname);
@@ -302,7 +302,17 @@ function serve(dir, port, live, upstream) {
                 for (const it of items) for (const b of it.blocks || [it.block]) if (b && !union.includes(b)) union.push(b);
                 const first = items[0];
                 const note = items.length > 1 ? items.map((it, i) => (i + 1) + '. ' + it.note).join('\n') : first.note;
-                const id = 'r-' + String(requests().length + 1).padStart(4, '0');
+                // One past the highest number seen in the queue or among the
+                // files kept in STATE, so a deleted queue never reuses a
+                // number whose snapshot is still on disk.
+                let top = 0;
+                let kept = [];
+                try { kept = fs.readdirSync(STATE); } catch (e) { kept = []; }
+                for (const n of [...requests().map((r) => r.id), ...kept]) {
+                    const m = /^r-(\d+)(\.|$)/.exec(n);
+                    if (m) top = Math.max(top, parseInt(m[1], 10));
+                }
+                const id = 'r-' + String(top + 1).padStart(4, '0');
                 append(Object.assign({ id, status: 'queued', page: upstream ? page : relPath(root, file), file, block: first.block, selector: first.selector, classes: first.classes, text: first.text, note, ...(first.opener ? { opener: first.opener } : {}) }, union.length > 1 || (union.length === 1 && union[0] !== first.block) ? { blocks: union } : {}, many ? { items } : {}));
                 send(res, 200, TYPES['.json'], JSON.stringify({ id }));
                 return broadcast({ type: 'queued', id, block: first.block, selector: first.selector });
