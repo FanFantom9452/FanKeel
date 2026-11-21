@@ -1,5 +1,5 @@
 'use strict';
-// station-55, station-97 after the station-react cutover: diskFingerprint watches station v2's three
+// station-55, station-97 after the station-react cutover: diskFingerprint watches station v2's six
 // built files (lib/station.js modulesOf, names under assets/station/), lib/station.js and the version.
 // Edits go to a copy, never to this checkout.
 const test = require('node:test');
@@ -11,7 +11,7 @@ const station = require('../lib/station.js');
 const tmp = require('./tmp.js');
 
 const PLUGIN = path.join(__dirname, '..');
-const V2 = ['index.html', 'app.js', 'app.css'];
+const V2 = ['index.html', 'app.js', 'app.css', 'editor.js', 'review.js', 'review.css'];
 
 function copy() {
     const dir = tmp('fankeel-fingerprint-');
@@ -22,7 +22,7 @@ function copy() {
     return dir;
 }
 
-test('modulesOf names the three v2 files under assets/station/, whatever it is handed', () => {
+test('modulesOf names the six v2 files under assets/station/, whatever it is handed', () => {
     const want = V2.map((n) => '../station-v2/' + n);
     assert.deepEqual(station.modulesOf(''), want);
     assert.deepEqual(station.modulesOf('<script src="station/x.js"></script>'), want);
