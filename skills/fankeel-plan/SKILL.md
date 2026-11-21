@@ -85,7 +85,8 @@ spec's numbered sections; the number of groups has no cap.
 `node <plugin>/scripts/ledger.js --plan <index> lint` checks the written
 group plans: `group <g>: <n> tasks > 3`;
 `group <g>: est. <n> lines > 800` (the row's number or fence lines, the larger); `<path>: owned by <g1> and <g2>`;
-`group <g>: <name> from group <g2> is not in 共用介面`.
+`group <g>: <name> from group <g2> is not in 共用介面`;
+`group <g>: Task <n> runs <command> — <why>; add **Blocked:** <kind> — …` (`## Commands a hook stops`).
 
 **Each group has its own writer.** The session holding the plan stage writes
 the index — `## 共用介面` first, every cell filled: a signature, a file
@@ -345,6 +346,28 @@ recorded once in the ledger: step 5 of the fankeel-build skill has it, with what
 it costs and how to buy half of it back. Nothing else settles the line that way:
 not a host, and not a tool's gate read as an instruction — the Agent tool has no
 gate, and the one on the Workflow tool is the Workflow tool's own.
+
+## Commands a hook stops
+
+A step whose command fence (`sh`, `bash`, `shell`, `console`, `powershell`,
+`pwsh` or none) runs something a hook stops during build — `git push`,
+`git merge`, `git stash`, a delete (`rm`, `git checkout -- <path>`,
+`git clean`), launching a program, or `station.js` — carries one line per
+kind saying how it gets run anyway:
+
+```markdown
+**Blocked:** stash — script `scripts/commit.js`
+**Blocked:** station — role fankeel-verifier
+**Blocked:** delete — land
+```
+
+`script` names a script the hook lets through, `role` an agent type allowed
+to run it, `land` the 收工清單 that runs it at land. `BLOCKED`
+(`lib/planindex.js`) holds the kinds; `ledger.js --plan <index> lint` lists
+each kind a task runs with no such line. A `**Dispatch:** user` task needs
+none: the user is there to answer the prompt. build-21: in
+task-20261119T031644 the controller's `git stash`, a reviewer's scratch write
+and a render reviewer's station start each cost a round.
 
 ## Steps are two to five minutes
 
