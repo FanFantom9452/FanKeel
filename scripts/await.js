@@ -233,22 +233,29 @@ function writeFailure(state, o) {
 // on that very call is the one hanging; a queued entry was denied, not asked.
 const HUNG_MIN_MS = 60 * 1000;
 const TAIL_BYTES = 65536;
+const TAIL_MAX_BYTES = 8 * 1024 * 1024;
 
+// Reads progressively larger tails until the last line is whole (a newline
+// precedes it), so one huge tool_use row (a long Write) is still parsed.
 function lastRow(file) {
-    let text = '';
+    let buf;
     try {
         const fd = fs.openSync(file, 'r');
         try {
             const size = fs.fstatSync(fd).size;
-            const len = Math.min(size, TAIL_BYTES);
-            const buf = Buffer.alloc(len);
-            fs.readSync(fd, buf, 0, len, size - len);
-            text = buf.toString('utf8');
+            let len = Math.min(size, TAIL_BYTES);
+            for (;;) {
+                buf = Buffer.alloc(len);
+                fs.readSync(fd, buf, 0, len, size - len);
+                const body = buf.toString('latin1').replace(/\s+$/, '');
+                if (len >= size || len >= TAIL_MAX_BYTES || body.includes('\n')) break;
+                len = Math.min(size, len * 4, TAIL_MAX_BYTES);
+            }
         } finally {
             fs.closeSync(fd);
         }
     } catch (e) { return null; }
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    const lines = buf.toString('utf8').split(/\r?\n/).filter((l) => l.trim());
     try { return JSON.parse(lines[lines.length - 1]); } catch (e) { return null; }
 }
 

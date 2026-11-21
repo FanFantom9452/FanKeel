@@ -46,6 +46,8 @@ test('two plans\' group 1: each waiter reads its own report', async () => {
     at(path.join(f.task, 'build-g1-2026-11-21-patrol-b-guard.md'), 'b\n', f.now);
     const a = await awaitCli.main(['--session', SID, '--root', f.root, '--agent', 'ga', '--timeout', '5'], f.env);
     assert.match(a.text, /^group 1, agent ga: handoff \S*build-g1-2026-11-21-patrol-a-pane\.md — /);
+    const b = await awaitCli.main(['--session', SID, '--root', f.root, '--agent', 'gb', '--timeout', '5'], f.env);
+    assert.match(b.text, /^group 1, agent gb: handoff \S*build-g1-2026-11-21-patrol-b-guard\.md — /);
 });
 
 test('a waiter whose plan has no report yet times out on its own file, not the other plan\'s', async () => {

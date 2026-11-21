@@ -46,3 +46,11 @@ test('an answered call, a queued deny, or an ask under a minute old names nobody
 test('with nothing asked the timeout line is the one it always was', () => {
     assert.equal(lineFor('timeout', fixture(undefined, ask(CMD))), 'timeout — nothing moved in 30 minutes: run await again.');
 });
+
+test('a last row larger than the 64 KB tail (a long Write) still names the hung child', () => {
+    const big = line({ type: 'assistant', message: { role: 'assistant', content: [
+        { type: 'tool_use', id: 'tu1', name: 'Write', input: { file_path: 'x', content: 'y'.repeat(200000) } },
+        { type: 'tool_use', id: 'tu2', name: 'Bash', input: { command: CMD } },
+    ] } });
+    assert.deepEqual(hungAsks(fixture(asked(42), big)).map((h) => [h.agentId, h.minutes]), [['c7', 42]]);
+});
