@@ -19,7 +19,7 @@ vi.mock('@/components/MobileMedia', async () => {
 });
 vi.mock('@/components/MobileFiles', () => ({
   useChanged: () => ({ files: [{ path: 'lib/a.js' }, { path: 'lib/b.js' }], error: false, retry: () => {} }),
-  MobileFiles: (p: { project: string; onBack(): void }) => <section data-block="m-files" data-project={p.project}><button type="button" onClick={p.onBack}>回 session</button></section>,
+  MobileFiles: (p: { project: string; changed: { error: boolean }; onBack(): void }) => <section data-block="m-files" data-project={p.project} data-error={String(p.changed.error)}><button type="button" onClick={p.onBack}>回 session</button></section>,
 }));
 
 const T0 = Date.now();
@@ -79,6 +79,16 @@ describe('MobileSession', () => {
     expect(document.querySelector('[data-block="m-files"]')!.getAttribute('data-project')).toBe(ROOT);
     fireEvent.click(screen.getByRole('button', { name: '回 session' }));
     expect(screen.getByRole('log')).toBeTruthy();
+  });
+
+  it('a local stop with no nonce in the station data omits the nonce field', async () => {
+    const hits = stub({ '/station/phone.json': json(view()), '/station/stop': json({ ok: true }) });
+    render(<MobileSession id="s1" data={{ ...DATA, nonce: undefined } as unknown as StationData} back={() => {}} />);
+    await screen.findByText('兩處一起改。');
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    fireEvent.click(screen.getByRole('button', { name: ARMED }));
+    await waitFor(() => expect(hits.some((h) => h.url === '/station/stop')).toBe(true));
+    expect(bodyOf(hits, '/station/stop').has('nonce')).toBe(false);
   });
 
   it('停止 needs a second press, then posts the session and the nonce', async () => {
@@ -761,6 +771,32 @@ describe('MobileSession on another computer', () => {
     expect(hits.some((h) => h.url.startsWith('/station/files/'))).toBe(false);
     fireEvent.click(b);
     expect(document.querySelector('[data-block="m-files"]')!.getAttribute('data-project')).toBe(ROOT);
+  });
+
+  it('a peer files/tree read that fails hands the list the error state', async () => {
+    stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), [P + '/station/files/tree']: plain('cannot reach lab-pc', 502) });
+    peer();
+    const b = await screen.findByRole('button', { name: '改過的檔：— 個' });
+    fireEvent.click(b);
+    await waitFor(() => expect(document.querySelector('[data-block="m-files"]')!.getAttribute('data-error')).toBe('true'));
+  });
+
+  it('a peer phone.json with no root leaves 改過的檔 disabled and reads no tree', async () => {
+    const hits = stub({ [P + '/station/phone.json']: json(view({ id: 's9', root: undefined })) });
+    peer();
+    await screen.findByText('兩處一起改。');
+    expect((screen.getByRole('button', { name: '改過的檔：— 個' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(hits.some((h) => h.url.includes('/station/files/tree'))).toBe(false);
+  });
+
+  it.each([[502, 'lab-pc refused', '測站沒停下它（502）'], [409, 'that session is not running (ended)', '這個 session 已經沒在跑了']])('a peer stop answered %i shows its reason under the bar and keeps the session', async (status, why, said) => {
+    stub({ [P + '/station/phone.json']: json(view({ id: 's9' })), [P + '/station/stop']: plain(why, status) });
+    peer();
+    await screen.findByText('兩處一起改。');
+    fireEvent.click(screen.getByRole('button', { name: IDLE }));
+    fireEvent.click(screen.getByRole('button', { name: ARMED }));
+    expect((await screen.findByRole('alert')).textContent).toContain(said);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 
