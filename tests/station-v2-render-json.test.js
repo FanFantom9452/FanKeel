@@ -16,7 +16,6 @@ const DIR = path.join(__dirname, '..', 'assets', 'station-v2');
 const FOCUS = 'http://127.0.0.1:28890/';
 const LIVE = 'http://127.0.0.1:28888/';
 const GATE_ID = 'f0c05000-0000-4000-8000-000000000001';
-const FANKEEL = 'F:\\ymlab\\fankeel';
 const WORK_TABS = new Set(['diff', 'gate', 'dispatch', 'trail', 'chat']);
 const REVIEW_TABS = ['dashboard', 'explore', 'spend', 'weekly', 'health'];
 
@@ -31,7 +30,7 @@ const PAGES = [
     ['work-gate', FOCUS + '#/work/' + GATE_ID + '/gate', '[data-block="gate-page"]'],
     ['work-dispatch', FOCUS + '#/work/' + GATE_ID + '/dispatch', '[data-block="work-dispatch"]'],
     ['work-trail', FOCUS + '#/work/' + GATE_ID + '/trail', '[data-block="work-trail"]'],
-    ['files', LIVE + '#/files?' + new URLSearchParams({ project: FANKEEL, path: 'package.json', mode: 'content' }).toString(), '.cm-content .cm-line'],
+    ['files', LIVE + '#/files?' + new URLSearchParams({ path: 'package.json', mode: 'content' }).toString(), '.cm-content .cm-line'],
     ['review', LIVE + '#/review', '[data-block="review"] [data-block="rv-overview"]'],
     ...REVIEW_TABS.map((t) => ['review-' + t, LIVE + '#/review/' + t, '[data-block="review"] [data-block="rv-' + t + '"]']),
 ];
@@ -67,7 +66,7 @@ test('the work, files and review urls are the shapes hrefOf writes', () => {
         const f = p.url.match(/#\/files\?(.*)$/);
         if (f) {
             const q = new URLSearchParams(f[1]);
-            assert.ok(q.get('project') && q.get('path'), p.name + ' opens no file');
+            assert.ok(q.get('path'), p.name + ' opens no file');
             assert.ok(['content', 'diff', 'doc'].includes(q.get('mode')), p.name + ': mode ' + q.get('mode'));
         }
         const r = p.url.match(/#\/review\/([^/?]+)$/);
