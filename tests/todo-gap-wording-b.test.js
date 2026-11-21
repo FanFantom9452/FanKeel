@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').s
 
 for (const [rel, line] of [
   ['skills/fankeel/SKILL.md', 299],
-  ['skills/fankeel-build/SKILL.md', 663],
+  ['skills/fankeel-build/SKILL.md', 669],
   ['skills/fankeel-audit/SKILL.md', 217],
 ]) {
   test(rel + ':' + line + ' states 對象｜狀態 and the three-part description', () => {

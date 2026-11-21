@@ -1549,7 +1549,7 @@ test('the TODO head counts what lib/todo.js counts open in this repository, and 
     const open = all.filter((e) => e.state !== 'done').length;
     const dir = path.join(repo, 'docs', '90-agent', 'todo');
     const files = { [ROOT + '/.fankeel/docs.json']: fs.readFileSync(path.join(repo, '.fankeel', 'docs.json'), 'utf8') };
-    for (const name of fs.readdirSync(dir)) files[ROOT + '/docs/90-agent/todo/' + name] = fs.readFileSync(path.join(dir, name), 'utf8');
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isFile()) files[ROOT + '/docs/90-agent/todo/' + d.name] = fs.readFileSync(path.join(dir, d.name), 'utf8');
     const cfg = 'C:/cfg';
     const { $, log } = fake({ files: Object.assign(files, entryFile(Object.assign({}, live, { configDir: cfg })), { [cfg + '/fankeel/serve.json']: JSON.stringify({ url: STATION }) }) });
     await hooks['session.start']($, {}, async () => ({}));

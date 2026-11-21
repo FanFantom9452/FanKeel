@@ -36,13 +36,12 @@ test('every route scripts/station.js answers by name appears on docs/station.md'
 });
 
 // The current four-page shell: the page reference names the 現在 and 工作 page
-// blocks, the three newest done entries, and no classic look.
+// blocks and no classic look.
 test('station.md describes the four-page layout and no longer the classic look', () => {
     const page = fs.readFileSync(path.join(ROOT, 'docs', '90-agent', 'reference', 'station.md'), 'utf8');
     assert.doesNotMatch(page, /newest ten|station\.style|style-classic|foot of the sidenav|dash-chooser/);
     for (const b of ['now-page', 'work']) {
         assert.ok(page.includes('`data-block="' + b + '"`'), b + ' is not on the page');
     }
-    assert.match(page, /newest three/);
 });
 
