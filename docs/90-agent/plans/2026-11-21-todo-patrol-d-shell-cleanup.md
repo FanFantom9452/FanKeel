@@ -401,6 +401,7 @@ git commit -m "fix: 舊 quota 網址打開用量與額度，#/docs/prose 畫寫�
 - Produces: none
 
 **Dispatch:** implementer, sonnet, high — REACH 從包起來的舊頁換成真的註冊頁，紅的那一列要追進那一頁在假資料下怎麼畫，不是照抄就會綠。
+**Blocked:** delete — role fankeel-implementer（要刪的檔都列在 Delete:，交棒選項一併核准後照跑）
 
 1. 先確認沒有別人 import 要刪的檔（只該列出這幾個檔彼此與 `App.tsx`、`App.test.tsx`）：
 

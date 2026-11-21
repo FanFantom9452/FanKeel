@@ -294,6 +294,7 @@ station-ui-12 列的頁有兩列已被四頁外殼（4dcc379f1）拿掉：Projec
 - Produces: none
 
 **Dispatch:** in-session — 這個 task 要派 `fankeel:fankeel-render-reviewer` 並重啟 28888 的 station，派出去的 implementer 兩件都不能做。
+**Blocked:** station — script `scripts/station.js`（in-session 由握 build 的 session 自己重啟；跳出權限詢問就照問）
 
 1. 看要拍的四個 origin 有沒有在跑；沒在跑的照它印的 `start:` 在背景起來（28891：`node tests/fixtures/mobile-station.js --port 28891 --empty-ask --no-local`；28890：`node tests/fixtures/focus-station.js`）：
 

@@ -48,6 +48,7 @@ task: task-20261120T223132
 - Produces: `station-ui/src/components/TodoPanel.css`（`TodoPanel.tsx` import 它）
 
 **Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
+**Blocked:** delete — role fankeel-implementer（要刪的檔都列在 Delete:，交棒選項一併核准後照跑）
 
 1. 先確認兩份 CSS 已經沒有元件 import（D 的 Task 3 之後只該剩 `PageTaps.test.ts`）：
 

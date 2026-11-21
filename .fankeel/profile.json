@@ -23,5 +23,6 @@
   "worktree": "bounded",
   "commit.format": "^(chore|docs|feat|fix|merge|test)(\\([^)]+\\))?:",
   "sensitive.mode": "warn",
-  "init.skip": false
+  "init.skip": false,
+  "prose.style": "custom"
 }
