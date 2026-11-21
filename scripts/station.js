@@ -1525,6 +1525,7 @@ async function serve(opts) {
             return send(201, 'text/plain; charset=utf-8', 'answered ' + keys.length + ' question' + (keys.length === 1 ? '' : 's') + '\n');
         }
         if (req.method === 'POST' && url.pathname === '/prose') {
+            // Intentionally open to a paired phone: it writes .fankeel/prose.md, not a profile.json key, so PHONE_KEYS does not apply.
             // Writes .fankeel/prose.md; `prose.style custom` stays POST /profile's.
             const form = await formOf();
             if (!form) return;
