@@ -1,0 +1,6 @@
+- lib/docs.js roleOf（:214）與 bucketOf（:235）只比對 b.path + '/' 底下，p === b.path 直接跳過，單檔 bucket 永遠對不上（docs-22） — lib/docs.js:221 @ 379406f85 [survey]
+- station-ui/src/lib/review.ts:84 的註解仍寫「舊 Sessions 比較」，是 station-115 唯一剩下的一處 — station-ui/src/lib/review.ts:84 @ 379406f85 [survey]
+- Mobile.css:50 的 .m-away-sum 已有 overflow-wrap: anywhere；station-ui-10 只剩 305 與 412 寬的 render 審查 — station-ui/src/components/Mobile.css:50 @ 379406f85 [survey]
+- I 組死碼仍在：Mobile.tsx answersOf(:62)、codeIn(:236)、sayRefusal/stopWhy(:238)、stageMedians(:252)；spend.ts Top(:22)、typesOf(:166)、topOf(:171)、dailyOf(:216)；Projects.css、Sessions.css 仍在 components/ — station-ui/src/components/Mobile.tsx:62 @ 379406f85 [survey]
+- FileViewer.tsx:68 已用 HighlightStyle.define 依 Palette 做兩套語法色；k-syntax-colour 的 ledger 仍寫 nothing yet — station-ui/src/components/FileViewer.tsx:68 @ 379406f85 [survey]
+- ledger：d-shell-cleanup、i-dead-code、k-syntax-colour 都是 nothing yet；f-bundle-render 完成 1、2；n-close-out 完成 2、3；k-ready 與 l-bundle 完成 1、2 — docs/90-agent/plans/2026-11-21-todo-patrol-index.md:1 @ 379406f85 [survey]
