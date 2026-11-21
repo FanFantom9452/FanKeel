@@ -225,6 +225,64 @@ function writeFailure(state, o) {
     return file;
 }
 
+// away-13: the asks that held the 11-19 build for 3.25 hours came from
+// hooks/guard.js itself — its `delete` hard stop asked (intercepts
+// 2026-11-19T17:59:30Z, 20:01:21Z, 2026-11-20T03:34:24Z, decision `ask`),
+// and every such ask is in the record's `stopped` list (registry.setStopped)
+// until hooks/budget.js clears it on approval. A child whose transcript ends
+// on that very call is the one hanging; a queued entry was denied, not asked.
+const HUNG_MIN_MS = 60 * 1000;
+const TAIL_BYTES = 65536;
+
+function lastRow(file) {
+    let text = '';
+    try {
+        const fd = fs.openSync(file, 'r');
+        try {
+            const size = fs.fstatSync(fd).size;
+            const len = Math.min(size, TAIL_BYTES);
+            const buf = Buffer.alloc(len);
+            fs.readSync(fd, buf, 0, len, size - len);
+            text = buf.toString('utf8');
+        } finally {
+            fs.closeSync(fd);
+        }
+    } catch (e) { return null; }
+    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    try { return JSON.parse(lines[lines.length - 1]); } catch (e) { return null; }
+}
+
+function pendingCommands(row) {
+    const content = row && row.message && Array.isArray(row.message.content) ? row.message.content : [];
+    return content.filter((p) => p && p.type === 'tool_use' && p.input && typeof p.input.command === 'string').map((p) => p.input.command);
+}
+
+function hungAsks(o, now = Date.now()) {
+    if (!o || !o.root || !o.session || !o.dir) return [];
+    let data = null;
+    try { data = registry.readSession(o.root, o.session); } catch (e) { return []; }
+    const asked = registry.stoppedOf(data).filter((e) => e.queued !== true && Number.isFinite(e.at) && now - e.at >= HUNG_MIN_MS);
+    if (!asked.length) return [];
+    const sub = path.join(o.dir, 'subagents');
+    let names = [];
+    try { names = fs.readdirSync(sub).filter((n) => /^agent-.+\.jsonl$/.test(n)).sort(); } catch (e) { return []; }
+    const out = [];
+    for (const name of names) {
+        const cmds = pendingCommands(lastRow(path.join(sub, name)));
+        const hit = asked.find((e) => cmds.some((c) => c.slice(0, e.command.length) === e.command));
+        if (hit) out.push({ agentId: name.slice('agent-'.length, -'.jsonl'.length), command: hit.command, minutes: Math.round((now - hit.at) / 60000) });
+    }
+    return out;
+}
+
+function hungSaid(o) {
+    const list = hungAsks(o);
+    if (!list.length) return '';
+    return ' Hung: ' + list.map((h) => 'agent ' + h.agentId + '\'s tool call `' + h.command.split(/\r?\n/)[0].slice(0, 120)
+        + '` has waited ' + h.minutes + ' minutes at a permission ask').join('; ')
+        + ' — nobody is there to answer it: answer it if you are back, else stop that agent and redo its step another way.';
+}
+
 // The word first, so the controller's rule can name it; then what to do, so
 // the rule does not have to carry every case under the injection's cap.
 // `commitFile` is the candidate that actually matched — `o.commit` may be
@@ -250,21 +308,21 @@ function lineFor(state, o, commitFile) {
             + ' Dispatch a fresh stage agent with the same line, naming the last handoff path: ' + last + '. Do not wait out the timeout.';
     }
     if (state === 'returned') return tag + 'returned ' + (o.agentId || '?') + ' — it handed back with no newer report or commit file: its Agent result is the reply, so act on that; no failure handoff, and no further await for it.';
-    if (state === 'lost') return tag + 'lost ' + o.agentId + ' — the stage agent stopped with neither file written: dispatch a fresh one with the same line.';
+    if (state === 'lost') return tag + 'lost ' + o.agentId + ' — the stage agent stopped with neither file written: dispatch a fresh one with the same line.' + hungSaid(o);
     if (state === 'stalled') return tag + 'stalled ' + (o.agentId || '?') + ' — it launched ' + (o.waiting || []).join(', ')
         + ' and says it waits, but nothing was written for ' + Math.round(o.idleMs / 60000) + ' minutes.'
         // cache-1: the agent has been quiet for minutes, so the same cache question as a gate's answer.
         + ' Run `node ' + AWAIT_SCRIPT + ' --resume ' + (o.agentId || '?') + ' --session ' + o.session + '` first: on `send`, SendMessage it once to resume and run await again;'
         + ' on `fresh`, stop it and dispatch the fresh one it names, its prompt also listing the commits since this stage began and the uncommitted worktrees below;'
         + ' stalled a second time: stop it and dispatch a fresh one whose prompt lists the commits since this stage began and the uncommitted worktrees: '
-        + ((o.worktrees || []).join(', ') || 'none') + '.';
+        + ((o.worktrees || []).join(', ') || 'none') + '.' + hungSaid(o);
     if (state === 'busy') {
         const mine = o.own ? path.resolve(o.own) : null;
         const last = Math.max(0, ...(o.activity ? o.activity() : []).filter((f) => path.resolve(f) !== mine)
             .map((f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } }));
         return tag + 'busy ' + (o.agentId || '?') + ' — its subagents are still writing (last move ' + Math.max(0, Math.round((Date.now() - last) / 1000)) + 's ago); nothing is wrong: run await again.';
     }
-    return tag + 'timeout — nothing moved in ' + Math.round(o.timeoutMs / 60000) + ' minutes: run await again.';
+    return tag + 'timeout — nothing moved in ' + Math.round(o.timeoutMs / 60000) + ' minutes: run await again.' + hungSaid(o);
 }
 
 // gate tab §1 (docs/90-agent/plans/2026-10-18-gate-tab-design.md): a stage
@@ -490,9 +548,10 @@ function main(argv, env) {
         // is left standing for hooks/gate.js, once the gate is confirmed.
         // A group report carrying `workflow:` is a brain still alive, waiting for
         // the run's result: its mark stays, so the await after the SendMessage
-        // still reads build-g<N>.md rather than build.md, and it is re-marked
-        // now, so that await waits for a report newer than this one instead of
-        // handing the same script over twice. A SendMessage writes no answer file.
+        // still reads its group report (`build-g<N>-<plan stem>.md`, build-20)
+        // rather than build.md, and it is re-marked now, so that await waits
+        // for a report newer than this one instead of handing the same script
+        // over twice. A SendMessage writes no answer file.
         const handedOver = state === 'handoff' && Number.isInteger(o.group) && Boolean(workflowOf(o.handoff) || fanoutOf(o.handoff));
         if (handedOver) registry.markInflight(o.root, opts.session, 'build', o.agentId, o.lap, o.group, o.kind);
         else if (state === 'lost' || state === 'parked' || state === 'returned' || (state === 'handoff' && o.kind !== 'close' && Number.isInteger(o.group))) registry.clearInflight(o.root, opts.session, o.agentId);
@@ -531,4 +590,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, already, questionsLine, lineFor };
+module.exports = { main, already, questionsLine, lineFor, hungAsks };
