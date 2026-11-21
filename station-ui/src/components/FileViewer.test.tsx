@@ -341,6 +341,44 @@ describe('syntax colours (station-ui-17, mockup-syntax.html opt-a)', () => {
       root.classList.remove('dark');
     }
   });
+  it.each([['light', ':root'], ['dark', '.dark']] as const)('on %s changed rows every syntax colour and the text keep 4.5:1, and the + − marks on theirs', (theme, sel) => {
+    const tok = tokensOf(sel), bg = rgbOf(tok('background')), card = rgbOf(tok('card'));
+    const ok = rgbOf(tok('sd-ok')), bad = rgbOf(tok('destructive'));
+    const rows = { add: over(ok, 0.16, bg), del: over(bad, 0.16, bg) };
+    const text = theme === 'dark' ? darkInk() : tok('foreground');
+    for (const [name, v] of [...Object.entries(SYNTAX[theme]), ['text', text]]) {
+      for (const [row, under] of Object.entries(rows)) expect(ratio(rgbOf(v.startsWith('var(') ? tok(v) : v), under), theme + ' ' + name + ' on ' + row).toBeGreaterThanOrEqual(4.5);
+    }
+    const mark = rgbOf(tok('foreground'));
+    expect(ratio(mark, over(ok, 0.16, card)), theme + ' +').toBeGreaterThanOrEqual(4.5);
+    expect(ratio(mark, over(bad, 0.16, card)), theme + ' −').toBeGreaterThanOrEqual(4.5);
+  });
+  it('Files.css paints changed rows green from --sd-ok, not the grey --chart-2, and the marks in the page ink', () => {
+    const css = cssFile('Files.css');
+    expect(css).toContain('.fv-add { background: color-mix(in oklab, var(--sd-ok) 16%, transparent); }');
+    expect(css).toContain('.fv-del { background: color-mix(in oklab, var(--destructive) 16%, transparent); }');
+    expect(css).not.toMatch(/\.fv-(add|del) \{[^}]*--chart-2/);
+    expect(css).toMatch(/\.fv-s-add \{[^}]*color: var\(--foreground\)/);
+    expect(css).toMatch(/\.fv-s-del \{[^}]*color: var\(--foreground\)/);
+  });
+  it('the real editor marks changed rows with + and − in their own gutter, not by colour alone', async () => {
+    realEditor();
+    vi.mocked(files.fetchDiff).mockResolvedValue({ ok: true, data: { path: 'a.js', hunks: [{ oldStart: 1, newStart: 1, lines: [' a', '-b', '+B'] }] } });
+    const { container } = render(<FileViewer project="pk" path="a.js" mode="diff" />);
+    await waitFor(() => expect(container.querySelector('.fv-sign .fv-s-add')).not.toBeNull());
+    expect(container.querySelector('.fv-sign .fv-s-add')!.textContent).toBe('+');
+    expect(container.querySelector('.fv-sign .fv-s-del')!.textContent).toBe('−');
+    expect(container.querySelectorAll('.fv-sign .fv-s-add, .fv-sign .fv-s-del')).toHaveLength(2);
+    expect(container.querySelectorAll('.cm-line.fv-add')).toHaveLength(1);
+    expect(container.querySelectorAll('.cm-line.fv-del')).toHaveLength(1);
+  });
+  it('content mode has no sign gutter', async () => {
+    realEditor();
+    read({ text: 'x' });
+    const { container } = render(<FileViewer project="pk" path="a.js" mode="content" readOnly />);
+    await waitFor(() => expect(container.querySelector('.cm-lineNumbers')).not.toBeNull());
+    expect(container.querySelector('.fv-sign')).toBeNull();
+  });
 });
 describe('editor.js entry and fv styles', () => {
   it('the lazy entry hangs FileViewer on window.__fkLazy.editor, on its last line', async () => {

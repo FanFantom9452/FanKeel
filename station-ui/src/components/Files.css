@@ -20,9 +20,13 @@
 .fv-code .cm-editor.cm-focused { outline: 2px solid var(--ring); }
 /* 深色頁的程式碼字比 --foreground 暗一階（mockup-syntax.html opt-a），少一點刺眼，對底仍 16:1。 */
 .dark .fv-code .cm-content { color: oklch(0.93 0 0); }
-/* 這三個由 FileViewer 的 diff 行裝飾以 'fv-' + cls 拼出來。 */
-.fv-add { background: color-mix(in oklab, var(--chart-2, #16a34a) 18%, transparent); }
-.fv-del { background: color-mix(in oklab, var(--destructive) 18%, transparent); }
+/* 這三個由 FileViewer 的 diff 行裝飾以 'fv-' + cls 拼出來。綠底照 --sd-ok（mockup-syntax.html opt-a）；--chart-2 是灰的。 */
+.fv-add { background: color-mix(in oklab, var(--sd-ok) 16%, transparent); }
+.fv-del { background: color-mix(in oklab, var(--destructive) 16%, transparent); }
+/* 記號欄（FileViewer 的 signs gutter）：+ 與 − 用頁面字色，--sd-ok／--destructive 的字在淺色綠紅底上不到 4.5:1。 */
+.fv-sign .cm-gutterElement { min-inline-size: 1.6ch; padding-inline: 2px; text-align: center; font-weight: 700; }
+.fv-s-add { background: color-mix(in oklab, var(--sd-ok) 16%, transparent); color: var(--foreground); }
+.fv-s-del { background: color-mix(in oklab, var(--destructive) 16%, transparent); color: var(--foreground); }
 .fv-hunk { color: var(--muted-foreground); background: var(--muted); }
 .df { display: grid; grid-template-columns: var(--df-w, 320px) minmax(0, 1fr); gap: 16px; block-size: calc(100dvh - 7rem); min-block-size: 0; }
 .df[data-side="right"] { grid-template-columns: minmax(0, 1fr) var(--df-w, 320px); }

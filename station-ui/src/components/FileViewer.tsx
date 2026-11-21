@@ -4,8 +4,8 @@
 // 存檔前若檔被另一個在跑的 session 宣告，先問（#f-warn）。存檔帶 station-data 的 nonce。樣式在 Files.css 的 fv-*（由 Files.tsx 載入）。
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Copy, Download, Lock, PencilLine, X } from 'lucide-react';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { Compartment, EditorState, RangeSet, type Extension } from '@codemirror/state';
+import { Decoration, EditorView, GutterMarker, gutter, keymap, lineNumbers } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -83,6 +83,22 @@ export const darkSyntax = styleOf(SYNTAX.dark);
 export const syntaxFor = (dark: boolean): Extension => syntaxHighlighting(dark ? darkSyntax : lightSyntax);
 const pageDark = () => document.documentElement.classList.contains('dark');
 
+// diff 改的行在行號右邊多一欄 + 與 −：改了哪行不只靠底色（mockup-syntax.html 的記號欄）。記號字用頁面字色，綠／紅只在底上。
+class Sign extends GutterMarker {
+  readonly cls: 'add' | 'del';
+  constructor(cls: 'add' | 'del') { super(); this.cls = cls; this.elementClass = 'fv-s-' + cls; }
+  eq(o: GutterMarker) { return o instanceof Sign && o.cls === this.cls; }
+  toDOM() { return document.createTextNode(this.cls === 'add' ? '+' : '−'); }
+}
+// 撐欄寬用的空位不帶 fv-s-* class，免得被當成改的行。
+class Pad extends GutterMarker { toDOM() { return document.createTextNode('−'); } }
+const ADD = new Sign('add'), DEL = new Sign('del');
+const signs = (marks: Mark[]): Extension => gutter({
+  class: 'fv-sign',
+  markers: (v) => RangeSet.of(marks.flatMap((m, i) => ((m.cls === 'add' || m.cls === 'del') && i < v.state.doc.lines ? [(m.cls === 'add' ? ADD : DEL).range(v.state.doc.line(i + 1).from)] : []))),
+  initialSpacer: () => new Pad(),
+});
+
 /** CodeMirror 6：語法依副檔名；diff 的 marks 給行號與每行底色。 */
 export const cmEditor: MakeEditor = async (o) => {
   const ext = o.path.split('.').pop()?.toLowerCase() ?? '';
@@ -96,7 +112,7 @@ export const cmEditor: MakeEditor = async (o) => {
     state: EditorState.create({
       doc: o.doc,
       extensions: [
-        pageTheme, lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}),
+        pageTheme, lineNumbers(marks ? { formatNumber: (n) => marks[n - 1]?.label ?? '' } : {}), marks ? signs(marks) : [],
         hl.of(syntaxFor(pageDark())),
         syntax, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
         // 不設時 CodeMirror 存回一律用 \n：沒改的 CRLF 檔存檔也會整檔換行改掉。
