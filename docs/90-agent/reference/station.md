@@ -151,7 +151,7 @@ that record alive past the next `/fankeel` prompt.
 ## States
 
 工作's Sessions column reads three states off each row, and the words it draws for them are in
-`station-ui/src/lib/sessions.ts:41`, `export const NEED_WORD: Record<Need, string> = { run: '在跑', wait: '等你回答', stop: '停了沒收', land: '走到 land', done: '已結束，沒走完' };`.
+`station-ui/src/lib/sessions.ts:15`, `export const NEED_WORD: Record<Need, string> = { run: '在跑', wait: '等你回答', stop: '停了沒收', land: '走到 land', done: '已結束，沒走完' };`.
 
 | state | meaning |
 |---|---|
@@ -170,7 +170,7 @@ and the refusal sends the user to 工作: a stale session's task card carries �
 refusal for a row it still counts as running or fresh comes back as the reason `whyWord` writes
 (`station-ui/src/lib/outcome.ts:5`, `export function whyWord(reason: string) {`).
 The phone page folds the three into gate, run, idle and stuck, stuck being an away session stopped at a command or reported stuck
-(`station-ui/src/components/Mobile.tsx:75`, `export const stateOf = (r: MRow): St =>`).
+(`station-ui/src/components/Mobile.tsx:62`, `export const stateOf = (r: MRow): St =>`).
 
 Liveness is asked per config directory. A config directory that cannot be read
 counts its sessions as running rather than gone
@@ -217,9 +217,9 @@ when none of its models is in the price table
 (`lib/station.js:1279`, `usd: s.cost && s.cost.priced.length ? s.cost.usd : 0,`,
 `lib/station.js:1280`, `agentUsd: s.agentCost && s.agentCost.priced.length ? s.agentCost.usd : 0,`).
 How a page shows them is its own choice, and the old page's single `cost(s)` total is gone:
-工作's task card adds the two as 這個任務花了 (`costOf`, `station-ui/src/lib/sessions.ts:49`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`,
+工作's task card adds the two as 這個任務花了 (`costOf`, `station-ui/src/lib/sessions.ts:21`, `export const costOf = (s: Sess) => (s.usd || 0) + (s.agentUsd || 0);`,
 drawn at `station-ui/src/components/Work.tsx:341`, `<div data-fact="usd"><dt>這個任務花了</dt>`),
-and the phone page's 完成 list prints the `usd` that `mobile.json` hands it (`station-ui/src/components/Mobile.tsx:230`, `{hhmm(d.at)} · {usd(d.usd) ?? '—'}`):
+and the phone page's 完成 list prints the `usd` that `mobile.json` hands it (`station-ui/src/components/Mobile.tsx:217`, `{hhmm(d.at)} · {usd(d.usd) ?? '—'}`):
 a stage row's window, and for an ended task the two already added by the server (`lib/mobile.js:212`, `usd: own === null && theirs === null ? null : (own || 0) + (theirs || 0),`).
 The old page's `sessionHeadHtml` became `Head` (`station-ui/src/components/Session.tsx:144`, `function Head({ s, steps, stoppedAt, nonce, onStopped }`),
 which adds the two as well (`station-ui/src/components/Session.tsx:190`, `const cost = (s.usd ?? 0) + (s.agentUsd ?? 0);`), on the old session page, of which 工作 draws only tab bodies (see The session page, below).
@@ -292,7 +292,7 @@ The route is drawn as dots instead: `places`
 (`station-ui/src/lib/live.ts:22`, `export function places(route: string[] | undefined, stage: string | null | undefined, gate: boolean): Place[] | null {`)
 marks each stop `done`, `cur`, `gate` or `todo`, and `Dots` on 現在
 (`station-ui/src/components/Now.tsx:144`, `const p = places(route, stage, gate);`) draws them with the stage name beside them and `第 n 站，共 N 站` as their label.
-The phone draws its own dots from `dotsOf` (`station-ui/src/components/Mobile.tsx:90`, `export const dotsOf = (route: string[], stage: string): Array<'done' | 'cur' | 'next'> => {`).
+The phone draws its own dots from `dotsOf` (`station-ui/src/components/Mobile.tsx:77`, `export const dotsOf = (route: string[], stage: string): Array<'done' | 'cur' | 'next'> => {`).
 The dots draw position, not time: a ten-minute session and a ten-hour one look the same.
 A session with no route yet draws 初始化中 on 現在
 (`station-ui/src/components/Now.tsx:145`, `if (!p) return <span className="now-stage">初始化中</span>;`), where the old strip said `沒有分階段紀錄`; that line is gone.
@@ -616,32 +616,32 @@ Desktop or that the session is not at a gate, and only the second case makes the
 answer rail beside it (`station-ui/src/components/GatePage.tsx:436`, `<div className="gp-grid">`), and the old `.gt-frame`, `.gt-grid` and `gt-one` classes are gone.
 
 On `/m` there are two tabs, 現在 and 完成, at `#/` and `#/done`, in a bottom bar with the 等你 count on 現在
-(`station-ui/src/components/Mobile.tsx:85`, `{ key: 'home', label: '現在', href: '#/', Icon: House }, { key: 'done', label: '完成', href: '#/done', Icon: CircleCheck },`;
-`station-ui/src/components/Mobile.tsx:499`, `<nav data-block="m-tabbar" className="m-tabs" aria-label="分頁">`), and a sideways swipe of at least 64px moves between them
-(`station-ui/src/components/Mobile.tsx:107`, `export const swipeOf = (dx: number, dy: number): 'next' | 'prev' | null =>`). `#/s/<id>`, with or without `/gate` and `?m=<computer>`, is a session's page,
+(`station-ui/src/components/Mobile.tsx:72`, `{ key: 'home', label: '現在', href: '#/', Icon: House }, { key: 'done', label: '完成', href: '#/done', Icon: CircleCheck },`;
+`station-ui/src/components/Mobile.tsx:462`, `<nav data-block="m-tabbar" className="m-tabs" aria-label="分頁">`), and a sideways swipe of at least 64px moves between them
+(`station-ui/src/components/Mobile.tsx:94`, `export const swipeOf = (dx: number, dy: number): 'next' | 'prev' | null =>`). `#/s/<id>`, with or without `/gate` and `?m=<computer>`, is a session's page,
 and every other hash, the old `#/ask`, `#/rc`, `#/quota`, `#/progress`, `#/pair/<code>` and `#/remote` included, is 現在
-(`station-ui/src/components/Mobile.tsx:78`, `export const tabOf = (hash: string): Tab =>`). The top bar holds the page's name, whether the computer answers,
-the quota button, 遠端與配對 and the theme toggle (`station-ui/src/components/Mobile.tsx:483`, `<header data-block="m-topbar" className="m-top">`).
+(`station-ui/src/components/Mobile.tsx:65`, `export const tabOf = (hash: string): Tab =>`). The top bar holds the page's name, whether the computer answers,
+the quota button, 遠端與配對 and the theme toggle (`station-ui/src/components/Mobile.tsx:446`, `<header data-block="m-topbar" className="m-top">`).
 現在 is, top down, the held gates, the pairing card only while the phone is unpaired or has just paired, one folded `m-blocked` line for clashing files
-and 停了沒收 sessions, and the open sessions, one link a row (`station-ui/src/components/Mobile.tsx:491`, `{tab === 'home' && <>`);
+and 停了沒收 sessions, and the open sessions, one link a row (`station-ui/src/components/Mobile.tsx:454`, `{tab === 'home' && <>`);
 `App` answers `/m` with `Mobile` and no `Shell` (`station-ui/src/App.tsx:200`, `if (location.pathname === '/m') return <Mobile`).
 A held gate is a card with the task, the first question, the route's dots and what is left of the time the phone may answer, or 交回終端 once that is gone;
 the first three show, 再顯示 N 張 shows the rest, and the whole card links to the session's page
-(`station-ui/src/components/Mobile.tsx:121`, `function GateCard({ g, now, host }: { g: MGate; now: number; host: string | undefined }) {`).
-A session row is the same link, eight rows before 再顯示 N 個 (`station-ui/src/components/Mobile.tsx:163`, `const MAX_ROWS = 8;`), the sessions that stopped with a gate still held first
-(`station-ui/src/components/Mobile.tsx:453`, `const rows = m ? [...m.stopped, ...m.tasks] : [];`). The list is read from `GET /station/mobile.json` every five seconds,
-and not while a session's page is open (`station-ui/src/components/Mobile.tsx:434`, `const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);`).
+(`station-ui/src/components/Mobile.tsx:108`, `function GateCard({ g, now, host }: { g: MGate; now: number; host: string | undefined }) {`).
+A session row is the same link, eight rows before 再顯示 N 個 (`station-ui/src/components/Mobile.tsx:150`, `const MAX_ROWS = 8;`), the sessions that stopped with a gate still held first
+(`station-ui/src/components/Mobile.tsx:416`, `const rows = m ? [...m.stopped, ...m.tasks] : [];`). The list is read from `GET /station/mobile.json` every five seconds,
+and not while a session's page is open (`station-ui/src/components/Mobile.tsx:397`, `const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);`).
 
 Two sheets come up from the top bar. The quota button shows the 5h share used by the account in use, coloured by the higher of its 5h and 7d
-(`station-ui/src/components/Mobile.tsx:298`, `function QuotaButton({ acc, load, has, onOpen }`), and opens `m-quota-sheet`: every account's 5 小時 and 7 天,
-how much is used, when it resets and when it runs out at the present pace (`station-ui/src/components/Mobile.tsx:322`, `function QuotaSheet({ rows, load, now, onClose, onRetry }`),
-read from `station-data.js`'s `quota.accounts` (`station-ui/src/components/Mobile.tsx:265`, `export function quotaLeft(data: StationData | null, now: number): Left[] {`).
+(`station-ui/src/components/Mobile.tsx:270`, `function QuotaButton({ acc, load, has, onOpen }`), and opens `m-quota-sheet`: every account's 5 小時 and 7 天,
+how much is used, when it resets and when it runs out at the present pace (`station-ui/src/components/Mobile.tsx:294`, `function QuotaSheet({ rows, load, now, onClose, onRetry }`),
+read from `station-data.js`'s `quota.accounts` (`station-ui/src/components/Mobile.tsx:237`, `export function quotaLeft(data: StationData | null, now: number): Left[] {`).
 遠端與配對, `m-remote-sheet`, holds the RC list, the sessions with Remote Control on, connected and ended, and 配對這支手機
-(`station-ui/src/components/Mobile.tsx:408`, `function RemoteSheet({ poll, onClose, onPaired }`); `#/remote` opens it too.
+(`station-ui/src/components/Mobile.tsx:371`, `function RemoteSheet({ poll, onClose, onPaired }`); `#/remote` opens it too.
 配對這支手機 scans the desktop's QR or takes the 8-character code and posts `/station/remote/pair`
-(`station-ui/src/components/Mobile.tsx:377`, `const r = await postForm('/station/remote/pair', { code, name: deviceName(navigator.userAgent) });`); a code in the hash is sent once,
+(`station-ui/src/components/Mobile.tsx:340`, `const r = await postForm('/station/remote/pair', { code, name: deviceName(navigator.userAgent) });`); a code in the hash is sent once,
 only when `mobile.json` answers 401. Unpairing stays on the desktop's 手機遠端 card, since `/station/remote/revoke` is this machine's only.
-完成 lists what finished in the last 48 hours (`station-ui/src/components/Mobile.tsx:225`, `48 小時內完成的`).
+完成 lists what finished in the last 48 hours (`station-ui/src/components/Mobile.tsx:212`, `48 小時內完成的`).
 
 A session's page is `MobileSession` (`station-ui/src/components/MobileSession.tsx:152`, `export function MobileSession(p: Props) {`): a back button, the task and its dots,
 the conversation, read by `usePhone` from `GET /station/phone.json` every two seconds

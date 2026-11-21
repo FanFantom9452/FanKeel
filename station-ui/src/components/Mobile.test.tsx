@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { StationData } from '@/lib/route';
-import { Mobile, answersOf, clashesOf, codeIn, deviceName, dotsOf, leftOf, leftWords, machineOf, outWords, quotaLeft, sayRefusal, sessionHref, sessionOf, stageMedians, stopSession, stopWhy, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
+import { Mobile, clashesOf, deviceName, dotsOf, leftOf, leftWords, machineOf, outWords, quotaLeft, sessionHref, sessionOf, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
+import * as mobile from './Mobile';
+import { codeIn } from '@/lib/scan';
+import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
 import { hrefOf } from '@/lib/route';
 
 vi.mock('@/components/MobileMedia', () => ({
@@ -60,13 +63,13 @@ beforeEach(() => { window.location.hash = ''; document.documentElement.classList
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Mobile helpers', () => {
-  it('seconds left, wait words, tabs, answersOf', () => {
+  it('seconds left, wait words, tabs', () => {
     expect([leftOf(T0 + 98_400, T0), leftOf(T0 - 5, T0)]).toEqual([98, 0]);
     expect(['', '#/', '#/ask', '#/rc', '#/quota', '#/progress', '#/pair/AB12CD34', '#/done', '#/s/abc', '#/s/a%2Fb', '#/s/abc/gate', '#/s/abc/x'].map(tabOf)).toEqual(['home', 'home', 'home', 'home', 'home', 'home', 'home', 'done', 'session', 'session', 'session', 'home']);
     expect([sessionOf('#/s/a%2Fb'), sessionOf('#/s/a%2Fb/gate'), sessionOf('#/s/abc/x'), sessionOf('#/done'), sessionHref('a/b')]).toEqual(['a/b', 'a/b', null, null, '#/s/a%2Fb']);
-    const qs = [{ question: 'a', options: [] }, { question: 'b', options: [], multiSelect: true }];
-    expect(answersOf(qs, { 0: ['x'], 1: ['p', 'q'] }, { 0: ' 自己寫 ', 1: 'r' })).toEqual({ a: '自己寫', b: 'p, q, r' });
-    expect([answersOf(qs, { 0: ['x'] }, {}), answersOf([], {}, {})]).toEqual([null, null]);
+  });
+  it('exports none of the names only its own tests used (todo station-ui-19)', () => {
+    for (const name of ['answersOf', 'stageMedians', 'stopSession', 'codeIn', 'sayRefusal', 'stopWhy']) expect(mobile, name).not.toHaveProperty(name);
   });
   it('route dots, where-words and swipes', () => {
     expect(dotsOf(['a', 'b', 'c'], 'b')).toEqual(['done', 'cur', 'next']);
@@ -584,9 +587,6 @@ const STN = {
 } as unknown as StationData;
 
 describe('Mobile 現在 — data from station-data', () => {
-  it('stage medians count finished stages only', () => {
-    expect(stageMedians(STN.sessions as never)).toEqual({ survey: 10 * M, design: 8 * M });
-  });
   it('quota left: the account in use first, a 5h window past its end reads full, 7d from the forecast', () => {
     expect(quotaLeft(STN, T0).map((a) => [a.name, a.inUse, a.left5, a.left7, a.out5, a.out7])).toEqual([
       ['帳號 1', true, 62, 35, T0 + 3 * H, T0 + 30 * H],
@@ -598,16 +598,6 @@ describe('Mobile 現在 — data from station-data', () => {
     expect(clashesOf(STN)).toEqual([{ file: 'lib/station.js', tasks: ['設計', '發版'] }]);
     const noon = new Date(2026, 10, 18, 12, 0).getTime();
     expect([outWords(noon + 3 * H, noon), outWords(new Date(2026, 10, 19, 22, 0).getTime(), noon), outWords(null, noon)]).toEqual(['約 15:00 用完', '約 週四 22:00 用完', '重設前用不完']);
-  });
-  it('stopSession posts session and nonce; a refusal comes back in Chinese, a 403 says why and to reload', async () => {
-    const hits = stub({ '/station/stop': text(JSON.stringify({ ok: false, reason: 'that session is not running: its entry is down' }), 409) });
-    expect(await stopSession('s1', 'n0')).toEqual({ ok: false, why: '這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。' });
-    const body = new URLSearchParams(hits[0].init!.body as string);
-    expect([body.get('session'), body.get('nonce')]).toEqual(['s1', 'n0']);
-    stub({ '/station/stop': text('wrong nonce: open the page this server printed and try again', 403) });
-    expect(await stopSession('s1', undefined)).toEqual({ ok: false, why: '測站不收這一頁的要求（403）：這一頁帶的通行碼（nonce）對不上，多半是 station 重開過。重新整理再按一次。' });
-    stub({ '/station/stop': json({ ok: true }) });
-    expect(await stopSession('s1', 'n0')).toEqual({ ok: true });
   });
   it('stopWhy: every reason /station/stop sends reads in Chinese; an unknown one is never shown raw', () => {
     const reasons: [number, string][] = [

@@ -12,9 +12,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { getJson, postForm } from '@/lib/fetch';
 import { codeIn } from '@/lib/scan';
 import { clock } from '@/lib/live';
-import { dur, median } from '@/lib/format';
+import { dur } from '@/lib/format';
 import { stoppedOf, usd } from '@/lib/model.js';
-import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
 import type { Load } from '@/lib/poll.js';
 import { hrefOf } from '@/lib/route';
 import type { StationData } from '@/lib/route';
@@ -58,18 +57,6 @@ export function usePoll<T>(url: string | null, ms: number): Poll<T> {
 export const leftOf = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
 export const leftWords = (s: number) => s < 100 ? s.toLocaleString('zh-Hant') + ' 秒' : s < 6000 ? Math.floor(s / 60) + ' 分' : Math.floor(s / 3600) + ' 時';
 export const hhmm = (at: number | null) => (at === null ? '—' : clock(at));
-/** 舊 /m 的 answersOf（assets/station/mobile.js:381）：單選是自己寫的字、否則選的那個；複選是選的加上自己寫的，用「, 」接。 */
-export function answersOf(qs: MQuestion[], picks: Record<number, string[]>, own: Record<number, string>) {
-  const out: Record<string, string> = {};
-  for (let i = 0; i < qs.length; i++) {
-    const labels = picks[i] ?? [];
-    const typed = (own[i] ?? '').trim();
-    const a = qs[i].multiSelect ? labels.concat(typed ? [typed] : []).join(', ') : typed || labels[0] || '';
-    if (!a) return null;
-    out[qs[i].question] = a;
-  }
-  return qs.length ? out : null;
-}
 type St = 'gate' | 'run' | 'idle' | 'stuck';
 /** 卡住：離開中被停在某個指令，或 away 說它卡住了。 */
 export const stateOf = (r: MRow): St => (r.gate || r.state === 'gate' ? 'gate' : r.away?.stuck || r.away?.stopped ? 'stuck' : r.state === 'idle' ? 'idle' : 'run');
@@ -233,11 +220,9 @@ function DoneList({ poll }: { poll: Poll<MobileModel> }) {
   );
 }
 
-export { codeIn };
 export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '手機');
-export { sayRefusal, stopWhy };
 
-/** 現在頁讀 station-data 的部分：各站中位、各帳號剩多少、撞檔。手機沒配對時 data 是 null。 */
+/** 現在頁讀 station-data 的部分：各帳號剩多少、撞檔。手機沒配對時 data 是 null。 */
 type Stage = { stage: string; from: number; to: number };
 type Live = {
   id: string; task?: string | null; project?: string | null; stage?: string | null; route?: string[] | null; state?: string; updated?: string | number | null;
@@ -248,19 +233,6 @@ export type Left = { key: string; name: string; inUse: boolean; left5: number | 
 const livesOf = (data: StationData | null) => (data?.sessions ?? []) as unknown as Live[];
 const msAt = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN);
 const remain = (used: number | null | undefined) => (typeof used === 'number' ? Math.max(0, Math.round(100 - used)) : null);
-/** 各站中位（ms）：每個 session 走完的站；在跑的 session 最後一筆、正是它目前那一站的不算。 */
-export function stageMedians(lives: Live[]): Record<string, number> {
-  const by: Record<string, number[]> = {};
-  for (const s of lives) {
-    const list = Array.isArray(s.stages) ? s.stages : [];
-    list.forEach((w, i) => {
-      const open = s.state === 'live' && i === list.length - 1 && w.stage === s.stage;
-      if (open || !Number.isFinite(w.from) || !Number.isFinite(w.to) || w.to < w.from) return;
-      (by[w.stage] ??= []).push(w.to - w.from);
-    });
-  }
-  return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, median(xs) ?? 0]));
-}
 /** 各帳號 5h／7d 剩多少與照現在速度的用完時刻；使用中的是最近有動靜、在跑的 session 用的那個（sessions[].account），排第一。 */
 export function quotaLeft(data: StationData | null, now: number): Left[] {
   const accs = (data?.quota as { accounts?: QAcc[] } | undefined)?.accounts ?? [];
@@ -347,15 +319,6 @@ function QuotaSheet({ rows, load, now, onClose, onRetry }: { rows: Left[]; load:
     </Drawer>
   );
 }
-/** POST /station/stop（N 組）：200 是停了；其餘（409 帶 reason、403 是 nonce 不對、0 是斷線）都由 stopWhy 說成中文。 */
-export async function stopSession(id: string, nonce: string | undefined): Promise<{ ok: true } | { ok: false; why: string }> {
-  const r = await postForm('/station/stop', { session: id, nonce: nonce ?? '' });
-  if (r.ok) return { ok: true };
-  let reason = r.why;
-  try { reason = (JSON.parse(r.why) as { reason?: string }).reason ?? r.why; } catch { /* 純文字的回應照原樣 */ }
-  return { ok: false, why: stopWhy(r.status, reason) };
-}
-
 type PairSaid = { text: string; kind: 'busy' | 'ok' | 'note' | 'bad' | 'field' };
 function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): void; onPaired(): void }) {
   const [scan, setScan] = useState(false);
