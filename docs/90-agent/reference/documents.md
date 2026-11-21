@@ -210,7 +210,7 @@ report where a real parser would cost a dependency this plugin does not have.
 生成的快照。
 
 這幾區**不能**是 `.fankeel/docs.json` 的一個 bucket，而這值得寫下來，因為路徑
-本身是合法的：`lib/docs.js:222` 的 `if (!p.startsWith(b.path + '/')) continue;`
+本身是合法的：`lib/docs.js:223` 的 `if (!p.startsWith(b.path + '/')) continue;`
 是純字串前綴比對，`skills`、`evals`、`agents` 都是 `docs/` 以外的 bucket。擋住
 的是列檔的那一層，而那一層是同一個函式：下面第一條是它跑的旗標，其後二十四條是它
 的二十四個呼叫端，`scripts/` 十八處與 `lib/` 六處。每一行的引文都必須
@@ -460,13 +460,13 @@ reads them; no injected block carries them. Land is where one is marked.
 
 ### Where records and judgements go, and what moves them
 
-`bucketFor(projectRoot, kind)` (`lib/docs.js:267`) takes the declared bucket
+`bucketFor(projectRoot, kind)` (`lib/docs.js:274`) takes the declared bucket
 whose path ends in `kind`. A project that declares none gets a fallback by tree
 shape: an audience tree writes under `docs/90-agent/<kind>`, a phased, flat or
-no-tree project under `docs/<kind>` (`lib/docs.js:276-277`). The writer prints
+no-tree project under `docs/<kind>` (`lib/docs.js:277-278`). The writer prints
 one line with the `docs.json` row that would declare it
-(`lib/docs.js:277`, `role: 'report'`). `projectRootsFor`
-(`lib/docs.js:312`) accepts an absolute project path when it is under the
+(`lib/docs.js:279`, `role: 'report'`). `projectRootsFor`
+(`lib/docs.js:314`) accepts an absolute project path when it is under the
 registry root; a path outside it, or a project that does not exist, is reported
 through `onWarn` as `project <given> outside <root>` or `not found`, and the
 registry root is used (`lib/docs.js:315`, `lib/docs.js:329`, `lib/docs.js:332`, `lib/docs.js:339`).
