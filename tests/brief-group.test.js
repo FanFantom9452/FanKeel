@@ -92,3 +92,9 @@ test('a brain whose readable prompt names no case takes no note', () => {
   start(root, 'f2');
   assert.deepEqual(marks(root).map((m) => [m.agentId, m.group]), [['rs', 1], ['f2', 2]]);
 });
+
+test('a group brain saves each review under its plan stem, on the Agents path and the Workflow path', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-brain.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /A group brain saves each review as `review-<plan stem>-<n>\.txt`, not the skill's `review-<n>\.txt`/);
+  assert.match(text, /Save each `implementer` to `review-<plan stem>-<n>\.txt` beside your report/);
+});

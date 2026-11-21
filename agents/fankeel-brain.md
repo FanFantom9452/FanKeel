@@ -131,6 +131,9 @@ Your brief names the commit file and the floor model these rules use.
   not yours to send: `ledger.js ready` never lists it, the controller runs
   it with the user after your report, and your report names it on a line
   `hands: <n>, <n>`.
+- A group brain saves each review as `review-<plan stem>-<n>.txt`, not
+  the skill's `review-<n>.txt`: two plans built at once share one task
+  directory, and each has a task 1.
 - A group goes as one Workflow, which you cannot run, when the
   `ledger.js --plan <f> groups` row that holds your tasks has three or more:
   run `node <plugin>/scripts/ledger.js --plan <f> workflow --group <row>`,
@@ -141,7 +144,7 @@ Your brief names the commit file and the floor model these rules use.
   report with one line `workflow: <the path it printed>` and return the
   report path. The controller opens the script and messages you
   `Workflow returned:` and the run's result, one `{ n, implementer, review }`
-  per task. Save each `implementer` to `review-<n>.txt` beside your report,
+  per task. Save each `implementer` to `review-<plan stem>-<n>.txt` beside your report,
   ask for the commit as above — one block per task, no `worktree` line,
   since the run built in the main tree — and record each `complete <n>`
   with the range that came back. An entry whose `implementer` is null never
