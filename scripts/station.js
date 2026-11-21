@@ -675,8 +675,8 @@ async function serve(opts) {
         // a client that sends neither header (curl, node) is no browser page. The tailnet has its
         // own Origin check above.
         const foreign = () => {
-            if (kind !== 'loopback') return false;
             if (req.headers['sec-fetch-site'] === 'cross-site') return true;
+            if (kind !== 'loopback') return false;
             if (req.headers.origin === undefined) return false;
             try {
                 return new URL(req.headers.origin).host !== String(req.headers.host || '').toLowerCase();
@@ -684,11 +684,17 @@ async function serve(opts) {
                 return true;
             }
         };
+        // station-112: every POST that reads a body asks this first — formOf below, /phone/upload
+        // and /station/remote/pair, which read their own. True when the 403 has been answered.
+        // `sec-fetch-site: cross-site` is refused from any Host: on the tailnet the Origin check
+        // above already stops a foreign Origin, and this is the browser's own word besides it.
+        const refuseForeign = () => {
+            if (!foreign()) return false;
+            fail(403, 'cross-site post refused: open the page this server printed and try again');
+            return true;
+        };
         const formOf = async (max) => {
-            if (foreign()) {
-                fail(403, 'cross-site post refused: open the page this server printed and try again');
-                return null;
-            }
+            if (refuseForeign()) return null;
             const raw = await readBody(req, max === undefined ? undefined : { max: max + 1 });
             if (max !== undefined && raw.length > max) {
                 send(200, 'application/json; charset=utf-8', JSON.stringify({ ok: false, reason: 'refused' }), noStore);
@@ -1167,6 +1173,7 @@ async function serve(opts) {
         // reads its own form, since it has neither a nonce nor a cookie yet.
         if (req.method === 'POST' && url.pathname === '/station/remote/pair') {
             if (kind !== 'tailnet') return fail(403, 'pair from the phone, through the tailnet address');
+            if (refuseForeign()) return;
             const form = new URLSearchParams(await readBody(req));
             const got = remote.pair(configDir, form.get('code') || '', form.get('name') || '', Date.now());
             if (!got.ok) return fail(403, got.reason);
@@ -1317,6 +1324,7 @@ async function serve(opts) {
         // session's phone directory, answered with its path — the box puts
         // that path in its text, and the session reads the file.
         if (req.method === 'POST' && url.pathname === '/phone/upload') {
+            if (refuseForeign()) return;
             if (!device && url.searchParams.get('nonce') !== nonce) return fail(403, 'wrong nonce: open the page this server printed and try again');
             if (!/^image\//.test(String(req.headers['content-type'] || ''))) return fail(415, 'an image only');
             const reg = modelNow().registries.find((r) => r.root === path.resolve(url.searchParams.get('root') || ''));
