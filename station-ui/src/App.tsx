@@ -219,12 +219,16 @@ export default function App() {
   const props: PageProps = { data, load, now, route, go, reload, openGate: setGateId };
   const host = location.host || 'file://';
   const Page = route.page === 'prefs' ? null : pageOf(route.page);
+  // 舊 #/docs/prose 是文件頁的寫作風格卡：檔案頁不讀 prose，所以這裡直接畫 Docs（它看 route.parts[0] === 'prose'）。
+  const prose = route.page === 'files' && route.tab === 'prose';
   const body =
     route.page === 'prefs' ? (
       <div className="p-4 md:p-8">
         <PrefsNav tab={route.tab} theme={theme} onTheme={toggleTheme} />
         {route.tab === 'about' ? <About load={load} host={host} footer={footerOf(data)} /> : <Settings {...props} />}
       </div>
+    ) : prose ? (
+      <div className="p-4 md:p-8"><Docs {...props} /></div>
     ) : Page ? (
       <Page {...props} />
     ) : (

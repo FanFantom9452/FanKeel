@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { useHeld } from '@/components/GateDrawer';
+import { viewOf } from '@/components/Spend';
 import { hrefOf, parseRoute } from '@/lib/route';
 import type { LegacyKey, PageKey, Route } from '@/lib/route';
 
@@ -293,6 +294,18 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(document.querySelector('[data-block="about-facts"] [aria-label="沒有資料"]')).toBeNull();
   });
 
+  it('#/docs/prose draws Docs with prose in parts (its 寫作風格 card), not the files page', async () => {
+    h.pages.set('files', (p: Record<string, unknown>) => { h.props.set('files', p); return null; });
+    try {
+      await at('/#/docs/prose');
+      expect(page('docs')!.route.parts).toEqual(['prose']);
+      expect(h.props.has('files')).toBe(false);
+      expect(h.props.get('shell')?.current).toBe('files');
+    } finally {
+      h.pages.clear();
+    }
+  });
+
   it('a review.js that cannot be read says so in words, and keeps the URL only in the strip title', async () => {
     h.pages.set('review', h.registered.get('review'));
     h.lazy = { mod: null, error: new Error('讀不到 http://127.0.0.1:28999/station-v2/review.js') };
@@ -512,4 +525,9 @@ it('the committed app.js carries every flow action and stays a classic script', 
   expect(js).not.toMatch(/import\.meta/);
   expect(js).not.toMatch(/\bimport\s*\(/);
   expect(js).not.toMatch(/process\.env/);
+});
+
+// 舊 #/spend/quota7、#/spend/quota5h 打開 花費 › 用量與額度（todo station-ui-18）；?view= 照舊優先。
+it.each([['#/spend/quota7', 'use'], ['#/spend/quota5h', 'use'], ['#/review/spend?view=day', 'day'], ['#/spend', 'comp']])('%j opens 花費 on the %s view', (hash, view) => {
+  expect(viewOf(parseRoute(hash))).toBe(view);
 });

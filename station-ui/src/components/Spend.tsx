@@ -231,6 +231,12 @@ type View = 'comp' | 'day' | 'use';
 type By = 'task' | 'session' | 'model' | 'type';
 type Row = Part & { href?: string };
 const VIEWS: [View, string][] = [['comp', '組成'], ['day', '每天'], ['use', '用量與額度']];
+/** 起始檢視：?view= 優先；舊 #/spend/quota7、#/spend/quota5h 的字留在 route.parts（route.ts 的 review），打開用量與額度。 */
+export function viewOf(route: { query: URLSearchParams; parts: string[] }): View {
+  const want = route.query.get('view');
+  if (VIEWS.some(([k]) => k === want)) return want as View;
+  return route.parts[0] === 'quota7' || route.parts[0] === 'quota5h' ? 'use' : 'comp';
+}
 const BY: [By, string][] = [['task', '任務'], ['session', 'session'], ['model', 'model'], ['type', 'agent 類型']];
 
 function TwoBar({ p, max }: { p: Part; max: number }) {
@@ -302,8 +308,7 @@ function RoutesCard({ rows }: { rows: RouteCost[] }) {
 
 export function SpendTab({ data: review, range, page }: { data: ReviewData; range: Range; page: PageProps }) {
   const { data, load, now, reload, route } = page;
-  const want = route.query.get('view');
-  const [view, setView] = useState<View>(VIEWS.some(([k]) => k === want) ? (want as View) : 'comp');
+  const [view, setView] = useState<View>(() => viewOf(route));
   const [acc, setAcc] = useState('all');
   const [metric, setMetric] = useState<Metric>('usd');
   const [dim, setDim] = useState<Dim>('acc');
