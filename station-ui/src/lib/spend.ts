@@ -19,7 +19,6 @@ export type Account = { key: string; name: string; fallback: string; reset: stri
 export type Kpi = { total: number; prev: number | null; since: string | null; dir: 'up' | 'down' | 'flat' | null; delta: number; pct: number | null; avg: number; maxDay: { day: string; usd: number } | null };
 export type QuotaRow = { key: string; name: string; uuids: string[]; pct7: number | null; resets: number | null; out: number | null; pp7: number | null; last5: number | null; state: 'none' | 'out' | 'warn' | 'ok';
   used5: number | null; out5: number | null; resets5: number | null; spark5: number[]; spark7: number[]; tone: 'out' | 'low' | 'ok' | 'none' };
-export type Top = { key: string; name: string; project: string; id: string; usd: number; n: number; accs: string[] };
 type DayRow = { day: string | null; stage: string | null; model: string | null; who: string; type: string | null; task?: string; tokens: Five | null; cost: Five | null; usd: number | null };
 type Sess = { id: string; task?: string | null; project?: string; account?: string | null; days?: DayRow[] | null; spans?: { day: string; stage: string | null; who: string; ms: number }[] | null };
 type Step = { from: number; to: number; v: number };
@@ -163,20 +162,6 @@ export function kindsOf(rows: Fact[]) {
   for (const f of rows) { if (f.usdBy) add5(by, f.usdBy); else unsplit += f.usd; add5(tok, f.tok); if (f.who === 'main') main += f.usd; else agent += f.usd; }
   return { usd: by, tok, unsplit, main, agent, U: sum5(by) + unsplit, T: sum5(tok) };
 }
-export function typesOf(rows: Fact[]) {
-  const by = new Map<string, { type: string; usd: number; kinds: Five }>();
-  for (const f of rows) { const e = by.get(f.type) ?? { type: f.type, usd: 0, kinds: zero() }; e.usd += f.usd; add5(e.kinds, f.usdBy); by.set(f.type, e); }
-  return [...by.values()].filter((e) => e.usd > 0.005).sort((a, b) => b.usd - a.usd).map((e) => ({ ...e, big: KINDS.reduce((b, k) => (e.kinds[k] > e.kinds[b] ? k : b), KINDS[0]) }));
-}
-export function topOf(rows: Fact[], by: 'task' | 'session'): Top[] {
-  const m = new Map<string, Top & { ids: Set<string> }>();
-  for (const f of rows) {
-    const key = by === 'task' ? f.task + '\u0000' + f.project : f.id;
-    const e: Top & { ids: Set<string> } = m.get(key) ?? { key, name: f.task, project: f.project, id: f.id, usd: 0, n: 0, accs: [], ids: new Set() };
-    e.usd += f.usd; e.ids.add(f.id); if (!e.accs.includes(f.acc)) e.accs.push(f.acc); m.set(key, e);
-  }
-  return [...m.values()].map(({ ids, ...e }) => ({ ...e, n: ids.size })).filter((e) => e.usd > 0.005).sort((a, b) => b.usd - a.usd || (a.key < b.key ? -1 : 1));
-}
 /** STATION.prices（lib/prices.js 的表，新的排前面）裡最新的 Opus（spend-kinds.js rates）。 */
 export function opusRate(prices: unknown): Five | null { const p = (prices ?? {}) as Record<string, Five>, id = Object.keys(p).find((k) => k.startsWith('claude-opus-')); return id ? p[id] : null; }
 const RANK = { out: 0, low: 1, ok: 2, none: 3 } as const;
@@ -211,10 +196,4 @@ export function askOf(rows: QuotaRow[], active: string | null, now: number): str
   const spare = rows.find((q) => q.tone === 'ok' && q.key !== active);
   const soon = bad.map((q) => q.resets5).filter((x): x is number => x !== null).sort((a, b) => a - b)[0];
   return say.join('；') + '。' + (spare ? `可以換到「${spare.name}」` : `沒有別的帳號可換，放慢或等${soon ? ` ${clock(soon, now)} ` : ''}重設`) + '。';
-}
-/** 區間裡每天一個金額（KPI 磚的走勢線與「今天」）。 */
-export function dailyOf(facts: Fact[], days: string[], acc: string): number[] {
-  const at = new Map(days.map((d) => [d, 0]));
-  for (const f of pick(facts, days, acc)) at.set(f.day, (at.get(f.day) ?? 0) + f.usd);
-  return days.map((d) => at.get(d) ?? 0);
 }

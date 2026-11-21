@@ -1,6 +1,7 @@
 // station-ui/src/lib/spend.test.ts — 花費頁的純函式：區間、facts、每一種分段都加回同一個合計。
 import { describe, expect, it } from 'vitest';
-import { accountsOf, activeOf, askOf, cents, clock, dailyOf, factsOf, kindsOf, kpiOf, namesValue, parseNames, pick, quotaRows, rangeOf, seriesOf, stacksOf, topOf, total, typesOf } from './spend';
+import { accountsOf, activeOf, askOf, cents, clock, factsOf, kindsOf, kpiOf, namesValue, parseNames, pick, quotaRows, rangeOf, seriesOf, stacksOf, total } from './spend';
+import * as spend from './spend';
 import type { Fact } from './spend';
 import type { StationData } from './route';
 
@@ -106,14 +107,9 @@ describe('spend', () => {
     const st = stacksOf({ days: R30.days, acc: 'all', metric: 'usd', dim: 'acc' }, [], [], accountsOf(DATA));
     expect([st.total, st.series.map((s) => s.key)]).toEqual([0, ['4 12:00', '5 03:00']]);
   });
-  it('kinds split main from agent and unsplit from the kinds; types and the top list drop sub-cent rows and break ties by key', () => {
+  it('kinds split main from agent and unsplit from the kinds', () => {
     const k = kindsOf(pick(facts, R30.days, 'all'));
     expect([k.usd.cacheRead, k.usd.output, k.unsplit, k.main.toFixed(9), k.agent, k.U.toFixed(9), k.T]).toEqual([1.75, 3.25, 0.4, (4.15).toFixed(9), 1.25, (5.4).toFixed(9), 2.02e6]);
-    const ty = typesOf([...pick(facts, R30.days, 'all'), fact('2026-11-17', 0.004, { type: 'tiny' })]);
-    expect(ty.map((t) => [t.type, t.big])).toEqual([['主 session', 'output'], ['planner', 'output']]);
-    const rows = [fact('2026-11-17', 1, { task: 'b', id: '1' }), fact('2026-11-17', 0.5, { task: 'a', id: '2', acc: 'x' }), fact('2026-11-17', 0.5, { task: 'a', id: '3' }), fact('2026-11-17', 0.004, { task: 'c', id: '4' })];
-    expect(topOf(rows, 'task').map((t) => [t.name, t.n, t.accs])).toEqual([['a', 2, ['x', 'a']], ['b', 1, ['a']]]);
-    expect(topOf(rows, 'session').map((t) => t.key)).toEqual(['1', '2', '3']);
   });
 });
 
@@ -151,9 +147,8 @@ describe('spend — the overview (F6)', () => {
     expect(askOf(rows, '1 09:00', NOW)).toBe('週三 09:00 重置的帳號 已用完（5h 用了 104%）；週一 09:00 重置的帳號 會在重設前用完：5h 約 11:00（估）。可以換到「週二 09:00 重置的帳號」。');
     expect(askOf(rows.filter((q) => q.tone === 'ok'), null, NOW)).toBeNull();
   });
-  it('dailyOf is one amount per day of the range, narrowed to the account', () => {
-    expect(dailyOf(facts, W.days, 'all')).toEqual([0, 0, 0, 0, 0.4, 1.25, 3.75]);
-    expect(dailyOf(facts, W.days, '4 12:00')).toEqual([0, 0, 0, 0, 0, 1.25, 3.75]);
+  it('drops the helpers no page draws (todo station-ui-19)', () => {
+    for (const name of ['typesOf', 'topOf', 'dailyOf']) expect(spend, name).not.toHaveProperty(name);
   });
   const acc = (key: string, pct: number, more: Record<string, unknown> = {}) => ({ key, wd: 1, hm: '09:00', forecast: { pct, resets: NOW + 864e5, out: null }, windows: [], ...more });
   const win = (start: number | undefined, end: number, v: number) => ({ ...(start === undefined ? {} : { start }), end, steps: [{ from: end - H, to: end, v }] });

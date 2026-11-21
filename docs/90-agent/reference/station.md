@@ -230,9 +230,9 @@ The old page's `kpiHtml` is now 回顧 › 花費, `SpendTab` (`station-ui/src/c
 It has three views, 組成, 每天 and 用量與額度, and `?view=` opens one (`station-ui/src/components/Spend.tsx:233`, `const VIEWS: [View, string][] = [['comp', '組成'], ['day', '每天'], ['use', '用量與額度']];`).
 每天 opens with `Kpis` (`station-ui/src/components/Spend.tsx:40`, `function Kpis({ kpi, range, days, note }`): the range total, the 比前一段 delta with the
 previous total beside it, the daily average and the costliest day, all from `kpiOf`
-(`station-ui/src/lib/spend.ts:149`, `export function kpiOf(facts: Fact[], r: Range, acc: string): Kpi {`). The account split is the chart's legend and 分段, not a
+(`station-ui/src/lib/spend.ts:148`, `export function kpiOf(facts: Fact[], r: Range, acc: string): Kpi {`). The account split is the chart's legend and 分段, not a
 cell of its own, and the period is 回顧's control, shared by its tabs. 額度 is a section of 用量與額度, not a tab:
-`Quota` draws one row per account from `quotaRows` (`station-ui/src/lib/spend.ts:185`, `export function quotaRows(data: StationData | null, accounts: Account[], now = NaN): QuotaRow[] {`)
+`Quota` draws one row per account from `quotaRows` (`station-ui/src/lib/spend.ts:170`, `export function quotaRows(data: StationData | null, accounts: Account[], now = NaN): QuotaRow[] {`)
 with the 7d meter and `每 1% 7d 額度約` (`station-ui/src/components/Spend.tsx:221`, `每 1% 7d 額度約`). `#/spend/quota7` and `#/spend/quota5h` still parse to this tab with the word kept in `parts`
 (`station-ui/src/lib/route.ts:63`, `return to('review', null, tab === 'spend' && SPEND_TABS.has(more[0]) ? [more[0]] : [], undefined, tab);`),
 and `viewOf` opens them on 用量與額度 (`station-ui/src/components/Spend.tsx:235`, `export function viewOf(route: { query: URLSearchParams; parts: string[] }): View {`); the stepped 7d and 5h charts have no v2 counterpart.
@@ -745,17 +745,17 @@ and beside it 哪種做法比較貴, the landed tasks grouped by the route they 
 (`station-ui/src/components/Spend.tsx:296`, `function RoutesCard({ rows }: { rows: RouteCost[] }) {`).
 
 每天 opens with `spend-kpi`, the period's total, its change against the window before, the daily average and the costliest day (`kpiOf`,
-`station-ui/src/lib/spend.ts:149`, `export function kpiOf(facts: Fact[], r: Range, acc: string): Kpi {`), with no comparison where the data does not reach
+`station-ui/src/lib/spend.ts:148`, `export function kpiOf(facts: Fact[], r: Range, acc: string): Kpi {`), with no comparison where the data does not reach
 back that far; and under it a note, read once per period from `GET /station/spend`, giving the machine-wide transcripts' figure for the
 same days, "usage-compare" rule, never added to the total
 (`station-ui/src/components/Spend.tsx:329`, `&to=${b}&top=10`).
 Every number comes from one list of facts, built from each session's `days` rows and `spans`
-(`station-ui/src/lib/spend.ts:88`, `export function factsOf(data: StationData | null): { facts: Fact[]; spans: Span[] } {`), so the KPI, the legend and the
+(`station-ui/src/lib/spend.ts:87`, `export function factsOf(data: StationData | null): { facts: Fact[]; spans: Span[] } {`), so the KPI, the legend and the
 day table carry the same `data-sum`.
 
 `spend-chart` is one stacked bar a day, today at the right. Its height is 花費, token or 時間, and its segments are 依帳號, 依 model,
 主 session 對 agent, 依成分, 依 stage or 依 agent 類型; under 時間 only 帳號, stage and 主 session 對 agent remain, because a span records no model,
-no kind and no type (`station-ui/src/lib/spend.ts:31`, `export const TIME_DIMS: Dim[] = ['acc', 'stage', 'who'];`). The legend adds up
+no kind and no type (`station-ui/src/lib/spend.ts:30`, `export const TIME_DIMS: Dim[] = ['acc', 'stage', 'who'];`). The legend adds up
 to the total, and 帳號 segments carry the rename button. The names are one profile key, `station.accounts`
 (`'<weekday> HH:MM=<name>;…'`, the account's reset key, plus the first eight characters of each uuid that is that account's alone),
 posted to `POST /profile` with `scope=machine`
@@ -773,7 +773,7 @@ its comparison is the first line of `spend-kinds`, which says what share of toke
 (`station-ui/src/components/Spend.tsx:174`, `cache read 佔 token 的`). So are the step-line 7d and 5h charts and `FK_QSHARE`'s per-bar
 share of a rise, with no line saying so: `#/spend/quota7` and `#/spend/quota5h` open 用量與額度 (see What each row holds, above). The numbers behind the quota summary are
 still `STATION.quota.accounts`, with `pp7` and `pp5`, the dollars per 1% of the week and of the newest 5h window
-(`station-ui/src/lib/spend.ts:185`, `export function quotaRows(data: StationData | null, accounts: Account[], now = NaN): QuotaRow[] {`).
+(`station-ui/src/lib/spend.ts:170`, `export function quotaRows(data: StationData | null, accounts: Account[], now = NaN): QuotaRow[] {`).
 The old arithmetic, `FK_QSHARE`, still sits in `assets/station/quota-share.js:1`, `額度分配 (FK_QSHARE)`, but the page does not load it and `serve` does not answer it
 (`scripts/station.js:86`, `const SERVED = ['vendor/jsqr.js', 'flows.json'];`).
 
@@ -965,7 +965,7 @@ It answers JSON: `range`, `prev` (the same number of days before it, with `sessi
 with the two cache writes apart), `types`, `byModel`, `top` (the `n` costliest sessions, 10 by default and at most 50) and `verified`. A range that does not parse is a 400. Each session's row is held
 in memory while `keyOf` says its files have not moved, so only the first request reads every transcript. 花費 asks it once per range and shows its machine-wide total as a note, not as part
 of the figure above it. The data file also carries `prices`, `perMillion` in `lib/prices.js:45`, `const perMillion = {`, which `spend-kinds` reads the newest Opus unit prices from
-(`station-ui/src/lib/spend.ts:181`, `export function opusRate(prices: unknown): Five | null {`).
+(`station-ui/src/lib/spend.ts:166`, `export function opusRate(prices: unknown): Five | null {`).
 
 `GET /station/weekly` is the 週報 page's list (`scripts/station.js:871`, `if (req.method === 'GET' && url.pathname === '/station/weekly') {`; `list` in
 `lib/weekly-store.js:38`, `function list(configDir) {`): `{ reports }`, one row per `<until>.json` archived under `<configDir>/fankeel/weekly/` — `until`, `since`, `done`, `ongoing`, `projects`, `html` — newest end date first,
@@ -1184,7 +1184,7 @@ project's directory is still in it, and a request naming one that somehow still 
 `node <plugin>/scripts/task.js profile set station.hide false --project <path>`, run by hand.
 
 Second: the colour the page gives a series is its position in a list, not anything tied to the thing itself. On 花費 an account's colour is its place among the accounts
-(`station-ui/src/lib/spend.ts:113`, `key: a.key, name: a.name, slot: a.unknown ? 0 : (i % 6) + 1`), so a hidden session's account shifting out of the list shifts every account after it into the next colour. The old page did the same
+(`station-ui/src/lib/spend.ts:112`, `key: a.key, name: a.name, slot: a.unknown ? 0 : (i % 6) + 1`), so a hidden session's account shifting out of the list shifts every account after it into the next colour. The old page did the same
 with a project's `--p-0` through `--p-5` (`assets/station/station.css:15`, `--p-0:#015f98;`), a file nothing serves any more. Accepted as the cost of a colour meaning "position" rather than "identity" — a hash-based scheme would
 stop that shift but would move every existing colour today, a larger change than this one.
 
