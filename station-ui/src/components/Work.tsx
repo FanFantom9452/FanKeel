@@ -3,9 +3,9 @@
 // gate、派工、經過、對話由 F2 在 Session.tsx 頂層註冊（下面的副作用 import 載入它；還沒註冊時就沒有那幾個分頁），diff 在這裡註冊、排第一。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
-import { ChevronDown, ChevronUp, Copy, FileDiff, FolderOpen, ListTodo, PanelRight, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, FileDiff, FolderOpen, ListTodo, PanelRight, Trash2, X } from 'lucide-react';
 import { clockText, costByStage, detailOf, detailUrl, dollars, stageAt, took, type Detail } from '@/lib/detail';
-import { getText, type Got } from '@/lib/fetch';
+import { getText, postForm, type Got } from '@/lib/fetch';
 import { fetchDiff, fetchTree, type Hunk, type TreeEntry } from '@/lib/files';
 import { PanelMenu, usePanel, useLayoutSync, type Place, type Side } from '@/lib/layout';
 import { dayOf, usd } from '@/lib/model.js';
@@ -15,6 +15,9 @@ import { hrefOf } from '@/lib/route';
 import type { PageProps, StationData } from '@/lib/route';
 import { NEED_WORD, costOf, lastOf, needOf, startOf, type Sess } from '@/lib/sessions';
 import { registerWorkTab, workTab, workTabs } from '@/lib/worktabs';
+import { toast } from 'sonner';
+import { HOLD_MS, hold } from '@/lib/answer.js';
+import { rowOutcome, staleOutcome, whyWord } from '@/lib/outcome';
 import { Button } from '@/components/ui/button';
 import { TodoPanel, plain, todoOrder, todoTone, type TodoEntry } from './TodoPanel';
 import './Work.css';
@@ -82,6 +85,73 @@ function todosOf(data: StationData | null): TodoList[] {
   const out: TodoList[] = [], seen = new Set<string>();
   for (const p of Array.isArray(raw) ? (raw as { todos?: TodoList[] }[]) : []) for (const t of p.todos ?? []) if (t && !seen.has(t.pkey)) { seen.add(t.pkey); out.push(t); }
   return out;
+}
+
+// 清掉（todo station-ui-20）：「現在」被拒時叫人到這裡按「仍然清掉」（Now.tsx 的 clearWord）。
+const FRESH_MS = 12 * 3600e3; // lib/registry.js:24 STALE_MS：12 小時內有動作的 stale，station 不清，要 force
+const LOST = '連不上 station serve；確認它還在跑再試一次';
+const timers = { setTimeout: (f: () => void, t: number) => window.setTimeout(f, t), clearTimeout: (t: number) => window.clearTimeout(t) };
+const nonceOf = (p: PageProps) => (typeof p.data?.nonce === 'string' ? p.data.nonce : '');
+/** 停了 12 小時以上、station 會清的 stale session，依 registry（root）分組。 */
+export function staleByRoot(all: Sess[], now: number): Map<string, Sess[]> {
+  const out = new Map<string, Sess[]>();
+  for (const s of all) if (s.state === 'stale' && s.root && now - lastOf(s) >= FRESH_MS) out.set(s.root, [...(out.get(s.root) ?? []), s]);
+  return out;
+}
+/** 先扣 HOLD_MS，toast 上可復原；時間到才 send。send 回 null 是全清掉，字串是第一個沒清掉的原因；done 在送完或復原後跑。 */
+function held(what: string, send: () => Promise<string | null>, done: () => void) {
+  const h = hold(async () => {
+    const why = await send();
+    if (why === null) toast.success(what + '：清掉了', { description: '工作頁的 Sessions 清單裡仍查得到它。' });
+    else toast.error(what + '：沒有全部清掉', { description: why });
+    done();
+  }, HOLD_MS, timers);
+  toast(what, { description: HOLD_MS / 1000 + ' 秒內可以復原', duration: HOLD_MS, action: { label: '復原', onClick: () => { if (h.cancel()) done(); } } });
+}
+function ClearStale({ p, all }: { p: PageProps; all: Sess[] }) {
+  const [busy, setBusy] = useState(false);
+  const groups = staleByRoot(all, p.now);
+  const n = [...groups.values()].reduce((k, l) => k + l.length, 0);
+  if (!n) return null;
+  const off = p.data?.serve !== true;
+  const go = () => {
+    setBusy(true);
+    held('要清掉 ' + n + ' 個停了的 session', async () => {
+      let why: string | null = null;
+      for (const root of groups.keys()) {
+        const out = staleOutcome(await postForm('/clear-stale', { root, nonce: nonceOf(p) }));
+        if (!out) return LOST;
+        const first = [...out.values()][0];
+        if (first !== undefined && why === null) why = whyWord(first);
+      }
+      return why;
+    }, () => { setBusy(false); p.reload(); });
+  };
+  return (
+    <button type="button" className="wk-desk" data-action="clear-stale" disabled={busy || off} aria-busy={busy || undefined}
+      title={off ? '這頁不是 station serve 給的，不能清；用 task.js clear' : '清掉停了 12 小時以上的 ' + n + ' 個 session'} onClick={go}>
+      <Trash2 aria-hidden="true" />{busy ? '清除中…' : '清掉 ' + n + ' 個'}
+    </button>
+  );
+}
+function ForceClear({ s, p }: { s: Sess; p: PageProps }) {
+  const [busy, setBusy] = useState(false);
+  if (s.state !== 'stale' || !s.root) return null;
+  const root = s.root;
+  const off = p.data?.serve !== true;
+  const go = () => {
+    setBusy(true);
+    held('要清掉「' + (s.task ?? s.id.slice(0, 8)) + '」', async () => {
+      const r = rowOutcome(await postForm('/clear', { root, id: s.id, nonce: nonceOf(p), force: '1' }));
+      return r.ok ? null : r.lost ? LOST : r.why;
+    }, () => { setBusy(false); p.reload(); });
+  };
+  return (
+    <button type="button" className="wk-desk" data-action="clear-row" disabled={busy || off} aria-busy={busy || undefined}
+      title="這個 session 停了：確認它的 Claude Code 已經關了再按" onClick={go}>
+      <Trash2 aria-hidden="true" />{busy ? '清除中…' : '仍然清掉'}
+    </button>
+  );
 }
 
 // 抽屜讀到的改動檔，diff 分頁拿來切上一個、下一個；以 session id 為鍵。
@@ -160,6 +230,7 @@ function Left({ p, all, sel }: { p: PageProps; all: Sess[]; sel: Sess | null }) 
           <a href={withQuery(here, q, { left: null })} aria-current={!todo || undefined}>Sessions <span className="num">{all.length}</span></a>
           <a href={withQuery(here, q, { left: 'todo' })} aria-current={todo || undefined}><ListTodo aria-hidden="true" />TODO <span className="num">{todos.length}</span></a>
         </nav>
+        <ClearStale p={p} all={all} />
         <PanelMenu id="sessions" label="Sessions" />
       </header>
       {todo ? (
@@ -258,10 +329,11 @@ function TaskCard({ s, p, all, files, openFiles }: { s: Sess; p: PageProps; all:
           <span className="wk-stage">{s.stage}</span>
         </span>
         <button type="button" className="wk-desk" title={'複製 ' + resume + '，在 Desktop 或終端機接著這段對話'} onClick={copy}><Copy aria-hidden="true" />複製接續指令</button>
+        <ForceClear s={s} p={p} />
         <span role="status" aria-live="polite" className="wk-said">{said}</span>
       </header>
       <div data-block="card-wait" className="wk-wait" data-need={need}>
-        {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
+        {need === 'wait' ? <>卡在 {s.stage}，等你回答 <Button size="sm" data-action="answer" onClick={() => p.openGate(s.id)}>回答</Button> <Button variant="outline" size="sm" asChild><a href={hrefOf('work', s.id, 'gate')}>展開</a></Button></> : <>{s.stage ?? '—'} · {NEED_WORD[need]}</>}
       </div>
       <dl data-block="card-facts" className="wk-facts">
         <div><dt>開始</dt><dd className="num">{clockText(startOf(s) || null) ?? '—'}</dd></div>
@@ -287,7 +359,9 @@ export function Work(p: PageProps) {
   const left = usePanel('sessions', 'left');
   const drawer = usePanel('changes', 'right');
   const files = useChanged(sel);
-  const tab = p.route.tab ?? 'card';
+  const asked = p.route.tab ?? 'card';
+  // 舊網址的 cost、plan 這類分頁（#/s/<id>/plan、/f/<id>/plan）沒有對應的工作分頁：落到任務卡，不畫佔位字（todo station-ui-18）。
+  const tab = asked === 'card' || workTab(asked) ? asked : 'card';
   const q = p.route.query;
   const [peek, setPeek] = useState(false);
   useEffect(() => setPeek(false), [tab]);
@@ -314,7 +388,7 @@ export function Work(p: PageProps) {
   } else if (tab === 'card') {
     body = <TaskCard s={sel} p={p} all={all} files={files} openFiles={openFiles} />;
   } else {
-    body = reg ? reg.render(sel as Session, p) : <p className="wk-empty">這個分頁還沒有做好。</p>;
+    body = reg ? reg.render(sel as Session, p) : <TaskCard s={sel} p={p} all={all} files={files} openFiles={openFiles} />;
   }
   const tabHref = (t: string) => withQuery(t === 'card' ? hrefOf('work', sel?.id) : hrefOf('work', sel?.id, t), q, { todo: null });
   return (

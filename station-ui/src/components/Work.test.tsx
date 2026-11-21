@@ -10,7 +10,10 @@ import { blankDetail } from '@/lib/detail';
 import { resetLayoutForTest } from '@/lib/layout';
 import { registerWorkTab } from '@/lib/worktabs';
 import type { PageProps } from '@/lib/route';
-import { Work, historyOf, lastDays, shareOf } from './Work';
+import { Work, historyOf, lastDays, shareOf, staleByRoot } from './Work';
+import { postForm } from '@/lib/fetch';
+import { HOLD_MS } from '@/lib/answer.js';
+import { parseRoute } from '@/lib/route';
 
 vi.mock('@/lib/pages', () => ({ registerPage: vi.fn() }));
 vi.mock('@/lib/files', () => ({ fetchTree: vi.fn(), fetchDiff: vi.fn() }));
@@ -256,5 +259,80 @@ describe('pure parts', () => {
       days: [{ day: TODAY, stage: 'design', model: null, who: 'main' as const, type: null, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }, cost: null, usd: 1.5, estimated: false }],
       events: [{ t: NOW - 7e5, kind: 'gate' as const, turn: 1, askedAt: null, qs: [{ q: '進 plan？', a: '進 Plan', own: false, labels: [] }] }] };
     expect(historyOf(d, NOW)).toEqual([{ stage: 'design', took: '50 分', answer: '進 Plan', usd: '$1.50' }, { stage: 'plan', took: '10 分', answer: null, usd: null }]);
+  });
+});
+
+// 工作頁的兩顆清掉鈕（todo station-ui-20）與舊網址的分頁（todo station-ui-18）。
+describe('Work clear controls and old tabs', () => {
+  const STALE = { id: 'cccc3333', root: 'F:/ws', pkey: 'fankeel', task: '舊任務', stage: 'build', route: A.route, updated: NOW - 30 * 3600e3, state: 'stale' };
+  const FRESH = { ...STALE, id: 'dddd4444', task: '剛停的', updated: NOW - 3600e3 };
+  function withStale(extra: object[], hash: { id?: string; tab?: string } = {}): PageProps {
+    const p = props(hash);
+    const d = p.data as unknown as { sessions: object[] };
+    p.data = { ...d, serve: true, sessions: [...d.sessions, ...extra] } as unknown as PageProps['data'];
+    return p;
+  }
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => {
+    vi.mocked(postForm).mockClear();
+    vi.mocked(postForm).mockResolvedValue({ ok: true, data: '{"cleared":1,"refused":[]}' } as never);
+  });
+
+  it('staleByRoot keeps only sessions stale for 12 hours or more, grouped by registry', () => {
+    const other = { ...STALE, id: 'eeee5555', root: 'G:/ws' };
+    const got = staleByRoot([A, B, STALE, FRESH, other] as never, NOW);
+    expect([...got].map(([root, l]) => [root, l.map((s) => s.id)])).toEqual([['F:/ws', ['cccc3333']], ['G:/ws', ['eeee5555']]]);
+  });
+
+  it('清掉 N 個 holds five seconds, then posts /clear-stale once per registry with the nonce', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = withStale([STALE, FRESH]);
+      const { container } = render(<Work {...p} />);
+      const btn = container.querySelector('[data-action="clear-stale"]') as HTMLButtonElement;
+      expect(btn.textContent).toContain('清掉 1 個');
+      fireEvent.click(btn);
+      await pass(HOLD_MS - 1);
+      expect(postForm).not.toHaveBeenCalled();
+      await pass(1);
+      await pass(0);
+      expect(vi.mocked(postForm).mock.calls).toEqual([['/clear-stale', { root: 'F:/ws', nonce: 'n' }]]);
+      expect(p.reload).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('仍然清掉 on a stopped session\'s task card posts /clear with force after the hold', async () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<Work {...withStale([FRESH], { id: 'dddd4444' })} />);
+      fireEvent.click(container.querySelector('[data-block="task-card"] [data-action="clear-row"]')!);
+      await pass(HOLD_MS);
+      await pass(0);
+      expect(vi.mocked(postForm).mock.calls).toEqual([['/clear', { root: 'F:/ws', id: 'dddd4444', nonce: 'n', force: '1' }]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws neither clear control when nothing has stopped, and disables them off a station', () => {
+    const { container, unmount } = render(<Work {...withStale([], { id: 'aaaa1111' })} />);
+    expect(container.querySelector('[data-action="clear-stale"]')).toBeNull();
+    expect(container.querySelector('[data-action="clear-row"]')).toBeNull();
+    expect(container.querySelector('[data-block="card-wait"] [data-action="answer"]')).not.toBeNull();
+    unmount();
+    const off = withStale([STALE], { id: 'cccc3333' });
+    (off.data as unknown as { serve: boolean }).serve = false;
+    const again = render(<Work {...off} />);
+    expect((again.container.querySelector('[data-action="clear-stale"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((again.container.querySelector('[data-action="clear-row"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it.each(['#/s/aaaa1111/cost', '#/s/aaaa1111/plan', '#/work/aaaa1111/nope'])('%s opens the task card, never the placeholder', (hash) => {
+    const r = parseRoute(hash);
+    const { container } = render(<Work {...props({ id: r.id, tab: r.tab })} />);
+    expect(container.textContent).not.toContain('這個分頁還沒有做好。');
+    expect(container.querySelector('[data-block="task-card"]')).not.toBeNull();
   });
 });

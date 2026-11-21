@@ -211,7 +211,7 @@ function GateView({ g, nonce, reload }: { g: GateCard; nonce: string; reload(): 
 }
 // 扣住或正在清的 session id。模組層一份：離開「現在」再回來會重掛 Also，per-mount 的 busy 擋不住第二次扣住、兩邊都 POST /clear。
 const clearing = new Set<string>();
-// 「仍然清掉」在工作頁的 session 清單上，「現在」沒有這顆鈕。
+// 「仍然清掉」在工作頁：選到那個停了的 session，任務卡上有這顆鈕（Work.tsx 的 ForceClear）；「現在」沒有它。
 const clearWord = (reason: string) => (/fresh/.test(reason)
   ? '沒清掉：它 12 小時內還有動作，station 不清。到工作頁的 session 清單確認那個 Claude Code 已經關了，再按「仍然清掉」。'
   : whyWord(reason));
