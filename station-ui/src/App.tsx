@@ -1,19 +1,14 @@
 // station-ui/src/App.tsx — v2 的整頁：每 3 秒讀 station-data.js；location.hash 經 parseRoute 選四分頁加偏好（spec §1），全包在 V4 外框 Shell 裡。
-// 頁元件由各組在 Now.tsx、Work.tsx、Files.tsx 頂層 registerPage（lib/pages.ts）；下面的 glob 把這三個檔載進來，檔還不在就回空。回顧由這裡註冊成 review.js 的外殼。
-// 沒註冊的頁畫「尚未完成」條，底下照舊畫 route.legacy 指的舊頁；偏好一律是 Settings（這輪照舊頁），偏好 › 關於 是舊頁腳。/m 畫 Mobile，不包 Shell。
+// 頁元件由各組在 Now.tsx、Work.tsx、Files.tsx 頂層 registerPage（lib/pages.ts）；下面的 glob 把這三個檔載進來。回顧由這裡註冊成 review.js 的外殼。
+// 沒註冊的頁只畫「尚未完成」條（舊頁已拿掉，todo station-ui-19）；#/docs/prose 畫 Docs 的寫作風格卡；偏好一律是 Settings，偏好 › 關於 是舊頁腳。/m 畫 Mobile，不包 Shell。
 // 頁裡的 openGate、鈴鐺與 ⌘K 都開同一個閘門抽屜；送出先扣 5 秒（toast 上有復原），時間到才 POST /answer；扣住的關卡記在 GateDrawer 的 store，「現在」讀同一份。
 import { useEffect, useMemo, useState } from 'react';
 import type { ComponentType } from 'react';
 import { toast } from 'sonner';
 import { Docs } from '@/components/Docs';
 import { GateDrawer, GateToaster, HeldToast, heldKey, holdGate, releaseGate, useHeld } from '@/components/GateDrawer';
-import { GatePage } from '@/components/GatePage';
 import { Mobile } from '@/components/Mobile';
-import Now from '@/components/Now';
 import { Palette } from '@/components/Palette';
-import { Projects } from '@/components/Projects';
-import { Session as SessionPage } from '@/components/Session';
-import { Sessions } from '@/components/Sessions';
 import { Settings } from '@/components/Settings';
 import { About, PrefsNav, Shell } from '@/components/Shell';
 import type { ProjectOpt } from '@/components/Shell';
@@ -26,31 +21,19 @@ import { docQuery, paletteGroups } from '@/lib/palette.js';
 import type { DocHit, PaletteItem } from '@/lib/palette.js';
 import { POLL_MS, START, loadOf, readOnce, step } from '@/lib/poll.js';
 import { hrefOf, parseRoute, withQuery } from '@/lib/route';
-import type { LegacyKey, PageKey, PageProps, StationData } from '@/lib/route';
+import type { PageKey, PageProps, StationData } from '@/lib/route';
 
 // eager：build 時變成靜態 import（app.js 不含 import(）；各檔頂層的 registerPage 在 App 第一次畫之前跑完。
 import.meta.glob(['./components/Now.tsx', './components/Work.tsx', './components/Files.tsx'], { eager: true });
 
-// 還沒換成新頁時，route.legacy 指的舊頁（舊 Spend 由 I 拿掉，#/spend 是回顧外殼，legacy 為 null）；專案細節、週報分頁由 Projects、Docs 自己看 route.parts 與 query 分。
-const LEGACY: Partial<Record<LegacyKey, ComponentType<PageProps>>> = {
-  now: Now,
-  session: SessionPage,
-  gate: GatePage,
-  sessions: Sessions,
-  projects: Projects,
-  docs: Docs,
-  settings: Settings,
-};
 const LABEL: Record<PageKey, string> = { now: '現在', work: '工作', files: '檔案', review: '回顧', prefs: '偏好' };
 
 function Fallback({ note, detail, ...p }: PageProps & { note?: string; detail?: string }) {
-  const Legacy = p.route.legacy ? LEGACY[p.route.legacy] : undefined;
   return (
     <div className="p-4 md:p-8">
       <p data-block="page-pending" title={detail} className="mb-4 rounded-md border border-dashed px-4 py-2 text-sm text-muted-foreground">
-        「{LABEL[p.route.page]}」新版尚未完成{Legacy ? '，先用舊頁。' : '。'}{note}
+        「{LABEL[p.route.page]}」新版尚未完成。{note}
       </p>
-      {Legacy && <Legacy {...p} />}
     </div>
   );
 }

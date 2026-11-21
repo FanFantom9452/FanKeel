@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createElement } from 'react';
@@ -7,7 +7,13 @@ import App from './App';
 import { useHeld } from '@/components/GateDrawer';
 import { viewOf } from '@/components/Spend';
 import { hrefOf, parseRoute } from '@/lib/route';
-import type { LegacyKey, PageKey, Route } from '@/lib/route';
+import type { PageKey, Route } from '@/lib/route';
+import { Review } from '@/components/Review';
+
+// 頁由各檔 registerPage 掛上（這裡 mock 成 h.registered）；probe 換上只記下 App 傳的 props、不畫東西的頁。
+const probe = (...keys: string[]) => {
+  for (const k of keys) h.pages.set(k, (p: Record<string, unknown>) => { h.props.set(k, p); return null; });
+};
 
 // Every page module App imports is wrapped: the wrapper records the props App passed under the
 // page's key and draws nothing, unless h.real is on (the reachability describe) or it is always drawn.
@@ -36,11 +42,6 @@ vi.mock('@/lib/pages', () => ({ registerPage: (k: string, r: unknown) => { h.reg
 vi.mock('@/lib/lazy', () => ({ useLazy: () => h.lazy }));
 vi.mock('@/components/Shell', (orig) => h.wrap('Shell', 'shell', orig, true));
 vi.mock('@/components/Palette', (orig) => h.wrap('Palette', 'palette', orig, true));
-vi.mock('@/components/Now', (orig) => h.wrap('default', 'now', orig));
-vi.mock('@/components/Session', (orig) => h.wrap('Session', 'session', orig));
-vi.mock('@/components/GatePage', (orig) => h.wrap('GatePage', 'gate', orig));
-vi.mock('@/components/Sessions', (orig) => h.wrap('Sessions', 'sessions', orig));
-vi.mock('@/components/Projects', (orig) => h.wrap('Projects', 'projects', orig));
 vi.mock('@/components/Docs', (orig) => h.wrap('Docs', 'docs', orig));
 vi.mock('@/components/Settings', (orig) => h.wrap('Settings', 'settings', orig));
 vi.mock('@/components/Mobile', (orig) => h.wrap('Mobile', 'mobile', orig));
@@ -75,6 +76,7 @@ describe('App hold, undo and refusal', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    h.pages.clear();
   });
 
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -86,6 +88,7 @@ describe('App hold, undo and refusal', () => {
   const send = () => fireEvent.click(document.querySelector('[data-block="gate-drawer"] [data-action="send"]')!);
   async function ready() {
     h.props.clear();
+    probe('now');
     render(<App />);
     await pass(0);
     expect(cards()).toContain('任務甲');
@@ -198,6 +201,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    h.pages.clear();
     history.replaceState(null, '', '/');
   });
 
@@ -214,41 +218,32 @@ describe('App routes location.hash to a page inside the Shell', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
 
-  // [hash, the page the Shell marks, the old page that draws it under a 尚未完成 strip until that page registers]
-  const ROUTES: [string, PageKey, LegacyKey][] = [
-    ['', 'now', 'now'], ['#/', 'now', 'now'], ['#/live', 'now', 'now'], ['#/nope', 'now', 'now'],
-    ['#/s/aaaaaaaa-1', 'work', 'session'], ['#/work/aaaaaaaa-1/chat', 'work', 'session'],
-    ['#/s/aaaaaaaa-1/gate', 'work', 'gate'], ['#/work/aaaaaaaa-1/gate', 'work', 'gate'],
-    ['#/sessions', 'work', 'sessions'], ['#/work', 'work', 'sessions'],
-    ['#/projects/fankeel', 'work', 'projects'], ['#/work?left=todo', 'work', 'projects'],
-    ['#/docs', 'files', 'docs'], ['#/files?path=docs%2Fa.md', 'files', 'docs'],
-    ['#/weekly/2026-11-14', 'review', 'docs'], ['#/review/weekly', 'review', 'docs'],
+  // [hash, the page the Shell marks]：舊網址也都落在四頁之一，舊頁元件已經拿掉（todo station-ui-19）。
+  const ROUTES: [string, PageKey][] = [
+    ['', 'now'], ['#/', 'now'], ['#/live', 'now'], ['#/nope', 'now'],
+    ['#/s/aaaaaaaa-1', 'work'], ['#/work/aaaaaaaa-1/chat', 'work'], ['#/s/aaaaaaaa-1/gate', 'work'], ['#/work/aaaaaaaa-1/gate', 'work'],
+    ['#/sessions', 'work'], ['#/work', 'work'], ['#/projects/fankeel', 'work'], ['#/work?left=todo', 'work'],
+    ['#/docs', 'files'], ['#/files?path=docs%2Fa.md', 'files'], ['#/weekly/2026-11-14', 'review'], ['#/review/weekly', 'review'],
   ];
-  const KEYS = ['now', 'session', 'gate', 'sessions', 'projects', 'docs', 'settings', 'mobile'];
+  const KEYS = ['docs', 'settings', 'mobile'];
+  const WORD: Record<string, string> = { now: '現在', work: '工作', files: '檔案', review: '回顧' };
 
-  it.each(ROUTES)('%j is %s in the Shell, drawn by the old %s under a 尚未完成 strip while nothing registers it', async (hash, page, legacy) => {
+  it.each(ROUTES)('%j is %s in the Shell, and with nothing registered only the 尚未完成 strip draws', async (hash, key) => {
     await at('/' + hash);
-    const p = h.props.get(legacy) as unknown as Seen | undefined;
-    expect(p).toBeDefined();
-    const want = parseRoute(hash);
-    expect([p!.route.page, p!.route.legacy, p!.route.parts, p!.route.query.toString()]).toEqual([page, legacy, want.parts, want.query.toString()]);
-    expect(p!.data?.sessions).toHaveLength(2);
-    for (const f of ['go', 'reload', 'openGate'] as const) expect(typeof p![f]).toBe('function');
-    expect(h.props.get('shell')?.current).toBe(page);
-    expect(document.querySelector('[data-block="page-pending"]')).not.toBeNull();
-    for (const other of KEYS.filter((k) => k !== legacy)) expect(h.props.has(other)).toBe(false);
+    expect(h.props.get('shell')?.current).toBe(key);
+    expect(document.querySelector('[data-block="page-pending"]')?.textContent).toBe('「' + WORD[key] + '」新版尚未完成。');
+    for (const k of KEYS) expect(h.props.has(k)).toBe(false);
   });
 
-  it('a registered page draws instead of the old page, with no 尚未完成 strip', async () => {
-    h.pages.set('work', (p: Record<string, unknown>) => { h.props.set('work', p); return null; });
-    try {
-      await at('/#/work/aaaaaaaa-1/gate');
-      expect((h.props.get('work') as unknown as Seen).route.id).toBe('aaaaaaaa-1');
-      expect(h.props.has('gate')).toBe(false);
-      expect(document.querySelector('[data-block="page-pending"]')).toBeNull();
-    } finally {
-      h.pages.clear();
-    }
+  it.each(ROUTES)('%j hands the registered %s page the parsed route, the data and go, reload, openGate', async (hash, key) => {
+    probe(key);
+    await at('/' + hash);
+    const p = page(key)!;
+    const want = parseRoute(hash);
+    expect([p.route.page, p.route.parts, p.route.query.toString()]).toEqual([key, want.parts, want.query.toString()]);
+    expect(p.data?.sessions).toHaveLength(2);
+    for (const f of ['go', 'reload', 'openGate'] as const) expect(typeof p[f]).toBe('function');
+    expect(document.querySelector('[data-block="page-pending"]')).toBeNull();
   });
 
   it.each(['#/spend/quota7', '#/review', '#/review/explore'])('%j is 回顧 with only the 尚未完成 strip while review.js has not registered', async (hash) => {
@@ -359,19 +354,21 @@ describe('App routes location.hash to a page inside the Shell', () => {
     expect(document.querySelector('[data-block="gate-drawer"]')).toBeNull();
   });
 
-  it('the old #/weekly/<until> hands Docs the weekly tab and that issue in the query', async () => {
+  it('the old #/weekly/<until> hands 回顧 the weekly tab and that issue in the query', async () => {
+    probe('review');
     await at('/#/weekly/2026-11-14');
-    const q = page('docs')!.route.query;
+    const q = page('review')!.route.query;
     expect([q.get('tab'), q.get('until')]).toEqual(['weekly', '2026-11-14']);
   });
 
   it('a hashchange moves to the next page, and go() is what a page uses to get there', async () => {
+    probe('now', 'work');
     await at('/' + hrefOf('now'));
     expect(page('now')).toBeDefined();
     hop('#/sessions');
     await pass(0);
-    expect(page('sessions')).toBeDefined();
-    act(() => page('sessions')!.go('#/spend'));
+    expect(page('work')).toBeDefined();
+    act(() => page('work')!.go('#/spend'));
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await pass(0);
     expect(location.hash).toBe('#/spend');
@@ -379,6 +376,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
   });
 
   it('openGate from a page opens the gate drawer on that session', async () => {
+    probe('now');
     await at('/#/');
     act(() => page('now')!.openGate('aaaaaaaa-1'));
     await pass(0);
@@ -386,6 +384,7 @@ describe('App routes location.hash to a page inside the Shell', () => {
   });
 
   it('reload from a page reads station-data.js again at once', async () => {
+    probe('now');
     await at('/#/');
     const before = reads;
     act(() => page('now')!.reload());
@@ -475,47 +474,49 @@ function serve(url: string, t: number) {
   return new Response('not found', { status: 404 });
 }
 
-// page: the h.props key that must be the one drawing it.
-type Reach = { flow: string; url: string; page: string; action: string; before?: () => Promise<void> };
+// shell：Shell 標的頁；null 是 /m，Mobile 自己畫、不包 Shell。
+type Reach = { flow: string; url: string; shell: PageKey | null; action: string };
+// F4（比較）、F5（專案頁的 TODO）、F7（文件頁搜尋）隨舊頁拿掉（todo station-ui-19）；⌘K 的文件組由上面 ⌘K 那條測。
 const REACH: Reach[] = [
-  { flow: 'F1', url: '/' + hrefOf('now'), page: 'now', action: 'answer' },
-  { flow: 'F2', url: '/' + hrefOf('session', 'aaaaaaaa-1'), page: 'session', action: 'answer' },
-  { flow: 'F3', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'clear-stale' },
-  { flow: 'F4', url: '/' + hrefOf('sessions'), page: 'sessions', action: 'compare' },
-  { flow: 'F5', url: '/' + hrefOf('projects'), page: 'projects', action: 'open-todo' },
-  // H2：結果清單要先搜尋才有 open-doc。
-  { flow: 'F7', url: '/' + hrefOf('docs'), page: 'docs', action: 'open-doc', before: async () => { fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'Band' } }); } },
-  { flow: 'F8', url: '/' + hrefOf('docs') + '?tab=weekly', page: 'docs', action: 'reply' },
-  { flow: 'F9', url: '/' + hrefOf('settings'), page: 'settings', action: 'pair-phone' },
-  { flow: 'F10', url: '/m', page: 'mobile', action: 'open-gate' },
+  { flow: 'F1', url: '/' + hrefOf('now'), shell: 'now', action: 'expand-gate' },
+  { flow: 'F2', url: '/' + hrefOf('session', 'aaaaaaaa-1'), shell: 'work', action: 'answer' },
+  { flow: 'F3', url: '/' + hrefOf('work'), shell: 'work', action: 'clear-stale' },
+  { flow: 'F8', url: '/' + hrefOf('review', undefined, 'weekly'), shell: 'review', action: 'reply' },
+  { flow: 'F9', url: '/' + hrefOf('settings'), shell: 'prefs', action: 'pair-phone' },
+  { flow: 'F10', url: '/m', shell: null, action: 'open-session' },
 ];
 
 describe('every flow action is reachable through App', () => {
   beforeEach(() => {
     h.real = true;
     h.props.clear();
+    // 真的頁：Now、Work、Files 各自 registerPage；回顧是 App 掛的外殼，review.js 換成真的 Review。
+    for (const [k, r] of h.registered) h.pages.set(k, r);
+    h.lazy = { mod: { Review }, error: null };
     const t = Date.now();
     vi.stubGlobal('fetch', async (url: string) => serve(String(url), t));
   });
   afterEach(() => {
     h.real = false;
+    h.pages.clear();
+    h.lazy = { mod: null, error: null };
     vi.unstubAllGlobals();
     history.replaceState(null, '', '/');
   });
 
-  it.each(REACH)('$flow: [data-action="$action"] on $url', async ({ url, page, action, before }) => {
+  it.each(REACH)('$flow: [data-action="$action"] on $url', async ({ url, shell, action }) => {
     history.replaceState(null, '', url);
     render(<App />);
-    if (before) await before();
     await waitFor(() => expect(document.querySelector('[data-action="' + action + '"]')).not.toBeNull());
-    expect(h.props.has(page)).toBe(true);
+    if (shell) expect(h.props.get('shell')?.current).toBe(shell);
+    else expect(h.props.has('mobile')).toBe(true);
   });
 
-  it('F11: #/s/<id>/gate draws the gate page, not the session page', async () => {
+  it('F11: #/s/<id>/gate draws the gate page inside 工作', async () => {
     history.replaceState(null, '', '/' + hrefOf('gate', 'aaaaaaaa-1'));
     render(<App />);
-    await waitFor(() => expect(h.props.get('gate')).toBeDefined());
-    expect(h.props.has('session')).toBe(false);
+    await waitFor(() => expect(document.querySelector('[data-block="gate-page"]')).not.toBeNull());
+    expect(h.props.get('shell')?.current).toBe('work');
   });
 });
 
