@@ -20,6 +20,6 @@ export function stopWhy(status: number, reason: string): string {
   if (/^that session is not running/.test(reason)) return '這個 session 已經沒在跑了，不用再停。重新整理看它現在的狀態。';
   if (reason === 'that process is the station itself') return '這個 session 的程序就是 station 本身，停了測站也會關，所以沒停。到那個終端自己結束它。';
   if (/^could not end process \d+$/.test(reason)) return '測站結束不了這個 session 的程序，可能權限不夠。到那個終端按 Ctrl+C 或關掉視窗。';
-  if (/ended but its entry could not be marked stopped$/.test(reason)) return '程序已經停了，但紀錄沒改成已停止，頁面可能還顯示在跑。重新整理；還在的話到 Sessions 清掉。';
+  if (/ended but its entry could not be marked stopped$/.test(reason)) return '程序已經停了，但紀錄沒改成已停止，頁面可能還顯示在跑。重新整理；還在的話到 station 的「工作」頁選它，按「仍然清掉」。';
   return '測站沒停下它（' + status + '）。重新整理再試一次；一直這樣，到那個終端自己結束它。';
 }
