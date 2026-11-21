@@ -1559,6 +1559,13 @@ async function serve(opts) {
             if (!keys.length || keys.length !== values.length) {
                 return fail(400, 'key and value come in pairs');
             }
+            // remote-1: `device` is set only through the tailnet, for a paired phone; it writes
+            // remote.PHONE_KEYS and nothing else. Asked before any pair is validated or written, so a
+            // post mixing one listed key with one unlisted writes neither.
+            if (device) {
+                const off = keys.find((k) => !remote.PHONE_KEYS.has(k));
+                if (off !== undefined) return fail(403, 'a paired phone may set only ' + [...remote.PHONE_KEYS].join(', ') + ': ' + off + ' is set on this machine');
+            }
             // Validate every pair before writing any, so a bad second key
             // does not leave the first one applied. An empty value clears the key.
             for (let i = 0; i < keys.length; i++) {
