@@ -731,7 +731,7 @@ async function serve(opts) {
         }
         // Station v2 at the root (docs/03-decisions/2026-11-17-station-react-cutover.md): `/` and `/v2` are
         // index.html with its two relative references pointed at /station-v2/, so the one file opens from
-        // file:// and from here. /station-v2/ answers the three built files by name. Through the tailnet `/`
+        // file:// and from here. /station-v2/ answers the built files by name. Through the tailnet `/`
         // went to /m above unless a paired phone asked `?full=1`; `/v2` follows the same rule here, and the
         // assets need a device.
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/v2' || STATIC_V2.test(url.pathname))) {

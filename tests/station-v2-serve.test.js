@@ -1,6 +1,6 @@
 'use strict';
 // station-v2 design §4/§6: serve answers GET /v2 with assets/station-v2/index.html, its two relative
-// references pointed at /station-v2/, and the three built files by name; nothing else under
+// references pointed at /station-v2/, and the built files by name; nothing else under
 // /station-v2/ is reachable, and / answers what /v2 answers. Fixture and request() copied from
 // tests/station-serve-docs-settings.test.js.
 const test = require('node:test');

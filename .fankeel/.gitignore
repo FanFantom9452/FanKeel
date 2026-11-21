@@ -4,6 +4,9 @@ build/
 index.html
 app.js
 app.css
+editor.js
+review.js
+review.css
 station/
 worktrees/
 sensitive.txt
