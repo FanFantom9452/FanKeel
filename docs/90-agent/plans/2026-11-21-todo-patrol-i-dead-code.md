@@ -181,7 +181,7 @@ git commit -m "refactor: TODO 面板的樣式搬到 TodoPanel.css，刪掉沒人
 **Files:**
 - Modify: `station-ui/src/components/Mobile.tsx` — 刪 `answersOf`（:61-72）、`stageMedians`（:251-263）、`stopSession`（:350-357）、`codeIn` 與 `sayRefusal` 的再匯出（:236、:238，`stopWhy` 的再匯出一起拿掉），跟著拿掉沒用到的 `median`、`phoneWhy` import
 - Modify: `station-ui/src/lib/sessions.ts` — 整檔改寫：只留 `Sess`、`ROUTE`、`NEED_WORD`、`lastOf`、`startOf`、`costOf`、`needOf`、`tok`
-- Modify: `docs/90-agent/reference/station.md:150-680` — 只改位移的 `station-ui/src/components/Mobile.tsx:<n>` 與 `station-ui/src/lib/sessions.ts:<n>` 行號（`Mobile.tsx:1154` 那處在這段之外，由 Task 3 改）
+- Modify: `docs/90-agent/reference/station.md:150-680` — 只改位移的 `station-ui/src/components/Mobile.tsx:<n>` 與 `station-ui/src/lib/sessions.ts:<n>` 行號（這段之內第 633 行的 `Mobile.tsx:434` 由本 task 改；第 1086 行那處在這段之外，由 Task 3 改）
 - Test: `station-ui/src/components/Mobile.test.tsx` — 拿掉測那幾個名字的 `it`，`codeIn`、`sayRefusal`、`stopWhy` 改從原本的檔 import，加一條斷言它們不再從 Mobile 匯出
 - Test: `station-ui/src/lib/sessions.test.ts` — 整檔改寫
 - Read: `station-ui/src/lib/scan.ts` — `codeIn(text: string): string | null`（:123）
@@ -363,14 +363,14 @@ npm --prefix station-ui test -- src/components/Mobile.test.tsx src/components/Mo
 npm --prefix station-ui run check
 ```
 
-11. 改 station.md 的行號。`Mobile.tsx` 少了 36 行，`sessions.ts` 的 `NEED_WORD`、`costOf` 換了行；docs-check 會報引文對不上的每一行。在 `docs/90-agent/reference/station.md` 的第 150-680 行之內，對每一行用 grep 找那句引文現在的行號，只改數字，引文字不動（第 1154 行附近那處 `Mobile.tsx:434` 留給 Task 3）：
+11. 改 station.md 的行號。`Mobile.tsx` 少了 36 行，`sessions.ts` 的 `NEED_WORD`、`costOf` 換了行；docs-check 會報引文對不上的每一行。在 `docs/90-agent/reference/station.md` 的第 150-680 行之內，對每一行用 grep 找那句引文現在的行號，只改數字，引文字不動（第 633 行的 `Mobile.tsx:434` 也在這段之內，一起改；第 1086 行附近那處留給 Task 3）：
 
 ```
 cd F:/ymlab/fankeel && node F:/ymlab/fankeel-dist/scripts/docs-check.js --role reference | grep -E "Mobile\.tsx|lib/sessions\.ts"
 grep -nE "export const (stateOf|NEED_WORD|costOf)|export function quotaLeft|function QuotaButton|const MAX_ROWS = 8;|data-block=\"m-tabbar\"" station-ui/src/components/Mobile.tsx station-ui/src/lib/sessions.ts
 ```
 
-改完再跑第一行，只該剩第 1154 行附近那一處。
+改完再跑第一行，只該剩第 1086 行附近那一處。
 
 12. commit（不關 station-ui-19，見 Global Constraints）：
 
@@ -383,7 +383,7 @@ git commit -m "refactor: Mobile.tsx 與 lib/sessions.ts 拿掉只有測試在用
 
 **Files:**
 - Modify: `station-ui/src/lib/spend.ts` — 刪 `Top`（:22）、`typesOf`、`topOf`（:166-179）、`dailyOf`（:215-220）
-- Modify: `docs/90-agent/reference/station.md:250-1260` — 只改位移的 `station-ui/src/lib/spend.ts:<n>` 行號，與 Task 2 留下的 `Mobile.tsx:434`（第 1154 行附近）
+- Modify: `docs/90-agent/reference/station.md:250-1260` — 只改位移的 `station-ui/src/lib/spend.ts:<n>` 行號，與 Task 2 留下的 `Mobile.tsx:434`（第 1086 行附近）
 - Test: `station-ui/src/lib/spend.test.ts`
 - Read: `station-ui/src/components/Spend.tsx` — 它從 `@/lib/spend` 拿的名字（:16-17），沒有 `typesOf`、`topOf`、`dailyOf`、`Top`
 - Read: `station-ui/src/components/Explore.tsx` — `import { usd } from '@/lib/spend';`（:9）
@@ -446,7 +446,7 @@ cd F:/ymlab/fankeel && node --test tests/station-spend-account-name.test.js
 npm --prefix station-ui run check
 ```
 
-6. 改 station.md 的行號。`spend.ts` 第 22 行以下全部位移；在 `docs/90-agent/reference/station.md` 的第 250-1260 行之內，docs-check 報的每一行用 grep 找那句引文現在的行號，只改數字；Task 2 留下的 `Mobile.tsx:434`（第 1154 行附近）一起改：
+6. 改 station.md 的行號。`spend.ts` 第 22 行以下全部位移；在 `docs/90-agent/reference/station.md` 的第 250-1260 行之內，docs-check 報的每一行用 grep 找那句引文現在的行號，只改數字；Task 2 留下的 `Mobile.tsx:434`（第 1086 行附近）一起改：
 
 ```
 cd F:/ymlab/fankeel && node F:/ymlab/fankeel-dist/scripts/docs-check.js --role reference | grep -E "lib/spend\.ts|Mobile\.tsx"

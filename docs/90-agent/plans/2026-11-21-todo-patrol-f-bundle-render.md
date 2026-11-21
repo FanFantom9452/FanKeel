@@ -281,6 +281,9 @@ station-ui-12 列的頁有兩列已被四頁外殼（4dcc379f1）拿掉：Projec
 **Files:**
 - Read: `docs/90-agent/todo/station-ui-10.md` — 完成條件
 - Read: `docs/90-agent/todo/station-ui-12.md` — 完成條件與要重拍的列
+- Read: `docs/90-agent/todo/station-ui-17.md` — 完成條件「深色與淺色主題下程式碼都讀得清楚」
+- Modify: `assets/station-v2/app.js` — 第三輪（`2026-11-21-todo-patrol-3-index.md`）在 O、I 之後重建；Task 1 在 I 之前就跑完了，它建的 bundle 沒有 I 的刪除
+- Modify: `assets/station-v2/app.css` — 同一次重建
 - Modify: `.fankeel/render.json` — `f-plan`、`f-plan-shell` 兩格的 `src` 把 `station-ui/src/components/GatePage.tsx`、`station-ui/src/components/Docs.tsx` 換成 `station-ui/src/components/Work.tsx`；也讀 m-away 格的 url、ready，files 格的新 url（Task 2）
 - Read: `assets/station-v2/app.css` — Task 1 重建的 bundle（Step 4 比 28888 送的大小）
 - Read: `scripts/render.js` — `--config`、`--layout`、`preflight` 的用法（檔頭 `:7`-`:29`）
@@ -295,6 +298,23 @@ station-ui-12 列的頁有兩列已被四頁外殼（4dcc379f1）拿掉：Projec
 
 **Dispatch:** in-session — 這個 task 要派 `fankeel:fankeel-render-reviewer` 並重啟 28888 的 station，派出去的 implementer 兩件都不能做。
 **Blocked:** station — script `scripts/station.js`（in-session 由握 build 的 session 自己重啟；跳出權限詢問就照問）
+
+動手拍之前，先在 O、I 都 commit 之後重建 bundle，量 app.js，變小才關 station-ui-19（它的完成條件：「上述程式與其測試都刪掉，app.js 重建後變小，station-ui 與根目錄測試整套綠」）。`git status --porcelain assets/station-v2` 只能列 `app.css` 與 `app.js`；列出別的檔就停下來回報。印出 `not smaller` 就不關 station-ui-19，把兩個數字寫進 build 報告的 `found:`：
+
+```bash
+cd F:/ymlab/fankeel
+npm --prefix station-ui run build
+npm --prefix station-ui test
+old=$(git cat-file -s 3dfa3bc99:assets/station-v2/app.js); new=$(wc -c < assets/station-v2/app.js)
+[ "$new" -lt "$old" ] && echo "smaller: $old -> $new" || echo "not smaller: $old -> $new"
+git status --porcelain assets/station-v2
+git add assets/station-v2/app.js assets/station-v2/app.css
+git diff --cached --name-only
+git commit -m "chore: 重建 station-v2 bundle，帶進第三輪 O、I 的改動" -m "app.js $old -> $new bytes。" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+if node F:/ymlab/fankeel-dist/scripts/todo.js list | grep -q '^ready station-ui-19 ' && [ "$new" -lt "$old" ]; then
+  node F:/ymlab/fankeel-dist/scripts/todo.js done station-ui-19 --sha "$(git rev-parse --short HEAD)" --record "D、I 刪完舊頁與未用 export 後重建：app.js $old -> $new bytes。"
+fi
+```
 
 1. 看要拍的四個 origin 有沒有在跑；沒在跑的照它印的 `start:` 在背景起來（28891：`node tests/fixtures/mobile-station.js --port 28891 --empty-ask --no-local`；28890：`node tests/fixtures/focus-station.js`）：
 
@@ -387,3 +407,4 @@ node F:/ymlab/fankeel-dist/scripts/todo.js done station-ui-17 --sha "$SHA" --rec
 | render-10 render 檔案格｜網址寫死路徑 — .fankeel/render.json:3 寫死本機路徑，也沒有測試擋 — do now | Task 2 |
 | station-ui-10 手機 /m 離開列｜305 寬破版 — station-ui/src/components/Mobile.css:50 已經有 `overflow-wrap: anywhere`，但還沒在 305 寬實拍 — do now（拍一張確認就關檔） | Task 3 |
 | station-ui-12 station 新 bundle｜沒重拍 — 0.248.0 換了外殼，28888 上的頁還沒重拍 — do now | Task 3 |
+| station-ui-17 檔案頁語法色｜深色看不清 — FileViewer.tsx:68 已做兩套語法色；剩深淺兩種主題各拍一次再關檔 — do now | Task 3 |
