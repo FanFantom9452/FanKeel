@@ -2,7 +2,12 @@
 label: away
 title: 離開模式｜子 agent 詢問懸著
 description: 現在：Away 時背景子 agent 的指令停在權限詢問，沒人能按，一卡就是一小時以上。缺什麼：離開模式直接拒絕並附理由，await 說出是哪個子 agent 懸著。不補會怎樣：station 重設計這次白等 4.4 小時。
-state: ready
+state: done
+done:
+  at: 2026-11-21
+  sha: 19a34bb82
+  disposition: done
+  session: feff56b7-4bed-4cdb-9176-2857e1ecd490
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-20-neighbour-build-slow.md（task-20261119T031644，station 重新設計的 build）。

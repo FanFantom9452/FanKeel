@@ -2,7 +2,12 @@
 label: build
 title: plan 階段｜沒列會被擋的指令
 description: 現在：plan 不列出 build 會被 hook 擋的指令。缺什麼：plan 逐項列出，並各自寫腳本、改派有權限的角色或排進收尾腳本。不補會怎樣：build 中途撞牆，重跑好幾輪。
-state: ready
+state: done
+done:
+  at: 2026-11-21
+  sha: d91425f5b
+  disposition: done
+  session: feff56b7-4bed-4cdb-9176-2857e1ecd490
 ---
 
 來源：task-20261119T031644（station 重新設計）。build 在三處被 hook 擋下，多花了好幾輪：

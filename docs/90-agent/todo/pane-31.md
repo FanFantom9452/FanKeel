@@ -2,7 +2,12 @@
 label: pane
 title: Pane｜多組 build 沒進度花費
 description: 現在：多組 plan 的 build 在 Pane 看不到進度，也沒有每個任務的時間與花費。缺什麼：整體進度條、每組/任務一列（時間、token、錢）、總計列。不補會怎樣：長 build 只能問「現在呢」才知道跑到哪、花多少。
-state: ready
+state: done
+done:
+  at: 2026-11-21
+  sha: 73764e8091
+  disposition: done
+  session: feff56b7-4bed-4cdb-9176-2857e1ecd490
 ---
 
 Source: user request on 2026-11-20 during task-20261119T031644 (station redesign, 16 group plans, 39 tasks).

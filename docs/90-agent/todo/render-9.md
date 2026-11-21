@@ -2,7 +2,12 @@
 label: render
 title: 渲染審查｜量尺沒先給實作
 description: 現在：render 探針的 44px、8px、412 與 1280 寬度規則只在驗收時才量，implementer 動工前不知道。缺什麼：頁面 task 的 brief 先寫進量尺，交回前自跑探針。不補會怎樣：同一類發現反覆退件，這次修正鏈吃掉 5 到 6.5 小時。
-state: ready
+state: done
+done:
+  at: 2026-11-21
+  sha: 294b1093a
+  disposition: done
+  session: feff56b7-4bed-4cdb-9176-2857e1ecd490
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-20-neighbour-build-slow.md（task-20261119T031644，station 重新設計的 build）。
