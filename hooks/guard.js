@@ -110,6 +110,23 @@ function inScratch(root, dir, file) {
     return rel !== '' && rel !== '..' && !rel.startsWith('../') && !path.isAbsolute(rel);
 }
 
+// away-13: the away entrance (registry.leave) writes leavingAt and a pre-answer
+// carrying a `deletes` list in one write; the user's next prompt (hooks/inject.js,
+// registry.clearAway) deletes leavingAt and keeps the pre-answer. After that every
+// subagent hard stop asked — task-20261119T031644 had three wait 42 to 78 minutes on
+// a permission window under a background stage agent that nobody saw. So for a
+// subagent (agent_id set) under that pre-answer, the session reads as still away: a
+// copy with leavingAt put back, for stopReason and awayVerdict. `task.js preanswer`
+// writes no `deletes` (registry.setPreanswer) and is not this. The main thread,
+// where the user who spoke is, gets null and still asks. Null when away already.
+function childAway(mine, payload) {
+    if (!mine || !payload || !payload.agent_id) return null;
+    if (Number.isFinite(mine.leavingAt) || registry.handedOver(mine)) return null;
+    const pre = registry.preanswerOf(mine);
+    if (!pre || !Array.isArray(pre.deletes)) return null;
+    return Object.assign({}, mine, { leavingAt: Number.isFinite(pre.at) ? pre.at : Date.now() });
+}
+
 // docs/90-agent/plans/2026-09-30-init-design.md §2c: every `git commit` that
 // passes through Claude Code, in a task or not. A regex on the command is all
 // any other shell call pays; git runs only for a commit.
@@ -218,9 +235,12 @@ function main(raw) {
         // docs/90-agent/judgements/2026-11-16-handover-profile-priority.md §2: land.integration answers land's
         // merge; cleanup-lookback §3: the session id names whose land.js clean is this task's own.
         const extra = { values, sessionId: typeof payload.session_id === 'string' ? payload.session_id : null };
+        // away-13: a subagent under the away entrance's pre-answer reads as away; the hit is the same either way.
+        let view = null;
+        try { view = childAway(mine, payload); } catch (e) { view = null; }
         try {
             hit = preanswerHit(mine, command, payload.cwd, rules, extra);
-            stop = hit ? preanswerStop(mine, command, payload.cwd, rules, extra) : null;
+            stop = hit ? preanswerStop(view || mine, command, payload.cwd, rules, extra) : null;
         } catch (e) { /* housekeeping: the command goes to the user's own rules */ }
         // `await.js --resume` is the lookup run before a new await, not a second one (guard-19: in that command only).
         if (!payload.agent_id && AWAIT_CMD.test(command) && !awaitResumes(command)) {
@@ -262,7 +282,8 @@ function main(raw) {
         // after the plan gate's handover, the stop is a deny, and the entry is
         // queued for the list they are shown (hooks/inject.js); the scan's own deny still wins.
         const input = payload.tool_input || {};
-        const away = Boolean(stop) && (Number.isFinite(mine.leavingAt) || registry.handedOver(mine));
+        // away-13: and for a subagent whose leavingAt a prompt cleared (childAway).
+        const away = Boolean(stop) && (Boolean(view) || Number.isFinite(mine.leavingAt) || registry.handedOver(mine));
         const decision = away ? 'deny' : 'ask';
         const emitted = emitCommit(root, mine, payload, stop, decision, hit);
         if (!emitted && stop) {
@@ -327,11 +348,13 @@ function main(raw) {
     // would keep saying 停在… after it ran.
     if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {
         let stop = null;
+        let view = null;
         try {
-            stop = preanswerFileStop(mine, targetOf(payload));
+            view = childAway(mine, payload);
+            stop = preanswerFileStop(view || mine, targetOf(payload));
         } catch (e) { /* housekeeping: the edit goes to the user's own rules */ }
         if (stop) {
-            const away = Number.isFinite(mine.leavingAt) || registry.handedOver(mine);
+            const away = Boolean(view) || Number.isFinite(mine.leavingAt) || registry.handedOver(mine);
             process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: away ? 'deny' : 'ask', permissionDecisionReason: stop } }));
             intercept('rules', away ? 'queued' : 'ask', { digest: payload.tool_name + ' ' + targetOf(payload) });
             if (away) {
@@ -400,7 +423,10 @@ function main(raw) {
     // missing id and the entry check above has already returned.
     // away-12: while the user is away on purpose a collision ask would wait on
     // nobody — awayVerdict makes it a deny, queued for the 收工清單 like a hard stop.
-    const verdict = awayVerdict(mine, decide({ mine, sessionId: payload.session_id, others, root, file, liveState }));
+    // away-13: a subagent whose leavingAt a prompt cleared is still away (childAway).
+    let view = null;
+    try { view = childAway(mine, payload); } catch (e) { view = null; }
+    const verdict = awayVerdict(view || mine, decide({ mine, sessionId: payload.session_id, others, root, file, liveState }));
     if (!verdict) return;
 
     process.stdout.write(JSON.stringify({
