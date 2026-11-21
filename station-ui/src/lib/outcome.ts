@@ -1,4 +1,4 @@
-// station-ui/src/lib/outcome.ts — station 對 POST /clear、/clear-stale 的回覆 → 畫面上的話（List.tsx 與 Now.tsx 共用）。
+// station-ui/src/lib/outcome.ts — station 對 POST /clear、/clear-stale 的回覆 → 畫面上的話（Now.tsx 與 Work.tsx 共用）。
 import type { Got } from '@/lib/fetch';
 
 /** station 拒絕的原因（scripts/station.js:1249,1253、lib/clear.js 的 reason）→ 畫在那一列下面的話。 */

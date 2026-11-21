@@ -1,5 +1,5 @@
 // station-ui/src/components/Explore.tsx — 回顧 › 探索（review-final.html f3）：左邊組查詢（指標、拆開看、篩選、比較），右邊手寫 SVG 圖與結果表；
-// 點一組開抽屜看背後的任務，勾 2–3 件逐站並排（舊 Sessions 比較，Sessions.tsx:176）；查詢存成報表（localStorage fk.review.reports）。
+// 點一組開抽屜看背後的任務，勾 2–3 件逐站並排（沿用舊 Sessions 的比較）；查詢存成報表（localStorage fk.review.reports）。
 // 只由 H 的 lazy/review.tsx 引入，進延後載入的 review.js。
 import { useCallback, useState } from 'react';
 import type { KeyboardEvent } from 'react';

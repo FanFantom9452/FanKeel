@@ -688,7 +688,7 @@ The old eight pages' hashes still parse, each to its new place: `#/s/<id>` and `
 `#/spend` to 回顧 › 花費 and `#/settings` to 偏好. `hrefOf` writes the new form for a new key and the old form for an old one, which `parseRoute` then turns
 (`station-ui/src/lib/route.ts:111`, `export function hrefOf(page: PageKey | LegacyKey, ...args: (string | undefined)[]): string {`).
 A page with no component registered draws only a 新版尚未完成 strip
-(`station-ui/src/App.tsx:31`, `function Fallback({ note, detail, ...p }: PageProps & { note?: string; detail?: string }) {`); `legacy` stays on the parsed route for the old components that still read `parts`. 現在, 工作 and 檔案 register theirs
+(`station-ui/src/App.tsx:31`, `function Fallback({ note, detail, ...p }: PageProps & { note?: string; detail?: string }) {`); `legacy` is parsed on the route but no component reads it. 現在, 工作 and 檔案 register theirs
 (`station-ui/src/components/Work.tsx:424`, `registerPage('work', (p) => <Work {...p} />);`, and the same line at the foot of `Now.tsx` and `Files.tsx`) and 回顧 is registered by `App`
 (`station-ui/src/App.tsx:51`, `registerPage('review', ReviewPage);`), so the session page described below reaches the screen only as 工作's 經過, 派工 and 對話 tabs, and 文件 only as 回顧's 文件健康 tab and at `#/docs/prose`
 (`station-ui/src/components/Review.tsx:541`, `if (tab === 'health') return <div data-block="rv-health"><Docs`). 偏好 is `Settings`, and `#/prefs/about` is 關於, the old footer

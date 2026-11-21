@@ -292,7 +292,7 @@ function Drill({ tasks, rows }: { tasks: ReviewTask[]; rows: Fact[] }) {
     </section>
   );
 }
-// 哪種做法比較貴（舊 Sessions 卡，Sessions.tsx:252）：這段期間走到 land 的任務按路線分。
+// 哪種做法比較貴（沿用舊 Sessions 的路線卡）：這段期間走到 land 的任務按路線分。
 function RoutesCard({ rows }: { rows: RouteCost[] }) {
   return (
     <ToolCard title="哪種做法比較貴" count={rows.reduce((n, r) => n + r.n, 0)} block="spend-routes">
