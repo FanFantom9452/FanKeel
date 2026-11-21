@@ -928,8 +928,11 @@ function handsLines(root, data) {
 // check `ledger.js complete` makes runs here
 // (docs/90-agent/plans/2026-10-15-render-gate-design.md §1). The refusal, or
 // null. It reads the entry's claims and what git says the task changed — in
-// its worktree, else the project root: commits since `started`, and what is
-// uncommitted or untracked — since claims are capped and the oldest evicted.
+// its own checkout (a recorded worktree, or the `.claude/worktrees` one the
+// process runs in): commits since `started`, and what is uncommitted or
+// untracked — since claims are capped and the oldest evicted. In a shared
+// main tree the log and status hold neighbour sessions' work, so the claims
+// alone are the record of where this task went.
 // Each path is read against the nearest render.json above it
 // (`pagesReached`, after `mainTreeFile`); one that cannot be read or parsed
 // refuses, and so does a git listing too large to read. A tree that is no
@@ -937,7 +940,9 @@ function handsLines(root, data) {
 // alone. A given `--render` was checked before this.
 function renderRefusal(root, data, opts, next) {
     const wt = worktreeOf(data);
-    const tree = wt ? path.resolve(root, wt.path) : cwdWorktree(root) || docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+    const cwdWt = wt ? null : cwdWorktree(root);
+    const ownCheckout = !!(wt || cwdWt);
+    const tree = wt ? path.resolve(root, wt.path) : cwdWt || docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     // The default 1 MiB overflowed on a large tree, and the overflow read as
     // "git failed", so the page fell back to the claims unseen.
     const { base, git, top, stop } = renderScope(root, tree, { maxBuffer: 256 * 1024 * 1024 });
@@ -945,7 +950,7 @@ function renderRefusal(root, data, opts, next) {
         ? 'fankeel — ' + what + ' in ' + tree + ' printed more than 256 MiB, so the render check cannot list what this task changed.'
         : null);
     const files = new Set(registry.claimsOf(data).map((c) => path.resolve(base, c)));
-    if (top) {
+    if (top && ownCheckout) {
         // -z: without it git quotes a non-ASCII path, which no glob matches.
         // --no-renames: a file renamed out of a `src` glob lists its old side too.
         try {

@@ -121,23 +121,29 @@ test('a worktree claim is read relative to its worktree', () => {
 // Fix round (verify): claims are capped and the oldest evicted, so a page the
 // task changed is read from git as well — what it committed since it started
 // and what it left uncommitted — whether or not a claim still names it.
-test('a page committed since the task started, claimed or not, is refused @slow', () => {
+test('a neighbour\'s page commit in the shared main tree does not refuse a task that claims no page @slow', () => {
     const dir = pageRepo();
     commitFile(dir, 'base.txt');
     startAt(dir);
     commitFile(dir, 'site/index.html');
+    fs.writeFileSync(path.join(dir, 'site', 'other.html'), 'neighbour\n');
     const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
+    assert.equal(code, 0, out);
+});
+
+test('a page committed since the task started, claimed or not, in its own checkout is refused @slow', () => {
+    const { dir, wt } = inWorktree();
+    commitFile(wt, 'site/index.html');
+    const { out, code } = runIn(dir, wt, ['stage', 'verify', '--session', A]);
     assert.equal(code, 1, out);
     assert.match(out, /site\/index\.html/);
 });
 
-test('a page left uncommitted and not claimed is refused @slow', () => {
-    const dir = pageRepo();
-    commitFile(dir, 'base.txt');
-    startAt(dir);
-    fs.mkdirSync(path.join(dir, 'site'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'site', 'index.html'), 'new\n');
-    const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
+test('a page left uncommitted and not claimed in its own checkout is refused @slow', () => {
+    const { dir, wt } = inWorktree();
+    fs.mkdirSync(path.join(wt, 'site'), { recursive: true });
+    fs.writeFileSync(path.join(wt, 'site', 'index.html'), 'new\n');
+    const { out, code } = runIn(dir, wt, ['stage', 'verify', '--session', A]);
     assert.equal(code, 1, out);
     assert.match(out, /site\/index\.html/);
 });

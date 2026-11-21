@@ -32,6 +32,7 @@ test('a page among more than a megabyte of untracked paths is still refused @slo
     const dir = pageRepo();
     commitFile(dir, 'base.txt');
     startAt(dir);
+    registry.update(dir, A, (d) => { d.worktree = { path: '.', branch: 'fk/aaaaaaaa' }; });
     const bulk = path.join(dir, 'bulk');
     fs.mkdirSync(bulk);
     const stem = 'x'.repeat(140);
@@ -59,6 +60,7 @@ test('a workspace root above the repository reads its render.json against the re
         pages: [{ name: 'home', url: 'repo/site/x.html', src: ['repo/site/**'] }], roles: [{ name: 'guest' }],
     }));
     run(dir, ['start', '--session', A, '--task', 'a page task', '--route', 'build,verify', '--project', 'repo']);
+    registry.update(dir, A, (d) => { d.worktree = { path: 'repo', branch: 'fk/aaaaaaaa' }; });
     commitFile(repo, 'site/x.html');
     const { out, code } = run(dir, ['stage', 'verify', '--session', A]);
     assert.equal(code, 1, out);
