@@ -116,3 +116,35 @@ test('groupTotals sums tasks, tokens and dollars, and times the build from the f
     assert.deepEqual(groupTotals([a, b], now), { done: 1, total: 3, ms: 99 * MIN, tokens: 1200500, usd: 3.1 });
     assert.deepEqual(groupTotals([], now), { done: 0, total: 0, ms: null, tokens: null, usd: null });
 });
+
+test('groupsOf and planOf each log their own failure once across ticks, not overwriting one another', async () => {
+    const { groupsOf, planOf } = await load();
+    const $ = fake({
+        [`${ROOT}/${INDEX}`]: INDEX_TEXT,
+        [`${ROOT}/.fankeel/build/p/progress.md`]: HEAD + 'docs/plans/p.md\n',
+    });
+    const lines = [];
+    $.ui.log = (text) => lines.push(text);
+    $.fs.stat = async () => { throw new Error('boom'); };
+    const entry = { claims: [INDEX, 'docs/plans/p.md'], started: new Date(STARTED).toISOString() };
+    const seen = logged();
+    for (let i = 0; i < 4; i++) {
+        await groupsOf($, ROOT, entry, [], new Map(), seen);
+        await planOf($, ROOT, entry, new Map(), seen);
+    }
+    assert.equal(lines.length, 2);
+    assert.ok(lines.some((l) => l.includes('plan groups unreadable')));
+    assert.ok(lines.some((l) => l.includes('plan file unreadable')));
+});
+
+test('a throwing list of the build directory is tried once inside the retry window', async () => {
+    const { groupsOf } = await load();
+    const $ = fake({ [`${ROOT}/.fankeel/build/x/progress.md`]: 'x' });
+    let lists = 0;
+    $.fs.list = async () => { lists++; throw new Error('EIO'); };
+    const entry = { claims: ['a.js'], started: new Date(STARTED).toISOString() };
+    const cache = new Map();
+    await groupsOf($, ROOT, entry, [], cache, logged());
+    await groupsOf($, ROOT, entry, [], cache, logged());
+    assert.equal(lists, 1);
+});

@@ -60,7 +60,7 @@ export function detailOf(text: string, id: string): Detail | null {
 /** 什麼都沒有的詳情：測試的底，也是 B1 在讀到之前可以放的值。 */
 export function blankDetail(sessionId: string): Detail {
   return {
-    v: 12, sessionId, project: '', day: null, class: '', route: [], stage: '', model: null, effort: null, requests: 0, wakes: 0,
+    v: 13, sessionId, project: '', day: null, class: '', route: [], stage: '', model: null, effort: null, requests: 0, wakes: 0,
     ownUsd: 0, agentUsd: 0, usd: 0, unpriced: [], estimated: [], days: [], spans: [], waits: [], segments: [], bins: [], loops: [],
     points: [], noTime: 0, compacts: [], peak: 0, peakN: null, rises: [], marks: [], seq: [], seqSource: null, backs: [], backtracks: 0,
     dispatches: [], rows: [], runs: [], agentCents: 0, agentsTotal: { cents: 0, tokens: 0, wallMs: 0, agents: 0 },

@@ -77,7 +77,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
+type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -314,7 +314,7 @@ async function probeOf($: EngineInterface): Promise<string | null> {
 // The newest plan this task claimed that has a build ledger of its own: the
 // ledger is where lib/ledger.js ledgerPath puts it, and ledgerDoneIds refuses
 // one whose first line names another plan. The tasks are the plan's own headings.
-async function planOf($: EngineInterface, root: string, entry: Entry, cache: Cache, logged: Logged): Promise<PlanInfo | null> {
+export async function planOf($: EngineInterface, root: string, entry: Entry, cache: Cache, logged: Logged): Promise<PlanInfo | null> {
   const claims = Array.isArray(entry.claims) ? entry.claims : []
   for (let i = claims.length - 1; i >= 0; i--) {
     const claim = claims[i]
@@ -432,7 +432,8 @@ async function readCached($: EngineInterface, file: string, cache: Cache): Promi
 }
 
 // The index this task builds from: the newest claimed `-index.md`; else, for a task with a start, the index beside
-// the plan of the newest ledger written since — .fankeel/build/ listed for directories that moved at or after the
+// the plan of the newest ledger written since that names an index (a newer ledger that does not parse, or whose
+// plan has no index candidate, is skipped) — .fankeel/build/ listed for directories that moved at or after the
 // start, so a plan git does not track is found too. Kept once found; while none is, listed again every SUB_RETRY_MS.
 async function indexFor($: EngineInterface, root: string, entry: Entry, cache: Cache): Promise<string> {
   const claims = Array.isArray(entry.claims) ? entry.claims.filter((c): c is string => typeof c === 'string') : []
@@ -444,6 +445,8 @@ async function indexFor($: EngineInterface, root: string, entry: Entry, cache: C
   const known = cache.get(key)
   if (known && typeof known.value === 'string' && known.value) return known.value
   if (known && Date.now() - Number(known.stamp) < SUB_RETRY_MS) return ''
+  // Stamped before the scan: a read or list that throws still waits out SUB_RETRY_MS rather than rescanning every tick.
+  cache.set(key, { stamp: String(Date.now()), value: '' })
   let index = ''
   const build = `${root}/.fankeel/build`
   if (await $.fs.exists(build)) {
@@ -487,7 +490,7 @@ export async function groupsOf($: EngineInterface, root: string, entry: Entry, a
     }
     return out
   } catch (err) {
-    logOnce($, logged, 'plan', `fankeel pane: plan groups unreadable, ${String(err)}`)
+    logOnce($, logged, 'groups', `fankeel pane: plan groups unreadable, ${String(err)}`)
     return null
   }
 }
@@ -1199,7 +1202,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
+    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
     spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false,
   }
