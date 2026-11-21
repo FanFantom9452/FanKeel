@@ -362,12 +362,8 @@ kind saying how it gets run anyway:
 ```
 
 `script` names a script the hook lets through, `role` an agent type allowed
-to run it, `land` the 收工清單 that runs it at land. `BLOCKED`
-(`lib/planindex.js`) holds the kinds; `ledger.js --plan <index> lint` lists
-each kind a task runs with no such line. A `**Dispatch:** user` task needs
-none: the user is there to answer the prompt. build-21: in
-task-20261119T031644 the controller's `git stash`, a reviewer's scratch write
-and a render reviewer's station start each cost a round.
+to run it, `land` the 收工清單 that runs it at land. A `**Dispatch:** user` task needs
+none: the user is there to answer the prompt.
 
 ## Steps are two to five minutes
 
