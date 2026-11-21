@@ -247,6 +247,12 @@ below about the task check applies.
    `<test name> — red when: <the mutation>`.** Never a diff: step 5 reads the
    change from git once the parent has committed. A new test with no line
    naming what reddens it is a finding before the reviewer reads anything.
+   A page task's where-it-fits line carries the render probe's rulers:
+   every control 44x44px, 8px apart, measured with `mobile: false` at 412
+   and 1280 wide (`lib/probes/a11y.js`), so `pointer-coarse:` never counts.
+   Its return adds one `a11y <width>: <n> findings` line per width, from
+   `node <plugin>/scripts/render.js <page> --viewport <width>,900 --a11y --out .fankeel/build/render/self`
+   (the `findings` in `render.a11y.json`), or `a11y <width>: unreached — <why>`.
    Save the return as it came, to `.fankeel/build/task-<started>/review-<n>.txt`
    (`<n>` the task number) before the reviewer is sent: `review-check.js
    --returned` reads it for table (b). A brief whose task text names a file its
@@ -383,7 +389,7 @@ below about the task check applies.
      other side (a line the other process prints, a marker file), never on a
      delay, and go red on every run of the mutation that removes the
      lock; a fixed wait can pass without exercising the lock.
-     A diff adding a `require` to lib/ or changing a path-sensitive output also needs the repo-wide invariant tests (`tests/map-reading-order.test.js` for a new require edge) and the touched files' tests run from the worktree path, not the short main path (2026-11-10: verify found tests/map-reading-order.test.js red because a new inline require merged two import loops, and tests/inject-machine.test.js red only at the worktree path, while build's review ran only the changed files' tests).
+     A diff adding a `require` to lib/ or changing a path-sensitive output also needs the repo-wide invariant tests (`tests/map-reading-order.test.js` for a new require edge) and the touched files' tests run from the worktree path, not the short main path.
    Part 3 — every changed line traces to the task's text; the repository's
      patterns are followed. Then name the page this change makes false
      (renamed export, changed default) as `page:line`, and any comment or
@@ -404,8 +410,8 @@ below about the task check applies.
      change touching a page or its styles, also check the chrome around it
      at a true 412-wide viewport: header and title not clipped (`.crumbs`
      scrollWidth <= clientWidth); a clipped title is a finding.
-     Where the diff makes one branch yield to another because "something was already emitted" (a suppress, an early return, a `!emit(...) &&`), the tests must feed that other branch each shape it can emit, a warn/context-only verdict as well as a deny; a shape no test feeds is a finding (2026-11-03: a warn-mode verdict with no decision suppressed a pre-answer ask; only block was tested).
-     Where the diff adds a value that only a caller can supply (a field one hook hands a shared function), the tests must run the real caller, not just the function, and go red when the caller stops passing it; and every branch of the lookup behind it (one per source: Desktop store, config dir, home fallback) needs a test through the public entry that reaches it, since a green leaf helper proves neither (2026-11-06: two verify rounds caught a hook that never passed `sight` and unreached Desktop and fallback branches while every unit test was green).
+     Where the diff makes one branch yield to another because "something was already emitted" (a suppress, an early return, a `!emit(...) &&`), the tests must feed that other branch each shape it can emit, a warn/context-only verdict as well as a deny; a shape no test feeds is a finding.
+     Where the diff adds a value that only a caller can supply (a field one hook hands a shared function), the tests must run the real caller, not just the function, and go red when the caller stops passing it; and every branch of the lookup behind it (one per source: Desktop store, config dir, home fallback) needs a test through the public entry that reaches it, since a green leaf helper proves neither.
      For a page task, name the real-page shot of every state the mockup draws; a state with only unit tests is a finding.
      Where the diff is a docs page that says what a page shows or does, open the code lines it describes and check every claim, especially a "no X" or "only Y", a count or "the other N", against them: one the code contradicts is a finding. Run `node <plugin>/scripts/docs-check.js` and read only the findings on the range's pages: a sentence over its width limit is a finding.
    Part 4 — cuts, over the lines this diff added and no others, in the
