@@ -755,7 +755,23 @@ async function serve(opts) {
             // echoing it into a script.
             const said = url.searchParams.get('cleared');
             const cleared = said !== null && /^\d+$/.test(said) ? Number(said) : undefined;
-            return send(200, 'text/javascript; charset=utf-8', station.serialize(sharedModel(), { serve: true, nonce, plugin: PLUGIN, cleared }), noStore);
+            const body = station.serialize(sharedModel(), { serve: true, nonce, plugin: PLUGIN, cleared });
+            const type = 'text/javascript; charset=utf-8';
+            // The answer runs to 11 MB, which a phone through Tailscale never finished reading
+            // before the next poll began (docs/90-agent/plans/2026-11-22-todo-patrol-4-index.md,
+            // 「讀取中」). A browser that says gzip gets it gzipped: async and at the fastest
+            // level, so a 3 s poll does not hold the event loop; a failed zip answers plain.
+            // With no gzip asked the answer is what it always was.
+            if (/\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''))) {
+                const zlib = require('node:zlib');
+                try {
+                    const zipped = await new Promise((resolve, reject) => zlib.gzip(body, { level: zlib.constants.Z_BEST_SPEED }, (e, out) => (e ? reject(e) : resolve(out))));
+                    return send(200, type, zipped, Object.assign({ 'content-encoding': 'gzip', vary: 'accept-encoding' }, noStore));
+                } catch (e) {
+                    return send(200, type, body, noStore);
+                }
+            }
+            return send(200, type, body, noStore);
         }
         if (req.method === 'GET' && url.pathname === '/station/search') {
             // The 文件 page's full-text box. The page bodies stay on disk; the
