@@ -7,6 +7,7 @@
 //   node todo.js new     --label <w> --title <t> --description <d> --state <s> --body <text>
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
 //   node todo.js done    <id> --sha <sha> [--session <id>] [--disposition done] [--at YYYY-MM-DD]
+//   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]
 //   node todo.js migrate [--root <dir>]
 
 const { parseArgs } = require('node:util');
@@ -57,10 +58,11 @@ function barePaths(root, value) {
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id]',
     '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
+    '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]',
 ].join('\n');
 
 const FLAGS = ['root', 'label', 'title', 'description', 'state', 'body', 'link', 'group', 'timing', 'stamp', 'id',
-    'sha', 'session', 'disposition', 'at', 'record', 'commits'];
+    'sha', 'session', 'disposition', 'at', 'record', 'commits', 'append'];
 
 function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
@@ -132,6 +134,26 @@ function main(argv, now) {
                 disposition: str('disposition'), at: str('at') || todo.isoDay(at),
                 record: str('record'), commits: (str('commits') || '').split(',').map((s) => s.trim()).filter(Boolean) });
             return { text: 'fankeel todo: closed ' + shut.file, ok: true };
+        }
+        if (cmd === 'amend') {
+            if (!arg) return { text: USAGE, ok: false };
+            if (!todo.ID.test(arg)) return { text: 'fankeel todo: "' + arg + '" is not a lowercase kebab id', ok: false };
+            // The docs-check new applies, asked of what this amendment brings
+            // in: a finding the entry already had is not this command's to
+            // refuse, or an entry with one stale cite could never be amended.
+            const folder = todo.folderOf(root);
+            const rel = folder ? folder + '/' + arg + '.md' : '';
+            const key = (f) => f.tag + '\n' + f.what;
+            const had = rel && fs.existsSync(path.join(root, rel)) ? new Set(checkFile(root, rel, 'todo').map(key)) : new Set();
+            const made = todo.amend(root, arg, { timing: str('timing'), group: str('group'), stamp: str('stamp'),
+                append: str('append'), at: todo.isoDay(at) });
+            const found = checkFile(root, made.file, 'todo').filter((f) => !had.has(key(f)));
+            if (found.length) {
+                fs.writeFileSync(made.path, made.before);
+                return { text: ['fankeel todo: not amended — the change names what the tree does not have:']
+                    .concat(found.map((f) => '  ' + f.tag + ': ' + f.what)).join('\n'), ok: false };
+            }
+            return { text: 'amended: ' + made.file, ok: true };
         }
         if (cmd === 'migrate') {
             const r = todo.migrate(root, at);

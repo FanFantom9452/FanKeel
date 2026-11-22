@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-13
+last_verified: 2026-11-22
 source_of_truth: lib/todo.js, scripts/todo.js, scripts/todo-check.js
 ---
 
@@ -98,6 +98,17 @@ names moves the entry to `ready` or `decision` and drops its `group`,
   holding one twice or out of order, naming the marker that is wrong, and
   a `--title` without exactly one ｜ with text on both sides. A file the entry asks
   for, not yet written, is named without backticks.
+- `node scripts/todo.js amend <id>` changes an entry that is still open, in
+  place, and prints `amended: <path>`. `--timing`, `--group` and `--stamp` are
+  for a blocked or watch entry and are checked against the table above: a
+  timing of its state's own kind — `on: MM-DD`, `after:` or `upstream:` for
+  blocked, `if:` for watch — a group of at most 28 columns, a stamp written
+  `YYYY-MM-DD`. `--append "<text>"` adds one paragraph, `YYYY-MM-DD <text>`
+  dated today, after the body, and never rewrites the text already there. A
+  closed or missing id, a flag the entry's state does not take, or nothing to
+  change exits non-zero with the reason and leaves the file as it was; so does
+  a change that brings in a path, symbol or cited line the tree does not have
+  — a problem the entry already had before the change does not count.
 - `node scripts/todo.js list` prints `<state> <id> — <title>` for each open
   entry and the total on its last line; the patrol's count of entries is that
   total.
