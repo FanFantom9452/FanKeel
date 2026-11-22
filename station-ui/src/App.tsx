@@ -19,7 +19,7 @@ import type { Session } from '@/lib/model.js';
 import { pageOf, registerPage } from '@/lib/pages';
 import { docQuery, paletteGroups } from '@/lib/palette.js';
 import type { DocHit, PaletteItem } from '@/lib/palette.js';
-import { POLL_MS, START, loadOf, readOnce, step } from '@/lib/poll.js';
+import { POLL_MS, START, guarded, loadOf, readOnce, step } from '@/lib/poll.js';
 import { hrefOf, parseRoute, withQuery } from '@/lib/route';
 import type { PageKey, PageProps, StationData } from '@/lib/route';
 
@@ -65,10 +65,11 @@ function useStation() {
   const [round, setRound] = useState(0);
   useEffect(() => {
     let alive = true;
-    const tick = async () => {
+    // 前一次還沒回來就跳過這一拍：手機上一次讀超過 3 秒時，疊起來的請求會互相拖住，一次都讀不完。
+    const tick = guarded(async () => {
       const result = await readOnce((url: string, opts: RequestInit) => fetch(url, opts));
       if (alive) setState((prev) => step(prev, result, Date.now()));
-    };
+    });
     void tick();
     const timer = setInterval(tick, POLL_MS);
     return () => {

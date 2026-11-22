@@ -42,9 +42,51 @@ test('readOnce turns what fetch does into what step reads', async () => {
     let asked = null;
     const ok = await P.readOnce(async (url, opts) => { asked = { url, opts }; return { ok: true, status: 200, text: async () => TEXT }; });
     assert.deepEqual(ok, { ok: true, text: TEXT });
-    assert.deepEqual(asked, { url: '/station/station-data.js', opts: { cache: 'no-store' } });
+    assert.equal(asked.url, '/station/station-data.js');
+    assert.equal(asked.opts.cache, 'no-store');
+    assert.ok(asked.opts.signal instanceof AbortSignal, 'readOnce passes fetch a signal it can abort');
     assert.deepEqual(await P.readOnce(async () => ({ ok: false, status: 404 })), { ok: false, status: 404 });
     assert.deepEqual(await P.readOnce(async () => { throw new TypeError('Failed to fetch'); }), { ok: false, status: 0 });
+});
+
+// index「讀取中」：readOnce 沒有 timeout，手機抓不完時 step() 一直沒被呼叫，畫面停在 START。
+test('readOnce gives up after READ_MS (20 s), aborts the fetch, and step then says why', async () => {
+    const P = await load();
+    assert.equal(P.READ_MS, 20000);
+    let signal = null;
+    // 一個永遠不回的 fetch：不理 abort，所以這裡驗的是 readOnce 自己的計時，不靠 fetch 配合。
+    const hung = (url, opts) => { signal = opts.signal; return new Promise(() => {}); };
+    const t0 = Date.now();
+    const r = await P.readOnce(hung, undefined, 30);
+    assert.deepEqual(r, { ok: false, status: 0 });
+    assert.ok(Date.now() - t0 < 2000, 'readOnce waited ' + (Date.now() - t0) + ' ms past a 30 ms timeout');
+    assert.equal(signal.aborted, true, 'the fetch was not aborted');
+    const s = P.step(P.START, r, 5000);
+    assert.equal(s.loading, false);
+    assert.match(s.error.why, /連不上 station serve/);
+    // body 讀到一半卡住也算：text() 不回時同樣在時間到時放手。
+    const slowBody = async () => ({ ok: true, status: 200, text: () => new Promise(() => {}) });
+    assert.deepEqual(await P.readOnce(slowBody, undefined, 30), { ok: false, status: 0 });
+});
+
+// index「讀取中」：useStation 每 3 秒照發，前一次還沒回也發；guarded 讓還在跑時的下一拍直接跳過。
+test('guarded skips a call while the last one is still out, and runs again once it is done', async () => {
+    const P = await load();
+    let runs = 0;
+    let finish = null;
+    const tick = P.guarded(() => { runs++; return new Promise((r) => { finish = r; }); });
+    const first = tick();
+    assert.equal(await tick(), false, 'a second tick started while the first was out');
+    assert.equal(runs, 1);
+    finish();
+    assert.equal(await first, true);
+    const again = tick();
+    assert.equal(runs, 2);
+    finish();
+    assert.equal(await again, true);
+    const boom = P.guarded(async () => { throw new Error('x'); });
+    await assert.rejects(boom(), /x/);
+    await assert.rejects(boom(), /x/, 'a run that threw left the guard shut');
 });
 
 test('loadOf says whether there is data; readAtLabel prints the local clock time', async () => {
