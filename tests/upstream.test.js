@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const upstream = require('../lib/upstream.js');
 
@@ -163,4 +164,98 @@ test('sources: the same judgement linked twice from one TODO appears once', () =
 test('negations: a negation with nothing after the word takes the text before it as keyword', () => {
   const found = upstream.negations([{ file: 'a.md', text: '舊做法不要\n', number: null }], '');
   assert.deepEqual(found, [{ file: 'a.md', line: 1, keyword: '舊做法' }]);
+});
+
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'upstream.js');
+const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+
+test('upstream.js sources --todo ask-4 prints the judgements, the words, then the index', () => {
+  const r = run(['sources', '--todo', 'ask-4', '--root', ROOT]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.ok(lines.includes('judgement ' + J108 + ' 108'), r.stdout);
+  assert.ok(lines.includes('judgement ' + J107 + ' 107'), r.stdout);
+  assert.ok(lines.some((l) => /^words docs\/90-agent\/todo\/ask-4\.md:\d+-\d+$/.test(l)), r.stdout);
+  assert.equal(lines[lines.length - 1], 'index ' + ASK4);
+});
+
+test('upstream.js sources prints upstream: none for no entry and for a session with no todo', () => {
+  const none = run(['sources', '--todo', 'no-such-entry', '--root', ROOT]);
+  assert.equal(none.status, 0);
+  assert.equal(none.stdout.trim(), 'upstream: none');
+  const root = tmp('fankeel-upstream-');
+  const r = run(['sources', '--session', '00000000-0000-0000-0000-000000000000', '--root', root]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim(), 'upstream: none');
+});
+
+test('upstream.js negations prints the 一題多選 MISSING for the ask-4 draft and exits 1', () => {
+  const r = run(['negations', '--upstream', J108, '--product', 'tests/fixtures/upstream/ask-4-draft.md', '--root', ROOT]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.ok(r.stdout.split('\n').includes('MISSING: ' + J108 + ':138 「一題多選」'), r.stdout);
+});
+
+test('upstream.js negations prints negations: clean when every prohibition is carried', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.writeFileSync(path.join(root, 'j.md'), '# 3 — t\n不採用「甲案」\n');
+  fs.writeFileSync(path.join(root, 'p.md'), '甲案不做\n');
+  const r = run(['negations', '--upstream', 'j.md', '--product', 'p.md', '--root', root]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim(), 'negations: clean');
+});
+
+test('upstream.js brief writes the prompt, and tally counts the reply with its bad cites', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.mkdirSync(path.join(root, 'up'));
+  fs.writeFileSync(path.join(root, 'up', 'j.md'), 'a\nb\nc\n');
+  fs.writeFileSync(path.join(root, 'p.md'), 'x\n');
+  const b = run(['brief', '--upstream', 'up/j.md', '--product', 'p.md', '--out', 'out/brief.md', '--root', root]);
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.equal(b.stdout.trim(), 'brief: out/brief.md');
+  const prompt = fs.readFileSync(path.join(root, 'out', 'brief.md'), 'utf8');
+  assert.ok(prompt.includes('- up/j.md') && prompt.includes('- p.md'), prompt);
+  fs.writeFileSync(path.join(root, 'reply.md'), 'MISSING: up/j.md:2 — b\nMISSING: up/j.md:7 — 沒這行\n');
+  const t = run(['tally', 'reply.md', '--upstream', 'up/j.md', '--root', root]);
+  assert.equal(t.status, 1, t.stdout + t.stderr);
+  assert.deepEqual(t.stdout.trim().split('\n'), ['bad cite: MISSING: up/j.md:7 — 沒這行', 'cold read: 2 MISSING, 0 CHANGED, 1 bad cite']);
+  fs.writeFileSync(path.join(root, 'reply.md'), 'clean\n');
+  const c = run(['tally', 'reply.md', '--upstream', 'up/j.md', '--root', root]);
+  assert.equal(c.status, 0, c.stdout + c.stderr);
+  assert.equal(c.stdout.trim(), 'cold read: 0 MISSING, 0 CHANGED, 0 bad cite');
+});
+
+test('upstream.js takes --upstream <file>:<from>-<to> as only those lines', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.mkdirSync(path.join(root, 'todo'));
+  fs.writeFileSync(path.join(root, 'todo', 'x.md'), '不要甲\n使用者原話：不要乙\n不要丙\n');
+  fs.writeFileSync(path.join(root, 'p.md'), '甲\n');
+  const n = run(['negations', '--upstream', 'todo/x.md:2-2', '--product', 'p.md', '--root', root]);
+  assert.equal(n.status, 1, n.stdout + n.stderr);
+  assert.deepEqual(n.stdout.trim().split('\n'), ['MISSING: todo/x.md:2 「乙」']);
+  const b = run(['brief', '--upstream', 'todo/x.md:2-2', '--product', 'p.md', '--out', 'b.md', '--root', root]);
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.ok(fs.readFileSync(path.join(root, 'b.md'), 'utf8').includes('- todo/x.md:2-2'));
+  fs.writeFileSync(path.join(root, 'reply.md'), 'MISSING: todo/x.md:3 — 範圍外\n');
+  const t = run(['tally', 'reply.md', '--upstream', 'todo/x.md:2-2', '--root', root]);
+  assert.equal(t.status, 1);
+  assert.deepEqual(t.stdout.trim().split('\n'), ['bad cite: MISSING: todo/x.md:3 — 範圍外', 'cold read: 1 MISSING, 0 CHANGED, 1 bad cite']);
+  const bad = run(['negations', '--upstream', 'todo/x.md:3-2', '--product', 'p.md', '--root', root]);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /the span needs 1 <= from <= to/);
+});
+
+test('upstream.js sources --session reads the todo ids from the session entry', () => {
+  const root = project({ 'root/docs/todo/a.md': '見 [j](../judgements/j.md)\n', 'root/docs/judgements/j.md': JUDG });
+  const dir = path.join(root, '.fankeel', 'sessions');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'abcdef12-0000.json'), JSON.stringify({ todo: ['a'] }));
+  const r = run(['sources', '--session', 'abcdef12-0000', '--root', root]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n'), ['judgement docs/judgements/j.md 5', 'index docs/todo/a.md']);
+});
+
+test('upstream.js with no subcommand prints its usage and exits 1', () => {
+  const r = run([]);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^usage: upstream\.js sources/);
 });
