@@ -12,8 +12,9 @@ export type TodoRow = Todo & { root: string; machine: string | null };
 type Place = { root?: string; machine?: string; project?: string };
 type MobileJson = { host?: string; gates?: Place[]; tasks?: Place[]; stopped?: Place[]; done?: Place[] };
 type Source = { prefix: string; root: string; machine: string | null };
-// 一次沒讀到的：哪個專案（單一 root 和 mobile.json 是 ''）、status（0 是網路錯，沒有回應）、回應的理由（fetch.ts 的 why）。
-type Miss = { name: string; status: number; why: string };
+// 一次沒讀到的：哪個專案（單一 root 和 mobile.json 是 ''）、status（0 是網路錯，沒有回應）、回應的理由（fetch.ts 的 why），
+// peer 是經 /station/peer/<machine> 讀的那台（沒有是 null）。
+type Miss = { name: string; status: number; why: string; peer: string | null };
 type Loaded = { rows: TodoRow[] | null; missed: number; why?: Miss[] };
 type Props = { base?: string; root: string | null; machine?: string; task?: string; empty: string };
 
@@ -21,6 +22,9 @@ const WORD: Record<string, string> = { ready: 'Ready', decision: '待決定', bl
 const ORDER = Object.keys(WORD);
 // scripts/station.js 的 peer 路由只認這種名字（/station/peer/([a-z0-9-]+)）。
 const PEER = /^[a-z0-9-]+$/;
+const VIA = /\/station\/peer\/([a-z0-9-]+)$/;
+const NOT_TODOS = '回的不是 TODO 資料';
+const NOT_MOBILE = '這台 station 沒有回 mobile.json';
 
 export const stateWord = (s: string) => WORD[s] || s;
 export const projectName = (root: string) => root.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || root;
@@ -59,8 +63,9 @@ export function sortRows(rows: TodoRow[]): TodoRow[] {
 export async function loadTodos(base: string, root: string | null, task?: string, machine?: string): Promise<Loaded> {
   const one = async (s: Source, name: string): Promise<TodoRow[] | Miss> => {
     const r = await getJson<{ todos: Todo[] }>(todosUrl(s.prefix, s.root, task));
-    if (!r.ok) return { name, status: r.status, why: r.why };
-    if (!Array.isArray(r.data?.todos)) return { name, status: 200, why: 'no todos' };
+    const peer = s.machine || VIA.exec(s.prefix)?.[1] || null;
+    if (!r.ok) return { name, status: r.status, why: r.why === 'not json' ? NOT_TODOS : r.why, peer };
+    if (!Array.isArray(r.data?.todos)) return { name, status: 200, why: NOT_TODOS, peer };
     return r.data.todos.map((t) => ({ ...t, root: s.root, machine: s.machine }));
   };
   if (root !== null) {
@@ -68,8 +73,8 @@ export async function loadTodos(base: string, root: string | null, task?: string
     return Array.isArray(rows) ? { rows: sortRows(rows), missed: 0 } : { rows: null, missed: 0, why: [rows] };
   }
   const m = await getJson<MobileJson>(base + '/station/mobile.json');
-  if (!m.ok) return { rows: null, missed: 0, why: [{ name: '', status: m.status, why: m.why }] };
-  if (!m.data) return { rows: null, missed: 0, why: [{ name: '', status: 200, why: 'no mobile.json' }] };
+  if (!m.ok) return { rows: null, missed: 0, why: [{ name: '', status: m.status, why: m.why === 'not json' ? NOT_MOBILE : m.why, peer: null }] };
+  if (!m.data) return { rows: null, missed: 0, why: [{ name: '', status: 200, why: NOT_MOBILE, peer: null }] };
   const src = sourcesOf(m.data, base, machine);
   const got = await Promise.all(src.map((s) => one(s, projectName(s.root) + (s.machine ? ' · ' + s.machine : ''))));
   const rows = got.filter((g): g is TodoRow[] => Array.isArray(g));
@@ -78,7 +83,11 @@ export async function loadTodos(base: string, root: string | null, task?: string
   return { rows: sortRows(rows.flat()), missed: why.length, ...(why.length ? { why } : {}) };
 }
 
-const missWord = (m: Miss) => (m.name ? m.name + ' ' : '') + (m.status === 0 ? '那台電腦沒回應' : '讀不到（' + m.why + '）');
+// 經 peer 讀時，那台電腦睡著是這台 station 回的 502（lib/peers.js:197），不會是 status 0；status 0 是這台 station 自己沒回。
+const missWord = (m: Miss) => (m.name ? m.name + ' ' : '') + (
+  m.peer && m.status === 502 && m.why.startsWith('cannot reach ') ? '連不到 ' + m.peer + '，那台電腦睡著了，或它的 station 關了'
+  : m.peer && m.status === 0 ? '讀不到：這台 station 沒回應，還沒問到 ' + m.peer
+  : m.status === 0 ? '那台電腦沒回應' : '讀不到（' + m.why + '）');
 
 export function MobileTodos(p: Props) {
   const base = p.base || '';

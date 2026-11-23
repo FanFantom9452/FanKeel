@@ -55,7 +55,7 @@ describe('MobileTodos helpers', () => {
 
   it('loadTodos: one root that fails is no rows, keeping the status and the reason', async () => {
     stub({ [ONE]: () => new Response('cannot read the TODO entries: EACCES', { status: 500 }) });
-    expect(await loadTodos('', ROOT)).toEqual({ rows: null, missed: 0, why: [{ name: '', status: 500, why: 'cannot read the TODO entries: EACCES' }] });
+    expect(await loadTodos('', ROOT)).toEqual({ rows: null, missed: 0, why: [{ name: '', status: 500, why: 'cannot read the TODO entries: EACCES', peer: null }] });
   });
 });
 
@@ -127,20 +127,48 @@ describe('MobileTodos', () => {
     expect(hits).toEqual(['/station/mobile.json', sub]);
   });
 
-  it('全部專案: a computer that does not answer is counted, the rest still shows; no mobile.json is an error', async () => {
+  it('全部專案: a paired computer that is down comes back as this station\'s 502, counted, the rest still shows; no mobile.json is an error', async () => {
+    const peer = '/station/peer/lab/station/todos.json?root=' + encodeURIComponent(LAB);
+    const mobile = json({ host: 'pc', tasks: [{ root: ROOT, machine: 'pc' }], stopped: [{ root: LAB, machine: 'lab' }] });
+    stub({ '/station/mobile.json': mobile, [ONE]: json({ todos: [T('ui-2', 'ready')] }), [peer]: () => new Response('cannot reach lab: connect ETIMEDOUT', { status: 502 }) });
+    const { unmount } = render(<MobileTodos root={null} empty="沒有" />);
+    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：sbir · lab 連不到 lab，那台電腦睡著了，或它的 station 關了。');
+    expect(ids()).toEqual(['ui-2']);
+    unmount();
+    stub({ ['/station/peer/lab' + ONE]: () => new Response('cannot reach lab: connect ETIMEDOUT', { status: 502 }) });
+    const one = render(<MobileTodos base="/station/peer/lab" root={ROOT} empty="沒有" />);
+    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：連不到 lab，那台電腦睡著了，或它的 station 關了。');
+    one.unmount();
+    stub({});
+    render(<MobileTodos root={null} empty="沒有" />);
+    await shown('m-todo-error');
+  });
+
+  it('全部專案: no reply on a peer row is this station not answering, never the peer', async () => {
     const peer = '/station/peer/lab/station/todos.json?root=' + encodeURIComponent(LAB);
     stub({
       '/station/mobile.json': json({ host: 'pc', tasks: [{ root: ROOT, machine: 'pc' }], stopped: [{ root: LAB, machine: 'lab' }] }),
       [ONE]: json({ todos: [T('ui-2', 'ready')] }),
       [peer]: () => { throw new TypeError('Failed to fetch'); },
     });
-    const { unmount } = render(<MobileTodos root={null} empty="沒有" />);
-    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：sbir · lab 那台電腦沒回應。');
-    expect(ids()).toEqual(['ui-2']);
-    unmount();
-    stub({});
     render(<MobileTodos root={null} empty="沒有" />);
-    await shown('m-todo-error');
+    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：sbir · lab 讀不到：這台 station 沒回應，還沒問到 lab。');
+    expect(ids()).toEqual(['ui-2']);
+  });
+
+  it('a reply that is not TODO data or not mobile.json is worded by cause, no debug token', async () => {
+    const peer = '/station/peer/lab/station/todos.json?root=' + encodeURIComponent(LAB);
+    const mobile = json({ host: 'pc', tasks: [{ root: ROOT, machine: 'pc' }], stopped: [{ root: LAB, machine: 'lab' }] });
+    stub({ '/station/mobile.json': mobile, [ONE]: () => new Response('<html>', { status: 200 }), [peer]: json({ list: [] }) });
+    const { unmount } = render(<MobileTodos root={null} empty="沒有" />);
+    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：fankeel 讀不到（回的不是 TODO 資料）；sbir · lab 讀不到（回的不是 TODO 資料）。');
+    unmount();
+    for (const body of ['<html>', 'null']) {
+      stub({ '/station/mobile.json': () => new Response(body, { status: 200 }) });
+      const r = render(<MobileTodos root={null} empty="沒有" />);
+      expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：讀不到（這台 station 沒有回 mobile.json）。');
+      r.unmount();
+    }
   });
 
   it('全部專案: this computer\'s TODO.md unreadable is 讀不到 with the reason, never 沒回應', async () => {
