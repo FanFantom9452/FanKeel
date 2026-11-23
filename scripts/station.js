@@ -1217,6 +1217,24 @@ async function serve(opts) {
             }
             return send(200, 'text/html; charset=utf-8', body, noStore);
         }
+        // mobile-station design §1: one project's open TODO entries (lib/phonetodos.js), for /m's
+        // TODO tab and the session page's TODO tab; `task` keeps that session's, read from the dir
+        // it works in. A root is one a registry here lists — its own root or a project dir it
+        // walked — and nothing else is read.
+        if (req.method === 'GET' && url.pathname === '/station/todos.json') {
+            const asked = url.searchParams.get('root') || '';
+            const want = asked ? path.resolve(asked) : '';
+            const reg = want ? sharedModel().registries.find((r) => !r.gone
+                && (path.resolve(r.root) === want || Object.keys(r.profiles || {}).some((p) => path.resolve(p) === want))) : null;
+            if (!reg) return fail(404, 'no such project on this station');
+            let body;
+            try {
+                body = require('../lib/phonetodos.js').todosOf(want, reg.root, url.searchParams.get('task') || null);
+            } catch (e) {
+                return fail(500, 'cannot read the TODO entries: ' + ((e && e.message) || e));
+            }
+            return send(200, 'application/json', JSON.stringify(body), noStore);
+        }
         if (req.method === 'GET' && url.pathname === '/m/manifest.webmanifest') {
             return send(200, 'application/manifest+json', mobile.manifest(), noStore);
         }
