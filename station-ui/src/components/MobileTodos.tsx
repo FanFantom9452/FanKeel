@@ -12,11 +12,13 @@ export type TodoRow = Todo & { root: string; machine: string | null };
 type Place = { root?: string; machine?: string; project?: string };
 type MobileJson = { host?: string; gates?: Place[]; tasks?: Place[]; stopped?: Place[]; done?: Place[] };
 type Source = { prefix: string; root: string; machine: string | null };
-type Loaded = { rows: TodoRow[] | null; missed: number };
+// 一次沒讀到的：哪個專案（單一 root 和 mobile.json 是 ''）、status（0 是網路錯，沒有回應）、回應的理由（fetch.ts 的 why）。
+type Miss = { name: string; status: number; why: string };
+type Loaded = { rows: TodoRow[] | null; missed: number; why?: Miss[] };
 type Props = { base?: string; root: string | null; machine?: string; task?: string; empty: string };
 
-const ORDER = ['ready', 'decision', 'blocked', 'watch'];
 const WORD: Record<string, string> = { ready: 'Ready', decision: '待決定', blocked: 'Blocked', watch: 'Watch' };
+const ORDER = Object.keys(WORD);
 // scripts/station.js 的 peer 路由只認這種名字（/station/peer/([a-z0-9-]+)）。
 const PEER = /^[a-z0-9-]+$/;
 
@@ -55,21 +57,28 @@ export function sortRows(rows: TodoRow[]): TodoRow[] {
 
 /** 一個 root：讀它，失敗就是 rows null。root null：每個專案各讀，全部失敗才算失敗，部分失敗記在 missed。 */
 export async function loadTodos(base: string, root: string | null, task?: string, machine?: string): Promise<Loaded> {
-  const one = async (s: Source): Promise<TodoRow[] | null> => {
+  const one = async (s: Source, name: string): Promise<TodoRow[] | Miss> => {
     const r = await getJson<{ todos: Todo[] }>(todosUrl(s.prefix, s.root, task));
-    return r.ok && Array.isArray(r.data?.todos) ? r.data.todos.map((t) => ({ ...t, root: s.root, machine: s.machine })) : null;
+    if (!r.ok) return { name, status: r.status, why: r.why };
+    if (!Array.isArray(r.data?.todos)) return { name, status: 200, why: 'no todos' };
+    return r.data.todos.map((t) => ({ ...t, root: s.root, machine: s.machine }));
   };
   if (root !== null) {
-    const rows = await one({ prefix: base, root, machine: null });
-    return { rows: rows ? sortRows(rows) : null, missed: 0 };
+    const rows = await one({ prefix: base, root, machine: null }, '');
+    return Array.isArray(rows) ? { rows: sortRows(rows), missed: 0 } : { rows: null, missed: 0, why: [rows] };
   }
   const m = await getJson<MobileJson>(base + '/station/mobile.json');
-  if (!m.ok || !m.data) return { rows: null, missed: 0 };
+  if (!m.ok) return { rows: null, missed: 0, why: [{ name: '', status: m.status, why: m.why }] };
+  if (!m.data) return { rows: null, missed: 0, why: [{ name: '', status: 200, why: 'no mobile.json' }] };
   const src = sourcesOf(m.data, base, machine);
-  const got = await Promise.all(src.map(one));
-  if (src.length && got.every((g) => g === null)) return { rows: null, missed: 0 };
-  return { rows: sortRows(got.flatMap((g) => g || [])), missed: got.filter((g) => g === null).length };
+  const got = await Promise.all(src.map((s) => one(s, projectName(s.root) + (s.machine ? ' · ' + s.machine : ''))));
+  const rows = got.filter((g): g is TodoRow[] => Array.isArray(g));
+  const why = got.filter((g): g is Miss => !Array.isArray(g));
+  if (src.length && !rows.length) return { rows: null, missed: 0, why };
+  return { rows: sortRows(rows.flat()), missed: why.length, ...(why.length ? { why } : {}) };
 }
+
+const missWord = (m: Miss) => (m.name ? m.name + ' ' : '') + (m.status === 0 ? '那台電腦沒回應' : '讀不到（' + m.why + '）');
 
 export function MobileTodos(p: Props) {
   const base = p.base || '';
@@ -88,13 +97,13 @@ export function MobileTodos(p: Props) {
   if (!rows) {
     return (
       <div className="m-problem p-4" role="alert" data-block="m-todo-error">
-        <p className="font-medium">看不到 TODO：電腦沒回應，或這個專案不在 station 上。</p>
+        <p className="font-medium">{'看不到 TODO：' + (mine.why || []).map(missWord).join('；') + '。'}</p>
         <button type="button" className="m-btn min-h-11" data-action="retry" onClick={() => { setGot(null); setRound((n) => n + 1); }}>再讀一次</button>
       </div>
     );
   }
   const many = p.root === null;
-  const missed = mine.missed > 0 && <p className="m-row-2 px-4" role="note" data-block="m-todo-missed">{mine.missed + ' 個專案的 TODO 讀不到：那台電腦沒回應。'}</p>;
+  const missed = mine.missed > 0 && <p className="m-row-2 px-4" role="note" data-block="m-todo-missed">{mine.missed + ' 個專案的 TODO 沒讀到：' + (mine.why || []).map(missWord).join('；') + '。'}</p>;
   if (!rows.length) return <div data-block="m-todo-none">{missed}<p className="m-row-2 p-4" data-block="m-todo-empty">{p.empty}</p></div>;
   const groups = [...new Set(rows.map((r) => r.state))];
   return (

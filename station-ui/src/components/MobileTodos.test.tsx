@@ -53,9 +53,9 @@ describe('MobileTodos helpers', () => {
     expect(sortRows([r('x', 'later'), r('b', 'blocked'), r('r2', 'ready'), r('w', 'watch'), r('d', 'decision'), r('r1', 'ready')]).map((x) => x.id)).toEqual(['r2', 'r1', 'd', 'b', 'w', 'x']);
   });
 
-  it('loadTodos: one root that fails is no rows', async () => {
-    stub({ [ONE]: json('boom', 500) });
-    expect(await loadTodos('', ROOT)).toEqual({ rows: null, missed: 0 });
+  it('loadTodos: one root that fails is no rows, keeping the status and the reason', async () => {
+    stub({ [ONE]: () => new Response('cannot read the TODO entries: EACCES', { status: 500 }) });
+    expect(await loadTodos('', ROOT)).toEqual({ rows: null, missed: 0, why: [{ name: '', status: 500, why: 'cannot read the TODO entries: EACCES' }] });
   });
 });
 
@@ -128,16 +128,40 @@ describe('MobileTodos', () => {
   });
 
   it('全部專案: a computer that does not answer is counted, the rest still shows; no mobile.json is an error', async () => {
+    const peer = '/station/peer/lab/station/todos.json?root=' + encodeURIComponent(LAB);
     stub({
       '/station/mobile.json': json({ host: 'pc', tasks: [{ root: ROOT, machine: 'pc' }], stopped: [{ root: LAB, machine: 'lab' }] }),
       [ONE]: json({ todos: [T('ui-2', 'ready')] }),
+      [peer]: () => { throw new TypeError('Failed to fetch'); },
     });
     const { unmount } = render(<MobileTodos root={null} empty="沒有" />);
-    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 讀不到：那台電腦沒回應。');
+    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：sbir · lab 那台電腦沒回應。');
     expect(ids()).toEqual(['ui-2']);
     unmount();
     stub({});
     render(<MobileTodos root={null} empty="沒有" />);
     await shown('m-todo-error');
+  });
+
+  it('全部專案: this computer\'s TODO.md unreadable is 讀不到 with the reason, never 沒回應', async () => {
+    const peer = '/station/peer/lab/station/todos.json?root=' + encodeURIComponent(LAB);
+    stub({
+      '/station/mobile.json': json({ host: 'pc', tasks: [{ root: ROOT, machine: 'pc' }], stopped: [{ root: LAB, machine: 'lab' }] }),
+      [ONE]: () => new Response('cannot read the TODO entries: ENOENT', { status: 500 }),
+      [peer]: json({ todos: [T('lab-1', 'ready')] }),
+    });
+    render(<MobileTodos root={null} empty="沒有" />);
+    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：fankeel 讀不到（cannot read the TODO entries: ENOENT）。');
+    expect(ids()).toEqual(['lab-1']);
+  });
+
+  it('one project: the error names the cause, 讀不到 for an error reply and 沒回應 only for no reply', async () => {
+    stub({ [ONE]: () => new Response('cannot read the TODO entries: EACCES', { status: 500 }) });
+    const { unmount } = render(<MobileTodos root={ROOT} empty="沒有" />);
+    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：讀不到（cannot read the TODO entries: EACCES）。');
+    unmount();
+    stub({ [ONE]: () => { throw new TypeError('Failed to fetch'); } });
+    render(<MobileTodos root={ROOT} empty="沒有" />);
+    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：那台電腦沒回應。');
   });
 });
