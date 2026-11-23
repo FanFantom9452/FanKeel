@@ -99,3 +99,68 @@ test('brief: names only the paths and the three reply forms', () => {
     assert.ok(text.includes(form), form);
   }
 });
+
+const tmp = require('./tmp.js');
+const DOCS_JSON = JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] });
+
+// A root whose todo bucket is docs/todo; `files` maps a path under a shared
+// base to a body, so one can sit outside the root.
+function project(files) {
+  const base = tmp('fankeel-upstream-');
+  const root = path.join(base, 'root');
+  fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs', 'todo'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), DOCS_JSON);
+  for (const [rel, body] of Object.entries(files)) {
+    const file = path.join(base, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body);
+  }
+  return root;
+}
+const JUDG = '# 5 — t\n\n不要甲\n';
+
+test('sources: a TODO linking a judgement that does not exist yields no judgement and does not throw', () => {
+  const root = project({ 'root/docs/todo/a.md': '見 [j](../judgements/gone.md)\n' });
+  const s = upstream.sources(root, ['a']);
+  assert.deepEqual(s.index, [{ id: 'a', file: 'docs/todo/a.md' }]);
+  assert.deepEqual(s.judgements, []);
+});
+
+test('sources: a linked path unreadable for a reason other than missing throws', () => {
+  const root = project({ 'root/docs/todo/a.md': '見 [j](../judgements/dir.md)\n', 'root/docs/judgements/dir.md/.keep': '' });
+  assert.throws(() => upstream.sources(root, ['a']), { code: 'EISDIR' });
+});
+
+test('sources: frontmatter is skipped when finding 使用者原話, and lines are file lines', () => {
+  const root = project({ 'root/docs/todo/a.md': '---\ndescription: 使用者原話：假的\n---\n\n使用者原話：\n真的\n\n尾\n' });
+  assert.deepEqual(upstream.sources(root, ['a']).words, [{ file: 'docs/todo/a.md', from: 5, to: 6 }]);
+});
+
+test('negations: a negation word inside an upstream file frontmatter is not reported', () => {
+  const up = [{ file: 'a.md', text: '---\ndescription: 不要甲\n---\n正文\n', number: null }];
+  assert.deepEqual(upstream.negations(up, ''), []);
+});
+
+test('sources: a todo id such as ../x is rejected', () => {
+  const root = project({ 'root/docs/x.md': '使用者原話：x\n' });
+  assert.deepEqual(upstream.sources(root, ['../x']), { index: [], judgements: [], words: [] });
+});
+
+test('sources: a linked path escaping the root is not read', () => {
+  const root = project({ 'root/docs/todo/a.md': '見 [j](../../../judgements/out.md)\n', 'judgements/out.md': JUDG });
+  assert.deepEqual(upstream.sources(root, ['a']).judgements, []);
+});
+
+test('sources: the same judgement linked twice from one TODO appears once', () => {
+  const root = project({
+    'root/docs/todo/a.md': '[j](../judgements/j.md) 與 [again](../judgements/j.md#x)\n',
+    'root/docs/judgements/j.md': JUDG,
+  });
+  assert.deepEqual(upstream.sources(root, ['a']).judgements, [{ file: 'docs/judgements/j.md', number: 5 }]);
+});
+
+test('negations: a negation with nothing after the word takes the text before it as keyword', () => {
+  const found = upstream.negations([{ file: 'a.md', text: '舊做法不要\n', number: null }], '');
+  assert.deepEqual(found, [{ file: 'a.md', line: 1, keyword: '舊做法' }]);
+});
