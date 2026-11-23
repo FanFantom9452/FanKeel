@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronUp, CirclePause, CircleStop, Copy, Ellipsis, Laptop, Moon, Play, Wrench } from 'lucide-react';
 import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
+import { MobileAsk } from '@/components/MobileAsk';
 import { MobileTodos } from '@/components/MobileTodos';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -98,50 +99,52 @@ export const leftSecs = (until: number, now: number) => Math.max(0, Math.floor((
 const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 ? cs.slice(0, 20).join('') + '…' : text; };
 const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
-/** gate 釘在底部（mockup.html screen-session-gate）：單題單選點選項就送（5 秒內可復原）；多題或複選每題選好再按送出（複選的幾個選項用「, 」接成一個答案）；過期的交回終端。 */
-function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }: { id: string; gate: NonNullable<PhoneView['gate']>; held: Held | null; local: boolean; now: number; there: number; error: string | null; onAnswer(answers: Record<string, string>, short: string): void; onUndo(): void }) {
-  const [picks, setPicks] = useState<Record<number, string[]>>({});
-  const box = 'max-h-[50dvh] overflow-auto border-b p-3';
+/** 「已送出」上的字：一題是那個答案（去掉 (Recommended)、切到 20 個字），幾題是「N 個答案」。 */
+export function shortOfAnswers(qs: PQuestion[], answers: Record<string, string>) {
+  if (qs.length !== 1) return qs.length + ' 個答案';
+  const a = answers[qs[0].question] ?? '';
+  const o = optionsOf(qs[0]).find((x) => x.label === a);
+  return shortOf(o ? o.short : a);
+}
+
+/** 回覆框上方的 gate 列（prototype m-gate-peek）：題目一行、剩幾秒、「回答這題」開 sheet；扣著的答案在這裡倒數與復原；過期的交回終端。 */
+function GatePeek({ gate, held, now, there, error, off, onOpen, onUndo }: { gate: NonNullable<PhoneView['gate']>; held: Held | null; now: number; there: number; error: string | null; off: boolean; onOpen(): void; onUndo(): void }) {
+  const box = 'flex flex-col gap-2 border-b p-3';
   if (held) {
     const secs = Math.ceil((held.at + HOLD_MS - Math.max(now, held.at)) / 1000);
     const can = held.phase === 'held' && secs > 0;
     return (
-      <div data-block="m-gate-pin" data-state="sent" className={box}>
+      <div data-block="m-gate-peek" data-state="sent" className={box}>
         <p role="status" dir="auto">已送出「{held.short}」{can ? <> · <span className="tabular-nums">{secs}</span> 秒內可以復原</> : held.phase === 'sent' ? ' · session 收到了' : ' · 來不及復原，答案已經在送了'}</p>
-        {can && <div className="mt-2"><button type="button" className="m-btn" data-action="undo" onClick={onUndo}>復原答案</button></div>}
+        {can && <div><button type="button" className="m-btn" data-action="undo" onClick={onUndo}>復原答案</button></div>}
       </div>
     );
   }
-  if (leftSecs(gate.until, there) <= 0) return <div data-block="m-gate-pin" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
-  const qs = gate.questions;
-  const one = qs.length === 1;
-  const tap = one && !qs[0].multiSelect;
-  const all = qs.every((_, i) => picks[i]?.length);
-  const pick = (qi: number, label: string, multi?: boolean) => setPicks((p) => {
-    const had = p[qi] ?? [];
-    return { ...p, [qi]: !multi ? [label] : had.includes(label) ? had.filter((l) => l !== label) : [...had, label] };
-  });
-  const send = () => {
-    const short = one ? shortOf(optionsOf(qs[0]).filter((o) => picks[0].includes(o.label)).map((o) => o.short).join(', ')) : qs.length + ' 個答案';
-    onAnswer(Object.fromEntries(qs.map((q, i) => [q.question, picks[i].join(', ')])), short);
-  };
+  const left = leftSecs(gate.until, there);
+  if (left <= 0) return <div data-block="m-gate-peek" data-state="gone" className={box}><p>hook 已把這題交回終端，要在電腦上答。</p></div>;
+  const n = gate.questions.length;
   return (
-    <div data-block="m-gate-pin" className={box}>
-      {qs.map((q, qi) => (
-        <fieldset key={q.question} className="mb-2 min-w-0">
-          <legend dir="auto" className="mb-1 font-medium [overflow-wrap:anywhere]">{q.question}</legend>
-          {/* gap-2: adjacent 44px targets need 8px between them (Now.css:106 audit). */}
-          <div className="flex flex-col gap-2">{optionsOf(q).map((o) => (
-            <button key={o.label} type="button" className="m-btn" dir="auto" data-action={tap ? 'send' : 'pick'} aria-pressed={tap ? undefined : Boolean(picks[qi]?.includes(o.label))}
-              onClick={() => (tap ? onAnswer({ [q.question]: o.label }, o.short) : pick(qi, o.label, q.multiSelect))}>{o.short}</button>
-          ))}</div>
-        </fieldset>
-      ))}
-      {!tap && <button type="button" className="m-btn" data-action="send" disabled={!all} onClick={send}>{all ? (one ? '送出答案' : '送出 ' + qs.length + ' 個答案') : one ? '先選一個以上' : '每一題都要有答案'}</button>}
+    <div data-block="m-gate-peek" className={box}>
+      <p className="flex items-center gap-2"><CirclePause className="size-4 shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 flex-1 truncate">{gate.questions[0]?.question ?? '等你回答'}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{(n > 1 ? n + ' 題 · ' : '') + '還有 ' + left + ' 秒'}</span></p>
+      {off ? <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>
+        : <Button type="button" className="m-btn" data-action="open-gate" disabled={!n} onClick={onOpen}>{n > 1 ? '回答 ' + n + ' 題' : '回答這題'}<ChevronUp aria-hidden="true" /></Button>}
       {error && <p className="m-field-err" role="alert">{error}</p>}
-      {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): nothing there to pass on, so another computer's gate is answered here and its report read on that computer. */}
-      {local && <a className="sd-link mt-2 inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
     </div>
+  );
+}
+
+/** 回答的 sheet（prototype m-gate-sheet）：MobileAsk 畫 plain、報告大綱、一題一頁與送出；送出就收起，扣著的答案在 GatePeek 倒數。 */
+function GateSheet({ id, task, gate, local, onSend, onClose }: { id: string; task: string; gate: NonNullable<PhoneView['gate']>; local: boolean; onSend(answers: Record<string, string>): void; onClose(): void }) {
+  const n = gate.questions.length;
+  return (
+    <Sheet block="m-gate-sheet" title={'回答「' + task + '」' + (n > 1 ? '的 ' + n + ' 題' : '')} hint="選好就送出；送出後 5 秒內可以在回覆框上方復原" onClose={onClose}>
+      <Button type="button" variant="outline" className="m-btn self-end" data-action="close-gate" onClick={onClose}>稍後再答</Button>
+      <div className="max-h-[70dvh] min-h-0 overflow-auto">
+        <MobileAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} onSend={onSend} />
+      </div>
+      {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): another computer's report is read on that computer. */}
+      {local && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
+    </Sheet>
   );
 }
 
@@ -288,6 +291,17 @@ function SessionPage({ id, machine, back }: Props) {
   }, [since]);
   // The user left (Back, or another id remounts the page): a held answer is not sent.
   useEffect(() => () => { const s = sending.current; if (s?.cancel()) s.done(false); }, []);
+  // 別台電腦連不上時，它的 gate 只能等開機後再答（design §1：an off machine shows no answer buttons）。
+  const off = Boolean(machine) && phone.status === 'fail';
+  const canAsk = Boolean(v?.gate?.questions.length) && !held && !off && leftSecs(v?.gate?.until ?? 0, there) > 0;
+  // 每個新 gate 自己升起一次（design F1：點列進來時 sheet 已升起）；稍後再答之後留在回覆框上方的 gate 列。答不了了就收起。
+  const rose = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!canAsk) { if (layers.layer === 'gate') layers.close(); return; }
+    if (rose.current === since) return;
+    rose.current = since;
+    layers.open('gate');
+  }, [since, canAsk]);
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
@@ -432,7 +446,14 @@ function SessionPage({ id, machine, back }: Props) {
   );
   const panes: ReactNode[] = [
     chatLog,
-    <Progress v={v} />,
+    <Progress v={v} now={v?.gate && v.gate.questions.length ? (
+      <section data-block="m-gate-now" aria-labelledby="mp-now" className="flex flex-col gap-2 border-b p-3">
+        <h2 id="mp-now" className="sd-h2">現在這題</h2>
+        <p dir="auto" className="[overflow-wrap:anywhere]">{v.gate.questions[0].question}{v.gate.questions.length > 1 ? '（共 ' + v.gate.questions.length + ' 題）' : ''}</p>
+        {canAsk ? <Button type="button" className="m-btn self-start" data-action="open-gate" onClick={() => layers.open('gate')}>回答這題</Button>
+          : <span className="text-xs text-muted-foreground">{off ? '開機後才能答' : held ? '答案已送出' : '這題已交回終端'}</span>}
+      </section>
+    ) : null} />,
     root ? <MobileFiles embedded changed={changed} project={root} task={task} onBack={() => setPane(0)} /> : <p className="p-4 text-muted-foreground">讀到這個 session 的對話之後，才列得出它改過的檔。</p>,
     <Dispatch list={disp} />,
     // 這個任務的 TODO（group E）：經 base 讀那台的 /station/todos.json，用 session id 篩（index 共用介面 MobileTodos task）。
@@ -475,7 +496,7 @@ function SessionPage({ id, machine, back }: Props) {
       </div>
       {/* The reply box draws the one rule above it; the Composer's own border-t would be a second one. */}
       <div data-block="m-reply" data-state={said ? 'error' : undefined} className="shrink-0 border-t [&>form]:border-t-0">
-        {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} there={there} error={gateErr} local={!machine} onAnswer={answer} onUndo={undo} />}
+        {v?.gate && <GatePeek key={v.gate.since} gate={v.gate} held={held} now={now} there={there} error={gateErr} off={off} onOpen={() => layers.open('gate')} onUndo={undo} />}
         <div data-block="m-skill-quick" role="group" aria-label="叫 fankeel 做事" className="flex gap-2 px-2 pt-2">
           {QUICK.map((k) => <Button key={k.name} type="button" variant="outline" className="m-btn" data-action="run-skill" data-cmd={k.cmd} disabled={Boolean(offOf(k))} title={offOf(k) || k.cmd} onClick={() => run(k)}>{k.name}</Button>)}
           <Button type="button" variant="outline" className="m-btn" data-action="skills" aria-haspopup="dialog" aria-expanded={layers.layer === 'skills'} onClick={() => layers.open('skills')}>全部 skill<ChevronUp aria-hidden="true" /></Button>
@@ -503,6 +524,7 @@ function SessionPage({ id, machine, back }: Props) {
           <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => void copyId()}><Copy aria-hidden="true" />複製 session id</Button>
         </Sheet>
       )}
+      {layers.layer === 'gate' && canAsk && v?.gate && <GateSheet id={id} task={task} gate={v.gate} local={!machine} onClose={layers.close} onSend={(a) => { layers.close(); void answer(a, shortOfAnswers(v.gate!.questions, a)); }} />}
     </div>
   );
 }
