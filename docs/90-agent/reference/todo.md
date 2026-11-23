@@ -90,8 +90,11 @@ names moves the entry to `ready` or `decision` and drops its `group`,
 ## Opening, listing and closing one
 
 - `node scripts/todo.js new --label <word> --title <title> --description <line> --state <state> --body <text>`,
-  with `--link`, and `--group`, `--timing` and `--stamp` for a timed one,
-  writes the file. It refuses an entry with no `--body`, a ready or decision entry whose body has no line beginning 「完成條件：」, and one that `scripts/docs-check.js` would fail as a reference
+  with `--link`, `--from <judgement>` (repeatable), and `--group`, `--timing` and `--stamp` for a timed one,
+  writes the file. With `--from`, it runs `negations` (`lib/upstream.js`) against each
+  judgement after writing and, on any miss, prints `MISSING: <path>:<line> 「<keyword>」`,
+  refuses with `not filed — the entry leaves out what the judgement forbids` and
+  deletes the file; a `--from` path that does not exist is refused as not found. It refuses an entry with no `--body`, a ready or decision entry whose body has no line beginning 「完成條件：」, and one that `scripts/docs-check.js` would fail as a reference
   page — a path that is gone, a symbol nothing declares, a cited line that no
   longer holds its quote — and leaves no file behind. In every state it also
   refuses a `--description` missing any of 現在：, 缺什麼： or 不補會怎樣：, or

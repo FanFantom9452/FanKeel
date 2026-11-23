@@ -980,7 +980,7 @@ flowchart TD
     A2["the original symptom, retested<br/><i>not 'the code changed'</i>"]
     A3["revert the fix, watch it fail, restore<br/><i>not 'it passes once'</i>"]
     A4["the VCS diff<br/><i>not the agent's report</i>"]
-    A5["line by line against the plan<br/><i>not 'the tests pass'</i>"]
+    A5["line by line against the judgements and the user's words<br/>(upstream.js sources), the plan only as reference<br/><i>not 'the tests pass'</i>"]
     B{"did you run it<br/>in <i>this</i> message?"}
     C["then you cannot claim it yet.<br/>Run it."]
     D0["<b>where a ledger exists</b><br/>ledger.js ranges — one verifier per row, a task's or a fix's<br/><i>pinned at both ends is not the same as disjoint</i><br/><i>the last paragraph says what to send</i>"]
