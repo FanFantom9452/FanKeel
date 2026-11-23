@@ -99,12 +99,13 @@ export const leftSecs = (until: number, now: number) => Math.max(0, Math.floor((
 const shortOf = (text: string) => { const cs = [...text]; return cs.length > 20 ? cs.slice(0, 20).join('') + '…' : text; };
 const GONE_WHY = '沒送出：這題已經不在等了，可能已經在終端答了。';
 
-/** 「已送出」上的字：一題是那個答案（去掉 (Recommended)、切到 20 個字），幾題是「N 個答案」。 */
+/** 「已送出」上的字：一題是那個答案（去掉 (Recommended)、切到 20 個字），幾題是「N 個答案」。複選是 MobileAsk 用「, 」接起來的，一個一個去掉。 */
 export function shortOfAnswers(qs: PQuestion[], answers: Record<string, string>) {
   if (qs.length !== 1) return qs.length + ' 個答案';
   const a = answers[qs[0].question] ?? '';
-  const o = optionsOf(qs[0]).find((x) => x.label === a);
-  return shortOf(o ? o.short : a);
+  const opts = optionsOf(qs[0]);
+  const bare = (x: string) => opts.find((o) => o.label === x)?.short ?? x;
+  return shortOf(qs[0].multiSelect ? a.split(', ').map(bare).join(', ') : bare(a));
 }
 
 /** 回覆框上方的 gate 列（prototype m-gate-peek）：題目一行、剩幾秒、「回答這題」開 sheet；扣著的答案在這裡倒數與復原；過期的交回終端。 */
@@ -134,13 +135,14 @@ function GatePeek({ gate, held, now, there, error, off, onOpen, onUndo }: { gate
 }
 
 /** 回答的 sheet（prototype m-gate-sheet）：MobileAsk 畫 plain、報告大綱、一題一頁與送出；送出就收起，扣著的答案在 GatePeek 倒數。 */
-function GateSheet({ id, task, gate, local, onSend, onClose }: { id: string; task: string; gate: NonNullable<PhoneView['gate']>; local: boolean; onSend(answers: Record<string, string>): void; onClose(): void }) {
+function GateSheet({ id, task, gate, local, off, onSend, onClose }: { id: string; task: string; gate: NonNullable<PhoneView['gate']>; local: boolean; off: boolean; onSend(answers: Record<string, string>): void; onClose(): void }) {
   const n = gate.questions.length;
   return (
     <Sheet block="m-gate-sheet" title={'回答「' + task + '」' + (n > 1 ? '的 ' + n + ' 題' : '')} hint="選好就送出；送出後 5 秒內可以在回覆框上方復原" onClose={onClose}>
       <Button type="button" variant="outline" className="m-btn self-end" data-action="close-gate" onClick={onClose}>稍後再答</Button>
-      <div className="max-h-[70dvh] min-h-0 overflow-auto">
-        <MobileAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} onSend={onSend} />
+      {off && <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <MobileAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} disabled={off} onSend={onSend} />
       </div>
       {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): another computer's report is read on that computer. */}
       {local && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
@@ -293,15 +295,17 @@ function SessionPage({ id, machine, back }: Props) {
   useEffect(() => () => { const s = sending.current; if (s?.cancel()) s.done(false); }, []);
   // 別台電腦連不上時，它的 gate 只能等開機後再答（design §1：an off machine shows no answer buttons）。
   const off = Boolean(machine) && phone.status === 'fail';
-  const canAsk = Boolean(v?.gate?.questions.length) && !held && !off && leftSecs(v?.gate?.until ?? 0, there) > 0;
-  // 每個新 gate 自己升起一次（design F1：點列進來時 sheet 已升起）；稍後再答之後留在回覆框上方的 gate 列。答不了了就收起。
+  // waiting 只看 gate 本身（還在、沒扣著答案、沒過時）：usePhone 一次 502 之後還會再讀，sheet 收起來會把 MobileAsk 選到一半的答案丟掉。
+  const waiting = Boolean(v?.gate?.questions.length) && !held && leftSecs(v?.gate?.until ?? 0, there) > 0;
+  const canAsk = waiting && !off;
+  // 每個新 gate 自己升起一次（design F1：點列進來時 sheet 已升起）；稍後再答之後留在回覆框上方的 gate 列。gate 不在等了才收起。
   const rose = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!canAsk) { if (layers.layer === 'gate') layers.close(); return; }
-    if (rose.current === since) return;
+    if (!waiting) { if (layers.layer === 'gate') layers.close(); return; }
+    if (!canAsk || rose.current === since) return;
     rose.current = since;
     layers.open('gate');
-  }, [since, canAsk]);
+  }, [since, waiting, canAsk]);
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
@@ -524,7 +528,7 @@ function SessionPage({ id, machine, back }: Props) {
           <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => void copyId()}><Copy aria-hidden="true" />複製 session id</Button>
         </Sheet>
       )}
-      {layers.layer === 'gate' && canAsk && v?.gate && <GateSheet id={id} task={task} gate={v.gate} local={!machine} onClose={layers.close} onSend={(a) => { layers.close(); void answer(a, shortOfAnswers(v.gate!.questions, a)); }} />}
+      {layers.layer === 'gate' && waiting && v?.gate && <GateSheet id={id} task={task} gate={v.gate} local={!machine} off={off} onClose={layers.close} onSend={(a) => { layers.close(); void answer(a, shortOfAnswers(v.gate!.questions, a)); }} />}
     </div>
   );
 }

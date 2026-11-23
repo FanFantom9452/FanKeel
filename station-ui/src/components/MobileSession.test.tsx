@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MobileSession, dispatchesOf, itemsOf, leftSecs, paneSwipe, posOf, sayWhy, toolSum } from './MobileSession';
+import { MobileSession, dispatchesOf, shortOfAnswers, itemsOf, leftSecs, paneSwipe, posOf, sayWhy, toolSum } from './MobileSession';
 import type { Line } from './MobileSession';
 import { HOLD_MS } from '@/lib/answer.js';
 
@@ -26,13 +26,18 @@ vi.mock('@/components/MobileFiles', () => ({
   MobileFiles: (p: { project: string; embedded?: boolean }) => <section data-block="m-files" data-project={p.project} data-embedded={String(Boolean(p.embedded))} />,
 }));
 // One button per option of the first question; a press answers every later question with its first option.
-vi.mock('@/components/MobileAsk', () => ({
-  MobileAsk: (p: { questions: { question: string; options: { label: string }[] }[]; plain: string[]; report: string | null; onSend(a: Record<string, string>): void }) => (
-    <div data-block="m-ask" data-plain={p.plain.join('|')} data-report={p.report ?? ''}>
-      {(p.questions[0]?.options ?? []).map((o) => <button key={o.label} type="button" onClick={() => p.onSend(Object.fromEntries(p.questions.map((q, i) => [q.question, i ? q.options[0].label : o.label])))}>{'選 ' + o.label}</button>)}
-    </div>
-  ),
-}));
+// ask.real draws the real MobileAsk instead, for a test that needs its own picks to survive.
+const ask = vi.hoisted(() => ({ real: false }));
+vi.mock('@/components/MobileAsk', async (orig) => {
+  const real = await orig<typeof import('./MobileAsk')>();
+  return {
+    MobileAsk: (p: Parameters<typeof real.MobileAsk>[0]) => (ask.real ? <real.MobileAsk {...p} /> : (
+      <div data-block="m-ask" data-plain={p.plain.join('|')} data-report={p.report ?? ''}>
+        {(p.questions[0]?.options ?? []).map((o) => <button key={o.label} type="button" disabled={p.disabled} onClick={() => p.onSend(Object.fromEntries(p.questions.map((q, i) => [q.question, i ? q.options[0].label : o.label])))}>{'選 ' + o.label}</button>)}
+      </div>
+    )),
+  };
+});
 // MobileTodos (group E) fetches on its own; the stub only shows the props this page hands it.
 vi.mock('@/components/MobileTodos', () => ({
   MobileTodos: (p: { base?: string; root: string | null; task?: string; empty: string }) => <section data-block="m-task-todo" data-base={p.base ?? ''} data-root={p.root ?? ''} data-task={p.task ?? ''} data-empty={p.empty} />,
@@ -64,7 +69,7 @@ const phoneHits = (hits: Hit[]) => hits.filter((h) => h.url.startsWith('/station
 // Under fake timers findBy/waitFor never tick, so time and the fetch promises are flushed by hand.
 const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); ask.real = false; });
 
 describe('MobileSession', () => {
   it('a poll that fails says so, and 重新讀取對話 asks again', async () => {
@@ -587,7 +592,7 @@ describe('MobileSession gate sheet', () => {
     expect(hits.some((h) => h.url === '/phone/say')).toBe(false);
   });
 
-  it('another computer\'s gate is answered through /station/peer/<machine>/answer and links no /f/ report; offline, it folds to 開機後才能答', async () => {
+  it('another computer\'s gate is answered through /station/peer/<machine>/answer and links no /f/ report; offline, the sheet stays up but cannot send: 開機後才能答', async () => {
     const P = '/station/peer/lab-pc';
     let up = true;
     const hits = stub({ [P + '/station/phone.json']: () => (up ? json(view({ id: 's9', gate: GATE }))() : new Response('cannot reach lab-pc', { status: 502 })), [P + '/answer']: created });
@@ -604,7 +609,35 @@ describe('MobileSession gate sheet', () => {
     render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
     await screen.findByRole('button', GO);
     up = false;
-    await waitFor(() => expect(sheet()).toBeNull(), { timeout: 3000 });
-    expect(peek().textContent).toContain('開機後才能答');
+    await waitFor(() => expect((screen.getByRole('button', GO) as HTMLButtonElement).disabled).toBe(true), { timeout: 3000 });
+    expect([Boolean(sheet()), sheet()!.textContent!.includes('開機後才能答'), peek().textContent!.includes('開機後才能答')]).toEqual([true, true, true]);
+  });
+
+  it('one failed read of another computer while on question 2 of 3 keeps the picks once the next read succeeds', async () => {
+    ask.real = true;
+    vi.useFakeTimers();
+    const P = '/station/peer/lab-pc';
+    const G3 = { questions: ['Q1？', 'Q2？', 'Q3？'].map((q, i) => ({ question: q, options: [{ label: 'x' + i }, { label: 'y' + i }] })), since: T0 - 60e3, until: T0 + 98e3 };
+    let up = true;
+    stub({ [P + '/station/phone.json']: () => (up ? json(view({ id: 's9', gate: G3 }))() : new Response('cannot reach lab-pc', { status: 502 })) });
+    render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
+    await tick();
+    fireEvent.click(screen.getByRole('radio', { name: /^y0/ }));
+    fireEvent.click(screen.getByRole('button', { name: /下一題/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^y1/ }));
+    up = false;
+    await tick(2000);
+    expect([Boolean(sheet()), (screen.getByRole('radio', { name: /^y1/ }) as HTMLButtonElement).disabled]).toEqual([true, true]);
+    up = true;
+    await tick(2000);
+    expect(screen.getByRole('radio', { name: /^y1/ }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /上一題/ }));
+    expect(screen.getByRole('radio', { name: /^y0/ }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('a multiSelect answer says its picks without (Recommended)', () => {
+    const q = { question: 'M？', multiSelect: true, options: [{ label: 'A (Recommended)' }, { label: 'B' }] };
+    expect(shortOfAnswers([q], { 'M？': 'A (Recommended), B' })).toBe('A, B');
+    expect(shortOfAnswers([q], { 'M？': 'B, 自己寫的' })).toBe('B, 自己寫的');
   });
 });
