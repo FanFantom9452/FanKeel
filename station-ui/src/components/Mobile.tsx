@@ -3,13 +3,15 @@
 // 不讀 props.data（App 的 station-data.js）。返回一層一層關：useNav 每進一層 pushState 記深度。
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, CircleDashed, CirclePause, CirclePlay, Flag, History, House, Inbox, ListChecks, QrCode, SquareTerminal } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, CircleDashed, CirclePause, CirclePlay, Flag, FolderCode, History, House, Inbox, Info, ListChecks, Menu, Mic, Monitor, Moon, Pin, QrCode, Server, Smartphone, SquareTerminal, X } from 'lucide-react';
 import { MobileSession } from '@/components/MobileSession';
 import { ALL, MobileInbox, inScope, peerOf, scopeLabel, sessionHref } from '@/components/MobileInbox';
 import type { MAway, MRow, Scope } from '@/components/MobileInbox';
 import { MobileTodos } from '@/components/MobileTodos';
 import { ScanQr } from '@/components/MobileMedia';
 import { Button } from '@/components/ui/button';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { getJson, postForm } from '@/lib/fetch';
 import { codeIn } from '@/lib/scan';
 import { clock } from '@/lib/live';
@@ -269,6 +271,167 @@ function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): vo
   );
 }
 
+type Proj = { machine: string; project: string; n: number; at: number };
+/** 範圍 sheet 的專案：每台機器 × 專案一個，最近有動靜的在前。 */
+export function projectsOf(rows: MRow[]): Proj[] {
+  const by = new Map<string, Proj>();
+  for (const r of rows) {
+    const k = (r.machine ?? '') + ' · ' + r.project;
+    const p = by.get(k) ?? { machine: r.machine ?? '', project: r.project, n: 0, at: 0 };
+    p.n += 1;
+    p.at = Math.max(p.at, r.updated ?? 0);
+    by.set(k, p);
+  }
+  return [...by.values()].sort((a, b) => b.at - a.at);
+}
+const PIN_KEY = 'fankeel.m.pins';
+const readPins = (): string[] => {
+  try { const v: unknown = JSON.parse(localStorage.getItem(PIN_KEY) || '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
+};
+const MACHINE_WORD: Record<MMachine['state'], string> = { on: '開著', off: '離線', unpaired: '未配對', wait: '連線中' };
+
+function ScopeChip({ scope, onOpen }: { scope: Scope; onOpen(): void }) {
+  return (
+    <div data-block="m-scope" className="m-sec-head">
+      <Button variant="outline" className="m-btn" data-action="open-scope" aria-haspopup="dialog" onClick={onOpen}>
+        <span className="text-muted-foreground">範圍</span><b dir="auto">{scopeLabel(scope)}</b><ChevronDown aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+/** 範圍 sheet（prototype m-scope-sheet）：全部、釘選、最近、機器（狀態、最後看到），上面一格搜尋。dock 是留著的回答在這層上的位置。 */
+function ScopeSheet({ machines, projects, scope, onPick, onClose, dock }: { machines: MMachine[]; projects: Proj[]; scope: Scope; onPick(s: Scope): void; onClose(): void; dock(el: HTMLDivElement | null): void }) {
+  const [q, setQ] = useState('');
+  const [pins, setPins] = useState(readPins);
+  const keyOf = (p: Proj) => p.machine + ' · ' + p.project;
+  const pin = (p: Proj) => {
+    const k = keyOf(p);
+    const next = pins.includes(k) ? pins.filter((x) => x !== k) : [...pins, k];
+    setPins(next);
+    localStorage.setItem(PIN_KEY, JSON.stringify(next));
+  };
+  const word = q.trim().toLowerCase();
+  const shown = projects.filter((p) => !word || p.project.toLowerCase().includes(word) || p.machine.toLowerCase().includes(word));
+  const ms = machines.filter((x) => !word || x.name.toLowerCase().includes(word));
+  const offOf = (name: string) => machines.some((x) => x.name === name && x.state !== 'on');
+  // The row and its pin are two 44px targets side by side: the gap lives on a plain li, as an .m-row on it would beat gap-2.
+  const item = (s: Scope, label: string, sub: string, p?: Proj) => (
+    <li key={(s.machine ?? '*') + '/' + (s.project ?? '*')} className="flex items-center gap-2">
+      <button type="button" className="m-row min-w-0 flex-1" data-action="set-scope" aria-pressed={s.machine === scope.machine && s.project === scope.project} onClick={() => onPick(s)}>
+        <span dir="auto">{label}</span><small className="text-muted-foreground" dir="auto">{sub}</small>
+      </button>
+      {p && <Button variant="ghost" className="m-icon-btn" data-action="pin" aria-pressed={pins.includes(keyOf(p))} aria-label={(pins.includes(keyOf(p)) ? '取消釘選 ' : '釘選 ') + p.project} onClick={() => pin(p)}><Pin aria-hidden="true" /></Button>}
+    </li>
+  );
+  const proj = (p: Proj) => item({ machine: p.machine, project: p.project }, p.project, p.machine + (offOf(p.machine) ? ' · 離線' : '') + ' · ' + p.n + ' 個 session', p);
+  const pinned = shown.filter((p) => pins.includes(keyOf(p)));
+  return (
+    <Drawer open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DrawerContent data-block="m-scope-sheet" className="m-sheet">
+        <div ref={dock} />
+        <DrawerHeader className="m-sheet-head text-start">
+          <DrawerTitle className="sd-h2">範圍</DrawerTitle>
+          <DrawerDescription dir="auto">現在：{scopeLabel(scope)}</DrawerDescription>
+          <input className="m-own" type="search" aria-label="搜尋專案或機器" placeholder="例：fankeel 或 laptop" value={q} onChange={(e) => setQ(e.target.value)} />
+        </DrawerHeader>
+        <div className="m-sheet-body">
+          {word && !shown.length && !ms.length ? <p className="sd-p" role="status" dir="auto">找不到「{q.trim()}」的專案或機器。</p> : <>
+            <ul className="m-rows">{item(ALL, '全部機器 · 全部專案', projects.reduce((n, p) => n + p.n, 0) + ' 個 session')}</ul>
+            {pinned.length > 0 && <section aria-label="釘選"><h3 className="sd-h2">釘選</h3><ul className="m-rows">{pinned.map(proj)}</ul></section>}
+            {shown.length > 0 && <section aria-label="最近"><h3 className="sd-h2">最近</h3><ul className="m-rows">{shown.slice(0, 5).map(proj)}</ul></section>}
+            {ms.length > 0 && <section aria-label="機器"><h3 className="sd-h2">機器</h3><ul className="m-rows">
+              {ms.map((x) => x.state === 'unpaired'
+                ? <li key={x.name} className="m-row"><span dir="auto">{x.name}</span><small className="text-muted-foreground">未配對；到 ☰ › 設定 › 機器 看怎麼配</small></li>
+                : item({ machine: x.name, project: null }, x.name + ' · 全部專案', MACHINE_WORD[x.state] + (x.state === 'off' && x.seen ? ' · 最後看到 ' + hhmm(x.seen) : '') + ' · ' + x.n + ' 個 session'))}
+            </ul></section>}
+          </>}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+function ThemeRow() {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  return (
+    <button type="button" className="m-row" data-action="toggle-theme" aria-pressed={dark} onClick={() => { document.documentElement.classList.toggle('dark', !dark); setDark(!dark); }}>
+      <Moon aria-hidden="true" /><span>深淺色</span><small className="text-muted-foreground">{dark ? '深色' : '淺色'}</small>
+    </button>
+  );
+}
+/** ☰（design §1）：只放次要的——範圍、檔案、設定（配對、機器、從手機答、JUSSAY、深淺色）、關於。只有點才開，不從邊緣滑出。 */
+function MenuSheet({ scope, machines, onScope, to, onClose, dock }: { scope: Scope; machines: MMachine[]; onScope(): void; to(h: string): void; onClose(): void; dock(el: HTMLDivElement | null): void }) {
+  const link = (h: string, Icon: typeof House, label: string, sub: string) => (
+    <li><a className="m-row" href={h} data-action="menu-link" onClick={(e) => { e.preventDefault(); to(h); }}><Icon aria-hidden="true" /><span>{label}</span><small className="text-muted-foreground">{sub}</small></a></li>
+  );
+  return (
+    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="left" data-block="m-drawer" className="m-sheet" showCloseButton={false}>
+        <SheetHeader className="m-sheet-head flex-row items-center justify-between">
+          <SheetTitle>station</SheetTitle><SheetDescription className="sr-only">範圍、檔案、設定、關於</SheetDescription>
+          <Button variant="ghost" className="m-icon-btn" data-action="close-drawer" aria-label="關上選單" onClick={onClose}><X aria-hidden="true" /></Button>
+        </SheetHeader>
+        <div ref={dock} />
+        <ul className="m-rows">
+          <li><button type="button" className="m-row" data-action="open-scope" onClick={onScope}><Monitor aria-hidden="true" /><span>範圍</span><small className="text-muted-foreground" dir="auto">{scopeLabel(scope)}</small></button></li>
+          {link('#/files', FolderCode, '檔案', '各 session 改過的檔')}
+        </ul>
+        <section aria-labelledby="m-drw-set"><h3 id="m-drw-set" className="sd-h2">設定</h3><ul className="m-rows">
+          {link('#/set/pair', Smartphone, '配對', '這支手機')}
+          {link('#/set/machines', Server, '機器', machines.filter((x) => x.state === 'on').length + ' 台開著')}
+          {link('#/set/answer', CirclePause, '從手機答', '停在 gate 時先等手機')}
+          {link('#/set/voice', Mic, '語音 JUSSAY', '還沒裝')}
+          <li><ThemeRow /></li>
+        </ul></section>
+        <ul className="m-rows">{link('#/about', Info, '關於', 'station 手機版')}</ul>
+      </SheetContent>
+    </Sheet>
+  );
+}
+const GATE_WAIT: [string, string][] = [['off', '關'], ['60', '1 分'], ['120', '2 分'], ['300', '5 分']];
+/** ☰ 的子頁。從手機答只列這台的專案：/profile 不在 lib/peers.js 的轉送清單上。 */
+function PageBody({ k, poll, rows, host, onPaired, open }: { k: string; poll: Poll<MobileModel>; rows: MRow[]; host: string; onPaired(): void; open(id: string, machine?: string): void }) {
+  const [said, setSaid] = useState<Record<string, string>>({});
+  if (k === 'pair') return <Pair auto={null} onPaired={onPaired} />;
+  if (k === 'voice') return <p className="sd-p">JUSSAY 還沒裝。裝好之後，回覆框的「語音」按住說話，會自動轉成文字放進回覆框；裝在哪裡還沒定。</p>;
+  if (k === 'about') return <p className="sd-p">station 手機版 · 連著 <span dir="auto">{host || '電腦'}</span>，經 Tailscale。</p>;
+  if (!['machines', 'answer', 'files'].includes(k)) return <p className="sd-p">這個網址沒有對應的畫面，可能是舊的連結。回到「等你」重新點一次。</p>;
+  if (!poll.data) return <><ReadProblem poll={poll} />{poll.loading && <p className="sd-p text-muted-foreground">讀取中…</p>}</>;
+  if (k === 'machines') return (
+    <ul className="m-rows" data-block="m-machines">{(poll.data.machines ?? []).map((x) => (
+      <li key={x.name} className="m-row">
+        <span className="m-row-1"><span className="m-row-name"><span className="m-live-dot" data-off={x.state === 'on' ? undefined : ''} aria-hidden="true" /><span dir="auto">{x.name}</span>{x.me ? '（這台）' : ''}</span><span className="m-state">{MACHINE_WORD[x.state]}</span></span>
+        <span className="m-row-2">{x.state === 'unpaired' ? <>在 <span dir="auto">{x.name}</span> 的 station 按「配對別台」配對</> : x.n + ' 個 session' + (x.state === 'off' && x.seen ? ' · 最後看到 ' + hhmm(x.seen) : '')}</span>
+      </li>))}</ul>
+  );
+  if (k === 'answer') {
+    const roots = new Map<string, string>();
+    for (const r of rows) if (!peerOf(r, host) && !roots.has(r.root)) roots.set(r.root, r.project);
+    const set = async (root: string, value: string) => {
+      setSaid((s) => ({ ...s, [root]: '寫入中…' }));
+      const r = await postForm('/profile', { scope: 'project', project: root, key: 'gate.station', value });
+      setSaid((s) => ({ ...s, [root]: r.ok ? (value === 'off' ? '已關：gate 照常在終端問' : '已開：gate 先等手機 ' + value + ' 秒')
+        : r.status === 0 ? '沒寫進去：連不到電腦，確認它醒著再按一次。' : '沒寫進去（' + r.status + '）：電腦沒收下，重新整理再按一次。' }));
+    };
+    return (
+      <section data-block="m-answer-set" className="m-sec">
+        <p className="sd-p text-muted-foreground">開了之後，這個專案的 session 停在 gate 或提問時，先等手機答這麼久，逾時才回終端問。</p>
+        {roots.size === 0 && <p className="sd-p"><span dir="auto">{host || '這台'}</span> 上沒有開著的專案。</p>}
+        <ul className="m-rows">{[...roots].map(([root, project]) => (
+          <li key={root} className="m-row"><span className="m-row-name" dir="auto">{project}</span>
+            <span role="group" aria-label={project + ' 從手機答'} className="flex flex-wrap gap-2">{GATE_WAIT.map(([v, w]) => <Button key={v} variant="outline" className="m-btn" data-action="gate-station" onClick={() => void set(root, v)}>{w}</Button>)}</span>
+            {said[root] && <span className="m-row-2" role="status">{said[root]}</span>}</li>))}</ul>
+      </section>
+    );
+  }
+  return (
+    <ul className="m-rows" data-block="m-files-list">{rows.map((r) => {
+      const peer = peerOf(r, host);
+      return <li key={(r.machine ?? '') + r.id}><a className="m-row" href={sessionHref(r.id, peer)} onClick={(e) => { e.preventDefault(); open(r.id, peer); }}>
+        <span className="m-row-name" dir="auto">{r.task || '未命名的任務'}</span><span className="m-row-2"><span dir="auto">{r.project}</span> · <span dir="auto">{r.machine}</span> · 到 session 的 Diff 看改過的檔</span></a></li>;
+    })}</ul>
+  );
+}
+
 const Frame = ({ children }: { children: ReactNode }) => <div className="m-frame"><div data-block="m-phone" className="m-phone">{children}</div></div>;
 /** ☰ 子頁的頂列：← 與頁名（prototype subHead）。 */
 function SubHead({ title, back }: { title: string; back(): void }) {
@@ -279,7 +442,7 @@ function SubHead({ title, back }: { title: string; back(): void }) {
     </header>
   );
 }
-const PAGE_TITLE: Record<string, string> = { pair: '配對' };
+const PAGE_TITLE: Record<string, string> = { pair: '配對', machines: '機器', answer: '從手機答', voice: '語音 JUSSAY', about: '關於', files: '檔案' };
 
 // data and load are App's station-data read (App.tsx:200); /m reads neither (design §3).
 export function Mobile({ now, reload }: { data: StationData | null; load: Load; now: number; reload(): void }): ReactNode {
@@ -320,6 +483,8 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
   const live = list.error ? '連不到' + (host ? ' ' + host : '電腦') : (host ? host + ' ' : '電腦') + '連著';
   const key = pageOf(nav.hash);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  // ☰ and 範圍 are modal: the page under them is inert, so a held answer's 復原 draws inside the open layer instead.
+  const [layerDock, setLayerDock] = useState<HTMLDivElement | null>(null);
   // Inside .m-phone: its 412px frame, focus ring and the shared sd-link rule that gives MobileSession's links a 44px target are scoped to it.
   return (
     <Frame>
@@ -328,10 +493,11 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
       {tab === 'page' && <>
         <SubHead title={PAGE_TITLE[key] ?? '找不到這頁'} back={() => nav.back('#/')} />
         <main className="m-main" data-block={'m-page-' + key}>
-          {key === 'pair' ? <Pair auto={null} onPaired={() => { list.retry(); reload(); }} /> : <p className="sd-p">這個網址沒有對應的畫面，可能是舊的連結。回到「等你」重新點一次。</p>}
+          <PageBody key={key} k={key} poll={list} rows={all} host={host} onPaired={() => { list.retry(); reload(); }} open={open} />
         </main>
       </>}
       {top && <header data-block="m-topbar" className="m-top">
+        <Button variant="ghost" className="m-icon-btn" data-action="open-drawer" aria-label="選單：範圍、檔案、設定、關於" aria-haspopup="dialog" onClick={() => nav.openLayer('drawer')}><Menu aria-hidden="true" /></Button>
         <h1>{TABS.find((t) => t.key === top)!.label}</h1>
         <span className="m-live" role="status"><span className="m-live-dot" data-off={list.error ? '' : undefined} aria-hidden="true" /><span className="m-live-t">{live}</span></span>
       </header>}
@@ -339,12 +505,14 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
           answer held for its 5-second 復原 keeps going. Off 等你 its toast (已回答 … 復原, then how it went) draws in the dock at the
           top, so a held answer is never sent out of sight. m-main is off while hidden, as its display: flex would beat [hidden]. */}
       <main className={top ? 'm-main' : undefined} hidden={!top}>
+        {/* Only with data, so an unpaired 等你 still opens on 配對; on every tab, as each list follows the 範圍. */}
+        {m && <ScopeChip scope={scope} onOpen={() => nav.openLayer('scope')} />}
         {top === 'inbox' && <>
           {(unpaired || pairOk) && <Pair auto={pairCode} onSpent={() => setPairCode(null)} onPaired={paired} />}
           <ReadProblem poll={list} />
           {list.loading && <><span className="m-sk m-sk-q" /><span className="m-sk m-sk-card" /></>}
         </>}
-        <div hidden={top !== 'inbox' || !m}><MobileInbox rows={rows} scope={scope} host={host} open={open} toastIn={top === 'inbox' ? null : dock} /></div>
+        <div hidden={top !== 'inbox' || !m}><MobileInbox rows={rows} scope={scope} host={host} open={open} toastIn={layerDock ?? (top === 'inbox' ? null : dock)} /></div>
         {top === 'inbox' && m && <a className="sd-link" href="#/sessions" data-action="more-sessions" onClick={(e) => { e.preventDefault(); navTab(TABS[1]); }}>其他 session：{nRun} 個在跑、{rest.length - nRun} 個停著</a>}
         {top === 'sessions' && <SessionsScreen poll={list} rows={rows} host={host} now={now} open={open} />}
         {top === 'todo' && <TodoScreen rows={all} scope={scope} host={host} />}
@@ -361,6 +529,8 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
           </a>
         ))}
       </nav>}
+      {nav.layer === 'drawer' && <MenuSheet scope={scope} machines={m?.machines ?? []} onScope={() => nav.openLayer('scope')} to={nav.layerTo} onClose={nav.closeLayer} dock={setLayerDock} />}
+      {nav.layer === 'scope' && <ScopeSheet machines={m?.machines ?? []} projects={projectsOf(all)} scope={scope} onPick={(s) => { setScope(s); nav.closeLayer(); }} onClose={nav.closeLayer} dock={setLayerDock} />}
     </Frame>
   );
 }

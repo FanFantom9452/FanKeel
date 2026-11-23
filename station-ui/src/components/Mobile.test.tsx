@@ -487,3 +487,100 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     expect(sels.filter((x) => /^\.sd-/.test(x))).toEqual([]);
   });
 });
+
+const MACHINES = [{ name: 'sh-pro6000', state: 'on', me: true, seen: T0, n: 3 }, { name: 'laptop', state: 'off', me: false, seen: T0 - 3600e3, n: 1 }, { name: 'lab', state: 'unpaired', me: false, seen: null, n: 0 }];
+const menu = () => document.querySelector('[data-block="m-drawer"]') as HTMLElement | null;
+const scopeSheet = () => document.querySelector('[data-block="m-scope-sheet"]') as HTMLElement | null;
+const home = async () => { stub({ '/station/mobile.json': json(shell({ machines: MACHINES })), '/profile': text('ok', 200) }); mount(); await screen.findByRole('heading', { name: '1 個在等你' }); };
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '選單：範圍、檔案、設定、關於' }));
+
+describe('Mobile — ☰ and 範圍 (design §1)', () => {
+  // A test that ends with a sheet open leaves its layer in history.state, and an unchanged hash keeps that entry for the next mount.
+  beforeEach(() => { localStorage.removeItem('fankeel.m.pins'); window.history.replaceState(null, ''); });
+  it('☰ holds only the secondary: 範圍, 檔案, 設定, 關於; back closes it and nothing else', async () => {
+    await home();
+    openMenu();
+    expect([...menu()!.querySelectorAll('.m-row')].map((x) => x.querySelector('span')!.textContent)).toEqual(['範圍', '檔案', '配對', '機器', '從手機答', '語音 JUSSAY', '深淺色', '關於']);
+    act(() => window.history.back());
+    await waitFor(() => expect(menu()).toBeNull());
+    expect(h1()).toBe('等你');
+  });
+  it("a page from ☰ takes the menu's place: 機器 lists each machine and its state; back returns to 等你", async () => {
+    await home();
+    openMenu();
+    fireEvent.click(within(menu()!).getByRole('link', { name: /^機器/ }));
+    await waitFor(() => expect(menu()).toBeNull());
+    expect([h1(), window.location.hash]).toEqual(['機器', '#/set/machines']);
+    expect([...document.querySelectorAll('[data-block="m-machines"] .m-row')].map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/^sh-pro6000（這台）開著3 個 session/), expect.stringMatching(/^laptop離線1 個 session · 最後看到 \d\d:\d\d/), expect.stringMatching(/^lab未配對在 lab 的 station/)]);
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    await waitFor(() => expect(h1()).toBe('等你'));
+  });
+  it('範圍 in ☰ swaps the menu for the 範圍 sheet in the same history entry: back closes the sheet onto 等你, the menu gone too', async () => {
+    await home();
+    openMenu();
+    const n = window.history.length;
+    fireEvent.click(within(menu()!).getByRole('button', { name: /^範圍/ }));
+    await waitFor(() => expect([menu(), scopeSheet() !== null]).toEqual([null, true]));
+    expect(window.history.length).toBe(n);
+    act(() => window.history.back());
+    await waitFor(() => expect(scopeSheet()).toBeNull());
+    expect([menu(), h1()]).toEqual([null, '等你']);
+  });
+  it('the 範圍 chip opens a sheet of machines, recent projects and a search; a pick filters 等你 and names itself on the chip', async () => {
+    await home();
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    expect(scopeSheet()!.textContent).toMatch(/全部機器 · 全部專案[\s\S]*最近[\s\S]*fankeel[\s\S]*thesis[\s\S]*機器[\s\S]*sh-pro6000 · 全部專案[\s\S]*開著[\s\S]*laptop · 全部專案[\s\S]*離線[\s\S]*lab[\s\S]*未配對/);
+    fireEvent.change(within(scopeSheet()!).getByRole('searchbox', { name: '搜尋專案或機器' }), { target: { value: 'thes' } });
+    expect(within(scopeSheet()!).queryByRole('button', { name: /^fankeel/ })).toBeNull();
+    fireEvent.click(within(scopeSheet()!).getByRole('button', { name: /^thesis/ }));
+    await waitFor(() => expect(scopeSheet()).toBeNull());
+    expect(screen.getByRole('button', { name: /^範圍/ }).textContent).toContain('sh-pro6000 · thesis');
+    expect(screen.getByRole('heading', { name: '都處理完了' })).toBeTruthy();
+  });
+  it('a pinned project is kept under 釘選', async () => {
+    await home();
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    fireEvent.click(screen.getByRole('button', { name: '釘選 thesis' }));
+    expect(JSON.parse(localStorage.getItem('fankeel.m.pins')!)).toEqual(['sh-pro6000 · thesis']);
+    expect(within(screen.getByRole('region', { name: '釘選' })).getByRole('button', { name: /^thesis/ })).toBeTruthy();
+  });
+  it('TODO follows the 範圍: the chip is there too, and a picked project hands its root to MobileTodos', async () => {
+    await home();
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    fireEvent.click(within(scopeSheet()!).getByRole('button', { name: /^thesis/ }));
+    await waitFor(() => expect(scopeSheet()).toBeNull());
+    fireEvent.click(tabs()[2]);
+    const todos = document.querySelector('[data-block="m-todo"]')!;
+    expect([todos.getAttribute('data-root'), todos.getAttribute('data-base'), todos.getAttribute('data-machine'), todos.textContent]).toEqual(['F:\\ymlab\\thesis', '', 'sh-pro6000', '「sh-pro6000 · thesis」沒有開著的 TODO。']);
+    expect(screen.getByRole('button', { name: /^範圍/ }).textContent).toContain('sh-pro6000 · thesis');
+  });
+  it('從手機答 writes gate.station for a project on this computer through POST /profile', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell({ machines: MACHINES })), '/profile': text('ok', 200) });
+    window.location.hash = '#/set/answer';
+    mount();
+    fireEvent.click(within(await screen.findByRole('group', { name: 'fankeel 從手機答' })).getByRole('button', { name: '2 分' }));
+    await screen.findByText('已開：gate 先等手機 120 秒');
+    expect([...new URLSearchParams(hits.find((h) => h.url === '/profile')!.init!.body as string)]).toEqual([['scope', 'project'], ['project', 'F:\\ymlab\\fankeel'], ['key', 'gate.station'], ['value', '120']]);
+  });
+  it('深淺色 in ☰ toggles the dark class and says which', async () => {
+    await home();
+    openMenu();
+    const theme = within(menu()!).getByRole('button', { name: /^深淺色/ });
+    fireEvent.click(theme);
+    expect([document.documentElement.classList.contains('dark'), theme.textContent]).toEqual([true, '深淺色深色']);
+  });
+  it('an answer held on 等你 keeps its 復原 inside the open ☰ and the 範圍 sheet, and 復原 there takes it back', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell({ machines: MACHINES })) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Plan (Recommended)' }));
+    openMenu();
+    expect(within(menu()!).getByText('已回答「TODO 全表盤點」：Go to Plan')).toBeTruthy();
+    fireEvent.click(within(menu()!).getByRole('button', { name: /^範圍/ }));
+    await waitFor(() => expect(scopeSheet()).not.toBeNull());
+    fireEvent.click(within(scopeSheet()!).getByRole('button', { name: '復原' }));
+    expect(screen.queryByText(/^已回答「/)).toBeNull();
+    expect(hits.some((h) => h.url.endsWith('/answer'))).toBe(false);
+  });
+});
