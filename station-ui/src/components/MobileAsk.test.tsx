@@ -171,3 +171,71 @@ describe('MobileAsk questions', () => {
     expect(sendBtn().disabled).toBe(true);
   });
 });
+
+// deck、g9 的報告摘錄，接成一份超過 900 字、3 段、2 個 ⚠、6 列表格的報告。
+const REPORT = [
+  '以下是現在檔案裡每一頁的每一步，照 demo.js 的字幕原文列出：主線 13 頁、共 57 步，簡報時按一次 → 走一步。',
+  '## 區塊 1　主管看全局\n**p04 專案健康總覽（6 步）**\n1. 全部 27 台裝備，一台一列 ⚠ 頁首卻寫「每份合約一列」，兩句要統一\n2. 篩「逾期」：7 台',
+  '## 區塊 2　作業員起點\n**p07 我的待辦（6 步）**\n1. 左邊待辦、右邊聊天室；紅點是其他聊天室的新訊息',
+  '⚠ 側欄徽章寫 14，頁首合計卻是 11；交件倒數寫「還有 4 天」，附錄 p05 寫 10 天。',
+  '## 區塊 3　建 BOM\n| 組 | 內容 | 派誰做 |\n|---|---|---|\n| G1 作業員首頁 p07 | 筆記區接回、「審查意見」改成「我的備註」、草稿依裝備分組 | implementer, sonnet |\n| G2 主管總覽 p04 | 加裝備篩選；「卡在哪」備註和 @ 檔案先做預覽 | implementer, sonnet |\n| G3 BOM 浮窗 | 核定後真的回填料號並變綠；一層再一層挑料號先做預覽 | implementer, opus（要改後端） |\n| G4 BOM 表 | 基本資料補四欄、核對縮排；Excel 對欄先做預覽 | implementer, sonnet |\n| G5 料編單 | 廠家代號（CAGE）重複提示；欄位歷程、AI 常駐助手先做預覽 | implementer, sonnet |\n| G6 手冊精靈 | 加掃描檔提醒，低信心列標色 | implementer, sonnet |',
+  '---',
+  '流程上我還看到一個斷點：' + '區塊 4 在 p14n 送出的是 A0042，到了區塊 5 的 p15 第 3 步，字幕講的卻是「剛送出的 0011（A0050）」。'.repeat(10),
+  '做了什麼：我把簡報每一頁的每一步列出來。',
+].join('\n\n');
+const PLAIN = ['做了什麼：我把簡報每一頁的每一步列出來。', '要你決定：照這份交接進 build 嗎。'];
+const sections = (c: HTMLElement) => [...c.querySelectorAll<HTMLDetailsElement>('[data-block="m-ask-sec"]')];
+
+describe('MobileAsk report', () => {
+  it('puts the plain block first and drops its lines from the report', () => {
+    const rep = ask([G9], vi.fn(), { plain: PLAIN, report: REPORT }).container.querySelector('[data-block="m-ask-report"]')!;
+    expect(rep.firstElementChild?.getAttribute('data-block')).toBe('m-plain');
+    expect(rep.querySelector('dt')?.textContent).toBe('做了什麼');
+    expect(rep.textContent).not.toContain('做了什麼：');
+  });
+
+  it('folds a long report into an outline of its headings, all opened by 全部展開', () => {
+    const { container } = ask([G9], vi.fn(), { report: REPORT });
+    expect(sections(container)[0].querySelector('summary')!.textContent).toContain('區塊 1　主管看全局');
+    expect(sections(container).every((d) => !d.open)).toBe(true);
+    expect(screen.getByText('3 段摺起來了，標題就是目錄')).toBeTruthy();
+    click('button', '全部展開');
+    expect(sections(container).every((d) => d.open)).toBe(true);
+  });
+
+  it('gathers every ⚠ note into one fold', () => {
+    ask([G9], vi.fn(), { report: REPORT });
+    const fold = screen.getByText('⚠ 已知問題').closest('details')!;
+    expect(fold.querySelectorAll('li')).toHaveLength(2);
+    expect(fold.textContent).toContain('側欄徽章寫 14');
+  });
+
+  it('turns a wide table into two-line rows with every field kept, the first 3 shown', () => {
+    ask([G9], vi.fn(), { report: REPORT });
+    click('button', '全部展開');
+    const rows = () => screen.getByRole('list', { name: '表格：組、內容、派誰做，6 列' }).querySelectorAll(':scope > li');
+    expect(rows()).toHaveLength(3);
+    expect([...rows()[0].querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['內容', '派誰做']);
+    expect([...rows()[0].querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['筆記區接回、「審查意見」改成「我的備註」、草稿依裝備分組', 'implementer, sonnet']);
+    click('button', /^看其餘 3 列/);
+    expect(rows()).toHaveLength(6);
+  });
+
+  it('opens every section of a short report, and says a path-only report is in a file', () => {
+    const { container } = ask([G9], vi.fn(), { report: '## 甲\n1. 一\n2. 二\n\n## 乙\n- 三\n\n## 丙\n- 四' });
+    expect(sections(container).map((d) => d.open)).toEqual([true, true, true]);
+    expect(screen.queryByRole('button', { name: '全部展開' })).toBeNull();
+    ask(MULTI, vi.fn(), { report: 'F:/ymlab/SBIR/ProjectWorkspace/.fankeel/build/task-20261123T050413/survey.md' });
+    expect(screen.getByText('報告寫在檔案裡，沒有貼進對話：')).toBeTruthy();
+  });
+
+  it('keeps the strip and the send button outside the scrolling report, and draws no report on a compact row', () => {
+    const { container } = ask(ASK4, vi.fn(), { report: REPORT });
+    const foot = container.querySelector('[data-block="m-ask-foot"]')!;
+    expect(foot.contains(screen.getByRole('navigation', { name: '題號' }))).toBe(true);
+    expect(container.querySelector('[data-scroll]')!.contains(foot)).toBe(false);
+    expect(container.querySelector('[data-scroll] [data-block="m-ask-report"]')).not.toBeNull();
+    const row = ask(ASK4, vi.fn(), { compact: true, plain: PLAIN, report: REPORT });
+    expect(row.container.querySelector('[data-block="m-ask-report"]')).toBeNull();
+  });
+});

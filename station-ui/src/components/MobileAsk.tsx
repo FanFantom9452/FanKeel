@@ -1,9 +1,11 @@
 // station-ui/src/components/MobileAsk.tsx — /m 的提問（design §2；prototype.html 的 gate sheet 與等你列）：一題一頁，
 // 幾題一起問時有題號列與檢查頁、一次送出；可複選打勾，「其他」打開文字框；題號列與送出鈕釘在拇指區。
 // 只呼叫 onSend：扣住、復原、POST /answer 是呼叫的人（lib/answer.js sendHeld）做。
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Send } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { foldable, hasWarn, itemsIn, pathOnly, reportBlocks, warnsOf, withoutPlain } from '@/lib/mreport';
+import type { Block } from '@/lib/mreport';
 import { HOLD_MS } from '@/lib/answer.js';
 import { RECOMMENDED, bareLabel } from '@/lib/model.js';
 import type { PQuestion } from '@/components/MobileSession';
@@ -77,6 +79,7 @@ export function MobileAsk(p: Props) {
   return (
     <div ref={root} data-block="m-ask" className="flex min-h-0 flex-1 flex-col">
       <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {!p.compact && (p.report || p.plain.length) ? <AskReport report={p.report} plain={p.plain} /> : null}
         {cur ? (
           <QuestionPage key={qi} id={uid + '-' + qi} q={cur} qi={qi} n={n} picks={picks[qi] ?? []} other={other[qi] ?? ''} full={full.includes(qi)} disabled={p.disabled}
             onPick={(l) => pick(qi, l)} onType={(t) => type(qi, t)} onFull={() => setFull((f) => (f.includes(qi) ? f.filter((x) => x !== qi) : [...f, qi]))} />
@@ -220,5 +223,136 @@ function OneTap({ q, disabled, onSend }: { q: PQuestion; disabled?: boolean; onS
         ))}
       </div>
     </div>
+  );
+}
+
+const INL = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s<）)]+)/g;
+const CODE = 'break-all rounded bg-muted px-1 text-[0.9em]';
+/** 行內：`code`、**粗體**、[字](路徑) 畫成 code、網址可點；其餘原文。 */
+export function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(INL).map((part, i) => {
+        if (i % 2 === 0) return part;
+        if (part.startsWith('`')) return <code key={i} className={CODE}>{part.slice(1, -1)}</code>;
+        if (part.startsWith('**')) return <b key={i}>{part.slice(2, -2)}</b>;
+        const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
+        if (link) return <code key={i} title={link[2]} className={CODE}>{link[1]}</code>;
+        return <a key={i} href={part} target="_blank" rel="noopener" className="break-all text-primary underline">{part}</a>;
+      })}
+    </>
+  );
+}
+
+/** plain 的幾行：標籤一行小字、內容一行；內容自己又帶同一個標籤時拿掉重複的。 */
+function PlainRows({ rows }: { rows: string[] }) {
+  return (
+    <dl data-block="m-plain" className="flex flex-col gap-2 rounded-lg bg-muted p-3">
+      {rows.map((r, i) => {
+        const k = r.search(/[：:]/), dt = k > 0 ? r.slice(0, k) : '';
+        let dd = k > 0 ? r.slice(k + 1).trim() : r;
+        if (dt && (dd.startsWith(dt + '：') || dd.startsWith(dt + ':'))) dd = dd.slice(dt.length + 1).trim();
+        return <div key={i} className="flex flex-col">{dt ? <dt className="text-xs text-muted-foreground">{dt}</dt> : null}<dd dir="auto"><Inline text={dd} /></dd></div>;
+      })}
+    </dl>
+  );
+}
+
+const MoreBtn = ({ label, onClick }: { label: string; onClick(): void }) => (
+  <button type="button" onClick={onClick} className="flex min-h-11 items-center gap-1 self-start text-sm text-primary"><span>{label}</span><ChevronDown aria-hidden="true" className="size-4" /></button>
+);
+
+/** 清單：長報告裡超過 8 項的只先給 6 項。 */
+function ListView({ b, clamp }: { b: Extract<Block, { kind: 'list' }>; clamp: boolean }) {
+  const [more, setMore] = useState(false);
+  const cut = clamp && b.items.length > 8 && !more, cls = 'flex flex-col gap-1 pl-5 ' + (b.ordered ? 'list-decimal' : 'list-disc');
+  const lis = (cut ? b.items.slice(0, 6) : b.items).map((it, i) => <li key={i} dir="auto" className="whitespace-pre-line"><Inline text={it} /></li>);
+  return (
+    <>
+      {b.ordered ? <ol className={cls}>{lis}</ol> : <ul className={cls}>{lis}</ul>}
+      {cut ? <MoreBtn label={'還有 ' + (b.items.length - 6) + ' 項'} onClick={() => setMore(true)} /> : null}
+    </>
+  );
+}
+
+/** 表格：手機上放不下，一列畫成兩行——第一格粗體，其餘每格「欄名 值」，一格都不丟；超過 4 列先給 3 列。 */
+function TableView({ b }: { b: Extract<Block, { kind: 'table' }> }) {
+  const [more, setMore] = useState(false);
+  const cut = b.rows.length > 4 && !more;
+  const label = '表格：' + b.head.map((h) => h.replace(/[*`]/g, '')).join('、') + '，' + b.rows.length + ' 列';
+  return (
+    <>
+      <ul aria-label={label} className="flex flex-col divide-y rounded-lg border">
+        {(cut ? b.rows.slice(0, 3) : b.rows).map((r, i) => (
+          <li key={i} className="flex flex-col gap-1 p-2">
+            <b dir="auto"><Inline text={r[0] ?? ''} /></b>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs">
+              {b.head.slice(1).map((h, k) => <Fragment key={k}><dt className="text-muted-foreground"><Inline text={h} /></dt><dd dir="auto"><Inline text={r[k + 1] || '—'} /></dd></Fragment>)}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      {cut ? <MoreBtn label={'看其餘 ' + (b.rows.length - 3) + ' 列'} onClick={() => setMore(true)} /> : null}
+    </>
+  );
+}
+
+/** 一段：只有一小段話（160 字內）就和標題排成一行；其餘摺成 <details>，標題旁寫幾項、幾個 ⚠。 */
+function SectionView({ s, long, open }: { s: Extract<Block, { kind: 'section' }>; long: boolean; open: boolean }) {
+  const first = s.body[0];
+  if (s.body.length <= 1 && (!first || (first.kind === 'para' && first.text.length <= 160)) && !hasWarn(s.title)) {
+    return <p dir="auto"><b><Inline text={s.title} /></b>{first && first.kind === 'para' ? <>{'　'}<Inline text={first.text} /></> : null}</p>;
+  }
+  const n = itemsIn(s.body), w = warnsOf([s]).length, meta = [n ? n + ' 項' : '', w ? '⚠ ' + w : ''].filter(Boolean).join(' · ');
+  return (
+    <details data-block="m-ask-sec" open={open} className="rounded-lg border">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3"><ChevronRight aria-hidden="true" className="size-4 shrink-0" /><span dir="auto" className="min-w-0 flex-1 font-medium"><Inline text={s.title} /></span>{meta ? <small className="shrink-0 text-xs text-muted-foreground">{meta}</small> : null}</summary>
+      <div className="flex flex-col gap-2 px-3 pb-3">{s.body.map((b, i) => <BlockView key={i} b={b} long={long} open={open} />)}</div>
+    </details>
+  );
+}
+
+function BlockView({ b, long, open }: { b: Block; long: boolean; open: boolean }) {
+  if (b.kind === 'section') return <SectionView s={b} long={long} open={open} />;
+  if (b.kind === 'para') return <p dir="auto" className="whitespace-pre-line"><Inline text={b.text} /></p>;
+  if (b.kind === 'warn') return <p dir="auto" data-kind="warn" className="text-sd-warn"><Inline text={b.text} /></p>;
+  if (b.kind === 'list') return <ListView b={b} clamp={long} />;
+  return <TableView b={b} />;
+}
+
+/** gate 報告（design §2）：plain 在最上面；超過 900 字且 3 段以上時段落摺成大綱加「全部展開」；⚠ 收成一個摺疊；只有路徑時說在檔案裡。 */
+export function AskReport({ report, plain }: { report: string | null; plain: string[] }) {
+  const [all, setAll] = useState(false);
+  const md = report ? withoutPlain(report, plain) : '';
+  const blocks = reportBlocks(md), fold = foldable(md), long = md.length > 900;
+  const warns = long ? warnsOf(blocks) : [], nSec = blocks.filter((b) => b.kind === 'section').length;
+  if (report && pathOnly(report)) {
+    return (
+      <article data-block="m-ask-report" className="flex flex-col gap-2 border-b py-3 text-sm">
+        {plain.length ? <PlainRows rows={plain} /> : null}
+        <p>報告寫在檔案裡，沒有貼進對話：</p><p dir="ltr"><code className={CODE}>{report.trim()}</code></p><p className="text-xs text-muted-foreground">到 ☰ › 檔案，或回電腦開這個檔。</p>
+      </article>
+    );
+  }
+  return (
+    <article data-block="m-ask-report" className="flex flex-col gap-2 border-b py-3 text-sm">
+      {plain.length ? <PlainRows rows={plain} /> : null}
+      {warns.length >= 2 ? (
+        <details data-block="m-ask-warns" className="rounded-lg border">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3"><span>⚠ 已知問題</span><small className="text-xs text-muted-foreground">{warns.length + ' 個，從各段收集'}</small></summary>
+          <ul className="flex flex-col gap-1 px-3 pb-3">
+            {warns.map((w, i) => <li key={i} dir="auto">{w.where ? <small className="block text-xs text-muted-foreground"><Inline text={w.where} /></small> : null}<Inline text={w.text} /></li>)}
+          </ul>
+        </details>
+      ) : null}
+      {fold ? (
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>{nSec + ' 段摺起來了，標題就是目錄'}</span>
+          <Button type="button" size="sm" variant="outline" aria-pressed={all} onClick={() => setAll((v) => !v)}>{all ? '全部收起' : '全部展開'}</Button>
+        </div>
+      ) : null}
+      {/* <details open> 只在掛上時生效：全部展開／收起換 key，讓每一段照新的 open 重掛 */}
+      {blocks.map((b, i) => <BlockView key={i + (all ? 'o' : 'c')} b={b} long={long} open={!fold || all} />)}
+    </article>
   );
 }
