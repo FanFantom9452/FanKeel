@@ -234,7 +234,7 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 /* 選項（prototype px-gopt）：64px 高的外框列，左邊圓圈或方框；選了主色框、淡主色底，說明轉成前景色。 */
 [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) { gap: 8px; min-block-size: 64px; padding: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: inherit; text-align: start; cursor: pointer; user-select: none; touch-action: manipulation; }
 [data-block="m-ask"] :is([role="radio"], [role="checkbox"])[aria-checked="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: color-mix(in oklch, var(--primary) 12%, var(--card)); }
-[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span[aria-hidden="true"] { box-sizing: border-box; inline-size: 20px; block-size: 20px; margin-block-start: 2px; border: 2px solid color-mix(in oklch, var(--foreground) 60%, transparent); }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span[aria-hidden="true"] { border: 2px solid color-mix(in oklch, var(--foreground) 60%, transparent); }
 [data-block="m-ask"] :is([role="radio"], [role="checkbox"])[aria-checked="true"] > span[aria-hidden="true"] { border-color: var(--primary); }
 [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span:last-child > span:first-child { font-size: 16px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) small { font-size: 13px; line-height: 1.7; }
@@ -305,11 +305,7 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 [data-block="m-gate-sheet"] .m-sheet-body > div:has(> [data-block="m-ask"]) { grid-column: 1 / -1; grid-row: 3; align-self: stretch; margin-block-start: 8px; margin-inline: -16px; }
 @media (pointer: coarse) {
   [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) { padding: 16px; }
-  [data-block="m-ask-foot"] [data-slot="button"] { min-block-size: 48px; }
-  [data-block="m-ask-foot"] nav[aria-label="題號"] > button { min-block-size: 48px; }
-  [data-block="m-ask"][data-compact] [role="group"] > button { min-block-size: 48px; }
-  [data-block="m-ask"] [data-action="stem-more"], [data-block="m-ask-report"] button:not([data-slot]) { min-block-size: 48px; }
-  [data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 48px; }
+  [data-block="m-ask-foot"] [data-slot="button"], [data-block="m-ask-foot"] nav[aria-label="題號"] > button, [data-block="m-ask"][data-compact] [role="group"] > button, [data-block="m-ask"] [data-action="stem-more"], [data-block="m-ask-report"] button:not([data-slot]), [data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 48px; }
 }
 @media (hover: hover) and (pointer: fine) {
   [data-block="m-ask"] :is([role="radio"], [role="checkbox"]):not([aria-checked="true"]):not(:disabled):hover, [data-block="m-ask-review"] button[data-step]:hover, [data-block="m-ask-foot"] nav[aria-label="題號"] > button:hover, [data-block="m-ask-sec"] > summary:hover, [data-block="m-ask"][data-compact] [role="group"] > button:not([data-rec]):not(:disabled):hover { background: var(--muted); }

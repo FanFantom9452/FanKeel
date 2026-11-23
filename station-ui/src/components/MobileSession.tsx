@@ -139,13 +139,13 @@ function GateSheet({ id, task, gate, local, off, onSend, onClose }: { id: string
   const n = gate.questions.length;
   return (
     <Sheet block="m-gate-sheet" title={'回答「' + task + '」' + (n > 1 ? '的 ' + n + ' 題' : '')} hint="選好就送出；送出後 5 秒內可以在回覆框上方復原" onClose={onClose}>
+      {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): another computer's report is read on that computer. */}
+      {local && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
       <Button type="button" variant="outline" className="m-btn self-end" data-action="close-gate" onClick={onClose}>稍後再答</Button>
       {off && <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>}
       <div className="flex min-h-0 flex-1 flex-col">
         <MobileAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} disabled={off} onSend={onSend} />
       </div>
-      {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): another computer's report is read on that computer. */}
-      {local && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
     </Sheet>
   );
 }

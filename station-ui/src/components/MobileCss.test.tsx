@@ -237,4 +237,10 @@ describe('Mobile.css — asks and long content (design §2; prototype gate sheet
     expect(decl(COARSE, '[data-block="m-ask"] :is([role="radio"], [role="checkbox"])')).toMatch(/(?<![-\w])padding:\s*16px/);
     for (const sel of ['[data-block="m-ask-foot"] [data-slot="button"]', '[data-block="m-ask-foot"] nav[aria-label="題號"] > button', '[data-block="m-ask"][data-compact] [role="group"] > button', '[data-block="m-ask-report"] [data-slot="button"]', '[data-block="m-ask-review"] [data-slot="button"]']) expect(decl(COARSE, sel), sel).toMatch(/min-block-size:\s*48px/);
   });
+  it('the ask\'s 48px finger targets are one selector list, and the option mark leaves its 20px box and 2px drop to MobileAsk\'s size-5 mt-0.5', () => {
+    expect(rulesIn(COARSE).filter((r) => r.sel.some((s) => s.startsWith('[data-block="m-ask')) && /min-block-size:\s*48px/.test(r.body))).toHaveLength(1);
+    const mark = decl(BASE, '[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span[aria-hidden="true"]');
+    expect(mark).toMatch(/border:\s*2px solid/);
+    expect(mark).not.toMatch(/box-sizing|inline-size|block-size|margin/);
+  });
 });

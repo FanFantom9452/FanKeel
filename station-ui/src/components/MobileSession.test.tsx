@@ -514,6 +514,14 @@ describe('MobileSession gate sheet', () => {
     expect([b.get('id'), b.get('root'), b.get('nonce')]).toEqual(['s1', ROOT, '']);
   });
 
+  it('看完整報告 comes before the ask in the sheet, so reading and focus order follow the row it sits on', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE })) });
+    mount();
+    await screen.findByRole('button', GO);
+    const link = within(sheet() as HTMLElement).getByRole('link', { name: '看完整報告' });
+    expect(link.compareDocumentPosition(sheet()!.querySelector('[data-block="m-ask"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('復原答案 inside the hold posts nothing and brings 回答這題 back without raising the sheet again', async () => {
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
     mount();
