@@ -122,11 +122,16 @@ and `Bash` and no `Edit` or `Write`. All four record what they read with
 moment it is met. A stage report ends with a `found:` block, one `- ` item
 per problem, and `task.js stage` refuses to leave a stage while an item names
 no TODO id (`foundGaps` in `scripts/record.js`); the refusal names this agent.
+For a task whose TODO cites judgements or the user's words it also refuses to
+leave survey while `reads:` misses a judgement, design while `upstream:` is
+missing or disagrees with a re-run `tally` of its reply file, and verify without a
+`| 上游 path:行 | 證據 |` table (`upstreamRefusal` in `scripts/task.js`).
 A stage agent or the controller sends one writer per problem, with its
 `path:line` and the project root. It lists the open entries with
 `todo.js list`, returns `dup: <id>` when one already says it, and otherwise
-runs `todo.js new` and returns `filed: <id>`; `refused: <why>` is the third
-answer. It carries `tools: [Read, Grep, Glob, Bash]` at `model: sonnet`,
+runs `todo.js new` — with `--from <judgement>` for each judgement the problem
+cites, fixing every `MISSING:` line it prints and running it again — and returns
+`filed: <id>`; `refused: <why>` is the third answer. It carries `tools: [Read, Grep, Glob, Bash]` at `model: sonnet`,
 effort `low`, and its `Bash` runs those two commands and nothing else. It is
 not on `guard.js`'s read-only list (`READ_ONLY_AGENTS` in `lib/guard.js`),
 because `todo.js new` writes the entry file.
@@ -210,7 +215,7 @@ the shape of the question: a reader is asked what a file says, a reviewer
 is asked what a diff, a table or the tree gets wrong — or, when the brief asks
 for cuts, what it could lose — and it returns only what it defeats and those
 cuts. It is one of several dispatches where nobody types a model at all —
-`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:181`, `not typed by hand`,
+`fankeel-verifier` is another: `skills/fankeel-verify/SKILL.md:186`, `not typed by hand`,
 and it was added on the same branch as this sentence; the stage agent `fankeel-brain` and `fankeel-fixer` type none either —
 so the file's pin is the only floor — the literal `sonnet`, not `dispatch.floor`,
 which no reader or reviewer agent file and no hook reads to pin a model — only the
@@ -760,8 +765,11 @@ block, at most 12 lines and 1,000 characters, with what was left out counted. Th
 report's own author wrote that block — it is the agent that had read the content —
 and `hooks/brief.js` copies it, so the controller opens neither file. A stage with no
 earlier report gets pointed at the newest plan-bucket file (`docs.json`'s `role: plan` bucket, `docs/plans/` where none is declared) written since the
-task started, if one exists (`newestPlan` in `lib/render.js`); only when neither an
-earlier report nor a qualifying plan file exists does it get `read first: none`.
+task started, if one exists (`newestPlan` in `lib/render.js`). Before either, a
+first stage whose task carries a TODO that cites judgements or the user's own words
+gets those upstream paths, judgements first and the TODO last, under
+`判決與原話是上游原文，整份讀；TODO 是索引` (`upstreamReads` in `lib/render.js`); only
+when none of the three exists does it get `read first: none`.
 
 A stage run in the session writes its report before its gate too (`lib/stages.js`,
 enforced by `hooks/gate.js`), so a controlled `build` right after an in-session
@@ -945,10 +953,10 @@ Setting the key prints what it costs: the estimated tokens the injected line
 adds per prompt, and each stage's remaining room under the reference-root
 2400-character cap with the profile as it now reads — a warning, never a
 refusal, since the cap belongs to the tests and the sentence belongs to the
-user (`scripts/task.js:1499`, `set anyway; this is a warning, not a refusal`)
+user (`scripts/task.js:1595`, `set anyway; this is a warning, not a refusal`)
 — computed in `cmdProfile`'s `set` branch off `input-check.js`'s
 `estimateTokens` and `lib/render.js`'s `blockSizes`
-(`scripts/task.js:1492`, `const n = estimateTokens('\n  - ' + out.value);`).
+(`scripts/task.js:1588`, `const n = estimateTokens('\n  - ' + out.value);`).
 
 ## What a controlled `build` and `verify` were run through
 

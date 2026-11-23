@@ -132,7 +132,7 @@ fankeel/
 │   ├── station.js     the station's model: finding every registry, the rows, the data and detail scripts; detail.js takes one session apart, cached by its files' size and mtime; mobile.js and phone.js are the phone page's data and its channel to a session; board.js lists a task's Chartroom .board files and board-edit.js applies the gate page's edits to them, drawn by the vendored chartroom/ (core/ 6, geometry/ 7, dynamic import() only); weekly-*.js are the weekly report (git, collect, modules, render, store, and reply, which saves a reader's reply to a question into the archived <until>.json); diagram/ guards the vendored chartroom/ render of a board: measure.js a conservative text width, wrap.js labels broken at 240px, verify.js I1–I6 as checkBoard warnings
 │   ├── usage.js       what a transcript spent: requests, models, agents and every dispatch; session-cost.js is one session's spend with no registry entry, the figure record.js costLine gives, read by the weekly report's 製作成本; replay.js is a session's events in time order, and one agent's own steps
 │   ├── plantasks.js   a plan's tasks, and which of them may run at once
-│   ├── handoff.js     a stage agent's report and the user's answer, under .fankeel/build/task-<started>/
+│   ├── handoff.js     a stage agent's report and the user's answer, under .fankeel/build/task-<started>/; upstream.js is what a handoff is checked against: sources (the judgements and 使用者原話 a TODO links), negations (prohibitions a product never mentions), brief (the cold reader's prompt) and tally (its reply counted, cites checked)
 │   └── profile.js     the project and machine profile: the standing answers to a gate
 ├── scripts/           the command line, thin wrappers over lib/. Five are not rowed below: map.js (writes .fankeel/map.md), layout.js (prints the half of this tree a listing can derive), survey.js (what already exists here, for the survey stage), residue.js (what is in the tree that nobody decided about) and upgrade.js (which migrations an older project still needs, and --apply for the safe one)
 │   ├── task.js        start a task, move its stage, note, pause, stand it down
@@ -141,7 +141,7 @@ fankeel/
 │   ├── ledger.js      the build ledger: init, complete, groups, lint, brief
 │   ├── station.js     writes the station page, or serves it live; board.js checks a .board before it is handed on, weekly.js is the weekly report's command line
 │   ├── docs-check.js  every reference in the documents still resolves
-│   ├── docs-audit.js  which pages stopped being true, and which two disagree
+│   ├── docs-audit.js  which pages stopped being true, and which two disagree; upstream.js compares a product against the judgements and the user's words it came from: negations, brief, tally
 │   ├── todo-check.js  whether the TODO entries are still an index
 │   └── version.js     the release number, in every place that carries it
 ├── skills/            one directory per skill — fankeel, one per stage, ask, audit, explain, init, phone, retro-all, station, upgrade — and registry.json

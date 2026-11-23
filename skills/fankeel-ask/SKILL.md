@@ -2,7 +2,7 @@
 name: fankeel-ask
 description: Interrupt the stage you are in and put one question to a stronger model — a one-shot judge whose answer is filed verbatim and then acted on. Use for /fankeel-ask, "問判官", "叫 fable", "這題我們解不開", or when a mid-stage question is worth a model above the one running the session.
 argument-hint: "[the question, in one line]"
-version: 0.249.3
+version: 0.251.0
 status: current
 last_verified: 2026-11-11
 source_of_truth: scripts/judge.js
@@ -139,6 +139,18 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    the record landed in. At the next gate, option one's description names it
    too, so approving the stage's output also shows what it was decided on.
    Carry on in this same turn: the stage's own work follows the reply.
+
+   **Whenever a TODO is opened from a judgement**, at whichever step, it goes
+   through `todo.js new` with `--from <judgement path>`, once per judgement;
+   each `MISSING:` it prints is a rule the entry left out — add it and run
+   again. Then cold-read it. Run `node <plugin>/scripts/upstream.js sources --todo <id>`
+   and pass every `judgement <path>` and every `words <path>:<from>-<to>` it
+   prints, never the whole TODO (it is an index), as the `--upstream` list of both:
+   `node <plugin>/scripts/upstream.js brief --upstream <each> --product <entry> --out .fankeel/build/ask/<n>-<slug>-coldread-<r>.md`,
+   one `fankeel:fankeel-reader` on sonnet with that file, its reply saved
+   beside it as `-reply-<r>.md`, then `upstream.js tally <reply> --upstream <each>`.
+   Fix every MISSING and CHANGED and send a second reader; stop at all zeros
+   or after two rounds. The last `cold read:` line goes in the commit message.
 
 ## When it is worth the money
 

@@ -959,7 +959,7 @@ test('an uncontrolled stage: a wrong header is set right and sent; a gate still 
   seed(root, MINE, { stage: 'plan', started: '2026-09-19T09:30:12.345Z', configDir: tmp('fankeel-cfg-') });
   agentsAt(root, 'survey');
   reportFor(root);
-  const good = [{ question: 'Plan -> Build | fankeel : t，照這份計畫做？', header: 'Plan→Build', multiSelect: false, options: [{ label: 'Go to Build (Recommended)', description: 'a' }, { label: 'Stay in Plan', description: 'b' }, { label: '暫停', description: 'c' }] }];
+  const good = [{ question: 'Plan -> Build | fankeel : t，照這份計畫做？', header: 'Plan→Build', multiSelect: false, options: [{ label: 'Go to Build — 交棒，之後全部走 Recommended (Recommended)', description: '不刪任何檔' }, { label: 'Go to Build — 每站照問', description: 'a' }, { label: 'Stay in Plan', description: 'b' }, { label: '暫停 Plan', description: 'c' }] }];
   const header = JSON.parse(JSON.stringify(good));
   header[0].header = '下一站';
   const fixed = run(GATE, root, { tool_input: askOf(header) });

@@ -1062,6 +1062,9 @@ is corrected by the next one, not by rewriting this.
 | 2 — design 的「畫面入口關卡」：使用者要求每次前端工作都強制問 | [90-agent/judgements/2026-11-19-design-entry-gate.md](90-agent/judgements/2026-11-19-design-entry-gate.md) — *judged 2026-11-19, fable 5.2* |
 | 3 — design 畫面關卡的定稿：題目、選項、草圖粗細 | [90-agent/judgements/2026-11-19-design-gate-wording.md](90-agent/judgements/2026-11-19-design-gate-wording.md) — *judged 2026-11-19, fable 5.2* |
 | 106 — 隔壁 station 重設計 task 為什麼跑這麼久 | [90-agent/judgements/2026-11-20-neighbour-build-slow.md](90-agent/judgements/2026-11-20-neighbour-build-slow.md) — *judged 2026-11-20, fable 5.2* |
+| 107 — /fankeel-ask 帶截圖提問時，圖片怎麼留存 | [90-agent/judgements/2026-11-23-ask-image-retention.md](90-agent/judgements/2026-11-23-ask-image-retention.md) — *judged 2026-11-23, fable 5.2* |
+| 108 — 截圖留存重問：使用者要「每次問，或可以設定」 | [90-agent/judgements/2026-11-23-ask-image-retention-rejudge.md](90-agent/judgements/2026-11-23-ask-image-retention-rejudge.md) — *judged 2026-11-23, fable 5.2* |
+| 109 — 為什麼 CLI session 在 plan gate 常常沒有「交棒（離開）」選項，Desktop 卻有 | [90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md](90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md) — *judged 2026-11-23, fable 5.2* |
 
 ## The five scanners
 

@@ -43,6 +43,11 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
    `ready` when the fix is clear; `decision` when a person has to choose
    between ways to fix it. A path in `--title` or `--description` goes in
    backticks — `todo.js new` refuses a bare one.
+
+   When the problem cites a judgement (a `judgements/*.md` path), add
+   `--from <that path>` to `todo.js new`, once per judgement. Each
+   `MISSING: <path>:<line> 「<keyword>」` it prints is a rule the body left
+   out: put it in the body, citing that `path:line`, and run it once more.
 4. `todo.js new` prints `fankeel todo: <file>`; the id is that file's name
    without `.md`. When it refuses, fix the flag it names and run it once
    more; a second refusal is your answer.

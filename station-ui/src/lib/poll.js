@@ -26,15 +26,48 @@ export function step(prev, result, now) {
   return { ...prev, loading: false, error: { why: '連不上 station serve', next: '確認 station serve 還在跑（node scripts/station.js serve），頁面 3 秒後會自己再試' } };
 }
 
-/** fetch → step 讀的結果。 */
-export async function readOnce(fetchImpl, url = '/station/station-data.js') {
+/** 一次讀取最多等這麼久；手機經 Tailscale 抓不完時，時間到就放手，讓 step() 說出原因。 */
+export const READ_MS = 20000;
+
+/** fetch → step 讀的結果。超過 ms 就 abort 並回 { ok: false, status: 0 }；body 讀到一半卡住也算在內。 */
+export async function readOnce(fetchImpl, url = '/station/station-data.js', ms = READ_MS) {
+  const ctrl = new AbortController();
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      ctrl.abort();
+      resolve({ ok: false, status: 0 });
+    }, ms);
+  });
+  const read = (async () => {
+    try {
+      const r = await fetchImpl(url, { cache: 'no-store', signal: ctrl.signal });
+      if (!r.ok) return { ok: false, status: r.status };
+      return { ok: true, text: await r.text() };
+    } catch {
+      return { ok: false, status: 0 };
+    }
+  })();
   try {
-    const r = await fetchImpl(url, { cache: 'no-store' });
-    if (!r.ok) return { ok: false, status: r.status };
-    return { ok: true, text: await r.text() };
-  } catch {
-    return { ok: false, status: 0 };
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/** 包住一個非同步動作：前一次還沒結束就不再開始，回 false；跑完回 true，丟出的錯照樣丟出，鎖照樣打開。 */
+export function guarded(run) {
+  let busy = false;
+  return async () => {
+    if (busy) return false;
+    busy = true;
+    try {
+      await run();
+    } finally {
+      busy = false;
+    }
+    return true;
+  };
 }
 
 /** @returns {Load} 區塊要的那一份：有沒有資料、在不在讀、壞在哪、最後什麼時候讀到。 */

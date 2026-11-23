@@ -347,3 +347,47 @@ test('gate-write: a stage agent writing the handover gate with a long Delete lis
     assert.doesNotMatch(wrote(deletePlan(TWELVE)), /options\[0\]\.description/);
     assert.match(wrote(deletePlan([])), /questions\[0\]\.options\[0\]\.description/);
 });
+
+// judgement 2026-11-23-cli-plan-gate-no-handover: 577255d7 lost the entry
+// line to a compaction and asked the old three options three times; the hook
+// let the third out. Now a plan gate leaving a label out is refused by name.
+const OLD_GATE = [{ question: 'Plan -> Build | fankeel : t，進 build？', header: 'Plan→Build', multiSelect: false,
+    options: opts(['Go to Build (Recommended)', 'Stay in Plan', '暫停']) }];
+const { gateErrors, handoverMissing } = require('../lib/stagegate.js');
+
+test('handover stage: a gate leaving out the four labels is refused, naming them; the four go out', () => {
+    const root = planSeed();
+    planTree(root, 'docs/plans/y.md — 1 tasks', OLD_GATE, { 'docs/plans/y.md': deletePlan([]) });
+    const out = ask(root, OLD_GATE).hookSpecificOutput;
+    assert.equal(out.permissionDecision, 'deny');
+    for (const label of HAND_LABELS) assert.ok(out.permissionDecisionReason.includes(label), label);
+    assert.ok(lib.read(root, today()).some((r) => r.rule === 'handover-labels' && r.decision === 'deny'));
+    const four = handGate('交棒，不刪任何檔');
+    planTree(root, 'docs/plans/y.md — 1 tasks', four, { 'docs/plans/y.md': deletePlan([]) });
+    const ok = ask(root, four).hookSpecificOutput;
+    assert.ok(!ok || ok.permissionDecision !== 'deny', JSON.stringify(ok));
+});
+
+test('handoverMissing: not past a pre-answer, not at another stage, not off the gate, not with no stage after', () => {
+    const plan = { stage: 'plan', route: ROUTE };
+    assert.deepEqual(handoverMissing(plan, OLD_GATE), [HAND_LABELS[0], HAND_LABELS[1], HAND_LABELS[3]]);
+    assert.equal(handoverMissing(plan, handGate('d')), null);
+    assert.equal(handoverMissing(Object.assign({ preanswer: { answers: { build: 'Recommended' } } }, plan), OLD_GATE), null);
+    assert.equal(handoverMissing({ stage: 'build', route: ROUTE }, STAGE_GATE), null);
+    assert.equal(handoverMissing(plan, q(['3000 (Recommended)', '8080'])), null, 'a question mid-stage');
+    assert.equal(handoverMissing({ stage: 'plan', route: ['plan'] }, OLD_GATE), null);
+    assert.deepEqual(gateErrors({ questions: OLD_GATE }, plan, null).map((p) => p.at), ['questions[0].options']);
+    assert.deepEqual(gateErrors({ questions: handGate('d') }, plan, null), []);
+});
+
+test('the four labels ride every prompt at the handover stage, and lead the entry lines', () => {
+    const { rulesLines } = require('../lib/render.js');
+    const { openingLines } = require('../scripts/task.js');
+    const rules = (data) => rulesLines(data, { values: { 'stage.agents': 'survey' } }, {}).join('\n');
+    assert.ok(rules({ stage: 'plan', route: ROUTE }).includes(HAND_LABELS[0]));
+    assert.ok(!rules({ stage: 'plan', route: ROUTE, preanswer: { answers: { build: 'Recommended' } } }).includes(HAND_LABELS[0]));
+    assert.ok(!rules({ stage: 'build', route: ROUTE }).includes(HAND_LABELS[0]));
+    const root = planSeed();
+    const lines = openingLines(root, SID, entry(root), { 'stage.agents': 'survey' });
+    assert.match(lines[0], /^preanswer: This gate is the handover/);
+});

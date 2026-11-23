@@ -1,7 +1,7 @@
 ---
 name: fankeel-design
 description: The design stage — one approach with its trade-offs, a success criterion that can fail, and a check against the project map before anything is built. Use for the design stage of a fankeel task, choosing between approaches, writing a spec, or when an approach needs approving before implementation.
-version: 0.249.3
+version: 0.251.0
 status: current
 last_verified: 2026-11-18
 source_of_truth: lib/stages.js, lib/plantasks.js
@@ -300,6 +300,7 @@ report, but build reads the newer plan.md.
 4. **Ambiguity** — could a requirement be read two ways? Pick one, make it explicit.
 5. **Against the project** — step 5 again, now against the written text.
 6. **Use** — for front-end work the `## Use` block is filled, every flow row `F<n>` has its `walk F<n>: ok` or `stuck:` line in mockup-review.md, and every `## Situation` question its `answer Q<n>` or `missing Q<n>` line, and every `stuck:` row carries a fix or a stated trade-off.
+7. **Upstream** — where `node <plugin>/scripts/upstream.js sources --session <id>` prints a `judgement` or a `words` line (any upstream, not only a judgement): pass every `judgement <path>` and every `words <path>:<from>-<to>` it prints, never the whole TODO (it is an index), as the `--upstream` list of both `upstream.js brief --upstream <each> --product <the spec, else design.md> --out .fankeel/build/task-<started>/design-coldread-1-brief.md` and, after one `fankeel:fankeel-reader` with it, its reply saved as `design-coldread-1.md` beside it, `upstream.js tally <reply> --upstream <each>`. Above the gate block write `upstream: <its cold read: line> — <reply path>`; each MISSING or CHANGED left gets a line: fixed, or not done and why.
 
 Then ask the user to read it, and wait. Write design.md, ending in
 its ```json gate``` block, before AskUserQuestion; the gate refuses otherwise.
