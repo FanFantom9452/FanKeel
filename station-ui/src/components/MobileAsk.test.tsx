@@ -134,6 +134,33 @@ describe('MobileAsk questions', () => {
     expect(screen.getAllByRole('radio').every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
   });
 
+  it('never calls option 1 建議 on the review page when no option is (Recommended)', () => {
+    const onSend = vi.fn();
+    const bare = { header: '沒建議', question: '要哪一個？', options: [{ label: '甲' }, { label: '乙' }] };
+    ask([ASK4[3], bare], onSend);
+    click('button', '送出');
+    expect(screen.getByText('還沒選 · 建議「從 migration 推導」')).toBeTruthy();
+    expect(screen.getByText('還沒選 · 未選會送第一個「甲」')).toBeTruthy();
+    expect(screen.queryByText(/建議「甲」/)).toBeNull();
+    click('button', '沒選的 1 題照建議');
+    expect(screen.getByText('還沒選 · 未選會送第一個「甲」')).toBeTruthy();
+    click('button', '送出 2 個答案（1 題送第一個）');
+    expect(onSend).toHaveBeenCalledWith({ [ASK4[3].question]: '從 migration 推導 (Recommended)', [bare.question]: '甲' });
+  });
+
+  it('scrolls the current step of the strip into view', () => {
+    const into = vi.fn();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = into;
+    try {
+      ask(ASK4);
+      into.mockClear();
+      click('button', /^ER 圖檢查/);
+      expect(into).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      expect(into.mock.contexts.at(-1)).toBe(screen.getByRole('button', { name: /^ER 圖檢查/ }));
+    } finally { Element.prototype.scrollIntoView = was; }
+  });
+
   it('starts over when the questions change, not when the same ones come back', () => {
     const onSend = vi.fn();
     const { rerender } = ask([G9], onSend);

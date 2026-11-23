@@ -24,8 +24,10 @@ export function splitAsk(stem: string): { pre: string; ask: string; post: string
   return { pre: stem.slice(0, st).trim(), ask: stem.slice(st, k + 1).trim(), post: stem.slice(k + 1).trim() };
 }
 
-/** 沒選時送的那一個：標著 (Recommended) 的，沒有就第一個。 */
-export const recOf = (q: PQuestion) => q.options.find((o) => RECOMMENDED.test(o.label)) ?? q.options[0];
+/** 標著 (Recommended) 的那一個；檢查頁只把它叫「建議」，沒有就是 undefined。 */
+const recommendedOf = (q: PQuestion) => q.options.find((o) => RECOMMENDED.test(o.label));
+/** 沒選時送的那一個：建議的，沒有就第一個。 */
+export const recOf = (q: PQuestion) => recommendedOf(q) ?? q.options[0];
 
 /** 一題的答案：複選用「, 」接起來，「其他」是打的字；什麼都沒選（或選了其他卻沒打字）是 null。 */
 export function answerOf(q: PQuestion, picks: string[], other: string): string | null {
@@ -60,10 +62,13 @@ export function MobileAsk(p: Props) {
 
   const done = (i: number) => answerOf(qs[i], picks[i] ?? [], other[i] ?? '') !== null;
   const nDone = qs.filter((_, i) => done(i)).length;
+  const nRec = qs.filter((q, i) => !done(i) && recommendedOf(q)).length;
+  const nFirst = qs.filter((q, i) => !done(i) && !recommendedOf(q) && q.options.length).length;
+  const rest = [nRec ? nRec + ' 題照建議' : '', nFirst ? nFirst + ' 題送第一個' : ''].filter(Boolean).join('、');
   const go = (k: Step) => { moved.current = true; setStep(k); };
   const pick = (qi: number, label: string) => setPicks((all) => all.map((cur, i) => (i !== qi ? cur : qs[qi].multiSelect ? (cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]) : [label])));
   const type = (qi: number, text: string) => setOther((all) => all.map((t, i) => (i === qi ? text : t)));
-  const fillRec = () => setPicks((all) => all.map((cur, i) => (done(i) || !recOf(qs[i]) ? cur : [recOf(qs[i]).label])));
+  const fillRec = () => setPicks((all) => all.map((cur, i) => (done(i) || !recommendedOf(qs[i]) ? cur : [recommendedOf(qs[i])!.label])));
   const send = () => p.onSend(answersOf(qs, picks, other));
 
   if (p.compact && n === 1 && !qs[0].multiSelect) return <OneTap q={qs[0]} disabled={p.disabled} onSend={p.onSend} />;
@@ -76,12 +81,12 @@ export function MobileAsk(p: Props) {
           <QuestionPage key={qi} id={uid + '-' + qi} q={cur} qi={qi} n={n} picks={picks[qi] ?? []} other={other[qi] ?? ''} full={full.includes(qi)} disabled={p.disabled}
             onPick={(l) => pick(qi, l)} onType={(t) => type(qi, t)} onFull={() => setFull((f) => (f.includes(qi) ? f.filter((x) => x !== qi) : [...f, qi]))} />
         ) : (
-          <ReviewPage id={uid + '-rv'} qs={qs} picks={picks} other={other} done={done} go={go} fillRec={fillRec} disabled={p.disabled} />
+          <ReviewPage id={uid + '-rv'} qs={qs} picks={picks} other={other} done={done} miss={nRec} go={go} fillRec={fillRec} disabled={p.disabled} />
         )}
       </div>
       <div data-block="m-ask-foot" className="sticky bottom-0 flex flex-col gap-2 border-t bg-background px-4 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
         {n > 1 ? <Steps qs={qs} step={step} done={done} go={go} /> : null}
-        <Foot n={n} step={step} nDone={nDone} done={done} word={wordOf(picks[0] ?? [], other[0] ?? '')} disabled={p.disabled} go={go} send={send} />
+        <Foot n={n} step={step} nDone={nDone} rest={rest} done={done} word={wordOf(picks[0] ?? [], other[0] ?? '')} disabled={p.disabled} go={go} send={send} />
       </div>
     </div>
   );
@@ -129,11 +134,11 @@ function QuestionPage({ id, q, qi, n, picks, other, full, disabled, onPick, onTy
   );
 }
 
-type ReviewProps = { id: string; qs: PQuestion[]; picks: string[][]; other: string[]; done(i: number): boolean; go(k: Step): void; fillRec(): void; disabled?: boolean };
-/** 檢查頁：每題選了什麼，沒選的寫出建議，一鍵照建議。 */
-function ReviewPage({ id, qs, picks, other, done, go, fillRec, disabled }: ReviewProps) {
-  const miss = qs.filter((q, i) => !done(i) && recOf(q)).length;
-  const said = (q: PQuestion, i: number) => (done(i) ? wordOf(picks[i] ?? [], other[i] ?? '') : '還沒選' + (recOf(q) ? ' · 建議「' + bareLabel(recOf(q).label) + '」' : ''));
+type ReviewProps = { id: string; qs: PQuestion[]; picks: string[][]; other: string[]; done(i: number): boolean; miss: number; go(k: Step): void; fillRec(): void; disabled?: boolean };
+/** 檢查頁：每題選了什麼，沒選的寫出會送哪一個，一鍵照建議（只填有建議的）。 */
+function ReviewPage({ id, qs, picks, other, done, miss, go, fillRec, disabled }: ReviewProps) {
+  const unpicked = (q: PQuestion) => { const r = recommendedOf(q), f = q.options[0]; return r ? ' · 建議「' + bareLabel(r.label) + '」' : f ? ' · 未選會送第一個「' + bareLabel(f.label) + '」' : ''; };
+  const said = (q: PQuestion, i: number) => (done(i) ? wordOf(picks[i] ?? [], other[i] ?? '') : '還沒選' + unpicked(q));
   return (
     <section data-page data-block="m-ask-review" aria-labelledby={id} className="flex flex-col gap-2 pt-3">
       <h2 id={id} tabIndex={-1} className="text-base font-semibold outline-none">{'檢查 ' + qs.length + ' 個答案'}</h2>
@@ -157,9 +162,12 @@ function ReviewPage({ id, qs, picks, other, done, go, fillRec, disabled }: Revie
 
 /** 題號列：選了的打勾，這一題標 aria-current，最後一格是送出（檢查頁）。 */
 function Steps({ qs, step, done, go }: { qs: PQuestion[]; step: Step; done(i: number): boolean; go(k: Step): void }) {
+  const nav = useRef<HTMLElement>(null);
+  // 題多時列會橫向捲出畫面，換題要把這一格捲回來；jsdom 沒有 scrollIntoView。
+  useEffect(() => { nav.current?.querySelector<HTMLElement>('[aria-current=step]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [step]);
   const cls = 'flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-2 text-sm aria-[current=step]:border-primary aria-[current=step]:bg-accent';
   return (
-    <nav aria-label="題號" className="flex gap-1 overflow-x-auto">
+    <nav ref={nav} aria-label="題號" className="flex gap-1 overflow-x-auto">
       {qs.map((q, i) => (
         <button key={i} type="button" data-step={i} data-done={done(i) || undefined} aria-current={step === i ? 'step' : undefined} onClick={() => go(i)} className={cls}>
           <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-muted text-xs">{done(i) ? <Check className="size-3.5" /> : i + 1}</span>
@@ -172,22 +180,22 @@ function Steps({ qs, step, done, go }: { qs: PQuestion[]; step: Step; done(i: nu
   );
 }
 
-type FootProps = { n: number; step: Step; nDone: number; done(i: number): boolean; word: string; disabled?: boolean; go(k: Step): void; send(): void };
+type FootProps = { n: number; step: Step; nDone: number; rest: string; done(i: number): boolean; word: string; disabled?: boolean; go(k: Step): void; send(): void };
 /** 拇指區：一題時是送出鈕；幾題時是上一題、下一題（或先跳過），檢查頁上是一次送出。 */
-function Foot({ n, step, nDone, done, word, disabled, go, send }: FootProps) {
+function Foot({ n, step, nDone, rest, done, word, disabled, go, send }: FootProps) {
   const hold = '送出後 ' + HOLD_MS / 1000 + ' 秒內可以復原';
   if (n === 1) {
     const ok = done(0);
     return <><p className="text-xs text-muted-foreground">{ok ? hold : '點選項會展開完整說明；選好按「送出」'}</p><Button type="button" data-action="send" className="w-full" disabled={!ok || disabled} onClick={send}>{ok ? '送出「' + word + '」' : '送出'}</Button></>;
   }
-  const rv = step === 'review', qi = typeof step === 'number' ? step : n, left = n - nDone;
+  const rv = step === 'review', qi = typeof step === 'number' ? step : n;
   return (
     <>
       <p className="flex justify-between gap-2 text-xs text-muted-foreground"><span>{'已選 ' + nDone + ' / ' + n + ' 題'}</span><span>{rv ? hold : '最後一頁檢查再一起送出'}</span></p>
       <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={qi === 0} onClick={() => go(rv ? n - 1 : qi - 1)}><ChevronLeft aria-hidden="true" />上一題</Button>
         {rv ? (
-          <Button type="button" data-action="send" className="min-w-0 flex-1" disabled={disabled} onClick={send}>{'送出 ' + n + ' 個答案' + (left ? '（' + left + ' 題照建議）' : '')}</Button>
+          <Button type="button" data-action="send" className="min-w-0 flex-1" disabled={disabled} onClick={send}>{'送出 ' + n + ' 個答案' + (rest ? '（' + rest + '）' : '')}</Button>
         ) : (
           <Button type="button" variant={done(qi) ? 'default' : 'outline'} className="min-w-0 flex-1" onClick={() => go(qi === n - 1 ? 'review' : qi + 1)}>
             {qi === n - 1 ? '檢查並送出' : done(qi) ? '下一題' : '先跳過這題'}<ChevronRight aria-hidden="true" />
@@ -198,9 +206,9 @@ function Foot({ n, step, nDone, done, word, disabled, go, send }: FootProps) {
   );
 }
 
-/** 等你列（compact）上一題單選：建議那個的理由一行，點選項就送。 */
+/** 等你列（compact）上只有一題、而且單選時：建議那個的理由一行，點選項就送。 */
 function OneTap({ q, disabled, onSend }: { q: PQuestion; disabled?: boolean; onSend(answers: Record<string, string>): void }) {
-  const r = q.options.find((o) => RECOMMENDED.test(o.label));
+  const r = recommendedOf(q);
   return (
     <div data-block="m-ask" data-compact="" className="flex flex-col gap-2">
       {r?.description ? <p dir="auto" className="line-clamp-2 text-sm text-muted-foreground"><b>{'建議「' + bareLabel(r.label) + '」'}</b>{'：' + r.description}</p> : null}
