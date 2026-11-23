@@ -645,11 +645,12 @@ only when `mobile.json` answers 401. Unpairing stays on the desktop's 手機遠�
 
 A session's page is `MobileSession` (`station-ui/src/components/MobileSession.tsx:152`, `export function MobileSession(p: Props) {`): a back button, the task and its dots,
 the conversation, read by `usePhone` from `GET /station/phone.json` every two seconds
-(`station-ui/src/components/MobileSession.tsx:63`, `function usePhone(id: string, base: string) {`), and a bar under it. A held gate is pinned at the top of that bar
-(`station-ui/src/components/MobileSession.tsx:99`, `function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }`): one single-choice question sends on the tap
-of an option, anything else is picked question by question and sent with 送出, a multi-select answer joined with `, `; the pin then says 已送出 with the countdown and 復原答案
-(`station-ui/src/components/MobileSession.tsx:107`, `已送出「{held.short}」`), and a gate the hook has handed back to the terminal says so
-(`station-ui/src/components/MobileSession.tsx:112`, `hook 已把這題交回終端，要在電腦上答。`). The bar's buttons are 接上遠端, which posts `/phone/attach`
+(`station-ui/src/components/MobileSession.tsx:63`, `function usePhone(id: string, base: string) {`), and a bar under it. A held gate shows as a bar in the reply area
+(`station-ui/src/components/MobileSession.tsx:111`, `function GatePeek({ gate, held, now, there, error, off, onOpen, onUndo }`) that says 回答這題; the sheet `GateSheet`
+(`station-ui/src/components/MobileSession.tsx:137`, `function GateSheet({ id, task, gate, local, onSend, onClose }`) rises once per gate and draws `MobileAsk`, and 稍後再答 folds it. A pick is held for 5 seconds (`HOLD_MS`) and then posted to `/answer`;
+meanwhile the bar says 已送出 with the countdown and 復原答案
+(`station-ui/src/components/MobileSession.tsx:118`, `已送出「{held.short}」`), and a gate the hook has handed back to the terminal says so
+(`station-ui/src/components/MobileSession.tsx:124`, `hook 已把這題交回終端，要在電腦上答。`). The bar's buttons are 接上遠端, which posts `/phone/attach`
 (`station-ui/src/components/MobileSession.tsx:247`, `const r = await postForm(base + '/phone/attach', { root, id, ...nonce });`), 改過的檔 with the count on its corner,
 and Stop, which posts `/station/stop` on a second press within four seconds (`station-ui/src/components/MobileSession.tsx:19`, `const ARM_MS = 4000;`).
 Under them `Composer`, from `MobileMedia.tsx`, sends text, photos and dictation through `POST /phone/say`
