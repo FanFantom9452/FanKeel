@@ -33,7 +33,7 @@ source_of_truth: lib/profile.js
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |
 | `station.link` | `lib/stages.js:839` | 主控只印交接路徑與 `page:` 行 | 一致 |
 | `station.remote` | `scripts/station.js:1033`、`scripts/phone.js:37` | `tailscale serve` 開不開 | 一致（只讀機器層） |
-| `station.accounts` | `lib/mobile.js:227` | 每個帳號顯示的名稱 | 一致（只讀機器層） |
+| `station.accounts` | `lib/mobile.js:236` | 每個帳號顯示的名稱 | 一致（只讀機器層） |
 | `station.configDirs` | `lib/station.js:589` | 監控站另外掃的設定目錄 | 一致（只讀機器層） |
 | `local.dir` | `lib/localdir.js:16` | 只屬於這台機器的資料夾 | 一致（只讀機器層） |
 | `gate.away` | `hooks/gate.js:445` | context 超過 200k 時 gate 的提示或多問一題 | 一致 |
