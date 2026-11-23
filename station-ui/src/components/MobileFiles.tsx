@@ -20,28 +20,31 @@ export const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/') + 1);
 export const sizeWords = (n: number) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 
-/** 這個 session 改過的檔（changes 模式、scope session:<id>）；資料夾不算檔數。project 是 station-data 的 pkey，空的就不讀。 */
-export function useChanged(project: string, session: string): Changed {
-  // 結果記著是哪個 project/session 的：換了 session，舊清單在新的讀回來之前就不算數。
-  const key = project + '\n' + session;
+/** 這個 session 改過的檔（changes 模式、scope session:<id>）；資料夾不算檔數。project 是 session 的 root（phone.json），空的就不讀。
+ *  base 是別台電腦的轉送前綴（/station/peer/<machine>，lib/peers.js FORWARD 放行 /station/files/tree）；空的就讀這台。 */
+export function useChanged(project: string, session: string, base = ''): Changed {
+  // 結果記著是哪台、哪個 project/session 的：換了 session，舊清單在新的讀回來之前就不算數。
+  const key = base + '\n' + project + '\n' + session;
   const [got, setGot] = useState<{ key: string; files: TreeEntry[] | null; error: boolean } | null>(null);
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (!project) return undefined;
     let live = true;
     setGot((g) => (g && !g.error ? g : null));
-    // files.ts 不丟例外：失敗是 ok: false 的 Got（fetch.ts:3）。
-    void fetchTree({ project, mode: 'changes', scope: 'session:' + session }).then((r) => {
+    const q = { project, mode: 'changes' as const, scope: 'session:' + session };
+    // files.ts 不丟例外：失敗是 ok: false 的 Got（fetch.ts:3）。這台的讀法不帶第二個參數，和改之前一樣。
+    void (base ? fetchTree(q, (u, i) => fetch(base + String(u), i)) : fetchTree(q)).then((r) => {
       if (!live) return;
       setGot(r.ok ? { key, files: r.data.entries.filter((e) => e.kind === 'file'), error: false } : { key, files: null, error: true });
     });
     return () => { live = false; };
-  }, [project, session, key, round]);
+  }, [base, project, session, key, round]);
   const mine = got && got.key === key ? got : null;
   return { session, files: mine ? mine.files : null, error: mine ? mine.error : false, retry: () => setRound((n) => n + 1) };
 }
 
-/** 從左邊緣（24px 內）往右滑 80px 以上、上下沒怎麼動：回上一層（mockup-D6「從左邊緣往右滑回」）。 */
+/** 從左邊緣（24px 內）往右滑 80px 以上、上下沒怎麼動：回上一層（mockup-D6「從左邊緣往右滑回」）。
+ *  只剩整頁的清單用它：嵌在 session 頁 Diff 分頁裡不接（那裡滑動是換分頁），看檔也不接（design §1：沒有東西從螢幕邊緣打開或關掉）。 */
 export function useEdgeSwipe(back: () => void) {
   const from = useRef<{ x: number; y: number } | null>(null);
   return {
@@ -92,6 +95,22 @@ export function FileView({ project, session, entry, onBack }: { project: string;
   const [View, setView] = useState<Viewer | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus(); }, []);
+  // 看檔是一層（design §1）：打開時推一筆 history，手機的返回（popstate）關回清單；按 ← 關的也退掉自己那筆。ref 擋住 StrictMode 重跑 effect 時多推一筆。
+  const pushed = useRef(false);
+  const leave = useRef(onBack);
+  leave.current = onBack;
+  useEffect(() => {
+    if (!pushed.current) { window.history.pushState({ mFile: path }, ''); pushed.current = true; }
+    const on = () => { pushed.current = false; leave.current(); };
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
+  const close = () => {
+    const mine = pushed.current;
+    pushed.current = false;
+    onBack();
+    if (mine) window.history.back();
+  };
   useEffect(() => {
     let live = true;
     setMeta(null);
@@ -100,14 +119,13 @@ export function FileView({ project, session, entry, onBack }: { project: string;
     viewerOf().then((V) => { if (live) setView(() => V); }, () => { if (live) setError((w) => w ?? '看檔元件（editor.js）載不到，再試一次。'); });
     return () => { live = false; };
   }, [project, path, gone, round]);
-  const swipe = useEdgeSwipe(onBack);
   const name = nameOf(path);
   const href = downloadHref(project, path);
   const frame = 'fixed inset-0 z-20 flex flex-col bg-background';
-  const top = <Top label="返回改過的檔" title={name} sub={dirOf(path)} onBack={onBack} backRef={back} />;
+  const top = <Top label="返回改過的檔" title={name} sub={dirOf(path)} onBack={close} backRef={back} />;
   if (meta && (meta.binary || meta.tooBig)) {
     return (
-      <section data-block="m-file-blocked" data-variant={meta.binary ? 'binary' : 'too-big'} className={frame} aria-labelledby="fb-h" {...swipe}>
+      <section data-block="m-file-blocked" data-variant={meta.binary ? 'binary' : 'too-big'} className={frame} aria-labelledby="fb-h">
         {top}
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           {meta.binary ? <FileImage className="size-12" aria-hidden="true" /> : <FileCode className="size-12" aria-hidden="true" />}
@@ -128,7 +146,7 @@ export function FileView({ project, session, entry, onBack }: { project: string;
   else body = <View project={project} path={path} mode={mode} scope={'session:' + session} readOnly />;
   const tool = 'inline-flex size-11 items-center justify-center rounded-md aria-pressed:bg-muted';
   return (
-    <section data-block="m-file-view" data-mode={mode} className={frame} aria-label={'看檔：' + path} {...swipe}>
+    <section data-block="m-file-view" data-mode={mode} className={frame} aria-label={'看檔：' + path}>
       {top}
       <div className="min-h-0 flex-1 overflow-auto" tabIndex={0} aria-label="檔案內容，可捲動">{body}</div>
       <nav className={'flex items-center justify-around border-t pt-1 ' + SAFE} aria-label="看檔工具">
@@ -142,7 +160,7 @@ export function FileView({ project, session, entry, onBack }: { project: string;
 }
 
 /** 改過的檔整頁：一列一個檔（檔名一行、資料夾灰字、+/−）；看檔蓋在上面，清單留著，回來停在原來的位置。 */
-export function MobileFiles({ changed, project, task, onBack }: { changed: Changed; project: string; task: string; onBack(): void }) {
+export function MobileFiles({ changed, project, task, onBack, embedded = false }: { changed: Changed; project: string; task: string; onBack(): void; embedded?: boolean }) {
   const [open, setOpen] = useState<TreeEntry | null>(null);
   // 看檔時清單是 inert，焦點留在列上會掉到 body；關掉看檔（inert 拿掉之後）才還給那一列。
   const row = useRef<HTMLButtonElement | null>(null);
@@ -154,8 +172,9 @@ export function MobileFiles({ changed, project, task, onBack }: { changed: Chang
   const state = changed.error && !list ? 'error' : !list ? 'loading' : list.length ? undefined : 'empty';
   return (
     <>
-      <section data-block="m-files" data-state={state} className="flex min-h-dvh flex-col" aria-labelledby="mf-h" aria-busy={state === 'loading' || undefined} inert={open !== null} {...swipe}>
-        <Top id="mf-h" label="返回 session 頁" title="改過的檔" sub={task} onBack={onBack} />
+      <section data-block="m-files" data-state={state} data-embedded={embedded || undefined} className={embedded ? 'flex flex-col' : 'flex min-h-dvh flex-col'} aria-labelledby="mf-h" aria-busy={state === 'loading' || undefined} inert={open !== null} {...(embedded ? {} : swipe)}>
+        {/* Inside the session page's Diff tab: the page's own head and tabs stand above it, and a swipe there changes tabs. */}
+        {embedded ? <h2 id="mf-h" className="sr-only">改過的檔</h2> : <Top id="mf-h" label="返回 session 頁" title="改過的檔" sub={task} onBack={onBack} />}
         {state === 'error' && <Problem why="讀不到改過的檔：電腦沒回應。" act="重新讀取" onRetry={changed.retry} />}
         {state === 'loading' && <p className="p-4 text-muted-foreground">讀取中…</p>}
         {state === 'empty' && <div className="flex flex-col items-center gap-2 p-8 text-center"><Files className="size-10" aria-hidden="true" /><p className="font-medium">還沒改任何檔</p><p className="text-muted-foreground">改了或新增檔案就會列在這裡</p></div>}
