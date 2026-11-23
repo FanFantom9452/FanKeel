@@ -160,3 +160,81 @@ describe('Mobile.css — finger targets (prototype @media (pointer: coarse))', (
     expect(rulesIn(COARSE).flatMap((r) => r.sel).filter((s) => s.includes('.m-btn'))).toEqual(['.m-btn']);
   });
 });
+
+describe('Mobile.css — asks and long content (design §2; prototype gate sheet, m-gate-peek, reportHTML)', () => {
+  it('the gate sheet puts 看完整報告 · 稍後再答 on one row, 連不上 under it, and gives the ask the rest, edge to edge, its foot on the sheet bottom', () => {
+    const body = decl(BASE, '[data-block="m-gate-sheet"] .m-sheet-body');
+    expect(body).toMatch(/display:\s*grid/);
+    expect(body).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/);
+    expect(body).toMatch(/padding-block-end:\s*0/);
+    // .m-sheet-body 的 overflow-y: auto 留著：高度沒算出來時 sheet 自己捲，送出鈕不會被切掉
+    expect(body).not.toMatch(/overflow/);
+    const place = (sel: string) => decl(BASE, '[data-block="m-gate-sheet"] .m-sheet-body > ' + sel);
+    expect(place('.sd-link')).toMatch(/grid-row:\s*1/);
+    expect(place('[data-action="close-gate"]')).toMatch(/grid-column:\s*2/);
+    expect(place('p')).toMatch(/grid-row:\s*2/);
+    const ask = place('div:has(> [data-block="m-ask"])');
+    expect(ask).toMatch(/grid-row:\s*3/);
+    expect(ask).toMatch(/align-self:\s*stretch/);
+    expect(ask).toMatch(/margin-inline:\s*-16px/);
+  });
+  it('the answer foot is card-coloured in a sheet and pads the home indicator itself; the ask pane does not chain its scroll', () => {
+    expect(decl(BASE, '.m-sheet [data-block="m-ask-foot"]')).toMatch(/background:\s*var\(--card\)/);
+    expect(decl(BASE, '[data-block="m-ask-foot"]')).toMatch(/padding-block-end:\s*max\(8px, env\(safe-area-inset-bottom\)\)/);
+    expect(decl(BASE, '[data-block="m-ask"] [data-scroll]')).toMatch(/overscroll-behavior:\s*contain/);
+  });
+  it('the shadcn Buttons of the foot, 全部展開 and 沒選的照建議 are 44px for a mouse, and a long 送出 label wraps instead of spilling', () => {
+    for (const sel of ['[data-block="m-ask-foot"] [data-slot="button"]', '[data-block="m-ask-report"] [data-slot="button"]', '[data-block="m-ask-review"] [data-slot="button"]']) expect(decl(BASE, sel), sel).toMatch(/min-block-size:\s*44px/);
+    const foot = decl(BASE, '[data-block="m-ask-foot"] [data-slot="button"]');
+    expect(foot).toMatch(/white-space:\s*normal/);
+    expect(foot).toMatch(/(?<![-\w])block-size:\s*auto/);
+  });
+  it('the numbered strip wraps with 8px between steps: the current one outlined, an answered one filled', () => {
+    const nav = decl(BASE, '[data-block="m-ask-foot"] nav[aria-label="題號"]');
+    expect(nav).toMatch(/flex-wrap:\s*wrap/);
+    expect(nav).toMatch(/(?<![-\w])gap:\s*8px/);
+    expect(decl(BASE, '[data-block="m-ask-foot"] nav[aria-label="題號"] > button[aria-current="step"]')).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--foreground\)/);
+    expect(decl(BASE, '[data-block="m-ask-foot"] nav[aria-label="題號"] > button[data-done] > span[aria-hidden="true"]')).toMatch(/background:\s*var\(--primary\)/);
+  });
+  it('options are 64px, a picked one tinted primary, no m-ask rule clamps what MobileAsk unclamps on a pick, and the 其他 box does not zoom iOS', () => {
+    const opt = '[data-block="m-ask"] :is([role="radio"], [role="checkbox"])';
+    expect(decl(BASE, opt)).toMatch(/min-block-size:\s*64px/);
+    expect(decl(BASE, opt + '[aria-checked="true"]')).toMatch(/background:\s*color-mix\(in oklch, var\(--primary\) 12%, var\(--card\)\)/);
+    expect(rulesIn(RAW).filter((r) => r.sel.some((s) => s.startsWith('[data-block="m-ask')) && /line-clamp/.test(r.body)).map((r) => r.sel.join(', '))).toEqual([]);
+    expect(decl(BASE, '[data-block="m-ask"] textarea')).toMatch(/font-size:\s*16px/);
+  });
+  it('the review page draws ruled rows, 48px targets 8px apart, and marks a question left to the recommendation in the warn ink', () => {
+    const li = decl(BASE, '[data-block="m-ask-review"] ol > li');
+    expect(li).toMatch(/padding-block:\s*4px/);
+    expect(li).toMatch(/border-block-end:\s*1px solid var\(--border\)/);
+    expect(decl(BASE, '[data-block="m-ask-review"] button[data-step]')).toMatch(/min-block-size:\s*48px/);
+    expect(decl(BASE, '[data-block="m-ask-review"] button[data-step] span[data-none]')).toMatch(/color:\s*var\(--m-warn\)/);
+  });
+  it('a one-tap row lays its options out as a grid 8px apart, the recommended one on grey', () => {
+    const g = decl(BASE, '[data-block="m-ask"][data-compact] [role="group"]');
+    expect(g).toMatch(/repeat\(auto-fit, minmax\(112px, 1fr\)\)/);
+    expect(g).toMatch(/(?<![-\w])gap:\s*8px/);
+    expect(decl(BASE, '[data-block="m-ask"][data-compact] [role="group"] > button[data-rec]')).toMatch(/background:\s*var\(--muted\)/);
+  });
+  it('the report: plain on grey first, sections as a ruled outline whose arrow turns, ⚠ in one warm fold, tables as 欄名：值 rows', () => {
+    expect(decl(BASE, '[data-block="m-plain"]')).toMatch(/(?<![-\w])padding:\s*16px/);
+    expect(decl(BASE, '[data-block="m-ask-sec"]')).toMatch(/border-block-start:\s*1px solid var\(--border\)/);
+    expect(decl(BASE, '[data-block="m-ask-sec"][open] > summary svg')).toMatch(/rotate\(90deg\)/);
+    expect(decl(BASE, '[data-block="m-ask-warns"]')).toMatch(/background:\s*color-mix\(in oklch, var\(--m-warn\) 10%, transparent\)/);
+    expect(decl(BASE, '[data-block="m-ask-report"] ul[aria-label^="表格："] dt::after')).toMatch(/content:\s*"："/);
+  });
+  it('the gate peek is one primary-outlined card, its question on two lines and the seconds indented under it only before sending; 進度\'s 現在這題 matches it', () => {
+    const peek = decl(BASE, '[data-block="m-gate-peek"]');
+    expect(peek).toMatch(/border:\s*1px solid var\(--primary\)/);
+    expect(peek).toMatch(/border-radius:\s*10px/);
+    expect(decl(BASE, '[data-block="m-gate-peek"] > p:first-child > span[dir]')).toMatch(/line-clamp:\s*2/);
+    expect(decl(BASE, '[data-block="m-gate-peek"]:not([data-state]) > p:first-child > span:last-child')).toMatch(/padding-inline-start:\s*24px/);
+    // 送出後（data-state="sent"）那一行的最後一個 span 是倒數秒數，不縮排
+    expect(rulesIn(RAW).flatMap((r) => r.sel).filter((x) => x.startsWith('[data-block="m-gate-peek"]') && x.includes('span:last-child') && !x.startsWith('[data-block="m-gate-peek"]:not([data-state])'))).toEqual([]);
+    expect(decl(BASE, '[data-block="m-gate-now"]')).toMatch(/border:\s*1px solid var\(--primary\)/);
+  });
+  it('a finger gets 16px padding on an option and 48px on the strip, the foot buttons, the one-tap options, 全部展開 and 沒選的照建議', () => {
+    expect(decl(COARSE, '[data-block="m-ask"] :is([role="radio"], [role="checkbox"])')).toMatch(/(?<![-\w])padding:\s*16px/);
+    for (const sel of ['[data-block="m-ask-foot"] [data-slot="button"]', '[data-block="m-ask-foot"] nav[aria-label="題號"] > button', '[data-block="m-ask"][data-compact] [role="group"] > button', '[data-block="m-ask-report"] [data-slot="button"]', '[data-block="m-ask-review"] [data-slot="button"]']) expect(decl(COARSE, sel), sel).toMatch(/min-block-size:\s*48px/);
+  });
+});

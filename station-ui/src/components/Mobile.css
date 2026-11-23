@@ -206,3 +206,112 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 }
 @media (hover: hover) and (pointer: fine) { .msx-row:hover, .m-tab:hover, a.m-row:hover, button.m-row:hover, [data-block="m-panes-nav"] [role="tab"]:hover { background: var(--muted); } }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
+
+/* ── 提問與長內容（design §2；B 組 MobileAsk、D 組 GatePeek／GateSheet；prototype.html 的 gate sheet、m-gate-peek、等你列、reportHTML）──
+   題號列與送出鈕在 m-ask-foot，在 [data-scroll] 外面，報告多長都留在拇指區。選項說明的兩行、長題目的三行是 MobileAsk 自己的 line-clamp 類，選了或按「看完整問題」就拿掉，所以這裡不夾、也不改那些元素的 display。
+   shadcn Button 細指標下只有 36px（h-9）或 32px（h-8）高，這一區的 Button 在這裡拉到 44px。 */
+[data-block="m-ask"] [data-scroll] { overscroll-behavior: contain; }
+[data-block="m-ask-foot"] { gap: 4px; padding-block-start: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); }
+.m-sheet [data-block="m-ask-foot"] { background: var(--card); }
+[data-block="m-ask-foot"] > p { margin: 0; font-size: 12px; line-height: 1.7; }
+/* 「送出 4 個答案（2 題照建議、1 題送第一個）」在 412px 寬放不進一行：換行、按鈕跟著長高。 */
+[data-block="m-ask-foot"] [data-slot="button"] { min-block-size: 44px; block-size: auto; white-space: normal; }
+[data-block="m-ask-foot"] > div:last-child > :first-child:not(:last-child) { flex: 1; min-inline-size: 0; }
+[data-block="m-ask-foot"] > div:last-child > :last-child:not(:first-child) { flex: 2; }
+[data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 44px; }
+/* 題號列（prototype px-steps）：換行而不是橫捲，四題加送出一眼看完；這一題黑框，答了的圓點填主色。 */
+[data-block="m-ask-foot"] nav[aria-label="題號"] { flex-wrap: wrap; gap: 8px; overflow: visible; }
+[data-block="m-ask-foot"] nav[aria-label="題號"] > button { gap: 8px; min-inline-size: 0; max-inline-size: 100%; padding-inline: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 13px; line-height: 1.4; touch-action: manipulation; }
+[data-block="m-ask-foot"] nav[aria-label="題號"] > button[data-done] { color: var(--foreground); }
+[data-block="m-ask-foot"] nav[aria-label="題號"] > button[aria-current="step"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); background: transparent; color: var(--foreground); font-weight: 600; }
+[data-block="m-ask-foot"] nav[aria-label="題號"] > button > span[aria-hidden="true"] { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+[data-block="m-ask-foot"] nav[aria-label="題號"] > button[data-done] > span[aria-hidden="true"] { background: var(--primary); color: var(--primary-foreground); }
+/* 一題一頁（prototype px-gq）：題號一行小字，問的那一句 18px。 */
+[data-block="m-ask"] [data-page] { gap: 16px; padding-block-start: 8px; }
+[data-block="m-ask"] [data-page] > p:first-child { margin: 0; font-size: 12px; line-height: 1.7; }
+[data-block="m-ask"] [data-page] h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+[data-block="m-ask"] [data-page] > p:not(:first-child) { margin: 0; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+/* 選項（prototype px-gopt）：64px 高的外框列，左邊圓圈或方框；選了主色框、淡主色底，說明轉成前景色。 */
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) { gap: 8px; min-block-size: 64px; padding: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: inherit; text-align: start; cursor: pointer; user-select: none; touch-action: manipulation; }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"])[aria-checked="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: color-mix(in oklch, var(--primary) 12%, var(--card)); }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span[aria-hidden="true"] { box-sizing: border-box; inline-size: 20px; block-size: 20px; margin-block-start: 2px; border: 2px solid color-mix(in oklch, var(--foreground) 60%, transparent); }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"])[aria-checked="true"] > span[aria-hidden="true"] { border-color: var(--primary); }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span:last-child > span:first-child { font-size: 16px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) small { font-size: 13px; line-height: 1.7; }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"])[aria-checked="true"] small { color: var(--foreground); }
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"]):disabled { cursor: not-allowed; }
+[data-block="m-ask"] textarea { box-sizing: border-box; inline-size: 100%; min-block-size: 96px; padding: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 10px; background: var(--background); color: inherit; font: inherit; font-size: 16px; line-height: 1.7; resize: vertical; }
+/* 檢查頁（prototype px-rev）：一題一列、上下一條線；列裡上下各留 4px，兩個 48px 的列隔 8px。沒選的那句用警示色，看得出會照建議送。 */
+[data-block="m-ask-review"] ol { gap: 0; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+[data-block="m-ask-review"] ol > li { padding-block: 4px; border-block-end: 1px solid var(--border); }
+[data-block="m-ask-review"] button[data-step] { min-block-size: 48px; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: start; }
+[data-block="m-ask-review"] button[data-step] small { font-size: 12px; line-height: 1.7; }
+[data-block="m-ask-review"] button[data-step] span[dir] { font-size: 14px; font-weight: 600; line-height: 1.7; overflow-wrap: anywhere; }
+[data-block="m-ask-review"] button[data-step] span[data-none] { font-weight: 400; color: var(--m-warn); }
+[data-block="m-ask-review"] button[data-step] > svg { color: var(--muted-foreground); }
+/* 等你列上一鍵答（prototype px-opts）：選項排成格子，建議那個墊灰底、框深一點；一個字都不切。 */
+[data-block="m-ask"][data-compact] > p { padding-inline: 4px; font-size: 13px; }
+[data-block="m-ask"][data-compact] [role="group"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; padding-inline: 4px; }
+[data-block="m-ask"][data-compact] [role="group"] > button { min-inline-size: 0; justify-content: center; padding: 8px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: inherit; font-weight: 600; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+[data-block="m-ask"][data-compact] [role="group"] > button[data-rec] { border-color: color-mix(in oklch, var(--foreground) 70%, transparent); background: var(--muted); }
+/* gate 報告（prototype reportHTML）：plain 幾行在最上面一塊灰底；段落是上面一條線的大綱列，箭頭轉 90° 表示開著；⚠ 收成一塊淡黃；表格一列兩行，「欄名：值」一格不丟。 */
+[data-block="m-ask-report"] { gap: 16px; padding-block: 16px 24px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+[data-block="m-ask-report"] code { font-family: var(--font-mono); font-size: 13px; }
+[data-block="m-plain"] { gap: 8px; margin: 0; padding: 16px; border-radius: 10px; }
+[data-block="m-plain"] dt { font-size: 12px; font-weight: 600; line-height: 1.7; }
+[data-block="m-plain"] dd { margin: 0; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+[data-block="m-ask-sec"] { border: 0; border-block-start: 1px solid var(--border); border-radius: 0; }
+:is([data-block="m-ask-sec"], [data-block="m-ask-warns"]) > summary { min-block-size: 48px; border-radius: 6px; list-style: none; font-size: 14px; font-weight: 600; line-height: 1.4; user-select: none; touch-action: manipulation; }
+:is([data-block="m-ask-sec"], [data-block="m-ask-warns"]) > summary::-webkit-details-marker { display: none; }
+:is([data-block="m-ask-sec"], [data-block="m-ask-warns"]) > summary > span { font-weight: 600; overflow-wrap: anywhere; }
+:is([data-block="m-ask-sec"], [data-block="m-ask-warns"]) > summary small { font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-block="m-ask-sec"] > summary { padding-inline: 0; }
+[data-block="m-ask-sec"] > summary svg { color: var(--muted-foreground); transition: transform 160ms ease-out; }
+[data-block="m-ask-sec"][open] > summary svg { transform: rotate(90deg); }
+[data-block="m-ask-sec"] > div { padding-block: 0 16px; padding-inline: 24px 0; }
+[data-block="m-ask-warns"] { border: 0; border-radius: 10px; background: color-mix(in oklch, var(--m-warn) 10%, transparent); }
+[data-block="m-ask-warns"] > summary { padding-inline: 8px; }
+[data-block="m-ask-warns"] > summary > span { color: var(--m-warn); }
+[data-block="m-ask-warns"] > ul { padding-block: 0 16px; padding-inline: 24px 8px; }
+[data-block="m-ask-report"] [data-kind="warn"] { color: var(--m-warn); font-weight: 600; }
+[data-block="m-ask-report"] :is(ol, ul):not([aria-label]) > li::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+[data-block="m-ask-report"] ul[aria-label^="表格："] { gap: 0; border: 0; border-block-start: 1px solid var(--border); border-radius: 0; }
+[data-block="m-ask-report"] ul[aria-label^="表格："] > li { gap: 4px; padding-block: 8px; padding-inline: 0; border-block-end: 1px solid var(--border); }
+[data-block="m-ask-report"] ul[aria-label^="表格："] dl { column-gap: 8px; margin: 0; font-size: 13px; line-height: 1.7; }
+[data-block="m-ask-report"] ul[aria-label^="表格："] dt { font-size: 12px; color: var(--muted-foreground); }
+[data-block="m-ask-report"] ul[aria-label^="表格："] dt::after { content: "："; }
+[data-block="m-ask-report"] ul[aria-label^="表格："] dd { margin: 0; overflow-wrap: anywhere; }
+/* gate 半露列（prototype mx-gpeek）：回覆框上方一張主色外框的卡，題目兩行、剩幾秒縮排在下一行，右邊「回答這題」；扣著答案時是倒數與復原，過期時一行灰字。
+   右邊沒有直屬的按鈕時（連不上、已送出的復原包在 div 裡、過期）字離框 16px。 */
+[data-block="m-gate-peek"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; min-block-size: 52px; margin: 8px 8px 0; padding: 4px; padding-inline-start: 16px; border: 1px solid var(--primary); border-radius: 10px; background: var(--card); color: var(--card-foreground); }
+[data-block="m-gate-peek"]:not(:has(> button)) { padding-inline-end: 16px; }
+[data-block="m-gate-peek"] > p { margin: 0; font-size: 13px; line-height: 1.7; }
+[data-block="m-gate-peek"] > p:first-child { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+[data-block="m-gate-peek"] > p:first-child > span[dir] { flex: 1 1 calc(100% - 24px); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+[data-block="m-gate-peek"]:not([data-state]) > p:first-child > span:last-child { padding-inline-start: 24px; }
+[data-block="m-gate-peek"] > :is(.m-field-err, p + p) { grid-column: 1 / -1; padding-block-end: 4px; }
+[data-block="m-gate-peek"]:is([data-state="sent"], [data-state="gone"]) { border-color: var(--border); }
+[data-block="m-gate-peek"][data-state="gone"] > p { color: var(--muted-foreground); }
+/* 進度分頁的「現在這題」與半露列同一個樣子。 */
+[data-block="m-gate-now"] { gap: 8px; margin: 8px 16px 0; padding: 16px; border: 1px solid var(--primary); border-radius: 10px; background: var(--card); color: var(--card-foreground); }
+/* 回答 sheet（prototype mx-sheet）：第一列「看完整報告 · 稍後再答」，連不上的那句在第二列（沒有時這一列 0 高），下面整塊給 MobileAsk——報告與題目在它的 [data-scroll] 裡捲，題號列與送出鈕留在 sheet 底部的拇指區、自己墊 home indicator。
+   列距用 margin 而不是 row-gap，空的第二列才不會多出一段；MobileAsk 自己有 16px 的左右內距，外層往外推 16px 貼齊 sheet 邊。
+   .m-sheet-body 的 overflow-y: auto 不改：第三列的高度沒算出來時是整個 sheet 捲，送出鈕不會被切掉。 */
+[data-block="m-gate-sheet"].m-sheet { max-block-size: 88dvh; }
+[data-block="m-gate-sheet"] .m-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); align-items: center; gap: 0 16px; padding-block-end: 0; }
+[data-block="m-gate-sheet"] .m-sheet-body > [data-action="close-gate"] { grid-column: 2; grid-row: 1; }
+[data-block="m-gate-sheet"] .m-sheet-body > .sd-link { grid-column: 1; grid-row: 1; justify-self: start; }
+[data-block="m-gate-sheet"] .m-sheet-body > p { grid-column: 1 / -1; grid-row: 2; margin-block-start: 8px; }
+[data-block="m-gate-sheet"] .m-sheet-body > div:has(> [data-block="m-ask"]) { grid-column: 1 / -1; grid-row: 3; align-self: stretch; margin-block-start: 8px; margin-inline: -16px; }
+@media (pointer: coarse) {
+  [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) { padding: 16px; }
+  [data-block="m-ask-foot"] [data-slot="button"] { min-block-size: 48px; }
+  [data-block="m-ask-foot"] nav[aria-label="題號"] > button { min-block-size: 48px; }
+  [data-block="m-ask"][data-compact] [role="group"] > button { min-block-size: 48px; }
+  [data-block="m-ask"] [data-action="stem-more"], [data-block="m-ask-report"] button:not([data-slot]) { min-block-size: 48px; }
+  [data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 48px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-block="m-ask"] :is([role="radio"], [role="checkbox"]):not([aria-checked="true"]):not(:disabled):hover, [data-block="m-ask-review"] button[data-step]:hover, [data-block="m-ask-foot"] nav[aria-label="題號"] > button:hover, [data-block="m-ask-sec"] > summary:hover, [data-block="m-ask"][data-compact] [role="group"] > button:not([data-rec]):not(:disabled):hover { background: var(--muted); }
+}
+[data-block="m-ask"] :is([role="radio"], [role="checkbox"], [data-step]):active { transform: scale(0.97); transition: transform 120ms ease-out; }
