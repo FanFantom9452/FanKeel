@@ -40,7 +40,7 @@ test('tasks: the running ones, newest first, each saying whether a gate waits', 
     ]), NOW, 'ymlab-pc');
     assert.deepEqual(m.tasks.map((x) => [x.id, x.gate, x.project]), [['new', false, 'sub'], ['old', true, 'fankeel']]);
     assert.equal(m.tasks[0].updated, NOW - 5e3);
-    assert.deepEqual(Object.keys(m.tasks[0]).sort(), ['accountId', 'attached', 'away', 'background', 'gate', 'holdUntil', 'id', 'last', 'machine', 'project', 'root', 'route', 'stage', 'state', 'task', 'updated', 'waitFor', 'waitedBy']);
+    assert.deepEqual(Object.keys(m.tasks[0]).sort(), ['accountId', 'ask', 'attached', 'away', 'background', 'gate', 'holdUntil', 'id', 'last', 'machine', 'project', 'root', 'route', 'stage', 'state', 'task', 'updated', 'waitFor', 'waitedBy']);
 });
 
 test('tasks: a leaving session carries away — minutes, the gates passed, the stop that waits', () => {
