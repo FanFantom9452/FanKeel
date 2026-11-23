@@ -261,6 +261,7 @@ describe('MobileSession helpers', () => {
     expect([leftSecs(T0 + 98_400, T0), leftSecs(T0 - 5, T0)]).toEqual([98, 0]);
     expect(sayWhy(0, 'network')).toContain('送不到電腦');
     expect(sayWhy(409, 'the phone has not attached this session')).not.toContain('接上遠端');
+    expect(sayWhy(409, 'no live session to send the reply to')).toMatch(/^沒送出：這個 session 現在沒在跑/);
     expect(sayWhy(400, 'a message is at most 4000 characters')).toContain('超過 4000 個字');
     expect(dispatchesOf([{ role: 'tool', tool: 'Agent', label: 'plan reviewer' }, { role: 'tool', tool: 'Read', label: 'a.js' }], BG)).toEqual([{ label: 'plan reviewer', bg: false }, { label: 'verifier', bg: true }]);
     expect([paneSwipe(200, -80, 5, 412), paneSwipe(200, 80, 5, 412), paneSwipe(10, -80, 5, 412), paneSwipe(200, -80, 60, 412), paneSwipe(200, -30, 0, 412)]).toEqual([1, -1, 0, 0, 0]);
@@ -338,6 +339,47 @@ describe('MobileSession page', () => {
     expect([alert.textContent!.includes('超過 4000 個字'), bar.contains(alert)]).toEqual([true, true]);
     expect(alert.compareDocumentPosition(bar.querySelector('form')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('[data-block="m-chat"] [data-action="say"]')).toBeNull();
+  });
+
+  it('a 409 no live session in the reply box reads in Chinese, not the English reason', async () => {
+    stub({ '/station/phone.json': json(view()), '/phone/say': plain('no live session to send the reply to', 409) });
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    const alert = await screen.findByRole('alert');
+    expect([alert.textContent!.includes('沒在跑'), alert.textContent!.includes('no live session')]).toEqual([true, false]);
+  });
+
+  it('the same text sent again keeps its 已送達 echo until a later phone line brings it back', async () => {
+    const said = { role: 'phone' as const, text: '下一句', at: T0 + 1000 };
+    let cur = view({ at: T0 + 2000, chat: [...CHAT, said] });
+    stub({ '/station/phone.json': () => json(cur)(), '/phone/say': created });
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
+    await waitFor(() => { if (!document.querySelector('[data-block="m-chat"] [data-action="say"]')) throw new Error('no echo'); });
+    cur = view({ at: T0 + 9000, chat: [...CHAT, said, { role: 'assistant', text: '好。', at: T0 + 3000 }, { ...said, at: T0 + 8000 }] });
+    await waitFor(() => expect(document.querySelector('[data-block="m-chat"] [data-action="say"]')).toBeNull(), { timeout: 3000 });
+  });
+
+  it('複製 session id says so when the clipboard is missing or refuses', async () => {
+    stub({ '/station/phone.json': json(view()) });
+    const r = mount();
+    await ready();
+    for (const clip of [undefined, { writeText: () => Promise.reject(new Error('denied')) }]) {
+      Object.defineProperty(navigator, 'clipboard', { value: clip, configurable: true });
+      more();
+      fireEvent.click(within(await shown('m-more')).getByRole('button', { name: '複製 session id' }));
+      const alert = await screen.findByRole('alert');
+      expect([alert.textContent!.includes('沒複製到'), alert.textContent!.includes('s1')]).toEqual([true, true]);
+      await waitFor(() => expect(document.querySelector('[data-block="m-more"]')).toBeNull());
+    }
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true });
+    more();
+    fireEvent.click(within(await shown('m-more')).getByRole('button', { name: '複製 session id' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    r.unmount();
+    Reflect.deleteProperty(navigator, 'clipboard');
   });
 
   it('問判官 sends /fankeel-ask; 全部 skill opens five, and 看 diff switches to Diff and closes the panel', async () => {

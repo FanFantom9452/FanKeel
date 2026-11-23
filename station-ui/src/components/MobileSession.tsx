@@ -45,10 +45,10 @@ export function toolSum(tools: string[]) {
   return [...by].map(([t, n]) => (n > 1 ? t + ' ×' + n : t)).join(' · ');
 }
 export const posOf = (stage: string, route: string[]) => (route.length && stage ? stage + ' ' + (route.indexOf(stage) + 1) + '/' + route.length : stage || '—');
-/** /phone/say、/phone/detach 被拒的原因：斷線說「電腦」，沒接上（lib/phone.js say 自己接不上時）說再送一次，其餘照 phoneWhy 的表。 */
+/** /phone/say、/phone/detach 被拒的原因：斷線說「電腦」；session 沒在跑、手機也沒接著時的 409（scripts/station.js:1400）說它沒在跑；其餘照 phoneWhy 的表。 */
 export function sayWhy(status: number, why: string) {
   if (status === 0) return '送不到電腦：確認電腦醒著，再送一次。';
-  if (why === 'the phone has not attached this session') return '沒送出：電腦沒讓這支手機接上這個 session，再送一次。';
+  if (why === 'no live session to send the reply to') return '沒送出：這個 session 現在沒在跑，回覆沒有地方收。在電腦上讓它跑起來，再送一次。';
   return sayRefusal(status, why);
 }
 const reasonOf = (why: string) => {
@@ -240,7 +240,8 @@ function Back({ onBack }: { onBack(): void }) {
 
 /** machine：別台電腦的 session（#/s/<id>?m=<machine>）；沒給就是這台的。 */
 type Props = { id: string; machine?: string; back(): void };
-type Echo = { key: number; text: string; skill?: string };
+/** since：送出前最後讀到的 phone.json at（station 的鐘）；只有比它晚的 phone 列才算帶回這一句。 */
+type Echo = { key: number; text: string; skill?: string; since: number };
 /** 換 session 就整頁重來：上一個的對話、root、按到一半的停止都不帶到新的 id。 */
 export function MobileSession(p: Props) {
   return <SessionPage key={p.id + '@' + (p.machine ?? '')} {...p} />;
@@ -292,8 +293,8 @@ function SessionPage({ id, machine, back }: Props) {
   const log = useRef<HTMLOListElement>(null);
   const chat = v?.chat ?? [];
   const items = itemsOf(chat);
-  // 送出的那句留在對話底、標「已送達」，直到 phone.json 的對話自己帶回同一句。
-  const mine = echo.filter((e) => !chat.some((l) => l.role === 'phone' && l.text === e.text));
+  // 送出的那句留在對話底、標「已送達」，直到 phone.json 的對話自己帶回同一句；同一句送兩次（問判官、繼續），早先那列不算。
+  const mine = echo.filter((e) => !chat.some((l) => l.role === 'phone' && l.text === e.text && (l.at ?? 0) > e.since));
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [items.length, mine.length, pane]);
   useEffect(() => {
     if (!armed) return undefined;
@@ -304,9 +305,10 @@ function SessionPage({ id, machine, back }: Props) {
   const task = v?.task || '未命名的任務';
   const say = async (text: string, skill?: string) => {
     setSaid(null);
+    const since = v?.at ?? 0;
     const r = await postForm(base + '/phone/say', { root, id, text });
     if (!r.ok) { setSaid(sayWhy(r.status, r.why)); return false; }
-    setEcho((e) => [...e, { key: e.length, text, skill }]);
+    setEcho((e) => [...e, { key: e.length, text, skill, since }]);
     setPane(0);
     return true;
   };
@@ -315,7 +317,7 @@ function SessionPage({ id, machine, back }: Props) {
     setGateErr(null);
     const me: Send = { cancel: () => false, done };
     sending.current = me;
-    // answer.js destructures nonce, so tsc wants the key; undefined is what another computer's gate always sent: no nonce field.
+    // answer.js destructures nonce, so tsc wants the key; answerBody sends undefined as nonce='', and the paired phone's device cookie authorises /answer.
     sendHeld({ gate: { id, root }, answers, short, nonce: undefined }, {
       fetchImpl: (u: string, i: RequestInit) => fetch(base + u, i),
       setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
@@ -352,6 +354,18 @@ function SessionPage({ id, machine, back }: Props) {
     // Another computer's session stops on that computer, with this station's token for it.
     const r = await postForm(base + '/station/stop', { session: id });
     if (r.ok) { setStopping({ from: v }); phone.retry(); } else setSaid(stopWhy(r.status, reasonOf(r.why)));
+  };
+  const copyId = async () => {
+    setSaid(null);
+    try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(id);
+      layers.close();
+    } catch {
+      // 手機走 http 沒有剪貼簿，或使用者拒絕：把 id 寫出來讓人自己長按複製。
+      layers.close();
+      setSaid('沒複製到 session id：這個瀏覽器不讓網頁用剪貼簿。id 是 ' + id + '，長按選起來複製。');
+    }
   };
   /** 這顆 skill 現在不能按的原因；能按是空字串。 */
   const offOf = (k: Skill) => (!v ? '還在讀對話' : k.cmd && !(v.route ?? []).length ? '一般 session，沒有 route' : k.name === '下一站' && v.gate ? '先回答關卡' : '');
@@ -439,7 +453,7 @@ function SessionPage({ id, machine, back }: Props) {
         </div>
         <Button type="button" variant="ghost" className="m-icon-btn" data-action="more" aria-label="更多：交還電腦、停止、複製 session id" aria-haspopup="dialog" aria-expanded={layers.layer === 'more'} onClick={() => layers.open('more')}><Ellipsis aria-hidden="true" /></Button>
       </header>
-      <div role="tablist" data-block="m-panes-nav" aria-label="session 分頁；在內容上左右滑也能換" className="flex shrink-0 gap-1 overflow-x-auto border-b px-2">
+      <div role="tablist" data-block="m-panes-nav" aria-label="session 分頁；在內容上左右滑也能換" className="flex shrink-0 gap-2 overflow-x-auto border-b px-2">
         {TABS.map((t, k) => (
           <button key={t} type="button" role="tab" id={'mt-' + k} aria-selected={k === pane} aria-controls={'mp-' + k} tabIndex={k === pane ? 0 : -1}
             className="inline-flex min-h-11 shrink-0 items-center gap-1 border-b-2 border-transparent px-3 aria-selected:border-current aria-selected:font-medium"
@@ -486,7 +500,7 @@ function SessionPage({ id, machine, back }: Props) {
         <Sheet block="m-more" title="更多" hint="交還電腦、停止、複製 session id" onClose={layers.close}>
           <Button type="button" variant="outline" className="m-btn justify-start" data-action="detach" aria-label="交還電腦" disabled={!v?.attached} onClick={() => void detach()}><Laptop aria-hidden="true" />交還電腦<small className="ms-auto text-xs text-muted-foreground">{v?.attached ? '之後的回合回到電腦' : '手機沒接著，不用交還'}</small></Button>
           <Button type="button" variant={armed ? 'destructive' : 'outline'} className="m-btn justify-start" data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} onClick={() => void stop()}><CircleStop aria-hidden="true" />{stopping ? '正在停止…' : armed ? '再按一次停止' : '停止這個 session'}</Button>
-          <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => { void navigator.clipboard?.writeText(id); layers.close(); }}><Copy aria-hidden="true" />複製 session id</Button>
+          <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => void copyId()}><Copy aria-hidden="true" />複製 session id</Button>
         </Sheet>
       )}
     </div>
