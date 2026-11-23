@@ -5,8 +5,10 @@
   "design.mockup": "opus",
   "stage.agents": [
     "survey",
+    "plan",
     "build",
-    "verify"
+    "verify",
+    "audit"
   ],
   "guard": "ask",
   "gate.station": "off",
@@ -22,7 +24,5 @@
   "commit.format": "^(chore|docs|feat|fix|merge|test)(\\([^)]+\\))?:",
   "sensitive.mode": "warn",
   "init.skip": false,
-  "dispatch.workflow": true,
-  "branch.limit": "3d,100",
   "prose.style": "custom"
 }
