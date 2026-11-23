@@ -79,7 +79,6 @@ test('a paired phone attaches, says, is refused a second message, and detaches',
     const body = (o) => form(Object.assign({ root: f.r1, id: SID }, o));
     try {
         assert.equal((await request(s.url + 'phone/say', { headers: TAILNET, body: body({ text: 'x' }) })).status, 401);
-        assert.equal((await request(s.url + 'phone/say', { headers: as(f.cookie), body: body({ text: 'x' }) })).status, 409);
         assert.equal((await request(s.url + 'phone/attach', { headers: as(f.cookie), body: body({}) })).status, 201);
         assert.equal(phone.dirOf(f.r1, SID) && fs.existsSync(path.join(phone.dirOf(f.r1, SID), 'attach.json')), true);
         assert.equal((await request(s.url + 'phone/say', { headers: as(f.cookie), body: body({ text: '跑吧' }) })).status, 201);

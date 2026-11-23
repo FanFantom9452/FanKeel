@@ -1,0 +1,6 @@
+# E todos — notes for the plan session
+
+1. **全部專案 covers only projects the mobile.json rows name.** That is `gates`, `tasks`, `stopped` and `done` (48 h). The index row says "every root in the rows", so a project with no recent session shows no TODO under 全部專案. A complete list would need a `/station/todos.json` with no `root` (every listed root), and that is not in the `## 共用介面` shape.
+2. **`task` is a session id, and the link is partial.** An entry belongs to a session when that session's registry entry lists it under `todo` (`task.js start --todo`), or when its text names the session's `task-<stamp>` build dir. In this repository 20 of 47 open entries name a stamp. An entry a session filed without naming its build dir has `task: null`.
+3. **Hidden projects are not filtered.** `/station/mobile.json` drops projects that `station.hiddenPkeys(model)` hides. `/station/todos.json` serves any listed root that is asked for by path. The rows never name a hidden root, so /m never asks for one. A hand-typed URL still reads it.
+4. **Not drawn:** the prototype's 待決定 inline answer, the per-entry detail page (完成條件, 從哪來) and 開成任務. The shape has no question, body or start endpoint for them. The segmented Ready/待決定/Blocked/Watch switch is drawn as headed sections instead, which keeps it inside `MobileTodos`'s props.

@@ -1,0 +1,12 @@
+# C shell — notes for the plan stage
+
+Things group C needs that the index does not give it, and choices the plan made in their absence.
+
+1. **`station-ui/src/components/Mobile.css` is group F's, which lands after C.** Until then the new screens (4-column bar, inbox rows, 範圍 chip and sheet, ☰ menu, 子頁 header, 機器 and 從手機答 pages, the 復原 toast, the TODO tab) are drawn with the classes Mobile.css already has plus Tailwind utilities. The bar's `repeat(4, …)` stays inline because `.m-tabs` says `repeat(2, …)` at `Mobile.css:18` and F's plan is not written yet, so no F class is known to cover it; F can drop the inline style once its `.m-tabs` says four columns. For F: after C lands, Mobile.css carries dead rules for what C removes (`mg-*`, `mqb`, `mqs-*`, `m-blocked`, `m-remote`, `m-fold-*` uses, `.m-tabs` two-column) and no rules of its own for the new blocks (`m-inbox`, `m-inbox-off`, `m-toast`, `m-scope`, `m-scope-sheet`, `m-drawer`, `m-sub-head`, `m-machines`, `m-answer-set`, `m-files-list`, `m-tags`); `m-todo` is group E's `MobileTodos` wrapper.
+2. **`MRow` and `MAway` move to `MobileInbox.tsx`** (Mobile.tsx re-exports them), so Task 1 does not have to edit Mobile.tsx. `Scope` is `{ machine: string | null; project: string | null }`.
+3. **回顧 shows the 48-hour done list only** (mobile.json `done`) plus a link to the desktop 回顧. The prototype's 總覽 / 花費 / 週報 would read `/station/review.json`, `/station/spend`, `/station/weekly`; that did not fit under `LINE_CAP` with the rest of §1.
+4. **Features leaving /m:** the quota gauge and sheet, the 撞檔 / 停了沒收 fold, and the RC list all read station-data.js (`quotaLeft`, `clashesOf`, `stoppedOf`), so they go. The desktop keeps them.
+5. **App.tsx still fetches station-data.js on /m** (`useStation`, off-limits until the 全表盤點 session lands). Mobile no longer reads or waits on it, so the 讀取中 stall is gone, but the 11 MB download still happens until App.tsx stops it on `/m`.
+6. **No nonce on /m.** The inbox posts `/answer` and the 從手機答 page posts `/profile` without a nonce, which a paired phone does not need (`scripts/station.js:704`). /m opened on the station computer itself, unpaired, gets 403 `wrong nonce`.
+7. **從手機答 lists only this computer's projects:** `/profile` is not on the `lib/peers.js:173` forward list, so another computer's `gate.station` cannot be set from here.
+8. **Flows F2–F5** walk the session page (group D); C claims F1 only.

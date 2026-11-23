@@ -232,3 +232,55 @@ describe('MobileFiles', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 });
+
+describe('MobileFiles in the session page', () => {
+  it('useChanged with a base reads the tree through /station/peer/<machine>/', async () => {
+    files.fetchTree.mockResolvedValue(tree());
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => { seen.push(u); return new Response('{}'); }));
+    function Peer() { const c = useChanged(P, 's9', '/station/peer/lab-pc'); return <MobileFiles changed={c} project={P} task="t" onBack={() => {}} embedded />; }
+    render(<Peer />);
+    await screen.findByRole('button', { name: REMOTE });
+    const [q, via] = files.fetchTree.mock.calls[0];
+    expect(q).toEqual({ project: P, mode: 'changes', scope: 'session:s9' });
+    await via('/station/files/tree?project=x', undefined);
+    expect(seen).toEqual(['/station/peer/lab-pc/station/files/tree?project=x']);
+    vi.unstubAllGlobals();
+  });
+
+  it('embedded draws no back button and no h1, keeps the list named, and still opens a file', async () => {
+    files.fetchTree.mockResolvedValue(tree());
+    files.fetchRead.mockResolvedValue(read());
+    function Pane() { const c = useChanged(P, 's1'); return <MobileFiles changed={c} project={P} task="t" onBack={() => {}} embedded />; }
+    render(<Pane />);
+    await screen.findByRole('button', { name: REMOTE });
+    expect(files.fetchTree.mock.calls[0]).toEqual([{ project: P, mode: 'changes', scope: 'session:s1' }]);
+    expect(list().querySelector('[data-action="back"]')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: '改過的檔' })).toBeNull();
+    expect(document.getElementById(list().getAttribute('aria-labelledby')!)!.textContent).toBe('改過的檔');
+    fireEvent.click(screen.getByRole('button', { name: REMOTE }));
+    expect(await screen.findByTestId('viewer')).toBeTruthy();
+  });
+
+  it('a file view is one history entry: Android back closes it to the list, ← pops its own entry, and an edge swipe does nothing', async () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const pop = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    await openRemote(read());
+    await screen.findByTestId('viewer');
+    expect(push).toHaveBeenCalledTimes(1);
+    const view = document.querySelector('[data-block="m-file-view"]')!;
+    fireEvent.touchStart(view, { touches: [{ clientX: 8, clientY: 300 }] });
+    fireEvent.touchEnd(view, { changedTouches: [{ clientX: 140, clientY: 310 }] });
+    expect(document.querySelector('[data-block="m-file-view"]')).not.toBeNull();
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    await waitFor(() => expect(document.querySelector('[data-block="m-file-view"]')).toBeNull());
+    expect([list().hasAttribute('inert'), pop.mock.calls.length]).toEqual([false, 0]);
+    fireEvent.click(screen.getByRole('button', { name: REMOTE }));
+    await screen.findByTestId('viewer');
+    fireEvent.click(screen.getByRole('button', { name: '返回改過的檔' }));
+    expect(document.querySelector('[data-block="m-file-view"]')).toBeNull();
+    expect([push.mock.calls.length, pop.mock.calls.length]).toEqual([2, 1]);
+    push.mockRestore();
+    pop.mockRestore();
+  });
+});

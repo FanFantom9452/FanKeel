@@ -1233,6 +1233,24 @@ async function serve(opts) {
             }
             return send(200, 'text/html; charset=utf-8', body, noStore);
         }
+        // mobile-station design §1: one project's open TODO entries (lib/phonetodos.js), for /m's
+        // TODO tab and the session page's TODO tab; `task` keeps that session's, read from the dir
+        // it works in. A root is one a registry here lists — its own root or a project dir it
+        // walked — and nothing else is read.
+        if (req.method === 'GET' && url.pathname === '/station/todos.json') {
+            const asked = url.searchParams.get('root') || '';
+            const want = asked ? path.resolve(asked) : '';
+            const reg = want ? sharedModel().registries.find((r) => !r.gone
+                && (path.resolve(r.root) === want || Object.keys(r.profiles || {}).some((p) => path.resolve(p) === want))) : null;
+            if (!reg) return fail(404, 'no such project on this station');
+            let body;
+            try {
+                body = require('../lib/phonetodos.js').todosOf(want, reg.root, url.searchParams.get('task') || null);
+            } catch (e) {
+                return fail(500, 'cannot read the TODO entries: ' + ((e && e.message) || e));
+            }
+            return send(200, 'application/json', JSON.stringify(body), noStore);
+        }
         if (req.method === 'GET' && url.pathname === '/m/manifest.webmanifest') {
             return send(200, 'application/manifest+json', mobile.manifest(), noStore);
         }
@@ -1394,9 +1412,11 @@ async function serve(opts) {
                 phone.detach(reg.root, id);
                 return send(200, 'text/plain; charset=utf-8', 'detached\n');
             }
-            const said = phone.say(reg.root, id, form.get('text'), Date.now());
+            // mobile-station design §3: a reply attaches the session first, so only a running one takes it.
+            if (!phone.isAttached(reg.root, id) && row.state !== 'live') return fail(409, 'no live session to send the reply to');
+            const said = phone.say(reg.root, id, form.get('text'), Date.now(), device ? device.name : 'this machine');
             if (!said.ok) return fail(said.code, said.reason);
-            return send(201, 'text/plain; charset=utf-8', 'waiting for the turn to end\n');
+            return send(201, 'text/plain; charset=utf-8', (said.attached ? 'attached; ' : '') + 'waiting for the turn to end\n');
         }
         const file = req.method === 'GET' ? STATIC.exec(url.pathname) : null;
         if (file) {

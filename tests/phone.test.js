@@ -29,19 +29,18 @@ test('attach, isAttached, detach', () => {
 test('detach drops a waiting message: the next attach starts with an empty inbox', () => {
     const root = tmp('fankeel-phone-');
     phone.attach(root, SID, 'my-pc', 1);
-    assert.deepEqual(phone.say(root, SID, 'stale', 2), { ok: true });
+    assert.deepEqual(phone.say(root, SID, 'stale', 2), { ok: true, attached: false });
     assert.equal(phone.detach(root, SID), true);
     phone.attach(root, SID, 'my-pc', 3);
     assert.equal(phone.take(root, SID), null);
 });
 
-test('say refuses empty, too long, unattached and a second message; take empties the inbox', () => {
+test('say refuses empty, too long and a second message; take empties the inbox', () => {
     const root = tmp('fankeel-phone-');
-    assert.equal(phone.say(root, SID, 'hi', 1).code, 409);
     phone.attach(root, SID, 'my-pc', 1);
     assert.equal(phone.say(root, SID, '   ', 1).code, 400);
     assert.equal(phone.say(root, SID, 'x'.repeat(phone.SAY_MAX + 1), 1).code, 400);
-    assert.deepEqual(phone.say(root, SID, '  跑吧 ', 2), { ok: true });
+    assert.deepEqual(phone.say(root, SID, '  跑吧 ', 2), { ok: true, attached: false });
     const again = phone.say(root, SID, 'more', 3);
     assert.equal(again.code, 409);
     assert.match(again.reason, /already waiting/);

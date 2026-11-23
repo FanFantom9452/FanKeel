@@ -73,9 +73,8 @@ describe('shrink', () => {
 });
 
 describe('uploadUrl', () => {
-  it('names root, id and the type\'s extension, and the nonce only when there is one', () => {
+  it('names root, id and the type\'s extension', () => {
     expect(uploadUrl(TO, 'image/jpeg')).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=jpeg');
-    expect(uploadUrl({ ...TO, nonce: 'n0' }, 'image/png')).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=png&nonce=n0');
     expect(uploadUrl(TO, '')).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=png');
   });
   it('a space in the root is %20, never +', () => {

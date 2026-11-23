@@ -13,7 +13,7 @@ nature: tool, app
 ## Frame
 
 - Framework and components: the station is built from `station-ui/` (React 19.3.1, Vite 8.3.8, Tailwind 4.3.5, Radix, cmdk, Sonner and Vaul, all `devDependencies` of `station-ui/package.json`) into `assets/station-v2/` by `npm run build` there; nothing under `station-ui/` ships, and the root `package.json` has no `dependencies`. The plain HTML, CSS and JavaScript pages that came before it left in the 2026-11-17 cutover; since then both `/` and `/v2` serve the React station.
-- Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — one full-width top bar (the project switch, the four tabs 現在, 工作, 檔案 and 回顧, the live dot, the bell with the gates waiting, ⌘K search and the 偏好 gear) and no side nav, with appearance and the old footer facts under 偏好 (`PrefsNav`, `About`); the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`). The phone page at `/m` has two tabs, 現在 and 完成, and opens a session from its row.
+- Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — one full-width top bar (the project switch, the four tabs 現在, 工作, 檔案 and 回顧, the live dot, the bell with the gates waiting, ⌘K search and the 偏好 gear) and no side nav, with appearance and the old footer facts under 偏好 (`PrefsNav`, `About`); the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`). The phone page at `/m` has four tabs, 等你, Sessions, TODO and 回顧, and opens a session from its row.
 - Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop.
   Desktop has six tabs (`TABS` in `hooks/pane-status.ts`), each opening with the one question it answers.
   Overview asks does this session need me now, and agents asks who is running, for how long, who sent whom.
@@ -46,7 +46,7 @@ nature: tool, app
 
 | role | the problem it comes to solve | the three things it sees first | most frequent task: entry → steps → done (steps) | cannot see or do |
 |---|---|---|---|---|
-| guest | which of my sessions needs me now, and what it is asking | the sessions waiting at a gate; each one's task and stage; the gate countdown float, which carries the question and its options | answer a gate: any station page → pick an option on the floating gate countdown, sent as `POST /answer` only while the hook holds the gate on the station (1); without the float, home → the session → 關卡 → option (3); on the phone at `/m`, 現在 → tap the gate card (`data-action="open-session"`, a link to the session page) → pick an option on that page's pinned gate (2) | nothing hidden on this machine — the station serves its one user; through the tailnet a paired phone is refused the loopback-only routes (`remote.policy`) |
+| guest | which of my sessions needs me now, and what it is asking | the sessions waiting at a gate; each one's task and stage; the gate countdown float, which carries the question and its options | answer a gate: any station page → pick an option on the floating gate countdown, sent as `POST /answer` only while the hook holds the gate on the station (1); without the float, home → the session → 關卡 → option (3); on the phone at `/m`, 等你 → a one-question single-select gate is answered on its row (the row button or a left swipe, with 5 s to 復原) (2); any other gate → open the session page → tap its gate bar → pick an option in the sheet (3) | nothing hidden on this machine — the station serves its one user; through the tailnet a paired phone is refused the loopback-only routes (`remote.policy`) |
 
 roles ↔ render.json: match
 
@@ -57,8 +57,10 @@ roles ↔ render.json: match
 - 檔案 (Files: the tree, search, content and diff against HEAD, and editing)
 - 回顧 (Review: overview, dashboard, explore and spend over tasks and versions) — kind: dashboard
 - 偏好 (Preferences: the settings page, moved into the frame as it was)
-- /m 現在 (phone: the gate cards on top, then the running sessions) — kind: phone-home
-- /m 完成 (phone: the tasks that finished)
-- /m session (phone: one session, its chat and its changed files)
-- /m 檔案 (phone: a changed file, read only)
+- /m 等你 (phone: the sessions waiting at a gate, answered on the row where one question is enough) — kind: phone-home
+- /m Sessions (phone: every open session, grouped 等你, 在跑 and 停著, each row with its project, machine and online dot)
+- /m TODO (phone: the project's TODO list)
+- /m 回顧 (phone: the tasks that finished)
+- /m session (phone: one session, its chat, its changed files, and a gate bar that opens the options)
+- /m ☰ menu (phone: 範圍 to switch the project scope, 檔案 to read a changed file, 設定 and 關於)
 - Pane overview (the side pane inside Claude Code: does this session need me now) — kind: dashboard

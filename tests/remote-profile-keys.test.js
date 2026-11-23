@@ -89,7 +89,7 @@ test('through the tailnet a paired phone gets 403 for a key off the list, and wr
     try {
         const off = await request(s.url + 'profile', { headers: as, body: pairs({ scope: 'machine' }, [['ui.panels', 'changes:bottom']]) });
         assert.equal(off.status, 403);
-        assert.match(off.text, /a paired phone may set only phone\.hold: ui\.panels/);
+        assert.match(off.text, /a paired phone may set only phone\.hold, gate\.station: ui\.panels/);
         assert.equal(Object.hasOwn(machine(f), 'ui.panels'), false, 'a refused key was not written');
         const mixed = await request(s.url + 'profile', { headers: as, body: pairs({ scope: 'machine' }, [['phone.hold', '600'], ['ui.lang', 'en']]) });
         assert.equal(mixed.status, 403);
