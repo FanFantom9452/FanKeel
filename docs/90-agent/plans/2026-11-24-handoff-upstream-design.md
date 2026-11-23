@@ -43,12 +43,12 @@ survey：`docs/90-agent/records/task-20261123T160542/survey.md`；情境與使�
 ## 1. 上游清單
 
 - `lib/upstream.js` 的 `sources(root, todoIds)` 回傳每個 TODO 檔的路徑（標成索引）、TODO 正文裡用 markdown 連結指到 `judgements/` 的每份判決路徑與判決 H1 的編號（`# 108 — …` 的 108），以及 TODO 正文「使用者原話」小節的 path:行號範圍。
-- `scripts/upstream.js sources --todo <id>...` 或 `--session <id>`（取 entry 的 `todo` 欄）把 `sources` 一行一個印出；沒有 TODO 或 TODO 沒引判決時印 `upstream: none` 並 exit 0。
+- `scripts/upstream.js sources --todo <id>...` 或 `--session <id>`（取 entry 的 `todo` 欄）把 `sources` 一行一個印出；沒有判決也沒有使用者原話時印 `upstream: none` 並 exit 0（只有 TODO 不算上游，它是索引）。
 
 ## 2. 否定句比對（script 抓得到的一類）
 
 - `lib/upstream.js` 的 `negations(upstreamFiles, productText)` 從上游每份檔抽出含「不要／不用／不准／不得／不能／不可／別／禁止／不採用／走不通／never／do not／don't」的行；關鍵詞取該行第一個「…」引號裡的字，沒有引號就取否定詞前後最近的片段，都切到第一個「、，。；：」為止（判決 108 第 138 行「不採用「一題多選、每張圖一個選項」」的關鍵詞是「一題多選」）。
-- 產出裡出現該關鍵詞，或出現該行的引用（`<判決編號>:<行>`、涵蓋該行的 `<編號>:<起>-<迄>`、或 `<path>:<行>`），就算有寫到；否則回一筆 `MISSING: <path>:<行> 「<關鍵詞>」`。
+- 產出裡出現該關鍵詞，或出現該行的引用（`<判決編號>:<行>`、從該行起頭的 `<編號>:<行>-<迄>`（起點在別行的寬範圍不算：草稿引 `108:127-144` 卻漏了 138 行，寬引用正是漏寫藏身的地方）、或 `<path>:<行>`），就算有寫到；否則回一筆 `MISSING: <path>:<行> 「<關鍵詞>」`。
 - `scripts/upstream.js negations --upstream <file>... --product <file>` 印出每筆 MISSING，有任何一筆 exit 1，沒有就印 `negations: clean`。
 
 ## 3. 冷讀對照的 brief 與計數
