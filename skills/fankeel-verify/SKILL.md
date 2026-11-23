@@ -57,7 +57,7 @@ Skipping any step is not verifying.
 | Regression test works | red-green verified: revert the fix, watch it fail, restore | it passes once |
 | Tests catch faults | mutations applied N / killed K / survived S, one `path:line` per survivor | one mutation that was killed |
 | An agent finished | the VCS diff | the agent's report |
-| Requirements met | line by line against the plan | tests passing |
+| Requirements met | line by line against the judgements and user's words `upstream.js sources --session <id>` prints; the plan and TODO only as reference | tests passing, the plan alone |
 | A cost, token or count figure | one command's raw, unpiped, untruncated output, pasted verbatim | a model's estimate, a retyped command, a number carried over from an earlier run |
 
 A figure here has broken three ways on this repository alone: a report's own
@@ -65,6 +65,11 @@ number cut to ten by a piped `head`, a rewritten regex that miscounted twice
 running, and a number retyped from memory instead of re-run. The row above is
 what stops all three — the evidence cell is the command's own output, not a
 description of what it should have said.
+
+**The upstream table.** Where `sources` prints a `judgement` line, the report
+carries a table headed `| 上游 path:行 | 證據 |`: one row per rule in each
+judgement and per sentence of the user's words, the evidence beside it.
+`task.js stage` refuses to leave verify without that header.
 
 ## Always run: build, test and lint
 
@@ -255,6 +260,10 @@ build's per-task reviewer — and let its file pin the model rather than
 typing one here. Its brief also asks for the `## Security` lens of its agent
 file, once, over the branch's whole range: a finding there is a defeated row
 like any other.
+
+Where `sources` printed upstream, the brief also names every `judgement`
+and `words` path and asks where what was built does not match them; each
+mismatch is a defeated row.
 
 Before dispatching, run `node <plugin>/scripts/lenses.js <the base>..HEAD` over
 that same whole range and put what it printed in the brief too: `none`, or the

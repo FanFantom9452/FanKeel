@@ -140,6 +140,18 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    too, so approving the stage's output also shows what it was decided on.
    Carry on in this same turn: the stage's own work follows the reply.
 
+   **Whenever a TODO is opened from a judgement**, at whichever step, it goes
+   through `todo.js new` with `--from <judgement path>`, once per judgement;
+   each `MISSING:` it prints is a rule the entry left out — add it and run
+   again. Then cold-read it. Run `node <plugin>/scripts/upstream.js sources --todo <id>`
+   and pass every `judgement <path>` and every `words <path>:<from>-<to>` it
+   prints, never the whole TODO (it is an index), as the `--upstream` list of both:
+   `node <plugin>/scripts/upstream.js brief --upstream <each> --product <entry> --out .fankeel/build/ask/<n>-<slug>-coldread-<r>.md`,
+   one `fankeel:fankeel-reader` on sonnet with that file, its reply saved
+   beside it as `-reply-<r>.md`, then `upstream.js tally <reply> --upstream <each>`.
+   Fix every MISSING and CHANGED and send a second reader; stop at all zeros
+   or after two rounds. The last `cold read:` line goes in the commit message.
+
 ## When it is worth the money
 
 Not here: that judgement is the user's, and the criteria live in

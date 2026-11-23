@@ -1043,6 +1043,97 @@ function foundRefusal(root, data, next) {
         .join(NL);
 }
 
+// handoff-5 (docs/90-agent/plans/2026-11-24-handoff-upstream-design.md §5-§7):
+// when the task's TODO cites judgements, survey, design and verify are left only
+// once their report shows the upstream was read (survey's `reads:` names every
+// judgement), compared (design's `upstream:` line, and the reply file it names)
+// or checked row by row (verify's `| 上游 path:行 | 證據 |` table). Null for every
+// other stage, a task naming no TODO, and a TODO citing no judgement. A report
+// not written yet misses all of it, as an empty one would.
+const UPSTREAM_STAGES = ['survey', 'design', 'verify'];
+const UPSTREAM_TABLE = /^\|\s*上游 path:行\s*\|\s*證據\s*\|\s*$/m;
+const COLD_READ = /cold read: \d+ MISSING, \d+ CHANGED/;
+
+// A `reads:` line's path: the part before ` — `, backticks and a trailing
+// `:<line>` or `:<from>-<to>` taken off.
+const readPath = (r) => String(r).split(' — ')[0].replace(/`/g, '').trim()
+    .replace(/\\/g, '/').replace(/:\d+(?:-\d+)?$/, '');
+
+// The last `upstream: ` line outside a ``` or ~~~ fence, read as lib/handoff.js
+// lastMarked reads `fanout:` (await-27: a fenced line is quoted evidence).
+function lastUpstreamLine(text) {
+    let fence = null;
+    let found = null;
+    for (const line of String(text).split(/\r?\n/)) {
+        const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+        if (f) {
+            if (!fence) fence = f[1];
+            else if (f[1][0] === fence[0] && f[1].length >= fence.length && !line.trim().slice(f[1].length).trim()) fence = null;
+            continue;
+        }
+        if (!fence && line.startsWith('upstream: ')) found = line.trim();
+    }
+    return found;
+}
+
+const UPSTREAM_HINT = {
+    survey: 'List each judgement under the `reads:` block of',
+    design: 'Run the upstream cold read (scripts/upstream.js brief, then tally) and put `upstream: <its cold read: line> — <reply path>` above the gate block of',
+    verify: 'Add the `| 上游 path:行 | 證據 |` table, one row per judgement rule and per line of the user\'s words, to',
+};
+
+function upstreamRefusal(root, data, next) {
+    if (!UPSTREAM_STAGES.includes(data.stage)) return null;
+    const ids = registry.todosOf(data);
+    if (!ids.length) return null;
+    const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+    const up = require('../lib/upstream.js').sources(projectRoot, ids);
+    if (!up.judgements.length && !up.words.length) return null;
+    const report = handoffPath(root, data, data.stage);
+    if (!report) return null;
+    const base = baseFor(root, data);
+    let text = '';
+    try { text = fs.readFileSync(report, 'utf8'); } catch (e) {
+        if (!e || e.code !== 'ENOENT') throw e;
+    }
+    const gaps = [];
+    if (data.stage === 'survey') {
+        const read = require('../lib/handoff.js').readsOf(report).map(readPath);
+        for (const j of up.judgements) {
+            if (!read.some((p) => p === j.file || p.endsWith('/' + j.file))) gaps.push('reads: misses ' + j.file);
+        }
+    } else if (data.stage === 'design') {
+        const line = lastUpstreamLine(text);
+        const cut = line ? line.lastIndexOf(' — ') : -1;
+        const reply = cut === -1 ? '' : line.slice(cut + 3).replace(/`/g, '').trim();
+        if (!line || !COLD_READ.test(line) || !reply) gaps.push('no upstream: line');
+        else {
+            const at = path.isAbsolute(reply) ? [reply] : [base, projectRoot, root].map((r) => path.resolve(r, reply));
+            const file = at.find((f) => fs.existsSync(f));
+            if (!file) gaps.push('upstream: reply ' + reply + ' not found');
+            else {
+                const replyText = fs.readFileSync(file, 'utf8');
+                const own = (rel) => fs.readFileSync(path.join(projectRoot, rel), 'utf8');
+                const ups = up.judgements.map((j) => ({ file: j.file, text: own(j.file) }))
+                    .concat(up.words.map((w) => ({ file: w.file, text: own(w.file), from: w.from, to: w.to })));
+                const t = require('../lib/upstream.js').tally(replyText, ups);
+                const said = /cold read: (\d+) MISSING, (\d+) CHANGED/.exec(line);
+                if (!t.missing && !t.changed && !/^\s*clean\s*$/m.test(replyText) && !/^\s*(?:[-*]\s+)?OK:/m.test(replyText)) gaps.push('upstream: reply ' + reply + ' has no verdict (OK:, MISSING: or CHANGED: lines)');
+                if (Number(said[1]) !== t.missing || Number(said[2]) !== t.changed) {
+                    gaps.push('upstream: line says ' + said[1] + ' MISSING, ' + said[2] + ' CHANGED; the reply has ' + t.missing + ' MISSING, ' + t.changed + ' CHANGED');
+                }
+                if (t.badCite.length) gaps.push('upstream: reply cites ' + t.badCite.length + ' line(s) that are not in the upstream: ' + t.badCite[0].trim());
+            }
+        }
+    } else if (!UPSTREAM_TABLE.test(text)) {
+        gaps.push('no upstream table');
+    }
+    if (!gaps.length) return null;
+    return gaps.map((g) => 'fankeel — ' + data.stage + ' not left: ' + g)
+        .concat([UPSTREAM_HINT[data.stage] + ' ' + posix(path.relative(base, report)) + ', then run `stage ' + next + '` again.'])
+        .join(NL);
+}
+
 function cmdStage(root, opts) {
     const id = requireSession(opts);
     const name = String(opts.positional[0] || '').toLowerCase();
@@ -1062,7 +1153,7 @@ function cmdStage(root, opts) {
     const preRoute = pre ? (normaliseRoute(pre.route) || FULL_ROUTE) : [];
     if (pre && pre.active === true && pre.stage && preRoute.includes(pre.stage)
         && preRoute.indexOf(name) > preRoute.indexOf(pre.stage)) {
-        const loose = foundRefusal(root, pre, name);
+        const loose = foundRefusal(root, pre, name) || upstreamRefusal(root, pre, name);
         if (loose) fail(loose);
     }
 
