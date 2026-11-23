@@ -1,24 +1,24 @@
-// station-ui/src/components/MobileSession.tsx — /m 的 session 頁（mockup.html screen-session）：頂部返回、任務、route 點點；中間對話
-// （/station/phone.json 每 2 秒）；gate 開著時釘在底部（screen-session-gate）；底下一排圖示：接上遠端（接上後多一顆交還電腦）、改過的檔（角上檔數）、停止（按兩次）；說一句話用 MobileMedia 的 Composer（含麥克風）。
-// 「改過的檔」整頁換成 MobileFiles。不 import Mobile.tsx：它 import 這裡。
+// station-ui/src/components/MobileSession.tsx — /m 的 session 頁（prototype.html m-session）：推進去的一層 ← 任務名 •••；分頁 對話 · 進度 · Diff · 派工 · TODO
+// （點、方向鍵或在內容上左右滑換）；底部回覆框不用先接上（lib/phone.js say 先接上再送），帶快捷 問判官 · 下一站 · 全部 skill；••• 放交還電腦、停止、複製 session id。
+// 不讀 station-data.js：root、專案、任務都從 /station/phone.json（每 2 秒）來。一層 sheet 一筆 history，手機的返回先關 sheet。不 import Mobile.tsx：它 import 這裡。
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, CirclePause, CircleStop, Files, Laptop, Moon, Play, Smartphone, Wrench } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ChevronLeft, ChevronUp, CirclePause, CircleStop, Copy, Ellipsis, Laptop, Moon, Play, Wrench } from 'lucide-react';
 import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
-import type { Changed } from '@/components/MobileFiles';
-import { fetchTree } from '@/lib/files';
-import type { TreeEntry } from '@/lib/files';
+import { MobileTodos } from '@/components/MobileTodos';
 import { Button } from '@/components/ui/button';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { getJson, postForm } from '@/lib/fetch';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
-import type { StationData } from '@/lib/route';
 
 export type Line = { role: 'desktop' | 'phone' | 'assistant' | 'tool' | 'tool-end'; text?: string; tool?: string; label?: string; at?: number };
 export type PQuestion = { question: string; header?: string; options: { label: string; description?: string }[]; multiSelect?: boolean };
-export type PhoneView = { id: string; root: string; task: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; gate: { questions: PQuestion[]; since: number; until: number } | null; at?: number };
+/** background.json 的一筆（lib/phone.js writeBackground）：還在背景跑的 agent 或指令。 */
+export type Bg = { id: string; type: string; status: string; description: string; command: string; since: number };
+export type PhoneView = { id: string; root: string; task: string; project?: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; background?: Bg[]; gate: { questions: PQuestion[]; since: number; until: number; plain?: string[]; report?: string | null } | null; at?: number };
 export type Item = { kind: 'say'; who: 'user' | 'ai'; text: string; key: number } | { kind: 'tools'; tools: { tool: string; label: string }[]; key: number };
-type Row = { id: string; root?: string; pkey?: string; task?: string | null };
 const ARM_MS = 4000;
 const STATE = { gate: { word: '等你', Icon: CirclePause }, run: { word: '在跑', Icon: Play }, idle: { word: '停下來', Icon: Moon } };
 
@@ -45,10 +45,10 @@ export function toolSum(tools: string[]) {
   return [...by].map(([t, n]) => (n > 1 ? t + ' ×' + n : t)).join(' · ');
 }
 export const posOf = (stage: string, route: string[]) => (route.length && stage ? stage + ' ' + (route.indexOf(stage) + 1) + '/' + route.length : stage || '—');
-/** /phone/say、/phone/attach 被拒的原因：這一頁的鈕叫「接上遠端」、斷線說「電腦」，其餘照 phoneWhy 的表。 */
+/** /phone/say、/phone/detach 被拒的原因：斷線說「電腦」，沒接上（lib/phone.js say 自己接不上時）說再送一次，其餘照 phoneWhy 的表。 */
 export function sayWhy(status: number, why: string) {
   if (status === 0) return '送不到電腦：確認電腦醒著，再送一次。';
-  if (why === 'the phone has not attached this session') return '這支手機還沒接上這個 session，所以沒送出。先按「接上遠端」再送。';
+  if (why === 'the phone has not attached this session') return '沒送出：電腦沒讓這支手機接上這個 session，再送一次。';
   return sayRefusal(status, why);
 }
 const reasonOf = (why: string) => {
@@ -87,25 +87,6 @@ function usePhone(id: string, base: string) {
     return () => { live = false; window.clearInterval(t); };
   }, [id, base, round]);
   return { ...got, retry: () => { if (!ended.current) setRound((n) => n + 1); } };
-}
-
-/** 別台電腦的 session 改過的檔：和 MobileFiles 的 useChanged 同一個 changes 查詢（scope session:<id>），經 base（/station/peer/<machine>）轉送
- *  （lib/peers.js FORWARD）。base 或 project 空的就不讀：這台的 session 由 useChanged 讀。project 是那台的 root：phone.json 沒帶 pkey。 */
-function usePeerChanged(base: string, project: string, session: string): Changed {
-  const key = base + '\n' + project + '\n' + session;
-  const [got, setGot] = useState<{ key: string; files: TreeEntry[] | null; error: boolean } | null>(null);
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!base || !project) return undefined;
-    let live = true;
-    void fetchTree({ project, mode: 'changes', scope: 'session:' + session }, (u, i) => fetch(base + String(u), i)).then((r) => {
-      if (!live) return;
-      setGot(r.ok ? { key, files: r.data.entries.filter((e) => e.kind === 'file'), error: false } : { key, files: null, error: true });
-    });
-    return () => { live = false; };
-  }, [base, project, session, key, round]);
-  const mine = got && got.key === key ? got : null;
-  return { session, files: mine ? mine.files : null, error: mine ? mine.error : false, retry: () => setRound((n) => n + 1) };
 }
 
 /** late：按了復原但計時已經到了（cancel 回 false），答案已經在送。 */
@@ -164,29 +145,118 @@ function GatePin({ id, gate, held, now, there, error, local, onAnswer, onUndo }:
   );
 }
 
-function Back({ onBack }: { onBack(): void }) {
-  return <button type="button" className="m-icon-btn" data-action="back" aria-label="回到現在" title="回到現在" onClick={onBack}><ChevronLeft aria-hidden="true" /></button>;
+export const TABS = ['對話', '進度', 'Diff', '派工', 'TODO'];
+type Skill = { name: string; cmd: string };
+/** 叫 fankeel 做事（prototype SKILLS）：cmd 送進 /phone/say，這一回合結束時 session 讀到；看 diff 的 cmd 空著，是切到 Diff 分頁。 */
+export const SKILLS: Skill[] = [
+  { name: '暫停', cmd: '/fankeel pause' }, { name: '下一站', cmd: '/fankeel next' }, { name: '問判官', cmd: '/fankeel-ask' },
+  { name: '看 diff', cmd: '' }, { name: '從 TODO 開任務', cmd: '/fankeel start' },
+];
+const QUICK = ['問判官', '下一站'].map((n) => SKILLS.find((k) => k.name === n)!);
+export type Disp = { label: string; bg: boolean };
+/** 派工分頁：phone.json 的對話（最後 50 則）裡的 Agent／Task 呼叫，再加上還在背景跑的（background.json）。 */
+export function dispatchesOf(chat: Line[], bg: Bg[]): Disp[] {
+  const sent = chat.filter((l) => l.role === 'tool' && (l.tool === 'Agent' || l.tool === 'Task')).map((l) => ({ label: l.label || String(l.tool), bg: false }));
+  return [...sent, ...bg.map((b) => ({ label: b.description || b.command || b.id, bg: true }))];
+}
+const EDGE = 24;
+/** 分頁之間左右滑：離螢幕邊 24px 內起手的不算（那是 Android 的手勢返回，design §1），橫移 60px 以上、直移 40px 以內才換；+1 下一頁、-1 上一頁。 */
+export function paneSwipe(x0: number, dx: number, dy: number, width: number): -1 | 0 | 1 {
+  if (x0 <= EDGE || x0 >= width - EDGE || Math.abs(dx) < 60 || Math.abs(dy) > 40) return 0;
+  return dx < 0 ? 1 : -1;
 }
 
-/** machine：別台電腦的 session（Mobile.tsx 的 #/s/<id>?m=<machine>）；沒給就是這台的。 */
-type Props = { id: string; machine?: string; data: StationData; back(): void };
+type Layer = 'more' | 'skills' | 'gate';
+/** 一層 sheet 一筆 history entry：手機的返回（popstate）先關 sheet，再回上一頁；按鈕關的也退掉自己那筆。換一層不再多推一筆。 */
+function useLayer() {
+  const [layer, setLayer] = useState<Layer | null>(null);
+  const pushed = useRef(false);
+  useEffect(() => {
+    const on = () => { pushed.current = false; setLayer(null); };
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
+  const open = (l: Layer) => {
+    if (!pushed.current) { window.history.pushState({ mLayer: l }, ''); pushed.current = true; }
+    setLayer(l);
+  };
+  const close = () => {
+    setLayer(null);
+    if (pushed.current) { pushed.current = false; window.history.back(); }
+  };
+  return { layer, open, close };
+}
+
+/** 底部升起的 sheet（vaul Drawer，和 Mobile.tsx 的額度、遠端同一套）：往下拉、點外面或返回都收起。 */
+function Sheet({ block, title, hint, onClose, children }: { block: string; title: string; hint: string; onClose(): void; children: ReactNode }) {
+  return (
+    <Drawer open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DrawerContent data-block={block} className="m-sheet">
+        <DrawerHeader className="m-sheet-head text-start"><DrawerTitle className="sd-h2 m-sheet-h">{title}</DrawerTitle><DrawerDescription className="sr-only">{hint}</DrawerDescription></DrawerHeader>
+        <div className="m-sheet-body flex flex-col gap-2 p-3">{children}</div>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+/** 進度分頁（prototype progressPane）：now 放在最上面（現在這題）；站點一列一站，完成／這一站／還沒到。 */
+function Progress({ v, now }: { v: PhoneView | null; now?: ReactNode }) {
+  if (!v) return <p className="p-4 text-muted-foreground">讀取中…</p>;
+  const route = v.route ?? [];
+  const at = route.indexOf(v.stage);
+  return (
+    <>
+      {now}
+      {route.length ? (
+        <section aria-labelledby="mp-route">
+          <h2 id="mp-route" className="sd-h2 px-3 pt-3">站點</h2>
+          <ol data-block="m-route">{route.map((r, k) => (
+            <li key={r} data-d={k < at ? 'done' : k === at ? 'cur' : 'next'} className="flex min-h-11 items-center justify-between gap-2 border-b px-3">
+              <span className={k <= at ? 'font-medium' : 'text-muted-foreground'}>{r}</span>
+              <span className="text-xs text-muted-foreground">{k < at ? '完成' : k === at ? (v.gate ? '等你回答' : '這一站') : '還沒到'}</span>
+            </li>
+          ))}</ol>
+        </section>
+      ) : <p className="p-4 text-muted-foreground">一般 session，沒有站點也沒有關卡。</p>}
+    </>
+  );
+}
+
+function Dispatch({ list }: { list: Disp[] }) {
+  if (!list.length) return <div className="p-4"><p className="font-medium">沒有派工</p><p className="text-muted-foreground">這個 session 還沒派 agent 出去；它派工時會列在這裡。想找人看一下，可以從 skill 面板叫「問判官」。</p></div>;
+  return (
+    <>
+      <ul data-block="m-dispatch">{list.map((d, i) => (
+        <li key={i} className="flex min-h-11 items-center justify-between gap-2 border-b px-3"><span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{d.label}</span><span className="shrink-0 text-xs text-muted-foreground">{d.bg ? '背景跑著' : '派出'}</span></li>
+      ))}</ul>
+      <p className="p-3 text-xs text-muted-foreground">只列最近 50 則對話裡的派工；完整的到電腦上看。</p>
+    </>
+  );
+}
+
+function Back({ onBack }: { onBack(): void }) {
+  return <button type="button" className="m-icon-btn" data-action="back" aria-label="返回" title="返回" onClick={onBack}><ChevronLeft aria-hidden="true" /></button>;
+}
+
+/** machine：別台電腦的 session（#/s/<id>?m=<machine>）；沒給就是這台的。 */
+type Props = { id: string; machine?: string; back(): void };
+type Echo = { key: number; text: string; skill?: string };
 /** 換 session 就整頁重來：上一個的對話、root、按到一半的停止都不帶到新的 id。 */
 export function MobileSession(p: Props) {
   return <SessionPage key={p.id + '@' + (p.machine ?? '')} {...p} />;
 }
 
-function SessionPage({ id, machine, data, back }: Props) {
+function SessionPage({ id, machine, back }: Props) {
   const base = machine ? '/station/peer/' + encodeURIComponent(machine) : '';
   const phone = usePhone(id, base);
   const v = phone.view;
-  // station-data is this computer's: another one's session has no row, so its project is the root its phone.json names
-  // and its changed files come through /station/peer/<machine>/ (usePeerChanged). Both hooks run every time; one reads.
-  const row = machine ? null : ((data?.sessions ?? []) as unknown as Row[]).find((s) => s.id === id) ?? null;
-  const project = machine ? (v?.root ?? '') : row?.pkey ?? '';
-  const localChanged = useChanged(machine ? '' : project, id);
-  const peerChanged = usePeerChanged(base, machine ? project : '', id);
-  const changed = machine ? peerChanged : localChanged;
-  const [files, setFiles] = useState(false);
+  // 這台與別台一樣：專案就是 phone.json 的 root，改過的檔經 base 讀（別台的走 /station/peer/<machine>/）。
+  const root = v?.root ?? '';
+  const changed = useChanged(root, id, base);
+  const layers = useLayer();
+  const [pane, setPane] = useState(0);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [echo, setEcho] = useState<Echo[]>([]);
   const [armed, setArmed] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
@@ -220,31 +290,33 @@ function SessionPage({ id, machine, data, back }: Props) {
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
-  const items = itemsOf(v?.chat ?? []);
-  useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [items.length, files]);
+  const chat = v?.chat ?? [];
+  const items = itemsOf(chat);
+  // 送出的那句留在對話底、標「已送達」，直到 phone.json 的對話自己帶回同一句。
+  const mine = echo.filter((e) => !chat.some((l) => l.role === 'phone' && l.text === e.text));
+  useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [items.length, mine.length, pane]);
   useEffect(() => {
     if (!armed) return undefined;
     const t = window.setTimeout(() => setArmed(false), ARM_MS);
     return () => window.clearTimeout(t);
   }, [armed]);
   useEffect(() => { if (stopping && v && v !== stopping.from && v.state === 'idle') setStopping(null); }, [v, stopping]);
-  // This station's nonce stays here: a post passed on to another computer goes with that computer's token.
-  const mine = machine ? undefined : data?.nonce;
-  const nonce: Record<string, string> = mine ? { nonce: mine } : {};
-  const root = v?.root ?? row?.root ?? '';
-  const task = v?.task || row?.task || '未命名的任務';
-  const say = async (text: string) => {
+  const task = v?.task || '未命名的任務';
+  const say = async (text: string, skill?: string) => {
     setSaid(null);
-    const r = await postForm(base + '/phone/say', { root, id, text, ...nonce });
-    if (!r.ok) setSaid(sayWhy(r.status, r.why));
-    return r.ok;
+    const r = await postForm(base + '/phone/say', { root, id, text });
+    if (!r.ok) { setSaid(sayWhy(r.status, r.why)); return false; }
+    setEcho((e) => [...e, { key: e.length, text, skill }]);
+    setPane(0);
+    return true;
   };
   /** 送一個答案；回的 Promise 在收下時是 true，被拒、復原或收回時是 false（Composer 靠它留字）。 */
   const answer = (answers: Record<string, string>, short: string) => new Promise<boolean>((done) => {
     setGateErr(null);
     const me: Send = { cancel: () => false, done };
     sending.current = me;
-    sendHeld({ gate: { id, root }, answers, short, nonce: mine }, {
+    // answer.js destructures nonce, so tsc wants the key; undefined is what another computer's gate always sent: no nonce field.
+    sendHeld({ gate: { id, root }, answers, short, nonce: undefined }, {
       fetchImpl: (u: string, i: RequestInit) => fetch(base + u, i),
       setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms),
       clearTimeout: (t: number) => window.clearTimeout(t),
@@ -266,31 +338,29 @@ function SessionPage({ id, machine, data, back }: Props) {
     if (s?.cancel()) { sending.current = null; s.done(false); setHeld(null); }
     else setHeld((h) => (h && h.phase === 'held' ? { ...h, phase: 'late' } : h));
   };
-  const attach = async () => {
-    if (v?.attached) return;
-    setSaid(null);
-    const r = await postForm(base + '/phone/attach', { root, id, ...nonce });
-    if (r.ok) phone.retry(); else setSaid(sayWhy(r.status, r.why));
-  };
   /** 交還電腦（station-113）：POST /phone/detach，別台電腦的經 base 轉過去；收下就馬上再讀 phone.json，attached 變回 false。 */
   const detach = async () => {
+    layers.close();
     setSaid(null);
-    const r = await postForm(base + '/phone/detach', { root, id, ...nonce });
+    const r = await postForm(base + '/phone/detach', { root, id });
     if (r.ok) phone.retry(); else setSaid(sayWhy(r.status, r.why));
   };
   const stop = async () => {
     if (!armed) return setArmed(true);
     setArmed(false);
-    // Another computer's session stops on that computer, with this station's token for it and no nonce of ours.
-    const r = await postForm(base + '/station/stop', { session: id, ...nonce });
+    layers.close();
+    // Another computer's session stops on that computer, with this station's token for it.
+    const r = await postForm(base + '/station/stop', { session: id });
     if (r.ok) { setStopping({ from: v }); phone.retry(); } else setSaid(stopWhy(r.status, reasonOf(r.why)));
   };
-  if (files) return <MobileFiles changed={changed} project={project} task={task} onBack={() => setFiles(false)} />;
+  /** 這顆 skill 現在不能按的原因；能按是空字串。 */
+  const offOf = (k: Skill) => (!v ? '還在讀對話' : k.cmd && !(v.route ?? []).length ? '一般 session，沒有 route' : k.name === '下一站' && v.gate ? '先回答關卡' : '');
+  const run = (k: Skill) => { layers.close(); if (k.cmd) void say(k.cmd, k.name); else setPane(2); };
   if (phone.status === 'gone') {
     return (
       <div data-block="m-session" className="flex h-dvh flex-col">
         <header data-block="m-session-head" data-state="empty" className="m-top"><Back onBack={back} />
-          <div className="min-w-0 flex-1"><h1>這個 session 已經結束了</h1><a className="sd-link" href="#/done">在「完成」看它做了什麼</a></div></header>
+          <div className="min-w-0 flex-1"><h1>這個 session 已經結束了</h1></div></header>
       </div>
     );
   }
@@ -322,60 +392,103 @@ function SessionPage({ id, machine, data, back }: Props) {
     );
   }
   const route = v?.route ?? [];
-  const at = route.indexOf(v?.stage ?? '');
   const st = STATE[v?.gate ? 'gate' : v?.state === 'idle' ? 'idle' : 'run'];
-  const count = changed.files ? changed.files.length : null;
+  const pos = posOf(v?.stage ?? '', route);
+  const disp = dispatchesOf(chat, v?.background ?? []);
+  const counts = [0, v?.gate ? 1 : 0, changed.files?.length ?? 0, disp.length, 0];
+  const go = (k: number) => { const n = Math.max(0, Math.min(TABS.length - 1, k)); setPane(n); document.getElementById('mt-' + n)?.focus(); };
+  const chatLog = (
+    <ol ref={log} data-block="m-chat" role="log" tabIndex={0} aria-label={'和「' + task + '」的對話'} className="flex h-full flex-col gap-2 overflow-auto p-3">
+      {phone.status === 'wait' && <li className="text-muted-foreground">讀取中…</li>}
+      {phone.status === 'fail' && (
+        <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">{machine ? '讀不到對話：連不到 ' + machine + '，那台電腦睡著了，或它的 station 關了。' : '讀不到對話：電腦沒回應。'}</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<Button type="button" variant="outline" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</Button></li>
+      )}
+      {v && !items.length && !mine.length && <li className="text-muted-foreground">還沒有對話</li>}
+      {items.map((it) => (it.kind === 'tools'
+        ? <li key={it.key} className="text-xs text-muted-foreground"><details><summary className="flex min-h-11 cursor-pointer items-center gap-1" aria-label={it.tools.length + ' 個工具：' + toolSum(it.tools.map((t) => t.tool)) + '。點開看每一個'}><Wrench className="size-4" aria-hidden="true" /><span>{toolSum(it.tools.map((t) => t.tool))}</span></summary>
+            <ol className="ps-5">{it.tools.map((t, i) => <li key={i} dir="auto" className="[overflow-wrap:anywhere]">{t.tool} {t.label}</li>)}</ol></details></li>
+        : <li key={it.key} data-who={it.who} className={it.who === 'user' ? 'max-w-[85%] self-end rounded-lg bg-muted px-3 py-2' : 'px-1'}><span className="sr-only">{it.who === 'user' ? '你：' : 'Claude：'}</span><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{it.text}</p></li>))}
+      {mine.map((e) => (
+        <li key={'e' + e.key} data-who="user" data-action={e.skill ? 'run-skill' : 'say'} className="max-w-[85%] self-end rounded-lg bg-muted px-3 py-2">
+          <p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{e.skill ? <>已送出 <code>{e.text}</code> · {e.skill}</> : e.text}</p>
+          <small className="text-xs text-muted-foreground">你 · 手機 · 已送達，這一回合結束時它會讀到</small>
+        </li>
+      ))}
+    </ol>
+  );
+  const panes: ReactNode[] = [
+    chatLog,
+    <Progress v={v} />,
+    root ? <MobileFiles embedded changed={changed} project={root} task={task} onBack={() => setPane(0)} /> : <p className="p-4 text-muted-foreground">讀到這個 session 的對話之後，才列得出它改過的檔。</p>,
+    <Dispatch list={disp} />,
+    // 這個任務的 TODO（group E）：經 base 讀那台的 /station/todos.json，用 session id 篩（index 共用介面 MobileTodos task）。
+    root ? <MobileTodos base={base} root={root} task={id} empty="這個任務沒有 TODO" /> : <p className="p-4 text-muted-foreground">讀取中…</p>,
+  ];
   return (
     <div data-block="m-session" className="flex h-dvh flex-col">
       <header data-block="m-session-head" className="m-top" aria-busy={!v || undefined}>
         <Back onBack={back} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate" dir="auto" title={task}>{task}</h1>
+          <h1 className="line-clamp-2 [overflow-wrap:anywhere]" dir="auto" title={task}>{task}</h1>
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="flex gap-0.5" aria-hidden="true">{route.map((r, i) => <span key={r} data-d={i < at ? 'done' : i === at ? 'cur' : 'next'} className={'size-1.5 rounded-full bg-current' + (i > at ? ' opacity-30' : '')} />)}</span>
-            <span>{posOf(v?.stage ?? '', route)}</span>
+            {v?.project && <span className="min-w-0 truncate" dir="auto">{v.project}</span>}
             {machine && <span className="min-w-0 truncate" title={'在 ' + machine + ' 上'}>{machine}</span>}
+            <span>{route.length ? pos : '一般 session'}</span>
+            <span className="inline-flex size-6 items-center justify-center" role="img" aria-label={pos + '，' + st.word} title={st.word}><st.Icon className="size-4" aria-hidden="true" /></span>
           </span>
         </div>
-        <span className="inline-flex size-11 items-center justify-center" role="img" aria-label={posOf(v?.stage ?? '', route) + '，' + st.word} title={st.word}><st.Icon aria-hidden="true" /></span>
+        <Button type="button" variant="ghost" className="m-icon-btn" data-action="more" aria-label="更多：交還電腦、停止、複製 session id" aria-haspopup="dialog" aria-expanded={layers.layer === 'more'} onClick={() => layers.open('more')}><Ellipsis aria-hidden="true" /></Button>
       </header>
-      <ol ref={log} data-block="m-chat" role="log" tabIndex={0} aria-label={'和「' + task + '」的對話'} className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3">
-        {phone.status === 'wait' && <li className="text-muted-foreground">讀取中…</li>}
-        {phone.status === 'fail' && (
-          <li role="alert" className="flex flex-col items-start gap-2"><p className="font-medium">{machine ? '讀不到對話：連不到 ' + machine + '，那台電腦睡著了，或它的 station 關了。' : '讀不到對話：電腦沒回應。'}</p>{v && <p className="text-muted-foreground">上面停在上次讀到的樣子；底下還是可以說話。</p>}<Button type="button" variant="outline" className="m-btn" data-action="retry" onClick={phone.retry}>重新讀取對話</Button></li>
-        )}
-        {v && !items.length && <li className="text-muted-foreground">還沒有對話</li>}
-        {items.map((it) => (it.kind === 'tools'
-          ? <li key={it.key} className="text-xs text-muted-foreground"><details><summary className="flex min-h-11 cursor-pointer items-center gap-1" aria-label={it.tools.length + ' 個工具：' + toolSum(it.tools.map((t) => t.tool)) + '。點開看每一個'}><Wrench className="size-4" aria-hidden="true" /><span>{toolSum(it.tools.map((t) => t.tool))}</span></summary>
-              <ol className="ps-5">{it.tools.map((t, i) => <li key={i} dir="auto" className="[overflow-wrap:anywhere]">{t.tool} {t.label}</li>)}</ol></details></li>
-          : <li key={it.key} data-who={it.who} className={it.who === 'user' ? 'max-w-[85%] self-end rounded-lg bg-muted px-3 py-2' : 'px-1'}><span className="sr-only">{it.who === 'user' ? '你：' : 'Claude：'}</span><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{it.text}</p></li>))}
-      </ol>
-      {/* The bar draws the one rule above it; the Composer's own border-t would be a second one. */}
-      <div data-block="m-session-bar" data-state={armed ? 'armed' : said ? 'error' : undefined} className="border-t [&>form]:border-t-0">
+      <div role="tablist" data-block="m-panes-nav" aria-label="session 分頁；在內容上左右滑也能換" className="flex shrink-0 gap-1 overflow-x-auto border-b px-2">
+        {TABS.map((t, k) => (
+          <button key={t} type="button" role="tab" id={'mt-' + k} aria-selected={k === pane} aria-controls={'mp-' + k} tabIndex={k === pane ? 0 : -1}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 border-b-2 border-transparent px-3 aria-selected:border-current aria-selected:font-medium"
+            onClick={() => setPane(k)} onKeyDown={(e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); go(k + (e.key === 'ArrowRight' ? 1 : -1)); }}>
+            {t}{counts[k] > 0 && <span data-hot={k === 1 || undefined} className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{counts[k]}</span>}
+          </button>
+        ))}
+      </div>
+      <div data-block="m-panes" data-action="swipe-pane" className="min-h-0 flex-1"
+        onTouchStart={(e) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY } : null; }}
+        onTouchEnd={(e) => {
+          const s = touch.current;
+          const t = e.changedTouches[0];
+          touch.current = null;
+          const d = s && t ? paneSwipe(s.x, t.clientX - s.x, t.clientY - s.y, window.innerWidth) : 0;
+          if (d) setPane((p) => Math.max(0, Math.min(TABS.length - 1, p + d)));
+        }}>
+        {panes.map((node, k) => <section key={TABS[k]} id={'mp-' + k} role="tabpanel" aria-labelledby={'mt-' + k} hidden={k !== pane} className="h-full overflow-auto">{node}</section>)}
+      </div>
+      {/* The reply box draws the one rule above it; the Composer's own border-t would be a second one. */}
+      <div data-block="m-reply" data-state={said ? 'error' : undefined} className="shrink-0 border-t [&>form]:border-t-0">
         {v?.gate && <GatePin key={v.gate.since} id={id} gate={v.gate} held={held} now={now} there={there} error={gateErr} local={!machine} onAnswer={answer} onUndo={undo} />}
-        {/* gap-2, not the plan's gap-1: adjacent 44px targets need 8px between them (Now.css:106 audit). pt-2: the chat log ends at
-            the bar's 1px rule, so 4px left the log and these buttons 5px apart (render a11y, 412 and 305). */}
-        <div className="flex items-center gap-2 px-2 pt-2">
-          {/* Attached is aria-disabled, not disabled: it stays in the tab order, so its state is read and its focus ring drawn. */}
-          <Button variant="outline" className="m-icon-btn" data-action="remote" aria-pressed={Boolean(v?.attached)} disabled={!v} aria-disabled={v?.attached || undefined} aria-label={v?.attached ? '手機已接上這個 session' : '接上遠端：下一回合結束時改由手機接手'} title="接上遠端" onClick={() => void attach()}><Smartphone aria-hidden="true" /></Button>
-          {/* Only while attached: the remote button above is aria-disabled then, and this is the way back to the computer. */}
-          {v?.attached && <Button variant="outline" className="m-icon-btn" data-action="detach" aria-label="交還電腦：改回由電腦接手這個 session" title="交還電腦" onClick={() => void detach()}><Laptop aria-hidden="true" /></Button>}
-          {/* Stop and the changed-files tree go to the session's own computer: another one's through /station/peer/<machine>/ (lib/peers.js FORWARD). */}
-          <Button variant="outline" className="m-icon-btn" data-action="files" disabled={!project} aria-label={'改過的檔：' + (count ?? '—') + ' 個'} title="改過的檔" onClick={() => { changed.retry(); setFiles(true); }}>
-            <Files aria-hidden="true" />{count !== null && <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] text-primary-foreground tabular-nums" aria-hidden="true">{count}</span>}
-          </Button>
-          <Button variant={armed ? 'destructive' : 'outline'} className={armed ? 'm-btn ms-auto' : 'm-icon-btn ms-auto'} data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} aria-busy={Boolean(stopping) || undefined} aria-label={stopping ? '正在停止「' + task + '」' : armed ? '再按一次停止「' + task + '」' : '停止這個 session：按兩次才停'} title="停止" onClick={() => void stop()}>
-            <CircleStop aria-hidden="true" />{armed && <span aria-hidden="true">再按一次停止</span>}
-          </Button>
+        <div data-block="m-skill-quick" role="group" aria-label="叫 fankeel 做事" className="flex gap-2 px-2 pt-2">
+          {QUICK.map((k) => <Button key={k.name} type="button" variant="outline" className="m-btn" data-action="run-skill" data-cmd={k.cmd} disabled={Boolean(offOf(k))} title={offOf(k) || k.cmd} onClick={() => run(k)}>{k.name}</Button>)}
+          <Button type="button" variant="outline" className="m-btn" data-action="skills" aria-haspopup="dialog" aria-expanded={layers.layer === 'skills'} onClick={() => layers.open('skills')}>全部 skill<ChevronUp aria-hidden="true" /></Button>
         </div>
         {said && <p className="m-field-err px-3 pt-2" role="alert">{said}</p>}
-        {/* With its gate gone there is no pin to carry the refusal. */}
+        {/* With its gate gone there is nothing above to carry the refusal. */}
         {gateErr && !v?.gate && <p className="m-field-err px-3 pt-2" role="alert">{gateErr}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
+        <p className="px-3 pt-2 text-xs text-muted-foreground">回這個 session，不用先接上；這一回合結束時它會讀到</p>
         {/* One Composer for both: a swapped key would remount it and drop the draft. */}
-        <Composer sessionId={id} root={root} nonce={mine} base={base || undefined}
-          onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, there) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : say} />
+        <Composer sessionId={id} root={root} base={base || undefined}
+          onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, there) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : (text) => say(text)} />
       </div>
+      {layers.layer === 'skills' && (
+        <Sheet block="m-skills" title="叫 fankeel 做事" hint="點一顆就送到這個 session，這一回合結束時它會讀到" onClose={layers.close}>
+          <div className="grid grid-cols-2 gap-2">{SKILLS.map((k) => { const why = offOf(k); return (
+            <button key={k.name} type="button" className="m-btn flex flex-col items-start" data-action="run-skill" data-cmd={k.cmd || undefined} disabled={Boolean(why)} onClick={() => run(k)}>
+              <span>{k.name}</span><small className="text-xs text-muted-foreground">{why || k.cmd || '切到 Diff 分頁'}</small></button>); })}</div>
+        </Sheet>
+      )}
+      {layers.layer === 'more' && (
+        <Sheet block="m-more" title="更多" hint="交還電腦、停止、複製 session id" onClose={layers.close}>
+          <Button type="button" variant="outline" className="m-btn justify-start" data-action="detach" aria-label="交還電腦" disabled={!v?.attached} onClick={() => void detach()}><Laptop aria-hidden="true" />交還電腦<small className="ms-auto text-xs text-muted-foreground">{v?.attached ? '之後的回合回到電腦' : '手機沒接著，不用交還'}</small></Button>
+          <Button type="button" variant={armed ? 'destructive' : 'outline'} className="m-btn justify-start" data-action="stop" data-armed={armed || undefined} disabled={Boolean(stopping)} onClick={() => void stop()}><CircleStop aria-hidden="true" />{stopping ? '正在停止…' : armed ? '再按一次停止' : '停止這個 session'}</Button>
+          <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => { void navigator.clipboard?.writeText(id); layers.close(); }}><Copy aria-hidden="true" />複製 session id</Button>
+        </Sheet>
+      )}
     </div>
   );
 }
