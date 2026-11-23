@@ -136,3 +136,36 @@ test('going back from design is not held by a missing upstream: line', () => {
     task(dir, ['stage', 'survey']);
     assert.equal(registry.readSession(dir, A).stage, 'survey');
 });
+
+const { BRIEF_MAX, sizeAtReference } = require('../lib/render.js');
+const BRIEF_HOOK = path.join(__dirname, '..', 'hooks', 'brief.js');
+
+function brainBrief(dir, agent) {
+    fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'stage.agents': [agent] }) + '\n');
+    const out = execFileSync(process.execPath, [BRIEF_HOOK], {
+        input: JSON.stringify({ session_id: A, cwd: dir, hook_event_name: 'SubagentStart', agent_id: 'agt_01', agent_type: 'fankeel:fankeel-brain' }),
+        encoding: 'utf8',
+        env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: dir, CLAUDE_CONFIG_DIR: tmp('fankeel-cfg-') }),
+    });
+    return JSON.parse(out).hookSpecificOutput.additionalContext;
+}
+
+test('the first stage of a task with a TODO reads its judgements first and the TODO last, as the index', () => {
+    const dir = project('survey,design,plan');
+    const text = brainBrief(dir, 'survey');
+    assert.ok(!text.includes('read first: none'), 'the upstream replaces "none"');
+    assert.ok(text.includes('判決與原話是上游原文，整份讀；TODO 是索引'));
+    const judged = text.indexOf(JUDGEMENT + ' — 判決 108');
+    const indexed = text.indexOf(TODO_FILE + ' — TODO demo-1，索引');
+    assert.ok(judged !== -1 && indexed !== -1 && judged < indexed, 'judgement listed, and before the TODO');
+    assert.ok(sizeAtReference(text) <= BRIEF_MAX, 'brain brief is ' + sizeAtReference(text) + ' chars at the reference root');
+});
+
+test('a later stage reads the last report, not the upstream again', () => {
+    const dir = project('survey,design,plan');
+    report(dir, 'survey', SURVEY_OK);
+    task(dir, ['stage', 'design']);
+    const text = brainBrief(dir, 'design');
+    assert.match(text, /read first: \.fankeel\/build\/task-\d{8}T\d{6}\/survey\.md/);
+    assert.ok(!text.includes('TODO 是索引'));
+});
