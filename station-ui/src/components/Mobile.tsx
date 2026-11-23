@@ -7,7 +7,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, CircleDashed, CirclePause, Circ
 import { MobileSession } from '@/components/MobileSession';
 import { ALL, MobileInbox, inScope, peerOf, scopeLabel, sessionHref } from '@/components/MobileInbox';
 import type { MAway, MRow, Scope } from '@/components/MobileInbox';
-import { MobileTodos } from '@/components/MobileTodos';
+import { MobileTodos, projectDir } from '@/components/MobileTodos';
 import { ScanQr } from '@/components/MobileMedia';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -180,15 +180,15 @@ function SessionsScreen({ poll, rows, host, now, open }: { poll: Poll<MobileMode
   );
 }
 /** TODO（design §1）：範圍那個專案開著的 TODO，由 MobileTodos 自己讀 /station/todos.json，外框 data-block="m-todo" 也是它的；全部專案時 root 給 null、machine 照範圍；
- *  挑了專案就取範圍那台的那一列，沒挑機器時先取這台的、再取別台的；別台的專案經 /station/peer/<機器>。桌機全表留在下面一行。 */
-function TodoScreen({ rows, scope, host }: { rows: MRow[]; scope: Scope; host: string }) {
-  const mine = (r: MRow) => r.project === scope.project && (scope.machine === null || r.machine === scope.machine);
-  const at = scope.project === null ? undefined : rows.find((r) => mine(r) && (scope.machine !== null || !peerOf(r, host))) ?? rows.find(mine);
-  const peer = at ? peerOf(at, host) : undefined;
+ *  挑了專案就讀範圍帶著的專案目錄（projectsOf 的 dir），那個專案的 session 都走了也照讀，不會放寬成全部專案；別台的專案經 /station/peer/<機器>。桌機全表留在下面一行。 */
+function TodoScreen({ scope, host }: { scope: Scope; host: string }) {
+  const peer = scope.project === null ? undefined : peerOf({ machine: scope.machine ?? undefined }, host);
+  const root = scope.project === null ? null : scope.dir;
+  const empty = scope.project === null ? '沒有開著的 TODO。' : '「' + scopeLabel(scope) + '」沒有開著的 TODO。';
   return (
     <>
-      <MobileTodos base={peer ? '/station/peer/' + encodeURIComponent(peer) : undefined} root={at?.root ?? null} machine={scope.machine ?? undefined}
-        empty={scope.project === null ? '沒有開著的 TODO。' : '「' + scopeLabel(scope) + '」沒有開著的 TODO。'} />
+      {root === undefined ? <p className="m-row-2 p-4" data-block="m-todo-empty">{empty}</p>
+        : <MobileTodos base={peer ? '/station/peer/' + encodeURIComponent(peer) : undefined} root={root} machine={scope.machine ?? undefined} empty={empty} />}
       <a className="sd-link" href={'/?full=1' + hrefOf('work')}>到桌機看 TODO 全表</a>
     </>
   );
@@ -271,13 +271,13 @@ function Pair({ auto, onSpent, onPaired }: { auto: string | null; onSpent?(): vo
   );
 }
 
-type Proj = { machine: string; project: string; n: number; at: number };
+type Proj = { machine: string; project: string; dir: string; n: number; at: number };
 /** 範圍 sheet 的專案：每台機器 × 專案一個，最近有動靜的在前。 */
 export function projectsOf(rows: MRow[]): Proj[] {
   const by = new Map<string, Proj>();
   for (const r of rows) {
     const k = (r.machine ?? '') + ' · ' + r.project;
-    const p = by.get(k) ?? { machine: r.machine ?? '', project: r.project, n: 0, at: 0 };
+    const p = by.get(k) ?? { machine: r.machine ?? '', project: r.project, dir: projectDir(r.root, r.project), n: 0, at: 0 };
     p.n += 1;
     p.at = Math.max(p.at, r.updated ?? 0);
     by.set(k, p);
@@ -323,7 +323,7 @@ function ScopeSheet({ machines, projects, scope, onPick, onClose, dock }: { mach
       {p && <Button variant="ghost" className="m-icon-btn" data-action="pin" aria-pressed={pins.includes(keyOf(p))} aria-label={(pins.includes(keyOf(p)) ? '取消釘選 ' : '釘選 ') + p.project} onClick={() => pin(p)}><Pin aria-hidden="true" /></Button>}
     </li>
   );
-  const proj = (p: Proj) => item({ machine: p.machine, project: p.project }, p.project, p.machine + (offOf(p.machine) ? ' · 離線' : '') + ' · ' + p.n + ' 個 session', p);
+  const proj = (p: Proj) => item({ machine: p.machine, project: p.project, dir: p.dir }, p.project, p.machine + (offOf(p.machine) ? ' · 離線' : '') + ' · ' + p.n + ' 個 session', p);
   const pinned = shown.filter((p) => pins.includes(keyOf(p)));
   return (
     <Drawer open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -410,7 +410,8 @@ function PageBody({ k, poll, rows, host, onPaired, open }: { k: string; poll: Po
   );
   if (k === 'answer') {
     const roots = new Map<string, string>();
-    for (const r of rows) if (!peerOf(r, host) && !roots.has(r.root)) roots.set(r.root, r.project);
+    // hooks/gate.js reads gate.station from the session's project dir (lib/profile.js profileFor), root/<project> when the session sets project.
+    for (const r of rows) { const dir = projectDir(r.root, r.project); if (!peerOf(r, host) && !roots.has(dir)) roots.set(dir, r.project); }
     const set = async (root: string, value: string) => {
       setSaid((s) => ({ ...s, [root]: '寫入中…' }));
       const r = await postForm('/profile', { scope: 'project', project: root, key: 'gate.station', value });
@@ -520,7 +521,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
         <div hidden={top !== 'inbox' || !m}><MobileInbox rows={rows} scope={scope} host={host} open={open} toastIn={layerDock ?? (top === 'inbox' ? null : dock)} /></div>
         {top === 'inbox' && m && <a className="sd-link" href="#/sessions" data-action="more-sessions" onClick={(e) => { e.preventDefault(); navTab(TABS[1]); }}>其他 session：{nRun} 個在跑、{rest.length - nRun} 個停著</a>}
         {top === 'sessions' && <SessionsScreen poll={list} rows={rows} host={host} now={now} open={open} />}
-        {top === 'todo' && <TodoScreen rows={all} scope={scope} host={host} />}
+        {top === 'todo' && <TodoScreen scope={scope} host={host} />}
         {top === 'review' && <>
           <DoneList poll={list} done={(m?.done ?? []).filter((d) => inScope(d, scope))} machines={m?.machines ?? []} />
           <a className="sd-link" href={'/?full=1' + hrefOf('review')}>到桌機 回顧 看總覽、花費、週報</a>

@@ -87,12 +87,12 @@ describe('Composer', () => {
     expect(box().value).toBe('');
   });
 
-  it('photos go up to /phone/upload with the nonce, 送出 waits for them, and each becomes a [圖片] line', async () => {
+  it('photos go up to /phone/upload, 送出 waits for them, and each becomes a [圖片] line', async () => {
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" nonce="n0" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
     pickFiles([png('a'), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
-    expect(FakeXhr.all[0].url).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=png&nonce=n0');
+    expect(FakeXhr.all[0].url).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=png');
     expect(FakeXhr.all[1].headers['content-type']).toBe('image/jpeg');
     act(() => FakeXhr.all[0].upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 }));
     expect(screen.getByRole('img', { name: '上傳中 50%' })).toBeTruthy();

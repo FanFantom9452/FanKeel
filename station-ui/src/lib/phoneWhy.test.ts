@@ -8,7 +8,7 @@ const STOP: [number, string][] = [
   [403, 'wrong nonce'], [0, 'network'], [418, 'something new'],
 ];
 const SAY: [number, string][] = [
-  [409, 'the message is empty'], [409, 'the phone has not attached this session'], [409, 'a message is already waiting for this turn to end'],
+  [409, 'the message is empty'], [409, 'a message is already waiting for this turn to end'],
   [404, 'no such session'], [413, 'a message is at most 4000 characters'], [0, ''],
 ];
 

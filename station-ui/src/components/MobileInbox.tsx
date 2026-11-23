@@ -18,8 +18,8 @@ export type Ask = { questions: PQuestion[]; plain: string[] };
 /** mobile.json tasks／stopped 的一列；ask 是 group A 加的（gate 為 true 時才有），was／seen 是 merge() 給關機那台的。 */
 export type MRow = { id: string; root: string; task: string; project: string; stage: string; route: string[]; gate: boolean; state: string; updated: number | null; away: MAway | null;
   machine?: string; ask?: Ask | null; was?: boolean; seen?: number | null };
-/** 範圍：null 是全部（design §1 預設 全部機器 · 全部專案）。 */
-export type Scope = { machine: string | null; project: string | null };
+/** 範圍：null 是全部（design §1 預設 全部機器 · 全部專案）；dir 是挑專案時那個專案的目錄，那個專案的 session 都走了，TODO 照樣讀它。 */
+export type Scope = { machine: string | null; project: string | null; dir?: string };
 export const ALL: Scope = { machine: null, project: null };
 export const inScope = (r: { machine?: string; project?: string }, s: Scope) => (s.machine === null || r.machine === s.machine) && (s.project === null || r.project === s.project);
 export const scopeLabel = (s: Scope) => (s.machine ?? '全部機器') + ' · ' + (s.project ?? '全部專案');
@@ -28,7 +28,8 @@ export const sessionHref = (id: string, machine?: string) => '#/s/' + encodeURIC
 export const peerOf = (x: { machine?: string }, host: string) => (x.machine && x.machine !== host ? x.machine : undefined);
 // No options means nothing to tap or swipe: /answer refuses an empty answer, so such a row opens the session page.
 const simpleOf = (r: MRow) => r.ask?.questions.length === 1 && !r.ask.questions[0].multiSelect && r.ask.questions[0].options.length > 0;
-const recOf = (q: PQuestion) => (q.options.find((o) => RECOMMENDED.test(o.label)) ?? q.options[0]).label;
+// Only a real (Recommended) option is swiped: falling back to option 1 would answer for the user with what no stage recommended.
+const recOf = (q: PQuestion) => q.options.find((o) => RECOMMENDED.test(o.label))?.label;
 // Two machines can each hold a session with the same id.
 const keyOf = (r: MRow) => (r.machine ?? '') + '\n' + r.id;
 // A session keeps its id from gate to gate, so an answer belongs to the ask, not the row.
@@ -82,7 +83,8 @@ export function MobileInbox({ rows, scope, host, open, toastIn = null }: { rows:
       const dx = t.clientX - s.x;
       if (-dx < Math.max(64, e.currentTarget.clientWidth * 0.35) || Math.abs(dx) < 2 * Math.abs(t.clientY - s.y)) return;
       const q = r.ask!.questions[0];
-      send(r, { [q.question]: recOf(q) });
+      const rec = recOf(q);
+      if (rec) send(r, { [q.question]: rec });
     },
   });
   const item = (r: MRow) => {
@@ -92,7 +94,7 @@ export function MobileInbox({ rows, scope, host, open, toastIn = null }: { rows:
     const one = !r.was && done === undefined && simpleOf(r);
     const go = (e: { preventDefault(): void }) => { e.preventDefault(); open(r.id, peer); };
     return (
-      <li key={keyOf(r)} className="m-row flex flex-col gap-2" data-sid={r.id} data-off={r.was || undefined} {...(one ? swipe(r) : {})}>
+      <li key={keyOf(r)} className="m-row flex flex-col gap-2" data-sid={r.id} data-off={r.was || undefined} {...(one && recOf(qs[0]) !== undefined ? swipe(r) : {})}>
         <a className="msx-row" href={sessionHref(r.id, peer)} data-action="open-session" onClick={go}>
           <span className="msx-st" data-state="gate"><CirclePause aria-hidden="true" /></span>
           <span className="msx-main">
@@ -112,6 +114,7 @@ export function MobileInbox({ rows, scope, host, open, toastIn = null }: { rows:
   const wait = rows.filter((r) => r.gate && inScope(r, scope));
   const on = wait.filter((r) => !r.was);
   const off = wait.filter((r) => r.was);
+  const swipes = on.some((r) => answered[askOf(r)] === undefined && simpleOf(r) && recOf(r.ask!.questions[0]));
   const scoped = scope.machine !== null || scope.project !== null;
   const toast = note && <div data-block="m-toast" className="m-problem" role="status"><p className="sd-p" dir="auto">{note.text}</p>{note.undo && <Button variant="outline" className="m-btn" data-action="undo" onClick={note.undo}>復原</Button>}</div>;
   return (
@@ -121,7 +124,7 @@ export function MobileInbox({ rows, scope, host, open, toastIn = null }: { rows:
         <p className="sd-p text-muted-foreground" dir="auto">{scoped ? '「' + scopeLabel(scope) + '」沒有在等你的。其他範圍可能還有，' : '沒有 session 在等你。有 session 停在 gate 或提問時，會排在這裡讓你直接選答案；'}跑著的照樣在 Sessions。</p>
       </> : <>
         <h2 id="mi-h" className="mg-count">{on.length ? on.length + ' 個在等你' : '在線的都處理完了'}</h2>
-        {on.length > 0 && <><p className="sd-p text-muted-foreground">點選項就送出；往左滑選「建議」那個。送出後 5 秒內可以復原。</p><ul className="m-rows">{on.map(item)}</ul></>}
+        {on.length > 0 && <><p className="sd-p text-muted-foreground">點選項就送出；{swipes && '往左滑選「建議」那個。'}送出後 5 秒內可以復原。</p><ul className="m-rows">{on.map(item)}</ul></>}
         {off.length > 0 && <section data-block="m-inbox-off" aria-labelledby="mi-off"><h2 id="mi-off" className="sd-h2">{'離線機器上在等的 ' + off.length + ' 個'}</h2><ul className="m-rows">{off.map(item)}</ul></section>}
       </>}
       {toastIn ? toast && createPortal(toast, toastIn) : toast}

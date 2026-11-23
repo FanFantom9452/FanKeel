@@ -27,7 +27,8 @@ vi.mock('@/components/MobileAsk', () => ({
     {p.questions[0].options.map((o) => <button key={o.label} type="button" onClick={() => p.onSend({ [p.questions[0].question]: o.label })}>{o.label}</button>)}</div>,
 }));
 // Group E's list; it reads /station/todos.json itself, so here it only shows what the shell handed it.
-vi.mock('@/components/MobileTodos', () => ({
+vi.mock('@/components/MobileTodos', async (real) => ({
+  ...(await real<typeof import('./MobileTodos')>()),
   MobileTodos: (p: { base?: string; root: string | null; machine?: string; empty: string }) => <div data-block="m-todo" data-root={String(p.root)} data-base={p.base ?? ''} data-machine={p.machine ?? ''}>{p.empty}</div>,
 }));
 
@@ -554,6 +555,40 @@ describe('Mobile — ☰ and 範圍 (design §1)', () => {
     const todos = document.querySelector('[data-block="m-todo"]')!;
     expect([todos.getAttribute('data-root'), todos.getAttribute('data-base'), todos.getAttribute('data-machine'), todos.textContent]).toEqual(['F:\\ymlab\\thesis', '', 'sh-pro6000', '「sh-pro6000 · thesis」沒有開著的 TODO。']);
     expect(screen.getByRole('button', { name: /^範圍/ }).textContent).toContain('sh-pro6000 · thesis');
+  });
+  it('TODO of a picked project whose session sets project reads root/<project>, not the registry root', async () => {
+    stub({ '/station/mobile.json': json(shell({ machines: MACHINES, tasks: [...shell().tasks, row('sub1', '子專案的', 'running', { machine: 'sh-pro6000', project: 'sub' })] })) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    fireEvent.click(within(scopeSheet()!).getByRole('button', { name: /^sub/ }));
+    await waitFor(() => expect(scopeSheet()).toBeNull());
+    fireEvent.click(tabs()[2]);
+    expect(document.querySelector('[data-block="m-todo"]')!.getAttribute('data-root')).toBe('F:\\ymlab\\fankeel\\sub');
+  });
+  it('TODO keeps a picked project once its last session is gone from the list: never every project under its label', async () => {
+    let data = shell({ machines: MACHINES });
+    stub({ '/station/mobile.json': () => new Response(JSON.stringify(data), { status: 200 }) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    fireEvent.click(within(scopeSheet()!).getByRole('button', { name: /^thesis/ }));
+    await waitFor(() => expect(scopeSheet()).toBeNull());
+    data = shell({ machines: MACHINES, tasks: shell().tasks.filter((r) => r.project !== 'thesis') });
+    await hash('#/s/x');
+    await hash('#/sessions');
+    await screen.findByText('沒有開著的 session。');
+    await hash('#/todo');
+    const todos = document.querySelector('[data-block="m-todo"]')!;
+    expect([todos.getAttribute('data-root'), todos.getAttribute('data-machine'), todos.textContent]).toEqual(['F:\\ymlab\\thesis', 'sh-pro6000', '「sh-pro6000 · thesis」沒有開著的 TODO。']);
+  });
+  it('從手機答 writes a project whose session sets project into root/<project>, where hooks/gate.js reads gate.station', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell({ machines: MACHINES, tasks: [...shell().tasks, row('sub1', '子專案的', 'running', { machine: 'sh-pro6000', project: 'sub' })] })), '/profile': text('ok', 200) });
+    window.location.hash = '#/set/answer';
+    mount();
+    fireEvent.click(within(await screen.findByRole('group', { name: 'sub 從手機答' })).getByRole('button', { name: '2 分' }));
+    await screen.findByText('已開：gate 先等手機 120 秒');
+    expect(new URLSearchParams(hits.find((h) => h.url === '/profile')!.init!.body as string).get('project')).toBe('F:\\ymlab\\fankeel\\sub');
   });
   it('從手機答 writes gate.station for a project on this computer through POST /profile', async () => {
     const hits = stub({ '/station/mobile.json': json(shell({ machines: MACHINES })), '/profile': text('ok', 200) });

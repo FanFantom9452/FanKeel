@@ -33,12 +33,11 @@ export async function shrink(file: Blob, win: Window = window): Promise<Blob> {
 }
 
 // base: another computer's session goes through /station/peer/<machine> (lib/peers.js FORWARD passes /phone/upload on).
-export type Target = { root: string; id: string; nonce?: string; base?: string };
+export type Target = { root: string; id: string; base?: string };
 
 export function uploadUrl(to: Target, type: string): string {
   const ext = (String(type || '').split('/')[1] || 'png').replace(/[^a-z0-9]/g, '') || 'png';
   const q = new URLSearchParams({ root: to.root, id: to.id, ext });
-  if (to.nonce) q.set('nonce', to.nonce);
   return (to.base ?? '') + '/phone/upload?' + q.toString().replace(/\+/g, '%20');
 }
 

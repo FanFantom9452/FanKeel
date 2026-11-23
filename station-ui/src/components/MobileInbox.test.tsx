@@ -131,6 +131,14 @@ describe('MobileInbox', () => {
     await wait5();
     expect(hits[0].body.get('answers')).toBe(JSON.stringify({ [Q]: 'Go (Recommended)' }));
   });
+  it('a one-tap row with no (Recommended) option does not answer on a swipe, and the hint names no swipe', async () => {
+    draw([row('a', { ask: { plain: [], questions: [{ question: Q, options: [{ label: 'Stay' }, { label: 'Go' }] }] } })]);
+    const li = document.querySelector('[data-sid="a"]')!;
+    fireEvent.touchStart(li, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(li, { changedTouches: [{ clientX: 100, clientY: 110 }] });
+    await wait5();
+    expect([hits.length, screen.queryByText(/往左滑/), screen.getByText(/點選項就送出/).textContent]).toEqual([0, null, '點選項就送出；送出後 5 秒內可以復原。']);
+  });
   it('scope hides the rows outside it; nothing left says 都處理完了 and names the scope', () => {
     expect([inScope(row('a'), { machine: 'pc', project: null }), inScope(row('a'), { machine: null, project: 'thesis' })]).toEqual([true, false]);
     expect([scopeLabel(ALL), scopeLabel({ machine: 'pc', project: 'fankeel' })]).toEqual(['全部機器 · 全部專案', 'pc · fankeel']);
