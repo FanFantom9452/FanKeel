@@ -83,11 +83,27 @@ export async function loadTodos(base: string, root: string | null, task?: string
   return { rows: sortRows(rows.flat()), missed: why.length, ...(why.length ? { why } : {}) };
 }
 
+// scripts/station.js（todos.json、peer 路由、配對閘）與 lib/peers.js forward 回的理由各換成一句中文；認不出的只講誰回了哪個狀態碼，英文原句不上手機。
 // 經 peer 讀時，那台電腦睡著是這台 station 回的 502（lib/peers.js:197），不會是 status 0；status 0 是這台 station 自己沒回。
-const missWord = (m: Miss) => (m.name ? m.name + ' ' : '') + (
-  m.peer && m.status === 502 && m.why.startsWith('cannot reach ') ? '連不到 ' + m.peer + '，那台電腦睡著了，或它的 station 關了'
-  : m.peer && m.status === 0 ? '讀不到：這台 station 沒回應，還沒問到 ' + m.peer
-  : m.status === 0 ? '那台電腦沒回應' : '讀不到（' + m.why + '）');
+const CAUSE: [RegExp, (who: string, m: Miss) => string][] = [
+  [/^cannot reach /, (who) => '連不到 ' + who + '，那台電腦睡著了，或它的 station 關了'],
+  [/ refused this station's token/, (who) => who + ' 不認這台 station 的配對了，到測站重新配對'],
+  [/^only a paired phone reads another computer/, (who) => '只有配對過的手機能經這台讀 ' + who],
+  [/^no paired computer named /, (who) => '這台 station 沒和 ' + who + ' 配對'],
+  [/^no such project on this station/, (who, m) => (m.peer ? who : '這台 station') + ' 沒有登記這個專案'],
+  [/^cannot read the TODO entries/, () => '讀不到（TODO 檔讀不出來）'],
+  [/^pair this phone first/, () => '這支手機還沒配對'],
+];
+const missWord = (m: Miss) => {
+  const who = m.peer || '那台電腦';
+  const cause = CAUSE.find(([re]) => re.test(m.why));
+  return (m.name ? m.name + ' ' : '') + (
+    m.peer && m.status === 0 ? '讀不到：這台 station 沒回應，還沒問到 ' + m.peer
+    : m.status === 0 ? '那台電腦沒回應'
+    : m.why === NOT_TODOS || m.why === NOT_MOBILE ? '讀不到（' + m.why + '）'
+    : cause ? cause[1](who, m)
+    : '讀不到（' + (m.peer || '這台 station') + ' 回 ' + m.status + '）');
+};
 
 export function MobileTodos(p: Props) {
   const base = p.base || '';

@@ -122,6 +122,8 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 [data-block="m-scope"] [data-action="open-scope"] b { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 /* 範圍 sheet 與 ☰（prototype m-scope-sheet、m-drawer）：一列 48px，左字右邊小字；分組標題是灰色小字。列與列之間 8px，兩個點擊目標不貼著。 */
 :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows { gap: 8px; }
+/* 分組之間也是 8px：☰ 的「設定」一段後面直接接「關於」那組，沒有標題隔開。 */
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-sheet-body > * + .m-rows { margin-block-start: 8px; }
 :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) h3.sd-h2 { margin-block: 16px 4px; padding-inline: 8px; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
 :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; flex: 1; min-block-size: 48px; padding-block: 4px; padding-inline: 8px; font-size: 14px; line-height: 1.4; }
 /* 右邊小字會換行而不切：範圍列的「全部機器 · 全部專案」、機器列的「最後看到 hh:mm · N 個 session」都是要看完的字。 */
@@ -147,7 +149,6 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 
 /* session 頁與看檔（D 組的 MobileSession、MobileFiles 沒有 CSS 檔；prototype m-session）。頂列 ← 任務名 •••，五個分頁，內容在中間自己捲，回覆框釘在底部拇指區。 */
 :is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) { inline-size: 100%; max-inline-size: 412px; margin-inline: auto; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
-:is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 [data-block="m-session-head"] { gap: 4px; min-block-size: 60px; padding-inline: 4px; }
 [data-block="m-session-head"] h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 [data-block="m-panes-nav"] { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 8px; padding: 4px 8px 0; overflow: visible; }
@@ -156,7 +157,8 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 [data-block="m-panes-nav"] [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset-block-end: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
 [data-block="m-panes-nav"] [role="tab"] > span { padding-inline: 4px; border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 12px; line-height: 1.5; }
 [data-block="m-panes-nav"] [role="tab"] > span[data-hot] { background: var(--primary); color: var(--primary-foreground); }
-[data-block="m-panes"] { touch-action: pan-y; }
+/* 對話分頁的 ol 是可聚焦的捲動區，緊貼分頁底線時和五個 44px 分頁只隔 1px。 */
+[data-block="m-panes"] { padding-block-start: 8px; touch-action: pan-y; }
 [data-block="m-panes"] > [role="tabpanel"] { overscroll-behavior: contain; }
 [data-block="m-chat"] { gap: 8px; padding: 16px; overscroll-behavior: contain; margin: 0; list-style: none; }
 [data-block="m-chat"] > :first-child { margin-block-start: auto; }

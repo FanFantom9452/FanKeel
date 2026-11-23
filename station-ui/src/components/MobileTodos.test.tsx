@@ -179,17 +179,37 @@ describe('MobileTodos', () => {
       [peer]: json({ todos: [T('lab-1', 'ready')] }),
     });
     render(<MobileTodos root={null} empty="沒有" />);
-    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：fankeel 讀不到（cannot read the TODO entries: ENOENT）。');
+    expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 沒讀到：fankeel 讀不到（TODO 檔讀不出來）。');
     expect(ids()).toEqual(['lab-1']);
   });
 
   it('one project: the error names the cause, 讀不到 for an error reply and 沒回應 only for no reply', async () => {
     stub({ [ONE]: () => new Response('cannot read the TODO entries: EACCES', { status: 500 }) });
     const { unmount } = render(<MobileTodos root={ROOT} empty="沒有" />);
-    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：讀不到（cannot read the TODO entries: EACCES）。');
+    expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：讀不到（TODO 檔讀不出來）。');
     unmount();
     stub({ [ONE]: () => { throw new TypeError('Failed to fetch'); } });
     render(<MobileTodos root={ROOT} empty="沒有" />);
     expect((await shown('m-todo-error')).querySelector('p')!.textContent).toBe('看不到 TODO：那台電腦沒回應。');
+  });
+
+  it('each refusal scripts/station.js and lib/peers.js send is worded in Chinese by cause; one it does not know shows who answered and the code, never the English line', async () => {
+    const cases: [string, number, string, string][] = [
+      ['/station/peer/lab', 403, 'only a paired phone reads another computer through this station', '只有配對過的手機能經這台讀 lab'],
+      ['/station/peer/lab', 502, 'lab refused this station\'s token: pair it again from the 測站 sheet', 'lab 不認這台 station 的配對了，到測站重新配對'],
+      ['/station/peer/lab', 404, 'no paired computer named lab', '這台 station 沒和 lab 配對'],
+      ['/station/peer/lab', 404, 'no such project on this station', 'lab 沒有登記這個專案'],
+      ['', 404, 'no such project on this station', '這台 station 沒有登記這個專案'],
+      ['', 401, 'pair this phone first: scan the QR on the station\'s 手機遠端 card', '這支手機還沒配對'],
+      ['/station/peer/lab', 404, 'not found', '讀不到（lab 回 404）'],
+      ['', 421, 'this station answers on 127.0.0.1 only', '讀不到（這台 station 回 421）'],
+    ];
+    for (const [base, status, why, said] of cases) {
+      stub({ [base + ONE]: () => new Response(why + '\n', { status }) });
+      const r = render(<MobileTodos base={base} root={ROOT} empty="沒有" />);
+      const p = (await shown('m-todo-error')).querySelector('p')!.textContent;
+      expect(p, why).toBe('看不到 TODO：' + said + '。');
+      r.unmount();
+    }
   });
 });

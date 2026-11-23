@@ -105,6 +105,14 @@ describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m
   it('adjacent 44px targets sit 8px apart in the CSS itself, as these rules beat the Tailwind gap on the same element', () => {
     for (const sel of [':is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows', '[data-block="m-answer-set"] [role="group"]', '[data-block="m-skill-quick"]']) expect(decl(BASE, sel), sel).toMatch(/(?<![-\w])gap:\s*8px/);
     for (const sel of ['.m-tabs', '[data-block="m-panes-nav"]']) expect(decl(BASE, sel), sel).toMatch(/column-gap:\s*8px/);
+    // 對話分頁的 ol 是可聚焦的捲動區（tabindex 0），貼在五個分頁下面只隔 1px 的底線
+    expect(decl(BASE, '[data-block="m-panes"]')).toMatch(/padding-block-start:\s*8px/);
+    // ☰ 的「設定」一段後面接「關於」那一組：兩個 ul 之間沒有 gap，最後一列和下一組第一列貼著
+    expect(decl(BASE, ':is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-sheet-body > * + .m-rows')).toMatch(/margin-block-start:\s*8px/);
+  });
+  it('one shared focus ring for everything in the phone page and its sheets, no per-block copy', () => {
+    expect(SELECTORS.filter((s) => s.includes(':focus-visible'))).toEqual([':is(.m-phone, .m-sheet) :focus-visible']);
+    expect(decl(BASE, ':is(.m-phone, .m-sheet) :focus-visible')).toMatch(/outline:\s*2px solid var\(--ring\)/);
   });
 });
 
