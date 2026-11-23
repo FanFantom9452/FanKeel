@@ -259,3 +259,65 @@ test('upstream.js with no subcommand prints its usage and exits 1', () => {
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^usage: upstream\.js sources/);
 });
+
+test('upstream.js with an unknown flag exits 1 with fankeel upstream: and the usage', () => {
+  const r = run(['sources', '--bogus']);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^fankeel upstream: /);
+  assert.match(r.stdout, /usage: upstream\.js sources/);
+});
+
+test('upstream.js brief names a missing upstream or product file, and negations and tally exit 1 on a missing file', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.writeFileSync(path.join(root, 'p.md'), 'x\n');
+  fs.writeFileSync(path.join(root, 'u.md'), '不要甲\n');
+  const miss = run(['brief', '--upstream', 'nope.md', '--product', 'p.md', '--out', 'b.md', '--root', root]);
+  assert.equal(miss.status, 1);
+  assert.equal(miss.stdout.trim(), 'fankeel upstream: nope.md not found');
+  assert.ok(!fs.existsSync(path.join(root, 'b.md')));
+  const noProduct = run(['brief', '--upstream', 'u.md', '--product', 'gone.md', '--out', 'b.md', '--root', root]);
+  assert.equal(noProduct.status, 1);
+  assert.equal(noProduct.stdout.trim(), 'fankeel upstream: gone.md not found');
+  const n1 = run(['negations', '--upstream', 'nope.md', '--product', 'p.md', '--root', root]);
+  assert.equal(n1.status, 1);
+  assert.match(n1.stdout, /^fankeel upstream: .*nope\.md/);
+  const n2 = run(['negations', '--upstream', 'u.md', '--product', 'gone.md', '--root', root]);
+  assert.equal(n2.status, 1);
+  assert.match(n2.stdout, /^fankeel upstream: .*gone\.md/);
+  const t1 = run(['tally', 'nope-reply.md', '--upstream', 'u.md', '--root', root]);
+  assert.equal(t1.status, 1);
+  assert.match(t1.stdout, /^fankeel upstream: .*nope-reply\.md/);
+  fs.writeFileSync(path.join(root, 'r.md'), 'clean\n');
+  const t2 = run(['tally', 'r.md', '--upstream', 'nope.md', '--root', root]);
+  assert.equal(t2.status, 1);
+  assert.match(t2.stdout, /^fankeel upstream: .*nope\.md/);
+});
+
+test('upstream.js prints the usage and exits 1 when a required argument is missing', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.writeFileSync(path.join(root, 'u.md'), '不要甲\n');
+  fs.writeFileSync(path.join(root, 'p.md'), 'x\n');
+  fs.writeFileSync(path.join(root, 'r.md'), 'clean\n');
+  const cases = {
+    'sources without --todo or --session': ['sources'],
+    'negations without --product': ['negations', '--upstream', 'u.md'],
+    'negations without --upstream': ['negations', '--product', 'p.md'],
+    'brief without --out': ['brief', '--upstream', 'u.md', '--product', 'p.md'],
+    'tally without a reply file': ['tally', '--upstream', 'u.md'],
+    'tally without --upstream': ['tally', 'r.md'],
+  };
+  for (const [name, args] of Object.entries(cases)) {
+    const r = run([...args, '--root', root]);
+    assert.equal(r.status, 1, name + ': ' + r.stdout + r.stderr);
+    assert.match(r.stdout, /^usage: upstream\.js sources/, name);
+  }
+});
+
+test('upstream.js tally exits 0 with an all-zero count for a reply that cites nothing', () => {
+  const root = tmp('fankeel-upstream-');
+  fs.writeFileSync(path.join(root, 'u.md'), 'a\n');
+  fs.writeFileSync(path.join(root, 'r.md'), 'all carried\n');
+  const r = run(['tally', 'r.md', '--upstream', 'u.md', '--root', root]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim(), 'cold read: 0 MISSING, 0 CHANGED, 0 bad cite');
+});
