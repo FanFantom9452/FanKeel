@@ -96,9 +96,22 @@ test('brief: names only the paths and the three reply forms', () => {
   const draft = 'tests/fixtures/upstream/ask-4-draft.md';
   const text = upstream.brief([J108, J107], draft);
   for (const p of [J108, J107, draft]) assert.ok(text.includes(p), p);
-  for (const form of ['MISSING: <上游 path:行> — ', 'CHANGED: <上游 path:行> → <產出 path:行> — ', '`clean`']) {
+  for (const form of ['MISSING: <上游 path:行> — ', 'CHANGED: <上游 path:行> → <產出 path:行> — ', 'OK: <上游 path:行> — <產出 path:行>']) {
     assert.ok(text.includes(form), form);
   }
+});
+
+test('brief: demands one line per upstream rule, names the small details, and has no clean escape', () => {
+  const text = upstream.brief([J108, J107], 'p.md');
+  assert.ok(!text.includes('clean'));
+  assert.match(text, /每一條上游都要回一行/);
+  for (const w of ['標籤', '數字', '不要', '預設值', '範圍']) assert.ok(text.includes(w), w);
+});
+
+test('tally: OK lines are not counted as MISSING, CHANGED or bad cites', () => {
+  const up = [{ file: 'docs/j.md', text: ['a', 'b', ''].join('\n') }];
+  const reply = ['OK: docs/j.md:1 — out.md:3', 'OK: docs/j.md:99 — out.md:4', 'MISSING: docs/j.md:2 — b', ''].join('\n');
+  assert.deepEqual(upstream.tally(reply, up), { missing: 1, changed: 0, badCite: [] });
 });
 
 const tmp = require('./tmp.js');

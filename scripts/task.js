@@ -1088,7 +1088,7 @@ function upstreamRefusal(root, data, next) {
     if (!ids.length) return null;
     const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
     const up = require('../lib/upstream.js').sources(projectRoot, ids);
-    if (!up.judgements.length) return null;
+    if (!up.judgements.length && !up.words.length) return null;
     const report = handoffPath(root, data, data.stage);
     if (!report) return null;
     const base = baseFor(root, data);
@@ -1109,7 +1109,21 @@ function upstreamRefusal(root, data, next) {
         if (!line || !COLD_READ.test(line) || !reply) gaps.push('no upstream: line');
         else {
             const at = path.isAbsolute(reply) ? [reply] : [base, projectRoot, root].map((r) => path.resolve(r, reply));
-            if (!at.some((f) => fs.existsSync(f))) gaps.push('upstream: reply ' + reply + ' not found');
+            const file = at.find((f) => fs.existsSync(f));
+            if (!file) gaps.push('upstream: reply ' + reply + ' not found');
+            else {
+                const replyText = fs.readFileSync(file, 'utf8');
+                const own = (rel) => fs.readFileSync(path.join(projectRoot, rel), 'utf8');
+                const ups = up.judgements.map((j) => ({ file: j.file, text: own(j.file) }))
+                    .concat(up.words.map((w) => ({ file: w.file, text: own(w.file), from: w.from, to: w.to })));
+                const t = require('../lib/upstream.js').tally(replyText, ups);
+                const said = /cold read: (\d+) MISSING, (\d+) CHANGED/.exec(line);
+                if (!t.missing && !t.changed && !/^\s*clean\s*$/m.test(replyText) && !/^\s*(?:[-*]\s+)?OK:/m.test(replyText)) gaps.push('upstream: reply ' + reply + ' has no verdict (OK:, MISSING: or CHANGED: lines)');
+                if (Number(said[1]) !== t.missing || Number(said[2]) !== t.changed) {
+                    gaps.push('upstream: line says ' + said[1] + ' MISSING, ' + said[2] + ' CHANGED; the reply has ' + t.missing + ' MISSING, ' + t.changed + ' CHANGED');
+                }
+                if (t.badCite.length) gaps.push('upstream: reply cites ' + t.badCite.length + ' line(s) that are not in the upstream: ' + t.badCite[0].trim());
+            }
         }
     } else if (!UPSTREAM_TABLE.test(text)) {
         gaps.push('no upstream table');

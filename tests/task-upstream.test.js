@@ -122,12 +122,67 @@ test('verify is not left without the upstream table, and leaves with it', () => 
     assert.match(task(dir, ['stage', 'audit']), /^fankeel — verify to audit/m);
 });
 
-test('a TODO that cites no judgement holds no stage', () => {
+test('a TODO with neither a judgement nor words holds no stage', () => {
     const dir = project('survey,design,plan', false);
+    fs.writeFileSync(path.join(dir, TODO_FILE), '---\nlabel: demo\ntitle: 示範｜無上游\nstate: ready\n---\n\n完成條件：示範。\n');
     report(dir, 'survey', '# Survey\n\nnothing to read.\n');
     task(dir, ['stage', 'design']);
     report(dir, 'design', '# Design\n\nno line here.\n');
     assert.match(task(dir, ['stage', 'plan']), /^fankeel — design to plan/m);
+});
+
+function designWith(reply, line) {
+    const dir = atDesign();
+    fs.mkdirSync(path.join(dir, 'scratch'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'scratch', 'reply-1.md'), reply);
+    report(dir, 'design', '# Design\n\n' + line + '\n');
+    return dir;
+}
+const LINE = (m, c) => 'upstream: cold read: ' + m + ' MISSING, ' + c + ' CHANGED — scratch/reply-1.md';
+
+test('design is not left on a cold read: 0 MISSING, 0 CHANGED line over an empty reply file', () => {
+    const dir = designWith('', LINE(0, 0));
+    refused(dir, ['stage', 'plan'], /^fankeel — design not left: upstream: reply scratch\/reply-1\.md has no verdict/m);
+    assert.equal(registry.readSession(dir, A).stage, 'design');
+});
+
+test('design leaves on a reply of OK lines only, 0 MISSING, 0 CHANGED', () => {
+    const dir = designWith('- OK: ' + JUDGEMENT + ':3 — design.md:5\nOK: ' + JUDGEMENT + ':4 — design.md:9\n', LINE(0, 0));
+    assert.match(task(dir, ['stage', 'plan']), /^fankeel — design to plan/m);
+    assert.equal(registry.readSession(dir, A).stage, 'plan');
+});
+
+test('design is not left when the upstream: line counts differ from the reply MISSING/CHANGED lines', () => {
+    const dir = designWith('MISSING: ' + JUDGEMENT + ':3 「不採用」\n', LINE(0, 0));
+    refused(dir, ['stage', 'plan'], /^fankeel — design not left: upstream: line says 0 MISSING, 0 CHANGED; the reply has 1 MISSING, 0 CHANGED$/m);
+});
+
+test('design is not left when the reply cites a line that is not in the upstream', () => {
+    const dir = designWith('MISSING: ' + JUDGEMENT + ':99 「不採用」\n', LINE(1, 0));
+    refused(dir, ['stage', 'plan'], /^fankeel — design not left: upstream: reply cites 1 line\(s\) that are not in the upstream/m);
+});
+
+test('design leaves on a reply whose lines, cites and counts agree, MISSING left in', () => {
+    const dir = designWith('MISSING: ' + JUDGEMENT + ':3 「不採用」 — kept out on purpose\n', LINE(1, 0));
+    assert.match(task(dir, ['stage', 'plan']), /^fankeel — design to plan/m);
+});
+
+test('a TODO with words and no judgement still holds verify and design', () => {
+    const v = project('verify,audit', false);
+    report(v, 'verify', '# Verify\n\nall green.\n');
+    refused(v, ['stage', 'audit'], /^fankeel — verify not left: no upstream table$/m);
+    report(v, 'verify', '# Verify\n\n| 上游 path:行 | 證據 |\n|---|---|\n| ' + TODO_FILE + ':8 | tests/x.test.js:10 |\n');
+    assert.match(task(v, ['stage', 'audit']), /^fankeel — verify to audit/m);
+
+    const d = project('survey,design,plan', false);
+    report(d, 'survey', '# Survey\n\nnothing to read.\n');
+    task(d, ['stage', 'design']);
+    report(d, 'design', '# Design\n\nno line here.\n');
+    refused(d, ['stage', 'plan'], /^fankeel — design not left: no upstream: line$/m);
+    fs.mkdirSync(path.join(d, 'scratch'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'scratch', 'reply-1.md'), 'clean\n');
+    report(d, 'design', '# Design\n\n' + LINE(0, 0) + '\n');
+    assert.match(task(d, ['stage', 'plan']), /^fankeel — design to plan/m);
 });
 
 test('going back from design is not held by a missing upstream: line', () => {
