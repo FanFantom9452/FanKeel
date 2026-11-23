@@ -6,6 +6,7 @@
 //   node todo.js list    [--root <dir>]
 //   node todo.js new     --label <w> --title <t> --description <d> --state <s> --body <text>
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
+//                        [--from <judgement>]...  each judgement's 不要／不採用 lines must be named or cited
 //   node todo.js done    <id> --sha <sha> [--session <id>] [--disposition done] [--at YYYY-MM-DD]
 //   node todo.js amend   <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]
 //   node todo.js migrate [--root <dir>]
@@ -55,8 +56,17 @@ function barePaths(root, value) {
     return out;
 }
 
+// handoff-upstream §4: a judgement the entry is opened from, as negations
+// (lib/upstream.js) takes it — the path relative to root in posix, the text,
+// and the number of its H1 `# <n> — …` (null when it has none).
+function judgementOf(root, abs) {
+    const text = fs.readFileSync(abs, 'utf8');
+    const m = /^#\s+(\d+)\s+—/m.exec(text);
+    return { file: path.relative(root, abs).split(path.sep).join('/'), text, number: m ? Number(m[1]) : null };
+}
+
 const USAGE = [
-    'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id]',
+    'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id --from <judgement>...]',
     '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]',
 ].join('\n');
@@ -68,6 +78,7 @@ function main(argv, now) {
     const at = now === undefined ? Date.now() : now;
     const options = {};
     for (const f of FLAGS) options[f] = { type: 'string' };
+    options.from = { type: 'string', multiple: true };
     const { values, positionals } = parseArgs({ args: argv, strict: false, allowPositionals: true, options });
     const str = (k) => (typeof values[k] === 'string' ? values[k] : '');
     const root = resolveRoot(str('root') || undefined);
@@ -110,6 +121,17 @@ function main(argv, now) {
                         + ' or put it in --link or --body.', ok: false };
                 }
             }
+            // handoff-upstream §4: read every --from before writing, so a
+            // judgement that is not there refuses with nothing on disk.
+            const froms = [].concat(values.from || []).filter((f) => typeof f === 'string' && f);
+            const upstream = [];
+            for (const f of froms) {
+                const abs = path.resolve(root, f);
+                if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+                    return { text: 'fankeel todo: --from ' + f + ' not found — the judgement this entry is opened from', ok: false };
+                }
+                upstream.push(judgementOf(root, abs));
+            }
             const made = todo.add(root, {
                 id: str('id'), label: str('label'), title: str('title'), description: str('description'), state,
                 link: str('link'), group: str('group'), timing: str('timing'), body,
@@ -125,6 +147,18 @@ function main(argv, now) {
                 fs.unlinkSync(made.path);
                 return { text: ['fankeel todo: not filed — the entry names what the tree does not have:']
                     .concat(found.map((f) => '  ' + f.tag + ': ' + f.what)).join('\n'), ok: false };
+            }
+            // handoff-upstream §4: what the judgement forbids has to reach the
+            // entry, by its keyword or by a cite of its line; one that does not
+            // is refused the way checkFile refuses, file removed.
+            if (upstream.length) {
+                const { negations } = require('../lib/upstream.js');
+                const missed = negations(upstream, fs.readFileSync(made.path, 'utf8'));
+                if (missed.length) {
+                    fs.unlinkSync(made.path);
+                    return { text: ['fankeel todo: not filed — the entry leaves out what the judgement forbids:']
+                        .concat(missed.map((m) => 'MISSING: ' + m.file + ':' + m.line + ' 「' + m.keyword + '」')).join('\n'), ok: false };
+                }
             }
             return { text: 'fankeel todo: ' + made.file, ok: true };
         }
