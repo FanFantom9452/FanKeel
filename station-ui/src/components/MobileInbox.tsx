@@ -1,7 +1,7 @@
 // station-ui/src/components/MobileInbox.tsx — /m 的「等你」收件匣（.fankeel/build/2026-11-22-mobile-station/prototype.html inboxHTML）：
 // 在等你的 session 一列一個；只有一題的單選直接在列上答（MobileAsk compact），送出前扣 HOLD_MS 可以復原，往左滑選建議那個；
 // 幾題一起或可複選點進 session 頁答；離線機器的列（lib/mobile.js merge() 標 was）只說何時看到過、不給按鈕。
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TouchEvent } from 'react';
 import { CirclePause, Clock } from 'lucide-react';
 import { MobileAsk } from '@/components/MobileAsk';
@@ -27,9 +27,11 @@ export const sessionHref = (id: string, machine?: string) => '#/s/' + encodeURIC
 export const peerOf = (x: { machine?: string }, host: string) => (x.machine && x.machine !== host ? x.machine : undefined);
 // No options means nothing to tap or swipe: /answer refuses an empty answer, so such a row opens the session page.
 const simpleOf = (r: MRow) => r.ask?.questions.length === 1 && !r.ask.questions[0].multiSelect && r.ask.questions[0].options.length > 0;
-const recOf = (q: PQuestion) => (q.options.find((o) => RECOMMENDED.test(o.label)) ?? q.options[0])?.label ?? '';
+const recOf = (q: PQuestion) => (q.options.find((o) => RECOMMENDED.test(o.label)) ?? q.options[0]).label;
 // Two machines can each hold a session with the same id.
 const keyOf = (r: MRow) => (r.machine ?? '') + '\n' + r.id;
+// A session keeps its id from gate to gate, so an answer belongs to the ask, not the row.
+const askOf = (r: MRow) => keyOf(r) + '\n' + (r.ask?.questions ?? []).map((q) => q.question).join('\n');
 // lib/answer.js hold() calls these unbound.
 const TIMERS = { setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms), clearTimeout: (t: number) => window.clearTimeout(t) };
 type Note = { text: string; undo?: () => void };
@@ -38,21 +40,34 @@ export function MobileInbox({ rows, scope, host, open }: { rows: MRow[]; scope: 
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const holds = useRef(new Set<{ cancel(): boolean }>());
+  // The shell can unmount the inbox mid-hold; an answer the person can no longer see or undo is never sent.
+  useEffect(() => { const h = holds.current; return () => h.forEach((x) => x.cancel()); }, []);
+  // A gate left and met again can ask the same question: forget answers whose ask no longer waits.
+  useEffect(() => {
+    const waiting = new Set(rows.filter((r) => r.gate).map(askOf));
+    setAnswered((a) => (Object.keys(a).every((k) => waiting.has(k)) ? a : Object.fromEntries(Object.entries(a).filter(([k]) => waiting.has(k)))));
+  }, [rows]);
   const unmark = (k: string) => setAnswered(({ [k]: _gone, ...rest }) => rest);
   const send = (r: MRow, answers: Record<string, string>) => {
     const short = Object.values(answers).map(bareLabel).join(', ');
     const peer = peerOf(r, host);
     const base = peer ? '/station/peer/' + encodeURIComponent(peer) : '';
-    const k = keyOf(r);
+    const k = askOf(r);
     setAnswered((a) => ({ ...a, [k]: short }));
+    // A later row's held toast stays up when this one goes out.
+    const mine = (next: Note) => setNote((n) => (n === held ? next : n));
     const h = hold(async () => {
+      holds.current.delete(h);
       const got = await postForm(base + '/answer', { root: r.root, id: r.id, answers: JSON.stringify(answers) });
-      if (got.ok) return setNote({ text: '已送出「' + r.task + '」：' + short });
+      if (got.ok) return mine({ text: '已送出「' + r.task + '」：' + short });
       const why = refusalOf(got.status, got.why);
       unmark(k);
-      setNote({ text: why.why + '；' + why.next });
+      mine({ text: why.why + '；' + why.next });
     }, HOLD_MS, TIMERS);
-    setNote({ text: '已回答「' + r.task + '」：' + short, undo: () => { if (h.cancel()) { unmark(k); setNote(null); } } });
+    holds.current.add(h);
+    const held: Note = { text: '已回答「' + r.task + '」：' + short, undo: () => { if (h.cancel()) { holds.current.delete(h); unmark(k); setNote(null); } } };
+    setNote(held);
   };
   // 往左滑過列寬的 35%（至少 64px），且橫向至少是直向兩倍，送建議那個（prototype wireInboxRow）。
   const swipe = (r: MRow) => ({
@@ -71,7 +86,7 @@ export function MobileInbox({ rows, scope, host, open }: { rows: MRow[]; scope: 
   const item = (r: MRow) => {
     const peer = peerOf(r, host);
     const qs = r.ask?.questions ?? [];
-    const done = answered[keyOf(r)];
+    const done = answered[askOf(r)];
     const one = !r.was && done === undefined && simpleOf(r);
     const go = (e: { preventDefault(): void }) => { e.preventDefault(); open(r.id, peer); };
     return (

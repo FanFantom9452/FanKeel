@@ -69,6 +69,45 @@ describe('MobileInbox', () => {
     await wait5();
     expect(hits.map((h) => h.url)).toEqual(['/station/peer/lab/answer']);
   });
+  it("the same session at its next gate shows that gate's options, not the last answer", async () => {
+    const draw2 = (rows: MRow[]) => <MobileInbox rows={rows} scope={ALL} host="pc" open={vi.fn()} />;
+    const { rerender } = render(draw2([row('a')]));
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in Build' }));
+    await wait5();
+    rerender(draw2([row('a', { stage: 'verify', ask: { plain: [], questions: [{ question: 'Verify -> Land | fankeel : 收工？', options: [{ label: 'Land (Recommended)' }] }] } })]));
+    expect(screen.getByRole('button', { name: 'Land (Recommended)' })).toBeTruthy();
+  });
+  it('a session that left its gate and comes back to the same question shows the options again', async () => {
+    const draw2 = (rows: MRow[]) => <MobileInbox rows={rows} scope={ALL} host="pc" open={vi.fn()} />;
+    const { rerender } = render(draw2([row('a')]));
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in Build' }));
+    await wait5();
+    rerender(draw2([row('a', { gate: false, ask: null, state: 'running' })]));
+    rerender(draw2([row('a')]));
+    expect(screen.getByRole('button', { name: 'Stay in Build' })).toBeTruthy();
+  });
+  it("an earlier answer going out keeps a later row's held toast and its 復原", async () => {
+    draw([row('a'), row('b')]);
+    const tap = (id: string) => fireEvent.click(within(document.querySelector('[data-sid="' + id + '"]') as HTMLElement).getByRole('button', { name: 'Stay in Build' }));
+    tap('a');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    tap('b');
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(hits.map((h) => h.body.get('id'))).toEqual(['a']);
+    expect(screen.getByRole('status').textContent).toContain('已回答「任務 b」');
+    fireEvent.click(screen.getByRole('button', { name: '復原' }));
+    await wait5();
+    expect(hits).toHaveLength(1);
+  });
+  it('leaving the inbox while an answer is held sends nothing, and coming back shows the options', async () => {
+    const { unmount } = render(<MobileInbox rows={[row('a')]} scope={ALL} host="pc" open={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in Build' }));
+    unmount();
+    await wait5();
+    expect(hits).toHaveLength(0);
+    draw([row('a')]);
+    expect(screen.getByRole('button', { name: 'Stay in Build' })).toBeTruthy();
+  });
   it("an off machine's row says so under its own heading, with no answer buttons", () => {
     draw([row('a'), row('c', { machine: 'laptop', was: true, seen: 0 })]);
     const off = document.querySelector('[data-block="m-inbox-off"]') as HTMLElement;
