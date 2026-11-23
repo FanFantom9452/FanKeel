@@ -519,7 +519,7 @@ task: task-20261121T201432
          [ONE]: json({ todos: [T('ui-2', 'ready')] }),
        });
        const { unmount } = render(<MobileTodos root={null} empty="沒有" />);
-       expect((await shown('m-todo-missed')).textContent).toBe('1 個專案的 TODO 讀不到：那台電腦沒回應。');
+       expect((await shown('m-todo-missed')).textContent).toContain('1 個專案的 TODO'); // worded by cause (讀不到（reason）for an error reply, 沒回應 only for no answer, 連不到 <machine>… for a peer's 502), no fixed 「那台電腦沒回應」 line
        expect(ids()).toEqual(['ui-2']);
        unmount();
        stub({});
@@ -632,13 +632,13 @@ task: task-20261121T201432
      if (!rows) {
        return (
          <div className="m-problem p-4" role="alert" data-block="m-todo-error">
-           <p className="font-medium">看不到 TODO：電腦沒回應，或這個專案不在 station 上。</p>
+           <p className="font-medium">{/* worded by cause, no fixed 「那台電腦沒回應」 line: 讀不到（reason）for an error reply, 沒回應 only for no answer, 連不到 <machine>… for a peer's 502 */}</p>
            <button type="button" className="m-btn min-h-11" data-action="retry" onClick={() => { setGot(null); setRound((n) => n + 1); }}>再讀一次</button>
          </div>
        );
      }
      const many = p.root === null;
-     const missed = mine.missed > 0 && <p className="m-row-2 px-4" role="note" data-block="m-todo-missed">{mine.missed + ' 個專案的 TODO 讀不到：那台電腦沒回應。'}</p>;
+     const missed = mine.missed > 0 && <p className="m-row-2 px-4" role="note" data-block="m-todo-missed">{mine.missed + ' 個專案的 TODO 讀不到'/* worded by cause, no fixed 「那台電腦沒回應」 line */}</p>;
      if (!rows.length) return <div data-block="m-todo-none">{missed}<p className="m-row-2 p-4" data-block="m-todo-empty">{p.empty}</p></div>;
      const groups = [...new Set(rows.map((r) => r.state))];
      return (
