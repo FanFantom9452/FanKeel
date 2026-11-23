@@ -330,7 +330,7 @@ function ScopeSheet({ machines, projects, scope, onPick, onClose, dock }: { mach
       <DrawerContent data-block="m-scope-sheet" className="m-sheet">
         <div ref={dock} />
         <DrawerHeader className="m-sheet-head text-start">
-          <DrawerTitle className="sd-h2">範圍</DrawerTitle>
+          <DrawerTitle className="sd-h2 m-sheet-h">範圍</DrawerTitle>
           <DrawerDescription dir="auto">現在：{scopeLabel(scope)}</DrawerDescription>
           <input className="m-own" type="search" aria-label="搜尋專案或機器" placeholder="例：fankeel 或 laptop" value={q} onChange={(e) => setQ(e.target.value)} />
         </DrawerHeader>
@@ -353,7 +353,7 @@ function ScopeSheet({ machines, projects, scope, onPick, onClose, dock }: { mach
 function ThemeRow() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   return (
-    <button type="button" className="m-row" data-action="toggle-theme" aria-pressed={dark} onClick={() => { document.documentElement.classList.toggle('dark', !dark); setDark(!dark); }}>
+    <button type="button" className="m-row" data-action="toggle-theme" aria-pressed={dark} onClick={() => { document.documentElement.classList.toggle('dark', !dark); localStorage.setItem('fk-v2-theme', dark ? 'light' : 'dark'); setDark(!dark); }}>
       <Moon aria-hidden="true" /><span>深淺色</span><small className="text-muted-foreground">{dark ? '深色' : '淺色'}</small>
     </button>
   );
@@ -365,24 +365,30 @@ function MenuSheet({ scope, machines, onScope, to, onClose, dock }: { scope: Sco
   );
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="left" data-block="m-drawer" className="m-sheet" showCloseButton={false}>
-        <SheetHeader className="m-sheet-head flex-row items-center justify-between">
-          <SheetTitle>station</SheetTitle><SheetDescription className="sr-only">範圍、檔案、設定、關於</SheetDescription>
-          <Button variant="ghost" className="m-icon-btn" data-action="close-drawer" aria-label="關上選單" onClick={onClose}><X aria-hidden="true" /></Button>
+      {/* m-sheet keeps its focus ring, sd-h2 and dark color-scheme rules; its bottom-sheet geometry (full width, 92dvh, top radius) is unlayered, so only an inline style undoes it for a left panel. */}
+      <SheetContent side="left" data-block="m-drawer" className="m-sheet" style={{ inlineSize: '75%', maxBlockSize: 'none', borderRadius: 0 }} showCloseButton={false}>
+        <SheetHeader className="m-sheet-head">
+          <div className="m-sheet-top">
+            <SheetTitle className="sd-h2 m-sheet-h">station</SheetTitle>
+            <Button variant="ghost" className="m-icon-btn ms-auto" data-action="close-drawer" aria-label="關上選單" onClick={onClose}><X aria-hidden="true" /></Button>
+          </div>
+          <SheetDescription className="sr-only">範圍、檔案、設定、關於</SheetDescription>
         </SheetHeader>
         <div ref={dock} />
-        <ul className="m-rows">
-          <li><button type="button" className="m-row" data-action="open-scope" onClick={onScope}><Monitor aria-hidden="true" /><span>範圍</span><small className="text-muted-foreground" dir="auto">{scopeLabel(scope)}</small></button></li>
-          {link('#/files', FolderCode, '檔案', '各 session 改過的檔')}
-        </ul>
-        <section aria-labelledby="m-drw-set"><h3 id="m-drw-set" className="sd-h2">設定</h3><ul className="m-rows">
-          {link('#/set/pair', Smartphone, '配對', '這支手機')}
-          {link('#/set/machines', Server, '機器', machines.filter((x) => x.state === 'on').length + ' 台開著')}
-          {link('#/set/answer', CirclePause, '從手機答', '停在 gate 時先等手機')}
-          {link('#/set/voice', Mic, '語音 JUSSAY', '還沒裝')}
-          <li><ThemeRow /></li>
-        </ul></section>
-        <ul className="m-rows">{link('#/about', Info, '關於', 'station 手機版')}</ul>
+        <div className="m-sheet-body">
+          <ul className="m-rows">
+            <li><button type="button" className="m-row" data-action="open-scope" onClick={onScope}><Monitor aria-hidden="true" /><span>範圍</span><small className="text-muted-foreground" dir="auto">{scopeLabel(scope)}</small></button></li>
+            {link('#/files', FolderCode, '檔案', '各 session 改過的檔')}
+          </ul>
+          <section aria-labelledby="m-drw-set"><h3 id="m-drw-set" className="sd-h2">設定</h3><ul className="m-rows">
+            {link('#/set/pair', Smartphone, '配對', '這支手機')}
+            {link('#/set/machines', Server, '機器', machines.filter((x) => x.state === 'on').length + ' 台開著')}
+            {link('#/set/answer', CirclePause, '從手機答', '停在 gate 時先等手機')}
+            {link('#/set/voice', Mic, '語音 JUSSAY', '還沒裝')}
+            <li><ThemeRow /></li>
+          </ul></section>
+          <ul className="m-rows">{link('#/about', Info, '關於', 'station 手機版')}</ul>
+        </div>
       </SheetContent>
     </Sheet>
   );

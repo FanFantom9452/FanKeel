@@ -570,6 +570,34 @@ describe('Mobile — ☰ and 範圍 (design §1)', () => {
     fireEvent.click(theme);
     expect([document.documentElement.classList.contains('dark'), theme.textContent]).toEqual([true, '深淺色深色']);
   });
+  it("深淺色 survives a reload: it writes fk-v2-theme with App.tsx's useTheme values", async () => {
+    localStorage.removeItem('fk-v2-theme');
+    await home();
+    openMenu();
+    const theme = within(menu()!).getByRole('button', { name: /^深淺色/ });
+    fireEvent.click(theme);
+    const first = localStorage.getItem('fk-v2-theme');
+    fireEvent.click(theme);
+    expect([first, localStorage.getItem('fk-v2-theme')]).toEqual(['dark', 'light']);
+  });
+  it('the ☰ panel scrolls its lists past a short screen: every row sits in .m-sheet-body, and the bottom sheet\'s width and 92dvh cap are undone for a left panel', async () => {
+    await home();
+    openMenu();
+    const body = menu()!.querySelector('.m-sheet-body')!;
+    expect([...menu()!.querySelectorAll('.m-row')].every((r) => body.contains(r))).toBe(true);
+    expect(menu()!.getAttribute('style')).toMatch(/inline-size:\s*75%.*max-block-size:\s*none/);
+  });
+  it('the ☰ header keeps the title and 關上選單 on one line: both sit in .m-sheet-top, as .m-sheet-head stacks its children', async () => {
+    await home();
+    openMenu();
+    const top = menu()!.querySelector('.m-sheet-head > .m-sheet-top')!;
+    expect([within(top as HTMLElement).getByText('station') !== null, within(top as HTMLElement).getByRole('button', { name: '關上選單' }) !== null]).toEqual([true, true]);
+  });
+  it("the 範圍 sheet's title carries m-sheet-h, as MobileSession's sheets do, so vaul's centred title does not win", async () => {
+    await home();
+    fireEvent.click(screen.getByRole('button', { name: /^範圍/ }));
+    expect(within(scopeSheet()!).getByRole('heading', { name: '範圍' }).classList.contains('m-sheet-h')).toBe(true);
+  });
   it('an answer held on 等你 keeps its 復原 inside the open ☰ and the 範圍 sheet, and 復原 there takes it back', async () => {
     const hits = stub({ '/station/mobile.json': json(shell({ machines: MACHINES })) });
     mount();
