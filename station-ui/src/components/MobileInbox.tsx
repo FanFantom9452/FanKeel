@@ -3,6 +3,7 @@
 // 幾題一起或可複選點進 session 頁答；離線機器的列（lib/mobile.js merge() 標 was）只說何時看到過、不給按鈕。
 import { useEffect, useRef, useState } from 'react';
 import type { TouchEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { CirclePause, Clock } from 'lucide-react';
 import { MobileAsk } from '@/components/MobileAsk';
 import type { PQuestion } from '@/components/MobileSession';
@@ -36,7 +37,8 @@ const askOf = (r: MRow) => keyOf(r) + '\n' + (r.ask?.questions ?? []).map((q) =>
 const TIMERS = { setTimeout: (f: () => void, ms: number) => window.setTimeout(f, ms), clearTimeout: (t: number) => window.clearTimeout(t) };
 type Note = { text: string; undo?: () => void };
 
-export function MobileInbox({ rows, scope, host, open }: { rows: MRow[]; scope: Scope; host: string; open(id: string, machine?: string): void }) {
+/** toastIn: where the toast draws while the shell hides the inbox (null: in it). */
+export function MobileInbox({ rows, scope, host, open, toastIn = null }: { rows: MRow[]; scope: Scope; host: string; open(id: string, machine?: string): void; toastIn?: Element | null }) {
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -111,6 +113,7 @@ export function MobileInbox({ rows, scope, host, open }: { rows: MRow[]; scope: 
   const on = wait.filter((r) => !r.was);
   const off = wait.filter((r) => r.was);
   const scoped = scope.machine !== null || scope.project !== null;
+  const toast = note && <div data-block="m-toast" className="m-problem" role="status"><p className="sd-p" dir="auto">{note.text}</p>{note.undo && <Button variant="outline" className="m-btn" data-action="undo" onClick={note.undo}>復原</Button>}</div>;
   return (
     <section data-block="m-inbox" className="m-sec" aria-labelledby="mi-h">
       {wait.length === 0 ? <>
@@ -121,7 +124,7 @@ export function MobileInbox({ rows, scope, host, open }: { rows: MRow[]; scope: 
         {on.length > 0 && <><p className="sd-p text-muted-foreground">點選項就送出；往左滑選「建議」那個。送出後 5 秒內可以復原。</p><ul className="m-rows">{on.map(item)}</ul></>}
         {off.length > 0 && <section data-block="m-inbox-off" aria-labelledby="mi-off"><h2 id="mi-off" className="sd-h2">{'離線機器上在等的 ' + off.length + ' 個'}</h2><ul className="m-rows">{off.map(item)}</ul></section>}
       </>}
-      {note && <div data-block="m-toast" className="m-problem" role="status"><p className="sd-p" dir="auto">{note.text}</p>{note.undo && <Button variant="outline" className="m-btn" data-action="undo" onClick={note.undo}>復原</Button>}</div>}
+      {toastIn ? toast && createPortal(toast, toastIn) : toast}
     </section>
   );
 }

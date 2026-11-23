@@ -23,18 +23,15 @@ import './Mobile.css';
 export { sessionHref };
 export type { MAway, MRow };
 
-export type MQuestion = { question: string; header?: string; options: { label: string; description?: string }[]; multiSelect?: boolean };
-export type MGate = { id: string; root: string; task: string; project: string; stage: string; route: string[]; questions: MQuestion[]; since: number; until: number; machine?: string };
 export type MDone = { id: string; task: string; kind: 'stage' | 'end'; stage: string; at: number; usd: number | null; project?: string; machine?: string };
-export type MRc = { id: string; task: string; name: string; machine: string };
 /** lib/mobile.js merge() 的 machines：第一台是這台；off 那台的列標 was，unpaired 只列名字。 */
 export type MMachine = { name: string; state: 'on' | 'off' | 'unpaired' | 'wait'; me: boolean; seen: number | null; n: number };
-export type MobileModel = { host: string; at: number; gates: MGate[]; tasks: MRow[]; stopped: MRow[]; done: MDone[]; rc: { live: MRc[]; ended: MRc[] }; machines?: MMachine[] };
+export type MobileModel = { host: string; at: number; tasks: MRow[]; stopped: MRow[]; done: MDone[]; machines?: MMachine[] };
 export type Tab = 'inbox' | 'sessions' | 'todo' | 'review' | 'session' | 'page';
 type Polled<T> = { url: string | null; data: T | null; error: { status: number; why: string } | null; at: number | null };
 export type Poll<T> = Polled<T> & { loading: boolean; retry(): void };
 
-/** url 每 ms 讀一次；讀不到時留著上一次的資料與時間（mockup m-gates · error：「卡片照 01:22 的樣子留著」）。 */
+/** url 每 ms 讀一次；讀不到時留著上一次的資料與時間（mockup m-gates · error：「卡片照 01:22 的樣子留著」）；url 是 null 時停讀，也留著上一次的。 */
 export function usePoll<T>(url: string | null, ms: number): Poll<T> {
   const [got, setGot] = useState<Polled<T>>({ url: null, data: null, error: null, at: null });
   const [round, setRound] = useState(0);
@@ -53,7 +50,7 @@ export function usePoll<T>(url: string | null, ms: number): Poll<T> {
     const t = window.setInterval(() => void once(), ms);
     return () => { live = false; window.clearInterval(t); };
   }, [url, ms, round]);
-  const mine: Polled<T> = got.url === url ? got : { url, data: null, error: null, at: null };
+  const mine: Polled<T> = url === null || got.url === url ? got : { url, data: null, error: null, at: null };
   return { ...mine, loading: Boolean(url) && mine.data === null && mine.error === null, retry: () => setRound((n) => n + 1) };
 }
 type NavState = { m?: number; layer?: string };
@@ -62,14 +59,23 @@ const navState = (): NavState => (window.history.state as NavState | null) ?? {}
 export function useNav() {
   const [hash, setHash] = useState(() => window.location.hash);
   const [layer, setLayer] = useState<string | null>(() => navState().layer ?? null);
+  const last = useRef(navState().m ?? 0);
   useEffect(() => {
-    const on = () => { setHash(window.location.hash); setLayer(navState().layer ?? null); };
+    // A plain <a href="#/…"> (MobileSession's #/remote) pushes an entry with no state; stamping the entry /m opened on
+    // keeps a missing state meaning just that, so it is one level deeper than the page it was tapped on.
+    if (!window.history.state) window.history.replaceState({ m: 0 }, '');
+    const on = () => {
+      if (!window.history.state) window.history.replaceState({ m: last.current + 1 }, '');
+      last.current = navState().m ?? 0;
+      setHash(window.location.hash);
+      setLayer(navState().layer ?? null);
+    };
     window.addEventListener('popstate', on);
     window.addEventListener('hashchange', on);
     return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on); };
   }, []);
   const depth = () => navState().m ?? 0;
-  const to = (h: string, m: number, push: boolean) => { window.history[push ? 'pushState' : 'replaceState']({ m }, '', h); setHash(h); setLayer(null); };
+  const to = (h: string, m: number, push: boolean) => { window.history[push ? 'pushState' : 'replaceState']({ m }, '', h); last.current = m; setHash(h); setLayer(null); };
   return {
     hash, layer, depth,
     go: (h: string) => to(h, depth() + 1, true),
@@ -82,8 +88,6 @@ export function useNav() {
   };
 }
 
-export const leftOf = (until: number, now: number) => Math.max(0, Math.floor((until - now) / 1000));
-export const leftWords = (s: number) => s < 100 ? s.toLocaleString('zh-Hant') + ' 秒' : s < 6000 ? Math.floor(s / 60) + ' 分' : Math.floor(s / 3600) + ' 時';
 export const hhmm = (at: number | null) => (at === null ? '—' : clock(at));
 type St = 'gate' | 'run' | 'idle' | 'stuck';
 /** 卡住：離開中被停在某個指令，或 away 說它卡住了。 */
@@ -282,7 +286,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
   const nav = useNav();
   const tab = tabOf(nav.hash);
   const sid = sessionOf(nav.hash);
-  // session 頁的資料由 MobileSession 自己讀；回到列表時 usePoll 還留著上一次的清單，不會閃讀取中。
+  // session 頁的資料由 MobileSession 自己讀，這裡停讀；usePoll 留著上一次的清單，藏著的收件匣不會以為 gate 都走了而忘掉留著的回答，回到列表也不閃讀取中。
   const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);
   const [scope, setScope] = useState<Scope>(ALL);
   // 網址帶的配對碼只在 mobile.json 回 401 時送一次（舊 /m，assets/station/mobile.js:2071），送過就丟；pairOk 讓「配對好了」留到離開等你為止。
@@ -315,9 +319,11 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
   };
   const live = list.error ? '連不到' + (host ? ' ' + host : '電腦') : (host ? host + ' ' : '電腦') + '連著';
   const key = pageOf(nav.hash);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   // Inside .m-phone: its 412px frame, focus ring and the shared sd-link rule that gives MobileSession's links a 44px target are scoped to it.
   return (
     <Frame>
+      <div ref={setDock} />
       {tab === 'session' && sid !== null && <MobileSession id={sid} machine={machineOf(nav.hash) ?? undefined} back={() => nav.back('#/')} />}
       {tab === 'page' && <>
         <SubHead title={PAGE_TITLE[key] ?? '找不到這頁'} back={() => nav.back('#/')} />
@@ -329,16 +335,16 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
         <h1>{TABS.find((t) => t.key === top)!.label}</h1>
         <span className="m-live" role="status"><span className="m-live-dot" data-off={list.error ? '' : undefined} aria-hidden="true" /><span className="m-live-t">{live}</span></span>
       </header>}
-      {/* This main stays mounted, hidden, under the session page and the ☰ pages, and MobileInbox stays mounted on every tab:
-          an answer held for its 5-second 復原 and the note saying how it went would be lost with an unmount.
-          m-main is off while hidden, as its display: flex would beat [hidden]. */}
+      {/* This main stays mounted, hidden, under the session page and the ☰ pages, and MobileInbox stays mounted on every tab, so an
+          answer held for its 5-second 復原 keeps going. Off 等你 its toast (已回答 … 復原, then how it went) draws in the dock at the
+          top, so a held answer is never sent out of sight. m-main is off while hidden, as its display: flex would beat [hidden]. */}
       <main className={top ? 'm-main' : undefined} hidden={!top}>
         {top === 'inbox' && <>
           {(unpaired || pairOk) && <Pair auto={pairCode} onSpent={() => setPairCode(null)} onPaired={paired} />}
           <ReadProblem poll={list} />
           {list.loading && <><span className="m-sk m-sk-q" /><span className="m-sk m-sk-card" /></>}
         </>}
-        <div hidden={top !== 'inbox' || !m}><MobileInbox rows={rows} scope={scope} host={host} open={open} /></div>
+        <div hidden={top !== 'inbox' || !m}><MobileInbox rows={rows} scope={scope} host={host} open={open} toastIn={top === 'inbox' ? null : dock} /></div>
         {top === 'inbox' && m && <a className="sd-link" href="#/sessions" data-action="more-sessions" onClick={(e) => { e.preventDefault(); navTab(TABS[1]); }}>其他 session：{nRun} 個在跑、{rest.length - nRun} 個停著</a>}
         {top === 'sessions' && <SessionsScreen poll={list} rows={rows} host={host} now={now} open={open} />}
         {top === 'todo' && <TodoScreen rows={all} scope={scope} host={host} />}

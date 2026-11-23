@@ -16,9 +16,10 @@ vi.mock('@/components/MobileMedia', () => ({
   </div>,
 }));
 
-// J2's session page; here only which id it was handed and its back.
+// J2's session page; here only which id it was handed, its back, and the link it gives an unpaired phone (MobileSession.tsx:421).
 vi.mock('@/components/MobileSession', () => ({
-  MobileSession: (p: { id: string; machine?: string; back(): void }) => <div data-block="m-session" data-id={p.id} data-machine={p.machine}><button type="button" onClick={p.back}>返回現在</button></div>,
+  MobileSession: (p: { id: string; machine?: string; back(): void }) => <div data-block="m-session" data-id={p.id} data-machine={p.machine}><button type="button" onClick={p.back}>返回現在</button>
+    <a href="#/remote">到「遠端與配對」配對這支手機</a></div>,
 }));
 // Group B's panel (MobileInbox draws it for a one-tap ask); one button per option of the first question.
 vi.mock('@/components/MobileAsk', () => ({
@@ -123,6 +124,34 @@ describe('Mobile — shell (2026-11-22 prototype, design §1)', () => {
     expect(screen.getByRole('button', { name: 'Go to Plan (Recommended)' })).toBeTruthy();
     expect(hits.some((h) => h.url.endsWith('/answer'))).toBe(false);
   });
+  it("a held answer's 已回答 and 復原 stay in view on Sessions, the answered row's own session page and a ☰ page, and 復原 there takes it back", async () => {
+    const hits = stub({ '/station/mobile.json': json(shell()) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Plan (Recommended)' }));
+    const inView = () => screen.getByText('已回答「TODO 全表盤點」：Go to Plan').closest('[hidden]') === null;
+    fireEvent.click(tabs()[1]);
+    expect(inView()).toBe(true);
+    fireEvent.click(screen.getByRole('link', { name: /^TODO 全表盤點：/ }));
+    expect([document.querySelector('[data-block="m-session"]')!.getAttribute('data-id'), inView()]).toEqual([GATE.id, true]);
+    await hash('#/set/pair');
+    expect(inView()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '復原' }));
+    expect(screen.queryByText(/^已回答「/)).toBeNull();
+    expect(hits.some((h) => h.url.endsWith('/answer'))).toBe(false);
+  });
+  it('answered on the row, then its session link opened: the answer goes out from there with its 已送出 note in view, once', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell()), '/answer': text('answered 1 question', 201) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Plan (Recommended)' }));
+    fireEvent.click(screen.getByRole('link', { name: /^TODO 全表盤點/ }));
+    expect(screen.getByRole('button', { name: '復原' })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText('已送出「TODO 全表盤點」：Go to Plan').closest('[hidden]')).toBeNull();
+    expect(hits.filter((h) => h.url.endsWith('/answer')).map((h) => new URLSearchParams(h.init!.body as string).get('id'))).toEqual([GATE.id]);
+  });
   it('Sessions groups 等你, 在跑, 停著 with project and machine tags and an online dot on each row; a row pushes the session page and its back returns here', async () => {
     stub({ '/station/mobile.json': json(shell({ tasks: [...shell().tasks, row('lab1', '別台的', 'running', { machine: 'lab' }), row('off1', '關機那台的', 'running', { machine: 'laptop', was: true, seen: 0 })] })) });
     window.location.hash = '#/sessions';
@@ -144,6 +173,28 @@ describe('Mobile — shell (2026-11-22 prototype, design §1)', () => {
     window.location.hash = '#/s/' + GATE.id;
     mount();
     expect(document.querySelector('[data-block="m-session"]')!.getAttribute('data-id')).toBe(GATE.id);
+    fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
+    expect([h1(), window.location.hash]).toEqual(['等你', '#/']);
+  });
+  it("an unpaired phone: a session page's 到「遠端與配對」 and the pair page's 返回 land back on that session page", async () => {
+    stub({ '/station/mobile.json': text('pair this phone first', 401) });
+    mount();
+    await screen.findByText('這支手機還沒配對，或配對失效了。');
+    await hash('#/s/lab1?m=lab');
+    fireEvent.click(screen.getByRole('link', { name: '到「遠端與配對」配對這支手機' }));
+    await waitFor(() => expect(h1()).toBe('配對'));
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    await waitFor(() => expect(document.querySelector('[data-block="m-session"]')?.getAttribute('data-machine')).toBe('lab'));
+    expect(window.location.hash).toBe('#/s/lab1?m=lab');
+  });
+  it('a session page opened straight from a link, after a trip to 遠端與配對 and back, still has nothing behind it', async () => {
+    stub({ '/station/mobile.json': text('pair this phone first', 401) });
+    window.location.hash = '#/s/lab1?m=lab';
+    mount();
+    fireEvent.click(screen.getByRole('link', { name: '到「遠端與配對」配對這支手機' }));
+    await waitFor(() => expect(h1()).toBe('配對'));
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    await waitFor(() => expect(document.querySelector('[data-block="m-session"]')).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
     expect([h1(), window.location.hash]).toEqual(['等你', '#/']);
   });
