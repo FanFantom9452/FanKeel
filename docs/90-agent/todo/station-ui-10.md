@@ -5,6 +5,6 @@ description: 現在：/m 在 305 寬時 m-away-long 列比頁面寬（645px）�
 state: ready
 ---
 
-來源：build, task-20261119T011018, plan 2026-11-19-todo-patrol-2-c-ui-logic, `station-ui/src/components/Mobile.tsx:570`
+來源：build, task-20261119T011018, plan 2026-11-19-todo-patrol-2-c-ui-logic, `station-ui/src/components/Mobile.tsx:164`（/m 重寫後 .m-away-sum 的規則已在 Mobile.css:61 自帶 overflow-wrap: anywhere）
 要做成：把 .m-away-sum 加進 `station-ui/src/components/Mobile.css:87` 的 overflow-wrap: anywhere 選擇器清單
 完成條件：渲染審查 /m 在 305 與 412 寬，m-away-long 都沒有 overflow page 的發現
