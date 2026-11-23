@@ -19,7 +19,8 @@ const SESSION = 'aaaaaaaa-0000-4000-8000-000000000001';
 const TICKS = '```';
 const GOOD = { done: '讀者讀了六個 hook。', result: '測試全部通過，因為 gate 有擋下空白欄位。', decide: '你要決定進不進 Build。', risk: '手機畫面沒有實際打開過。' };
 const QUESTIONS = [{ header: 'Plan→Build', question: 'Plan -> Build | fankeel : t，要進下一站嗎？', options: [
-    { label: 'Go to Build (Recommended)', description: 'd' }, { label: 'Stay in Plan', description: 'd' }, { label: '暫停', description: 'd' }] }];
+    { label: 'Go to Build — 交棒，之後全部走 Recommended (Recommended)', description: '不刪任何檔' }, { label: 'Go to Build — 每站照問', description: 'd' },
+    { label: 'Stay in Plan', description: 'd' }, { label: '暫停 Plan', description: 'd' }] }];
 
 function project(stage, profile) {
     const root = tmp('fankeel-gate-plain-');
