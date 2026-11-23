@@ -1043,7 +1043,7 @@ function foundRefusal(root, data, next) {
         .join(NL);
 }
 
-// handoff-5 (docs/90-agent/plans/2026-11-24-handoff-upstream-design.md §5-§7):
+// handoff-5 (docs/99-archive/2026-11-24-handoff-upstream-design.md §5-§7):
 // when the task's TODO cites judgements, survey, design and verify are left only
 // once their report shows the upstream was read (survey's `reads:` names every
 // judgement), compared (design's `upstream:` line, and the reply file it names)

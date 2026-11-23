@@ -5,7 +5,7 @@
 //   negations  the prohibitions upstream that a product never mentions
 //   brief      the cold reader's prompt, written to --out
 //   tally      the count of that reader's reply, and the cites that miss
-// Every printed line is the shape docs/90-agent/plans/2026-11-24-handoff-upstream-index.md
+// Every printed line is the shape docs/99-archive/2026-11-24-handoff-upstream-index.md
 // lists under 共用介面; stages and skills read them as they are.
 const fs = require('node:fs');
 const path = require('node:path');

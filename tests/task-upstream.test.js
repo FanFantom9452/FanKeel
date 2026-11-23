@@ -1,5 +1,5 @@
 'use strict';
-// docs/90-agent/plans/2026-11-24-handoff-upstream-design.md §5-§7: a task whose
+// docs/99-archive/2026-11-24-handoff-upstream-design.md §5-§7: a task whose
 // TODO cites judgements leaves survey, design and verify only once the stage's
 // report shows the upstream was read, compared, and checked row by row.
 const test = require('node:test');
