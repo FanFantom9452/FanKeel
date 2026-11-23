@@ -1,7 +1,7 @@
 ---
 name: fankeel-stall
 description: Find what is making this computer stall — take a snapshot now, compare it with the watchdog's last two hours, name the three likeliest culprits and send the report to the phone. Use for /fankeel-stall, "幫我查卡頓", "電腦好卡", or when the user says the machine, the terminal or Remote Control has gone slow.
-version: 0.250.0
+version: 0.250.1
 status: current
 last_verified: 2026-11-15
 source_of_truth: scripts/stall.js, lib/stall.js, lib/stall-watch.js, lib/stall-report.js

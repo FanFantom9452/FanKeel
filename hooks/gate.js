@@ -60,7 +60,7 @@ const profileLib = require('../lib/profile.js');
 const askhuman = require('../lib/askhuman.js');
 const { inspect, awayLine, AWAY_QUESTION } = require('../lib/context.js');
 const { controlling, nextStage, normaliseRoute, FULL_ROUTE, handoverLabels, handoverDeletes } = require('../lib/stages.js');
-const { stageGate, gateErrors, roomyFor } = require('../lib/stagegate.js');
+const { stageGate, gateErrors, roomyFor, handoverMissing, handoverMissingText } = require('../lib/stagegate.js');
 const { handoffPath, answerPath, pendingPath, answersSince, answeredOf, handedOffSince, writeAnswer, readGate, patrolEntries, reportProblem, formatProblems, fixGate, PAUSE, skipReason, gateMatches, withCheckout } = require('../lib/handoff.js');
 const { run, parse, refuse, intercept } = require('../lib/hook.js');
 const { plainProblem, PLAIN_SHAPE, todoIds, withPlain, stripPlain } = require('../lib/plain.js');
@@ -725,6 +725,12 @@ function main(raw) {
                 try { roomy = roomyFor(root, mine); } catch (e) { /* housekeeping: the cap stands */ }
                 for (const bad of formatProblems({ questions: bare }, next, route, { roomy })) {
                     problems.push({ rule: 'gate19-format', at: bad.at, text: 'fankeel: this gate cannot go out — `' + bad.at + '`: ' + bad.detail + '. Rewrite it in the gate-19 format and ask again.' });
+                }
+                // The handover's four labels, refused by name here so a
+                // controller that lost the entry line gets them back.
+                const missing = handoverMissing(mine, base);
+                if (missing) {
+                    problems.push({ rule: 'handover-labels', at: 'questions[0].options', text: 'fankeel: this gate cannot go out — ' + handoverMissingText(mine, missing) + '. Rewrite the gate (and the report\'s `json gate` block) with those four options and ask again.' });
                 }
             }
             const filed = own && staged && file && !why ? readGate(file) : null;

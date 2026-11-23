@@ -881,19 +881,19 @@ function controllerLines(root, id, data, values) {
 // them has an injection behind it until the next prompt.
 function openingLines(root, id, data, values) {
     const controller = controllerLines(root, id, data, values);
-    const lines = (controller || rulesLines(data, { values }, { root, sessionId: id })).slice();
+    // docs/03-decisions/2026-11-03-preanswered-gate.md: at plan (design, with
+    // no plan) preanswerRule returns the handover labels and asks no question;
+    // elsewhere, how a pre-answered gate passes. First, so an output cut short
+    // (`| head -30`, judgement 2026-11-23-cli-plan-gate-no-handover) keeps it.
+    const pre = require('../lib/stages.js').preanswerRule(data);
+    const lines = pre ? ['preanswer: ' + pre] : [];
+    lines.push(...(controller || rulesLines(data, { values }, { root, sessionId: id })));
     // §6: the report a stage run in this session owes the station's gate
     // page (lib/stages.js gateReportRule), said once here because the
     // per-prompt block has no room for it.
     const report = handoffPath(root, data, data.stage);
     const owed = require('../lib/stages.js').gateReportRule(data.stage, values, report ? posix(path.relative(baseFor(root, data), report)) : null);
     if (owed) lines.push('', 'gate report: ' + owed);
-    // docs/03-decisions/2026-11-03-preanswered-gate.md: at plan (design, with
-    // no plan) preanswerRule returns the handover labels and asks no question;
-    // elsewhere, how a pre-answered gate passes — once here, for the same
-    // reason as the report rule above.
-    const pre = require('../lib/stages.js').preanswerRule(data);
-    if (pre) lines.push('', 'preanswer: ' + pre);
     lines.push('', 'away: ' + require('../lib/stages.js').awayRule(__filename, id));
     if (data.stage === 'build') {
         const hands = handsLines(root, data);
@@ -2376,3 +2376,5 @@ function main(argv) {
 if (require.main === module) {
     process.stdout.write(main(process.argv.slice(2)) + '\n');
 }
+
+module.exports = { openingLines };
