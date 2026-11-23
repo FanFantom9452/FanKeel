@@ -1,7 +1,6 @@
 ---
 status: design-intent
 task: task-20261123T160542
-todo: docs/90-agent/todo/handoff-5.md
 ---
 
 # 換手對回上游：上游清單、否定句比對、冷讀對照
