@@ -1,25 +1,28 @@
-/* station-ui/src/components/Mobile.css — /m 手機頁（mockup-F10.html）。間距 4/8/16/24/32；外框圓角 10、裡面的徽章 0（mockup-review universal 1）。
-   --sd-ok、--sd-muted-ink 由 index.css（A 組）淺深各定義一次。 */
+/* station-ui/src/components/Mobile.css — /m 手機頁（.fankeel/build/2026-11-22-mobile-station/prototype.html，design §1 §2）。間距 4/8/16/24/32；外框、sheet、卡片圓角 10，按鈕與列 6。
+   規則沒分層，同一個元素上蓋過 Tailwind 的類：B、C、D 組的元件用 Tailwind 加 data-block 畫，prototype 定了而它們沒寫的值在這裡補。
+   也因為蓋過 Tailwind 的 gap，相鄰的 44px 點擊目標在這裡自己隔 8px。--sd-ok、--sd-muted-ink、--m-warn 由 index.css 淺深各定義一次。 */
 .m-frame { display: flex; justify-content: center; min-block-size: 100dvh; background: var(--muted); }
 .m-phone { position: relative; display: flex; flex-direction: column; inline-size: 100%; max-inline-size: 412px; min-block-size: 100dvh; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
 /* The page itself scrolls under the sticky bars; a focused or hash-scrolled target must land clear of both. */
-html:has(.m-phone) { scroll-padding-block: 56px 72px; }
+html:has(.m-phone) { scroll-padding-block: 56px 80px; }
 .m-top, .m-tabs { position: sticky; z-index: 20; background: var(--background); }
-.m-top { inset-block-start: 0; display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 16px 8px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
+/* 頂列（prototype m-topbar、子頁的 ← 頁名）：☰ 或 ← 在最左，左邊只留 4px。 */
+.m-top { inset-block-start: 0; display: flex; align-items: center; gap: 4px; min-block-size: 56px; padding-inline: 4px 16px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
 .m-top h1, :is(.m-phone, .m-sheet) .sd-h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
-.m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; } .m-live-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--sd-ok); } .m-live-dot[data-off] { background: var(--destructive); }
-/* 305px 寬時頂列放不下：padding 24 + 4 個 gap 32 + 現在 32 + 連不到電腦 76 + 額度鈕最多 88 + 兩個 44px 鈕 = 340。窄於 360px 只畫點，字留給讀屏。 */
+.m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.m-live-dot { display: inline-block; flex-shrink: 0; inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--sd-ok); } .m-live-dot[data-off] { background: var(--destructive); }
 [data-block="m-topbar"] > h1 { flex-shrink: 0; white-space: nowrap; }
 @media (max-width: 359px) { .m-live-t { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 :is(.m-phone, .m-sheet) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
-.m-theme-light, :root:not(.dark) .m-theme-dark { display: none; } :root:not(.dark) .m-theme-light { display: inline; }
 .m-main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 16px 16px 32px; min-inline-size: 0; }
-.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; padding-inline: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
-.m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); }
-.m-tab svg { inline-size: 20px; block-size: 20px; } .m-tab[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+/* 底部 4 格 等你 · Sessions · TODO · 回顧（prototype m-tabbar）：釘在拇指區；這一格的圖示墊一塊 56×32 的底，等你的數字掛在圖示右上。 */
+.m-tabs { inset-block-end: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; margin-block-start: auto; padding-inline: 8px; padding-block-end: max(4px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+.m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; border-radius: 6px; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); text-decoration: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.m-tab svg { box-sizing: content-box; inline-size: 20px; block-size: 20px; padding: 6px 18px; border-radius: 999px; } .m-tab[aria-current="page"] { color: var(--foreground); font-weight: 600; }
+.m-tab[aria-current="page"] svg { background: var(--muted); }
 .m-tab[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
-.m-tab-n { position: absolute; inset-block-start: 4px; inset-inline-start: calc(50% + 8px); min-inline-size: 20px; padding-inline: 4px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.m-tab-n { position: absolute; inset-block-start: 0; inset-inline-start: calc(50% + 12px); box-sizing: border-box; min-inline-size: 20px; block-size: 20px; padding-inline: 4px; border: 2px solid var(--background); border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .m-sec, .m-problem, .m-sheet-head, .m-row { display: flex; flex-direction: column; min-inline-size: 0; }
 .m-sec { gap: 16px; } .m-problem { align-items: flex-start; gap: 8px; }
 .m-sec-head { display: flex; align-items: baseline; gap: 8px; }
@@ -27,68 +30,46 @@ html:has(.m-phone) { scroll-padding-block: 56px 72px; }
 :is(.m-phone, .m-sheet) .sd-p { margin: 0; max-inline-size: 65ch; }
 :is(.m-phone, .m-sheet) .sd-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
 .m-btn { min-block-size: 44px; padding-inline: 16px; }
-.m-btn:active, button.m-row:active, .m-tab:active, :is(.m-phone, .m-sheet) .sd-link:active { transform: scale(0.97); transition: transform 120ms ease-out; }
+/* m-btn 也掛在不是 shadcn Button 的元素上（等你列的「回答 2 題」連結、gate 列的復原、skill 面板）：給它外框按鈕的樣子。 */
+:is(.m-phone, .m-sheet) :is(button.m-btn:not([data-slot]), a.m-btn) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: inherit; font: inherit; text-decoration: none; cursor: pointer; user-select: none; touch-action: manipulation; }
+:is(.m-phone, .m-sheet) button.m-btn:not([data-slot]):disabled { opacity: 0.5; cursor: not-allowed; }
+.m-btn:active, button.m-row:active, a.m-row:active, .m-tab:active, :is(.m-phone, .m-sheet) .sd-link:active { transform: scale(0.97); transition: transform 120ms ease-out; }
 .m-rows { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
-:is(.m-phone, .m-sheet) .sd-gate { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; min-inline-size: 0; }
 .m-row-2 { margin: 0; overflow-wrap: anywhere; color: var(--muted-foreground); }
 .m-card-q { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .m-row-name { flex: 1; margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.m-more { inline-size: 100%; min-block-size: 44px; } .m-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } .m-sheet-top, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
-.m-sheet { inline-size: 100%; max-inline-size: 412px; max-block-size: 92dvh; margin-inline: auto; border-radius: 10px 10px 0 0; }
+.m-sheet-top, .m-row-1 { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.m-sheet { inline-size: 100%; max-inline-size: 412px; max-block-size: 92dvh; margin-inline: auto; border-radius: 10px 10px 0 0; background: var(--card); color: var(--card-foreground); }
 .m-sheet-head { gap: 8px; padding: 8px 16px 16px; border-block-end: 1px solid var(--border); }
+.m-sheet-h { flex: 1; min-inline-size: 0; text-align: start; }
 .m-sheet-body { flex: 1; min-block-size: 0; min-inline-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; padding-block-end: max(16px, env(safe-area-inset-bottom)); }
 :root.dark :is(.m-phone, .m-sheet) { color-scheme: dark; }
 .m-own { min-block-size: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
 .m-field-err { margin: 0; display: flex; gap: 4px; font-size: 13px; color: var(--destructive); }
 .m-row { gap: 4px; inline-size: 100%; min-block-size: 56px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; }
 button.m-row { cursor: pointer; }
+a.m-row { text-decoration: none; }
 .m-state { white-space: nowrap; }
 .m-state[data-state="run"] { color: var(--sd-ok); }
-.m-fold-i { inline-size: 16px; block-size: 16px; flex-shrink: 0; transition: transform 120ms ease-out; }
-.m-bad-ink { color: var(--destructive); font-weight: 600; }
+/* E 組 TODO 列的狀態字（MobileTodos 的 m-state data-state）：可以做主色、要決定警示色、卡住紅、看著灰。 */
+.m-state[data-state="ready"] { color: var(--primary); }
+.m-state[data-state="decision"] { color: var(--m-warn); }
+.m-state[data-state="blocked"] { color: var(--destructive); }
+.m-state[data-state="watch"] { color: var(--muted-foreground); }
 /* 離開中那一行：指令常是一長串沒有空白的字，305px 寬時要能在任何地方斷行 */
 .m-away-sum { display: block; min-inline-size: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
-.m-fold-n { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
-.m-fold { border-block-start: 1px solid var(--border); }
-.m-fold-h { display: flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; font-weight: 600; list-style: none; }
-.m-fold-h::-webkit-details-marker { display: none; }
-.m-fold[open] > .m-fold-h .m-fold-i { transform: rotate(90deg); }
-.m-fold-b, .m-pair-type { display: flex; flex-direction: column; gap: 8px; }
-.m-fold-b { padding-block-end: 8px; }
-:is(.m-phone, .m-sheet) .sd-code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
-.m-meter { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; font-size: 13px; }
-.m-meter-bar { position: relative; block-size: 8px; border-radius: 999px; background: var(--muted); overflow: hidden; }
-.m-meter-fill { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--sd-ok); }
-.m-meter[data-paint="warn"] .m-meter-fill { background: var(--m-warn); } .m-meter[data-paint="over"] .m-meter-fill { background: var(--destructive); }
+.m-pair-type { display: flex; flex-direction: column; gap: 8px; }
 .m-pair-type .m-own { inline-size: 100%; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .m-pair-type .m-own[aria-invalid] { border-color: var(--destructive); }
 /* 加照片的 file input 用 sr-only 才 tab 得到（MobileMedia.tsx:182-186），但 1x1 的可聚焦框被 a11y 探針當成點擊目標；讓它透明地蓋滿 44px 的 label（label 是 relative），焦點環仍由 label 的 has-focus-visible 畫。蓋滿後它和左右的 textarea、送出鈕成了 44px 對，原本 gap-1 的 4px 拉到 8px。 */
 :is(.m-phone, .m-sheet) input[type="file"][data-action="pick"].sr-only { inset: 0; inline-size: 100%; block-size: 100%; margin: 0; clip: auto; clip-path: none; opacity: 0; cursor: pointer; }
 :is(.m-phone, .m-sheet) div:has(> label > input[data-action="pick"]) { gap: 8px; }
-/* 現在（2026-11-19-m-redesign/mockup.html）：兩個分頁可以左右滑；gate 卡整張是連到 session 頁的連結；session 列一列一個連結，不展開 */
-.m-main.m-swipe { touch-action: pan-y; }
 .mg-count { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
-.mg-none { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.mg-none svg { inline-size: 20px; block-size: 20px; color: var(--sd-ok); }
-.mg-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
-a.mg-card { gap: 8px; color: inherit; text-decoration: none; touch-action: manipulation; user-select: none; }
-a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out; }
-.mg-top, .mg-foot { display: flex; align-items: flex-start; gap: 8px; min-inline-size: 0; }
-.mg-foot { align-items: center; }
-.mg-task { flex: 1; min-inline-size: 0; font-size: 13px; line-height: 24px; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.mg-left { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-block: 4px; font-size: 12px; line-height: 1.3; color: var(--muted-foreground); white-space: nowrap; }
-.mg-left svg { inline-size: 14px; block-size: 14px; }
-.m-card-q.mg-q { -webkit-line-clamp: 3; line-clamp: 3; }
-.mg-stage { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
-.mg-n { padding-inline: 4px; border-radius: 6px; background: var(--muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
-.mg-go, .msx-go { inline-size: 20px; block-size: 20px; flex-shrink: 0; color: var(--muted-foreground); }
-.mg-go { margin-inline-start: auto; }
 .ic-flip:dir(rtl) { transform: scaleX(-1); }
 .msx-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
 .msx-item { padding-block: 4px; border-block-end: 1px solid var(--border); min-inline-size: 0; }
 .msx-row { display: flex; align-items: center; gap: 8px; min-block-size: 56px; padding: 8px 4px; border-radius: 6px; color: inherit; text-decoration: none; touch-action: manipulation; user-select: none; }
 .msx-row:active { transform: scale(0.97); transition: transform 120ms ease-out; }
-@media (hover: hover) and (pointer: fine) { .msx-row:hover { background: var(--muted); } a.mg-card:hover { background: color-mix(in oklch, var(--foreground) 6%, var(--card)); } }
 .msx-st { display: inline-grid; place-items: center; flex-shrink: 0; inline-size: 24px; block-size: 24px; border-radius: 6px; }
 .msx-st svg { inline-size: 20px; block-size: 20px; }
 .msx-st[data-state="gate"] { background: var(--primary); color: var(--primary-foreground); }
@@ -97,62 +78,125 @@ a.mg-card:active { transform: scale(0.98); transition: transform 120ms ease-out;
 .msx-st[data-state="stuck"] { color: var(--destructive); }
 .msx-st[data-state="idle"] { color: var(--muted-foreground); }
 .msx-main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.msx-main > .text-muted-foreground { font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .ms-name { font-size: 14px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.msx-go { inline-size: 20px; block-size: 20px; flex-shrink: 0; color: var(--muted-foreground); }
 .msx-dots { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-block-size: 16px; }
 .msx-dots > span { inline-size: 8px; block-size: 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--muted-foreground); }
 .msx-dots > [data-d="done"] { background: var(--muted-foreground); box-shadow: none; }
 .msx-dots > [data-d="cur"] { inline-size: 16px; background: var(--foreground); box-shadow: none; }
 [data-state="stuck"] .msx-dots > [data-d="cur"] { background: var(--destructive); }
-:is([data-state="gate"], .mg-card) .msx-dots > [data-d="cur"] { background: var(--primary); }
-.msx-more { inline-size: 100%; }
+[data-state="gate"] .msx-dots > [data-d="cur"] { background: var(--primary); }
 /* 讀取中：最後的版面、灰塊代替值，不轉圈（mockup screen-states） */
 .m-sk { display: block; block-size: 16px; border-radius: 6px; background: var(--muted); }
 .m-sk-short { inline-size: 70%; } .m-sk-q { block-size: 24px; inline-size: 60%; } .m-sk-card { block-size: 136px; border-radius: 10px; }
-.m-sheet-h { flex: 1; min-inline-size: 0; text-align: start; }
-.m-remote { display: flex; flex-direction: column; gap: 32px; }
-/* 額度（mockup m-quota、m-quota-sheet）：頂列一個量表鈕，點開底部面板看每個帳號的 5 小時與 7 天 */
-.mqb { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-inline-size: 44px; block-size: 44px; padding-inline: 8px; flex-shrink: 0; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; }
-.mqb svg { inline-size: 20px; block-size: 20px; } .mqb .mqb-alert svg { inline-size: 16px; block-size: 16px; }
-.mqb:active { transform: scale(0.97); transition: transform 120ms ease-out; }
-.mqb-v { min-inline-size: 3ch; text-align: start; } .mqb-alert { display: inline-flex; }
-.mqb[data-paint="warn"] { color: var(--m-warn); } .mqb[data-paint="over"] { color: var(--destructive); } .mqb[data-state="empty"] { color: var(--muted-foreground); }
-.m-sk-ib { inline-size: 48px; block-size: 24px; }
-.mqs { display: flex; flex-direction: column; gap: 24px; } .mqs-ic { color: var(--muted-foreground); }
-.mqs-acc-b { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
-.mqs-win { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
-.mqs-acc { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
-.mqs-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; }
-.mqs-name { font-size: 14px; font-weight: 500; }
-.mqs-v { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 600; white-space: nowrap; }
-.mqs-v svg, .mqs-sub svg { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
-.mqs-v[data-paint="warn"] { color: var(--m-warn); } .mqs-v[data-paint="over"] { color: var(--destructive); }
-.m-meter.mqs-meter { grid-template-columns: minmax(0, 1fr); }
-.mqs-sub { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.mqs-sub > svg { margin-block-start: 4px; } .mqs-sub > span { min-inline-size: 0; }
-/* session 頁與看檔（J2 的 MobileSession、MobileFiles 沒有 CSS 檔；mockup.html screen-session、screen-session-gate，mockup-D6）。這裡的規則沒分層，同一個元素上蓋過 J2 的 Tailwind 類：
-   補 mockup 定了而 J2 沒寫的屬性，也照 mockup 改掉 J2 的幾個值（對話與 gate 的 p-3 換 16px、泡泡的 px-1／px-3、route 點點的 size-1.5 與 opacity-30）；其餘版面是 J2 的類。 */
+
+/* 等你收件匣（prototype inboxHTML）：列與列之間一條線，不是卡片；專案是一個小框、機器帶在不在線的點；離線那台的列淡掉、點是空心的。 */
+[data-block="m-inbox"] .m-rows { gap: 0; border-block-start: 1px solid var(--border); }
+[data-block="m-inbox"] li.m-row { gap: 16px; padding: 8px 0 16px; border-block-end: 1px solid var(--border); border-radius: 0; touch-action: pan-y; }
+[data-block="m-inbox"] .m-card-q { font-size: 14px; font-weight: 400; line-height: 1.7; -webkit-line-clamp: 2; line-clamp: 2; }
+[data-block="m-inbox"] .msx-main > .text-muted-foreground > span[dir]:first-child { padding-inline: 4px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); }
+:is([data-block="m-inbox"], [data-block="m-machines"]) .m-live-dot { vertical-align: middle; margin-inline-end: 4px; }
+:is([data-block="m-inbox"], [data-block="m-machines"]) .m-live-dot[data-off] { background: transparent; box-shadow: inset 0 0 0 2px var(--muted-foreground); }
+[data-block="m-inbox"] [data-off] :is(.ms-name, .m-card-q) { color: var(--muted-foreground); }
+[data-block="m-inbox"] [data-off] .msx-st { background: var(--muted); color: var(--muted-foreground); }
+[data-block="m-inbox"] [data-off] > .sd-p { display: flex; align-items: flex-start; gap: 8px; padding-inline: 4px; font-size: 13px; }
+[data-block="m-inbox"] [data-off] > .sd-p > svg { inline-size: 16px; block-size: 16px; flex-shrink: 0; margin-block-start: 4px; }
+[data-block="m-inbox"] [data-action="open-gate"] { align-self: flex-start; }
+/* 送出後 5 秒的「復原」在拇指區：浮在底部 4 格上方，不跟著列表捲走（prototype px-toast）。 */
+[data-block="m-toast"] { position: fixed; z-index: 25; inset-inline: 16px; inset-block-end: calc(80px + env(safe-area-inset-bottom)); max-inline-size: 380px; margin-inline: auto; flex-direction: row; align-items: center; gap: 8px; min-block-size: 44px; padding: 4px 4px 4px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); box-shadow: 0 8px 24px oklch(8% 0 0 / 0.4); }
+[data-block="m-toast"] > .sd-p { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+[data-block="m-toast"]:not(:has(button)) { padding-inline-end: 16px; }
+/* session 頁沒有底部 4 格，底下是回覆框：「已送出」那則會一直留著，浮著就一直蓋住輸入框。所以它在頂上的 dock 裡照常排，h-dvh 的 session 頁縮成剩下的高，不被往下推出螢幕。
+   ☰ 與範圍是 vaul／radix 的 sheet，有 transform 時 fixed 會跟著 sheet 跑，也照常排在 sheet 裡。 */
+.m-phone:has(> [data-block="m-session"]) { block-size: 100dvh; }
+.m-phone > [data-block="m-session"] { flex: 1; min-block-size: 0; block-size: auto; }
+.m-sheet [data-block="m-toast"], .m-phone:has(> [data-block="m-session"]) [data-block="m-toast"] { position: static; flex-shrink: 0; max-inline-size: none; margin: 8px 16px; box-shadow: none; }
+/* 範圍 chip（prototype px-chip）：灰底外框，機器 · 專案太長時切成省略號。 */
+[data-block="m-scope"] [data-action="open-scope"] { gap: 4px; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; padding-inline: 16px 8px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 13px; line-height: 1.4; }
+[data-block="m-scope"] [data-action="open-scope"] b { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* 範圍 sheet 與 ☰（prototype m-scope-sheet、m-drawer）：一列 48px，左字右邊小字；分組標題是灰色小字。列與列之間 8px，兩個點擊目標不貼著。 */
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows { gap: 8px; }
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) h3.sd-h2 { margin-block: 16px 4px; padding-inline: 8px; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; flex: 1; min-block-size: 48px; padding-block: 4px; padding-inline: 8px; font-size: 14px; line-height: 1.4; }
+/* 右邊小字會換行而不切：範圍列的「全部機器 · 全部專案」、機器列的「最後看到 hh:mm · N 個 session」都是要看完的字。 */
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) small, [data-block="m-scope-sheet"] li.m-row > small { max-inline-size: 18ch; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: end; font-variant-numeric: tabular-nums; }
+:is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row)[aria-pressed="true"] { background: var(--muted); font-weight: 600; }
+/* 沒配對的機器那列不能點：li 本身是 m-row，名字與說明左右排。 */
+[data-block="m-scope-sheet"] li.m-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 48px; padding-block: 4px; padding-inline: 8px; }
+[data-block="m-scope-sheet"] [data-action="pin"][aria-pressed="true"] svg { fill: currentColor; }
+[data-block="m-scope-sheet"] input[type="search"] { box-sizing: border-box; inline-size: 100%; min-block-size: 48px; padding: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 10px; background: var(--background); font-size: 16px; }
+/* ☰ 是左邊的面板：底部 sheet 的全寬、92dvh 上限與上方圓角在這裡改掉；捲動的是 m-sheet-body，它也墊了 home indicator。 */
+[data-block="m-drawer"].m-sheet { inline-size: min(320px, calc(100% - 56px)); max-block-size: none; margin: 0; padding-block-start: env(safe-area-inset-top); border-radius: 0; }
+[data-block="m-drawer"] :is(a.m-row, button.m-row) { grid-template-columns: 20px minmax(0, 1fr) auto; }
+[data-block="m-drawer"] :is(a.m-row, button.m-row) > svg { inline-size: 20px; block-size: 20px; }
+/* ☰ 的子頁：機器一列一台、上下一條線；從手機答的四個秒數排成一列四格。 */
+[data-block="m-sub-head"] h1 { flex: 1; min-inline-size: 0; }
+[data-block="m-machines"].m-rows { gap: 0; border-block-start: 1px solid var(--border); }
+[data-block="m-machines"] > .m-row { border-block-end: 1px solid var(--border); border-radius: 0; }
+[data-block="m-answer-set"] li.m-row { gap: 8px; padding-block: 8px 16px; border-block-end: 1px solid var(--border); border-radius: 0; }
+[data-block="m-answer-set"] [role="group"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+[data-block="m-answer-set"] [role="group"] > .m-btn { min-inline-size: 0; padding-inline: 4px; }
+[data-block="m-sessions"] > section { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+[data-block="m-sessions"] h2 > span { font-size: 12px; font-weight: 400; }
+
+/* session 頁與看檔（D 組的 MobileSession、MobileFiles 沒有 CSS 檔；prototype m-session）。頂列 ← 任務名 •••，五個分頁，內容在中間自己捲，回覆框釘在底部拇指區。 */
 :is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) { inline-size: 100%; max-inline-size: 412px; margin-inline: auto; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
 :is([data-block="m-session"], [data-block="m-files"], [data-block="m-file-view"], [data-block="m-file-blocked"]) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-[data-block="m-session-head"] { gap: 8px; min-block-size: 60px; padding-inline: 4px 16px; }
-[data-block="m-session-head"] h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-[data-block="m-session-head"] [data-d] { inline-size: 8px; block-size: 8px; border-radius: 999px; background: transparent; opacity: 1; box-shadow: inset 0 0 0 1px var(--muted-foreground); }
-[data-block="m-session-head"] [data-d="done"] { background: var(--muted-foreground); box-shadow: none; }
-[data-block="m-session-head"] [data-d="cur"] { inline-size: 16px; background: var(--foreground); box-shadow: none; }
+[data-block="m-session-head"] { gap: 4px; min-block-size: 60px; padding-inline: 4px; }
+[data-block="m-session-head"] h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+[data-block="m-panes-nav"] { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 8px; padding: 4px 8px 0; overflow: visible; }
+[data-block="m-panes-nav"] [role="tab"] { position: relative; justify-content: center; gap: 4px; min-inline-size: 0; min-block-size: 44px; padding: 0; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 13px; cursor: pointer; user-select: none; touch-action: manipulation; }
+[data-block="m-panes-nav"] [role="tab"][aria-selected="true"] { color: var(--foreground); font-weight: 600; }
+[data-block="m-panes-nav"] [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset-block-end: -1px; inset-inline: 24%; block-size: 2px; border-radius: 2px; background: var(--foreground); }
+[data-block="m-panes-nav"] [role="tab"] > span { padding-inline: 4px; border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 12px; line-height: 1.5; }
+[data-block="m-panes-nav"] [role="tab"] > span[data-hot] { background: var(--primary); color: var(--primary-foreground); }
+[data-block="m-panes"] { touch-action: pan-y; }
+[data-block="m-panes"] > [role="tabpanel"] { overscroll-behavior: contain; }
 [data-block="m-chat"] { gap: 8px; padding: 16px; overscroll-behavior: contain; margin: 0; list-style: none; }
 [data-block="m-chat"] > :first-child { margin-block-start: auto; }
 [data-block="m-chat"] [data-who] { max-inline-size: 85%; min-inline-size: 0; padding: 8px 16px; border-radius: 10px; }
-[data-block="m-chat"] [data-who="user"] { border-end-end-radius: 4px; background: color-mix(in oklch, var(--foreground) 14%, var(--background)); }
+[data-block="m-chat"] [data-who="user"] { align-self: flex-end; border-end-end-radius: 4px; background: color-mix(in oklch, var(--foreground) 14%, var(--background)); }
 [data-block="m-chat"] [data-who="ai"] { align-self: flex-start; border-end-start-radius: 4px; background: color-mix(in oklch, var(--foreground) 6%, var(--background)); }
-[data-block="m-session-bar"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-block-end: max(8px, env(safe-area-inset-bottom)); background: var(--background); }
-[data-block="m-session-bar"] [data-action="stop"]:not([data-armed]) { color: var(--muted-foreground); }
-[data-block="m-session-bar"] [data-action="stop"][data-armed] { min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--destructive); color: var(--background); font-weight: 600; }
-@media (pointer: coarse) { [data-block="m-session-bar"] .m-icon-btn { inline-size: 48px; block-size: 48px; } }
-/* The bar above draws the rule and J2's max-h-[50dvh] caps the pin, so the chat stays usable at 305x568. */
-[data-block="m-gate-pin"] { flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: var(--card); color: var(--card-foreground); }
-[data-block="m-gate-pin"] .m-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--foreground); font-weight: 600; }
-[data-block="m-gate-pin"] legend, [data-block="m-gate-pin"] .m-btn { overflow-wrap: anywhere; white-space: normal; block-size: auto; }
+[data-block="m-chat"] [data-who] small { display: block; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+[data-block="m-chat"] [data-action="run-skill"] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+[data-block="m-chat"] code { font-family: var(--font-mono); font-size: 13px; }
+[data-block="m-route"] { margin: 0; padding: 8px 16px 24px; list-style: none; }
+[data-block="m-route"] > li { padding-inline: 8px; }
+[data-block="m-route"] > li[data-d="cur"] { margin-block: 8px; border-block-end-color: transparent; border-radius: 10px; background: var(--muted); }
+/* 回覆框（design §1：回覆框在底部）：分頁內容是唯一會捲的一塊，這一塊不縮；home indicator 的安全區只墊一次，Composer 自己那份拿掉。 */
+[data-block="m-reply"], [data-block="m-session-bar"] { position: relative; z-index: 2; flex-shrink: 0; display: flex; flex-direction: column; padding-block-end: max(8px, env(safe-area-inset-bottom)); background: var(--background); }
+[data-block="m-reply"] > form { padding-block-end: 0; }
+[data-block="m-detail-att"] textarea { border-radius: 10px; font-size: 16px; line-height: 1.5; }
+[data-block="m-skill-quick"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 8px 0; }
+[data-block="m-skill-quick"] > .m-btn { min-inline-size: 0; padding-inline: 8px; font-size: 13px; }
+[data-block="m-skill-quick"] > [aria-expanded="true"] svg { transform: rotate(180deg); }
+/* skill 面板（prototype mx-skills）：兩欄 56px 的磚，指令用等寬字；暫停獨佔一列，和其他的隔開。 */
+[data-block="m-skills"] [data-action="run-skill"] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-block-size: 56px; padding: 8px 16px; font-weight: 600; text-align: start; }
+[data-block="m-skills"] [data-action="run-skill"] small { font-family: var(--font-mono); font-weight: 400; overflow-wrap: anywhere; }
+[data-block="m-skills"] [data-cmd="/fankeel pause"] { grid-column: 1 / -1; min-block-size: 48px; margin-block-end: 8px; }
+[data-block="m-more"] .m-btn { justify-content: flex-start; }
+[data-block="m-more"] [data-action="stop"][data-armed] { min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--destructive); color: var(--background); font-weight: 600; }
 [data-block="m-file-view"] [aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
 [data-block="m-file-view"] nav, [data-block="m-file-blocked"] > div:last-child { padding-block-end: max(8px, env(safe-area-inset-bottom)); }
 /* Only the big file-type icon: the lock and the download button's icon keep their own ink. */
 [data-block="m-file-blocked"][data-variant] > div:first-of-type > svg { color: var(--muted-foreground); }
+/* 下面三條沒有元件用了（C 組拿掉了額度鈕，D 組把 gate pin 換成 m-gate-peek、頂列不再畫站點點點；m-session-bar 換成 m-reply，掛在上面 m-reply 那條），
+   只因為 Mobile.test.tsx 的 'the gate pin sits under the bar…'、'rows sit 16px apart…'、'J2 ships no CSS…' 還在讀；那幾行 expect 拿掉時一起刪（2026-11-23-mobile-station-f-styles-notes.md）。 */
+.mqb { min-inline-size: 44px; block-size: 44px; }
+[data-block="m-gate-pin"] { overflow-y: auto; padding: 16px; }
+[data-block="m-session-head"] [data-d="cur"] { inline-size: 16px; }
+
+/* 手指（pointer: coarse，prototype 同名的 @media）：按鈕、列、分頁至少 48px，底部 4 格 64px；滑鼠留 44px。 */
+@media (pointer: coarse) {
+  .m-btn { min-block-size: 48px; }
+  .m-tab { min-block-size: 64px; }
+  :is(.m-phone, .m-sheet) .sd-link { min-block-size: 48px; }
+  [data-block="m-panes-nav"] [role="tab"] { min-block-size: 48px; }
+  [data-block="m-scope"] [data-action="open-scope"] { min-block-size: 48px; }
+  :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) { min-block-size: 48px; }
+  [data-block="m-more"] :is(.m-btn, [data-action="stop"][data-armed]) { min-block-size: 48px; }
+  [data-block="m-skills"] [data-action="run-skill"] { padding: 16px; }
+}
+@media (hover: hover) and (pointer: fine) { .msx-row:hover, .m-tab:hover, a.m-row:hover, button.m-row:hover, [data-block="m-panes-nav"] [role="tab"]:hover { background: var(--muted); } }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }

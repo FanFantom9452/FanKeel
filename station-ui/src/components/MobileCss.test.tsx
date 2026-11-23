@@ -1,0 +1,141 @@
+// station-ui/src/components/MobileCss.test.tsx — Mobile.css 在 B、C、D 組換掉 /m 之後（design §1 §2，.fankeel/build/2026-11-22-mobile-station/prototype.html）：
+// 沒有元件畫的規則拿掉了、新區塊照 prototype 有樣子、手指點的目標 48px、底部 4 格與回覆框留在拇指區。vitest 把 .css import 換成空的，所以從磁碟讀。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const RAW = readFileSync(resolve(__dirname, 'Mobile.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** [start, end) of every `@media <q> { … }` block, brace-matched; q '' takes every @media. */
+function media(q: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (let at = RAW.indexOf('@media ' + q); at >= 0; at = RAW.indexOf('@media ' + q, at + 1)) {
+    let i = RAW.indexOf('{', at) + 1;
+    for (let depth = 1; depth > 0 && i < RAW.length; i++) depth += RAW[i] === '{' ? 1 : RAW[i] === '}' ? -1 : 0;
+    out.push([at, i]);
+  }
+  return out;
+}
+/** The rules every pointer gets: each @media block cut out. */
+const BASE = media('').reduceRight((s, [a, b]) => s.slice(0, a) + s.slice(b), RAW);
+/** The rules a finger gets on top of them. */
+const COARSE = media('(pointer: coarse)').map(([a, b]) => RAW.slice(RAW.indexOf('{', a) + 1, b - 1)).join('\n');
+const split = (sels: string) => sels.split(/,(?![^()]*\))/).map((x) => x.trim());
+const rulesIn = (css: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: split(m[1]), body: m[2] }));
+/** Every declaration of the rules in css that list sel as one of their selectors; a missing rule fails by name. */
+function decl(css: string, sel: string) {
+  const body = rulesIn(css).filter((r) => r.sel.includes(sel)).map((r) => r.body).join(';');
+  expect(body, sel).not.toBe('');
+  return body;
+}
+const SELECTORS = rulesIn(RAW).flatMap((r) => r.sel);
+const uses = (cls: string, prefix = false) => SELECTORS.filter((s) => new RegExp('\\.' + cls + (prefix ? '' : '(?![\\w-])')).test(s));
+
+describe('Mobile.css — what B, C and D no longer draw is gone', () => {
+  it('drops the old 現在 cards, the quota gauge and sheet, the 撞檔 fold, the remote sheet, the swipe and the theme buttons', () => {
+    for (const c of ['mg-card', 'mg-list', 'mg-none', 'mg-top', 'mg-foot', 'mg-task', 'mg-left', 'mg-q', 'mg-stage', 'mg-n', 'mg-go', 'msx-more', 'm-more', 'm-remote', 'm-swipe', 'm-sk-ib', 'm-bad-ink', 'sd-gate', 'sd-code']) expect(uses(c), c).toEqual([]);
+    for (const c of ['mqs', 'm-meter', 'm-fold', 'm-theme-']) expect(uses(c, true), c).toEqual([]);
+  });
+  it('keeps the four rules Mobile.test.tsx still reads, each no bigger than that test needs', () => {
+    expect(uses('mqb', true)).toEqual(['.mqb']);
+    expect(SELECTORS.filter((s) => s.includes('m-gate-pin'))).toEqual(['[data-block="m-gate-pin"]']);
+    expect(SELECTORS.filter((s) => s.includes('m-session-bar'))).toEqual(['[data-block="m-session-bar"]']);
+    expect(SELECTORS.filter((s) => s.startsWith('[data-block="m-session-head"] [data-d'))).toEqual(['[data-block="m-session-head"] [data-d="cur"]']);
+  });
+});
+
+describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m-scope-sheet, m-drawer)', () => {
+  it('four tabs at the bottom, sticky in the thumb zone above the home indicator; the current one sits its icon on a pill', () => {
+    const bar = decl(BASE, '.m-tabs');
+    expect(bar).toMatch(/grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
+    expect(bar).toMatch(/position:\s*sticky/);
+    expect(bar).toMatch(/inset-block-end:\s*0/);
+    expect(bar).toMatch(/padding-block-end:\s*max\(4px, env\(safe-area-inset-bottom\)\)/);
+    expect(decl(BASE, '.m-tab[aria-current="page"] svg')).toMatch(/background:\s*var\(--muted\)/);
+    expect(decl(BASE, '.m-tab-n')).toMatch(/border:\s*2px solid var\(--background\)/);
+  });
+  it('the 復原 toast floats in the thumb zone above the bar instead of scrolling away with the list', () => {
+    const t = decl(BASE, '[data-block="m-toast"]');
+    expect(t).toMatch(/position:\s*fixed/);
+    expect(t).toMatch(/inset-block-end:\s*calc\(80px \+ env\(safe-area-inset-bottom\)\)/);
+    expect(t).toMatch(/flex-direction:\s*row/);
+  });
+  it('on the session page the toast dock shrinks the h-dvh page to fit instead of pushing it below the screen; in a sheet it sits in flow', () => {
+    expect(decl(BASE, '.m-phone:has(> [data-block="m-session"])')).toMatch(/(?<![-\w])block-size:\s*100dvh/);
+    const page = decl(BASE, '.m-phone > [data-block="m-session"]');
+    expect(page).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(page).toMatch(/(?<![-\w])min-block-size:\s*0/);
+    expect(page).toMatch(/(?<![-\w])block-size:\s*auto/);
+    for (const sel of ['.m-sheet [data-block="m-toast"]', '.m-phone:has(> [data-block="m-session"]) [data-block="m-toast"]']) expect(decl(BASE, sel), sel).toMatch(/position:\s*static/);
+  });
+  it('inbox rows are ruled lines with a project tag, an off machine gets a hollow dot and a greyed row, and each TODO state word has its ink', () => {
+    expect(decl(BASE, '[data-block="m-inbox"] li.m-row')).toMatch(/border-block-end:\s*1px solid var\(--border\)/);
+    expect(decl(BASE, '[data-block="m-inbox"] .m-rows')).toMatch(/(?<![-\w])gap:\s*0/);
+    expect(decl(BASE, '[data-block="m-inbox"] .msx-main > .text-muted-foreground > span[dir]:first-child')).toMatch(/border:\s*1px solid var\(--border\)/);
+    expect(decl(BASE, '.m-live-dot')).toMatch(/display:\s*inline-block/);
+    expect(decl(BASE, ':is([data-block="m-inbox"], [data-block="m-machines"]) .m-live-dot[data-off]')).toMatch(/background:\s*transparent/);
+    expect(decl(BASE, '[data-block="m-inbox"] [data-off] .msx-st')).toMatch(/background:\s*var\(--muted\)/);
+    // TODO 分頁（E 組）的狀態字每一種都有顏色
+    for (const [st, ink] of [['ready', 'primary'], ['decision', 'm-warn'], ['blocked', 'destructive'], ['watch', 'muted-foreground']]) expect(decl(BASE, '.m-state[data-state="' + st + '"]'), st).toMatch(new RegExp('color:\\s*var\\(--' + ink + '\\)'));
+  });
+  it('the scope chip, its sheet and ☰ follow the prototype, their right-hand notes wrap, and the search box does not zoom the page on iOS', () => {
+    expect(decl(BASE, '[data-block="m-scope"] [data-action="open-scope"]')).toMatch(/background:\s*var\(--muted\)/);
+    expect(decl(BASE, '[data-block="m-scope-sheet"] input[type="search"]')).toMatch(/font-size:\s*16px/);
+    // ☰ 是左邊的面板：底部 sheet 的寬、92dvh 上限與上方圓角在這裡改掉，Mobile.tsx 不再用 inline style
+    const drw = decl(BASE, '[data-block="m-drawer"].m-sheet');
+    expect(drw).toMatch(/inline-size:\s*min\(320px, calc\(100% - 56px\)\)/);
+    expect(drw).toMatch(/max-block-size:\s*none/);
+    expect(drw).toMatch(/border-radius:\s*0/);
+    expect(decl(BASE, '.m-sheet-top')).toMatch(/display:\s*flex/);
+    expect(decl(BASE, '[data-block="m-drawer"] :is(a.m-row, button.m-row)')).toMatch(/grid-template-columns:\s*20px minmax\(0, 1fr\) auto/);
+    // 範圍標籤與「最後看到 hh:mm · N 個 session」換行，不切成省略號
+    const small = decl(BASE, ':is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) small');
+    expect(small).not.toMatch(/white-space:\s*nowrap|text-overflow/);
+    expect(small).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+  it('adjacent 44px targets sit 8px apart in the CSS itself, as these rules beat the Tailwind gap on the same element', () => {
+    for (const sel of [':is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows', '[data-block="m-answer-set"] [role="group"]', '[data-block="m-skill-quick"]']) expect(decl(BASE, sel), sel).toMatch(/(?<![-\w])gap:\s*8px/);
+    for (const sel of ['.m-tabs', '[data-block="m-panes-nav"]']) expect(decl(BASE, sel), sel).toMatch(/column-gap:\s*8px/);
+  });
+});
+
+describe('Mobile.css — the session page (design §1; prototype m-session)', () => {
+  it('pins the reply box under the one scrolling pane, clear of the home indicator, padded for it once', () => {
+    const r = decl(BASE, '[data-block="m-reply"]');
+    expect(r).toMatch(/flex-shrink:\s*0/);
+    expect(r).toMatch(/padding-block-end:\s*max\(8px, env\(safe-area-inset-bottom\)\)/);
+    expect(decl(BASE, '[data-block="m-reply"] > form')).toMatch(/padding-block-end:\s*0/);
+    expect(decl(BASE, '[data-block="m-skill-quick"]')).toMatch(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(decl(BASE, '[data-block="m-detail-att"] textarea')).toMatch(/font-size:\s*16px/);
+  });
+  it('five even tabs with a 2px bar under the current one and a count chip, hot on 進度', () => {
+    expect(decl(BASE, '[data-block="m-panes-nav"]')).toMatch(/grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
+    expect(decl(BASE, '[data-block="m-panes-nav"] [role="tab"][aria-selected="true"]::after')).toMatch(/block-size:\s*2px/);
+    expect(decl(BASE, '[data-block="m-panes-nav"] [role="tab"] > span[data-hot]')).toMatch(/background:\s*var\(--primary\)/);
+  });
+  it('the task name wraps to two lines instead of being cut to one', () => {
+    const h1 = decl(BASE, '[data-block="m-session-head"] h1');
+    expect(h1).toMatch(/line-clamp:\s*2/);
+    expect(h1).not.toMatch(/white-space:\s*nowrap/);
+  });
+  it('the skill panel is 56px tiles with 暫停 across both columns; an armed stop in ••• is filled destructive', () => {
+    expect(decl(BASE, '[data-block="m-skills"] [data-action="run-skill"]')).toMatch(/min-block-size:\s*56px/);
+    expect(decl(BASE, '[data-block="m-skills"] [data-cmd="/fankeel pause"]')).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(decl(BASE, '[data-block="m-more"] [data-action="stop"][data-armed]')).toMatch(/background:\s*var\(--destructive\)/);
+  });
+});
+
+describe('Mobile.css — finger targets (prototype @media (pointer: coarse))', () => {
+  it('a finger gets 48px where a mouse gets 44px, and the bottom tabs 64px', () => {
+    for (const sel of ['.m-btn', ':is(.m-phone, .m-sheet) .sd-link', '[data-block="m-panes-nav"] [role="tab"]', '[data-block="m-scope"] [data-action="open-scope"]']) {
+      expect(decl(BASE, sel), sel).toMatch(/min-block-size:\s*44px/);
+      expect(decl(COARSE, sel), sel).toMatch(/min-block-size:\s*48px/);
+    }
+    expect(decl(BASE, '.m-tab')).toMatch(/min-block-size:\s*56px/);
+    expect(decl(COARSE, '.m-tab')).toMatch(/min-block-size:\s*64px/);
+  });
+  it('nothing a finger gets is under 48px', () => {
+    const sizes = [...COARSE.matchAll(/min-block-size:\s*(\d+)px/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBeGreaterThanOrEqual(6);
+    expect(sizes.filter((n) => n < 48)).toEqual([]);
+  });
+});

@@ -585,7 +585,7 @@ describe('Mobile — ☰ and 範圍 (design §1)', () => {
     openMenu();
     const body = menu()!.querySelector('.m-sheet-body')!;
     expect([...menu()!.querySelectorAll('.m-row')].every((r) => body.contains(r))).toBe(true);
-    expect(menu()!.getAttribute('style')).toMatch(/inline-size:\s*75%.*max-block-size:\s*none/);
+    expect(rule('[data-block="m-drawer"].m-sheet')).toMatch(/max-block-size:\s*none/);
   });
   it('the ☰ header keeps the title and 關上選單 on one line: both sit in .m-sheet-top, as .m-sheet-head stacks its children', async () => {
     await home();

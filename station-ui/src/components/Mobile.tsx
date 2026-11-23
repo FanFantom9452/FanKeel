@@ -365,8 +365,7 @@ function MenuSheet({ scope, machines, onScope, to, onClose, dock }: { scope: Sco
   );
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      {/* m-sheet keeps its focus ring, sd-h2 and dark color-scheme rules; its bottom-sheet geometry (full width, 92dvh, top radius) is unlayered, so only an inline style undoes it for a left panel. */}
-      <SheetContent side="left" data-block="m-drawer" className="m-sheet" style={{ inlineSize: '75%', maxBlockSize: 'none', borderRadius: 0 }} showCloseButton={false}>
+      <SheetContent side="left" data-block="m-drawer" className="m-sheet" showCloseButton={false}>
         <SheetHeader className="m-sheet-head">
           <div className="m-sheet-top">
             <SheetTitle className="sd-h2 m-sheet-h">station</SheetTitle>
@@ -527,7 +526,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
           <a className="sd-link" href={'/?full=1' + hrefOf('review')}>到桌機 回顧 看總覽、花費、週報</a>
         </>}
       </main>
-      {top && <nav data-block="m-tabbar" className="m-tabs" aria-label="主要分頁" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+      {top && <nav data-block="m-tabbar" className="m-tabs" aria-label="主要分頁">
         {TABS.map((t) => (
           <a key={t.key} className="m-tab" href={t.href} data-action={'tab-' + t.key} aria-current={top === t.key ? 'page' : undefined} onClick={(e) => { e.preventDefault(); navTab(t); }}>
             <t.Icon aria-hidden="true" />{t.label}
