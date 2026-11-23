@@ -26,7 +26,7 @@ task: task-20261123T160542
 
 ## Risks
 
-- `tests/skill-size.test.js` 沒被調高時，三個 task 的最後一步都會紅 — Task 1、2、3 — 最後一步先跑 `node scripts/input-check.js --skills` 看實測；只有 `skill-size` 那一條紅、其他綠時，回 `blocked: skill-size cap <skill> <bytes>`，不刪別段文字湊位元組。
+- `tests/skill-size.test.js` 沒被調高時，三個 task 的最後一步都會紅 — Task 1、2、3 — 最後一步先跑 `node scripts/input-check.js --skills` 看實測；只有 `skill-size` 那一條紅、其他綠時，照常回 DONE，並在回報寫一行 `skill-size: <skill> <bytes>`；上限由 E 組（`2026-11-24-handoff-upstream-e-caps.md`）在 D 組之後調高，不刪別段文字湊位元組。
 - A 組若在 build 時把 `upstream.js` 的子指令或印出的行改了，skill 文字就和 script 對不上 — Task 1、2、3 — 第 1 步先讀 index `## 共用介面` 的四列 `scripts/upstream.js …` 與「`--upstream` 的範圍寫法」列，和本計畫 Global Constraints 那行逐字比；不同就停，回 `blocked: 共用介面 changed`。
 - 插入點的原文若在 planned-at 之後被改過，Edit 的錨點對不上 — Task 1、2、3 — 每個 task 第 2 步先確認錨點那句逐字還在。
 
@@ -110,7 +110,7 @@ process.exit(bad ? 1 : 0);'
 cd F:/ymlab/fankeel/.fankeel/worktrees/3afce359 && node --test tests/agents.test.js tests/skills.test.js tests/skill-size.test.js && node scripts/input-check.js --skills
 ```
 
-   `agents`、`skills` 兩檔要綠。`skill-size` 若只因 `fankeel-ask is <n> bytes, cap 9800` 紅，照 Risks 第一條回 `blocked: skill-size cap fankeel-ask <n>`，不刪別段。
+   `agents`、`skills` 兩檔要綠。`skill-size` 若只因 `fankeel-ask is <n> bytes, cap 9800` 紅，照 Risks 第一條照常 DONE，回報寫 `skill-size: fankeel-ask <n>`，不刪別段。
 
 6. Commit：`skills/fankeel-ask/SKILL.md`、`agents/fankeel-todo-writer.md`，訊息 `feat(ask): TODO from a judgement carries --from and a two-round cold read`。
 
@@ -165,7 +165,7 @@ process.exit(miss.length ? 1 : 0);'
 cd F:/ymlab/fankeel/.fankeel/worktrees/3afce359 && node --test tests/skills.test.js tests/design-guide.test.js tests/design-direction.test.js tests/board-docs.test.js tests/stage-registry.test.js tests/skill-size.test.js && node scripts/input-check.js --skills
 ```
 
-   前五檔要綠。`skill-size` 若只因 `fankeel-design is <n> bytes, cap 20700` 紅，回 `blocked: skill-size cap fankeel-design <n>`。
+   前五檔要綠。`skill-size` 若只因 `fankeel-design is <n> bytes, cap 20700` 紅，照常 DONE，回報寫 `skill-size: fankeel-design <n>`。
 
 5. Commit：`skills/fankeel-design/SKILL.md`，訊息 `feat(design): cold-read the design against its upstream before the gate`。
 
@@ -239,7 +239,7 @@ mismatch is a defeated row.
 cd F:/ymlab/fankeel/.fankeel/worktrees/3afce359 && node --test tests/agents.test.js tests/skills.test.js tests/brief.test.js tests/blast-skill.test.js tests/stage-registry.test.js tests/skill-size.test.js && node scripts/input-check.js --skills
 ```
 
-   前五檔要綠。`skill-size` 若只因 `fankeel-verify is <n> bytes, cap 19500` 紅，回 `blocked: skill-size cap fankeel-verify <n>`。
+   前五檔要綠。`skill-size` 若只因 `fankeel-verify is <n> bytes, cap 19500` 紅，照常 DONE，回報寫 `skill-size: fankeel-verify <n>`。
 
 7. Commit：`skills/fankeel-verify/SKILL.md`，訊息 `feat(verify): requirements against the upstream, the upstream table, an adversary that reads it`。
 

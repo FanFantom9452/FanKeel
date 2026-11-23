@@ -26,6 +26,10 @@ task: task-20261123T160542
 | design.md 的 `upstream:` 行 | C | D | 一行以 `upstream: ` 開頭，含 `cold read: <n> MISSING, <m> CHANGED` 與 ` — <reply 路徑>`；離開 design 時 `sources` 有判決而沒有這行、或 reply 檔不存在，印 `fankeel — design not left: no upstream: line`（或 `upstream: reply <path> not found`），exit 1 |
 | verify 報告的上游表 | C | D | 表頭一行 `\| 上游 path:行 \| 證據 \|`；離開 verify 時 `sources` 有判決而報告沒有這個表頭，印 `fankeel — verify not left: no upstream table`，exit 1 |
 | `--upstream` 的範圍寫法 | A | D | `<file>:<from>-<to>` 只把該檔第 from 到 to 行當上游（用來傳 `sources` 印的 `words` 範圍，不必整份傳 TODO）；`tally` 檢查引用時，範圍外的行號也算 `bad cite` |
+| `skills/fankeel-ask/SKILL.md` | D | E | D 組改完後的檔；E 只讀它的位元組數（`fs.statSync(...).size`），不改內容 |
+| `skills/fankeel-design/SKILL.md` | D | E | D 組改完後的檔；E 只讀它的位元組數（`fs.statSync(...).size`），不改內容 |
+| `skills/fankeel-verify/SKILL.md` | D | E | D 組改完後的檔；E 只讀它的位元組數（`fs.statSync(...).size`），不改內容 |
+| `tests/skill-size.test.js` | E | D | D 組只跑它、讀 `CAPS` 的舊上限，不改；E 組在 D 之後改三個上限 |
 | `tests/fixtures/upstream/ask-4-draft.md` | A | — | session 31f404f6 transcript（`C:/Users/user/.claude/projects/F--ymlab-fankeel/31f404f6-1d89-42e4-8f84-33d1d475c46f.jsonl`）第 391 行 Write 的 `input.content`，一字不改，3437 字 |
 
 ## Groups
@@ -36,9 +40,12 @@ task: task-20261123T160542
 | B todo-from | [2026-11-24-handoff-upstream-b-todo-from.md](2026-11-24-handoff-upstream-b-todo-from.md) | §4 第一條 | `scripts/todo.js`, `tests/todo-from.test.js` | 120 | `todo.js new --from` | A |
 | C stages | [2026-11-24-handoff-upstream-c-stages.md](2026-11-24-handoff-upstream-c-stages.md) | §5、§6 第二條、§7 第三條、§8 的 `tests/task-upstream.test.js` | `lib/render.js`, `scripts/task.js`, `tests/task-upstream.test.js` | 300 | 三站離開時的檢查 | A |
 | D skills | [2026-11-24-handoff-upstream-d-skills.md](2026-11-24-handoff-upstream-d-skills.md) | §4 第二、三條、§6 第一條、§7 第一、二條 | `skills/fankeel-ask/SKILL.md`, `skills/fankeel-design/SKILL.md`, `skills/fankeel-verify/SKILL.md`, `agents/fankeel-todo-writer.md` | 120 | none | A |
+| E caps | [2026-11-24-handoff-upstream-e-caps.md](2026-11-24-handoff-upstream-e-caps.md) | plan gate 你選的「調高三個上限」 | `tests/skill-size.test.js` | 20 | none | D |
 
 §8 最後一條（verify 時實跑一次冷讀，並和 21／7 並列）是 verify 站的工作，不排 task。land 時把 handoff-5 第 11 行的 16 改成 21，透過 `scripts/todo.js`，不手改。
 
 鄰居 session（ask，`ac20971e`）正在改 `lib/stages.js`、`hooks/gate.js`、`lib/stagegate.js`、`docs/90-agent/reference/enforcement.md`；這份計畫不碰那四個檔。
 
-build order: A first; then B, C and D at once（D 只讀共用介面裡 B、C 的形狀，不讀它們的檔）。
+build order: A first; then B, C and D at once（D 只讀共用介面裡 B、C 的形狀，不讀它們的檔）; E after D.
+
+plan gate（2026-11-24）你選了「Go to Build — 交棒，之後全部走 Recommended」與「調高三個上限 (Recommended)」；上限要等 D 組三份 skill 寫完才量得準，所以拆成 E 組。
