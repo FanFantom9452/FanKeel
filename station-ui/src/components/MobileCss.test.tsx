@@ -59,6 +59,12 @@ describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m
     expect(t).toMatch(/inset-block-end:\s*calc\(80px \+ env\(safe-area-inset-bottom\)\)/);
     expect(t).toMatch(/flex-direction:\s*row/);
   });
+  it('while a floating toast is up the page keeps its band clear: m-main pads for it and a focused target scrolls above it', () => {
+    expect(decl(BASE, 'html:has(.m-phone)')).toMatch(/scroll-padding-block:\s*56px calc\(80px \+ env\(safe-area-inset-bottom\)\)/);
+    // 已送出 never clears, so the toast stays up to ~132px above the bottom; sheets portal out of .m-phone and the session page has no .m-main
+    expect(decl(BASE, '.m-phone:has([data-block="m-toast"]) .m-main')).toMatch(/padding-block-end:\s*calc\(144px \+ env\(safe-area-inset-bottom\)\)/);
+    expect(decl(BASE, 'html:has(.m-main):has(.m-phone [data-block="m-toast"])')).toMatch(/scroll-padding-block-end:\s*calc\(144px \+ env\(safe-area-inset-bottom\)\)/);
+  });
   it('on the session page the toast dock shrinks the h-dvh page to fit instead of pushing it below the screen; in a sheet it sits in flow', () => {
     expect(decl(BASE, '.m-phone:has(> [data-block="m-session"])')).toMatch(/(?<![-\w])block-size:\s*100dvh/);
     const page = decl(BASE, '.m-phone > [data-block="m-session"]');
@@ -67,7 +73,7 @@ describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m
     expect(page).toMatch(/(?<![-\w])block-size:\s*auto/);
     for (const sel of ['.m-sheet [data-block="m-toast"]', '.m-phone:has(> [data-block="m-session"]) [data-block="m-toast"]']) expect(decl(BASE, sel), sel).toMatch(/position:\s*static/);
   });
-  it('inbox rows are ruled lines with a project tag, an off machine gets a hollow dot and a greyed row, and each TODO state word has its ink', () => {
+  it('inbox rows are ruled lines with a project tag, an off machine gets a hollow dot and a greyed row, each TODO state word has its ink and a TODO group heading is not weaker than its rows', () => {
     expect(decl(BASE, '[data-block="m-inbox"] li.m-row')).toMatch(/border-block-end:\s*1px solid var\(--border\)/);
     expect(decl(BASE, '[data-block="m-inbox"] .m-rows')).toMatch(/(?<![-\w])gap:\s*0/);
     expect(decl(BASE, '[data-block="m-inbox"] .msx-main > .text-muted-foreground > span[dir]:first-child')).toMatch(/border:\s*1px solid var\(--border\)/);
@@ -75,6 +81,10 @@ describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m
     expect(decl(BASE, ':is([data-block="m-inbox"], [data-block="m-machines"]) .m-live-dot[data-off]')).toMatch(/background:\s*transparent/);
     expect(decl(BASE, '[data-block="m-inbox"] [data-off] .msx-st')).toMatch(/background:\s*var\(--muted\)/);
     // TODO 分頁（E 組）的狀態字每一種都有顏色
+    // TODO 的分組標題 16px 粗體，不比列名弱
+    const gh = decl(BASE, '[data-block="m-todo"] .m-sec-head > h2');
+    expect(gh).toMatch(/font-size:\s*16px/);
+    expect(gh).toMatch(/font-weight:\s*600/);
     for (const [st, ink] of [['ready', 'primary'], ['decision', 'm-warn'], ['blocked', 'destructive'], ['watch', 'muted-foreground']]) expect(decl(BASE, '.m-state[data-state="' + st + '"]'), st).toMatch(new RegExp('color:\\s*var\\(--' + ink + '\\)'));
   });
   it('the scope chip, its sheet and ☰ follow the prototype, their right-hand notes wrap, and the search box does not zoom the page on iOS', () => {
@@ -117,9 +127,13 @@ describe('Mobile.css — the session page (design §1; prototype m-session)', ()
     expect(h1).toMatch(/line-clamp:\s*2/);
     expect(h1).not.toMatch(/white-space:\s*nowrap/);
   });
-  it('the skill panel is 56px tiles with 暫停 across both columns; an armed stop in ••• is filled destructive', () => {
-    expect(decl(BASE, '[data-block="m-skills"] [data-action="run-skill"]')).toMatch(/min-block-size:\s*56px/);
-    expect(decl(BASE, '[data-block="m-skills"] [data-cmd="/fankeel pause"]')).toMatch(/grid-column:\s*1 \/ -1/);
+  it('the skill panel is 56px left-aligned bold tiles with 暫停 across both columns, at (0,3,1) so the m-btn outline rule does not undo them; an armed stop in ••• is filled destructive', () => {
+    const tile = decl(BASE, ':is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-action="run-skill"]');
+    for (const d of [/min-block-size:\s*56px/, /align-items:\s*flex-start/, /(?<![-\w])gap:\s*4px/, /font-weight:\s*600/]) expect(tile).toMatch(d);
+    const pause = decl(BASE, ':is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-cmd="/fankeel pause"]');
+    expect(pause).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(pause).toMatch(/min-block-size:\s*48px/);
+    expect(decl(COARSE, ':is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-action="run-skill"]')).toMatch(/padding:\s*16px/);
     expect(decl(BASE, '[data-block="m-more"] [data-action="stop"][data-armed]')).toMatch(/background:\s*var\(--destructive\)/);
   });
 });
@@ -133,9 +147,16 @@ describe('Mobile.css — finger targets (prototype @media (pointer: coarse))', (
     expect(decl(BASE, '.m-tab')).toMatch(/min-block-size:\s*56px/);
     expect(decl(COARSE, '.m-tab')).toMatch(/min-block-size:\s*64px/);
   });
-  it('nothing a finger gets is under 48px', () => {
+  it('every min-block-size the coarse block sets is at least 48px (the 44px icon buttons are not in it)', () => {
     const sizes = [...COARSE.matchAll(/min-block-size:\s*(\d+)px/g)].map((m) => Number(m[1]));
     expect(sizes.length).toBeGreaterThanOrEqual(6);
     expect(sizes.filter((n) => n < 48)).toEqual([]);
+  });
+  it('the coarse block repeats no size: no rule whose base already sets it, no m-btn the bare .m-btn rule already covers', () => {
+    for (const r of rulesIn(COARSE)) for (const sel of r.sel) {
+      const size = r.body.match(/min-block-size:\s*(\d+px)/)?.[1];
+      if (size) expect(rulesIn(BASE).filter((b) => b.sel.includes(sel) && new RegExp('min-block-size:\\s*' + size).test(b.body)), sel).toEqual([]);
+    }
+    expect(rulesIn(COARSE).flatMap((r) => r.sel).filter((s) => s.includes('.m-btn'))).toEqual(['.m-btn']);
   });
 });

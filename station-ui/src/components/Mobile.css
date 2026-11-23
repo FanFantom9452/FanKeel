@@ -4,7 +4,7 @@
 .m-frame { display: flex; justify-content: center; min-block-size: 100dvh; background: var(--muted); }
 .m-phone { position: relative; display: flex; flex-direction: column; inline-size: 100%; max-inline-size: 412px; min-block-size: 100dvh; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.7; }
 /* The page itself scrolls under the sticky bars; a focused or hash-scrolled target must land clear of both. */
-html:has(.m-phone) { scroll-padding-block: 56px 80px; }
+html:has(.m-phone) { scroll-padding-block: 56px calc(80px + env(safe-area-inset-bottom)); }
 .m-top, .m-tabs { position: sticky; z-index: 20; background: var(--background); }
 /* 頂列（prototype m-topbar、子頁的 ← 頁名）：☰ 或 ← 在最左，左邊只留 4px。 */
 .m-top { inset-block-start: 0; display: flex; align-items: center; gap: 4px; min-block-size: 56px; padding-inline: 4px 16px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
@@ -56,6 +56,7 @@ a.m-row { text-decoration: none; }
 .m-state[data-state="decision"] { color: var(--m-warn); }
 .m-state[data-state="blocked"] { color: var(--destructive); }
 .m-state[data-state="watch"] { color: var(--muted-foreground); }
+[data-block="m-todo"] .m-sec-head > h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
 /* 離開中那一行：指令常是一長串沒有空白的字，305px 寬時要能在任何地方斷行 */
 .m-away-sum { display: block; min-inline-size: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .m-pair-type { display: flex; flex-direction: column; gap: 8px; }
@@ -107,6 +108,10 @@ a.m-row { text-decoration: none; }
 [data-block="m-toast"] { position: fixed; z-index: 25; inset-inline: 16px; inset-block-end: calc(80px + env(safe-area-inset-bottom)); max-inline-size: 380px; margin-inline: auto; flex-direction: row; align-items: center; gap: 8px; min-block-size: 44px; padding: 4px 4px 4px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); box-shadow: 0 8px 24px oklch(8% 0 0 / 0.4); }
 [data-block="m-toast"] > .sd-p { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 [data-block="m-toast"]:not(:has(button)) { padding-inline-end: 16px; }
+/* 「已送出」那則不會自己消失（MobileInbox 只在按了復原時清掉），浮著的 toast 頂到底部上方約 132px：它在的時候 m-main 底下留這一段、聚焦捲到它上面。
+   標記沒有掛在外框上，所以用 :has() 找 toast；sheet 是 portal 到 .m-phone 外面的，session 頁沒有 .m-main，兩者都不中。 */
+.m-phone:has([data-block="m-toast"]) .m-main { padding-block-end: calc(144px + env(safe-area-inset-bottom)); }
+html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-end: calc(144px + env(safe-area-inset-bottom)); }
 /* session 頁沒有底部 4 格，底下是回覆框：「已送出」那則會一直留著，浮著就一直蓋住輸入框。所以它在頂上的 dock 裡照常排，h-dvh 的 session 頁縮成剩下的高，不被往下推出螢幕。
    ☰ 與範圍是 vaul／radix 的 sheet，有 transform 時 fixed 會跟著 sheet 跑，也照常排在 sheet 裡。 */
 .m-phone:has(> [data-block="m-session"]) { block-size: 100dvh; }
@@ -171,10 +176,11 @@ a.m-row { text-decoration: none; }
 [data-block="m-skill-quick"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 8px 0; }
 [data-block="m-skill-quick"] > .m-btn { min-inline-size: 0; padding-inline: 8px; font-size: 13px; }
 [data-block="m-skill-quick"] > [aria-expanded="true"] svg { transform: rotate(180deg); }
-/* skill 面板（prototype mx-skills）：兩欄 56px 的磚，指令用等寬字；暫停獨佔一列，和其他的隔開。 */
-[data-block="m-skills"] [data-action="run-skill"] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-block-size: 56px; padding: 8px 16px; font-weight: 600; text-align: start; }
+/* skill 面板（prototype mx-skills）：兩欄 56px 的磚，指令用等寬字；暫停獨佔一列，和其他的隔開。
+   磚是沒有 data-slot 的 button.m-btn，外框按鈕那條是 (0,3,1)：這裡同樣 (0,3,1)、排在後面才蓋得過它的置中與字重。 */
+:is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-action="run-skill"] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-block-size: 56px; padding: 8px 16px; font-weight: 600; text-align: start; }
 [data-block="m-skills"] [data-action="run-skill"] small { font-family: var(--font-mono); font-weight: 400; overflow-wrap: anywhere; }
-[data-block="m-skills"] [data-cmd="/fankeel pause"] { grid-column: 1 / -1; min-block-size: 48px; margin-block-end: 8px; }
+:is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-cmd="/fankeel pause"] { grid-column: 1 / -1; min-block-size: 48px; margin-block-end: 8px; }
 [data-block="m-more"] .m-btn { justify-content: flex-start; }
 [data-block="m-more"] [data-action="stop"][data-armed] { min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--destructive); color: var(--background); font-weight: 600; }
 [data-block="m-file-view"] [aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
@@ -187,16 +193,16 @@ a.m-row { text-decoration: none; }
 [data-block="m-gate-pin"] { overflow-y: auto; padding: 16px; }
 [data-block="m-session-head"] [data-d="cur"] { inline-size: 16px; }
 
-/* 手指（pointer: coarse，prototype 同名的 @media）：按鈕、列、分頁至少 48px，底部 4 格 64px；滑鼠留 44px。 */
+/* 手指（pointer: coarse，prototype 同名的 @media）：m-btn、連結、session 分頁、範圍 chip、••• 的停止從 44px 拉到 48px，底部 4 格 64px；
+   範圍 sheet 與 ☰ 的列本來就 48px。頂列的圖示鈕 m-icon-btn 留 44×44。 */
 @media (pointer: coarse) {
   .m-btn { min-block-size: 48px; }
   .m-tab { min-block-size: 64px; }
   :is(.m-phone, .m-sheet) .sd-link { min-block-size: 48px; }
   [data-block="m-panes-nav"] [role="tab"] { min-block-size: 48px; }
   [data-block="m-scope"] [data-action="open-scope"] { min-block-size: 48px; }
-  :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) :is(a.m-row, button.m-row) { min-block-size: 48px; }
-  [data-block="m-more"] :is(.m-btn, [data-action="stop"][data-armed]) { min-block-size: 48px; }
-  [data-block="m-skills"] [data-action="run-skill"] { padding: 16px; }
+  [data-block="m-more"] [data-action="stop"][data-armed] { min-block-size: 48px; }
+  :is(.m-phone, .m-sheet)[data-block="m-skills"] button[data-action="run-skill"] { padding: 16px; }
 }
 @media (hover: hover) and (pointer: fine) { .msx-row:hover, .m-tab:hover, a.m-row:hover, button.m-row:hover, [data-block="m-panes-nav"] [role="tab"]:hover { background: var(--muted); } }
 @media (prefers-reduced-motion: reduce) { :is(.m-phone, .m-sheet) *, :is(.m-phone, .m-sheet) *::before, :is(.m-phone, .m-sheet) *::after { transition-duration: 0ms !important; animation: none !important; } }
