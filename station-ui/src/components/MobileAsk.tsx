@@ -320,7 +320,7 @@ function BlockView({ b, long, open }: { b: Block; long: boolean; open: boolean }
   return <TableView b={b} clamp={long} />;
 }
 
-/** gate 報告（design §2）：plain 在最上面；超過 900 字且 3 段以上時段落摺成大綱加「全部展開」；⚠ 收成一個摺疊；只有路徑時說在檔案裡。 */
+/** gate 報告（design §2）：plain 在最上面；超過 900 字且有 3 段以上會摺（排成一行的段不算）時段落摺成大綱加「全部展開」；⚠ 收成一個摺疊；只有路徑時說在檔案裡。 */
 export function AskReport({ report, plain }: { report: string | null; plain: string[] }) {
   const [all, setAll] = useState(false);
   const md = report ? withoutPlain(report, plain) : '';

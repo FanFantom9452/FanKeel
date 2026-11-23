@@ -74,7 +74,7 @@ describe('reportBlocks', () => {
 });
 
 describe('foldable and the helpers', () => {
-  it('folds over 900 characters with 3 or more sections, and not otherwise', () => {
+  it('folds over 900 characters with 3 or more sections that fold, and not otherwise', () => {
     const pad = '\n\n' + '這一段補到夠長。'.repeat(120);
     expect(foldable(DECK + pad)).toBe(true);
     expect(foldable(DECK)).toBe(false);
