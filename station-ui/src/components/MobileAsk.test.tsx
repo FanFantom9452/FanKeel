@@ -229,6 +229,32 @@ describe('MobileAsk report', () => {
     expect(screen.getByText('報告寫在檔案裡，沒有貼進對話：')).toBeTruthy();
   });
 
+  it('counts only the sections that fold in 「N 段摺起來了」', () => {
+    ask([G9], vi.fn(), { report: REPORT.replace('## 區塊 2', '## 補充\n只是一句話。\n\n## 區塊 2') });
+    expect(screen.getByText('3 段摺起來了，標題就是目錄')).toBeTruthy();
+  });
+
+  it('keeps a list opened by 還有 N 項 open across 全部收起', () => {
+    const items = Array.from({ length: 10 }, (_, i) => '- 第 ' + (i + 1) + ' 項').join('\n');
+    const { container } = ask([G9], vi.fn(), { report: '## 甲\n' + items + '\n\n## 乙\n- 一\n\n## 丙\n- 二\n\n---\n\n' + '這一段補到夠長。'.repeat(120) });
+    click('button', '全部展開');
+    click('button', /^還有 4 項/);
+    click('button', '全部收起');
+    expect(sections(container)[0].querySelectorAll('li')).toHaveLength(10);
+  });
+
+  it('shows every row of a table in a short report', () => {
+    const table = REPORT.split('\n\n').find((p) => p.startsWith('## 區塊 3'))!;
+    ask([G9], vi.fn(), { report: table + '\n\n## 甲\n- 一\n\n## 乙\n- 二' });
+    expect(screen.getByRole('list', { name: '表格：組、內容、派誰做，6 列' }).querySelectorAll(':scope > li')).toHaveLength(6);
+    expect(screen.queryByRole('button', { name: /^看其餘/ })).toBeNull();
+  });
+
+  it('numbers an ordered list on from where it left off after an indented line', () => {
+    const { container } = ask([G9], vi.fn(), { report: '1. 一\n2. 二\n   接著說\n3. 三' });
+    expect([...container.querySelectorAll('ol')].map((o) => o.getAttribute('start'))).toEqual([null, '3']);
+  });
+
   it('keeps the strip and the send button outside the scrolling report, and draws no report on a compact row', () => {
     const { container } = ask(ASK4, vi.fn(), { report: REPORT });
     const foot = container.querySelector('[data-block="m-ask-foot"]')!;

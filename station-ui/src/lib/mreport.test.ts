@@ -65,6 +65,12 @@ describe('reportBlocks', () => {
     expect(secs(bs).map((s) => s.title)).toEqual(['Needs a decision（30 則）', 'Watch（7 則）：全部保留。']);
     expect(secs(bs)[0].body[0]).toEqual({ kind: 'list', ordered: false, items: ['部分已做完，剩下的要你拍板：\n・料編單匯出剩四項（application-export-leftovers）\n・Select 字被垂直裁掉（select-vertical-clip）', '內容已經過時，要改寫：'] });
   });
+
+  it('keeps the number an ordered list resumes at after an indented continuation', () => {
+    const bs = reportBlocks('1. 一\n2. 二\n   接著說\n3. 三');
+    expect(bs[0]).toEqual({ kind: 'list', ordered: true, items: ['一', '二'] });
+    expect(bs[2]).toEqual({ kind: 'list', ordered: true, items: ['三'], start: 3 });
+  });
 });
 
 describe('foldable and the helpers', () => {
@@ -73,6 +79,8 @@ describe('foldable and the helpers', () => {
     expect(foldable(DECK + pad)).toBe(true);
     expect(foldable(DECK)).toBe(false);
     expect(foldable(G9 + pad)).toBe(false);
+    // 3 段裡只有 1 段會摺：「**標題：** 內文」兩段排成一行，不算
+    expect(foldable(pad.trim() + '\n\n**甲**\n- 一\n- 二\n\n**乙：** 短短一句。\n\n**丙：** 也是一句。')).toBe(false);
   });
 
   it('collects every ⚠ that says something, with the heading it sits under, and counts items', () => {

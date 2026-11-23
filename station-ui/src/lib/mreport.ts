@@ -5,7 +5,7 @@
 export type Block =
   | { kind: 'section'; title: string; body: Block[] }
   | { kind: 'para'; text: string }
-  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'list'; ordered: boolean; items: string[]; start?: number }
   | { kind: 'table'; head: string[]; rows: string[][] }
   | { kind: 'warn'; text: string };
 type Section = Extract<Block, { kind: 'section' }>;
@@ -34,13 +34,14 @@ function tokens(md: string): Tok[] {
       continue;
     }
     if (OL.test(l) || UL.test(l)) {
-      const ordered = OL.test(l), same = ordered ? OL : UL, items: string[] = [];
+      const ordered = OL.test(l), same = ordered ? OL : UL, items: string[] = [], start = parseInt(l, 10);
       for (; i < L.length; i++) {
         if (items.length && SUB.test(L[i])) items[items.length - 1] += '\n・' + L[i].replace(SUB, '').trim();
         else if (same.test(L[i])) items.push(L[i].replace(same, '').trim());
         else break;
       }
-      out.push({ kind: 'list', ordered, items });
+      // 縮排的續行把清單切開時，後半段要從原本的號碼接下去（prototype 的 <li value=n>）
+      out.push(ordered && start !== 1 ? { kind: 'list', ordered, items, start } : { kind: 'list', ordered, items });
       continue;
     }
     if ((m = BOLD.exec(l))) {
@@ -90,13 +91,22 @@ export function reportBlocks(md: string): Block[] {
   return out;
 }
 
-/** 長（超過 900 字）且有 3 段以上：段落摺成大綱，標題就是目錄。 */
-export function foldable(md: string): boolean {
-  return md.length > 900 && reportBlocks(md).filter((b) => b.kind === 'section').length >= 3;
-}
-
 /** ⚠ 後面真的有話（「標了 ⚠。」那種只是提到圖示的不算）。 */
 export const hasWarn = (s: string) => /⚠\s*[^。\s]/.test(s);
+
+/** 只有一小段話（160 字內）、標題沒有 ⚠ 的段：和標題排成一行，不摺。 */
+export function inline(s: Section): boolean {
+  const first = s.body[0];
+  return s.body.length <= 1 && (!first || (first.kind === 'para' && first.text.length <= 160)) && !hasWarn(s.title);
+}
+
+/** 會摺的段，排成一行的不算。 */
+export const folding = (blocks: Block[]) => blocks.filter((b): b is Section => b.kind === 'section' && !inline(b));
+
+/** 長（超過 900 字）且有 3 段以上會摺：段落摺成大綱，標題就是目錄。 */
+export function foldable(md: string): boolean {
+  return md.length > 900 && folding(reportBlocks(md)).length >= 3;
+}
 const afterWarn = (s: string) => s.slice(s.indexOf('⚠') + 1).trim() || s;
 
 /** 每一則 ⚠：where 是它所在那段（或子段）的標題，段外的是 ''。 */

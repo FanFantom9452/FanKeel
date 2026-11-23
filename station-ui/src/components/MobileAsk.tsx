@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { foldable, hasWarn, itemsIn, pathOnly, reportBlocks, warnsOf, withoutPlain } from '@/lib/mreport';
+import { foldable, folding, inline, itemsIn, pathOnly, reportBlocks, warnsOf, withoutPlain } from '@/lib/mreport';
 import type { Block } from '@/lib/mreport';
 import { HOLD_MS } from '@/lib/answer.js';
 import { RECOMMENDED, bareLabel } from '@/lib/model.js';
@@ -269,16 +269,16 @@ function ListView({ b, clamp }: { b: Extract<Block, { kind: 'list' }>; clamp: bo
   const lis = (cut ? b.items.slice(0, 6) : b.items).map((it, i) => <li key={i} dir="auto" className="whitespace-pre-line"><Inline text={it} /></li>);
   return (
     <>
-      {b.ordered ? <ol className={cls}>{lis}</ol> : <ul className={cls}>{lis}</ul>}
+      {b.ordered ? <ol start={b.start} className={cls}>{lis}</ol> : <ul className={cls}>{lis}</ul>}
       {cut ? <MoreBtn label={'還有 ' + (b.items.length - 6) + ' 項'} onClick={() => setMore(true)} /> : null}
     </>
   );
 }
 
-/** 表格：手機上放不下，一列畫成兩行——第一格粗體，其餘每格「欄名 值」，一格都不丟；超過 4 列先給 3 列。 */
-function TableView({ b }: { b: Extract<Block, { kind: 'table' }> }) {
+/** 表格：手機上放不下，一列畫成兩行——第一格粗體，其餘每格「欄名 值」，一格都不丟；長報告裡超過 4 列的先給 3 列。 */
+function TableView({ b, clamp }: { b: Extract<Block, { kind: 'table' }>; clamp: boolean }) {
   const [more, setMore] = useState(false);
-  const cut = b.rows.length > 4 && !more;
+  const cut = clamp && b.rows.length > 4 && !more;
   const label = '表格：' + b.head.map((h) => h.replace(/[*`]/g, '')).join('、') + '，' + b.rows.length + ' 列';
   return (
     <>
@@ -300,7 +300,7 @@ function TableView({ b }: { b: Extract<Block, { kind: 'table' }> }) {
 /** 一段：只有一小段話（160 字內）就和標題排成一行；其餘摺成 <details>，標題旁寫幾項、幾個 ⚠。 */
 function SectionView({ s, long, open }: { s: Extract<Block, { kind: 'section' }>; long: boolean; open: boolean }) {
   const first = s.body[0];
-  if (s.body.length <= 1 && (!first || (first.kind === 'para' && first.text.length <= 160)) && !hasWarn(s.title)) {
+  if (inline(s)) {
     return <p dir="auto"><b><Inline text={s.title} /></b>{first && first.kind === 'para' ? <>{'　'}<Inline text={first.text} /></> : null}</p>;
   }
   const n = itemsIn(s.body), w = warnsOf([s]).length, meta = [n ? n + ' 項' : '', w ? '⚠ ' + w : ''].filter(Boolean).join(' · ');
@@ -317,7 +317,7 @@ function BlockView({ b, long, open }: { b: Block; long: boolean; open: boolean }
   if (b.kind === 'para') return <p dir="auto" className="whitespace-pre-line"><Inline text={b.text} /></p>;
   if (b.kind === 'warn') return <p dir="auto" data-kind="warn" className="text-sd-warn"><Inline text={b.text} /></p>;
   if (b.kind === 'list') return <ListView b={b} clamp={long} />;
-  return <TableView b={b} />;
+  return <TableView b={b} clamp={long} />;
 }
 
 /** gate 報告（design §2）：plain 在最上面；超過 900 字且 3 段以上時段落摺成大綱加「全部展開」；⚠ 收成一個摺疊；只有路徑時說在檔案裡。 */
@@ -325,7 +325,7 @@ export function AskReport({ report, plain }: { report: string | null; plain: str
   const [all, setAll] = useState(false);
   const md = report ? withoutPlain(report, plain) : '';
   const blocks = reportBlocks(md), fold = foldable(md), long = md.length > 900;
-  const warns = long ? warnsOf(blocks) : [], nSec = blocks.filter((b) => b.kind === 'section').length;
+  const warns = long ? warnsOf(blocks) : [], nSec = folding(blocks).length;
   if (report && pathOnly(report)) {
     return (
       <article data-block="m-ask-report" className="flex flex-col gap-2 border-b py-3 text-sm">
@@ -351,8 +351,7 @@ export function AskReport({ report, plain }: { report: string | null; plain: str
           <Button type="button" size="sm" variant="outline" aria-pressed={all} onClick={() => setAll((v) => !v)}>{all ? '全部收起' : '全部展開'}</Button>
         </div>
       ) : null}
-      {/* <details open> 只在掛上時生效：全部展開／收起換 key，讓每一段照新的 open 重掛 */}
-      {blocks.map((b, i) => <BlockView key={i + (all ? 'o' : 'c')} b={b} long={long} open={!fold || all} />)}
+      {blocks.map((b, i) => <BlockView key={i} b={b} long={long} open={!fold || all} />)}
     </article>
   );
 }
