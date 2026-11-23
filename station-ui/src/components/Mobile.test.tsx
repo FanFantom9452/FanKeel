@@ -1,11 +1,9 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { dur } from '@/lib/format';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { StationData } from '@/lib/route';
-import { Mobile, clashesOf, deviceName, dotsOf, leftOf, leftWords, machineOf, outWords, quotaLeft, sessionHref, sessionOf, swipeOf, tabOf, whereOf, awayWords, paintOf, resetWords, usedOf } from './Mobile';
+import { Mobile, deviceName, dotsOf, machineOf, pageOf, sessionHref, sessionOf, tabOf, whereOf } from './Mobile';
 import * as mobile from './Mobile';
 import { codeIn } from '@/lib/scan';
 import { sayRefusal, stopWhy } from '@/lib/phoneWhy';
@@ -21,6 +19,15 @@ vi.mock('@/components/MobileMedia', () => ({
 // J2's session page; here only which id it was handed and its back.
 vi.mock('@/components/MobileSession', () => ({
   MobileSession: (p: { id: string; machine?: string; back(): void }) => <div data-block="m-session" data-id={p.id} data-machine={p.machine}><button type="button" onClick={p.back}>返回現在</button></div>,
+}));
+// Group B's panel (MobileInbox draws it for a one-tap ask); one button per option of the first question.
+vi.mock('@/components/MobileAsk', () => ({
+  MobileAsk: (p: { questions: { question: string; options: { label: string }[] }[]; onSend(a: Record<string, string>): void }) => <div data-block="m-ask">
+    {p.questions[0].options.map((o) => <button key={o.label} type="button" onClick={() => p.onSend({ [p.questions[0].question]: o.label })}>{o.label}</button>)}</div>,
+}));
+// Group E's list; it reads /station/todos.json itself, so here it only shows what the shell handed it.
+vi.mock('@/components/MobileTodos', () => ({
+  MobileTodos: (p: { base?: string; root: string | null; machine?: string; empty: string }) => <div data-block="m-todo" data-root={String(p.root)} data-base={p.base ?? ''} data-machine={p.machine ?? ''}>{p.empty}</div>,
 }));
 
 // vitest blanks every .css import, so the stylesheet is read from disk.
@@ -55,285 +62,125 @@ const text = (t: string, status: number) => () => new Response(t, { status });
 const LOAD = { loading: false, hasData: false, error: null, readAt: null };
 const mount = (reload = () => {}, data: { sessions: never[]; nonce?: string } | null = null) => render(<Mobile data={data} load={LOAD} now={T0} reload={reload} />);
 const hash = (h: string) => act(() => { window.location.hash = h; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-// A waiting gate is also a session row, and a failed read speaks in both lists, so list assertions read their own block.
-const inGates = () => within(document.querySelector('[data-block="m-gates"]') as HTMLElement);
-const inSessions = () => within(document.querySelector('[data-block="m-sessions"]') as HTMLElement);
 
 beforeEach(() => { window.location.hash = ''; document.documentElement.classList.remove('dark'); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Mobile helpers', () => {
-  it('seconds left, wait words, tabs', () => {
-    expect([leftOf(T0 + 98_400, T0), leftOf(T0 - 5, T0)]).toEqual([98, 0]);
-    expect(['', '#/', '#/ask', '#/rc', '#/quota', '#/progress', '#/pair/AB12CD34', '#/done', '#/s/abc', '#/s/a%2Fb', '#/s/abc/gate', '#/s/abc/x'].map(tabOf)).toEqual(['home', 'home', 'home', 'home', 'home', 'home', 'home', 'done', 'session', 'session', 'session', 'home']);
-    expect([sessionOf('#/s/a%2Fb'), sessionOf('#/s/a%2Fb/gate'), sessionOf('#/s/abc/x'), sessionOf('#/done'), sessionHref('a/b')]).toEqual(['a/b', 'a/b', null, null, '#/s/a%2Fb']);
-  });
   it('exports none of the names only its own tests used (todo station-ui-19)', () => {
     for (const name of ['answersOf', 'stageMedians', 'stopSession', 'codeIn', 'sayRefusal', 'stopWhy']) expect(mobile, name).not.toHaveProperty(name);
   });
-  it('route dots, where-words and swipes', () => {
-    expect(dotsOf(['a', 'b', 'c'], 'b')).toEqual(['done', 'cur', 'next']);
-    expect(dotsOf(['a', 'b'], 'zz')).toEqual(['next', 'next']);
-    expect([whereOf(['a', 'b', 'c'], 'c'), whereOf([], 'build')]).toEqual(['c 第 3 站，共 3 站', 'build']);
-    expect([swipeOf(-64, 0), swipeOf(63, 0), swipeOf(100, 51), swipeOf(120, 10)]).toEqual(['next', null, null, 'prev']);
-  });
 });
 
-describe('Mobile — 現在／完成（2026-11-19 m-redesign）', () => {
-  const rich = () => render(<Mobile data={STN} load={LOAD} now={T0} reload={() => {}} />);
-  it('gate cards come first, each a link into its session saying where it is and how long is left', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    mount();
-    const link = await screen.findByRole('link', { name: /^打開「TODO 全表盤點」的對話/ });
-    expect(link.getAttribute('href')).toBe('#/s/' + GATE.id);
-    expect(link.getAttribute('aria-label')).toBe('打開「TODO 全表盤點」的對話：' + Q + '（design 第 2 站，共 3 站，還 98 秒 可以從手機答）');
-    expect([...link.querySelectorAll('.msx-dots > span')].map((d) => d.getAttribute('data-d'))).toEqual(['done', 'cur', 'next']);
-    expect(document.querySelector('[data-block="m-gates"] .mg-count')!.textContent).toBe('1 個 session 在等你');
-    expect(document.querySelector('main > [data-block]')!.getAttribute('data-block')).toBe('m-gates');
-    expect(screen.getByRole('link', { name: '現在：1 個在等你' }).getAttribute('aria-current')).toBe('page');
-    expect(document.querySelectorAll('[data-block="m-tabbar"] a')).toHaveLength(2);
+const ASK = { plain: [], questions: GATE.questions };
+const shell = (more: object = {}) => model({ tasks: [row(GATE.id, 'TODO 全表盤點', 'gate', { gate: true, stage: 'design', machine: 'sh-pro6000', ask: ASK }),
+  row('529b3329', '合成聲音資料', 'running', { machine: 'sh-pro6000' }), row('idle1', '停著的', 'idle', { machine: 'sh-pro6000', project: 'thesis', root: 'F:\\ymlab\\thesis' })], ...more });
+const h1 = () => screen.getByRole('heading', { level: 1 }).textContent;
+const tabs = () => [...document.querySelectorAll('[data-block="m-tabbar"] a')] as HTMLAnchorElement[];
+
+describe('Mobile — shell (2026-11-22 prototype, design §1)', () => {
+  it('routes: 等你 home, Sessions, TODO, 回顧 (#/done too), the session page, the ☰ pages', () => {
+    expect(['', '#/', '#/ask', '#/pair/AB12CD34', '#/sessions', '#/todo', '#/review', '#/done', '#/s/abc', '#/s/abc/gate?m=lab', '#/set/pair', '#/remote', '#/about', '#/files'].map(tabOf))
+      .toEqual(['inbox', 'inbox', 'inbox', 'inbox', 'sessions', 'todo', 'review', 'review', 'session', 'session', 'page', 'page', 'page', 'page']);
+    expect([pageOf('#/set/pair'), pageOf('#/remote'), pageOf('#/about')]).toEqual(['pair', 'pair', 'about']);
+    expect([sessionOf('#/s/a%2Fb/gate'), machineOf('#/s/a%2Fb?m=lab-pc'), sessionHref('a/b', 'lab-pc')]).toEqual(['a/b', 'lab-pc', '#/s/a%2Fb?m=lab-pc']);
+    expect([dotsOf(['a', 'b', 'c'], 'b'), whereOf([], 'build')]).toEqual([['done', 'cur', 'next'], 'build']);
   });
-  it('a gate past its time reads 交回終端 on the card and still opens the session', async () => {
-    stub({ '/station/mobile.json': json(model({ gates: [{ ...GATE, until: T0 - 1000 }] })) });
+  it('four tabs at the bottom, 等你 first and current; it holds the inbox, its count and the way to the rest', async () => {
+    stub({ '/station/mobile.json': json(shell()) });
     mount();
-    await screen.findByText('交回終端');
-    const link = document.querySelector('[data-block="m-gates"] a.mg-card')!;
-    expect(link.getAttribute('aria-label')).toContain('已交回終端，要在電腦上答');
-    expect(link.getAttribute('href')).toBe('#/s/' + GATE.id);
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    expect(tabs().map((a) => a.textContent)).toEqual(['等你1，1 個在等你', 'Sessions', 'TODO', '回顧']);
+    expect(tabs()[0].getAttribute('aria-current')).toBe('page');
+    expect(h1()).toBe('等你');
+    expect(screen.getByRole('link', { name: /^其他 session/ }).textContent).toBe('其他 session：1 個在跑、1 個停著');
   });
-  it('with 11 waiting gates 3 cards show; 再顯示 8 張 opens the rest and 收起 folds them', async () => {
-    const gates = Array.from({ length: 11 }, (_, i) => ({ ...GATE, id: 'g' + i, task: '關卡' + i }));
-    stub({ '/station/mobile.json': json(model({ gates })) });
+  it('from 等你 a tab pushes one history entry, between other tabs it replaces, and 等你 goes back', async () => {
+    stub({ '/station/mobile.json': json(shell()) });
     mount();
-    await screen.findAllByText(Q);
-    const cards = () => document.querySelectorAll('[data-block="m-gates"] a.mg-card');
-    expect(cards()).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: '再顯示 8 張' }));
-    expect(cards()).toHaveLength(11);
-    fireEvent.click(screen.getByRole('button', { name: '收起' }));
-    expect(cards()).toHaveLength(3);
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    const n = window.history.length;
+    fireEvent.click(tabs()[1]);
+    expect([h1(), window.location.hash, window.history.length]).toEqual(['Sessions', '#/sessions', n + 1]);
+    fireEvent.click(tabs()[2]);
+    expect([h1(), window.location.hash, window.history.length]).toEqual(['TODO', '#/todo', n + 1]);
+    fireEvent.click(tabs()[0]);
+    await waitFor(() => expect(h1()).toBe('等你'));
   });
-  it('session rows: one link each into the session page, a state icon, route dots; past eight they fold', async () => {
-    const stuck = { since: T0, minutes: 5, preanswered: [], stopped: { kind: 'verify', command: 'npm test' } };
-    const many = Array.from({ length: 9 }, (_, i) => row('s' + i, '第 ' + i + ' 個', i === 0 ? 'idle' : 'running', { route: ['build', 'verify'], away: i === 1 ? stuck : null }));
-    stub({ '/station/mobile.json': json(model({ gates: [], tasks: many })) });
+  it('an answer held on 等你 survives a trip to Sessions and the session page: the row stays answered and 復原 still cancels it', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell()) });
     mount();
-    await inSessions().findByText('第 0 個');
-    const links = () => [...document.querySelectorAll('[data-block="m-sessions"] a.msx-row')];
-    expect(links()).toHaveLength(8);
-    expect([links()[0].getAttribute('href'), links()[0].getAttribute('aria-label')]).toEqual(['#/s/s0', '第 0 個：停下來，build 第 1 站，共 2 站，1 分前有動靜。點開看對話']);
-    expect([...document.querySelectorAll('[data-block="m-sessions"] .msx-item')].slice(0, 3).map((li) => li.getAttribute('data-state'))).toEqual(['idle', 'stuck', 'run']);
-    fireEvent.click(screen.getByRole('button', { name: '再顯示 1 個' }));
-    expect(links()).toHaveLength(9);
-    expect(screen.getByRole('button', { name: '只看前 8 個' }).getAttribute('aria-expanded')).toBe('true');
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Plan (Recommended)' }));
+    fireEvent.click(tabs()[1]);
+    fireEvent.click(screen.getByRole('link', { name: /^合成聲音資料：/ }));
+    fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
+    await waitFor(() => expect(h1()).toBe('Sessions'));
+    fireEvent.click(tabs()[0]);
+    await waitFor(() => expect(h1()).toBe('等你'));
+    expect([screen.getByText(/^已回答 · /).textContent, screen.queryByRole('button', { name: 'Go to Plan (Recommended)' })]).toEqual(['已回答 · Go to Plan', null]);
+    fireEvent.click(screen.getByRole('button', { name: '復原' }));
+    expect(screen.getByRole('button', { name: 'Go to Plan (Recommended)' })).toBeTruthy();
+    expect(hits.some((h) => h.url.endsWith('/answer'))).toBe(false);
   });
-  it('#/s/<id> draws MobileSession for that id with no tab bar; its back returns to 現在', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    rich();
-    await inGates().findByText(Q);
-    await hash('#/s/' + GATE.id);
-    expect(document.querySelector('[data-block="m-session"]')!.getAttribute('data-id')).toBe(GATE.id);
+  it('Sessions groups 等你, 在跑, 停著 with project and machine tags and an online dot on each row; a row pushes the session page and its back returns here', async () => {
+    stub({ '/station/mobile.json': json(shell({ tasks: [...shell().tasks, row('lab1', '別台的', 'running', { machine: 'lab' }), row('off1', '關機那台的', 'running', { machine: 'laptop', was: true, seen: 0 })] })) });
+    window.location.hash = '#/sessions';
+    mount();
+    await screen.findByText('別台的');
+    expect([...document.querySelectorAll('[data-block="m-sessions"] h2')].map((h) => h.textContent)).toEqual(['等你 1 個', '在跑 3 個', '停著 1 個']);
+    const off = screen.getByRole('link', { name: /^關機那台的：/ });
+    expect([off.textContent, off.querySelector('.m-live-dot')!.getAttribute('data-off')]).toEqual([expect.stringContaining('fankeel · laptop · 離線'), '']);
+    const lab = screen.getByRole('link', { name: /^別台的：/ });
+    expect([lab.getAttribute('href'), lab.textContent, lab.querySelector('.m-live-dot')!.getAttribute('data-off')]).toEqual(['#/s/lab1?m=lab', expect.stringContaining('fankeel · lab'), null]);
+    fireEvent.click(lab);
+    expect(document.querySelector('[data-block="m-session"]')!.getAttribute('data-machine')).toBe('lab');
     expect(document.querySelector('[data-block="m-tabbar"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
-    await screen.findByRole('heading', { level: 1, name: '現在' });
-    expect(window.location.hash).toBe('#/');
+    await waitFor(() => expect(h1()).toBe('Sessions'));
   });
-  it('a session hash may carry ?m=<machine>; the plain #/s/<id> stays this computer\'s', () => {
-    expect(['#/s/abc?m=lab', '#/s/abc/gate?m=lab', '#/s/abc?x=1'].map(tabOf)).toEqual(['session', 'session', 'home']);
-    expect([sessionOf('#/s/a%2Fb?m=lab-pc'), machineOf('#/s/a%2Fb?m=lab-pc'), machineOf('#/s/abc'), machineOf('#/done')]).toEqual(['a/b', 'lab-pc', null, null]);
-    expect([sessionHref('a/b', 'lab-pc'), sessionHref('a/b', undefined)]).toEqual(['#/s/a%2Fb?m=lab-pc', '#/s/a%2Fb']);
-  });
-  it('a gate card or a row on another computer links #/s/<id>?m=<machine>; one stamped with this host stays #/s/<id>', async () => {
-    const theirs = { ...GATE, id: 'lab-gate-1', task: '別台的', machine: 'lab' };
-    stub({ '/station/mobile.json': json(model({ gates: [{ ...GATE, machine: 'sh-pro6000' }, theirs], tasks: [row('lab-run-1', '別台在跑', 'running', { machine: 'lab' }), row('mine', '本機在跑', 'running', { machine: 'sh-pro6000' })] })) });
-    mount();
-    await inSessions().findByText('別台在跑');
-    expect([...document.querySelectorAll('[data-block="m-gates"] a.mg-card')].map((a) => a.getAttribute('href'))).toEqual(['#/s/' + GATE.id, '#/s/lab-gate-1?m=lab']);
-    expect([...document.querySelectorAll('[data-block="m-sessions"] a.msx-row')].map((a) => a.getAttribute('href'))).toEqual(['#/s/lab-run-1?m=lab', '#/s/mine']);
-  });
-  it('#/s/<id>?m=<machine> hands the machine to MobileSession; #/s/<id> hands none', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    rich();
-    await inGates().findByText(Q);
-    await hash('#/s/lab-gate-1?m=lab');
-    const s = () => document.querySelector('[data-block="m-session"]')!;
-    expect([s().getAttribute('data-id'), s().getAttribute('data-machine')]).toEqual(['lab-gate-1', 'lab']);
-    await hash('#/s/' + GATE.id);
-    expect([s().getAttribute('data-id'), s().getAttribute('data-machine')]).toEqual([GATE.id, null]);
-  });
-  it('#/remote opens 遠端與配對 (the session page links there when the phone is not paired); 關閉 goes back to #/', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    window.location.hash = '#/remote';
-    mount();
-    expect(await screen.findByRole('heading', { name: '遠端與配對' })).toBeTruthy();
-    fireEvent.click(within(document.querySelector('[data-block="m-remote-sheet"]') as HTMLElement).getByRole('button', { name: '關閉' }));
-    expect(document.querySelector('[data-block="m-remote-sheet"]')).toBeNull();
-    expect(window.location.hash).toBe('#/');
-  });
-  it('the card counts down on the station\'s clock: a browser clock 322 days behind still reads 22 分, not 7747 時', async () => {
-    // lib/stable.js freezes the render browser's Date at 2026-01-01T12:00Z while the fixture station runs on the real clock.
-    const ahead = T0 + 322 * 24 * H + 18 * H;
-    stub({ '/station/mobile.json': json(model({ at: ahead, gates: [{ ...GATE, since: ahead - 4 * M, until: ahead + 22 * M }] })) });
-    mount();
-    const card = await inGates().findByRole('link', { name: /^打開「TODO 全表盤點」的對話/ });
-    expect(card.querySelector('.mg-left')!.textContent).toBe('22 分');
-    expect(card.getAttribute('aria-label')).toContain('還 22 分 可以從手機答');
-  });
-  it('a session row\'s 前有動靜 is on the station\'s clock too: a browser 322 days behind still reads 3 分, not a negative', async () => {
-    const ahead = T0 + 322 * 24 * H + 18 * H;
-    stub({ '/station/mobile.json': json(model({ at: ahead, gates: [], tasks: [row('s0', '第 0 個', 'running', { updated: ahead - 3 * M })] })) });
-    mount();
-    const link = await inSessions().findByRole('link', { name: /^第 0 個：/ });
-    expect(link.getAttribute('aria-label')).toContain('，3 分前有動靜');
-  });
-  it('with no station-data yet the session page says 讀取中… and links back', async () => {
-    stub({ '/station/mobile.json': json(model()) });
+  it('a session page opened straight from a link has nothing behind it: back lands on 等你 at #/', async () => {
+    stub({ '/station/mobile.json': json(shell()) });
     window.location.hash = '#/s/' + GATE.id;
     mount();
-    expect(screen.getByRole('status').textContent).toBe('讀取中…');
-    expect(screen.getByRole('link', { name: '回到現在' }).getAttribute('href')).toBe('#/');
+    expect(document.querySelector('[data-block="m-session"]')!.getAttribute('data-id')).toBe(GATE.id);
+    fireEvent.click(screen.getByRole('button', { name: '返回現在' }));
+    expect([h1(), window.location.hash]).toEqual(['等你', '#/']);
   });
-  it('a sideways swipe moves 現在 → 完成 and back; a short or mostly vertical one does not', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    mount();
-    await inGates().findByText(Q);
-    const main = document.querySelector('main')!;
-    const swipe = (dx: number, dy: number) => {
-      fireEvent.touchStart(main, { touches: [{ clientX: 200, clientY: 300 }] });
-      fireEvent.touchEnd(main, { changedTouches: [{ clientX: 200 + dx, clientY: 300 + dy }] });
-    };
-    swipe(-40, 0);
-    swipe(-120, 80);
-    expect(window.location.hash).toBe('');
-    swipe(-120, 10);
-    await screen.findByRole('heading', { level: 1, name: '完成' });
-    swipe(120, 0);
-    await screen.findByRole('heading', { level: 1, name: '現在' });
+  it('/m reads /station/mobile.json only: with no station-data the session page draws at once', async () => {
+    const hits = stub({ '/station/mobile.json': json(shell()) });
+    mount(() => {}, null);
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    await hash('#/s/' + GATE.id);
+    expect([document.querySelector('[data-block="m-session"]') !== null, screen.queryByText('讀取中…')]).toEqual([true, null]);
+    expect([...new Set(hits.map((h) => h.url))]).toEqual(['/station/mobile.json']);
   });
-  it('撞檔 and 停了沒收 fold into one line; opened, it names the file, who is on it, and links the desktop 工作 page', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    rich();
-    await inGates().findByText(Q);
-    const fold = document.querySelector('[data-block="m-blocked"]') as HTMLDetailsElement;
-    expect([fold.open, fold.querySelector('summary')!.textContent]).toEqual([false, '1 個檔撞了 · 1 個停了沒收']);
-    expect(fold.textContent).toMatch(/lib\/station\.js[\s\S]*設計、發版 都在改[\s\S]*1 個 session 停了沒收/);
-    expect(within(fold).getByRole('link', { name: '到桌機 工作 清掉' }).getAttribute('href')).toBe('/?full=1' + hrefOf('work'));
-  });
-  it('遠端與配對 opens a sheet with the RC sessions, live first, and the pairing section; 關閉 closes it', async () => {
-    stub({ '/station/mobile.json': json(model({ rc: { live: [{ id: 'r1', task: '連著的', name: '', machine: 'sh-pro6000' }], ended: [{ id: 'r2', task: '', name: '舊的', machine: 'sh-pro6000' }] } })) });
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: '遠端與配對' }));
-    await screen.findByText('連著的');
-    const sheet = document.querySelector('[data-block="m-remote-sheet"]') as HTMLElement;
-    expect(sheet.querySelector('[data-block="m-rc"]')!.textContent).toMatch(/連著的[\s\S]*連著[\s\S]*舊的[\s\S]*已結束/);
-    expect(sheet.querySelector('[data-block="m-pair"]')).not.toBeNull();
-    fireEvent.click(within(sheet).getByRole('button', { name: '關閉' }));
-    expect(document.querySelector('[data-block="m-remote-sheet"]')).toBeNull();
-  });
-  it('while the first read is out: busy skeletons, and neither list claims to be empty', async () => {
-    stub({ '/station/mobile.json': () => new Promise<Response>(() => {}) });
-    mount();
-    const gates = document.querySelector('[data-block="m-gates"]')!;
-    expect([gates.getAttribute('aria-busy'), gates.querySelectorAll('.m-sk').length]).toEqual(['true', 2]);
-    expect(screen.queryByText('沒有人在等你')).toBeNull();
-    expect(document.querySelector('[data-block="m-sessions"]')!.textContent).not.toContain('沒有 session 開著');
-  });
-  it('when the first read fails, 開著的 session says why instead of standing empty, and its retry reads again', async () => {
-    const hits = stub({ '/station/mobile.json': text('boom', 500) });
-    const { unmount } = mount();
-    const alert = await inSessions().findByRole('alert');
-    expect(alert.textContent).toContain('讀不到 session 清單');
-    fireEvent.click(within(alert).getByRole('button', { name: '重新讀取清單' }));
-    await act(async () => {});
-    expect(hits.filter((h) => h.url === '/station/mobile.json')).toHaveLength(2);
-    unmount();
-    stub({ '/station/mobile.json': text('pair this phone first', 401) });
-    mount();
-    expect((await inSessions().findByRole('alert')).textContent).toContain('這支手機還沒配對');
-  });
-  it('nothing waiting and nothing open: 沒有人在等你, 沒有 session 開著, and no count on 現在', async () => {
-    stub({ '/station/mobile.json': json(model({ gates: [], tasks: [] })) });
-    mount();
-    await screen.findByText('沒有人在等你');
-    expect(screen.getByText('沒有 session 開著。')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '現在' }).querySelector('.m-tab-n')).toBeNull();
-  });
-});
-
-describe('Mobile — list, errors, tabs', () => {
-  it('a 500 says when the computer last answered; a 401 says to pair', async () => {
-    stub({ '/station/mobile.json': text('boom', 500) });
-    const { unmount } = mount();
-    expect((await inGates().findByRole('alert')).textContent).toContain('連不到電腦：station 上次回應在 —。');
-    expect(document.querySelector('[data-block="m-topbar"]')!.textContent).toContain('連不到電腦');
-    unmount();
-    stub({ '/station/mobile.json': text('pair this phone first', 401) });
-    mount();
-    expect((await inGates().findByRole('alert')).textContent).toContain('這支手機還沒配對');
-  });
-  it('re-reads every 5 seconds; a failed read keeps the cards, and retry reconnects', async () => {
-    let down = false;
-    const hits = stub({ '/station/mobile.json': () => (down ? new Response('boom', { status: 500 }) : json(model())()) });
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    mount();
-    await inGates().findByText(Q);
-    down = true;
-    await act(() => vi.advanceTimersByTimeAsync(5000));
-    expect(hits.filter((h) => h.url === '/station/mobile.json')).toHaveLength(2);
-    const alert = await inGates().findByRole('alert');
-    expect(alert.textContent).toMatch(/連不到電腦：sh-pro6000 上次回應在 \d\d:\d\d。/);
-    expect(document.querySelector('[data-gate="' + GATE.id + '"]')).toBeTruthy();
-    expect(document.querySelector('.m-live-dot[data-off]')).not.toBeNull();
-    down = false;
-    fireEvent.click(within(alert).getByRole('button', { name: '重新連到電腦' }));
-    await act(async () => {});
-    expect(hits.filter((h) => h.url === '/station/mobile.json')).toHaveLength(3);
-    expect(inGates().queryByRole('alert')).toBeNull();
-    expect(document.querySelector('[data-block="m-topbar"]')!.textContent).toContain('電腦連著');
-  });
-  it('完成 while the first read is out: 讀取中…, and it does not claim to be empty', async () => {
-    stub({ '/station/mobile.json': () => new Promise<Response>(() => {}) });
-    window.location.hash = '#/done';
-    mount();
-    const done = document.querySelector('[data-block="m-done"]')!;
-    expect(done.textContent).toContain('讀取中…');
-    expect(done.textContent).not.toMatch(/沒有完成的|0 筆/);
-  });
-  it('完成 on a 500 says when, on a 401 says to pair, and does not claim to be empty', async () => {
-    stub({ '/station/mobile.json': text('boom', 500) });
-    window.location.hash = '#/done';
-    const { unmount } = mount();
-    expect((await screen.findByRole('alert')).textContent).toContain('連不到電腦：station 上次回應在 —。');
-    expect(document.querySelector('[data-block="m-done"]')!.textContent).not.toMatch(/沒有完成的|0 筆/);
-    unmount();
-    stub({ '/station/mobile.json': text('pair this phone first', 401) });
-    mount();
-    expect((await screen.findByRole('alert')).textContent).toContain('這支手機還沒配對');
-  });
-  it('the 完成 tab lists what finished', async () => {
-    stub({ '/station/mobile.json': json(model({ done: [...model().done, { id: 'aa', task: '別的', kind: 'stage', stage: 'design', at: T0, usd: null }] })) });
+  it('回顧 lists what finished in 48 hours with project and machine tags and an online dot, #/done included; TODO lists every project\'s open TODOs, the full list a line below', async () => {
+    const done = [{ id: 'ee045276', task: '桌機 ZIP 轉換', kind: 'end', stage: 'land', at: T0 - 3600e3, usd: 4.21, project: 'fankeel', machine: 'sh-pro6000' },
+      { id: 'lp1', task: '筆電上完成的', kind: 'stage', stage: 'build', at: T0, usd: null, project: 'thesis', machine: 'laptop' }];
+    const machines = [{ name: 'sh-pro6000', state: 'on', me: true, seen: T0, n: 3 }, { name: 'laptop', state: 'off', me: false, seen: T0, n: 1 }];
+    stub({ '/station/mobile.json': json(shell({ done, machines })) });
     window.location.hash = '#/done';
     mount();
     await screen.findByText('桌機 ZIP 轉換');
-    expect(document.querySelector('[data-block="m-done"]')!.textContent).toMatch(/任務結束[\s\S]*\$4\.21/);
-    expect(document.querySelector('[data-block="m-done"]')!.textContent).toMatch(/design 完成[\s\S]*—/);
+    expect(h1()).toBe('回顧');
+    expect([...document.querySelectorAll('[data-block="m-done"] .m-row')].map((r) => [r.querySelector('[data-block="m-tags"]')!.textContent, r.querySelector('.m-live-dot')!.getAttribute('data-off')]))
+      .toEqual([['fankeel · sh-pro6000', null], ['thesis · laptop · 離線', '']]);
+    await hash('#/todo');
+    expect(document.querySelectorAll('[data-block="m-todo"]')).toHaveLength(1);
+    const todos = document.querySelector('[data-block="m-todo"]')!;
+    expect([todos.getAttribute('data-root'), todos.getAttribute('data-base'), todos.getAttribute('data-machine'), todos.textContent]).toEqual(['null', '', '', '沒有開著的 TODO。']);
+    expect(screen.getByRole('link', { name: '到桌機看 TODO 全表' }).getAttribute('href')).toBe('/?full=1' + hrefOf('work'));
   });
-  it('an empty 完成 says so; the remote sheet with no RC sessions says so', async () => {
-    stub({ '/station/mobile.json': json(model({ done: [] })) });
-    window.location.hash = '#/done';
+  it('a failed read says when the computer last answered, in the top bar too, and retry reads again', async () => {
+    const hits = stub({ '/station/mobile.json': text('boom', 500) });
     mount();
-    await screen.findByText('48 小時內沒有完成的');
-    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
-    expect(await screen.findByText('沒有開過 Remote Control 的 session')).toBeTruthy();
-  });
-  it('theme toggles the dark class', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    mount();
-    const theme = screen.getByRole('button', { name: '切換深淺色' });
-    fireEvent.click(theme);
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-    fireEvent.click(theme);
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('連不到電腦：station 上次回應在 —。');
+    expect(document.querySelector('[data-block="m-topbar"]')!.textContent).toContain('連不到電腦');
+    fireEvent.click(within(alert).getByRole('button', { name: '重新連到電腦' }));
+    await act(async () => {});
+    expect(hits.filter((h) => h.url === '/station/mobile.json')).toHaveLength(2);
   });
 });
 
@@ -346,10 +193,9 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     expect(body, sel).not.toBe('');
     return body;
   };
-  it('phone and sheet are 412px wide at most; the tab bar is two columns', () => {
+  it('phone and sheet are 412px wide at most', () => {
     expect(block('.m-phone')).toMatch(/max-inline-size:\s*412px/);
     expect(block('.m-sheet')).toMatch(/max-inline-size:\s*412px/);
-    expect(block('.m-tabs')).toMatch(/grid-template-columns:\s*repeat\(2,/);
   });
   it('every tap target class is at least 44px tall', () => {
     for (const sel of ['.m-btn', '.m-own', ':is(.m-phone, .m-sheet) .sd-link']) expect(block(sel), sel).toMatch(/min-block-size:\s*44px/);
@@ -374,18 +220,6 @@ describe('Mobile — 412px frame, 44px targets, focus rings', () => {
     expect(selectors).toContain('button.m-row:active');
     expect(selectors.filter((x) => /(^|\s)\.m-row:(active|hover)/.test(x))).toEqual([]);
   });
-  it('every control on 現在 and in the remote sheet carries a class that makes it a 44px target', async () => {
-    const many = Array.from({ length: 9 }, (_, i) => row('s' + i, '第 ' + i + ' 個', 'running'));
-    stub({ '/station/mobile.json': json(model({ tasks: many, gates: Array.from({ length: 4 }, (_, i) => ({ ...GATE, id: 'g' + i })) })) });
-    render(<Mobile data={STN} load={LOAD} now={T0} reload={() => {}} />);
-    await inGates().findAllByText(Q);
-    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
-    await screen.findByRole('textbox', { name: '8 位配對碼' });
-    const tap = ['m-btn', 'm-icon-btn', 'm-tab', 'sd-link', 'm-own', 'm-fold-h', 'mg-card', 'msx-row', 'mqb'];
-    const controls = [...document.querySelectorAll('button, a[href], textarea, input, summary')];
-    expect(controls.length).toBeGreaterThan(15);
-    expect(controls.filter((el) => !tap.some((c) => el.classList.contains(c))).map((el) => el.outerHTML.slice(0, 80))).toEqual([]);
-  });
 });
 
 const pairBlock = () => document.querySelector('[data-block="m-pair"]') as HTMLElement;
@@ -405,7 +239,7 @@ describe('Mobile helpers — pairing code, device names, refusals', () => {
 });
 
 describe('Mobile — pairing', () => {
-  const openRemote = async () => { mount(); fireEvent.click(await screen.findByRole('button', { name: '遠端與配對' })); };
+  const openRemote = async () => { window.location.hash = '#/set/pair'; mount(); };
   it('the 遠端與配對 sheet scans a QR and pairs with its code', async () => {
     const hits = stub({ '/station/mobile.json': json(model()), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
     await openRemote();
@@ -463,7 +297,7 @@ describe('Mobile — pairing', () => {
     // StrictMode runs the mount effect twice; a spent code must still be posted once.
     render(<StrictMode><Mobile data={null} load={LOAD} now={T0} reload={() => {}} /></StrictMode>);
     await screen.findByText('配對好了，這頁會接著讀電腦上的 session');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('現在');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('等你');
     expect(hits.filter((h) => h.url === '/station/remote/pair')).toHaveLength(1);
     expect(window.location.hash).toBe('#/');
     expect(within(pairBlock()).queryByRole('textbox')).toBeNull();
@@ -472,7 +306,7 @@ describe('Mobile — pairing', () => {
     const hits = stub({ '/station/mobile.json': json(model()), '/station/remote/pair': json({ device: { id: 'd1' } }, 201) });
     window.location.hash = '#/pair/ab12cd34';
     mount();
-    await inGates().findByText(Q);
+    await screen.findByRole('heading', { level: 1, name: '等你' });
     await act(async () => {});
     expect(hits.some((h) => h.url === '/station/remote/pair')).toBe(false);
     expect(pairBlock()).toBeNull();
@@ -488,7 +322,7 @@ describe('Mobile — pairing', () => {
     await screen.findByText('配對好了，這頁會接著讀電腦上的 session');
     await hash('#/done');
     await hash('#/');
-    await inGates().findByText(Q);
+    await screen.findByRole('heading', { level: 1, name: '等你' });
     expect(hits.filter((h) => h.url === '/station/remote/pair')).toHaveLength(1);
     expect(pairBlock()).toBeNull();
   });
@@ -532,31 +366,10 @@ describe('Mobile — pairing', () => {
     stub({ '/station/mobile.json': text('pair this phone first', 401) });
     mount();
     await screen.findByText('這支手機還沒配對，或配對失效了。');
-    expect([...document.querySelectorAll('main > [data-block]')].slice(0, 2).map((b) => b.getAttribute('data-block'))).toEqual(['m-gates', 'm-pair']);
+    expect([...document.querySelectorAll('main > [data-block]')].slice(0, 2).map((b) => b.getAttribute('data-block'))).toEqual(['m-pair']);
     await hash('#/done');
     await hash('#/');
     expect(within(pairBlock()).getByRole('button', { name: '掃桌機測站上的 QR' })).toBeTruthy();
-  });
-  it('unpaired with 遠端與配對 open, the two pairing sections share no id and each points at its own heading and note', async () => {
-    stub({ '/station/mobile.json': text('pair this phone first', 401) });
-    mount();
-    await screen.findByText('這支手機還沒配對，或配對失效了。');
-    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
-    await screen.findByRole('heading', { name: 'RC 對話' });
-    const blocks = () => [...document.querySelectorAll('[data-block="m-pair"]')] as HTMLElement[];
-    expect(blocks()).toHaveLength(2);
-    // The open drawer hides the page behind it from the accessibility tree, so the inline copy is reached by selector.
-    for (const b of blocks()) {
-      fireEvent.change(b.querySelector('input')!, { target: { value: 'short' } });
-      fireEvent.click(b.querySelector('[data-action="pair"]')!);
-    }
-    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
-    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
-    for (const b of blocks()) {
-      expect(document.getElementById(b.getAttribute('aria-labelledby')!)!.closest('[data-block="m-pair"]')).toBe(b);
-      const box = b.querySelector('input')!;
-      expect(document.getElementById(box.getAttribute('aria-describedby')!)!.closest('[data-block="m-pair"]')).toBe(b);
-    }
   });
 });
 
@@ -566,39 +379,7 @@ describe('Mobile — dark form controls', () => {
   });
 });
 
-// 現在頁（mockup.html screen-phone）讀的 station-data：兩個在跑的任務都在 design，舊的那個走完 design 用了 8 分，
-// 所以 design 的中位是 8 分；兩個在跑的還在 design，不算。帳號 1 是使用中的，帳號 2 的 5h 窗已重設。
-const H = 3600e3;
-const M = 60e3;
-const STN = {
-  nonce: 'n0',
-  quota: { accounts: [
-    { key: '4 12:00', windows: [{ end: T0 + 2 * H, steps: [{ v: 20 }, { v: 38 }] }], forecast: { at: T0, pct: 65, out: T0 + 30 * H }, out5: T0 + 3 * H },
-    { key: '5 03:00', windows: [{ end: T0 - H, steps: [{ v: 90 }] }], forecast: { at: T0 - H, pct: 29, out: null }, out5: null },
-  ] },
-  sessions: [
-    { id: GATE.id, state: 'live', task: '設計', project: 'fankeel', stage: 'design', route: ['survey', 'design', 'plan'], usd: 3, agentUsd: 0.42, account: '4 12:00', updated: T0, claims: ['lib/station.js'],
-      stages: [{ stage: 'survey', from: T0 - 50 * M, to: T0 - 40 * M }, { stage: 'design', from: T0 - 3 * M, to: T0 }] },
-    { id: '529b3329', state: 'live', task: '發版', project: 'fankeel-dist', stage: 'design', route: ['design', 'build'], usd: 1, agentUsd: 0, account: '5 03:00', updated: T0 - H, claims: ['lib/station.js'],
-      stages: [{ stage: 'design', from: T0 - 14 * M, to: T0 }] },
-    { id: 'c0', state: 'ended', task: '舊的', stage: 'land', route: ['design', 'land'], stages: [{ stage: 'design', from: T0 - 10 * H, to: T0 - 10 * H + 8 * M }] },
-    { id: 'd0', state: 'stale', task: '停了', stage: 'build', route: ['build'], updated: T0 - 3 * H, stages: [] },
-  ],
-} as unknown as StationData;
-
 describe('Mobile 現在 — data from station-data', () => {
-  it('quota left: the account in use first, a 5h window past its end reads full, 7d from the forecast', () => {
-    expect(quotaLeft(STN, T0).map((a) => [a.name, a.inUse, a.left5, a.left7, a.out5, a.out7])).toEqual([
-      ['帳號 1', true, 62, 35, T0 + 3 * H, T0 + 30 * H],
-      ['帳號 2', false, 100, 71, null, null],
-    ]);
-    expect(quotaLeft(null, T0)).toEqual([]);
-  });
-  it('clashes are files two live sessions claim; out words say the time, the weekday when not today, or that it lasts', () => {
-    expect(clashesOf(STN)).toEqual([{ file: 'lib/station.js', tasks: ['設計', '發版'] }]);
-    const noon = new Date(2026, 10, 18, 12, 0).getTime();
-    expect([outWords(noon + 3 * H, noon), outWords(new Date(2026, 10, 19, 22, 0).getTime(), noon), outWords(null, noon)]).toEqual(['約 15:00 用完', '約 週四 22:00 用完', '重設前用不完']);
-  });
   it('stopWhy: every reason /station/stop sends reads in Chinese; an unknown one is never shown raw', () => {
     const reasons: [number, string][] = [
       [409, 'no such session on this page'], [409, 'that session is not running: no live process'], [409, 'that process is the station itself'],
@@ -615,111 +396,6 @@ describe('Mobile 現在 — data from station-data', () => {
 });
 
 describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-sheet）', () => {
-  const page = (data: StationData | null, load = LOAD) => render(<Mobile data={data} load={load} now={T0} reload={() => {}} />);
-  const btn = () => document.querySelector('[data-block="m-topbar"] [data-block="m-quota"]') as HTMLElement;
-  const sheet = () => document.querySelector('[data-block="m-quota-sheet"]') as HTMLElement;
-  it('helpers: paint lines at 80 and 95, used from left, reset words', () => {
-    expect([null, 0, 79, 80, 94, 95].map(paintOf)).toEqual(['none', 'ok', 'ok', 'warn', 'warn', 'over']);
-    expect([usedOf(62), usedOf(null)]).toEqual([38, null]);
-    const noon = new Date(2026, 10, 18, 12, 0).getTime();
-    expect([resetWords(noon + 2 * H, noon, false), resetWords(new Date(2026, 10, 20, 9, 0).getTime(), noon, true), resetWords(null, noon, true)]).toEqual([dur(2 * H) + '後重置', '週五 09:00 重置', '重置時間未知']);
-    expect(awayWords({ since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm test' }, stuck: { why: 'lint', run: null, more: 2 } })).toBe('離開中 37 分 · 代答 1 站 · 停在 verify：npm test · 卡住：lint（另 2 個）');
-  });
-  const [ACC1, ACC2] = (STN as unknown as { quota: { accounts: { forecast: object }[] } }).quota.accounts;
-  const withAcc1 = (more: object, sessions?: object[]) => ({ ...STN, ...(sessions && { sessions }), quota: { accounts: [{ ...ACC1, ...more }, ACC2] } }) as unknown as StationData;
-  it('the top bar gauge reads the account in use and names it: 5h used as the number, painted by the higher of 5h and 7d', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    const first = page(STN);
-    await inGates().findByText(Q);
-    expect([btn().textContent, btn().getAttribute('data-paint'), btn().getAttribute('aria-label')]).toEqual(['38%', 'ok', '額度（帳號 1）：5 小時用了 38%，7 天用了 65%。點開看何時重置']);
-    first.unmount();
-    page(withAcc1({ forecast: { ...ACC1.forecast, pct: 85 } }));
-    await inGates().findByText(Q);
-    expect([btn().textContent, btn().getAttribute('data-paint')]).toEqual(['38%', 'warn']);
-  });
-  it('with no live session carrying an account the gauge is the first account, named; an unknown 7d says it has no reading', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    page(withAcc1({ forecast: null }, []));
-    await inGates().findByText(Q);
-    expect(btn().getAttribute('aria-label')).toBe('額度（帳號 1）：5 小時用了 38%，7 天還沒有讀數。點開看何時重置');
-  });
-  it('the 7d reset comes from the forecast and reads 週X HH:MM 重置; one already past reads unknown', async () => {
-    const at = T0 + 50 * H;
-    expect([quotaLeft(withAcc1({ forecast: { ...ACC1.forecast, resets: at } }), T0)[0].reset7, quotaLeft(withAcc1({ forecast: { ...ACC1.forecast, resets: T0 - H } }), T0)[0].reset7]).toEqual([at, null]);
-    stub({ '/station/mobile.json': json(model()) });
-    const first = page(withAcc1({ forecast: { ...ACC1.forecast, resets: at } }));
-    await inGates().findByText(Q);
-    fireEvent.click(btn());
-    expect(sheet().textContent).toMatch(/7 天[\s\S]*剩 35% · 週[日一二三四五六] \d\d:\d\d 重置 · 照現在速度/);
-    expect(sheet().textContent).toContain('剩 35% · ' + resetWords(at, T0, true));
-    first.unmount();
-    page(withAcc1({ forecast: { ...ACC1.forecast, resets: T0 - H } }));
-    await inGates().findByText(Q);
-    fireEvent.click(btn());
-    expect(sheet().textContent).toContain('剩 35% · 重置時間未知');
-  });
-  it('tapping it opens the sheet: each account, 5 小時 and 7 天, what is left, when it resets, when it runs out', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    page(STN);
-    await inGates().findByText(Q);
-    fireEvent.click(btn());
-    const text = sheet().textContent!;
-    expect(text).toMatch(/帳號 1[\s\S]*使用中[\s\S]*5 小時[\s\S]*用了 38%/);
-    expect(text).toContain('剩 62% · ' + dur(2 * H) + '後重置 · 照現在速度' + outWords(T0 + 3 * H, T0));
-    expect(text).toMatch(/7 天[\s\S]*用了 65%[\s\S]*剩 35% · 重置時間未知 · 照現在速度/);
-    expect(text).toMatch(/帳號 2[\s\S]*剩 100% · 重置時間未知 · 照現在速度重置前用不完/);
-    expect(within(sheet()).getByRole('link', { name: '到桌機 回顧 › 花費 看各帳號' }).getAttribute('href')).toBe('/?full=1' + hrefOf('review', undefined, 'spend'));
-    fireEvent.click(within(sheet()).getByRole('button', { name: '關閉' }));
-    expect(sheet()).toBeNull();
-  });
-  it('a populated account (the render fixture has none): gauge 38%, both windows used, left, reset and run-out in the sheet', async () => {
-    const at7 = T0 + 50 * H;
-    stub({ '/station/mobile.json': json(model()) });
-    page(withAcc1({ forecast: { ...ACC1.forecast, resets: at7 } }));
-    await inGates().findByText(Q);
-    expect([btn().textContent, btn().getAttribute('data-paint')]).toEqual(['38%', 'ok']);
-    fireEvent.click(btn());
-    const acc = within(sheet()).getByRole('region', { name: '帳號 1' });
-    const rows = [...acc.querySelectorAll('.mqs-win')].map((w) => [w.querySelector('.mqs-name')!.textContent, w.querySelector('.mqs-v')!.textContent, w.querySelector('.mqs-sub')!.textContent]);
-    expect(rows).toEqual([
-      ['5 小時', '用了 38%', '剩 62% · ' + resetWords(T0 + 2 * H, T0, false) + ' · 照現在速度' + outWords(T0 + 3 * H, T0)],
-      ['7 天', '用了 65%', '剩 35% · ' + resetWords(at7, T0, true) + ' · 照現在速度' + outWords(T0 + 30 * H, T0)],
-    ]);
-    expect([...acc.querySelectorAll('.m-meter-fill')].map((f) => (f as HTMLElement).style.inlineSize)).toEqual(['38%', '65%']);
-  });
-  it('over 95% the gauge turns over and carries an alert mark', async () => {
-    const [a, b] = (STN as unknown as { quota: { accounts: object[] } }).quota.accounts;
-    const hot = { ...STN, quota: { accounts: [{ ...a, windows: [{ end: T0 + 2 * H, steps: [{ v: 97 }] }] }, b] } } as unknown as StationData;
-    stub({ '/station/mobile.json': json(model()) });
-    page(hot);
-    await inGates().findByText(Q);
-    expect([btn().getAttribute('data-paint'), btn().querySelector('.mqb-alert')]).toEqual(['over', expect.anything()]);
-  });
-  it('loading, empty and error: a busy placeholder, a dash that opens 還沒有讀數, an alert that opens 重新讀取額度', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    const first = page(null, { ...LOAD, loading: true });
-    expect([btn().getAttribute('data-state'), btn().getAttribute('aria-busy')]).toEqual(['loading', 'true']);
-    first.unmount();
-    const second = page({ sessions: [] } as unknown as StationData);
-    await inGates().findByText(Q);
-    expect([btn().getAttribute('data-state'), btn().textContent]).toEqual(['empty', '—%']);
-    fireEvent.click(btn());
-    expect(sheet().textContent).toContain('還沒有讀數。');
-    second.unmount();
-    const reload = vi.fn();
-    render(<Mobile data={null} load={{ ...LOAD, error: { why: 'boom', next: 'x' } }} now={T0} reload={reload} />);
-    await inGates().findByText(Q);
-    expect([btn().getAttribute('data-state'), btn().getAttribute('aria-label')]).toEqual(['error', '額度讀不到，點開看原因']);
-    fireEvent.click(btn());
-    fireEvent.click(within(sheet()).getByRole('button', { name: '重新讀取額度' }));
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-  it("with no reading the gauge reads —% in the number's slot, not a lone dash beside the icon, and says 還沒有讀數", async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    page({ sessions: [] } as unknown as StationData);
-    await inGates().findByText(Q);
-    expect([btn().querySelector('svg') !== null, btn().querySelector('.mqb-v')!.textContent, btn().getAttribute('aria-label')]).toEqual([true, '—%', '額度：還沒有讀數，點開看原因']);
-  });
   it('a sheet taller than 305x568 scrolls its body to the last line: header fixed, body flexes down to 0 and scrolls', () => {
     expect(rule('.m-sheet')).toMatch(/max-block-size:\s*92dvh/);
     const body = rule('.m-sheet-body');
@@ -729,33 +405,6 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
   });
   it("the sheet body's last line clears the home indicator (viewport-fit=cover)", () => {
     expect(rule('.m-sheet-body')).toMatch(/padding-block-end:\s*max\(16px, env\(safe-area-inset-bottom\)\)/);
-  });
-  it('while a sheet is open the page behind is hidden from screen readers and takes no taps', async () => {
-    stub({ '/station/mobile.json': json(model()) });
-    page(STN);
-    await inGates().findByText(Q);
-    fireEvent.click(screen.getByRole('button', { name: '遠端與配對' }));
-    const phone = document.querySelector('[data-block="m-phone"]') as HTMLElement;
-    expect([phone.closest('[aria-hidden="true"]') !== null, document.body.style.pointerEvents]).toEqual([true, 'none']);
-    fireEvent.click(within(document.querySelector('[data-block="m-remote-sheet"]') as HTMLElement).getByRole('button', { name: '關閉' }));
-    expect(phone.closest('[aria-hidden="true"]')).toBeNull();
-  });
-  it('a session away from the desk carries one more line saying what happened while away', async () => {
-    const away = { since: T0, minutes: 37, preanswered: ['survey'], stopped: { kind: 'verify', command: 'npm-run-a-very-long-command-name-with-no-spaces-at-all' } };
-    stub({ '/station/mobile.json': json(model({ gates: [], tasks: [row('a1', '離開中的', 'running', { away })] })) });
-    mount();
-    const line = await screen.findByText(/^離開中 37 分/);
-    expect([line.className, line.closest('a')!.getAttribute('aria-label')]).toEqual(['m-away-sum', expect.stringContaining('離開中 37 分 · 代答 1 站 · 停在 verify：npm-run-a-very-long')]);
-  });
-  it('at 305px the top bar fits: 現在 never wraps per character, and below 360px the live text is read but not drawn', async () => {
-    // 24 padding + 4 gaps of 8 + h1 32 + 連不到電腦 76 + gauge up to 88 + two 44px buttons = 340 > 305; the dot alone is 8.
-    expect(rule('[data-block="m-topbar"] > h1')).toMatch(/white-space:\s*nowrap/);
-    expect(rule('[data-block="m-topbar"] > h1')).toMatch(/flex-shrink:\s*0/);
-    expect(css).toMatch(/@media \(max-width: 359px\)\s*\{\s*\.m-live-t\s*\{[^}]*position:\s*absolute;[^}]*clip-path:\s*inset\(50%\)/);
-    stub({ '/station/mobile.json': json(model()) });
-    mount();
-    await inGates().findByText(Q);
-    expect(document.querySelector('[data-block="m-topbar"] .m-live[role="status"] > .m-live-t')!.textContent).toBe('電腦連著');
   });
   it('the gate pin sits under the bar\'s one rule: no top border or radius of its own, J2\'s 50dvh cap kept, the mockup\'s 16px padding', () => {
     const pin = rule('[data-block="m-gate-pin"]');
