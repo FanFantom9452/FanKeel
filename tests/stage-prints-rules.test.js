@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { rulesFor, templateFor } = require('../lib/stages.js');
+const { rulesFor, templateFor, handoverLabels } = require('../lib/stages.js');
+// At plan, option one is the handover label (lib/stages.js handoverNextLabel).
+const HANDOVER = handoverLabels(['survey', 'plan', 'build', 'verify', 'land']).handover;
 const tmp = require('./tmp.js');
 const { answerGate } = require('./gate-answered.js');
 
@@ -32,7 +34,7 @@ test('task.js stage prints the new stage\'s rules and output shape, and says to 
     run(dir, ['stage', 'design', '--session', A]);
     const { out, code } = run(dir, ['stage', 'plan', '--session', A]);
     assert.equal(code, 0, out);
-    assert.ok(out.includes('stage rules:\n  - ' + rulesFor('plan', { next: 'build' })[0]), out);
+    assert.ok(out.includes('stage rules:\n  - ' + rulesFor('plan', { next: 'build', nextLabel: HANDOVER })[0]), out);
     assert.ok(out.includes('output shape:\n  ' + templateFor('plan').split('\n')[0]), out);
     assert.ok(out.trimEnd().endsWith(GO), out);
 });
@@ -43,7 +45,7 @@ test('task.js start prints the first stage\'s rules and output shape, and says t
     const dir = tmp('fankeel-start-rules-');
     const { out, code } = run(dir, ['start', '--session', A, '--task', 'a fixture task', '--route', 'plan,build']);
     assert.equal(code, 0, out);
-    assert.ok(out.includes('stage rules:\n  - ' + rulesFor('plan', { next: 'build' })[0]), out);
+    assert.ok(out.includes('stage rules:\n  - ' + rulesFor('plan', { next: 'build', nextLabel: HANDOVER })[0]), out);
     assert.ok(out.includes('output shape:\n  ' + templateFor('plan').split('\n')[0]), out);
     assert.doesNotMatch(out, /Now plan: decompose/);
     assert.ok(out.trimEnd().endsWith(GO), out);
