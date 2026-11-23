@@ -1378,9 +1378,11 @@ async function serve(opts) {
                 phone.detach(reg.root, id);
                 return send(200, 'text/plain; charset=utf-8', 'detached\n');
             }
-            const said = phone.say(reg.root, id, form.get('text'), Date.now());
+            // mobile-station design §3: a reply attaches the session first, so only a running one takes it.
+            if (!phone.isAttached(reg.root, id) && row.state !== 'live') return fail(409, 'no live session to send the reply to');
+            const said = phone.say(reg.root, id, form.get('text'), Date.now(), device ? device.name : 'this machine');
             if (!said.ok) return fail(said.code, said.reason);
-            return send(201, 'text/plain; charset=utf-8', 'waiting for the turn to end\n');
+            return send(201, 'text/plain; charset=utf-8', (said.attached ? 'attached; ' : '') + 'waiting for the turn to end\n');
         }
         const file = req.method === 'GET' ? STATIC.exec(url.pathname) : null;
         if (file) {
