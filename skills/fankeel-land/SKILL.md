@@ -394,8 +394,7 @@ A `push: ask — <reason>，沒推 <n>` line under it is one AskUserQuestion,
 for each name `git remote` prints. No `push: ask` line: say the `branch:` line,
 and `land.push` decides as before.
 That case prints `push: land.push — <true|false|unset>`, so a report always
-has a `push:` line to copy. After the handover a push is queued for the
-收工清單 like every push.
+has a `push:` line to copy.
 
 **A snapshot tag, for a theme line.** When the branch `land.js merge --branch`
 merged is one `branch.theme` declares (`task.js profile show`), ask once,
@@ -452,7 +451,7 @@ not, as step 6 settled it.
 
 **A task with its own worktree.** `node <plugin>/scripts/task.js show --session <id>`
 prints a `worktree:` line when `task.js start` opened one under
-`.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (`unbumped` is null on `fk/<id8>`, so no bump), then
+`.fankeel/worktrees/<id8>/` on branch `fk/<id8>`. One order: the suite in the worktree (no bump on `fk/<id8>`), then
 `node <plugin>/scripts/land.js merge --session <id>`, then step 2a on main if a release (`version.js`), then `task.js land`, then `node <plugin>/scripts/land.js release --session <id>` on main, then `land.js clean`. Where main has moved, merge it into the branch in the worktree first (`git merge main`, no `-m` when handed over), then run the suite; no script checks it. Run the whole order while the record is active: `task.js land` refuses otherwise (`No active entry for this session`). `land.js merge` merges `fk/<id8>`
 into main (refused if the checkout is not on main) with `--no-ff`, the message
 `merge: <task>`, trailers `Fankeel-Session`, `Fankeel-Task` and `Fankeel-Class`, no
@@ -461,8 +460,8 @@ tag, and prints `<base>..<sha>`. Uncommitted files in the worktree, a subject
 both left in place. `task.js land` reads the worktree's suite record, so it runs before `land.js clean`, and does not check the bump. Then run `node <plugin>/scripts/land.js release --session <id>` as the post-merge check (`--command "<cmd>"` names the suite): it runs the suite in the main checkout, writes a `test` line to the land-log, and green prints `land.js: released land.lock — suite green at <sha8> in <main>` and lets `.fankeel/land.lock` go; red prints `land.js: suite red at <sha8> in <main> — land.lock kept; fix it on main, or task.js stuck`. Only when it is
 green run `node <plugin>/scripts/land.js clean --session <id>`: it closes this task's
 processes (**Processes.** below), removes the worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
-git said it — never retried with `-D`. A red suite leaves both in place, as
-above.
+git said it — never retried with `-D`. `unregistered <path>` goes in the report, not
+retried: `residue.js --sweep` deletes it.
 
 **Handed over.** After the plan-gate handover or `task.js away`, land runs the
 same order. Under `land.integration: merge` the guard lets
@@ -486,8 +485,8 @@ handover, only a new task or `task.js down` does.
 gets `git branch -D <name>` by hand. Then
 `node <plugin>/scripts/residue.js --dry-run`: each `confirm <branch> <path>`
 is a landed `claude/*` idle 24 h. Ask once, 「刪掉 <n> 條 claude/*？」, `全部刪`
-or `留著`; 全部刪: per line `git worktree remove <path>` unless `-`,
-then `git branch -D <branch>`. Handed over:
+or `留著`; 全部刪: `residue.js --remove <path>` per path not `-`
+(`removed`, `left` or `refused` each), then `git branch -D <branch>`. Handed over:
 `task.js stuck "<why>" --run "<those lines>"`.
 
 **Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes every node process whose command
@@ -519,7 +518,7 @@ set), and tries `git credential fill` when there is none or it is refused; neith
 **Keep:** say where the branch and worktree are.
 
 Worktree removal refused for uncommitted files never gets `--force` on your own
-initiative. Those files exist nowhere else. Show the user
+initiative. Show the user
 `git status --porcelain -uall` and ask whether to commit them, move them, or
 delete them.
 
