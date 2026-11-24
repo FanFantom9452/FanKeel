@@ -71,6 +71,10 @@ const IDS = {
     multi: 'f0c05000-0000-4000-8000-000000000014',
 };
 const SLUG = 'fankeel-focus-fixture';
+const SURVEY_TODOS = [['ask-4', 'ask 截圖｜事後查不回'], ['audit-14', 'audit 技能｜沒提 sweep'], ['design-19', '工作流從使用者出發｜待做'], ['handoff-6', '交棒｜away 被當 handoff'],
+    ['land-20', 'land clean 未登記行｜沒交代'], ['mobile-1', '範圍面板｜點擊間距 2px'], ['pane-21', 'Pane｜Desktop 實機沒點過'], ['render-11', 'a11y 探針｜modal 後也算'],
+    ['station-116', '`/phone/attach`｜沒人呼叫'], ['station-ui-10', '手機 /m 離開列｜305 寬破版'], ['station-ui-12', 'station 新 bundle｜沒重拍'], ['station-ui-21', 'k-ready 計畫｜第三項沒做'],
+    ['station-ui-23', '手機 gate 面板｜選項在首屏下'], ['survey-8', '盤點 gate｜只給 md 無頁'], ['todo-11', 'todo-writer｜寫到主 checkout']];
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
 
 const REPORT = [
@@ -206,6 +210,14 @@ function seed(base) {
     held(IDS.multi, mk(IDS.multi, '畫面驗證用：一次問四題的關卡', { started: '2026-10-30T10:02:00.000Z' }), 'survey', REPORT, MULTI);
     held(IDS.survey, mk(IDS.survey, '畫面驗證用：survey 關卡帶完整 TODO 清單', { started: '2026-10-30T10:01:00.000Z' }), 'survey',
         fs.readFileSync(path.join(__dirname, '..', '..', 'docs', '90-agent', 'records', 'task-20261124T130719', 'survey.md'), 'utf8'));
+    // The survey gate's TODO rows open a TodoPanel from the project's todos (lib/station.js todoOf, a folder
+    // bucket with role todo): one entry file per do-now id of that survey, so prev/next/detail have entries to show.
+    fs.writeFileSync(path.join(root, '.fankeel', 'docs.json'), JSON.stringify({ preset: 'audience', index: 'docs/README.md', buckets: [{ path: 'docs/90-agent/todo', role: 'todo', audience: 'agent' }] }) + '\n');
+    fs.mkdirSync(path.join(root, 'docs', '90-agent', 'todo'), { recursive: true });
+    for (const [id, title] of SURVEY_TODOS) {
+        const label = id.replace(/-\d+$/, '');
+        fs.writeFileSync(path.join(root, 'docs', '90-agent', 'todo', id + '.md'), '---\nlabel: ' + label + '\ntitle: ' + title + '\ndescription: 現在：' + title + '。 缺什麼：照 survey 的 do now 補上。 不補會怎樣：這條一直留在清單裡。\nstate: ready\n---\n\n' + title + ' 的內文：畫面驗證用的假資料，給關卡頁的 TODO 面板有東西可翻。\n- 第一步：讀現況\n- 第二步：照 survey 結論修\n');
+    }
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
