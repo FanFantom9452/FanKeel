@@ -1,12 +1,13 @@
 // station-ui/src/components/MobileSession.tsx — /m 的 session 頁（prototype.html m-session）：推進去的一層 ← 任務名 •••；分頁 對話 · 進度 · Diff · 派工 · TODO
 // （點、方向鍵或在內容上左右滑換）；底部回覆框不用先接上（lib/phone.js say 先接上再送），帶快捷 問判官 · 下一站 · 全部 skill；••• 放交還電腦、停止、複製 session id。
 // 不讀 station-data.js：root、專案、任務都從 /station/phone.json（每 2 秒）來。一層 sheet 一筆 history，手機的返回先關 sheet。不 import Mobile.tsx：它 import 這裡。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronUp, CirclePause, CircleStop, Copy, Ellipsis, Laptop, Moon, Play, Wrench } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ChevronUp, CirclePause, CircleStop, Copy, Ellipsis, Laptop, Moon, Play, Wrench } from 'lucide-react';
 import { Composer } from '@/components/MobileMedia';
 import { MobileFiles, useChanged } from '@/components/MobileFiles';
-import { MobileAsk } from '@/components/MobileAsk';
+import { AskReport, OTHER, answerOf, answersOf, splitAsk, stemOf } from '@/components/MobileAsk';
+import { RECOMMENDED, bareLabel } from '@/lib/model.js';
 import { MobileTodos } from '@/components/MobileTodos';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -134,7 +135,133 @@ function GatePeek({ gate, held, now, there, error, off, onOpen, onUndo }: { gate
   );
 }
 
-/** 回答的 sheet（prototype m-gate-sheet）：MobileAsk 畫 plain、報告大綱、一題一頁與送出；送出就收起，扣著的答案在 GatePeek 倒數。 */
+/** 選了之後多久跳到下一題（design §11）：先讓打勾看得到；「其他」與複選不跳。 */
+export const ADVANCE_MS = 220;
+
+type OptProps = { role: 'radio' | 'checkbox'; on: boolean; label: string; rec: boolean; description?: string; disabled?: boolean; onClick(): void };
+/** 一個選項（照 MobileAsk 的 Opt）：說明夾到兩行，選了才整段展開。 */
+function GateOpt({ role, on, label, rec, description, disabled, onClick }: OptProps) {
+  const mark = 'mt-0.5 grid size-5 shrink-0 place-items-center border ' + (role === 'checkbox' ? 'rounded-sm' : 'rounded-full') + (on ? ' border-primary bg-primary text-primary-foreground' : '');
+  return (
+    <button type="button" role={role} aria-checked={on} data-action="pick" data-rec={rec || undefined} disabled={disabled} onClick={onClick} className="flex min-h-11 w-full items-start gap-3 rounded-lg border bg-card p-3 text-start">
+      <span aria-hidden="true" className={mark}>{on ? <Check className="size-3.5" /> : null}</span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span dir="auto" className="font-medium">{label}{rec ? <span className="ms-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal">建議</span> : null}</span>
+        {description ? <small dir="auto" className={'text-sm text-muted-foreground' + (on ? '' : ' line-clamp-2')}>{description}</small> : null}
+      </span>
+    </button>
+  );
+}
+
+type AskProps = { questions: PQuestion[]; plain: string[]; report: string | null; disabled?: boolean; onSend(answers: Record<string, string>): void };
+/** sheet 裡的題目（design §11，mockup F1）：一次一題，‹ ›、左右滑或題號 chips 換題；選了 ADVANCE_MS 後跳下一題；
+ *  報告收成「為什麼這樣建議」一列、在自己的捲動區；底部釘著「已選 n / m 題」與送出，沒答完也能送，沒選的照建議（answersOf）。 */
+function GateAsk(p: AskProps) {
+  const qs = p.questions, n = qs.length, uid = useId();
+  const sig = qs.map((q) => q.question).join('\n');
+  const [seen, setSeen] = useState(sig);
+  const [cur, setCur] = useState(0);
+  const [dir, setDir] = useState<'next' | 'prev' | null>(null);
+  const [picks, setPicks] = useState<string[][]>(() => qs.map(() => []));
+  const [other, setOther] = useState<string[]>(() => qs.map(() => ''));
+  // at: the question on screen, read by the advance timer and the swipe, which run from closures made earlier.
+  const at = useRef(0);
+  at.current = cur;
+  const timer = useRef<number | undefined>(undefined);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  // 換了一組題目（同一個 session 的下一個提問）：選過的不帶過去；同一組每 2 秒重讀一次不算換。
+  if (seen !== sig) { setSeen(sig); setCur(0); setDir(null); setPicks(qs.map(() => [])); setOther(qs.map(() => '')); }
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!dir) return;
+    if (pane.current) pane.current.scrollTop = 0;
+    pane.current?.querySelector<HTMLElement>('[data-page] h2')?.focus({ preventScroll: true });
+  }, [cur, dir]);
+  const go = (k: number) => {
+    if (k < 0 || k >= n || k === at.current) return;
+    window.clearTimeout(timer.current);
+    setDir(k > at.current ? 'next' : 'prev');
+    at.current = k;
+    setCur(k);
+  };
+  const done = (i: number) => answerOf(qs[i], picks[i] ?? [], other[i] ?? '') !== null;
+  const hasRec = (q: PQuestion) => q.options.some((o) => RECOMMENDED.test(o.label));
+  const nDone = qs.filter((_, i) => done(i)).length;
+  const nRec = qs.filter((q, i) => !done(i) && hasRec(q)).length;
+  const nFirst = qs.filter((q, i) => !done(i) && !hasRec(q) && q.options.length > 0).length;
+  const rest = [nRec ? nRec + ' 題照建議' : '', nFirst ? nFirst + ' 題送第一個' : ''].filter(Boolean).join('、');
+  const word = (i: number) => (picks[i] ?? []).map((l) => (l === OTHER ? (other[i] ?? '').trim() : bareLabel(l))).filter(Boolean).join('、');
+  const label = n === 1 && done(0) ? '送出「' + word(0) + '」' : '送出' + (n > 1 ? ' ' + n + ' 個答案' : '') + (rest ? '（' + rest + '）' : '');
+  const pick = (qi: number, l: string) => {
+    const multi = Boolean(qs[qi].multiSelect);
+    setPicks((all) => all.map((c, i) => (i !== qi ? c : multi ? (c.includes(l) ? c.filter((x) => x !== l) : [...c, l]) : [l])));
+    if (multi || l === OTHER || qi + 1 >= n) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { if (at.current === qi) go(qi + 1); }, ADVANCE_MS);
+  };
+  const type = (qi: number, t: string) => setOther((all) => all.map((x, i) => (i === qi ? t : x)));
+  const q = qs[cur];
+  if (!q) return null;
+  const stem = splitAsk(stemOf(q.question)), multi = Boolean(q.multiSelect), role = multi ? 'checkbox' : 'radio';
+  const on = picks[cur] ?? [];
+  const qid = uid + '-q';
+  return (
+    <div data-block="m-ask" className="flex min-h-0 flex-1 flex-col">
+      {p.report || p.plain.length ? (
+        <details data-block="m-ask-why">
+          <summary data-action="why"><ChevronRight aria-hidden="true" className="size-4 shrink-0" /><span>為什麼這樣建議</span></summary>
+          <div data-scroll="report"><AskReport report={p.report} plain={p.plain} /></div>
+        </details>
+      ) : null}
+      <div ref={pane} data-scroll="ask" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+        onTouchStart={(e) => { const t = e.touches[0]; touch.current = t && !(e.target as HTMLElement).closest('textarea') ? { x: t.clientX, y: t.clientY } : null; }}
+        onTouchEnd={(e) => {
+          const s = touch.current, t = e.changedTouches[0];
+          touch.current = null;
+          const d = s && t ? paneSwipe(s.x, t.clientX - s.x, t.clientY - s.y, window.innerWidth) : 0;
+          if (d) go(at.current + d);
+        }}>
+        <p className="sr-only" aria-live="polite">{dir ? '第 ' + (cur + 1) + ' 題，共 ' + n + ' 題' : ''}</p>
+        <section key={cur} data-page data-qp={cur} data-in={dir ?? undefined} aria-labelledby={qid} className="flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">{(n > 1 ? '第 ' + (cur + 1) + ' 題，共 ' + n + ' 題 · ' : '') + (q.header ?? '')}{multi ? <> · <b>可以選幾個</b></> : null}</p>
+          {stem.pre ? <p dir="auto" className="whitespace-pre-line text-sm text-muted-foreground">{stem.pre}</p> : null}
+          <h2 id={qid} tabIndex={-1} dir="auto" className="outline-none">{stem.ask}</h2>
+          {stem.post ? <p dir="auto" className="whitespace-pre-line text-sm text-muted-foreground">{stem.post}</p> : null}
+          <div role={multi ? 'group' : 'radiogroup'} aria-labelledby={qid} className="flex flex-col gap-2 pt-1">
+            {q.options.map((o) => <GateOpt key={o.label} role={role} on={on.includes(o.label)} label={bareLabel(o.label)} rec={RECOMMENDED.test(o.label)} description={o.description} disabled={p.disabled} onClick={() => pick(cur, o.label)} />)}
+            <GateOpt role={role} on={on.includes(OTHER)} label="其他（自己寫）" rec={false} description="選項都不對時寫你的答案，Claude 會讀到原文。" disabled={p.disabled} onClick={() => pick(cur, OTHER)} />
+            {on.includes(OTHER) ? (
+              <label className="flex flex-col gap-1 text-sm"><span>{'你的答案' + (multi ? '（跟勾的一起送出）' : '')}</span>
+                <textarea autoFocus rows={3} dir="auto" enterKeyHint="done" value={other[cur] ?? ''} disabled={p.disabled} onChange={(e) => type(cur, e.target.value)} /></label>
+            ) : null}
+          </div>
+        </section>
+      </div>
+      <div data-block="m-ask-foot" className="flex flex-col gap-2 border-t px-4">
+        {n > 1 ? (
+          <div data-block="m-ask-pager">
+            <button type="button" data-action="prev" aria-label="上一題" title="上一題" disabled={cur === 0} onClick={() => go(cur - 1)}><ChevronLeft aria-hidden="true" className="size-5" /></button>
+            <nav aria-label="題號" className="flex gap-2">
+              {qs.map((x, i) => (
+                <button key={i} type="button" data-step={i} data-done={done(i) || undefined} aria-current={i === cur ? 'step' : undefined} onClick={() => go(i)} className="flex min-h-11 items-center">
+                  <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-muted text-xs">{done(i) ? <Check className="size-3.5" /> : i + 1}</span>
+                  <span className="sr-only">{'第 ' + (i + 1) + ' 題' + (x.header ? ' ' + x.header : '') + (done(i) ? '，已選' : '，還沒選')}</span>
+                </button>
+              ))}
+            </nav>
+            <button type="button" data-action="next" aria-label="下一題" title="下一題" disabled={cur === n - 1} onClick={() => go(cur + 1)}><ChevronRight aria-hidden="true" className="size-5" /></button>
+          </div>
+        ) : null}
+        <div className="flex items-center gap-2">
+          <p className="flex min-w-0 flex-1 flex-col text-xs text-muted-foreground"><span>已選 <b className="tabular-nums text-foreground">{nDone + ' / ' + n}</b> 題</span><span>送出後 5 秒內可以復原</span></p>
+          <Button type="button" data-action="send" disabled={p.disabled} onClick={() => p.onSend(answersOf(qs, picks, other))}>{label}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+/** 回答的 sheet（prototype m-gate-sheet）：GateAsk 一次畫一題、底部釘著已選幾題與送出；送出就收起，扣著的答案在 GatePeek 倒數。 */
 function GateSheet({ id, task, gate, local, off, onSend, onClose }: { id: string; task: string; gate: NonNullable<PhoneView['gate']>; local: boolean; off: boolean; onSend(answers: Record<string, string>): void; onClose(): void }) {
   const n = gate.questions.length;
   return (
@@ -144,7 +271,7 @@ function GateSheet({ id, task, gate, local, off, onSend, onClose }: { id: string
       <Button type="button" variant="outline" className="m-btn self-end" data-action="close-gate" onClick={onClose}>稍後再答</Button>
       {off && <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>}
       <div className="flex min-h-0 flex-1 flex-col">
-        <MobileAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} disabled={off} onSend={onSend} />
+        <GateAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} disabled={off} onSend={onSend} />
       </div>
     </Sheet>
   );

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MobileSession, dispatchesOf, shortOfAnswers, itemsOf, leftSecs, paneSwipe, posOf, sayWhy, toolSum } from './MobileSession';
+import { ADVANCE_MS, MobileSession, dispatchesOf, shortOfAnswers, itemsOf, leftSecs, paneSwipe, posOf, sayWhy, toolSum } from './MobileSession';
 import type { Line } from './MobileSession';
 import { HOLD_MS } from '@/lib/answer.js';
 
@@ -25,19 +25,6 @@ vi.mock('@/components/MobileFiles', () => ({
   },
   MobileFiles: (p: { project: string; embedded?: boolean }) => <section data-block="m-files" data-project={p.project} data-embedded={String(Boolean(p.embedded))} />,
 }));
-// One button per option of the first question; a press answers every later question with its first option.
-// ask.real draws the real MobileAsk instead, for a test that needs its own picks to survive.
-const ask = vi.hoisted(() => ({ real: false }));
-vi.mock('@/components/MobileAsk', async (orig) => {
-  const real = await orig<typeof import('./MobileAsk')>();
-  return {
-    MobileAsk: (p: Parameters<typeof real.MobileAsk>[0]) => (ask.real ? <real.MobileAsk {...p} /> : (
-      <div data-block="m-ask" data-plain={p.plain.join('|')} data-report={p.report ?? ''}>
-        {(p.questions[0]?.options ?? []).map((o) => <button key={o.label} type="button" disabled={p.disabled} onClick={() => p.onSend(Object.fromEntries(p.questions.map((q, i) => [q.question, i ? q.options[0].label : o.label])))}>{'選 ' + o.label}</button>)}
-      </div>
-    )),
-  };
-});
 // MobileTodos (group E) fetches on its own; the stub only shows the props this page hands it.
 vi.mock('@/components/MobileTodos', () => ({
   MobileTodos: (p: { base?: string; root: string | null; task?: string; empty: string }) => <section data-block="m-task-todo" data-base={p.base ?? ''} data-root={p.root ?? ''} data-task={p.task ?? ''} data-empty={p.empty} />,
@@ -69,7 +56,7 @@ const phoneHits = (hits: Hit[]) => hits.filter((h) => h.url.startsWith('/station
 // Under fake timers findBy/waitFor never tick, so time and the fetch promises are flushed by hand.
 const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); ask.real = false; });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('MobileSession', () => {
   it('a poll that fails says so, and 重新讀取對話 asks again', async () => {
@@ -145,8 +132,8 @@ describe('MobileSession', () => {
   });
 });
 
-// A session on another computer (Mobile.tsx #/s/<id>?m=<machine>): scripts/station.js passes phone.json, /answer,
-// /phone/say and /phone/attach on through /station/peer/<machine>/ (lib/peers.js FORWARD), with that computer's token.
+// A session on another computer (Mobile.tsx #/s/<id>?m=<machine>): scripts/station.js passes phone.json, /answer
+// and /phone/say on through /station/peer/<machine>/ (lib/peers.js FORWARD), with that computer's token.
 describe('MobileSession on another computer', () => {
   const P = '/station/peer/lab-pc';
   const peer = () => render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
@@ -490,21 +477,30 @@ describe('MobileSession page', () => {
 const Q = 'Design -> Plan | fankeel : 照這份設計進 plan？';
 const GATE = { questions: [{ header: 'Design -> Plan', question: Q, options: [{ label: '再改設計' }, { label: 'Go to Plan (Recommended)' }] }], since: T0 - 60e3, until: T0 + 98e3, plain: ['做了什麼：設計寫好了'], report: '## 報告\n內容' };
 const GATE2 = { questions: [{ question: 'Q1？', options: [{ label: 'a1' }, { label: 'a2' }] }, { question: 'Q2？', options: [{ label: 'b1' }, { label: 'b2' }] }], since: T0 - 60e3, until: T0 + 98e3 };
+const GATE4 = {
+  questions: [1, 2, 3, 4].map((k) => ({ header: '題 ' + k, question: 'Q' + k + '？', options: [{ label: 'r' + k + ' (Recommended)', description: '建議的' }, { label: 'o' + k }] })),
+  since: T0 - 60e3, until: T0 + 98e3, plain: ['做了什麼：盤點'], report: '## 報告\n' + '很長的一段報告。'.repeat(400),
+};
 const answers = (hits: Hit[]) => hits.filter((h) => h.url.endsWith('/answer')).map((h) => JSON.parse(new URLSearchParams(h.init!.body as URLSearchParams).get('answers')!));
 const peek = () => document.querySelector('[data-block="m-gate-peek"]') as HTMLElement;
 const sheet = () => document.querySelector('[data-block="m-gate-sheet"]');
-const GO = { name: '選 Go to Plan (Recommended)' };
+const GO = { name: /^Go to Plan/ };
+/** 送出在 sheet 的拇指區；Composer 的 mock 也有一顆「送出下一句」，所以只在 sheet 裡找。 */
+const sendIn = () => within(sheet() as HTMLElement).getByRole('button', { name: /^送出/ });
+const h2 = () => sheet()!.querySelector('[data-page] h2')!.textContent;
 
 describe('MobileSession gate sheet', () => {
-  it('a gate raises its sheet with plain and report; a pick is held 5 s in the peek, then posted with no nonce', async () => {
+  it('a gate raises its sheet with the 為什麼 row folded; a pick and 送出 are held 5 s in the peek, then posted with no nonce', async () => {
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
     mount();
-    const go = await screen.findByRole('button', GO);
-    const ask = document.querySelector('[data-block="m-ask"]')!;
-    expect([ask.getAttribute('data-plain'), ask.getAttribute('data-report')]).toEqual(['做了什麼：設計寫好了', '## 報告\n內容']);
+    const go = await screen.findByRole('radio', GO);
+    const why = sheet()!.querySelector('[data-block="m-ask-why"]') as HTMLDetailsElement;
+    expect([why.open, why.textContent!.includes('設計寫好了'), why.textContent!.includes('內容')]).toEqual([false, true, true]);
     expect(screen.getByRole('link', { name: '看完整報告' }).getAttribute('href')).toBe('/f/s1/gate');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(go);
+    expect(sheet()).not.toBeNull();
+    fireEvent.click(sendIn());
     expect(sheet()).toBeNull();
     expect([peek().getAttribute('data-state'), peek().textContent!.includes('已送出「Go to Plan」')]).toEqual(['sent', true]);
     expect(answers(hits)).toEqual([]);
@@ -517,7 +513,7 @@ describe('MobileSession gate sheet', () => {
   it('看完整報告 comes before the ask in the sheet, so reading and focus order follow the row it sits on', async () => {
     stub({ '/station/phone.json': json(view({ gate: GATE })) });
     mount();
-    await screen.findByRole('button', GO);
+    await screen.findByRole('radio', GO);
     const link = within(sheet() as HTMLElement).getByRole('link', { name: '看完整報告' });
     expect(link.compareDocumentPosition(sheet()!.querySelector('[data-block="m-ask"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -525,9 +521,10 @@ describe('MobileSession gate sheet', () => {
   it('復原答案 inside the hold posts nothing and brings 回答這題 back without raising the sheet again', async () => {
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
     mount();
-    const go = await screen.findByRole('button', GO);
+    const go = await screen.findByRole('radio', GO);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(go);
+    fireEvent.click(sendIn());
     fireEvent.click(screen.getByRole('button', { name: '復原答案' }));
     await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
     expect([answers(hits), sheet()]).toEqual([[], null]);
@@ -537,26 +534,27 @@ describe('MobileSession gate sheet', () => {
   it('稍後再答 and Android back fold the sheet to the peek; 回答這題 and 進度 › 回答這題 open it again', async () => {
     stub({ '/station/phone.json': json(view({ gate: GATE })) });
     mount();
-    await screen.findByRole('button', GO);
+    await screen.findByRole('radio', GO);
     fireEvent.click(screen.getByRole('button', { name: '稍後再答' }));
     await waitFor(() => expect(sheet()).toBeNull());
     expect(peek().textContent).toContain(Q);
     fireEvent.click(within(peek()).getByRole('button', { name: /回答這題/ }));
-    await screen.findByRole('button', GO);
+    await screen.findByRole('radio', GO);
     act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
     await waitFor(() => expect(sheet()).toBeNull());
     fireEvent.click(tab('進度'));
     fireEvent.click(within(await shown('m-gate-now')).getByRole('button', { name: '回答這題' }));
-    expect(await screen.findByRole('button', GO)).toBeTruthy();
+    expect(await screen.findByRole('radio', GO)).toBeTruthy();
   });
 
-  it('a two-question gate says 2 題 and sends both answers in one /answer', async () => {
+  it('a two-question gate says 2 題 and sends both answers in one /answer, the unpicked one as its first option', async () => {
     vi.useFakeTimers();
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE2 })), '/answer': created });
     mount();
     await tick();
     expect(peek().textContent).toContain('2 題');
-    fireEvent.click(screen.getByRole('button', { name: '選 a2' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^a2/ }));
+    fireEvent.click(sendIn());
     expect(peek().textContent).toContain('已送出「2 個答案」');
     await tick(HOLD_MS + 10);
     expect(answers(hits)).toEqual([{ 'Q1？': 'a2', 'Q2？': 'b1' }]);
@@ -568,7 +566,8 @@ describe('MobileSession gate sheet', () => {
     const hits = stub({ '/station/phone.json': () => json(cur)(), '/answer': created });
     mount();
     await tick();
-    fireEvent.click(screen.getByRole('button', GO));
+    fireEvent.click(screen.getByRole('radio', GO));
+    fireEvent.click(sendIn());
     cur = view();
     await tick(2000);
     expect(screen.getByRole('alert').textContent).toContain('已經在終端答了');
@@ -581,7 +580,7 @@ describe('MobileSession gate sheet', () => {
     mount();
     await waitFor(() => expect(peek()?.getAttribute('data-state')).toBe('gone'));
     // The sheet rises from an effect after the render that drew the peek, so a sync check would pass too early.
-    await expect(screen.findByRole('button', GO, { timeout: 300 })).rejects.toThrow();
+    await expect(screen.findByRole('radio', GO, { timeout: 300 })).rejects.toThrow();
     expect(sheet()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '送出下一句' }));
     await waitFor(() => expect(hits.some((h) => h.url === '/phone/say')).toBe(true));
@@ -590,7 +589,7 @@ describe('MobileSession gate sheet', () => {
   it('on a one-question gate the composer sends its words as the answer', async () => {
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
     mount();
-    await screen.findByRole('button', GO);
+    await screen.findByRole('radio', GO);
     fireEvent.click(screen.getByRole('button', { name: '稍後再答' }));
     await waitFor(() => expect(sheet()).toBeNull());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -605,24 +604,24 @@ describe('MobileSession gate sheet', () => {
     let up = true;
     const hits = stub({ [P + '/station/phone.json']: () => (up ? json(view({ id: 's9', gate: GATE }))() : new Response('cannot reach lab-pc', { status: 502 })), [P + '/answer']: created });
     const first = render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
-    const go = await screen.findByRole('button', GO);
+    const go = await screen.findByRole('radio', GO);
     expect(screen.queryByRole('link', { name: '看完整報告' })).toBeNull();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.click(go);
+    fireEvent.click(sendIn());
     await act(() => vi.advanceTimersByTimeAsync(HOLD_MS + 10));
     expect(bodyOf(hits, P + '/answer').get('id')).toBe('s9');
     expect(hits.filter((h) => !h.url.startsWith(P + '/'))).toEqual([]);
     first.unmount();
     vi.useRealTimers();
     render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
-    await screen.findByRole('button', GO);
+    await screen.findByRole('radio', GO);
     up = false;
-    await waitFor(() => expect((screen.getByRole('button', GO) as HTMLButtonElement).disabled).toBe(true), { timeout: 3000 });
-    expect([Boolean(sheet()), sheet()!.textContent!.includes('開機後才能答'), peek().textContent!.includes('開機後才能答')]).toEqual([true, true, true]);
+    await waitFor(() => expect((screen.getByRole('radio', GO) as HTMLButtonElement).disabled).toBe(true), { timeout: 3000 });
+    expect([Boolean(sheet()), (sendIn() as HTMLButtonElement).disabled, sheet()!.textContent!.includes('開機後才能答'), peek().textContent!.includes('開機後才能答')]).toEqual([true, true, true, true]);
   });
 
-  it('one failed read of another computer while on question 2 of 3 keeps the picks once the next read succeeds', async () => {
-    ask.real = true;
+  it('one failed read of another computer while on question 3 of 3 keeps the picks once the next read succeeds', async () => {
     vi.useFakeTimers();
     const P = '/station/peer/lab-pc';
     const G3 = { questions: ['Q1？', 'Q2？', 'Q3？'].map((q, i) => ({ question: q, options: [{ label: 'x' + i }, { label: 'y' + i }] })), since: T0 - 60e3, until: T0 + 98e3 };
@@ -631,15 +630,18 @@ describe('MobileSession gate sheet', () => {
     render(<MobileSession id="s9" machine="lab-pc" back={() => {}} />);
     await tick();
     fireEvent.click(screen.getByRole('radio', { name: /^y0/ }));
-    fireEvent.click(screen.getByRole('button', { name: /下一題/ }));
+    fireEvent.click(screen.getByRole('button', { name: '下一題' }));
     fireEvent.click(screen.getByRole('radio', { name: /^y1/ }));
+    await tick(ADVANCE_MS);
+    expect(h2()).toBe('Q3？');
     up = false;
     await tick(2000);
-    expect([Boolean(sheet()), (screen.getByRole('radio', { name: /^y1/ }) as HTMLButtonElement).disabled]).toEqual([true, true]);
+    expect([Boolean(sheet()), (screen.getByRole('radio', { name: /^y2/ }) as HTMLButtonElement).disabled]).toEqual([true, true]);
     up = true;
     await tick(2000);
+    fireEvent.click(screen.getByRole('button', { name: '上一題' }));
     expect(screen.getByRole('radio', { name: /^y1/ }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: /上一題/ }));
+    fireEvent.click(screen.getByRole('button', { name: '上一題' }));
     expect(screen.getByRole('radio', { name: /^y0/ }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -647,5 +649,74 @@ describe('MobileSession gate sheet', () => {
     const q = { question: 'M？', multiSelect: true, options: [{ label: 'A (Recommended)' }, { label: 'B' }] };
     expect(shortOfAnswers([q], { 'M？': 'A (Recommended), B' })).toBe('A, B');
     expect(shortOfAnswers([q], { 'M？': 'B, 自己寫的' })).toBe('B, 自己寫的');
+  });
+});
+
+describe('MobileSession gate sheet, one question at a time (design §11, mockup F1)', () => {
+  it('with a long report the options and 送出 sit outside the report\'s scroller, the 為什麼 row starts folded, and only one question is drawn', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE4 })) });
+    mount();
+    await screen.findByRole('radio', { name: /^r1/ });
+    const report = sheet()!.querySelector('[data-scroll="report"]')!;
+    expect(report.querySelector('[data-block="m-ask-report"]')).not.toBeNull();
+    expect([...sheet()!.querySelectorAll('[role="radio"], [data-action="send"]')].filter((el) => report.contains(el))).toEqual([]);
+    expect(sheet()!.querySelectorAll('[data-action="send"]')).toHaveLength(1);
+    expect((sheet()!.querySelector('[data-block="m-ask-why"]') as HTMLDetailsElement).open).toBe(false);
+    expect(sheet()!.querySelector('[data-block="m-ask-why"] > summary')!.textContent).toBe('為什麼這樣建議');
+    expect(sheet()!.querySelectorAll('[data-page]')).toHaveLength(1);
+  });
+
+  it('› and ‹ change the question; a chip jumps to its question and carries aria-current', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE4 })) });
+    mount();
+    await screen.findByRole('radio', { name: /^r1/ });
+    expect(h2()).toBe('Q1？');
+    expect((screen.getByRole('button', { name: '上一題' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '下一題' }));
+    expect(h2()).toBe('Q2？');
+    fireEvent.click(screen.getByRole('button', { name: '上一題' }));
+    expect(h2()).toBe('Q1？');
+    const chips = within(screen.getByRole('navigation', { name: '題號' })).getAllByRole('button');
+    expect(chips).toHaveLength(4);
+    fireEvent.click(chips[3]);
+    expect([h2(), chips[3].getAttribute('aria-current'), chips[0].getAttribute('aria-current')]).toEqual(['Q4？', 'step', null]);
+    expect((screen.getByRole('button', { name: '下一題' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a pick moves on after 220 ms and 其他 does not; a sideways swipe on the question changes it too', async () => {
+    vi.useFakeTimers();
+    stub({ '/station/phone.json': json(view({ gate: GATE4 })) });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('radio', { name: /^o1/ }));
+    expect(h2()).toBe('Q1？');
+    await tick(ADVANCE_MS);
+    expect(h2()).toBe('Q2？');
+    fireEvent.click(screen.getByRole('radio', { name: /^其他/ }));
+    await tick(ADVANCE_MS);
+    expect(h2()).toBe('Q2？');
+    const pane = sheet()!.querySelector('[data-scroll="ask"]')!;
+    fireEvent.touchStart(pane, { touches: [{ clientX: 300, clientY: 400 }], changedTouches: [{ clientX: 300, clientY: 400 }] });
+    fireEvent.touchEnd(pane, { changedTouches: [{ clientX: 200, clientY: 405 }] });
+    expect(h2()).toBe('Q3？');
+    fireEvent.touchStart(pane, { touches: [{ clientX: 300, clientY: 400 }], changedTouches: [{ clientX: 300, clientY: 400 }] });
+    fireEvent.touchEnd(pane, { changedTouches: [{ clientX: 400, clientY: 402 }] });
+    expect(h2()).toBe('Q2？');
+  });
+
+  it('送出 can be pressed before every question is answered: the foot says 已選 1 / 4 題 and the button how many go as recommended', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ gate: GATE4 })), '/answer': created });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('radio', { name: /^o1/ }));
+    const foot = sheet()!.querySelector('[data-block="m-ask-foot"]') as HTMLElement;
+    expect(foot.textContent).toContain('已選 1 / 4 題');
+    expect(within(foot).getByText('送出後 5 秒內可以復原').closest('.sr-only')).toBeNull();
+    const send = within(foot).getByRole('button', { name: /^送出/ }) as HTMLButtonElement;
+    expect([send.textContent, send.disabled]).toEqual(['送出 4 個答案（3 題照建議）', false]);
+    fireEvent.click(send);
+    await tick(HOLD_MS + 10);
+    expect(answers(hits)).toEqual([{ 'Q1？': 'o1', 'Q2？': 'r2 (Recommended)', 'Q3？': 'r3 (Recommended)', 'Q4？': 'r4 (Recommended)' }]);
   });
 });

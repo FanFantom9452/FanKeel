@@ -133,6 +133,8 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 [data-block="m-scope-sheet"] li.m-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 48px; padding-block: 4px; padding-inline: 8px; }
 [data-block="m-scope-sheet"] [data-action="pin"][aria-pressed="true"] svg { fill: currentColor; }
 [data-block="m-scope-sheet"] input[type="search"] { box-sizing: border-box; inline-size: 100%; min-block-size: 48px; padding: 8px 16px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 10px; background: var(--background); font-size: 16px; }
+/* 搜尋框（mobile-1）：寬 100%，鄰居只在上下；上下各讓 8px，和說明字、第一列「全部機器」都不貼著。 */
+[data-block="m-scope-sheet"] .m-own { margin-block: 8px; }
 /* ☰ 是左邊的面板：底部 sheet 的全寬、92dvh 上限與上方圓角在這裡改掉；捲動的是 m-sheet-body，它也墊了 home indicator。 */
 [data-block="m-drawer"].m-sheet { inline-size: min(320px, calc(100% - 56px)); max-block-size: none; margin: 0; padding-block-start: env(safe-area-inset-top); border-radius: 0; }
 [data-block="m-drawer"] :is(a.m-row, button.m-row) { grid-template-columns: 20px minmax(0, 1fr) auto; }
@@ -305,9 +307,25 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 [data-block="m-gate-sheet"] .m-sheet-body > .sd-link { grid-column: 1; grid-row: 1; justify-self: start; }
 [data-block="m-gate-sheet"] .m-sheet-body > p { grid-column: 1 / -1; grid-row: 2; margin-block-start: 8px; }
 [data-block="m-gate-sheet"] .m-sheet-body > div:has(> [data-block="m-ask"]) { grid-column: 1 / -1; grid-row: 3; align-self: stretch; margin-block-start: 8px; margin-inline: -16px; }
+/* 一次一題（design §11，mockup F1）：「為什麼這樣建議」一列 44px 灰字、收起時不帶摘要；打開時報告在自己的捲動區、最多 40dvh，選項與送出在它外面；題目區只讓上下捲，左右滑留給換題（mockup F1）。 */
+[data-block="m-gate-sheet"] [data-block="m-ask"] { touch-action: pan-y; }
+[data-block="m-ask-why"] { flex-shrink: 0; margin-inline: 16px; border-block-end: 1px solid var(--border); }
+[data-block="m-ask-why"] > summary { display: flex; align-items: center; gap: 8px; min-block-size: 44px; list-style: none; color: var(--muted-foreground); font-size: 14px; line-height: 1.4; cursor: pointer; user-select: none; touch-action: manipulation; }
+[data-block="m-ask-why"] > summary::-webkit-details-marker { display: none; }
+[data-block="m-ask-why"][open] > summary svg { transform: rotate(90deg); }
+[data-block="m-ask-why"] > [data-scroll="report"] { max-block-size: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+/* ‹ 題號 › 一列（mockup F1 mk-pager）：‹ › 是 44px 方鈕，中間的題號 chips 也是方的、只寫號碼。 */
+[data-block="m-ask-pager"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-block="m-ask-pager"] > [data-action] { display: inline-grid; place-items: center; flex-shrink: 0; inline-size: 44px; min-block-size: 44px; padding: 0; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: transparent; color: inherit; touch-action: manipulation; }
+[data-block="m-ask-pager"] > [data-action]:disabled { opacity: 0.4; }
+[data-block="m-ask-pager"] nav[aria-label="題號"] > button { justify-content: center; min-inline-size: 44px; padding-inline: 8px; }
+[data-block="m-ask"] [data-page][data-in="next"] { animation: m-ask-in-next 180ms ease-out; }
+[data-block="m-ask"] [data-page][data-in="prev"] { animation: m-ask-in-prev 180ms ease-out; }
+@keyframes m-ask-in-next { from { opacity: 0; transform: translateX(16px); } }
+@keyframes m-ask-in-prev { from { opacity: 0; transform: translateX(-16px); } }
 @media (pointer: coarse) {
   [data-block="m-ask"] :is([role="radio"], [role="checkbox"]) { padding: 16px; }
-  [data-block="m-ask-foot"] [data-slot="button"], [data-block="m-ask-foot"] nav[aria-label="題號"] > button, [data-block="m-ask"][data-compact] [role="group"] > button, [data-block="m-ask"] [data-action="stem-more"], [data-block="m-ask-report"] button:not([data-slot]), [data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 48px; }
+  [data-block="m-ask-foot"] [data-slot="button"], [data-block="m-ask-foot"] nav[aria-label="題號"] > button, [data-block="m-ask-pager"] > [data-action], [data-block="m-ask"][data-compact] [role="group"] > button, [data-block="m-ask"] [data-action="stem-more"], [data-block="m-ask-report"] button:not([data-slot]), [data-block="m-ask-report"] [data-slot="button"], [data-block="m-ask-review"] [data-slot="button"] { min-block-size: 48px; }
 }
 @media (hover: hover) and (pointer: fine) {
   [data-block="m-ask"] :is([role="radio"], [role="checkbox"]):not([aria-checked="true"]):not(:disabled):hover, [data-block="m-ask-review"] button[data-step]:hover, [data-block="m-ask-foot"] nav[aria-label="題號"] > button:hover, [data-block="m-ask-sec"] > summary:hover, [data-block="m-ask"][data-compact] [role="group"] > button:not([data-rec]):not(:disabled):hover { background: var(--muted); }

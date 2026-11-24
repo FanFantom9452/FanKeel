@@ -102,6 +102,10 @@ describe('Mobile.css — the shell (design §1; prototype m-tabbar, inboxHTML, m
     expect(small).not.toMatch(/white-space:\s*nowrap|text-overflow/);
     expect(small).toMatch(/overflow-wrap:\s*anywhere/);
   });
+  it('the 範圍 search box stays 8px clear of the targets above and below it (mobile-1)', () => {
+    const own = decl(BASE, '[data-block="m-scope-sheet"] .m-own');
+    expect(Number(/margin-block:\s*(\d+)px/.exec(own)?.[1] ?? 0)).toBeGreaterThanOrEqual(8);
+  });
   it('adjacent 44px targets sit 8px apart in the CSS itself, as these rules beat the Tailwind gap on the same element', () => {
     for (const sel of [':is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows', '[data-block="m-answer-set"] [role="group"]', '[data-block="m-skill-quick"]']) expect(decl(BASE, sel), sel).toMatch(/(?<![-\w])gap:\s*8px/);
     for (const sel of ['.m-tabs', '[data-block="m-panes-nav"]']) expect(decl(BASE, sel), sel).toMatch(/column-gap:\s*8px/);
@@ -250,5 +254,18 @@ describe('Mobile.css — asks and long content (design §2; prototype gate sheet
     const mark = decl(BASE, '[data-block="m-ask"] :is([role="radio"], [role="checkbox"]) > span[aria-hidden="true"]');
     expect(mark).toMatch(/border:\s*2px solid/);
     expect(mark).not.toMatch(/box-sizing|inline-size|block-size|margin/);
+  });
+  it('F1: the 為什麼 row scrolls its report on its own, at most 40dvh; ‹ › are 44px squares, 48px for a finger; chips are square; the ask pans only up and down', () => {
+    const rep = decl(BASE, '[data-block="m-ask-why"] > [data-scroll="report"]');
+    expect(rep).toMatch(/max-block-size:\s*40dvh/);
+    expect(rep).toMatch(/overflow-y:\s*auto/);
+    expect(decl(BASE, '[data-block="m-ask-why"] > summary')).toMatch(/min-block-size:\s*44px/);
+    const arrow = decl(BASE, '[data-block="m-ask-pager"] > [data-action]');
+    expect(arrow).toMatch(/inline-size:\s*44px/);
+    expect(arrow).toMatch(/min-block-size:\s*44px/);
+    expect(decl(COARSE, '[data-block="m-ask-pager"] > [data-action]')).toMatch(/min-block-size:\s*48px/);
+    expect(decl(BASE, '[data-block="m-ask-pager"] nav[aria-label="題號"] > button')).toMatch(/min-inline-size:\s*44px/);
+    expect(decl(BASE, '[data-block="m-ask-pager"]')).toMatch(/(?<![-\w])gap:\s*8px/);
+    expect(decl(BASE, '[data-block="m-gate-sheet"] [data-block="m-ask"]')).toMatch(/touch-action:\s*pan-y/);
   });
 });
