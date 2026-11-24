@@ -26,6 +26,7 @@ const { repoRoot } = require('../lib/tracked.js');
 const registry = require('../lib/registry.js');
 const { envSession } = require('../lib/live.js');
 const { awayInForce } = require('../lib/guard.js');
+const { removeWorktree } = require('../lib/worktree.js');
 
 function parseBlock(text) {
     const at = text.search(/\r?\n[ \t]*\r?\n/);
@@ -221,22 +222,19 @@ function landWorktree(top, block, run, oneLine, lockRetry = (r) => ({ r, note: '
     // the remove.
     const tracked = run(wt, ['status', '--porcelain', '--untracked-files=no']);
     if (tracked.status === 0 && !tracked.stdout.trim()) run(wt, ['clean', '-fdq']);
-    let removed = run(top, ['worktree', 'remove', wt]);
-    if (removed.status !== 0 && process.platform === 'win32') {
+    // design 2026-11-24-worktree-gc §1: no force — git still refuses a tracked edit, and
+    // removeWorktree deletes a directory git unregistered but left (a junction, a locked file).
+    let taken = removeWorktree(top, wt);
+    if (taken.refused && process.platform === 'win32') {
         sleepMs(REMOVE_RETRY_MS);
-        removed = run(top, ['worktree', 'remove', wt]);
+        taken = removeWorktree(top, wt);
     }
-    if (removed.status !== 0) return { kept: block.worktree + ' — ' + oneLine(removed.stderr) };
-    // Windows can unregister the worktree and still leave its directory behind a
-    // locked file — a shell no git command lists again (TODO worktree remove 失敗堆積).
-    if (fs.existsSync(wt)) {
-        try { fs.rmSync(wt, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* said below */ }
-    }
+    if (taken.refused) return { kept: block.worktree + ' — ' + taken.refused };
     const named = branch.status === 0 ? branch.stdout.trim() : '';
     if (named) run(top, ['branch', '-D', named]);
     const branchKept = named ? null : agentBranch(top, wt, run, oneLine);
     const res = branchKept ? { branchKept } : {};
-    if (fs.existsSync(wt)) return Object.assign(res, { kept: block.worktree + ' — unregistered, but its directory is still on disk' });
+    if (taken.left) return Object.assign(res, { kept: block.worktree + ' — unregistered, but its directory is still on disk' });
     return res;
 }
 

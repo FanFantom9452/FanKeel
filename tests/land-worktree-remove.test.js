@@ -90,3 +90,53 @@ test('land.js clean on a worktree with a tracked edit is refused by git, and the
     assert.equal(fs.readFileSync(path.join(wt, 'a.txt'), 'utf8'), 'one\ntwo\nunsaved\n', 'the edit is kept');
     assert.match(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), /fk\/aaaaaaaa/);
 });
+
+const commit = require('../scripts/commit.js');
+
+// tests/commit-worktree.test.js worktreeRepo(): a clean repository and a worktree
+// of it on branch wt1 outside it, the way Agent isolation leaves one — plus node_modules ignored.
+function worktreeRepo() {
+    const dir = tmp('fankeel-wtrm-commit-');
+    git(dir, 'init', '-q');
+    git(dir, 'config', 'user.email', 'test@example.invalid');
+    git(dir, 'config', 'user.name', 'test');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'a1\n');
+    fs.writeFileSync(path.join(dir, 'b.txt'), 'b1\n');
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\n');
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'base');
+    const wt = path.join(tmp('fankeel-wtrm-commit-wt-'), 'wt');
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt1', wt);
+    return { dir, wt };
+}
+
+function requestFile(body) {
+    const file = path.join(tmp('fankeel-wtrm-req-'), 'build-commit.md');
+    fs.writeFileSync(file, body);
+    return file;
+}
+
+test('a landed worktree block holding a junction is removed whole, and the junction target stays', () => {
+    const { dir, wt } = worktreeRepo();
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'a2\n');
+    const target = outside();
+    junction(wt, target);
+    const res = commit.main([requestFile('worktree ' + wt + '\na.txt\n\nfeat: a2\n')], dir);
+    assert.ok(!res.code, res.text);
+    assert.doesNotMatch(res.text, /^kept /m);
+    assert.equal(fs.existsSync(wt), false, 'no shell is left behind');
+    assert.equal(fs.readFileSync(path.join(target, 'keep.txt'), 'utf8'), 'keep\n', 'the junction target is untouched');
+    assert.equal(git(dir, 'branch', '--list', 'wt1'), '', 'its branch is deleted');
+});
+
+test('a landed worktree block beside a tracked edit is kept whole: no force reaches git', () => {
+    const { dir, wt } = worktreeRepo();
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'a2\n');
+    fs.writeFileSync(path.join(wt, 'b.txt'), 'someone else\n');
+    const res = commit.main([requestFile('worktree ' + wt + '\na.txt\n\nfeat: a2\n')], dir);
+    assert.ok(!res.code, res.text);
+    assert.match(res.text, /^kept /m);
+    assert.equal(fs.readFileSync(path.join(wt, 'b.txt'), 'utf8'), 'someone else\n', 'the tracked edit is kept');
+    assert.match(git(dir, 'branch', '--list', 'wt1'), /wt1/);
+});
