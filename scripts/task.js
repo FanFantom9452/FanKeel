@@ -2142,6 +2142,21 @@ function cmdLand(root, opts) {
     // §3: read outside the lock — git runs here, and the update below only
     // copies the answer in.
     const merged = mergedFiles(root, current, projectRoot);
+    // docs/90-agent/plans/2026-11-24-worktree-gc-design.md §4: the idle count
+    // against worktree.limit, read the way orient reads it — dryRun, nothing
+    // deleted here; land.js clean is what sweeps. Said, never blocking.
+    let wt = null;
+    if (g) {
+        try {
+            const residue = require('./residue.js');
+            const result = residue.sweep(projectRoot, { dryRun: true });
+            const limit = profile.worktreeLimit(valuesOfRecord(root, current, opts));
+            const line = residue.worktreeLine(result, limit);
+            if (line) wt = { line, limit, idle: result.idle, kept: result.idle > limit ? result.kept : [] };
+        } catch (e) {
+            wt = { error: String((e && e.message) || e).trim().split(/\r?\n/)[0] || 'no message' };
+        }
+    }
     let data = null;
     const wrote = registry.update(root, id, (d) => {
         if (d.active !== true) return false;
@@ -2150,6 +2165,7 @@ function cmdLand(root, opts) {
         if (kind === 'stay') land.branch = g ? g.branch : null;
         if (opts.push !== undefined) land.push = opts.push;
         if (g) land.gap = { ahead: g.ahead, behind: g.behind, days: g.days, unpushed: g.unpushed };
+        if (wt && wt.line && wt.idle > wt.limit) land.worktrees = { idle: wt.idle, limit: wt.limit, line: wt.line };
         d.land = land;
         d.measure = Object.assign({}, plainMap(d.measure),
             merged || { files: registry.claimsOf(d).length, filesFrom: 'claims' });
@@ -2199,11 +2215,16 @@ function cmdLand(root, opts) {
         const decides = values['land.push'] === undefined || values['land.push'] === null ? 'unset' : String(values['land.push']);
         distance += NL + (past && g.unpushed > 0 ? 'push: ask — ' + past + '，沒推 ' + g.unpushed : 'push: land.push — ' + decides);
     }
+    // The line a land report copies; past the limit each kept worktree and why,
+    // and hooks/gate.js landGap asks for the line (as branch.limit's push: ask).
+    let worktrees = '';
+    if (wt && wt.error) worktrees = NL + 'worktrees: not read — ' + wt.error;
+    else if (wt) worktrees = NL + wt.line + wt.kept.map((k) => NL + '  kept ' + k.name + ' — ' + k.why).join('');
     const said = kind === 'stay' ? 'stay on ' + ((g && g.branch) || '(detached)')
         : landedOn ? 'direct (already on ' + landedOn + ', nothing to merge)'
         : from ? 'merge from ' + from
         : verb;
-    return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting + distance;
+    return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting + distance + worktrees;
 }
 
 // docs/03-decisions/2026-11-03-preanswered-gate.md: the stages whose gates
