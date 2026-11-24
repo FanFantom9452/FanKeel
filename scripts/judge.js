@@ -21,6 +21,7 @@ const { parseModel } = require('../lib/title.js');
 const seen = require('../lib/seen.js');
 const live = require('../lib/live.js');
 const { ASK } = require('../lib/stages.js');
+const askimages = require('../lib/askimages.js');
 
 const STATION_CSS = path.join(__dirname, '..', 'assets', 'station', 'station.css');
 
@@ -41,6 +42,7 @@ const OPTIONS = {
     record: { type: 'string' },
     answers: { type: 'string' },
     supersedes: { type: 'string' },
+    out: { type: 'string' },
 };
 
 function fail(msg) {
@@ -186,6 +188,32 @@ function stationUrl(root, session, configDir, htmlFile) {
     const rec = serve.readServeRecord(configDir || profile.configDirOf());
     const origin = rec && typeof rec.url === 'string' ? rec.url.replace(/\/+$/, '') : '';
     return origin + gatepage.pagePath(session, rel);
+}
+
+// ask-4 A3：抽圖那一步印的 `images:` 值由 script 讀 profile 的 judge.images，主對話不自己判斷
+// （108:119-123）。session 有 entry 時讀它的專案與機器層，沒有就讀 registry root 與這台機器。
+function imagesMode(root, mine) {
+    const got = mine ? profile.profileFor(root, mine) : profile.read(root, profile.configDirOf());
+    return got.values['judge.images'] || 'ask';
+}
+
+// ask-4 A1：`images --session <id> --out <dir>/<n>-<slug>`。從 transcript 抽出使用者貼的圖，
+// 每張印兩行：絕對路徑，再 `url: <station 網址>`，讓 fankeel-ask 在每題上方印網址（108:134）；
+// 組不出網址（圖在 registry root 外）時印 `url: none`。最後印 `images: <judge.images>`。沒有圖，或這個 session 沒有
+// transcript（107:67），什麼都不印。不掛在 `open` 上：`open` 跑時還沒定 `<n>-<slug>`，
+// 任務進行中它也會提早結束。
+function images(opts) {
+    if (!opts.session || !opts.out) fail('judge.js images --session <id> --out .fankeel/build/ask/<n>-<slug> [--transcript <jsonl>] [--root <dir>]');
+    const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
+    const mine = registry.readSession(root, opts.session);
+    const configDir = (mine && mine.configDir) || live.liveConfigDir();
+    const file = opts.transcript ? path.resolve(opts.transcript) : require('../lib/detail.js').transcriptOf(configDir, opts.session);
+    if (!file || !fs.existsSync(file)) return '';
+    const written = askimages.extract(file, opts.out, opts.session);
+    if (!written.length) return '';
+    const lines = [];
+    for (const w of written) lines.push(w.file, 'url: ' + (stationUrl(root, opts.session, configDir, w.file) || 'none'));
+    return lines.concat('images: ' + imagesMode(root, mine)).join('\n');
 }
 
 // (docs/90-agent/judgements/2026-11-11-agent-token-cost.md): 8 of
@@ -373,10 +401,12 @@ function main(argv) {
     if (verb === 'answered') return answered(opts);
     if (verb === 'followup') return followup(opts);
     if (verb === 'open') return open(opts);
-    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>\njudge.js open --session <id> [--root <dir>]');
+    if (verb === 'images') return images(opts);
+    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>\njudge.js open --session <id> [--root <dir>]\njudge.js images --session <id> --out .fankeel/build/ask/<n>-<slug> [--transcript <jsonl>] [--root <dir>]');
     return record(opts);
 }
 
-if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => process.stdout.write(out + '\n'));
+// `images` 沒有圖時回 ''，而共用介面說那時什麼都不印，連空行也不印。
+if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((out) => { if (out) process.stdout.write(out + '\n'); });
 
 module.exports = { firstLine, freePath, indexRow, answerFromTranscript, sourcesOf, supersede, supersedeProblem };
