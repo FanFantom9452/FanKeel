@@ -19,7 +19,7 @@ source_of_truth: lib/profile.js
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:752` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
-| `class.default` | `scripts/task.js:1366` | `task.js start` 沒給類別時用的類別 | 一致 |
+| `class.default` | `scripts/task.js:1465` | `task.js start` 沒給類別時用的類別 | 一致 |
 | `guard` | `scripts/task.js:700`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
 | `dispatch.floor` | `lib/stages.js:293`、`hooks/guard.js` `modelReason` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
@@ -71,7 +71,7 @@ source_of_truth: lib/profile.js
 | `preanswer.rules` | `hooks/guard.js:193`、`hooks/resume.js:104` | 預答硬停的 allow 與 stop | 一致 |
 | `schema.snapshot` | `lib/gatereport.js:377`、`lib/schema-redline.js:99` | verify gate 列出改到的表與欄 | 一致 |
 | `schema.migrations` | `lib/schema-redline.js:115` | 紅線標「落後」 | 一致 |
-| `ui.panels` | `lib/profile.js:925`、`station-ui/src/lib/layout.ts:71` | 監控站各面板放在哪一邊 | 一致：`machineUi` 讀、`flush` 寫 |
+| `ui.panels` | `lib/profile.js:925`、`station-ui/src/lib/layout.ts:70` | 監控站各面板放在哪一邊 | 一致：`machineUi` 讀、`flush` 寫 |
 | `ui.files.mode` | `lib/profile.js:926`、`station-ui/src/components/Files.tsx:109` | 檔案頁左側先列什麼 | 一致：檔案頁經 `machineUi` 讀，切換時寫回 |
 
 ## 2026-11-18：`stage.agents` 退回 survey、build、verify
