@@ -268,6 +268,7 @@ checks, `render.json`'s pages and the navigation as it renders. Then write:
 - under the table, one line: `roles ↔ render.json: match`, or
   `roles ↔ render.json: missing <names>`.
 - `## Screens`: one line per screen, `- <screen> — kind: <kind>`, the kinds as `skills/fankeel-design/rules/screen-jobs.md` lists them; a screen of no listed kind has no `kind:`.
+- `## Scale`: `| screen | rows now | rows in a year | first-screen payload |`, one row per screen, plus how many machines, projects and sessions one page shows at once; `unknown` where the code cannot say. A task that draws or changes a screen copies that screen's row onto the report's `scale:` line.
 - `nature:` bare line, not a list item, any of `tool`, `saas`, `app`, `landing`, comma-separated, proposed from the repository and confirmed by the user.
 
 A role is spelled as `render.json`'s `roles[].name`. A cell the code cannot
@@ -356,6 +357,8 @@ left out) and per `.md` under `skills/`, `agents/` or `docs/01-guide/` that
 names the file, twenty at most and `- modules: +<n> more — not checked` past
 that. Paste them under the findings and give each a verdict: `touched`,
 `not touched — <one reason>`, or leave it `not checked`. These lines do not count toward the 120 words.
+
+A `touched` line adds the module's exports after one more `—`, as in `- modules: lib/mobile.js — touched — exports: read, merge`: a file header alone hid `merge()` on 2026-11-21.
 
 ```
 - modules: scripts/ledger.js — touched
@@ -469,6 +472,7 @@ not found: <unmatched terms>
 unknown: <needs confirming, or "none">
 skipped: <what, why — not N>
 users: <path, or "none — <why>">
+scale: <the screen's ## Scale row, or "none — no screen">
 considerations: stops=<class|none>; away=<y|n>; neighbours=<path|none>
 branch: <start's branch: line|none>, also plain.risk
 class: <class> — <why>
