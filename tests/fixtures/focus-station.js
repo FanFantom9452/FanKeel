@@ -66,6 +66,7 @@ const IDS = {
     schemaPending: 'f0c05000-0000-4000-8000-000000000010',
     schemaError: 'f0c05000-0000-4000-8000-000000000011',
     schemaEmpty: 'f0c05000-0000-4000-8000-000000000012',
+    survey: 'f0c05000-0000-4000-8000-000000000013',
 };
 const SLUG = 'fankeel-focus-fixture';
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -193,6 +194,9 @@ function seed(base) {
     // lib/gatereport.js reads schema-erd.json and writes it by a rename; a directory in its place
     // fails both, so every read lays the ERD out again and answers pending.
     fs.mkdirSync(path.join(handoff.dirFor(db, schema.schemaPending), 'schema-erd.json'));
+    // SURVEY: the real TODO-patrol survey report, so the gate page's TODO list (gate-todos) has its full 56 rows.
+    held(IDS.survey, mk(IDS.survey, '畫面驗證用：survey 關卡帶完整 TODO 清單', { started: '2026-10-30T10:01:00.000Z' }), 'survey',
+        fs.readFileSync(path.join(__dirname, '..', '..', 'docs', '90-agent', 'records', 'task-20261124T130719', 'survey.md'), 'utf8'));
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
 
     // SHELL: a transcript that launched `node scripts/suite.js` in the background; its output file has no exit line, so it is running.
@@ -220,8 +224,8 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty].forEach((id, i) => {
-        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey].forEach((id, i) => {
+        fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 && i < 12 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     if (RICH) richSeed(cfg);
     return { cfg, db, schema, tasksRoot: path.join(os.tmpdir(), 'claude', SLUG) };
