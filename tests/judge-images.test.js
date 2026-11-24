@@ -135,3 +135,131 @@ test('with a station recorded, url: carries its origin', () => {
     assert.equal(out.code, 0, out.out);
     assert.equal(out.out.split('\n')[1], 'url: http://127.0.0.1:28888' + gatepage.pagePath(A, '.fankeel/build/ask/1-s-img-1.png'));
 });
+
+// ---- record --git-images、判決 md 的 ## Images、images --record --git（ask-4 A8-A10、A13）----
+
+// 兩張圖的 ask：先跑 images 寫出圖與 manifest，再寫 brief，brief 用 `圖 k：` 寫每張圖的描述。
+function filed(mode) {
+    const root = seed([img(PNG, 'image/png'), img(JPG, 'image/jpeg'), { type: 'text', text: 'q' }], mode);
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs', 'README.md'), '# docs\n\n## Judgements\n\n| question | record |\n|---|---|\n');
+    assert.equal(run(root, ['images', '--session', A, '--out', path.join(ask(root), '1-s')]).code, 0);
+    const brief = path.join(ask(root), '1-s-brief.md');
+    fs.writeFileSync(brief, '# Which dialog?\n\n圖 1：錯誤對話框，寫著 ENOENT\n- 圖 2：設定頁的 Save 鈕\n');
+    fs.writeFileSync(path.join(root, 'answer.md'), 'pick: b\nwhy: fewer stops\n');
+    return { root, brief };
+}
+
+function record(root, brief, extra) {
+    return run(root, ['record', '--session', A, '--brief', brief, '--answer', path.join(root, 'answer.md'), '--slug', 'ramp', ...(extra || [])]);
+}
+
+const judged = (root) => path.join(root, 'docs', 'judgements');
+const mdOf = (root, re) => fs.readdirSync(judged(root)).find((f) => (re || /-ramp\.md$/).test(f));
+const LOCAL1 = '[圖 1](../../.fankeel/build/ask/1-s-img-1.png) — 錯誤對話框，寫著 ENOENT — ' + A + ':2';
+
+test('record --git-images 2 copies image 2 beside the judgement and lists both between Question and Answer', () => {
+    const { root, brief } = filed(null);
+    const out = record(root, brief, ['--git-images', '2']);
+    assert.equal(out.code, 0, out.out);
+    const md = mdOf(root);
+    const stem = md.replace(/\.md$/, '');
+    assert.deepEqual(fs.readFileSync(path.join(judged(root), stem + '-img-2.jpg')), JPG);
+    assert.equal(fs.existsSync(path.join(judged(root), stem + '-img-1.png')), false);
+    assert.ok(out.out.split('\n').includes('tracked: docs/judgements/' + stem + '-img-2.jpg'), out.out);
+    const text = fs.readFileSync(path.join(judged(root), md), 'utf8');
+    const q = text.indexOf('## Question');
+    const i = text.indexOf('## Images');
+    const a = text.indexOf('## Answer');
+    assert.ok(q >= 0 && q < i && i < a, 'Images sits between Question and Answer');
+    const lines = text.split('\n');
+    assert.ok(lines.includes(LOCAL1), text);
+    assert.ok(lines.includes('![圖 2](' + stem + '-img-2.jpg) — 設定頁的 Save 鈕 — ' + A + ':2'), text);
+    assert.ok(text.includes('# Which dialog?\n\n圖 1：錯誤對話框'), 'the brief is copied as it was');
+    assert.doesNotMatch(text, /data:image/);
+});
+
+test('judge.images ask with no --git-images puts no image in git', () => {
+    const { root, brief } = filed(null);
+    const out = record(root, brief);
+    assert.equal(out.code, 0, out.out);
+    assert.equal(fs.readdirSync(judged(root)).some((f) => f.includes('-img-')), false);
+    assert.doesNotMatch(out.out, /^tracked: /m);
+    const lines = fs.readFileSync(path.join(judged(root), mdOf(root)), 'utf8').split('\n');
+    assert.ok(lines.includes(LOCAL1));
+    assert.ok(lines.some((l) => l.startsWith('[圖 2](../../.fankeel/build/ask/1-s-img-2.jpg) — ')));
+});
+
+test('judge.images git copies every image, under the name freePath gave the judgement', () => {
+    const { root, brief } = filed('git');
+    assert.equal(record(root, brief).code, 0);
+    const out = record(root, brief);
+    assert.equal(out.code, 0, out.out);
+    const stem = mdOf(root, /-ramp-2\.md$/).replace(/\.md$/, '');
+    assert.deepEqual(fs.readFileSync(path.join(judged(root), stem + '-img-1.png')), PNG);
+    assert.deepEqual(fs.readFileSync(path.join(judged(root), stem + '-img-2.jpg')), JPG);
+    assert.deepEqual(out.out.split('\n').filter((l) => l.startsWith('tracked: ')),
+        ['tracked: docs/judgements/' + stem + '-img-1.png', 'tracked: docs/judgements/' + stem + '-img-2.jpg']);
+});
+
+test('judge.images local copies none, even with --git-images, and says how to add them later', () => {
+    const { root, brief } = filed('local');
+    const out = record(root, brief, ['--git-images', '1']);
+    assert.equal(out.code, 0, out.out);
+    assert.equal(fs.readdirSync(judged(root)).some((f) => f.includes('-img-')), false);
+    assert.match(out.out, /^images: local — --git-images ignored/m);
+});
+
+test('--git-images naming an image the brief does not have files nothing', () => {
+    const { root, brief } = filed(null);
+    const out = record(root, brief, ['--git-images', '3']);
+    assert.equal(out.code, 1);
+    assert.match(out.out, /no image 3/);
+    assert.equal(fs.existsSync(judged(root)) && fs.readdirSync(judged(root)).some((f) => f.endsWith('.md')), false);
+});
+
+test('a brief with no images beside it gets no ## Images section', () => {
+    const { root } = filed(null);
+    const plain = path.join(root, 'plain-brief.md');
+    fs.writeFileSync(plain, '# Which ramp?\n');
+    const out = record(root, plain);
+    assert.equal(out.code, 0, out.out);
+    assert.doesNotMatch(fs.readFileSync(path.join(judged(root), mdOf(root)), 'utf8'), /## Images/);
+});
+
+test('images --record --git 1 adds a local image to git later, rewrites its line and redraws the page', () => {
+    const { root, brief } = filed(null);
+    assert.equal(record(root, brief).code, 0);
+    const md = path.join(judged(root), mdOf(root));
+    const stem = path.basename(md, '.md');
+    const out = run(root, ['images', '--record', md, '--git', '1', '--project', root]);
+    assert.equal(out.code, 0, out.out);
+    assert.deepEqual(fs.readFileSync(path.join(judged(root), stem + '-img-1.png')), PNG);
+    assert.ok(out.out.split('\n').includes('tracked: docs/judgements/' + stem + '-img-1.png'), out.out);
+    const lines = fs.readFileSync(md, 'utf8').split('\n');
+    assert.ok(lines.includes('![圖 1](' + stem + '-img-1.png) — 錯誤對話框，寫著 ENOENT — ' + A + ':2'));
+    assert.ok(lines.some((l) => l.startsWith('[圖 2](../../.fankeel/build/ask/1-s-img-2.jpg) — ')), 'image 2 stays local');
+    assert.ok(fs.readFileSync(md.replace(/\.md$/, '.html'), 'utf8').includes(stem + '-img-1.png'));
+    const again = run(root, ['images', '--record', md, '--git', '1', '--project', root]);
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /^already: 圖 1/m);
+});
+
+test('images --record --git with an image that is gone copies nothing', () => {
+    const { root, brief } = filed(null);
+    assert.equal(record(root, brief).code, 0);
+    const md = path.join(judged(root), mdOf(root));
+    fs.rmSync(path.join(ask(root), '1-s-img-2.jpg'));
+    const out = run(root, ['images', '--record', md, '--git', '1,2', '--project', root]);
+    assert.equal(out.code, 1);
+    assert.match(out.out, /圖 2 is gone/);
+    assert.equal(fs.readdirSync(judged(root)).some((f) => f.includes('-img-')), false);
+});
+
+test('parseList and descriptionsOf read what the brief and the flag say', () => {
+    assert.deepEqual(askimages.parseList('3,1,3'), [1, 3]);
+    assert.equal(askimages.parseList('1,x'), null);
+    assert.equal(askimages.parseList(''), null);
+    const d = askimages.descriptionsOf('# t\n\n圖 1：錯誤對話框\n- **圖 2**: 設定頁\n圖 3（不是描述）\n');
+    assert.deepEqual([...d], [[1, '錯誤對話框'], [2, '設定頁']]);
+});

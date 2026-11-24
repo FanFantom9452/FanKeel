@@ -43,6 +43,8 @@ const OPTIONS = {
     answers: { type: 'string' },
     supersedes: { type: 'string' },
     out: { type: 'string' },
+    git: { type: 'string' },
+    'git-images': { type: 'string' },
 };
 
 function fail(msg) {
@@ -197,12 +199,60 @@ function imagesMode(root, mine) {
     return got.values['judge.images'] || 'ask';
 }
 
+// ask-4 A9、A10：brief 旁有 manifest 時，決定哪幾張進 git，並寫出 `## Images` 那一段。
+// git 全部複製，local 一張都不複製，ask 只複製 --git-images 點名的（108:163）。
+// 檢查都在寫判決之前，失敗時什麼都沒寫。
+function imagePlan(root, mine, opts, file, brief) {
+    const manifest = askimages.manifestFor(opts.brief);
+    if (!manifest) {
+        if (opts['git-images']) fail('--git-images: no images beside ' + opts.brief + ' (judge.js images writes <n>-<slug>-images.json there). Nothing was filed.');
+        return { section: [], copies: [], notes: [] };
+    }
+    const mode = imagesMode(root, mine);
+    const all = manifest.images.map((i) => i.k);
+    const notes = [];
+    let wanted = [];
+    if (mode === 'git') wanted = all;
+    else if (opts['git-images']) {
+        const ks = askimages.parseList(opts['git-images']);
+        if (!ks) fail('--git-images is a comma list of image numbers, such as 1,3. Nothing was filed.');
+        const unknown = ks.filter((k) => !all.includes(k));
+        if (unknown.length) fail('--git-images: no image ' + unknown.join(', ') + '; this brief has ' + all.join(', ') + '. Nothing was filed.');
+        if (mode === 'local') notes.push('images: local — --git-images ignored; judge.js images --record <judgement.md> --git <k,...> adds them later');
+        else wanted = ks;
+    }
+    const desc = askimages.descriptionsOf(brief);
+    const lines = manifest.images.map((i) => askimages.imageLine({
+        k: i.k, src: i.file, tracked: wanted.includes(i.k), recordFile: file,
+        desc: desc.get(i.k) || askimages.NO_DESC, session: manifest.session || opts.session, line: i.line,
+    }));
+    return { section: askimages.section(lines), copies: manifest.images.filter((i) => wanted.includes(i.k)), notes };
+}
+
+// ask-4 A8：`images --record <判決.md> --git <k,...>`，離開時只存本機的圖事後補進 git。
+// 主對話在受控階段自己 cp 會被 hooks/guard.js:265 擋，所以由這裡複製、補圖片行、重畫頁面。
+function imagesBackfill(opts) {
+    if (!opts.git) fail('judge.js images --record <judgement.md> --git <k,...>: name the images to add to git, such as --git 1,3.');
+    const file = path.resolve(opts.record);
+    if (!fs.existsSync(file)) fail('images: no record at ' + file);
+    const ks = askimages.parseList(opts.git);
+    if (!ks) fail('--git is a comma list of image numbers, such as 1,3.');
+    const done = askimages.backfill(file, ks);
+    if (done.error) fail('images: ' + done.error + ' Nothing was copied.');
+    const base = opts.project ? path.resolve(opts.project) : (askimages.repoRootOf(file) || path.dirname(file));
+    const lines = done.tracked.map((t) => 'tracked: ' + posix(path.relative(base, t)))
+        .concat(done.already.map((k) => 'already: 圖 ' + k + ' is in git'));
+    if (!done.tracked.length) return lines.join('\n');
+    return writePage(file).then((out) => lines.concat('html: ' + out).join('\n'));
+}
+
 // ask-4 A1：`images --session <id> --out <dir>/<n>-<slug>`。從 transcript 抽出使用者貼的圖，
 // 每張印兩行：絕對路徑，再 `url: <station 網址>`，讓 fankeel-ask 在每題上方印網址（108:134）；
 // 組不出網址（圖在 registry root 外）時印 `url: none`。最後印 `images: <judge.images>`。沒有圖，或這個 session 沒有
 // transcript（107:67），什麼都不印。不掛在 `open` 上：`open` 跑時還沒定 `<n>-<slug>`，
 // 任務進行中它也會提早結束。
 function images(opts) {
+    if (opts.record) return imagesBackfill(opts);
     if (!opts.session || !opts.out) fail('judge.js images --session <id> --out .fankeel/build/ask/<n>-<slug> [--transcript <jsonl>] [--root <dir>]');
     const root = opts.root ? path.resolve(opts.root) : registry.rootFor({ cwd: process.cwd(), session: opts.session });
     const mine = registry.readSession(root, opts.session);
@@ -258,6 +308,7 @@ function record(opts) {
     const dir = path.join(projectRoot, ...bucket.rel.split('/'));
     fs.mkdirSync(dir, { recursive: true });
     const file = freePath(dir, judged.slice(0, 10) + '-' + opts.slug);
+    const pics = imagePlan(root, mine, opts, file, brief);
     const body = [
         '---',
         'judged: ' + judged,
@@ -276,12 +327,14 @@ function record(opts) {
         '',
         brief.trimEnd(),
         '',
+        ...pics.section,
         '## Answer',
         '',
         answer.trimEnd(),
         '',
     ].join('\n');
     fs.writeFileSync(file, body);
+    const tracked = pics.copies.map((i) => askimages.copyImage(i.file, file, i.k));
     const stamped = oldFile ? supersede(oldFile, file) : null;
     const indexFile = path.join(projectRoot, 'docs', 'README.md');
     const rel = posix(path.relative(path.dirname(indexFile), file));
@@ -291,6 +344,8 @@ function record(opts) {
     const plain = page.plainOf(answer);
     const lines = warned.concat(
         'fankeel — judgement filed: ' + file,
+        pics.notes,
+        tracked.map((t) => 'tracked: ' + posix(path.relative(projectRoot, t))),
         stamped ? 'superseded: ' + oldFile + ' — superseded_by: ' + stamped : [],
         indexed ? 'index row: ' + indexFile : 'no ## Judgements table in ' + indexFile + '; add the row by hand',
         plain ? 'plain:\n' + plain : 'plain: none — the answer has no ## 白話 section; the judgement is in the file',
@@ -402,7 +457,7 @@ function main(argv) {
     if (verb === 'followup') return followup(opts);
     if (verb === 'open') return open(opts);
     if (verb === 'images') return images(opts);
-    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>\njudge.js open --session <id> [--root <dir>]\njudge.js images --session <id> --out .fankeel/build/ask/<n>-<slug> [--transcript <jsonl>] [--root <dir>]');
+    if (verb !== 'record') fail('judge.js record --session <id> --brief <path> (--answer <path|-> | --transcript <jsonl>) --slug <slug> [--model <m>] [--root <dir>] [--project <dir>] [--supersedes <old judgement.md>] [--git-images <k,...>]\njudge.js answered --session <id> --record <judgement.md> --answers <path|->\njudge.js followup --session <id> --record <judgement.md> --answers <path|->\njudge.js html <judgement.md>\njudge.js open --session <id> [--root <dir>]\njudge.js images --session <id> --out .fankeel/build/ask/<n>-<slug> [--transcript <jsonl>] [--root <dir>]\njudge.js images --record <judgement.md> --git <k,...> [--project <dir>]');
     return record(opts);
 }
 
