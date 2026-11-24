@@ -28,7 +28,7 @@ export type { MAway, MRow };
 export type MDone = { id: string; task: string; kind: 'stage' | 'end'; stage: string; at: number; usd: number | null; project?: string; machine?: string };
 /** lib/mobile.js merge() 的 machines：第一台是這台；off 那台的列標 was，unpaired 只列名字。 */
 export type MMachine = { name: string; state: 'on' | 'off' | 'unpaired' | 'wait'; me: boolean; seen: number | null; n: number };
-export type MobileModel = { host: string; at: number; tasks: MRow[]; stopped: MRow[]; done: MDone[]; machines?: MMachine[] };
+export type MobileModel = { host: string; at: number; tasks: MRow[]; stopped: MRow[]; done: MDone[]; machines?: MMachine[]; jussay?: boolean | null };
 export type Tab = 'inbox' | 'sessions' | 'todo' | 'review' | 'session' | 'page';
 type Polled<T> = { url: string | null; data: T | null; error: { status: number; why: string } | null; at: number | null };
 export type Poll<T> = Polled<T> & { loading: boolean; retry(): void };
@@ -358,8 +358,11 @@ function ThemeRow() {
     </button>
   );
 }
+/** ☰ › 語音 JUSSAY 那一列的小字（design §13）：mobile.json 的 jussay；舊的 station 沒送這個鍵時是看不出來。 */
+const voiceWord = (v: boolean | null | undefined) => (v === true ? '已裝' : v === false ? '還沒裝' : '看不出裝了沒有');
+
 /** ☰（design §1）：只放次要的——範圍、檔案、設定（配對、機器、從手機答、JUSSAY、深淺色）、關於。只有點才開，不從邊緣滑出。 */
-function MenuSheet({ scope, machines, onScope, to, onClose, dock }: { scope: Scope; machines: MMachine[]; onScope(): void; to(h: string): void; onClose(): void; dock(el: HTMLDivElement | null): void }) {
+function MenuSheet({ scope, machines, voice, onScope, to, onClose, dock }: { scope: Scope; machines: MMachine[]; voice?: boolean | null; onScope(): void; to(h: string): void; onClose(): void; dock(el: HTMLDivElement | null): void }) {
   const link = (h: string, Icon: typeof House, label: string, sub: string) => (
     <li><a className="m-row" href={h} data-action="menu-link" onClick={(e) => { e.preventDefault(); to(h); }}><Icon aria-hidden="true" /><span>{label}</span><small className="text-muted-foreground">{sub}</small></a></li>
   );
@@ -383,7 +386,7 @@ function MenuSheet({ scope, machines, onScope, to, onClose, dock }: { scope: Sco
             {link('#/set/pair', Smartphone, '配對', '這支手機')}
             {link('#/set/machines', Server, '機器', machines.filter((x) => x.state === 'on').length + ' 台開著')}
             {link('#/set/answer', CirclePause, '從手機答', '停在 gate 時先等手機')}
-            {link('#/set/voice', Mic, '語音 JUSSAY', '還沒裝')}
+            {link('#/set/voice', Mic, '語音 JUSSAY', voiceWord(voice))}
             <li><ThemeRow /></li>
           </ul></section>
           <ul className="m-rows">{link('#/about', Info, '關於', 'station 手機版')}</ul>
@@ -397,7 +400,12 @@ const GATE_WAIT: [string, string][] = [['off', '關'], ['60', '1 分'], ['120', 
 function PageBody({ k, poll, rows, host, onPaired, open }: { k: string; poll: Poll<MobileModel>; rows: MRow[]; host: string; onPaired(): void; open(id: string, machine?: string): void }) {
   const [said, setSaid] = useState<Record<string, string>>({});
   if (k === 'pair') return <Pair auto={null} onPaired={onPaired} />;
-  if (k === 'voice') return <p className="sd-p">JUSSAY 還沒裝。裝好之後，回覆框的「語音」按住說話，會自動轉成文字放進回覆框；裝在哪裡還沒定。</p>;
+  if (k === 'voice') {
+    const j = poll.data?.jussay;
+    return <p className="sd-p">{j === true ? '這台電腦裝了 JUSSAY：回覆框的麥克風可以按，講的話會轉成文字放進回覆框，按送出才會送。'
+      : j === false ? 'JUSSAY 還沒裝，回覆框的麥克風先灰著。裝好之後，按麥克風說話會自動轉成文字放進回覆框；JUSSAY 怎麼裝還沒定，裝好之前打字照樣能送。'
+      : '還看不出這台電腦裝了 JUSSAY 沒有；讀到之後這裡會寫。打字照樣能送。'}</p>;
+  }
   if (k === 'about') return <p className="sd-p">station 手機版 · 連著 <span dir="auto">{host || '電腦'}</span>，經 Tailscale。</p>;
   if (!['machines', 'answer', 'files'].includes(k)) return <p className="sd-p">這個網址沒有對應的畫面，可能是舊的連結。回到「等你」重新點一次。</p>;
   if (!poll.data) return <><ReadProblem poll={poll} />{poll.loading && <p className="sd-p text-muted-foreground">讀取中…</p>}</>;
@@ -535,7 +543,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
           </a>
         ))}
       </nav>}
-      {nav.layer === 'drawer' && <MenuSheet scope={scope} machines={m?.machines ?? []} onScope={() => nav.openLayer('scope')} to={nav.layerTo} onClose={nav.closeLayer} dock={setLayerDock} />}
+      {nav.layer === 'drawer' && <MenuSheet scope={scope} machines={m?.machines ?? []} voice={m?.jussay} onScope={() => nav.openLayer('scope')} to={nav.layerTo} onClose={nav.closeLayer} dock={setLayerDock} />}
       {nav.layer === 'scope' && <ScopeSheet machines={m?.machines ?? []} projects={projectsOf(all)} scope={scope} onPick={(s) => { setScope(s); nav.closeLayer(); }} onClose={nav.closeLayer} dock={setLayerDock} />}
     </Frame>
   );

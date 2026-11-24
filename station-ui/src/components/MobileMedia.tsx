@@ -16,6 +16,10 @@ const MIC_ON = '聆聽中… 再按一次停止';
 const MIC_DONE = '聽好了：可以改字，按送出才會送';
 const MIC_DENIED = '沒有麥克風權限：到瀏覽器設定允許，或改按鍵盤上的語音鍵';
 const MIC_MISSED = '沒聽清楚：再按一次麥克風';
+const MIC_OFF = '麥克風灰著：還沒裝 JUSSAY，點它看怎麼裝 · 打字照樣能送';
+const MIC_WAIT = '正在看電腦有沒有裝 JUSSAY；打字不用等';
+const MIC_UNKNOWN = '看不出 JUSSAY 裝了沒有：連不到電腦。打字照樣能送，電腦醒來會再看一次。';
+const GREY = ' border border-dashed border-[var(--sd-muted-ink)] text-[var(--sd-muted-ink)]';
 const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2';
 const CTRL = 'shrink-0 active:opacity-70 disabled:opacity-40';
 const TAP = 'inline-flex items-center justify-center ' + CTRL;
@@ -30,7 +34,7 @@ const revoke = (url: string) => {
   if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
 };
 
-export function Composer(props: { sessionId: string; root: string; base?: string; onSend(text: string): void | Promise<boolean> }) {
+export function Composer(props: { sessionId: string; root: string; base?: string; voice?: boolean | null; onRetry?(): void; onSend(text: string): void | Promise<boolean> }) {
   const { sessionId, root, onSend } = props;
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
@@ -39,6 +43,11 @@ export function Composer(props: { sessionId: string; root: string; base?: string
   const [note, setNote] = useState('');
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState(false);
+  // voice is phone.json's jussay (design §13, mockup F3). false, no JUSSAY: greyed mic, a tap opens the hint. null, the computer
+  // could not tell: greyed mic, 重新偵測 and 設定. Not given, phone.json has not answered yet: a skeleton holds the mic place.
+  const off = props.voice === false, unknown = props.voice === null, wait = props.voice === undefined;
+  const [tip, setTip] = useState(false);
+  const micRef = useRef<HTMLButtonElement>(null);
   const seq = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -54,7 +63,7 @@ export function Composer(props: { sessionId: string; root: string; base?: string
 
   const up = photos.findIndex((x) => x.path === null);
   const canSend = up < 0 && Boolean(draft.trim() || photos.length);
-  const hint = note || (up >= 0 ? `第 ${up + 1} 張還在上傳，傳完才能送出` : '這回合跑完就送進去' + (SR && !listening ? ' · 按麥克風用講的' : ''));
+  const hint = note || (up >= 0 ? `第 ${up + 1} 張還在上傳，傳完才能送出` : wait ? MIC_WAIT : unknown ? MIC_UNKNOWN : off ? MIC_OFF : '這回合跑完就送進去' + (SR && !listening ? ' · 按麥克風用講的' : ''));
 
   const patch = (key: string, change: Partial<Photo>) => setPhotos((list) => list.map((x) => (x.key === key ? { ...x, ...change } : x)));
   const drop = (key: string) => setPhotos((list) => list.filter((x) => (x.key === key ? (revoke(x.url), false) : true)));
@@ -147,7 +156,7 @@ export function Composer(props: { sessionId: string; root: string; base?: string
 
   const boxId = 'cmp-' + sessionId;
   return (
-    <form className="flex flex-col gap-2 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-block="m-detail-att" onSubmit={send}>
+    <form className="flex flex-col gap-2 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-block="m-detail-att" data-state={wait ? 'loading' : unknown ? 'error' : undefined} aria-busy={wait || undefined} onSubmit={send}>
       {photos.length > 0 && (
         <div className="flex flex-col gap-2">
           <ul className="flex gap-2 overflow-x-auto" aria-label="要附上的照片">
@@ -174,8 +183,22 @@ export function Composer(props: { sessionId: string; root: string; base?: string
           </details>
         </div>
       )}
+      {off && tip && (
+        <div data-block="m-mic-hint" id={'mic-hint-' + sessionId} role="region" aria-labelledby={'mic-hint-' + sessionId + '-h'} className="flex flex-col gap-2 rounded-[10px] bg-muted pt-2 pb-4 ps-4 pe-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Info className="size-5 shrink-0" aria-hidden="true" />
+            <p id={'mic-hint-' + sessionId + '-h'} className="m-0 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">還沒裝 JUSSAY</p>
+            <button type="button" className={TAP + ' size-11 rounded-md ' + RING} data-action="close-hint" aria-label="關上提示" onClick={() => { setTip(false); micRef.current?.focus(); }}><X className="size-5" aria-hidden="true" /></button>
+          </div>
+          <p className="m-0 max-w-[45ch] pe-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">語音輸入要電腦裝了 JUSSAY 才能用。怎麼裝看「設定」裡的「語音 JUSSAY」；裝好之前，打字照樣能送。</p>
+          <a className="m-btn self-start" href="#/set/voice" data-action="open-voice-set">到設定看語音 JUSSAY</a>
+        </div>
+      )}
       <div className="flex items-end gap-1">
-        {SR && <button type="button" className={ROUND + ' ' + RING + (listening ? ' bg-[var(--sd-ok)] text-white ring-2 ring-[var(--sd-ok)]' : '')} data-action="mic" aria-pressed={listening} aria-label={listening ? '錄音中，按一下停止' : '用講的輸入'} onClick={listen}><Mic aria-hidden="true" /></button>}
+        {wait ? <span data-mic="wait" aria-hidden="true" className="size-11 shrink-0 animate-pulse rounded-full bg-muted" />
+          : unknown ? <button type="button" className={ROUND + ' ' + RING + GREY} data-action="mic" data-state="unknown" aria-disabled="true" aria-label="用講的輸入（看不出 JUSSAY 裝了沒有）" title="看不出 JUSSAY 裝了沒有"><Mic aria-hidden="true" /></button>
+          : off ? <button ref={micRef} type="button" className={ROUND + ' ' + RING + GREY + (tip ? ' border-solid' : '')} data-action="mic" data-state="off" aria-disabled="true" aria-expanded={tip} aria-controls={'mic-hint-' + sessionId} aria-label="用講的輸入（還沒裝 JUSSAY，點了看怎麼裝）" title="還沒裝 JUSSAY，點了看怎麼裝" onClick={() => setTip((o) => !o)}><Mic aria-hidden="true" /></button>
+          : SR && <button type="button" className={ROUND + ' ' + RING + (listening ? ' bg-[var(--sd-ok)] text-white ring-2 ring-[var(--sd-ok)]' : '')} data-action="mic" aria-pressed={listening} aria-label={listening ? '錄音中，按一下停止' : '用講的輸入'} onClick={listen}><Mic aria-hidden="true" /></button>}
         <label className="sr-only" htmlFor={boxId}>給 Claude 的下一句</label>
         <textarea id={boxId} name="text" rows={1} className={'field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-md border bg-transparent px-3 py-2 ' + RING + (interim ? ' italic' : '')} placeholder="說點什麼…" value={draft} onChange={(e) => setDraft(e.target.value)} />
         {/* input 用 sr-only 不用 hidden，鍵盤才 tab 得到；label 要 relative，sr-only 的 absolute 才不會撐寬頁面。 */}
@@ -187,6 +210,12 @@ export function Composer(props: { sessionId: string; root: string; base?: string
         <button type="submit" className={ROUND + ' bg-primary text-primary-foreground ' + RING} data-action="send" aria-label="送出" disabled={!canSend || sending}><ArrowUp aria-hidden="true" /></button>
       </div>
       <p className="min-h-5 text-xs text-[var(--sd-muted-ink)]" role="status" data-say>{hint}</p>
+      {unknown && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="m-btn" data-action="retry" onClick={() => props.onRetry?.()}>重新偵測 JUSSAY</button>
+          <a className="sd-link inline-flex min-h-11 items-center" href="#/set/voice" data-action="open-voice-set">到設定看語音 JUSSAY</a>
+        </div>
+      )}
     </form>
   );
 }

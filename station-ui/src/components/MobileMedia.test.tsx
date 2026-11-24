@@ -1,6 +1,6 @@
 // station-ui/src/components/MobileMedia.test.tsx — /m 的 Composer 與 ScanQr（照舊 /m 的行為）。
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Composer, ScanQr } from './MobileMedia';
 
@@ -44,7 +44,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Composer', () => {
   it('typing turns 送出 on, and 送出 hands the trimmed text to onSend and empties the field', () => {
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     expect(sendBtn().disabled).toBe(true);
     expect(say()).toBe('這回合跑完就送進去');
     fireEvent.change(box(), { target: { value: '  先跑 lint  ' } });
@@ -57,7 +57,7 @@ describe('Composer', () => {
   it('a refused send (onSend resolves false) keeps the text and photos and lets it be sent again; an accepted one empties them', async () => {
     let ok = false;
     const onSend = vi.fn(async () => ok);
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     pickFiles([png('a')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
     act(() => FakeXhr.all[0].reply(201, 'F:\\ws\\uploads\\1-abcdef.png\n'));
@@ -77,7 +77,7 @@ describe('Composer', () => {
   it('while a send is pending 送出 is off, so a double tap sends once', async () => {
     let done: (v: boolean) => void = () => {};
     const onSend = vi.fn(() => new Promise<boolean>((r) => { done = r; }));
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     fireEvent.change(box(), { target: { value: '一次' } });
     fireEvent.click(sendBtn());
     await waitFor(() => expect(sendBtn().disabled).toBe(true));
@@ -89,7 +89,7 @@ describe('Composer', () => {
 
   it('photos go up to /phone/upload, 送出 waits for them, and each becomes a [圖片] line', async () => {
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     pickFiles([png('a'), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     expect(FakeXhr.all[0].url).toBe('/phone/upload?root=F%3A%5Cws&id=s1&ext=png');
@@ -110,14 +110,14 @@ describe('Composer', () => {
   });
 
   it('on another computer\'s session a photo goes up through /station/peer/<machine>/phone/upload (lib/peers.js FORWARD)', async () => {
-    render(<Composer sessionId="s9" root="F:\ws" base="/station/peer/lab-pc" onSend={vi.fn()} />);
+    render(<Composer sessionId="s9" root="F:\ws" voice base="/station/peer/lab-pc" onSend={vi.fn()} />);
     pickFiles([png('a')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
     expect(FakeXhr.all[0].url).toBe('/station/peer/lab-pc/phone/upload?root=F%3A%5Cws&id=s9&ext=png');
   });
 
   it('a fifth photo is not added and the hint says why; the add button goes', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles(['a', 'b', 'c', 'd', 'e'].map(png));
     await waitFor(() => expect(FakeXhr.all).toHaveLength(4));
     expect(document.querySelectorAll('[data-photo]')).toHaveLength(4);
@@ -126,7 +126,7 @@ describe('Composer', () => {
   });
 
   it('a picker closed with nothing chosen keeps the over hint and the note that were standing', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles(['a', 'b', 'c', 'd', 'e'].map(png));
     await waitFor(() => expect(FakeXhr.all).toHaveLength(4));
     act(() => FakeXhr.all[0].reply(415, 'an image only\n'));
@@ -138,7 +138,7 @@ describe('Composer', () => {
 
   it('an upload that throws drops the photo with 沒送到 and leaves 送出 usable', async () => {
     vi.stubGlobal('XMLHttpRequest', class extends FakeXhr { send() { throw new Error('blocked'); } });
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles([png('a')]);
     await waitFor(() => expect(document.querySelectorAll('[data-photo]')).toHaveLength(0));
     expect(say()).toBe('沒送到：可以再按一次');
@@ -147,7 +147,7 @@ describe('Composer', () => {
   });
 
   it('a refused upload drops that photo and says what the station said; ph-x removes one by hand', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles([png('a'), png('b')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     act(() => FakeXhr.all[0].reply(415, 'an image only\n'));
@@ -160,7 +160,7 @@ describe('Composer', () => {
   it('the mic fills the field in zh-TW and never sends; a second tap stops it', () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRec);
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     fireEvent.change(box(), { target: { value: '先' } });
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     const rec = FakeRec.last!;
@@ -177,21 +177,85 @@ describe('Composer', () => {
 
   it('a refused microphone says how to allow it; no speech API means no mic button', () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRec);
-    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     act(() => { FakeRec.last!.onerror?.({ error: 'not-allowed' }); FakeRec.last!.onend?.(); });
     expect(say()).toBe('沒有麥克風權限：到瀏覽器設定允許，或改按鍵盤上的語音鍵');
     unmount();
     vi.unstubAllGlobals();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     expect(screen.queryByRole('button', { name: '用講的輸入' })).toBeNull();
+  });
+});
+
+describe('Composer — JUSSAY (design §13, mockup F3)', () => {
+  it('with voice false the mic is drawn greyed even without browser speech, the line says why, and a tap opens the hint that links #/set/voice', () => {
+    render(<Composer sessionId="s1" root="F:\ws" voice={false} onSend={() => {}} />);
+    const mic = screen.getByRole('button', { name: /用講的輸入（還沒裝 JUSSAY/ });
+    expect([mic.getAttribute('aria-disabled'), mic.getAttribute('data-state'), mic.getAttribute('aria-expanded')]).toEqual(['true', 'off', 'false']);
+    expect(say()).toBe('麥克風灰著：還沒裝 JUSSAY，點它看怎麼裝 · 打字照樣能送');
+    expect(document.querySelector('[data-block="m-mic-hint"]')).toBeNull();
+    fireEvent.click(mic);
+    const hint = document.querySelector('[data-block="m-mic-hint"]') as HTMLElement;
+    expect(within(hint).getByRole('link', { name: '到設定看語音 JUSSAY' }).getAttribute('href')).toBe('#/set/voice');
+    expect(hint.textContent).not.toMatch(/npm|install|winget|pip/);
+    expect([mic.getAttribute('aria-expanded'), mic.getAttribute('aria-controls')]).toEqual(['true', hint.id]);
+    fireEvent.click(within(hint).getByRole('button', { name: '關上提示' }));
+    expect(document.querySelector('[data-block="m-mic-hint"]')).toBeNull();
+    expect(document.activeElement).toBe(mic);
+  });
+
+  it('a greyed mic never starts listening, and typing still sends', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRec);
+    const onSend = vi.fn();
+    render(<Composer sessionId="s1" root="F:\ws" voice={false} onSend={onSend} />);
+    fireEvent.click(screen.getByRole('button', { name: /還沒裝 JUSSAY/ }));
+    expect(FakeRec.last).toBeNull();
+    fireEvent.change(box(), { target: { value: '打字' } });
+    fireEvent.click(sendBtn());
+    expect(onSend).toHaveBeenCalledWith('打字');
+  });
+
+  it('with voice true the mic is the live one it was', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRec);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
+    expect(screen.getByRole('button', { name: '用講的輸入' }).hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('with voice not given yet (phone.json still on its way) a skeleton holds the mic place, the line says so, and typing does not wait', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRec);
+    const onSend = vi.fn();
+    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    const form = document.querySelector('[data-block="m-detail-att"]')!;
+    expect([form.getAttribute('data-state'), form.getAttribute('aria-busy')]).toEqual(['loading', 'true']);
+    expect(form.querySelector('[data-mic="wait"]')!.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByRole('button', { name: /用講的輸入/ })).toBeNull();
+    expect(say()).toBe('正在看電腦有沒有裝 JUSSAY；打字不用等');
+    fireEvent.change(box(), { target: { value: '打字' } });
+    fireEvent.click(sendBtn());
+    expect(onSend).toHaveBeenCalledWith('打字');
+  });
+
+  it('with voice null the mic is greyed, the line says the computer was not reached, 重新偵測 JUSSAY asks again and 設定 is linked', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRec);
+    const onRetry = vi.fn();
+    render(<Composer sessionId="s1" root="F:\ws" voice={null} onRetry={onRetry} onSend={() => {}} />);
+    expect(document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-state')).toBe('error');
+    const mic = screen.getByRole('button', { name: '用講的輸入（看不出 JUSSAY 裝了沒有）' });
+    expect([mic.getAttribute('aria-disabled'), mic.getAttribute('data-state')]).toEqual(['true', 'unknown']);
+    fireEvent.click(mic);
+    expect(FakeRec.last).toBeNull();
+    expect(say()).toBe('看不出 JUSSAY 裝了沒有：連不到電腦。打字照樣能送，電腦醒來會再看一次。');
+    fireEvent.click(screen.getByRole('button', { name: '重新偵測 JUSSAY' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: '到設定看語音 JUSSAY' }).getAttribute('href')).toBe('#/set/voice');
   });
 });
 
 describe('Composer, the rest of the old /m behaviour', () => {
   it('Enter-submitting the form sends photos alone; an empty form submits nothing', async () => {
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     const form = document.querySelector('form[data-block="m-detail-att"]') as HTMLFormElement;
     fireEvent.submit(form);
     expect(onSend).not.toHaveBeenCalled();
@@ -206,7 +270,7 @@ describe('Composer, the rest of the old /m behaviour', () => {
   });
 
   it('a photo that never reaches the station is dropped with 沒送到; progress stops at 99 until the reply', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles([png('a'), png('b')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     act(() => FakeXhr.all[1].upload.onprogress?.({ lengthComputable: true, loaded: 2, total: 2 }));
@@ -217,7 +281,7 @@ describe('Composer, the rest of the old /m behaviour', () => {
   });
 
   it('ph-add opens the picker and says how many more fit; the strip shows the count and the shrink limits', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     expect(document.querySelector('[data-action="ph-add"]')).toBeNull();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     // jsdom 的 file input 讀起來永遠是 ''，只能看有沒有寫進 ''：清掉了，同一張才能再選一次。
@@ -245,7 +309,7 @@ describe('Composer, the rest of the old /m behaviour', () => {
     Object.assign(URL, { createObjectURL: made, revokeObjectURL: freed });
     onTestFinished(() => { Object.assign(URL, had); });
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     pickFiles([png('a'), png('b')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     expect((screen.getByRole('img', { name: '第 1 張照片' }) as HTMLImageElement).src).toBe('blob:1');
@@ -264,7 +328,7 @@ describe('Composer, the rest of the old /m behaviour', () => {
     const had = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
     Object.assign(URL, { createObjectURL: () => 'blob:' + ++n, revokeObjectURL: freed });
     onTestFinished(() => { Object.assign(URL, had); });
-    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles([png('a'), png('b')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(2));
     expect(freed).not.toHaveBeenCalled();
@@ -277,7 +341,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
   beforeEach(() => vi.stubGlobal('webkitSpeechRecognition', FakeRec));
 
   it('with a speech API the idle hint names the mic; words still being heard are set in italics', () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     expect(say()).toBe('這回合跑完就送進去 · 按麥克風用講的');
     const mic = screen.getByRole('button', { name: '用講的輸入' });
     expect(mic.dataset.action).toBe('mic');
@@ -293,7 +357,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
   });
 
   it('a mic that heard nothing goes back to the idle hint; any other error says 沒聽清楚', () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     fireEvent.click(screen.getByRole('button', { name: '錄音中，按一下停止' }));
     expect(say()).toBe('這回合跑完就送進去 · 按麥克風用講的');
@@ -303,14 +367,14 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
   });
 
   it('a speech service the browser forbids says the same as a refused microphone', () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     act(() => { FakeRec.last!.onerror?.({ error: 'service-not-allowed' }); FakeRec.last!.onend?.(); });
     expect(say()).toBe('沒有麥克風權限：到瀏覽器設定允許，或改按鍵盤上的語音鍵');
   });
 
   it('picking a photo while listening keeps the listening hint', async () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     pickFiles([png('a')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
@@ -319,7 +383,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
 
   it('送出 while listening stops the mic, and a late result does not refill the emptied field', () => {
     const onSend = vi.fn();
-    render(<Composer sessionId="s1" root="F:\ws" onSend={onSend} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     const rec = FakeRec.last!;
     act(() => rec.onresult?.({ results: [{ isFinal: true, 0: { transcript: '跑測試' } }] }));
@@ -333,7 +397,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
   });
 
   it('leaving the page stops a mic that is still listening', () => {
-    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    const { unmount } = render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     const rec = FakeRec.last!;
     unmount();
@@ -344,7 +408,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
 describe('Composer touch and focus', () => {
   it('every control is at least 44px and shows a focus ring; the bar keeps clear of the home indicator', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRec);
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     pickFiles([png('a')]);
     await waitFor(() => expect(FakeXhr.all).toHaveLength(1));
     const pickLabel = document.querySelector('input[type="file"]')!.closest('label')!;
@@ -360,7 +424,7 @@ describe('Composer touch and focus', () => {
   });
 
   it('the text box starts one row high and grows with what is typed, up to the old 144px cap', () => {
-    render(<Composer sessionId="s1" root="F:\ws" onSend={() => {}} />);
+    render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     expect(box().rows).toBe(1);
     for (const c of ['field-sizing-content', 'max-h-36', 'resize-none']) expect(box().className.split(/\s+/)).toContain(c);
   });

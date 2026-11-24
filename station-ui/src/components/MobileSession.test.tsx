@@ -10,9 +10,9 @@ const media = vi.hoisted(() => ({ mounts: 0, results: [] as unknown[] }));
 vi.mock('@/components/MobileMedia', async () => {
   const { useState } = await import('react');
   return {
-    Composer: (p: { sessionId: string; base?: string; onSend(text: string): unknown }) => {
+    Composer: (p: { sessionId: string; base?: string; voice?: boolean | null; onRetry?(): void; onSend(text: string): unknown }) => {
       const [n] = useState(() => ++media.mounts);
-      return <form data-block="m-detail-att" data-session={p.sessionId} data-base={p.base} data-mount={n}><button type="button" onClick={() => { media.results.push(p.onSend('下一句')); }}>送出下一句</button></form>;
+      return <form data-block="m-detail-att" data-session={p.sessionId} data-base={p.base} data-voice={String(p.voice)} data-mount={n}><button type="button" onClick={() => { media.results.push(p.onSend('下一句')); }}>送出下一句</button><button type="button" onClick={() => p.onRetry?.()}>重新偵測 JUSSAY</button></form>;
     },
   };
 });
@@ -471,6 +471,30 @@ describe('MobileSession page', () => {
     await waitFor(() => expect(hits.some((h) => h.url === P + '/station/stop')).toBe(true));
     expect([bodyOf(hits, P + '/station/stop').get('session'), bodyOf(hits, P + '/phone/say').has('nonce')]).toEqual(['s9', false]);
     expect(hits.filter((h) => !h.url.startsWith(P + '/'))).toEqual([]);
+  });
+
+  it('phone.json\'s jussay reaches the composer as voice; before the first read none is given, and a station that sends no jussay counts as having it (design §13)', async () => {
+    const voice = () => document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-voice');
+    stub({ '/station/phone.json': json(view({ jussay: false })) });
+    const first = mount();
+    expect(voice()).toBe('undefined');
+    await waitFor(() => expect(voice()).toBe('false'));
+    first.unmount();
+    stub({ '/station/phone.json': json(view()) });
+    mount();
+    await waitFor(() => expect(voice()).toBe('true'));
+  });
+
+  it('重新偵測 JUSSAY reads phone.json again at once, not on the next 2 s poll', async () => {
+    vi.useFakeTimers();
+    const hits = stub({ '/station/phone.json': json(view({ jussay: null })) });
+    mount();
+    await tick();
+    expect(document.querySelector('[data-block="m-detail-att"]')!.getAttribute('data-voice')).toBe('null');
+    const before = phoneHits(hits);
+    fireEvent.click(screen.getByRole('button', { name: '重新偵測 JUSSAY' }));
+    await tick(10);
+    expect(phoneHits(hits)).toBe(before + 1);
   });
 });
 

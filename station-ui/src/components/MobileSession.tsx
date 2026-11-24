@@ -19,7 +19,7 @@ export type Line = { role: 'desktop' | 'phone' | 'assistant' | 'tool' | 'tool-en
 export type PQuestion = { question: string; header?: string; options: { label: string; description?: string }[]; multiSelect?: boolean };
 /** background.json 的一筆（lib/phone.js writeBackground）：還在背景跑的 agent 或指令。 */
 export type Bg = { id: string; type: string; status: string; description: string; command: string; since: number };
-export type PhoneView = { id: string; root: string; task: string; project?: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; background?: Bg[]; gate: { questions: PQuestion[]; since: number; until: number; plain?: string[]; report?: string | null } | null; at?: number };
+export type PhoneView = { id: string; root: string; task: string; project?: string; stage: string; route: string[]; state: string; attached: boolean; chat: Line[]; background?: Bg[]; jussay?: boolean | null; gate: { questions: PQuestion[]; since: number; until: number; plain?: string[]; report?: string | null } | null; at?: number };
 export type Item = { kind: 'say'; who: 'user' | 'ai'; text: string; key: number } | { kind: 'tools'; tools: { tool: string; label: string }[]; key: number };
 const ARM_MS = 4000;
 const STATE = { gate: { word: '等你', Icon: CirclePause }, run: { word: '在跑', Icon: Play }, idle: { word: '停下來', Icon: Moon } };
@@ -639,7 +639,8 @@ function SessionPage({ id, machine, back }: Props) {
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
         <p className="px-3 pt-2 text-xs text-muted-foreground">回這個 session，不用先接上；這一回合結束時它會讀到</p>
         {/* One Composer for both: a swapped key would remount it and drop the draft. */}
-        <Composer sessionId={id} root={root} base={base || undefined}
+        {/* voice: not given until phone.json first answers (the skeleton mic); a station from before jussay sends no key and keeps the live mic. */}
+        <Composer sessionId={id} root={root} base={base || undefined} voice={v ? (v.jussay === undefined ? true : v.jussay) : undefined} onRetry={phone.retry}
           onSend={v?.gate && v.gate.questions.length === 1 && !held && leftSecs(v.gate.until, there) > 0 ? (text) => answer({ [v.gate!.questions[0].question]: text }, shortOf(text)) : (text) => say(text)} />
       </div>
       {layers.layer === 'skills' && (
