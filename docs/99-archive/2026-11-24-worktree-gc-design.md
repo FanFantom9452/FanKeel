@@ -1,10 +1,10 @@
 ---
-status: design-intent
+status: current
 ---
 
 # worktree gc：讓 worktree 不再堆積
 
-2026-11-24 手清了 41 個 worktree 和約 20 個孤兒目錄。收尾集中到現有的 `residue.js --sweep`，不另起 `worktree.js`：sweep 的呼叫方只有 `scripts/land.js:422` 和它自己的 CLI，擴充它每次 land 就生效；兩小時安靜與 `git cherry` 兩道門（`scripts/residue.js:453`、`:466`）照用。四個開放點的判決：[2026-11-24-worktree-gc-open-points](../judgements/2026-11-24-worktree-gc-open-points.md)，`pick: 1A+2C+3B+4C`。
+2026-11-24 手清了 41 個 worktree 和約 20 個孤兒目錄。收尾集中到現有的 `residue.js --sweep`，不另起 `worktree.js`：sweep 的呼叫方只有 `scripts/land.js:422` 和它自己的 CLI，擴充它每次 land 就生效；兩小時安靜與 `git cherry` 兩道門（`scripts/residue.js:453`、`:466`）照用。四個開放點的判決：[2026-11-24-worktree-gc-open-points](../90-agent/judgements/2026-11-24-worktree-gc-open-points.md)，`pick: 1A+2C+3B+4C`。
 
 ## 實測（2026-11-24，Node 24.21、Git 2.56.0.windows.2）
 

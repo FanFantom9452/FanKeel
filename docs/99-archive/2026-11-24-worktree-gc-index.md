@@ -1,5 +1,5 @@
 ---
-status: design-intent
+status: current
 ---
 
 # worktree gc Implementation Plan — index
