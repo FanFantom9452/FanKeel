@@ -241,3 +241,48 @@ test('the mod reads the picked entries from the TODO bucket: closed ●, gone ?,
     assert.ok(got.includes('▌▾ 本輪 TODO 2/3'), got.join('\n'));
     assert.ok(got.includes('● 甲｜開著 (a-1)'), got.join('\n'));
 });
+
+test('a pick whose title alone changed redraws the pane, and writePane puts the picks in the Pane file', async () => {
+    const hooks = await wired();
+    const cfg = 'C:/cfg';
+    const mine = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'], configDir: cfg, todo: ['a-1', 'b-2', 'c-3'] };
+    const { $, log, store, mtimes } = fake({
+        [ROOT + '/.fankeel/sessions/' + SID + '.json']: JSON.stringify(mine),
+        [cfg + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }),
+        [ROOT + '/.fankeel/docs.json']: JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] }),
+        [ROOT + '/docs/todo/a-1.md']: todoFile('ready', '甲｜開著'),
+        [ROOT + '/docs/todo/b-2.md']: todoFile('done', '乙｜關了'),
+    });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const rec = JSON.parse(store[ROOT + '/.fankeel/build/pane/' + SID + '.json']);
+    assert.ok(rec.rows.some((r) => r.text.trim() === '▌▾ 本輪 TODO 1/3'), rec.rows.map((r) => r.text).join(' | '));
+    // b-2 is done, so the open list is the same: only the picks differ.
+    const b = ROOT + '/docs/todo/b-2.md';
+    const before = log.invalidated;
+    store[b] = todoFile('done', '乙｜改了名');
+    mtimes[b] = 2;
+    await log.ticks[0].fn();
+    assert.ok(log.invalidated > before, 'invalidated ' + before + ' -> ' + log.invalidated);
+});
+
+test('a TODO listing that throws gives picks null: the head reads … and the Pane file head reads … too', async () => {
+    const hooks = await wired();
+    const cfg = 'C:/cfg';
+    const mine = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'], configDir: cfg, todo: ['a-1', 'b-2'] };
+    const { $, log, store } = fake({
+        [ROOT + '/.fankeel/sessions/' + SID + '.json']: JSON.stringify(mine),
+        [cfg + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }),
+        [ROOT + '/.fankeel/docs.json']: JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] }),
+        [ROOT + '/docs/todo/a-1.md']: todoFile('ready', '甲｜開著'),
+    });
+    const list = $.fs.list;
+    $.fs.list = async (dir) => { if (dir.endsWith('/docs/todo')) throw new Error('EIO'); return list(dir); };
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const got = (await hooks['ui.render']($, { viewport: { columns: 44, rows: 120 } })).children.map((r) => texts(r).join('').trim());
+    assert.ok(got.includes('▌▾ 本輪 TODO …'), got.join('\n'));
+    assert.ok(!got.some((l) => l.includes('讀不到')), got.join('\n'));
+    const rec = JSON.parse(store[ROOT + '/.fankeel/build/pane/' + SID + '.json']);
+    assert.ok(rec.rows.some((r) => r.text.trim() === '▌▾ 本輪 TODO …'), rec.rows.map((r) => r.text).join(' | '));
+});
