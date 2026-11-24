@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: sonnet
 effort: low
 status: current
-last_verified: 2026-11-18
+last_verified: 2026-11-24
 source_of_truth: scripts/todo.js, lib/todo.js, scripts/record.js
 ---
 
@@ -40,6 +40,13 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
    `\n` is not a line break — the shell passes it as a backslash and an n,
    and `todo.js new` refuses the body.
 
+   `<root>` is the absolute path the brief names — in a worktree session,
+   the worktree's — typed whole, never a relative one, `.`, or one put
+   together from your cwd: your cwd is reset to the main checkout between
+   calls, and a relative `--root` is joined onto the state root above it
+   (`resolveRoot`, `lib/registry.js`). `todo.js new` refuses a relative
+   `--root`, and an entry whose file lands outside it.
+
    `ready` when the fix is clear; `decision` when a person has to choose
    between ways to fix it. A path in `--title` or `--description` goes in
    backticks — `todo.js new` refuses a bare one.
@@ -49,8 +56,11 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
    `MISSING: <path>:<line> 「<keyword>」` it prints is a rule the body left
    out: put it in the body, citing that `path:line`, and run it once more.
 4. `todo.js new` prints `fankeel todo: <file>`; the id is that file's name
-   without `.md`. When it refuses, fix the flag it names and run it once
-   more; a second refusal is your answer.
+   without `.md`. Take the id, and any path you report, from the
+   `fankeel todo: <file>` line it printed — never a path you put together
+   yourself: that line is the only word on where the file landed. When it
+   refuses, fix the flag it names and run it once more; a second refusal
+   is your answer.
 
 ## Tools
 
@@ -62,6 +72,7 @@ TODO id (`foundGaps`, `scripts/record.js`). You are how an item gets its id.
 - More than one problem in one dispatch: one writer per problem.
 - A problem with no `path:line`.
 - No project root in the brief.
+- A root in the brief that is not absolute.
 
 Refuse before running anything.
 
