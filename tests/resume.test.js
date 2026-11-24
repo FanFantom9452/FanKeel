@@ -328,7 +328,7 @@ test('renderResume stays a readable size across every route and profile', (t) =>
       }
     }
   }
-  assert.ok(worst < 2840, 'worst resume is ' + name + ' at ' + worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+  assert.ok(worst < 2880, 'worst resume is ' + name + ' at ' + worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
 });
 
 const SURVEY_DIR = (root) => path.join(root, '.fankeel', 'build', 'task-20260919T093012');

@@ -10,9 +10,9 @@ const path = require('node:path');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').split(/\r?\n/);
 
 for (const [rel, line] of [
-  ['skills/fankeel/SKILL.md', 299],
+  ['skills/fankeel/SKILL.md', 297],
   ['skills/fankeel-build/SKILL.md', 669],
-  ['skills/fankeel-audit/SKILL.md', 217],
+  ['skills/fankeel-audit/SKILL.md', 219],
 ]) {
   test(rel + ':' + line + ' states 對象｜狀態 and the three-part description', () => {
     const text = read(rel)[line - 1];
