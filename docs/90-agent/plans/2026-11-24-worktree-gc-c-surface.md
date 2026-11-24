@@ -465,7 +465,7 @@ node --test tests/adopt-worktree-gone.test.js tests/task-worktree.test.js
 
 **Files:**
 - Modify: `scripts/orient.js:140-750` — 兩個 require 與 `worktreeState(dir, configDir)`，`scan` 的 `row()` 帶 `worktrees`，`report` 在單一目標時印那一行
-- Modify: `scripts/task.js:2120-2185` — `cmdLand` 跑 dryRun sweep，印行與 kept 清單，超過上限記 `d.land.worktrees`
+- Modify: `scripts/task.js:2120-2185` — `cmdLand` 跑 dryRun sweep，印行與 kept 清單，超過上限記 `d.land.worktrees`（行號量自 Task 2 之前；Task 2 在 `cmdLand` 上方加約 20 行，之後約 +20；步驟以文字錨定）
 - Modify: `hooks/gate.js:552-579` — `landGap` 在 `land.worktrees` 有記時要報告帶那一行
 - Read: `lib/tracked.js` — `isRepo`（orient 用）
 - Read: `lib/profile.js` — `worktreeLimit(values)`（Task 1）
@@ -650,7 +650,7 @@ In `scripts/orient.js`, in `report()` after the `if (todo) { ... }` block, add:
         }
 ```
 
-6. 改 `cmdLand` 的讀取。`scripts/task.js:2122` `const merged = mergedFiles(root, current, projectRoot);` 下一行加（鎖外讀，和 `merged` 同理；`g` 為 null 表示不是 git repo，不讀）：
+6. 改 `cmdLand` 的讀取。`scripts/task.js:2122`（Task 2 之前的行號，之後約 +20；以文字錨定）`const merged = mergedFiles(root, current, projectRoot);` 下一行加（鎖外讀，和 `merged` 同理；`g` 為 null 表示不是 git repo，不讀）：
 
 In `scripts/task.js`, in `cmdLand` after `const merged = mergedFiles(root, current, projectRoot);`, add:
 
@@ -672,7 +672,7 @@ In `scripts/task.js`, in `cmdLand` after `const merged = mergedFiles(root, curre
     }
 ```
 
-7. 在同一個 `registry.update` 回呼裡、`if (g) land.gap = ...`（`scripts/task.js:2130`）下一行加：
+7. 在同一個 `registry.update` 回呼裡、`if (g) land.gap = ...`（`scripts/task.js:2130`，Task 2 之前的行號，之後約 +20；以文字錨定）下一行加：
 
 In `scripts/task.js`, in `cmdLand`'s `registry.update` callback after the `land.gap` line, add:
 
@@ -680,7 +680,7 @@ In `scripts/task.js`, in `cmdLand`'s `registry.update` callback after the `land.
         if (wt && wt.line && wt.idle > wt.limit) land.worktrees = { idle: wt.idle, limit: wt.limit, line: wt.line };
 ```
 
-8. 在 `cmdLand` 的 `const said = ...`（`scripts/task.js:2180`）之前加排字，並把 `+ worktrees` 接在 `return` 的 `+ distance` 後面：
+8. 在 `cmdLand` 的 `const said = ...`（`scripts/task.js:2180`，Task 2 之前的行號，之後約 +20；以文字錨定）之前加排字，並把 `+ worktrees` 接在 `return` 的 `+ distance` 後面：
 
 In `scripts/task.js`, in `cmdLand` before `const said =`, add:
 

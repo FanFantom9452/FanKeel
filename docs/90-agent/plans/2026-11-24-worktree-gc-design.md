@@ -34,7 +34,7 @@ status: design-intent
 ## 4. 數字與提醒
 
 - `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西，背後是 `sweep(root, { dryRun: true })`。
-- `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。
+- `orient.js` 在有閒置或可清的 worktree 時印一行（只有活著的 session 的 worktree 時不印）：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。
 - **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。build 會同時開到 `dispatch.inflight` 個 implementer worktree，所以登記總數不拿來比上限。
 - 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>`，land 報告也印同一行並列出每個 kept 與原因，照 `branch.limit` 的先例（`scripts/task.js:2172-2178`、`hooks/gate.js:563-568`）：land gate 缺這一行就退回。不擋任何建立。
 

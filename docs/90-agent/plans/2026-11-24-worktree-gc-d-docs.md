@@ -5,14 +5,14 @@ status: design-intent
 # worktree gc — D docs Implementation Plan
 
 **Goal:** land 收尾對已落地的 `claude/*` 分支只問一題（全部刪／留著，離開時排進收工清單），使用者文件寫清楚 sweep 新清的種類、`--dry-run` 與 `worktree.limit`。
-**Architecture:** 只改兩份文件。land skill 的 **Agent branches.** 段改寫成「sweep，再讀 `residue.js --dry-run` 的 `confirm` 行問一題」，同時刪掉被它涵蓋的一句，使 skill 位元組數不增（上限只剩 3 位元組，scratch 實測淨減 12）。scanners.md 的 residue 一節改寫，`worktree.limit` 只提一句並連到 profile.md（profile.md 由 C 組在加鍵的那個 task 重生）。
+**Architecture:** 只改兩份文件。land skill 的 **Agent branches.** 段改寫成「sweep，再讀 `residue.js --dry-run` 的 `confirm` 行問一題」，同時刪掉被它涵蓋的一句，使 skill 位元組數不增（上限只剩 3 位元組，逐字計算淨減 2）。scanners.md 的 residue 一節改寫，`worktree.limit` 只提一句並連到 profile.md（profile.md 由 C 組在加鍵的那個 task 重生）。
 **Tech Stack:** Node 24.21 `node:test`；Markdown，LF 換行（`skills/fankeel-land/SKILL.md` 實測無 `\r\n`）。
 **Spec:** [2026-11-24-worktree-gc-design.md](2026-11-24-worktree-gc-design.md)
 **Planned at:** 4f64050d2
 
 ## Global Constraints
 
-- `skills/fankeel-land/SKILL.md` 上限 33400 位元組（`tests/skill-size.test.js:21`），4f64050d2 時是 33397。本組不擁有 `tests/skill-size.test.js`，所以 Task 1 的改動淨增必須 ≤ 3 位元組；下面的四處替換在 scratch 實測淨減 12（33397 → 33385）。
+- `skills/fankeel-land/SKILL.md` 上限 33400 位元組（`tests/skill-size.test.js:21`），4f64050d2 時是 33397。本組不擁有 `tests/skill-size.test.js`，所以 Task 1 的改動淨增必須 ≤ 3 位元組；下面的四處替換逐字計算淨減 2（33397 → 33395：第 2 步 −107、第 3 步 +54、第 4 步 +51）。
 - `tests/skill-branch.test.js:39-45` 釘住 §6 的 `Nothing else asks;`：claude/* 的提問放在 §7 的 **Agent branches.** 段，不放進 §6。
 - `tests/todo-skill-wording-b.test.js:13` 釘住 land skill 第 242 行附近的 `todo.js new`：本組只改第 465 行之後，行號不動。
 - `tests/land-skill-handover.test.js:20-32` 釘住 **Handed over.** 段、`tests/stall-skill.test.js:62` 釘住 **Processes.** 段：兩段都不碰。
@@ -25,7 +25,7 @@ status: design-intent
 
 - A 組的 `--dry-run` 沒落地或旗標名不同，`skills-check.js` 會因 Task 1 寫到的旗標 exit 1 — Task 1 — 第 1 步先跑 `node scripts/residue.js --dry-run`，結束碼 0 才往下。
 - `confirm` 行的第二欄是 `-` 時沒有 worktree，對它跑 `git worktree remove -` 會失敗 — Task 1 — skill 寫明第二欄是 `-` 就跳過 `git worktree remove`，只跑 `git branch -D`。
-- 實作時 land skill 已被別的改動加長，淨減 12 也可能超過上限 — Task 1 — 第 5 步先量 `wc -c`；超過 33400 就停，回報需要調 `tests/skill-size.test.js` 的上限（本組不擁有）。
+- 實作時 land skill 已被別的改動加長，淨減 2 也可能超過上限 — Task 1 — 第 5 步先量 `wc -c`；超過 33400 就停，回報需要調 `tests/skill-size.test.js` 的上限（本組不擁有）。
 - scanners.md 連到的 profile.md 在 C 組落地前還沒有 `worktree.limit` 說明 — Task 2 — 本組排在 C 之後（index 的 build order），第 1 步先確認 profile.md 已有那一列。
 
 ## Task 1: land skill 的 claude/* 提問
@@ -35,6 +35,11 @@ status: design-intent
 - Read: `scripts/residue.js` — 確認 `--dry-run` 存在、`confirm` 行的格式
 - Read: `tests/skill-size.test.js` — fankeel-land 的上限 33400
 - Read: `tests/skill-branch.test.js` — §6 被釘住的句子
+- Read: `tests/todo-skill-wording-b.test.js` — 第 242 行附近被釘住的 `todo.js new`
+- Read: `tests/land-skill-handover.test.js` — 被釘住的 **Handed over.** 段
+- Read: `tests/stall-skill.test.js` — 被釘住的 **Processes.** 段
+- Read: `tests/skills.test.js` — 第 5 步跑的 skill 測試
+- Read: `scripts/skills-check.js` — skill 寫到、腳本不接受的旗標 exit 1
 
 **Interfaces:**
 - Consumes: `residue.js --dry-run`（A 組）印的 `confirm <branch> <worktree 路徑或 -> — 已落地、24 小時沒動，land 時問`；`worktree.limit`（C 組）只以 land 印出的 `worktrees:` 行出現
@@ -100,7 +105,7 @@ status: design-intent
    node scripts/skills-check.js
    ```
 
-   期望 `33385 skills/fankeel-land/SKILL.md`（起點仍是 33397 時；任何情況都要 ≤ 33400），測試全綠，`skills-check.js` 結束碼 0。超過 33400 就停，回報需要調 `tests/skill-size.test.js:21` 的上限。
+   期望 `33395 skills/fankeel-land/SKILL.md`（起點仍是 33397 時；任何情況都要 ≤ 33400），測試全綠，`skills-check.js` 結束碼 0。超過 33400 就停，回報需要調 `tests/skill-size.test.js:21` 的上限。
 
 6. Commit：
 
@@ -151,9 +156,9 @@ status: design-intent
    `--sweep` 在每次 land 收尾（`land.js clean`）和 `task.js start` 開 worktree 之前都會跑，清四種：
 
    - 用完的 agent worktree 與分支（`worktree-agent-*`）。
-   - fankeel 任務自己的 `fk/<id 前 8 碼>` worktree 與分支：那個 session 已收工或不在 registry 裡，分支的 commit 也都已進目前的分支。session 還在的一律留下，理由寫「session <id8> 還在」。
+   - fankeel 任務自己的 `fk/<id 前 8 碼>` worktree 與分支：那個 session 已收工或不在 registry 裡，分支的 commit 也都已進目前的分支。session 還在的一律留下，理由寫「session <id8> 還在」。sweep 不改那個 session 的紀錄；`task.js adopt` 接手時，`worktree` 的目錄已不在就不抄，印一行 `worktree: <path> 已不在，沒接`。
    - 孤兒目錄：`.fankeel/worktrees/` 底下沒有登記的目錄，和 `.claude/worktrees/` 下沒有 worktree 指向的 `agent-*` 目錄，都要兩小時沒動才刪。
-   - 暫存樹：系統暫存目錄裡、名稱以 `fankeel-ab-pin-`、`fankeel-base-` 或 `fankeel-drive-plugin-` 開頭的 worktree，HEAD 超過 24 小時就刪，鎖著的也刪；同名但沒登記的暫存目錄超過 24 小時也刪。暫存樹本來就是丟棄用的，不看 commit 進來沒有。
+   - 暫存樹：系統暫存目錄裡、名稱以 `fankeel-ab-pin-`、`fankeel-base-` 或 `fankeel-drive-plugin-` 開頭的 worktree，HEAD 超過 24 小時就刪，鎖著的也刪；同名但沒登記的暫存目錄，只有它自己或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且超過 24 小時才刪；別的 checkout 的暫存樹一律不碰。暫存樹本來就是丟棄用的，不看 commit 進來沒有。
 
    「commit 已進來」有兩種算法：`git cherry` 沒標 `+`；或標了 `+`，但目前分支的歷史裡有一筆作者、author date、subject 都相同的 commit。cherry-pick 與 rebase 會換 hash，卻保留 author date，所以對得上。有未提交的檔、兩小時內動過、或還有沒進來的 commit，一律留下，並印出原因。手建、不合任何樣式的 worktree 不刪，只算進閒置數。
 
@@ -161,7 +166,7 @@ status: design-intent
 
    Desktop app 開的 `claude/*` 分支，和 `.claude/worktrees/` 下不是 `agent-*` 的目錄，sweep 永遠不刪：repo 裡沒有東西能判斷那個 session 還開不開著。已落地、沒有 worktree 或 worktree 乾淨、又 24 小時沒動的，`--dry-run` 印成 `confirm <branch> <worktree 路徑> — 已落地、24 小時沒動，land 時問`，沒有 worktree 的路徑寫 `-`。land 收尾時把它們合成一題，問你全部刪還是留著；你不在時不問，列進收工清單。
 
-   閒置數是有登記、沒有進行中的任務指著、又過了兩小時安靜期的 worktree；build 會同時開好幾個 implementer worktree，所以不拿登記總數來比。有登記的 worktree 時，`orient.js` 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。閒置數超過 profile 的 `worktree.limit`（內建 10，見 [profile.md](profile.md)）時，這行結尾多 `— 超過 worktree.limit <n>`，land 報告也印同一行。它只提醒，不擋任何 worktree 的建立。
+   閒置數是有登記、沒有進行中的任務指著、又過了兩小時安靜期的 worktree；build 會同時開好幾個 implementer worktree，所以不拿登記總數來比。有登記的 worktree 時，`orient.js` 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。閒置數超過 profile 的 `worktree.limit`（內建 10，見 [profile.md](profile.md) 表後的 `worktree.limit` 說明段）時，這行結尾多 `— 超過 worktree.limit <n>`，land 報告也印同一行，並逐行列出每個留下的 worktree 與原因，寫成 `  kept <name> — <why>`；land 報告缺這行時，land gate 退回並寫 `past worktree.limit <n>`。它只提醒，不擋任何 worktree 的建立。
    ```
 
    frontmatter 的 `last_verified: 2026-11-09` 改成 `last_verified: 2026-11-24`，`source_of_truth` 那行在 `scripts/residue.js` 之後加 `, lib/worktree.js, scripts/orient.js`。
@@ -187,14 +192,14 @@ status: design-intent
 
 | promise | task |
 |---|---|
-| `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在 | Task 2（說明；實作在 A 組，adopt 在 C 組） |
+| `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在；`task.js adopt` 目錄不在就不抄，印 `worktree: <path> 已不在，沒接` | Task 2（說明 sweep 與 adopt 那一行；實作在 A 組，adopt 在 C 組） |
 | 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。 | Task 2（說明；實作在 A 組） |
-| 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 | Task 2（說明；實作在 A 組） |
+| 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合；沒登記的只在 `.git` 檔指回這個 repo 時刪，別的 checkout 的不碰 | Task 2（說明，含沒登記暫存目錄的限縮；實作在 A 組） |
 | 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。 | Task 2（說明；實作在 A 組） |
 | `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西 | Task 2（說明）、Task 1（land 讀它 `confirm` 行的分支與路徑）；實作在 A 組 |
 | `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。 | Task 2（說明；實作在 C 組） |
 | **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | Task 2（scanners.md 一句；profile.md 的說明在 C 組） |
-| 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 | Task 2（scanners.md 一句並連到 profile.md）、Task 1（Output 段的 `worktrees:` 行）；鍵、profile.md 與 gate 在 C 組 |
+| 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加；land 報告列出每個 kept 與原因，land gate 缺這一行就退回 | Task 2（scanners.md 寫 `  kept <name> — <why>` 與 gate 的 `past worktree.limit <n>`，並連到 profile.md）、Task 1（Output 段的 `worktrees:` 行）；鍵、profile.md 與 gate 在 C 組 |
 | sweep 自己永遠不刪 `claude/*` 分支與非 agent 的 `.claude/worktrees/<name>` | Task 2（說明）、Task 1 |
 | 符合「已落地（cherry 或第 3 節）＋沒有 worktree 或 worktree 乾淨＋24 小時沒動」的，land 收尾時合成**一題** AskUserQuestion | Task 1（全部刪時按 `confirm` 行的路徑，`-` 就只刪分支） |
 | 這把已上線的承諾（`docs/90-agent/records/2026-11.md:83`「桌面 app 的 worktree 不會被碰」 | Task 1（程式不碰，人答了才刪）、Task 2 |

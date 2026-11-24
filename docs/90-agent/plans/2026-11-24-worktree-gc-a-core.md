@@ -204,10 +204,12 @@ git commit -m "feat: lib/worktree.js removeWorktree — git first, then the shel
 ## Task 2: sweep 認得 fk、暫存樹、孤兒目錄，並以作者身分判已落地
 
 **Files:**
-- Modify: `scripts/residue.js` — 頂部 require；新增 `holdsWork`、`tempBases`、`tempRoot`、`headAge`、`quietFor`、`oursTemp`、模組層 `norm`／`real`；`sweep()`（現 `:467-521`）整段換掉
+- Modify: `scripts/residue.js` — 頂部 require；新增 `holdsWork`、`tempBases`、`tempRoot`、`headAge`、`quietFor`、`oursTemp`、模組層 `norm`／`real`；`sweep()`（現 `:467-521`）整段換掉；`function sweep` 上方的註解（現 `:413-420`，「agent-* … never forced」）改寫
 - Read: `lib/registry.js` — `readActive`、`findStateRoot`（residue.js 已 require）
 - Read: `tests/residue-sweep.test.js` — fixture 寫法；它要繼續綠
 - Read: `tests/tmp.js` — `tmp(prefix)`
+- Read: `tests/residue-nested.test.js` — 步驟 7 跑它；它要繼續綠
+- Read: `tests/residue-inuse.test.js` — 步驟 7 跑它；它要繼續綠
 - Test: `tests/residue-sweep-gc.test.js`
 
 **Interfaces:**
@@ -572,13 +574,30 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
 }
 ```
 
-6. 跑新測試與既有 sweep 測試，看它們通過：
+6. 在 `scripts/residue.js`，把 `function sweep` 上方的註解（現 `:413-420`，`// Every worktree-agent-* branch …` 到 `… two hours, may be an agent still running and is kept.`）換成：
+
+```js
+// Every spent worktree is removed: an agent-* or fk/* branch whose commits
+// HEAD already has (same patch, or same author, date and subject), a temp
+// tree of this repo older than the quiet window, and an orphan directory
+// under .claude/worktrees/ or .fankeel/worktrees/ that no worktree entry
+// names. A tree that passed sweepable() is removed with force through
+// removeWorktree, so a junction or a locked file does not keep it
+// registered; one whose directory stays on disk is said as left. Anything
+// holding uncommitted files or a commit HEAD lacks is kept and said
+// (TODO agent 分支與 worktree 殘留). A worktree in use by a live session, or
+// whose directory or any file under it, outside .git and node_modules, was
+// modified within the last two hours, may be an agent still running and is
+// kept.
+```
+
+7. 跑新測試與既有 sweep 測試，看它們通過：
 
 ```
 node --test tests/residue-sweep-gc.test.js tests/residue-sweep.test.js tests/residue-nested.test.js tests/residue-inuse.test.js
 ```
 
-7. Commit：
+8. Commit：
 
 ```
 git add scripts/residue.js tests/residue-sweep-gc.test.js
@@ -591,6 +610,7 @@ git commit -m "feat: residue sweep takes spent fk trees, old temp trees and orph
 - Modify: `scripts/residue.js` — `sweep()` 的 `return` 前加 `confirm`、`idle`；`sweepLines` 多 `{ dryRun }`；新增 `worktreeLine`；`parseArgs` 與 CLI 加 `--dry-run`；`module.exports` 加 `worktreeLine`
 - Read: `tests/land-branch.test.js` — `:156` 同一行的逐字比對
 - Read: `tests/land.test.js` — `:129` 逐字比對的 `swept 1 spent agent branch(es): …`，必須照舊
+- Read: `scripts/land.js:422` — 單參數呼叫 `sweepLines(sweep(...))`，它印出的行跟著變
 - Test: `tests/residue-sweep-gc.test.js`
 
 **Interfaces:**

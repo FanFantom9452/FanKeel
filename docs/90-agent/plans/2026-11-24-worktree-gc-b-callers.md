@@ -25,6 +25,7 @@ status: design-intent
 - `git worktree remove` 刪目錄失敗時可能以非零結束、但登記已解除（git 先刪目錄再刪 `.git/worktrees/<id>`，兩步的錯誤合併成結束碼）；若 A 組的 `removeWorktree` 把這種情形回成 `refused`，land.js 會像今天一樣回 code 1，junction 殘殼仍在 — Task 1 — Task 1 第 2 步在 Windows 上先跑 junction 測試，看到 `land.js: ` 開頭的失敗就停下，回報給 A 組而不是在 land.js 裡補 `fs.rmSync`。
 - 非 Windows 上 git 能直接刪 symlink，junction 測試在改動前就會綠，看不到「先紅」 — Task 1、Task 2 — 第 2 步只在 `process.platform === 'win32'` 上要求先紅；其他平台記下「改前已綠」即可。
 - A 組改 `sweep` 的回傳形狀（共用介面 `sweep → { removed, kept, ... }`），`scripts/land.js:422` 的 `sweepLines(sweep(...))` 是否還接得上由 A 組負責；本組不碰 `:422` — Task 1 — Task 1 跑 `tests/land.test.js` 的 `:122`（sweep 那一行）確認還綠，紅了回報給 A 組。
+- index 現在把 B 組排在 C 組之後；C 讓 `task.js start` 在 `git worktree add` 前先跑 sweep，所以先前 stood-down 且已 landed 的 fk worktree 可能在 start 時已被掃掉 — Task 1 — Task 1 的 `started()` fixture 要預期這點，不假設 start 前的 worktree 還在。
 
 ## Task 1: land.js clean 改用 removeWorktree 並確認目錄不在
 
@@ -33,6 +34,8 @@ status: design-intent
 - Read: `lib/worktree.js` — `removeWorktree` 的回傳形狀（A 組產出）
 - Read: `tests/land.test.js` — `started()` 的 repo 與 task 建法，照抄
 - Read: `tests/tmp.js` — 暫存目錄
+- Read: `scripts/task.js` — 測試以 `task.js start` 建 worktree
+- Read: `tests/land-sweep.test.js` — 第 4 步一起跑
 - Test: `tests/land-worktree-remove.test.js`
 
 **Interfaces:**
@@ -187,11 +190,13 @@ node --test --test-force-exit --require ./tests/subprocess-timeout.js tests/land
 **Files:**
 - Modify: `scripts/commit.js` — `landWorktree()` 的 `:224-239` 改呼叫 `removeWorktree`（Windows 重試一次照留），刪掉自己的 `fs.rmSync` 補刪；檔頭加一行 `require`
 - Read: `lib/worktree.js` — `removeWorktree` 的回傳形狀（A 組產出）
-- Read: `tests/commit-worktree.test.js` — `worktreeRepo()`、`requestFile()`、`setLine()` 的建法，照抄
-- Test: `tests/land-worktree-remove.test.js`
+- Read: `tests/commit-worktree.test.js` — `worktreeRepo()`、`requestFile()` 的建法，照抄
+- Read: `tests/tmp.js` — `tmp()` 暫存目錄
+- Read: `tests/commit-lock.test.js` — 第 4 步一起跑
+- Test: `tests/land-worktree-remove.test.js` — 重用 Task 1 在同檔定義的 `outside()`、`junction()`、`tmp`、`git`，所以 Task 2 排在 Task 1 之後
 
 **Interfaces:**
-- Consumes: `removeWorktree(root, dir, { force = false } = {}) → { removed: boolean, left: boolean, refused: string | null }` from `lib/worktree.js`（A 組）
+- Consumes: `removeWorktree(root, dir, { force = false } = {}) → { removed: boolean, left: boolean, refused: string | null }` from `lib/worktree.js`（A 組）；Task 1 在 `tests/land-worktree-remove.test.js` 定義的 `outside()`、`junction()`、`tmp`、`git`（Task 2 在 Task 1 之後）
 - Produces: none — `landWorktree` 的回傳不變：`refused` → `{ kept: '<worktree> — <refused>' }`；`left` → `kept: '<worktree> — unregistered, but its directory is still on disk'`
 
 **Dispatch:** implementer, sonnet — the plan carries the code; transcription plus tests.
