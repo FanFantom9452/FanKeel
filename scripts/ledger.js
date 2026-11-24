@@ -604,12 +604,27 @@ function prefix(root, planOpt, group) {
     ].join('\n');
 }
 
+// The flows a `--render` return is held to: task n's `**Flows:**` in the
+// plan, or every task's when n is null (a `fix` with no `--task`). No plan
+// file — a `bounded` or `spike` route reaches build with none — claims none.
+function claimedFlows(root, planOpt, n) {
+    if (!planOpt) return [];
+    let text;
+    try {
+        text = fs.readFileSync(path.resolve(root, planOpt), 'utf8');
+    } catch (e) {
+        return [];
+    }
+    return plantasks.flowsClaimed(text, n);
+}
+
 // `--render <file>`: the render reviewer's return. Checked whenever it is
 // given, page or not — a `fix` verdict recorded beside a completion would
-// read as a review that passed. Returns the note's suffix naming the file.
-function renderNote(root, render) {
+// read as a review that passed — and held to every flow in `claimed`
+// (`claimedFlows`). Returns the note's suffix naming the file.
+function renderNote(root, render, claimed) {
     if (render === undefined) return '';
-    const refusal = renderFileRefusal(render);
+    const refusal = renderFileRefusal(render, claimed);
     if (refusal) fail(refusal);
     return ' — render: ' + posix(path.relative(root, path.resolve(render)));
 }
@@ -945,7 +960,7 @@ function main(argv) {
         // neither of which happened. The shape is `lib/ledger.js`'s own, so this
         // refuses exactly what that parser would have skipped.
         requireRange(opts.range);
-        const suffix = renderNote(root, opts.render);
+        const suffix = renderNote(root, opts.render, opts.render === undefined ? [] : claimedFlows(root, opts.plan, n));
         const refusal = renderRefusal(root, opts.range, opts);
         if (refusal) fail(refusal);
         // After the render check, so a page range still names its page first.
@@ -1077,7 +1092,7 @@ function main(argv) {
             const { file, text: planText } = readPlan(root, opts.plan);
             if (!plantasks.parsePlan(planText).tasks.some((t) => t.n === task)) fail('fix: no Task ' + task + ' in ' + file + '.');
         }
-        const suffix = renderNote(root, opts.render);
+        const suffix = renderNote(root, opts.render, opts.render === undefined ? [] : claimedFlows(root, opts.plan, task));
         const refusal = renderRefusal(root, opts.range, opts);
         if (refusal) fail(refusal);
         ledger.append(root, opts.plan, ledger.fixLine(what + suffix, opts.range, task));

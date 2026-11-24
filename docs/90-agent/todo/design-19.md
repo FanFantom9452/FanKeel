@@ -38,3 +38,5 @@ state: ready
 - 第 0 步：users.md 單獨交給沒看過專案的 reader，它答得出三件事、入口、首頁要撐幾筆；docs-check 過。
 - 任務一：有 confirmed: 沒 volume: 的 design.md 被拒、只寫 walk F1 漏 F2 的回報被退，各一支先紅後綠的測試；下一個 Station 分段讀取任務的 design.md 有量出來的 volume: 與 ## Loading，plan 有預算測試。
 - 任務二：沒有畫面的 design 任務不讀步驟檔，SKILL.md 不超過新上限，eval 不變差，suite 綠。
+
+2026-11-24 2026-11-24 第五輪（task-20261124T130719）：任務一裡，users.md 第 0 步、direction.md 與 entryProblem 由 B1 組做；plan lint 的兩條（design 有 ## Situation 卻沒有 flow 表；## Situation 底下那一行裸的 budget: 沒有 task 用 **Budget:** 認領，認領的檔要是那個 task 的 Test:）、renderFileRefusal(file, claimed) 的 walk 檢查（每個認領的 flow 要有 walk F<n>: ok），以及 ledger.js complete／fix --render 用 lib/plantasks.js 的 flowsClaimed(plan, n) 把認領的 flow 傳進去，由 B2 組做。還沒做：task.js stage --render 走沒有 plan 的路線，不認領 flow；fankeel-plan skill 沒寫 **Budget:**，規則只在 lint 訊息裡；任務二；下一個 Station 分段讀取任務的實地驗收。
