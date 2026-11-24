@@ -482,11 +482,11 @@ the user that a word from them lets the land go on: speaking does not lift the
 handover, only a new task or `task.js down` does.
 
 **Agent branches.** `land.js clean` runs `residue.js --sweep`
-([scanners.md](../../docs/01-guide/scanners.md)); only what it kept, each
-with why, gets `git branch -D <name>` by hand. Then
+([scanners.md](../../docs/01-guide/scanners.md)); only spent agent branches it kept, with why,
+gets `git branch -D <name>` by hand. Then
 `node <plugin>/scripts/residue.js --dry-run`: each `confirm <branch> <path>`
 is a landed `claude/*` idle 24 h. Ask once, 「刪掉 <n> 條 claude/*？」, `全部刪`
-or `留著`; 全部刪: per line `git worktree remove <path>` unless it is `-`,
+or `留著`; 全部刪: per line `git worktree remove <path>` unless `-`,
 then `git branch -D <branch>`. Handed over:
 `task.js stuck "<why>" --run "<those lines>"`.
 
