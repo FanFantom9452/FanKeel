@@ -525,7 +525,7 @@ test('the whole injection stays a readable size with everything populated', (t) 
   assert.match(drawn(heavy) || '', /^FANKEEL/, 'the fixture transcript is gone, and a missing one still renders');
   t.diagnostic('compacted: ' + compacted.name + ' at ' + compacted.worst + '; busy with no window: ' + uncompacted.name + ' at ' + uncompacted.worst);
   for (const [what, got] of [['compacted', compacted], ['busy with no window set', uncompacted]]) {
-    assert.ok(got.worst < 3340, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
+    assert.ok(got.worst < 3400, 'worst ' + what + ' injection is ' + got.name + ' at ' + got.worst + ' chars under a ' + REFERENCE_ROOT + '-character root');
   }
 });
 
@@ -575,10 +575,11 @@ test('no stage’s rules cost more than a readable preamble', (t) => {
     const out = outs.reduce((a, b) => (sizeAtReference(b) > sizeAtReference(a) ? b : a));
     const size = sizeAtReference(out);
     t.diagnostic(stage.padEnd(7) + size + ' chars at a ' + REFERENCE_ROOT + '-char root  (' + out.length + ' here)');
-    // raised by the considerations row (11-06 patrol); land's rule gained the
+    // raised by the considerations row (11-06 patrol), then survey's scale:
+    // template line (11-24 todo patrol 5, 2648 → 2708); land's rule gained the
     // ", except off the base branch with no worktree: ask" tail (branch-gap), so
     // only land needs 2670
-    assert.ok(size < (stage === 'survey' ? 2660 : stage === 'land' ? 2670 : 2640), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
+    assert.ok(size < (stage === 'survey' ? 2720 : stage === 'land' ? 2670 : 2640), stage + ' injection is ' + size + ' chars under a ' + REFERENCE_ROOT + '-character plugin root');
     assert.ok(!/fankeel-judge/.test(out), stage + ' injection still names fankeel-judge');
     assert.ok(!/fankeel-judge/.test(rulesFor(stage).join(' ')), stage + ' rules still name fankeel-judge');
     if (stage === 'survey') assert.match(rulesFor('survey').join(' '), /one workflow, every path:line checked/,

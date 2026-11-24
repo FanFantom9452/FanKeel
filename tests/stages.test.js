@@ -1275,7 +1275,7 @@ test('every controlled stage prints await\'s page: line beside the path', () => 
   const all = ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land'];
   for (const stage of all) {
     const rules = controlFor(stage, { 'stage.agents': all }, { handoff: '/r/h.md' }).rules;
-    assert.equal(rules.filter((r) => r.includes('`page:` line')).length, 1, stage);
+    assert.equal(rules.filter((r) => r.includes('`page:` line') && !r.startsWith('Survey gate links:')).length, 1, stage);
     assert.ok(!rules.some((r) => /Plan only/.test(r)), stage);
   }
 });

@@ -5,8 +5,8 @@
       "name": "survey",
       "entry_condition": "ratchet the class with task.js route; user map; --neighbours.",
       "stop_condition": "Done when the map has been read, the scanner has been run and quoted, its `skipped:` line has been answered rather than left as a number, and the class is said out loud.",
-      "prompt_bytes": 2748,
-      "prompt_byte_budget": 2760
+      "prompt_bytes": 2810,
+      "prompt_byte_budget": 2820
     },
     {
       "name": "design",
