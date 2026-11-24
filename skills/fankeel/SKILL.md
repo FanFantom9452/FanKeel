@@ -193,12 +193,10 @@ the pause is how a gate stops being one, so nothing goes below three.
 `AskUserQuestion` caps `options` at four, and the fourth is free for a decision
 that genuinely has one. A busy or compacted stage gets one: hand off, offered
 whenever the `context:` line has appeared this stage — picking it runs
-`task.js next --handoff --from-gate`, which sets `next` and marks the entry handed off, then a new terminal and `/fankeel` → **Adopt**. Land's gate also carries 匯出並回顧 and 暫停 (fankeel-land). Nothing else ships a
+`task.js next --handoff --from-gate`: a new session Adopts (new terminal, `/fankeel` → **Adopt**). Picking the handover option has the effect of `task.js away`: this one runs on. An Other saying 交棒, 離開, away, 自己完成 or 我要離開 but not which: one AskUserQuestion. Land's gate also carries 匯出並回顧 and 暫停 (fankeel-land). Nothing else ships a
 fourth.
 
-The lengths are there because "one line" was already the rule and a design stage
-still asked a 491-character question: a paragraph with no newline in it is one
-line. The background belongs in the descriptions, beside the option each part is
+The background belongs in the descriptions, beside the option each part is
 about — a stem carrying the whole summary says the same thing to every option and
 renders as a wall.
 

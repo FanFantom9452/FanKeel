@@ -1430,6 +1430,23 @@ function cmdTake(root, opts) {
     return 'fankeel — recorded: took over from ' + from + ': ' + part;
 }
 
+// handoff-6 §3: the gate a `--from-gate` line is read from. The stage now open
+// first; then the stage the gate's answer just moved the task off. `stage`
+// drops gateAnswered on the move (cmdStage), so `moves` names it: the entry
+// before the current one, judged at the lap it had before the move.
+function fromGateFiles(root, data) {
+    const files = [handoffPath(root, data, data.stage)];
+    const answered = data.gateAnswered && typeof data.gateAnswered.stage === 'string' ? data.gateAnswered.stage : null;
+    if (answered && answered !== data.stage) files.push(handoffPath(root, data, answered));
+    const moves = (Array.isArray(data.moves) ? data.moves : []).filter((m) => Array.isArray(m) && typeof m[0] === 'string');
+    const cur = moves.length && moves[moves.length - 1][0] === data.stage ? moves.length - 1 : moves.length;
+    const prev = cur - 1;
+    if (prev >= 0 && moves[prev][0] !== data.stage) {
+        files.push(handoffPath(root, Object.assign({}, data, { moves: moves.slice(0, prev + 1) }), moves[prev][0]));
+    }
+    return files.filter((f, i) => f && files.indexOf(f) === i);
+}
+
 function cmdNext(root, opts) {
     const id = requireSession(opts);
     // Both flags are booleans the argv split may leave among the words when
@@ -1439,9 +1456,12 @@ function cmdNext(root, opts) {
     // handoff rather than retyped by the controller.
     if (opts.fromGate === true) {
         const data = registry.readSession(root, id);
-        const file = data ? handoffPath(root, data, data.stage) : null;
-        const gate = file ? readGate(file) : null;
-        if (!gate || typeof gate.next !== 'string' || !gate.next.trim()) fail('No gate block with a next line in ' + (file || 'this task\'s handoff'));
+        const files = data ? fromGateFiles(root, data) : [];
+        const gate = files.map((f) => readGate(f)).find((g) => g && typeof g.next === 'string' && g.next.trim()) || null;
+        if (!gate) {
+            fail('No gate block with a next line in ' + (files.length ? files.join(' or ') : 'this task\'s handoff')
+                + NL + 'Give the line yourself: `next "<line>" --handoff`.');
+        }
         text = gate.next;
     }
     // `--handoff`: the user picked hand off at a gate. The stamp is what lets
