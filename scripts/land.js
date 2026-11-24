@@ -39,6 +39,7 @@ const reap = require('../lib/reap.js');
 const { taskScratch, dirFor } = require('../lib/handoff.js');
 const landlog = require('../lib/landlog.js');
 const { baseOf } = require('../lib/branchgap.js');
+const { removeWorktree } = require('../lib/worktree.js');
 
 const NODE = [process.platform === 'win32' ? 'node.exe' : 'node'];
 const cut = (cmd) => cmd.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -347,11 +348,17 @@ function clean(root, sessionId) {
     const told = (r) => (lines.length ? { ...r, text: r.text + '\n' + lines.join('\n') } : r);
     const withScratch = (r) => { const l = scratchLine(root, at.data); const t = told(r); return l ? { ...t, text: t.text + '\n' + l } : t; };
     if (!at.wt) return withScratch({ text: 'no worktree — nothing to clean', code: 0 });
-    const removed = run(at.main, ['worktree', 'remove', at.where]);
-    if (removed.status !== 0) return told({ text: 'land.js: ' + oneLine(removed.stderr || removed.stdout), code: 1 });
+    // design 2026-11-24-worktree-gc §1: no force, so git still refuses a dirty tree; a
+    // directory git unregistered but could not delete (a junction inside) is rmSync'd by
+    // removeWorktree, and one that survives even that is said rather than called removed.
+    const gone = removeWorktree(at.main, at.where);
+    if (gone.refused) return told({ text: 'land.js: ' + gone.refused, code: 1 });
     const deleted = run(at.main, ['branch', '-d', at.branch]);
     if (deleted.status !== 0) return told({ text: 'land.js: ' + oneLine(deleted.stderr || deleted.stdout), code: 1 });
-    return withScratch({ text: 'removed ' + at.wt.path + ', deleted ' + at.branch + (proof ? '\n' + proof.proved : ''), code: 0 });
+    const said = gone.left
+        ? 'unregistered ' + at.wt.path + ' (its directory is still on disk; residue.js --sweep deletes it once quiet)'
+        : 'removed ' + at.wt.path;
+    return withScratch({ text: said + ', deleted ' + at.branch + (proof ? '\n' + proof.proved : ''), code: 0 });
 }
 
 // docs/99-archive/2026-11-14-land-log-design.md §1: where an interrupted land
