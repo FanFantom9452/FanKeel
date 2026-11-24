@@ -208,6 +208,118 @@ function GateShells({ got, id, now }: { got: DetailGot; id: string; now: number 
   );
 }
 
+/** survey 報告裡一條 TODO 的列（spec §12，mockup-F2.html 的 gate-todos）：結論在前，再來標題與 id。 */
+export type GateTodo = { id: string | null; title: string; verdict: 'now' | 'user' | 'wait' | 'keep' | 'other'; word: string; note: string; group: string };
+export type GateTodoGroup = { key: string; name: string; rows: GateTodo[] };
+export type GateTodoList = { now: GateTodo[]; groups: GateTodoGroup[] };
+
+/** survey 報告的段名到 station 的分組名（TodoPanel 的 SNAME 同一套字）。 */
+const GROUP_NAME: Record<string, string> = { Ready: 'Ready', 'Needs a decision': '待決定', Blocked: '卡住', Watch: 'Watch' };
+/** 每列最後一段的結論（lib/handoff.js DISPOSITIONS）到列上的字。 */
+const VERDICTS = [['do now', 'now', '馬上做'], ['needs the user', 'user', '要你出手'], ['waiting on', 'wait', '等條件'], ['keep', 'keep', '留著看']] as const;
+const bare = (s: string) => s.split('`').join('').trim();
+const ROW = /^- ([a-z][a-z0-9-]*-\d+) (.+)$/;
+const DO_NOW = /^- do now[：:]\s*(.+)$/;
+
+/** 一列 `- <id> <標題> — <證據> — <結論>`：等條件的說明是「等」加條件，其餘用結論括號裡的話，沒有括號就用證據。 */
+function todoRowOf(line: string, group: string): GateTodo | null {
+  const m = ROW.exec(line.trim());
+  if (!m) return null;
+  const parts = m[2].split(' — ');
+  const last = parts.length > 1 ? parts[parts.length - 1].trim() : '';
+  const v = VERDICTS.find(([k]) => last.startsWith(k));
+  const paren = /（([^）]*)）\s*$/.exec(last);
+  const note = v?.[1] === 'wait' ? '等' + last.slice('waiting on'.length).trim() : paren ? paren[1] : bare(parts.slice(1, -1).join(' — '));
+  return { id: m[1], title: bare(parts[0]), verdict: v ? v[1] : 'other', word: v ? v[2] : last || '沒寫結論', note, group };
+}
+
+/** survey 報告全文 → 這輪要帶的（do now 那一行，照它的順序）在上，其餘照報告的 `## ` 段分組；不是盤點的報告回 null。 */
+export function gateTodosOf(text: string): GateTodoList | null {
+  let group = '';
+  let picks: string[] = [];
+  const rows: GateTodo[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const h = /^## (.+?)\s*$/.exec(line);
+    if (h) {
+      group = h[1];
+      continue;
+    }
+    const d = DO_NOW.exec(line.trim());
+    if (d) {
+      picks = d[1].split('；').map(bare).filter(Boolean);
+      continue;
+    }
+    const r = group ? todoRowOf(line, group) : null;
+    if (r) rows.push(r);
+  }
+  if (!rows.length && !picks.length) return null;
+  const byTitle = new Map<string, GateTodo>(rows.map((r) => [r.title, r]));
+  // do now 行點名了、段裡卻找不到的標題照樣列出，只是沒有 id。
+  const now = picks.map((t): GateTodo => byTitle.get(t) ?? { id: null, title: t, verdict: 'now', word: '馬上做', note: '', group: '' });
+  const taken = new Set(now);
+  const groups: GateTodoGroup[] = [];
+  for (const r of rows) {
+    if (taken.has(r)) continue;
+    let g = groups.find((x) => x.key === r.group);
+    if (!g) groups.push((g = { key: r.group, name: GROUP_NAME[r.group] ?? r.group, rows: [] }));
+    g.rows.push(r);
+  }
+  return { now, groups };
+}
+
+/** 結論字的樣子（mockup-F2.html 的 .mk-verdict）：馬上做是 sd-ok 的框，要你出手是實底，其餘灰框。 */
+const VERDICT_TONE: Record<GateTodo['verdict'], string> = {
+  now: 'font-semibold text-sd-ok shadow-[inset_0_0_0_1px_currentColor]',
+  user: 'bg-muted font-semibold text-foreground',
+  wait: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+  keep: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+  other: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+};
+
+function TodoRows({ rows, from, onOpen }: { rows: GateTodo[]; from: number; onOpen(i: number): void }) {
+  return (
+    <ul className="m-0 list-none border-t p-0">
+      {rows.map((t, k) => (
+        <li key={(t.id ?? t.title) + '@' + (from + k)} className="border-b">
+          <button type="button" data-action="todo-open" data-index={from + k} data-todo={t.id ?? ''} data-verdict={t.verdict} onClick={() => onOpen(from + k)}
+            className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-4 p-2 text-start transition-colors duration-150 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-12">
+            <span className={'px-2 text-xs leading-6 whitespace-nowrap ' + VERDICT_TONE[t.verdict]}>{t.word}</span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span dir="auto" className="text-sm leading-relaxed [overflow-wrap:anywhere]">
+                {t.title}{t.id && <span className="font-mono text-xs text-muted-foreground">（{t.id}）</span>}
+              </span>
+              {t.note && <span dir="auto" title={t.note} className="line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{t.note}</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** gate-todos 區塊：這輪要帶的攤開在上，其他看過的照分組收在 <details> 裡；列的 data-index 是攤平後的位置。 */
+export function GateTodos({ list, onOpen }: { list: GateTodoList; onOpen(i: number): void }) {
+  const others = list.groups.reduce((n, g) => n + g.rows.length, 0);
+  const starts = list.groups.map((_, i) => list.now.length + list.groups.slice(0, i).reduce((n, g) => n + g.rows.length, 0));
+  return (
+    <section data-block="gate-todos" aria-labelledby="gt-h" className="gp-sec">
+      <h2 id="gt-h" className="text-lg font-semibold">本輪盤點的 TODO</h2>
+      <p className="text-sm leading-relaxed">
+        <b className="text-xl font-semibold tabular-nums">{list.now.length}</b> 條這輪要帶
+        {others > 0 && <>，另外看過 <b className="font-semibold tabular-nums">{others}</b> 條，依分組收在下面</>}
+      </p>
+      <h3 className="text-sm font-semibold">這輪要帶的</h3>
+      {list.now.length ? <TodoRows rows={list.now} from={0} onOpen={onOpen} /> : <p className="gp-help">survey 這輪沒有判為 do now 的條目。</p>}
+      {list.groups.map((g, i) => (
+        <details key={g.key} data-block="gate-todo-group" data-group={g.key}>
+          <summary className="gp-sum">{g.name} <span className="tabular-nums">{g.rows.length}</span> 條</summary>
+          <TodoRows rows={g.rows} from={starts[i]} onOpen={onOpen} />
+        </details>
+      ))}
+    </section>
+  );
+}
+
 type Rec = {
   lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -305,6 +417,9 @@ function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: 
   const [refusal, setRefusal] = useState<{ why: string; next: string } | null>(null);
   const mic = useMic(free, setFree);
   const got = useDetail(s.id);
+  // spec §12：只有 survey 的報告才有這輪的 TODO 清單；報告全文由 lib/gatereport.js read 帶來。
+  const rep = got.detail?.gate;
+  const todos = rep?.stage === 'survey' && rep.text ? gateTodosOf(rep.text) : null;
 
   useEffect(() => setFree((f) => markLine(f, changes.filter((c) => c.kind === MARK_KIND))), [changes]);
 
@@ -436,6 +551,7 @@ function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: 
       <div className="gp-grid">
         <div className="gp-work">
           {head && <GateHead s={s} waiting={waiting} />}
+          {todos && <GateTodos list={todos} onOpen={() => undefined} />}
           {board ? (
             <Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'} readOnly={readOnly} onChange={setChanges} />
           ) : (

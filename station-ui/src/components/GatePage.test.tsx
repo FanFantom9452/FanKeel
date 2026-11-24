@@ -8,7 +8,7 @@ import { hrefOf, parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GatePage, answersOf, detailFrom, markLine } from './GatePage';
+import { GatePage, answersOf, detailFrom, gateTodosOf, markLine } from './GatePage';
 import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
@@ -458,5 +458,65 @@ describe('Gate 分頁（工作 › Gate，spec §3）', () => {
   it('not at a gate, the tab points to 經過 instead of the old session page', () => {
     render(gateTab().render({ ...SESSION, gateAt: null, pending: null }, props()) as ReactElement);
     expect(card().querySelector('a')!.getAttribute('href')).toBe(hrefOf('work', ID, 'trail'));
+  });
+});
+
+// spec §12（F2）：一份 56 列的 survey 報告，13 條 do now；第 8 條的標題帶反引號，Watch 段前有一段說明。
+const TITLE = (id: string) => (id === 'now-8' ? '`/phone/attach`｜沒人呼叫' : '條目 ' + id + '｜標題');
+const NOW_IDS = Array.from({ length: 13 }, (_, i) => 'now-' + (i + 1));
+const SURVEY_TEXT = [
+  '> fankeel map — 3338 markdown files', '', 'entries: 56 listed, 56 in TODO', '',
+  '- do now：' + NOW_IDS.map(TITLE).join('；'), '', '## Ready', '',
+  ...NOW_IDS.map((id, i) => '- ' + id + ' ' + TITLE(id) + ' — 證據 ' + id + ' — do now' + (i === 0 ? '（只要關檔）' : '')),
+  ...['user-1', 'user-2'].map((id) => '- ' + id + ' ' + TITLE(id) + ' — 證據 — needs the user（要你在 Desktop 上親手點）'),
+  '', '## Needs a decision', '',
+  ...Array.from({ length: 5 }, (_, i) => '- dec-' + (i + 1) + ' ' + TITLE('dec-' + (i + 1)) + ' — 證據 — needs the user（本輪 gate 問）'),
+  '', '## Blocked', '',
+  ...Array.from({ length: 8 }, (_, i) => '- blk-' + (i + 1) + ' ' + TITLE('blk-' + (i + 1)) + ' — 證據 — waiting on 11-26'),
+  '', '## Watch', '', '留著看的條目，下次盤點再看。', '',
+  ...Array.from({ length: 28 }, (_, i) => '- watch-' + (i + 1) + ' ' + TITLE('watch-' + (i + 1)) + ' — keep'),
+].join('\n');
+const SURVEY = { gate: { stage: 'survey', path: '.fankeel/build/task-1/survey.md', text: SURVEY_TEXT, gate: { plain: { decide: '照這 13 條進 design' } } }, shells: [] };
+const todosBlock = () => document.querySelector('[data-block="gate-todos"]') as HTMLElement | null;
+const todoRows = () => [...document.querySelectorAll('[data-action="todo-open"]')] as HTMLButtonElement[];
+
+describe('GatePage 盤點的 TODO 清單（spec §12，F2）', () => {
+  it('gateTodosOf puts the 13 do-now rows on top in the do-now line order and the other 43 under their headings', () => {
+    const l = gateTodosOf(SURVEY_TEXT)!;
+    expect(l.now.map((t) => t.id)).toEqual(NOW_IDS);
+    expect(l.now[0].note).toBe('只要關檔');
+    expect(l.now[7]).toMatchObject({ id: 'now-8', title: '/phone/attach｜沒人呼叫', word: '馬上做', verdict: 'now' });
+    expect(l.groups.map((g) => [g.key, g.name, g.rows.length])).toEqual([['Ready', 'Ready', 2], ['Needs a decision', '待決定', 5], ['Blocked', '卡住', 8], ['Watch', 'Watch', 28]]);
+    expect(l.groups[0].rows[0]).toMatchObject({ id: 'user-1', verdict: 'user', word: '要你出手', note: '要你在 Desktop 上親手點' });
+    expect(l.groups[2].rows[0]).toMatchObject({ id: 'blk-1', verdict: 'wait', word: '等條件', note: '等11-26' });
+    expect(l.groups[3].rows[0]).toMatchObject({ id: 'watch-1', verdict: 'keep', word: '留著看', note: '' });
+    expect(l.now.length + l.groups.reduce((n, g) => n + g.rows.length, 0)).toBe(56);
+  });
+  it('a report with no do-now line and no TODO rows is not a patrol', () => {
+    expect(gateTodosOf('做法一句話：搬到 React\n規模：換殼')).toBeNull();
+  });
+  it('a survey gate draws 56 rows verdict first, the 13 do-now on top, the groups folded below, all above the board', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    page({ session: { stage: 'survey' } });
+    await flush();
+    const rows = todoRows();
+    expect(rows).toHaveLength(56);
+    expect(rows.slice(0, 13).map((r) => r.getAttribute('data-todo'))).toEqual(NOW_IDS);
+    expect(rows.map((r) => r.getAttribute('data-index'))).toEqual(rows.map((_, i) => String(i)));
+    expect(rows[0].firstElementChild!.textContent).toBe('馬上做');
+    expect(rows[0].textContent).toContain('條目 now-1｜標題（now-1）');
+    expect(rows[0].textContent).toContain('只要關檔');
+    expect(rows[0].className).toContain('pointer-coarse:min-h-12');
+    const groups = [...todosBlock()!.querySelectorAll('[data-block="gate-todo-group"]')] as HTMLDetailsElement[];
+    expect(groups.map((g) => g.querySelector('summary')!.textContent)).toEqual(['Ready 2 條', '待決定 5 條', '卡住 8 條', 'Watch 28 條']);
+    expect(groups.every((g) => !g.open)).toBe(true);
+    expect(todosBlock()!.textContent).toContain('13 條這輪要帶，另外看過 43 條');
+    expect(todosBlock()!.compareDocumentPosition(board()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it('a design report draws no TODO list', async () => {
+    other = { status: 200, text: DETAIL(REPORT) };
+    page();
+    await flush();
+    expect(todosBlock()).toBeNull();
   });
 });
