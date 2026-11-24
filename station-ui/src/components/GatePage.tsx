@@ -355,12 +355,15 @@ function GateTodoArea({ list, data, pkey, closeHref }: { list: GateTodoList; dat
     back.current = null;
   }, [open]);
   const row = open === null ? null : flat[open] ?? null;
+  // 清單縮短後 open 可能指到不存在的列：放掉它，免得清單再長回來時面板自己跳出來。
+  useEffect(() => { if (open !== null && !flat[open]) setOpen(null); }, [open, flat.length]);
   const hit = row ? todoHitOf(data, pkey, row.id) : null;
   return (
     <div ref={area} className="flex min-w-0 flex-col"
       onClickCapture={(e) => {
         // TodoPanel 的「關閉面板」與空狀態的「回 TODO 清單」都是 close-todo 的連結；在這裡收起面板，href 只留給另開分頁。
         if (!(e.target as HTMLElement).closest('[data-action="close-todo"]')) return;
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         back.current = open;
         setOpen(null);

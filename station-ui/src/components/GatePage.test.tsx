@@ -548,6 +548,7 @@ const PROJECTS = [{ todos: [
   { pkey: 'r/fankeel', folder: 'docs/90-agent/todo', open: [
     { id: 'now-1', title: '條目 now-1｜標題', state: 'ready', description: '只有 md', body: '來源：測試\n完成條件：點開看得到' },
     { id: 'now-2', title: '條目 now-2｜標題', state: 'ready', body: '來源：第二條' },
+    { id: 'now-13', title: '條目 now-13｜標題', state: 'ready', body: '來源：最後一條' },
   ] },
   { pkey: 'r/Trovara', folder: 'x/todo', open: [{ id: 'now-3', title: '別專案的同名條目', state: 'ready' }] },
 ] }];
@@ -598,5 +599,39 @@ describe('GatePage 盤點清單的 TODO 面板（spec §12，F2）', () => {
     fireEvent.click(todoRows()[1]);
     expect(panelTitle()).toBe('條目 now-2｜標題');
     expect(todoPanel()!.querySelector('[data-action="close-todo"]')!.getAttribute('href')).toBe(hrefOf('work', ID, 'gate'));
+  });
+  it('inside 工作 › Gate, 關閉面板 closes in place and the Gate tab stays', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    const tab = reg.find((t) => t.key === 'gate')!;
+    render(tab.render(SURVEY_SESSION, { data: { sessions: [SURVEY_SESSION], nonce: 'n1', projects: PROJECTS }, load: LOAD, now: NOW, route: ROUTE, go: () => {}, reload: () => {}, openGate: () => {} }) as ReactElement);
+    await flush();
+    fireEvent.click(todoRows()[1]);
+    fireEvent.click(todoPanel()!.querySelector('[data-action="close-todo"]')!);
+    expect(todoPanel()).toBeNull();
+    expect(todoRows()).toHaveLength(56);
+    expect(document.activeElement).toBe(todoRows()[1]);
+  });
+  it('下一條 from the last do-now row goes on to the first grouped row', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    surveyPage();
+    await flush();
+    const first = todoRows()[13].getAttribute('data-todo')!;
+    fireEvent.click(todoRows()[12]);
+    fireEvent.click(todoPanel()!.querySelector('[data-action="todo-next"]')!);
+    expect(todoPanel()!.textContent).toContain(first);
+  });
+  it('a ctrl-click or middle-click on 關閉面板 is left to the browser: the panel stays', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    surveyPage();
+    await flush();
+    fireEvent.click(todoRows()[0]);
+    const close = () => todoPanel()!.querySelector('[data-action="close-todo"]')!;
+    fireEvent.click(close(), { ctrlKey: true });
+    fireEvent.click(close(), { metaKey: true });
+    fireEvent.click(close(), { shiftKey: true });
+    fireEvent.click(close(), { button: 1 });
+    expect(todoPanel()).not.toBeNull();
+    fireEvent.click(close());
+    expect(todoPanel()).toBeNull();
   });
 });
