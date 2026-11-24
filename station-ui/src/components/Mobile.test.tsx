@@ -506,6 +506,23 @@ describe('Mobile — ☰ and 範圍 (design §1)', () => {
     await waitFor(() => expect(menu()).toBeNull());
     expect(h1()).toBe('等你');
   });
+  it.each([
+    [true, '已裝', '這台電腦裝了 JUSSAY'],
+    [false, '還沒裝', 'JUSSAY 還沒裝'],
+    [null, '看不出裝了沒有', '還看不出這台電腦裝了 JUSSAY 沒有'],
+  ])('語音 JUSSAY with jussay %s: the ☰ row says %s and its page says what that means', async (jussay, word, page) => {
+    stub({ '/station/mobile.json': json(shell({ machines: MACHINES, jussay })), '/profile': text('ok', 200) });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    openMenu();
+    const link = within(menu()!).getByRole('link', { name: /^語音 JUSSAY/ });
+    expect(link.textContent).toBe('語音 JUSSAY' + word);
+    fireEvent.click(link);
+    await waitFor(() => expect(menu()).toBeNull());
+    expect([h1(), window.location.hash]).toEqual(['語音 JUSSAY', '#/set/voice']);
+    expect(document.body.textContent).toContain(page);
+    if (jussay !== true) expect(document.body.textContent).not.toContain('這台電腦裝了 JUSSAY：');
+  });
   it("a page from ☰ takes the menu's place: 機器 lists each machine and its state; back returns to 等你", async () => {
     await home();
     openMenu();

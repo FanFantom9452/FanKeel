@@ -265,6 +265,10 @@ describe('Mobile.css — asks and long content (design §2; prototype gate sheet
     expect(arrow).toMatch(/min-block-size:\s*44px/);
     expect(decl(COARSE, '[data-block="m-ask-pager"] > [data-action]')).toMatch(/min-block-size:\s*48px/);
     expect(decl(BASE, '[data-block="m-ask-pager"] nav[aria-label="題號"] > button')).toMatch(/min-inline-size:\s*44px/);
+    // 「稍後再答」在 auto 欄、Button 本來 nowrap：不換行封頂的話 stress 下整個 sheet 被撐出橫向（m-gate-sheet x）
+    const later = decl(BASE, '[data-block="m-gate-sheet"] .m-sheet-body > [data-action="close-gate"]');
+    expect(later).toMatch(/white-space:\s*normal/);
+    expect(later).toMatch(/max-inline-size:\s*12em/);
     expect(decl(BASE, '[data-block="m-ask-pager"]')).toMatch(/(?<![-\w])gap:\s*8px/);
     expect(decl(BASE, '[data-block="m-gate-sheet"] [data-block="m-ask"]')).toMatch(/touch-action:\s*pan-y/);
   });

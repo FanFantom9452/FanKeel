@@ -542,8 +542,21 @@ describe('GatePage 盤點的 TODO 清單（spec §12，F2）', () => {
     expect(todosBlock()!.textContent).toContain('13 條這輪要帶，另外看過 43 條');
     expect(todosBlock()!.compareDocumentPosition(board()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it('a design report draws no TODO list', async () => {
-    other = { status: 200, text: DETAIL(REPORT) };
+  it('GateTodos with only groups says no 另外看過 is missing and names the empty do-now; every verdict is on its row', () => {
+    const row = (verdict: 'now' | 'user' | 'wait' | 'keep' | 'other', i: number) => ({ id: 'v-' + i, title: verdict, verdict, word: verdict, note: '', group: 'G' });
+    const groups = [{ key: 'G', name: 'G', rows: (['user', 'wait', 'keep', 'other'] as const).map(row) }];
+    render(<GateTodos list={{ now: [], groups }} onOpen={() => {}} />);
+    expect(todosBlock()!.textContent).toContain('survey 這輪沒有判為 do now 的條目。');
+    expect(todosBlock()!.textContent).toContain('另外看過 4 條');
+    expect(todoRows().map((r) => r.getAttribute('data-verdict'))).toEqual(['user', 'wait', 'keep', 'other']);
+    document.body.innerHTML = '';
+    render(<GateTodos list={{ now: [row('now', 9)], groups: [] }} onOpen={() => {}} />);
+    expect(todosBlock()!.textContent).not.toContain('另外看過');
+    expect(todosBlock()!.textContent).not.toContain('沒有判為 do now');
+    expect(todoRows()[0].getAttribute('data-verdict')).toBe('now');
+  });
+  it('a design report draws no TODO list even when its text has a Ready section of do-now rows', async () => {
+    other = { status: 200, text: DETAIL({ gate: { ...REPORT.gate, stage: 'design', text: '## Ready\n\n- x-1 t — e — do now\n- x-2 u — e — do now' }, shells: [] }) };
     page();
     await flush();
     expect(todosBlock()).toBeNull();
@@ -627,6 +640,40 @@ describe('GatePage 盤點清單的 TODO 面板（spec §12，F2）', () => {
     fireEvent.click(todoPanel()!.querySelector('[data-action="todo-next"]')!);
     expect(todoPanel()!.textContent).toContain(first);
   });
+  it('關閉面板 on a grouped row reopens its group and puts the focus back on that row, also after 下一條 past the last do-now row', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    surveyPage();
+    await flush();
+    const closeIt = () => fireEvent.click(todoPanel()!.querySelector('[data-action="close-todo"]')!);
+    fireEvent.click(todoRows()[14]);
+    closeIt();
+    expect(document.activeElement).toBe(todoRows()[14]);
+    expect((document.activeElement!.closest('details') as HTMLDetailsElement).open).toBe(true);
+    fireEvent.click(todoRows()[12]);
+    fireEvent.click(todoPanel()!.querySelector('[data-action="todo-next"]')!);
+    closeIt();
+    expect(document.activeElement).toBe(todoRows()[13]);
+    expect((document.activeElement!.closest('details') as HTMLDetailsElement).open).toBe(true);
+  });
+  it('a report that shrinks under an open row drops the panel instead of leaving it dangling', async () => {
+    const stale = (g: typeof SURVEY.gate) => DETAIL({ ...SURVEY, gate: { ...g, error: 'stale' } });
+    const shortText = SURVEY_TEXT.split('\n').filter((l) => !/^- (watch|blk|dec|user)-/.test(l)).join('\n');
+    other = { status: 200, text: stale(SURVEY.gate) };
+    surveyPage();
+    await flush();
+    fireEvent.click(todoRows()[55]);
+    expect(todoPanel()).not.toBeNull();
+    other = { status: 200, text: stale({ ...SURVEY.gate, text: shortText }) };
+    fireEvent.click(document.querySelector('[data-action="retry"]')!);
+    await flush();
+    expect(todoRows()).toHaveLength(13);
+    expect(todoPanel()).toBeNull();
+    other = { status: 200, text: stale(SURVEY.gate) };
+    fireEvent.click(document.querySelector('[data-action="retry"]')!);
+    await flush();
+    expect(todoRows()).toHaveLength(56);
+    expect(todoPanel()).toBeNull();
+  });
   it('a ctrl-click or middle-click on 關閉面板 is left to the browser: the panel stays', async () => {
     other = { status: 200, text: DETAIL(SURVEY) };
     surveyPage();
@@ -636,6 +683,7 @@ describe('GatePage 盤點清單的 TODO 面板（spec §12，F2）', () => {
     fireEvent.click(close(), { ctrlKey: true });
     fireEvent.click(close(), { metaKey: true });
     fireEvent.click(close(), { shiftKey: true });
+    fireEvent.click(close(), { altKey: true });
     fireEvent.click(close(), { button: 1 });
     expect(todoPanel()).not.toBeNull();
     fireEvent.click(close());

@@ -352,7 +352,11 @@ function GateTodoArea({ list, data, pkey, closeHref }: { list: GateTodoList; dat
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open !== null || back.current === null) return;
-    area.current?.querySelector<HTMLElement>('[data-action="todo-open"][data-index="' + back.current + '"]')?.focus();
+    const el = area.current?.querySelector<HTMLElement>('[data-action="todo-open"][data-index="' + back.current + '"]');
+    // GateTodos 重新掛上時每個分組都是收著的；焦點要落在看得到的列上，先把它所在的分組打開。
+    const group = el?.closest('details');
+    if (group) group.open = true;
+    el?.focus();
     back.current = null;
   }, [open]);
   const row = open === null ? null : flat[open] ?? null;

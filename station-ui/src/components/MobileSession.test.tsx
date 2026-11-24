@@ -768,6 +768,7 @@ describe('MobileSession gate sheet, its other three states (mockup F1: 沒有題
     await tick(2000);
     const ask = sheet()!.querySelector('[data-block="m-ask"]') as HTMLElement;
     expect([ask.getAttribute('data-state'), ask.textContent!.includes('這道 gate 已經答完了'), ask.querySelector('[role="radio"]')]).toEqual(['empty', true, null]);
+    expect(screen.queryByRole('link', { name: '看完整報告' })).toBeNull();
     fireEvent.click(within(ask).getByRole('button', { name: '回到對話' }));
     await tick();
     expect(sheet()).toBeNull();
@@ -784,6 +785,7 @@ describe('MobileSession gate sheet, its other three states (mockup F1: 沒有題
     const ask = sheet()!.querySelector('[data-block="m-ask"]')!;
     expect([ask.getAttribute('data-state'), ask.getAttribute('aria-busy'), ask.querySelectorAll('[data-skel="opt"]').length]).toEqual(['loading', 'true', 3]);
     expect(ask.textContent).toContain('正在讀這道 gate 的題目');
+    expect(screen.queryByRole('link', { name: '看完整報告' })).toBeNull();
     cur = view({ gate: GATE });
     await tick(2000);
     expect(within(sheet() as HTMLElement).getByRole('radio', GO)).toBeTruthy();
@@ -800,6 +802,7 @@ describe('MobileSession gate sheet, its other three states (mockup F1: 沒有題
     await tick(2000);
     const ask = sheet()!.querySelector('[data-block="m-ask"]') as HTMLElement;
     expect([ask.getAttribute('data-state'), ask.getAttribute('role'), ask.textContent!.includes('讀不到這道 gate 的題目')]).toEqual(['error', 'alert', true]);
+    expect(screen.queryByRole('link', { name: '看完整報告' })).toBeNull();
     const before = phoneHits(hits);
     up = true;
     fireEvent.click(within(ask).getByRole('button', { name: '重新讀取題目' }));
