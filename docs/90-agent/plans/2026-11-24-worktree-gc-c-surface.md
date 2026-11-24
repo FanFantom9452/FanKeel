@@ -28,25 +28,29 @@ status: design-intent
 
 ## Risks
 
-- `lib/profile.js` 多一個 KEYS 鍵後，`tests/profile-table.test.js:13`（`docs/01-guide/profile.md` 要等於重產的表，該檔歸 group D）與 `tests/hook-reads-profile.test.js:43`（`docs/90-agent/reference/profile-keys.md` 每個鍵一列，該檔沒有任何組擁有）會紅 — Task 1 — Task 1 不改這兩份文件，只跑自己的測試檔；兩份文件的處置寫在 notes 檔，組 C 落地到 D 之間全套會紅這兩條。
+- `lib/profile.js` 多一個 KEYS 鍵後，`tests/profile-table.test.js:13`（`docs/01-guide/profile.md` 要等於重產的表）與 `tests/hook-reads-profile.test.js:43`（`docs/90-agent/reference/profile-keys.md` 每個鍵一列）會紅 — Task 1 — Task 1 在同一個 commit 裡跑 `node scripts/profile-table.js` 重產表、補 profile-keys.md 那一列，並把這兩個測試檔跑到綠，C 落地時全套不留紅。
+- profile-keys.md 那一列引的 `lib/profile.js:<n>` 是改完才定的行號 — Task 1 — 用 `grep -n` 讀 `worktreeLimit` 裡讀值那一行的實際行號再寫，不照計畫估的數字；被引的行必須含 `'worktree.limit'` 字面（`tests/hook-reads-profile.test.js:36` 的 `needle()`）。
 - group A 尚未落地時 `sweep` 不收 `dryRun`、沒有 `worktreeLine` 與 `idle` — Task 1、2、3 — 每個 task 開工先跑 `node -e "const r=require('./scripts/residue.js');console.log(typeof r.worktreeLine, r.sweep.length)"`，`worktreeLine` 不是 `function` 就停下回報，不自己補。
-- orient 每次開 `/fankeel` 都跑一次 dryRun sweep，每條 `worktree-agent-*` 分支一次 `git cherry`，大 repo 可能慢 — Task 1 — 做完在本 repo 量 `node scripts/orient.js` 前後的耗時，超過 2 秒就把數字寫進回報。
+- orient 每次開 `/fankeel` 都跑一次 dryRun sweep，每條 `worktree-agent-*` 分支一次 `git cherry`，大 repo 可能慢 — Task 3 — 做完在本 repo 量 `node scripts/orient.js` 前後的耗時，超過 2 秒就把數字寫進回報。
 - 既有測試若逐字比對 `task.js land` 的整份輸出，多一行會紅 — Task 3 — 先 `grep -rn "fankeel — land:" tests` 看有沒有 `assert.equal` 整份比對；新行只在 `worktreeLine` 不回 `null` 時出現，乾淨的暫存 repo 不會有。
-- `--require` 預載替換的是 `require.cache` 裡同一路徑的模組；路徑大小寫不同會變成兩個模組，stub 失效 — Task 1、2、3 — 預載裡的路徑用 `path.join(__dirname, '..', 'scripts', 'residue.js')`，與 task.js／orient.js 的 `require('./residue.js')` 解析到同一檔。
+- `--require` 預載替換的是 `require.cache` 裡同一路徑的模組；路徑大小寫不同會變成兩個模組，stub 失效 — Task 2、3 — 預載裡的路徑用 `path.join(__dirname, '..', 'scripts', 'residue.js')`，與 task.js／orient.js 的 `require('./residue.js')` 解析到同一檔。
 
-## Task 1: `worktree.limit` 鍵與 orient 的 `worktrees:` 行
+## Task 1: `worktree.limit` 鍵與它的兩份文件
 
 **Files:**
 - Modify: `lib/profile.js:130-928` — KEYS 加 `worktree.limit`，加 `parseWorktreeLimit`、`worktreeLimit`，`parseValue` 分派，export `worktreeLimit`
-- Modify: `scripts/orient.js:140-750` — 兩個 require 與 `worktreeState(dir, configDir)`，`scan` 的 `row()` 帶 `worktrees`，`report` 在單一目標時印那一行
+- Modify: `docs/01-guide/profile.md:1-90` — `scripts/profile-table.js` 重產 PROFILE_TABLE 區塊，表後加一段 `worktree.limit` 說明，`last_verified` 改 `2026-11-24`
+- Modify: `docs/90-agent/reference/profile-keys.md:61-62` — `worktree` 列下加 `worktree.limit` 一列，引 `lib/profile.js:<n>`
 - Read: `scripts/residue.js` — `sweep(root, { dryRun })`、`worktreeLine(result, limit)` 的形狀（group A，見 index `## 共用介面`）
-- Read: `lib/tracked.js` — `isRepo`
 - Read: `tests/profile-branch.test.js` — free 鍵、不上 wizard 的斷言寫法
+- Read: `scripts/profile-table.js` — `apply` 換掉 `<!-- PROFILE_TABLE:START -->` 與 `END` 之間的表
+- Read: `tests/profile-table.test.js` — 頁面要等於重產的表（本 task 跑它）
+- Read: `tests/hook-reads-profile.test.js` — 每鍵一列、讀者欄的 `path:line` 要含鍵的字面、裁定以 `一致` 開頭（本 task 跑它）
 - Test: `tests/worktree-limit.test.js`
 
 **Interfaces:**
 - Consumes: `sweep(root, { now = Date.now(), dryRun = false } = {}) → { removed: string[], kept: { name: string, why: string }[], orphans: string[], confirm: { branch: string, worktree: string | null }[], idle: number }`、`worktreeLine(result, limit) → string | null`（group A，`scripts/residue.js`）
-- Produces: profile 鍵 `worktree.limit`（整數 ≥ 1，內建 `10`）；`worktreeLimit(values) → number`（`lib/profile.js`，值解析不了或沒設時回 `10`）；orient 輸出一行 `worktreeLine` 的回傳
+- Produces: profile 鍵 `worktree.limit`（整數 ≥ 1，內建 `10`）；`worktreeLimit(values) → number`（`lib/profile.js`，值解析不了或沒設時回 `10`）；`docs/01-guide/profile.md` 的表列與說明段、`docs/90-agent/reference/profile-keys.md` 的 `worktree.limit` 列
 
 **Dispatch:** implementer, opus, high — 這是 architectural 類任務，`lib/profile.js` 的 `dispatch.floor` 說明把它自動抬到 opus、effort high；程式在計畫裡，重點是對齊 group A 的回傳形狀。
 
@@ -122,43 +126,9 @@ test('worktree.limit is a whole number of at least 1, builtin 10, free text off 
     assert.equal(profile.worktreeLimit({ 'worktree.limit': 'x' }), 10);
     assert.equal(profile.worktreeLimit({}), 10);
 });
-
-test('orient prints sweep\'s worktrees: line, with the worktree.limit tail past the limit', () => {
-    const { dir } = repo();
-    const pre = stub(dir, IDLE12);
-    const over = orient(dir, pre);
-    assert.ok(over.split(/\r?\n/).includes(residue.worktreeLine(IDLE12, 10)), over);
-    assert.match(over, /— 超過 worktree\.limit 10$/m);
-    fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
-    fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'worktree.limit': 20 }));
-    const under = orient(dir, pre);
-    assert.ok(under.split(/\r?\n/).includes(residue.worktreeLine(IDLE12, 20)), under);
-    assert.doesNotMatch(under, /超過 worktree\.limit/);
-});
-
-test('orient prints no worktrees: line when sweep has nothing to say', () => {
-    const { dir } = repo();
-    const out = orient(dir, stub(dir, { removed: [], kept: [], orphans: [], confirm: [], idle: 0 }));
-    assert.doesNotMatch(out, /^worktrees: /m);
-});
-
-test('orient\'s 可清 count is the same dryRun\'s list length, and orient deletes nothing', () => {
-    const { dir } = repo();
-    const orphan = path.join(dir, '.fankeel', 'worktrees', 'deadbeef');
-    fs.mkdirSync(orphan, { recursive: true });
-    fs.writeFileSync(path.join(orphan, 'left.txt'), 'x\n');
-    age(orphan, HOURS3);
-    const out = orient(dir);
-    const m = /^worktrees: (\d+) 閒置 \((\d+) 可清 — residue\.js --sweep\)/m.exec(out);
-    assert.ok(m, out);
-    const dry = residue.sweep(dir, { dryRun: true });
-    assert.equal(Number(m[2]), dry.removed.length + dry.orphans.length);
-    assert.ok(dry.orphans.length >= 1, JSON.stringify(dry));
-    assert.ok(fs.existsSync(path.join(orphan, 'left.txt')), 'orient deleted the orphan');
-});
 ```
 
-2. 跑它，看它紅（`worktreeLimit` 不存在、orient 沒有那一行）：
+2. 跑它，看它紅（`worktreeLimit` 不存在）：
 
 ```
 node --test tests/worktree-limit.test.js
@@ -212,58 +182,59 @@ In `lib/profile.js`, the `module.exports` line becomes:
 module.exports = { KEYS, WIZARD_KEYS, PRESETS, projectFile, machineFile, configDirOf, read, profileFor, write, unset, applyPreset, suggest, wantsWorktree, dispatchFor, dispatchClause, shellWord, landClause, mockupClause, summary, parseValue, parseBranchLimit, parseBranchTheme, inflightOf, worktreeLimit, display, showLines, profileTable, profileTableMarkdown, accountLabels };
 ```
 
-6. 寫 orient。在 `scripts/orient.js` 的 `recent()` 之前（`scripts/orient.js:142` 的註解上方）加兩個 require 與 `worktreeState`；require 放這裡而不放檔頭，讓改動留在 `scripts/orient.js:140-750` 之內，`residue` 不解構：
-
-In `scripts/orient.js`, before `function recent(dir, n)`, add:
-
-```js
-// Called through the module object, never destructured: a test preload
-// replaces `sweep` on it.
-const residue = require('./residue.js');
-const profileLib = require('../lib/profile.js');
-
-// docs/90-agent/plans/2026-11-24-worktree-gc-design.md §4: how many
-// registered worktrees sit idle and how many `residue.js --sweep` would clear,
-// from sweep's dryRun — this file deletes nothing. The line, or null outside a
-// repository, when there is nothing to say, or when it could not be read.
-function worktreeState(dir, configDir) {
-    if (!isRepo(dir)) return null;
-    try {
-        const result = residue.sweep(dir, { dryRun: true });
-        const limit = profileLib.worktreeLimit(profileLib.read(dir, configDir).values);
-        return residue.worktreeLine(result, limit);
-    } catch (e) {
-        return null;
-    }
-}
-```
-
-7. 在 `scripts/orient.js` 的 `scan()` 裡，`row` 物件（`scripts/orient.js:417-427`）的 `map:` 那一行下面加一欄：
-
-In `scripts/orient.js`, in `scan()`'s `row`, after the `map:` field, add:
-
-```js
-        worktrees: t.exists && deep ? worktreeState(t.full, configDir) : null,
-```
-
-8. 在 `scripts/orient.js` 的 `report()` 裡，`if (found.length === 1)` 區塊內、印 todo block 的 `if (todo) { ... }`（`scripts/orient.js:743-746`）之後加：
-
-In `scripts/orient.js`, in `report()` after the `if (todo) { ... }` block, add:
-
-```js
-        if (one.worktrees) {
-            lines.push('');
-            lines.push(one.worktrees);
-        }
-```
-
-9. 跑它，看它綠：
+6. 跑它，看它綠：
 
 ```
 node --test tests/worktree-limit.test.js
 ```
 
-10. 量 orient 耗時（Risks 第三條），然後 `git add tests/worktree-limit.test.js lib/profile.js scripts/orient.js` 並 commit：`feat: worktree.limit key and orient's worktrees: line`。
+7. 重產 profile 指南的表（`tests/profile-table.test.js:13` 要頁面等於重產結果，表內不手改）：
+
+```
+node scripts/profile-table.js
+```
+
+印 `docs/01-guide/profile.md written.`。
+
+In `docs/01-guide/profile.md`, the script writes this row under the `worktree` row (by the script, never by hand):
+
+```markdown
+| `worktree.limit` | 閒置的 worktree 超過幾個就在 orient 與 land 提醒；不擋建立 | 大於等於 1 的整數，例如 `10`；內建 `10` | 不設，維持內建 |
+```
+
+8. 補 profile 指南的說明段與日期。
+
+In `docs/01-guide/profile.md`, the front matter line `last_verified: 2026-11-19` becomes:
+
+```markdown
+last_verified: 2026-11-24
+```
+
+In `docs/01-guide/profile.md`, after `<!-- PROFILE_TABLE:END -->` and its blank line, before the `preanswer.rules` paragraph, add (followed by one blank line):
+
+```markdown
+`worktree.limit` 是閒置 worktree 的提醒門檻，內建 `10`，值是大於等於 1 的整數。閒置指的是已登記、沒有進行中的任務指著、而且兩小時沒動的 worktree。開 `/fankeel` 時 orient 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`；閒置數超過門檻，這行結尾多 `— 超過 worktree.limit <n>`。`task.js land` 也印同一行，超過時再逐行列出留下的 worktree 與原因，land gate 要報告帶著這一行才放行。它從不擋開新的 worktree。想先看會清掉哪些，跑 `node <plugin>/scripts/residue.js --dry-run`；要清就跑 `--sweep`。例：`node <plugin>/scripts/task.js profile set worktree.limit 20`。
+```
+
+9. 補 profile-keys.md 的一列。先讀 `worktreeLimit` 讀值那一行的行號：
+
+```
+grep -n "values['worktree.limit']" lib/profile.js
+```
+
+In `docs/90-agent/reference/profile-keys.md`, right after the `worktree` row (`docs/90-agent/reference/profile-keys.md:61`), add, with `<n>` the number grep printed:
+
+```markdown
+| `worktree.limit` | `lib/profile.js:<n>` | orient 的 `worktrees:` 行與 land 報告在閒置數超過時加 `— 超過 worktree.limit <n>`，land gate 要報告帶那一行；`scripts/orient.js` 的 `worktreeState` 與 `scripts/task.js` 的 `cmdLand` 經 `worktreeLimit` 讀值 | 一致：只提醒、不擋建立，沒有 hook 在建立時該讀它 |
+```
+
+10. 跑兩個文件測試與本 task 的測試，三個檔都要綠：
+
+```
+node --test tests/profile-table.test.js tests/hook-reads-profile.test.js tests/worktree-limit.test.js
+```
+
+11. `git add tests/worktree-limit.test.js lib/profile.js docs/01-guide/profile.md docs/90-agent/reference/profile-keys.md` 並 commit：`feat: worktree.limit key, its guide row and its profile-keys row`。
 
 ## Task 2: start 前 sweep、adopt 不抄已不在的 worktree
 
@@ -490,11 +461,13 @@ node --test tests/adopt-worktree-gone.test.js tests/task-worktree.test.js
 
 7. `git add tests/adopt-worktree-gone.test.js scripts/task.js` 並 commit：`feat: start sweeps before git worktree add; adopt skips a worktree that is gone`。
 
-## Task 3: land 報告的 `worktrees:` 行與 land gate 退回
+## Task 3: orient 與 land 的 `worktrees:` 行、land gate 退回
 
 **Files:**
+- Modify: `scripts/orient.js:140-750` — 兩個 require 與 `worktreeState(dir, configDir)`，`scan` 的 `row()` 帶 `worktrees`，`report` 在單一目標時印那一行
 - Modify: `scripts/task.js:2120-2185` — `cmdLand` 跑 dryRun sweep，印行與 kept 清單，超過上限記 `d.land.worktrees`
-- Modify: `hooks/gate.js` — `landGap` 在 `land.worktrees` 有記時要報告帶那一行
+- Modify: `hooks/gate.js:552-579` — `landGap` 在 `land.worktrees` 有記時要報告帶那一行
+- Read: `lib/tracked.js` — `isRepo`（orient 用）
 - Read: `lib/profile.js` — `worktreeLimit(values)`（Task 1）
 - Read: `scripts/residue.js` — `sweep`、`worktreeLine`（group A）
 - Read: `lib/handoff.js` — `handoffPath`
@@ -504,15 +477,49 @@ node --test tests/adopt-worktree-gone.test.js tests/task-worktree.test.js
 
 **Interfaces:**
 - Consumes: `worktreeLimit(values) → number`（Task 1，`lib/profile.js`）；`sweep(root, { dryRun: true })`、`worktreeLine(result, limit) → string | null`（group A）
-- Produces: land 記錄欄位 `d.land.worktrees = { idle: number, limit: number, line: string }`，只在 `idle > limit` 時寫；land 輸出 `worktreeLine` 那一行，超過上限時每個 kept 一行 `  kept <name> — <why>`；讀不到時一行 `worktrees: not read — <message>`；gate 拒絕訊息含 `past worktree.limit <limit>` 與那一行原文
+- Produces: orient 輸出一行 `worktreeLine` 的回傳（單一目標、是 git repo、有話說時）；land 記錄欄位 `d.land.worktrees = { idle: number, limit: number, line: string }`，只在 `idle > limit` 時寫；land 輸出 `worktreeLine` 那一行，超過上限時每個 kept 一行 `  kept <name> — <why>`；讀不到時一行 `worktrees: not read — <message>`；gate 拒絕訊息含 `past worktree.limit <limit>` 與那一行原文
 
 **Dispatch:** implementer, opus, high — architectural 類的 floor（見 Task 1）；gate 的退回要和 `branch.limit` 先例（`hooks/gate.js:563-568`）同一種形狀。
 
-1. 寫失敗的測試。接在 `tests/worktree-limit.test.js` 檔尾：
+1. 寫失敗的測試。接在 `tests/worktree-limit.test.js` 檔尾（orient 三條、land 三條；`stub`、`age`、`orient`、`IDLE12` 是 Task 1 建檔時已寫好的）：
 
 In `tests/worktree-limit.test.js`, append:
 
 ```js
+test('orient prints sweep\'s worktrees: line, with the worktree.limit tail past the limit', () => {
+    const { dir } = repo();
+    const pre = stub(dir, IDLE12);
+    const over = orient(dir, pre);
+    assert.ok(over.split(/\r?\n/).includes(residue.worktreeLine(IDLE12, 10)), over);
+    assert.match(over, /— 超過 worktree\.limit 10$/m);
+    fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.fankeel', 'profile.json'), JSON.stringify({ 'worktree.limit': 20 }));
+    const under = orient(dir, pre);
+    assert.ok(under.split(/\r?\n/).includes(residue.worktreeLine(IDLE12, 20)), under);
+    assert.doesNotMatch(under, /超過 worktree\.limit/);
+});
+
+test('orient prints no worktrees: line when sweep has nothing to say', () => {
+    const { dir } = repo();
+    const out = orient(dir, stub(dir, { removed: [], kept: [], orphans: [], confirm: [], idle: 0 }));
+    assert.doesNotMatch(out, /^worktrees: /m);
+});
+
+test('orient\'s 可清 count is the same dryRun\'s list length, and orient deletes nothing', () => {
+    const { dir } = repo();
+    const orphan = path.join(dir, '.fankeel', 'worktrees', 'deadbeef');
+    fs.mkdirSync(orphan, { recursive: true });
+    fs.writeFileSync(path.join(orphan, 'left.txt'), 'x\n');
+    age(orphan, HOURS3);
+    const out = orient(dir);
+    const m = /^worktrees: (\d+) 閒置 \((\d+) 可清 — residue\.js --sweep\)/m.exec(out);
+    assert.ok(m, out);
+    const dry = residue.sweep(dir, { dryRun: true });
+    assert.equal(Number(m[2]), dry.removed.length + dry.orphans.length);
+    assert.ok(dry.orphans.length >= 1, JSON.stringify(dry));
+    assert.ok(fs.existsSync(path.join(orphan, 'left.txt')), 'orient deleted the orphan');
+});
+
 const registry = require('../lib/registry.js');
 const { handoffPath } = require('../lib/handoff.js');
 const PLAIN = require('./plain-fixture.js');
@@ -592,13 +599,58 @@ test('past worktree.limit, the land gate wants the worktrees: line in the report
 });
 ```
 
-2. 跑它，看新加的三條紅：
+2. 跑它，看新加的紅（orient 沒有那一行、land 沒有那一行與 kept、gate 不退回；「沒話說就不印」那條在改之前就綠）：
 
 ```
 node --test tests/worktree-limit.test.js
 ```
 
-3. 改 `cmdLand` 的讀取。`scripts/task.js:2122` `const merged = mergedFiles(root, current, projectRoot);` 下一行加（鎖外讀，和 `merged` 同理；`g` 為 null 表示不是 git repo，不讀）：
+3. 寫 orient。在 `scripts/orient.js` 的 `recent()` 之前（`scripts/orient.js:142` 的註解上方）加兩個 require 與 `worktreeState`；require 放這裡而不放檔頭，讓改動留在 `scripts/orient.js:140-750` 之內，`residue` 不解構：
+
+In `scripts/orient.js`, before `function recent(dir, n)`, add:
+
+```js
+// Called through the module object, never destructured: a test preload
+// replaces `sweep` on it.
+const residue = require('./residue.js');
+const profileLib = require('../lib/profile.js');
+
+// docs/90-agent/plans/2026-11-24-worktree-gc-design.md §4: how many
+// registered worktrees sit idle and how many `residue.js --sweep` would clear,
+// from sweep's dryRun — this file deletes nothing. The line, or null outside a
+// repository, when there is nothing to say, or when it could not be read.
+function worktreeState(dir, configDir) {
+    if (!isRepo(dir)) return null;
+    try {
+        const result = residue.sweep(dir, { dryRun: true });
+        const limit = profileLib.worktreeLimit(profileLib.read(dir, configDir).values);
+        return residue.worktreeLine(result, limit);
+    } catch (e) {
+        return null;
+    }
+}
+```
+
+4. 在 `scripts/orient.js` 的 `scan()` 裡，`row` 物件（`scripts/orient.js:417-427`）的 `map:` 那一行下面加一欄：
+
+In `scripts/orient.js`, in `scan()`'s `row`, after the `map:` field, add:
+
+```js
+        worktrees: t.exists && deep ? worktreeState(t.full, configDir) : null,
+```
+
+5. 在 `scripts/orient.js` 的 `report()` 裡，`if (found.length === 1)` 區塊內、印 todo block 的 `if (todo) { ... }`（`scripts/orient.js:743-746`）之後加：
+
+In `scripts/orient.js`, in `report()` after the `if (todo) { ... }` block, add:
+
+```js
+        if (one.worktrees) {
+            lines.push('');
+            lines.push(one.worktrees);
+        }
+```
+
+6. 改 `cmdLand` 的讀取。`scripts/task.js:2122` `const merged = mergedFiles(root, current, projectRoot);` 下一行加（鎖外讀，和 `merged` 同理；`g` 為 null 表示不是 git repo，不讀）：
 
 In `scripts/task.js`, in `cmdLand` after `const merged = mergedFiles(root, current, projectRoot);`, add:
 
@@ -620,7 +672,7 @@ In `scripts/task.js`, in `cmdLand` after `const merged = mergedFiles(root, curre
     }
 ```
 
-4. 在同一個 `registry.update` 回呼裡、`if (g) land.gap = ...`（`scripts/task.js:2130`）下一行加：
+7. 在同一個 `registry.update` 回呼裡、`if (g) land.gap = ...`（`scripts/task.js:2130`）下一行加：
 
 In `scripts/task.js`, in `cmdLand`'s `registry.update` callback after the `land.gap` line, add:
 
@@ -628,7 +680,7 @@ In `scripts/task.js`, in `cmdLand`'s `registry.update` callback after the `land.
         if (wt && wt.line && wt.idle > wt.limit) land.worktrees = { idle: wt.idle, limit: wt.limit, line: wt.line };
 ```
 
-5. 在 `cmdLand` 的 `const said = ...`（`scripts/task.js:2180`）之前加排字，並把 `+ worktrees` 接在 `return` 的 `+ distance` 後面：
+8. 在 `cmdLand` 的 `const said = ...`（`scripts/task.js:2180`）之前加排字，並把 `+ worktrees` 接在 `return` 的 `+ distance` 後面：
 
 In `scripts/task.js`, in `cmdLand` before `const said =`, add:
 
@@ -646,7 +698,7 @@ In `scripts/task.js`, `cmdLand`'s last line becomes:
     return 'fankeel — land: ' + said + (opts.push === true ? ', push' : opts.push === false ? ', no push' : '') + reds + asBase + swept + closing + waiting + distance + worktrees;
 ```
 
-6. 改 gate。`hooks/gate.js` 的 `landGap` 裡、`if (!land) return ...;`（`hooks/gate.js:557`）之後、`if (!land.gap) return null;` 之前加：
+9. 改 gate。`hooks/gate.js` 的 `landGap` 裡、`if (!land) return ...;`（`hooks/gate.js:557`）之後、`if (!land.gap) return null;` 之前加：
 
 In `hooks/gate.js`, in `landGap` between the `!land` return and the `!land.gap` return, add:
 
@@ -665,13 +717,13 @@ In `hooks/gate.js`, in `landGap` between the `!land` return and the `!land.gap` 
     }
 ```
 
-7. 跑它，看它綠，並確認 land 與 gate 的舊測試照綠：
+10. 跑它，看它綠，並確認 land 與 gate 的舊測試照綠：
 
 ```
 node --test tests/worktree-limit.test.js tests/task-land-stay.test.js
 ```
 
-8. `git add tests/worktree-limit.test.js scripts/task.js hooks/gate.js` 並 commit：`feat: land prints the worktrees: line past worktree.limit and the land gate asks for it`。
+11. 量 orient 耗時（Risks 第三條），然後 `git add tests/worktree-limit.test.js scripts/orient.js scripts/task.js hooks/gate.js` 並 commit：`feat: orient and land print the worktrees: line; the land gate asks for it past worktree.limit`。
 
 ## Coverage
 
@@ -681,16 +733,16 @@ node --test tests/worktree-limit.test.js tests/task-land-stay.test.js
 | `scripts/commit.js:239` 與 `scripts/land.js:350` 改用它，**不帶 `force`**：git 拒絕髒樹的那一層保護照舊 | group B |
 | 只有 sweep 對已經通過 `sweepable()` 的 worktree 帶 `force`。 | group A |
 | `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在 | group A 刪除；adopt 抄 `worktree` 前檢查目錄、印 `worktree: <path> 已不在，沒接` 是 Task 2 |
-| 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。 | group A（Task 1 的產物檢查用它） |
+| 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。 | group A（Task 3 的 orient 測試用它） |
 | 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree | group A |
-| 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。 | group A（不刪）；數字由 Task 1（orient）與 Task 3（land）印 |
+| 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。 | group A（不刪）；數字由 Task 3（orient 與 land）印 |
 | `git cherry` 標 `+` 的 commit，若 HEAD 的歷史裡有一筆 `作者、author date、subject` 三者相同的 commit，就當作已落地。 | group A |
-| 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept；它們靠第 4 節的提醒交到人手上，不猜。 | group A；提醒是 Task 1、Task 3 |
+| 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept；它們靠第 4 節的提醒交到人手上，不猜。 | group A；提醒是 Task 3 |
 | 有未提交檔的 worktree 照舊 kept，不猜它的 diff 是否已進 main。 | group A |
 | `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西，背後是 `sweep(root, { dryRun: true })`。 | group A |
-| `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。 | Task 1 |
-| **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | group A（`sweep` 的 `idle`）；Task 1、Task 3 只拿它比 `worktree.limit` |
-| 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>`，land 報告也印同一行並列出每個 kept 與原因 | Task 1（鍵、orient 行）、Task 3（land 行與 kept、gate 退回）；不擋建立：三個 task 都不碰任何建立路徑 |
+| `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。 | Task 3 |
+| **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | group A（`sweep` 的 `idle`）；Task 3 只拿它比 `worktree.limit` |
+| 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>`，land 報告也印同一行並列出每個 kept 與原因 | Task 1（鍵、`docs/01-guide/profile.md` 的表與說明、`docs/90-agent/reference/profile-keys.md` 的列）、Task 3（orient 行、land 行與 kept、gate 退回）；不擋建立：三個 task 都不碰任何建立路徑 |
 | sweep 是唯一刪「沒正常結束」的 worktree 的程式。建立方抓不到自己被殺（`drive.js`、`suite.js`、`tests/ab-build-verify.test.js` 都已有 finally，沒有 signal handler），只有事後掃得到。 | group A；Task 2 讓 start 也觸發它 |
 | 觸發點兩個：land 收尾（現有，`scripts/land.js:422`），以及 `task.js start` 在 `git worktree add`（`scripts/task.js:1530`）之前。start 時 sweep 失敗只印訊息、不擋 start | Task 2（start）；land 那一處已存在 |
 | 不做：`commit.js` 失敗路徑刪 worktree（`:166-171` 刻意留給重派）、`task.js down` 刪 `fk/<id8>` | Task 2 — 只動 `cmdStart`、`openWorktree`、`cmdAdopt`，`cmdDown` 與 `commit.js` 不碰 |

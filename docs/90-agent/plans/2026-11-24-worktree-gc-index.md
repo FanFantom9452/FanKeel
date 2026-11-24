@@ -16,6 +16,9 @@ status: design-intent
 | `scripts/residue.js` `sweep` | A | C | `sweep(root, { now = Date.now(), dryRun = false } = {}) → { removed: string[], kept: { name: string, why: string }[], orphans: string[], confirm: { branch: string, worktree: string \| null }[], idle: number }` — `dryRun` 時 `removed`／`orphans` 是「會刪」的清單，什麼都不刪；`confirm` 是符合 spec §6 的 `claude/*`；`idle` 是 spec §4 定義的閒置登記 worktree 數 |
 | `scripts/residue.js` `worktreeLine` | A | C | `worktreeLine(result, limit) → string \| null` — `result` 是 `sweep` 的回傳；`idle === 0` 且清單皆空時回 `null`；否則回 `worktrees: <idle> 閒置 (<removed.length + orphans.length> 可清 — residue.js --sweep)`，`idle > limit` 時結尾加 ` — 超過 worktree.limit <limit>` |
 | `residue.js --dry-run` | A | D | CLI 旗標；印 `sweepLines` 同格式，但動詞改為 `would sweep`／`would delete`，`confirm` 每條一行 `confirm <branch> <worktree 路徑或 -> — 已落地、24 小時沒動，land 時問`（沒有 worktree 時印 `-`）；結束碼 0 |
+| `task.js land` 的 `worktrees:` 行 | C | D | `task.js land` 在 land 報告印 `worktreeLine(sweep(root, { dryRun: true }), limit)` 的那一行；超過上限時其下每個 kept 一行 `  kept <name> — <why>`；land gate 缺這一行就以 `past worktree.limit <n>` 退回 |
+| `scripts/commit.js` | B | A | A 只讀、不改：讀 `:224-239` 現行的 remove＋重試＋補刪，`removeWorktree` 取代的形狀，讀的是 B 動手前的現狀（A 先跑） |
+| `docs/01-guide/profile.md` | C | D | D 只連結、不改：`scanners.md` 連到它的 `worktree.limit` 段落（D 在 C 之後） |
 | profile 鍵 `worktree.limit` | C | C, D | 整數 ≥ 1，內建 `10`；`lib/profile.js` 的鍵表一列，`desc` 為「閒置的 worktree 超過幾個就在 orient 與 land 提醒；不擋建立」 |
 
 ## Groups
