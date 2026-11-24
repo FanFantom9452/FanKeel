@@ -15,7 +15,7 @@ test('docs/02-architecture/users.md is a user map whose roles are render.json\'s
     assert.match(text, /^status: current$/m);
     assert.ok(text.includes('\n## Frame\n') && text.includes('\n## Roles\n'), 'no Frame or Roles section');
     assert.ok(text.includes(HEADER), 'no roles table header');
-    const table = text.slice(text.indexOf(HEADER)).split('\n').slice(2).filter((l) => l.startsWith('| '));
+    const table = text.slice(text.indexOf(HEADER)).split('\n\n')[0].split('\n').slice(2).filter((l) => l.startsWith('| '));
     const declared = JSON.parse(fs.readFileSync(path.join(ROOT, '.fankeel', 'render.json'), 'utf8')).roles.map((r) => r.name);
     assert.deepEqual(table.map((l) => l.split('|')[1].trim()), declared);
     assert.match(text, /^roles ↔ render\.json: match$/m);

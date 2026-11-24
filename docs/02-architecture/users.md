@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-18
+last_verified: 2026-11-24
 source_of_truth: .fankeel/render.json, station-ui/src/components/Shell.tsx, assets/station-v2/index.html, lib/station.js, scripts/station.js, station-ui/package.json, lib/remote.js, hooks/pane.ts, lib/overview-fields.json, hooks/pane-svg.ts
 ---
 
@@ -14,6 +14,7 @@ nature: tool, app
 
 - Framework and components: the station is built from `station-ui/` (React 19.3.1, Vite 8.3.8, Tailwind 4.3.5, Radix, cmdk, Sonner and Vaul, all `devDependencies` of `station-ui/package.json`) into `assets/station-v2/` by `npm run build` there; nothing under `station-ui/` ships, and the root `package.json` has no `dependencies`. The plain HTML, CSS and JavaScript pages that came before it left in the 2026-11-17 cutover; since then both `/` and `/v2` serve the React station.
 - Shell: the React station's frame, `Shell` in `station-ui/src/components/Shell.tsx` — one full-width top bar (the project switch, the four tabs 現在, 工作, 檔案 and 回顧, the live dot, the bell with the gates waiting, ⌘K search and the 偏好 gear) and no side nav, with appearance and the old footer facts under 偏好 (`PrefsNav`, `About`); the phone page at `/m`; and the page that holds it, `assets/station-v2/index.html` at `/v2`, which a paired phone reaching it through the tailnet is sent on to `/m` from unless it asks `?full=1` (`lib/remote.js`). The phone page at `/m` has four tabs, 等你, Sessions, TODO and 回顧, and opens a session from its row.
+- Navigation: on this page "tabs" on the desktop always means the top bar's four tabs 現在, 工作, 檔案 and 回顧 (`TABS` in `station-ui/src/components/Shell.tsx`), with 偏好 behind the gear. The 11-18 decision's five-item side nav (現在 · Sessions · 專案 · 花費 · 文件) was replaced by these four tabs in the React station ([2026-11-18-station-rework.md](../03-decisions/2026-11-18-station-rework.md) keeps the decision as it was taken). 等你, Sessions, TODO and 回顧 are the phone page's own tabs at `/m`.
 - Pane: inside Claude Code itself, the fankeel mod (`hooks/pane.ts`) draws one side pane on the terminal and on Claude Desktop.
   Desktop has six tabs (`TABS` in `hooks/pane-status.ts`), each opening with the one question it answers.
   Overview asks does this session need me now, and agents asks who is running, for how long, who sent whom.
@@ -50,6 +51,42 @@ nature: tool, app
 
 roles ↔ render.json: match
 
+## Entry
+
+The one user runs many sessions at once and comes in four ways:
+
+- From chat, on the desktop: a session at a gate prints the station's gate page, `http://127.0.0.1:28888/#/s/<id>/gate`, on a line of its own; the user clicks it to read the survey report, the design or the plan and answer there.
+- From the station's home, 現在, when several sessions run: to see which one waits on them.
+- From the phone, through the tailnet, at `/m`: 等你 opens first, and a gate is answered on its row or in the session's sheet.
+- Inside Claude Code: the Pane overview of the session in front of them.
+
+## Jobs
+
+In this order, every time:
+
+1. Find the session that waits on me and what it asks — 現在 or `/m` 等你, on the first screen.
+2. Read what the gate rests on — the report, the plan or the mockup the link opens — enough to pick.
+3. Answer — pick an option or type my own, and see that it was sent.
+
+## Not shown
+
+- The same session list drawn in full on more than one page: each set of data has one page that holds its full version (11-18 decision).
+- Ended sessions on the first screen: 現在 and `/m` 等你 hold the sessions waiting or running, not all 950.
+- A block whose purpose the user has to ask about (`docs/90-agent/reports/2026-11-24-station-history.md`, problem 5).
+- A phone frame on a desktop task the user did not ask a phone for.
+
+## Success
+
+Targets, from the 11-18 decision's 30-second glance between tasks:
+
+| job | done when |
+|---|---|
+| 1 find | the waiting session and its question are on the first screen 2 s after the page opens, with 0 scrolls at 1440×900 and at 390 wide |
+| 2 read | from the chat link, the gate page shows the question and the report's first section 2 s after the click: 1 click |
+| 3 answer | 1 click on the gate float or 1 tap on the `/m` row; 3 clicks at most from any other page (the `## Roles` row) |
+
+Today the first screen waits on the whole 11,503,049 B pack of `## Scale`, so job 1 and job 2 miss their 2 s on this machine's data; a screen task over the design stage's threshold (200 rows or 500 KB) carries a `## Loading` section and a budget test.
+
 ## Screens
 
 - 現在 (Now: the sessions waiting at a gate and what is running, on one screen) — kind: dashboard
@@ -64,3 +101,31 @@ roles ↔ render.json: match
 - /m session (phone: one session, its chat, its changed files, and a gate bar that opens the options)
 - /m ☰ menu (phone: 範圍 to switch the project scope, 檔案 to read a changed file, 設定 and 關於)
 - Pane overview (the side pane inside Claude Code: does this session need me now) — kind: dashboard
+
+## Scale
+
+One row per screen in `## Screens`. `rows now` counts the largest list the screen holds; `first-screen payload` is the bytes it fetches before it shows anything, uncompressed. A design's `volume:` line takes its numbers from here.
+
+| screen | rows now | rows in a year | first-screen payload |
+|---|---|---|---|
+| 現在 | 950 sessions across 32 projects | about 4,700 | 11,503,049 B — `/station/station-data.js`, fetched again every 3 s |
+| 工作 | 950 sessions, the same pack | about 4,700 | 11,503,049 B — the same pack |
+| 檔案 | 6,779 tracked files in this repo | about 42,800 | 11,503,049 B — the same pack, before the tree is read |
+| 回顧 | 116 recorded tasks in this repo | about 2,000 | 11,503,049 B — the same pack, before `/station/spend` or `/station/review.json` |
+| 偏好 | 23 profile keys | 23 | 11,503,049 B — the same pack |
+| /m 等你 | 0 sessions at a gate | under 20, bounded by the sessions open at once | 19,765 B — `/station/mobile.json` |
+| /m Sessions | 1 running task, 0 stopped | under 20, bounded by the sessions open at once | 19,765 B — `/station/mobile.json` |
+| /m TODO | 57 open entries of 752 in this repo | about 5,600 entries, of them open under 200 | 5,245 B — `/station/todos.json?root=F:/ymlab/fankeel` |
+| /m 回顧 | 40 finished tasks in `mobile.json`'s `done` | about 2,000 recorded tasks | 19,765 B — `/station/mobile.json` |
+| /m session | 1 session; the longest transcript here is 5,231 lines | 1 session | 95,275 B — `/station/phone.json?id=c0702a43-56de-423a-a80e-d643fc089bec`, the 11-24 judgement's session |
+| /m ☰ menu | 32 projects | 32 or a few more; projects are added by hand | 19,765 B — `/station/mobile.json` |
+| Pane overview | 1 session | 1 session | 0 B over the network — the mod reads this machine's files |
+
+measured: 2026-11-24 at bb829ffeb, against the station serving 127.0.0.1:28888.
+
+- Sessions, projects, profile keys: `/station/station-data.js` parsed — `sessions` 950, `projects` 32, `profileKeys` 23; 310 sessions started in the last 30 days, so about 3,770 more a year.
+- Bytes: `curl -s -o /dev/null -w "%{size_download}" <route>` per route, no gzip. The 11-24 judgement serialised the same pack offline at 10,131,018 B, 3,018,020 B gzipped.
+- Files: `git ls-files | wc -l` is 6,779; 3,785 at the last commit before 2026-10-25, so about 3,000 more a month.
+- Recorded tasks: `ls -d docs/90-agent/records/task-*` is 116, the first added 2026-11-02, about 5 a day.
+- TODO: `ls docs/90-agent/todo` is 752, 349 at the last commit before 2026-10-25; 57 files have no `state: done`.
+- Transcript: the largest `.jsonl` in this project's Claude Code folder, `wc -l`.
