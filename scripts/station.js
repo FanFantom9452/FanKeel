@@ -1393,9 +1393,9 @@ async function serve(opts) {
             fs.writeFileSync(file, bytes, { flag: 'wx' });
             return send(201, 'text/plain; charset=utf-8', file + '\n');
         }
-        // The phone's three actions on a session (2026-10-22-mobile-session-design.md §4),
-        // under the same device policy as /answer.
-        const PHONE_ACT = /^\/phone\/(attach|detach|say)$/.exec(url.pathname);
+        // The phone's two actions on a session (2026-10-22-mobile-session-design.md §4), under the
+        // same device policy as /answer; say attaches the session itself, so there is no attach (station-116).
+        const PHONE_ACT = /^\/phone\/(detach|say)$/.exec(url.pathname);
         if (req.method === 'POST' && PHONE_ACT) {
             const got = await formAndRegistry();
             if (!got) return;
@@ -1403,11 +1403,6 @@ async function serve(opts) {
             const id = form.get('id') || '';
             const row = reg && reg.sessions.find((s) => s.sessionId === id);
             if (!row) return fail(404, 'no such session on this station');
-            if (PHONE_ACT[1] === 'attach') {
-                if (row.state !== 'live') return fail(409, 'that session is not running');
-                phone.attach(reg.root, id, device ? device.name : 'this machine', Date.now());
-                return send(201, 'text/plain; charset=utf-8', 'attached\n');
-            }
             if (PHONE_ACT[1] === 'detach') {
                 phone.detach(reg.root, id);
                 return send(200, 'text/plain; charset=utf-8', 'detached\n');

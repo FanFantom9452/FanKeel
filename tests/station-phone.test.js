@@ -1,8 +1,9 @@
 'use strict';
 // The phone's routes on the station (docs/99-archive/2026-10-22-mobile-session-design.md
-// §4): one session's conversation at /station/phone.json and the phone's three
-// actions, /phone/attach, /phone/detach and /phone/say, behind a paired device's
-// cookie like /answer. `tailscaleRun` is faked: no test runs the real tailscale.
+// §4): one session's conversation at /station/phone.json and the phone's two
+// actions, /phone/detach and /phone/say, behind a paired device's cookie like /answer.
+// say attaches the session itself (lib/phone.js say), so there is no attach route (station-116).
+// `tailscaleRun` is faked: no test runs the real tailscale.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,6 +13,7 @@ const registry = require('../lib/registry.js');
 const profile = require('../lib/profile.js');
 const remote = require('../lib/remote.js');
 const phone = require('../lib/phone.js');
+const peers = require('../lib/peers.js');
 const { serve } = require('../scripts/station.js');
 const tmp = require('./tmp.js');
 
@@ -72,16 +74,17 @@ const was = process.cwd();
 test.after(() => process.chdir(was));
 const start = (f, ts) => (process.chdir(path.dirname(f.cfg)), serve({ configDir: f.cfg, roots: [f.r1], port: 0, idleMs: 60e3, open: false, tailscaleRun: ts.run }));
 
-test('a paired phone attaches, says, is refused a second message, and detaches', async () => {
+test('a paired phone says without attaching first, is refused a second message, and detaches', async () => {
     const f = fixture();
     const s = await start(f, fakeTailscale());
     const as = (cookie) => Object.assign({ cookie }, TAILNET);
     const body = (o) => form(Object.assign({ root: f.r1, id: SID }, o));
     try {
         assert.equal((await request(s.url + 'phone/say', { headers: TAILNET, body: body({ text: 'x' }) })).status, 401);
-        assert.equal((await request(s.url + 'phone/attach', { headers: as(f.cookie), body: body({}) })).status, 201);
-        assert.equal(phone.dirOf(f.r1, SID) && fs.existsSync(path.join(phone.dirOf(f.r1, SID), 'attach.json')), true);
-        assert.equal((await request(s.url + 'phone/say', { headers: as(f.cookie), body: body({ text: '跑吧' }) })).status, 201);
+        const first = await request(s.url + 'phone/say', { headers: as(f.cookie), body: body({ text: '跑吧' }) });
+        assert.equal(first.status, 201);
+        assert.equal(first.text, 'attached; waiting for the turn to end\n');
+        assert.equal(fs.existsSync(path.join(phone.dirOf(f.r1, SID), 'attach.json')), true);
         assert.equal(JSON.parse(fs.readFileSync(path.join(phone.dirOf(f.r1, SID), 'inbox.json'), 'utf8')).text, '跑吧');
         assert.equal((await request(s.url + 'phone/say', { headers: as(f.cookie), body: body({ text: 'more' }) })).status, 409);
         const got = JSON.parse((await request(s.url + 'station/phone.json?id=' + SID, { headers: as(f.cookie) })).text);
@@ -119,7 +122,24 @@ test('phone.json reads the TokenBar from the session\'s recorded config dir, not
     }
 });
 
-test('attach refuses a session that is not running', async () => {
+test('POST /phone/attach is gone: 404 on this station, and not passed on to another computer', async () => {
+    const f = fixture();
+    const s = await start(f, fakeTailscale());
+    try {
+        const r = await request(s.url + 'phone/attach', { headers: Object.assign({ cookie: f.cookie }, TAILNET), body: form({ root: f.r1, id: SID }) });
+        assert.equal(r.status, 404);
+        assert.equal(phone.isAttached(f.r1, SID), false);
+    } finally {
+        s.close();
+    }
+    const sent = [];
+    const fwd = await peers.forward(f.cfg, 'nobody', 'POST', '/phone/attach', {}, Buffer.alloc(0), async (o) => { sent.push(o); return { status: 201, body: '' }; });
+    assert.equal(fwd.status, 404);
+    assert.match(fwd.body, /not passed on to another computer/);
+    assert.equal(sent.length, 0);
+});
+
+test('say refuses a session that is not running, and attaches nothing', async () => {
     const f = fixture();
     // A registry row with no Claude Code process behind it: on the station, not live.
     const idle = 'ffffffff-9999-4999-8999-000000000002';
@@ -127,8 +147,9 @@ test('attach refuses a session that is not running', async () => {
         started: '2026-10-22T08:00:00.000Z', updated: new Date().toISOString(), configDir: f.cfg });
     const s = await start(f, fakeTailscale());
     try {
-        const r = await request(s.url + 'phone/attach', { headers: Object.assign({ cookie: f.cookie }, TAILNET), body: form({ root: f.r1, id: idle }) });
+        const r = await request(s.url + 'phone/say', { headers: Object.assign({ cookie: f.cookie }, TAILNET), body: form({ root: f.r1, id: idle, text: 'x' }) });
         assert.equal(r.status, 409);
+        assert.match(r.text, /no live session to send the reply to/);
         assert.equal(phone.isAttached(f.r1, idle), false);
     } finally {
         s.close();
@@ -141,7 +162,6 @@ test('say refuses empty text and text over SAY_MAX with 400', async () => {
     const headers = Object.assign({ cookie: f.cookie }, TAILNET);
     const say = (text) => request(s.url + 'phone/say', { headers, body: form({ root: f.r1, id: SID, text }) });
     try {
-        assert.equal((await request(s.url + 'phone/attach', { headers, body: form({ root: f.r1, id: SID }) })).status, 201);
         assert.equal((await say('   ')).status, 400);
         assert.equal((await say('x'.repeat(phone.SAY_MAX + 1))).status, 400);
         assert.equal(fs.existsSync(path.join(phone.dirOf(f.r1, SID), 'inbox.json')), false);
@@ -252,10 +272,10 @@ test('upload takes only png, jpeg, webp, gif whose first bytes match, and never 
     }
 });
 
-test('the phone routes are device routes, and the reference names them', () => {
+test('the phone routes are device routes, and the reference names them and no /phone/attach', () => {
     assert.equal(remote.policy('POST', '/phone/say'), 'device');
-    assert.equal(remote.policy('POST', '/phone/attach'), 'device');
     assert.equal(remote.policy('GET', '/station/phone.json'), 'device');
     const ref = fs.readFileSync(path.join(__dirname, '..', 'docs', '90-agent', 'reference', 'station.md'), 'utf8');
-    for (const route of ['/station/phone.json', '/phone/attach', '/phone/detach', '/phone/say', '/phone/upload']) assert.ok(ref.includes(route), route);
+    for (const route of ['/station/phone.json', '/phone/detach', '/phone/say', '/phone/upload']) assert.ok(ref.includes(route), route);
+    assert.equal(ref.includes('/phone/attach'), false);
 });
