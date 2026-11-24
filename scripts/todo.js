@@ -4,7 +4,8 @@
 // The one writer of TODO entry files, a thin wrapper over lib/todo.js.
 //
 //   node todo.js list    [--root <dir>]
-//   node todo.js new     --label <w> --title <t> --description <d> --state <s> --body <text>
+//   node todo.js new     --root <absolute dir> --label <w> --title <t> --description <d> --state <s> --body <text>
+//                        a relative --root, or a file landing outside it, is refused (todo-11)
 //                        [--link <path>] [--group <title> --timing <cond> --stamp YYYY-MM-DD] [--id <id>]
 //                        [--from <judgement>]...  each judgement's 不要／不採用 lines must be named or cited
 //   node todo.js done    <id> --sha <sha> [--session <id>] [--disposition done] [--at YYYY-MM-DD]
@@ -65,6 +66,25 @@ function judgementOf(root, abs) {
     return { file: path.relative(root, abs).split(path.sep).join('/'), text, number: m ? Number(m[1]) : null };
 }
 
+// todo-11: a todo-writer sent from a worktree session filed into the main
+// checkout twice. A relative --root is joined onto findStateRoot(cwd)
+// (lib/registry.js resolveRoot) and an agent's cwd is reset to the main
+// checkout, so `new` takes only an absolute one; and the file it wrote must
+// sit under that root once links are resolved — a junctioned folder under
+// the root can carry it into another tree.
+function realOf(p) {
+    try {
+        return fs.realpathSync.native(p);
+    } catch (e) {
+        return path.resolve(p);
+    }
+}
+
+function insideRoot(root, file) {
+    const rel = path.relative(realOf(root), realOf(file));
+    return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
 const USAGE = [
     'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id --from <judgement>...]',
     '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
@@ -95,6 +115,12 @@ function main(argv, now) {
             return { text: lines.join('\n'), ok: true };
         }
         if (cmd === 'new') {
+            const given = str('root');
+            if (given && !path.isAbsolute(given)) {
+                return { text: 'fankeel todo: --root ' + given + ' is relative — new takes the absolute root the brief'
+                    + ' names; a relative one is joined onto the state root above the cwd (resolveRoot,'
+                    + ' lib/registry.js), which from a worktree session can be the main checkout', ok: false };
+            }
             const state = str('state') || 'decision';
             const body = str('body');
             if (!body.trim()) {
@@ -137,6 +163,12 @@ function main(argv, now) {
                 link: str('link'), group: str('group'), timing: str('timing'), body,
                 stamp: str('stamp') || (state === 'blocked' || state === 'watch' ? todo.isoDay(at) : ''),
             });
+            if (!insideRoot(root, made.path)) {
+                const landed = realOf(made.path);
+                fs.unlinkSync(made.path);
+                return { text: 'fankeel todo: not filed — ' + made.file + ' landed at ' + landed + ', outside --root '
+                    + root + ' — a link under the root leads out of it; file from the tree the entry belongs to', ok: false };
+            }
             // docs-check-1: an open entry is checked as a reference page is the
             // moment it is filed — a path that is gone, a symbol nothing
             // declares, a cited line that no longer holds its quote — and
