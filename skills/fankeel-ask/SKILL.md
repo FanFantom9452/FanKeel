@@ -50,6 +50,49 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    `<n>` counting from 1 within this task, `<slug>` lowercase ascii, digits
    and dashes. It holds the question, its options, the background, the paths
    to read, what counts as an answer, and the answer's shape.
+
+   **Pasted images.** Once `<n>-<slug>` is set, and before the brief, run
+   `node <plugin>/scripts/judge.js images --session <id> --out .fankeel/build/ask/<n>-<slug>`.
+   It prints two lines per image the user pasted — its path, then
+   `url: <station url>` — skipping tool results and meta messages, then
+   `images: ask|local|git`, the profile's `judge.images`; it prints nothing
+   when there is none, and nothing is asked.
+   `local`: ask nothing; every image stays on this machine. `git`: ask
+   nothing; say the paths — `record` copies every image beside the judgement.
+   `ask`: print each image's `url:` line, not its path, one line each, above
+   the question, so the phone shows which image it is; then one
+   `AskUserQuestion` with one single-choice question per image, at most
+   four per call, a second call from the fifth:
+
+   - header `圖 k`, question `圖 k（<一句描述>）要不要跟答案紀錄一起存進 git？`
+   - `只存這台電腦 (Recommended)` — 圖留在這台電腦的 fankeel 暫存資料夾，不會被 push；別台電腦只看得到文字描述；之後還能補進 git
+   - `存進 git` — 圖複製到答案紀錄旁邊，一起 commit、一起 push；敏感字檢查讀不了圖，進了歷史很難拿掉
+
+   Never one multi-select question with an option per image: one image
+   leaves a single option, five do not fit, and away a multi-select is not
+   answered for you. Nor fold them into `ask human:` (3b): those are the
+   judge's, asked verbatim after `record`; these come first, once per image —
+   a second brief does not ask again. Pass the images answered `存進 git` to
+   `record` as `--git-images <k,...>`; add every `tracked:` path it prints to
+   the commit that carries the judgement. Away, one image is answered `只存這台電腦 (Recommended)` by the hook; two or more are refused. Either
+   way the user is not there: keep every image on this machine, run
+   `node <plugin>/scripts/task.js note "later: 圖 k 要不要存進 git → 只存這台電腦 <path>" --session <id>`
+   per image, and do not ask again. One added to git later goes through
+   `node <plugin>/scripts/judge.js images --record <judgement.md> --git <k,...>`,
+   which prints `tracked:` lines the same way. Should a clean-up ever empty
+   `.fankeel/build/ask/`, the images move to another git-ignored directory
+   (2026-11-23-ask-image-retention.md, would flip if).
+
+   **Describing each image.** The brief gives each image one paragraph
+   opening `圖 k：<描述>` (record reads that line), never on its first line
+   (`judge.js` titles the record from it): what the
+   screen is, the words on it that bear on the question, copied exactly, and
+   where the user points. A key or password on screen is not copied — write
+   畫面上有一組金鑰（未抄錄）. The description sits in a tracked file and
+   the commit's sensitive-word check reads it; no check reads pixels. List
+   each image under Paths to read, so a reader opens it and the judge
+   compares that reader's description with yours. Where no transcript holds
+   the images, write only the description, with the session and the message line, and ask nothing.
    Where the question turns on why something is the way it is, run
    `node <plugin>/scripts/why.js <詞或路徑>...` first and paste its rows into
    the background: the pages and commits readers would otherwise hunt for.
