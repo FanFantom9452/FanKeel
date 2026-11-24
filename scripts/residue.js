@@ -414,16 +414,18 @@ function report(result) {
 
 // Every spent worktree is removed: an agent-* or fk/* branch whose commits
 // HEAD already has (same patch, or same author, date and subject), a temp
-// tree of this repo older than the quiet window, and an orphan directory
-// under .claude/worktrees/ or .fankeel/worktrees/ that no worktree entry
-// names. A tree that passed sweepable() is removed with force through
-// removeWorktree, so a junction or a locked file does not keep it
-// registered; one whose directory stays on disk is said as left. Anything
-// holding uncommitted files or a commit HEAD lacks is kept and said
-// (TODO agent 分支與 worktree 殘留). A worktree in use by a live session, or
-// whose directory or any file under it, outside .git and node_modules, was
-// modified within the last two hours, may be an agent still running and is
-// kept.
+// tree of this repo whose HEAD commit is over 24 hours old, and an orphan
+// directory under .claude/worktrees/ or .fankeel/worktrees/ that no worktree
+// entry names, or under the temp directory unmodified for 24 hours. A tree
+// that passed sweepable() is removed with force through removeWorktree, so a
+// junction or a locked file does not keep it registered; one whose directory
+// stays on disk is said as left. A temp tree is dated by its HEAD commit
+// alone, with no in-use, quiet or git cherry check (spec §2); the rest of
+// this comment is about the other kinds. Anything holding uncommitted files
+// or a commit HEAD lacks is kept and said (TODO agent 分支與 worktree 殘留). A
+// worktree in use by a live session, or whose directory or any file under
+// it, outside .git and node_modules, was modified within the last two hours,
+// may be an agent still running and is kept.
 const SWEEP_QUIET_MS = 2 * 3600000;
 
 // The first path under `dir` modified after `after`, `.git` and node_modules
@@ -608,7 +610,10 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
         const why = take(w);
         if (why) { kept.push({ name, why }); continue; }
         if (!dryRun && norm(top) !== norm(w.path)) {
-            try { fs.rmSync(top, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* the next sweep's orphan pass */ }
+            // No later orphan pass retries a parent left here: its tree is gone,
+            // so no .git is left in it for oursTemp to tie it to this repository.
+            try { fs.rmSync(top, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* checked below */ }
+            if (fs.existsSync(top)) kept.push({ name: top, why: 'temp parent could not be deleted' });
         }
         removed.push(name);
     }

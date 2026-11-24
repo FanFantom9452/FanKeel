@@ -142,3 +142,24 @@ test('a commit landed under a new author date is still work HEAD lacks @slow', (
     assert.equal(fs.existsSync(a.where), true);
     assert.match(Object.fromEntries(result.kept.map((k) => [k.name, k.why]))['worktree-agent-redo'], /commits HEAD lacks/);
 });
+
+test('a temp parent that will not delete is said as kept @slow', () => {
+    const r = repo();
+    const tmpBase = tmp('fankeel-gc-tmp-');
+    const top = path.join(tmpBase, 'fankeel-ab-pin-q');
+    const wt = path.join(top, 'wt');
+    fs.mkdirSync(top);
+    r.git('worktree', 'add', '-q', '--detach', wt);
+    // Fails only the parent's delete, the same on every platform: a held handle
+    // or a read-only entry would block it on one OS and not another.
+    const rmSync = fs.rmSync;
+    fs.rmSync = (p, o) => {
+        if (key(p) === key(top)) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+        return rmSync(p, o);
+    };
+    let result;
+    try { result = inTemp(tmpBase, () => sweep(r.root, { now: later() })); } finally { fs.rmSync = rmSync; }
+    assert.equal(fs.existsSync(wt), false);
+    assert.deepEqual(pathsOf(result.removed), [key(wt)]);
+    assert.ok(result.kept.some((k) => key(k.name) === key(top) && k.why === 'temp parent could not be deleted'), JSON.stringify(result.kept));
+});
