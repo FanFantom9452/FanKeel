@@ -6,7 +6,7 @@ state: blocked
 link: tests/bench-projects.test.js
 group: 整套變快
 timing: after: 機器上沒有其他 session 在跑 node（工作管理員 node.exe 數量為個位數），在主目錄 F:/ymlab/fankeel 重量整套三次
-stamp: 2026-11-19
+stamp: 2026-11-24
 ---
 
 來源：[docs/90-agent/judgements/2026-11-03-suite-parallel.md](../judgements/2026-11-03-suite-parallel.md)
@@ -25,3 +25,5 @@ stamp: 2026-11-19
 2026-11-17 S5 重量：機器不閒，開跑前 node.exe 20 個（門檻個位數），沒有量。等 node.exe 降到 9 以下再在主目錄跑 npm test 三次。
 
 2026-11-19 第二輪盤點：開跑前 node.exe 14 個，條目要降到 9 以下，機器不閒，沒有量；重蓋日期，等機器閒時在主目錄跑 npm test 三次。
+
+2026-11-24 第五輪盤點：tasklist 數到 node.exe 9 個，條目要降到 9 以下，機器不閒，沒有量；重蓋日期，等機器閒時在主目錄跑 npm test 三次。

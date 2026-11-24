@@ -3,9 +3,9 @@ label: station
 title: station｜等版面重新設計任務
 description: 現在：使用者覺得 station 又變得很難用；全站已是 React，資料靠每 3 秒重抓整包來更新。 缺什麼：使用者 2026-11-18 選了重新設計版面，要另開一個 station 版面重新設計的任務，這條等那個任務。 不補會怎樣：沒有那個任務就只能猜著改，可能改了輪詢卻沒解決真正難用的地方。
 state: blocked
-group: 手機版重做
-timing: after: 手機版重做 session mobile-station（分支 claude/mobile-station-redesign-8329ec）land
-stamp: 2026-11-22
+group: 手機三步實測
+timing: after: 使用者在手機上透過 tailnet 做完三步實測（讀對話、打字回覆、回答 AskUserQuestion）
+stamp: 2026-11-24
 ---
 
 來源：2026-11-18 TODO 全表盤點 design 站，使用者原話「我現在覺得整個 STATION 又變得好難用，已經全部都遷移到 REACT 了嗎？可以更新局部的這樣？」使用者還沒說哪個部分難用。
@@ -23,3 +23,5 @@ stamp: 2026-11-22
 2026-11-19 第二輪盤點：registry 裡仍沒有 station 版面重新設計的任務（show --all 只對到 09-08 的 .fankeel/ 版面瘦身，無關），這條繼續等它開出；重蓋日期。使用者 11-19 原話「station mobile 版本非常難用」。判決 [2026-11-19-patrol-user-feedback](../judgements/2026-11-19-patrol-user-feedback.md) 第 3 條找到兩個原因：UX 規則只在 design 畫 mockup 時載入，build 與 render reviewer 都不讀；`app.md` 要 users.md 有 `nature: app` 才載入（lib/designtraits.js:67），fankeel 的 users.md 沒有這一行。重新設計從手機 /m 開始，要走 design 站，survey 時問使用者 `nature:` 要不要含 app。
 
 2026-11-22 TODO 全表盤點（第四輪）plan 站：使用者說的難用點（附四張手機截圖）原話是「你看 這樣我在手機版能做什麼 那我直接用claude mobile 不就好了 我要的是 原本的功能要有 然後搭配我們的skill可以昇華」。使用者確認「原本的功能」指 Claude mobile 能做的三件事，完成條件要的可重現操作步驟就是這三步，都在手機上透過 tailnet 開 /m 做：（1）開一個 session 讀它的對話：從 /m 點進一個正在跑的 session，看得到它最新的訊息與 Claude 的回覆，不停在「讀取中…」；（2）打字回覆：在那個 session 頁打一段字送出，桌機上該 session 收到這段字，Claude 接著回應；（3）回答 AskUserQuestion：session 停在 AskUserQuestion 時，手機上看得到題目與選項，點一個選項後 session 收到答案往下走。手機版重做交給另一個 session（mobile-station，分支 claude/mobile-station-redesign-8329ec）走完整路線；那個任務 land、這三步各通過，才照完成條件關檔。同一批截圖裡「點進 session 一直讀取中」由本輪 A 組止血（gzip、in-flight guard、timeout），/m 不讀 station-data.js 的根本修法留給手機版重做。
+
+2026-11-24 第五輪盤點：這條等的手機版重做已經 merge 進 main（146991d1d，重新設計 station 手機版 /m：讀 session 對話、回覆、回答 gate），原本的等待條件達成。剩下的是 11-22 記下的三步，要使用者在手機上親手做：開一個 session 讀它的對話、打字回覆、回答 AskUserQuestion。等待條件因此改成這三步實測；三步各通過，就照完成條件關檔。
