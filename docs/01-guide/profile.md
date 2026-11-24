@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-19
+last_verified: 2026-11-24
 source_of_truth: lib/profile.js, docs/90-agent/reference/station.md, docs/90-agent/reference/registry.md, scripts/task.js
 ---
 
@@ -69,6 +69,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `ui.lang` | 監控站頁、面板與 band 的介面語言：zh 中文、en 英文；只讀機器層，在監控站偏好的「介面語言」選；不設時站頁照瀏覽器、面板照中文 | `zh`、`en` | 不設 |
 | `pane.lang` | 桌面側欄面板的介面語言：zh 中文、en 英文、both 雙語（中文(English)）；只讀機器層；不設時照 ui.lang | `zh`、`en`、`both` | 不設 |
 | `worktree` | 起任務時開自己的 git worktree（.fankeel/worktrees/<id 前 8 碼>，分支 fk/<id 前 8 碼>；session 已在 `.claude/worktrees/*` 的檢出裡就不開）：true 一律開，bounded 對 bounded 以上，architectural 只對 architectural | `true`、`false`、`bounded`、`architectural`；內建 `false` | 不設，維持內建 |
+| `worktree.limit` | 閒置的 worktree 超過幾個就在 orient 與 land 提醒；不擋建立 | 大於等於 1 的整數，例如 `10`；內建 `10` | 不設，維持內建 |
 | `init.skip` | 跳過首次使用的 init 整理；true 時 task.js start 不再印 onboard: 行 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `sensitive.mode` | commit 帶到 .fankeel/sensitive.txt 的詞時：warn 只提醒、block 擋下 | `warn`、`block`；內建 `warn` | 不設，維持內建 |
 | `sensitive.review` | reviewer 審查時要不要多跑 ## Sensitive lens，確認敏感資料沒寫進去 | `true`、`false`；內建 `false` | 不設，維持內建 |
@@ -83,6 +84,8 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `ui.panels` | 監控站各面板放在哪一邊，面板選單一改就自動記住；只讀機器層；不設照各頁預設 | 逗號分隔的 面板:位置，位置是 left、right、bottom 或 hidden | 不設 |
 | `ui.files.mode` | 檔案頁左側先列什麼：changes 改動、flat 只看檔案、path 路徑、tree 完整樹；只讀機器層 | `changes`、`flat`、`path`、`tree`；內建 `changes` | 不設，維持內建 |
 <!-- PROFILE_TABLE:END -->
+
+`worktree.limit` 是閒置 worktree 的提醒門檻，內建 `10`，值是大於等於 1 的整數。閒置指的是已登記、沒有進行中的任務指著、而且兩小時沒動的 worktree。開 `/fankeel` 時 orient 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`；閒置數超過門檻，這行結尾多 `— 超過 worktree.limit <n>`。`task.js land` 也印同一行，超過時再逐行列出留下的 worktree 與原因，land gate 要報告帶著這一行才放行。它從不擋開新的 worktree。想先看會清掉哪些，跑 `node <plugin>/scripts/residue.js --dry-run`；要清就跑 `--sweep`。例：`node <plugin>/scripts/task.js profile set worktree.limit 20`。
 
 `preanswer.rules` 讓你自己調整預答（`task.js preanswer`、`task.js away`）時的硬停。每行一條，寫成 `allow <類別> <正規式>` 或 `stop <類別> <正規式>`，類別是 `push`、`delete`、`merge`、`launch` 之一，正規式不分大小寫、整行 200 字內、最多 30 行。`allow` 只放行「內建樣式攔下、而且你的正規式也符合」的那一段指令（以 `&&`、`||`、`;`、`|`、換行切段，所以 `ruff.exe check; notepad.exe` 不會因為放行 ruff 而放行 notepad）；`stop` 在整條指令上比對，符合就停，優先於 `allow`。例：`task.js profile set preanswer.rules "allow launch ruff\.exe"`，之後 `.venv/Scripts/ruff.exe check` 在預答下不再詢問；沒設的專案維持內建四類。預答期間改 `preanswer.rules`（`profile set/unset`，或直接寫 `.fankeel/profile.json`）本身就是硬停，任何 `allow` 都放行不了。規則在 `task.js preanswer` 或 `task.js away` 開始時就凍結，預答期間改 profile 要到下一次預答才生效，`profile show` 看到的是現行 profile，不是凍結的那份。目前生效的規則用 `task.js profile show` 看。
 

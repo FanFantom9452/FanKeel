@@ -59,6 +59,7 @@ source_of_truth: lib/profile.js
 | `ui.lang` | `hooks/pane-lang.ts:266` | 面板語言沒設時的後備 | 一致（只讀機器層） |
 | `pane.lang` | `hooks/pane-lang.ts:264`、`hooks/pane.ts:628` | 桌面側欄面板的語言 | 一致（只讀機器層） |
 | `worktree` | `lib/stages.js:905`、`lib/render.js:778` | 起任務時開不開自己的 worktree | 一致 |
+| `worktree.limit` | `lib/profile.js:365` | orient 的 `worktrees:` 行與 land 報告在閒置數超過時加 `— 超過 worktree.limit <n>`，land gate 要報告帶那一行；`scripts/orient.js` 的 `worktreeState` 與 `scripts/task.js` 的 `cmdLand` 經 `worktreeLimit` 讀值 | 一致：只提醒、不擋建立，沒有 hook 在建立時該讀它 |
 | `init.skip` | `lib/onboard.js:10` | `task.js start` 印不印 `onboard:` 行 | 一致 |
 | `sensitive.mode` | `hooks/guard.js:101`、`scripts/commit.js:411` | commit 帶到敏感詞時 warn 或 block | 一致 |
 | `sensitive.review` | `skills/fankeel-build/SKILL.md:431`、`agents/fankeel-reviewer.md:223` | reviewer 多跑 Sensitive lens | 一致：skill 文字讀 `task.js profile show` |
