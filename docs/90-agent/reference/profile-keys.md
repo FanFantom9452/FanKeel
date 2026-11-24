@@ -14,24 +14,24 @@ source_of_truth: lib/profile.js
 
 | key | 讀它的檔:行 | 影響的規則、hook 或注入文字 | 判決 |
 |---|---|---|---|
-| `land.integration` | `lib/guard.js:1032`、`lib/stages.js:678` | 交棒後 land 放行 `land.js merge`、`git merge main` 與自己的 `land.js clean`（`landAllows`）；land 規則的整合句 | 一致（`tests/guard-preanswer.test.js:279` 證明） |
-| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2081` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
+| `land.integration` | `lib/guard.js:1032`、`lib/stages.js:705` | 交棒後 land 放行 `land.js merge`、`git merge main` 與自己的 `land.js clean`（`landAllows`）；land 規則的整合句 | 一致（`tests/guard-preanswer.test.js:279` 證明） |
+| `land.push` | `lib/guard.js:1031`、`scripts/task.js:2215` | 交棒後 land 放行自己不帶遠端、分支、旗標的 `git push`（`landAllows`）；push 的 deny 文字；land 的推送問題 | 一致：2026-11-18 使用者判 profile 優先，值為 true 時交棒後 land 的 `git push` 放行，false 或沒設仍擋（`tests/guard-push-profile.test.js` 證明） |
 | `land.archivePlan` | `lib/stages.js:419`、`lib/stages.js:421` | land 規則三選一的封存句 | 一致 |
 | `branch.limit` | `hooks/gate.js:540`、`lib/stages.js:162` | land gate 問要不要推所有遠端 | 一致 |
 | `branch.theme` | `hooks/gate.js:541`、`scripts/task.js:752` | 主題線起跑不問切回，land 到期才問推送 | 一致 |
 | `class.default` | `scripts/task.js:1465` | `task.js start` 沒給類別時用的類別 | 一致 |
-| `guard` | `scripts/task.js:700`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
+| `guard` | `scripts/task.js:718`、`lib/badge.js:76` | 別的 session 佔檔時 ask、deny 或 off；`task.js start` 把值抄進紀錄，hook 經 `guardMode` 讀紀錄 | 一致：任務中途改 profile 要下個任務才生效，這是起跑時抄值的設計 |
 | `dispatch.floor` | `lib/stages.js:293`、`hooks/guard.js` `modelReason` | plan 規則的 Dispatch 下限 | 一致 |
 | `dispatch.inflight` | `hooks/dispatch-gate.js:185`、`lib/render.js:747` | 同一回應派 Agent 超過上限先問；注入的上限句 | 一致 |
 | `dispatch.workflow` | `lib/render.js:686`、`lib/render.js:1007` | 站 agent 與判官的 brief 改寫 Workflow 扇出 | 一致：只影響注入文字，沒有 hook 該讀它 |
 | `judge.model` | `skills/fankeel-ask/SKILL.md:74` | 判官派工的模型 | 一致：skill 文字讀 `task.js profile show` |
-| `design.mockup` | `lib/stages.js:274`、`lib/profile.js:856` | design 規則的 mockup 句；`auto` 照樣送關卡 A，只省掉之後的追問並在畫完開頁面（`mockupClause`） | 一致 |
+| `design.mockup` | `lib/stages.js:274`、`lib/profile.js:901` | design 規則的 mockup 句；`auto` 照樣送關卡 A，只省掉之後的追問並在畫完開頁面（`mockupClause`） | 一致 |
 | `design.skill` | `skills/fankeel-design/SKILL.md:159` | mockup 要載入的 design skill | 一致：只該由 skill 文字讀，design 站照 `node <plugin>/scripts/task.js profile show` 讀它並載入每一項，沒有 hook 注入它（profile-7，B 組改寫 skill 那句；`tests/design-skill-inject.test.js` 證明） |
 | `design.phone` | `skills/fankeel-design/SKILL.md:175`、`skills/fankeel-design/SKILL.md:159` | design 關卡 A 題 2（手機版）哪一項當建議項：true 時「加畫手機版」，false 或未設時「只畫桌面」；手機題每件前端工作照樣問 | 一致：只由 design 讀，skill 文字照 `task.js profile show` 讀它定建議項；mobile-web 由關卡 A 的答案經 `design-traits.js --phone` 載入，`lib/designtraits.js` 不再看這個鍵；沒有 hook 該讀它（`tests/design-traits-phone.test.js`、`tests/profile-design-phone.test.js` 證明） |
 | `station.hide` | `lib/station.js:922`、`scripts/station.js:1671` | 監控站與手機不列這個專案 | 一致 |
 | `gate.station` | `hooks/gate.js:148` | gate 發出後等監控站作答幾秒 | 一致 |
 | `phone.hold` | `hooks/stop.js:46` | Stop hook 等手機下一句的秒數 | 一致 |
-| `station.link` | `lib/stages.js:839` | 主控只印交接路徑與 `page:` 行 | 一致 |
+| `station.link` | `lib/stages.js:892` | 主控只印交接路徑與 `page:` 行 | 一致 |
 | `station.remote` | `scripts/station.js:1033`、`scripts/phone.js:37` | `tailscale serve` 開不開 | 一致（只讀機器層） |
 | `station.accounts` | `lib/mobile.js:236` | 每個帳號顯示的名稱 | 一致（只讀機器層） |
 | `station.configDirs` | `lib/station.js:589` | 監控站另外掃的設定目錄 | 一致（只讀機器層） |
@@ -39,7 +39,7 @@ source_of_truth: lib/profile.js
 | `gate.away` | `hooks/gate.js:445` | context 超過 200k 時 gate 的提示或多問一題 | 一致 |
 | `compact.at` | `hooks/compact.ts:79`、`lib/render.js:118` | 主對話自動壓縮的門檻 | 一致 |
 | `stage.agents` | `hooks/guard.js:338`、`hooks/gate.js:72`、`lib/stages.js:883` | 哪幾站派 fankeel-brain；沒列的站 guard 擋 brain | 一致；2026-11-18 改值見下節 |
-| `stage.model.survey` | `lib/stages.js:849` | survey 站 fankeel-brain 的模型（`brainModel`） | 一致 |
+| `stage.model.survey` | `lib/stages.js:902` | survey 站 fankeel-brain 的模型（`brainModel`） | 一致 |
 | `stage.model.design` | `lib/stages.js:849` | design 站 fankeel-brain 的模型 | 一致 |
 | `stage.model.plan` | `lib/stages.js:849` | plan 站 fankeel-brain 的模型 | 一致 |
 | `stage.model.build` | `lib/stages.js:849` | build 站 fankeel-brain 的模型 | 一致 |
