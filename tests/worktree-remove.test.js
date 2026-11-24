@@ -68,3 +68,26 @@ test('a junction inside goes with the tree and its target survives @slow', () =>
     assert.equal(fs.existsSync(where), false);
     assert.equal(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8'), 'keep');
 });
+
+// Git for Windows without core.longpaths cannot reach a path past 260 characters:
+// `worktree remove` deletes what it can, unregisters the tree anyway and exits 255.
+test('git failing after it unregistered the tree still ends with the directory gone @slow', { skip: process.platform !== 'win32' && 'the 260-character limit is Git for Windows\'' }, () => {
+    const r = repo();
+    r.git('config', 'core.longpaths', 'false');
+    const where = tree(r, 'dddddddd');
+    const deep = path.join(where, 'node_modules', ...Array(30).fill('d'.repeat(10)));
+    fs.mkdirSync(deep, { recursive: true });
+    fs.writeFileSync(path.join(deep, 'f.txt'), 'f');
+    assert.deepEqual(removeWorktree(r.root, where), { removed: true, left: false, refused: null });
+    assert.equal(fs.existsSync(where), false);
+    assert.equal(registered(r, 'dddddddd'), false);
+});
+
+test('a root git cannot list is refused and the directory left alone', () => {
+    const dir = tmp('fankeel-wtrm-norepo-');
+    fs.writeFileSync(path.join(dir, 'keep.txt'), 'keep');
+    const res = removeWorktree(path.join(dir, 'missing-root'), dir);
+    assert.equal(res.removed, false);
+    assert.equal(typeof res.refused, 'string');
+    assert.equal(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8'), 'keep');
+});
