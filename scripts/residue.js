@@ -776,7 +776,7 @@ function removeTrees(root, paths) {
     });
 }
 
-const AGENT_SWEPT =/^worktree-agent-|[\\/]agent-[^\\/]+$/;
+const AGENT_SWEPT = /^worktree-agent-|[\\/]agent-[^\\/]+$/;
 
 function sweepLines(result, { dryRun = false } = {}) {
     const lines = [];
