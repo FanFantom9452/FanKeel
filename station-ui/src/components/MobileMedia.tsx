@@ -1,5 +1,5 @@
 // station-ui/src/components/MobileMedia.tsx — /m 的輸入框（文字、附照片、語音）與掃 QR，照 assets/station/mobile.js 舊版搬（F10）。
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowUp, CircleAlert, ImagePlus, Info, Mic, X } from 'lucide-react';
 import { PH_EDGE, PH_MAX, PH_Q, bodyOf, codeIn, focusAt, qrReader, refusalOf, shrink, upload, type QrRead } from '@/lib/scan';
 
@@ -63,7 +63,7 @@ export function Composer(props: { sessionId: string; root: string; base?: string
 
   const up = photos.findIndex((x) => x.path === null);
   const canSend = up < 0 && Boolean(draft.trim() || photos.length);
-  const hint = note || (up >= 0 ? `第 ${up + 1} 張還在上傳，傳完才能送出` : wait ? MIC_WAIT : unknown ? MIC_UNKNOWN : off ? MIC_OFF : '這回合跑完就送進去' + (SR && !listening ? ' · 按麥克風用講的' : ''));
+  const hint = note || (up >= 0 ? `第 ${up + 1} 張還在上傳，傳完才能送出` : wait ? MIC_WAIT : unknown ? MIC_UNKNOWN : off ? MIC_OFF : '回這個 session 不用先接上，這回合跑完就送進去' + (SR && !listening ? ' · 按麥克風用講的' : ''));
 
   const patch = (key: string, change: Partial<Photo>) => setPhotos((list) => list.map((x) => (x.key === key ? { ...x, ...change } : x)));
   const drop = (key: string) => setPhotos((list) => list.filter((x) => (x.key === key ? (revoke(x.url), false) : true)));
@@ -155,6 +155,8 @@ export function Composer(props: { sessionId: string; root: string; base?: string
   }
 
   const boxId = 'cmp-' + sessionId;
+  const closeTip = () => { setTip(false); micRef.current?.focus(); };
+  const escTip = (e: KeyboardEvent) => { if (e.key === 'Escape' && tip) { e.stopPropagation(); closeTip(); } };
   return (
     <form className="flex flex-col gap-2 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-block="m-detail-att" data-state={wait ? 'loading' : unknown ? 'error' : undefined} aria-busy={wait || undefined} onSubmit={send}>
       {photos.length > 0 && (
@@ -184,20 +186,20 @@ export function Composer(props: { sessionId: string; root: string; base?: string
         </div>
       )}
       {off && tip && (
-        <div data-block="m-mic-hint" id={'mic-hint-' + sessionId} role="region" aria-labelledby={'mic-hint-' + sessionId + '-h'} className="flex flex-col gap-2 rounded-[10px] bg-muted pt-2 pb-4 ps-4 pe-2">
+        <div data-block="m-mic-hint" id={'mic-hint-' + sessionId} role="region" aria-labelledby={'mic-hint-' + sessionId + '-h'} className="flex flex-col gap-2 rounded-[10px] bg-muted pt-2 pb-4 ps-4 pe-2" onKeyDown={escTip}>
           <div className="flex min-w-0 items-center gap-2">
             <Info className="size-5 shrink-0" aria-hidden="true" />
             <p id={'mic-hint-' + sessionId + '-h'} className="m-0 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">還沒裝 JUSSAY</p>
-            <button type="button" className={TAP + ' size-11 rounded-md ' + RING} data-action="close-hint" aria-label="關上提示" onClick={() => { setTip(false); micRef.current?.focus(); }}><X className="size-5" aria-hidden="true" /></button>
+            <button type="button" className={TAP + ' size-11 rounded-md ' + RING} data-action="close-hint" aria-label="關上提示" onClick={closeTip}><X className="size-5" aria-hidden="true" /></button>
           </div>
-          <p className="m-0 max-w-[45ch] pe-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">語音輸入要電腦裝了 JUSSAY 才能用。怎麼裝看「設定」裡的「語音 JUSSAY」；裝好之前，打字照樣能送。</p>
+          <p className="m-0 max-w-[45ch] pe-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">語音輸入要電腦裝了 JUSSAY 才能用。JUSSAY 怎麼裝還沒定；電腦上設好 JUSSAY_HOME，或 PATH 裡有 jussay，一分鐘內就會認得。裝好之前，打字照樣能送。</p>
           <a className="m-btn self-start" href="#/set/voice" data-action="open-voice-set">到設定看語音 JUSSAY</a>
         </div>
       )}
       <div className="flex items-end gap-1">
         {wait ? <span data-mic="wait" aria-hidden="true" className="size-11 shrink-0 animate-pulse rounded-full bg-muted" />
           : unknown ? <button type="button" className={ROUND + ' ' + RING + GREY} data-action="mic" data-state="unknown" aria-disabled="true" aria-label="用講的輸入（看不出 JUSSAY 裝了沒有）" title="看不出 JUSSAY 裝了沒有"><Mic aria-hidden="true" /></button>
-          : off ? <button ref={micRef} type="button" className={ROUND + ' ' + RING + GREY + (tip ? ' border-solid' : '')} data-action="mic" data-state="off" aria-disabled="true" aria-expanded={tip} aria-controls={'mic-hint-' + sessionId} aria-label="用講的輸入（還沒裝 JUSSAY，點了看怎麼裝）" title="還沒裝 JUSSAY，點了看怎麼裝" onClick={() => setTip((o) => !o)}><Mic aria-hidden="true" /></button>
+          : off ? <button ref={micRef} type="button" className={ROUND + ' ' + RING + GREY + (tip ? ' border-solid' : '')} data-action="mic" data-state="off" aria-disabled="true" aria-expanded={tip} aria-controls={'mic-hint-' + sessionId} aria-label="用講的輸入（還沒裝 JUSSAY，點了看怎麼裝）" title="還沒裝 JUSSAY，點了看怎麼裝" onClick={() => setTip((o) => !o)} onKeyDown={escTip}><Mic aria-hidden="true" /></button>
           : SR && <button type="button" className={ROUND + ' ' + RING + (listening ? ' bg-[var(--sd-ok)] text-white ring-2 ring-[var(--sd-ok)]' : '')} data-action="mic" aria-pressed={listening} aria-label={listening ? '錄音中，按一下停止' : '用講的輸入'} onClick={listen}><Mic aria-hidden="true" /></button>}
         <label className="sr-only" htmlFor={boxId}>給 Claude 的下一句</label>
         <textarea id={boxId} name="text" rows={1} className={'field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-md border bg-transparent px-3 py-2 ' + RING + (interim ? ' italic' : '')} placeholder="說點什麼…" value={draft} onChange={(e) => setDraft(e.target.value)} />

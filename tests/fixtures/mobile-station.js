@@ -2,13 +2,17 @@
 'use strict';
 // A real station (scripts/station.js serve) on fake data, for shooting the phone page /m:
 //
-//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask] [--no-local] [--idle 10]    then  node scripts/render.js --config
+//   node tests/fixtures/mobile-station.js [--port 28889] [--empty-ask] [--no-local] [--jussay=false|true|null|slow] [--idle 10]    then  node scripts/render.js --config
 //
 // --empty-ask: lab holds no gate, so 等你 is empty. render.json's m-ask-empty is served by a second
 // copy of this fixture on its own port: node tests/fixtures/mobile-station.js --port 28891 --empty-ask --no-local
 // --no-local: this computer holds no local running session (a77ac400 is not seeded), so the 進度 panel's local
 // list is empty and /m#/progress lists the peer rows, the handed-over ones (render.json m-away, m-away-long)
 // among them. That copy is the one on port 28891, shared with m-ask-empty.
+// --jussay: what phone.json and mobile.json say of JUSSAY (lib/jussay.js installed), whatever this machine has:
+// false by default (render.json m-attach, the greyed mic), true (m-attach-jussay-on, port 28896), null, the check
+// threw (m-attach-jussay-null, port 28895), or slow: false, every phone.json answered 3 s late, so the composer's
+// skeleton mic is on screen first (m-attach-mic-wait, port 28892).
 //
 // It exits after --idle minutes with no request (10 by default; 0 never).
 // Ctrl+C stops it and removes its scratch config dir. The default port is not 28888 so it never
@@ -35,6 +39,10 @@ const argPort = process.argv.indexOf('--port');
 const EMPTY_ASK = process.argv.includes('--empty-ask');
 const NO_LOCAL = process.argv.includes('--no-local');
 const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28889;
+const JUSSAY = (process.argv.find((a) => a.startsWith('--jussay=')) || '--jussay=false').slice(9);
+const VOICE = { false: false, true: true, null: null, slow: false };
+if (!(JUSSAY in VOICE)) throw new Error('--jussay takes false, true, null or slow, not ' + JUSSAY);
+require('../../lib/jussay.js').installed = () => VOICE[JUSSAY];
 // Minutes with no request before the fixture exits on its own; --idle 0 never
 // does. One an agent started by hand and forgot held port 28893 into land's
 // suite on 2026-11-11 (judgement 2026-11-10-land-close-agent-residue).
@@ -154,6 +162,11 @@ async function main() {
     seed(cfg);
     // gather() takes the cwd as a lead; the scratch dir has no registry in it.
     process.chdir(base);
+    if (JUSSAY === 'slow') {
+        // scripts/station.js keeps its server to itself; its handler is wrapped where it is made.
+        const create = http.createServer;
+        http.createServer = (h) => create((req, res) => (req.url.startsWith('/station/phone.json') ? void setTimeout(() => h(req, res), 3000) : h(req, res)));
+    }
     const s = await serve({ configDir: cfg, port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }), peerSend });
     // exit, not stop: the idle timer calls process.exit itself.
     process.on('exit', () => { try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* a held file; tmp-clean gets it */ } });

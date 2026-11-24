@@ -3,7 +3,7 @@
 // A real station (scripts/station.js serve) holding one real registry on fake sessions, for shooting
 // the pages tests/fixtures/mobile-station.js has no session for:
 //
-//   node tests/fixtures/focus-station.js [--port 28890] [--idle 10] [--rich]  then  node scripts/render.js --config
+//   node tests/fixtures/focus-station.js [--port 28890] [--idle 10] [--rich] [--gate-flip]  then  node scripts/render.js --config
 //
 // Three sessions in one scratch project, each a real registry entry with real files:
 //   GATE  survey stage, a gate held (survey-pending.json), survey.md with a mermaid flowchart,
@@ -32,11 +32,15 @@
 // marked node, then a shot after the click; then the photos:
 //   node scripts/render.js "http://127.0.0.1:28890/m#/s/<GATE id>" --viewport 412,900 --act tests/fixtures/focus-station-mark.act.json --out .fankeel/build/render-act
 //   node scripts/render.js "http://127.0.0.1:28890/m#/s/<PHOTO id>" --viewport 412,900 --act tests/fixtures/focus-station-photos.act.json --out .fankeel/build/render-act
+// --gate-flip (render.json m-ask-flip, port 28897): GATE's phone.json reads cycle, one per 2 s poll, through the gate
+// held, gone (answered elsewhere), held with no questions yet, and a 500, so the phone's open gate sheet draws its
+// 已經答完了, loading and 讀不到 cards in turn. Every other session reads as it would.
 // Ctrl+C stops it and removes the scratch dir.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const http = require('node:http');
 const { execFileSync } = require('node:child_process');
 const PLAIN = require('../plain-fixture.js');
 const registry = require('../../lib/registry.js');
@@ -53,6 +57,7 @@ const PORT = argPort > 0 ? Number(process.argv[argPort + 1]) : 28890;
 // the pages that draw cost, compare, the timeline and 週報 have data to draw. Off by default: the tests that start
 // this fixture keep the sessions they were written against.
 const RICH = process.argv.includes('--rich');
+const FLIP = process.argv.includes('--gate-flip');
 const IDLE_MIN = require('./idle-arg.js').idleMinutes(process.argv);
 const IDS = {
     gate: 'f0c05000-0000-4000-8000-000000000001',
@@ -324,6 +329,26 @@ async function main() {
     const { cfg, db, schema, tasksRoot } = seed(base);
     await layOut(db, schema);
     process.chdir(base);
+    if (FLIP) {
+        // scripts/station.js keeps its server to itself; its handler is wrapped where it is made.
+        let n = 0;
+        const create = http.createServer;
+        http.createServer = (h) => create((req, res) => {
+            if (!req.url.startsWith('/station/phone.json?id=' + IDS.gate)) return h(req, res);
+            const phase = n++ % 4;
+            if (phase === 3) { res.writeHead(500, { 'content-type': 'text/plain' }); return res.end('fixture: --gate-flip\n'); }
+            if (phase) {
+                const end = res.end;
+                res.end = (body) => {
+                    if (res.statusCode !== 200) return end.call(res, body);
+                    const v = JSON.parse(body);
+                    v.gate = phase === 1 ? null : Object.assign({}, v.gate, { questions: [] });
+                    return end.call(res, JSON.stringify(v));
+                };
+            }
+            return h(req, res);
+        });
+    }
     const s = await serve({ configDir: cfg, roots: [path.join(base, 'ws'), db], port: PORT, portWasExplicit: true, idleMs: IDLE_MIN * 60e3, exitOnIdle: true, open: false, tailscaleRun: tailscaleRun(), probeGet: async () => ({ status: 401 }) });
     // exit, not stop: the idle timer calls process.exit itself.
     process.on('exit', () => { for (const d of [base, tasksRoot]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* tmp-clean gets it */ } } });

@@ -342,6 +342,14 @@ describe('MobileSession page', () => {
     expect(document.querySelector('[data-block="m-chat"] [data-action="say"]')).toBeNull();
   });
 
+  it('the reply box draws no hint line of its own above the composer; the composer’s one line says it (m-attach)', async () => {
+    stub({ '/station/phone.json': json(view()) });
+    mount();
+    await ready();
+    const bar = document.querySelector('[data-block="m-reply"]')!;
+    expect([...bar.querySelectorAll(':scope > p')].map((p) => p.textContent)).toEqual([]);
+  });
+
   it('a 409 no live session in the reply box reads in Chinese, not the English reason', async () => {
     stub({ '/station/phone.json': json(view()), '/phone/say': plain('no live session to send the reply to', 409) });
     mount();

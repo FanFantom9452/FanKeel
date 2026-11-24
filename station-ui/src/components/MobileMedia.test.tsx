@@ -46,7 +46,7 @@ describe('Composer', () => {
     const onSend = vi.fn();
     render(<Composer sessionId="s1" root="F:\ws" voice onSend={onSend} />);
     expect(sendBtn().disabled).toBe(true);
-    expect(say()).toBe('這回合跑完就送進去');
+    expect(say()).toBe('回這個 session 不用先接上，這回合跑完就送進去');
     fireEvent.change(box(), { target: { value: '  先跑 lint  ' } });
     expect(sendBtn().disabled).toBe(false);
     fireEvent.click(sendBtn());
@@ -205,6 +205,29 @@ describe('Composer — JUSSAY (design §13, mockup F3)', () => {
     expect(document.activeElement).toBe(mic);
   });
 
+  it('Escape inside the open hint closes it and hands focus back to the mic', () => {
+    render(<Composer sessionId="s1" root="F:ws" voice={false} onSend={() => {}} />);
+    const mic = screen.getByRole('button', { name: /用講的輸入（還沒裝 JUSSAY/ });
+    fireEvent.click(mic);
+    const link = screen.getByRole('link', { name: '到設定看語音 JUSSAY' });
+    link.focus();
+    fireEvent.keyDown(link, { key: 'Enter' });
+    expect(document.querySelector('[data-block="m-mic-hint"]')).not.toBeNull();
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(document.querySelector('[data-block="m-mic-hint"]')).toBeNull();
+    expect([document.activeElement, mic.getAttribute('aria-expanded')]).toEqual([mic, 'false']);
+    fireEvent.click(mic);
+    fireEvent.keyDown(mic, { key: 'Escape' });
+    expect(document.querySelector('[data-block="m-mic-hint"]')).toBeNull();
+  });
+
+  it('the hint says how this computer is seen to have JUSSAY: JUSSAY_HOME or a jussay on PATH (lib/jussay.js detect), no install command', () => {
+    render(<Composer sessionId="s1" root="F:ws" voice={false} onSend={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /用講的輸入（還沒裝 JUSSAY/ }));
+    const text = document.querySelector('[data-block="m-mic-hint"]')!.textContent!;
+    expect([text.includes('JUSSAY_HOME'), /PATH 裡有 jussay/.test(text), text.includes('怎麼裝還沒定')]).toEqual([true, true, true]);
+  });
+
   it('a greyed mic never starts listening, and typing still sends', () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRec);
     const onSend = vi.fn();
@@ -342,7 +365,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
 
   it('with a speech API the idle hint names the mic; words still being heard are set in italics', () => {
     render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
-    expect(say()).toBe('這回合跑完就送進去 · 按麥克風用講的');
+    expect(say()).toBe('回這個 session 不用先接上，這回合跑完就送進去 · 按麥克風用講的');
     const mic = screen.getByRole('button', { name: '用講的輸入' });
     expect(mic.dataset.action).toBe('mic');
     expect(mic.getAttribute('aria-pressed')).toBe('false');
@@ -360,7 +383,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
     render(<Composer sessionId="s1" root="F:\ws" voice onSend={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     fireEvent.click(screen.getByRole('button', { name: '錄音中，按一下停止' }));
-    expect(say()).toBe('這回合跑完就送進去 · 按麥克風用講的');
+    expect(say()).toBe('回這個 session 不用先接上，這回合跑完就送進去 · 按麥克風用講的');
     fireEvent.click(screen.getByRole('button', { name: '用講的輸入' }));
     act(() => { FakeRec.last!.onerror?.({ error: 'no-speech' }); FakeRec.last!.onend?.(); });
     expect(say()).toBe('沒聽清楚：再按一次麥克風');
@@ -392,7 +415,7 @@ describe('Composer voice, the rest of the old /m behaviour', () => {
     expect(rec.stop).toHaveBeenCalled();
     act(() => rec.onresult?.({ results: [{ isFinal: true, 0: { transcript: '跑測試 還有' } }] }));
     expect(box().value).toBe('');
-    expect(say()).toBe('這回合跑完就送進去 · 按麥克風用講的');
+    expect(say()).toBe('回這個 session 不用先接上，這回合跑完就送進去 · 按麥克風用講的');
     expect(screen.getByRole('button', { name: '用講的輸入' })).toBeTruthy();
   });
 

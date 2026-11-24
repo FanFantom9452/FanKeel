@@ -666,7 +666,6 @@ function SessionPage({ id, machine, back }: Props) {
         {/* With its gate gone there is nothing above to carry the refusal. */}
         {gateErr && !v?.gate && <p className="m-field-err px-3 pt-2" role="alert">{gateErr}</p>}
         {stopping && <p className="px-3 pt-2 text-[13px] text-muted-foreground" role="status">已送出停止，等它停下來…</p>}
-        <p className="px-3 pt-2 text-xs text-muted-foreground">回這個 session，不用先接上；這一回合結束時它會讀到</p>
         {/* One Composer for both: a swapped key would remount it and drop the draft. */}
         {/* voice: not given until phone.json first answers (the skeleton mic); a station from before jussay sends no key and keeps the live mic. */}
         <Composer sessionId={id} root={root} base={base || undefined} voice={v ? (v.jussay === undefined ? true : v.jussay) : undefined} onRetry={phone.retry}
