@@ -54,7 +54,8 @@ list, where it would be asking somebody to decide something Python decided.
 untested rather than designed: no conda was installed on the machine this was
 built on, and a marker nobody could check against a real one would be a guess.
 
-It never deletes. Name the paths at the gate and let the user choose — the same
+Plain `residue.js` (the audit run) never deletes; `--sweep`, which land runs, does
+(see `docs/01-guide/scanners.md`). Name the paths at the gate and let the user choose — the same
 contract every scanner here has, and the same one that governs documents.
 
 ## What the sweep reports

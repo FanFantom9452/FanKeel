@@ -1281,14 +1281,16 @@ fankeel residue — on main
 Untracked and unignored means somebody has to commit it, ignore it or delete it
 and nobody has; a worktree whose branch is merged is one already spent; so is a
 `worktree-agent-*` branch with no worktree left whose every patch is already in
-HEAD (`scripts/residue.js:311`); an environment with no manifest beside it and an
+HEAD (`scripts/residue.js:321`); an environment with no manifest beside it and an
 interpreter that is not on this machine is weight nobody can use. Those four fail
-the run (`scripts/residue.js:351`). Weight and empty
+the run (`scripts/residue.js:357`). Weight and empty
 directories are context — a 73 GB build directory is not a bug, but not knowing
 about it is.
 
-There is no heuristic for "unused" anywhere in it and nothing is ever deleted by
-it. **Seven of the nine sections need git and two — orphaned environments and empty directories — do not**, so it answers outside
+There is no heuristic for "unused" anywhere in it. Plain `residue.js` deletes
+nothing; `--sweep` (which land runs) deletes only spent worktrees and branches,
+orphan agent directories and old temp trees, and never a `claude/*` tree (see
+`docs/01-guide/scanners.md`). **Seven of the nine sections need git and two — orphaned environments and empty directories — do not**, so it answers outside
 a repository as well as in one — which is where it finds the most, because a tree
 nobody ran `git init` in is invisible to every check that starts from what is
 committed.

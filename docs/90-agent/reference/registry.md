@@ -967,7 +967,11 @@ statusline until the next prompt. Say so rather than promising it has gone.
 found — each with its git branch, how dirty it is, and how many files — and, for
 a single project, the directories inside it with their file counts, and a `todo:`
 block — the Ready count, Needs a decision's newest few by last edit, every
-Blocked timing, due ones first, and every Watch timing, stale ones first. It writes nothing.
+Blocked timing, due ones first, and every Watch timing, stale ones first. It also prints a
+`worktrees:` line — how many worktrees sit idle, how many `residue.js --sweep` could
+clear, and `— 超過 worktree.limit <n>` when the idle count passes the limit — or
+`worktrees: not read — …` when the sweep could not run; the line is left out when
+nothing is idle or clearable. It reads this with a dry-run sweep, so it still writes nothing.
 
 ## The survey scanner, at length
 
