@@ -22,7 +22,7 @@ status: design-intent
 
 - `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`。sweep 不寫那筆 entry（Invariant 1：不寫別的 session 的檔）；改由 `task.js adopt`（`scripts/task.js:1805`）在抄 `worktree` 欄位前檢查目錄還在，不在就不抄並印一行 `worktree: <path> 已不在，沒接`。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
 - 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。
-- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`。同名但沒登記的暫存目錄超過 24 小時就刪。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
+- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`。同名但沒登記的暫存目錄，只有它或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且超過 24 小時才刪；別的 checkout 的暫存樹不碰（land 的測試會掃真實的 `%TEMP%`）。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
 - 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。
 
 ## 3. 「已落地」多一條路

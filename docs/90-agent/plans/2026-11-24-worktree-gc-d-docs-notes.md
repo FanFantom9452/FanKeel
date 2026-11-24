@@ -1,0 +1,6 @@
+# D docs — notes for the plan session
+
+- `skills/fankeel-land/SKILL.md` is 33397 bytes at 4f64050d2 against its 33400 cap (`tests/skill-size.test.js:21`). D does not own that test, so Task 1 is written to a net change of 0 bytes (measured in scratch): it rewrites **Agent branches.** tighter and drops the "in use, not spent" sentence to make room. Anything more for the land skill (for example naming which script prints the `worktrees:` line) needs `tests/skill-size.test.js` added to D's owns, with the cap raised and a comment saying why.
+- The land `worktrees:` line: `## 共用介面` gives its shape (`worktreeLine`) but not which command prints it at land (C's `task.js land`? `land.js clean`?). Task 1 says "`worktrees:` lines as land printed them". If C names the command, a row in `## 共用介面` would let the skill say it.
+- `residue.js --dry-run`'s `confirm <branch> — …` line has no worktree path, so Task 1's 全部刪 looks the path up with `git worktree list`. If A prints the path too, the skill could use it directly.
+- Once C adds `worktree.limit` to `lib/profile.js`, `tests/profile-table.test.js` stays red until D's Task 2 runs `node scripts/profile-table.js`, because C does not own `docs/01-guide/profile.md`. Either build D right after C, or move the regeneration into C's owns.
