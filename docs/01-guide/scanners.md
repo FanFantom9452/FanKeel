@@ -1,12 +1,12 @@
 ---
 status: current
-last_verified: 2026-11-09
-source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.js, scripts/memory-check.js, scripts/input-check.js, skills/fankeel-audit/SKILL.md
+last_verified: 2026-11-24
+source_of_truth: scripts/docs-check.js, scripts/docs-audit.js, scripts/residue.js, lib/worktree.js, scripts/orient.js, scripts/memory-check.js, scripts/input-check.js, skills/fankeel-audit/SKILL.md
 ---
 
 # 五支掃描器
 
-fankeel 帶五支掃描器，它們只回報。會改檔案的只有 `residue.js --sweep`（移除用完的 agent worktree 與分支，也刪 `.claude/worktrees/` 下沒登記的 `agent-*` 目錄）和 audit 對這次執行與使用者否決過的提議的紀錄（`.fankeel/audit.json`）。它們只回報機械上能判斷的事，不會判斷兩份文件互相矛盾——那要人讀。`/fankeel-audit` 一次跑完五支、讀它們的清單，最後才提議清理。
+fankeel 帶五支掃描器，它們只回報。會改檔案的只有 `residue.js --sweep`（移除用完的 agent、fankeel 任務與暫存 worktree 與分支，也刪沒登記的孤兒目錄）和 audit 對這次執行與使用者否決過的提議的紀錄（`.fankeel/audit.json`）。它們只回報機械上能判斷的事，不會判斷兩份文件互相矛盾——那要人讀。`/fankeel-audit` 一次跑完五支、讀它們的清單，最後才提議清理。
 
 `<plugin>` 是插件安裝的目錄；在這個 repo 裡就是 `.`。
 
@@ -31,11 +31,25 @@ node <plugin>/scripts/docs-audit.js [--root <專案>] [--since <天數>] [--quie
 ## residue：沒人決定過的東西
 
 ```
-node <plugin>/scripts/residue.js [--sweep]
+node <plugin>/scripts/residue.js [--sweep | --dry-run]
 ```
 
-列出沒追蹤也沒忽略的檔、分支已合併的 worktree、空目錄、被忽略的大東西。只列不刪；`--sweep` 才清掉用完的 agent worktree 與分支。
-`--sweep` 也刪 `.claude/worktrees/` 下沒有 worktree 指向的 `agent-*` 目錄，但只刪兩小時沒動過的。
+列出沒追蹤也沒忽略的檔、分支已合併的 worktree、空目錄、被忽略的大東西。只列不刪；`--sweep` 才清。`--dry-run` 印出 `--sweep` 會清與會留的清單，動詞寫成 `would sweep`、`would delete`，什麼都不刪，結束碼 0。
+
+`--sweep` 在每次 land 收尾（`land.js clean`）和 `task.js start` 開 worktree 之前都會跑，清四種：
+
+- 用完的 agent worktree 與分支（`worktree-agent-*`）。
+- fankeel 任務自己的 `fk/<id 前 8 碼>` worktree 與分支：那個 session 已收工或不在 registry 裡，分支的 commit 也都已進目前的分支。session 還在的一律留下，理由寫「session <id8> 還在」。sweep 不改那個 session 的紀錄；`task.js adopt` 接手時，`worktree` 的目錄已不在就不抄，印一行 `worktree: <path> 已不在，沒接`。
+- 孤兒目錄：`.fankeel/worktrees/` 底下沒有登記的目錄，和 `.claude/worktrees/` 下沒有 worktree 指向的 `agent-*` 目錄，都要兩小時沒動才刪。
+- 暫存樹：系統暫存目錄裡、它自己或上一層目錄名稱以 `fankeel-ab-pin-`、`fankeel-base-` 或 `fankeel-drive-plugin-` 開頭的 worktree，三件都成立才刪。三件是 HEAD 超過 24 小時、它的 `.git` 最後修改超過 24 小時、兩小時內沒有檔改過；鎖著的也刪。drive.js 與 suite.js 會拿幾天前的 commit 建樹，所以只看 HEAD 會刪到還在跑的樹。同名但沒登記的暫存目錄，只有它自己或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且 24 小時沒動才刪；別的 checkout 的暫存樹一律不碰。暫存樹本來就是丟棄用的，不看 commit 進來沒有，也不看有沒有未提交的檔。
+
+「commit 已進來」有兩種算法：`git cherry` 沒標 `+`；或標了 `+`，但目前分支的歷史裡有一筆作者、author date、subject 都相同的 commit，`+` 那筆增刪的行也都在那筆的同類行裡。cherry-pick 與 rebase 會換 hash，卻保留 author date，所以對得上。落地後再 `--amend` 或 squash 不改這三項，多出來的修補要比增刪行才看得出來。比的是行的集合，不管在哪個檔、出現幾次。重複的一行、搬到別的檔的文字都算在裡面；只改二進位檔、權限或檔名、新增或刪除空檔的 commit 沒有增刪行，也算已進來。這是已知、接受的限制。不是暫存樹的 worktree，有未提交的檔、兩小時內動過、或還有沒進來的 commit，一律留下；暫存樹兩小時內有檔改過也留下。兩種都印出原因。手建、不合任何樣式的 worktree 不刪，只算進閒置數。
+
+worktree 裡有 junction（Windows）時，`git worktree remove` 會解除登記，卻刪不掉目錄。sweep 接著刪掉留下的殘殼，不穿過 junction，所以 junction 指向的檔案不受影響。
+
+Desktop app 開的 `claude/*` 分支，和 `.claude/worktrees/` 下不是 `agent-*` 的目錄，sweep 永遠不刪：repo 裡沒有東西能判斷那個 session 還開不開著。已落地、沒有 worktree 或 worktree 乾淨、又 24 小時沒動的，`--dry-run` 印成 `confirm <branch> <worktree 路徑> — 已落地、24 小時沒動，land 時問`，沒有 worktree 的路徑寫 `-`。land 收尾時把它們合成一題，問你全部刪還是留著；你不在時不問，列進收工清單。
+
+閒置數是有登記、沒有進行中的任務指著、又過了兩小時安靜期的 worktree；build 會同時開好幾個 implementer worktree，所以不拿登記總數來比。有閒置或可清的 worktree 時，`orient.js` 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。閒置數超過 profile 的 `worktree.limit`（內建 10，見 [profile.md](profile.md) 表後的 `worktree.limit` 說明段）時，這行結尾多 `— 超過 worktree.limit <n>`，land 報告也印同一行，並逐行列出每個留下的 worktree 與原因，寫成 `  kept <name> — <why>`；land 報告缺這行時，land gate 退回並寫 `past worktree.limit <n>`。它只提醒，不擋任何 worktree 的建立。
 
 ## memory-check：Claude Code 的記憶還對嗎
 

@@ -555,6 +555,18 @@ function landGap(mine, file, sessionId, values, gate) {
     const tail = ' SendMessage the stage agent to run it — `task.js land stay --session ' + sessionId + '` off the base with no worktree, else the verb the profile or the menu settled —'
         + ' copy the `branch:` and `push:` lines it prints into ' + file + ' above the gate block, and ask again when it returns the path.';
     if (!land) return 'fankeel: this land gate cannot go out — the session has no land record, so `task.js land` never ran.' + tail;
+    // worktree-gc design §4: past worktree.limit `task.js land` recorded the
+    // `worktrees:` line it printed, and the report carries it word for word,
+    // as the push: ask line past branch.limit does below.
+    const wt = land.worktrees && typeof land.worktrees.line === 'string' ? land.worktrees.line.trim() : '';
+    if (wt) {
+        let body = '';
+        try { body = fs.readFileSync(file, 'utf8').replace(GATE_BLOCK, ''); } catch (e) { /* no report: reportMissing says so */ }
+        if (!body.split(/\r?\n/).some((l) => l.trim() === wt)) {
+            return 'fankeel: this land gate cannot go out — past worktree.limit ' + land.worktrees.limit + ', `task.js land` printed `' + wt + '` and the report does not carry it.'
+                + ' SendMessage the stage agent to copy that line and the `kept` lines under it into ' + file + ' above the gate block, and ask again when it returns the path.';
+        }
+    }
     if (!land.gap) return null;
     let text = '';
     try { text = fs.readFileSync(file, 'utf8').replace(GATE_BLOCK, ''); } catch (e) { /* no report: reportMissing says so */ }

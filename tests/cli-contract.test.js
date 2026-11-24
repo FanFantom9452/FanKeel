@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const UNSPAWNED = [
     'ctx.js', 'docs-move.js', 'docs-moved.js', 'drive.js', 'escape-scan.js', 'fanout.js', 'gate-check.js',
     'input-check.js', 'limits-series.js', 'limits.js', 'memory-check.js', 'phone.js', 'profile-table.js',
-    'residue.js', 'seen.js', 'slow-tag.js', 'spend.js', 'stage-registry.js', 'tmp-clean.js', 'version.js', 'weekly.js',
+    'seen.js', 'slow-tag.js', 'spend.js', 'stage-registry.js', 'tmp-clean.js', 'version.js', 'weekly.js',
 ];
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

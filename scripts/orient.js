@@ -139,6 +139,27 @@ function stateText(state) {
     return bits.join(', ');
 }
 
+// Called through the module object, never destructured: a test preload
+// replaces `sweep` on it.
+const residue = require('./residue.js');
+const profileLib = require('../lib/profile.js');
+
+// docs/90-agent/plans/2026-11-24-worktree-gc-design.md §4: how many
+// registered worktrees sit idle and how many `residue.js --sweep` would clear,
+// from sweep's dryRun — this file deletes nothing. The line, or null outside a
+// repository or when there is nothing to say; a sweep or profile that throws is
+// said in the line scripts/task.js land prints for the same failure.
+function worktreeState(dir, configDir) {
+    if (!isRepo(dir)) return null;
+    try {
+        const result = residue.sweep(dir, { dryRun: true, confirm: false });
+        const limit = profileLib.worktreeLimit(profileLib.read(dir, configDir).values);
+        return residue.worktreeLine(result, limit);
+    } catch (e) {
+        return 'worktrees: not read — ' + (String((e && e.message) || e).trim().split(/\r?\n/)[0] || 'no message');
+    }
+}
+
 // The last few commits, which say what the project is in the middle of. Two runs
 // of the entry skill both reached for `git log` by hand within a minute of
 // starting, which is the signal that it belongs in the script rather than in
@@ -424,6 +445,7 @@ function scan(root, named) {
         recent: t.exists && deep ? recent(t.full, 5) : [],
         signposts: t.exists && deep ? signposts(t.full) : [],
         map: t.exists && deep ? mapFrom(t.full, 'CLAUDE.md') : [],
+        worktrees: t.exists && deep ? worktreeState(t.full, configDir) : null,
     });
 
     const entries = [...shown.map(row), ...absent.map(row)];
@@ -743,6 +765,10 @@ function report(result) {
         if (todo) {
             lines.push('');
             lines.push(...todo);
+        }
+        if (one.worktrees) {
+            lines.push('');
+            lines.push(one.worktrees);
         }
 
         // What the project is in the middle of. A task started without this gets

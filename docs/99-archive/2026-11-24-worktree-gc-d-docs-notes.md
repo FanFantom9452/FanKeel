@@ -1,0 +1,6 @@
+# D docs — notes for the plan session
+
+- `skills/fankeel-land/SKILL.md` is 33397 bytes at 4f64050d2 against its 33400 cap (`tests/skill-size.test.js:21`). D does not own that test, so Task 1 is written to shrink the skill: measured in scratch at 33385 (net −12). It rewrites **Agent branches.** tighter and drops the "in use, not spent" sentence to make room. Anything more for the land skill (for example naming which script prints the `worktrees:` line) needs `tests/skill-size.test.js` added to D's owns, with the cap raised and a comment saying why.
+- The land `worktrees:` line: `## 共用介面` gives its shape (`worktreeLine`) but not which command prints it at land (C's `task.js land`? `land.js clean`?). Task 1 says "`worktrees:` lines as land printed them". If C names the command, a row in `## 共用介面` would let the skill say it.
+- Resolved: the `confirm` line now carries `<worktree path or ->`; Task 1's 全部刪 uses that field and skips `git worktree remove` on `-`, with no `git worktree list` lookup.
+- Resolved: `docs/01-guide/profile.md` (table regeneration and the `worktree.limit` paragraph) moved to C. D's Task 2 only checks the row exists before linking to it, and depends on C landing first.
