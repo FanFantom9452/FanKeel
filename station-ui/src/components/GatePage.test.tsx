@@ -8,7 +8,7 @@ import { hrefOf, parseRoute } from '@/lib/route';
 import type { PageProps } from '@/lib/route';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GatePage, answersOf, detailFrom, gateTodosOf, markLine } from './GatePage';
+import { GatePage, GateTodos, answersOf, detailFrom, gateTodosOf, markLine } from './GatePage';
 import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { useHeld } from './GateDrawer';
@@ -494,6 +494,28 @@ describe('GatePage 盤點的 TODO 清單（spec §12，F2）', () => {
   });
   it('a report with no do-now line and no TODO rows is not a patrol', () => {
     expect(gateTodosOf('做法一句話：搬到 React\n規模：換殼')).toBeNull();
+  });
+  it('a do-now title with no row still lists, with no id and no group; a row with no known verdict says 沒寫結論', () => {
+    const l = gateTodosOf(['- do now：`沒有這列`；有一列', '', '## Ready', '- a-1 有一列 — do now', '- b-2 沒結論的列', '- c-3 怪結論 — 證據 — maybe later'].join('\r\n'))!;
+    expect(l.now).toEqual([
+      { id: null, title: '沒有這列', verdict: 'now', word: '馬上做', note: '', group: '' },
+      expect.objectContaining({ id: 'a-1', title: '有一列' }),
+    ]);
+    expect(l.groups).toHaveLength(1);
+    expect(l.groups[0].rows).toEqual([
+      expect.objectContaining({ id: 'b-2', title: '沒結論的列', verdict: 'other', word: '沒寫結論' }),
+      expect.objectContaining({ id: 'c-3', title: '怪結論', verdict: 'other', word: 'maybe later', note: '證據' }),
+    ]);
+    render(<GateTodos list={l} onOpen={() => {}} />);
+    expect(todoRows()[0].getAttribute('data-todo')).toBe('');
+  });
+  it('clicking a row in the second group opens its flattened index', () => {
+    const l = gateTodosOf(SURVEY_TEXT)!;
+    const onOpen = vi.fn();
+    render(<GateTodos list={l} onOpen={onOpen} />);
+    const second = document.querySelectorAll('[data-block="gate-todo-group"]')[1];
+    fireEvent.click(second.querySelectorAll('[data-action="todo-open"]')[2]);
+    expect(onOpen).toHaveBeenCalledWith(13 + 2 + 2);
   });
   it('a survey gate draws 56 rows verdict first, the 13 do-now on top, the groups folded below, all above the board', async () => {
     other = { status: 200, text: DETAIL(SURVEY) };

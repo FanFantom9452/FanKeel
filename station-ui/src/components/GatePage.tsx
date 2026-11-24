@@ -253,6 +253,7 @@ export function gateTodosOf(text: string): GateTodoList | null {
     if (r) rows.push(r);
   }
   if (!rows.length && !picks.length) return null;
+  // 只用標題對：同一份報告裡兩列同名目前沒有出現過，真出現時後一列蓋掉前一列。
   const byTitle = new Map<string, GateTodo>(rows.map((r) => [r.title, r]));
   // do now 行點名了、段裡卻找不到的標題照樣列出，只是沒有 id。
   const now = picks.map((t): GateTodo => byTitle.get(t) ?? { id: null, title: t, verdict: 'now', word: '馬上做', note: '', group: '' });
@@ -268,12 +269,13 @@ export function gateTodosOf(text: string): GateTodoList | null {
 }
 
 /** 結論字的樣子（mockup-F2.html 的 .mk-verdict）：馬上做是 sd-ok 的框，要你出手是實底，其餘灰框。 */
+const GREY_TONE = 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]';
 const VERDICT_TONE: Record<GateTodo['verdict'], string> = {
   now: 'font-semibold text-sd-ok shadow-[inset_0_0_0_1px_currentColor]',
   user: 'bg-muted font-semibold text-foreground',
-  wait: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
-  keep: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
-  other: 'text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+  wait: GREY_TONE,
+  keep: GREY_TONE,
+  other: GREY_TONE,
 };
 
 function TodoRows({ rows, from, onOpen }: { rows: GateTodo[]; from: number; onOpen(i: number): void }) {
