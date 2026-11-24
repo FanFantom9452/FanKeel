@@ -41,9 +41,9 @@ node <plugin>/scripts/residue.js [--sweep | --dry-run]
 - 用完的 agent worktree 與分支（`worktree-agent-*`）。
 - fankeel 任務自己的 `fk/<id 前 8 碼>` worktree 與分支：那個 session 已收工或不在 registry 裡，分支的 commit 也都已進目前的分支。session 還在的一律留下，理由寫「session <id8> 還在」。sweep 不改那個 session 的紀錄；`task.js adopt` 接手時，`worktree` 的目錄已不在就不抄，印一行 `worktree: <path> 已不在，沒接`。
 - 孤兒目錄：`.fankeel/worktrees/` 底下沒有登記的目錄，和 `.claude/worktrees/` 下沒有 worktree 指向的 `agent-*` 目錄，都要兩小時沒動才刪。
-- 暫存樹：系統暫存目錄裡、它自己或上一層目錄名稱以 `fankeel-ab-pin-`、`fankeel-base-` 或 `fankeel-drive-plugin-` 開頭的 worktree，三件都成立才刪。三件是 HEAD 超過 24 小時、它的 `.git` 建立超過 24 小時、兩小時內沒有檔改過；鎖著的也刪。drive.js 與 suite.js 會拿幾天前的 commit 建樹，所以只看 HEAD 會刪到還在跑的樹。同名但沒登記的暫存目錄，只有它自己或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且 24 小時沒動才刪；別的 checkout 的暫存樹一律不碰。暫存樹本來就是丟棄用的，不看 commit 進來沒有，也不看有沒有未提交的檔。
+- 暫存樹：系統暫存目錄裡、它自己或上一層目錄名稱以 `fankeel-ab-pin-`、`fankeel-base-` 或 `fankeel-drive-plugin-` 開頭的 worktree，三件都成立才刪。三件是 HEAD 超過 24 小時、它的 `.git` 最後修改超過 24 小時、兩小時內沒有檔改過；鎖著的也刪。drive.js 與 suite.js 會拿幾天前的 commit 建樹，所以只看 HEAD 會刪到還在跑的樹。同名但沒登記的暫存目錄，只有它自己或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且 24 小時沒動才刪；別的 checkout 的暫存樹一律不碰。暫存樹本來就是丟棄用的，不看 commit 進來沒有，也不看有沒有未提交的檔。
 
-「commit 已進來」有兩種算法：`git cherry` 沒標 `+`；或標了 `+`，但目前分支的歷史裡有一筆作者、author date、subject 都相同的 commit，`+` 那筆增刪的行也都在那筆的同類行裡。cherry-pick 與 rebase 會換 hash，卻保留 author date，所以對得上。落地後再 `--amend` 或 squash 不改這三項，多出來的修補要比增刪行才看得出來。比的是行的集合，不管在哪個檔、出現幾次。重複的一行、搬到別的檔的文字都算在裡面；只改二進位檔、權限或檔名的 commit 沒有增刪行，也算已進來。這是已知、接受的限制。不是暫存樹的 worktree，有未提交的檔、兩小時內動過、或還有沒進來的 commit，一律留下；暫存樹兩小時內有檔改過也留下。兩種都印出原因。手建、不合任何樣式的 worktree 不刪，只算進閒置數。
+「commit 已進來」有兩種算法：`git cherry` 沒標 `+`；或標了 `+`，但目前分支的歷史裡有一筆作者、author date、subject 都相同的 commit，`+` 那筆增刪的行也都在那筆的同類行裡。cherry-pick 與 rebase 會換 hash，卻保留 author date，所以對得上。落地後再 `--amend` 或 squash 不改這三項，多出來的修補要比增刪行才看得出來。比的是行的集合，不管在哪個檔、出現幾次。重複的一行、搬到別的檔的文字都算在裡面；只改二進位檔、權限或檔名、新增或刪除空檔的 commit 沒有增刪行，也算已進來。這是已知、接受的限制。不是暫存樹的 worktree，有未提交的檔、兩小時內動過、或還有沒進來的 commit，一律留下；暫存樹兩小時內有檔改過也留下。兩種都印出原因。手建、不合任何樣式的 worktree 不刪，只算進閒置數。
 
 worktree 裡有 junction（Windows）時，`git worktree remove` 會解除登記，卻刪不掉目錄。sweep 接著刪掉留下的殘殼，不穿過 junction，所以 junction 指向的檔案不受影響。
 
