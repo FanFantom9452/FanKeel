@@ -73,3 +73,40 @@ test('judge.js html redraws a filed record with its image', () => {
     const page = fs.readFileSync(md.replace(/\.md$/, '.html'), 'utf8');
     assert.ok(page.includes('<img src="' + NAME + '-img-1.png" alt="圖 1"'), page.slice(0, 400));
 });
+
+// fankeel-ask skill: pasted images asked one question each, then described in the brief.
+const SKILL = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-ask', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+
+test('ask skill runs judge.js images with --session and --out before the brief', () => {
+    assert.match(SKILL, /judge\.js images --session <id> --out \.fankeel\/build\/ask\/<n>-<slug>/);
+    assert.ok(SKILL.indexOf('judge.js images --session') < SKILL.indexOf('Describing each image'));
+});
+
+test('ask skill asks one single-choice question per image, four at most per call', () => {
+    assert.match(SKILL, /one single-choice question per image, at most four per call/);
+    assert.match(SKILL, /Never one multi-select question with an option per image/);
+});
+
+test('ask skill gives the two options with the recommended one labelled', () => {
+    assert.ok(SKILL.includes('只存這台電腦 (Recommended)'));
+    assert.ok(SKILL.includes('存進 git'));
+    assert.ok(!/建議/.test(SKILL.slice(SKILL.indexOf('Pasted images'), SKILL.indexOf('Describing each image'))));
+});
+
+test('ask skill says the three judge.images modes and passes git answers to record', () => {
+    for (const m of ['`local`', '`git`', '`ask`']) assert.ok(SKILL.includes(m), m);
+    assert.match(SKILL, /--git-images <k,\.\.\.>/);
+    assert.match(SKILL, /every `tracked:` path/);
+});
+
+test('ask skill handles away: one image answered, two or more refused, kept local with a note', () => {
+    assert.match(SKILL, /Away, one image is answered/);
+    assert.match(SKILL, /two or more are refused/);
+    assert.match(SKILL, /task\.js note "later: 圖 k 要不要存進 git/);
+});
+
+test('ask skill has the brief describe each image as 圖 k：, never on the first line, with keys not copied', () => {
+    assert.match(SKILL, /opening `圖 k：<描述>`/);
+    assert.match(SKILL, /never on its first line/);
+    assert.ok(SKILL.includes('畫面上有一組金鑰（未抄錄）'));
+});
