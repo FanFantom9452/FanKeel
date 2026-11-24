@@ -120,9 +120,61 @@ export const OVERVIEW = ['gate', 'clash', 'away', 'task', 'limits', 'summary', '
 
 // The blocks a head row folds; docs/90-agent/plans/2026-10-17-pane-fold-todo-design.md sections 1 and 2.
 // agRun, agDone, agWf: the Agents tab's three folds (running, done, workflow steps), .fankeel/build/2026-11-18-pane-foot-todo/mockup.html.
-export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells' | 'agRun' | 'agDone' | 'agWf'
+// picks: F4's list of this task's picked TODO, before a plan (picksBlock).
+export type Fold = 'task' | 'route' | 'tasks' | 'todo' | 'agents' | 'shells' | 'agRun' | 'agDone' | 'agWf' | 'picks'
 // One open entry of the project's TODO bucket (hooks/pane.ts todosOf): its file name without `.md`, its title, its state.
 export type TodoEntry = { id: string; title: string; state: string }
+// F4 (mockup-F4.html): one TODO this task picked — an id of its registry entry's `todo` — with its title, whether
+// `todo.js done` closed it (`state: done`), and whether its file is gone from the bucket (renamed or deleted).
+export type TodoPick = { id: string; title: string; done: boolean; missing: boolean }
+
+// The entry's `todo` ids as picks, in the registry's order, from every entry of the bucket (hooks/pane.ts todosOf's
+// `every`): [] where it picked none, null where the bucket has not been read.
+export function picksFrom(todo: unknown, every: TodoEntry[] | null): TodoPick[] | null {
+  const ids = list(todo)
+  if (!ids.length) return []
+  if (!every) return null
+  const byId = new Map(every.map((t) => [t.id, t]))
+  return ids.map((id) => {
+    const t = byId.get(id)
+    return t ? { id, title: t.title || id, done: t.state === 'done', missing: false } : { id, title: id, done: false, missing: true }
+  })
+}
+
+// F4's words. hooks/pane-lang.ts is not this change's file, so they sit here in Chinese and English; `both`, like an
+// unset ui.lang, draws the Chinese. say() throws on a key its table lacks, so hooks/pane-svg.ts headOf asks here for `picks`.
+const PICK_ZH = {
+  head: '本輪 TODO',
+  n: '{n} 條',
+  k: '（完成 {k}{bad}）',
+  bad: '，{m} 條讀不到',
+  gone: '讀不到',
+  why: '檔案不在 todo/，可能已改名或刪除',
+  lost: '讀不到：{ids}',
+  sep: '、',
+  find1: '在監控站找這條',
+  find2: '在監控站找這兩條',
+  findN: '在監控站找這 {n} 條',
+  empty: '還沒有本輪 TODO，也還沒有計畫。survey 選定 TODO 後列在這裡；plan 寫好後換成每一步和誰在做。',
+}
+export type PickWord = keyof typeof PICK_ZH
+const PICK_EN: Record<PickWord, string> = {
+  head: "this round's TODO",
+  n: '{n}',
+  k: ' ({k} done{bad})',
+  bad: ', {m} unreadable',
+  gone: 'unreadable',
+  why: 'the file is not in todo/: renamed or deleted',
+  lost: 'unreadable: {ids}',
+  sep: ', ',
+  find1: 'find it in the station',
+  find2: 'find both in the station',
+  findN: 'find these {n} in the station',
+  empty: 'No TODO picked this round and no plan yet. The survey lists its picks here; once the plan is written, each step and who works on it takes their place.',
+}
+export function pickSay(lang: Lang | null | undefined, key: PickWord, vars: Record<string, string | number> = {}): string {
+  return (lang === 'en' ? PICK_EN : PICK_ZH)[key].replace(/\{(\w+)\}/g, (m: string, k: string) => (Object.hasOwn(vars, k) ? String(vars[k]) : m))
+}
 // design §3: an agents-block row's agent — the tree's id (hooks/pane.ts collapses by it), its level (0 a root),
 // how many agents hang under it, its own dollars and its subtree's (0 where unpriced), whether it is collapsed,
 // and whether it is stalled. The 還有 N 個 row has none.
@@ -165,6 +217,9 @@ export type StatusInput = {
   // The project's open TODO entries, Ready first (hooks/pane.ts todosOf), and the station's key for the project.
   todos?: TodoEntry[]
   pkey?: string
+  // F4: this task's picked TODO (hooks/pane.ts picksFrom); null while the bucket has not been read. Absent draws no
+  // picks whatever the entry's `todo` holds, so a caller that does not read the bucket draws what it drew before.
+  picks?: TodoPick[] | null
   // The words' language, the machine profile's pane.lang, else ui.lang (hooks/pane-lang.ts langAt); absent is Chinese.
   lang?: Lang
   // The loaded plugin's package.json version (hooks/pane.ts); null draws `v?`; absent draws nothing.
@@ -307,11 +362,13 @@ export function planTasks(text: string): PlanTask[] {
 }
 
 // `inner` is the cells a row has after its rail.
-function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boolean>>, lang?: Lang): Row[] {
+function taskBlock(entry: Entry, inner: number, open: Partial<Record<Fold, boolean>>, lang?: Lang, under: Row[] = []): Row[] {
   const folded = !!open.route
   const rows = [row('task', head('task', !!open.task, say(lang, 'fold.task')))]
   if (!open.task) {
     wrap(str(entry.task) || '—', inner).forEach((text) => rows.push(row('task', { text, bold: true })))
+    // F4: the overview's picks row (picksLine) sits right under the task's name.
+    rows.push(...under)
     const next = str(entry.next)
     // The label's cells (`next:` / 下一步：), which opens the first row.
     const label = say(lang, 'status.next')
@@ -439,6 +496,60 @@ export function dispatchModel(dispatch: string): string {
 // (lib/registry.js inflights); with no agent tied to an open task by name, the
 // mark is drawn on the first open task that is not the user's. With no ledger, a
 // mark on this stage is one row of its own.
+// F4: before a plan, the tasks block is this task's picks — the fold head `▾ 本輪 TODO k/n`, then every pick, none
+// folded away: ● closed, ○ open, its title wrapped whole and its id at the end, never split; a pick whose file is gone
+// is `? 讀不到 (id)` and a row saying why, and the block ends in a press to the station's TODO panel. Not read yet
+// (null): the head with … and a grey bar where each title will be.
+function picksBlock(picks: TodoPick[] | null, ids: string[], pkey: string, inner: number, folded: boolean, lang?: Lang): Row[] {
+  const pad: Seg = { text: ' ' }
+  // 3: the cells of the pad, the mark and the pad before a title; a later row of it opens with as many.
+  const indent: Seg = { text: '   ' }
+  if (picks === null) {
+    const top = row('tasks', head('picks', folded, `${pickSay(lang, 'head')} …`))
+    if (folded) return [top]
+    return [top, ...ids.map((id) => row('tasks', pad, { text: '○', color: TODO }, pad, { text: '▒'.repeat(Math.max(2, Math.min(16, inner - 6 - width(id)))), color: DIM }, dim(` (${id})`)))]
+  }
+  const k = picks.filter((p) => p.done).length
+  const top = row('tasks', head('picks', folded, `${pickSay(lang, 'head')} ${k}/${picks.length}`))
+  if (folded) return [top]
+  const rows = [top]
+  for (const p of picks) {
+    const idt = ` (${p.id})`
+    if (p.missing) {
+      rows.push(row('tasks', pad, { text: '?', color: GUARD }, pad, { text: pickSay(lang, 'gone'), color: GUARD }, dim(idt)))
+      rows.push(row('tasks', indent, dim(cut(pickSay(lang, 'why'), inner - 3))))
+      continue
+    }
+    const mark: Seg = p.done ? { text: '●', color: DONE } : { text: '○', color: TODO }
+    const ink = p.done ? WHERE : undefined
+    wrap(p.title, inner - 3).forEach((t, i) => {
+      const lead: Seg[] = i ? [indent] : [pad, mark, pad]
+      rows.push(row('tasks', ...lead, { text: t, color: ink }))
+    })
+    const last = rows[rows.length - 1]
+    if (width(last.segs.slice(1).map((s) => s.text).join('')) + width(idt) <= inner) last.segs.push(dim(idt))
+    else rows.push(row('tasks', indent, dim(`(${p.id})`)))
+  }
+  const lost = picks.filter((p) => p.missing).length
+  const find = lost === 1 ? pickSay(lang, 'find1') : lost === 2 ? pickSay(lang, 'find2') : pickSay(lang, 'findN', { n: lost })
+  if (lost && pkey) rows.push(row('tasks', pad, { text: find, press: 'todo', to: `#/p/${encodeURIComponent(pkey)}/todo` }))
+  return rows
+}
+
+// F4: the overview's row in the task block, under the task's name — `本輪 TODO 15 條（完成 1）`, `，2 條讀不到` inside the
+// brackets and a row naming them where files are gone, grey bars while not read. No ids, no row.
+function picksLine(picks: TodoPick[] | null, ids: string[], inner: number, lang?: Lang): Row[] {
+  if (!ids.length) return []
+  const lead = dim(`${pickSay(lang, 'head')} `)
+  if (picks === null) return [row('task', lead, { text: pickSay(lang, 'n', { n: '▒▒' }), color: DIM }, { text: pickSay(lang, 'k', { k: '▒', bad: '' }), color: DIM })]
+  const k = picks.filter((p) => p.done).length
+  const lost = picks.filter((p) => p.missing).map((p) => p.id)
+  const bad = lost.length ? pickSay(lang, 'bad', { m: lost.length }) : ''
+  const rows = [row('task', lead, { text: pickSay(lang, 'n', { n: picks.length }) }, dim(pickSay(lang, 'k', { k, bad })))]
+  if (lost.length) rows.push(row('task', { text: cut(pickSay(lang, 'lost', { ids: lost.join(pickSay(lang, 'sep')) }), inner), color: GUARD }))
+  return rows
+}
+
 function tasksBlock(entry: Entry, plan: PlanInfo | null, agents: AgentNode[], inner: number, now: number, folded: boolean, lang?: Lang): Row[] {
   if (!plan || !plan.tasks.length) return []
   const stage = str(entry.stage)
@@ -798,7 +909,10 @@ export function statusRows(input: StatusInput): Row[] {
   // F12: the overview's spend row carries the main session's spend, and mockup-F12 shows each item once; at 41
   // columns the spend tail would also push the model and effort off the main row.
   const main = tab === 'overview' && input.main ? { ...input.main, spend: null } : input.main
-  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang), ...(folded.task || input.desktop ? [] : mainRow(main, inner, lang))]]
+  // F4: the task's picked TODO, drawn only where the caller read the bucket (StatusInput.picks).
+  const ids = input.picks === undefined ? [] : list(entry.todo)
+  const picksRow = tab === 'overview' ? picksLine(input.picks ?? null, ids, inner, lang) : []
+  const blocks: Row[][] = [[...taskBlock(entry, inner, folded, lang, picksRow), ...(folded.task || input.desktop ? [] : mainRow(main, inner, lang))]]
   // F12: an open gate, then the clash, then away, above the tab's list: what needs the user goes first.
   const gate = gateBlock(input.gateAt, inner, now, lang)
   if (gate.length) blocks.push(gate)
@@ -813,6 +927,8 @@ export function statusRows(input: StatusInput): Row[] {
   const many = !!input.groups && input.groups.length >= 2 && !!input.total
   const tasks = many ? groupsBlock(input.groups as PlanGroup[], input.total as GroupTotal, inner, now, !!folded.tasks, lang) : tasksBlock(entry, input.plan, input.agents ?? [], inner, now, !!folded.tasks, lang)
   if (tasks.length) blocks.push(tasks)
+  // F4: before a plan has tasks, the tasks block is the picks; the overview has them as its task block's row instead.
+  if (!tasks.length && ids.length && tab !== 'overview') blocks.push(picksBlock(input.picks ?? null, ids, input.pkey ?? '', inner, !!folded.picks, lang))
   const agents = agentsBlock(input.agents ?? [], inner, now, !!folded.agents, lang, input.tab === 'agents', input.collapsed ?? [], folded)
   if (agents.length) blocks.push(agents)
   const shells = shellsBlock(input.shells ?? [], inner, now, !!folded.shells, lang)
@@ -843,7 +959,9 @@ export function statusRows(input: StatusInput): Row[] {
     }
     // A tab with nothing of its own says what fills it, so a press on it shows it changed.
     if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(block[0].block))) {
-      blocks.push(wrap(say(lang, `view.${tab}` as Word), inner).map((t) => row('view', dim(t))))
+    // F4: the tasks tab with no picks and no plan says both fill it (mockup-F4.html, 0 條).
+    const words = tab === 'tasks' ? pickSay(lang, 'empty') : say(lang, `view.${tab}` as Word)
+    blocks.push(wrap(words, inner).map((t) => row('view', dim(t))))
     }
     // design §1: the question the tab answers is its first row.
     if (tab !== 'overview') blocks.unshift(wrap(say(lang, `ask.${tab}` as Word), inner).map((t) => row('ask', dim(t))))

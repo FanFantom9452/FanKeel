@@ -6,7 +6,7 @@
 // tsc under .claude-plugin/types/tsconfig.json reports TS5097 on each import below: that config lacks
 // allowImportingTsExtensions, and Node's type stripping needs the .ts extension to load these files. It is the
 // config's diagnostic, not this file's; every other diagnostic here is fixed (docs/90-agent/todo/pane-svg-1.md).
-import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES } from './pane-status.ts'
+import { TODO, GUARD, CONNECTED, FLAG, WHERE, INK, RAMP, stageColor, claimsOf, ago, DONE, OUT, TABS, RAILS, todoCount, TODO_STATES, pickSay } from './pane-status.ts'
 import type { Entry, Other, Row, Seg, StatusInput, Tab, Fold, TodoEntry } from './pane-status.ts'
 import { str, list, kilo, ctxPaint, ctxWindowPaint, fivePaint, weekPaint, deviation, elapsed, FIVE_HOURS, limitOf, signed, minutes, secondsLeft, DIM } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
@@ -273,7 +273,8 @@ function headOf(r: Row, first: boolean, lang?: Lang): Head | null {
   const rest = segs.slice(1).map((s) => s.text).join('').trim()
   if (s0.press === 'fold' && s0.fold) {
     const body = s0.text.slice(2)
-    const name = say(lang, `fold.${s0.fold}` as Word)
+    // F4's fold has its word in hooks/pane-status.ts (pickSay): say() has no `fold.picks` and throws on a missing key.
+    const name = s0.fold === 'picks' ? pickSay(lang, 'head') : say(lang, `fold.${s0.fold}` as Word)
     const label = body.startsWith(name) ? name : body
     const count = [body.slice(label.length).trim(), rest].filter(Boolean).join(' ')
     return { label, count, ink: WHERE, rail: first ? (RAILS[r.block] ?? WHERE) : null, folded: s0.text.startsWith('▸'), flag: false, fold: s0.fold }
