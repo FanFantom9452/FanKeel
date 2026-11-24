@@ -85,7 +85,7 @@ Targets, from the 11-18 decision's 30-second glance between tasks:
 | 2 read | from the chat link, the gate page shows the question and the report's first section 2 s after the click: 1 click |
 | 3 answer | 1 click on the gate float or 1 tap on the `/m` row; 3 clicks at most from any other page (the `## Roles` row) |
 
-Today the first screen waits on the whole 11,503,049 B pack of `## Scale`, so job 1 and job 2 miss their 2 s on this machine's data; a screen task over the design stage's threshold (200 rows or 500 KB) carries a `## Loading` section and a budget test.
+Today the first screen loads the whole 11,503,049 B pack of `## Scale`, far more than a 2 s first screen needs; the load times were not measured on this run, so whether job 1 and job 2 meet their 2 s is not known; a screen task over the design stage's threshold (200 rows or 500 KB) carries a `## Loading` section and a budget test.
 
 ## Screens
 
