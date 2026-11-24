@@ -757,7 +757,26 @@ function sweep(root, { now = Date.now(), dryRun = false, confirm: ask = true } =
     return { removed, kept, orphans, confirm, idle };
 }
 
-const AGENT_SWEPT = /^worktree-agent-|[\\/]agent-[^\\/]+$/;
+// design 2026-11-24-todo-patrol-5 §5 (land-19): land's 全部刪 sends each
+// confirm line's claude/* tree here, through the removeWorktree take() uses,
+// so a junction inside does not leave the directory on disk. Only a path
+// worktreesOf lists: it already drops the main tree and the one this runs in,
+// and removeWorktree deletes outright a directory git says is not a working tree.
+function removeTrees(root, paths) {
+    const known = new Map(worktreesOf(root).map((w) => [real(w.path), w]));
+    return paths.map((p) => {
+        const name = path.normalize(path.resolve(root, p));
+        const w = known.get(real(name));
+        if (!w) return 'refused ' + name + ' — not a linked worktree of this repository';
+        if (w.inUse) return 'refused ' + name + ' — in use by a live session';
+        const r = removeWorktree(root, w.path, { force: true });
+        if (r.refused) return 'refused ' + name + ' — ' + r.refused;
+        if (r.left) return 'left ' + name + ' — unregistered, but its directory is still on disk';
+        return 'removed ' + name;
+    });
+}
+
+const AGENT_SWEPT =/^worktree-agent-|[\\/]agent-[^\\/]+$/;
 
 function sweepLines(result, { dryRun = false } = {}) {
     const lines = [];
@@ -783,9 +802,11 @@ function worktreeLine(result, limit) {
 
 // A declared flag given no value comes back `true` rather than a string, so the
 // default is restored by type; `strict: false` keeps an unknown flag silent.
+// `--remove` repeats; a bare `--remove` is kept as `true` so main can refuse it.
 function parseArgs(argv) {
-    const { values } = parseArgv({ args: argv, strict: false, allowPositionals: true, options: { root: { type: 'string' }, sweep: { type: 'boolean' }, 'dry-run': { type: 'boolean' } } });
-    return { root: resolveRoot(typeof values.root === 'string' ? values.root : undefined), sweep: values.sweep === true, dryRun: values['dry-run'] === true };
+    const { values } = parseArgv({ args: argv, strict: false, allowPositionals: true, options: { root: { type: 'string' }, sweep: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, remove: { type: 'string', multiple: true } } });
+    const remove = [].concat(values.remove === undefined ? [] : values.remove);
+    return { root: resolveRoot(typeof values.root === 'string' ? values.root : undefined), sweep: values.sweep === true, dryRun: values['dry-run'] === true, remove };
 }
 
 function main(argv) {
@@ -795,6 +816,15 @@ function main(argv) {
 
 if (require.main === module) {
     const args = parseArgs(process.argv.slice(2));
+    if (args.remove.length) {
+        if (args.remove.some((p) => typeof p !== 'string' || !p)) {
+            process.stderr.write('residue.js: --remove needs a path\n');
+            process.exit(2);
+        }
+        const lines = removeTrees(args.root, args.remove);
+        process.stdout.write(lines.join('\n') + '\n');
+        process.exit(lines.some((l) => l.startsWith('refused ')) ? 1 : 0);
+    }
     if (args.sweep || args.dryRun) {
         const result = sweep(args.root, { dryRun: args.dryRun });
         process.stdout.write((sweepLines(result, { dryRun: args.dryRun }).join('\n') || 'nothing to sweep') + '\n');
@@ -806,4 +836,4 @@ if (require.main === module) {
     process.exit(defects(result) > 0 ? 1 : 0);
 }
 
-module.exports = { scan, report, defects, emptyDirs, sizeOf, parseArgs, sweep, sweepLines, worktreeLine };
+module.exports = { scan, report, defects, emptyDirs, sizeOf, parseArgs, sweep, sweepLines, worktreeLine, removeTrees };
