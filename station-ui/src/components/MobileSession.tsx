@@ -153,7 +153,9 @@ function GateOpt({ role, on, label, rec, description, disabled, onClick }: OptPr
   );
 }
 
-type AskProps = { questions: PQuestion[]; plain: string[]; report: string | null; disabled?: boolean; onSend(answers: Record<string, string>): void };
+/** mockup F1 的三格：sheet 開著時 gate 已經答完了（empty）、題目還沒到（loading）、這台讀不到（error）。 */
+type AskState = 'empty' | 'loading' | 'error';
+type AskProps = { questions: PQuestion[]; plain: string[]; report: string | null; state?: AskState; disabled?: boolean; onSend(answers: Record<string, string>): void; onClose?(): void; onRetry?(): void };
 /** sheet 裡的題目（design §11，mockup F1）：一次一題，‹ ›、左右滑或題號 chips 換題；選了 ADVANCE_MS 後跳下一題；
  *  報告收成「為什麼這樣建議」一列、在自己的捲動區；底部釘著「已選 n / m 題」與送出，沒答完也能送，沒選的照建議（answersOf）。 */
 function GateAsk(p: AskProps) {
@@ -201,6 +203,28 @@ function GateAsk(p: AskProps) {
     timer.current = window.setTimeout(() => { if (at.current === qi) go(qi + 1); }, ADVANCE_MS);
   };
   const type = (qi: number, t: string) => setOther((all) => all.map((x, i) => (i === qi ? t : x)));
+  if (p.state === 'empty') return (
+    <div data-block="m-ask" data-state="empty" className="flex flex-col gap-2 px-4 py-4">
+      <p className="font-medium">這道 gate 已經答完了</p>
+      <p className="text-sm text-muted-foreground">電腦上已經回答過，session 已往下走；下一個提問會出現在「等你」。</p>
+      <div><Button type="button" variant="outline" className="m-btn" data-action="close-gate" onClick={p.onClose}>回到對話</Button></div>
+    </div>
+  );
+  if (p.state === 'loading') return (
+    <div data-block="m-ask" data-state="loading" aria-busy="true" className="flex flex-col gap-2 px-4 py-4">
+      <span className="sr-only">正在讀這道 gate 的題目</span>
+      <span aria-hidden="true" data-skel="meta" className="h-3 w-24 animate-pulse rounded bg-muted" />
+      <span aria-hidden="true" data-skel="title" className="h-5 w-3/4 animate-pulse rounded bg-muted" />
+      {[0, 1, 2].map((k) => <span key={k} aria-hidden="true" data-skel="opt" className="h-16 animate-pulse rounded-lg bg-muted" />)}
+    </div>
+  );
+  if (p.state === 'error') return (
+    <div data-block="m-ask" data-state="error" role="alert" className="flex flex-col gap-2 px-4 py-4">
+      <p className="m-field-err">讀不到這道 gate 的題目</p>
+      <p className="text-sm text-muted-foreground">電腦沒有回應。電腦醒來後這裡會自己重讀，也可以現在重試；你在這裡選過的答案會留著。</p>
+      <div><Button type="button" variant="outline" className="m-btn" data-action="retry" onClick={p.onRetry}>重新讀取題目</Button></div>
+    </div>
+  );
   const q = qs[cur];
   if (!q) return null;
   const stem = splitAsk(stemOf(q.question)), multi = Boolean(q.multiSelect), role = multi ? 'checkbox' : 'radio';
@@ -262,17 +286,18 @@ function GateAsk(p: AskProps) {
     </div>
   );
 }
-/** 回答的 sheet（prototype m-gate-sheet）：GateAsk 一次畫一題、底部釘著已選幾題與送出；送出就收起，扣著的答案在 GatePeek 倒數。 */
-function GateSheet({ id, task, gate, local, off, onSend, onClose }: { id: string; task: string; gate: NonNullable<PhoneView['gate']>; local: boolean; off: boolean; onSend(answers: Record<string, string>): void; onClose(): void }) {
-  const n = gate.questions.length;
+/** 回答的 sheet（prototype m-gate-sheet）：GateAsk 一次畫一題、底部釘著已選幾題與送出；送出就收起，扣著的答案在 GatePeek 倒數。
+ *  state 有值時（mockup F1 的三格）gate 可能已經不在，所以 gate 可以是 null；GateAsk 留在同一個位置，選過的答案不丟。 */
+function GateSheet({ id, task, gate, state, local, off, onSend, onClose, onRetry }: { id: string; task: string; gate: PhoneView['gate']; state?: AskState; local: boolean; off: boolean; onSend(answers: Record<string, string>): void; onClose(): void; onRetry(): void }) {
+  const n = gate?.questions.length ?? 0;
   return (
     <Sheet block="m-gate-sheet" title={'回答「' + task + '」' + (n > 1 ? '的 ' + n + ' 題' : '')} hint="選好就送出；送出後 5 秒內可以在回覆框上方復原" onClose={onClose}>
       {/* /f/ is a redirect into this station's desktop shell (scripts/station.js /f/<id>/<tab>): another computer's report is read on that computer. */}
-      {local && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
+      {local && !state && <a className="sd-link inline-flex min-h-11 items-center" href={'/f/' + encodeURIComponent(id) + '/gate'}>看完整報告</a>}
       <Button type="button" variant="outline" className="m-btn self-end" data-action="close-gate" onClick={onClose}>稍後再答</Button>
       {off && <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>}
       <div className="flex min-h-0 flex-1 flex-col">
-        <GateAsk questions={gate.questions} plain={gate.plain ?? []} report={gate.report ?? null} disabled={off} onSend={onSend} />
+        <GateAsk questions={gate?.questions ?? []} plain={gate?.plain ?? []} report={gate?.report ?? null} state={state} disabled={off} onSend={onSend} onClose={onClose} onRetry={onRetry} />
       </div>
     </Sheet>
   );
@@ -426,14 +451,18 @@ function SessionPage({ id, machine, back }: Props) {
   // waiting 只看 gate 本身（還在、沒扣著答案、沒過時）：usePhone 一次 502 之後還會再讀，sheet 收起來會把 MobileAsk 選到一半的答案丟掉。
   const waiting = Boolean(v?.gate?.questions.length) && !held && leftSecs(v?.gate?.until ?? 0, there) > 0;
   const canAsk = waiting && !off;
+  // mockup F1's three cards, while the sheet is up: this station not answering (another computer's stays H's 開機後才能答),
+  // the gate gone (answered elsewhere), or its questions not here yet. A held answer has already folded the sheet.
+  const askState = phone.status === 'fail' && !machine ? 'error' : !v ? 'loading' : !v.gate ? 'empty' : !v.gate.questions.length ? 'loading' : undefined;
+  const sheetState = held ? undefined : askState === 'error' ? 'error' : waiting ? undefined : askState;
   // 每個新 gate 自己升起一次（design F1：點列進來時 sheet 已升起）；稍後再答之後留在回覆框上方的 gate 列。gate 不在等了才收起。
   const rose = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!waiting) { if (layers.layer === 'gate') layers.close(); return; }
+    if (!waiting) { if (layers.layer === 'gate' && !sheetState) layers.close(); return; }
     if (!canAsk || rose.current === since) return;
     rose.current = since;
     layers.open('gate');
-  }, [since, waiting, canAsk]);
+  }, [since, waiting, canAsk, sheetState]);
   // The view on screen when the stop went through: only a later one that reads idle confirms it.
   const [stopping, setStopping] = useState<{ from: PhoneView | null } | null>(null);
   const log = useRef<HTMLOListElement>(null);
@@ -657,7 +686,7 @@ function SessionPage({ id, machine, back }: Props) {
           <Button type="button" variant="outline" className="m-btn justify-start" data-action="copy-id" onClick={() => void copyId()}><Copy aria-hidden="true" />複製 session id</Button>
         </Sheet>
       )}
-      {layers.layer === 'gate' && waiting && v?.gate && <GateSheet id={id} task={task} gate={v.gate} local={!machine} off={off} onClose={layers.close} onSend={(a) => { layers.close(); void answer(a, shortOfAnswers(v.gate!.questions, a)); }} />}
+      {layers.layer === 'gate' && (waiting || sheetState) && <GateSheet id={id} task={task} gate={v?.gate ?? null} state={sheetState} local={!machine} off={off} onClose={layers.close} onRetry={phone.retry} onSend={(a) => { layers.close(); void answer(a, shortOfAnswers(v!.gate!.questions, a)); }} />}
     </div>
   );
 }

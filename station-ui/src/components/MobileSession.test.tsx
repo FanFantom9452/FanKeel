@@ -747,3 +747,56 @@ describe('MobileSession gate sheet, one question at a time (design §11, mockup 
     expect(answers(hits)).toEqual([{ 'Q1？': 'o1', 'Q2？': 'r2 (Recommended)', 'Q3？': 'r3 (Recommended)', 'Q4？': 'r4 (Recommended)' }]);
   });
 });
+
+describe('MobileSession gate sheet, its other three states (mockup F1: 沒有題目、讀取中、讀不到)', () => {
+  it('a gate answered elsewhere while the sheet is up says 這道 gate 已經答完了, and 回到對話 folds the sheet', async () => {
+    vi.useFakeTimers();
+    let cur = view({ gate: GATE });
+    stub({ '/station/phone.json': () => json(cur)() });
+    mount();
+    await tick();
+    expect(sheet()!.querySelector('[role="radio"]')).not.toBeNull();
+    cur = view();
+    await tick(2000);
+    const ask = sheet()!.querySelector('[data-block="m-ask"]') as HTMLElement;
+    expect([ask.getAttribute('data-state'), ask.textContent!.includes('這道 gate 已經答完了'), ask.querySelector('[role="radio"]')]).toEqual(['empty', true, null]);
+    fireEvent.click(within(ask).getByRole('button', { name: '回到對話' }));
+    await tick();
+    expect(sheet()).toBeNull();
+  });
+
+  it('a gate whose questions have not come yet draws the skeleton, busy, then the questions once they come', async () => {
+    vi.useFakeTimers();
+    let cur = view({ gate: GATE });
+    stub({ '/station/phone.json': () => json(cur)() });
+    mount();
+    await tick();
+    cur = view({ gate: { ...GATE, questions: [] } });
+    await tick(2000);
+    const ask = sheet()!.querySelector('[data-block="m-ask"]')!;
+    expect([ask.getAttribute('data-state'), ask.getAttribute('aria-busy'), ask.querySelectorAll('[data-skel="opt"]').length]).toEqual(['loading', 'true', 3]);
+    expect(ask.textContent).toContain('正在讀這道 gate 的題目');
+    cur = view({ gate: GATE });
+    await tick(2000);
+    expect(within(sheet() as HTMLElement).getByRole('radio', GO)).toBeTruthy();
+  });
+
+  it('this station not answering while the sheet is up says 讀不到這道 gate 的題目; 重新讀取題目 reads at once, and the pick is still there after', async () => {
+    vi.useFakeTimers();
+    let up = true;
+    const hits = stub({ '/station/phone.json': () => (up ? json(view({ gate: GATE4 }))() : new Response('down', { status: 500 })) });
+    mount();
+    await tick();
+    fireEvent.click(screen.getByRole('radio', { name: /^o1/ }));
+    up = false;
+    await tick(2000);
+    const ask = sheet()!.querySelector('[data-block="m-ask"]') as HTMLElement;
+    expect([ask.getAttribute('data-state'), ask.getAttribute('role'), ask.textContent!.includes('讀不到這道 gate 的題目')]).toEqual(['error', 'alert', true]);
+    const before = phoneHits(hits);
+    up = true;
+    fireEvent.click(within(ask).getByRole('button', { name: '重新讀取題目' }));
+    await tick(10);
+    expect(phoneHits(hits)).toBe(before + 1);
+    expect(sheet()!.querySelector('[data-block="m-ask-foot"]')!.textContent).toContain('已選 1 / 4 題');
+  });
+});
