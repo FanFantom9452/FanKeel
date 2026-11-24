@@ -86,7 +86,7 @@ function insideRoot(root, file) {
 }
 
 const USAGE = [
-    'usage: todo.js list | new --label --title --description --state --body [--link --group --timing --stamp --id --from <judgement>...]',
+    'usage: todo.js list | new --label --title --description --state --body [--root <absolute dir>] [--link --group --timing --stamp --id --from <judgement>...]',
     '       | done <id> --sha <sha> [--session <id>] [--disposition done] [--record <text> --commits <sha,sha>] | migrate    [--root <dir>]',
     '       | amend <id> [--timing <cond>] [--group <title>] [--stamp YYYY-MM-DD] [--append <text>]',
 ].join('\n');

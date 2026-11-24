@@ -74,3 +74,14 @@ test('new refuses an entry whose file lands outside --root, and leaves no file i
   assert.match(out.text, /^fankeel todo: not filed — docs\/todo\/tw-2\.md landed at .+, outside --root /);
   assert.deepEqual(files(mainDir), before, 'the main checkout gained nothing');
 });
+
+test('fankeel-todo-writer takes the brief\'s absolute root and reports the path todo.js printed', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'agents', 'fankeel-todo-writer.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const phrase of [
+    '`<root>` is the absolute path the brief names',
+    'never a relative one',
+    'from the `fankeel todo: <file>` line it printed',
+    'never a path you put together yourself',
+    'A root in the brief that is not absolute.',
+  ]) assert.ok(text.includes(phrase), phrase);
+});
