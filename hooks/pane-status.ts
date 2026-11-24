@@ -959,9 +959,9 @@ export function statusRows(input: StatusInput): Row[] {
     }
     // A tab with nothing of its own says what fills it, so a press on it shows it changed.
     if (tab !== 'overview' && !blocks.some((block) => OWN[tab].includes(block[0].block))) {
-    // F4: the tasks tab with no picks and no plan says both fill it (mockup-F4.html, 0 條).
-    const words = tab === 'tasks' ? pickSay(lang, 'empty') : say(lang, `view.${tab}` as Word)
-    blocks.push(wrap(words, inner).map((t) => row('view', dim(t))))
+      // F4: the tasks tab with no picks and no plan says both fill it (mockup-F4.html, 0 條).
+      const words = tab === 'tasks' ? pickSay(lang, 'empty') : say(lang, `view.${tab}` as Word)
+      blocks.push(wrap(words, inner).map((t) => row('view', dim(t))))
     }
     // design §1: the question the tab answers is its first row.
     if (tab !== 'overview') blocks.unshift(wrap(say(lang, `ask.${tab}` as Word), inner).map((t) => row('ask', dim(t))))

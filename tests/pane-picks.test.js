@@ -101,6 +101,31 @@ test('picks not read yet draw a grey bar a pick; folded, the head alone; none an
     assert.ok(!status(m, { tab: 'overview', picks: [], entry: { ...entry, todo: [] } }).some((r) => line(r).includes('本輪 TODO')));
 });
 
+test('a closed pick title is grey, an open one keeps the default ink', async () => {
+    const m = await hook('pane-status.ts');
+    const rows = block(status(m, { tab: 'tasks' }), 'tasks');
+    assert.equal(rows[1].segs[4].text, '對象1｜狀態');
+    assert.equal(rows[1].segs[4].color, m.WHERE);
+    assert.equal(rows[2].segs[4].color, undefined);
+});
+
+test('an input with no picks read draws no picks rows even where the entry has todo ids', async () => {
+    const m = await hook('pane-status.ts');
+    assert.equal(block(status(m, { tab: 'tasks', picks: undefined }), 'tasks').length, 0);
+    const ov = block(status(m, { tab: 'overview', picks: undefined }), 'task').map(line);
+    assert.ok(!ov.some((t) => t.includes('本輪 TODO')), ov.join(' | '));
+});
+
+test('lang en draws the picks in English; both draws them in Chinese', async () => {
+    const m = await hook('pane-status.ts');
+    const en = block(status(m, { tab: 'tasks', lang: 'en' }), 'tasks');
+    assert.equal(line(en[0]), "▌▾ this round's TODO 1/15");
+    const ov = block(status(m, { tab: 'overview', lang: 'en' }), 'task').map(line);
+    assert.ok(ov.includes(" this round's TODO 15 (1 done)"), ov.join(' | '));
+    const both = block(status(m, { tab: 'tasks', lang: 'both' }), 'tasks');
+    assert.equal(line(both[0]), '▌▾ 本輪 TODO 1/15');
+});
+
 test('a long title wraps whole, every row fits 41 cells and the id is never split', async () => {
     const m = await hook('pane-status.ts');
     const long = [{ id: 'station-ui-23', title: '手機 /m｜gate 面板太高，選項卡片要捲很久才看得到送出鈕，答完一題也不會自動捲到下一題', done: false, missing: false }];
