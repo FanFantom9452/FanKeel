@@ -4,7 +4,7 @@
 
 ## 要求
 
-worktree.js gc：條件式判斷可刪的 worktree、junction 安全刪除、land 自動跑、orient 顯示可清數、建立方收尾
+整理堆積的 worktree，並訂規則讓 fankeel 自己管好 worktree，不再靠手清。
 
 ## 決定
 
@@ -26,23 +26,25 @@ worktree.js gc：條件式判斷可刪的 worktree、junction 安全刪除、lan
 | build | 2026-11-24 | 29m | — | [build-2.md](build-2.md) |
 | verify | 2026-11-24 | 9m | — | [verify-2.md](verify-2.md) |
 | audit | 2026-11-24 | 8m | — | [audit.md](audit.md) |
-| land | 2026-11-24 | 13m | — | [land.md](land.md) |
+| land | 2026-11-24 | 13m | 83k tok | [land.md](land.md) |
 
 收尾距離：領先 0、落後 0、沒推 3042
 
 ## 攔截
 
-- 共 60 次
-- budget other：20 次
-- guard delete：10 次
+- 共 66 次
+- budget other：21 次
+- guard delete：11 次
+- guard other：10 次
 - guard read-only-agent：9 次
-- guard other：8 次
 - gate preanswer：5 次
 - gate plain-shape：2 次
 - guard merge：2 次
 - wake-gate other：2 次
 - gate gate19-format：1 次
+- stop idle-stage：1 次
 - stop judgement-reply：1 次
+- wrap-up away-wrap-up：1 次
 
 ## Commit
 
