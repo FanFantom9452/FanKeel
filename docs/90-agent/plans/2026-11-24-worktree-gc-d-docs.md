@@ -197,7 +197,7 @@ status: design-intent
 | 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合；沒登記的只在 `.git` 檔指回這個 repo 時刪，別的 checkout 的不碰 | Task 2（說明，含沒登記暫存目錄的限縮；實作在 A 組） |
 | 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。 | Task 2（說明；實作在 A 組） |
 | `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西 | Task 2（說明）、Task 1（land 讀它 `confirm` 行的分支與路徑）；實作在 A 組 |
-| `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。 | Task 2（說明；實作在 C 組） |
+| `orient.js` 在有閒置或可清的 worktree 時印一行（只有活著的 session 的 worktree 時不印）：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。 | Task 2（說明；實作在 C 組） |
 | **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | Task 2（scanners.md 一句；profile.md 的說明在 C 組） |
 | 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加；land 報告列出每個 kept 與原因，land gate 缺這一行就退回 | Task 2（scanners.md 寫 `  kept <name> — <why>` 與 gate 的 `past worktree.limit <n>`，並連到 profile.md）、Task 1（Output 段的 `worktrees:` 行）；鍵、profile.md 與 gate 在 C 組 |
 | sweep 自己永遠不刪 `claude/*` 分支與非 agent 的 `.claude/worktrees/<name>` | Task 2（說明）、Task 1 |

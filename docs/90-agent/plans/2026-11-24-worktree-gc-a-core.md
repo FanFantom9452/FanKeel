@@ -795,7 +795,7 @@ git commit -m "feat: residue sweep reports idle trees and claude/* to confirm; w
 | 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept | Task 2（「a commit landed under a new author date」測試） |
 | 有未提交檔的 worktree 照舊 kept，不猜它的 diff 是否已進 main。 | Task 2（`sweepable()` 在 `take()` 之前；`tests/residue-sweep.test.js:33` 照舊） |
 | `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西 | Task 3 |
-| `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)` | 字串由 Task 3 的 `worktreeLine` 產生；orient 呼叫是 group C |
+| `orient.js` 在有閒置或可清的 worktree 時印一行（只有活著的 session 的 worktree 時不印）：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)` | 字串由 Task 3 的 `worktreeLine` 產生；orient 呼叫是 group C |
 | **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | Task 3 |
 | 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>` | 結尾字串由 Task 3 的 `worktreeLine` 產生；鍵、land 報告與 gate 是 group C |
 | sweep 是唯一刪「沒正常結束」的 worktree 的程式。建立方抓不到自己被殺（`drive.js`、`suite.js`、`tests/ab-build-verify.test.js` 都已有 finally，沒有 signal handler），只有事後掃得到。 | group C（§5，start 前 sweep）；sweep 本身是 Task 2 |

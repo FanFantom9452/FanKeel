@@ -740,7 +740,7 @@ node --test tests/worktree-limit.test.js tests/task-land-stay.test.js
 | 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept；它們靠第 4 節的提醒交到人手上，不猜。 | group A；提醒是 Task 3 |
 | 有未提交檔的 worktree 照舊 kept，不猜它的 diff 是否已進 main。 | group A |
 | `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西，背後是 `sweep(root, { dryRun: true })`。 | group A |
-| `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。 | Task 3 |
+| `orient.js` 在有閒置或可清的 worktree 時印一行（只有活著的 session 的 worktree 時不印）：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。 | Task 3 |
 | **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。 | group A（`sweep` 的 `idle`）；Task 3 只拿它比 `worktree.limit` |
 | 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>`，land 報告也印同一行並列出每個 kept 與原因 | Task 1（鍵、`docs/01-guide/profile.md` 的表與說明、`docs/90-agent/reference/profile-keys.md` 的列）、Task 3（orient 行、land 行與 kept、gate 退回）；不擋建立：三個 task 都不碰任何建立路徑 |
 | sweep 是唯一刪「沒正常結束」的 worktree 的程式。建立方抓不到自己被殺（`drive.js`、`suite.js`、`tests/ab-build-verify.test.js` 都已有 finally，沒有 signal handler），只有事後掃得到。 | group A；Task 2 讓 start 也觸發它 |
