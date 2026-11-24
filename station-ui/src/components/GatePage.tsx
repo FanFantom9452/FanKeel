@@ -8,12 +8,14 @@ import { ArrowLeft, CirclePause, Mic } from 'lucide-react';
 import { Board } from '@/components/Board';
 import type { BoardChange } from '@/components/Board';
 import { HeldToast, heldKey, holdGate, releaseGate } from '@/components/GateDrawer';
+import { TodoPanel } from '@/components/TodoPanel';
+import type { TodoEntry } from '@/components/TodoPanel';
 import { Button } from '@/components/ui/button';
 import { HOLD_MS, optionsOf, sendHeld } from '@/lib/answer.js';
 import { gateOf, isWaiting } from '@/lib/model.js';
 import type { Question, Session } from '@/lib/model.js';
 import { hrefOf } from '@/lib/route';
-import type { PageProps } from '@/lib/route';
+import type { PageProps, StationData } from '@/lib/route';
 import { registerWorkTab } from '@/lib/worktabs';
 import './GatePage.css';
 
@@ -322,6 +324,57 @@ export function GateTodos({ list, onOpen }: { list: GateTodoList; onOpen(i: numb
   );
 }
 
+/** 清單的先後：這輪要帶的，接著各分組；上一條／下一條照這個走。 */
+export const flatTodos = (l: GateTodoList): GateTodo[] => [...l.now, ...l.groups.flatMap((g) => g.rows)];
+
+type TodoFolder = { pkey: string; folder: string | null; open?: TodoEntry[] };
+
+/** station-data 的 projects[].todos（lib/station.js todoOf，Work.tsx todosOf 讀的同一份）裡這個 id 的那一條與它的資料夾；只看這個 session 的專案。 */
+export function todoHitOf(data: StationData | null | undefined, pkey: string | undefined, id: string | null): { entry: TodoEntry; folder: string | null } | null {
+  if (!id) return null;
+  const raw = (data as { projects?: unknown } | null | undefined)?.projects;
+  for (const p of Array.isArray(raw) ? (raw as { todos?: TodoFolder[] }[]) : []) {
+    for (const t of p.todos ?? []) {
+      if (!t || (pkey && t.pkey !== pkey)) continue;
+      const entry = (t.open ?? []).find((x) => x.id === id);
+      if (entry) return { entry, folder: t.folder ?? null };
+    }
+  }
+  return null;
+}
+
+/** 清單與面板輪流佔同一格（mockup-F2.html：點一條之後中間換成 TodoPanel）：「關閉面板」不換網址，回到清單並把焦點放回那一列。 */
+function GateTodoArea({ list, data, pkey, closeHref }: { list: GateTodoList; data: StationData | null | undefined; pkey?: string; closeHref: string }) {
+  const flat = flatTodos(list);
+  const [open, setOpen] = useState<number | null>(null);
+  const back = useRef<number | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open !== null || back.current === null) return;
+    area.current?.querySelector<HTMLElement>('[data-action="todo-open"][data-index="' + back.current + '"]')?.focus();
+    back.current = null;
+  }, [open]);
+  const row = open === null ? null : flat[open] ?? null;
+  const hit = row ? todoHitOf(data, pkey, row.id) : null;
+  return (
+    <div ref={area} className="flex min-w-0 flex-col"
+      onClickCapture={(e) => {
+        // TodoPanel 的「關閉面板」與空狀態的「回 TODO 清單」都是 close-todo 的連結；在這裡收起面板，href 只留給另開分頁。
+        if (!(e.target as HTMLElement).closest('[data-action="close-todo"]')) return;
+        e.preventDefault();
+        back.current = open;
+        setOpen(null);
+      }}>
+      {row && open !== null ? (
+        <TodoPanel id={row.id ?? row.title} entry={hit?.entry ?? null} folder={hit?.folder ?? null} closeHref={closeHref}
+          index={open + 1} count={flat.length} onStep={(d) => setOpen((i) => (i === null ? i : Math.min(flat.length - 1, Math.max(0, i + d))))} />
+      ) : (
+        <GateTodos list={list} onOpen={setOpen} />
+      )}
+    </div>
+  );
+}
+
 type Rec = {
   lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -374,7 +427,7 @@ export function GateTab({ s, p, head = false }: { s: Session; p: PageProps; head
   // hook 收下答案後 gateAt 會清掉；key 留在最後一個 gateAt 上，扣住中的送出與復原後的回答卡才不會被換掉重來。
   const last = useRef({ id: '', at: '' });
   if (g.gateAt) last.current = { id: g.id, at: String(g.gateAt) };
-  return <GateScreen key={g.id + '@' + (last.current.id === g.id ? last.current.at : '')} s={g} now={p.now} nonce={p.data?.nonce} reload={p.reload} go={p.go} head={head} />;
+  return <GateScreen key={g.id + '@' + (last.current.id === g.id ? last.current.at : '')} s={g} data={p.data} now={p.now} nonce={p.data?.nonce} reload={p.reload} go={p.go} head={head} />;
 }
 
 export function GatePage(p: PageProps) {
@@ -408,7 +461,7 @@ export function GatePage(p: PageProps) {
   );
 }
 
-function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: number; nonce?: string; reload(): void; go(hash: string): void; head: boolean }) {
+function GateScreen({ s, data, now, nonce, reload, go, head }: { s: GateSession; data?: StationData | null; now: number; nonce?: string; reload(): void; go(hash: string): void; head: boolean }) {
   const gate = gateOf([s], s.id, now);
   const qs = gate ? gate.questions : [];
   const waiting = isWaiting(s);
@@ -553,7 +606,7 @@ function GateScreen({ s, now, nonce, reload, go, head }: { s: GateSession; now: 
       <div className="gp-grid">
         <div className="gp-work">
           {head && <GateHead s={s} waiting={waiting} />}
-          {todos && <GateTodos list={todos} onOpen={() => undefined} />}
+          {todos && <GateTodoArea list={todos} data={data} pkey={(s as { pkey?: string }).pkey} closeHref={head ? hrefOf('gate', s.id) : hrefOf('work', s.id, 'gate')} />}
           {board ? (
             <Board src={'/station/board/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(board) + '.json'} readOnly={readOnly} onChange={setChanges} />
           ) : (

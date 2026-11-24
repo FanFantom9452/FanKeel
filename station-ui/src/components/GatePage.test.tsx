@@ -542,3 +542,61 @@ describe('GatePage 盤點的 TODO 清單（spec §12，F2）', () => {
     expect(todosBlock()).toBeNull();
   });
 });
+
+// station-data 的 projects[].todos（lib/station.js todoOf）：now-1、now-2 在這個專案，now-3 只在別的專案。
+const PROJECTS = [{ todos: [
+  { pkey: 'r/fankeel', folder: 'docs/90-agent/todo', open: [
+    { id: 'now-1', title: '條目 now-1｜標題', state: 'ready', description: '只有 md', body: '來源：測試\n完成條件：點開看得到' },
+    { id: 'now-2', title: '條目 now-2｜標題', state: 'ready', body: '來源：第二條' },
+  ] },
+  { pkey: 'r/Trovara', folder: 'x/todo', open: [{ id: 'now-3', title: '別專案的同名條目', state: 'ready' }] },
+] }];
+const SURVEY_SESSION = { ...SESSION, stage: 'survey', pkey: 'r/fankeel' } as Session;
+const surveyPage = () => render(<GatePage data={{ sessions: [SURVEY_SESSION], nonce: 'n1', projects: PROJECTS }} load={LOAD} now={NOW}
+  route={parseRoute('#/s/' + ID + '/gate')} go={() => {}} reload={() => {}} openGate={() => {}} />);
+const todoPanel = () => document.querySelector('[data-block="todo-panel"]') as HTMLElement | null;
+const panelTitle = () => todoPanel()!.querySelector('h2')!.textContent;
+
+describe('GatePage 盤點清單的 TODO 面板（spec §12，F2）', () => {
+  it('a row opens todo-panel in place of the list, steps in list order, and 關閉面板 brings the list back focused on that row', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    surveyPage();
+    await flush();
+    fireEvent.click(todoRows()[0]);
+    expect(todosBlock()).toBeNull();
+    expect(panelTitle()).toBe('條目 now-1｜標題');
+    expect(todoPanel()!.textContent).toContain('第 1 / 56 條');
+    expect((todoPanel()!.querySelector('[data-action="todo-prev"]') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(todoPanel()!.querySelector('[data-action="todo-next"]')!);
+    expect(panelTitle()).toBe('條目 now-2｜標題');
+    fireEvent.click(todoPanel()!.querySelector('[data-action="todo-prev"]')!);
+    expect(panelTitle()).toBe('條目 now-1｜標題');
+    expect(sendBtn()).not.toBeNull();
+    const close = todoPanel()!.querySelector('[data-action="close-todo"]')!;
+    expect(close.getAttribute('href')).toBe(hrefOf('gate', ID));
+    fireEvent.click(close);
+    expect(todoPanel()).toBeNull();
+    expect(todoRows()).toHaveLength(56);
+    expect(document.activeElement).toBe(todoRows()[0]);
+  });
+  it('a row the station has no entry for in this project opens the empty panel naming its id, and closes back', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    surveyPage();
+    await flush();
+    fireEvent.click(todoRows()[2]);
+    expect(todoPanel()!.getAttribute('data-state')).toBe('empty');
+    expect(todoPanel()!.textContent).toContain('now-3');
+    fireEvent.click(todoPanel()!.querySelector('[data-action="close-todo"]')!);
+    expect(todoPanel()).toBeNull();
+    expect(document.activeElement).toBe(todoRows()[2]);
+  });
+  it('inside 工作 › Gate the panel closes to the Gate tab', async () => {
+    other = { status: 200, text: DETAIL(SURVEY) };
+    const tab = reg.find((t) => t.key === 'gate')!;
+    render(tab.render(SURVEY_SESSION, { data: { sessions: [SURVEY_SESSION], nonce: 'n1', projects: PROJECTS }, load: LOAD, now: NOW, route: ROUTE, go: () => {}, reload: () => {}, openGate: () => {} }) as ReactElement);
+    await flush();
+    fireEvent.click(todoRows()[1]);
+    expect(panelTitle()).toBe('條目 now-2｜標題');
+    expect(todoPanel()!.querySelector('[data-action="close-todo"]')!.getAttribute('href')).toBe(hrefOf('work', ID, 'gate'));
+  });
+});
