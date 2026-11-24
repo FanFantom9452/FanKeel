@@ -197,6 +197,18 @@ test('idle counts registered trees no live entry points at, quiet two hours @slo
     assert.equal(inTemp(w.tmpBase, () => sweep(w.r.root, { now: later() })).idle, 0, 'what was idle was taken');
 });
 
+test('idle does not count an fk tree whose live session entry names no worktree @slow', () => {
+    const r = repo();
+    const where = path.join(r.root, '.fankeel', 'worktrees', 'cccccccc');
+    r.git('worktree', 'add', '-q', '-b', 'fk/cccccccc', where);
+    const sessions = path.join(r.root, '.fankeel', 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.writeFileSync(path.join(sessions, 'cccccccc-0000-4000-8000-000000000001.json'), JSON.stringify({ task: 't', stage: 'build', active: true }) + '\n');
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later(), dryRun: true }));
+    assert.equal(result.idle, 0, 'the branch id8 ties the tree to a live session');
+    assert.deepEqual(result.removed, []);
+});
+
 test('worktreeLine prints idle and clearable, and the limit only past it', () => {
     const r = (idle, removed, orphans) => ({ removed, kept: [{ name: 'fk/bbbbbbbb', why: 'session bbbbbbbb 還在' }], orphans, confirm: [], idle });
     assert.equal(worktreeLine(r(0, [], []), 10), null);
