@@ -149,3 +149,95 @@ test('on a Client the picks head is its own fold drawing, fold-picks, and the pi
     const listed = parts.filter((p) => 'rows' in p).flatMap((p) => p.rows).map(line);
     assert.ok(listed.includes('  ○ 對象15｜狀態 (pick-15)'), listed.join(' | '));
 });
+
+// The mod under node, as tests/pane.test.js drives it (its fake, wired and todoFiles, cut to what this needs).
+const SID = 'abcdef12-0000-4000-8000-000000000001';
+const ROOT = 'F:/proj';
+const STATION = 'http://127.0.0.1:28888/';
+function fake(files) {
+    const log = { opened: [], closed: [], toasts: [], invalidated: 0, commands: [], ticks: [], ids: 0, lists: [], reads: [], logs: [], tokens: 312400, now: Date.parse('2026-10-12T00:00:00.000Z') };
+    const store = Object.assign({}, files);
+    const mtimes = {};
+    const stat = (p) => ({ kind: 'file', size: String(store[p]).length, mtimeMs: p in mtimes ? mtimes[p] : 1, isLink: false });
+    const $ = {
+        plugin: { root: 'F:/plugin', name: 'fankeel' },
+        session: {
+            id: async () => { log.ids += 1; return SID; },
+            root: async () => ROOT + '/sub',
+            usage: async () => ({ startedAt: 0, context: { tokens: log.tokens, window: 1000000, percent: 31 }, rateLimits: [] }),
+            surfaces: async () => ['terminal'],
+            surface: async () => 'terminal',
+            model: async () => log.model,
+        },
+        env: { get: async (name) => ({ OS: 'Windows_NT' })[name] },
+        fs: {
+            exists: async (p) => Object.keys(store).some((k) => k === p || k.startsWith(p + '/')),
+            read: async (p) => { log.reads.push(p); return store[p]; },
+            write: async (p, text) => { store[p] = text; },
+            stat: async (p) => {
+                if (!(p in store)) throw new Error('ENOENT ' + p);
+                return stat(p);
+            },
+            list: async (dir) => {
+                log.lists.push(dir);
+                const below = Object.keys(store).filter((p) => p.startsWith(dir + '/')).map((p) => p.slice(dir.length + 1));
+                const dirs = [...new Set(below.filter((n) => n.includes('/')).map((n) => n.split('/')[0]))]
+                    .map((name) => ({ name, kind: 'dir', size: 0, mtimeMs: 1, isLink: false }));
+                return [...below.filter((n) => !n.includes('/')).map((n) => Object.assign({ name: n }, stat(dir + '/' + n))), ...dirs];
+            },
+        },
+        clock: { now: async () => log.now, every: (ms, fn) => { log.ticks.push({ ms, fn }); return { cancel() {} }; } },
+        command: { register: async (c) => { log.commands.push(c); return { command: c.name }; } },
+        ui: {
+            open: async (p) => { log.opened.push(p); return { isPlaced: true }; },
+            close: async (p) => { log.closed.push(p); },
+            panes: async () => (log.opened.length > log.closed.length ? [{ id: 'fankeel', isPlaced: true }] : []),
+            toast: (t) => { log.toasts.push(t); },
+            invalidate: () => { log.invalidated += 1; },
+            log: (msg) => { log.logs.push(msg); },
+            resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button' }),
+        },
+    };
+    return { $, log, store, mtimes };
+}
+async function wired() {
+    const { register } = await hook('mod.ts');
+    const hooks = {};
+    register((event, a, b) => { hooks[event] = typeof a === 'function' ? a : b; });
+    return hooks;
+}
+const texts = (node) => (node.tag === 'Text' ? [String(node.children.join(''))] : node.tag === 'Button' ? [String(node.props.label)] : node.children.flatMap(texts));
+const buttons = (node) => (node.tag === 'Button' ? [node] : (node.children || []).filter((c) => c && c.tag).flatMap(buttons));
+const todoFile = (state, title) => '---\nlabel: x\ntitle: ' + title + '\nstate: ' + state + '\n---\n\nbody\n';
+
+test('the mod reads the picked entries from the TODO bucket: closed ●, gone ?, and it redraws when one is closed', async () => {
+    const hooks = await wired();
+    const cfg = 'C:/cfg';
+    const mine = { task: 'demo task', stage: 'design', class: 'bounded', active: true, guard: 'deny', route: ['survey', 'design', 'build'], started: '2026-10-10T20:33:51.000Z', claims: ['a.js'], configDir: cfg, todo: ['a-1', 'b-2', 'c-3'] };
+    const { $, log, store, mtimes } = fake({
+        [ROOT + '/.fankeel/sessions/' + SID + '.json']: JSON.stringify(mine),
+        [cfg + '/fankeel/serve.json']: JSON.stringify({ pid: 1, port: 28888, url: STATION, started: 1 }),
+        [ROOT + '/.fankeel/docs.json']: JSON.stringify({ buckets: [{ path: 'docs/todo', role: 'todo' }] }),
+        [ROOT + '/docs/todo/a-1.md']: todoFile('ready', '甲｜開著'),
+        [ROOT + '/docs/todo/b-2.md']: todoFile('done', '乙｜關了'),
+        [ROOT + '/docs/todo/z-9.md']: todoFile('ready', '丙｜沒選'),
+    });
+    await hooks['session.start']($, {}, async () => ({}));
+    await log.ticks[0].fn();
+    const render = () => hooks['ui.render']($, { viewport: { columns: 44, rows: 120 } });
+    const lines = async () => (await render()).children.map((r) => texts(r).join('').trim());
+    let got = await lines();
+    assert.ok(got.includes('▌▾ 本輪 TODO 1/3'), got.join('\n'));
+    assert.ok(got.includes('○ 甲｜開著 (a-1)'), got.join('\n'));
+    assert.ok(got.includes('● 乙｜關了 (b-2)'), got.join('\n'));
+    assert.ok(got.includes('? 讀不到 (c-3)'), got.join('\n'));
+    assert.ok(!got.some((l) => l.includes('丙')), got.join('\n'));
+    assert.ok(buttons(await render()).some((b) => b.props.label === '在監控站找這條'));
+    const a = ROOT + '/docs/todo/a-1.md';
+    store[a] = todoFile('done', '甲｜開著');
+    mtimes[a] = 2;
+    await log.ticks[0].fn();
+    got = await lines();
+    assert.ok(got.includes('▌▾ 本輪 TODO 2/3'), got.join('\n'));
+    assert.ok(got.includes('● 甲｜開著 (a-1)'), got.join('\n'));
+});

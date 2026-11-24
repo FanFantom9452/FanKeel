@@ -1,7 +1,7 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks, awaySince } from './pane-status.ts'
-import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, Tab } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, awaySince, picksFrom } from './pane-status.ts'
+import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, TodoPick, Tab } from './pane-status.ts'
 import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
@@ -54,6 +54,8 @@ type Seen = {
   // The station's key for this task's project (lib/station.js pkeyOf), and its open TODO entries while a station is up (todosOf).
   pkey: string
   todos: TodoEntry[]
+  // F4: the entry's `todo` ids as picks with their titles (picksFrom over todosOf's `every`); null where the bucket could not be read.
+  picks: TodoPick[] | null
   // The session's model alias, read each tick; the effort the last main-loop turn.step carried, which only that observer sets.
   model: string | null
   effort: string | null
@@ -74,7 +76,7 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
 type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
@@ -266,7 +268,7 @@ async function writePane($: EngineInterface, seen: Seen, at: number, logged: Log
     const input: StatusInput = {
       id: seen.id, entry: seen.entry, others: seen.others, plan: seen.plan, groups: seen.groups, total: seen.groups ? groupTotals(seen.groups, at) : null, cols: PANE_COLS, room: 0, now: at, probe: seen.probe,
       gateAt: seen.pending ? (seen.pending.at ?? at) : openGateAt(seen.entry), agents: seen.agents, shells: seen.shells, station: seen.station,
-      todos: seen.todos, pkey: seen.pkey, lang: seen.lang, limits: overviewLimits(seen.context, seen.limits), remote: seen.remote,
+      todos: seen.todos, picks: seen.picks, pkey: seen.pkey, lang: seen.lang, limits: overviewLimits(seen.context, seen.limits), remote: seen.remote,
     }
     await $.fs.write(paneFile(seen.root, seen.id), JSON.stringify(paneRecord(input, at)) + '\n')
     logged.paneFile = ''
@@ -813,18 +815,21 @@ function field(text: string, key: string): string {
   return kv ? kv[1].trim().replace(/^["']|["']$/g, '') : ''
 }
 
-// The project's open TODO entries: the `todo` bucket `<dir>/.fankeel/docs.json` declares (lib/todo.js bucketPath), each
-// `.md` file in it one entry, its id the file name, every state but `done` open, as lib/station.js todoOf counts them;
-// Ready first, then by id. A file is read again only when its listing stamp moved. Anything unreadable is no entries.
-async function todosOf($: EngineInterface, dir: string, cache: Cache, logged: Logged): Promise<TodoEntry[]> {
+// The project's TODO entries: the `todo` bucket `<dir>/.fankeel/docs.json` declares (lib/todo.js bucketPath), each
+// `.md` file in it one entry, its id the file name. `open` is every state but `done`, as lib/station.js todoOf counts
+// them, Ready first, then by id; `every` is all of them, `done` included, in listing order, which picksFrom
+// (hooks/pane-status.ts) reads for this task's picks — the mod cannot read lib/, and this listing is already here.
+// A file is read again only when its listing stamp moved. No bucket is no entries; a read that throws is `every` null.
+async function todosOf($: EngineInterface, dir: string, cache: Cache, logged: Logged): Promise<{ open: TodoEntry[]; every: TodoEntry[] | null }> {
   try {
     const conf = await readJson($, `${dir}/.fankeel/docs.json`)
     const buckets = conf && Array.isArray(conf.buckets) ? (conf.buckets as unknown[]) : []
     const bucket = buckets.find((b): b is Record<string, unknown> => !!b && typeof b === 'object' && (b as Record<string, unknown>).role === 'todo')
-    if (!bucket || typeof bucket.path !== 'string') return []
+    if (!bucket || typeof bucket.path !== 'string') return { open: [], every: [] }
     const folder = `${dir}/${bucket.path}`
-    if (!(await $.fs.exists(folder))) return []
+    if (!(await $.fs.exists(folder))) return { open: [], every: [] }
     const todos: TodoEntry[] = []
+    const every: TodoEntry[] = []
     const listed = new Set<string>()
     for (const f of await $.fs.list(folder)) {
       if (!f.name.endsWith('.md')) continue
@@ -838,15 +843,16 @@ async function todosOf($: EngineInterface, dir: string, cache: Cache, logged: Lo
         cache.set(path, hit)
       }
       const t = hit.value as TodoEntry
+      every.push({ ...t, title: t.title || t.id })
       if (t.state !== 'done') todos.push({ ...t, title: t.title || t.id })
     }
     for (const key of cache.keys()) if (key.startsWith(`${folder}/`) && !listed.has(key)) cache.delete(key)
     const rank = (state: string): number => (TODO_ORDER.includes(state) ? TODO_ORDER.indexOf(state) : TODO_ORDER.length)
     logged.todo = ''
-    return todos.sort((a, b) => rank(a.state) - rank(b.state) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    return { open: todos.sort((a, b) => rank(a.state) - rank(b.state) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), every }
   } catch (err) {
     logOnce($, logged, 'todo', `fankeel pane: TODO entries unreadable, ${String(err)}`)
-    return []
+    return { open: [], every: null }
   }
 }
 
@@ -1032,7 +1038,9 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   // lib/station.js pkeyOf: the registry root, and the entry's project under it when it names one.
   const pkey = await pkeyOf($, found.root, entry)
   // F1: the Pane counts the TODO entries whether or not a station is up; with none their counts are words.
-  const todos = await todosOf($, pkey, cache, logged)
+  const { open: todos, every } = await todosOf($, pkey, cache, logged)
+  // F4: the entry's picked TODO with their titles, from the same listing.
+  const picks = picksFrom(entry.todo, every)
   let model: string | null = null
   try {
     const m = await $.session.model()
@@ -1041,7 +1049,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, picks, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -1173,7 +1181,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.shells = next.entry ? await shellsOf($, state, next.id, clock) : []
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.picks, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -1324,6 +1332,7 @@ export const register: Register = (on) => {
       folded: state.folded,
       collapsed: state.collapsed,
       todos: seen.todos,
+      picks: seen.picks,
       pkey: seen.pkey,
       lang: seen.lang,
       version,
