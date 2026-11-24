@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-19
+last_verified: 2026-11-24
 source_of_truth: docs/99-archive/2026-11-19-design-entry-gate-design.md §1-§4, from the three 2026-11-19 judgements (design-diverge-first, design-entry-gate, design-gate-wording)
 ---
 
@@ -64,6 +64,24 @@ profile show`) or the user map has `kind: phone-home`; otherwise `只畫桌面`.
 first, unless the user said the sketches should be finer.
 
 Away: take option one of every question and end the line below with `離開中，照建議`.
+
+## Volume, budget and Loading
+
+The 11-19 design wrote 12 rows for a first screen that carried 10 MB every 3 s; nothing asked how much data the screen holds. So before gate A goes out, above `confirmed:` in the last `## Situation`, the session writes two lines:
+
+- `volume: now <rows> · year <rows> · payload <n> <B|KB|MB> — <how each number was measured>`
+- `budget: <首屏預算的一句話>`
+
+`now` and `year` count the rows of the largest list the screen holds, today and a year from now; `payload` is the bytes the first screen fetches before it shows anything, uncompressed. 1 KB is 1024 B. The numbers come from the `## Scale` table of `docs/02-architecture/users.md`, the row of the screen this task changes. A screen the table does not list is measured: count the rows on disk or in the station's data, fetch the first screen's route and take its bytes. The user is asked only for a number nothing can measure, and then inside the Situation confirmation, not as a question of its own: the confirmation shows both lines, so the user confirms the numbers with the situation.
+
+Over 200 rows (now or in a year) or over 500 KB, design.md carries a `## Loading` section before the mockup: how the data is split (pages, a cursor, one block at a time), what the first screen fetches and how many bytes, and the API shape — the route, its parameters, what one response holds. `budget:` is one bare line directly under `## Situation` — not bold, not under another heading — and is what that task's plan tests: the plan task that owns it writes ``**Budget:** `<test file>` ``, that file is one of the task's `Test:` files, and it loads the largest volume and asserts the first-screen payload, and the time where it can be measured.
+
+`lib/situation.js` `entryProblem` refuses a `fankeel:fankeel-mockup` dispatch, sketches included, while the last `## Situation` has no well-formed `volume:` line, or while it is over the threshold and design.md has no `## Loading`; the refusal states this rule.
+
+```text
+volume: now 950 · year 4,700 · payload 11,503,049 B — sessions in /station/station-data.js; year from 310 started in the last 30 days; bytes by curl
+budget: 首屏 1000 ms 內畫出等你的列，payload 不超過 500 KB
+```
 
 ## The lines the answers become
 
