@@ -731,6 +731,7 @@ function cmdStart(root, opts) {
     // Its own checkout, where the profile asks for one. A git that refuses
     // leaves the task on the main tree and says why, rather than refusing it.
     let worktreeNote = null;
+    let sweepNote = null;
     // docs/99-archive/2026-10-02-worktree-habit-design.md §2: `true`
     // always, `bounded` / `architectural` from that class up, decided once
     // here from the class the task starts at.
@@ -740,6 +741,7 @@ function cmdStart(root, opts) {
         if (data.checkout) worktreeNote = 'worktree: not opened — already in ' + data.checkout;
         else {
             const made = openWorktree(root, projectRootFor(root, opts), id);
+            sweepNote = made.sweepNote;
             if (made.worktree) data.worktree = made.worktree;
             else worktreeNote = 'worktree: not opened — ' + made.error;
         }
@@ -811,6 +813,7 @@ function cmdStart(root, opts) {
     lines.push('');
     for (const line of describe(root, id, data)) lines.push('  ' + line);
     if (worktreeNote) lines.push('  ' + worktreeNote);
+    if (sweepNote) lines.push('  ' + sweepNote);
     // docs-17: the project keeps a registry of its own under this one; the
     // two never see each other's sessions (lib/projects.js twoRegistries).
     const twoBooks = projectList.twoRegistries(root, projectRootFor(root, opts));
@@ -1521,18 +1524,28 @@ function cwdRepo(root) {
 // tree's `git status` and a Grep never see the checkout. `path` is kept
 // relative to the registry root, forward slashes, the way every claim is.
 // A refusal comes back as git's first line, never as a throw.
+//
+// docs/90-agent/plans/2026-11-24-worktree-gc-design.md §5: residue.js sweep
+// runs first, so what earlier tasks left behind goes before another tree is
+// added. A sweep that throws is said in `sweepNote` and never stops the start.
 function openWorktree(root, repo, id) {
     const id8 = id.slice(0, 8);
     const rel = '.fankeel/worktrees/' + id8;
     const branch = 'fk/' + id8;
+    let sweepNote = null;
+    try {
+        require('./residue.js').sweep(repo);
+    } catch (e) {
+        sweepNote = 'worktree: sweep failed — ' + (String((e && e.message) || e).trim().split(/\r?\n/)[0] || 'no message');
+    }
     try {
         registry.ensureIgnored(repo, ['worktrees/']);
         execFileSync('git', ['worktree', 'add', '-b', branch, rel], { windowsHide: true, cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
         const said = String((e && e.stderr) || (e && e.message) || '').trim().split(/\r?\n/)[0];
-        return { error: said || 'git worktree add failed' };
+        return { error: said || 'git worktree add failed', sweepNote };
     }
-    return { worktree: { path: posix(path.relative(root, path.join(repo, rel))), branch } };
+    return { worktree: { path: posix(path.relative(root, path.join(repo, rel))), branch }, sweepNote };
 }
 
 // Nothing here touches a session entry: a profile is the project's, not the
@@ -1802,7 +1815,15 @@ function cmdAdopt(root, opts) {
     if (source.next) data.next = source.next;
     if (source.guard) data.guard = source.guard;
     if (source.floor) data.floor = source.floor;
-    if (source.worktree) data.worktree = source.worktree;
+    // docs/90-agent/plans/2026-11-24-worktree-gc-design.md §2: residue.js sweep
+    // may have removed a stood-down task's checkout and writes no entry
+    // (Invariant 1), so the field crosses only while the directory is there.
+    let worktreeGone = null;
+    if (source.worktree) {
+        const wt = typeof source.worktree.path === 'string' ? source.worktree.path : '';
+        if (wt && fs.existsSync(path.resolve(root, wt))) data.worktree = source.worktree;
+        else worktreeGone = 'worktree: ' + (wt || '(no path)') + ' 已不在，沒接';
+    }
     if (registry.todosOf(source).length) data.todo = registry.todosOf(source);
     // The rename's lap base goes with the task. `moves` crosses over below, and without
     // this a renamed task adopted here would number its laps from the old task's again.
@@ -1877,6 +1898,7 @@ function cmdAdopt(root, opts) {
 
     const lines = ['fankeel — adopted: ' + (data.task || 'untitled') + ' @ ' + data.stage];
     lines.push('  ' + from + ' is now stood down.');
+    if (worktreeGone) lines.push('  ' + worktreeGone);
     // Which of the claims moved since the hand-off: the new session's first reading list.
     const sinceSha = registry.handoffShaOf(source);
     if (sinceSha && claims.length) {
