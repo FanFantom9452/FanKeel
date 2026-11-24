@@ -91,6 +91,8 @@ yourself once it returns.
 heuristic for "unused" and no list of suspicious filenames: every line is a fact
 somebody could check by hand.
 
+`--dry-run` only lists; `--sweep` deletes the spent worktrees and their branches, and land runs it ([scanners.md](../../docs/01-guide/scanners.md)).
+
 | | | fails the run |
 |---|---|---|
 | untracked and not ignored | somebody has to commit it, ignore it or delete it, and nobody has | yes |
