@@ -38,3 +38,18 @@ test('controls under aria-hidden or inert, and disabled ones, are no focus or ta
     for (const id of ['behind', 'frozen', 'off']) assert.deepEqual(named(id), [], id + ': ' + got.findings.join('; '));
     assert.deepEqual(named('inside'), ['focus-visible', 'tap-target'], got.findings.join('; '));
 });
+
+// A closed <details> keeps its content's rect non-zero, but that content cannot take focus(), so every control in it read as "no indicator".
+test('a control inside a closed details is out of reach; an open details\' and a closed details\' own summary still are @slow', { skip: findBrowser() ? false : 'no Chromium-family browser on this machine' }, () => {
+    const got = a11yOf('<body style="margin:0">'
+        + '<details><summary tabindex="0" id="sum" ' + BAD + '>s</summary><button id="shut" ' + BAD + '>a</button></details>'
+        + '<details open><summary>o</summary><button id="ajar" ' + BAD + '>b</button></details>'
+        + '</body>');
+    const named = (id) => got.errors
+        .filter((e) => /^(focus-visible|tap-target|tap-spacing)$/.test(e.check) && e.sel.split('|').some((s) => s.endsWith('#' + id)))
+        .map((e) => e.check)
+        .sort();
+    assert.deepEqual(named('shut'), [], got.findings.join('; '));
+    assert.deepEqual(named('ajar'), ['focus-visible', 'tap-target'], got.findings.join('; '));
+    assert.ok(named('sum').includes('focus-visible'), got.findings.join('; '));
+});
