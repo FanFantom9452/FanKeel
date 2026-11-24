@@ -42,7 +42,7 @@ function dispatch(root, type, extra) {
 const MOCKUP = 'fankeel:fankeel-mockup';
 const NO_SECTION = '# design\n\n## Use\n\n- When a gate waits, guest wants to answer it.\n';
 const UNCONFIRMED = '# design\n\n## Situation\n\n誰：PM，任務之間抽空看 30 秒。\n首頁要回答：有沒有事卡在我身上。\n\n## Use\n';
-const CONFIRMED = '# design\n\n## Situation\n\n誰：PM，任務之間抽空看 30 秒。\n首頁要回答：有沒有事卡在我身上。\nconfirmed: 有沒有事卡在我身上\nmockup: one · phone no — 使用者：「直接畫一張」\n\n## Use\n';
+const CONFIRMED = '# design\n\n## Situation\n\n誰：PM，任務之間抽空看 30 秒。\n首頁要回答：有沒有事卡在我身上。\nvolume: now 12 · year 40 · payload 30 KB — fixture\nconfirmed: 有沒有事卡在我身上\nmockup: one · phone no — 使用者：「直接畫一張」\n\n## Use\n';
 const NO_ENTRY = CONFIRMED.replace('mockup: one · phone no — 使用者：「直接畫一張」\n', '');
 
 test('a mockup dispatch with no design.md, no ## Situation or no confirmed: line is refused', () => {

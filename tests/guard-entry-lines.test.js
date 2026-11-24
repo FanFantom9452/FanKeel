@@ -41,7 +41,7 @@ function dispatch(design, prompt) {
     return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 
-const situation = (lines) => ['## Situation', '', '誰：PM，任務之間抽空看 30 秒。', 'Q1. 有沒有事卡在我身上？', 'confirmed: 對，照這樣'].concat(lines).join('\n');
+const situation = (lines) => ['## Situation', '', '誰：PM，任務之間抽空看 30 秒。', 'Q1. 有沒有事卡在我身上？', 'volume: now 12 · year 40 · payload 30 KB — fixture', 'confirmed: 對，照這樣'].concat(lines).join('\n');
 const design = (...sections) => ['# design', ''].concat(sections.map((s) => s + '\n'), ['## Approach', '', '照情境做。']).join('\n');
 const denied = (h, re) => {
     assert.ok(h && h.permissionDecision === 'deny', 'expected a deny');
