@@ -4,47 +4,58 @@ status: design-intent
 
 # worktree gc：讓 worktree 不再堆積
 
-2026-11-24 手清了 41 個 worktree 和約 20 個孤兒目錄。它們來自四個建立方，各有一個沒人收尾的缺口。這份設計把收尾集中到現有的 `residue.js --sweep`，不另起 `worktree.js`：sweep 已經在 land 收尾時跑（`scripts/land.js:422`），已經有「兩小時內沒人動過」與 `git cherry` 兩道門（`scripts/residue.js:466`），缺的只是它認得的種類。
+2026-11-24 手清了 41 個 worktree 和約 20 個孤兒目錄。收尾集中到現有的 `residue.js --sweep`，不另起 `worktree.js`：sweep 的呼叫方只有 `scripts/land.js:422` 和它自己的 CLI，擴充它每次 land 就生效；兩小時安靜與 `git cherry` 兩道門（`scripts/residue.js:453`、`:466`）照用。四個開放點的判決：[2026-11-24-worktree-gc-open-points](../judgements/2026-11-24-worktree-gc-open-points.md)，`pick: 1A+2C+3B+4C`。
 
 ## 實測（2026-11-24，Node 24.21、Git 2.56.0.windows.2）
 
 - `fs.rmSync(dir, { recursive: true })` 不穿過 junction：目錄刪掉，junction 的目標檔還在。
-- `git worktree remove --force` 也不穿過，但它刪不掉含 junction 的目錄：登記解除，殘殼留下。今天的 6 個 `station-ui/node_modules` 殘殼就是這樣來的。
-- 所以缺口不是刪錯，是 git 刪完沒有人補刪殘殼。
+- `git worktree remove --force` 也不穿過，但刪不掉含 junction 的目錄：登記解除，殘殼留下。今天的 6 個 `station-ui/node_modules` 殘殼就是這樣來的。
+- 被忽略的檔案不擋 `git worktree remove`（`scripts/commit.js:220-221`），擋住的是刪目錄那一步，所以補刪殘殼不需要 `--force`。
 
 ## 1. 殘殼補刪，三處共用
 
-- 新增 `lib/worktree.js` 的 `removeWorktree(root, dir)`：`git worktree remove --force`，之後目錄還在就 `fs.rmSync(recursive, force, maxRetries: 3)`，回傳 `{ removed, left }`。
-- `scripts/residue.js` 的 sweep、`scripts/land.js:350` 移除 `.fankeel/worktrees/<id8>`、`scripts/commit.js:239` 移除 agent worktree，三處都改用它。land.js 從此會檢查目錄是否真的不在了。
+- 新增 `lib/worktree.js` 的 `removeWorktree(root, dir, { force })`：先 `git worktree remove`，`force` 為真才帶 `--force`；remove 成功後目錄還在，才 `fs.rmSync(recursive, force, maxRetries: 3)`；回傳 `{ removed, left, refused }`。
+- `scripts/commit.js:239` 與 `scripts/land.js:350` 改用它，**不帶 `force`**：git 拒絕髒樹的那一層保護照舊（`scripts/commit.js:218-221`），land.js 從此會檢查目錄是否真的不在了。
+- 只有 sweep 對已經通過 `sweepable()` 的 worktree 帶 `force`。
 
-## 2. sweep 認得的種類
+## 2. sweep 自動刪的種類
 
-- `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
+- `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`，同時把那筆 entry 的 `worktree` 欄位清掉，免得 adopt（`scripts/task.js:1805`）接到死路徑。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
 - 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。
-- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin`／`base` 是 `<tmp>/fankeel-ab-pin-X/wt`，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree`；不論有沒有 `locked`。同名但沒登記的暫存目錄超過 24 小時就刪。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
-- Desktop app 的 `claude/*` 分支、`.claude/worktrees/<非 agent->` 目錄：永遠不刪，只算進 orient 的數字。
+- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`。同名但沒登記的暫存目錄超過 24 小時就刪。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
+- 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。
 
 ## 3. 「已落地」多一條路
 
-- `git cherry` 標 `+` 的 commit，若 HEAD 的歷史裡有一筆 `作者、author date、subject` 三者相同的 commit，就當作已落地。cherry-pick 和 rebase 保留 author date，所以換了 hash 也對得上；今天 4 個 `NOT-in-main` 的 HEAD 都是這種。
+- `git cherry` 標 `+` 的 commit，若 HEAD 的歷史裡有一筆 `作者、author date、subject` 三者相同的 commit，就當作已落地。cherry-pick 和 rebase 保留 author date，所以換了 hash 也對得上。
+- 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept；它們靠第 4 節的提醒交到人手上，不猜。
 - 有未提交檔的 worktree 照舊 kept，不猜它的 diff 是否已進 main。
 
-## 4. orient 顯示
+## 4. 數字與提醒
 
-- `orient.js` 在 worktree 數大於 0 時印一行：`worktrees: <登記數> (<可清數> 可清 — residue.js --sweep)`；可清數來自 `sweep(root, { dryRun: true })`，不刪任何東西。
-- 登記數超過 profile 的 `worktree.limit`（新鍵，整數，內建 `10`）時，同一行結尾加 `— 超過 worktree.limit <n>`。只警告，不擋。
+- `residue.js` CLI 加 `--dry-run`：印 sweep 會刪與會留的清單，不刪任何東西，背後是 `sweep(root, { dryRun: true })`。
+- `orient.js` 在有 worktree 時印一行：`worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`。orient 從不寫入（`scripts/orient.js:17`），只印數字。
+- **閒置**＝registry 沒有 active entry 指著、且過了兩小時安靜期的登記 worktree。build 會同時開到 `dispatch.inflight` 個 implementer worktree，所以登記總數不拿來比上限。
+- 新 profile 鍵 `worktree.limit`（整數，內建 `10`）。閒置數超過時，orient 那一行結尾加 `— 超過 worktree.limit <n>`，land 報告也印同一行並列出每個 kept 與原因，照 `branch.limit` 的先例（`scripts/task.js:2172-2178`、`hooks/gate.js:563-568`）：land gate 缺這一行就退回。不擋任何建立。
 
-## 5. 建立方收尾
+## 5. 觸發點與收尾責任
 
-- `docs/90-agent/reports/evidence/2026-10-09-build-verify-ab/ab.sh` 是存證，不改；它中途被殺留下的樹由第 2 節的 24 小時規則接手。
-- `drive.js`、`suite.js` 已有 `finally`，不動。
+- sweep 是唯一刪「沒正常結束」的 worktree 的程式。建立方抓不到自己被殺（`drive.js`、`suite.js`、`tests/ab-build-verify.test.js` 都已有 finally，沒有 signal handler），只有事後掃得到。
+- 觸發點兩個：land 收尾（現有，`scripts/land.js:422`），以及 `task.js start` 在 `git worktree add`（`scripts/task.js:1530`）之前。start 時 sweep 失敗只印訊息、不擋 start，和 `:744` 對 git 拒絕的處理一樣。
+- 不做：`commit.js` 失敗路徑刪 worktree（`:166-171` 刻意留給重派）、`task.js down` 刪 `fk/<id8>`（`:1682-1684` Invariant 5，down 也代表暫停）、給 `ab.sh` 加 trap（它的 worktree 不在暫存目錄）。
+
+## 6. Desktop app 的 `claude/*`
+
+- sweep 自己永遠不刪 `claude/*` 分支與非 agent 的 `.claude/worktrees/<name>`：repo 裡沒有能判斷那個 session 是否還開著的東西。
+- 符合「已落地（cherry 或第 3 節）＋沒有 worktree 或 worktree 乾淨＋24 小時沒動」的，land 收尾時合成**一題** AskUserQuestion：一個選項全部刪、一個選項留著。離開模式不問，列進收工清單。這個 24 小時門檻會排除還在用的分支。
+- 這把已上線的承諾（`docs/90-agent/records/2026-11.md:83`「桌面 app 的 worktree 不會被碰」，源頭 `docs/90-agent/todo/land-11.md:22`「跳過仍在使用的」）留著：程式不碰，人確認才刪。
 
 ## 不做
 
-- 不自動刪 `claude/*`：那是 Desktop app 的 session，fankeel 看不到它是不是還開著。
+- 不新增 `worktree.js` 指令。
 - 不比對未提交 diff。
-- 不新增 `worktree.js` 指令：`residue.js --sweep` 就是 gc。
+- 不擋任何 worktree 的建立。
 
 ## 驗證
 
-`tests/residue-sweep-gc.test.js`，現在會紅，做完會綠。在暫存 repo 裡建：(a) stood-down session 的 `fk/<id8>` worktree，已落地；(b) active session 的 `fk/<id8>` worktree；(c) 25 小時前、`locked initializing` 的 `fankeel-ab-pin-*` 暫存樹；(d) HEAD 是 cherry-pick 換過 hash 的 `agent-*` worktree；(e) 含一個 junction（非 Windows 用 symlink）指向 repo 外目錄的 `agent-*` worktree；(f) `.fankeel/worktrees/` 下沒登記的目錄。跑 `sweep()` 後 a、c、d、e、f 的目錄都不在、b 還在，junction 的目標檔還在；`dryRun` 回報同樣的清單卻什麼都沒刪。產物檢查：orient 印的可清數等於同一次 dryRun 的 removed＋orphans 數。
+`tests/residue-sweep-gc.test.js`，現在會紅，做完會綠。在暫存 repo 裡建：(a) stood-down session 的 `fk/<id8>` worktree，已落地；(b) active session 的 `fk/<id8>` worktree；(c) 25 小時前、`locked initializing` 的 `fankeel-ab-pin-*` 暫存樹；(d) HEAD 是 cherry-pick 換過 hash 的 `agent-*` worktree；(e) 含一個 junction（非 Windows 用 symlink）指向 repo 外目錄的 `agent-*` worktree；(f) `.fankeel/worktrees/` 下沒登記的目錄；(g) 已落地、24 小時沒動的 `claude/x` 分支。跑 `sweep()` 後 a、c、d、e、f 的目錄都不在，b 與 g 還在，junction 的目標檔還在，a 的 entry 沒有 `worktree` 欄位；`dryRun` 回報同樣的清單卻什麼都沒刪，並把 g 列為待確認。另一條：`removeWorktree` 不帶 `force` 時，有改過 tracked 檔的 worktree 被 git 拒絕、目錄完整。產物檢查：orient 印的可清數等於同一次 dryRun 的清單長度。
