@@ -85,6 +85,15 @@ test('orient prints no worktrees: line when sweep has nothing to say', () => {
     assert.doesNotMatch(out, /^worktrees: /m);
 });
 
+test('orient says the worktrees: line could not be read when sweep throws', () => {
+    const { dir } = repo();
+    const pre = path.join(dir, 'stub-throw.js');
+    fs.writeFileSync(pre, 'const r = require(' + JSON.stringify(RESIDUE) + ');\n'
+        + 'r.sweep = () => { throw new Error("git worktree list exited 128\\nsecond line"); };\n');
+    const out = orient(dir, pre);
+    assert.ok(out.split(/\r?\n/).includes('worktrees: not read — git worktree list exited 128'), out);
+});
+
 test('orient\'s 可清 count is the same dryRun\'s list length, and orient deletes nothing', () => {
     const { dir } = repo();
     const orphan = path.join(dir, '.fankeel', 'worktrees', 'deadbeef');

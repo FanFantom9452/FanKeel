@@ -417,14 +417,15 @@ function report(result) {
 }
 
 // Every spent worktree is removed: an agent-* or fk/* branch whose commits
-// HEAD already has (same patch, or same author, date and subject), a temp
-// tree of this repo whose HEAD commit is over 24 hours old, and an orphan
-// directory under .claude/worktrees/ or .fankeel/worktrees/ that no worktree
-// entry names, or under the temp directory unmodified for 24 hours. A tree
-// that passed sweepable() is removed with force through removeWorktree, so a
-// junction or a locked file does not keep it registered; one whose directory
-// stays on disk is said as left. A temp tree is dated by its HEAD commit
-// alone, with no in-use, quiet or git cherry check (spec §2); the rest of
+// HEAD already has (same patch, or same author, date and subject with the same
+// changed lines), a temp tree of this repo whose HEAD commit is over 24 hours
+// old, created over 24 hours ago and with no file modified in the last two
+// hours, and an orphan directory under .claude/worktrees/ or .fankeel/worktrees/
+// that no worktree entry names, or under the temp directory unmodified for 24
+// hours. A tree that passed sweepable() is removed with force through
+// removeWorktree, so a junction or a locked file does not keep it registered;
+// one whose directory stays on disk is said as left. A temp tree has no live
+// session entry, uncommitted-file or git cherry check (spec §2); the rest of
 // this comment is about the other kinds. Anything holding uncommitted files
 // or a commit HEAD lacks is kept and said (TODO agent 分支與 worktree 殘留). A
 // worktree in use by a live session, or whose directory or any file under
@@ -485,17 +486,48 @@ const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase(
 // macOS's /var/folders is /private/var/folders to git.
 const real = (p) => { try { return norm(fs.realpathSync.native(p)); } catch (e) { return norm(p); } };
 
+// The added and removed lines of `sha`'s diff, or null when git fails. -U0 has
+// no context, so a hunk body holds only `+` and `-` lines; a header line is
+// one before a file's first `@@`.
+function changedLines(root, sha) {
+    const out = git(root, ['show', '--format=', '-U0', sha]);
+    if (out === null) return null;
+    const lines = { '+': new Set(), '-': new Set() };
+    let body = false;
+    for (const l of out) {
+        if (l.startsWith('diff ')) body = false;
+        else if (l.startsWith('@@')) body = true;
+        else if (body && lines[l[0]]) lines[l[0]].add(l.slice(1));
+    }
+    return lines;
+}
+
 // True when `ref` may hold work HEAD lacks. A `+` from `git cherry` still counts
 // as landed when HEAD's history has a commit with the same author, author date
-// and subject: cherry-pick and rebase keep the author date, so a new hash still
-// matches (§3). A re-dispatched implementer writes a new date and stays `+`.
+// and subject whose added and removed lines include every one of the `+`
+// commit's: cherry-pick and rebase keep the author date, so a new hash still
+// matches (§3), and `--amend` or a squash after landing keeps all three too, so
+// the lines are what tell the fix that came later. A re-dispatched implementer
+// writes a new date and stays `+`. The lines compare as sets, blind to file and
+// count: a repeated line or text moved to another file counts as contained, and
+// a binary, mode-only or rename-only commit has no lines and always does — a
+// known limit, accepted in §3.
 function holdsWork(root, ref, ids) {
     const cherry = git(root, ['cherry', 'HEAD', ref]);
     if (cherry === null) return true;
     for (const line of cherry) {
         if (!line.startsWith('+')) continue;
-        const id = git(root, ['log', '-1', '--format=' + IDENTITY, line.slice(2).trim()]);
-        if (!id || !ids().has(id[0])) return true;
+        const sha = line.slice(2).trim();
+        const id = git(root, ['log', '-1', '--format=' + IDENTITY, sha]);
+        const same = id && ids().get(id[0]);
+        if (!same) return true;
+        const mine = changedLines(root, sha);
+        if (!mine) return true;
+        const within = (h) => {
+            const theirs = changedLines(root, h);
+            return Boolean(theirs) && ['+', '-'].every((k) => [...mine[k]].every((s) => theirs[k].has(s)));
+        };
+        if (!same.some(within)) return true;
     }
     return false;
 }
@@ -561,7 +593,17 @@ function sweep(root, { now = Date.now(), dryRun = false, confirm: ask = true } =
     const kept = [];
     const gone = new Set();
     let seen = null;
-    const ids = () => seen || (seen = new Set(git(root, ['log', '--format=' + IDENTITY, 'HEAD']) || []));
+    // Identity to the HEAD commits that carry it.
+    const ids = () => {
+        if (seen) return seen;
+        seen = new Map();
+        for (const l of git(root, ['log', '--format=%H%x1f' + IDENTITY, 'HEAD']) || []) {
+            const cut = l.indexOf('\x1f');
+            const id = l.slice(cut + 1);
+            seen.set(id, (seen.get(id) || []).concat(l.slice(0, cut)));
+        }
+        return seen;
+    };
     // Only past sweepable() or the temp tree's day: --force is what takes the
     // ignored node_modules and the junction, and lib/worktree.js deletes the shell.
     const take = (w) => {
@@ -627,6 +669,16 @@ function sweep(root, { now = Date.now(), dryRun = false, confirm: ask = true } =
         const age = headAge(w.path, now);
         if (age === null) { kept.push({ name, why: 'temp worktree cannot be dated' }); continue; }
         if (age < DAY_MS) { kept.push({ name, why: 'temp worktree HEAD is under 24 hours old' }); continue; }
+        // drive.js and suite.js may build a tree from a commit days old, so an
+        // old HEAD alone does not say the run that made it has finished.
+        let made = null;
+        for (const p of [path.join(w.path, '.git'), w.path]) {
+            try { made = fs.statSync(p).mtimeMs; break; } catch (e) { /* try the directory */ }
+        }
+        if (made === null) { kept.push({ name, why: 'cannot stat ' + w.path }); continue; }
+        if (now - made < DAY_MS) { kept.push({ name, why: 'temp worktree created under 24 hours ago' }); continue; }
+        const recent = touchedSince(w.path, now - SWEEP_QUIET_MS);
+        if (recent) { kept.push({ name, why: 'a file in the temp worktree modified in the last two hours: ' + path.relative(w.path, recent).replace(/\\/g, '/') }); continue; }
         if (!dryRun) git(root, ['worktree', 'unlock', w.path]);
         const why = take(w);
         if (why) { kept.push({ name, why }); continue; }

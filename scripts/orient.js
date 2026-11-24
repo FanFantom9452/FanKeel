@@ -147,7 +147,8 @@ const profileLib = require('../lib/profile.js');
 // docs/90-agent/plans/2026-11-24-worktree-gc-design.md §4: how many
 // registered worktrees sit idle and how many `residue.js --sweep` would clear,
 // from sweep's dryRun — this file deletes nothing. The line, or null outside a
-// repository, when there is nothing to say, or when it could not be read.
+// repository or when there is nothing to say; a sweep or profile that throws is
+// said in the line scripts/task.js land prints for the same failure.
 function worktreeState(dir, configDir) {
     if (!isRepo(dir)) return null;
     try {
@@ -155,7 +156,7 @@ function worktreeState(dir, configDir) {
         const limit = profileLib.worktreeLimit(profileLib.read(dir, configDir).values);
         return residue.worktreeLine(result, limit);
     } catch (e) {
-        return null;
+        return 'worktrees: not read — ' + (String((e && e.message) || e).trim().split(/\r?\n/)[0] || 'no message');
     }
 }
 

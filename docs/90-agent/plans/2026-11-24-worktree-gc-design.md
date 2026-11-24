@@ -22,12 +22,13 @@ status: design-intent
 
 - `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`。sweep 不寫那筆 entry（Invariant 1：不寫別的 session 的檔）；改由 `task.js adopt`（`scripts/task.js:1805`）在抄 `worktree` 欄位前檢查目錄還在，不在就不抄並印一行 `worktree: <path> 已不在，沒接`。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
 - 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。
-- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`。同名但沒登記的暫存目錄，只有它或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且超過 24 小時才刪；別的 checkout 的暫存樹不碰（land 的測試會掃真實的 `%TEMP%`）。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
+- 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時、而且沒人在用——建立超過 24 小時（看它的 `.git` 檔的 mtime，讀不到才看目錄的）、`touchedSince` 找不到兩小時內改過的檔（讀不到的路徑一律留下）——才 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`；`drive.js` 與 `suite.js` 可能用超過一天的舊提交建樹，只看 HEAD 會刪掉另一個 session 正在跑的樹。留下的照樣在 kept 寫理由。同名但沒登記的暫存目錄，只有它或下一層的 `.git` 檔指回這個 repo 的 git 目錄、且超過 24 小時才刪；別的 checkout 的暫存樹不碰（land 的測試會掃真實的 `%TEMP%`）。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
 - 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。
 
 ## 3. 「已落地」多一條路
 
-- `git cherry` 標 `+` 的 commit，若 HEAD 的歷史裡有一筆 `作者、author date、subject` 三者相同的 commit，就當作已落地。cherry-pick 和 rebase 保留 author date，所以換了 hash 也對得上。
+- `git cherry` 標 `+` 的 commit，若 HEAD 的歷史裡有一筆 `作者、author date、subject` 三者相同的 commit，而且 `+` 那筆 `git show --format= -U0` 的增刪行都在 HEAD 那筆的同類行裡，就當作已落地。cherry-pick 和 rebase 保留 author date，所以換了 hash 也對得上；落地後再 `--amend` 或 squash 也不改這三項，所以要比增刪行，多出來的修補才不會隨 `branch -D` 遺失。
+- 比的是行的集合，不管在哪個檔、出現幾次。重複的一行、搬到別的檔的文字都算包含在內；只改二進位檔、權限或檔名的 commit 沒有增刪行，一律算包含。這是已知、接受的限制：要騙過它，得在同一個作者、author date、subject 底下只動這幾種東西。
 - 重派後的舊 worktree（新 implementer 寫出新的 author date）仍判為未落地、kept；它們靠第 4 節的提醒交到人手上，不猜。
 - 有未提交檔的 worktree 照舊 kept，不猜它的 diff 是否已進 main。
 

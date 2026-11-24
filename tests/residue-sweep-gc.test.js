@@ -82,7 +82,7 @@ function world() {
     fs.writeFileSync(path.join(foreign, 'x.txt'), 'another checkout');
     const d = agent(r, 'agent-d', 'd.txt');
     r.git('cherry-pick', '--no-commit', d.sha);
-    fs.appendFileSync(path.join(r.root, 'd.txt'), ' changed on the way in\n');
+    fs.appendFileSync(path.join(r.root, 'd.txt'), '\nadded on the way in\n');
     r.git('add', '-A');
     r.git('commit', '-q', '-C', d.sha);
     const e = agent(r, 'agent-e', 'e.txt');
@@ -130,6 +130,124 @@ test('a temp tree under a day old is kept @slow', () => {
     const result = inTemp(w.tmpBase, () => sweep(w.r.root, { now: Date.now() + 3 * HOUR }));
     assert.equal(fs.existsSync(w.c), true);
     assert.ok(result.kept.some((k) => key(k.name) === key(w.c) && /24 hours/.test(k.why)));
+});
+
+// Every path under `dir`, then `dir` itself, set back by `ms`.
+function age(dir, ms) {
+    const at = new Date(Date.now() - ms);
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) age(full, ms);
+        else fs.utimesSync(full, at, at);
+    }
+    fs.utimesSync(dir, at, at);
+}
+
+// drive.js and suite.js may build a temp tree from a commit days old: a HEAD
+// two days old, every path in the tree aged three.
+function oldTemp() {
+    const r = repo();
+    const tmpBase = tmp('fankeel-gc-tmp-');
+    const wt = path.join(tmpBase, 'fankeel-drive-plugin-1-1');
+    r.git('worktree', 'add', '-q', '--detach', wt);
+    const old = new Date(Date.now() - 48 * HOUR).toISOString();
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'old'], { cwd: wt, env: { ...process.env, GIT_AUTHOR_DATE: old, GIT_COMMITTER_DATE: old } });
+    age(wt, 72 * HOUR);
+    return { r, wt, tmpBase };
+}
+
+test('an old temp tree nobody touched is removed @slow', () => {
+    const t = oldTemp();
+    const result = inTemp(t.tmpBase, () => sweep(t.r.root));
+    assert.deepEqual(pathsOf(result.removed), [key(t.wt)]);
+    assert.equal(fs.existsSync(t.wt), false);
+});
+
+test('an old temp tree with a file modified within two hours is kept @slow', () => {
+    const t = oldTemp();
+    fs.writeFileSync(path.join(t.wt, 'running.txt'), 'in use\n');
+    const result = inTemp(t.tmpBase, () => sweep(t.r.root));
+    assert.equal(fs.existsSync(path.join(t.wt, 'running.txt')), true);
+    assert.ok(result.kept.some((k) => key(k.name) === key(t.wt) && /modified in the last two hours: running\.txt$/.test(k.why)), JSON.stringify(result.kept));
+});
+
+test('an old temp tree created under a day ago is kept @slow', () => {
+    const t = oldTemp();
+    const now = new Date();
+    fs.utimesSync(path.join(t.wt, '.git'), now, now);
+    const result = inTemp(t.tmpBase, () => sweep(t.r.root));
+    assert.equal(fs.existsSync(t.wt), true);
+    assert.ok(result.kept.some((k) => key(k.name) === key(t.wt) && /created under 24 hours ago/.test(k.why)), JSON.stringify(result.kept));
+});
+
+test('a landed commit amended afterwards, same author, date and subject, still holds work @slow', () => {
+    const r = repo();
+    const a = agent(r, 'agent-amend', 'm.txt');
+    r.git('cherry-pick', a.sha);
+    fs.appendFileSync(path.join(a.where, 'm.txt'), '\nthe fix that came later\n');
+    execFileSync('git', ['add', '-A'], { cwd: a.where });
+    execFileSync('git', ['commit', '-q', '--amend', '--no-edit'], { cwd: a.where });
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later() }));
+    assert.equal(fs.existsSync(a.where), true);
+    assert.equal(Object.fromEntries(result.kept.map((k) => [k.name, k.why]))['worktree-agent-amend'], 'holds commits HEAD lacks');
+    assert.match(r.git('branch', '--list', 'worktree-agent-amend'), /worktree-agent-amend/);
+});
+
+// agent() for a tracked file: `-a` commits a deletion, where agent()'s `add -A` is for a new one.
+function edit(r, name, file, body) {
+    const where = path.join(r.root, '.claude', 'worktrees', name);
+    r.git('worktree', 'add', '-q', '-b', 'worktree-' + name, where);
+    fs.writeFileSync(path.join(where, file), body);
+    execFileSync('git', ['commit', '-qam', name], { cwd: where });
+    return { where, sha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: where, encoding: 'utf8' }).trim() };
+}
+
+test('a landed commit amended afterwards to delete one more line still holds work @slow', () => {
+    const r = repo();
+    fs.writeFileSync(path.join(r.root, 'del.txt'), 'a\nb\nc\n');
+    r.git('add', '-A');
+    r.git('commit', '-qm', 'del');
+    const a = edit(r, 'agent-del', 'del.txt', 'b\nc\n');
+    r.git('cherry-pick', a.sha);
+    fs.writeFileSync(path.join(a.where, 'del.txt'), 'c\n');
+    execFileSync('git', ['commit', '-qa', '--amend', '--no-edit'], { cwd: a.where });
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later() }));
+    assert.equal(fs.existsSync(a.where), true);
+    assert.equal(Object.fromEntries(result.kept.map((k) => [k.name, k.why]))['worktree-agent-del'], 'holds commits HEAD lacks');
+});
+
+test('a deletions-only commit cherry-picked unchanged past moved context counts as landed @slow', () => {
+    const r = repo();
+    fs.writeFileSync(path.join(r.root, 'ctx.txt'), 'one\ntwo\nthree\nfour\nfive\n');
+    r.git('add', '-A');
+    r.git('commit', '-qm', 'ctx');
+    const a = edit(r, 'agent-cut', 'ctx.txt', 'one\ntwo\nfour\nfive\n');
+    fs.writeFileSync(path.join(r.root, 'ctx.txt'), 'ONE\ntwo\nthree\nfour\nfive\n');
+    r.git('commit', '-qam', 'main moved the context');
+    r.git('cherry-pick', a.sha);
+    assert.match(r.git('cherry', 'HEAD', 'worktree-agent-cut'), /^\+ /, 'git cherry alone does not see it landed');
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later() }));
+    assert.ok(result.removed.includes('worktree-agent-cut'), JSON.stringify(result));
+    assert.equal(fs.existsSync(a.where), false);
+});
+
+test('a cherry-pick whose context moved but whose lines are the same counts as landed @slow', () => {
+    const r = repo();
+    fs.writeFileSync(path.join(r.root, 'ctx.txt'), 'one\ntwo\nthree\nfour\nfive\n');
+    r.git('add', '-A');
+    r.git('commit', '-qm', 'ctx');
+    const where = path.join(r.root, '.claude', 'worktrees', 'agent-ctx');
+    r.git('worktree', 'add', '-q', '-b', 'worktree-agent-ctx', where);
+    fs.writeFileSync(path.join(where, 'ctx.txt'), 'one\ntwo\nTHREE\nfour\nfive\n');
+    execFileSync('git', ['commit', '-qam', 'agent-ctx'], { cwd: where });
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: where, encoding: 'utf8' }).trim();
+    fs.writeFileSync(path.join(r.root, 'ctx.txt'), 'ONE\ntwo\nthree\nfour\nfive\n');
+    r.git('commit', '-qam', 'main moved the context');
+    r.git('cherry-pick', sha);
+    assert.match(r.git('cherry', 'HEAD', 'worktree-agent-ctx'), /^\+ /, 'git cherry alone does not see it landed');
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later() }));
+    assert.ok(result.removed.includes('worktree-agent-ctx'), JSON.stringify(result));
+    assert.equal(fs.existsSync(where), false);
 });
 
 test('a commit landed under a new author date is still work HEAD lacks @slow', () => {

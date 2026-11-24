@@ -79,11 +79,32 @@ test('a tracked edit asked through another form of the path is refused and the t
     const where = path.join(link, 'eeeeeeee');
     r.git('worktree', 'add', '-q', '-b', 'fk/eeeeeeee', where);
     fs.writeFileSync(path.join(where, 'a.txt'), 'edited\n');
+    const t0 = Date.now();
     const res = removeWorktree(r.root, where);
     assert.equal(res.removed, false);
     assert.equal(typeof res.refused, 'string');
     assert.equal(fs.readFileSync(path.join(where, 'a.txt'), 'utf8'), 'edited\n');
     assert.equal(registered(r, 'eeeeeeee'), true);
+    // Only a tree read as still registered gets the second try.
+    if (process.platform === 'win32') assert.ok(Date.now() - t0 >= 1000, 'the Windows retry ran');
+});
+
+// With its .git file gone, git refuses the tree and still lists it under the real
+// path, so whether the directory goes is decided by the listing alone.
+test('a refused tree with no .git, asked through another form of the path, is not deleted @slow', () => {
+    const r = repo();
+    const realParent = tmp('fankeel-wtrm-real-');
+    const link = path.join(tmp('fankeel-wtrm-link-'), 'via');
+    junction(realParent, link);
+    const where = path.join(link, 'gggggggg');
+    r.git('worktree', 'add', '-q', '-b', 'fk/gggggggg', where);
+    fs.writeFileSync(path.join(where, 'work.txt'), 'unsaved\n');
+    fs.rmSync(path.join(where, '.git'));
+    const res = removeWorktree(r.root, where, { force: true });
+    assert.equal(res.removed, false);
+    assert.equal(typeof res.refused, 'string');
+    assert.equal(fs.readFileSync(path.join(where, 'work.txt'), 'utf8'), 'unsaved\n');
+    assert.equal(registered(r, 'gggggggg'), true);
 });
 
 // Git for Windows without core.longpaths cannot reach a path past 260 characters:
