@@ -282,11 +282,11 @@ const VERDICT_TONE: Record<GateTodo['verdict'], string> = {
 
 function TodoRows({ rows, from, onOpen }: { rows: GateTodo[]; from: number; onOpen(i: number): void }) {
   return (
-    <ul className="m-0 list-none border-t p-0">
+    <ul className="m-0 flex list-none flex-col gap-2 border-t p-0">
       {rows.map((t, k) => (
         <li key={(t.id ?? t.title) + '@' + (from + k)} className="border-b">
           <button type="button" data-action="todo-open" data-index={from + k} data-todo={t.id ?? ''} data-verdict={t.verdict} onClick={() => onOpen(from + k)}
-            className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-4 p-2 text-start transition-colors duration-150 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-12">
+            className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_auto] items-start gap-x-4 p-2 text-start outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12">
             <span className={'px-2 text-xs leading-6 whitespace-nowrap ' + VERDICT_TONE[t.verdict]}>{t.word}</span>
             <span className="flex min-w-0 flex-col gap-1">
               <span dir="auto" className="text-sm leading-relaxed [overflow-wrap:anywhere]">
@@ -294,6 +294,7 @@ function TodoRows({ rows, from, onOpen }: { rows: GateTodo[]; from: number; onOp
               </span>
               {t.note && <span dir="auto" title={t.note} className="line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{t.note}</span>}
             </span>
+            <span aria-hidden="true" className="self-center text-muted-foreground">›</span>
           </button>
         </li>
       ))}

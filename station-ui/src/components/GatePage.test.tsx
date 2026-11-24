@@ -492,6 +492,13 @@ describe('GatePage 盤點的 TODO 清單（spec §12，F2）', () => {
     expect(l.groups[3].rows[0]).toMatchObject({ id: 'watch-1', verdict: 'keep', word: '留著看', note: '' });
     expect(l.now.length + l.groups.reduce((n, g) => n + g.rows.length, 0)).toBe(56);
   });
+  it('todo rows sit 8px apart and carry a visible focus ring and a right chevron', () => {
+    render(<GateTodos list={gateTodosOf(SURVEY_TEXT)!} onOpen={() => {}} />);
+    const row = todoRows()[0];
+    expect(row.closest('ul')!.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-col', 'gap-2']));
+    expect(row.className.split(' ')).toEqual(expect.arrayContaining(['focus-visible:ring-[3px]', 'focus-visible:ring-ring/50']));
+    expect(row.textContent).toContain('›');
+  });
   it('a report with no do-now line and no TODO rows is not a patrol', () => {
     expect(gateTodosOf('做法一句話：搬到 React\n規模：換殼')).toBeNull();
   });
