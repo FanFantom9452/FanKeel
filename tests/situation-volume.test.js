@@ -102,6 +102,21 @@ test('mockup: none and a missing mockup: still answer first; a sketch dispatch a
     assert.match(entryProblem(sketches, 'direction sketch: A 時間軸 — 繞著時刻組織'), /no well-formed `volume:` line/);
 });
 
+test('two volume: lines: the later one wins, whichever order', () => {
+    const BIG = 'volume: now 950 · year 4,700 · payload 30 KB — corrected';
+    assert.equal(entryProblem(design([SMALL, BIG]), 'draw'), entryProblem(design([BIG]), 'draw'));
+    assert.match(entryProblem(design([SMALL, BIG]), 'draw'), /no `## Loading` section/);
+    assert.equal(entryProblem(design([BIG, SMALL]), 'draw'), null);
+    assert.equal(volumeOf(design([BIG, SMALL])).now, 12);
+});
+
+test('a heading that only starts with Loading is not ## Loading', () => {
+    const big = 'volume: now 950 · year 4,700 · payload 30 KB — counted';
+    for (const h of ['## Loadingx', '## LoadingBar']) {
+        assert.match(entryProblem(design([big], '\n\n' + h + '\n\ntext\n'), 'draw'), /no `## Loading` section/, h);
+    }
+});
+
 test('direction.md writes the same two lines, the threshold and ## Loading, outside the two gates', () => {
     const text = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-design', 'direction.md'), 'utf8').replace(/\r\n/g, '\n');
     const sec = text.split('\n## Volume, budget and Loading\n')[1];
