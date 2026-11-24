@@ -26,12 +26,14 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { parseArgs: parseArgv } = require('node:util');
 
 const { isRepo, repoRoot } = require('../lib/tracked.js');
 const { human, plural, section } = require('../lib/report.js');
 const { resolveRoot, findStateRoot, readActive } = require('../lib/registry.js');
 const { rootCounts } = require('../lib/scratch.js');
+const { removeWorktree } = require('../lib/worktree.js');
 
 // Best effort, like every other shell-out in this plugin. A git that is missing,
 // too old for a flag, or refusing for a reason of its own gives back null, and
@@ -410,14 +412,18 @@ function report(result) {
     return lines.join('\n');
 }
 
-// Every worktree-agent-* branch whose commits HEAD already has, with its
-// worktree when one is checked out and clean, is removed; anything holding
-// uncommitted files or a commit HEAD lacks is kept and said, never forced
-// (TODO agent 分支與 worktree 殘留). An agent-* directory under
-// .claude/worktrees/ that no worktree entry names is deleted under the same
-// quiet rule. A worktree in use by a live session, or whose directory or any
-// file under it, outside .git and node_modules, was modified within the last
-// two hours, may be an agent still running and is kept.
+// Every spent worktree is removed: an agent-* or fk/* branch whose commits
+// HEAD already has (same patch, or same author, date and subject), a temp
+// tree of this repo older than the quiet window, and an orphan directory
+// under .claude/worktrees/ or .fankeel/worktrees/ that no worktree entry
+// names. A tree that passed sweepable() is removed with force through
+// removeWorktree, so a junction or a locked file does not keep it
+// registered; one whose directory stays on disk is said as left. Anything
+// holding uncommitted files or a commit HEAD lacks is kept and said
+// (TODO agent 分支與 worktree 殘留). A worktree in use by a live session, or
+// whose directory or any file under it, outside .git and node_modules, was
+// modified within the last two hours, may be an agent still running and is
+// kept.
 const SWEEP_QUIET_MS = 2 * 3600000;
 
 // The first path under `dir` modified after `after`, `.git` and node_modules
@@ -464,58 +470,188 @@ function sweepable(w, now) {
     return null;
 }
 
-function sweep(root, { now = Date.now() } = {}) {
+// docs/90-agent/plans/2026-11-24-worktree-gc-design.md §2-§3.
+const DAY_MS = 24 * 3600000;
+const TEMP_TREE = /^fankeel-(ab-pin|base|drive-plugin)-/;
+const IDENTITY = '%an <%ae>%x1f%at%x1f%s';
+
+const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+// macOS's /var/folders is /private/var/folders to git.
+const real = (p) => { try { return norm(fs.realpathSync.native(p)); } catch (e) { return norm(p); } };
+
+// True when `ref` may hold work HEAD lacks. A `+` from `git cherry` still counts
+// as landed when HEAD's history has a commit with the same author, author date
+// and subject: cherry-pick and rebase keep the author date, so a new hash still
+// matches (§3). A re-dispatched implementer writes a new date and stays `+`.
+function holdsWork(root, ref, ids) {
+    const cherry = git(root, ['cherry', 'HEAD', ref]);
+    if (cherry === null) return true;
+    for (const line of cherry) {
+        if (!line.startsWith('+')) continue;
+        const id = git(root, ['log', '-1', '--format=' + IDENTITY, line.slice(2).trim()]);
+        if (!id || !ids().has(id[0])) return true;
+    }
+    return false;
+}
+
+// lib/stall.js:314: the temp directory as named and as resolved.
+function tempBases() {
+    const t = os.tmpdir();
+    let resolved = t;
+    try { resolved = fs.realpathSync.native(t); } catch (e) { /* keep the name */ }
+    return [...new Set([t, resolved])];
+}
+
+// The directory right under the temp directory that names a temp tree — the
+// tree itself (drive.js) or its parent (ab-pin/wt, base/tree) — or null.
+function tempRoot(p, bases) {
+    const raw = path.resolve(p);
+    const at = norm(raw);
+    for (const b of bases) {
+        const nb = norm(b);
+        if (!at.startsWith(nb + path.sep)) continue;
+        const top = at.slice(nb.length + 1).split(path.sep)[0];
+        if (TEMP_TREE.test(top)) return raw.slice(0, nb.length + 1 + top.length);
+    }
+    return null;
+}
+
+// Milliseconds since HEAD's commit; the directory's mtime when there is no HEAD
+// (a `git worktree add` killed halfway); null when neither can be read.
+function headAge(dir, now) {
+    const t = git(dir, ['log', '-1', '--format=%ct', 'HEAD']);
+    if (t && t[0]) return now - Number(t[0]) * 1000;
+    try { return now - fs.statSync(dir).mtimeMs; } catch (e) { return null; }
+}
+
+function quietFor(dir, now, ms) {
+    try {
+        if (now - fs.statSync(dir).mtimeMs < ms) return false;
+    } catch (e) { return false; }
+    return touchedSince(dir, now - ms) === null;
+}
+
+// An unregistered temp directory is this repository's only when a `.git` file in
+// it, or one level down, points into this repository's git directory: another
+// checkout's suite makes the same names under the same %TEMP%.
+function oursTemp(dir, commons) {
+    const probe = [dir];
+    try {
+        for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory()) probe.push(path.join(dir, d.name));
+    } catch (e) { return false; }
+    return probe.some((p) => {
+        let m;
+        try { m = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(path.join(p, '.git'), 'utf8')); } catch (e) { return false; }
+        if (!m) return false;
+        const target = path.resolve(p, m[1].trim());
+        return [norm(target), real(target)].some((t) => commons.some((c) => t.startsWith(c + path.sep)));
+    });
+}
+
+function sweep(root, { now = Date.now(), dryRun = false } = {}) {
     const removed = [];
     const kept = [];
+    const gone = new Set();
+    let seen = null;
+    const ids = () => seen || (seen = new Set(git(root, ['log', '--format=' + IDENTITY, 'HEAD']) || []));
+    // Only past sweepable() or the temp tree's day: --force is what takes the
+    // ignored node_modules and the junction, and lib/worktree.js deletes the shell.
+    const take = (w) => {
+        if (dryRun) return null;
+        const r = removeWorktree(root, w.path, { force: true });
+        if (r.refused) return 'git worktree remove refused: ' + r.refused;
+        if (r.left) return 'unregistered, but its directory is still on disk';
+        gone.add(norm(w.path));
+        return null;
+    };
     const listed = worktreesOf(root);
     const trees = new Map(listed.filter((w) => w.branch).map((w) => [w.branch, w]));
-    const names = git(root, ['branch', '--list', 'worktree-agent-*', '--format=%(refname:short)']);
-    if (names === null) kept.push({ name: root, why: 'git branch --list failed' });
-    for (const name of (names || []).map((s) => s.trim()).filter(Boolean)) {
-        const cherry = git(root, ['cherry', 'HEAD', name]);
-        if (cherry === null || cherry.some((l) => l.startsWith('+'))) { kept.push({ name, why: 'holds commits HEAD lacks' }); continue; }
+    const withTree = checkedOut(root);
+    // Invariant 1: another session's entry is read here, never written.
+    const live = readActive(findStateRoot(root) || root).map((e) => e.sessionId.toLowerCase());
+    const branches = (pattern) => git(root, ['branch', '--list', pattern, '--format=%(refname:short)']);
+    const agents = branches('worktree-agent-*');
+    if (agents === null) kept.push({ name: root, why: 'git branch --list failed' });
+    const fks = (branches('fk/*') || []).map((s) => s.trim()).filter((s) => /^fk\/[0-9a-f]{8}$/i.test(s));
+    for (const name of (agents || []).map((s) => s.trim()).filter(Boolean).concat(fks)) {
+        const id8 = name.startsWith('fk/') ? name.slice(3).toLowerCase() : null;
+        if (id8 && live.some((id) => id.startsWith(id8))) { kept.push({ name, why: 'session ' + id8 + ' 還在' }); continue; }
         const w = trees.get(name);
+        if (id8 && !w && withTree.has(name)) { kept.push({ name, why: 'checked out in the main or the current worktree' }); continue; }
+        if (holdsWork(root, name, ids)) { kept.push({ name, why: 'holds commits HEAD lacks' }); continue; }
         if (w) {
-            const why = sweepable(w, now);
+            const why = sweepable(w, now) || take(w);
             if (why) { kept.push({ name, why }); continue; }
-            if (git(root, ['worktree', 'remove', w.path]) === null) { kept.push({ name, why: 'git worktree remove failed for ' + w.path }); continue; }
         }
-        if (git(root, ['branch', '-D', name]) === null) { kept.push({ name, why: 'git branch -D failed' }); continue; }
+        if (!dryRun && git(root, ['branch', '-D', name]) === null) { kept.push({ name, why: 'git branch -D failed' }); continue; }
         removed.push(name);
     }
     for (const w of listed.filter((t) => !t.branch && path.basename(t.path).startsWith('agent-'))) {
+        const name = path.normalize(w.path);
         const head = git(w.path, ['rev-parse', 'HEAD']);
-        const cherry = head && head[0] ? git(root, ['cherry', 'HEAD', head[0]]) : null;
-        if (cherry === null || cherry.some((l) => l.startsWith('+'))) { kept.push({ name: path.normalize(w.path), why: 'holds commits HEAD lacks' }); continue; }
-        const why = sweepable(w, now);
-        if (why) { kept.push({ name: path.normalize(w.path), why }); continue; }
-        if (git(root, ['worktree', 'remove', w.path]) === null) { kept.push({ name: path.normalize(w.path), why: 'git worktree remove failed' }); continue; }
-        removed.push(path.normalize(w.path));
+        if (!head || !head[0] || holdsWork(root, head[0], ids)) { kept.push({ name, why: 'holds commits HEAD lacks' }); continue; }
+        const why = sweepable(w, now) || take(w);
+        if (why) { kept.push({ name, why }); continue; }
+        removed.push(name);
     }
-    // A directory under .claude/worktrees/ named agent-* that no `git worktree list`
-    // entry points at: Windows unregistered it and a locked file kept the directory
-    // (TODO worktree remove 失敗堆積). Only agent-* — a desktop session's worktree is
-    // .claude/worktrees/<name> — and only once quiet for two hours, like the rest.
+    // Temp trees are thrown away by design, so no git cherry. A lock — the
+    // `initializing` a killed `git worktree add` leaves — would make --force refuse.
+    const bases = tempBases();
+    for (const w of listed) {
+        const top = tempRoot(w.path, bases);
+        if (!top) continue;
+        const name = path.normalize(w.path);
+        const age = headAge(w.path, now);
+        if (age === null) { kept.push({ name, why: 'temp worktree cannot be dated' }); continue; }
+        if (age < DAY_MS) { kept.push({ name, why: 'temp worktree HEAD is under 24 hours old' }); continue; }
+        if (!dryRun) git(root, ['worktree', 'unlock', w.path]);
+        const why = take(w);
+        if (why) { kept.push({ name, why }); continue; }
+        if (!dryRun && norm(top) !== norm(w.path)) {
+            try { fs.rmSync(top, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* the next sweep's orphan pass */ }
+        }
+        removed.push(name);
+    }
+    // Directories no `git worktree list` entry points at: Windows unregistered one
+    // and a locked file kept it (TODO worktree remove 失敗堆積), or a run was killed.
+    // Unfiltered: `listed` drops the main and the current worktree, and is empty
+    // when the call fails, which would make every registered directory an orphan.
     const orphans = [];
-    const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
-    // Unfiltered: `listed` drops the main and the current worktree, and is empty when
-    // the call fails, which would make every registered directory an orphan.
     const raw = git(root, ['worktree', 'list', '--porcelain']);
-    const registered = new Set((raw || []).filter((l) => l.startsWith('worktree ')).map((l) => norm(l.slice('worktree '.length))));
-    const base = path.join(root, '.claude', 'worktrees');
-    let names2 = [];
+    const registered = (raw || []).filter((l) => l.startsWith('worktree ')).map((l) => real(l.slice('worktree '.length)));
+    const inUse = worktreesInUse(root).map(real);
+    const common = (git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']) || [])[0];
+    const commons = common ? [...new Set([norm(common), real(common)])] : [];
     if (raw === null) kept.push({ name: root, why: 'git worktree list failed' });
-    else try { names2 = fs.readdirSync(base, { withFileTypes: true }); } catch (e) { /* no worktrees directory */ }
-    for (const d of names2) {
-        if (!d.isDirectory() || !d.name.startsWith('agent-')) continue;
-        const where = path.normalize(path.join(base, d.name));
-        if (registered.has(norm(where))) continue;
-        let quiet = null;
-        try { quiet = now - fs.statSync(where).mtimeMs >= SWEEP_QUIET_MS ? touchedSince(where, now - SWEEP_QUIET_MS) : where; } catch (e) { quiet = where; }
-        if (quiet) { kept.push({ name: where, why: 'orphaned agent directory modified in the last two hours' }); continue; }
-        try { fs.rmSync(where, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* checked below */ }
-        if (fs.existsSync(where)) { kept.push({ name: where, why: 'orphaned agent directory could not be deleted' }); continue; }
-        orphans.push(where);
+    const spots = raw === null ? [] : [
+        // A desktop session's worktree is .claude/worktrees/<name>: only agent-* here.
+        { dir: path.join(root, '.claude', 'worktrees'), match: (n) => n.startsWith('agent-'), quiet: SWEEP_QUIET_MS, what: 'orphaned agent directory', loud: true },
+        { dir: path.join(root, '.fankeel', 'worktrees'), match: () => true, quiet: SWEEP_QUIET_MS, what: 'orphaned fankeel worktree directory', loud: true },
+        ...bases.map((dir) => ({ dir, match: (n) => TEMP_TREE.test(n), quiet: DAY_MS, what: 'orphaned temp directory', loud: false, own: true })),
+    ];
+    const done = new Set();
+    for (const spot of spots) {
+        let entries = [];
+        try { entries = fs.readdirSync(spot.dir, { withFileTypes: true }); } catch (e) { /* nothing there */ }
+        for (const d of entries) {
+            if (!d.isDirectory() || !spot.match(d.name)) continue;
+            const where = path.normalize(path.join(spot.dir, d.name));
+            const at = real(where);
+            if (done.has(at)) continue;
+            done.add(at);
+            if (registered.some((r) => r === at || r.startsWith(at + path.sep))) continue;
+            if (spot.own && !oursTemp(where, commons)) continue;
+            if (inUse.includes(at)) { kept.push({ name: where, why: 'in use by a live session' }); continue; }
+            if (!quietFor(where, now, spot.quiet)) {
+                if (spot.loud) kept.push({ name: where, why: spot.what + ' modified in the last two hours' });
+                continue;
+            }
+            if (!dryRun) {
+                try { fs.rmSync(where, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* checked below */ }
+                if (fs.existsSync(where)) { kept.push({ name: where, why: spot.what + ' could not be deleted' }); continue; }
+            }
+            orphans.push(where);
+        }
     }
     return { removed, kept, orphans };
 }

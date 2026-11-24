@@ -1,0 +1,144 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { sweep } = require('../scripts/residue.js');
+const tmp = require('./tmp.js');
+
+const HOUR = 3600000;
+const later = () => Date.now() + 25 * HOUR;
+const key = (p) => {
+    let r = path.resolve(p);
+    try { r = fs.realpathSync.native(r); } catch (e) { /* gone */ }
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+};
+
+// Every sweep here runs with the temp directory pointed at a scratch one: sweep
+// deletes old fankeel-* temp directories, and the machine's own are not ours.
+function inTemp(dir, fn) {
+    const names = ['TEMP', 'TMP', 'TMPDIR'];
+    const saved = names.map((k) => process.env[k]);
+    for (const k of names) process.env[k] = dir;
+    try { return fn(); } finally {
+        names.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
+    }
+}
+
+function repo() {
+    const root = tmp('fankeel-gc-');
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    git('config', 'user.email', 't@example.com');
+    git('config', 'user.name', 'T');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.claude/worktrees/\n.fankeel/\nnode_modules\n');
+    fs.writeFileSync(path.join(root, 'base.txt'), 'base\n');
+    git('add', '-A');
+    git('commit', '-qm', 'first');
+    return { root, git };
+}
+
+function agent(r, name, file) {
+    const where = path.join(r.root, '.claude', 'worktrees', name);
+    r.git('worktree', 'add', '-q', '-b', 'worktree-' + name, where);
+    fs.writeFileSync(path.join(where, file), name);
+    execFileSync('git', ['add', '-A'], { cwd: where });
+    execFileSync('git', ['commit', '-qm', name], { cwd: where });
+    return { where, sha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: where, encoding: 'utf8' }).trim() };
+}
+
+function fk(r, id, active) {
+    const where = path.join(r.root, '.fankeel', 'worktrees', id);
+    r.git('worktree', 'add', '-q', '-b', 'fk/' + id, where);
+    const sessions = path.join(r.root, '.fankeel', 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.writeFileSync(path.join(sessions, id + '-0000-4000-8000-000000000001.json'), JSON.stringify({
+        task: 't', stage: 'build', active, worktree: { path: '.fankeel/worktrees/' + id, branch: 'fk/' + id },
+    }) + '\n');
+    return where;
+}
+
+function junction(target, link) {
+    if (process.platform === 'win32') execFileSync('cmd', ['/c', 'mklink', '/J', link, target], { stdio: 'ignore' });
+    else fs.symlinkSync(target, link, 'dir');
+}
+
+// The design's verification list (a)-(f), in one repository.
+function world() {
+    const r = repo();
+    const a = fk(r, 'aaaaaaaa', false);
+    const b = fk(r, 'bbbbbbbb', true);
+    const tmpBase = tmp('fankeel-gc-tmp-');
+    const c = path.join(tmpBase, 'fankeel-ab-pin-x', 'wt');
+    fs.mkdirSync(path.dirname(c), { recursive: true });
+    r.git('worktree', 'add', '-q', '--detach', c);
+    r.git('worktree', 'lock', '--reason', 'initializing', c);
+    const stray = path.join(tmpBase, 'fankeel-base-y');
+    fs.mkdirSync(path.join(stray, 'tree'), { recursive: true });
+    fs.writeFileSync(path.join(stray, 'tree', '.git'), 'gitdir: ' + path.join(r.root, '.git', 'worktrees', 'tree') + '\n');
+    const foreign = path.join(tmpBase, 'fankeel-base-z');
+    fs.mkdirSync(foreign);
+    fs.writeFileSync(path.join(foreign, 'x.txt'), 'another checkout');
+    const d = agent(r, 'agent-d', 'd.txt');
+    r.git('cherry-pick', '--no-commit', d.sha);
+    fs.appendFileSync(path.join(r.root, 'd.txt'), ' changed on the way in\n');
+    r.git('add', '-A');
+    r.git('commit', '-q', '-C', d.sha);
+    const e = agent(r, 'agent-e', 'e.txt');
+    r.git('cherry-pick', e.sha);
+    const outside = tmp('fankeel-gc-outside-');
+    fs.writeFileSync(path.join(outside, 'keep.txt'), 'keep');
+    junction(outside, path.join(e.where, 'node_modules'));
+    const f = path.join(r.root, '.fankeel', 'worktrees', 'ffffffff');
+    fs.mkdirSync(f, { recursive: true });
+    fs.writeFileSync(path.join(f, 'left.txt'), 'x');
+    return { r, a, b, c, stray, foreign, d: d.where, e: e.where, f, outside, tmpBase };
+}
+
+const branchesOf = (list) => list.filter((n) => !path.isAbsolute(n)).sort();
+const pathsOf = (list) => list.filter((n) => path.isAbsolute(n)).map(key).sort();
+
+test('dryRun names what sweep would take and takes nothing @slow', () => {
+    const w = world();
+    const result = inTemp(w.tmpBase, () => sweep(w.r.root, { now: later(), dryRun: true }));
+    assert.deepEqual(branchesOf(result.removed), ['fk/aaaaaaaa', 'worktree-agent-d', 'worktree-agent-e']);
+    assert.deepEqual(pathsOf(result.removed), [key(w.c)]);
+    assert.deepEqual(pathsOf(result.orphans), [key(w.f), key(w.stray)].sort());
+    for (const p of [w.a, w.b, w.c, w.d, w.e, w.f, w.stray, w.foreign]) assert.equal(fs.existsSync(p), true, p + ' survives a dry run');
+    assert.match(w.r.git('branch', '--list', 'fk/aaaaaaaa'), /fk\/aaaaaaaa/);
+    assert.match(w.r.git('worktree', 'list', '--porcelain'), /locked/);
+});
+
+test('sweep takes the stood-down fk tree, the old temp tree, the re-hashed and junctioned agent trees and the orphans @slow', () => {
+    const w = world();
+    const result = inTemp(w.tmpBase, () => sweep(w.r.root, { now: later() }));
+    for (const p of [w.a, w.c, path.dirname(w.c), w.d, w.e, w.f, w.stray]) assert.equal(fs.existsSync(p), false, p + ' is gone');
+    assert.equal(fs.existsSync(w.b), true, 'a live session keeps its tree');
+    assert.equal(fs.existsSync(w.foreign), true, 'a temp directory no .git ties to this repo is not ours');
+    assert.equal(fs.readFileSync(path.join(w.outside, 'keep.txt'), 'utf8'), 'keep', 'the junction target survives');
+    assert.equal(w.r.git('branch', '--list', 'fk/aaaaaaaa'), '');
+    assert.match(w.r.git('branch', '--list', 'fk/bbbbbbbb'), /fk\/bbbbbbbb/);
+    const why = Object.fromEntries(result.kept.map((k) => [k.name, k.why]));
+    assert.equal(why['fk/bbbbbbbb'], 'session bbbbbbbb 還在');
+    const entry = JSON.parse(fs.readFileSync(path.join(w.r.root, '.fankeel', 'sessions', 'aaaaaaaa-0000-4000-8000-000000000001.json'), 'utf8'));
+    assert.equal(entry.worktree.path, '.fankeel/worktrees/aaaaaaaa', 'sweep never writes another session\'s entry');
+});
+
+test('a temp tree under a day old is kept @slow', () => {
+    const w = world();
+    const result = inTemp(w.tmpBase, () => sweep(w.r.root, { now: Date.now() + 3 * HOUR }));
+    assert.equal(fs.existsSync(w.c), true);
+    assert.ok(result.kept.some((k) => key(k.name) === key(w.c) && /24 hours/.test(k.why)));
+});
+
+test('a commit landed under a new author date is still work HEAD lacks @slow', () => {
+    const r = repo();
+    const a = agent(r, 'agent-redo', 'r.txt');
+    fs.writeFileSync(path.join(r.root, 'r.txt'), 'redone\n');
+    r.git('add', '-A');
+    execFileSync('git', ['commit', '-qm', 'agent-redo'], { cwd: r.root, env: { ...process.env, GIT_AUTHOR_DATE: '2001-01-01T00:00:00Z' } });
+    const result = inTemp(tmp('fankeel-gc-tmp-'), () => sweep(r.root, { now: later() }));
+    assert.equal(fs.existsSync(a.where), true);
+    assert.match(Object.fromEntries(result.kept.map((k) => [k.name, k.why]))['worktree-agent-redo'], /commits HEAD lacks/);
+});
