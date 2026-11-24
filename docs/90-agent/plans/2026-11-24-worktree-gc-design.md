@@ -20,7 +20,7 @@ status: design-intent
 
 ## 2. sweep 自動刪的種類
 
-- `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`，同時把那筆 entry 的 `worktree` 欄位清掉，免得 adopt（`scripts/task.js:1805`）接到死路徑。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
+- `fk/<id8>` 分支與它的 `.fankeel/worktrees/<id8>`：registry 裡 id 以 `<id8>` 開頭的 entry 已 stood down 或不存在、`git cherry HEAD fk/<id8>` 沒有 `+`、`sweepable()` 通過，就移除 worktree 並 `branch -D`。sweep 不寫那筆 entry（Invariant 1：不寫別的 session 的檔）；改由 `task.js adopt`（`scripts/task.js:1805`）在抄 `worktree` 欄位前檢查目錄還在，不在就不抄並印一行 `worktree: <path> 已不在，沒接`。entry 還 active 的一律 kept，理由寫「session <id8> 還在」。
 - 孤兒目錄：`.fankeel/worktrees/` 底下任何沒有登記的目錄，和 `.claude/worktrees/agent-*` 一樣，兩小時沒動就刪。
 - 暫存樹：登記路徑在 `os.tmpdir()` 底下、路徑本身或上層目錄名合 `^fankeel-(ab-pin|base|drive-plugin)-` 的 worktree（`ab-pin` 由 `tests/ab-build-verify.test.js:39` 建在 `<tmp>/fankeel-ab-pin-X/wt`，`base` 由 `scripts/suite.js` 建，`drive.js` 是 `<tmp>/fankeel-drive-plugin-<pid>-<ts>` 本身），HEAD 超過 24 小時就 `worktree unlock` 再 `removeWorktree(force)`，不論有沒有 `locked`。同名但沒登記的暫存目錄超過 24 小時就刪。暫存樹不看 `git cherry`：它們本來就是丟棄用的。
 - 手建、不合任何樣式的（例如 `mainck`）不刪，只算進第 4 節的數字。
@@ -58,4 +58,4 @@ status: design-intent
 
 ## 驗證
 
-`tests/residue-sweep-gc.test.js`，現在會紅，做完會綠。在暫存 repo 裡建：(a) stood-down session 的 `fk/<id8>` worktree，已落地；(b) active session 的 `fk/<id8>` worktree；(c) 25 小時前、`locked initializing` 的 `fankeel-ab-pin-*` 暫存樹；(d) HEAD 是 cherry-pick 換過 hash 的 `agent-*` worktree；(e) 含一個 junction（非 Windows 用 symlink）指向 repo 外目錄的 `agent-*` worktree；(f) `.fankeel/worktrees/` 下沒登記的目錄；(g) 已落地、24 小時沒動的 `claude/x` 分支。跑 `sweep()` 後 a、c、d、e、f 的目錄都不在，b 與 g 還在，junction 的目標檔還在，a 的 entry 沒有 `worktree` 欄位；`dryRun` 回報同樣的清單卻什麼都沒刪，並把 g 列為待確認。另一條：`removeWorktree` 不帶 `force` 時，有改過 tracked 檔的 worktree 被 git 拒絕、目錄完整。產物檢查：orient 印的可清數等於同一次 dryRun 的清單長度。
+`tests/residue-sweep-gc.test.js`，現在會紅，做完會綠。在暫存 repo 裡建：(a) stood-down session 的 `fk/<id8>` worktree，已落地；(b) active session 的 `fk/<id8>` worktree；(c) 25 小時前、`locked initializing` 的 `fankeel-ab-pin-*` 暫存樹；(d) HEAD 是 cherry-pick 換過 hash 的 `agent-*` worktree；(e) 含一個 junction（非 Windows 用 symlink）指向 repo 外目錄的 `agent-*` worktree；(f) `.fankeel/worktrees/` 下沒登記的目錄；(g) 已落地、24 小時沒動的 `claude/x` 分支。跑 `sweep()` 後 a、c、d、e、f 的目錄都不在，b 與 g 還在，junction 的目標檔還在；adopt a 的 entry 時不抄 `worktree`、印出已不在；`dryRun` 回報同樣的清單卻什麼都沒刪，並把 g 列為待確認。另一條：`removeWorktree` 不帶 `force` 時，有改過 tracked 檔的 worktree 被 git 拒絕、目錄完整。產物檢查：orient 印的可清數等於同一次 dryRun 的清單長度。
