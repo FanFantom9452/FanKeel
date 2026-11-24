@@ -2149,7 +2149,7 @@ function cmdLand(root, opts) {
     if (g) {
         try {
             const residue = require('./residue.js');
-            const result = residue.sweep(projectRoot, { dryRun: true });
+            const result = residue.sweep(projectRoot, { dryRun: true, confirm: false });
             const limit = profile.worktreeLimit(valuesOfRecord(root, current, opts));
             const line = residue.worktreeLine(result, limit);
             if (line) wt = { line, limit, idle: result.idle, kept: result.idle > limit ? result.kept : [] };

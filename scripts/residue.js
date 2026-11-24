@@ -231,6 +231,10 @@ function worktreesOf(root) {
             all.push(current);
         } else if (line.startsWith('branch ') && current) {
             current.branch = line.slice('branch '.length).replace(/^refs\/heads\//, '');
+        } else if (line.startsWith('HEAD ') && current) {
+            current.head = line.slice('HEAD '.length);
+        } else if (line.startsWith('prunable') && current) {
+            current.prunable = true;
         }
     }
     // Two exclusions, and they are different. The first entry is the main
@@ -550,7 +554,9 @@ function oursTemp(dir, commons) {
     });
 }
 
-function sweep(root, { now = Date.now(), dryRun = false } = {}) {
+// `confirm: false` skips the claude/* pass, a git cherry and log per branch,
+// for a caller that reads only the counts.
+function sweep(root, { now = Date.now(), dryRun = false, confirm: ask = true } = {}) {
     const removed = [];
     const kept = [];
     const gone = new Set();
@@ -566,11 +572,26 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
         gone.add(norm(w.path));
         return null;
     };
-    const listed = worktreesOf(root);
-    const trees = new Map(listed.filter((w) => w.branch).map((w) => [w.branch, w]));
+    const all = worktreesOf(root);
     const withTree = checkedOut(root);
     // Invariant 1: another session's entry is read here, never written.
     const live = readActive(findStateRoot(root) || root).map((e) => e.sessionId.toLowerCase());
+    const liveFk = (b) => Boolean(b) && /^fk\//.test(b) && live.some((id) => id.startsWith(b.slice(3).toLowerCase()));
+    // A registration whose directory is gone: sweepable() cannot stat it and
+    // headAge() cannot date it, so no pass below took it and idle counted it for
+    // good. Git leaves a locked one off `prunable`; a detached one is kept while
+    // its HEAD is the only ref to work HEAD lacks.
+    const stale = all.filter((w) => w.prunable && !w.inUse && !liveFk(w.branch) && !fs.existsSync(w.path));
+    for (const w of stale) {
+        const name = path.normalize(w.path);
+        if (!w.branch && (!w.head || holdsWork(root, w.head, ids))) { kept.push({ name, why: 'holds commits HEAD lacks' }); continue; }
+        const why = take(w);
+        if (why) { kept.push({ name, why }); continue; }
+        if (w.branch) withTree.delete(w.branch);
+        removed.push(name);
+    }
+    const listed = all.filter((w) => !stale.includes(w));
+    const trees = new Map(listed.filter((w) => w.branch).map((w) => [w.branch, w]));
     const branches = (pattern) => git(root, ['branch', '--list', pattern, '--format=%(refname:short)']);
     const agents = branches('worktree-agent-*');
     if (agents === null) kept.push({ name: root, why: 'git branch --list failed' });
@@ -662,7 +683,7 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
     // that desktop session is still open. Landed, clean and a day quiet is put to
     // the user once, at land.
     const confirm = [];
-    for (const name of (branches('claude/*') || []).map((s) => s.trim()).filter(Boolean)) {
+    for (const name of ask ? (branches('claude/*') || []).map((s) => s.trim()).filter(Boolean) : []) {
         const w = trees.get(name);
         if (!w && withTree.has(name)) continue;
         if (holdsWork(root, name, ids)) continue;
@@ -679,8 +700,7 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
     // compared with the trees no live entry points at, quiet the same two hours
     // sweepable() asks — not with the registered total. A tree whose directory
     // is gone is idle: nobody can be working in it.
-    const liveFk = (b) => Boolean(b) && /^fk\//.test(b) && live.some((id) => id.startsWith(b.slice(3).toLowerCase()));
-    const idle = listed.filter((w) => !gone.has(norm(w.path)) && !w.inUse && !liveFk(w.branch)
+    const idle = all.filter((w) => !gone.has(norm(w.path)) && !w.inUse && !liveFk(w.branch)
         && (!fs.existsSync(w.path) || quietFor(w.path, now, SWEEP_QUIET_MS))).length;
     return { removed, kept, orphans, confirm, idle };
 }

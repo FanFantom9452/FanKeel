@@ -209,6 +209,46 @@ test('idle does not count an fk tree whose live session entry names no worktree 
     assert.deepEqual(result.removed, []);
 });
 
+test('confirm: false runs no git for claude/* branches and returns confirm [] @slow', () => {
+    const w = world();
+    claudeBranch(w.r, 'claude/x');
+    // residue.js takes execFileSync at require time: a fresh copy sees the spy.
+    const cp = require('node:child_process');
+    const orig = cp.execFileSync;
+    const calls = [];
+    cp.execFileSync = function (file, args, ...rest) { calls.push(args || []); return orig.call(this, file, args, ...rest); };
+    const id = require.resolve('../scripts/residue.js');
+    const cached = require.cache[id];
+    let spied;
+    try { delete require.cache[id]; spied = require(id); } finally { cp.execFileSync = orig; require.cache[id] = cached; }
+    const named = () => calls.some((a) => a.includes('claude/x'));
+    const asked = inTemp(w.tmpBase, () => spied.sweep(w.r.root, { now: later(), dryRun: true }));
+    assert.deepEqual(asked.confirm, [{ branch: 'claude/x', worktree: null }]);
+    assert.equal(named(), true, 'the default still reads claude/*');
+    calls.length = 0;
+    const quiet = inTemp(w.tmpBase, () => spied.sweep(w.r.root, { now: later(), dryRun: true, confirm: false }));
+    assert.deepEqual(quiet.confirm, []);
+    assert.equal(named(), false, calls.map((a) => a.join(' ')).join('\n'));
+    assert.equal(quiet.idle, asked.idle);
+});
+
+test('a registered tree whose directory is gone is counted clearable, then taken and no longer idle @slow', () => {
+    const r = repo();
+    const where = path.join(r.root, '.fankeel', 'worktrees', 'gggggggg');
+    r.git('worktree', 'add', '-q', '-b', 'fk/gggggggg', where);
+    fs.rmSync(where, { recursive: true, force: true });
+    const base = tmp('fankeel-gc-tmp-');
+    const dry = inTemp(base, () => sweep(r.root, { now: later(), dryRun: true }));
+    assert.equal(dry.idle, 1);
+    assert.deepEqual(pathsOf(dry.removed), [key(where)]);
+    assert.match(r.git('worktree', 'list', '--porcelain'), /gggggggg/, 'a dry run takes nothing');
+    const result = inTemp(base, () => sweep(r.root, { now: later() }));
+    assert.deepEqual(result.removed, dry.removed, 'the dry run named what the sweep took');
+    assert.equal(result.idle, 0);
+    assert.doesNotMatch(r.git('worktree', 'list', '--porcelain'), /gggggggg/);
+    assert.equal(inTemp(base, () => sweep(r.root, { now: later() })).idle, 0, 'the count stays down');
+});
+
 test('worktreeLine prints idle and clearable, and the limit only past it', () => {
     const r = (idle, removed, orphans) => ({ removed, kept: [{ name: 'fk/bbbbbbbb', why: 'session bbbbbbbb 還在' }], orphans, confirm: [], idle });
     assert.equal(worktreeLine(r(0, [], []), 10), null);

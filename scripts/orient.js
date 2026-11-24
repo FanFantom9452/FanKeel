@@ -151,7 +151,7 @@ const profileLib = require('../lib/profile.js');
 function worktreeState(dir, configDir) {
     if (!isRepo(dir)) return null;
     try {
-        const result = residue.sweep(dir, { dryRun: true });
+        const result = residue.sweep(dir, { dryRun: true, confirm: false });
         const limit = profileLib.worktreeLimit(profileLib.read(dir, configDir).values);
         return residue.worktreeLine(result, limit);
     } catch (e) {

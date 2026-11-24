@@ -140,12 +140,6 @@ function commitPaths(git, dir, paths, message) {
     }
 }
 
-// A worktree remove that Windows refused because a file was still open gets one
-// more try after this long; a second refusal is kept and said.
-const REMOVE_RETRY_MS = 1000;
-function sleepMs(ms) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
 // design 2026-11-16-branch-gap §5: an implementer that detached HEAD leaves symbolic-ref no
 // name, and its `worktree-agent-<x>` branch stayed behind every landed block. Agent isolation
 // puts that branch in `.claude/worktrees/agent-<x>` — observed, not promised — so the branch
@@ -224,11 +218,7 @@ function landWorktree(top, block, run, oneLine, lockRetry = (r) => ({ r, note: '
     if (tracked.status === 0 && !tracked.stdout.trim()) run(wt, ['clean', '-fdq']);
     // design 2026-11-24-worktree-gc §1: no force — git still refuses a tracked edit, and
     // removeWorktree deletes a directory git unregistered but left (a junction, a locked file).
-    let taken = removeWorktree(top, wt);
-    if (taken.refused && process.platform === 'win32') {
-        sleepMs(REMOVE_RETRY_MS);
-        taken = removeWorktree(top, wt);
-    }
+    const taken = removeWorktree(top, wt);
     if (taken.refused) return { kept: block.worktree + ' — ' + taken.refused };
     const named = branch.status === 0 ? branch.stdout.trim() : '';
     if (named) run(top, ['branch', '-D', named]);

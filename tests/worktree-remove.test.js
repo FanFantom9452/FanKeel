@@ -69,6 +69,23 @@ test('a junction inside goes with the tree and its target survives @slow', () =>
     assert.equal(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8'), 'keep');
 });
 
+// git lists the tree under its real path; asked through a junctioned parent,
+// a plain path compare read git's dirty-tree refusal as "already unregistered".
+test('a tracked edit asked through another form of the path is refused and the tree kept @slow', () => {
+    const r = repo();
+    const realParent = tmp('fankeel-wtrm-real-');
+    const link = path.join(tmp('fankeel-wtrm-link-'), 'via');
+    junction(realParent, link);
+    const where = path.join(link, 'eeeeeeee');
+    r.git('worktree', 'add', '-q', '-b', 'fk/eeeeeeee', where);
+    fs.writeFileSync(path.join(where, 'a.txt'), 'edited\n');
+    const res = removeWorktree(r.root, where);
+    assert.equal(res.removed, false);
+    assert.equal(typeof res.refused, 'string');
+    assert.equal(fs.readFileSync(path.join(where, 'a.txt'), 'utf8'), 'edited\n');
+    assert.equal(registered(r, 'eeeeeeee'), true);
+});
+
 // Git for Windows without core.longpaths cannot reach a path past 260 characters:
 // `worktree remove` deletes what it can, unregisters the tree anyway and exits 255.
 test('git failing after it unregistered the tree still ends with the directory gone @slow', { skip: process.platform !== 'win32' && 'the 260-character limit is Git for Windows\'' }, () => {
