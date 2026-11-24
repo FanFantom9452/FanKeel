@@ -556,8 +556,8 @@ test('profile set prompt.* prints what the line costs a turn and each stage\'s r
     assert.match(out, /^room under 2640: survey -?\d+ · design -?\d+ · plan -?\d+ · build -?\d+ · verify -?\d+ · audit -?\d+ · land -?\d+$/m);
     const room = Object.fromEntries(roomLine.split(' · ').map((p) => p.split(' ')).map(([s, r]) => [s, Number(r)]));
     for (const s of ['survey', 'design', 'plan', 'build', 'verify', 'audit', 'land']) {
-        // survey floor -30: raised by the considerations row (11-06 patrol); BLOCK_CAP in scripts/task.js is 2640
-        assert.ok(room[s] > (s === 'survey' ? -30 : 0), s + ' stays under the cap: ' + roomLine);
+        // survey floor -90: raised by the considerations row (11-06 patrol), then the scale: template line (11-24, -80 measured; user-approved); BLOCK_CAP in scripts/task.js is 2640
+        assert.ok(room[s] > (s === 'survey' ? -90 : 0), s + ' stays under the cap: ' + roomLine);
     }
     assert.equal(run('profile', 'set', 'guard', 'deny').trim().split('\n').length, 1, 'a key that is not a prompt prints the one line it always did');
 });
