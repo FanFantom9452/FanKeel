@@ -42,6 +42,7 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `dispatch.inflight` | 同一回應最多同時派幾個 Agent，超過就先問；擋的是 API 用量、主對話 context 與共用 checkout 的檔案衝突，不是 CPU | 1 到 20 的整數，或 `unlimited`（平台上限減一，預設 19）；內建 `8` | 不設，維持內建 |
 | `dispatch.workflow` | 打開時，survey、verify、audit 的站 agent 與判官把 reader 扇出寫成一支 Workflow script 交主對話跑，同時數照 dispatch.inflight 分批；design 第一張之後的 mockup 由主對話自己寫、自己開；false 照舊用 Agent 一次派 | `true`、`false`；內建 `false` | 不設，維持內建 |
 | `judge.model` | 判官（/fankeel-ask）用哪個模型 | `sonnet`、`opus`、`fable`、`haiku`；內建 `fable` | 不設，維持內建 |
+| `judge.images` | 提問帶截圖時圖要不要進 git：ask 每張問、local 只存本機、git 一律進 git（敏感字檢查讀不了圖） | `ask`、`local`、`git`；內建 `ask` | 不設，維持內建 |
 | `design.mockup` | 有前端的專案，design 站先做頁面時用哪個模型；auto 一樣先問關卡 A，答完不再多問、畫完開頁面；false 不問也不畫 | `false`、`auto`、`sonnet`、`opus`、`fable`；內建 `false` | 不設，維持內建 |
 | `design.skill` | mockup 另外載入哪些 design skill，可多選（逗號分隔）；fankeel 指南一律載入 | `taste-skill:taste-skill`、`taste-skill:soft-skill`、`taste-skill:minimalist-skill`、`frontend-design:frontend-design`、`ui-ux-pro-max:ui-ux-pro-max`、`impeccable:impeccable` | 不設 |
 | `design.phone` | 只決定 design 關卡 A 題 2（手機版）哪一項當建議項：true 時「加畫手機版」，false 或未設時「只畫桌面」；手機題每件前端工作照樣問 | `true`、`false` | 不設 |
