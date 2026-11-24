@@ -462,8 +462,7 @@ both left in place. `task.js land` reads the worktree's suite record, so it runs
 green run `node <plugin>/scripts/land.js clean --session <id>`: it closes this task's
 processes (**Processes.** below), removes the worktree and runs `git branch -d fk/<id8>`, and a `-d` refusal is printed as
 git said it — never retried with `-D`. A red suite leaves both in place, as
-above. `scripts/residue.js` lists that worktree as in use, not spent, for as
-long as the task's record is active.
+above.
 
 **Handed over.** After the plan-gate handover or `task.js away`, land runs the
 same order. Under `land.integration: merge` the guard lets
@@ -482,13 +481,14 @@ stay, and it is not retried. Other deletes stay queued; do not push. Never tell
 the user that a word from them lets the land go on: speaking does not lift the
 handover, only a new task or `task.js down` does.
 
-**Agent branches.** `node <plugin>/scripts/residue.js` lists spent agent branches
-(`worktree-agent-*`). `node <plugin>/scripts/land.js clean`
-sweeps them (`residue.js --sweep`): it removes a clean worktree, runs
-`git branch -D` on it, deletes orphaned `agent-*` directories under
-`.claude/worktrees/` no worktree entry names, and keeps a dirty worktree, one
-touched in two hours, or a branch with commits HEAD lacks. Only what it kept
-gets `git branch -D <name>` by hand.
+**Agent branches.** `land.js clean` runs `residue.js --sweep`
+([scanners.md](../../docs/01-guide/scanners.md)); only what it kept, each
+with why, gets `git branch -D <name>` by hand. Then
+`node <plugin>/scripts/residue.js --dry-run`: each `confirm <branch> <path>`
+is a landed `claude/*` idle 24 h. Ask once, 「刪掉 <n> 條 claude/*？」, `全部刪`
+or `留著`; 全部刪: per line `git worktree remove <path>` unless it is `-`,
+then `git branch -D <branch>`. Handed over:
+`task.js stuck "<why>" --run "<those lines>"`.
 
 **Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes every node process whose command
 line names this task's worktree or scratch directory, and every `tune.js serve`
@@ -545,7 +545,7 @@ then AskUserQuestion
 
 The report above the gate is the commit line, the six lines as `record.js`
 printed them (step 2.0), `suite:` from step 1, `ci:` from step 7 when this
-land pushed; no push, no line, and `紀錄:` with the `filed:` value. `做了什麼:` is one line per thing someone can now do that they could not,
+land pushed; no push, no line, `worktrees:` lines as `task.js land` printed them, and `紀錄:` with the `filed:` value. `做了什麼:` is one line per thing someone can now do that they could not,
 not a tour of the diff. Option one's
 description names the month file and anchor.
 
