@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const { sweep } = require('../scripts/residue.js');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { sweep, sweepLines, worktreeLine } = require('../scripts/residue.js');
 const tmp = require('./tmp.js');
 
 const HOUR = 3600000;
@@ -162,4 +162,54 @@ test('a temp parent that will not delete is said as kept @slow', () => {
     assert.equal(fs.existsSync(wt), false);
     assert.deepEqual(pathsOf(result.removed), [key(wt)]);
     assert.ok(result.kept.some((k) => key(k.name) === key(top) && k.why === 'temp parent could not be deleted'), JSON.stringify(result.kept));
+});
+
+function claudeBranch(r, name) {
+    r.git('checkout', '-q', '-b', name);
+    fs.writeFileSync(path.join(r.root, 'g.txt'), 'g\n');
+    r.git('add', '-A');
+    r.git('commit', '-qm', name);
+    const sha = r.git('rev-parse', 'HEAD');
+    r.git('checkout', '-q', '-');
+    r.git('cherry-pick', sha);
+}
+
+test('a landed claude/* branch quiet a day is listed to confirm and never deleted @slow', () => {
+    const w = world();
+    claudeBranch(w.r, 'claude/x');
+    const fresh = inTemp(w.tmpBase, () => sweep(w.r.root, { dryRun: true }));
+    assert.deepEqual(fresh.confirm, [], 'a branch touched within a day is not asked about');
+    const dry = inTemp(w.tmpBase, () => sweep(w.r.root, { now: later(), dryRun: true }));
+    assert.deepEqual(dry.confirm, [{ branch: 'claude/x', worktree: null }]);
+    const lines = sweepLines(dry, { dryRun: true });
+    assert.ok(lines.some((l) => l.startsWith('would sweep ')), lines.join('\n'));
+    assert.ok(lines.some((l) => l.startsWith('would delete 2 orphaned directory(ies): ')), lines.join('\n'));
+    assert.ok(lines.includes('confirm claude/x - — 已落地、24 小時沒動，land 時問'), lines.join('\n'));
+    const result = inTemp(w.tmpBase, () => sweep(w.r.root, { now: later() }));
+    assert.deepEqual(result.confirm, [{ branch: 'claude/x', worktree: null }]);
+    assert.match(w.r.git('branch', '--list', 'claude/x'), /claude\/x/, 'sweep never deletes claude/*');
+});
+
+test('idle counts registered trees no live entry points at, quiet two hours @slow', () => {
+    const w = world();
+    assert.equal(inTemp(w.tmpBase, () => sweep(w.r.root, { dryRun: true })).idle, 0, 'everything was just touched');
+    assert.equal(inTemp(w.tmpBase, () => sweep(w.r.root, { now: later(), dryRun: true })).idle, 4, 'a, c, d, e — b is live');
+    assert.equal(inTemp(w.tmpBase, () => sweep(w.r.root, { now: later() })).idle, 0, 'what was idle was taken');
+});
+
+test('worktreeLine prints idle and clearable, and the limit only past it', () => {
+    const r = (idle, removed, orphans) => ({ removed, kept: [{ name: 'fk/bbbbbbbb', why: 'session bbbbbbbb 還在' }], orphans, confirm: [], idle });
+    assert.equal(worktreeLine(r(0, [], []), 10), null);
+    assert.equal(worktreeLine(r(3, ['fk/aaaaaaaa'], ['x']), 10), 'worktrees: 3 閒置 (2 可清 — residue.js --sweep)');
+    assert.equal(worktreeLine(r(10, [], []), 10), 'worktrees: 10 閒置 (0 可清 — residue.js --sweep)');
+    assert.equal(worktreeLine(r(11, [], []), 10), 'worktrees: 11 閒置 (0 可清 — residue.js --sweep) — 超過 worktree.limit 10');
+});
+
+test('residue.js --dry-run says what it keeps, deletes nothing and exits 0 @slow', () => {
+    const w = world();
+    const env = { ...process.env, TEMP: w.tmpBase, TMP: w.tmpBase, TMPDIR: w.tmpBase };
+    const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'residue.js'), '--dry-run', '--root', w.r.root], { encoding: 'utf8', env });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /kept fk\/bbbbbbbb — session bbbbbbbb 還在/);
+    for (const p of [w.a, w.b, w.c, w.d, w.e, w.f]) assert.equal(fs.existsSync(p), true, p);
 });

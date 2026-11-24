@@ -658,22 +658,62 @@ function sweep(root, { now = Date.now(), dryRun = false } = {}) {
             orphans.push(where);
         }
     }
-    return { removed, kept, orphans };
+    // §6: claude/* is never deleted here — nothing in the repository says whether
+    // that desktop session is still open. Landed, clean and a day quiet is put to
+    // the user once, at land.
+    const confirm = [];
+    for (const name of (branches('claude/*') || []).map((s) => s.trim()).filter(Boolean)) {
+        const w = trees.get(name);
+        if (!w && withTree.has(name)) continue;
+        if (holdsWork(root, name, ids)) continue;
+        const tip = git(root, ['log', '-1', '--format=%ct', name]);
+        if (!tip || !tip[0] || now - Number(tip[0]) * 1000 < DAY_MS) continue;
+        if (w) {
+            if (w.inUse || !quietFor(w.path, now, DAY_MS)) continue;
+            const status = git(w.path, ['status', '--porcelain']);
+            if (status === null || status.length) continue;
+        }
+        confirm.push({ branch: name, worktree: w ? path.normalize(w.path) : null });
+    }
+    // §4: build runs dispatch.inflight implementer trees at once, so the limit is
+    // compared with the trees no live entry points at, quiet the same two hours
+    // sweepable() asks — not with the registered total. A tree whose directory
+    // is gone is idle: nobody can be working in it.
+    const liveFk = (b) => Boolean(b) && /^fk\//.test(b) && live.some((id) => id.startsWith(b.slice(3).toLowerCase()));
+    const idle = listed.filter((w) => !gone.has(norm(w.path)) && !w.inUse && !liveFk(w.branch)
+        && (!fs.existsSync(w.path) || quietFor(w.path, now, SWEEP_QUIET_MS))).length;
+    return { removed, kept, orphans, confirm, idle };
 }
 
-function sweepLines(result) {
+const AGENT_SWEPT = /^worktree-agent-|[\\/]agent-[^\\/]+$/;
+
+function sweepLines(result, { dryRun = false } = {}) {
     const lines = [];
-    if (result.removed.length) lines.push('swept ' + result.removed.length + ' spent agent branch(es): ' + result.removed.join(', '));
-    if (result.orphans && result.orphans.length) lines.push('deleted ' + result.orphans.length + ' orphaned agent directory(ies): ' + result.orphans.join(', '));
+    const verb = dryRun ? 'would sweep ' : 'swept ';
+    const agent = result.removed.filter((n) => AGENT_SWEPT.test(n));
+    const other = result.removed.filter((n) => !AGENT_SWEPT.test(n));
+    if (agent.length) lines.push(verb + agent.length + ' spent agent branch(es): ' + agent.join(', '));
+    if (other.length) lines.push(verb + other.length + ' spent worktree(s) and branch(es): ' + other.join(', '));
+    if (result.orphans && result.orphans.length) lines.push((dryRun ? 'would delete ' : 'deleted ') + result.orphans.length + ' orphaned directory(ies): ' + result.orphans.join(', '));
     for (const k of result.kept) lines.push('kept ' + k.name + ' — ' + k.why);
+    for (const c of result.confirm || []) lines.push('confirm ' + c.branch + ' ' + (c.worktree || '-') + ' — 已落地、24 小時沒動，land 時問');
     return lines;
+}
+
+// The one line orient and the land report print (§4). Null when nothing is idle
+// and nothing can be cleared; `kept` alone is not a reason to speak.
+function worktreeLine(result, limit) {
+    const clearable = result.removed.length + result.orphans.length;
+    if (result.idle === 0 && clearable === 0) return null;
+    return 'worktrees: ' + result.idle + ' 閒置 (' + clearable + ' 可清 — residue.js --sweep)'
+        + (result.idle > limit ? ' — 超過 worktree.limit ' + limit : '');
 }
 
 // A declared flag given no value comes back `true` rather than a string, so the
 // default is restored by type; `strict: false` keeps an unknown flag silent.
 function parseArgs(argv) {
-    const { values } = parseArgv({ args: argv, strict: false, allowPositionals: true, options: { root: { type: 'string' }, sweep: { type: 'boolean' } } });
-    return { root: resolveRoot(typeof values.root === 'string' ? values.root : undefined), sweep: values.sweep === true };
+    const { values } = parseArgv({ args: argv, strict: false, allowPositionals: true, options: { root: { type: 'string' }, sweep: { type: 'boolean' }, 'dry-run': { type: 'boolean' } } });
+    return { root: resolveRoot(typeof values.root === 'string' ? values.root : undefined), sweep: values.sweep === true, dryRun: values['dry-run'] === true };
 }
 
 function main(argv) {
@@ -683,8 +723,9 @@ function main(argv) {
 
 if (require.main === module) {
     const args = parseArgs(process.argv.slice(2));
-    if (args.sweep) {
-        process.stdout.write((sweepLines(sweep(args.root)).join('\n') || 'nothing to sweep') + '\n');
+    if (args.sweep || args.dryRun) {
+        const result = sweep(args.root, { dryRun: args.dryRun });
+        process.stdout.write((sweepLines(result, { dryRun: args.dryRun }).join('\n') || 'nothing to sweep') + '\n');
         process.exit(0);
     }
     const { root } = args;
@@ -693,4 +734,4 @@ if (require.main === module) {
     process.exit(defects(result) > 0 ? 1 : 0);
 }
 
-module.exports = { scan, report, defects, emptyDirs, sizeOf, parseArgs, sweep, sweepLines };
+module.exports = { scan, report, defects, emptyDirs, sizeOf, parseArgs, sweep, sweepLines, worktreeLine };
