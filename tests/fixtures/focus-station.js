@@ -25,6 +25,7 @@
 //         SCHEMA's redline and ERD are laid out before the station serves; SCHEMA-PENDING's layout can never be
 //         saved, so it stays pending; SCHEMA-ERROR's saved layout is an error; SCHEMA-EMPTY started after 09:30,
 //         so nothing changed and the ERD is empty.                                    /f/<id>/gate
+//   MULTI a survey gate asking four questions at once (the third multi-select).    /m#/s/<id>/gate
 // The ids are fixed, so .fankeel/render.json can name the pages. Prints the ids, then the /m url.
 // The phone gate screen's diagram needs a wait before it draws, which render.json pages cannot declare, so it
 // is shot by hand, and so is the photo chat (a --config shot of a /m page that waits on fetch came out blank): the
@@ -67,6 +68,7 @@ const IDS = {
     schemaError: 'f0c05000-0000-4000-8000-000000000011',
     schemaEmpty: 'f0c05000-0000-4000-8000-000000000012',
     survey: 'f0c05000-0000-4000-8000-000000000013',
+    multi: 'f0c05000-0000-4000-8000-000000000014',
 };
 const SLUG = 'fankeel-focus-fixture';
 const PLAN = path.join(__dirname, '..', '..', 'docs', '99-archive', '2026-10-18-deny-posix-helpers.md');
@@ -97,6 +99,11 @@ const stageQuestions = (stage, next) => [{
     question: stage + ' -> ' + next + ' | fixture : 這一站收尾，下一步要進哪一站？',
     options: [{ label: 'Go to ' + next + ' (Recommended)', description: '照報告走' }, { label: 'Stay in ' + stage, description: '再來一輪' }, { label: '先停下來', description: '這輪到此為止' }],
 }];
+const MULTI = ['範圍', '做法', '測試', '收尾'].map((header, i) => ({
+    header, multiSelect: i === 2,
+    question: '第 ' + (i + 1) + ' 題｜' + header + '要怎麼走？',
+    options: [{ label: '照建議走 (Recommended)', description: '沿用現成的' }, { label: '換一個做法', description: '多花一輪' }, { label: '先跳過', description: '之後再說' }],
+}));
 const QUESTIONS = [{
     header: 'Survey', multiSelect: false,
     question: 'Survey -> Design | fixture : 照圖走，下一步要進哪一站？',
@@ -195,6 +202,8 @@ function seed(base) {
     // fails both, so every read lays the ERD out again and answers pending.
     fs.mkdirSync(path.join(handoff.dirFor(db, schema.schemaPending), 'schema-erd.json'));
     // SURVEY: the real TODO-patrol survey report, so the gate page's TODO list (gate-todos) has its full 56 rows.
+    // MULTI: four questions at once, so the phone sheet draws its pager, the numbered chips and 已選 n / 4 題 (render.json m-ask-multi).
+    held(IDS.multi, mk(IDS.multi, '畫面驗證用：一次問四題的關卡', { started: '2026-10-30T10:02:00.000Z' }), 'survey', REPORT, MULTI);
     held(IDS.survey, mk(IDS.survey, '畫面驗證用：survey 關卡帶完整 TODO 清單', { started: '2026-10-30T10:01:00.000Z' }), 'survey',
         fs.readFileSync(path.join(__dirname, '..', '..', 'docs', '90-agent', 'records', 'task-20261124T130719', 'survey.md'), 'utf8'));
     mk(IDS.photo, '畫面驗證用：手機傳來的照片', { stage: 'build', moves: [['build', 1]], route: ['survey', 'build', 'verify'] });
@@ -224,7 +233,7 @@ function seed(base) {
     phone.append(root, IDS.photo, { role: 'assistant', text: '好，改好了，你看一下現在的樣子。', at: Date.now() - 4 * 60e3 });
     phone.append(root, IDS.photo, { role: 'phone', text: '按鈕還是歪的，看這兩張\n[圖片] ' + a + '\n[圖片] ' + b, at: Date.now() - 2 * 60e3 });
     // lib/live.js keeps a sessions/<pid>.json whose pid runs: this process.
-    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey].forEach((id, i) => {
+    [IDS.gate, IDS.shell, IDS.photo, IDS.board, IDS.lanes, IDS.plan, IDS.verify, IDS.audit, IDS.schema, IDS.schemaPending, IDS.schemaError, IDS.schemaEmpty, IDS.survey, IDS.multi].forEach((id, i) => {
         fs.writeFileSync(path.join(cfg, 'sessions', (process.pid + i) + '.json'), JSON.stringify({ pid: process.pid, sessionId: id, cwd: i > 7 && i < 12 ? db : root, entrypoint: 'cli', status: 'busy', startedAt: Date.now() - 10 * 60e3 }));
     });
     if (RICH) richSeed(cfg);

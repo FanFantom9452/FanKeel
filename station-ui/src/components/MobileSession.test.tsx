@@ -712,7 +712,10 @@ describe('MobileSession gate sheet, one question at a time (design §11, mockup 
     fireEvent.click(screen.getByRole('radio', { name: /^o1/ }));
     const foot = sheet()!.querySelector('[data-block="m-ask-foot"]') as HTMLElement;
     expect(foot.textContent).toContain('已選 1 / 4 題');
-    expect(within(foot).getByText('送出後 5 秒內可以復原').closest('.sr-only')).toBeNull();
+    const undo = within(foot).getByText('送出後 5 秒內可以復原');
+    expect(undo.closest('.sr-only')).toBeNull();
+    // At 412 it shared a third of the 送出 row and broke into three lines mid-word: it gets the foot's full width.
+    expect(undo.parentElement).toBe(foot);
     const send = within(foot).getByRole('button', { name: /^送出/ }) as HTMLButtonElement;
     expect([send.textContent, send.disabled]).toEqual(['送出 4 個答案（3 題照建議）', false]);
     fireEvent.click(send);

@@ -253,8 +253,9 @@ function GateAsk(p: AskProps) {
             <button type="button" data-action="next" aria-label="下一題" title="下一題" disabled={cur === n - 1} onClick={() => go(cur + 1)}><ChevronRight aria-hidden="true" className="size-5" /></button>
           </div>
         ) : null}
+        <p className="text-xs text-muted-foreground">送出後 5 秒內可以復原</p>
         <div className="flex items-center gap-2">
-          <p className="flex min-w-0 flex-1 flex-col text-xs text-muted-foreground"><span>已選 <b className="tabular-nums text-foreground">{nDone + ' / ' + n}</b> 題</span><span>送出後 5 秒內可以復原</span></p>
+          <p className="min-w-0 flex-1 text-xs text-muted-foreground">已選 <b className="tabular-nums text-foreground">{nDone + ' / ' + n}</b> 題</p>
           <Button type="button" data-action="send" disabled={p.disabled} onClick={() => p.onSend(answersOf(qs, picks, other))}>{label}</Button>
         </div>
       </div>
