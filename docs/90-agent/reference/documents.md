@@ -223,7 +223,7 @@ report where a real parser would cost a dependency this plugin does not have.
 - `lib/files.js:39` 是 `const got = trackedFiles(dir);`
 - `lib/map.js:231` 是 `const found = trackedFiles(root);`
 - `lib/map.js:334` 是 `const found = trackedFiles(root);`
-- `lib/plantasks.js:393` 是 `const found = trackedFiles(root);`
+- `lib/plantasks.js:410` 是 `const found = trackedFiles(root);`
 - `lib/settingsuggest.js:92` 是 `const listed = trackedFiles(projectDir);`
 - `scripts/docs-audit.js:460` 是 `const listed = trackedFiles(root);`
 - `scripts/docs-audit.js:536` 是 `const listed = trackedFiles(root);`
