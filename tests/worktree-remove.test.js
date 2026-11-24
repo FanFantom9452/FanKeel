@@ -1,0 +1,70 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { removeWorktree } = require('../lib/worktree.js');
+const tmp = require('./tmp.js');
+
+function repo() {
+    const root = tmp('fankeel-wtrm-');
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    git('config', 'user.email', 't@example.com');
+    git('config', 'user.name', 'T');
+    // No trailing slash: Git for Windows may see a junction as a symlink, which a
+    // directory-only pattern does not match.
+    fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\n.fankeel\n');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'a\n');
+    git('add', '-A');
+    git('commit', '-qm', 'first');
+    return { root, git };
+}
+
+function tree(r, name) {
+    const where = path.join(r.root, '.fankeel', 'worktrees', name);
+    r.git('worktree', 'add', '-q', '-b', 'fk/' + name, where);
+    return where;
+}
+
+function junction(target, link) {
+    if (process.platform === 'win32') execFileSync('cmd', ['/c', 'mklink', '/J', link, target], { stdio: 'ignore' });
+    else fs.symlinkSync(target, link, 'dir');
+}
+
+const registered = (r, name) => r.git('worktree', 'list', '--porcelain').includes('/' + name);
+
+test('a clean worktree is unregistered and its directory gone @slow', () => {
+    const r = repo();
+    const where = tree(r, 'aaaaaaaa');
+    assert.deepEqual(removeWorktree(r.root, where), { removed: true, left: false, refused: null });
+    assert.equal(fs.existsSync(where), false);
+    assert.equal(registered(r, 'aaaaaaaa'), false);
+});
+
+test('without force an edited tracked file is refused and the tree left whole @slow', () => {
+    const r = repo();
+    const where = tree(r, 'bbbbbbbb');
+    fs.writeFileSync(path.join(where, 'a.txt'), 'edited\n');
+    const res = removeWorktree(r.root, where);
+    assert.equal(res.removed, false);
+    assert.equal(res.left, false);
+    assert.equal(typeof res.refused, 'string');
+    assert.ok(res.refused.length > 0);
+    assert.equal(fs.readFileSync(path.join(where, 'a.txt'), 'utf8'), 'edited\n');
+    assert.equal(registered(r, 'bbbbbbbb'), true);
+    assert.equal(removeWorktree(r.root, where, { force: true }).removed, true, 'force takes it');
+});
+
+test('a junction inside goes with the tree and its target survives @slow', () => {
+    const r = repo();
+    const where = tree(r, 'cccccccc');
+    const outside = tmp('fankeel-wtrm-outside-');
+    fs.writeFileSync(path.join(outside, 'keep.txt'), 'keep');
+    junction(outside, path.join(where, 'node_modules'));
+    const res = removeWorktree(r.root, where);
+    assert.deepEqual(res, { removed: true, left: false, refused: null });
+    assert.equal(fs.existsSync(where), false);
+    assert.equal(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8'), 'keep');
+});
