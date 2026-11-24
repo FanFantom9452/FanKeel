@@ -1065,6 +1065,7 @@ is corrected by the next one, not by rewriting this.
 | 107 — /fankeel-ask 帶截圖提問時，圖片怎麼留存 | [90-agent/judgements/2026-11-23-ask-image-retention.md](90-agent/judgements/2026-11-23-ask-image-retention.md) — *judged 2026-11-23, fable 5.2* |
 | 108 — 截圖留存重問：使用者要「每次問，或可以設定」 | [90-agent/judgements/2026-11-23-ask-image-retention-rejudge.md](90-agent/judgements/2026-11-23-ask-image-retention-rejudge.md) — *judged 2026-11-23, fable 5.2* |
 | 109 — 為什麼 CLI session 在 plan gate 常常沒有「交棒（離開）」選項，Desktop 卻有 | [90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md](90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md) — *judged 2026-11-23, fable 5.2* |
+| 110 — worktree gc 的四個開放點 | [90-agent/judgements/2026-11-24-worktree-gc-open-points.md](90-agent/judgements/2026-11-24-worktree-gc-open-points.md) — *judged 2026-11-24, fable 5.2* |
 
 ## The five scanners
 
