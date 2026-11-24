@@ -66,6 +66,7 @@ const os = require('node:os');
 const mobile = require('../lib/mobile.js');
 const phone = require('../lib/phone.js');
 const contextLib = require('../lib/context.js');
+const jussay = require('../lib/jussay.js');
 
 // One TODO line, an entry's description or a TODO.md bullet, in the shape todo-check reads: the text,
 // then the link it points at. `POST /todo` writes it. Moved here verbatim from the old page's
@@ -1272,6 +1273,8 @@ async function serve(opts) {
             const own = url.searchParams.get('own') === '1';
             const rcEnded = rcseen.note(configDir, mobile.rcLive(model, hidden, host), now);
             const body = mobile.mobileModel(model, now, host, hidden, phone.snapshot, device, own ? [] : othersNow(), { peers: own ? [] : machinesNow(), rcEnded });
+            // ☰ › 語音 JUSSAY says 已裝 or 還沒裝 for this computer (design §13).
+            body.jussay = jussay.installed();
             return send(200, 'application/json', JSON.stringify(body), noStore);
         }
         // (b) in docs/99-archive/2026-10-29-mobile-sources.md: an unregistered
@@ -1334,6 +1337,8 @@ async function serve(opts) {
             const phoneRow = sharedModel().registries.flatMap((r) => r.sessions).find((s) => s.sessionId === got.id);
             got.context = mobile.contextOf(contextLib.inspect(detail.transcriptOf(phoneRow && phoneRow.configDir ? phoneRow.configDir : configDir, got.id)), profile.read(got.root, configDir).values['compact.at']);
             got.limits = mobile.limitsOf(contextLib.readTail(path.join(got.root, '.fankeel', 'build', 'limits', got.id + '.jsonl'), 16 * 1024));
+            // design §13: the phone greys its mic when this computer has no JUSSAY (lib/jussay.js).
+            got.jussay = jussay.installed();
             return send(200, 'application/json', JSON.stringify(got), noStore);
         }
         // The photo a phone message carried, back to the bubble that shows it (station-67). The name
