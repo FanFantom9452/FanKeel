@@ -84,6 +84,21 @@ test('a block that is only inside the mockup\'s script, or a mockup source file,
     assert.equal(run(['--pair', 'nope', '--mockup', f.mock]).status, 2);
 });
 
+test('a block that is only inside an HTML comment is not in the mockup: exit 2', () => {
+    const f = files({ mock: '<!doctype html><body><!-- <div data-block="survey-picks"><li><button data-action="open-todo">x</button></li></div> --></body>', survey: SURVEY });
+    const r = run(['--pair', 'pane-todo', '--mockup', f.mock, '--survey', f.survey]);
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, /^mockup-match: survey-picks: not in the mockup/);
+});
+
+test('a data-block name inside an HTML comment is not a block name: no not-in-map line for it', () => {
+    const mock = gate(gateRow(0)).replace('</main>', '<!-- <aside data-block="commented-out"></aside> --></main>');
+    assert.deepEqual(blockNames(mock), ['gate-page', 'gate-todos']);
+    const f = files({ mock, real: gate(gateRow(0)) });
+    const r = run(['--pair', 'f-gate-survey', '--mockup', f.mock, '--real', f.real]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
 test('a mockup data-block the map does not name: exit 1, one `<block>: not in map` line, even when every mapped block matches', () => {
     const mock = gate(gateRow(0)).replace('</main>', '<aside data-block="stray-panel"><button data-action="x">x</button></aside></main>');
     assert.deepEqual(blockNames(mock + '<script>var s = \'<p data-block="in-script">\';</script>'), ['gate-page', 'gate-todos', 'stray-panel']);
