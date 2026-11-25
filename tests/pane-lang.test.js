@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-lang.ts')).href);
+const status = () => import(pathToFileURL(path.join(__dirname, '..', 'hooks', 'pane-status.ts')).href);
 const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
 const io = (files) => {
     const logs = [];
@@ -106,7 +107,7 @@ test('the spend cards and the main row share one naming, and Open station reads 
     assert.equal(say('zh', 'foot.opening'), '開啟中…');
     assert.equal(say('en', 'foot.opening'), 'Opening…');
     assert.equal(say('both', 'foot.opening'), '開啟中…');
-    for (const tab of ['agents', 'shell', 'tasks', 'notes', 'spend']) for (const k of ['view.', 'ask.']) assert.ok(say('en', k + tab).length > 0, k + tab);
+    for (const tab of ['agents', 'shell', 'tasks', 'todo', 'spend']) for (const k of ['view.', 'ask.']) assert.ok(say('en', k + tab).length > 0, k + tab);
 });
 
 test('the agents tree words: stalled, its count beside running and done, and Σ of a folded subtree', async () => {
@@ -121,7 +122,8 @@ test('the agents tree words: stalled, its count beside running and done, and Σ 
 
 test('the six tab names, and 不明 for a Remote Control that could not be read', async () => {
     const { say } = await load();
-    assert.deepEqual(['overview', 'agents', 'shell', 'tasks', 'notes', 'spend'].map((t) => say('zh', 'tab.' + t)), ['總覽', '代理', 'Shell', '任務', '筆記', '花費']);
+    const { TABS } = await status();
+    assert.deepEqual(TABS.map((t) => say('zh', 'tab.' + t)), ['總覽', '代理', 'Shell', '任務', 'TODO', '花費']);
     assert.equal(say('both', 'tab.shell'), 'Shell');
     assert.equal(say('zh', 'band.remoteUnknown'), '不明');
     assert.equal(say('en', 'band.remoteUnknown'), 'unknown');
