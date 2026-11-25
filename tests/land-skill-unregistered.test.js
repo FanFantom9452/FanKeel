@@ -34,7 +34,9 @@ test('the claude/* step runs residue.js --remove, not git worktree remove', () =
     assert.match(read('scripts/residue.js'), /'removed ' \+ name/);
 });
 
-test('the land skill stays within 33400 bytes', () => {
+// raised with tests/skill-size.test.js's land entry by the process-tree close
+// and the cite-check --retro step (land-21, retro-3, 11-25 todo-patrol G)
+test('the land skill stays within 34900 bytes', () => {
     const bytes = Buffer.byteLength(read(SKILL));
-    assert.ok(bytes <= 33400, SKILL + ' is ' + bytes + ' bytes');
+    assert.ok(bytes <= 34900, SKILL + ' is ' + bytes + ' bytes');
 });

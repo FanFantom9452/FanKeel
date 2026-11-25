@@ -51,6 +51,9 @@ const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
 // drops `left` lines from processes the test did not start; the test that spawns
 // one on purpose (further down) checks the listing itself.
 const own = (text) => text.split('\n').filter((l) => !/^left \d+ /.test(l)).join('\n');
+// The fixture session has no pid and no Claude Code sessions/ row, so clean
+// says it closed no process tree (scripts/land.js treeOf).
+const NO_TREE = 'process tree not closed: no live claude process for this session';
 
 const landlog = require('../lib/landlog.js');
 const registry = require('../lib/registry.js');
@@ -114,7 +117,7 @@ test('clean after a merge removes the worktree and deletes the branch @slow', ()
     assert.equal(merge(dir).code, 0);
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\n' + NO_TREE);
     assert.equal(fs.existsSync(wt), false);
     assert.equal(git(dir, 'branch', '--list', 'fk/aaaaaaaa'), '');
 });
@@ -126,7 +129,7 @@ test('clean appends the sweep lines after a successful clean @slow', () => {
     git(dir, 'branch', 'worktree-agent-spent');
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\nswept 1 spent agent branch(es): worktree-agent-spent');
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\n' + NO_TREE + '\nswept 1 spent agent branch(es): worktree-agent-spent');
 });
 
 test('clean before a merge keeps the branch: git branch -d refuses, said as git said it, never -D', () => {
@@ -255,10 +258,10 @@ test('clean removes the task\'s scratch directory and keeps its reports', () => 
     fs.writeFileSync(path.join(scratch, '..', 'survey.md'), 'report');
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
-    assert.equal(own(res.text), 'no worktree — nothing to clean\nremoved scratch ' + scratch + ' (1 files)');
+    assert.equal(own(res.text), 'no worktree — nothing to clean\n' + NO_TREE + '\nremoved scratch ' + scratch + ' (1 files)');
     assert.equal(fs.existsSync(scratch), false);
     assert.equal(fs.existsSync(path.join(scratch, '..', 'survey.md')), true);
-    assert.equal(own(clean(dir).text), 'no worktree — nothing to clean');
+    assert.equal(own(clean(dir).text), 'no worktree — nothing to clean\n' + NO_TREE);
 });
 
 test('a node process naming the plugin root is listed as left and leaves the clean lines as they were @slow', (t) => {
@@ -271,7 +274,7 @@ test('a node process naming the plugin root is listed as left and leaves the cle
     const res = clean(dir);
     assert.equal(res.code, 0, res.text);
     assert.ok(res.text.split('\n').some((l) => l.startsWith('left ' + child.pid + ' ')), res.text);
-    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa');
+    assert.equal(own(res.text), 'removed .fankeel/worktrees/aaaaaaaa, deleted fk/aaaaaaaa\n' + NO_TREE);
     assert.ok(fs.existsSync(wt) === false);
 });
 
