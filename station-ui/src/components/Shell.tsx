@@ -1,6 +1,6 @@
 // station-ui/src/components/Shell.tsx — V4 外框（spec §1；sidebar.html V4、synthesis.html 的 header.s-top）：滿寬頂列＝專案切換、四分頁 現在／工作／檔案／回顧（目前那頁底線 2px）、即時燈、鈴鐺「N 個在等你」、⌘K、偏好齒輪；沒有左側導覽欄。
 // 舊頁腳（版本、掃描、價目、registry、config dir）搬到 偏好 › 關於（About）；PrefsNav 是偏好頁頂的 設定／關於 切換與外觀鈕。
-// 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。左右只用邏輯屬性（ms-、inset-x）；上下（top-0、border-b、pt-）照實體寫，頁面不直書。
+// 每個可點的盒子至少 44x44、相鄰隔 8px；640px 以下只剩四分頁與齒輪，等你的數字掛在「現在」分頁上。左右只用邏輯屬性（ms-、inset-x）；上下（top-0、border-b、pt-）照實體寫，頁面不直書。頂列 min-h-14 flex-wrap、nav min-w-0：字放大（render --stress，約 2.5 倍）時分頁與工具鈕換到下一行、分頁字縮成刪節號，不撐出橫向捲動（station-117）。
 import type { ReactNode } from 'react';
 import { Bell, ChevronDown, Clock3, FolderCode, FolderGit2, HistoryIcon, Moon, Search, Settings, SquareTerminal, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -128,7 +128,7 @@ export function Shell({ waiting, load, current, projects, project, onProject, on
   return (
     <div data-v2-ready="1" className="flex min-h-dvh flex-col bg-background text-foreground md:h-dvh md:overflow-hidden">
       <header data-block="shell-header" className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="flex h-14 items-center gap-2 px-2 md:px-4">
+        <div className="flex min-h-14 flex-wrap items-center gap-2 px-2 md:px-4">
           <label data-block="project-switch" title={'切換專案：' + here} className="hidden h-11 min-w-0 shrink items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 sm:inline-flex">
             <FolderGit2 className="size-4 shrink-0" aria-hidden="true" />
             <select data-action="switch-project" aria-label="切換專案" dir="auto" value={project ?? ''} onChange={(e) => onProject(e.target.value || null)} className="h-11 min-w-0 max-w-40 appearance-none truncate bg-transparent outline-none field-sizing-content">
@@ -138,7 +138,7 @@ export function Shell({ waiting, load, current, projects, project, onProject, on
             </select>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </label>
-          <nav aria-label="主導覽" data-block="top-tabs" className="flex self-stretch gap-2">
+          <nav aria-label="主導覽" data-block="top-tabs" className="flex min-w-0 self-stretch gap-2">
             {TABS.map(({ key, label, icon: Icon }) => (
               <a key={key} href={withQuery(hrefOf(key), 'project', project)} data-action={'nav-' + key} title={label} aria-current={mark(key === current)} className={TAB}>
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
