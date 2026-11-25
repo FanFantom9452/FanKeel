@@ -1,0 +1,10 @@
+---
+label: guard
+title: 全樹搜尋指令｜沒有時限
+description: 現在：guard 只擋 find / 沒帶 -maxdepth，沒有任何東西限制搜尋指令跑多久。缺什麼：對整棵樹的搜尋與走訪指令強制時限，並處理超時的孤兒。不補會怎樣：-maxdepth 6 或 grep -r 掃 worktrees 仍可跑數小時，Bash 超時後子程序不停，整機卡頓。
+state: decision
+---
+
+來源：build stage, task-20261125T124742, `tests/guard-search-scope.test.js:123`；同一支 find / 搜尋 11-25 跑 2 小時 40 分，當晚又發生（PID 33972，Git 的 find.exe，22:23 起，parent 已不在，使用者自行處理；卡頓報告在 stall 資料夾的 report-20261125T165410Z.md 第 13 行）。guard-20 只補 -maxdepth，不管時間。使用者要求：用腳本或 hook 強制攔截。
+要做成：對整樹走訪指令（find、grep -r、du、dir /s、Get-ChildItem -Recurse）強制牆鐘時限，三條路擇一或並用，由人決定：(a) `lib/guard.js` PreToolUse 在大範圍根目錄上拒絕沒包 timeout <n>（或 PowerShell 等價寫法）的指令，訊息點名 timeout；(b) hook 直接改寫並包上 timeout；(c) `lib/stall.js` 或 land clean 的看門狗，對 parent 已不在、跑超過 N 分鐘的搜尋程序下手並記一行 log。
+完成條件：`tests/` 有測試證明：沒包 timeout 的 find . -maxdepth 8（在 repo 根）與 grep -r x .claude/worktrees 被拒，訊息含 timeout；包了 timeout 的同指令放行；一支超過時限的孤兒搜尋程序被看門狗處理，且只記一行 log。
