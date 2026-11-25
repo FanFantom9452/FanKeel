@@ -573,16 +573,30 @@ const SHOW = 8
 // in this order. `now` rows are the picks; `other`, a verdict A1 could not name, goes last. The press's arg is the key.
 const GROUP_ORDER = ['ask', 'wait', 'keep', 'other'] as const
 const GROUP_WORD: Record<(typeof GROUP_ORDER)[number], Word> = { ask: 'survey.g.ask', wait: 'survey.g.wait', keep: 'survey.g.keep', other: 'survey.g.other' }
+// One TODO of the survey list: `○ id title` and the reason under it, both the press that opens it when it has an
+// id. scripts/mockup-match.js reads the press off these rows (mockup-2), so the tab and the check build a row one way.
+export function todoRows(t: SurveyTodo, mark: string, inner: number, cur: string | null): Row[] {
+  const pad: Seg = { text: ' ' }
+  const indent: Seg = { text: '   ' }
+  const open: Partial<Seg> = t.id ? { press: 'open-todo', arg: t.id } : {}
+  // 7: the pad, the mark and the pad before a title, and the four cells fit() gives a press.
+  const out: Row[] = [row('survey', pad, { text: mark, color: TODO }, pad, { text: cut(`${t.id ? `${t.id} ` : ''}${t.title}`, inner - 7), bold: !!t.id && t.id === cur, ...open })]
+  if (t.why) out.push(row('survey', indent, { ...dim(cut(t.why, inner - 7)), ...open }))
+  return out
+}
+
+// Every pick of a survey as todoRows draws it: all of them, not the eight the tab shows, one array of rows a pick.
+export function pickRows(survey: Survey, inner: number): Row[][] {
+  return survey.picks.map((t) => todoRows(t, '○', inner, null))
+}
+
 function surveyBlock(survey: Survey | null, inner: number, readsOpen: boolean, group: string | null, cur: string | null, lang?: Lang): Row[] {
   if (survey === null) return [row('survey', title('survey', say(lang, 'survey.loading')))]
   const pad: Seg = { text: ' ' }
   const indent: Seg = { text: '   ' }
   const rows: Row[] = [row('survey', title('survey', say(lang, 'survey.head')), dim(` ${say(lang, 'survey.n', { n: survey.picks.length })}`))]
-  // 7: the pad, the mark and the pad before a title, and the four cells fit() gives a press.
   const item = (t: SurveyTodo, mark: string): void => {
-    const open: Partial<Seg> = t.id ? { press: 'open-todo', arg: t.id } : {}
-    rows.push(row('survey', pad, { text: mark, color: TODO }, pad, { text: cut(`${t.id ? `${t.id} ` : ''}${t.title}`, inner - 7), bold: !!t.id && t.id === cur, ...open }))
-    if (t.why) rows.push(row('survey', indent, { ...dim(cut(t.why, inner - 7)), ...open }))
+    rows.push(...todoRows(t, mark, inner, cur))
   }
   if (!survey.picks.length) for (const t of wrap(say(lang, 'survey.none'), inner - 1)) rows.push(row('survey', pad, dim(t)))
   for (const t of survey.picks.slice(0, SHOW)) item(t, '○')

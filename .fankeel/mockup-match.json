@@ -1,0 +1,18 @@
+{
+  "pairs": [
+    {
+      "name": "pane-todo",
+      "mockup": ".fankeel/build/render/mockup/render.html",
+      "blocks": [{ "mockup": "survey-picks", "row": "li", "list": true, "real": { "pane": "picks" } }],
+      "skip": ["ask", "controls", "foot", "frame-extreme", "frame-extreme-detail", "frame-f1", "frame-f1b", "frame-f2", "frame-phone",
+        "frame-phone-detail", "frame-phones", "frame-states", "frame-tasks", "gate", "page-head", "pane", "pane-body", "picks",
+        "survey-groups", "survey-reads", "survey-verdict", "tabs", "task", "task-notes", "todo-detail", "todo-tab"]
+    },
+    {
+      "name": "f-gate-survey",
+      "mockup": ".fankeel/build/render/mockup/render.html",
+      "blocks": [{ "mockup": "gate-todos", "row": "li", "list": true, "real": { "block": "gate-todos", "row": "li" } }],
+      "skip": ["gate-page"]
+    }
+  ]
+}
