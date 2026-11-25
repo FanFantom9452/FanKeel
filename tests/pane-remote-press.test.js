@@ -182,3 +182,61 @@ test('pane-30: a toast the host refuses leaves the press settled, and the next p
     await send(c);
     assert.equal(runs.length, 2);
 });
+
+// pane-30, the user's pick at the 2026-11-25 survey gate: a refused press says why on the chip itself for
+// REMOTE_REFUSED_MS (4 s), the toast and the once-only debug log staying as they were.
+const BUSY = /session 在跑，等它停下或打 \/remote-control/;
+
+test('pane-30: a refused press draws the reason on the chip, and 4 s later the chip reads its state again', async (t) => {
+    const { send, chip, chipSvg, afters } = await rig(t, () => { throw new Error('turn is waiting'); });
+    const c = await chip();
+    assert.doesNotMatch(await chipSvg(), BUSY, 'at rest the chip reads its state');
+    await send(c);
+    assert.match(await chipSvg(), BUSY, 'the refused press shows its reason on the chip');
+    const later = afters.filter((a) => a.ms === 4000);
+    assert.equal(later.length, 1, 'one 4 s timer for the reason');
+    later[0].fn();
+    assert.doesNotMatch(await chipSvg(), BUSY, 'after 4 s the chip reads its state again');
+});
+
+test('pane-30: a host with no command.run draws 請打 /remote-control on the chip', async (t) => {
+    const { $, send, chip, chipSvg } = await rig(t);
+    delete $.command.run;
+    const c = await chip();
+    await send(c);
+    assert.match(await chipSvg(), /這裡不能代打，請打 \/remote-control/);
+});
+
+test('pane-30: a press while the reason shows runs again; the earlier press\'s timer leaves the later reason', async (t) => {
+    const { send, chip, chipSvg, runs, afters } = await rig(t, () => { throw new Error('turn is waiting'); });
+    const c = await chip();
+    await send(c);
+    await send(c);
+    assert.equal(runs.length, 2, 'the reason does not hold the chip');
+    const later = afters.filter((a) => a.ms === 4000);
+    assert.equal(later.length, 2);
+    later[0].fn();
+    assert.match(await chipSvg(), BUSY, 'the first press\'s timer leaves the second press\'s reason');
+    later[1].fn();
+    assert.doesNotMatch(await chipSvg(), BUSY);
+});
+
+test('pane-30: a run that goes through draws no reason and sets no 4 s timer', async (t) => {
+    const { send, chip, chipSvg, afters } = await rig(t);
+    const c = await chip();
+    await send(c);
+    assert.doesNotMatch(await chipSvg(), BUSY);
+    assert.deepEqual(afters.filter((a) => a.ms === 4000), []);
+});
+
+test('pane-30: askSvg refused spans the row, hides the gate and cuts a long reason with its <title>', async () => {
+    const s = await load('pane-svg');
+    const zh = s.askSvg({ gate: { label: '等你回答', secs: 30 }, remote: 'refused', why: 'session 在跑，等它停下或打 /remote-control' }, 328);
+    assert.match(zh, BUSY);
+    assert.doesNotMatch(zh, /等你回答/, 'the gate word gives the row to the reason');
+    assert.match(zh, /<rect x="0.5" y="4.5" width="327"/, 'the chip spans the row');
+    const long = s.askSvg({ gate: null, remote: 'refused', why: 'x'.repeat(80) }, 328);
+    assert.match(long, /<title>x{80}<\/title>/, 'a cut reason keeps its whole text in <title>');
+    const rest = s.askSvg({ gate: null, remote: 'off' }, 328);
+    assert.doesNotMatch(rest, /<rect x="0.5" y="4.5" width="327"/, 'the other states keep the chip at the right end');
+});

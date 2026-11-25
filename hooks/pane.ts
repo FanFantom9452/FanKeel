@@ -1012,8 +1012,8 @@ function endOpening($: EngineInterface, state: State, n: number): void {
 // A press runs Claude Code's /remote-control through $.command.run, connected or not: connected, it shows the link.
 // The chip says 開啟中… (askSvg remote 'opening') until the run settles or OPENING_MS passes; a press meanwhile is dropped.
 const REMOTE_COMMAND = 'remote-control'
-// pane-30: why a press opened nothing, on the screen at every press as well as once in the debug log. The chip has no
-// state of its own for it (hooks/pane-svg.ts askSvg), so a toast says it, as openStation's does.
+// pane-30: why a press opened nothing, on the screen at every press as well as once in the debug log: a toast says
+// it, as openStation's does, and the chip says it shorter (REMOTE_BUSY_CHIP below).
 const REMOTE_BUSY: Record<Lang, string> = {
   zh: '遠端沒打開：session 在跑，等它停下或打 /remote-control',
   en: 'Remote Control not opened: the session is busy. Wait for it to stop, or type /remote-control',
@@ -1024,11 +1024,26 @@ const REMOTE_NONE: Record<Lang, string> = {
   en: 'Remote Control not opened: this surface cannot run the command. Type /remote-control',
   both: '遠端沒打開(Remote Control not opened)：這裡不能代打指令，請打 /remote-control',
 }
+// pane-30, the user's pick (survey 2026-11-25): the reason is drawn on the chip itself for REMOTE_REFUSED_MS, the
+// toast above being one a Desktop surface may not show. The chip has no room for 遠端沒打開：, so these are shorter.
+const REMOTE_REFUSED_MS = 4000
+const REMOTE_BUSY_CHIP: Record<Lang, string> = {
+  zh: 'session 在跑，等它停下或打 /remote-control',
+  en: 'Busy: wait, or type /remote-control',
+  both: 'session 在跑，等它停下或打 /remote-control',
+}
+const REMOTE_NONE_CHIP: Record<Lang, string> = {
+  zh: '這裡不能代打，請打 /remote-control',
+  en: 'Cannot run here: type /remote-control',
+  both: '這裡不能代打，請打 /remote-control',
+}
 async function pressRemote($: EngineInterface, state: State): Promise<void> {
   if (state.remoteOpening) return
   state.remoteSeq += 1
   const n = state.remoteSeq
   state.remoteOpening = n
+  // A press clears the last refusal's reason: this run gets its own.
+  state.remoteRefused = null
   $.ui.invalidate('ui.render')
   try {
     $.clock.after(OPENING_MS, () => endRemote($, state, n))
@@ -1042,10 +1057,17 @@ async function pressRemote($: EngineInterface, state: State): Promise<void> {
     // Rejected inside a hook the turn waits on; a TypeError means this host has no command.run.
     const none = err instanceof TypeError
     logOnce($, state.logged, 'remoteRun', `fankeel pane: Remote Control not opened, ${String(err)}`)
+    const lang = state.seen.lang
+    state.remoteRefused = { n, why: (none ? REMOTE_NONE_CHIP : REMOTE_BUSY_CHIP)[lang] ?? REMOTE_BUSY_CHIP.zh }
     try {
-      $.ui.toast((none ? REMOTE_NONE : REMOTE_BUSY)[state.seen.lang] ?? REMOTE_BUSY.zh)
+      $.clock.after(REMOTE_REFUSED_MS, () => endRefused($, state, n))
     } catch {
-      // A surface with no toast: the debug log line above is what is left.
+      // A timer the host would not set: the reason stays until the next press clears it.
+    }
+    try {
+      $.ui.toast((none ? REMOTE_NONE : REMOTE_BUSY)[lang] ?? REMOTE_BUSY.zh)
+    } catch {
+      // A surface with no toast: the chip and the debug log line above say it.
     }
   } finally {
     endRemote($, state, n)
@@ -1056,6 +1078,13 @@ async function pressRemote($: EngineInterface, state: State): Promise<void> {
 function endRemote($: EngineInterface, state: State, n: number): void {
   if (state.remoteOpening !== n) return
   state.remoteOpening = 0
+  $.ui.invalidate('ui.render')
+}
+
+// pane-30: ends press `n`'s reason on the chip, unless a later press is the one showing.
+function endRefused($: EngineInterface, state: State, n: number): void {
+  if (state.remoteRefused?.n !== n) return
+  state.remoteRefused = null
   $.ui.invalidate('ui.render')
 }
 
@@ -1242,6 +1271,8 @@ type State = {
   // numbers the presses as `openSeq` does. Memory only.
   remoteOpening: number
   remoteSeq: number
+  // pane-30: the reason the last refused press shows on the chip, and that press's number; null for none. Memory only.
+  remoteRefused: { n: number; why: string } | null
   // Whether a desktop drawing has carried the donuts' sweep (hooks/pane-svg.ts DN_CSS): after it, paneParts draws
   // them without (design §4). Memory only, so a new session sweeps once again.
   swept: boolean
@@ -1323,7 +1354,7 @@ export const register: Register = (on) => {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
     logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '', survey: '', todoFile: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
-    spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false, todo: { open: null, cur: null, group: null },
+    spendSel: null, remoteOpening: 0, remoteSeq: 0, remoteRefused: null, swept: false, todo: { open: null, cur: null, group: null },
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1493,7 +1524,7 @@ export const register: Register = (on) => {
         const tabs = bar ? tabsSvg(state.tab, cols, seen.lang, state.mark, tabCounts(input)) : null
         const head = tabs ? [layer('tabs', tabs.source, tabs.alt, tabs.rows, tabs.hits)] : []
         const gate = seen.pending ? { until: seen.pending.until, at: seen.pending.at ?? now } : null
-        const drawn = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits, spendSel: state.spendSel, swept: state.swept, remoteOpening: state.remoteOpening > 0 })
+        const drawn = paneParts(input, status, { client: bar, spend: seen.spend, mark: state.mark, gate, context: seen.context, limits: seen.limits, spendSel: state.spendSel, swept: state.swept, remoteOpening: state.remoteOpening > 0, remoteRefused: state.remoteRefused?.why })
         // design §4: the first drawing whose donut carried the sweep is the one that plays it; later ones leave it out.
         if (!state.swept && drawn.some((part) => 'source' in part && part.source.includes('dn-sweep'))) state.swept = true
         const parts = drawn.flatMap((part) => {

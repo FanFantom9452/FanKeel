@@ -788,10 +788,13 @@ export function spendSvg(cats: SpendCats, cols: number, lang?: Lang, o: { pick?:
 // 沒有要你處理的 in grey. At the right end the Remote Control chip, a press: its icon, 遠端, a CONNECTED dot while
 // connected, a hollow ring not or while opening, a dashed ring unread, and the state's word. `o.mark` lights the
 // targets of the `remote` hit layer (the engine's element hit-remote): the chip at 0, the gate at 1.
-export type AskIn = { gate: { label: string; secs: number; whole?: number } | null; remote: 'on' | 'off' | 'unknown' | 'opening' }
+// pane-30: `refused` is a press $.command.run refused (hooks/pane.ts pressRemote): for REMOTE_REFUSED_MS the chip
+// spans the row and `why` says what to do, in GUARD; the gate word gives the row up meanwhile.
+export type AskIn = { gate: { label: string; secs: number; whole?: number } | null; remote: 'on' | 'off' | 'unknown' | 'opening' | 'refused'; why?: string }
 const ASK_H = 2 * ROW_PX
-// The chip's place at the right end of `w` px and its state's word.
+// The chip's place at the right end of `w` px and its state's word; refused, the whole row and the reason.
 function askBox(a: AskIn, w: number, lang?: Lang): { chipX: number; chipW: number; word: string } {
+  if (a.remote === 'refused') return { chipX: 0, chipW: w, word: fitPx(a.why ?? '', w - 32) }
   const word = a.remote === 'opening' ? say(lang, 'foot.opening') : a.remote === 'unknown' ? say(lang, 'band.remoteUnknown') : say(lang, a.remote === 'on' ? 'pend.on' : 'pend.off')
   const chipW = 8 + 16 + px(say(lang, 'band.remote')) + 6 + 6 + 4 + px(word) + 8
   return { chipX: w - chipW, chipW, word }
@@ -799,6 +802,14 @@ function askBox(a: AskIn, w: number, lang?: Lang): { chipX: number; chipW: numbe
 export function askSvg(a: AskIn, w: number, o: { lang?: Lang; mark?: Mark } = {}): string {
   const { lang, mark } = o
   const { chipX, chipW, word } = askBox(a, w, lang)
+  if (a.remote === 'refused') {
+    const rs = stateOf(mark, 'remote', 0)
+    const dy = lift(rs)
+    let r = `<rect x="0.5" y="${4.5 + dy}" width="${r1(chipW - 1)}" height="23" rx="3.5" fill="${WHERE}" fill-opacity="${tintOf(rs, 0)}" stroke="${GUARD}" stroke-width="1"/>`
+    r += icon('remote', chipX + 8, 10 + dy, GUARD, 12)
+    r += text(chipX + 24, 20.5 + dy, word, { fill: GUARD, title: a.why })
+    return svgDoc(w, ASK_H, r)
+  }
   const room = chipX - 8
   let b = ''
   const g = a.gate
@@ -1058,8 +1069,9 @@ export type Part = { rows: Row[] } | { source: string; alt: string; isInteractiv
 // more.gate is the pending file's until and at (hooks/pane.ts), more.context and more.limits the engine's own
 // readings: the overview's gate row and meters are drawn from them, the rows statusRows drew being their alt.
 // more.swept (hooks/pane.ts) draws every donut at rest, its sweep already played; more.remoteOpening reads the
-// remote chip 開啟中… while a press on it is opening Remote Control.
-export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[]; spendSel?: string | null; swept?: boolean; remoteOpening?: boolean } = {}): Part[] {
+// remote chip 開啟中… while a press on it is opening Remote Control. more.remoteRefused is the reason a refused press
+// shows on the chip (pane-30).
+export function paneParts(input: StatusInput, rows: Row[], more: { client?: boolean; spend?: SpendCats | null; mark?: Mark; gate?: { until: number; at: number | null } | null; context?: Context | null; limits?: Limit[]; spendSel?: string | null; swept?: boolean; remoteOpening?: boolean; remoteRefused?: string } = {}): Part[] {
   const parts: Part[] = []
   const { entry, now, cols, lang } = input
   const client = !!more.client
@@ -1103,12 +1115,12 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
     const g = more.gate
       ? { label: say(lang, 'svg.gate'), secs: secondsLeft(more.gate.until, now), ...(more.gate.at !== null && more.gate.until > more.gate.at ? { whole: Math.round((more.gate.until - more.gate.at) / 1000) } : {}) }
       : gateRows.length ? { label: say(lang, 'svg.gate'), secs: -1 } : null
-    const a: AskIn = { gate: g, remote: more.remoteOpening ? 'opening' : input.remote === true ? 'on' : input.remote === false ? 'off' : 'unknown' }
+    const a: AskIn = more.remoteOpening ? { gate: g, remote: 'opening' } : more.remoteRefused ? { gate: g, remote: 'refused', why: more.remoteRefused } : { gate: g, remote: input.remote === true ? 'on' : input.remote === false ? 'off' : 'unknown' }
     const W = paneW(cols)
     const box = askBox(a, W, lang)
     const chip: Hit = { x: box.chipX, y: 0, w: box.chipW, h: ASK_H, act: { press: 'remote' }, name: say(lang, 'pend.remoteSay', { s: box.word }) }
     const hits: Hit[] = [chip]
-    if (g) hits.push({ x: 0, y: 0, w: box.chipX - 8, h: ASK_H, act: jumpAct('gate', input.id), name: g.secs >= 0 ? say(lang, 'pend.gateSay', { w: g.label, n: g.secs }) : g.label })
+    if (g && a.remote !== 'refused') hits.push({ x: 0, y: 0, w: box.chipX - 8, h: ASK_H, act: jumpAct('gate', input.id), name: g.secs >= 0 ? say(lang, 'pend.gateSay', { w: g.label, n: g.secs }) : g.label })
     const said = gateRows.length ? altOf(gateRows.map((r) => r.segs)) : say(lang, 'pend.none')
     parts.push({ source: askSvg(a, W, { lang, mark: more.mark }), alt: `${said}\n${chip.name}`, id: 'remote', cells: ASK_H / ROW_PX, hits })
   }
