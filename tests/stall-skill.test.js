@@ -19,7 +19,7 @@ test('fankeel-stall has frontmatter and no disable-model-invocation', () => {
     assert.doesNotMatch(SKILL, /disable-model-invocation/);
     assert.match(FRONT[1], /^name: fankeel-stall$/m);
     assert.match(FRONT[1], /^status: current$/m);
-    assert.match(FRONT[1], /^last_verified: 2026-11-15$/m);
+    assert.match(FRONT[1], /^last_verified: 2026-11-25$/m);
     assert.match(FRONT[1], /^source_of_truth: scripts\/stall\.js/m);
 });
 
@@ -62,5 +62,5 @@ test('the land skill names the tune.js serve kind and the plugin-only left line'
     const para = /^\*\*Processes\.\*\*[\s\S]*?\n\n/m.exec(read('skills/fankeel-land/SKILL.md'))[0].replace(/\s+/g, ' ');
     assert.match(para, /and every `tune\.js serve` naming its build directory, `closed <pid> <command>` each/);
     assert.match(para, /naming the repository or only the plugin as `left <pid> <age> <command>`/);
-    assert.match(para, /\(`\(shared station\)` on a station\)/);
+    assert.match(para, /\(`\(shared station\)` on a station, `\(tune serve\)` on a tune serve\)/);
 });
