@@ -103,6 +103,51 @@ test('an unknown grader type is a failure that says so', () => {
     assert.match(g.detail, /file_exists/);
 });
 
+// eval-4 (docs/90-agent/todo/eval-4.md): the agent that has just used the
+// scripts says which command or flag it had to guess. Stored, never graded.
+test('inputOf sends the case prompt, a blank line, then the feedback ask', () => {
+    assert.equal(ev.inputOf({ prompt: { body: '/fankeel fix the typo\n' } }), '/fankeel fix the typo\n\n' + ev.FEEDBACK_ASK);
+    assert.match(ev.FEEDBACK_ASK, /<feedback>/);
+});
+
+test('feedbackOf reads the last <feedback> block, and no grader sees it', () => {
+    const lines = [text('Route is build → verify.'), START_SHORT, result('Done.\n<feedback>--route: guessed the comma form</feedback>')];
+    assert.equal(ev.feedbackOf(lines), '--route: guessed the comma form');
+    assert.equal(ev.feedbackOf([text('<feedback>first</feedback>'), result('ok <feedback>second</feedback>')]), 'second');
+    assert.equal(ev.feedbackOf([result('Done.')]), '');
+    assert.equal(ev.lastMessage(lines), 'Done.');
+    assert.equal(ev.lastMessage([text('the answer'), text('<feedback>none</feedback>')]), 'the answer');
+    const quiet = { ...SAYS, meta: { ...SAYS.meta, pattern: 'guessed', match: 'not_contains' } };
+    assert.equal(ev.grade(quiet, { calls: [], last: ev.lastMessage(lines) }).pass, true);
+    const onTrace = { ...SAYS, meta: { ...SAYS.meta, target: 'trace', pattern: 'guessed' } };
+    assert.equal(ev.grade(onTrace, { calls: [], last: '', texts: ev.assistantText([text('ok <feedback>guessed</feedback>')]) }).pass, false);
+    assert.equal(ev.assistantText([text('a  ')]), 'a  ', 'text with no block is passed through untouched');
+});
+
+test('summarise keeps each run\'s feedback beside an unchanged score', () => {
+    const c = { name: 'x', graders: [{ name: 'a' }] };
+    const g = (pass) => ({ name: 'a', type: 'regex', pass, detail: '' });
+    const runs = [
+        { graders: [g(true)], error: null, cost: null, denials: 0, raw: [result('ok <feedback>--since: unit unclear</feedback>')] },
+        { graders: [g(false)], error: null, cost: null, denials: 0, raw: [result('ok')] },
+        { graders: [], error: 'scaffold failed', cost: null, denials: 0 },
+    ];
+    const row = ev.summarise(c, runs);
+    assert.deepEqual(row.feedback, ['--since: unit unclear', '', '']);
+    assert.equal(row.passed, 1);
+    assert.deepEqual(row.failed, { a: 1 });
+    assert.equal('feedback' in ev.summarise(c, runs.map(({ raw, ...r }) => r)), false, 'no transcript, no feedback field');
+});
+
+// eval-4: runOnce is never called here (it spends money; see the destructure
+// of scripts/eval.js below), so its stdin is checked in its source — the bare
+// case prompt would never carry FEEDBACK_ASK to `claude -p`.
+test('runOnce sends inputOf(c) on stdin, not the bare case prompt', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'eval.js'), 'utf8');
+    assert.match(src, /^ +input: ev\.inputOf\(c\),$/m);
+    assert.equal(src.includes('input: c.prompt.body.trim()'), false);
+});
+
 test('listValue reads a bracketed list and an empty value', () => {
     assert.deepEqual(ev.listValue('[Read, Edit, Bash]'), ['Read', 'Edit', 'Bash']);
     assert.deepEqual(ev.listValue('Read'), ['Read']);

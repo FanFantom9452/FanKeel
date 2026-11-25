@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-07
+last_verified: 2026-11-25
 source_of_truth: scripts/eval.js, lib/eval.js, evals/route-typo/case.yaml
 ---
 
@@ -95,7 +95,7 @@ three runs of every case against a pinned baseline,
 `excluded`. `--summary` writes `kind: fankeel-eval-summary` with `date`,
 `sha`, `model`, `runs`, `maxBudgetUsd`, `totalCostUsd`, `excluded`, and one
 row per case: `case`, `runs`, `passed`, `errors`, `denials`, `costUsd`,
-`failed`. A run with refused tool calls also prints `denied <n> tool calls`,
+`failed`, and `feedback` whenever a run reached claude. A run with refused tool calls also prints `denied <n> tool calls`,
 which is the sign a case is measuring permissions rather than the skill.
 
 `compare` prints `<case> <passed>/<runs> → <passed>/<runs> (<delta>)` for
@@ -105,6 +105,20 @@ Exit 0 prints `compare: same-or-better`, 1 `compare: regression`, 2
 `compare: refused` — a different model or run count, or a file it cannot
 read. A case gone from the candidate is a regression: a case leaves the gate
 only when the baseline is pinned again.
+
+## Feedback, not scored
+
+Every run is sent the case prompt, a blank line, then `FEEDBACK_ASK`
+(`lib/eval.js`, `inputOf`): end the last message with one
+`<feedback>…</feedback>` block naming each fankeel command, flag or
+instruction the agent had to guess at, or `none`. Graders never see it:
+`lastMessage` and `assistantText` cut the block out first, and text with no
+block is graded exactly as before, so the score and `MAX_DROP` are unchanged.
+`feedbackOf` reads the last block of a run; `--summary` keeps one string per
+run in the case row's `feedback`, `''` where the run gave none. Nothing
+counts it: read it beside the score after a run, to find what an agent had to
+guess while the script was still in front of it rather than in a later retro
+(docs/90-agent/todo/eval-4.md).
 
 ## Not run in CI
 

@@ -217,7 +217,7 @@ function runOnce(c, opts) {
         const args = buildArgs(meta, opts);
         const r = spawnClaude(args, {
             cwd: dir,
-            input: c.prompt.body.trim(),
+            input: ev.inputOf(c),
             encoding: 'utf8',
             timeout: Number(meta.timeout_seconds || 300) * 1000,
             maxBuffer: 64 * 1024 * 1024,
