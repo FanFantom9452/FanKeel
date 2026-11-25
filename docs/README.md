@@ -1070,8 +1070,12 @@ is corrected by the next one, not by rewriting this.
 | 110 — worktree gc 的四個開放點 | [90-agent/judgements/2026-11-24-worktree-gc-open-points.md](90-agent/judgements/2026-11-24-worktree-gc-open-points.md) — *judged 2026-11-24, fable 5.2* |
 | 判官 brief：fankeel 的工作流做出來的東西沒人想用——要從哪裡改 | [90-agent/judgements/2026-11-24-workflow-users-first.md](90-agent/judgements/2026-11-24-workflow-users-first.md) — *judged 2026-11-24, fable 5.2* |
 | 語意向量去重／找矛盾，對 fankeel 的工作流有沒有幫助？ | [90-agent/judgements/2026-11-25-semantic-dedup-rules.md](90-agent/judgements/2026-11-25-semantic-dedup-rules.md) — *judged 2026-11-25, fable 5.2* |
+| Brief 113 — cablate/model-relay: can we use it, and what are the risks? | [90-agent/judgements/2026-11-25-model-relay-adopt-risk.md](90-agent/judgements/2026-11-25-model-relay-adopt-risk.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 111 — Claude Cookbook: which articles should fankeel take into its workflow? | [90-agent/judgements/2026-11-25-claude-cookbook-borrow.md](90-agent/judgements/2026-11-25-claude-cookbook-borrow.md) — *judged 2026-11-25, fable 5.2* |
+| Brief 114 — re-judge: an opt-in, default-off way to run a few tasks on non-Claude or other-account models | [90-agent/judgements/2026-11-25-other-model-experiment.md](90-agent/judgements/2026-11-25-other-model-experiment.md) — *judged 2026-11-25, fable 5.2* |
 | 115 — Lauren Tan 演講的四句口號，對照 fankeel 現在：哪幾句還沒做、該不該做 | [90-agent/judgements/2026-11-25-slop-four-slogans.md](90-agent/judgements/2026-11-25-slop-four-slogans.md) — *judged 2026-11-25, fable 5.2* |
+| Brief 115 — re-judge: "other account" means other vendors' subscription CLIs (Gemini / Antigravity / Codex), not API … | [90-agent/judgements/2026-11-25-other-cli-subscription.md](90-agent/judgements/2026-11-25-other-cli-subscription.md) — *judged 2026-11-25, fable 5.2* |
+| Brief 116 — re-judge: how many Antigravity/Gemini account-suspension cases are there, how easily is scripted use caug… | [90-agent/judgements/2026-11-25-agy-ban-evidence.md](90-agent/judgements/2026-11-25-agy-ban-evidence.md) — *judged 2026-11-25, fable 5.2* |
 
 ## The five scanners
 
