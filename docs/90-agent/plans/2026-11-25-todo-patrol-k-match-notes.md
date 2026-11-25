@@ -1,0 +1,7 @@
+# group K match — notes for the index
+
+1. Settled: `.fankeel/mockup-match.json` is in K's `owns` cell (index K row), and design §8 now names it as the map's home. Task 2 lists it and `scripts/mockup-match.js` under Create.
+2. Design §8's "a block the map does not name is a gap, exit 1" is met by a per-pair `skip` list: every mockup `data-block` is either compared (`blocks`) or named and not compared (`skip`); any other prints `<block>: not in map`. The `pane-todo` skip list is taken from the design-2 mockup's source; if that mockup gains a block before build, the run fails until the map names it — that is the intended behaviour.
+3. Task 2's "0 after" test needs group A's `parseSurvey` to read a leading `<id> ` (共用介面 rows `parseSurvey` and survey line 1). It fails until A lands, which matches the build order (K after A, B).
+4. The test freezes the real survey.md inline, because `.fankeel/build/` is gitignored. With today's parser it expects picks 21, 27, 28, 29 and 30 to open (station-117, notify-3, verify-11, pane-30, pane-34) and 25 not to. If A treats line-1 item 6's leading `design-2` as an id, that breaks 共用介面 ("the entry id"). Task 2 step 1 checks this and stops with `blocked:` instead of working around it.
+5. The `f-gate-survey` pair points at the same design-2 mockup render.html, which has no `gate-todos` block; run live it exits 2 ("not in the mockup") until a gate mockup is named. Carried over from the earlier draft, not changed here.
