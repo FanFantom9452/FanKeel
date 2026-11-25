@@ -524,12 +524,12 @@ test('every Client hit layer lies over its Svg row for row, and a press at each 
         assert.equal(w, 41 * 8);
         for (const t of client.props.targets) assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= 41 && t.y + t.h <= box.props.height, `${client.props.id}: ${JSON.stringify(t)}`);
     }
-    // The overview's notes card opens the notes tab.
+    // design-2 §2: the overview's notes card opens the tasks tab, where the notes now sit.
     const cards = found.find((l) => l.client.props.id === 'cards').client.props.targets;
     // Targets are in cells (centre takes px): with the Agents and Shell boxes always drawn, the notes card is not at 0,0.
     const note = cards.find((t) => t.name.startsWith('筆記'));
     await press(hooks, $, 'cards', { x: note.x + Math.floor(note.w / 2), y: note.y + Math.floor(note.h / 2) });
-    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸筆記'));
+    assert.ok(tabBar(await pane('desktop')).children[0].props.alt.includes('▸任務'));
 });
 
 test('a ui.message that is not a numeric {x, y} reaches next and changes no tab', async () => {

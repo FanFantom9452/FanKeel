@@ -188,8 +188,9 @@ const paneW = (cols: number): number => cols * CELL_PX
 // One Pane row in px: a Client hit layer is laid in whole rows, so a drawing one sits over is a whole number of them tall.
 export const ROW_PX = 16
 
+// design-2 §2: open-todo shows a TODO whole, back-todo returns to the TODO list, open-group lists the rows of one verdict.
 // What a press on a drawn target does (hooks/pane.ts ui.message): the presses a Seg carries, and a tab.
-export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null } | { press: 'remote' }
+export type Act = { press: 'fold'; fold: Fold } | { press: 'lang' } | { press: 'station'; to: string } | { press: 'tab'; tab: Tab } | { press: 'agent'; id: string } | { press: 'spend'; cat: string | null } | { press: 'remote' } | { press: 'open-todo'; id: string } | { press: 'back-todo' } | { press: 'open-group'; group: string }
 // A target in its drawing's px, what a reader calls it, and the key that presses it where it has one.
 export type Hit = { x: number; y: number; w: number; h: number; act: Act; name: string; key?: string }
 
@@ -213,6 +214,8 @@ const ICON: Record<string, string> = {
   agents: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   tasks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   notes: '<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
+  // Lucide clipboard-list, the TODO tab (design-2 §2).
+  todo: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
   shell: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
   spend: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   shells: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
@@ -441,6 +444,27 @@ function agentsSvg(rows: Row[], cols: number, mark?: Mark, id = 'agents', lang?:
   return { source: whole(svgDoc(W, rows.length * ROW, b)), hits }
 }
 
+// design-2 §2: rows of the TODO tab's block as one drawing (linesSvg), with a target over each row whose segment opens a
+// TODO (open-todo), lists a group (open-group) or goes back to the list (back-todo, which Esc presses too). Under the
+// pointer a row is tinted, and held down darker, as a fold head is.
+export function surveySvg(rows: Row[], cols: number, mark?: Mark, id = 'survey'): { source: string; hits: Hit[] } {
+  const W = paneW(cols)
+  const hits: Hit[] = []
+  let tint = ''
+  rows.forEach((r, i) => {
+    const s = r.segs.slice(1).find((g) => g.press === 'open-todo' || g.press === 'back-todo' || g.press === 'open-group')
+    if (!s) return
+    const act: Act = s.press === 'open-todo' ? { press: 'open-todo', id: s.arg ?? '' } : s.press === 'open-group' ? { press: 'open-group', group: s.arg ?? '' } : { press: 'back-todo' }
+    const state = stateOf(mark, id, hits.length)
+    if (state) tint += `<rect x="0" y="${i * ROW_PX}" width="${W}" height="${ROW_PX}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>`
+    hits.push({ x: 0, y: i * ROW_PX, w: W, h: ROW_PX, act, name: altOf([r.segs]), ...(act.press === 'back-todo' ? { key: 'Escape' } : {}) })
+  })
+  const lines = linesSvg(rows, cols)
+  if (!lines) return { source: '', hits: [] }
+  const at = lines.indexOf('</style>') + 8
+  return { source: whole(lines.slice(0, at) + tint + lines.slice(at)), hits }
+}
+
 // The rows a drawing a hit layer sits over takes: a whole number, its Svg drawn that tall.
 const rowsOf = (h: number): number => Math.max(1, Math.ceil(h / ROW_PX))
 
@@ -467,7 +491,8 @@ function cardsOf(input: StatusInput): Card[] {
     cards.push({ k: 'shells', tab: 'shell', n: shells.length, parts: [[run, OUT, 'ring', say(lang, 'card.run', { n: run })], [ended, DONE, 'dot', say(lang, 'card.ended', { n: ended })], [bad, FLAG, 'dot', say(lang, 'card.failed', { n: bad })]] })
   }
   const notes = input.entry ? list(input.entry.notes) : []
-  if (notes.length) cards.push({ k: 'notes', tab: 'notes', n: notes.length, note: notes[notes.length - 1] })
+  // design-2 §2: the notes are at the bottom of the tasks tab, so their card opens it.
+  if (notes.length) cards.push({ k: 'notes', tab: 'tasks', n: notes.length, note: notes[notes.length - 1] })
   return cards
 }
 
@@ -875,6 +900,8 @@ export function tabCounts(input: StatusInput): Partial<Record<Tab, string>> {
   if (many) {
     if (total!.total) out.tasks = `${total.done}/${total.total}`
   } else if (plan && plan.tasks.length) out.tasks = `${plan.done.filter((n) => plan.tasks.some((t) => t.n === n)).length}/${plan.tasks.length}`
+  // design-2 §2: the TODO pill counts the survey's picks.
+  if (input.survey && input.survey.picks.length) out.todo = String(input.survey.picks.length)
   return out
 }
 
@@ -887,7 +914,7 @@ function tabPills(cols: number, lang?: Lang, counts: Partial<Record<Tab, string>
   const labels = TABS.map((name) => say(lang, `tab.${name}`) + (counts[name] ? ` ${counts[name]}` : ''))
   const PADX = 8
   const ICON_W = 16
-  const GAP = 4
+  const GAP = 3
   const X0 = 3
   const room = W - 2 * X0
   const span = (idx: number[], icons: boolean[]): number => idx.reduce((n, i) => n + px(labels[i] ?? '') + PADX + (icons[i] ? ICON_W : 0), 0) + GAP * (idx.length - 1)
@@ -1193,7 +1220,26 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
       }
       flush()
     }
-    else if (name === 'summary' && client) {
+    else if (name === 'survey' && client) {
+      // design-2 §2: the TODO tab's rows are one drawing between its fold heads (the reads' 讀了 N 個檔).
+      let run: Row[] = []
+      let n = 0
+      const flush = (): void => {
+        if (!run.length) return
+        const id = n ? `survey-${n}` : 'survey'
+        n++
+        const s = surveySvg(run, cols, more.mark, id)
+        draw(s.source, run, s.hits.length ? { id, cells: tall(s.source), hits: s.hits } : {})
+        run = []
+      }
+      for (const r of rest) {
+        if (r.segs[1]?.press === 'fold' && r.segs[1]?.fold) {
+          flush()
+          if (!head(r, false)) keep([r])
+        } else run.push(r)
+      }
+      flush()
+    } else if (name === 'summary' && client) {
       const c = cardsSvg(cardsOf(input), cols, lang, more.mark)
       if (c) draw(c.source, rest, { id: 'cards', cells: tall(c.source), hits: c.hits })
       else keep(rest)
