@@ -605,6 +605,7 @@ running a session, the station's 文件 page (`#/docs`) turns each project's own
 | TODO 全表盤點（11-14 第二輪）：land 紀錄與續跑、land 鎖、audit 被拒紀錄、監控站專案鍵、跨專案 why、重開後重問 gate、等你計入開著的 gate | [reports/2026-11-14-todo-patrol-land-log.md](90-agent/reports/2026-11-14-todo-patrol-land-log.md) — *繁體中文* |
 | TODO 全表盤點（11-15）：Pane 圓盤畫回來、四種狀態、開啟中、suite 標出機器卡住、retro 與 slimmer 被拒不重提、Trovara 分支讀完 | [reports/2026-11-15-todo-sweep.md](90-agent/reports/2026-11-15-todo-sweep.md) — *繁體中文* |
 | 那份盤點的四組 plan 與索引 | `docs/99-archive/2026-11-15-todo-sweep-index.md` — *built, 繁體中文* |
+| TODO 全表盤點（11-24 第五輪）：使用者規模與 plan lint、交棒與 Adopt、land 清 claude/*、a11y 探針、手機 gate 面板與 JUSSAY、判官截圖、Pane 本輪 TODO、survey gate 網址 | [reports/2026-11-25-todo-patrol-5.md](90-agent/reports/2026-11-25-todo-patrol-5.md) — *繁體中文* |
 | 那份盤點的 plan：索引、設計檔與五組（land、audit、station、why、land 文件） | `docs/99-archive/2026-11-14-todo-sweep-2-index.md` — *built, 繁體中文* |
 | TODO 全表盤點（11-10 第四輪）：自訂預答規則、三站 gate 顯示 AI 決策、hook 計時、suite 減半、TODO 要求完成條件、URL 獨立一行，突變抽樣合計 30% | [reports/2026-11-10-todo-patrol-4.md](90-agent/reports/2026-11-10-todo-patrol-4.md) — *繁體中文* |
 | 那份盤點的索引與七組 plan | `docs/99-archive/2026-11-10-patrol-index.md`、`docs/99-archive/2026-11-10-patrol-a-guard.md`、`docs/99-archive/2026-11-10-patrol-b-station.md`、`docs/99-archive/2026-11-10-patrol-c-timing.md`、`docs/99-archive/2026-11-10-patrol-d-suite.md`、`docs/99-archive/2026-11-10-patrol-e-title.md`、`docs/99-archive/2026-11-10-patrol-g-todo.md`、`docs/99-archive/2026-11-10-patrol-h-mutation.md` — *built, 繁體中文* |
