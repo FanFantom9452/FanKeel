@@ -136,6 +136,15 @@ test('guard-20: find from /, a drive root, ~ or above the repository with no -ma
         'find / -name render.js -path "*scripts*" -not -path "*/node_modules/*"',
         'cd / && find . -name x',
         'find .. -name x',
+        'find "/" -name x',
+        'find /c/ -name x',
+        'find C:\\ -name x',
+        'find "$HOME" -name x',
+        '/usr/bin/find / -name x',
+        'command find / -name x',
+        'find -L / -name x',
+        'find -H / -name x',
+        'find -P -L / -name x',
     ]) {
         const why = recursiveSearchReason(c, root);
         assert.ok(why, c);
@@ -154,6 +163,8 @@ test('guard-20: find . -name, a subdirectory, and a root held to -maxdepth all r
         "find lib -name '*.js'",
         'find station-ui/src -name "*.tsx"',
         'find / -maxdepth 2 -name x',
+        'find / -name x -maxdepth 2',
+        'find -L / -maxdepth 2 -name x',
         'find /c -maxdepth 1 -name x',
         'cd lib && find . -name "*.js"',
     ]) {
