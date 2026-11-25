@@ -605,6 +605,56 @@ function adoptWorktreeReport(root, mine, file) {
     return true;
 }
 
+// survey-8 (docs/90-agent/plans/2026-11-25-todo-patrol-design.md §1): a patrol
+// survey gate — the survey's gate over a report listing this round's TODO, a
+// `- do now：` line above its gate block, the line the station's gate page
+// draws — always hands the user the gate page url. It is sent back once with
+// the lines for the session to print just above the question, in session and
+// on a controlled survey (whose rule, lib/stages.js SURVEY_LINKS_RULE, asks the
+// same and was not checked). The lines are lib/render.js gateLinks from
+// serve.json, never a probe; with none, the desk line at the station's default
+// url (scripts/station.js:186), which answers once a station starts, and the
+// command that starts one. Once per question (hashOf), kept in the task
+// directory's survey-links.json: asked again, it goes out. Not while the user
+// is away: nobody would read the lines. Null: go.
+const DO_NOW_LINE = /^- do now[：:]\s*\S/m;
+const STATION_SCRIPT = path.join(__dirname, '..', 'scripts', 'station.js').replace(/\\/g, '/');
+const STATION_DEFAULT_URL = 'http://127.0.0.1:28888/';
+function serveRecord() {
+    if (process.env.FANKEEL_SERVE === 'off') return null;
+    const dir = profileLib.configDirOf();
+    return dir ? require('../lib/serve.js').readServeRecord(dir) : null;
+}
+function surveyLinks(mine, questions, file, sessionId) {
+    if (!mine || mine.stage !== 'survey' || !file || !sessionId || awayInForce(mine) || !isGate(mine, questions)) return null;
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+    const at = text.search(/`{3}json gate/);
+    if (!DO_NOW_LINE.test(at < 0 ? text : text.slice(0, at))) return null;
+    const mark = path.join(path.dirname(file), 'survey-links.json');
+    const key = hashOf(questions);
+    let asked = {};
+    try {
+        const got = JSON.parse(fs.readFileSync(mark, 'utf8'));
+        if (got && got.asked && typeof got.asked === 'object') asked = got.asked;
+    } catch (e) { /* none refused yet */ }
+    if (asked[key]) return null;
+    const { gateLinks } = require('../lib/render.js');
+    const only = (list) => list.filter((l) => /^(gate page|phone): /.test(l));
+    const served = only(gateLinks(serveRecord(), sessionId));
+    const lines = served.length ? served : only(gateLinks({ url: STATION_DEFAULT_URL }, sessionId));
+    if (!lines.length) return null;
+    try {
+        writeAnswer(mark, JSON.stringify({ asked: Object.assign({}, asked, { [key]: true }) }) + '\n');
+    } catch (e) {
+        return null;
+    }
+    return 'fankeel: this survey lists this round\'s TODO, and the user opens each one on the station gate page before answering.'
+        + (served.length ? '' : ' No station is serving on this machine yet: start one with `node ' + STATION_SCRIPT + ' serve` (Bash run_in_background); the page answers at this url once it starts, and the phone: line comes with a station on the tailnet.')
+        + ' Print these lines in your reply, each on its own line, just before AskUserQuestion — never inside an option — then ask again unchanged:\n'
+        + lines.join('\n');
+}
+
 function main(raw) {
     const payload = parse(raw);
     if (!payload) return;
@@ -758,6 +808,13 @@ function main(raw) {
                 return;
             }
         } catch (e) { /* housekeeping */ }
+        // survey-8: the gate page lines, once, before a survey gate listing this round's TODO.
+        let links = null;
+        try { links = surveyLinks(mine, typed, file, payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
+        if (links) {
+            refuse(links, 'survey-links');
+            return;
+        }
         const said = skip ? ['fankeel: gate not confirmed — ' + skip + '.'] : [];
         // `values` is null when the profile could not be read: nothing then
         // says whether the stage is controlled, so nothing is said about it.
@@ -874,6 +931,15 @@ function main(raw) {
     try { unlanded = landGap(mine, file, payload.session_id, values, gate); } catch (e) { /* housekeeping: asked as usual */ }
     if (unlanded) {
         refuse(unlanded, 'land-unrecorded');
+        return;
+    }
+
+    // survey-8: a controlled survey's gate earns the same lines once, judged
+    // on the file's own questions, so the copy asked again goes out.
+    let links = null;
+    try { links = surveyLinks(mine, base, file, payload.session_id); } catch (e) { /* housekeeping: asked as usual */ }
+    if (links) {
+        refuse(links, 'survey-links');
         return;
     }
 
