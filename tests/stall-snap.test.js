@@ -15,7 +15,7 @@ const stall = require('../lib/stall.js');
 
 const AT = Date.parse('2026-11-15T12:00:00Z');
 const MIB = 1048576;
-const KEYS = ['at', 'platform', 'repo', 'uptimeS', 'cpu', 'mem', 'top', 'fankeel', 'gitMs', 'gitTimeout', 'netMs', 'remote', 'alert', 'errors'];
+const KEYS = ['at', 'platform', 'repo', 'uptimeS', 'cpu', 'mem', 'top', 'suspects', 'fankeel', 'gitMs', 'gitTimeout', 'netMs', 'remote', 'alert', 'errors'];
 const tick = (busy, idle) => ({ model: 'fake', speed: 1, times: { user: busy, nice: 0, sys: 0, idle, irq: 0 } });
 const row = (pid, cpuS, cmd) => ({ pid, ppid: 1, name: path.basename(cmd.split(' ')[0]), cpuS, mem: pid * MIB, started: AT - 60000, cmd });
 const failed = { code: 1, stdout: '', stderr: '', timedOut: false, error: null };
@@ -51,6 +51,7 @@ function fake(over) {
         roots: () => [],
         worktrees: async () => [],
         tmpdirs: () => [],
+        allProcs: () => [],
         ...over,
     };
 }
