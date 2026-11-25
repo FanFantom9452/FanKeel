@@ -1250,10 +1250,23 @@ export function paneParts(input: StatusInput, rows: Row[], more: { client?: bool
         draw(s.source, run, s.hits.length ? { id, cells: tall(s.source), hits: s.hits } : {})
         run = []
       }
-      for (const r of rest) {
+      // pane-33: the reads' 讀不到 · 不確定 · 略過 row (hooks/pane-status.ts surveyBlock pushes it right after the
+      // reads' fold head, with no press) is drawn as that head's count, past its dotted leader, not as a row under it.
+      const readsHead = (r: Row, next: Row | undefined): boolean => {
+        if (r.segs[1]?.fold !== 'survey' || !next || next.segs.some((g) => g.press)) return false
+        const hd = headOf(r, false, lang)
+        if (!hd) return false
+        hd.count = next.segs.slice(1).map((g) => g.text).join('').trim()
+        const hit: Hit = { x: 0, y: 0, w: paneW(cols), h: HEAD_H, act: { press: 'fold', fold: 'survey' }, name: altOf([r.segs]) }
+        draw(headSvg(hd, cols, stateOf(more.mark, 'fold-survey', 0)), [r, next], { id: 'fold-survey', cells: HEAD_ROWS, hits: [hit] })
+        return true
+      }
+      for (let i = 0; i < rest.length; i++) {
+        const r = rest[i]
         if (r.segs[1]?.press === 'fold' && r.segs[1]?.fold) {
           flush()
-          if (!head(r, false)) keep([r])
+          if (readsHead(r, rest[i + 1])) i++
+          else if (!head(r, false)) keep([r])
         } else run.push(r)
       }
       flush()

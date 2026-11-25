@@ -117,3 +117,57 @@ test('the notes sit at the bottom of the tasks tab, and the overview notes count
     const summary = block(status(m, { tab: 'overview' }), 'summary');
     assert.deepEqual(summary.map((r) => [line(r).slice(1), r.jump]), [['筆記 2', 'tasks']]);
 });
+
+// pane-34: with gate.station off (the builtin, lib/profile.js:55) hooks/gate.js writes no survey-pending.json, so a
+// terminal survey gate is told by the report itself, its ```json gate block. A report with only its `workflow:` line
+// (agents/fankeel-brain.md:144) is survey still running; a gated one written before this visit to survey began is the
+// last round's.
+const DIR = 'F:/repo/.fankeel/build/task-1';
+const BEGAN = NOW - 60000;
+const GATED = [
+    '47 條 TODO 裡 12 條已做完未關，先在 design 決定合併規則。',
+    '',
+    '- do now：盤點｜已做完未關',
+    '',
+    '## Ready',
+    '',
+    '- todo-12 盤點｜已做完未關 — lib/todo.js:35 的 done 行都在 — do now（12 條 done 未關）',
+    '',
+    'class: bounded — 一個既有流程加一塊。',
+    'route: unchanged',
+    '',
+    '```json gate',
+    '{ "questions": [{ "question": "這輪要做哪幾條 TODO？" }] }',
+    '```',
+].join('\n');
+const disk = (text, at) => ({
+    fs: {
+        exists: async (p) => p === DIR,
+        list: async () => [{ name: 'survey-1.md', mtimeMs: at, size: text.length }],
+        read: async () => text,
+    },
+    ui: { log: () => {} },
+});
+const surveying = Object.assign({}, entry, { moves: [['survey', BEGAN]] });
+const read = async (text, at) => {
+    const p = await hook('pane.ts');
+    return p.surveyOf(disk(text, at), DIR, surveying, null, new Map(), { survey: '' });
+};
+
+test('pane-34: gate.station off, stage survey, no pending file — a report with its json gate block draws the list', async () => {
+    const m = await hook('pane-status.ts');
+    const got = await read(GATED, NOW);
+    assert.ok(got, 'the gated report is read with no pending file');
+    assert.deepEqual(got.picks.map((x) => x.id), ['todo-12']);
+    assert.equal(got.next, 'design', 'route: unchanged takes the station after survey');
+    const rows = words(status(m, { entry: surveying, survey: got }), 'survey');
+    assert.equal(rows[0], '▌survey 挑的這輪任務 1 條');
+    assert.equal(rows[1], '○ todo-12 盤點｜已做完未關');
+});
+
+test('pane-34: a report with only its workflow: line, or a gated one from before this survey began, is still survey running', async () => {
+    const m = await hook('pane-status.ts');
+    assert.equal(await read('workflow: .fankeel/build/task-1/wf-survey.json\n', NOW), null, 'the workflow: line alone');
+    assert.equal(await read(GATED, BEGAN - 1), null, 'the last round\'s gated report');
+    assert.deepEqual(words(status(m, { entry: surveying, survey: null }), 'survey'), ['▌survey 讀取中…']);
+});

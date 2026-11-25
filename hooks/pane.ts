@@ -1,6 +1,6 @@
 import type { Register, EngineInterface, UiPressArgument } from 'claude-code'
 import { parentOf, isActive, SESSION_ID, thresholdWith } from './compact.ts'
-import { statusRows, ledgerDoneIds, planTasks, awaySince, picksFrom } from './pane-status.ts'
+import { statusRows, ledgerDoneIds, planTasks, awaySince, picksFrom, since as stageSince } from './pane-status.ts'
 import type { Entry, Other, PlanInfo, PlanTask, Seg as StatusSeg, Row as StatusRow, StatusInput, Fold, TodoEntry, TodoPick, Tab } from './pane-status.ts'
 import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
@@ -827,11 +827,17 @@ export function surveyNext(got: Survey, route: string[]): Survey {
   return { ...got, next: at >= 0 ? route[at + 1] ?? '' : '' }
 }
 
+// pane-34: a survey report that has closed its round carries a ```json gate block (lib/gatereport.js GATE_BLOCK,
+// hooks/pane-survey.ts:90); one holding only its `workflow: <path>` line (agents/fankeel-brain.md:144) is survey running.
+const GATED = /^`{3}json gate\r?$/m
+
 // design-2 §2: the newest survey-<n>.md of the task directory, parsed again only when its stamp moved (the redraw
-// budget is 5 ms). null while survey runs, which is the stage being survey with no gate out, so the last round's list
-// is never drawn as this one's. Also null where no report is there.
-async function surveyOf($: EngineInterface, dir: string | null, entry: Entry, pending: Pending | null, cache: Cache, logged: Logged): Promise<Survey | null> {
-  if (!dir || (entry.stage === 'survey' && !pending)) return null
+// budget is 5 ms). null while survey runs, so the last round's list is never drawn as this one's: the stage is survey
+// with no gate out, and the newest report has no gate block or was written before this visit to survey began. A
+// pending file alone does not say a gate is out — hooks/gate.js writes survey-pending.json only when gate.station is
+// seconds (pane-34), so a terminal gate is told by the report's own gate block. Also null where no report is there.
+export async function surveyOf($: EngineInterface, dir: string | null, entry: Entry, pending: Pending | null, cache: Cache, logged: Logged): Promise<Survey | null> {
+  if (!dir) return null
   try {
     if (!(await $.fs.exists(dir))) return null
     const files = await $.fs.list(dir)
@@ -842,11 +848,18 @@ async function surveyOf($: EngineInterface, dir: string | null, entry: Entry, pe
     const stamp = `${f.mtimeMs}:${f.size}`
     let hit = cache.get(path)
     if (!hit || hit.stamp !== stamp) {
-      hit = { stamp, value: parseSurvey(String(await $.fs.read(path))) }
+      const text = String(await $.fs.read(path))
+      hit = { stamp, value: { survey: parseSurvey(text), gated: GATED.test(text) } }
       cache.set(path, hit)
     }
     logged.survey = ''
-    return surveyNext(hit.value as Survey, Array.isArray(entry.route) ? entry.route.map(String) : [])
+    const got = hit.value as { survey: Survey; gated: boolean }
+    if (entry.stage === 'survey' && !pending) {
+      // A rerun's new report is not written yet: the newest is the last round's, older than this visit.
+      const began = stageSince(entry, 'survey')
+      if (!got.gated || (began !== null && f.mtimeMs < began)) return null
+    }
+    return surveyNext(got.survey, Array.isArray(entry.route) ? entry.route.map(String) : [])
   } catch (err) {
     logOnce($, logged, 'survey', `fankeel pane: survey report unreadable, ${String(err)}`)
     return null

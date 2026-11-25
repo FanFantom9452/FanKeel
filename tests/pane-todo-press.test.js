@@ -134,32 +134,85 @@ test('budget: the largest TODO tab draws in under 5 ms a redraw', async () => {
     for (const p of parts) if ('source' in p) assert.ok(p.source.length <= s.SVG_MAX, p.id + ' ' + p.source.length);
 });
 
+// pane-33: the reads' 讀不到 · 不確定 · 略過 row rides on the reads fold head's right end, past its dotted leader,
+// instead of a row of its own under it.
+test('pane-33: the reads fold head carries the counts past a dotted leader, and they are drawn nowhere else', async () => {
+    const m = await hook('pane-status.ts');
+    const s = await hook('pane-svg.ts');
+    const p = await hook('pane.ts');
+    const sv = await hook('pane-survey.ts');
+    const input = base({ survey: p.surveyNext(sv.parseSurvey(REPORT), entry.route) });
+    const parts = s.paneParts(input, m.statusRows(input), { client: true });
+    const head = parts.find((x) => x.id === 'fold-survey');
+    assert.ok(head && 'source' in head, 'the reads head is a drawing with its own hit layer');
+    assert.ok(head.source.includes('讀不到 1 · 不確定 0 · 略過 3'), 'the counts are on the head');
+    assert.match(head.source, /stroke-dasharray="1 3"/, 'a dotted leader runs to them');
+    assert.ok(head.alt.includes('讀不到 1 · 不確定 0 · 略過 3'), 'the alt still says them');
+    assert.deepEqual(head.hits.map((h) => h.act), [{ press: 'fold', fold: 'survey' }]);
+    const elsewhere = parts.filter((x) => x !== head && ('source' in x ? x.source.includes('略過 3') : x.rows.some((r) => r.segs.some((g) => g.text.includes('略過 3')))));
+    assert.deepEqual(elsewhere.map((x) => x.id ?? 'rows'), [], 'not drawn again under the head');
+});
+
 // The page .fankeel/render.json shoots as `pane-todo` (the flow table's `new:pane-todo`): the Pane is drawn inside
 // Claude Code and served nowhere, so this writes the TODO tab's drawings, as paneParts makes them, into a static page.
-const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-test('writes the pane-todo page render.json names: the list, a TODO opened from it, and survey still reading', async () => {
+// pane-33 adds the extreme, empty and tasks-notes frames, a 412 twin in render.json, an empty-state file, and one
+// frame that answers a press on a pick and Esc, so render.json's `act` walks F1 on it.
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const EMPTY = { picks: [], groups: [], conclusion: '這輪沒有要做的 TODO。', cls: 'bounded', next: 'design', reads: [], counts: { notFound: 0, unknown: 0, skipped: 0 } };
+const long = (n, v) => Array.from({ length: n }, (_, i) => T('row-' + (i + 1), '很長的標題'.repeat(12), '很長的理由'.repeat(16), v));
+const EXTREME = { picks: long(12, 'now'), groups: [{ name: 'Needs a decision', rows: long(128, 'ask') }, { name: 'Blocked', rows: long(305, 'wait') }, { name: 'Watch', rows: long(512, 'keep') }], conclusion: '結論'.repeat(60), cls: 'architectural', next: 'design', reads: Array.from({ length: 8 }, (_, i) => ({ path: 'docs/90-agent/judgements/' + i + '.md', why: '原因'.repeat(20) })), counts: { notFound: 12, unknown: 34, skipped: 56 } };
+const NOTES = Object.assign({}, entry, { notes: ['先關做完的', '盤點結果在 survey-1.md', 'pane-30 要在 Desktop 上按'] });
+const CSS = 'body{margin:0;padding:16px;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace;display:flex;gap:24px;flex-wrap:wrap}' +
+    '.pane{width:100%;max-width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}figure{margin:0}figcaption{color:#8a8a8a;margin-bottom:8px}div>svg{display:block;max-width:100%;height:auto}' +
+    '.hit{position:relative}.hit button{position:absolute;background:transparent;border:0;padding:0;cursor:pointer}' +
+    '[data-state="list"] .open,[data-state="open"] .list{display:none}';
+// The press frame: its list answers a click on a pick's button, the document answers Escape.
+const SCRIPT = '<script>(function(){var f=document.querySelector(\'[data-block="pane-todo-press"]\');' +
+    'f.addEventListener("click",function(e){if(e.target.closest(\'[data-action="open-todo"]\'))f.dataset.state="open";});' +
+    'document.addEventListener("keydown",function(e){if(e.key==="Escape")f.dataset.state="list";});})();</script>';
+
+async function pageParts() {
     const m = await hook('pane-status.ts');
     const s = await hook('pane-svg.ts');
     const p = await hook('pane.ts');
     const sv = await hook('pane-survey.ts');
     const survey = p.surveyNext(sv.parseSurvey(REPORT), entry.route);
-    const frame = (name, over) => {
+    const pre = (x) => '<pre>' + x.rows.map((r) => esc(r.segs.map((g) => g.text).join(''))).join('\n') + '</pre>';
+    // One frame's pane: the tab bar, then each part — a drawing, or the rows paneParts left as text. `buttons` lays a
+    // transparent open-todo button over each pick's hit in the `survey` drawing.
+    const pane = (over, buttons) => {
         const input = base(Object.assign({ survey, lang: 'zh' }, over));
-        const rows = m.statusRows(input);
-        const tabs = s.tabsSvg('todo', 41, 'zh', undefined, s.tabCounts(input));
-        const body = s.paneParts(input, rows, { client: true }).map((x) => ('source' in x ? '<div>' + x.source + '</div>' : '<pre>' + x.rows.map((r) => esc(r.segs.map((g) => g.text).join(''))).join('\n') + '</pre>')).join('');
-        return '<figure data-block="' + name + '"><figcaption>' + name + '</figcaption><div class="pane">' + tabs.source + body + '</div></figure>';
+        const tabs = s.tabsSvg(input.tab, 41, 'zh', undefined, s.tabCounts(input));
+        const body = s.paneParts(input, m.statusRows(input), { client: true }).map((x) => {
+            if (!('source' in x)) return pre(x);
+            const hits = buttons && x.id === 'survey' ? (x.hits || []).filter((h) => h.act.press === 'open-todo') : [];
+            if (!hits.length) return '<div>' + x.source + '</div>';
+            return '<div class="hit">' + x.source + hits.map((h) => '<button type="button" data-action="open-todo" data-id="' + esc(h.act.id) + '" aria-label="' + esc(h.name) + '" style="left:' + h.x + 'px;top:' + h.y + 'px;width:' + h.w + 'px;height:' + h.h + 'px"></button>').join('') + '</div>';
+        }).join('');
+        return '<div class="pane">' + tabs.source + body + '</div>';
     };
-    const html = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>Pane TODO 分頁</title>' +
-        '<style>body{margin:0;padding:16px;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace;display:flex;gap:24px;flex-wrap:wrap}' +
-        '.pane{width:100%;max-width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}figure{margin:0}figcaption{color:#8a8a8a;margin-bottom:8px}div>svg{display:block;max-width:100%;height:auto}</style></head>' +
-        '<body><main data-block="pane-todo">' +
+    const frame = (name, over, extra = '') => '<figure data-block="' + name + '"' + extra + '><figcaption>' + name + '</figcaption>' + pane(over) + '</figure>';
+    const opened = { todoOpen: { id: 'todo-12', entry: sv.parseTodoEntry('todo-12', T12) }, todoCur: 'todo-12' };
+    const press = '<figure data-block="pane-todo-press" data-state="list"><figcaption>pane-todo-press</figcaption>' +
+        '<div class="list">' + pane({}, true) + '</div><div class="open">' + pane(opened) + '</div></figure>';
+    const doc = (title, frames) => '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + title + '</title><style>' + CSS + '</style></head>' +
+        '<body><main data-block="pane-todo">' + frames + '</main>' + (frames.includes('pane-todo-press') ? SCRIPT : '') + '</body></html>';
+    const html = doc('Pane TODO 分頁',
         frame('pane-todo-loading', { survey: null }) +
         frame('pane-todo-list', {}) +
         frame('pane-todo-reads', { folded: { survey: true } }) +
-        frame('pane-todo-detail', { todoOpen: { id: 'todo-12', entry: sv.parseTodoEntry('todo-12', T12) }, todoCur: 'todo-12' }) +
+        frame('pane-todo-detail', opened) +
         frame('pane-todo-groups', { survey: p.surveyNext(sv.parseSurvey(THREE), entry.route) }) +
-        '</main></body></html>';
+        frame('pane-todo-empty', { survey: EMPTY }) +
+        frame('pane-todo-notes', { tab: 'tasks', entry: NOTES }) +
+        press +
+        frame('pane-todo-extreme', { survey: EXTREME }));
+    const empty = doc('Pane TODO 分頁 — 空', frame('pane-todo-empty', { survey: EMPTY }));
+    return { html, empty };
+}
+
+test('writes the pane-todo page render.json names: the list, a TODO opened from it, survey reading, and pane-33\'s frames', async () => {
+    const { html, empty } = await pageParts();
     const root = path.join(__dirname, '..');
     const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
     const page = conf.pages.find((x) => x.name === 'pane-todo');
@@ -169,6 +222,8 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     const file = path.resolve(path.join(root, '.fankeel'), page.url);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, html);
+    assert.ok(page.states && page.states.empty, 'pane-todo declares its empty state');
+    fs.writeFileSync(path.resolve(path.join(root, '.fankeel'), page.states.empty), empty);
     assert.match(fs.readFileSync(file, 'utf8'), /survey 挑的這輪任務/);
     assert.match(html, /survey 讀取中…/);
     assert.ok(html.indexOf('data-block="pane-todo-loading"') < html.indexOf('data-block="pane-todo-detail"'), 'the loading frame is above the tall frames');
@@ -177,6 +232,35 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     assert.ok(html.includes('.pane{width:100%;max-width:328px}') && html.includes('max-width:100%;height:auto'), 'the pane and its drawings yield to a narrow viewport');
     for (const chip of ['要你決定 2', '等 1', '保留 1']) assert.ok(html.includes(chip), chip + ' on the page');
     assert.match(html, /‹ 回到 TODO 清單/);
+    for (const name of ['pane-todo-empty', 'pane-todo-notes', 'pane-todo-press', 'pane-todo-extreme']) assert.ok(html.includes('data-block="' + name + '"'), name + ' frame on the page');
+    assert.ok(empty.includes('data-block="pane-todo"') && empty.includes('data-block="pane-todo-empty"') && empty.includes('<svg'), 'the empty-state file has the ready selector\'s svg');
+    const notes = html.slice(html.indexOf('data-block="pane-todo-notes"'), html.indexOf('data-block="pane-todo-press"'));
+    assert.ok(notes.includes('pane-30 要在 Desktop 上按'), 'the tasks tab shows the notes at its bottom');
+    const pressed = html.slice(html.indexOf('data-block="pane-todo-press"'), html.indexOf('data-block="pane-todo-extreme"'));
+    assert.match(pressed, /<button type="button" data-action="open-todo" data-id="todo-12"/, 'the first button is the first pick');
+    assert.ok(pressed.includes('完成條件：12 條都關掉'), 'the open half holds the first pick\'s detail');
+    assert.match(html, /e\.key==="Escape"/);
+});
+
+test('pane-33: render.json shoots pane-todo at 412, its empty state, and one press on the first pick then Esc', async () => {
+    const root = path.join(__dirname, '..');
+    const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
+    const page = conf.pages.find((x) => x.name === 'pane-todo');
+    const twin = conf.pages.find((x) => x.name === 'pane-todo-412');
+    assert.ok(twin, 'a 412 twin');
+    assert.deepEqual([twin.url, twin.viewport, twin.ready], [page.url, '412,900', page.ready]);
+    assert.deepEqual(twin.src, page.src);
+    assert.deepEqual(page.states, { empty: 'build/pane-todo/empty.html' });
+    const { parseSteps } = require('../lib/act.js');
+    const steps = parseSteps(JSON.stringify(page.act));
+    assert.deepEqual(steps.map((x) => x.kind), ['click', 'expect', 'shot', 'key', 'expect', 'wait']);
+    assert.equal(steps[0].sel, '[data-block="pane-todo-press"] button[data-action="open-todo"]');
+    assert.equal(steps[1].sel, '[data-block="pane-todo-press"][data-state="open"]');
+    assert.equal(steps[3].key, 'Escape');
+    assert.equal(steps[4].sel, '[data-block="pane-todo-press"][data-state="list"]');
+    const { parseTargets, cells } = require('../lib/shots.js');
+    const got = cells(parseTargets(JSON.stringify(conf)), path.join(root, '.fankeel')).map((c) => c.page);
+    for (const name of ['pane-todo', 'pane-todo__empty', 'pane-todo-412']) assert.ok(got.includes(name), name + ' is a cell');
 });
 
 // ---- the runtime path: pane.ts pressed / surveyOf / todoFileOf / tick, driven through the real handlers ----
