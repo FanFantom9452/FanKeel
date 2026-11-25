@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
+const { recursiveSearchReason } = require('../lib/guard.js');
 
 const HOOK = path.join(__dirname, '..', 'hooks', 'guard.js');
 const SID = 'aaaaaaaa-0000-4000-8000-0000000000f5';
@@ -116,4 +117,47 @@ test('the main thread is not touched by either rule', () => {
     assert.equal(guard(root, 'grep -rn foo .', false), null);
     assert.equal(guard(root, "grep -o 'x.\\{0,2600\\}'", false), null);
     assert.equal(guard(root, 'grep -r foo .claude/worktrees', false), null);
+});
+
+// guard-20 (docs/90-agent/todo/guard-20.md 完成條件): -name and -path filter
+// what find prints, not where it walks. `find / -path *agent-…* -name x` ran
+// 2 h 40 min as an orphan on 2026-11-25. Only -maxdepth bounds the walk.
+test('guard-20: find from /, a drive root, ~ or above the repository with no -maxdepth is refused', () => {
+    const root = repo();
+    process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-guard-scope-cfg-');
+    for (const c of [
+        'find / -name x',
+        "find / -path '*a*' -name b",
+        'find /c -name x',
+        "find /c -path '*y*'",
+        'find /f/ -name ledger.js -path "*fankeel*"',
+        'find ~ -name x',
+        'find C:/ -name x',
+        'find / -name render.js -path "*scripts*" -not -path "*/node_modules/*"',
+        'cd / && find . -name x',
+        'find .. -name x',
+    ]) {
+        const why = recursiveSearchReason(c, root);
+        assert.ok(why, c);
+        assert.match(why, /^fankeel: this find starts at .*-maxdepth.*Glob tool.*git ls-files/, c);
+    }
+    const h = guard(root, 'find / -name x');
+    assert.ok(denied(h));
+    assert.match(h.permissionDecisionReason, /guard-20/);
+});
+
+test('guard-20: find . -name, a subdirectory, and a root held to -maxdepth all run', () => {
+    const root = repo();
+    process.env.CLAUDE_CONFIG_DIR = tmp('fankeel-guard-scope-cfg-');
+    for (const c of [
+        'find . -name x',
+        "find lib -name '*.js'",
+        'find station-ui/src -name "*.tsx"',
+        'find / -maxdepth 2 -name x',
+        'find /c -maxdepth 1 -name x',
+        'cd lib && find . -name "*.js"',
+    ]) {
+        assert.equal(recursiveSearchReason(c, root), null, c);
+    }
+    assert.equal(guard(root, 'find / -name x', false), null, 'the main thread is not touched');
 });
