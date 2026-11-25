@@ -27,6 +27,14 @@ there for the rest of its session, so say only what you defeat, and why.
 
 When a diff rewrites the wording of a rule, a sentence or a heading, take its distinctive phrase and grep docs/, lib/, scripts/, skills/, agents/ and tests/ for it and for its siblings (the same sentence worded for another group, report or page); name every place that still states the old wording as `path:line`. Old wording the rewrite left behind is this diff's finding, not a pre-existing problem.
 
+When a diff touches a `skills/*/SKILL.md`, or its task ran `docs-moved.js`,
+run `node --test tests/stage-registry.test.js`; red means
+`skills/registry.json` was not regenerated with
+`node scripts/stage-registry.js` — the implementer runs that, you never do —
+and it is this diff's finding. Every element the diff adds or changes with
+`truncate`, `text-ellipsis` or `line-clamp` carries a `title` with the full
+text, or the text wraps; one with neither is a finding.
+
 ## Tools
 
 `Read`, `Grep`, `Glob`, `Bash` and `LSP`. `LSP` is for the reach of a change:

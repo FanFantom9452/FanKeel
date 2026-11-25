@@ -410,6 +410,15 @@ below about the task check applies.
      change touching a page or its styles, also check the chrome around it
      at a true 412-wide viewport: header and title not clipped (`.crumbs`
      scrollWidth <= clientWidth); a clipped title is a finding.
+     Where the diff touches a `skills/*/SKILL.md`, or its task ran `docs-moved.js`,
+     run `node --test tests/stage-registry.test.js`: red means
+     `skills/registry.json` was not regenerated with
+     `node scripts/stage-registry.js`, and that is a finding (build-22).
+     Every element the diff adds or changes with `truncate`, `text-ellipsis` or
+     `line-clamp` carries a `title` with the full text, or the text wraps; one
+     with neither is a finding, since a touch screen has nowhere to read the
+     rest. On a render the stress probe's `cutNoTitle` (`lib/probes/stress.js`)
+     lists them.
      Where the diff makes one branch yield to another because "something was already emitted" (a suppress, an early return, a `!emit(...) &&`), the tests must feed that other branch each shape it can emit, a warn/context-only verdict as well as a deny; a shape no test feeds is a finding.
      Where the diff adds a value that only a caller can supply (a field one hook hands a shared function), the tests must run the real caller, not just the function, and go red when the caller stops passing it; and every branch of the lookup behind it (one per source: Desktop store, config dir, home fallback) needs a test through the public entry that reaches it, since a green leaf helper proves neither.
      For a page task, name the real-page shot of every state the mockup draws; a state with only unit tests is a finding.
