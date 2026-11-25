@@ -291,6 +291,13 @@ Its return, saved under `.fankeel/build/task-<started>/`, is the file build
 passes as `ledger.js --plan <file> --range <BASE>..<sha> --render <file> fix "<what>"`
 for the fix that answers a page row; where `render.json` gives that page a `src`, or the fix changes a file detected as UI under it, without it the fix is refused.
 
+Beside the render reviewer, run `node <plugin>/scripts/mockup-match.js --pair <name> --mockup <the mockup's render.html>`
+for each pair in `.fankeel/mockup-match.json` whose page the change touches: the Pane pair with `--survey` naming
+this task's real survey.md — never a fixture-fed page; design-2 passed verify on one while 25 of 30 rows of the
+real Pane opened nothing — and a station pair with `--page <render.json page>`. One evidence row per pair, its
+printed lines as the evidence; a gap line is a defeated row, exit 2 a missing input to supply, not a pass.
+A non-zero mockup-match exit is never `ship`.
+
 **`security.local` set: a local first pass.** Before dispatching the adversary,
 run `node <plugin>/scripts/security-local.js --range <base>..HEAD --model <the value> --out .fankeel/build/task-<started>/security-local.txt`,
 the value read off `node <plugin>/scripts/task.js profile show`. It reads the
