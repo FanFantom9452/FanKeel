@@ -31,3 +31,5 @@ state: ready
 - 收工報告列出關了什麼、留了什麼、為什麼留。
 
 完成條件：一個 task 在主 checkout 跑過 @slow 測試（會起無頭 Chrome）並留一支背景 await，`land.js clean --session <id>`（或 `task.js down`）之後，`tasklist` 裡已經沒有那支 node、它的 chrome，也沒有那支 bash；別的 session 起的程序與共用 station 都還在；`tests/` 有測試釘住這三種。
+
+2026-11-25 更正 2026-11-25：上面「11-25 再查時兩支都已經不在」是錯的。tasklist 一次下兩個 /FI 是 AND，所以查不到；用 Get-CimInstance 重查，54096 → 50576 → chrome 34176（另有 7 支 chrome 子程序）都還在跑，54096 的父程序是 1964。
