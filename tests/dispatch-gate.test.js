@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const { costOf } = require('../lib/prices.js');
-const { positionOf, benchPerDispatch, spentSoFar, decide: decideAt } = require('../hooks/dispatch-gate.js');
+const { positionOf, benchPerDispatch, spentSoFar, decide: decideAt, quotaNote, QUOTA_AT } = require('../hooks/dispatch-gate.js');
 // Most tests below are about the fifth call of five, so they pin the limit at 4;
 // the default itself is pinned by the tests at the end of the file.
 const decide = (p, o) => decideAt(p, { limit: 4, ...o });
@@ -346,4 +346,74 @@ test('headless, a payload without session_id counts every call as the first', ()
         assert.equal(bare('toolu_a'), null);
         assert.equal(bare('toolu_b'), null);
     });
+});
+
+// foreign-model-6: the newest 7-day reading at or over QUOTA_AT gives one
+// reminder line, before the inflight return, never a block.
+const NOW = Date.parse('2026-11-25T10:00:00Z');
+const reading = (pct, resetsInH) => ({ at: NOW / 1000 - 60, pct, resetsAt: NOW / 1000 + resetsInH * 3600 });
+
+test('quotaNote: at or over the threshold names the percent and the reset; under it, or past its reset, is null', () => {
+    assert.equal(QUOTA_AT, 80);
+    const note = quotaNote(reading(86, 40), NOW);
+    assert.match(note, /^fankeel: the 7-day quota is at 86% \(reminder at 80%\), resetting \d{4}-\d{2}-\d{2} \d{2}:\d{2}\./);
+    assert.match(note, /nothing is blocked/);
+    assert.match(quotaNote(reading(80, 40), NOW), /at 80%/);
+    assert.equal(quotaNote(reading(79, 40), NOW), null);
+    assert.equal(quotaNote(reading(95, -1), NOW), null);
+    assert.equal(quotaNote(null, NOW), null);
+    assert.equal(quotaNote({ pct: '90', resetsAt: 1 }, NOW), null);
+});
+
+test('within the inflight limit a high reading gives a note once per session and window; a low one gives nothing', () => {
+    const dir = tmp('fankeel-dispatch-gate-');
+    withTmp(path.join(dir, 'm'), () => {
+        const file = transcript(dir, five.slice(0, 1));
+        const opts = { data: null, evidenceRoot: '', limit: 4, now: NOW };
+        assert.equal(decideAt(payload(file, 'toolu_1'), { ...opts, quota: reading(50, 40) }), null);
+        const first = decideAt(payload(file, 'toolu_1'), { ...opts, quota: reading(86, 40) });
+        assert.deepEqual(Object.keys(first), ['note']);
+        assert.match(first.note, /7-day quota is at 86%/);
+        assert.equal(decideAt(payload(file, 'toolu_1'), { ...opts, quota: reading(88, 40) }), null);
+        const other = decideAt({ ...payload(file, 'toolu_1'), session_id: 'S2' }, { ...opts, quota: reading(88, 40) });
+        assert.match(other.note, /at 88%/);
+    });
+});
+
+test('the note comes even with no transcript, and rides on the ask past the limit', () => {
+    const dir = tmp('fankeel-dispatch-gate-');
+    withTmp(path.join(dir, 'm'), () => {
+        const none = decideAt({ ...payload('', 'toolu_1'), transcript_path: undefined, session_id: 'S3' },
+            { data: null, evidenceRoot: '', now: NOW, quota: reading(90, 40) });
+        assert.match(none.note, /at 90%/);
+        const past = decideAt({ ...payload(transcript(dir, five), 'toolu_5'), session_id: 'S4' },
+            { data: null, evidenceRoot: path.join(dir, 'none'), limit: 4, now: NOW, quota: reading(90, 40) });
+        assert.match(past.reason, /Agent call 5/);
+        assert.match(past.note, /at 90%/);
+    });
+});
+
+test('as a hook: a limits row at 86% prints systemMessage and additionalContext with no permission decision; 50% prints nothing', () => {
+    const fire = (pct) => {
+        const dir = tmp('fankeel-dispatch-gate-');
+        const limits = path.join(dir, '.fankeel', 'build', 'limits');
+        fs.mkdirSync(limits, { recursive: true });
+        const now = Date.now();
+        fs.writeFileSync(path.join(limits, SID + '.jsonl'), JSON.stringify({
+            at: new Date(now - 60000).toISOString(), seven: pct, sevenResets: new Date(now + 40 * 3600e3).toISOString(),
+        }) + '\n');
+        const m = path.join(dir, 'm');
+        return spawnSync(process.execPath, [HOOK], { input: JSON.stringify(payload(transcript(dir, five.slice(0, 1)), 'toolu_1')), encoding: 'utf8',
+            env: { ...process.env, CLAUDE_PROJECT_DIR: dir, TMPDIR: m, TEMP: m, TMP: m } });
+    };
+    const high = fire(86);
+    assert.equal(high.status, 0);
+    const out = JSON.parse(high.stdout);
+    assert.match(out.systemMessage, /7-day quota is at 86%/);
+    assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse');
+    assert.match(out.hookSpecificOutput.additionalContext, /7-day quota is at 86%/);
+    assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+    const low = fire(50);
+    assert.equal(low.status, 0);
+    assert.equal(low.stdout, '');
 });

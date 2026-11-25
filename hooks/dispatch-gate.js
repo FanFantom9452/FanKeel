@@ -9,7 +9,9 @@
 // in lib/handoff.js uses. Within the limit it writes nothing, so those calls
 // reach the user's own permission rules untouched. Headless the transcript may
 // not hold the in-flight message yet, so the position then comes from a marker
-// file. Exits 0 on every path.
+// file. Exits 0 on every path. Before both early returns it also reminds,
+// once per session and 7-day window, when the newest 7-day reading is at or
+// over QUOTA_AT (foreign-model-6) — a systemMessage, never a decision.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,12 +22,68 @@ const { costOf } = require('../lib/prices.js');
 const { sessionDirOf, agentFiles } = require('../lib/usage.js');
 const { tailEntries } = require('../lib/handoff.js');
 const { readObject } = require('../lib/json.js');
+const { readings } = require('../lib/quota.js');
 
 const profileLib = require('../lib/profile.js');
 
 const DEFAULT = 8;
 const DISPATCH = new Set(['Agent', 'Task']);
 const EVIDENCE = path.join(__dirname, '..', 'docs', '90-agent', 'reports', 'evidence');
+
+// foreign-model-6 (docs/90-agent/judgements/2026-11-25-model-relay-adopt-risk.md:161-165):
+// SRE load shedding — remind before the weekly quota runs out, never block,
+// as hooks/stop-failure.js only records and notifies. 7-day readings only:
+// November has no 5-hour ones.
+const QUOTA_AT = 80;
+const pad = (n) => String(n).padStart(2, '0');
+const stampOf = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+};
+
+// The reminder for one reading (`readings()` in lib/quota.js: seconds), or
+// null when it is under the line, malformed, or from a window already reset.
+function quotaNote(reading, nowMs, at) {
+    const line = at || QUOTA_AT;
+    if (!reading || typeof reading.pct !== 'number' || typeof reading.resetsAt !== 'number') return null;
+    if (reading.resetsAt * 1000 <= nowMs || reading.pct < line) return null;
+    return 'fankeel: the 7-day quota is at ' + reading.pct + '% (reminder at ' + line + '%), resetting '
+        + stampOf(reading.resetsAt * 1000) + '. A reminder only, nothing is blocked: wrap long work up or pace dispatches before it runs out.';
+}
+
+// Once per session and 7-day window: the window is the reset rounded to the
+// hour, as lib/quota.js span() groups it. A session's subagents share it.
+// With no session id, or a marker that cannot be written, it is always the first.
+function firstQuota(payload, reading) {
+    const sid = payload && typeof payload.session_id === 'string' ? payload.session_id : '';
+    if (!sid) return true;
+    const key = String(Math.round(reading.resetsAt / 3600));
+    const file = path.join(os.tmpdir(), 'fankeel-dispatch-gate', safe(sid) + '-quota.log');
+    try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        let seen = '';
+        try { seen = fs.readFileSync(file, 'utf8'); } catch (e) { /* first one */ }
+        if (seen.split('\n').includes(key)) return false;
+        fs.appendFileSync(file, key + '\n');
+        return true;
+    } catch (e) { return true; }
+}
+
+// The newest 7-day reading under the root, from the three newest limits files
+// by mtime: every session writes its own (hooks/pane-limits.ts), and reading
+// all of them on every Agent call is the cost avoided.
+function newestReading(root) {
+    const dir = path.join(root, '.fankeel', 'build', 'limits');
+    let names;
+    try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.jsonl')); } catch (e) { return null; }
+    const files = names.map((n) => {
+        const f = path.join(dir, n);
+        try { return { f, t: fs.statSync(f).mtimeMs }; } catch (e) { return null; }
+    }).filter(Boolean).sort((a, b) => b.t - a.t).slice(0, 3);
+    const text = files.map((x) => { try { return fs.readFileSync(x.f, 'utf8'); } catch (e) { return ''; } }).join('\n');
+    const list = readings(text);
+    return list.length ? list[list.length - 1] : null;
+}
 
 const blocksOf = (e) => (e && e.message && Array.isArray(e.message.content) ? e.message.content : []);
 const callsIn = (e) => blocksOf(e).filter((b) => b && b.type === 'tool_use' && DISPATCH.has(b.name));
@@ -157,20 +215,26 @@ function spentSoFar(data) {
 
 function decide(payload, opts) {
     if (!payload || !DISPATCH.has(payload.tool_name)) return null;
+    const o = opts || {};
+    // Before both early returns: inflight is unlimited here, so the line
+    // below is almost never crossed (judgement :165).
+    const due = quotaNote(o.quota, o.now || Date.now(), o.quotaAt);
+    const note = due && firstQuota(payload, o.quota) ? due : null;
+    const quiet = note ? { note } : null;
     const file = transcriptFor(payload);
-    if (!file) return null;
+    if (!file) return quiet;
     const mark = typeof payload.session_id === 'string' && payload.session_id ? markIn(markFile(payload)) : null;
     const n = positionOf(tailEntries(file) || [], payload.tool_use_id, mark);
-    const limit = (opts && opts.limit) || DEFAULT;
-    if (n <= limit) return null;
+    const limit = o.limit || DEFAULT;
+    if (n <= limit) return quiet;
     const input = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
     const role = roleOf(input.subagent_type);
     const head = 'fankeel: this is Agent call ' + n + ' in one response, past dispatch.inflight (' + limit + '). ';
     const spent = spentSoFar(opts && opts.data);
-    if (spent !== null) return { reason: head + 'This task has spent $' + spent.toFixed(2) + ' so far (registry spend, priced by lib/prices.js).' };
+    if (spent !== null) return { reason: head + 'This task has spent $' + spent.toFixed(2) + ' so far (registry spend, priced by lib/prices.js).', ...(note ? { note } : {}) };
     const bench = benchPerDispatch(opts && opts.evidenceRoot, role, input.model);
-    if (bench) return { reason: head + 'About $' + (bench.usd * n).toFixed(3) + ' for these ' + n + ' dispatches: $' + bench.usd.toFixed(4) + ' each for ' + role + ' in ' + bench.batch + '.' };
-    return { reason: head + 'No figure: no stage has recorded spend and no bench ran ' + role + '.' };
+    if (bench) return { reason: head + 'About $' + (bench.usd * n).toFixed(3) + ' for these ' + n + ' dispatches: $' + bench.usd.toFixed(4) + ' each for ' + role + ' in ' + bench.batch + '.', ...(note ? { note } : {}) };
+    return { reason: head + 'No figure: no stage has recorded spend and no bench ran ' + role + '.', ...(note ? { note } : {}) };
 }
 
 function main(raw) {
@@ -184,15 +248,22 @@ function main(raw) {
         const values = data ? profileLib.profileFor(root, data).values : profileLib.read(root, profileLib.configDirOf()).values;
         limit = profileLib.inflightOf(values);
     } catch (e) { /* no profile: eight */ }
-    const out = decide(payload, { data, evidenceRoot: EVIDENCE, limit });
+    let quota = null;
+    try { quota = newestReading(registry.rootFor(payload)); } catch (e) { /* no limits: no note */ }
+    const out = decide(payload, { data, evidenceRoot: EVIDENCE, limit, quota });
     if (!out) return;
-    process.stdout.write(JSON.stringify({
-        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: out.reason },
-    }));
+    const hso = { hookEventName: 'PreToolUse' };
+    if (out.reason) {
+        hso.permissionDecision = 'ask';
+        hso.permissionDecisionReason = out.note ? out.reason + ' ' + out.note : out.reason;
+    }
+    if (out.note) hso.additionalContext = out.note;
+    process.stdout.write(JSON.stringify(Object.assign(out.note ? { systemMessage: out.note } : {}, { hookSpecificOutput: hso })));
+    if (!out.reason) return;
     const input = payload.tool_input || {};
     intercept('dispatch-inflight', 'ask', { digest: [input.subagent_type, input.description].filter(Boolean).join(' ') });
 }
 
 if (require.main === module) run(main);
 
-module.exports = { positionOf, benchPerDispatch, spentSoFar, decide };
+module.exports = { positionOf, benchPerDispatch, spentSoFar, decide, quotaNote, newestReading, QUOTA_AT };
