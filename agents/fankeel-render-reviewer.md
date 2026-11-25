@@ -79,6 +79,16 @@ Add `--a11y` to every shot of the change. After the layout shots, run the same `
 3. Open the mockup's PNG first, and list its `data-block` elements in your own
    words from the mockup's `.html` — before reading any shot of the change. A
    review anchored on the change inherits whatever the change dropped.
+4. Crop before judging anything small. For every block a `layout` names
+   (`overflow`, `clipped`, `overlap`) and every block whose text, icon or rule
+   you would otherwise read off the full-page shot, shoot that block alone:
+   `node scripts/render.js <the cell's url> --clip '[data-block="<block>"]' --out .fankeel/build/render/clip-<block>`,
+   with the cell's `--viewport`, `--theme` and `--ready <its ready>` where it
+   has them. Open `clip-<block>/render.png` and cite that path in the block's
+   matrix row and in any fix naming the block. A verdict on small text taken
+   from the full-page shot alone is not evidence (render-12: uncropped, 36 of
+   40 wrong; cropped, 40 of 40 right). `--clip` exiting 1 with `no element
+   matches` is that block `missing` in the change, not a recapture.
 
 ## Evidence
 

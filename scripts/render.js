@@ -13,6 +13,14 @@
 //   node scripts/render.js <url-or-file> [--max <seconds>]   (stops the run after that long; default 540)
 //   node scripts/render.js <url-or-file> [--session <id>]   (accepted and ignored)
 //   node scripts/render.js <url-or-file> --layout [--out <dir>]
+//   node scripts/render.js <url-or-file> --clip <x,y,w,h|selector> [--ready <selector>] [--out <dir>]
+//
+// `--clip` (render-12) crops the one shot to a region: `x,y,w,h` in CSS pixels
+// of the page (w and h above 0), or a selector, the box of the first element it
+// matches, in page coordinates. It shoots through DevTools like `--layout`, and
+// `render.png` is then the crop alone. `--ready <selector>` waits for that
+// selector before the shot on any single page shot through DevTools, as a
+// render.json page's `ready` does under `--config`.
 //
 // `preflight` (render-7) checks and starts nothing: each origin render.json's
 // pages are served from is polled once, or for `--wait` seconds, and printed
@@ -110,11 +118,28 @@ const OPTIONS = {
     layout: { type: 'boolean' },
     max: { type: 'string' },
     wait: { type: 'string' },
+    clip: { type: 'string' },
+    ready: { type: 'string' },
     // Accepted and ignored: some scripts take --session <id>, and a dispatcher
     // passes the same argv to all of them.
     session: { type: 'string' },
 };
 for (const p of PROBES) OPTIONS[p.flag] = { type: 'boolean' };
+
+// `--clip x,y,w,h` or `--clip <selector>`: null when absent, `{ error }` when
+// it is neither four numbers with a width and height above 0 nor a selector.
+const CLIP_SAYS = 'render: --clip takes x,y,w,h with w and h above 0, or a CSS selector\n';
+function parseClip(value) {
+    if (value === undefined) return null;
+    const v = String(value).trim();
+    if (!v) return { error: CLIP_SAYS };
+    if (/^[-0-9.,\s]+$/.test(v)) {
+        const n = v.split(',').map((s) => Number(s.trim()));
+        if (n.length !== 4 || n.some((x) => !Number.isFinite(x) || x < 0) || !(n[2] > 0) || !(n[3] > 0)) return { error: CLIP_SAYS };
+        return { rect: n };
+    }
+    return { sel: v };
+}
 
 function parseArgs(argv) {
     const { values, positionals } = parseArgsOrExit('render', argv, OPTIONS);
@@ -136,6 +161,11 @@ function parseArgs(argv) {
         process.stderr.write('render: --wait takes seconds, 0 or more\n');
         process.exit(2);
     }
+    const clip = parseClip(values.clip);
+    if (clip && clip.error) {
+        process.stderr.write(clip.error);
+        process.exit(2);
+    }
     return {
         out: values.out !== undefined ? values.out : null,
         size: values.size !== undefined ? values.size : '1600,1000',
@@ -147,6 +177,8 @@ function parseArgs(argv) {
         probes: PROBES.filter((p) => values[p.flag] === true),
         max,
         wait,
+        clip,
+        ready: values.ready,
         positionals,
     };
 }
@@ -492,8 +524,29 @@ async function press(cdp, key) {
     }
 }
 
-async function shotTo(cdp, file) {
-    const r = await cdp.send('Page.captureScreenshot', { format: 'png' });
+// The region `--clip` names, as Page.captureScreenshot takes it: the rectangle
+// as given, or the box of the first element the selector matches in page
+// coordinates (scroll added), so a block below the fold is still that block.
+async function clipRect(cdp, clip) {
+    if (!clip) return null;
+    if (clip.rect) {
+        const [x, y, width, height] = clip.rect;
+        return { x, y, width, height, scale: 1 };
+    }
+    const r = await cdp.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: '(() => { const e = document.querySelector(' + JSON.stringify(clip.sel) + '); if (!e) return null;'
+            + ' const b = e.getBoundingClientRect(); return [b.left + scrollX, b.top + scrollY, b.width, b.height]; })()',
+    });
+    if (r.exceptionDetails) throw new Error('--clip: bad selector ' + clip.sel);
+    const box = r.result.value;
+    if (!box) throw new Error('--clip: no element matches ' + clip.sel);
+    if (!(box[2] > 0) || !(box[3] > 0)) throw new Error('--clip: ' + clip.sel + ' has no size');
+    return { x: box[0], y: box[1], width: box[2], height: box[3], scale: 1 };
+}
+
+async function shotTo(cdp, file, clip) {
+    const r = await cdp.send('Page.captureScreenshot', clip ? { format: 'png', clip, captureBeyondViewport: true } : { format: 'png' });
     fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
     return file;
 }
@@ -512,7 +565,7 @@ async function shotTo(cdp, file) {
 // lib/probes/ modules to run. The array returned, and an error thrown, carry
 // `.evidence`; the array also `.settled`.
 async function runAct(browser, url, steps, outDir, size, look) {
-    const { viewport, theme, stem = 'render', layout: measure, ready, profile, probes = [] } = look || {};
+    const { viewport, theme, stem = 'render', layout: measure, ready, profile, probes = [], clip = null } = look || {};
     if (viewport) size = viewport;
     const [w, h] = size.split(',').map(Number);
     if (profile) fs.mkdirSync(profile, { recursive: true });
@@ -589,7 +642,7 @@ async function runAct(browser, url, steps, outDir, size, look) {
         const seen = (await cdp.send('Runtime.evaluate', { expression: pageload.PAGE_EXPRESSION, returnByValue: true })).result.value;
         const bad = pageload.failure(url, seen);
         if (bad) throw new Error(bad);
-        wrote.push(await shotTo(cdp, path.join(outDir, stem + '.png')));
+        wrote.push(await shotTo(cdp, path.join(outDir, stem + '.png'), await clipRect(cdp, clip)));
         const dom = await cdp.send('Runtime.evaluate', { expression: 'document.documentElement.outerHTML', returnByValue: true });
         const html = path.join(outDir, stem + '.html');
         fs.writeFileSync(html, '<!doctype html>\n' + dom.result.value);
@@ -669,6 +722,10 @@ function main() {
             process.exit(2);
         }
     }
+    if (args.clip && args.config) {
+        process.stderr.write('render: --clip takes one page, not --config\n');
+        process.exit(2);
+    }
     if (args.config) {
         runConfig(args).catch((e) => {
             process.stderr.write('render: ' + e.message + '\n');
@@ -684,8 +741,8 @@ function main() {
     const browser = needBrowser();
     const outDir = outDirOf(args);
     fs.mkdirSync(outDir, { recursive: true });
-    if (steps || args.viewport || args.theme || args.layout || args.probes.length) {
-        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout, probes: args.probes }).then((files) => {
+    if (steps || args.viewport || args.theme || args.layout || args.probes.length || args.clip || args.ready) {
+        runAct(browser, toUrl(target), steps || [], outDir, args.size, { viewport: args.viewport, theme: args.theme, layout: args.layout, probes: args.probes, clip: args.clip, ready: args.ready }).then((files) => {
             for (const f of files) process.stdout.write(f + '\n');
         }, (e) => {
             process.stderr.write('render: ' + e.message + '\n');
@@ -719,4 +776,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { findBrowser, toUrl, connect, centre, loadProbes, browserEnv, launchArgs };
+module.exports = { findBrowser, toUrl, connect, centre, loadProbes, browserEnv, launchArgs, parseClip, clipRect, pngSize };
