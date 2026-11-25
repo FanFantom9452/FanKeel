@@ -142,37 +142,48 @@ function ring(ac: AudioContext | null) {
   o.start(t);
   o.stop(t + 0.6);
 }
-/** 瀏覽器要一次點擊才讓頁面出聲：第一次 pointerdown／keydown 建 AudioContext；回傳是否已解鎖，沒解鎖時等你頂上寫一行。
- *  seen 只加不減：session 頁與列表兩條讀輪流換手時，舊資料裡已見過的 gate 不會再響。 */
+/** 瀏覽器要一次點擊才讓頁面出聲：AudioContext 不在 running 時，每次 pointerdown／keydown 都試著建它、resume 它；running 了就不再聽。
+ *  回傳是否 running：沒有、建不起來、或被瀏覽器 suspend 回去時，等你頂上那行提示就留著或回來。
+ *  seen 只加不減：session 頁與列表兩條讀輪流換手時，舊資料裡已見過的 gate 不會再響。分頁標題等響鈴的那個 gate 不在等了才還原。 */
 function useGateChime(m: MobileModel | null): boolean {
   const seen = useRef<Set<string> | null>(null);
   const ac = useRef<AudioContext | null>(null);
   const title = useRef(document.title);
+  const chimed = useRef<string | null>(null);
   const [armed, setArmed] = useState(false);
   useEffect(() => {
+    if (armed) return undefined;
     const arm = () => {
-      document.title = title.current;
       try {
         const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AC && !ac.current) ac.current = new AC();
-        void ac.current?.resume();
+        if (AC && !ac.current) {
+          const c = new AC();
+          c.onstatechange = () => setArmed(c.state === 'running');
+          ac.current = c;
+        }
       } catch {
-        // No audio here: the vibration and the title still go.
+        // No audio here: the vibration and the title still go, and the hint stays.
       }
-      setArmed(true);
+      const c = ac.current;
+      c?.resume().then(() => setArmed(c.state === 'running')).catch(() => setArmed(false));
     };
     window.addEventListener('pointerdown', arm);
     window.addEventListener('keydown', arm);
     return () => { window.removeEventListener('pointerdown', arm); window.removeEventListener('keydown', arm); };
-  }, []);
+  }, [armed]);
   useEffect(() => {
     if (!m) return;
     const open = [...m.stopped, ...m.tasks].filter((r) => r.gate && !r.was);
     const fresh = freshGates(seen.current, open);
     seen.current = new Set([...(seen.current ?? []), ...open.map(gateKey)]);
+    if (chimed.current !== null && !open.some((r) => gateKey(r) === chimed.current)) {
+      chimed.current = null;
+      document.title = title.current;
+    }
     if (fresh.length === 0) return;
     ring(ac.current);
     navigator.vibrate?.([200, 100, 200]);
+    chimed.current = gateKey(fresh[0]);
     document.title = chimeTitle(fresh[0]);
   }, [m]);
   return armed;

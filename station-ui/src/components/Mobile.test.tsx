@@ -664,3 +664,73 @@ describe('Mobile — ☰ and 範圍 (design §1)', () => {
     expect(hits.some((h) => h.url.endsWith('/answer'))).toBe(false);
   });
 });
+
+// notify-3: a stand-in AudioContext that starts suspended, as a browser's does before a tap, and counts each chime.
+class FakeAC {
+  static made: FakeAC[] = [];
+  state: AudioContextState = 'suspended';
+  currentTime = 0;
+  destination = {};
+  rings = 0;
+  onstatechange: (() => void) | null = null;
+  constructor() { FakeAC.made.push(this); }
+  set(s: AudioContextState) { this.state = s; this.onstatechange?.(); }
+  resume() { this.set('running'); return Promise.resolve(); }
+  createOscillator() { this.rings += 1; return { frequency: { value: 0 }, connect: (n: unknown) => n, start() {}, stop() {} }; }
+  createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (n: unknown) => n }; }
+}
+describe('Mobile — chime for a gate it has not seen (notify-3)', () => {
+  const Q2 = 'Plan -> Build | thesis : 照這份 plan 開工？';
+  const chimeHint = () => document.querySelector('[data-block="m-chime"]');
+  let vibrate: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    FakeAC.made = [];
+    vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    document.title = 'fankeel';
+    // The 範圍 sheet test above leaves layer: 'scope' in history.state, and useNav would open this mount on that sheet.
+    window.history.replaceState(null, '');
+  });
+  afterEach(() => { delete (navigator as { vibrate?: unknown }).vibrate; });
+  it('the first poll rings for nothing already open; a new gate rings, vibrates and titles once; a tap after does not wipe the title', async () => {
+    vi.stubGlobal('AudioContext', FakeAC);
+    let cur = shell();
+    stub({ '/station/mobile.json': () => new Response(JSON.stringify(cur)) });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    expect([vibrate.mock.calls.length, document.title, chimeHint()]).toEqual([0, 'fankeel', expect.anything()]);
+    fireEvent.pointerDown(window);
+    await waitFor(() => expect(chimeHint()).toBeNull());
+    expect(FakeAC.made).toHaveLength(1);
+    cur = shell({ tasks: [...shell().tasks, row('g2', '論文 plan', 'gate', { gate: true, stage: 'plan', ask: { plain: [], questions: [{ question: Q2, options: [] }] } })] });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect([FakeAC.made[0].rings, vibrate.mock.calls.length, document.title]).toEqual([1, 1, Q2]);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    fireEvent.pointerDown(window);
+    expect([FakeAC.made.length, FakeAC.made[0].rings, vibrate.mock.calls.length, document.title]).toEqual([1, 1, 1, Q2]);
+    cur = shell();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(document.title).toBe('fankeel');
+  });
+  it('the hint stays when no AudioContext can be made, and comes back when the context is suspended', async () => {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('no audio'); } });
+    stub({ '/station/mobile.json': json(shell()) });
+    const { unmount } = mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.pointerDown(window);
+    await act(async () => {});
+    expect(chimeHint()).not.toBeNull();
+    unmount();
+    vi.stubGlobal('AudioContext', FakeAC);
+    mount();
+    await screen.findByRole('heading', { name: '1 個在等你' });
+    fireEvent.keyDown(window);
+    await waitFor(() => expect(chimeHint()).toBeNull());
+    act(() => FakeAC.made[0].set('suspended'));
+    expect(chimeHint()).not.toBeNull();
+    fireEvent.pointerDown(window);
+    await waitFor(() => expect(chimeHint()).toBeNull());
+    expect(FakeAC.made).toHaveLength(1);
+  });
+});
