@@ -48,10 +48,10 @@ source_of_truth: lib/profile.js
 | `stage.model.audit` | `lib/stages.js:849` | audit 站 fankeel-brain 的模型 | 一致 |
 | `stage.model.land` | `lib/stages.js:849` | land 站 fankeel-brain 的模型 | 一致 |
 | `security.local` | `lib/stages.js:349` | verify 的 security lens 先交本地 ollama 篩 | 一致 |
-| `foreign.mode` | `lib/profile.js:659` | 外部模型實驗總開關（`foreignFor`），off 時任何工作都不送 | 一致（只讀機器層） |
-| `foreign.url` | `lib/profile.js:661` | 外部模型端點；本機直接收，區網或第三方要 --confirm（`write`） | 一致（只讀機器層） |
+| `foreign.mode` | `lib/profile.js:657` | 外部模型實驗總開關（`foreignFor`），off 時任何工作都不送 | 一致（只讀機器層） |
+| `foreign.url` | `lib/profile.js:748` | 外部模型端點；本機直接收，區網或第三方要 --confirm（`write`） | 一致（只讀機器層） |
 | `foreign.model` | `lib/profile.js:661` | 送到 foreign.url 的模型名；沒設就是 off | 一致（只讀機器層） |
-| `foreign.tasks` | `lib/profile.js:660` | 哪幾件工作可走外部模型，只收 bench 全對的（`parseForeignTasks`） | 一致（只讀機器層） |
+| `foreign.tasks` | `lib/profile.js:642` | 哪幾件工作可走外部模型，只收 bench 全對的（`parseForeignTasks`） | 一致（只讀機器層） |
 | `foreign.via` | `lib/profile.js:662` | 走哪條路，這一輪只有 http | 一致（只讀機器層） |
 | `prompt.all` | `lib/render.js:143` | 每站規則最後附的一句 | 一致 |
 | `prompt.survey` | `lib/render.js:143` | survey 站規則最後附的一句 | 一致 |
