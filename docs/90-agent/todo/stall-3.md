@@ -2,7 +2,12 @@
 label: stall
 title: stall 報告｜漏看孤兒程序
 description: 現在：卡頓報告只按 CPU 排序，3 支孤兒 find / 每支 1.5% 沒被列出。缺什麼：另列孤兒與從根目錄掃的程序。不補會怎樣：元兇在快照裡卻報錯原因。
-state: ready
+state: done
+done:
+  at: 2026-11-26
+  sha: d9548c464
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 來源：2026-11-25 session 12404e2d 回頭比對 11-24 的 `/fankeel-stall` 報告（`C:\Users\user\.claude\fankeel\stall\report-20261124T174109Z.md`）後發現：真正的元兇當時已經在快照裡，報告卻沒把它列成嫌疑。
@@ -22,3 +27,9 @@ state: ready
 - 能讀到的話，順便記下 dllhost 背後的 COM 類別（`/Processid:{CLSID}`），沒權限就說沒權限。
 
 完成條件：拿 11-24 那份 `2026-11-24.jsonl` 重跑 `stall.js report`，報告的第一個嫌疑是那 3 支孤兒 `find.exe`，並附各自的 PID、命令列與「parent 不在」；`tests/` 有測試釘住孤兒加根目錄掃描會進可疑區，正常的短命 `find .` 不會。
+
+## 完成紀錄
+
+stall 快照與報告把 parent 已不在、跑很久的程序列進可疑區，並附 PID 與命令列，有測試。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit d9548c464

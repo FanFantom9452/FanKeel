@@ -2,9 +2,14 @@
 label: foreign-model
 title: 外部模型開關｜還沒有
 description: 現在：profile 只有 `security.local` 一把本地模型鍵，沒有讓其他小工作改走自架模型的開關。 缺什麼：機器層的 foreign.mode（off、shadow、on，內建 off）、foreign.url、foreign.model、foreign.tasks，現在 via 只開 http。 不補會怎樣：自架模型沒有一鍵全關的入口，也沒有先試跑再啟用的分段。
-state: ready
+state: done
 link: lib/profile.js
 group: 外部模型實驗
+done:
+  at: 2026-11-26
+  sha: 56f24badf
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 來源：判決 2026-11-25-other-model-experiment.md 第 3 節的鍵設計，2026-11-25-other-cli-subscription.md 第 3 節加 foreign.via。使用者 2026-11-25 說：「不然留在 WATCH 因為 GEMINI 現在不允許接入 然後 CODEX 風評現在沒有很好 開源的東西我玩玩而已 可以做做看 反正 PROFILE 關閉就好」。
@@ -22,3 +27,9 @@ group: 外部模型實驗
 2026-11-25 冷讀補充（2026-11-25）： - foreign.tasks 的名字要先在 bench 全對，才由改程式加進名單（other-model-experiment.md:149）；量測是 foreign-model-3。foreign.model 沿用 parseModelName（lib/profile.js:410）。security.local 不動、照舊有效（:151）。改回 off 就是一鍵全關（:176）。 - foreign.via 判決的封閉值是 http 與 codex，內建 http，設成 codex 要 --confirm（other-cli-subscription.md:177）；使用者 2026-11-25 說 Codex 先觀望，所以這一輪只開 http，codex 值延到 foreign-model-4。foreign.account 已被 other-cli-subscription.md 取消，不做。 - 候選工作：安全初篩、TODO 重複初查、規則段落成對判斷三件（other-model-experiment.md:154）；角色型只有 fankeel-reader，而且只在 bench 裡試（:155）；判官、主控、planner、implementer、fixer、writer、mover、mutator、verifier、reviewer、researcher、mockup 永不放行（:156）。 - 護欄：送出前過 maskText、命中整件不送，profile set --confirm 時講明外流（:165）；輸出第一行標模型與主機，brief 註明「外部模型的候選」（:166）；另記一份 foreign.jsonl，只算次數不算錢（:167）；逾時、非 200、格式不對都非零結束並照原流程（:168）。傳輸本身是 foreign-model-1。 - 升 on 的門檻：連續 10 次真實 verify 零漏報（:172），量法在 foreign-model-3。開關非 off 時 env 出現改道變數就提醒，歸 foreign-model-7。
 
 2026-11-25 冷讀第二輪補充：foreign.* 只讀機器層 profile，因為 .fankeel/profile.json 進 git，端點網址不該跟著 commit（other-model-experiment.md:145）。封閉值走 lib/profile.js 的通用分支，不用新 parser（:146）。要一般化的是傳輸層不是 security.local 這把鍵，實驗活下來再併（:151）。先做 foreign-model-1 的傳輸，再做這張開關（:195）。說明頁的表由 profileTable() 產生（other-cli-subscription.md:237）。標籤用 foreign-model，因為 foreign 已被「別專案試跑」用掉（:239）。
+
+## 完成紀錄
+
+foreign.* 五把 profile 鍵收合法值、拒非法值，預設 off；網址不是本機時 profile set 要帶 --confirm。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit 56f24badf

@@ -2,8 +2,13 @@
 label: docs
 title: docs｜一次研究很多題沒有說明
 description: 現在：guide 12 頁沒有一頁說要同時研究很多題時怎麼做，使用者只好開很多對話、各自 commit。 缺什麼：getting-started.md 一節，寫判決 §7 的三步與可照抄的例子。 不補會怎樣：功能做好之前，多線研究繼續由多個對話各自寫索引表與升版。
-state: ready
+state: done
 group: 多線研究
+done:
+  at: 2026-11-26
+  sha: b54af2be5
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 **這條是索引，不是規格。** 規格是判決 [2026-11-25-orca-parallel-agents](../judgements/2026-11-25-orca-parallel-agents.md) 的原文：§7（:199-205）三步與 :211。
@@ -35,3 +40,10 @@ group: 多線研究
 - 相關的已知坑（:227）：判官扇出項目多時，`fanout.js write --items -` 的 heredoc 約 8,000–13,000 字元被截斷；N 題同批時扇出更長，design 要一併處理或另開 TODO。
 
 完成條件：getting-started.md 有這一節，三步與判決 §7 一致、例子可照抄；version.js 與 todo-check.js 通過。
+
+## 完成紀錄
+
+使用說明加了「一次研究很多題」一節，三個步驟和 ask skill 的多題段一致，例子可以照抄。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit b54af2be5
+- commit 84d6e0a04

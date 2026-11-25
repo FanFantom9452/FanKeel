@@ -2,8 +2,13 @@
 label: retro
 title: 回顧｜證據引句沒人核對
 description: 現在：回顧提出 skill 修改時，每段都附一句「第幾輪你說過某句話」當證據，但沒有程式回逐字稿核對。缺什麼：cite-check 核對回顧證據句的模式。不補會怎樣：一句不存在的引句，可以讓使用者核准一條錯的 skill 修改。
-state: ready
+state: done
 link: docs/90-agent/reference/claude-cookbook.md
+done:
+  at: 2026-11-26
+  sha: e0bf7952f
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 來源：[判決 2026-11-25-claude-cookbook-borrow](../judgements/2026-11-25-claude-cookbook-borrow.md)（pick：收錄五篇），[收錄頁](../reference/claude-cookbook.md) 第 2 名，文章 https://platform.claude.com/cookbook/managed-agents-cma-agent-security-review。
@@ -33,3 +38,9 @@ fankeel 現在：agents/fankeel-retro.md:97 要求回顧的每個 hunk 附 `evid
 - tool-use-memory-cookbook 不採用（記憶檔會被讀回情境、是注入的路徑，這點是推論，未驗）。
 - 五件都沒有既有 TODO：判決的讀者查了 760 筆，最接近的是 compact-3（done，只要求指令提到 context.md）、reader-1（done，只管讀者引用）、audit-13（done，只管被拒的不重提）。
 - 判決另從別的領域借了兩個做法，這次不開 TODO：醫院交班的接班者覆述（I-PASS 最後一步），是第 1 名的檢查端，壓縮後主控用三行覆述階段、下一步、最後一次使用者糾正，hook 拿去對 registry，不符就重新注入，現在有沒有類似檢查沒驗；臨床試驗的預先登記，改 skill 前寫明哪一案應由 fail 轉 pass，第一個修改是 evals.md 加一節、eval.js 的比對加 `--expect <case>=pass`。
+
+## 完成紀錄
+
+cite-check --retro 會列出回顧裡引錯的原句，有先紅後綠的測試。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit e0bf7952f

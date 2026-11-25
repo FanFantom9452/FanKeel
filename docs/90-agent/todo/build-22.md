@@ -2,7 +2,12 @@
 label: build
 title: build review｜漏兩項檢查
 description: 現在：build 的 review 只看 diff，兩次漏掉 registry 過期與省略號沒 title。缺什麼：把這兩項寫進 review。不補會怎樣：verify 一再把同類問題退回 build。
-state: ready
+state: done
+done:
+  at: 2026-11-26
+  sha: c53f8cb42
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 來源：TODO 全表盤點第五輪（task-20261124T130719）verify 第二次退回 build 時，`task.js stage build` 要求寫出 verify 抓到、build 的 review 卻漏掉的事，並把那項檢查加進 review。build 第三輪（`docs/90-agent/records/task-20261124T130719/build-3.md`）寫出了兩項，但沒改 skill，因為改 skills 要跑整套快測，留給使用者決定。
@@ -16,3 +21,9 @@ state: ready
 - 第二條能寫成 probe 的話更好：`lib/probes/a11y.js` 已經有 `cutNoTitle`，讓 build 的 render 在 stress 下也跑它。
 
 完成條件：`skills/fankeel-build/SKILL.md` 寫有這兩項檢查，而且有一支測試釘住它們（一支新的 tests 檔讀到這兩句）；或者 build 的 render 在 stress 下會跑 `cutNoTitle`，並且讓 review 結果轉成 fix。
+
+## 完成紀錄
+
+build skill 寫進了重跑 stage-registry 與檢查切字有沒有留 title 這兩項，並有測試讀到這兩句。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit c53f8cb42

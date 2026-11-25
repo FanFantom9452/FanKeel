@@ -2,8 +2,13 @@
 label: audit
 title: 巡檢｜不記上次找到什麼
 description: 現在：文件巡檢只記上次跑的日期，報告分不出哪些是上次就有、哪些已解決、哪些是新的。缺什麼：audit.json 記 finding id 與狀態，報告開頭列三類。不補會怎樣：每次巡檢都從頭報，同樣的問題反覆出現，新問題被淹沒。
-state: ready
+state: done
 link: docs/90-agent/reference/claude-cookbook.md
+done:
+  at: 2026-11-26
+  sha: d0eff0b21
+  disposition: done
+  session: efc6564f-8d50-4ed5-9c9a-24662f271bd2
 ---
 
 來源：[判決 2026-11-25-claude-cookbook-borrow](../judgements/2026-11-25-claude-cookbook-borrow.md)（pick：收錄五篇），[收錄頁](../reference/claude-cookbook.md) 第 5 名，文章 https://platform.claude.com/cookbook/claude-agent-sdk-scheduled-repository-reviewer-scheduled-repository-reviewer。
@@ -35,3 +40,10 @@ fankeel 現在：skills/fankeel-audit/SKILL.md:55 的 `.fankeel/audit.json` 只�
 - tool-use-memory-cookbook 不採用（記憶檔會被讀回情境、是注入的路徑，這點是推論，未驗）。
 - 五件都沒有既有 TODO：判決的讀者查了 760 筆，最接近的是 compact-3（done，只要求指令提到 context.md）、reader-1（done，只管讀者引用）、audit-13（done，只管被拒的不重提）。
 - 判決另從別的領域借了兩個做法，這次不開 TODO：醫院交班的接班者覆述（I-PASS 最後一步），是第 1 名的檢查端，壓縮後主控用三行覆述階段、下一步、最後一次使用者糾正，hook 拿去對 registry，不符就重新注入，現在有沒有類似檢查沒驗；臨床試驗的預先登記，改 skill 前寫明哪一案應由 fail 轉 pass，第一個修改是 evals.md 加一節、eval.js 的比對加 `--expect <case>=pass`。
+
+## 完成紀錄
+
+audit 會記住 findings，下次報告開頭分成新出現、還在、已消失三類，有測試覆蓋寫入與比對。 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-efc6564f)
+
+- commit d0eff0b21
+- commit 26396e56f
