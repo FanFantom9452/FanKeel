@@ -24,3 +24,5 @@ timing: after: board 存資料、Mermaid 顯示（task-20261125T045906）落地
 - 讀上游倉庫不整個 clone，用 curl 或 gh api 指定 sha 讀檔。
 
 完成條件：schema 檔存在且有測試逐欄檢查；新 land 的卡有圖、有證據節、有設計重來次數，station 首屏只顯示 schema 標為預設的節；down 結束的任務也有卡；使用者在一張真卡上核可過格式。
+
+2026-11-25 2026-11-25 使用者答：「驗證 2000 個 PR」指的是 docs/90-agent/judgements/2026-11-15-all-code-is-slop-pyramid.md（Lauren Tan 金字塔）；開工時機選「等 board 圖落地再開」，design 站先畫卡片樣子再問。
