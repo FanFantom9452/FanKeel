@@ -69,6 +69,20 @@
       "title": "Claude Cookbook",
       "judgement": "docs/90-agent/judgements/2026-11-25-claude-cookbook-borrow.md",
       "date": "2026-11-25"
+    },
+    {
+      "source": "xcodebeast/flashwright@0721c796f13d00effcf7acf5ce650af876937a63",
+      "kind": "github",
+      "title": "flashwright — Playwright 1.64.1 加速 fork",
+      "judgement": "docs/90-agent/judgements/2026-11-25-mcp2-flashwright.md",
+      "date": "2026-11-25"
+    },
+    {
+      "source": null,
+      "kind": "video",
+      "title": "MCP 2.0 介紹影片（使用者貼摘要，無網址）",
+      "judgement": "docs/90-agent/judgements/2026-11-25-mcp2-flashwright.md",
+      "date": "2026-11-25"
     }
   ],
   "notes": {
@@ -76,6 +90,8 @@
     "tiktok.com/@uxerflow": "抓取 2026-11-08 至 11-09；帳號標示 353、抓到 327（清單到底，26 篇沒露出）；只讀貼文說明文字；語料在 .fankeel/build/ask/",
     "tiktok.com/@ux_dose": "抓取 2026-11-09；全部 100 篇公開輪播，讀輪播圖；帳號多為轉貼別人的內容；語料在 .fankeel/build/ask/，貼文清單在 .playwright-mcp/ux_dose-corpus.json",
     "tiktok.com/@janm_ux/video/7702490324710542614": "抓取 2026-11-08；一支影片，介紹三個 Claude 設計 skill；短網址 vt.tiktok.com/ZSpN3Uqeb",
-    "youtube.com/watch?v=ZZ19zhYnDKY": "只讀了使用者貼的第三方摘要，沒看原片（AI Engineer Code Summit 2026 直播）"
+    "youtube.com/watch?v=ZZ19zhYnDKY": "只讀了使用者貼的第三方摘要，沒看原片（AI Engineer Code Summit 2026 直播）",
+    "xcodebeast/flashwright": "不拿：它的 MCP 加速只是 adaptiveSettle；實測（.fankeel/build/fw-trial，5 輪）官方 @playwright/mcp 設 timeouts.settle: 100 就一樣快，每次點擊或輸入約 550→140 ms，開頁沒差。原始碼與 npm 套件沒找到遙測。",
+    "title:MCP 2.0 介紹影片（使用者貼摘要，無網址）": "「MCP 2.0」是外號：官方版本用日期命名（現行 2026-07-28）；Skills、Tasks 是 Beta 擴充，Elicitation 自 2.1.76 就有，File Uploads 不在規格。"
   }
 }

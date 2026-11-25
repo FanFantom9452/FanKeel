@@ -1077,6 +1077,7 @@ is corrected by the next one, not by rewriting this.
 | Brief 115 — re-judge: "other account" means other vendors' subscription CLIs (Gemini / Antigravity / Codex), not API … | [90-agent/judgements/2026-11-25-other-cli-subscription.md](90-agent/judgements/2026-11-25-other-cli-subscription.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 116 — re-judge: how many Antigravity/Gemini account-suspension cases are there, how easily is scripted use caug… | [90-agent/judgements/2026-11-25-agy-ban-evidence.md](90-agent/judgements/2026-11-25-agy-ban-evidence.md) — *judged 2026-11-25, fable 5.2* |
 | 判官 brief：任務收工的任務卡有沒有每次產生？design skill 下一步怎麼變好？ | [90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md](90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md) — *judged 2026-11-25, fable 5.2* |
+| MCP 2.0 四項功能我們有沒有，以及 flashwright 值不值得拿 | [90-agent/judgements/2026-11-25-mcp2-flashwright.md](90-agent/judgements/2026-11-25-mcp2-flashwright.md) — *judged 2026-11-25, fable 5.2* |
 | Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼 | [90-agent/judgements/2026-11-25-orca-parallel-agents.md](90-agent/judgements/2026-11-25-orca-parallel-agents.md) — *judged 2026-11-25, fable 5.2* |
 
 ## The five scanners
