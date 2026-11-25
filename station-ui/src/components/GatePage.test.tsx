@@ -690,3 +690,24 @@ describe('GatePage 盤點清單的 TODO 面板（spec §12，F2）', () => {
     expect(todoPanel()).toBeNull();
   });
 });
+
+describe('GatePage 盤點的 TODO 清單：line 1 以 id 開頭（pane-35）', () => {
+  const PICKED = readFileSync(resolve(__dirname, '../../../tests/fixtures/pane-survey/task-20261125T124742-survey.md'), 'utf8');
+  it('the 2026-11-25 report gives all 30 do-now rows their id, and every row opens by it', () => {
+    const l = gateTodosOf(PICKED)!;
+    expect(l.now).toHaveLength(30);
+    expect(l.now.filter((t) => !t.id)).toEqual([]);
+    expect(l.now[0]).toMatchObject({ id: 'ask-5', title: 'ask 一次只收一題', verdict: 'now' });
+    expect(l.now[29]).toMatchObject({ id: 'pane-34', title: 'Pane TODO survey 開著卻空白' });
+    render(<GateTodos list={l} onOpen={() => {}} />);
+    expect(todoRows().slice(0, 30).map((b) => b.getAttribute('data-todo'))).toEqual(l.now.map((t) => t.id));
+  });
+  it('a leading id with no row keeps its id; an item with no id still falls back to its title', () => {
+    const l = gateTodosOf(['- do now：a-1 改寫過；z-9 沒有這列；有一列', '', '## Ready', '- a-1 原本的長標題 — do now', '- b-2 有一列 — do now'].join('\n'))!;
+    expect(l.now).toEqual([
+      expect.objectContaining({ id: 'a-1', title: '原本的長標題' }),
+      { id: 'z-9', title: '沒有這列', verdict: 'now', word: '馬上做', note: '', group: '' },
+      expect.objectContaining({ id: 'b-2', title: '有一列' }),
+    ]);
+  });
+});

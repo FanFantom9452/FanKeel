@@ -15,6 +15,14 @@ const load = () => import(pathToFileURL(path.join(ROOT, 'hooks', 'pane-survey.ts
 const PATROL = path.join(ROOT, 'docs', '90-agent', 'records', 'task-20261124T130719', 'survey.md');
 const BOUNDED = path.join(ROOT, 'docs', '90-agent', 'records', 'task-20261125T080438', 'survey-2.md');
 const UI = path.join(ROOT, 'station-ui', 'src', 'components', 'GatePage.tsx');
+// The 2026-11-25 patrol's real report (.fankeel/build/task-20261125T124742/survey.md), line 1 led by ids as the
+// survey skill now writes it: 30 picks whose line-1 titles are short rewrites of their rows' titles.
+const PICKED = path.join(ROOT, 'tests', 'fixtures', 'pane-survey', 'task-20261125T124742-survey.md');
+const REAL = path.join(ROOT, '.fankeel', 'build', 'task-20261125T124742', 'survey.md');
+const PICK_IDS = ['ask-5', 'audit-15', 'build-22', 'compact-9', 'dedup-1', 'design-20', 'docs-23', 'eval-4', 'foreign-model-1', 'foreign-model-2',
+    'foreign-model-6', 'foreign-model-7', 'guard-20', 'judge-9', 'land-21', 'land-22', 'pane-33', 'render-12', 'retro-3', 'stall-3',
+    'station-117', 'station-ui-12', 'station-ui-24', 'tune-11', 'stall-2', 'station-ui-17', 'notify-3', 'verify-11', 'pane-30', 'pane-34'];
+const loadStatus = () => import(pathToFileURL(path.join(ROOT, 'hooks', 'pane-status.ts')).href);
 const read = (file) => {
     assert.ok(fs.existsSync(file), 'fixture moved: ' + file);
     return fs.readFileSync(file, 'utf8');
@@ -44,6 +52,7 @@ test('ROW, DO_NOW and the verdict words are GatePage.tsx\'s', async () => {
     };
     assert.equal(m.ROW.source, src('ROW'));
     assert.equal(m.DO_NOW.source, src('DO_NOW'));
+    assert.equal(m.LEAD.source, src('LEAD'));
     const verdicts = /^const VERDICTS = (.+)$/m.exec(ui);
     assert.ok(verdicts, 'GatePage.tsx has no one-line VERDICTS');
     assert.deepEqual(m.VERDICTS.map((v) => v[0]), [...verdicts[1].matchAll(/\['([^']+)', '\w+'/g)].map((x) => x[1]));
@@ -80,6 +89,56 @@ test('the bounded report: no TODO rows, its first line is the conclusion, route 
     assert.deepEqual(s.counts, { notFound: 1, unknown: 3, skipped: 1584 });
     assert.equal(s.reads.length, 8);
     assert.deepEqual(s.reads[0], { path: 'docs/90-agent/judgements/2026-11-25-flow-entry-route-pane-survey.md', why: '判決的 pick 與 Summary，兩刀的做法、行數與測試名' });
+});
+
+test('the 2026-11-25 patrol report: all 30 picks carry their entry id, in line-1 order, each its own row', async () => {
+    const { parseSurvey } = await load();
+    const s = parseSurvey(read(PICKED));
+    assert.equal(s.picks.length, 30);
+    assert.deepEqual(s.picks.filter((t) => !t.id).map((t) => t.title), [], 'picks with no id open nothing on the Pane');
+    assert.deepEqual(s.picks.map((t) => t.id), PICK_IDS);
+    assert.deepEqual(s.picks[0], { id: 'ask-5', title: 'ask 一次只收一題', why: '先設計', verdict: 'now' });
+    assert.deepEqual(s.picks[28], { id: 'pane-30', title: 'Pane 遠端 chip 沒反應', why: '顯示原因幾秒', verdict: 'now' });
+    assert.deepEqual(s.groups.map((g) => [g.name, g.rows.length]), [['Ready', 7], ['Needs a decision', 1], ['Blocked', 8], ['Watch', 30]]);
+});
+
+// pane-35 完成條件「Pane 上每一列都能點開看全文」: each pick's row on the TODO tab carries press open-todo with its id.
+// The tab draws eight picks, then 還有 N 條 (hooks/pane-status.ts SHOW), so the 30 are fed eight at a time.
+test('every pick of the 2026-11-25 report draws a Pane TODO row whose press is open-todo, its arg the pick id', async () => {
+    const { parseSurvey } = await load();
+    const { statusRows } = await loadStatus();
+    const s = parseSurvey(read(PICKED));
+    const entry = { task: 'TODO 全表盤點', class: 'architectural', route: ['survey', 'design', 'plan', 'build', 'verify', 'land'], stage: 'survey', active: true };
+    const opens = (survey) => statusRows({ id: 'eeeeeeee-0000-4000-8000-000000000035', entry, others: [], plan: null, cols: 41, room: 1000,
+        now: Date.parse('2026-11-25T13:00:00.000Z'), tab: 'todo', survey })
+        .filter((r) => r.block === 'survey').flatMap((r) => r.segs).filter((g) => g.press === 'open-todo').map((g) => g.arg);
+    for (let i = 0; i < s.picks.length; i += 8) {
+        const page = s.picks.slice(i, i + 8);
+        assert.deepEqual([...new Set(opens(Object.assign({}, s, { picks: page })))], page.map((t) => t.id), 'picks ' + (i + 1) + '-' + (i + page.length));
+    }
+    assert.deepEqual([...new Set(opens(s))], PICK_IDS.slice(0, 8), 'the whole report draws its first eight picks, each opening');
+});
+
+test('the fixture is the real report but for the ids leading line 1', async (t) => {
+    const fixture = read(PICKED).split(/\r?\n/);
+    assert.match(fixture[0], /^- do now：ask-5 多題一次收進 \/fankeel-ask；/);
+    if (!fs.existsSync(REAL)) return t.skip('.fankeel/build is not committed: ' + REAL);
+    const real = fs.readFileSync(REAL, 'utf8').split(/\r?\n/);
+    assert.deepEqual(fixture.slice(1), real.slice(1));
+    // The real item `design-2 的 F1 F2 改成 TODO 分頁` itself opens with an id-shaped word, so nothing is stripped from it.
+    const items = (line) => line.replace(/^- do now：/, '').split('；');
+    assert.deepEqual(items(fixture[0]), items(real[0]).map((x, i) => PICK_IDS[i] + ' ' + x));
+});
+
+test('a leading id wins over the title; an id with no row keeps the id; no id falls back to the title', async () => {
+    const { parseSurvey } = await load();
+    const s = parseSurvey(['- do now：a-1 改寫過的短標題；z-9 沒有這列；有一列', '', '## Ready', '- a-1 原本的長標題 — 查了 x — do now', '- b-2 有一列 — do now'].join('\n'));
+    assert.deepEqual(s.picks, [
+        { id: 'a-1', title: '原本的長標題', why: '查了 x', verdict: 'now' },
+        { id: 'z-9', title: '沒有這列', why: '', verdict: 'now' },
+        { id: 'b-2', title: '有一列', why: '', verdict: 'now' },
+    ]);
+    assert.deepEqual(s.groups, []);
 });
 
 test('conclusion, class, route and the three counts read what parseReport reads', async () => {

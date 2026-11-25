@@ -222,6 +222,7 @@ const VERDICTS = [['do now', 'now', '馬上做'], ['needs the user', 'user', '�
 const bare = (s: string) => s.split('`').join('').trim();
 const ROW = /^- ([a-z][a-z0-9-]*-\d+) (.+)$/;
 const DO_NOW = /^- do now[：:]\s*(.+)$/;
+const LEAD = /^([a-z][a-z0-9-]*-\d+) (.+)$/;
 
 /** 一列 `- <id> <標題> — <證據> — <結論>`：等條件的說明是「等」加條件，其餘用結論括號裡的話，沒有括號就用證據。 */
 function todoRowOf(line: string, group: string): GateTodo | null {
@@ -255,10 +256,16 @@ export function gateTodosOf(text: string): GateTodoList | null {
     if (r) rows.push(r);
   }
   if (!rows.length && !picks.length) return null;
-  // 只用標題對：同一份報告裡兩列同名目前沒有出現過，真出現時後一列蓋掉前一列。
+  // do now 行的每項以條目 id 開頭（pane-35）：先用 id 對列，再用整項當標題對，再用 id 後面的字對；同名兩列時後一列蓋掉前一列。
+  const byId = new Map<string, GateTodo>(rows.map((r) => [r.id ?? '', r]));
   const byTitle = new Map<string, GateTodo>(rows.map((r) => [r.title, r]));
-  // do now 行點名了、段裡卻找不到的標題照樣列出，只是沒有 id。
-  const now = picks.map((t): GateTodo => byTitle.get(t) ?? { id: null, title: t, verdict: 'now', word: '馬上做', note: '', group: '' });
+  // 對不上任何列的項照樣列出：開頭有 id 就留著 id，沒有就是 null。
+  const now = picks.map((t): GateTodo => {
+    const lead = LEAD.exec(t);
+    const hit = (lead ? byId.get(lead[1]) : undefined) ?? byTitle.get(t) ?? (lead ? byTitle.get(lead[2]) : undefined);
+    if (hit) return hit;
+    return { id: lead ? lead[1] : null, title: lead ? lead[2] : t, verdict: 'now', word: '馬上做', note: '', group: '' };
+  });
   const taken = new Set(now);
   const groups: GateTodoGroup[] = [];
   for (const r of rows) {

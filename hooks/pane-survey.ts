@@ -38,6 +38,9 @@ export function surveyName(names: string[]): string | null {
 export const VERDICTS = [['do now', 'now'], ['needs the user', 'ask'], ['waiting on', 'wait'], ['keep', 'keep']] as const
 export const ROW = /^- ([a-z][a-z0-9-]*-\d+) (.+)$/
 export const DO_NOW = /^- do now[：:]\s*(.+)$/
+// GatePage.tsx LEAD: a do-now item `<id> <title>` (2026-11-25 todo-patrol §1, pane-35). The id is what opens the entry;
+// the title after it is a short rewrite, so it is matched only when no row has the id.
+export const LEAD = /^([a-z][a-z0-9-]*-\d+) (.+)$/
 const bare = (s: string): string => s.split('`').join('').trim()
 
 // GatePage.tsx todoRowOf: `- <id> <title> — <evidence> — <verdict>`. A waiting row's why is 等 and its
@@ -53,8 +56,9 @@ function rowOf(line: string): SurveyTodo | null {
   return { id: m[1], title: bare(parts[0]), why, verdict: v ? v[1] : 'other' }
 }
 
-// GatePage.tsx gateTodosOf: the do-now line's titles in its order on top, matched to their rows by title (a
-// title with no row still lists, id null); every other row under its `## ` heading, the heading as written.
+// GatePage.tsx gateTodosOf: the do-now line's items in its order on top, each matched to its row by its leading id,
+// then by its whole text as a title, then by the text after the id (an item no row matches still lists: its leading
+// id kept, else id null); every other row under its `## ` heading, the heading as written.
 function todosOf(text: string): { picks: SurveyTodo[]; groups: { name: string; rows: SurveyTodo[] }[] } {
   let group = ''
   let named: string[] = []
@@ -73,8 +77,14 @@ function todosOf(text: string): { picks: SurveyTodo[]; groups: { name: string; r
     const r = group ? rowOf(line) : null
     if (r) rows.push({ group, row: r })
   }
+  const byId = new Map<string, SurveyTodo>(rows.map((r) => [r.row.id as string, r.row]))
   const byTitle = new Map<string, SurveyTodo>(rows.map((r) => [r.row.title, r.row]))
-  const picks = named.map((t): SurveyTodo => byTitle.get(t) ?? { id: null, title: t, why: '', verdict: 'now' })
+  const picks = named.map((t): SurveyTodo => {
+    const lead = LEAD.exec(t)
+    const hit = (lead ? byId.get(lead[1]) : undefined) ?? byTitle.get(t) ?? (lead ? byTitle.get(lead[2]) : undefined)
+    if (hit) return hit
+    return lead ? { id: lead[1], title: lead[2], why: '', verdict: 'now' } : { id: null, title: t, why: '', verdict: 'now' }
+  })
   const taken = new Set<SurveyTodo>(picks)
   const groups: { name: string; rows: SurveyTodo[] }[] = []
   for (const { group: g, row } of rows) {
