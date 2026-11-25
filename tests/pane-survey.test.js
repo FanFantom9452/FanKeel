@@ -147,3 +147,48 @@ test('one parse of the 180-line patrol report stays far under the 5 ms redraw bu
     const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 50;
     assert.ok(ms < 5, ms.toFixed(3) + ' ms a parse');
 });
+
+const todo = require('../lib/todo.js');
+// docs/90-agent/todo/docs-23.md, its frontmatter and three of its body lines as written on 2026-11-25.
+const DOCS_23 = [
+    '---',
+    'label: docs',
+    'title: docs｜一次研究很多題沒有說明',
+    'description: 現在：guide 12 頁沒有一頁說要同時研究很多題時怎麼做，使用者只好開很多對話、各自 commit。',
+    'state: ready',
+    'group: 多線研究',
+    '---',
+    '',
+    '**這條是索引，不是規格。** 規格是判決 [2026-11-25-orca-parallel-agents](../judgements/2026-11-25-orca-parallel-agents.md) 的原文：§7（:199-205）三步與 :211。',
+    '- 要做什麼：在 `docs/01-guide/getting-started.md` 新增「一次研究很多題」一節。',
+    '',
+    '完成條件：getting-started.md 有這一節，三步與判決 §7 一致、例子可照抄；version.js 與 todo-check.js 通過。',
+    '',
+].join('\n');
+
+test('parseTodoEntry reads the five fields and the body lib/todo.js parse reads, and the 完成條件 line', async () => {
+    const { parseTodoEntry } = await load();
+    for (const text of [DOCS_23, DOCS_23.replace(/\n/g, '\r\n')]) {
+        const ours = parseTodoEntry('docs-23', text);
+        const theirs = todo.parse(text);
+        for (const k of ['title', 'description', 'state', 'label', 'group']) assert.equal(ours[k], theirs[k], k);
+        assert.equal(ours.body.join('\n'), theirs.body.replace(/\r\n/g, '\n'));
+        assert.equal(ours.done !== '', todo.hasDoneLine(text));
+    }
+    const e = parseTodoEntry('docs-23', DOCS_23);
+    assert.equal(e.id, 'docs-23');
+    assert.equal(e.title, 'docs｜一次研究很多題沒有說明');
+    assert.equal(e.group, '多線研究');
+    assert.equal(e.done, 'getting-started.md 有這一節，三步與判決 §7 一致、例子可照抄；version.js 與 todo-check.js 通過。');
+    assert.equal(e.body.length, 4);
+    assert.match(e.body[0], /^\*\*這條是索引/);
+});
+
+test('an entry with no frontmatter, no title or no 完成條件 still reads: the id stands in for the title', async () => {
+    const { parseTodoEntry } = await load();
+    assert.deepEqual(parseTodoEntry('x-1', 'just body'), { id: 'x-1', title: 'x-1', description: '', state: '', label: '', group: '', done: '', body: ['just body'] });
+    assert.deepEqual(parseTodoEntry('x-2', '---\nstate: "done"\n---\n'), { id: 'x-2', title: 'x-2', description: '', state: 'done', label: '', group: '', done: '', body: [] });
+    const wrapped = parseTodoEntry('x-3', '---\ntitle: t\n---\n\n  完成條件：第一行\n第二行\n\n不算\n');
+    assert.equal(wrapped.done, '第一行\n第二行');
+    assert.equal(parseTodoEntry('x-4', '---\ntitle: t\n---\n完成條件：\n').done, '');
+});

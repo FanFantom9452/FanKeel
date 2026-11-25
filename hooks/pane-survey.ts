@@ -165,3 +165,38 @@ export function parseSurvey(text: string): Survey {
     counts: { notFound: countOf(values.get('notFound')), unknown: countOf(values.get('unknown')), skipped: countOf(values.get('skipped')) },
   }
 }
+
+// lib/todo.js FRONT and lib/docs.js frontmatter: a `key: value` line between the opening `---` fences, the key
+// lowercased, quotes trimmed, a later line over an earlier one.
+const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?(?:\n|$)/
+// lib/todo.js DONE_LINE: what counts as done, on a line of its own.
+const DONE = /^[ \t]*完成條件：(.*)$/
+
+// One TODO entry file's text → what the TODO tab's full view draws. The title falls back to the id, as the
+// mod's listing does (hooks/pane.ts todosOf).
+export function parseTodoEntry(id: string, text: string): TodoEntry {
+  const src = String(text ?? '')
+  const m = FRONT.exec(src)
+  const fm = new Map<string, string>()
+  if (m) {
+    for (const line of m[1].split(/\r?\n/)) {
+      const kv = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(line)
+      if (kv) fm.set(kv[1].toLowerCase(), kv[2].trim().replace(/^["']|["']$/g, ''))
+    }
+  }
+  const rest = (m ? src.slice(m[0].length) : src).trim()
+  const body = rest ? rest.split(/\r?\n/) : []
+  let done = ''
+  const at = body.findIndex((l) => DONE.test(l))
+  if (at >= 0) {
+    const first = (DONE.exec(body[at]) || ['', ''])[1].trim()
+    const more: string[] = []
+    for (const l of body.slice(at + 1)) {
+      if (!l.trim()) break
+      more.push(l.trim())
+    }
+    done = [first, ...more].join('\n').trim()
+  }
+  const get = (k: string): string => fm.get(k) ?? ''
+  return { id, title: get('title') || id, description: get('description'), state: get('state'), label: get('label'), group: get('group'), done, body }
+}
