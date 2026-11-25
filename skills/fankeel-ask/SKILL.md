@@ -1,7 +1,7 @@
 ---
 name: fankeel-ask
-description: Interrupt the stage you are in and put one question to a stronger model — a one-shot judge whose answer is filed verbatim and then acted on. Use for /fankeel-ask, "問判官", "叫 fable", "這題我們解不開", or when a mid-stage question is worth a model above the one running the session.
-argument-hint: "[the question, in one line]"
+description: Interrupt the stage you are in and put one question, or several at once, to a stronger model — a one-shot judge per question whose answer is filed verbatim and then acted on. Use for /fankeel-ask, "問判官", "叫 fable", "這題我們解不開", or when a mid-stage question is worth a model above the one running the session.
+argument-hint: "[the question, in one line — or a list of them]"
 version: 0.255.0
 status: current
 last_verified: 2026-11-11
@@ -10,13 +10,13 @@ source_of_truth: scripts/judge.js
 
 # fankeel-ask
 
-Produces one judgement, filed, that the stage then acts on.
+Produces one judgement per question, filed, that the stage then acts on.
 
-**Done when** the brief is on disk, the judge has answered once, `judge.js
-record` has filed the answer verbatim, any `ask human:` question has been put
-to the user and filed with `judge.js answered`, and one line has said what the
-stage accepted. That list runs out: a second question to the judge in the same
-stage is what the one-shot shape exists to stop.
+**Done when** each brief is on disk, each judge has answered once, `judge.js
+record` has filed each answer verbatim, any `ask human:` question has been put
+to the user and filed with `judge.js answered`, and one line per judgement has
+said what the stage accepted. That list runs out: a second question to the same
+judge is what the one-shot shape exists to stop.
 
 - `<plugin>` 是本檔往上兩層；缺 script 即停並報出解析的路徑，不找替代路徑。
 
@@ -33,16 +33,27 @@ So **you do not reach for this on your own.** It runs when the user types it.
 |---|---|
 | The judge answered and the session proceeded without asking the user | That is the shape: a judgement is input the stage acts on; the gate is still at the end of the stage. |
 | The controller asked the user once after the judge answered | `ask human:` is the flow. A gate refusal of a paraphrased question is the check working. |
-| One question, then the stage carries on with others unanswered | One-shot means one. A second question in the same stage is a second `/fankeel-ask`, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. The one message that is not a question is `Workflow returned:`, when `dispatch.workflow` is on: it hands the judge back the readers it asked for. |
+| Several judges out at once, one per question | One-shot is per judge. A question to a judge that has answered is a new brief, typed by the user, or picked by the user at the follow-up `judge.js answered` prints for an answer outside every option — never a follow-up message to the same judge. The one message that is not a question is `Workflow returned:`, when `dispatch.workflow` is on: it hands the judge back the readers it asked for. |
 | An `ask` entry with no task on it | Step 1 opened it so the Pane opens and record files; a later task takes it over. |
 
-## It interrupts; it does not run alongside
+## It interrupts the stage
 
-Not a background helper. It stops the stage, spends one judge dispatch plus
-the readers its profile allows (`dispatch.inflight`), and the stage resumes on the answer.
+Not a background helper. It stops the stage, spends one judge dispatch per
+question plus the readers its profile allows (`dispatch.inflight`), and the
+stage resumes on the answers.
 
 **It never opens the gate.** The gate stays at the end of the stage, asked of
 the user with `AskUserQuestion`; a judgement does not approve the output.
+
+## Several questions at once
+
+Unrelated questions in one message, or a list, go out together; sources on one
+topic stay one brief. Step 1: `judge.js open` once, then one brief per
+question, `<n>` counting on. Step 2: every judge in one response, said as
+`N judges, on <judge.model>`. Step 3: `record` per brief with its own
+`--slug` as each returns, 3b for each `questions:`. `record` commits nothing;
+after the last, one commit carries every record, page and index row, then one
+version bump where the project releases per change.
 
 ## The four steps, in this order
 
@@ -103,8 +114,6 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
    `node <plugin>/scripts/seen.js find <source>` first and paste what it
    prints into the background; before fetching a TikTok or YouTube account,
    fetch only the posts after the date it prints as 涵蓋到.
-   `record` writes a self-contained HTML page beside every record, any
-   chartroom fence in the judge's summary drawn as a picture.
    On a controlled stage the guard lets this one controller write through
    (`asksBrief`, `hooks/guard.js`) — no `task.js route` detour.
 
@@ -147,9 +156,8 @@ the user with `AskUserQuestion`; a judgement does not approve the output.
 
    The frontmatter carries `judged`, `model`, `agent: fankeel-judge`, `task`,
    `session`, `stage` and `human`, plus `sources` when the brief opens with one; the brief and the answer follow it whole. A
-   `--slug` already on disk gets `-2`. A missing `--session`, `--brief` or
-   `--slug`, or neither or both of `--answer` and `--transcript`, exits 1
-   before anything is written. `--model` is `fable` when left off; `--root
+   `--slug` already on disk gets `-2`; a missing flag exits 1 before anything
+   is written. `--model` is `fable` when left off; `--root
    <dir>` names the registry and `--project <dir>` the project.
 
    `--transcript` takes the message of the judge's `SubagentHandback` call, and
@@ -205,7 +213,8 @@ reading this, the decision has been made.
 
 `judge.js record` prints the reply last, under a line `reply:` —
 `judged:`, `model:`, `filed:`, `html:`, `station:` when there is one, then the
-`## 白話` text. Copy those lines whole, without `reply:`, and add one line:
+`## 白話` text. Copy those lines whole, without `reply:`, and add one line,
+per record when several were filed:
 
     accepted: <what the stage now does differently, one line>
 
