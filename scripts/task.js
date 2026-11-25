@@ -1597,7 +1597,10 @@ function cmdProfile(root, opts) {
         }
         const file = opts.default ? profile.machineFile(cfg) : profile.projectFile(projectRoot);
         if (!file) fail('No config directory to write the machine default to.');
-        const out = profile.write(file, key, value);
+        // profile.write confirm (group E): a non-local foreign.url is written only
+        // after the user agreed, which the session says with --confirm, as
+        // station.remote above.
+        const out = profile.write(file, key, value, { confirm: opts.confirm });
         if (!out.ok) fail(out.reason);
         const head = 'fankeel — profile: ' + key + ' = ' + out.value + '  → ' + file;
         const agentfile = require('../lib/agentfile.js');
@@ -2318,6 +2321,7 @@ function cmdPreanswer(root, opts) {
 // who is leaving. No stage word: every stage on the route takes its
 // (Recommended) option; stage words take `preanswer`'s syntax. One write
 // (lib/registry.js leave): leavingAt and the pre-answers together.
+// foreign-model-7: then routeLines, after the servers.
 function cmdAway(root, opts) {
     const id = requireSession(opts);
     const current = registry.readSession(root, id);
@@ -2327,9 +2331,10 @@ function cmdAway(root, opts) {
         ? stageAnswers(opts.positional, route, 'away')
         : registry.awayAnswers(route, current.stage);
     const servers = awayPreflight(path.join(root, registry.projectOf(current)));
+    const routed = routeLines(root, current);
     if (!registry.leave(root, id, answers, rulesNow(root, current))) fail('Could not write the entry.');
     return ['fankeel — away: ' + Object.entries(answers).map(([s, l]) => s + '=' + l).join(' '),
-        'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ')].concat(servers).join(NL);
+        'hard stops while set: ' + registry.PREANSWER_STOPS.join(', ')].concat(servers).concat(routed).join(NL);
 }
 
 // render-7: the servers `.fankeel/render.json` declares, checked the moment
@@ -2349,6 +2354,37 @@ function awayPreflight(dir) {
         lines.push('ask before leaving: ' + ask.slice('ask: '.length) + ' — down, or its start has no allow rule; ask now, as the last question before the user leaves, not on the 收工清單');
     }
     return lines;
+}
+
+// foreign-model-7 (docs/90-agent/judgements/2026-11-25-model-relay-adopt-risk.md:166-169,
+// 2026-11-25-other-model-experiment.md:163): security's egress inventory — a
+// session whose traffic is rerouted reads quota, spend and model pins that may
+// not be Anthropic's. A trip wire for the foreign-model experiment, so it is
+// silent while foreign.mode is off. Names and where they are set, never values.
+// Not inside awayPreflight: that returns early with no render.json.
+const ROUTE_VARS = ['ANTHROPIC_BASE_URL', 'HTTPS_PROXY', 'NODE_EXTRA_CA_CERTS'];
+
+function routeLines(root, current, env) {
+    const e = env || process.env;
+    let mode = 'off';
+    try { mode = profile.profileFor(root, current).values['foreign.mode'] || 'off'; } catch (err) { return []; }
+    if (mode === 'off') return [];
+    const project = path.join(root, registry.projectOf(current));
+    const configDir = current.configDir || profile.configDirOf(e);
+    const files = [configDir ? path.join(configDir, 'settings.json') : null,
+        path.join(project, '.claude', 'settings.json'), path.join(project, '.claude', 'settings.local.json')].filter(Boolean);
+    const found = [];
+    for (const name of ROUTE_VARS) {
+        if (e[name]) { found.push(name + ' (process env)'); continue; }
+        const at = files.find((f) => {
+            const j = readObject(f);
+            return Boolean(j && j.env && typeof j.env === 'object' && j.env[name]);
+        });
+        if (at) found.push(name + ' (' + at + ')');
+    }
+    if (!found.length) return [];
+    return ['route: ' + found.join(', ') + ' set while foreign.mode is ' + mode
+        + ' — quota, spend and model pins may no longer describe Anthropic; check where this session\'s traffic goes before leaving'];
 }
 
 // docs/99-archive/2026-11-16-away-stuck-design.md §5: the loud stop. A
