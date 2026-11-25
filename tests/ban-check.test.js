@@ -149,3 +149,34 @@ test('完成條件 5: the real table on fankeel names no writeSession( and no al
   const rows = ban.readTable(REPO, null).rows;
   assert.deepEqual(rows.map((x) => x.pattern), ['writeSession(', 'renameSync(']);
 });
+
+test('a tracked file that cannot be read is exit 2 with the cause; one deleted from the tree is skipped', () => {
+  const r = repo({ 'scripts/a.js': TWO, 'scripts/gone.js': TWO }, false);
+  fs.rmSync(path.join(r.dir, 'scripts', 'gone.js'));
+  assert.equal(ban.main(['--root', r.dir]).code, 1);
+  fs.rmSync(path.join(r.dir, 'scripts', 'a.js'));
+  fs.mkdirSync(path.join(r.dir, 'scripts', 'a.js'));
+  const got = ban.main(['--root', r.dir]);
+  assert.equal(got.code, 2);
+  assert.match(got.text, /^ban-check: .*scripts\/a\.js.*EISDIR/);
+});
+
+test('a table that cannot be read says why; only bad JSON is "does not parse"', () => {
+  const dir = tmp('fankeel-ban-tbl-');
+  fs.mkdirSync(path.join(dir, 'd.json'));
+  const unread = ban.main(['--root', dir, '--table', 'd.json']);
+  assert.equal(unread.code, 2);
+  assert.match(unread.text, /EISDIR/);
+  assert.doesNotMatch(unread.text, /does not parse/);
+  fs.writeFileSync(path.join(dir, 'bad.json'), '{ nope');
+  assert.match(ban.main(['--root', dir, '--table', 'bad.json']).text, /the table does not parse/);
+});
+
+test('a row is a call of that name: writeSessionX( and mywriteSession( are not hits', () => {
+  const r = repo({
+    'scripts/near.js': 'writeSessionX(a);\nmywriteSession(a);\nthis.$writeSession(a);\n',
+    'scripts/hit.js': 'registry.writeSession(a);\nwriteSession(a);\n',
+  }, false);
+  assert.equal(ban.main(['--root', r.dir]).text,
+    'scripts/hit.js:1: writeSession( — registry.update or registry.replace\nscripts/hit.js:2: writeSession( — registry.update or registry.replace');
+});

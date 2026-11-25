@@ -13,9 +13,10 @@
 // The table is `bans` in <root>/.fankeel/suite.json — a file lib/lenses.js
 // grades as check config, so a range that drops a row without naming the file
 // is blocked — or --table <file>, holding { bans: [...] } or a bare array.
-// A row: { "pattern": "writeSession(", "allow": ["lib/registry.js", "tests/"],
+// A row: { "pattern": "oldCall(", "allow": ["lib/registry.js", "tests/"],
 // "instead": "...", "incident": "..." }; `allow` is exact paths or prefixes
-// ending in `/`. Scanned: the tracked files (git ls-files) with a code
+// ending in `/`; a pattern starting with a name character does not match
+// inside a longer name (`oldCall(` is not `myoldCall(`). Scanned: the tracked files (git ls-files) with a code
 // extension. Exit 0 no hit, 1 any hit, 2 the table or an argument is wrong.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,7 +33,8 @@ function readTable(root, file) {
     try {
         raw = JSON.parse(fs.readFileSync(at, 'utf8'));
     } catch (e) {
-        return { error: (e.code === 'ENOENT' ? 'no table at ' : 'the table does not parse: ') + at };
+        if (e.code === 'ENOENT') return { error: 'no table at ' + at };
+        return { error: (e instanceof SyntaxError ? 'the table does not parse: ' : 'cannot read the table: ' + e.message + ' — ') + at };
     }
     const rows = Array.isArray(raw) ? raw : raw && raw.bans;
     if (!Array.isArray(rows)) return { error: at + ' has no bans array' };
@@ -59,6 +61,16 @@ function readTable(root, file) {
     };
 }
 
+const NAME = /[\w$]/;
+// Line includes the pattern, not as a piece of a longer name.
+function matches(line, p) {
+    for (let at = line.indexOf(p); at !== -1; at = line.indexOf(p, at + 1)) {
+        if (NAME.test(p[0]) && at > 0 && NAME.test(line[at - 1])) continue;
+        return true;
+    }
+    return false;
+}
+
 const allowed = (file, allow) => allow.some((a) => (a.endsWith('/') ? file.startsWith(a) : file === a));
 
 function tracked(root) {
@@ -78,11 +90,13 @@ function scan(root, rows) {
         try {
             text = fs.readFileSync(path.join(root, file), 'utf8');
         } catch (e) {
-            continue; // tracked but deleted in the working tree: nothing to read
+            if (e.code === 'ENOENT') continue; // tracked but deleted in the working tree
+            e.readFail = file;
+            throw e;
         }
         if (!live.some((r) => text.includes(r.pattern))) continue;
         text.split(/\r?\n/).forEach((line, i) => {
-            for (const r of live) if (line.includes(r.pattern)) hits.push({ file, line: i + 1, row: r });
+            for (const r of live) if (matches(line, r.pattern)) hits.push({ file, line: i + 1, row: r });
         });
     }
     return hits;
@@ -101,6 +115,7 @@ function main(argv) {
     try {
         hits = scan(opts.root, t.rows);
     } catch (e) {
+        if (e.readFail) return { text: 'ban-check: cannot read ' + e.readFail + ': ' + e.message, code: 2 };
         return { text: 'ban-check: git ls-files failed in ' + opts.root, code: 2 };
     }
     return { text: hits.map((h) => h.file + ':' + h.line + ': ' + h.row.pattern + ' — ' + h.row.instead).join('\n'), code: hits.length ? 1 : 0 };
