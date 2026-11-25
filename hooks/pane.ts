@@ -6,6 +6,9 @@ import { limitOf } from './pane-bar.ts'
 import type { Context, Limit } from './pane-bar.ts'
 import { taskDir, pendingName, parsePending } from './pane-gate.ts'
 import type { Pending } from './pane-gate.ts'
+// design-2 §2: the survey report and a TODO file, read the way group A1 wrote them down (the mod cannot read lib/).
+import { surveyName, parseSurvey, parseTodoEntry } from './pane-survey.ts'
+import type { Survey, TodoEntry as TodoFile } from './pane-survey.ts'
 import { settle, remember, TAIL } from './pane-shell.ts'
 import type { Shell } from './pane-shell.ts'
 import { agentRan, agentStart, agentTree, orderAgents, workflowNode, agentTokens, agentSpend, modelAlias, mainCalls, spendCats } from './pane-agents.ts'
@@ -56,6 +59,10 @@ type Seen = {
   todos: TodoEntry[]
   // F4: the entry's `todo` ids as picks with their titles (picksFrom over todosOf's `every`); null where the bucket could not be read.
   picks: TodoPick[] | null
+  // design-2 §2: the newest survey report of the task directory (surveyOf), null while survey runs or none is there;
+  // and the TODO file the TODO tab opened (todoFileOf), its id beside it so a later press does not show an earlier file.
+  survey: Survey | null
+  todoEntry?: { id: string; file: TodoFile | null }
   // The session's model alias, read each tick; the effort the last main-loop turn.step carried, which only that observer sets.
   model: string | null
   effort: string | null
@@ -76,10 +83,10 @@ type Seen = {
 // session's own registry file, the pending file and the ledger are read every tick.
 type Cache = Map<string, { stamp: string; value: unknown }>
 
-const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], model: null, effort: null, spend: null, lang: 'zh', root: '' })
+const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], survey: null, model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string }
+type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string; survey: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -798,11 +805,91 @@ async function pressed($: EngineInterface, state: State, act: Act): Promise<void
     if (url) await pressStation($, state, url + act.to, 'desktop')
     return
   }
+  // design-2 §2: the TODO tab's presses. An opened TODO is read now, so the press shows it without waiting a tick.
+  if (act.press === 'open-todo' || act.press === 'back-todo' || act.press === 'open-group') {
+    state.todo = todoNav(state.todo, act)
+    if (state.todo.open) state.seen.todoEntry = await todoFileOf($, state.seen.pkey, state.todo.open, state.cache, state.logged)
+    $.ui.invalidate('ui.render')
+    return
+  }
   if (act.press === 'tab') state.tab = act.tab
   else if (act.press === 'agent') state.collapsed = state.collapsed.includes(act.id) ? state.collapsed.filter((id) => id !== act.id) : [...state.collapsed, act.id]
   else if (act.press === 'spend') state.spendSel = act.cat === null || act.cat === state.spendSel ? null : act.cat
   else state.folded[act.fold] = !state.folded[act.fold]
   $.ui.invalidate('ui.render')
+}
+
+// design-2 §2: the report with its `next` filled where it says `route: unchanged` (parseSurvey leaves it ''): the
+// station after survey on the entry's route, '' with none.
+export function surveyNext(got: Survey, route: string[]): Survey {
+  if (got.next) return got
+  const at = route.indexOf('survey')
+  return { ...got, next: at >= 0 ? route[at + 1] ?? '' : '' }
+}
+
+// design-2 §2: the newest survey-<n>.md of the task directory, parsed again only when its stamp moved (the redraw
+// budget is 5 ms). null while survey runs, which is the stage being survey with no gate out, so the last round's list
+// is never drawn as this one's. Also null where no report is there.
+async function surveyOf($: EngineInterface, dir: string | null, entry: Entry, pending: Pending | null, cache: Cache, logged: Logged): Promise<Survey | null> {
+  if (!dir || (entry.stage === 'survey' && !pending)) return null
+  try {
+    if (!(await $.fs.exists(dir))) return null
+    const files = await $.fs.list(dir)
+    const name = surveyName(files.map((f) => f.name))
+    const f = name ? files.find((x) => x.name === name) : undefined
+    if (!name || !f) return null
+    const path = `${dir}/${name}`
+    const stamp = `${f.mtimeMs}:${f.size}`
+    let hit = cache.get(path)
+    if (!hit || hit.stamp !== stamp) {
+      hit = { stamp, value: parseSurvey(String(await $.fs.read(path))) }
+      cache.set(path, hit)
+    }
+    logged.survey = ''
+    return surveyNext(hit.value as Survey, Array.isArray(entry.route) ? entry.route.map(String) : [])
+  } catch (err) {
+    logOnce($, logged, 'survey', `fankeel pane: survey report unreadable, ${String(err)}`)
+    return null
+  }
+}
+
+// design-2 §2: the TODO file the TODO tab opened, from the bucket `<dir>/.fankeel/docs.json` names as todosOf finds
+// it, parsed again only when its stamp moved. null where the file is not there (renamed or deleted after the survey).
+async function todoFileOf($: EngineInterface, dir: string, id: string, cache: Cache, logged: Logged): Promise<{ id: string; file: TodoFile | null }> {
+  try {
+    const conf = await readJson($, `${dir}/.fankeel/docs.json`)
+    const buckets = conf && Array.isArray(conf.buckets) ? (conf.buckets as unknown[]) : []
+    const bucket = buckets.find((b): b is Record<string, unknown> => !!b && typeof b === 'object' && (b as Record<string, unknown>).role === 'todo')
+    if (!bucket || typeof bucket.path !== 'string' || !/^[\w.-]+$/.test(id)) return { id, file: null }
+    const folder = `${dir}/${bucket.path}`
+    const name = `${id}.md`
+    const f = (await $.fs.exists(folder)) ? (await $.fs.list(folder)).find((x) => x.name === name) : undefined
+    if (!f) return { id, file: null }
+    const path = `${folder}/${name}`
+    // Its own key: todosOf drops every `${folder}/` key its listing no longer has.
+    const key = `todo-file:${path}`
+    const stamp = `${f.mtimeMs}:${f.size}`
+    let hit = cache.get(key)
+    if (!hit || hit.stamp !== stamp) {
+      hit = { stamp, value: parseTodoEntry(id, String(await $.fs.read(path))) }
+      cache.set(key, hit)
+    }
+    return { id, file: hit.value as TodoFile }
+  } catch (err) {
+    logOnce($, logged, 'todo', `fankeel pane: TODO file ${id} unreadable, ${String(err)}`)
+    return { id, file: null }
+  }
+}
+
+// design-2 §2: what a press in the TODO tab does to which TODO is open, which row was opened last (drawn bold back on
+// the list), and which verdict group is listed ('ask' | 'wait' | 'keep' | 'other'). A press of the listed group again closes it. Any other press
+// changes nothing.
+export type TodoNav = { open: string | null; cur: string | null; group: string | null }
+export function todoNav(nav: TodoNav, act: Act): TodoNav {
+  if (act.press === 'open-todo') return { ...nav, open: act.id, cur: act.id }
+  if (act.press === 'back-todo') return { ...nav, open: null }
+  if (act.press === 'open-group') return { ...nav, group: nav.group === act.group ? null : act.group }
+  return nav
 }
 
 // lib/todo.js STATES, the open ones in the order the station's TODO panel files them; any other state but `done` comes after.
@@ -1021,6 +1108,9 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
     }
   }
 
+  // design-2 §2: the survey report the TODO tab draws.
+  const survey = await surveyOf($, dir, entry, pending, cache, logged)
+
   const { context, limits } = await contextOf($, logged, found)
   await recordLimits($, found.root, id, found.entry, limits, logged)
   const plan = await planOf($, found.root, entry, cache, logged)
@@ -1049,7 +1139,7 @@ async function look($: EngineInterface, cache: Cache, logged: Logged): Promise<S
   } catch (err) {
     logOnce($, logged, 'model', `fankeel pane: session model unreadable, ${String(err)}`)
   }
-  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, picks, model, effort: null, lang: 'zh', root: found.root }
+  return { id, entry, init: false, others, pending, context, limits, plan, groups, remote, probe, agents, main, spend, shells: [], station, pkey, todos, picks, survey, model, effort: null, lang: 'zh', root: found.root }
 }
 
 // How often the running shells' output files are read again: `$.fs.read` takes a file whole, and a suite's output grows every tick.
@@ -1132,6 +1222,8 @@ type State = {
   openSeq: number
   // The spend category whose list is open on the spend tab (hooks/pane-svg.ts spendSvg sel); null is none.
   spendSel: string | null
+  // design-2 §2: the TODO tab's open TODO, its last opened row and its listed group (todoNav). Memory only.
+  todo: TodoNav
   // The remote chip's press still running (askSvg remote 'opening'): that press's number, 0 for none; `remoteSeq`
   // numbers the presses as `openSeq` does. Memory only.
   remoteOpening: number
@@ -1179,9 +1271,11 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     next.lang = await langOf($, next.entry, state.logged)
     const clock = next.entry ? await $.clock.now() : 0
     next.shells = next.entry ? await shellsOf($, state, next.id, clock) : []
+    // design-2 §2: the TODO the TODO tab shows whole, read again each tick so an edit to its file shows.
+    next.todoEntry = next.entry && state.todo.open ? await todoFileOf($, next.pkey, state.todo.open, state.cache, state.logged) : undefined
     const minute = Math.floor(clock / 60000)
     const second = next.pending ? Math.floor(clock / 1000) : 0
-    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.picks, next.model, next.effort, next.lang, minute, second])
+    const now = JSON.stringify([next.entry, next.others, next.context, next.limits, next.plan, next.groups, next.remote, next.probe, next.agents, next.main ?? null, next.spend, next.shells, next.station, next.pkey, next.todos, next.picks, next.survey, next.todoEntry ?? null, next.model, next.effort, next.lang, minute, second])
     // The opens and closes have their own memory, `edge`, which moves only when they all went through: a rejected
     // one is met again next tick as the same edge, while `seen` and the redraw below never wait on them.
     try {
@@ -1210,9 +1304,9 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '' },
+    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '', survey: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
-    spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false,
+    spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false, todo: { open: null, cur: null, group: null },
   }
 
   // The loaded plugin's own version: $.plugin.root is the copy the engine runs, not the repo or a cache entry.
@@ -1342,6 +1436,10 @@ export const register: Register = (on) => {
       opening: state.opening > 0,
       limits: overviewLimits(seen.context, seen.limits),
       remote: seen.remote,
+      survey: seen.survey,
+      todoOpen: state.todo.open ? { id: state.todo.open, entry: seen.todoEntry && seen.todoEntry.id === state.todo.open ? seen.todoEntry.file : undefined } : null,
+      todoGroup: state.todo.group,
+      todoCur: state.todo.cur,
     }
     const status = statusRows(input)
     const blankRow = () => h(Text, {}, ' ')
