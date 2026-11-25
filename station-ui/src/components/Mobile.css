@@ -28,6 +28,8 @@ html:has(.m-phone) { scroll-padding-block: 56px calc(80px + env(safe-area-inset-
 .m-sec-head { display: flex; align-items: baseline; gap: 8px; }
 .m-sec-head > span, .m-row-2, .m-state { font-size: 12px; line-height: 1.5; }
 :is(.m-phone, .m-sheet) .sd-p { margin: 0; max-inline-size: 65ch; }
+/* notify-3：響鈴還沒解鎖時等你頂上的一行（Mobile.tsx useGateChime）。 */
+.m-chime { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); overflow-wrap: anywhere; }
 :is(.m-phone, .m-sheet) .sd-link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
 .m-btn { min-block-size: 44px; padding-inline: 16px; }
 /* m-btn 也掛在不是 shadcn Button 的元素上（等你列的「回答 2 題」連結、gate 列的復原、skill 面板）：給它外框按鈕的樣子。 */

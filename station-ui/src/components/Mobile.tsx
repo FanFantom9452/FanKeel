@@ -1,5 +1,5 @@
 // station-ui/src/components/Mobile.tsx — /m 手機頁（.fankeel/build/2026-11-22-mobile-station/prototype.html，design §1）：底部 4 格 等你 · Sessions · TODO · 回顧，
-// 首頁是 MobileInbox 收件匣；session 頁是推進去的一層（MobileSession）；☰ 與 #/set/… 子頁放次要的。只讀 /station/mobile.json（每 5 秒），
+// 首頁是 MobileInbox 收件匣；session 頁是推進去的一層（MobileSession）；☰ 與 #/set/… 子頁放次要的。只讀 /station/mobile.json（每 5 秒；session 頁時由 useGateChime 的那條接著讀），
 // 不讀 props.data（App 的 station-data.js）。返回一層一層關：useNav 每進一層 pushState 記深度。
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -120,6 +120,63 @@ export const whereOf = (route: string[], stage: string) => {
   const at = route.indexOf(stage);
   return at < 0 ? stage || '—' : stage + ' 第 ' + (at + 1) + ' 站，共 ' + route.length + ' 站';
 };
+/** notify-3（使用者 2026-11-25 選的，不走 Web Push）：等你裡多出一個沒見過的 gate 就響一聲、震一下、分頁標題換成它第一題的 question。
+ *  只經 Tailscale 讀這台 station 的 mobile.json，不經推播伺服器；所以手機鎖著、這頁在背景被凍住時不會響。 */
+export const gateKey = (r: MRow) => r.id + '\n' + (r.ask?.questions[0]?.question ?? r.stage);
+/** seen 是 null：第一次讀，只記下已經開著的，不響。 */
+export function freshGates(seen: Set<string> | null, rows: MRow[]): MRow[] {
+  if (seen === null) return [];
+  return rows.filter((r) => r.gate && !r.was && !seen.has(gateKey(r)));
+}
+export const chimeTitle = (r: MRow) => r.ask?.questions[0]?.question || (r.stage || '—') + ' gate 在等你';
+function ring(ac: AudioContext | null) {
+  if (!ac || ac.state !== 'running') return;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  const t = ac.currentTime;
+  o.frequency.value = 880;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(ac.destination);
+  o.start(t);
+  o.stop(t + 0.6);
+}
+/** 瀏覽器要一次點擊才讓頁面出聲：第一次 pointerdown／keydown 建 AudioContext；回傳是否已解鎖，沒解鎖時等你頂上寫一行。
+ *  seen 只加不減：session 頁與列表兩條讀輪流換手時，舊資料裡已見過的 gate 不會再響。 */
+function useGateChime(m: MobileModel | null): boolean {
+  const seen = useRef<Set<string> | null>(null);
+  const ac = useRef<AudioContext | null>(null);
+  const title = useRef(document.title);
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const arm = () => {
+      document.title = title.current;
+      try {
+        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AC && !ac.current) ac.current = new AC();
+        void ac.current?.resume();
+      } catch {
+        // No audio here: the vibration and the title still go.
+      }
+      setArmed(true);
+    };
+    window.addEventListener('pointerdown', arm);
+    window.addEventListener('keydown', arm);
+    return () => { window.removeEventListener('pointerdown', arm); window.removeEventListener('keydown', arm); };
+  }, []);
+  useEffect(() => {
+    if (!m) return;
+    const open = [...m.stopped, ...m.tasks].filter((r) => r.gate && !r.was);
+    const fresh = freshGates(seen.current, open);
+    seen.current = new Set([...(seen.current ?? []), ...open.map(gateKey)]);
+    if (fresh.length === 0) return;
+    ring(ac.current);
+    navigator.vibrate?.([200, 100, 200]);
+    document.title = chimeTitle(fresh[0]);
+  }, [m]);
+  return armed;
+}
 function Dots({ route, stage }: { route: string[]; stage: string }) {
   return <span className="msx-dots" aria-hidden="true">{dotsOf(route, stage).map((d, i) => <span key={i} data-d={d} />)}</span>;
 }
@@ -465,6 +522,9 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
   const sid = sessionOf(nav.hash);
   // session 頁的資料由 MobileSession 自己讀，這裡停讀；usePoll 留著上一次的清單，藏著的收件匣不會以為 gate 都走了而忘掉留著的回答，回到列表也不閃讀取中。
   const list = usePoll<MobileModel>(tab === 'session' ? null : '/station/mobile.json', 5000);
+  // 列表停讀時（session 頁）響鈴照樣要知道新 gate：同一份 mobile.json 另讀一條，兩條只有一條在跑。
+  const side = usePoll<MobileModel>(tab === 'session' ? '/station/mobile.json' : null, 5000);
+  const armed = useGateChime(tab === 'session' ? side.data : list.data);
   const [scope, setScope] = useState<Scope>(ALL);
   // 網址帶的配對碼只在 mobile.json 回 401 時送一次（舊 /m，assets/station/mobile.js:2071），送過就丟；pairOk 讓「配對好了」留到離開等你為止。
   const [pairCode, setPairCode] = useState(() => codeIn(window.location.hash));
@@ -523,6 +583,7 @@ export function Mobile({ now, reload }: { data: StationData | null; load: Load; 
         {m && <ScopeChip scope={scope} onOpen={() => nav.openLayer('scope')} />}
         {top === 'inbox' && <>
           {(unpaired || pairOk) && <Pair auto={pairCode} onSpent={() => setPairCode(null)} onPaired={paired} />}
+          {m && !armed && <p data-block="m-chime" className="m-chime">點一下這頁，之後有新的 gate 開出時這頁會響一聲、震一下（iPhone 不會震）。手機鎖著或這頁不在前面時不會響。</p>}
           <ReadProblem poll={list} />
           {list.loading && <><span className="m-sk m-sk-q" /><span className="m-sk m-sk-card" /></>}
         </>}
