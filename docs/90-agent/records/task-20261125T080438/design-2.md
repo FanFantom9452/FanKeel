@@ -26,8 +26,8 @@ direction: 四張都不採，照使用者自訂 — 畫完整的 Pane，放在 t
 
 | # | role | most frequent task | steps | entry screen | screens on the flow (new / merged / removed) | largest block | done when |
 |---|---|---|---|---|---|---|---|
-| F1 | 你 | 回答 survey gate 前看這輪要做哪些任務 | 切到 tasks 分頁 → 看 survey 塊 | `new:pane-todo` | Pane TODO 分頁（取代 notes 分頁） | survey 挑出的本輪任務清單 | 每條 do now 列出 id、標題、挑它的理由；其下一行結論、class、下一站；讀檔清單預設折起，按 `data-action="fold-survey"` 展開看到 8 行與 讀不到／不確定／略過 計數 |
-| F2 | 你 | survey 還在跑時確認不是舊清單 | 切到 tasks 分頁 | `new:pane-todo` | 同上 | survey 塊佔位 | survey 塊只顯示「survey 讀取中…」，不顯示上一輪清單 |
+| F1 | 你 | 回答 survey gate 前看這輪要做哪些任務 | 切到 TODO 分頁 → 看 survey 塊 | `new:pane-todo` | Pane TODO 分頁（取代 notes 分頁） | survey 挑出的本輪任務清單 | 每條 do now 列出 id、標題、挑它的理由；其下一行結論、class、下一站；讀檔清單預設折起，按 `data-action="fold-survey"` 展開看到 8 行與 讀不到／不確定／略過 計數 |
+| F2 | 你 | survey 還在跑時確認不是舊清單 | 切到 TODO 分頁 | `new:pane-todo` | 同上 | survey 塊佔位 | survey 塊只顯示「survey 讀取中…」，不顯示上一輪清單 |
 
 總覽分頁這次不加行：使用者說設計放在 tasks。
 
