@@ -95,8 +95,8 @@ function writeOne(root, rel, next) {
 // number was in eleven places and what changed between two of them was in none.
 //
 // Derived rather than written down. A release commit is `chore: <x.y.z> ...`
-// or `chore: release <x.y.z> ...` (land-22: 0.253.0 and 0.254.0 were titled
-// the second way and went unseen), so the commits after the newest one are
+// or `chore: release <x.y.z> ...` (land-22: 0.253.0 was titled the second
+// way and went unseen), so the commits after the newest one are
 // this release — a hand-kept changelog is a second copy of that, and the copy
 // is the one that goes stale.
 //
@@ -105,7 +105,7 @@ function writeOne(root, rel, next) {
 const RELEASE = /^chore: (?:release )?\d+\.\d+\.\d+\b/;
 
 // `since` is a release number: the commits after the one whose subject is
-// `chore: <since>`, however many releases came in between. A number no commit
+// `chore: <since>` or `chore: release <since>`, however many releases came in between. A number no commit
 // in reach names is `unknown`, not an empty list — "nothing since" and "cannot
 // tell" must not read the same.
 function changes(root, since) {

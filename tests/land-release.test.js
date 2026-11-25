@@ -46,6 +46,25 @@ test('a commit titled chore: release 0.9.0 is the release to changes() and to un
     assert.equal(version.changes(dir).since.subject, 'chore: release 0.9.0');
 });
 
+test('chore: release-x 0.9.0 and chore: releases 0.9.0 are not release commits to changes() or unbumped() @slow', () => {
+    const dir = tmp('fankeel-release-nearmiss-');
+    git(dir, 'init', '-q');
+    git(dir, 'config', 'user.email', 'test@example.invalid');
+    git(dir, 'config', 'user.name', 'test');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '0.8.0' }) + '\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'chore: 0.8.0');
+    for (const [i, subject] of ['chore: release-x 0.9.0', 'chore: releases 0.9.0'].entries()) {
+        fs.writeFileSync(path.join(dir, 'f' + i + '.js'), "'use strict';\n");
+        git(dir, 'add', '-A');
+        git(dir, 'commit', '-qm', subject);
+    }
+    assert.equal(version.changes(dir).since.subject, 'chore: 0.8.0');
+    assert.equal(version.changes(dir, '0.9.0').unknown, '0.9.0');
+    assert.match(unbumped(dir), /^f0\.js and 1 more changed since the release commit "chore: 0\.8\.0" and package\.json still says 0\.8\.0/);
+});
+
 const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
 const B = 'bbbbbbbb-1111-2222-3333-444444444444';
