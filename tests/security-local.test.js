@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { DEFAULT_URL, parseArgs, securitySection, candidates } = require('../scripts/security-local.js');
+const foreign = require('../lib/foreign.js');
 const tmp = require('./tmp.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'security-local.js');
@@ -45,6 +46,14 @@ function stub(response) {
     });
     return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, seen, url: 'http://127.0.0.1:' + server.address().port })));
 }
+
+// A server whose every answer is `handler`'s; `hang` never answers at all.
+function serve(handler) {
+    const server = http.createServer(handler);
+    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, url: 'http://127.0.0.1:' + server.address().port })));
+}
+const hang = () => {};
+const shut = (server) => { server.closeAllConnections(); server.close(); };
 
 // Never execFileSync here: the stub answers from this same event loop.
 function run(args) {
@@ -123,4 +132,75 @@ test('the lens is the reviewer file\'s own ## Security section, and candidates k
     assert.equal(lens.includes('## Return'), false, 'the section runs past its end');
     assert.equal(securitySection('# x\n\n## Other\n\ntext\n'), null);
     assert.deepEqual(candidates(NOISE), KEPT);
+});
+
+test('foreign.post: a server that takes the connection and never answers is a timeout inside timeoutMs', async () => {
+    const { server, url } = await serve(hang);
+    try {
+        const t0 = Date.now();
+        await assert.rejects(foreign.post(url, '/api/generate', { x: 1 }, { timeoutMs: 200 }), (e) => e.kind === 'timeout' && /200 ms/.test(e.message));
+        assert.ok(Date.now() - t0 < 5000, 'returned near the timeout, not at the server\'s leisure');
+    } finally {
+        shut(server);
+    }
+});
+
+test('foreign.ask: non-200 is status, a body with no reply string is malformed, nothing listening is unreachable', async () => {
+    const bad = await serve((req, res) => { res.statusCode = 500; res.end('boom'); });
+    const odd = await serve((req, res) => { res.setHeader('content-type', 'application/json'); res.end('{"done":true}'); });
+    try {
+        await assert.rejects(foreign.ask(bad.url, '/api/generate', {}, (j) => j.response), (e) => e.kind === 'status' && /500/.test(e.message));
+        await assert.rejects(foreign.ask(odd.url, '/api/generate', {}, (j) => j.response), (e) => e.kind === 'malformed');
+        const good = await stub('hi');
+        try { assert.equal(await foreign.ask(good.url, '/api/generate', {}, (j) => j.response), 'hi'); } finally { shut(good.server); }
+    } finally {
+        shut(bad.server);
+        shut(odd.server);
+    }
+    const gone = await serve(hang);
+    await new Promise((resolve) => gone.server.close(resolve));
+    await assert.rejects(foreign.ask(gone.url, '/api/generate', {}, (j) => j.response), (e) => e.kind === 'unreachable');
+    assert.equal(foreign.DEFAULT_TIMEOUT_MS, 300000);
+});
+
+test('security-local: a model that never answers exits non-zero within --timeout and writes nothing @slow', async () => {
+    const dir = repo();
+    const { server, url } = await serve(hang);
+    try {
+        const out = path.join(tmp('fankeel-seclocal-out-'), 'candidates.txt');
+        const t0 = Date.now();
+        const r = await run(['--range', 'HEAD~1..HEAD', '--model', 'qwen3:14b', '--out', out, '--url', url, '--root', dir, '--timeout', '300']);
+        assert.notEqual(r.code, 0);
+        assert.match(r.stderr, /gave no answer within 300 ms/);
+        assert.ok(Date.now() - t0 < 15000, 'the script did not wait on the server');
+        assert.equal(fs.existsSync(out), false);
+    } finally {
+        shut(server);
+    }
+});
+
+test('security-local: a 500 and a reply with no response string each exit non-zero and write nothing @slow', async () => {
+    const dir = repo();
+    for (const [handler, said] of [
+        [(req, res) => { res.statusCode = 500; res.end('model not loaded'); }, /ollama answered 500: model not loaded/],
+        [(req, res) => { res.end('not json'); }, /ollama answered no `response` string/],
+    ]) {
+        const { server, url } = await serve(handler);
+        try {
+            const out = path.join(tmp('fankeel-seclocal-out-'), 'candidates.txt');
+            const r = await run(['--range', 'HEAD~1..HEAD', '--model', 'qwen3:14b', '--out', out, '--url', url, '--root', dir]);
+            assert.notEqual(r.code, 0);
+            assert.match(r.stderr, said);
+            assert.equal(fs.existsSync(out), false);
+        } finally {
+            shut(server);
+        }
+    }
+});
+
+test('parseArgs: --timeout is a whole number of milliseconds, default foreign.DEFAULT_TIMEOUT_MS', () => {
+    const base = ['--range', 'a..b', '--model', 'm', '--out', 'o'];
+    assert.equal(parseArgs(base, {}).timeout, foreign.DEFAULT_TIMEOUT_MS);
+    assert.equal(parseArgs(base.concat(['--timeout', '1500']), {}).timeout, 1500);
+    for (const bad of ['0', '-5', 'abc', '1.5']) assert.ok(parseArgs(base.concat(['--timeout', bad]), {}).error, bad);
 });
