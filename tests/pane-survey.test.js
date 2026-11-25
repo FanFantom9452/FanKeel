@@ -251,3 +251,27 @@ test('an entry with no frontmatter, no title or no 完成條件 still reads: the
     assert.equal(wrapped.done, '第一行\n第二行');
     assert.equal(parseTodoEntry('x-4', '---\ntitle: t\n---\n完成條件：\n').done, '');
 });
+
+test('the do-now lint requires each item to open with its entry id: a title alone is refused, whatever it says', async () => {
+    const entries = [{ id: 'pane-35', title: 'Pane 本輪 TODO｜點不開' }, { id: 'survey-8', title: '盤點 gate｜只給 md 無頁' }];
+    const rows = ['## Ready', '- pane-35 Pane 本輪 TODO｜點不開 — 查了 x：do now', '- survey-8 盤點 gate｜只給 md 無頁 — 查了 y：do now'];
+    const body = (line) => ['結論。', line, ''].concat(rows).join('\n');
+    assert.equal(handoff.doNowProblem(body('- do now：pane-35 點不開；survey-8 盤點給頁'), entries), null);
+    assert.equal(handoff.doNowProblem(body('- do now：`pane-35` 點不開；survey-8'), entries), null, 'backticks dropped; an id alone is an item');
+    const short = handoff.doNowProblem(body('- do now：點不開；survey-8 盤點給頁'), entries);
+    assert.match(short.detail, /leaves out pane-35/);
+    assert.doesNotMatch(short.detail, /survey-8/);
+    assert.match(short.detail, /do now：<id> <title>；<id> <title>/);
+    const titled = handoff.doNowProblem(body('- do now：Pane 本輪 TODO｜點不開；盤點 gate｜只給 md 無頁'), entries);
+    assert.ok(titled, 'the whole title with no id is refused');
+    assert.match(titled.detail, /leaves out pane-35, survey-8/);
+    assert.match(titled.detail, /pane-35, survey-8 are named by title only: open each item with its entry id/);
+    const inside = handoff.doNowProblem(body('- do now：點不開 pane-35；survey-8 盤點給頁'), entries);
+    assert.match(inside.detail, /leaves out pane-35/, 'the id has to lead its item');
+    const hand = [{ id: null, title: '認可上限' }];
+    assert.equal(handoff.doNowProblem('- do now：認可上限\n- 認可上限 — 查了 x：do now', hand), null, 'a hand-written TODO.md has no ids: its title names it');
+    const { parseSurvey } = await load();
+    const text = read(PICKED);
+    const real = text.slice(0, text.search(/`{3}json gate/));
+    assert.equal(handoff.doNowProblem(real, parseSurvey(text).picks.map((p) => ({ id: p.id, title: p.title }))), null);
+});

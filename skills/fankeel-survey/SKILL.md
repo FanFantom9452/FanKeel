@@ -408,13 +408,13 @@ same handoff path (`.fankeel/build/task-<started>/survey.md`) before its
 gate: `hooks/gate.js` reads it when the question's option one names `plan`,
 and refuses the gate while the file is missing or skips an entry.
 
-The same refusal reads one thing more. When any entry's line ends in `do now`,
-the report carries a `- do now：<title>；<title>` line above its first `## `
-heading and its first entry line, naming every such entry by title
-(`doNowProblem`, `lib/handoff.js`). The controller prints the report in chat
-as written, and the station's gate page draws that line open above the
-TODO-patrol fold, so the user sees which entries were caught without opening
-anything.
+The refusal reads one thing more. When any entry's line ends in `do now`,
+the report carries a `- do now：<id> <title>；<id> <title>` line above its
+first `## ` heading and its first entry line, each item opening with its
+entry's id (`doNowProblem`, `lib/handoff.js`; `TODO.md` has none: the
+title), on any route starting survey with plan and build: the Pane and
+gate page open an item by it. Print the report as written; `hooks/gate.js`
+sends the gate back once with the gate page lines to print above it.
 
 **Ready and Needs a decision.** Each entry is re-checked in the code it links
 to: still true, already done, a bug rather than a decision, or a duplicate of

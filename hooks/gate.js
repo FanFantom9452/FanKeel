@@ -729,15 +729,18 @@ function main(raw) {
     // decision: the question still goes out.
     if (!gate) {
         // A patrol survey run in session owes the same line per entry as a
-        // stage agent's, in a report it wrote itself at the handoff path.
+        // stage agent's, in a report it wrote itself at the handoff path; on
+        // a patrol route that also carries design, the do-now line alone.
         let owed = null;
+        let wide = false;
         try {
             const entries = values && !controlled && isGate(mine, payload.tool_input && payload.tool_input.questions) ? patrolEntries(root, mine) : null;
+            wide = !!(entries && entries.doNowOnly);
             if (entries && entries.length) owed = reportProblem(file, entries);
         } catch (e) { /* housekeeping */ }
         if (owed) {
             refuse('fankeel: this patrol\'s survey gate cannot go out — ' + owed.detail
-                + '. Write ' + file + ' so every open entry has its line, then ask again.');
+                + (wide ? '. Write the do-now line into ' + file + ', then ask again.' : '. Write ' + file + ' so every open entry has its line, then ask again.'));
             return;
         }
         // §6, gate-19 and the plain parts, in one refusal (design §3). A gate

@@ -33,12 +33,12 @@ test('do-now entries with no group line are refused, naming them', () => {
 });
 
 test('a group line naming every do-now title above the first heading passes', () => {
-    const report = ['結論先說', '- do now：盤點 gate 列出抓到的條目；拿掉 200 字上限', '- waiting on：換機器再做', '', '## Ready'].concat(LINES).join('\n');
+    const report = ['結論先說', '- do now：gate-28 盤點 gate 列出抓到的條目；todo-8 拿掉 200 字上限', '- waiting on：換機器再做', '', '## Ready'].concat(LINES).join('\n');
     assert.equal(doNowProblem(report, ENTRIES), null);
 });
 
 test('a group line that leaves a do-now title out says which', () => {
-    const report = ['結論先說', '- do now：盤點 gate 列出抓到的條目', '', '## Ready'].concat(LINES).join('\n');
+    const report = ['結論先說', '- do now：gate-28 盤點 gate 列出抓到的條目', '', '## Ready'].concat(LINES).join('\n');
     const got = doNowProblem(report, ENTRIES);
     assert.match(got.detail, /todo-8/);
     assert.doesNotMatch(got.detail, /gate-28/);
@@ -68,7 +68,7 @@ test('readGate refuses a patrol gate whose report has no do-now line, and lets i
     const bad = readGate(f, 'plan', ROUTE, { patrol: ENTRIES });
     assert.equal(bad.invalid, 'report');
     assert.match(bad.detail, /gate-28, todo-8/);
-    write('結論先說\n- do now：盤點 gate 列出抓到的條目；拿掉 200 字上限\n\n## Ready\n');
+    write('結論先說\n- do now：gate-28 盤點 gate 列出抓到的條目；todo-8 拿掉 200 字上限\n\n## Ready\n');
     const good = readGate(f, 'plan', ROUTE, { patrol: ENTRIES });
     assert.equal(good.invalid, undefined, JSON.stringify(good));
 });
