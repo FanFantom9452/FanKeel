@@ -361,12 +361,6 @@ approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).
 ## Output
 
 ```
-node <plugin>/scripts/docs-audit.js --found <file>
-<its known, resolved and new lists, quoted>
-
-node <plugin>/scripts/memory-check.js --rules
-<its pairs, quoted, each with the reader's label>
-
 node <plugin>/scripts/docs-check.js
 <its output, quoted>
 
