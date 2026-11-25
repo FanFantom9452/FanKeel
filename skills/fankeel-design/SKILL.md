@@ -99,6 +99,7 @@ one — numbered `F1`, `F2`… in `#`, with `done when` saying what the screen
 shows once the flow worked (target: one click; the task's control marked
 `data-action`). The render reviewer walks every row, here, in build and in
 verify, and answers each with `walk F<n>: ok` or `stuck: F<n> <step> — <what it saw>`.
+The `entry screen` cell opens with the backticked `name` of a `.fankeel/render.json` page — `` `f-board` 站台 gate 頁 `` — or `` `new:<name>` `` for a page the plan registers; where the project has a render.json, `ledger.js lint` names any other row with the pages to choose from.
 Per screen,
 `| field | typical | extreme (longest, most digits) | 0 / 1 / many rows |`
 from the seed, fixtures or tests, else made up. The mockup draws only the

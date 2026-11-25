@@ -140,3 +140,90 @@ test('ledger.js lint prints the unclaimed budget and exits non-zero', () => {
   assert.match(out, /design budget `800 ms first screen`: no task claims it/);
   assert.doesNotMatch(out, /no flow table/);
 });
+
+// design-2.md §3 (task-20261125T080438): a flow's `entry screen` cell opens
+// with a backticked `.fankeel/render.json` page name, or `new:<name>` for a
+// page a task of this plan registers. No render.json, no check.
+const PAGES = ['home', 'f-board', 'f-gate', 'work-gate', 'files', 'settings', 'review'];
+
+const flowDesign = (entry) => ['# A design', '', '## Use', '', FLOW_TABLE[0], FLOW_TABLE[1],
+  '| F1 | guest | answer the gate | 1 | ' + entry + ' | gate | rows | the gate shows |', ''].join('\n');
+
+const project = (names) => {
+  const dir = tmp('fankeel-entry-');
+  fs.mkdirSync(path.join(dir, '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.fankeel', 'render.json'),
+    JSON.stringify({ pages: names.map((name) => ({ name, url: 'http://127.0.0.1:1/' + name })) }));
+  return dir;
+};
+
+const entryLines = (out) => out.filter((l) => / entry screen /.test(l));
+
+test('an entry cell opening with a registered page name lints nothing', () => {
+  const dir = project(PAGES);
+  assert.deepEqual(entryLines(plantasks.lint(plan(task(1)), flowDesign('`f-gate` 站台 gate 頁'), dir)), []);
+  assert.deepEqual(plantasks.lint(plan(task(1)), flowDesign('`f-gate` 站台 gate 頁'), dir).filter((l) => /^flow F1/.test(l)), []);
+});
+
+test('free text in the entry cell lints one line naming the flow, the text and the pages to choose from', () => {
+  const dir = project(PAGES);
+  const out = entryLines(plantasks.lint(plan(task(1)), flowDesign('站台 gate 頁'), dir));
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.match(out[0], /^flow F1 \(answer the gate\): entry screen "站台 gate 頁" is not a page in \.fankeel\/render\.json/);
+  assert.match(out[0], /open the cell with a backticked page name \(`[^`]+`(, `[^`]+`){4}, … 2 more\) or `new:<name>`$/);
+});
+
+test('a backticked name that is not registered offers the closest page first', () => {
+  const dir = project(PAGES);
+  const out = entryLines(plantasks.lint(plan(task(1)), flowDesign('`work-gat` 站台 gate 頁'), dir));
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.match(out[0], /^flow F1 \(answer the gate\): entry screen `work-gat` is not a page in \.fankeel\/render\.json — open the cell with a backticked page name \(`work-gate`, /);
+});
+
+test('an empty entry cell, or one past 40 characters, is shown as found', () => {
+  const dir = project(['home']);
+  const empty = entryLines(plantasks.lint(plan(task(1)), flowDesign(''), dir));
+  assert.match(empty[0], /^flow F1 \(answer the gate\): entry screen \(empty\) is not a page in \.fankeel\/render\.json — open the cell with a backticked page name \(`home`\) or `new:<name>`$/);
+  const long = entryLines(plantasks.lint(plan(task(1)), flowDesign('x'.repeat(50)), dir));
+  assert.match(long[0], new RegExp('entry screen "' + 'x'.repeat(40) + '…" is not'));
+});
+
+test('new:<name> passes only when a task modifies .fankeel/render.json', () => {
+  const dir = project(PAGES);
+  const design = flowDesign('`new:pane-todo` Pane TODO 分頁');
+  const out = entryLines(plantasks.lint(plan(task(1)), design, dir));
+  assert.deepEqual(out, ['flow F1 (answer the gate): entry screen `new:pane-todo` is a new page, and no task has `Modify: .fankeel/render.json` to register `pane-todo`']);
+  const registering = task(2, { flows: null }).replace('- Modify: `lib/s2.js`', '- Modify: `lib/s2.js`\n- Modify: `.fankeel/render.json`');
+  assert.deepEqual(entryLines(plantasks.lint(plan(task(1), registering), design, dir)), []);
+});
+
+test('a project without .fankeel/render.json, a bad one, or a lint with no root checks no entry', () => {
+  const bare = tmp('fankeel-entry-bare-');
+  assert.deepEqual(entryLines(plantasks.lint(plan(task(1)), flowDesign('站台 gate 頁'), bare)), []);
+  assert.deepEqual(entryLines(plantasks.lint(plan(task(1)), flowDesign('站台 gate 頁'))), []);
+  const broken = tmp('fankeel-entry-broken-');
+  fs.mkdirSync(path.join(broken, '.fankeel'), { recursive: true });
+  fs.writeFileSync(path.join(broken, '.fankeel', 'render.json'), '{ not json');
+  assert.deepEqual(entryLines(plantasks.lint(plan(task(1)), flowDesign('站台 gate 頁'), broken)), []);
+});
+
+test('flowRows keeps the entry cell', () => {
+  assert.deepEqual(plantasks.flowRows(flowDesign('`f-gate` 站台 gate 頁')), [{ id: 'F1', task: 'answer the gate', entry: '`f-gate` 站台 gate 頁' }]);
+});
+
+test('ledger.js lint prints the entry line and exits non-zero', () => {
+  const dir = project(PAGES);
+  fs.writeFileSync(path.join(dir, 'design.md'), flowDesign('站台 gate 頁'));
+  const file = path.join(dir, 'plan.md');
+  fs.writeFileSync(file, plan(task(1)));
+  let out = '';
+  let code = 0;
+  try {
+    out = execFileSync(process.execPath, [SCRIPT, '--root', dir, '--plan', file, 'lint'], { encoding: 'utf8' });
+  } catch (e) {
+    out = String(e.stdout || '');
+    code = e.status;
+  }
+  assert.equal(code, 1);
+  assert.match(out, /flow F1 \(answer the gate\): entry screen "站台 gate 頁" is not a page in \.fankeel\/render\.json/);
+});

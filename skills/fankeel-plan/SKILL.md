@@ -256,7 +256,11 @@ reviewer reads it either way.
 A task that draws or changes a screen also carries `**Flows:** F1, F3` — the
 rows of design.md's flow table it walks; a task with no screen writes none.
 `ledger.js lint` prints `flow F3 (<most frequent task>): no task claims it`
-for every row no task claims.
+for every row no task claims. Where the project has `.fankeel/render.json`,
+it also prints ``flow F3 (<most frequent task>): entry screen <what it found> is not a page in .fankeel/render.json — open the cell with a backticked page name (<up to five, closest first>) or `new:<name>` ``
+for a row whose `entry screen` does not open with a registered page name, and
+``flow F3 (…): entry screen `new:<name>` is a new page, and no task has `Modify: .fankeel/render.json` to register `<name>` ``
+when no task adds that page; a project without render.json is not checked.
 
 And one line saying whether that implementer is dispatched at all.
 Four alternatives, one of which every task carries:
