@@ -177,4 +177,4 @@ if (require.main === module) {
         process.exitCode = e.usage || e.code === 'ENOENT' ? 2 : 1;
     });
 }
-module.exports = { bare, blockOf, blockNames, rowsIn, compare, match };
+module.exports = { blockOf, blockNames, rowsIn, compare };

@@ -266,4 +266,4 @@ function main(raw) {
 
 if (require.main === module) run(main);
 
-module.exports = { positionOf, benchPerDispatch, spentSoFar, decide, quotaNote, newestReading, QUOTA_AT };
+module.exports = { positionOf, benchPerDispatch, spentSoFar, decide, quotaNote, QUOTA_AT };

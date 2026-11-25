@@ -451,4 +451,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { scan, report, parseArgs, main, projectSlug, memoryDir, indexEntries, citations, lastCommit, wikiLinks, words, wordSet, jaccard, similarPairs, SIMILAR, paragraphs, ruleFiles, pairKey, rulePairs, scanRules, rulesReport, judgeRule, RULE_CAP, RULE_SIMILAR };
+module.exports = { scan, report, parseArgs, main, projectSlug, memoryDir, indexEntries, citations, lastCommit, wikiLinks, words, wordSet, jaccard, similarPairs, SIMILAR, paragraphs, scanRules, rulesReport, RULE_CAP };

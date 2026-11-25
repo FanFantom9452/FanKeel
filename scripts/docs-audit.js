@@ -1282,4 +1282,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, readAudit, writeAudit, rejectRun, BATCH_PAGES, staleFlows, findingId, parseFound, diffFindings, recordFindings, findingsReport, lastFindings };
+module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, readAudit, writeAudit, rejectRun, BATCH_PAGES, staleFlows, findingId, parseFound, recordFindings, findingsReport };

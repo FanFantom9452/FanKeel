@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').s
 const LINK = '[reference/todo.md](../../docs/90-agent/reference/todo.md)';
 
 for (const [rel, line] of [
-  ['skills/fankeel-land/SKILL.md', 243],
+  ['skills/fankeel-land/SKILL.md', 248],
   ['skills/fankeel-retro-all/SKILL.md', 77],
 ]) {
   test(rel + ':' + line + ' states 對象｜狀態 and the three-part description', () => {

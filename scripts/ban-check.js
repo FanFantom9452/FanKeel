@@ -127,4 +127,4 @@ if (require.main === module) {
     process.exitCode = r.code;
 }
 
-module.exports = { main, readTable, scan };
+module.exports = { main, readTable };
