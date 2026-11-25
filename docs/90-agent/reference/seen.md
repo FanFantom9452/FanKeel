@@ -11,6 +11,7 @@ source_of_truth: generated-by scripts/seen.js
 
 | 來源 | 第一次看 | 最近一次看 | 看到哪版 | 結論一句 | 備註 | 紀錄 |
 |---|---|---|---|---|---|---|
+| [platform.claude.com/cookbook](https://platform.claude.com/cookbook) | 2026-11-25 | 2026-11-25 | 2026-11-25 | 選項 1（修訂）— 收錄成一頁參考頁（docs/90-agent/reference/ 下，寫 5 件採用、3 篇觀察、其餘逐篇不採用的理由），5 件採用各開一筆 TODO；最先做的那筆是「壓縮時保留使用者糾正」。 |  | [2026-11-25](../judgements/2026-11-25-claude-cookbook-borrow.md) |
 | [talk:all-code-is-slop-lauren-tan-spacexsi](https://github.com/talk:all-code-is-slop-lauren-tan-spacexsi) | 2026-11-15 | 2026-11-15 |  | 候選 A 的改版，只做這一件——「任務交件聯鎖」：專案在 `.fankeel/suite.json` 多宣告一層每任務檢查（lint、型別、邊界測試、自寫的禁用寫法腳本），build 每個任務提交後、派 reviewer 之前由程式跑；紅了不派 reviewer、輸出直接退回 implementer，`ledger.… |  | [2026-11-15](../judgements/2026-11-15-all-code-is-slop-pyramid.md) |
 | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | 2026-11-13 | 2026-11-13 | 4dd9683 | D（混合）— `GoogleChrome/modern-web-guidance` 當「裝在旁邊」的外部知識庫，不抄進來；`openai/codex-security`、`shadcn/improve`、`meta/astryx` 各借具名的小招，不採用成品；`TheAlgorithms/Java` 不理。建議順序：… |  | [2026-11-13](../judgements/2026-11-13-video-five-repos.md) |
 | [h4ckf0r0day/obscura](https://github.com/h4ckf0r0day/obscura) | 2026-11-13 | 2026-11-13 |  | 不換工具：Playwright＋Chromium 照用（E 為底，加 C、D 裡有實測支持的部分）；依序 ①現在就把 fankeel 全套件並行上限設 16，多組 agent 測 Trovara 時排隊 ②fankeel patch：套件減半改看全機、大核心機器給預設上限 ③fankeel minor：全機名額，re… |  | [2026-11-13](../judgements/2026-11-13-playwright-alternatives.md) |

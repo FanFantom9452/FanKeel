@@ -62,6 +62,13 @@
       "title": "講座 B〈AI輔助軟體開發生命週期與架構設計教學〉（2026-11-09）",
       "judgement": "docs/90-agent/judgements/2026-11-10-sdlc-lectures-vs-fankeel.md",
       "date": "2026-11-10"
+    },
+    {
+      "source": "platform.claude.com/cookbook",
+      "kind": "article",
+      "title": "Claude Cookbook",
+      "judgement": "docs/90-agent/judgements/2026-11-25-claude-cookbook-borrow.md",
+      "date": "2026-11-25"
     }
   ],
   "notes": {
