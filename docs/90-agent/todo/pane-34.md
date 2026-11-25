@@ -1,0 +1,10 @@
+---
+label: pane
+title: Pane TODO｜survey 開著卻空白
+description: 現在：gate.station 為 off 時，終端機問 survey gate，Pane 的 TODO 分頁什麼都不畫。缺什麼：`hooks/pane.ts:834` 把「stage 是 survey 且沒有 pending 檔」當成 survey 還在跑，但 pending 檔只有 `hooks/gate.js:147-166` 的 stationAnswers 在 gate.station 為秒數時才寫。不補會怎樣：gate.station 為 off 的專案（內建預設 `lib/profile.js:55`），每個 survey gate 都讓 TODO 分頁空白，使用者看不到巡檢清單。
+state: ready
+---
+
+來源：survey, task-20261125T124742, hooks/pane.ts:834（使用者原話：我現在遇到 ASK GATE 了 為甚麼 TODO 這邊沒有顯示東西）
+要做成：survey 報告帶 json gate 區塊時，即使沒有 pending 檔也顯示報告（只有 workflow: 一行的報告沒有該區塊，仍視為還在跑）。
+完成條件：tests/pane-todo.test.js 加一例：gate.station off、stage survey、無 pending 檔、survey 報告有 json gate 區塊，TODO 分頁有畫出清單；只有 workflow: 行時仍回 null。
