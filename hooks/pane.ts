@@ -86,7 +86,7 @@ type Cache = Map<string, { stamp: string; value: unknown }>
 const blank = (id: string): Seen => ({ id, entry: null, init: false, others: [], pending: null, context: null, limits: [], plan: null, groups: null, remote: null, probe: null, agents: [], shells: [], station: null, pkey: '', todos: [], picks: [], survey: null, model: null, effort: null, spend: null, lang: 'zh', root: '' })
 
 // The last message each silent catch logged: the tick runs four times a second, and a failure that stays is said once.
-type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string; survey: string }
+type Logged = { context: string; plan: string; groups: string; open: string; registry: string; neighbour: string; gate: string; live: string; remote: string; remoteRun: string; paneSvg: string; paneClient: string; agents: string; station: string; todo: string; model: string; shells: string; lang: string; limits: string; paneFile: string; main: string; survey: string; todoFile: string }
 
 // A registry file that is there and does not parse: told apart so `tick` can wait it out for a while, then give up on it.
 class Unreadable extends Error {}
@@ -857,10 +857,17 @@ async function surveyOf($: EngineInterface, dir: string | null, entry: Entry, pe
 // it, parsed again only when its stamp moved. null where the file is not there (renamed or deleted after the survey).
 async function todoFileOf($: EngineInterface, dir: string, id: string, cache: Cache, logged: Logged): Promise<{ id: string; file: TodoFile | null }> {
   try {
-    const conf = await readJson($, `${dir}/.fankeel/docs.json`)
+    const docs = `${dir}/.fankeel/docs.json`
+    const conf = await readJson($, docs)
+    // A docs.json that is there and does not read, or an id that cannot be a file name, is said once; no bucket is quiet.
+    if (!conf && (await $.fs.exists(docs))) logOnce($, logged, 'todoFile', `fankeel pane: ${docs} unreadable, TODO file ${id} not read`)
     const buckets = conf && Array.isArray(conf.buckets) ? (conf.buckets as unknown[]) : []
     const bucket = buckets.find((b): b is Record<string, unknown> => !!b && typeof b === 'object' && (b as Record<string, unknown>).role === 'todo')
-    if (!bucket || typeof bucket.path !== 'string' || !/^[\w.-]+$/.test(id)) return { id, file: null }
+    if (!bucket || typeof bucket.path !== 'string') return { id, file: null }
+    if (!/^[\w.-]+$/.test(id)) {
+      logOnce($, logged, 'todoFile', `fankeel pane: TODO id ${JSON.stringify(id)} is not a file name, not read`)
+      return { id, file: null }
+    }
     const folder = `${dir}/${bucket.path}`
     const name = `${id}.md`
     const f = (await $.fs.exists(folder)) ? (await $.fs.list(folder)).find((x) => x.name === name) : undefined
@@ -874,9 +881,10 @@ async function todoFileOf($: EngineInterface, dir: string, id: string, cache: Ca
       hit = { stamp, value: parseTodoEntry(id, String(await $.fs.read(path))) }
       cache.set(key, hit)
     }
+    logged.todoFile = ''
     return { id, file: hit.value as TodoFile }
   } catch (err) {
-    logOnce($, logged, 'todo', `fankeel pane: TODO file ${id} unreadable, ${String(err)}`)
+    logOnce($, logged, 'todoFile', `fankeel pane: TODO file ${id} unreadable, ${String(err)}`)
     return { id, file: null }
   }
 }
@@ -1267,6 +1275,9 @@ async function tick($: EngineInterface, state: State): Promise<void> {
     }
     // The minute is in the key so the minutes, the neighbours' ages and the reset countdowns move while
     // nothing else does; while a gate waits the second is too, for the seconds it has left.
+    // Another task, or another project's bucket, shows none of the last one's open TODO. A registry read that failed is
+    // a blank entry under the same id, so it is no change.
+    if (next.id !== state.seen.id || (next.entry && state.seen.entry && next.pkey !== state.seen.pkey)) state.todo = { open: null, cur: null, group: null }
     next.effort = state.seen.effort
     next.lang = await langOf($, next.entry, state.logged)
     const clock = next.entry ? await $.clock.now() : 0
@@ -1304,7 +1315,7 @@ async function tick($: EngineInterface, state: State): Promise<void> {
 export const register: Register = (on) => {
   const state: State = {
     seen: blank(''), print: '', edge: { task: false }, bad: 0, busy: false, cache: new Map(),
-    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '', survey: '' },
+    logged: { context: '', plan: '', groups: '', open: '', registry: '', neighbour: '', gate: '', live: '', remote: '', remoteRun: '', paneSvg: '', paneClient: '', agents: '', station: '', todo: '', model: '', shells: '', lang: '', limits: '', paneFile: '', main: '', survey: '', todoFile: '' },
     folded: {}, collapsed: [], shells: [], shellAt: 0, tasksDir: '', tab: 'overview', hits: new Map(), mark: { hover: null, down: null }, opening: 0, openSeq: 0,
     spendSel: null, remoteOpening: 0, remoteSeq: 0, swept: false, todo: { open: null, cur: null, group: null },
   }

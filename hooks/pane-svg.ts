@@ -451,18 +451,24 @@ export function surveySvg(rows: Row[], cols: number, mark?: Mark, id = 'survey')
   const W = paneW(cols)
   const hits: Hit[] = []
   let tint = ''
+  let cue = ''
   rows.forEach((r, i) => {
     const s = r.segs.slice(1).find((g) => g.press === 'open-todo' || g.press === 'back-todo' || g.press === 'open-group')
     if (!s) return
     const act: Act = s.press === 'open-todo' ? { press: 'open-todo', id: s.arg ?? '' } : s.press === 'open-group' ? { press: 'open-group', group: s.arg ?? '' } : { press: 'back-todo' }
     const state = stateOf(mark, id, hits.length)
     if (state) tint += `<rect x="0" y="${i * ROW_PX}" width="${W}" height="${ROW_PX}" rx="3" fill="${WHERE}" fill-opacity="${tintOf(state, 0)}"/>`
+    // The mockup's › on a pick's title row: not its reason row, and not a group head, which has its own chevron.
+    if (act.press === 'open-todo' && (r.segs[2]?.text === '○' || r.segs[2]?.text === '·')) {
+      const y = i * ROW_PX + ROW_PX / 2
+      cue += `<polyline points="${W - 10},${r1(y - 4)} ${W - 6},${r1(y)} ${W - 10},${r1(y + 4)}" fill="none" stroke="${state ? LIT : WHERE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
+    }
     hits.push({ x: 0, y: i * ROW_PX, w: W, h: ROW_PX, act, name: altOf([r.segs]), ...(act.press === 'back-todo' ? { key: 'Escape' } : {}) })
   })
-  const lines = linesSvg(rows, cols)
+  const lines = linesSvg(rows, cols, cue ? GO_PX : 0)
   if (!lines) return { source: '', hits: [] }
   const at = lines.indexOf('</style>') + 8
-  return { source: whole(lines.slice(0, at) + tint + lines.slice(at)), hits }
+  return { source: whole(lines.slice(0, at) + tint + lines.slice(at, -6) + cue + '</svg>'), hits }
 }
 
 // The rows a drawing a hit layer sits over takes: a whole number, its Svg drawn that tall.

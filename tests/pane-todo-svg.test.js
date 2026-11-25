@@ -47,3 +47,13 @@ test('on Desktop each pick row is a target that opens it, a group row lists it, 
     assert.deepEqual(back.act, { press: 'back-todo' });
     assert.equal(back.key, 'Escape');
 });
+
+test('each pick title row draws a › press cue at its right end, and the opened TODO draws none', async () => {
+    const m = await hook('pane-status.ts');
+    const s = await hook('pane-svg.ts');
+    const cues = (src) => (src.match(/<polyline /g) || []).length;
+    const list = s.paneParts(input(), m.statusRows(input()), { client: true }).find((p) => p.id === 'survey');
+    assert.equal(cues(list.source), 3, 'one › for each of the three picks');
+    const open = input({ todoOpen: { id: 'todo-12', entry: FILE } });
+    assert.equal(cues(s.paneParts(open, m.statusRows(open), { client: true }).find((p) => p.id === 'survey').source), 0);
+});
