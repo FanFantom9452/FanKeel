@@ -288,3 +288,20 @@ test('security-local: a lan url without --confirm is refused before any connecti
     assert.equal(parseArgs(['--range', 'a..b', '--model', 'm', '--out', 'o', '--confirm'], {}).confirm, true);
     assert.equal(parseArgs(['--range', 'a..b', '--model', 'm', '--out', 'o'], {}).confirm, false);
 });
+
+test('foreign.send: a ledger row that cannot be written says so on stderr', async () => {
+    // A file where the config dir should be: mkdir under it fails on every platform.
+    const cfg = path.join(tmp('fankeel-foreign-cfg-'), 'not-a-dir');
+    fs.writeFileSync(cfg, '');
+    const said = [];
+    const write = process.stderr.write;
+    process.stderr.write = (s) => { said.push(String(s)); return true; };
+    let r;
+    try {
+        r = await foreign.send({ task: 'security', base: 'http://192.168.77.77:9', apiPath: '/api/generate', model: 'm', prompt: 'p', body: {}, extract: (j) => j.response, root: tmp('fankeel-foreign-root-'), configDir: cfg });
+    } finally {
+        process.stderr.write = write;
+    }
+    assert.equal(r.kind, 'refused');
+    assert.match(said.join(''), /foreign\.jsonl/);
+});

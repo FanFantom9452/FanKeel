@@ -220,7 +220,8 @@ into a log query is a finding only when it will definitely expose
 sensitive data to an external user.
 
 When the brief names a candidates file — `scripts/security-local.js`'s output,
-a local model's first pass over the same range — confirm only those lines:
+a local model's first pass over the same range, under a leading `#` banner
+line (`# 外部模型的候選 …`) you skip — confirm only those lines:
 open each `path:line`, trace it from source to sink, and keep or drop it. The
 line format and the three closing lines do not change; `not looked:` still
 names every file in the range you did not open, which here is most of them.
