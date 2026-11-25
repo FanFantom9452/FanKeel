@@ -4,5 +4,19 @@
   ],
   "docs": [
     { "dir": ".", "run": "node --test --test-timeout=300000 --test-force-exit --require ./tests/subprocess-timeout.js tests/sources-doc.test.js" }
+  ],
+  "bans": [
+    {
+      "pattern": "writeSession(",
+      "allow": ["lib/registry.js", "lib/migrate-pack.js", "tests/"],
+      "instead": "registry.update(root, id, change) or registry.replace(root, id, data), which take the session lock (lib/registry.js:481, :503)",
+      "incident": "scripts/task.js wrote session records through writeSession nine times, outside the advisory lock (lib/registry.js:409-414)"
+    },
+    {
+      "pattern": "renameSync(",
+      "allow": ["lib/registry.js", "tests/"],
+      "instead": "registry.writeAtomic(file, contents) (lib/registry.js:359), which retries EPERM and EBUSY and removes its temp file",
+      "incident": "8f74caabf folded five hand-rolled atomic writes into registry.writeAtomic; 11 more in 9 files are held to no more"
+    }
   ]
 }
