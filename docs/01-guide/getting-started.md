@@ -1,7 +1,7 @@
 ---
 status: current
-last_verified: 2026-11-09
-source_of_truth: README.md, docs/02-architecture/pipeline.md, docs/90-agent/reference/station.md, skills/fankeel/SKILL.md, scripts/orient.js, scripts/task.js
+last_verified: 2026-11-25
+source_of_truth: README.md, docs/02-architecture/pipeline.md, docs/90-agent/reference/station.md, skills/fankeel/SKILL.md, skills/fankeel-ask/SKILL.md, scripts/orient.js, scripts/task.js
 ---
 
 # 開始使用
@@ -44,6 +44,25 @@ claude plugin install fankeel@fankeel
 每一站做完都停在一個 gate，用選項問你下一步。選第一個就是核准，往下一站走；選第二個是留在這站；也可以暫停，下一步會寫下來，task 比這個 session 活得久。走到最後一站再選第一個，task 就收掉。
 
 這段期間 statusline 的 badge 顯示你在哪一站，例如 `[FANKEEL:BUILD]`；badge 要裝了 TokenBar 才畫得出來。
+
+## 一次研究很多題
+
+要同時研究好幾個題目時，在一個對話裡一次交代就好。研究結論總表和版號都只由這個對話寫，不會互相蓋掉。
+
+1. 同一個主題的多個來源合成一題。打一次 `/fankeel-ask`，把網址都貼在同一則訊息裡。
+2. 彼此不相干的題目，在同一個對話貼一張題目清單。判官會同時出發。你只看監控站最上面的「等你決定」，或手機 `/m` 的「等你」格，在那裡直接點選項。
+3. 全部判決記下之前，什麼都不存進 git。最後一份記下後，一次 commit 全部判決，再升一版。
+
+還有研究開在別的對話時，先對每個對話說「先不要 commit、不要升版」。全部答完後，回其中一個對話說「把今天的判決一次收進 git、升一版」。
+
+可照抄的例子，三個不相干的網址放在同一則訊息：
+
+    /fankeel-ask 這三題各判一份：
+    1. https://github.com/owner/repo-a 值不值得借它的做法？
+    2. https://example.com/article-b 這篇的主張對我們成立嗎？
+    3. https://www.youtube.com/watch?v=xxxx 影片裡的流程我們缺哪一步？
+
+跑完會多三份判決，各有一頁網頁版。研究結論總表多三列，git 只多一個 commit 和一次升版。
 
 ## 看監控站
 
