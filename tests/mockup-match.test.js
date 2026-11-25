@@ -121,3 +121,15 @@ test('pickRows: a pick with an id presses open-todo on its title and its reason;
     for (const r of rows[0]) assert.ok(r.segs.some((s) => s.press === 'open-todo' && s.arg === 'pane-35'));
     assert.ok(!rows[1].some((r) => r.segs.some((s) => s.press)));
 });
+
+test('verify and the render reviewer both run mockup-match beside the shots, and a gap is never ship', () => {
+    const verify = fs.readFileSync(path.join(ROOT, 'skills', 'fankeel-verify', 'SKILL.md'), 'utf8');
+    const reviewer = fs.readFileSync(path.join(ROOT, 'agents', 'fankeel-render-reviewer.md'), 'utf8');
+    for (const [name, text] of [['verify', verify], ['reviewer', reviewer]]) {
+        assert.match(text, /scripts\/mockup-match\.js --pair <name> --mockup /, name);
+        assert.match(text, /--survey/, name);
+        assert.ok(text.includes('A non-zero mockup-match exit is never `ship`.'), name);
+    }
+    assert.match(reviewer, /^## Mockup match$/m);
+    assert.match(reviewer, /`Bash` is here for `node\s+scripts\/render\.js` and `node scripts\/mockup-match\.js`/);
+});

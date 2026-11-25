@@ -17,8 +17,9 @@ against the mockup. You edit nothing: the parent applies what you return.
 ## Tools
 
 `Read`, `Grep`, `Glob` and `Bash`. `Bash` is here for `node
-scripts/render.js` and nothing else — no `git` write, no redirect, no file
-of your own. `scripts/render.js` writes only under `.fankeel/build/render/`.
+scripts/render.js` and `node scripts/mockup-match.js` and nothing else — no `git` write, no redirect, no file
+of your own. `scripts/render.js` writes only under `.fankeel/build/render/`,
+`scripts/mockup-match.js` only under the mockup-match directory beside it.
 `Read` opens PNGs: this tool reads images.
 
 ## Input
@@ -147,6 +148,20 @@ among the fixes as `stuck: Q<n> — missing: <the question>`, so
 `ledger.js --render` and `task.js stage --render` refuse it as they refuse a
 stuck walk.
 
+## Mockup match
+
+Beside the shots, for each pair the brief names from `.fankeel/mockup-match.json`, run
+`node scripts/mockup-match.js --pair <name> --mockup .fankeel/build/render/mockup/render.html`
+— the mockup's DOM from step 2, not its source file — with `--survey <the task's survey.md>`
+for the Pane pair (the real report the user is looking at, never a generated page) or
+`--page <render.json page>` for a station pair. Exit 1: each printed line,
+`<block>: not in map`, `<block> row <n>: mockup pressable, real not` or
+`<block>: mockup <a> rows, real <b>`, is a fix naming that block, quoted as printed;
+for `not in map` the fix is a map entry, compared or in `skip`. Exit 2: a missing input, said on
+the top line, and the disposition is `recapture`. A brief that names no pair while
+the mockup has a block `.fankeel/mockup-match.json` maps is a missing input too.
+A non-zero mockup-match exit is never `ship`.
+
 ## Return
 
 The first line is `disposition: recapture`, `disposition: fix` or
@@ -154,7 +169,7 @@ The first line is `disposition: recapture`, `disposition: fix` or
 `fix` when any cell is `missing`, `contradicted` or `added`, or any `layout`
 lists an `overflow` or an `overlap` — the change's layout only (`index.json`
 rows and its `render.layout.json`), or any probe finding; a mockup's own overflow or overlap is
-listed as a note, never a reason for `fix` — or any walk ended in a `stuck:` line; `ship` only when none is. `clipped` is
+listed as a note, never a reason for `fix` — or any walk ended in a `stuck:` line, or mockup-match exited 1; `ship` only when none is. `clipped` is
 listed among the fixes and never decides the disposition. Layout and probe
 findings decide it only as **Old and new** below says. Then the matrix as
 a markdown table, then the Walkthrough tables, one per flow, each followed by its `walk F<n>: ok` or `stuck:` line, then the `answer Q<n>` and `missing Q<n>` lines, one per `## Situation` question, then at most eight fixes, most
