@@ -283,6 +283,14 @@ describe('MobileSession page', () => {
     expect(document.querySelector('[data-action="remote"]')).toBeNull();
   });
 
+  it('the truncated project name keeps its full text in a title', async () => {
+    stub({ '/station/phone.json': json(view({ project: 'fankeel-long-project-name' })) });
+    mount();
+    await ready();
+    const name = document.querySelector('[data-block="m-session-head"] span.truncate') as HTMLElement;
+    expect([name.textContent, name.title]).toEqual(['fankeel-long-project-name', 'fankeel-long-project-name']);
+  });
+
   it('Diff is this session\'s files from phone.json\'s root, embedded; arrows and a swipe change tabs, an edge swipe does not', async () => {
     stub({ '/station/phone.json': json(view()) });
     mount();
@@ -522,6 +530,14 @@ const sendIn = () => within(sheet() as HTMLElement).getByRole('button', { name: 
 const h2 = () => sheet()!.querySelector('[data-page] h2')!.textContent;
 
 describe('MobileSession gate sheet', () => {
+  it('the peek\'s truncated question keeps its full text in a title', async () => {
+    stub({ '/station/phone.json': json(view({ gate: GATE })) });
+    mount();
+    await screen.findByRole('radio', GO);
+    const q = peek().querySelector('span.truncate') as HTMLElement;
+    expect([q.textContent, q.title]).toEqual([Q, Q]);
+  });
+
   it('a gate raises its sheet with the 為什麼 row folded; a pick and 送出 are held 5 s in the peek, then posted with no nonce', async () => {
     const hits = stub({ '/station/phone.json': json(view({ gate: GATE })), '/answer': created });
     mount();

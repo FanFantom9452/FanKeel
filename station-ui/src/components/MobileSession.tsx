@@ -127,7 +127,7 @@ function GatePeek({ gate, held, now, there, error, off, onOpen, onUndo }: { gate
   const n = gate.questions.length;
   return (
     <div data-block="m-gate-peek" className={box}>
-      <p className="flex items-center gap-2"><CirclePause className="size-4 shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 flex-1 truncate">{gate.questions[0]?.question ?? '等你回答'}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{(n > 1 ? n + ' 題 · ' : '') + '還有 ' + left + ' 秒'}</span></p>
+      <p className="flex items-center gap-2"><CirclePause className="size-4 shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 flex-1 truncate" title={gate.questions[0]?.question ?? '等你回答'}>{gate.questions[0]?.question ?? '等你回答'}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{(n > 1 ? n + ' 題 · ' : '') + '還有 ' + left + ' 秒'}</span></p>
       {off ? <p className="text-xs text-muted-foreground">那台電腦連不上，開機後才能答</p>
         : <Button type="button" className="m-btn" data-action="open-gate" disabled={!n} onClick={onOpen}>{n > 1 ? '回答 ' + n + ' 題' : '回答這題'}<ChevronUp aria-hidden="true" /></Button>}
       {error && <p className="m-field-err" role="alert">{error}</p>}
@@ -627,7 +627,7 @@ function SessionPage({ id, machine, back }: Props) {
         <div className="min-w-0 flex-1">
           <h1 className="line-clamp-2 [overflow-wrap:anywhere]" dir="auto" title={task}>{task}</h1>
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            {v?.project && <span className="min-w-0 truncate" dir="auto">{v.project}</span>}
+            {v?.project && <span className="min-w-0 truncate" dir="auto" title={v.project}>{v.project}</span>}
             {machine && <span className="min-w-0 truncate" title={'在 ' + machine + ' 上'}>{machine}</span>}
             <span>{route.length ? pos : '一般 session'}</span>
             <span className="inline-flex size-6 items-center justify-center" role="img" aria-label={pos + '，' + st.word} title={st.word}><st.Icon className="size-4" aria-hidden="true" /></span>
