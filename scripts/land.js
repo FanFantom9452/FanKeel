@@ -40,6 +40,7 @@ const { taskScratch, dirFor } = require('../lib/handoff.js');
 const landlog = require('../lib/landlog.js');
 const { baseOf } = require('../lib/branchgap.js');
 const { removeWorktree } = require('../lib/worktree.js');
+const live = require('../lib/live.js');
 
 const NODE = [process.platform === 'win32' ? 'node.exe' : 'node'];
 const cut = (cmd) => cmd.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -56,24 +57,113 @@ const PLUGIN = path.join(__dirname, '..');
 const TUNE_SERVE = /tune\.js"?\s+serve\b/;
 const STATION_SERVE = /station\.js"?\s+serve\b/;
 
-function procLines(root, data, where) {
+// land-21 (docs/90-agent/plans/2026-11-25-todo-patrol-design.md §4): every
+// process under the session's claude process is this task's too — a `node
+// --test` in the main checkout, the browser under it, a background shell — and
+// goes with its tree. Not: land's own ancestors, what claude started in its
+// first BOOT_MS (its MCP servers), a station serve, a tune serve not naming
+// this task's build dir; those last two are listed. No PID ledger.
+const BOOT_MS = () => Number(process.env.FANKEEL_BOOT_MS) || 30000;
+const SAME_START_MS = 60000;
+
+// pid, its parent, its parent's parent… as far as the listing goes.
+function ancestors(all, pid) {
+    const byPid = new Map(all.map((p) => [p.pid, p]));
+    const out = [pid];
+    const seen = new Set(out);
+    for (let p = byPid.get(pid); p && !seen.has(p.ppid) && byPid.has(p.ppid); p = byPid.get(p.ppid)) {
+        seen.add(p.ppid);
+        out.push(p.ppid);
+    }
+    return out;
+}
+
+// The session's claude process in the listing: Claude Code's own sessions/
+// row, else the registry's `pid` (lib/registry.js touch). Alive, and the same
+// process — scripts/station.js:1446-1449 checks only alive; a reused pid
+// started later than the session was last seen.
+function claudeOf(all, data, sessionId) {
+    const configDir = data.configDir || live.liveConfigDir();
+    const row = (live.runningSessions(configDir) || []).find((r) => r.sessionId === sessionId);
+    const pid = row ? row.pid : Number(data.pid);
+    if (!live.running(pid)) return { why: 'no live claude process for this session' };
+    if (pid === process.pid) return { why: 'the claude pid is land.js itself' };
+    const p = all.find((q) => q.pid === pid);
+    if (!p) return { why: 'claude pid ' + pid + ' is not in the listing' };
+    if (row && Number.isFinite(row.startedAt)) {
+        if (Math.abs(p.started - row.startedAt) > SAME_START_MS) return { why: 'pid ' + pid + ' did not start with the session — reused' };
+        return { proc: p };
+    }
+    if (data.key && !live.keyAlive(configDir, pid, data.key)) return { why: 'pid ' + pid + ' has no ' + data.key + ' — reused' };
+    if (!(p.started <= Date.parse(data.updated))) return { why: 'pid ' + pid + ' started after the session was last seen — reused' };
+    return { proc: p };
+}
+
+// { close: pids, left: procs, note } for the tree under the claude process.
+function treeOf(all, data, sessionId, build, self) {
+    const c = claudeOf(all, data, sessionId);
+    if (!c.proc) return { close: [], left: [], note: 'process tree not closed: ' + c.why };
+    const claude = c.proc;
+    const boot = all.filter((p) => p.ppid === claude.pid && p.started - claude.started < BOOT_MS()).map((p) => p.pid);
+    const except = [...self, ...boot];
+    const byPid = new Map(all.map((p) => [p.pid, p]));
+    const spared = (p) => STATION_SERVE.test(p.cmd) || (TUNE_SERVE.test(p.cmd) && !reap.carrying([p], [build]).length);
+    const left = reap.descendants(all, claude.pid, except).map((pid) => byPid.get(pid)).filter(spared);
+    return { close: reap.descendants(all, claude.pid, except.concat(left.map((p) => p.pid))), left, note: null };
+}
+
+// scripts/station.js:225: taskkill /T /F takes the subtree with its top on
+// win32; elsewhere one pid. True when it is gone or was already.
+function close(pid) {
+    if (process.platform === 'win32') {
+        const r = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        return r.status === 0 || r.status === 128 || !live.running(pid);
+    }
+    try {
+        process.kill(pid, 'SIGKILL');
+        return true;
+    } catch (e) {
+        return e.code === 'ESRCH';
+    }
+}
+
+function procLines(root, data, where, sessionId) {
     let why = null;
-    const procs = reap.processes(NODE, (w) => { why = w; }).filter((p) => p.pid !== process.pid);
-    const ours = new Set(reap.carrying(procs, [where, taskScratch(root, data)]).map((p) => p.pid));
-    for (const p of reap.carrying(procs, [dirFor(root, data)])) {
-        if (TUNE_SERVE.test(p.cmd)) ours.add(p.pid);
-    }
-    const mine = procs.filter((p) => ours.has(p.pid));
-    const stuck = new Set();
+    const all = reap.processes('*', (w) => { why = w; });
+    if (why) return ['could not list processes: ' + why];
+    const self = new Set(ancestors(all, process.pid));
+    const nodes = all.filter((p) => NODE.includes(p.name) && !self.has(p.pid));
+    const build = dirFor(root, data);
+    const ours = new Set(reap.carrying(nodes, [where, taskScratch(root, data)]).map((p) => p.pid));
+    for (const p of reap.carrying(nodes, [build])) if (TUNE_SERVE.test(p.cmd)) ours.add(p.pid);
+    const tree = treeOf(all, data, sessionId, build, self);
+    for (const pid of tree.close) ours.add(pid);
+    const byPid = new Map(all.map((p) => [p.pid, p]));
+    const mine = [...ours].map((pid) => byPid.get(pid)).filter(Boolean);
+    const win = process.platform === 'win32';
+    const topOf = (p) => {
+        let t = p;
+        const seen = new Set([t.pid]);
+        while (win && ours.has(t.ppid) && byPid.has(t.ppid) && !seen.has(t.ppid)) {
+            t = byPid.get(t.ppid);
+            seen.add(t.pid);
+        }
+        return t;
+    };
+    const done = new Map();
     for (const p of mine) {
-        try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') stuck.add(p.pid); }
+        const top = topOf(p);
+        if (!done.has(top.pid)) done.set(top.pid, close(top.pid));
     }
-    const shut = new Set(mine.filter((p) => !stuck.has(p.pid)).map((p) => p.pid));
-    const left = reap.carrying(procs, [root, PLUGIN]).filter((p) => !shut.has(p.pid) && !stuck.has(p.pid));
+    const stuck = new Set(mine.filter((p) => !done.get(topOf(p).pid)).map((p) => p.pid));
+    const left = reap.carrying(nodes, [root, PLUGIN]).filter((p) => !ours.has(p.pid));
+    for (const p of tree.left) if (!left.some((q) => q.pid === p.pid)) left.push(p);
     const leftLine = (p, note) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + note;
-    return (why ? ['could not list processes: ' + why] : []).concat(mine.filter((p) => shut.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
+    const note = (p) => (STATION_SERVE.test(p.cmd) ? ' (shared station)' : TUNE_SERVE.test(p.cmd) ? ' (tune serve)' : '');
+    return mine.filter((p) => !stuck.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))
         .concat(mine.filter((p) => stuck.has(p.pid)).map((p) => leftLine(p, ' (could not close)')))
-        .concat(left.map((p) => leftLine(p, STATION_SERVE.test(p.cmd) ? ' (shared station)' : ''))));
+        .concat(left.map((p) => leftLine(p, note(p))))
+        .concat(tree.note ? [tree.note] : []);
 }
 
 const run = (dir, args) => spawnSync('git', args, { windowsHide: true, cwd: dir, encoding: 'utf8' });
@@ -343,7 +433,7 @@ function clean(root, sessionId) {
         registry.setStopped(root, sessionId, 'delete', command, { queued: true, why: 'not cleaning while away — ' + proof.miss });
         return { text: 'land.js: not cleaning while away — ' + proof.miss, code: 1 };
     }
-    const lines = closingLines(root, sessionId, at.data).concat(procLines(root, at.data, at.where));
+    const lines = closingLines(root, sessionId, at.data).concat(procLines(root, at.data, at.where, sessionId));
     if (at.done) return { ...at.done, text: [at.done.text].concat(lines).join('\n') };
     const told = (r) => (lines.length ? { ...r, text: r.text + '\n' + lines.join('\n') } : r);
     const withScratch = (r) => { const l = scratchLine(root, at.data); const t = told(r); return l ? { ...t, text: t.text + '\n' + l } : t; };
