@@ -44,7 +44,7 @@ fankeel 已有大部分做法，只有五篇在 fankeel 找得到「沒有或較
 | 文章 | fankeel 的對應 |
 |---|---|
 | patterns-agents-orchestrator-workers | `subagents.md` 的「Split it by lens, not by slice」與 `scripts/fanout.js` |
-| patterns-agents-evaluator-optimizer | 文章是 `while True`；build 的修正輪上限五輪（`skills/fankeel-build/SKILL.md:522` `Fix rounds are bounded at`） |
+| patterns-agents-evaluator-optimizer | 文章是 `while True`；build 的修正輪上限五輪（`skills/fankeel-build/SKILL.md:531` `Fix rounds are bounded at`） |
 | patterns-agents-basic-workflows | `subagents.md:412` 依數量決定分派方式 |
 | claude-agent-sdk-08-dynamic-workflows | 論點與 `subagents.md:370` 相同；確認後再派懷疑者在 build `SKILL.md:513` 與 verify `SKILL.md:318` |
 | claude-agent-sdk-06-the-vulnerability-detection-agent | `agents/fankeel-reviewer.md` 的 Security lens |

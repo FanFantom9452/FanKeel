@@ -20,7 +20,7 @@ direction: 四張都不採，照使用者自訂 — 畫完整的 Pane，放在 t
 
 ## Use
 
-- When survey 剛跑完、等你回答 survey gate，你（guest）wants to 在 Pane 的 tasks 分頁看 survey 挑出這輪要做哪幾條 TODO、每條為什麼挑，so that 不打開站台就能決定進哪一站。
+- When survey 剛跑完、等你回答 survey gate，你（guest）wants to 在 Pane 的 TODO 分頁看 survey 挑出這輪要做哪幾條 TODO、每條為什麼挑，so that 不打開站台就能決定進哪一站。
 - When survey 還在跑，你 wants to 在同一塊看到它還沒結束，so that 不會把上一輪的清單當成這一輪。
 - When plan lint 擋下流程表入口，你 wants to 從那一行看出是哪條 F、該改成哪個頁名，so that 一次改對（終端文字，不畫）。
 
