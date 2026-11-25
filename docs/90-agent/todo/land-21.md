@@ -33,3 +33,5 @@ state: ready
 完成條件：一個 task 在主 checkout 跑過 @slow 測試（會起無頭 Chrome）並留一支背景 await，`land.js clean --session <id>`（或 `task.js down`）之後，`tasklist` 裡已經沒有那支 node、它的 chrome，也沒有那支 bash；別的 session 起的程序與共用 station 都還在；`tests/` 有測試釘住這三種。
 
 2026-11-25 更正 2026-11-25：上面「11-25 再查時兩支都已經不在」是錯的。tasklist 一次下兩個 /FI 是 AND，所以查不到；用 Get-CimInstance 重查，54096 → 50576 → chrome 34176（另有 7 支 chrome 子程序）都還在跑，54096 的父程序是 1964。
+
+2026-11-25 2026-11-25 結束：54096 → 50576 → chrome 34176 與 7 支子程序，由 projectworkspace-68 依范董同意用 taskkill /T 全部結束，fankeel-budget-chrome 的 chrome 剩 0 支。同一時間，build 第二輪的 stage agent（a8652a493af8216fa）才回報結束，前後跑了約 9.6 小時，那個測試很可能就是它派出去的 subagent 開的。
