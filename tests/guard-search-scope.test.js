@@ -137,6 +137,7 @@ test('guard-20: find from /, a drive root, ~ or above the repository with no -ma
         'cd / && find . -name x',
         'find .. -name x',
         'find "/" -name x',
+        'find -O3 / -name x',
         'find /c/ -name x',
         'find C:\\ -name x',
         'find "$HOME" -name x',
