@@ -10,6 +10,7 @@ const tmp = require('./tmp.js');
 const {
   scan, report, main, projectSlug, memoryDir, parseArgs, indexEntries, citations, lastCommit,
   wikiLinks, wordSet, jaccard, similarPairs, SIMILAR,
+  words, paragraphs, scanRules, rulesReport, RULE_CAP,
 } = require('../scripts/memory-check.js');
 
 function tmpProject() {
@@ -304,4 +305,96 @@ test('similarPairs keeps a pair at or above the threshold and drops one below it
   ];
   assert.deepEqual(similarPairs(files, 0.5).map((p) => [p.name, p.other]), [['a.md', 'b.md']]);
   assert.deepEqual(similarPairs(files, 0.6), []);
+});
+
+// TODO dedup-1: paragraphs of the plugin's own rule text, compared across
+// files (semantic-dedup-rules.md:229-237).
+const TABLE = [
+  '| Class | Route | What it means |',
+  '|---|---|---|',
+  '| fix | survey, build, verify, land | a defect with a known cause and a test that reproduces it |',
+  '| feature | survey, design, plan, build, verify, land | new behaviour the user can see |',
+].join('\n');
+
+function seedRules(root, files) {
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+}
+
+test('words is the word split wordSet uses, on any text', () => {
+  assert.deepEqual([...words('Run it on Edge. 中文')].sort(), ['edge', 'run', '中', '文'].sort());
+});
+
+test('paragraphs splits markdown on blank lines and skips frontmatter, fences and short ones', () => {
+  const text = '---\nname: x\ndescription: ' + 'long '.repeat(30) + '\n---\n\n# Title\n\n' + TABLE
+    + '\n\n```js\n' + 'const x = 1; '.repeat(10) + '\n```\n\nshort line\n';
+  const out = paragraphs('skills/one/SKILL.md', text);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].line, 8);
+  assert.match(out[0].text, /^\| Class \| Route/);
+});
+
+test('paragraphs joins the string literals of consecutive hook lines and skips comments', () => {
+  const text = [
+    "// don't read this comment as a string; it's long enough to count if it were one at all",
+    "const msg = 'The return cap was reached: the agent stopped before its report, ' +",
+    "    'so read its transcript rather than dispatching it again.';",
+    '',
+    "const short = 'x';",
+  ].join('\n');
+  const out = paragraphs('hooks/h.js', text);
+  assert.deepEqual(out.map((p) => p.line), [2]);
+  assert.match(out[0].text, /^The return cap was reached: .*dispatching it again\.$/);
+});
+
+test('scanRules lists one table said in two skills, never a pair inside one file, and --rules does not fail', () => {
+  const root = tmpProject();
+  seedRules(root, {
+    'skills/one/SKILL.md': '# One\n\n' + TABLE + '\n',
+    'skills/two/SKILL.md': '# Two\n\n' + TABLE + '\n',
+    'agents/a.md': '# A\n\n' + TABLE + '\n',
+    'hooks/h.js': "const s = 'A sentence about something else entirely, long enough to be a paragraph of its own here.';\n",
+  });
+  const r = scanRules(root);
+  assert.equal(r.files, 4);
+  assert.equal(r.paragraphs, 4);
+  assert.equal(r.over, 3);
+  assert.ok(r.pairs.every((p) => p.a.file !== p.b.file));
+  assert.match(rulesReport(r), /^ {2}[0-9a-f]{10} 1\.00 skills\/one\/SKILL\.md:3 × skills\/two\/SKILL\.md:3$/m);
+  assert.equal(main(['--root', root, '--rules']).code, 0);
+});
+
+test('scanRules lists at most RULE_CAP pairs and counts the rest', () => {
+  const root = tmpProject();
+  const files = {};
+  for (let i = 0; i < 6; i++) files['skills/s' + i + '/SKILL.md'] = TABLE + '\n';
+  seedRules(root, files);
+  const r = scanRules(root);
+  assert.equal(r.over, 15);
+  assert.equal(r.pairs.length, RULE_CAP);
+  assert.equal(r.more, 15 - RULE_CAP);
+  assert.match(rulesReport(r), /^15 pairs at or above it, 0 judged earlier, 3 more not listed:$/m);
+});
+
+test('a pair judged deliberate is not listed again until one side changes', () => {
+  const root = tmpProject();
+  seedRules(root, { 'skills/one/SKILL.md': '# One\n\n' + TABLE + '\n', 'skills/two/SKILL.md': '# Two\n\n' + TABLE + '\n' });
+  const [pair] = scanRules(root).pairs;
+  const out = main(['--root', root, '--judged', pair.key, '--why', 'the router repeats it on purpose'], Date.parse('2026-11-25T00:00:00Z'));
+  assert.deepEqual(out, { text: 'judged: ' + pair.key, code: 0 });
+  const again = scanRules(root);
+  assert.equal(again.pairs.length, 0);
+  assert.equal(again.judgedEarlier, 1);
+  const data = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'audit.json'), 'utf8'));
+  assert.deepEqual(data.judged, [{
+    key: pair.key, a: 'skills/one/SKILL.md:3', b: 'skills/two/SKILL.md:3',
+    why: 'the router repeats it on purpose', date: '2026-11-25',
+  }]);
+  assert.equal(main(['--root', root, '--judged', pair.key, '--why', 'x']).text, 'already judged: ' + pair.key);
+  assert.equal(main(['--root', root, '--judged', 'ffffffffff']).code, 2);
+  assert.equal(main(['--root', root, '--judged']).code, 2);
+  seedRules(root, { 'skills/two/SKILL.md': '# Two\n\n' + TABLE + ' and one more cell\n' });
+  assert.equal(scanRules(root).pairs.length, 1);
 });

@@ -54,7 +54,10 @@ not skipped for a quarter.
 
 `--record` writes `.fankeel/audit.json` — `{ "last": "<date>" }`, committed —
 and `orient`'s `todo:` block says `audit: N 天未跑` once that is more than 14
-days old. That line is the whole reminder.
+days old. That line is the whole reminder. The same file keeps `rejected`
+(below), `findings` — what the last run found, each
+`{ id, target, what, state, first }`, written by `--found` — and `judged`,
+the rule-text pairs already read (`## Rule text said twice`).
 
 **The verification map, reconciled.** Where `.fankeel/verify/` holds
 feature files, the same fortnightly pass runs
@@ -272,6 +275,41 @@ list — the same path, or the same `path:line` — is not returned.
 itself and prints `rejected earlier: <n>` at the foot of its report; quote
 that line with the rest of its output.
 
+**What the last run found is checked, not forgotten.** Before the readers
+and the three reviewers go out, run
+`node <plugin>/scripts/docs-audit.js --findings` and put its lines in each
+brief, one `<id> <target> — <what>` per line, with the instruction: for
+every id on the list, return `seen <id> fixed` or `seen <id> still`.
+An id no reply names is `doubt`, never `fixed`
+(claude-cookbook-borrow.md:110). At the end of the run, write this run's
+findings to a file in the task's build directory, one `<target> — <what>`
+per line, then the `seen` lines that came back, and run
+`node <plugin>/scripts/docs-audit.js --found <file>`. It writes `findings`
+into `.fankeel/audit.json` and prints the known, resolved and new lists;
+they open the report.
+
+## Rule text said twice
+
+`node <plugin>/scripts/memory-check.js --rules` compares paragraphs of
+`skills/*/SKILL.md`, `agents/*.md` and the string literals in `hooks/*`
+across files, and lists at most 12 pairs, highest first, as
+`<key> <ratio> <a>:<line> × <b>:<line>`. It lists and never fails. A pair
+already judged is left out and counted in `<n> judged earlier`.
+
+Send one `fankeel:fankeel-reader` per pair, several in one response
+(`dispatch.inflight`), on the profile's `dispatch.floor`. Each reader opens
+both lines and the code or setting each one describes, never the two
+paragraphs alone: `eight by default` in fankeel-build against an unlimited
+inflight is a project setting over the `lib/profile.js` default, not a
+contradiction. It returns one label and the `path:line` it stands on:
+
+| label | what follows |
+|---|---|
+| `duplicate` | the side closest to the code stays; the other becomes a pointer to it, offered at the gate |
+| `contradiction` | the user settles which side holds, at the gate; nothing is edited before |
+| `deliberate` | `node <plugin>/scripts/memory-check.js --judged <key> --why "<reason>"`, so it is not listed again |
+| `related` | the same `--judged`, with `--why related` |
+
 ## The adversary
 
 The adversary runs whether
@@ -323,6 +361,12 @@ approach (docs/99-archive/2026-11-12-survey-module-miss-design.md).
 ## Output
 
 ```
+node <plugin>/scripts/docs-audit.js --found <file>
+<its known, resolved and new lists, quoted>
+
+node <plugin>/scripts/memory-check.js --rules
+<its pairs, quoted, each with the reader's label>
+
 node <plugin>/scripts/docs-check.js
 <its output, quoted>
 

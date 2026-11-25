@@ -25,6 +25,8 @@ const path = require('node:path');
 const { parseArgs: parseArgv } = require('node:util');
 
 const cp = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { readAudit, writeAudit } = require('./docs-audit.js');
 const { liveConfigDir } = require('../lib/live.js');
 const { resolveRoot } = require('../lib/registry.js');
 const { trackedFiles } = require('../lib/tracked.js');
@@ -58,10 +60,16 @@ function wikiLinks(text) {
     return out;
 }
 
+// The word split every similarity here shares: memory files whole, and the
+// rule paragraphs below.
+function words(text) {
+    return new Set(String(text).toLowerCase().match(WORD) || []);
+}
+
 function wordSet(text) {
     const fm = docs.frontmatter(text) || {};
     const body = String(text).replace(FRONT, '');
-    return new Set([fm.name || '', fm.description || '', body].join(' ').toLowerCase().match(WORD) || []);
+    return words([fm.name || '', fm.description || '', body].join(' '));
 }
 
 function jaccard(a, b) {
@@ -84,6 +92,147 @@ function similarPairs(files, threshold) {
         }
     }
     return out;
+}
+
+// TODO dedup-1 (semantic-dedup-rules.md:75, :229-237): the same words and the
+// same jaccard over paragraphs of the plugin's own rule text — every
+// skills/*/SKILL.md, agents/*.md and the string literals of hooks/* —
+// compared across files, never within one. A paragraph is 80 characters or
+// more, as the judge's measurement counted them. Listed, never failing, at
+// most RULE_CAP a run as docs-audit.js lists its pairs. A pair the audit's
+// reader judged deliberate or only related is kept in .fankeel/audit.json
+// `judged` under a key of both paragraphs' text, so it is not listed again
+// until one side changes.
+// RULE_SIMILAR: the judge's 0.6 was TF-IDF cosine and Jaccard was never
+// measured on its own (dedup-1.md:30); the value below is the one measured at
+// build over this repository, with the counts it saw written here.
+// 2026-11-25, 991 paragraphs in 66 files: 0.3 164 pairs, 0.4 80 pairs, 0.5 39 pairs, 0.6 20 pairs at or above it.
+const RULE_CAP = 12;
+const RULE_SIMILAR = 0.6;
+const PARA_MIN = 80;
+const LITERAL = /(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+const COMMENT = /^\s*(?:\/\/|\/?\*)/;
+
+function paragraphs(rel, text) {
+    const out = [];
+    let start = -1;
+    let buf = [];
+    const flush = () => {
+        const joined = buf.join(' ').trim();
+        if (joined.length >= PARA_MIN) out.push({ file: rel, line: start + 1, text: joined });
+        start = -1;
+        buf = [];
+    };
+    const add = (i, s) => {
+        if (start < 0) start = i;
+        buf.push(s);
+    };
+    const lines = String(text).split(/\r?\n/);
+    if (/\.(?:[cm]?js|ts)$/.test(rel)) {
+        lines.forEach((l, i) => {
+            if (COMMENT.test(l)) return flush();
+            const lits = [];
+            LITERAL.lastIndex = 0;
+            let m;
+            while ((m = LITERAL.exec(l)) !== null) lits.push(m[2]);
+            if (lits.length) add(i, lits.join(''));
+            else flush();
+        });
+        flush();
+        return out;
+    }
+    let front = lines[0] === '---';
+    let fence = false;
+    lines.forEach((l, i) => {
+        if (front) {
+            if (i > 0 && l === '---') front = false;
+            return;
+        }
+        if (/^\s*(?:```|~~~)/.test(l)) {
+            flush();
+            fence = !fence;
+            return;
+        }
+        if (fence) return;
+        if (l.trim()) add(i, l.trim());
+        else flush();
+    });
+    flush();
+    return out;
+}
+
+function ruleFiles(root) {
+    const entries = (dir) => {
+        try {
+            return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+        } catch {
+            return [];
+        }
+    };
+    const out = [];
+    for (const d of entries('skills')) if (d.isDirectory() && fs.existsSync(path.join(root, 'skills', d.name, 'SKILL.md'))) out.push('skills/' + d.name + '/SKILL.md');
+    for (const f of entries('agents')) if (f.isFile() && f.name.endsWith('.md')) out.push('agents/' + f.name);
+    for (const f of entries('hooks')) if (f.isFile() && /\.(?:[cm]?js|ts)$/.test(f.name)) out.push('hooks/' + f.name);
+    return out;
+}
+
+function pairKey(a, b) {
+    const sides = [a.file + '\n' + a.text, b.file + '\n' + b.text].sort();
+    return createHash('sha1').update(sides.join('\u0000')).digest('hex').slice(0, 10);
+}
+
+function rulePairs(paras, threshold) {
+    const sets = paras.map((p) => words(p.text));
+    const out = [];
+    for (let i = 0; i < paras.length; i++) {
+        for (let j = i + 1; j < paras.length; j++) {
+            if (paras[i].file === paras[j].file) continue;
+            const ratio = jaccard(sets[i], sets[j]);
+            if (ratio < threshold) continue;
+            out.push({ key: pairKey(paras[i], paras[j]), ratio, a: paras[i], b: paras[j] });
+        }
+    }
+    return out.sort((x, y) => y.ratio - x.ratio || x.key.localeCompare(y.key));
+}
+
+function scanRules(root, threshold = RULE_SIMILAR) {
+    const files = ruleFiles(root);
+    const paras = [];
+    for (const rel of files) {
+        const text = readFile(path.join(root, rel));
+        if (text !== null) paras.push(...paragraphs(rel, text));
+    }
+    const all = rulePairs(paras, threshold);
+    const judged = readAudit(root).judged;
+    const done = new Set((Array.isArray(judged) ? judged : []).map((e) => e && e.key).filter(Boolean));
+    const open = all.filter((p) => !done.has(p.key));
+    return {
+        files: files.length, paragraphs: paras.length, threshold, all, over: all.length,
+        judgedEarlier: all.length - open.length, pairs: open.slice(0, RULE_CAP), more: Math.max(0, open.length - RULE_CAP),
+    };
+}
+
+const where = (p) => p.file + ':' + p.line;
+
+function rulesReport(r) {
+    const lines = ['fankeel memory-check --rules — ' + r.paragraphs + ' paragraphs in ' + r.files + ' files, threshold ' + r.threshold];
+    lines.push(r.over + (r.over === 1 ? ' pair' : ' pairs') + ' at or above it, ' + r.judgedEarlier + ' judged earlier'
+        + (r.more ? ', ' + r.more + ' more not listed' : '') + ':');
+    for (const p of r.pairs) lines.push('  ' + p.key + ' ' + p.ratio.toFixed(2) + ' ' + where(p.a) + ' × ' + where(p.b));
+    if (!r.pairs.length) lines.push('  none');
+    return lines.join('\n');
+}
+
+function judgeRule(root, key, why, at, threshold = RULE_SIMILAR) {
+    const pair = scanRules(root, threshold).all.find((p) => p.key === key);
+    if (!pair) return { ok: false };
+    const data = readAudit(root);
+    const judged = Array.isArray(data.judged) ? data.judged : [];
+    if (judged.some((e) => e && e.key === key)) return { ok: true, added: false };
+    judged.push({ key, a: where(pair.a), b: where(pair.b), why: why || '', date: new Date(at).toISOString().slice(0, 10) });
+    data.judged = judged;
+    writeAudit(root, data);
+    return { ok: true, added: true };
 }
 
 const { projectSlug } = require('../lib/slug.js');
@@ -261,17 +410,32 @@ function parseArgs(argv) {
         args: argv,
         strict: false,
         allowPositionals: true,
-        options: { root: { type: 'string' }, 'config-dir': { type: 'string' }, quiet: { type: 'boolean' } },
+        options: {
+            root: { type: 'string' }, 'config-dir': { type: 'string' }, quiet: { type: 'boolean' },
+            rules: { type: 'boolean' }, threshold: { type: 'string' }, judged: { type: 'string' }, why: { type: 'string' },
+        },
     });
     return {
         root: resolveRoot(values.root),
         configDir: typeof values['config-dir'] === 'string' && values['config-dir'] ? path.resolve(values['config-dir']) : liveConfigDir(),
         quiet: Boolean(values.quiet),
+        rules: Boolean(values.rules),
+        threshold: Number(values.threshold) > 0 && Number(values.threshold) <= 1 ? Number(values.threshold) : RULE_SIMILAR,
+        // `--judged` given with no value comes back `true`; '' is refused in main().
+        judged: values.judged === undefined ? null : (typeof values.judged === 'string' ? values.judged.trim() : ''),
+        why: typeof values.why === 'string' ? values.why : '',
     };
 }
 
-function main(argv) {
-    const { root, configDir, quiet } = parseArgs(argv);
+function main(argv, now) {
+    const { root, configDir, quiet, rules, threshold, judged, why } = parseArgs(argv);
+    if (judged !== null) {
+        if (!judged) return { text: 'memory-check: --judged <key> --why <text>', code: 2 };
+        const done = judgeRule(root, judged, why, typeof now === 'number' ? now : Date.now(), threshold);
+        if (!done.ok) return { text: 'memory-check: no pair ' + judged + ' at or above ' + threshold, code: 2 };
+        return { text: (done.added ? 'judged: ' : 'already judged: ') + judged, code: 0 };
+    }
+    if (rules) return { text: rulesReport(scanRules(root, threshold)), code: 0 };
     const result = scan(root, configDir);
     const text = report(result);
     const bad = result.present && result.findings.length > 0;
@@ -284,4 +448,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { scan, report, parseArgs, main, projectSlug, memoryDir, indexEntries, citations, lastCommit, wikiLinks, wordSet, jaccard, similarPairs, SIMILAR };
+module.exports = { scan, report, parseArgs, main, projectSlug, memoryDir, indexEntries, citations, lastCommit, wikiLinks, words, wordSet, jaccard, similarPairs, SIMILAR, paragraphs, ruleFiles, pairKey, rulePairs, scanRules, rulesReport, judgeRule, RULE_CAP, RULE_SIMILAR };

@@ -530,6 +530,102 @@ function rejectRun(root, { target, kind, why }, at) {
     return { added: true, file: writeAudit(root, data) };
 }
 
+// TODO audit-15 (claude-cookbook-borrow.md:110): what the last run found, so
+// this run's report opens with what is still there, what went and what is
+// new. A finding's id is its target with line numbers taken out, so a page
+// whose claim moved two lines is the same finding; a second finding on the
+// same bare target is told apart by `#2`. A reviewer's brief carries the
+// last ids, and its reply says `seen <id> fixed` or `seen <id> still`: an id
+// the run did not find again and no reply named is `doubt`, never resolved.
+const FOUND_LINE = /^(.+?)\s+—\s+(.+)$/;
+const SEEN_LINE = /^seen\s+([0-9a-f]{8})\s+(fixed|still)\b/;
+const bareTarget = (target) => String(target).trim().replace(/:\d+(?:-\d+)?/g, '');
+
+function findingId(target) {
+    return require('node:crypto').createHash('sha1').update(bareTarget(target)).digest('hex').slice(0, 8);
+}
+
+function parseFound(text) {
+    const found = [];
+    const seen = {};
+    const count = new Map();
+    for (const raw of String(text).split(/\r?\n/)) {
+        const line = raw.trim().replace(/^-\s+/, '');
+        if (!line) continue;
+        const s = SEEN_LINE.exec(line);
+        if (s) {
+            seen[s[1]] = s[2];
+            continue;
+        }
+        const f = FOUND_LINE.exec(line);
+        if (!f) continue;
+        const target = f[1].trim();
+        const n = (count.get(bareTarget(target)) || 0) + 1;
+        count.set(bareTarget(target), n);
+        found.push({ id: findingId(n === 1 ? target : target + '#' + n), target, what: f[2].trim() });
+    }
+    return { found, seen };
+}
+
+function diffFindings(prior, found, seen) {
+    const open = (Array.isArray(prior) ? prior : []).filter((p) => p && p.id && p.state !== 'resolved');
+    const before = new Set(open.map((p) => p.id));
+    const now = new Set(found.map((f) => f.id));
+    const known = found.filter((f) => before.has(f.id));
+    const fresh = found.filter((f) => !before.has(f.id));
+    const resolved = [];
+    const doubt = [];
+    for (const p of open) {
+        if (now.has(p.id)) continue;
+        if (seen[p.id] === 'fixed') resolved.push(p);
+        else if (seen[p.id] === 'still') known.push(p);
+        else doubt.push(p);
+    }
+    return { known, resolved, fresh, doubt };
+}
+
+// The resolved are kept one run, so the next report can say they went; the
+// run after drops them.
+function recordFindings(root, text, at) {
+    const data = readAudit(root);
+    const prior = Array.isArray(data.findings) ? data.findings : [];
+    const { found, seen } = parseFound(text);
+    const d = diffFindings(prior, found, seen);
+    const date = new Date(at).toISOString().slice(0, 10);
+    const firstOf = new Map(prior.filter((p) => p && p.id).map((p) => [p.id, p.first]));
+    const keep = (f, state) => ({ id: f.id, target: f.target, what: f.what, state, first: firstOf.get(f.id) || date });
+    const since = typeof data.findingsAt === 'string' ? data.findingsAt : null;
+    data.findings = [
+        ...d.known.map((f) => keep(f, 'open')),
+        ...d.fresh.map((f) => keep(f, 'open')),
+        ...d.doubt.map((f) => keep(f, 'doubt')),
+        ...d.resolved.map((f) => keep(f, 'resolved')),
+    ];
+    data.findingsAt = date;
+    writeAudit(root, data);
+    return Object.assign(d, { since });
+}
+
+function findingsReport(d) {
+    const row = (f, tag) => '  ' + f.id + ' ' + f.target + ' — ' + f.what + (tag ? ' (' + tag + ')' : '');
+    return [
+        'findings against ' + (d.since ? 'the run of ' + d.since : 'no earlier run') + ':',
+        'known: ' + (d.known.length + d.doubt.length),
+        ...d.known.map((f) => row(f)),
+        ...d.doubt.map((f) => row(f, 'doubt — no reply named it')),
+        'resolved: ' + d.resolved.length,
+        ...d.resolved.map((f) => row(f)),
+        'new: ' + d.fresh.length,
+        ...d.fresh.map((f) => row(f)),
+    ].join('\n');
+}
+
+function lastFindings(root) {
+    const all = readAudit(root).findings;
+    const open = (Array.isArray(all) ? all : []).filter((f) => f && f.id && f.state !== 'resolved');
+    return open.length ? open.map((f) => f.id + ' ' + f.target + ' — ' + f.what).join('\n') : 'no findings recorded';
+}
+
 // --- the sweep --------------------------------------------------------------
 
 function sweep(root, since, now, settled = LANDED_QUIET) {
@@ -1098,7 +1194,7 @@ function parseArgs(argv) {
     // takes a value it is that value, however odd a window it makes, and
     // dropping it there would hand `--root --since` the working directory in
     // place of the directory that was asked for.
-    const TAKES_VALUE = new Set(['--root', '--since', '--batch', '--reject', '--kind', '--why']);
+    const TAKES_VALUE = new Set(['--root', '--since', '--batch', '--reject', '--kind', '--why', '--found']);
     const args = [];
     for (let i = 0; i < argv.length; i++) {
         const next = parseInt(argv[i + 1], 10);
@@ -1115,6 +1211,7 @@ function parseArgs(argv) {
             root: { type: 'string' }, since: { type: 'string' }, quiet: { type: 'boolean' },
             batches: { type: 'boolean' }, batch: { type: 'string' }, record: { type: 'boolean' },
             reject: { type: 'string' }, kind: { type: 'string' }, why: { type: 'string' },
+            found: { type: 'string' }, findings: { type: 'boolean' },
         },
     });
     const n = parseInt(values.since, 10);
@@ -1135,11 +1232,14 @@ function parseArgs(argv) {
         reject: values.reject === undefined ? null : (typeof values.reject === 'string' ? values.reject : ''),
         kind: typeof values.kind === 'string' ? values.kind : '',
         why: typeof values.why === 'string' ? values.why : '',
+        // `--found` given with no value comes back `true`; '' is refused in main().
+        found: values.found === undefined ? null : (typeof values.found === 'string' ? values.found : ''),
+        findings: Boolean(values.findings),
     };
 }
 
 function main(argv, now) {
-    const { root, since, settled, quiet, batches: listing, batch, record, reject, kind, why } = parseArgs(argv);
+    const { root, since, settled, quiet, batches: listing, batch, record, reject, kind, why, found, findings } = parseArgs(argv);
     const at = typeof now === 'number' ? now : Date.now();
     // Not a run: it writes one rejected proposal and stops, so no sweep and no --record.
     if (reject !== null) {
@@ -1148,6 +1248,19 @@ function main(argv, now) {
         }
         const done = rejectRun(root, { target: reject, kind, why }, at);
         return { text: (done.added ? 'rejected: ' : 'already rejected: ') + kind + ' ' + reject.trim(), code: 0 };
+    }
+    // Not a run either: --findings prints the last run's open ids for the
+    // briefs, --found records this run's at its end and prints the lists.
+    if (findings) return { text: lastFindings(root), code: 0 };
+    if (found !== null) {
+        let text;
+        try {
+            text = found === '-' ? fs.readFileSync(0, 'utf8') : (found ? fs.readFileSync(path.resolve(found), 'utf8') : null);
+        } catch {
+            text = null;
+        }
+        if (text === null) return { text: 'docs-audit: --found <file|-> — one `<target> — <what>` per line, then the `seen <id> fixed|still` replies', code: 2 };
+        return { text: findingsReport(recordFindings(root, text, at)), code: 0 };
     }
     if (listing || batch !== null) {
         const list = batches(root);
@@ -1169,4 +1282,4 @@ if (require.main === module) {
     process.exit(code);
 }
 
-module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, readAudit, rejectRun, BATCH_PAGES, staleFlows };
+module.exports = { sweep, report, main, parseArgs, defects, pointsAt, DEFAULT_SINCE, batches, recordRun, readAudit, writeAudit, rejectRun, BATCH_PAGES, staleFlows, findingId, parseFound, diffFindings, recordFindings, findingsReport, lastFindings };
