@@ -398,3 +398,13 @@ test('a pair judged deliberate is not listed again until one side changes', () =
   seedRules(root, { 'skills/two/SKILL.md': '# Two\n\n' + TABLE + ' and one more cell\n' });
   assert.equal(scanRules(root).pairs.length, 1);
 });
+
+test('an invalid --threshold is refused with exit 2 naming the flag', () => {
+  const root = tmpProject();
+  for (const bad of ['abc', '0', '2', '0.4x']) {
+    const out = main(['--root', root, '--rules', '--threshold', bad]);
+    assert.equal(out.code, 2, bad);
+    assert.match(out.text, /--threshold/, bad);
+  }
+  assert.equal(main(['--root', root, '--rules', '--threshold', '0.5']).code, 0);
+});

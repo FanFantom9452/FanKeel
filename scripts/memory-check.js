@@ -420,7 +420,9 @@ function parseArgs(argv) {
         configDir: typeof values['config-dir'] === 'string' && values['config-dir'] ? path.resolve(values['config-dir']) : liveConfigDir(),
         quiet: Boolean(values.quiet),
         rules: Boolean(values.rules),
-        threshold: Number(values.threshold) > 0 && Number(values.threshold) <= 1 ? Number(values.threshold) : RULE_SIMILAR,
+        // An unusable --threshold comes back NaN; main() refuses it instead of scanning at another one.
+        threshold: values.threshold === undefined ? RULE_SIMILAR
+            : (/^\d*\.?\d+$/.test(String(values.threshold).trim()) && Number(values.threshold) > 0 && Number(values.threshold) <= 1 ? Number(values.threshold) : NaN),
         // `--judged` given with no value comes back `true`; '' is refused in main().
         judged: values.judged === undefined ? null : (typeof values.judged === 'string' ? values.judged.trim() : ''),
         why: typeof values.why === 'string' ? values.why : '',
@@ -429,6 +431,7 @@ function parseArgs(argv) {
 
 function main(argv, now) {
     const { root, configDir, quiet, rules, threshold, judged, why } = parseArgs(argv);
+    if (Number.isNaN(threshold)) return { text: 'memory-check: --threshold <number above 0, up to 1>', code: 2 };
     if (judged !== null) {
         if (!judged) return { text: 'memory-check: --judged <key> --why <text>', code: 2 };
         const done = judgeRule(root, judged, why, typeof now === 'number' ? now : Date.now(), threshold);

@@ -80,6 +80,13 @@ test('audit.json keeps findings beside last and rejected, and --findings lists t
   assert.deepEqual(out, { text: data.findings[0].id + ' docs/a.md:1 — one', code: 0 });
 });
 
+test('--found on an unreadable file prints the real error, not the usage line', () => {
+  const root = tmp('fankeel-audit-findings-');
+  const out = audit.main(['--root', root, '--found', path.join(root, 'missing.txt')], DAY1);
+  assert.equal(out.code, 2);
+  assert.match(out.text, /ENOENT/);
+});
+
 test('--found reads a file and prints the three lists; an empty --found is refused', () => {
   const root = tmp('fankeel-audit-findings-');
   assert.equal(audit.main(['--root', root, '--findings'], DAY1).text, 'no findings recorded');

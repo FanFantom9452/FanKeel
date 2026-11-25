@@ -1253,11 +1253,11 @@ function main(argv, now) {
     // briefs, --found records this run's at its end and prints the lists.
     if (findings) return { text: lastFindings(root), code: 0 };
     if (found !== null) {
-        let text;
+        let text = null;
         try {
             text = found === '-' ? fs.readFileSync(0, 'utf8') : (found ? fs.readFileSync(path.resolve(found), 'utf8') : null);
-        } catch {
-            text = null;
+        } catch (e) {
+            return { text: 'docs-audit: --found ' + found + ': ' + e.message, code: 2 };
         }
         if (text === null) return { text: 'docs-audit: --found <file|-> — one `<target> — <what>` per line, then the `seen <id> fixed|still` replies', code: 2 };
         return { text: findingsReport(recordFindings(root, text, at)), code: 0 };
