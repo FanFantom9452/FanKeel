@@ -1072,13 +1072,16 @@ is corrected by the next one, not by rewriting this.
 | 語意向量去重／找矛盾，對 fankeel 的工作流有沒有幫助？ | [90-agent/judgements/2026-11-25-semantic-dedup-rules.md](90-agent/judgements/2026-11-25-semantic-dedup-rules.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 113 — cablate/model-relay: can we use it, and what are the risks? | [90-agent/judgements/2026-11-25-model-relay-adopt-risk.md](90-agent/judgements/2026-11-25-model-relay-adopt-risk.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 111 — Claude Cookbook: which articles should fankeel take into its workflow? | [90-agent/judgements/2026-11-25-claude-cookbook-borrow.md](90-agent/judgements/2026-11-25-claude-cookbook-borrow.md) — *judged 2026-11-25, fable 5.2* |
+| Question | [90-agent/judgements/2026-11-25-astryx-mwg-dts-architecture-diagrams.md](90-agent/judgements/2026-11-25-astryx-mwg-dts-architecture-diagrams.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 114 — re-judge: an opt-in, default-off way to run a few tasks on non-Claude or other-account models | [90-agent/judgements/2026-11-25-other-model-experiment.md](90-agent/judgements/2026-11-25-other-model-experiment.md) — *judged 2026-11-25, fable 5.2* |
 | 115 — Lauren Tan 演講的四句口號，對照 fankeel 現在：哪幾句還沒做、該不該做 | [90-agent/judgements/2026-11-25-slop-four-slogans.md](90-agent/judgements/2026-11-25-slop-four-slogans.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 115 — re-judge: "other account" means other vendors' subscription CLIs (Gemini / Antigravity / Codex), not API … | [90-agent/judgements/2026-11-25-other-cli-subscription.md](90-agent/judgements/2026-11-25-other-cli-subscription.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 116 — re-judge: how many Antigravity/Gemini account-suspension cases are there, how easily is scripted use caug… | [90-agent/judgements/2026-11-25-agy-ban-evidence.md](90-agent/judgements/2026-11-25-agy-ban-evidence.md) — *judged 2026-11-25, fable 5.2* |
 | 判官 brief：任務收工的任務卡有沒有每次產生？design skill 下一步怎麼變好？ | [90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md](90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md) — *judged 2026-11-25, fable 5.2* |
+| 流程表的入口畫面怎麼接到 render.json 的頁面，以及 Pane 怎麼顯示 survey 讀了什麼、結論、下一站 | [90-agent/judgements/2026-11-25-flow-entry-route-pane-survey.md](90-agent/judgements/2026-11-25-flow-entry-route-pane-survey.md) — *judged 2026-11-25, fable 5.2* |
 | MCP 2.0 四項功能我們有沒有，以及 flashwright 值不值得拿 | [90-agent/judgements/2026-11-25-mcp2-flashwright.md](90-agent/judgements/2026-11-25-mcp2-flashwright.md) — *judged 2026-11-25, fable 5.2* |
 | Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼 | [90-agent/judgements/2026-11-25-orca-parallel-agents.md](90-agent/judgements/2026-11-25-orca-parallel-agents.md) — *judged 2026-11-25, fable 5.2* |
+| fankeel 的架構圖要怎麼參考 diagram-design 的畫法 | [90-agent/judgements/2026-11-25-diagram-design-reference.md](90-agent/judgements/2026-11-25-diagram-design-reference.md) — *judged 2026-11-25, fable 5.2* |
 
 ## The five scanners
 
