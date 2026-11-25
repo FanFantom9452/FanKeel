@@ -55,19 +55,27 @@ function serve(handler) {
 const hang = () => {};
 const shut = (server) => { server.closeAllConnections(); server.close(); };
 
-// Never execFileSync here: the stub answers from this same event loop.
-function run(args) {
+// Never execFileSync here: the stub answers from this same event loop. The
+// ledger goes to a config dir of the test's own, never the developer's.
+function run(args, cfg) {
+    const configDir = cfg || tmp('fankeel-seclocal-cfg-');
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [SCRIPT, ...args]);
+        const child = spawn(process.execPath, [SCRIPT, ...args], { env: Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: configDir }) });
         let stdout = '';
         let stderr = '';
         child.stdout.setEncoding('utf8');
         child.stderr.setEncoding('utf8');
         child.stdout.on('data', (c) => { stdout += c; });
         child.stderr.on('data', (c) => { stderr += c; });
-        child.on('close', (code) => resolve({ code, stdout, stderr }));
+        child.on('close', (code) => resolve({ code, stdout, stderr, configDir }));
     });
 }
+
+const ledger = (cfg) => {
+    const file = foreign.ledgerFile(cfg);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+};
+const BANNER = /^# 外部模型的候選 — model qwen3:14b · vendor self-hosted · via http · host 127\.0\.0\.1:\d+$/;
 
 const NOISE = [
     'Sure — here is what I found.',
@@ -90,8 +98,16 @@ test('only the reply lines in the lens format reach --out, and the model is show
         const out = path.join(tmp('fankeel-seclocal-out-'), 'candidates.txt');
         const r = await run(['--range', 'HEAD~1..HEAD', '--model', 'qwen3:14b', '--out', out, '--url', url, '--root', dir]);
         assert.equal(r.code, 0, r.stderr);
-        assert.equal(fs.readFileSync(out, 'utf8'), KEPT.join('\n') + '\n');
+        const [first, ...rest] = fs.readFileSync(out, 'utf8').split('\n');
+        assert.match(first, BANNER);
+        assert.equal(rest.join('\n'), KEPT.join('\n') + '\n');
+        assert.match(r.stdout.split('\n')[0], BANNER);
         assert.match(r.stdout, /2 candidate lines/);
+        const rows = ledger(r.configDir);
+        assert.equal(rows.length, 1);
+        assert.deepEqual([rows[0].task, rows[0].via, rows[0].vendor, rows[0].model, rows[0].result], ['security', 'http', 'self-hosted', 'qwen3:14b', 'ok']);
+        assert.equal(typeof rows[0].ms, 'number');
+        assert.deepEqual(Object.keys(rows[0]).filter((k) => /cost|price|usd|token/i.test(k)), [], 'calls are counted, not priced');
         assert.equal(seen.length, 1);
         assert.equal(seen[0].method, 'POST');
         assert.equal(seen[0].url, '/api/generate');
@@ -203,4 +219,72 @@ test('parseArgs: --timeout is a whole number of milliseconds, default foreign.DE
     assert.equal(parseArgs(base, {}).timeout, foreign.DEFAULT_TIMEOUT_MS);
     assert.equal(parseArgs(base.concat(['--timeout', '1500']), {}).timeout, 1500);
     for (const bad of ['0', '-5', 'abc', '1.5']) assert.ok(parseArgs(base.concat(['--timeout', bad]), {}).error, bad);
+});
+
+test('foreign.where: loopback is local, private ranges and bare names are lan, the rest a third party', () => {
+    for (const u of ['http://127.0.0.1:11434', 'http://localhost:1', 'http://[::1]:1']) assert.equal(foreign.where(u), 'local', u);
+    for (const u of ['http://192.168.1.20:11434', 'http://10.0.0.5:1', 'http://172.20.0.1:1', 'http://100.101.1.2:1', 'http://gpu-box:11434', 'http://box.local:1', 'http://pc.tail1234.ts.net:1']) assert.equal(foreign.where(u), 'lan', u);
+    for (const u of ['https://api.example.com', 'http://8.8.8.8:80', 'http://172.40.0.1:1']) assert.equal(foreign.where(u), 'third-party', u);
+    assert.equal(foreign.where('not a url'), null);
+    assert.match(foreign.confirmText('http://192.168.1.20:11434'), /plain http.*your own/);
+    assert.match(foreign.confirmText('https://api.example.com'), /third party/);
+});
+
+test('foreign.send: a prompt carrying a key shape or a listed word sends nothing', async () => {
+    const { server, seen, url } = await stub('a.js:1: inject: x');
+    const root = tmp('fankeel-foreign-root-');
+    const cfg = tmp('fankeel-foreign-cfg-');
+    try {
+        const key = 'sk-' + 'ant-' + 'x'.repeat(24);
+        const base = { task: 'security', base: url, apiPath: '/api/generate', model: 'm', extract: (j) => j.response, root, configDir: cfg };
+        const r = await foreign.send(Object.assign({}, base, { prompt: 'diff ' + key, body: { prompt: 'diff ' + key } }));
+        assert.equal(r.ok, false);
+        assert.equal(r.kind, 'masked');
+        fs.mkdirSync(path.join(root, '.fankeel'), { recursive: true });
+        fs.writeFileSync(path.join(root, '.fankeel', 'sensitive.txt'), 'ProjectNova\n');
+        const w = await foreign.send(Object.assign({}, base, { prompt: 'about projectnova', body: { prompt: 'about projectnova' } }));
+        assert.equal(w.kind, 'masked');
+        assert.equal(seen.length, 0, 'nothing reached the server');
+        assert.deepEqual(ledger(cfg).map((x) => x.result), ['masked', 'masked']);
+    } finally {
+        server.close();
+    }
+});
+
+test('foreign.send: a host that is not this machine is refused without confirm, and asked with it', async () => {
+    const cfg = tmp('fankeel-foreign-cfg-');
+    const r = await foreign.send({ task: 'security', base: 'http://192.168.77.77:9', apiPath: '/api/generate', model: 'm', prompt: 'p', body: {}, extract: (j) => j.response, root: tmp('fankeel-foreign-root-'), configDir: cfg });
+    assert.equal(r.ok, false);
+    assert.equal(r.kind, 'refused');
+    assert.match(r.message, /--confirm/);
+    assert.deepEqual(ledger(cfg).map((x) => x.result), ['refused']);
+});
+
+test('security-local: a diff carrying a key shape exits non-zero, sends nothing and writes nothing @slow', async () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'a.js'), 'const k = "' + 'sk-' + 'ant-' + 'y'.repeat(24) + '";\n');
+    git(dir, 'commit', '-qam', 'key');
+    const { server, seen, url } = await stub('');
+    try {
+        const out = path.join(tmp('fankeel-seclocal-out-'), 'candidates.txt');
+        const r = await run(['--range', 'HEAD~1..HEAD', '--model', 'qwen3:14b', '--out', out, '--url', url, '--root', dir]);
+        assert.notEqual(r.code, 0);
+        assert.match(r.stderr, /nothing sent/);
+        assert.equal(seen.length, 0);
+        assert.equal(fs.existsSync(out), false);
+    } finally {
+        server.close();
+    }
+});
+
+test('security-local: a lan url without --confirm is refused before any connection @slow', async () => {
+    const dir = repo();
+    const out = path.join(tmp('fankeel-seclocal-out-'), 'candidates.txt');
+    const r = await run(['--range', 'HEAD~1..HEAD', '--model', 'qwen3:14b', '--out', out, '--url', 'http://192.168.77.77:9', '--root', dir, '--timeout', '200']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /--confirm/);
+    assert.doesNotMatch(r.stderr, /no answer within/);
+    assert.equal(fs.existsSync(out), false);
+    assert.equal(parseArgs(['--range', 'a..b', '--model', 'm', '--out', 'o', '--confirm'], {}).confirm, true);
+    assert.equal(parseArgs(['--range', 'a..b', '--model', 'm', '--out', 'o'], {}).confirm, false);
 });
