@@ -152,12 +152,13 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     };
     const html = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>Pane TODO 分頁</title>' +
         '<style>body{margin:0;padding:16px;background:#1f1e1d;color:#e4e4e4;font:12px ui-monospace,Consolas,monospace;display:flex;gap:24px;flex-wrap:wrap}' +
-        '.pane{width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}figure{margin:0}figcaption{color:#8a8a8a;margin-bottom:8px}div>svg{display:block}</style></head>' +
+        '.pane{width:100%;max-width:328px}pre{margin:0;white-space:pre;color:#8a8a8a}figure{margin:0}figcaption{color:#8a8a8a;margin-bottom:8px}div>svg{display:block;max-width:100%;height:auto}</style></head>' +
         '<body><main data-block="pane-todo">' +
+        frame('pane-todo-loading', { survey: null }) +
         frame('pane-todo-list', {}) +
+        frame('pane-todo-reads', { folded: { survey: true } }) +
         frame('pane-todo-detail', { todoOpen: { id: 'todo-12', entry: sv.parseTodoEntry('todo-12', T12) }, todoCur: 'todo-12' }) +
         frame('pane-todo-groups', { survey: p.surveyNext(sv.parseSurvey(THREE), entry.route) }) +
-        frame('pane-todo-loading', { survey: null }) +
         '</main></body></html>';
     const root = path.join(__dirname, '..');
     const conf = JSON.parse(fs.readFileSync(path.join(root, '.fankeel', 'render.json'), 'utf8'));
@@ -170,6 +171,10 @@ test('writes the pane-todo page render.json names: the list, a TODO opened from 
     fs.writeFileSync(file, html);
     assert.match(fs.readFileSync(file, 'utf8'), /survey 挑的這輪任務/);
     assert.match(html, /survey 讀取中…/);
+    assert.ok(html.indexOf('data-block="pane-todo-loading"') < html.indexOf('data-block="pane-todo-detail"'), 'the loading frame is above the tall frames');
+    const reads = html.slice(html.indexOf('data-block="pane-todo-reads"'));
+    assert.ok(reads.includes('lib/todo.js — STATES 與 done 的寫法') && reads.includes('scripts/todo-check.js — 哪條檢查擋'), 'the reads fold is open, its rows listed with their reasons');
+    assert.ok(html.includes('.pane{width:100%;max-width:328px}') && html.includes('max-width:100%;height:auto'), 'the pane and its drawings yield to a narrow viewport');
     for (const chip of ['要你決定 2', '等 1', '保留 1']) assert.ok(html.includes(chip), chip + ' on the page');
     assert.match(html, /‹ 回到 TODO 清單/);
 });
@@ -286,6 +291,20 @@ test('todoFileOf: a TODO file that stays unreadable is logged once across ticks,
     await r.open('todo-12');
     for (let i = 0; i < 4; i++) await r.ticks[0]();
     assert.equal(r.logs.filter((l) => l.includes('TODO file todo-12 unreadable')).length, 1, r.logs.join('\n'));
+});
+
+test('todoFileOf: a read failure that comes back after the file was absent is logged again', async () => {
+    let broken = true;
+    const r = await rig(withSurvey, { throwOn: (p) => broken && p.endsWith('/todo-12.md') });
+    const file = ROOT + '/docs/todo/todo-12.md';
+    await r.open('todo-12');
+    await r.ticks[0]();
+    const kept = r.store[file];
+    delete r.store[file];
+    await r.ticks[0]();
+    r.store[file] = kept;
+    await r.ticks[0]();
+    assert.equal(r.logs.filter((l) => l.includes('TODO file todo-12 unreadable')).length, 2, r.logs.join('\n'));
 });
 
 test('todoFileOf: an unreadable docs.json is logged once, naming the TODO that could not be read', async () => {

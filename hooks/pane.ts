@@ -859,19 +859,25 @@ async function todoFileOf($: EngineInterface, dir: string, id: string, cache: Ca
   try {
     const docs = `${dir}/.fankeel/docs.json`
     const conf = await readJson($, docs)
-    // A docs.json that is there and does not read, or an id that cannot be a file name, is said once; no bucket is quiet.
-    if (!conf && (await $.fs.exists(docs))) logOnce($, logged, 'todoFile', `fankeel pane: ${docs} unreadable, TODO file ${id} not read`)
+    // A docs.json that is there and does not read is said once; no bucket is quiet. Any other way out without a read
+    // resets the once-latch, so a failure that comes back after it is said again.
+    if (!conf && (await $.fs.exists(docs))) {
+      logOnce($, logged, 'todoFile', `fankeel pane: ${docs} unreadable, TODO file ${id} not read`)
+      return { id, file: null }
+    }
     const buckets = conf && Array.isArray(conf.buckets) ? (conf.buckets as unknown[]) : []
     const bucket = buckets.find((b): b is Record<string, unknown> => !!b && typeof b === 'object' && (b as Record<string, unknown>).role === 'todo')
-    if (!bucket || typeof bucket.path !== 'string') return { id, file: null }
-    if (!/^[\w.-]+$/.test(id)) {
-      logOnce($, logged, 'todoFile', `fankeel pane: TODO id ${JSON.stringify(id)} is not a file name, not read`)
+    if (!bucket || typeof bucket.path !== 'string') {
+      logged.todoFile = ''
       return { id, file: null }
     }
     const folder = `${dir}/${bucket.path}`
     const name = `${id}.md`
     const f = (await $.fs.exists(folder)) ? (await $.fs.list(folder)).find((x) => x.name === name) : undefined
-    if (!f) return { id, file: null }
+    if (!f) {
+      logged.todoFile = ''
+      return { id, file: null }
+    }
     const path = `${folder}/${name}`
     // Its own key: todosOf drops every `${folder}/` key its listing no longer has.
     const key = `todo-file:${path}`
