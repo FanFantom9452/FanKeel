@@ -12,6 +12,8 @@ pre{background:var(--card,#fff);border:1px solid var(--line,#d8d6cf);border-radi
 table{border-collapse:collapse;width:100%;margin:1em 0;background:var(--card,#fff)}th,td{border:1px solid var(--line,#d8d6cf);padding:6px 10px;text-align:left;vertical-align:top}
 .plain{background:var(--card,#fff);border:1px solid var(--line,#d8d6cf);border-radius:var(--r,10px);padding:4px 20px;margin-bottom:24px}
 .plain h2{margin-top:12px;border:0}
+details.record{margin-top:32px;border-top:1px solid var(--rule,#d8d6cf)}details.record>summary{min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}
+pre.fm{margin:12px 0}
 figure.board{margin:1em 0;overflow:auto}figure.board svg{max-width:100%;height:auto}
 main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-radius:var(--r,10px)}
 .vt{position:absolute;opacity:0;width:1px;height:1px;margin:0}
@@ -96,7 +98,7 @@ main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-
 </svg>
 </figure>
 </section>
-<aside class="plain"><h2>白話</h2><p>不用裝 Orca；該做的是讓 fankeel「一個對話一次收好幾個研究題目」，Orca 只學它「需要你時主動叫你」這一招。<br>打個比方：Orca 是給每位記者各配一間獨立辦公室，免得大家改同一份稿子打架。但你的研究是各寫各的報告，本來就不打架；卡住的是「一次只能交代一位記者」，還有最後大家都要去寫同一張總表。<br>報社的做法是設一張調度台：一個人拿著題目清單同時派出去，稿子回來由他一個人登上總表。fankeel 現在規定一次只能問一題，你才得開好多對話；這是自己改得掉的。<br>明天起先這樣做：同一主題的多個來源合成一題，在一個對話貼完；不相干的題目仍各開對話，但只看監控站的「等你決定」；研究對話都先不存進版本，最後由一個對話一次收。</p></aside>
+<aside class="plain"><h2>結論</h2><p>不用裝 Orca；該做的是讓 fankeel「一個對話一次收好幾個研究題目」，Orca 只學它「需要你時主動叫你」這一招。<br>打個比方：Orca 是給每位記者各配一間獨立辦公室，免得大家改同一份稿子打架。但你的研究是各寫各的報告，本來就不打架；卡住的是「一次只能交代一位記者」，還有最後大家都要去寫同一張總表。<br>報社的做法是設一張調度台：一個人拿著題目清單同時派出去，稿子回來由他一個人登上總表。fankeel 現在規定一次只能問一題，你才得開好多對話；這是自己改得掉的。<br>明天起先這樣做：同一主題的多個來源合成一題，在一個對話貼完；不相干的題目仍各開對話，但只看監控站的「等你決定」；研究對話都先不存進版本，最後由一個對話一次收。</p></aside>
 <section class="ask long" data-block="ask-human">
 <h2>各題的比較</h2>
 <details data-block="ask-q1"><summary><span class="sq">1. 要不要先把 Orca（一個桌面程式，每件工作各開一份程式碼副本和一個 AI 視窗）裝起來試用一週，再決定要不要用它？</span><span class="st">你的回答：不裝，直接在 fankeel 裡做「一個對話收多題」 · 照 <code>pick:</code></span></summary>
@@ -106,7 +108,15 @@ main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-
 <p class="why">無路徑可答：這是你離開座位時的習慣和能忍受的等待，而且 11 月 12 日是你親自決定先觀察的，只有你能改這個決定。</p>
 <table><thead><tr><th>選項</th><th>判決變成</th><th>優</th><th>劣</th></tr></thead><tbody><tr class="picked offrow"><td class="opt" data-label="選項">需要<span class="tag you">你的回答</span></td><td data-label="判決變成">→ 結論不變，另外把已經記著的那條待辦「AI 停下來等你回答時，手機收不到通知」從「先觀察」改成「排進來做」</td><td data-label="優">做好之後，你放著好幾條研究在跑、人離開，手機會主動通知你，不用記得去打開頁面。</td><td data-label="劣">11 月 12 日你已決定這條先觀察，因為當時找不到不必交給別家公司伺服器轉送的通知做法；改成要做就得先解這個問題，會排擠「一個對話收多題」的時間。</td></tr><tr><td class="opt" data-label="選項">不需要，照現在自己用手機瀏覽器打開監控頁看<span class="tag">判官假設</span></td><td data-label="判決變成">照 <code>pick:</code></td><td data-label="優">不用多做東西；手機監控頁的「等你」那一格已經會列出每個在等你的題目，點一下就能回答。</td><td data-label="劣">你沒打開那一頁就不會知道有題目卡著，那條研究會一直停在那裡等你。</td></tr></tbody></table></details>
 </section>
-<div class="long" data-block="record">
+<details class="record" data-block="record"><summary>完整紀錄：題目、判官的七欄與 Summary</summary>
+<pre class="fm"><code>judged: 2026-11-25T08:29:08.187Z
+model: fable 5.2
+agent: fankeel-judge
+task: &quot;&quot;
+session: a1437f48-fd1c-4aae-a159-21105c7a3fd3
+stage: ask
+human: yes
+sources: stablyai/orca@87046d329f0f1715da0ce5a354c0b441fa858d8b, aiposthub.com/stablyai-orca-parallel-coding-agents/@2026-11-19</code></pre>
 <h1>Orca（平行 coding agent 桌面 app）對使用者「一次開好幾個對話研究很多東西」值不值得用、fankeel 該借什麼</h1>
 <h2>Question</h2>
 <p>sources: stablyai/orca@87046d329f0f1715da0ce5a354c0b441fa858d8b, https://www.aiposthub.com/stablyai-orca-parallel-coding-agents/@2026-11-19</p>
@@ -173,5 +183,5 @@ main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-
 <p>answered: 2026-11-25T08:39:20.538Z</p>
 <table><thead><tr><th>題目</th><th>判官假設</th><th>回答</th><th>分支</th></tr></thead><tbody><tr><td>要不要先把 Orca（一個桌面程式，每件工作各開一份程式碼副本和一個 AI 視窗）裝起來試用一週，再決定要不要用它？</td><td>不裝，直接在 fankeel 裡做「一個對話收多題」</td><td>不裝，直接在 fankeel 裡做「一個對話收多題」</td><td>照 pick:</td></tr><tr><td>你人不在電腦前、手機鎖著的時候，需不需要手機自己響一下，告訴你「有題目在等你回答」？</td><td>不需要，照現在自己用手機瀏覽器打開監控頁看</td><td>需要</td><td>結論不變，另外把已經記著的那條待辦「AI 停下來等你回答時，手機收不到通知」從「先觀察」改成「排進來做」</td></tr></tbody></table>
 <p>decision: 照 需要 → 結論不變，另外把已經記著的那條待辦「AI 停下來等你回答時，手機收不到通知」從「先觀察」改成「排進來做」</p>
-</div>
+</details>
 </main></body></html>

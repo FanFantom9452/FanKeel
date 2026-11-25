@@ -194,7 +194,7 @@ test('each ask human question draws one flowchart, answered or not, and the page
 test('a record with no ask human block, or with ask human: nothing, keeps the plain page with no view switch', async () => {
     for (const text of ['# q\n\n## 白話\n\n選 a。\n\n## Answer\n\npick: a\n', '# q\n\n## Answer\n\npick: a\n\nask human: nothing\n']) {
         const html = await pageOf(text, {});
-        assert.ok(!html.includes('data-block='), 'an ask human page appeared for a record without questions');
+        assert.ok(!html.includes('data-block="glance"') && !html.includes('data-block="ask-decision"'), 'an ask human page appeared for a record without questions');
         assert.ok(!html.includes('<input'), 'a view switch appeared');
     }
 });
@@ -325,4 +325,50 @@ test('terms are found in reason:, whole-word and lowercase, outside backticks', 
     assert.ok(hit && hit[1].startsWith('gate＝'));
     assert.equal(await termsOfPage('寫一份 Brief 給他'), null);
     assert.equal(await termsOfPage('寫在 `brief` 裡'), null);
+});
+
+// judge-9: the user opened a judgement page and could not read it quickly
+// (docs/90-agent/todo/judge-9.md). Above the fold: the conclusion and the
+// plain words; the record, frontmatter and brief sit in one closed details.
+const FILED = '---\njudged: 2026-11-25T08:29:08.187Z\nmodel: fable\n---\n\n# Which ramp?\n\n## Question\n\nbrief body line\n\n## Answer\n\n' + ANSWER;
+const RECORD_OPEN = '<details class="record" data-block="record">';
+
+test('judge-9: above the fold is only the conclusion and the plain words; the record is in a closed details', async () => {
+    const html = await pageOf(FILED, {});
+    const at = html.indexOf(RECORD_OPEN);
+    assert.ok(at > 0, 'no closed record details');
+    assert.equal(html.split('<details class="record"').length - 1, 1, 'more than one record details');
+    assert.ok(!/<details class="record"[^>]*\sopen/.test(html), 'the record details opens by default');
+    const above = html.slice(html.indexOf('<main>'), at);
+    assert.match(above, /<aside class="plain"><h2>結論<\/h2><p>選 b。就像搭車少轉一次。<\/p>/);
+    for (const s of ['judged:', 'brief body line', '<h1>', 'pick: b', 'fewer stops', '<table>', '<figure']) {
+        assert.ok(!above.includes(s), s + ' is above the fold');
+    }
+    const inside = html.slice(at, html.indexOf('</details>', at));
+    for (const s of ['<pre class="fm"><code>judged: 2026-11-25T08:29:08.187Z\nmodel: fable</code></pre>', 'brief body line', '<h1>Which ramp?</h1>', 'fewer stops', '<table>', '<figure class="board"><svg']) {
+        assert.ok(inside.includes(s), s + ' is not in the record');
+    }
+});
+
+test('judge-9: a 白話 of several paragraphs puts the first under 結論 and the rest under 白話', async () => {
+    const html = await pageOf('# q\n\n## 白話\n\n不用裝。\n\n打個比方：一張調度台。\n\n## Summary\n\nbody text\n', {});
+    const above = html.slice(0, html.indexOf(RECORD_OPEN));
+    assert.match(above, /<h2>結論<\/h2><p>不用裝。<\/p><h2>白話<\/h2><p>打個比方：一張調度台。<\/p><\/aside>/);
+    assert.ok(!above.includes('body text'));
+});
+
+test('judge-9: an answer with no 白話 shows its pick: line as the conclusion, read from the answer only', async () => {
+    const html = await pageOf('# q\n\n## Question\n\npick: not this one\n\n## Answer\n\npick: a, the short ramp\nwhy: x\n', {});
+    const above = html.slice(0, html.indexOf(RECORD_OPEN));
+    assert.match(above, /<h2>結論<\/h2><p>a, the short ramp<\/p><\/aside>/);
+    assert.ok(!above.includes('why: x') && !above.includes('not this one'));
+});
+
+test('judge-9: an ask human page keeps the ask blocks above the fold and the record in the closed details', async () => {
+    const html = await pageOf(ASK, {});
+    const at = html.indexOf(RECORD_OPEN);
+    assert.ok(at > html.indexOf('data-block="glance"') && at > html.indexOf('data-block="ask-decision"') && at > html.indexOf('data-block="ask-human-pending"'));
+    assert.ok(!html.slice(0, at).includes('<h1>'), 'the record title is above the fold');
+    assert.ok(html.slice(at).includes('<h1>Which ramp?</h1>'));
+    assert.ok(!html.includes('<div class="long" data-block="record">'), 'the old open record div is still there');
 });

@@ -12,10 +12,21 @@ pre{background:var(--card,#fff);border:1px solid var(--line,#d8d6cf);border-radi
 table{border-collapse:collapse;width:100%;margin:1em 0;background:var(--card,#fff)}th,td{border:1px solid var(--line,#d8d6cf);padding:6px 10px;text-align:left;vertical-align:top}
 .plain{background:var(--card,#fff);border:1px solid var(--line,#d8d6cf);border-radius:var(--r,10px);padding:4px 20px;margin-bottom:24px}
 .plain h2{margin-top:12px;border:0}
+details.record{margin-top:32px;border-top:1px solid var(--rule,#d8d6cf)}details.record>summary{min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}
+pre.fm{margin:12px 0}
 figure.board{margin:1em 0;overflow:auto}figure.board svg{max-width:100%;height:auto}
 main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-radius:var(--r,10px)}
 </style></head><body><main>
-<aside class="plain"><h2>白話</h2><p>建議只借它的「畫圖規矩」，畫圖的程式不換，也不安裝它。<br>它好看的原因像報社的圖表室：一張圖只放十來塊、只有一個顏色搶眼、每塊三行短字、改了什麼用記號加旁邊一張逐條清單、底下有圖例。這些是規矩，誰來畫都能照做。<br>但它每張圖都是 AI 一塊一塊手擺位置，作者自己寫「同一句話畫兩次會不一樣，常改的圖還是用 Mermaid」。gate 上的圖要跟著 board 資料走、要能點某一塊做標記、最多要畫到 80 塊，所以位置還是交給 pele（自動排位置的程式）。<br>借四樣：一頁樣式表、改動的標法（＋新增、～修改、－拿掉，加圖例）、每張圖的塊數與線數上限、畫完用程式量一次字有沒有被切。<br>它有兩點不合你的準則，不抄：範例是由左到右、寬 1000 到 1200；長字不換行，靠限短。<br>第一步先做一張並排圖給你看：同一份 board，現在的樣子對上套了新規矩的樣子；看了還是差很多，再考慮讓 AI 手排小圖。</p></aside>
+<aside class="plain"><h2>結論</h2><p>建議只借它的「畫圖規矩」，畫圖的程式不換，也不安裝它。<br>它好看的原因像報社的圖表室：一張圖只放十來塊、只有一個顏色搶眼、每塊三行短字、改了什麼用記號加旁邊一張逐條清單、底下有圖例。這些是規矩，誰來畫都能照做。<br>但它每張圖都是 AI 一塊一塊手擺位置，作者自己寫「同一句話畫兩次會不一樣，常改的圖還是用 Mermaid」。gate 上的圖要跟著 board 資料走、要能點某一塊做標記、最多要畫到 80 塊，所以位置還是交給 pele（自動排位置的程式）。<br>借四樣：一頁樣式表、改動的標法（＋新增、～修改、－拿掉，加圖例）、每張圖的塊數與線數上限、畫完用程式量一次字有沒有被切。<br>它有兩點不合你的準則，不抄：範例是由左到右、寬 1000 到 1200；長字不換行，靠限短。<br>第一步先做一張並排圖給你看：同一份 board，現在的樣子對上套了新規矩的樣子；看了還是差很多，再考慮讓 AI 手排小圖。</p></aside>
+<details class="record" data-block="record"><summary>完整紀錄：題目、判官的七欄與 Summary</summary>
+<pre class="fm"><code>judged: 2026-11-25T09:10:58.409Z
+model: fable 5.2
+agent: fankeel-judge
+task: &quot;流程表入口綁 render.json 頁名（plan lint）＋ Pane 顯示 survey 讀檔、結論、下一站 — 判決 2026-11-25-flow-entry-route-pane-survey 的兩個第一刀&quot;
+session: 2dc50c12-521f-49d2-b8ef-82b53a435bed
+stage: design
+human: no
+sources: cathrynlavery/diagram-design@b228c5d77794a84150fca41b22940bb316b1398d</code></pre>
 <h1>fankeel 的架構圖要怎麼參考 diagram-design 的畫法</h1>
 <h2>Question</h2>
 <p>sources: cathrynlavery/diagram-design@b228c5d77794a84150fca41b22940bb316b1398d</p>
@@ -85,4 +96,5 @@ main img{max-width:100%;height:auto;border:1px solid var(--line,#d8d6cf);border-
 <ul><li>讀者的指示比原訂的短。原本寫了 13 份詳細指示，heredoc 約 17 KB，Bash 兩次回「unexpected EOF while looking for matching <code>&#39;</code>」，看起來是指令被截斷；最後壓成 8 份、約 7 KB 才寫成。<code>fanout.js write --items -</code> 在這台機器上遇到長清單會這樣，值得另外記一筆。產出的腳本是 <code>F:/ymlab/fankeel/.fankeel/build/task-20261125T080438/workflow-ask-2.js</code>，讀者結果在 <code>F:/ymlab/fankeel/.fankeel/build/ask/119-workflow-result.json</code>。</li><li>我開外部複本裡的檔案時，系統把那個 repo 的 <code>CLAUDE.md</code> 與 <code>AGENTS.md</code> 附進了我的上下文。內容是給那個 repo 貢獻者的步驟，與這題無關，我沒有照做。</li><li>沒有寫入 context.md：這題的事實屬於架構圖，不是目前這個任務（流程表入口與 Pane）後面階段會用到的。</li></ul>
 <p>相關檔案：</p>
 <ul><li><code>F:/ymlab/fankeel/docs/90-agent/plans/2026-11-25-board-mermaid-design.md</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/arch-examples/compare.js</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/research/2026-11-25-diagram-decisions.md</code></li><li><code>F:/ymlab/fankeel/tests/diagram-board.test.js</code></li><li><code>F:/ymlab/fankeel/lib/board-look.js</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/research/ext/diagram-design/skills/diagram-design/references/type-architecture-delta.md</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/research/ext/diagram-design/skills/diagram-design/references/style-guide.md</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/research/ext/diagram-design/docs/screenshots/architecture-delta.png</code></li><li><code>F:/ymlab/fankeel/.fankeel/build/research/ext/diagram-design/docs/screenshots/architecture.png</code></li></ul>
+</details>
 </main></body></html>
