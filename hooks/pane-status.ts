@@ -566,7 +566,7 @@ function picksLine(picks: TodoPick[] | null, ids: string[], inner: number, lang?
 
 // design-2 §2: the TODO tab. null is survey still reading: its one row, nothing of the last round. Else the picks first,
 // the biggest block: `○ id title` and the reason under it, both a press that opens it; eight at most, then 還有 N 條.
-// Then a row a verdict group that has rows (要你決定 · 等 · 保留 · 其他), a press that lists them under it; the conclusion wrapped whole; 分類 class → next;
+// Then a row per verdict group that has rows (要你決定 · 等 · 保留 · 其他), a press that lists them under it; the conclusion wrapped whole; 分類 class → next;
 // and the reads folded under 讀了 N 個檔, opened by its press, with the 讀不到 · 不確定 · 略過 counts under it.
 const SHOW = 8
 // The rows outside the picks are grouped by verdict, not by the report's `## ` heading (mockup T_GROUP, design-2.md:37),
