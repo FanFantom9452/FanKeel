@@ -529,7 +529,7 @@ test('the station wizard gets every key that offers a choice: not the prompts, n
     // `prose.style` and `ui.files.mode` offer a choice but are added
     // after the literal, off the wizard: `task.js profile set` prints what
     // prose.style's rules cost, and the station picks ui.files.mode itself.
-    assert.deepEqual(wizard, Object.keys(profile.KEYS).filter((k) => (profile.KEYS[k].values.length > 0 || profile.KEYS[k].slider) && !['prose.style', 'ui.files.mode'].includes(k)));
+    assert.deepEqual(wizard, Object.keys(profile.KEYS).filter((k) => (profile.KEYS[k].values.length > 0 || profile.KEYS[k].slider) && !['prose.style', 'ui.files.mode', 'foreign.mode', 'foreign.via'].includes(k)));
 });
 
 // docs/plans/2026-09-24-todo-clear.md, "起草時查到": the printed N is
@@ -810,4 +810,74 @@ test('ui.lang is not written to a project file or unset from one', () => {
     assert.equal(r.ok, false);
     assert.match(r.reason, /--default/);
     assert.equal(fs.existsSync(file), false);
+});
+
+// docs/90-agent/plans/2026-11-25-todo-patrol-design.md §3, foreign-model-2.
+test('foreign.*: five keys, each takes its legal values and refuses the rest', () => {
+    assert.deepEqual(profile.parseValue('foreign.mode', 'shadow'), { value: 'shadow' });
+    assert.deepEqual(profile.parseValue('foreign.mode', ' ON '), { value: 'on' });
+    assert.match(profile.parseValue('foreign.mode', 'maybe').error, /^foreign\.mode is one of: off, shadow, on$/);
+    assert.deepEqual(profile.parseValue('foreign.via', 'http'), { value: 'http' });
+    for (const bad of ['codex', 'agy', 'claude']) assert.ok(profile.parseValue('foreign.via', bad).error, bad);
+    assert.deepEqual(profile.parseValue('foreign.url', 'http://127.0.0.1:11434/'), { value: 'http://127.0.0.1:11434' });
+    assert.deepEqual(profile.parseValue('foreign.url', 'https://api.example.com'), { value: 'https://api.example.com' });
+    assert.deepEqual(profile.parseValue('foreign.url', 'false'), { value: false });
+    for (const bad of ['', 'ftp://h', 'http://u:p@h:1', 'http://h:1/api/generate', 'not a url', 'http://h:1?x=1']) {
+        assert.ok(profile.parseValue('foreign.url', bad).error, bad);
+    }
+    assert.deepEqual(profile.parseValue('foreign.model', 'qwen3.8:27b'), { value: 'qwen3.8:27b' });
+    assert.ok(profile.parseValue('foreign.model', 'two words').error);
+    assert.deepEqual(profile.parseValue('foreign.tasks', 'false'), { value: [] });
+    assert.match(profile.parseValue('foreign.tasks', 'security').error, /has not passed bench/);
+    assert.match(profile.parseValue('foreign.tasks', 'judge').error, /candidates: security, todo-dedup, rule-pair/);
+    assert.deepEqual(profile.parseForeignTasks('security, rule-pair,security', ['security', 'rule-pair']), { value: ['security', 'rule-pair'] });
+    for (const k of ['foreign.mode', 'foreign.url', 'foreign.model', 'foreign.tasks', 'foreign.via']) {
+        assert.equal(Object.prototype.hasOwnProperty.call(profile.WIZARD_KEYS, k), false, k + ' is on the wizard');
+    }
+});
+
+test('foreign.* are machine-only, builtin off and http, and at off no task goes foreign', () => {
+    const d = dir();
+    const cfg = path.join(d, 'cfg');
+    fs.mkdirSync(path.join(d, '.fankeel'), { recursive: true });
+    const fresh = profile.read(d, cfg);
+    assert.equal(fresh.values['foreign.mode'], 'off');
+    assert.equal(fresh.sources['foreign.mode'], 'builtin');
+    assert.equal(fresh.values['foreign.via'], 'http');
+    assert.equal(fresh.values['foreign.url'], undefined);
+    assert.match(profile.write(profile.projectFile(d), 'foreign.mode', 'on').reason, /machine-wide/);
+    fs.writeFileSync(profile.projectFile(d), JSON.stringify({ 'foreign.mode': 'on', 'foreign.url': 'http://127.0.0.1:1' }));
+    assert.equal(profile.read(d, cfg).values['foreign.mode'], 'off', 'a committed project file cannot switch it on');
+    assert.equal(profile.write(profile.machineFile(cfg), 'foreign.mode', 'shadow').ok, true);
+    assert.equal(profile.read(d, cfg).values['foreign.mode'], 'shadow');
+    for (const task of ['security', 'todo-dedup', 'rule-pair']) assert.deepEqual(profile.foreignFor(fresh.values, task), { mode: 'off' }, task);
+    const on = { 'foreign.mode': 'shadow', 'foreign.url': 'http://127.0.0.1:11434', 'foreign.model': 'qwen3.8:27b', 'foreign.tasks': ['security'], 'foreign.via': 'http' };
+    assert.deepEqual(profile.foreignFor(on, 'security'), { mode: 'shadow', url: 'http://127.0.0.1:11434', model: 'qwen3.8:27b', via: 'http' });
+    assert.deepEqual(profile.foreignFor(on, 'rule-pair'), { mode: 'off' }, 'not listed');
+    assert.deepEqual(profile.foreignFor(Object.assign({}, on, { 'foreign.mode': 'off' }), 'security'), { mode: 'off' }, 'off is the one switch');
+    assert.deepEqual(profile.foreignFor(Object.assign({}, on, { 'foreign.model': undefined }), 'security'), { mode: 'off' }, 'no model');
+});
+
+test('foreign.url: this machine goes straight in; a lan or third-party host needs confirm', () => {
+    const cfg = path.join(dir(), 'cfg');
+    const file = profile.machineFile(cfg);
+    assert.equal(profile.write(file, 'foreign.url', 'http://localhost:11434').ok, true);
+    const lan = profile.write(file, 'foreign.url', 'http://192.168.1.20:11434');
+    assert.equal(lan.ok, false);
+    assert.match(lan.reason, /plain http.*--confirm/);
+    assert.match(profile.write(file, 'foreign.url', 'https://api.example.com').reason, /third party.*--confirm/);
+    assert.equal(profile.write(file, 'foreign.url', 'https://api.example.com', { confirm: true }).ok, true);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8'))['foreign.url'], 'https://api.example.com');
+});
+
+test('task.js profile set takes foreign.mode shadow with --default and refuses maybe @slow', () => {
+    const d = dir();
+    const cfg = path.join(d, 'cfg');
+    const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
+    const env = Object.assign({}, process.env, { CLAUDE_CONFIG_DIR: cfg });
+    const out = execFileSync(process.execPath, [TASK, 'profile', 'set', 'foreign.mode', 'shadow', '--default', '--root', d, '--claude-dir', cfg], { encoding: 'utf8', env });
+    assert.match(out, /foreign\.mode = shadow/);
+    assert.equal(profile.read(d, cfg).values['foreign.mode'], 'shadow');
+    assert.throws(() => execFileSync(process.execPath, [TASK, 'profile', 'set', 'foreign.mode', 'maybe', '--default', '--root', d, '--claude-dir', cfg], { encoding: 'utf8', env, stdio: 'pipe' }));
+    assert.throws(() => execFileSync(process.execPath, [TASK, 'profile', 'set', 'foreign.mode', 'on', '--root', d, '--claude-dir', cfg], { encoding: 'utf8', env, stdio: 'pipe' }), 'the project file is refused');
 });

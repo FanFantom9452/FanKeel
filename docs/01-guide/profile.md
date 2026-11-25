@@ -84,6 +84,11 @@ profile 是 gate 的常備答案：先寫好，fankeel 就不再問那一題。g
 | `schema.migrations` | migration 目錄；它最新一筆 commit 晚於 schema 快照時，紅線標「落後」 | 專案內的相對目錄，例如 alembic/versions；內建 `migrations` | 不設，維持內建 |
 | `ui.panels` | 監控站各面板放在哪一邊，面板選單一改就自動記住；只讀機器層；不設照各頁預設 | 逗號分隔的 面板:位置，位置是 left、right、bottom 或 hidden | 不設 |
 | `ui.files.mode` | 檔案頁左側先列什麼：changes 改動、flat 只看檔案、path 路徑、tree 完整樹；只讀機器層 | `changes`、`flat`、`path`、`tree`；內建 `changes` | 不設，維持內建 |
+| `foreign.mode` | 外部模型實驗的總開關：off 任何工作都不送外部模型；shadow 照跑、結果只記錄比對、不採用；on 由 Claude 逐條確認才算數，要先在 shadow 連續 10 次零漏報；只讀機器層 | `off`、`shadow`、`on`；內建 `off` | 不設，維持內建 |
+| `foreign.url` | 外部模型的端點：本機位址直接收，區網另一台或第三方要帶 --confirm；只讀機器層 | 一個 http:// 或 https:// 網址（只到埠號），例如 http://127.0.0.1:11434，或 false | 不設 |
+| `foreign.model` | 送到 foreign.url 時用的模型名；只讀機器層 | 一個模型名稱，例如 qwen3.8:27b，或 false | 不設 |
+| `foreign.tasks` | 哪幾件工作可以走外部模型：名字要先在 bench 全對，由改程式加進名單；只讀機器層 | 逗號分隔的工作名，只收已在 bench 全對的（目前沒有），或 false | 不設 |
+| `foreign.via` | 外部模型走哪條路：這一輪只有 http，直連 foreign.url；只讀機器層 | `http`；內建 `http` | 不設，維持內建 |
 <!-- PROFILE_TABLE:END -->
 
 `worktree.limit` 是閒置 worktree 的提醒門檻，內建 `10`，值是大於等於 1 的整數。閒置指的是已登記、沒有進行中的任務指著、而且兩小時沒動的 worktree。開 `/fankeel` 時 orient 印一行 `worktrees: <閒置數> 閒置 (<可清數> 可清 — residue.js --sweep)`；閒置數超過門檻，這行結尾多 `— 超過 worktree.limit <n>`。`task.js land` 也印同一行，超過時再逐行列出留下的 worktree 與原因，land gate 要報告帶著這一行才放行。它從不擋開新的 worktree。想先看會清掉哪些，跑 `node <plugin>/scripts/residue.js --dry-run`；要清就跑 `--sweep`。例：`node <plugin>/scripts/task.js profile set worktree.limit 20`。
