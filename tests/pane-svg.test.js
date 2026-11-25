@@ -491,7 +491,7 @@ const layers = (tree) => flatten(tree).filter((n) => n.tag === 'Box' && n.childr
         return { box, svg: box.children[0], client: { props: Object.assign({}, c.props, c.props.props) } };
     });
 
-test('a press on the tab bar switches the Desktop Pane tab: Notes lists the notes, the overview carries the count cards', async () => {
+test('a press on the tab bar switches the Desktop Pane tab: Tasks lists the notes at its bottom, the overview carries the count cards', async () => {
     const { pane, hooks, $ } = await drawn({ client: true });
     const { tabsSvg } = await load('pane-svg');
     const texts = async () => (await pane('desktop')).children.filter((c) => c.tag === 'Box').map(textOf);
@@ -502,9 +502,9 @@ test('a press on the tab bar switches the Desktop Pane tab: Notes lists the note
     assert.equal(tabBar(before).children[1].children[0].tag, 'Client');
     assert.ok(!(await texts()).some((r) => r.includes('終端維持文字')));
     assert.ok(layers(before).some((l) => l.client.props.id === 'cards' && l.svg.props.alt.includes('筆記 1')));
-    assert.equal(await press(hooks, $, 'tabs', centre(tabsSvg('overview', 41).hits[4])), 'next');
+    assert.equal(await press(hooks, $, 'tabs', centre(tabsSvg('overview', 41).hits[3])), 'next');
     const after = await pane('desktop');
-    assert.ok(tabBar(after).children[0].props.alt.includes('▸筆記'));
+    assert.ok(tabBar(after).children[0].props.alt.includes('▸任務'));
     assert.ok((await texts()).some((r) => r.includes('終端維持文字')));
     assert.ok(!layers(after).some((l) => l.client.props.id === 'cards'));
 });
@@ -567,7 +567,7 @@ test('tabsSvg: the active pill is an outline with an underline and lit bold word
     assert.ok(zh.source.includes('fill="#e4e4e4" font-weight="700">代理<'));
     assert.ok(zh.source.length < SVG_MAX);
     assert.ok(zh.source.includes('height="48"'));
-    for (const word of ['總覽', '代理', 'Shell', '任務', '筆記', '花費']) assert.ok(zh.source.includes('>' + word + '<'), word);
+    for (const word of ['總覽', '代理', 'Shell', '任務', 'TODO', '花費']) assert.ok(zh.source.includes('>' + word + '<'), word);
     assert.match(zh.alt, /^總覽 \/ ▸代理 \/ Shell \/ 任務/);
     assert.ok(tabsSvg('overview', 41, 'en').source.includes('>Overview<'));
     const both = tabsSvg('agents', 41, 'both');

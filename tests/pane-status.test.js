@@ -27,7 +27,7 @@ const entry = {
 const other = { id: 'aaaaaaaa-0000-4000-8000-000000000001', entry: { task: '站頁看得到對話全文', stage: 'build', active: true, claims: ['hooks/mod.ts'], updated: '2026-10-10T22:00:00.000Z' } };
 const apart = { id: 'bbbbbbbb-0000-4000-8000-000000000002', entry: { task: 'x', stage: 'plan', active: true, claims: ['lib/x.js'] } };
 const SECOND = '#8a8a8a';
-const RAIL = { clash: '#d7af5f', away: '#d7af5f', gate: '#d7af5f', limits: SECOND, spend: SECOND, view: SECOND, ask: SECOND, tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, foot: '#585858' };
+const RAIL = { clash: '#d7af5f', away: '#d7af5f', gate: '#d7af5f', limits: SECOND, spend: SECOND, view: SECOND, ask: SECOND, tasks: SECOND, agents: SECOND, shells: SECOND, notes: SECOND, todo: SECOND, survey: SECOND, foot: '#585858' };
 // A row as the Pane shows it: its segments touch.
 const line = (row) => row.segs.map((seg) => seg.text).join('');
 const drawn = (rows, block) => rows.filter((r) => r.block === block && r.segs.length);
@@ -746,7 +746,7 @@ const tabAway = { ...entry, leavingAt: NOW - 5 * 60000, preanswered: { design: 1
 
 test('the six tabs, in the order the bar draws them: away went into tasks, the TODO into the station', async () => {
     const m = await load();
-    assert.deepEqual(m.TABS, ['overview', 'agents', 'shell', 'tasks', 'notes', 'spend']);
+    assert.deepEqual(m.TABS, ['overview', 'agents', 'shell', 'tasks', 'todo', 'spend']);
     assert.equal(m.tabAt, undefined);
 });
 
@@ -772,8 +772,8 @@ test('each tab keeps its own block: Agents the tree under its 在跑 fold, twent
     assert.equal(text(status(m, { tab: 'agents', agents, shells: [tabShell(1)] }), 'shells').length, 0);
     assert.equal(text(status(m, { tab: 'shell', agents, shells: [tabShell(1)], room: 5 }), 'shells').length, 2);
     assert.equal(names('overview').length, 0);
-    assert.equal(text(status(m, { tab: 'notes' }), 'notes').length, 3);
-    assert.equal(text(status(m, { tab: 'notes', entry: { ...entry, notes: ['1', '2', '3', '4', '5'] } }), 'notes').length, 6);
+    assert.equal(text(status(m, { tab: 'tasks' }), 'notes').length, 3);
+    assert.equal(text(status(m, { tab: 'tasks', entry: { ...entry, notes: ['1', '2', '3', '4', '5'] } }), 'notes').length, 6);
     assert.equal(text(status(m, { tab: 'tasks' }), 'agents').length, 0);
     const todos = [{ id: 'a', title: 'a todo', state: 'ready' }];
     for (const tab of m.TABS) assert.equal(text(status(m, { tab, todos, station: 'http://127.0.0.1:28888/', pkey: 'F:/ws' }), 'todo').length > 0, tab === 'overview', tab);
@@ -813,7 +813,7 @@ test('every tab but the overview opens with its question, then the gate and the 
     const away = { ...entry, leavingAt: NOW - 5 * 60000, preanswered: { design: 1 } };
     const main = { model: 'opus 5.5', effort: null, spend: { peak: 1000, usd: 1, written: 0 } };
     const all = { entry: away, others: [other], plan: planOf(5, [1]), agents: [tabAgent(1)], shells: [tabShell(1)], limits: { ctx: 21, five: 34, seven: 41 }, main, room: 99 };
-    const lists = { agents: ['agents'], shell: ['shells'], tasks: ['task', 'away', 'tasks'], notes: ['notes'], spend: ['limits', 'spend'] };
+    const lists = { agents: ['agents'], shell: ['shells'], tasks: ['task', 'away', 'tasks', 'notes'], todo: ['view'], spend: ['limits', 'spend'] };
     for (const tab of m.TABS) {
         const order = blocksOf(status(m, { ...all, tab })).filter((b) => b !== 'summary' && b !== 'foot');
         assert.deepEqual(order, tab === 'overview' ? ['clash', 'away', 'task', 'limits', 'todo', 'spend'] : ['ask', 'clash', ...lists[tab]], tab);
@@ -851,9 +851,9 @@ test('a tab with nothing of its own draws grey lines saying what fills it; the o
     const m = await load();
     const view = (over) => text(status(m, over), 'view');
     const bare = { ...entry, notes: [] };
-    for (const tab of ['agents', 'shell', 'tasks', 'notes', 'spend']) assert.ok(view({ tab, entry: bare }).length >= 1, tab);
+    for (const tab of ['agents', 'shell', 'tasks', 'todo', 'spend']) assert.ok(view({ tab, entry: bare }).length >= 1, tab);
     assert.deepEqual(view({ tab: 'tasks', entry: tabAway }), []);
-    assert.deepEqual(view({ tab: 'notes' }), []);
+    assert.deepEqual(view({ tab: 'todo', survey: null }), []);
     assert.deepEqual(view({ tab: 'overview' }), []);
     assert.deepEqual(view({}), []);
     assert.ok(view({ tab: 'shell', lang: 'en' })[0].startsWith('▌No background shells'), view({ tab: 'shell', lang: 'en' })[0]);
@@ -949,7 +949,7 @@ test('F12: limits draw ctx, 5h and 7d a row each on the overview and the termina
     const hot = text(status(m, { limits: { ctx: null, five: 97, seven: null } }), 'limits');
     assert.equal(hot.length, 1);
     assert.ok(hot[0].endsWith(' ⚠'), hot[0]);
-    for (const tab of ['agents', 'shell', 'tasks', 'notes']) assert.deepEqual(drawn(status(m, { limits, tab }), 'limits'), [], tab);
+    for (const tab of ['agents', 'shell', 'tasks', 'todo']) assert.deepEqual(drawn(status(m, { limits, tab }), 'limits'), [], tab);
     assert.equal(text(status(m, { limits, tab: 'spend' }), 'limits').length, 3);
     assert.deepEqual(drawn(status(m, {}), 'limits'), []);
     for (const r of drawn(status(m, { limits, cols: 20 }), 'limits')) assert.ok(m.width(line(r)) <= 20, line(r));
@@ -1034,7 +1034,7 @@ test('a stalled agent is counted apart from running: ○ in GUARD, 停住 on its
 
 test('design §1: each tab but the overview opens with the one question it answers, grey, above the gate', async () => {
     const m = await load();
-    const asks = { agents: '誰在跑、跑多久、誰派了誰？', shell: '哪些背景指令還在跑、結果如何？', tasks: '走到哪、還剩什麼？', notes: '這個任務記下了什麼？', spend: '錢和額度花在哪？' };
+    const asks = { agents: '誰在跑、跑多久、誰派了誰？', shell: '哪些背景指令還在跑、結果如何？', tasks: '走到哪、還剩什麼？', todo: '這輪要做哪幾條 TODO？', spend: '錢和額度花在哪？' };
     for (const [tab, q] of Object.entries(asks)) {
         const rows = status(m, { tab, gateAt: NOW - 1000 });
         assert.equal(rows[0].block, 'ask', tab);
@@ -1059,7 +1059,7 @@ test('design §2: on the overview each block jumps to its tab — task and away 
     assert.deepEqual(jumps('spend'), ['spend']);
     assert.deepEqual(jumps('clash'), [undefined]);
     assert.deepEqual(jumps('foot'), [undefined]);
-    assert.deepEqual(drawn(rows, 'summary').map((r) => [line(r).slice(1), r.jump]), [['計畫步驟 1/5', 'tasks'], ['代理 1', 'agents'], ['背景終端 1', 'shell'], ['筆記 2', 'notes']]);
+    assert.deepEqual(drawn(rows, 'summary').map((r) => [line(r).slice(1), r.jump]), [['計畫步驟 1/5', 'tasks'], ['代理 1', 'agents'], ['背景終端 1', 'shell'], ['筆記 2', 'tasks']]);
     // Off the overview nothing jumps.
     assert.ok(status(m, { tab: 'tasks', entry: away, gateAt: NOW - 1000 }).every((r) => r.jump === undefined));
 });
