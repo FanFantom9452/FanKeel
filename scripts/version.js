@@ -94,13 +94,15 @@ function writeOne(root, rel, next) {
 // What a release would contain, which is the second half of the same gap: the
 // number was in eleven places and what changed between two of them was in none.
 //
-// Derived rather than written down. A release commit is `chore: <x.y.z> ...`, so
-// the commits after the newest one are this release — a hand-kept changelog is a
-// second copy of that, and the copy is the one that goes stale.
+// Derived rather than written down. A release commit is `chore: <x.y.z> ...`
+// or `chore: release <x.y.z> ...` (land-22: 0.253.0 and 0.254.0 were titled
+// the second way and went unseen), so the commits after the newest one are
+// this release — a hand-kept changelog is a second copy of that, and the copy
+// is the one that goes stale.
 //
 // Subjects only. A body belongs to the commit that carries it, and a list nobody
 // can read to the end says less than a shorter one somebody does.
-const RELEASE = /^chore: \d+\.\d+\.\d+\b/;
+const RELEASE = /^chore: (?:release )?\d+\.\d+\.\d+\b/;
 
 // `since` is a release number: the commits after the one whose subject is
 // `chore: <since>`, however many releases came in between. A number no commit
@@ -120,7 +122,7 @@ function changes(root, since) {
         return { sha: l.slice(0, at), subject: l.slice(at + 1) };
     });
     if (since) {
-        const want = new RegExp('^chore: ' + since.replace(/\./g, '\\.') + '\\b');
+        const want = new RegExp('^chore: (?:release )?' + since.replace(/\./g, '\\.') + '\\b');
         const hit = rows.findIndex((r) => want.test(r.subject));
         if (hit === -1) return { since: null, commits: [], unknown: since };
         return { since: rows[hit], commits: rows.slice(0, hit) };

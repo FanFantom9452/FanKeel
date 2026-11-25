@@ -18,6 +18,33 @@ const land = require('../scripts/land.js');
 const landlog = require('../lib/landlog.js');
 const registry = require('../lib/registry.js');
 const version = require('../scripts/version.js');
+const { unbumped } = require('../lib/release.js');
+
+// land-22: f7d0c191f's `chore: release 0.253.0` went unseen, so the suite
+// counted from 0.252.1 and refused the 0.254.0 land.
+test('a commit titled chore: release 0.9.0 is the release to changes() and to unbumped() @slow', () => {
+    const dir = tmp('fankeel-release-title-');
+    git(dir, 'init', '-q');
+    git(dir, 'config', 'user.email', 'test@example.invalid');
+    git(dir, 'config', 'user.name', 'test');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '0.9.0' }) + '\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'feat: base');
+    fs.writeFileSync(path.join(dir, 'a.js'), "'use strict';\n");
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'chore: release 0.9.0');
+    const found = version.changes(dir);
+    assert.equal(found.since.subject, 'chore: release 0.9.0');
+    assert.deepEqual(found.commits, []);
+    assert.equal(version.changes(dir, '0.9.0').since.subject, 'chore: release 0.9.0');
+    assert.equal(unbumped(dir), null);
+    fs.writeFileSync(path.join(dir, 'b.js'), "'use strict';\n");
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'feat: more');
+    assert.match(unbumped(dir), /^b\.js changed since the release commit "chore: release 0\.9\.0" and package\.json still says 0\.9\.0/);
+    assert.equal(version.changes(dir).since.subject, 'chore: release 0.9.0');
+});
 
 const TASK = path.join(__dirname, '..', 'scripts', 'task.js');
 const A = 'aaaaaaaa-1111-2222-3333-444444444444';
