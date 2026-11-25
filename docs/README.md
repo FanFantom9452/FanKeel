@@ -1076,6 +1076,7 @@ is corrected by the next one, not by rewriting this.
 | 115 — Lauren Tan 演講的四句口號，對照 fankeel 現在：哪幾句還沒做、該不該做 | [90-agent/judgements/2026-11-25-slop-four-slogans.md](90-agent/judgements/2026-11-25-slop-four-slogans.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 115 — re-judge: "other account" means other vendors' subscription CLIs (Gemini / Antigravity / Codex), not API … | [90-agent/judgements/2026-11-25-other-cli-subscription.md](90-agent/judgements/2026-11-25-other-cli-subscription.md) — *judged 2026-11-25, fable 5.2* |
 | Brief 116 — re-judge: how many Antigravity/Gemini account-suspension cases are there, how easily is scripted use caug… | [90-agent/judgements/2026-11-25-agy-ban-evidence.md](90-agent/judgements/2026-11-25-agy-ban-evidence.md) — *judged 2026-11-25, fable 5.2* |
+| 判官 brief：任務收工的任務卡有沒有每次產生？design skill 下一步怎麼變好？ | [90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md](90-agent/judgements/2026-11-25-design-skill-next-and-task-cards.md) — *judged 2026-11-25, fable 5.2* |
 
 ## The five scanners
 
