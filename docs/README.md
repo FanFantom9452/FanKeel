@@ -1068,6 +1068,7 @@ is corrected by the next one, not by rewriting this.
 | 109 — 為什麼 CLI session 在 plan gate 常常沒有「交棒（離開）」選項，Desktop 卻有 | [90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md](90-agent/judgements/2026-11-23-cli-plan-gate-no-handover.md) — *judged 2026-11-23, fable 5.2* |
 | 110 — worktree gc 的四個開放點 | [90-agent/judgements/2026-11-24-worktree-gc-open-points.md](90-agent/judgements/2026-11-24-worktree-gc-open-points.md) — *judged 2026-11-24, fable 5.2* |
 | 判官 brief：fankeel 的工作流做出來的東西沒人想用——要從哪裡改 | [90-agent/judgements/2026-11-24-workflow-users-first.md](90-agent/judgements/2026-11-24-workflow-users-first.md) — *judged 2026-11-24, fable 5.2* |
+| 語意向量去重／找矛盾，對 fankeel 的工作流有沒有幫助？ | [90-agent/judgements/2026-11-25-semantic-dedup-rules.md](90-agent/judgements/2026-11-25-semantic-dedup-rules.md) — *judged 2026-11-25, fable 5.2* |
 
 ## The five scanners
 
