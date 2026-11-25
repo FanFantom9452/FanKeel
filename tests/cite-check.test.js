@@ -169,3 +169,77 @@ test('the reader file shows the citation shape cite-check reads, and its example
     const line30 = fs.readFileSync(path.join(ROOT, 'lib', 'refs.js'), 'utf8').split(/\r?\n/)[29];
     assert.ok(line30.includes(cite.quote), 'lib/refs.js:30 no longer reads ' + cite.quote);
 });
+
+const { checkRetro, turnsFrom } = require('../scripts/cite-check.js');
+const bundle = require('../lib/bundle.js');
+
+// retro-3: a retro's `evidence: turn <n> — "…"` lines checked against turn n
+// of the same transcript, numbered as conversation.js --tools --format jsonl
+// prints them (judgement 2026-11-25-claude-cookbook-borrow.md:107).
+function transcript() {
+    const dir = tmp('fankeel-cite-retro-');
+    const at = '2026-11-25T10:00:00.000Z';
+    const rows = [
+        { type: 'user', timestamp: at, message: { content: '把收工的程序關掉' } },
+        { type: 'assistant', timestamp: at, message: { id: 'm1', model: 'claude-opus', content: [{ type: 'text', text: '我先看 land.js 的 procLines' }] } },
+        { type: 'assistant', timestamp: at, message: { id: 'm2', model: 'claude-opus', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'scripts/land.js' } }] } },
+        { type: 'user', timestamp: at, message: { content: '不對，chrome 也要關' } },
+    ];
+    const file = path.join(dir, 'sid.jsonl');
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    return { dir, file };
+}
+
+const RETURN = [
+    'retro: sid — 4 turns read, 3 hunks',
+    'evidence: turn 4 — "chrome 也要關" · facet: 其他流程',
+    '--- a/skills/fankeel-land/SKILL.md',
+    'evidence: turn 1 — "chrome 也要關" · facet: 其他流程',
+    'evidence: turn 2 — "這句沒有人說過" · facet: 鬼打牆',
+    'evidence: turn 1 — "收工…關掉" · facet: 其他流程',
+].join('\n');
+
+test('checkRetro names the quote in another turn and the quote in none, and passes an elided one', () => {
+    const turns = turnsFrom({ transcript: transcript().file });
+    assert.equal(turns.length, 4);
+    const r = checkRetro(RETURN, turns);
+    assert.deepEqual(r.map((x) => [x.line, x.turn, x.why]), [
+        [2, 4, null],
+        [4, 1, 'in turn 4, not 1'],
+        [5, 2, 'in no turn'],
+        [6, 1, null],
+    ]);
+});
+
+test('--retro over a bundle exits 1 and prints one line per wrong quote @slow', () => {
+    const { dir, file } = transcript();
+    const gz = path.join(dir, 'b.jsonl.gz');
+    fs.writeFileSync(gz, bundle.pack(['sid'], [{ rel: 'sid.jsonl', file }], [], {}));
+    const ret = path.join(dir, 'retro.md');
+    fs.writeFileSync(ret, RETURN + '\n');
+    const r = spawnSync(process.execPath, [SCRIPT, '--retro', ret, '--bundle', gz], { encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stderr);
+    assert.deepEqual(r.stdout.trim().split('\n'), [
+        'cite-check: 4 evidence lines, 2 match, 2 do not',
+        '  line 4 turn 1 — in turn 4, not 1: "chrome 也要關"',
+        '  line 5 turn 2 — in no turn: "這句沒有人說過"',
+    ]);
+});
+
+test('--retro needs exactly one of --bundle and --transcript, and --part only with --bundle', () => {
+    assert.ok(parseArgs(['--retro', 'r.md']).error);
+    assert.ok(parseArgs(['--retro', 'r.md', '--bundle', 'b', '--transcript', 't']).error);
+    assert.ok(parseArgs(['--retro', 'r.md', '--transcript', 't', '--part', 'p']).error);
+    assert.equal(parseArgs(['--retro', '-', '--bundle', 'b']).retro, '-');
+    assert.ok(parseArgs(['r.md', '--bundle', 'b']).error, 'a reader check takes no transcript');
+});
+
+// The land skill: the retro step runs it (retro-3), §2a names the release
+// title (land-22), the Processes paragraph names the claude tree (land-21).
+test('the land skill runs cite-check --retro before the 改進建議 question and names the release title', () => {
+    const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fankeel-land', 'SKILL.md'), 'utf8');
+    assert.match(skill, /cite-check\.js --retro <scratch>\/retro\.md --bundle <path>/);
+    assert.ok(skill.indexOf('cite-check.js --retro') < skill.indexOf('改進建議'), 'checked before the question');
+    assert.match(skill, /subject is `chore: <x\.y\.z>`/);
+    assert.match(skill, /every process under this session's claude process/);
+});

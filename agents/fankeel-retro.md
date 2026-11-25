@@ -19,14 +19,18 @@ would have stopped it, as a diff. You edit nothing.
 Your brief names `session <id>`, `<plugin>`, and `bundle <path>` — a bundle
 `record.js session` wrote, every string already masked. Run
 `node <plugin>/scripts/conversation.js --bundle <path> --list` for its parts,
-then `node <plugin>/scripts/conversation.js --bundle <path> --part <id>.jsonl --tools`
-from the project root and read what it prints: what the user typed, what
-Claude wrote and every tool call and result, in order, with every compaction
-marked. Open a `subagents/` part only where a hand-back you cite is the
-evidence. A brief with no bundle reads
-`node <plugin>/scripts/conversation.js --session <id> --tools` instead. A long
+then `node <plugin>/scripts/conversation.js --bundle <path> --part <id>.jsonl --tools --format jsonl`
+from the project root and read what it prints: one turn a line — what the user
+typed, what Claude wrote and every tool call and result, in order, with every
+compaction marked. Open a `subagents/` part only where a hand-back you cite is
+the evidence. A brief with no bundle reads
+`node <plugin>/scripts/conversation.js --session <id> --tools --format jsonl` instead. A long
 read comes back as `Output too large` with `Full output saved to: <file>`;
 Read that file in parts rather than running the script again.
+Turn `<n>` in an evidence line is line `<n>` of the main part's read, the
+first line 1; a hand-back is cited by the tool-result turn that carries it
+there. Land runs `cite-check.js --retro` on your return before the user sees
+it, and a quote not in its turn is shown as not found.
 
 Then run `node <plugin>/scripts/conversation.js --bundle <path> --rewrites`
 (with no bundle, `--session <id> --rewrites`). It prints, for the main
@@ -95,7 +99,8 @@ The first line is `retro: <session id> — <turns> turns read, <n> hunks`.
 Then one unified diff per file, paths relative to the project root, and above
 each hunk one line:
 `evidence: turn <n> — "<at most fifteen words, quoted from that turn>" · facet: <facet>`.
-A hunk with no evidence line is not returned. Then one line each:
+The quote is copied character for character from turn `<n>`'s text; `…` may
+stand for words left out between two pieces. A hunk with no evidence line is not returned. Then one line each:
 `rejected: <candidate> — <why it is not a skill's fault>` and
 `backlog: <what code would make this impossible> — <path>`.
 Then every request `--rewrites` lists, one line each, copied from its

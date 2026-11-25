@@ -218,6 +218,11 @@ node <plugin>/scripts/version.js --changes    what has landed since the last one
 Nineteen files carry it; `npm test` fails when they disagree; the release
 steps are in [development.md](../../docs/01-guide/development.md).
 `version.js` bumps the tree it lives in: in the plugin's own source, run that repo's copy.
+The release commit's subject is `chore: <x.y.z>` — `chore: 0.256.0`, the
+number right after the prefix, or `chore: release 0.256.0`, which reads the
+same to `version.js --changes` and to the suite's release check
+(`lib/release.js`). Any other title is not a release, and the next full run
+refuses the land.
 
 **Only when the user says this is a release.** The number is a claim about what
 shipped, which is theirs to make; `--changes` is what to show them when asking.
@@ -294,12 +299,19 @@ The review follows with no second question: say one
 naming `session <id>`, `bundle <path>` and `<plugin>` and carrying what
 `node <plugin>/scripts/rejected.js list --agent retro` prints, the
 `rejected earlier — retro` block. It reads
-`scripts/conversation.js --bundle <path> --tools`, returns a unified diff
+`scripts/conversation.js --bundle <path> --tools --format jsonl`, returns a unified diff
 for `skills/` or `CLAUDE.md`, one `evidence:` line per hunk, and writes
 nothing. Pipe its return through
 `node <plugin>/scripts/rejected.js filter --agent retro`, which drops every
-hunk the user turned down before, and ask on what that prints, as its own
-question headed `改進建議`; an approved hunk goes to one
+hunk the user turned down before, and save what it prints as
+`<scratch>/retro.md`. Then
+`node <plugin>/scripts/cite-check.js --retro <scratch>/retro.md --bundle <path>`
+checks every `evidence: turn <n> — "…"` against turn `<n>` of the same bundle
+and prints `line <i> turn <n> — <why>: "<quote>"` for each quote not there.
+Ask on `<scratch>/retro.md` as its own question headed `改進建議`, the
+cite-check summary line above the diff, and each hunk below a named line
+headed `引句不符：<why>`; an exit 2 is said in one line and the question still
+goes. An approved hunk goes to one
 `fankeel:fankeel-fixer` per file, and every hunk the user turns down, with
 its `---`/`+++` lines, goes on stdin to
 `node <plugin>/scripts/rejected.js add --agent retro`. Then
@@ -489,15 +501,24 @@ or `留著`; 全部刪: `residue.js --remove <path>` per path not `-`
 (`removed`, `left` or `refused` each), then `git branch -D <branch>`. Handed over:
 `task.js stuck "<why>" --run "<those lines>"`.
 
-**Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes every node process whose command
+**Processes.** After `task.js land`, `land.js clean` first refiles changed closing records, then closes
+every process under this session's claude process — a `node --test` in the
+main checkout, the headless browser under it, a background shell or await
+loop — with its tree (`taskkill /T /F` on Windows), once that pid is alive and
+is the session's own process (Claude Code's `sessions/` row, else the
+registry's `pid` and `key`). It also closes every node process whose command
 line names this task's worktree or scratch directory, and every `tune.js serve`
-naming its build directory, `closed <pid> <command>` each, and lists the others
-naming the repository or only the plugin as `left <pid> <age> <command>`
-(`(shared station)` on a station) without closing them: they may be another
-session's. `left … (could not close)` is a kill that failed; a line
-`could not list processes: <why>` means nothing was closed. A worktree already
-gone still gets this. Stop this task's background shells and still-running
-subagents before it runs; no script sees those.
+naming its build directory, `closed <pid> <command>` each. Left alone: land's
+own ancestors, what claude started in its first 30 seconds (its MCP servers),
+and a station serve or a tune serve not naming the build directory, listed with
+the others naming the repository or only the plugin as `left <pid> <age> <command>`
+(`(shared station)` on a station, `(tune serve)` on a tune serve): they may be
+another session's. `left … (could not close)` is a kill that failed; a line
+`could not list processes: <why>` means nothing was closed;
+`process tree not closed: <why>` means no live claude process was found for
+this session, so only the worktree, scratch and tune processes went. A worktree
+already gone still gets this. Stop this task's still-running subagents before
+it runs; they are not processes, and no script sees them.
 
 - 已結束超過 14 天的 session 可以用 `node <plugin>/scripts/shelf.js run` 搬到 config 目錄的架子；先加 `--dry-run` 看會搬幾筆。不自動執行，使用者要求才跑。
 

@@ -10,18 +10,25 @@
 // the conclusion drawn from it; that is still read by a person.
 //
 //   node scripts/cite-check.js [--root <repo>] [--sha <rev>] [--at <rev>] <file | ->
+//   node scripts/cite-check.js --retro <file | -> (--bundle <path> [--part <rel>] | --transcript <jsonl>)
 //
 // --sha is the commit for a citation that carries no `@sha` of its own; --at
 // is the tree "now" means, the working tree by default. Exit 0 when every
 // citation matches, 1 when one does not, 2 on a usage error.
+//
+// --retro (retro-3, judgement 2026-11-25-claude-cookbook-borrow.md:107): a
+// retro's `evidence: turn <n> — "…"` lines, each quote looked for in turn n of
+// the bundle part (the first, the main transcript, by default) or raw
+// transcript, numbered as `conversation.js --tools --format jsonl` prints them.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { resolveRef, quoteBeside } = require('../lib/refs.js');
 
-const USAGE = 'usage: cite-check.js [--root <repo>] [--sha <rev>] [--at <rev>] <file | ->';
-const FLAGS = { '--root': 'root', '--sha': 'sha', '--at': 'at' };
+const USAGE = 'usage: cite-check.js [--root <repo>] [--sha <rev>] [--at <rev>] <file | ->\n'
+    + '       cite-check.js --retro <file | -> (--bundle <path> [--part <rel>] | --transcript <jsonl>)';
+const FLAGS = { '--root': 'root', '--sha': 'sha', '--at': 'at', '--retro': 'retro', '--bundle': 'bundle', '--part': 'part', '--transcript': 'transcript' };
 // A relative path ending in a file name with an extension, then :line or
 // :line-line. Never right after a word character, a slash, a backslash, a
 // colon, a dot, `~`, `<`, `>`, `@` or a hyphen, so the tail of an absolute
@@ -183,8 +190,56 @@ function format(results) {
     return out.join('\n') + '\n';
 }
 
+// The turns conversation.js prints with --tools for the same part
+// (scripts/conversation.js:86-117), in the same order: turn n is index n - 1.
+function turnsFrom(o) {
+    const { turnsOf } = require('../lib/conversation.js');
+    if (o.bundle) {
+        const { head, parts } = require('../lib/bundle.js').unpack(fs.readFileSync(o.bundle));
+        const rel = o.part || head.files[0];
+        if (!parts.has(rel)) throw new Error('no part ' + rel + ' in ' + o.bundle);
+        return turnsOf(parts.get(rel), { tools: true, sidechain: /(^|\/)subagents\//.test(rel) }).turns;
+    }
+    const entries = require('../lib/usage.js').entriesOf(o.transcript);
+    if (!entries) throw new Error('cannot read ' + o.transcript);
+    return turnsOf(entries, { tools: true }).turns;
+}
+
+// agents/fankeel-retro.md: `evidence: turn <n> — "<quote>" · facet: <facet>`.
+// A line citing a turn by number alone (one that held a secret) has no quote
+// to check and is not counted.
+const EVIDENCE = /^\s*evidence:\s*turn\s+(\d+)\s*[—–-]\s*"(.*)"\s*(?:·.*)?$/;
+const tidy = (s) => String(s).replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+
+function checkRetro(text, turns) {
+    const said = turns.map((t) => tidy(t.text || ''));
+    const has = (k, quote) => k >= 0 && k < said.length && quoted([said[k]], quote);
+    const out = [];
+    text.split(/\r?\n/).forEach((l, i) => {
+        const m = EVIDENCE.exec(l);
+        if (!m) return;
+        const turn = Number(m[1]);
+        const quote = tidy(m[2]);
+        const r = { line: i + 1, turn, quote: m[2], why: null };
+        if (!flat(quote.replace(/…/g, ''))) r.why = 'empty quote';
+        else if (!has(turn - 1, quote)) {
+            const k = said.findIndex((s, j) => has(j, quote));
+            r.why = k === -1 ? 'in no turn' : 'in turn ' + (k + 1) + ', not ' + turn;
+        }
+        out.push(r);
+    });
+    return out;
+}
+
+function formatRetro(results) {
+    const bad = results.filter((r) => r.why);
+    const out = ['cite-check: ' + results.length + ' evidence lines, ' + (results.length - bad.length) + ' match, ' + bad.length + ' do not'];
+    for (const r of bad) out.push('  line ' + r.line + ' turn ' + r.turn + ' — ' + r.why + ': "' + r.quote + '"');
+    return out.join('\n') + '\n';
+}
+
 function parseArgs(argv) {
-    const out = { root: process.cwd(), sha: null, at: null, file: null };
+    const out = { root: process.cwd(), sha: null, at: null, file: null, retro: null, bundle: null, part: null, transcript: null };
     for (let i = 0; i < argv.length; i++) {
         const key = FLAGS[argv[i]];
         if (key) {
@@ -196,7 +251,12 @@ function parseArgs(argv) {
             return { error: USAGE };
         }
     }
-    if (out.file === null) return { error: USAGE };
+    if (out.retro !== null) {
+        if (out.file !== null || (out.bundle === null) === (out.transcript === null)) return { error: USAGE };
+        if (out.part !== null && out.bundle === null) return { error: USAGE };
+        return out;
+    }
+    if (out.file === null || out.bundle !== null || out.transcript !== null || out.part !== null) return { error: USAGE };
     // Handed to git as the front of an argument: one starting with `-` would be read as an option.
     for (const k of ['sha', 'at']) {
         if (out[k] !== null && out[k].startsWith('-')) return { error: '--' + k + ' is a commit, not an option: ' + out[k] };
@@ -210,24 +270,25 @@ function main(argv) {
         process.stderr.write(args.error + '\n');
         return 2;
     }
+    const source = args.retro !== null ? args.retro : args.file;
     let text;
     try {
-        text = fs.readFileSync(args.file === '-' ? 0 : args.file, 'utf8');
+        text = fs.readFileSync(source === '-' ? 0 : source, 'utf8');
     } catch (e) {
-        process.stderr.write('cannot read ' + args.file + ': ' + e.message + '\n');
+        process.stderr.write('cannot read ' + source + ': ' + e.message + '\n');
         return 2;
     }
     let results;
     try {
-        results = checkReport(text, args);
+        results = args.retro !== null ? checkRetro(text, turnsFrom(args)) : checkReport(text, args);
     } catch (e) {
         process.stderr.write(e.message + '\n');
         return 2;
     }
-    process.stdout.write(format(results));
+    process.stdout.write(args.retro !== null ? formatRetro(results) : format(results));
     return results.some((r) => r.why) ? 1 : 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { findCites, checkReport, format, parseArgs };
+module.exports = { findCites, checkReport, format, parseArgs, turnsFrom, checkRetro };
