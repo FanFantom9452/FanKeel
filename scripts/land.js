@@ -113,10 +113,10 @@ function treeOf(all, data, sessionId, build, self) {
 }
 
 // scripts/station.js:225: taskkill /T /F takes the subtree with its top on
-// win32; elsewhere one pid. True when it is gone or was already.
-function close(pid) {
+// win32 when `subtree`; elsewhere one pid. True when it is gone or was already.
+function close(pid, subtree) {
     if (process.platform === 'win32') {
-        const r = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        const r = spawnSync('taskkill', ['/pid', String(pid)].concat(subtree ? ['/T'] : [], ['/F']), { windowsHide: true, stdio: 'ignore' });
         return r.status === 0 || r.status === 128 || !live.running(pid);
     }
     try {
@@ -140,11 +140,16 @@ function procLines(root, data, where, sessionId) {
     for (const pid of tree.close) ours.add(pid);
     const byPid = new Map(all.map((p) => [p.pid, p]));
     const mine = [...ours].map((pid) => byPid.get(pid)).filter(Boolean);
+    const left = reap.carrying(nodes, [root, PLUGIN]).filter((p) => !ours.has(p.pid));
+    for (const p of tree.left) if (!left.some((q) => q.pid === p.pid)) left.push(p);
+    // /T does not follow the list: a pid with a left process below it closes
+    // alone and no climb passes it, or a shared station dies with its shell.
+    const holds = new Set(left.flatMap((p) => ancestors(all, p.pid).slice(1)));
     const win = process.platform === 'win32';
     const topOf = (p) => {
         let t = p;
         const seen = new Set([t.pid]);
-        while (win && ours.has(t.ppid) && byPid.has(t.ppid) && !seen.has(t.ppid)) {
+        while (win && ours.has(t.ppid) && byPid.has(t.ppid) && !seen.has(t.ppid) && !holds.has(t.ppid)) {
             t = byPid.get(t.ppid);
             seen.add(t.pid);
         }
@@ -153,11 +158,9 @@ function procLines(root, data, where, sessionId) {
     const done = new Map();
     for (const p of mine) {
         const top = topOf(p);
-        if (!done.has(top.pid)) done.set(top.pid, close(top.pid));
+        if (!done.has(top.pid)) done.set(top.pid, close(top.pid, !holds.has(top.pid)));
     }
     const stuck = new Set(mine.filter((p) => !done.get(topOf(p).pid)).map((p) => p.pid));
-    const left = reap.carrying(nodes, [root, PLUGIN]).filter((p) => !ours.has(p.pid));
-    for (const p of tree.left) if (!left.some((q) => q.pid === p.pid)) left.push(p);
     const leftLine = (p, note) => 'left ' + p.pid + ' ' + ago(Date.now() - p.started) + ' ' + cut(p.cmd) + note;
     const note = (p) => (STATION_SERVE.test(p.cmd) ? ' (shared station)' : TUNE_SERVE.test(p.cmd) ? ' (tune serve)' : '');
     return mine.filter((p) => !stuck.has(p.pid)).map((p) => 'closed ' + p.pid + ' ' + cut(p.cmd))

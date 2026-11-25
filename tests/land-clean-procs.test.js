@@ -145,6 +145,68 @@ test('clean closes the tree under the session claude process, and leaves its boo
     }
 });
 
+// A background shell under claude that started the station: taskkill /T on
+// the shell would take the station with it.
+const FAKE_SHELL_CLAUDE = [
+    "'use strict';",
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    "const { spawn } = require('node:child_process');",
+    'const [dir, plugin] = process.argv.slice(2);',
+    "const opt = { stdio: 'ignore', windowsHide: true };",
+    'const wait = setInterval(() => {',
+    "    if (!fs.existsSync(path.join(dir, 'go'))) return;",
+    '    clearInterval(wait);',
+    "    const pid = spawn(process.execPath, [path.join(dir, 'fake-shell.js'), path.join(plugin, 'scripts', 'station.js'), path.join(dir, 'station.json')], opt).pid;",
+    "    fs.writeFileSync(path.join(dir, 'pids.json'), JSON.stringify({ shell: pid }));",
+    '}, 100);',
+    'setInterval(() => {}, 1000);',
+].join('\n');
+const FAKE_SHELL = [
+    "'use strict';",
+    "const { spawn } = require('node:child_process');",
+    'const [station, out] = process.argv.slice(2);',
+        // detached: libuv puts a non-detached child in a kill-on-close job on
+    // win32, so it would die with this node shell where a real shell's would not.
+    "const s = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', station, 'serve'], { stdio: 'ignore', windowsHide: true, detached: true });",
+    "require('node:fs').writeFileSync(out, JSON.stringify({ station: s.pid }));",
+    'setInterval(() => {}, 1000);',
+].join('\n');
+
+test('clean closes a background shell under claude and leaves the station it started @slow', async () => {
+    const { dir } = started('false');
+    const helpers = tmp('fankeel-landproc-fake-');
+    fs.writeFileSync(path.join(helpers, 'fake-shell.js'), FAKE_SHELL);
+    fs.writeFileSync(path.join(helpers, 'fake-claude.js'), FAKE_SHELL_CLAUDE);
+    const claude = spawn(process.execPath, [path.join(helpers, 'fake-claude.js'), helpers, PLUGIN], { windowsHide: true, stdio: 'ignore' });
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(helpers, f), 'utf8'));
+    let pids = {};
+    let kid = {};
+    process.env.FANKEEL_BOOT_MS = '1500';
+    try {
+        await settle();
+        assert.ok(registry.update(dir, A, (d) => { d.pid = claude.pid; d.updated = new Date().toISOString(); delete d.key; }));
+        await new Promise((r) => setTimeout(r, 2000));
+        fs.writeFileSync(path.join(helpers, 'go'), '');
+        await until(() => fs.existsSync(path.join(helpers, 'pids.json')) && fs.existsSync(path.join(helpers, 'station.json')), 'the shell to start the station');
+        pids = read('pids.json');
+        kid = read('station.json');
+        await settle();
+        const res = land.main(['clean', '--session', A, '--root', dir]);
+        assert.equal(res.code, 0, res.text);
+        assert.match(res.text, new RegExp('^closed ' + pids.shell + ' ', 'm'));
+        assert.match(res.text, new RegExp('^left ' + kid.station + ' \\d+[mh] .*\\(shared station\\)$', 'm'));
+        await until(() => !alive(pids.shell), 'the shell to end');
+        await settle();
+        assert.equal(alive(kid.station), true, 'the shared station was closed with its parent');
+    } finally {
+        delete process.env.FANKEEL_BOOT_MS;
+        for (const pid of [pids.shell, kid.station, claude.pid]) {
+            try { process.kill(pid, 'SIGKILL'); } catch (e) { /* already gone */ }
+        }
+    }
+});
+
 test('a registry pid that is not alive closes no tree and says why @slow', () => {
     const { dir } = started('false');
     assert.ok(registry.update(dir, A, (d) => { d.pid = 2147483646; d.updated = new Date().toISOString(); }));
