@@ -2,7 +2,12 @@
 label: handoff
 title: 交棒｜away 被當 handoff
 description: 現在：使用者在 gate 的 Other 寫「GO TO BUILD AND 交棒」想要 away，controller 讀成 hand off 跑了 task.js next --handoff。 缺什麼：自由文字分不清 hand off 與 away 時不會先問；長 build 的 gate 沒有「設成 away」選項；--from-gate 在 stage 切換後讀錯 gate；Stop hook 不知道 entry 已交棒。 不補會怎樣：使用者要離開時 session 反而停下等 Adopt，工作沒人跑。
-state: ready
+state: done
+done:
+  at: 2026-11-25
+  sha: 4ae757c5f
+  disposition: done
+  session: 12404e2d-af65-4f62-8036-d871bcdae8e1
 ---
 
 來源：使用者在 task-20261121T201432 design stage 貼來（2026-11-23），事件發生在 Trovara 專案 task-20261123T050413。
@@ -14,3 +19,13 @@ state: ready
 4. Stop hook 遇到 entry 已標 handed off 時，說「這個 session 已交棒，等新 session Adopt」，不叫它派工作。
 相關：`lib/stages.js:871` 附近的 controller 規則、`scripts/task.js` next --handoff。
 完成條件：重放上面那段回答，controller 跑 `task.js away` 而不是 --handoff，或至少先問一題分清楚；--from-gate 在 stage 切換後不再報 No gate block；Stop hook 對已交棒的 entry 說明在等 Adopt。
+
+## 完成紀錄
+
+away 與 handoff 分開：只有 --from-gate 的交棒標記 handed off. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-12404e2d)
+
+- commit 4ae757c5f
+- commit 9ab52150f
+- commit bcf26aaa0
+- commit 8208a0a34
+- commit 7fa3a5b70

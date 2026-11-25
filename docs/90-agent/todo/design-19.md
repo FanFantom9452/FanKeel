@@ -2,7 +2,12 @@
 label: design
 title: 工作流從使用者出發｜待做
 description: 現在：畫面任務的設計問錯東西——情境表只問版面（典型、極端、0-1-多筆，資料取自 fixture 或自己編），沒量真實資料多大、沒定載入預算，驗收漏走流程也照過。缺什麼：產品的使用者頁、必填的資料量與預算、會失敗的驗收尾端。不補會怎樣：Station 這類畫面繼續做出來不能用，自動化沒有意義。
-state: ready
+state: done
+done:
+  at: 2026-11-25
+  sha: 287741b32
+  disposition: done
+  session: 12404e2d-af65-4f62-8036-d871bcdae8e1
 ---
 
 來源：判決 docs/90-agent/judgements/2026-11-24-workflow-users-first.md（pick：先補使用者頁和資料量，再拆短規則；使用者 2026-11-24 選了這個順序），回顧 docs/90-agent/reports/2026-11-24-station-history.md。
@@ -40,3 +45,11 @@ state: ready
 - 任務二：沒有畫面的 design 任務不讀步驟檔，SKILL.md 不超過新上限，eval 不變差，suite 綠。
 
 2026-11-24 2026-11-24 第五輪（task-20261124T130719）：任務一裡，users.md 第 0 步、direction.md 與 entryProblem 由 B1 組做；plan lint 的兩條（design 有 ## Situation 卻沒有 flow 表；## Situation 底下那一行裸的 budget: 沒有 task 用 **Budget:** 認領，認領的檔要是那個 task 的 Test:）、renderFileRefusal(file, claimed) 的 walk 檢查（每個認領的 flow 要有 walk F<n>: ok），以及 ledger.js complete／fix --render 用 lib/plantasks.js 的 flowsClaimed(plan, n) 把認領的 flow 傳進去，由 B2 組做。還沒做：task.js stage --render 走沒有 plan 的路線，不認領 flow；fankeel-plan skill 沒寫 **Budget:**，規則只在 lint 訊息裡；任務二；下一個 Station 分段讀取任務的實地驗收。
+
+## 完成紀錄
+
+plan lint 認得流程表與 budget 行，render walk 只看被認領的檔. 詳見 [任務紀錄](../records/2026-11.md#r-2026-11-25-12404e2d)
+
+- commit 287741b32
+- commit 0ddfe1aac
+- commit bde6590ff
