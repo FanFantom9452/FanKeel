@@ -2,7 +2,8 @@
 // notify-1 and station-chartroom-vendored-1: the five notify.* keys and
 // station.chartroom are gone from the profile, and a machine profile that
 // still holds them loads as if they were not there (lib/profile.js reads only
-// KEYS), keeping them on the next write.
+// KEYS), keeping them on the next write. notify-3 (2026-11-26 patrol §5): the one
+// notify key there is, notify.push, is the lock-screen Web Push switch — machine only, off.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,4 +33,18 @@ test('an old machine profile holding them loads clean, and a write keeps them', 
     assert.equal(profile.write(file, 'station.remote', 'false').ok, true);
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(raw['notify.gate'], true, 'left as it was: inert, not migrated');
+});
+
+test('notify.push is the one notify key: off or on, builtin off, machine only', () => {
+    assert.deepEqual(Object.keys(profile.KEYS).filter((k) => k.startsWith('notify.')), ['notify.push']);
+    assert.deepEqual(profile.parseValue('notify.push', ' ON '), { value: 'on' });
+    assert.deepEqual(profile.parseValue('notify.push', 'off'), { value: 'off' });
+    assert.match(profile.parseValue('notify.push', 'true').error, /^notify\.push is off or on$/);
+    const cfg = tmp('fankeel-notify-push-');
+    assert.equal(profile.read(null, cfg).values['notify.push'], 'off');
+    assert.equal(profile.read(null, cfg).sources['notify.push'], 'builtin');
+    assert.match(profile.write(profile.projectFile(cfg), 'notify.push', 'on').reason, /machine-wide/);
+    assert.equal(profile.write(profile.machineFile(cfg), 'notify.push', 'on').ok, true);
+    assert.equal(profile.read(null, cfg).values['notify.push'], 'on');
+    assert.equal(Object.prototype.hasOwnProperty.call(profile.WIZARD_KEYS, 'notify.push'), false, 'off the station wizard');
 });

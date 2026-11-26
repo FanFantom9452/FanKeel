@@ -53,6 +53,7 @@ source_of_truth: lib/profile.js
 | `foreign.model` | `lib/profile.js:661` | 送到 foreign.url 的模型名；沒設就是 off | 一致（只讀機器層） |
 | `foreign.tasks` | `lib/profile.js:642` | 哪幾件工作可走外部模型，只收 bench 全對的（`parseForeignTasks`） | 一致（只讀機器層） |
 | `foreign.via` | `lib/profile.js:662` | 走哪條路，這一輪只有 http | 一致（只讀機器層） |
+| `notify.push` | `lib/webpush.js:98`、`lib/profile.js:624` | gate 開出時推不推鎖屏通知（`pushOn`、`tick`）；`/station/push/subscribe` 收不收訂閱 | 一致（只讀機器層） |
 | `prompt.all` | `lib/render.js:143` | 每站規則最後附的一句 | 一致 |
 | `prompt.survey` | `lib/render.js:143` | survey 站規則最後附的一句 | 一致 |
 | `prompt.design` | `lib/render.js:143` | design 站規則最後附的一句 | 一致 |

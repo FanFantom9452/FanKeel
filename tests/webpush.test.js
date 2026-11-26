@@ -108,4 +108,43 @@ test('the service worker part shows the push text and opens /m', () => {
     assert.match(webpush.SW_PUSH, /openWindow\('\/m'\)/);
 });
 
+test('tick: off sends nothing; on sends each new gate once per phone, the question alone', async () => {
+    const off = machine(false);
+    const p = phone();
+    assert.equal(webpush.addSubscription(off, p.sub).ok, true);
+    const sent = [];
+    const send = async (endpoint, body, headers) => { sent.push({ endpoint, body, headers }); return { status: 201 }; };
+    assert.deepEqual(await webpush.tick(off, [gate('s1', 1, '核准？')], { send }), { pushed: 0, dropped: 0 });
+    assert.equal(sent.length, 0, 'notify.push off');
+
+    const cfg = machine(true);
+    const two = phone();
+    assert.equal(webpush.addSubscription(cfg, p.sub).ok, true);
+    assert.equal(webpush.addSubscription(cfg, Object.assign({}, two.sub, { endpoint: 'https://fcm.googleapis.com/fcm/send/x' })).ok, true);
+    assert.equal(webpush.wanted(cfg), true);
+    const gates = [gate('s1', 1000, '核准這份 design？'), gate('s2', 2000, null)];
+    assert.deepEqual(await webpush.tick(cfg, gates, { send }), { pushed: 4, dropped: 0 });
+    assert.equal(sent.length, 4);
+    assert.equal(decrypt(sent[0].body, p.ua, p.auth), '核准這份 design？');
+    assert.equal(decrypt(sent[2].body, p.ua, p.auth), 'plan gate 在等你', 'no question: the stage line');
+    assert.equal(sent[0].headers['content-encoding'], 'aes128gcm');
+    assert.match(sent[0].headers.authorization, /^vapid t=/);
+    assert.deepEqual(await webpush.tick(cfg, gates, { send }), { pushed: 0, dropped: 0 }, 'already pushed');
+    assert.equal(sent.length, 4);
+    assert.deepEqual(await webpush.tick(cfg, [gate('s1', 3000, '核准這份 plan？')], { send }), { pushed: 2, dropped: 0 }, 'the same session at a new gate');
+});
+
+test('tick drops a subscription the service says is gone, and logs any other refusal once', async () => {
+    const cfg = machine(true);
+    const p = phone();
+    const q = phone();
+    assert.equal(webpush.addSubscription(cfg, p.sub).ok, true);
+    assert.equal(webpush.addSubscription(cfg, Object.assign({}, q.sub, { endpoint: 'https://fcm.googleapis.com/fcm/send/y' })).ok, true);
+    const lines = [];
+    const send = async (endpoint) => ({ status: endpoint.includes('apple') ? 410 : 403 });
+    assert.deepEqual(await webpush.tick(cfg, [gate('s1', 1, 'x')], { send, log: (l) => lines.push(l) }), { pushed: 0, dropped: 1 });
+    assert.deepEqual(webpush.load(cfg).subs.map((s) => s.endpoint), ['https://fcm.googleapis.com/fcm/send/y']);
+    assert.deepEqual(lines, ['station: push to fcm.googleapis.com answered 403']);
+});
+
 module.exports = { decrypt };
