@@ -19,8 +19,8 @@ const NAME: Record<Tool, string> = { select: '選取', 'add-node': '新增節點
 const KEY: Record<Tool, string> = { select: 'V', 'add-node': 'N', 'add-edge': 'E', mark: 'M' };
 const HINT: Record<Tool, string> = { select: '拖節點移動，雙擊改名；拖空白處平移', 'add-node': '點空白處放一個節點；拖空白處仍是平移',
   'add-edge': '先點起點的節點，再點終點的節點', mark: '點一個節點，寫下要 AI 看什麼；標記會寫進答案' };
-// 板子寬到無法用 86%（組名仍有 12px）塞進框內時，打開會靠左、右邊在框外；
-// 所以窄螢幕上把滑鼠字眼換成往右滑的提示。
+// 螢幕寬 520px 以下時，滑鼠提示隱藏、顯示這句往右滑的提示（不看板子多寬）；
+// 比框還寬的板子以 86% 打開，靠左，右邊在框外。
 const TOUCH = <span className="bd-hint-touch">，往右滑看更多</span>;
 // 圖例的線與記號：[名字, 意思, 32×24 的圖]
 const MARKS = [
