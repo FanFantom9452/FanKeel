@@ -12,8 +12,8 @@ source_of_truth: lib/stages.js, lib/plantasks.js
 Produces an approach someone agreed to — and for `architectural`, a spec file.
 
 **Done when** one approach, its file table, the criterion that fails now and
-passes after, the check against the map and the one unverified thing are all on
-screen.
+passes after, the check against the map, the `costliest:` line and the one
+unverified thing are all on screen.
 
 - `<plugin>` 是本檔往上兩層；規則全文見 fankeel skill 的 `## Script paths`。
 
@@ -62,6 +62,14 @@ gets decomposed first, each piece in its own cycle.
 ### 2. One approach
 
 With trade-offs. Lead with it and say why.
+
+One trade-off is always written in the user's terms: the part of this approach
+that costs the most to build and to keep right, and the change to what the user
+sees or is promised that would make it unnecessary —
+`costliest: <part> — without it the user <sees or does what instead>`.
+Put it beside the one unverified thing; the user answers it at the gate, you do
+not answer it for them. `costliest: none — <why>` is a complete answer. A
+simpler approach, or an ask that looks wrong, is said on this line too.
 
 Cut ruthlessly: no abstraction for single-use code,
 no configurability nobody requested, no error handling for impossible states. If
@@ -241,9 +249,6 @@ clarification.
 page, a written file, a printed report — checked against itself, not against a
 unit: two figures the artefact derives from one source have to agree. Name the
 check rather than the widget it lands on.
-
-If a simpler approach exists, or the ask itself looks wrong, say so before
-building it.
 
 ### 5. Check against the map
 
