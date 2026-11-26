@@ -194,4 +194,5 @@ test('pane-36: the TODO pill counts the picks while survey holds them; handed on
     const plan = { name: 'p.md', done: [1], tasks: [{ n: 1, name: '一', user: false }, { n: 2, name: '二', user: false }] };
     assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('build'), plan })), { tasks: '1/2' });
     assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan'), picks: undefined })), { todo: '3' }, 'bucket unread: the TODO tab keeps them');
+    assert.deepEqual(svg.tabCounts(Object.assign({}, base, { entry: at('plan'), picks: null })), { tasks: '…' }, 'bucket not read yet (null): the tasks tab draws grey bars under a … head, so its pill says …, not nothing');
 });
