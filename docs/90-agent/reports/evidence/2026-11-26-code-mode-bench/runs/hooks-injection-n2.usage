@@ -1,0 +1,1 @@
+{"calls":7,"in":14,"cw":138114,"cr":512080,"out":6755,"wtok":361225,"cost":0.668,"toolChars":339617,"tools":{"Glob":1,"Read":26,"Bash":3,"Grep":2},"secs":60,"answerLen":5416,"done":true}

@@ -1,0 +1,7 @@
+Project root: F:/ymlab/fankeel (source of the fankeel Claude Code plugin; Windows, Git Bash). Open TODO entries live at docs/90-agent/todo/<id>.md. Read these 11 whole: flaky-1, flaky-3, flaky-4, flaky-5, flaky-6, test-1, test-8, test-14, test-19, audit-10, await-15.
+Questions:
+1. Per entry: status (ready/watch/blocked/decision), date opened, date of last note, the test file(s) it names, the suspected cause it states, and the condition that closes it or its next check — each with path:line.
+2. Which entries name the same test file, the same symptom (red only in the full suite, green alone or on rerun) or the same suspected cause (port, serve restart, temp dir, timing, machine load)? Propose merge groups strictly from what the entries say; name any entry that another already supersedes or that says the red has not recurred since a date.
+3. Does scripts/suite.js (or whatever runs the full suite — Grep scripts/ for retry, flaky, quarantine, rerun) already have a retry or quarantine mechanism, and does any entry reference it? path:line.
+4. test-19 says the suite is too slow: quote the measured duration and the wait condition.
+Rules: read-only — change no file; no git stash/checkout/reset/clean/fetch/push; never run find from a drive root. Return at most 70 lines: only the lines that decide the questions, each with path:line, then one line 'could not check: ...'. No file dumps.
