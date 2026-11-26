@@ -2,7 +2,7 @@
 label: agent
 title: Code Mode｜推出後再測
 description: 現在：Code Mode（CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1）讓模型在 REPL 裡用一段腳本連續呼叫工具；但它只能在互動式終端機開，-p、Desktop 和 Remote Control 都開不了，而 fankeel 的派工與主 session 多半在這些地方。 缺什麼：11-26 量了四次（reader、440 個 session、planner brief、各站腳本串），能省的都在雜訊內或約 2%，又只能在終端機裡用。 不補會怎樣：現在硬接只會多一條沒人走得到的分支；所以先放觀察，等它推出到 -p 或 Desktop，再照四份報告的做法重量一次。
-state: watch
+state: blocked
 link: agents/fankeel-reader.md
 group: Code Mode 的開放條件
 timing: upstream: Code Mode 能在 claude -p 或 Desktop 開啟，或脫離實驗功能
