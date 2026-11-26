@@ -2,8 +2,11 @@
 label: verify
 title: 禁用寫法表｜自己先開 task 層
 description: 現在：交件聯鎖 11-16 落地後沒有任何專案宣告 task 層，fankeel 糾正 agent 寫法的出口只有文字，registry 的鎖規矩只寫在註解裡、曾被繞過九次。 缺什麼：一張逐行比對的禁用寫法表與跑它的腳本，fankeel 自己的 task 層，retro 能提表的一列。 不補會怎樣：同一個寫法錯誤只靠 reviewer 的模型判斷或下一句規則文字擋，交件聯鎖也一直沒有真任務使用。
-state: ready
+state: blocked
 link: lib/registry.js
+group: 禁用寫法表 30 天檢討
+timing: on: 12-25
+stamp: 2026-11-26
 ---
 
 來源：2026-11-25 判決 slop-four-slogans（docs/90-agent/judgements/2026-11-25-slop-four-slogans.md）。使用者貼 Threads 貼文（@pbw2049）把 Lauren Tan〈All Code Is Slop〉濃縮成四句：刪註解與 markdown、七成 token 花在驗證、禁難用對的 API、難處用 TLA／Lean。判官 pick：只做第三句，先用在 fankeel 自己身上；第一、二、四句這次都不做成功能。
@@ -96,3 +99,5 @@ pick 補充（:334、:346、:354、:358-360）：影片沒說檢查在寫入當�
 - brief 的借用候選（:43）：名詞換動詞（刪 markdown→讓規則只有一個會執行的家；禁 API→在寫的當下拒絕；TLA／Lean→窮舉狀態而非抽樣）；brief 舉的航空檢查表對互鎖、晶片形式等價檢查判官沒採，採的是上面四個。
 - 45.9% 出處（:250）：`docs/90-agent/judgements/2026-10-19-weekly-token-composition.md:107-120` 的列相加，同樣算法。
 - 判官沒讀到的（:130、:371、:373）：`hooks/gate.js` 內部與 `taskCheckRefusal` 本體；Trovara `docs/agent/architecture/*.md` 有沒有寫法規則；`CONTRIBUTING.md:41` 只看到點名 new dependency 那一行。設計階段要補讀。
+
+2026-11-26 TODO 全表盤點（task-20261126T144538）：四項都已落地，suite 已跑 ban-check.js，等 2026-12-25 的 30 天檢討，從 Ready 移到 Blocked。
