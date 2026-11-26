@@ -20,3 +20,5 @@ monitor 在磁碟上沒有任何檔，workflow 的 wf_*.json 沒有狀態欄，�
 ## 為什麼還開著
 
 引擎目前沒有開放這份清單，硬做只能顯示每輪結束時的舊資料，等 API 出現再做。
+
+2026-11-26 2026-11-26 CC 2.1.329 起 Stop 與 SubagentStop hook 在 `background_tasks` 裡把 Monitor 的腳本列成 `monitor`，不再是 `shell`（changelog :552）；lib/phone.js:147-158 原樣存 `type`，lib/ 與 station-ui/src 沒有地方比對 `'shell'`，不用改碼。monitor 的來源仍只有這份快照，本條條件不變（judgement: docs/90-agent/judgements/2026-11-26-cc-2-1-317-332.md）

@@ -93,6 +93,8 @@ test('unregModel: the transcript becomes chat lines — typed text, Claude\'s wo
     assert.equal(p.state, 'running');
     assert.equal(p.machine, 'office');
     assert.equal(p.bridge, true);
+    assert.equal(mobile.unregModel(Object.assign({}, u, { status: 'waiting' }), [], NOW, 'office', true).state, 'waiting');
+    assert.equal(mobile.unregModel(Object.assign({}, u, { status: 'idle' }), [], NOW, 'office', true).state, 'idle');
     const gone = mobile.unregModel(u, [], NOW, 'office', false);
     assert.equal(gone.state, 'ended');
     assert.equal(gone.bridge, false);

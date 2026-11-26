@@ -1087,6 +1087,7 @@ is corrected by the next one, not by rewriting this.
 | Is pierridotite/mobile-agent-testers useful for fankeel's verification workflow, or hype — and what, if anything, is … | [90-agent/judgements/2026-11-26-mobile-agent-testers.md](90-agent/judgements/2026-11-26-mobile-agent-testers.md) — *judged 2026-11-26, fable 5.2* |
 | Brief: 一篇 Threads 貼文的「5 輪重開 + spec + ADR 斷路器」，對照 fankeel 與 pstack，差距在哪、誰比較完整 | [90-agent/judgements/2026-11-26-threads-adr-restart.md](90-agent/judgements/2026-11-26-threads-adr-restart.md) — *judged 2026-11-26, fable 5.2* |
 | OpenHands（自主 AI 軟體工程師）和 fankeel 工作流比一比：哪裡像、哪裡不同、fankeel 該借什麼 | [90-agent/judgements/2026-11-26-openhands-vs-fankeel.md](90-agent/judgements/2026-11-26-openhands-vs-fankeel.md) — *judged 2026-11-26, fable 5.2* |
+| Claude Code 2.1.317–2.1.332 裡，fankeel 該跟著更新什麼？ | [90-agent/judgements/2026-11-26-cc-2-1-317-332.md](90-agent/judgements/2026-11-26-cc-2-1-317-332.md) — *judged 2026-11-26, fable 5.2* |
 | spec-kit 全面深度分析：它實際怎麼運作，fankeel 該從中拿走什麼 | [90-agent/judgements/2026-11-26-spec-kit.md](90-agent/judgements/2026-11-26-spec-kit.md) — *judged 2026-11-26, fable 5.2* |
 | 1 — @designmotionhq 深度提取：提煉哪些、和以前提煉的比、怎麼按產品與場景分類注入 | [90-agent/judgements/2026-11-26-designmotionhq-extract.md](90-agent/judgements/2026-11-26-designmotionhq-extract.md) — *judged 2026-11-26, fable 5.2* |
 | gate 要怎麼真的用圖跟使用者解釋「我們現在在做什麼」——AFFiNE 的圖表渲染器放進比較後，fankeel 採哪條路 | [90-agent/judgements/2026-11-26-gate-diagram-explain.md](90-agent/judgements/2026-11-26-gate-diagram-explain.md) — *judged 2026-11-26, fable 5.2* |
