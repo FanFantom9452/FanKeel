@@ -38,6 +38,14 @@ export function compacts(entry: Entry | null): boolean {
   return !(entry.stage === 'ask' && !entry.task)
 }
 
+// compact-9: what a long task loses at compaction is what the user said, not
+// the bookkeeping. Measured 2026-11-26 over the 99 summaries in this
+// project's transcripts: all were Claude Code's own auto compactions, all kept
+// its built-in "4. Errors and fixes" and "6. All user messages" sections, and
+// none held a line of this list — so whether these instructions are appended
+// to that prompt or replace it is unmeasured. The three lines after the class
+// say the cookbook's order (user corrections > errors > work in progress >
+// work done) either way.
 export function instructionsFor(id: string, entry: Entry, pluginRoot: string): string {
   // hooks/gate.js held a question back from a user who is away (awayAt):
   // hooks/inject.js asks it again on the user's next message, from the summary.
@@ -49,6 +57,9 @@ export function instructionsFor(id: string, entry: Entry, pluginRoot: string): s
     `- session ${id} (every task.js call needs --session ${id})`,
     `- task: ${String(entry.task)}`,
     `- stage: ${String(entry.stage)}, class: ${String(entry.class ?? 'unknown')}`,
+    '- every correction the user made, in the user\'s own words, and the approach it replaced',
+    '- every approach that failed or that the user turned down, with why, so it is not tried again',
+    '- when space runs short, keep in this order: user corrections, then errors, then work in progress, then work already done',
     '- the plan file path, the build group in progress, and every task already recorded complete',
     '- the agentId of every dispatched agent that has not returned yet, and what it was sent to do',
     '- the last handoff and commit file paths named in the conversation',

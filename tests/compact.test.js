@@ -293,6 +293,24 @@ test('the summary is told to keep the design.md and context.md paths', async () 
     assert.equal(lines[lines.length - 1], '- the plugin scripts live under F:/plugin/scripts');
 });
 
+// compact-9 (docs/90-agent/todo/compact-9.md): the cookbook's order — user
+// corrections, then errors, then work in progress, then work done. Whether
+// the engine appends these to its own summary prompt or replaces it is not
+// measured, so the list says it either way.
+test('the summary keeps the user\'s corrections and failed approaches, corrections first', async () => {
+    const { instructionsFor } = await load();
+    const lines = instructionsFor(ID, live, 'F:/plugin').split('\n');
+    const at = (re) => lines.findIndex((l) => re.test(l));
+    const correction = at(/^- every correction the user made, in the user's own words, and the approach it replaced$/);
+    const failed = at(/^- every approach that failed or that the user turned down, with why, so it is not tried again$/);
+    const order = at(/^- when space runs short, keep in this order: user corrections, then errors, then work in progress, then work already done$/);
+    assert.ok(correction > 0, lines.join(' | '));
+    assert.ok(failed > correction, lines.join(' | '));
+    assert.ok(order > failed, lines.join(' | '));
+    assert.ok(order < at(/^- the plan file path/), 'the retain order comes before the task bookkeeping');
+    assert.equal(lines[lines.length - 1], '- the plugin scripts live under F:/plugin/scripts');
+});
+
 test('awayAt on the entry compacts under the threshold; without it the same tokens do not', async () => {
     const mod = await load();
     const away = fake({ tokens: 5, files: entryAt('F:/proj', { ...live, awayAt: 1 }) });
