@@ -973,6 +973,8 @@ clear, and `— 超過 worktree.limit <n>` when the idle count passes the limit 
 `worktrees: not read — …` when the sweep could not run; the line is left out when
 nothing is idle or clearable. It reads this with a dry-run sweep, so it still writes nothing.
 
+A TODO id that another live session linked with `task.js start --todo` (or a handed-off entry waiting for pickup) is marked `— 在做 <id8>` (`交棒 <id8>` for a handoff) in the `todo:` block; the `Ready` line then reads `Ready N — H 在做（別的 session），F 可拿`, a held Needs a decision is not offered, and the `patrol:`/`start:` lines count only unheld ids. Liveness that cannot be measured marks nothing. `task.js start --todo` prints a `refused:` line naming every held id and starts nothing; `--force` starts them anyway. There is no lock: two patrols starting at the same instant can both pass the check, a race accepted.
+
 ## The survey scanner, at length
 
 **Before the terms, the tree.** `orient` has already listed the directories, the

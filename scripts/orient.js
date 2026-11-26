@@ -26,6 +26,7 @@ const { trackedFiles, isRepo } = require('../lib/tracked.js');
 const { isSubtree } = require('./survey.js');
 const registry = require('../lib/registry.js');
 const live = require('../lib/live.js');
+const { todoHolders } = require('../lib/todoholders.js');
 const { firstTable, mapBehindLines } = require('../lib/map.js');
 const { git, orderByEdit } = require('../lib/blame.js');
 const { human } = require('../lib/report.js');
@@ -517,7 +518,12 @@ function entryLine(e, folder, timingTitle) {
     return '      ' + (t.length > TODO_ENTRY_WIDTH ? t.slice(0, TODO_ENTRY_WIDTH - 1) + '…' : t);
 }
 
-function todoBlock(dir, now) {
+function todoBlock(dir, now, holders) {
+    const held = holders || {};
+    const mark = (e) => {
+        const h = e.id && held[e.id];
+        return h ? ' — ' + (h.handoff ? '交棒 ' : '在做 ') + h.sessionId.slice(0, 8) : '';
+    };
     let loaded;
     try {
         loaded = todoFiles.load(dir, now);
@@ -535,13 +541,17 @@ function todoBlock(dir, now) {
     const folder = loaded.mode === 'folder';
     const all = loaded.entries;
     const needs = all.filter((e) => e.section === 'Needs a decision');
-    const ordered = orderByEdit(dir, 'TODO.md', needs);
+    // A decision another live session has taken is not offered; it stays in
+    // the full list below, marked.
+    const ordered = orderByEdit(dir, 'TODO.md', needs).filter((e) => !(e.id && held[e.id]));
     const timings = loaded.timings;
 
     const blocked = timings.filter((t) => t.section === 'Blocked');
     const watch = timings.filter((t) => t.section === 'Watch');
     const ready = all.filter((e) => e.section === 'Ready');
     const readyCount = ready.length;
+    const readyHeld = ready.filter((e) => e.id && held[e.id]);
+    const freeReady = ready.filter((e) => !(e.id && held[e.id]));
     const blockedCount = all.filter((e) => e.section === 'Blocked').length;
     const watchCount = all.filter((e) => e.section === 'Watch').length;
     const dueCount = blocked.filter((t) => t.due).length;
@@ -558,8 +568,8 @@ function todoBlock(dir, now) {
     const shown = ordered.slice(0, limit);
 
     const lines = ['todo: ' + (folder ? loaded.folder + '/' : 'TODO.md'),
-        '  Ready ' + readyCount];
-    if (folder) for (const e of ready) lines.push('    [' + e.id + ']' + (e.title ? ' ' + e.title : ''));
+        '  Ready ' + readyCount + (readyHeld.length ? ' — ' + readyHeld.length + ' 在做（別的 session），' + freeReady.length + ' 可拿' : '')];
+    if (folder) for (const e of ready) lines.push('    [' + e.id + ']' + (e.title ? ' ' + e.title : '') + mark(e));
     if (needsCount === 0) {
         lines.push('  Needs a decision 0');
     } else {
@@ -571,7 +581,7 @@ function todoBlock(dir, now) {
             const t = (folder ? '[' + e.id + '] ' + (e.title || e.text) : e.text).replace(/\s+/g, ' ').trim();
             lines.push('    ' + (t.length > TODO_ENTRY_WIDTH ? t.slice(0, TODO_ENTRY_WIDTH - 1) + '…' : t));
         }
-        const more = needsCount - shown.length;
+        const more = ordered.length - shown.length;
         if (more > 0) lines.push('    and ' + more + ' more, not listed — Other takes one by name');
     }
     // Every timing, every time: what is waiting is on screen whether or not
@@ -595,10 +605,12 @@ function todoBlock(dir, now) {
             + ' — retired heading, not offered; run todo-check --migrate');
     }
     lines.push('  patrol: ' + (patrol ? 'always offered last as "TODO 全表盤點", builds Ready — ' + dueCount + ' due + ' + staleCount + ' stale'
+        + (readyHeld.length ? ', starts only the ' + freeReady.length + ' unheld Ready' : '')
         : (folder ? loaded.folder + '/' : 'TODO.md') + ' has no entries, not offered'));
     if (folder) {
         lines.push('  start: `task.js start --todo <id>` for each entry the picked option covers — the one entry,'
-            + ' or every Ready id when the patrol is picked');
+            + (readyHeld.length ? ' or every unheld Ready id (' + freeReady.length + ') when the patrol is picked'
+                : ' or every Ready id when the patrol is picked'));
     }
     // Every entry, every heading, last: the lines above offer at most three
     // and print Blocked and Watch as timings, and the opening asks from what is
@@ -612,12 +624,17 @@ function todoBlock(dir, now) {
         lines.push('  every entry, by heading:');
         for (const [s, es] of listed) {
             lines.push('    ' + s + ' ' + es.length);
-            for (const e of es) lines.push(entryLine(e, folder, titleAt.get(e.timing)));
+            for (const e of es) lines.push(entryLine(e, folder, titleAt.get(e.timing)) + mark(e));
         }
     }
     const audit = auditLine(dir, now);
     if (audit) lines.push(audit);
     return lines;
+}
+
+function holdersOf(result) {
+    if (!result.stateRoot) return {};
+    return todoHolders(result.stateRoot, live.envSession(result.configDir, process.env), result.configDir);
 }
 
 function report(result) {
@@ -761,7 +778,7 @@ function report(result) {
         // container for one — and the scan root's otherwise, because there is
         // no more specific TODO.md this could mean.
         const todoDir = insideBreakdown ? path.resolve(result.root, one.base) : result.root;
-        const todo = todoBlock(todoDir, result.now);
+        const todo = todoBlock(todoDir, result.now, holdersOf(result));
         if (todo) {
             lines.push('');
             lines.push(...todo);
