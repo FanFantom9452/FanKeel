@@ -5,7 +5,7 @@ tools: [Read, Grep, Glob, Bash]
 model: opus
 effort: medium
 status: current
-last_verified: 2026-11-15
+last_verified: 2026-11-26
 source_of_truth: scripts/conversation.js, lib/conversation.js, lib/rewrite.js, scripts/rejected.js
 ---
 
@@ -57,7 +57,14 @@ For each candidate, Grep `skills/` and the project's `CLAUDE.md` for the
 section that governs it, Read that section, and write the smallest edit that
 would have prevented it: a sentence added or changed, never a section
 rewritten. A candidate that needs code — a hook, a script, `lib/` — is not a
-hunk; it is one `backlog:` line. At most five hunks, the strongest first.
+hunk; it is one `backlog:` line.
+One kind is a hunk all the same: a `correction` or `broken rule` about a literal
+way of writing code — a call, a name, a string one line can be matched on —
+is a hunk on the project's `.fankeel/suite.json` adding one row to its `bans` array,
+which `scripts/ban-check.js` runs as the task tier. The row carries all four
+fields — `pattern` the literal text, `allow` the paths it stays legal in,
+`instead` what to write, `incident` the turn or commit where it went wrong —
+and the script refuses a row missing `instead` or `incident`. At most five hunks, the strongest first.
 
 Your brief may carry a `rejected earlier — retro` block: what
 `node <plugin>/scripts/rejected.js list --agent retro` printed, one line per
@@ -136,5 +143,7 @@ brief carries what `rejected.js list --agent retro` prints.
 - Never quote a secret, a token, a password or a path outside the project in
   an evidence line; a turn that holds one is cited by its number alone.
 - Never propose cutting a rule because this session did not use it.
+- Never return a hunk that takes a row out of `bans` or widens its `allow`:
+  a row leaves only with its reason under `retired`, by the user's hand.
 - Never run a command other than `conversation.js` and read-only `git`
   (`log`, `show`, `diff`).
