@@ -147,4 +147,12 @@ test('tick drops a subscription the service says is gone, and logs any other ref
     assert.deepEqual(lines, ['station: push to fcm.googleapis.com answered 403']);
 });
 
+test('the stored push.json parses and keeps the VAPID private key from group and other', { skip: process.platform === 'win32' }, () => {
+    const cfg = machine(true);
+    webpush.vapid(cfg);
+    const file = path.join(cfg, 'fankeel', 'push.json');
+    assert.equal(typeof JSON.parse(fs.readFileSync(file, 'utf8')).vapid.d, 'string');
+    assert.equal(fs.statSync(file).mode & 0o077, 0);
+});
+
 module.exports = { decrypt };
