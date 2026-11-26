@@ -37,3 +37,29 @@ so a read then a write gives back the same bytes.
 {"node":"b","in":"main","label":"Output","lane":"system"}
 {"edge":"e1","in":"main","from":"b","to":"a","label":"again","dash":true}
 ```
+
+## Views pele draws
+
+A view with `"render":"mermaid"` is drawn by the vendored pele
+(`assets/station/vendor/pele.js`) instead of the layout here. `lib/board.js`
+`toMermaid` turns the view into a Mermaid `flowchart` — node ids become `n0`,
+`n1`… and are put back as each `.pele-node`'s `data-id` — and pele, loaded once
+into an empty `node:vm` context, draws it. Shapes `diamond`, `round`,
+`stadium`, `circle` and `ellipse` keep their shape, the rest are boxes; a node
+or edge with `strokeWidth` 3 or more is bold, `dash` is dashed. When pele does
+not load or cannot draw the view, `renderBoard` and `renderViews` draw the same
+board with this directory's layout. Only the gate's flow view
+(`lib/gateflow.js` `flowBoard`) is written this way; decomposition trees and
+change frames stay on this layout
+(docs/90-agent/plans/2026-11-27-gate-diagram-fix-design.md §4, §5).
+
+## TB layout: rows of four, lines from the bottom
+
+In a TB view, a layer of more than 4 nodes wraps into rows of 4, in order; the
+rows belong to the same layer, and the next layer starts under the last row.
+Nodes with no edge are laid out 4 to a row. A line whose target sits below its
+source leaves the source's bottom edge and enters the target's top; n such
+lines from one source share its bottom edge at n evenly spaced points. Lines
+inside one row, or going back up, keep the side ports. LR views are unchanged
+(geometry/layout.js and geometry/route.js under this directory; design
+2026-11-27 §3).
