@@ -48,12 +48,12 @@ const bare = (s: string): string => s.split('`').join('').trim()
 function rowOf(line: string): SurveyTodo | null {
   const m = ROW.exec(line.trim())
   if (!m) return null
-  const parts = m[2].split(' — ')
-  const last = parts.length > 1 ? parts[parts.length - 1].trim() : ''
+  const parts = m[2]!.split(' — ')
+  const last = parts.length > 1 ? parts[parts.length - 1]!.trim() : ''
   const v = VERDICTS.find(([k]) => last.startsWith(k))
   const paren = /（([^）]*)）\s*$/.exec(last)
-  const why = v && v[1] === 'wait' ? '等' + last.slice('waiting on'.length).trim() : paren ? paren[1] : bare(parts.slice(1, -1).join(' — '))
-  return { id: m[1], title: bare(parts[0]), why, verdict: v ? v[1] : 'other' }
+  const why = v && v[1] === 'wait' ? '等' + last.slice('waiting on'.length).trim() : paren ? paren[1]! : bare(parts.slice(1, -1).join(' — '))
+  return { id: m[1]!, title: bare(parts[0]!), why, verdict: v ? v[1] : 'other' }
 }
 
 // GatePage.tsx gateTodosOf: the do-now line's items in its order on top, each matched to its row by its leading id,
@@ -66,12 +66,12 @@ function todosOf(text: string): { picks: SurveyTodo[]; groups: { name: string; r
   for (const line of text.split(/\r?\n/)) {
     const h = /^## (.+?)\s*$/.exec(line)
     if (h) {
-      group = h[1]
+      group = h[1]!
       continue
     }
     const d = DO_NOW.exec(line.trim())
     if (d) {
-      named = d[1].split('；').map(bare).filter(Boolean)
+      named = d[1]!.split('；').map(bare).filter(Boolean)
       continue
     }
     const r = group ? rowOf(line) : null
@@ -81,9 +81,9 @@ function todosOf(text: string): { picks: SurveyTodo[]; groups: { name: string; r
   const byTitle = new Map<string, SurveyTodo>(rows.map((r) => [r.row.title, r.row]))
   const picks = named.map((t): SurveyTodo => {
     const lead = LEAD.exec(t)
-    const hit = (lead ? byId.get(lead[1]) : undefined) ?? byTitle.get(t) ?? (lead ? byTitle.get(lead[2]) : undefined)
+    const hit = (lead ? byId.get(lead[1]!) : undefined) ?? byTitle.get(t) ?? (lead ? byTitle.get(lead[2]!) : undefined)
     if (hit) return hit
-    return lead ? { id: lead[1], title: lead[2], why: '', verdict: 'now' } : { id: null, title: t, why: '', verdict: 'now' }
+    return lead ? { id: lead[1]!, title: lead[2]!, why: '', verdict: 'now' } : { id: null, title: t, why: '', verdict: 'now' }
   })
   const taken = new Set<SurveyTodo>(picks)
   const groups: { name: string; rows: SurveyTodo[] }[] = []
@@ -108,7 +108,7 @@ function keyed(text: string): { lead: string; values: Map<string, string> } {
   const lines = text.replace(GATE_BLOCK, '').split(/\r?\n/)
   const nameOf = (line: string): { key: RegExpExecArray | null; name: string | undefined } => {
     const key = KEY.exec(line)
-    return { key, name: key ? KEYS.get(key[1].trim().toLowerCase()) : undefined }
+    return { key, name: key ? KEYS.get(key[1]!.trim().toLowerCase()) : undefined }
   }
   const last = new Map<string, number>()
   lines.forEach((line, i) => {
@@ -121,10 +121,10 @@ function keyed(text: string): { lead: string; values: Map<string, string> } {
     if (!line.trim() || line.trim() === 'then AskUserQuestion') return
     const { key, name } = nameOf(line)
     if (key && name && last.get(name) === i) {
-      values.set(name, key[2])
+      values.set(name, key[2]!)
       return
     }
-    if (lead === null && !(key && /^[a-z]/.test(key[1])) && PROSE.test(line)) lead = line
+    if (lead === null && !(key && /^[a-z]/.test(key[1]!)) && PROSE.test(line)) lead = line
   })
   return { lead: lead ?? '', values }
 }
@@ -147,7 +147,7 @@ function readsIn(text: string): { path: string; why: string }[] {
   const marks = [...text.matchAll(/^reads:[ \t]*$/gm)]
   if (!marks.length) return []
   const out: string[] = []
-  for (const raw of text.slice(marks[marks.length - 1].index).split(/\r?\n/).slice(1)) {
+  for (const raw of text.slice(marks[marks.length - 1]!.index).split(/\r?\n/).slice(1)) {
     const l = raw.trim()
     if (!l || l.startsWith('```')) break
     out.push(l.replace(/^[-*]\s+/, ''))
@@ -169,7 +169,7 @@ export function parseSurvey(text: string): Survey {
     picks,
     groups,
     conclusion: lead,
-    cls: (values.get('class') ?? '').trim().split(/\s+/)[0],
+    cls: (values.get('class') ?? '').trim().split(/\s+/)[0]!,
     next: /^unchanged\b/.test(route) ? '' : route,
     reads: readsIn(src),
     counts: { notFound: countOf(values.get('notFound')), unknown: countOf(values.get('unknown')), skipped: countOf(values.get('skipped')) },
@@ -189,9 +189,9 @@ export function parseTodoEntry(id: string, text: string): TodoEntry {
   const m = FRONT.exec(src)
   const fm = new Map<string, string>()
   if (m) {
-    for (const line of m[1].split(/\r?\n/)) {
+    for (const line of m[1]!.split(/\r?\n/)) {
       const kv = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(line)
-      if (kv) fm.set(kv[1].toLowerCase(), kv[2].trim().replace(/^["']|["']$/g, ''))
+      if (kv) fm.set(kv[1]!.toLowerCase(), kv[2]!.trim().replace(/^["']|["']$/g, ''))
     }
   }
   const rest = (m ? src.slice(m[0].length) : src).trim()
@@ -199,7 +199,7 @@ export function parseTodoEntry(id: string, text: string): TodoEntry {
   let done = ''
   const at = body.findIndex((l) => DONE.test(l))
   if (at >= 0) {
-    const first = (DONE.exec(body[at]) || ['', ''])[1].trim()
+    const first = (DONE.exec(body[at]!) || ['', ''])[1]!.trim()
     const more: string[] = []
     for (const l of body.slice(at + 1)) {
       if (!l.trim()) break

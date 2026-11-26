@@ -24,7 +24,7 @@ const REMEMBERED = 20
 // The last exit line wins: a command can print the words itself before Claude Code writes the real one.
 export function parseTail(tail: string): { ended: boolean; code: number | null } {
   const marks = [...tail.matchAll(/\[exited with code (-?\d+)\]/g)]
-  if (marks.length) return { ended: true, code: Number(marks[marks.length - 1][1]) }
+  if (marks.length) return { ended: true, code: Number(marks[marks.length - 1]![1]) }
   return /\[killed\]/.test(tail) ? { ended: true, code: null } : { ended: false, code: null }
 }
 
@@ -52,7 +52,7 @@ export function remember(list: Shell[], shell: Shell): Shell[] {
 }
 
 export function commandLine(command: string): string {
-  return command.trim().split(/\r?\n/, 1)[0].replace(/\s+/g, ' ').trim()
+  return command.trim().split(/\r?\n/, 1)[0]!.replace(/\s+/g, ' ').trim()
 }
 
 // A leading `cd <path> &&` (or `;`, `cd /d`, Set-Location) only says where the command ran, not what it is.
@@ -62,7 +62,7 @@ const NODE_SCRIPT = /\bnode\s+"?(?:\S*[\\/])?scripts[\\/]([\w.-]+\.js)"?/
 
 // What a shell row shows: the Bash `description` when the call carried one, else the command made short.
 export function shellLabel(command: string, description?: string): string {
-  const said = (description ?? '').trim().split(/\r?\n/, 1)[0].replace(/\s+/g, ' ').trim()
+  const said = (description ?? '').trim().split(/\r?\n/, 1)[0]!.replace(/\s+/g, ' ').trim()
   if (said) return said
   const line = commandLine(command)
   const bare = line.replace(CD_PREFIX, '')

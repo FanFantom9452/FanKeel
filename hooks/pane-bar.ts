@@ -57,10 +57,13 @@ const FIVE: Step[] = [[0, 46], [10, 83], [20, 120], [30, 157], [40, 194], [45, 1
 const DEV: Step[] = [[-999, 46], [-10, 83], [-7, 120], [-3, 157], [0, 194], [1, 193], [2, 192], [3, 191], [4, 190], [5, 226], [6, 214], [7, 202],
   [8, 196], [9, 197], [10, 198], [11, 199], [12, 200], [13, 201], [14, 201, true]]
 
+// Every xterm number a ramp names is in XTERM; '' never draws.
+const hex = (n: number): string => XTERM[n] ?? ''
+
 function step(steps: Step[], value: number): { color: string; bold: boolean } {
-  let hit = steps[0]
+  let hit = steps[0]!
   for (const s of steps) if (s[0] <= value) hit = s
-  return { color: XTERM[hit[1]], bold: hit[2] === true }
+  return { color: hex(hit[1]), bold: hit[2] === true }
 }
 
 // The percent of the compact threshold from which a compact is near: the band marks its meter from here.
@@ -85,13 +88,13 @@ const LADDER: [number, string][] = [[50, '⚠'], [65, '💥'], [75, '💥💥'],
 
 // TokenBar's rule for the band's ctx meter: percent of the context window, not of the compact threshold.
 export function ctxWindowPaint(tokens: number, window: number): Paint {
-  const [, purple, ramp] = TIERS.find((t) => window <= t[0]) ?? TIERS[TIERS.length - 1]
+  const [, purple, ramp] = TIERS.find((t) => window <= t[0]) ?? TIERS[TIERS.length - 1]!
   // Integer-safe: tokens/window*100 >= from  <=>  tokens*100 >= from*window.
   const reached = (from: number): boolean => tokens * 100 >= from * window
-  let hit = ramp[0]
+  let hit = ramp[0]!
   for (const s of ramp) if (reached(s[0])) hit = s
   const purpled = reached(purple)
-  const color = purpled ? XTERM[201] : XTERM[hit[1]]
+  const color = purpled ? hex(201) : hex(hit[1])
   let mark = ''
   if (window > 800000) for (const [from, glyph] of LADDER) { if (reached(from)) mark = glyph }
   else if (purpled) mark = '⚠'
@@ -109,7 +112,7 @@ const devMark = (dev: number): string => (dev >= 14 ? '💀' : dev >= 10 ? '💥
 // colour is the five-hour rule on percent used, and there is no mark.
 export function weekPaint(used: number, dev: number | null): Paint {
   if (dev === null) return { ...step(FIVE, used), mark: '' }
-  if (used >= 95) return { color: XTERM[201], bold: true, mark: devMark(dev) }
+  if (used >= 95) return { color: hex(201), bold: true, mark: devMark(dev) }
   return { ...step(DEV, dev), mark: devMark(dev) }
 }
 
@@ -127,7 +130,7 @@ export function bar(part: number, whole: number, cells: number): { fill: string;
 // `bar` with cell `floor(mark / whole * cells)`, clamped to the bar, drawn as `│` over fill or track: the cells in runs of one kind.
 export function markedBar(part: number, whole: number, cells: number, mark: number): { text: string; kind: 'fill' | 'track' | 'mark' }[] {
   const { fill, track } = bar(part, whole, cells)
-  const kinds = [...[...fill].map(() => 'fill' as const), ...[...track].map(() => 'track' as const)]
+  const kinds: ('fill' | 'track' | 'mark')[] = [...[...fill].map(() => 'fill' as const), ...[...track].map(() => 'track' as const)]
   const at = Math.max(0, Math.min(cells - 1, Math.floor((mark * cells) / whole)))
   const chars = [...fill, ...track]
   chars[at] = '│'
@@ -136,7 +139,7 @@ export function markedBar(part: number, whole: number, cells: number, mark: numb
   chars.forEach((ch, i) => {
     const last = runs[runs.length - 1]
     if (last && last.kind === kinds[i]) last.text += ch
-    else runs.push({ text: ch, kind: kinds[i] })
+    else runs.push({ text: ch, kind: kinds[i]! })
   })
   return runs
 }
