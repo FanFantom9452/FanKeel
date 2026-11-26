@@ -9,9 +9,11 @@ html:has(.m-phone) { scroll-padding-block: 56px calc(80px + env(safe-area-inset-
 /* 頂列（prototype m-topbar、子頁的 ← 頁名）：☰ 或 ← 在最左，左邊只留 4px。 */
 .m-top { inset-block-start: 0; display: flex; align-items: center; gap: 4px; min-block-size: 56px; padding-inline: 4px 16px; padding-block-start: env(safe-area-inset-top); border-block-end: 1px solid var(--border); }
 .m-top h1, :is(.m-phone, .m-sheet) .sd-h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
-.m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+/* station-ui-25：stress 的 2.5 倍字下，nowrap 的狀態字把 .m-phone 撐出 412 寬；讓它在頂列剩下的寬裡換行。 */
+.m-live { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 12px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .m-live-dot { display: inline-block; flex-shrink: 0; inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--sd-ok); } .m-live-dot[data-off] { background: var(--destructive); }
-[data-block="m-topbar"] > h1 { flex-shrink: 0; white-space: nowrap; }
+/* 頁名是四個固定的短字，平常一行放得下；stress 拉長時不再 flex-shrink: 0 + nowrap 撐出 305 寬，改成可以縮、靠 .m-top h1 的 overflow-wrap 換行。 */
+[data-block="m-topbar"] > h1 { flex: 0 1 auto; min-inline-size: 0; }
 @media (max-width: 359px) { .m-live-t { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 :is(.m-phone, .m-sheet) :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .m-icon-btn { inline-size: 44px; block-size: 44px; padding: 0; flex-shrink: 0; }
@@ -51,7 +53,8 @@ html:has(.m-phone) { scroll-padding-block: 56px calc(80px + env(safe-area-inset-
 .m-row { gap: 4px; inline-size: 100%; min-block-size: 56px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; }
 button.m-row { cursor: pointer; }
 a.m-row { text-decoration: none; }
-.m-state { white-space: nowrap; }
+/* 列尾的狀態字：最多佔列寬一半、可以換行，長任務名仍由 .m-row-name 的省略號收（stress：overflow m-phone x）。 */
+.m-state { flex-shrink: 0; max-inline-size: 50%; overflow-wrap: anywhere; text-align: end; }
 .m-state[data-state="run"] { color: var(--sd-ok); }
 /* E 組 TODO 列的狀態字（MobileTodos 的 m-state data-state）：可以做主色、要決定警示色、卡住紅、看著灰。 */
 .m-state[data-state="ready"] { color: var(--primary); }
@@ -122,6 +125,8 @@ html:has(.m-main):has(.m-phone [data-block="m-toast"]) { scroll-padding-block-en
 /* 範圍 chip（prototype px-chip）：灰底外框，機器 · 專案太長時切成省略號。 */
 [data-block="m-scope"] [data-action="open-scope"] { gap: 4px; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; padding-inline: 16px 8px; border: 1px solid color-mix(in oklch, var(--foreground) 45%, transparent); border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 13px; line-height: 1.4; }
 [data-block="m-scope"] [data-action="open-scope"] b { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* station-ui-25：「範圍」二字繼承 Button 的 nowrap，stress 拉到 60 字時單獨撐出 305 寬（頂列修好後剩下的唯一一處）；讓它也能換行。 */
+[data-block="m-scope"] [data-action="open-scope"] > span { min-inline-size: 0; overflow-wrap: anywhere; white-space: normal; }
 /* 範圍 sheet 與 ☰（prototype m-scope-sheet、m-drawer）：一列 48px，左字右邊小字；分組標題是灰色小字。列與列之間 8px，兩個點擊目標不貼著。 */
 :is([data-block="m-scope-sheet"], [data-block="m-drawer"]) .m-rows { gap: 8px; }
 /* 分組之間也是 8px：☰ 的「設定」一段後面直接接「關於」那組，沒有標題隔開。 */

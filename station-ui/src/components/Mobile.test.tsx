@@ -470,6 +470,24 @@ describe('Mobile 額度 — 頂列量表與面板（mockup m-quota、m-quota-she
     expect(rule('.m-away-sum')).toMatch(/min-inline-size:\s*0/);
     expect(rule('.mqb')).toMatch(/min-inline-size:\s*44px;[\s\S]*block-size:\s*44px/);
   });
+  it('station-ui-25: under 2.5x text the top bar title, the live status and a row state word wrap instead of widening m-phone past 305px', () => {
+    const h1 = rule('[data-block="m-topbar"] > h1');
+    expect(h1).not.toMatch(/white-space:\s*nowrap/);
+    expect(h1).not.toMatch(/flex-shrink:\s*0/);
+    expect(h1).toMatch(/min-inline-size:\s*0/);
+    const live = rule('.m-live');
+    expect(live).not.toMatch(/white-space:\s*nowrap/);
+    expect(live).toMatch(/min-inline-size:\s*0/);
+    expect(live).toMatch(/overflow-wrap:\s*anywhere/);
+    const state = rule('.m-state');
+    expect(state).not.toMatch(/white-space:\s*nowrap/);
+    expect(state).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(state).toMatch(/max-inline-size:\s*50%/);
+    const chip = rule('[data-block="m-scope"] [data-action="open-scope"] > span');
+    expect(chip).toMatch(/white-space:\s*normal/);
+    expect(chip).toMatch(/min-inline-size:\s*0/);
+    expect(chip).toMatch(/overflow-wrap:\s*anywhere/);
+  });
   it('J2 ships no CSS: its session page and file screens are styled here by data-block (mockup screen-session, mockup-D6)', () => {
     const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(/,(?![^()]*\))/).map((x) => x.trim()));
     const body = (needle: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(needle)).map((m) => m[2]).join(';');
