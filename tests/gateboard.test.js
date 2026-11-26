@@ -92,10 +92,10 @@ test('plan gate: one node per group, its task count and order mark, edges along 
   assert.equal(recs[0].root, 'plan');
   const top = recs.filter((r) => r.node && r.in === 'plan' && r.node.startsWith('g-'));
   assert.deepEqual(top.map((r) => r.label), [
-    'A 發版\n2 個 task・先做 ●',
-    'E1 Web Push 程式庫\n2 個 task・先做',
-    'E2 站台推播\n1 個 task・等 E1',
-    'B 補拍畫面\n1 個 task・最後',
+    'A 發版\n2 個・先做 ●',
+    'E1 Web Push 程式庫\n2 個・先做',
+    'E2 站台推播\n1 個・等 E1',
+    'B 補拍畫面\n1 個・最後',
   ]);
   assert.equal(top[0].stroke, ORANGE);
   assert.equal(top[1].stroke, undefined);
@@ -129,6 +129,14 @@ test('plan gate: the 11-group overview renders at most 760 wide', async () => {
   assert.ok(m, 'the svg has a viewBox');
   assert.ok(Number(m[1]) <= 760, 'width ' + m[1]);
   assert.deepEqual(await bad(text), []);
+});
+
+test('plan gate: a group whose plan file is not on disk says so, not 0 tasks', () => {
+  const root = planRoot();
+  fs.rmSync(path.join(root, 'docs', 'plans', 'x-e2.md'));
+  const recs = recsOf(gateboard.boardFor(null, 'plan', PLAN_REPORT, { root }));
+  assert.equal(recs.find((r) => r.node === 'g-E2').label, 'E2 站台推播\nplan 檔讀不到・等 E1');
+  assert.equal(recs.find((r) => r.node === 'g-E1').label, 'E1 Web Push 程式庫\n2 個・先做');
 });
 
 test('plan gate: an index the report names but that is not on disk draws nothing', () => {
@@ -187,6 +195,13 @@ test('write puts gate.board in the task directory, and a stage with no board rem
   assert.equal(gateboard.write(dir, 'survey', '# survey\n'), null);
   assert.equal(fs.existsSync(file), false);
   assert.equal(gateboard.write(dir, 'land', '# land\n'), null);
+});
+
+test('write removes the old gate.board when a verify report\'s json gate block does not parse', () => {
+  const dir = path.join(tmp('fankeel-gateboard-'), '.fankeel', 'build', 'task-20261127T000000');
+  const file = gateboard.write(dir, 'build', rec('build.md'));
+  assert.equal(gateboard.write(dir, 'verify', '# r\n\n```json gate\n{"questions": [\n```\n'), null);
+  assert.equal(fs.existsSync(file), false);
 });
 
 // hooks/gate-write.js draws the board whenever this session's current-stage

@@ -97,6 +97,10 @@ describe('GatePage F11 回答', () => {
     expect(board().getAttribute('data-src')).toBe('/station/board/' + ID + '/station-v2.json');
     expect(board().getAttribute('data-readonly')).toBe('false');
   });
+  it('hands the board the one named gate, not the first listed', () => {
+    page({ session: { boards: [{ name: 'design-x' }, { name: 'gate' }] } as Partial<Session> });
+    expect(board().getAttribute('data-src')).toBe('/station/board/' + ID + '/gate.json');
+  });
   it('F1: 送出 goes back to 現在 with a 復原 toast, holds the card there, and POSTs /answer only after HOLD_MS', async () => {
     const reload = vi.fn(), go = vi.fn();
     page({ reload, go });
