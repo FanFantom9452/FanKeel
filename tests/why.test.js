@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const tmp = require('./tmp.js');
 const docsearch = require('../lib/docsearch.js');
-const { why, format, whyAcross, groupsOf } = require('../scripts/why.js');
+const { why, format, whyAcross, groupsOf, filesOf, formatFiles } =require('../scripts/why.js');
 
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'why.js');
 const TASK = 'task-20260105T010101';
@@ -304,4 +304,58 @@ test('the command refuses terms that are only commas', () => {
     let code = 0;
     try { execFileSync(process.execPath, [SCRIPT, ',', '--project', dir], { encoding: 'utf8' }); } catch (e) { code = e.status; }
     assert.equal(code, 1);
+});
+
+// why-4 (judgement 2026-11-26-qmd-local-search.md:250): one row per file,
+// ranked by groups hit, then title or pick: hit, then hit lines, then date.
+test('--files ranks a page whose title holds the term above a newer page that names it once', () => {
+    const dir = seed();
+    put(dir, 'docs/decisions/2026-01-01-graphify.md', '# Graphify trial\n\npick: remove graphify\n');
+    put(dir, 'docs/decisions/2026-01-20-later.md', '# Later\n\nIn passing, graphify came up.\n');
+    const rows = filesOf(dir, ['graphify']);
+    assert.deepEqual(rows.map((r) => r.path), ['docs/decisions/2026-01-01-graphify.md', 'docs/decisions/2026-01-20-later.md']);
+    assert.deepEqual(rows[0], { path: 'docs/decisions/2026-01-01-graphify.md', hit: 1, of: 1, title: true, lines: 2, date: '2026-01-01' });
+    assert.equal(rows[1].title, false);
+});
+
+test('--files lists a page that hits some groups under one that hits all, in five columns', () => {
+    const dir = seed();
+    put(dir, 'docs/decisions/2026-01-12-both.md', '# Both\n\nscope of grep.\n');
+    put(dir, 'docs/decisions/2026-01-13-one.md', '# One\n\ngrep grep grep.\n');
+    const rows = filesOf(dir, ['grep,ripgrep', 'scope,範圍']);
+    assert.deepEqual(rows.map((r) => [r.path, r.hit]), [['docs/decisions/2026-01-12-both.md', 2], ['docs/decisions/2026-01-13-one.md', 1]]);
+    const out = formatFiles(['grep,ripgrep', 'scope,範圍'], rows, 20).split('\n');
+    assert.match(out[0], /^why --files: grep,ripgrep scope,範圍 — /);
+    assert.equal(out[1], 'docs/decisions/2026-01-12-both.md  2/2  n  1  2026-01-12');
+    assert.equal(out[2], 'docs/decisions/2026-01-13-one.md  1/2  n  1  2026-01-13');
+    assert.match(out[out.length - 1], /^沒掃的：.*git 紀錄（--files 只列檔/);
+});
+
+test('the command prints --files rows, and refuses --files with --projects', () => {
+    const dir = seed();
+    const out = execFileSync(process.execPath, [SCRIPT, '--files', 'pane-12', '--project', dir], { encoding: 'utf8' });
+    assert.match(out, /^why --files: pane-12 /);
+    assert.match(out, /\ndocs\/todo\/pane-12\.md {2}1\/1 {2}y {2}0 {2}/);
+    let code = 0;
+    try { execFileSync(process.execPath, [SCRIPT, '--files', 'pane-12', '--project', dir, '--projects'], { encoding: 'utf8' }); } catch (e) { code = e.status; }
+    assert.equal(code, 1);
+});
+
+// judge-10 (judgement 2026-11-26-qmd-local-search.md:251): asked about a
+// judgement's path, why.js lists the later ones whose related: names it.
+test('a judgement path lists the judgements whose related: names it; none (…) names nothing', () => {
+    const dir = seed();
+    put(dir, 'docs/judgements/2026-01-10-cites.md', '---\njudged: 2026-01-10T00:00:00.000Z\nrelated: docs/judgements/2026-01-03-pane.md, 2026-01-01-other.md\n---\n\n# Cites\n');
+    put(dir, 'docs/judgements/2026-01-11-none.md', '---\njudged: 2026-01-11T00:00:00.000Z\nrelated: none (2026-01-03-pane 面板)\n---\n\n# None\n');
+    put(dir, 'docs/judgements/2026-01-12-bare.md', '---\nrelated: `2026-01-03-pane`\n---\n\n# Bare\n');
+    const rows = why(dir, ['docs/judgements/2026-01-03-pane.md']);
+    assert.deepEqual(rows.citedBy.map((c) => c.where), ['docs/judgements/2026-01-12-bare.md', 'docs/judgements/2026-01-10-cites.md']);
+    const out = format(['docs/judgements/2026-01-03-pane.md'], rows, 20).split('\n');
+    const at = out.indexOf('後來引用它的判決：');
+    assert.ok(at > 0, out.join('\n'));
+    assert.equal(out[at + 1], '    2026-01-12  docs/judgements/2026-01-12-bare.md');
+    assert.equal(out[at + 2], '    2026-01-10  docs/judgements/2026-01-10-cites.md');
+    assert.match(out[out.length - 1], /^沒掃的：/);
+    assert.equal(why(dir, ['pane-12']).citedBy, undefined);
+    assert.equal(why(dir, ['docs/archive/2026-01-05-pane-plan.md']).citedBy, undefined);
 });

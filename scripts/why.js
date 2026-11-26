@@ -66,6 +66,7 @@ const OPTIONS = {
     limit: { type: 'string' },
     project: { type: 'string' },
     projects: { type: 'boolean' },
+    files: { type: 'boolean' },
 };
 
 const ROLES = ['reference', 'decision', 'archive', 'plan', 'report', 'todo'];
@@ -130,19 +131,23 @@ function todoSha(text) {
     return m ? '→ ' + m[1] : null;
 }
 
-function pageRow(dir, rel, kind, groups, skipped) {
+function readPage(dir, rel, skipped) {
     const file = path.join(dir, ...rel.split('/'));
-    let text;
     try {
         if (fs.statSync(file).size > MAX_BYTES) {
             skipped.push(rel + ' 過大');
             return null;
         }
-        text = fs.readFileSync(file, 'utf8');
+        return fs.readFileSync(file, 'utf8');
     } catch (e) {
         skipped.push(rel + ' 讀不了');
         return null;
     }
+}
+
+function pageRow(dir, rel, kind, groups, skipped) {
+    const text = readPage(dir, rel, skipped);
+    if (text === null) return null;
     const lines = text.split(/\r?\n/);
     if (!groupHits(rel, text, lines, groups).every(Boolean)) return null;
     const first = groups[0];
@@ -161,6 +166,81 @@ function pageRow(dir, rel, kind, groups, skipped) {
         superseded: by ? path.posix.basename(by.replace(/\\/g, '/')).replace(/\.md$/, '') : null,
         page: true,
     };
+}
+
+// why-4 (judgement 2026-11-26-qmd-local-search.md:250): one row per file that
+// hits at least one group, so the answer page a common word pushed to row 26
+// (docs/03-decisions/2026-11-10-why-and-followup.md:31) can rise. `title` is
+// whether the file name, the first heading or a pick: line holds any alias.
+function fileRow(dir, rel, groups, skipped) {
+    const text = readPage(dir, rel, skipped);
+    if (text === null) return null;
+    const lines = text.split(/\r?\n/);
+    const hit = groupHits(rel, text, lines, groups).filter(Boolean).length;
+    if (!hit) return null;
+    const aliases = groups.flatMap((g) => g.terms.map((t, i) => [t, g.keys[i]]));
+    const lineHit = (l) => aliases.some(([t, k]) => lineHits(l, t, k));
+    const heading = lines.find((l) => /^#\s/.test(l)) || '';
+    const pick = lines.find((l) => /^pick:/i.test(l.trim())) || '';
+    return {
+        path: rel,
+        hit,
+        of: groups.length,
+        title: [path.posix.basename(rel), heading, pick].some(lineHit),
+        lines: lines.filter(lineHit).length,
+        date: dateOf(dir, rel, text),
+    };
+}
+
+// Descending on groups hit, then title, then lines, then date.
+function ranked(a, b) {
+    return b.hit - a.hit || Number(b.title) - Number(a.title) || b.lines - a.lines || (a.date === b.date ? 0 : a.date < b.date ? 1 : -1);
+}
+
+function filesOf(dir, raw) {
+    const groups = groupsOf(raw);
+    const rows = [];
+    const skipped = [];
+    if (!docs.read(dir).tree && !docs.detect(dir)) skipped.push('docs 樹（沒有 .fankeel/docs.json，也認不出 docs/ 的樣式）');
+    for (const rel of docsearch.pagesOf(dir, ROLES).map((p) => p.rel).concat(briefs(dir))) {
+        const r = fileRow(dir, rel, groups, skipped);
+        if (r) rows.push(r);
+    }
+    rows.sort(ranked);
+    rows.skipped = skipped;
+    return rows;
+}
+
+// judge-10 (judgement 2026-11-26-qmd-local-search.md:251): a judgement names
+// the older ones it argued from in its frontmatter `related:`, which
+// scripts/judge.js copies from the brief. `none (<terms tried>)` names nothing.
+const bare = (s) => path.posix.basename(String(s).replace(/[`'"]/g, '').trim().replace(/\\/g, '/')).replace(/\.md$/, '');
+
+function citedBy(dir, rel) {
+    const name = bare(rel);
+    const out = [];
+    for (const p of docsearch.pagesOf(dir, ['report'])) {
+        if (kindOf(p) !== '判決' || p.rel === rel) continue;
+        let text;
+        try {
+            text = fs.readFileSync(path.join(dir, ...p.rel.split('/')), 'utf8');
+        } catch (e) {
+            continue;
+        }
+        const related = String((docs.frontmatter(text) || {}).related || '').trim();
+        if (!related || /^none\b/i.test(related)) continue;
+        if (related.split(',').map(bare).includes(name)) out.push({ date: dateOf(dir, p.rel, text), where: p.rel });
+    }
+    return out.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
+}
+
+// The first term, when it is one existing .md path under a judgements
+// directory, is a judgement asked about by path.
+function judgementPath(dir, groups) {
+    if (!groups.length || groups[0].raw.length !== 1) return null;
+    const rel = groups[0].raw[0].replace(/\\/g, '/');
+    if (!rel.endsWith('.md') || !rel.split('/').includes('judgements')) return null;
+    return fs.existsSync(path.join(dir, ...rel.split('/'))) ? rel : null;
 }
 
 function briefs(dir) {
@@ -224,6 +304,8 @@ function why(dir, raw) {
     const notes = [];
     rows.push(...commitRows(dir, groups, notes));
     rows.sort(newestFirst);
+    const asked = judgementPath(dir, groups);
+    if (asked) rows.citedBy = citedBy(dir, asked);
     rows.notes = notes;
     rows.skipped = skipped;
     return rows;
@@ -263,9 +345,24 @@ function format(raw, rows, limit) {
         for (const a of r.around) lines.push('    ' + a);
     }
     if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 筆沒列');
+    if (rows.citedBy) {
+        lines.push('後來引用它的判決：' + (rows.citedBy.length ? '' : '沒有'));
+        for (const c of rows.citedBy) lines.push('    ' + c.date + '  ' + c.where);
+    }
     const notes = rows.notes || [];
     const skipped = rows.skipped || [];
     lines.push('沒掃的：' + (notes.length ? 'git 紀錄（' + notes.join('；') + '）、' : '') + (skipped.length ? '頁（' + skipped.join('；') + '）、' : '') + '聊天裡的決定');
+    return lines.join('\n');
+}
+
+// The 共用介面 shape group B's skill names: five columns, two spaces apart.
+function formatFiles(raw, rows, limit) {
+    const lines = ['why --files: ' + raw.join(' ') + ' — 一檔一列：路徑、命中群組/群組、檔名標題或 pick: 命中、命中行數、日期'];
+    if (!rows.length) lines.push('沒有命中');
+    for (const r of rows.slice(0, limit)) lines.push([r.path, r.hit + '/' + r.of, r.title ? 'y' : 'n', String(r.lines), r.date || '----------'].join('  '));
+    if (rows.length > limit) lines.push('還有 ' + (rows.length - limit) + ' 個檔沒列');
+    const skipped = rows.skipped || [];
+    lines.push('沒掃的：' + (skipped.length ? '頁（' + skipped.join('；') + '）、' : '') + 'git 紀錄（--files 只列檔，去掉 --files 看 commit）、聊天裡的決定');
     return lines.join('\n');
 }
 
@@ -274,11 +371,16 @@ function main(argv) {
     for (const f of Object.keys(OPTIONS)) {
         if (OPTIONS[f].type === 'string' && values[f] !== undefined && typeof values[f] !== 'string') fail('--' + f + ' needs a value.');
     }
-    if (!positionals.length) fail('why.js <詞[,別稱...]或路徑>... [--limit 20] [--project <dir>] [--projects]');
+    if (!positionals.length) fail('why.js <詞[,別稱...]或路徑>... [--files] [--limit 20] [--project <dir>] [--projects]');
     if (!groupsOf(positionals).length) fail('why.js: every term is empty — write a word, or aliases joined by commas such as search,搜尋.');
     const limit = values.limit === undefined ? LIMIT : Number(values.limit);
     if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number above 0.');
     const dir = path.resolve(values.project || process.cwd());
+    if (values.files) {
+        if (values.projects) fail('--files reads one project; drop --projects.');
+        process.stdout.write(formatFiles(positionals, filesOf(dir, positionals), limit) + '\n');
+        return;
+    }
     // record-6's list sits beside the registry; weekly.js:153 finds it the same way.
     const across = values.projects ? whyAcross(registry.findStateRoot(dir) || dir, positionals) : null;
     process.stdout.write(format(positionals, across || why(dir, positionals), limit) + '\n');
@@ -286,4 +388,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { why, whyAcross, format, groupsOf, groupHits };
+module.exports = { why, whyAcross, format, groupsOf, groupHits, filesOf, formatFiles, citedBy };
