@@ -88,7 +88,7 @@ where the project releases per change.
    for you). Nor fold them into `ask human:` (3b): those are the judge's,
    asked after `record`; these come first, once per image. Pass the images answered `存進 git` to
    `record` as `--git-images <k,...>`; add every `tracked:` path it prints to
-   the commit that carries the judgement. Away, the hook answers one image `只存這台電腦 (Recommended)` and refuses two or more.
+   the commit that carries the judgement. Away, one image is answered `只存這台電腦 (Recommended)`; two or more are refused.
    Either way keep every image on this machine, run
    `node <plugin>/scripts/task.js note "later: 圖 k 要不要存進 git → 只存這台電腦 <path>" --session <id>`
    per image, and do not ask again. One added to git later goes through
@@ -115,9 +115,9 @@ where the project releases per change.
    On a controlled stage the guard lets this controller write it
    (`asksBrief`, `hooks/guard.js`) — no `task.js route` detour.
 
-   **For an open-ended question only**, the brief also tells the judge to swap
-   the nouns for verbs, then add one or two candidates from another field,
-   naming the practice borrowed (a practice, not a role-play). The output
+   **For an open-ended question only**, the brief also tells the judge to
+   swap the nouns for verbs, then add one or two candidates from another
+   field; it borrows a practice, not a role-play. The output
    still converges to a single `pick:`. A closed question (which class, which
    of these two files) does not get this.
 2. **Dispatch it once**, `subagent_type: fankeel:fankeel-judge`, and read the model
