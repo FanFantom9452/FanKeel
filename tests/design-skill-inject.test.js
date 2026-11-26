@@ -19,9 +19,9 @@ test('the design skill reads design.skill from task.js profile show, not from an
     assert.match(text, /`design\.skill` is a list or a single name; every entry when the profile sets it \(read it from `node <plugin>\/scripts\/task\.js profile show`\)/);
 });
 
-test('line 159, which profile-keys.md cites, still names design.skill', () => {
+test('line 165, which profile-keys.md cites, still names design.skill', () => {
     const lines = fs.readFileSync(SKILL, 'utf8').split(/\r?\n/);
-    assert.match(lines[158], /`design\.skill`/);
+    assert.match(lines[164], /`design\.skill`/);
 });
 
 test('no hook and no lib file but lib/profile.js names design.skill, so nothing injects it', () => {

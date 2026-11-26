@@ -63,13 +63,11 @@ gets decomposed first, each piece in its own cycle.
 
 With trade-offs. Lead with it and say why.
 
-One trade-off is always written in the user's terms: the part of this approach
-that costs the most to build and to keep right, and the change to what the user
-sees or is promised that would make it unnecessary —
-`costliest: <part> — without it the user <sees or does what instead>`.
-Put it beside the one unverified thing; the user answers it at the gate, you do
-not answer it for them. `costliest: none — <why>` is a complete answer. A
-simpler approach, or an ask that looks wrong, is said on this line too.
+One trade-off is always `costliest: <part> — without it the user <sees or does
+what instead>`: the part that costs most to build and keep right, and the change
+to what the user is promised that makes it unnecessary. The user answers it at
+the gate, not you; `costliest: none — <why>` is complete. A simpler approach, or
+an ask that looks wrong, goes on this line too.
 
 Cut ruthlessly: no abstraction for single-use code,
 no configurability nobody requested, no error handling for impossible states. If
