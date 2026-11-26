@@ -384,9 +384,15 @@ function scratchLine(root, data) {
 
 // docs/99-archive/2026-11-12-todo-batch-design.md §4: land's report and answer may be written after
 // `task.js land` filed the card, so they are filed again here, while the worktree holding them still exists.
-// Only what changed is said. The card is a land product: a session `task.js land` never recorded files none.
+// Only what changed is said. land-23: a session `task.js land` never recorded still gets its card, marked
+// `land: not recorded` (lib/taskcard.js cardMd), and says so first. Never blocking.
 function closingLines(root, sessionId, data) {
-    if (!data || !data.land) return [];
+    if (!data) return [];
+    if (!data.land) return ['record: land not recorded — card written without it'].concat(fileLines(root, sessionId, data));
+    return fileLines(root, sessionId, data);
+}
+
+function fileLines(root, sessionId, data) {
     try {
         const docs = require('../lib/docs.js');
         const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], () => {})[0] || root;
@@ -436,7 +442,10 @@ function clean(root, sessionId) {
         registry.setStopped(root, sessionId, 'delete', command, { queued: true, why: 'not cleaning while away — ' + proof.miss });
         return { text: 'land.js: not cleaning while away — ' + proof.miss, code: 1 };
     }
-    const lines = closingLines(root, sessionId, at.data).concat(procLines(root, at.data, at.where, sessionId));
+    // A landed task's records are refiled before its processes close (fankeel-land **Processes.**); an unlanded
+    // task's card comes after them, so the process lines still follow the first line.
+    const procs = procLines(root, at.data, at.where, sessionId);
+    const lines = at.data && at.data.land ? closingLines(root, sessionId, at.data).concat(procs) : procs.concat(closingLines(root, sessionId, at.data));
     if (at.done) return { ...at.done, text: [at.done.text].concat(lines).join('\n') };
     const told = (r) => (lines.length ? { ...r, text: r.text + '\n' + lines.join('\n') } : r);
     const withScratch = (r) => { const l = scratchLine(root, at.data); const t = told(r); return l ? { ...t, text: t.text + '\n' + l } : t; };

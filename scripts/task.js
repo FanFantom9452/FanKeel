@@ -1760,6 +1760,11 @@ function cmdDown(root, opts) {
     if (unlanded) {
         lines.push('land: not recorded — task.js land never ran, so nothing says the branch was merged or pushed;'
             + ' check git status and git log before you leave');
+        // land-23: the card is written anyway, marked `land: not recorded` (lib/taskcard.js cardMd). Said, never blocking.
+        try {
+            const projectRoot = docs.projectRootsFor(root, data.project ? [data.project] : [], docs.warnOnce)[0] || root;
+            for (const l of require('./record.js').fileClosing({ root, projectRoot, sessionId: id, data })) lines.push(l);
+        } catch (e) { lines.push('record: card not written — ' + e.message); }
     }
     if (waiters.length) {
         lines.push(registry.waitersLine(waiters));

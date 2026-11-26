@@ -106,7 +106,7 @@ test('land.js clean files a land report rewritten after task.js land', () => {
     assert.match(git(dir, 'show', 'HEAD:docs/records/task-' + d.started.replace(/[-:]/g, '').slice(0, 15) + '/land.md'), /第二版/);
 });
 
-test('land.js clean on a session that never landed files no card', () => {
+test('land.js clean on a session that never landed files its card marked land not recorded', () => {
     const dir = tmp('fankeel-card-e2e-');
     repos.init(dir, { commit: 'init', files: { 'README.md': '# r\n' } });
     run(TASK, dir, ['start', '--session', A, '--task', 'x', '--route', 'survey,land']);
@@ -114,7 +114,7 @@ test('land.js clean on a session that never landed files no card', () => {
     const d = registry.readSession(dir, A);
     put(handoffPath(dir, d, 'land'), '一句話：沒 land\n');
     const out = run(LAND, dir, ['clean', '--session', A]);
-    assert.doesNotMatch(out, /^record:/m, out);
+    assert.match(out, /^record: land not recorded — card written without it$/m, out);
     const stamp = 'task-' + d.started.replace(/[-:]/g, '').slice(0, 15);
-    assert.ok(!fs.existsSync(path.join(dir, 'docs', 'records', stamp, 'card.md')), 'no card.md');
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'records', stamp, 'card.md'), 'utf8'), /land: not recorded/);
 });

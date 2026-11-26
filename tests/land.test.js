@@ -50,7 +50,9 @@ const clean = (dir) => land.main(['clean', '--session', A, '--root', dir]);
 // `suite.js --tree <a copy>` that is the suite.js running this file. The filter
 // drops `left` lines from processes the test did not start; the test that spawns
 // one on purpose (further down) checks the listing itself.
-const own = (text) => text.split('\n').filter((l) => !/^left \d+ /.test(l)).join('\n');
+// The fixture session never ran task.js land, so clean also files its card and says `record: ...` (land-23);
+// those lines carry a timestamp and card-route-e2e.test.js covers them, so they are dropped here too.
+const own = (text) => text.split('\n').filter((l) => !/^(left \d+ |records?: )/.test(l)).join('\n');
 // The fixture session has no pid and no Claude Code sessions/ row, so clean
 // says it closed no process tree (scripts/land.js treeOf).
 const NO_TREE = 'process tree not closed: no live claude process for this session';
