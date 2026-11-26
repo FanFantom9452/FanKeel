@@ -349,6 +349,32 @@ test('paragraphs joins the string literals of consecutive hook lines and skips c
   assert.match(out[0].text, /^The return cap was reached: .*dispatching it again\.$/);
 });
 
+test('paragraphs reads no module specifier as rule text: require, import and export-from lines end a paragraph', () => {
+  const text = [
+    "const fs = require('node:fs');",
+    "const { readObject } = require('../lib/json.js');",
+    "const registry = require('../lib/registry.js');",
+    "import { str, list, width, cut, WIDE, DIM, minutes, bar, pct } from './pane-bar.ts'",
+    "import type { Paint } from './pane-bar.ts'",
+    "export { say } from './pane-lang.ts'",
+    "const msg = 'The return cap was reached: the agent stopped before its report, ' +",
+    "    'so read its transcript rather than dispatching it again.';",
+  ].join('\n');
+  const out = paragraphs('hooks/h.js', text);
+  assert.deepEqual(out.map((p) => p.line), [7]);
+  assert.match(out[0].text, /^The return cap was reached: .*dispatching it again\.$/);
+});
+
+test('scanRules lists no pair for two hooks that import the same modules', () => {
+  const root = tmpProject();
+  const imports = ['node:fs', 'node:path', '../lib/registry.js', '../lib/hook.js', '../lib/handoff.js', '../lib/json.js', '../lib/usage.js', '../lib/agentfile.js']
+    .map((m, i) => 'const m' + i + " = require('" + m + "');").join('\n') + '\n';
+  seedRules(root, { 'hooks/a.js': imports, 'hooks/b.js': imports });
+  const r = scanRules(root);
+  assert.equal(r.paragraphs, 0);
+  assert.equal(r.over, 0);
+});
+
 test('scanRules lists one table said in two skills, never a pair inside one file, and --rules does not fail', () => {
   const root = tmpProject();
   seedRules(root, {

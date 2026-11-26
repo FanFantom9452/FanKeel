@@ -112,6 +112,9 @@ const RULE_SIMILAR = 0.6;
 const PARA_MIN = 80;
 const LITERAL = /(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
 const COMMENT = /^\s*(?:\/\/|\/?\*)/;
+// A module specifier is a path, not a sentence: on 2026-11-26 five of the 19
+// pairs at 0.6 were two hooks' require or import blocks.
+const MODULE = /^\s*(?:import\s|export\s[^'"`]*\sfrom\s|(?:const|let|var)\s[^=]*=\s*require\()/;
 
 function paragraphs(rel, text) {
     const out = [];
@@ -130,7 +133,7 @@ function paragraphs(rel, text) {
     const lines = String(text).split(/\r?\n/);
     if (/\.(?:[cm]?js|ts)$/.test(rel)) {
         lines.forEach((l, i) => {
-            if (COMMENT.test(l)) return flush();
+            if (COMMENT.test(l) || MODULE.test(l)) return flush();
             const lits = [];
             LITERAL.lastIndex = 0;
             let m;
